@@ -8,6 +8,8 @@
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
 		<RootNamespace>CSEngine.Scripting.Tests</RootNamespace>
+		<!-- as the game's scripts run (Sdk/CSEngine.Game.targets): numbers format the same on any machine's language -->
+		<InvariantGlobalization>true</InvariantGlobalization>
 	</PropertyGroup>
 
 	<ItemGroup>
