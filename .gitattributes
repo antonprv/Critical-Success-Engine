@@ -1,2 +1,5 @@
-# Shell scripts must keep LF (bash breaks on CRLF); the rest of the line endings policy comes later.
-*.sh text eol=lf
+# Line endings: LF in the repository and in the working copy on every OS, so text the tools generate (LF) matches the
+# files on disk. Windows batch files keep CRLF (cmd.exe needs it). Binary files are detected by git.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
