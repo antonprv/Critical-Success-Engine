@@ -11,7 +11,9 @@ import { UiDocument } from "../Source/Documents/UiDocument";
 import { EngineDocuments, WithEngineDocuments } from "../Source/Runtime/EngineScreens";
 
 const Templates = resolve(__dirname, "../../../../../Templates");
-const TemplateFolders = readdirSync(Templates).filter((name) => existsSync(join(Templates, name, "Template.json")));
+// games only: a program (Kind "Program") has no engine, so no engine screens either
+const IsGame = (name: string): boolean => (JSON.parse(readFileSync(join(Templates, name, "Template.json"), "utf8")) as { Kind?: string; }).Kind !== "Program";
+const TemplateFolders = readdirSync(Templates).filter((name) => existsSync(join(Templates, name, "Template.json")) && IsGame(name));
 
 describe("every template has the engine's screens as its own UI documents", () => {
 	it.each(TemplateFolders)("%s lists them in its UI manifest, as copies of the engine's (a new project edits its own in the UI Designer)", (template) => {
