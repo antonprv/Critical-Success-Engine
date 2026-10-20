@@ -103,7 +103,7 @@ export class MemoryProjectsApi implements ProjectsApi {
 		this.Ran.push({ File: file, Mode: mode });
 	}
 
-	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; }> {
+	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		this._builds.add(`${file}|${platform}|${configuration}`);
 		this.Built.push({ File: file, Platform: platform, Configuration: configuration });
 		return { Directory: `${file.slice(0, file.lastIndexOf("/"))}/Binaries/${platform}/${configuration}` };

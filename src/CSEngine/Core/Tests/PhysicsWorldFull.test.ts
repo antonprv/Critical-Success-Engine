@@ -1005,7 +1005,11 @@ describe(
 
 			// a floor at y = 1 over x, z in 0..4, wound counter-clockwise
 			// seen from above (facing up); `flip`: facing down (a ceiling)
-			const Floor = ( flip = false ): PhysicsCommand => ( {
+			type ChunkCommand = Extract<
+				PhysicsCommand,
+				{ operation: PhysOpType.SdfChunk; }
+			>;
+			const Floor = ( flip = false ): ChunkCommand => ( {
 				operation: PhysOpType.SdfChunk,
 				key: "floor",
 				positions: new Float32Array(
