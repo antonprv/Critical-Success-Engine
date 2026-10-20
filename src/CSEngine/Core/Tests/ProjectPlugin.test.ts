@@ -192,9 +192,10 @@ describe( "the project's virtual module", () => {
 				),
 			)
 				.replace(
-					/import\("([^"]+)"\)/g,
-					( _all, path: string ) => (
-						`Promise.resolve({ default: ${ JSON.stringify( path ) } })`
+					// the path as a string literal: on Windows its backslashes are escaped
+					/import\(("(?:[^"\\]|\\.)*")\)/g,
+					( _all, literal: string ) => (
+						`Promise.resolve({ default: ${ literal } })`
 					),
 				)
 				.replaceAll( "export const", "const" )

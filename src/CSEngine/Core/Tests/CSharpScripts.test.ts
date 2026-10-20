@@ -564,8 +564,10 @@ describe( "a project's C# scripts at build time", () => {
 				.toMatch( /dotnet could not run \(ENOENT\)/ );
 			expect( ScriptsBundleDirectory( "/p", "Release" ) )
 				.toBe(
-					"/p/Binaries/Scripts/Release/net10.0/browser-wasm"
-						+ "/AppBundle/_framework",
+					join(
+						"/p/Binaries/Scripts/Release/net10.0/browser-wasm",
+						"AppBundle/_framework",
+					),
 				);
 		},
 	);
