@@ -3,10 +3,10 @@
 
 import { Access, Accesses, Severity, TableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
 import { Form, SetProgramTheme, type ProgramNative, type ProgramTheme } from "@cse/program";
-import { BridgeFileSystem, SolutionModel, ViewMode, type FileEntry, type ProjectFileSystem, type SolutionNode } from "@cse/solution";
+import { BridgeFileSystem, SolutionModel, ViewMode, type FileEntry, type ProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult,
-	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type SolutionTreeController, type StatusBarController, type TextBoxController,
+	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
 import { RowId, TableError, TableSession, type Column } from "./TableSession";
@@ -38,14 +38,18 @@ const IsTable = (path: string): boolean => path.toLowerCase().endsWith(TableExte
 const Folder = (path: string): string => path.replace(/[\\/][^\\/]*$/, "");
 const Relative = (root: string, path: string): string => path.slice(root.length).replace(/^[\\/]+/, "").replace(/\\/g, "/");
 
-/** One file the editor was opened with, outside any project: its folder holds only it. */
+/**
+ * One file the editor was opened with, outside any project: its folder holds only it. What else the editor writes
+ * there (the file panel's .uisolution) is kept in memory while it is open.
+ */
 export class LoneFile implements ProjectFileSystem {
+	private readonly _kept = new Map<string, string>();
 	public constructor(private readonly _native: ProgramNative, private readonly _path: string, private readonly _name: string) {}
 	public async List(): Promise<FileEntry[]> { return [{ Path: this._name, Folder: false }]; }
-	public async ReadText(path: string): Promise<string | null> { return path === this._name ? this._native.ReadText(this._path) : null; }
+	public async ReadText(path: string): Promise<string | null> { return path === this._name ? this._native.ReadText(this._path) : this._kept.get(path) ?? null; }
 	public async WriteText(path: string, text: string): Promise<void> {
-		if (path !== this._name) throw new TableError("A table opened on its own has no project to write other files into");
-		await this._native.WriteText(this._path, text);
+		if (path === this._name) await this._native.WriteText(this._path, text);
+		else this._kept.set(path, text);
 	}
 
 	public async CreateFolder(): Promise<void> { throw new TableError("A table opened on its own has no project"); }
@@ -83,7 +87,8 @@ export class TableEditorForm extends Form {
 			SetProgramTheme(Themes[index as number]!.Theme);
 			this.Settings.Set("TableEditor.Theme", index as number);
 		});
-		this.On("LanguageBox", "change", (code) => void CSTablesRuntime.SetLanguage(code as string).then(() => {
+		// a combo box's change: (index, value)
+		this.On("LanguageBox", "change", (_index, code) => void CSTablesRuntime.SetLanguage(code as string).then(() => {
 			this.Settings.Set("TableEditor.Language", code as string);
 			this.ShowTexts();
 		}));
@@ -91,10 +96,10 @@ export class TableEditorForm extends Form {
 		this.On("SaveButton", "click", () => void this.Guard(() => this.Save()));
 		this.On("UndoButton", "click", () => this.Step(() => this.Session!.Undo()));
 		this.On("RedoButton", "click", () => this.Step(() => this.Session!.Redo()));
-		this.On("AccessBox", "change", (value) => this.Step(() => this.Session!.SetAccess(value as Access)));
-		this.On("FilterBox", "change", (value) => this.Grid.SetRowFilter(Filters[value as RowFilter]));
+		this.On("AccessBox", "change", (_index, value) => this.Step(() => this.Session!.SetAccess(value as Access)));
+		this.On("FilterBox", "change", (_index, value) => this.Grid.SetRowFilter(Filters[value as RowFilter]));
 		this.On("SearchBox", "change", (text) => this.Grid.SetFilter(String(text)));
-		this.On("TabsBox", "change", (path) => void this.Guard(() => this.OpenTable(path as string)));
+		this.On("TabsBox", "change", (_index, path) => void this.Guard(() => this.OpenTable(path as string)));
 		this.On("CloseTabButton", "click", () => void this.Guard(() => this.CloseTab()));
 		this.On("Files", "activate", (id) => {
 			const path = String(id).slice(2);
@@ -167,7 +172,7 @@ export class TableEditorForm extends Form {
 
 	private async Start(root: string, files: ProjectFileSystem, name: string): Promise<void> {
 		this.Root = root;
-		this.Session = new TableSession({ Files: files });
+		this.Session = new TableSession({ Files: files, Generate: !(files instanceof LoneFile) });
 		await this.Session.Refresh();
 		this.Solution?.Dispose();
 		this.Solution = await SolutionModel.Open({ Files: files, SolutionPath: `${name}.uisolution`, ProjectName: name, FolderName: name });
@@ -242,11 +247,12 @@ export class TableEditorForm extends Form {
 		void this.Native.SetTitle(current ? `${current.Path}${current.Dirty ? " *" : ""} - ${CSTables.Editor.Title}` : CSTables.Editor.Title);
 	}
 
+	/** The file panel as the model is now (it exists from the first project or table opened). */
 	private ShowTree(): void {
 		const tree = this.Widget<SolutionTreeController>("Files");
-		const root: SolutionNode | null = this.Solution ? this.Solution.Tree : null;
-		tree.SetNodes(root ? [root] : []);
-		if (this.Solution) for (const id of [root!.Id, ...this.Solution.Data.Expanded[this.Solution.Mode]]) tree.Expand(id);
+		const solution = this.Solution!;
+		tree.SetNodes([solution.Tree]);
+		for (const id of [solution.Tree.Id, ...solution.Data.Expanded[solution.Mode]]) tree.Expand(id);
 	}
 
 	/** The texts of the window in the current language. */

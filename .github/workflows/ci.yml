@@ -182,6 +182,14 @@ jobs:
           # no engine in a program: nothing of Babylon or the engine's workers in its page
           ! grep -rliE "babylon|GameLogicWorker|PhysicsWorld" "$CSE_OUT_DIR/assets"
 
+      # The table editor (S6-17), the first program made from the Program template: its model and its window.
+      - name: "Table editor: type check, lint, unit tests (100% coverage)"
+        working-directory: src/CSEngine/Programs/TableEditor
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm test
+
       # FastMath for TypeScript: the math the engine's TypeScript runs on.
       - name: "FastMath (TypeScript): type check, lint, unit tests (100% coverage)"
         working-directory: src/CSEngine/Modules/Common/FastMath

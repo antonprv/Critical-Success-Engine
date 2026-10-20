@@ -92,6 +92,8 @@ export interface SessionOptions {
 	Files: ProjectFileSystem;
 	/** The base language (the tables without a language in their name). */
 	BaseLanguage?: string;
+	/** Whether saving generates the code too (default true; a table opened on its own has no project to put it in). */
+	Generate?: boolean;
 }
 
 export class TableSession {
@@ -102,10 +104,12 @@ export class TableSession {
 	private readonly _files: ProjectFileSystem;
 	private readonly _base: string;
 	private readonly _texts = new Map<string, string>();
+	private readonly _generate: boolean;
 
 	public constructor(options: SessionOptions) {
 		this._files = options.Files;
 		this._base = options.BaseLanguage ?? "ru";
+		this._generate = options.Generate ?? true;
 	}
 
 	/** Lists the project's tables again and reads the ones not open (for the checks and the code). */
@@ -310,7 +314,7 @@ export class TableSession {
 			table.Conflict = false;
 		}
 		const read = ReadTables(this.Sources(), this._base);
-		if (read.Diagnostics.some((d) => d.Severity === Severity.Error) || read.Groups.length === 0) return read.Diagnostics;
+		if (!this._generate || read.Diagnostics.some((d) => d.Severity === Severity.Error) || read.Groups.length === 0) return read.Diagnostics;
 		const compiled = Compile(read);
 		for (const [name, text] of Object.entries(GenerateTypeScript(compiled, ShortKeys(compiled)).Files)) {
 			const file = `${Generated}/${name}`;
