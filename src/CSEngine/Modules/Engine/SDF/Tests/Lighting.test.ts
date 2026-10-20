@@ -1815,6 +1815,17 @@ describe( "SdfLightBuffer", () => {
 			),
 		);
 
+		// it keeps from its previous frame once that one is whole
+		expect( lighting.setFloat ).toHaveBeenCalledWith( "lightHistory", 0 );
+		light.HasHistory = true;
+		light.Material.bind(
+			Matrix.Identity(),
+			layer.Mesh,
+			lighting as unknown as Effect,
+		);
+		expect( lighting.setFloat ).toHaveBeenCalledWith( "lightHistory", 1 );
+		light.HasHistory = false;
+
 		// the screen grown: the buffer too
 		const width = vi.spyOn( engine, "getRenderWidth" )
 			.mockReturnValue( 333 );
@@ -1836,6 +1847,19 @@ describe( "SdfLightBuffer", () => {
 
 		expect( EffectOf( direct.Material, direct.Mesh ).defines )
 			.toContain( "#define LIGHT_START" );
+		// and its own pass marches, at its own size (no corners to read)
+		const alone = SpyEffect();
+
+		direct.Light!.Material.bind(
+			Matrix.Identity(),
+			direct.Mesh,
+			alone as unknown as Effect,
+		);
+		expect( alone.setFloat2 ).not.toHaveBeenCalledWith(
+			"lightBufferScale",
+			expect.anything(),
+			expect.anything(),
+		);
 		direct.Dispose();
 		context.Dispose();
 	} );
@@ -1924,6 +1948,9 @@ describe( "SdfShadowCache", () => {
 		layer.StepScale = 0.5;
 		layer.Update();
 		expect( cache.Valid ).toBe( false );
+		// the march's relaxation is a setting too
+		layer.Relaxation = 1.2;
+		expect( layer.Relaxation ).toBe( 1.2 );
 		layer.Update();
 		layer.Mesh.position.x += 1;
 		layer.Mesh.computeWorldMatrix( true );

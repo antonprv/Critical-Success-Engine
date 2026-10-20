@@ -496,15 +496,12 @@ export function CreateRaymarchMaterial(
 				}
 				if ( stage?.Stage === "light" ) {
 					const size = stage.Target().getSize();
-					const kept = stage.Kept?.();
+					// built from the corners: always with the buffer to keep
+					// from
+					const kept = stage.Kept!();
 
-					if ( kept ) {
-						effect.setTexture( "lightBuffer", kept.Target );
-						effect.setFloat(
-							"lightHistory",
-							kept.HasHistory ? 1 : 0,
-						);
-					}
+					effect.setTexture( "lightBuffer", kept.Target );
+					effect.setFloat( "lightHistory", kept.HasHistory ? 1 : 0 );
 					effect.setFloat2(
 						"lightBufferScale",
 						size.width / FMath.Max( 1, checker.Screen.Width ),
