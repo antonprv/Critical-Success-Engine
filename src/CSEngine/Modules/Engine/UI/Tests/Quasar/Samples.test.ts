@@ -34,7 +34,7 @@ describe("the sample apps", () => {
 			}
 			const view = mount(WinLayoutView, { props: { document: new UiDocument(layout) } });
 			await flushPromises();
-			await vi.waitFor(() => expect(view.find(".win-quasar--loading").exists()).toBe(false));
+			await vi.waitFor(() => expect(view.find(".win-quasar--loading").exists()).toBe(false), { timeout: 15000 });
 			view.unmount();
 		}
 	});

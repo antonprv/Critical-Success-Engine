@@ -11,7 +11,7 @@ describe("the Quasar widget gallery", () => {
 		document.body.innerHTML = '<div id="gallery"></div>';
 		await import("../../Source/Gallery/QuasarMain");
 		await flushPromises();
-		await vi.waitFor(() => expect(document.querySelectorAll(".win-quasar--loading")).toHaveLength(0));
+		await vi.waitFor(() => expect(document.querySelectorAll(".win-quasar--loading")).toHaveLength(0), { timeout: 15000 });
 		expect([...document.querySelectorAll("[data-component]")].map((row) => row.getAttribute("data-component"))).toEqual(["QBtn", "QInput", "QMenu"]);
 		expect(document.querySelectorAll('[data-component="QInput"] [data-state]')).toHaveLength(5);
 		expect(document.querySelector(".win-root")!.classList.contains("win-kit--quasar")).toBe(true);

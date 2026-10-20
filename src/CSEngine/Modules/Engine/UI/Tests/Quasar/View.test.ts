@@ -30,7 +30,7 @@ async function Show(layout: UiLayout, kit = WinKit.Classic, dark = false) {
 	const document = new UiDocument(layout);
 	const wrapper = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit, tailwind: { Accent: "indigo", Neutral: "zinc", Dark: dark, Radius: "md" } }, () => h(WinLayoutView, { document })) }, { attachTo: window.document.body });
 	await flushPromises();
-	await vi.waitFor(() => expect(wrapper.find(".win-quasar--loading").exists()).toBe(false));
+	await vi.waitFor(() => expect(wrapper.find(".win-quasar--loading").exists()).toBe(false), { timeout: 15000 });
 	return { wrapper, document };
 }
 

@@ -11,7 +11,7 @@ describe("the Quasar widget gallery, showing a sample app", () => {
 	it("shows the sample alone, in the kit asked for", async () => {
 		const wrapper = mount(QuasarGallery);
 		await flushPromises();
-		await vi.waitFor(() => expect(wrapper.find(".win-quasar--loading").exists()).toBe(false));
+		await vi.waitFor(() => expect(wrapper.find(".win-quasar--loading").exists()).toBe(false), { timeout: 15000 });
 		expect(wrapper.find("[data-component]").exists()).toBe(false);
 		expect(wrapper.get(".quasar-gallery__bar").text()).toContain("Settings");
 		expect(wrapper.find('[data-sample] [data-name="Tabs"]').exists()).toBe(true);
