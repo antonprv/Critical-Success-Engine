@@ -1748,7 +1748,9 @@ describe( "SdfLightBuffer", () => {
 		expect( none.Light ).toBeNull();
 		none.Dispose();
 
-		// by default half the screen across and down, before the corners
+		// by default half the screen across and down, after the corners: it
+		// is made from them (no march of its own), and the corners read the
+		// previous frame's
 		const layer = new SdfRaymarchLayer(
 			scene,
 			Grid(),
@@ -1759,7 +1761,7 @@ describe( "SdfLightBuffer", () => {
 
 		expect( light.Resolution ).toBe( 0.5 );
 		expect( targets.indexOf( light.Target ) )
-			.toBeLessThan( targets.indexOf( layer.Checker!.Current ) );
+			.toBeGreaterThan( targets.indexOf( layer.Checker!.Current ) );
 		layer.Mesh.material = light.Material;
 		expect( EffectOf( light.Material, layer.Mesh ).defines )
 			.toContain( "#define LIGHT_PASS" );

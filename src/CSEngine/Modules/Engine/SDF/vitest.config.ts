@@ -7,6 +7,9 @@ import { defineConfig } from "vitest/config";
 // 100% coverage. The demo page is checked in a real browser, not here.
 export default defineConfig( {
 	test: {
+		// the heavy tests (meshing, Babylon scenes) take seconds, more when
+		// every package runs at once
+		testTimeout: 30000,
 		include: [ "Tests/**/*.test.ts" ],
 		clearMocks: true,
 		restoreMocks: true,
