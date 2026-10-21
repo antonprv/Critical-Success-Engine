@@ -12,6 +12,13 @@ export type MainToRenderMessage =
 		gameLogicPort: MessagePort;
 		/** The SDF worker's chunks (SdfToRender), if there is one. */
 		sdfPort?: MessagePort;
+		/**
+		 * What draws: Babylon.js (the default), or CSRender (?renderer=csr,
+		 * in a build with the CSRender module).
+		 */
+		renderer?: "babylon" | "csr";
+		/** CSRender's backend (?gpu=webgpu|webgl2; else the best there is). */
+		gpu?: string | null;
 		devMode: boolean;
 		/**
 		 * Draw as fast as possible instead of at the display's rate

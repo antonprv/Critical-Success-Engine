@@ -33,6 +33,11 @@ declare module "virtual:cse/part/CSharpGameLogic" {
 		| typeof import( "./Modules/CSharpScripting/GameLogicPart" ).Part
 		| null;
 }
+declare module "virtual:cse/part/CsRender" {
+	export const Part:
+		| typeof import( "./Modules/CSRender/RenderPart" ).Part
+		| null;
+}
 declare module "virtual:cse/part/AudioPage" {
 	export const Part: typeof import( "./Modules/Audio/PagePart" ).Part | null;
 }

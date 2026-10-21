@@ -32,6 +32,9 @@ importers:
       '@cse/fastmath':
         specifier: workspace:*
         version: link:../Modules/Common/FastMath
+      '@cse/render':
+        specifier: workspace:*
+        version: link:../Modules/Engine/CSRender
       '@cse/scripting':
         specifier: workspace:*
         version: link:../Modules/Scripting

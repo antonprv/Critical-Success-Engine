@@ -78,6 +78,11 @@ export const EngineParts: readonly {
 	},
 	{ Id: "AudioPage", Module: "Audio", Entry: "Modules/Audio/PagePart.ts" },
 	{
+		Id: "CsRender",
+		Module: "CSRender",
+		Entry: "Modules/CSRender/RenderPart.ts",
+	},
+	{
 		Id: "AudioGameLogic",
 		Module: "Audio",
 		Entry: "Modules/Audio/GameLogicPart.ts",
@@ -545,6 +550,10 @@ export const ModuleSources: Readonly<Record<string, readonly string[]>> = {
 	Audio: [
 		join( CoreSources, "Modules", "Audio" ),
 		join( CoreSources, "Engine", "Services", "AudioService.ts" ),
+	],
+	CSRender: [
+		join( CoreSources, "Modules", "CSRender" ),
+		resolve( CoreSources, "../../Modules/Engine/CSRender" ),
 	],
 };
 

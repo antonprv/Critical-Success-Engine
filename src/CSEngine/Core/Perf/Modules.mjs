@@ -30,6 +30,7 @@ const Markers = {
 	// (its WASM is the project's C# scripts': a project without a .csproj has none either way)
 	CSharpScripting: { Files: [], Text: [ "This C# runtime can't take calls" ] },
 	Audio: { Files: [ /AudioWorker-[^/]*\.js$/ ], Text: [ "createBufferSource" ] },
+	CSRender: { Files: [], Text: [ "WebGPU is not available, running under WebGL2 backend" ] },
 };
 
 /** The builds: what the project's module depends on, and the engine modules that brings. */
@@ -39,6 +40,7 @@ const Cases = [
 	{ Name: "Sdf", Needs: [ "Sdf" ], Has: [ "Physics", "Sdf" ] },
 	{ Name: "CSharpScripting", Needs: [ "CSharpScripting" ], Has: [ "CSharpScripting" ] },
 	{ Name: "Audio", Needs: [ "Audio" ], Has: [ "Audio" ] },
+	{ Name: "CSRender", Needs: [ "CSRender" ], Has: [ "CSRender" ] },
 	{ Name: "Engine", Needs: [ "Engine" ], Has: Object.keys( Markers ) },
 ];
 

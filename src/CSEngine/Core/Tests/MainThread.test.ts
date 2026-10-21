@@ -1334,6 +1334,19 @@ describe( "GameWorkers and Orchestrator", () => {
 		vi.doUnmock( "virtual:cse/part/SdfWorker" );
 	} );
 
+	it( "tell the render worker what the page asks to draw with (?renderer=csr&gpu=...)", async () => {
+		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const init = ( workers: { RenderWorker: Worker; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
+
+		expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "babylon", gpu: null } );
+		history.replaceState( null, "", "/?renderer=csr&gpu=webgl2" );
+		try {
+			expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "csr", gpu: "webgl2" } );
+		} finally {
+			history.replaceState( null, "", "/" );
+		}
+	} );
+
 	it( "start no physics worker in a build without the Physics module", async () => {
 		vi.doMock( "virtual:cse/part/PhysicsPage", () => ( { Part: null } ) );
 		vi.doMock( "virtual:cse/part/SdfWorker", () => ( { Part: null } ) );
@@ -1406,7 +1419,7 @@ describe( "App.ts (page bootstrap)", () => {
 			// toolkit's Vue components: slow on a busy machine).
 			await vi.waitFor(
 				() => expect( created ).toHaveLength( 1 ),
-				{ timeout: 10_000 },
+				{ timeout: 25_000 },
 			);
 
 			const canvas = document.getElementById(

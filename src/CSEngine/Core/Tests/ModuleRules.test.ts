@@ -48,7 +48,7 @@ const Web: ModuleRulesTarget = {
 };
 const Desktop: ModuleRulesTarget = { ...Web, Platform: "Desktop" };
 /** "Engine": the core and every optional module. */
-const All = [ "Engine", "Physics", "Sdf", "CSharpScripting", "Audio" ];
+const All = [ "Engine", "Physics", "Sdf", "CSharpScripting", "Audio", "CSRender" ];
 
 let sandbox = "";
 
@@ -269,7 +269,7 @@ describe( "a build's rules", () => {
 				source.indexOf( "export const UiManifest" ),
 			);
 
-			expect( descriptors ).toContain( "\"Audio\",\n    \"UIGame\"\n  ],\n  \"Thread\": \"GameLogic\",\n  \"PublicDependencies\": [\n    \"Engine\"," );
+			expect( descriptors ).toContain( "\"CSRender\",\n    \"UIGame\"\n  ],\n  \"Thread\": \"GameLogic\",\n  \"PublicDependencies\": [\n    \"Engine\"," );
 			expect( descriptors ).toContain( "\"PrivateDependencies\": [\n    \"UIGame\"\n  ]" );
 			// the rules file is the build's business, not the module's
 			expect( descriptors ).not.toContain( "\"Rules\"" );

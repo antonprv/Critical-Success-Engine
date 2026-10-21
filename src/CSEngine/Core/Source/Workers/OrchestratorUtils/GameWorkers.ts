@@ -164,6 +164,13 @@ export class GameWorkers {
 				!== "off",
 			sdfOcclusion: new URLSearchParams( location.search ).get( "sdfao" )
 				!== "off",
+			// ?renderer=csr: CSRender draws instead of Babylon.js; ?gpu=: its
+			// backend
+			renderer: new URLSearchParams( location.search ).get( "renderer" )
+				=== "csr"
+				? "csr"
+				: "babylon",
+			gpu: new URLSearchParams( location.search ).get( "gpu" ),
 			// ?aa=msaa / ?aa=off: multisampled edges, or none
 			antialias: Antialias(
 				new URLSearchParams( location.search ).get( "aa" ),

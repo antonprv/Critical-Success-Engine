@@ -5,10 +5,12 @@ import { FMath } from "@cse/fastmath";
 import type { SdfToRender } from "@cse/sdf";
 import type { SdfRenderReceiver } from "@cse/sdf/render";
 import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
+import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import { EntityMeshRegistry } from "./Render/EntityMeshRegistry";
 import { RenderScene } from "./Render/RenderScene";
+import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import type {
 	CameraPose,
@@ -29,7 +31,7 @@ const MaxOutstanding = 2;
 
 // Only for "resize", which may arrive before "init"; everything after init gets
 // the scene and registry passed in.
-let renderScene: RenderScene | null = null;
+let renderScene: WorkerScene | null = null;
 
 /** The SDF world's chunks and dynamic edits, if there is an SDF worker. */
 let sdfReceiver: SdfRenderReceiver | null = null;
@@ -47,7 +49,9 @@ self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 
 	switch ( message.type ) {
 		case RenderMsg.Init:
-			Init( message );
+			void Init( message ).catch( ( error: Error ) => Logger.LogError(
+				`[RenderWorker] the renderer did not start: ${ error.message }`,
+			) );
 			break;
 		case RenderMsg.Resize:
 			renderScene?.Resize(
@@ -63,9 +67,13 @@ self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 	}
 };
 
-function Init(
-	message: Extract<MainToRenderMessage, { type: RenderMsg.Init; }>,
-): void {
+type InitMessage = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
+
+/** The Babylon.js renderer, its entities and the SDF world's chunks. */
+function Babylon( message: InitMessage ): {
+	Scene: WorkerScene;
+	Registry: WorkerRegistry;
+} {
 	const scene = new RenderScene(
 		message.canvas,
 		message.width,
@@ -77,13 +85,8 @@ function Init(
 	if ( ( message.antialias ?? "fxaa" ) === "fxaa" ) {
 		scene.UseFxaa();
 	}
-
-	if ( message.uncapped ) {
-		scene.Uncap();
-	}
 	const registry = new EntityMeshRegistry( scene.Scene, scene.AssetLoader );
 
-	// the SDF world's chunks come straight from the SDF worker
 	// the SDF world's chunks (a build with the Sdf module has its port)
 	if ( message.sdfPort && SdfRenderPart ) {
 		const sdf = new SdfRenderPart.Receiver( scene.Scene, {
@@ -97,6 +100,19 @@ function Init(
 			}
 		};
 		sdfReceiver = sdf;
+	}
+	return { Scene: scene, Registry: registry };
+}
+
+async function Init( message: InitMessage ): Promise<void> {
+	// CSRender, when the page asks for it and the build has it
+	const { Scene: scene, Registry: registry } = message.renderer === "csr"
+		&& CsRenderPart
+		? await CsRenderPart.Create( message )
+		: Babylon( message );
+
+	if ( message.uncapped ) {
+		scene.Uncap();
 	}
 	renderScene = scene;
 	const gameLogicPort = message.gameLogicPort;
@@ -122,8 +138,8 @@ function Init(
  * Applies the newest game state (true when there was one) and asks for more.
  */
 function BeforeRender(
-	scene: RenderScene,
-	registry: EntityMeshRegistry,
+	scene: WorkerScene,
+	registry: WorkerRegistry,
 	Post: ( message: RenderToGameLogicMessage ) => void,
 ): boolean {
 	const fresh = pendingFrame !== null;
@@ -154,8 +170,8 @@ function BeforeRender(
 
 function HandleGameLogicMessage(
 	message: GameLogicToRenderMessage,
-	renderScene: RenderScene,
-	registry: EntityMeshRegistry,
+	renderScene: WorkerScene,
+	registry: WorkerRegistry,
 	Post: ( message: RenderToGameLogicMessage ) => void,
 ): void {
 

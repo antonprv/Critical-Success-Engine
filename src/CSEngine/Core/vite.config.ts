@@ -95,6 +95,15 @@ export const EngineAliases = {
 		RootDirectory,
 		"../Modules/Engine/SDF/Source/Index.ts",
 	),
+	"@cse/render": resolve(
+		RootDirectory,
+		"../Modules/Engine/CSRender/Source/Index.ts",
+	),
+	// three.js is CSRender's own (carried over: Vendor/three)
+	"three/webgpu": resolve(
+		RootDirectory,
+		"../Modules/Engine/CSRender/Vendor/three/src/Three.WebGPU.js",
+	),
 	"@cse/ui/game": resolve(
 		RootDirectory,
 		"../Modules/Engine/UI/Source/Runtime/GameUiModule.ts",

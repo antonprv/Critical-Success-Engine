@@ -78,6 +78,7 @@ export const EngineModuleNames: readonly string[] = [
 	"Sdf",
 	"CSharpScripting",
 	"Audio",
+	"CSRender",
 ];
 
 /**

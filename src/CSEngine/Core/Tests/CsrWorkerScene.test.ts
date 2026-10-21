@@ -1,0 +1,154 @@
+/* eslint-disable @cse/max-len */
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RendererLike } from "@cse/render";
+import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
+import { Part } from "../Source/Modules/CSRender/RenderPart";
+import { Logger } from "../Source/Logging/Logger";
+import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
+
+afterEach( () => {
+	vi.useRealTimers();
+} );
+
+/** three.js's renderer stood in for, on a WebGL2 context whose fences the test signals. */
+function Three() {
+	const busy = { frames: 0 };
+	const three: RendererLike = {
+		init: vi.fn( async () => undefined ),
+		setPixelRatio: vi.fn(),
+		setSize: vi.fn(),
+		render: vi.fn(),
+		dispose: vi.fn(),
+		info: { render: { drawCalls: 2, triangles: 24 } },
+		backend: {},
+	};
+
+	return { three, busy, Make: () => three };
+}
+
+const Init = ( more: Record<string, unknown> = {} ) => ( {
+	type: RenderMsg.Init,
+	canvas: { width: 1600, height: 900 } as OffscreenCanvas,
+	gameLogicPort: {} as MessagePort,
+	devMode: false,
+	width: 800,
+	height: 450,
+	devicePixelRatio: 2,
+	...more,
+} ) as Parameters<typeof CsrWorkerScene.Create>[0];
+
+describe( "the render worker's scene on CSRender", () => {
+	it( "starts on the page's canvas with what it asked for, and is sized", async () => {
+		const { three, Make } = Three();
+		const scene = await CsrWorkerScene.Create( Init( { gpu: "webgl2", antialias: "msaa" } ), { Make } );
+
+		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
+		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", width: 1600, height: 900 } );
+		scene.SetClearColor( 1, 0, 0 );
+		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
+		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
+		// a zero height: no division by it
+		scene.Resize( 10, 0, 1 );
+		expect( scene.Csr.Camera.aspect ).toBe( 10 );
+		// no options, no ?gpu=: the best there is (Node: three.js's renderer can't start)
+		await expect( CsrWorkerScene.Create( Init() ) ).rejects.toThrow();
+	} );
+
+	it( "draws at the display's rate: every frame, timed, with what was drawn", async () => {
+		const { three, Make } = Three();
+		const frames: ( () => void )[] = [];
+		const scene = await CsrWorkerScene.Create( Init(), { Make } );
+		const capped = new CsrWorkerScene( ( scene as unknown as { _renderer: never; } )._renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const before = vi.fn( () => true as boolean | void );
+
+		capped.RunRenderLoop( before );
+		frames.shift()!();
+		before.mockReturnValue( undefined );
+		frames.shift()!();
+		before.mockReturnValue( true );
+		frames.shift()!();
+		expect( three.render ).toHaveBeenCalledTimes( 3 );
+		const perf = capped.Perf.Take();
+
+		expect( [ perf["frame"]?.length, perf["fresh"]?.length, perf["draws"], perf["triangles"]?.[0] ] ).toEqual( [ 2, 1, [ 2, 2, 2 ], 24 ] );
+		// the default frame clock: the worker's requestAnimationFrame
+		const raf = vi.fn();
+
+		vi.stubGlobal( "self", { requestAnimationFrame: raf } );
+		new CsrWorkerScene( ( scene as unknown as { _renderer: never; } )._renderer, Init().canvas ).RunRenderLoop( before );
+		expect( raf ).toHaveBeenCalledTimes( 1 );
+		vi.unstubAllGlobals();
+	} );
+
+	it( "uncapped, draws only what is new, and waits while the GPU has four frames", async () => {
+		const { three, Make } = Three();
+		const scene = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( scene as unknown as { _renderer: { GpuBusy: ( max: number ) => boolean; }; } )._renderer;
+		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
+		let fresh = true;
+
+		scene.Uncap();
+		scene.RunRenderLoop( () => {
+			const was = fresh;
+			fresh = false;
+			return was;
+		} );
+		await vi.waitFor( () => expect( three.render ).toHaveBeenCalledTimes( 1 ) );
+		// nothing new: asleep; woken: drawn again
+		await new Promise( ( done ) => setTimeout( done, 20 ) );
+		expect( three.render ).toHaveBeenCalledTimes( 1 );
+		scene.Wake();
+		await vi.waitFor( () => expect( three.render ).toHaveBeenCalledTimes( 2 ) );
+		// the GPU busy: asked again at once, then every millisecond, then drawn
+		busy.mockReturnValue( true );
+		let now = 1000;
+		const clock = vi.spyOn( performance, "now" ).mockImplementation( () => ( now += 0.2 ) );
+
+		scene.Wake();
+		await new Promise( ( done ) => setTimeout( done, 20 ) );
+		expect( three.render ).toHaveBeenCalledTimes( 2 );
+		busy.mockReturnValue( false );
+		await vi.waitFor( () => expect( three.render ).toHaveBeenCalledTimes( 3 ) );
+		clock.mockRestore();
+		// awake already: a Wake doesn't kick it twice
+		scene.Wake();
+		scene.Wake();
+	} );
+} );
+
+describe( "the game's entities in CSRender", () => {
+	it( "are the primitives; a model isn't drawn yet, said once", async () => {
+		const { Make } = Three();
+		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
+		const csr = scene.Csr;
+		const warn = vi.spyOn( Logger, "LogWarning" ).mockImplementation( () => undefined );
+
+		expect( registry ).toBeInstanceOf( CsrRegistry );
+		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 3, { shape: RendMesh.Capsule, radius: 0.5, height: 2 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 4, { shape: RendMesh.Cylinder, diameter: 1, height: 1 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 5, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "a.glb" }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 6, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "b.glb" }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 7, { shape: RendMesh.Triangles, vertices: [] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		expect( [ csr.Count, warn.mock.calls.length ] ).toEqual( [ 4, 2 ] );
+		// a frame's poses: id, then position and rotation, eight numbers each
+		const batch = new Float64Array( [ 1, 5, 6, 7, 0, 0, 0, 1, 2, 1, 1, 1, 0, 0, 0, 1 ] );
+
+		registry.ApplyTransformBatch( batch.buffer, 2 );
+		registry.SetVisible( 2, false );
+		registry.SetColor( 1, [ 0, 0, 1 ] );
+		const box = csr.Scene.children.find( ( c ) => c.position.x === 5 )!;
+
+		expect( box.position.toArray() ).toEqual( [ 5, 6, 7 ] );
+		registry.Remove( 1 );
+		expect( csr.Count ).toBe( 3 );
+		registry.Clear();
+		expect( csr.Count ).toBe( 0 );
+		expect( Part.Scene.name ).toBe( "CsScene" );
+	} );
+} );

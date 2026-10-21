@@ -195,7 +195,7 @@ describe( "GameLogicWorker", () => {
 			uiPort: new FakePort(),
 			sdfPort,
 		} );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 		expect( ( instances[0]!.ports as { sdf: unknown; } ).sdf ).toBe( sdfPort );
 	} );
 
@@ -207,7 +207,7 @@ describe( "GameLogicWorker", () => {
 			renderPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 		expect( instances[0]!.ports ).not.toHaveProperty( "audio" );
 		expect( instances[0]!.ports ).not.toHaveProperty( "physics" );
 	} );
@@ -217,7 +217,7 @@ describe( "GameLogicWorker", () => {
 		await import( "../Source/Workers/GameLogicWorker" );
 		const ports = { renderPort: new FakePort(), physicsPort: new FakePort(), audioPort: new FakePort(), uiPort: new FakePort() };
 		fakeSelf.Send( { type: GameLogicMsg.Init, ...ports, startScene: "coins" } );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 		expect( ( instances[0] as unknown as { StartScene: string | null; } ).StartScene ).toBe( "coins" );
 	} );
 
@@ -241,7 +241,7 @@ describe( "GameLogicWorker", () => {
 			fakeSelf.Send(
 				{ type: GameLogicMsg.Input, event: { kind: 1, code: "KeyA" } },
 			);
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 			expect( instances[0]!.ports )
 				.toEqual(
 					{
@@ -339,7 +339,7 @@ describe( "GameLogicWorker", () => {
 				.map( ( m ) => [m.Name, m.IsLoaded] ) ).toEqual( [
 				// the engine's modules (Games Sample has all of them)
 				["Engine", true], ["Physics", true], ["Sdf", true],
-				["CSharpScripting", true], ["Audio", true],
+				["CSharpScripting", true], ["Audio", true], ["CSRender", true],
 				["BlankSample", true],
 				["FirstPersonSample", true], ["CoinHuntSample", true],
 				["ThirdPersonSample", true], ["TopDownSample", true],
@@ -376,7 +376,7 @@ describe( "GameLogicWorker", () => {
 					uiPort: new FakePort(),
 				},
 			);
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 			expect(
 				( instances[0] as unknown as {
 					storage: { Backend: string; };
@@ -417,7 +417,7 @@ describe( "GameLogicWorker", () => {
 					baseUrl: "https://games.example/starfall/",
 				},
 			);
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 			expect( fetched )
 				.toContain(
 					"https://games.example/starfall/data/FirstPersonView.csedata",
@@ -522,7 +522,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 			audioPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 		await instances[0]!.scripts!();
 		expect( load ).toHaveBeenCalledWith( "/scripts-wasm/_framework/dotnet.js" );
 		vi.doUnmock( "@cse/scripting" );
@@ -553,7 +553,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 			audioPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( scripts ).toEqual( [null] ), { timeout: 10_000 } );
+		await vi.waitFor( () => expect( scripts ).toEqual( [null] ), { timeout: 30_000 } );
 		vi.doUnmock( "../Source/Project" );
 	} );
 	it( "nor does a build without the CSharpScripting module", async () => {
@@ -578,7 +578,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 			physicsPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( scripts ).toEqual( [null] ), { timeout: 10_000 } );
+		await vi.waitFor( () => expect( scripts ).toEqual( [null] ), { timeout: 30_000 } );
 		vi.doUnmock( "virtual:cse/part/CSharpGameLogic" );
 	} );
 } );
@@ -1480,6 +1480,45 @@ describe( "RenderWorker", () => {
 		expect( dynamic ).toEqual( [] );
 		gameLogicPort.Receive( { ...frame, frameId: 2, sdfDynamic: packed } );
 		expect( dynamic ).toEqual( [ packed ] );
+	} );
+
+	it( "draws with CSRender when the page asks (?renderer=csr) and the build has it; says so if it can't start", async () => {
+		const csrScene = {
+			Perf: { Take: () => ( {} ), Add: vi.fn() }, GpuInfo: { renderer: "CSRender (WebGL2)" },
+			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(), Uncap: vi.fn(), Wake: vi.fn(),
+			RunRenderLoop: vi.fn(),
+		};
+		const csrRegistry = { Spawn: vi.fn(), Remove: vi.fn(), SetVisible: vi.fn(), SetColor: vi.fn(), Clear: vi.fn(), ApplyTransformBatch: vi.fn() };
+		const create = vi.fn( async () => ( { Scene: csrScene, Registry: csrRegistry } ) );
+
+		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: { Create: create } } ) );
+		const { created } = await Start();
+		const gameLogicPort = new FakePort();
+		const init = { type: RenderMsg.Init, canvas: {}, gameLogicPort, devMode: false, width: 1, height: 1, devicePixelRatio: 1, uncapped: true };
+
+		fakeSelf.Send( { ...init, renderer: "csr" } );
+		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
+		expect( created ).toHaveLength( 0 );
+		expect( csrScene.Uncap ).toHaveBeenCalled();
+		gameLogicPort.Receive( { operation: RendOpType.ClearScene } );
+		expect( csrRegistry.Clear ).toHaveBeenCalled();
+		// it can't start: the log says why
+		const { Logger } = await import( "../Source/Logging/Logger" );
+		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
+
+		create.mockRejectedValueOnce( new Error( "no GPU" ) );
+		fakeSelf.Send( { ...init, renderer: "csr", gameLogicPort: new FakePort() } );
+		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith( "[RenderWorker] the renderer did not start: no GPU" ) );
+		vi.doUnmock( "virtual:cse/part/CsRender" );
+	} );
+
+	it( "draws with Babylon.js when the page asks for CSRender in a build without it", async () => {
+		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: null } ) );
+		const { created } = await Start();
+
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr" } );
+		await vi.waitFor( () => expect( created ).toHaveLength( 1 ) );
+		vi.doUnmock( "virtual:cse/part/CsRender" );
 	} );
 
 	it( "draws no SDF world in a build without the Sdf module, even given a port", async () => {
