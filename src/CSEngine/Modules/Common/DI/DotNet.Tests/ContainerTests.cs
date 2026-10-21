@@ -5,6 +5,11 @@ using Xunit;
 
 namespace CSEngine.DI.Tests
 {
+	[Unbound( "Audio is off" )]
+	public interface ISound
+	{
+	}
+
 	public interface IScore
 	{
 		int Points { get; }
@@ -152,6 +157,8 @@ namespace CSEngine.DI.Tests
 			InvalidOperationException error = Assert.Throws<InvalidOperationException>( () => container.Inject( new Needy() ) );
 			Assert.Equal( "Needy._score needs IScore, and nothing is bound to it", error.Message );
 			Assert.Equal( "Nothing is bound to IScore", Assert.Throws<InvalidOperationException>( () => container.Resolve<IScore>() ).Message );
+			// a contract may say why nothing would be bound to it
+			Assert.Equal( "Nothing is bound to ISound: Audio is off", Assert.Throws<InvalidOperationException>( () => container.Resolve<ISound>() ).Message );
 		}
 
 		[Fact]

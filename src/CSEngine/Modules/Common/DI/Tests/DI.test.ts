@@ -197,6 +197,12 @@ describe( "binding and resolving (Zenjex style)", () => {
 				.toThrow( "Nothing is bound to ILog" );
 			expect( container.TryResolve( ILog ) ).toBeNull();
 			expect( container.Has( ILog ) ).toBe( false );
+			// a contract may say why nothing would be bound to it
+			const ISound = Contract<object>( "ISound", "Audio is off" );
+
+			expect( () => container.Resolve( ISound ) )
+				.toThrow( "Nothing is bound to ISound: Audio is off" );
+			expect( String( ISound ) ).toBe( "ISound" );
 		},
 	);
 } );

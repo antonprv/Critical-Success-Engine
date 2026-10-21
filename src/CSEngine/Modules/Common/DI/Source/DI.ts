@@ -17,17 +17,26 @@
 export interface Contract<T> {
 	readonly Name: string;
 	readonly Id: number;
+	/**
+	 * Why nothing may be bound to it, said when nothing is (the engine's
+	 * contracts of a module a project's build hasn't).
+	 */
+	readonly Unbound?: string;
 	/** Phantom: keeps Contract<A> and Contract<B> apart for the compiler. */
 	readonly _type?: T;
 }
 
 let NextContractId = 0;
 
-/** A new contract (every call makes a different one, whatever the name). */
-export function Contract<T>( name: string ): Contract<T> {
+/**
+ * A new contract (every call makes a different one, whatever the name);
+ * `unbound`: what to say when nothing is bound to it.
+ */
+export function Contract<T>( name: string, unbound?: string ): Contract<T> {
 	return {
 		Name: name,
 		Id: NextContractId++,
+		...unbound === undefined ? {} : { Unbound: unbound },
 		toString: () => name,
 	} as Contract<T>;
 }
@@ -324,7 +333,11 @@ export class Container {
 		const found = this.Find( contract );
 
 		if ( !found ) {
-			throw new Error( `Nothing is bound to ${ contract.Name }` );
+			const why = contract.Unbound === undefined
+				? ""
+				: `: ${ contract.Unbound }`;
+
+			throw new Error( `Nothing is bound to ${ contract.Name }${ why }` );
 		}
 		return found.container.Instance( found.binding ) as T;
 	}

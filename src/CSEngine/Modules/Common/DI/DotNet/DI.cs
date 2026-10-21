@@ -27,6 +27,16 @@ namespace CSEngine.DI
 		internal string Member { get; set; } = "";
 	}
 
+	/// <summary>
+	/// Says why nothing may be bound to a contract, said when nothing is (the twin of <c>Contract( name, unbound )</c>
+	/// of @cse/di: the engine's contracts of a module a project's build hasn't).
+	/// </summary>
+	[AttributeUsage( AttributeTargets.Interface | AttributeTargets.Class )]
+	public sealed class UnboundAttribute( string why ) : Attribute
+	{
+		public string Why { get; } = why;
+	}
+
 	/// <summary>A singleton the container makes at build (NonLazy) has this called then.</summary>
 	public interface IInitializable
 	{
@@ -188,7 +198,10 @@ namespace CSEngine.DI
 		public T Resolve<T>() where T : class => (T)Resolve( typeof( T ) );
 
 		public object Resolve( Type contract ) =>
-			TryResolve( contract ) ?? throw new InvalidOperationException( $"Nothing is bound to {contract.Name}" );
+			TryResolve( contract ) ?? throw new InvalidOperationException( $"Nothing is bound to {contract.Name}{Why( contract )}" );
+
+		private static string Why( Type contract ) =>
+			contract.GetCustomAttribute<UnboundAttribute>() is { } unbound ? $": {unbound.Why}" : "";
 
 		public T? TryResolve<T>() where T : class => (T?)TryResolve( typeof( T ) );
 
