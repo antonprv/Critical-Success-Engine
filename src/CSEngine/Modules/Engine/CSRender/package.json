@@ -11,6 +11,8 @@
 		".": "./Source/Index.ts"
 	},
 	"scripts": {
+		"dev": "vite",
+		"shoot": "node Demo/Shoot.mjs",
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
@@ -23,6 +25,8 @@
 		"eslint": "^10.11.0",
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.71.0",
-		"vitest": "^5.0.3"
+		"vitest": "^5.0.3",
+		"vite": "^8.3.2",
+		"playwright-core": "^1.63.0"
 	}
 }

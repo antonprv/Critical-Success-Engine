@@ -129,13 +129,28 @@ export class CsScene {
 		this.Scene.add( mesh );
 		this.SetPose( id, pose );
 		if ( compile ) {
-			// compiled on a mesh of its own: the entity keeps being drawn
-			void compile( new Mesh( geometry, material ) ).then( () => {
+			// compiled on a mesh of its own (the entity keeps being drawn),
+			// one at a time: three.js's compileAsync can't run two at once.
+			// A compile that fails gives the material anyway - it compiles
+			// when first drawn, as without this.
+			const Own = (): void => {
 				if ( this._entities.get( id ) === mesh ) {
 					mesh.material = material;
 				}
-			} );
+			};
+
+			this._compiling = this._compiling
+				.then( () => compile( new Mesh( geometry, material ) ) )
+				.then( Own, Own );
 		}
+	}
+
+	/** The compiles in turn: the last one queued. */
+	private _compiling: Promise<void> = Promise.resolve();
+
+	/** Resolves once every material queued so far has compiled. */
+	public get Compiled(): Promise<void> {
+		return this._compiling;
 	}
 
 	/** Whether an entity is drawn with its own material (not the fallback). */

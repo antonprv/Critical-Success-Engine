@@ -58,36 +58,42 @@ describe( "the same TSL to WGSL (WebGPU)", () => {
 } );
 
 describe( "a new mesh's shader", () => {
-	it( "compiles while the mesh is drawn with the fallback; then it gets its own", async () => {
-		const done: ( () => void )[] = [];
+	it( "compiles while the mesh is drawn with the fallback, one at a time; then it gets its own", async () => {
+		const done: ( ( ok: boolean ) => void )[] = [];
 		const compiled: Mesh[] = [];
 		const scene = new CsScene( {
-			Compile: ( mesh ) => new Promise<void>( ( resolve ) => {
+			Compile: ( mesh ) => new Promise<void>( ( resolve, reject ) => {
 				compiled.push( mesh );
-				done.push( resolve );
+				done.push( ( ok ) => ( ok ? resolve() : reject( new Error( "lost" ) ) ) );
 			} ),
 		} );
 
 		scene.Spawn( 1, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
 		scene.Spawn( 2, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], undefined, "Basic" );
+		scene.Spawn( 3, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
 		const box = scene.Scene.children.find( ( c ) => c instanceof Mesh ) as Mesh;
 
 		expect( [ box.material, scene.Ready( 1 ), scene.Ready( 2 ) ] ).toEqual( [ scene.Fallback, false, false ] );
-		// compiled on a mesh of their own, with their own materials
+		// one compile at a time (three.js's compileAsync can't run two at once)
+		await vi.waitFor( () => expect( compiled ).toHaveLength( 1 ) );
 		expect( compiled[0]!.material ).toBeInstanceOf( MeshLambertNodeMaterial );
-		expect( compiled[1]!.material ).toBeInstanceOf( MeshBasicNodeMaterial );
 		// the colour goes to its own material at once
 		scene.SetColor( 1, [ 0, 1, 0 ] );
 		expect( ( compiled[0]!.material as MeshLambertNodeMaterial ).color.toArray() ).toEqual( [ 0, 1, 0 ] );
-		done[0]!();
+		done[0]!( true );
 		await vi.waitFor( () => expect( scene.Ready( 1 ) ).toBe( true ) );
 		expect( box.material ).toBe( compiled[0]!.material );
+		await vi.waitFor( () => expect( compiled ).toHaveLength( 2 ) );
+		expect( compiled[1]!.material ).toBeInstanceOf( MeshBasicNodeMaterial );
 		// gone before its shader was ready: nothing to swap
 		scene.Remove( 2 );
-		done[1]!();
-		await Promise.resolve();
-		expect( scene.Ready( 2 ) ).toBe( true );
+		done[1]!( true );
+		await vi.waitFor( () => expect( compiled ).toHaveLength( 3 ) );
 		expect( scene.Has( 2 ) ).toBe( false );
+		// a compile that fails: the material all the same (it compiles when drawn)
+		done[2]!( false );
+		await scene.Compiled;
+		expect( scene.Ready( 3 ) ).toBe( true );
 	} );
 
 	it( "is compiled by the renderer, for the scene's camera", async () => {
