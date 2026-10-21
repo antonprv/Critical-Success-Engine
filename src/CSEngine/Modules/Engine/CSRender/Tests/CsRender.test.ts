@@ -1,0 +1,162 @@
+/* eslint-disable @cse/max-len */
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it, vi } from "vitest";
+import { Mesh, MeshLambertMaterial } from "three/webgpu";
+import {
+	BackendChoiceOf,
+	ChooseBackend,
+	CsRenderer,
+	CsScene,
+	type RendererLike,
+} from "../Source/Index";
+
+describe( "the backend", () => {
+	it( "is the most advanced the browser has: WebGPU with an adapter, else WebGL2", async () => {
+		const adapter = { requestAdapter: async () => ( {} ) };
+
+		expect( await ChooseBackend( "auto", adapter ) ).toBe( "WebGPU" );
+		expect( await ChooseBackend( "webgpu", adapter ) ).toBe( "WebGPU" );
+		expect( await ChooseBackend( "webgl2", adapter ) ).toBe( "WebGL2" );
+		expect( await ChooseBackend( "auto", { requestAdapter: async () => null } ) ).toBe( "WebGL2" );
+		expect( await ChooseBackend( "webgpu", { requestAdapter: async () => Promise.reject( new Error( "lost" ) ) } ) ).toBe( "WebGL2" );
+		// Node: no navigator.gpu
+		expect( await ChooseBackend( "auto" ) ).toBe( "WebGL2" );
+		expect( [ BackendChoiceOf( "webgpu" ), BackendChoiceOf( "webgl2" ), BackendChoiceOf( "x" ), BackendChoiceOf( null ) ] )
+			.toEqual( [ "webgpu", "webgl2", "auto", "auto" ] );
+	} );
+} );
+
+/** three.js's renderer stood in for: what it was asked, a WebGL2 or a WebGPU backend. */
+function FakeThree( backend: RendererLike["backend"] ) {
+	const three = {
+		init: vi.fn( async () => undefined ),
+		setPixelRatio: vi.fn(),
+		setSize: vi.fn(),
+		render: vi.fn(),
+		dispose: vi.fn(),
+		info: { render: { drawCalls: 3, triangles: 36 } },
+		backend,
+	};
+	const made: Record<string, unknown>[] = [];
+
+	return { three, made, Make: ( parameters: Record<string, unknown> ) => ( made.push( parameters ), three ) };
+}
+
+/** A WebGL2 context's fences: signalled when the test says. */
+function FakeGl() {
+	const signalled = new Set<object>();
+
+	return {
+		signalled,
+		gl: {
+			SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 3,
+			fenceSync: vi.fn( () => ( {} ) ),
+			flush: vi.fn(),
+			getSyncParameter: ( fence: object ) => ( signalled.has( fence ) ? 3 : 0 ),
+			deleteSync: vi.fn(),
+		} as unknown as WebGL2RenderingContext,
+	};
+}
+
+describe( "the renderer", () => {
+	it( "draws on WebGL2 with a fence a frame, and counts the frames still on the GPU", async () => {
+		const { gl, signalled } = FakeGl();
+		const { three, made, Make } = FakeThree( { gl } );
+		const canvas = {} as OffscreenCanvas;
+		const renderer = await CsRenderer.Create( canvas, { Backend: "webgl2", Antialias: true, Make } );
+		const scene = new CsScene();
+
+		expect( renderer.Backend ).toBe( "WebGL2" );
+		expect( made ).toEqual( [ { canvas, antialias: true, forceWebGL: true } ] );
+		expect( three.init ).toHaveBeenCalled();
+		renderer.Resize( 800, 600, 2 );
+		expect( three.setPixelRatio ).toHaveBeenCalledWith( 2 );
+		expect( three.setSize ).toHaveBeenCalledWith( 800, 600, false );
+		renderer.Render( scene );
+		renderer.Render( scene );
+		expect( three.render ).toHaveBeenCalledWith( scene.Scene, scene.Camera );
+		expect( renderer.GpuBusy( 2 ) ).toBe( true );
+		signalled.add( vi.mocked( gl.fenceSync ).mock.results[0]!.value as object );
+		expect( renderer.GpuBusy( 2 ) ).toBe( false );
+		expect( gl.deleteSync ).toHaveBeenCalledTimes( 1 );
+		expect( renderer.Info ).toEqual( { Draws: 3, Triangles: 36 } );
+		renderer.Dispose();
+		expect( gl.deleteSync ).toHaveBeenCalledTimes( 2 );
+		expect( three.dispose ).toHaveBeenCalled();
+		// a lost context gives no fence: nothing to wait for
+		vi.mocked( gl.fenceSync ).mockReturnValueOnce( null );
+		renderer.Render( scene );
+		expect( renderer.GpuBusy( 1 ) ).toBe( false );
+	} );
+
+	it( "on WebGPU counts the submitted work not yet done", async () => {
+		let done: () => void = () => undefined;
+		const queue = { onSubmittedWorkDone: () => new Promise<void>( ( resolve ) => {
+			done = resolve;
+		} ) };
+		const { made, Make } = FakeThree( { device: { queue } } );
+		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Gpu: { requestAdapter: async () => ( {} ) }, Make } );
+
+		expect( renderer.Backend ).toBe( "WebGPU" );
+		expect( made[0] ).toMatchObject( { antialias: false, forceWebGL: false } );
+		renderer.Render( new CsScene() );
+		expect( renderer.GpuBusy( 1 ) ).toBe( true );
+		done();
+		await vi.waitFor( () => expect( renderer.GpuBusy( 1 ) ).toBe( false ) );
+		// a backend without either (before it has a device): never busy
+		const bare = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( {} ).Make } );
+
+		bare.Render( new CsScene() );
+		expect( bare.GpuBusy( 1 ) ).toBe( false );
+		bare.Dispose();
+	} );
+
+	it( "is three.js's WebGPURenderer by default (which can't start in Node: no GPU)", async () => {
+		await expect( CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2" } ) ).rejects.toThrow();
+	} );
+} );
+
+describe( "the scene", () => {
+	it( "holds the engine's entities by id: shapes, poses, colours, visibility", () => {
+		const scene = new CsScene();
+		const lights = scene.Scene.children.length;
+
+		scene.Spawn( 1, { Kind: "Box", Size: [ 1, 2, 3 ] }, [ 1, 2, 3, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		scene.Spawn( 2, { Kind: "Sphere", Diameter: 2 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.Spawn( 3, { Kind: "Capsule", Radius: 0.5, Height: 2 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.Spawn( 4, { Kind: "Cylinder", Diameter: 1, Height: 3 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.Spawn( 5, { Kind: "Capsule", Radius: 2, Height: 1 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		expect( [ scene.Count, scene.Scene.children.length - lights, scene.Has( 1 ), scene.Has( 9 ) ] ).toEqual( [ 5, 5, true, false ] );
+		const box = scene.Scene.children.find( ( c ) => c instanceof Mesh && c.position.x === 1 ) as Mesh;
+
+		expect( [ box.position.toArray(), ( box.material as MeshLambertMaterial ).color.toArray() ] ).toEqual( [ [ 1, 2, 3 ], [ 1, 0, 0 ] ] );
+		scene.SetPose( 1, [ 4, 5, 6, 0, 1, 0, 0 ] );
+		scene.SetColor( 1, [ 0, 1, 0 ] );
+		scene.SetVisible( 1, false );
+		expect( [ box.position.toArray(), box.quaternion.toArray(), ( box.material as MeshLambertMaterial ).color.toArray(), box.visible ] )
+			.toEqual( [ [ 4, 5, 6 ], [ 0, 1, 0, 0 ], [ 0, 1, 0 ], false ] );
+		// a spawn again replaces it; what isn't there is ignored
+		scene.Spawn( 1, { Kind: "Sphere", Diameter: 1 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		expect( scene.Count ).toBe( 5 );
+		scene.SetPose( 9, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.SetVisible( 9, true );
+		scene.SetColor( 9, [ 1, 1, 1 ] );
+		scene.Remove( 9 );
+		scene.Remove( 2 );
+		expect( scene.Count ).toBe( 4 );
+		scene.Clear();
+		expect( [ scene.Count, scene.Scene.children.length ] ).toEqual( [ 0, lights ] );
+	} );
+
+	it( "has the camera the engine poses, and its clear colour", () => {
+		const scene = new CsScene();
+
+		scene.PoseCamera( [ 1, 2, 3, 0, 0, 0, 1 ], Math.PI / 2 );
+		scene.SetAspect( 2 );
+		scene.SetClearColor( 1, 0, 0 );
+		expect( [ scene.Camera.position.toArray(), scene.Camera.fov, scene.Camera.aspect ] ).toEqual( [ [ 1, 2, 3 ], 90, 2 ] );
+		expect( ( scene.Scene.background as { toArray(): number[]; } ).toArray() ).toEqual( [ 1, 0, 0 ] );
+	} );
+} );

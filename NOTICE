@@ -1,0 +1,8 @@
+Critical Success Engine
+Copyright (c) 2026 Anton Piruev
+
+This product includes code of other projects, carried over and changed. Their licences and what was changed:
+THIRD_PARTY.md. Notices the licences ask to keep:
+
+three.js - src/CSEngine/Modules/Engine/CSRender/Vendor/three
+  Copyright (c) 2010-2026 three.js authors. MIT License (Vendor/three/LICENSE).

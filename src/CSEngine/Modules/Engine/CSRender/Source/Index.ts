@@ -1,0 +1,10 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+// CSRender: the engine's own renderer, on
+// three.js's WebGPU renderer and node shading (Vendor/three). It replaces
+// Babylon.js step by step; until then the render worker picks it with
+// ?renderer=csr.
+export * from "./Backend";
+export * from "./CsRenderer";
+export * from "./CsScene";
