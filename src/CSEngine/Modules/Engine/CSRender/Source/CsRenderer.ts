@@ -16,6 +16,7 @@ import {
 	type GpuLike,
 } from "./Backend";
 import type { CsEnvironment, CsScene } from "./CsScene";
+import { CpuMorph } from "./WebGL1/CpuMorph";
 import { WebGL2On1, type Gl2On1Options } from "./WebGL1/Gl2On1";
 import { WebGL1Renderer } from "./WebGL1/WebGL1Renderer";
 
@@ -176,6 +177,11 @@ export class CsRenderer {
 		return new CsRenderer( three, backend, options.MakeEnvironment );
 	}
 
+	/** three.js's renderer (the loaders ask it what the GPU takes). */
+	public get Three(): RendererLike {
+		return this._three;
+	}
+
 	/** The canvas's size in CSS pixels and the device's pixel ratio. */
 	public Resize( width: number, height: number, ratio: number ): void {
 		this._three.setPixelRatio( ratio );
@@ -196,6 +202,9 @@ export class CsRenderer {
 		this._three.shadowMap.enabled = scene.Lights.Shadows
 			&& this.Backend !== "WebGL1";
 		this.Environment( scene );
+		if ( this.Backend === "WebGL1" ) {
+			CpuMorph( scene.Scene );
+		}
 		this._three.render( scene.Scene, scene.Camera );
 		this.Fence();
 	}

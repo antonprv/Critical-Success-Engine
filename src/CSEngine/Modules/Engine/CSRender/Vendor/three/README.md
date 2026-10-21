@@ -2,8 +2,11 @@
 
 The part of [three.js](https://github.com/mrdoob/three.js) that CSRender is built on: everything `src/Three.WebGPU.js`
 imports (the core, the node system and TSL, `renderers/common`, the WebGPU and WebGL2 backends) - 589 files of `src/` -
-and the add-ons it uses, from `examples/jsm`: cascaded shadows (`csm/CSMShadowNode.js`, `csm/CSMFrustum.js`) and the
-room environment for image-based light (`environments/RoomEnvironment.js`).
+and the add-ons it uses, from `examples/jsm`: cascaded shadows (`csm/CSMShadowNode.js`, `csm/CSMFrustum.js`), the
+room environment for image-based light (`environments/RoomEnvironment.js`), the loaders (`loaders/GLTFLoader.js`,
+`DRACOLoader.js`, `KTX2Loader.js`, with `utils/BufferGeometryUtils.js`, `SkeletonUtils.js`, `WorkerPool.js`,
+`math/ColorSpaces.js`) and their decoders (`libs/`: Draco and Basis Universal - Apache-2.0, their `README.md` beside
+them; meshoptimizer's decoder, ktx-parse, zstddec - MIT).
 
 - Upstream: three.js r187dev (the development branch just after `0.186.0`; `REVISION` in `src/constants.js`), commit
   `d94661f706`. Its types: `@types/three` 0.186.0, the nearest published.
@@ -13,4 +16,4 @@ room environment for image-based light (`environments/RoomEnvironment.js`).
 
 | File | Change |
 |---|---|
-| `examples/jsm/csm/CSMFrustum.js`, `examples/jsm/environments/RoomEnvironment.js` | imports from `three/webgpu`, not `three` (the WebGPU build is the one there is here) |
+| `examples/jsm/csm/CSMFrustum.js`, `environments/RoomEnvironment.js`, `loaders/GLTFLoader.js`, `DRACOLoader.js`, `KTX2Loader.js`, `math/ColorSpaces.js`, `utils/BufferGeometryUtils.js`, `SkeletonUtils.js` | imports from `three/webgpu`, not `three` (the WebGPU build is the one there is here) |

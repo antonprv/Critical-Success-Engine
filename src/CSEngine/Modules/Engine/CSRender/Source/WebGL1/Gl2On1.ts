@@ -439,7 +439,12 @@ class Gl2On1 {
 				index: number,
 				binding: number,
 			) => {
-				this.Program( program ).Blocks[index]!.Binding = binding;
+				// (INVALID_INDEX: a block the program doesn't use)
+				const block = this.Program( program ).Blocks[index];
+
+				if ( block ) {
+					block.Binding = binding;
+				}
 			},
 			uniform1ui: (
 				location: WebGLUniformLocation | null,
@@ -1160,6 +1165,12 @@ class Gl2On1 {
 
 			return texture ? this._textures.get( texture ) : undefined;
 		};
+		/** A mip level of a texture not a power of two (WebGL1 has none). */
+		const Npot = (
+			info: TextureInfo | undefined,
+			level: number,
+		): boolean => level > 0 && info !== undefined
+			&& !( PowerOfTwo( info.Width ) && PowerOfTwo( info.Height ) );
 		/** Makes the bound texture `width` x `height` of a WebGL2 format. */
 		const Made = (
 			target: number,
@@ -1184,7 +1195,7 @@ class Gl2On1 {
 			Object.assign( info, {
 				Width: width,
 				Height: height,
-				Format: this.Format( format ),
+				Format: Compressed( format ) ? format : this.Format( format ),
 				Rg: RgFormats.has( format ),
 			} );
 			this._textures.set( texture, info );
@@ -1274,6 +1285,11 @@ class Gl2On1 {
 				width: number,
 				height: number,
 			) => {
+				// compressed: each level made when its data comes
+				if ( Compressed( format ) ) {
+					Made( target, format, width, height );
+					return;
+				}
 				const [ format1, type ] = this.Unsized( format );
 				const faces = target === GL.TEXTURE_CUBE_MAP ? 6 : 1;
 
@@ -1283,7 +1299,12 @@ class Gl2On1 {
 				}
 				const [ type1 ] = this.Texels( type ?? GL.UNSIGNED_BYTE, null );
 
-				for ( let level = 0; level < levels; level++ ) {
+				// (a texture not a power of two: its first level alone)
+				const count = PowerOfTwo( width ) && PowerOfTwo( height )
+					? levels
+					: 1;
+
+				for ( let level = 0; level < count; level++ ) {
 					for ( let face = 0; face < faces; face++ ) {
 						gl.texImage2D(
 							faces === 6
@@ -1310,6 +1331,9 @@ class Gl2On1 {
 				];
 				const [ format1, sizedType ] = this.Unsized( format );
 
+				if ( Npot( Info( target ), level ) ) {
+					return;
+				}
 				if ( args.length === 6 ) {
 					// ( target, level, format, format, type, source )
 					const source = args[5] as {
@@ -1378,6 +1402,9 @@ class Gl2On1 {
 				const info = Info( target );
 				const format = info?.Format ?? GL.RGBA;
 
+				if ( Npot( info, level ) ) {
+					return;
+				}
 				if ( args.length === 7 ) {
 					// ( target, level, x, y, format, type, source )
 					gl.texSubImage2D(
@@ -1418,6 +1445,47 @@ class Gl2On1 {
 					type1,
 					texels,
 				);
+			},
+			compressedTexSubImage2D: (
+				target: number,
+				level: number,
+				x: number,
+				y: number,
+				width: number,
+				height: number,
+				format: number,
+				data: ArrayBufferView,
+				offset?: number,
+				length?: number,
+			) => {
+				const view = Part( data, offset ?? 0, length );
+
+				if ( Npot( Info( target ), level ) ) {
+					return;
+				}
+				// a whole level of storage: made now, with its data
+				if ( x === 0 && y === 0 && Info( target )?.Format === format ) {
+					gl.compressedTexImage2D(
+						target,
+						level,
+						format,
+						width,
+						height,
+						0,
+						view,
+					);
+				} else {
+					gl.compressedTexSubImage2D(
+						target,
+						level,
+						x,
+						y,
+						width,
+						height,
+						format,
+						view,
+					);
+				}
 			},
 			generateMipmap: ( target: number ) => {
 				const info = Info( target );
@@ -1516,6 +1584,21 @@ class Gl2On1 {
 		}
 		return value;
 	}
+}
+
+/**
+ * Whether a format is a compressed one (S3TC, RGTC, BPTC, ETC, PVRTC, ASTC:
+ * WebGL1 has them through their extensions).
+ */
+function Compressed( format: number ): boolean {
+	return ( format >= 0x83F0 && format <= 0x83F3 )
+		|| ( format >= 0x8C4C && format <= 0x8C4F )
+		|| ( format >= 0x8DBB && format <= 0x8DBE )
+		|| ( format >= 0x8E8C && format <= 0x8E8F )
+		|| ( format >= 0x8C00 && format <= 0x8C03 )
+		|| format === 0x8D64
+		|| ( format >= 0x9270 && format <= 0x9279 )
+		|| ( format >= 0x93B0 && format <= 0x93DD );
 }
 
 /** WebGL2 usages (copy, read) as the draw one WebGL1 has. */

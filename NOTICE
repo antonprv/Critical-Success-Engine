@@ -9,3 +9,9 @@ three.js - src/CSEngine/Modules/Engine/CSRender/Vendor/three
 
 Babylon.js - the WebGL1 context of CSRender (src/CSEngine/Modules/Engine/CSRender/Source/WebGL1/Gl2On1.ts)
   Copyright (c) Babylon.js contributors. Apache License 2.0. Ideas and parts of thinEngine.pure.ts, rewritten.
+
+Draco - src/CSEngine/Modules/Engine/CSRender/Vendor/three/examples/jsm/libs/draco
+  Copyright Google Inc. Apache License 2.0.
+
+Basis Universal - src/CSEngine/Modules/Engine/CSRender/Vendor/three/examples/jsm/libs/basis
+  Copyright Binomial LLC. Apache License 2.0.

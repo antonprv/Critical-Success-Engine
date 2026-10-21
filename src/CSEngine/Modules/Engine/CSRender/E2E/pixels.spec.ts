@@ -20,7 +20,7 @@ const Drawer: Record<string, string> = {
 	"webgpu": "WebGPU",
 };
 
-for ( const scene of [ "primitives", "pbr" ] ) {
+for ( const scene of [ "primitives", "pbr", "models" ] ) {
 	test(
 		`the ${ scene } scene draws as its picture`,
 		async ( { page, query }, info ) => {
@@ -35,6 +35,11 @@ for ( const scene of [ "primitives", "pbr" ] ) {
 			page.on(
 				"pageerror",
 				( error ) => issues.push( `pageerror: ${ error.message }` ),
+			);
+			// bare WebGL 1.0 has no float textures: no bone or batch matrices
+			test.skip(
+				scene === "models" && info.project.name === "webgl1-bare",
+				"no float textures",
 			);
 			await page.goto( `/?${ query }&scene=${ scene }` );
 			if ( info.project.name === "webgpu" ) {

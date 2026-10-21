@@ -29,7 +29,8 @@ const Methods = [
 	"vertexAttribPointer", "enableVertexAttribArray", "disableVertexAttribArray", "bindFramebuffer", "readPixels",
 	"renderbufferStorage", "clearColor", "clearDepth", "clearStencil", "clear", "texParameteri", "texParameterf",
 	"texImage2D", "texSubImage2D", "generateMipmap", "activeTexture", "bindTexture", "createRenderbuffer",
-	"bindRenderbuffer", "framebufferRenderbuffer", "framebufferTexture2D", "flush",
+	"bindRenderbuffer", "framebufferRenderbuffer", "framebufferTexture2D", "flush", "compressedTexImage2D",
+	"compressedTexSubImage2D",
 ] as const;
 
 const ExtensionNames = [
@@ -175,6 +176,8 @@ describe( "uniform blocks, as vec4 arrays", () => {
 		new Int32Array( bytes )[1] = -7;
 		new Uint32Array( bytes )[2] = 9;
 		context["uniformBlockBinding"]!( program, 0, 3 );
+		// a block the program doesn't use: INVALID_INDEX, nothing to bind
+		context["uniformBlockBinding"]!( program, GL2.INVALID_INDEX, 5 );
 		context["uniformBlockBinding"]!( program, 1, 4 );
 		context["bindBuffer"]!( GL2.UNIFORM_BUFFER, buffer );
 		context["bufferData"]!( GL2.UNIFORM_BUFFER, new Float32Array( bytes ), GL.DYNAMIC_DRAW );
@@ -386,10 +389,10 @@ describe( "textures", () => {
 		context["texParameterf"]!( GL.TEXTURE_2D, GL.MIN, GL.LINEAR_MIPMAP_LINEAR );
 		expect( Calls( "texParameteri" ) ).toEqual( [ [ GL.TEXTURE_2D, GL.WRAP_S, GL.REPEAT ], [ GL.TEXTURE_2D, GL.MIN, GL.LINEAR_MIPMAP_LINEAR ] ] );
 		Clear();
+		// not a power of two: its first level alone (WebGL1 has no mips for it)
 		context["texStorage2D"]!( GL.TEXTURE_2D, 2, GL2.RGBA16F, 640, 400 );
 		expect( Calls( "texImage2D" ) ).toEqual( [
 			[ GL.TEXTURE_2D, 0, GL.RGBA, 640, 400, 0, GL.RGBA, GL.HALF_FLOAT_OES, null ],
-			[ GL.TEXTURE_2D, 1, GL.RGBA, 320, 200, 0, GL.RGBA, GL.HALF_FLOAT_OES, null ],
 		] );
 		expect( Calls( "texParameteri" ) ).toEqual( [ [ GL.TEXTURE_2D, GL.WRAP_S, GL.CLAMP ], [ GL.TEXTURE_2D, GL.MIN, GL.LINEAR ] ] );
 		Clear();
@@ -401,13 +404,37 @@ describe( "textures", () => {
 		context["generateMipmap"]!( GL.TEXTURE_2D );
 		expect( Calls( "texParameteri" ).map( ( call ) => call[2] ) ).toEqual( [ GL.CLAMP, GL.NEAREST, GL.NEAREST, GL.LINEAR ] );
 		expect( [ Calls( "texParameterf" ), Calls( "generateMipmap" ) ] ).toEqual( [ [ [ GL.TEXTURE_2D, GL.ANISOTROPY, 4 ] ], [] ] );
+		// its further levels, given anyway: not uploaded
+		Clear();
+		context["texImage2D"]!( GL.TEXTURE_2D, 1, GL2.RGBA16F, 320, 200, 0, GL.RGBA, GL2.HALF_FLOAT, null );
+		context["texSubImage2D"]!( GL.TEXTURE_2D, 1, 0, 0, 1, 1, GL.RGBA, GL2.HALF_FLOAT, new Uint16Array( 4 ) );
+		context["compressedTexSubImage2D"]!( GL.TEXTURE_2D, 1, 0, 0, 4, 4, 0x83F0, new Uint8Array( 8 ) );
+		expect( [ Calls( "texImage2D" ), Calls( "texSubImage2D" ), Calls( "compressedTexSubImage2D" ) ] ).toEqual( [ [], [], [] ] );
 		// a power of two: as asked, mipmaps too
 		Clear();
-		context["texStorage2D"]!( GL.TEXTURE_2D, 1, GL.RGBA8, 256, 256 );
+		context["texStorage2D"]!( GL.TEXTURE_2D, 2, GL.RGBA8, 256, 256 );
+		expect( Calls( "texImage2D" ).map( ( call ) => call[3] ) ).toEqual( [ 256, 128 ] );
 		context["texParameteri"]!( GL.TEXTURE_2D, GL.WRAP_S, GL.REPEAT );
 		context["generateMipmap"]!( GL.TEXTURE_2D );
 		expect( Calls( "texParameteri" ).at( -1 ) ).toEqual( [ GL.TEXTURE_2D, GL.WRAP_S, GL.REPEAT ] );
 		expect( Calls( "generateMipmap" ) ).toHaveLength( 1 );
+	} );
+
+	it( "compressed storage: each level made when its data comes", () => {
+		const { context, Calls } = Fake();
+		const data = new Uint8Array( 16 );
+
+		context["bindTexture"]!( GL.TEXTURE_2D, {} );
+		for ( const format of [ 0x83F0, 0x8C4C, 0x8DBB, 0x8E8C, 0x8C00, 0x8D64, 0x9274, 0x93B0 ] ) {
+			context["texStorage2D"]!( GL.TEXTURE_2D, 2, format, 8, 8 );
+		}
+		expect( Calls( "texImage2D" ) ).toEqual( [] );
+		context["compressedTexSubImage2D"]!( GL.TEXTURE_2D, 0, 0, 0, 8, 8, 0x93B0, data, 4, 8 );
+		context["compressedTexSubImage2D"]!( GL.TEXTURE_2D, 1, 0, 0, 4, 4, 0x93B0, data );
+		context["compressedTexSubImage2D"]!( GL.TEXTURE_2D, 0, 4, 4, 4, 4, 0x93B0, data );
+		context["compressedTexSubImage2D"]!( GL.TEXTURE_2D, 0, 0, 0, 4, 4, 0x83F0, data );
+		expect( Calls( "compressedTexImage2D" ).map( ( call ) => [ call[1], ( call[6] as Uint8Array ).length ] ) ).toEqual( [ [ 0, 8 ], [ 1, 16 ] ] );
+		expect( Calls( "compressedTexSubImage2D" ).map( ( call ) => call[2] ) ).toEqual( [ 4, 0 ] );
 	} );
 
 	it( "cube storage: six faces a level, their parameters through the cube", () => {

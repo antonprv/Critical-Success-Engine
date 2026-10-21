@@ -34,6 +34,7 @@ interface Glsl3Builder {
 	getAttributes( stage: Stage ): string;
 	getVaryings( stage: Stage ): string;
 	getStructs( stage: Stage ): string;
+	getDrawIndex(): string;
 	_getGLSLVertexCode( data: unknown ): string;
 	_getGLSLFragmentCode( data: unknown ): string;
 }
@@ -42,6 +43,19 @@ const Glsl3 = GLSLNodeBuilder as unknown as new (
 	object: unknown,
 	renderer: unknown,
 ) => Glsl3Builder;
+
+/** What a texture read for its texels is (the part this builder needs). */
+interface DataTexture {
+	image: { width: number; height: number; };
+	type: number;
+	isDepthTexture?: boolean;
+}
+
+/** three.js's FloatType and HalfFloatType. */
+const FloatTypes = new Map( [
+	[ 1015, "OES_texture_float" ],
+	[ 1016, "OES_texture_half_float" ],
+] );
 
 /** three.js's chunk: a uniform never straddles 16 bytes it could fit in. */
 const Chunk = 16;
@@ -214,8 +228,76 @@ export class Glsl1NodeBuilder extends Glsl3 {
 		throw new Gl1Unsupported( "the instance index" );
 	}
 
-	public getDrawIndex(): string {
-		throw new Gl1Unsupported( "the draw index" );
+	/** A BatchedMesh's draw: a uniform per draw (no WEBGL_multi_draw here). */
+	public override getDrawIndex(): string {
+		return super.getDrawIndex();
+	}
+
+	/**
+	 * A texel by its coordinates (bone and batch matrices): no texelFetch in
+	 * GLSL ES 1.00 - the texel's centre sampled, the texture's size as it is
+	 * when the shader is built (three.js rebuilds it when the size changes).
+	 */
+	public generateTextureLoad(
+		texture: DataTexture | null,
+		property: string,
+		uv: string,
+		level: string | null,
+		depth: string | null,
+		offset: string | null,
+	): string {
+		const { width, height } = this.Data( texture, depth, offset );
+		const at =
+			`( vec2( ${ uv } ) + 0.5 ) / vec2( ${ width }.0, ${ height }.0 )`;
+		const read = level === null || level === "0"
+			? `texture( ${ property }, ${ at } )`
+			: `textureLod( ${ property }, ${ at }, float( ${ level } ) )`;
+
+		return texture!.isDepthTexture ? `${ read }.x` : read;
+	}
+
+	/** A texture's size: as it is when the shader is built. */
+	public generateTextureSize(
+		texture: DataTexture | null,
+		_: string,
+		level: string,
+	): string {
+		const { width, height } = this.Data( texture, null, null );
+
+		if ( level !== "0" ) {
+			throw new Gl1Unsupported( "the size of a mip level" );
+		}
+		return `ivec2( ${ width }, ${ height } )`;
+	}
+
+	/**
+	 * No room for uniform buffers: an InstancedMesh's matrices and colours
+	 * then come as instanced attributes (no instance index needed).
+	 */
+	public getUniformBufferLimit(): number {
+		return 0;
+	}
+
+	/**
+	 * A texture read texel by texel: 2D, its texels as WebGL1 can keep them.
+	 */
+	private Data(
+		texture: DataTexture | null,
+		depth: string | null,
+		offset: string | null,
+	): { width: number; height: number; } {
+		if ( !texture || depth || offset ) {
+			throw new Gl1Unsupported(
+				"reading array textures and offset texels",
+			);
+		}
+		const extension = FloatTypes.get( texture.type );
+
+		if ( extension
+			&& this.renderer.backend.extensions?.has( extension ) === false ) {
+			throw new Gl1Unsupported( `float data textures (${ extension })` );
+		}
+		return texture.image;
 	}
 
 	/** A uniform group: a vec4 array, a name for each of its uniforms. */

@@ -2,22 +2,37 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
+	AnimationMixer,
+	BatchedMesh,
 	BoxGeometry,
 	CapsuleGeometry,
 	Color,
 	CylinderGeometry,
+	Float32BufferAttribute,
+	InstancedMesh,
+	LOD,
+	Matrix4,
 	Mesh,
 	MeshBasicNodeMaterial,
 	MeshLambertNodeMaterial,
 	MeshPhysicalNodeMaterial,
 	MeshStandardNodeMaterial,
 	PerspectiveCamera,
+	Quaternion,
 	SRGBColorSpace,
 	Scene,
 	SphereGeometry,
+	Vector3,
+	type AnimationClip,
 	type BufferGeometry,
+	type Material,
+	type Object3D,
+	type Texture,
 } from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { CsLights } from "./CsLights";
+import type { CsModel } from "./CsModels";
 
 type Tuple3 = [number, number, number];
 
@@ -27,7 +42,23 @@ export type CsShape =
 	| { Kind: "Sphere"; Diameter: number; }
 	/** Height with the caps. */
 	| { Kind: "Capsule"; Radius: number; Height: number; }
-	| { Kind: "Cylinder"; Diameter: number; Height: number; };
+	| { Kind: "Cylinder"; Diameter: number; Height: number; }
+	/** A geometry made elsewhere (a Draco one): shared, never disposed here. */
+	| { Kind: "Geometry"; Geometry: BufferGeometry; };
+
+/** One of a batch's entities: its shape, pose and colour. */
+export interface CsBatchItem {
+	Shape: CsShape;
+	Pose: CsPose;
+	Color: Tuple3;
+}
+
+/** A level of detail: its shape, from how far the camera it is drawn. */
+export interface CsLodLevel {
+	Shape: CsShape;
+	Distance: number;
+	Color?: Tuple3;
+}
 
 /**
  * How a surface is shaded, on the node system (TSL): "Lambert" lit by the
@@ -69,6 +100,11 @@ export interface CsSceneOptions {
 	 * frame waits for a shader.
 	 */
 	Compile?: ( mesh: Mesh ) => Promise<unknown>;
+	/**
+	 * How a batch is drawn: a BatchedMesh, or its shapes merged into one
+	 * static mesh (WebGL1: a BatchedMesh reads integer textures).
+	 */
+	Batches?: "Batched" | "Merged";
 }
 
 /** A pose: position, then rotation as a quaternion. */
@@ -91,7 +127,23 @@ export class CsScene {
 
 	public readonly Lights = new CsLights( this.Scene, this.Camera );
 
-	private readonly _entities = new Map<number, Mesh>();
+	/** The entities: a mesh, or a model's copy, instances, a batch, a LOD. */
+	private readonly _entities = new Map<number, Object3D>();
+
+	/** What an entity made of its own (disposed with it). */
+	private readonly _owned = new Map<
+		number,
+		( BufferGeometry | Material | BatchedMesh )[]
+	>();
+
+	/** A model's animations and their mixer. */
+	private readonly _animations = new Map<
+		number,
+		{ Mixer: AnimationMixer; Clips: readonly AnimationClip[]; }
+	>();
+
+	/** The entities whose own material is still compiling. */
+	private readonly _pending = new Set<number>();
 
 	/** A new mesh's material while its own compiles: plain grey, unlit. */
 	public readonly Fallback = CsScene.Unlit( {
@@ -163,9 +215,8 @@ export class CsScene {
 		mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
 		CsScene.Surface( material, surface );
 
-		this._entities.set( id, mesh );
+		this.Add( id, mesh, [ ...CsScene.Owned( shape, geometry ), material ] );
 		this._materials.set( id, material );
-		this.Scene.add( mesh );
 		this.SetPose( id, pose );
 		if ( compile ) {
 			// compiled on a mesh of its own (the entity keeps being drawn),
@@ -175,9 +226,11 @@ export class CsScene {
 			const Own = (): void => {
 				if ( this._entities.get( id ) === mesh ) {
 					mesh.material = material;
+					this._pending.delete( id );
 				}
 			};
 
+			this._pending.add( id );
 			this._compiling = this._compiling
 				.then( () => compile( new Mesh( geometry, material ) ) )
 				.then( Own, Own );
@@ -194,7 +247,214 @@ export class CsScene {
 
 	/** Whether an entity is drawn with its own material (not the fallback). */
 	public Ready( id: number ): boolean {
-		return this._entities.get( id )?.material === this._materials.get( id );
+		return !this._pending.has( id );
+	}
+
+	/**
+	 * A loaded model's copy as an entity (its skeleton and morph targets of
+	 * its own), at a scale.
+	 */
+	public SpawnModel(
+		id: number,
+		model: CsModel,
+		pose: CsPose,
+		scale = 1,
+	): void {
+		this.Remove( id );
+		const root = clone( model.Root );
+
+		root.scale.setScalar( scale );
+		root.traverse( ( child ) => {
+			child.castShadow = child.receiveShadow = ( child as Mesh ).isMesh
+				=== true;
+		} );
+		this.Add( id, root, [] );
+		this._animations.set(
+			id,
+			{ Mixer: new AnimationMixer( root ), Clips: model.Animations },
+		);
+		this.SetPose( id, pose );
+	}
+
+	/** A model entity's animation, at a time in it (seconds). */
+	public Animate( id: number, clip: string, time: number ): void {
+		const animation = this._animations.get( id );
+		const found = animation?.Clips.find( ( c ) => c.name === clip );
+
+		if ( !animation || !found ) {
+			return;
+		}
+		animation.Mixer.stopAllAction();
+		animation.Mixer.clipAction( found ).play();
+		animation.Mixer.setTime( time );
+	}
+
+	/** A morph target's weight (0 to 1) on an entity's meshes that have it. */
+	public SetMorph( id: number, name: string, weight: number ): void {
+		this._entities.get( id )?.traverse( ( child ) => {
+			const mesh = child as Mesh;
+			const index = mesh.morphTargetDictionary?.[name];
+
+			if ( index !== undefined ) {
+				mesh.morphTargetInfluences![index] = weight;
+			}
+		} );
+	}
+
+	/** An entity's colour map (a KTX2 one, say); null: none. */
+	public SetTexture( id: number, texture: Texture | null ): void {
+		const material = this._materials.get( id );
+
+		if ( material ) {
+			material.map = texture;
+			material.needsUpdate = true;
+		}
+	}
+
+	/** Many of one shape and colour, one draw (instancing). */
+	public SpawnInstances(
+		id: number,
+		shape: CsShape,
+		poses: readonly CsPose[],
+		color: Tuple3 = [ 0.8, 0.8, 0.8 ],
+		shading: CsMaterial = "Lambert",
+	): void {
+		this.Remove( id );
+		const geometry = CsScene.Geometry( shape );
+		const material = CsScene.Material( shading, CsScene.Srgb( color ) );
+		const instances = new InstancedMesh( geometry, material, poses.length );
+
+		poses.forEach(
+			( pose, i ) => instances.setMatrixAt( i, CsScene.Matrix( pose ) ),
+		);
+		instances.castShadow = instances.receiveShadow = shading !== "Basic";
+		this.Add(
+			id,
+			instances,
+			[ ...CsScene.Owned( shape, geometry ), material ],
+		);
+		this._materials.set( id, material );
+	}
+
+	/**
+	 * Shapes of any kind and colour in one material, one batch (BatchedMesh).
+	 */
+	public SpawnBatch(
+		id: number,
+		items: readonly CsBatchItem[],
+		shading: CsMaterial = "Lambert",
+	): void {
+		this.Remove( id );
+		const material = CsScene.Material( shading, new Color( 1, 1, 1 ) );
+
+		if ( this._options.Batches === "Merged" ) {
+			this.Merged( id, items, material, shading );
+			return;
+		}
+		const geometries = items.map(
+			( item ) => CsScene.Geometry( item.Shape ),
+		);
+		const vertices = geometries.reduce(
+			( n, g ) => n + g.getAttribute( "position" ).count,
+			0,
+		);
+		const indices = geometries.reduce(
+			( n, g ) => n + ( g.getIndex()?.count ?? 0 ),
+			0,
+		);
+		const batch = new BatchedMesh(
+			items.length,
+			vertices,
+			indices,
+			material,
+		);
+
+		items.forEach( ( item, i ) => {
+			const instance = batch.addInstance(
+				batch.addGeometry( geometries[i]! ),
+			);
+
+			batch.setMatrixAt( instance, CsScene.Matrix( item.Pose ) );
+			batch.setColorAt( instance, CsScene.Srgb( item.Color ) );
+		} );
+		batch.castShadow = batch.receiveShadow = shading !== "Basic";
+		// (the batch keeps its own copy of the geometries)
+		geometries.forEach(
+			( g, i ) => CsScene.Owned( items[i]!.Shape, g )
+				.forEach( ( own ) => own.dispose() ),
+		);
+		this.Add( id, batch, [ material, batch ] );
+		this._materials.set( id, material );
+	}
+
+	/** A batch as one mesh: its shapes placed, coloured by vertex, merged. */
+	private Merged(
+		id: number,
+		items: readonly CsBatchItem[],
+		material: NodeMaterial,
+		shading: CsMaterial,
+	): void {
+		const parts = items.map( ( item ) => {
+			const shaped = CsScene.Geometry( item.Shape );
+			// (all without an index: merged, they must all be alike)
+			const part = shaped.index ? shaped.toNonIndexed() : shaped.clone();
+			const { r, g, b } = CsScene.Srgb( item.Color );
+			const count = part.getAttribute( "position" ).count;
+
+			CsScene.Owned( item.Shape, shaped )
+				.forEach( ( own ) => own.dispose() );
+			part.applyMatrix4( CsScene.Matrix( item.Pose ) );
+			part.setAttribute(
+				"color",
+				new Float32BufferAttribute(
+					Array.from( { length: count }, () => [ r, g, b ] ).flat(),
+					3,
+				),
+			);
+			for ( const name of Object.keys( part.attributes ) ) {
+				if ( name !== "position"
+					&& name !== "normal"
+					&& name !== "color" ) {
+					part.deleteAttribute( name );
+				}
+			}
+			return part;
+		} );
+		const geometry = mergeGeometries( parts )!;
+		const mesh = new Mesh( geometry, material );
+
+		parts.forEach( ( part ) => part.dispose() );
+		material.vertexColors = true;
+		mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
+		this.Add( id, mesh, [ geometry, material ] );
+		this._materials.set( id, material );
+	}
+
+	/** Levels of detail: the nearest first, each drawn from its distance on. */
+	public SpawnLod(
+		id: number,
+		levels: readonly CsLodLevel[],
+		pose: CsPose,
+		shading: CsMaterial = "Lambert",
+	): void {
+		this.Remove( id );
+		const lod = new LOD();
+		const owned: ( BufferGeometry | Material )[] = [];
+
+		for ( const level of levels ) {
+			const geometry = CsScene.Geometry( level.Shape );
+			const material = CsScene.Material(
+				shading,
+				CsScene.Srgb( level.Color ?? [ 0.8, 0.8, 0.8 ] ),
+			);
+			const mesh = new Mesh( geometry, material );
+
+			mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
+			lod.addLevel( mesh, level.Distance );
+			owned.push( ...CsScene.Owned( level.Shape, geometry ), material );
+		}
+		this.Add( id, lod, owned );
+		this.SetPose( id, pose );
 	}
 
 	public Has( id: number ): boolean {
@@ -230,16 +490,47 @@ export class CsScene {
 	}
 
 	public Remove( id: number ): void {
-		const mesh = this._entities.get( id );
+		const entity = this._entities.get( id );
 
-		if ( !mesh ) {
+		if ( !entity ) {
 			return;
 		}
-		this.Scene.remove( mesh );
-		mesh.geometry.dispose();
-		this._materials.get( id )!.dispose();
+		this.Scene.remove( entity );
+		for ( const own of this._owned.get( id )! ) {
+			own.dispose();
+		}
+		this._animations.get( id )?.Mixer.stopAllAction();
 		this._entities.delete( id );
+		this._owned.delete( id );
 		this._materials.delete( id );
+		this._animations.delete( id );
+		this._pending.delete( id );
+	}
+
+	private Add(
+		id: number,
+		entity: Object3D,
+		owned: ( BufferGeometry | Material | BatchedMesh )[],
+	): void {
+		this._entities.set( id, entity );
+		this._owned.set( id, owned );
+		this.Scene.add( entity );
+	}
+
+	/** A shape's geometry if it is the entity's own (not one given). */
+	private static Owned(
+		shape: CsShape,
+		geometry: BufferGeometry,
+	): BufferGeometry[] {
+		return shape.Kind === "Geometry" ? [] : [ geometry ];
+	}
+
+	private static Matrix( pose: CsPose ): Matrix4 {
+		return new Matrix4().compose(
+			new Vector3( pose[0], pose[1], pose[2] ),
+			new Quaternion( pose[3], pose[4], pose[5], pose[6] ),
+			new Vector3( 1, 1, 1 ),
+		);
 	}
 
 	/** The entities (the lights stay: `Lights.Clear` removes those). */
@@ -307,6 +598,8 @@ export class CsScene {
 
 	private static Geometry( shape: CsShape ): BufferGeometry {
 		switch ( shape.Kind ) {
+			case "Geometry":
+				return shape.Geometry;
 			case "Box":
 				return new BoxGeometry( ...shape.Size );
 			case "Sphere":

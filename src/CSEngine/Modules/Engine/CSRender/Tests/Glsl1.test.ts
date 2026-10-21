@@ -105,12 +105,34 @@ describe( "the parts of a shader, a step down", () => {
 		expect( () => builder["getStructs"]!( "fragment" ) ).toThrow( /ivec4 outputs/ );
 	} );
 
+	it( "reads texels by the texture's size as it is when built (bone and batch matrices)", () => {
+		const builder = Builder( ( name ) => name !== "OES_texture_half_float" );
+		const data = { image: { width: 8, height: 4 }, type: 1015 };
+
+		expect( builder["generateTextureLoad"]!( data, "bones", "ivec2( x, y )", "0", null, null ) )
+			.toBe( "texture( bones, ( vec2( ivec2( x, y ) ) + 0.5 ) / vec2( 8.0, 4.0 ) )" );
+		expect( builder["generateTextureLoad"]!( data, "bones", "uv", null, null, null ) ).toMatch( /^texture\( bones/ );
+		expect( builder["generateTextureLoad"]!( { ...data, isDepthTexture: true }, "depth", "uv", "2", null, null ) )
+			.toBe( "textureLod( depth, ( vec2( uv ) + 0.5 ) / vec2( 8.0, 4.0 ), float( 2 ) ).x" );
+		expect( builder["generateTextureSize"]!( data, "bones", "0" ) ).toBe( "ivec2( 8, 4 )" );
+		expect( () => builder["generateTextureSize"]!( data, "bones", "1" ) ).toThrow( /mip level/ );
+		expect( () => builder["generateTextureLoad"]!( null, "x", "uv", "0", null, null ) ).toThrow( /array textures/ );
+		expect( () => builder["generateTextureLoad"]!( data, "x", "uv", "0", "1", null ) ).toThrow( /array textures/ );
+		expect( () => builder["generateTextureLoad"]!( data, "x", "uv", "0", null, "ivec2( 1 )" ) ).toThrow( /offset/ );
+		expect( () => builder["generateTextureLoad"]!( { ...data, type: 1016 }, "x", "uv", "0", null, null ) ).toThrow( /float data textures \(OES_texture_half_float\)/ );
+		// 8-bit data needs nothing
+		expect( builder["generateTextureLoad"]!( { ...data, type: 1009 }, "x", "uv", "0", null, null ) ).toMatch( /^texture\(/ );
+	} );
+
 	it( "has no vertex, instance or draw index", () => {
 		const builder = Builder();
 
 		expect( () => builder["getVertexIndex"]!() ).toThrow( /vertex index/ );
 		expect( () => builder["getInstanceIndex"]!() ).toThrow( /instance index/ );
-		expect( () => builder["getDrawIndex"]!() ).toThrow( /draw index/ );
+		// a BatchedMesh's draw: the uniform three.js sets per draw (no WEBGL_multi_draw)
+		expect( Builder( ( name ) => name !== "WEBGL_multi_draw" )["getDrawIndex"]!() ).toBe( "nodeUniformDrawId" );
+		// no uniform buffers: an InstancedMesh's matrices come as attributes
+		expect( builder["getUniformBufferLimit"]!() ).toBe( 0 );
 	} );
 
 	it( "a group's integers named in its line", () => {
