@@ -223,7 +223,7 @@ export class ProjectRunner {
 			await this.BuildProgram(file, directory, configuration);
 		} else {
 			const modeArguments = configuration === "Dev" ? ["--mode", "development"] : [];
-			await this.Exec(["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory });
+			await this.Exec(["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform });
 		}
 		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
 		// A server of the old files would serve the folder as it is now, which is fine; nothing to restart.

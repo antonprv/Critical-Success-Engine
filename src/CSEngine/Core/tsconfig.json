@@ -5,6 +5,7 @@
 		"paths": {
 			"@cse/core/events": ["./Source/Engine/Core/EventHub.ts"],
 			"@cse/core/modules": ["./Source/Engine/Modules/ModuleManager.ts"],
+			"@cse/core/build": ["./Source/Engine/Modules/ModuleRules.ts"],
 			"@cse/core/projects": ["./Source/Engine/Projects/ProjectDescriptor.ts"],
 			"@cse/core/Engine/*": ["./Source/Engine/*"],
 			"@cse/ui/game": ["../Modules/Engine/UI/Source/Runtime/GameUiModule.ts"],

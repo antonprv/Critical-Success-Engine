@@ -43,4 +43,9 @@ declare module "virtual:cse/project" {
 	 * Modules/Engine.
 	 */
 	export const InstalledPlugins: PluginDescriptor[];
+	/** The engine modules' dependencies, from their <Name>.Build.ts files. */
+	export const EngineModuleRules: Record<string, {
+		PublicDependencies: string[];
+		PrivateDependencies: string[];
+	}>;
 }

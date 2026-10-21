@@ -9,50 +9,40 @@
       "Type": "Runtime",
       "LoadingPhase": "Default",
       "Primary": true,
-      "Dependencies": [
-        "Engine"
-      ],
-      "Entry": "../../../Templates/Blank/Source/TemplateProjectModule.ts"
+      "Entry": "../../../Templates/Blank/Source/TemplateProjectModule.ts",
+      "Rules": "../../../Templates/Blank/Source/TemplateProject.Build.ts"
     },
     {
       "Name": "FirstPersonSample",
       "Type": "Runtime",
       "LoadingPhase": "Default",
       "Primary": false,
-      "Dependencies": [
-        "Engine"
-      ],
-      "Entry": "../../../Templates/FirstPerson/Source/TemplateProjectModule.ts"
+      "Entry": "../../../Templates/FirstPerson/Source/TemplateProjectModule.ts",
+      "Rules": "../../../Templates/FirstPerson/Source/TemplateProject.Build.ts"
     },
     {
       "Name": "CoinHuntSample",
       "Type": "Runtime",
       "LoadingPhase": "Default",
       "Primary": false,
-      "Dependencies": [
-        "Engine"
-      ],
-      "Entry": "../../../Templates/CoinHunt/Source/TemplateProjectModule.ts"
+      "Entry": "../../../Templates/CoinHunt/Source/TemplateProjectModule.ts",
+      "Rules": "../../../Templates/CoinHunt/Source/TemplateProject.Build.ts"
     },
     {
       "Name": "ThirdPersonSample",
       "Type": "Runtime",
       "LoadingPhase": "Default",
       "Primary": false,
-      "Dependencies": [
-        "Engine"
-      ],
-      "Entry": "../../../Templates/ThirdPerson/Source/TemplateProjectModule.ts"
+      "Entry": "../../../Templates/ThirdPerson/Source/TemplateProjectModule.ts",
+      "Rules": "../../../Templates/ThirdPerson/Source/TemplateProject.Build.ts"
     },
     {
       "Name": "TopDownSample",
       "Type": "Runtime",
       "LoadingPhase": "Default",
       "Primary": false,
-      "Dependencies": [
-        "Engine"
-      ],
-      "Entry": "../../../Templates/TopDown/Source/TemplateProjectModule.ts"
+      "Entry": "../../../Templates/TopDown/Source/TemplateProjectModule.ts",
+      "Rules": "../../../Templates/TopDown/Source/TemplateProject.Build.ts"
     }
   ],
   "Plugins": [

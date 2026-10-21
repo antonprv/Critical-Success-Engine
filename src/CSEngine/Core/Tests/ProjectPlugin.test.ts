@@ -227,7 +227,7 @@ describe( "the project's virtual module", () => {
 describe( "ProjectPlugin", () => {
 	it(
 		"serves the virtual module and lets Vite read the project's folder",
-		() => {
+		async () => {
 			const directory = MakeProject( "Starfall" );
 			const plugin = ProjectPlugin(
 				{
@@ -237,16 +237,16 @@ describe( "ProjectPlugin", () => {
 				},
 			) as Plugin & {
 				resolveId: ( id: string ) => string | undefined;
-				load: ( id: string ) => string | undefined;
+				load: ( id: string ) => Promise<string | undefined>;
 				config: () => UserConfig;
 			};
 			expect( plugin.name ).toBe( "cse-project" );
 			expect( plugin.resolveId( ProjectVirtualId ) )
 				.toBe( `\0${ ProjectVirtualId }` );
 			expect( plugin.resolveId( "vue" ) ).toBeUndefined();
-			expect( plugin.load( `\0${ ProjectVirtualId }` ) )
+			expect( await plugin.load( `\0${ ProjectVirtualId }` ) )
 				.toContain( "\"Name\": \"Starfall\"" );
-			expect( plugin.load( "other" ) ).toBeUndefined();
+			expect( await plugin.load( "other" ) ).toBeUndefined();
 			// Listing folders turns off Vite's own workspace root: it is listed
 			// too, or the engine's own files would be refused.
 			expect( plugin.config().server!.fs!.allow )
@@ -328,15 +328,15 @@ describe( "ProjectPlugin", () => {
 		},
 	);
 
-	it( "takes the project from CSE_PROJECT by default", () => {
+	it( "takes the project from CSE_PROJECT by default", async () => {
 		const directory = MakeProject( "FromEnv" );
 		const previous = process.env["CSE_PROJECT"];
 		process.env["CSE_PROJECT"] = directory;
 		try {
 			const plugin = ProjectPlugin(
 				{ Registry: join( sandbox, "r.json" ), Default: "" },
-			) as Plugin & { load: ( id: string ) => string; };
-			expect( plugin.load( `\0${ ProjectVirtualId }` ) )
+			) as Plugin & { load: ( id: string ) => Promise<string>; };
+			expect( await plugin.load( `\0${ ProjectVirtualId }` ) )
 				.toContain( "\"Name\": \"FromEnv\"" );
 		} finally {
 			if ( previous === undefined ) {
@@ -477,7 +477,7 @@ describe(
 		it(
 			"the plugin passes its PluginsDirectories on, and lets Vite read "
 				+ "them",
-			() => {
+			async () => {
 				const directory = MakeProject( "Starfall" );
 				const engine = join( sandbox, "Engine" );
 				mkdirSync( engine );
@@ -489,8 +489,11 @@ describe(
 						PluginsDirectories: [engine],
 					},
 				) as Plugin
-			& { load: ( id: string ) => string; config: () => UserConfig; };
-				expect( plugin.load( `\0${ ProjectVirtualId }` ) )
+			& {
+				load: ( id: string ) => Promise<string>;
+				config: () => UserConfig;
+			};
+				expect( await plugin.load( `\0${ ProjectVirtualId }` ) )
 					.toContain( "export const InstalledPlugins = [];" );
 				expect( plugin.config().server!.fs!.allow ).toContain( engine );
 			},
@@ -560,8 +563,8 @@ describe( "ProjectPlugin: one build per thread", () => {
 					PluginsDirectories: [engine],
 					Thread: "Main",
 				},
-			) as Plugin & { load: ( id: string ) => string; };
-			expect( plugin.load( `\0${ ProjectVirtualId }` ) ).not
+			) as Plugin & { load: ( id: string ) => Promise<string>; };
+			expect( await plugin.load( `\0${ ProjectVirtualId }` ) ).not
 				.toContain( "Source/Game.ts" );
 			const rejected = await ( new Function(
 				`return ${ "() => Promise.reject(new Error(\"UIHost runs on the Main thread\"))" }`,
@@ -571,20 +574,20 @@ describe( "ProjectPlugin: one build per thread", () => {
 		},
 	);
 
-	it( "the dev server ignores the Thread: workers share the page's pipeline there; a build filters", () => {
+	it( "the dev server ignores the Thread: workers share the page's pipeline there; a build filters", async () => {
 		const directory = MakeProject( "Starfall" );
 		const engine = join( sandbox, "Engine" );
 		Write( join( engine, "UI", "UI.cseplugin" ), JSON.stringify( { Name: "UI", Modules: [{ Name: "UIHost", Thread: "Main", Entry: "Source/Host.ts" }, { Name: "UIGame", Entry: "Source/Game.ts" }] } ) );
 		const plugin = ProjectPlugin( { Request: directory, Registry: join( sandbox, "r.json" ), Default: "", PluginsDirectories: [engine], Thread: "Main" } ) as Plugin & {
-			load: ( id: string ) => string;
-			configResolved: ( config: { command: string; } ) => void;
+			load: ( id: string ) => Promise<string>;
+			configResolved: ( config: { command: string; mode: string; } ) => void;
 		};
 		const game = JSON.stringify( join( engine, "UI", "Source/Game.ts" ) );
 
-		plugin.configResolved( { command: "build" } );
-		expect( plugin.load( `\0${ ProjectVirtualId }` ) ).not.toContain( game );
-		plugin.configResolved( { command: "serve" } );
-		expect( plugin.load( `\0${ ProjectVirtualId }` ) ).toContain( game );
+		plugin.configResolved( { command: "build", mode: "production" } );
+		expect( await plugin.load( `\0${ ProjectVirtualId }` ) ).not.toContain( game );
+		plugin.configResolved( { command: "serve", mode: "development" } );
+		expect( await plugin.load( `\0${ ProjectVirtualId }` ) ).toContain( game );
 	} );
 } );
 

@@ -64,6 +64,25 @@ describe( "project descriptors (.cseproject)", () => {
 			.toContain( "\n  \"Name\": \"Starfall\"," );
 	} );
 
+	it(
+		"leave a module's dependencies to its rules file; may name the file",
+		() => {
+			const project = Valid();
+
+			project.Modules[0] = {
+				...project.Modules[0]!,
+				Dependencies: [],
+				Rules: "../Shared/Starfall.Build.ts",
+			};
+			const text = SerializeProject( project );
+
+			expect( text ).not.toContain( "Dependencies" );
+			expect( text )
+				.toContain( "\"Rules\": \"../Shared/Starfall.Build.ts\"" );
+			expect( ParseProject( text ) ).toEqual( project );
+		},
+	);
+
 	it( "fill in what an older or hand-written file leaves out", () => {
 		const minimal = ParseProject(
 			JSON.stringify(
@@ -126,6 +145,13 @@ describe( "project descriptors (.cseproject)", () => {
 			.toBe( "Not a project file: module \"A\" has no Entry" );
 		expect( reason( { Modules: [{ Entry: "x.ts" }] } ) )
 			.toBe( "Not a project file: a module has no Name" );
+		expect(
+			reason( { Modules: [{ Name: "A", Entry: "a.ts", Rules: 1 }] } ),
+		)
+			.toBe(
+				"Not a project file: module \"A\" has Rules that are not a "
+					+ "path",
+			);
 		expect(
 			reason(
 				{ Modules: [{ Name: "A", Entry: "a.ts", Type: "Server" }] },

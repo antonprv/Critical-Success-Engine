@@ -7,6 +7,7 @@ import {
 import {
 	dirname, join, resolve,
 } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	searchForWorkspaceRoot, type Plugin,
 } from "vite";
@@ -14,9 +15,16 @@ import { ParseInputManifest } from "../Source/Engine/Input/InputActions.ts";
 import {
 	ParsePlugin,
 	ParseProject,
+	type CsePlugin,
 	type CseProject,
 	type ProjectModule,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
+import {
+	CheckModuleGraph, EngineModuleNames, type ModuleRulesTarget,
+} from "../Source/Engine/Modules/ModuleRules.ts";
+import {
+	ReadModuleRules, RulesTargetOf, type ModuleRulesOf,
+} from "./ModuleRulesFiles.ts";
 import {
 	FindProject, RegistryPath,
 } from "./Projects.ts";
@@ -142,18 +150,31 @@ export function ResolveProject(
 const Json = ( value: unknown ): string => JSON.stringify( value, null, 2 );
 
 /**
- * A module descriptor in source form: its fields, and Load importing its Entry
- * from `from`. A module of another thread than the build's is not imported
- * (that would bundle its code here): its Load says where it runs.
+ * A module descriptor in source form: its fields (its dependencies from its
+ * rules when given), and Load importing its Entry from `from`. A module of
+ * another thread than the build's is not imported (that would bundle its code
+ * here): its Load says where it runs.
  */
 function ModuleSource(
 	module: ProjectModule,
 	from: string,
 	thread?: string,
+	rules?: ModuleRulesOf,
 ): string {
 	const {
-		Entry, ...descriptor
+		Entry, ...fields
 	} = module;
+
+	// where its rules came from is the build's business, not the game's
+	delete fields.Rules;
+	const descriptor = rules
+		? {
+			...fields,
+			Dependencies: [ ...rules.Public, ...rules.Private ],
+			PublicDependencies: rules.Public,
+			PrivateDependencies: rules.Private,
+		}
+		: fields;
 	const here = thread === undefined
 		|| module.Thread === "Any"
 		|| module.Thread === thread;
@@ -167,12 +188,18 @@ function ModuleSource(
 		+ `=> ${ load }\n}`;
 }
 
+/** An installed plugin: its folder and its descriptor. */
+interface InstalledPlugin {
+	Folder: string;
+	Plugin: CsePlugin;
+}
+
 /**
- * Every installed plugin in the folders, by folder name: its descriptor, its
- * modules loading from its own folder.
+ * Every installed plugin in the folders (each subfolder with a .cseplugin), by
+ * folder name.
  */
-function PluginsSource( directories: string[], thread?: string ): string {
-	const plugins: string[] = [];
+function InstalledPluginsIn( directories: string[] ): InstalledPlugin[] {
+	const found: InstalledPlugin[] = [];
 
 	for ( const directory of directories.filter( ( d ) => existsSync( d ) ) ) {
 		for ( const folder of readdirSync( directory ).sort() ) {
@@ -180,31 +207,63 @@ function PluginsSource( directories: string[], thread?: string ): string {
 			const file = statSync( path ).isDirectory() ? readdirSync( path )
 				.find( ( f ) => f.endsWith( ".cseplugin" ) ) : undefined;
 
-			if ( !file ) {
-				continue;
+			if ( file ) {
+				found.push( {
+					Folder: path,
+					Plugin: ParsePlugin(
+						readFileSync( join( path, file ), "utf8" ),
+					),
+				} );
 			}
-			const parsed = ParsePlugin(
-				readFileSync( join( path, file ), "utf8" ),
-			);
-			const plugin = {
-				Name: parsed.Name,
-				FriendlyName: parsed.FriendlyName,
-				Version: parsed.Version,
-				Description: parsed.Description,
-				Category: parsed.Category,
-				EnabledByDefault: parsed.EnabledByDefault,
-				Plugins: parsed.Plugins,
-			};
-			plugins.push(
-				`${ Json( plugin ).slice( 0, -2 ) },\n  Modules: `
-					+ `[${
-						parsed
-							.Modules
-							.map( ( m ) => ModuleSource( m, path, thread ) )
-							.join( ", " )
-					}]\n}`,
-			);
 		}
+	}
+	return found;
+}
+
+/** Where the rules of a plugin's module are kept in ProjectRulesOf. */
+const PluginKey = ( plugin: string, module: string ): string => (
+	`${ plugin }/${ module }`
+);
+
+/**
+ * Every installed plugin in the folders, by folder name: its descriptor, its
+ * modules loading from its own folder.
+ */
+function PluginsSource(
+	directories: string[],
+	thread?: string,
+	rules?: ProjectRulesOf,
+): string {
+	const plugins: string[] = [];
+
+	for ( const { Folder: path, Plugin: parsed } of InstalledPluginsIn(
+		directories,
+	) ) {
+		const plugin = {
+			Name: parsed.Name,
+			FriendlyName: parsed.FriendlyName,
+			Version: parsed.Version,
+			Description: parsed.Description,
+			Category: parsed.Category,
+			EnabledByDefault: parsed.EnabledByDefault,
+			Plugins: parsed.Plugins,
+		};
+		plugins.push(
+			`${ Json( plugin ).slice( 0, -2 ) },\n  Modules: `
+				+ `[${
+					parsed
+						.Modules
+						.map( ( m ) => ModuleSource(
+							m,
+							path,
+							thread,
+							rules?.Plugins.get(
+								PluginKey( parsed.Name, m.Name ),
+							),
+						) )
+						.join( ", " )
+				}]\n}`,
+		);
 	}
 	return `export const InstalledPlugins = [${ plugins.join( ", " ) }];`;
 }
@@ -241,9 +300,114 @@ function InputManifestsOf( directory: string, project: CseProject ): Record<
 	);
 }
 
+/** The engine's modules: their names and entries (Source/Project.ts). */
+export const EngineModuleEntries: readonly {
+	Name: string; Entry: string;
+}[] = [
+	{
+		Name: "Engine",
+		Entry: resolve(
+			dirname( fileURLToPath( import.meta.url ) ),
+			"../Source/Engine/EngineModule.ts",
+		),
+	},
+];
+
+/**
+ * The rules of every module a build has: the engine's, the project's, the
+ * plugins'.
+ */
+export interface ProjectRulesOf {
+	Engine: Map<string, ModuleRulesOf>;
+	Project: Map<string, ModuleRulesOf>;
+	/** By "Plugin/Module". */
+	Plugins: Map<string, ModuleRulesOf>;
+}
+
+/**
+ * Reads the rules files of the engine's, the project's and the installed
+ * plugins' modules for a build, and checks them: a dependency on a module that
+ * isn't there or a cycle fails the build, naming them.
+ */
+export async function ProjectRules(
+	{ Directory, Project }: ResolvedProject,
+	pluginsDirectories: string[],
+	target: ModuleRulesTarget,
+	engine: readonly { Name: string; Entry: string; }[] = EngineModuleEntries,
+): Promise<ProjectRulesOf> {
+	const rules: ProjectRulesOf = {
+		Engine: new Map(),
+		Project: new Map(),
+		Plugins: new Map(),
+	};
+	const nodes: { Name: string; Rules: ModuleRulesOf; }[] = [];
+
+	for ( const { Name, Entry } of engine ) {
+		const read = await ReadModuleRules( Name, Entry, [], target );
+
+		rules.Engine.set( Name, read );
+		nodes.push( { Name, Rules: read } );
+	}
+	for ( const module of Project.Modules ) {
+		const read = await ReadModuleRules(
+			module.Name,
+			join( Directory, module.Entry ),
+			module.Dependencies,
+			target,
+			module.Rules === undefined
+				? undefined
+				: join( Directory, module.Rules ),
+		);
+
+		rules.Project.set( module.Name, read );
+		nodes.push( { Name: module.Name, Rules: read } );
+	}
+	for ( const { Folder, Plugin } of InstalledPluginsIn(
+		pluginsDirectories,
+	) ) {
+		for ( const module of Plugin.Modules ) {
+			const read = await ReadModuleRules(
+				module.Name,
+				join( Folder, module.Entry ),
+				module.Dependencies,
+				target,
+				module.Rules === undefined
+					? undefined
+					: join( Folder, module.Rules ),
+			);
+
+			rules.Plugins.set( PluginKey( Plugin.Name, module.Name ), read );
+			nodes.push( { Name: module.Name, Rules: read } );
+		}
+	}
+	const errors = CheckModuleGraph( nodes );
+
+	if ( errors.length > 0 ) {
+		throw new Error(
+			`The modules' rules are wrong:\n${ errors.join( "\n" ) }`,
+		);
+	}
+	return rules;
+}
+
+/** The engine modules' dependencies, as Source/Project.ts takes them. */
+function EngineRulesOf( rules?: ProjectRulesOf ): Record<string, {
+	PublicDependencies: string[]; PrivateDependencies: string[];
+}> {
+	return Object.fromEntries( EngineModuleNames.map( ( name ) => {
+		const read = rules?.Engine.get( name );
+
+		return [ name, {
+			PublicDependencies: read?.Public ?? [],
+			PrivateDependencies: read?.Private ?? [],
+		} ];
+	} ) );
+}
+
 /**
  * The source of `virtual:cse/project` for a resolved project (and the engine
- * plugins installed in pluginsDirectories).
+ * plugins installed in pluginsDirectories), with the modules' dependencies
+ * from their rules when given.
  */
 export function ProjectModuleSource(
 	{
@@ -251,10 +415,14 @@ export function ProjectModuleSource(
 	}: ResolvedProject,
 	pluginsDirectories: string[] = [],
 	thread?: string,
+	rules?: ProjectRulesOf,
 ): string {
-	const modules = Project.Modules.map(
-		( m ) => ModuleSource( m, Directory, thread ),
-	);
+	const modules = Project.Modules.map( ( m ) => ModuleSource(
+		m,
+		Directory,
+		thread,
+		rules?.Project.get( m.Name ),
+	) );
 	const manifestFile = join( Directory, Project.Ui.Manifest );
 	const manifest = existsSync( manifestFile )
 		? ( JSON.parse( readFileSync( manifestFile, "utf8" ) ) as {
@@ -303,7 +471,9 @@ export function ProjectModuleSource(
 						) ),
 				)
 			};`,
-		PluginsSource( pluginsDirectories, thread ),
+		PluginsSource( pluginsDirectories, thread, rules ),
+		"export const EngineModuleRules "
+			+ `= ${ Json( EngineRulesOf( rules ) ) };`,
 		`const UiDocuments = {\n${ loaders.join( ",\n" ) }\n};`,
 		"export function LoadUiDocument(path) {",
 		"  const load = UiDocuments[path];",
@@ -337,11 +507,13 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 	// worker (and reject its modules). Dev serves modules lazily, and
 	// ModuleManager checks the thread before Load: no filtering needed.
 	let serving = false;
+	let target: ModuleRulesTarget = RulesTargetOf( "production" );
 
 	return {
 		name: "cse-project",
 		configResolved: ( config ) => {
 			serving = config.command === "serve";
+			target = RulesTargetOf( config.mode );
 		},
 		// The project may live anywhere on disk: the dev server may read it
 		// (and the workspace, which listing turns off).
@@ -363,13 +535,19 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 			}
 			return undefined;
 		},
-		load: ( id ) => ( id === `\0${ ProjectVirtualId }`
-			? ProjectModuleSource(
+		load: async ( id ) => {
+			if ( id !== `\0${ ProjectVirtualId }` ) {
+				return undefined;
+			}
+			const directories = options.PluginsDirectories ?? [];
+
+			return ProjectModuleSource(
 				project,
-				options.PluginsDirectories,
+				directories,
 				serving ? undefined : options.Thread,
-			)
-			: undefined ),
+				await ProjectRules( project, directories, target ),
+			);
+		},
 		// Data assets are copied next to the game as they are (not into the
 		// code): editable without a rebuild.
 		generateBundle() {

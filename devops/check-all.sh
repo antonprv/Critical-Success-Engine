@@ -19,12 +19,12 @@ logs="${CSE_CHECK_LOGS:-$(mktemp -d "${TMPDIR:-/tmp}/cse-check-XXXXXX")}"
 mkdir -p "$logs"
 e2e=0
 quick=0
-package=0
+packaged=0
 for arg in "$@"; do
 	case "$arg" in
 		--e2e) e2e=1 ;;
 		--quick) quick=1 ;;
-		--package) package=1 ;;
+		--package) packaged=1 ;;
 		*) echo "Unknown option: $arg"; exit 2 ;;
 	esac
 done
@@ -98,7 +98,7 @@ if [ $e2e -eq 1 ]; then
 	done
 fi
 
-if [ $package -eq 1 ]; then
+if [ $packaged -eq 1 ]; then
 	if command -v xvfb-run > /dev/null && [ "$(uname -s)" = "Linux" ]; then
 		step "packaged executables: smoke test" "$engine/Programs/Desktop" xvfb-run -a pnpm smoke:exe
 	else

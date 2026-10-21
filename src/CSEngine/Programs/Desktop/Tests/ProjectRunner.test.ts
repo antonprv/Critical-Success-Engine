@@ -243,10 +243,12 @@ describe( "ProjectRunner: building", () => {
 		const web = await runner.Build( file, "Web", "Prod" );
 		expect( web.Directory ).toBe( join( sandbox, "Moon", "Binaries", "Web", "Prod" ) );
 		expect( builder.calls[0] ).toMatchObject( { args: [ "exec", "vite", "build" ], options: { cwd: "/core" } } );
-		expect( builder.calls[0]!.options.env ).toMatchObject( { CSE_PROJECT: file, CSE_OUT_DIR: web.Directory } );
+		expect( builder.calls[0]!.options.env ).toMatchObject( { CSE_PROJECT: file, CSE_OUT_DIR: web.Directory, CSE_PLATFORM: "Web" } );
 		expect( existsSync( join( web.Directory, "electron-main.cjs" ) ) ).toBe( false );
 		const desktop = await runner.Build( file, "Desktop", "Dev" );
 		expect( builder.calls[1]!.args ).toEqual( [ "exec", "vite", "build", "--mode", "development" ] );
+		// the modules' rules files may decide by the platform
+		expect( builder.calls[1]!.options.env ).toMatchObject( { CSE_PLATFORM: "Desktop" } );
 		expect( existsSync( join( desktop.Directory, "electron-main.cjs" ) ) ).toBe( true );
 		// On Windows the Desktop build is packaged into Binaries/Windows/<configuration>/<Name>.exe.
 		expect( desktop.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Windows", "Dev", "Moon.exe" ) );

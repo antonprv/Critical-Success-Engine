@@ -3,6 +3,7 @@
 
 import {
 	CSharpScripts,
+	EngineModuleRules,
 	InstalledPlugins as Discovered,
 	Project,
 	ProjectModules,
@@ -18,6 +19,26 @@ import type {
 	ProjectDescriptor,
 } from "./Engine/Modules/Plugins";
 
+/**
+ * An engine module's dependencies, from its rules file
+ * (Engine/Engine.Build.ts).
+ */
+const EngineDependencies = ( name: string ): Pick<
+	ModuleDescriptor,
+	"Dependencies" | "PublicDependencies" | "PrivateDependencies"
+> => {
+	const rules = EngineModuleRules[name]!;
+
+	return {
+		Dependencies: [
+			...rules.PublicDependencies,
+			...rules.PrivateDependencies,
+		],
+		PublicDependencies: rules.PublicDependencies,
+		PrivateDependencies: rules.PrivateDependencies,
+	};
+};
+
 /** The engine's modules, registered in every thread before the project's. */
 export const EngineModules: ModuleDescriptor[] = [
 	{
@@ -25,6 +46,7 @@ export const EngineModules: ModuleDescriptor[] = [
 		Type: ModuleType.Runtime,
 		LoadingPhase: LoadingPhase.EarliestPossible,
 		Thread: ModuleThread.Any,
+		...EngineDependencies( "Engine" ),
 		Load: () => import( "./Engine/EngineModule" ),
 	},
 ];

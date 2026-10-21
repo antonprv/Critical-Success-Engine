@@ -55,11 +55,21 @@ export interface ProjectModule {
 	Type: ModuleType;
 	LoadingPhase: LoadingPhase;
 	Primary: boolean;
+	/**
+	 * What it depends on, for a project from before rules files: a module's
+	 * <Name>.Build.ts next to its Entry says it now (ModuleRules.ts), and
+	 * wins.
+	 */
 	Dependencies: string[];
 	/** The thread it runs in. */
 	Thread: ModuleThread;
 	/** Path from the project root, e.g. "Source/StarfallModule.ts". */
 	Entry: string;
+	/**
+	 * Its rules file, when not <Name>.Build.ts next to its Entry (a module
+	 * whose code is another one's, as the Games Sample's are the templates').
+	 */
+	Rules?: string;
 }
 
 export interface CseProject {
@@ -180,6 +190,12 @@ function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
 		)
 		: [];
 
+	if ( raw["Rules"] !== undefined && typeof raw["Rules"] !== "string" ) {
+		throw new ProjectError(
+			`module "${ name }" has Rules that are not a path`,
+			kind,
+		);
+	}
 	return {
 		Name: name,
 		Type: type as ModuleType,
@@ -188,6 +204,7 @@ function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
 		Dependencies: dependencies,
 		Thread: thread as ModuleThread,
 		Entry: raw["Entry"],
+		...( typeof raw["Rules"] === "string" ? { Rules: raw["Rules"] } : {} ),
 	};
 }
 
@@ -445,6 +462,20 @@ export function ParsePlugin( text: string ): CsePlugin {
 	};
 }
 
+/**
+ * A .cseproject's text: a module's dependencies are left out when it has none
+ * listed (its rules file says them).
+ */
 export function SerializeProject( project: CseProject ): string {
-	return `${ JSON.stringify( project, null, 2 ) }\n`;
+	const modules = project.Modules.map( ( module ) => {
+		if ( module.Dependencies.length > 0 ) {
+			return module;
+		}
+		const rest: Partial<ProjectModule> = { ...module };
+
+		delete rest.Dependencies;
+		return rest;
+	} );
+
+	return `${ JSON.stringify( { ...project, Modules: modules }, null, 2 ) }\n`;
 }

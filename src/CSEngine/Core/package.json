@@ -10,6 +10,7 @@
 	"exports": {
 		"./events": "./Source/Engine/Core/EventHub.ts",
 		"./modules": "./Source/Engine/Modules/ModuleManager.ts",
+		"./build": "./Source/Engine/Modules/ModuleRules.ts",
 		"./projects": "./Source/Engine/Projects/ProjectDescriptor.ts",
 		"./Engine/*": "./Source/Engine/*.ts"
 	},

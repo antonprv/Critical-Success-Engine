@@ -1,0 +1,302 @@
+/* eslint-disable @cse/max-len */
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import {
+	mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	ReadModuleRules,
+	RulesFileOf,
+	RulesTargetOf,
+} from "../BuildTools/ModuleRulesFiles";
+import {
+	EngineModuleEntries,
+	ProjectModuleSource,
+	ProjectRules,
+	ResolveProject,
+} from "../BuildTools/ProjectPlugin";
+import { CreateProject, ListTemplates } from "../BuildTools/Projects";
+import {
+	ApplyRules,
+	CheckModuleGraph,
+	EngineModuleNames,
+	ExpandEngine,
+	RulesFileName,
+	VisibleModules,
+	type ModuleRulesTarget,
+	type RulesNode,
+} from "../Source/Engine/Modules/ModuleRules";
+
+const Web: ModuleRulesTarget = {
+	Platform: "Web",
+	Configuration: "Prod",
+	Target: "Game",
+};
+const Desktop: ModuleRulesTarget = { ...Web, Platform: "Desktop" };
+
+let sandbox = "";
+
+beforeEach( () => {
+	sandbox = mkdtempSync( join( tmpdir(), "cse-module-rules-" ) );
+} );
+afterEach( () => rmSync( sandbox, { recursive: true, force: true } ) );
+
+function Write( path: string, text: string ): string {
+	mkdirSync( resolve( path, ".." ), { recursive: true } );
+	writeFileSync( path, text );
+	return path;
+}
+
+const Node = (
+	name: string,
+	publicNames: string[] = [],
+	privateNames: string[] = [],
+): RulesNode => ( {
+	Name: name,
+	Rules: { Public: publicNames, Private: privateNames },
+} );
+
+describe( "a module's rules (<Module>.Build.ts)", () => {
+	it( "are its dependencies, public and private, maybe by the build", () => {
+		expect( ApplyRules( {}, Web, "A.Build.ts" ) )
+			.toEqual( { Public: [], Private: [] } );
+		expect( ApplyRules(
+			{
+				PublicDependencies: [ "Engine", "Engine" ],
+				PrivateDependencies: [ "Saves", "Engine" ],
+			},
+			Web,
+			"A.Build.ts",
+		) ).toEqual( { Public: [ "Engine" ], Private: [ "Saves" ] } );
+		const rules = ( target: ModuleRulesTarget ) => ( {
+			PublicDependencies: [ "Engine" ],
+			PrivateDependencies: target.Platform === "Desktop"
+				? [ "Saves" ]
+				: [],
+		} );
+
+		expect( ApplyRules( rules, Web, "A.Build.ts" ).Private ).toEqual( [] );
+		expect( ApplyRules( rules, Desktop, "A.Build.ts" ).Private )
+			.toEqual( [ "Saves" ] );
+		expect( RulesFileName( "Starfall" ) ).toBe( "Starfall.Build.ts" );
+	} );
+
+	it( "say what is wrong with a file", () => {
+		const reason = ( rules: unknown ): string => {
+			try {
+				ApplyRules( rules, Web, "A.Build.ts" );
+				return "read";
+			} catch ( error ) {
+				return ( error as Error ).message;
+			}
+		};
+
+		expect( reason( null ) ).toMatch( /^A\.Build\.ts: the default export/ );
+		expect( reason( () => 3 ) ).toMatch( /the default export/ );
+		expect( reason( { Public: [] } ) )
+			.toBe( "A.Build.ts: unknown rules Public" );
+		expect( reason( { PublicDependencies: "Engine" } ) ).toBe(
+			"A.Build.ts: PublicDependencies must be a list of module names",
+		);
+		expect( reason( { PrivateDependencies: [ 1 ] } ) ).toBe(
+			"A.Build.ts: PrivateDependencies must be a list of module names",
+		);
+	} );
+
+	it( "put \"Engine\" as every module of the engine", () => {
+		expect( EngineModuleNames ).toEqual( [ "Engine" ] );
+		expect( ExpandEngine( [ "Engine", "UIHost" ] ) )
+			.toEqual( [ "Engine", "UIHost" ] );
+		expect( ExpandEngine( [ "Engine", "Physics" ], [ "Core", "Physics" ] ) )
+			.toEqual( [ "Core", "Physics" ] );
+	} );
+} );
+
+describe( "the modules' dependencies", () => {
+	it( "must name modules that are there, without cycles", () => {
+		expect( CheckModuleGraph( [
+			Node( "Engine" ),
+			Node( "Game", [ "Engine" ] ),
+		] ) ).toEqual( [] );
+		expect( CheckModuleGraph( [ Node( "Game", [ "Physics" ] ) ] ) ).toEqual( [
+			"Module \"Game\" depends on \"Physics\", which is not a module of "
+				+ "the project, its plugins or the engine",
+		] );
+		expect( CheckModuleGraph( [
+			Node( "A", [ "B" ] ),
+			Node( "B", [], [ "C" ] ),
+			Node( "C", [ "A" ] ),
+			Node( "Self", [], [ "Self" ] ),
+		] ) ).toEqual( [
+			"Circular module dependency: A -> B -> C -> A",
+			"Circular module dependency: Self -> Self",
+		] );
+	} );
+
+	it(
+		"let a module see its own and what they share publicly, not what "
+			+ "they keep private",
+		() => {
+			const nodes = [
+				Node( "Engine" ),
+				Node( "Physics", [ "Engine" ], [ "Bepu" ] ),
+				Node( "Bepu" ),
+				Node( "Sdf", [ "Physics" ] ),
+				Node( "Game", [ "Sdf" ], [ "Saves" ] ),
+				Node( "Saves", [ "Game" ] ),
+			];
+
+			expect( VisibleModules( "Game", nodes ) )
+				.toEqual( [ "Sdf", "Physics", "Engine", "Saves" ] );
+			expect( VisibleModules( "Physics", nodes ) )
+				.toEqual( [ "Engine", "Bepu" ] );
+			expect( VisibleModules( "Nobody", nodes ) ).toEqual( [] );
+			// a dependency that isn't there (CheckModuleGraph reports it)
+			expect( VisibleModules( "Lone", [ Node( "Lone", [ "Ghost" ] ) ] ) )
+				.toEqual( [ "Ghost" ] );
+		},
+	);
+} );
+
+describe( "rules files on disk", () => {
+	it( "are read for the build: the platform, the configuration", () => {
+		expect( RulesTargetOf( "production", {} ) ).toEqual( Web );
+		expect( RulesTargetOf( "development", { CSE_PLATFORM: "Desktop" } ) )
+			.toEqual( { Platform: "Desktop", Configuration: "Dev", Target: "Game" } );
+		expect( RulesTargetOf( "production" ).Target ).toBe( "Game" );
+		expect( RulesFileOf( "Starfall", join( "Source", "StarfallModule.ts" ) ) )
+			.toBe( join( "Source", "Starfall.Build.ts" ) );
+	} );
+
+	it( "sit next to a module's entry, plain TypeScript", async () => {
+		const entry = join( sandbox, "Source", "StarfallModule.ts" );
+
+		Write( join( sandbox, "Source", "Starfall.Build.ts" ), [
+			"import type { ModuleRules } from \"@cse/core/build\";",
+			"export default ( ( target ) => ( {",
+			"\tPublicDependencies: [ \"Engine\" ],",
+			"\tPrivateDependencies: target.Platform === \"Desktop\" ? [ \"Saves\" ] : [],",
+			"} ) ) satisfies ModuleRules;",
+		].join( "\n" ) );
+		expect( await ReadModuleRules( "Starfall", entry, [], Desktop ) )
+			.toEqual( {
+				Public: [ "Engine" ],
+				Private: [ "Saves" ],
+				File: join( sandbox, "Source", "Starfall.Build.ts" ),
+			} );
+		// none: what an older .cseproject lists, as public
+		expect( await ReadModuleRules( "Other", entry, [ "Engine" ], Web ) )
+			.toEqual( { Public: [ "Engine" ], Private: [], File: null } );
+	} );
+
+	it( "may be named by the descriptor; a broken one fails the build", async () => {
+		const entry = join( sandbox, "Source", "AModule.ts" );
+		const named = Write( join( sandbox, "Rules", "Shared.Build.ts" ), "export default {};" );
+
+		expect( ( await ReadModuleRules( "A", entry, [], Web, named ) ).File )
+			.toBe( named );
+		await expect( ReadModuleRules( "A", entry, [], Web, join( sandbox, "None.Build.ts" ) ) )
+			.rejects.toThrow( /Module "A": its rules file .*None\.Build\.ts is not there/ );
+		const broken = Write( join( sandbox, "Source", "A.Build.ts" ), "export default {" );
+
+		await expect( ReadModuleRules( "A", entry, [], Web ) )
+			.rejects.toThrow( `${ broken } could not be read` );
+		Write( broken, "export default { Dependencies: [] };" );
+		await expect( ReadModuleRules( "A", entry, [], Web ) )
+			.rejects.toThrow( "unknown rules Dependencies" );
+	} );
+} );
+
+describe( "a build's rules", () => {
+	function Project( modules: unknown[] ): string {
+		Write( join( sandbox, "Starfall", "Starfall.cseproject" ), JSON.stringify( {
+			FileVersion: 1, Name: "Starfall", Modules: modules,
+		} ) );
+		return join( sandbox, "Starfall" );
+	}
+
+	it(
+		"are the engine's, the project's, the plugins': into the descriptors",
+		async () => {
+			const directory = Project( [
+				{ Name: "Starfall", Primary: true, Entry: "Source/StarfallModule.ts" },
+				{ Name: "Legacy", Dependencies: [ "Engine" ], Entry: "Source/Legacy.ts" },
+				{ Name: "Shared", Entry: "Source/Shared.ts", Rules: "Rules/Shared.Build.ts" },
+			] );
+
+			Write( join( directory, "Source", "Starfall.Build.ts" ), "export default { PublicDependencies: [ \"Engine\" ], PrivateDependencies: [ \"UIGame\" ] };" );
+			Write( join( directory, "Rules", "Shared.Build.ts" ), "export default { PrivateDependencies: [ \"Starfall\" ] };" );
+			const plugins = join( sandbox, "Plugins" );
+
+			Write( join( plugins, "UI", "UI.cseplugin" ), JSON.stringify( {
+				Name: "UI",
+				Modules: [ { Name: "UIGame", Entry: "Source/Game.ts", Rules: "Source/UIGame.Build.ts" }, { Name: "UIHost", Entry: "Source/Host.ts" } ],
+			} ) );
+			Write( join( plugins, "UI", "Source", "UIGame.Build.ts" ), "export default { PublicDependencies: [ \"Engine\" ] };" );
+			Write( join( plugins, "UI", "Source", "UIHost.Build.ts" ), "export default { PublicDependencies: [ \"Engine\" ] };" );
+			const resolved = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+			const rules = await ProjectRules( resolved, [ plugins ], Web );
+
+			expect( rules.Engine.get( "Engine" ) ).toMatchObject( { Public: [], Private: [] } );
+			expect( rules.Project.get( "Starfall" ) ).toMatchObject( { Public: [ "Engine" ], Private: [ "UIGame" ] } );
+			expect( rules.Project.get( "Legacy" ) ).toEqual( { Public: [ "Engine" ], Private: [], File: null } );
+			expect( rules.Plugins.get( "UI/UIGame" ) ).toMatchObject( { Public: [ "Engine" ] } );
+			const source = ProjectModuleSource( resolved, [ plugins ], undefined, rules );
+
+			const descriptors = source.slice(
+				source.indexOf( "export const ProjectModules" ),
+				source.indexOf( "export const UiManifest" ),
+			);
+
+			expect( descriptors ).toContain( "\"Dependencies\": [\n    \"Engine\",\n    \"UIGame\"\n  ]," );
+			expect( descriptors ).toContain( "\"PublicDependencies\": [\n    \"Engine\"\n  ],\n  \"PrivateDependencies\": [\n    \"UIGame\"\n  ]" );
+			// the rules file is the build's business, not the module's
+			expect( descriptors ).not.toContain( "\"Rules\"" );
+			expect( source ).toContain( "export const EngineModuleRules = {\n  \"Engine\": {\n    \"PublicDependencies\": [],\n    \"PrivateDependencies\": []\n  }\n};" );
+			// no rules read: the descriptors as they are, the engine's empty
+			expect( ProjectModuleSource( resolved, [ plugins ] ) ).toContain( "\"PublicDependencies\": []" );
+			expect( EngineModuleEntries.map( ( module ) => module.Name ) ).toEqual( [ "Engine" ] );
+		},
+	);
+
+	it( "come with every game template, renamed with the new project", async () => {
+		const templates = resolve( import.meta.dirname, "../../../Templates" );
+		const games = ListTemplates( templates ).filter( ( template ) => template.Genre !== "Application" );
+
+		expect( games.length ).toBeGreaterThanOrEqual( 5 );
+		for ( const template of games ) {
+			const created = CreateProject( {
+				TemplatesDirectory: templates,
+				Template: template.Name,
+				Name: `My${ template.Name }`,
+				Location: sandbox,
+				Registry: join( sandbox, "Projects.json" ),
+			} );
+			const resolved = ResolveProject( created.Directory, { Registry: join( sandbox, "Projects.json" ), Default: "" } );
+			const rules = await ProjectRules( resolved, [], Web );
+
+			expect( rules.Project.get( `My${ template.Name }` ) ).toEqual( {
+				Public: [ "Engine" ],
+				Private: [],
+				File: join( created.Directory, "Source", `My${ template.Name }.Build.ts` ),
+			} );
+			// the .cseproject lists the module, its rules file says what it needs
+			expect( readFileSync( created.File, "utf8" ) ).not.toContain( "Dependencies" );
+		}
+	} );
+
+	it( "fail the build when wrong", async () => {
+		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
+
+		Write( join( directory, "Source", "Starfall.Build.ts" ), "export default { PublicDependencies: [ \"Physics\" ] };" );
+		const resolved = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+
+		await expect( ProjectRules( resolved, [], Web ) ).rejects.toThrow(
+			"The modules' rules are wrong:\nModule \"Starfall\" depends on \"Physics\"",
+		);
+	} );
+} );

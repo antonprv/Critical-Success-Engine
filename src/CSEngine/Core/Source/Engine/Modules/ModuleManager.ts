@@ -130,8 +130,15 @@ export interface ModuleDescriptor {
 	Name: string;
 	Type: ModuleType;
 	LoadingPhase: LoadingPhase;
-	/** Modules that must be loaded first (PublicDependencyModuleNames). */
+	/**
+	 * Modules that must be loaded first: its public and private dependencies
+	 * (from its <Name>.Build.ts, ModuleRules.ts).
+	 */
 	Dependencies?: string[];
+	/** Of those, the ones modules depending on it see too. */
+	PublicDependencies?: string[];
+	/** Of those, the ones only it sees. */
+	PrivateDependencies?: string[];
 	/** The project's primary game module (IMPLEMENT_PRIMARY_GAME_MODULE). */
 	Primary?: boolean;
 	/** The thread it runs in (GameLogic when absent). */
