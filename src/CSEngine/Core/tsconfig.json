@@ -8,6 +8,7 @@
 			"@cse/core/build": ["./Source/Engine/Modules/ModuleRules.ts"],
 			"@cse/core/projects": ["./Source/Engine/Projects/ProjectDescriptor.ts"],
 			"@cse/core/Engine/*": ["./Source/Engine/*"],
+			"@cse/core/Modules/*": ["./Source/Modules/*"],
 			"@cse/ui/game": ["../Modules/Engine/UI/Source/Runtime/GameUiModule.ts"],
 			"@cse/fastmath": ["../Modules/Common/FastMath/Source/Index.ts"],
 			"@cse/datastream": ["../Modules/Common/DataStream/Source/Index.ts"],

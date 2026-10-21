@@ -10,7 +10,7 @@ import type { SdfService } from "../../Engine/Services/SdfService";
 // the module can't import them (the build says so), and nothing is bound to
 // them in its game.
 
-/** The scene's SDF world: edits made in play, questions about it (SdfService). */
+/** The scene's SDF world: edits made in play, questions (SdfService). */
 export type ISdfWorld = PublicOf<SdfService>;
 export const ISdfWorld = Contract<ISdfWorld>(
 	"ISdfWorld",

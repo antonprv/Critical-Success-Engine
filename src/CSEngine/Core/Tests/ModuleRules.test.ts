@@ -17,6 +17,7 @@ import {
 	EnabledPlugins,
 	EngineModuleEntries,
 	EngineParts,
+	ModuleOfFile,
 	PartSource,
 	PartVirtualPrefix,
 	ProjectHasModule,
@@ -423,6 +424,44 @@ describe( "a build's rules", () => {
 				process.env["CSE_PROJECT"] = previous;
 			}
 		}
+	} );
+
+	it( "let a project's file import a module's code only when its build has the module", async () => {
+		const physics = EngineModuleEntries.find( ( m ) => m.Name === "Physics" )!.Entry;
+		const sources = resolve( physics, "../../.." );
+
+		expect( ModuleOfFile( physics ) ).toBe( "Physics" );
+		expect( ModuleOfFile( `${ join( sources, "Engine", "Components", "Physics", "RigidBody.ts" ).toUpperCase() }?v=1` ) ).toBe( "Physics" );
+		expect( ModuleOfFile( join( sources, "Engine", "Services", "SdfService.ts" ) ) ).toBe( "Sdf" );
+		expect( ModuleOfFile( join( sources, "Engine", "Services", "PhysicsServiceX.ts" ) ) ).toBeNull();
+		expect( ModuleOfFile( join( sources, "Engine", "EngineModule.ts" ) ) ).toBeNull();
+		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
+		const rules = Write( join( directory, "Source", "Starfall.Build.ts" ), "export default {};" );
+		const importer = join( directory, "Source", "StarfallModule.ts" );
+		const Import = async ( id: string, file: string ) => {
+			const plugin = ProjectPlugin( { Request: directory, Registry: join( sandbox, "r.json" ), Default: "" } ) as unknown as {
+				resolveId: ( this: unknown, id: string, importer?: string ) => Promise<{ id: string; } | null | undefined>;
+			};
+			const context = {
+				resolve: async () => ( file === "" ? null : { id: file } ),
+				error: ( message: string ) => {
+					throw new Error( message );
+				},
+			};
+
+			return plugin.resolveId.call( context, id, importer );
+		};
+		const body = "@cse/core/Engine/Components/Physics/RigidBody";
+
+		await expect( Import( body, physics ) ).rejects.toThrow(
+			`${ importer } imports "${ body }", which is the engine's Physics module's, and the project's build has not that module`,
+		);
+		// the core's, or nothing found: as it is
+		expect( await Import( "@cse/core/modules", join( sources, "Engine", "Modules", "ModuleManager.ts" ) ) )
+			.toEqual( { id: join( sources, "Engine", "Modules", "ModuleManager.ts" ) } );
+		expect( await Import( "nothing", "" ) ).toBeNull();
+		Write( rules, "export default { PrivateDependencies: [ \"Physics\" ] };" );
+		expect( await Import( body, physics ) ).toEqual( { id: physics } );
 	} );
 
 	it( "build C# scripts only with the CSharpScripting module", async () => {

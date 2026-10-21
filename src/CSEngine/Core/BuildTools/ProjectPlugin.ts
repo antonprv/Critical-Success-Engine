@@ -704,16 +704,15 @@ export function ProjectModuleSource(
 }
 
 /**
- * Whether the project a build is for has an engine module (for the plugins
- * that copy a module's files: the physics WASM...): asked once, when first
- * needed.
+ * The engine modules of the project a build is for (for the plugins that
+ * build or copy a module's files: the C# scripts, the physics WASM...): read
+ * once, when first needed.
  */
-export function ProjectHasModule(
+export function ProjectEngineModules(
 	options: ProjectPluginOptions,
-	module: string,
 	mode: string,
-): () => Promise<boolean> {
-	let answer: Promise<boolean> | null = null;
+): () => Promise<readonly string[]> {
+	let answer: Promise<readonly string[]> | null = null;
 
 	return () => answer ??= ( async () => {
 		const project = ResolveProject(
@@ -729,8 +728,19 @@ export function ProjectHasModule(
 			RulesTargetOf( mode ),
 		);
 
-		return rules.EnabledEngine.includes( module );
+		return rules.EnabledEngine;
 	} )();
+}
+
+/** Whether the project a build is for has an engine module (asked once). */
+export function ProjectHasModule(
+	options: ProjectPluginOptions,
+	module: string,
+	mode: string,
+): () => Promise<boolean> {
+	const modules = ProjectEngineModules( options, mode );
+
+	return async () => ( await modules() ).includes( module );
 }
 
 export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {

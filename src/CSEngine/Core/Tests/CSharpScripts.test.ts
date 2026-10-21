@@ -537,6 +537,10 @@ describe( "a project's C# scripts at build time", () => {
 				);
 			BuildScripts( "/p", "G.csproj", "Release", run );
 			expect( run.mock.lastCall![1][0] ).toBe( "publish" );
+			// the build's engine modules: the scripts' CSE_MODULE_* constants
+			BuildScripts( "/p", "G.csproj", "Debug", run, [ "Engine", "X" ] );
+			expect( run.mock.lastCall![1].at( -1 ) )
+				.toBe( "-p:CSEngineModules=Engine%3BX" );
 
 			const failing: RunCommand = () => ( {
 				status: 1,

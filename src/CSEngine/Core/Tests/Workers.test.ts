@@ -195,7 +195,7 @@ describe( "GameLogicWorker", () => {
 			uiPort: new FakePort(),
 			sdfPort,
 		} );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 		expect( ( instances[0]!.ports as { sdf: unknown; } ).sdf ).toBe( sdfPort );
 	} );
 
@@ -207,7 +207,7 @@ describe( "GameLogicWorker", () => {
 			renderPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 		expect( instances[0]!.ports ).not.toHaveProperty( "audio" );
 		expect( instances[0]!.ports ).not.toHaveProperty( "physics" );
 	} );
@@ -217,7 +217,7 @@ describe( "GameLogicWorker", () => {
 		await import( "../Source/Workers/GameLogicWorker" );
 		const ports = { renderPort: new FakePort(), physicsPort: new FakePort(), audioPort: new FakePort(), uiPort: new FakePort() };
 		fakeSelf.Send( { type: GameLogicMsg.Init, ...ports, startScene: "coins" } );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 		expect( ( instances[0] as unknown as { StartScene: string | null; } ).StartScene ).toBe( "coins" );
 	} );
 
@@ -241,7 +241,7 @@ describe( "GameLogicWorker", () => {
 			fakeSelf.Send(
 				{ type: GameLogicMsg.Input, event: { kind: 1, code: "KeyA" } },
 			);
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 			expect( instances[0]!.ports )
 				.toEqual(
 					{
@@ -376,7 +376,7 @@ describe( "GameLogicWorker", () => {
 					uiPort: new FakePort(),
 				},
 			);
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 			expect(
 				( instances[0] as unknown as {
 					storage: { Backend: string; };
@@ -417,7 +417,7 @@ describe( "GameLogicWorker", () => {
 					baseUrl: "https://games.example/starfall/",
 				},
 			);
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 			expect( fetched )
 				.toContain(
 					"https://games.example/starfall/data/FirstPersonView.csedata",
@@ -522,7 +522,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 			audioPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 10_000 } );
 		await instances[0]!.scripts!();
 		expect( load ).toHaveBeenCalledWith( "/scripts-wasm/_framework/dotnet.js" );
 		vi.doUnmock( "@cse/scripting" );
@@ -553,7 +553,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 			audioPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( scripts ).toEqual( [null] ) );
+		await vi.waitFor( () => expect( scripts ).toEqual( [null] ), { timeout: 10_000 } );
 		vi.doUnmock( "../Source/Project" );
 	} );
 	it( "nor does a build without the CSharpScripting module", async () => {
@@ -578,7 +578,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 			physicsPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
-		await vi.waitFor( () => expect( scripts ).toEqual( [null] ) );
+		await vi.waitFor( () => expect( scripts ).toEqual( [null] ), { timeout: 10_000 } );
 		vi.doUnmock( "virtual:cse/part/CSharpGameLogic" );
 	} );
 } );

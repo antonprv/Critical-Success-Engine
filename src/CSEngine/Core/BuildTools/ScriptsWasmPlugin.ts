@@ -41,19 +41,26 @@ export type RunCommand = (
 
 /**
  * Builds the scripts: Debug (`pnpm dev`) is interpreted and quick; Release
- * (`pnpm build`) is published AOT-compiled with the IL stripped. Returns the
- * errors, or null when it built.
+ * (`pnpm build`) is published AOT-compiled with the IL stripped. `modules`:
+ * the engine modules of the build, given to MSBuild as CSEngineModules (the
+ * scripts see CSE_MODULE_<NAME> constants: Sdk/CSEngine.Game.targets).
+ * Returns the errors, or null when it built.
  */
 export function BuildScripts(
 	projectDirectory: string,
 	csproj: string,
 	configuration: ScriptsConfiguration,
 	run: RunCommand = spawnSync,
+	modules: readonly string[] = [],
 ): string | null {
 	const verb = configuration === "Release" ? "publish" : "build";
+	// (";" is MSBuild's list separator, escaped on the command line)
+	const property = modules.length > 0
+		? [ `-p:CSEngineModules=${ modules.join( "%3B" ) }` ]
+		: [];
 	const result = run(
 		"dotnet",
-		[verb, csproj, "-c", configuration, "-nologo", "-v:q"],
+		[verb, csproj, "-c", configuration, "-nologo", "-v:q", ...property],
 		{ cwd: projectDirectory, encoding: "utf8" },
 	);
 
@@ -76,6 +83,8 @@ export interface ScriptsWasmPluginOptions {
 	/** Its .csproj (a name in Directory), or null: no C# scripts. */
 	CSharp: string | null;
 	Run?: RunCommand;
+	/** The engine modules of the build (ProjectPlugin.ProjectEngineModules). */
+	Modules?: () => Promise<readonly string[]>;
 }
 
 /**
@@ -88,6 +97,10 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 	const { CSharp: csproj, Directory: directory } = options;
 	let config: ResolvedConfig;
 	let configuration: ScriptsConfiguration = "Debug";
+	let modules: readonly string[] = [];
+	const ReadModules = async (): Promise<void> => {
+		modules = await options.Modules!();
+	};
 
 	const build = (): boolean => {
 		if ( !csproj ) {
@@ -109,6 +122,7 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 			csproj,
 			configuration,
 			options.Run,
+			modules,
 		);
 
 		if ( errors ) {
@@ -132,9 +146,19 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 			configuration = resolved.command === "build" ? "Release" : "Debug";
 		},
 
-		configureServer( server ) {
+		// the build's engine modules, before the scripts are built
+		async buildStart() {
+			if ( options.Modules ) {
+				await ReadModules();
+			}
+		},
+
+		async configureServer( server ) {
 			if ( !csproj ) {
 				return;
+			}
+			if ( options.Modules ) {
+				await ReadModules();
 			}
 			build();
 			server.middlewares.use( CreatePhysicsWasmMiddleware(

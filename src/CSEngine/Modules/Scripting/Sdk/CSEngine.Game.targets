@@ -32,6 +32,15 @@
 		<DefaultItemExcludes>$(DefaultItemExcludes);node_modules/**;Binaries/**;Content/**;Saved/**</DefaultItemExcludes>
 	</PropertyGroup>
 
+	<!--
+		The engine modules of the game's build (CSEngineModules, given by ScriptsWasmPlugin: Engine;Physics;...): a
+		script sees CSE_MODULE_ENGINE, CSE_MODULE_PHYSICS... (#if CSE_MODULE_PHYSICS), and so only uses what the
+		project has.
+	-->
+	<PropertyGroup Condition="'$(CSEngineModules)' != ''">
+		<DefineConstants>$(DefineConstants);CSE_MODULE_$(CSEngineModules.ToUpperInvariant().Replace(';', ';CSE_MODULE_'))</DefineConstants>
+	</PropertyGroup>
+
 	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
 		<PublishTrimmed>true</PublishTrimmed>
 		<TrimMode>partial</TrimMode>

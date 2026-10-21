@@ -34,6 +34,25 @@ describe( "the game logic without the Physics module", () => {
 		vi.doUnmock( "virtual:cse/part/PhysicsGameLogic" );
 	} );
 
+	it( "binds nothing to the module's contract: resolving it names the module", async () => {
+		vi.doMock( "virtual:cse/part/PhysicsGameLogic", () => ( { Part: null } ) );
+		const { Harness } = await import( "./Harness" );
+		const { SceneRegistry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
+		const { IPhysicsSubsystem } = await import( "../Source/Modules/Physics/Contracts" );
+		const { IAudioSubsystem } = await import( "../Source/Modules/Audio/Contracts" );
+		const harness = new Harness( new SceneRegistry().Register( { id: "empty", name: "Empty", description: "", entities: [] } ) );
+
+		await harness.BootToScene();
+		const container = harness.runtime.Context.Container!;
+
+		expect( () => container.Resolve( IPhysicsSubsystem ) ).toThrow(
+			"Nothing is bound to IPhysicsSubsystem: IPhysicsSubsystem is part of the engine's Physics module, which this project's build has not",
+		);
+		// a module the build has: bound by its installer
+		expect( container.Resolve( IAudioSubsystem ) ).toBe( harness.runtime.Context.Audio );
+		vi.doUnmock( "virtual:cse/part/PhysicsGameLogic" );
+	} );
+
 	it( "with the module but no physics worker, the same", async () => {
 		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
 		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );

@@ -12,7 +12,8 @@
 		"./modules": "./Source/Engine/Modules/ModuleManager.ts",
 		"./build": "./Source/Engine/Modules/ModuleRules.ts",
 		"./projects": "./Source/Engine/Projects/ProjectDescriptor.ts",
-		"./Engine/*": "./Source/Engine/*.ts"
+		"./Engine/*": "./Source/Engine/*.ts",
+		"./Modules/*": "./Source/Modules/*.ts"
 	},
 	"scripts": {
 		"dev": "vite",

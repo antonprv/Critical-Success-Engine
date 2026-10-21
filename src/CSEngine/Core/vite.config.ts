@@ -11,7 +11,8 @@ import {
 	ResolvePhysicsWasmNoSimdDirectory,
 } from "./BuildTools/PhysicsWasmPlugin.ts";
 import {
-	CSharpProjectIn, ProjectHasModule, ProjectPlugin, ResolveProject,
+	CSharpProjectIn, ProjectEngineModules, ProjectHasModule, ProjectPlugin,
+	ResolveProject,
 } from "./BuildTools/ProjectPlugin.ts";
 import { RegistryPath } from "./BuildTools/Projects.ts";
 import { ContractsPlugin } from "./BuildTools/ContractsPlugin.ts";
@@ -62,6 +63,9 @@ export const EngineAliases = {
 		"Source/Engine/Projects/ProjectDescriptor.ts",
 	),
 	"@cse/core/Engine": resolve( RootDirectory, "Source/Engine" ),
+	// the optional engine modules' contracts and code (a project may import
+	// a module's only with the module: ProjectPlugin says so)
+	"@cse/core/Modules": resolve( RootDirectory, "Source/Modules" ),
 	"@cse/fastmath": resolve(
 		RootDirectory,
 		"../Modules/Common/FastMath/Source/Index.ts",
@@ -159,7 +163,10 @@ export default defineConfig( ( { mode } ) => {
 				CSharp: Scripts.CSharp !== null,
 			} ),
 			// Its C# scripts (a .csproj at its root): built, served, copied.
-			ScriptsWasmPlugin( Scripts ),
+			ScriptsWasmPlugin( {
+				...Scripts,
+				Modules: ProjectEngineModules( ProjectOptions, mode ),
+			} ),
 			// The UI plugin draws UI documents on the page with the toolkit's
 			// styles (its Tailwind kit too).
 			tailwindcss(),
