@@ -5,7 +5,7 @@ import {
 	existsSync, readdirSync, readFileSync, statSync,
 } from "node:fs";
 import {
-	dirname, join, resolve,
+	dirname, join, resolve, sep,
 } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -521,6 +521,61 @@ export async function ProjectRules(
 	return rules;
 }
 
+/**
+ * Where each optional engine module's code is (besides its parts): what a
+ * project's file may import only when its build has the module.
+ */
+export const ModuleSources: Readonly<Record<string, readonly string[]>> = {
+	Physics: [
+		join( CoreSources, "Modules", "Physics" ),
+		join( CoreSources, "Engine", "Components", "Physics" ),
+		join( CoreSources, "Engine", "Services", "PhysicsService.ts" ),
+	],
+	Sdf: [
+		join( CoreSources, "Modules", "Sdf" ),
+		join( CoreSources, "Engine", "Components", "Sdf" ),
+		join( CoreSources, "Engine", "Services", "SdfService.ts" ),
+		resolve( CoreSources, "../../Modules/Engine/SDF" ),
+	],
+	CSharpScripting: [
+		join( CoreSources, "Modules", "CSharpScripting" ),
+		join( CoreSources, "Engine", "Components", "CSharp.ts" ),
+		resolve( CoreSources, "../../Modules/Scripting" ),
+	],
+	Audio: [
+		join( CoreSources, "Modules", "Audio" ),
+		join( CoreSources, "Engine", "Services", "AudioService.ts" ),
+	],
+};
+
+/** The optional engine module a file is code of, or null. */
+export function ModuleOfFile( file: string ): string | null {
+	const path = resolve( file.split( "?" )[0]! ).toLowerCase();
+
+	for ( const [ module, sources ] of Object.entries( ModuleSources ) ) {
+		for ( const source of sources ) {
+			const prefix = source.toLowerCase();
+
+			if ( path === prefix || path.startsWith( `${ prefix }${ sep }` ) ) {
+				return module;
+			}
+		}
+	}
+	return null;
+}
+
+/** Why a project's file may not import a module's code. */
+export function ModuleImportMessage(
+	importer: string,
+	id: string,
+	module: string,
+): string {
+	return `${ importer } imports "${ id }", which is the engine's ${ module } `
+		+ "module's, and the project's build has not that module: add it to a "
+		+ `module's rules file (<Module>.Build.ts: PrivateDependencies: [ "${
+			module }" ], or "Engine" for every module)`;
+}
+
 /** The source of a part's virtual module for a build's engine modules. */
 export function PartSource( id: string, enabled: readonly string[] ): string {
 	const part = EngineParts.find( ( p ) => p.Id === id );
@@ -721,17 +776,29 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				allow: [...roots, searchForWorkspaceRoot( process.cwd() )],
 			}},
 		} ),
-		resolveId( id, importer ) {
+		async resolveId( id, importer ) {
 			if ( id === ProjectVirtualId
 				|| id.startsWith( PartVirtualPrefix ) ) {
 				return `\0${ id }`;
 			}
 			// "@cse/core/...", "vue"... from the project's files: resolved as
-			// if imported by the engine, wherever the project is.
+			// if imported by the engine, wherever the project is - and only
+			// from the engine modules the project's build has.
 			if ( inProject( importer )
 				&& !id.startsWith( "." )
 				&& !id.startsWith( "/" ) ) {
-				return this.resolve( id, anchor, { skipSelf: true } );
+				const resolved = await this.resolve(
+					id,
+					anchor,
+					{ skipSelf: true },
+				);
+				const module = resolved ? ModuleOfFile( resolved.id ) : null;
+
+				if ( module
+					&& !( await Rules() ).EnabledEngine.includes( module ) ) {
+					this.error( ModuleImportMessage( importer!, id, module ) );
+				}
+				return resolved;
 			}
 			return undefined;
 		},

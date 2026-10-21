@@ -195,7 +195,12 @@ export const Wire = {
 };
 
 /** The bridge of the game's C# scripts, for DI. */
-export const IScriptBridge = Contract<ScriptBridge>( "IScriptBridge" );
+export const IScriptBridge = Contract<ScriptBridge>(
+	"IScriptBridge",
+	"it is the engine's CSharpScripting module's, which this project's build "
+		+ "has not: add it to a module's rules file (<Module>.Build.ts: "
+		+ "PrivateDependencies: [ \"CSharpScripting\" ], or \"Engine\")",
+);
 
 // Bindings to C# (`builder.Bind( IScore ).FromCSharp()`) go through the bridge.
 CSharpBindings.Resolve = ( container, contract ) => container.Resolve(

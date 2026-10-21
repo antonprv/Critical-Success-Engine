@@ -236,14 +236,14 @@ describe( "ProjectPlugin", () => {
 					Default: "",
 				},
 			) as Plugin & {
-				resolveId: ( id: string ) => string | undefined;
+				resolveId: ( id: string ) => Promise<string | undefined>;
 				load: ( id: string ) => Promise<string | undefined>;
 				config: () => UserConfig;
 			};
 			expect( plugin.name ).toBe( "cse-project" );
-			expect( plugin.resolveId( ProjectVirtualId ) )
+			expect( await plugin.resolveId( ProjectVirtualId ) )
 				.toBe( `\0${ ProjectVirtualId }` );
-			expect( plugin.resolveId( "vue" ) ).toBeUndefined();
+			expect( await plugin.resolveId( "vue" ) ).toBeUndefined();
 			expect( await plugin.load( `\0${ ProjectVirtualId }` ) )
 				.toContain( "\"Name\": \"Starfall\"" );
 			expect( await plugin.load( "other" ) ).toBeUndefined();

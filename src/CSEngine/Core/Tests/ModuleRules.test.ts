@@ -374,12 +374,12 @@ describe( "a build's rules", () => {
 
 		Write( join( directory, "Source", "Starfall.Build.ts" ), "export default {};" );
 		const plugin = ProjectPlugin( { Request: directory, Registry: join( sandbox, "r.json" ), Default: "" } ) as unknown as {
-			resolveId: ( id: string ) => string | undefined;
+			resolveId: ( id: string ) => Promise<string | undefined>;
 			load: ( id: string ) => Promise<string | undefined>;
 		};
 		const id = `${ PartVirtualPrefix }SdfWorker`;
 
-		expect( plugin.resolveId( id ) ).toBe( `\0${ id }` );
+		expect( await plugin.resolveId( id ) ).toBe( `\0${ id }` );
 		expect( await plugin.load( `\0${ id }` ) ).toBe( "export const Part = null;\n" );
 	} );
 

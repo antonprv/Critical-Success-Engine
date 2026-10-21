@@ -228,7 +228,19 @@ export class GameLogicRuntime {
 		context.World = this._world;
 		this.Context = context as EngineContext;
 		this._scenes.Attach( this.Context );
-		this._containers = new EngineContainers( this.Context, installers );
+		// the engine modules' installers: those of the build's modules
+		const modules = [
+			PhysicsPart?.Installer,
+			SdfGameLogicPart?.Installer,
+			AudioGameLogicPart?.Installer,
+			CSharpPart?.Installer,
+		].flatMap( ( Module ) => ( Module ? [ new Module() ] : [] ) );
+
+		this._containers = new EngineContainers(
+			this.Context,
+			installers,
+			modules,
+		);
 		this._scenes.OnBeginScene = ( manifest ) => this._containers.BeginScene(
 			manifest.installer,
 		);

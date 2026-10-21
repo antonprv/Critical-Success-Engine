@@ -7,18 +7,18 @@ import type { EntityWorld } from "../Core/EntityWorld";
 import type { TimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SceneManager } from "../Scenes/SceneManager";
-import type { AudioService } from "../Services/AudioService";
 import type { InputService } from "../Services/InputService";
-import type { PhysicsService } from "../Services/PhysicsService";
 import type { RenderService } from "../Services/RenderService";
 import type { SettingsService } from "../Services/SettingsService";
 import type { UiService } from "../Services/UiService";
 import type { SettingsStorage } from "../Storage/SettingsStorage";
 
-// The engine's subsystems as contracts: a component asks for the interface
+// The core's subsystems as contracts: a component asks for the interface
 // (`@Inject( IInputSubsystem ) private readonly _input!: IInputSubsystem;`),
 // the container gives whatever implements it (EngineInstaller binds the
 // engine's own). An interface is the public surface of the engine's class.
+// The optional modules' contracts are theirs: Source/Modules/<Module>/
+// Contracts.ts (IPhysicsSubsystem, ISdfWorld, IAudioSubsystem).
 
 /** The public members of a class: what an interface of it promises. */
 export type PublicOf<T> = { [K in keyof T]: T[K] };
@@ -26,12 +26,6 @@ export type PublicOf<T> = { [K in keyof T]: T[K] };
 /** The player's input: actions, keys, the pointer (InputService). */
 export type IInputSubsystem = PublicOf<InputService>;
 export const IInputSubsystem = Contract<IInputSubsystem>( "IInputSubsystem" );
-
-/** The simulation: bodies, queries, overlaps (PhysicsService). */
-export type IPhysicsSubsystem = PublicOf<PhysicsService>;
-export const IPhysicsSubsystem = Contract<IPhysicsSubsystem>(
-	"IPhysicsSubsystem",
-);
 
 /** The renderer: meshes, the camera, the environment (RenderService). */
 export type IRenderSubsystem = PublicOf<RenderService>;
@@ -42,10 +36,6 @@ export const IRenderSubsystem = Contract<IRenderSubsystem>(
 /** The page's HUD, toasts, loading screen (UiService). */
 export type IUiSubsystem = PublicOf<UiService>;
 export const IUiSubsystem = Contract<IUiSubsystem>( "IUiSubsystem" );
-
-/** Sound (AudioService). */
-export type IAudioSubsystem = PublicOf<AudioService>;
-export const IAudioSubsystem = Contract<IAudioSubsystem>( "IAudioSubsystem" );
 
 /** The game's settings: the engine's and the game's own (SettingsService). */
 export type ISettingsSubsystem = PublicOf<SettingsService>;

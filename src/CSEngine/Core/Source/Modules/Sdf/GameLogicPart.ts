@@ -2,10 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { SdfService } from "../../Engine/Services/SdfService";
+import { SdfInstaller } from "./Installer";
 
 /**
  * The Sdf module's part in the game logic worker: the scripts' SDF world
  * (`this.Engine.Sdf`). Reached through virtual:cse/part/SdfGameLogic, only
  * in a build with the module.
  */
-export const Part = { Service: SdfService };
+export const Part = { Service: SdfService, Installer: SdfInstaller };

@@ -14,11 +14,13 @@ import {
 	type SceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import {
-	IAudioSubsystem, IDataAssets, IDataStream, IInputSubsystem,
-	IPhysicsSubsystem,
+	IDataAssets, IDataStream, IInputSubsystem,
 	IRenderSubsystem, IScenes, ISettingsSubsystem, IStorage, ITime,
 	IUiSubsystem, IWorld,
 } from "../Source/Engine/DI/Contracts";
+import { IAudioSubsystem } from "../Source/Modules/Audio/Contracts";
+import { IPhysicsSubsystem } from "../Source/Modules/Physics/Contracts";
+import { ISdfWorld } from "../Source/Modules/Sdf/Contracts";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Logger } from "../Source/Logging/Logger";
 
@@ -143,6 +145,8 @@ describe( "DI in the game: @Inject fields are filled before Awake", () => {
 				.toBe( context.Render );
 			expect( container.Resolve( IAudioSubsystem ) )
 				.toBe( context.Audio );
+			// the modules' installers (Games Sample has them all)
+			expect( container.Resolve( ISdfWorld ) ).toBe( context.Sdf );
 			expect( container.Resolve( ISettingsSubsystem ) )
 				.toBe( context.Settings );
 			expect( container.Resolve( IStorage ) ).toBe( context.Storage );

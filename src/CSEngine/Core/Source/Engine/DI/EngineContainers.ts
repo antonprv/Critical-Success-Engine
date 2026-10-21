@@ -21,10 +21,13 @@ export class EngineContainers {
 	public constructor(
 		private readonly _engine: EngineContext,
 		installers: readonly Installer<EngineContext>[],
+		modules: readonly Installer<EngineContext>[] = [],
 	) {
 		const builder = new ContainerBuilder();
 		builder.Install( new EngineInstaller(), _engine );
-		for ( const installer of installers ) {
+		// the engine modules' (the build's: their parts bring them), then the
+		// game's
+		for ( const installer of [ ...modules, ...installers ] ) {
 			builder.Install( installer, _engine );
 		}
 		this.Root = builder.Build();
