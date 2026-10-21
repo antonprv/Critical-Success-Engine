@@ -3,13 +3,14 @@
 
 import { FMath } from "@cse/fastmath";
 
-/** Cells along a brick's edge (plan.md 5.1). */
+/** Cells along a brick's edge (sdf-design.md 5.1). */
 export const BRICK_CELLS = 8;
 
 /**
  * Samples stored along a brick's edge: the 9 nodes of its 8 cells plus one
  * apron node below, so the hardware's trilinear filter never reads another
- * brick's texels (plan.md 5.1, variant a). Node n (-1..8) sits at texel n + 1.
+ * brick's texels (sdf-design.md 5.1, variant a). Node n (-1..8) sits at texel n
+ * + 1.
  */
 export const BRICK_STORED = 10;
 
@@ -19,7 +20,7 @@ export const BRICK_VOLUME = BRICK_STORED * BRICK_STORED * BRICK_STORED;
 /**
  * The encoded distance range, in sample spacings on each side of the
  * surface: twice the half diagonal, so sphere tracing and normals have room
- * (plan.md 5.2).
+ * (sdf-design.md 5.2).
  */
 export const RANGE_SPACINGS = 2.5;
 
@@ -35,8 +36,8 @@ export const enum BrickClass {
 
 /**
  * A distance as one R8_UNORM byte: 0 is `-range`, 255 is `+range`, the
- * surface sits at 0.5 (plan.md 5.2: UNORM, because SNORM can't be rendered
- * to). `spacing` is the sample spacing h of the level.
+ * surface sits at 0.5 (sdf-design.md 5.2: UNORM, because SNORM can't be
+ * rendered to). `spacing` is the sample spacing h of the level.
  */
 export function EncodeDistance( d: number, spacing: number ): number {
 	const t = FMath.Clamp( d / ( RANGE_SPACINGS * spacing ), -1, 1 );

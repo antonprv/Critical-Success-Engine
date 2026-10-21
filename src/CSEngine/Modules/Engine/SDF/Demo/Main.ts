@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-// The SDF demo (plan.md 15, M0 criterion): Babylon cubes and SDF shapes in
-// one scene, sorted by depth both ways, shadowing and occluding each other.
+// The SDF demo (sdf-design.md 15, M0 criterion): Babylon cubes and SDF shapes
+// in one scene, sorted by depth both ways, shadowing and occluding each other.
 // The "editor" edits are baked into the world's base; in play, a hole moves
 // through it (a dynamic edit: drawn by the GPU, never written anywhere) and a
 // double click digs (recent edits; the oldest fold into the base). The mesh
@@ -661,7 +661,7 @@ function Show( next: SdfTier ): void {
 			? world.Base.Under
 			: null;
 		// a formula world: the formula marched on the GPU as it is (no
-		// grid); ?bricks=1: the world in bricks (plan.md 5)
+		// grid); ?bricks=1: the world in bricks (sdf-design.md 5)
 		const grid = under instanceof FormulaBase
 			? new SdfFormulaVolume(
 				scene,

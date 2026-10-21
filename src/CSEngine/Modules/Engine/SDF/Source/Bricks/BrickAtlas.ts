@@ -5,9 +5,9 @@ import { FMath } from "@cse/fastmath";
 import { BRICK_STORED, BRICK_VOLUME } from "./BrickCodec";
 
 /**
- * The brick atlas (plan.md 5.2, 5.5): one R8 3D texture cut into 10^3 slots,
- * a free list of slots, and copy-on-write: a brick being replaced gives back
- * its slot only at the end of the frame (Retire, EndFrame), so a reader
+ * The brick atlas (sdf-design.md 5.2, 5.5): one R8 3D texture cut into 10^3
+ * slots, a free list of slots, and copy-on-write: a brick being replaced gives
+ * back its slot only at the end of the frame (Retire, EndFrame), so a reader
  * never sees half of an update. The texels live here too, for the backends
  * that upload from the CPU (WebGL2), with the slots written since the last
  * upload.

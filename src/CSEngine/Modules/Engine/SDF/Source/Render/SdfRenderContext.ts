@@ -123,11 +123,12 @@ export interface SdfRenderContextOptions {
 
 /**
  * What the SDF layers of one scene share with each other and with the
- * scene's ordinary meshes (plan.md 8.2-8.3): the dynamic edits, the sampled
- * volume, the sun's shadow map that both worlds cast into and receive from,
- * the lights, and up to MAX_OCCLUDERS spheres standing for the meshes nearest
- * to the camera in the SDF's occlusion. Ordinary meshes get SdfMaterialPlugin
- * (the SDF world occludes them); the SDF's own meshes say so with Own.
+ * scene's ordinary meshes (sdf-design.md 8.2-8.3): the dynamic edits, the
+ * sampled volume, the sun's shadow map that both worlds cast into and receive
+ * from, the lights, and up to MAX_OCCLUDERS spheres standing for the meshes
+ * nearest to the camera in the SDF's occlusion. Ordinary meshes get
+ * SdfMaterialPlugin (the SDF world occludes them); the SDF's own meshes say so
+ * with Own.
  *
  * Update runs before every frame by itself.
  */

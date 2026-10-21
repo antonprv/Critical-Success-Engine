@@ -15,7 +15,7 @@ import type { LightStart } from "./RaymarchMaterial";
 
 /**
  * The ray-marched passes' shadows and occlusion at a lower resolution
- * (plan.md 21.8 item 6, as Epic's distance field occlusion): a pass at
+ * (sdf-design.md 21.8 item 6, as Epic's distance field occlusion): a pass at
  * `Resolution` of the screen marches to the hit and keeps there the soft
  * shadow (marched toward the sun) and the occlusion, with how far along the
  * ray. The full-resolution pass still lights each pixel itself (forward) -
@@ -28,7 +28,7 @@ import type { LightStart } from "./RaymarchMaterial";
  * from their hits (no march of its own) and read by the next frame's
  * corners where they were; while the sun and the world stay (Invalidate)
  * it keeps the previous frame's at the same points, a quarter of its tiles
- * worked out anew each frame (plan.md 21.8: memory over marching).
+ * worked out anew each frame (sdf-design.md 21.8: memory over marching).
  */
 export class SdfLightBuffer implements LightStart {
 	/**

@@ -15,7 +15,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { FrameSize } from "./FrameSize";
 
 /**
- * Checkerboard rendering of the ray-marched passes (plan.md 21.7, after
+ * Checkerboard rendering of the ray-marched passes (sdf-design.md 21.7, after
  * Decima): each frame marches half the corners of the screen's pixel grid -
  * those whose x + y + parity is even - into a target of a texel a corner
  * ((width / 2 + 1) x (height + 1)), and the parity flips every frame. A

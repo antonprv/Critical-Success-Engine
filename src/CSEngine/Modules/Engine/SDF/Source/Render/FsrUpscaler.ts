@@ -251,7 +251,7 @@ void main( void ) {
 `;
 
 /**
- * Render scale with FSR 1 (plan.md 21.8): the scene's camera draws into a
+ * Render scale with FSR 1 (sdf-design.md 21.8): the scene's camera draws into a
  * target `Scale` of the screen - every pass inside it, ray marches too,
  * pays for that many pixels (FrameSize) - and EASU brings the frame up to
  * the screen, RCAS sharpens it. Spatial only: nothing from other frames.

@@ -10,19 +10,19 @@ import { CreateAabb, Expanded, Overlaps, type Aabb } from "../Spatial/Aabb";
 import { ExtractChunk, MAX_CHUNK_CELLS, type SdfMeshData } from "./SurfaceNets";
 
 export interface MeshChunksOptions {
-	/** World size of a cell (plan.md 23.4: 0.3-0.5 m on phones). */
+	/** World size of a cell (sdf-design.md 23.4: 0.3-0.5 m on phones). */
 	CellSize: number;
 	/** Cells along a chunk's edge. Default 16. */
 	ChunkCells?: number;
 	/** Chunks kept around the center along each axis. Default 2. */
 	Radius?: number;
-	/** Chunks meshed per Update at most (plan.md 22.3). Default 4. */
+	/** Chunks meshed per Update at most (sdf-design.md 22.3). Default 4. */
 	Budget?: number;
 	/** Bake ambient occlusion into the vertices. Default true. */
 	Ao?: boolean;
 	/**
-	 * Levels of detail (plan.md 22.3): a chunk of level L has cells 2^L as
-	 * big, as many of them. The last level's chunks fill Radius around the
+	 * Levels of detail (sdf-design.md 22.3): a chunk of level L has cells 2^L
+	 * as big, as many of them. The last level's chunks fill Radius around the
 	 * center; nearer, each splits into the next finer level's eight, down to
 	 * level 0 within about Radius chunks of the center (an octree). Default
 	 * 1: one level.
@@ -43,7 +43,7 @@ export interface SdfChunk {
 	/** Its level of detail (none: 0). */
 	readonly Level?: number;
 	readonly Mesh: SdfMeshData;
-	/** The edit list's version the mesh was made at (plan.md 9.6). */
+	/** The edit list's version the mesh was made at (sdf-design.md 9.6). */
 	readonly Version: number;
 }
 
@@ -89,10 +89,10 @@ export interface SdfChunkSource {
 }
 
 /**
- * The mesh tier (plan.md 22.3, 23): the SDF world as ordinary triangles
+ * The mesh tier (sdf-design.md 22.3, 23): the SDF world as ordinary triangles
  * around a center (the player), for devices that can't ray march, and the
- * same chunks the physics collides with (plan.md 9.2). Edits mark the chunks
- * they reach; each Update remeshes a budget of them, nearest first, so a
+ * same chunks the physics collides with (sdf-design.md 9.2). Edits mark the
+ * chunks they reach; each Update remeshes a budget of them, nearest first, so a
  * moving hole costs a few chunks a frame and lags a frame or two.
  *
  * With levels of detail the chunks grow with the distance (MeshChunksOptions

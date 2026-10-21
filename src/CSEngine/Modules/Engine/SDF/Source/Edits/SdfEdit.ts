@@ -4,8 +4,8 @@
 /**
  * One SDF edit: a shape with a pose and uniform scale, combined with what
  * comes before it in the list by a boolean operation. The world is the
- * ordered list of edits (plan.md 4): saves, undo, the network and a lost GPU
- * context all rebuild from it.
+ * ordered list of edits (sdf-design.md 4): saves, undo, the network and a lost
+ * GPU context all rebuild from it.
  */
 
 /** The shapes an edit can have. Sizes are in the edit's local units. */
@@ -45,7 +45,7 @@ export const enum SdfOp {
 	SmoothIntersect = 5,
 }
 
-/** What the physics makes of an edit (plan.md 9.2). */
+/** What the physics makes of an edit (sdf-design.md 9.2). */
 export const enum SdfPhysicsMode {
 	/** Part of the static collision mesh. */
 	StaticWorld = 0,
@@ -81,7 +81,8 @@ export interface SdfEdit {
 	Position: [ number, number, number ];
 	/** Rotation quaternion (x, y, z, w), unit length. */
 	Rotation: [ number, number, number, number ];
-	/** Uniform scale (non-uniform scale breaks the distance, plan.md 4.1). */
+	/** Uniform scale (non-uniform scale breaks the distance, sdf-design.md
+	/** 4.1). */
 	Scale: number;
 	/** Shape sizes, see SdfShape. */
 	Params: [ number, number, number, number ];
@@ -113,7 +114,7 @@ export type SdfEditInit = Partial<Omit<SdfEdit, "Id" | "Order">> & {
 	Shape: SdfShape;
 };
 
-/** One packed edit: 16 four-byte words, 64 bytes (plan.md 4.1). */
+/** One packed edit: 16 four-byte words, 64 bytes (sdf-design.md 4.1). */
 export const EDIT_WORDS = 16;
 
 export const EDIT_BYTES = EDIT_WORDS * 4;

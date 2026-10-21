@@ -5,7 +5,7 @@
 // project folder, as CSE_PROJECT takes it; null = the Games Sample), opened with ?scene=<id>, played (Play) and
 // optionally driven (Act) before the measurement.
 
-/** The frame rate every scenario must reach on the target laptop (task.md, S6-05). */
+/** The frame rate every scenario must reach on the target laptop. */
 export const TargetFps = 600;
 
 import { dirname, resolve } from "node:path";
@@ -39,7 +39,7 @@ export const Scenarios = [
 	{ Id: "top-down", Project: null, Scene: "top-down", Description: "Top-Down template: an arena seen from above (Games Sample)." },
 ];
 
-/** What task.md (S6-05) lists but the engine can't show yet: in the report, not measured. */
+/** Planned scenarios the engine cannot run yet: in the report, not measured. */
 export const Pending = [
 	{ Id: "cstables", Description: "CSTables lookup micro-benchmark - CSTables is S6-01, not built yet." },
 	{ Id: "keyframes-10k", Description: "10 000 keyframe tracks - keyframes are S6-10, not built yet." },

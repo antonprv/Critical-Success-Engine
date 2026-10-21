@@ -3,11 +3,11 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-// plan.md 15, the M0 criterion: Babylon meshes and the SDF world occlude each
-// other correctly. The demo's still scene: a ball (radius 1) at the origin, a
-// small cube in front of it (z = 2.5) and a big one behind (z = -2.5), the
-// camera on +Z looking at the origin. Colors: the ball is orange, the cubes
-// cyan.
+// sdf-design.md 15, the M0 criterion: Babylon meshes and the SDF world occlude
+// each other correctly. The demo's still scene: a ball (radius 1) at the
+// origin, a small cube in front of it (z = 2.5) and a big one behind (z =
+// -2.5), the camera on +Z looking at the origin. Colors: the ball is orange,
+// the cubes cyan.
 
 interface Probe {
 	Pixel( x: number, y: number, z: number ): Promise<number[]>;

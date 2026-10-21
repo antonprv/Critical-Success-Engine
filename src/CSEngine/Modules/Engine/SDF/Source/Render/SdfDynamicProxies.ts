@@ -31,8 +31,8 @@ const HullScale = 1.07;
  * The dynamic edits over the mesh tier: the chunks are never remeshed for
  * them - they cut out where the edits change the world (SdfMaterialPlugin,
  * Carve) - and a ray-marched hull around each edit draws the changed surface
- * from the context's volume with the edits applied (plan.md 8.1 variant 1:
- * it writes depth, so it sorts with everything else). A hull is a coarse
+ * from the context's volume with the edits applied (sdf-design.md 8.1 variant
+ * 1: it writes depth, so it sorts with everything else). A hull is a coarse
  * sphere around the edit's reach, not its box (half the pixels from an
  * angle), and marches only the edits that reach it. The hulls are thin
  * instances of two meshes - what edits add (casting shadows) and what they
@@ -49,9 +49,9 @@ export class SdfDynamicProxies {
 	public readonly Material: ShaderMaterial;
 
 	/**
-	 * The checkerboard (plan.md 21.7): half the pixel grid's corners marched
-	 * a frame, resolved on screen with the previous frame's (none: every
-	 * pixel marched).
+	 * The checkerboard (sdf-design.md 21.7): half the pixel grid's corners
+	 * marched a frame, resolved on screen with the previous frame's (none:
+	 * every pixel marched).
 	 */
 	public readonly Checker: SdfCheckerboard | null = null;
 

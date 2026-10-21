@@ -37,7 +37,7 @@ interface WorkerSlot {
 const PhysicsSlots = 2;
 
 /**
- * The mesh tier meshed in parallel (plan.md 9.6, 22.3): the same area and
+ * The mesh tier meshed in parallel (sdf-design.md 9.6, 22.3): the same area and
  * priorities as SdfMeshChunks, but every chunk is meshed by one of several
  * workers, each holding a replica of the world. Each Update sends the
  * world's new edits to all of them, hands queued chunks to the least busy

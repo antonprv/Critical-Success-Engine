@@ -3,12 +3,12 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-// plan.md 8.2-8.3: the SDF world and Babylon meshes shadow each other through
-// the sun's shadow map, and a dynamic edit (drawn by the GPU, never meshed)
-// changes the world in both tiers. The demo's light scene, the sun straight
-// above: a cube (1 m) floating at (3, 1.5, 0) over the SDF ground, an SDF ball
-// (r 0.6) floating at (0, 3.2, 0) over a cube whose top is at y = 1.5, and a
-// dynamic hole (r 1, material 2: green) at (-3, 0.3, 0).
+// sdf-design.md 8.2-8.3: the SDF world and Babylon meshes shadow each other
+// through the sun's shadow map, and a dynamic edit (drawn by the GPU, never
+// meshed) changes the world in both tiers. The demo's light scene, the sun
+// straight above: a cube (1 m) floating at (3, 1.5, 0) over the SDF ground, an
+// SDF ball (r 0.6) floating at (0, 3.2, 0) over a cube whose top is at y = 1.5,
+// and a dynamic hole (r 1, material 2: green) at (-3, 0.3, 0).
 
 interface Probe {
 	Pixel( x: number, y: number, z: number ): Promise<number[]>;

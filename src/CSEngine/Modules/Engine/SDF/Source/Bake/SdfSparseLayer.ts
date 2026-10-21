@@ -43,7 +43,7 @@ interface SparseCell {
 }
 
 /**
- * The base of a world without bounds (a fractal, plan.md 12): an analytic
+ * The base of a world without bounds (a fractal, sdf-design.md 12): an analytic
  * layer (`Under`, from a descriptor) and, only in the cells old edits were
  * folded into, those cells sampled again - bricks of 9^3 nodes as in
  * SdfBakedLayer, or the center's bound where the surface is out of range.
@@ -137,7 +137,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 	}
 
 	/**
-	 * Folds an edit in (plan.md 10.2): the cells it reaches are sampled
+	 * Folds an edit in (sdf-design.md 10.2): the cells it reaches are sampled
 	 * again as "this layer, then the edit"; all new values first, then the
 	 * writes.
 	 */

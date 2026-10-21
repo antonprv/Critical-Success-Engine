@@ -29,7 +29,7 @@ import { SdfVolumeTexture } from "./SdfVolumeTexture";
 export const enum SdfDebugView {
 	Lit = 0,
 	Normals = 1,
-	/** Steps per pixel: blue few, red many (plan.md 7.7). */
+	/** Steps per pixel: blue few, red many (sdf-design.md 7.7). */
 	Steps = 2,
 	/** Distance bands around the surface. */
 	Distance = 3,
@@ -62,25 +62,26 @@ export interface RaymarchLayerOptions {
 	 */
 	Context?: SdfRenderContext;
 	/**
-	 * The cone march the rays start from (plan.md 20.1): its tiles in
+	 * The cone march the rays start from (sdf-design.md 20.1): its tiles in
 	 * pixels, by default one level of 8 (none: from the box). The empty
 	 * space before a surface is crossed once a tile.
 	 */
 	ConeTiles?: readonly number[];
 	/**
-	 * Marched with the checkerboard (plan.md 21.7, SdfCheckerboard): half the
-	 * rays a frame. Default on (where the GPU draws into float targets).
+	 * Marched with the checkerboard (sdf-design.md 21.7, SdfCheckerboard): half
+	 * the rays a frame. Default on (where the GPU draws into float targets).
 	 */
 	Checkerboard?: boolean;
 	/**
 	 * With the checkerboard: each corner's ray starts where the previous
-	 * frame's corners around it met the surface (plan.md 21.8, memory over
-	 * marching; a tile in eight marches from scratch each frame). Default on.
+	 * frame's corners around it met the surface (sdf-design.md 21.8, memory
+	 * over marching; a tile in eight marches from scratch each frame). Default
+	 * on.
 	 */
 	Memory?: boolean;
 	/**
 	 * The soft shadows and occlusion marched at this fraction of the
-	 * screen's width and height (plan.md 21.8 item 6, SdfLightBuffer); 0:
+	 * screen's width and height (sdf-design.md 21.8 item 6, SdfLightBuffer); 0:
 	 * every pixel marches its own. Default 0.5.
 	 */
 	LightResolution?: number;
@@ -94,12 +95,12 @@ export interface RaymarchLayerOptions {
 
 /**
  * The SDF world drawn into a Babylon scene by ray marching a dense grid
- * (plan.md 15, M0): a box around the grid whose back faces run the marcher,
- * which writes the hit's depth, so meshes in front of and behind the SDF
- * surface are sorted by the ordinary depth test (plan.md 8.1, variant 1).
- * The context's dynamic edits are applied on the GPU, the meshes and the
+ * (sdf-design.md 15, M0): a box around the grid whose back faces run the
+ * marcher, which writes the hit's depth, so meshes in front of and behind the
+ * SDF surface are sorted by the ordinary depth test (sdf-design.md 8.1, variant
+ * 1). The context's dynamic edits are applied on the GPU, the meshes and the
  * SDF shadow each other through the sun's shadow map, and both are occluded
- * by each other (plan.md 8.2-8.3).
+ * by each other (sdf-design.md 8.2-8.3).
  */
 export class SdfRaymarchLayer {
 	public readonly Mesh: Mesh;
@@ -137,8 +138,8 @@ export class SdfRaymarchLayer {
 
 	/**
 	 * @param Grid The world sampled: a dense grid over its box, bricks
-	 * (plan.md 5: memory only near the surface; the box drawn is the map's
-	 * window as it is now, built so far as its budget allows each frame),
+	 * (sdf-design.md 5: memory only near the surface; the box drawn is the
+	 * map's window as it is now, built so far as its budget allows each frame),
 	 * or a formula marched on the GPU as it is (a fractal: the box drawn is
 	 * the volume's).
 	 */

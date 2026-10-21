@@ -16,11 +16,11 @@ import {
 } from "./SdfGlsl";
 
 /**
- * The ray marcher of the sampled SDF volume (plan.md 3.1 way A, 8.1 variant
- * 1): drawn on the back faces of a box, it marches the 3D texture - with the
- * dynamic edits applied on top - from where the ray enters the box, lights
- * the hit in the same pass (forward, plan.md 21.1) and writes its depth, so
- * Babylon's own depth test puts meshes in front of and behind it.
+ * The ray marcher of the sampled SDF volume (sdf-design.md 3.1 way A, 8.1
+ * variant 1): drawn on the back faces of a box, it marches the 3D texture -
+ * with the dynamic edits applied on top - from where the ray enters the box,
+ * lights the hit in the same pass (forward, sdf-design.md 21.1) and writes its
+ * depth, so Babylon's own depth test puts meshes in front of and behind it.
  *
  * One source, three uses by its defines:
  * - none: the whole volume (tier B);
@@ -31,7 +31,7 @@ import {
  * - CONE_PASS: a level of the cone march (SdfConeMarch), a cone a texel;
  *   CONE_START starts the rays where the level before it left off;
  * - CHECKER_PASS: this frame's half of the pixel grid's corners, a texel
- *   each (SdfCheckerboard, plan.md 21.7); CHECKER_RESOLVE: the pixels on
+ *   each (SdfCheckerboard, sdf-design.md 21.7); CHECKER_RESOLVE: the pixels on
  *   screen from them and the previous frame's other half;
  *   MEMORY_START starts the corners' rays near where the previous
  *   frame's corners met the surface; LIGHT_CORNERS makes the light buffer
@@ -722,9 +722,9 @@ void main( void ) {
 	cseEdits = baseEdits;
 #endif
 #ifdef MEMORY_START
-	// a start from memory (plan.md 21.8): the surface hardly moves between
-	// frames - this ray starts a little before the nearest of the points
-	// the previous frame's corners around it met, or went to meeting
+	// a start from memory (sdf-design.md 21.8): the surface hardly moves
+	// between frames - this ray starts a little before the nearest of the
+	// points the previous frame's corners around it met, or went to meeting
 	// nothing (none of them meeting anything before the end: nothing
 	// here either). Not where it knows nothing (off its screen, a corner
 	// it never marched), nor through a

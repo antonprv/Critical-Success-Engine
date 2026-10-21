@@ -6,7 +6,8 @@ import { UnpackMaterial } from "../Field/FieldState";
 
 /**
  * Cells along a chunk's edge at most: a chunk's vertices (one per cell of
- * its N + 2 cells per axis) then always fit 16-bit indices (plan.md 24.2).
+ * its N + 2 cells per axis) then always fit 16-bit indices (sdf-design.md
+ * 24.2).
  */
 export const MAX_CHUNK_CELLS = 38;
 
@@ -18,7 +19,7 @@ export interface ChunkOptions {
 	/** Cells along each axis (1..MAX_CHUNK_CELLS). */
 	Cells: number;
 	/**
-	 * Bakes ambient occlusion into the vertices (plan.md 23.3): a few
+	 * Bakes ambient occlusion into the vertices (sdf-design.md 23.3): a few
 	 * samples of the field along the normal. Default true.
 	 */
 	Ao?: boolean;
@@ -40,7 +41,7 @@ export interface ChunkOptions {
 	 */
 	Skirt?: number;
 	/**
-	 * Skips the empty space inside the chunk (plan.md 21.8 item 1): the
+	 * Skips the empty space inside the chunk (sdf-design.md 21.8 item 1): the
 	 * nodes go in blocks of 4^3, and a block whose center is farther from
 	 * the surface than the block reaches (and a cell beyond, and a margin
 	 * for fields whose distances are bounds) takes the center's distance
@@ -51,7 +52,7 @@ export interface ChunkOptions {
 	/**
 	 * The field to sample a block's nodes with, given the box they span
 	 * (RegionCells grown, world units): a shorter one where fewer edits reach
-	 * (plan.md 21.8 item 2). The normals of the vertices in the block's
+	 * (sdf-design.md 21.8 item 2). The normals of the vertices in the block's
 	 * cells take it too. By default the chunk's own `distance`.
 	 */
 	Region?: (
@@ -99,7 +100,7 @@ export interface SdfMeshData {
 }
 
 /**
- * Extracts a chunk's surface with Surface Nets (plan.md 9.2, 22.3): one
+ * Extracts a chunk's surface with Surface Nets (sdf-design.md 9.2, 22.3): one
  * vertex per cell the surface crosses, at the mean of the crossings on the
  * cell's edges, and a quad for every crossed grid edge, joining the four
  * cells around it.

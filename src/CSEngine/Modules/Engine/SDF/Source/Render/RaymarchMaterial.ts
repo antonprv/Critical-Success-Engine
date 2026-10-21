@@ -104,7 +104,7 @@ export const ConeSpread = 1.5;
 
 /**
  * A pass besides the plain one on screen: a level of the cone march
- * (SdfConeMarch: drawn into its target), or the checkerboard's (plan.md
+ * (SdfConeMarch: drawn into its target), or the checkerboard's (sdf-design.md
  * 21.7, SdfCheckerboard) - "checker" marches this frame's half of the pixel
  * grid's corners into its target, "resolve" draws the pixels on screen from
  * them and the previous frame's - or the low-resolution shadows and

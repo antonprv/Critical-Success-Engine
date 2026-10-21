@@ -42,11 +42,12 @@ export interface SdfVolumeOptions {
 	MapSize?: number;
 	/** Atlas texels along each axis. Default 160^3 (4096 bricks). */
 	AtlasSize?: [ number, number, number ];
-	/** Bricks generated per Update at most (plan.md 6.4). Default 256. */
+	/** Bricks generated per Update at most (sdf-design.md 6.4). Default 256. */
 	Budget?: number;
 	/**
 	 * The window follows the eye only after it is this many cells off
-	 * center, so slices aren't generated every frame (plan.md 5.4). Default 2.
+	 * center, so slices aren't generated every frame (sdf-design.md 5.4).
+	 * Default 2.
 	 */
 	Hysteresis?: number;
 	/**
@@ -82,13 +83,13 @@ export interface SdfVolumeStats {
 }
 
 /**
- * One level of the cached SDF (plan.md 5, 6): a brick map window around the
- * eye, the atlas behind it, and the incremental update. Each Update takes
+ * One level of the cached SDF (sdf-design.md 5, 6): a brick map window around
+ * the eye, the atlas behind it, and the incremental update. Each Update takes
  * the edit list's dirty boxes, grows them by the encoded range (a surface
- * change moves the distances around it too, plan.md 6.1.3), marks the cells
- * there stale, and rebuilds cells nearest the eye first within a budget.
+ * change moves the distances around it too, sdf-design.md 6.1.3), marks the
+ * cells there stale, and rebuilds cells nearest the eye first within a budget.
  * Stale bricks keep their old data until rebuilt: the picture lags, it
- * never breaks (plan.md 6.4).
+ * never breaks (sdf-design.md 6.4).
  *
  * This is the CPU path (the reference, and the WebGL2 tier where the CPU
  * prepares the bricks); the WebGPU path fills the same map and atlas from a

@@ -44,8 +44,8 @@ const enum Slot {
 }
 
 /**
- * A region's edits compiled for evaluating many points (plan.md 6.2 step 3
- * on the CPU): the edits that take part, in order, packed into one flat
+ * A region's edits compiled for evaluating many points (sdf-design.md 6.2 step
+ * 3 on the CPU): the edits that take part, in order, packed into one flat
  * array with their rotation already conjugated and their scale inverted, and
  * one loop with the shapes and operations inlined - no calls, no allocation,
  * no lookups per point. What bricks, mesh chunks and the dense grid sample

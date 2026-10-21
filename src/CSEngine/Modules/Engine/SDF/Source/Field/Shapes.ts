@@ -108,7 +108,8 @@ function RoundBox(
 
 /**
  * Ellipsoid: a bound, exact on the axes and never larger than the true
- * distance by more than the radii ratio (plan.md 10.6: a Lipschitz shape).
+ * distance by more than the radii ratio (sdf-design.md 10.6: a Lipschitz
+ * shape).
  */
 function Ellipsoid(
 	x: number,

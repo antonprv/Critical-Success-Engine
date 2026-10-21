@@ -28,8 +28,8 @@ export interface ConeLevel {
 }
 
 /**
- * Cone marching (plan.md 20.1): before the ray-marched meshes are drawn on
- * screen, they are drawn into targets of coarser and coarser tiles (16, 8, 4
+ * Cone marching (sdf-design.md 20.1): before the ray-marched meshes are drawn
+ * on screen, they are drawn into targets of coarser and coarser tiles (16, 8, 4
  * pixels...) - coarsest first - where a texel marches one cone around all
  * the rays of its tile, from where its parent's cone stopped, until the cone
  * touches a surface. The screen pass starts each ray there: the empty space

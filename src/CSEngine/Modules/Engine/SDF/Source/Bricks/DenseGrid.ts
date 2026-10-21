@@ -11,7 +11,7 @@ import { EncodeDistance, RANGE_SPACINGS } from "./BrickCodec";
 export const TexelBytes = 4;
 
 /**
- * A dense grid of the field over one box (plan.md 15, M0): four bytes per
+ * A dense grid of the field over one box (sdf-design.md 15, M0): four bytes per
  * texel - the distance (R, as the bricks encode it, but with a wider range
  * so rays take long steps through empty space), the material pair (G, B)
  * and, in A, how much of the second (5 bits) and the layer (3 bits).

@@ -13,11 +13,11 @@ export interface BvhItem {
 const NoNode = -1;
 
 /**
- * A tree of boxes (plan.md 2.5b): finds the edits that reach a region (which
- * bricks to regenerate, which edits a brick needs) and the ones a ray passes.
- * Built top-down by splitting the longest axis at the median; a moved edit is
- * refit in place (its leaf and the boxes above it grow or shrink), so the
- * tree is rebuilt only when edits come or go.
+ * A tree of boxes (sdf-design.md 2.5b): finds the edits that reach a region
+ * (which bricks to regenerate, which edits a brick needs) and the ones a ray
+ * passes. Built top-down by splitting the longest axis at the median; a moved
+ * edit is refit in place (its leaf and the boxes above it grow or shrink), so
+ * the tree is rebuilt only when edits come or go.
  *
  * The nodes are flat typed arrays, ready to be copied to a GPU buffer.
  */

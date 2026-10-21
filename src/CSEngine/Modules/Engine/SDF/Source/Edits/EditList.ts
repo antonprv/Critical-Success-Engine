@@ -23,7 +23,7 @@ import {
 /** "CSDF" read as a little-endian word: the start of a saved edit list. */
 export const EDIT_LIST_MAGIC = 0x46445343;
 
-/** The saved format's version (plan.md 6.6). */
+/** The saved format's version (sdf-design.md 6.6). */
 export const EDIT_LIST_VERSION = 1;
 
 /** A delta record: kind, id, version, a spare word, then the edit. */
@@ -54,10 +54,10 @@ export interface EditWatcher {
 }
 
 /**
- * The ordered list of edits: the one source of truth of the SDF world (plan.md
- * 4, 6.6, 9.6). Every change bumps `Version`, records the space it touched
- * (the edit's old and new reach: what bricks and mesh chunks to rebuild,
- * plan.md 6.1) and a delta record for the other workers.
+ * The ordered list of edits: the one source of truth of the SDF world
+ * (sdf-design.md 4, 6.6, 9.6). Every change bumps `Version`, records the space
+ * it touched (the edit's old and new reach: what bricks and mesh chunks to
+ * rebuild, sdf-design.md 6.1) and a delta record for the other workers.
  */
 export class EditList {
 	private readonly _edits = new Map<number, SdfEdit>();
@@ -287,8 +287,8 @@ export class EditList {
 
 	/**
 	 * The changes since the last call as one transferable buffer for another
-	 * worker (plan.md 9.6): ApplyDelta replays it there. The last change of
-	 * an edit wins.
+	 * worker (sdf-design.md 9.6): ApplyDelta replays it there. The last change
+	 * of an edit wins.
 	 */
 	public TakeDelta(): ArrayBuffer {
 		const latest = new Map<number, [ DeltaKind, SdfEdit ]>();
@@ -370,9 +370,9 @@ export class EditList {
 	}
 
 	/**
-	 * The list in the saved format (plan.md 6.6): a header (magic, version,
-	 * count, next id), the packed edits, then their ids. Previews are left
-	 * out: they are never saved.
+	 * The list in the saved format (sdf-design.md 6.6): a header (magic,
+	 * version, count, next id), the packed edits, then their ids. Previews are
+	 * left out: they are never saved.
 	 */
 	public Serialize(): ArrayBuffer {
 		const edits = this.Edits.filter(

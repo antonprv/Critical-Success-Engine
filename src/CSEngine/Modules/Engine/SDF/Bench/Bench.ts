@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-// `pnpm bench`: the CPU costs the frame budget is planned with (plan.md 13,
-// S6-05's SDF scene): one brick, one mesh chunk, a moving hole re-sampled
+// `pnpm bench`: the CPU costs the frame budget is planned with (sdf-design.md
+// 13, S6-05's SDF scene): one brick, one mesh chunk, a moving hole re-sampled
 // in the dense grid, a raycast, the edits reaching a region out of 1000.
 // Each case warms up, then runs for about a second; the median of the
 // rounds is printed (lower is better). Bundled by Vite and run in Node, as

@@ -46,9 +46,9 @@ export interface BakeOptions {
 }
 
 /**
- * Many edits merged into one sampled field (plan.md 10.2, "a sampled edit"):
- * what the editor builds from its whole edit list, and the base the game
- * folds its old edits into, so the game only ever keeps a few recent ones.
+ * Many edits merged into one sampled field (sdf-design.md 10.2, "a sampled
+ * edit"): what the editor builds from its whole edit list, and the base the
+ * game folds its old edits into, so the game only ever keeps a few recent ones.
  *
  * The box is cut into cells of 8^3 samples. A cell the surface passes near
  * keeps a brick of 9^3 nodes (distance, a material pair and how much of the
@@ -224,9 +224,9 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	}
 
 	/**
-	 * Folds an edit into the layer (plan.md 10.2: the auto-bake): the cells
-	 * it reaches are sampled again as "this layer, then the edit". Every new
-	 * value is computed before any is written, so the layer never reads its
+	 * Folds an edit into the layer (sdf-design.md 10.2: the auto-bake): the
+	 * cells it reaches are sampled again as "this layer, then the edit". Every
+	 * new value is computed before any is written, so the layer never reads its
 	 * own half-updated state.
 	 */
 	public Fold( edit: SdfEdit, reach: Aabb ): void {

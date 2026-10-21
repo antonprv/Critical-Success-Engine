@@ -46,7 +46,7 @@ export interface MandelbulbOptions {
 }
 
 /**
- * The world's base L0 as a Mandelbulb (plan.md 12.1): the triplex map
+ * The world's base L0 as a Mandelbulb (sdf-design.md 12.1): the triplex map
  * z -> z^P + c in spherical coordinates, the distance estimated from the
  * orbit's end (0.5 r ln r / dr; negative where it stays inside the unit
  * sphere: continuous across the set's edge, and close to the set at any
@@ -145,7 +145,7 @@ export class MandelbulbBase implements SdfBaseLayer {
 	/**
 	 * The estimate at a point of the iterated space: 0.5 r ln r / dr at the
 	 * orbit's end; the orbit stops early where its next features would be
-	 * finer than `detail` (in this space's units: plan.md 21.8 item 13).
+	 * finer than `detail` (in this space's units: sdf-design.md 21.8 item 13).
 	 * Sets the materials.
 	 */
 	private Estimate(

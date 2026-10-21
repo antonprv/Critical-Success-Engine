@@ -42,13 +42,13 @@ export interface MeshLayerOptions {
 	 */
 	Context?: SdfRenderContext;
 	/**
-	 * The dynamic edits' hulls marched with the checkerboard (plan.md 21.7,
-	 * SdfCheckerboard): half the rays a frame. Default on (where the GPU
+	 * The dynamic edits' hulls marched with the checkerboard (sdf-design.md
+	 * 21.7, SdfCheckerboard): half the rays a frame. Default on (where the GPU
 	 * draws into float targets).
 	 */
 	Checkerboard?: boolean;
 	/**
-	 * The cone march the hulls start their rays from (plan.md 20.1): its
+	 * The cone march the hulls start their rays from (sdf-design.md 20.1): its
 	 * tiles in pixels, coarsest first (none: off).
 	 */
 	ConeTiles?: readonly number[];
@@ -62,7 +62,7 @@ export interface MeshLayerOptions {
 }
 
 /**
- * The mesh tier drawn by Babylon (plan.md 22.3): one mesh per chunk,
+ * The mesh tier drawn by Babylon (sdf-design.md 22.3): one mesh per chunk,
  * colored per vertex by its material and its baked occlusion, lit by the
  * scene's own lights - ordinary triangles, so depth, shadows and
  * transparency work as for any other mesh. Update remeshes within the
@@ -148,7 +148,8 @@ export class SdfMeshLayer {
 		return this._meshes.size;
 	}
 
-	/** Triangles drawn now (skirts too): the tier's budget (plan.md 23.4). */
+	/** Triangles drawn now (skirts too): the tier's budget (sdf-design.md
+	/** 23.4). */
 	public get Triangles(): number {
 		let total = 0;
 

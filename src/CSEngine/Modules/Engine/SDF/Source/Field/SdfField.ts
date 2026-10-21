@@ -28,15 +28,15 @@ const MaxSteps = 256;
 
 /**
  * Shrinks every step: smooth operations, the ellipsoid and the terrain only
- * bound the distance (plan.md 7.1, 10.6).
+ * bound the distance (sdf-design.md 7.1, 10.6).
  */
 const StepScale = 0.9;
 
 /**
- * The exact field of an edit list on the CPU (plan.md 6.5): distances, normals,
- * material and raycasts for gameplay, the physics and the mesh tier, and the
- * reference the bricks are checked against. Operations apply in the list's
- * order on top of the base layer (L0).
+ * The exact field of an edit list on the CPU (sdf-design.md 6.5): distances,
+ * normals, material and raycasts for gameplay, the physics and the mesh tier,
+ * and the reference the bricks are checked against. Operations apply in the
+ * list's order on top of the base layer (L0).
  */
 export class SdfField {
 	/** The last Evaluate's layers and materials. */
@@ -140,8 +140,8 @@ export class SdfField {
 	}
 
 	/**
-	 * Unit gradient at a point: four samples on a tetrahedron (plan.md 5.7),
-	 * `eps` apart. A flat field (no gradient) gives +Y.
+	 * Unit gradient at a point: four samples on a tetrahedron (sdf-design.md
+	 * 5.7), `eps` apart. A flat field (no gradient) gives +Y.
 	 */
 	public Normal(
 		x: number,

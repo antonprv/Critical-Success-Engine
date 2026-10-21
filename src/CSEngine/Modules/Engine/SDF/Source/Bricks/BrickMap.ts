@@ -9,10 +9,11 @@ export const CELL_EMPTY = 0xffffffff;
 /** A cell far inside a solid: a ray that reaches it has hit. */
 export const CELL_SOLID = 0xfffffffe;
 
-/** Not generated yet: drawn with a fallback (plan.md 5.3). */
+/** Not generated yet: drawn with a fallback (sdf-design.md 5.3). */
 export const CELL_PENDING = 0xfffffffd;
 
-/** Brick cells: set while the brick is older than the edits (plan.md 6.4). */
+/** Brick cells: set while the brick is older than the edits (sdf-design.md
+/** 6.4). */
 export const CELL_STALE = 0x80000000;
 
 /** Values from here up are the special cells. */
@@ -29,10 +30,10 @@ export function CellSlot( value: number ): number {
 }
 
 /**
- * One level of the brick map (plan.md 5.3, 5.4): a window of M^3 cells, each
- * a brick's worth of space, holding an atlas slot or EMPTY / SOLID / PENDING.
- * The window is addressed toroidally (cell coordinate mod M), so moving it
- * only touches the slice that came in; nothing is copied.
+ * One level of the brick map (sdf-design.md 5.3, 5.4): a window of M^3 cells,
+ * each a brick's worth of space, holding an atlas slot or EMPTY / SOLID /
+ * PENDING. The window is addressed toroidally (cell coordinate mod M), so
+ * moving it only touches the slice that came in; nothing is copied.
  */
 export class BrickMap {
 	/** Cell values (Uint32), indexed toroidally. */

@@ -61,9 +61,10 @@ export type SdfDynamicInit = Omit<
  * edit list, no version, no delta, never folded, baked, saved or meshed for
  * drawing (nor collided with, unless flagged Physics: then the SDF worker
  * remeshes what they reach for the physics alone). They are drawn by the GPU on
- * top of the world (the shaders apply them to the sampled distance, plan.md
- * 6.3), so moving one costs a few uniforms a frame and nothing else. Their
- * order is the order they were added in; at most MAX_DYNAMIC_EDITS at once.
+ * top of the world (the shaders apply them to the sampled distance,
+ * sdf-design.md 6.3), so moving one costs a few uniforms a frame and nothing
+ * else. Their order is the order they were added in; at most MAX_DYNAMIC_EDITS
+ * at once.
  *
  * `Data` is what the shaders read: Count packed edits.
  */

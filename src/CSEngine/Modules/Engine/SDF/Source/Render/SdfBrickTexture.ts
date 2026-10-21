@@ -22,7 +22,7 @@ import { Texture3D } from "./SdfVolumeTexture";
 const WholeAtlasShare = 1 / 8;
 
 /**
- * The bricks of an SdfVolume as the shaders read them (plan.md 5, 21.8
+ * The bricks of an SdfVolume as the shaders read them (sdf-design.md 5, 21.8
  * item 12): the atlas of distances (R8, filtered: each slot's apron keeps
  * the filter inside it), the atlas of materials (RGBA8, nearest, the same
  * slots) and the map over them (RGBA8, a texel a cell of the window,

@@ -22,7 +22,7 @@ import { Texture3D } from "./SdfVolumeTexture";
  * the world has no box and no resolution of its own: `Box` is only what is
  * marched, `Spacing` the finest detail (normals, the step's floor). The
  * march asks the formula for no detail finer than the pixel's cone, so
- * far away it iterates less (plan.md 21.8 item 13).
+ * far away it iterates less (sdf-design.md 21.8 item 13).
  */
 export class SdfFormulaVolume implements SdfVolumeBinding {
 	/** Placeholders (one texel): the formula needs no texture. */

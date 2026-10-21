@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /**
- * How a device shows the SDF world (plan.md 22.1). The edit list is the
+ * How a device shows the SDF world (sdf-design.md 22.1). The edit list is the
  * same everywhere; only its representation differs.
  */
 export const enum SdfTier {
@@ -14,7 +14,7 @@ export const enum SdfTier {
 	Mesh = "C",
 }
 
-/** What the device offers (plan.md 22.5). */
+/** What the device offers (sdf-design.md 22.5). */
 export interface SdfCapabilities {
 	WebGpu: boolean;
 	WebGl2: boolean;
@@ -29,7 +29,7 @@ export interface TierChoiceOptions {
 	Available?: readonly SdfTier[];
 	/**
 	 * Milliseconds of a short ray-marching benchmark at 25% resolution
-	 * (plan.md 22.5); over the budget, the device gets the mesh tier.
+	 * (sdf-design.md 22.5); over the budget, the device gets the mesh tier.
 	 */
 	BenchmarkMs?: number;
 	/** The benchmark's budget. Default 4 ms. */
@@ -44,7 +44,8 @@ export interface TierChoice {
 	Reason: string;
 }
 
-/** The smallest 3D texture the WebGL2 tier can work with (plan.md 5.2). */
+/** The smallest 3D texture the WebGL2 tier can work with (sdf-design.md 5.2).
+/** */
 export const MIN_ATLAS_SIZE = 256;
 
 /** Whether a device can draw a tier at all. */
@@ -60,7 +61,7 @@ export function Supports( caps: SdfCapabilities, tier: SdfTier ): boolean {
 }
 
 /**
- * Picks the tier (plan.md 22.5, 23.7): the player's choice if the device
+ * Picks the tier (sdf-design.md 22.5, 23.7): the player's choice if the device
  * can do it, else the best available tier it supports - unless the
  * benchmark says ray marching is too slow here, then the mesh tier.
  */

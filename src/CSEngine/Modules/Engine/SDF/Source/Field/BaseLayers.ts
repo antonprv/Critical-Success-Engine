@@ -4,8 +4,8 @@
 import { FMath } from "@cse/fastmath";
 
 /**
- * Layer L0 (plan.md 4): the analytic, static ground the edits apply on top
- * of. Cached in bricks like the edits; it only changes with its parameters.
+ * Layer L0 (sdf-design.md 4): the analytic, static ground the edits apply on
+ * top of. Cached in bricks like the edits; it only changes with its parameters.
  */
 export interface SdfBaseLayer {
 	/**
