@@ -181,7 +181,9 @@ export class CsrWorkerScene implements WorkerScene {
 				this._sleeping = true; // until Wake
 				return;
 			}
-			if ( this._renderer.GpuBusy( MaxFramesInFlight[this._renderer.Backend] ) ) {
+			if ( this._renderer.GpuBusy(
+				MaxFramesInFlight[this._renderer.Backend],
+			) ) {
 				this._busySince ||= performance.now();
 				// a quick look again at first, then sleeps of a millisecond
 				if ( performance.now() - this._busySince > GpuSpinMs ) {
