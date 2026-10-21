@@ -12,6 +12,9 @@ pnpm-debug.log*
 **/Binaries/
 **/dist/
 **/build/
+# a Build folder of sources (Windows matches the line above whatever the case)
+!src/CSEngine/Modules/Engine/Program/Build/
+!src/CSEngine/Modules/Engine/UI/Build/
 *.tsbuildinfo
 
 # === Test output ===
