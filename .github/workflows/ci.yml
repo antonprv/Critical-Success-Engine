@@ -98,13 +98,13 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12.4.1
 
-      # package.json "engines": vite 8 needs Node >= 20.19, vitest 5 / jsdom 30 >= 22.12.
+      # The versions the engine is developed and checked with (devops/check-all.sh); package.json "engines": >= 22.12.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.21.0
           cache: "pnpm"
           cache-dependency-path: src/CSEngine/pnpm-lock.yaml
 
