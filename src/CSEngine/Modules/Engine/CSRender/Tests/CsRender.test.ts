@@ -38,6 +38,7 @@ function FakeThree( backend: RendererLike["backend"] ) {
 		render: vi.fn(),
 		compileAsync: vi.fn( async () => undefined ),
 		dispose: vi.fn(),
+		shadowMap: { enabled: false },
 		info: { render: { drawCalls: 3, triangles: 36 } },
 		backend,
 	};

@@ -246,12 +246,15 @@ jobs:
       # The SDF world module (edit list, bricks, mesh tier, Babylon layers); its end-to-end test checks that meshes
       # and the SDF surface sort by depth on the demo page.
       # CSRender, the engine's own renderer (three.js's code carried over: Vendor/three, not linted or measured here).
-      - name: "CSRender module: type check, lint, unit tests (100% coverage)"
+      # Its pixel tests draw the demo page on WebGL2 and WebGL1 (SwiftShader) against the reference pictures;
+      # WebGPU needs a GPU and a window, so it runs only on a desktop (E2E_WEBGPU=1, or Windows).
+      - name: "CSRender module: type check, lint, unit tests (100% coverage), pixel end-to-end"
         working-directory: src/CSEngine/Modules/Engine/CSRender
         run: |
           pnpm typecheck
           pnpm lint
           pnpm test
+          pnpm test:e2e
 
       - name: "SDF module: type check, lint, unit tests (100% coverage), build, end-to-end"
         working-directory: src/CSEngine/Modules/Engine/SDF

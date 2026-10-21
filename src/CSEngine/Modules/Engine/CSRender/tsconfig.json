@@ -18,8 +18,10 @@
 		// three.js's code is ours (Vendor/three, the bundlers' alias); its types are DefinitelyTyped's, of the same version
 		"paths": {
 			"three/webgpu": [ "../../../node_modules/@types/three/src/Three.WebGPU.d.ts" ],
-			"three/src/*": [ "../../../node_modules/@types/three/src/*" ]
+			"three/src/*": [ "../../../node_modules/@types/three/src/*" ],
+			"three/tsl": [ "../../../node_modules/@types/three/src/Three.TSL.d.ts" ],
+			"three/addons/*": [ "../../../node_modules/@types/three/examples/jsm/*" ]
 		}
 	},
-	"include": [ "Source", "Tests", "Demo", "vite.config.ts", "vitest.config.ts" ]
+	"include": [ "Source", "Tests", "Demo", "E2E", "vite.config.ts", "vitest.config.ts", "playwright.config.ts" ]
 }

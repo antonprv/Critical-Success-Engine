@@ -1,14 +1,21 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { HalfFloatType, UnsignedByteType, WebGPURenderer } from "three/webgpu";
+import {
+	HalfFloatType,
+	PMREMGenerator,
+	UnsignedByteType,
+	WebGPURenderer,
+	type Texture,
+} from "three/webgpu";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
 	ChooseBackend,
 	type BackendChoice,
 	type CsBackend,
 	type GpuLike,
 } from "./Backend";
-import type { CsScene } from "./CsScene";
+import type { CsEnvironment, CsScene } from "./CsScene";
 import { WebGL2On1, type Gl2On1Options } from "./WebGL1/Gl2On1";
 import { WebGL1Renderer } from "./WebGL1/WebGL1Renderer";
 
@@ -24,6 +31,7 @@ export interface RendererLike {
 		scene: unknown,
 	): Promise<void>;
 	dispose(): void;
+	readonly shadowMap: { enabled: boolean; };
 	readonly info: { render: { drawCalls: number; triangles: number; }; };
 	readonly backend: {
 		readonly gl?: WebGL2RenderingContext;
@@ -38,6 +46,11 @@ export interface CsRendererOptions {
 	Gpu?: GpuLike | undefined;
 	/** WebGL1: extensions to act as if the browser lacked (`?gl1ext=none`). */
 	Gl1Hide?: Gl2On1Options["Hide"];
+	/** Makes an environment's light (tests make a stand-in). */
+	MakeEnvironment?: (
+		three: RendererLike,
+		environment: NonNullable<CsEnvironment>,
+	) => Texture;
 	/** Makes three.js's renderer (tests make a stand-in). */
 	Make?: (
 		parameters: Record<string, unknown>,
@@ -61,6 +74,15 @@ function Context( canvas: Canvas, version: "webgl2" | "webgl" ): unknown {
 		version,
 		ContextAttributes,
 	);
+}
+
+/** The room's light, prefiltered for every roughness (PMREM). */
+function MakeEnvironment( three: RendererLike ): Texture {
+	const generator = new PMREMGenerator( three as unknown as WebGPURenderer );
+	const texture = generator.fromScene( new RoomEnvironment(), 0.04 ).texture;
+
+	generator.dispose();
+	return texture;
 }
 
 function MakeThree(
@@ -90,9 +112,18 @@ export class CsRenderer {
 	/** WebGPU: frames submitted and not yet done. */
 	private _submitted = 0;
 
+	/** The environments made for scenes, and of what. */
+	private readonly _environments = new WeakMap<
+		CsScene,
+		{ Kind: CsEnvironment; Texture: Texture | null; }
+	>();
+
 	private constructor(
 		private readonly _three: RendererLike,
 		public readonly Backend: CsBackend,
+		private readonly _makeEnvironment: NonNullable<
+			CsRendererOptions["MakeEnvironment"]
+		> = MakeEnvironment,
 	) {
 		this._gl = _three.backend.gl ?? null;
 	}
@@ -142,7 +173,7 @@ export class CsRenderer {
 		const three = ( options.Make ?? MakeThree )( parameters, backend );
 
 		await three.init();
-		return new CsRenderer( three, backend );
+		return new CsRenderer( three, backend, options.MakeEnvironment );
 	}
 
 	/** The canvas's size in CSS pixels and the device's pixel ratio. */
@@ -161,6 +192,10 @@ export class CsRenderer {
 	}
 
 	public Render( scene: CsScene ): void {
+		// shadows need depth textures compared on sampling: not on WebGL1
+		this._three.shadowMap.enabled = scene.Lights.Shadows
+			&& this.Backend !== "WebGL1";
+		this.Environment( scene );
 		this._three.render( scene.Scene, scene.Camera );
 		this.Fence();
 	}
@@ -192,6 +227,27 @@ export class CsRenderer {
 			this._gl!.deleteSync( fence );
 		}
 		this._three.dispose();
+	}
+
+	/**
+	 * The scene's environment light, made when it asks for another. Not on
+	 * WebGL1: its prefiltering (PMREM) needs instancing, half floats and
+	 * derivatives - the sky light and the lights stay.
+	 */
+	private Environment( scene: CsScene ): void {
+		const wanted = this.Backend === "WebGL1" ? null : scene.Environment;
+		const made = this._environments.get( scene );
+
+		if ( ( made?.Kind ?? null ) === wanted ) {
+			return;
+		}
+		made?.Texture?.dispose();
+		const texture = wanted
+			? this._makeEnvironment( this._three, wanted )
+			: null;
+
+		scene.Scene.environment = texture;
+		this._environments.set( scene, { Kind: wanted, Texture: texture } );
 	}
 
 	/** Marks the end of a frame's GPU work. */

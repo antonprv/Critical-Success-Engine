@@ -108,6 +108,14 @@ export const EngineAliases = {
 		RootDirectory,
 		"../Modules/Engine/CSRender/Vendor/three/src",
 	),
+	"three/tsl": resolve(
+		RootDirectory,
+		"../Modules/Engine/CSRender/Vendor/three/src/Three.TSL.js",
+	),
+	"three/addons": resolve(
+		RootDirectory,
+		"../Modules/Engine/CSRender/Vendor/three/examples/jsm",
+	),
 	"@cse/ui/game": resolve(
 		RootDirectory,
 		"../Modules/Engine/UI/Source/Runtime/GameUiModule.ts",

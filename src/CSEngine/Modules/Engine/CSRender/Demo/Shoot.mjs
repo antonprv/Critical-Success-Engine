@@ -3,7 +3,7 @@
 
 // The demo page drawn on a backend, as a picture and the browser's log:
 //
-//   pnpm shoot -- webgl1 [out.png] [--window] [--bare]
+//   pnpm shoot -- webgl1 [out.png] [--window] [--bare] [--scene=pbr]
 //
 // Headless Chromium draws WebGL with SwiftShader (no WebGPU there: --window
 // opens one on the real GPU). Prints what drew (the page's title) and every
@@ -16,6 +16,7 @@ import { createServer } from "vite";
 const [ gpu = "auto", out = "shot.png" ] = process.argv.slice( 2 ).filter( ( a ) => !a.startsWith( "--" ) );
 const windowed = process.argv.includes( "--window" );
 const bare = process.argv.includes( "--bare" ) ? "&gl1ext=none" : "";
+const scene = process.argv.find( ( a ) => a.startsWith( "--scene=" ) )?.slice( 8 );
 const server = await createServer( { configFile: new URL( "../vite.config.ts", import.meta.url ).pathname.replace( /^\/(\w:)/, "$1" ), logLevel: "warn" } );
 
 await server.listen();
@@ -30,8 +31,8 @@ const log = [];
 
 page.on( "console", ( message ) => log.push( `${ message.type() }: ${ message.text() }` ) );
 page.on( "pageerror", ( error ) => log.push( `pageerror: ${ error.message }` ) );
-await page.goto( `http://127.0.0.1:5191/?gpu=${ gpu }${ bare }` );
-await page.waitForFunction( () => document.title.startsWith( "CSRender" ) || document.title.startsWith( "failed" ), null, { timeout: 30_000 } )
+await page.goto( `http://127.0.0.1:5191/?gpu=${ gpu }${ bare }${ scene ? `&scene=${ scene }` : "" }` );
+await page.waitForFunction( () => document.title.startsWith( "CSRender" ) || document.title.startsWith( "failed" ), null, { timeout: 120_000 } )
 	.catch( () => undefined );
 const title = await page.title();
 

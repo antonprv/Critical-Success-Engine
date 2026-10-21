@@ -99,7 +99,7 @@ describe( "a new mesh's shader", () => {
 	it( "is compiled by the renderer, for the scene's camera", async () => {
 		const three = {
 			init: vi.fn( async () => undefined ), setPixelRatio: vi.fn(), setSize: vi.fn(), render: vi.fn(),
-			compileAsync: vi.fn( async () => undefined ), dispose: vi.fn(),
+			compileAsync: vi.fn( async () => undefined ), dispose: vi.fn(), shadowMap: { enabled: false },
 			info: { render: { drawCalls: 0, triangles: 0 } }, backend: {},
 		} satisfies RendererLike;
 		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );

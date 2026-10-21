@@ -16,7 +16,8 @@
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
-		"test": "vitest run --coverage"
+		"test": "vitest run --coverage",
+		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
 		"@types/node": "^26.2.0",
@@ -27,6 +28,7 @@
 		"typescript-eslint": "^8.71.0",
 		"vitest": "^5.0.3",
 		"vite": "^8.3.2",
-		"playwright-core": "^1.63.0"
+		"playwright-core": "^1.63.0",
+		"@playwright/test": "^1.63.0"
 	}
 }

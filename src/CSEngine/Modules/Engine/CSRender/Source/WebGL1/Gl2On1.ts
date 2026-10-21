@@ -66,6 +66,13 @@ const GL = {
 
 const GL2 = Gl2Constants;
 
+/** What shaders can ask for with #extension. */
+const ShaderExtensions = [
+	"OES_standard_derivatives",
+	"EXT_shader_texture_lod",
+	"EXT_frag_depth",
+];
+
 /**
  * Extensions never shown: three.js would draw through them, past the uniforms.
  */
@@ -257,6 +264,10 @@ class Gl2On1 {
 
 	private readonly _depthTextures: boolean;
 
+	private readonly _halfFloats: boolean;
+
+	private readonly _floats: boolean;
+
 	private readonly _programs = new WeakMap<WebGLProgram, ProgramInfo>();
 
 	private readonly _sources = new WeakMap<WebGLShader, string>();
@@ -313,6 +324,13 @@ class Gl2On1 {
 		this._drawBuffers = this.Extension( "WEBGL_draw_buffers" );
 		this._srgb = this.Extension( "EXT_sRGB" ) !== null;
 		this._depthTextures = this.Extension( "WEBGL_depth_texture" ) !== null;
+		this._halfFloats = this.Extension( "OES_texture_half_float" ) !== null;
+		this._floats = this.Extension( "OES_texture_float" ) !== null;
+		// a shader can use these only once asked for (three.js only looks
+		// whether they are there)
+		for ( const name of ShaderExtensions ) {
+			this.Extension( name );
+		}
 		this.Context = this.Build();
 	}
 
@@ -1263,6 +1281,8 @@ class Gl2On1 {
 					Made( target, format, width, height );
 					return;
 				}
+				const [ type1 ] = this.Texels( type ?? GL.UNSIGNED_BYTE, null );
+
 				for ( let level = 0; level < levels; level++ ) {
 					for ( let face = 0; face < faces; face++ ) {
 						gl.texImage2D(
@@ -1275,7 +1295,7 @@ class Gl2On1 {
 							Math.max( 1, height >> level ),
 							0,
 							format1,
-							type ?? GL.UNSIGNED_BYTE,
+							type1,
 							null,
 						);
 					}
@@ -1302,7 +1322,10 @@ class Gl2On1 {
 						level,
 						format1,
 						format1,
-						sizedType ?? Type( args[4] as number ),
+						this.Texels(
+							sizedType ?? Type( args[4] as number ),
+							null,
+						)[0],
 						source as TexImageSource,
 					);
 					if ( level === 0 ) {
@@ -1321,9 +1344,14 @@ class Gl2On1 {
 					Made( target, format, width, height );
 					return;
 				}
-				const rg = RgFormats.has( format ) && pixels
-					? Rgba( Part( pixels, offset ?? 0, width * height * 2 ) )
-					: pixels && Part( pixels, offset ?? 0 );
+				const [ type1, texels ] = this.Texels(
+					sizedType ?? Type( type ),
+					RgFormats.has( format ) && pixels
+						? Rgba(
+							Part( pixels, offset ?? 0, width * height * 2 ),
+						)
+						: pixels && Part( pixels, offset ?? 0 ),
+				);
 
 				gl.texImage2D(
 					target,
@@ -1333,8 +1361,8 @@ class Gl2On1 {
 					height,
 					0,
 					format1,
-					sizedType ?? Type( type ),
-					rg,
+					type1,
+					texels,
 				);
 				if ( level === 0 ) {
 					Made( target, format, width, height );
@@ -1358,7 +1386,7 @@ class Gl2On1 {
 						x,
 						y,
 						format,
-						Type( args[5] as number ),
+						this.Texels( Type( args[5] as number ), null )[0],
 						args[6] as TexImageSource,
 					);
 					return;
@@ -1370,6 +1398,15 @@ class Gl2On1 {
 						ArrayBufferView, number | undefined,
 					];
 
+				const [ type1, texels ] = this.Texels(
+					Type( type ),
+					info?.Rg
+						? Rgba(
+							Part( pixels, offset ?? 0, width * height * 2 ),
+						)
+						: Part( pixels, offset ?? 0 ),
+				);
+
 				gl.texSubImage2D(
 					target,
 					level,
@@ -1378,12 +1415,8 @@ class Gl2On1 {
 					width,
 					height,
 					format,
-					Type( type ),
-					info?.Rg
-						? Rgba(
-							Part( pixels, offset ?? 0, width * height * 2 ),
-						)
-						: Part( pixels, offset ?? 0 ),
+					type1,
+					texels,
 				);
 			},
 			generateMipmap: ( target: number ) => {
@@ -1395,6 +1428,33 @@ class Gl2On1 {
 				}
 			},
 		};
+	}
+
+	/**
+	 * Texels of a type WebGL1 has: half and full floats as bytes (0 to 1)
+	 * where the browser lacks float textures.
+	 */
+	private Texels(
+		type: number,
+		data: ArrayBufferView | null,
+	): [ number, ArrayBufferView | null ] {
+		const half = type === GL.HALF_FLOAT_OES && !this._halfFloats;
+
+		if ( !half && ( type !== GL.FLOAT || this._floats ) ) {
+			return [ type, data ];
+		}
+		if ( !data ) {
+			return [ GL.UNSIGNED_BYTE, null ];
+		}
+		const source = data as Uint16Array | Float32Array;
+		const bytes = new Uint8Array( source.length );
+
+		for ( let i = 0; i < source.length; i++ ) {
+			const value = half ? HalfToFloat( source[i]! ) : source[i]!;
+
+			bytes[i] = Math.round( Math.min( 1, Math.max( 0, value ) ) * 255 );
+		}
+		return [ GL.UNSIGNED_BYTE, bytes ];
 	}
 
 	/**
@@ -1512,4 +1572,19 @@ function Rgba( data: ArrayBufferView ): ArrayBufferView {
 		out[j + 3] = one;
 	}
 	return out;
+}
+
+/** A half float's bits as the number. */
+function HalfToFloat( bits: number ): number {
+	const sign = bits & 0x8000 ? -1 : 1;
+	const exponent = ( bits >> 10 ) & 0x1F;
+	const fraction = bits & 0x3FF;
+
+	if ( exponent === 0 ) {
+		return sign * 2 ** -14 * ( fraction / 1024 );
+	}
+	if ( exponent === 0x1F ) {
+		return fraction ? Number.NaN : sign * Infinity;
+	}
+	return sign * 2 ** ( exponent - 15 ) * ( 1 + fraction / 1024 );
 }

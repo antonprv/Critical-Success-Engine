@@ -6,17 +6,18 @@ import {
 	CapsuleGeometry,
 	Color,
 	CylinderGeometry,
-	DirectionalLight,
-	HemisphereLight,
 	Mesh,
 	MeshBasicNodeMaterial,
 	MeshLambertNodeMaterial,
+	MeshPhysicalNodeMaterial,
+	MeshStandardNodeMaterial,
 	PerspectiveCamera,
 	SRGBColorSpace,
 	Scene,
 	SphereGeometry,
 	type BufferGeometry,
 } from "three/webgpu";
+import { CsLights } from "./CsLights";
 
 type Tuple3 = [number, number, number];
 
@@ -30,12 +31,35 @@ export type CsShape =
 
 /**
  * How a surface is shaded, on the node system (TSL): "Lambert" lit by the
- * scene's lights (diffuse), "Basic" its colour as it is (unlit).
+ * scene's lights (diffuse), "Basic" its colour as it is (unlit), "Standard"
+ * physically based (roughness, metalness, the environment's light),
+ * "Physical" that and more (a clear coat).
  */
-export type CsMaterial = "Lambert" | "Basic";
+export type CsMaterial = "Lambert" | "Basic" | "Standard" | "Physical";
+
+/** A surface's physically based numbers (Standard and Physical). */
+export interface CsSurface {
+	/** 0 a mirror to 1 matte (default 1). */
+	Roughness?: number;
+	/** 0 a dielectric to 1 a metal (default 0). */
+	Metalness?: number;
+	/** Physical: a clear coat over it, 0 to 1, and its roughness. */
+	Clearcoat?: number;
+	ClearcoatRoughness?: number;
+	/** Light of its own, sRGB, and how bright. */
+	Emissive?: Tuple3;
+	EmissiveIntensity?: number;
+}
 
 /** A material of the node system with a colour. */
-type NodeMaterial = MeshLambertNodeMaterial | MeshBasicNodeMaterial;
+type NodeMaterial =
+	| MeshLambertNodeMaterial
+	| MeshBasicNodeMaterial
+	| MeshStandardNodeMaterial
+	| MeshPhysicalNodeMaterial;
+
+/** The environment that lights Standard and Physical surfaces (IBL). */
+export type CsEnvironment = "Room" | null;
 
 export interface CsSceneOptions {
 	/**
@@ -55,7 +79,8 @@ export type CsPose = readonly [
 
 /**
  * The scene CSRender draws: the engine's entities by id, a camera, the light
- * the Babylon renderer has (a sky light and a sun). Right-handed, Y up,
+ * the Babylon renderer has (a sky light and a sun) and more (`Lights`: lights
+ * by id, the sun's shadows; `SetEnvironment`). Right-handed, Y up,
  * forward -Z, as the engine and the physics are. Flat in, nothing of three.js
  * out: the engine gives ids, shapes and numbers.
  */
@@ -63,6 +88,8 @@ export class CsScene {
 	public readonly Scene = new Scene();
 
 	public readonly Camera = new PerspectiveCamera( 60, 1, 0.05, 500 );
+
+	public readonly Lights = new CsLights( this.Scene, this.Camera );
 
 	private readonly _entities = new Map<number, Mesh>();
 
@@ -78,11 +105,19 @@ export class CsScene {
 		this.SetClearColor( 0.08, 0.1, 0.14 );
 		this.Camera.position.set( 0, 8, 13 );
 		this.Camera.lookAt( 0, 1, 0 );
-		const sky = new HemisphereLight( 0xffffff, 0x40404d, 0.65 * Math.PI );
-		const sun = new DirectionalLight( 0xffffff, 0.7 * Math.PI );
+	}
 
-		sun.position.set( 0.4, 1, 0.5 );
-		this.Scene.add( sky, sun );
+	/** The environment asked for (the renderer makes its light). */
+	public get Environment(): CsEnvironment {
+		return this._environment;
+	}
+
+	private _environment: CsEnvironment = null;
+
+	/** Image-based light for Standard and Physical surfaces; null: none. */
+	public SetEnvironment( environment: CsEnvironment, intensity = 1 ): void {
+		this._environment = environment;
+		this.Scene.environmentIntensity = intensity;
 	}
 
 	public get Count(): number {
@@ -97,6 +132,7 @@ export class CsScene {
 	public SetAspect( aspect: number ): void {
 		this.Camera.aspect = aspect;
 		this.Camera.updateProjectionMatrix();
+		this.Lights.CameraChanged();
 	}
 
 	/** The camera's pose and vertical field of view (radians). */
@@ -105,6 +141,7 @@ export class CsScene {
 		this.Camera.quaternion.set( pose[3], pose[4], pose[5], pose[6] );
 		this.Camera.fov = fov * 180 / Math.PI;
 		this.Camera.updateProjectionMatrix();
+		this.Lights.CameraChanged();
 	}
 
 	/** An entity's mesh (one already there is replaced). */
@@ -114,15 +151,17 @@ export class CsScene {
 		pose: CsPose,
 		color: Tuple3 = [ 0.8, 0.8, 0.8 ],
 		shading: CsMaterial = "Lambert",
+		surface: CsSurface = {},
 	): void {
 		this.Remove( id );
 		const geometry = CsScene.Geometry( shape );
-		const parameters = { color: CsScene.Srgb( color ) };
-		const material = shading === "Basic"
-			? CsScene.Unlit( parameters )
-			: new MeshLambertNodeMaterial( parameters );
+		const material = CsScene.Material( shading, CsScene.Srgb( color ) );
 		const compile = this._options.Compile;
 		const mesh = new Mesh( geometry, compile ? this.Fallback : material );
+
+		// (drawn into shadow maps only when the sun casts shadows)
+		mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
+		CsScene.Surface( material, surface );
 
 		this._entities.set( id, mesh );
 		this._materials.set( id, material );
@@ -181,6 +220,15 @@ export class CsScene {
 		this._materials.get( id )?.color.setRGB( ...color, SRGBColorSpace );
 	}
 
+	/** An entity's physically based numbers (Standard and Physical). */
+	public SetSurface( id: number, surface: CsSurface ): void {
+		const material = this._materials.get( id );
+
+		if ( material ) {
+			CsScene.Surface( material, surface );
+		}
+	}
+
 	public Remove( id: number ): void {
 		const mesh = this._entities.get( id );
 
@@ -194,6 +242,7 @@ export class CsScene {
 		this._materials.delete( id );
 	}
 
+	/** The entities (the lights stay: `Lights.Clear` removes those). */
 	public Clear(): void {
 		for ( const id of [ ...this._entities.keys() ] ) {
 			this.Remove( id );
@@ -220,6 +269,40 @@ export class CsScene {
 
 		material.lights = false;
 		return material;
+	}
+
+	private static Material( kind: CsMaterial, color: Color ): NodeMaterial {
+		switch ( kind ) {
+			case "Basic":
+				return CsScene.Unlit( { color } );
+			case "Lambert":
+				return new MeshLambertNodeMaterial( { color } );
+			case "Standard":
+				return new MeshStandardNodeMaterial( { color, roughness: 1 } );
+			case "Physical":
+				return new MeshPhysicalNodeMaterial( { color, roughness: 1 } );
+		}
+	}
+
+	/** The numbers a material has (the others are left as they are). */
+	private static Surface( material: NodeMaterial, surface: CsSurface ): void {
+		const pbr = material as MeshPhysicalNodeMaterial;
+
+		if ( !( material instanceof MeshStandardNodeMaterial ) ) {
+			return;
+		}
+		pbr.roughness = surface.Roughness ?? pbr.roughness;
+		pbr.metalness = surface.Metalness ?? pbr.metalness;
+		if ( surface.Emissive ) {
+			pbr.emissive = CsScene.Srgb( surface.Emissive );
+		}
+		pbr.emissiveIntensity = surface.EmissiveIntensity
+			?? pbr.emissiveIntensity;
+		if ( material instanceof MeshPhysicalNodeMaterial ) {
+			pbr.clearcoat = surface.Clearcoat ?? pbr.clearcoat;
+			pbr.clearcoatRoughness = surface.ClearcoatRoughness
+				?? pbr.clearcoatRoughness;
+		}
 	}
 
 	private static Geometry( shape: CsShape ): BufferGeometry {

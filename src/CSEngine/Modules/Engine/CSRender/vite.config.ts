@@ -15,6 +15,14 @@ export default defineConfig( {
 				"Vendor/three/src/Three.WebGPU.js",
 			),
 			"three/src": resolve( import.meta.dirname, "Vendor/three/src" ),
+			"three/tsl": resolve(
+				import.meta.dirname,
+				"Vendor/three/src/Three.TSL.js",
+			),
+			"three/addons": resolve(
+				import.meta.dirname,
+				"Vendor/three/examples/jsm",
+			),
 		},
 	},
 	server: { host: "127.0.0.1", port: 5191, strictPort: true },

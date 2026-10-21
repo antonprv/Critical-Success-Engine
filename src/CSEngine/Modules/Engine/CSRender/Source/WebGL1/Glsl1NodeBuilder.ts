@@ -315,7 +315,15 @@ export class Glsl1NodeBuilder extends Glsl3 {
 					return `${ Sampler( name ) }${ kind }EXT( ${ name }`;
 				},
 			);
-		if ( fragment && /\b(?:dFdx|dFdy|fwidth)\s*\(/u.test( code ) ) {
+		const derivatives = fragment
+			&& /\b(?:dFdx|dFdy|fwidth)\s*\(/u.test( code );
+		// without them: zero (Standard: the surface's roughness alone, not
+		// the geometry's added)
+		const flat = derivatives && this.renderer.backend.extensions?.has(
+			"OES_standard_derivatives",
+		) === false;
+
+		if ( derivatives && !flat ) {
 			Extension( "derivatives", "OES_standard_derivatives" );
 		}
 		if ( /\bgl_FragDepth\b/u.test( code ) ) {
@@ -328,6 +336,14 @@ export class Glsl1NodeBuilder extends Glsl3 {
 		const polyfills = Polyfills
 			.filter( ( [ pattern ] ) => pattern.test( code ) )
 			.map( ( [ , text ] ) => text );
+
+		if ( flat ) {
+			polyfills.push(
+				"#define dFdx( x ) ( ( x ) * 0.0 )",
+				"#define dFdy( x ) ( ( x ) * 0.0 )",
+				"#define fwidth( x ) ( ( x ) * 0.0 )",
+			);
+		}
 		const precision = fragment
 			? [
 				"#ifdef GL_FRAGMENT_PRECISION_HIGH",

@@ -94,7 +94,7 @@ if [ $quick -eq 0 ]; then
 fi
 
 if [ $e2e -eq 1 ]; then
-	for package in Core Modules/Engine/UI Modules/Engine/SDF Modules/Editor/UIDesigner Programs/Desktop; do
+	for package in Core Modules/Engine/UI Modules/Engine/SDF Modules/Engine/CSRender Modules/Editor/UIDesigner Programs/Desktop; do
 		step "$package: end-to-end" "$engine/$package" pnpm test:e2e
 	done
 fi

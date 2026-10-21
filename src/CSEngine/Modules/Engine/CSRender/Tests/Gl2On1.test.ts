@@ -34,7 +34,7 @@ const Methods = [
 
 const ExtensionNames = [
 	"OES_vertex_array_object", "ANGLE_instanced_arrays", "WEBGL_draw_buffers", "EXT_sRGB", "WEBGL_depth_texture",
-	"OES_texture_half_float", "OES_texture_half_float_linear", "EXT_color_buffer_half_float", "OES_element_index_uint",
+	"OES_texture_half_float", "OES_texture_half_float_linear", "OES_texture_float", "EXT_color_buffer_half_float", "OES_element_index_uint",
 	"WEBGL_multi_draw",
 ];
 
@@ -489,6 +489,31 @@ describe( "textures", () => {
 		bare.context["bindTexture"]!( GL.TEXTURE_2D, {} );
 		bare.context["texStorage2D"]!( GL.TEXTURE_2D, 1, GL2.SRGB8_ALPHA8, 2, 2 );
 		expect( bare.Calls( "texImage2D" )[0]!.slice( 2, 8 ) ).toEqual( [ GL.RGBA, 2, 2, 0, GL.RGBA, GL.UNSIGNED_BYTE ] );
+	} );
+
+	it( "float texels as bytes where the browser has no float textures", () => {
+		const { context, Calls } = Fake( { Hide: [ "OES_texture_half_float", "OES_texture_float" ] } );
+		const Last = ( name = "texImage2D" ) => Calls( name ).at( -1 )!;
+		// half floats: 0, 1, 0.5, -2 (clamped), a tiny one, infinity, NaN
+		const halves = new Uint16Array( [ 0x0000, 0x3C00, 0x3800, 0xC000, 0x0001, 0x7C00, 0x7E00 ] );
+
+		context["bindTexture"]!( GL.TEXTURE_2D, {} );
+		context["texImage2D"]!( GL.TEXTURE_2D, 0, GL2.RGBA16F, 1, 1, 0, GL.RGBA, GL2.HALF_FLOAT, halves );
+		expect( Last().slice( 6 ) ).toEqual( [ GL.RGBA, GL.UNSIGNED_BYTE, new Uint8Array( [ 0, 255, 128, 0, 0, 255, 0 ] ) ] );
+		context["texImage2D"]!( GL.TEXTURE_2D, 0, GL2.RGBA32F, 1, 1, 0, GL.RGBA, GL.FLOAT, new Float32Array( [ 0.25, 2 ] ) );
+		expect( Last()[8] ).toEqual( new Uint8Array( [ 64, 255 ] ) );
+		context["texImage2D"]!( GL.TEXTURE_2D, 0, GL2.RGBA16F, 1, 1, 0, GL.RGBA, GL2.HALF_FLOAT, null );
+		expect( Last().slice( 7 ) ).toEqual( [ GL.UNSIGNED_BYTE, null ] );
+		context["texImage2D"]!( GL.TEXTURE_2D, 0, GL.RGBA, GL.RGBA, GL2.HALF_FLOAT, { width: 1, height: 1 } );
+		expect( Last()[4] ).toBe( GL.UNSIGNED_BYTE );
+		context["texStorage2D"]!( GL.TEXTURE_2D, 1, GL2.RGBA16F, 2, 2 );
+		expect( Last()[7] ).toBe( GL.UNSIGNED_BYTE );
+		context["texSubImage2D"]!( GL.TEXTURE_2D, 0, 0, 0, 1, 1, GL.RGBA, GL2.HALF_FLOAT, new Uint16Array( [ 0x3C00 ] ) );
+		expect( Last( "texSubImage2D" ).slice( 7 ) ).toEqual( [ GL.UNSIGNED_BYTE, new Uint8Array( [ 255 ] ) ] );
+		context["texSubImage2D"]!( GL.TEXTURE_2D, 0, 0, 0, GL.RGBA, GL.FLOAT, { width: 1, height: 1 } );
+		expect( Last( "texSubImage2D" )[5] ).toBe( GL.UNSIGNED_BYTE );
+		// asked for up front: a shader can use them only then
+		expect( Calls( "getExtension" ).map( ( call ) => call[0] ) ).toEqual( expect.arrayContaining( [ "OES_standard_derivatives", "EXT_shader_texture_lod", "EXT_frag_depth" ] ) );
 	} );
 
 	it( "depth: a texture with WEBGL_depth_texture, else a renderbuffer where it is attached", () => {

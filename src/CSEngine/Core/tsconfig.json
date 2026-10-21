@@ -19,7 +19,9 @@
 			"@cse/sdf/render": ["../Modules/Engine/SDF/Source/Render/Index.ts"],
 			"@cse/render": ["../Modules/Engine/CSRender/Source/Index.ts"],
 			"three/webgpu": ["../node_modules/@types/three/src/Three.WebGPU.d.ts"],
-			"three/src/*": ["../node_modules/@types/three/src/*"]
+			"three/src/*": ["../node_modules/@types/three/src/*"],
+			"three/tsl": ["../node_modules/@types/three/src/Three.TSL.d.ts"],
+			"three/addons/*": ["../node_modules/@types/three/examples/jsm/*"]
 		},
 		// Files the Vite config loads (BuildTools -> Source) import with explicit .ts extensions, as Vite's config loader needs.
 		"allowImportingTsExtensions": true,

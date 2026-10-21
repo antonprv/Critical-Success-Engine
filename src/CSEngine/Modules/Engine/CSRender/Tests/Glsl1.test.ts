@@ -194,8 +194,16 @@ void main() {
 		}
 		const lacking = Builder( ( name ) => name !== "OES_standard_derivatives" );
 
-		Parent( "_getGLSLFragmentCode", "void main() { x = dFdy( y ); }" );
-		expect( () => lacking["_getGLSLFragmentCode"]!( {} ) ).toThrow( /derivatives \(OES_standard_derivatives\)/ );
+		Parent( "_getGLSLFragmentCode", "void main() { x = textureLod( map, uv, 1.0 ); }" );
+		expect( () => Builder( ( name ) => name !== "EXT_shader_texture_lod" )["_getGLSLFragmentCode"]!( {} ) ).toThrow( /mip level \(EXT_shader_texture_lod\)/ );
+		// no derivatives: zero (a surface's roughness alone, not the geometry's)
+		Parent( "_getGLSLFragmentCode", `${ Precisions }
+void main() { x = dFdx( y ) + dFdy( y ) + fwidth( y ); }` );
+		const flat = lacking["_getGLSLFragmentCode"]!( {} );
+
+		expect( flat ).not.toContain( "#extension" );
+		expect( flat ).toContain( "#define dFdx( x ) ( ( x ) * 0.0 )" );
+		expect( flat ).toContain( "#define fwidth( x ) ( ( x ) * 0.0 )" );
 	} );
 } );
 
