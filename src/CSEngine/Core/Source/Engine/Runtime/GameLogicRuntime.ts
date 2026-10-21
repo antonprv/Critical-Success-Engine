@@ -48,7 +48,9 @@ import {
 	PhysicsService,
 	type OverlapEventData,
 } from "../Services/PhysicsService";
-import { SdfService } from "../Services/SdfService";
+import { MissingSdf } from "../Services/MissingSdf";
+import type { SdfService } from "../Services/SdfService";
+import { Part as SdfGameLogicPart } from "virtual:cse/part/SdfGameLogic";
 import { EmptyFrame, RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
 
@@ -160,7 +162,9 @@ export class GameLogicRuntime {
 			RenderStep: 0,
 		};
 		this._physics = new PhysicsService( ports.physics );
-		this._sdf = new SdfService( ports.sdf ?? null );
+		this._sdf = SdfGameLogicPart
+			? new SdfGameLogicPart.Service( ports.sdf ?? null )
+			: MissingSdf();
 		this._render = new RenderService( ports.render );
 		this._input = new InputService();
 		// the project's actions and bindings (the engine has none of its own)

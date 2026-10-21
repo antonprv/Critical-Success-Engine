@@ -3,7 +3,8 @@
 
 import { FMath } from "@cse/fastmath";
 import type { SdfToRender } from "@cse/sdf";
-import { SdfRenderReceiver } from "@cse/sdf/render";
+import type { SdfRenderReceiver } from "@cse/sdf/render";
+import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import { EntityMeshRegistry } from "./Render/EntityMeshRegistry";
@@ -83,8 +84,9 @@ function Init(
 	const registry = new EntityMeshRegistry( scene.Scene, scene.AssetLoader );
 
 	// the SDF world's chunks come straight from the SDF worker
-	if ( message.sdfPort ) {
-		const sdf = new SdfRenderReceiver( scene.Scene, {
+	// the SDF world's chunks (a build with the Sdf module has its port)
+	if ( message.sdfPort && SdfRenderPart ) {
+		const sdf = new SdfRenderPart.Receiver( scene.Scene, {
 			Shadows: message.shadows ?? true,
 			Occlusion: message.sdfOcclusion ?? true,
 		} );

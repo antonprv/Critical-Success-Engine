@@ -16,6 +16,9 @@ import {
 import {
 	EnabledPlugins,
 	EngineModuleEntries,
+	EngineParts,
+	PartSource,
+	PartVirtualPrefix,
 	ProjectModuleSource,
 	ProjectPlugin,
 	ProjectVirtualId,
@@ -356,6 +359,27 @@ describe( "a build's rules", () => {
 
 			expect( new module().SupportsDynamicReloading() ).toBe( false );
 		}
+	} );
+
+	it( "give each engine module's parts to the threads: the part with the module, null without", async () => {
+		expect( PartSource( "SdfRender", [ "Engine", "Physics", "Sdf" ] ) )
+			.toMatch( /^export \{ Part \} from ".*RenderPart\.ts";\n$/ );
+		expect( PartSource( "SdfRender", [ "Engine" ] ) ).toBe( "export const Part = null;\n" );
+		expect( () => PartSource( "Nothing", [] ) ).toThrow( "No engine part \"Nothing\"" );
+		for ( const part of EngineParts ) {
+			expect( EngineModuleNames ).toContain( part.Module );
+		}
+		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
+
+		Write( join( directory, "Source", "Starfall.Build.ts" ), "export default {};" );
+		const plugin = ProjectPlugin( { Request: directory, Registry: join( sandbox, "r.json" ), Default: "" } ) as unknown as {
+			resolveId: ( id: string ) => string | undefined;
+			load: ( id: string ) => Promise<string | undefined>;
+		};
+		const id = `${ PartVirtualPrefix }SdfWorker`;
+
+		expect( plugin.resolveId( id ) ).toBe( `\0${ id }` );
+		expect( await plugin.load( `\0${ id }` ) ).toBe( "export const Part = null;\n" );
 	} );
 
 	it( "count the plugins a project has on as its startup does", () => {

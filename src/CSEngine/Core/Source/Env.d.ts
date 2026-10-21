@@ -9,6 +9,21 @@
 declare const __DEV__: boolean;
 
 
+// The optional engine modules' parts, one per thread (BuildTools/
+// ProjectPlugin.ts, EngineParts): the part in a build with the module, null
+// without it.
+declare module "virtual:cse/part/SdfWorker" {
+	export const Part: typeof import( "./Modules/Sdf/WorkerPart" ).Part | null;
+}
+declare module "virtual:cse/part/SdfRender" {
+	export const Part: typeof import( "./Modules/Sdf/RenderPart" ).Part | null;
+}
+declare module "virtual:cse/part/SdfGameLogic" {
+	export const Part:
+		| typeof import( "./Modules/Sdf/GameLogicPart" ).Part
+		| null;
+}
+
 // The project the engine is built for (BuildTools/ProjectPlugin.ts).
 declare module "virtual:cse/project" {
 	import type { ModuleDescriptor } from "./Engine/Modules/ModuleManager";

@@ -43,6 +43,26 @@ import {
 
 export const ProjectVirtualId = "virtual:cse/project";
 
+/**
+ * An engine module's part in one thread: `virtual:cse/part/<Id>` is its
+ * `Part` in a build with the module, null without it (so none of its code is
+ * named, and none bundled).
+ */
+export const PartVirtualPrefix = "virtual:cse/part/";
+
+/** The optional engine modules' parts (Source/Modules/<Module>/...). */
+export const EngineParts: readonly {
+	Id: string; Module: string; Entry: string;
+}[] = [
+	{ Id: "SdfWorker", Module: "Sdf", Entry: "Modules/Sdf/WorkerPart.ts" },
+	{ Id: "SdfRender", Module: "Sdf", Entry: "Modules/Sdf/RenderPart.ts" },
+	{
+		Id: "SdfGameLogic",
+		Module: "Sdf",
+		Entry: "Modules/Sdf/GameLogicPart.ts",
+	},
+];
+
 export interface ResolvedProject {
 	File: string;
 	Directory: string;
@@ -468,6 +488,19 @@ export async function ProjectRules(
 	return rules;
 }
 
+/** The source of a part's virtual module for a build's engine modules. */
+export function PartSource( id: string, enabled: readonly string[] ): string {
+	const part = EngineParts.find( ( p ) => p.Id === id );
+
+	if ( !part ) {
+		throw new Error( `No engine part "${ id }"` );
+	}
+	return enabled.includes( part.Module )
+		? `export { Part } from ${
+			JSON.stringify( join( CoreSources, part.Entry ) ) };\n`
+		: "export const Part = null;\n";
+}
+
 /**
  * The engine modules' loaders, in source form: only the ones the build has,
  * so the others' code is not even named (and not bundled).
@@ -626,8 +659,9 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 			}},
 		} ),
 		resolveId( id, importer ) {
-			if ( id === ProjectVirtualId ) {
-				return `\0${ ProjectVirtualId }`;
+			if ( id === ProjectVirtualId
+				|| id.startsWith( PartVirtualPrefix ) ) {
+				return `\0${ id }`;
 			}
 			// "@cse/core/...", "vue"... from the project's files: resolved as
 			// if imported by the engine, wherever the project is.
@@ -639,6 +673,12 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 			return undefined;
 		},
 		load: async ( id ) => {
+			if ( id.startsWith( `\0${ PartVirtualPrefix }` ) ) {
+				return PartSource(
+					id.slice( PartVirtualPrefix.length + 1 ),
+					( await Rules() ).EnabledEngine,
+				);
+			}
 			if ( id !== `\0${ ProjectVirtualId }` ) {
 				return undefined;
 			}

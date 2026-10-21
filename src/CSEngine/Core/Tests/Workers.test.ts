@@ -1444,6 +1444,25 @@ describe( "RenderWorker", () => {
 		expect( dynamic ).toEqual( [ packed ] );
 	} );
 
+	it( "draws no SDF world in a build without the Sdf module, even given a port", async () => {
+		vi.doMock( "virtual:cse/part/SdfRender", () => ( { Part: null } ) );
+		await Start();
+		const sdfPort = new FakePort();
+
+		fakeSelf.Send( {
+			type: RenderMsg.Init,
+			canvas: {},
+			gameLogicPort: new FakePort(),
+			sdfPort,
+			devMode: false,
+			width: 1,
+			height: 1,
+			devicePixelRatio: 1,
+		} );
+		expect( sdfPort.onmessage ).toBeNull();
+		vi.doUnmock( "virtual:cse/part/SdfRender" );
+	} );
+
 	it( "ignores dynamic edits without an SDF worker", async () => {
 		const { registry } = await Start();
 		const gameLogicPort = new FakePort();

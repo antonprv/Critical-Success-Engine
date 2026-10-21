@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
 import type { MainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
@@ -54,8 +55,11 @@ export class GameWorkers {
 	 */
 	public readonly UiWorker: Worker;
 
-	/** The SDF world: its edits, its meshes (in its own mesh workers). */
-	public readonly SdfWorker: Worker;
+	/**
+	 * The SDF world: its edits, its meshes (in its own mesh workers); null in
+	 * a build without the Sdf module.
+	 */
+	public readonly SdfWorker: Worker | null;
 
 	/**
 	 * Owns the real AudioContext that AudioWorker's resolved sounds actually
@@ -86,10 +90,7 @@ export class GameWorkers {
 			new URL( "../UiWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		this.SdfWorker = new Worker(
-			new URL( "../SdfWorker.ts", import.meta.url ),
-			{ type: "module" },
-		);
+		this.SdfWorker = SdfWorkerPart?.Spawn() ?? null;
 		this.AudioPlayer = new AudioPlayer( this.AudioWorker );
 
 		this.WireWorkers( canvas, devMode );
@@ -105,36 +106,44 @@ export class GameWorkers {
 		const physics = new MessageChannel();
 		const audio = new MessageChannel();
 		const ui = new MessageChannel();
-		const sdf = new MessageChannel();
-		const sdfRender = new MessageChannel();
-		const sdfPhysics = new MessageChannel();
+		// no SDF worker: nobody gets an SDF port
+		const sdf = this.SdfWorker ? new MessageChannel() : null;
+		const sdfRender = this.SdfWorker ? new MessageChannel() : null;
+		const sdfPhysics = this.SdfWorker ? new MessageChannel() : null;
 
-		this.InitRender( canvas, devMode, render.port2, sdfRender.port2 );
-		this.InitPhysics( physics.port2, sdfPhysics.port2 );
+		this.InitRender( canvas, devMode, render.port2, sdfRender?.port2 );
+		this.InitPhysics( physics.port2, sdfPhysics?.port2 );
 		this.InitGameLogic(
 			render.port1,
 			physics.port1,
 			audio.port1,
 			ui.port1,
-			sdf.port1,
+			sdf?.port1,
 		);
 		this.InitAudio( audio.port2 );
 		this.InitUi( ui.port2 );
-		this.InitSdf( sdf.port2, sdfRender.port1, sdfPhysics.port1 );
+		if ( this.SdfWorker ) {
+			this.InitSdf(
+				this.SdfWorker,
+				sdf!.port2,
+				sdfRender!.port1,
+				sdfPhysics!.port1,
+			);
+		}
 	}
 
 	private InitRender(
 		canvas: HTMLCanvasElement,
 		devMode: boolean,
 		gameLogicPort: MessagePort,
-		sdfPort: MessagePort,
+		sdfPort: MessagePort | undefined,
 	): void {
 		const offscreenCanvas = canvas.transferControlToOffscreen();
 		const message: MainToRenderMessage = {
 			type: RenderMsg.Init,
 			canvas: offscreenCanvas,
 			gameLogicPort,
-			sdfPort,
+			...sdfPort ? { sdfPort } : {},
 			devMode,
 			width: canvas.clientWidth,
 			height: canvas.clientHeight,
@@ -153,22 +162,25 @@ export class GameWorkers {
 		};
 		this.RenderWorker.postMessage(
 			message,
-			[offscreenCanvas, gameLogicPort, sdfPort],
+			[offscreenCanvas, gameLogicPort, ...sdfPort ? [ sdfPort ] : []],
 		);
 	}
 
 	private InitPhysics(
 		gameLogicPort: MessagePort,
-		sdfPort: MessagePort,
+		sdfPort: MessagePort | undefined,
 	): void {
 		const message: MainToPhysicsMessage = {
 			type: PhysicsMsg.Init,
 			gameLogicPort,
-			sdfPort,
+			...sdfPort ? { sdfPort } : {},
 			settings: { gravity: [...DefaultGravity] },
 			fixedTimestepMs: PhysicsFixedTimestepMs,
 		};
-		this.PhysicsWorker.postMessage( message, [gameLogicPort, sdfPort] );
+		this.PhysicsWorker.postMessage(
+			message,
+			[gameLogicPort, ...sdfPort ? [ sdfPort ] : []],
+		);
 	}
 
 	private InitGameLogic(
@@ -176,7 +188,7 @@ export class GameWorkers {
 		physicsPort: MessagePort,
 		audioPort: MessagePort,
 		uiPort: MessagePort,
-		sdfPort: MessagePort,
+		sdfPort: MessagePort | undefined,
 	): void {
 		// the game's files (data assets) sit next to the page
 		const baseUrl = new URL( ".", document.baseURI ).href;
@@ -186,14 +198,20 @@ export class GameWorkers {
 			physicsPort,
 			audioPort,
 			uiPort,
-			sdfPort,
+			...sdfPort ? { sdfPort } : {},
 			baseUrl,
 			// ?scene=<id>: start in that scene (tests, the perf harness)
 			startScene: new URLSearchParams( location.search ).get( "scene" ),
 		};
 		this.GameLogicWorker.postMessage(
 			message,
-			[renderPort, physicsPort, audioPort, uiPort, sdfPort],
+			[
+				renderPort,
+				physicsPort,
+				audioPort,
+				uiPort,
+				...sdfPort ? [ sdfPort ] : [],
+			],
 		);
 	}
 
@@ -211,6 +229,7 @@ export class GameWorkers {
 	}
 
 	private InitSdf(
+		worker: Worker,
 		gameLogicPort: MessagePort,
 		renderPort: MessagePort,
 		physicsPort: MessagePort,
@@ -222,7 +241,7 @@ export class GameWorkers {
 			physicsPort,
 			baseUrl: new URL( ".", document.baseURI ).href,
 		};
-		this.SdfWorker.postMessage(
+		worker.postMessage(
 			message,
 			[gameLogicPort, renderPort, physicsPort],
 		);
@@ -235,6 +254,6 @@ export class GameWorkers {
 		this.GameLogicWorker.terminate();
 		this.AudioWorker.terminate();
 		this.UiWorker.terminate();
-		this.SdfWorker.terminate();
+		this.SdfWorker?.terminate();
 	}
 }
