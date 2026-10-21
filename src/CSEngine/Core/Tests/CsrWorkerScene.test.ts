@@ -21,6 +21,7 @@ function Three() {
 		setPixelRatio: vi.fn(),
 		setSize: vi.fn(),
 		render: vi.fn(),
+		compileAsync: vi.fn( async () => undefined ),
 		dispose: vi.fn(),
 		info: { render: { drawCalls: 2, triangles: 24 } },
 		backend: {},

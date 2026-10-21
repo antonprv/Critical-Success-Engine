@@ -35,6 +35,7 @@ function FakeThree( backend: RendererLike["backend"] ) {
 		setPixelRatio: vi.fn(),
 		setSize: vi.fn(),
 		render: vi.fn(),
+		compileAsync: vi.fn( async () => undefined ),
 		dispose: vi.fn(),
 		info: { render: { drawCalls: 3, triangles: 36 } },
 		backend,

@@ -17,7 +17,8 @@
 		"skipLibCheck": true,
 		// three.js's code is ours (Vendor/three, the bundlers' alias); its types are DefinitelyTyped's, of the same version
 		"paths": {
-			"three/webgpu": [ "../../../node_modules/@types/three/src/Three.WebGPU.d.ts" ]
+			"three/webgpu": [ "../../../node_modules/@types/three/src/Three.WebGPU.d.ts" ],
+			"three/src/*": [ "../../../node_modules/@types/three/src/*" ]
 		}
 	},
 	"include": [ "Source", "Tests", "vitest.config.ts" ]

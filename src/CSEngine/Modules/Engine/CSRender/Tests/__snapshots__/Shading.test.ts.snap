@@ -1,0 +1,398 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`TSL to GLSL ES 3.00 > Basic: the colour as it is - no lights in its shader 1`] = `
+{
+  "Fragment": "#version 300 es
+
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler3D;
+precision highp samplerCube;
+precision highp sampler2DArray;
+
+precision highp usampler2D;
+precision highp usampler3D;
+precision highp usamplerCube;
+precision highp usampler2DArray;
+
+precision highp isampler2D;
+precision highp isampler3D;
+precision highp isamplerCube;
+precision highp isampler2DArray;
+
+precision highp sampler2DShadow;
+precision highp sampler2DArrayShadow;
+precision highp samplerCubeShadow;
+
+
+// structs
+
+layout( location = 0 ) out vec4 fragColor;
+
+
+
+// uniforms
+
+layout( std140 ) uniform object {
+	vec3 nodeUniform0;
+	float nodeUniform1;
+	mat4 nodeUniform4;
+};
+
+
+// varyings
+
+
+// vars
+vec4 DiffuseColor;
+vec4 Output;
+
+// codes
+
+
+void main() {
+
+	// flow
+	// code
+
+	DiffuseColor = vec4( nodeUniform0, 1.0 );
+	DiffuseColor.w = ( DiffuseColor.w * nodeUniform1 );
+	DiffuseColor.w = 1.0;
+	vec4 nodeConst0 = max( vec4( DiffuseColor.xyz, DiffuseColor.w ), 0.0 );
+	Output = nodeConst0;
+
+	// result
+	fragColor = nodeConst0;
+
+}
+",
+  "Vertex": "#version 300 es
+
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler3D;
+precision highp samplerCube;
+precision highp sampler2DArray;
+
+precision highp usampler2D;
+precision highp usampler3D;
+precision highp usamplerCube;
+precision highp usampler2DArray;
+
+precision highp isampler2D;
+precision highp isampler3D;
+precision highp isamplerCube;
+precision highp isampler2DArray;
+
+precision highp sampler2DShadow;
+precision highp sampler2DArrayShadow;
+precision highp samplerCubeShadow;
+
+
+// structs
+
+
+
+
+
+// uniforms
+
+layout( std140 ) uniform render {
+	mat4 cameraProjectionMatrix;
+	mat4 cameraViewMatrix;
+};
+
+layout( std140 ) uniform object {
+	vec3 nodeUniform0;
+	float nodeUniform1;
+	mat4 nodeUniform4;
+};
+
+
+// varyings
+vec4 v_modelViewProjection;
+vec3 v_positionView;
+vec3 positionLocal;
+vec4 VERTEX_v_modelViewProjection;
+
+
+// attributes
+layout( location = 0 ) in vec3 position;
+
+
+// vars
+mat4 modelViewMatrix;
+
+// codes
+
+
+void main() {
+
+	// transforms
+	
+
+	// flow
+	// code
+
+	modelViewMatrix = ( cameraViewMatrix * nodeUniform4 );
+	positionLocal = position;
+	v_positionView = ( modelViewMatrix * vec4( positionLocal, 1.0 ) ).xyz;
+	vec4 VERTEX_nodeConst1 = ( cameraProjectionMatrix * vec4( v_positionView, 1.0 ) );
+	VERTEX_v_modelViewProjection = VERTEX_nodeConst1;
+
+	// result
+	gl_Position = VERTEX_v_modelViewProjection;
+
+	gl_PointSize = 1.0;
+
+}
+",
+}
+`;
+
+exports[`TSL to GLSL ES 3.00 > Lambert: lit by the sky light and the sun 1`] = `
+{
+  "Fragment": "#version 300 es
+
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler3D;
+precision highp samplerCube;
+precision highp sampler2DArray;
+
+precision highp usampler2D;
+precision highp usampler3D;
+precision highp usamplerCube;
+precision highp usampler2DArray;
+
+precision highp isampler2D;
+precision highp isampler3D;
+precision highp isamplerCube;
+precision highp isampler2DArray;
+
+precision highp sampler2DShadow;
+precision highp sampler2DArrayShadow;
+precision highp samplerCubeShadow;
+
+
+// structs
+
+layout( location = 0 ) out vec4 fragColor;
+
+
+
+// uniforms
+
+layout( std140 ) uniform object {
+	vec3 nodeUniform0;
+	float nodeUniform1;
+	vec3 nodeUniform2;
+	float nodeUniform3;
+	mat3 nodeUniform7;
+	mat4 nodeUniform14;
+};
+
+layout( std140 ) uniform render {
+	vec3 nodeUniform4;
+	vec3 nodeUniform5;
+	mat4 cameraViewMatrix;
+	vec3 nodeUniform9;
+	vec3 nodeUniform10;
+	vec3 nodeUniform11;
+	vec3 nodeUniform12;
+	mat4 cameraProjectionMatrix;
+};
+
+
+// varyings
+in vec3 v_normalViewGeometry;
+
+
+// vars
+vec4 DiffuseColor;
+vec3 EmissiveColor;
+vec4 Output;
+vec3 irradiance;
+vec3 normalViewGeometry;
+vec3 NORMAL_normalView;
+vec3 normalView;
+vec3 normalWorld;
+vec3 directDiffuse;
+vec3 indirectDiffuse;
+float ambientOcclusion;
+vec3 totalDiffuse;
+vec3 totalSpecular;
+vec3 directSpecular;
+vec3 indirectSpecular;
+vec3 outgoingLight;
+
+// codes
+
+
+void main() {
+
+	// flow
+	// code
+
+	DiffuseColor = vec4( nodeUniform0, 1.0 );
+	DiffuseColor.w = ( DiffuseColor.w * nodeUniform1 );
+	DiffuseColor.w = 1.0;
+	EmissiveColor = ( nodeUniform2 * vec3( nodeUniform3 ) );
+	irradiance = vec3( 0.0, 0.0, 0.0 );
+	normalViewGeometry = normalize( v_normalViewGeometry );
+	NORMAL_normalView = normalViewGeometry;
+	normalView = NORMAL_normalView;
+	normalWorld = normalize( ( vec4( normalView, 0.0 ) * cameraViewMatrix ).xyz );
+	irradiance = ( irradiance + mix( nodeUniform4, nodeUniform5, ( ( dot( normalWorld, normalize( nodeUniform9 ) ) * 0.5 ) + 0.5 ) ) );
+	directDiffuse = vec3( 0.0, 0.0, 0.0 );
+	directDiffuse = ( directDiffuse + ( ( vec3( clamp( dot( normalView, normalize( ( cameraViewMatrix * vec4( ( nodeUniform10 - nodeUniform11 ), 0.0 ) ).xyz ) ), 0.0, 1.0 ) ) * nodeUniform12 ) * ( DiffuseColor.xyz * vec3( 0.3183098861837907 ) ) ) );
+	indirectDiffuse = vec3( 0.0, 0.0, 0.0 );
+	indirectDiffuse = ( vec4( indirectDiffuse, 1.0 ) + ( vec4( irradiance, 1.0 ) * ( DiffuseColor * vec4( 0.3183098861837907 ) ) ) ).xyz;
+	ambientOcclusion = 1.0;
+	indirectDiffuse = ( indirectDiffuse * vec3( ambientOcclusion ) );
+	totalDiffuse = ( directDiffuse + indirectDiffuse );
+	directSpecular = vec3( 0.0, 0.0, 0.0 );
+	indirectSpecular = vec3( 0.0, 0.0, 0.0 );
+	totalSpecular = ( directSpecular + indirectSpecular );
+	outgoingLight = ( totalDiffuse + totalSpecular );
+	vec4 nodeConst0 = max( vec4( ( outgoingLight + EmissiveColor ), DiffuseColor.w ), 0.0 );
+	Output = nodeConst0;
+
+	// result
+	fragColor = nodeConst0;
+
+}
+",
+  "Vertex": "#version 300 es
+
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler3D;
+precision highp samplerCube;
+precision highp sampler2DArray;
+
+precision highp usampler2D;
+precision highp usampler3D;
+precision highp usamplerCube;
+precision highp usampler2DArray;
+
+precision highp isampler2D;
+precision highp isampler3D;
+precision highp isamplerCube;
+precision highp isampler2DArray;
+
+precision highp sampler2DShadow;
+precision highp sampler2DArrayShadow;
+precision highp samplerCubeShadow;
+
+
+// structs
+
+
+
+
+
+// uniforms
+
+layout( std140 ) uniform render {
+	vec3 nodeUniform4;
+	vec3 nodeUniform5;
+	mat4 cameraViewMatrix;
+	vec3 nodeUniform9;
+	vec3 nodeUniform10;
+	vec3 nodeUniform11;
+	vec3 nodeUniform12;
+	mat4 cameraProjectionMatrix;
+};
+
+layout( std140 ) uniform object {
+	vec3 nodeUniform0;
+	float nodeUniform1;
+	vec3 nodeUniform2;
+	float nodeUniform3;
+	mat3 nodeUniform7;
+	mat4 nodeUniform14;
+};
+
+
+// varyings
+vec4 v_modelViewProjection;
+vec3 v_positionView;
+vec3 positionLocal;
+vec4 VERTEX_v_modelViewProjection;
+out vec3 v_normalViewGeometry;
+
+
+// attributes
+layout( location = 0 ) in vec3 normal;
+layout( location = 1 ) in vec3 position;
+
+
+// vars
+vec3 normalLocal;
+mat4 modelViewMatrix;
+
+// codes
+
+
+void main() {
+
+	// transforms
+	
+
+	// flow
+	// code
+
+	normalLocal = normal;
+	v_normalViewGeometry = normalize( ( cameraViewMatrix * vec4( ( nodeUniform7 * normalLocal ), 0.0 ) ).xyz );
+	modelViewMatrix = ( cameraViewMatrix * nodeUniform14 );
+	positionLocal = position;
+	v_positionView = ( modelViewMatrix * vec4( positionLocal, 1.0 ) ).xyz;
+	vec4 VERTEX_nodeConst1 = ( cameraProjectionMatrix * vec4( v_positionView, 1.0 ) );
+	VERTEX_v_modelViewProjection = VERTEX_nodeConst1;
+
+	// result
+	gl_Position = VERTEX_v_modelViewProjection;
+
+	gl_PointSize = 1.0;
+
+}
+",
+}
+`;

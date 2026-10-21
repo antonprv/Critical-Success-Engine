@@ -104,6 +104,10 @@ export const EngineAliases = {
 		RootDirectory,
 		"../Modules/Engine/CSRender/Vendor/three/src/Three.WebGPU.js",
 	),
+	"three/src": resolve(
+		RootDirectory,
+		"../Modules/Engine/CSRender/Vendor/three/src",
+	),
 	"@cse/ui/game": resolve(
 		RootDirectory,
 		"../Modules/Engine/UI/Source/Runtime/GameUiModule.ts",

@@ -1,0 +1,84 @@
+/* eslint-disable @cse/max-len */
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it, vi } from "vitest";
+import { BoxGeometry, Color, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial } from "three/webgpu";
+import { CsRenderer, CsScene, GenerateGlsl, type RendererLike } from "../Source/Index";
+
+/** The shaders a material compiles to, in the scene CSRender draws (its sky light and sun). */
+function Glsl( material: MeshBasicNodeMaterial | MeshLambertNodeMaterial ) {
+	const scene = new CsScene();
+	const mesh = new Mesh( new BoxGeometry(), material );
+
+	scene.Scene.add( mesh );
+	return GenerateGlsl( mesh, scene.Scene, scene.Camera );
+}
+
+describe( "TSL to GLSL ES 3.00", () => {
+	it( "Basic: the colour as it is - no lights in its shader", () => {
+		const { Vertex, Fragment } = Glsl( CsScene.Unlit( { color: new Color( 0xff0000 ) } ) );
+
+		expect( Vertex.startsWith( "#version 300 es" ) ).toBe( true );
+		expect( Fragment ).not.toMatch( /irradiance|outgoingLight/ );
+		expect( { Vertex, Fragment } ).toMatchSnapshot();
+	} );
+
+	it( "Lambert: lit by the sky light and the sun", () => {
+		const { Vertex, Fragment } = Glsl( new MeshLambertNodeMaterial( { color: 0xff0000 } ) );
+
+		expect( Vertex.startsWith( "#version 300 es" ) ).toBe( true );
+		// the sky light (hemisphere: a mix by the normal) and the sun add up
+		expect( Fragment ).toMatch( /irradiance = \( irradiance \+ mix\(/ );
+		expect( Fragment ).toMatch( /outgoingLight = \( totalDiffuse \+ totalSpecular \)/ );
+		expect( { Vertex, Fragment } ).toMatchSnapshot();
+	} );
+} );
+
+describe( "a new mesh's shader", () => {
+	it( "compiles while the mesh is drawn with the fallback; then it gets its own", async () => {
+		const done: ( () => void )[] = [];
+		const compiled: Mesh[] = [];
+		const scene = new CsScene( {
+			Compile: ( mesh ) => new Promise<void>( ( resolve ) => {
+				compiled.push( mesh );
+				done.push( resolve );
+			} ),
+		} );
+
+		scene.Spawn( 1, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		scene.Spawn( 2, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], undefined, "Basic" );
+		const box = scene.Scene.children.find( ( c ) => c instanceof Mesh ) as Mesh;
+
+		expect( [ box.material, scene.Ready( 1 ), scene.Ready( 2 ) ] ).toEqual( [ scene.Fallback, false, false ] );
+		// compiled on a mesh of their own, with their own materials
+		expect( compiled[0]!.material ).toBeInstanceOf( MeshLambertNodeMaterial );
+		expect( compiled[1]!.material ).toBeInstanceOf( MeshBasicNodeMaterial );
+		// the colour goes to its own material at once
+		scene.SetColor( 1, [ 0, 1, 0 ] );
+		expect( ( compiled[0]!.material as MeshLambertNodeMaterial ).color.toArray() ).toEqual( [ 0, 1, 0 ] );
+		done[0]!();
+		await vi.waitFor( () => expect( scene.Ready( 1 ) ).toBe( true ) );
+		expect( box.material ).toBe( compiled[0]!.material );
+		// gone before its shader was ready: nothing to swap
+		scene.Remove( 2 );
+		done[1]!();
+		await Promise.resolve();
+		expect( scene.Ready( 2 ) ).toBe( true );
+		expect( scene.Has( 2 ) ).toBe( false );
+	} );
+
+	it( "is compiled by the renderer, for the scene's camera", async () => {
+		const three = {
+			init: vi.fn( async () => undefined ), setPixelRatio: vi.fn(), setSize: vi.fn(), render: vi.fn(),
+			compileAsync: vi.fn( async () => undefined ), dispose: vi.fn(),
+			info: { render: { drawCalls: 0, triangles: 0 } }, backend: {},
+		} satisfies RendererLike;
+		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
+		const scene = new CsScene();
+		const mesh = new Mesh();
+
+		await renderer.Compile( mesh, scene );
+		expect( three.compileAsync ).toHaveBeenCalledWith( mesh, scene.Camera, scene.Scene );
+	} );
+} );

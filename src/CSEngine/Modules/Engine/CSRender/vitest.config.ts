@@ -15,6 +15,7 @@ export default defineConfig( {
 				import.meta.dirname,
 				"Vendor/three/src/Three.WebGPU.js",
 			),
+			"three/src": resolve( import.meta.dirname, "Vendor/three/src" ),
 		},
 	},
 	test: {

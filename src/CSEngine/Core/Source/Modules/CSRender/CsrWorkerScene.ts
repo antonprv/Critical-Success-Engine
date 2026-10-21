@@ -45,7 +45,10 @@ const GpuSpinMs = 0.3;
 export class CsrWorkerScene implements WorkerScene {
 	public readonly Perf = new PerfSamples();
 
-	public readonly Csr = new CsScene();
+	/** The scene: a new entity is drawn plain until its shader is compiled. */
+	public readonly Csr: CsScene = new CsScene( {
+		Compile: ( mesh ) => this._renderer.Compile( mesh, this.Csr ),
+	} );
 
 	private _uncapped = false;
 

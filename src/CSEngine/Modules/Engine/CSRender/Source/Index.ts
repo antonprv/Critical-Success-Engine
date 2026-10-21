@@ -8,3 +8,4 @@
 export * from "./Backend";
 export * from "./CsRenderer";
 export * from "./CsScene";
+export * from "./Shaders";

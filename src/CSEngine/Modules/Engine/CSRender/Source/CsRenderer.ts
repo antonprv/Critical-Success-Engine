@@ -16,6 +16,11 @@ export interface RendererLike {
 	setPixelRatio( ratio: number ): void;
 	setSize( width: number, height: number, updateStyle?: boolean ): void;
 	render( scene: unknown, camera: unknown ): void;
+	compileAsync(
+		object: unknown,
+		camera: unknown,
+		scene: unknown,
+	): Promise<void>;
 	dispose(): void;
 	readonly info: { render: { drawCalls: number; triangles: number; }; };
 	readonly backend: {
@@ -83,6 +88,14 @@ export class CsRenderer {
 		this._three.setPixelRatio( ratio );
 		// an OffscreenCanvas has no style to change
 		this._three.setSize( width, height, false );
+	}
+
+	/**
+	 * Compiles an object's material for a scene (in parallel where the GPU
+	 * can: KHR_parallel_shader_compile on WebGL2), without drawing it.
+	 */
+	public Compile( object: unknown, scene: CsScene ): Promise<void> {
+		return this._three.compileAsync( object, scene.Camera, scene.Scene );
 	}
 
 	public Render( scene: CsScene ): void {

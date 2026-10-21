@@ -9,7 +9,8 @@ import {
 	DirectionalLight,
 	HemisphereLight,
 	Mesh,
-	MeshLambertMaterial,
+	MeshBasicNodeMaterial,
+	MeshLambertNodeMaterial,
 	PerspectiveCamera,
 	SRGBColorSpace,
 	Scene,
@@ -26,6 +27,25 @@ export type CsShape =
 	/** Height with the caps. */
 	| { Kind: "Capsule"; Radius: number; Height: number; }
 	| { Kind: "Cylinder"; Diameter: number; Height: number; };
+
+/**
+ * How a surface is shaded, on the node system (TSL): "Lambert" lit by the
+ * scene's lights (diffuse), "Basic" its colour as it is (unlit).
+ */
+export type CsMaterial = "Lambert" | "Basic";
+
+/** A material of the node system with a colour. */
+type NodeMaterial = MeshLambertNodeMaterial | MeshBasicNodeMaterial;
+
+export interface CsSceneOptions {
+	/**
+	 * Compiles a mesh's material (the renderer's compileAsync: on WebGL2
+	 * with KHR_parallel_shader_compile, not blocking the frame). Given, a new
+	 * mesh is drawn with a fallback material until its own is ready - no
+	 * frame waits for a shader.
+	 */
+	Compile?: ( mesh: Mesh ) => Promise<unknown>;
+}
 
 /** A pose: position, then rotation as a quaternion. */
 export type CsPose = readonly [
@@ -46,7 +66,15 @@ export class CsScene {
 
 	private readonly _entities = new Map<number, Mesh>();
 
-	public constructor() {
+	/** A new mesh's material while its own compiles: plain grey, unlit. */
+	public readonly Fallback = CsScene.Unlit( {
+		color: new Color( 0x808080 ),
+	} );
+
+	/** The entities' own materials (drawn with the fallback until compiled). */
+	private readonly _materials = new Map<number, NodeMaterial>();
+
+	public constructor( private readonly _options: CsSceneOptions = {} ) {
 		this.SetClearColor( 0.08, 0.1, 0.14 );
 		this.Camera.position.set( 0, 8, 13 );
 		this.Camera.lookAt( 0, 1, 0 );
@@ -85,16 +113,34 @@ export class CsScene {
 		shape: CsShape,
 		pose: CsPose,
 		color: Tuple3 = [ 0.8, 0.8, 0.8 ],
+		shading: CsMaterial = "Lambert",
 	): void {
 		this.Remove( id );
-		const mesh = new Mesh(
-			CsScene.Geometry( shape ),
-			new MeshLambertMaterial( { color: CsScene.Srgb( color ) } ),
-		);
+		const geometry = CsScene.Geometry( shape );
+		const parameters = { color: CsScene.Srgb( color ) };
+		const material = shading === "Basic"
+			? CsScene.Unlit( parameters )
+			: new MeshLambertNodeMaterial( parameters );
+		const compile = this._options.Compile;
+		const mesh = new Mesh( geometry, compile ? this.Fallback : material );
 
 		this._entities.set( id, mesh );
+		this._materials.set( id, material );
 		this.Scene.add( mesh );
 		this.SetPose( id, pose );
+		if ( compile ) {
+			// compiled on a mesh of its own: the entity keeps being drawn
+			void compile( new Mesh( geometry, material ) ).then( () => {
+				if ( this._entities.get( id ) === mesh ) {
+					mesh.material = material;
+				}
+			} );
+		}
+	}
+
+	/** Whether an entity is drawn with its own material (not the fallback). */
+	public Ready( id: number ): boolean {
+		return this._entities.get( id )?.material === this._materials.get( id );
 	}
 
 	public Has( id: number ): boolean {
@@ -117,10 +163,7 @@ export class CsScene {
 	}
 
 	public SetColor( id: number, color: Tuple3 ): void {
-		const mesh = this._entities.get( id );
-
-		( mesh?.material as MeshLambertMaterial | undefined )?.color
-			.setRGB( ...color, SRGBColorSpace );
+		this._materials.get( id )?.color.setRGB( ...color, SRGBColorSpace );
 	}
 
 	public Remove( id: number ): void {
@@ -131,8 +174,9 @@ export class CsScene {
 		}
 		this.Scene.remove( mesh );
 		mesh.geometry.dispose();
-		( mesh.material as MeshLambertMaterial ).dispose();
+		this._materials.get( id )!.dispose();
 		this._entities.delete( id );
+		this._materials.delete( id );
 	}
 
 	public Clear(): void {
@@ -148,6 +192,19 @@ export class CsScene {
 	 */
 	private static Srgb( [ r, g, b ]: Tuple3 ): Color {
 		return new Color().setRGB( r, g, b, SRGBColorSpace );
+	}
+
+	/**
+	 * A colour as it is, whatever lights there are (three.js's node Basic
+	 * material takes the scene's ambient and hemisphere lights; this doesn't).
+	 */
+	public static Unlit(
+		parameters: { color: Color; },
+	): MeshBasicNodeMaterial {
+		const material = new MeshBasicNodeMaterial( parameters );
+
+		material.lights = false;
+		return material;
 	}
 
 	private static Geometry( shape: CsShape ): BufferGeometry {
