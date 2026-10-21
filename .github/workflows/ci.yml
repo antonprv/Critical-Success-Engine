@@ -302,6 +302,12 @@ jobs:
           pnpm build
           xvfb-run -a pnpm test:e2e
 
+      # A game and a program made from the Program template, packaged into AppImages (one file with Electron inside)
+      # and run as a player would - the system's own PATH, an empty home, under a virtual screen.
+      - name: "Linux executables: package and smoke test"
+        working-directory: src/CSEngine/Programs/Desktop
+        run: xvfb-run -a pnpm smoke:exe
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

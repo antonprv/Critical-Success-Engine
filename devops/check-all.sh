@@ -5,6 +5,9 @@
 #   bash devops/check-all.sh            C# (style and tests), every TypeScript package (types, lint, tests), the builds
 #   bash devops/check-all.sh --e2e      the same, then the end-to-end tests in a real browser
 #   bash devops/check-all.sh --quick    types, lint and tests only (no C# style, no builds)
+#   bash devops/check-all.sh --package  the same as with no option, then the packaged executables run as a player
+#                                       would: this system's (.exe on Windows, AppImage on Linux), and on Windows with
+#                                       WSL the Linux ones too (devops/smoke-linux.sh: the committed branch)
 #
 # Each step's output goes to a log in $CSE_CHECK_LOGS (by default a fresh folder in the system's temp); the summary
 # lists every step with its result and time. The exit code is 1 when any step failed.
@@ -16,10 +19,12 @@ logs="${CSE_CHECK_LOGS:-$(mktemp -d "${TMPDIR:-/tmp}/cse-check-XXXXXX")}"
 mkdir -p "$logs"
 e2e=0
 quick=0
+package=0
 for arg in "$@"; do
 	case "$arg" in
 		--e2e) e2e=1 ;;
 		--quick) quick=1 ;;
+		--package) package=1 ;;
 		*) echo "Unknown option: $arg"; exit 2 ;;
 	esac
 done
@@ -91,6 +96,17 @@ if [ $e2e -eq 1 ]; then
 	for package in Core Modules/Engine/UI Modules/Engine/SDF Modules/Editor/UIDesigner Programs/Desktop; do
 		step "$package: end-to-end" "$engine/$package" pnpm test:e2e
 	done
+fi
+
+if [ $package -eq 1 ]; then
+	if command -v xvfb-run > /dev/null && [ "$(uname -s)" = "Linux" ]; then
+		step "packaged executables: smoke test" "$engine/Programs/Desktop" xvfb-run -a pnpm smoke:exe
+	else
+		step "packaged executables: smoke test" "$engine/Programs/Desktop" pnpm smoke:exe
+	fi
+	if command -v wsl.exe > /dev/null; then
+		step "Linux executables in WSL: smoke test" "$root" bash devops/smoke-linux.sh
+	fi
 fi
 
 echo
