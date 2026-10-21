@@ -121,6 +121,8 @@ if (argument("--cse-uncapped") !== null) {
 	app.commandLine.appendSwitch("disable-gpu-vsync");
 }
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
+// a laptop with two GPUs: the game draws on the discrete one
+app.commandLine.appendSwitch("force_high_performance_gpu");
 let main = null;
 app.on("second-instance", () => { if (main) { if (main.isMinimized()) main.restore(); main.focus(); } });
 const server = createServer((request, response) => {
@@ -146,6 +148,11 @@ server.listen(0, "127.0.0.1", () => {
 		main.webContents.on("render-process-gone", (_event, details) => { log("page gone: " + details.reason); if (details.reason !== "clean-exit") main.reload(); });
 		main.loadURL("http://127.0.0.1:" + server.address().port + "/");
 		log("started " + app.getVersion());
+		// which GPU draws (0x10de NVIDIA, 0x1002 AMD, 0x8086 Intel)
+		app.getGPUInfo("basic").then((info) => {
+			const gpu = (info.gpuDevice || []).find((device) => device.active) || (info.gpuDevice || [])[0];
+			if (gpu) log("gpu: vendor 0x" + gpu.vendorId.toString(16) + " device 0x" + gpu.deviceId.toString(16));
+		}, () => undefined);
 	});
 });
 app.on("window-all-closed", () => { server.close(); app.quit(); });
