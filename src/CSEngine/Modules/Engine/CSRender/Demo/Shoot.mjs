@@ -3,17 +3,19 @@
 
 // The demo page drawn on a backend, as a picture and the browser's log:
 //
-//   pnpm shoot -- webgl1 [out.png] [--window]
+//   pnpm shoot -- webgl1 [out.png] [--window] [--bare]
 //
 // Headless Chromium draws WebGL with SwiftShader (no WebGPU there: --window
 // opens one on the real GPU). Prints what drew (the page's title) and every
-// console message; exits with 1 if the page failed.
+// console message; exits with 1 if the page failed. --bare: WebGL1 with no
+// extensions at all.
 
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
 const [ gpu = "auto", out = "shot.png" ] = process.argv.slice( 2 ).filter( ( a ) => !a.startsWith( "--" ) );
 const windowed = process.argv.includes( "--window" );
+const bare = process.argv.includes( "--bare" ) ? "&gl1ext=none" : "";
 const server = await createServer( { configFile: new URL( "../vite.config.ts", import.meta.url ).pathname.replace( /^\/(\w:)/, "$1" ), logLevel: "warn" } );
 
 await server.listen();
@@ -28,7 +30,7 @@ const log = [];
 
 page.on( "console", ( message ) => log.push( `${ message.type() }: ${ message.text() }` ) );
 page.on( "pageerror", ( error ) => log.push( `pageerror: ${ error.message }` ) );
-await page.goto( `http://127.0.0.1:5191/?gpu=${ gpu }` );
+await page.goto( `http://127.0.0.1:5191/?gpu=${ gpu }${ bare }` );
 await page.waitForFunction( () => document.title.startsWith( "CSRender" ) || document.title.startsWith( "failed" ), null, { timeout: 30_000 } )
 	.catch( () => undefined );
 const title = await page.title();

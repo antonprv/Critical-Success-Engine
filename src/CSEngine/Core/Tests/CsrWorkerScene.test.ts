@@ -32,7 +32,8 @@ function Three() {
 
 const Init = ( more: Record<string, unknown> = {} ) => ( {
 	type: RenderMsg.Init,
-	canvas: { width: 1600, height: 900 } as OffscreenCanvas,
+	// (a WebGL2 context, as a browser without WebGPU has)
+	canvas: { width: 1600, height: 900, getContext: () => ( {} ) } as unknown as OffscreenCanvas,
 	gameLogicPort: {} as MessagePort,
 	devMode: false,
 	width: 800,
@@ -44,7 +45,7 @@ const Init = ( more: Record<string, unknown> = {} ) => ( {
 describe( "the render worker's scene on CSRender", () => {
 	it( "starts on the page's canvas with what it asked for, and is sized", async () => {
 		const { three, Make } = Three();
-		const scene = await CsrWorkerScene.Create( Init( { gpu: "webgl2", antialias: "msaa" } ), { Make } );
+		const scene = await CsrWorkerScene.Create( Init( { gpu: "webgl2", antialias: "msaa", gl1Bare: true } ), { Make } );
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );

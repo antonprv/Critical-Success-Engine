@@ -19,6 +19,7 @@ export type MainToRenderMessage =
 		renderer?: "babylon" | "csr";
 		/** CSRender's backend (?gpu=webgpu|webgl2; else the best there is). */
 		gpu?: string | null;
+		gl1Bare?: boolean;
 		devMode: boolean;
 		/**
 		 * Draw as fast as possible instead of at the display's rate

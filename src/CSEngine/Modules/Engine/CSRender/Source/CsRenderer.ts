@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { WebGPURenderer } from "three/webgpu";
+import { HalfFloatType, UnsignedByteType, WebGPURenderer } from "three/webgpu";
 import {
 	ChooseBackend,
 	type BackendChoice,
@@ -9,6 +9,8 @@ import {
 	type GpuLike,
 } from "./Backend";
 import type { CsScene } from "./CsScene";
+import { WebGL2On1, type Gl2On1Options } from "./WebGL1/Gl2On1";
+import { WebGL1Renderer } from "./WebGL1/WebGL1Renderer";
 
 /** The part of three.js's renderer CSRender drives (tests stand in for it). */
 export interface RendererLike {
@@ -34,13 +36,47 @@ export interface CsRendererOptions {
 	Antialias?: boolean;
 	/** `navigator.gpu` (tests give another). */
 	Gpu?: GpuLike | undefined;
+	/** WebGL1: extensions to act as if the browser lacked (`?gl1ext=none`). */
+	Gl1Hide?: Gl2On1Options["Hide"];
 	/** Makes three.js's renderer (tests make a stand-in). */
-	Make?: ( parameters: Record<string, unknown> ) => RendererLike;
+	Make?: (
+		parameters: Record<string, unknown>,
+		backend: CsBackend,
+	) => RendererLike;
+}
+
+/** The context three.js would make for its framebuffer-target frames. */
+const ContextAttributes = {
+	antialias: false,
+	alpha: true,
+	depth: true,
+	stencil: false,
+} as const;
+
+type Canvas = OffscreenCanvas | HTMLCanvasElement;
+
+/** The canvas's WebGL context of a version (null where there is none). */
+function Context( canvas: Canvas, version: "webgl2" | "webgl" ): unknown {
+	return ( canvas as HTMLCanvasElement ).getContext(
+		version,
+		ContextAttributes,
+	);
+}
+
+function MakeThree(
+	parameters: Record<string, unknown>,
+	backend: CsBackend,
+): RendererLike {
+	return ( backend === "WebGL1"
+		? new WebGL1Renderer( parameters )
+		: new WebGPURenderer( parameters ) ) as unknown as RendererLike;
 }
 
 /**
  * CSRender's renderer: three.js's WebGPURenderer on a canvas (an
- * OffscreenCanvas in the render worker), on WebGPU or WebGL2. It also keeps
+ * OffscreenCanvas in the render worker), on WebGPU or WebGL2 - or, in a
+ * browser without either, its WebGL2 backend on WebGL1 with GLSL ES 1.00
+ * shaders (Source/WebGL1). It also keeps
  * count of the frames still running on the GPU, so a loop that draws as fast
  * as it can never piles commands up faster than the GPU runs them: a fence
  * per frame on WebGL2, the queue's submitted work on WebGPU - never a
@@ -62,22 +98,48 @@ export class CsRenderer {
 	}
 
 	public static async Create(
-		canvas: OffscreenCanvas | HTMLCanvasElement,
+		canvas: Canvas,
 		options: CsRendererOptions = {},
 	): Promise<CsRenderer> {
-		const backend = await ChooseBackend(
-			options.Backend ?? "auto",
+		const wanted = options.Backend ?? "auto";
+		let backend = await ChooseBackend(
+			wanted,
 			"Gpu" in options ? options.Gpu : undefined,
 		);
-		const make = options.Make
-			?? ( ( parameters ) => new WebGPURenderer(
-				parameters,
-			) as unknown as RendererLike );
-		const three = make( {
+		const parameters: Record<string, unknown> = {
 			canvas,
 			antialias: options.Antialias ?? false,
-			forceWebGL: backend === "WebGL2",
-		} );
+			forceWebGL: backend !== "WebGPU",
+		};
+
+		if ( wanted === "auto" && backend === "WebGL2" ) {
+			// the canvas says whether there is WebGL2 (and keeps no context
+			// of a version it doesn't have)
+			const gl2 = Context( canvas, "webgl2" );
+
+			if ( gl2 ) {
+				parameters["context"] = gl2;
+			} else {
+				backend = "WebGL1";
+			}
+		}
+		if ( backend === "WebGL1" ) {
+			const gl1 = Context( canvas, "webgl" ) as WebGLRenderingContext
+				| null;
+
+			if ( !gl1 ) {
+				throw new Error( "CSRender: the browser has no WebGL" );
+			}
+			const context = WebGL2On1( gl1, { Hide: options.Gl1Hide ?? [] } );
+
+			parameters["context"] = context;
+			// no multisampled targets; half floats where they can be drawn into
+			parameters["antialias"] = false;
+			parameters["outputBufferType"] = context.Caps.HalfFloatTarget
+				? HalfFloatType
+				: UnsignedByteType;
+		}
+		const three = ( options.Make ?? MakeThree )( parameters, backend );
 
 		await three.init();
 		return new CsRenderer( three, backend );

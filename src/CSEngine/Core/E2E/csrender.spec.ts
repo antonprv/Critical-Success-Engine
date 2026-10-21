@@ -41,6 +41,9 @@ const Cases = [
 		"?scene=character-test&renderer=csr&gpu=webgl2",
 		/^CSRender \(WebGL2\)$/,
 	],
+	// GLSL ES 1.00 on WebGL1, with its extensions, and with none at all
+	[ "CSRender on WebGL1", "?scene=character-test&renderer=csr&gpu=webgl1", /^CSRender \(WebGL1\)$/ ],
+	[ "CSRender on bare WebGL 1.0", "?scene=character-test&renderer=csr&gpu=webgl1&gl1ext=none", /^CSRender \(WebGL1\)$/ ],
 ] as const;
 
 /** Whether the page's browser gives a WebGPU adapter. */

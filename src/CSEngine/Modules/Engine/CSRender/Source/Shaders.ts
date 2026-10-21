@@ -12,6 +12,7 @@ import {
 	type Mesh,
 	type Scene,
 } from "three/webgpu";
+import { Glsl1NodeBuilder } from "./WebGL1/Glsl1NodeBuilder";
 
 /** A material's shaders, as the node system builds them. */
 export interface Shaders {
@@ -21,6 +22,9 @@ export interface Shaders {
 
 /** GLSL ES 3.00, for WebGL2. */
 export type GlslShaders = Shaders;
+
+/** GLSL ES 1.00, for WebGL1. */
+export type Glsl1Shaders = Shaders;
 
 /** WGSL, for WebGPU. */
 export type WgslShaders = Shaders;
@@ -122,6 +126,21 @@ export function GenerateWgsl(
 	return Generate(
 		WGSLNodeBuilder as unknown as BuilderClass,
 		false,
+		mesh,
+		scene,
+		camera,
+	);
+}
+
+/** The GLSL ES 1.00 (WebGL1) of the same: GLSL ES 3.00 written down a step. */
+export function GenerateGlsl1(
+	mesh: Mesh,
+	scene: Scene,
+	camera: Camera,
+): Glsl1Shaders {
+	return Generate(
+		Glsl1NodeBuilder as unknown as BuilderClass,
+		true,
 		mesh,
 		scene,
 		camera,

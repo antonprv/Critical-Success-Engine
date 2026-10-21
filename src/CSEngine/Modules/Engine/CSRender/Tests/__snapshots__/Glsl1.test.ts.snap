@@ -1,0 +1,331 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`TSL to GLSL ES 1.00 > Basic and Lambert, as for WebGL2, written for WebGL1 1`] = `
+{
+  "basic": {
+    "Fragment": "
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+precision highp int;
+#else
+precision mediump float;
+precision mediump int;
+#endif
+
+
+// structs
+
+#define fragColor gl_FragColor
+
+
+
+// uniforms
+
+// cse-ubo object 5 - -
+uniform vec4 cse_ubo_object[ 5 ];
+#define nodeUniform0 cse_ubo_object[ 0 ].xyz
+#define nodeUniform1 cse_ubo_object[ 0 ].w
+#define nodeUniform4 mat4( cse_ubo_object[ 1 ], cse_ubo_object[ 2 ], cse_ubo_object[ 3 ], cse_ubo_object[ 4 ] )
+
+
+// varyings
+
+
+// vars
+vec4 DiffuseColor;
+vec4 Output;
+
+// codes
+
+
+void main() {
+
+	// flow
+	// code
+
+	DiffuseColor = vec4( nodeUniform0, 1.0 );
+	DiffuseColor.w = ( DiffuseColor.w * nodeUniform1 );
+	DiffuseColor.w = 1.0;
+	vec4 nodeConst0 = max( vec4( DiffuseColor.xyz, DiffuseColor.w ), 0.0 );
+	Output = nodeConst0;
+
+	// result
+	fragColor = nodeConst0;
+
+}
+",
+    "Vertex": "
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+precision highp float;
+precision highp int;
+
+
+// structs
+
+
+
+
+
+// uniforms
+
+// cse-ubo render 8 - -
+uniform vec4 cse_ubo_render[ 8 ];
+#define cameraProjectionMatrix mat4( cse_ubo_render[ 0 ], cse_ubo_render[ 1 ], cse_ubo_render[ 2 ], cse_ubo_render[ 3 ] )
+#define cameraViewMatrix mat4( cse_ubo_render[ 4 ], cse_ubo_render[ 5 ], cse_ubo_render[ 6 ], cse_ubo_render[ 7 ] )
+
+// cse-ubo object 5 - -
+uniform vec4 cse_ubo_object[ 5 ];
+#define nodeUniform0 cse_ubo_object[ 0 ].xyz
+#define nodeUniform1 cse_ubo_object[ 0 ].w
+#define nodeUniform4 mat4( cse_ubo_object[ 1 ], cse_ubo_object[ 2 ], cse_ubo_object[ 3 ], cse_ubo_object[ 4 ] )
+
+
+// varyings
+vec4 v_modelViewProjection;
+vec3 v_positionView;
+vec3 positionLocal;
+vec4 VERTEX_v_modelViewProjection;
+
+
+// attributes
+attribute vec3 position;
+
+
+// vars
+mat4 modelViewMatrix;
+
+// codes
+
+
+void main() {
+
+	// transforms
+	
+
+	// flow
+	// code
+
+	modelViewMatrix = ( cameraViewMatrix * nodeUniform4 );
+	positionLocal = position;
+	v_positionView = ( modelViewMatrix * vec4( positionLocal, 1.0 ) ).xyz;
+	vec4 VERTEX_nodeConst1 = ( cameraProjectionMatrix * vec4( v_positionView, 1.0 ) );
+	VERTEX_v_modelViewProjection = VERTEX_nodeConst1;
+
+	// result
+	gl_Position = VERTEX_v_modelViewProjection;
+
+	gl_PointSize = 1.0;
+
+}
+",
+  },
+  "lambert": {
+    "Fragment": "
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+precision highp int;
+#else
+precision mediump float;
+precision mediump int;
+#endif
+
+
+// structs
+
+#define fragColor gl_FragColor
+
+
+
+// uniforms
+
+// cse-ubo object 9 - -
+uniform vec4 cse_ubo_object[ 9 ];
+#define nodeUniform0 cse_ubo_object[ 0 ].xyz
+#define nodeUniform1 cse_ubo_object[ 0 ].w
+#define nodeUniform2 cse_ubo_object[ 1 ].xyz
+#define nodeUniform3 cse_ubo_object[ 1 ].w
+#define nodeUniform7 mat3( cse_ubo_object[ 2 ].xyz, cse_ubo_object[ 3 ].xyz, cse_ubo_object[ 4 ].xyz )
+#define nodeUniform14 mat4( cse_ubo_object[ 5 ], cse_ubo_object[ 6 ], cse_ubo_object[ 7 ], cse_ubo_object[ 8 ] )
+
+// cse-ubo render 14 - -
+uniform vec4 cse_ubo_render[ 14 ];
+#define nodeUniform4 cse_ubo_render[ 0 ].xyz
+#define nodeUniform5 cse_ubo_render[ 1 ].xyz
+#define cameraViewMatrix mat4( cse_ubo_render[ 2 ], cse_ubo_render[ 3 ], cse_ubo_render[ 4 ], cse_ubo_render[ 5 ] )
+#define nodeUniform9 cse_ubo_render[ 6 ].xyz
+#define nodeUniform10 cse_ubo_render[ 7 ].xyz
+#define nodeUniform11 cse_ubo_render[ 8 ].xyz
+#define nodeUniform12 cse_ubo_render[ 9 ].xyz
+#define cameraProjectionMatrix mat4( cse_ubo_render[ 10 ], cse_ubo_render[ 11 ], cse_ubo_render[ 12 ], cse_ubo_render[ 13 ] )
+
+
+// varyings
+varying vec3 v_normalViewGeometry;
+
+
+// vars
+vec4 DiffuseColor;
+vec3 EmissiveColor;
+vec4 Output;
+vec3 irradiance;
+vec3 normalViewGeometry;
+vec3 NORMAL_normalView;
+vec3 normalView;
+vec3 normalWorld;
+vec3 directDiffuse;
+vec3 indirectDiffuse;
+float ambientOcclusion;
+vec3 totalDiffuse;
+vec3 totalSpecular;
+vec3 directSpecular;
+vec3 indirectSpecular;
+vec3 outgoingLight;
+
+// codes
+
+
+void main() {
+
+	// flow
+	// code
+
+	DiffuseColor = vec4( nodeUniform0, 1.0 );
+	DiffuseColor.w = ( DiffuseColor.w * nodeUniform1 );
+	DiffuseColor.w = 1.0;
+	EmissiveColor = ( nodeUniform2 * vec3( nodeUniform3 ) );
+	irradiance = vec3( 0.0, 0.0, 0.0 );
+	normalViewGeometry = normalize( v_normalViewGeometry );
+	NORMAL_normalView = normalViewGeometry;
+	normalView = NORMAL_normalView;
+	normalWorld = normalize( ( vec4( normalView, 0.0 ) * cameraViewMatrix ).xyz );
+	irradiance = ( irradiance + mix( nodeUniform4, nodeUniform5, ( ( dot( normalWorld, normalize( nodeUniform9 ) ) * 0.5 ) + 0.5 ) ) );
+	directDiffuse = vec3( 0.0, 0.0, 0.0 );
+	directDiffuse = ( directDiffuse + ( ( vec3( clamp( dot( normalView, normalize( ( cameraViewMatrix * vec4( ( nodeUniform10 - nodeUniform11 ), 0.0 ) ).xyz ) ), 0.0, 1.0 ) ) * nodeUniform12 ) * ( DiffuseColor.xyz * vec3( 0.3183098861837907 ) ) ) );
+	indirectDiffuse = vec3( 0.0, 0.0, 0.0 );
+	indirectDiffuse = ( vec4( indirectDiffuse, 1.0 ) + ( vec4( irradiance, 1.0 ) * ( DiffuseColor * vec4( 0.3183098861837907 ) ) ) ).xyz;
+	ambientOcclusion = 1.0;
+	indirectDiffuse = ( indirectDiffuse * vec3( ambientOcclusion ) );
+	totalDiffuse = ( directDiffuse + indirectDiffuse );
+	directSpecular = vec3( 0.0, 0.0, 0.0 );
+	indirectSpecular = vec3( 0.0, 0.0, 0.0 );
+	totalSpecular = ( directSpecular + indirectSpecular );
+	outgoingLight = ( totalDiffuse + totalSpecular );
+	vec4 nodeConst0 = max( vec4( ( outgoingLight + EmissiveColor ), DiffuseColor.w ), 0.0 );
+	Output = nodeConst0;
+
+	// result
+	fragColor = nodeConst0;
+
+}
+",
+    "Vertex": "
+// Three.js r187dev - Node System
+
+
+// extensions
+
+
+// precision
+
+precision highp float;
+precision highp int;
+
+
+// structs
+
+
+
+
+
+// uniforms
+
+// cse-ubo render 14 - -
+uniform vec4 cse_ubo_render[ 14 ];
+#define nodeUniform4 cse_ubo_render[ 0 ].xyz
+#define nodeUniform5 cse_ubo_render[ 1 ].xyz
+#define cameraViewMatrix mat4( cse_ubo_render[ 2 ], cse_ubo_render[ 3 ], cse_ubo_render[ 4 ], cse_ubo_render[ 5 ] )
+#define nodeUniform9 cse_ubo_render[ 6 ].xyz
+#define nodeUniform10 cse_ubo_render[ 7 ].xyz
+#define nodeUniform11 cse_ubo_render[ 8 ].xyz
+#define nodeUniform12 cse_ubo_render[ 9 ].xyz
+#define cameraProjectionMatrix mat4( cse_ubo_render[ 10 ], cse_ubo_render[ 11 ], cse_ubo_render[ 12 ], cse_ubo_render[ 13 ] )
+
+// cse-ubo object 9 - -
+uniform vec4 cse_ubo_object[ 9 ];
+#define nodeUniform0 cse_ubo_object[ 0 ].xyz
+#define nodeUniform1 cse_ubo_object[ 0 ].w
+#define nodeUniform2 cse_ubo_object[ 1 ].xyz
+#define nodeUniform3 cse_ubo_object[ 1 ].w
+#define nodeUniform7 mat3( cse_ubo_object[ 2 ].xyz, cse_ubo_object[ 3 ].xyz, cse_ubo_object[ 4 ].xyz )
+#define nodeUniform14 mat4( cse_ubo_object[ 5 ], cse_ubo_object[ 6 ], cse_ubo_object[ 7 ], cse_ubo_object[ 8 ] )
+
+
+// varyings
+vec4 v_modelViewProjection;
+vec3 v_positionView;
+vec3 positionLocal;
+vec4 VERTEX_v_modelViewProjection;
+varying vec3 v_normalViewGeometry;
+
+
+// attributes
+attribute vec3 normal;
+attribute vec3 position;
+
+
+// vars
+vec3 normalLocal;
+mat4 modelViewMatrix;
+
+// codes
+
+
+void main() {
+
+	// transforms
+	
+
+	// flow
+	// code
+
+	normalLocal = normal;
+	v_normalViewGeometry = normalize( ( cameraViewMatrix * vec4( ( nodeUniform7 * normalLocal ), 0.0 ) ).xyz );
+	modelViewMatrix = ( cameraViewMatrix * nodeUniform14 );
+	positionLocal = position;
+	v_positionView = ( modelViewMatrix * vec4( positionLocal, 1.0 ) ).xyz;
+	vec4 VERTEX_nodeConst1 = ( cameraProjectionMatrix * vec4( v_positionView, 1.0 ) );
+	VERTEX_v_modelViewProjection = VERTEX_nodeConst1;
+
+	// result
+	gl_Position = VERTEX_v_modelViewProjection;
+
+	gl_PointSize = 1.0;
+
+}
+",
+  },
+}
+`;

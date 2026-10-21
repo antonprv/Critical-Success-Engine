@@ -9,3 +9,6 @@ export * from "./Backend";
 export * from "./CsRenderer";
 export * from "./CsScene";
 export * from "./Shaders";
+export * from "./WebGL1/Gl2On1";
+export * from "./WebGL1/Glsl1NodeBuilder";
+export * from "./WebGL1/WebGL1Renderer";

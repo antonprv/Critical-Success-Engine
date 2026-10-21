@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** The GPU API CSRender draws with. */
-export type CsBackend = "WebGPU" | "WebGL2";
+export type CsBackend = "WebGPU" | "WebGL2" | "WebGL1";
 
 /** What is asked for: the most advanced there is, or one of them. */
-export type BackendChoice = "auto" | "webgpu" | "webgl2";
+export type BackendChoice = "auto" | "webgpu" | "webgl2" | "webgl1";
 
 /** The part of `navigator.gpu` the choice needs. */
 export interface GpuLike {
@@ -14,14 +14,17 @@ export interface GpuLike {
 
 /** What the page's `?renderer=csr&gpu=...` says (anything else: auto). */
 export function BackendChoiceOf( value: string | null ): BackendChoice {
-	return value === "webgpu" || value === "webgl2" ? value : "auto";
+	return value === "webgpu" || value === "webgl2" || value === "webgl1"
+		? value
+		: "auto";
 }
 
 /**
  * The backend to draw with: always the most advanced one the browser has -
  * WebGPU when it gives an adapter, else WebGL2 (a game portal's browser may be
  * an old Chromium without WebGPU). Asking for WebGPU where there is none falls
- * back too.
+ * back too. (Where WebGL2 is missing as well, the renderer finds it out from
+ * the canvas and takes WebGL1.)
  */
 export async function ChooseBackend(
 	wanted: BackendChoice,
@@ -29,6 +32,9 @@ export async function ChooseBackend(
 		| { gpu?: GpuLike; }
 		| undefined )?.gpu,
 ): Promise<CsBackend> {
+	if ( wanted === "webgl1" ) {
+		return "WebGL1";
+	}
 	if ( wanted === "webgl2" || !gpu ) {
 		return "WebGL2";
 	}

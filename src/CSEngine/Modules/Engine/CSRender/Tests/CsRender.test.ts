@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { Color, Mesh, MeshLambertMaterial, SRGBColorSpace } from "three/webgpu";
+import { Color, HalfFloatType, Mesh, MeshLambertMaterial, SRGBColorSpace, UnsignedByteType } from "three/webgpu";
 import {
 	BackendChoiceOf,
 	ChooseBackend,
@@ -23,8 +23,9 @@ describe( "the backend", () => {
 		expect( await ChooseBackend( "webgpu", { requestAdapter: async () => Promise.reject( new Error( "lost" ) ) } ) ).toBe( "WebGL2" );
 		// Node: no navigator.gpu
 		expect( await ChooseBackend( "auto" ) ).toBe( "WebGL2" );
-		expect( [ BackendChoiceOf( "webgpu" ), BackendChoiceOf( "webgl2" ), BackendChoiceOf( "x" ), BackendChoiceOf( null ) ] )
-			.toEqual( [ "webgpu", "webgl2", "auto", "auto" ] );
+		expect( await ChooseBackend( "webgl1", adapter ) ).toBe( "WebGL1" );
+		expect( [ BackendChoiceOf( "webgpu" ), BackendChoiceOf( "webgl2" ), BackendChoiceOf( "webgl1" ), BackendChoiceOf( "x" ), BackendChoiceOf( null ) ] )
+			.toEqual( [ "webgpu", "webgl2", "webgl1", "auto", "auto" ] );
 	} );
 } );
 
@@ -42,7 +43,9 @@ function FakeThree( backend: RendererLike["backend"] ) {
 	};
 	const made: Record<string, unknown>[] = [];
 
-	return { three, made, Make: ( parameters: Record<string, unknown> ) => ( made.push( parameters ), three ) };
+	const backends: string[] = [];
+
+	return { three, made, backends, Make: ( parameters: Record<string, unknown>, kind: string ) => ( made.push( parameters ), backends.push( kind ), three ) };
 }
 
 /** A WebGL2 context's fences: signalled when the test says. */
@@ -112,6 +115,37 @@ describe( "the renderer", () => {
 		bare.Render( new CsScene() );
 		expect( bare.GpuBusy( 1 ) ).toBe( false );
 		bare.Dispose();
+	} );
+
+	it( "without WebGPU, takes the canvas's WebGL2 context; without WebGL2, WebGL1", async () => {
+		const gl2 = { webgl2: true };
+		const gl1 = {
+			getExtension: ( name: string ) => ( { name } ),
+			getSupportedExtensions: () => [],
+		};
+		const Canvas = ( contexts: Record<string, unknown> ) => ( {
+			getContext: vi.fn( ( version: string ) => contexts[version] ?? null ),
+		} ) as unknown as OffscreenCanvas;
+		const two = FakeThree( {} );
+		const webgl2 = Canvas( { webgl2: gl2 } );
+
+		expect( ( await CsRenderer.Create( webgl2, { Make: two.Make } ) ).Backend ).toBe( "WebGL2" );
+		expect( two.made[0] ).toMatchObject( { context: gl2, forceWebGL: true } );
+		expect( webgl2.getContext ).toHaveBeenCalledWith( "webgl2", { antialias: false, alpha: true, depth: true, stencil: false } );
+		const one = FakeThree( {} );
+		const renderer = await CsRenderer.Create( Canvas( { webgl: gl1 } ), { Antialias: true, Make: one.Make } );
+
+		expect( [ renderer.Backend, one.backends[0] ] ).toEqual( [ "WebGL1", "WebGL1" ] );
+		expect( one.made[0] ).toMatchObject( { antialias: false, forceWebGL: true, outputBufferType: HalfFloatType } );
+		expect( ( one.made[0]!["context"] as { Gl1: unknown; } ).Gl1 ).toBe( gl1 );
+		// bare WebGL 1.0: an 8-bit target
+		const bare = FakeThree( {} );
+
+		await CsRenderer.Create( Canvas( { webgl: gl1 } ), { Backend: "webgl1", Gl1Hide: "all", Make: bare.Make } );
+		expect( bare.made[0] ).toMatchObject( { outputBufferType: UnsignedByteType } );
+		await expect( CsRenderer.Create( Canvas( {} ), { Make: bare.Make } ) ).rejects.toThrow( /no WebGL/ );
+		// three.js's renderer on WebGL1 by default (it can't start on a stand-in)
+		await expect( CsRenderer.Create( Canvas( { webgl: gl1 } ), { Backend: "webgl1" } ) ).rejects.toThrow();
 	} );
 
 	it( "is three.js's WebGPURenderer by default (which can't start in Node: no GPU)", async () => {

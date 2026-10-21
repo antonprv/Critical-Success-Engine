@@ -78,6 +78,7 @@ export class CsrWorkerScene implements WorkerScene {
 		const renderer = await CsRenderer.Create( message.canvas, {
 			Backend: BackendChoiceOf( message.gpu ?? null ),
 			Antialias: message.antialias === "msaa",
+			Gl1Hide: message.gl1Bare ? "all" : [],
 			...options,
 		} );
 		const scene = new CsrWorkerScene( renderer, message.canvas );

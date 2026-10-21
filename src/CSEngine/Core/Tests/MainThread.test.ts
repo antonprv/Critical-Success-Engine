@@ -1338,10 +1338,10 @@ describe( "GameWorkers and Orchestrator", () => {
 		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const init = ( workers: { RenderWorker: Worker; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
 
-		expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "babylon", gpu: null } );
-		history.replaceState( null, "", "/?renderer=csr&gpu=webgl2" );
+		expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "babylon", gpu: null, gl1Bare: false } );
+		history.replaceState( null, "", "/?renderer=csr&gpu=webgl2&gl1ext=none" );
 		try {
-			expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "csr", gpu: "webgl2" } );
+			expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "csr", gpu: "webgl2", gl1Bare: true } );
 		} finally {
 			history.replaceState( null, "", "/" );
 		}

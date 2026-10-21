@@ -3,15 +3,18 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 // CSRender's demo page: a few of the engine's primitives on the backend the
-// page asks for (?gpu=webgpu|webgl2|webgl1; else the best there is). Its
+// page asks for (?gpu=webgpu|webgl2|webgl1; else the best there is; on
+// WebGL1, ?gl1ext=none leaves bare WebGL 1.0, no extensions). Its
 // title says what drew once a frame is on the screen.
 import { BackendChoiceOf, CsRenderer, CsScene } from "../Source/Index";
 
 const canvas = document.getElementById( "view" ) as HTMLCanvasElement;
-const gpu = BackendChoiceOf( new URLSearchParams( location.search ).get( "gpu" ) );
+const query = new URLSearchParams( location.search );
+const gpu = BackendChoiceOf( query.get( "gpu" ) );
+const bare = query.get( "gl1ext" ) === "none";
 
 async function Start(): Promise<void> {
-	const renderer = await CsRenderer.Create( canvas, { Backend: gpu } );
+	const renderer = await CsRenderer.Create( canvas, { Backend: gpu, Gl1Hide: bare ? "all" : [] } );
 	const scene: CsScene = new CsScene( { Compile: ( mesh ): Promise<void> => renderer.Compile( mesh, scene ) } );
 
 	renderer.Resize( canvas.clientWidth, canvas.clientHeight, devicePixelRatio );

@@ -6,3 +6,6 @@ THIRD_PARTY.md. Notices the licences ask to keep:
 
 three.js - src/CSEngine/Modules/Engine/CSRender/Vendor/three
   Copyright (c) 2010-2026 three.js authors. MIT License (Vendor/three/LICENSE).
+
+Babylon.js - the WebGL1 context of CSRender (src/CSEngine/Modules/Engine/CSRender/Source/WebGL1/Gl2On1.ts)
+  Copyright (c) Babylon.js contributors. Apache License 2.0. Ideas and parts of thinEngine.pure.ts, rewritten.
