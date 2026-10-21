@@ -199,6 +199,19 @@ describe( "GameLogicWorker", () => {
 		expect( ( instances[0]!.ports as { sdf: unknown; } ).sdf ).toBe( sdfPort );
 	} );
 
+	it( "gives the runtime no audio port in a build without the Audio module", async () => {
+		const instances = MockRuntime();
+		await import( "../Source/Workers/GameLogicWorker" );
+		fakeSelf.Send( {
+			type: GameLogicMsg.Init,
+			renderPort: new FakePort(),
+			physicsPort: new FakePort(),
+			uiPort: new FakePort(),
+		} );
+		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+		expect( instances[0]!.ports ).not.toHaveProperty( "audio" );
+	} );
+
 	it( "starts in the scene the page asks for (?scene=); none: the first", async () => {
 		const instances = MockRuntime();
 		await import( "../Source/Workers/GameLogicWorker" );

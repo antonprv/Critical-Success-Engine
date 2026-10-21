@@ -35,7 +35,8 @@ export type MainToGameLogicMessage =
 		startScene?: string | null;
 		renderPort: MessagePort;
 		physicsPort: MessagePort;
-		audioPort: MessagePort;
+		/** The audio worker, if the build has the Audio module. */
+		audioPort?: MessagePort;
 		uiPort: MessagePort;
 		/** The SDF worker (SdfClient's messages), if there is one. */
 		sdfPort?: MessagePort;

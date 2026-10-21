@@ -111,7 +111,9 @@ self.addEventListener(
 					{
 						render: message.renderPort,
 						physics: message.physicsPort,
-						audio: message.audioPort,
+						...message.audioPort
+							? { audio: message.audioPort }
+							: {},
 						ui: message.uiPort,
 						...message.sdfPort ? { sdf: message.sdfPort } : {},
 					},

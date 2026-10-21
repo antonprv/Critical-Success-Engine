@@ -1218,7 +1218,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			const render = init( workers.RenderWorker ),
 				physics = init( workers.PhysicsWorker ),
 				logic = init( workers.GameLogicWorker ),
-				audio = init( workers.AudioWorker ),
+				audio = init( workers.AudioWorker! ),
 				ui = init( workers.UiWorker ),
 				sdf = init( workers.SdfWorker! );
 			expect( render.message )
@@ -1308,7 +1308,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( logicInit["startScene"] ).toBeNull();
 
 			// (a fresh module instance: compare by name)
-			expect( workers.AudioPlayer.constructor.name )
+			expect( workers.AudioPlayer!.constructor.name )
 				.toBe( "AudioPlayer" );
 			workers.Dispose();
 			expect( FakeWorker.created.every( ( w ) => w.terminated ) )
@@ -1332,6 +1332,24 @@ describe( "GameWorkers and Orchestrator", () => {
 		expect( init( workers.PhysicsWorker ).transfer ).toHaveLength( 1 );
 		workers.Dispose();
 		vi.doUnmock( "virtual:cse/part/SdfWorker" );
+	} );
+
+	it( "start no audio worker in a build without the Audio module: no player, and a click unlocks nothing", async () => {
+		vi.doMock( "virtual:cse/part/AudioPage", () => ( { Part: null } ) );
+		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const { DomInputBridge } = await import( "../Source/Workers/OrchestratorUtils/DomInputBridge" );
+		const canvas = Canvas();
+		const workers = new GameWorkers( canvas, false );
+		const logic = ( workers.GameLogicWorker as unknown as FakeWorker ).sent[0]!;
+
+		expect( [ workers.AudioWorker, workers.AudioPlayer ] ).toEqual( [ null, null ] );
+		expect( FakeWorker.created.map( ( w ) => w.url.pathname.split( "/" ).pop() ) ).not.toContain( "AudioWorker.ts" );
+		expect( logic.message ).not.toHaveProperty( "audioPort" );
+		expect( logic.transfer ).toHaveLength( 4 );
+		new DomInputBridge( workers, canvas );
+		expect( () => window.dispatchEvent( new Event( "pointerdown" ) ) ).not.toThrow();
+		workers.Dispose();
+		vi.doUnmock( "virtual:cse/part/AudioPage" );
 	} );
 
 	it(

@@ -61,6 +61,12 @@ export const EngineParts: readonly {
 		Module: "Sdf",
 		Entry: "Modules/Sdf/GameLogicPart.ts",
 	},
+	{ Id: "AudioPage", Module: "Audio", Entry: "Modules/Audio/PagePart.ts" },
+	{
+		Id: "AudioGameLogic",
+		Module: "Audio",
+		Entry: "Modules/Audio/GameLogicPart.ts",
+	},
 ];
 
 export interface ResolvedProject {

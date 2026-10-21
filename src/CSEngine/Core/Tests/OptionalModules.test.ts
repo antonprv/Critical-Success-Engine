@@ -12,6 +12,33 @@ afterEach( () => {
 	vi.resetModules();
 } );
 
+describe( "the game logic without the Audio module", () => {
+	it( "has no sounds: a script's sound says the module is missing", async () => {
+		vi.doMock( "virtual:cse/part/AudioGameLogic", () => ( { Part: null } ) );
+		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
+		const runtime = new Runtime(
+			Object.fromEntries( [ "render", "physics", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,
+			new Registry(),
+		);
+
+		expect( () => runtime.Context.Audio.PlaySound( "boom" ) )
+			.toThrow( "PlaySound is part of the engine's Audio module" );
+		vi.doUnmock( "virtual:cse/part/AudioGameLogic" );
+	} );
+
+	it( "with the module but no audio worker, the same", async () => {
+		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
+		const runtime = new Runtime(
+			Object.fromEntries( [ "render", "physics", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,
+			new Registry(),
+		);
+
+		expect( () => runtime.Context.Audio.PlaySound( "boom" ) ).toThrow( "Audio module" );
+	} );
+} );
+
 describe( "the game logic without the Sdf module", () => {
 	it( "has no SDF world in a build without the Sdf module: the frame goes on, a script's edit says so", async () => {
 		vi.resetModules();

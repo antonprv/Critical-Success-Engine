@@ -42,7 +42,7 @@ import { WithTimeout } from "../Core/SyncTracker";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
-import { AudioService } from "../Services/AudioService";
+import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
 import {
 	PhysicsService,
@@ -51,6 +51,8 @@ import {
 import { MissingSdf } from "../Services/MissingSdf";
 import type { SdfService } from "../Services/SdfService";
 import { Part as SdfGameLogicPart } from "virtual:cse/part/SdfGameLogic";
+import { Part as AudioGameLogicPart } from "virtual:cse/part/AudioGameLogic";
+import { MissingModule } from "../Modules/MissingModule";
 import { EmptyFrame, RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
 
@@ -60,7 +62,8 @@ export type ScriptsLoader = () => Promise<ScriptBackend>;
 export interface GameLogicPorts {
 	render: MessagePort;
 	physics: MessagePort;
-	audio: MessagePort;
+	/** The audio worker (a build with the Audio module). */
+	audio?: MessagePort;
 	ui: MessagePort;
 	/** The SDF worker; none: scenes have no SDF world. */
 	sdf?: MessagePort;
@@ -187,7 +190,9 @@ export class GameLogicRuntime {
 			Settings: new SettingsService( this._channels, storage ),
 			Storage: storage,
 			Data: data,
-			Audio: new AudioService( ports.audio ),
+			Audio: AudioGameLogicPart && ports.audio
+				? new AudioGameLogicPart.Service( ports.audio )
+				: MissingModule<AudioService>( "Audio", {} ),
 			Scenes: this._scenes,
 			Time: this._time,
 			Stream: new DataStream( {

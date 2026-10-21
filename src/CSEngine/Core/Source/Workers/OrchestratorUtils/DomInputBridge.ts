@@ -163,7 +163,7 @@ export class DomInputBridge {
 	 */
 	private WireAudioUnlock(): void {
 		const unlockOnce = () => {
-			this._workers.AudioPlayer.Resume();
+			this._workers.AudioPlayer?.Resume();
 			window.removeEventListener( "pointerdown", unlockOnce );
 			window.removeEventListener( "keydown", unlockOnce );
 		};

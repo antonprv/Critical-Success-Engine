@@ -1,8 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
-import { AudioPlayer } from "../../Audio/AudioPlayer";
+import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
 import type { MainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
 import type { MainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
@@ -47,7 +48,8 @@ export class GameWorkers {
 
 	public readonly GameLogicWorker: Worker;
 
-	public readonly AudioWorker: Worker;
+	/** The sounds; null in a build without the Audio module. */
+	public readonly AudioWorker: Worker | null;
 
 	/**
 	 * Same constraint audio hits (no DOM in workers): this one owns UI *state
@@ -65,7 +67,7 @@ export class GameWorkers {
 	 * Owns the real AudioContext that AudioWorker's resolved sounds actually
 	 * play through.
 	 */
-	public readonly AudioPlayer: AudioPlayer;
+	public readonly AudioPlayer: AudioPlayer | null;
 
 	public constructor( canvas: HTMLCanvasElement, devMode: boolean ) {
 		// `new URL(..., import.meta.url)` is understood natively by Vite as
@@ -82,16 +84,15 @@ export class GameWorkers {
 			new URL( "../GameLogicWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		this.AudioWorker = new Worker(
-			new URL( "../AudioWorker.ts", import.meta.url ),
-			{ type: "module" },
-		);
+		const audio = AudioPagePart?.Spawn() ?? null;
+
+		this.AudioWorker = audio?.Worker ?? null;
 		this.UiWorker = new Worker(
 			new URL( "../UiWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
 		this.SdfWorker = SdfWorkerPart?.Spawn() ?? null;
-		this.AudioPlayer = new AudioPlayer( this.AudioWorker );
+		this.AudioPlayer = audio?.Player ?? null;
 
 		this.WireWorkers( canvas, devMode );
 	}
@@ -104,7 +105,7 @@ export class GameWorkers {
 	private WireWorkers( canvas: HTMLCanvasElement, devMode: boolean ): void {
 		const render = new MessageChannel();
 		const physics = new MessageChannel();
-		const audio = new MessageChannel();
+		const audio = this.AudioWorker ? new MessageChannel() : null;
 		const ui = new MessageChannel();
 		// no SDF worker: nobody gets an SDF port
 		const sdf = this.SdfWorker ? new MessageChannel() : null;
@@ -116,11 +117,13 @@ export class GameWorkers {
 		this.InitGameLogic(
 			render.port1,
 			physics.port1,
-			audio.port1,
+			audio?.port1,
 			ui.port1,
 			sdf?.port1,
 		);
-		this.InitAudio( audio.port2 );
+		if ( this.AudioWorker ) {
+			this.InitAudio( this.AudioWorker, audio!.port2 );
+		}
 		this.InitUi( ui.port2 );
 		if ( this.SdfWorker ) {
 			this.InitSdf(
@@ -186,7 +189,7 @@ export class GameWorkers {
 	private InitGameLogic(
 		renderPort: MessagePort,
 		physicsPort: MessagePort,
-		audioPort: MessagePort,
+		audioPort: MessagePort | undefined,
 		uiPort: MessagePort,
 		sdfPort: MessagePort | undefined,
 	): void {
@@ -196,7 +199,7 @@ export class GameWorkers {
 			type: GameLogicMsg.Init,
 			renderPort,
 			physicsPort,
-			audioPort,
+			...audioPort ? { audioPort } : {},
 			uiPort,
 			...sdfPort ? { sdfPort } : {},
 			baseUrl,
@@ -208,19 +211,19 @@ export class GameWorkers {
 			[
 				renderPort,
 				physicsPort,
-				audioPort,
+				...audioPort ? [ audioPort ] : [],
 				uiPort,
 				...sdfPort ? [ sdfPort ] : [],
 			],
 		);
 	}
 
-	private InitAudio( gameLogicPort: MessagePort ): void {
+	private InitAudio( worker: Worker, gameLogicPort: MessagePort ): void {
 		const message: MainToAudioMessage = {
 			type: AudioMsg.Init,
 			gameLogicPort,
 		};
-		this.AudioWorker.postMessage( message, [gameLogicPort] );
+		worker.postMessage( message, [gameLogicPort] );
 	}
 
 	private InitUi( gameLogicPort: MessagePort ): void {
@@ -252,7 +255,7 @@ export class GameWorkers {
 		this.RenderWorker.terminate();
 		this.PhysicsWorker.terminate();
 		this.GameLogicWorker.terminate();
-		this.AudioWorker.terminate();
+		this.AudioWorker?.terminate();
 		this.UiWorker.terminate();
 		this.SdfWorker?.terminate();
 	}
