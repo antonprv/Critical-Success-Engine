@@ -16,7 +16,7 @@ async function Launch(...extra: string[]): Promise<ElectronApplication> {
 	app = await electron.launch({
 		// Chromium refuses its sandbox to root (a container): only then is it switched off.
 		args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), Main, ...extra],
-		env: { ...process.env, CSE_PROJECTS_REGISTRY: join(sandbox, "Projects.json"), HOME: sandbox },
+		env: { ...process.env, CSE_PROJECTS_REGISTRY: join(sandbox, "Projects.json"), HOME: sandbox, CSE_HOME: sandbox },
 	});
 	return app;
 }

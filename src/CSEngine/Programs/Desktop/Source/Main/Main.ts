@@ -42,6 +42,8 @@ export function StartDesktop(): void {
 	const service = new ProjectsService({
 		Registry: RegistryPath(),
 		TemplatesDirectory: process.env["CSE_TEMPLATES_DIR"] ?? join(Binaries, "../../Templates"),
+		// where "CSE Projects" goes (the user's home; the end-to-end tests give a sandbox: HOME alone isn't Windows' home)
+		...(process.env["CSE_HOME"] ? { Home: process.env["CSE_HOME"] } : {}),
 	});
 	let browser: BrowserWindow | null = null;
 	// Running and building projects: the Core (the engine's Vite project) builds whichever .cseproject it is told to.

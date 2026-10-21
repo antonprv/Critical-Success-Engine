@@ -180,6 +180,16 @@ describe("the main process", () => {
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: null });
 		const templates = await fake.handlers.get(ProjectChannels.Templates)!(null) as { value: { Name: string; }[]; };
 		expect(templates.value.map((t) => t.Name)).toContain("Blank");
+		// CSE_HOME: where new projects go by default
+		vi.stubEnv("CSE_HOME", sandbox);
+		const homed = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => homed.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		homed.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(await homed.handlers.get(ProjectChannels.DefaultLocation)!(null)).toEqual({ ok: true, value: join(sandbox, "CSE Projects") });
+		vi.stubEnv("CSE_HOME", "");
 		const empty = FakeElectron({ canceled: false, filePaths: [] }); // "chosen" with no path: nothing
 		vi.doMock("electron", () => empty.electron);
 		vi.resetModules();
