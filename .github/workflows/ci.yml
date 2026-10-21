@@ -156,6 +156,12 @@ jobs:
           E2E_REAL_PHYSICS: "1"
         run: pnpm test:e2e
 
+      # The engine cut into modules: a project with the core alone, with each optional module, with all of them; a build
+      # has none of the files and code of a module it hasn't (Perf/Modules.mjs, perf/modules.json: what each weighs).
+      - name: "Engine modules: only what a project has is in its build"
+        working-directory: src/CSEngine/Core
+        run: pnpm check:modules
+
       # Every template is a project of its own: the engine must build each one (Games Sample above builds them together).
       - name: Build every template as a standalone project
         working-directory: src/CSEngine/Core

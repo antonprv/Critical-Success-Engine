@@ -19,6 +19,7 @@ import {
 	EngineParts,
 	PartSource,
 	PartVirtualPrefix,
+	ProjectHasModule,
 	ProjectModuleSource,
 	ProjectPlugin,
 	ProjectVirtualId,
@@ -398,6 +399,30 @@ describe( "a build's rules", () => {
 
 		expect( EnabledPlugins( project, installed ).map( ( p ) => p.Name ) ).toEqual( [ "Stats", "Quasar", "UI" ] );
 		expect( EnabledModules( [ "A" ], [ Node( "A", [ "B" ] ), Node( "B", [], [ "A", "C" ] ) ] ) ).toEqual( [ "A", "B", "C" ] );
+	} );
+
+	it( "tell the plugins that copy a module's files whether the project has it (asked once)", async () => {
+		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
+		const rules = Write( join( directory, "Source", "Starfall.Build.ts" ), "export default { PrivateDependencies: [ \"Physics\" ] };" );
+		const options = { Request: directory, Registry: join( sandbox, "r.json" ), Default: "" };
+		const physics = ProjectHasModule( options, "Physics", "production" );
+
+		expect( await physics() ).toBe( true );
+		Write( rules, "export default {};" );
+		expect( await physics() ).toBe( true );
+		expect( await ProjectHasModule( options, "Physics", "production" )() ).toBe( false );
+		const previous = process.env["CSE_PROJECT"];
+
+		process.env["CSE_PROJECT"] = directory;
+		try {
+			expect( await ProjectHasModule( { Default: "" }, "Engine", "development" )() ).toBe( true );
+		} finally {
+			if ( previous === undefined ) {
+				delete process.env["CSE_PROJECT"];
+			} else {
+				process.env["CSE_PROJECT"] = previous;
+			}
+		}
 	} );
 
 	it( "build C# scripts only with the CSharpScripting module", async () => {

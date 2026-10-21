@@ -45,10 +45,12 @@ import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
-import {
+import type {
+	OverlapEventData,
 	PhysicsService,
-	type OverlapEventData,
 } from "../Services/PhysicsService";
+import { MissingPhysics } from "../Services/MissingPhysics";
+import { Part as PhysicsPart } from "virtual:cse/part/PhysicsGameLogic";
 import { MissingSdf } from "../Services/MissingSdf";
 import type { SdfService } from "../Services/SdfService";
 import { Part as SdfGameLogicPart } from "virtual:cse/part/SdfGameLogic";
@@ -65,7 +67,8 @@ export type ScriptsLoader = () => Promise<ScriptBackend>;
 
 export interface GameLogicPorts {
 	render: MessagePort;
-	physics: MessagePort;
+	/** The physics worker (a build with the Physics module). */
+	physics?: MessagePort;
 	/** The audio worker (a build with the Audio module). */
 	audio?: MessagePort;
 	ui: MessagePort;
@@ -168,7 +171,9 @@ export class GameLogicRuntime {
 			PhysicsStepCount: 0,
 			RenderStep: 0,
 		};
-		this._physics = new PhysicsService( ports.physics );
+		this._physics = PhysicsPart && ports.physics
+			? new PhysicsPart.Service( ports.physics )
+			: MissingPhysics();
 		this._sdf = SdfGameLogicPart
 			? new SdfGameLogicPart.Service( ports.sdf ?? null )
 			: MissingSdf();
@@ -252,9 +257,11 @@ export class GameLogicRuntime {
 		this._ports.render.onmessage = (
 			e: MessageEvent<RenderToGameLogicMessage>,
 		) => this.OnRenderMessage( e.data );
-		this._ports.physics.onmessage = (
-			e: MessageEvent<PhysicsToGameLogicMessage>,
-		) => this._physics.HandleMessage( e.data );
+		if ( this._ports.physics ) {
+			this._ports.physics.onmessage = (
+				e: MessageEvent<PhysicsToGameLogicMessage>,
+			) => this._physics.HandleMessage( e.data );
+		}
 		this._ports.ui.onmessage = (
 			e: MessageEvent<UiToGameLogicMessage>,
 		) => this.OnUiMessage( e.data );

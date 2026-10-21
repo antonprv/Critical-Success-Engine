@@ -152,6 +152,7 @@ export function CopyPhysicsWasm(
 export function PhysicsWasmPlugin(
 	directory: string,
 	noSimdDirectory?: string,
+	enabled: () => boolean | Promise<boolean> = () => true,
 ): Plugin {
 	let config: ResolvedConfig;
 
@@ -173,9 +174,17 @@ export function PhysicsWasmPlugin(
 			}
 		},
 
-		writeBundle() {
+		// a project without the Physics module (its rules files) gets none
+		async writeBundle() {
 			const outputDirectory = resolve( config.root, config.build.outDir );
 
+			if ( !( await enabled() ) ) {
+				config.logger.info(
+					"physics-wasm: the project has no Physics module - "
+						+ "nothing to copy.",
+				);
+				return;
+			}
 			if ( CopyPhysicsWasm( directory, outputDirectory ) ) {
 				config.logger.info(
 					`physics-wasm: copied ${ directory } -> ${

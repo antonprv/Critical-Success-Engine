@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
+import { Part as PhysicsPagePart } from "virtual:cse/part/PhysicsPage";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
@@ -44,7 +45,8 @@ export function Antialias( value: string | null ): Antialiasing {
 export class GameWorkers {
 	public readonly RenderWorker: Worker;
 
-	public readonly PhysicsWorker: Worker;
+	/** The simulation; null in a build without the Physics module. */
+	public readonly PhysicsWorker: Worker | null;
 
 	public readonly GameLogicWorker: Worker;
 
@@ -76,10 +78,7 @@ export class GameWorkers {
 			new URL( "../RenderWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		this.PhysicsWorker = new Worker(
-			new URL( "../PhysicsWorker.ts", import.meta.url ),
-			{ type: "module" },
-		);
+		this.PhysicsWorker = PhysicsPagePart?.Spawn() ?? null;
 		this.GameLogicWorker = new Worker(
 			new URL( "../GameLogicWorker.ts", import.meta.url ),
 			{ type: "module" },
@@ -104,19 +103,26 @@ export class GameWorkers {
 	 */
 	private WireWorkers( canvas: HTMLCanvasElement, devMode: boolean ): void {
 		const render = new MessageChannel();
-		const physics = new MessageChannel();
+		const physics = this.PhysicsWorker ? new MessageChannel() : null;
 		const audio = this.AudioWorker ? new MessageChannel() : null;
 		const ui = new MessageChannel();
 		// no SDF worker: nobody gets an SDF port
 		const sdf = this.SdfWorker ? new MessageChannel() : null;
 		const sdfRender = this.SdfWorker ? new MessageChannel() : null;
+		// (the Sdf module needs Physics: an SDF worker has a physics one)
 		const sdfPhysics = this.SdfWorker ? new MessageChannel() : null;
 
 		this.InitRender( canvas, devMode, render.port2, sdfRender?.port2 );
-		this.InitPhysics( physics.port2, sdfPhysics?.port2 );
+		if ( this.PhysicsWorker ) {
+			this.InitPhysics(
+				this.PhysicsWorker,
+				physics!.port2,
+				sdfPhysics?.port2,
+			);
+		}
 		this.InitGameLogic(
 			render.port1,
-			physics.port1,
+			physics?.port1,
 			audio?.port1,
 			ui.port1,
 			sdf?.port1,
@@ -170,6 +176,7 @@ export class GameWorkers {
 	}
 
 	private InitPhysics(
+		worker: Worker,
 		gameLogicPort: MessagePort,
 		sdfPort: MessagePort | undefined,
 	): void {
@@ -180,7 +187,7 @@ export class GameWorkers {
 			settings: { gravity: [...DefaultGravity] },
 			fixedTimestepMs: PhysicsFixedTimestepMs,
 		};
-		this.PhysicsWorker.postMessage(
+		worker.postMessage(
 			message,
 			[gameLogicPort, ...sdfPort ? [ sdfPort ] : []],
 		);
@@ -188,7 +195,7 @@ export class GameWorkers {
 
 	private InitGameLogic(
 		renderPort: MessagePort,
-		physicsPort: MessagePort,
+		physicsPort: MessagePort | undefined,
 		audioPort: MessagePort | undefined,
 		uiPort: MessagePort,
 		sdfPort: MessagePort | undefined,
@@ -198,7 +205,7 @@ export class GameWorkers {
 		const message: MainToGameLogicMessage = {
 			type: GameLogicMsg.Init,
 			renderPort,
-			physicsPort,
+			...physicsPort ? { physicsPort } : {},
 			...audioPort ? { audioPort } : {},
 			uiPort,
 			...sdfPort ? { sdfPort } : {},
@@ -210,7 +217,7 @@ export class GameWorkers {
 			message,
 			[
 				renderPort,
-				physicsPort,
+				...physicsPort ? [ physicsPort ] : [],
 				...audioPort ? [ audioPort ] : [],
 				uiPort,
 				...sdfPort ? [ sdfPort ] : [],
@@ -253,7 +260,7 @@ export class GameWorkers {
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
 	public Dispose(): void {
 		this.RenderWorker.terminate();
-		this.PhysicsWorker.terminate();
+		this.PhysicsWorker?.terminate();
 		this.GameLogicWorker.terminate();
 		this.AudioWorker?.terminate();
 		this.UiWorker.terminate();

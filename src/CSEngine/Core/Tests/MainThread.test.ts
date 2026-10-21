@@ -1216,7 +1216,7 @@ describe( "GameWorkers and Orchestrator", () => {
 				( worker as unknown as FakeWorker ).sent[0]!
 			);
 			const render = init( workers.RenderWorker ),
-				physics = init( workers.PhysicsWorker ),
+				physics = init( workers.PhysicsWorker! ),
 				logic = init( workers.GameLogicWorker ),
 				audio = init( workers.AudioWorker! ),
 				ui = init( workers.UiWorker ),
@@ -1324,13 +1324,29 @@ describe( "GameWorkers and Orchestrator", () => {
 
 		expect( workers.SdfWorker ).toBeNull();
 		expect( FakeWorker.created.map( ( w ) => w.url.pathname.split( "/" ).pop() ) ).not.toContain( "SdfWorker.ts" );
-		for ( const worker of [ workers.RenderWorker, workers.PhysicsWorker, workers.GameLogicWorker ] ) {
+		for ( const worker of [ workers.RenderWorker, workers.PhysicsWorker!, workers.GameLogicWorker ] ) {
 			expect( init( worker ).message ).not.toHaveProperty( "sdfPort" );
 		}
 		expect( init( workers.GameLogicWorker ).transfer ).toHaveLength( 4 );
 		expect( init( workers.RenderWorker ).transfer ).toHaveLength( 2 );
-		expect( init( workers.PhysicsWorker ).transfer ).toHaveLength( 1 );
+		expect( init( workers.PhysicsWorker! ).transfer ).toHaveLength( 1 );
 		workers.Dispose();
+		vi.doUnmock( "virtual:cse/part/SdfWorker" );
+	} );
+
+	it( "start no physics worker in a build without the Physics module", async () => {
+		vi.doMock( "virtual:cse/part/PhysicsPage", () => ( { Part: null } ) );
+		vi.doMock( "virtual:cse/part/SdfWorker", () => ( { Part: null } ) );
+		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const workers = new GameWorkers( Canvas(), false );
+		const logic = ( workers.GameLogicWorker as unknown as FakeWorker ).sent[0]!;
+
+		expect( workers.PhysicsWorker ).toBeNull();
+		expect( FakeWorker.created.map( ( w ) => w.url.pathname.split( "/" ).pop() ) ).not.toContain( "PhysicsWorker.ts" );
+		expect( logic.message ).not.toHaveProperty( "physicsPort" );
+		expect( logic.transfer ).toHaveLength( 3 );
+		workers.Dispose();
+		vi.doUnmock( "virtual:cse/part/PhysicsPage" );
 		vi.doUnmock( "virtual:cse/part/SdfWorker" );
 	} );
 

@@ -112,7 +112,9 @@ self.addEventListener(
 				runtime = new GameLogicRuntime(
 					{
 						render: message.renderPort,
-						physics: message.physicsPort,
+						...message.physicsPort
+							? { physics: message.physicsPort }
+							: {},
 						...message.audioPort
 							? { audio: message.audioPort }
 							: {},

@@ -81,6 +81,7 @@ done
 # the builds: the engine, every game template on its own, the modules with pages
 if [ $quick -eq 0 ]; then
 	step "Core: build" "$engine/Core" pnpm build
+	step "engine modules: only what a project has is in its build" "$engine/Core" pnpm check:modules
 	for template in "$root"/src/Templates/*/; do
 		if [ -f "$template/Template.json" ] && ! grep -q '"Kind": "Program"' "$template/Template.json"; then
 			step "template $(basename "$template"): build" "$engine/Core" env CSE_PROJECT="$template" pnpm build

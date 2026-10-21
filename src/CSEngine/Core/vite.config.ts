@@ -11,7 +11,7 @@ import {
 	ResolvePhysicsWasmNoSimdDirectory,
 } from "./BuildTools/PhysicsWasmPlugin.ts";
 import {
-	CSharpProjectIn, ProjectPlugin, ResolveProject,
+	CSharpProjectIn, ProjectHasModule, ProjectPlugin, ResolveProject,
 } from "./BuildTools/ProjectPlugin.ts";
 import { RegistryPath } from "./BuildTools/Projects.ts";
 import { ContractsPlugin } from "./BuildTools/ContractsPlugin.ts";
@@ -143,9 +143,11 @@ export default defineConfig( ( { mode } ) => {
 			// Auto-imports only the Quasar components the templates actually
 			// use (q-btn, q-card, ...).
 			quasar(),
+			// (only for a project with the Physics module)
 			PhysicsWasmPlugin(
 				PhysicsWasmFrameworkDirectory,
 				ResolvePhysicsWasmNoSimdDirectory( RootDirectory ),
+				ProjectHasModule( ProjectOptions, "Physics", mode ),
 			),
 			LogServerPlugin(),
 			// The project being built: CSE_PROJECT (a .cseproject, a folder or

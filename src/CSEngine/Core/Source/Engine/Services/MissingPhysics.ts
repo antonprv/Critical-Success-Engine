@@ -1,0 +1,31 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { Task } from "@cse/task";
+import { DefaultGravity } from "../../Workers/Common/EngineConstants";
+import { Vec3 } from "../Math/Vec3";
+import { MissingModule } from "../Modules/MissingModule";
+import type { PhysicsService } from "./PhysicsService";
+
+/**
+ * `this.Engine.Physics` in a build without the Physics module: ready at
+ * once, a scene's reset and a frame's flush do nothing (and, as without a
+ * physics worker, there are no fixed physics steps); a body, a character or
+ * a query - a component's or a script's - says the module is missing.
+ */
+export function MissingPhysics(): PhysicsService {
+	return MissingModule<PhysicsService>( "Physics", {
+		Gravity: new Vec3( ...DefaultGravity ),
+		Ready: true,
+		Failed: false,
+		FailureMessage: "",
+		FixedDelta: 1 / 60,
+		OnStep: null,
+		OnReady: null,
+		Flush: () => undefined,
+		ResetWorld: async () => undefined,
+		Sync: () => Task.CompletedTask,
+		GetKind: () => undefined,
+		HandleMessage: () => undefined,
+	} );
+}

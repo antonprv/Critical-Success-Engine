@@ -4,6 +4,7 @@
 
 import { EventEmitter } from "node:events";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -368,12 +369,12 @@ describe( "PhysicsWasmPlugin build hook", () => {
 		};
 	};
 
-	it( "copies into the build output and says so", () => {
+	it( "copies into the build output and says so", async () => {
 		const directory = MakeFramework();
 		const plugin = PhysicsWasmPlugin( directory );
 		const { config, info } = Config( sandbox, "dist" );
 		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
-		( plugin.writeBundle as () => void )();
+		await ( plugin.writeBundle as () => Promise<void> )();
 
 		expect(
 			readFileSync(
@@ -394,21 +395,21 @@ describe( "PhysicsWasmPlugin build hook", () => {
 			.toContain( "no build for browsers without WebAssembly SIMD" );
 	} );
 
-	it( "says so when the fallback build's folder is missing", () => {
+	it( "says so when the fallback build's folder is missing", async () => {
 		const plugin = PhysicsWasmPlugin( MakeFramework(), join( sandbox, "nowhere" ) );
 		const { config, info } = Config( sandbox, "dist" );
 		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
-		( plugin.writeBundle as () => void )();
+		await ( plugin.writeBundle as () => Promise<void> )();
 		expect( String( info.mock.calls[1]![0] ) )
 			.toContain( "no build for browsers without WebAssembly SIMD" );
 	} );
 
-	it( "copies the build for browsers without SIMD too", () => {
+	it( "copies the build for browsers without SIMD too", async () => {
 		const directory = MakeFramework();
 		const plugin = PhysicsWasmPlugin( directory, directory );
 		const { config, info } = Config( sandbox, "dist" );
 		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
-		( plugin.writeBundle as () => void )();
+		await ( plugin.writeBundle as () => Promise<void> )();
 		expect( readFileSync( join( sandbox, "dist", "physics-wasm-nosimd", "_framework", "dotnet.js" ), "utf8" ) )
 			.toContain( "dotnet" );
 		expect( String( info.mock.calls[1]![0] ) ).toContain( "physics-wasm-nosimd: copied" );
@@ -417,17 +418,26 @@ describe( "PhysicsWasmPlugin build hook", () => {
 	it(
 		"reports (as info, not a warning) that the site will run without "
 			+ "physics when there is no build",
-		() => {
+		async () => {
 			const plugin = PhysicsWasmPlugin( join( sandbox, "nowhere" ) );
 			const { config, info } = Config( sandbox, "dist" );
 			( plugin.configResolved as ( c: ResolvedConfig ) => void )(
 				config,
 			);
-			( plugin.writeBundle as () => void )();
+			await ( plugin.writeBundle as () => Promise<void> )();
 			expect( String( info.mock.calls[0]![0] ) )
 				.toContain( "no physics build" );
 		},
 	);
+
+	it( "copies nothing for a project without the Physics module", async () => {
+		const plugin = PhysicsWasmPlugin( MakeFramework(), undefined, async () => false );
+		const { config, info } = Config( sandbox, "dist" );
+		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
+		await ( plugin.writeBundle as () => Promise<void> )();
+		expect( existsSync( join( sandbox, "dist", "physics-wasm" ) ) ).toBe( false );
+		expect( String( info.mock.calls[0]![0] ) ).toContain( "the project has no Physics module" );
+	} );
 
 	it( "is named for the build log", () => {
 		expect( PhysicsWasmPlugin( sandbox ).name ).toBe( "physics-wasm" );

@@ -2,14 +2,48 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakePort } from "./Harness";
 
 // The engine without one of its optional modules (ModuleRules.ts): each part
 // of a module comes from virtual:cse/part/<Id>, null in a build without it.
 
-afterEach( () => {
+beforeEach( () => {
 	vi.resetModules();
+} );
+
+describe( "the game logic without the Physics module", () => {
+	it( "boots a scene without a simulation: ready at once, no worker to wait for; a body says the module is missing", async () => {
+		vi.doMock( "virtual:cse/part/PhysicsGameLogic", () => ( { Part: null } ) );
+		const { Harness } = await import( "./Harness" );
+		const { SceneRegistry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
+		const harness = new Harness(
+			new SceneRegistry().Register( { id: "empty", name: "Empty", description: "", entities: [] } ),
+		);
+
+		await harness.BootToScene();
+		const physics = harness.runtime.Context.Physics;
+
+		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBe( "empty" );
+		expect( [ physics.Ready, physics.Failed, physics.GetKind( 1 ) ] ).toEqual( [ true, false, undefined ] );
+		physics.HandleMessage( {} as never );
+		await physics.Sync();
+		harness.runtime.SetFixedDelta( 1 / 30 );
+		expect( physics.FixedDelta ).toBe( 1 / 30 );
+		expect( () => physics.RemoveBody( 1 ) ).toThrow( "RemoveBody is part of the engine's Physics module" );
+		vi.doUnmock( "virtual:cse/part/PhysicsGameLogic" );
+	} );
+
+	it( "with the module but no physics worker, the same", async () => {
+		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
+		const runtime = new Runtime(
+			Object.fromEntries( [ "render", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,
+			new Registry(),
+		);
+
+		expect( runtime.Context.Physics.Ready ).toBe( true );
+	} );
 } );
 
 describe( "the game logic without the Audio module", () => {
@@ -49,7 +83,7 @@ describe( "the game logic without the CSharpScripting module", () => {
 		const exceptions = vi.spyOn( Logger, "LogException" ).mockImplementation( () => undefined );
 		const load = vi.fn();
 		const harness = new Harness(
-			new SceneRegistry().Register( { id: "empty", title: "Empty", build: () => ( { entities: [] } ) } as never ),
+			new SceneRegistry().Register( { id: "empty", name: "Empty", description: "", entities: [] } ),
 			undefined, undefined, undefined, undefined,
 			load,
 		);

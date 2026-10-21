@@ -54,6 +54,16 @@ export const PartVirtualPrefix = "virtual:cse/part/";
 export const EngineParts: readonly {
 	Id: string; Module: string; Entry: string;
 }[] = [
+	{
+		Id: "PhysicsPage",
+		Module: "Physics",
+		Entry: "Modules/Physics/PagePart.ts",
+	},
+	{
+		Id: "PhysicsGameLogic",
+		Module: "Physics",
+		Entry: "Modules/Physics/GameLogicPart.ts",
+	},
 	{ Id: "SdfWorker", Module: "Sdf", Entry: "Modules/Sdf/WorkerPart.ts" },
 	{ Id: "SdfRender", Module: "Sdf", Entry: "Modules/Sdf/RenderPart.ts" },
 	{
@@ -636,6 +646,36 @@ export function ProjectModuleSource(
 		"}",
 		"",
 	].join( "\n" );
+}
+
+/**
+ * Whether the project a build is for has an engine module (for the plugins
+ * that copy a module's files: the physics WASM...): asked once, when first
+ * needed.
+ */
+export function ProjectHasModule(
+	options: ProjectPluginOptions,
+	module: string,
+	mode: string,
+): () => Promise<boolean> {
+	let answer: Promise<boolean> | null = null;
+
+	return () => answer ??= ( async () => {
+		const project = ResolveProject(
+			options.Request ?? process.env["CSE_PROJECT"],
+			{
+				Registry: options.Registry ?? RegistryPath(),
+				Default: options.Default,
+			},
+		);
+		const rules = await ProjectRules(
+			project,
+			options.PluginsDirectories ?? [],
+			RulesTargetOf( mode ),
+		);
+
+		return rules.EnabledEngine.includes( module );
+	} )();
 }
 
 export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {

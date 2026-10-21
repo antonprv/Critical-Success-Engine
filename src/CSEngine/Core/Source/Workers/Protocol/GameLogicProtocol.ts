@@ -34,7 +34,8 @@ export type MainToGameLogicMessage =
 		/** The scene to start in (the page's `?scene=`); null: the first. */
 		startScene?: string | null;
 		renderPort: MessagePort;
-		physicsPort: MessagePort;
+		/** The physics worker, if the build has the Physics module. */
+		physicsPort?: MessagePort;
 		/** The audio worker, if the build has the Audio module. */
 		audioPort?: MessagePort;
 		uiPort: MessagePort;

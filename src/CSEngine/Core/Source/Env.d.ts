@@ -12,6 +12,16 @@ declare const __DEV__: boolean;
 // The optional engine modules' parts, one per thread (BuildTools/
 // ProjectPlugin.ts, EngineParts): the part in a build with the module, null
 // without it.
+declare module "virtual:cse/part/PhysicsPage" {
+	export const Part:
+		| typeof import( "./Modules/Physics/PagePart" ).Part
+		| null;
+}
+declare module "virtual:cse/part/PhysicsGameLogic" {
+	export const Part:
+		| typeof import( "./Modules/Physics/GameLogicPart" ).Part
+		| null;
+}
 declare module "virtual:cse/part/SdfWorker" {
 	export const Part: typeof import( "./Modules/Sdf/WorkerPart" ).Part | null;
 }
