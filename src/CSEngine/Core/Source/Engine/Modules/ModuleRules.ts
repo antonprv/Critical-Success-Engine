@@ -64,11 +64,52 @@ export const RulesFileName = ( module: string ): string => (
 	`${ module }.Build.ts`
 );
 
+/** The engine's core module: every game has it (ECS, time, scenes, DI...). */
+export const CoreModuleName = "Engine";
+
 /**
- * What the dependency "Engine" stands for: every module of the engine (one
- * for now; the engine is cut into modules next).
+ * The engine's modules: the core, then what a project may leave out. The
+ * dependency "Engine" (of a project's or a plugin's module) stands for all of
+ * them; an engine module's own rules name them one by one.
  */
-export const EngineModuleNames: readonly string[] = [ "Engine" ];
+export const EngineModuleNames: readonly string[] = [
+	CoreModuleName,
+	"Physics",
+	"Sdf",
+	"CSharpScripting",
+	"Audio",
+];
+
+/**
+ * The modules a build has: those asked for and what they need, on and on
+ * (public and private dependencies alike: both are loaded).
+ */
+export function EnabledModules(
+	roots: readonly string[],
+	nodes: readonly RulesNode[],
+): string[] {
+	const byName = new Map( nodes.map( ( node ) => [ node.Name, node ] ) );
+	const out: string[] = [];
+	const Add = ( name: string ): void => {
+		if ( out.includes( name ) ) {
+			return;
+		}
+		out.push( name );
+		const node = byName.get( name );
+
+		for ( const next of [
+			...node?.Rules.Public ?? [],
+			...node?.Rules.Private ?? [],
+		] ) {
+			Add( next );
+		}
+	};
+
+	for ( const name of roots ) {
+		Add( name );
+	}
+	return out;
+}
 
 const Names = ( value: unknown, what: string, file: string ): string[] => {
 	if ( value === undefined ) {

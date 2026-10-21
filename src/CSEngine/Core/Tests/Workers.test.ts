@@ -324,7 +324,10 @@ describe( "GameLogicWorker", () => {
 			// stays on the page).
 			expect( ModuleManager.Get().QueryModules()
 				.map( ( m ) => [m.Name, m.IsLoaded] ) ).toEqual( [
-				["Engine", true], ["BlankSample", true],
+				// the engine's modules (Games Sample has all of them)
+				["Engine", true], ["Physics", true], ["Sdf", true],
+				["CSharpScripting", true], ["Audio", true],
+				["BlankSample", true],
 				["FirstPersonSample", true], ["CoinHuntSample", true],
 				["ThirdPersonSample", true], ["TopDownSample", true],
 				["UIHost", false], ["UIGame", true],

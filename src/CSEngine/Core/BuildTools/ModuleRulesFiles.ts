@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -54,7 +55,8 @@ export const RulesFileOf = ( name: string, entry: string ): string => join(
  * A module's rules: from its rules file (`rulesFile`, else <name>.Build.ts
  * next to its entry), else (a project from before rules files) the
  * dependencies its descriptor lists, as public ones. "Engine" is put as the
- * engine's modules.
+ * engine's modules (`expand`; not in the engine's own rules, where it is the
+ * core).
  */
 export async function ReadModuleRules(
 	name: string,
@@ -62,6 +64,7 @@ export async function ReadModuleRules(
 	legacy: readonly string[],
 	target: ModuleRulesTarget,
 	rulesFile?: string,
+	expand = true,
 ): Promise<ModuleRulesOf> {
 	const file = rulesFile ?? RulesFileOf( name, entry );
 
@@ -73,11 +76,13 @@ export async function ReadModuleRules(
 	if ( !existsSync( file ) ) {
 		return { Public: ExpandEngine( legacy ), Private: [], File: null };
 	}
-	// the file's time in the URL: an edit is read again by a running server
-	// (whole milliseconds: Vite would take "1792556626195.2192" for an
-	// extension)
-	const time = Math.round( statSync( file ).mtimeMs );
-	const url = `${ pathToFileURL( file ).href }?t=${ time }`;
+	// what the file says in the URL: an edit is read again (Node keeps a
+	// module per URL), however soon after the last read
+	const content = createHash( "sha1" )
+		.update( readFileSync( file ) )
+		.digest( "hex" )
+		.slice( 0, 16 );
+	const url = `${ pathToFileURL( file ).href }?v=${ content }`;
 	let exported: unknown;
 
 	try {
@@ -91,9 +96,13 @@ export async function ReadModuleRules(
 	}
 	const rules = ApplyRules( exported, target, file );
 
+	const Names = ( names: string[] ): string[] => (
+		expand ? ExpandEngine( names ) : names
+	);
+
 	return {
-		Public: ExpandEngine( rules.Public ),
-		Private: ExpandEngine( rules.Private ),
+		Public: Names( rules.Public ),
+		Private: Names( rules.Private ),
 		File: file,
 	};
 }

@@ -20,7 +20,11 @@ import {
 	type ProjectModule,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import {
-	CheckModuleGraph, EngineModuleNames, type ModuleRulesTarget,
+	CheckModuleGraph,
+	CoreModuleName,
+	EnabledModules,
+	EngineModuleNames,
+	type ModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 import {
 	ReadModuleRules, RulesTargetOf, type ModuleRulesOf,
@@ -300,18 +304,65 @@ function InputManifestsOf( directory: string, project: CseProject ): Record<
 	);
 }
 
-/** The engine's modules: their names and entries (Source/Project.ts). */
+const CoreSources = resolve(
+	dirname( fileURLToPath( import.meta.url ) ),
+	"../Source",
+);
+
+/**
+ * The engine's modules: their names and entries (Source/Project.ts); each
+ * one's rules file is next to its entry.
+ */
 export const EngineModuleEntries: readonly {
 	Name: string; Entry: string;
-}[] = [
-	{
-		Name: "Engine",
-		Entry: resolve(
-			dirname( fileURLToPath( import.meta.url ) ),
-			"../Source/Engine/EngineModule.ts",
-		),
-	},
-];
+}[] = EngineModuleNames.map( ( name ) => ( {
+	Name: name,
+	Entry: name === CoreModuleName
+		? join( CoreSources, "Engine", "EngineModule.ts" )
+		: join( CoreSources, "Modules", name, `${ name }Module.ts` ),
+} ) );
+
+/**
+ * The plugins a project has on: those on by default it doesn't switch off,
+ * those it switches on, and what they need (as PluginManager.Mount does at
+ * startup); ones that aren't installed are left to it to report.
+ */
+export function EnabledPlugins(
+	project: CseProject,
+	installed: readonly CsePlugin[],
+): CsePlugin[] {
+	const wanted = new Map<string, boolean>();
+
+	for ( const plugin of installed ) {
+		if ( plugin.EnabledByDefault ) {
+			wanted.set( plugin.Name, true );
+		}
+	}
+	for ( const reference of project.Plugins ) {
+		wanted.set( reference.Name, reference.Enabled );
+	}
+	const out: CsePlugin[] = [];
+	const Enable = ( name: string ): void => {
+		const plugin = installed.find( ( p ) => p.Name === name );
+
+		if ( !plugin || out.includes( plugin ) ) {
+			return;
+		}
+		out.push( plugin );
+		for ( const reference of plugin.Plugins ) {
+			if ( reference.Enabled ) {
+				Enable( reference.Name );
+			}
+		}
+	};
+
+	for ( const [ name, enabled ] of wanted ) {
+		if ( enabled ) {
+			Enable( name );
+		}
+	}
+	return out;
+}
 
 /**
  * The rules of every module a build has: the engine's, the project's, the
@@ -322,6 +373,11 @@ export interface ProjectRulesOf {
 	Project: Map<string, ModuleRulesOf>;
 	/** By "Plugin/Module". */
 	Plugins: Map<string, ModuleRulesOf>;
+	/**
+	 * The engine's modules this build has: the core, and what the project's
+	 * and its enabled plugins' modules need.
+	 */
+	EnabledEngine: string[];
 }
 
 /**
@@ -339,11 +395,20 @@ export async function ProjectRules(
 		Engine: new Map(),
 		Project: new Map(),
 		Plugins: new Map(),
+		EnabledEngine: [],
 	};
 	const nodes: { Name: string; Rules: ModuleRulesOf; }[] = [];
+	const roots: string[] = [];
 
 	for ( const { Name, Entry } of engine ) {
-		const read = await ReadModuleRules( Name, Entry, [], target );
+		const read = await ReadModuleRules(
+			Name,
+			Entry,
+			[],
+			target,
+			undefined,
+			false,
+		);
 
 		rules.Engine.set( Name, read );
 		nodes.push( { Name, Rules: read } );
@@ -361,10 +426,15 @@ export async function ProjectRules(
 
 		rules.Project.set( module.Name, read );
 		nodes.push( { Name: module.Name, Rules: read } );
+		roots.push( module.Name );
 	}
-	for ( const { Folder, Plugin } of InstalledPluginsIn(
-		pluginsDirectories,
-	) ) {
+	const installed = InstalledPluginsIn( pluginsDirectories );
+	const enabled = EnabledPlugins(
+		Project,
+		installed.map( ( { Plugin } ) => Plugin ),
+	);
+
+	for ( const { Folder, Plugin } of installed ) {
 		for ( const module of Plugin.Modules ) {
 			const read = await ReadModuleRules(
 				module.Name,
@@ -378,6 +448,9 @@ export async function ProjectRules(
 
 			rules.Plugins.set( PluginKey( Plugin.Name, module.Name ), read );
 			nodes.push( { Name: module.Name, Rules: read } );
+			if ( enabled.includes( Plugin ) ) {
+				roots.push( module.Name );
+			}
 		}
 	}
 	const errors = CheckModuleGraph( nodes );
@@ -387,7 +460,28 @@ export async function ProjectRules(
 			`The modules' rules are wrong:\n${ errors.join( "\n" ) }`,
 		);
 	}
+	const reached = EnabledModules( [ CoreModuleName, ...roots ], nodes );
+
+	rules.EnabledEngine = EngineModuleNames.filter(
+		( name ) => reached.includes( name ),
+	);
 	return rules;
+}
+
+/**
+ * The engine modules' loaders, in source form: only the ones the build has,
+ * so the others' code is not even named (and not bundled).
+ */
+function EngineLoadersSource( enabled: readonly string[] ): string {
+	const loaders = EngineModuleEntries
+		.filter( ( { Name } ) => enabled.includes( Name ) )
+		.map( ( { Name, Entry } ) => (
+			`  ${ JSON.stringify( Name ) }: () => import(${
+				JSON.stringify( Entry ) })`
+		) );
+
+	return "export const EngineModuleLoaders = "
+		+ `{\n${ loaders.join( ",\n" ) }\n};`;
 }
 
 /** The engine modules' dependencies, as Source/Project.ts takes them. */
@@ -474,6 +568,9 @@ export function ProjectModuleSource(
 		PluginsSource( pluginsDirectories, thread, rules ),
 		"export const EngineModuleRules "
 			+ `= ${ Json( EngineRulesOf( rules ) ) };`,
+		"export const EnabledEngineModules "
+			+ `= ${ Json( rules?.EnabledEngine ?? EngineModuleNames ) };`,
+		EngineLoadersSource( rules?.EnabledEngine ?? EngineModuleNames ),
 		`const UiDocuments = {\n${ loaders.join( ",\n" ) }\n};`,
 		"export function LoadUiDocument(path) {",
 		"  const load = UiDocuments[path];",
@@ -508,6 +605,12 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 	// ModuleManager checks the thread before Load: no filtering needed.
 	let serving = false;
 	let target: ModuleRulesTarget = RulesTargetOf( "production" );
+	const directories = options.PluginsDirectories ?? [];
+	/** The rules, read once per build (the flags and the virtual module). */
+	let read: Promise<ProjectRulesOf> | null = null;
+	const Rules = (): Promise<ProjectRulesOf> => (
+		read ??= ProjectRules( project, directories, target )
+	);
 
 	return {
 		name: "cse-project",
@@ -539,13 +642,11 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 			if ( id !== `\0${ ProjectVirtualId }` ) {
 				return undefined;
 			}
-			const directories = options.PluginsDirectories ?? [];
-
 			return ProjectModuleSource(
 				project,
 				directories,
 				serving ? undefined : options.Thread,
-				await ProjectRules( project, directories, target ),
+				await Rules(),
 			);
 		},
 		// Data assets are copied next to the game as they are (not into the

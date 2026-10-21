@@ -3,6 +3,8 @@
 
 import {
 	CSharpScripts,
+	EnabledEngineModules,
+	EngineModuleLoaders,
 	EngineModuleRules,
 	InstalledPlugins as Discovered,
 	Project,
@@ -39,17 +41,28 @@ const EngineDependencies = ( name: string ): Pick<
 	};
 };
 
-/** The engine's modules, registered in every thread before the project's. */
-export const EngineModules: ModuleDescriptor[] = [
-	{
-		Name: "Engine",
-		Type: ModuleType.Runtime,
-		LoadingPhase: LoadingPhase.EarliestPossible,
-		Thread: ModuleThread.Any,
-		...EngineDependencies( "Engine" ),
-		Load: () => import( "./Engine/EngineModule" ),
-	},
-];
+/** An engine module's descriptor: in every thread, first of all. */
+const EngineModule = (
+	name: string,
+	load: ModuleDescriptor["Load"],
+): ModuleDescriptor => ( {
+	Name: name,
+	Type: ModuleType.Runtime,
+	LoadingPhase: LoadingPhase.EarliestPossible,
+	Thread: ModuleThread.Any,
+	...EngineDependencies( name ),
+	Load: load,
+} );
+
+/**
+ * The engine's modules this build has (the project's rules files say which:
+ * BuildTools/ProjectPlugin.ts), registered in every thread before the
+ * project's. A module the build hasn't is not here, nor its code: the build
+ * gives no loader for it.
+ */
+export const EngineModules: ModuleDescriptor[] = EnabledEngineModules.map(
+	( name ) => EngineModule( name, EngineModuleLoaders[name]! ),
+);
 
 /**
  * The project being built (CSE_PROJECT; see BuildTools/ProjectPlugin.ts): its

@@ -8,6 +8,7 @@
 // bundle.
 declare const __DEV__: boolean;
 
+
 // The project the engine is built for (BuildTools/ProjectPlugin.ts).
 declare module "virtual:cse/project" {
 	import type { ModuleDescriptor } from "./Engine/Modules/ModuleManager";
@@ -48,4 +49,14 @@ declare module "virtual:cse/project" {
 		PublicDependencies: string[];
 		PrivateDependencies: string[];
 	}>;
+	/** The engine's modules this build has (the core first). */
+	export const EnabledEngineModules: string[];
+	/**
+	 * The loaders of those modules, only those: a module the build hasn't
+	 * is not named, so none of its code is bundled.
+	 */
+	export const EngineModuleLoaders: Record<
+		string,
+		ModuleDescriptor["Load"]
+	>;
 }
