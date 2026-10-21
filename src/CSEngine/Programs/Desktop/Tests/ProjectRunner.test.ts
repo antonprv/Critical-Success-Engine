@@ -250,12 +250,15 @@ describe( "ProjectRunner: building", () => {
 		expect( existsSync( join( desktop.Directory, "electron-main.cjs" ) ) ).toBe( true );
 		// On Windows the Desktop build is packaged into Binaries/Windows/<configuration>/<Name>.exe.
 		expect( desktop.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Windows", "Dev", "Moon.exe" ) );
-		expect( packaged ).toHaveBeenCalledWith( { App: desktop.Directory, Output: join( sandbox, "Moon", "Binaries", "Windows", "Dev" ), Name: "Moon", Id: "com.criticalsuccess.moon" } );
+		expect( packaged ).toHaveBeenCalledWith( { App: desktop.Directory, Output: join( sandbox, "Moon", "Binaries", "Windows", "Dev" ), Name: "Moon", Id: "com.criticalsuccess.moon", Platform: "win32" } );
 		expect( web.Executable ).toBeUndefined();
-		// Elsewhere only the shell (Linux and macOS packages come later).
+		// On Linux into Binaries/Linux/<configuration>; on macOS only the shell (not packaged for now).
 		const linux = await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: Builder().Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Desktop", "Prod" );
-		expect( linux.Executable ).toBeUndefined();
-		expect( packaged ).toHaveBeenCalledTimes( 1 );
+		expect( packaged ).toHaveBeenLastCalledWith( expect.objectContaining( { Output: join( sandbox, "Moon", "Binaries", "Linux", "Prod" ), Platform: "linux" } ) );
+		expect( linux.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Linux", "Prod", "Moon.exe" ) );
+		const mac = await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: Builder().Spawn, Package: packaged, Platform: "darwin" } ).Build( file, "Desktop", "Prod" );
+		expect( mac.Executable ).toBeUndefined();
+		expect( packaged ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( "a failed build reports the end of its output; pnpm that won't start, or a build without a page, are errors too", async () => {

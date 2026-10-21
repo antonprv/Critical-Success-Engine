@@ -1,10 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-// `pnpm smoke:exe` (Windows, S6-07, S6-14): packages a Desktop build and a program made from the Program template into
-// .exe files (Tests/PackageSmoke.test.ts), then runs each
-// as a player would - Windows' own PATH (no Node, no browser, no pnpm), an empty app profile - with --cse-smoke: the
-// shell quits with 0 once its page has loaded and run for a few seconds, 1 if it didn't load. Prints the exe's size.
+// `pnpm smoke:exe` (Windows and Linux, S6-07, S6-14): packages a Desktop build and a program made from the Program
+// template into executables (Tests/PackageSmoke.test.ts: .exe files on Windows, AppImages on Linux), then runs each
+// as a player would - the system's own PATH (no Node, no browser, no pnpm), an empty app profile - with --cse-smoke: the
+// shell quits with 0 once its page has loaded and run for a few seconds, 1 if it didn't load. Prints the executable's
+// size. On Linux it needs a display: the desktop's, or a virtual one (`xvfb-run -a pnpm smoke:exe`).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +34,7 @@ try {
 /** Runs one packaged program as a player would and checks its log said it started. */
 function Smoke(exe, profile) {
 
-	// Windows' own variables stay (Chromium needs them; it also hangs on a USERPROFILE that isn't there).
+	// The system's own variables stay (Chromium needs them; on Windows it also hangs on a USERPROFILE that isn't there).
 	const temp = join(profile, "Temp");
 	mkdirSync(temp, { recursive: true });
 	const env = {};
@@ -41,8 +42,16 @@ function Smoke(exe, profile) {
 		if (/^(NODE|NPM|PNPM|ELECTRON|VITEST|VITE|PATH$)/i.test(name)) continue;
 		env[name] = value;
 	}
-	const windows = process.env.SystemRoot ?? "C:\\Windows";
-	Object.assign(env, { PATH: `${windows}\\System32;${windows}`, APPDATA: profile, LOCALAPPDATA: profile, TEMP: temp, TMP: temp });
+	if (process.platform === "win32") {
+		const windows = process.env.SystemRoot ?? "C:\\Windows";
+		Object.assign(env, { PATH: `${windows}\\System32;${windows}`, APPDATA: profile, LOCALAPPDATA: profile, TEMP: temp, TMP: temp });
+	} else {
+		// A fresh home; the AppImage unpacks itself instead of mounting (no FUSE in a container or on a minimal system).
+		Object.assign(env, {
+			PATH: "/usr/local/bin:/usr/bin:/bin", HOME: profile, XDG_CONFIG_HOME: join(profile, ".config"), XDG_DATA_HOME: join(profile, ".local", "share"),
+			XDG_CACHE_HOME: join(profile, ".cache"), TMPDIR: temp, APPIMAGE_EXTRACT_AND_RUN: "1",
+		});
+	}
 
 	const started = Date.now();
 	// Electron finds its data folder through Windows, not %APPDATA%: told where it is instead.

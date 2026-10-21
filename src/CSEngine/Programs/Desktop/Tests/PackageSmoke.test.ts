@@ -10,19 +10,22 @@ import { ProjectRunner, WriteElectronShell } from "../Source/Main/ProjectRunner"
 // The packaging half of the smoke test (S6-07): a built site with the engine's Electron shell, packaged with
 // electron-builder into CSE_PACKAGE_SMOKE_OUT. Scripts/SmokeExe.mjs (`pnpm smoke:exe`, Windows) runs it, then starts the
 // executable on a bare machine itself: Electron started from inside a Vitest worker hangs, from plain Node it doesn't.
+// Windows makes .exe files, Linux AppImages.
 const Output = process.env["CSE_PACKAGE_SMOKE_OUT"];
+const Platform = process.platform === "linux" ? "linux" : "win32";
+const System = Platform === "linux" ? "Linux" : "Windows";
 
-describe.runIf(Output !== undefined && process.platform === "win32")("a Desktop build to package", () => {
-	it("becomes one .exe", { timeout: 600_000 }, async () => {
+describe.runIf(Output !== undefined && (process.platform === "win32" || process.platform === "linux"))("a Desktop build to package", () => {
+	it("becomes one executable", { timeout: 600_000 }, async () => {
 		const site = join(Output!, "Site");
 		WriteElectronShell(site, "Smoke");
 		writeFileSync(join(site, "index.html"), "<!doctype html><title>Smoke</title><p>The game would be here.</p>");
-		const exe = await PackageApp({ App: site, Output: join(Output!, "Binaries", "Windows", "Prod"), Name: "Smoke", Id: "com.criticalsuccess.smoke" });
+		const exe = await PackageApp({ App: site, Output: join(Output!, "Binaries", System, "Prod"), Name: "Smoke", Id: "com.criticalsuccess.smoke", Platform });
 		expect(existsSync(exe)).toBe(true);
 		writeFileSync(join(Output!, "exe.txt"), exe);
 	});
 
-	it("a program made from the Program template becomes one .exe too (built with the tools' runner)", { timeout: 900_000 }, async () => {
+	it("a program made from the Program template becomes one executable too (built with the tools' runner)", { timeout: 900_000 }, async () => {
 		// The template as the Project Manager copies it: its name where it says TemplateProject.
 		const project = join(Output!, "Hello");
 		cpSync(resolve(__dirname, "../../../../Templates/Program"), project, { recursive: true });

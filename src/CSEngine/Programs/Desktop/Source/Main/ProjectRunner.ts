@@ -8,7 +8,7 @@ import { createServer, get, type Server } from "node:http";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { Task, TaskCompletionSource } from "@cse/task";
-import { PackageApp, type PackageOptions } from "./Packager";
+import { PackageApp, type PackageOptions, type PackagePlatform } from "./Packager";
 
 export type BuildConfiguration = "Dev" | "Prod";
 /** Web: the static site. Desktop: the same site plus an Electron shell that opens it in a window (run with `electron .` in the folder). */
@@ -65,8 +65,8 @@ export function IsProgram(file: string): boolean {
 /** The program build's Vite config, from @cse/program's folder (three passes: the page, main, preload). */
 const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
 
-/** Where a Desktop build's Windows executable goes: Binaries/Windows/<Dev|Prod>. */
-export const ExecutableDirectory = (file: string, configuration: BuildConfiguration): string => join(dirname(file), "Binaries", "Windows", configuration);
+/** Where a Desktop build's executable goes: Binaries/<Windows|Linux>/<Dev|Prod>. */
+export const ExecutableDirectory = (file: string, configuration: BuildConfiguration, platform: PackagePlatform = "win32"): string => join(dirname(file), "Binaries", platform === "win32" ? "Windows" : "Linux", configuration);
 const HasBuild = (directory: string): boolean => existsSync(join(directory, "index.html"));
 /** pnpm's command on a platform (Windows runs its .cmd). */
 export const PnpmCommand = (platform: NodeJS.Platform): string => (platform === "win32" ? "pnpm.cmd" : "pnpm");
@@ -205,8 +205,8 @@ export class ProjectRunner {
 
 	/**
 	 * Builds the project into Binaries/<platform>/<configuration> (emptied first). Desktop also writes the Electron shell
-	 * and, on Windows, packages it into Binaries/Windows/<configuration>/<Name>.exe: a double click runs the game with
-	 * nothing else installed.
+	 * and packages it - on Windows into Binaries/Windows/<configuration>/<Name>.exe, on Linux into
+	 * Binaries/Linux/<configuration>/<Name>.AppImage: a double click runs the game with nothing else installed.
 	 */
 	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		const directory = BuildDirectory(file, platform, configuration);
@@ -223,9 +223,10 @@ export class ProjectRunner {
 		if (platform !== "Desktop") return { Directory: directory };
 		const name = basename(file, ".cseproject");
 		if (!program) WriteElectronShell(directory, name);
-		if ((this._options.Platform ?? process.platform) !== "win32") return { Directory: directory };
+		const system = this._options.Platform ?? process.platform;
+		if (system !== "win32" && system !== "linux") return { Directory: directory };
 		const executable = await (this._options.Package ?? PackageApp)({
-			App: directory, Output: ExecutableDirectory(file, configuration), Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`,
+			App: directory, Output: ExecutableDirectory(file, configuration, system), Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`, Platform: system,
 		});
 		return { Directory: directory, Executable: executable };
 	}

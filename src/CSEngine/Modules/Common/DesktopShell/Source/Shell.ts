@@ -4,6 +4,10 @@
 import { execFile } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import {
+	AreLinuxFileTypesRegistered, RegisterLinuxFileTypes, UserDesktop,
+	type LinuxDesktop,
+} from "./LinuxDesktop.ts";
 
 /**
  * What a desktop program's main process (Electron) needs around its windows:
@@ -94,6 +98,8 @@ export interface FileType {
 	Extension: string;
 	/** What Explorer calls it: "CSTables table". */
 	Description: string;
+	/** Its MIME type on Linux ("application/x-cstables" when not given). */
+	MimeType?: string;
 }
 
 export interface FileTypeRegistration {
@@ -101,7 +107,12 @@ export interface FileTypeRegistration {
 	 * The program's id ("CriticalSuccess.TableEditor"): names its file types.
 	 */
 	AppId: string;
-	/** The program to run (process.execPath of the packaged program). */
+	/** What Linux menus call the program (AppId when not given). */
+	Name?: string;
+	/**
+	 * The program to run: process.execPath of the packaged program; on Linux
+	 * ExecutablePath() (an AppImage's own file).
+	 */
 	Executable: string;
 	Types: readonly FileType[];
 }
@@ -146,15 +157,21 @@ export function RegistryCommands(
 
 /**
  * Makes the file types open in the program (a portable program registers
- * itself: the caller asks the user first). Windows only, for the current user;
- * elsewhere it does nothing and says so (false). Explorer is told of the
- * change on its next refresh.
+ * itself: the caller asks the user first), for the current user: in the
+ * registry on Windows (Explorer is told of the change on its next refresh),
+ * in the desktop's files on Linux (LinuxDesktop.ts). Elsewhere it does
+ * nothing and says so (false).
  */
 export async function RegisterFileTypes(
 	registration: FileTypeRegistration,
 	platform: string = process.platform,
 	run: RegistryRunner = Reg,
+	desktop: LinuxDesktop = UserDesktop(),
 ): Promise<boolean> {
+	if ( platform === "linux" ) {
+		await RegisterLinuxFileTypes( registration, desktop );
+		return true;
+	}
 	if ( platform !== "win32" ) {
 		return false;
 	}
@@ -166,14 +183,18 @@ export async function RegisterFileTypes(
 
 /**
  * Whether the file types already open in this program (asked of the
- * registry; false when not on Windows or when any is missing or another
- * program's).
+ * registry on Windows, of the desktop's files on Linux; false elsewhere or
+ * when any is missing or another program's).
  */
 export async function AreFileTypesRegistered(
 	registration: FileTypeRegistration,
 	platform: string = process.platform,
 	query: ( key: string ) => Promise<string | null> = QueryDefault,
+	desktop: LinuxDesktop = UserDesktop(),
 ): Promise<boolean> {
+	if ( platform === "linux" ) {
+		return AreLinuxFileTypesRegistered( registration, desktop );
+	}
 	if ( platform !== "win32" ) {
 		return false;
 	}

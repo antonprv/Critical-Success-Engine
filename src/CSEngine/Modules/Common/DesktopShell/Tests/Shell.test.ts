@@ -161,7 +161,7 @@ describe( "file types", () => {
 		expect( await RegisterFileTypes( registration, "win32", run ) )
 			.toBe( true );
 		expect( run ).toHaveBeenCalledTimes( 4 );
-		expect( await RegisterFileTypes( registration, "linux", run ) )
+		expect( await RegisterFileTypes( registration, "darwin", run ) )
 			.toBe( false );
 		expect( run ).toHaveBeenCalledTimes( 4 );
 	} );

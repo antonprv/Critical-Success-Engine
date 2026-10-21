@@ -3,4 +3,5 @@
 
 // Helpers for the main process of desktop programs (S6-07): the tools, the
 // programs made from the Program template.
+export * from "./LinuxDesktop.ts";
 export * from "./Shell.ts";

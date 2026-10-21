@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BuilderConfig, ElectronVersion, PackageApp, type Builder } from "../Source/Main/Packager";
+import { BuilderConfig, ElectronVersion, MimeTypeOf, PackageApp, PackagePlatformOf, type Builder } from "../Source/Main/Packager";
 
 let sandbox = "";
 let app = "";
@@ -23,7 +23,7 @@ function FakeBuilder( made: ( output: string ) => string[] = ( output ) => [ joi
 	const builder: Builder = async ( options ) => {
 		calls.push( options );
 		const output = ( options.config["directories"] as { output: string; } ).output;
-		mkdirSync( join( output, "win-unpacked" ), { recursive: true } );
+		mkdirSync( join( output, options.linux ? "linux-unpacked" : "win-unpacked" ), { recursive: true } );
 		writeFileSync( join( output, "builder-debug.yml" ), "" );
 		writeFileSync( join( output, "builder-effective-config.yaml" ), "" );
 		const artifacts = made( output );
@@ -37,7 +37,7 @@ describe( "PackageApp: a program as a Windows executable", () => {
 	it( "packages the folder with the tools' Electron, leaving only the executable in the output", async () => {
 		const output = join( sandbox, "Binaries", "Windows", "Prod" );
 		const { builder, calls } = FakeBuilder();
-		const exe = await PackageApp( { App: app, Output: output, Name: "Moon", Id: "com.criticalsuccess.moon" }, builder );
+		const exe = await PackageApp( { App: app, Output: output, Name: "Moon", Id: "com.criticalsuccess.moon", Platform: "win32" }, builder );
 		expect( exe ).toBe( join( output, "Moon.exe" ) );
 		expect( calls[0]!.projectDir ).toBe( app );
 		expect( calls[0]!.win ).toEqual( [ "portable" ] );
@@ -48,10 +48,11 @@ describe( "PackageApp: a program as a Windows executable", () => {
 
 	it( "can make a folder instead, and says when there is nothing to package or no executable came out", async () => {
 		const output = join( sandbox, "Out" );
-		expect( await PackageApp( { App: app, Output: output, Name: "Moon", Id: "x", Target: "dir" }, FakeBuilder().builder ) ).toBe( join( output, "win-unpacked", "Moon.exe" ) );
-		await expect( PackageApp( { App: sandbox, Output: output, Name: "Moon", Id: "x" }, FakeBuilder().builder ) ).rejects.toThrow( /has no package.json/ );
-		await expect( PackageApp( { App: app, Output: output, Name: "Moon", Id: "x" }, FakeBuilder( () => [] ).builder ) ).rejects.toThrow( "made no .exe (it made: nothing)" );
-		await expect( PackageApp( { App: app, Output: output, Name: "Moon", Id: "x" }, FakeBuilder( ( o ) => [ join( o, "a.blockmap" ) ] ).builder ) ).rejects.toThrow( /it made: .*a\.blockmap/ );
+		const windows = { App: app, Output: output, Name: "Moon", Id: "x", Platform: "win32" } as const;
+		expect( await PackageApp( { ...windows, Target: "dir" }, FakeBuilder().builder ) ).toBe( join( output, "win-unpacked", "Moon.exe" ) );
+		await expect( PackageApp( { ...windows, App: sandbox }, FakeBuilder().builder ) ).rejects.toThrow( /has no package.json/ );
+		await expect( PackageApp( windows, FakeBuilder( () => [] ).builder ) ).rejects.toThrow( "made no .exe (it made: nothing)" );
+		await expect( PackageApp( windows, FakeBuilder( ( o ) => [ join( o, "a.blockmap" ) ] ).builder ) ).rejects.toThrow( /it made: .*a\.blockmap/ );
 	} );
 
 	it( "configures electron-builder: the tools' Electron, two locales, a named portable exe, icon and file types when given", () => {
@@ -62,22 +63,50 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		} );
 		expect( plain["fileAssociations"] ).toBeUndefined();
 		expect( plain["win"] ).toEqual( { signAndEditExecutable: true } );
+		expect( plain["linux"] ).toEqual( { executableName: "Moon", category: "Game" } );
+		expect( plain["appImage"] ).toEqual( { artifactName: "${productName}.AppImage" } );
 		const full = BuilderConfig( { App: app, Output: "/out", Name: "Tables", Id: "x", Version: "2.1.0", Icon: "/icon.ico", FileTypes: [ { Extension: "cstables", Name: "CSTables", Description: "CSTables table" } ] } );
 		expect( full["win"] ).toEqual( { icon: "/icon.ico", signAndEditExecutable: true } );
 		expect( full["extraMetadata"] ).toEqual( { version: "2.1.0" } );
-		expect( full["fileAssociations"] ).toEqual( [ { ext: "cstables", name: "CSTables", description: "CSTables table" } ] );
+		expect( full["fileAssociations"] ).toEqual( [ { ext: "cstables", name: "CSTables", description: "CSTables table", mimeType: "application/x-cstables" } ] );
+		// a program that opens files is a tool, its .desktop entry names their MIME types; a .png is Linux's icon
+		expect( full["linux"] ).toEqual( { executableName: "Tables", category: "Utility", mimeTypes: [ "application/x-cstables" ] } );
+		expect( BuilderConfig( { App: app, Output: "/out", Name: "Moon", Id: "x", Icon: "/Moon.PNG" } )["linux"] ).toMatchObject( { icon: "/Moon.PNG" } );
+		expect( MimeTypeOf( { Extension: "Map", Name: "", Description: "", MimeType: "text/x-map" } ) ).toBe( "text/x-map" );
 		expect( ElectronVersion() ).toMatch( /^\d+\.\d+\.\d+/ );
+	} );
+} );
+
+describe( "PackageApp: a program as a Linux executable", () => {
+	it( "is one AppImage, named as the program; or a folder with the executable", async () => {
+		const output = join( sandbox, "Binaries", "Linux", "Prod" );
+		const { builder, calls } = FakeBuilder( ( o ) => [ join( o, "Moon.AppImage" ) ] );
+		const linux = { App: app, Output: output, Name: "Moon", Id: "x", Platform: "linux" } as const;
+		expect( await PackageApp( linux, builder ) ).toBe( join( output, "Moon.AppImage" ) );
+		expect( calls[0]!.linux ).toEqual( [ "AppImage" ] );
+		expect( calls[0]!.win ).toBeUndefined();
+		expect( existsSync( join( output, "linux-unpacked" ) ) ).toBe( false );
+		expect( await PackageApp( { ...linux, Target: "dir" }, builder ) ).toBe( join( output, "linux-unpacked", "Moon" ) );
+		expect( calls[1]!.linux ).toEqual( [ "dir" ] );
+		await expect( PackageApp( linux, FakeBuilder( ( o ) => [ join( o, "Moon.snap" ) ] ).builder ) ).rejects.toThrow( "made no .AppImage" );
+	} );
+
+	it( "packages for this system by default: Windows or Linux, not macOS", () => {
+		expect( [ PackagePlatformOf( "win32" ), PackagePlatformOf( "linux" ) ] ).toEqual( [ "win32", "linux" ] );
+		expect( () => PackagePlatformOf( "darwin" ) ).toThrow( "Windows and Linux only, not darwin" );
 	} );
 } );
 
 describe( "electron-builder", () => {
 	it( "is imported only when packaging, and given the options as they are", async () => {
 		vi.resetModules();
-		const build = vi.fn( async () => [ join( sandbox, "Out", "Moon.exe" ) ] );
+		const build = vi.fn( async () => [ join( sandbox, "Out", "Moon.exe" ), join( sandbox, "Out", "Moon.AppImage" ) ] );
 		vi.doMock( "electron-builder", () => ( { build } ) );
 		const { PackageApp: Package } = await import( "../Source/Main/Packager" );
-		expect( await Package( { App: app, Output: join( sandbox, "Out" ), Name: "Moon", Id: "x" } ) ).toBe( join( sandbox, "Out", "Moon.exe" ) );
-		expect( build ).toHaveBeenCalledWith( expect.objectContaining( { projectDir: app, win: [ "portable" ] } ) );
+		// for the system the tests run on
+		const windows = process.platform === "win32";
+		expect( await Package( { App: app, Output: join( sandbox, "Out" ), Name: "Moon", Id: "x" } ) ).toBe( join( sandbox, "Out", windows ? "Moon.exe" : "Moon.AppImage" ) );
+		expect( build ).toHaveBeenCalledWith( expect.objectContaining( windows ? { projectDir: app, win: [ "portable" ] } : { projectDir: app, linux: [ "AppImage" ] } ) );
 		vi.doUnmock( "electron-builder" );
 	} );
 } );
@@ -101,8 +130,8 @@ describe( "the project runner's packaging by default", () => {
 		} );
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: spawn as never } );
 		const result = await runner.Build( file, "Desktop", "Prod" );
-		expect( result.Executable === "/out/Moon.exe" || process.platform !== "win32" ).toBe( true );
-		expect( packageApp ).toHaveBeenCalledTimes( process.platform === "win32" ? 1 : 0 );
+		expect( result.Executable ).toBe( "/out/Moon.exe" );
+		expect( packageApp ).toHaveBeenCalledTimes( 1 );
 		vi.doUnmock( "../Source/Main/Packager" );
 	} );
 } );

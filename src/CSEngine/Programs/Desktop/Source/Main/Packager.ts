@@ -11,27 +11,37 @@ export interface PackagedFileType {
 	Extension: string;
 	Name: string;
 	Description: string;
+	/** Its MIME type on Linux ("application/x-cstables" when not given). */
+	MimeType?: string;
 }
+
+/** The systems a program is packaged for (macOS is not, for now). */
+export type PackagePlatform = "win32" | "linux";
 
 export interface PackageOptions {
 	/** The program's folder: its package.json (whose "main" is the Electron entry) and everything it loads. */
 	App: string;
-	/** Where the executable goes (a project's Binaries/Windows/<Configuration>). */
+	/** Where the executable goes (a project's Binaries/<Windows|Linux>/<Configuration>). */
 	Output: string;
-	/** The executable's and the window's name ("Moonrise" → Moonrise.exe). */
+	/** The executable's and the window's name ("Moonrise" → Moonrise.exe, Moonrise.AppImage). */
 	Name: string;
 	/** Reverse-domain id (com.criticalsuccess.moonrise): Windows groups the program's windows and settings by it. */
 	Id: string;
 	Version?: string;
-	/** An .ico (Windows); the Electron icon without one. */
+	/** An .ico (Windows) or a .png (Linux); the Electron icon without one. */
 	Icon?: string;
 	FileTypes?: readonly PackagedFileType[];
-	/** portable: one .exe that runs from anywhere; dir: a folder with the .exe and its files. */
+	/**
+	 * portable: one file that runs from anywhere (an .exe on Windows, an AppImage on Linux); dir: a folder with the
+	 * executable and its files.
+	 */
 	Target?: "portable" | "dir";
+	/** The system to package for: this one by default (electron-builder makes an AppImage only on Linux). */
+	Platform?: PackagePlatform;
 }
 
 /** The part of electron-builder's API used (tests replace it). */
-export type Builder = (options: { projectDir: string; win: string[]; config: Record<string, unknown>; }) => Promise<string[]>;
+export type Builder = (options: { projectDir: string; win?: string[]; linux?: string[]; config: Record<string, unknown>; }) => Promise<string[]>;
 
 /** The Electron version the program is packaged with: the one the tools run on. */
 export function ElectronVersion(): string {
@@ -39,8 +49,19 @@ export function ElectronVersion(): string {
 	return (JSON.parse(readFileSync(require.resolve("electron/package.json"), "utf8")) as { version: string; }).version;
 }
 
+/** The system a program is packaged for by default: this one, if it is one of those. */
+export function PackagePlatformOf(platform: NodeJS.Platform): PackagePlatform {
+	if (platform === "win32" || platform === "linux") return platform;
+	throw new Error(`Programs are packaged for Windows and Linux only, not ${platform}`);
+}
+
+/** A file type's MIME type on Linux. */
+export const MimeTypeOf = (type: PackagedFileType): string => type.MimeType ?? `application/x-${type.Extension.toLowerCase()}`;
+
 /** The electron-builder configuration for a program (exported for the tests and the docs). */
 export function BuilderConfig(options: PackageOptions): Record<string, unknown> {
+	const icon = (extension: string): Record<string, string> => (options.Icon?.toLowerCase().endsWith(extension) ? { icon: options.Icon } : {});
+	const types = options.FileTypes ?? [];
 	return {
 		appId: options.Id,
 		productName: options.Name,
@@ -52,9 +73,16 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 		// Chromium's locales but these two go: tens of megabytes less.
 		electronLanguages: ["en-US", "ru"],
 		extraMetadata: { version: options.Version ?? "1.0.0" },
-		win: { ...(options.Icon ? { icon: options.Icon } : {}), signAndEditExecutable: true },
+		win: { ...icon(".ico"), signAndEditExecutable: true },
 		portable: { artifactName: "${productName}.exe" },
-		...(options.FileTypes?.length ? { fileAssociations: options.FileTypes.map((type) => ({ ext: type.Extension, name: type.Name, description: type.Description })) } : {}),
+		// The executable is named as the program (not after package.json's lower-case name); its .desktop entry says
+		// which files it opens.
+		linux: {
+			...icon(".png"), executableName: options.Name, category: types.length > 0 ? "Utility" : "Game",
+			...(types.length > 0 ? { mimeTypes: types.map(MimeTypeOf) } : {}),
+		},
+		appImage: { artifactName: "${productName}.AppImage" },
+		...(types.length > 0 ? { fileAssociations: types.map((type) => ({ ext: type.Extension, name: type.Name, description: type.Description, mimeType: MimeTypeOf(type) })) } : {}),
 	};
 }
 
@@ -64,21 +92,30 @@ async function DefaultBuilder(options: Parameters<Builder>[0]): Promise<string[]
 	return build(options as never);
 }
 
+/** What electron-builder makes on each system: its target for one file, its unpacked folder, the executable's suffix. */
+const Platforms = {
+	win32: { Portable: "portable", Unpacked: "win-unpacked", Suffix: ".exe" },
+	linux: { Portable: "AppImage", Unpacked: "linux-unpacked", Suffix: ".AppImage" },
+} as const;
+
 /**
- * Packages a program into a Windows executable with electron-builder: Electron's runtime inside, so it runs on a
- * machine with no Node, browser or anything else. Returns the executable's path. electron-builder's working folders
- * (win-unpacked, its debug file) are removed, so the output holds only the program.
+ * Packages a program into an executable with electron-builder: Electron's runtime inside, so it runs on a machine with
+ * no Node, browser or anything else - a portable .exe on Windows, an AppImage on Linux. Returns the executable's path.
+ * electron-builder's working folders (win-unpacked, linux-unpacked, its debug files) are removed, so the output holds
+ * only the program.
  */
 export async function PackageApp(options: PackageOptions, builder: Builder = DefaultBuilder): Promise<string> {
 	if (!existsSync(join(options.App, "package.json"))) throw new Error(`${options.App} has no package.json: nothing to package`);
-	const target = options.Target ?? "portable";
-	const artifacts = await builder({ projectDir: resolve(options.App), win: [target], config: BuilderConfig(options) });
-	const unpacked = join(options.Output, "win-unpacked");
-	if (target === "dir") return join(unpacked, `${options.Name}.exe`);
+	const platform = options.Platform ?? PackagePlatformOf(process.platform);
+	const { Portable, Unpacked, Suffix } = Platforms[platform];
+	const target = options.Target === "dir" ? "dir" : Portable;
+	const artifacts = await builder({ projectDir: resolve(options.App), [platform === "win32" ? "win" : "linux"]: [target], config: BuilderConfig(options) });
+	const unpacked = join(options.Output, Unpacked);
+	if (target === "dir") return join(unpacked, platform === "win32" ? `${options.Name}.exe` : options.Name);
 	rmSync(unpacked, { recursive: true, force: true });
 	rmSync(join(options.Output, "builder-debug.yml"), { force: true });
 	rmSync(join(options.Output, "builder-effective-config.yaml"), { force: true });
-	const exe = artifacts.find((artifact) => artifact.toLowerCase().endsWith(".exe"));
-	if (!exe) throw new Error(`electron-builder made no .exe (it made: ${artifacts.join(", ") || "nothing"})`);
-	return exe;
+	const executable = artifacts.find((artifact) => artifact.toLowerCase().endsWith(Suffix.toLowerCase()));
+	if (!executable) throw new Error(`electron-builder made no ${Suffix} (it made: ${artifacts.join(", ") || "nothing"})`);
+	return executable;
 }
