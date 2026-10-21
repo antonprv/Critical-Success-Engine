@@ -8,9 +8,10 @@ import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
 import { FMath } from "@cse/fastmath";
 import {
-	Hook, ImplementsContract, LogLevel, ScriptRuntime, type InputSnapshot,
-	type PhaseInfo, type ScriptBackend, type ScriptHostWorld,
+	Hook, ImplementsContract, LogLevel, type InputSnapshot, type PhaseInfo,
+	type ScriptBackend, type ScriptHostWorld, type ScriptRuntime,
 } from "@cse/scripting";
+import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { InputBindings } from "../Input/InputBindings";
 import { DataAssets } from "../Data/DataAsset";
 import { MemoryBackend, SettingsStorage } from "../Storage/SettingsStorage";
@@ -52,7 +53,10 @@ import { MissingSdf } from "../Services/MissingSdf";
 import type { SdfService } from "../Services/SdfService";
 import { Part as SdfGameLogicPart } from "virtual:cse/part/SdfGameLogic";
 import { Part as AudioGameLogicPart } from "virtual:cse/part/AudioGameLogic";
-import { MissingModule } from "../Modules/MissingModule";
+import {
+	MissingModule,
+	MissingModuleMessage,
+} from "../Modules/MissingModule";
 import { EmptyFrame, RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
 
@@ -386,7 +390,13 @@ export class GameLogicRuntime {
 	 */
 	private async StartScripts( load: ScriptsLoader ): Promise<void> {
 		try {
-			this._scripts = new ScriptRuntime(
+			if ( !CSharpPart ) {
+				throw new Error( MissingModuleMessage(
+					"CSharpScripting",
+					"Running C# components",
+				) );
+			}
+			this._scripts = new CSharpPart.Runtime(
 				await load(),
 				this.Context.Stream,
 				this.ScriptWorld(),

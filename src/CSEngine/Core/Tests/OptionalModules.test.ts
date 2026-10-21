@@ -39,6 +39,32 @@ describe( "the game logic without the Audio module", () => {
 	} );
 } );
 
+describe( "the game logic without the CSharpScripting module", () => {
+	it( "runs no C# components even given a loader: the log and a toast say which module is missing", async () => {
+		vi.doMock( "virtual:cse/part/CSharpGameLogic", () => ( { Part: null } ) );
+		const { Harness } = await import( "./Harness" );
+		const { SceneRegistry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
+		const { Logger } = await import( "../Source/Logging/Logger" );
+		const { UiMsg } = await import( "../Source/Workers/Common/CommonEnums" );
+		const exceptions = vi.spyOn( Logger, "LogException" ).mockImplementation( () => undefined );
+		const load = vi.fn();
+		const harness = new Harness(
+			new SceneRegistry().Register( { id: "empty", title: "Empty", build: () => ( { entities: [] } ) } as never ),
+			undefined, undefined, undefined, undefined,
+			load,
+		);
+
+		await harness.BootToScene();
+		expect( load ).not.toHaveBeenCalled();
+		expect( harness.runtime.Context.Scripts ).toBeNull();
+		expect( ( exceptions.mock.calls[0]![0] as Error ).message )
+			.toMatch( /^Running C# components is part of the engine's CSharpScripting module/ );
+		expect( harness.UiMessages( UiMsg.Toast ).some( ( t ) => String( t["message"] ).includes( "C# scripts failed to load" ) ) )
+			.toBe( true );
+		vi.doUnmock( "virtual:cse/part/CSharpGameLogic" );
+	} );
+} );
+
 describe( "the game logic without the Sdf module", () => {
 	it( "has no SDF world in a build without the Sdf module: the frame goes on, a script's edit says so", async () => {
 		vi.resetModules();

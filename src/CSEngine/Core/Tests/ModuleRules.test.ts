@@ -400,6 +400,20 @@ describe( "a build's rules", () => {
 		expect( EnabledModules( [ "A" ], [ Node( "A", [ "B" ] ), Node( "B", [], [ "A", "C" ] ) ] ) ).toEqual( [ "A", "B", "C" ] );
 	} );
 
+	it( "build C# scripts only with the CSharpScripting module", async () => {
+		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
+		const rules = Write( join( directory, "Source", "Starfall.Build.ts" ), "export default {};" );
+
+		Write( join( directory, "Starfall.csproj" ), "<Project />" );
+		const resolved = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+
+		await expect( ProjectRules( resolved, [], Web ) ).rejects.toThrow(
+			"The project has C# scripts (Starfall.csproj), but none of its modules depends on CSharpScripting",
+		);
+		Write( rules, "export default { PrivateDependencies: [ \"CSharpScripting\" ] };" );
+		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine ).toEqual( [ "Engine", "CSharpScripting" ] );
+	} );
+
 	it( "fail the build when wrong", async () => {
 		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
 

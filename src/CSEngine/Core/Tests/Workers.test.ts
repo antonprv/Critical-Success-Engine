@@ -556,6 +556,31 @@ describe( "GameLogicWorker with C# scripts", () => {
 		await vi.waitFor( () => expect( scripts ).toEqual( [null] ) );
 		vi.doUnmock( "../Source/Project" );
 	} );
+	it( "nor does a build without the CSharpScripting module", async () => {
+		vi.doMock( "virtual:cse/part/CSharpGameLogic", () => ( { Part: null } ) );
+		const scripts: unknown[] = [];
+		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
+			GameLogicRuntime: class {
+				public constructor( ...args: unknown[] ) {
+					scripts.push( args[6] );
+				}
+
+				public Boot = () => Promise.resolve();
+
+				public HandleMainMessage(): void {
+				}
+			},
+		} ) );
+		await import( "../Source/Workers/GameLogicWorker" );
+		fakeSelf.Send( {
+			type: GameLogicMsg.Init,
+			renderPort: new FakePort(),
+			physicsPort: new FakePort(),
+			uiPort: new FakePort(),
+		} );
+		await vi.waitFor( () => expect( scripts ).toEqual( [null] ) );
+		vi.doUnmock( "virtual:cse/part/CSharpGameLogic" );
+	} );
 } );
 
 describe( "AudioWorker", () => {

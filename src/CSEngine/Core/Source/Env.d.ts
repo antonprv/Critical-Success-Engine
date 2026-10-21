@@ -18,6 +18,11 @@ declare module "virtual:cse/part/SdfWorker" {
 declare module "virtual:cse/part/SdfRender" {
 	export const Part: typeof import( "./Modules/Sdf/RenderPart" ).Part | null;
 }
+declare module "virtual:cse/part/CSharpGameLogic" {
+	export const Part:
+		| typeof import( "./Modules/CSharpScripting/GameLogicPart" ).Part
+		| null;
+}
 declare module "virtual:cse/part/AudioPage" {
 	export const Part: typeof import( "./Modules/Audio/PagePart" ).Part | null;
 }

@@ -12,7 +12,7 @@ import {
 import { GameLogicRuntime } from "../Engine/Runtime/GameLogicRuntime";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { Logger } from "../Logging/Logger";
-import { LoadScriptsWasm } from "@cse/scripting";
+import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { Task } from "@cse/task";
 import { ScriptsWasmUrl } from "./Common/ScriptsWasmUrl";
 import {
@@ -107,6 +107,8 @@ self.addEventListener(
 							`[GameLogicWorker] ${ error.message }`,
 						),
 					);
+				const csharp = CSharpPart;
+
 				runtime = new GameLogicRuntime(
 					{
 						render: message.renderPort,
@@ -122,8 +124,10 @@ self.addEventListener(
 					engine.ProjectInput,
 					storage,
 					data,
-					HasCSharpScripts
-						? () => LoadScriptsWasm(
+					// (a project with C# scripts has the module: the build
+					// says so)
+					HasCSharpScripts && csharp
+						? () => csharp.Load(
 							ScriptsWasmUrl( self.location?.href, __DEV__ ),
 						)
 						: null,

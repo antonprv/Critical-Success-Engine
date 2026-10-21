@@ -61,6 +61,11 @@ export const EngineParts: readonly {
 		Module: "Sdf",
 		Entry: "Modules/Sdf/GameLogicPart.ts",
 	},
+	{
+		Id: "CSharpGameLogic",
+		Module: "CSharpScripting",
+		Entry: "Modules/CSharpScripting/GameLogicPart.ts",
+	},
 	{ Id: "AudioPage", Module: "Audio", Entry: "Modules/Audio/PagePart.ts" },
 	{
 		Id: "AudioGameLogic",
@@ -491,6 +496,18 @@ export async function ProjectRules(
 	rules.EnabledEngine = EngineModuleNames.filter(
 		( name ) => reached.includes( name ),
 	);
+	// C# scripts are built only for a build that runs them
+	const csharp = CSharpProjectIn( Directory );
+
+	if ( csharp !== null
+		&& !rules.EnabledEngine.includes( "CSharpScripting" ) ) {
+		throw new Error(
+			`The project has C# scripts (${ csharp }), but none of its `
+				+ "modules depends on CSharpScripting: add it to a rules file "
+				+ "(PrivateDependencies: [ \"CSharpScripting\" ], or "
+				+ "\"Engine\")",
+		);
+	}
 	return rules;
 }
 
