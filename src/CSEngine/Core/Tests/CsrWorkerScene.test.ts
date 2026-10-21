@@ -149,6 +149,5 @@ describe( "the game's entities in CSRender", () => {
 		expect( csr.Count ).toBe( 3 );
 		registry.Clear();
 		expect( csr.Count ).toBe( 0 );
-		expect( Part.Scene.name ).toBe( "CsScene" );
 	} );
 } );

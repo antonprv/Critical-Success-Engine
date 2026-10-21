@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { Mesh, MeshLambertMaterial } from "three/webgpu";
+import { Color, Mesh, MeshLambertMaterial, SRGBColorSpace } from "three/webgpu";
 import {
 	BackendChoiceOf,
 	ChooseBackend,
@@ -131,6 +131,10 @@ describe( "the scene", () => {
 		expect( [ scene.Count, scene.Scene.children.length - lights, scene.Has( 1 ), scene.Has( 9 ) ] ).toEqual( [ 5, 5, true, false ] );
 		const box = scene.Scene.children.find( ( c ) => c instanceof Mesh && c.position.x === 1 ) as Mesh;
 
+		// the engine's colours are sRGB: kept as such in three.js's linear space
+		const half = new Color().setRGB( 0.5, 0.5, 0.5, SRGBColorSpace ).r;
+
+		expect( half ).toBeCloseTo( 0.214, 3 );
 		expect( [ box.position.toArray(), ( box.material as MeshLambertMaterial ).color.toArray() ] ).toEqual( [ [ 1, 2, 3 ], [ 1, 0, 0 ] ] );
 		scene.SetPose( 1, [ 4, 5, 6, 0, 1, 0, 0 ] );
 		scene.SetColor( 1, [ 0, 1, 0 ] );

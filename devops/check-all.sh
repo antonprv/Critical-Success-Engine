@@ -70,7 +70,7 @@ step "C# test game" "$modules" dotnet build Scripting/Tests/TestGame/TestGame.cs
 
 # TypeScript: every package of the workspace that CI checks
 packages="Core Modules/Engine/Program Programs/TableEditor Modules/Common/FastMath Modules/Common/Task Modules/Common/DI
-	Modules/Common/DataStream Modules/Scripting Modules/Engine/UI Modules/Engine/SDF Modules/Common/DesktopShell
+	Modules/Common/DataStream Modules/Scripting Modules/Engine/UI Modules/Engine/SDF Modules/Engine/CSRender Modules/Common/DesktopShell
 	Modules/Common/CSTables Modules/Editor/Solution Modules/Editor/UIDesigner Modules/Editor/ProjectBrowser Programs/Desktop"
 for package in $packages; do
 	step "$package: types" "$engine/$package" pnpm typecheck

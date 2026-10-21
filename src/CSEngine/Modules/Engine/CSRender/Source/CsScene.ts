@@ -11,6 +11,7 @@ import {
 	Mesh,
 	MeshLambertMaterial,
 	PerspectiveCamera,
+	SRGBColorSpace,
 	Scene,
 	SphereGeometry,
 	type BufferGeometry,
@@ -61,7 +62,7 @@ export class CsScene {
 	}
 
 	public SetClearColor( r: number, g: number, b: number ): void {
-		this.Scene.background = new Color( r, g, b );
+		this.Scene.background = CsScene.Srgb( [ r, g, b ] );
 	}
 
 	/** The screen's width over height. */
@@ -88,7 +89,7 @@ export class CsScene {
 		this.Remove( id );
 		const mesh = new Mesh(
 			CsScene.Geometry( shape ),
-			new MeshLambertMaterial( { color: new Color( ...color ) } ),
+			new MeshLambertMaterial( { color: CsScene.Srgb( color ) } ),
 		);
 
 		this._entities.set( id, mesh );
@@ -119,7 +120,7 @@ export class CsScene {
 		const mesh = this._entities.get( id );
 
 		( mesh?.material as MeshLambertMaterial | undefined )?.color
-			.setRGB( ...color );
+			.setRGB( ...color, SRGBColorSpace );
 	}
 
 	public Remove( id: number ): void {
@@ -138,6 +139,15 @@ export class CsScene {
 		for ( const id of [ ...this._entities.keys() ] ) {
 			this.Remove( id );
 		}
+	}
+
+	/**
+	 * A colour as the engine gives it: sRGB (as Babylon.js takes it), turned
+	 * into three.js's linear working space - else it would come out washed
+	 * out.
+	 */
+	private static Srgb( [ r, g, b ]: Tuple3 ): Color {
+		return new Color().setRGB( r, g, b, SRGBColorSpace );
 	}
 
 	private static Geometry( shape: CsShape ): BufferGeometry {

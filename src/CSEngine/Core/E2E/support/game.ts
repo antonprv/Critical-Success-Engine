@@ -40,6 +40,8 @@ export interface OpenOptions {
 	 * fail it (matched against the text).
 	 */
 	allowedIssues?: RegExp[];
+	/** The page's switches: "?scene=...&renderer=csr". */
+	query?: string;
 }
 
 /**
@@ -146,7 +148,7 @@ export class Game {
 			await this.page.addInitScript( SimulatePointerLock );
 		}
 
-		await this.page.goto( "/" );
+		await this.page.goto( `/${ options.query ?? "" }` );
 		await expect(
 			this.page.locator(
 				`#boot-splash, ${ UiLayer( "EngineLoading" ) }, `
