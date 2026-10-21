@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	Combine, Compare, LowFps, Mean, Median, Percentile, Summarize,
+	BundleSizes, Combine, Compare, FileKind, LowFps, Mean, Median, Percentile,
+	Precompressed, Summarize,
 } from "../Perf/Metrics.mjs";
 
 describe( "perf metrics (the harness's arithmetic)", () => {
@@ -90,4 +91,39 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				.toEqual( { change: null, regression: false } );
 		},
 	);
+
+	it( "sums a build's files in all and by kind, in KB, maps apart", () => {
+		expect( [
+			FileKind( "assets/Index-1a.js" ),
+			FileKind( "Worker.MJS" ),
+			FileKind( "_framework/dotnet.native.wasm.gz" ),
+			FileKind( "Index.css" ),
+			FileKind( "index.html" ),
+			FileKind( "Roboto.woff2" ),
+			FileKind( "Lato.woff" ),
+			FileKind( "Index.js.map" ),
+			FileKind( "blueprint.json" ),
+		] ).toEqual( [
+			"js", "js", "wasm", "css", "html", "font", "font", "map", "other",
+		] );
+		expect( [ Precompressed( "a.wasm.gz" ), Precompressed( "a.wasm" ) ] )
+			.toEqual( [ true, false ] );
+		const sizes = BundleSizes( [
+			{ path: "a.js", bytes: 2048, gzip: 512 },
+			{ path: "b.js", bytes: 1024, gzip: 512 },
+			{ path: "c.wasm.br", bytes: 10240, gzip: 10240 },
+			{ path: "a.js.map", bytes: 4096, gzip: 1024 },
+		] );
+
+		expect( [ sizes.files, sizes.kb, sizes.gzipKb ] )
+			.toEqual( [ 3, 13, 11 ] );
+		const { js, wasm, other, map } = sizes.kinds;
+
+		expect( [ js, wasm, other, map ] ).toEqual( [
+			{ files: 2, kb: 3, gzipKb: 1 },
+			{ files: 1, kb: 10, gzipKb: 10 },
+			{ files: 0, kb: 0, gzipKb: 0 },
+			{ files: 1, kb: 4, gzipKb: 1 },
+		] );
+	} );
 } );

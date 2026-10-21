@@ -21,7 +21,7 @@ pnpm-debug.log*
 # the perf harness's builds (src/CSEngine/Core/Perf/Run.mjs)
 **/.perf/
 # the perf tests logs and metrics
-perf/
+/perf/
 
 **/test-results/
 **/playwright-report/

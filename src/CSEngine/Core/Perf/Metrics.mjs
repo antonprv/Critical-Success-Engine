@@ -97,3 +97,43 @@ export function Compare( current, baseline, threshold = 0.05 ) {
 	const change = ( current.fps - baseline.fps ) / baseline.fps;
 	return { change: Number( ( change * 100 ).toFixed( 1 ) ), regression: change < -threshold };
 }
+
+/**
+ * What a file of a build is, for the size report: by its extension, a
+ * precompressed copy (.gz, .br) by the file's inside it; source maps apart.
+ */
+export function FileKind( path ) {
+	const name = path.toLowerCase().replace( /\.(gz|br)$/, "" );
+	const extension = name.slice( name.lastIndexOf( "." ) + 1 );
+	if ( extension === "js" || extension === "mjs" ) {
+		return "js";
+	}
+	if ( extension === "woff" || extension === "woff2" ) {
+		return "font";
+	}
+	return ["wasm", "css", "html", "map"].includes( extension ) ? extension : "other";
+}
+
+/** Whether a file is stored compressed already (served as it is). */
+export function Precompressed( path ) {
+	return /\.(gz|br)$/i.test( path );
+}
+
+/**
+ * The size of a build from its files ({ path, bytes, gzip }): in all and by
+ * kind, in KB (gzip: what a server that compresses sends). The totals leave
+ * out the source maps: a player never downloads them.
+ */
+export function BundleSizes( files ) {
+	const kb = ( bytes ) => Number( ( bytes / 1024 ).toFixed( 1 ) );
+	const sum = ( list, key ) => list.reduce( ( total, file ) => total + file[key], 0 );
+	const shipped = files.filter( ( file ) => FileKind( file.path ) !== "map" );
+	/** @type {Record<string, { files: number; kb: number; gzipKb: number; }>} */
+	const kinds = {};
+
+	for ( const kind of ["js", "wasm", "css", "html", "font", "other", "map"] ) {
+		const of = files.filter( ( file ) => FileKind( file.path ) === kind );
+		kinds[kind] = { files: of.length, kb: kb( sum( of, "bytes" ) ), gzipKb: kb( sum( of, "gzip" ) ) };
+	}
+	return { files: shipped.length, kb: kb( sum( shipped, "bytes" ) ), gzipKb: kb( sum( shipped, "gzip" ) ), kinds };
+}

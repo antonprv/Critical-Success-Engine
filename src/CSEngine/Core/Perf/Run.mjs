@@ -18,7 +18,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { cpus, totalmem } from "node:os";
+import { cpus, platform, release, totalmem } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
@@ -61,6 +61,8 @@ export const UncappedFlags = [
 	"--disable-backgrounding-occluded-windows",
 	"--ignore-gpu-blocklist",
 	"--enable-gpu-rasterization",
+	// a laptop with two GPUs: the discrete one (else the browser may pick the integrated)
+	"--force_high_performance_gpu",
 ];
 
 function Browser() {
@@ -80,15 +82,31 @@ function Machine() {
 			return "";
 		}
 	};
-	const power = run( "sh", ["-c", "cat /sys/class/power_supply/*/online 2>/dev/null | head -1"] );
+	const windows = platform() === "win32";
+	const powershell = ( command ) => run( "powershell", ["-NoProfile", "-Command", command] );
+	// Windows: no battery (a desktop) is AC; BatteryStatus 2 is "on AC"
+	const power = windows
+		? powershell( "$b = Get-CimInstance Win32_Battery; if ($b) { [int]($b[0].BatteryStatus -eq 2) } else { 1 }" )
+		: run( "sh", ["-c", "cat /sys/class/power_supply/*/online 2>/dev/null | head -1"] );
 	return {
-		cpu: cpus()[0]?.model ?? "?",
+		cpu: cpus()[0]?.model?.trim() ?? "?",
 		threads: cpus().length,
 		memoryGb: Number( ( totalmem() / 2 ** 30 ).toFixed( 1 ) ),
-		gpu: run( "sh", ["-c", "lspci 2>/dev/null | grep -iE 'vga|3d|display' | cut -d: -f3-"] ),
+		gpu: windows
+			? powershell( "(Get-CimInstance Win32_VideoController | ForEach-Object Name) -join '; '" )
+			: run( "sh", ["-c", "lspci 2>/dev/null | grep -iE 'vga|3d|display' | cut -d: -f3-"] ),
 		acPower: power === "" ? null : power === "1",
-		os: run( "uname", ["-sr"] ),
+		os: windows ? `Windows ${ release() }` : run( "uname", ["-sr"] ),
 	};
+}
+
+/**
+ * Whether the integrated GPU drew though the machine has a discrete one (a laptop with two: the numbers would be
+ * the wrong GPU's).
+ */
+export function WrongGpu( machineGpu, renderer ) {
+	const discrete = /NVIDIA|GeForce|RTX|Radeon RX/i;
+	return discrete.test( machineGpu ?? "" ) && !!renderer && !discrete.test( renderer );
 }
 
 //#endregion
@@ -195,7 +213,9 @@ async function Measure( page, url, scenario ) {
 	const gpu = await probes["Render"].evaluate( () => globalThis.__csePerf.Info() );
 	if ( Screenshots ) {
 		mkdirSync( join( Output, "screens" ), { recursive: true } );
-		await page.screenshot( { path: join( Output, "screens", `${ scenario.Id }.png` ) } );
+		// a page busy every frame may not give a picture in time: the numbers still count
+		await page.screenshot( { path: join( Output, "screens", `${ scenario.Id }.png` ), timeout: 10_000 } )
+			.catch( ( error ) => issues.push( `no screenshot: ${ error.message.split( "\n" )[0] }` ) );
 	}
 	return { result: { ...Combine( windows ), ...( await Memory( page, probes ) ) }, windows, gpu, issues };
 }
@@ -214,7 +234,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		"## The machine",
 		"",
 		`- CPU: ${ machine.cpu } (${ machine.threads } threads), ${ machine.memoryGb } GB RAM; power: ${ machine.acPower === null ? "?" : machine.acPower ? "AC" : "battery" }`,
-		`- GPU: ${ machine.gpu || "?" } - WebGL renderer: ${ gpu?.renderer ?? "?" }`,
+		`- GPU: ${ machine.gpu || "?" } - WebGL renderer: ${ gpu?.renderer ?? "?" }${ WrongGpu( machine.gpu, gpu?.renderer ) ? " - 🔴 the integrated GPU drew, not the discrete one" : "" }`,
 		`- Browser: Chromium ${ browserVersion }, ${ Headless ? "headless" : "a window" } of ${ Viewport.width }x${ Viewport.height }, flags: ${ flags.join( " " ) }`,
 		`- Method: ${ Warmup } s warm-up, then ${ Runs } windows of ${ Seconds } s; the median window is reported, fps min..max shows the spread.`,
 		"",
@@ -291,6 +311,9 @@ for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
 		}
 	}
 	await site.stop();
+}
+if ( WrongGpu( machine.gpu, gpu?.renderer ) ) {
+	console.error( `[perf] the integrated GPU drew (${ gpu.renderer }), not the discrete one (${ machine.gpu }): the numbers are not this machine's best` );
 }
 const browserVersion = browser.version();
 await browser.close();

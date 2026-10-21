@@ -11,6 +11,8 @@ export default tseslint.config(
 			".e2e/**",
 			"test-results/**",
 			"playwright-report/**",
+			// the perf harness's builds (Perf/Run.mjs, Perf/Bundles.mjs)
+			".perf/**",
 			// generated from .contract files (rewritten on every change)
 			"**/*.contract.ts",
 			// what C# projects build to (a project's scripts: Binaries/Scripts)

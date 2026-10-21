@@ -27,7 +27,8 @@
 		"verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e",
 		"clean": "rimraf ../Binaries/Core coverage .e2e test-results playwright-report",
 		"rebuild": "pnpm clean && pnpm build",
-		"perf": "node Perf/Run.mjs"
+		"perf": "node Perf/Run.mjs",
+		"perf:bundles": "node Perf/Bundles.mjs"
 	},
 	"dependencies": {
 		"@cse/datastream": "workspace:*",
