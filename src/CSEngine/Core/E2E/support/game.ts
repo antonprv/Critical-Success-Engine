@@ -48,6 +48,21 @@ export interface OpenOptions {
  * What a player does on the page - plus the checks that no browser console
  * error, warning or failed request went unnoticed.
  */
+/**
+ * The page's address with the renderer the run asks for: E2E_RENDERER=csr
+ * opens every game on CSRender (?renderer=csr), as the Babylon one otherwise.
+ */
+export function WithRenderer( query: string ): string {
+	const renderer = process.env["E2E_RENDERER"];
+
+	if ( !renderer || /[?&]renderer=/u.test( query ) ) {
+		return query;
+	}
+	const join = query.includes( "?" ) ? "&" : "?";
+
+	return `${ query }${ join }renderer=${ renderer }`;
+}
+
 export class Game {
 	public readonly issues: string[] = [];
 
@@ -148,7 +163,7 @@ export class Game {
 			await this.page.addInitScript( SimulatePointerLock );
 		}
 
-		await this.page.goto( `/${ options.query ?? "" }` );
+		await this.page.goto( `/${ WithRenderer( options.query ?? "" ) }` );
 		await expect(
 			this.page.locator(
 				`#boot-splash, ${ UiLayer( "EngineLoading" ) }, `

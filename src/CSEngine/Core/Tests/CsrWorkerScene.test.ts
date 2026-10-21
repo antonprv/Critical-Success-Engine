@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RendererLike } from "@cse/render";
 import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
 import { Part } from "../Source/Modules/CSRender/RenderPart";
+import { BoxGeometry, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, type MeshLambertNodeMaterial } from "three/webgpu";
+import { CsScene, type CsModel, type CsModels } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
 
@@ -50,7 +52,7 @@ describe( "the render worker's scene on CSRender", () => {
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
-		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", width: 1600, height: 900 } );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900 } );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
@@ -124,33 +126,126 @@ describe( "the render worker's scene on CSRender", () => {
 } );
 
 describe( "the game's entities in CSRender", () => {
-	it( "are the primitives; a model isn't drawn yet, said once", async () => {
-		const { Make } = Three();
+	const Pose: [ number, number, number, number, number, number, number ] = [ 0, 0, 0, 0, 0, 0, 1 ];
+
+	/** A registry on a scene of its own, its models loaded by the test. */
+	function Registry() {
+		const scene = new CsScene();
+		const loads: { url: string; resolve: ( model: CsModel ) => void; reject: ( error: Error ) => void; }[] = [];
+		const Load = vi.fn( ( url: string ) => new Promise<CsModel>( ( resolve, reject ) => loads.push( { url, resolve, reject } ) ) );
+		const MakeModels = vi.fn( async () => ( { Load } as unknown as CsModels ) );
+
+		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels ) };
+	}
+
+	it( "are made by the render worker's part: a scene and the registry on it", async () => {
+		const { three, Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
-		const csr = scene.Csr;
-		const warn = vi.spyOn( Logger, "LogWarning" ).mockImplementation( () => undefined );
 
 		expect( registry ).toBeInstanceOf( CsrRegistry );
-		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
-		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		registry.Spawn( 3, { shape: RendMesh.Capsule, radius: 0.5, height: 2 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		registry.Spawn( 4, { shape: RendMesh.Cylinder, diameter: 1, height: 1 }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		registry.Spawn( 5, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "a.glb" }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		registry.Spawn( 6, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "b.glb" }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		registry.Spawn( 7, { shape: RendMesh.Triangles, vertices: [] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		expect( [ csr.Count, warn.mock.calls.length ] ).toEqual( [ 4, 2 ] );
-		// a frame's poses: id, then position and rotation, eight numbers each
-		const batch = new Float64Array( [ 1, 5, 6, 7, 0, 0, 0, 1, 2, 1, 1, 1, 0, 0, 0, 1 ] );
+		expect( scene.Csr.BeforeRender ).toHaveLength( 1 );
+		// the model loaders, on the scene's renderer (they ask it what the GPU takes: a stand-in can't say)
+		await expect( scene.Models() ).rejects.toThrow( /has/ );
+		const error = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
 
-		registry.ApplyTransformBatch( batch.buffer, 2 );
+		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "a.glb" }, Pose );
+		await vi.waitFor( () => expect( error ).toHaveBeenCalled() );
+		// an entity of the scene's own: compiled by the renderer
+		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, Pose );
+		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalled() );
+	} );
+
+	it( "primitives: one pool of instances per shape and size, posed, coloured, hidden, moved", () => {
+		const { scene, registry } = Registry();
+
+		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ] );
+		registry.Spawn( 2, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 2, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 3, { shape: RendMesh.Sphere, diameter: 1 }, Pose );
+		registry.Spawn( 4, { shape: RendMesh.Capsule, radius: 0.5, height: 2 }, Pose );
+		registry.Spawn( 5, { shape: RendMesh.Cylinder, diameter: 1, height: 1 }, Pose );
+		const pools = scene.Scene.children.filter( ( c ) => c instanceof InstancedMesh );
+
+		expect( pools ).toHaveLength( 4 );
+		expect( registry.Describe( 2 ) ).toEqual( { Position: [ 2, 0, 0 ], Rotation: [ 0, 0, 0, 1 ], Color: [ 0.75, 0.78, 0.82 ], Visible: true, Batched: true } );
+		// a frame's poses: id, then position and rotation, eight numbers each (99: gone)
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 5, 6, 7, 0, 0, 0, 1, 99, 0, 0, 0, 0, 0, 0, 1 ] ).buffer, 2 );
 		registry.SetVisible( 2, false );
 		registry.SetColor( 1, [ 0, 0, 1 ] );
-		const box = csr.Scene.children.find( ( c ) => c.position.x === 5 )!;
-
-		expect( box.position.toArray() ).toEqual( [ 5, 6, 7 ] );
+		expect( registry.Describe( 1 ) ).toMatchObject( { Position: [ 5, 6, 7 ], Color: [ 0, 0, 1 ] } );
+		expect( registry.Describe( 2 )!.Visible ).toBe( false );
+		// the first goes: the second takes its slot
 		registry.Remove( 1 );
-		expect( csr.Count ).toBe( 3 );
+		registry.Remove( 99 );
+		expect( registry.Describe( 2 ) ).toMatchObject( { Position: [ 2, 0, 0 ], Visible: false } );
+		registry.Remove( 2 );
+		// before a frame, what changed goes to the GPU
+		scene.BeforeRender.forEach( ( before ) => before() );
+		expect( ( pools[0] as InstancedMesh ).count ).toBe( 0 );
+		expect( registry.Describe( 7 ) ).toBeNull();
 		registry.Clear();
-		expect( csr.Count ).toBe( 0 );
+		expect( scene.Scene.children.filter( ( c ) => c instanceof InstancedMesh ) ).toEqual( [] );
+	} );
+
+	it( "without instancing (bare WebGL1): a mesh of its own for each primitive", async () => {
+		const { Make } = Three();
+		const { Scene: worker } = await Part.Create( Init(), { Make } );
+		const scene = new CsScene();
+		const registry = new CsrRegistry( scene, async () => ( {} as CsModels ), false );
+
+		expect( worker.Instancing ).toBe( true );
+		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ] );
+		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, Pose );
+		expect( [ scene.Count, scene.Scene.children.some( ( c ) => c instanceof InstancedMesh ) ] ).toEqual( [ 2, false ] );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 4, 0, 0, 0, 0, 0, 1 ] ).buffer, 1 );
+		expect( scene.Scene.children.find( ( c ) => c.position.x === 4 ) ).toBeDefined();
+		registry.Remove( 1 );
+		expect( scene.Has( 1 ) ).toBe( false );
+	} );
+
+	it( "a triangle soup: an entity of its own, both sides drawn when coloured", () => {
+		const { scene, registry } = Registry();
+		const triangle = [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ];
+
+		registry.Spawn( 1, { shape: RendMesh.Triangles, vertices: triangle }, Pose, [ 1, 0, 0 ] );
+		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: triangle }, Pose );
+		const [ coloured, plain ] = scene.Scene.children.filter( ( c ) => c instanceof Mesh && !( c instanceof InstancedMesh ) ) as Mesh[];
+
+		expect( [ ( coloured!.material as MeshLambertNodeMaterial ).side, ( plain!.material as MeshLambertNodeMaterial ).side ] ).toEqual( [ DoubleSide, FrontSide ] );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 3, 0, 0, 0, 0, 0, 1 ] ).buffer, 1 );
+		registry.SetVisible( 1, false );
+		registry.SetColor( 2, [ 0, 1, 0 ] );
+		expect( [ coloured!.position.x, coloured!.visible, ( plain!.material as MeshLambertNodeMaterial ).color.g ] ).toEqual( [ 3, false, 1 ] );
+		registry.Remove( 1 );
+		expect( scene.Has( 1 ) ).toBe( false );
+	} );
+
+	it( "glTF models: loaded once per address, a copy each; told when one is in; not drawn if gone meanwhile", async () => {
+		const { scene, loads, MakeModels, registry } = Registry();
+		const loaded = vi.fn();
+		const error = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
+		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
+
+		registry.OnGltfLoaded = loaded;
+		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, [ 1, 2, 3, 0, 0, 0, 1 ] );
+		registry.Spawn( 2, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose );
+		registry.Spawn( 3, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose );
+		registry.Spawn( 4, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "bad.glb" }, Pose );
+		// 2 is gone, 3 spawned again as a box, before the model is in
+		registry.Remove( 2 );
+		registry.Spawn( 3, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
+		expect( [ MakeModels.mock.calls.length, loads.map( ( l ) => l.url ) ] ).toEqual( [ 1, [ "/m/a.glb", "/m/bad.glb" ] ] );
+		loads[0]!.resolve( model );
+		loads[1]!.reject( new Error( "404" ) );
+		await vi.waitFor( () => expect( loaded ).toHaveBeenCalledWith( 1 ) );
+		expect( [ loaded.mock.calls.length, scene.Has( 1 ), scene.Has( 2 ), error.mock.calls[0]![0] ] ).toEqual( [ 1, true, false, "[CSRender] the model /m/a.glb did not load: 404".replace( "a.glb", "bad.glb" ) ] );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 9, 0, 0, 0, 0, 0, 1 ] ).buffer, 1 );
+		expect( scene.Scene.children.find( ( c ) => c.position.x === 9 ) ).toBeDefined();
+		// without a callback, still drawn
+		delete registry.OnGltfLoaded;
+		registry.Spawn( 5, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose );
+		await vi.waitFor( () => expect( scene.Has( 5 ) ).toBe( true ) );
+		registry.Remove( 1 );
+		expect( scene.Has( 1 ) ).toBe( false );
 	} );
 } );

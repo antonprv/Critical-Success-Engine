@@ -3,8 +3,12 @@
 
 import {
 	BackendChoiceOf,
+	CsInstances,
+	CsModels,
 	CsRenderer,
 	CsScene,
+	type CsInstanceInfo,
+	type CsModel,
 	type CsRendererOptions,
 	type CsShape,
 } from "@cse/render";
@@ -31,8 +35,13 @@ import type {
 type Tuple3 = [number, number, number];
 type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
 
-/** Uncapped: frames the GPU may still be running when the next is drawn. */
-const MaxFramesInFlight = 4;
+/**
+ * Uncapped: frames the GPU may still be running when the next is drawn. On
+ * WebGPU more: the queue says a frame is done some 2 ms after it is (a cap of
+ * four held a scene of nothing at 2 000 fps, sixteen let it reach 3 400).
+ * Uncapped is the measuring mode - at the display's rate nothing queues up.
+ */
+const MaxFramesInFlight = { WebGPU: 16, WebGL2: 4, WebGL1: 4 } as const;
 
 /** Uncapped: how long the loop asks the GPU again at once before it sleeps. */
 const GpuSpinMs = 0.3;
@@ -78,6 +87,7 @@ export class CsrWorkerScene implements WorkerScene {
 		const renderer = await CsRenderer.Create( message.canvas, {
 			Backend: BackendChoiceOf( message.gpu ?? null ),
 			Antialias: message.antialias === "msaa",
+			Fxaa: message.antialias === "fxaa",
 			Gl1Hide: message.gl1Bare ? "all" : [],
 			...options,
 		} );
@@ -90,9 +100,22 @@ export class CsrWorkerScene implements WorkerScene {
 	public get GpuInfo(): Record<string, unknown> {
 		return {
 			renderer: `CSRender (${ this._renderer.Backend })`,
+			gpu: this._renderer.Gpu,
 			width: this._canvas.width,
 			height: this._canvas.height,
 		};
+	}
+
+	/** Whether its GPU draws instances (bare WebGL1: not). */
+	public get Instancing(): boolean {
+		return this._renderer.Instancing;
+	}
+
+	/**
+	 * The model loaders on this renderer (three.js's: a chunk of their own).
+	 */
+	public Models(): Promise<CsModels> {
+		return CsModels.Create( this._renderer );
 	}
 
 	public Resize( width: number, height: number, ratio: number ): void {
@@ -158,7 +181,7 @@ export class CsrWorkerScene implements WorkerScene {
 				this._sleeping = true; // until Wake
 				return;
 			}
-			if ( this._renderer.GpuBusy( MaxFramesInFlight ) ) {
+			if ( this._renderer.GpuBusy( MaxFramesInFlight[this._renderer.Backend] ) ) {
 				this._busySince ||= performance.now();
 				// a quick look again at first, then sleeps of a millisecond
 				if ( performance.now() - this._busySince > GpuSpinMs ) {
@@ -200,13 +223,57 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 }
 
-/** The engine's entities in a CsScene: the primitives (models: next). */
+/**
+ * A primitive: a shape with sizes that one pool (one InstancedMesh) draws
+ * for every entity that has it.
+ */
+type Primitive = Exclude<
+	MeshDescriptor,
+	{ shape: RendMesh.Triangles | RendMesh.Gltf; }
+>;
+
+/**
+ * Where an entity is drawn: an instance of a pool; the scene's own entity (a
+ * triangle soup, a model); or a model still loading (the token tells a
+ * spawn that came after it).
+ */
+type Entry =
+	| { Pool: CsInstances; Slot: number; }
+	| { Own: true; }
+	| { Loading: object; };
+
+const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
+
+/**
+ * The engine's entities in a CsScene, as the Babylon registry has them:
+ * primitives of one shape and size share one pool of instances (one draw
+ * call for all), triangle soups and glTF models are entities of their own (a
+ * model loaded once per address, then copied; its spawn reported through
+ * {@link OnGltfLoaded}).
+ */
 export class CsrRegistry implements WorkerRegistry {
 	public OnGltfLoaded?: ( entityId: number ) => void;
 
-	private readonly _unsupported = new Set<RendMesh>();
+	private readonly _entries = new Map<number, Entry>();
 
-	public constructor( private readonly _scene: CsScene ) {
+	private readonly _pools = new Map<string, CsInstances>();
+
+	private readonly _models = new Map<string, Promise<CsModel>>();
+
+	private _loaders: Promise<CsModels> | null = null;
+
+	public constructor(
+		private readonly _scene: CsScene,
+		private readonly _makeModels: () => Promise<CsModels>,
+		/** Pools of instances; without instancing, a mesh per primitive. */
+		private readonly _pooled = true,
+	) {
+		// what changed in the pools goes to the GPU once, before a frame
+		_scene.BeforeRender.push( () => {
+			for ( const pool of this._pools.values() ) {
+				pool.Flush();
+			}
+		} );
 	}
 
 	public Spawn(
@@ -215,53 +282,189 @@ export class CsrRegistry implements WorkerRegistry {
 		transform: FlatTransform,
 		color?: Tuple3,
 	): void {
-		const shape = CsrRegistry.Shape( mesh );
-
-		if ( !shape ) {
-			if ( !this._unsupported.has( mesh.shape ) ) {
-				this._unsupported.add( mesh.shape );
-				Logger.LogWarning(
-					`[CSRender] mesh kind ${ mesh.shape } is not drawn yet `
-						+ "(primitives only)",
+		this.Remove( id );
+		switch ( mesh.shape ) {
+			case RendMesh.Triangles:
+				this._scene.Spawn(
+					id,
+					{ Kind: "Triangles", Vertices: mesh.vertices },
+					transform,
+					color ?? DefaultColor,
+					"Lambert",
+					{ DoubleSided: color !== undefined },
 				);
+				this._entries.set( id, { Own: true } );
+				return;
+			case RendMesh.Gltf:
+				this.SpawnModel(
+					id,
+					`${ mesh.rootUrl }${ mesh.sceneFilename }`,
+					transform,
+				);
+				return;
+			default: {
+				if ( !this._pooled ) {
+					this._scene.Spawn(
+						id,
+						CsrRegistry.Shape( mesh ),
+						transform,
+						color ?? DefaultColor,
+					);
+					this._entries.set( id, { Own: true } );
+					return;
+				}
+				const pool = this.Pool( mesh );
+
+				this._entries.set( id, {
+					Pool: pool,
+					Slot: pool.Add( id, transform, color ?? DefaultColor ),
+				} );
 			}
-			return;
 		}
-		this._scene.Spawn( id, shape, transform, color );
 	}
 
 	public Remove( id: number ): void {
-		this._scene.Remove( id );
+		const entry = this._entries.get( id );
+
+		if ( !entry ) {
+			return;
+		}
+		this._entries.delete( id );
+		if ( "Pool" in entry ) {
+			const moved = entry.Pool.Remove( entry.Slot );
+
+			if ( moved !== null ) {
+				( this._entries.get( moved ) as {
+					Slot: number;
+				} ).Slot = entry.Slot;
+			}
+		} else if ( "Own" in entry ) {
+			this._scene.Remove( id );
+		}
 	}
 
 	public SetVisible( id: number, visible: boolean ): void {
-		this._scene.SetVisible( id, visible );
+		const entry = this._entries.get( id );
+
+		if ( entry && "Pool" in entry ) {
+			entry.Pool.SetVisible( entry.Slot, visible );
+		} else {
+			this._scene.SetVisible( id, visible );
+		}
 	}
 
 	public SetColor( id: number, color: Tuple3 ): void {
-		this._scene.SetColor( id, color );
+		const entry = this._entries.get( id );
+
+		if ( entry && "Pool" in entry ) {
+			entry.Pool.SetColor( entry.Slot, color );
+		} else {
+			this._scene.SetColor( id, color );
+		}
+	}
+
+	/** What draws an entity, for tests and tools (null: nothing yet). */
+	public Describe( id: number ): ( CsInstanceInfo & { Batched: boolean; } )
+		| null {
+		const entry = this._entries.get( id );
+
+		if ( entry && "Pool" in entry ) {
+			return { ...entry.Pool.Describe( entry.Slot ), Batched: true };
+		}
+		return null;
 	}
 
 	public Clear(): void {
 		this._scene.Clear();
+		for ( const pool of this._pools.values() ) {
+			pool.Dispose();
+		}
+		this._pools.clear();
+		this._entries.clear();
 	}
 
+	/**
+	 * `buffer` is TRANSFORM_STRIDE-wide float64 groups: [id, position,
+	 * rotation]; read in place, nothing allocated for a pooled entity.
+	 */
 	public ApplyTransformBatch( buffer: ArrayBuffer, count: number ): void {
 		const view = new Float64Array( buffer );
 
 		for ( let entity = 0; entity < count; entity++ ) {
 			const base = entity * TRANSFORM_STRIDE;
+			const id = view[base]!;
+			const entry = this._entries.get( id );
 
-			this._scene.SetPose( view[base]!, [
-				view[base + 1]!, view[base + 2]!, view[base + 3]!,
-				view[base + 4]!, view[base + 5]!, view[base + 6]!,
-				view[base + 7]!,
-			] );
+			if ( !entry ) {
+				continue;
+			}
+			if ( "Pool" in entry ) {
+				entry.Pool.SetPose(
+					entry.Slot,
+					view[base + 1]!, view[base + 2]!, view[base + 3]!,
+					view[base + 4]!, view[base + 5]!, view[base + 6]!,
+					view[base + 7]!,
+				);
+			} else {
+				this._scene.SetPose( id, [
+					view[base + 1]!, view[base + 2]!, view[base + 3]!,
+					view[base + 4]!, view[base + 5]!, view[base + 6]!,
+					view[base + 7]!,
+				] );
+			}
 		}
 	}
 
-	/** The CSRender shape of an engine mesh, or null (not drawn yet). */
-	public static Shape( mesh: MeshDescriptor ): CsShape | null {
+	/** A model at an address: loaded once, then a copy per entity. */
+	private SpawnModel(
+		id: number,
+		url: string,
+		transform: FlatTransform,
+	): void {
+		const token = {};
+		let model = this._models.get( url );
+
+		if ( !model ) {
+			this._loaders ??= this._makeModels();
+			model = this._loaders.then( ( loaders ) => loaders.Load( url ) );
+			this._models.set( url, model );
+		}
+		this._entries.set( id, { Loading: token } );
+		model.then( ( loaded ) => {
+			// (removed, or spawned again, while it loaded)
+			if ( ( this._entries.get( id ) as { Loading?: object; }
+				| undefined )?.Loading !== token ) {
+				return;
+			}
+			this._scene.SpawnModel( id, loaded, transform );
+			this._entries.set( id, { Own: true } );
+			this.OnGltfLoaded?.( id );
+		}, ( error: Error ) => {
+			Logger.LogError(
+				`[CSRender] the model ${ url } did not `
+					+ `load: ${ error.message }`,
+			);
+		} );
+	}
+
+	/** The pool of a primitive's shape and size (made on first use). */
+	private Pool( mesh: Primitive ): CsInstances {
+		const key = JSON.stringify( mesh );
+		let pool = this._pools.get( key );
+
+		if ( !pool ) {
+			pool = new CsInstances(
+				this._scene.Scene,
+				CsScene.Shaped( CsrRegistry.Shape( mesh ) ),
+				CsScene.Lit(),
+			);
+			this._pools.set( key, pool );
+		}
+		return pool;
+	}
+
+	/** The CSRender shape of an engine primitive. */
+	public static Shape( mesh: Primitive ): CsShape {
 		switch ( mesh.shape ) {
 			case RendMesh.Box:
 				return { Kind: "Box", Size: mesh.size };
@@ -273,14 +476,12 @@ export class CsrRegistry implements WorkerRegistry {
 					Radius: mesh.radius,
 					Height: mesh.height,
 				};
-			case RendMesh.Cylinder:
+			default:
 				return {
 					Kind: "Cylinder",
 					Diameter: mesh.diameter,
 					Height: mesh.height,
 				};
-			default:
-				return null;
 		}
 	}
 }

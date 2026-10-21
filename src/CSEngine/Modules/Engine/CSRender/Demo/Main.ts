@@ -17,6 +17,8 @@ const canvas = document.getElementById( "view" ) as HTMLCanvasElement;
 const query = new URLSearchParams( location.search );
 const gpu = BackendChoiceOf( query.get( "gpu" ) );
 const bare = query.get( "gl1ext" ) === "none";
+// ?aa=fxaa: edges smoothed by FXAA
+const smooth = query.get( "aa" ) === "fxaa";
 
 function Primitives( scene: CsScene ): void {
 	scene.PoseCamera( [ 0, 3, 8, -0.17, 0, 0, 0.985 ], Math.PI / 3 );
@@ -98,7 +100,7 @@ async function Models( scene: CsScene, renderer: CsRenderer ): Promise<void> {
 }
 
 async function Start(): Promise<void> {
-	const renderer = await CsRenderer.Create( canvas, { Backend: gpu, Gl1Hide: bare ? "all" : [] } );
+	const renderer = await CsRenderer.Create( canvas, { Backend: gpu, Gl1Hide: bare ? "all" : [], Fxaa: smooth } );
 	const scene: CsScene = new CsScene( {
 		Compile: ( mesh ): Promise<void> => renderer.Compile( mesh, scene ),
 		Batches: renderer.Backend === "WebGL1" ? "Merged" : "Batched",

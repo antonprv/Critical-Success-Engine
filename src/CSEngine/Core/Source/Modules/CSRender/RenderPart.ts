@@ -20,6 +20,13 @@ export const Part = {
 		const csr = await import( "./CsrWorkerScene" );
 		const scene = await csr.CsrWorkerScene.Create( ...args );
 
-		return { Scene: scene, Registry: new csr.CsrRegistry( scene.Csr ) };
+		return {
+			Scene: scene,
+			Registry: new csr.CsrRegistry(
+				scene.Csr,
+				() => scene.Models(),
+				scene.Instancing,
+			),
+		};
 	},
 };

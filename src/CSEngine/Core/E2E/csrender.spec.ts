@@ -35,7 +35,7 @@ async function Drawer( page: Page ): Promise<string> {
 }
 
 const Cases = [
-	[ "Babylon.js", "?scene=character-test", /^(?!CSRender)/ ],
+	[ "Babylon.js", "?scene=character-test&renderer=babylon", /^(?!CSRender)/ ],
 	[
 		"CSRender",
 		"?scene=character-test&renderer=csr&gpu=webgl2",

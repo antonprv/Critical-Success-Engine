@@ -142,11 +142,25 @@ describe( "the renderer", () => {
 		// bare WebGL 1.0: an 8-bit target
 		const bare = FakeThree( {} );
 
-		await CsRenderer.Create( Canvas( { webgl: gl1 } ), { Backend: "webgl1", Gl1Hide: "all", Make: bare.Make } );
+		const unpooled = await CsRenderer.Create( Canvas( { webgl: gl1 } ), { Backend: "webgl1", Gl1Hide: "all", Make: bare.Make } );
+
 		expect( bare.made[0] ).toMatchObject( { outputBufferType: UnsignedByteType } );
+		// instancing: everywhere but bare WebGL1
+		expect( [ renderer.Instancing, unpooled.Instancing ] ).toEqual( [ true, false ] );
 		await expect( CsRenderer.Create( Canvas( {} ), { Make: bare.Make } ) ).rejects.toThrow( /no WebGL/ );
 		// three.js's renderer on WebGL1 by default (it can't start on a stand-in)
 		await expect( CsRenderer.Create( Canvas( { webgl: gl1 } ), { Backend: "webgl1" } ) ).rejects.toThrow();
+	} );
+
+	it( "names the GPU that draws, as the browser does", async () => {
+		const Name = async ( backend: RendererLike["backend"] ) => ( await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( backend ).Make } ) ).Gpu;
+		const gl = ( names: object | null ) => ( { RENDERER: 7, getExtension: () => names, getParameter: ( p: number ) => ( p === 1 ? "RTX (unmasked)" : "WebKit WebGL" ) } ) as unknown as WebGL2RenderingContext;
+		const queue = { onSubmittedWorkDone: async () => undefined };
+
+		expect( await Name( { gl: gl( { UNMASKED_RENDERER_WEBGL: 1 } ) } ) ).toBe( "RTX (unmasked)" );
+		expect( await Name( { gl: gl( null ) } ) ).toBe( "WebKit WebGL" );
+		expect( await Name( { device: { queue, adapterInfo: { vendor: "nvidia", architecture: "lovelace", description: "" } } } ) ).toBe( "nvidia lovelace" );
+		expect( await Name( { device: { queue } } ) ).toBe( "" );
 	} );
 
 	it( "is three.js's WebGPURenderer by default (which can't start in Node: no GPU)", async () => {

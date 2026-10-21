@@ -25,6 +25,17 @@ while the GPU was busy, states arrived and were replaced without ever being show
 | 13 | The game logic made 115 MB of garbage in 3 s of an empty scene (sampled with V8's heap profiler over CDP): minor GCs of 5-6 ms. The input snapshot for C# built every frame even without C# components; the action map looked up through a new string key, the codes of an action made anew (two arrays) and closures, several times per action per frame; `Set.clear()` of empty sets (V8 makes a new table); a fixed camera's look-at quaternion; a buffer copy of an empty frame | the map in force and the codes of an action are kept until they change; plain loops; the input snapshot is taken only if C# components will get it; the phase object is reused; sets are cleared only if not empty; a fixed camera keeps its pose while it stays put; an empty frame is one shared buffer | `InputSystem.Map`, `InputMap.Codes`, `InputService`, `GameLogicRuntime.RunScripts`, `FixedCamera`, `EmptyFrame` | logic garbage 115 -> 21 MB / 3 s; minor GCs in 3 s: 4 -> 2 | none |
 | - | Tried and dropped: sending the camera only when it moves. Measured slower (entities-10k 983 -> 770 fps, six runs against two; why Babylon draws faster with the camera set every frame is not known) | - | - | - | - |
 | 14 | The render loop: the time stamps of a closure's number variables were boxed at every frame; Babylon's own frame time monitor; the loop asked the GPU again and again while it was busy | stamps in a Float64Array; the monitor off; after 0.3 ms of asking, the loop sleeps 1 ms at a time | `RenderScene.RunRenderLoop`, `Uncap` | less garbage and CPU in the render worker | - |
+| 15 | CSRender (`?renderer=csr`) on WebGPU held a scene of nothing at ~2 000 fps (Babylon on WebGL2: ~4 000): with four frames in flight the loop waited on the queue, and WebGPU says a frame is done some 2 ms after it is (sixteen in flight: 3 400; the same CSRender on WebGL2: 4 100) | uncapped, sixteen frames in flight on WebGPU, four on WebGL | `CsrWorkerScene`, `MaxFramesInFlight` | empty on WebGPU 2 033 -> 3 111 | uncapped only (the measuring mode): at the display's rate nothing queues up |
+| 16 | CSRender's primitives: a mesh per entity would cost what it cost Babylon (row 5) | primitives of one shape and size are one InstancedMesh (`CsInstances`: poses written straight into its matrices, nothing allocated a frame, flushed once before a frame); spheres' segments by size as in row 6 | `CsInstances`, `CsrRegistry`, `CsScene.SphereSegments` | entities-10k on CSRender: 975 (Babylon 1 078) | none |
+
+CSRender against Babylon (8.12, this laptop, `--params renderer=csr`; WebGPU unless said): physics-2000 +2 %,
+bouncing-ball -1 %, character-test +11 %, coin-hunt +18 %, third-person +25 %, top-down +1 %; 🔴 empty -22 % (3 111;
+on WebGL2 +7 %), 🔴 static-100k -26 % (3 276; on WebGL2 -3.5 %), 🔴 entities-10k -10 % (975; WebGL2 959), 🔴 interop
+-11 % (647; WebGL2 715), 🔴 ui-heavy -16 % (2 002; WebGL2 1 429, noisy). Every one is above 600 fps. The bottleneck of
+the red ones: WebGPU's per-frame submission at thousands of fps (empty, static-100k), and the upload of 10 000 poses a
+frame - the whole instance buffer, 640 KB (entities-10k); interop and ui-heavy draw nothing new and share the CPU with
+the render worker's faster loop. Next step: 8.15 (batching and the frame's submission: only the changed ranges of the
+instance buffer, render bundles on WebGPU).
 
 What is left, measured and understood:
 

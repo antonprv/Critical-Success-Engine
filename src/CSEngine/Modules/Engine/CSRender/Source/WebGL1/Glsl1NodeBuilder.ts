@@ -34,7 +34,9 @@ interface Glsl3Builder {
 	getAttributes( stage: Stage ): string;
 	getVaryings( stage: Stage ): string;
 	getStructs( stage: Stage ): string;
+	getUniforms( stage: Stage ): string;
 	getDrawIndex(): string;
+	getAttribute( name: string, type: string ): { name: string; };
 	_getGLSLVertexCode( data: unknown ): string;
 	_getGLSLFragmentCode( data: unknown ): string;
 }
@@ -174,6 +176,73 @@ const Refused: readonly ( readonly [ RegExp, string ] )[] = [
 const Glsl3Precisions =
 	/precision highp float;[\s\S]*?precision highp samplerCubeShadow;/u;
 
+/** The text from `at` to the bracket that closes the one before it. */
+function Balanced( code: string, at: number ): [ string, number ] {
+	let depth = 1;
+
+	for ( let i = at; i < code.length; i++ ) {
+		const c = code[i]!;
+
+		depth += c === "(" || c === "[" ? 1 : c === ")" || c === "]" ? -1 : 0;
+		if ( depth === 0 ) {
+			return [ code.slice( at, i ), i ];
+		}
+	}
+	throw new Gl1Unsupported( "unbalanced brackets" );
+}
+
+/** A list's items: split at its commas, not at those of what it holds. */
+function Items( list: string ): string[] {
+	const items: string[] = [];
+	let depth = 0;
+	let from = 0;
+
+	for ( let i = 0; i < list.length; i++ ) {
+		const c = list[i]!;
+
+		depth += c === "(" || c === "[" ? 1 : c === ")" || c === "]" ? -1 : 0;
+		if ( c === "," && depth === 0 ) {
+			items.push( list.slice( from, i ).trim() );
+			from = i + 1;
+		}
+	}
+	return [ ...items, list.slice( from ).trim() ];
+}
+
+/**
+ * GLSL ES 3.00's `type[ n ]( a, b, c )[ i ]` - a constant array read at an
+ * index - as GLSL ES 1.00 can say it (no array constructors): a choice by the
+ * index, `( i == 0 ? a : ( i == 1 ? b : c ) )`.
+ */
+export function ArrayReads( code: string ): string {
+	const start = /\b\w+\[ ?\d+ ?\]\(/gu;
+	let out = "";
+	let from = 0;
+
+	for ( let match = start.exec( code ); match; match = start.exec( code ) ) {
+		const [ list, close ] = Balanced( code, match.index + match[0].length );
+		const open = code.slice( close + 1 ).search( /\S/u ) + close + 1;
+
+		if ( code[open] !== "[" ) {
+			throw new Gl1Unsupported( "array constructors" );
+		}
+		const [ index, end ] = Balanced( code, open + 1 );
+		const at = `( ${ index.trim() } )`;
+		const items = Items( list );
+		const choice = items.slice( 0, -1 ).reduceRight(
+			( rest, item, i ) => (
+				`( ${ at } == ${ i } ? ${ item } : ${ rest } )`
+			),
+			items.at( -1 )!,
+		);
+
+		out += code.slice( from, match.index ) + choice;
+		from = end + 1;
+		start.lastIndex = from;
+	}
+	return out + code.slice( from );
+}
+
 /** GLSL ES 3.00 from three.js's builder, as GLSL ES 1.00. */
 export class Glsl1NodeBuilder extends Glsl3 {
 	/** The fragment shader's outputs beyond the first (WEBGL_draw_buffers). */
@@ -204,6 +273,36 @@ export class Glsl1NodeBuilder extends Glsl3 {
 		);
 	}
 
+	/**
+	 * A uniform array (three.js's NodeBuffer block, its elements padded to
+	 * vec4): a vec4 array uploaded as a block is (Ubo.ts).
+	 */
+	public override getUniforms( stage: Stage ): string {
+		return super.getUniforms( stage ).replace(
+			// eslint-disable-next-line @cse/max-len -- a pattern
+			/^uniform (?:\w+ )?(NodeBuffer_\w+) \{\n\t(\w+) (\w+)\[(\d*)\];\n\};$/gmu,
+			( _, block: string, type: string, name: string, count: string ) => {
+				if ( type !== "vec4" || !count ) {
+					throw new Gl1Unsupported( `uniform arrays of ${ type }` );
+				}
+				const array = UboArrayName( block );
+
+				return [
+					UboMarker(
+						{
+							Name: block,
+							Vec4s: Number( count ),
+							Ints: [],
+							Uints: [],
+						},
+					),
+					`uniform vec4 ${ array }[ ${ count } ];`,
+					`#define ${ name } ${ array }`,
+				].join( "\n" );
+			},
+		);
+	}
+
 	public override getStructs( stage: Stage ): string {
 		return super.getStructs( stage ).replace(
 			/^layout\( location = (\d+) \) out (\w+) (\w+);$/gmu,
@@ -220,8 +319,13 @@ export class Glsl1NodeBuilder extends Glsl3 {
 		);
 	}
 
+	/**
+	 * GLSL ES 1.00 has no gl_VertexID: the vertex's index as an attribute,
+	 * where the geometry has one (three.js's full-screen triangle does: CSE).
+	 */
 	public getVertexIndex(): string {
-		throw new Gl1Unsupported( "the vertex index" );
+		return `int( ${ this.getAttribute( "cse_vertexIndex", "float" ).name } `
+			+ ")";
 	}
 
 	public getInstanceIndex(): string {
@@ -371,7 +475,7 @@ export class Glsl1NodeBuilder extends Glsl3 {
 			extensions.add( `GL_${ extension.replace( /^WEBGL_/u, "EXT_" ) }` );
 		};
 
-		code = code
+		code = ArrayReads( code )
 			.replace( /\buint\b/gu, "int" )
 			.replace( /\buvec([234])\b/gu, "ivec$1" )
 			.replace( /\b(\d+)u\b/gu, "$1" )

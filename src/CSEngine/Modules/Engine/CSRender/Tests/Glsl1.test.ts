@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BoxGeometry, Color, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, WebGPURenderer } from "three/webgpu";
 import GLSLNodeBuilder from "three/src/renderers/webgl-fallback/nodes/GLSLNodeBuilder.js";
 import { CsScene, GenerateGlsl1 } from "../Source/Index";
-import { Glsl1NodeBuilder, GroupLayout, UboMember } from "../Source/WebGL1/Glsl1NodeBuilder";
+import { ArrayReads, Glsl1NodeBuilder, GroupLayout, UboMember } from "../Source/WebGL1/Glsl1NodeBuilder";
 import { WebGL1Renderer } from "../Source/WebGL1/WebGL1Renderer";
 
 const Glsl3 = GLSLNodeBuilder.prototype as unknown as Record<string, ( ...args: unknown[] ) => string>;
@@ -124,10 +124,15 @@ describe( "the parts of a shader, a step down", () => {
 		expect( builder["generateTextureLoad"]!( { ...data, type: 1009 }, "x", "uv", "0", null, null ) ).toMatch( /^texture\(/ );
 	} );
 
-	it( "has no vertex, instance or draw index", () => {
+	it( "a vertex index by attribute, no instance index, a draw index by uniform", () => {
 		const builder = Builder();
 
-		expect( () => builder["getVertexIndex"]!() ).toThrow( /vertex index/ );
+		const attribute = vi.fn( ( name: string ) => ( { name } ) );
+
+		builder["getAttribute"] = attribute as never;
+		// (three.js's full-screen triangle has the attribute: CSE)
+		expect( builder["getVertexIndex"]!() ).toBe( "int( cse_vertexIndex )" );
+		expect( attribute ).toHaveBeenCalledWith( "cse_vertexIndex", "float" );
 		expect( () => builder["getInstanceIndex"]!() ).toThrow( /instance index/ );
 		// a BatchedMesh's draw: the uniform three.js sets per draw (no WEBGL_multi_draw)
 		expect( Builder( ( name ) => name !== "WEBGL_multi_draw" )["getDrawIndex"]!() ).toBe( "nodeUniformDrawId" );
@@ -150,6 +155,33 @@ describe( "the parts of a shader, a step down", () => {
 			"#define v ivec3( cse_ubo_g[ 1 ].xyz )",
 			"#define c cse_ubo_g[ 2 ].xyz",
 		].join( "\n" ) );
+	} );
+} );
+
+describe( "arrays, a step down", () => {
+	it( "a uniform array (a NodeBuffer block of vec4) as a vec4 array uploaded as a block", () => {
+		const builder = Builder();
+
+		Parent( "getUniforms", "uniform NodeBuffer_nodeUniform3 {\n\tvec4 nodeUniform3[5];\n};\nuniform sampler2D map;" );
+		expect( builder["getUniforms"]!( "fragment" ) ).toBe( [
+			"// cse-ubo NodeBuffer_nodeUniform3 5 - -",
+			"uniform vec4 cse_ubo_NodeBuffer_nodeUniform3[ 5 ];",
+			"#define nodeUniform3 cse_ubo_NodeBuffer_nodeUniform3",
+			"uniform sampler2D map;",
+		].join( "\n" ) );
+		for ( const block of [ "uniform NodeBuffer_m {\n\tmat4 m[2];\n};", "uniform highp NodeBuffer_u {\n\tvec4 u[];\n};" ] ) {
+			Parent( "getUniforms", block );
+			expect( () => builder["getUniforms"]!( "vertex" ) ).toThrow( /uniform arrays of/ );
+		}
+	} );
+
+	it( "a constant array read at an index as a choice by the index", () => {
+		expect( ArrayReads( "x = float[ 3 ]( -1.0, f( a, b ), 3.0 )[ int( i ) ];" ) )
+			.toBe( "x = ( ( int( i ) ) == 0 ? -1.0 : ( ( int( i ) ) == 1 ? f( a, b ) : 3.0 ) );" );
+		expect( ArrayReads( "y = vec2[2]( v[ 0 ], w ) [ k ] + z;" ) ).toBe( "y = ( ( k ) == 0 ? v[ 0 ] : w ) + z;" );
+		expect( ArrayReads( "nothing to do" ) ).toBe( "nothing to do" );
+		expect( () => ArrayReads( "float[ 2 ]( 1.0, 2.0 );" ) ).toThrow( /array constructors/ );
+		expect( () => ArrayReads( "float[ 2 ]( 1.0, 2.0" ) ).toThrow( /unbalanced/ );
 	} );
 } );
 

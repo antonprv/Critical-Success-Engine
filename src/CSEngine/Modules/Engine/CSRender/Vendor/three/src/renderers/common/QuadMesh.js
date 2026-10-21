@@ -31,6 +31,8 @@ class QuadGeometry extends BufferGeometry {
 
 		this.setAttribute( 'position', new Float32BufferAttribute( [ - 1, 3, 0, - 1, - 1, 0, 3, - 1, 0 ], 3 ) );
 		this.setAttribute( 'uv', new Float32BufferAttribute( uv, 2 ) );
+		// CSE: each vertex's index, for WebGL1 (GLSL ES 1.00 has no gl_VertexID; Glsl1NodeBuilder reads it)
+		this.setAttribute( 'cse_vertexIndex', new Float32BufferAttribute( [ 0, 1, 2 ], 1 ) );
 
 	}
 

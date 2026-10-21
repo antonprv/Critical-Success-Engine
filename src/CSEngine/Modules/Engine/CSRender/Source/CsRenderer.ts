@@ -4,11 +4,14 @@
 import {
 	HalfFloatType,
 	PMREMGenerator,
+	RenderPipeline,
 	UnsignedByteType,
 	WebGPURenderer,
 	type Texture,
 } from "three/webgpu";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { fxaa } from "three/addons/tsl/display/FXAANode.js";
+import { pass, renderOutput } from "three/tsl";
 import {
 	ChooseBackend,
 	type BackendChoice,
@@ -36,13 +39,31 @@ export interface RendererLike {
 	readonly info: { render: { drawCalls: number; triangles: number; }; };
 	readonly backend: {
 		readonly gl?: WebGL2RenderingContext;
-		readonly device?: { queue: { onSubmittedWorkDone(): Promise<void>; }; };
+		readonly device?: {
+			queue: { onSubmittedWorkDone(): Promise<void>; };
+			adapterInfo?: {
+				vendor: string;
+				architecture: string;
+				description: string;
+			};
+		};
 	};
+}
+
+/** What draws a scene's frames through passes (FXAA). */
+export interface PipelineLike {
+	render(): void;
+	dispose(): void;
 }
 
 export interface CsRendererOptions {
 	Backend?: BackendChoice;
+	/** Multisampled edges (the canvas's MSAA). */
 	Antialias?: boolean;
+	/** Edges smoothed by FXAA: one pass over the finished frame. */
+	Fxaa?: boolean;
+	/** Makes a scene's FXAA pipeline (tests make a stand-in). */
+	MakePipeline?: ( three: RendererLike, scene: CsScene ) => PipelineLike;
 	/** `navigator.gpu` (tests give another). */
 	Gpu?: GpuLike | undefined;
 	/** WebGL1: extensions to act as if the browser lacked (`?gl1ext=none`). */
@@ -86,6 +107,20 @@ function MakeEnvironment( three: RendererLike ): Texture {
 	return texture;
 }
 
+/**
+ * The scene drawn, its colours put out (tone mapping, sRGB), then FXAA over
+ * them: FXAA wants the colours as they are shown.
+ */
+function MakeFxaa( three: RendererLike, scene: CsScene ): PipelineLike {
+	const pipeline = new RenderPipeline( three as unknown as WebGPURenderer );
+
+	pipeline.outputColorTransform = false;
+	pipeline.outputNode = fxaa(
+		renderOutput( pass( scene.Scene, scene.Camera ) ),
+	);
+	return pipeline;
+}
+
 function MakeThree(
 	parameters: Record<string, unknown>,
 	backend: CsBackend,
@@ -113,6 +148,9 @@ export class CsRenderer {
 	/** WebGPU: frames submitted and not yet done. */
 	private _submitted = 0;
 
+	/** The scenes' FXAA pipelines. */
+	private readonly _pipelines = new Map<CsScene, PipelineLike>();
+
 	/** The environments made for scenes, and of what. */
 	private readonly _environments = new WeakMap<
 		CsScene,
@@ -125,6 +163,10 @@ export class CsRenderer {
 		private readonly _makeEnvironment: NonNullable<
 			CsRendererOptions["MakeEnvironment"]
 		> = MakeEnvironment,
+		private readonly _makePipeline: CsRendererOptions["MakePipeline"]
+			| null = null,
+		/** Whether the GPU draws instances (bare WebGL1: not). */
+		public readonly Instancing = true,
 	) {
 		this._gl = _three.backend.gl ?? null;
 	}
@@ -138,6 +180,7 @@ export class CsRenderer {
 			wanted,
 			"Gpu" in options ? options.Gpu : undefined,
 		);
+		let instancing = true;
 		const parameters: Record<string, unknown> = {
 			canvas,
 			antialias: options.Antialias ?? false,
@@ -165,6 +208,7 @@ export class CsRenderer {
 			const context = WebGL2On1( gl1, { Hide: options.Gl1Hide ?? [] } );
 
 			parameters["context"] = context;
+			instancing = context.Caps.Instancing;
 			// no multisampled targets; half floats where they can be drawn into
 			parameters["antialias"] = false;
 			parameters["outputBufferType"] = context.Caps.HalfFloatTarget
@@ -174,7 +218,35 @@ export class CsRenderer {
 		const three = ( options.Make ?? MakeThree )( parameters, backend );
 
 		await three.init();
-		return new CsRenderer( three, backend, options.MakeEnvironment );
+		return new CsRenderer(
+			three,
+			backend,
+			options.MakeEnvironment,
+			options.Fxaa ? options.MakePipeline ?? MakeFxaa : null,
+			instancing,
+		);
+	}
+
+	/** The GPU that draws, as the browser names it ("" if it doesn't). */
+	public get Gpu(): string {
+		const gl = this._gl;
+
+		if ( gl ) {
+			const names = gl.getExtension( "WEBGL_debug_renderer_info" );
+
+			return String(
+				gl.getParameter(
+					names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER,
+				),
+			);
+		}
+		const info = this._three.backend.device?.adapterInfo;
+
+		return info
+			? [ info.vendor, info.architecture, info.description ].filter(
+				Boolean,
+			).join( " " )
+			: "";
 	}
 
 	/** three.js's renderer (the loaders ask it what the GPU takes). */
@@ -202,10 +274,19 @@ export class CsRenderer {
 		this._three.shadowMap.enabled = scene.Lights.Shadows
 			&& this.Backend !== "WebGL1";
 		this.Environment( scene );
+		for ( const before of scene.BeforeRender ) {
+			before();
+		}
 		if ( this.Backend === "WebGL1" ) {
 			CpuMorph( scene.Scene );
 		}
-		this._three.render( scene.Scene, scene.Camera );
+		const pipeline = this.Pipeline( scene );
+
+		if ( pipeline ) {
+			pipeline.render();
+		} else {
+			this._three.render( scene.Scene, scene.Camera );
+		}
 		this.Fence();
 	}
 
@@ -235,6 +316,9 @@ export class CsRenderer {
 		for ( const fence of this._fences.splice( 0 ) ) {
 			this._gl!.deleteSync( fence );
 		}
+		for ( const pipeline of this._pipelines.values() ) {
+			pipeline.dispose();
+		}
 		this._three.dispose();
 	}
 
@@ -257,6 +341,20 @@ export class CsRenderer {
 
 		scene.Scene.environment = texture;
 		this._environments.set( scene, { Kind: wanted, Texture: texture } );
+	}
+
+	/** A scene's FXAA pipeline (made on its first frame), or null: no FXAA. */
+	private Pipeline( scene: CsScene ): PipelineLike | null {
+		if ( !this._makePipeline ) {
+			return null;
+		}
+		let pipeline = this._pipelines.get( scene );
+
+		if ( !pipeline ) {
+			pipeline = this._makePipeline( this._three, scene );
+			this._pipelines.set( scene, pipeline );
+		}
+		return pipeline;
 	}
 
 	/** Marks the end of a frame's GPU work. */

@@ -20,7 +20,8 @@ const Drawer: Record<string, string> = {
 	"webgpu": "WebGPU",
 };
 
-for ( const scene of [ "primitives", "pbr", "models" ] ) {
+// (fxaa: the primitives with FXAA over them)
+for ( const scene of [ "primitives", "pbr", "models", "fxaa" ] ) {
 	test(
 		`the ${ scene } scene draws as its picture`,
 		async ( { page, query }, info ) => {
@@ -41,7 +42,9 @@ for ( const scene of [ "primitives", "pbr", "models" ] ) {
 				scene === "models" && info.project.name === "webgl1-bare",
 				"no float textures",
 			);
-			await page.goto( `/?${ query }&scene=${ scene }` );
+			const shown = scene === "fxaa" ? "primitives&aa=fxaa" : scene;
+
+			await page.goto( `/?${ query }&scene=${ shown }` );
 			if ( info.project.name === "webgpu" ) {
 				test.skip(
 					!await page.evaluate( async () => await (

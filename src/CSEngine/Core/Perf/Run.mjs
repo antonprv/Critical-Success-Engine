@@ -234,7 +234,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		"## The machine",
 		"",
 		`- CPU: ${ machine.cpu } (${ machine.threads } threads), ${ machine.memoryGb } GB RAM; power: ${ machine.acPower === null ? "?" : machine.acPower ? "AC" : "battery" }`,
-		`- GPU: ${ machine.gpu || "?" } - WebGL renderer: ${ gpu?.renderer ?? "?" }${ WrongGpu( machine.gpu, gpu?.renderer ) ? " - 🔴 the integrated GPU drew, not the discrete one" : "" }`,
+		`- GPU: ${ machine.gpu || "?" } - WebGL renderer: ${ gpu?.renderer ?? "?" }${ gpu?.gpu ? ` (${ gpu.gpu })` : "" }${ WrongGpu( machine.gpu, gpu?.gpu || gpu?.renderer ) ? " - 🔴 the integrated GPU drew, not the discrete one" : "" }`,
 		`- Browser: Chromium ${ browserVersion }, ${ Headless ? "headless" : "a window" } of ${ Viewport.width }x${ Viewport.height }, flags: ${ flags.join( " " ) }`,
 		`- Method: ${ Warmup } s warm-up, then ${ Runs } windows of ${ Seconds } s; the median window is reported, fps min..max shows the spread.`,
 		"",
@@ -312,7 +312,8 @@ for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
 	}
 	await site.stop();
 }
-if ( WrongGpu( machine.gpu, gpu?.renderer ) ) {
+// (CSRender names its GPU apart from itself)
+if ( WrongGpu( machine.gpu, gpu?.gpu || gpu?.renderer ) ) {
 	console.error( `[perf] the integrated GPU drew (${ gpu.renderer }), not the discrete one (${ machine.gpu }): the numbers are not this machine's best` );
 }
 const browserVersion = browser.version();

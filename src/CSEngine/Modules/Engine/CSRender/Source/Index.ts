@@ -7,6 +7,7 @@
 // ?renderer=csr.
 export * from "./Backend";
 export * from "./CsRenderer";
+export * from "./CsInstances";
 export * from "./CsLights";
 export * from "./CsModels";
 export * from "./CsScene";

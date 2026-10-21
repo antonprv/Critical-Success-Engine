@@ -17,6 +17,7 @@ const [ gpu = "auto", out = "shot.png" ] = process.argv.slice( 2 ).filter( ( a )
 const windowed = process.argv.includes( "--window" );
 const bare = process.argv.includes( "--bare" ) ? "&gl1ext=none" : "";
 const scene = process.argv.find( ( a ) => a.startsWith( "--scene=" ) )?.slice( 8 );
+const fxaa = process.argv.includes( "--fxaa" ) ? "&aa=fxaa" : "";
 const server = await createServer( { configFile: new URL( "../vite.config.ts", import.meta.url ).pathname.replace( /^\/(\w:)/, "$1" ), logLevel: "warn" } );
 
 await server.listen();
@@ -31,7 +32,7 @@ const log = [];
 
 page.on( "console", ( message ) => log.push( `${ message.type() }: ${ message.text() }` ) );
 page.on( "pageerror", ( error ) => log.push( `pageerror: ${ error.message }` ) );
-await page.goto( `http://127.0.0.1:5191/?gpu=${ gpu }${ bare }${ scene ? `&scene=${ scene }` : "" }` );
+await page.goto( `http://127.0.0.1:5191/?gpu=${ gpu }${ bare }${ fxaa }${ scene ? `&scene=${ scene }` : "" }` );
 await page.waitForFunction( () => document.title.startsWith( "CSRender" ) || document.title.startsWith( "failed" ), null, { timeout: 120_000 } )
 	.catch( () => undefined );
 const title = await page.title();

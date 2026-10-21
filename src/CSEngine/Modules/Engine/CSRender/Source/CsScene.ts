@@ -7,8 +7,11 @@ import {
 	BoxGeometry,
 	CapsuleGeometry,
 	Color,
+	BufferGeometry,
 	CylinderGeometry,
+	DoubleSide,
 	Float32BufferAttribute,
+	FrontSide,
 	InstancedMesh,
 	LOD,
 	Matrix4,
@@ -24,7 +27,6 @@ import {
 	SphereGeometry,
 	Vector3,
 	type AnimationClip,
-	type BufferGeometry,
 	type Material,
 	type Object3D,
 	type Texture,
@@ -44,7 +46,11 @@ export type CsShape =
 	| { Kind: "Capsule"; Radius: number; Height: number; }
 	| { Kind: "Cylinder"; Diameter: number; Height: number; }
 	/** A geometry made elsewhere (a Draco one): shared, never disposed here. */
-	| { Kind: "Geometry"; Geometry: BufferGeometry; };
+	| { Kind: "Geometry"; Geometry: BufferGeometry; }
+	/**
+	 * A triangle soup: x, y, z per vertex, three vertices a triangle (flat).
+	 */
+	| { Kind: "Triangles"; Vertices: readonly number[]; };
 
 /** One of a batch's entities: its shape, pose and colour. */
 export interface CsBatchItem {
@@ -80,6 +86,8 @@ export interface CsSurface {
 	/** Light of its own, sRGB, and how bright. */
 	Emissive?: Tuple3;
 	EmissiveIntensity?: number;
+	/** Any material: both sides drawn (a soup of triangles, say). */
+	DoubleSided?: boolean;
 }
 
 /** A material of the node system with a colour. */
@@ -126,6 +134,9 @@ export class CsScene {
 	public readonly Camera = new PerspectiveCamera( 60, 1, 0.05, 500 );
 
 	public readonly Lights = new CsLights( this.Scene, this.Camera );
+
+	/** Run by the renderer before each frame (what goes to the GPU once). */
+	public readonly BeforeRender: ( () => void )[] = [];
 
 	/** The entities: a mesh, or a model's copy, instances, a batch, a LOD. */
 	private readonly _entities = new Map<number, Object3D>();
@@ -579,6 +590,9 @@ export class CsScene {
 	private static Surface( material: NodeMaterial, surface: CsSurface ): void {
 		const pbr = material as MeshPhysicalNodeMaterial;
 
+		if ( surface.DoubleSided !== undefined ) {
+			material.side = surface.DoubleSided ? DoubleSide : FrontSide;
+		}
 		if ( !( material instanceof MeshStandardNodeMaterial ) ) {
 			return;
 		}
@@ -596,14 +610,51 @@ export class CsScene {
 		}
 	}
 
+	/** A shape's geometry (the caller's to dispose, but a given one's). */
+	public static Shaped( shape: CsShape ): BufferGeometry {
+		return CsScene.Geometry( shape );
+	}
+
+	/** A lit material of a colour (white: instances colour it). */
+	public static Lit( color: Tuple3 = [ 1, 1, 1 ] ): MeshLambertNodeMaterial {
+		return new MeshLambertNodeMaterial( { color: CsScene.Srgb( color ) } );
+	}
+
+	/**
+	 * A sphere's segments around by its size: a small ball needs far fewer
+	 * triangles than a big one to look round (24 at 2 m and above, 8 at the
+	 * least) - as the Babylon renderer has it.
+	 */
+	public static SphereSegments( diameter: number ): number {
+		return Math.max( 8, Math.min( 24, Math.round( 2 + diameter * 10 ) ) );
+	}
+
 	private static Geometry( shape: CsShape ): BufferGeometry {
 		switch ( shape.Kind ) {
 			case "Geometry":
 				return shape.Geometry;
+			case "Triangles": {
+				// never shared: per-vertex normals are the faces'
+				const geometry = new BufferGeometry();
+
+				geometry.setAttribute(
+					"position",
+					new Float32BufferAttribute( shape.Vertices, 3 ),
+				);
+				geometry.computeVertexNormals();
+				return geometry;
+			}
 			case "Box":
 				return new BoxGeometry( ...shape.Size );
-			case "Sphere":
-				return new SphereGeometry( shape.Diameter / 2, 24, 16 );
+			case "Sphere": {
+				const around = CsScene.SphereSegments( shape.Diameter );
+
+				return new SphereGeometry(
+					shape.Diameter / 2,
+					around,
+					Math.max( 6, Math.round( around * 2 / 3 ) ),
+				);
+			}
 			case "Capsule":
 				return new CapsuleGeometry(
 					shape.Radius,

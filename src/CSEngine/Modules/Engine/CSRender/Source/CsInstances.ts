@@ -1,0 +1,271 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import {
+	Color,
+	InstancedMesh,
+	SRGBColorSpace,
+	type BufferGeometry,
+	type Material,
+	type Scene,
+} from "three/webgpu";
+
+type Tuple3 = [number, number, number];
+
+/** What the pool knows of an instance (for tests and tools). */
+export interface CsInstanceInfo {
+	Position: Tuple3;
+	Rotation: [number, number, number, number];
+	Color: Tuple3;
+	Visible: boolean;
+}
+
+const PoseStride = 7;
+
+/**
+ * Many entities of one shape drawn as one mesh (an InstancedMesh): each with
+ * its own pose and colour (sRGB, as the engine gives colours), shown or not.
+ * One draw call and no scene object per entity. Slots are dense: a removed
+ * instance's slot takes the last one. Poses are written straight into the
+ * matrices, nothing allocated per entity or frame; what changed goes to the
+ * GPU once, at Flush.
+ */
+export class CsInstances {
+	private _mesh: InstancedMesh;
+
+	private _poses: Float64Array;
+
+	private readonly _colors: number[] = [];
+
+	private readonly _visible: boolean[] = [];
+
+	private readonly _ids: number[] = [];
+
+	private _dirty = false;
+
+	private readonly _color = new Color();
+
+	public constructor(
+		private readonly _scene: Scene,
+		private readonly _geometry: BufferGeometry,
+		private readonly _material: Material,
+		private _capacity = 16,
+	) {
+		this._mesh = this.Make( _capacity );
+		this._poses = new Float64Array( _capacity * PoseStride );
+	}
+
+	/** The mesh that draws them (it is replaced when the pool grows). */
+	public get Mesh(): InstancedMesh {
+		return this._mesh;
+	}
+
+	public get Count(): number {
+		return this._ids.length;
+	}
+
+	/** An entity's instance; its slot. */
+	public Add( id: number, pose: readonly number[], color: Tuple3 ): number {
+		const slot = this._ids.length;
+
+		if ( slot === this._capacity ) {
+			this.Grow();
+		}
+		this._ids.push( id );
+		this._visible.push( true );
+		this._colors.push( ...color );
+		this.SetColor( slot, color );
+		this.SetPose(
+			slot,
+			pose[0]!,
+			pose[1]!,
+			pose[2]!,
+			pose[3]!,
+			pose[4]!,
+			pose[5]!,
+			pose[6]!,
+		);
+		return slot;
+	}
+
+	public SetPose(
+		slot: number,
+		px: number, py: number, pz: number,
+		qx: number, qy: number, qz: number, qw: number,
+	): void {
+		const p = this._poses;
+		const at = slot * PoseStride;
+
+		p[at] = px;
+		p[at + 1] = py;
+		p[at + 2] = pz;
+		p[at + 3] = qx;
+		p[at + 4] = qy;
+		p[at + 5] = qz;
+		p[at + 6] = qw;
+		if ( this._visible[slot] ) {
+			this.WriteMatrix( slot );
+		}
+	}
+
+	public SetColor( slot: number, [ r, g, b ]: Tuple3 ): void {
+		this._colors.splice( slot * 3, 3, r, g, b );
+		this._mesh.setColorAt(
+			slot,
+			this._color.setRGB( r, g, b, SRGBColorSpace ),
+		);
+		this._dirty = true;
+	}
+
+	/** A hidden instance is drawn at no size (its pose is kept). */
+	public SetVisible( slot: number, visible: boolean ): void {
+		this._visible[slot] = visible;
+		if ( visible ) {
+			this.WriteMatrix( slot );
+			return;
+		}
+		this._mesh.instanceMatrix.array.fill( 0, slot * 16, slot * 16 + 16 );
+		this._dirty = true;
+	}
+
+	/**
+	 * Removes a slot: the last one moves in; its entity's id (null if none).
+	 */
+	public Remove( slot: number ): number | null {
+		const last = this._ids.length - 1;
+		const moved = slot === last ? null : this._ids[last]!;
+
+		if ( moved !== null ) {
+			const matrices = this._mesh.instanceMatrix.array;
+
+			this._ids[slot] = moved;
+			this._visible[slot] = this._visible[last]!;
+			this._poses.copyWithin(
+				slot * PoseStride,
+				last * PoseStride,
+				last * PoseStride + PoseStride,
+			);
+			matrices.copyWithin( slot * 16, last * 16, last * 16 + 16 );
+			this.SetColor(
+				slot,
+				this._colors.slice( last * 3, last * 3 + 3 ) as Tuple3,
+			);
+		}
+		this._ids.pop();
+		this._visible.pop();
+		this._colors.length = last * 3;
+		this._mesh.count = this._ids.length;
+		this._dirty = true;
+		return moved;
+	}
+
+	/** What changed, to the GPU (once a frame, before drawing). */
+	public Flush(): void {
+		if ( !this._dirty ) {
+			return;
+		}
+		this._dirty = false;
+		this._mesh.count = this._ids.length;
+		this._mesh.instanceMatrix.needsUpdate = true;
+		this._mesh.instanceColor!.needsUpdate = true;
+	}
+
+	public Describe( slot: number ): CsInstanceInfo {
+		const p = this._poses.subarray(
+			slot * PoseStride,
+			slot * PoseStride + PoseStride,
+		);
+
+		return {
+			Position: [ p[0]!, p[1]!, p[2]! ],
+			Rotation: [ p[3]!, p[4]!, p[5]!, p[6]! ],
+			Color: this._colors.slice( slot * 3, slot * 3 + 3 ) as Tuple3,
+			Visible: this._visible[slot]!,
+		};
+	}
+
+	/**
+	 * Takes the mesh out of the scene (the geometry and material are the
+	 * owner's).
+	 */
+	public Dispose(): void {
+		this._scene.remove( this._mesh );
+		this._mesh.dispose();
+	}
+
+	private Make( capacity: number ): InstancedMesh {
+		const mesh = new InstancedMesh(
+			this._geometry,
+			this._material,
+			capacity,
+		);
+
+		// as a whole it is everywhere: the GPU drops what is off screen
+		mesh.frustumCulled = false;
+		mesh.castShadow = mesh.receiveShadow = true;
+		mesh.count = 0;
+		mesh.setColorAt( 0, this._color.setRGB( 1, 1, 1 ) );
+		this._scene.add( mesh );
+		return mesh;
+	}
+
+	/** Twice the room: a new mesh with the instances so far. */
+	private Grow(): void {
+		const old = this._mesh;
+		const poses = this._poses;
+
+		this._capacity *= 2;
+		this._mesh = this.Make( this._capacity );
+		this._mesh.instanceMatrix.array.set( old.instanceMatrix.array );
+		this._mesh.instanceColor!.array.set( old.instanceColor!.array );
+		this._poses = new Float64Array( this._capacity * PoseStride );
+		this._poses.set( poses );
+		this._scene.remove( old );
+		old.dispose();
+		this._dirty = true;
+	}
+
+	/** A slot's matrix from its pose: rotation, then position (scale 1). */
+	private WriteMatrix( slot: number ): void {
+		const p = this._poses;
+		const at = slot * PoseStride;
+		const [ x, y, z, w ] = [
+			p[at + 3]!,
+			p[at + 4]!,
+			p[at + 5]!,
+			p[at + 6]!,
+		];
+		const m = this._mesh.instanceMatrix.array;
+		const o = slot * 16;
+		const x2 = x + x;
+		const y2 = y + y;
+		const z2 = z + z;
+		const xx = x * x2;
+		const xy = x * y2;
+		const xz = x * z2;
+		const yy = y * y2;
+		const yz = y * z2;
+		const zz = z * z2;
+		const wx = w * x2;
+		const wy = w * y2;
+		const wz = w * z2;
+
+		m[o] = 1 - ( yy + zz );
+		m[o + 1] = xy + wz;
+		m[o + 2] = xz - wy;
+		m[o + 3] = 0;
+		m[o + 4] = xy - wz;
+		m[o + 5] = 1 - ( xx + zz );
+		m[o + 6] = yz + wx;
+		m[o + 7] = 0;
+		m[o + 8] = xz + wy;
+		m[o + 9] = yz - wx;
+		m[o + 10] = 1 - ( xx + yy );
+		m[o + 11] = 0;
+		m[o + 12] = p[at]!;
+		m[o + 13] = p[at + 1]!;
+		m[o + 14] = p[at + 2]!;
+		m[o + 15] = 1;
+		this._dirty = true;
+	}
+}
