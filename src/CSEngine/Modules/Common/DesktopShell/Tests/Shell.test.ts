@@ -15,9 +15,12 @@ import {
 	AreFileTypesRegistered,
 	FileLog,
 	FilesInArguments,
+	QueryDefault,
 	RegisterFileTypes,
 	RegistryCommands,
+	RunRegistry,
 	SingleInstance,
+	type ExecFile,
 	type ShellApp,
 } from "../Source/Index.ts";
 
@@ -221,6 +224,33 @@ describe( "file types", () => {
 		};
 
 		expect( await AreFileTypesRegistered( root ) ).toBe( false );
+	} );
+
+	it( "run reg.exe: its answer read, its failure reported", async () => {
+		const answer = ( error: Error | null, stdout: string ): ExecFile => (
+			_file,
+			_args,
+			_options,
+			callback,
+		) => callback( error, stdout );
+		const value = [
+			"HKEY_CURRENT_USER\\Software\\Classes\\.cstables",
+			"    (Default)    REG_SZ    CriticalSuccess.TableEditor.cstables  ",
+		].join( "\r\n" );
+
+		expect( await QueryDefault( "key", answer( null, value ) ) )
+			.toBe( "CriticalSuccess.TableEditor.cstables" );
+		// set but empty, not there
+		expect( await QueryDefault( "key", answer( null, "(no value)" ) ) )
+			.toBeNull();
+		expect( await QueryDefault( "key", answer( new Error( "no" ), "" ) ) )
+			.toBeNull();
+		await expect( RunRegistry( [ "add" ], answer( null, "" ) ) )
+			.resolves.toBeUndefined();
+		const denied = answer( new Error( "denied" ), "" );
+
+		await expect( RunRegistry( [ "add" ], denied ) )
+			.rejects.toThrow( "denied" );
 	} );
 
 	it( "are written with reg.exe (a failure is reported)", async () => {

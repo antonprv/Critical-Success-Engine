@@ -120,15 +120,33 @@ export interface FileTypeRegistration {
 /** Runs reg.exe (tests replace it). */
 export type RegistryRunner = ( args: string[] ) => Promise<void>;
 
-const Reg: RegistryRunner = ( args ) => new Promise( ( done, fail ) => {
-	execFile( "reg.exe", args, { windowsHide: true }, ( error ) => {
-		if ( error ) {
-			fail( error );
-		} else {
-			done();
-		}
+/** Runs a program and gives its output (node's execFile; tests replace it). */
+export type ExecFile = (
+	file: string,
+	args: string[],
+	options: { windowsHide: boolean; },
+	callback: ( error: Error | null, stdout: string ) => void,
+) => unknown;
+
+const NodeExecFile = execFile as unknown as ExecFile;
+
+/** Runs reg.exe with the arguments; its failure is the promise's. */
+export function RunRegistry(
+	args: string[],
+	exec: ExecFile = NodeExecFile,
+): Promise<void> {
+	return new Promise( ( done, fail ) => {
+		exec( "reg.exe", args, { windowsHide: true }, ( error ) => {
+			if ( error ) {
+				fail( error );
+			} else {
+				done();
+			}
+		} );
 	} );
-} );
+}
+
+const Reg: RegistryRunner = ( args ) => RunRegistry( args );
 
 /** The registry keys and values of a registration (HKCU: no admin rights). */
 export function RegistryCommands(
@@ -218,9 +236,12 @@ export async function AreFileTypesRegistered(
 }
 
 /** The default value of a registry key (null: no such key). */
-function QueryDefault( key: string ): Promise<string | null> {
+export function QueryDefault(
+	key: string,
+	exec: ExecFile = NodeExecFile,
+): Promise<string | null> {
 	return new Promise( ( done ) => {
-		execFile(
+		exec(
 			"reg.exe",
 			[ "query", key, "/ve" ],
 			{ windowsHide: true },
