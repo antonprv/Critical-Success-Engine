@@ -3,6 +3,8 @@
 
 // eslint-disable-next-line @cse/max-len -- a module path
 import GLSLNodeBuilder from "three/src/renderers/webgl-fallback/nodes/GLSLNodeBuilder.js";
+// eslint-disable-next-line @cse/max-len -- a module path
+import WGSLNodeBuilder from "three/src/renderers/webgpu/nodes/WGSLNodeBuilder.js";
 import {
 	WebGPURenderer,
 	type Camera,
@@ -11,13 +13,19 @@ import {
 	type Scene,
 } from "three/webgpu";
 
-/** A material's shaders in GLSL ES 3.00 (WebGL2), from the node system. */
-export interface GlslShaders {
+/** A material's shaders, as the node system builds them. */
+export interface Shaders {
 	Vertex: string;
 	Fragment: string;
 }
 
-/** What GLSLNodeBuilder is given and gives back (not in three.js's types). */
+/** GLSL ES 3.00, for WebGL2. */
+export type GlslShaders = Shaders;
+
+/** WGSL, for WebGPU. */
+export type WgslShaders = Shaders;
+
+/** What a node builder is given and gives back (not in three.js's types). */
 interface Builder {
 	scene: Scene;
 	camera: Camera;
@@ -27,6 +35,8 @@ interface Builder {
 	fragmentShader: string;
 	build(): void;
 }
+
+type BuilderClass = new ( mesh: Mesh, renderer: WebGPURenderer ) => unknown;
 
 /** A canvas nothing is drawn on: the renderer needs one to exist. */
 const NoCanvas = {
@@ -38,22 +48,50 @@ const NoCanvas = {
 	removeEventListener: Function.prototype,
 };
 
-let Offline: WebGPURenderer | null = null;
+const Offline = new Map<boolean, WebGPURenderer>();
 
 /**
- * A renderer that only builds shaders: on WebGL2, never started (no GPU, so
- * it works in Node too), its bind groups not shared.
+ * A renderer that only builds shaders: on WebGL2 or WebGPU, never started
+ * (no GPU, so it works in Node too), its bind groups not shared.
  */
-function OfflineRenderer(): WebGPURenderer {
-	if ( !Offline ) {
-		Offline = new WebGPURenderer( {
-			forceWebGL: true,
+function OfflineRenderer( webgl: boolean ): WebGPURenderer {
+	let renderer = Offline.get( webgl );
+
+	if ( !renderer ) {
+		renderer = new WebGPURenderer( {
+			forceWebGL: webgl,
 			canvas: NoCanvas as unknown as HTMLCanvasElement,
 		} );
-		( Offline as unknown as { _bindings?: unknown; } )._bindings =
+		( renderer as unknown as { _bindings?: unknown; } )._bindings =
 			undefined;
+		Offline.set( webgl, renderer );
 	}
-	return Offline;
+	return renderer;
+}
+
+function Generate(
+	Class: BuilderClass,
+	webgl: boolean,
+	mesh: Mesh,
+	scene: Scene,
+	camera: Camera,
+): Shaders {
+	const renderer = OfflineRenderer( webgl );
+	const builder = new Class( mesh, renderer ) as Builder;
+	// the scene's lights, as a frame's render list would give them
+	const lights: Light[] = [];
+
+	scene.traverse( ( object ) => {
+		if ( ( object as Light ).isLight ) {
+			lights.push( object as Light );
+		}
+	} );
+	builder.scene = scene;
+	builder.camera = camera;
+	builder.material = mesh.material;
+	builder.lightsNode = renderer.lighting.getNode( scene ).setLights( lights );
+	builder.build();
+	return { Vertex: builder.vertexShader, Fragment: builder.fragmentShader };
 }
 
 /**
@@ -66,21 +104,26 @@ export function GenerateGlsl(
 	scene: Scene,
 	camera: Camera,
 ): GlslShaders {
-	const renderer = OfflineRenderer();
-	const builder = new GLSLNodeBuilder( mesh, renderer ) as unknown as Builder;
+	return Generate(
+		GLSLNodeBuilder as unknown as BuilderClass,
+		true,
+		mesh,
+		scene,
+		camera,
+	);
+}
 
-	builder.scene = scene;
-	builder.camera = camera;
-	builder.material = mesh.material;
-	// the scene's lights, as a frame's render list would give them
-	const lights: Light[] = [];
-
-	scene.traverse( ( object ) => {
-		if ( ( object as Light ).isLight ) {
-			lights.push( object as Light );
-		}
-	} );
-	builder.lightsNode = renderer.lighting.getNode( scene ).setLights( lights );
-	builder.build();
-	return { Vertex: builder.vertexShader, Fragment: builder.fragmentShader };
+/** The WGSL (WebGPU) of the same: the same TSL, the other generator. */
+export function GenerateWgsl(
+	mesh: Mesh,
+	scene: Scene,
+	camera: Camera,
+): WgslShaders {
+	return Generate(
+		WGSLNodeBuilder as unknown as BuilderClass,
+		false,
+		mesh,
+		scene,
+		camera,
+	);
 }

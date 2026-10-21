@@ -15,6 +15,11 @@ import { defineConfig } from "@playwright/test";
 const executablePath = process.env["E2E_CHROMIUM_PATH"];
 const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
 const useRealPhysics = process.env["E2E_REAL_PHYSICS"] === "1";
+// WebGPU needs a real GPU and a window (headless Chromium has no adapter):
+// the CSRender spec runs there too on a desktop with one (Windows here;
+// elsewhere E2E_WEBGPU=1).
+const useWebGpu = process.env["E2E_WEBGPU"] === "1"
+	|| process.platform === "win32";
 
 export default defineConfig( {
 	testDir: "E2E",
@@ -61,6 +66,24 @@ export default defineConfig( {
 			testMatch: /no-physics\.spec\.ts$/,
 			use: { baseURL: "http://127.0.0.1:4174" },
 		},
+		...( useWebGpu
+			? [
+				{
+					name: "webgpu",
+					testMatch: /csrender\.spec\.ts$/,
+					use: {
+						baseURL: "http://127.0.0.1:4173",
+						headless: false,
+						launchOptions: {
+							args: [
+								"--ignore-gpu-blocklist",
+								"--force_high_performance_gpu",
+							],
+						},
+					},
+				},
+			]
+			: [] ),
 		...( useRealPhysics
 			? [
 				{

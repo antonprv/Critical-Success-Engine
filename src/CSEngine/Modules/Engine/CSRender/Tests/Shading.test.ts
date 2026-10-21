@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { BoxGeometry, Color, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial } from "three/webgpu";
-import { CsRenderer, CsScene, GenerateGlsl, type RendererLike } from "../Source/Index";
+import { CsRenderer, CsScene, GenerateGlsl, GenerateWgsl, type RendererLike } from "../Source/Index";
 
 /** The shaders a material compiles to, in the scene CSRender draws (its sky light and sun). */
 function Glsl( material: MeshBasicNodeMaterial | MeshLambertNodeMaterial ) {
@@ -32,6 +32,28 @@ describe( "TSL to GLSL ES 3.00", () => {
 		expect( Fragment ).toMatch( /irradiance = \( irradiance \+ mix\(/ );
 		expect( Fragment ).toMatch( /outgoingLight = \( totalDiffuse \+ totalSpecular \)/ );
 		expect( { Vertex, Fragment } ).toMatchSnapshot();
+	} );
+} );
+
+describe( "the same TSL to WGSL (WebGPU)", () => {
+	it( "Basic and Lambert, as for WebGL2: the light only in Lambert", () => {
+		const Wgsl = ( material: MeshBasicNodeMaterial | MeshLambertNodeMaterial ) => {
+			const scene = new CsScene();
+			const mesh = new Mesh( new BoxGeometry(), material );
+
+			scene.Scene.add( mesh );
+			return GenerateWgsl( mesh, scene.Scene, scene.Camera );
+		};
+		const basic = Wgsl( CsScene.Unlit( { color: new Color( 0xff0000 ) } ) );
+		const lambert = Wgsl( new MeshLambertNodeMaterial( { color: 0xff0000 } ) );
+
+		for ( const { Vertex, Fragment } of [ basic, lambert ] ) {
+			expect( Vertex ).toMatch( /@vertex/ );
+			expect( Fragment ).toMatch( /@fragment/ );
+		}
+		expect( basic.Fragment ).not.toMatch( /irradiance/ );
+		expect( lambert.Fragment ).toMatch( /irradiance = \( irradiance \+ mix\(/ );
+		expect( { basic, lambert } ).toMatchSnapshot();
 	} );
 } );
 

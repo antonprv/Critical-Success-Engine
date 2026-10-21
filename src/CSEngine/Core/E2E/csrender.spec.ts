@@ -1,3 +1,4 @@
+/* eslint-disable @cse/max-len */
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
@@ -37,10 +38,35 @@ const Cases = [
 	[ "Babylon.js", "?scene=character-test", /^(?!CSRender)/ ],
 	[
 		"CSRender",
-		"?scene=character-test&renderer=csr",
+		"?scene=character-test&renderer=csr&gpu=webgl2",
 		/^CSRender \(WebGL2\)$/,
 	],
 ] as const;
+
+/** Whether the page's browser gives a WebGPU adapter. */
+const HasWebGpu = ( page: Page ): Promise<boolean> => page.evaluate( async () => {
+	const gpu = ( navigator as { gpu?: { requestAdapter(): Promise<unknown>; }; } )
+		.gpu;
+
+	return gpu !== undefined && await gpu.requestAdapter() !== null;
+} );
+
+// (no ?gpu=: the most advanced backend there is - WebGPU where the browser has it)
+test( "CSRender draws the room on WebGPU, where the browser has it", async ( { game, page } ) => {
+	await game.open( {
+		query: "?scene=character-test&renderer=csr",
+		// a browser without an adapter says so, and CSRender takes WebGL2
+		allowedIssues: [ /No available adapters/ ],
+	} );
+	test.skip( !await HasWebGpu( page ), "no WebGPU adapter (headless, or no GPU)" );
+	await game.play();
+	await expect.poll(
+		async () => Game.colourVariety( await game.scenePixels() ),
+		{ timeout: 30_000 },
+	).toBeGreaterThan( 5 );
+	await expect.poll( () => Drawer( page ), { timeout: 30_000 } )
+		.toBe( "CSRender (WebGPU)" );
+} );
 
 for ( const [ name, query, drawer ] of Cases ) {
 	test( `${ name } draws the room's boxes`, async ( { game, page } ) => {
