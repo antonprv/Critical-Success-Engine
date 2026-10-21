@@ -389,6 +389,9 @@ importers:
       eslint:
         specifier: ^10.11.0
         version: 10.12.0(jiti@2.7.0)(supports-color@7.2.0)
+      meshoptimizer:
+        specifier: ~1.1.1
+        version: 1.1.1
       playwright-core:
         specifier: ^1.63.0
         version: 1.63.0
