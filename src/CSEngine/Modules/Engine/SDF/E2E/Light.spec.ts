@@ -29,7 +29,8 @@ function Luma( [ r, g, b ]: number[] ): number {
 	return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
-// Babylon's tiers, and CSRender's (?renderer=csr: the mesh tier for now)
+// Babylon's tiers, and CSRender's (?renderer=csr; its tier B is too slow on
+// SwiftShader until it marches with cones and the checkerboard)
 for ( const [ tier, renderer ] of [
 	[ "gl", "" ],
 	[ "mesh", "" ],

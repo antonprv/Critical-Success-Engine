@@ -14,6 +14,7 @@ import {
 	type CsSdfMeshLayerOptions,
 } from "./CsSdfMeshLayer";
 import { CsSdfProxies, SdfLighting } from "./CsSdfProxies";
+import { CsSdfRaymarchLayer } from "./CsSdfRaymarchLayer";
 import { MaxOccluders, SdfNodes } from "./SdfTsl";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- TSL: typed loosely */
@@ -45,6 +46,12 @@ export interface CsSdfReceiverOptions extends Omit<
 	 * Default 2.
 	 */
 	MaxOccluderRadius?: number;
+	/**
+	 * How the world is drawn: the mesh tier (the chunks, the dynamic edits'
+	 * hulls), or tier B (all of it ray marched; chunks sent are drawn as
+	 * well, none need be). Default "Mesh".
+	 */
+	Tier?: "Mesh" | "March";
 }
 
 /**
@@ -52,7 +59,10 @@ export interface CsSdfReceiverOptions extends Omit<
  */
 interface World {
 	Nodes: SdfNodes;
-	Proxies: CsSdfProxies;
+	/** The mesh tier's hulls of the dynamic edits (null: tier B). */
+	Proxies: CsSdfProxies | null;
+	/** Tier B: the whole world marched (null: the mesh tier). */
+	March: CsSdfRaymarchLayer | null;
 	Occlusion: CsShading | null;
 	/** The grass the scene asks for (null: none), grown with its volume. */
 	GrassOptions: SdfGrassOptions | null;
@@ -108,6 +118,13 @@ export class CsSdfRenderReceiver {
 	/** The current scene's hulls of the dynamic edits (null: no SDF world). */
 	public get Proxies(): CsSdfProxies | null {
 		return this._world?.Proxies ?? null;
+	}
+
+	/**
+	 * The current scene's tier-B layer (null: the mesh tier, or no SDF world).
+	 */
+	public get March(): CsSdfRaymarchLayer | null {
+		return this._world?.March ?? null;
 	}
 
 	/** The current scene's grass (null: none, or no volume yet). */
@@ -169,7 +186,8 @@ export class CsSdfRenderReceiver {
 				this._scene.RemoveShading( old.Occlusion );
 			}
 			old.Grass?.Dispose();
-			old.Proxies.Dispose();
+			old.Proxies?.Dispose();
+			old.March?.Dispose();
 			old.Nodes.Dispose();
 		}
 		this._world = null;
@@ -198,11 +216,31 @@ export class CsSdfRenderReceiver {
 			null,
 			{ ...this._options, Nodes: nodes },
 		);
-		const proxies = new CsSdfProxies( this._scene.Scene, nodes, lighting );
+		const marched = this._options.Tier === "March";
+		// lit by the sky and the sun (the point lights: by the march itself)
+		const sunAndSky = [ this._scene.Lights.Sky, this._scene.Lights.Sun ];
+		const proxies = marched
+			? null
+			: new CsSdfProxies(
+				this._scene.Scene,
+				nodes,
+				lighting,
+				16,
+				sunAndSky,
+			);
+		const march = marched
+			? new CsSdfRaymarchLayer(
+				this._scene.Scene,
+				nodes,
+				lighting,
+				sunAndSky,
+			)
+			: null;
 		let last = performance.now();
 		const world: World = {
 			Nodes: nodes,
 			Proxies: proxies,
+			March: march,
 			Occlusion: this._options.Occlusion ?? true
 				? Occlusion( nodes )
 				: null,
@@ -215,7 +253,8 @@ export class CsSdfRenderReceiver {
 				if ( world.Occlusion ) {
 					this.CollectOccluders( nodes );
 				}
-				proxies.Update();
+				proxies?.Update();
+				march?.Update();
 				this._layer.AssignCuts();
 				world.Grass?.Update(
 					( now - last ) / 1000,

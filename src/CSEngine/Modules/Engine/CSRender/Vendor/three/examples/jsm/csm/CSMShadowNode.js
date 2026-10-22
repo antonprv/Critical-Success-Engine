@@ -10,7 +10,18 @@ import {
 } from 'three/webgpu';
 
 import { CSMFrustum } from './CSMFrustum.js';
-import { viewZToOrthographicDepth, reference, uniform, float, vec4, vec2, If, Fn, min, renderGroup, positionView, shadow } from 'three/tsl';
+import { viewZToOrthographicDepth, reference, uniform, float, vec4, vec2, If, Fn, min, renderGroup, positionView, shadow, cameraViewMatrix } from 'three/tsl';
+
+// CSE: the cascade is chosen by the depth of the point that receives the
+// shadow - the material's receivedShadowPositionNode where it has one (a
+// ray-marched surface lies far from the faces drawn), else the fragment's.
+const _receivedViewZ = Fn( ( builder ) => {
+
+	const received = builder.material && builder.material.receivedShadowPositionNode;
+
+	return received ? cameraViewMatrix.mul( vec4( received, 1 ) ).z : positionView.z;
+
+} );
 
 const _cameraToLightMatrix = new Matrix4();
 const _lightSpaceFrustum = new CSMFrustum();
@@ -382,7 +393,7 @@ class CSMShadowNode extends ShadowBaseNode {
 		const shadowFar = uniform( 'float' ).setGroup( renderGroup ).setName( 'shadowFar' )
 			.onRenderUpdate( () => Math.min( this.maxFar, this.camera.far ) );
 
-		const linearDepth = viewZToOrthographicDepth( positionView.z, cameraNear, shadowFar ).toVar( 'linearDepth' );
+		const linearDepth = viewZToOrthographicDepth( _receivedViewZ(), cameraNear, shadowFar ).toVar( 'linearDepth' ); // CSE: was positionView.z
 		const lastCascade = this.cascades - 1;
 
 		return Fn( ( builder ) => {
@@ -464,7 +475,7 @@ class CSMShadowNode extends ShadowBaseNode {
 		const shadowFar = uniform( 'float' ).setGroup( renderGroup ).setName( 'shadowFar' )
 			.onRenderUpdate( () => Math.min( this.maxFar, this.camera.far ) );
 
-		const linearDepth = viewZToOrthographicDepth( positionView.z, cameraNear, shadowFar ).toVar( 'linearDepth' );
+		const linearDepth = viewZToOrthographicDepth( _receivedViewZ(), cameraNear, shadowFar ).toVar( 'linearDepth' ); // CSE: was positionView.z
 
 		return Fn( ( builder ) => {
 

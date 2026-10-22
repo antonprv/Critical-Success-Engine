@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BoxGeometry, DataTexture, FloatType, Group, InstancedMesh, Matrix4, RGBAFormat, Mesh, MeshLambertNodeMaterial, PointLight, type Material } from "three/webgpu";
 import { texture } from "three/tsl";
-import { CsScene, GenerateWgsl, type CsShading } from "../Source/Index";
+import { CsScene, GenerateGlsl, GenerateWgsl, type CsShading } from "../Source/Index";
 
 /** A shading that marks what it shades (and counts how often). */
 function Marking() {
@@ -107,5 +107,21 @@ describe( "the shaders made without a GPU", () => {
 
 		scene.Scene.add( mesh );
 		expect( GenerateWgsl( mesh, scene.Scene, scene.Camera ).Fragment ).toMatch( /textureSample|textureLoad/ );
+	} );
+} );
+
+describe( "the shaders with the sun's shadow maps on", () => {
+	it( "a mesh that receives them samples them; the same mesh without them, not", () => {
+		const scene = new CsScene();
+		const mesh = new Mesh( new BoxGeometry(), new MeshLambertNodeMaterial() );
+
+		mesh.receiveShadow = true;
+		scene.Scene.add( mesh );
+		scene.Lights.SetShadows( { Cascades: 2 } );
+		const lit = GenerateGlsl( mesh, scene.Scene, scene.Camera, { Shadows: true } ).Fragment;
+		const plain = GenerateGlsl( mesh, scene.Scene, scene.Camera ).Fragment;
+
+		expect( lit.length ).toBeGreaterThan( plain.length );
+		expect( lit ).toMatch( /sampler2DShadow|texture\(.*depth|shadow/i );
 	} );
 } );

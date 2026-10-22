@@ -16,5 +16,6 @@ them; meshoptimizer's decoder, ktx-parse, zstddec - MIT).
 
 | File | Change |
 |---|---|
+| `examples/jsm/csm/CSMShadowNode.js` | the cascade is picked by the depth of the material's `receivedShadowPositionNode` where it has one (a ray-marched SDF surface lies far from the faces drawn), else by the fragment's, as before |
 | `src/renderers/common/QuadMesh.js` | the full-screen triangle has a `cse_vertexIndex` attribute (0, 1, 2): WebGL1's vertex index, GLSL ES 1.00 has no `gl_VertexID` |
 | `examples/jsm/csm/CSMFrustum.js`, `environments/RoomEnvironment.js`, `loaders/GLTFLoader.js`, `DRACOLoader.js`, `KTX2Loader.js`, `math/ColorSpaces.js`, `utils/BufferGeometryUtils.js`, `SkeletonUtils.js` | imports from `three/webgpu`, not `three` (the WebGPU build is the one there is here) |

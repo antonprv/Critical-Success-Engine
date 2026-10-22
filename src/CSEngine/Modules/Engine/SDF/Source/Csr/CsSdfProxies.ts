@@ -8,7 +8,9 @@ import {
 	InstancedBufferAttribute,
 	InstancedMesh,
 	Matrix4,
-	MeshBasicNodeMaterial,
+	MeshLambertNodeMaterial,
+	type Light,
+	type NodeBuilder,
 	SRGBColorSpace,
 	Vector3,
 	Vector4,
@@ -26,6 +28,7 @@ type N = any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const {
+	diffuseColor, lights, transformDirection,
 	Break, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
 	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec3, vec4,
 	cameraProjectionMatrix, cameraWorldMatrix, viewZToOrthographicDepth, viewZToPerspectiveDepth,
@@ -38,7 +41,8 @@ const {
  */
 const HullScale = 1.1;
 
-const MaxSteps = 80;
+/** Steps a hull's march takes at most (a hull is small). */
+const HullSteps = 80;
 
 /** Point lights the march takes at most. */
 export const MaxPointLights = 4;
@@ -93,12 +97,12 @@ export class SdfLighting {
 }
 
 /**
- * The march through a hull: from the camera along the pixel's ray, within
- * the hull's sphere, in the world with the edits of the hull's mask. Gives
- * how far along the ray the surface is (x), whether the ray met it (y), and
- * the field there as last read (z).
+ * The march: from the camera along the pixel's ray, within a sphere (a
+ * hull's, or round the volume's box) and the box, in the world with the
+ * edits of a mask, `steps` at most. Gives how far along the ray the surface
+ * is (x), whether the ray met it (y), and the field there as last read (z).
  */
-function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N ): N {
+function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N, steps: number ): N {
 	return Fn( () => {
 		const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
 		const oc = ro.sub( sphere.xyz );
@@ -128,7 +132,7 @@ function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N,
 			// over-relaxed (Keinert et al., "Enhanced Sphere Tracing"): steps
 			// longer than the distance while the spheres of two steps still
 			// overlap; where they don't, back to the last safe step
-			Loop( MaxSteps, () => {
+			Loop( steps, () => {
 				const d = nodes.World( ro.add( rd.mul( t ) ), mask );
 				const r = abs( d ).mul( stepScale );
 
@@ -176,27 +180,67 @@ function Ray( sphere: N ): { ro: N; rd: N; } {
 	return { ro, rd };
 }
 
+/** What a march draws within, and how. */
+export interface MarchOptions {
+	/** The sphere marched within (centre, radius). */
+	Sphere: N;
+	/** The dynamic edits marched (a bit each). */
+	Mask: N;
+	/**
+	 * Drawn only where the edits move the surface this far at least (a hull:
+	 * elsewhere the chunks draw it); null: wherever the march hits.
+	 */
+	Threshold: N | null;
+	Steps: number;
+	/** Over-relaxation of the steps (1: none). */
+	Relaxation: number;
+	/**
+	 * The lights three.js lights it by - the sky and the sun, the sun's
+	 * shadow maps on it (the scene's meshes shadow the world) - else all of
+	 * the scene's. The point lights it lights itself (the march's point,
+	 * not the faces drawn).
+	 */
+	Lights?: Light[];
+}
+
 /**
- * The material the hulls draw with: the march, then the surface lit as the
- * Babylon renderer lit it - the volume's and the edits' colours, the sky by
- * the normal, the sun with a soft shadow marched through the world, the
- * occlusion, the point lights - and its depth, so it sorts with every other
- * mesh. Where the edits leave the world as it is, nothing: the chunks draw it.
+ * Lambert with the march's colour: set where three.js sets the diffuse
+ * colour - in this material alone, so the shadow maps (which draw with a
+ * material of their own, taking the mask and the depth) never build it.
  */
-export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold: N ): MeshBasicNodeMaterial {
-	const material = new MeshBasicNodeMaterial();
-	const sphere = attribute( "proxySphere", "vec4" );
-	const mask = int( attribute( "proxyMask", "float" ).add( 0.5 ) );
+class MarchLambertMaterial extends MeshLambertNodeMaterial {
+	public Albedo: N = null;
+
+	/** (three.js's, not in its types yet) */
+	public declare emissiveNode: N;
+
+	public override setupDiffuseColor( builder: NodeBuilder ): void {
+		super.setupDiffuseColor( builder );
+		diffuseColor.assign( vec4( this.Albedo, 1 ) );
+	}
+}
+
+/**
+ * The material a march draws with: the march, then the surface lit by
+ * three.js as the chunks are (Lambert: the sky, the sun and its shadow
+ * maps), at the march's point and normal - with the occlusion on the sky,
+ * the soft shadow marched through the world on the sun's, the point lights
+ * as the Babylon renderer lit them - and its depth, so it sorts with every
+ * other mesh.
+ */
+export function MarchMaterial( nodes: SdfNodes, lighting: SdfLighting, options: MarchOptions ): MeshLambertNodeMaterial {
+	const material = new MarchLambertMaterial();
+	const { Sphere: sphere, Mask: mask } = options;
 	const { ro, rd } = Ray( sphere );
-	const march = March( nodes, ro, rd, sphere, mask, float( 0.9 ), float( 1 ) ).toVar( "cseMarch" );
-	const p = ro.add( rd.mul( march.x ) );
+	const march = March( nodes, ro, rd, sphere, mask, float( 0.9 ), float( options.Relaxation ), options.Steps ).toVar( "cseMarch" );
+	const p = ro.add( rd.mul( march.x ) ).toVar( "cseHit" );
 	const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
 
-	const Shade = Fn( () => {
-		// the normal: the field's gradient by a tetrahedron of four taps, in a
-		// loop - the world is inlined where it's read (it reads uniforms: no
-		// function of its own), so a tap written out four times would be four
-		// copies of it to compile
+	// the normal: the field's gradient by a tetrahedron of four taps, in a
+	// loop - the world is inlined where it's read (it reads uniforms: no
+	// function of its own), so a tap written out four times would be four
+	// copies of it to compile
+	const n = Fn( () => {
 		const e = h.mul( 0.5 );
 		const gradient = vec3( 0 ).toVar();
 
@@ -212,11 +256,10 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
 
 			gradient.addAssign( corner.mul( nodes.World( p.add( corner.mul( e ) ), mask ) ) );
 		} );
-		const n = normalize( gradient ).toVar();
-		const l = lighting.SunDirection.negate();
-		const lit = max( dot( n, l ), 0 ).toVar();
-		// two probes along the normal (a hull's pixels are the dearest)
-		// (in a loop, as the normal's taps)
+		return normalize( gradient );
+	} )().toVar( "cseNormal" );
+	// two probes along the normal (in a loop, as the normal's taps)
+	const ao = Fn( () => {
 		const occlusion = float( 0 ).toVar();
 
 		Loop( 2, ( { i }: { i: N; } ) => {
@@ -225,11 +268,14 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
 
 			occlusion.addAssign( clamp( probe.sub( nodes.World( p.add( n.mul( probe ) ), mask ) ).div( probe ), 0, 1 ).mul( weight ) );
 		} );
-		const ao = float( 1 ).sub( occlusion.div( 1.5 ) );
+		return float( 1 ).sub( occlusion.div( 1.5 ) );
+	} )();
+	// the soft shadow: penumbra by the closest miss along a ray to the sun
+	const soft = Fn( () => {
+		const l = lighting.SunDirection.negate();
+		const light = float( 1 ).toVar();
 
-		// the soft shadow: penumbra by the closest miss along a ray to the sun
-		If( lit.greaterThan( 0 ), () => {
-			const light = float( 1 ).toVar();
+		If( dot( n, l ).greaterThan( 0 ), () => {
 			const t = h.toVar();
 			const start = p.add( n.mul( h ) );
 			const far = length( nodes.BoundsSize );
@@ -246,21 +292,24 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
 				} );
 			} );
 			light.assign( clamp( light, 0, 1 ) );
-			lit.mulAssign( light.mul( light ).mul( float( 3 ).sub( light.mul( 2 ) ) ) );
 		} );
-		// the colour: the nearest texel's materials, then the edits' where they show
+		return light.mul( light ).mul( float( 3 ).sub( light.mul( 2 ) ) );
+	} )();
+	// the colour: the nearest texel's materials, then the edits' where they show
+	const albedo = Fn( () => {
 		const q = p.sub( n.mul( h.mul( 0.5 ) ) );
-		const material = nodes.VolumeMaterial( q );
-		const albedo = mix(
-			lighting.Palette.element( int( material.x ).bitAnd( 7 ) ).xyz,
-			lighting.Palette.element( int( material.y ).bitAnd( 7 ) ).xyz,
-			material.z,
+		const texel = nodes.VolumeMaterial( q );
+		const color = mix(
+			lighting.Palette.element( int( texel.x ).bitAnd( 7 ) ).xyz,
+			lighting.Palette.element( int( texel.y ).bitAnd( 7 ) ).xyz,
+			texel.z,
 		).toVar();
 
-		nodes.EditColors( q, mask, lighting.Palette, albedo );
-
-		const sky = mix( lighting.GroundColor, lighting.SkyColor, n.y.mul( 0.5 ).add( 0.5 ) );
-		const points = vec3( 0 ).toVar();
+		nodes.EditColors( q, mask, lighting.Palette, color );
+		return color;
+	} )().toVar( "cseAlbedo" );
+	const points = Fn( () => {
+		const sum = vec3( 0 ).toVar();
 
 		Loop( MaxPointLights, ( { i }: { i: N; } ) => {
 			If( float( i ).greaterThanEqual( lighting.PointCount ), () => {
@@ -271,17 +320,27 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
 			const distance = length( towards );
 			const fade = max( 0, float( 1 ).sub( distance.div( place.w ) ) );
 
-			points.addAssign( lighting.Points.element( i.mul( 2 ).add( 1 ) ).xyz.mul( max( dot( n, towards.div( max( distance, 1e-6 ) ) ), 0 ) ).mul( fade ) );
+			sum.addAssign( lighting.Points.element( i.mul( 2 ).add( 1 ) ).xyz.mul( max( dot( n, towards.div( max( distance, 1e-6 ) ) ), 0 ) ).mul( fade ) );
 		} );
-		return vec4( albedo.mul( ao ).mul( sky.add( lighting.SunColor.mul( lit ) ) )
-			.add( albedo.mul( points ) ), 1 );
+		return sum;
 	} );
 
-	// drawn where the march hit and the edits change the world (else the
-	// chunks draw it) - all the shadow maps need of it: the shading is the
-	// output alone, never built for them
-	material.maskNode = march.y.greaterThan( 0.5 ).and( abs( march.z.sub( nodes.Volume( p ) ) ).greaterThanEqual( threshold ) );
-	material.outputNode = Shade();
+	// drawn where the march hit (and, for a hull, the edits change the
+	// world) - all the shadow maps need of it, with the depth
+	const hit = march.y.greaterThan( 0.5 );
+
+	material.maskNode = options.Threshold === null
+		? hit
+		: hit.and( abs( march.z.sub( nodes.Volume( p ) ) ).greaterThanEqual( options.Threshold ) );
+	material.Albedo = albedo;
+	material.normalNode = transformDirection( n, cameraViewMatrix );
+	material.aoNode = ao;
+	material.receivedShadowPositionNode = p;
+	material.receivedShadowNode = Fn( ( [ shadow ]: N[] ) => shadow.mul( soft ) );
+	material.emissiveNode = albedo.mul( points() );
+	if ( options.Lights ) {
+		material.lightsNode = lights( options.Lights );
+	}
 	const viewZ = cameraViewMatrix.mul( vec4( p, 1 ) ).z;
 
 	// the sun's shadow maps take it too (their camera orthographic)
@@ -300,7 +359,7 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
  * is nothing to march, and they stay hidden.
  */
 export class CsSdfProxies {
-	public readonly Material: MeshBasicNodeMaterial;
+	public readonly Material: MeshLambertNodeMaterial;
 
 	public readonly Mesh: InstancedMesh;
 
@@ -315,6 +374,8 @@ export class CsSdfProxies {
 		private readonly _nodes: SdfNodes,
 		lighting: SdfLighting,
 		private readonly _capacity = 16,
+		/** What lights them (MarchOptions.Lights). */
+		lights?: Light[],
 	) {
 		const geometry = new IcosahedronGeometry( 1, 1 );
 
@@ -322,13 +383,22 @@ export class CsSdfProxies {
 		this._masks = new InstancedBufferAttribute( new Float32Array( _capacity ), 1 );
 		geometry.setAttribute( "proxySphere", this._spheres );
 		geometry.setAttribute( "proxyMask", this._masks );
-		this.Material = ProxyMaterial( _nodes, lighting, _nodes.CarveThreshold );
+		this.Material = MarchMaterial( _nodes, lighting, {
+			Sphere: attribute( "proxySphere", "vec4" ),
+			Mask: int( attribute( "proxyMask", "float" ).add( 0.5 ) ),
+			Threshold: _nodes.CarveThreshold,
+			Steps: HullSteps,
+			Relaxation: 1,
+			...lights ? { Lights: lights } : {},
+		} );
 		this.Mesh = new InstancedMesh( geometry, this.Material, _capacity );
 		this.Mesh.userData["cseBody"] = false;
 		// its instances are anywhere: never culled as a whole
 		this.Mesh.frustumCulled = false;
 		// its march draws into the sun's shadow maps too
 		this.Mesh.castShadow = true;
+		// and take the meshes' shadows, as the chunks do
+		this.Mesh.receiveShadow = true;
 		this.Mesh.count = 0;
 		_scene.add( this.Mesh );
 	}

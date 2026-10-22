@@ -5,8 +5,9 @@
 // (Presets), the world drawn by the engine's own CSRender receiver - fed
 // here as the SDF worker feeds it in a game: the chunks meshed in workers,
 // the volume sampled whole and again where edits change it, the dynamic
-// edits packed every frame. ?gpu=webgpu|webgl2|webgl1 picks the backend.
-// The mesh tier only, for now (?tier=gl: the ray marcher comes next).
+// edits packed every frame. ?gpu=webgpu|webgl2|webgl1 picks the backend;
+// ?tier=mesh the mesh tier, else tier B (the world ray marched; ?res= the
+// volume's texels along its longest side, 160 by default).
 
 import { Euler, Quaternion, Vector3 } from "three/webgpu";
 import { BackendChoiceOf, CsRenderer, CsScene, type CsPose } from "@cse/render";
@@ -274,15 +275,24 @@ async function Start(): Promise<void> {
 		: null;
 
 	// the world as a game's SDF worker hands it to the render worker
-	const receiver = new CsSdfRenderReceiver( scene );
-	const chunks = new SdfMeshWorkers( world, {
+	const meshTier = params.get( "tier" ) === "mesh";
+	const receiver = new CsSdfRenderReceiver(
+		scene,
+		{ Tier: meshTier ? "Mesh" : "March" },
+	);
+	// tier B marches the volume alone: no chunks
+	const chunks = meshTier ? new SdfMeshWorkers( world, {
 		CellSize: Number( params.get( "cell" ) ?? 0.2 ),
 		ChunkCells: 20,
 		Radius: Number( params.get( "radius" ) ?? 2 ),
 		Levels: Number( params.get( "levels" ) ?? preset.Levels ?? 1 ),
 		...params.get( "skirts" ) === "0" ? { Skirts: false } : {},
-	}, CreateMeshWorker );
-	const grid = new DenseSdfGrid( world.Field, preset.Volume, 96 );
+	}, CreateMeshWorker ) : null;
+	const grid = new DenseSdfGrid(
+		world.Field,
+		preset.Volume,
+		meshTier ? 96 : Number( params.get( "res" ) ?? 160 ),
+	);
 	const epoch = 1;
 
 	receiver.Handle(
@@ -298,7 +308,7 @@ async function Start(): Promise<void> {
 	receiver.Handle(
 		{ Type: "volume", Epoch: epoch, Volume: VolumeOf( grid ) },
 	);
-	chunks.CenterOn( ...preset.Focus );
+	chunks?.CenterOn( ...preset.Focus );
 
 	let moving = preset.Moving;
 	const holeBox = document.getElementById( "hole" ) as HTMLInputElement;
@@ -339,7 +349,7 @@ async function Start(): Promise<void> {
 			);
 		}
 		if ( preset.Follow ) {
-			chunks.CenterOn( orbit.Target.x, orbit.Target.y, orbit.Target.z );
+			chunks?.CenterOn( orbit.Target.x, orbit.Target.y, orbit.Target.z );
 		}
 		balls.forEach( ( ball, i ) => {
 			const [ x, z ] = RollingBalls.Path( i, time );
@@ -362,9 +372,10 @@ async function Start(): Promise<void> {
 			ball.position = { x, z };
 		} );
 		thrower?.Update( dt );
-		const update = chunks.Update();
+		const update = chunks?.Update();
 
-		if ( update.Built.length > 0 || update.Removed.length > 0 ) {
+		if ( update && ( update.Built.length > 0
+			|| update.Removed.length > 0 ) ) {
 			receiver.Handle(
 				{
 					Type: "chunks",
@@ -397,12 +408,16 @@ async function Start(): Promise<void> {
 		frames++;
 		if ( now - lastReport > 500 ) {
 			stats.textContent = [
-				`CSRender (${ renderer.Backend }), mesh tier`,
+				`CSRender (${ renderer.Backend }), `
+					+ ( meshTier ? "mesh tier" : "tier B" ),
 				`${ ( frames * 1000 / ( now - lastReport ) ).toFixed( 0 ) } `
 					+ "fps",
 				`recent edits ${ world.Edits.Count }, `
 					+ `dynamic ${ dynamic.Count }`,
-				`chunks ${ receiver.Layer.Count }, pending ${ chunks.Pending }`,
+				chunks
+					? `chunks ${ receiver.Layer.Count }, `
+						+ `pending ${ chunks.Pending }`
+					: `grid ${ grid.Resolution.join( "x" ) }`,
 			].join( "\n" );
 			frames = 0;
 			lastReport = now;
@@ -475,7 +490,7 @@ async function Start(): Promise<void> {
 				return [ ...pixel.slice( 0, 3 ) ].map( ( v ) => v / 255 );
 			},
 			get Pending(): number {
-				return chunks.Pending;
+				return chunks?.Pending ?? 0;
 			},
 			/**
 			 * Whether the GPU drew the same surface the CPU's field has (as the

@@ -91,7 +91,7 @@ describe( "its shaders, a step at a time (TSL, built as for WebGL2)", () => {
 		expect( GenerateGlsl( cut, new Scene().add( cut ), camera ).Fragment ).toMatch( /discard/ );
 		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
 		scene.Spawn( 1, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
-		const box = scene.Scene.children.find( ( c ) => c instanceof Mesh && c.material instanceof MeshLambertNodeMaterial )! as Mesh;
+		const box = scene.Scene.children.find( ( c ) => c instanceof Mesh && c.material instanceof MeshLambertNodeMaterial && c.userData["cseBody"] !== false )! as Mesh;
 
 		expect( GenerateGlsl( box, scene.Scene, scene.Camera ).Vertex ).toMatch( /cseSdfShape/ );
 		layer.Dispose();

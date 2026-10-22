@@ -71,9 +71,18 @@ function OfflineRenderer( webgl: boolean ): WebGPURenderer {
 		// no device to ask: none of the optional features (as the least GPU)
 		( renderer as unknown as { hasFeature: () => boolean; } ).hasFeature =
 			() => false;
+		// what the GPUs drawn for do have: depth textures compared on sampling
+		( renderer as unknown as { hasCompatibility: () => boolean; } )
+			.hasCompatibility = () => true;
 		Offline.set( webgl, renderer );
 	}
 	return renderer;
+}
+
+/** How the shaders are made. */
+export interface GenerateOptions {
+	/** As with the sun's shadow maps on (what receives them samples them). */
+	Shadows?: boolean;
 }
 
 function Generate(
@@ -82,8 +91,11 @@ function Generate(
 	mesh: Mesh,
 	scene: Scene,
 	camera: Camera,
+	options: GenerateOptions,
 ): Shaders {
 	const renderer = OfflineRenderer( webgl );
+
+	renderer.shadowMap.enabled = options.Shadows ?? false;
 	const builder = new Class( mesh, renderer ) as Builder;
 	// the scene's lights, as a frame's render list would give them
 	const lights: Light[] = [];
@@ -110,6 +122,7 @@ export function GenerateGlsl(
 	mesh: Mesh,
 	scene: Scene,
 	camera: Camera,
+	options: GenerateOptions = {},
 ): GlslShaders {
 	return Generate(
 		GLSLNodeBuilder as unknown as BuilderClass,
@@ -117,6 +130,7 @@ export function GenerateGlsl(
 		mesh,
 		scene,
 		camera,
+		options,
 	);
 }
 
@@ -125,6 +139,7 @@ export function GenerateWgsl(
 	mesh: Mesh,
 	scene: Scene,
 	camera: Camera,
+	options: GenerateOptions = {},
 ): WgslShaders {
 	return Generate(
 		WGSLNodeBuilder as unknown as BuilderClass,
@@ -132,6 +147,7 @@ export function GenerateWgsl(
 		mesh,
 		scene,
 		camera,
+		options,
 	);
 }
 
@@ -140,6 +156,7 @@ export function GenerateGlsl1(
 	mesh: Mesh,
 	scene: Scene,
 	camera: Camera,
+	options: GenerateOptions = {},
 ): Glsl1Shaders {
 	return Generate(
 		Glsl1NodeBuilder as unknown as BuilderClass,
@@ -147,5 +164,6 @@ export function GenerateGlsl1(
 		mesh,
 		scene,
 		camera,
+		options,
 	);
 }

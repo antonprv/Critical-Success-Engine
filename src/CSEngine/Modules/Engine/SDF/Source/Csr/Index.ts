@@ -8,5 +8,6 @@
 export * from "./CsSdfGrassLayer";
 export * from "./CsSdfMeshLayer";
 export * from "./CsSdfProxies";
+export * from "./CsSdfRaymarchLayer";
 export * from "./CsSdfRenderReceiver";
 export * from "./SdfTsl";

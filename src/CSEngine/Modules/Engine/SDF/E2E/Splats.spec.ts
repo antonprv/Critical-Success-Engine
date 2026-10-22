@@ -36,7 +36,8 @@ async function Open( page: Page, url: string ): Promise<string[]> {
 	return errors;
 }
 
-// Babylon's tiers, and CSRender's (?renderer=csr: the mesh tier for now)
+// Babylon's tiers, and CSRender's (?renderer=csr; its tier B is too slow on
+// SwiftShader until it marches with cones and the checkerboard)
 for ( const [ tier, renderer ] of [
 	[ "gl", "" ],
 	[ "mesh", "" ],
