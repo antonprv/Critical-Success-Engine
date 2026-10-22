@@ -204,6 +204,17 @@ export const DecodeTexel = Fn( ( [ texel ]: N[] ) => {
 	);
 } ).setLayout( { name: "cseSdfDecodeTexel", type: "vec4", inputs: [ { name: "texel", type: "vec4" } ] } );
 
+/** The world's functions over the shading state (SdfNodes.Kit). */
+interface Kit {
+	volume: N;
+	volumeMaterial: N;
+	dynamicLayered: N;
+	dynamicPlain: N;
+	dynamicDistance: N;
+	world: N;
+	volumeLight: N;
+}
+
 /**
  * A scene's SDF shading state: the dynamic edits, the sampled volume, the
  * occluder spheres - uniforms and textures the materials read - and the
@@ -263,164 +274,237 @@ export class SdfNodes {
 		return this.BoundsSize.x.div( this.VolumeSize.x );
 	}
 
-	/**
-	 * The volume's distance; outside its box at least the distance to the
-	 * box. A formula's asks no detail finer than `detail` (the pixel's cone;
-	 * by default the spacing).
-	 */
-	public readonly Volume = Fn( ( [ p, detail ]: N[] ) => {
-		if ( this.Formula ) {
-			return this.Formula.Distance( p, detail ?? this.Spacing() ).x;
-		}
-		const uvw = p.sub( this.BoundsMin ).div( this.BoundsSize );
-		const d = this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
-			.mul( this.Range );
-		const outside = length( max( max( this.BoundsMin.sub( p ), p.sub( this.BoundsMin ).sub( this.BoundsSize ) ), 0 ) );
+	/** The world's functions laid out: each a function of its own in a shader (the fragment shaders'). */
+	private readonly _laid = this.Kit( true );
 
-		// inside the box the texel's distance, negative in a solid too
-		return outside.greaterThan( 0 ).select( max( d, outside ), d );
-	} );
+	/**
+	 * The same, inlined where called: the vertex shaders' (three.js leaves
+	 * a laid-out function's uniforms undeclared in a vertex shader).
+	 */
+	private readonly _inline = this.Kit( false );
+
+	/** The world's functions, laid out or inline, calling each other so. */
+	private Kit( laid: boolean ): Kit {
+		const kit = {} as Kit;
+		const Make = ( body: ( inputs: N[] ) => N, layout: object ): N => ( laid ? Fn( body ).setLayout( layout ) : Fn( body ) );
+
+		/**
+		 * The volume's distance; outside its box at least the distance to the
+		 * box. A formula's asks no detail finer than `detail` (the pixel's cone;
+		 * by default the spacing).
+		 */
+		kit.volume = Make( ( [ p, detail ]: N[] ) => {
+			if ( this.Formula ) {
+				return this.Formula.Distance( p, detail ).x;
+			}
+			const uvw = p.sub( this.BoundsMin ).div( this.BoundsSize );
+			const d = this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
+				.mul( this.Range );
+			const outside = length( max( max( this.BoundsMin.sub( p ), p.sub( this.BoundsMin ).sub( this.BoundsSize ) ), 0 ) );
+
+			// inside the box the texel's distance, negative in a solid too
+			return outside.greaterThan( 0 ).select( max( d, outside ), d );
+		}, { name: "cseSdfVolume", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "detail", type: "float" } ] } );
+
+		/** The texel at p: its material pair, the second's share and the layer. */
+		kit.volumeMaterial = Make( ( [ p ]: N[] ) => {
+			if ( this.Formula ) {
+				// a formula's: the orbit trap fading between the frame's two materials
+				return vec4( this.Formula.Frame.element( 2 ).zw, this.Formula.Distance( p, this.Spacing() ).y, 0 );
+			}
+			const uvw = clamp( p.sub( this.BoundsMin ).div( this.BoundsSize ), 0, 0.9999 );
+			const texel = floor( uvw.mul( this.VolumeSize ) ).add( 0.5 )
+				.div( this.VolumeSize );
+
+			return DecodeTexel( this._materials.sample( texel ).level( 0 ) );
+		}, { name: "cseSdfVolumeMaterial", type: "vec4", inputs: [ { name: "p", type: "vec3" } ] } );
+
+		/**
+		 * The dynamic edits applied to a distance d at p, in their order, as
+		 * FieldState applies edits, following the surface's layer: an edit merges
+		 * with it, or cuts it, only if its mask has that layer.
+		 */
+		kit.dynamicLayered = Make( ( [ p, start, mask ]: N[] ) => {
+			const d = float( start ).toVar();
+			const layer = float( -1 ).toVar();
+
+			Loop( MAX_DYNAMIC_EDITS, ( { i }: { i: N; } ) => {
+				If( float( i ).greaterThanEqual( this.EditCount ), () => {
+					Break();
+				} );
+				// the edits this point or ray can meet, a bit each
+				If( mask.bitAnd( int( 1 ).shiftLeft( i ) ).equal( 0 ), () => {
+					Continue();
+				} );
+				const base = i.mul( EditVec4s );
+				const pose = this.Edits.element( base );
+				const params = this.Edits.element( base.add( 2 ) );
+				const kind = this.Edits.element( base.add( 3 ) );
+				const layers = this.Edits.element( base.add( 4 ) );
+				const op = int( kind.x.add( 0.5 ) );
+				const shape = int( kind.y.add( 0.5 ) );
+				const k = kind.z;
+				const adds = op.equal( 0 ).or( op.equal( 3 ) );
+				const cuts = op.equal( 1 ).or( op.equal( 4 ) );
+				// the least the edit's distance can be here: far enough, a union
+				// or a subtraction changes nothing and the shape isn't evaluated
+				const least = length( p.sub( pose.xyz ) ).sub( ShapeRadius( shape, params ).mul( pose.w ) )
+					.sub( k );
+
+				If( adds.select( least.greaterThan( d ), cuts.and( least.greaterThan( d.negate() ) ) ), () => {
+					Continue();
+				} );
+				const maskBits = int( layers.y.add( 0.5 ) );
+
+				// the surface's layer, looked up only when a mask needs it
+				If( maskBits.notEqual( 255 ).and( layer.lessThan( 0 ) ), () => {
+					layer.assign( kit.volumeMaterial( p ).w );
+				} );
+				const merges = maskBits.equal( 255 ).or( maskBits.bitAnd( int( 1 ).shiftLeft( int( max( layer, 0 ).add( 0.5 ) ) ) ).notEqual( 0 ) );
+
+				// a cut reaches only its mask's layers
+				If( adds.not().and( merges.not() ), () => {
+					Continue();
+				} );
+				const local = Unrotate( this.Edits.element( base.add( 1 ) ), p.sub( pose.xyz ) ).div( pose.w );
+				const e = Shape( shape, params, local ).mul( pose.w );
+				const blends = op.greaterThanEqual( 3 ).and( k.greaterThan( 0 ) )
+					.and( merges );
+				const other = cuts.select( e.negate(), e );
+
+				If( adds, () => {
+					const w = blends.select( clamp( d.sub( e ).div( k )
+						.mul( 0.5 )
+						.add( 0.5 ), 0, 1 ), e.lessThan( d ).select( 1, 0 ) );
+
+					d.assign( blends.select( SmoothMin( d, e, k ), min( d, e ) ) );
+					If( w.greaterThan( 0.5 ), () => {
+						layer.assign( floor( log2( layers.x.add( 0.5 ) ) ) );
+					} );
+				} ).Else( () => {
+					d.assign( blends.select( SmoothMin( d.negate(), other.negate(), k ).negate(), max( d, other ) ) );
+				} );
+			} );
+			return d;
+		}, { name: "cseSdfDynamicLayered", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "start", type: "float" }, { name: "mask", type: "int" } ] } );
+
+		/** The distance alone, every edit merging with everything (no layers). */
+		kit.dynamicPlain = Make( ( [ p, start, mask ]: N[] ) => {
+			const d = float( start ).toVar();
+
+			Loop( MAX_DYNAMIC_EDITS, ( { i }: { i: N; } ) => {
+				If( float( i ).greaterThanEqual( this.EditCount ), () => {
+					Break();
+				} );
+				// the edits this point or ray can meet, a bit each
+				If( mask.bitAnd( int( 1 ).shiftLeft( i ) ).equal( 0 ), () => {
+					Continue();
+				} );
+				const base = i.mul( EditVec4s );
+				const pose = this.Edits.element( base );
+				const params = this.Edits.element( base.add( 2 ) );
+				const kind = this.Edits.element( base.add( 3 ) );
+				const op = int( kind.x.add( 0.5 ) );
+				const shape = int( kind.y.add( 0.5 ) );
+				const k = kind.z;
+				const adds = op.equal( 0 ).or( op.equal( 3 ) );
+				const cuts = op.equal( 1 ).or( op.equal( 4 ) );
+				const least = length( p.sub( pose.xyz ) ).sub( ShapeRadius( shape, params ).mul( pose.w ) )
+					.sub( k );
+
+				If( adds.select( least.greaterThan( d ), cuts.and( least.greaterThan( d.negate() ) ) ), () => {
+					Continue();
+				} );
+				const local = Unrotate( this.Edits.element( base.add( 1 ) ), p.sub( pose.xyz ) ).div( pose.w );
+				const e = Shape( shape, params, local ).mul( pose.w );
+				const other = cuts.select( e.negate(), e );
+				const smooth = op.greaterThanEqual( 3 ).and( k.greaterThan( 0 ) );
+
+				d.assign( adds.select(
+					smooth.select( SmoothMin( d, e, k ), min( d, e ) ),
+					smooth.select( SmoothMin( d.negate(), other.negate(), k ).negate(), max( d, other ) ),
+				) );
+			} );
+			return d;
+		}, { name: "cseSdfDynamicPlain", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "start", type: "float" }, { name: "mask", type: "int" } ] } );
+
+		/**
+		 * The dynamic edits on a distance (the layers followed only if a mask
+		 * needs them) - one of the two loops run, not both (a select would
+		 * build and run each: twice the shader, which compiles for seconds).
+		 */
+		kit.dynamicDistance = Make( ( [ p, d, mask ]: N[] ) => {
+			const result = float( 0 ).toVar();
+
+			If( this.Layered.lessThan( 0.5 ), () => {
+				result.assign( kit.dynamicPlain( p, d, mask ) );
+			} ).Else( () => {
+				result.assign( kit.dynamicLayered( p, d, mask ) );
+			} );
+			return result;
+		}, { name: "cseSdfDynamic", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "d", type: "float" }, { name: "mask", type: "int" } ] } );
+
+		/** The world's distance at p: the volume with the dynamic edits of mask on it. */
+		kit.world = Make( ( [ p, mask, detail ]: N[] ) => kit.dynamicDistance( p, kit.volume( p, detail ), mask ), { name: "cseSdfWorld", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "mask", type: "int" }, { name: "detail", type: "float" } ] } );
+
+		/**
+		 * How much light the world leaves a point with normal n: two probes along
+		 * the normal, one and three steps out (contact, then a wall around).
+		 */
+		kit.volumeLight = Make( ( [ p, n ]: N[] ) => {
+			const step = this.Ao.y;
+			const near = p.add( n.mul( step ) );
+			const far = p.add( n.mul( step.mul( 3 ) ) );
+			const dNear = kit.world( near, int( AllEdits ), this.Spacing() );
+			const dFar = kit.world( far, int( AllEdits ), this.Spacing() );
+			const occlusion = clamp( step.sub( dNear ).div( step ), 0, 1 )
+				.add( clamp( step.mul( 3 ).sub( dFar )
+					.div( step.mul( 3 ) ), 0, 1 ).mul( 0.5 ) );
+
+			return float( 1 ).sub( this.Ao.x.mul( occlusion ).div( 1.5 ) );
+		}, { name: "cseSdfVolumeLight", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "n", type: "vec3" } ] } );
+		return kit;
+	}
+
+	// The functions as the materials call them: each a function of its own in
+	// a shader (laid out), called wherever it's needed - not its code again
+	// at every call (the hulls' and tier B's shaders compiled for many
+	// seconds so); what isn't given, its default.
+
+	/** The volume's distance at p (a formula's: no detail finer than `detail`, by default the spacing). */
+	public Volume( p: N, detail?: N ): N {
+		return this._laid.volume( p, detail ?? this.Spacing() );
+	}
 
 	/** The texel at p: its material pair, the second's share and the layer. */
-	public readonly VolumeMaterial = Fn( ( [ p ]: N[] ) => {
-		if ( this.Formula ) {
-			// a formula's: the orbit trap fading between the frame's two materials
-			return vec4( this.Formula.Frame.element( 2 ).zw, this.Formula.Distance( p, this.Spacing() ).y, 0 );
-		}
-		const uvw = clamp( p.sub( this.BoundsMin ).div( this.BoundsSize ), 0, 0.9999 );
-		const texel = floor( uvw.mul( this.VolumeSize ) ).add( 0.5 )
-			.div( this.VolumeSize );
+	public VolumeMaterial( p: N ): N {
+		return this._laid.volumeMaterial( p );
+	}
 
-		return DecodeTexel( this._materials.sample( texel ).level( 0 ) );
-	} );
-
-	/**
-	 * The dynamic edits applied to a distance d at p, in their order, as
-	 * FieldState applies edits, following the surface's layer: an edit merges
-	 * with it, or cuts it, only if its mask has that layer.
-	 */
-	public readonly DynamicLayered = Fn( ( [ p, start, mask ]: N[] ) => {
-		const d = float( start ).toVar();
-		const layer = float( -1 ).toVar();
-
-		Loop( MAX_DYNAMIC_EDITS, ( { i }: { i: N; } ) => {
-			If( float( i ).greaterThanEqual( this.EditCount ), () => {
-				Break();
-			} );
-			// the edits this point or ray can meet, a bit each
-			If( mask.bitAnd( int( 1 ).shiftLeft( i ) ).equal( 0 ), () => {
-				Continue();
-			} );
-			const base = i.mul( EditVec4s );
-			const pose = this.Edits.element( base );
-			const params = this.Edits.element( base.add( 2 ) );
-			const kind = this.Edits.element( base.add( 3 ) );
-			const layers = this.Edits.element( base.add( 4 ) );
-			const op = int( kind.x.add( 0.5 ) );
-			const shape = int( kind.y.add( 0.5 ) );
-			const k = kind.z;
-			const adds = op.equal( 0 ).or( op.equal( 3 ) );
-			const cuts = op.equal( 1 ).or( op.equal( 4 ) );
-			// the least the edit's distance can be here: far enough, a union
-			// or a subtraction changes nothing and the shape isn't evaluated
-			const least = length( p.sub( pose.xyz ) ).sub( ShapeRadius( shape, params ).mul( pose.w ) )
-				.sub( k );
-
-			If( adds.select( least.greaterThan( d ), cuts.and( least.greaterThan( d.negate() ) ) ), () => {
-				Continue();
-			} );
-			const maskBits = int( layers.y.add( 0.5 ) );
-
-			// the surface's layer, looked up only when a mask needs it
-			If( maskBits.notEqual( 255 ).and( layer.lessThan( 0 ) ), () => {
-				layer.assign( this.VolumeMaterial( p ).w );
-			} );
-			const merges = maskBits.equal( 255 ).or( maskBits.bitAnd( int( 1 ).shiftLeft( int( max( layer, 0 ).add( 0.5 ) ) ) ).notEqual( 0 ) );
-
-			// a cut reaches only its mask's layers
-			If( adds.not().and( merges.not() ), () => {
-				Continue();
-			} );
-			const local = Unrotate( this.Edits.element( base.add( 1 ) ), p.sub( pose.xyz ) ).div( pose.w );
-			const e = Shape( shape, params, local ).mul( pose.w );
-			const blends = op.greaterThanEqual( 3 ).and( k.greaterThan( 0 ) )
-				.and( merges );
-			const other = cuts.select( e.negate(), e );
-
-			If( adds, () => {
-				const w = blends.select( clamp( d.sub( e ).div( k )
-					.mul( 0.5 )
-					.add( 0.5 ), 0, 1 ), e.lessThan( d ).select( 1, 0 ) );
-
-				d.assign( blends.select( SmoothMin( d, e, k ), min( d, e ) ) );
-				If( w.greaterThan( 0.5 ), () => {
-					layer.assign( floor( log2( layers.x.add( 0.5 ) ) ) );
-				} );
-			} ).Else( () => {
-				d.assign( blends.select( SmoothMin( d.negate(), other.negate(), k ).negate(), max( d, other ) ) );
-			} );
-		} );
-		return d;
-	} );
-
-	/** The distance alone, every edit merging with everything (no layers). */
-	public readonly DynamicPlain = Fn( ( [ p, start, mask ]: N[] ) => {
-		const d = float( start ).toVar();
-
-		Loop( MAX_DYNAMIC_EDITS, ( { i }: { i: N; } ) => {
-			If( float( i ).greaterThanEqual( this.EditCount ), () => {
-				Break();
-			} );
-			// the edits this point or ray can meet, a bit each
-			If( mask.bitAnd( int( 1 ).shiftLeft( i ) ).equal( 0 ), () => {
-				Continue();
-			} );
-			const base = i.mul( EditVec4s );
-			const pose = this.Edits.element( base );
-			const params = this.Edits.element( base.add( 2 ) );
-			const kind = this.Edits.element( base.add( 3 ) );
-			const op = int( kind.x.add( 0.5 ) );
-			const shape = int( kind.y.add( 0.5 ) );
-			const k = kind.z;
-			const adds = op.equal( 0 ).or( op.equal( 3 ) );
-			const cuts = op.equal( 1 ).or( op.equal( 4 ) );
-			const least = length( p.sub( pose.xyz ) ).sub( ShapeRadius( shape, params ).mul( pose.w ) )
-				.sub( k );
-
-			If( adds.select( least.greaterThan( d ), cuts.and( least.greaterThan( d.negate() ) ) ), () => {
-				Continue();
-			} );
-			const local = Unrotate( this.Edits.element( base.add( 1 ) ), p.sub( pose.xyz ) ).div( pose.w );
-			const e = Shape( shape, params, local ).mul( pose.w );
-			const other = cuts.select( e.negate(), e );
-			const smooth = op.greaterThanEqual( 3 ).and( k.greaterThan( 0 ) );
-
-			d.assign( adds.select(
-				smooth.select( SmoothMin( d, e, k ), min( d, e ) ),
-				smooth.select( SmoothMin( d.negate(), other.negate(), k ).negate(), max( d, other ) ),
-			) );
-		} );
-		return d;
-	} );
-
-	/**
-	 * The dynamic edits on a distance (the layers followed only if a mask
-	 * needs them) - one of the two loops run, not both (a select would
-	 * build and run each: twice the shader, which compiles for seconds).
-	 */
-	public readonly DynamicDistance = Fn( ( [ p, d, mask ]: N[] ) => {
-		const result = float( 0 ).toVar();
-
-		If( this.Layered.lessThan( 0.5 ), () => {
-			result.assign( this.DynamicPlain( p, d, mask ) );
-		} ).Else( () => {
-			result.assign( this.DynamicLayered( p, d, mask ) );
-		} );
-		return result;
-	} );
+	/** The dynamic edits of mask on a distance d at p. */
+	public DynamicDistance( p: N, d: N | number, mask: N | number ): N {
+		return this._laid.dynamicDistance( p, float( d ), int( mask ) );
+	}
 
 	/** The world's distance at p: the volume with the dynamic edits of mask on it. */
-	public readonly World = Fn( ( [ p, mask, detail ]: N[] ) => this.DynamicDistance( p, this.Volume( p, detail ), mask ) );
+	public World( p: N, mask: N | number, detail?: N ): N {
+		return this._laid.world( p, int( mask ), detail ?? this.Spacing() );
+	}
+
+	/** How much of the sky the occluder spheres leave a point with normal n. */
+	public OccluderLight( p: N, n: N ): N {
+		return this._occluderLight( p, n );
+	}
+
+	/** How much light the world leaves a point with normal n (in a vertex shader). */
+	public VertexVolumeLight( p: N, n: N ): N {
+		return this._inline.volumeLight( p, n );
+	}
+
+	/** DynamicDistance in a vertex shader. */
+	public VertexDynamicDistance( p: N, d: N | number, mask: N | number ): N {
+		return this._inline.dynamicDistance( p, float( d ), int( mask ) );
+	}
 
 	/**
 	 * How much of the sky the occluder spheres leave a point with normal n:
@@ -428,7 +512,7 @@ export class SdfNodes {
 	 * cos - never all of it (inside the sphere stands a mesh, not a ball);
 	 * four radii away a sphere is skipped.
 	 */
-	public readonly OccluderLight = Fn( ( [ p, n ]: N[] ) => {
+	private readonly _occluderLight = Fn( ( [ p, n ]: N[] ) => {
 		const visible = float( 1 ).toVar();
 
 		Loop( MaxOccluders, ( { i }: { i: N; } ) => {
@@ -448,68 +532,64 @@ export class SdfNodes {
 			} );
 		} );
 		return visible;
-	} );
+	} ).setLayout( { name: "cseSdfOccluders", type: "float", inputs: [ { name: "p", type: "vec3" }, { name: "n", type: "vec3" } ] } );
 
-	/**
-	 * How much light the world leaves a point with normal n: two probes along
-	 * the normal, one and three steps out (contact, then a wall around).
-	 */
-	public readonly VolumeLight = Fn( ( [ p, n ]: N[] ) => {
-		const step = this.Ao.y;
-		const near = p.add( n.mul( step ) );
-		const far = p.add( n.mul( step.mul( 3 ) ) );
-		const dNear = this.World( near, AllEdits );
-		const dFar = this.World( far, AllEdits );
-		const occlusion = clamp( step.sub( dNear ).div( step ), 0, 1 )
-			.add( clamp( step.mul( 3 ).sub( dFar )
-				.div( step.mul( 3 ) ), 0, 1 ).mul( 0.5 ) );
 
-		return float( 1 ).sub( this.Ao.x.mul( occlusion ).div( 1.5 ) );
-	} );
+	/** The colour functions made, a palette each. */
+	private readonly _editColors = new Map<N, N>();
 
 	/**
 	 * The colour at p as the dynamic edits of mask leave it: where an edit
 	 * shows, `color` (a var) fades towards its material's in `palette` (eight
-	 * vec4), as the edits apply in their order. Inlined where it is used (a
-	 * hull's shader: once).
+	 * vec4), as the edits apply in their order.
 	 */
 	public EditColors( p: N, mask: N, palette: N, color: N ): void {
-		const d = this.Volume( p ).toVar();
+		let Colors = this._editColors.get( palette );
 
-		Loop( MAX_DYNAMIC_EDITS, ( { i }: { i: N; } ) => {
-			If( float( i ).greaterThanEqual( this.EditCount ), () => {
-				Break();
-			} );
-			If( mask.bitAnd( int( 1 ).shiftLeft( i ) ).equal( 0 ), () => {
-				Continue();
-			} );
-			const base = i.mul( EditVec4s );
-			const pose = this.Edits.element( base );
-			const params = this.Edits.element( base.add( 2 ) );
-			const kind = this.Edits.element( base.add( 3 ) );
-			const op = int( kind.x.add( 0.5 ) );
-			const k = kind.z;
-			const adds = op.equal( 0 ).or( op.equal( 3 ) );
-			const cuts = op.equal( 1 ).or( op.equal( 4 ) );
-			const local = Unrotate( this.Edits.element( base.add( 1 ) ), p.sub( pose.xyz ) ).div( pose.w );
-			const e = Shape( int( kind.y.add( 0.5 ) ), params, local ).mul( pose.w );
-			const other = cuts.select( e.negate(), e );
-			const smooth = op.greaterThanEqual( 3 ).and( k.greaterThan( 0 ) );
-			const w = adds.select(
-				smooth.select( clamp( d.sub( e ).div( k )
-					.mul( 0.5 )
-					.add( 0.5 ), 0, 1 ), e.lessThan( d ).select( 1, 0 ) ),
-				smooth.select( clamp( other.sub( d ).div( k )
-					.mul( 0.5 )
-					.add( 0.5 ), 0, 1 ), other.greaterThan( d ).select( 1, 0 ) ),
-			);
+		if ( !Colors ) {
+			Colors = Fn( ( [ p, mask, start ]: N[] ) => {
+				const d = this._laid.volume( p, this.Spacing() ).toVar();
+				const color = start.toVar();
 
-			color.assign( mix( color, palette.element( int( kind.w.add( 0.5 ) ).bitAnd( 7 ) ).xyz, w ) );
-			d.assign( adds.select(
-				smooth.select( SmoothMin( d, e, k ), min( d, e ) ),
-				smooth.select( SmoothMin( d.negate(), other.negate(), k ).negate(), max( d, other ) ),
-			) );
-		} );
+				Loop( MAX_DYNAMIC_EDITS, ( { i }: { i: N; } ) => {
+					If( float( i ).greaterThanEqual( this.EditCount ), () => {
+						Break();
+					} );
+					If( mask.bitAnd( int( 1 ).shiftLeft( i ) ).equal( 0 ), () => {
+						Continue();
+					} );
+					const base = i.mul( EditVec4s );
+					const pose = this.Edits.element( base );
+					const params = this.Edits.element( base.add( 2 ) );
+					const kind = this.Edits.element( base.add( 3 ) );
+					const op = int( kind.x.add( 0.5 ) );
+					const k = kind.z;
+					const adds = op.equal( 0 ).or( op.equal( 3 ) );
+					const cuts = op.equal( 1 ).or( op.equal( 4 ) );
+					const local = Unrotate( this.Edits.element( base.add( 1 ) ), p.sub( pose.xyz ) ).div( pose.w );
+					const e = Shape( int( kind.y.add( 0.5 ) ), params, local ).mul( pose.w );
+					const other = cuts.select( e.negate(), e );
+					const smooth = op.greaterThanEqual( 3 ).and( k.greaterThan( 0 ) );
+					const w = adds.select(
+						smooth.select( clamp( d.sub( e ).div( k )
+							.mul( 0.5 )
+							.add( 0.5 ), 0, 1 ), e.lessThan( d ).select( 1, 0 ) ),
+						smooth.select( clamp( other.sub( d ).div( k )
+							.mul( 0.5 )
+							.add( 0.5 ), 0, 1 ), other.greaterThan( d ).select( 1, 0 ) ),
+					);
+
+					color.assign( mix( color, palette.element( int( kind.w.add( 0.5 ) ).bitAnd( 7 ) ).xyz, w ) );
+					d.assign( adds.select(
+						smooth.select( SmoothMin( d, e, k ), min( d, e ) ),
+						smooth.select( SmoothMin( d.negate(), other.negate(), k ).negate(), max( d, other ) ),
+					) );
+				} );
+				return color;
+			} ).setLayout( { name: `cseSdfEditColors${ this._editColors.size }`, type: "vec3", inputs: [ { name: "p", type: "vec3" }, { name: "mask", type: "int" }, { name: "start", type: "vec3" } ] } );
+			this._editColors.set( palette, Colors );
+		}
+		color.assign( Colors( p, int( mask ), color ) );
 	}
 
 	/** The dynamic edits the renderer got (SdfDynamicEdits.Packed), into the uniforms. */

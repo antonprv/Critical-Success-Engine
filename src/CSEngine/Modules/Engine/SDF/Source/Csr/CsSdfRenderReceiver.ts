@@ -5,7 +5,7 @@ import type { FormulaBase } from "../Field/Formula/FormulaBase";
 import type { Aabb } from "../Spatial/Aabb";
 import type { Material } from "three/webgpu";
 import * as Tsl from "three/tsl";
-import type { CsScene, CsShading } from "@cse/render";
+import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { SdfToRender } from "../Engine/SdfProtocol";
 import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
 import type { SdfGrassOptions } from "../Splats/GrassField";
@@ -54,6 +54,11 @@ export interface CsSdfReceiverOptions extends Omit<
 	 * well, none need be). Default "Mesh".
 	 */
 	Tier?: "Mesh" | "March";
+	/**
+	 * Tier B starts its rays with the cone march (float render targets: not
+	 * on WebGL1). Default true.
+	 */
+	Cone?: boolean;
 }
 
 /**
@@ -70,6 +75,8 @@ interface World {
 	GrassOptions: SdfGrassOptions | null;
 	Grass: CsSdfGrassLayer | null;
 	Before: () => void;
+	/** Tier B's cone march before the frame (CsScene.Passes). */
+	Pass: ( draw: CsPassDraw ) => void;
 }
 
 /**
@@ -198,6 +205,10 @@ export class CsSdfRenderReceiver {
 				this._scene.BeforeRender.indexOf( old.Before ),
 				1,
 			);
+			this._scene.Passes.splice(
+				this._scene.Passes.indexOf( old.Pass ),
+				1,
+			);
 			if ( old.Occlusion ) {
 				this._scene.RemoveShading( old.Occlusion );
 			}
@@ -257,10 +268,12 @@ export class CsSdfRenderReceiver {
 				lighting,
 				lit,
 				!mapped,
+				this._options.Cone ?? true,
 			)
 			: null;
 		let last = performance.now();
 		const world: World = {
+			Pass: ( draw ) => march?.DrawCone( draw, this._scene.Camera ),
 			Nodes: nodes,
 			Proxies: proxies,
 			March: march,
@@ -289,6 +302,7 @@ export class CsSdfRenderReceiver {
 		};
 
 		this._scene.BeforeRender.push( world.Before );
+		this._scene.Passes.push( world.Pass );
 		if ( world.Occlusion ) {
 			this._scene.AddShading( world.Occlusion );
 		}
@@ -372,7 +386,9 @@ export class CsSdfRenderReceiver {
  * normal, the dynamic edits on it), as the Babylon renderer darkens them.
  */
 function Occlusion( nodes: SdfNodes ): CsShading {
-	const visible = varying( nodes.VolumeLight( positionWorld, normalWorld ) );
+	const visible = varying(
+		nodes.VertexVolumeLight( positionWorld, normalWorld ),
+	);
 
 	return {
 		Apply: ( material: Material ) => {

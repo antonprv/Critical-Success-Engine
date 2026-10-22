@@ -2,7 +2,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Mesh, type Scene } from "three/webgpu";
 import { CsScene, GenerateGlsl } from "@cse/render";
 import { CsSdfRaymarchLayer, CsSdfRenderReceiver, SdfLighting, SdfNodes } from "../Source/Csr/Index";
 
@@ -59,6 +60,59 @@ describe( "tier B on CSRender", () => {
 
 		expect( hulls.receiveShadow ).toBe( true );
 		expect( GenerateGlsl( hulls, scene.Scene, scene.Camera, { Shadows: true } ).Fragment ).toMatch( /cseSdfShape/ );
+		receiver.Dispose();
+	} );
+} );
+
+describe( "the cone march before the frame", () => {
+	it( "a texel an eighth of the frame each way, cones a texel and a half wide; drawn only with the box shown", () => {
+		const scene = new CsScene();
+		const nodes = new SdfNodes();
+		const layer = new CsSdfRaymarchLayer( scene.Scene, nodes, new SdfLighting() );
+		const Into = vi.fn();
+		const draw = { Width: 640, Height: 481, Into };
+
+		layer.Update();
+		layer.DrawCone( draw, scene.Camera );
+		expect( Into ).not.toHaveBeenCalled();
+		nodes.SetVolume( Volume() );
+		layer.Update();
+		layer.DrawCone( draw, scene.Camera );
+		expect( [ layer.Cone!.width, layer.Cone!.height ] ).toEqual( [ 80, 61 ] );
+		const [ target, coneScene, camera ] = Into.mock.calls[0]! as [ unknown, Scene, unknown ];
+
+		expect( [ target, camera ] ).toEqual( [ layer.Cone, scene.Camera ] );
+		const cone = coneScene.children[0] as Mesh;
+
+		expect( cone.matrixWorld.equals( layer.Mesh.matrixWorld ) ).toBe( true );
+		// the cone's march, and the frame's from where it stopped
+		expect( GenerateGlsl( cone, coneScene, scene.Camera ).Fragment ).toMatch( /gl_FragDepth/ );
+		expect( GenerateGlsl( layer.Mesh, scene.Scene, scene.Camera ).Fragment ).toMatch( /texture/ );
+		layer.Dispose();
+	} );
+
+	it( "none where float targets aren't (WebGL1): the rays from the box", () => {
+		const scene = new CsScene();
+		const layer = new CsSdfRaymarchLayer( scene.Scene, new SdfNodes(), new SdfLighting(), undefined, false, false );
+		const Into = vi.fn();
+
+		layer.DrawCone( { Width: 8, Height: 8, Into }, scene.Camera );
+		expect( [ layer.Cone, Into.mock.calls.length ] ).toEqual( [ null, 0 ] );
+		layer.Dispose();
+	} );
+
+	it( "the receiver's pass, there while its world is", () => {
+		const scene = new CsScene();
+		const receiver = new CsSdfRenderReceiver( scene, { Tier: "March" } );
+		const Into = vi.fn();
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		receiver.Handle( { Type: "volume", Epoch: 1, Volume: Volume() } );
+		scene.BeforeRender.forEach( ( before ) => before() );
+		scene.Passes.forEach( ( pass ) => pass( { Width: 64, Height: 64, Into } ) );
+		expect( Into ).toHaveBeenCalledTimes( 1 );
+		receiver.Handle( { Type: "begin", Epoch: 2, Settings: null } );
+		expect( scene.Passes ).toEqual( [] );
 		receiver.Dispose();
 	} );
 } );

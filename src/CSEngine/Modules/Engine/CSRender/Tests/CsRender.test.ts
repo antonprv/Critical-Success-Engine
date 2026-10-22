@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { Color, HalfFloatType, Mesh, MeshLambertMaterial, SRGBColorSpace, UnsignedByteType } from "three/webgpu";
+import { Color, HalfFloatType, Mesh, MeshLambertMaterial, SRGBColorSpace, UnsignedByteType, Vector2, type RenderTarget } from "three/webgpu";
 import {
 	BackendChoiceOf,
 	ChooseBackend,
@@ -38,6 +38,15 @@ function FakeThree( backend: RendererLike["backend"] ) {
 		render: vi.fn(),
 		compileAsync: vi.fn( async () => undefined ),
 		dispose: vi.fn(),
+		target: null as unknown,
+		setRenderTarget: vi.fn( ( target: unknown ) => {
+			three.target = target;
+		} ),
+		getRenderTarget: vi.fn( () => three.target as null ),
+		setClearColor: vi.fn(),
+		getClearColor: vi.fn( ( color: Color ) => color.set( 0.1, 0.2, 0.3 ) ),
+		getClearAlpha: vi.fn( () => 1 ),
+		getDrawingBufferSize: vi.fn( ( size: Vector2 ) => size.set( 640, 480 ) ),
 		shadowMap: { enabled: false },
 		info: { render: { drawCalls: 3, triangles: 36 } },
 		backend,
@@ -66,6 +75,27 @@ function FakeGl() {
 }
 
 describe( "the renderer", () => {
+	it( "draws the scene's passes before the frame, each into its target, cleared to nothing; the frame's target and colour as they were", async () => {
+		const { gl } = FakeGl();
+		const { three, Make } = FakeThree( { gl } );
+		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make } );
+		const scene = new CsScene();
+		const target = { isRenderTarget: true } as unknown as RenderTarget;
+		const sizes: number[][] = [];
+
+		scene.Passes.push( ( draw ) => {
+			sizes.push( [ draw.Width, draw.Height ] );
+			draw.Into( target, scene.Scene, scene.Camera );
+		} );
+		renderer.Render( scene );
+		expect( sizes ).toEqual( [ [ 640, 480 ] ] );
+		expect( three.setRenderTarget.mock.calls ).toEqual( [ [ target ], [ null ] ] );
+		expect( three.setClearColor.mock.calls.map( ( [ color, alpha ] ) => [ ( color as Color ).toArray(), alpha ] ) ).toEqual( [ [ [ 0, 0, 0 ], 0 ], [ [ 0.1, 0.2, 0.3 ], 1 ] ] );
+		// the pass first, then the frame
+		expect( three.render.mock.calls.length ).toBe( 2 );
+		renderer.Dispose();
+	} );
+
 	it( "draws on WebGL2 with a fence a frame, and counts the frames still on the GPU", async () => {
 		const { gl, signalled } = FakeGl();
 		const { three, made, Make } = FakeThree( { gl } );

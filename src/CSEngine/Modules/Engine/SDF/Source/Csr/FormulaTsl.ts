@@ -130,7 +130,7 @@ export class FormulaNodes {
 			de.assign( 0 );
 		} );
 		return vec2( max( de.mul( toWorld ).mul( look.y ), clear ).sub( look.x ), fade );
-	} );
+	} ).setLayout( { name: "cseSdfFormula", type: "vec2", inputs: [ { name: "P", type: "vec3" }, { name: "detail", type: "float" } ] } );
 }
 
 /** Where `distance` returns to: its result, and whether it returned. */

@@ -265,8 +265,9 @@ export class CsSdfGrassLayer {
 			const lean = push.mul( 1.45 ).add( sway );
 			const angle = min( length( lean ), 1.5 );
 			const dir = angle.greaterThan( 1e-4 ).select( lean.div( max( length( lean ), 1e-6 ) ), vec2( 0, 1 ) );
+
 			// a dynamic edit that took the ground away takes the blade too
-			const keep = nodes.DynamicDistance( root, 0, AllEdits ).greaterThan( nodes.CarveThreshold )
+			const keep = nodes.VertexDynamicDistance( root, 0, AllEdits ).greaterThan( nodes.CarveThreshold )
 				.select( 0, 1 );
 
 			return vec4( dir, angle, keep );
@@ -286,6 +287,7 @@ export class CsSdfGrassLayer {
 			.mul( bend.w );
 		const tangent = vec3( dir.x.mul( sin( a ) ), cos( a ), dir.y.mul( sin( a ) ) );
 		const normal = varying( normalize( cross( normalize( side ), tangent ) ) );
+
 
 		// (the instances' matrices are the identity: the blade is built in the world)
 		material.positionNode = root.add( offset );

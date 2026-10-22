@@ -279,10 +279,11 @@ async function Start(): Promise<void> {
 
 	// the world as a game's SDF worker hands it to the render worker
 	const meshTier = params.get( "tier" ) === "mesh";
-	const receiver = new CsSdfRenderReceiver(
-		scene,
-		{ Tier: meshTier ? "Mesh" : "March" },
-	);
+	// ?cone=0: tier B's rays all from the box (no cone march; never on WebGL1)
+	const receiver = new CsSdfRenderReceiver( scene, {
+		Tier: meshTier ? "Mesh" : "March",
+		Cone: params.get( "cone" ) !== "0" && renderer.Backend !== "WebGL1",
+	} );
 	// tier B marches the volume alone: no chunks
 	const chunks = meshTier ? new SdfMeshWorkers( world, {
 		CellSize: Number( params.get( "cell" ) ?? 0.2 ),
@@ -354,6 +355,12 @@ async function Start(): Promise<void> {
 	const reads: Array<() => void> = [];
 
 	const Frame = (): void => {
+		// two frames still on the GPU: none more queued (as the engine's
+		// render worker; a slow GPU would have the queue grow without end)
+		if ( renderer.GpuBusy( 2 ) ) {
+			requestAnimationFrame( Frame );
+			return;
+		}
 		const now = performance.now();
 		// (not capped, as Babylon's frame time: a slow page plays on as fast)
 		const dt = ( now - last ) / 1000;

@@ -2697,14 +2697,26 @@ class NodeBuilder {
 	 */
 	buildFunctionNode( shaderNode ) {
 
-		const backend = this.renderer.backend;
+		// CSE: a function's code kept for this builder (this shader) and this
+		// stage only, not for the backend: built again in each shader and
+		// stage, it declares there the uniforms it reads (kept, a later shader
+		// had them undeclared - "struct member nodeUniform4 not found" - so such
+		// a function could have no layout, and was inlined wherever called)
+		let stages = _functionNodeCache.get( this );
 
-		let cache = _functionNodeCache.get( backend );
+		if ( stages === undefined ) {
+
+			stages = new Map();
+			_functionNodeCache.set( this, stages );
+
+		}
+
+		let cache = stages.get( this.shaderStage );
 
 		if ( cache === undefined ) {
 
 			cache = new WeakMap();
-			_functionNodeCache.set( backend, cache );
+			stages.set( this.shaderStage, cache );
 
 		}
 

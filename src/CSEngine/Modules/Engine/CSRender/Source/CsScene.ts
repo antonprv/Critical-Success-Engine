@@ -27,8 +27,10 @@ import {
 	SphereGeometry,
 	Vector3,
 	type AnimationClip,
+	type Camera,
 	type Material,
 	type Object3D,
+	type RenderTarget,
 	type Texture,
 } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -120,6 +122,15 @@ function Materials( object: Object3D ): Material[] {
 	return Array.isArray( material ) ? material : [ material ];
 }
 
+/** What a pass before the frame draws with (CsScene.Passes). */
+export interface CsPassDraw {
+	/** The frame's size in device pixels. */
+	readonly Width: number;
+	readonly Height: number;
+	/** Draws a scene into a target, cleared to nothing first. */
+	Into( target: RenderTarget, scene: Scene, camera: Camera ): void;
+}
+
 /** The environment that lights Standard and Physical surfaces (IBL). */
 export type CsEnvironment = "Room" | null;
 
@@ -170,6 +181,12 @@ export class CsScene {
 
 	/** Run by the renderer before each frame (what goes to the GPU once). */
 	public readonly BeforeRender: ( () => void )[] = [];
+
+	/**
+	 * Passes drawn before every frame, after BeforeRender, into targets of
+	 * their own (the SDF world's cone march): what the frame then reads.
+	 */
+	public readonly Passes: ( ( draw: CsPassDraw ) => void )[] = [];
 
 	/** The entities: a mesh, or a model's copy, instances, a batch, a LOD. */
 	private readonly _entities = new Map<number, Object3D>();

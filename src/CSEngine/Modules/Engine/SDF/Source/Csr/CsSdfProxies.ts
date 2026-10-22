@@ -8,9 +8,11 @@ import {
 	InstancedBufferAttribute,
 	InstancedMesh,
 	Matrix4,
+	MeshBasicNodeMaterial,
 	MeshLambertNodeMaterial,
 	type Light,
 	type NodeBuilder,
+	type Texture,
 	SRGBColorSpace,
 	Vector3,
 	Vector4,
@@ -21,17 +23,17 @@ import type { CsLights } from "@cse/render";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import type { Aabb } from "../Spatial/Aabb";
 import type { Rgb } from "./CsSdfMeshLayer";
-import type { SdfNodes } from "./SdfTsl";
+import { AllEdits, type SdfNodes } from "./SdfTsl";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- TSL's nodes typed loosely here: proxies of every type, swizzles and all */
 type N = any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const {
-	diffuseColor, lights, transformDirection,
+	bool, diffuseColor, lights, transformDirection,
 	Break, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
 	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec3, vec4,
-	cameraProjectionMatrix, cameraWorldMatrix, screenSize, viewZToOrthographicDepth, viewZToPerspectiveDepth,
+	cameraProjectionMatrix, cameraWorldMatrix, screenSize, screenUV, texture, viewZToOrthographicDepth, viewZToPerspectiveDepth,
 } = Tsl as unknown as Record<string, N>;
 
 /**
@@ -102,32 +104,72 @@ export class SdfLighting {
  * edits of a mask, `steps` at most. Gives how far along the ray the surface
  * is (x), whether the ray met it (y), and the field there as last read (z).
  */
-function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N, steps: number ): N {
+/**
+ * Where a ray is within the volume's box (slabs) and a sphere - outside the
+ * box the field is only the distance to it: from (start), to (far), and
+ * whether it is in them at all (ok).
+ */
+function Span( nodes: SdfNodes, ro: N, rd: N, sphere: N ): { start: N; far: N; ok: N; } {
+	const oc = ro.sub( sphere.xyz );
+	const b = dot( oc, rd );
+	const disc = b.mul( b ).sub( dot( oc, oc ).sub( sphere.w.mul( sphere.w ) ) );
+	const inverse = vec3( 1 ).div( rd );
+	const t0 = nodes.BoundsMin.sub( ro ).mul( inverse );
+	const t1 = nodes.BoundsMin.add( nodes.BoundsSize ).sub( ro )
+		.mul( inverse );
+	const low = min( t0, t1 );
+	const high = max( t0, t1 );
+	const enter = max( max( low.x, low.y ), low.z );
+	const exit = min( min( high.x, high.y ), high.z );
+	const root = sqrt( max( disc, 0 ) );
+
+	return {
+		start: max( max( b.negate().sub( root ), enter ), 0 ),
+		far: min( b.negate().add( root ), exit ),
+		ok: disc.greaterThanEqual( 0 ).and( exit.greaterThan( max( enter, 0 ) ) ),
+	};
+}
+
+/** The width of a pixel a metre away (of the frame drawn: the screen). */
+function PixelAngle(): N {
+	return float( 2 ).div( cameraProjectionMatrix.element( 1 ).element( 1 )
+		.mul( screenSize.y ) );
+}
+
+/**
+ * The cone march's starts for the frame (CsSdfRaymarchLayer): a texel of
+ * the texture a tile of the screen, how far along its rays nothing was met
+ * (0: unknown; 1e6: nothing at all), and its cones' radius a unit away.
+ */
+export interface ConeStart {
+	Texture: Texture;
+	Tan: N;
+}
+
+function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N, steps: number, cone: ConeStart | null ): N {
 	return Fn( () => {
 		const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
-		// the width of a pixel a metre away
-		const pixel = float( 2 ).div( cameraProjectionMatrix.element( 1 ).element( 1 )
-			.mul( screenSize.y ) );
-		const oc = ro.sub( sphere.xyz );
-		const b = dot( oc, rd );
-		const disc = b.mul( b ).sub( dot( oc, oc ).sub( sphere.w.mul( sphere.w ) ) );
+		const pixel = PixelAngle();
+		const span = Span( nodes, ro, rd, sphere );
 		const result = vec3( 0, 0, 0 ).toVar();
 
-		// the ray within the volume's box (slabs) as well as the hull's sphere:
-		// outside it the field is only the distance to the box
-		const inverse = vec3( 1 ).div( rd );
-		const t0 = nodes.BoundsMin.sub( ro ).mul( inverse );
-		const t1 = nodes.BoundsMin.add( nodes.BoundsSize ).sub( ro )
-			.mul( inverse );
-		const low = min( t0, t1 );
-		const high = max( t0, t1 );
-		const enter = max( max( low.x, low.y ), low.z );
-		const exit = min( min( high.x, high.y ), high.z );
-
-		If( disc.greaterThanEqual( 0 ).and( exit.greaterThan( max( enter, 0 ) ) ), () => {
-			const t = max( max( b.negate().sub( sqrt( disc ) ), enter ), 0 ).toVar();
-			const far = min( b.negate().add( sqrt( disc ) ), exit );
+		If( span.ok, () => {
+			const t = span.start.toVar();
+			const far = span.far;
 			const near = h.mul( 0.05 );
+
+			// nothing nearer along this ray than where its tile's cone stopped,
+			// less the cone's radius there (the field's distances are bounds) -
+			// the frame's camera only (not the shadow maps')
+			if ( cone ) {
+				If( Orthographic().not(), () => {
+					const stop = texture( cone.Texture, screenUV ).r;
+
+					If( stop.greaterThan( 0 ), () => {
+						t.assign( max( t, stop.mul( float( 1 ).sub( cone.Tan ) ) ) );
+					} );
+				} );
+			}
 			const omega = float( relaxation ).toVar();
 			const previous = float( 0 ).toVar();
 			const stride = float( 0 ).toVar();
@@ -136,8 +178,15 @@ function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N,
 			// longer than the distance while the spheres of two steps still
 			// overlap; where they don't, back to the last safe step
 			Loop( steps, () => {
-				// no detail finer than the pixel's cone there (a formula's)
-				const d = nodes.World( ro.add( rd.mul( t ) ), mask, max( t.mul( pixel ), nodes.Spacing().mul( 0.05 ) ) );
+				// the cone met nothing: neither will the ray
+				if ( cone ) {
+					If( t.greaterThan( far ), () => {
+						Break();
+					} );
+				}
+				// no detail finer than the pixel's cone there (a formula's
+				// alone: a volume's detail is its texel)
+				const d = nodes.World( ro.add( rd.mul( t ) ), mask, nodes.Formula ? max( t.mul( pixel ), nodes.Spacing().mul( 0.05 ) ) : undefined );
 				const r = abs( d ).mul( stepScale );
 
 				If( omega.greaterThan( 1 ).and( d.lessThan( 0 ).or( r.add( previous ).lessThan( stride ) ) ), () => {
@@ -198,6 +247,8 @@ export interface MarchOptions {
 	Steps: number;
 	/** Over-relaxation of the steps (1: none). */
 	Relaxation: number;
+	/** Where the cone march left each tile's rays (null: from the box). */
+	Cone?: ConeStart | null;
 	/**
 	 * The lights three.js lights it by - the sky and the sun, the sun's
 	 * shadow maps on it (the scene's meshes shadow the world) - else all of
@@ -242,7 +293,7 @@ export function MarchMaterial( nodes: SdfNodes, lighting: SdfLighting, options: 
 	const material = new MarchLambertMaterial();
 	const { Sphere: sphere, Mask: mask } = options;
 	const { ro, rd } = Ray( sphere );
-	const march = March( nodes, ro, rd, sphere, mask, float( 0.9 ), float( options.Relaxation ), options.Steps ).toVar( "cseMarch" );
+	const march = March( nodes, ro, rd, sphere, mask, float( 0.9 ), float( options.Relaxation ), options.Steps, options.Cone ?? null ).toVar( "cseMarch" );
 	const p = ro.add( rd.mul( march.x ) ).toVar( "cseHit" );
 	const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
 
@@ -473,4 +524,50 @@ export function MaskOf( reach: Aabb, reaches: readonly ( Aabb | null )[] ): numb
 		}
 	} );
 	return mask;
+}
+
+/** Steps a cone takes at most. */
+const ConeSteps = 64;
+
+/**
+ * Cone marching (sdf-design.md 20.1), drawn into a target of coarse tiles
+ * before the frame: a texel marches one cone around all the rays of its
+ * tile - r(t) = t * spread - on while the empty sphere round its axis holds
+ * the cone ahead, until a surface comes nearer than its radius; it keeps
+ * how far it got (1e6: past the end, nothing met), its depth the nearest of
+ * the draws in a texel. The frame's rays start there: the empty space before
+ * a surface crossed once a tile.
+ */
+export function ConeMaterial( nodes: SdfNodes, sphere: N, spread: N ): MeshBasicNodeMaterial {
+	const material = new MeshBasicNodeMaterial();
+	const ro = cameraPosition;
+	const rd = normalize( positionWorld.sub( cameraPosition ) );
+	const stop = Fn( () => {
+		const span = Span( nodes, ro, rd, sphere );
+		const t = span.start.toVar();
+		const touched = bool( false ).toVar();
+		const near = nodes.Spacing().mul( 0.05 );
+
+		If( span.ok, () => {
+			Loop( ConeSteps, () => {
+				// nothing finer than the cone is wide here (a formula's)
+				const free = nodes.World( ro.add( rd.mul( t ) ), int( AllEdits ), t.mul( spread ) ).mul( 0.9 )
+					.sub( t.mul( spread ) );
+
+				If( free.lessThan( near ), () => {
+					touched.assign( true );
+					Break();
+				} );
+				t.addAssign( free.div( spread.add( 1 ) ) );
+				If( t.greaterThan( span.far ), () => {
+					Break();
+				} );
+			} );
+		} );
+		return touched.or( t.lessThanEqual( span.far ).and( span.ok ) ).select( t, 1e6 );
+	} )().toVar( "cseConeStop" );
+
+	material.colorNode = vec4( stop, 0, 0, 1 );
+	material.depthNode = stop.div( stop.add( 1 ) );
+	return material;
 }

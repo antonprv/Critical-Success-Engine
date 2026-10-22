@@ -6,7 +6,12 @@ import {
 	PMREMGenerator,
 	RenderPipeline,
 	UnsignedByteType,
+	Vector2,
 	WebGPURenderer,
+	Color,
+	type Camera,
+	type RenderTarget,
+	type Scene,
 	type Texture,
 } from "three/webgpu";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -18,12 +23,26 @@ import {
 	type CsBackend,
 	type GpuLike,
 } from "./Backend";
-import type { CsEnvironment, CsScene } from "./CsScene";
+import type { CsEnvironment, CsPassDraw, CsScene } from "./CsScene";
 import { CpuMorph } from "./WebGL1/CpuMorph";
 import { WebGL2On1, type Gl2On1Options } from "./WebGL1/Gl2On1";
 import { WebGL1Renderer } from "./WebGL1/WebGL1Renderer";
 
 /** The part of three.js's renderer CSRender drives (tests stand in for it). */
+/**
+ * What the passes before a frame need of three.js's renderer besides
+ * (CsScene.Passes).
+ */
+interface PassRenderer {
+	setRenderTarget( target: RenderTarget | null ): void;
+	getRenderTarget(): RenderTarget | null;
+	setClearColor( color: Color, alpha: number ): void;
+	getClearColor( target: Color ): Color;
+	getClearAlpha(): number;
+	getDrawingBufferSize( target: Vector2 ): Vector2;
+	render( scene: unknown, camera: unknown ): void;
+}
+
 export interface RendererLike {
 	init(): Promise<unknown>;
 	setPixelRatio( ratio: number ): void;
@@ -280,6 +299,13 @@ export class CsRenderer {
 		if ( this.Backend === "WebGL1" ) {
 			CpuMorph( scene.Scene );
 		}
+		if ( scene.Passes.length > 0 ) {
+			const draw = this.PassDraw();
+
+			for ( const pass of scene.Passes ) {
+				pass( draw );
+			}
+		}
 		const pipeline = this.Pipeline( scene );
 
 		if ( pipeline ) {
@@ -288,6 +314,36 @@ export class CsRenderer {
 			this._three.render( scene.Scene, scene.Camera );
 		}
 		this.Fence();
+	}
+
+	/**
+	 * What a pass before the frame draws with: into a target of its own,
+	 * cleared to nothing (0 in every channel), the frame's target and clear
+	 * colour as they were after.
+	 */
+	private PassDraw(): CsPassDraw {
+		const three = this._three as unknown as PassRenderer;
+		const size = three.getDrawingBufferSize( new Vector2() );
+
+		return {
+			Width: size.x,
+			Height: size.y,
+			Into: (
+				target: RenderTarget,
+				scene: Scene,
+				camera: Camera,
+			): void => {
+				const was = three.getRenderTarget();
+				const color = three.getClearColor( new Color() );
+				const alpha = three.getClearAlpha();
+
+				three.setRenderTarget( target );
+				three.setClearColor( new Color( 0, 0, 0 ), 0 );
+				three.render( scene, camera );
+				three.setClearColor( color, alpha );
+				three.setRenderTarget( was );
+			},
+		};
 	}
 
 	/** The last frame's draw calls and triangles. */
