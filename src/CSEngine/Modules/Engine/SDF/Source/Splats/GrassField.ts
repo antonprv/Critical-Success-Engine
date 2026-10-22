@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { TexelBytes } from "../Bricks/DenseGrid";
 import { ALL_LAYERS } from "../Edits/SdfEdit";
-import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** A field of splat grass, as a scene asks for it. */
 export interface SdfGrassOptions {

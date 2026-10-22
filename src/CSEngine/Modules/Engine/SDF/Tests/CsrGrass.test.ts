@@ -7,7 +7,7 @@ import { InstancedMesh, PerspectiveCamera, Scene } from "three/webgpu";
 import { CsScene, GenerateGlsl } from "@cse/render";
 import { CreateAabb, DenseSdfGrid, EditList, GroundPlane, SdfField } from "../Source/Index";
 import { CsSdfGrassLayer, CsSdfRenderReceiver, SdfNodes } from "../Source/Csr/Index";
-import type { SdfVolumeData } from "../Source/Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
 
 /** Flat ground at 0, 20 m across: grass enough for a few tiles. */
 function Field(): SdfVolumeData {

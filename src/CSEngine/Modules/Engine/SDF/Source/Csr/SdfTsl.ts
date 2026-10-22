@@ -19,7 +19,7 @@ import {
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import { MAX_DYNAMIC_EDITS, SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
-import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 // The SDF world's shader functions in TSL, CSRender's one shading language
 // (WGSL on WebGPU, GLSL on WebGL): the edit shapes and operations - the same

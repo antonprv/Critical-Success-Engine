@@ -2,14 +2,13 @@
 	"name": "@cse/sdf",
 	"version": "1.0.0",
 	"private": true,
-	"description": "The SDF world: an edit list, distance bricks, a mesh tier and a ray-marched layer over Babylon.",
+	"description": "The SDF world: an edit list, distance bricks, a mesh tier and a ray-marched layer on CSRender.",
 	"type": "module",
 	"engines": {
 		"node": ">=22.12"
 	},
 	"exports": {
 		".": "./Source/Index.ts",
-		"./render": "./Source/Render/Index.ts",
 		"./csr": "./Source/Csr/Index.ts"
 	},
 	"scripts": {
@@ -25,7 +24,6 @@
 		"bench": "vite build --config vite.bench.config.ts --logLevel warn && node ../../../../Binaries/Bench/SDF/Bench.mjs"
 	},
 	"dependencies": {
-		"@babylonjs/core": "^9.29.0",
 		"@cse/fastmath": "workspace:*",
 		"@cse/render": "workspace:*"
 	},

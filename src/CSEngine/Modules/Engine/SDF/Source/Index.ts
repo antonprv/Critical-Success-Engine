@@ -3,7 +3,7 @@
 
 /**
  * The SDF world without a renderer: the edit list, the exact field, the
- * brick cache and the mesh tier. Babylon's side is "@cse/sdf/render".
+ * brick cache and the mesh tier. Its drawing on CSRender is "@cse/sdf/csr".
  */
 export * from "./Edits/SdfEdit";
 export * from "./Edits/SdfDynamicEdits";
@@ -42,5 +42,6 @@ export * from "./Workers/MeshWorkerHost";
 export * from "./Workers/SdfMeshWorkers";
 export * from "./Workers/CreateMeshWorker";
 export * from "./Engine/SdfProtocol";
+export type * from "./Engine/SdfVolumeData";
 export * from "./Engine/SdfWorkerHost";
 export * from "./Engine/SdfClient";

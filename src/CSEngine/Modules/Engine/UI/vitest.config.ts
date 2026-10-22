@@ -11,7 +11,7 @@ export default defineConfig({
 	plugins: [vue(), tailwindcss()],
 	define: QuasarDefines,
 	test: {
-		// the heavy tests (meshing, Babylon scenes, whole documents) take seconds, more when every package runs at once
+		// the heavy tests (meshing, whole documents) take seconds, more when every package runs at once
 		testTimeout: 30000,
 		include: ["Tests/**/*.test.ts"],
 		environment: "jsdom",

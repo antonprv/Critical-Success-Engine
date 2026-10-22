@@ -105,7 +105,7 @@ describe( "FXAA, and what runs before a frame", () => {
 		const three = Three();
 		const pipeline = { render: vi.fn(), dispose: vi.fn() };
 		const MakePipeline = vi.fn( () => pipeline );
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Fxaa: true, Make: () => three, MakePipeline } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Fxaa: true, Make: () => three, MakePipeline } );
 		const scene = new CsScene();
 		const before = vi.fn();
 
@@ -118,7 +118,7 @@ describe( "FXAA, and what runs before a frame", () => {
 	} );
 
 	it( "is three.js's RenderPipeline by default (it needs a GPU to draw)", async () => {
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Fxaa: true, Make: () => Three() } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Fxaa: true, Make: () => Three() } );
 
 		expect( () => renderer.Render( new CsScene() ) ).toThrow();
 	} );

@@ -36,31 +36,25 @@ async function Open( page: Page, url: string ): Promise<string[]> {
 	return errors;
 }
 
-// Babylon's tiers, and CSRender's (?renderer=csr)
 /**
- * CSRender's tier B drawn at half the pixels each way: on SwiftShader (the
- * CPU's rasterizer) its frame takes seconds; what is checked doesn't change.
+ * Tier B drawn at half the pixels each way: on SwiftShader (the CPU's
+ * rasterizer) its frame takes seconds; what is checked doesn't change.
  */
-function Half( tier?: string, renderer?: string ): string {
-	return renderer === "csr" && tier === "gl" ? "&dpr=0.5" : "";
+function Half( tier: string ): string {
+	return tier === "gl" ? "&dpr=0.5" : "";
 }
 
-for ( const [ tier, renderer ] of [
-	[ "gl", "" ],
-	[ "mesh", "" ],
-	[ "gl", "csr" ],
-	[ "mesh", "csr" ],
-] ) {
+for ( const tier of [ "gl", "mesh" ] ) {
 	test(
 		"balls press the grass flat as they roll "
-			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
+			+ `(tier ${ tier })`,
 		async ( { page } ) => {
 			// its shaders compile on SwiftShader for a minute or so
-			test.setTimeout( Half( tier, renderer ) ? 300_000 : 120_000 );
+			test.setTimeout( Half( tier ) ? 300_000 : 120_000 );
 			const errors = await Open(
 				page,
-				`/?scene=grass&tier=${ tier }&renderer=${ renderer }`
-					+ Half( tier, renderer ),
+				`/?scene=grass&tier=${ tier }`
+					+ Half( tier ),
 			);
 
 			await expect.poll( () => page.evaluate(
@@ -100,14 +94,14 @@ for ( const [ tier, renderer ] of [
 
 	test(
 		"splats thrown at a wall pile up on it "
-			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
+			+ `(tier ${ tier })`,
 		async ( { page } ) => {
 			// its shaders compile on SwiftShader for a minute or so
-			test.setTimeout( Half( tier, renderer ) ? 300_000 : 120_000 );
+			test.setTimeout( Half( tier ) ? 300_000 : 120_000 );
 			const errors = await Open(
 				page,
-				`/?scene=splats&tier=${ tier }&renderer=${ renderer }`
-					+ Half( tier, renderer ),
+				`/?scene=splats&tier=${ tier }`
+					+ Half( tier ),
 			);
 			// points just in front of the wall's face: inside the pile, or air
 			const Pile = (): Promise<

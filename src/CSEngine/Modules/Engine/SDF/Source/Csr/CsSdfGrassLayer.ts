@@ -23,7 +23,7 @@ import {
 import * as Tsl from "three/tsl";
 import { GrassField } from "../Splats/GrassField";
 import type { SdfGrassOptions } from "../Splats/GrassField";
-import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 import type { Rgb } from "./CsSdfMeshLayer";
 import { AllEdits, type SdfNodes } from "./SdfTsl";
 

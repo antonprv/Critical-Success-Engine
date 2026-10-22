@@ -102,7 +102,7 @@ describe( "a new mesh's shader", () => {
 			compileAsync: vi.fn( async () => undefined ), dispose: vi.fn(), shadowMap: { enabled: false },
 			info: { render: { drawCalls: 0, triangles: 0 } }, backend: {},
 		} satisfies RendererLike;
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
 		const scene = new CsScene();
 		const mesh = new Mesh();
 

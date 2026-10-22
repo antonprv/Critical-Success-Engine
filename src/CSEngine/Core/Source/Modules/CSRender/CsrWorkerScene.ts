@@ -47,9 +47,8 @@ const MaxFramesInFlight = { WebGPU: 16, WebGL2: 4, WebGL1: 4 } as const;
 const GpuSpinMs = 0.3;
 
 /**
- * The render worker's scene on CSRender (?renderer=csr): the same loop as the
- * Babylon one (RenderScene) - at the display's rate, or uncapped: only when
- * there is something new, with at most four frames on the GPU.
+ * The render worker's scene on CSRender: at the display's rate, or uncapped:
+ * only when there is something new, with at most a few frames on the GPU.
  */
 export class CsrWorkerScene implements WorkerScene {
 	public readonly Perf = new PerfSamples();
@@ -247,7 +246,7 @@ type Entry =
 const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
 
 /**
- * The engine's entities in a CsScene, as the Babylon registry has them:
+ * The engine's entities in a CsScene:
  * primitives of one shape and size share one pool of instances (one draw
  * call for all), triangle soups and glTF models are entities of their own (a
  * model loaded once per address, then copied; its spawn reported through

@@ -29,33 +29,27 @@ async function Color( page: Page, x: number, y: number, z: number ): Promise<
 			: `other ${ r } ${ g } ${ b }`;
 }
 
-// Babylon's tiers, and CSRender's (?renderer=csr)
 /**
- * CSRender's tier B drawn at half the pixels each way: on SwiftShader (the
- * CPU's rasterizer) its frame takes seconds; what is checked doesn't change.
+ * Tier B drawn at half the pixels each way: on SwiftShader (the CPU's
+ * rasterizer) its frame takes seconds; what is checked doesn't change.
  */
-function Half( tier?: string, renderer?: string ): string {
-	return renderer === "csr" && tier === "gl" ? "&dpr=0.5" : "";
+function Half( tier: string ): string {
+	return tier === "gl" ? "&dpr=0.5" : "";
 }
 
-for ( const [ tier, renderer ] of [
-	[ "gl", "" ],
-	[ "mesh", "" ],
-	[ "gl", "csr" ],
-	[ "mesh", "csr" ],
-] ) {
+for ( const tier of [ "gl", "mesh" ] ) {
 	test(
 		"meshes and the SDF world sort by depth "
-			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
+			+ `(tier ${ tier })`,
 		async ( { page } ) => {
 			// its shaders compile on SwiftShader for a minute or so
-			test.setTimeout( Half( tier, renderer ) ? 300_000 : 120_000 );
+			test.setTimeout( Half( tier ) ? 300_000 : 120_000 );
 			const errors: string[] = [];
 
 			page.on( "pageerror", ( error ) => errors.push( error.message ) );
 			await page.goto(
-				`/?scene=depth&tier=${ tier }&renderer=${ renderer }`
-					+ Half( tier, renderer )
+				`/?scene=depth&tier=${ tier }`
+					+ Half( tier )
 					+ "&budget=1000",
 			);
 			await page.waitForFunction( () => "sdfReady" in window );

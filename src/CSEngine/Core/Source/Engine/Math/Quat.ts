@@ -8,7 +8,7 @@ export type QuatTuple = [number, number, number, number];
 
 /**
  * Unit quaternion (x, y, z, w), same layout as System.Numerics.Quaternion and
- * Babylon's Quaternion.
+ * three.js's Quaternion.
  */
 export class Quat {
 	public X: number;

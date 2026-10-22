@@ -78,7 +78,7 @@ describe( "the renderer", () => {
 	it( "draws the scene's passes before the frame, each into its target, cleared to nothing; the frame's target and colour as they were", async () => {
 		const { gl } = FakeGl();
 		const { three, Make } = FakeThree( { gl } );
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make } );
 		const scene = new CsScene();
 		const target = { isRenderTarget: true } as unknown as RenderTarget;
 		const sizes: number[][] = [];
@@ -99,12 +99,13 @@ describe( "the renderer", () => {
 	it( "draws on WebGL2 with a fence a frame, and counts the frames still on the GPU", async () => {
 		const { gl, signalled } = FakeGl();
 		const { three, made, Make } = FakeThree( { gl } );
-		const canvas = {} as OffscreenCanvas;
+		const canvas = { getContext: () => ( {} ) } as unknown as OffscreenCanvas;
 		const renderer = await CsRenderer.Create( canvas, { Backend: "webgl2", Antialias: true, Make } );
 		const scene = new CsScene();
 
 		expect( renderer.Backend ).toBe( "WebGL2" );
-		expect( made ).toEqual( [ { canvas, antialias: true, forceWebGL: true } ] );
+		// its own WebGL2 context (multisampled, as asked), on the faster GPU of two
+		expect( made ).toEqual( [ { canvas, antialias: true, forceWebGL: true, context: {}, powerPreference: "high-performance" } ] );
 		expect( three.init ).toHaveBeenCalled();
 		renderer.Resize( 800, 600, 2 );
 		expect( three.setPixelRatio ).toHaveBeenCalledWith( 2 );
@@ -132,7 +133,7 @@ describe( "the renderer", () => {
 			done = resolve;
 		} ) };
 		const { made, Make } = FakeThree( { device: { queue } } );
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Gpu: { requestAdapter: async () => ( {} ) }, Make } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Gpu: { requestAdapter: async () => ( {} ) }, Make } );
 
 		expect( renderer.Backend ).toBe( "WebGPU" );
 		expect( made[0] ).toMatchObject( { antialias: false, forceWebGL: false } );
@@ -141,7 +142,7 @@ describe( "the renderer", () => {
 		done();
 		await vi.waitFor( () => expect( renderer.GpuBusy( 1 ) ).toBe( false ) );
 		// a backend without either (before it has a device): never busy
-		const bare = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( {} ).Make } );
+		const bare = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( {} ).Make } );
 
 		bare.Render( new CsScene() );
 		expect( bare.GpuBusy( 1 ) ).toBe( false );
@@ -162,7 +163,7 @@ describe( "the renderer", () => {
 
 		expect( ( await CsRenderer.Create( webgl2, { Make: two.Make } ) ).Backend ).toBe( "WebGL2" );
 		expect( two.made[0] ).toMatchObject( { context: gl2, forceWebGL: true } );
-		expect( webgl2.getContext ).toHaveBeenCalledWith( "webgl2", { antialias: false, alpha: true, depth: true, stencil: false } );
+		expect( webgl2.getContext ).toHaveBeenCalledWith( "webgl2", { antialias: false, alpha: true, depth: true, stencil: false, powerPreference: "high-performance" } );
 		const one = FakeThree( {} );
 		const renderer = await CsRenderer.Create( Canvas( { webgl: gl1 } ), { Antialias: true, Make: one.Make } );
 
@@ -183,7 +184,7 @@ describe( "the renderer", () => {
 	} );
 
 	it( "names the GPU that draws, as the browser does", async () => {
-		const Name = async ( backend: RendererLike["backend"] ) => ( await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( backend ).Make } ) ).Gpu;
+		const Name = async ( backend: RendererLike["backend"] ) => ( await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( backend ).Make } ) ).Gpu;
 		const gl = ( names: object | null ) => ( { RENDERER: 7, getExtension: () => names, getParameter: ( p: number ) => ( p === 1 ? "RTX (unmasked)" : "WebKit WebGL" ) } ) as unknown as WebGL2RenderingContext;
 		const queue = { onSubmittedWorkDone: async () => undefined };
 
@@ -194,7 +195,7 @@ describe( "the renderer", () => {
 	} );
 
 	it( "is three.js's WebGPURenderer by default (which can't start in Node: no GPU)", async () => {
-		await expect( CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2" } ) ).rejects.toThrow();
+		await expect( CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2" } ) ).rejects.toThrow();
 	} );
 } );
 

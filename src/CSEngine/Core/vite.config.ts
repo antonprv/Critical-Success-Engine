@@ -86,14 +86,10 @@ export const EngineAliases = {
 		RootDirectory,
 		"../Modules/Scripting/Source/Index.ts",
 	),
-	// "@cse/sdf/render" and "/csr" before "@cse/sdf": aliases match by prefix
+	// "@cse/sdf/csr" before "@cse/sdf": aliases match by prefix
 	"@cse/sdf/csr": resolve(
 		RootDirectory,
 		"../Modules/Engine/SDF/Source/Csr/Index.ts",
-	),
-	"@cse/sdf/render": resolve(
-		RootDirectory,
-		"../Modules/Engine/SDF/Source/Render/Index.ts",
 	),
 	"@cse/sdf": resolve(
 		RootDirectory,
@@ -209,13 +205,12 @@ export default defineConfig( ( { mode } ) => {
 		assetsInclude: [
 			"**/*.glb",
 			"**/*.gltf",
-			"**/*.babylon",
 			"**/*.env",
 			"**/*.dds",
 		],
 
 		// Workers are ES modules (`new Worker(url, { type: "module" })`) and
-		// use dynamic import() (dotnet.js, Babylon shaders), which Vite's
+		// use dynamic import() (dotnet.js, the renderer's chunks), which Vite's
 		// default "iife" worker format cannot bundle.
 		worker: {
 			format: "es",

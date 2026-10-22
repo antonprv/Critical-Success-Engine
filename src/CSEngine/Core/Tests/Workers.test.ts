@@ -79,10 +79,10 @@ afterEach( () => {
 	vi.doUnmock( "../Source/Workers/Audio/AudioBank" );
 	vi.doUnmock( "../Source/Workers/Physics/PhysicsWasmLoader" );
 	vi.doUnmock( "../Source/Workers/Physics/PhysicsWorld" );
-	vi.doUnmock( "../Source/Workers/Render/RenderScene" );
-	vi.doUnmock( "../Source/Workers/Render/EntityMeshRegistry" );
+	vi.doUnmock( "virtual:cse/part/CsRender" );
+	vi.doUnmock( "virtual:cse/part/SdfRender" );
 	vi.doUnmock( "@cse/sdf" );
-	vi.doUnmock( "@cse/sdf/render" );
+	vi.doUnmock( "@cse/sdf/csr" );
 } );
 
 const flush = async (): Promise<void> => {
@@ -1089,13 +1089,14 @@ describe( "PhysicsWorker", () => {
 } );
 
 describe( "RenderWorker", () => {
+	/** The render worker on a CSRender part that hands out these fakes. */
 	async function Start() {
 		const scene = {
-			Scene: {}, AssetLoader: {},
+			Csr: { csr: true },
 			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(),
 			Perf: { Take: () => ( { frame: [1] } ), Add: vi.fn() },
-			GpuInfo: { renderer: "Fake GPU" },
-			Uncap: vi.fn(), Wake: vi.fn(), UseFxaa: vi.fn(),
+			GpuInfo: { renderer: "CSRender (WebGL2)" },
+			Uncap: vi.fn(), Wake: vi.fn(),
 			loop: null as ( () => void ) | null,
 			loopResults: [] as boolean[],
 			RunRenderLoop( callback: () => boolean ) {
@@ -1113,307 +1114,148 @@ describe( "RenderWorker", () => {
 			ApplyTransformBatch: vi.fn(),
 			OnGltfLoaded: undefined as ( ( id: number ) => void ) | undefined,
 		};
-		const created: unknown[][] = [];
-		vi.doMock(
-			"../Source/Workers/Render/RenderScene",
-			() => ( { RenderScene: Object.assign( vi.fn( function ( ...args: unknown[] ) {
-				created.push( args ); return scene;
-			} ), { WebGl: ( antialias: boolean ) => `webgl, antialias ${ antialias }` } ) } ),
-		);
-		vi.doMock(
-			"../Source/Workers/Render/EntityMeshRegistry",
-			() => ( { EntityMeshRegistry: vi.fn( function () {
-				return registry;
-			} ) } ),
-		);
+		const created: unknown[] = [];
+		const create = vi.fn( async ( message: unknown ) => {
+			created.push( message );
+			return { Scene: scene, Registry: registry };
+		} );
+
+		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: { Create: create } } ) );
 		await import( "../Source/Workers/RenderWorker" );
-		return { scene, registry, created };
+		return { scene, registry, created, create };
 	}
 
-	it(
-		"a resize before init is ignored; after init it reaches the scene; the "
-			+ "inspector toggle is a no-op",
-		async () => {
-			const { scene } = await Start();
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Resize,
-					width: 1,
-					height: 1,
-					devicePixelRatio: 1,
-				},
-			);
-			expect( scene.Resize ).not.toHaveBeenCalled();
+	/** Starts the renderer with these switches; resolves once it says it's ready. */
+	async function Init( fields: Record<string, unknown> = {} ): Promise<FakePort> {
+		const gameLogicPort = ( fields["gameLogicPort"] as FakePort | undefined ) ?? new FakePort();
 
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Init,
-					canvas: {},
-					gameLogicPort: new FakePort(),
-					devMode: false,
-					width: 800,
-					height: 600,
-					devicePixelRatio: 2,
-				},
-			);
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Resize,
-					width: 640,
-					height: 480,
-					devicePixelRatio: 1,
-				},
-			);
-			expect( scene.Resize ).toHaveBeenCalledWith( 640, 480, 1 );
-			expect(
-				() => fakeSelf.Send(
-					{ type: RenderMsg.SetInspectorVisible, visible: true },
-				),
-			).not.toThrow();
-			// the perf harness reads the render thread's samples and GPU here
-			const probe = ( globalThis as unknown as {
-				__csePerf: { Thread: string; Take(): unknown; Info(): unknown; };
-			} ).__csePerf;
-			expect( [probe.Thread, probe.Take(), probe.Info()] )
-				.toEqual( ["Render", { frame: [1] }, { renderer: "Fake GPU" }] );
-		},
-	);
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, devMode: false, width: 1, height: 1, devicePixelRatio: 1, ...fields, gameLogicPort } );
+		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
+		return gameLogicPort;
+	}
 
-	it(
-		"on init: builds the scene at the canvas size, says ready, and asks "
-			+ "GameLogic for frames - at most two at a time",
-		async () => {
-			const { scene, created } = await Start();
-			const port = new FakePort();
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Init,
-					canvas: { id: "c" },
-					gameLogicPort: port,
-					devMode: false,
-					width: 800,
-					height: 600,
-					devicePixelRatio: 2,
-				},
-			);
-			// FXAA by default: the engine is made without multisampling
-			expect( created[0] ).toEqual( [{ id: "c" }, 800, 600, 2, "webgl, antialias false"] );
-			expect( port.sent[0] ).toEqual( { type: RenderMsg.Ready } );
-			expect( scene.Uncap ).not.toHaveBeenCalled();
+	it( "a resize before init is ignored; after init it reaches the scene; the inspector toggle is a no-op", async () => {
+		const { scene } = await Start();
 
-			scene.loop!();
-			scene.loop!();
-			// a third display frame while two requests are still out: no new
-			// request
-			scene.loop!();
-			const requests = ( port.sent as {
-				type: RenderMsg;
-				frameId?: number;
-			}[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest );
-			expect( requests.map( ( r ) => r.frameId ) ).toEqual( [1, 2] );
-		},
-	);
+		fakeSelf.Send( { type: RenderMsg.Resize, width: 1, height: 1, devicePixelRatio: 1 } );
+		expect( scene.Resize ).not.toHaveBeenCalled();
+		await Init( { width: 800, height: 600, devicePixelRatio: 2 } );
+		fakeSelf.Send( { type: RenderMsg.Resize, width: 640, height: 480, devicePixelRatio: 1 } );
+		expect( scene.Resize ).toHaveBeenCalledWith( 640, 480, 1 );
+		expect( () => fakeSelf.Send( { type: RenderMsg.SetInspectorVisible, visible: true } ) ).not.toThrow();
+		// the perf harness reads the render thread's samples and GPU here
+		const probe = ( globalThis as unknown as {
+			__csePerf: { Thread: string; Take(): unknown; Info(): unknown; };
+		} ).__csePerf;
 
+		expect( [ probe.Thread, probe.Take(), probe.Info() ] )
+			.toEqual( [ "Render", { frame: [ 1 ] }, { renderer: "CSRender (WebGL2)" } ] );
+	} );
+
+	it( "on init: CSRender made with the page's switches, says ready, asks GameLogic for frames - at most two at a time", async () => {
+		const { scene, created } = await Start();
+		const port = await Init( { canvas: { id: "c" }, width: 800, height: 600, devicePixelRatio: 2, antialias: "msaa" } );
+
+		expect( created[0] ).toMatchObject( { canvas: { id: "c" }, width: 800, height: 600, devicePixelRatio: 2, antialias: "msaa" } );
+		expect( scene.Uncap ).not.toHaveBeenCalled();
+		scene.loop!();
+		scene.loop!();
+		// a third display frame while two requests are still out: no new request
+		scene.loop!();
+		const requests = ( port.sent as { type: RenderMsg; frameId?: number; }[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest );
+
+		expect( requests.map( ( r ) => r.frameId ) ).toEqual( [ 1, 2 ] );
+	} );
 
 	it( "with uncapped (the page's ?uncapped) it draws without the display's limit", async () => {
 		const { scene } = await Start();
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, uncapped: true } );
+
+		await Init( { uncapped: true } );
 		expect( scene.Uncap ).toHaveBeenCalled();
 	} );
 
-	it( "?aa=off: the engine is made without multisampling", async () => {
-		const { created, scene } = await Start();
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, antialias: "off" } );
-		expect( created[0]![4] ).toBe( "webgl, antialias false" );
-		expect( scene.UseFxaa ).not.toHaveBeenCalled();
+	it( "applies a received frame on the next display frame (transforms + camera), then asks for another", async () => {
+		const { scene, registry } = await Start();
+		const port = await Init();
+
+		scene.loop!();
+		scene.loop!();
+		const buffer = new ArrayBuffer( 8 );
+
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1, camera: { transform: [ 0, 0, 0, 0, 0, 0, 1 ], fov: 1 } } );
+		scene.loop!();
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( buffer, 1 );
+		expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
+		expect( ( port.sent as { type: RenderMsg; }[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest ) ).toHaveLength( 3 );
+		// no camera in this scene
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer, entityCount: 1, camera: null } );
+		scene.loop!();
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
+		expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
+		// the loop learns when a frame brings a new game state (fps counts those)
+		expect( scene.loopResults ).toEqual( [ false, false, true, true ] );
 	} );
 
-	it( "?aa=msaa: multisampling, no FXAA pass", async () => {
-		const { created, scene } = await Start();
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, antialias: "msaa" } );
-		expect( created[0]![4] ).toBe( "webgl, antialias true" );
-		expect( scene.UseFxaa ).not.toHaveBeenCalled();
+	it( "forwards scene edits to the registry and the scene, and answers sync markers", async () => {
+		const { scene, registry } = await Start();
+		const port = await Init();
+
+		port.Receive( { operation: RendOpType.SpawnEntity, entityId: 1, mesh: { shape: 0 }, transform: [ 0, 0, 0, 0, 0, 0, 1 ], color: [ 1, 0, 0 ] } );
+		port.Receive( { operation: RendOpType.SetVisible, entityId: 1, visible: false } );
+		port.Receive( { operation: RendOpType.SetColor, entityId: 1, color: [ 0, 1, 0 ] } );
+		port.Receive( { operation: RendOpType.RemoveEntity, entityId: 1 } );
+		port.Receive( { operation: RendOpType.SetEnvironment, clearColor: [ 0.1, 0.2, 0.3 ] } );
+		port.Receive( { operation: RendOpType.Sync, token: 9 } );
+		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		expect( registry.SetVisible ).toHaveBeenCalledWith( 1, false );
+		expect( registry.SetColor ).toHaveBeenCalledWith( 1, [ 0, 1, 0 ] );
+		expect( registry.Remove ).toHaveBeenCalledWith( 1 );
+		expect( scene.SetClearColor ).toHaveBeenCalledWith( 0.1, 0.2, 0.3 );
+		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 9 } );
 	} );
 
-	it( "?aa=fxaa: no multisampling, an FXAA pass instead", async () => {
-		const { created, scene } = await Start();
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, antialias: "fxaa" } );
-		expect( created[0]![4] ).toBe( "webgl, antialias false" );
-		expect( scene.UseFxaa ).toHaveBeenCalled();
+	it( "clearing the scene drops a frame that has not been shown yet; a glTF arrival is reported", async () => {
+		const { scene, registry } = await Start();
+		const port = await Init();
+
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 8 ), entityCount: 1, camera: null } );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		scene.loop!();
+		expect( registry.Clear ).toHaveBeenCalled();
+		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
+		registry.OnGltfLoaded!( 42 );
+		expect( port.sent ).toContainEqual( { type: RenderMsg.AssetLoaded, entityId: 42 } );
 	} );
 
-	it(
-		"applies a received frame on the next display frame (transforms + "
-			+ "camera), then asks for another",
-		async () => {
-			const { scene, registry } = await Start();
-			const port = new FakePort();
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Init,
-					canvas: {},
-					gameLogicPort: port,
-					devMode: false,
-					width: 1,
-					height: 1,
-					devicePixelRatio: 1,
-				},
-			);
-			scene.loop!();
-			scene.loop!();
+	it( "says so when CSRender can't start", async () => {
+		const { create } = await Start();
+		const { Logger } = await import( "../Source/Logging/Logger" );
+		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
 
-			const buffer = new ArrayBuffer( 8 );
-			port.Receive(
-				{
-					operation: RendOpType.Frame,
-					frameId: 1,
-					buffer,
-					entityCount: 1,
-					camera: { transform: [0, 0, 0, 0, 0, 0, 1], fov: 1 },
-				},
-			);
-			scene.loop!();
-			expect( registry.ApplyTransformBatch )
-				.toHaveBeenCalledWith( buffer, 1 );
-			expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
-			expect(
-				( port.sent as { type: RenderMsg; }[] ).filter(
-					( m ) => m.type === RenderMsg.FrameRequest,
-				),
-			).toHaveLength( 3 );
+		create.mockRejectedValueOnce( new Error( "no GPU" ) );
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1 } );
+		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith( "[RenderWorker] the renderer did not start: no GPU" ) );
+	} );
 
-			// no camera in this scene
-			port.Receive(
-				{
-					operation: RendOpType.Frame,
-					frameId: 2,
-					buffer,
-					entityCount: 1,
-					camera: null,
-				},
-			);
-			scene.loop!();
-			expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
-			expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
-			// the loop learns when a frame brings a new game state (fps counts those)
-			expect( scene.loopResults ).toEqual( [false, false, true, true] );
-		},
-	);
+	it( "says so when the build has no renderer", async () => {
+		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: null } ) );
+		const { Logger } = await import( "../Source/Logging/Logger" );
+		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
 
-	it(
-		"forwards scene edits to the mesh registry and the scene, and answers "
-			+ "sync markers",
-		async () => {
-			const { scene, registry } = await Start();
-			const port = new FakePort();
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Init,
-					canvas: {},
-					gameLogicPort: port,
-					devMode: false,
-					width: 1,
-					height: 1,
-					devicePixelRatio: 1,
-				},
-			);
+		await import( "../Source/Workers/RenderWorker" );
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1 } );
+		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith( "[RenderWorker] the renderer did not start: the build has no renderer (the CSRender module)" ) );
+	} );
 
-			port.Receive(
-				{
-					operation: RendOpType.SpawnEntity,
-					entityId: 1,
-					mesh: { shape: 0 },
-					transform: [0, 0, 0, 0, 0, 0, 1],
-					color: [1, 0, 0],
-				},
-			);
-			port.Receive(
-				{
-					operation: RendOpType.SetVisible,
-					entityId: 1,
-					visible: false,
-				},
-			);
-			port.Receive(
-				{
-					operation: RendOpType.SetColor,
-					entityId: 1,
-					color: [0, 1, 0],
-				},
-			);
-			port.Receive( { operation: RendOpType.RemoveEntity, entityId: 1 } );
-			port.Receive(
-				{
-					operation: RendOpType.SetEnvironment,
-					clearColor: [0.1, 0.2, 0.3],
-				},
-			);
-			port.Receive( { operation: RendOpType.Sync, token: 9 } );
-
-			expect( registry.Spawn )
-				.toHaveBeenCalledWith(
-					1,
-					{ shape: 0 },
-					[0, 0, 0, 0, 0, 0, 1],
-					[1, 0, 0],
-				);
-			expect( registry.SetVisible ).toHaveBeenCalledWith( 1, false );
-			expect( registry.SetColor ).toHaveBeenCalledWith( 1, [0, 1, 0] );
-			expect( registry.Remove ).toHaveBeenCalledWith( 1 );
-			expect( scene.SetClearColor ).toHaveBeenCalledWith( 0.1, 0.2, 0.3 );
-			expect( port.sent )
-				.toContainEqual( { type: RenderMsg.SyncAck, token: 9 } );
-		},
-	);
-
-	it(
-		"clearing the scene drops a frame that has not been shown yet; a glTF "
-			+ "arrival is reported",
-		async () => {
-			const { scene, registry } = await Start();
-			const port = new FakePort();
-			fakeSelf.Send(
-				{
-					type: RenderMsg.Init,
-					canvas: {},
-					gameLogicPort: port,
-					devMode: false,
-					width: 1,
-					height: 1,
-					devicePixelRatio: 1,
-				},
-			);
-
-			port.Receive(
-				{
-					operation: RendOpType.Frame,
-					frameId: 1,
-					buffer: new ArrayBuffer( 8 ),
-					entityCount: 1,
-					camera: null,
-				},
-			);
-			port.Receive( { operation: RendOpType.ClearScene } );
-			scene.loop!();
-			expect( registry.Clear ).toHaveBeenCalled();
-			expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
-
-			registry.OnGltfLoaded!( 42 );
-			expect( port.sent )
-				.toContainEqual(
-					{ type: RenderMsg.AssetLoaded, entityId: 42 },
-				);
-		},
-	);
-	it( "draws the SDF worker's chunks and wakes the loop for them", async () => {
+	it( "draws the SDF worker's chunks with the world's CSRender receiver, wakes the loop for them, takes the frames' dynamic edits", async () => {
 		const handled: unknown[] = [];
-		const dynamic: Float32Array[] = [];
 		const options: unknown[] = [];
+		const dynamic: Float32Array[] = [];
 
-		vi.doMock( "@cse/sdf/render", () => ( {
-			SdfRenderReceiver: class {
-				public constructor( _scene: unknown, given: unknown ) {
-					options.push( given );
+		vi.doMock( "@cse/sdf/csr", () => ( {
+			CsSdfRenderReceiver: class {
+				public constructor( scene: unknown, given: unknown ) {
+					options.push( scene, given );
 				}
 
 				public Handle( message: { changed: boolean; } ): boolean {
@@ -1427,144 +1269,26 @@ describe( "RenderWorker", () => {
 				}
 			},
 		} ) );
-
 		const { scene } = await Start();
 		const sdfPort = new FakePort();
-		const gameLogicPort = new FakePort();
+		const gameLogicPort = await Init( { sdfPort, shadows: false } );
 
-		fakeSelf.Send( {
-			type: RenderMsg.Init,
-			canvas: {},
-			gameLogicPort,
-			sdfPort,
-			devMode: false,
-			width: 800,
-			height: 600,
-			devicePixelRatio: 1,
-			shadows: false,
-		} );
-		fakeSelf.Send( {
-			type: RenderMsg.Init,
-			canvas: {},
-			gameLogicPort: new FakePort(),
-			sdfPort: new FakePort(),
-			devMode: false,
-			width: 800,
-			height: 600,
-			devicePixelRatio: 1,
-			sdfOcclusion: false,
-		} );
-		// as the page says, else on
-		expect( options ).toEqual( [
-			{ Shadows: false, Occlusion: true },
-			{ Shadows: true, Occlusion: false },
-		] );
-		scene.Wake.mockClear();
+		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true } ] );
 		sdfPort.Receive( { changed: false } );
 		expect( scene.Wake ).not.toHaveBeenCalled();
 		sdfPort.Receive( { changed: true } );
-		expect( scene.Wake ).toHaveBeenCalledTimes( 1 );
-		expect( handled ).toHaveLength( 2 );
-
+		expect( [ scene.Wake.mock.calls.length, handled.length ] ).toEqual( [ 1, 2 ] );
 		// a frame's dynamic edits go to the SDF world at once
 		const packed = new Float32Array( 16 );
-		const frame = {
-			operation: RendOpType.Frame,
-			frameId: 1,
-			buffer: new ArrayBuffer( 0 ),
-			entityCount: 0,
-			camera: null,
-		};
+		const frame = { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, camera: null };
 
 		gameLogicPort.Receive( { ...frame, sdfDynamic: null } );
 		expect( dynamic ).toEqual( [] );
 		gameLogicPort.Receive( { ...frame, frameId: 2, sdfDynamic: packed } );
 		expect( dynamic ).toEqual( [ packed ] );
-	} );
-
-	it( "draws with CSRender when the page asks (?renderer=csr) and the build has it; says so if it can't start", async () => {
-		const csrScene = {
-			Perf: { Take: () => ( {} ), Add: vi.fn() }, GpuInfo: { renderer: "CSRender (WebGL2)" },
-			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(), Uncap: vi.fn(), Wake: vi.fn(),
-			RunRenderLoop: vi.fn(),
-		};
-		const csrRegistry = { Spawn: vi.fn(), Remove: vi.fn(), SetVisible: vi.fn(), SetColor: vi.fn(), Clear: vi.fn(), ApplyTransformBatch: vi.fn() };
-		const create = vi.fn( async () => ( { Scene: csrScene, Registry: csrRegistry } ) );
-
-		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: { Create: create } } ) );
-		const { created } = await Start();
-		const gameLogicPort = new FakePort();
-		const init = { type: RenderMsg.Init, canvas: {}, gameLogicPort, devMode: false, width: 1, height: 1, devicePixelRatio: 1, uncapped: true };
-
-		fakeSelf.Send( { ...init, renderer: "csr" } );
-		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
-		expect( created ).toHaveLength( 0 );
-		expect( csrScene.Uncap ).toHaveBeenCalled();
-		gameLogicPort.Receive( { operation: RendOpType.ClearScene } );
-		expect( csrRegistry.Clear ).toHaveBeenCalled();
-		// it can't start: the log says why
-		const { Logger } = await import( "../Source/Logging/Logger" );
-		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
-
-		create.mockRejectedValueOnce( new Error( "no GPU" ) );
-		fakeSelf.Send( { ...init, renderer: "csr", gameLogicPort: new FakePort() } );
-		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith( "[RenderWorker] the renderer did not start: no GPU" ) );
-		vi.doUnmock( "virtual:cse/part/CsRender" );
-	} );
-
-	it( "on CSRender, draws the SDF worker's chunks with the world's CSRender receiver", async () => {
-		const handled: unknown[] = [];
-		const options: unknown[] = [];
-		const csrScene = {
-			Perf: { Take: () => ( {} ), Add: vi.fn() }, GpuInfo: { renderer: "CSRender (WebGL2)" },
-			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(), Uncap: vi.fn(), Wake: vi.fn(),
-			RunRenderLoop: vi.fn(), Csr: { csr: true },
-		};
-		const csrRegistry = { Spawn: vi.fn(), Remove: vi.fn(), SetVisible: vi.fn(), SetColor: vi.fn(), Clear: vi.fn(), ApplyTransformBatch: vi.fn() };
-
-		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: { Create: async () => ( { Scene: csrScene, Registry: csrRegistry } ) } } ) );
-		vi.doMock( "@cse/sdf/csr", () => ( {
-			CsSdfRenderReceiver: class {
-				public constructor( scene: unknown, given: unknown ) {
-					options.push( scene, given );
-				}
-
-				public Handle( message: { changed: boolean; } ): boolean {
-					handled.push( message );
-					return message.changed;
-				}
-
-				public SetDynamic(): boolean {
-					return true;
-				}
-			},
-		} ) );
-		await Start();
-		const sdfPort = new FakePort();
-		const gameLogicPort = new FakePort();
-
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort, sdfPort, devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr", shadows: false } );
-		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
-		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true } ] );
-		sdfPort.Receive( { changed: false } );
-		expect( csrScene.Wake ).not.toHaveBeenCalled();
-		sdfPort.Receive( { changed: true } );
-		expect( [ csrScene.Wake.mock.calls.length, handled.length ] ).toEqual( [ 1, 2 ] );
 		// the page says nothing of shadows: on; no occlusion, as it asks
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), sdfPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr", sdfOcclusion: false } );
-		await vi.waitFor( () => expect( options ).toHaveLength( 4 ) );
+		await Init( { sdfPort: new FakePort(), sdfOcclusion: false } );
 		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false } );
-		vi.doUnmock( "virtual:cse/part/CsRender" );
-		vi.doUnmock( "@cse/sdf/csr" );
-	} );
-
-	it( "draws with Babylon.js when the page asks for CSRender in a build without it", async () => {
-		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: null } ) );
-		const { created } = await Start();
-
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr" } );
-		await vi.waitFor( () => expect( created ).toHaveLength( 1 ) );
-		vi.doUnmock( "virtual:cse/part/CsRender" );
 	} );
 
 	it( "draws no SDF world in a build without the Sdf module, even given a port", async () => {
@@ -1572,42 +1296,15 @@ describe( "RenderWorker", () => {
 		await Start();
 		const sdfPort = new FakePort();
 
-		fakeSelf.Send( {
-			type: RenderMsg.Init,
-			canvas: {},
-			gameLogicPort: new FakePort(),
-			sdfPort,
-			devMode: false,
-			width: 1,
-			height: 1,
-			devicePixelRatio: 1,
-		} );
+		await Init( { sdfPort } );
 		expect( sdfPort.onmessage ).toBeNull();
-		vi.doUnmock( "virtual:cse/part/SdfRender" );
 	} );
 
 	it( "ignores dynamic edits without an SDF worker", async () => {
 		const { registry } = await Start();
-		const gameLogicPort = new FakePort();
+		const gameLogicPort = await Init( { sdfOcclusion: false } );
 
-		fakeSelf.Send( {
-			type: RenderMsg.Init,
-			canvas: {},
-			gameLogicPort,
-			devMode: false,
-			width: 1,
-			height: 1,
-			devicePixelRatio: 1,
-			sdfOcclusion: false,
-		} );
-		gameLogicPort.Receive( {
-			operation: RendOpType.Frame,
-			frameId: 1,
-			buffer: new ArrayBuffer( 0 ),
-			entityCount: 0,
-			camera: null,
-			sdfDynamic: new Float32Array( 16 ),
-		} );
+		gameLogicPort.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, camera: null, sdfDynamic: new Float32Array( 16 ) } );
 		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
 	} );
 } );

@@ -1,13 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import type { Effect } from "@babylonjs/core/Materials/effect";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	CreateAabb,
 	DenseSdfGrid,
@@ -18,12 +12,7 @@ import {
 	SdfShape,
 	SurfaceAt,
 } from "../Source/Index";
-import {
-	SdfGrassLayer,
-	SdfRenderContext,
-	type SdfVolumeData,
-} from "../Source/Render/Index";
-import { NewScene } from "./RenderScene";
+import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
 
 /** Flat ground at 0 over 8 x 8 m, a rock (material 7) on it at (2, 2). */
 function Ground(): DenseSdfGrid {
@@ -39,15 +28,6 @@ function Ground(): DenseSdfGrid {
 		new SdfField( list, new GroundPlane( 0 ) ),
 		CreateAabb( -4, -1, -4, 4, 2, 4 ),
 		32,
-	);
-}
-
-/** The same, 20 m across: grass enough for a few tiles. */
-function Field(): DenseSdfGrid {
-	return new DenseSdfGrid(
-		new SdfField( new EditList(), new GroundPlane( 0 ) ),
-		CreateAabb( -10, -1, -10, 10, 1, 10 ),
-		40,
 	);
 }
 
@@ -167,164 +147,4 @@ describe( "GrassField", () => {
 
 		expect( SurfaceAt( air, 0.5, 0.5 ) ).toBeNull();
 	} );
-} );
-
-describe( "SdfGrassLayer", () => {
-	function Lit() {
-		const scene = NewScene();
-
-		new DirectionalLight( "sun", new Vector3( 0, -1, 0 ), scene );
-
-		const camera = new FreeCamera(
-			"camera",
-			new Vector3( 0, 2, -2 ),
-			scene,
-		);
-
-		scene.activeCamera = camera;
-		return { scene, camera };
-	}
-
-	it( "draws the blades in tiles, fewer of them far away", () => {
-		const { scene, camera } = Lit();
-		const context = new SdfRenderContext( scene, { AutoMeshes: false } );
-		const grass = new SdfGrassLayer( scene, context, {
-			Bounds: [ -9, -9, 9, 9 ],
-			Density: 2,
-			LodDistance: 3,
-		}, [ new Color3( 0.5, 0.4, 0.3 ) ] );
-
-		expect( grass.Count ).toBe( 0 );
-		grass.Scatter( Field() );
-
-		// 18 m at 8 m a tile: three a side
-		expect( grass.Tiles ).toHaveLength( 9 );
-		expect( grass.Count ).toBe( grass.Field.Count );
-		expect( grass.Tiles.every( ( tile ) => tile.thinInstanceCount > 0 ) )
-			.toBe( true );
-
-		// near the camera (the middle tile) all of them; farther, a share
-		const counts = grass.Tiles.map( ( tile ) => tile.thinInstanceCount );
-
-		camera.position.copyFrom(
-			grass.Tiles[4]!.getBoundingInfo().boundingBox.centerWorld,
-		);
-		camera.position.y += 1;
-		camera.getViewMatrix( true );
-		grass.Update( 0.016 );
-		expect( grass.Tiles[4]!.thinInstanceCount ).toBe( counts[4] );
-		expect( grass.Tiles[0]!.thinInstanceCount ).toBeLessThan( counts[0]! );
-		expect( grass.Tiles[0]!.thinInstanceCount )
-			.toBeGreaterThanOrEqual( counts[0]! / 6 );
-		camera.position.set( 0, 40, -40 );
-		camera.getViewMatrix( true );
-		grass.Update( 0.016 );
-		// far: at least a sixth of each
-		expect( grass.Drawn ).toBeLessThan( grass.Count / 4 );
-		expect( grass.Drawn )
-			.toBeGreaterThanOrEqual( Math.floor( grass.Count / 6 ) );
-
-		// scattered again: new tiles, the old ones gone
-		const old = grass.Tiles[0]!;
-
-		grass.Scatter( Field() );
-		expect( old.isDisposed() ).toBe( true );
-		expect( grass.Tiles ).toHaveLength( 9 );
-
-		// no camera: left as they are
-		scene.activeCamera = null;
-		grass.Update( 0.016 );
-		grass.Dispose();
-		expect( grass.Tiles ).toHaveLength( 0 );
-		expect( grass.Mesh.isDisposed() ).toBe( true );
-	} );
-
-	it(
-		"is pressed by the context's meshes and binds its map, wind and lights",
-		() => {
-			const { scene } = Lit();
-			const context = new SdfRenderContext(
-				scene,
-				{ AutoMeshes: false },
-			);
-			const grass = new SdfGrassLayer(
-				scene,
-				context,
-				Options,
-				[ new Color3( 0.5, 0.4, 0.3 ) ],
-			);
-			const ball = CreateSphere( "ball", { diameter: 0.6 }, scene );
-
-			grass.Scatter( Ground() );
-			ball.position.set( 0, 0.3, 0 );
-			ball.computeWorldMatrix( true );
-			context.AddMesh( ball );
-
-			const upload = vi.spyOn( grass.Texture, "update" );
-
-			// every frame by itself
-			scene.onBeforeRenderObservable.notifyObservers( scene );
-			expect( grass.Field.FlatAt( 0, 0 ) ).toBeGreaterThan( 0.5 );
-			expect( upload ).toHaveBeenCalledTimes( 1 );
-			// the map at most UploadHz
-			grass.Update( 0.001 );
-			expect( upload ).toHaveBeenCalledTimes( 1 );
-
-			const effect = {
-				setTexture: vi.fn(),
-				setFloat: vi.fn(),
-				setFloat2: vi.fn(),
-				setFloat3: vi.fn(),
-				setFloat4: vi.fn(),
-				setFloatArray4: vi.fn(),
-				setVector3: vi.fn(),
-				setColor3: vi.fn(),
-				setMatrix: vi.fn(),
-				setDepthStencilTexture: vi.fn(),
-			};
-
-			// what the material binds, with its effect
-			grass.Material.bind(
-				Matrix.Identity(),
-				grass.Tiles[0],
-				effect as unknown as Effect,
-			);
-			expect( effect.setTexture )
-				.toHaveBeenCalledWith( "trampleMap", grass.Texture );
-			expect( effect.setFloat4 )
-				.toHaveBeenCalledWith( "trampleArea", -3, -3, 1 / 6, 1 / 6 );
-			expect( effect.setFloat3 )
-				.toHaveBeenCalledWith( "tipColor", ...grass.Field.Color );
-			grass.Dispose();
-		},
-	);
-
-	it(
-		"grows without shadows, roots of its own colour where it doesn't merge",
-		() => {
-			const { scene } = Lit();
-			const context = new SdfRenderContext(
-				scene,
-				{ AutoMeshes: false, Shadows: false },
-			);
-			const grass = new SdfGrassLayer(
-				scene,
-				context,
-				{ ...Options, Mask: 2, RootColor: [ 1, 0, 0 ] },
-				[ new Color3( 0, 0, 1 ) ],
-			);
-
-			grass.Scatter( Ground() );
-			expect( grass.Material.options.defines ).toEqual( [] );
-
-			const roots = ( grass.Tiles[0] as unknown as {
-				_userThinInstanceBuffersStorage: {
-					data: Record<string, Float32Array>;
-				};
-			} )._userThinInstanceBuffersStorage.data["grassRoot"]!;
-
-			expect( [ ...roots.slice( 0, 3 ) ] ).toEqual( [ 1, 0, 0 ] );
-			grass.Dispose();
-		},
-	);
 } );

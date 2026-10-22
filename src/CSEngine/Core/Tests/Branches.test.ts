@@ -5,8 +5,6 @@
 // straight up, messages arriving early, odd stacks.
 
 import { describe, expect, it, vi } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
 import {
 	CameraComponent,
 } from "../Source/Engine/Components/Camera/CameraComponent";
@@ -15,10 +13,6 @@ import {
 } from "../Source/Engine/Components/Mover/MoverComponent";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import {
-	AssetLoader,
-	AssetPriority,
-} from "../Source/Engine/Assets/AssetLoader";
 import { Logger } from "../Source/Logging/Logger";
 import {
 	MenuMode,
@@ -152,49 +146,6 @@ describe( "GameLogicRuntime start scene", () => {
 			expect( await BootWith( "b" ) ).toBe( "b" );
 			expect( await BootWith( null ) ).toBe( "a" );
 			expect( await BootWith( "nope" ) ).toBe( "a" );
-		},
-	);
-} );
-
-describe( "AssetLoader", () => {
-	it(
-		"a failed texture logs the exception when there is one, and a failed "
-			+ "mesh without one logs the message",
-		() => {
-			const log = SilenceConsole();
-			const engine = new NullEngine();
-			const assets = new AssetLoader( new Scene( engine ) );
-			const managers = assets as unknown as {
-				_critical: {
-					addMeshTask: () => unknown;
-					addTextureTask: () => unknown;
-				};
-			};
-			const tasks: {
-				onError?: ( t: unknown, m: string, e?: unknown ) => void;
-			}[] = [];
-			const capture = ( () => {
-				const t = {}; tasks.push( t ); return t;
-			} ) as never;
-			vi.spyOn( managers._critical, "addMeshTask" )
-				.mockImplementation( capture );
-			vi.spyOn( managers._critical, "addTextureTask" )
-				.mockImplementation( capture );
-
-			assets.AddMesh( AssetPriority.Critical, "level", "/", "level.glb" );
-			assets.AddTexture( AssetPriority.Critical, "sky", "/sky.png" );
-			tasks[0]!.onError!( { name: "level" }, "parse error" );
-			tasks[1]!.onError!(
-				{ name: "sky" },
-				"decode",
-				new Error( "bad png" ),
-			);
-
-			const lines = log.error.mock.calls.map( ( c ) => String( c[0] ) );
-			expect( lines[0] )
-				.toMatch( /failed to load level: parse error\nparse error$/ );
-			expect( lines[1] ).toContain( "bad png" );
-			engine.dispose();
 		},
 	);
 } );

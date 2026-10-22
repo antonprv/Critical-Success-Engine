@@ -5,11 +5,6 @@
 // grass (they press it as any mesh of the scene does) and a thrower of
 // splats at a wall (in flight dynamic edits, where they land edits).
 
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import type { Scene } from "@babylonjs/core/scene";
 import {
 	SdfOp,
 	SdfShape,
@@ -20,55 +15,14 @@ import {
 } from "../Source/Index";
 
 /**
- * Balls rolling on loops over the grass, resting on the ground at `ground`:
- * a ball turns as it rolls, and what it rolls over lies down behind it.
+ * Where ball `i` of the balls rolling on loops over the grass is at time `t`:
+ * on a loop of its own (x, z).
  */
-export class RollingBalls {
-	public readonly Balls: Mesh[] = [];
+export function BallPath( i: number, t: number ): [ number, number ] {
+	const radius = 1.5 + i * 0.9;
+	const angle = t * ( 0.9 - i * 0.12 ) + i * 2.1;
 
-	private _time = 0;
-
-	public constructor(
-		scene: Scene,
-		count: number,
-		private readonly _ground: number,
-	) {
-		const material = new StandardMaterial( "ball", scene );
-
-		material.diffuseColor = new Color3( 0.9, 0.45, 0.2 );
-		for ( let i = 0; i < count; i++ ) {
-			const ball = CreateSphere(
-				`ball ${ i }`,
-				{ diameter: 0.6, segments: 16 },
-				scene,
-			);
-
-			ball.material = material;
-			this.Balls.push( ball );
-		}
-		this.Update( 0 );
-	}
-
-	/** Where ball `i` is at time `t`: on a loop of its own. */
-	public static Path( i: number, t: number ): [ number, number ] {
-		const radius = 1.5 + i * 0.9;
-		const angle = t * ( 0.9 - i * 0.12 ) + i * 2.1;
-
-		return [ Math.cos( angle ) * radius, Math.sin( angle ) * radius * 0.7 ];
-	}
-
-	public Update( dt: number ): void {
-		this._time += dt;
-		this.Balls.forEach( ( ball, i ) => {
-			const [ x, z ] = RollingBalls.Path( i, this._time );
-			const [ px, pz ] = RollingBalls.Path( i, this._time - 0.05 );
-
-			ball.position.set( x, this._ground + 0.3, z );
-			// rolling: about the axis across its way, its path over its radius
-			ball.rotation.x += ( z - pz ) / 0.3;
-			ball.rotation.z -= ( x - px ) / 0.3;
-		} );
-	}
+	return [ Math.cos( angle ) * radius, Math.sin( angle ) * radius * 0.7 ];
 }
 
 interface Flying {

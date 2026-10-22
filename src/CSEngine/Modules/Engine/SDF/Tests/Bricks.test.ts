@@ -20,6 +20,7 @@ import {
 	EncodeDistance,
 	GroundPlane,
 	CreateAabb,
+	DenseSdfGrid,
 	IsBrickCell,
 	MapTexelBrick,
 	MapTexelSolid,
@@ -482,5 +483,27 @@ describe( "SdfVolume", () => {
 		volume.Dispose();
 		list.Add( { Shape: SdfShape.Sphere, Position: [ 2, 2, 2 ] } );
 		expect( volume.Update().Generated ).toBe( 0 );
+	} );
+} );
+
+describe( "DenseSdfGrid", () => {
+	it( "an edit outside its box writes nothing: no new version", () => {
+		const list = new EditList();
+		const grid = new DenseSdfGrid(
+			new SdfField( list ),
+			CreateAabb( -1, -1, -1, 1, 1, 1 ),
+			8,
+		);
+
+		list.Add(
+			{
+				Shape: SdfShape.Sphere,
+				Position: [ 20, 0, 0 ],
+				Params: [ 0.5, 0, 0, 0 ],
+			},
+		);
+		expect( grid.Refresh() ).toBe( 0 );
+		expect( grid.Version ).toBe( 0 );
+		grid.Dispose();
 	} );
 } );

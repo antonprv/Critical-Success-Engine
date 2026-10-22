@@ -99,21 +99,28 @@ export interface CsRendererOptions {
 	) => RendererLike;
 }
 
-/** The context three.js would make for its framebuffer-target frames. */
+/**
+ * The context three.js would make for its framebuffer-target frames - on
+ * the faster GPU of a laptop with two (as Babylon.js asked by default).
+ */
 const ContextAttributes = {
-	antialias: false,
 	alpha: true,
 	depth: true,
 	stencil: false,
+	powerPreference: "high-performance",
 } as const;
 
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
 
 /** The canvas's WebGL context of a version (null where there is none). */
-function Context( canvas: Canvas, version: "webgl2" | "webgl" ): unknown {
+function Context(
+	canvas: Canvas,
+	version: "webgl2" | "webgl",
+	antialias = false,
+): unknown {
 	return ( canvas as HTMLCanvasElement ).getContext(
 		version,
-		ContextAttributes,
+		{ ...ContextAttributes, antialias },
 	);
 }
 
@@ -204,12 +211,14 @@ export class CsRenderer {
 			canvas,
 			antialias: options.Antialias ?? false,
 			forceWebGL: backend !== "WebGPU",
+			// WebGPU's adapter on the faster GPU too
+			powerPreference: "high-performance",
 		};
 
-		if ( wanted === "auto" && backend === "WebGL2" ) {
+		if ( backend === "WebGL2" ) {
 			// the canvas says whether there is WebGL2 (and keeps no context
-			// of a version it doesn't have)
-			const gl2 = Context( canvas, "webgl2" );
+			// of a version it doesn't have); ours, on the faster GPU
+			const gl2 = Context( canvas, "webgl2", options.Antialias ?? false );
 
 			if ( gl2 ) {
 				parameters["context"] = gl2;

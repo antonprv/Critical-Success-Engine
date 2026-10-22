@@ -1334,14 +1334,14 @@ describe( "GameWorkers and Orchestrator", () => {
 		vi.doUnmock( "virtual:cse/part/SdfWorker" );
 	} );
 
-	it( "tell the render worker what the page asks to draw with (?renderer=csr&gpu=...)", async () => {
+	it( "tell the render worker the backend the page asks for (?gpu=...)", async () => {
 		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const init = ( workers: { RenderWorker: Worker; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
 
-		expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "babylon", gpu: null, gl1Bare: false } );
-		history.replaceState( null, "", "/?renderer=csr&gpu=webgl2&gl1ext=none" );
+		expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: null, gl1Bare: false } );
+		history.replaceState( null, "", "/?gpu=webgl2&gl1ext=none" );
 		try {
-			expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { renderer: "csr", gpu: "webgl2", gl1Bare: true } );
+			expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: "webgl2", gl1Bare: true } );
 		} finally {
 			history.replaceState( null, "", "/" );
 		}

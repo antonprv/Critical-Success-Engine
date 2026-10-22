@@ -2,7 +2,7 @@
 	"name": "@cse/render",
 	"version": "1.0.0",
 	"private": true,
-	"description": "CSRender: the engine's own renderer, on three.js's WebGPU renderer (Vendor/three), replacing Babylon.js.",
+	"description": "CSRender: the engine's own renderer, on three.js's WebGPU renderer (Vendor/three).",
 	"type": "module",
 	"engines": {
 		"node": ">=22.12"

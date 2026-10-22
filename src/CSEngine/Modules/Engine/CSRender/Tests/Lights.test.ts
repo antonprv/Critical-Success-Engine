@@ -124,7 +124,7 @@ describe( "the environment and the shadows, as the renderer draws them", () => {
 			textures.push( texture );
 			return texture as unknown as Texture;
 		} );
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: () => three, MakeEnvironment } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => three, MakeEnvironment } );
 		const scene = new CsScene();
 
 		renderer.Render( scene );
@@ -142,7 +142,7 @@ describe( "the environment and the shadows, as the renderer draws them", () => {
 
 	it( "turns shadows on with the sun's; never on WebGL1, nor the environment", async () => {
 		const three = Three();
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
 		const scene = new CsScene();
 
 		scene.Lights.SetShadows( {} );
@@ -159,7 +159,7 @@ describe( "the environment and the shadows, as the renderer draws them", () => {
 	} );
 
 	it( "the room's light by default (three.js's PMREM: it needs a GPU)", async () => {
-		const renderer = await CsRenderer.Create( {} as OffscreenCanvas, { Backend: "webgl2", Make: () => Three() } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => Three() } );
 		const scene = new CsScene();
 
 		scene.SetEnvironment( "Room" );

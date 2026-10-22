@@ -24,7 +24,7 @@ import {
 
 	type ToSdfWorker,
 } from "../Source/Index";
-import type { SdfVolumeData } from "../Source/Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
 import { FakeWorker } from "./FakeWorker";
 
 const Bake: SdfBakeSource = {

@@ -6,7 +6,7 @@ import type { SdfBaseDescriptor } from "../Field/BaseDescriptor";
 import type { StandingOptions, StandingPlace } from "../Field/Standing";
 import type { SdfHit } from "../Field/SdfField";
 import type { SdfChunk } from "../Mesh/MeshChunks";
-import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
 
 /**

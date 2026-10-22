@@ -8,10 +8,9 @@ import type {
 
 /**
  * The CSRender module's part in the render worker: its scene and its
- * registry of the game's entities. Reached through virtual:cse/part/CsRender,
- * only in a build with the module; the renderer itself (three.js) is a chunk
- * of its own, fetched only when the page asks for CSRender (?renderer=csr),
- * so a game drawn with Babylon.js doesn't download it.
+ * registry of the game's entities. Reached through virtual:cse/part/CsRender
+ * (every build has the module); the renderer itself (three.js) is a chunk of
+ * its own, fetched by the render worker.
  */
 export const Part = {
 	Create: async (

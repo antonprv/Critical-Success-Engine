@@ -1,10 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-// This file intentionally has NO static import of @babylonjs/*. The entry chunk
-// only carries Vue + Quasar (the UI that shows the loading screen); the heavy
-// engine lives in workers, which fetch Babylon / the physics wasm themselves,
-// off this thread, while the loading overlay is already visible.
+// This file intentionally has NO static import of the renderer. The entry
+// chunk only carries Vue + Quasar (the UI that shows the loading screen); the
+// heavy engine lives in workers, which fetch the renderer and the physics wasm
+// themselves, off this thread, while the loading overlay is already visible.
 
 import type EngineModule from "./Engine/EngineModule";
 import { ModuleManager, ModuleThread } from "./Engine/Modules/ModuleManager";

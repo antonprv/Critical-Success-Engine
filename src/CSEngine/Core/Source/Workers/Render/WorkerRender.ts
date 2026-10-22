@@ -11,9 +11,8 @@ import type { FlatTransform } from "../Protocol/TransformProtocol";
 type Tuple3 = [number, number, number];
 
 /**
- * What the render worker draws with: the Babylon renderer (RenderScene) or
- * CSRender (?renderer=csr, the CSRender module's CsrWorkerScene), behind the
- * same calls.
+ * What the render worker draws with (the CSRender module's CsrWorkerScene),
+ * behind these calls.
  */
 export interface WorkerScene {
 	readonly Perf: PerfSamples;

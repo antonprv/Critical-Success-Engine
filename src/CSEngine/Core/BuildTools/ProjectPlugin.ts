@@ -506,7 +506,11 @@ export async function ProjectRules(
 			`The modules' rules are wrong:\n${ errors.join( "\n" ) }`,
 		);
 	}
-	const reached = EnabledModules( [ CoreModuleName, ...roots ], nodes );
+	// CSRender is what every game draws with (the engine's renderer)
+	const reached = EnabledModules(
+		[ CoreModuleName, "CSRender", ...roots ],
+		nodes,
+	);
 
 	rules.EnabledEngine = EngineModuleNames.filter(
 		( name ) => reached.includes( name ),

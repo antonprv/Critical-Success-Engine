@@ -17,12 +17,6 @@ importers:
 
   Core:
     dependencies:
-      '@babylonjs/core':
-        specifier: ^9.29.0
-        version: 9.29.0
-      '@babylonjs/loaders':
-        specifier: ^9.29.0
-        version: 9.29.0(@babylonjs/core@9.29.0)(babylonjs-gltf2interface@9.29.0)
       '@cse/datastream':
         specifier: workspace:*
         version: link:../Modules/Common/DataStream
@@ -480,9 +474,6 @@ importers:
 
   Modules/Engine/SDF:
     dependencies:
-      '@babylonjs/core':
-        specifier: ^9.29.0
-        version: 9.29.0
       '@cse/fastmath':
         specifier: workspace:*
         version: link:../../Common/FastMath
@@ -758,15 +749,6 @@ packages:
   '@babel/types@7.29.8':
     resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
     engines: {node: '>=6.9.0'}
-
-  '@babylonjs/core@9.29.0':
-    resolution: {integrity: sha512-qWrtTRsZF0DO6IouYTEZrcQtUEJzlKbc3i/7Ek2T1INFJ+zp9fxO+CIRJ9HRInOG6HYjQl1i6RhxXVyUbx8yxQ==}
-
-  '@babylonjs/loaders@9.29.0':
-    resolution: {integrity: sha512-jShGlI0W6vJN6Nqe5ZiwdAzOGloaKbfz0Yj6CLprFJJmb8jTElQrMfIXTLMiGFxLqIu+MOjZ3IZpkHKfTCL90Q==}
-    peerDependencies:
-      '@babylonjs/core': ^9.0.0
-      babylonjs-gltf2interface: ^9.0.0
 
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
@@ -1498,9 +1480,6 @@ packages:
 
   aws4@1.13.2:
     resolution: {integrity: sha512-lHe62zvbTB5eEABUVi/AwVh0ZKY9rMMDhmm+eeyuuUQbQ3+J+fONVQOZyj+DdrvD4BY33uYniyRJ4UJIaSKAfw==}
-
-  babylonjs-gltf2interface@9.29.0:
-    resolution: {integrity: sha512-DwC84cWAP8hJ/BdyOjczey2xz3ahIDcYWpf4lvoPop2oV089GdX0+F+qEG/Pe3xKe9w5lLaPmtakPj8leivyag==}
 
   balanced-match@1.0.2:
     resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
@@ -3128,13 +3107,6 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@babylonjs/core@9.29.0': {}
-
-  '@babylonjs/loaders@9.29.0(@babylonjs/core@9.29.0)(babylonjs-gltf2interface@9.29.0)':
-    dependencies:
-      '@babylonjs/core': 9.29.0
-      babylonjs-gltf2interface: 9.29.0
-
   '@bcoe/v8-coverage@1.0.2': {}
 
   '@bramus/specificity@2.4.2':
@@ -3935,8 +3907,6 @@ snapshots:
   at-least-node@1.0.0: {}
 
   aws4@1.13.2: {}
-
-  babylonjs-gltf2interface@9.29.0: {}
 
   balanced-match@1.0.2: {}
 

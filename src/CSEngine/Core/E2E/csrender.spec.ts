@@ -5,8 +5,8 @@
 import type { Page } from "@playwright/test";
 import { expect, Game, test } from "./support/game";
 
-// The engine's own renderer (CSRender, ?renderer=csr) next to Babylon.js: the
-// same scene of boxes drawn by each, and the render worker says which drew.
+// The engine's renderer (CSRender) on each of its backends: the same scene of
+// boxes drawn by each, and the render worker says which drew.
 
 interface Probe {
 	Thread: string;
@@ -35,15 +35,14 @@ async function Drawer( page: Page ): Promise<string> {
 }
 
 const Cases = [
-	[ "Babylon.js", "?scene=character-test&renderer=babylon", /^(?!CSRender)/ ],
 	[
 		"CSRender",
-		"?scene=character-test&renderer=csr&gpu=webgl2",
+		"?scene=character-test&gpu=webgl2",
 		/^CSRender \(WebGL2\)$/,
 	],
 	// GLSL ES 1.00 on WebGL1, with its extensions, and with none at all
-	[ "CSRender on WebGL1", "?scene=character-test&renderer=csr&gpu=webgl1", /^CSRender \(WebGL1\)$/ ],
-	[ "CSRender on bare WebGL 1.0", "?scene=character-test&renderer=csr&gpu=webgl1&gl1ext=none", /^CSRender \(WebGL1\)$/ ],
+	[ "CSRender on WebGL1", "?scene=character-test&gpu=webgl1", /^CSRender \(WebGL1\)$/ ],
+	[ "CSRender on bare WebGL 1.0", "?scene=character-test&gpu=webgl1&gl1ext=none", /^CSRender \(WebGL1\)$/ ],
 ] as const;
 
 /** Whether the page's browser gives a WebGPU adapter. */
@@ -57,7 +56,7 @@ const HasWebGpu = ( page: Page ): Promise<boolean> => page.evaluate( async () =>
 // (no ?gpu=: the most advanced backend there is - WebGPU where the browser has it)
 test( "CSRender draws the room on WebGPU, where the browser has it", async ( { game, page } ) => {
 	await game.open( {
-		query: "?scene=character-test&renderer=csr",
+		query: "?scene=character-test",
 		// a browser without an adapter says so, and CSRender takes WebGL2
 		allowedIssues: [ /No available adapters/ ],
 	} );

@@ -4,13 +4,10 @@
 import { FMath } from "@cse/fastmath";
 import type { SdfToRender } from "@cse/sdf";
 import type { CsSdfRenderReceiver } from "@cse/sdf/csr";
-import type { SdfRenderReceiver } from "@cse/sdf/render";
 import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
-import { EntityMeshRegistry } from "./Render/EntityMeshRegistry";
-import { RenderScene } from "./Render/RenderScene";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import type {
@@ -35,7 +32,7 @@ const MaxOutstanding = 2;
 let renderScene: WorkerScene | null = null;
 
 /** The SDF world's chunks and dynamic edits, if there is an SDF worker. */
-let sdfReceiver: SdfRenderReceiver | CsSdfRenderReceiver | null = null;
+let sdfReceiver: CsSdfRenderReceiver | null = null;
 
 let nextFrameId = 1;
 let outstanding = 0;
@@ -62,48 +59,12 @@ self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 			);
 			break;
 		case RenderMsg.SetInspectorVisible:
-			// Inspector needs `document`, which a worker doesn't have -
-			// intentionally a no-op (see RenderScene).
+			// an inspector needs `document`, which a worker doesn't have
 			break;
 	}
 };
 
 type InitMessage = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
-
-/** The Babylon.js renderer, its entities and the SDF world's chunks. */
-function Babylon( message: InitMessage ): {
-	Scene: WorkerScene;
-	Registry: WorkerRegistry;
-} {
-	const scene = new RenderScene(
-		message.canvas,
-		message.width,
-		message.height,
-		message.devicePixelRatio,
-		RenderScene.WebGl( message.antialias === "msaa" ),
-	);
-
-	if ( ( message.antialias ?? "fxaa" ) === "fxaa" ) {
-		scene.UseFxaa();
-	}
-	const registry = new EntityMeshRegistry( scene.Scene, scene.AssetLoader );
-
-	// the SDF world's chunks (a build with the Sdf module has its port)
-	if ( message.sdfPort && SdfRenderPart ) {
-		const sdf = new SdfRenderPart.Receiver( scene.Scene, {
-			Shadows: message.shadows ?? true,
-			Occlusion: message.sdfOcclusion ?? true,
-		} );
-
-		message.sdfPort.onmessage = ( e: MessageEvent<SdfToRender> ) => {
-			if ( sdf.Handle( e.data ) ) {
-				scene.Wake();
-			}
-		};
-		sdfReceiver = sdf;
-	}
-	return { Scene: scene, Registry: registry };
-}
 
 /** CSRender, its entities and the SDF world's chunks. */
 async function Csr(
@@ -131,11 +92,14 @@ async function Csr(
 }
 
 async function Init( message: InitMessage ): Promise<void> {
-	// CSRender, when the page asks for it and the build has it
-	const { Scene: scene, Registry: registry } = message.renderer === "csr"
-		&& CsRenderPart
-		? await Csr( message, CsRenderPart )
-		: Babylon( message );
+	// CSRender: every build has it (ProjectPlugin's modules)
+	if ( !CsRenderPart ) {
+		throw new Error( "the build has no renderer (the CSRender module)" );
+	}
+	const { Scene: scene, Registry: registry } = await Csr(
+		message,
+		CsRenderPart,
+	);
 
 	if ( message.uncapped ) {
 		scene.Uncap();

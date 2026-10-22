@@ -8,7 +8,7 @@ import type { Material } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { SdfToRender } from "../Engine/SdfProtocol";
-import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
 import { CsSdfGrassLayer } from "./CsSdfGrassLayer";
 import {

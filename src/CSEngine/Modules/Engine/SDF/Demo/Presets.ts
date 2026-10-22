@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-// The SDF demo's scenes, for both of its renderers (Babylon: Main.ts,
-// CSRender: Csr.ts); ?shadows=, ?hole=, ?formula=, ?scale=, ?ds= vary them.
+// The SDF demo's scenes (Main.ts); ?shadows=, ?hole=, ?formula=, ?scale=,
+// ?ds= vary them.
 
 import {
 	CreateAabb,
@@ -33,7 +33,7 @@ export interface Preset {
 	Bake: Aabb;
 	/** What the ray marcher (and the mesh tier's proxies) sample. */
 	Volume: Aabb;
-	/** Babylon cubes: x, y, z, size. */
+	/** Cubes (meshes): x, y, z, size. */
 	Cubes: Array<readonly [ number, number, number, number ]>;
 	Tilted: boolean;
 	/** A dynamic edit (moving unless ?hole=0). */

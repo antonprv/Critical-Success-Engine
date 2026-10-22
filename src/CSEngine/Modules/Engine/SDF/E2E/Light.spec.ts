@@ -29,33 +29,27 @@ function Luma( [ r, g, b ]: number[] ): number {
 	return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
-// Babylon's tiers, and CSRender's (?renderer=csr)
 /**
- * CSRender's tier B drawn at half the pixels each way: on SwiftShader (the
- * CPU's rasterizer) its frame takes seconds; what is checked doesn't change.
+ * Tier B drawn at half the pixels each way: on SwiftShader (the CPU's
+ * rasterizer) its frame takes seconds; what is checked doesn't change.
  */
-function Half( tier?: string, renderer?: string ): string {
-	return renderer === "csr" && tier === "gl" ? "&dpr=0.5" : "";
+function Half( tier: string ): string {
+	return tier === "gl" ? "&dpr=0.5" : "";
 }
 
-for ( const [ tier, renderer ] of [
-	[ "gl", "" ],
-	[ "mesh", "" ],
-	[ "gl", "csr" ],
-	[ "mesh", "csr" ],
-] ) {
+for ( const tier of [ "gl", "mesh" ] ) {
 	test(
 		"meshes and the SDF world shadow each other "
-			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
+			+ `(tier ${ tier })`,
 		async ( { page } ) => {
 			// its shaders compile on SwiftShader for a minute or so
-			test.setTimeout( Half( tier, renderer ) ? 300_000 : 120_000 );
+			test.setTimeout( Half( tier ) ? 300_000 : 120_000 );
 			const errors: string[] = [];
 
 			page.on( "pageerror", ( error ) => errors.push( error.message ) );
 			await page.goto(
-				`/?scene=light&tier=${ tier }&renderer=${ renderer }`
-					+ Half( tier, renderer ),
+				`/?scene=light&tier=${ tier }`
+					+ Half( tier ),
 			);
 			await page.waitForFunction( () => "sdfReady" in window );
 			await expect.poll( () => page.evaluate(
