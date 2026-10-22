@@ -2,6 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /* eslint-disable @cse/max-len -- shader code: long expressions read best whole */
+import type { FormulaBase } from "../Field/Formula/FormulaBase";
+import type { Aabb } from "../Spatial/Aabb";
+import { FormulaNodes } from "./FormulaTsl";
 import {
 	Data3DTexture,
 	LinearFilter,
@@ -249,8 +252,26 @@ export class SdfNodes {
 	/** Whether a volume came (else the shaders read a world of nothing). */
 	public HasVolume = false;
 
-	/** The volume's distance; outside its box at least the distance to the box. */
-	public readonly Volume = Fn( ( [ p ]: N[] ) => {
+	/**
+	 * A formula base marched as it is (a fractal: no texture), set before
+	 * the materials are built (SetFormula); null: the sampled volume.
+	 */
+	public Formula: FormulaNodes | null = null;
+
+	/** The finest detail: a texel's size, or the formula's spacing. */
+	public Spacing(): N {
+		return this.BoundsSize.x.div( this.VolumeSize.x );
+	}
+
+	/**
+	 * The volume's distance; outside its box at least the distance to the
+	 * box. A formula's asks no detail finer than `detail` (the pixel's cone;
+	 * by default the spacing).
+	 */
+	public readonly Volume = Fn( ( [ p, detail ]: N[] ) => {
+		if ( this.Formula ) {
+			return this.Formula.Distance( p, detail ?? this.Spacing() ).x;
+		}
 		const uvw = p.sub( this.BoundsMin ).div( this.BoundsSize );
 		const d = this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
 			.mul( this.Range );
@@ -262,6 +283,10 @@ export class SdfNodes {
 
 	/** The texel at p: its material pair, the second's share and the layer. */
 	public readonly VolumeMaterial = Fn( ( [ p ]: N[] ) => {
+		if ( this.Formula ) {
+			// a formula's: the orbit trap fading between the frame's two materials
+			return vec4( this.Formula.Frame.element( 2 ).zw, this.Formula.Distance( p, this.Spacing() ).y, 0 );
+		}
 		const uvw = clamp( p.sub( this.BoundsMin ).div( this.BoundsSize ), 0, 0.9999 );
 		const texel = floor( uvw.mul( this.VolumeSize ) ).add( 0.5 )
 			.div( this.VolumeSize );
@@ -395,7 +420,7 @@ export class SdfNodes {
 	} );
 
 	/** The world's distance at p: the volume with the dynamic edits of mask on it. */
-	public readonly World = Fn( ( [ p, mask ]: N[] ) => this.DynamicDistance( p, this.Volume( p ), mask ) );
+	public readonly World = Fn( ( [ p, mask, detail ]: N[] ) => this.DynamicDistance( p, this.Volume( p, detail ), mask ) );
 
 	/**
 	 * How much of the sky the occluder spheres leave a point with normal n:
@@ -547,6 +572,22 @@ export class SdfNodes {
 		this.BoundsSize.value.set( nx, ny, nz ).multiplyScalar( volume.Spacing );
 		this.VolumeSize.value.set( nx, ny, nz );
 		this.Range.value = volume.Range;
+		this.HasVolume = true;
+	}
+
+	/**
+	 * A formula base marched over a box, to a spacing (its finest detail),
+	 * instead of a sampled volume - before the materials are built.
+	 */
+	public SetFormula( base: FormulaBase, box: Aabb, spacing: number ): void {
+		const size = new Vector3( box[3]! - box[0]!, box[4]! - box[1]!, box[5]! - box[2]! );
+
+		this.Formula = new FormulaNodes( base );
+		this.BoundsMin.value.set( box[0]!, box[1]!, box[2]! );
+		this.BoundsSize.value.copy( size );
+		this.VolumeSize.value.copy( size ).divideScalar( spacing );
+		// as far as the box reaches: the formula's distances aren't clamped
+		this.Range.value = size.length();
 		this.HasVolume = true;
 	}
 

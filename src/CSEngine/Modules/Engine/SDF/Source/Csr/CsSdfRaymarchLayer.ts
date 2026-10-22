@@ -45,6 +45,8 @@ export class CsSdfRaymarchLayer {
 		lighting: SdfLighting,
 		/** What lights it (MarchOptions.Lights). */
 		lights?: Light[],
+		/** MarchOptions.MarchedSun. */
+		marchedSun = false,
 	) {
 		this.Material = MarchMaterial( _nodes, lighting, {
 			Sphere: this._sphere,
@@ -53,6 +55,7 @@ export class CsSdfRaymarchLayer {
 			Steps: MarchSteps,
 			Relaxation,
 			...lights ? { Lights: lights } : {},
+			MarchedSun: marchedSun,
 		} );
 		this.Material.side = BackSide;
 		this.Mesh = new Mesh( new BoxGeometry( 1, 1, 1 ), this.Material );

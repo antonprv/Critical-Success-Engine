@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { FormulaBase } from "../Field/Formula/FormulaBase";
+import type { Aabb } from "../Spatial/Aabb";
 import type { Material } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import type { CsScene, CsShading } from "@cse/render";
@@ -157,6 +159,20 @@ export class CsSdfRenderReceiver {
 	}
 
 	/**
+	 * The current scene's world is a formula base (a fractal) marched over a
+	 * box, not a sampled volume (tier B; before its first frame); false
+	 * without an SDF world.
+	 */
+	public SetFormula(
+		base: FormulaBase,
+		box: Aabb,
+		spacing: number,
+	): boolean {
+		this._world?.Nodes.SetFormula( base, box, spacing );
+		return this._world !== null;
+	}
+
+	/**
 	 * The game's dynamic edits (SdfDynamicEdits.Packed); false without an
 	 * SDF world to apply them to.
 	 */
@@ -217,8 +233,13 @@ export class CsSdfRenderReceiver {
 			{ ...this._options, Nodes: nodes },
 		);
 		const marched = this._options.Tier === "March";
-		// lit by the sky and the sun (the point lights: by the march itself)
-		const sunAndSky = [ this._scene.Lights.Sky, this._scene.Lights.Sun ];
+		// lit by the sky and the sun with its shadow maps (the point lights:
+		// by the march itself); without the maps the sun by the march too,
+		// its soft shadow marched
+		const mapped = this._scene.Lights.Shadows;
+		const lit = mapped
+			? [ this._scene.Lights.Sky, this._scene.Lights.Sun ]
+			: [ this._scene.Lights.Sky ];
 		const proxies = marched
 			? null
 			: new CsSdfProxies(
@@ -226,14 +247,16 @@ export class CsSdfRenderReceiver {
 				nodes,
 				lighting,
 				16,
-				sunAndSky,
+				lit,
+				!mapped,
 			);
 		const march = marched
 			? new CsSdfRaymarchLayer(
 				this._scene.Scene,
 				nodes,
 				lighting,
-				sunAndSky,
+				lit,
+				!mapped,
 			)
 			: null;
 		let last = performance.now();

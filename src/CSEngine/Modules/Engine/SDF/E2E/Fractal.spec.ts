@@ -26,7 +26,8 @@ for ( const [ tier, allowed, renderer ] of [
 	[ "gl", 0.02, "" ],
 	// the meshes sample it in cells (coarser further off): thin fins go
 	[ "mesh", 0.1, "" ],
-	// CSRender's mesh tier (?renderer=csr)
+	// CSRender's mesh tier (?renderer=csr; its tier B is too slow on
+	// SwiftShader until it marches with cones and the checkerboard)
 	[ "mesh", 0.1, "csr" ],
 ] as const ) {
 	test(

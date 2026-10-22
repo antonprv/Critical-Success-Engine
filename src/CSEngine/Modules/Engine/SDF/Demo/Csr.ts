@@ -12,7 +12,10 @@
 import { Euler, Quaternion, Vector3 } from "three/webgpu";
 import { BackendChoiceOf, CsRenderer, CsScene, type CsPose } from "@cse/render";
 import {
+	CreateAabb,
 	CreateMeshWorker,
+	Expanded as Grown,
+	FormulaBase,
 	DenseSdfGrid,
 	EditList,
 	FindStandingPlace,
@@ -305,9 +308,30 @@ async function Start(): Promise<void> {
 			},
 		},
 	);
-	receiver.Handle(
-		{ Type: "volume", Epoch: epoch, Volume: VolumeOf( grid ) },
-	);
+	// a formula world on tier B: the formula marched as it is (no grid);
+	// ?box=16: marched only this far round the camera's target
+	const under = world.Base instanceof SdfSparseLayer
+		? world.Base.Under
+		: null;
+	const formula = !meshTier && under instanceof FormulaBase;
+
+	if ( formula ) {
+		const box = params.get( "box" )
+			? Grown(
+				CreateAabb(
+					...orbit.Target.toArray(),
+					...orbit.Target.toArray(),
+				),
+				Number( params.get( "box" ) ),
+			)
+			: preset.Volume;
+
+		receiver.SetFormula( under, box, 0.05 );
+	} else {
+		receiver.Handle(
+			{ Type: "volume", Epoch: epoch, Volume: VolumeOf( grid ) },
+		);
+	}
 	chunks?.CenterOn( ...preset.Focus );
 
 	let moving = preset.Moving;
@@ -385,7 +409,7 @@ async function Start(): Promise<void> {
 				},
 			);
 		}
-		if ( grid.Refresh() > 0 ) {
+		if ( !formula && grid.Refresh() > 0 ) {
 			receiver.Handle(
 				{
 					Type: "volume",

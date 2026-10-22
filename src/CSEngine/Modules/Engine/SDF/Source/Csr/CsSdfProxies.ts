@@ -31,7 +31,7 @@ const {
 	diffuseColor, lights, transformDirection,
 	Break, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
 	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec3, vec4,
-	cameraProjectionMatrix, cameraWorldMatrix, viewZToOrthographicDepth, viewZToPerspectiveDepth,
+	cameraProjectionMatrix, cameraWorldMatrix, screenSize, viewZToOrthographicDepth, viewZToPerspectiveDepth,
 } = Tsl as unknown as Record<string, N>;
 
 /**
@@ -105,6 +105,9 @@ export class SdfLighting {
 function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N, steps: number ): N {
 	return Fn( () => {
 		const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
+		// the width of a pixel a metre away
+		const pixel = float( 2 ).div( cameraProjectionMatrix.element( 1 ).element( 1 )
+			.mul( screenSize.y ) );
 		const oc = ro.sub( sphere.xyz );
 		const b = dot( oc, rd );
 		const disc = b.mul( b ).sub( dot( oc, oc ).sub( sphere.w.mul( sphere.w ) ) );
@@ -133,7 +136,8 @@ function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N,
 			// longer than the distance while the spheres of two steps still
 			// overlap; where they don't, back to the last safe step
 			Loop( steps, () => {
-				const d = nodes.World( ro.add( rd.mul( t ) ), mask );
+				// no detail finer than the pixel's cone there (a formula's)
+				const d = nodes.World( ro.add( rd.mul( t ) ), mask, max( t.mul( pixel ), nodes.Spacing().mul( 0.05 ) ) );
 				const r = abs( d ).mul( stepScale );
 
 				If( omega.greaterThan( 1 ).and( d.lessThan( 0 ).or( r.add( previous ).lessThan( stride ) ) ), () => {
@@ -201,6 +205,12 @@ export interface MarchOptions {
 	 * not the faces drawn).
 	 */
 	Lights?: Light[];
+	/**
+	 * The sun lit by the march alone - without the sun's shadow maps, its
+	 * soft shadow marched still (else three.js lights it, the maps' shadow
+	 * times the marched one). Lights then holds the sky alone.
+	 */
+	MarchedSun?: boolean;
 }
 
 /**
@@ -337,7 +347,11 @@ export function MarchMaterial( nodes: SdfNodes, lighting: SdfLighting, options: 
 	material.aoNode = ao;
 	material.receivedShadowPositionNode = p;
 	material.receivedShadowNode = Fn( ( [ shadow ]: N[] ) => shadow.mul( soft ) );
-	material.emissiveNode = albedo.mul( points() );
+	const sun = options.MarchedSun
+		? lighting.SunColor.mul( max( dot( n, lighting.SunDirection.negate() ), 0 ) ).mul( soft )
+		: vec3( 0 );
+
+	material.emissiveNode = albedo.mul( points().add( sun ) );
 	if ( options.Lights ) {
 		material.lightsNode = lights( options.Lights );
 	}
@@ -376,6 +390,8 @@ export class CsSdfProxies {
 		private readonly _capacity = 16,
 		/** What lights them (MarchOptions.Lights). */
 		lights?: Light[],
+		/** MarchOptions.MarchedSun. */
+		marchedSun = false,
 	) {
 		const geometry = new IcosahedronGeometry( 1, 1 );
 
@@ -390,6 +406,7 @@ export class CsSdfProxies {
 			Steps: HullSteps,
 			Relaxation: 1,
 			...lights ? { Lights: lights } : {},
+			MarchedSun: marchedSun,
 		} );
 		this.Mesh = new InstancedMesh( geometry, this.Material, _capacity );
 		this.Mesh.userData["cseBody"] = false;
