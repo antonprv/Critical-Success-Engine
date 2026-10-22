@@ -1,0 +1,120 @@
+/* eslint-disable @cse/max-len */
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it, vi } from "vitest";
+import { Mesh, Scene } from "three/webgpu";
+import { CsScene } from "@cse/render";
+import { CsDefaultPalette, CsSdfMeshLayer, CsSdfRenderReceiver } from "../Source/Csr/Index";
+import type { SdfChunk, SdfChunkSource } from "../Source/Mesh/MeshChunks";
+
+/** sRGB to linear, as three.js has it. */
+const Linear = ( c: number ) => ( c < 0.04045 ? c * 0.0773993808 : ( c * 0.9478672986 + 0.0521327014 ) ** 2.4 );
+
+/** A chunk of one triangle: its vertices of materials 0, 1 and 9 (wraps), half mixed with 1. */
+function Chunk( key: string, level?: number, empty = false ): SdfChunk {
+	return {
+		Key: key,
+		Coord: [ 0, 0, 0 ],
+		...level === undefined ? {} : { Level: level },
+		Version: 1,
+		Mesh: {
+			Positions: new Float32Array( [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] ),
+			Normals: new Float32Array( [ 0, 1, 0, 0, 1, 0, 0, 1, 0 ] ),
+			Ao: new Float32Array( [ 1, 0.5, 1 ] ),
+			MaterialIds: new Uint16Array( [ 0, 1, 9 ] ),
+			MaterialIdsB: new Uint16Array( [ 0, 1, 1 ] ),
+			MaterialMix: new Uint8Array( [ 0, 0, 255 ] ),
+			Indices: new Uint16Array( empty ? [] : [ 0, 1, 2 ] ),
+		},
+	};
+}
+
+describe( "the mesh tier on CSRender", () => {
+	it( "a mesh per chunk: coloured by material and occlusion, in the sun's shadows near", () => {
+		const scene = new Scene();
+		const layer = new CsSdfMeshLayer( scene, null );
+
+		layer.Apply( { Built: [ Chunk( "a" ), Chunk( "far", 2 ), Chunk( "none", 0, true ) ], Removed: [], Remaining: 0 } );
+		const mesh = layer.MeshOf( "a" )!;
+		const color = mesh.geometry.getAttribute( "color" );
+		const [ stone, clay ] = CsDefaultPalette;
+
+		expect( [ layer.Count, layer.Triangles, layer.MeshOf( "none" ) ] ).toEqual( [ 2, 2, undefined ] );
+		// sRGB, as the engine gives colours, into linear
+		expect( color.getX( 0 ) ).toBeCloseTo( Linear( stone!.r ), 5 );
+		expect( color.getX( 1 ) ).toBeCloseTo( Linear( clay!.r * 0.5 ), 5 );
+		// material 9 wraps to 1, fully mixed into 1; a dark one, linear by a line
+		expect( color.getY( 2 ) ).toBeCloseTo( Linear( clay!.g ), 5 );
+		expect( Linear( 0.02 ) ).toBeCloseTo( 0.02 / 12.92 );
+		expect( [ mesh.castShadow, mesh.receiveShadow, layer.MeshOf( "far" )!.castShadow ] ).toEqual( [ true, true, false ] );
+		expect( scene.children ).toHaveLength( 2 );
+		// rebuilt, then gone
+		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [ "far", "missing" ], Remaining: 0 } );
+		expect( [ layer.Count, layer.MeshOf( "a" ) === mesh, scene.children.length ] ).toEqual( [ 1, false, 1 ] );
+		layer.Clear();
+		expect( scene.children ).toEqual( [] );
+	} );
+
+	it( "takes chunks from a source, with a palette of its own", () => {
+		const source = { Update: vi.fn( () => ( { Built: [ Chunk( "a" ) ], Removed: [], Remaining: 3 } ) ), Dispose: vi.fn() } as unknown as SdfChunkSource;
+		const layer = new CsSdfMeshLayer( new Scene(), source, { Palette: [ { r: 1, g: 0, b: 0 } ], ShadowLevels: 0 } );
+
+		expect( layer.Update().Remaining ).toBe( 3 );
+		expect( layer.MeshOf( "a" )!.geometry.getAttribute( "color" ).getX( 1 ) ).toBeCloseTo( Linear( 0.5 ), 5 );
+		expect( layer.MeshOf( "a" )!.castShadow ).toBe( false );
+		expect( new CsSdfMeshLayer( new Scene(), null ).Update().Built ).toEqual( [] );
+		layer.Dispose();
+		expect( source.Dispose ).toHaveBeenCalled();
+	} );
+} );
+
+describe( "the receiver on CSRender", () => {
+	const Volume = ( first: number | undefined, slices: number, fill: number ) => ( {
+		Data: new Uint8Array( 2 * 2 * slices * 4 ).fill( fill ),
+		Resolution: [ 2, 2, 2 ] as [ number, number, number ],
+		Min: [ 0, 0, 0 ] as [ number, number, number ],
+		Spacing: 1,
+		Range: 1,
+		...first === undefined ? {} : { First: first },
+	} );
+
+	it( "a scene's chunks, its volume whole (slices into it), its dynamic edits; an older scene's ignored", () => {
+		const csr = new CsScene();
+		const scene = csr.Scene;
+		const receiver = new CsSdfRenderReceiver( csr );
+
+		// no SDF world yet: no dynamic edits
+		expect( receiver.SetDynamic( new Float32Array( 1 ) ) ).toBe( false );
+		expect( receiver.Handle( { Type: "begin", Epoch: 2, Settings: { Shadows: true } } ) ).toBe( true );
+		// the scene asks for shadows: the sun casts them
+		expect( csr.Lights.Shadows ).toBe( true );
+		expect( receiver.Handle( { Type: "chunks", Epoch: 1, Built: [ Chunk( "old" ) ], Removed: [] } ) ).toBe( false );
+		expect( receiver.Handle( { Type: "chunks", Epoch: 2, Built: [ Chunk( "a" ) ], Removed: [] } ) ).toBe( true );
+		expect( receiver.Layer.Count ).toBe( 1 );
+		// a slice of a volume not had: waits
+		expect( receiver.Handle( { Type: "volume", Epoch: 2, Volume: Volume( 1, 1, 9 ) } ) ).toBe( false );
+		expect( receiver.Handle( { Type: "volume", Epoch: 2, Volume: Volume( undefined, 2, 1 ) } ) ).toBe( true );
+		expect( receiver.Handle( { Type: "volume", Epoch: 2, Volume: Volume( 1, 1, 7 ) } ) ).toBe( true );
+		expect( [ receiver.Volume!.Data[0], receiver.Volume!.Data[16] ] ).toEqual( [ 1, 7 ] );
+		// another resolution: a new whole volume
+		expect( receiver.Handle( { Type: "volume", Epoch: 2, Volume: { ...Volume( 0, 4, 3 ), Resolution: [ 2, 2, 4 ] } } ) ).toBe( true );
+		expect( receiver.Volume!.Resolution ).toEqual( [ 2, 2, 4 ] );
+		const edits = new Float32Array( 3 );
+
+		expect( receiver.SetDynamic( edits ) ).toBe( true );
+		expect( receiver.Dynamic ).toBe( edits );
+		// a scene without an SDF world drops it all
+		receiver.Handle( { Type: "begin", Epoch: 3, Settings: null } );
+		expect( csr.Lights.Shadows ).toBe( false );
+		expect( [ receiver.Layer.Count, receiver.Volume, receiver.Dynamic, scene.children.filter( ( c ) => c instanceof Mesh ).length ] ).toEqual( [ 0, null, null, 0 ] );
+		receiver.Dispose();
+		// shadows never, when the page says so; a map of a size asked
+		const never = new CsScene();
+		const sized = new CsScene();
+
+		new CsSdfRenderReceiver( never, { Shadows: false } ).Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: true } } );
+		new CsSdfRenderReceiver( sized, { ShadowMapSize: 512 } ).Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: true } } );
+		expect( [ never.Lights.Shadows, sized.Lights.Sun.shadow.mapSize.x ] ).toEqual( [ false, 512 ] );
+	} );
+} );

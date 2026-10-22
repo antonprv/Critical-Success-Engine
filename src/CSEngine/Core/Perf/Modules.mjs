@@ -37,7 +37,7 @@ const Markers = {
 const Cases = [
 	{ Name: "Core", Needs: [], Has: [] },
 	{ Name: "Physics", Needs: [ "Physics" ], Has: [ "Physics" ] },
-	{ Name: "Sdf", Needs: [ "Sdf" ], Has: [ "Physics", "Sdf" ] },
+	{ Name: "Sdf", Needs: [ "Sdf" ], Has: [ "Physics", "Sdf", "CSRender" ] },
 	{ Name: "CSharpScripting", Needs: [ "CSharpScripting" ], Has: [ "CSharpScripting" ] },
 	{ Name: "Audio", Needs: [ "Audio" ], Has: [ "Audio" ] },
 	{ Name: "CSRender", Needs: [ "CSRender" ], Has: [ "CSRender" ] },

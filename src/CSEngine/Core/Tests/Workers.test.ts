@@ -1512,6 +1512,52 @@ describe( "RenderWorker", () => {
 		vi.doUnmock( "virtual:cse/part/CsRender" );
 	} );
 
+	it( "on CSRender, draws the SDF worker's chunks with the world's CSRender receiver", async () => {
+		const handled: unknown[] = [];
+		const options: unknown[] = [];
+		const csrScene = {
+			Perf: { Take: () => ( {} ), Add: vi.fn() }, GpuInfo: { renderer: "CSRender (WebGL2)" },
+			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(), Uncap: vi.fn(), Wake: vi.fn(),
+			RunRenderLoop: vi.fn(), Csr: { csr: true },
+		};
+		const csrRegistry = { Spawn: vi.fn(), Remove: vi.fn(), SetVisible: vi.fn(), SetColor: vi.fn(), Clear: vi.fn(), ApplyTransformBatch: vi.fn() };
+
+		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: { Create: async () => ( { Scene: csrScene, Registry: csrRegistry } ) } } ) );
+		vi.doMock( "@cse/sdf/csr", () => ( {
+			CsSdfRenderReceiver: class {
+				public constructor( scene: unknown, given: unknown ) {
+					options.push( scene, given );
+				}
+
+				public Handle( message: { changed: boolean; } ): boolean {
+					handled.push( message );
+					return message.changed;
+				}
+
+				public SetDynamic(): boolean {
+					return true;
+				}
+			},
+		} ) );
+		await Start();
+		const sdfPort = new FakePort();
+		const gameLogicPort = new FakePort();
+
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort, sdfPort, devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr", shadows: false } );
+		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
+		expect( options ).toEqual( [ { csr: true }, { Shadows: false } ] );
+		sdfPort.Receive( { changed: false } );
+		expect( csrScene.Wake ).not.toHaveBeenCalled();
+		sdfPort.Receive( { changed: true } );
+		expect( [ csrScene.Wake.mock.calls.length, handled.length ] ).toEqual( [ 1, 2 ] );
+		// the page says nothing of shadows: on
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), sdfPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr" } );
+		await vi.waitFor( () => expect( options ).toHaveLength( 4 ) );
+		expect( options[3] ).toEqual( { Shadows: true } );
+		vi.doUnmock( "virtual:cse/part/CsRender" );
+		vi.doUnmock( "@cse/sdf/csr" );
+	} );
+
 	it( "draws with Babylon.js when the page asks for CSRender in a build without it", async () => {
 		vi.doMock( "virtual:cse/part/CsRender", () => ( { Part: null } ) );
 		const { created } = await Start();

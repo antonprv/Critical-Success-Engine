@@ -8,4 +8,8 @@ import { SdfRenderReceiver } from "@cse/sdf/render";
  * chunks and ray-marched edits. Reached through virtual:cse/part/SdfRender,
  * only in a build with the module.
  */
-export const Part = { Receiver: SdfRenderReceiver };
+export const Part = {
+	Receiver: SdfRenderReceiver,
+	/** The world on CSRender: a chunk of its own, as CSRender is. */
+	Csr: () => import( "@cse/sdf/csr" ),
+};

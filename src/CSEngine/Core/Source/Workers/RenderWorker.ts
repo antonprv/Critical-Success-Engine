@@ -3,6 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { SdfToRender } from "@cse/sdf";
+import type { CsSdfRenderReceiver } from "@cse/sdf/csr";
 import type { SdfRenderReceiver } from "@cse/sdf/render";
 import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
@@ -34,7 +35,7 @@ const MaxOutstanding = 2;
 let renderScene: WorkerScene | null = null;
 
 /** The SDF world's chunks and dynamic edits, if there is an SDF worker. */
-let sdfReceiver: SdfRenderReceiver | null = null;
+let sdfReceiver: SdfRenderReceiver | CsSdfRenderReceiver | null = null;
 
 let nextFrameId = 1;
 let outstanding = 0;
@@ -104,11 +105,35 @@ function Babylon( message: InitMessage ): {
 	return { Scene: scene, Registry: registry };
 }
 
+/** CSRender, its entities and the SDF world's chunks. */
+async function Csr(
+	message: InitMessage,
+	part: NonNullable<typeof CsRenderPart>,
+): Promise<{ Scene: WorkerScene; Registry: WorkerRegistry; }> {
+	const csr = await part.Create( message );
+
+	// the SDF world's chunks (a build with the Sdf module has its port)
+	if ( message.sdfPort && SdfRenderPart ) {
+		const { CsSdfRenderReceiver } = await SdfRenderPart.Csr();
+		const sdf = new CsSdfRenderReceiver( csr.Scene.Csr, {
+			Shadows: message.shadows ?? true,
+		} );
+
+		message.sdfPort.onmessage = ( e: MessageEvent<SdfToRender> ) => {
+			if ( sdf.Handle( e.data ) ) {
+				csr.Scene.Wake();
+			}
+		};
+		sdfReceiver = sdf;
+	}
+	return csr;
+}
+
 async function Init( message: InitMessage ): Promise<void> {
 	// CSRender, when the page asks for it and the build has it
 	const { Scene: scene, Registry: registry } = message.renderer === "csr"
 		&& CsRenderPart
-		? await CsRenderPart.Create( message )
+		? await Csr( message, CsRenderPart )
 		: Babylon( message );
 
 	if ( message.uncapped ) {

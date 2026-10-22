@@ -23,5 +23,5 @@
 			"three/addons/*": [ "../../../node_modules/@types/three/examples/jsm/*" ]
 		}
 	},
-	"include": [ "Source", "Tests", "Demo", "E2E", "vite.config.ts", "vitest.config.ts", "playwright.config.ts" ]
+	"include": [ "Source", "Tests", "Demo", "E2E", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "ThreeAliases.ts" ]
 }

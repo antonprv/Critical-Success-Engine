@@ -14,7 +14,14 @@
 		"verbatimModuleSyntax": true,
 		"isolatedModules": true,
 		"allowImportingTsExtensions": true,
-		"skipLibCheck": true
+		"skipLibCheck": true,
+		// three.js is CSRender's own (Vendor/three, the bundlers' alias); its types are DefinitelyTyped's
+		"paths": {
+			"three/webgpu": [ "../../../node_modules/@types/three/src/Three.WebGPU.d.ts" ],
+			"three/src/*": [ "../../../node_modules/@types/three/src/*" ],
+			"three/tsl": [ "../../../node_modules/@types/three/src/Three.TSL.d.ts" ],
+			"three/addons/*": [ "../../../node_modules/@types/three/examples/jsm/*" ]
+		}
 	},
 	"include": [
 		"Source",

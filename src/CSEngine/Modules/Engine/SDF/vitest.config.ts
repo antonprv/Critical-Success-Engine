@@ -2,10 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { defineConfig } from "vitest/config";
+import { ThreeAliases } from "../CSRender/ThreeAliases.ts";
 
 // The SDF module's tests (Node; Babylon runs on its NullEngine); every file at
 // 100% coverage. The demo page is checked in a real browser, not here.
 export default defineConfig( {
+	resolve: { alias: ThreeAliases() },
 	test: {
 		// the heavy tests (meshing, Babylon scenes) take seconds, more when
 		// every package runs at once

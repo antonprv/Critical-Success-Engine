@@ -86,7 +86,11 @@ export const EngineAliases = {
 		RootDirectory,
 		"../Modules/Scripting/Source/Index.ts",
 	),
-	// "@cse/sdf/render" before "@cse/sdf": aliases match by prefix
+	// "@cse/sdf/render" and "/csr" before "@cse/sdf": aliases match by prefix
+	"@cse/sdf/csr": resolve(
+		RootDirectory,
+		"../Modules/Engine/SDF/Source/Csr/Index.ts",
+	),
 	"@cse/sdf/render": resolve(
 		RootDirectory,
 		"../Modules/Engine/SDF/Source/Render/Index.ts",

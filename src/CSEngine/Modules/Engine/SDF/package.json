@@ -9,7 +9,8 @@
 	},
 	"exports": {
 		".": "./Source/Index.ts",
-		"./render": "./Source/Render/Index.ts"
+		"./render": "./Source/Render/Index.ts",
+		"./csr": "./Source/Csr/Index.ts"
 	},
 	"scripts": {
 		"dev": "vite",
@@ -24,7 +25,8 @@
 	},
 	"dependencies": {
 		"@babylonjs/core": "^9.29.0",
-		"@cse/fastmath": "workspace:*"
+		"@cse/fastmath": "workspace:*",
+		"@cse/render": "workspace:*"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.63.0",
