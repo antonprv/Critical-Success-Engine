@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /* eslint-disable @cse/max-len -- shader code: long expressions read best whole */
+import type { SdfVolume } from "../Bricks/SdfVolume";
 import type { FormulaBase } from "../Field/Formula/FormulaBase";
 import type { Aabb } from "../Spatial/Aabb";
 import { FormulaNodes } from "./FormulaTsl";
@@ -269,6 +270,100 @@ export class SdfNodes {
 	 */
 	public Formula: FormulaNodes | null = null;
 
+	/**
+	 * The world in bricks (sdf-design.md 5: memory only near the surface),
+	 * set before the materials are built (SetBricks); null: a dense volume.
+	 */
+	public Bricks: SdfVolume | null = null;
+
+	/** The bricks' map (RGBA8, a texel a cell), as SdfVolume.MapTexels writes it. */
+	public BrickMap = Placeholder( RGBAFormat );
+
+	private readonly _brickMap = texture3D( this.BrickMap );
+
+	/** The map's window: its first cell (x, y, z) and a cell's size (w). */
+	public readonly BrickInfo = uniform( new Vector4( 0, 0, 0, 1 ) );
+
+	/** Cells along a side of the map; texels along the atlas's sides. */
+	public readonly BrickMapSize = uniform( 1 );
+
+	public readonly AtlasSize = uniform( new Vector3( 1, 1, 1 ) );
+
+	/** The map's version as uploaded. */
+	private _brickVersion = -1;
+
+	/**
+	 * The map's texel of the cell at p, toroidal (a brick's slot with alpha
+	 * 255, a solid cell's 254, an empty one's distance in cells to one that
+	 * isn't), and whether p is in the window (w of the result: 0 outside).
+	 */
+	private BrickCell( p: N ): { cell: N; texel: N; inside: N; } {
+		const cell = floor( p.div( this.BrickInfo.w ) );
+		const local = cell.sub( this.BrickInfo.xyz );
+		const size = vec3( this.BrickMapSize );
+		const inside = local.x.greaterThanEqual( 0 ).and( local.y.greaterThanEqual( 0 ) )
+			.and( local.z.greaterThanEqual( 0 ) )
+			.and( local.x.lessThan( size.x ) )
+			.and( local.y.lessThan( size.y ) )
+			.and( local.z.lessThan( size.z ) );
+		// (a texel at its centre with nearest filtering: texelFetch on every backend)
+		const texel = this._brickMap.sample( mod( cell, size ).add( 0.5 )
+			.div( size ) ).level( 0 )
+			.mul( 255 );
+
+		return { cell, texel, inside };
+	}
+
+	/** Where p falls in its brick's slot of the atlas (texels): node n of an axis at texel n + 1 of the slot's ten. */
+	private BrickTexel( p: N, cell: N, texel: N ): N {
+		const node = p.sub( cell.mul( this.BrickInfo.w ) ).div( this.BrickInfo.w.div( 8 ) );
+
+		return floor( texel.xyz.add( 0.5 ) ).mul( 10 )
+			.add( 1 )
+			.add( node );
+	}
+
+	/** A brick world's distance: read at the nearest point of its bounds, at least as far as them. */
+	private BrickDistance( p: N ): N {
+		const q = clamp( p, this.BoundsMin, this.BoundsMin.add( this.BoundsSize ) );
+		const outside = length( p.sub( q ) );
+		const { cell, texel, inside } = this.BrickCell( q );
+		const d = float( 0 ).toVar();
+
+		If( inside.not(), () => {
+			// outside the window nothing is known
+			d.assign( this.Range );
+		} ).ElseIf( texel.a.greaterThan( 254.5 ), () => {
+			const uvw = this.BrickTexel( q, cell, texel ).add( 0.5 )
+				.div( this.AtlasSize );
+
+			d.assign( this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
+				.mul( this.Range ) );
+		} )
+			.ElseIf( texel.a.greaterThan( 253.5 ), () => {
+				d.assign( this.Range.negate() );
+			} )
+			.Else( () => {
+			// empty: the surface lies in a brick k cells away at the nearest
+				d.assign( max( this.Range, floor( texel.a.add( 0.5 ) ).sub( 1 )
+					.mul( this.BrickInfo.w ) ) );
+			} );
+		return outside.greaterThan( 0 ).select( max( d, outside ), d );
+	}
+
+	/** A brick world's materials: only bricks know them (a hit lies in one). */
+	private BrickMaterial( p: N ): N {
+		const { cell, texel, inside } = this.BrickCell( p );
+		const result = vec4( 0 ).toVar();
+
+		If( inside.and( texel.a.greaterThan( 254.5 ) ), () => {
+			const at = floor( this.BrickTexel( p, cell, texel ).add( 0.5 ) );
+
+			result.assign( DecodeTexel( this._materials.sample( at.add( 0.5 ).div( this.AtlasSize ) ).level( 0 ) ) );
+		} );
+		return result;
+	}
+
 	/** The finest detail: a texel's size, or the formula's spacing. */
 	public Spacing(): N {
 		return this.BoundsSize.x.div( this.VolumeSize.x );
@@ -297,6 +392,9 @@ export class SdfNodes {
 			if ( this.Formula ) {
 				return this.Formula.Distance( p, detail ).x;
 			}
+			if ( this.Bricks ) {
+				return this.BrickDistance( p );
+			}
 			const uvw = p.sub( this.BoundsMin ).div( this.BoundsSize );
 			const d = this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
 				.mul( this.Range );
@@ -308,6 +406,9 @@ export class SdfNodes {
 
 		/** The texel at p: its material pair, the second's share and the layer. */
 		kit.volumeMaterial = Make( ( [ p ]: N[] ) => {
+			if ( this.Bricks ) {
+				return this.BrickMaterial( p );
+			}
 			if ( this.Formula ) {
 				// a formula's: the orbit trap fading between the frame's two materials
 				return vec4( this.Formula.Frame.element( 2 ).zw, this.Formula.Distance( p, this.Spacing() ).y, 0 );
@@ -671,7 +772,67 @@ export class SdfNodes {
 		this.HasVolume = true;
 	}
 
+	/**
+	 * The world in bricks instead of a dense volume (before the materials
+	 * are built): its atlases as the distance and materials textures, its
+	 * map, the window's bounds.
+	 */
+	public SetBricks( volume: SdfVolume ): void {
+		const atlas = volume.Atlas;
+		const m = volume.Map.Size;
+
+		this.Bricks = volume;
+		this.Distance.dispose();
+		this.Materials.dispose();
+		this.BrickMap.dispose();
+		this.Distance = Atlas3D( atlas.Data, atlas.Size, RedFormat, LinearFilter );
+		this.Materials = Atlas3D( atlas.Materials, atlas.Size, RGBAFormat, NearestFilter );
+		this.BrickMap = Atlas3D( new Uint8Array( m * m * m * 4 ), [ m, m, m ], RGBAFormat, NearestFilter );
+		this._distance.value = this.Distance;
+		this._materials.value = this.Materials;
+		this._brickMap.value = this.BrickMap;
+		this.AtlasSize.value.set( ...atlas.Size );
+		this.BrickMapSize.value = m;
+		this.Range.value = volume.Range;
+		this._brickVersion = -1;
+		this.UpdateBricks();
+		this.HasVolume = true;
+	}
+
+	/** Before a frame: the bricks built and the map moved since, uploaded. */
+	public UpdateBricks(): void {
+		const volume = this.Bricks;
+
+		if ( !volume ) {
+			return;
+		}
+		if ( volume.Atlas.TakeDirty().length > 0 ) {
+			this.Distance.needsUpdate = true;
+			this.Materials.needsUpdate = true;
+		}
+		if ( volume.Version !== this._brickVersion ) {
+			this._brickVersion = volume.Version;
+			volume.MapTexels( this.BrickMap.image.data as Uint8Array );
+			this.BrickMap.needsUpdate = true;
+		}
+		const map = volume.Map;
+		const [ x, y, z ] = map.Origin;
+		const bounds = volume.Bounds;
+		const side = map.Size * map.CellSize;
+
+		this.BrickInfo.value.set( x, y, z, map.CellSize );
+		if ( bounds ) {
+			this.BoundsMin.value.set( bounds[0]!, bounds[1]!, bounds[2]! );
+			this.BoundsSize.value.set( bounds[3]! - bounds[0]!, bounds[4]! - bounds[1]!, bounds[5]! - bounds[2]! );
+		} else {
+			this.BoundsMin.value.set( x * map.CellSize, y * map.CellSize, z * map.CellSize );
+			this.BoundsSize.value.setScalar( side );
+		}
+		this.VolumeSize.value.copy( this.BoundsSize.value ).divideScalar( volume.Spacing );
+	}
+
 	public Dispose(): void {
+		this.BrickMap.dispose();
 		this.Distance.dispose();
 		this.Materials.dispose();
 	}
@@ -684,6 +845,23 @@ function Volume3D(
 	filter: typeof LinearFilter | typeof NearestFilter,
 ): Data3DTexture {
 	const texture = new Data3DTexture( data, ...volume.Resolution );
+
+	texture.format = format;
+	texture.type = UnsignedByteType;
+	texture.minFilter = texture.magFilter = filter;
+	texture.unpackAlignment = 1;
+	texture.needsUpdate = true;
+	return texture;
+}
+
+/** A 3D texture of bytes over data of a size (the bricks' atlases and map). */
+function Atlas3D(
+	data: Uint8Array,
+	size: Readonly<[ number, number, number ]>,
+	format: typeof RedFormat | typeof RGBAFormat,
+	filter: typeof LinearFilter | typeof NearestFilter,
+): Data3DTexture {
+	const texture = new Data3DTexture( data, ...size );
 
 	texture.format = format;
 	texture.type = UnsignedByteType;

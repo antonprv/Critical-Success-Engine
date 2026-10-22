@@ -27,6 +27,8 @@ import {
 	SdfOp,
 	SdfShape,
 	SdfSparseLayer,
+	SdfVolume,
+	type Aabb,
 	SdfWorld,
 	type SdfDynamicEdit,
 } from "../Source/Index";
@@ -320,7 +322,18 @@ async function Start(): Promise<void> {
 		: null;
 	const formula = !meshTier && under instanceof FormulaBase;
 
-	if ( formula ) {
+	// ?bricks=1: the world in bricks (sdf-design.md 5)
+	const bricks = !meshTier && !formula && params.get( "bricks" ) === "1";
+
+	if ( bricks ) {
+		receiver.SetBricks(
+			Bricks(
+				world.Field,
+				preset.Volume,
+				Number( params.get( "res" ) ?? 160 ),
+			),
+		);
+	} else if ( formula ) {
 		const box = params.get( "box" )
 			? Grown(
 				CreateAabb(
@@ -427,7 +440,7 @@ async function Start(): Promise<void> {
 				},
 			);
 		}
-		if ( !formula && grid.Refresh() > 0 ) {
+		if ( !formula && !bricks && grid.Refresh() > 0 ) {
 			receiver.Handle(
 				{
 					Type: "volume",
@@ -630,3 +643,39 @@ Start().catch( ( error: Error ) => {
 	document.title = `failed: ${ error.message }`;
 	console.error( error );
 } );
+
+/**
+ * The world over a box in bricks of the dense grid's spacing (`texels` along
+ * its longest axis), the map's window around it, all built at once (as the
+ * Babylon page's).
+ */
+function Bricks( field: SdfField, box: Aabb, texels: number ): SdfVolume {
+	const size = Math.max(
+		box[3]! - box[0]!,
+		box[4]! - box[1]!,
+		box[5]! - box[2]!,
+	);
+	const spacing = size / texels;
+	const volume = new SdfVolume( field, {
+		Spacing: spacing,
+		// the box and a cell to spare on each side
+		MapSize: Math.ceil( texels / 8 ) + 2,
+		AtlasSize: [ 160, 160, 160 ],
+		Budget: Infinity,
+		Materials: true,
+		// occlusion and soft shadows read the field this far out
+		RangeSpacings: 8,
+		// as the dense grid: only the box
+		Bounds: box,
+	} );
+
+	volume.CenterOn(
+		( box[0]! + box[3]! ) / 2,
+		( box[1]! + box[4]! ) / 2,
+		( box[2]! + box[5]! ) / 2,
+		true,
+	);
+	volume.Update();
+	volume.Budget = 256;
+	return volume;
+}

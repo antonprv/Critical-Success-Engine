@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { SdfVolume } from "../Bricks/SdfVolume";
 import type { FormulaBase } from "../Field/Formula/FormulaBase";
 import type { Aabb } from "../Spatial/Aabb";
 import type { Material } from "three/webgpu";
@@ -168,6 +169,16 @@ export class CsSdfRenderReceiver {
 	}
 
 	/**
+	 * The current scene's world is in bricks (an SdfVolume: its atlases and
+	 * map, uploaded again before every frame as they change), not a dense
+	 * volume (tier B; before its first frame); false without an SDF world.
+	 */
+	public SetBricks( volume: SdfVolume ): boolean {
+		this._world?.Nodes.SetBricks( volume );
+		return this._world !== null;
+	}
+
+	/**
 	 * The current scene's world is a formula base (a fractal) marched over a
 	 * box, not a sampled volume (tier B; before its first frame); false
 	 * without an SDF world.
@@ -295,6 +306,7 @@ export class CsSdfRenderReceiver {
 				// as it draws)
 				this._scene.Scene.updateMatrixWorld();
 				lighting.From( this._scene.Lights );
+				nodes.UpdateBricks();
 				if ( world.Occlusion ) {
 					this.CollectOccluders( nodes );
 				}
