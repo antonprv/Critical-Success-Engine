@@ -3,7 +3,7 @@
 
 import { Vec3 } from "@cse/core/Engine/Math/Vec3";
 import { Quat } from "@cse/core/Engine/Math/Quat";
-import { Decode, Encode } from "@cse/datastream";
+import { Crossings, Decode, Encode } from "@cse/datastream";
 import { Contract, ContainerBuilder } from "@cse/di";
 import { describe, expect, it } from "vitest";
 import {
@@ -69,6 +69,17 @@ function Pair() {
 describe(
 	"the bridge: contracts called across, through the generated code",
 	() => {
+		it( "counts each call as it crosses, both ways, with its bytes", () => {
+			const { caller } = Pair();
+			const remote = caller.CSharp( IArena, 7 );
+			const before = { ...Crossings };
+
+			remote.Add( 5 );
+			// the call there, served there (here both sides are TypeScript)
+			expect( Crossings.Count - before.Count ).toBe( 2 );
+			expect( Crossings.Bytes - before.Bytes ).toBeGreaterThan( 20 );
+		} );
+
 		it(
 			"every kind of value crosses both ways; the entity goes with the "
 				+ "call",

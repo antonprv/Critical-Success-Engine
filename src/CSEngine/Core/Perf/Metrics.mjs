@@ -66,6 +66,9 @@ export function Summarize( render, logic, physics ) {
 		physicsP50: round( Percentile( physics.physics ?? [], 0.5 ), 3 ),
 		physicsP95: round( Percentile( physics.physics ?? [], 0.95 ), 3 ),
 		bodies: Math.round( Mean( physics.bodies ?? [] ) ),
+		// a frame's crossings of the game logic thread (C# calls, streams)
+		crossings: round( Mean( logic.crossings ?? [] ), 1 ),
+		crossingKB: round( Mean( logic.crossingBytes ?? [] ) / 1024, 2 ),
 	};
 }
 

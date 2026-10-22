@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
-	DataStream, DataTag, LinkStreams, Observable, ReactiveProperty,
+	Crossings, DataStream, DataTag, LinkStreams, Observable, ReactiveProperty,
 	WorkerLink, type StreamLink,
 } from "../Source/Index.ts";
 
@@ -432,6 +432,33 @@ describe(
 				} );
 				stream.Flush();
 				expect( batches ).toHaveLength( 2 );
+			},
+		);
+
+		it(
+			"counts what crosses: 10 000 events nobody on the other side "
+				+ "listens to cross nothing; one it listens to, one batch "
+				+ "each way",
+			() => {
+				const here = new DataStream();
+				const there = new DataStream();
+
+				LinkStreams( here, there );
+				there.Subscribe( "Heard", () => {
+				} );
+				there.Flush(); // its announcement: one batch
+				const before = { ...Crossings };
+
+				for ( let i = 0; i < 10_000; i++ ) {
+					here.Publish( "Unheard", i );
+				}
+				here.Flush();
+				expect( Crossings ).toEqual( before );
+				here.Publish( "Heard", 1 );
+				here.Flush();
+				// sent here, received there: two crossings of the same batch
+				expect( Crossings.Count - before.Count ).toBe( 2 );
+				expect( Crossings.Bytes - before.Bytes ).toBeGreaterThan( 0 );
 			},
 		);
 

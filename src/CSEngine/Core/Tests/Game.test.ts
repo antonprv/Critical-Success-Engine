@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import { Cross } from "@cse/datastream";
 import {
 	CameraComponent,
 } from "../Source/Engine/Components/Camera/CameraComponent";
@@ -49,6 +50,7 @@ import {
 } from "../Source/Engine/Scenes/SceneHelpers";
 import {
 	BallGun,
+	CrossingsHud,
 	FpsCounter,
 	Greeter,
 	Hover,
@@ -851,6 +853,21 @@ describe( "guide examples", () => {
 				.toEqual( ["FPS: 50"] );
 		},
 	);
+
+	it( "CrossingsHud shows what crossed to C# in the last frame", () => {
+		const t = MakeEngine();
+		t.world.Spawn( Ent( "Crossings", [Comp( CrossingsHud )] ) );
+		t.world.FlushLifecycle();
+		Cross( 10 );
+		Cross( 10 );
+		t.frame( 0.02 );
+		t.engine.Ui.Flush( 1000 );
+		expect(
+			( t.uiMessages( UiMsg.Hud ).at( -1 ) as { lines: string[]; } )
+				.lines,
+		)
+			.toEqual( ["C#: 2 a frame"] );
+	} );
 
 	it( "Greeter greets its target, or complains that there is none", () => {
 		const t = MakeEngine();

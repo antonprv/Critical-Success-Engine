@@ -4,6 +4,7 @@
 // Code of guide 03 (docs/en/guides/03-components.md).
 
 // <<imports
+import { Crossings } from "@cse/datastream";
 import { FMath } from "@cse/fastmath";
 import { Component } from "../Engine/Core/Component";
 import { CollisionLayer } from "../Engine/Core/CollisionLayer";
@@ -152,6 +153,20 @@ export class FpsCounter extends Component {
 		if ( dt > 0 ) {
 			ui.SetHud( "fps", `FPS: ${ ( 1 / dt ).toFixed( 0 ) }` );
 		}
+	}
+}
+// >>
+
+// <<crossings-hud
+/** HUD line with what crossed to C# and back in the last frame. */
+export class CrossingsHud extends Component {
+	private _last = Crossings.Count;
+
+	public override OnUIUpdate( ui: UiService ): void {
+		const crossed = Crossings.Count - this._last;
+
+		ui.SetHud( "crossings", `C#: ${ crossed } a frame` );
+		this._last = Crossings.Count;
 	}
 }
 // >>

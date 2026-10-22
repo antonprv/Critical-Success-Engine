@@ -46,7 +46,10 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 					draws: [10, 20],
 					triangles: [100, 101],
 				},
-				{ logic: [0.5], csharp: [0.1], step: [0.2] },
+				{
+					logic: [0.5], csharp: [0.1], step: [0.2],
+					crossings: [2, 4], crossingBytes: [1024, 2048],
+				},
 				{ physics: [0.3], bodies: [7] },
 			);
 			expect( summary ).toEqual( {
@@ -56,6 +59,7 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				renderP50: 1, renderP95: 1.5, draws: 15, triangles: 101,
 				logicP50: 0.5, logicP95: 0.5, csharpP50: 0.1, stepP50: 0.2,
 				physicsP50: 0.3, physicsP95: 0.3, bodies: 7,
+				crossings: 3, crossingKB: 1.5,
 			} );
 			expect( Summarize( {}, {}, {} ).fps ).toBe( 0 );
 			// with fresh frames (a new game state), fps is theirs; drawFps the

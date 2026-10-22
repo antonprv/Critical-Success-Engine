@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Cross } from "./Crossings.ts";
 import { DataTag, TagOf, type TagLike } from "./DataTag.ts";
 import { MessagePackReader, MessagePackWriter } from "./MessagePack.ts";
 import { Observable, Subscription } from "./Observable.ts";
@@ -146,6 +147,7 @@ export class DataStream {
 			this._batch.WriteRaw( this._out.Bytes );
 			this._out.Reset();
 			this._outCount = 0;
+			Cross( this._batch.Bytes.length );
 			this._link.Send( this._batch.Bytes.slice() );
 		}
 	}
@@ -273,6 +275,7 @@ export class DataStream {
 	}
 
 	private Receive( bytes: Uint8Array ): void {
+		Cross( bytes.length );
 		try {
 			const reader = new MessagePackReader( bytes );
 			const count = reader.ReadArrayHeader();

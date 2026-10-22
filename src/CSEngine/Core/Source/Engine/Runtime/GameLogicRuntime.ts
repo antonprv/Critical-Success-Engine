@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DataStream } from "@cse/datastream";
+import { Crossings, DataStream } from "@cse/datastream";
 import { PlayerLoop, TaskCompletionSource } from "@cse/task";
 import type { Contract, Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
@@ -653,7 +653,22 @@ export class GameLogicRuntime {
 
 		this.PostFrame( frameId );
 		this._input.EndFrame();
+		this.CountCrossings();
 	}
+
+	/**
+	 * What crossed the thread's boundaries since the last frame (C# calls
+	 * and hook runs, stream batches): samples for the perf stand.
+	 */
+	private CountCrossings(): void {
+		this.Perf.Add( "crossings", Crossings.Count - this._crossed[0]! );
+		this.Perf.Add( "crossingBytes", Crossings.Bytes - this._crossed[1]! );
+		this._crossed[0] = Crossings.Count;
+		this._crossed[1] = Crossings.Bytes;
+	}
+
+	/** The crossings' count and bytes at the last frame. */
+	private readonly _crossed = new Float64Array( 2 );
 
 	/**
 	 * The step time to draw at: a step and a half behind the newest step

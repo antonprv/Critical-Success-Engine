@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { MessagePackReader, MessagePackWriter } from "@cse/datastream";
+import { Cross, MessagePackReader, MessagePackWriter } from "@cse/datastream";
 import {
 	Contract, CSharpBindings, InjectWith, type Container,
 } from "@cse/di";
@@ -103,6 +103,7 @@ export class ScriptBridge {
 			} finally {
 				this._calling--;
 			}
+			Cross( writer.Bytes.length + response.length );
 			// [ok, value]; whatever follows it is not ours (a reused buffer)
 			const reader = new MessagePackReader( response );
 			reader.ReadArrayHeader();
@@ -139,13 +140,17 @@ export class ScriptBridge {
 	/** Runs a call from C# (a MessagePack request) and answers it. */
 	public Serve( request: Uint8Array ): Uint8Array {
 		this._serving++;
+		let answer: Uint8Array;
+
 		try {
-			return this.Answer( true, this.Run( request ) );
+			answer = this.Answer( true, this.Run( request ) );
 		} catch ( error ) {
-			return this.Answer( false, ( error as Error ).message );
+			answer = this.Answer( false, ( error as Error ).message );
 		} finally {
 			this._serving--;
 		}
+		Cross( request.length + answer.length );
+		return answer;
 	}
 
 	/** [ok, value] in this depth's writer (the caller copies it at once). */

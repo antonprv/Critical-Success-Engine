@@ -268,8 +268,8 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		"",
 		"fps counts frames that show a new game state; \"draw loop\" is how often the renderer drew (it may draw the same state again).",
 		"",
-		"| Scenario | fps | min..max | 1% low | 0.1% low | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | physics step p50, ms | draws | triangles | vs baseline | target |",
-		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+		"| Scenario | fps | min..max | 1% low | 0.1% low | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | crossings / KB a frame | physics step p50, ms | draws | triangles | vs baseline | target |",
+		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
 	];
 	for ( const { scenario, result, comparison, error } of rows ) {
 		if ( error ) {
@@ -277,7 +277,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 			continue;
 		}
 		const change = comparison.change === null ? "new" : `${ comparison.change > 0 ? "+" : "" }${ comparison.change } %${ comparison.regression ? " 🔴 regression" : "" }`;
-		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.physicsP50 } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ mark( result.fps >= TargetFps ) } ${ TargetFps } |` );
+		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ mark( result.fps >= TargetFps ) } ${ TargetFps } |` );
 	}
 	for ( const pending of Pending ) {
 		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );

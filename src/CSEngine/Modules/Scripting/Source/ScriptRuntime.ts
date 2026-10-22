@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DataStream } from "@cse/datastream";
+import { Cross, type DataStream } from "@cse/datastream";
 import { ScriptBridge } from "./Bridge.ts";
 import {
 	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
@@ -216,7 +216,11 @@ export class ScriptRuntime {
 	private Send(): void {
 		this._running = true;
 		try {
-			this.Apply( this._backend.Run( this._commands.Take() ) );
+			const commands = this._commands.Take();
+			const results = this._backend.Run( commands );
+
+			Cross( commands.length + results.length );
+			this.Apply( results );
 		} finally {
 			this._running = false;
 		}
