@@ -3,8 +3,9 @@
 
 /**
  * The SDF world on CSRender (three.js's renderer): the mesh tier and the
- * receiver.
+ * receiver, the grass.
  */
+export * from "./CsSdfGrassLayer";
 export * from "./CsSdfMeshLayer";
 export * from "./CsSdfProxies";
 export * from "./CsSdfRenderReceiver";

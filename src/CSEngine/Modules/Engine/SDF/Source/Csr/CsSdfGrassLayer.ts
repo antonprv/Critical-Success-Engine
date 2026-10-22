@@ -1,0 +1,328 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+/* eslint-disable @cse/max-len -- shader code: long expressions read best whole */
+import {
+	BufferAttribute,
+	BufferGeometry,
+	ClampToEdgeWrapping,
+	Color,
+	DataTexture,
+	DoubleSide,
+	InstancedBufferAttribute,
+	InstancedMesh,
+	LinearFilter,
+	MeshLambertNodeMaterial,
+	RGBAFormat,
+	SRGBColorSpace,
+	Sphere,
+	Vector3,
+	type Camera,
+	type Scene,
+} from "three/webgpu";
+import * as Tsl from "three/tsl";
+import { GrassField } from "../Splats/GrassField";
+import type { SdfGrassOptions } from "../Splats/GrassField";
+import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { Rgb } from "./CsSdfMeshLayer";
+import { AllEdits, type SdfNodes } from "./SdfTsl";
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- TSL: typed loosely */
+type N = any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const {
+	Fn, attribute, cameraViewMatrix, cos, cross, dot, faceDirection, float, length, max, min, mix, normalize, positionGeometry, sin,
+	smoothstep, texture, uniform, varying, vec2, vec3, vec4,
+} = Tsl as unknown as Record<string, N>;
+
+/** The flattening map is uploaded at most this many times a second. */
+const UploadHz = 60;
+
+/** Metres along a side of a tile of grass (one draw, culled and thinned alone). */
+const TileSize = 8;
+
+/** The least share of a tile's blades drawn, however far. */
+const LodFloor = 1 / 6;
+
+/**
+ * Splat grass (GrassField) on CSRender: one instance per blade, a blade a
+ * strip of three segments bent along an arc - by the flattening map (what
+ * the scene's meshes press, recovering over time) and the wind - cut away by
+ * dynamic edits that take the ground, lit by the scene's lights and in the
+ * sun's shadows. The roots fade into the ground's colour where the grass's
+ * mask has the ground's layer. The blades go in tiles of TileSize metres,
+ * each a draw of its own: one out of view isn't drawn, one far away draws
+ * only a share of its blades (in a random order: any first part of them is
+ * spread over the tile).
+ */
+export class CsSdfGrassLayer {
+	public readonly Field: GrassField;
+
+	/** The tiles drawn: instances of the blade. */
+	public readonly Tiles: InstancedMesh[] = [];
+
+	public readonly Material: MeshLambertNodeMaterial;
+
+	public readonly Texture: DataTexture;
+
+	private readonly _blade = BladeGeometry();
+
+	private readonly _time = uniform( 0 );
+
+	private _sinceUpload = Infinity;
+
+	public constructor(
+		private readonly _scene: Scene,
+		nodes: SdfNodes,
+		options: SdfGrassOptions,
+		private readonly _palette: readonly Rgb[],
+	) {
+		const field = new GrassField( options );
+		const n = field.Texels;
+
+		this.Field = field;
+		this.Texture = new DataTexture( new Uint8Array( n * n * 4 ), n, n, RGBAFormat );
+		this.Texture.wrapS = this.Texture.wrapT = ClampToEdgeWrapping;
+		this.Texture.magFilter = this.Texture.minFilter = LinearFilter;
+		field.Encode( this.Texture.image.data as Uint8Array );
+		this.Texture.needsUpdate = true;
+		this.Material = this.MakeMaterial( nodes );
+	}
+
+	/** Blades grown (drawn, in view and near enough, or not). */
+	public get Count(): number {
+		return this.Field.Count;
+	}
+
+	/** Blades the tiles draw now (after the LOD). */
+	public get Drawn(): number {
+		return this.Tiles.reduce( ( sum, tile ) => sum + tile.count, 0 );
+	}
+
+	/** Grows the grass over a volume (again when it changed). */
+	public Scatter( volume: SdfVolumeData ): void {
+		const field = this.Field;
+		const count = field.Scatter( volume );
+		const blades = field.Blades;
+		const [ x0, z0 ] = field.Bounds;
+		// the blades of each tile, in a random order (their phase is random)
+		const tiles = new Map<number, number[]>();
+
+		for ( let b = 0; b < count; b++ ) {
+			const at = b * GrassField.Stride;
+			const key = Math.floor( ( blades[at]! - x0 ) / TileSize ) + Math.floor( ( blades[at + 2]! - z0 ) / TileSize ) * 65536;
+			const list = tiles.get( key ) ?? [];
+
+			list.push( b );
+			tiles.set( key, list );
+		}
+		this.DropTiles();
+		for ( const list of tiles.values() ) {
+			list.sort( ( a, b ) => blades[a * GrassField.Stride + 5]! - blades[b * GrassField.Stride + 5]! );
+			this.AddTile( list );
+		}
+	}
+
+	/**
+	 * Before every frame: each tile's share of blades by its distance to the
+	 * camera, what the meshes press (spheres standing for them), the grass
+	 * standing up again, the map uploaded (at most UploadHz).
+	 */
+	public Update(
+		dt: number,
+		camera: Camera,
+		spheres: ( visit: ( x: number, y: number, z: number, radius: number ) => void ) => void,
+	): void {
+		const field = this.Field;
+
+		this._time.value += dt;
+		this.Thin( camera );
+		field.Recover( dt );
+		spheres( ( x, y, z, radius ) => field.Press( x, y, z, radius ) );
+		this._sinceUpload += dt;
+		if ( this._sinceUpload >= 1 / UploadHz ) {
+			this._sinceUpload = 0;
+			field.Encode( this.Texture.image.data as Uint8Array );
+			this.Texture.needsUpdate = true;
+		}
+	}
+
+	public Dispose(): void {
+		this.DropTiles();
+		this._blade.dispose();
+		this.Material.dispose();
+		this.Texture.dispose();
+	}
+
+	/** A tile of blades (their indices): a draw with its own bounds. */
+	private AddTile( list: readonly number[] ): void {
+		const field = this.Field;
+		const blades = field.Blades;
+		const count = list.length;
+		// root x, y, z, height; side x, z (the width across); root colour, phase
+		const roots = new Float32Array( count * 4 );
+		const sides = new Float32Array( count * 2 );
+		const colors = new Float32Array( count * 4 );
+		const color = new Color();
+		const min = new Vector3( Infinity, Infinity, Infinity );
+		const max = new Vector3( -Infinity, -Infinity, -Infinity );
+
+		list.forEach( ( b, i ) => {
+			const at = b * GrassField.Stride;
+			const yaw = blades[at + 3]!;
+			const scale = blades[at + 4]!;
+			const width = field.Width * scale;
+			// the root's colour: the ground's where the grass merges with it
+			const merges = blades[at + 9]! > 0.5;
+			const a = this._palette[blades[at + 6]! % this._palette.length]!;
+			const g = this._palette[blades[at + 7]! % this._palette.length]!;
+			const t = blades[at + 8]!;
+			const [ r0, g0, b0 ] = field.RootColor;
+
+			roots.set( [ blades[at]!, blades[at + 1]!, blades[at + 2]!, field.Height * scale ], i * 4 );
+			sides.set( [ Math.cos( yaw ) * width, -Math.sin( yaw ) * width ], i * 2 );
+			color.setRGB(
+				merges ? a.r + ( g.r - a.r ) * t : r0,
+				merges ? a.g + ( g.g - a.g ) * t : g0,
+				merges ? a.b + ( g.b - a.b ) * t : b0,
+				SRGBColorSpace,
+			);
+			colors.set( [ color.r, color.g, color.b, blades[at + 5]! ], i * 4 );
+			min.min( new Vector3( blades[at]!, blades[at + 1]!, blades[at + 2]! ) );
+			max.max( new Vector3( blades[at]!, blades[at + 1]!, blades[at + 2]! ) );
+		} );
+		// a geometry of its own: its instanced attributes are the tile's
+		const geometry = this._blade.clone();
+		// a blade bends and sways up to its height around its root
+		const reach = field.Height * 1.5;
+
+		geometry.setAttribute( "grassRoot", new InstancedBufferAttribute( roots, 4 ) );
+		geometry.setAttribute( "grassSide", new InstancedBufferAttribute( sides, 2 ) );
+		geometry.setAttribute( "grassColor", new InstancedBufferAttribute( colors, 4 ) );
+		geometry.boundingSphere = new Sphere().setFromPoints( [ min.subScalar( reach ), max.addScalar( reach ) ] );
+		const tile = new InstancedMesh( geometry, this.Material, count );
+
+		// its own bounds (the instances' matrices say nothing of where the blades are)
+		tile.boundingSphere = geometry.boundingSphere;
+
+		tile.receiveShadow = true;
+		// not a body: it presses nothing, occludes nothing
+		tile.userData["cseBody"] = false;
+		this._scene.add( tile );
+		this.Tiles.push( tile );
+	}
+
+	private DropTiles(): void {
+		for ( const tile of this.Tiles ) {
+			this._scene.remove( tile );
+			tile.geometry.dispose();
+			tile.dispose();
+		}
+		this.Tiles.length = 0;
+	}
+
+	/** Each tile's share of blades by its distance to the camera. */
+	private Thin( camera: Camera ): void {
+		const near = this.Field.LodDistance;
+
+		for ( const tile of this.Tiles ) {
+			const d = camera.position.distanceTo( tile.geometry.boundingSphere!.center );
+			const share = d <= near ? 1 : Math.max( LodFloor, ( near / d ) ** 2 );
+
+			tile.count = Math.ceil( ( tile.geometry.getAttribute( "grassRoot" ) as BufferAttribute ).count * share );
+		}
+	}
+
+	/**
+	 * The blades' material: the bend (the flattening map's push and the wind,
+	 * an arc), cut where a dynamic edit took the ground; the colour from the
+	 * root's to the tip's, the foot shaded by the blades around.
+	 */
+	private MakeMaterial( nodes: SdfNodes ): MeshLambertNodeMaterial {
+		const field = this.Field;
+		const material = new MeshLambertNodeMaterial( { side: DoubleSide } );
+		const rootAttribute = attribute( "grassRoot", "vec4" );
+		// (in variables: swizzles of swizzles of an attribute trip up the
+		// WGSL compiler of Chromium, Tint)
+		const root = rootAttribute.xyz.toVar( "cseRoot" );
+		const height = rootAttribute.w.toVar( "cseHeight" );
+		const sideXZ = attribute( "grassSide", "vec2" );
+		const side = vec3( sideXZ.x, 0, sideXZ.y ).toVar( "cseSide" );
+		const tint = attribute( "grassColor", "vec4" );
+		const [ x0, z0, x1, z1 ] = field.Bounds;
+		const area = vec4( x0, z0, 1 / ( x1 - x0 ), 1 / ( z1 - z0 ) );
+		const wind = vec2( 0.8 * field.Wind, 0.6 * field.Wind );
+		const h = positionGeometry.y;
+		const bend = Fn( () => {
+			const pressed = texture( this.Texture, root.xz.sub( area.xy ).mul( area.zw ) ).toVar();
+			const push = pressed.rg.mul( 2 ).sub( 1 )
+				.mul( pressed.b );
+			const phase = tint.w.mul( 6.2831853 );
+			// pressed grass doesn't sway
+			const sway = wind.mul( float( 0.6 ).add( sin( this._time.mul( 1.7 ).add( phase )
+				.add( dot( root.xz, vec2( 0.31, 0.23 ) ) ) ).mul( 0.4 ) ) ).mul( float( 1 ).sub( pressed.b ) );
+			const lean = push.mul( 1.45 ).add( sway );
+			const angle = min( length( lean ), 1.5 );
+			const dir = angle.greaterThan( 1e-4 ).select( lean.div( max( length( lean ), 1e-6 ) ), vec2( 0, 1 ) );
+			// a dynamic edit that took the ground away takes the blade too
+			const keep = nodes.DynamicDistance( root, 0, AllEdits ).greaterThan( nodes.CarveThreshold )
+				.select( 0, 1 );
+
+			return vec4( dir, angle, keep );
+		} )().toVar( "cseBlade" );
+		const dir = bend.xy.toVar( "cseDirection" );
+		const angle = bend.z;
+		const a = angle.mul( h );
+		const bent = angle.greaterThan( 1e-3 );
+		const safe = max( angle, 1e-3 );
+		// a blade bent evenly: an arc
+		const lateral = bent.select( float( 1 ).sub( cos( a ) )
+			.div( safe ), 0 );
+		const up = bent.select( sin( a ).div( safe ), h );
+		const offset = side.mul( positionGeometry.x ).add( vec3( dir.x, 0, dir.y ).mul( lateral )
+			.add( vec3( 0, up, 0 ) )
+			.mul( height ) )
+			.mul( bend.w );
+		const tangent = vec3( dir.x.mul( sin( a ) ), cos( a ), dir.y.mul( sin( a ) ) );
+		const normal = varying( normalize( cross( normalize( side ), tangent ) ) );
+
+		// (the instances' matrices are the identity: the blade is built in the world)
+		material.positionNode = root.add( offset );
+		// both sides lit: the back one's normal turned to the eye
+		material.normalNode = normalize( cameraViewMatrix.mul( vec4( normal, 0 ) ).xyz ).mul( faceDirection );
+		material.colorNode = mix( tint.xyz, vec3( ...new Color().setRGB( ...field.Color, SRGBColorSpace )
+			.toArray() ), smoothstep( 0, 0.8, h ) )
+			// the blades around shade a blade's foot
+			.mul( mix( 0.45, 1, h ) );
+		return material;
+	}
+}
+
+/**
+ * One blade: a strip of three segments narrowing to a tip, x across (-0.5
+ * .. 0.5), y up (0 .. 1).
+ */
+function BladeGeometry(): BufferGeometry {
+	const positions: number[] = [];
+	const indices: number[] = [];
+
+	for ( let s = 0; s < 3; s++ ) {
+		const h = s / 3;
+		const half = 0.5 * ( 1 - h * 0.8 );
+
+		positions.push( -half, h, 0, half, h, 0 );
+	}
+	positions.push( 0, 1, 0 );
+	for ( let s = 0; s < 2; s++ ) {
+		const a = s * 2;
+
+		indices.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 );
+	}
+	indices.push( 4, 5, 6 );
+	const geometry = new BufferGeometry();
+
+	geometry.setAttribute( "position", new BufferAttribute( new Float32Array( positions ), 3 ) );
+	geometry.setIndex( indices );
+	return geometry;
+}

@@ -6,6 +6,8 @@ import * as Tsl from "three/tsl";
 import type { CsScene, CsShading } from "@cse/render";
 import type { SdfToRender } from "../Engine/SdfProtocol";
 import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
+import type { SdfGrassOptions } from "../Splats/GrassField";
+import { CsSdfGrassLayer } from "./CsSdfGrassLayer";
 import {
 	CsDefaultPalette,
 	CsSdfMeshLayer,
@@ -46,6 +48,9 @@ interface World {
 	Nodes: SdfNodes;
 	Proxies: CsSdfProxies;
 	Occlusion: CsShading | null;
+	/** The grass the scene asks for (null: none), grown with its volume. */
+	GrassOptions: SdfGrassOptions | null;
+	Grass: CsSdfGrassLayer | null;
 	Before: () => void;
 }
 
@@ -55,7 +60,8 @@ interface World {
  * mesh of the scene, where the scene asks for them); the volume it samples,
  * whole, into the shaders' 3D textures; the game's dynamic edits, drawn by
  * ray-marched hulls over the chunks cut there; and the world's occlusion on
- * every entity's material. A scene's "begin" drops the old scene's world;
+ * every entity's material; its splat grass, pressed by the scene's meshes.
+ * A scene's "begin" drops the old scene's world;
  * chunks of an older scene still on their way are ignored.
  */
 export class CsSdfRenderReceiver {
@@ -94,11 +100,19 @@ export class CsSdfRenderReceiver {
 		return this._world?.Proxies ?? null;
 	}
 
+	/** The current scene's grass (null: none, or no volume yet). */
+	public get Grass(): CsSdfGrassLayer | null {
+		return this._world?.Grass ?? null;
+	}
+
 	/** Takes a message; true if something to draw changed. */
 	public Handle( message: SdfToRender ): boolean {
 		if ( message.Type === "begin" ) {
 			this._epoch = message.Epoch;
 			this.Reset( message.Settings?.Shadows ?? null );
+			if ( this._world ) {
+				this._world.GrassOptions = message.Settings?.Grass ?? null;
+			}
 			return true;
 		}
 		if ( message.Epoch !== this._epoch ) {
@@ -144,6 +158,7 @@ export class CsSdfRenderReceiver {
 			if ( old.Occlusion ) {
 				this._scene.RemoveShading( old.Occlusion );
 			}
+			old.Grass?.Dispose();
 			old.Proxies.Dispose();
 			old.Nodes.Dispose();
 		}
@@ -174,16 +189,27 @@ export class CsSdfRenderReceiver {
 			{ ...this._options, Nodes: nodes },
 		);
 		const proxies = new CsSdfProxies( this._scene.Scene, nodes, lighting );
+		let last = performance.now();
 		const world: World = {
 			Nodes: nodes,
 			Proxies: proxies,
 			Occlusion: this._options.Occlusion ?? true
 				? Occlusion( nodes )
 				: null,
+			GrassOptions: null,
+			Grass: null,
 			Before: () => {
+				const now = performance.now();
+
 				lighting.From( this._scene.Lights );
 				proxies.Update();
 				this._layer.AssignCuts();
+				world.Grass?.Update(
+					( now - last ) / 1000,
+					this._scene.Camera,
+					( visit ) => this._scene.ForEachSphere( visit ),
+				);
+				last = now;
 			},
 		};
 
@@ -212,7 +238,20 @@ export class CsSdfRenderReceiver {
 		} else {
 			this._volume = { ...part, Data: part.Data.slice(), First: 0 };
 		}
-		this._world?.Nodes.SetVolume( part );
+		const world = this._world;
+
+		if ( world ) {
+			world.Nodes.SetVolume( part );
+			if ( world.GrassOptions ) {
+				world.Grass ??= new CsSdfGrassLayer(
+					this._scene.Scene,
+					world.Nodes,
+					world.GrassOptions,
+					this._options.Palette ?? CsDefaultPalette,
+				);
+				world.Grass.Scatter( this._volume! );
+			}
+		}
 		return true;
 	}
 }

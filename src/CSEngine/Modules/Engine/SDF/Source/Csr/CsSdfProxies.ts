@@ -108,9 +108,20 @@ function March( nodes: SdfNodes, sphere: N, mask: N, stepScale: N, relaxation: N
 		const disc = b.mul( b ).sub( dot( oc, oc ).sub( sphere.w.mul( sphere.w ) ) );
 		const result = vec3( 0, 0, 0 ).toVar();
 
-		If( disc.greaterThanEqual( 0 ), () => {
-			const t = max( b.negate().sub( sqrt( disc ) ), 0 ).toVar();
-			const far = b.negate().add( sqrt( disc ) );
+		// the ray within the volume's box (slabs) as well as the hull's sphere:
+		// outside it the field is only the distance to the box
+		const inverse = vec3( 1 ).div( rd );
+		const t0 = nodes.BoundsMin.sub( ro ).mul( inverse );
+		const t1 = nodes.BoundsMin.add( nodes.BoundsSize ).sub( ro )
+			.mul( inverse );
+		const low = min( t0, t1 );
+		const high = max( t0, t1 );
+		const enter = max( max( low.x, low.y ), low.z );
+		const exit = min( min( high.x, high.y ), high.z );
+
+		If( disc.greaterThanEqual( 0 ).and( exit.greaterThan( max( enter, 0 ) ) ), () => {
+			const t = max( max( b.negate().sub( sqrt( disc ) ), enter ), 0 ).toVar();
+			const far = min( b.negate().add( sqrt( disc ) ), exit );
 			const near = h.mul( 0.05 );
 			const omega = float( relaxation ).toVar();
 			const previous = float( 0 ).toVar();

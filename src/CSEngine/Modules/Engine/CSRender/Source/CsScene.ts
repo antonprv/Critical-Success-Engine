@@ -216,6 +216,52 @@ export class CsScene {
 		return this._entities.size;
 	}
 
+	/**
+	 * Every shown mesh of the scene as a sphere standing for it (its box's
+	 * centre, the mean of its half sizes: a ball's own, a cube's inscribed),
+	 * instances one by one - what presses the SDF world's grass. Not what is
+	 * marked `userData.cseBody === false` (the SDF world's own meshes).
+	 */
+	public ForEachSphere(
+		visit: ( x: number, y: number, z: number, radius: number ) => void,
+	): void {
+		const centre = new Vector3();
+		const size = new Vector3();
+		const matrix = new Matrix4();
+		const at = new Vector3();
+
+		this.Scene.traverseVisible( ( object ) => {
+			const mesh = object as Mesh;
+
+			if ( !mesh.isMesh || mesh.userData["cseBody"] === false ) {
+				return;
+			}
+			if ( !mesh.geometry.boundingBox ) {
+				mesh.geometry.computeBoundingBox();
+			}
+			mesh.geometry.boundingBox!.getCenter( centre );
+			mesh.geometry.boundingBox!.getSize( size );
+			const radius = ( size.x + size.y + size.z ) / 6;
+			const instances = mesh as unknown as InstancedMesh;
+			const count = instances.isInstancedMesh ? instances.count : 1;
+
+			for ( let i = 0; i < count; i++ ) {
+				if ( instances.isInstancedMesh ) {
+					instances.getMatrixAt( i, matrix )
+						.premultiply( mesh.matrixWorld );
+				} else {
+					matrix.copy( mesh.matrixWorld );
+				}
+				const scale = matrix.getMaxScaleOnAxis();
+
+				if ( scale > 0 ) {
+					at.copy( centre ).applyMatrix4( matrix );
+					visit( at.x, at.y, at.z, radius * scale );
+				}
+			}
+		} );
+	}
+
 	/** A shading for every entity's material, the ones there and to come. */
 	public AddShading( shading: CsShading ): void {
 		this._shadings.push( shading );

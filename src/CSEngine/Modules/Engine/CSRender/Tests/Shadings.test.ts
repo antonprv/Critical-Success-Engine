@@ -3,8 +3,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, Group, Mesh, MeshLambertNodeMaterial, PointLight, type Material } from "three/webgpu";
-import { CsScene, type CsShading } from "../Source/Index";
+import { BoxGeometry, DataTexture, FloatType, Group, RGBAFormat, Mesh, MeshLambertNodeMaterial, PointLight, type Material } from "three/webgpu";
+import { texture } from "three/tsl";
+import { CsScene, GenerateWgsl, type CsShading } from "../Source/Index";
 
 /** A shading that marks what it shades (and counts how often). */
 function Marking() {
@@ -63,5 +64,42 @@ describe( "shadings of the scene's materials", () => {
 		scene.Lights.Add( 1, { Kind: "Point", Position: [ 0, 0, 0 ] } );
 		scene.Lights.Add( 2, { Kind: "Directional", Direction: [ 0, -1, 0 ] } );
 		expect( scene.Lights.Points.map( ( light ) => light instanceof PointLight ) ).toEqual( [ true ] );
+	} );
+} );
+
+describe( "the scene's meshes as spheres", () => {
+	it( "each shown mesh, instances one by one, scaled; not the world's own, not hidden ones", () => {
+		const scene = new CsScene();
+		const spheres: number[][] = [];
+
+		scene.Spawn( 1, { Kind: "Sphere", Diameter: 1 }, [ 1, 2, 3, 0, 0, 0, 1 ] );
+		scene.Spawn( 2, { Kind: "Box", Size: [ 2, 2, 2 ] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.SpawnInstances( 3, { Kind: "Sphere", Diameter: 2 }, [ [ 5, 0, 0, 0, 0, 0, 1 ], [ 6, 0, 0, 0, 0, 0, 1 ] ] );
+		scene.SetVisible( 2, false );
+		// the world's own (not a body), and one scaled to nothing
+		const own = new Mesh( new BoxGeometry(), new MeshLambertNodeMaterial() );
+		const flat = new Mesh( new BoxGeometry(), new MeshLambertNodeMaterial() );
+
+		own.userData["cseBody"] = false;
+		flat.scale.setScalar( 0 );
+		scene.Scene.add( own, flat );
+		scene.Scene.updateMatrixWorld( true );
+		scene.ForEachSphere( () => undefined );
+		scene.ForEachSphere( ( ...sphere ) => spheres.push( sphere ) );
+		expect( spheres.map( ( s ) => s.map( ( v ) => Math.round( v * 10 ) / 10 ) ) ).toEqual( [ [ 1, 2, 3, 0.5 ], [ 5, 0, 0, 1 ], [ 6, 0, 0, 1 ] ] );
+	} );
+} );
+
+describe( "the shaders made without a GPU", () => {
+	it( "a lit material's WGSL with a float texture: a renderer never started has none of the optional features", () => {
+		const scene = new CsScene();
+		const material = new MeshLambertNodeMaterial();
+
+		// a float texture: whether the device filters it, three.js asks
+		material.colorNode = texture( new DataTexture( new Float32Array( 4 ), 1, 1, RGBAFormat, FloatType ) );
+		const mesh = new Mesh( new BoxGeometry(), material );
+
+		scene.Scene.add( mesh );
+		expect( GenerateWgsl( mesh, scene.Scene, scene.Camera ).Fragment ).toMatch( /textureSample|textureLoad/ );
 	} );
 } );

@@ -68,6 +68,9 @@ function OfflineRenderer( webgl: boolean ): WebGPURenderer {
 		} );
 		( renderer as unknown as { _bindings?: unknown; } )._bindings =
 			undefined;
+		// no device to ask: none of the optional features (as the least GPU)
+		( renderer as unknown as { hasFeature: () => boolean; } ).hasFeature =
+			() => false;
 		Offline.set( webgl, renderer );
 	}
 	return renderer;
