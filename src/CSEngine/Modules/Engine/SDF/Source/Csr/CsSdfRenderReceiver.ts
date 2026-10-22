@@ -14,7 +14,7 @@ import {
 	type CsSdfMeshLayerOptions,
 } from "./CsSdfMeshLayer";
 import { CsSdfProxies, SdfLighting } from "./CsSdfProxies";
-import { SdfNodes } from "./SdfTsl";
+import { MaxOccluders, SdfNodes } from "./SdfTsl";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- TSL: typed loosely */
 type N = any;
@@ -36,9 +36,15 @@ export interface CsSdfReceiverOptions extends Omit<
 	/** Texels along a side of the sun's shadow maps. Default 1024. */
 	ShadowMapSize?: number;
 	/**
-	 * The SDF world darkens the meshes near it (its occlusion). Default true.
+	 * The SDF world darkens the meshes near it (its occlusion), and the
+	 * meshes nearest the camera darken the world. Default true.
 	 */
 	Occlusion?: boolean;
+	/**
+	 * Meshes larger than this (a sphere's radius) don't darken the world.
+	 * Default 2.
+	 */
+	MaxOccluderRadius?: number;
 }
 
 /**
@@ -73,6 +79,10 @@ export class CsSdfRenderReceiver {
 	private _world: World | null = null;
 
 	private _epoch = 0;
+
+	private readonly _spheres = new Float32Array( MaxOccluders * 4 );
+
+	private readonly _distances = new Float64Array( MaxOccluders );
 
 	public constructor(
 		private readonly _scene: CsScene,
@@ -202,6 +212,9 @@ export class CsSdfRenderReceiver {
 				const now = performance.now();
 
 				lighting.From( this._scene.Lights );
+				if ( world.Occlusion ) {
+					this.CollectOccluders( nodes );
+				}
 				proxies.Update();
 				this._layer.AssignCuts();
 				world.Grass?.Update(
@@ -218,6 +231,41 @@ export class CsSdfRenderReceiver {
 			this._scene.AddShading( world.Occlusion );
 		}
 		this._world = world;
+	}
+
+	/**
+	 * The MaxOccluders spheres nearest the camera among the scene's meshes
+	 * (instances one by one), of a radius up to MaxOccluderRadius.
+	 */
+	private CollectOccluders( nodes: SdfNodes ): void {
+		const eye = this._scene.Camera.position;
+		const largest = this._options.MaxOccluderRadius ?? 2;
+		const spheres = this._spheres;
+		const distances = this._distances;
+		let count = 0;
+
+		this._scene.ForEachSphere( ( x, y, z, radius ) => {
+			if ( radius > largest ) {
+				return;
+			}
+			const distance = Math.hypot( x - eye.x, y - eye.y, z - eye.z );
+
+			if ( count === MaxOccluders && distance >= distances[count - 1]! ) {
+				return;
+			}
+			// insertion: the farthest falls off the end when full
+			let at = Math.min( count, MaxOccluders - 1 );
+
+			while ( at > 0 && distances[at - 1]! > distance ) {
+				distances[at] = distances[at - 1]!;
+				spheres.copyWithin( at * 4, ( at - 1 ) * 4, at * 4 );
+				at--;
+			}
+			distances[at] = distance;
+			spheres.set( [ x, y, z, radius ], at * 4 );
+			count = Math.min( count + 1, MaxOccluders );
+		} );
+		nodes.SetOccluders( spheres, count );
 	}
 
 	/** A volume, or the slices of it that changed, into the whole one. */

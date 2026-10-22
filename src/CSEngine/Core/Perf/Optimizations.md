@@ -37,6 +37,16 @@ frame - the whole instance buffer, 640 KB (entities-10k); interop and ui-heavy d
 the render worker's faster loop. Next step: 8.15 (batching and the frame's submission: only the changed ranges of the
 instance buffer, render bundles on WebGPU).
 
+The SDF world on CSRender against Babylon (8.13a, this laptop, one run of 3 s each, noisy): sdf 674 (Babylon 360),
+sdf-dynamic 1 076 (684), sdf-push 1 811 (780), sdf-breach 1 040 (630), sdf-worm 1 110 (891), sdf-lod 790 (644),
+sdf-fractal 1 811 (193; meshed, the tier-B formula comes in 8.13b), sdf-splats 738 (472); 🔴 sdf-dynamic-16 593 (534),
+🔴 sdf-grass 323-328 (230), 🔴 sdf-digging 309 (Babylon stopped answering in that run). The occluder spheres (the
+meshes darkening the world: a loop of sixteen in the chunks' fragments) cost 10-15 % (sdf 774 -> 662-687 over three
+runs). The bottleneck of the red ones: sdf-grass - the CPU's flattening map (200 balls pressed, the map encoded and
+uploaded at 60 Hz: 3.6 ms of the render worker's frame); sdf-digging - remeshing ten pits a second and the volume sent
+again whole; sdf-dynamic-16 - sixteen hulls marching their pixels at full resolution. Next step: 8.13b (the
+checkerboard and the cone march for the hulls), 8.15 (the flattening on the GPU, the volume's changed slices only).
+
 What is left, measured and understood:
 
 - **The physics step** (~980 awake balls in contact, 8 solver iterations): 4.7 ms on a performance core, 8.1 ms on an

@@ -63,6 +63,9 @@ const {
 /** Every dynamic edit, a bit each. */
 export const AllEdits = 0xFFFF;
 
+/** Spheres standing for meshes that darken the world (as the Babylon renderer). */
+export const MaxOccluders = 16;
+
 /** Floats of a packed dynamic edit: five vec4s (SdfDynamicEdits). */
 const EditVec4s = 5;
 
@@ -226,6 +229,11 @@ export class SdfNodes {
 	/** How dark the world makes the meshes near it, and the first probe's step. */
 	public readonly Ao = uniform( new Vector2( 1, 0.25 ) );
 
+	/** The spheres standing for the meshes nearest the camera (centre, radius each). */
+	public readonly Occluders = uniformArray( Array.from( { length: MaxOccluders }, () => new Vector4() ), "vec4" );
+
+	public readonly OccluderCount = uniform( 0 );
+
 	/** How far the dynamic edits must move a chunk's surface for it to be cut. */
 	public readonly CarveThreshold = uniform( 0.02 );
 
@@ -378,6 +386,34 @@ export class SdfNodes {
 	public readonly World = Fn( ( [ p, mask ]: N[] ) => this.DynamicDistance( p, this.Volume( p ), mask ) );
 
 	/**
+	 * How much of the sky the occluder spheres leave a point with normal n:
+	 * each blocks the cosine-weighted share of the sky it covers, (r / l)^2
+	 * cos - never all of it (inside the sphere stands a mesh, not a ball);
+	 * four radii away a sphere is skipped.
+	 */
+	public readonly OccluderLight = Fn( ( [ p, n ]: N[] ) => {
+		const visible = float( 1 ).toVar();
+
+		Loop( MaxOccluders, ( { i }: { i: N; } ) => {
+			If( float( i ).greaterThanEqual( this.OccluderCount ), () => {
+				Break();
+			} );
+			const sphere = this.Occluders.element( i );
+			const to = sphere.xyz.sub( p ).toVar();
+			const l2 = max( dot( to, to ), 1e-6 );
+			const r2 = sphere.w.mul( sphere.w );
+
+			If( l2.lessThan( r2.mul( 16 ) ), () => {
+				const cosine = dot( n, to ).div( sqrt( l2 ) );
+
+				visible.mulAssign( float( 1 ).sub( min( max( cosine, 0 ).mul( r2 )
+					.div( l2 ), 0.8 ) ) );
+			} );
+		} );
+		return visible;
+	} );
+
+	/**
 	 * How much light the world leaves a point with normal n: two probes along
 	 * the normal, one and three steps out (contact, then a wall around).
 	 */
@@ -440,6 +476,16 @@ export class SdfNodes {
 	}
 
 	/** The dynamic edits the renderer got (SdfDynamicEdits.Packed), into the uniforms. */
+	/** The occluder spheres: x, y, z, radius each, `count` of them. */
+	public SetOccluders( spheres: Float32Array, count: number ): void {
+		const array = this.Occluders.array as Vector4[];
+
+		for ( let i = 0; i < count; i++ ) {
+			array[i]!.fromArray( spheres, i * 4 );
+		}
+		this.OccluderCount.value = count;
+	}
+
 	public SetDynamic( packed: Float32Array ): void {
 		this.Dynamic.Load( packed );
 		const data = this.Dynamic.Data;

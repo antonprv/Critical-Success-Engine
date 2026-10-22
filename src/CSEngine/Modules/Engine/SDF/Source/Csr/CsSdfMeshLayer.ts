@@ -8,7 +8,7 @@ import {
 	MeshLambertNodeMaterial,
 	type Scene,
 } from "three/webgpu";
-import { positionWorld } from "three/tsl";
+import { materialColor, normalWorld, positionWorld } from "three/tsl";
 import { IsCarving, IsGlobal } from "../Edits/SdfEdit";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import type {
@@ -94,6 +94,13 @@ export class CsSdfMeshLayer {
 			this.CutMaterial = new MeshLambertNodeMaterial(
 				{ vertexColors: true },
 			);
+			// the meshes near darken the world (spheres standing for them)
+			const occluded = materialColor.mul(
+				nodes.OccluderLight( positionWorld, normalWorld ),
+			);
+
+			this.Material.colorNode = occluded;
+			this.CutMaterial.colorNode = occluded;
 			// (the shadow maps take the same mask: the light falls in)
 			this.CutMaterial.maskNode = nodes.DynamicDistance(
 				positionWorld,
@@ -223,6 +230,8 @@ export class CsSdfMeshLayer {
 		const mesh = new Mesh( geometry, this.Material );
 
 		mesh.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+		// the world, not a body: presses no grass, occludes nothing
+		mesh.userData["cseBody"] = false;
 		mesh.receiveShadow = true;
 		this._scene.add( mesh );
 		return mesh;

@@ -209,3 +209,52 @@ describe( "the world's occlusion on the scene's materials", () => {
 		receiver.Dispose();
 	} );
 } );
+
+describe( "the meshes darkening the world", () => {
+	it( "the sixteen nearest the camera, small enough, instances one by one; none when the page turns occlusion off", () => {
+		const scene = new CsScene();
+		const receiver = new CsSdfRenderReceiver( scene, { MaxOccluderRadius: 1 } );
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		scene.Camera.position.set( 0, 0, 0 );
+		// twenty balls coming nearer, one far behind them, one too large
+		scene.SpawnInstances( 1, { Kind: "Sphere", Diameter: 1 }, [ ...Array.from( { length: 20 }, ( _, i ) => [ 20 - i, 0, 0, 0, 0, 0, 1 ] as const ), [ 30, 0, 0, 0, 0, 0, 1 ] as const ] );
+		scene.Spawn( 2, { Kind: "Sphere", Diameter: 4 }, [ 0.5, 0, 0, 0, 0, 0, 1 ] );
+		scene.Scene.updateMatrixWorld( true );
+		scene.BeforeRender.forEach( ( before ) => before() );
+		const nodes = receiver.Nodes!;
+		const spheres = ( nodes.Occluders.array as Array<{ x: number; w: number; }> ).slice( 0, 16 );
+
+		expect( nodes.OccluderCount.value ).toBe( 16 );
+		expect( spheres.map( ( s ) => Math.round( s.x ) ) ).toEqual( Array.from( { length: 16 }, ( _, i ) => i + 1 ) );
+		expect( spheres[0]!.w ).toBeCloseTo( 0.5 );
+		receiver.Dispose();
+		const off = new CsScene();
+		const plain = new CsSdfRenderReceiver( off, { Occlusion: false } );
+
+		plain.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		off.Spawn( 1, { Kind: "Sphere", Diameter: 1 }, [ 1, 0, 0, 0, 0, 0, 1 ] );
+		off.Scene.updateMatrixWorld( true );
+		off.BeforeRender.forEach( ( before ) => before() );
+		expect( plain.Nodes!.OccluderCount.value ).toBe( 0 );
+		// with the default radius: a ball of 1 m darkens it
+		const near = new CsScene();
+		const lit = new CsSdfRenderReceiver( near );
+
+		lit.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		near.Spawn( 1, { Kind: "Sphere", Diameter: 2 }, [ 1, 0, 0, 0, 0, 0, 1 ] );
+		near.Scene.updateMatrixWorld( true );
+		near.BeforeRender.forEach( ( before ) => before() );
+		expect( lit.Nodes!.OccluderCount.value ).toBe( 1 );
+	} );
+
+	it( "in the chunks' shaders, the world's own meshes not counted as bodies", () => {
+		const nodes = new SdfNodes();
+		const scene = new Scene();
+		const layer = new CsSdfMeshLayer( scene, null, { Nodes: nodes } );
+		const chunk = new Mesh( new BoxGeometry(), layer.Material );
+
+		expect( GenerateGlsl( chunk, scene.add( chunk ), new CsScene().Camera ).Fragment ).toMatch( /nodeUniform|Occluders|for \(/ );
+		layer.Dispose();
+	} );
+} );

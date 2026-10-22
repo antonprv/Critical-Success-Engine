@@ -282,6 +282,7 @@ export class CsSdfProxies {
 		geometry.setAttribute( "proxyMask", this._masks );
 		this.Material = ProxyMaterial( _nodes, lighting, _nodes.CarveThreshold );
 		this.Mesh = new InstancedMesh( geometry, this.Material, _capacity );
+		this.Mesh.userData["cseBody"] = false;
 		// its instances are anywhere: never culled as a whole
 		this.Mesh.frustumCulled = false;
 		this.Mesh.count = 0;

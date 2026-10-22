@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, DataTexture, FloatType, Group, RGBAFormat, Mesh, MeshLambertNodeMaterial, PointLight, type Material } from "three/webgpu";
+import { BoxGeometry, DataTexture, FloatType, Group, InstancedMesh, Matrix4, RGBAFormat, Mesh, MeshLambertNodeMaterial, PointLight, type Material } from "three/webgpu";
 import { texture } from "three/tsl";
 import { CsScene, GenerateWgsl, type CsShading } from "../Source/Index";
 
@@ -82,11 +82,17 @@ describe( "the scene's meshes as spheres", () => {
 
 		own.userData["cseBody"] = false;
 		flat.scale.setScalar( 0 );
-		scene.Scene.add( own, flat );
+		// a pool moved: its instances through its matrix; one scaled to nothing
+		const moved = new InstancedMesh( new BoxGeometry(), new MeshLambertNodeMaterial(), 1 );
+		const empty = new InstancedMesh( new BoxGeometry(), new MeshLambertNodeMaterial(), 1 );
+
+		moved.position.set( 0, 10, 0 );
+		empty.setMatrixAt( 0, new Matrix4().makeScale( 0, 0, 0 ) );
+		scene.Scene.add( own, flat, moved, empty );
 		scene.Scene.updateMatrixWorld( true );
 		scene.ForEachSphere( () => undefined );
 		scene.ForEachSphere( ( ...sphere ) => spheres.push( sphere ) );
-		expect( spheres.map( ( s ) => s.map( ( v ) => Math.round( v * 10 ) / 10 ) ) ).toEqual( [ [ 1, 2, 3, 0.5 ], [ 5, 0, 0, 1 ], [ 6, 0, 0, 1 ] ] );
+		expect( spheres.map( ( s ) => s.map( ( v ) => Math.round( v * 10 ) / 10 ) ) ).toEqual( [ [ 1, 2, 3, 0.5 ], [ 5, 0, 0, 1 ], [ 6, 0, 0, 1 ], [ 0, 10, 0, 0.5 ] ] );
 	} );
 } );
 

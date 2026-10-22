@@ -39,6 +39,10 @@ import type { CsModel } from "./CsModels";
 type Tuple3 = [number, number, number];
 
 /** A shape of the engine's primitives (sizes as the physics has them). */
+
+/** No transform (never changed). */
+const Identity = new Matrix4();
+
 export type CsShape =
 	| { Kind: "Box"; Size: Tuple3; }
 	| { Kind: "Sphere"; Diameter: number; }
@@ -243,6 +247,33 @@ export class CsScene {
 			mesh.geometry.boundingBox!.getSize( size );
 			const radius = ( size.x + size.y + size.z ) / 6;
 			const instances = mesh as unknown as InstancedMesh;
+
+			if ( instances.isInstancedMesh
+				&& mesh.matrixWorld.equals( Identity ) ) {
+				// a pool where the world is: the instances' matrices as they
+				// are (scale: the first column's length, the centre unrotated -
+				// a sphere's is its origin)
+				const data = instances.instanceMatrix.array;
+
+				for ( let i = 0; i < instances.count; i++ ) {
+					const e = i * 16;
+					const scale = Math.hypot(
+						data[e]!,
+						data[e + 1]!,
+						data[e + 2]!,
+					);
+
+					if ( scale > 0 ) {
+						visit(
+							data[e + 12]! + centre.x * scale,
+							data[e + 13]! + centre.y * scale,
+							data[e + 14]! + centre.z * scale,
+							radius * scale,
+						);
+					}
+				}
+				return;
+			}
 			const count = instances.isInstancedMesh ? instances.count : 1;
 
 			for ( let i = 0; i < count; i++ ) {
