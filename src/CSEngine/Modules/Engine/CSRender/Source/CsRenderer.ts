@@ -3,6 +3,7 @@
 
 import {
 	HalfFloatType,
+	Lighting,
 	PMREMGenerator,
 	RenderPipeline,
 	UnsignedByteType,
@@ -15,6 +16,7 @@ import {
 	type Texture,
 } from "three/webgpu";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { ClusteredLighting } from "three/addons/lighting/ClusteredLighting.js";
 import { fxaa } from "three/addons/tsl/display/FXAANode.js";
 import { pass, renderOutput } from "three/tsl";
 import {
@@ -23,6 +25,7 @@ import {
 	type CsBackend,
 	type GpuLike,
 } from "./Backend";
+import { MaxForwardLights } from "./CsLights";
 import type { CsEnvironment, CsPassDraw, CsScene } from "./CsScene";
 import { CpuMorph } from "./WebGL1/CpuMorph";
 import { WebGL2On1, type Gl2On1Options } from "./WebGL1/Gl2On1";
@@ -75,8 +78,23 @@ export interface PipelineLike {
 	dispose(): void;
 }
 
+/**
+ * How lights are drawn: Forward (every material loops over the lights drawn,
+ * the MaxForwardLights most significant), Forward+ (clustered shading: the
+ * view's clusters each list the point and spot lights reaching them, every
+ * light drawn; WebGPU and WebGL2), or Auto: Forward+ once more than
+ * MaxForwardLights are shown, Forward again at half as many (not back and
+ * forth at the edge: each switch builds the materials again). No deferred.
+ */
+export type CsLighting = "Forward" | "ForwardPlus" | "Auto";
+
+/** Point and spot lights Forward+ draws at most (its buffers' size). */
+export const MaxClusteredLights = 1024;
+
 export interface CsRendererOptions {
 	Backend?: BackendChoice;
+	/** How lights are drawn (CsLighting). Default "Auto". */
+	Lighting?: CsLighting;
 	/** Multisampled edges (the canvas's MSAA). */
 	Antialias?: boolean;
 	/** Edges smoothed by FXAA: one pass over the finished frame. */
@@ -198,8 +216,65 @@ export class CsRenderer {
 			| null = null,
 		/** Whether the GPU draws instances (bare WebGL1: not). */
 		public readonly Instancing = true,
+		lighting: CsLighting = "Auto",
 	) {
 		this._gl = _three.backend.gl ?? null;
+		this.SetLighting( lighting );
+	}
+
+	/** How lights are drawn, as asked (CsLighting). */
+	private _wanted: CsLighting = "Auto";
+
+	/** Whether Forward+ draws now. */
+	private _clustered = false;
+
+	/**
+	 * How lights are drawn now: Forward or Forward+ (Auto decides each frame).
+	 */
+	public get Lighting(): "Forward" | "ForwardPlus" {
+		return this._clustered ? "ForwardPlus" : "Forward";
+	}
+
+	/**
+	 * How lights are drawn from now on; on WebGL1 Forward always (no compute).
+	 */
+	public SetLighting( lighting: CsLighting ): void {
+		this._wanted = this.Backend === "WebGL1" ? "Forward" : lighting;
+		this.Cluster( this._wanted === "ForwardPlus" );
+	}
+
+	/**
+	 * Forward+ on or off: three.js's lighting system for it (the materials
+	 * built again).
+	 */
+	private Cluster( on: boolean ): void {
+		if ( on === this._clustered && this._lightingSet ) {
+			return;
+		}
+		this._lightingSet = true;
+		this._clustered = on;
+		( this._three as unknown as { lighting: Lighting; } ).lighting = on
+			? new ClusteredLighting( MaxClusteredLights )
+			: new Lighting();
+	}
+
+	private _lightingSet = false;
+
+	/**
+	 * Auto: Forward+ past MaxForwardLights shown, Forward again at half as
+	 * many.
+	 */
+	private Choose( scene: CsScene ): void {
+		if ( this._wanted !== "Auto" ) {
+			return;
+		}
+		const shown = scene.Lights.LocalShown;
+
+		if ( !this._clustered && shown > MaxForwardLights ) {
+			this.Cluster( true );
+		} else if ( this._clustered && shown <= MaxForwardLights / 2 ) {
+			this.Cluster( false );
+		}
 	}
 
 	public static async Create(
@@ -261,6 +336,7 @@ export class CsRenderer {
 			options.MakeEnvironment,
 			options.Fxaa ? options.MakePipeline ?? MakeFxaa : null,
 			instancing,
+			options.Lighting ?? "Auto",
 		);
 	}
 
@@ -314,6 +390,12 @@ export class CsRenderer {
 		for ( const before of scene.BeforeRender ) {
 			before();
 		}
+		this.Choose( scene );
+		// Forward: the most significant lights; Forward+: all of them
+		scene.Lights.Select(
+			scene.Camera.position,
+			this._clustered ? null : MaxForwardLights,
+		);
 		if ( this.Backend === "WebGL1" ) {
 			CpuMorph( scene.Scene );
 		}

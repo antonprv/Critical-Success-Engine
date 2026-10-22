@@ -21,9 +21,24 @@ const Drawer: Record<string, string> = {
 };
 
 // (fxaa: the primitives with FXAA over them)
-for ( const scene of [ "primitives", "pbr", "models", "fxaa" ] ) {
+/**
+ * Each scene, by the picture it is shown as; the lights scene twice, in
+ * Forward and in Forward+ (on WebGL1 Forward always): one material, the same
+ * picture.
+ */
+const Scenes = [
+	[ "primitives", "primitives", "" ],
+	[ "pbr", "pbr", "" ],
+	[ "models", "models", "" ],
+	[ "fxaa", "primitives&aa=fxaa", "" ],
+	[ "lights", "lights&lighting=forward", "Forward" ],
+	[ "lights", "lights&lighting=plus", "ForwardPlus" ],
+] as const;
+
+for ( const [ scene, shown, lighting ] of Scenes ) {
 	test(
-		`the ${ scene } scene draws as its picture`,
+		`the ${ scene } scene draws as its picture${ lighting ? " "
+			+ `(${ lighting })` : "" }`,
 		async ( { page, query }, info ) => {
 			const issues: string[] = [];
 
@@ -42,8 +57,6 @@ for ( const scene of [ "primitives", "pbr", "models", "fxaa" ] ) {
 				scene === "models" && info.project.name === "webgl1-bare",
 				"no float textures",
 			);
-			const shown = scene === "fxaa" ? "primitives&aa=fxaa" : scene;
-
 			await page.goto( `/?${ query }&scene=${ shown }` );
 			if ( info.project.name === "webgpu" ) {
 				test.skip(
@@ -58,6 +71,18 @@ for ( const scene of [ "primitives", "pbr", "models", "fxaa" ] ) {
 			await expect( page ).toHaveTitle( /^(?:CSRender|failed)/u );
 			await expect( page )
 				.toHaveTitle( `CSRender (${ Drawer[info.project.name] })` );
+			if ( lighting ) {
+				const drew = await page.evaluate(
+					() => document.body.dataset["lighting"],
+				);
+
+				expect( drew )
+					.toBe(
+						info.project.name.startsWith( "webgl1" )
+							? "Forward"
+							: lighting,
+					);
+			}
 			await expect( page ).toHaveScreenshot( `${ scene }.png`, {
 				maxDiffPixelRatio: 0.001,
 				threshold: 0.15,

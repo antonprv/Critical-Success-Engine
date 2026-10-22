@@ -2,7 +2,8 @@
 
 The part of [three.js](https://github.com/mrdoob/three.js) that CSRender is built on: everything `src/Three.WebGPU.js`
 imports (the core, the node system and TSL, `renderers/common`, the WebGPU and WebGL2 backends) - 589 files of `src/` -
-and the add-ons it uses, from `examples/jsm`: cascaded shadows (`csm/CSMShadowNode.js`, `csm/CSMFrustum.js`), the
+and the add-ons it uses, from `examples/jsm`: cascaded shadows (`csm/CSMShadowNode.js`, `csm/CSMFrustum.js`),
+Forward+ clustered lighting (`lighting/ClusteredLighting.js`, `tsl/lighting/ClusteredLightsNode.js`), the
 room environment for image-based light (`environments/RoomEnvironment.js`), the loaders (`loaders/GLTFLoader.js`,
 `DRACOLoader.js`, `KTX2Loader.js`, with `utils/BufferGeometryUtils.js`, `SkeletonUtils.js`, `WorkerPool.js`,
 `math/ColorSpaces.js`) and their decoders (`libs/`: Draco and Basis Universal - Apache-2.0, their `README.md` beside

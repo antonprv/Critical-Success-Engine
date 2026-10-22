@@ -8,7 +8,9 @@
 // based spheres in the three kinds of light, the sun's cascaded shadows and
 // the room's image-based light; ?scene=models: what the loaders load (a
 // skinned glTF with morph targets, meshopt, Draco, KTX2) and instances, a
-// batch, levels of detail; else a few of the engine's primitives. Its
+// batch, levels of detail; ?scene=lights: six coloured point lights over
+// boxes (?lighting=forward|plus: Forward or Forward+, the same picture);
+// else a few of the engine's primitives. Its
 // title says what drew once every shader is compiled and frames are on the
 // screen (the pixel tests wait for it).
 import { BackendChoiceOf, CsModels, CsRenderer, CsScene, type CsPose } from "../Source/Index";
@@ -48,6 +50,22 @@ function Pbr( scene: CsScene ): void {
 	scene.Spawn( 30, { Kind: "Sphere", Diameter: 1.1 }, [ 0, 0.55, -3, 0, 0, 0, 1 ], [ 0.1, 0.25, 0.7 ], "Physical", { Roughness: 0.6, Clearcoat: 1, ClearcoatRoughness: 0.05 } );
 	scene.Spawn( 31, { Kind: "Box", Size: [ 0.8, 2.4, 0.8 ] }, [ -3.2, 1.2, -2.5, 0, 0.3, 0, 0.954 ], [ 0.6, 0.62, 0.65 ], "Standard", { Roughness: 0.5 } );
 	scene.Spawn( 32, { Kind: "Sphere", Diameter: 0.25 }, [ -3.5, 1.2, 2, 0, 0, 0, 1 ], [ 1, 0.7, 0.4 ], "Basic" );
+}
+
+function Lights( scene: CsScene ): void {
+	scene.PoseCamera( [ 0, 6, 9, -0.3, 0, 0, 0.954 ], Math.PI / 3.2 );
+	scene.Lights.SetSky( [ 0.6, 0.7, 0.9 ], [ 0.2, 0.2, 0.2 ], 0.1 );
+	scene.Lights.SetSun( [ 0.3, -1, -0.2 ], [ 1, 1, 1 ], 0.2 );
+	scene.Spawn( 1, { Kind: "Box", Size: [ 14, 0.2, 10 ] }, [ 0, -0.1, 0, 0, 0, 0, 1 ], [ 0.7, 0.7, 0.68 ] );
+	const colors: Array<[ number, number, number ]> = [ [ 1, 0.3, 0.2 ], [ 0.3, 1, 0.3 ], [ 0.3, 0.5, 1 ], [ 1, 0.9, 0.3 ], [ 1, 0.3, 1 ], [ 0.3, 1, 1 ] ];
+
+	colors.forEach( ( color, i ) => {
+		const x = ( i % 3 - 1 ) * 4;
+		const z = i < 3 ? -2 : 2;
+
+		scene.Lights.Add( 1 + i, { Kind: "Point", Position: [ x, 1.2, z ], Color: color, Intensity: 8, Range: 6 } );
+		scene.Spawn( 10 + i, { Kind: "Box", Size: [ 0.8, 0.8, 0.8 ] }, [ x + 1.2, 0.4, z, 0, 0.38, 0, 0.92 ], [ 0.8, 0.8, 0.8 ] );
+	} );
 }
 
 const Asset = ( name: string ): string => new URL( `./Assets/${ name }`, import.meta.url ).href;
@@ -100,7 +118,9 @@ async function Models( scene: CsScene, renderer: CsRenderer ): Promise<void> {
 }
 
 async function Start(): Promise<void> {
-	const renderer = await CsRenderer.Create( canvas, { Backend: gpu, Gl1Hide: bare ? "all" : [], Fxaa: smooth } );
+	// ?lighting=forward|plus (else Auto)
+	const lighting = { forward: "Forward", plus: "ForwardPlus" }[query.get( "lighting" ) ?? ""] as "Forward" | "ForwardPlus" | undefined;
+	const renderer = await CsRenderer.Create( canvas, { Backend: gpu, Gl1Hide: bare ? "all" : [], Fxaa: smooth, ...lighting ? { Lighting: lighting } : {} } );
 	const scene: CsScene = new CsScene( {
 		Compile: ( mesh ): Promise<void> => renderer.Compile( mesh, scene ),
 		Batches: renderer.Backend === "WebGL1" ? "Merged" : "Batched",
@@ -111,13 +131,15 @@ async function Start(): Promise<void> {
 	const wanted = query.get( "scene" );
 	const loaded = wanted === "models"
 		? Models( scene, renderer )
-		: Promise.resolve( ( wanted === "pbr" ? Pbr : Primitives )( scene ) );
+		: Promise.resolve( ( wanted === "pbr" ? Pbr : wanted === "lights" ? Lights : Primitives )( scene ) );
 	let frames = 0;
 	let compiled = false;
 	const Frame = (): void => {
 		renderer.Render( scene );
 		if ( compiled && ++frames === 30 ) {
 			document.title = `CSRender (${ renderer.Backend })`;
+			// how the lights were drawn (the pixel tests check the mode asked for)
+			document.body.dataset["lighting"] = renderer.Lighting;
 		}
 		requestAnimationFrame( Frame );
 	};

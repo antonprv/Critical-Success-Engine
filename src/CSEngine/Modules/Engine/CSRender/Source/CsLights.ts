@@ -8,6 +8,8 @@ import {
 	PointLight,
 	SRGBColorSpace,
 	SpotLight,
+	Quaternion,
+	Vector3,
 	type Light,
 	type PerspectiveCamera,
 	type Scene,
@@ -54,6 +56,15 @@ export interface CsShadows {
 /** How far behind what it lights a directional light is put. */
 const SunDistance = 50;
 
+/**
+ * Forward's light budget: point and spot lights drawn at once
+ * (CsLights.Select).
+ */
+export const MaxForwardLights = 8;
+
+const _forward = /*@__PURE__*/ new Vector3();
+const _rotation = /*@__PURE__*/ new Quaternion();
+
 function Srgb( color: Tuple3 = [ 1, 1, 1 ] ): Color {
 	return new Color().setRGB( ...color, SRGBColorSpace );
 }
@@ -72,6 +83,9 @@ export class CsLights {
 	public readonly Sun = new DirectionalLight( 0xffffff, 0.7 * Math.PI );
 
 	private readonly _lights = new Map<number, Light>();
+
+	/** The lights their entities hide (never drawn, whatever Select says). */
+	private readonly _hidden = new Set<Light>();
 
 	private _cascades: CSMShadowNode | null = null;
 
@@ -176,6 +190,96 @@ export class CsLights {
 		return this._lights.has( id );
 	}
 
+	/**
+	 * A light where an entity is: a point light at its position, a spot
+	 * light there shining along its forward (local -Z).
+	 */
+	public SetPose( id: number, pose: readonly number[] ): void {
+		const light = this._lights.get( id );
+
+		if ( !light ) {
+			return;
+		}
+		light.position.set( pose[0]!, pose[1]!, pose[2]! );
+		if ( light instanceof SpotLight ) {
+			_forward.set( 0, 0, -1 )
+				.applyQuaternion(
+					_rotation.set( pose[3]!, pose[4]!, pose[5]!, pose[6]! ),
+				);
+			light.target.position.copy( light.position ).add( _forward );
+			light.target.updateMatrixWorld();
+		}
+	}
+
+	/**
+	 * Shown or hidden as its entity is (Forward draws only the most
+	 * significant, Select).
+	 */
+	public SetVisible( id: number, visible: boolean ): void {
+		const light = this._lights.get( id );
+
+		if ( light ) {
+			this._hidden[visible ? "delete" : "add"]( light );
+			light.visible = visible;
+		}
+	}
+
+	/** Its colour (sRGB, as the engine gives colours). */
+	public SetColor( id: number, color: Tuple3 ): void {
+		this._lights.get( id )?.color.copy( Srgb( color ) );
+	}
+
+	/**
+	 * Point and spot lights their entities show (CsRenderer's Auto lighting
+	 * counts them).
+	 */
+	public get LocalShown(): number {
+		let shown = 0;
+
+		for ( const light of this._lights.values() ) {
+			if ( ( light instanceof PointLight || light instanceof SpotLight )
+				&& !this._hidden.has( light ) ) {
+				shown++;
+			}
+		}
+		return shown;
+	}
+
+	/**
+	 * Forward's light budget: of the point and spot lights shown, the `max`
+	 * most significant for a viewer at `eye` - intensity over the square of
+	 * the distance, nothing past a light's range - are drawn, the others
+	 * not (null: all of them, as Forward+ draws them). With `max` of them
+	 * or more, always `max`: the shaders keep their number of lights.
+	 */
+	public Select( eye: Vector3, max: number | null ): void {
+		const local = [ ...this._lights.values() ].filter(
+			( light ) => ( light instanceof PointLight
+				|| light instanceof SpotLight ) && !this._hidden.has( light ),
+		) as Array<PointLight | SpotLight>;
+
+		if ( max === null || local.length <= max ) {
+			for ( const light of local ) {
+				light.visible = true;
+			}
+			return;
+		}
+		const Significance = ( light: PointLight | SpotLight ): number => {
+			const d2 = light.position.distanceToSquared( eye );
+
+			return light.distance > 0 && d2 > light.distance * light.distance
+				? 0
+				: light.intensity / Math.max( d2, 1 );
+		};
+		const ranked = local
+			.map( ( light ) => ( { light, weight: Significance( light ) } ) )
+			.sort( ( a, b ) => b.weight - a.weight );
+
+		ranked.forEach( ( { light }, i ) => {
+			light.visible = i < max;
+		} );
+	}
+
 	public Remove( id: number ): void {
 		const light = this._lights.get( id );
 
@@ -187,6 +291,7 @@ export class CsLights {
 			this._scene.remove( light.target );
 		}
 		light.dispose();
+		this._hidden.delete( light );
 		this._lights.delete( id );
 	}
 
