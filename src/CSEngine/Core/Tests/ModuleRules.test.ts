@@ -257,7 +257,7 @@ describe( "a build's rules", () => {
 			const rules = await ProjectRules( resolved, [ plugins ], Web );
 
 			expect( rules.Engine.get( "Engine" ) ).toMatchObject( { Public: [], Private: [] } );
-			expect( rules.Engine.get( "Sdf" ) ).toMatchObject( { Public: [ "Engine", "Physics" ], Private: [] } );
+			expect( rules.Engine.get( "Sdf" ) ).toMatchObject( { Public: [ "Engine", "Physics", "CSRender" ], Private: [] } );
 			expect( rules.Project.get( "Starfall" ) ).toMatchObject( { Public: All, Private: [ "UIGame" ] } );
 			expect( rules.Project.get( "Legacy" ) ).toEqual( { Public: All, Private: [], File: null } );
 			expect( rules.Plugins.get( "UI/UIGame" ) ).toMatchObject( { Public: All } );
@@ -312,17 +312,19 @@ describe( "a build's rules", () => {
 		const rules = Write( join( directory, "Source", "Starfall.Build.ts" ), "export default {};" );
 		const resolved = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
 
-		// nothing: the core alone, and only its loader in the build
+		// nothing: the core and its renderer alone, only their loaders in the build
 		const core = await ProjectRules( resolved, [], Web );
 
-		expect( core.EnabledEngine ).toEqual( [ "Engine" ] );
+		expect( core.EnabledEngine ).toEqual( [ "Engine", "CSRender" ] );
 		const source = ProjectModuleSource( resolved, [], undefined, core );
 
-		expect( source ).toContain( `export const EngineModuleLoaders = {\n  "Engine": () => import(${ JSON.stringify( EngineModuleEntries[0]!.Entry ) })\n};` );
+		const renderer = EngineModuleEntries.find( ( entry ) => entry.Name === "CSRender" )!;
+
+		expect( source ).toContain( `export const EngineModuleLoaders = {\n  "Engine": () => import(${ JSON.stringify( EngineModuleEntries[0]!.Entry ) }),\n  "CSRender": () => import(${ JSON.stringify( renderer.Entry ) })\n};` );
 		expect( source ).not.toContain( "PhysicsModule" );
 		// the SDF world: and the physics that feels it
 		Write( rules, "export default { PrivateDependencies: [ \"Sdf\" ] };" );
-		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine ).toEqual( [ "Engine", "Physics", "Sdf" ] );
+		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine ).toEqual( [ "Engine", "Physics", "Sdf", "CSRender" ] );
 		// a plugin the project has on brings what its modules need
 		Write( rules, "export default {};" );
 		const plugins = join( sandbox, "Plugins" );
@@ -331,7 +333,7 @@ describe( "a build's rules", () => {
 			Name: "Sound", EnabledByDefault: true, Modules: [ { Name: "Music", Entry: "Source/Music.ts" } ],
 		} ) );
 		Write( join( plugins, "Sound", "Source", "Music.Build.ts" ), "export default { PublicDependencies: [ \"Audio\" ] };" );
-		expect( ( await ProjectRules( resolved, [ plugins ], Web ) ).EnabledEngine ).toEqual( [ "Engine", "Audio" ] );
+		expect( ( await ProjectRules( resolved, [ plugins ], Web ) ).EnabledEngine ).toEqual( [ "Engine", "Audio", "CSRender" ] );
 	} );
 
 	it( "are read for the build's mode; the engine's modules stay loaded", async () => {
@@ -475,7 +477,7 @@ describe( "a build's rules", () => {
 			"The project has C# scripts (Starfall.csproj), but none of its modules depends on CSharpScripting",
 		);
 		Write( rules, "export default { PrivateDependencies: [ \"CSharpScripting\" ] };" );
-		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine ).toEqual( [ "Engine", "CSharpScripting" ] );
+		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine ).toEqual( [ "Engine", "CSharpScripting", "CSRender" ] );
 	} );
 
 	it( "fail the build when wrong", async () => {

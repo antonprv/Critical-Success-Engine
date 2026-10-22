@@ -112,6 +112,11 @@ const ContextAttributes = {
 
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
 
+/** Whether the page runs on Windows (a worker has the navigator too). */
+function OnWindows(): boolean {
+	return /win/iu.test( globalThis.navigator?.platform ?? "" );
+}
+
 /** The canvas's WebGL context of a version (null where there is none). */
 function Context(
 	canvas: Canvas,
@@ -211,9 +216,13 @@ export class CsRenderer {
 			canvas,
 			antialias: options.Antialias ?? false,
 			forceWebGL: backend !== "WebGPU",
-			// WebGPU's adapter on the faster GPU too
-			powerPreference: "high-performance",
 		};
+
+		// WebGPU's adapter on the faster GPU too - but on Windows, where the
+		// browser ignores it (and warns): there the system's settings choose
+		if ( !OnWindows() ) {
+			parameters["powerPreference"] = "high-performance";
+		}
 
 		if ( backend === "WebGL2" ) {
 			// the canvas says whether there is WebGL2 (and keeps no context

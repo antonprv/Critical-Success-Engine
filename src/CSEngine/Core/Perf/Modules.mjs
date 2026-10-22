@@ -26,21 +26,21 @@ const Work = join( Core, ".perf", "modules" );
  */
 const Markers = {
 	Physics: { Files: [ /^physics-wasm\//, /PhysicsWorker-[^/]*\.js$/ ], Text: [ "SweepProjectile", "RegisterCharacter" ] },
-	Sdf: { Files: [ /SdfWorker-[^/]*\.js$/, /MeshWorker-[^/]*\.js$/ ], Text: [ "FindStandingPlace", "sdfShadowMap" ] },
+	Sdf: { Files: [ /SdfWorker-[^/]*\.js$/, /MeshWorker-[^/]*\.js$/ ], Text: [ "FindStandingPlace", "cseSdfWorld" ] },
 	// (its WASM is the project's C# scripts': a project without a .csproj has none either way)
 	CSharpScripting: { Files: [], Text: [ "This C# runtime can't take calls" ] },
 	Audio: { Files: [ /AudioWorker-[^/]*\.js$/ ], Text: [ "createBufferSource" ] },
+	// (in every build: what every game draws with)
 	CSRender: { Files: [], Text: [ "WebGPU is not available, running under WebGL2 backend" ] },
 };
 
 /** The builds: what the project's module depends on, and the engine modules that brings. */
 const Cases = [
-	{ Name: "Core", Needs: [], Has: [] },
-	{ Name: "Physics", Needs: [ "Physics" ], Has: [ "Physics" ] },
+	{ Name: "Core", Needs: [], Has: [ "CSRender" ] },
+	{ Name: "Physics", Needs: [ "Physics" ], Has: [ "Physics", "CSRender" ] },
 	{ Name: "Sdf", Needs: [ "Sdf" ], Has: [ "Physics", "Sdf", "CSRender" ] },
-	{ Name: "CSharpScripting", Needs: [ "CSharpScripting" ], Has: [ "CSharpScripting" ] },
-	{ Name: "Audio", Needs: [ "Audio" ], Has: [ "Audio" ] },
-	{ Name: "CSRender", Needs: [ "CSRender" ], Has: [ "CSRender" ] },
+	{ Name: "CSharpScripting", Needs: [ "CSharpScripting" ], Has: [ "CSharpScripting", "CSRender" ] },
+	{ Name: "Audio", Needs: [ "Audio" ], Has: [ "Audio", "CSRender" ] },
 	{ Name: "Engine", Needs: [ "Engine" ], Has: Object.keys( Markers ) },
 ];
 

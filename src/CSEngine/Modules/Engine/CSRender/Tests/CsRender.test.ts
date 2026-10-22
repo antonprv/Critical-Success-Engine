@@ -100,12 +100,22 @@ describe( "the renderer", () => {
 		const { gl, signalled } = FakeGl();
 		const { three, made, Make } = FakeThree( { gl } );
 		const canvas = { getContext: () => ( {} ) } as unknown as OffscreenCanvas;
+
+		vi.stubGlobal( "navigator", { platform: "Linux x86_64" } );
 		const renderer = await CsRenderer.Create( canvas, { Backend: "webgl2", Antialias: true, Make } );
 		const scene = new CsScene();
 
 		expect( renderer.Backend ).toBe( "WebGL2" );
 		// its own WebGL2 context (multisampled, as asked), on the faster GPU of two
 		expect( made ).toEqual( [ { canvas, antialias: true, forceWebGL: true, context: {}, powerPreference: "high-performance" } ] );
+		// on Windows the system picks the GPU (the browser ignores the wish, and warns)
+		vi.stubGlobal( "navigator", { platform: "Win32" } );
+		await CsRenderer.Create( canvas, { Backend: "webgl2", Make } );
+		expect( made[1] ).not.toHaveProperty( "powerPreference" );
+		vi.stubGlobal( "navigator", undefined );
+		await CsRenderer.Create( canvas, { Backend: "webgl2", Make } );
+		expect( made[2] ).toHaveProperty( "powerPreference" );
+		vi.unstubAllGlobals();
 		expect( three.init ).toHaveBeenCalled();
 		renderer.Resize( 800, 600, 2 );
 		expect( three.setPixelRatio ).toHaveBeenCalledWith( 2 );
