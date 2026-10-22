@@ -252,7 +252,7 @@ export class SdfNodes {
 	/** The volume's distance; outside its box at least the distance to the box. */
 	public readonly Volume = Fn( ( [ p ]: N[] ) => {
 		const uvw = p.sub( this.BoundsMin ).div( this.BoundsSize );
-		const d = this._distance.sample( uvw ).r.sub( 0.5 ).mul( 2 )
+		const d = this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
 			.mul( this.Range );
 		const outside = length( max( max( this.BoundsMin.sub( p ), p.sub( this.BoundsMin ).sub( this.BoundsSize ) ), 0 ) );
 
@@ -266,7 +266,7 @@ export class SdfNodes {
 		const texel = floor( uvw.mul( this.VolumeSize ) ).add( 0.5 )
 			.div( this.VolumeSize );
 
-		return DecodeTexel( this._materials.sample( texel ) );
+		return DecodeTexel( this._materials.sample( texel ).level( 0 ) );
 	} );
 
 	/**
@@ -378,9 +378,21 @@ export class SdfNodes {
 		return d;
 	} );
 
-	/** The dynamic edits on a distance (the layers followed only if a mask needs them). */
-	public readonly DynamicDistance = Fn( ( [ p, d, mask ]: N[] ) => this.Layered.lessThan( 0.5 ).select( this.DynamicPlain( p, d, mask ), this.DynamicLayered( p, d, mask ) ),
-	);
+	/**
+	 * The dynamic edits on a distance (the layers followed only if a mask
+	 * needs them) - one of the two loops run, not both (a select would
+	 * build and run each: twice the shader, which compiles for seconds).
+	 */
+	public readonly DynamicDistance = Fn( ( [ p, d, mask ]: N[] ) => {
+		const result = float( 0 ).toVar();
+
+		If( this.Layered.lessThan( 0.5 ), () => {
+			result.assign( this.DynamicPlain( p, d, mask ) );
+		} ).Else( () => {
+			result.assign( this.DynamicLayered( p, d, mask ) );
+		} );
+		return result;
+	} );
 
 	/** The world's distance at p: the volume with the dynamic edits of mask on it. */
 	public readonly World = Fn( ( [ p, mask ]: N[] ) => this.DynamicDistance( p, this.Volume( p ), mask ) );

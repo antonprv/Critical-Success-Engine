@@ -208,6 +208,26 @@ async function Measure( page, url, scenario ) {
 	if ( !probes["Render"] ) {
 		throw new Error( "the render worker's perf probe is missing" );
 	}
+	// shaders still compiling (CSRender's SDF hulls take seconds the first
+	// time, one variant after another): wait until the render worker has
+	// drawn steadily for three seconds in a row, then warm up again
+	let steady = 0;
+
+	for ( let waited = 0; waited < 120 && steady < 3; waited++ ) {
+		const render = await Take( probes, "Render" );
+		// frames showing a new game state, as the windows count them
+		const frames = ( render.fresh ?? render.frame ?? [] ).length;
+
+		steady = frames >= 30 ? steady + 1 : 0;
+		if ( steady === 0 && waited === 0 ) {
+			console.log( `[perf] ${ scenario.Id }: not drawing steadily yet, waiting…` );
+		}
+		if ( waited === 119 ) {
+			issues.push( "the render worker never drew steadily (30 frames a second, three seconds running) in 120 s" );
+		}
+		await page.waitForTimeout( 1000 );
+	}
+	await page.waitForTimeout( Warmup * 1000 );
 	for ( const thread of Object.keys( probes ) ) {
 		await Take( probes, thread );
 	}

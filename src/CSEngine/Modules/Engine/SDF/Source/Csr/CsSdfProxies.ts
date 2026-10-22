@@ -26,9 +26,9 @@ type N = any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const {
-	Break, Discard, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
-	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec2, vec3, vec4,
-	viewZToPerspectiveDepth,
+	Break, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
+	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec3, vec4,
+	cameraProjectionMatrix, cameraWorldMatrix, viewZToOrthographicDepth, viewZToPerspectiveDepth,
 } = Tsl as unknown as Record<string, N>;
 
 /**
@@ -98,10 +98,8 @@ export class SdfLighting {
  * how far along the ray the surface is (x), whether the ray met it (y), and
  * the field there as last read (z).
  */
-function March( nodes: SdfNodes, sphere: N, mask: N, stepScale: N, relaxation: N ): N {
+function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N ): N {
 	return Fn( () => {
-		const ro = cameraPosition;
-		const rd = normalize( positionWorld.sub( cameraPosition ) );
 		const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
 		const oc = ro.sub( sphere.xyz );
 		const b = dot( oc, rd );
@@ -158,6 +156,26 @@ function March( nodes: SdfNodes, sphere: N, mask: N, stepScale: N, relaxation: N
 	} )();
 }
 
+/** The camera's projection is orthographic (the sun's shadow maps'). */
+function Orthographic(): N {
+	return cameraProjectionMatrix.element( 3 ).element( 3 )
+		.greaterThan( 0.5 );
+}
+
+/**
+ * A pixel's ray: from the eye through it; for an orthographic camera
+ * along its view, from in front of the hull's sphere.
+ */
+function Ray( sphere: N ): { ro: N; rd: N; } {
+	const forward = normalize( cameraWorldMatrix.mul( vec4( 0, 0, -1, 0 ) ).xyz );
+	const rd = Orthographic().select( forward, normalize( positionWorld.sub( cameraPosition ) ) )
+		.toVar( "cseRayDirection" );
+	const ro = Orthographic().select( positionWorld.sub( rd.mul( sphere.w.mul( 4 ) ) ), cameraPosition )
+		.toVar( "cseRayOrigin" );
+
+	return { ro, rd };
+}
+
 /**
  * The material the hulls draw with: the march, then the surface lit as the
  * Babylon renderer lit it - the volume's and the edits' colours, the sky by
@@ -169,30 +187,44 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
 	const material = new MeshBasicNodeMaterial();
 	const sphere = attribute( "proxySphere", "vec4" );
 	const mask = int( attribute( "proxyMask", "float" ).add( 0.5 ) );
-	const march = March( nodes, sphere, mask, float( 0.9 ), float( 1 ) ).toVar( "cseMarch" );
-	const p = cameraPosition.add( normalize( positionWorld.sub( cameraPosition ) ).mul( march.x ) );
+	const { ro, rd } = Ray( sphere );
+	const march = March( nodes, ro, rd, sphere, mask, float( 0.9 ), float( 1 ) ).toVar( "cseMarch" );
+	const p = ro.add( rd.mul( march.x ) );
 	const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
 
 	const Shade = Fn( () => {
-		// missed, or where the edits leave the world as the chunks draw it
-		If( march.y.lessThan( 0.5 ).or( abs( march.z.sub( nodes.Volume( p ) ) ).lessThan( threshold ) ), () => {
-			Discard();
-		} );
+		// the normal: the field's gradient by a tetrahedron of four taps, in a
+		// loop - the world is inlined where it's read (it reads uniforms: no
+		// function of its own), so a tap written out four times would be four
+		// copies of it to compile
 		const e = h.mul( 0.5 );
-		const k = vec2( 1, -1 );
-		const n = normalize(
-			k.xyy.mul( nodes.World( p.add( k.xyy.mul( e ) ), mask ) )
-				.add( k.yyx.mul( nodes.World( p.add( k.yyx.mul( e ) ), mask ) ) )
-				.add( k.yxy.mul( nodes.World( p.add( k.yxy.mul( e ) ), mask ) ) )
-				.add( k.xxx.mul( nodes.World( p.add( k.xxx.mul( e ) ), mask ) ) ),
-		).toVar();
+		const gradient = vec3( 0 ).toVar();
+
+		Loop( 4, ( { i }: { i: N; } ) => {
+			const corner = vec3(
+				i.equal( 0 ).or( i.equal( 3 ) )
+					.select( 1, -1 ),
+				i.equal( 2 ).or( i.equal( 3 ) )
+					.select( 1, -1 ),
+				i.equal( 1 ).or( i.equal( 3 ) )
+					.select( 1, -1 ),
+			);
+
+			gradient.addAssign( corner.mul( nodes.World( p.add( corner.mul( e ) ), mask ) ) );
+		} );
+		const n = normalize( gradient ).toVar();
 		const l = lighting.SunDirection.negate();
 		const lit = max( dot( n, l ), 0 ).toVar();
 		// two probes along the normal (a hull's pixels are the dearest)
-		const probe1 = h.mul( 2 );
-		const probe2 = h.mul( 4 );
-		const occlusion = clamp( probe1.sub( nodes.World( p.add( n.mul( probe1 ) ), mask ) ).div( probe1 ), 0, 1 )
-			.add( clamp( probe2.sub( nodes.World( p.add( n.mul( probe2 ) ), mask ) ).div( probe2 ), 0, 1 ).mul( 0.5 ) );
+		// (in a loop, as the normal's taps)
+		const occlusion = float( 0 ).toVar();
+
+		Loop( 2, ( { i }: { i: N; } ) => {
+			const probe = h.mul( 2 ).mul( float( i ).add( 1 ) );
+			const weight = i.equal( 0 ).select( 1, 0.5 );
+
+			occlusion.addAssign( clamp( probe.sub( nodes.World( p.add( n.mul( probe ) ), mask ) ).div( probe ), 0, 1 ).mul( weight ) );
+		} );
 		const ao = float( 1 ).sub( occlusion.div( 1.5 ) );
 
 		// the soft shadow: penumbra by the closest miss along a ray to the sun
@@ -245,8 +277,18 @@ export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold
 			.add( albedo.mul( points ) ), 1 );
 	} );
 
-	material.colorNode = Shade();
-	material.depthNode = viewZToPerspectiveDepth( cameraViewMatrix.mul( vec4( p, 1 ) ).z, cameraNear, cameraFar );
+	// drawn where the march hit and the edits change the world (else the
+	// chunks draw it) - all the shadow maps need of it: the shading is the
+	// output alone, never built for them
+	material.maskNode = march.y.greaterThan( 0.5 ).and( abs( march.z.sub( nodes.Volume( p ) ) ).greaterThanEqual( threshold ) );
+	material.outputNode = Shade();
+	const viewZ = cameraViewMatrix.mul( vec4( p, 1 ) ).z;
+
+	// the sun's shadow maps take it too (their camera orthographic)
+	material.depthNode = Orthographic().select(
+		viewZToOrthographicDepth( viewZ, cameraNear, cameraFar ),
+		viewZToPerspectiveDepth( viewZ, cameraNear, cameraFar ),
+	);
 	return material;
 }
 
@@ -285,6 +327,8 @@ export class CsSdfProxies {
 		this.Mesh.userData["cseBody"] = false;
 		// its instances are anywhere: never culled as a whole
 		this.Mesh.frustumCulled = false;
+		// its march draws into the sun's shadow maps too
+		this.Mesh.castShadow = true;
 		this.Mesh.count = 0;
 		_scene.add( this.Mesh );
 	}
