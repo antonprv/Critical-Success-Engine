@@ -687,7 +687,7 @@ export class GameLogicRuntime {
 		const pose = this._pose;
 		let count = 0;
 
-		for ( const [id, entity] of renderables ) {
+		for ( const entity of renderables.values() ) {
 			const transform = entity.Transform;
 			transform.WriteInterpolated( at, pose, 0 );
 
@@ -708,7 +708,7 @@ export class GameLogicRuntime {
 				this._frame = grown;
 			}
 			const base = count * TRANSFORM_STRIDE;
-			this._frame[base] = id;
+			this._frame[base] = entity.Id;
 			this._frame.set( pose, base + 1 );
 			count++;
 		}

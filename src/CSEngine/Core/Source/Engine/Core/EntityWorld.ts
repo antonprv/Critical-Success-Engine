@@ -6,12 +6,45 @@ import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
 import type { InputService } from "../Services/InputService";
 import type { UiService } from "../Services/UiService";
-import type { Component } from "./Component";
+import { Component } from "./Component";
 import type { EngineContext } from "./EngineContext";
 import { Entity } from "./Entity";
 import type { EntityManifest } from "./EntityManifest";
 
 type Hook = ( component: Component ) => void;
+
+/** The hooks the world runs every frame (their order: HookFlags'). */
+const Hooks = [
+	"OnInputUpdate",
+	"Update",
+	"OnUIUpdate",
+	"OnPhysicsSync",
+	"OnPhysicsUpdate",
+] as const;
+
+type HookName = typeof Hooks[number];
+
+/**
+ * Which of the per-frame hooks a class of component has of its own (not
+ * the base class's no-op), worked out once a class: a component without
+ * one isn't called for it (10 000 boxes cost nothing there).
+ */
+const HookFlags = new Map<unknown, boolean[]>();
+
+function HasHook( component: Component, hook: number ): boolean {
+	const type = component.constructor;
+	let flags = HookFlags.get( type );
+
+	if ( !flags ) {
+		const base = Component.prototype as unknown as Record<string, unknown>;
+		const own = Object.getPrototypeOf( component ) as
+			Record<string, unknown>;
+
+		flags = Hooks.map( ( name ) => own[name] !== base[name] );
+		HookFlags.set( type, flags );
+	}
+	return flags[hook]!;
+}
 
 /**
  * The live entities and the driver of every hook: entities in spawn order,
@@ -32,6 +65,14 @@ export class EntityWorld {
 	private readonly _destroyQueue: Entity[] = [];
 
 	private _nextEntityId = 1;
+
+	/**
+	 * Per hook, the started components that have it, in entity then
+	 * component order (null: to be gathered again - something started or
+	 * was destroyed). A pass walks only them, not every entity.
+	 */
+	private readonly _hooked: ( Component[] | null )[] =
+		Hooks.map( () => null );
 
 	/**
 	 * Entities that draw something - registered by MeshRenderer, read when
@@ -154,6 +195,7 @@ export class EntityWorld {
 					continue;
 				}
 				component._started = true;
+				this._hooked.fill( null );
 				EntityWorld.Run( component, "Start", ( c ) => c.Start() );
 			}
 		}
@@ -177,6 +219,7 @@ export class EntityWorld {
 			this.Teardown( entity );
 		}
 
+		this._hooked.fill( null );
 		const gone = new Set( doomed );
 		this._ordered = this._ordered.filter(
 			( entity ) => !gone.has( entity ),
@@ -213,28 +256,34 @@ export class EntityWorld {
 
 	//#region Hook drivers
 
-	private ForEachComponent( hook: Hook, name: string ): void {
-		const entities = this._ordered;
-		const count = entities.length;
+	private ForEachComponent( hook: Hook, name: HookName ): void {
+		const index = Hooks.indexOf( name );
+		// gathered before the pass: what it spawns waits for the next one
+		const components = this._hooked[index] ??= this.Hooked( index );
 
-		for ( let i = 0; i < count; i++ ) {
-			const entity = entities[i]!;
+		for ( const component of components ) {
+			const entity = component.Entity;
 
-			if ( !entity.Active || entity.IsDestroyed ) {
+			// checked as it comes: an earlier hook may have switched it off
+			if ( !entity.Active || entity.IsDestroyed || !component.Enabled ) {
 				continue;
 			}
+			EntityWorld.Run( component, name, hook );
+		}
+	}
 
-			const components = entity.Components;
+	/** The started components that have a hook of their own. */
+	private Hooked( index: number ): Component[] {
+		const hooked: Component[] = [];
 
-			for ( let j = 0; j < components.length && entity.Active; j++ ) {
-				const component = components[j]!;
-
-				if ( !component.Enabled || !component._started ) {
-					continue;
+		for ( const entity of this._ordered ) {
+			for ( const component of entity.Components ) {
+				if ( component._started && HasHook( component, index ) ) {
+					hooked.push( component );
 				}
-				EntityWorld.Run( component, name, hook );
 			}
 		}
+		return hooked;
 	}
 
 	public RunInputUpdate( input: InputService, dt: number ): void {

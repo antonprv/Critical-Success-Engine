@@ -37,11 +37,11 @@ type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
 
 /**
  * Uncapped: frames the GPU may still be running when the next is drawn. On
- * WebGPU more: the queue says a frame is done some 2 ms after it is (a cap of
- * four held a scene of nothing at 2 000 fps, sixteen let it reach 3 400).
+ * WebGPU many more: the queue says a frame is done some milliseconds after it
+ * is (a scene of nothing: 16 in flight - 3 250 fps, 64 - 4 130, 256 - 4 860).
  * Uncapped is the measuring mode - at the display's rate nothing queues up.
  */
-const MaxFramesInFlight = { WebGPU: 16, WebGL2: 4, WebGL1: 4 } as const;
+const MaxFramesInFlight = { WebGPU: 256, WebGL2: 4, WebGL1: 4 } as const;
 
 /** Uncapped: how long the loop asks the GPU again at once before it sleeps. */
 const GpuSpinMs = 0.3;

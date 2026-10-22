@@ -35,6 +35,46 @@ describe( "a pool of instances", () => {
 		expect( [ mesh.count, mesh.instanceMatrix.version - matrices, mesh.instanceColor!.version - colors ] ).toEqual( [ 2, 1, 1 ] );
 	} );
 
+	it( "sends the GPU only what changed: the slots moved (a range), the colours if they did; nothing for a pose as it was", () => {
+		const scene = new Scene();
+		const pool = new CsInstances( scene, new BoxGeometry(), new MeshLambertNodeMaterial(), 4 );
+
+		for ( let i = 0; i < 4; i++ ) {
+			pool.Add( i, [ i, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ] );
+		}
+		pool.Flush();
+		const mesh = pool.Mesh;
+		const [ matrices, colors ] = [ mesh.instanceMatrix.version, mesh.instanceColor!.version ];
+
+		// the same poses: nothing
+		for ( let i = 0; i < 4; i++ ) {
+			pool.SetPose( i, i, 0, 0, 0, 0, 0, 1 );
+		}
+		pool.Flush();
+		expect( [ mesh.instanceMatrix.version, mesh.instanceColor!.version ] ).toEqual( [ matrices, colors ] );
+		// two moved: their range alone, the colours not
+		pool.SetPose( 1, 9, 0, 0, 0, 0, 0, 1 );
+		pool.SetPose( 2, 9, 1, 0, 0, 0, 0, 1 );
+		pool.Flush();
+		expect( mesh.instanceMatrix.updateRanges ).toEqual( [ { start: 16, count: 32 } ] );
+		expect( [ mesh.instanceMatrix.version - matrices, mesh.instanceColor!.version - colors ] ).toEqual( [ 1, 0 ] );
+		// a colour alone: the colours, not the matrices
+		const moved = mesh.instanceMatrix.version;
+
+		pool.SetColor( 0, [ 1, 0, 0 ] );
+		pool.Flush();
+		expect( [ mesh.instanceMatrix.version - moved, mesh.instanceColor!.version - colors ] ).toEqual( [ 0, 1 ] );
+		// a new slot in a removed one's place, at the pose it had: written all the same
+		pool.SetVisible( 3, false );
+		pool.Remove( 3 );
+		pool.Add( 7, [ 3, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ] );
+		expect( Matrix( mesh, 3 ).slice( 12 ) ).toEqual( [ 3, 0, 0, 1 ] );
+		// grown: a new buffer, all of it sent
+		pool.Add( 8, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ] );
+		pool.Flush();
+		expect( pool.Mesh.instanceMatrix.updateRanges ).toEqual( [ { start: 0, count: 8 * 16 } ] );
+	} );
+
 	it( "hides an instance at no size, its pose kept; moves the last into a removed slot", () => {
 		const scene = new Scene();
 		const pool = new CsInstances( scene, new BoxGeometry(), new MeshLambertNodeMaterial() );

@@ -43,6 +43,17 @@ export class CsInstances {
 
 	private _dirty = false;
 
+	/**
+	 * The slots whose matrices changed since the last flush (lo > hi: none):
+	 * only they go to the GPU, not the whole buffer.
+	 */
+	private _lo = Infinity;
+
+	private _hi = -1;
+
+	/** Whether the colours changed since the last flush. */
+	private _colorsDirty = false;
+
 	private readonly _color = new Color();
 
 	public constructor(
@@ -75,16 +86,9 @@ export class CsInstances {
 		this._visible.push( true );
 		this._colors.push( ...color );
 		this.SetColor( slot, color );
-		this.SetPose(
-			slot,
-			pose[0]!,
-			pose[1]!,
-			pose[2]!,
-			pose[3]!,
-			pose[4]!,
-			pose[5]!,
-			pose[6]!,
-		);
+		// written whatever the slot held before (a removed one's pose)
+		this._poses.set( pose.slice( 0, PoseStride ), slot * PoseStride );
+		this.WriteMatrix( slot );
 		return slot;
 	}
 
@@ -96,6 +100,12 @@ export class CsInstances {
 		const p = this._poses;
 		const at = slot * PoseStride;
 
+		// where it was: nothing to write, nothing to send
+		if ( p[at] === px && p[at + 1] === py && p[at + 2] === pz
+			&& p[at + 3] === qx && p[at + 4] === qy && p[at + 5] === qz
+			&& p[at + 6] === qw ) {
+			return;
+		}
 		p[at] = px;
 		p[at + 1] = py;
 		p[at + 2] = pz;
@@ -114,6 +124,7 @@ export class CsInstances {
 			slot,
 			this._color.setRGB( r, g, b, SRGBColorSpace ),
 		);
+		this._colorsDirty = true;
 		this._dirty = true;
 	}
 
@@ -125,7 +136,7 @@ export class CsInstances {
 			return;
 		}
 		this._mesh.instanceMatrix.array.fill( 0, slot * 16, slot * 16 + 16 );
-		this._dirty = true;
+		this.Changed( slot );
 	}
 
 	/**
@@ -146,6 +157,7 @@ export class CsInstances {
 				last * PoseStride + PoseStride,
 			);
 			matrices.copyWithin( slot * 16, last * 16, last * 16 + 16 );
+			this.Changed( slot );
 			this.SetColor(
 				slot,
 				this._colors.slice( last * 3, last * 3 + 3 ) as Tuple3,
@@ -166,8 +178,30 @@ export class CsInstances {
 		}
 		this._dirty = false;
 		this._mesh.count = this._ids.length;
-		this._mesh.instanceMatrix.needsUpdate = true;
-		this._mesh.instanceColor!.needsUpdate = true;
+		const matrices = this._mesh.instanceMatrix;
+
+		// the slots that changed alone (all of them after a Grow: lo 0)
+		if ( this._lo <= this._hi ) {
+			matrices.clearUpdateRanges();
+			matrices.addUpdateRange(
+				this._lo * 16,
+				( this._hi - this._lo + 1 ) * 16,
+			);
+			matrices.needsUpdate = true;
+		}
+		if ( this._colorsDirty ) {
+			this._mesh.instanceColor!.needsUpdate = true;
+		}
+		this._lo = Infinity;
+		this._hi = -1;
+		this._colorsDirty = false;
+	}
+
+	/** A slot's matrix changed: to the GPU at the next flush. */
+	private Changed( slot: number ): void {
+		this._lo = Math.min( this._lo, slot );
+		this._hi = Math.max( this._hi, slot );
+		this._dirty = true;
 	}
 
 	public Describe( slot: number ): CsInstanceInfo {
@@ -222,6 +256,10 @@ export class CsInstances {
 		this._poses.set( poses );
 		this._scene.remove( old );
 		old.dispose();
+		// a new buffer: all of it to the GPU
+		this._lo = 0;
+		this._hi = this._capacity - 1;
+		this._colorsDirty = true;
 		this._dirty = true;
 	}
 
@@ -229,12 +267,10 @@ export class CsInstances {
 	private WriteMatrix( slot: number ): void {
 		const p = this._poses;
 		const at = slot * PoseStride;
-		const [ x, y, z, w ] = [
-			p[at + 3]!,
-			p[at + 4]!,
-			p[at + 5]!,
-			p[at + 6]!,
-		];
+		const x = p[at + 3]!;
+		const y = p[at + 4]!;
+		const z = p[at + 5]!;
+		const w = p[at + 6]!;
 		const m = this._mesh.instanceMatrix.array;
 		const o = slot * 16;
 		const x2 = x + x;
@@ -266,6 +302,6 @@ export class CsInstances {
 		m[o + 13] = p[at + 1]!;
 		m[o + 14] = p[at + 2]!;
 		m[o + 15] = 1;
-		this._dirty = true;
+		this.Changed( slot );
 	}
 }
