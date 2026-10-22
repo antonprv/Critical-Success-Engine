@@ -21,14 +21,17 @@ interface Probe {
 	Pending: number;
 }
 
-for ( const [ tier, allowed ] of [
+for ( const [ tier, allowed, renderer ] of [
 	// the GPU marches the formula itself: only silhouettes may differ
-	[ "gl", 0.02 ],
+	[ "gl", 0.02, "" ],
 	// the meshes sample it in cells (coarser further off): thin fins go
-	[ "mesh", 0.1 ],
+	[ "mesh", 0.1, "" ],
+	// CSRender's mesh tier (?renderer=csr)
+	[ "mesh", 0.1, "csr" ],
 ] as const ) {
 	test(
-		`the GPU draws the formula's surface (tier ${ tier })`,
+		"the GPU draws the formula's surface "
+			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
 		async ( { page } ) => {
 			const errors: string[] = [];
 
@@ -36,7 +39,8 @@ for ( const [ tier, allowed ] of [
 			// the cave seen from inside, a tunnel's mouth in view (a camera
 			// given: no one put down on the floor)
 			await page.goto(
-				`/?scene=fractal&tier=${ tier }&cam=-1.2083,1.2,12,0,0,0`,
+				`/?scene=fractal&tier=${ tier }&renderer=${ renderer }`
+					+ "&cam=-1.2083,1.2,12,0,0,0",
 			);
 			await page.waitForFunction( () => "sdfReady" in window );
 			await expect.poll( () => page.evaluate(

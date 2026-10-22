@@ -36,11 +36,20 @@ async function Open( page: Page, url: string ): Promise<string[]> {
 	return errors;
 }
 
-for ( const tier of [ "gl", "mesh" ] ) {
+// Babylon's tiers, and CSRender's (?renderer=csr: the mesh tier for now)
+for ( const [ tier, renderer ] of [
+	[ "gl", "" ],
+	[ "mesh", "" ],
+	[ "mesh", "csr" ],
+] ) {
 	test(
-		`balls press the grass flat as they roll (tier ${ tier })`,
+		"balls press the grass flat as they roll "
+			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
 		async ( { page } ) => {
-			const errors = await Open( page, `/?scene=grass&tier=${ tier }` );
+			const errors = await Open(
+				page,
+				`/?scene=grass&tier=${ tier }&renderer=${ renderer }`,
+			);
 
 			await expect.poll( () => page.evaluate(
 				() => ( window as unknown as {
@@ -78,9 +87,13 @@ for ( const tier of [ "gl", "mesh" ] ) {
 	);
 
 	test(
-		`splats thrown at a wall pile up on it (tier ${ tier })`,
+		"splats thrown at a wall pile up on it "
+			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
 		async ( { page } ) => {
-			const errors = await Open( page, `/?scene=splats&tier=${ tier }` );
+			const errors = await Open(
+				page,
+				`/?scene=splats&tier=${ tier }&renderer=${ renderer }`,
+			);
 			// points just in front of the wall's face: inside the pile, or air
 			const Pile = (): Promise<
 				{ inside: number; layers: number[]; landed: number; }
@@ -117,12 +130,13 @@ for ( const tier of [ "gl", "mesh" ] ) {
 			)
 				.toBeGreaterThan( 12 );
 
-			const pile = await Pile();
-
-			expect( pile.inside ).toBeGreaterThan( 5 );
 			// merged with the wall (its layer, the first) and on their own (the
-			// second)
-			expect( pile.layers ).toEqual( [ 0, 1 ] );
+			// second) - soon (a slow page lands a dozen at once)
+			await expect.poll(
+				async () => ( await Pile() ).layers,
+				{ timeout: 60_000 },
+			).toEqual( [ 0, 1 ] );
+			expect( ( await Pile() ).inside ).toBeGreaterThan( 5 );
 			expect( errors ).toEqual( [] );
 		},
 	);

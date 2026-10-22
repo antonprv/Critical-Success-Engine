@@ -29,14 +29,22 @@ function Luma( [ r, g, b ]: number[] ): number {
 	return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
-for ( const tier of [ "gl", "mesh" ] ) {
+// Babylon's tiers, and CSRender's (?renderer=csr: the mesh tier for now)
+for ( const [ tier, renderer ] of [
+	[ "gl", "" ],
+	[ "mesh", "" ],
+	[ "mesh", "csr" ],
+] ) {
 	test(
-		`meshes and the SDF world shadow each other (tier ${ tier })`,
+		"meshes and the SDF world shadow each other "
+			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
 		async ( { page } ) => {
 			const errors: string[] = [];
 
 			page.on( "pageerror", ( error ) => errors.push( error.message ) );
-			await page.goto( `/?scene=light&tier=${ tier }` );
+			await page.goto(
+				`/?scene=light&tier=${ tier }&renderer=${ renderer }`,
+			);
 			await page.waitForFunction( () => "sdfReady" in window );
 			await expect.poll( () => page.evaluate(
 				() => ( window as unknown as {

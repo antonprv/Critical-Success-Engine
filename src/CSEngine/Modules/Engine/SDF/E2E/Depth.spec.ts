@@ -29,14 +29,23 @@ async function Color( page: Page, x: number, y: number, z: number ): Promise<
 			: `other ${ r } ${ g } ${ b }`;
 }
 
-for ( const tier of [ "gl", "mesh" ] ) {
+// Babylon's tiers, and CSRender's (?renderer=csr: the mesh tier for now)
+for ( const [ tier, renderer ] of [
+	[ "gl", "" ],
+	[ "mesh", "" ],
+	[ "mesh", "csr" ],
+] ) {
 	test(
-		`meshes and the SDF world sort by depth (tier ${ tier })`,
+		"meshes and the SDF world sort by depth "
+			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
 		async ( { page } ) => {
 			const errors: string[] = [];
 
 			page.on( "pageerror", ( error ) => errors.push( error.message ) );
-			await page.goto( `/?scene=depth&tier=${ tier }&budget=1000` );
+			await page.goto(
+				`/?scene=depth&tier=${ tier }&renderer=${ renderer }`
+					+ "&budget=1000",
+			);
 			await page.waitForFunction( () => "sdfReady" in window );
 			await expect.poll( () => page.evaluate(
 				() => ( window as unknown as {
