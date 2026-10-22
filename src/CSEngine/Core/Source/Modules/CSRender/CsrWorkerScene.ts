@@ -458,7 +458,7 @@ export class CsrRegistry implements WorkerRegistry {
 			pool = new CsInstances(
 				this._scene.Scene,
 				CsScene.Shaped( CsrRegistry.Shape( mesh ) ),
-				CsScene.Lit(),
+				this._scene.Shaded( CsScene.Lit() ),
 			);
 			this._pools.set( key, pool );
 		}

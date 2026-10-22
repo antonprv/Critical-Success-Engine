@@ -1545,15 +1545,15 @@ describe( "RenderWorker", () => {
 
 		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort, sdfPort, devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr", shadows: false } );
 		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
-		expect( options ).toEqual( [ { csr: true }, { Shadows: false } ] );
+		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true } ] );
 		sdfPort.Receive( { changed: false } );
 		expect( csrScene.Wake ).not.toHaveBeenCalled();
 		sdfPort.Receive( { changed: true } );
 		expect( [ csrScene.Wake.mock.calls.length, handled.length ] ).toEqual( [ 1, 2 ] );
-		// the page says nothing of shadows: on
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), sdfPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr" } );
+		// the page says nothing of shadows: on; no occlusion, as it asks
+		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), sdfPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1, renderer: "csr", sdfOcclusion: false } );
 		await vi.waitFor( () => expect( options ).toHaveLength( 4 ) );
-		expect( options[3] ).toEqual( { Shadows: true } );
+		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false } );
 		vi.doUnmock( "virtual:cse/part/CsRender" );
 		vi.doUnmock( "@cse/sdf/csr" );
 	} );

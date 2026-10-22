@@ -97,6 +97,25 @@ type NodeMaterial =
 	| MeshStandardNodeMaterial
 	| MeshPhysicalNodeMaterial;
 
+/**
+ * Something that shades every entity's material (the SDF world's occlusion):
+ * Apply puts it in a material's nodes, Remove takes it out again.
+ */
+export interface CsShading {
+	Apply( material: Material ): void;
+	Remove( material: Material ): void;
+}
+
+/** An object's materials (a mesh's one or several; none for others). */
+function Materials( object: Object3D ): Material[] {
+	const material = ( object as Mesh ).material;
+
+	if ( material === undefined ) {
+		return [];
+	}
+	return Array.isArray( material ) ? material : [ material ];
+}
+
 /** The environment that lights Standard and Physical surfaces (IBL). */
 export type CsEnvironment = "Room" | null;
 
@@ -134,6 +153,16 @@ export class CsScene {
 	public readonly Camera = new PerspectiveCamera( 60, 1, 0.05, 500 );
 
 	public readonly Lights = new CsLights( this.Scene, this.Camera );
+
+	/**
+	 * What shades every entity's material besides its own look (the SDF
+	 * world's occlusion): given each material once, the ones there and every
+	 * new one, until taken away.
+	 */
+	private readonly _shadings: CsShading[] = [];
+
+	/** The materials shaded, by which shadings. */
+	private readonly _shaded = new Map<Material, Set<CsShading>>();
 
 	/** Run by the renderer before each frame (what goes to the GPU once). */
 	public readonly BeforeRender: ( () => void )[] = [];
@@ -187,6 +216,54 @@ export class CsScene {
 		return this._entities.size;
 	}
 
+	/** A shading for every entity's material, the ones there and to come. */
+	public AddShading( shading: CsShading ): void {
+		this._shadings.push( shading );
+		for ( const material of this._shaded.keys() ) {
+			this.Shade( material, shading );
+		}
+	}
+
+	/** Takes a shading off every material it shades. */
+	public RemoveShading( shading: CsShading ): void {
+		const index = this._shadings.indexOf( shading );
+
+		if ( index < 0 ) {
+			return;
+		}
+		this._shadings.splice( index, 1 );
+		// (every material known has every shading)
+		for ( const [ material, shadings ] of this._shaded ) {
+			shadings.delete( shading );
+			shading.Remove( material );
+			material.needsUpdate = true;
+		}
+	}
+
+	/**
+	 * A material an entity draws with, shaded by the scene's shadings (once
+	 * each); those of the scene's own pools too.
+	 */
+	public Shaded<T extends Material>( material: T ): T {
+		if ( !this._shaded.has( material ) ) {
+			this._shaded.set( material, new Set() );
+		}
+		for ( const shading of this._shadings ) {
+			this.Shade( material, shading );
+		}
+		return material;
+	}
+
+	private Shade( material: Material, shading: CsShading ): void {
+		const shadings = this._shaded.get( material )!;
+
+		if ( !shadings.has( shading ) ) {
+			shadings.add( shading );
+			shading.Apply( material );
+			material.needsUpdate = true;
+		}
+	}
+
 	public SetClearColor( r: number, g: number, b: number ): void {
 		this.Scene.background = CsScene.Srgb( [ r, g, b ] );
 	}
@@ -218,7 +295,9 @@ export class CsScene {
 	): void {
 		this.Remove( id );
 		const geometry = CsScene.Geometry( shape );
-		const material = CsScene.Material( shading, CsScene.Srgb( color ) );
+		const material = this.Shaded(
+			CsScene.Material( shading, CsScene.Srgb( color ) ),
+		);
 		const compile = this._options.Compile;
 		const mesh = new Mesh( geometry, compile ? this.Fallback : material );
 
@@ -278,6 +357,8 @@ export class CsScene {
 		root.traverse( ( child ) => {
 			child.castShadow = child.receiveShadow = ( child as Mesh ).isMesh
 				=== true;
+			Materials( child )
+				.forEach( ( material ) => this.Shaded( material ) );
 		} );
 		this.Add( id, root, [] );
 		this._animations.set(
@@ -332,7 +413,9 @@ export class CsScene {
 	): void {
 		this.Remove( id );
 		const geometry = CsScene.Geometry( shape );
-		const material = CsScene.Material( shading, CsScene.Srgb( color ) );
+		const material = this.Shaded(
+			CsScene.Material( shading, CsScene.Srgb( color ) ),
+		);
 		const instances = new InstancedMesh( geometry, material, poses.length );
 
 		poses.forEach(
@@ -356,7 +439,9 @@ export class CsScene {
 		shading: CsMaterial = "Lambert",
 	): void {
 		this.Remove( id );
-		const material = CsScene.Material( shading, new Color( 1, 1, 1 ) );
+		const material = this.Shaded(
+			CsScene.Material( shading, new Color( 1, 1, 1 ) ),
+		);
 
 		if ( this._options.Batches === "Merged" ) {
 			this.Merged( id, items, material, shading );
@@ -454,10 +539,10 @@ export class CsScene {
 
 		for ( const level of levels ) {
 			const geometry = CsScene.Geometry( level.Shape );
-			const material = CsScene.Material(
+			const material = this.Shaded( CsScene.Material(
 				shading,
 				CsScene.Srgb( level.Color ?? [ 0.8, 0.8, 0.8 ] ),
-			);
+			) );
 			const mesh = new Mesh( geometry, material );
 
 			mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
@@ -509,6 +594,7 @@ export class CsScene {
 		this.Scene.remove( entity );
 		for ( const own of this._owned.get( id )! ) {
 			own.dispose();
+			this._shaded.delete( own as Material );
 		}
 		this._animations.get( id )?.Mixer.stopAllAction();
 		this._entities.delete( id );

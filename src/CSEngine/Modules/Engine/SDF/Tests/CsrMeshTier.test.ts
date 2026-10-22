@@ -100,14 +100,18 @@ describe( "the receiver on CSRender", () => {
 		// another resolution: a new whole volume
 		expect( receiver.Handle( { Type: "volume", Epoch: 2, Volume: { ...Volume( 0, 4, 3 ), Resolution: [ 2, 2, 4 ] } } ) ).toBe( true );
 		expect( receiver.Volume!.Resolution ).toEqual( [ 2, 2, 4 ] );
-		const edits = new Float32Array( 3 );
-
-		expect( receiver.SetDynamic( edits ) ).toBe( true );
-		expect( receiver.Dynamic ).toBe( edits );
+		// the volume into the shaders' textures
+		expect( [ receiver.Nodes!.HasVolume, receiver.Nodes!.VolumeSize.value.z ] ).toEqual( [ true, 4 ] );
+		expect( receiver.SetDynamic( new Float32Array( 20 ) ) ).toBe( true );
+		expect( receiver.Nodes!.EditCount.value ).toBe( 1 );
+		// before a frame: the lights into the march, the hulls, the cuts
+		csr.BeforeRender.forEach( ( before ) => before() );
+		expect( receiver.Proxies!.Count ).toBe( 1 );
 		// a scene without an SDF world drops it all
 		receiver.Handle( { Type: "begin", Epoch: 3, Settings: null } );
 		expect( csr.Lights.Shadows ).toBe( false );
-		expect( [ receiver.Layer.Count, receiver.Volume, receiver.Dynamic, scene.children.filter( ( c ) => c instanceof Mesh ).length ] ).toEqual( [ 0, null, null, 0 ] );
+		expect( [ receiver.Layer.Count, receiver.Volume, receiver.Nodes, receiver.Proxies, csr.BeforeRender.length ] ).toEqual( [ 0, null, null, null, 0 ] );
+		expect( scene.children.filter( ( c ) => c instanceof Mesh ) ).toEqual( [] );
 		receiver.Dispose();
 		// shadows never, when the page says so; a map of a size asked
 		const never = new CsScene();

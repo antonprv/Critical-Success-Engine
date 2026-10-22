@@ -6,4 +6,6 @@
  * receiver.
  */
 export * from "./CsSdfMeshLayer";
+export * from "./CsSdfProxies";
 export * from "./CsSdfRenderReceiver";
+export * from "./SdfTsl";

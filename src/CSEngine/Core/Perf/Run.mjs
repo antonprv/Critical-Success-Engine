@@ -193,6 +193,12 @@ async function Measure( page, url, scenario ) {
 	const issues = [];
 	page.removeAllListeners( "pageerror" );
 	page.on( "pageerror", ( error ) => issues.push( error.message ) );
+	// the workers' errors too (a renderer that fails a frame says so there)
+	page.on( "console", ( message ) => {
+		if ( ( message.type() === "error" || message.type() === "warning" ) && issues.length < 20 ) {
+			issues.push( message.text().slice( 0, 2000 ) );
+		}
+	} );
 	await page.goto( `${ url }?scene=${ scenario.Scene }&uncapped${ Params ? `&${ Params }` : "" }` );
 	await Play( page );
 	await scenario.Act?.( page );

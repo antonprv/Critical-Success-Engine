@@ -8,11 +8,15 @@ import {
 	MeshLambertNodeMaterial,
 	type Scene,
 } from "three/webgpu";
+import { positionWorld } from "three/tsl";
+import { IsCarving, IsGlobal } from "../Edits/SdfEdit";
+import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import type {
 	MeshChunksUpdate,
 	SdfChunk,
 	SdfChunkSource,
 } from "../Mesh/MeshChunks";
+import { AllEdits, type SdfNodes } from "./SdfTsl";
 
 /** A colour, sRGB as the engine gives colours (Babylon's Color3 is one). */
 export interface Rgb {
@@ -30,6 +34,12 @@ export interface CsSdfMeshLayerOptions {
 	 * the whole world.
 	 */
 	ShadowLevels?: number;
+	/**
+	 * The scene's SDF shading state: the chunks a dynamic edit reaches are
+	 * cut where it changes the world (on screen and in the shadow maps), the
+	 * hulls draw it there (CsSdfProxies).
+	 */
+	Nodes?: SdfNodes;
 }
 
 /** Colours of material ids 0..7 until a game sets its own. */
@@ -62,6 +72,14 @@ export class CsSdfMeshLayer {
 
 	private readonly _shadowLevels: number;
 
+	/**
+	 * With the shading state: the material of the chunks a dynamic edit
+	 * reaches, cut where it changes the world; the others keep Material.
+	 */
+	public readonly CutMaterial: MeshLambertNodeMaterial | null = null;
+
+	private readonly _nodes: SdfNodes | null;
+
 	public constructor(
 		private readonly _scene: Scene,
 		public readonly Chunks: SdfChunkSource | null,
@@ -69,6 +87,47 @@ export class CsSdfMeshLayer {
 	) {
 		this._palette = options.Palette ?? CsDefaultPalette;
 		this._shadowLevels = options.ShadowLevels ?? 2;
+		this._nodes = options.Nodes ?? null;
+		if ( this._nodes ) {
+			const nodes = this._nodes;
+
+			this.CutMaterial = new MeshLambertNodeMaterial(
+				{ vertexColors: true },
+			);
+			// (the shadow maps take the same mask: the light falls in)
+			this.CutMaterial.maskNode = nodes.DynamicDistance(
+				positionWorld,
+				0,
+				AllEdits,
+			)
+				.lessThanEqual( nodes.CarveThreshold );
+		}
+	}
+
+	/**
+	 * Before every frame: the chunks a dynamic edit reaches get the cut
+	 * material, the others the plain one. Only what removes cuts: what an
+	 * edit adds is drawn by its hull over the chunks.
+	 */
+	public AssignCuts(): void {
+		const cut = this.CutMaterial;
+
+		if ( !cut ) {
+			return;
+		}
+		const reaches = this._nodes!.Dynamic.Edits
+			.filter( ( edit ) => IsCarving( edit.Op ) || IsGlobal( edit.Op ) )
+			.map( ( edit ) => SdfDynamicEdits.Reach( edit, 0.05 ) );
+
+		for ( const mesh of this._meshes.values() ) {
+			const { min, max } = mesh.geometry.boundingBox!;
+			const reached = reaches.some( ( reach ) => !reach || (
+				reach[0]! <= max.x && reach[3]! >= min.x
+				&& reach[1]! <= max.y && reach[4]! >= min.y
+				&& reach[2]! <= max.z && reach[5]! >= min.z ) );
+
+			mesh.material = reached ? cut : this.Material;
+		}
 	}
 
 	/** Chunks drawn now. */
@@ -123,6 +182,7 @@ export class CsSdfMeshLayer {
 	public Dispose(): void {
 		this.Clear();
 		this.Material.dispose();
+		this.CutMaterial?.dispose();
 		this.Chunks?.Dispose();
 	}
 
@@ -159,6 +219,7 @@ export class CsSdfMeshLayer {
 		// front faces do)
 		geometry.setIndex( new BufferAttribute( data.Indices, 1 ) );
 		geometry.computeBoundingSphere();
+		geometry.computeBoundingBox();
 		const mesh = new Mesh( geometry, this.Material );
 
 		mesh.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;

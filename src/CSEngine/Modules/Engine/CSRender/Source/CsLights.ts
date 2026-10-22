@@ -165,6 +165,13 @@ export class CsLights {
 		}
 	}
 
+	/** The point lights added (the SDF world's march lights itself by them). */
+	public get Points(): PointLight[] {
+		return [ ...this._lights.values() ].filter(
+			( light ) => light instanceof PointLight,
+		);
+	}
+
 	public Has( id: number ): boolean {
 		return this._lights.has( id );
 	}

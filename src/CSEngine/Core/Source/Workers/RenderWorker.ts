@@ -117,6 +117,7 @@ async function Csr(
 		const { CsSdfRenderReceiver } = await SdfRenderPart.Csr();
 		const sdf = new CsSdfRenderReceiver( csr.Scene.Csr, {
 			Shadows: message.shadows ?? true,
+			Occlusion: message.sdfOcclusion ?? true,
 		} );
 
 		message.sdfPort.onmessage = ( e: MessageEvent<SdfToRender> ) => {

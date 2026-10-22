@@ -1,37 +1,70 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CsScene } from "@cse/render";
+import type { Material } from "three/webgpu";
+import * as Tsl from "three/tsl";
+import type { CsScene, CsShading } from "@cse/render";
 import type { SdfToRender } from "../Engine/SdfProtocol";
 import type { SdfVolumeData } from "../Render/SdfVolumeTexture";
-import { CsSdfMeshLayer, type CsSdfMeshLayerOptions } from "./CsSdfMeshLayer";
+import {
+	CsDefaultPalette,
+	CsSdfMeshLayer,
+	type CsSdfMeshLayerOptions,
+} from "./CsSdfMeshLayer";
+import { CsSdfProxies, SdfLighting } from "./CsSdfProxies";
+import { SdfNodes } from "./SdfTsl";
 
-/**
- * The render worker's end of the SDF worker's port, on CSRender: the chunks
- * it sends, drawn as the mesh tier (in the sun's cascaded shadows, as every
- * mesh of the scene, where the scene asks for them), and the volume it
- * samples, kept whole. A scene's "begin" drops
- * the old scene's chunks; chunks of an older scene still on their way are
- * ignored.
- */
-export interface CsSdfReceiverOptions extends CsSdfMeshLayerOptions {
+/* eslint-disable @typescript-eslint/no-explicit-any -- TSL: typed loosely */
+type N = any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const {
+	materialColor,
+	normalWorld,
+	positionWorld,
+	varying,
+} = Tsl as unknown as Record<string, N>;
+
+export interface CsSdfReceiverOptions extends Omit<
+	CsSdfMeshLayerOptions,
+	"Nodes"
+> {
 	/** Shadows where a scene asks for them (false: never). Default true. */
 	Shadows?: boolean;
 	/** Texels along a side of the sun's shadow maps. Default 1024. */
 	ShadowMapSize?: number;
+	/**
+	 * The SDF world darkens the meshes near it (its occlusion). Default true.
+	 */
+	Occlusion?: boolean;
 }
 
+/**
+ * A scene with an SDF world: what its shaders share, and what draws its edits.
+ */
+interface World {
+	Nodes: SdfNodes;
+	Proxies: CsSdfProxies;
+	Occlusion: CsShading | null;
+	Before: () => void;
+}
+
+/**
+ * The render worker's end of the SDF worker's port, on CSRender: the chunks
+ * it sends, drawn as the mesh tier (in the sun's cascaded shadows, as every
+ * mesh of the scene, where the scene asks for them); the volume it samples,
+ * whole, into the shaders' 3D textures; the game's dynamic edits, drawn by
+ * ray-marched hulls over the chunks cut there; and the world's occlusion on
+ * every entity's material. A scene's "begin" drops the old scene's world;
+ * chunks of an older scene still on their way are ignored.
+ */
 export class CsSdfRenderReceiver {
 	private _layer: CsSdfMeshLayer;
 
 	/** The whole volume as last sent (parts come in slices). */
 	private _volume: SdfVolumeData | null = null;
 
-	/** Whether the current scene has an SDF world. */
-	private _world = false;
-
-	/** The current scene's dynamic edits, as last sent. */
-	private _dynamic: Float32Array | null = null;
+	private _world: World | null = null;
 
 	private _epoch = 0;
 
@@ -51,30 +84,21 @@ export class CsSdfRenderReceiver {
 		return this._volume;
 	}
 
-	/** The current scene's dynamic edits (null: none sent). */
-	public get Dynamic(): Float32Array | null {
-		return this._dynamic;
+	/** The current scene's shading state (null: it has no SDF world). */
+	public get Nodes(): SdfNodes | null {
+		return this._world?.Nodes ?? null;
+	}
+
+	/** The current scene's hulls of the dynamic edits (null: no SDF world). */
+	public get Proxies(): CsSdfProxies | null {
+		return this._world?.Proxies ?? null;
 	}
 
 	/** Takes a message; true if something to draw changed. */
 	public Handle( message: SdfToRender ): boolean {
 		if ( message.Type === "begin" ) {
 			this._epoch = message.Epoch;
-			this._world = message.Settings !== null;
-			this._volume = null;
-			this._dynamic = null;
-			this._layer.Dispose();
-			this._layer = new CsSdfMeshLayer(
-				this._scene.Scene,
-				null,
-				this._options,
-			);
-			// the sun's shadows over the world and the meshes, if asked
-			this._scene.Lights.SetShadows(
-				message.Settings?.Shadows && ( this._options.Shadows ?? true )
-					? { MapSize: this._options.ShadowMapSize ?? 1024 }
-					: null,
-			);
+			this.Reset( message.Settings?.Shadows ?? null );
 			return true;
 		}
 		if ( message.Epoch !== this._epoch ) {
@@ -99,13 +123,75 @@ export class CsSdfRenderReceiver {
 		if ( !this._world ) {
 			return false;
 		}
-		this._dynamic = packed;
+		this._world.Nodes.SetDynamic( packed );
 		return true;
 	}
 
 	public Dispose(): void {
+		this.Reset( null );
 		this._layer.Dispose();
+	}
+
+	/** Drops the old scene; `shadows` null: the new one has no SDF world. */
+	private Reset( shadows: boolean | null ): void {
+		const old = this._world;
+
+		if ( old ) {
+			this._scene.BeforeRender.splice(
+				this._scene.BeforeRender.indexOf( old.Before ),
+				1,
+			);
+			if ( old.Occlusion ) {
+				this._scene.RemoveShading( old.Occlusion );
+			}
+			old.Proxies.Dispose();
+			old.Nodes.Dispose();
+		}
+		this._world = null;
 		this._volume = null;
+		this._layer.Dispose();
+		// the sun's shadows over the world and the meshes, if asked
+		this._scene.Lights.SetShadows(
+			shadows && ( this._options.Shadows ?? true )
+				? { MapSize: this._options.ShadowMapSize ?? 1024 }
+				: null,
+		);
+		if ( shadows === null ) {
+			this._layer = new CsSdfMeshLayer(
+				this._scene.Scene,
+				null,
+				this._options,
+			);
+			return;
+		}
+		const nodes = new SdfNodes();
+		const lighting = new SdfLighting();
+
+		lighting.SetPalette( this._options.Palette ?? CsDefaultPalette );
+		this._layer = new CsSdfMeshLayer(
+			this._scene.Scene,
+			null,
+			{ ...this._options, Nodes: nodes },
+		);
+		const proxies = new CsSdfProxies( this._scene.Scene, nodes, lighting );
+		const world: World = {
+			Nodes: nodes,
+			Proxies: proxies,
+			Occlusion: this._options.Occlusion ?? true
+				? Occlusion( nodes )
+				: null,
+			Before: () => {
+				lighting.From( this._scene.Lights );
+				proxies.Update();
+				this._layer.AssignCuts();
+			},
+		};
+
+		this._scene.BeforeRender.push( world.Before );
+		if ( world.Occlusion ) {
+			this._scene.AddShading( world.Occlusion );
+		}
+		this._world = world;
 	}
 
 	/** A volume, or the slices of it that changed, into the whole one. */
@@ -120,13 +206,33 @@ export class CsSdfRenderReceiver {
 				( n, i ) => n === part.Resolution[i],
 			) ) {
 			volume.Data.set( part.Data, first * nx * ny * 4 );
-			return true;
-		}
-		if ( first !== 0 || last !== nz - 1 ) {
+		} else if ( first !== 0 || last !== nz - 1 ) {
 			// a part of a volume not had: wait for a whole one
 			return false;
+		} else {
+			this._volume = { ...part, Data: part.Data.slice(), First: 0 };
 		}
-		this._volume = { ...part, Data: part.Data.slice(), First: 0 };
+		this._world?.Nodes.SetVolume( part );
 		return true;
 	}
+}
+
+/**
+ * The world's occlusion on an entity's material: its colour darkened per
+ * vertex where the SDF world is near (two probes of the volume along the
+ * normal, the dynamic edits on it), as the Babylon renderer darkens them.
+ */
+function Occlusion( nodes: SdfNodes ): CsShading {
+	const visible = varying( nodes.VolumeLight( positionWorld, normalWorld ) );
+
+	return {
+		Apply: ( material: Material ) => {
+			( material as unknown as {
+				colorNode: N;
+			} ).colorNode = materialColor.mul( visible );
+		},
+		Remove: ( material: Material ) => {
+			( material as unknown as { colorNode: N; } ).colorNode = null;
+		},
+	};
 }

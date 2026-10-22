@@ -1,0 +1,333 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+/* eslint-disable @cse/max-len -- shader code: long expressions read best whole */
+import {
+	Color,
+	IcosahedronGeometry,
+	InstancedBufferAttribute,
+	InstancedMesh,
+	Matrix4,
+	MeshBasicNodeMaterial,
+	SRGBColorSpace,
+	Vector3,
+	Vector4,
+	type Scene,
+} from "three/webgpu";
+import * as Tsl from "three/tsl";
+import type { CsLights } from "@cse/render";
+import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
+import type { Aabb } from "../Spatial/Aabb";
+import type { Rgb } from "./CsSdfMeshLayer";
+import type { SdfNodes } from "./SdfTsl";
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- TSL's nodes typed loosely here: proxies of every type, swizzles and all */
+type N = any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const {
+	Break, Discard, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
+	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec2, vec3, vec4,
+	viewZToPerspectiveDepth,
+} = Tsl as unknown as Record<string, N>;
+
+/**
+ * An icosphere of one subdivision lies inside its sphere: its faces are
+ * nearer to the centre than its corners, so scaled by this, it holds the
+ * whole sphere - hardly more pixels than it.
+ */
+const HullScale = 1.1;
+
+const MaxSteps = 80;
+
+/** Point lights the march takes at most. */
+export const MaxPointLights = 4;
+
+/** What the march lights the world with: the scene's lights, as uniforms. */
+export class SdfLighting {
+	/** The way the sun shines, and its colour. */
+	public readonly SunDirection = uniform( new Vector3( -0.4, -1, -0.5 ) );
+
+	public readonly SunColor = uniform( new Color( 0.7, 0.7, 0.7 ) );
+
+	public readonly SkyColor = uniform( new Color( 0.65, 0.65, 0.65 ) );
+
+	public readonly GroundColor = uniform( new Color( 0.16, 0.16, 0.2 ) );
+
+	/** Two vec4s a light: position and range, colour times intensity. */
+	public readonly Points = uniformArray( Array.from( { length: MaxPointLights * 2 }, () => new Vector4() ), "vec4" );
+
+	public readonly PointCount = uniform( 0 );
+
+	/** Eight material colours (linear). */
+	public readonly Palette = uniformArray( Array.from( { length: 8 }, () => new Vector4( 1, 1, 1, 1 ) ), "vec4" );
+
+	/** Takes the scene's lights (the sky, the sun, its point lights). */
+	public From( lights: CsLights ): void {
+		const sun = lights.Sun;
+
+		this.SunDirection.value.subVectors( sun.target.position, sun.position ).normalize();
+		this.SunColor.value.copy( sun.color ).multiplyScalar( sun.intensity / Math.PI );
+		this.SkyColor.value.copy( lights.Sky.color ).multiplyScalar( lights.Sky.intensity / Math.PI );
+		this.GroundColor.value.copy( lights.Sky.groundColor ).multiplyScalar( lights.Sky.intensity / Math.PI );
+		const points = lights.Points.slice( 0, MaxPointLights );
+
+		points.forEach( ( light, k ) => {
+			( this.Points.array[k * 2] as Vector4 ).set( light.position.x, light.position.y, light.position.z, light.distance || 1e6 );
+			( this.Points.array[k * 2 + 1] as Vector4 ).set( light.color.r * light.intensity, light.color.g * light.intensity, light.color.b * light.intensity, 0 );
+		} );
+		this.PointCount.value = points.length;
+	}
+
+	/** The material colours (sRGB, as the engine gives colours). */
+	public SetPalette( palette: readonly Rgb[] ): void {
+		const color = new Color();
+
+		for ( let i = 0; i < 8; i++ ) {
+			const c = palette[i % palette.length]!;
+
+			color.setRGB( c.r, c.g, c.b, SRGBColorSpace );
+			( this.Palette.array[i] as Vector4 ).set( color.r, color.g, color.b, 1 );
+		}
+	}
+}
+
+/**
+ * The march through a hull: from the camera along the pixel's ray, within
+ * the hull's sphere, in the world with the edits of the hull's mask. Gives
+ * how far along the ray the surface is (x), whether the ray met it (y), and
+ * the field there as last read (z).
+ */
+function March( nodes: SdfNodes, sphere: N, mask: N, stepScale: N, relaxation: N ): N {
+	return Fn( () => {
+		const ro = cameraPosition;
+		const rd = normalize( positionWorld.sub( cameraPosition ) );
+		const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
+		const oc = ro.sub( sphere.xyz );
+		const b = dot( oc, rd );
+		const disc = b.mul( b ).sub( dot( oc, oc ).sub( sphere.w.mul( sphere.w ) ) );
+		const result = vec3( 0, 0, 0 ).toVar();
+
+		If( disc.greaterThanEqual( 0 ), () => {
+			const t = max( b.negate().sub( sqrt( disc ) ), 0 ).toVar();
+			const far = b.negate().add( sqrt( disc ) );
+			const near = h.mul( 0.05 );
+			const omega = float( relaxation ).toVar();
+			const previous = float( 0 ).toVar();
+			const stride = float( 0 ).toVar();
+
+			// over-relaxed (Keinert et al., "Enhanced Sphere Tracing"): steps
+			// longer than the distance while the spheres of two steps still
+			// overlap; where they don't, back to the last safe step
+			Loop( MaxSteps, () => {
+				const d = nodes.World( ro.add( rd.mul( t ) ), mask );
+				const r = abs( d ).mul( stepScale );
+
+				If( omega.greaterThan( 1 ).and( d.lessThan( 0 ).or( r.add( previous ).lessThan( stride ) ) ), () => {
+					t.addAssign( previous.sub( stride ) );
+					stride.assign( previous );
+					omega.assign( 1 );
+				} ).Else( () => {
+					result.z = d;
+					If( d.lessThan( max( t.mul( 0.0015 ), near ) ), () => {
+						result.x = t;
+						result.y = 1;
+						Break();
+					} );
+					stride.assign( max( r.mul( omega ), h.mul( 0.1 ) ) );
+					previous.assign( r );
+					t.addAssign( stride );
+					If( t.greaterThan( far ), () => {
+						Break();
+					} );
+				} );
+			} );
+		} );
+		return result;
+	} )();
+}
+
+/**
+ * The material the hulls draw with: the march, then the surface lit as the
+ * Babylon renderer lit it - the volume's and the edits' colours, the sky by
+ * the normal, the sun with a soft shadow marched through the world, the
+ * occlusion, the point lights - and its depth, so it sorts with every other
+ * mesh. Where the edits leave the world as it is, nothing: the chunks draw it.
+ */
+export function ProxyMaterial( nodes: SdfNodes, lighting: SdfLighting, threshold: N ): MeshBasicNodeMaterial {
+	const material = new MeshBasicNodeMaterial();
+	const sphere = attribute( "proxySphere", "vec4" );
+	const mask = int( attribute( "proxyMask", "float" ).add( 0.5 ) );
+	const march = March( nodes, sphere, mask, float( 0.9 ), float( 1 ) ).toVar( "cseMarch" );
+	const p = cameraPosition.add( normalize( positionWorld.sub( cameraPosition ) ).mul( march.x ) );
+	const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
+
+	const Shade = Fn( () => {
+		// missed, or where the edits leave the world as the chunks draw it
+		If( march.y.lessThan( 0.5 ).or( abs( march.z.sub( nodes.Volume( p ) ) ).lessThan( threshold ) ), () => {
+			Discard();
+		} );
+		const e = h.mul( 0.5 );
+		const k = vec2( 1, -1 );
+		const n = normalize(
+			k.xyy.mul( nodes.World( p.add( k.xyy.mul( e ) ), mask ) )
+				.add( k.yyx.mul( nodes.World( p.add( k.yyx.mul( e ) ), mask ) ) )
+				.add( k.yxy.mul( nodes.World( p.add( k.yxy.mul( e ) ), mask ) ) )
+				.add( k.xxx.mul( nodes.World( p.add( k.xxx.mul( e ) ), mask ) ) ),
+		).toVar();
+		const l = lighting.SunDirection.negate();
+		const lit = max( dot( n, l ), 0 ).toVar();
+		// two probes along the normal (a hull's pixels are the dearest)
+		const probe1 = h.mul( 2 );
+		const probe2 = h.mul( 4 );
+		const occlusion = clamp( probe1.sub( nodes.World( p.add( n.mul( probe1 ) ), mask ) ).div( probe1 ), 0, 1 )
+			.add( clamp( probe2.sub( nodes.World( p.add( n.mul( probe2 ) ), mask ) ).div( probe2 ), 0, 1 ).mul( 0.5 ) );
+		const ao = float( 1 ).sub( occlusion.div( 1.5 ) );
+
+		// the soft shadow: penumbra by the closest miss along a ray to the sun
+		If( lit.greaterThan( 0 ), () => {
+			const light = float( 1 ).toVar();
+			const t = h.toVar();
+			const start = p.add( n.mul( h ) );
+			const far = length( nodes.BoundsSize );
+
+			Loop( 32, () => {
+				const d = nodes.World( start.add( l.mul( t ) ), mask );
+
+				If( d.lessThan( nodes.Range.mul( 0.9 ) ), () => {
+					light.assign( min( light, d.mul( 8 ).div( t ) ) );
+				} );
+				t.addAssign( clamp( d, h.mul( 0.5 ), nodes.Range ) );
+				If( light.lessThan( 0.01 ).or( t.greaterThan( far ) ), () => {
+					Break();
+				} );
+			} );
+			light.assign( clamp( light, 0, 1 ) );
+			lit.mulAssign( light.mul( light ).mul( float( 3 ).sub( light.mul( 2 ) ) ) );
+		} );
+		// the colour: the nearest texel's materials, then the edits' where they show
+		const q = p.sub( n.mul( h.mul( 0.5 ) ) );
+		const material = nodes.VolumeMaterial( q );
+		const albedo = mix(
+			lighting.Palette.element( int( material.x ).bitAnd( 7 ) ).xyz,
+			lighting.Palette.element( int( material.y ).bitAnd( 7 ) ).xyz,
+			material.z,
+		).toVar();
+
+		nodes.EditColors( q, mask, lighting.Palette, albedo );
+
+		const sky = mix( lighting.GroundColor, lighting.SkyColor, n.y.mul( 0.5 ).add( 0.5 ) );
+		const points = vec3( 0 ).toVar();
+
+		Loop( MaxPointLights, ( { i }: { i: N; } ) => {
+			If( float( i ).greaterThanEqual( lighting.PointCount ), () => {
+				Break();
+			} );
+			const place = lighting.Points.element( i.mul( 2 ) );
+			const towards = place.xyz.sub( p );
+			const distance = length( towards );
+			const fade = max( 0, float( 1 ).sub( distance.div( place.w ) ) );
+
+			points.addAssign( lighting.Points.element( i.mul( 2 ).add( 1 ) ).xyz.mul( max( dot( n, towards.div( max( distance, 1e-6 ) ) ), 0 ) ).mul( fade ) );
+		} );
+		return vec4( albedo.mul( ao ).mul( sky.add( lighting.SunColor.mul( lit ) ) )
+			.add( albedo.mul( points ) ), 1 );
+	} );
+
+	material.colorNode = Shade();
+	material.depthNode = viewZToPerspectiveDepth( cameraViewMatrix.mul( vec4( p, 1 ) ).z, cameraNear, cameraFar );
+	return material;
+}
+
+/**
+ * The dynamic edits over the mesh tier on CSRender: a ray-marched hull
+ * around each bounded edit draws the world as the edits change it (the
+ * chunks are cut there, CsSdfCarve). The hulls are instances of one mesh,
+ * each carrying its sphere and the edits it marches; without a volume there
+ * is nothing to march, and they stay hidden.
+ */
+export class CsSdfProxies {
+	public readonly Material: MeshBasicNodeMaterial;
+
+	public readonly Mesh: InstancedMesh;
+
+	private readonly _spheres: InstancedBufferAttribute;
+
+	private readonly _masks: InstancedBufferAttribute;
+
+	private readonly _matrix = new Matrix4();
+
+	public constructor(
+		private readonly _scene: Scene,
+		private readonly _nodes: SdfNodes,
+		lighting: SdfLighting,
+		private readonly _capacity = 16,
+	) {
+		const geometry = new IcosahedronGeometry( 1, 1 );
+
+		this._spheres = new InstancedBufferAttribute( new Float32Array( _capacity * 4 ), 4 );
+		this._masks = new InstancedBufferAttribute( new Float32Array( _capacity ), 1 );
+		geometry.setAttribute( "proxySphere", this._spheres );
+		geometry.setAttribute( "proxyMask", this._masks );
+		this.Material = ProxyMaterial( _nodes, lighting, _nodes.CarveThreshold );
+		this.Mesh = new InstancedMesh( geometry, this.Material, _capacity );
+		// its instances are anywhere: never culled as a whole
+		this.Mesh.frustumCulled = false;
+		this.Mesh.count = 0;
+		_scene.add( this.Mesh );
+	}
+
+	/** Hulls shown now. */
+	public get Count(): number {
+		return this.Mesh.count;
+	}
+
+	/** A hull around every bounded dynamic edit (before every frame). */
+	public Update(): void {
+		const edits = this._nodes.HasVolume ? this._nodes.Dynamic.Edits : [];
+		const reaches = edits.map( ( edit ) => SdfDynamicEdits.Reach( edit ) );
+		let count = 0;
+
+		reaches.forEach( ( reach ) => {
+			if ( !reach || count === this._capacity ) {
+				return; // an intersection changes everything: not drawn
+			}
+			const radius = ( reach[3]! - reach[0]! ) / 2;
+			const [ x, y, z ] = [ ( reach[0]! + reach[3]! ) / 2, ( reach[1]! + reach[4]! ) / 2, ( reach[2]! + reach[5]! ) / 2 ];
+			const size = radius * HullScale;
+
+			this.Mesh.setMatrixAt( count, this._matrix.makeScale( size, size, size ).setPosition( x, y, z ) );
+			this._spheres.setXYZW( count, x, y, z, radius );
+			this._masks.setX( count, MaskOf( reach, reaches ) );
+			count++;
+		} );
+		this.Mesh.count = count;
+		this.Mesh.instanceMatrix.needsUpdate = true;
+		this._spheres.needsUpdate = true;
+		this._masks.needsUpdate = true;
+	}
+
+	public Dispose(): void {
+		this._scene.remove( this.Mesh );
+		this.Mesh.geometry.dispose();
+		this.Mesh.dispose();
+		this.Material.dispose();
+	}
+}
+
+/**
+ * The edits a hull marches: every one whose reach meets its own (itself
+ * among them), and every intersection (it reaches everywhere).
+ */
+export function MaskOf( reach: Aabb, reaches: readonly ( Aabb | null )[] ): number {
+	let mask = 0;
+
+	reaches.forEach( ( other, i ) => {
+		if ( !other || other[0]! <= reach[3]! && other[3]! >= reach[0]!
+			&& other[1]! <= reach[4]! && other[4]! >= reach[1]!
+			&& other[2]! <= reach[5]! && other[5]! >= reach[2]! ) {
+			mask |= 1 << i;
+		}
+	} );
+	return mask;
+}
