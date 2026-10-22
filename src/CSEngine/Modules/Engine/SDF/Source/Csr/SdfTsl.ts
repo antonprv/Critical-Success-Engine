@@ -205,6 +205,11 @@ export const DecodeTexel = Fn( ( [ texel ]: N[] ) => {
 	);
 } ).setLayout( { name: "cseSdfDecodeTexel", type: "vec4", inputs: [ { name: "texel", type: "vec4" } ] } );
 
+/** A 3D texture whose slices can be sent alone (CSRender's three.js). */
+interface Layered {
+	addLayerUpdate( slice: number ): void;
+}
+
 /** The world's functions over the shading state (SdfNodes.Kit). */
 interface Kit {
 	volume: N;
@@ -746,6 +751,15 @@ export class SdfNodes {
 			materials[at * 4] = data[t * 4 + 1]!;
 			materials[at * 4 + 1] = data[t * 4 + 2]!;
 			materials[at * 4 + 2] = data[t * 4 + 3]!;
+		}
+		// the same volume: only the slices that came sent again
+		if ( same ) {
+			const slices = data.length / ( slice * 4 );
+
+			for ( let z = first; z < first + slices; z++ ) {
+				( this.Distance as unknown as Layered ).addLayerUpdate( z );
+				( this.Materials as unknown as Layered ).addLayerUpdate( z );
+			}
 		}
 		this.Distance.needsUpdate = true;
 		this.Materials.needsUpdate = true;

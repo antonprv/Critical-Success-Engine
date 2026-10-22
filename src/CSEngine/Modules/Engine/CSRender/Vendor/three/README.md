@@ -16,6 +16,7 @@ them; meshoptimizer's decoder, ktx-parse, zstddec - MIT).
 
 | File | Change |
 |---|---|
+| `src/textures/Data3DTexture.js`, `src/renderers/webgl-fallback/utils/WebGLTextureUtils.js` | a 3D texture marks slices to send again (`addLayerUpdate`, as `DataArrayTexture`'s layers), and the WebGL backend sends only those (WebGPU's already did): an edit of the SDF world changes a few slices of its volume, not all |
 | `src/nodes/core/NodeBuilder.js` | `buildFunctionNode` keeps a laid-out function's code for one builder and one shader stage, not for the backend: built again in each shader, it declares there the uniforms it reads (kept for the backend, a later shader had them undeclared, so a function reading uniforms could have no layout and was inlined at every call) |
 | `examples/jsm/csm/CSMShadowNode.js` | the cascade is picked by the depth of the material's `receivedShadowPositionNode` where it has one (a ray-marched SDF surface lies far from the faces drawn), else by the fragment's, as before |
 | `src/renderers/common/QuadMesh.js` | the full-screen triangle has a `cse_vertexIndex` attribute (0, 1, 2): WebGL1's vertex index, GLSL ES 1.00 has no `gl_VertexID` |

@@ -42,6 +42,8 @@ describe( "the SDF world's shading state", () => {
 		// the slices of the same shape: into the textures it has
 		nodes.SetVolume( { ...Volume(), Data: new Uint8Array( 4 * 4 ).fill( 7 ), First: 1 } );
 		expect( nodes.Distance ).toBe( first );
+		// only the slice that came is sent again
+		expect( [ ...( nodes.Distance as unknown as { layerUpdates: Set<number>; } ).layerUpdates ] ).toEqual( [ 1 ] );
 		expect( [ ( nodes.Distance.image.data as Uint8Array )[0], ( nodes.Distance.image.data as Uint8Array )[4] ] ).toEqual( [ 255, 7 ] );
 		expect( ( nodes.Materials.image.data as Uint8Array )[4 * 4] ).toBe( 7 );
 		// another shape: new textures

@@ -105,6 +105,31 @@ class Data3DTexture extends Texture {
 		 */
 		this.unpackAlignment = 1;
 
+		// CSE: the slices (z) to send again, as DataArrayTexture's layers: an
+		// edit of the SDF world changes a few of a volume's slices, not all
+		this.layerUpdates = new Set();
+
+	}
+
+	/**
+	 * CSE: marks a slice (z) to send again instead of the whole volume (as
+	 * DataArrayTexture.addLayerUpdate).
+	 *
+	 * @param {number} layerIndex - The slice that should be updated.
+	 */
+	addLayerUpdate( layerIndex ) {
+
+		this.layerUpdates.add( layerIndex );
+
+	}
+
+	/**
+	 * CSE: resets the slices to send.
+	 */
+	clearLayerUpdates() {
+
+		this.layerUpdates.clear();
+
 	}
 
 	/**
