@@ -14,7 +14,19 @@ export type MeshDescriptor =
 	| { shape: RendMesh.Capsule; radius: number; height: number; }
 	| { shape: RendMesh.Cylinder; diameter: number; height: number; }
 	| { shape: RendMesh.Triangles; vertices: number[]; }
-	| { shape: RendMesh.Gltf; rootUrl: string; sceneFilename: string; };
+	| { shape: RendMesh.Gltf; rootUrl: string; sceneFilename: string; }
+	/**
+	 * A light at the entity, its colour the entity's (a spot shines along the
+	 * entity's forward, local -Z): candela, metres (0: no end), radians.
+	 */
+	| {
+		shape: RendMesh.Light;
+		kind: "Point" | "Spot";
+		intensity: number;
+		range: number;
+		angle?: number;
+		penumbra?: number;
+	};
 
 export interface CameraPose {
 	transform: FlatTransform;

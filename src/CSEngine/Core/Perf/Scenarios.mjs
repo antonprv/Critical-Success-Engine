@@ -17,6 +17,7 @@ const PerfSuite = resolve( dirname( fileURLToPath( import.meta.url ) ), "../../.
 export const Scenarios = [
 	{ Id: "empty", Project: PerfSuite, Scene: "empty", Description: "PerfSuite: a camera and nothing else - the engine's own cost per frame." },
 	{ Id: "entities-10k", Project: PerfSuite, Scene: "entities-10k", Description: "PerfSuite: 10 000 static boxes, no physics - the cost per drawn entity (stands in for \"10 000 sprites\": the engine has no sprites yet)." },
+	{ Id: "forward-plus-lights", Project: PerfSuite, Scene: "forward-plus-lights", Description: "PerfSuite: 256 moving coloured point lights over a floor and 100 boxes - Forward+ (clustered shading), CSRender's Auto lighting past eight lights." },
 	{ Id: "static-100k", Project: PerfSuite, Scene: "static-100k", Description: "PerfSuite: one static mesh of 100 352 triangles." },
 	{ Id: "physics-2000", Project: PerfSuite, Scene: "physics-2000", Description: "PerfSuite: 2 000 dynamic balls (CSPhysics) stirred by a kinematic paddle, so they stay awake." },
 	{ Id: "interop", Project: PerfSuite, Scene: "interop", Description: "PerfSuite: TypeScript calls a C# component 500 times a frame through a contract, and it calls TypeScript 500 times back." },

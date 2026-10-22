@@ -298,7 +298,9 @@ export function ParseProject( text: string ): CseProject {
 			? record["Template"]
 			: "",
 		Genre: genre as Genre,
-		...( kind === ProjectKind.Program ? { Kind: ProjectKind.Program } : {} ),
+		...( kind === ProjectKind.Program
+			? { Kind: ProjectKind.Program }
+			: {} ),
 		Modules: modules,
 		Plugins: ( Array.isArray( record["Plugins"] )
 			? record["Plugins"]

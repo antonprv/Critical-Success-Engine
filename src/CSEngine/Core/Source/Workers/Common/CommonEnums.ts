@@ -86,6 +86,8 @@ export const enum RendMesh {
 	 */
 	Triangles,
 	Gltf,
+	/** A point or spot light where the entity is (the Light component). */
+	Light,
 }
 
 export const enum RendOpType {

@@ -424,7 +424,8 @@ describe( "templates and new projects", () => {
 		const template = ListTemplates( templates )
 			.find( ( t ) => t.Name === "Program" )!;
 
-		expect( template ).toMatchObject( { Kind: "Program", Genre: "Application" } );
+		expect( template )
+			.toMatchObject( { Kind: "Program", Genre: "Application" } );
 		const created = CreateProject(
 			{
 				TemplatesDirectory: templates,
@@ -437,11 +438,21 @@ describe( "templates and new projects", () => {
 		const project = ParseProject( readFileSync( created.File, "utf8" ) );
 
 		expect( project ).toMatchObject(
-			{ Name: "Hello", Kind: "Program", Genre: "Application", Template: "Program" },
+			{
+				Name: "Hello",
+				Kind: "Program",
+				Genre: "Application",
+				Template: "Program",
+			},
 		);
 		expect( existsSync( join( sandbox, "Hello", "Source", "Program.ts" ) ) )
 			.toBe( true );
-		expect( readFileSync( join( sandbox, "Hello", "Source", "Program.ts" ), "utf8" ) )
+		expect(
+			readFileSync(
+				join( sandbox, "Hello", "Source", "Program.ts" ),
+				"utf8",
+			),
+		)
 			.not.toContain( "TemplateProject\"" );
 	} );
 

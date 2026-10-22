@@ -17,6 +17,7 @@ import {
 } from "@cse/core/Engine/Components/Camera/CameraComponent";
 import { CSharp } from "@cse/core/Engine/Components/CSharp";
 import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
+import { Light } from "@cse/core/Engine/Components/Light";
 import {
 	KinematicBody,
 } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
@@ -31,6 +32,7 @@ import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
 import { SdfWorm } from "@cse/core/Engine/Components/Sdf/SdfWorm";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { Flyover } from "../Scripts/Flyover";
+import { Orbit } from "../Scripts/Orbit";
 import { Spin } from "../Scripts/Spin";
 import { UiLoad } from "../Scripts/UiLoad";
 
@@ -93,6 +95,43 @@ export const EntitiesScene = Scene(
 			),
 		),
 		Camera( [0, 45, 60], [0, 0, 0] ),
+	],
+);
+
+/**
+ * Forward+'s scene: 256 coloured point lights, each on a circle of its own,
+ * over a floor and 100 boxes - more lights than Forward draws (eight): the
+ * clustered shading lists those reaching each cluster of the view.
+ */
+export const ForwardPlusScene = Scene(
+	"forward-plus-lights",
+	"Forward+ lights",
+	"256 moving coloured point lights over a floor and 100 boxes (clustered shading).",
+	[
+		Ent( "Floor", [ Comp( MeshRenderer, { Mesh: Meshes.Box( 60, 0.2, 60 ), Color: [ 0.6, 0.6, 0.6 ] } ) ], { position: [ 0, -0.1, 0 ] } ),
+		...Array.from( { length: 100 }, ( _, i ) => Ent(
+			`Box ${ i }`,
+			[ Comp( MeshRenderer, { Mesh: Meshes.Box( 1, 1, 1 ), Color: [ 0.8, 0.8, 0.8 ] } ) ],
+			{ position: [ ( i % 10 ) * 5 - 22.5, 0.5, Math.floor( i / 10 ) * 5 - 22.5 ] },
+		) ),
+		...Array.from( { length: 256 }, ( _, i ) => Ent(
+			`Light ${ i }`,
+			[
+				Comp( Light, {
+					Intensity: 6,
+					Range: 6,
+					Color: [ 0.4 + ( i % 3 ) * 0.3, 0.4 + ( i % 5 ) * 0.15, 0.4 + ( i % 7 ) * 0.1 ],
+				} ),
+				Comp( Orbit, {
+					Center: [ ( i % 16 ) * 3.5 - 26, 1, Math.floor( i / 16 ) * 3.5 - 26 ],
+					Radius: 1 + ( i % 4 ) * 0.4,
+					Speed: i % 2 === 0 ? 0.8 : -0.6,
+					Phase: i * 0.7,
+				} ),
+			],
+			{ position: [ 0, 1, 0 ] },
+		) ),
+		Camera( [ 0, 30, 40 ], [ 0, 0, 0 ] ),
 	],
 );
 
@@ -667,6 +706,7 @@ export const SdfFractalScene: SceneManifest = {
 export const PerfScenes = [
 	EmptyScene,
 	EntitiesScene,
+	ForwardPlusScene,
 	GeometryScene,
 	PhysicsScene,
 	InteropScene,

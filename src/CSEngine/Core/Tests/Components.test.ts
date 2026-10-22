@@ -7,7 +7,9 @@ import {
 	FixedCamera,
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import { Follower } from "../Source/Engine/Components/Follower";
+import { RendMesh } from "../Source/Workers/Common/CommonEnums";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
+import { Light } from "../Source/Engine/Components/Light";
 import {
 	MovementPreset,
 	MProfile,
@@ -61,6 +63,65 @@ const find = <T extends PhysOpType>(
 const settle = async (): Promise<void> => {
 	await Promise.resolve(); await Promise.resolve();
 };
+
+describe( "Light", () => {
+	it(
+		"spawns a point light at its entity, white unless told; a spot one "
+			+ "with its cone",
+		() => {
+			const t = MakeEngine();
+			const point = t.world.Spawn(
+				Ent(
+					"Lamp",
+					[ Comp( Light, { Intensity: 4, Range: 3 } ) ],
+					{ position: [ 1, 2, 3 ] },
+				),
+			);
+			const spot = t.world.Spawn(
+				Ent(
+					"Spot",
+					[
+						Comp(
+							Light,
+							{
+								Kind: "Spot",
+								Angle: 0.4,
+								Penumbra: 0.2,
+								Color: [ 1, 0, 0 ],
+							},
+						),
+					],
+				),
+			);
+
+			t.world.FlushLifecycle();
+			expect( t.ports.render.sent[0] ).toMatchObject( {
+				operation: RendOpType.SpawnEntity,
+				entityId: point.Id,
+				mesh: {
+					shape: RendMesh.Light,
+					kind: "Point",
+					intensity: 4,
+					range: 3,
+				},
+				color: [ 1, 1, 1 ],
+				transform: [ 1, 2, 3, 0, 0, 0, 1 ],
+			} );
+			expect( t.ports.render.sent[1] ).toMatchObject( {
+				entityId: spot.Id,
+				mesh: {
+					shape: RendMesh.Light,
+					kind: "Spot",
+					angle: 0.4,
+					penumbra: 0.2,
+				},
+				color: [ 1, 0, 0 ],
+			} );
+			// it moves with its entity, as a mesh does
+			expect( t.world.Renderables.has( point.Id ) ).toBe( true );
+		},
+	);
+} );
 
 describe( "MeshRenderer", () => {
 	it(

@@ -138,6 +138,28 @@ describe( "the game's entities in CSRender", () => {
 		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels ) };
 	}
 
+	it( "a light entity: the scene's point or spot light, moving with its pose, shown, coloured, gone with it or the scene", () => {
+		const { scene, registry } = Registry();
+
+		registry.Spawn( 1, { shape: RendMesh.Light, kind: "Point", intensity: 5, range: 4 }, [ 1, 2, 3, 0, 0, 0, 1 ] );
+		registry.Spawn( 2, { shape: RendMesh.Light, kind: "Spot", intensity: 5, range: 4, angle: 0.3, penumbra: 0.1 }, Pose, [ 1, 0, 0 ] );
+		registry.Spawn( 3, { shape: RendMesh.Light, kind: "Spot", intensity: 5, range: 4 }, Pose );
+		expect( scene.Lights.Count ).toBe( 3 );
+		expect( scene.Lights.Points[0]!.position.toArray() ).toEqual( [ 1, 2, 3 ] );
+		const buffer = new Float64Array( [ 1, 4, 5, 6, 0, 0, 0, 1 ] ).buffer;
+
+		registry.ApplyTransformBatch( buffer, 1 );
+		expect( scene.Lights.Points[0]!.position.toArray() ).toEqual( [ 4, 5, 6 ] );
+		registry.SetVisible( 1, false );
+		expect( scene.Lights.Points[0]!.visible ).toBe( false );
+		registry.SetColor( 1, [ 0, 1, 0 ] );
+		expect( scene.Lights.Points[0]!.color.g ).toBeCloseTo( 1 );
+		registry.Remove( 1 );
+		expect( scene.Lights.Count ).toBe( 2 );
+		registry.Clear();
+		expect( scene.Lights.Count ).toBe( 0 );
+	} );
+
 	it( "are made by the render worker's part: a scene and the registry on it", async () => {
 		const { three, Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );

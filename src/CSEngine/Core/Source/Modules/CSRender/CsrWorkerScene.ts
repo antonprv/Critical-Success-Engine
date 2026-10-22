@@ -230,7 +230,7 @@ export class CsrWorkerScene implements WorkerScene {
  */
 type Primitive = Exclude<
 	MeshDescriptor,
-	{ shape: RendMesh.Triangles | RendMesh.Gltf; }
+	{ shape: RendMesh.Triangles | RendMesh.Gltf | RendMesh.Light; }
 >;
 
 /**
@@ -241,6 +241,7 @@ type Primitive = Exclude<
 type Entry =
 	| { Pool: CsInstances; Slot: number; }
 	| { Own: true; }
+	| { Light: true; }
 	| { Loading: object; };
 
 const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
@@ -303,6 +304,28 @@ export class CsrRegistry implements WorkerRegistry {
 					transform,
 				);
 				return;
+			case RendMesh.Light: {
+				const at: Tuple3 = [ transform[0], transform[1], transform[2] ];
+				const shared = {
+					Color: color ?? [ 1, 1, 1 ] as Tuple3,
+					Intensity: mesh.intensity,
+					Range: mesh.range,
+				};
+
+				this._scene.Lights.Add( id, mesh.kind === "Spot"
+					? {
+						...shared,
+						Kind: "Spot",
+						Position: at,
+						Direction: [ 0, 0, -1 ],
+						Angle: mesh.angle ?? Math.PI / 6,
+						Penumbra: mesh.penumbra ?? 0,
+					}
+					: { ...shared, Kind: "Point", Position: at } );
+				this._scene.Lights.SetPose( id, transform );
+				this._entries.set( id, { Light: true } );
+				return;
+			}
 			default: {
 				if ( !this._pooled ) {
 					this._scene.Spawn(
@@ -341,6 +364,8 @@ export class CsrRegistry implements WorkerRegistry {
 			}
 		} else if ( "Own" in entry ) {
 			this._scene.Remove( id );
+		} else if ( "Light" in entry ) {
+			this._scene.Lights.Remove( id );
 		}
 	}
 
@@ -349,6 +374,8 @@ export class CsrRegistry implements WorkerRegistry {
 
 		if ( entry && "Pool" in entry ) {
 			entry.Pool.SetVisible( entry.Slot, visible );
+		} else if ( entry && "Light" in entry ) {
+			this._scene.Lights.SetVisible( id, visible );
 		} else {
 			this._scene.SetVisible( id, visible );
 		}
@@ -359,6 +386,8 @@ export class CsrRegistry implements WorkerRegistry {
 
 		if ( entry && "Pool" in entry ) {
 			entry.Pool.SetColor( entry.Slot, color );
+		} else if ( entry && "Light" in entry ) {
+			this._scene.Lights.SetColor( id, color );
 		} else {
 			this._scene.SetColor( id, color );
 		}
@@ -376,6 +405,11 @@ export class CsrRegistry implements WorkerRegistry {
 	}
 
 	public Clear(): void {
+		for ( const [ id, entry ] of this._entries ) {
+			if ( "Light" in entry ) {
+				this._scene.Lights.Remove( id );
+			}
+		}
 		this._scene.Clear();
 		for ( const pool of this._pools.values() ) {
 			pool.Dispose();
@@ -405,6 +439,11 @@ export class CsrRegistry implements WorkerRegistry {
 					view[base + 1]!, view[base + 2]!, view[base + 3]!,
 					view[base + 4]!, view[base + 5]!, view[base + 6]!,
 					view[base + 7]!,
+				);
+			} else if ( "Light" in entry ) {
+				this._scene.Lights.SetPose(
+					id,
+					view.subarray( base + 1, base + 8 ) as unknown as number[],
 				);
 			} else {
 				this._scene.SetPose( id, [
