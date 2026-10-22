@@ -21,19 +21,29 @@ interface Probe {
 	Pending: number;
 }
 
+/**
+ * CSRender's tier B drawn at half the pixels each way: on SwiftShader (the
+ * CPU's rasterizer) its frame takes seconds; what is checked doesn't change.
+ */
+function Half( tier?: string, renderer?: string ): string {
+	return renderer === "csr" && tier === "gl" ? "&dpr=0.5" : "";
+}
+
 for ( const [ tier, allowed, renderer ] of [
 	// the GPU marches the formula itself: only silhouettes may differ
 	[ "gl", 0.02, "" ],
 	// the meshes sample it in cells (coarser further off): thin fins go
 	[ "mesh", 0.1, "" ],
-	// CSRender's mesh tier (?renderer=csr; its tier B is too slow on
-	// SwiftShader until it marches with cones and the checkerboard)
+	// CSRender's (?renderer=csr)
+	[ "gl", 0.02, "csr" ],
 	[ "mesh", 0.1, "csr" ],
 ] as const ) {
 	test(
 		"the GPU draws the formula's surface "
 			+ `(tier ${ tier }${ renderer ? `, ${ renderer }` : "" })`,
 		async ( { page } ) => {
+			// its shaders compile on SwiftShader for a minute or so
+			test.setTimeout( Half( tier, renderer ) ? 300_000 : 120_000 );
 			const errors: string[] = [];
 
 			page.on( "pageerror", ( error ) => errors.push( error.message ) );
@@ -41,6 +51,7 @@ for ( const [ tier, allowed, renderer ] of [
 			// given: no one put down on the floor)
 			await page.goto(
 				`/?scene=fractal&tier=${ tier }&renderer=${ renderer }`
+					+ Half( tier, renderer )
 					+ "&cam=-1.2083,1.2,12,0,0,0",
 			);
 			await page.waitForFunction( () => "sdfReady" in window );

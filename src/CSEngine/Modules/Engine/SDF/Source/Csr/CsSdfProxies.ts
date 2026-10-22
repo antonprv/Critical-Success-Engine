@@ -12,6 +12,7 @@ import {
 	MeshLambertNodeMaterial,
 	type Light,
 	type NodeBuilder,
+	type Side,
 	type Texture,
 	SRGBColorSpace,
 	Vector3,
@@ -32,8 +33,8 @@ type N = any;
 const {
 	bool, diffuseColor, lights, transformDirection,
 	Break, Fn, If, Loop, abs, attribute, cameraNear, cameraFar, cameraPosition, cameraViewMatrix, clamp, dot,
-	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec3, vec4,
-	cameraProjectionMatrix, cameraWorldMatrix, screenSize, screenUV, texture, viewZToOrthographicDepth, viewZToPerspectiveDepth,
+	float, int, length, max, min, mix, normalize, positionWorld, sqrt, uniform, uniformArray, vec2, vec3, vec4,
+	cameraProjectionMatrix, cameraWorldMatrix, floor, screenSize, screenUV, texture, viewZToOrthographicDepth, viewZToPerspectiveDepth,
 } = Tsl as unknown as Record<string, N>;
 
 /**
@@ -146,6 +147,52 @@ export interface ConeStart {
 	Tan: N;
 }
 
+/**
+ * The light buffer (sdf-design.md 21.8 item 6): the soft shadow, the
+ * occlusion and how far along its ray (r, g, b; b 0: nothing there) of a
+ * coarser grid of the screen's rays, marched in a pass of its own.
+ */
+export interface LightBuffer {
+	Texture: Texture;
+	/** Its texels across and down. */
+	Size: N;
+}
+
+/**
+ * The shadow and occlusion at this pixel t along its ray, from the light
+ * buffer's four nearest texels that saw the same surface (as far along
+ * their rays, within `tolerance`), weighed by nearness - else the one
+ * nearest in depth (an edge, softened a little).
+ */
+function LightFrom( light: LightBuffer, t: N, tolerance: N ): N {
+	return Fn( () => {
+		const at = screenUV.mul( light.Size ).sub( 0.5 );
+		const base = floor( at );
+		const f = at.sub( base );
+		const sum = vec3( 0 ).toVar();
+		const nearest = vec2( 1 ).toVar();
+		const gap = float( 1e30 ).toVar();
+
+		for ( const [ i, j ] of [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ] ] as const ) {
+			const uv = clamp( base.add( vec2( i, j ) ), vec2( 0 ), light.Size.sub( 1 ) ).add( 0.5 )
+				.div( light.Size );
+			const s = texture( light.Texture, uv ).toVar();
+			const w = ( i === 0 ? float( 1 ).sub( f.x ) : f.x ).mul( j === 0 ? float( 1 ).sub( f.y ) : f.y );
+			const there = s.z.greaterThan( 0 );
+			const apart = abs( s.z.sub( t ) );
+
+			If( there.and( apart.lessThan( tolerance ) ), () => {
+				sum.addAssign( vec3( s.xy, 1 ).mul( max( w, 1e-3 ) ) );
+			} );
+			If( there.and( apart.lessThan( gap ) ), () => {
+				gap.assign( apart );
+				nearest.assign( s.xy );
+			} );
+		}
+		return sum.z.greaterThan( 0 ).select( sum.xy.div( max( sum.z, 1e-6 ) ), nearest );
+	} )();
+}
+
 function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N, relaxation: N, steps: number, cone: ConeStart | null ): N {
 	return Fn( () => {
 		const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
@@ -156,7 +203,11 @@ function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N,
 		If( span.ok, () => {
 			const t = span.start.toVar();
 			const far = span.far;
-			const near = h.mul( 0.05 );
+			// a shadow map's texel is far wider than the volume's: coarse steps
+			// are enough there, and half as many of them (as Babylon's caster)
+			const caster = Orthographic();
+			const near = caster.select( h.mul( 0.25 ), h.mul( 0.05 ) );
+			const most = caster.select( int( steps / 2 ), int( steps ) );
 
 			// nothing nearer along this ray than where its tile's cone stopped,
 			// less the cone's radius there (the field's distances are bounds) -
@@ -177,7 +228,10 @@ function March( nodes: SdfNodes, ro: N, rd: N, sphere: N, mask: N, stepScale: N,
 			// over-relaxed (Keinert et al., "Enhanced Sphere Tracing"): steps
 			// longer than the distance while the spheres of two steps still
 			// overlap; where they don't, back to the last safe step
-			Loop( steps, () => {
+			Loop( steps, ( { i }: { i: N; } ) => {
+				If( i.greaterThanEqual( most ), () => {
+					Break();
+				} );
 				// the cone met nothing: neither will the ray
 				if ( cone ) {
 					If( t.greaterThan( far ), () => {
@@ -247,8 +301,15 @@ export interface MarchOptions {
 	Steps: number;
 	/** Over-relaxation of the steps (1: none). */
 	Relaxation: number;
+	/** Which faces run it (a box seen from inside: the back ones). */
+	Side?: Side;
 	/** Where the cone march left each tile's rays (null: from the box). */
 	Cone?: ConeStart | null;
+	/**
+	 * The light buffer the frame reads its soft shadow and occlusion from
+	 * (null: each pixel marches its own).
+	 */
+	Light?: LightBuffer | null;
 	/**
 	 * The lights three.js lights it by - the sky and the sun, the sun's
 	 * shadow maps on it (the scene's meshes shadow the world) - else all of
@@ -291,9 +352,12 @@ class MarchLambertMaterial extends MeshLambertNodeMaterial {
  */
 export function MarchMaterial( nodes: SdfNodes, lighting: SdfLighting, options: MarchOptions ): MeshLambertNodeMaterial {
 	const material = new MarchLambertMaterial();
+
+	material.side = options.Side ?? material.side;
 	const { Sphere: sphere, Mask: mask } = options;
 	const { ro, rd } = Ray( sphere );
 	const march = March( nodes, ro, rd, sphere, mask, float( 0.9 ), float( options.Relaxation ), options.Steps, options.Cone ?? null ).toVar( "cseMarch" );
+	const light = options.Light ?? null;
 	const p = ro.add( rd.mul( march.x ) ).toVar( "cseHit" );
 	const h = nodes.BoundsSize.x.div( nodes.VolumeSize.x );
 
@@ -393,16 +457,30 @@ export function MarchMaterial( nodes: SdfNodes, lighting: SdfLighting, options: 
 	material.maskNode = options.Threshold === null
 		? hit
 		: hit.and( abs( march.z.sub( nodes.Volume( p ) ) ).greaterThanEqual( options.Threshold ) );
+	// the soft shadow and the occlusion: from the light buffer where there is
+	// one (as far along the ray as a few of its texels are wide), else
+	// marched here
+	// (lighting is the frame's alone: the shadow maps take only the mask and
+	// the depth)
+	const buffered = light
+		? LightFrom( light, march.x, march.x.mul( PixelAngle() ).mul( 4 )
+			.add( h ) )
+			.toVar( "cseLight" )
+		: vec2( soft, ao );
+	const softShadow = buffered.x;
+
 	material.Albedo = albedo;
 	material.normalNode = transformDirection( n, cameraViewMatrix );
-	material.aoNode = ao;
+	material.aoNode = buffered.y;
 	material.receivedShadowPositionNode = p;
-	material.receivedShadowNode = Fn( ( [ shadow ]: N[] ) => shadow.mul( soft ) );
+	material.receivedShadowNode = Fn( ( [ shadow ]: N[] ) => shadow.mul( softShadow ) );
 	const sun = options.MarchedSun
-		? lighting.SunColor.mul( max( dot( n, lighting.SunDirection.negate() ), 0 ) ).mul( soft )
+		? lighting.SunColor.mul( max( dot( n, lighting.SunDirection.negate() ), 0 ) ).mul( softShadow )
 		: vec3( 0 );
 
 	material.emissiveNode = albedo.mul( points().add( sun ) );
+	// what the light buffer's pass writes (LightMaterial)
+	Object.assign( material, { Soft: soft, Ao: ao, Distance: march.x } );
 	if ( options.Lights ) {
 		material.lightsNode = lights( options.Lights );
 	}
@@ -569,5 +647,26 @@ export function ConeMaterial( nodes: SdfNodes, sphere: N, spread: N ): MeshBasic
 
 	material.colorNode = vec4( stop, 0, 0, 1 );
 	material.depthNode = stop.div( stop.add( 1 ) );
+	return material;
+}
+
+/**
+ * The light buffer's pass (LightBuffer): the march to the surface, and
+ * there the soft shadow, the occlusion and how far along the ray -
+ * written, not lit.
+ */
+export function LightMaterial( nodes: SdfNodes, lighting: SdfLighting, options: MarchOptions ): MeshBasicNodeMaterial {
+	const lit = MarchMaterial( nodes, lighting, { ...options, Light: null } ) as MeshLambertNodeMaterial & {
+		Soft: N;
+		Ao: N;
+		Distance: N;
+	};
+	const material = new MeshBasicNodeMaterial();
+
+	material.side = lit.side;
+	material.maskNode = lit.maskNode;
+	material.depthNode = lit.depthNode;
+	material.colorNode = vec4( lit.Soft, lit.Ao, lit.Distance, 1 );
+	lit.dispose();
 	return material;
 }

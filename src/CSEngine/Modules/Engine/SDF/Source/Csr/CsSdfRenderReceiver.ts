@@ -36,6 +36,8 @@ export interface CsSdfReceiverOptions extends Omit<
 > {
 	/** Shadows where a scene asks for them (false: never). Default true. */
 	Shadows?: boolean;
+	/** The sun's shadow maps: cascades of them (1..4). Default 3. */
+	ShadowCascades?: number;
 	/** Texels along a side of the sun's shadow maps. Default 1024. */
 	ShadowMapSize?: number;
 	/**
@@ -223,7 +225,10 @@ export class CsSdfRenderReceiver {
 		// the sun's shadows over the world and the meshes, if asked
 		this._scene.Lights.SetShadows(
 			shadows && ( this._options.Shadows ?? true )
-				? { MapSize: this._options.ShadowMapSize ?? 1024 }
+				? {
+					MapSize: this._options.ShadowMapSize ?? 1024,
+					Cascades: this._options.ShadowCascades ?? 3,
+				}
 				: null,
 		);
 		if ( shadows === null ) {
@@ -273,7 +278,7 @@ export class CsSdfRenderReceiver {
 			: null;
 		let last = performance.now();
 		const world: World = {
-			Pass: ( draw ) => march?.DrawCone( draw, this._scene.Camera ),
+			Pass: ( draw ) => march?.DrawPasses( draw, this._scene.Camera ),
 			Nodes: nodes,
 			Proxies: proxies,
 			March: march,
@@ -285,6 +290,10 @@ export class CsSdfRenderReceiver {
 			Before: () => {
 				const now = performance.now();
 
+				// the meshes where they are this frame (their spheres press
+				// the grass and darken the world; three.js updates them only
+				// as it draws)
+				this._scene.Scene.updateMatrixWorld();
 				lighting.From( this._scene.Lights );
 				if ( world.Occlusion ) {
 					this.CollectOccluders( nodes );

@@ -73,11 +73,11 @@ describe( "the cone march before the frame", () => {
 		const draw = { Width: 640, Height: 481, Into };
 
 		layer.Update();
-		layer.DrawCone( draw, scene.Camera );
+		layer.DrawPasses( draw, scene.Camera );
 		expect( Into ).not.toHaveBeenCalled();
 		nodes.SetVolume( Volume() );
 		layer.Update();
-		layer.DrawCone( draw, scene.Camera );
+		layer.DrawPasses( draw, scene.Camera );
 		expect( [ layer.Cone!.width, layer.Cone!.height ] ).toEqual( [ 80, 61 ] );
 		const [ target, coneScene, camera ] = Into.mock.calls[0]! as [ unknown, Scene, unknown ];
 
@@ -88,6 +88,11 @@ describe( "the cone march before the frame", () => {
 		// the cone's march, and the frame's from where it stopped
 		expect( GenerateGlsl( cone, coneScene, scene.Camera ).Fragment ).toMatch( /gl_FragDepth/ );
 		expect( GenerateGlsl( layer.Mesh, scene.Scene, scene.Camera ).Fragment ).toMatch( /texture/ );
+		// the light buffer: half the frame each way, after the cones
+		const [ light, lightScene ] = Into.mock.calls[1]! as [ unknown, Scene ];
+
+		expect( [ light, layer.Light!.width, layer.Light!.height ] ).toEqual( [ layer.Light, 320, 241 ] );
+		expect( GenerateGlsl( lightScene.children[0] as Mesh, lightScene, scene.Camera ).Fragment ).toMatch( /gl_FragDepth/ );
 		layer.Dispose();
 	} );
 
@@ -96,8 +101,8 @@ describe( "the cone march before the frame", () => {
 		const layer = new CsSdfRaymarchLayer( scene.Scene, new SdfNodes(), new SdfLighting(), undefined, false, false );
 		const Into = vi.fn();
 
-		layer.DrawCone( { Width: 8, Height: 8, Into }, scene.Camera );
-		expect( [ layer.Cone, Into.mock.calls.length ] ).toEqual( [ null, 0 ] );
+		layer.DrawPasses( { Width: 8, Height: 8, Into }, scene.Camera );
+		expect( [ layer.Cone, layer.Light, Into.mock.calls.length ] ).toEqual( [ null, null, 0 ] );
 		layer.Dispose();
 	} );
 
@@ -110,7 +115,8 @@ describe( "the cone march before the frame", () => {
 		receiver.Handle( { Type: "volume", Epoch: 1, Volume: Volume() } );
 		scene.BeforeRender.forEach( ( before ) => before() );
 		scene.Passes.forEach( ( pass ) => pass( { Width: 64, Height: 64, Into } ) );
-		expect( Into ).toHaveBeenCalledTimes( 1 );
+		// the cones, then the light buffer
+		expect( Into ).toHaveBeenCalledTimes( 2 );
 		receiver.Handle( { Type: "begin", Epoch: 2, Settings: null } );
 		expect( scene.Passes ).toEqual( [] );
 		receiver.Dispose();

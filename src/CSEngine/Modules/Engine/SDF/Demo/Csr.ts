@@ -142,10 +142,12 @@ async function Start(): Promise<void> {
 			: new Vector3( ...preset.Camera[3] ),
 	);
 	const Resize = (): void => {
+		// ?dpr=0.5: drawn at half the device's pixels each way (the
+		// end-to-end checks of tier B on SwiftShader, the CPU's rasterizer)
 		renderer.Resize(
 			canvas.clientWidth,
 			canvas.clientHeight,
-			devicePixelRatio,
+			devicePixelRatio * Number( params.get( "dpr" ) ?? 1 ),
 		);
 		scene.SetAspect( canvas.clientWidth / canvas.clientHeight );
 	};
@@ -282,6 +284,8 @@ async function Start(): Promise<void> {
 	// ?cone=0: tier B's rays all from the box (no cone march; never on WebGL1)
 	const receiver = new CsSdfRenderReceiver( scene, {
 		Tier: meshTier ? "Mesh" : "March",
+		// one map, as the Babylon page's shadow generator
+		ShadowCascades: 1,
 		Cone: params.get( "cone" ) !== "0" && renderer.Backend !== "WebGL1",
 	} );
 	// tier B marches the volume alone: no chunks
@@ -349,10 +353,17 @@ async function Start(): Promise<void> {
 	let frames = 0;
 	let lastReport = last;
 	/**
-	 * Reads wanted of the next frame drawn (the canvas is read in the same
-	 * task).
+	 * The frame as last drawn, kept once a probe asked for it (the canvas is
+	 * read in the task that drew it: WebGPU keeps no drawing buffer), so
+	 * the next probes read it at once, as the Babylon page's do.
 	 */
-	const reads: Array<() => void> = [];
+	const shot = new OffscreenCanvas( 1, 1 ).getContext(
+		"2d",
+		{ willReadFrequently: true },
+	)!;
+	let keep = false;
+	let kept = false;
+	const waiting: Array<() => void> = [];
 
 	const Frame = (): void => {
 		// two frames still on the GPU: none more queued (as the engine's
@@ -435,7 +446,13 @@ async function Start(): Promise<void> {
 		);
 		orbit.Apply( scene );
 		renderer.Render( scene );
-		reads.splice( 0 ).forEach( ( read ) => read() );
+		if ( keep ) {
+			shot.canvas.width = canvas.width;
+			shot.canvas.height = canvas.height;
+			shot.drawImage( canvas, 0, 0 );
+			kept = true;
+			waiting.splice( 0 ).forEach( ( go ) => go() );
+		}
 		frames++;
 		if ( now - lastReport > 500 ) {
 			stats.textContent = [
@@ -488,22 +505,19 @@ async function Start(): Promise<void> {
 		}
 	} );
 
-	/** The canvas as it is drawn, in a 2D canvas to read from. */
-	const Read = (
+	/** The frame as drawn: a part of it, read from the kept copy. */
+	const Read = async (
 		x: number,
 		y: number,
 		width: number,
 		height: number,
-	): Promise<Uint8ClampedArray> => new Promise( ( resolve ) => {
-		reads.push( () => {
-			const copy = new OffscreenCanvas( width, height ).getContext(
-				"2d",
-			)!;
-
-			copy.drawImage( canvas, x, y, width, height, 0, 0, width, height );
-			resolve( copy.getImageData( 0, 0, width, height ).data );
-		} );
-	} );
+	): Promise<Uint8ClampedArray> => {
+		if ( !kept ) {
+			keep = true;
+			await new Promise<void>( ( go ) => waiting.push( go ) );
+		}
+		return shot.getImageData( x, y, width, height ).data;
+	};
 
 	// for the end-to-end checks, as the Babylon page's
 	Object.assign( window, {

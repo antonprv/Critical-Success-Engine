@@ -10,6 +10,7 @@ import {
 	RedFormat,
 	RenderTarget,
 	Scene as ThreeScene,
+	Vector2,
 	Vector4,
 	type Light,
 	type MeshBasicNodeMaterial,
@@ -19,7 +20,13 @@ import {
 } from "three/webgpu";
 import type { CsPassDraw } from "@cse/render";
 import { int, uniform } from "three/tsl";
-import { ConeMaterial, MarchMaterial, type SdfLighting } from "./CsSdfProxies";
+import {
+	ConeMaterial,
+	LightMaterial,
+	MarchMaterial,
+	type MarchOptions,
+	type SdfLighting,
+} from "./CsSdfProxies";
 import { AllEdits, type SdfNodes } from "./SdfTsl";
 
 /** Steps a pixel's march takes at most (as the Babylon marcher's). */
@@ -27,6 +34,9 @@ const MarchSteps = 160;
 
 /** Screen pixels a texel of the cone march spans, across and down. */
 export const ConeTile = 8;
+
+/** The light buffer's size, of the frame's each way. */
+export const LightScale = 0.5;
 
 /** The cones' spread over the pixel's (as the Babylon marcher's ConeSpread). */
 const ConeSpread = 1.5;
@@ -43,8 +53,9 @@ const Relaxation = 1.6;
  * scene's meshes sort with the world by the ordinary depth test; into the
  * sun's shadow maps as well. Without a volume nothing is drawn.
  *
- * With the cone march (DrawCone, a pass before the frame: float targets,
- * not on WebGL1) the frame's rays start where their tile's cone stopped.
+ * With the passes before the frame (DrawPasses: float targets, not on
+ * WebGL1) the frame's rays start where their tile's cone stopped, and its
+ * soft shadow and occlusion come from the light buffer.
  */
 export class CsSdfRaymarchLayer {
 	public readonly Mesh: Mesh;
@@ -53,6 +64,19 @@ export class CsSdfRaymarchLayer {
 
 	/** The cone march's target (null: none, the rays start at the box). */
 	public readonly Cone: RenderTarget | null;
+
+	/**
+	 * The light buffer (at LightScale of the frame; null: none, each pixel
+	 * marches its soft shadow and occlusion).
+	 */
+	public readonly Light: RenderTarget | null;
+
+	private readonly _lightScene = new ThreeScene();
+
+	private readonly _lightMesh: Mesh | null = null;
+
+	/** The light buffer's texels across and down. */
+	private readonly _lightSize = uniform( new Vector2( 1, 1 ) );
 
 	private readonly _coneScene = new ThreeScene();
 
@@ -92,7 +116,19 @@ export class CsSdfRaymarchLayer {
 				},
 			)
 			: null;
-		this.Material = MarchMaterial( _nodes, lighting, {
+		this.Light = cone
+			? new RenderTarget(
+				1,
+				1,
+				{
+					type: FloatType,
+					minFilter: NearestFilter,
+					magFilter: NearestFilter,
+					depthBuffer: true,
+				},
+			)
+			: null;
+		const options: MarchOptions = {
 			Sphere: this._sphere,
 			Mask: int( AllEdits ),
 			Threshold: null,
@@ -103,8 +139,15 @@ export class CsSdfRaymarchLayer {
 			Cone: this.Cone
 				? { Texture: this.Cone.texture, Tan: this._spread }
 				: null,
+			Side: BackSide,
+		};
+
+		this.Material = MarchMaterial( _nodes, lighting, {
+			...options,
+			Light: this.Light
+				? { Texture: this.Light.texture, Size: this._lightSize }
+				: null,
 		} );
-		this.Material.side = BackSide;
 		this.Mesh = new Mesh( new BoxGeometry( 1, 1, 1 ), this.Material );
 		this.Mesh.castShadow = true;
 		this.Mesh.receiveShadow = true;
@@ -123,14 +166,21 @@ export class CsSdfRaymarchLayer {
 			this._coneMesh = new Mesh( this.Mesh.geometry, material );
 			this._coneMesh.matrixAutoUpdate = false;
 			this._coneScene.add( this._coneMesh );
+			this._lightMesh = new Mesh(
+				this.Mesh.geometry,
+				LightMaterial( _nodes, lighting, options ),
+			);
+			this._lightMesh.matrixAutoUpdate = false;
+			this._lightScene.add( this._lightMesh );
 		}
 	}
 
 	/**
-	 * The cone march, before the frame: a texel a tile of the screen (the
-	 * frame's size), cones as wide as a texel and a half.
+	 * The passes before the frame: the cone march (a texel a tile of the
+	 * screen, cones as wide as a texel and a half), then the light buffer
+	 * (from the cones too).
 	 */
-	public DrawCone( draw: CsPassDraw, camera: PerspectiveCamera ): void {
+	public DrawPasses( draw: CsPassDraw, camera: PerspectiveCamera ): void {
 		if ( !this.Cone || !this.Mesh.visible ) {
 			return;
 		}
@@ -145,6 +195,17 @@ export class CsSdfRaymarchLayer {
 		this._coneMesh!.matrix.copy( this.Mesh.matrixWorld );
 		this._coneMesh!.matrixWorld.copy( this.Mesh.matrixWorld );
 		draw.Into( this.Cone, this._coneScene, camera );
+		const lightWidth = Math.max( 1, Math.ceil( draw.Width * LightScale ) );
+		const lightHeight = Math.max(
+			1,
+			Math.ceil( draw.Height * LightScale ),
+		);
+
+		this.Light!.setSize( lightWidth, lightHeight );
+		this._lightSize.value.set( lightWidth, lightHeight );
+		this._lightMesh!.matrix.copy( this.Mesh.matrixWorld );
+		this._lightMesh!.matrixWorld.copy( this.Mesh.matrixWorld );
+		draw.Into( this.Light!, this._lightScene, camera );
 	}
 
 	/** Before every frame: the box round the volume as it is now. */
@@ -169,8 +230,10 @@ export class CsSdfRaymarchLayer {
 		this._scene.remove( this.Mesh );
 		this.Mesh.geometry.dispose();
 		this.Material.dispose();
-		( this._coneMesh?.material as MeshBasicNodeMaterial
-			| undefined )?.dispose();
+		for ( const mesh of [ this._coneMesh, this._lightMesh ] ) {
+			( mesh?.material as MeshBasicNodeMaterial | undefined )?.dispose();
+		}
 		this.Cone?.dispose();
+		this.Light?.dispose();
 	}
 }
