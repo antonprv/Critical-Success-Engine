@@ -132,10 +132,14 @@ export function runFeatureScenario(P) {
 	const platform = P.AddKinematicBody(shapes.box[0], 80, 0.5, 0, ...Q, ALL, ALL, 81, 0);
 	P.SetLinearVelocity(platform, -1, 0, 0);
 	P.AddDynamicBody(shapes.box[0], 77, 0.5, 0, ...Q, 1, ALL, ALL, 82, 0, false);
+	// Kinematic body driven to targets (a step each), turning as it goes.
+	const driven = P.AddKinematicBody(shapes.box[0], 60, 0.5, 0, ...Q, ALL, ALL, 83, 0);
 
 	let entered = false;
 	let exited = false;
 	for (let i = 0; i < 300; i++) {
+		const angle = 0.02 * i;
+		P.SetKinematicTarget(driven, 60 - 0.02 * i, 0.5, 0, 0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
 		const { events } = Step(P);
 		for (let e = 0; e < events.length; e += 3)
 			if (events[e] === 77 && events[e + 1] === 78) {
@@ -146,6 +150,7 @@ export function runFeatureScenario(P) {
 	check("trigger enter event", entered);
 	check("no false trigger exit while the ball sleeps inside", !exited && !P.GetAwakeState(dropped));
 	check("trigger doesn't block", Math.abs(P.GetBodyPose(dropped)[1] - 0.5) < 0.05, `y=${P.GetBodyPose(dropped)[1].toFixed(3)}`);
+	check("kinematic body reached its targets", Math.abs(P.GetBodyPose(driven)[0] - (60 - 0.02 * 299)) < 0.01, `x=${P.GetBodyPose(driven)[0].toFixed(3)}`);
 	check("CCD body stopped by thin wall", P.GetBodyPose(bullet)[2] > -60.2, `z=${P.GetBodyPose(bullet)[2].toFixed(3)}`);
 
 	for (const body of resting) {
