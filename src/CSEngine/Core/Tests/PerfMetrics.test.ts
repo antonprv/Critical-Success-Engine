@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	BundleSizes, Combine, Compare, FileKind, LowFps, Mean, Median, Percentile,
-	Precompressed, Summarize,
+	BundleSizes, Combine, Compare, FileKind, Gates, Hitches, Longest, LowFps,
+	Mean, Median, Percentile, Precompressed, Startup, Summarize,
 } from "../Perf/Metrics.mjs";
 
 describe( "perf metrics (the harness's arithmetic)", () => {
@@ -55,7 +55,7 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 			expect( summary ).toEqual( {
 				frames: 4, fps: 400, drawFps: 400, low1: 250, low01: 250,
 				frameP50: 2,
-				frameP95: 4, frameP99: 4,
+				frameP95: 4, frameP99: 4, maxFrame: 4, hitches: 0,
 				renderP50: 1, renderP95: 1.5, draws: 15, triangles: 101,
 				logicP50: 0.5, logicP95: 0.5, csharpP50: 0.1, stepP50: 0.2,
 				physicsP50: 0.3, physicsP95: 0.3, bodies: 7,
@@ -87,6 +87,15 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 			);
 			expect( combined )
 				.toEqual( { fps: 110, draws: 3, fpsMin: 100, fpsMax: 120 } );
+			// the stutter numbers take the worst window, not the median one
+			expect( Combine( [
+				{ fps: 1, maxFrame: 3, hitches: 1, low1: 300, low01: 200 },
+				{ fps: 2, maxFrame: 9, hitches: 4, low1: 100, low01: 90 },
+				{ fps: 3, maxFrame: 5, hitches: 2, low1: 200, low01: 150 },
+			] ) ).toEqual( {
+				fps: 2, maxFrame: 9, hitches: 4, low1: 100, low01: 90,
+				fpsMin: 1, fpsMax: 3,
+			} );
 			expect( Compare( { fps: 90 }, { fps: 100 } ) )
 				.toEqual( { change: -10, regression: true } );
 			expect( Compare( { fps: 97 }, { fps: 100 } ) )
@@ -95,6 +104,42 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				.toEqual( { change: null, regression: false } );
 		},
 	);
+
+	it(
+		"counts hitches (over twice the median frame), the longest frame and "
+			+ "the start's numbers",
+		() => {
+			expect( Hitches( [ 1, 1, 1, 2, 2.5, 10 ] ) ).toBe( 2 );
+			// fast frames: twice the median is still within the 600 fps budget
+			expect( Hitches( [ 0.2, 0.2, 0.2, 0.5, 1.6, 1.7 ] ) ).toBe( 1 );
+			expect( [ Longest( [ 3, 7, 2 ] ), Longest( [] ) ] )
+				.toEqual( [ 7, 0 ] );
+			expect( Startup( [ ...Array( 99 ).fill( 1 ), 40 ] ) ).toEqual( {
+				frames: 100, maxFrame: 40, hitches: 1, low1: 25,
+			} );
+			expect( Startup( [] ) )
+				.toEqual( { frames: 0, maxFrame: 0, hitches: 0, low1: 0 } );
+		},
+	);
+
+	it( "names every gate a scenario missed; none when it passes", () => {
+		const targets = { Fps: 600, Low1: 300, Low01: 144, MaxFrameMs: 16.7 };
+		const passing = {
+			fps: 700, low1: 400, low01: 200, maxFrame: 5,
+			start: { maxFrame: 10 },
+		};
+
+		expect( Gates( passing, targets ) ).toEqual( [] );
+		expect( Gates( { ...passing, start: undefined }, targets ) )
+			.toEqual( [] );
+		expect( Gates( {
+			fps: 500, low1: 200, low01: 100, maxFrame: 20,
+			start: { maxFrame: 900 },
+		}, targets ) ).toEqual( [
+			"fps < 600", "1% low < 300", "0.1% low < 144", "a frame > 16.7 ms",
+			"a frame > 16.7 ms at start",
+		] );
+	} );
 
 	it( "sums a build's files in all and by kind, in KB, maps apart", () => {
 		expect( [

@@ -8,6 +8,12 @@
 /** The frame rate every scenario must reach on the target laptop. */
 export const TargetFps = 600;
 
+/**
+ * Block O's gates: the average, the 1 % and 0.1 % lows, and no frame
+ * longer than a 60 Hz one - in the measured windows and in the first seconds after the loading screen.
+ */
+export const Targets = { Fps: TargetFps, Low1: 300, Low01: 144, MaxFrameMs: 16.7 };
+
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,7 +50,6 @@ export const Scenarios = [
 export const Pending = [
 	{ Id: "cstables", Description: "CSTables lookup micro-benchmark - CSTables is S6-01, not built yet." },
 	{ Id: "keyframes-10k", Description: "10 000 keyframe tracks - keyframes are S6-10, not built yet." },
-	{ Id: "forward-plus-lights", Description: "Forward against Forward+ with many lights - the renderer is S6-06, not built yet." },
 	{ Id: "bsp-map", Description: "A BSP map - the map compiler is S6-04, not built yet." },
 	{ Id: "electron", Description: "The same scenes in the Electron build - Electron game builds are S6-07, not built yet." },
 ];

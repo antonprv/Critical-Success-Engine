@@ -36,6 +36,27 @@ export function LowFps( intervals, fraction ) {
 	return 1000 / Mean( worst );
 }
 
+/** The longest frame (0 for none): a loop, as a startup can hold more frames than a spread takes. */
+export function Longest( intervals ) {
+	let longest = 0;
+	for ( const interval of intervals ) {
+		longest = Math.max( longest, interval );
+	}
+	return longest;
+}
+
+/** A frame within the 600 fps budget is never a hitch, however fast the others are. */
+export const HitchFloorMs = 1000 / 600;
+
+/**
+ * A hitch: a frame longer than twice the median one and over the 600 fps
+ * budget (what a player feels as a stutter even when the average is high).
+ */
+export function Hitches( intervals ) {
+	const limit = Math.max( 2 * Median( intervals ), HitchFloorMs );
+	return intervals.filter( ( interval ) => interval > limit ).length;
+}
+
 /**
  * One measured window. The frame rate is that of frames showing a new game
  * state ("fresh": the draw loop may draw the same state again, faster);
@@ -55,6 +76,8 @@ export function Summarize( render, logic, physics ) {
 		frameP50: round( Percentile( intervals, 0.5 ), 3 ),
 		frameP95: round( Percentile( intervals, 0.95 ), 3 ),
 		frameP99: round( Percentile( intervals, 0.99 ), 3 ),
+		maxFrame: round( Longest( intervals ), 3 ),
+		hitches: Hitches( intervals ),
 		renderP50: round( Percentile( render.render ?? [], 0.5 ), 3 ),
 		renderP95: round( Percentile( render.render ?? [], 0.95 ), 3 ),
 		draws: round( Mean( render.draws ?? [] ), 1 ),
@@ -72,21 +95,65 @@ export function Summarize( render, logic, physics ) {
 	};
 }
 
+/** Of several windows the worst counts for these, not the median one. */
+const Worst = { maxFrame: Math.max, hitches: Math.max, low1: Math.min, low01: Math.min };
+
 /**
- * Several windows of one scenario: the median of each metric, and the spread
- * (min..max) of the frame rate.
+ * Several windows of one scenario: the median of each metric (the worst for
+ * the stutter ones: the longest frame, the most hitches, the lowest lows), and
+ * the spread (min..max) of the frame rate.
  */
 export function Combine( windows ) {
 	const keys = Object.keys( windows[0] ?? {} );
 	const result = {};
 
 	for ( const key of keys ) {
-		result[key] = Median( windows.map( ( w ) => w[key] ) );
+		const values = windows.map( ( w ) => w[key] );
+		result[key] = Worst[key] ? Worst[key]( ...values ) : Median( values );
 	}
 	const rates = windows.map( ( w ) => w.fps );
 	result.fpsMin = Math.min( ...rates );
 	result.fpsMax = Math.max( ...rates );
 	return result;
+}
+
+/**
+ * The first seconds after the loading screen goes (shaders compiling on first
+ * sight, first uploads): measured, not waited out. `intervals`: the frames
+ * from the moment the game started to the first measured window.
+ */
+export function Startup( intervals ) {
+	const round = ( value, digits = 2 ) => Number( value.toFixed( digits ) );
+	return {
+		frames: intervals.length,
+		maxFrame: round( Longest( intervals ), 3 ),
+		hitches: Hitches( intervals ),
+		low1: round( LowFps( intervals, 0.01 ), 1 ),
+	};
+}
+
+/**
+ * Checks average and low-percentile frame rates and the longest frame,
+ * including startup. Returns the names of missed targets, or an empty list.
+ */
+export function Gates( result, targets ) {
+	const missed = [];
+	if ( result.fps < targets.Fps ) {
+		missed.push( `fps < ${ targets.Fps }` );
+	}
+	if ( result.low1 < targets.Low1 ) {
+		missed.push( `1% low < ${ targets.Low1 }` );
+	}
+	if ( result.low01 < targets.Low01 ) {
+		missed.push( `0.1% low < ${ targets.Low01 }` );
+	}
+	if ( result.maxFrame > targets.MaxFrameMs ) {
+		missed.push( `a frame > ${ targets.MaxFrameMs } ms` );
+	}
+	if ( result.start && result.start.maxFrame > targets.MaxFrameMs ) {
+		missed.push( `a frame > ${ targets.MaxFrameMs } ms at start` );
+	}
+	return missed;
 }
 
 /**

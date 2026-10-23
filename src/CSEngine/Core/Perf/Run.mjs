@@ -23,8 +23,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
-import { Combine, Compare, Summarize } from "./Metrics.mjs";
-import { Pending, Scenarios, TargetFps } from "./Scenarios.mjs";
+import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
+import { Pending, Scenarios, TargetFps, Targets } from "./Scenarios.mjs";
 
 const Core = resolve( dirname( fileURLToPath( import.meta.url ) ), ".." );
 const Repository = resolve( Core, "../../.." );
@@ -201,20 +201,33 @@ async function Measure( page, url, scenario ) {
 	} );
 	await page.goto( `${ url }?scene=${ scenario.Scene }&uncapped${ Params ? `&${ Params }` : "" }` );
 	await Play( page );
-	await scenario.Act?.( page );
-
-	await page.waitForTimeout( Warmup * 1000 );
 	const probes = await Probes( page );
 	if ( !probes["Render"] ) {
 		throw new Error( "the render worker's perf probe is missing" );
 	}
+	// from here on every frame counts: the loading screen is gone, a player is
+	// looking (block O: hitches are measured, not waited out)
+	await Take( probes, "Render" );
+	/** The frames from the start of the game to the first measured window. */
+	const start = [];
+	const keep = ( render ) => {
+		for ( const interval of render.fresh ?? render.frame ?? [] ) {
+			start.push( interval );
+		}
+		return render;
+	};
+	await scenario.Act?.( page );
+
+	await page.waitForTimeout( Warmup * 1000 );
+	keep( await Take( probes, "Render" ) );
 	// shaders still compiling (CSRender's SDF hulls take seconds the first
-	// time, one variant after another): wait until the render worker has
-	// drawn steadily for three seconds in a row, then warm up again
+	// time, one variant after another): the windows wait until the render
+	// worker has drawn steadily for three seconds in a row - but those frames
+	// count in the start's numbers
 	let steady = 0;
 
 	for ( let waited = 0; waited < 120 && steady < 3; waited++ ) {
-		const render = await Take( probes, "Render" );
+		const render = keep( await Take( probes, "Render" ) );
 		// frames showing a new game state, as the windows count them
 		const frames = ( render.fresh ?? render.frame ?? [] ).length;
 
@@ -229,7 +242,10 @@ async function Measure( page, url, scenario ) {
 	}
 	await page.waitForTimeout( Warmup * 1000 );
 	for ( const thread of Object.keys( probes ) ) {
-		await Take( probes, thread );
+		const taken = await Take( probes, thread );
+		if ( thread === "Render" ) {
+			keep( taken );
+		}
 	}
 	const windows = [];
 	for ( let i = 0; i < Runs; i++ ) {
@@ -243,7 +259,8 @@ async function Measure( page, url, scenario ) {
 		await page.screenshot( { path: join( Output, "screens", `${ scenario.Id }.png` ), timeout: 10_000 } )
 			.catch( ( error ) => issues.push( `no screenshot: ${ error.message.split( "\n" )[0] }` ) );
 	}
-	return { result: { ...Combine( windows ), ...( await Memory( page, probes ) ) }, windows, gpu, issues };
+	const result = { ...Combine( windows ), start: Startup( start ), ...( await Memory( page, probes ) ) };
+	return { result: { ...result, missed: Gates( result, Targets ) }, windows, gpu, issues };
 }
 
 //#endregion
@@ -255,32 +272,33 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 	const lines = [
 		"# Performance report",
 		"",
-		`Measured ${ new Date().toISOString() } by \`pnpm perf\` (src/CSEngine/Core/Perf/Run.mjs). Target: **${ TargetFps } fps** in every scenario.`,
+		`Measured ${ new Date().toISOString() } by \`pnpm perf\` (src/CSEngine/Core/Perf/Run.mjs). Gates in every scenario: **${ Targets.Fps } fps**, 1 % low ≥ ${ Targets.Low1 }, 0.1 % low ≥ ${ Targets.Low01 }, no frame over ${ Targets.MaxFrameMs } ms - in the windows and from the moment the game started (block O).`,
 		"",
 		"## The machine",
 		"",
 		`- CPU: ${ machine.cpu } (${ machine.threads } threads), ${ machine.memoryGb } GB RAM; power: ${ machine.acPower === null ? "?" : machine.acPower ? "AC" : "battery" }`,
 		`- GPU: ${ machine.gpu || "?" } - WebGL renderer: ${ gpu?.renderer ?? "?" }${ gpu?.gpu ? ` (${ gpu.gpu })` : "" }${ WrongGpu( machine.gpu, gpu?.gpu || gpu?.renderer ) ? " - 🔴 the integrated GPU drew, not the discrete one" : "" }`,
 		`- Browser: Chromium ${ browserVersion }, ${ Headless ? "headless" : "a window" } of ${ Viewport.width }x${ Viewport.height }, flags: ${ flags.join( " " ) }`,
-		`- Method: ${ Warmup } s warm-up, then ${ Runs } windows of ${ Seconds } s; the median window is reported, fps min..max shows the spread.`,
+		`- Method: from the moment the loading screen goes, every frame is kept ("start": the warm-up of ${ Warmup } s and the wait for steady drawing, shader compiles included); then ${ Runs } windows of ${ Seconds } s: the median window for the averages, the worst one for the longest frame, the hitches and the lows; fps min..max shows the spread. A hitch is a frame over twice the median one and over the 600 fps budget (1.67 ms).`,
 		"",
 		"## Results",
 		"",
 		"fps counts frames that show a new game state; \"draw loop\" is how often the renderer drew (it may draw the same state again).",
 		"",
-		"| Scenario | fps | min..max | 1% low | 0.1% low | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | crossings / KB a frame | physics step p50, ms | draws | triangles | vs baseline | target |",
-		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+		"| Scenario | fps | min..max | 1% low | 0.1% low | longest frame, ms | hitches | start: longest frame, ms / hitches | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | crossings / KB a frame | physics step p50, ms | draws | triangles | vs baseline | gates |",
+		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
 	];
 	for ( const { scenario, result, comparison, error } of rows ) {
 		if ( error ) {
-			lines.push( `| ${ scenario.Id } | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 failed: ${ error.replaceAll( "|", "/" ) } |` );
+			lines.push( `| ${ scenario.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 failed: ${ error.replaceAll( "|", "/" ) } |` );
 			continue;
 		}
 		const change = comparison.change === null ? "new" : `${ comparison.change > 0 ? "+" : "" }${ comparison.change } %${ comparison.regression ? " 🔴 regression" : "" }`;
-		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ mark( result.fps >= TargetFps ) } ${ TargetFps } |` );
+		const gates = result.missed.length === 0 ? mark( true ) : `${ mark( false ) } ${ result.missed.join( ", " ) }`;
+		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.maxFrame } | ${ result.hitches } | ${ result.start.maxFrame } / ${ result.start.hitches } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ gates } |` );
 	}
 	for ( const pending of Pending ) {
-		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
+		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
 	}
 	lines.push( "", "## Scenarios", "" );
 	for ( const { scenario } of rows ) {
@@ -326,7 +344,8 @@ for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
 			gpu ??= measured.gpu;
 			const comparison = Compare( measured.result, baseline[scenario.Id] );
 			rows.push( { scenario, ...measured, comparison } );
-			console.log( `[perf] ${ scenario.Id }: ${ measured.result.fps } fps (1% low ${ measured.result.low1 }), render ${ measured.result.renderP50 } ms, logic ${ measured.result.logicP50 } ms` );
+			const { result } = measured;
+			console.log( `[perf] ${ scenario.Id }: ${ result.fps } fps (1% low ${ result.low1 }, 0.1% low ${ result.low01 }, longest ${ result.maxFrame } ms, start longest ${ result.start.maxFrame } ms), render ${ result.renderP50 } ms, logic ${ result.logicP50 } ms${ result.missed.length ? ` - missed: ${ result.missed.join( ", " ) }` : "" }` );
 		}
 		catch ( error ) {
 			rows.push( { scenario, error: error.message.split( "\n" )[0] } );
@@ -349,7 +368,7 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds }, targetFps: TargetFps,
+	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );
@@ -358,7 +377,7 @@ writeFileSync( join( Output, "REPORT.md" ), Report( machine, browserVersion, gpu
 if ( UpdateBaseline || !existsSync( baselinePath ) ) {
 	const next = { ...baseline };
 	for ( const row of rows.filter( ( r ) => !r.error ) ) {
-		next[row.scenario.Id] = { fps: row.result.fps, low1: row.result.low1, date: results.date };
+		next[row.scenario.Id] = { fps: row.result.fps, low1: row.result.low1, low01: row.result.low01, maxFrame: row.result.maxFrame, startMaxFrame: row.result.start.maxFrame, date: results.date };
 	}
 	writeFileSync( baselinePath, `${ JSON.stringify( next, null, "\t" ) }\n` );
 }
