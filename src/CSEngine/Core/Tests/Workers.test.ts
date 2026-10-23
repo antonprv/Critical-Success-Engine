@@ -905,21 +905,38 @@ describe( "PhysicsWorker", () => {
 	);
 
 	it(
-		"catches up at most 5 steps after a stall, then drops the backlog",
+		"catches up at most 4 steps a tick; a stall past 250 ms is let go "
+			+ "(and counted), a smaller backlog is caught up by the next ticks",
 		async () => {
 			const port = await Start( () => Promise.resolve( {} ) );
 			init( port );
 			await flush();
+			const taken = (): Record<string, number[]> => ( globalThis as unknown as {
+				__csePerf: { Take(): Record<string, number[]>; };
+			} ).__csePerf.Take();
+			taken();
 			const before = steps( port ).length;
 
 			clock += 1000;                // the tab was frozen for a second
 			vi.advanceTimersByTime( 5 );    // one tick
-			expect( steps( port ).length - before ).toBe( 5 );
+			expect( steps( port ).length - before ).toBe( 4 );
+			expect( taken()["droppedMs"]!.length ).toBe( 1 );
 
 			const after = steps( port ).length;
 			// no time passed on the clock: the backlog is gone, nothing to do
 			vi.advanceTimersByTime( 5 );
 			expect( steps( port ).length ).toBe( after );
+
+			// six steps behind: four now, the other two at the next tick
+			clock += 6 * 10; // (the test runs 10 ms steps)
+			vi.advanceTimersByTime( 5 );
+			expect( steps( port ).length - after ).toBe( 4 );
+			vi.advanceTimersByTime( 5 );
+			expect( steps( port ).length - after ).toBe( 6 );
+			const samples = taken();
+			expect( samples["droppedMs"] ).toBeUndefined();
+			expect( samples["simulatedMs"]!.reduce( ( a, b ) => a + b, 0 ) )
+				.toBeCloseTo( 6 * 10 );
 		},
 	);
 

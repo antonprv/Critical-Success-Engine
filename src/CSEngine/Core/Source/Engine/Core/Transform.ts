@@ -68,6 +68,16 @@ export class Transform {
 	}
 
 	/**
+	 * A kinematic body's target for a physics step (it is there at that step):
+	 * kept like a physics pose, so it is drawn on the same timeline as the
+	 * bodies the physics moves. The pose itself stays the scripts'.
+	 */
+	public PushTargetPose( step: number ): void {
+		this.Remember( step, this.Position, this.Rotation );
+		this.IsPhysicsDriven = true;
+	}
+
+	/**
 	 * Snap both poses to the same value (spawn / teleport) so no interpolation
 	 * streak is drawn.
 	 */

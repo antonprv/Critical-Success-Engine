@@ -111,7 +111,7 @@ export type PhysicsCommand =
 	| { operation: PhysOp.RemoveBody; entityId: number; }
 	| { operation: PhysOp.SetPose; entityId: number; transform: FlatTransform; }
 	| {
-		operation: PhysOp.SetKinematicPose;
+		operation: PhysOp.SetKinematicTarget;
 		entityId: number;
 		transform: FlatTransform;
 	}

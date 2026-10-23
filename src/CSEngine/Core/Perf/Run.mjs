@@ -332,20 +332,20 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		"",
 		"fps counts frames that show a new game state; \"draw loop\" is how often the renderer drew (it may draw the same state again).",
 		"",
-		"| Scenario | fps | min..max | 1% low | 0.1% low | longest frame, ms | hitches | start: longest frame, ms / hitches | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | crossings / KB a frame | physics step p50, ms | draws | triangles | vs baseline | gates |",
-		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+		"| Scenario | fps | min..max | 1% low | 0.1% low | longest frame, ms | hitches | start: longest frame, ms / hitches | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | crossings / KB a frame | physics step p50, ms | physics / real time | draws | triangles | vs baseline | gates |",
+		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
 	];
 	for ( const { scenario, result, comparison, error } of rows ) {
 		if ( error ) {
-			lines.push( `| ${ scenario.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 failed: ${ error.replaceAll( "|", "/" ) } |` );
+			lines.push( `| ${ scenario.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 failed: ${ error.replaceAll( "|", "/" ) } |` );
 			continue;
 		}
 		const change = comparison.change === null ? "new" : `${ comparison.change > 0 ? "+" : "" }${ comparison.change } %${ comparison.regression ? " 🔴 regression" : "" }`;
 		const gates = result.missed.length === 0 ? mark( true ) : `${ mark( false ) } ${ result.missed.join( ", " ) }`;
-		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.maxFrame } | ${ result.hitches } | ${ result.start.maxFrame } / ${ result.start.hitches } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ gates } |` );
+		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.maxFrame } | ${ result.hitches } | ${ result.start.maxFrame } / ${ result.start.hitches } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.physicsRealtime } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ gates } |` );
 	}
 	for ( const pending of Pending ) {
-		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
+		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
 	}
 	const traced = rows.filter( ( row ) => row.trace );
 	if ( traced.length > 0 ) {

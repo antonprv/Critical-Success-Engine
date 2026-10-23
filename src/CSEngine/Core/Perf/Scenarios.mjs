@@ -10,9 +10,10 @@ export const TargetFps = 600;
 
 /**
  * Block O's gates: the average, the 1 % and 0.1 % lows, and no frame
- * longer than a 60 Hz one - in the measured windows and in the first seconds after the loading screen.
+ * longer than a 60 Hz one - in the measured windows and in the first seconds after the loading screen; the physics keeping
+ * up with the clock (its simulated time at least 98 % of the real).
  */
-export const Targets = { Fps: TargetFps, Low1: 300, Low01: 144, MaxFrameMs: 16.7 };
+export const Targets = { Fps: TargetFps, Low1: 300, Low01: 144, MaxFrameMs: 16.7, PhysicsRealtime: 0.98 };
 
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

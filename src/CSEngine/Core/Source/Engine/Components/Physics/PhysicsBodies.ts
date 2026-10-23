@@ -168,10 +168,17 @@ export class RigidBody extends PhysicsBody {
 export class KinematicBody extends PhysicsBody {
 	protected readonly BodyType = PhysBodyType.Kinematic;
 
+	/**
+	 * Once a physics step: where the scripts have put it is where the body
+	 * should be a step later. The physics moves it there (pushing what it
+	 * meets), and it is drawn on the physics' timeline - the step it gets
+	 * there - like the bodies it pushes, not ahead of them.
+	 */
 	public override OnPhysicsUpdate(): void {
-		this.Engine.Physics.SetKinematicPose(
+		this.Engine.Physics.SetKinematicTarget(
 			this.Entity.Id,
 			this.Transform.ToFlat(),
 		);
+		this.Transform.PushTargetPose( this.Engine.Time.PhysicsStepCount + 1 );
 	}
 }

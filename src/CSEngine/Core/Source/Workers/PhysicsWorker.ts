@@ -32,10 +32,11 @@ Logger.SetupAutoFlush();
 
 // Fixed-timestep loop with an accumulator: the callback may fire late or in
 // bursts (setInterval drifts under load), but the simulation is always advanced
-// in exact `fixedTimestepMs` steps, so dt fed to Step() never varies. A bounded
-// catch-up keeps a long stall (tab in the background) from turning into a
-// spiral of death.
-const MaxCatchUpSteps = 5;
+// in exact `fixedTimestepMs` steps, so dt fed to Step() never varies. At most
+// MaxCatchUpSteps a tick (no spiral of death); a backlog past MaxBacklogMs (a
+// stall: the tab in the background) is let go.
+const MaxCatchUpSteps = 4;
+const MaxBacklogMs = 250;
 let loopHandle: ReturnType<typeof setInterval> | null = null;
 let lastTickTime = 0;
 let accumulator = 0;
@@ -55,7 +56,9 @@ function Tick(): void {
 	}
 
 	const now = performance.now();
-	accumulator += now - lastTickTime;
+	const elapsed = now - lastTickTime;
+
+	accumulator += elapsed;
 	lastTickTime = now;
 
 	let steps = 0;
@@ -65,9 +68,16 @@ function Tick(): void {
 		steps++;
 		StepOnce( world );
 	}
-	if ( steps === MaxCatchUpSteps ) {
+	// What is left is caught up by the next ticks: time is never dropped for
+	// being a step or two behind (it was, and the physics ran slower than the
+	// clock - "the balls hang in the air"). Only a stall (a tab in the
+	// background) is let go, and counted.
+	if ( accumulator > MaxBacklogMs ) {
+		perf.Add( "droppedMs", accumulator );
 		accumulator = 0;
-	} // drop the backlog instead of chasing it
+	}
+	perf.Add( "simulatedMs", steps * fixedTimestepMs );
+	perf.Add( "realMs", elapsed );
 }
 
 /** For the perf harness: "physics" (ms of each step), "bodies" (per step). */

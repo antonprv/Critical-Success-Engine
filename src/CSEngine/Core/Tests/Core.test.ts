@@ -114,6 +114,25 @@ describe( "Transform", () => {
 		},
 	);
 
+	it(
+		"keeps a kinematic target as the pose of the step it is reached: "
+			+ "drawn on the physics' timeline, the pose itself the scripts'",
+		() => {
+			const t = new Transform();
+			const out = new Float64Array( 7 );
+
+			t.Position.Set( 2, 0, 0 );
+			t.PushTargetPose( 5 );
+			t.Position.Set( 4, 0, 0 );
+			t.PushTargetPose( 6 );
+			t.Position.Set( 9, 0, 0 ); // a script moved it since
+			expect( t.IsPhysicsDriven ).toBe( true );
+			t.WriteInterpolated( 5.5, out, 0 );
+			expect( out[0] ).toBeCloseTo( 3 );
+			expect( t.Position.X ).toBe( 9 );
+		},
+	);
+
 	it( "draws the pose at a step time, however the steps came", () => {
 		const t = new Transform();
 		const out = new Float64Array( 7 );

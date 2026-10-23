@@ -89,6 +89,9 @@ export function Summarize( render, logic, physics ) {
 		physicsP50: round( Percentile( physics.physics ?? [], 0.5 ), 3 ),
 		physicsP95: round( Percentile( physics.physics ?? [], 0.95 ), 3 ),
 		bodies: Math.round( Mean( physics.bodies ?? [] ) ),
+		// the physics' time against the clock's: below 1 it runs slow (the
+		// balls hang in the air); a stall it let go counts too
+		physicsRealtime: round( RealtimeRatio( physics ), 3 ),
 		// a frame's crossings of the game logic thread (C# calls, streams)
 		crossings: round( Mean( logic.crossings ?? [] ), 1 ),
 		crossingKB: round( Mean( logic.crossingBytes ?? [] ) / 1024, 2 ),
@@ -96,7 +99,14 @@ export function Summarize( render, logic, physics ) {
 }
 
 /** Of several windows the worst counts for these, not the median one. */
-const Worst = { maxFrame: Math.max, hitches: Math.max, low1: Math.min, low01: Math.min };
+const Worst = { maxFrame: Math.max, hitches: Math.max, low1: Math.min, low01: Math.min, physicsRealtime: Math.min };
+
+/** Simulated time over real time of the physics worker's ticks (1 when it kept up, or measured nothing). */
+export function RealtimeRatio( physics ) {
+	const sum = ( values ) => ( values ?? [] ).reduce( ( a, b ) => a + b, 0 );
+	const real = sum( physics.realMs );
+	return real > 0 ? sum( physics.simulatedMs ) / real : 1;
+}
 
 /**
  * Several windows of one scenario: the median of each metric (the worst for
@@ -149,6 +159,9 @@ export function Gates( result, targets ) {
 	}
 	if ( result.maxFrame > targets.MaxFrameMs ) {
 		missed.push( `a frame > ${ targets.MaxFrameMs } ms` );
+	}
+	if ( result.physicsRealtime !== undefined && result.physicsRealtime < targets.PhysicsRealtime ) {
+		missed.push( `physics at ${ result.physicsRealtime } of real time` );
 	}
 	if ( result.start && result.start.maxFrame > targets.MaxFrameMs ) {
 		missed.push( `a frame > ${ targets.MaxFrameMs } ms at start` );

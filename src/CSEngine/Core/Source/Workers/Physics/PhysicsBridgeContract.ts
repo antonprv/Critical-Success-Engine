@@ -136,6 +136,16 @@ export interface PhysicsBridgeExports {
 		quatX: number, quatY: number, quatZ: number, quatW: number
 	): void;
 
+	/**
+	 * The next pose a kinematic body should reach, a step later: it moves
+	 * there, pushing what it meets (targets are taken one a step).
+	 */
+	SetKinematicTarget(
+		bodyId: number,
+		posX: number, posY: number, posZ: number,
+		quatX: number, quatY: number, quatZ: number, quatW: number
+	): void;
+
 	SetAwakeState( bodyId: number, awake: boolean ): void;
 	GetAwakeState( bodyId: number ): boolean;
 

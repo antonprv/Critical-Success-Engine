@@ -212,12 +212,12 @@ export class PhysicsService {
 	 * For script-driven kinematic bodies: derives velocity from the movement
 	 * since last tick so riders get carried.
 	 */
-	public SetKinematicPose(
+	public SetKinematicTarget(
 		entityId: number,
 		transform: FlatTransform,
 	): void {
 		this.Enqueue(
-			{ operation: PhysOpType.SetKinematicPose, entityId, transform },
+			{ operation: PhysOpType.SetKinematicTarget, entityId, transform },
 		);
 	}
 

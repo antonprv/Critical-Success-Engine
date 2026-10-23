@@ -430,6 +430,21 @@ namespace Physics.Wasm
 			World.SetBodyPose( _bodies[ bodyId ], MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
 		}
 
+		/// <summary>
+		/// The next pose a kinematic body should reach, a step later: it moves there with the velocity that takes it
+		/// there, pushing what it meets (targets are taken one a step).
+		/// </summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void SetKinematicTarget(
+			int bodyId,
+			double posX, double posY, double posZ,
+			double quatX, double quatY, double quatZ, double quatW
+		)
+		{
+			World.SetKinematicTarget( _bodies[ bodyId ], MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
+		}
+
 		/// <summary>Wakes the body (and its island) up or puts it to sleep.</summary>
 		[SupportedOSPlatform( "browser" )]
 		[JSExport]

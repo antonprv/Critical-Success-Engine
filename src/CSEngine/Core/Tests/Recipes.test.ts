@@ -110,11 +110,11 @@ describe( "recipes (guide 08)", () => {
 
 				const poses = harness.AllPhysicsCommands()
 					.filter(
-						( c ) => c.operation === PhysOpType.SetKinematicPose,
+						( c ) => c.operation === PhysOpType.SetKinematicTarget,
 					);
 				const last = poses[poses.length - 1];
 
-				if ( last?.operation !== PhysOpType.SetKinematicPose ) {
+				if ( last?.operation !== PhysOpType.SetKinematicTarget ) {
 					throw new Error( "door body never told the physics world" );
 				}
 				// Door listed before KinematicBody -> the body sees the NEW

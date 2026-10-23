@@ -462,10 +462,13 @@ describe( "physics body components", () => {
 
 			e.Transform.Position.Y = 2;
 			t.step();
-			expect( find( t.commands(), PhysOpType.SetKinematicPose )[0] )
+			expect( find( t.commands(), PhysOpType.SetKinematicTarget )[0] )
 				.toMatchObject(
 					{ entityId: e.Id, transform: [0, 2, 0, 0, 0, 0, 1] },
 				);
+			// drawn on the physics' timeline (the step it gets there), like
+			// the bodies it pushes
+			expect( e.Transform.IsPhysicsDriven ).toBe( true );
 		},
 	);
 } );

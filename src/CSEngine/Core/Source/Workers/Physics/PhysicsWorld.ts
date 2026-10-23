@@ -71,12 +71,6 @@ interface BodyEntry {
 	centroidOffset: Tuple3;
 	/** How far its shape reaches from its center. */
 	reach: number;
-	/**
-	 * Kinematic bodies only: last pose we were told about, for deriving
-	 * velocity from the pose delta.
-	 */
-	lastPose?: FlatTransform | undefined;
-	pendingKinematicPose?: FlatTransform | undefined;
 }
 
 interface CharacterEntry {
@@ -264,12 +258,20 @@ export class PhysicsWorld {
 			case PhysOpType.SetPose:
 				this.Teleport( command.entityId, command.transform );
 				break;
-			case PhysOpType.SetKinematicPose: {
+			case PhysOpType.SetKinematicTarget: {
 				const body = this.GetMovable( command.entityId );
 
+				// the physics queues it and moves the body there, a step
+				// each, with the velocity that takes it there
 				if ( body ) {
-					body.pendingKinematicPose = command.transform;
-				} // consumed by the next Step, latest wins
+					const [px, py, pz, qx, qy, qz, qw] = this.CentroidPose(
+						body,
+						command.transform,
+					);
+					this._bridge.SetKinematicTarget(
+						body.handle, px, py, pz, qx, qy, qz, qw,
+					);
+				}
 				break;
 			}
 			case PhysOpType.SetLinearVelocity:
@@ -519,9 +521,6 @@ export class PhysicsWorld {
 			return;
 		}
 		this.WritePose( body, transform );
-		// a teleport must not turn into a huge derived velocity next step
-		body.lastPose = transform;
-		body.pendingKinematicPose = undefined;
 
 		const character = this._characters.get( entityId );
 
@@ -597,9 +596,6 @@ export class PhysicsWorld {
 			bodyType: command.bodyType,
 			centroidOffset: shape.centroidOffset,
 			reach: shape.reach,
-			lastPose: command.bodyType === PhysBodyType.Kinematic
-				? command.transform
-				: undefined,
 		};
 		this._entities.set( command.entityId, entry );
 		if ( command.bodyType !== PhysBodyType.Static ) {
@@ -713,11 +709,25 @@ export class PhysicsWorld {
 	}
 
 	private WritePose( body: BodyEntry, transform: FlatTransform ): void {
+		const [px, py, pz, qx, qy, qz, qw] = this.CentroidPose(
+			body,
+			transform,
+		);
+		this.SetPoseAwake( body, px, py, pz, qx, qy, qz, qw );
+	}
+
+	/**
+	 * An entity's pose as its body's: the body sits at the shape's centroid.
+	 */
+	private CentroidPose(
+		body: BodyEntry,
+		transform: FlatTransform,
+	): FlatTransform {
 		const [px, py, pz, qx, qy, qz, qw] = transform;
 		const worldOffset = Quat.FromTuple( [qx, qy, qz, qw] )
 			.Rotate( Vec3.FromTuple( body.centroidOffset ) );
-		this.SetPoseAwake(
-			body,
+
+		return [
 			px + worldOffset.X,
 			py + worldOffset.Y,
 			pz + worldOffset.Z,
@@ -725,7 +735,7 @@ export class PhysicsWorld {
 			qy,
 			qz,
 			qw,
-		);
+		];
 	}
 
 	/**
@@ -942,7 +952,6 @@ export class PhysicsWorld {
 	 * the caller to post.
 	 */
 	public Step( dt: number ): PhysicsStepOutput {
-		this.ApplyKinematicPoses( dt );
 		this.PushOut( dt );
 		this.MoveCharacters( dt );
 
@@ -1054,76 +1063,6 @@ export class PhysicsWorld {
 
 		// slice() gave a copy of its own: it can be transferred as it is.
 		return events.length > 0 ? events : null;
-	}
-
-	/**
-	 * Port of Godot AnimatableBody3D wrapper._PhysicsProcess: derive
-	 * linear/angular velocity from the pose delta (the solver builds
-	 * friction/push constraints from relative *velocity*, so a body that is
-	 * only teleported would not carry anything resting on it), then teleport
-	 * the pose so the body stays exactly glued to whatever drives it.
-	 */
-	private ApplyKinematicPoses( dt: number ): void {
-		if ( dt <= 0 ) {
-			return;
-		}
-
-		for ( const body of this._entities.values() ) {
-			const target = body.pendingKinematicPose;
-
-			if ( !target ) {
-				continue;
-			}
-			body.pendingKinematicPose = undefined;
-
-			const last = body.lastPose ?? target;
-			this._bridge.SetLinearVelocity(
-				body.handle,
-				( target[0] - last[0] ) / dt,
-				( target[1] - last[1] ) / dt,
-				( target[2] - last[2] ) / dt,
-			);
-
-			// Quaternion-log equivalent of the linear velocity: omega = 2/dt *
-			// log(to * inverse(from)).
-			const delta = Quat.FromTuple(
-				[target[3], target[4], target[5], target[6]],
-			)
-				.Mul(
-					Quat.FromTuple( [last[3], last[4], last[5], last[6]] )
-						.Inverse(),
-				);
-			const log = PhysicsWorld.QuatLogVector( delta );
-			this._bridge.SetAngularVelocity(
-				body.handle,
-				log.X * ( 2 / dt ),
-				log.Y * ( 2 / dt ),
-				log.Z * ( 2 / dt ),
-			);
-
-			this.WritePose( body, target );
-			body.lastPose = target;
-		}
-	}
-
-	/**
-	 * Vector part of log(q) for a unit quaternion: axis * (angle / 2), taking
-	 * the short way round.
-	 */
-	private static QuatLogVector( q: Quat ): Vec3 {
-		const sign = q.W < 0 ? -1 : 1;
-		const w = FMath.Min( 1, sign * q.W );
-		const vx = sign * q.X,
-			vy = sign * q.Y,
-			vz = sign * q.Z;
-		const vectorLength = FMath.Sqrt( vx * vx + vy * vy + vz * vz );
-
-		if ( vectorLength < 1e-9 ) {
-			return new Vec3();
-		}
-		const scale = FMath.FastAtan2( vectorLength, w ) / vectorLength;
-
-		return new Vec3( vx * scale, vy * scale, vz * scale );
 	}
 
 	/**

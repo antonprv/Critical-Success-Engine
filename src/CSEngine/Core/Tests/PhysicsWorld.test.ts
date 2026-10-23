@@ -49,6 +49,10 @@ class FakeBridge {
 			.map( ( c ) => c.args );
 	}
 
+	public SetKinematicTarget = ( ...a: number[] ): void => (
+		this.Record( "SetKinematicTarget", a )
+	);
+
 	public CreateWorld = ( ...args: ( number | boolean )[] ): void => (
 		this.Record( "CreateWorld", args )
 	);
@@ -173,7 +177,8 @@ describe( "PhysicsWorld (physics worker side)", () => {
 	} );
 
 	it(
-		"derives kinematic velocity from the pose delta and teleports the pose",
+		"sends a kinematic target to the physics in one call: no velocity "
+			+ "derived here, no teleport",
 		() => {
 			const shape = {
 				shape: PhysShape.Box as const,
@@ -196,22 +201,17 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 			apply(
 				{
-					operation: PhysOpType.SetKinematicPose,
+					operation: PhysOpType.SetKinematicTarget,
 					entityId: 5,
 					transform: [0, 0.5, 0, 0, 0, 0, 1],
 				},
 			);
 			world.Step( 0.5 );
 
-			// 0.5 m in 0.5 s
-			expect(
-				bridge.Calls( "SetLinearVelocity" )
-					.find( ( c ) => c[0] === bodyId ),
-			).toEqual( [bodyId, 0, 1, 0] );
-			expect(
-				bridge.Calls( "SetBodyPose" ).find( ( c ) => c[0] === bodyId )
-					?.slice( 1, 4 ),
-			).toEqual( [0, 0.5, 0] );
+			expect( bridge.Calls( "SetKinematicTarget" ) )
+				.toEqual( [[bodyId, 0, 0.5, 0, 0, 0, 0, 1]] );
+			expect( bridge.Calls( "SetLinearVelocity" ) ).toEqual( [] );
+			expect( bridge.Calls( "SetBodyPose" ) ).toEqual( [] );
 		},
 	);
 

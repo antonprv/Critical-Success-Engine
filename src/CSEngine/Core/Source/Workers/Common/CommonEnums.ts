@@ -39,7 +39,7 @@ export const enum PhysOpType {
 	 * Tick-bound: the physics worker derives linear/angular velocity from the
 	 * pose delta over the step dt.
 	 */
-	SetKinematicPose,
+	SetKinematicTarget,
 	SetLinearVelocity,
 	SetAngularVelocity,
 	ApplyImpulse,

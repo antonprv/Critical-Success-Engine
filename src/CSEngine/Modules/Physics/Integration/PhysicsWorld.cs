@@ -45,6 +45,7 @@ namespace Physics
 		private readonly CollidableView _view;
 		private readonly ContactEvents _contacts = new ContactEvents();
 		private readonly TriggerSystem _triggers;
+		private readonly KinematicTargets _kinematics = new KinematicTargets();
 
 		/// <summary>This step's events, handed out as a span: the list is reused, so stepping allocates nothing.</summary>
 		private readonly List<OverlapEvent> _events = new List<OverlapEvent>( 64 );
@@ -107,6 +108,7 @@ namespace Physics
 		public ReadOnlySpan<OverlapEvent> Step( float dt )
 		{
 			_events.Clear();
+			_kinematics.Apply( _simulation.Bodies, dt );
 			_triggers.BeforeStep();
 			bool isSimulationPaused = dt == 0;
 			_simulation.Timestep( dt, _dispatcher, isSimulationPaused );
@@ -513,6 +515,7 @@ namespace Physics
 			{
 				CollidableMobility mobility = _simulation.Bodies[ simulationHandle ].Kinematic ? CollidableMobility.Kinematic : CollidableMobility.Dynamic;
 				_triggers.Removed( new CollidableReference( mobility, simulationHandle ) );
+				_kinematics.Clear( simulationHandle );
 				_removals = true;
 				_simulation.Bodies.Remove( simulationHandle );
 			}
@@ -555,8 +558,18 @@ namespace Physics
 			return new PhysicsTransform( reference.Pose.Position, reference.Pose.Orientation );
 		}
 
+		/// <summary>
+		/// The next pose a kinematic body should reach, a step later (Box3D's b3Body_SetTargetTransform): it moves there
+		/// with the velocity that takes it there, so what it meets is pushed. Targets sent faster or slower than the steps
+		/// run are taken one a step (see <see cref="KinematicTargets"/>). A teleport (<see cref="SetBodyPose"/>) drops them.
+		/// </summary>
+		public void SetKinematicTarget( BodyHandle handle, PhysicsTransform target ) =>
+			_kinematics.Add( new CSPhysics.BodyHandle( handle.Value ), new RigidPose( target.Position, target.Orientation ) );
+
+		/// <summary>Moves a body at once (a teleport): no velocity, and a kinematic body's targets are dropped.</summary>
 		public void SetBodyPose( BodyHandle handle, PhysicsTransform pose )
 		{
+			_kinematics.Clear( new CSPhysics.BodyHandle( handle.Value ) );
 			BodyReference reference = _simulation
 				.Bodies
 				.GetBodyReference( new CSPhysics.BodyHandle( handle.Value ) );

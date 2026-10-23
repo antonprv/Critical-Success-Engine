@@ -61,6 +61,7 @@ function MakeBridge(): FakeBridge {
 		GetLinearVelocity: vi.fn( () => [0, 0, 0] ), SetLinearVelocity: vi.fn(),
 		GetAngularVelocity: vi.fn( () => [0, 0, 0] ),
 		SetAngularVelocity: vi.fn(),
+		SetKinematicTarget: vi.fn(),
 		ApplyImpulse: vi.fn(),
 		MoveCharacter: vi.fn( () => [0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0] ),
 		SweepProjectile: vi.fn( () => [1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 7] ),
@@ -257,7 +258,7 @@ describe(
 			);
 
 			it(
-				"every pose write (teleport, kinematic pose, character move) "
+				"every pose write (teleport, character move) "
 					+ "wakes "
 				+ "the body first: CSPhysics only updates the broad-phase "
 				+ "bounds of "
@@ -292,7 +293,7 @@ describe(
 					);
 					apply(
 						{
-							operation: PhysOpType.SetKinematicPose,
+							operation: PhysOpType.SetKinematicTarget,
 							entityId: 1,
 							transform: [2, 0, 0, 0, 0, 0, 1],
 						},
@@ -313,7 +314,9 @@ describe(
 							? [[calls[i - 1], call]]
 							: [] ),
 					);
-					expect( poses.length ).toBeGreaterThanOrEqual( 3 );
+					// (a kinematic target is no pose write: the physics moves
+					// the body and wakes it)
+					expect( poses.length ).toBeGreaterThanOrEqual( 2 );
 					for ( const [before, pose] of poses ) {
 						expect( before )
 							.toBe( `awake ${ pose!.split( " " )[1] } true` );
@@ -665,131 +668,39 @@ describe(
 			);
 
 			it(
-				"derives a kinematic body's velocities from the pose delta "
-				+ "(angular via the quaternion log) and teleports it",
-				() => {
-					const { bridge, apply, spawn, world } = Setup();
-					spawn( 1, PhysBodyType.Kinematic );
-					const quarterTurn = Math.SQRT1_2;
-					// 90 degrees about Y, 2 m along Z
-					apply(
-						{
-							operation: PhysOpType.SetKinematicPose,
-							entityId: 1,
-							transform: [
-								0,
-								0,
-								2,
-								0,
-								quarterTurn,
-								0,
-								quarterTurn,
-							],
-						},
-					);
-					world.Step( 0.5 );
-
-					expect( bridge.SetLinearVelocity )
-						.toHaveBeenCalledWith( expect.any( Number ), 0, 0, 4 );
-					const omega =
-						bridge.SetAngularVelocity!.mock.calls[0]!.slice(
-							1,
-						) as number[];
-					expect( omega[0] ).toBeCloseTo( 0 );
-					// 90 degrees in 0.5 s
-					expect( omega[1] ).toBeCloseTo( Math.PI );
-					expect(
-						bridge.SetBodyPose!.mock.calls.at( -1 )!.slice( 1, 4 ),
-					)
-						.toEqual( [0, 0, 2] );
-
-					// The same pose again: no movement -> zero velocities (the
-					// "tiny rotation" branch of the log).
-					apply(
-						{
-							operation: PhysOpType.SetKinematicPose,
-							entityId: 1,
-							transform: [
-								0,
-								0,
-								2,
-								0,
-								quarterTurn,
-								0,
-								quarterTurn,
-							],
-						},
-					);
-					world.Step( 0.5 );
-					expect(
-						bridge.SetLinearVelocity!.mock.calls.at( -1 )!
-							.slice( 1 ),
-					)
-						.toEqual( [0, 0, 0] );
-					expect(
-						bridge.SetAngularVelocity!.mock.calls.at( -1 )!
-							.slice( 1 ),
-					)
-						.toEqual( [0, 0, 0] );
-				},
-			);
-
-			it(
-				"takes the short way round when the target quaternion is on "
-					+ "the "
-				+ "other hemisphere",
+				"sends a kinematic target to the physics as the body's pose "
+					+ "(at its centroid), in one call; the physics moves the "
+					+ "body there with the velocity that takes it there",
 				() => {
 					const { bridge, apply, spawn, world } = Setup();
 					spawn( 1, PhysBodyType.Kinematic );
 					const half = Math.SQRT1_2;
-					// same rotation as +half, negated
 					apply(
 						{
-							operation: PhysOpType.SetKinematicPose,
+							operation: PhysOpType.SetKinematicTarget,
 							entityId: 1,
-							transform: [0, 0, 0, 0, -half, 0, -half],
+							transform: [0, 0, 2, 0, half, 0, half],
 						},
 					);
-					world.Step( 1 );
-					const omega =
-						bridge.SetAngularVelocity!.mock.calls[0]!.slice(
-							1,
-						) as number[];
-					// +90 degrees in one second - not the long way round (-270
-					// degrees)
-					expect( omega[1] ).toBeCloseTo( Math.PI / 2 );
-				},
-			);
-
-			it(
-				"a zero-length step derives nothing; a dynamic body (no "
-					+ "previous "
-				+ "pose) gets zero linear velocity",
-				() => {
-					const { bridge, apply, spawn, world } = Setup();
-					spawn( 1, PhysBodyType.Kinematic );
-					spawn( 2, PhysBodyType.Dynamic );
-					apply(
-						{
-							operation: PhysOpType.SetKinematicPose,
-							entityId: 1,
-							transform: [9, 9, 9, 0, 0, 0, 1],
-						},
+					expect( bridge.SetKinematicTarget ).toHaveBeenCalledWith(
+						expect.any( Number ), 0, 0, 2, 0, half, 0, half,
 					);
-					world.Step( 0 );
+					world.Step( 0.5 );
+					// nothing derived or teleported here any more
 					expect( bridge.SetLinearVelocity ).not.toHaveBeenCalled();
+					expect( bridge.SetAngularVelocity ).not.toHaveBeenCalled();
+					expect( bridge.SetBodyPose ).not.toHaveBeenCalled();
 
+					// a body that isn't there: nothing is sent
 					apply(
 						{
-							operation: PhysOpType.SetKinematicPose,
-							entityId: 2,
-							transform: [9, 9, 9, 0, 0, 0, 1],
+							operation: PhysOpType.SetKinematicTarget,
+							entityId: 99,
+							transform: [0, 0, 0, 0, 0, 0, 1],
 						},
 					);
-					world.Step( 1 );
-					// kinematic 1's pending pose is applied by this step too
-					expect( bridge.SetLinearVelocity )
-						.toHaveBeenCalledWith( expect.any( Number ), 9, 9, 9 );
+					expect( bridge.SetKinematicTarget )
+						.toHaveBeenCalledTimes( 1 );
 				},
 			);
 

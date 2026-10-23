@@ -224,7 +224,7 @@ describe( "PhysicsWorld edge commands", () => {
 		world.ApplyCommands(
 			[
 				{
-					operation: Op.SetKinematicPose,
+					operation: Op.SetKinematicTarget,
 					entityId: 42,
 					transform: [1, 1, 1, 0, 0, 0, 1],
 				},

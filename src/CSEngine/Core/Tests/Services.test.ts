@@ -535,7 +535,7 @@ describe( "PhysicsService", () => {
 
 		service.RemoveBody( 5 );
 		service.SetPose( 1, transform );
-		service.SetKinematicPose( 1, transform );
+		service.SetKinematicTarget( 1, transform );
 		service.SetLinearVelocity( 1, new Vec3( 1, 2, 3 ) );
 		service.SetAngularVelocity( 1, new Vec3( 4, 5, 6 ) );
 		service.ApplyImpulse( 1, new Vec3( 0, 1, 0 ) );
@@ -553,7 +553,7 @@ describe( "PhysicsService", () => {
 
 		expect( commands().map( ( c ) => c.operation ) ).toEqual( [
 			PhysOpType.RemoveBody, PhysOpType.SetPose,
-			PhysOpType.SetKinematicPose, PhysOpType.SetLinearVelocity,
+			PhysOpType.SetKinematicTarget, PhysOpType.SetLinearVelocity,
 			PhysOpType.SetAngularVelocity,
 			PhysOpType.ApplyImpulse, PhysOpType.ApplyImpulse,
 			PhysOpType.SetAwake, PhysOpType.MoveCharacter,

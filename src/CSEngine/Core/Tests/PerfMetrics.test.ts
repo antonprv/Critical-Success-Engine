@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	BundleSizes, Combine, Compare, FileKind, Gates, Hitches, Longest, LowFps,
-	Mean, Median, Percentile, Precompressed, Startup, Summarize,
+	Mean, Median, Percentile, Precompressed, RealtimeRatio, Startup,
+	Summarize,
 } from "../Perf/Metrics.mjs";
 
 describe( "perf metrics (the harness's arithmetic)", () => {
@@ -58,7 +59,7 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				frameP95: 4, frameP99: 4, maxFrame: 4, hitches: 0,
 				renderP50: 1, renderP95: 1.5, draws: 15, triangles: 101,
 				logicP50: 0.5, logicP95: 0.5, csharpP50: 0.1, stepP50: 0.2,
-				physicsP50: 0.3, physicsP95: 0.3, bodies: 7,
+				physicsP50: 0.3, physicsP95: 0.3, bodies: 7, physicsRealtime: 1,
 				crossings: 3, crossingKB: 1.5,
 			} );
 			expect( Summarize( {}, {}, {} ).fps ).toBe( 0 );
@@ -122,8 +123,22 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 		},
 	);
 
+	it(
+		"the physics' time against the clock's: what it simulated over what "
+			+ "passed; 1 when nothing was measured",
+		() => {
+			expect( RealtimeRatio( {
+				simulatedMs: [ 16, 16 ], realMs: [ 20, 20 ],
+			} ) ).toBe( 0.8 );
+			expect( RealtimeRatio( {} ) ).toBe( 1 );
+		},
+	);
+
 	it( "names every gate a scenario missed; none when it passes", () => {
-		const targets = { Fps: 600, Low1: 300, Low01: 144, MaxFrameMs: 16.7 };
+		const targets = {
+			Fps: 600, Low1: 300, Low01: 144, MaxFrameMs: 16.7,
+			PhysicsRealtime: 0.98,
+		};
 		const passing = {
 			fps: 700, low1: 400, low01: 200, maxFrame: 5,
 			start: { maxFrame: 10 },
@@ -139,6 +154,10 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 			"fps < 600", "1% low < 300", "0.1% low < 144", "a frame > 16.7 ms",
 			"a frame > 16.7 ms at start",
 		] );
+		expect( Gates( { ...passing, physicsRealtime: 0.9 }, targets ) )
+			.toEqual( [ "physics at 0.9 of real time" ] );
+		expect( Gates( { ...passing, physicsRealtime: 0.99 }, targets ) )
+			.toEqual( [] );
 	} );
 
 	it( "sums a build's files in all and by kind, in KB, maps apart", () => {
