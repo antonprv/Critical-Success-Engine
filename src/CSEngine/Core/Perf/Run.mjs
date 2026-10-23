@@ -10,14 +10,19 @@
 //   pnpm perf -- --runs 5 --seconds 15 --warmup 5
 //   pnpm perf -- --update-baseline     also keep these results as the baseline
 //   pnpm perf -- --params aa=off       an experiment: more of the page's switches
-//   pnpm perf -- --screenshots         also a picture of each scenario (perf/screens/<id>.png)
+//   pnpm perf -- --no-screenshots      without the picture of each scenario (perf/screens/<id>.png; a scenario with a
+//                                      Series also takes that many, perf/screens/<id>-<n>.png) - taken by default:
+//                                      the numbers are checked against what was drawn (block O)
+//   pnpm perf -- --trace               also the hitch trace: each scenario opened again under a Chromium trace, from
+//                                      the start to the warm-up + 2 s; its long tasks (what ran in each thread) in the
+//                                      report; --keep-traces keeps the trace in perf/traces/<id>.json (chrome://tracing)
 //   PERF_CHROMIUM_PATH=/path/chrome    another browser (default: the system Chromium, else Playwright's)
 //
 // The numbers come from the engine itself (Source/Engine/Diagnostics/PerfProbe.ts): each thread keeps its samples,
 // read here with worker.evaluate( () => __csePerf.Take() ).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, platform, release, totalmem } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +30,7 @@ import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
 import { Pending, Scenarios, TargetFps, Targets } from "./Scenarios.mjs";
+import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./Trace.mjs";
 
 const Core = resolve( dirname( fileURLToPath( import.meta.url ) ), ".." );
 const Repository = resolve( Core, "../../.." );
@@ -43,8 +49,16 @@ const Warmup = Number( Option( "warmup", "3" ) );
 const Only = Option( "only", "" ).split( "," ).filter( Boolean );
 const UpdateBaseline = process.argv.includes( "--update-baseline" );
 const Headless = process.argv.includes( "--headless" );
-/** A picture of each scenario after its measurement, to see what was measured. */
-const Screenshots = process.argv.includes( "--screenshots" );
+/** A picture of each scenario after its measurement, to see what was measured (on unless --no-screenshots). */
+const Screenshots = !process.argv.includes( "--no-screenshots" );
+/** The hitch trace (Trace.mjs): a second, traced opening of each scenario - its numbers are not the measured ones. */
+const Tracing = process.argv.includes( "--trace" );
+/** The trace files (hundreds of MB each) kept in perf/traces/ after they are read. */
+const KeepTraces = process.argv.includes( "--keep-traces" );
+/** A task at least this long (ms) is listed in the hitch trace. */
+const LongTaskMs = 8;
+/** How long the hitch trace goes on after the warm-up (a trace grows by tens of MB a second at thousands of fps). */
+const TracedSeconds = 2;
 /** More of the page's switches for an experiment (e.g. "aa=off"). */
 const Params = Option( "params", "" );
 const Viewport = { width: 1280, height: 720 };
@@ -258,9 +272,42 @@ async function Measure( page, url, scenario ) {
 		// a page busy every frame may not give a picture in time: the numbers still count
 		await page.screenshot( { path: join( Output, "screens", `${ scenario.Id }.png` ), timeout: 10_000 } )
 			.catch( ( error ) => issues.push( `no screenshot: ${ error.message.split( "\n" )[0] }` ) );
+		// a series: what moves (the physics) is seen moving, frame after frame
+		for ( let i = 1; i <= ( scenario.Series?.Count ?? 0 ); i++ ) {
+			await page.waitForTimeout( scenario.Series.EveryMs );
+			await page.screenshot( { path: join( Output, "screens", `${ scenario.Id }-${ i }.png` ), timeout: 10_000 } )
+				.catch( ( error ) => issues.push( `no screenshot ${ i }: ${ error.message.split( "\n" )[0] }` ) );
+		}
 	}
 	const result = { ...Combine( windows ), start: Startup( start ), ...( await Memory( page, probes ) ) };
 	return { result: { ...result, missed: Gates( result, Targets ) }, windows, gpu, issues };
+}
+
+/**
+ * The hitch trace of a scenario: opened again under a Chromium trace (every thread: the page, the workers, the GPU
+ * process) from the start to the warm-up plus TracedSeconds; the long tasks and what ran inside them.
+ */
+async function TraceScenario( browser, page, url, scenario ) {
+	await browser.startTracing( page, { categories: TraceCategories } );
+	try {
+		await page.goto( `${ url }?scene=${ scenario.Scene }&uncapped${ Params ? `&${ Params }` : "" }` );
+		await Play( page );
+		await scenario.Act?.( page );
+		await page.waitForTimeout( ( Warmup + TracedSeconds ) * 1000 );
+	}
+	finally {
+		const buffer = await browser.stopTracing();
+		mkdirSync( join( Output, "traces" ), { recursive: true } );
+		writeFileSync( join( Output, "traces", `${ scenario.Id }.json` ), buffer );
+	}
+	// (read from the bytes: a trace may be longer than a string can be)
+	const path = join( Output, "traces", `${ scenario.Id }.json` );
+	const tasks = LongTasks( ParseTraceEvents( readFileSync( path ) ), LongTaskMs );
+	// hundreds of MB each: kept only when asked for
+	if ( !KeepTraces ) {
+		rmSync( path );
+	}
+	return tasks;
 }
 
 //#endregion
@@ -299,6 +346,14 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 	}
 	for ( const pending of Pending ) {
 		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
+	}
+	const traced = rows.filter( ( row ) => row.trace );
+	if ( traced.length > 0 ) {
+		lines.push( "", "## Hitch trace", "", `Each scenario opened again under a Chromium trace (\`--trace\`), from the start to the warm-up plus ${ TracedSeconds } s: its tasks of ${ LongTaskMs } ms or more, longest first, with what took the most of each (inclusive). With --keep-traces the traces stay in perf/traces/ (chrome://tracing).`, "" );
+		for ( const { scenario, trace } of traced ) {
+			lines.push( `**${ scenario.Id }**`, "" );
+			lines.push( ...( trace.length === 0 ? [ "- no task that long" ] : DescribeTasks( trace ).map( ( line ) => `- ${ line }` ) ), "" );
+		}
 	}
 	lines.push( "", "## Scenarios", "" );
 	for ( const { scenario } of rows ) {
@@ -343,7 +398,12 @@ for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
 			] );
 			gpu ??= measured.gpu;
 			const comparison = Compare( measured.result, baseline[scenario.Id] );
-			rows.push( { scenario, ...measured, comparison } );
+			const trace = Tracing
+				? await TraceScenario( browser, page, site.url, scenario ).catch( ( error ) => [
+					{ thread: "the trace failed", ms: 0, atMs: 0, inside: [ { name: error.message.split( "\n" )[0], ms: 0 } ] },
+				] )
+				: null;
+			rows.push( { scenario, ...measured, comparison, trace } );
 			const { result } = measured;
 			console.log( `[perf] ${ scenario.Id }: ${ result.fps } fps (1% low ${ result.low1 }, 0.1% low ${ result.low01 }, longest ${ result.maxFrame } ms, start longest ${ result.start.maxFrame } ms), render ${ result.renderP50 } ms, logic ${ result.logicP50 } ms${ result.missed.length ? ` - missed: ${ result.missed.join( ", " ) }` : "" }` );
 		}
@@ -369,7 +429,7 @@ const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
 	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds }, targetFps: TargetFps, targets: Targets,
-	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues }] ) ),
+	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "results", "latest.json" ), `${ JSON.stringify( results, null, "\t" ) }\n` );

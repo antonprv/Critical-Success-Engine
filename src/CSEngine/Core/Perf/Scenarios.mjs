@@ -26,6 +26,7 @@ export const Scenarios = [
 	{ Id: "forward-plus-lights", Project: PerfSuite, Scene: "forward-plus-lights", Description: "PerfSuite: 256 moving coloured point lights over a floor and 100 boxes - Forward+ (clustered shading), CSRender's Auto lighting past eight lights." },
 	{ Id: "static-100k", Project: PerfSuite, Scene: "static-100k", Description: "PerfSuite: one static mesh of 100 352 triangles." },
 	{ Id: "physics-2000", Project: PerfSuite, Scene: "physics-2000", Description: "PerfSuite: 2 000 dynamic balls (CSPhysics) stirred by a kinematic paddle, so they stay awake." },
+	{ Id: "physics-stress", Project: PerfSuite, Scene: "physics-stress", Series: { Count: 8, EveryMs: 250 }, Description: "PerfSuite: the physics under stress, to look at - 600 balls on boxes and triangle-mesh ramps, a paddle spinning at ~40 m/s at its tips, a block shuttling to and fro, small balls fired at 40 m/s at a wall 0.2 m thin; a series of pictures shows bursts, balls through the wall or sunk into a ramp." },
 	{ Id: "interop", Project: PerfSuite, Scene: "interop", Description: "PerfSuite: TypeScript calls a C# component 500 times a frame through a contract, and it calls TypeScript 500 times back." },
 	{ Id: "sdf", Project: PerfSuite, Scene: "sdf", Description: "PerfSuite: an SDF world baked at load, a hole moving through it (a dynamic edit, drawn by the GPU and felt by the physics), a pit dug every second (meshed in the SDF worker's pool, given to the physics), 200 balls landing on its chunks; the sun's shadows and the occlusion both ways." },
 	{ Id: "sdf-dynamic", Project: PerfSuite, Scene: "sdf-dynamic", Description: "PerfSuite: 4 dynamic edits (holes and blobs, 1.5 m) moving every frame through the SDF world, 200 balls falling into the holes and rolling over the blobs: drawn by the GPU's ray-marched hulls and cut chunks, remeshed for the physics alone." },
@@ -51,6 +52,9 @@ export const Pending = [
 	{ Id: "cstables", Description: "CSTables lookup micro-benchmark - CSTables is S6-01, not built yet." },
 	{ Id: "keyframes-10k", Description: "10 000 keyframe tracks - keyframes are S6-10, not built yet." },
 	{ Id: "bsp-map", Description: "A BSP map - the map compiler is S6-04, not built yet." },
+	{ Id: "materials", Description: "A gallery of the engine's materials: PBR, skin, every URP preset - block O, stages 8.56-8.57, not built yet." },
+	{ Id: "city-100k", Description: "A city of 100 000 objects with LODs, streamed meshes and textures and impostors far away - block O, stages 8.60-8.64, not built yet." },
+	{ Id: "fractal-hires", Description: "The fractal in high resolution: clusters near, octahedral impostors far - block O, stage 8.65, not built yet." },
 	{ Id: "electron", Description: "The same scenes in the Electron build - Electron game builds are S6-07, not built yet." },
 ];
 

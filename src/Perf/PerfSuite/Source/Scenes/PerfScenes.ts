@@ -20,8 +20,13 @@ import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
 import { Light } from "@cse/core/Engine/Components/Light";
 import {
 	KinematicBody,
+	StaticBody,
 } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
-import { DynamicShape, StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
+import {
+	DynamicShape,
+	StaticBox,
+	WedgeTriangles,
+} from "@cse/core/Engine/Scenes/SceneHelpers";
 import type { Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { InvertedMandelbrot, SdfOp, SdfShape } from "@cse/sdf";
 import { InteropLoad } from "../Scripts/Interop";
@@ -35,6 +40,8 @@ import { Flyover } from "../Scripts/Flyover";
 import { Orbit } from "../Scripts/Orbit";
 import { Spin } from "../Scripts/Spin";
 import { UiLoad } from "../Scripts/UiLoad";
+import { BallGun } from "../Scripts/BallGun";
+import { Shuttle } from "../Scripts/Shuttle";
 
 const Camera = ( position: Vec3Tuple, lookAt: Vec3Tuple ): EntityManifest => (
 	Ent(
@@ -106,13 +113,37 @@ export const EntitiesScene = Scene(
 export const ForwardPlusScene = Scene(
 	"forward-plus-lights",
 	"Forward+ lights",
-	"256 moving coloured point lights over a floor and 100 boxes (clustered shading).",
+	"256 moving coloured point lights over a floor and 100 boxes (clustered "
+		+ "shading).",
 	[
-		Ent( "Floor", [ Comp( MeshRenderer, { Mesh: Meshes.Box( 60, 0.2, 60 ), Color: [ 0.6, 0.6, 0.6 ] } ) ], { position: [ 0, -0.1, 0 ] } ),
+		Ent(
+			"Floor",
+			[
+				Comp(
+					MeshRenderer,
+					{
+						Mesh: Meshes.Box( 60, 0.2, 60 ),
+						Color: [ 0.6, 0.6, 0.6 ],
+					},
+				),
+			],
+			{ position: [ 0, -0.1, 0 ] },
+		),
 		...Array.from( { length: 100 }, ( _, i ) => Ent(
 			`Box ${ i }`,
-			[ Comp( MeshRenderer, { Mesh: Meshes.Box( 1, 1, 1 ), Color: [ 0.8, 0.8, 0.8 ] } ) ],
-			{ position: [ ( i % 10 ) * 5 - 22.5, 0.5, Math.floor( i / 10 ) * 5 - 22.5 ] },
+			[
+				Comp(
+					MeshRenderer,
+					{ Mesh: Meshes.Box( 1, 1, 1 ), Color: [ 0.8, 0.8, 0.8 ] },
+				),
+			],
+			{
+				position: [
+					( i % 10 ) * 5 - 22.5,
+					0.5,
+					Math.floor( i / 10 ) * 5 - 22.5,
+				],
+			},
 		) ),
 		...Array.from( { length: 256 }, ( _, i ) => Ent(
 			`Light ${ i }`,
@@ -120,10 +151,18 @@ export const ForwardPlusScene = Scene(
 				Comp( Light, {
 					Intensity: 6,
 					Range: 6,
-					Color: [ 0.4 + ( i % 3 ) * 0.3, 0.4 + ( i % 5 ) * 0.15, 0.4 + ( i % 7 ) * 0.1 ],
+					Color: [
+						0.4 + ( i % 3 ) * 0.3,
+						0.4 + ( i % 5 ) * 0.15,
+						0.4 + ( i % 7 ) * 0.1,
+					],
 				} ),
 				Comp( Orbit, {
-					Center: [ ( i % 16 ) * 3.5 - 26, 1, Math.floor( i / 16 ) * 3.5 - 26 ],
+					Center: [
+						( i % 16 ) * 3.5 - 26,
+						1,
+						Math.floor( i / 16 ) * 3.5 - 26,
+					],
 					Radius: 1 + ( i % 4 ) * 0.4,
 					Speed: i % 2 === 0 ? 0.8 : -0.6,
 					Phase: i * 0.7,
@@ -228,11 +267,104 @@ export const PhysicsScene = Scene(
 			[
 				( i % 20 ) - 9.5 + ( ( i * 37 ) % 11 - 5 ) * 0.04,
 				1 + Math.floor( i / 400 ) * 0.8,
-				( Math.floor( i / 20 ) % 20 ) - 9.5 + ( ( i * 53 ) % 13 - 6 ) * 0.04,
+				( Math.floor( i / 20 ) % 20 )
+					- 9.5
+					+ ( ( i * 53 ) % 13 - 6 ) * 0.04,
 			],
 			[0.9, 0.4 + ( i % 5 ) * 0.1, 0.2],
 		) ),
 		Camera( [0, 22, 24], [0, 0, 0] ),
+	],
+);
+
+const Wedge = Shapes.TriangleMesh( WedgeTriangles() );
+
+/**
+ * The physics under stress, to look at as much as to measure: 600 balls
+ * dropped on a floor and on triangle-mesh ramps, a paddle spinning fast (its
+ * tips at ~40 m/s), a block shuttling to and fro and turning round at once,
+ * and a gun firing small balls at 40 m/s at a wall 0.2 m thin. Nothing may
+ * fly off with a burst, pass through the wall or sink into a ramp.
+ */
+export const PhysicsStressScene = Scene(
+	"physics-stress",
+	"Physics under stress",
+	"Balls on boxes and triangle meshes, a fast paddle, a shuttling block, "
+		+ "fast shots at a thin wall.",
+	[
+		StaticBox(
+			"Floor",
+			[ 30, 1, 30 ],
+			[ 0, -0.5, 0 ],
+			[ 0.35, 0.4, 0.45 ],
+		),
+		StaticBox( "Wall N", [ 30, 4, 1 ], [ 0, 2, -15 ], [ 0.3, 0.33, 0.4 ] ),
+		StaticBox( "Wall E", [ 1, 4, 30 ], [ 15, 2, 0 ], [ 0.3, 0.33, 0.4 ] ),
+		StaticBox( "Wall W", [ 1, 4, 30 ], [ -15, 2, 0 ], [ 0.3, 0.33, 0.4 ] ),
+		// the thin wall the gun fires at (and a back wall to catch what passes)
+		StaticBox(
+			"Thin wall",
+			[ 8, 3, 0.2 ],
+			[ 0, 1.5, 9 ],
+			[ 0.75, 0.3, 0.3 ],
+		),
+		StaticBox( "Wall S", [ 30, 4, 1 ], [ 0, 2, 15 ], [ 0.3, 0.33, 0.4 ] ),
+		...[ -10, 6 ].map( ( x, i ) => Ent( `Ramp ${ i }`, [
+			Comp(
+				MeshRenderer,
+				{ Mesh: MeshForShape( Wedge ), Color: [ 0.5, 0.6, 0.45 ] },
+			),
+			Comp( StaticBody, { Shape: Wedge, Layer: CollisionLayer.World } ),
+		], { position: [ x, 0, -12 ] } ) ),
+		Ent( "Paddle", [
+			Comp(
+				MeshRenderer,
+				{
+					Mesh: MeshForShape( Shapes.Box( 12, 1.5, 0.5 ) ),
+					Color: [ 0.9, 0.5, 0.2 ],
+				},
+			),
+			Comp(
+				KinematicBody,
+				{
+					Shape: Shapes.Box( 12, 1.5, 0.5 ),
+					Layer: CollisionLayer.World,
+				},
+			),
+			Comp( Spin, { Speed: 6.5 } ),
+		], { position: [ -6, 0.75, -4 ] } ),
+		Ent( "Shuttle", [
+			Comp(
+				MeshRenderer,
+				{
+					Mesh: MeshForShape( Shapes.Box( 2, 1.5, 2 ) ),
+					Color: [ 0.3, 0.6, 0.9 ],
+				},
+			),
+			Comp(
+				KinematicBody,
+				{ Shape: Shapes.Box( 2, 1.5, 2 ), Layer: CollisionLayer.World },
+			),
+			Comp( Shuttle, { Speed: 18, Reach: 9 } ),
+		], { position: [ 0, 0.75, 3 ] } ),
+		Ent(
+			"Gun",
+			[ Comp( BallGun, { Every: 0.2, Speed: 40 } ) ],
+			{ position: [ 0, 1.2, 14 ] },
+		),
+		...Array.from( { length: 600 }, ( _, i ) => DynamicShape(
+			`Ball ${ i }`,
+			Shapes.Sphere( 0.25 ),
+			[
+				( i % 30 ) * 0.95 - 13.8 + ( ( i * 37 ) % 11 - 5 ) * 0.03,
+				2 + Math.floor( i / 300 ) * 1.5,
+				( Math.floor( i / 30 ) % 10 ) * 2.4
+					- 13
+					+ ( ( i * 53 ) % 13 - 6 ) * 0.03,
+			],
+			[ 0.9, 0.4 + ( i % 5 ) * 0.1, 0.2 ],
+		) ),
+		Camera( [ 0, 20, 26 ], [ 0, 0, 0 ] ),
 	],
 );
 
@@ -356,7 +488,10 @@ const SdfDynamic = ( id: string, holes: number ): SceneManifest => ( {
 		`${ holes } dynamic edits moving every frame through an SDF world, `
 			+ "200 balls.",
 		[
-			Ent( "Digger", [ Comp( SdfDigger, { Holes: holes, DigEvery: 0 } ) ] ),
+			Ent(
+				"Digger",
+				[ Comp( SdfDigger, { Holes: holes, DigEvery: 0 } ) ],
+			),
 			...Balls(),
 			Camera( [0, 16, 22], [0, 0, 0] ),
 		],
@@ -421,10 +556,30 @@ export const SdfGrassScene: SceneManifest = {
 			...Balls(),
 			// a fence: the world is meshed (and felt by the physics) only so
 			// far around the focus; a ball flung past it would fall out
-			StaticBox( "Fence N", [ 23, 1.5, 0.4 ], [ 0, 0.75, -11.3 ], [ 0.3, 0.33, 0.4 ] ),
-			StaticBox( "Fence S", [ 23, 1.5, 0.4 ], [ 0, 0.75, 11.3 ], [ 0.3, 0.33, 0.4 ] ),
-			StaticBox( "Fence E", [ 0.4, 1.5, 23 ], [ 11.3, 0.75, 0 ], [ 0.3, 0.33, 0.4 ] ),
-			StaticBox( "Fence W", [ 0.4, 1.5, 23 ], [ -11.3, 0.75, 0 ], [ 0.3, 0.33, 0.4 ] ),
+			StaticBox(
+				"Fence N",
+				[ 23, 1.5, 0.4 ],
+				[ 0, 0.75, -11.3 ],
+				[ 0.3, 0.33, 0.4 ],
+			),
+			StaticBox(
+				"Fence S",
+				[ 23, 1.5, 0.4 ],
+				[ 0, 0.75, 11.3 ],
+				[ 0.3, 0.33, 0.4 ],
+			),
+			StaticBox(
+				"Fence E",
+				[ 0.4, 1.5, 23 ],
+				[ 11.3, 0.75, 0 ],
+				[ 0.3, 0.33, 0.4 ],
+			),
+			StaticBox(
+				"Fence W",
+				[ 0.4, 1.5, 23 ],
+				[ -11.3, 0.75, 0 ],
+				[ 0.3, 0.33, 0.4 ],
+			),
 			Camera( [0, 14, 20], [0, 0, 0] ),
 		],
 	),
@@ -495,7 +650,9 @@ export const SdfSplatsScene: SceneManifest = {
 };
 
 /** A flat SDF floor (ground at 0) for the scenes below. */
-const FlatWorld = ( extra: Partial<NonNullable<SceneManifest["sdf"]>> = {} ): NonNullable<SceneManifest["sdf"]> => ( {
+const FlatWorld = (
+	extra: Partial<NonNullable<SceneManifest["sdf"]>> = {},
+): NonNullable<SceneManifest["sdf"]> => ( {
 	...SdfWorld,
 	Base: {
 		Bake: {
@@ -508,9 +665,19 @@ const FlatWorld = ( extra: Partial<NonNullable<SceneManifest["sdf"]>> = {} ): No
 	...extra,
 } );
 
-/** A cube of the SDF world on a rigid body: melting into the floor where it stands. */
-const SdfCube = ( name: string, position: Vec3Tuple, material: number ): EntityManifest => Ent( name, [
-	Comp( RigidBody, { Shape: Shapes.Box( 1, 1, 1 ), Mass: 1.5, Layer: CollisionLayer.Prop } ),
+/**
+ * A cube of the SDF world on a rigid body: melting into the floor where it
+ * stands.
+ */
+const SdfCube = (
+	name: string,
+	position: Vec3Tuple,
+	material: number,
+): EntityManifest => Ent( name, [
+	Comp(
+		RigidBody,
+		{ Shape: Shapes.Box( 1, 1, 1 ), Mass: 1.5, Layer: CollisionLayer.Prop },
+	),
 	Comp( SdfBody, {
 		Shape: SdfShape.RoundBox,
 		Params: [ 0.5, 0.5, 0.5, 0.08 ],
@@ -528,7 +695,8 @@ export const SdfPushScene: SceneManifest = {
 	...Scene(
 		"sdf-push",
 		"SDF cubes pushed",
-		"SDF cubes melting into the SDF floor, pushed by SDF balls fired at them.",
+		"SDF cubes melting into the SDF floor, pushed by SDF balls fired at "
+			+ "them.",
 		[
 			SdfCube( "Cube A", [ -2, 0.5, 0 ], 3 ),
 			SdfCube( "Cube B", [ 0, 0.5, -1 ], 4 ),
@@ -594,7 +762,8 @@ export const SdfWormScene: SceneManifest = {
 	...Scene(
 		"sdf-worm",
 		"SDF worm",
-		"A curve of the SDF world growing over the floor, balls rolling off it.",
+		"A curve of the SDF world growing over the floor, balls rolling off "
+			+ "it.",
 		[
 			Ent( "Worm", [
 				Comp( SdfWorm, { Radius: 0.4, MaterialId: 4, Area: 7 } ),
@@ -603,7 +772,11 @@ export const SdfWormScene: SceneManifest = {
 			...Array.from( { length: 60 }, ( _, i ) => DynamicShape(
 				`Ball ${ i }`,
 				Shapes.Sphere( 0.3 ),
-				[ ( i % 10 ) - 4.5, 2 + Math.floor( i / 30 ) * 1.5, ( Math.floor( i / 10 ) % 3 ) * 3 - 3 ],
+				[
+					( i % 10 ) - 4.5,
+					2 + Math.floor( i / 30 ) * 1.5,
+					( Math.floor( i / 10 ) % 3 ) * 3 - 3,
+				],
 				[ 0.9, 0.4 + ( i % 5 ) * 0.1, 0.2 ],
 			) ),
 			Camera( [ 0, 14, 14 ], [ 0, 0, 0 ] ),
@@ -649,7 +822,12 @@ export const SdfLodScene: SceneManifest = {
 							Shape: SdfShape.RoundBox,
 							Op: SdfOp.SmoothUnion,
 							Position: [ x, r * 0.6, z ] as Vec3Tuple,
-							Params: [ 1.5, r * 0.6, 1.5, 0.3 ] as [ number, number, number, number ],
+							Params: [ 1.5, r * 0.6, 1.5, 0.3 ] as [
+								number,
+								number,
+								number,
+								number,
+							],
 							SmoothK: 0.5,
 							MaterialId: 7,
 						}
@@ -657,7 +835,12 @@ export const SdfLodScene: SceneManifest = {
 							Shape: SdfShape.Sphere,
 							Op: SdfOp.SmoothUnion,
 							Position: [ x, -r * 0.55, z ] as Vec3Tuple,
-							Params: [ r, 0, 0, 0 ] as [ number, number, number, number ],
+							Params: [ r, 0, 0, 0 ] as [
+								number,
+								number,
+								number,
+								number,
+							],
 							SmoothK: 1.5,
 							MaterialId: i % 3 === 0 ? 3 : 0,
 						};
@@ -682,7 +865,8 @@ export const SdfFractalScene: SceneManifest = {
 	...Scene(
 		"sdf-fractal",
 		"SDF fractal cave",
-		"Inside an inverted Mandelbulb, meshed with levels of detail, flown round.",
+		"Inside an inverted Mandelbulb, meshed with levels of detail, flown "
+			+ "round.",
 		[
 			Ent( "Camera", [
 				Comp( FixedCamera, { LookAt: [ 0, 0, 0 ], FovDegrees: 60 } ),
@@ -709,6 +893,7 @@ export const PerfScenes = [
 	ForwardPlusScene,
 	GeometryScene,
 	PhysicsScene,
+	PhysicsStressScene,
 	InteropScene,
 	UiScene,
 	SdfScene,
