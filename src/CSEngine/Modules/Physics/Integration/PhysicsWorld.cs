@@ -44,7 +44,6 @@ namespace Physics
 
 		private readonly CollidableView _view;
 		private readonly ContactEvents _contacts = new ContactEvents();
-		private readonly TriggerSystem _triggers;
 		private readonly KinematicTargets _kinematics = new KinematicTargets();
 
 		/// <summary>This step's events, handed out as a span: the list is reused, so stepping allocates nothing.</summary>
@@ -88,8 +87,8 @@ namespace Physics
 				DefaultTypes.RegisterContactTypes
 			);
 			_view = new CollidableView( _simulation, _callbacks );
-			_triggers = new TriggerSystem( _simulation, _pool, _view );
-			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view, _triggers );
+			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
+			_simulation.Sensors.Callbacks = new SensorCallbacks( _view );
 		}
 
 		public void Dispose()
@@ -114,7 +113,11 @@ namespace Physics
 			_simulation.Timestep( dt, _dispatcher, isSimulationPaused );
 			_contacts.Update( _sink.DrainAndReset(), _view, _events, _removals );
 			_removals = false;
-			_triggers.AfterStep( _events );
+			_simulation.Sensors.Update( _dispatcher );
+			foreach ( SensorEvent e in _simulation.Sensors.Events )
+			{
+				_events.Add( new OverlapEvent( e.SensorOwner, e.VisitorOwner, e.Entered ) );
+			}
 			return CollectionsMarshal.AsSpan( _events );
 		}
 
@@ -130,6 +133,9 @@ namespace Physics
 
 		/// <summary>Bodies the last step's sweeps stopped at an impact (diagnostics).</summary>
 		public int ContinuousImpacts => _simulation.Continuous.ImpactCount;
+
+		/// <summary>Triggers whose query ran in the last step; the rest had nothing awake near them (diagnostics).</summary>
+		public int TriggersUpdated => _simulation.Sensors.UpdatedCount;
 
 		/// <summary>
 		/// Writes the awake bodies into <paramref name="destination"/>, 14 numbers each: [id, position(3), orientation(4),
@@ -243,7 +249,12 @@ namespace Physics
 			}
 			if ( kind == PhysicsObjectKind.Trigger )
 			{
-				_triggers.AddTrigger( collidable, data );
+				_simulation.Sensors.Add( collidable );
+			}
+			else
+			{
+				// a new body or static: every static trigger looks again (it may be put asleep, or be a static, inside one)
+				_simulation.Sensors.Invalidate();
 			}
 			return data;
 		}
@@ -505,7 +516,7 @@ namespace Physics
 			if ( _simulation.Bodies.BodyExists( simulationHandle ) )
 			{
 				CollidableMobility mobility = _simulation.Bodies[ simulationHandle ].Kinematic ? CollidableMobility.Kinematic : CollidableMobility.Dynamic;
-				_triggers.Removed( new CollidableReference( mobility, simulationHandle ) );
+				_simulation.Sensors.Removed( new CollidableReference( mobility, simulationHandle ) );
 				_kinematics.Clear( simulationHandle );
 				_simulation.Continuous.SetBullet( simulationHandle, false );
 				_removals = true;
@@ -523,6 +534,7 @@ namespace Physics
 				new CSPhysics.StaticHandle( handle.Value ),
 				new TypedIndex { Packed = shape.Packed }
 			);
+			_simulation.Sensors.Invalidate();
 		}
 
 		public void RemoveStatic( StaticHandle handle )
@@ -532,7 +544,7 @@ namespace Physics
 
 			if ( _simulation.Statics.StaticExists( simulationHandle ) )
 			{
-				_triggers.Removed( new CollidableReference( simulationHandle ) );
+				_simulation.Sensors.Removed( new CollidableReference( simulationHandle ) );
 				_removals = true;
 				_simulation.Statics.Remove( simulationHandle );
 			}

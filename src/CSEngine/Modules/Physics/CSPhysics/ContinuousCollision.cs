@@ -16,19 +16,11 @@ using System.Numerics;
 
 namespace CSPhysics
 {
-	/// <summary>
-	/// Decides which collidables a fast body's sweep may stop at, and which are sensors it passes through.
-	/// </summary>
+	/// <summary>Decides which collidables a fast body's sweep may stop at (sensors never do: they are told it crossed them).</summary>
 	public interface IContinuousCallbacks
 	{
 		/// <summary>Whether <paramref name="fast"/> may be stopped by <paramref name="other"/> (layers, same owner...).</summary>
 		bool AllowStop( CollidableReference fast, CollidableReference other );
-
-		/// <summary>Whether <paramref name="collidable"/> is a sensor: it never stops a body, its crossings are reported.</summary>
-		bool IsSensor( CollidableReference collidable );
-
-		/// <summary>A fast body crossed a sensor during the step (it may be gone from it by the end of the step).</summary>
-		void SensorCrossed( CollidableReference sensor, CollidableReference body );
 	}
 
 	/// <summary>
@@ -43,8 +35,8 @@ namespace CSPhysics
 	/// <see cref="IsBullet">bullet</see> also against kinematic and dynamic bodies. At the first impact it is moved back
 	/// to the time of impact (the rest of the step is lost, as in Box3D); its velocity is kept, so the next step's
 	/// contacts stop it.</item>
-	/// <item>Sensors it crosses before the impact are reported (<see cref="IContinuousCallbacks.SensorCrossed"/>), so a
-	/// body that flies through a sensor in one step still enters it.</item>
+	/// <item>Sensors it crosses before the impact are reported to <see cref="Simulation.Sensors"/>, so a body that flies
+	/// through a sensor in one step still enters it.</item>
 	/// </list>
 	/// </summary>
 	public sealed class ContinuousCollision
@@ -68,7 +60,7 @@ namespace CSPhysics
 		/// </summary>
 		public float Slop = 0.01f;
 
-		/// <summary>What a sweep may stop at, and which collidables are sensors. None: anything stops it, nothing is a sensor.</summary>
+		/// <summary>What a sweep may stop at. None: anything that is not a sensor stops it.</summary>
 		public IContinuousCallbacks Callbacks;
 
 		/// <summary>Fast bodies this step (for diagnostics and tests).</summary>
@@ -197,7 +189,7 @@ namespace CSPhysics
 				{
 					continue;
 				}
-				bool sensor = Callbacks != null && Callbacks.IsSensor( other );
+				bool sensor = _simulation.Sensors.Contains( other );
 				if ( !sensor && other.Mobility != CollidableMobility.Static && !bullet )
 				{
 					continue;
@@ -240,7 +232,7 @@ namespace CSPhysics
 			{
 				if ( _sensors[ s ].T <= firstImpact )
 				{
-					Callbacks!.SensorCrossed( _sensors[ s ].Sensor, self );
+					_simulation.Sensors.Crossed( _sensors[ s ].Sensor, self );
 				}
 			}
 			_sensors.RemoveRange( sensorStart, _sensors.Count - sensorStart );

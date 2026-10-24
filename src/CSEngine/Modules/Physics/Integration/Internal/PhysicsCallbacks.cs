@@ -94,7 +94,7 @@ namespace Physics.Internal
 	/// <summary>
 	/// Narrow phase callbacks implementing:
 	///   - Collision-layer/mask filtering via <see cref="CollidableUserData"/>.
-	///   - Triggers: no contacts at all (see the TriggerSystem).
+	///   - Triggers: no contacts at all (they are the physics' sensors, Simulation.Sensors).
 	///   - Overlap reporting for ALL touching pairs into a <see cref="ContactPairSink"/>.
 	/// </summary>
 	internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
@@ -140,7 +140,7 @@ namespace Physics.Internal
 				return false;
 			}
 
-			// Triggers never reach the narrow phase: their overlaps are the TriggerSystem's (as Box3D's sensors), so a trigger
+			// Triggers never reach the narrow phase: their overlaps are Simulation.Sensors' (as Box3D's sensors), so a trigger
 			// costs no contact generation and never pushes anything.
 			if ( dataA.Kind == PhysicsObjectKind.Trigger || dataB.Kind == PhysicsObjectKind.Trigger )
 			{

@@ -89,6 +89,12 @@ public partial class Simulation : IDisposable
 	public ContinuousCollision Continuous { get; private set; }
 
 	/// <summary>
+	/// Sensors (Box3D's): collidables that push nothing and once a step find the bodies inside them. Run
+	/// <see cref="CSPhysics.Sensors.Update"/> after the step.
+	/// </summary>
+	public Sensors Sensors { get; private set; }
+
+	/// <summary>
 	/// Gets or sets whether to use a deterministic time step when using multithreading. When set to true, additional time is spent sorting constraint additions and transfers.
 	/// Note that this can only affect determinism locally- different processor architectures may implement instructions differently.
 	/// </summary>
@@ -181,6 +187,7 @@ public partial class Simulation : IDisposable
 		simulation.SolverBatchCompressor = new BatchCompressor( simulation.Solver, simulation.Bodies );
 		simulation.Timestepper = timestepper ?? new DefaultTimestepper();
 		simulation.Continuous = new ContinuousCollision( simulation );
+		simulation.Sensors = new Sensors( simulation );
 
 		var narrowPhase = new NarrowPhase<TNarrowPhaseCallbacks>( simulation,
 			collisionTaskRegistry, sweepTaskRegistry,
