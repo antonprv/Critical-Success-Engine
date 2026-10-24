@@ -216,7 +216,7 @@ export class ScriptBridge {
 
 	/**
 	 * Set by the engine: runs before a fast call goes into C# (the commands
-	 * queued this frame first, as the MessagePack way's caller does).
+	 * queued this frame first, as a slot call does).
 	 */
 	public BeforeCall: () => void = () => undefined;
 

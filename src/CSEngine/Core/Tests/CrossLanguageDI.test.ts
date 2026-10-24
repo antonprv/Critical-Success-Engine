@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Encode } from "@cse/datastream";
 import { Inject, Installer, type ContainerBuilder } from "@cse/di";
 import {
 	ContractId, FromCSharp, Implements, LinkSlots, NoEntity, ScriptBridge,
-	SlotReader, SlotWriter, type ScriptBackend, type SlotTransport,
+	SlotReader, SlotWriter, WriteResults, type ScriptBackend, type SlotAreas,
+	type SlotTransport,
 } from "@cse/scripting";
 import { Harness } from "./Harness";
 import {
@@ -63,18 +63,8 @@ class FakeHost implements ScriptBackend {
 		} );
 	}
 
-	public Run(): Uint8Array {
-		return Encode(
-			{
-				Transforms: new Uint8Array(),
-				Stream: [],
-				Toasts: [],
-				Hud: {},
-				Logs: [],
-				Destroy: [],
-				Errors: [],
-			},
-		);
+	public Run(): SlotAreas {
+		return WriteResults( {} );
 	}
 
 	public ServeSlots( server: ScriptBridge ): void {

@@ -32,9 +32,9 @@ namespace CSEngine.Browser
 			return string.Join( ",", _host.Registry.Names );
 		}
 
-		/// <summary>One phase: commands in, results out (see Protocol.cs).</summary>
+		/// <summary>One phase: commands in the phase slot (way 2), results out in it (see Protocol.cs); its version.</summary>
 		[JSExport]
-		public static byte[] Run( byte[] commands ) => Host.Run( commands );
+		public static int Run() => Host.Run( Host.Bridge.Slots.Phase ).Version;
 
 		// The shared slots (Bridge/SharedSlots.cs): a call is written into typed areas both sides read in place. A call's
 		// answer carries the slot's version with its status ((version << 1) | ok): an area that grew (moved) is viewed anew.
@@ -79,8 +79,9 @@ namespace CSEngine.Browser
 		public static int RunHookFast( int hook, double dt, double elapsed, double frameCount, double physicsStepCount, int poseCount ) =>
 			Host.RunHookFast( (Hook)hook, (float)dt, elapsed, (long)frameCount, (long)physicsStepCount, poseCount );
 
+		/// <summary>A fast hook run's other results, written in the phase slot; its version.</summary>
 		[JSExport]
-		public static byte[] TakeResults() => Host.TakeResults();
+		public static int TakeResults() => Host.TakeResults( Host.Bridge.Slots.Phase ).Version;
 
 		// The fast calls (Bridge/SharedSlots.cs): a contract's methods of numbers alone, as doubles in place.
 

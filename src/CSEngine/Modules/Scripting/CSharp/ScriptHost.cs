@@ -13,7 +13,7 @@ namespace CSEngine
 {
 	/// <summary>
 	/// Runs a game's C# components for the TypeScript runtime: <see cref="Run"/> takes one phase's commands (see
-	/// Protocol.cs) and returns what came of them. Nothing here knows about the browser; Browser/ScriptExports.cs hands
+	/// Protocol.cs) and writes what came of them in their place. Nothing here knows about the browser; Browser/ScriptExports.cs hands
 	/// it to JavaScript, the tests call it directly.
 	/// </summary>
 	public sealed class ScriptHost
@@ -21,7 +21,7 @@ namespace CSEngine
 		// Component ids in creation order: hooks run in this order (the manifest's).
 		private readonly List<int> _order = new();
 		private readonly Dictionary<int, Component> _components = new();
-		private readonly MessagePackWriter _writer = new();
+		private readonly SlotWriter _writer = new( new SlotAreas() );
 		private Action<byte[]>? _fromTypeScript;
 		private Container? _container;
 
@@ -92,16 +92,14 @@ namespace CSEngine
 		/// <summary>The live components by id.</summary>
 		public IReadOnlyDictionary<int, Component> Components => _components;
 
-		/// <summary>Runs a batch of commands and returns the results (MessagePack).</summary>
-		public byte[] Run( ReadOnlySpan<byte> commands )
+		/// <summary>Runs a batch of commands written in <paramref name="phase"/> and writes the results there (returned).</summary>
+		public SlotAreas Run( SlotAreas phase )
 		{
 			ScriptResults results = Engine.Results;
-			MessagePackReader reader = new MessagePackReader( commands );
-			int count = reader.ReadArrayHeader();
-			for ( int i = 0; i < count; i++ )
+			SlotReader reader = new( phase );
+			for ( int count = reader.Int(); count > 0; count-- )
 			{
-				List<object?> command = reader.Read() as List<object?> ?? throw new FormatException( "A command is an array" );
-				Execute( command );
+				Execute( ref reader );
 			}
 			Engine.Stream.Flush();
 			foreach ( Entity entity in Engine.World.Entities.Values )
@@ -112,15 +110,12 @@ namespace CSEngine
 					results.Transforms.Add( (entity.Id, entity.Transform.Position, entity.Transform.Rotation) );
 				}
 			}
-			_writer.Reset();
-			results.Write( _writer );
 			// cleared after, not before: what C# did between phases (TypeScript calling it) goes with this phase
-			results.Clear();
-			return _writer.WrittenSpan.ToArray();
+			return TakeResults( phase );
 		}
 
 		/// <summary>
-		/// A hook run without MessagePack (nothing else queued): the time as numbers, the entities' poses in the bridge's
+		/// A hook run without commands (nothing else queued): the time as numbers, the entities' poses in the bridge's
 		/// pose area (<paramref name="poseCount"/> of them in; the ones that changed out, at its start). Returns how many
 		/// changed, plus <see cref="MoreResults"/> when there is more (logs, toasts, errors, stream batches...): then
 		/// <see cref="TakeResults"/> has it.
@@ -168,26 +163,32 @@ namespace CSEngine
 		/// <summary>In <see cref="RunHookFast"/>'s answer: there are results beyond the poses (<see cref="TakeResults"/>).</summary>
 		public const int MoreResults = 1 << 30;
 
-		/// <summary>The results a fast hook run left (MessagePack, as <see cref="Run"/> answers).</summary>
-		public byte[] TakeResults()
+		/// <summary>The results so far (a fast hook run's), written in <paramref name="areas"/> as <see cref="Run"/> answers.</summary>
+		public SlotAreas TakeResults( SlotAreas areas )
 		{
-			_writer.Reset();
-			Engine.Results.Write( _writer );
+			Engine.Results.Write( _writer.Reset( areas ) );
 			Engine.Results.Clear();
-			return _writer.WrittenSpan.ToArray();
+			return areas;
 		}
 
-		private void Execute( List<object?> command )
+		private void Execute( ref SlotReader reader )
 		{
-			switch ( (Command)Integer( command[ 0 ] ) )
+			Command command = (Command)reader.Int();
+			switch ( command )
 			{
 			case Command.Create:
-				Create( Integer( command[ 1 ] ), Integer( command[ 2 ] ), (string)command[ 3 ]!, (string)command[ 4 ]!, command[ 5 ] as IDictionary<string, object?> );
+				int created = reader.Int();
+				int entityId = reader.Int();
+				string entityName = reader.String();
+				string className = reader.String();
+				Create( created, entityId, entityName, className, SlotValues.Read( ref reader ) as IDictionary<string, object?> );
 				break;
 			case Command.Lifecycle:
-				With( Integer( command[ 1 ] ), component =>
+				int target = reader.Int();
+				Lifecycle lifecycle = (Lifecycle)reader.Int();
+				With( target, component =>
 				{
-					if ( (Lifecycle)Integer( command[ 2 ] ) == Lifecycle.Awake )
+					if ( lifecycle == Lifecycle.Awake )
 					{
 						component.Awake();
 					}
@@ -198,12 +199,15 @@ namespace CSEngine
 				} );
 				break;
 			case Command.Hook:
-				RunHook( (Hook)Integer( command[ 1 ] ), (float)Convert.ToDouble( command[ 2 ] ) );
+				Hook hook = (Hook)reader.Int();
+				RunHook( hook, reader.Float() );
 				break;
 			case Command.Event:
-				Entity other = Engine.World.Get( Integer( command[ 3 ] ), (string)command[ 4 ]! );
-				OverlapEvent kind = (OverlapEvent)Integer( command[ 2 ] );
-				With( Integer( command[ 1 ] ), component =>
+				int listener = reader.Int();
+				OverlapEvent kind = (OverlapEvent)reader.Int();
+				int otherId = reader.Int();
+				Entity other = Engine.World.Get( otherId, reader.String() );
+				With( listener, component =>
 				{
 					switch ( kind )
 					{
@@ -223,8 +227,9 @@ namespace CSEngine
 				} );
 				break;
 			case Command.Enabled:
-				bool enabled = (bool)command[ 2 ]!;
-				With( Integer( command[ 1 ] ), component =>
+				int toggled = reader.Int();
+				bool enabled = reader.Bool();
+				With( toggled, component =>
 				{
 					component.Enabled = enabled;
 					if ( enabled )
@@ -238,7 +243,7 @@ namespace CSEngine
 				} );
 				break;
 			case Command.Destroy:
-				int id = Integer( command[ 1 ] );
+				int id = reader.Int();
 				With( id, component => component.OnDestroy() );
 				if ( _components.Remove( id, out Component? removed ) )
 				{
@@ -253,34 +258,36 @@ namespace CSEngine
 				}
 				break;
 			case Command.Transforms:
-				byte[] transforms = (byte[])command[ 1 ]!;
-				for ( int offset = 0; offset < transforms.Length; offset += TransformRecord.Stride * 8 )
+				for ( int count = reader.Int(); count > 0; count-- )
 				{
-					(int entity, Vector3 position, Quaternion rotation) = TransformRecord.Read( transforms.AsSpan( offset ) );
-					Engine.World.Get( entity )?.Transform.Set( position, rotation );
+					int entity = reader.Int();
+					Vector3 position = reader.Vector3();
+					Engine.World.Get( entity )?.Transform.Set( position, reader.Quaternion() );
 				}
 				break;
 			case Command.Stream:
-				_fromTypeScript!( (byte[])command[ 1 ]! );
+				_fromTypeScript!( reader.Blob() );
 				break;
 			case Command.Input:
 				Input input = Engine.Input;
-				input.Down = Strings( command[ 1 ] );
-				input.Pressed = Strings( command[ 2 ] );
+				input.Down = Strings( ref reader );
+				input.Pressed = Strings( ref reader );
 				input.Values.Clear();
-				foreach ( KeyValuePair<string, object?> value in (Dictionary<string, object?>)command[ 3 ]! )
+				for ( int count = reader.Int(); count > 0; count-- )
 				{
-					input.Values[ value.Key ] = Convert.ToDouble( value.Value );
+					string action = reader.String();
+					input.Values[ action ] = reader.Number();
 				}
-				input.MoveVector = new Vector2( (float)Convert.ToDouble( command[ 4 ] ), (float)Convert.ToDouble( command[ 5 ] ) );
+				float moveX = reader.Float();
+				input.MoveVector = new Vector2( moveX, reader.Float() );
 				break;
 			case Command.Time:
-				Engine.Time.Elapsed = Convert.ToDouble( command[ 1 ] );
-				Engine.Time.FrameCount = Convert.ToInt64( command[ 2 ] );
-				Engine.Time.PhysicsStepCount = Convert.ToInt64( command[ 3 ] );
+				Engine.Time.Elapsed = reader.Number();
+				Engine.Time.FrameCount = (long)reader.Number();
+				Engine.Time.PhysicsStepCount = (long)reader.Number();
 				break;
 			default:
-				throw new FormatException( $"Unknown script command {command[ 0 ]}" );
+				throw new FormatException( $"Unknown script command {(int)command}" );
 			}
 		}
 
@@ -366,14 +373,12 @@ namespace CSEngine
 			}
 		}
 
-		private static int Integer( object? value ) => checked((int)Convert.ToInt64( value ));
-
-		private static HashSet<string> Strings( object? value )
+		private static HashSet<string> Strings( ref SlotReader reader )
 		{
 			HashSet<string> set = new();
-			foreach ( object? item in (List<object?>)value! )
+			for ( int count = reader.Int(); count > 0; count-- )
 			{
-				set.Add( (string)item! );
+				set.Add( reader.String() );
 			}
 			return set;
 		}

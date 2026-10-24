@@ -2,8 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FastTransport, SharedAreas, SlotTransport } from "./Bridge.ts";
-import { TransformStride } from "./ScriptProtocol.ts";
+import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
 import type { FastHooks, ScriptBackend } from "./ScriptRuntime.ts";
+import type { SlotAreas, SlotWriter } from "./SlotCodec.ts";
 
 /**
  * Where the engine serves a game's C# scripts
@@ -20,8 +21,8 @@ export interface SlotExports {
 	CallSlot( depth: number ): number;
 }
 
-/** What C# offers for hook runs without MessagePack (ScriptExports). */
-export interface HookExports {
+/** What C# offers for hook runs without commands (ScriptExports). */
+export interface HookExports extends SlotExports {
 	PosesAddress(): number;
 	PoseCapacity(): number;
 	GrowPoses( count: number ): void;
@@ -29,12 +30,17 @@ export interface HookExports {
 		hook: number, dt: number, elapsed: number, frameCount: number,
 		physicsStepCount: number, count: number,
 	): number;
-	TakeResults(): Uint8Array;
+	/** The results so far written in the phase slot; its version. */
+	TakeResults(): number;
 }
 
+/** Way of the phase slot (CSharp/Bridge/SharedSlots.cs). */
+const PhaseWay = 2;
+
 /**
- * Hook runs without MessagePack: the pose area viewed as doubles (anew when
- * the memory grew or the area moved). None for a runtime built before them.
+ * Hook runs without commands: the pose area viewed as doubles (anew when
+ * the memory grew or the area moved), the other results in the phase slot.
+ * None for a runtime built before them.
  */
 export function FastHookRuns(
 	heap: () => Uint8Array,
@@ -44,6 +50,7 @@ export function FastHookRuns(
 		return null;
 	}
 	let view: Float64Array | null = null;
+	const phase = SharedSlot( heap, exports as SlotExports, PhaseWay, 0 );
 
 	return {
 		Poses(): Float64Array {
@@ -63,7 +70,12 @@ export function FastHookRuns(
 				hook, dt, elapsed, frameCount, physicsStepCount, count,
 			)
 		),
-		TakeResults: () => exports.TakeResults!(),
+		TakeResults: () => {
+			const areas = phase.Current();
+
+			areas.Sync( exports.TakeResults!() );
+			return areas;
+		},
 	};
 }
 
@@ -78,7 +90,27 @@ export interface FastExports {
 
 interface ScriptExports extends SlotExports, FastExports, HookExports {
 	Start( assemblyName: string ): string;
-	Run( commands: Uint8Array ): Uint8Array;
+	/** One phase in the phase slot; its version. */
+	Run(): number;
+}
+
+/**
+ * A phase through the phase slot: the batch copied in, C# runs it and writes
+ * the results there (the slot viewed anew if it moved).
+ */
+export function PhaseRuns(
+	heap: () => Uint8Array,
+	exports: SlotExports & { Run(): number; },
+): ( commands: SlotWriter ) => SlotAreas {
+	const phase = SharedSlot( heap, exports, PhaseWay, 0 );
+
+	return ( commands ) => {
+		const areas = phase.Current();
+
+		CopyBatch( commands, areas );
+		areas.Sync( exports.Run() );
+		return areas;
+	};
 }
 
 const AreaKinds = { Numbers: 0, Chars: 1, Bytes: 2 } as const;
@@ -165,7 +197,7 @@ export function FastCalls(
 	heap: () => Uint8Array,
 	exports: Partial<FastExports>,
 ): FastTransport | null {
-	// a runtime built before the fast calls: the MessagePack way alone
+	// a runtime built before the fast calls: the slots alone
 	if ( !exports.FastAddress ) {
 		return null;
 	}
@@ -313,7 +345,7 @@ export async function LoadScriptsWasm(
 
 	return {
 		Names: names === "" ? [] : names.split( "," ),
-		Run: ( commands ) => exports.Run( commands ),
+		Run: PhaseRuns( () => runtime.localHeapViewU8(), exports ),
 		Slots: SharedSlotTransport( () => runtime.localHeapViewU8(), exports ),
 		ServeSlots: ( server ) => {
 			serveSlot = server;

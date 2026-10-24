@@ -19,7 +19,7 @@ namespace CSEngine.Scripting.Tests
 			return host;
 		}
 
-		private static ScriptResults Run( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToArray() ) );
+		private static ScriptResults Run( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		/// <summary>A TypeScript stream linked to the host: what it publishes, C# gets with the next phase, and back.</summary>
 		private sealed class TypeScript

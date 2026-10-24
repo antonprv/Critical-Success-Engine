@@ -2,25 +2,18 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { DataStream, Encode, MessagePackReader } from "@cse/datastream";
+import { DataStream } from "@cse/datastream";
 import { IArena } from "./Contracts/Arena.contract.ts";
 import {
-	Command, CommandWriter, Hook, LinkSlots, LoadGzippedWasm, LoadScriptsWasm,
-	ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl, TransformStride,
+	Command, CommandWriter, CopyBatch, Hook, ReadCommands, LinkSlots,
+	LoadGzippedWasm,
+	LoadScriptsWasm,
+	LocalAreas, ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl,
+	SlotWriter, TransformStride, WriteResults, WriteValue,
 	type ScriptBackend, type ScriptHostWorld, type SlotTransport,
 } from "../Source/Index.ts";
 
-const NoResults = Encode(
-	{
-		Transforms: new Uint8Array(),
-		Stream: [],
-		Toasts: [],
-		Hud: {},
-		Logs: [],
-		Destroy: [],
-		Errors: [],
-	},
-);
+const NoResults = WriteResults( {} );
 
 /** A backend that records the commands and answers with nothing. */
 function Recorder(): ScriptBackend & { Batches: unknown[][]; } {
@@ -30,9 +23,7 @@ function Recorder(): ScriptBackend & { Batches: unknown[][]; } {
 		Names: ["A"],
 		Batches: batches,
 		Run: ( commands ) => {
-			batches.push(
-				new MessagePackReader( commands ).Read() as unknown[],
-			);
+			batches.push( ReadCommands( commands.Areas ) );
 			return NoResults;
 		},
 	};
@@ -109,7 +100,7 @@ describe( "ScriptRuntime", () => {
 				.toEqual( [Command.Time, Command.Transforms, Command.Hook] );
 			const transforms = backend.Batches[0]!.at( -2 ) as [
 				number,
-				Uint8Array,
+				Float64Array,
 			];
 			expect( transforms[1].byteLength ).toBe( 20 * TransformStride * 8 );
 
@@ -158,17 +149,7 @@ describe( "ScriptRuntime", () => {
 
 	it( "names a failing component by its class and entity", () => {
 		const world = World( true );
-		const errors = Encode(
-			{
-				Transforms: new Uint8Array(),
-				Stream: [],
-				Toasts: [],
-				Hud: {},
-				Logs: [],
-				Destroy: [],
-				Errors: [[1, "boom"], [99, "?"]],
-			},
-		);
+		const errors = WriteResults( { Errors: [[1, "boom"], [99, "?"]] } );
 		const scripts = new ScriptRuntime(
 			{ Names: [], Run: () => errors },
 			new DataStream(),
@@ -273,11 +254,90 @@ describe( "ScriptRuntime", () => {
 		() => {
 			const writer = new CommandWriter().Destroy( 3 )
 				.Hook( Hook.PhysicsUpdate, 0.5 );
-			expect( Buffer.from( writer.Take() ).toString( "hex" ) )
-				.toBe( "92920503" + "930203cb3fe0000000000000" );
+			const batch = writer.Take();
+
+			expect(
+				[ ...batch.Areas.Numbers.subarray( 0, batch.NumberCount ) ],
+			)
+				.toEqual( [ 2, Command.Destroy, 3, Command.Hook, 3, 0.5 ] );
 			expect( writer.Count ).toBe( 0 );
-			const results = ReadResults( NoResults );
-			expect( results.Transforms ).toHaveLength( 0 );
+			// the next batch goes to the other areas, the first one stays
+			writer.Destroy( 8 ).Enabled( 4, true )
+				.Event( 4, 1, 9, "Rock" )
+				.Stream(
+					Uint8Array.of( 1, 2 ),
+				)
+				.Time( 1, 2, 3 )
+				.Input( {
+					Down: ["Jump"], JustPressed: [], Values: { Fire: 0.5 },
+					Move: [1, -1],
+				} )
+				.Transforms( Float64Array.of( 7, 1, 2, 3, 0, 0, 0, 1 ) )
+				.Create( 5, 6, "Box", "Crate", {
+					Mass: 2, Solid: true, Tag: "a", Bin: Uint8Array.of( 3 ),
+					List: [ null, undefined ], Nested: { X: 1 },
+				} );
+			expect( batch.Areas.Numbers[0] ).toBe( 2 );
+			expect( ReadCommands( writer.Take().Areas ) ).toEqual( [
+				[ Command.Destroy, 8 ],
+				[ Command.Enabled, 4, true ],
+				[ Command.Event, 4, 1, 9, "Rock" ],
+				[ Command.Stream, Uint8Array.of( 1, 2 ) ],
+				[ Command.Time, 1, 2, 3 ],
+				[ Command.Input, ["Jump"], [], { Fire: 0.5 }, 1, -1 ],
+				[
+					Command.Transforms,
+					Float64Array.of( 7, 1, 2, 3, 0, 0, 0, 1 ),
+				],
+				[ Command.Create, 5, 6, "Box", "Crate", {
+					Mass: 2, Solid: true, Tag: "a", Bin: Uint8Array.of( 3 ),
+					List: [ null, null ], Nested: { X: 1 },
+				} ],
+			] );
+			// a value of another kind: its number
+			const other = new SlotWriter( LocalAreas() );
+
+			WriteValue( other, 10n );
+			expect( [ ...other.Areas.Numbers.subarray( 0, 2 ) ] )
+				.toEqual( [ 1, 10 ] );
+			// a batch larger than the slot it goes into: the slot grows
+			const big = new CommandWriter().Create(
+				1,
+				2,
+				"x".repeat( 300 ),
+				"A",
+				{
+					Bin: new Uint8Array( 300 ),
+				},
+			)
+				.Take();
+			const slot = LocalAreas();
+
+			slot.Numbers = new Float64Array( 2 );
+			CopyBatch( big, slot );
+			expect( [ slot.Numbers.length >= big.NumberCount, slot.Chars[0] ] )
+				.toEqual( [ true, "x".charCodeAt( 0 ) ] );
+			expect( slot.Bytes.length ).toBeGreaterThanOrEqual( 300 );
+			const empty = ReadResults( NoResults );
+			expect( empty.Transforms ).toHaveLength( 0 );
+			const full = ReadResults( WriteResults( {
+				Transforms: Float64Array.of( 1, 2, 3, 4, 5, 6, 7, 8 ),
+				Stream: [ Uint8Array.of( 9 ) ],
+				Toasts: ["hi"],
+				Hud: [ [ "Score", "3" ] ],
+				Logs: [ [ 1, "careful" ] ],
+				Destroy: [4],
+				Errors: [ [ 2, "boom" ] ],
+			} ) );
+			expect( full ).toEqual( {
+				Transforms: Float64Array.of( 1, 2, 3, 4, 5, 6, 7, 8 ),
+				Stream: [ Uint8Array.of( 9 ) ],
+				Toasts: ["hi"],
+				Hud: [ [ "Score", "3" ] ],
+				Logs: [ [ 1, "careful" ] ],
+				Destroy: [4],
+				Errors: [ [ 2, "boom" ] ],
+			} );
 		},
 	);
 } );
@@ -315,7 +375,7 @@ describe( "LoadScriptsWasm", () => {
 	let heap = new Uint8Array( 64 );
 	const Exports = (
 		start: () => string,
-		run: () => Uint8Array,
+		run: () => number,
 	) => ( {
 		create: async () => ( {
 			getConfig: () => ( { mainAssemblyName: "MyGame" } ),
@@ -343,7 +403,7 @@ describe( "LoadScriptsWasm", () => {
 		"boots dotnet.js with the gzip loader, starts the host on the game's "
 			+ "assembly, and lists its components",
 		async () => {
-			const run = vi.fn( () => NoResults );
+			const run = vi.fn( () => 0 );
 			const start = vi.fn( () => "" );
 			let loader: ( (
 				type: string,
@@ -363,8 +423,15 @@ describe( "LoadScriptsWasm", () => {
 			expect( load ).toHaveBeenCalledWith( ScriptsWasmUrl );
 			expect( start ).toHaveBeenCalledWith( "MyGame" );
 			expect( backend.Names ).toEqual( [] );
-			backend.Run( new Uint8Array( 1 ) );
+			// the batch copied into the phase slot (way 2), C# runs it there
+			const results = backend.Run(
+				new CommandWriter().Destroy( 3 )
+					.Take(),
+			);
+
 			expect( run ).toHaveBeenCalled();
+			expect( [ ...results.Numbers.subarray( 0, 3 ) ] )
+				.toEqual( [ 1, Command.Destroy, 3 ] );
 			// .wasm files go through the gzip loader, the rest load as they are
 			expect( loader!( "js", "dotnet.js", "/f/dotnet.js" ) )
 				.toBeUndefined();
@@ -391,7 +458,7 @@ describe( "LoadScriptsWasm", () => {
 	it( "in Node (a file: URL) the runtime reads its own files", async () => {
 		const start = vi.fn( () => "A,B" );
 		const dotnet = {
-			...Exports( start, () => NoResults ),
+			...Exports( start, () => 0 ),
 			withResourceLoader: vi.fn(),
 		};
 		const backend = await LoadScriptsWasm(
@@ -411,7 +478,7 @@ describe( "LoadScriptsWasm", () => {
 			const backend = await LoadScriptsWasm(
 				"file:///b/dotnet.js",
 				async () => ( {
-					dotnet: Exports( () => "", () => NoResults ),
+					dotnet: Exports( () => "", () => 0 ),
 				} ),
 			);
 			const slots = backend.Slots!;
@@ -477,12 +544,14 @@ describe( "LoadScriptsWasm", () => {
 						CSEngine: {
 							Browser: {
 								ScriptExports: {
-									Start: () => "", Run: () => NoResults,
-									Call: ( r: Uint8Array ) => r,
-									SlotsAddress: () => 0, SlotSize: () => 1,
+									Start: () => "", Run: () => 0,
 									SlotDepths: () => 1,
 									CallSlot: () => 0,
-									TakeOverflow: () => new Uint8Array(),
+									// every area of every slot: one item at
+									// 1536
+									AreaAddress: () => 1536,
+									AreaLength: () => 1,
+									GrowArea: () => undefined,
 									FastAddress: () => address,
 									FastLength: () => 4,
 									// C# doubles the number in the slot
@@ -508,7 +577,12 @@ describe( "LoadScriptsWasm", () => {
 									RunHookFast: ( ...args: number[] ) => (
 										args.length
 									),
-									TakeResults: () => Uint8Array.of( 7 ),
+									// the results in the phase slot, its
+									// version 4
+									TakeResults: () => {
+										memory[1536] = 7;
+										return 4;
+									},
 								},
 							},
 						},
@@ -556,7 +630,10 @@ describe( "LoadScriptsWasm", () => {
 			expect( [ hooks.Poses().byteOffset, hooks.Poses().length ] )
 				.toEqual( [ 1024, 24 ] );
 			expect( hooks.Run( 1, 2, 3, 4, 5, 6 ) ).toBe( 6 );
-			expect( [ ...hooks.TakeResults() ] ).toEqual( [ 7 ] );
+			const taken = hooks.TakeResults();
+
+			expect( [ taken.Numbers.byteOffset, taken.Bytes[0] ] )
+				.toEqual( [ 1536, 7 ] );
 
 			// numbers not 8-byte aligned can't be viewed as doubles: none
 			const unaligned = await LoadScriptsWasm(

@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using CSEngine.Bridge;
 using CSEngine.Messaging;
 using System.Numerics;
 using Xunit;
@@ -88,7 +89,7 @@ namespace CSEngine.Scripting.Tests
 			return host;
 		}
 
-		private static ScriptResults Run( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToArray() ) );
+		private static ScriptResults Run( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		[Fact]
 		public void FindsTheComponentsOfAGameAssembly()
@@ -196,7 +197,11 @@ namespace CSEngine.Scripting.Tests
 			Assert.Contains( "Update 1", Spinner.Calls );
 			Assert.Contains( results.Errors, e => e.Component == 1 && e.Message.Contains( "broken" ) );
 			Assert.Contains( results.Errors, e => e.Component == 3 && e.Message.Contains( "NoSuchScript" ) );
-			Assert.Throws<FormatException>( () => host.Run( new byte[] { 0x91, 0x91, 0x63 } ) );
+			// an unknown command kind
+			SlotAreas unknown = new();
+			unknown.Numbers[ 0 ] = 1;
+			unknown.Numbers[ 1 ] = 99;
+			Assert.Throws<FormatException>( () => host.Run( unknown ) );
 		}
 
 		[Fact]

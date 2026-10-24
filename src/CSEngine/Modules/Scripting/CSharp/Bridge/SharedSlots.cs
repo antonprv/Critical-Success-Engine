@@ -27,6 +27,12 @@ namespace CSEngine.Bridge
 		private readonly SlotAreas[] _incoming = Areas();
 		private readonly SlotAreas[] _outgoing = Areas();
 
+		/// <summary>Way of <see cref="Phase"/> in <see cref="Slot"/>.</summary>
+		public const int PhaseWay = 2;
+
+		/// <summary>A phase's commands in, its results out (ScriptHost.Run, Protocol.cs); phases never nest.</summary>
+		public SlotAreas Phase { get; } = new( 1024, 4096, 4096, pinned: true );
+
 		private static SlotAreas[] Areas()
 		{
 			SlotAreas[] areas = new SlotAreas[ Depths ];
@@ -102,8 +108,8 @@ namespace CSEngine.Bridge
 		/// <summary>The slot of a call to TypeScript at this depth (request out, answer in).</summary>
 		public SlotAreas Outgoing( int depth ) => _outgoing[ depth ];
 
-		/// <summary>A slot's areas (way 0: incoming, 1: outgoing), as TypeScript asks for them.</summary>
-		public SlotAreas Slot( int way, int depth ) => way == 0 ? _incoming[ depth ] : _outgoing[ depth ];
+		/// <summary>A slot's areas (way 0: incoming, 1: outgoing, 2: the phase slot), as TypeScript asks for them.</summary>
+		public SlotAreas Slot( int way, int depth ) => way == 0 ? _incoming[ depth ] : way == 1 ? _outgoing[ depth ] : Phase;
 
 		/// <summary>Where an area of a slot is in the runtime's memory (kind 0: numbers, 1: string units, 2: bytes).</summary>
 		public unsafe nint AreaAddress( int way, int depth, int kind )

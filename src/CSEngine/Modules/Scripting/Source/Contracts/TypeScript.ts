@@ -8,7 +8,8 @@ import {
 } from "./Syntax.ts";
 
 // The TypeScript side of a .contract file: interfaces, enums, a Contract for
-// DI per contract, and how values cross to C# (as MessagePack arrays).
+// DI per contract, and how values cross to C# (field by field into the shared
+// slots).
 
 /** Where the generated code finds the engine. */
 export const TypeScriptImports = {

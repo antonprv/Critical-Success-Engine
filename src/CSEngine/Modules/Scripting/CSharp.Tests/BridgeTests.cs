@@ -260,7 +260,7 @@ namespace CSEngine.Scripting.Tests
 				.Create( 1, 20, "Keeper", "ArenaKeeper", null )
 				.Lifecycle( 1, Lifecycle.Awake )
 				.Hook( Hook.Update, 0.016f )
-				.ToArray() ) );
+				.ToAreas() ) );
 			Assert.Empty( results.Errors );
 			Assert.Equal( "TypeScript total 42", ArenaKeeper.Log );
 
@@ -273,7 +273,7 @@ namespace CSEngine.Scripting.Tests
 			Assert.IsAssignableFrom<IEmpty>( host.Container.Resolve<IEmpty>() );
 			// the answer is kept for the next calls - until the entity's components change
 			Assert.Equal( 3, keeper.Total() );
-			host.Run( new CommandWriter().Destroy( 1 ).ToArray() );
+			host.Run( new CommandWriter().Destroy( 1 ).ToAreas() );
 			Assert.Contains( "nothing in C# implements Sample.IArena on entity 20", Assert.Throws<BridgeException>( () => keeper.Total() ).Message );
 			// an entity without one: the container (which has no IArena)
 			Assert.Contains( "nothing in C# implements Sample.IArena on entity 5", Assert.Throws<BridgeException>( () => typeScript.TypeScript<IArena>( 5 ).Total() ).Message );
@@ -286,7 +286,7 @@ namespace CSEngine.Scripting.Tests
 			host.Registry.Register( typeof( BridgeTests ).Assembly );
 			ScriptResults results = ScriptResults.Read( host.Run( new CommandWriter()
 				.Create( 1, 20, "Needy", "NeedyComponent", null )
-				.Lifecycle( 1, Lifecycle.Awake ).ToArray() ) );
+				.Lifecycle( 1, Lifecycle.Awake ).ToAreas() ) );
 			Assert.Equal( (1, "InvalidOperationException: NeedyComponent._missing needs IUnbound, and nothing is bound to it"), results.Errors.Single() );
 			Assert.True( NeedyComponent.Woke );
 		}

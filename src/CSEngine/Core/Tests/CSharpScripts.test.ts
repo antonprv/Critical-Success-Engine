@@ -8,8 +8,9 @@ import { join } from "node:path";
 import type { ResolvedConfig, ViteDevServer } from "vite";
 import { Encode, MessagePackReader } from "@cse/datastream";
 import {
-	Command, Hook, Lifecycle, LogLevel, OverlapEvent, TransformStride,
-	type ScriptBackend,
+	Command, Hook, Lifecycle, LogLevel, OverlapEvent, ReadCommands,
+	TransformStride, WriteResults, type ScriptBackend, type SlotAreas,
+	type SlotWriter,
 } from "@cse/scripting";
 import { CreateRegistry, Harness } from "./Harness";
 import {
@@ -41,7 +42,7 @@ interface Answer {
 	Transforms?: number[];
 	Stream?: Uint8Array[];
 	Toasts?: string[];
-	Hud?: Record<string, string>;
+	Hud?: [string, string][];
 	Logs?: [LogLevel, string][];
 	Destroy?: number[];
 	Errors?: [number, string][];
@@ -58,20 +59,13 @@ class FakeHost implements ScriptBackend {
 
 	public Next: Answer = {};
 
-	public Run( commands: Uint8Array ): Uint8Array {
-		this.Batches.push( new MessagePackReader( commands ).Read() as Batch );
+	public Run( commands: SlotWriter ): SlotAreas {
+		this.Batches.push( ReadCommands( commands.Areas ) );
 		const answer = this.Next;
 		this.Next = {};
-		return Encode( {
-			Transforms: new Uint8Array(
-				new Float64Array( answer.Transforms ?? [] ).buffer,
-			),
-			Stream: answer.Stream ?? [],
-			Toasts: answer.Toasts ?? [],
-			Hud: answer.Hud ?? {},
-			Logs: answer.Logs ?? [],
-			Destroy: answer.Destroy ?? [],
-			Errors: answer.Errors ?? [],
+		return WriteResults( {
+			...answer,
+			Transforms: new Float64Array( answer.Transforms ?? [] ),
 		} );
 	}
 
@@ -170,15 +164,8 @@ describe( "C# components in the game logic runtime", () => {
 				);
 			const transforms = commands.find(
 				( c ) => c[0] === Command.Transforms,
-			)![1] as Uint8Array;
-			expect(
-				[
-					...new Float64Array( transforms.slice().buffer ).slice(
-						1,
-						4,
-					),
-				],
-			).toEqual( [1, 2, 3] );
+			)![1] as Float64Array;
+			expect( [ ...transforms.slice( 1, 4 ) ] ).toEqual( [1, 2, 3] );
 			expect(
 				commands.filter( ( c ) => c[0] === Command.Lifecycle )
 					.map( ( c ) => c[2] ),
@@ -230,7 +217,7 @@ describe( "C# components in the game logic runtime", () => {
 					1,
 				],
 				Toasts: ["hello"],
-				Hud: { score: "3" },
+				Hud: [ [ "score", "3" ] ],
 				Logs: [
 					[LogLevel.Info, "i"],
 					[LogLevel.Warning, "w"],
@@ -398,7 +385,7 @@ describe( "C# components in the game logic runtime", () => {
 			).toBe( false );
 
 			const empty = await Boot(
-				async () => ( { Names: [], Run: () => new Uint8Array() } ),
+				async () => ( { Names: [], Run: () => WriteResults( {} ) } ),
 			);
 			expect( empty.runtime.Context.Scripts!.Names ).toEqual( [] );
 		},

@@ -180,6 +180,17 @@ export class SlotReader {
 		return text;
 	}
 
+	/** `count` numbers at once (a copy). */
+	public Numbers( count: number ): Float64Array {
+		const numbers = this._areas.Numbers.slice(
+			this._number,
+			this._number + count,
+		);
+
+		this._number += count;
+		return numbers;
+	}
+
 	public Blob(): Uint8Array {
 		const length = this.Number();
 		const bytes = this._areas.Bytes.slice(

@@ -10,12 +10,17 @@ import {
 	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
 	type InputSnapshot, type LogLevel, type OverlapEvent,
 } from "./ScriptProtocol.ts";
+import type { SlotAreas, SlotWriter } from "./SlotCodec.ts";
 
 /** The .NET side: the game's C# components behind one call per phase. */
 export interface ScriptBackend {
 	/** The C# component classes it found (simple and full names). */
 	readonly Names: string[];
-	Run( commands: Uint8Array ): Uint8Array;
+	/**
+	 * One phase: the batch's commands (see ScriptProtocol.ts) in; the areas
+	 * the results are in (read before the next phase).
+	 */
+	Run( commands: SlotWriter ): SlotAreas;
 	/** Calls of contracts through the shared slots (see Bridge.ts). */
 	readonly Slots?: SlotTransport | null;
 	/** Where C#'s calls of contracts implemented in TypeScript go. */
@@ -24,12 +29,12 @@ export interface ScriptBackend {
 	readonly Fast?: FastTransport | null;
 	/** Where C#'s fast calls go. */
 	ServeFast?( server: FastServer ): void;
-	/** Hook runs without MessagePack (ScriptHost.RunHookFast). */
+	/** Hook runs without commands (ScriptHost.RunHookFast). */
 	readonly Hooks?: FastHooks | null;
 }
 
 /**
- * Hook runs without MessagePack: the time as numbers, the entities' poses in
+ * Hook runs without commands: the time as numbers, the entities' poses in
  * an area of the WebAssembly memory C# keeps pinned (TransformStride doubles
  * each), the ones that changed written back at its start.
  */
@@ -46,8 +51,8 @@ export interface FastHooks {
 		hook: Hook, dt: number, elapsed: number, frameCount: number,
 		physicsStepCount: number, count: number,
 	): number;
-	/** The rest of a run's results (logs, toasts, errors...): MessagePack. */
-	TakeResults(): Uint8Array;
+	/** The rest of a run's results (logs, toasts, errors...), as Run's. */
+	TakeResults(): SlotAreas;
 }
 
 /** In FastHooks.Run's answer: there are results beyond the poses. */
@@ -265,7 +270,7 @@ export class ScriptRuntime {
 		const hooks = this._backend.Hooks;
 
 		// nothing but the hook: numbers and poses in shared memory, no
-		// MessagePack at all
+		// commands at all
 		if ( hooks && this._commands.Count === 0 && !newInput ) {
 			this.RunFast( hooks, hook, dt, phase );
 			return;
@@ -332,10 +337,8 @@ export class ScriptRuntime {
 			this._world.WriteTransform( out[at]!, out, at + 1 );
 		}
 		if ( answer & MoreResults ) {
-			const results = hooks.TakeResults();
-
-			Cross( results.length );
-			this.Apply( results );
+			Cross( 0 );
+			this.Apply( hooks.TakeResults() );
 		}
 	}
 
@@ -343,10 +346,9 @@ export class ScriptRuntime {
 	private Send(): void {
 		this._running = true;
 		try {
-			const commands = this._commands.Take();
-			const results = this._backend.Run( commands );
+			const results = this._backend.Run( this._commands.Take() );
 
-			Cross( commands.length + results.length );
+			Cross( 0 );
 			this.Apply( results );
 		} finally {
 			this._running = false;
@@ -376,8 +378,8 @@ export class ScriptRuntime {
 		}
 	}
 
-	private Apply( bytes: Uint8Array ): void {
-		const results = ReadResults( bytes );
+	private Apply( areas: SlotAreas ): void {
+		const results = ReadResults( areas );
 		const transforms = results.Transforms;
 
 		for ( let offset = 0; offset
@@ -394,7 +396,7 @@ export class ScriptRuntime {
 		for ( const text of results.Toasts ) {
 			this._world.Toast( text );
 		}
-		for ( const [key, text] of Object.entries( results.Hud ) ) {
+		for ( const [key, text] of results.Hud ) {
 			this._world.SetHud( key, text );
 		}
 		for ( const [level, text] of results.Logs ) {

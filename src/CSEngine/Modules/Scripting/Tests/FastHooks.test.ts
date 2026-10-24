@@ -2,25 +2,19 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { DataStream, Encode, MessagePackReader } from "@cse/datastream";
+import { DataStream } from "@cse/datastream";
 import {
-	Hook, MoreResults, ScriptRuntime, TransformStride, type FastHooks,
-	type InputSnapshot, type ScriptBackend, type ScriptHostWorld,
+	Hook, MoreResults, ReadCommands, ScriptRuntime, TransformStride,
+	WriteResults,
+	type FastHooks, type InputSnapshot, type ScriptBackend,
+	type ScriptHostWorld,
 } from "../Source/Index.ts";
 
-const Results = ( logs: [number, string][] ) => Encode( {
-	Transforms: new Uint8Array(),
-	Stream: [],
-	Toasts: [],
-	Hud: {},
-	Logs: logs,
-	Destroy: [],
-	Errors: [],
-} );
+const Results = ( logs: [number, string][] ) => WriteResults( { Logs: logs } );
 
 /**
  * A backend with fast hook runs: a pose area of `capacity` poses that "C#"
- * moves (each pose in goes back with x + 1), and MessagePack batches recorded.
+ * moves (each pose in goes back with x + 1), and command batches recorded.
  */
 function Backend( capacity: number ) {
 	let area = new Float64Array( capacity * TransformStride );
@@ -51,9 +45,7 @@ function Backend( capacity: number ) {
 	const backend: ScriptBackend = {
 		Names: [ "A" ],
 		Run: ( commands ) => {
-			batches.push(
-				new MessagePackReader( commands ).Read() as unknown[],
-			);
+			batches.push( ReadCommands( commands.Areas ) );
 			return Results( [] );
 		},
 		Hooks: hooks,
@@ -97,7 +89,7 @@ const Input = ( down: string[], pressed: string[], turn = 0, x = 0 ) => ( {
 	Move: [ x, 0 ] as [ number, number ],
 } );
 
-describe( "hook runs without MessagePack (FastHooks)", () => {
+describe( "hook runs without commands (FastHooks)", () => {
 	it(
 		"a hook alone goes as numbers and poses in shared memory; the poses "
 			+ "that changed come back",
@@ -113,7 +105,7 @@ describe( "hook runs without MessagePack (FastHooks)", () => {
 			for ( const entity of [ 5, 6, 99 ] ) {
 				scripts.Create( entity, "E", "A", {} );
 			}
-			// the creations go first, the MessagePack way
+			// the creations go first, as commands
 			scripts.RunHook( Hook.Update, 0.1, Phase );
 			expect( batches ).toHaveLength( 1 );
 			scripts.RunHook( Hook.Update, 0.1, Phase );
@@ -127,21 +119,28 @@ describe( "hook runs without MessagePack (FastHooks)", () => {
 		},
 	);
 
-	it( "more than poses (logs, toasts...) is taken as MessagePack", () => {
-		const { backend, More } = Backend( 4 );
-		const world = World();
-		const scripts = new ScriptRuntime( backend, new DataStream(), world );
+	it(
+		"more than poses (logs, toasts...) is taken from the phase slot",
+		() => {
+			const { backend, More } = Backend( 4 );
+			const world = World();
+			const scripts = new ScriptRuntime(
+				backend,
+				new DataStream(),
+				world,
+			);
 
-		scripts.Create( 5, "E", "A", {} );
-		scripts.RunHook( Hook.Update, 0.1, Phase );
-		More( true );
-		scripts.RunHook( Hook.Update, 0.1, Phase );
-		expect( world.Log ).toHaveBeenCalledWith( 0, "from C#" );
-	} );
+			scripts.Create( 5, "E", "A", {} );
+			scripts.RunHook( Hook.Update, 0.1, Phase );
+			More( true );
+			scripts.RunHook( Hook.Update, 0.1, Phase );
+			expect( world.Log ).toHaveBeenCalledWith( 0, "from C#" );
+		},
+	);
 
 	it(
 		"the input goes only when it changed (C# keeps the last), the "
-			+ "MessagePack way",
+			+ "commands way",
 		() => {
 			const { backend, batches, runs } = Backend( 4 );
 			const scripts = new ScriptRuntime(
