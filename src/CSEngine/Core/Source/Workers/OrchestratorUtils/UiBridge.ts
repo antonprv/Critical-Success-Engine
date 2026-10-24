@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { BatchBuffers } from "@cse/datastream";
 import { ChannelHub } from "../../Engine/Core/Channels";
 import { Notify } from "quasar";
 import type { UiActions, UiStore } from "../../Ui/UiStore";
@@ -46,7 +47,7 @@ export class UiBridge implements UiActions {
 		channels.ConnectBatched(
 			( batch ) => workers.UiWorker.postMessage(
 				{ type: UiMsg.Channel, batch },
-				[batch.buffer],
+				BatchBuffers( batch ),
 			),
 		);
 

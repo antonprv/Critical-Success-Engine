@@ -76,14 +76,18 @@ describe( "the slot codec (typed areas, no encoding)", () => {
 			};
 
 			WriteValue( writer, value );
-			// anything else: a number
+			// a bigint: a number; a Map: a map
 			WriteValue( writer, 7n );
+			WriteValue( writer, new Map( [ [ "K", 1 ] ] ) );
 			const reader = new SlotReader( writer.Areas );
 
 			expect( ReadValue( reader ) ).toEqual( {
-				...value, Map: { Deep: { X: null } },
+				...value, Map: { Deep: {} },
 			} );
 			expect( ReadValue( reader ) ).toBe( 7 );
+			expect( ReadValue( reader ) ).toEqual( { K: 1 } );
+			expect( () => WriteValue( writer, () => 1 ) )
+				.toThrow( "a function is not plain data" );
 		},
 	);
 

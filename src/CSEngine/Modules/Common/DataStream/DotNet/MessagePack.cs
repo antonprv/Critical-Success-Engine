@@ -297,13 +297,6 @@ namespace CSEngine.Messaging
 			_length += value.Length;
 		}
 
-		/// <summary>Bytes that already are MessagePack (values written by another writer).</summary>
-		public void WriteRaw( ReadOnlySpan<byte> bytes )
-		{
-			bytes.CopyTo( Room( bytes.Length ) );
-			_length += bytes.Length;
-		}
-
 		public void WriteArrayHeader( int count ) => ContainerHeader( count, 0x90, 0xdc );
 
 		public void WriteMapHeader( int count ) => ContainerHeader( count, 0x80, 0xde );

@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { StreamBatch } from "@cse/datastream";
 import type { CursorMode } from "../../Engine/Core/EntityManifest";
 import { MenuMode, type UiMsg } from "../Common/CommonEnums";
 /**
@@ -94,13 +95,13 @@ export type GameLogicToUiMessage =
 	| ChannelMessage;
 
 /**
- * Plugins' messages on named channels, a batch of them as MessagePack (see
+ * Plugins' messages on named channels, a batch of them in typed arrays (see
  * Engine/Core/Channels.ts); the UI worker passes it on between the game logic
  * worker and the page.
  */
 export type ChannelMessage = {
 	type: UiMsg.Channel;
-	batch: Uint8Array;
+	batch: StreamBatch;
 };
 
 export type UiToGameLogicMessage =

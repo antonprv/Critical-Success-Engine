@@ -31,7 +31,8 @@ import type {
 } from "../Source/Workers/OrchestratorUtils/GameWorkers";
 import { UiBridge } from "../Source/Workers/OrchestratorUtils/UiBridge";
 import { SilenceConsole } from "./helpers";
-import { Decode, Encode } from "@cse/datastream";
+import type { StreamBatch } from "@cse/datastream";
+import { ChannelBatch, ReadChannelBatch } from "./ChannelBatches";
 
 const settle = async (): Promise<void> => {
 	await nextTick();
@@ -645,16 +646,16 @@ describe( "UiBridge", () => {
 			);
 			channels.Post( "ui", { op: "event" } );
 			await Promise.resolve(); // a batch goes at the end of the run
-			const batch = ( ui.sent.map( ( s ) => s.message ) as { type: UiMsg; batch?: Uint8Array; }[] )
+			const batch = ( ui.sent.map( ( s ) => s.message ) as { type: UiMsg; batch?: StreamBatch; }[] )
 				.find( ( m ) => m.type === UiMsg.Channel )!.batch!;
-			expect( Decode( batch ) ).toEqual( [["ui", { op: "event" }]] );
+			expect( ReadChannelBatch( batch ) ).toEqual( [["ui", { op: "event" }]] );
 			const handler = vi.fn();
 			channels.On( "ui", handler );
 			ui.onmessage!(
 				{
 					data: {
 						type: UiMsg.Channel,
-						batch: Encode( [["ui", { op: "show" }]] ),
+						batch: ChannelBatch( [["ui", { op: "show" }]] ),
 					},
 				},
 			);

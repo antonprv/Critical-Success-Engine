@@ -47,19 +47,28 @@ export class MemoryBackend implements StorageBackend {
 const Store = "entries";
 
 /**
- * The browser's IndexedDB: one database per project, an entry per key holding
- * its JSON.
+ * The browser's IndexedDB: one database per project, an entry per key. Stored
+ * data is a file of sorts (decided 2026-10-24): a development build keeps each
+ * value as JSON text, readable in the browser's tools; a release build as
+ * MessagePack bytes. Either reads back, whichever wrote it.
  */
 export class IndexedDbBackend implements StorageBackend {
 	public readonly Name = "IndexedDB";
 
 	private _database: Task<IDBDatabase> | null = null;
 
-	/** factory: the platform's indexedDB (null where there is none). */
+	/**
+	 * factory: the platform's indexedDB (null where there is none); binary:
+	 * MessagePack instead of JSON text (a release build).
+	 */
 	public constructor(
 		private readonly _databaseName: string,
 		private readonly _factory: IDBFactory | null = globalThis.indexedDB
 			?? null,
+		// (where nothing defines __DEV__ - tests of other packages - it's
+		// development)
+		private readonly _binary: boolean = typeof __DEV__ === "boolean"
+			&& !__DEV__,
 	) {
 	}
 
@@ -73,8 +82,8 @@ export class IndexedDbBackend implements StorageBackend {
 			],
 		);
 
-		// values are MessagePack (one written by an older engine is the object
-		// itself)
+		// JSON text (development), MessagePack (release), or the object itself
+		// (an older engine)
 		return Object.fromEntries(
 			keys.map( ( key, i ) => {
 				const value = values[i];
@@ -83,14 +92,19 @@ export class IndexedDbBackend implements StorageBackend {
 					String( key ),
 					( value instanceof Uint8Array
 						? Decode( value )
-						: value ) as JsonValue,
+						: typeof value === "string"
+							? JSON.parse( value )
+							: value ) as JsonValue,
 				];
 			} ),
 		);
 	}
 
 	public async Write( key: string, value: JsonValue ): Promise<void> {
-		await this.Change( ( store ) => store.put( Encode( value ), key ) );
+		await this.Change( ( store ) => store.put(
+			this._binary ? Encode( value ) : JSON.stringify( value ),
+			key,
+		) );
 	}
 
 	public async Remove( key: string ): Promise<void> {

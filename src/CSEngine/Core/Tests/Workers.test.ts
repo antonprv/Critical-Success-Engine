@@ -131,6 +131,24 @@ describe( "UiWorker", () => {
 			fakeSelf.Send( { type: UiMsg.SelectScene, sceneId: "a" } );
 			expect( gameLogic.sent )
 				.toContainEqual( { type: UiMsg.LoadScene, sceneId: "a" } );
+
+			// a plugins' batch passed on with its buffers moved, both ways
+			const batch = {
+				Numbers: new Float64Array( 1 ),
+				Chars: new Uint16Array( 1 ),
+				Bytes: new Uint8Array( 1 ),
+			};
+
+			gameLogic.Receive( { type: UiMsg.Channel, batch } );
+			expect( fakeSelf.posted.at( -1 ) ).toEqual( {
+				message: { type: UiMsg.Channel, batch },
+				transfer: [
+					batch.Numbers.buffer, batch.Chars.buffer, batch.Bytes.buffer,
+				],
+			} );
+			fakeSelf.Send( { type: UiMsg.Channel, batch } );
+			expect( gameLogic.sent.at( -1 ) )
+				.toEqual( { type: UiMsg.Channel, batch } );
 		},
 	);
 } );

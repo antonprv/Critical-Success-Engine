@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { UiMsg } from "../Source/Workers/Common/CommonEnums";
 import { Harness } from "./Harness";
-import { Decode, Encode } from "@cse/datastream";
+import type { StreamBatch } from "@cse/datastream";
+import { ChannelBatch, ReadChannelBatch } from "./ChannelBatches";
 
 /**
  * Three scenes of one project: one plays with the First Person controls, one
@@ -150,7 +151,7 @@ describe( "the controls screen's channel in the runtime", () => {
 			harness.ui.Receive(
 				{
 					type: UiMsg.Channel,
-					batch: Encode( [["input", { op: "request" }]] ),
+					batch: ChannelBatch( [["input", { op: "request" }]] ),
 				},
 			);
 			await Promise.resolve(); // the answer goes at the end of the run
@@ -159,8 +160,8 @@ describe( "the controls screen's channel in the runtime", () => {
 					( m ) => ( m as { type: UiMsg; } ).type === UiMsg.Channel,
 				)
 				.flatMap(
-					( m ) => Decode(
-						( m as { batch: Uint8Array; } ).batch,
+					( m ) => ReadChannelBatch(
+						( m as { batch: StreamBatch; } ).batch,
 					) as [string, unknown][],
 				)
 				.filter( ( [channel] ) => channel === "input" )

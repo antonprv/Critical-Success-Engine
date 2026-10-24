@@ -64,7 +64,7 @@ namespace CSEngine.Browser
 		[JSImport( "CallSlot", "cse-bridge" )]
 		private static partial int CallTypeScriptSlot( int depth, int version );
 
-		// A hook run without MessagePack (ScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
+		// A hook run without commands (ScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
 
 		[JSExport]
 		public static int PosesAddress() => (int)Host.Bridge.Slots.PosesAddress;

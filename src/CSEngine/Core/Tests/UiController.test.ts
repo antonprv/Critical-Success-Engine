@@ -9,7 +9,7 @@ import type {
 	UiToMainMessage,
 } from "../Source/Workers/Protocol/UiProtocol";
 import { MenuMode, UiMsg } from "../Source/Workers/Common/CommonEnums";
-import { Encode } from "@cse/datastream";
+import { ChannelBatch } from "./ChannelBatches";
 
 const scenes = [
 	{ id: "a", name: "A", description: "" },
@@ -240,8 +240,8 @@ describe( "UiController: plugin channels", () => {
 			( m ) => toGame.push( m ),
 		);
 		// batches of plugin messages pass through as they are
-		const fromGame = Encode( [["ui", { op: "show", id: "Hud" }]] );
-		const fromPage = Encode( [["ui", { op: "event", id: "Hud" }]] );
+		const fromGame = ChannelBatch( [["ui", { op: "show", id: "Hud" }]] );
+		const fromPage = ChannelBatch( [["ui", { op: "event", id: "Hud" }]] );
 		ui.OnGameLogicMessage( { type: UiMsg.Channel, batch: fromGame } );
 		ui.OnMainMessage( { type: UiMsg.Channel, batch: fromPage } );
 		expect( toMain )

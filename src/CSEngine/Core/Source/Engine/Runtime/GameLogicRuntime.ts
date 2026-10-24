@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Crossings, DataStream } from "@cse/datastream";
+import { BatchBuffers, Crossings, DataStream } from "@cse/datastream";
 import { PlayerLoop, TaskCompletionSource } from "@cse/task";
 import type { Contract, Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
@@ -283,7 +283,7 @@ export class GameLogicRuntime {
 		this._channels.ConnectBatched(
 			( batch ) => this._ports.ui.postMessage(
 				{ type: UiMsg.Channel, batch },
-				[batch.buffer],
+				BatchBuffers( batch ),
 			),
 		);
 	}

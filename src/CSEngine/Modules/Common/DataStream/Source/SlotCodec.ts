@@ -28,6 +28,15 @@ export interface SlotView {
  */
 export type StreamBatch = SlotView;
 
+/** A batch's buffers, to transfer it to another thread (postMessage). */
+export function BatchBuffers( batch: StreamBatch ): ArrayBuffer[] {
+	return [
+		batch.Numbers.buffer as ArrayBuffer,
+		batch.Chars.buffer as ArrayBuffer,
+		batch.Bytes.buffer as ArrayBuffer,
+	];
+}
+
 /** Where a writer puts its values: the three areas, which may grow. */
 export interface SlotAreas extends SlotView {
 	/**
@@ -328,7 +337,12 @@ export function WriteValue( writer: SlotWriter, value: unknown ): void {
 		}
 	}
 	else if ( typeof value === "object" ) {
-		const entries = Object.entries( value );
+		// (keys of undefined are left out, as a JSON object would)
+		const entries = ( value instanceof Map
+			? [...( value as Map<string, unknown> )]
+			: Object.entries( value ) ).filter(
+			( [, item] ) => item !== undefined,
+		);
 
 		writer.Number( ValueKind.Map );
 		writer.Number( entries.length );
@@ -337,9 +351,12 @@ export function WriteValue( writer: SlotWriter, value: unknown ): void {
 			WriteValue( writer, item );
 		}
 	}
-	else {
+	else if ( typeof value === "number" || typeof value === "bigint" ) {
 		writer.Number( ValueKind.Number );
 		writer.Number( Number( value ) );
+	}
+	else {
+		throw new TypeError( `a ${ typeof value } is not plain data` );
 	}
 }
 

@@ -247,13 +247,6 @@ describe( "MessagePack: beyond the vectors", () => {
 		},
 	);
 
-	it( "writes raw bytes as they are", () => {
-		const writer = new MessagePackWriter();
-
-		writer.WriteRaw( Uint8Array.of( 0x91, 0x01 ) );
-		expect( new MessagePackReader( writer.Bytes ).Read() ).toEqual( [1] );
-	} );
-
 	it( "reads from a view into a bigger buffer", () => {
 		const buffer = Bytes( "ff" + "a3616263" + "ff" );
 		expect( Decode( buffer.subarray( 1, 5 ) ) ).toBe( "abc" );

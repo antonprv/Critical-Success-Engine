@@ -1,9 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { BatchBuffers } from "@cse/datastream";
 import { Logger } from "../Logging/Logger";
 import { UiController } from "./Ui/UiController";
 import type {
+	ChannelMessage,
 	GameLogicToUiMessage,
 	MainToUiMessage,
 	UiToGameLogicMessage,
@@ -19,14 +21,24 @@ const mainThread = WorkerScope();
 
 let controller: UiController | null = null;
 
+function Moved( message: { type: UiMsg; } ): ArrayBuffer[] {
+	return message.type === UiMsg.Channel
+		? BatchBuffers( ( message as ChannelMessage ).batch )
+		: [];
+}
+
 self.onmessage = ( event: MessageEvent<MainToUiMessage> ) => {
 	const message = event.data;
 
 	if ( message.type === UiMsg.Init ) {
 		const gameLogicPort = message.gameLogicPort;
+		// a plugins' batch passed on: its buffers moved, not copied
 		const created = new UiController(
-			( m: UiToMainMessage ) => mainThread.postMessage( m ),
-			( m: UiToGameLogicMessage ) => gameLogicPort.postMessage( m ),
+			( m: UiToMainMessage ) => mainThread.postMessage( m, Moved( m ) ),
+			( m: UiToGameLogicMessage ) => gameLogicPort.postMessage(
+				m,
+				Moved( m ),
+			),
 		);
 		controller = created;
 		gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToUiMessage> ) => (

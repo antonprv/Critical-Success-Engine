@@ -61,13 +61,21 @@ describe(
 		);
 
 		it(
-			"IndexedDB keeps each value as MessagePack bytes; values an older "
-				+ "engine stored as objects still read",
+			"IndexedDB keeps each value as JSON text in development, as "
+				+ "MessagePack bytes in a release; either, and objects an "
+				+ "older "
+				+ "engine stored, still read",
 			async () => {
 				const name = Fresh();
+				// a release build (__DEV__ off)
+				const flags = globalThis as { __DEV__?: boolean; };
+
+				flags.__DEV__ = false;
 				const storage = new SettingsStorage(
 					new IndexedDbBackend( name ),
 				);
+
+				flags.__DEV__ = true;
 				await storage.Open();
 				storage.Set( "Settings", { FieldOfView: 90, Names: ["a"] } );
 				await storage.Flush();
@@ -102,11 +110,23 @@ describe(
 						.put( { Old: true }, "Legacy" );
 					transaction.oncomplete = () => resolve();
 				} );
+				// a development build's write (or where nothing defines
+				// __DEV__): readable text
+				delete flags.__DEV__;
+				const dev = new SettingsStorage( new IndexedDbBackend( name ) );
+
+				flags.__DEV__ = true;
+
+				await dev.Open();
+				dev.Set( "Dev", { Text: "yes" } );
+				await dev.Flush();
+				expect( await read( "Dev" ) ).toBe( "{\"Text\":\"yes\"}" );
 				database.close();
 				const again = new SettingsStorage(
 					new IndexedDbBackend( name ),
 				);
 				await again.Open();
+				expect( again.Get( "Dev", {} ) ).toEqual( { Text: "yes" } );
 				expect( again.Get( "Legacy", {} ) ).toEqual( { Old: true } );
 				expect( again.Get( "Settings", {} ) )
 					.toEqual( { FieldOfView: 90, Names: ["a"] } );

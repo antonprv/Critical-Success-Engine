@@ -244,12 +244,6 @@ export class MessagePackWriter {
 	/**
 	 * Bytes that already are MessagePack (a value written by another writer).
 	 */
-	public WriteRaw( bytes: Uint8Array ): void {
-		this.Ensure( bytes.length );
-		this._bytes.set( bytes, this._length );
-		this._length += bytes.length;
-	}
-
 	public WriteArrayHeader( count: number ): void {
 		this.WriteContainerHeader( count, 0x90, 0xdc );
 	}

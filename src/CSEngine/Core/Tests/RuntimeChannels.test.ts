@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ChannelHub } from "../Source/Engine/Core/Channels";
 import { UiMsg } from "../Source/Workers/Common/CommonEnums";
 import { CreateRegistry, Harness } from "./Harness";
-import { Decode, Encode } from "@cse/datastream";
+import type { StreamBatch } from "@cse/datastream";
+import { ChannelBatch, ReadChannelBatch } from "./ChannelBatches";
 
 describe( "plugin channels in the game logic runtime", () => {
 	it(
@@ -22,7 +23,9 @@ describe( "plugin channels in the game logic runtime", () => {
 					( m ) => ( m as { type: UiMsg; } ).type === UiMsg.Channel,
 				)
 				.map(
-					( m ) => Decode( ( m as { batch: Uint8Array; } ).batch ),
+					( m ) => ReadChannelBatch(
+						( m as { batch: StreamBatch; } ).batch,
+					),
 				);
 			// in the first batch, with what the engine's own plugins say
 			expect( batches[0] )
@@ -32,7 +35,7 @@ describe( "plugin channels in the game logic runtime", () => {
 			harness.ui.Receive(
 				{
 					type: UiMsg.Channel,
-					batch: Encode( [["ui", { op: "event" }]] ),
+					batch: ChannelBatch( [["ui", { op: "event" }]] ),
 				},
 			);
 			expect( handler ).toHaveBeenCalledWith( { op: "event" } );

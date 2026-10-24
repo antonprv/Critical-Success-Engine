@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { DataStream, StreamLink } from "./DataStream.ts";
-import type { StreamBatch } from "./SlotCodec.ts";
+import { BatchBuffers, type StreamBatch } from "./SlotCodec.ts";
 
 /**
  * The part of a MessagePort / Worker / DedicatedWorkerGlobalScope a link needs.
@@ -24,11 +24,7 @@ export function WorkerLink( port: PortLike ): StreamLink {
 	return {
 		Send: ( batch ) => port.postMessage(
 			{ StreamBatch: batch },
-			[
-				batch.Numbers.buffer as ArrayBuffer,
-				batch.Chars.buffer as ArrayBuffer,
-				batch.Bytes.buffer as ArrayBuffer,
-			],
+			BatchBuffers( batch ),
 		),
 		OnReceive: ( receive ) => port.addEventListener(
 			"message",

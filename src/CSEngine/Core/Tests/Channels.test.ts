@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { Decode } from "@cse/datastream";
+import type { StreamBatch } from "@cse/datastream";
+import { ReadChannelBatch } from "./ChannelBatches";
 import { ChannelHub } from "../Source/Engine/Core/Channels";
 
 describe( "ChannelHub: plugin messages between threads", () => {
@@ -43,12 +44,12 @@ describe( "ChannelHub: plugin messages between threads", () => {
 
 	it(
 		"across threads, everything posted in one synchronous run goes out as "
-			+ "one MessagePack batch, and a batch from the other side is "
+			+ "one batch of typed arrays, and a batch from the other side is "
 			+ "delivered message by message",
 		async () => {
 			const hub = new ChannelHub();
 			hub.Post( "ui", { op: "show", id: "Hud" } ); // before connecting
-			const batches: Uint8Array[] = [];
+			const batches: StreamBatch[] = [];
 			hub.ConnectBatched( ( batch ) => batches.push( batch ) );
 			hub.Post(
 				"ui",
@@ -58,7 +59,7 @@ describe( "ChannelHub: plugin messages between threads", () => {
 			expect( batches ).toEqual( [] ); // not yet: the run isn't over
 			await Promise.resolve();
 			expect( batches ).toHaveLength( 1 );
-			expect( Decode( batches[0]! ) ).toEqual( [
+			expect( ReadChannelBatch( batches[0]! ) ).toEqual( [
 				["ui", { op: "show", id: "Hud" }],
 				[
 					"ui",
