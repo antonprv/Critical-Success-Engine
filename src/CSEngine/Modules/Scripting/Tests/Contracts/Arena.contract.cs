@@ -7,7 +7,6 @@
 #pragma warning disable CA2255 // a module initializer registers the contracts
 
 using CSEngine.Bridge;
-using CSEngine.Messaging;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -36,58 +35,59 @@ namespace Sample
 		public Hit? Next { get; set; }
 
 		/// <summary>Writes it as it crosses to TypeScript: its fields in order.</summary>
-		public static void WriteWire( MessagePackWriter writer, Hit value )
+		public static void WriteWire( SlotWriter writer, Hit value )
 		{
-			writer.WriteArrayHeader( 7 );
-			writer.WriteDouble( value.Damage );
+			writer.Number( value.Damage );
 			Place.WriteWire( writer, value.Where );
-			writer.WriteArrayHeader( value.Tags.Length );
+			writer.Number( value.Tags.Length );
 			foreach ( string x0_ in value.Tags )
 			{
-				writer.WriteString( x0_ );
+				writer.String( x0_ );
 			}
-			writer.WriteArrayHeader( value.Scores.Length );
+			writer.Number( value.Scores.Length );
 			foreach ( int? x0_ in value.Scores )
 			{
 				if ( x0_ is null )
 				{
-					writer.WriteNil();
+					writer.Bool( false );
 				}
 				else
 				{
-					writer.WriteInteger( x0_.Value );
+					writer.Bool( true );
+					writer.Number( x0_.Value );
 				}
 			}
 			if ( value.By is null )
 			{
-				writer.WriteNil();
+				writer.Bool( false );
 			}
 			else
 			{
-				writer.WriteInteger( (int)value.By.Value );
+				writer.Bool( true );
+				writer.Number( (int)value.By.Value );
 			}
-			writer.WriteBinary( value.Data );
+			writer.Blob( value.Data );
 			if ( value.Next is null )
 			{
-				writer.WriteNil();
+				writer.Bool( false );
 			}
 			else
 			{
+				writer.Bool( true );
 				Hit.WriteWire( writer, value.Next );
 			}
 		}
 
-		public static Hit ReadWire( ref MessagePackReader reader )
+		public static Hit ReadWire( ref SlotReader reader )
 		{
-			reader.ReadArrayHeader();
 			Hit value = new();
-			value.Damage = (float)reader.ReadDouble();
+			value.Damage = reader.Float();
 			value.Where = Place.ReadWire( ref reader );
-			value.Tags = Wire.ReadArray( ref reader, static ( ref MessagePackReader r0_ ) => r0_.ReadString() );
-			value.Scores = Wire.ReadArray( ref reader, static ( ref MessagePackReader r0_ ) => ( r0_.TryReadNil() ? default( int? ) : checked( (int)r0_.ReadInteger() ) ) );
-			value.By = ( reader.TryReadNil() ? default( Team? ) : (Team)reader.ReadInteger() );
-			value.Data = Wire.ReadBytes( ref reader );
-			value.Next = ( reader.TryReadNil() ? default( Hit? ) : Hit.ReadWire( ref reader ) );
+			value.Tags = Wire.ReadArray( ref reader, static ( ref SlotReader r0_ ) => r0_.String() );
+			value.Scores = Wire.ReadArray( ref reader, static ( ref SlotReader r0_ ) => ( r0_.Bool() ? r0_.Int() : default( int? ) ) );
+			value.By = ( reader.Bool() ? (Team)reader.Int() : default( Team? ) );
+			value.Data = reader.Blob();
+			value.Next = ( reader.Bool() ? Hit.ReadWire( ref reader ) : default( Hit? ) );
 			return value;
 		}
 	}
@@ -136,8 +136,8 @@ namespace Sample
 				_target.CallFast();
 				return;
 			}
-			MessagePackWriter args_ = _target.Begin( 0, 1 );
-			args_.WriteInteger( points );
+			SlotWriter args_ = _target.Begin( 0 );
+			args_.Number( points );
 			_target.Call();
 		}
 
@@ -148,56 +148,57 @@ namespace Sample
 				_target.BeginFast( 1, 0 );
 				return (int)_target.CallFast();
 			}
-			_target.Begin( 1, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return checked( (int)result_.ReadInteger() );
+			_target.Begin( 1 );
+			SlotReader result_ = _target.Call();
+			return result_.Int();
 		}
 
 		public Hit Echo( Hit hit )
 		{
-			MessagePackWriter args_ = _target.Begin( 2, 1 );
+			SlotWriter args_ = _target.Begin( 2 );
 			Hit.WriteWire( args_, hit );
-			MessagePackReader result_ = new( _target.Call() );
+			SlotReader result_ = _target.Call();
 			return Hit.ReadWire( ref result_ );
 		}
 
 		public Place? Find( string? name, Team team )
 		{
-			MessagePackWriter args_ = _target.Begin( 3, 2 );
+			SlotWriter args_ = _target.Begin( 3 );
 			if ( name is null )
 			{
-				args_.WriteNil();
+				args_.Bool( false );
 			}
 			else
 			{
-				args_.WriteString( name );
+				args_.Bool( true );
+				args_.String( name );
 			}
-			args_.WriteInteger( (int)team );
-			MessagePackReader result_ = new( _target.Call() );
-			return ( result_.TryReadNil() ? default( Place? ) : Place.ReadWire( ref result_ ) );
+			args_.Number( (int)team );
+			SlotReader result_ = _target.Call();
+			return ( result_.Bool() ? Place.ReadWire( ref result_ ) : default( Place? ) );
 		}
 
 		public int[] Count( double[][] values, bool flag )
 		{
-			MessagePackWriter args_ = _target.Begin( 4, 2 );
-			args_.WriteArrayHeader( values.Length );
+			SlotWriter args_ = _target.Begin( 4 );
+			args_.Number( values.Length );
 			foreach ( double[] x0_ in values )
 			{
-				args_.WriteArrayHeader( x0_.Length );
+				args_.Number( x0_.Length );
 				foreach ( double x1_ in x0_ )
 				{
-					args_.WriteDouble( x1_ );
+					args_.Number( x1_ );
 				}
 			}
-			args_.WriteBoolean( flag );
-			MessagePackReader result_ = new( _target.Call() );
-			return Wire.ReadArray( ref result_, static ( ref MessagePackReader r0_ ) => checked( (int)r0_.ReadInteger() ) );
+			args_.Bool( flag );
+			SlotReader result_ = _target.Call();
+			return Wire.ReadArray( ref result_, static ( ref SlotReader r0_ ) => r0_.Int() );
 		}
 
 		public void Fail( string message )
 		{
-			MessagePackWriter args_ = _target.Begin( 5, 1 );
-			args_.WriteString( message );
+			SlotWriter args_ = _target.Begin( 5 );
+			args_.String( message );
 			_target.Call();
 		}
 
@@ -210,31 +211,30 @@ namespace Sample
 				fast_[ 1 ] = weight;
 				return _target.CallFast() != 0;
 			}
-			MessagePackWriter args_ = _target.Begin( 6, 2 );
-			args_.WriteBoolean( on );
-			args_.WriteDouble( weight );
-			MessagePackReader result_ = new( _target.Call() );
-			return result_.ReadBoolean();
+			SlotWriter args_ = _target.Begin( 6 );
+			args_.Bool( on );
+			args_.Number( weight );
+			SlotReader result_ = _target.Call();
+			return result_.Bool();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="IArena"/> on what implements it in C#.</summary>
 	file static class IArenaDispatch
 	{
-		public static void Run( IArena target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IArena target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
-				target_.Add( checked( (int)args_.ReadInteger() ) );
-				result_.WriteNil();
+				target_.Add( args_.Int() );
 				break;
 			}
 			case 1:
 			{
 				int value_ = target_.Total();
-				result_.WriteInteger( value_ );
+				result_.Number( value_ );
 				break;
 			}
 			case 2:
@@ -245,37 +245,37 @@ namespace Sample
 			}
 			case 3:
 			{
-				Place? value_ = target_.Find( ( args_.TryReadNil() ? default( string? ) : args_.ReadString() ), (Team)args_.ReadInteger() );
+				Place? value_ = target_.Find( ( args_.Bool() ? args_.String() : default( string? ) ), (Team)args_.Int() );
 				if ( value_ is null )
 				{
-					result_.WriteNil();
+					result_.Bool( false );
 				}
 				else
 				{
+					result_.Bool( true );
 					Place.WriteWire( result_, value_ );
 				}
 				break;
 			}
 			case 4:
 			{
-				int[] value_ = target_.Count( Wire.ReadArray( ref args_, static ( ref MessagePackReader r0_ ) => Wire.ReadArray( ref r0_, static ( ref MessagePackReader r1_ ) => r1_.ReadDouble() ) ), args_.ReadBoolean() );
-				result_.WriteArrayHeader( value_.Length );
+				int[] value_ = target_.Count( Wire.ReadArray( ref args_, static ( ref SlotReader r0_ ) => Wire.ReadArray( ref r0_, static ( ref SlotReader r1_ ) => r1_.Number() ) ), args_.Bool() );
+				result_.Number( value_.Length );
 				foreach ( int x0_ in value_ )
 				{
-					result_.WriteInteger( x0_ );
+					result_.Number( x0_ );
 				}
 				break;
 			}
 			case 5:
 			{
-				target_.Fail( args_.ReadString() );
-				result_.WriteNil();
+				target_.Fail( args_.String() );
 				break;
 			}
 			case 6:
 			{
-				bool value_ = target_.Toggle( args_.ReadBoolean(), args_.ReadDouble() );
-				result_.WriteBoolean( value_ );
+				bool value_ = target_.Toggle( args_.Bool(), args_.Number() );
+				result_.Bool( value_ );
 				break;
 			}
 			default:
@@ -322,7 +322,7 @@ namespace Sample
 	/// <summary>Runs TypeScript's calls of <see cref="IEmpty"/> on what implements it in C#.</summary>
 	file static class IEmptyDispatch
 	{
-		public static void Run( IEmpty target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IEmpty target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{

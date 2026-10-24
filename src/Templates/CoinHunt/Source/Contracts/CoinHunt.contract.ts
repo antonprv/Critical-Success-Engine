@@ -16,17 +16,35 @@ export const IRound = Contract<IRound>( "TemplateProject.IRound" );
 
 RegisterContract( IRound, {
 	Proxy: ( call_, fast_ ) => ( {
-		CoinsLeft: (): number => fast_
-			? fast_.Call( 0, 0 )
-			: call_( 0, [] ) as number,
-		SecondsLeft: (): number => fast_
-			? fast_.Call( 1, 0 )
-			: call_( 1, [] ) as number,
+		CoinsLeft: (): number => {
+			if ( fast_ ) {
+				return fast_.Call( 0, 0 );
+			}
+			call_.Begin( 0 );
+			const r_ = call_.Call();
+			return r_.Number();
+		},
+		SecondsLeft: (): number => {
+			if ( fast_ ) {
+				return fast_.Call( 1, 0 );
+			}
+			call_.Begin( 1 );
+			const r_ = call_.Call();
+			return r_.Number();
+		},
 	} ),
-	Dispatch: ( target_, method_, args_ ) => {
+	Dispatch: ( target_, method_, r_, w_ ) => {
 		switch ( method_ ) {
-			case 0: return target_.CoinsLeft();
-			case 1: return target_.SecondsLeft();
+			case 0: {
+				const value_ = target_.CoinsLeft();
+				w_.Number( value_ );
+				return;
+			}
+			case 1: {
+				const value_ = target_.SecondsLeft();
+				w_.Number( value_ );
+				return;
+			}
 			default: throw new Error( `IRound has no method ${ method_ }` );
 		}
 	},
@@ -49,13 +67,22 @@ export const IStreaks = Contract<IStreaks>( "TemplateProject.IStreaks" );
 
 RegisterContract( IStreaks, {
 	Proxy: ( call_, fast_ ) => ( {
-		Best: (): number => fast_
-			? fast_.Call( 0, 0 )
-			: call_( 0, [] ) as number,
+		Best: (): number => {
+			if ( fast_ ) {
+				return fast_.Call( 0, 0 );
+			}
+			call_.Begin( 0 );
+			const r_ = call_.Call();
+			return r_.Number();
+		},
 	} ),
-	Dispatch: ( target_, method_, args_ ) => {
+	Dispatch: ( target_, method_, r_, w_ ) => {
 		switch ( method_ ) {
-			case 0: return target_.Best();
+			case 0: {
+				const value_ = target_.Best();
+				w_.Number( value_ );
+				return;
+			}
 			default: throw new Error( `IStreaks has no method ${ method_ }` );
 		}
 	},

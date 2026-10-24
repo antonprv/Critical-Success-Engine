@@ -3,12 +3,13 @@
 
 import { Vec3 } from "@cse/core/Engine/Math/Vec3";
 import { Quat } from "@cse/core/Engine/Math/Quat";
-import { Crossings, Decode, Encode } from "@cse/datastream";
+import { Crossings } from "@cse/datastream";
 import { Contract, ContainerBuilder } from "@cse/di";
 import { describe, expect, it } from "vitest";
 import {
-	FindContract, FromCSharp, IScriptBridge, Implements, ImplementsContract,
-	NoEntity, ScriptBridge, Wire,
+	ContractId, FindContract, FromCSharp, IScriptBridge, Implements,
+	ImplementsContract, LinkSlots, NoEntity, ScriptBridge, SlotReader,
+	SlotWriter, type SlotTransport,
 } from "../Source/Index.ts";
 import { IArena, IEmpty, type Hit } from "./Contracts/Arena.contract.ts";
 import { Team, type Place } from "./Contracts/Shared/Geometry.contract.ts";
@@ -61,31 +62,37 @@ class Arena implements IArena {
 
 /** Two bridges back to back: what one calls, the other serves (as C# would). */
 function Pair() {
-	const served = new ScriptBridge( () => new Uint8Array() );
+	const ref: { Served?: ScriptBridge; } = {};
+	const link = LinkSlots( () => ref.Served! );
+	const served = ref.Served = new ScriptBridge( link.Served );
 	const arena = new Arena();
 	const asked: [string, number][] = [];
 	served.Resolver = ( contract, entity ) => {
 		asked.push( [contract.Name, entity] );
 		return contract === IArena ? arena : null;
 	};
-	const caller = new ScriptBridge( ( request ) => served.Serve( request ) );
+	const caller = new ScriptBridge( link.Caller );
 
-	return { caller, arena, asked };
+	return { caller, arena, asked, served, link };
 }
 
 describe(
 	"the bridge: contracts called across, through the generated code",
 	() => {
-		it( "counts each call as it crosses, both ways, with its bytes", () => {
-			const { caller } = Pair();
-			const remote = caller.CSharp( IArena, 7 );
-			const before = { ...Crossings };
+		it(
+			"counts each call as it crosses, both ways (nothing encoded: no "
+				+ "bytes)",
+			() => {
+				const { caller } = Pair();
+				const remote = caller.CSharp( IArena, 7 );
+				const before = { ...Crossings };
 
-			remote.Add( 5 );
-			// the call there, served there (here both sides are TypeScript)
-			expect( Crossings.Count - before.Count ).toBe( 2 );
-			expect( Crossings.Bytes - before.Bytes ).toBeGreaterThan( 20 );
-		} );
+				remote.Add( 5 );
+				// the call there, served there (here both sides are TypeScript)
+				expect( Crossings.Count - before.Count ).toBe( 2 );
+				expect( Crossings.Bytes - before.Bytes ).toBe( 0 );
+			},
+		);
 
 		it(
 			"every kind of value crosses both ways; the entity goes with the "
@@ -168,32 +175,38 @@ describe(
 					+ ".contract.ts)",
 					);
 
-				const served = new ScriptBridge( () => new Uint8Array() );
+				const { served, link } = Pair();
+
 				served.Resolver = ( contract ) => ( contract === IArena
 					? new Arena()
 					: null );
-				const answer = ( name: string, method: number ): unknown => (
-					Decode(
-						served.Serve( Encode( [name, NoEntity, method, []] ) ),
-					)
-				);
+				// a call written straight into the served side's slot
+				const answer = ( name: string, method: number ): unknown => {
+					const areas = link.Served.Areas( 1, 0 );
+					const w = new SlotWriter( areas );
+
+					w.Number( ContractId( name ) );
+					w.Number( NoEntity );
+					w.Number( method );
+					const ok = served.ServeSlot( 0, 0 );
+					const r = new SlotReader( areas );
+
+					return ok === 1
+						? [ true, r.Number() ]
+						: [ false, r.String() ];
+				};
 				expect( answer( "Sample.IArena", 1 ) ).toEqual( [true, 0] );
 				expect( answer( "Sample.IArena", 99 ) )
 					.toEqual( [false, "IArena has no method 99"] );
-				expect( answer( "Game.INothing", 0 ) )
-					.toEqual(
-						[
-							false,
-							"Game.INothing is not a contract both languages "
-								+ "know: "
-						+ "declare it in a .contract file (and import its "
-						+ "generated .contract.ts)",
-						],
-					);
-				const through = new ScriptBridge(
-					( request ) => served.Serve( request ),
-				);
-				served.Resolver = () => null;
+				expect( answer( "Game.INothing", 0 ) ).toEqual( [
+					false,
+					"TypeScript doesn't know the "
+						+ `contract ${ ContractId( "Game.INothing" ) } `
+						+ "(is its .contract.ts imported?)",
+				] );
+				const { caller: through, served: nobody } = Pair();
+
+				nobody.Resolver = () => null;
 				expect( () => through.CSharp( IArena, 9 ).Total() )
 					.toThrow(
 						"C# Sample.IArena: nothing in TypeScript implements "
@@ -208,22 +221,20 @@ describe(
 					);
 				// a bridge the engine hasn't given a resolver answers that
 				// nothing implements it
-				const bare = new ScriptBridge( () => new Uint8Array() );
+				const bare = Pair();
+
+				bare.served.Resolver = new ScriptBridge( null ).Resolver;
+				expect( () => bare.caller.CSharp( IArena ).Total() ).toThrow(
+					"nothing in TypeScript implements Sample.IArena (a "
+						+ "component with @Implements, or a binding in "
+						+ "an installer)",
+				);
+				// without slots C# can't be called
 				expect(
-					Decode(
-						bare.Serve(
-							Encode( ["Sample.IArena", NoEntity, 1, []] ),
-						),
-					),
+					() => new ScriptBridge( null ).CSharp( IArena )
+						.Total(),
 				)
-					.toEqual(
-						[
-							false,
-							"nothing in TypeScript implements Sample.IArena (a "
-								+ "component with @Implements, or a binding in "
-								+ "an installer)",
-						],
-					);
+					.toThrow( "C# Sample.IArena: C# is not connected" );
 				expect( FindContract( "Sample.IArena" ) ).toBe( IArena );
 				expect( FindContract( "Nope" ) ).toBeNull();
 			},
@@ -234,11 +245,25 @@ describe(
 				+ "each depth keeps its own request and answer",
 			() => {
 				let depth = 0;
+				const ab = LinkSlots( () => b, 3 );
+				const ba = LinkSlots( () => a, 3 );
+				// each bridge calls through one link and serves through the
+				// other
+				const both = (
+					out: SlotTransport,
+					into: SlotTransport,
+				): SlotTransport => ( {
+					Depths: 3,
+					Areas: ( way, d ) => ( way === 0
+						? out
+						: into ).Areas( way, d ),
+					Call: ( d ) => out.Call( d ),
+				} );
 				const a: ScriptBridge = new ScriptBridge(
-					( request ) => b.Serve( request ),
+					both( ab.Caller, ba.Served ),
 				);
 				const b: ScriptBridge = new ScriptBridge(
-					( request ) => a.Serve( request ),
+					both( ba.Caller, ab.Served ),
 				);
 				const deeper = ( self: ScriptBridge ) => () => ( {
 					Total: () => ( ++depth < 5
@@ -250,19 +275,15 @@ describe(
 				b.Resolver = deeper( b );
 				expect( a.CSharp( IArena ).Total() ).toBe( 104 );
 				depth = 0;
-				// the reused buffers again
+				// the reused writers and readers again
 				expect( b.CSharp( IArena ).Total() ).toBe( 104 );
+				// deeper than the slots: refused, the error comes back up
+				depth = -10;
+				expect( () => a.CSharp( IArena ).Total() )
+					.toThrow( "calls nested deeper than 3" );
 			},
 		);
 
-		it( "Wire helpers: null stays null, vectors become arrays", () => {
-			expect( Wire.Maybe( null, () => 1 ) ).toBeNull();
-			expect( Wire.Maybe( undefined, () => 1 ) ).toBeNull();
-			expect( Wire.Maybe( 2, ( v ) => v * 2 ) ).toBe( 4 );
-			expect( Wire.Vec3( new Vec3( 1, 2, 3 ) ) ).toEqual( [1, 2, 3] );
-			expect( Wire.Quat( new Quat( 1, 2, 3, 4 ) ) )
-				.toEqual( [1, 2, 3, 4] );
-		} );
 	},
 );
 

@@ -156,102 +156,94 @@ class Writer {
 		return type.Nullable ? `${ text } | null` : text;
 	}
 
-	/** An expression giving the wire form of `value` (null: as it is). */
-	public ToWire( type: TypeRef, value: string, depth = 0 ): string | null {
-		if ( !type.Nullable ) {
-			return this.ToWirePlain( type, value, depth );
+	/**
+	 * Statements writing `value` with the SlotWriter `w` (the fields in
+	 * order, no tags: SlotCodec.ts).
+	 */
+	public Write(
+		type: TypeRef,
+		value: string,
+		w: string,
+		depth = 0,
+	): string[] {
+		if ( type.Nullable ) {
+			return [
+				`if ( ${ w }.Present( ${ value } ) ) {`,
+				...this.Write(
+					{ ...type, Nullable: false } as TypeRef,
+					`${ value }!`,
+					w,
+					depth,
+				).map( ( line ) => `\t${ line }` ),
+				"}",
+			];
 		}
-		const item = `v${ depth }_`;
-		const plain = this.ToWirePlain( type, item, depth + 1 );
-
-		return plain === null ? null : this.Maybe( value, item, plain );
-	}
-
-	/** An expression reading `wire` (an unknown) as the type. */
-	public FromWire( type: TypeRef, wire: string, depth = 0 ): string {
-		const item = `v${ depth }_`;
-		const plain = this.FromWirePlain(
-			type,
-			type.Nullable ? item : wire,
-			depth + 1,
-		);
-
-		if ( plain === null ) {
-			return `${ wire } as ${ this.Type( type ) }`;
-		}
-		return type.Nullable ? this.Maybe( wire, item, plain ) : plain;
-	}
-
-	/** `convert` applied to a value unless it is null (evaluated once). */
-	private Maybe( value: string, item: string, convert: string ): string {
-		this.Import( TypeScriptImports.Scripting, "Wire" );
-		return `Wire.Maybe( ${ value }, ( ${ item } ) => ${ convert } )`;
-	}
-
-	private ToWirePlain( type: TypeRef, value: string, depth: number ): string
-		| null {
 		switch ( type.Kind ) {
 			case "array": {
 				const item = `x${ depth }_`;
-				const element = this.ToWire( type.Element, item, depth + 1 );
 
-				return element === null
-					? null
-					: `${ value }.map( ( ${ item } ) => ${ element } )`;
+				return [
+					`${ w }.Number( ${ value }.length );`,
+					`for ( const ${ item } of ${ value } ) {`,
+					...this.Write( type.Element, item, w, depth + 1 )
+						.map( ( line ) => `\t${ line }` ),
+					"}",
+				];
 			}
 			case "named":
-				return this.Wire( type.Name )
-					? `${ type.Name }Wire.To( ${ value } )`
-					: null;
+				return [
+					this.Wire( type.Name )
+						? `${ type.Name }Wire.Write( ${ w }, ${ value } );`
+						: `${ w }.Number( ${ value } );`,
+				];
 			default:
-				if ( type.Name === "vec3" || type.Name === "quat" ) {
-					this.Import( TypeScriptImports.Scripting, "Wire" );
-					const helper = type.Name === "vec3" ? "Vec3" : "Quat";
-
-					return `Wire.${ helper }( ${ value } )`;
-				}
-				return null;
+				return [
+					`${ w }.${ {
+						bool: "Bool", int: "Number", float: "Number",
+						double: "Number", string: "String", bytes: "Blob",
+						vec3: "Vec3", quat: "Quat",
+					}[type.Name] }( ${ value } );`,
+				];
 		}
 	}
 
-	/** null: the wire value is the value (a cast does). */
-	private FromWirePlain( type: TypeRef, wire: string, depth: number ): string
-		| null {
-		switch ( type.Kind ) {
-			case "array": {
-				const item = `x${ depth }_`;
+	/** An expression reading the type with the SlotReader `r`. */
+	public Read( type: TypeRef, r: string, depth = 0 ): string {
+		const plain = this.ReadPlain( type, r, depth );
 
-				if ( this.FromWirePlain(
-					type.Element,
-					item,
-					depth + 1,
-				) === null ) {
-					return null;
-				}
-				return `( ${ wire } as unknown[] ).map( ( ${ item } ) => ${
-					this.FromWire( type.Element, item, depth + 1 ) } )`;
-			}
+		return type.Nullable ? `( ${ r }.Bool() ? ${ plain } : null )` : plain;
+	}
+
+	private ReadPlain( type: TypeRef, r: string, depth: number ): string {
+		switch ( type.Kind ) {
+			case "array":
+				return `${ r }.Array( () => ${
+					this.Read( type.Element, r, depth + 1 ) } )`;
 			case "named":
 				return this.Wire( type.Name )
-					? `${ type.Name }Wire.From( ${ wire } )`
-					: null;
+					? `${ type.Name }Wire.Read( ${ r } )`
+					: `${ r }.Number() as ${
+						this.Type( { ...type, Nullable: false } ) }`;
 			default:
 				if ( type.Name === "vec3" || type.Name === "quat" ) {
 					const name = type.Name === "vec3" ? "Vec3" : "Quat";
+					const count = name === "Vec3" ? 3 : 4;
+
 					this.Import(
 						name === "Vec3"
 							? TypeScriptImports.Vec3
 							: TypeScriptImports.Quat,
 						name,
 					);
-					const tuple = name === "Vec3"
-						? "number, number, number"
-						: "number, number, number, number";
-
-					return `new ${ name }( ...( ${ wire } as [ ${ tuple } ] ) `
-						+ ")";
+					return `new ${ name }( ${ Array.from(
+						{ length: count },
+						() => `${ r }.Number()`,
+					).join( ", " ) } )`;
 				}
-				return null;
+				return `${ r }.${ {
+					bool: "Bool", int: "Number", float: "Number",
+					double: "Number", string: "String", bytes: "Blob",
+				}[type.Name] }()`;
 		}
 	}
 }
@@ -262,27 +254,28 @@ function Params( items: string[] ): string {
 }
 
 function Struct( writer: Writer, name: string, fields: Field[] ): string[] {
-	const to = fields.map(
-		( field ) => writer.ToWire( field.Type, `value.${ field.Name }` )
-			?? `value.${ field.Name }`,
-	);
-	const from = fields.map(
-		( field, i ) => (
-			`\t\t\t${ field.Name }: ${
-				writer.FromWire( field.Type, `wire[${ i }]` ) },`
-		),
-	);
+	writer.Import( TypeScriptImports.Scripting, "SlotReader", true );
+	writer.Import( TypeScriptImports.Scripting, "SlotWriter", true );
 
 	return [
 		`/** How a ${ name } crosses to C#: its fields in order. */`,
 		`export const ${ name }Wire = {`,
-		`\tTo: ( value: ${ name } ): unknown[] => [ ${ to.join( ", " ) } ],`,
-		`\tFrom: ( value: unknown ): ${ name } => {`,
-		"\t\tconst wire = value as unknown[];",
-		"\t\treturn {",
-		...from,
-		"\t\t};",
+		`\tWrite: ( w: SlotWriter, value: ${ name } ): void => {`,
+		...fields.flatMap(
+			( field ) => writer.Write(
+				field.Type,
+				`value.${ field.Name }`,
+				"w",
+			),
+		).map( ( line ) => `\t\t${ line }` ),
 		"\t},",
+		`\tRead: ( r: SlotReader ): ${ name } => ( {`,
+		...fields.map(
+			( field ) => (
+				`\t\t${ field.Name }: ${ writer.Read( field.Type, "r" ) },`
+			),
+		),
+		"\t} ),",
 		"};",
 	];
 }
@@ -398,57 +391,64 @@ export function GenerateTypeScript(
 					"",
 					`RegisterContract( ${ name }, {`,
 					"\tProxy: ( call_, fast_ ) => ( {",
-					...methods.map( ( method, index ) => {
-						const args = method.Params.map(
-							( p ) => writer.ToWire( p.Type, p.Name ) ?? p.Name,
-						);
-						const list = args.length > 0
-							? ` ${ args.join( ", " ) } `
-							: "";
-						const call = `call_( ${ index }, [${ list }] )`;
+					...methods.flatMap( ( method, index ) => {
 						const fast = IsFast( method )
 							? FastCall( method, index )
 							: null;
+						const args = method.Params.flatMap(
+							( p ) => writer.Write( p.Type, p.Name, "w_" ),
+						);
 
-						const head =
-							`\t\t${ method.Name }: ${ signature( method ) } =>`;
-
-						if ( !method.Returns ) {
-							const first = fast
-								? `\n\t\t\tif ( fast_ ) {\n\t\t\t\t${ fast };`
-									+ "\n\t\t\t\treturn;\n\t\t\t}"
-								: "";
-
-							return `${ head } {${ first }\n\t\t\t${ call };`
-								+ "\n\t\t},";
-						}
-						const read = writer.FromWire( method.Returns, call );
-
-						return fast
-							? `${ head } fast_\n\t\t\t? ${ fast }`
-								+ `\n\t\t\t: ${ read },`
-							: `${ head } ${ read },`;
+						return [
+							`\t\t${ method.Name }: ${ signature( method ) } => `
+								+ "{",
+							...( fast
+								? [
+									"\t\t\tif ( fast_ ) {",
+									method.Returns
+										? `\t\t\t\treturn ${ fast };`
+										: `\t\t\t\t${ fast };\n\t\t\t\treturn;`,
+									"\t\t\t}",
+								]
+								: [] ),
+							args.length > 0
+								? `\t\t\tconst w_ = call_.Begin( ${ index } );`
+								: `\t\t\tcall_.Begin( ${ index } );`,
+							...args.map( ( line ) => `\t\t\t${ line }` ),
+							...( method.Returns
+								? [
+									"\t\t\tconst r_ = call_.Call();",
+									`\t\t\treturn ${
+										writer.Read( method.Returns, "r_" ) };`,
+								]
+								: [ "\t\t\tcall_.Call();" ] ),
+							"\t\t},",
+						];
 					} ),
 					"\t} ),",
-					"\tDispatch: ( target_, method_, args_ ) => {",
+					"\tDispatch: ( target_, method_, r_, w_ ) => {",
 					"\t\tswitch ( method_ ) {",
-					...methods.map( ( method, index ) => {
+					...methods.flatMap( ( method, index ) => {
 						const args = method.Params.map(
-							( p, i ) => writer.FromWire(
-								p.Type,
-								`args_[${ i }]`,
-							),
+							( p ) => writer.Read( p.Type, "r_" ),
 						);
 						const call =
 							`target_.${ method.Name }${ Params( args ) }`;
 
-						const result = method.Returns
-							? writer.ToWire( method.Returns, call ) ?? call
-							: "";
-
 						return method.Returns
-							? `\t\t\tcase ${ index }: return ${ result };`
-							: `\t\t\tcase ${ index }: ${ call }; return null;`;
+							? [
+								`\t\t\tcase ${ index }: {`,
+								`\t\t\t\tconst value_ = ${ call };`,
+								...writer.Write(
+									method.Returns,
+									"value_",
+									"w_",
+								)
+									.map( ( line ) => `\t\t\t\t${ line }` ),
+								"\t\t\t\treturn;",
+								"\t\t\t}",
+							]
+							: [ `\t\t\tcase ${ index }: ${ call }; return;` ];
 					} ),
 					`\t\t\tdefault: throw new Error( \`${ name } has no method `
 						+ "${ method_ }` );",

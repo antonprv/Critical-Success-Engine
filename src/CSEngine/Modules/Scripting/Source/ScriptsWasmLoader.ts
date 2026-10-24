@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FastTransport } from "./Bridge.ts";
+import type { FastTransport, SharedAreas, SlotTransport } from "./Bridge.ts";
 import { TransformStride } from "./ScriptProtocol.ts";
 import type { FastHooks, ScriptBackend } from "./ScriptRuntime.ts";
 
@@ -13,12 +13,11 @@ export const ScriptsWasmUrl = "/scripts-wasm/_framework/dotnet.js";
 
 /** What C# offers for the shared slots (CSharp/Bridge/SharedSlots.cs). */
 export interface SlotExports {
-	SlotsAddress(): number;
-	SlotSize(): number;
 	SlotDepths(): number;
-	CallSlot( depth: number, length: number ): number;
-	TakeOverflow(): Uint8Array;
-	Call( request: Uint8Array ): Uint8Array;
+	AreaAddress( way: number, depth: number, kind: number ): number;
+	AreaLength( way: number, depth: number, kind: number ): number;
+	GrowArea( way: number, depth: number, kind: number, count: number ): void;
+	CallSlot( depth: number ): number;
 }
 
 /** What C# offers for hook runs without MessagePack (ScriptExports). */
@@ -82,67 +81,77 @@ interface ScriptExports extends SlotExports, FastExports, HookExports {
 	Run( commands: Uint8Array ): Uint8Array;
 }
 
+const AreaKinds = { Numbers: 0, Chars: 1, Bytes: 2 } as const;
+
 /**
- * Calls between TypeScript and C# through memory they share: a slot of the
- * WebAssembly heap per depth of nesting each way (C# keeps it pinned), so a
- * call copies its message into the heap and passes only its length - no array
- * is made on either side. A message larger than a slot, or a call nested
- * deeper than the slots, takes the byte array way. `heap` is the WebAssembly
- * memory as bytes (asked anew each time: the memory may have grown).
+ * Calls between TypeScript and C# through memory they share: per depth of
+ * nesting each way, a slot of three typed areas C# keeps pinned (numbers,
+ * string units, bytes), viewed here as a Float64Array, a Uint16Array and a
+ * Uint8Array of the WebAssembly heap - anew when the memory grew or a call
+ * says the slot moved (its version). Nothing is copied or encoded.
  */
-export function SlotCalls(
+export function SharedSlotTransport(
 	heap: () => Uint8Array,
 	exports: SlotExports,
-	serve: ( request: Uint8Array ) => Uint8Array,
-) {
-	const base = exports.SlotsAddress();
-	const size = exports.SlotSize();
+): SlotTransport {
 	const depths = exports.SlotDepths();
-	let incoming = 0;
-	let overflow: Uint8Array | null = null;
+	const slots = [ 0, 1 ].map( ( way ) => Array.from(
+		{ length: depths },
+		( _, depth ) => SharedSlot( heap, exports, way, depth ),
+	) );
 
 	return {
-		/**
-		 * TypeScript calling C#: the answer, read in place (read it at once).
-		 */
-		Call( request: Uint8Array ): Uint8Array {
-			if ( request.length > size || incoming >= depths ) {
-				return exports.Call( request );
-			}
-			const at = base + incoming * size;
-			const depth = incoming++;
+		Depths: depths,
+		Areas: ( way, depth ) => slots[way]![depth]!.Current(),
+		Call: ( depth ) => exports.CallSlot( depth ),
+	};
+}
 
-			try {
-				heap().set( request, at );
-				const length = exports.CallSlot( depth, request.length );
+function SharedSlot(
+	heap: () => Uint8Array,
+	exports: SlotExports,
+	way: number,
+	depth: number,
+): { Current(): SharedAreas; } {
+	let buffer: ArrayBufferLike | null = null;
+	let version = 0;
+	const view = (): void => {
+		buffer = heap().buffer;
+		const area = <T>(
+			kind: number,
+			make: ( b: ArrayBufferLike, at: number, n: number ) => T,
+		): T => make(
+			buffer!,
+			exports.AreaAddress( way, depth, kind ),
+			exports.AreaLength( way, depth, kind ),
+		);
 
-				return length < 0
-					? exports.TakeOverflow()
-					: heap().subarray( at, at + length );
-			} finally {
-				incoming--;
+		areas.Numbers = area( 0, ( b, at, n ) => new Float64Array( b, at, n ) );
+		areas.Chars = area( 1, ( b, at, n ) => new Uint16Array( b, at, n ) );
+		areas.Bytes = area( 2, ( b, at, n ) => new Uint8Array( b, at, n ) );
+	};
+	const areas: SharedAreas = {
+		Numbers: new Float64Array( 0 ),
+		Chars: new Uint16Array( 0 ),
+		Bytes: new Uint8Array( 0 ),
+		Grow( kind, count ) {
+			exports.GrowArea( way, depth, AreaKinds[kind], count );
+			view();
+		},
+		Sync( current ) {
+			if ( current !== version ) {
+				version = current;
+				view();
 			}
 		},
-		/**
-		 * C# calling TypeScript ([JSImport] "CallSlot"): the answer's length.
-		 */
-		CallSlot( depth: number, length: number ): number {
-			const at = base + ( depths + depth ) * size;
-			// read whole by serve before anything else runs
-			const answer = serve( heap().subarray( at, at + length ) );
+	};
 
-			if ( answer.length > size ) {
-				overflow = answer.slice();
-				return -1;
+	return {
+		Current(): SharedAreas {
+			if ( heap().buffer !== buffer ) {
+				view();
 			}
-			heap().set( answer, at );
-			return answer.length;
-		},
-		/** The answer that didn't fit its slot ([JSImport] "TakeOverflow"). */
-		TakeOverflow(): Uint8Array {
-			const taken = overflow!;
-			overflow = null;
-			return taken;
+			return areas;
 		},
 	};
 }
@@ -276,23 +285,24 @@ export async function LoadScriptsWasm(
 		? dotnet
 		: dotnet.withResourceLoader( WasmResourceLoader );
 	const runtime = await builder.create();
-	// C# calling TypeScript (ScriptExports' [JSImport] of "cse-bridge")
-	let serve: ( request: Uint8Array ) => Uint8Array = () => {
-		throw new Error( "C# called TypeScript before the bridge was ready" );
+	// C#'s calls of contracts implemented in TypeScript
+	let serveSlot: SlotServer = {
+		ServeSlot: () => {
+			throw new Error(
+				"C# called TypeScript before the bridge was ready",
+			);
+		},
 	};
-	let slots: ReturnType<typeof SlotCalls> | null = null;
 	// C#'s fast calls of contracts implemented in TypeScript
 	let serveFast: FastServer = {
 		ServeFast: () => 0,
 		TakeError: () => "C# called TypeScript before the bridge was ready",
 	};
 	runtime.setModuleImports( "cse-bridge", {
-		Call: ( request: Uint8Array ) => serve( request ),
-		CallSlot: ( depth: number, length: number ) => slots!.CallSlot(
+		CallSlot: ( depth: number, version: number ) => serveSlot.ServeSlot(
 			depth,
-			length,
+			version,
 		),
-		TakeOverflow: () => slots!.TakeOverflow(),
 		CallFast: ( depth: number ) => serveFast.ServeFast( depth ),
 		TakeError: () => serveFast.TakeError(),
 	} );
@@ -300,18 +310,13 @@ export async function LoadScriptsWasm(
 		"CSEngine.Scripting",
 	) ).CSEngine.Browser.ScriptExports;
 	const names = exports.Start( runtime.getConfig().mainAssemblyName );
-	slots = SlotCalls(
-		() => runtime.localHeapViewU8(),
-		exports,
-		( request ) => serve( request ),
-	);
 
 	return {
 		Names: names === "" ? [] : names.split( "," ),
 		Run: ( commands ) => exports.Run( commands ),
-		Call: ( request ) => slots!.Call( request ),
-		Serve: ( handler ) => {
-			serve = handler;
+		Slots: SharedSlotTransport( () => runtime.localHeapViewU8(), exports ),
+		ServeSlots: ( server ) => {
+			serveSlot = server;
 		},
 		Fast: FastCalls( () => runtime.localHeapViewU8(), exports ),
 		Hooks: FastHookRuns( () => runtime.localHeapViewU8(), exports ),
@@ -319,6 +324,11 @@ export async function LoadScriptsWasm(
 			serveFast = server;
 		},
 	};
+}
+
+/** What answers C#'s calls (the bridge: ScriptBridge.ServeSlot). */
+export interface SlotServer {
+	ServeSlot( depth: number, version: number ): number;
 }
 
 /** What answers C#'s fast calls (the bridge: ScriptBridge.ServeFast). */

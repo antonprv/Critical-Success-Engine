@@ -2,7 +2,7 @@
 // Do not edit: it is rewritten whenever the .contract file changes.
 
 import { Vec3 } from "@cse/core/Engine/Math/Vec3";
-import { RegisterContract, Wire } from "@cse/scripting";
+import { RegisterContract, type SlotReader, type SlotWriter } from "@cse/scripting";
 import { Contract } from "@cse/di";
 
 /** What travels with a call: a struct, a vector, a string. */
@@ -14,15 +14,16 @@ export interface Probe {
 
 /** How a Probe crosses to C#: its fields in order. */
 export const ProbeWire = {
-	To: ( value: Probe ): unknown[] => [ value.Id, Wire.Vec3( value.At ), value.Name ],
-	From: ( value: unknown ): Probe => {
-		const wire = value as unknown[];
-		return {
-			Id: wire[0] as number,
-			At: new Vec3( ...( wire[1] as [ number, number, number ] ) ),
-			Name: wire[2] as string,
-		};
+	Write: ( w: SlotWriter, value: Probe ): void => {
+		w.Number( value.Id );
+		w.Vec3( value.At );
+		w.String( value.Name );
 	},
+	Read: ( r: SlotReader ): Probe => ( {
+		Id: r.Number(),
+		At: new Vec3( r.Number(), r.Number(), r.Number() ),
+		Name: r.String(),
+	} ),
 };
 
 /** Implemented in C# (InteropTarget); TypeScript calls it. */
@@ -35,15 +36,34 @@ export const ICounter = Contract<ICounter>( "PerfSuite.ICounter" );
 
 RegisterContract( ICounter, {
 	Proxy: ( call_, fast_ ) => ( {
-		Add: ( amount: number ): number => fast_
-			? fast_.Call( 0, 1, amount )
-			: call_( 0, [ amount ] ) as number,
-		Echo: ( probe: Probe ): Probe => ProbeWire.From( call_( 1, [ ProbeWire.To( probe ) ] ) ),
+		Add: ( amount: number ): number => {
+			if ( fast_ ) {
+				return fast_.Call( 0, 1, amount );
+			}
+			const w_ = call_.Begin( 0 );
+			w_.Number( amount );
+			const r_ = call_.Call();
+			return r_.Number();
+		},
+		Echo: ( probe: Probe ): Probe => {
+			const w_ = call_.Begin( 1 );
+			ProbeWire.Write( w_, probe );
+			const r_ = call_.Call();
+			return ProbeWire.Read( r_ );
+		},
 	} ),
-	Dispatch: ( target_, method_, args_ ) => {
+	Dispatch: ( target_, method_, r_, w_ ) => {
 		switch ( method_ ) {
-			case 0: return target_.Add( args_[0] as number );
-			case 1: return ProbeWire.To( target_.Echo( ProbeWire.From( args_[0] ) ) );
+			case 0: {
+				const value_ = target_.Add( r_.Number() );
+				w_.Number( value_ );
+				return;
+			}
+			case 1: {
+				const value_ = target_.Echo( ProbeWire.Read( r_ ) );
+				ProbeWire.Write( w_, value_ );
+				return;
+			}
 			default: throw new Error( `ICounter has no method ${ method_ }` );
 		}
 	},
@@ -64,13 +84,22 @@ export const IClock = Contract<IClock>( "PerfSuite.IClock" );
 
 RegisterContract( IClock, {
 	Proxy: ( call_, fast_ ) => ( {
-		Now: (): number => fast_
-			? fast_.Call( 0, 0 )
-			: call_( 0, [] ) as number,
+		Now: (): number => {
+			if ( fast_ ) {
+				return fast_.Call( 0, 0 );
+			}
+			call_.Begin( 0 );
+			const r_ = call_.Call();
+			return r_.Number();
+		},
 	} ),
-	Dispatch: ( target_, method_, args_ ) => {
+	Dispatch: ( target_, method_, r_, w_ ) => {
 		switch ( method_ ) {
-			case 0: return target_.Now();
+			case 0: {
+				const value_ = target_.Now();
+				w_.Number( value_ );
+				return;
+			}
 			default: throw new Error( `IClock has no method ${ method_ }` );
 		}
 	},

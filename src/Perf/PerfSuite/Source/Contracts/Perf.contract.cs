@@ -7,7 +7,6 @@
 #pragma warning disable CA2255 // a module initializer registers the contracts
 
 using CSEngine.Bridge;
-using CSEngine.Messaging;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -24,21 +23,19 @@ namespace PerfSuite
 		public string Name { get; set; } = "";
 
 		/// <summary>Writes it as it crosses to TypeScript: its fields in order.</summary>
-		public static void WriteWire( MessagePackWriter writer, Probe value )
+		public static void WriteWire( SlotWriter writer, Probe value )
 		{
-			writer.WriteArrayHeader( 3 );
-			writer.WriteInteger( value.Id );
-			Wire.WriteVector3( writer, value.At );
-			writer.WriteString( value.Name );
+			writer.Number( value.Id );
+			writer.Vector3( value.At );
+			writer.String( value.Name );
 		}
 
-		public static Probe ReadWire( ref MessagePackReader reader )
+		public static Probe ReadWire( ref SlotReader reader )
 		{
-			reader.ReadArrayHeader();
 			Probe value = new();
-			value.Id = checked( (int)reader.ReadInteger() );
-			value.At = Wire.ReadVector3( ref reader );
-			value.Name = reader.ReadString();
+			value.Id = reader.Int();
+			value.At = reader.Vector3();
+			value.Name = reader.String();
 			return value;
 		}
 	}
@@ -75,17 +72,17 @@ namespace PerfSuite
 				fast_[ 0 ] = amount;
 				return (int)_target.CallFast();
 			}
-			MessagePackWriter args_ = _target.Begin( 0, 1 );
-			args_.WriteInteger( amount );
-			MessagePackReader result_ = new( _target.Call() );
-			return checked( (int)result_.ReadInteger() );
+			SlotWriter args_ = _target.Begin( 0 );
+			args_.Number( amount );
+			SlotReader result_ = _target.Call();
+			return result_.Int();
 		}
 
 		public Probe Echo( Probe probe )
 		{
-			MessagePackWriter args_ = _target.Begin( 1, 1 );
+			SlotWriter args_ = _target.Begin( 1 );
 			Probe.WriteWire( args_, probe );
-			MessagePackReader result_ = new( _target.Call() );
+			SlotReader result_ = _target.Call();
 			return Probe.ReadWire( ref result_ );
 		}
 	}
@@ -93,14 +90,14 @@ namespace PerfSuite
 	/// <summary>Runs TypeScript's calls of <see cref="ICounter"/> on what implements it in C#.</summary>
 	file static class ICounterDispatch
 	{
-		public static void Run( ICounter target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( ICounter target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
-				int value_ = target_.Add( checked( (int)args_.ReadInteger() ) );
-				result_.WriteInteger( value_ );
+				int value_ = target_.Add( args_.Int() );
+				result_.Number( value_ );
 				break;
 			}
 			case 1:
@@ -149,23 +146,23 @@ namespace PerfSuite
 				_target.BeginFast( 0, 0 );
 				return _target.CallFast();
 			}
-			_target.Begin( 0, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return result_.ReadDouble();
+			_target.Begin( 0 );
+			SlotReader result_ = _target.Call();
+			return result_.Number();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="IClock"/> on what implements it in C#.</summary>
 	file static class IClockDispatch
 	{
-		public static void Run( IClock target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IClock target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
 				double value_ = target_.Now();
-				result_.WriteDouble( value_ );
+				result_.Number( value_ );
 				break;
 			}
 			default:

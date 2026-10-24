@@ -2,10 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Decode, Encode } from "@cse/datastream";
+import { Encode } from "@cse/datastream";
 import { Inject, Installer, type ContainerBuilder } from "@cse/di";
 import {
-	FromCSharp, Implements, NoEntity, type ScriptBackend,
+	ContractId, FromCSharp, Implements, LinkSlots, NoEntity, ScriptBridge,
+	SlotReader, SlotWriter, type ScriptBackend, type SlotTransport,
 } from "@cse/scripting";
 import { Harness } from "./Harness";
 import {
@@ -26,16 +27,41 @@ import type {
 } from "../../Modules/Scripting/Tests/Contracts/Shared/Geometry.contract.ts";
 
 /**
- * The .NET side played by the test: answers calls, keeps the handler of C#'s.
+ * The .NET side played by the test: a bridge of its own, the slots linked
+ * both ways (as the runtimes share them); it answers calls and records them.
  */
 class FakeHost implements ScriptBackend {
 	public readonly Names = [];
 
 	public readonly Calls: unknown[] = [];
 
-	public Answer: unknown = 7;
+	public Answer = 7;
 
-	public ServeCSharp: ( ( request: Uint8Array ) => Uint8Array ) | null = null;
+	/** The engine's bridge (it serves "C#"'s calls). */
+	public Engine: ScriptBridge | null = null;
+
+	private readonly _toCSharp = LinkSlots( () => this.CSharp );
+
+	private readonly _fromCSharp = LinkSlots( () => this.Engine! );
+
+	/** "C#": calls the engine's TypeScript, answers its calls. */
+	public readonly CSharp = new ScriptBridge(
+		Both( this._fromCSharp.Caller, this._toCSharp.Served ),
+	);
+
+	public readonly Slots = Both(
+		this._toCSharp.Caller,
+		this._fromCSharp.Served,
+	);
+
+	public constructor() {
+		this.CSharp.Resolver = ( contract, entity ) => ( {
+			Total: () => {
+				this.Calls.push( [ contract.Name, entity, "Total" ] );
+				return this.Answer;
+			},
+		} );
+	}
 
 	public Run(): Uint8Array {
 		return Encode(
@@ -51,27 +77,36 @@ class FakeHost implements ScriptBackend {
 		);
 	}
 
-	public Call( request: Uint8Array ): Uint8Array {
-		this.Calls.push( Decode( request ) );
-		return Encode( [true, this.Answer] );
+	public ServeSlots( server: ScriptBridge ): void {
+		this.Engine = server;
 	}
 
-	public Serve( handler: ( request: Uint8Array ) => Uint8Array ): void {
-		this.ServeCSharp = handler;
+	/** C# calling a method of IArena on the TypeScript side. */
+	public Ask( entity: number ): IArena {
+		return this.CSharp.CSharp( IArena, entity );
 	}
 
-	/** C# calling a contract method on the TypeScript side. */
-	public Ask(
-		entity: number,
-		method: number,
-		args: unknown[] = [],
-	): unknown {
-		return Decode(
-			this.ServeCSharp!(
-				Encode( ["Sample.IArena", entity, method, args] ),
-			),
-		);
+	/** A call of a method a contract hasn't, written straight into a slot. */
+	public Raw( contract: string, entity: number, method: number ): string {
+		const areas = this._fromCSharp.Caller.Areas( 0, 0 );
+		const w = new SlotWriter( areas );
+
+		w.Number( ContractId( contract ) );
+		w.Number( entity );
+		w.Number( method );
+		const ok = this._fromCSharp.Caller.Call( 0 );
+
+		return `${ ok } ${ new SlotReader( areas ).String() }`;
 	}
+}
+
+/** A transport calling through one link and serving through another. */
+function Both( out: SlotTransport, into: SlotTransport ): SlotTransport {
+	return {
+		Depths: out.Depths,
+		Areas: ( way, depth ) => ( way === 0 ? out : into ).Areas( way, depth ),
+		Call: ( depth ) => out.Call( depth ),
+	};
 }
 
 /** A TypeScript component that uses the C# implementation on its entity. */
@@ -165,8 +200,8 @@ describe( "DI across languages", () => {
 			expect( board.GetComponent( Scoreboard )!.Arena.Total() ).toBe( 7 );
 			expect( board.GetComponent( Referee )!.Arena.Total() ).toBe( 7 );
 			expect( host.Calls ).toEqual( [
-				["Sample.IArena", board.Id, 1, []],
-				["Sample.IArena", NoEntity, 1, []],
+				["Sample.IArena", board.Id, "Total"],
+				["Sample.IArena", NoEntity, "Total"],
 			] );
 		},
 	);
@@ -179,26 +214,19 @@ describe( "DI across languages", () => {
 			const harness = await Boot( host );
 			const pit = harness.runtime.Context.World.FindByName( "Pit" )!;
 
-			expect( host.Ask( pit.Id, 0, [5] ) ).toEqual( [true, null] );
-			expect( host.Ask( pit.Id, 1 ) ).toEqual( [true, 5] );
+			host.Ask( pit.Id ).Add( 5 );
+			expect( host.Ask( pit.Id ).Total() ).toBe( 5 );
 			expect( pit.GetComponent( Pit )!.Points ).toBe( 5 );
 			// no TypeScript implementation on the board: the container, which
 			// binds IArena to C# itself
-			expect(
-				host.Ask(
-					harness.runtime.Context.World.FindByName( "Board" )!.Id,
-					1,
-				),
-			).toEqual( [true, 7] );
-			expect( host.Ask( NoEntity, 1 ) ).toEqual( [true, 7] );
-			expect( host.Ask( pit.Id, 5, ["no"] ) ).toEqual( [false, "no"] );
-			expect(
-				Decode(
-					host.ServeCSharp!(
-						Encode( ["Sample.IEmpty", 12345, 0, []] ),
-					),
-				),
-			).toEqual( [false, "IEmpty has no method 0"] );
+			expect( host.Ask(
+				harness.runtime.Context.World.FindByName( "Board" )!.Id,
+			).Total() ).toBe( 7 );
+			expect( host.Ask( NoEntity ).Total() ).toBe( 7 );
+			expect( () => host.Ask( pit.Id ).Fail( "no" ) )
+				.toThrow( "C# Sample.IArena: no" );
+			expect( host.Raw( "Sample.IEmpty", 12345, 0 ) )
+				.toBe( "0 IEmpty has no method 0" );
 		},
 	);
 

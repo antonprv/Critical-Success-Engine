@@ -7,7 +7,6 @@
 #pragma warning disable CA2255 // a module initializer registers the contracts
 
 using CSEngine.Bridge;
-using CSEngine.Messaging;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -48,9 +47,9 @@ namespace TemplateProject
 				_target.BeginFast( 0, 0 );
 				return (int)_target.CallFast();
 			}
-			_target.Begin( 0, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return checked( (int)result_.ReadInteger() );
+			_target.Begin( 0 );
+			SlotReader result_ = _target.Call();
+			return result_.Int();
 		}
 
 		public double SecondsLeft()
@@ -60,29 +59,29 @@ namespace TemplateProject
 				_target.BeginFast( 1, 0 );
 				return _target.CallFast();
 			}
-			_target.Begin( 1, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return result_.ReadDouble();
+			_target.Begin( 1 );
+			SlotReader result_ = _target.Call();
+			return result_.Number();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="IRound"/> on what implements it in C#.</summary>
 	file static class IRoundDispatch
 	{
-		public static void Run( IRound target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IRound target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
 				int value_ = target_.CoinsLeft();
-				result_.WriteInteger( value_ );
+				result_.Number( value_ );
 				break;
 			}
 			case 1:
 			{
 				double value_ = target_.SecondsLeft();
-				result_.WriteDouble( value_ );
+				result_.Number( value_ );
 				break;
 			}
 			default:
@@ -128,23 +127,23 @@ namespace TemplateProject
 				_target.BeginFast( 0, 0 );
 				return (int)_target.CallFast();
 			}
-			_target.Begin( 0, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return checked( (int)result_.ReadInteger() );
+			_target.Begin( 0 );
+			SlotReader result_ = _target.Call();
+			return result_.Int();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="IStreaks"/> on what implements it in C#.</summary>
 	file static class IStreaksDispatch
 	{
-		public static void Run( IStreaks target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IStreaks target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
 				int value_ = target_.Best();
-				result_.WriteInteger( value_ );
+				result_.Number( value_ );
 				break;
 			}
 			default:

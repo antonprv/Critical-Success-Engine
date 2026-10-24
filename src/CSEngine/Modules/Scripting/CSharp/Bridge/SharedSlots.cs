@@ -6,16 +6,14 @@ using System;
 namespace CSEngine.Bridge
 {
 	/// <summary>
-	/// Memory the bridge shares with TypeScript: pinned (it never moves), so TypeScript writes a request straight into
-	/// it and the call carries only its length - no array is copied or made on either side. One slot per depth of
-	/// nesting each way: TypeScript's calls into C# use the incoming slots, C#'s calls into TypeScript the outgoing ones.
-	/// A message larger than a slot takes the byte array way instead.
+	/// Memory the bridge shares with TypeScript: pinned (it never moves), so TypeScript writes a call straight into it
+	/// and reads the answer in place - nothing is encoded, copied or made on either side. One slot per depth of nesting
+	/// each way (TypeScript's calls into C# use the incoming slots, C#'s calls into TypeScript the outgoing ones); a slot
+	/// is three typed areas (<see cref="SlotAreas"/>: numbers, string units, bytes) that grow when a call needs more.
 	/// </summary>
 	public sealed class SharedSlots
 	{
-		public const int SlotSize = 64 * 1024;
-
-		/// <summary>Slots each way: calls nested deeper than this take the byte array way.</summary>
+		/// <summary>Slots each way: calls nested deeper than this fail.</summary>
 		public const int Depths = 8;
 
 		/// <summary>
@@ -26,25 +24,24 @@ namespace CSEngine.Bridge
 
 		public const int FastArguments = FastLength - 4;
 
-		private readonly byte[] _memory = GC.AllocateArray<byte>( SlotSize * Depths * 2, pinned: true );
+		private readonly SlotAreas[] _incoming = Areas();
+		private readonly SlotAreas[] _outgoing = Areas();
+
+		private static SlotAreas[] Areas()
+		{
+			SlotAreas[] areas = new SlotAreas[ Depths ];
+			for ( int i = 0; i < Depths; i++ )
+			{
+				areas[ i ] = new SlotAreas( 256, 1024, 1024, pinned: true );
+			}
+			return areas;
+		}
 
 		/// <summary>
 		/// The fast calls' numbers (a contract's methods that take and give only numbers and booleans): no MessagePack at
-		/// all, both sides read and write doubles in place. Same depths, same two ways as the byte slots.
+		/// all, both sides read and write doubles in place. Same depths, same two ways as the slots.
 		/// </summary>
 		private readonly double[] _fast = GC.AllocateArray<double>( FastLength * Depths * 2, pinned: true );
-
-		/// <summary>Where the slots start in the runtime's memory (TypeScript sees it in the WebAssembly heap).</summary>
-		public unsafe nint Address
-		{
-			get
-			{
-				fixed ( byte* start = _memory )
-				{
-					return (nint)start;
-				}
-			}
-		}
 
 		/// <summary>Doubles a pose takes in <see cref="Poses"/>: entity, position (3), rotation (4).</summary>
 		public const int PoseStride = 8;
@@ -100,9 +97,72 @@ namespace CSEngine.Bridge
 		public Span<double> FastOutgoing( int depth ) => _fast.AsSpan( ( Depths + depth ) * FastLength, FastLength );
 
 		/// <summary>The slot of a call from TypeScript at this depth (request in, answer out).</summary>
-		public Span<byte> Incoming( int depth ) => _memory.AsSpan( depth * SlotSize, SlotSize );
+		public SlotAreas Incoming( int depth ) => _incoming[ depth ];
 
 		/// <summary>The slot of a call to TypeScript at this depth (request out, answer in).</summary>
-		public Span<byte> Outgoing( int depth ) => _memory.AsSpan( ( Depths + depth ) * SlotSize, SlotSize );
+		public SlotAreas Outgoing( int depth ) => _outgoing[ depth ];
+
+		/// <summary>A slot's areas (way 0: incoming, 1: outgoing), as TypeScript asks for them.</summary>
+		public SlotAreas Slot( int way, int depth ) => way == 0 ? _incoming[ depth ] : _outgoing[ depth ];
+
+		/// <summary>Where an area of a slot is in the runtime's memory (kind 0: numbers, 1: string units, 2: bytes).</summary>
+		public unsafe nint AreaAddress( int way, int depth, int kind )
+		{
+			SlotAreas areas = Slot( way, depth );
+			switch ( kind )
+			{
+			case 0:
+				fixed ( double* start = areas.Numbers )
+				{
+					return (nint)start;
+				}
+			case 1:
+				fixed ( char* start = areas.Chars )
+				{
+					return (nint)start;
+				}
+			default:
+				fixed ( byte* start = areas.Bytes )
+				{
+					return (nint)start;
+				}
+			}
+		}
+
+		/// <summary>How many items an area of a slot holds.</summary>
+		public int AreaLength( int way, int depth, int kind )
+		{
+			SlotAreas areas = Slot( way, depth );
+			return kind == 0 ? areas.Numbers.Length : kind == 1 ? areas.Chars.Length : areas.Bytes.Length;
+		}
+
+		/// <summary>Room for at least <paramref name="count"/> items in an area of a slot (what is there stays).</summary>
+		public void GrowArea( int way, int depth, int kind, int count )
+		{
+			SlotAreas areas = Slot( way, depth );
+			switch ( kind )
+			{
+			case 0:
+				areas.GrowNumbers( count );
+				break;
+			case 1:
+				areas.GrowChars( count );
+				break;
+			default:
+				areas.GrowBytes( count );
+				break;
+			}
+		}
+
+		/// <summary>One slot's areas into another's, whole (two bridges in one process, as the runtimes share them).</summary>
+		public static void Copy( SlotAreas from, SlotAreas to )
+		{
+			to.GrowNumbers( from.Numbers.Length );
+			to.GrowChars( from.Chars.Length );
+			to.GrowBytes( from.Bytes.Length );
+			from.Numbers.CopyTo( to.Numbers, 0 );
+			from.Chars.CopyTo( to.Chars, 0 );
+			from.Bytes.CopyTo( to.Bytes, 0 );
+		}
 	}
 }

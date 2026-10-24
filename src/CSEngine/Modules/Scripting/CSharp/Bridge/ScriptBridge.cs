@@ -2,7 +2,6 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 using CSEngine.DI;
-using CSEngine.Messaging;
 using System;
 
 namespace CSEngine.Bridge
@@ -16,26 +15,22 @@ namespace CSEngine.Bridge
 		/// <summary>No entity: the game's container on the other side.</summary>
 		public const int NoEntity = -1;
 
-		internal readonly MessagePackWriter Request = new();
-		private readonly MessagePackWriter _response = new();
-		private bool _serving;
-
-		/// <summary>Sends a request to TypeScript and returns the answer (the browser's import, or a test's).</summary>
-		public Func<byte[], byte[]> Send { get; set; } = _ => throw new BridgeException( "TypeScript is not connected" );
-
 		/// <summary>
-		/// The memory shared with TypeScript (see <see cref="SharedSlots"/>): calls whose messages fit cross through it.
+		/// The memory shared with TypeScript (see <see cref="SharedSlots"/>): every call's values cross through it, as typed
+		/// areas read and written in place (<see cref="SlotCodec"/>) - no MessagePack.
 		/// </summary>
 		public SharedSlots Slots { get; } = new();
 
 		/// <summary>
-		/// Sends the request in an outgoing slot (depth, length) and returns the answer's length in the same slot, or -1
-		/// when it didn't fit (then <see cref="TakeTypeScriptOverflow"/> has it). Null: requests go by <see cref="Send"/>.
+		/// Sends the call written in the outgoing slot of a depth (contract, entity, method, arguments) to TypeScript: 1
+		/// when it answered (its result in the same slot), 0 when it threw (the error's text there). Null: TypeScript is not
+		/// connected.
 		/// </summary>
-		public Func<int, int, int>? SendSlot { get; set; }
+		public Func<int, int>? SendSlot { get; set; }
 
-		/// <summary>The answer that didn't fit its slot (after <see cref="SendSlot"/> said -1).</summary>
-		public Func<byte[]> TakeTypeScriptOverflow { get; set; } = () => throw new BridgeException( "TypeScript has no answer waiting" );
+		private readonly SlotWriter[] _requests = new SlotWriter[ SharedSlots.Depths ];
+		private readonly SlotWriter[] _answers = new SlotWriter[ SharedSlots.Depths ];
+		private int _pending = -1;
 
 		/// <summary>
 		/// Sends the fast call in an outgoing fast slot (its depth): 1 when it went, 0 when TypeScript threw (then
@@ -71,27 +66,33 @@ namespace CSEngine.Bridge
 			return contract.Proxy( new RemoteTarget( this, contract.Name, entity ) );
 		}
 
-		/// <summary>Runs a call from TypeScript (a MessagePack request) and answers it.</summary>
-		public byte[] Serve( ReadOnlySpan<byte> request ) =>
-			// the writer's buffer, not a copy: the caller copies it at once, and reads only the answer at its start
-			Answer( request ).GetBuffer();
-
 		/// <summary>
-		/// Runs a call from TypeScript whose request is in an incoming slot; the answer goes into the same slot. Returns
-		/// its length, or -1 when it didn't fit (then <see cref="TakeOverflow"/> has it).
+		/// Runs a call from TypeScript written in the incoming slot of a depth (contract, entity, method, arguments); its
+		/// result goes into the same slot. 1, or 0 when it failed (the error's text in the slot).
 		/// </summary>
-		public int ServeSlot( int depth, int length )
+		public int ServeSlot( int depth )
 		{
-			MessagePackWriter answer = Answer( Slots.Incoming( depth )[ ..length ] );
-			ReadOnlySpan<byte> written = answer.WrittenSpan;
-			if ( written.Length > SharedSlots.SlotSize )
+			SlotAreas areas = Slots.Incoming( depth );
+			SlotWriter answer = _answers[ depth ] ??= new SlotWriter( areas );
+			try
 			{
-				_overflow = written.ToArray();
-				return -1;
+				SlotReader args = new( areas );
+				int id = args.Int();
+				int entity = args.Int();
+				int method = args.Int();
+				Contract contract = Contracts.Find( id ) ?? throw new BridgeException( $"C# doesn't know the contract {id} (is its .contract.cs in the project?)" );
+				object target = Resolver( contract.Type, entity )
+					?? throw new BridgeException( $"nothing in C# implements {contract.Name}{( entity == NoEntity ? "" : $" on entity {entity}" )} (a component, or a binding in an installer)" );
+				// the arguments are read whole before the result is written over them
+				answer.Reset( areas );
+				contract.Dispatch( target, method, ref args, answer );
+				return 1;
 			}
-			// the request was read whole before the answer was written: the slot is free for it
-			written.CopyTo( Slots.Incoming( depth ) );
-			return written.Length;
+			catch ( Exception error )
+			{
+				answer.Reset( areas ).String( error is BridgeException ? error.Message : $"{error.GetType().Name}: {error.Message}" );
+				return 0;
+			}
 		}
 
 		/// <summary>
@@ -188,90 +189,62 @@ namespace CSEngine.Bridge
 			}
 		}
 
-		/// <summary>The answer that didn't fit its slot (after <see cref="ServeSlot"/> said -1).</summary>
-		public byte[] TakeOverflow()
+		/// <summary>Starts a call to TypeScript in the next outgoing slot: returns the writer for its arguments.</summary>
+		internal SlotWriter Begin( int contract, int entity, int method )
 		{
-			byte[] overflow = _overflow ?? throw new BridgeException( "No answer is waiting" );
-			_overflow = null;
-			return overflow;
+			int depth = _pending + 1;
+			if ( SendSlot is null )
+			{
+				throw new BridgeException( "TypeScript is not connected" );
+			}
+			if ( depth >= SharedSlots.Depths )
+			{
+				throw new BridgeException( $"calls to TypeScript nested deeper than {SharedSlots.Depths}" );
+			}
+			SlotWriter writer = ( _requests[ depth ] ??= new SlotWriter( Slots.Outgoing( depth ) ) ).Reset( Slots.Outgoing( depth ) );
+			writer.Number( contract );
+			writer.Number( entity );
+			writer.Number( method );
+			_pending = depth;
+			return writer;
+		}
+
+		/// <summary>Sends the call begun by <see cref="Begin"/>; returns the reader of its result (read it at once).</summary>
+		internal SlotReader Call( string contract )
+		{
+			int depth = _pending;
+			try
+			{
+				int status = SendSlot!( depth );
+				SlotReader result = new( Slots.Outgoing( depth ) );
+				if ( status == 0 )
+				{
+					throw new BridgeException( $"TypeScript {contract}: {result.String()}" );
+				}
+				return result;
+			}
+			finally
+			{
+				_pending = depth - 1;
+			}
 		}
 
 		/// <summary>
-		/// Sends a request to TypeScript: through an outgoing slot when it fits and TypeScript takes slots, else as a
-		/// byte array. The answer, read in place.
+		/// Two bridges in one process back to back (tests, tools): what <paramref name="caller"/> sends, <paramref
+		/// name="served"/> runs - the slot's areas copied across, as both runtimes would share them.
 		/// </summary>
-		internal ReadOnlySpan<byte> Exchange( ReadOnlySpan<byte> request )
+		public static void Connect( ScriptBridge caller, ScriptBridge served )
 		{
-			if ( SendSlot is null || request.Length > SharedSlots.SlotSize || _outgoing >= SharedSlots.Depths )
+			int depth = 0;
+			caller.SendSlot = slot =>
 			{
-				return Send( request.ToArray() );
-			}
-			int depth = _outgoing++;
-			try
-			{
-				request.CopyTo( Slots.Outgoing( depth ) );
-				int length = SendSlot( depth, request.Length );
-				// read before anything else can use the slot: nothing runs between here and the reader
-				return length >= 0 ? Slots.Outgoing( depth )[ ..length ] : TakeTypeScriptOverflow();
-			}
-			finally
-			{
-				_outgoing--;
-			}
+				SharedSlots.Copy( caller.Slots.Outgoing( slot ), served.Slots.Incoming( depth ) );
+				int status = served.ServeSlot( depth++ );
+				depth--;
+				SharedSlots.Copy( served.Slots.Incoming( depth ), caller.Slots.Outgoing( slot ) );
+				return status;
+			};
 		}
-
-		private MessagePackWriter Answer( ReadOnlySpan<byte> request )
-		{
-			// a nested call (C# calling TypeScript calling C#) answers on its own writer
-			MessagePackWriter response = _serving ? new MessagePackWriter() : _response;
-			bool outer = !_serving;
-			_serving = true;
-			try
-			{
-				MessagePackReader reader = new( request );
-				reader.ReadArrayHeader();
-				Contract contract = ContractNamed( reader.ReadStringBytes() );
-				string name = contract.Name;
-				int entity = checked((int)reader.ReadInteger());
-				int method = checked((int)reader.ReadInteger());
-				reader.ReadArrayHeader();
-				object target = Resolver( contract.Type, entity )
-					?? throw new BridgeException( $"nothing in C# implements {name}{( entity == NoEntity ? "" : $" on entity {entity}" )} (a component, or a binding in an installer)" );
-				response.Reset();
-				response.WriteArrayHeader( 2 );
-				response.WriteBoolean( true );
-				contract.Dispatch( target, method, ref reader, response );
-			}
-			catch ( Exception error )
-			{
-				response.Reset();
-				response.WriteArrayHeader( 2 );
-				response.WriteBoolean( false );
-				response.WriteString( error is BridgeException ? error.Message : $"{error.GetType().Name}: {error.Message}" );
-			}
-			finally
-			{
-				_serving = !outer;
-			}
-			return response;
-		}
-
-		/// <summary>The contract a request names: the last one asked for again is matched on its bytes (no string made).</summary>
-		private Contract ContractNamed( ReadOnlySpan<byte> name )
-		{
-			if ( _lastName is not null && name.SequenceEqual( _lastName ) )
-			{
-				return _lastContract!;
-			}
-			string text = System.Text.Encoding.UTF8.GetString( name );
-			Contract contract = Contracts.Find( text ) ?? throw new BridgeException( $"C# doesn't know the contract {text} (is its .contract.cs in the project?)" );
-			_lastName = name.ToArray();
-			_lastContract = contract;
-			return contract;
-		}
-
-		private byte[]? _lastName;
-		private Contract? _lastContract;
 	}
 
 	/// <summary>

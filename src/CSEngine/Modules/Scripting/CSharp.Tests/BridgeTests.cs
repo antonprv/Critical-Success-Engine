@@ -114,7 +114,8 @@ namespace CSEngine.Scripting.Tests
 				entities.Add( entity );
 				return type == typeof( IArena ) ? arena : null;
 			};
-			ScriptBridge caller = new() { Send = request => served.Serve( request ) };
+			ScriptBridge caller = new();
+			ScriptBridge.Connect( caller, served );
 			return (caller, arena, entities);
 		}
 
@@ -160,63 +161,29 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( new[] { 3, 0 }, arena.Count( new[] { new[] { 1.0, 2.0 }, Array.Empty<double>() }, false ) );
 		}
 
-		/// <summary>The caller's outgoing slots wired to the served bridge's incoming ones, as TypeScript does it.</summary>
-		private static void ThroughSlots( ScriptBridge caller, ScriptBridge served )
-		{
-			int depth = 0;
-			byte[]? overflow = null;
-			caller.SendSlot = ( slot, length ) =>
-			{
-				// "TypeScript": the request is in the caller's slot; it hands it to the served side's incoming slot
-				caller.Slots.Outgoing( slot )[ ..length ].CopyTo( served.Slots.Incoming( depth ) );
-				int answered = served.ServeSlot( depth++, length );
-				depth--;
-				byte[] answer = answered >= 0 ? served.Slots.Incoming( depth )[ ..answered ].ToArray() : served.TakeOverflow();
-				if ( answer.Length > SharedSlots.SlotSize )
-				{
-					overflow = answer;
-					return -1;
-				}
-				answer.CopyTo( caller.Slots.Outgoing( slot ) );
-				return answer.Length;
-			};
-			caller.TakeTypeScriptOverflow = () => overflow!;
-		}
-
 		[Fact]
-		public void CallsCrossThroughTheSharedSlotsAlike()
+		public void LargeValuesGrowTheSlotsAreas()
 		{
-			(ScriptBridge caller, Arena served, _) = Pair();
-			ScriptBridge servedBridge = new() { Resolver = ( type, _ ) => type == typeof( IArena ) ? served : null };
-			ThroughSlots( caller, servedBridge );
+			(ScriptBridge caller, _, _) = Pair();
 			IArena arena = caller.TypeScript<IArena>();
-			arena.Add( 4 );
-			Assert.Equal( 4, arena.Total() );
-			Assert.Equal( "Gate of Blue", arena.Find( "Gate", Team.Blue )!.Name );
-			// an answer larger than a slot comes the long way
-			Hit big = new() { Data = new byte[ SharedSlots.SlotSize + 10 ] };
-			Assert.Equal( big.Data.Length, arena.Echo( big ).Data.Length );
-			// a request larger than a slot is sent as a byte array
-			caller.Send = request => servedBridge.Serve( request );
-			Assert.Equal( big.Data.Length, arena.Echo( big ).Data.Length );
-			Assert.Equal( "No answer is waiting", Assert.Throws<BridgeException>( () => servedBridge.TakeOverflow() ).Message );
-			Assert.Equal( "TypeScript has no answer waiting", Assert.Throws<BridgeException>( () => new ScriptBridge().TakeTypeScriptOverflow() ).Message );
+			Hit big = new() { Data = new byte[ 100_000 ], Tags = new[] { new string( 'x', 50_000 ) } };
+			Hit back = arena.Echo( big );
+			Assert.Equal( (100_000, 50_000), (back.Data.Length, back.Tags[ 0 ].Length) );
 		}
 
 		[Fact]
-		public void CallsNestedDeeperThanTheSlotsGoAsByteArrays()
+		public void CallsNestedDeeperThanTheSlotsFail()
 		{
 			int calls = 0;
 			ScriptBridge a = new(), b = new();
 			IArena Deeper( ScriptBridge self ) => new DeepArena( () => ++calls < 20 ? 1 + self.TypeScript<IArena>().Total() : 100 );
 			a.Resolver = ( _, _ ) => Deeper( a );
 			b.Resolver = ( _, _ ) => Deeper( b );
-			ThroughSlots( a, b );
-			ThroughSlots( b, a );
-			a.Send = request => b.Serve( request );
-			b.Send = request => a.Serve( request );
-			// 19 nested calls each way: the first 8 levels through slots, the rest as arrays
-			Assert.Equal( 119, a.TypeScript<IArena>().Total() );
+			ScriptBridge.Connect( a, b );
+			ScriptBridge.Connect( b, a );
+			// as deep as the slots go each way, then the error comes back up through every level
+			BridgeException failed = Assert.Throws<BridgeException>( () => a.TypeScript<IArena>().Total() );
+			Assert.Contains( $"calls to TypeScript nested deeper than {SharedSlots.Depths}", failed.Message );
 		}
 
 		private sealed class DeepArena : IArena
@@ -260,20 +227,17 @@ namespace CSEngine.Scripting.Tests
 		public void UnknownContractsAndMethodsAreReported()
 		{
 			ScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };
-			Messaging.MessagePackWriter writer = new();
 			string Answer( string contract, int method )
 			{
-				writer.Reset();
-				writer.WriteArrayHeader( 4 );
-				writer.WriteString( contract );
-				writer.WriteInteger( ScriptBridge.NoEntity );
-				writer.WriteInteger( method );
-				writer.WriteArrayHeader( 0 );
-				Messaging.MessagePackReader reader = new( served.Serve( writer.WrittenSpan ) );
-				reader.ReadArrayHeader();
-				return $"{reader.ReadBoolean()} {reader.Read()}";
+				SlotWriter writer = new( served.Slots.Incoming( 0 ) );
+				writer.Number( Contracts.IdOf( contract ) );
+				writer.Number( ScriptBridge.NoEntity );
+				writer.Number( method );
+				int ok = served.ServeSlot( 0 );
+				SlotReader reader = new( served.Slots.Incoming( 0 ) );
+				return ok == 1 ? $"True {reader.Int()}" : $"False {reader.String()}";
 			}
-			Assert.Equal( "False C# doesn't know the contract Game.INothing (is its .contract.cs in the project?)", Answer( "Game.INothing", 0 ) );
+			Assert.Equal( $"False C# doesn't know the contract {Contracts.IdOf( "Game.INothing" )} (is its .contract.cs in the project?)", Answer( "Game.INothing", 0 ) );
 			Assert.Equal( "False IArena has no method 99", Answer( "Sample.IArena", 99 ) );
 			Assert.Equal( "True 0", Answer( "Sample.IArena", 1 ) );
 			served.Resolver = ( _, _ ) => null;
@@ -287,8 +251,9 @@ namespace CSEngine.Scripting.Tests
 			host.Registry.Register( typeof( BridgeTests ).Assembly );
 			Arena typeScriptArena = new() { Points = 42 };
 			// "TypeScript": answers C#'s calls with its own arena
-			ScriptBridge typeScript = new() { Resolver = ( type, _ ) => type == typeof( IArena ) ? typeScriptArena : null, Send = request => host.Call( request ) };
-			host.Bridge.Send = request => typeScript.Serve( request );
+			ScriptBridge typeScript = new() { Resolver = ( type, _ ) => type == typeof( IArena ) ? typeScriptArena : null };
+			ScriptBridge.Connect( typeScript, host.Bridge );
+			ScriptBridge.Connect( host.Bridge, typeScript );
 
 			ScriptResults results = ScriptResults.Read( host.Run( new CommandWriter()
 				.Time( 1, 9, 0 )
@@ -347,7 +312,7 @@ namespace CSEngine.Scripting.Tests
 			ScriptBridge served = new();
 			Arena arena = new();
 			served.Resolver = ( type, entity ) => entity == 9 ? null : type == typeof( IArena ) ? arena : new object();
-			ScriptBridge caller = new() { Send = _ => throw new InvalidOperationException( "the MessagePack way was taken" ) };
+			ScriptBridge caller = new() { SendSlot = _ => throw new InvalidOperationException( "the slot way was taken" ) };
 			ThroughFast( caller, served );
 			IArena proxy = caller.TypeScript<IArena>( 7 );
 
@@ -357,8 +322,8 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( 7, arena.Points );
 			Assert.True( proxy.Toggle( true, 2 ) );
 			Assert.False( proxy.Toggle( false, 2 ) );
-			// a method of other values still takes MessagePack
-			Assert.Equal( "the MessagePack way was taken", Assert.Throws<InvalidOperationException>( () => proxy.Fail( "x" ) ).Message );
+			// a method of other values takes the slot way
+			Assert.Equal( "the slot way was taken", Assert.Throws<InvalidOperationException>( () => proxy.Fail( "x" ) ).Message );
 			// failures cross back as the error
 			Assert.Equal( "TypeScript Sample.IArena: InvalidOperationException: negative", Assert.Throws<BridgeException>( () => proxy.Toggle( true, -1 ) ).Message );
 			Assert.Contains( "nothing in C# implements Sample.IArena on entity 9", Assert.Throws<BridgeException>( () => caller.TypeScript<IArena>( 9 ).Total() ).Message );
@@ -428,9 +393,9 @@ namespace CSEngine.Scripting.Tests
 			// FNV-1a (TypeScript: ContractId gives the same)
 			Assert.Equal( 1734512937, Contracts.IdOf( "PerfSuite.ICounter" ) );
 			Assert.Equal( -468965076, Contracts.IdOf( "a" ) );
-			Contracts.Register<IFirst>( "Sample.C162789", _ => null!, ( IFirst _, int _, ref Messaging.MessagePackReader _, Messaging.MessagePackWriter _ ) => { } );
+			Contracts.Register<IFirst>( "Sample.C162789", _ => null!, ( IFirst _, int _, ref SlotReader _, SlotWriter _ ) => { } );
 			Assert.Equal( "The contracts Sample.C162789 and Sample.C379192 have the same id: rename one",
-				Assert.Throws<BridgeException>( () => Contracts.Register<ISecond>( "Sample.C379192", _ => null!, ( ISecond _, int _, ref Messaging.MessagePackReader _, Messaging.MessagePackWriter _ ) => { } ) ).Message );
+				Assert.Throws<BridgeException>( () => Contracts.Register<ISecond>( "Sample.C379192", _ => null!, ( ISecond _, int _, ref SlotReader _, SlotWriter _ ) => { } ) ).Message );
 		}
 	}
 }

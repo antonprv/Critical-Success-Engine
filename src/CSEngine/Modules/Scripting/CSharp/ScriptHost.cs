@@ -45,8 +45,6 @@ namespace CSEngine
 		/// </summary>
 		public Container Container => _container ??= BuildContainer();
 
-		/// <summary>Runs a call from TypeScript (a contract's method; see Bridge/Contracts.cs) and answers it.</summary>
-		public byte[] Call( ReadOnlySpan<byte> request ) => Bridge.Serve( request );
 
 		private Container BuildContainer()
 		{

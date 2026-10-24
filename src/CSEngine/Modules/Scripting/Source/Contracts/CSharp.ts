@@ -129,10 +129,11 @@ class Writer {
 			return [
 				`if ( ${ value } is null )`,
 				"{",
-				`\t${ writer }.WriteNil();`,
+				`\t${ writer }.Bool( false );`,
 				"}",
 				"else",
 				"{",
+				`\t${ writer }.Bool( true );`,
 				...this.Write(
 					{ ...type, Nullable: false } as TypeRef,
 					inner,
@@ -148,7 +149,7 @@ class Writer {
 				const item = `x${ depth }_`;
 
 				return [
-					`${ writer }.WriteArrayHeader( ${ value }.Length );`,
+					`${ writer }.Number( ${ value }.Length );`,
 					`foreach ( ${ this.Type( type.Element ) } ${ item } `
 						+ `in ${ value } )`,
 					"{",
@@ -161,34 +162,31 @@ class Writer {
 				return [
 					this.Declaration( type.Name ).Kind === "struct"
 						? `${ type.Name }.WriteWire( ${ writer }, ${ value } );`
-						: `${ writer }.WriteInteger( (int)${ value } );`,
+						: `${ writer }.Number( (int)${ value } );`,
 				];
 			default:
 				return [
 					{
-						bool: `${ writer }.WriteBoolean( ${ value } );`,
-						int: `${ writer }.WriteInteger( ${ value } );`,
-						float: `${ writer }.WriteDouble( ${ value } );`,
-						double: `${ writer }.WriteDouble( ${ value } );`,
-						string: `${ writer }.WriteString( ${ value } );`,
-						bytes: `${ writer }.WriteBinary( ${ value } );`,
-						vec3: `Wire.WriteVector3( ${ writer }, ${ value } );`,
-						quat:
-							`Wire.WriteQuaternion( ${ writer }, ${ value } );`,
+						bool: `${ writer }.Bool( ${ value } );`,
+						int: `${ writer }.Number( ${ value } );`,
+						float: `${ writer }.Number( ${ value } );`,
+						double: `${ writer }.Number( ${ value } );`,
+						string: `${ writer }.String( ${ value } );`,
+						bytes: `${ writer }.Blob( ${ value } );`,
+						vec3: `${ writer }.Vector3( ${ value } );`,
+						quat: `${ writer }.Quaternion( ${ value } );`,
 					}[type.Name],
 				];
 		}
 	}
 
-	/**
-	 * An expression reading the type from `reader` (a ref MessagePackReader).
-	 */
+	/** An expression reading the type from `reader` (a ref SlotReader). */
 	public Read( type: TypeRef, reader: string, depth = 0 ): string {
 		const plain = this.ReadPlain( type, reader, depth );
 
 		return type.Nullable
-			? `( ${ reader }.TryReadNil() ? default( ${ this.Type( type ) } ) `
-				+ `: ${ plain } )`
+			? `( ${ reader }.Bool() ? ${ plain } : `
+				+ `default( ${ this.Type( type ) } ) )`
 			: plain;
 	}
 
@@ -200,22 +198,22 @@ class Writer {
 				const element = this.Read( type.Element, inner, depth + 1 );
 
 				return `Wire.ReadArray( ref ${ reader }, static ( ref `
-					+ `MessagePackReader ${ inner } ) => ${ element } )`;
+					+ `SlotReader ${ inner } ) => ${ element } )`;
 			}
 			case "named":
 				return this.Declaration( type.Name ).Kind === "struct"
 					? `${ type.Name }.ReadWire( ref ${ reader } )`
-					: `(${ type.Name })${ reader }.ReadInteger()`;
+					: `(${ type.Name })${ reader }.Int()`;
 			default:
 				return {
-					bool: `${ reader }.ReadBoolean()`,
-					int: `checked( (int)${ reader }.ReadInteger() )`,
-					float: `(float)${ reader }.ReadDouble()`,
-					double: `${ reader }.ReadDouble()`,
-					string: `${ reader }.ReadString()`,
-					bytes: `Wire.ReadBytes( ref ${ reader } )`,
-					vec3: `Wire.ReadVector3( ref ${ reader } )`,
-					quat: `Wire.ReadQuaternion( ref ${ reader } )`,
+					bool: `${ reader }.Bool()`,
+					int: `${ reader }.Int()`,
+					float: `${ reader }.Float()`,
+					double: `${ reader }.Number()`,
+					string: `${ reader }.String()`,
+					bytes: `${ reader }.Blob()`,
+					vec3: `${ reader }.Vector3()`,
+					quat: `${ reader }.Quaternion()`,
 				}[type.Name];
 		}
 	}
@@ -272,16 +270,14 @@ function Contract(
 				"\t{",
 				...( IsFast( method ) ? FastProxy( method, index ) : [] ),
 				method.Params.length > 0
-					? "\t\tMessagePackWriter args_ = _target.Begin( "
-						+ `${ index }, ${ method.Params.length } );`
-					: `\t\t_target.Begin( ${ index }, 0 );`,
+					? `\t\tSlotWriter args_ = _target.Begin( ${ index } );`
+					: `\t\t_target.Begin( ${ index } );`,
 				...method.Params.flatMap(
 					( p ) => writer.Write( p.Type, p.Name, "args_" ),
 				).map( ( l ) => `\t\t${ l }` ),
 				...( method.Returns
 					? [
-						"\t\tMessagePackReader result_ = new( _target.Call() "
-							+ ");",
+						"\t\tSlotReader result_ = _target.Call();",
 						`\t\treturn ${
 							writer.Read( method.Returns, "result_" ) };`,
 					]
@@ -295,7 +291,7 @@ function Contract(
 			`file static class ${ name }Dispatch`,
 			"{",
 			`\tpublic static void Run( ${ name } target_, int method_, ref `
-				+ "MessagePackReader args_, MessagePackWriter result_ )",
+				+ "SlotReader args_, SlotWriter result_ )",
 			"\t{",
 			"\t\tswitch ( method_ )",
 			"\t\t{",
@@ -320,7 +316,7 @@ function Contract(
 								"result_",
 							).map( ( l ) => `\t\t\t${ l }` ),
 						]
-						: [`\t\t\t${ call };`, "\t\t\tresult_.WriteNil();"] ),
+						: [`\t\t\t${ call };`] ),
 					"\t\t\tbreak;",
 					"\t\t}",
 				];
@@ -460,10 +456,10 @@ export function GenerateCSharp(
 					] ),
 					"\t/// <summary>Writes it as it crosses to TypeScript: its "
 						+ "fields in order.</summary>",
-					"\tpublic static void WriteWire( MessagePackWriter "
-						+ `writer, ${ name } value )`,
+					"\tpublic static void WriteWire( SlotWriter "
+						+ `writer, ${ name } `
+						+ "value )",
 					"\t{",
-					`\t\twriter.WriteArrayHeader( ${ fields.length } );`,
 					...fields.flatMap(
 						( field ) => writer.Write(
 							field.Type,
@@ -474,10 +470,9 @@ export function GenerateCSharp(
 						.map( ( line ) => `\t\t${ line }` ),
 					"\t}",
 					"",
-					`\tpublic static ${ name } ReadWire( ref MessagePackReader `
-						+ "reader )",
+					`\tpublic static ${ name } ReadWire( ref SlotReader reader `
+						+ ")",
 					"\t{",
-					"\t\treader.ReadArrayHeader();",
 					`\t\t${ name } value = new();`,
 					...fields.map(
 						( field ) => (
@@ -547,7 +542,6 @@ export function GenerateCSharp(
 			+ "contracts",
 		"",
 		"using CSEngine.Bridge;",
-		"using CSEngine.Messaging;",
 		"using System;",
 		"using System.Numerics;",
 		"using System.Runtime.CompilerServices;",

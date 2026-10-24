@@ -2,7 +2,7 @@
 // Do not edit: it is rewritten whenever the .contract file changes.
 
 import { type Place, PlaceWire, type Team } from "./Shared/Geometry.contract.ts";
-import { RegisterContract, Wire } from "@cse/scripting";
+import { RegisterContract, type SlotReader, type SlotWriter } from "@cse/scripting";
 import { Contract } from "@cse/di";
 
 /**
@@ -21,19 +21,36 @@ export interface Hit {
 
 /** How a Hit crosses to C#: its fields in order. */
 export const HitWire = {
-	To: ( value: Hit ): unknown[] => [ value.Damage, PlaceWire.To( value.Where ), value.Tags, value.Scores, value.By, value.Data, Wire.Maybe( value.Next, ( v0_ ) => HitWire.To( v0_ ) ) ],
-	From: ( value: unknown ): Hit => {
-		const wire = value as unknown[];
-		return {
-			Damage: wire[0] as number,
-			Where: PlaceWire.From( wire[1] ),
-			Tags: wire[2] as string[],
-			Scores: wire[3] as ( number | null )[],
-			By: wire[4] as Team | null,
-			Data: wire[5] as Uint8Array,
-			Next: Wire.Maybe( wire[6], ( v0_ ) => HitWire.From( v0_ ) ),
-		};
+	Write: ( w: SlotWriter, value: Hit ): void => {
+		w.Number( value.Damage );
+		PlaceWire.Write( w, value.Where );
+		w.Number( value.Tags.length );
+		for ( const x0_ of value.Tags ) {
+			w.String( x0_ );
+		}
+		w.Number( value.Scores.length );
+		for ( const x0_ of value.Scores ) {
+			if ( w.Present( x0_ ) ) {
+				w.Number( x0_! );
+			}
+		}
+		if ( w.Present( value.By ) ) {
+			w.Number( value.By! );
+		}
+		w.Blob( value.Data );
+		if ( w.Present( value.Next ) ) {
+			HitWire.Write( w, value.Next! );
+		}
 	},
+	Read: ( r: SlotReader ): Hit => ( {
+		Damage: r.Number(),
+		Where: PlaceWire.Read( r ),
+		Tags: r.Array( () => r.String() ),
+		Scores: r.Array( () => ( r.Bool() ? r.Number() : null ) ),
+		By: ( r.Bool() ? r.Number() as Team : null ),
+		Data: r.Blob(),
+		Next: ( r.Bool() ? HitWire.Read( r ) : null ),
+	} ),
 };
 
 /** The arena: implemented in C# or in TypeScript, called from the other. */
@@ -58,30 +75,96 @@ RegisterContract( IArena, {
 				fast_.Call( 0, 1, points );
 				return;
 			}
-			call_( 0, [ points ] );
+			const w_ = call_.Begin( 0 );
+			w_.Number( points );
+			call_.Call();
 		},
-		Total: (): number => fast_
-			? fast_.Call( 1, 0 )
-			: call_( 1, [] ) as number,
-		Echo: ( hit: Hit ): Hit => HitWire.From( call_( 2, [ HitWire.To( hit ) ] ) ),
-		Find: ( name: string | null, team: Team ): Place | null => Wire.Maybe( call_( 3, [ name, team ] ), ( v0_ ) => PlaceWire.From( v0_ ) ),
-		Count: ( values: number[][], flag: boolean ): number[] => call_( 4, [ values, flag ] ) as number[],
+		Total: (): number => {
+			if ( fast_ ) {
+				return fast_.Call( 1, 0 );
+			}
+			call_.Begin( 1 );
+			const r_ = call_.Call();
+			return r_.Number();
+		},
+		Echo: ( hit: Hit ): Hit => {
+			const w_ = call_.Begin( 2 );
+			HitWire.Write( w_, hit );
+			const r_ = call_.Call();
+			return HitWire.Read( r_ );
+		},
+		Find: ( name: string | null, team: Team ): Place | null => {
+			const w_ = call_.Begin( 3 );
+			if ( w_.Present( name ) ) {
+				w_.String( name! );
+			}
+			w_.Number( team );
+			const r_ = call_.Call();
+			return ( r_.Bool() ? PlaceWire.Read( r_ ) : null );
+		},
+		Count: ( values: number[][], flag: boolean ): number[] => {
+			const w_ = call_.Begin( 4 );
+			w_.Number( values.length );
+			for ( const x0_ of values ) {
+				w_.Number( x0_.length );
+				for ( const x1_ of x0_ ) {
+					w_.Number( x1_ );
+				}
+			}
+			w_.Bool( flag );
+			const r_ = call_.Call();
+			return r_.Array( () => r_.Number() );
+		},
 		Fail: ( message: string ): void => {
-			call_( 5, [ message ] );
+			const w_ = call_.Begin( 5 );
+			w_.String( message );
+			call_.Call();
 		},
-		Toggle: ( on: boolean, weight: number ): boolean => fast_
-			? fast_.Call( 6, 2, on ? 1 : 0, weight ) !== 0
-			: call_( 6, [ on, weight ] ) as boolean,
+		Toggle: ( on: boolean, weight: number ): boolean => {
+			if ( fast_ ) {
+				return fast_.Call( 6, 2, on ? 1 : 0, weight ) !== 0;
+			}
+			const w_ = call_.Begin( 6 );
+			w_.Bool( on );
+			w_.Number( weight );
+			const r_ = call_.Call();
+			return r_.Bool();
+		},
 	} ),
-	Dispatch: ( target_, method_, args_ ) => {
+	Dispatch: ( target_, method_, r_, w_ ) => {
 		switch ( method_ ) {
-			case 0: target_.Add( args_[0] as number ); return null;
-			case 1: return target_.Total();
-			case 2: return HitWire.To( target_.Echo( HitWire.From( args_[0] ) ) );
-			case 3: return Wire.Maybe( target_.Find( args_[0] as string | null, args_[1] as Team ), ( v0_ ) => PlaceWire.To( v0_ ) );
-			case 4: return target_.Count( args_[0] as number[][], args_[1] as boolean );
-			case 5: target_.Fail( args_[0] as string ); return null;
-			case 6: return target_.Toggle( args_[0] as boolean, args_[1] as number );
+			case 0: target_.Add( r_.Number() ); return;
+			case 1: {
+				const value_ = target_.Total();
+				w_.Number( value_ );
+				return;
+			}
+			case 2: {
+				const value_ = target_.Echo( HitWire.Read( r_ ) );
+				HitWire.Write( w_, value_ );
+				return;
+			}
+			case 3: {
+				const value_ = target_.Find( ( r_.Bool() ? r_.String() : null ), r_.Number() as Team );
+				if ( w_.Present( value_ ) ) {
+					PlaceWire.Write( w_, value_! );
+				}
+				return;
+			}
+			case 4: {
+				const value_ = target_.Count( r_.Array( () => r_.Array( () => r_.Number() ) ), r_.Bool() );
+				w_.Number( value_.length );
+				for ( const x0_ of value_ ) {
+					w_.Number( x0_ );
+				}
+				return;
+			}
+			case 5: target_.Fail( r_.String() ); return;
+			case 6: {
+				const value_ = target_.Toggle( r_.Bool(), r_.Number() );
+				w_.Bool( value_ );
+				return;
+			}
 			default: throw new Error( `IArena has no method ${ method_ }` );
 		}
 	},
@@ -104,7 +187,7 @@ export const IEmpty = Contract<IEmpty>( "Sample.IEmpty" );
 RegisterContract( IEmpty, {
 	Proxy: ( call_, fast_ ) => ( {
 	} ),
-	Dispatch: ( target_, method_, args_ ) => {
+	Dispatch: ( target_, method_, r_, w_ ) => {
 		switch ( method_ ) {
 			default: throw new Error( `IEmpty has no method ${ method_ }` );
 		}

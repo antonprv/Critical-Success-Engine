@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 // C# and TypeScript calling each other through contracts, declared once in .contract files (the engine's contract
-// compiler writes the C# side next to them and registers each contract here when the game's assembly loads). A call
-// is a MessagePack array [contract, entity, method, args] answered with [true, value] or [false, error]; both runtimes
-// share one thread, so it is a plain synchronous call either way. The TypeScript side: Modules/Scripting/Source/Bridge.ts.
+// compiler writes the C# side next to them and registers each contract here when the game's assembly loads). A call is
+// written in place into memory both runtimes share (SharedSlots, SlotCodec): the contract's number, the entity, the
+// method, the arguments in order; the answer goes into the same place. Both runtimes share one thread, so it is a plain
+// synchronous call either way. The TypeScript side: Modules/Scripting/Source/Bridge.ts.
 
-using CSEngine.Messaging;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,7 +14,7 @@ using System.Numerics;
 namespace CSEngine.Bridge
 {
 	/// <summary>Runs a call from the other side on an implementation: reads the arguments, writes the result.</summary>
-	public delegate void Dispatcher<in T>( T target, int method, ref MessagePackReader args, MessagePackWriter result );
+	public delegate void Dispatcher<in T>( T target, int method, ref SlotReader args, SlotWriter result );
 
 	/// <summary>
 	/// Runs a fast call from the other side (a method taking and giving only numbers and booleans): the arguments as
@@ -47,7 +47,7 @@ namespace CSEngine.Bridge
 				? null
 				: ( object target, int method, ReadOnlySpan<double> args, out double result ) => fast( (T)target, method, args, out result );
 			Contract contract = new( name, typeof( T ), target => proxy( target ),
-				( object target, int method, ref MessagePackReader args, MessagePackWriter result ) => dispatch( (T)target, method, ref args, result ),
+				( object target, int method, ref SlotReader args, SlotWriter result ) => dispatch( (T)target, method, ref args, result ),
 				fastObject );
 			if ( _byId.TryGetValue( contract.Id, out Contract? same ) && same.Name != name )
 			{
@@ -114,31 +114,12 @@ namespace CSEngine.Bridge
 		private readonly int _id;
 		private readonly int _entity;
 
-		/// <summary>The start of every request, the same each time: [4-array, contract, entity].</summary>
-		private readonly byte[] _header;
-
 		internal RemoteTarget( ScriptBridge bridge, string contract, int entity )
 		{
 			_bridge = bridge;
 			_contract = contract;
 			_id = Contracts.IdOf( contract );
 			_entity = entity;
-			MessagePackWriter header = new();
-			header.WriteArrayHeader( 4 );
-			header.WriteString( contract );
-			header.WriteInteger( entity );
-			_header = header.WrittenSpan.ToArray();
-		}
-
-		/// <summary>Starts a call: returns the writer for its <paramref name="count"/> arguments.</summary>
-		public MessagePackWriter Begin( int method, int count )
-		{
-			MessagePackWriter writer = _bridge.Request;
-			writer.Reset();
-			writer.WriteRaw( _header );
-			writer.WriteInteger( method );
-			writer.WriteArrayHeader( count );
-			return writer;
 		}
 
 		/// <summary>Whether a fast call can go now (TypeScript takes them, and a depth is free).</summary>
@@ -150,65 +131,27 @@ namespace CSEngine.Bridge
 		/// <summary>Sends the fast call; returns its result or throws the other side's error.</summary>
 		public double CallFast() => _bridge.CallFast( _contract );
 
-		/// <summary>Sends the call; returns the result (MessagePack) or throws the other side's error.</summary>
-		public ReadOnlySpan<byte> Call()
-		{
-			ReadOnlySpan<byte> response = _bridge.Exchange( _bridge.Request.WrittenSpan );
-			MessagePackReader reader = new( response );
-			reader.ReadArrayHeader();
-			if ( !reader.ReadBoolean() )
-			{
-				throw new BridgeException( $"TypeScript {_contract}: {reader.Read()}" );
-			}
-			return response[ reader.Offset.. ];
-		}
+		/// <summary>Starts a call: returns the writer for its arguments.</summary>
+		public SlotWriter Begin( int method ) => _bridge.Begin( _id, _entity, method );
+
+		/// <summary>Sends the call; returns the reader of its result, or throws the other side's error.</summary>
+		public SlotReader Call() => _bridge.Call( _contract );
 	}
 
 	/// <summary>Helpers of the generated code: how values cross.</summary>
 	public static class Wire
 	{
-		public delegate T Reader<out T>( ref MessagePackReader reader );
+		public delegate T Reader<out T>( ref SlotReader reader );
 
-		public static T[] ReadArray<T>( ref MessagePackReader reader, Reader<T> read )
+		/// <summary>An array: its count, then its items.</summary>
+		public static T[] ReadArray<T>( ref SlotReader reader, Reader<T> read )
 		{
-			T[] items = new T[ reader.ReadArrayHeader() ];
+			T[] items = new T[ reader.Int() ];
 			for ( int i = 0; i < items.Length; i++ )
 			{
 				items[ i ] = read( ref reader );
 			}
 			return items;
-		}
-
-		public static byte[] ReadBytes( ref MessagePackReader reader ) =>
-			reader.Read() as byte[] ?? throw new FormatException( "Expected bytes" );
-
-		public static Vector3 ReadVector3( ref MessagePackReader reader )
-		{
-			reader.ReadArrayHeader();
-			return new Vector3( (float)reader.ReadDouble(), (float)reader.ReadDouble(), (float)reader.ReadDouble() );
-		}
-
-		public static Quaternion ReadQuaternion( ref MessagePackReader reader )
-		{
-			reader.ReadArrayHeader();
-			return new Quaternion( (float)reader.ReadDouble(), (float)reader.ReadDouble(), (float)reader.ReadDouble(), (float)reader.ReadDouble() );
-		}
-
-		public static void WriteVector3( MessagePackWriter writer, Vector3 value )
-		{
-			writer.WriteArrayHeader( 3 );
-			writer.WriteDouble( value.X );
-			writer.WriteDouble( value.Y );
-			writer.WriteDouble( value.Z );
-		}
-
-		public static void WriteQuaternion( MessagePackWriter writer, Quaternion value )
-		{
-			writer.WriteArrayHeader( 4 );
-			writer.WriteDouble( value.X );
-			writer.WriteDouble( value.Y );
-			writer.WriteDouble( value.Z );
-			writer.WriteDouble( value.W );
 		}
 	}
 }

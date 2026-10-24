@@ -2,13 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { DataStream, Decode, Encode, MessagePackReader } from "@cse/datastream";
+import { DataStream, Encode, MessagePackReader } from "@cse/datastream";
 import { IArena } from "./Contracts/Arena.contract.ts";
 import {
-	Command, CommandWriter, Hook, LoadGzippedWasm, LoadScriptsWasm, ReadResults,
-	ScriptRuntime,
-	ScriptsWasmUrl, TransformStride,
-	type ScriptBackend, type ScriptHostWorld,
+	Command, CommandWriter, Hook, LinkSlots, LoadGzippedWasm, LoadScriptsWasm,
+	ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl, TransformStride,
+	type ScriptBackend, type ScriptHostWorld, type SlotTransport,
 } from "../Source/Index.ts";
 
 const NoResults = Encode(
@@ -184,11 +183,27 @@ describe( "ScriptRuntime", () => {
 
 	it(
 		"the bridge: a call into C# sends the queued commands first, but not "
-			+ "while C# runs; a backend without Call can't take calls",
+			+ "while C# runs; a backend without slots can't take calls",
 		() => {
 			const backend = Recorder();
-			let serve: ( ( request: Uint8Array ) => Uint8Array ) | null = null;
 			let nested = -1;
+			// "C#": a bridge of its own, the slots linked both ways
+			const ref: { Scripts?: ScriptRuntime; CSharp?: ScriptBridge; } = {};
+			const toCSharp = LinkSlots( () => ref.CSharp! );
+			const fromCSharp = LinkSlots( () => ref.Scripts!.Bridge );
+			const both = (
+				out: SlotTransport,
+				into: SlotTransport,
+			): SlotTransport => ( {
+				Depths: 8,
+				Areas: ( way, d ) => ( way === 0 ? out : into ).Areas( way, d ),
+				Call: ( d ) => out.Call( d ),
+			} );
+
+			const csharp = ref.CSharp = new ScriptBridge(
+				both( fromCSharp.Caller, toCSharp.Served ),
+			);
+			csharp.Resolver = () => ( { Total: () => backend.Batches.length } );
 			const bridged: ScriptBackend = {
 				...backend,
 				Run: ( commands ) => {
@@ -197,22 +212,14 @@ describe( "ScriptRuntime", () => {
 					// in the second phase, C# calls TypeScript (which calls C#
 					// back)
 					if ( backend.Batches.length === 2 ) {
-						expect(
-							Decode(
-								serve!(
-									Encode( ["Sample.IArena", -1, 1, []] ),
-								),
-							),
-						).toEqual( [true, 0] );
+						expect( csharp.CSharp( IArena ).Total() ).toBe( 0 );
 					}
 					return results;
 				},
-				Call: () => Encode( [true, backend.Batches.length] ),
-				Serve: ( handler ) => {
-					serve = handler;
-				},
+				Slots: both( toCSharp.Caller, fromCSharp.Served ),
 			};
-			const scripts = new ScriptRuntime(
+
+			const scripts = ref.Scripts = new ScriptRuntime(
 				bridged,
 				new DataStream(),
 				World( true ),
@@ -240,7 +247,7 @@ describe( "ScriptRuntime", () => {
 				World( true ),
 			);
 			expect( () => lone.Bridge.CSharp( IArena ).Total() )
-				.toThrow( "This C# runtime can't take calls (no bridge)" );
+				.toThrow( "C# Sample.IArena: C# is not connected" );
 		},
 	);
 
@@ -278,19 +285,37 @@ describe( "ScriptRuntime", () => {
 describe( "LoadScriptsWasm", () => {
 	// what the runtime registered for C# to import ("cse-bridge")
 	type Imports = {
-		Call( request: Uint8Array ): Uint8Array;
-		CallSlot( depth: number, length: number ): number;
-		TakeOverflow(): Uint8Array;
+		CallSlot( depth: number, version: number ): number;
 		CallFast( depth: number ): number;
 		TakeError(): string;
 	};
 	const imports = new Map<string, Imports>();
+	// the slot exports over a heap: numbers at 0 (4), units at 32 (8), bytes
+	// at 48 (16); C# doubles the first number and says version 3
+	const grown: number[][] = [];
+	const SlotExportsOver = ( _heap: Uint8Array ) => ( {
+		SlotDepths: () => 1,
+		AreaAddress: ( _way: number, _depth: number, kind: number ) => (
+			[ 0, 32, 48 ][kind]!
+		),
+		AreaLength: ( _way: number, _depth: number, kind: number ) => (
+			[ 4, 8, 16 ][kind]!
+		),
+		GrowArea: ( ...args: number[] ) => {
+			grown.push( args );
+		},
+		CallSlot: () => {
+			const numbers = new Float64Array( heap.buffer, 0, 1 );
+
+			numbers[0] = numbers[0]! * 2;
+			return ( 3 << 1 ) | 1;
+		},
+	} );
 	// the WebAssembly heap: one-byte slots at 0 (incoming) and 1 (outgoing)
-	const heap = new Uint8Array( 8 );
+	let heap = new Uint8Array( 64 );
 	const Exports = (
 		start: () => string,
 		run: () => Uint8Array,
-		call: ( request: Uint8Array ) => Uint8Array = ( r ) => r,
 	) => ( {
 		create: async () => ( {
 			getConfig: () => ( { mainAssemblyName: "MyGame" } ),
@@ -305,15 +330,8 @@ describe( "LoadScriptsWasm", () => {
 				CSEngine: {
 					Browser: {
 						ScriptExports: {
-							Start: start, Run: run, Call: call,
-							SlotsAddress: () => 0, SlotSize: () => 1,
-							SlotDepths: () => 1,
-							// C# answers a one-byte request with it doubled
-							CallSlot: () => {
-								heap[0] = heap[0]! * 2;
-								return 1;
-							},
-							TakeOverflow: () => new Uint8Array(),
+							Start: start, Run: run,
+							...SlotExportsOver( heap ),
 						},
 					},
 				},
@@ -385,37 +403,55 @@ describe( "LoadScriptsWasm", () => {
 	} );
 
 	it(
-		"connects the bridge: TypeScript's calls go to ScriptExports.Call, "
-			+ "C#'s imports reach the handler given to Serve",
+		"connects the bridge: the slots' areas viewed in the heap (anew when "
+			+ "they move or the memory grows), C#'s calls reach the server "
+			+ "given "
+			+ "to ServeSlots",
 		async () => {
-			const call = vi.fn(
-				( request: Uint8Array ) => Uint8Array.of( request.length ),
-			);
 			const backend = await LoadScriptsWasm(
 				"file:///b/dotnet.js",
 				async () => ( {
-					dotnet: Exports( () => "", () => NoResults, call ),
+					dotnet: Exports( () => "", () => NoResults ),
 				} ),
 			);
-			expect( backend.Call!( Uint8Array.of( 1, 2 ) ) )
-				.toEqual( Uint8Array.of( 2 ) );
+			const slots = backend.Slots!;
+			const areas = slots.Areas( 0, 0 );
+
+			expect( slots.Depths ).toBe( 1 );
+			expect( [ areas.Numbers.byteOffset, areas.Numbers.length ] )
+				.toEqual( [ 0, 4 ] );
+			expect( [ areas.Chars.byteOffset, areas.Bytes.byteOffset ] )
+				.toEqual( [ 32, 48 ] );
+			// C# answers with the first number doubled, the slot's version 3
+			areas.Numbers[0] = 21;
+			const answer = slots.Call( 0 );
+
+			expect( [ answer & 1, answer >> 1, areas.Numbers[0] ] )
+				.toEqual( [ 1, 3, 42 ] );
+			// the version changed: viewed anew; the same: as they are
+			const numbers = areas.Numbers;
+
+			areas.Sync( 3 );
+			expect( areas.Numbers ).not.toBe( numbers );
+			const again = areas.Numbers;
+
+			areas.Sync( 3 );
+			expect( areas.Numbers ).toBe( again );
+			// an area grown by TypeScript: viewed anew at once
+			areas.Grow( "Chars", 100 );
+			expect( grown ).toEqual( [ [ 0, 0, 1, 100 ] ] );
+			// the memory grew: every view anew
+			heap = new Uint8Array( 128 );
+			expect( slots.Areas( 1, 0 ).Bytes.buffer ).toBe( heap.buffer );
+
 			const bridge = imports.get( "cse-bridge" )!;
-			expect( () => bridge.Call( Uint8Array.of() ) )
+
+			expect( () => bridge.CallSlot( 0, 0 ) )
 				.toThrow( "C# called TypeScript before the bridge was ready" );
-			backend.Serve!(
-				( request ) => Uint8Array.of( request.length * 10 ),
+			backend.ServeSlots!(
+				{ ServeSlot: ( depth, version ) => depth + version },
 			);
-			expect( bridge.Call( Uint8Array.of( 1, 2, 3 ) ) )
-				.toEqual( Uint8Array.of( 30 ) );
-			// through the shared slots: a request that fits one goes by the
-			// heap; C#'s calls are read from (and answered in) its outgoing
-			// slot
-			expect( [...backend.Call!( Uint8Array.of( 21 ) )] ).toEqual( [42] );
-			heap[1] = 7;
-			expect( bridge.CallSlot( 0, 1 ) ).toBe( 1 );
-			expect( heap[1] ).toBe( 10 );
-			expect( bridge.TakeOverflow ).toBeTypeOf( "function" );
-			expect( () => bridge.TakeOverflow() ).not.toThrow();
+			expect( bridge.CallSlot( 2, 5 ) ).toBe( 7 );
 			// a runtime built before the fast calls: none
 			expect( backend.Fast ).toBeNull();
 			expect( backend.Hooks ).toBeNull();

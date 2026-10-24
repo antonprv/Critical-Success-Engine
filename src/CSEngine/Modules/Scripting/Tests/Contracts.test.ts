@@ -98,7 +98,7 @@ describe( "the contract compiler", () => {
 			).Outputs[1]!.Text;
 			expect( csharp ).not.toContain( "namespace" );
 			expect( csharp ).toContain( "internal static class A_Contracts" );
-			expect( csharp ).toContain( "_target.Begin( 0, 0 );" );
+			expect( csharp ).toContain( "_target.Begin( 0 );" );
 			// a file of structs and enums only registers nothing
 			expect(
 				CompileContracts(

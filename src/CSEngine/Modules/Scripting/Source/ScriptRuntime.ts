@@ -2,8 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Cross, type DataStream } from "@cse/datastream";
-import { ScriptBridge, type FastTransport } from "./Bridge.ts";
-import type { FastServer } from "./ScriptsWasmLoader.ts";
+import {
+	ScriptBridge, type FastTransport, type SlotTransport,
+} from "./Bridge.ts";
+import type { FastServer, SlotServer } from "./ScriptsWasmLoader.ts";
 import {
 	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
 	type InputSnapshot, type LogLevel, type OverlapEvent,
@@ -14,10 +16,10 @@ export interface ScriptBackend {
 	/** The C# component classes it found (simple and full names). */
 	readonly Names: string[];
 	Run( commands: Uint8Array ): Uint8Array;
-	/** TypeScript calling a contract implemented in C# (see Bridge.ts). */
-	Call?( request: Uint8Array ): Uint8Array;
+	/** Calls of contracts through the shared slots (see Bridge.ts). */
+	readonly Slots?: SlotTransport | null;
 	/** Where C#'s calls of contracts implemented in TypeScript go. */
-	Serve?( handler: ( request: Uint8Array ) => Uint8Array ): void;
+	ServeSlots?( server: SlotServer ): void;
 	/** Fast calls of methods of numbers alone (see Bridge.ts). */
 	readonly Fast?: FastTransport | null;
 	/** Where C#'s fast calls go. */
@@ -162,23 +164,16 @@ export class ScriptRuntime {
 		this._backend = backend;
 		this._world = world;
 		this._stream = stream;
-		this.Bridge = new ScriptBridge( ( request ) => {
-			if ( !backend.Call ) {
-				throw new Error(
-					"This C# runtime can't take calls (no bridge)",
-				);
-			}
-			if ( !this._running && this._commands.Count > 0 ) {
-				this.Send();
-			}
-			return backend.Call( request );
-		}, backend.Fast ?? null );
+		this.Bridge = new ScriptBridge(
+			backend.Slots ?? null,
+			backend.Fast ?? null,
+		);
 		this.Bridge.BeforeCall = () => {
 			if ( !this._running && this._commands.Count > 0 ) {
 				this.Send();
 			}
 		};
-		backend.Serve?.( ( request ) => this.Bridge.Serve( request ) );
+		backend.ServeSlots?.( this.Bridge );
 		backend.ServeFast?.( this.Bridge );
 		stream.Connect( {
 			Send: ( bytes ) => this._commands.Stream( bytes ),

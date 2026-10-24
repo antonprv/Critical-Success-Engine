@@ -1,18 +1,22 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Cross, MessagePackReader, MessagePackWriter } from "@cse/datastream";
+import { Cross } from "@cse/datastream";
 import {
 	Contract, CSharpBindings, InjectWith, type Container,
 } from "@cse/di";
+import {
+	LocalAreas, SlotReader, SlotWriter, type SlotAreas,
+} from "./SlotCodec.ts";
 
 // TypeScript and C# calling each other through contracts (declared once, in
-// .contract files; the generated code registers each one here). A call is a
-// MessagePack array [contract, entity, method, args] answered with [true,
-// value] or [false, error]; both runtimes share one thread, so it is a plain
-// synchronous call in either direction. A method of numbers and booleans
-// alone goes the fast way instead: its arguments and result as doubles in
-// memory both runtimes share, no MessagePack at all (FastTransport).
+// .contract files; the generated code registers each one here). A call is
+// written in place into memory both runtimes share (SlotTransport, SlotCodec):
+// the contract's number, the entity, the method, the arguments in order; the
+// answer goes into the same place. Both runtimes share one thread, so it is a
+// plain synchronous call in either direction. A method of numbers and booleans
+// alone goes the fast way: its arguments and result as doubles in a slot of
+// their own (FastTransport).
 
 /**
  * A fast call of a contract on one target: the method, how many arguments,
@@ -33,14 +37,17 @@ export interface ContractBridge<T> {
 	 * An object implementing the contract by calling the other side: the
 	 * fast way when there is one (`fast`) for methods of numbers alone.
 	 */
-	Proxy(
-		call: ( method: number, args: unknown[] ) => unknown,
-		fast: FastCall | null,
-	): T;
+	Proxy( call: SlotCall, fast: FastCall | null ): T;
 	/**
-	 * Runs a call from the other side on an implementation; the wire result.
+	 * Runs a call from the other side on an implementation: reads its
+	 * arguments, writes its result.
 	 */
-	Dispatch( target: T, method: number, args: unknown[] ): unknown;
+	Dispatch(
+		target: T,
+		method: number,
+		args: SlotReader,
+		result: SlotWriter,
+	): void;
 	/**
 	 * Runs a fast call from the other side: its arguments at `at` of
 	 * `numbers`; the result as a number (undefined: no fast method).
@@ -51,6 +58,64 @@ export interface ContractBridge<T> {
 		numbers: Float64Array,
 		at: number,
 	): number | undefined;
+}
+
+/** A call of a contract on one target, written in place. */
+export interface SlotCall {
+	/** Starts a call: the writer for its arguments. */
+	Begin( method: number ): SlotWriter;
+	/** Sends it: the reader of its result (read it at once). */
+	Call(): SlotReader;
+}
+
+/**
+ * The slots both runtimes share: per depth of nesting each way (way 0:
+ * TypeScript calling C#, 1: C# calling TypeScript) three typed areas.
+ */
+export interface SlotTransport {
+	readonly Depths: number;
+	/** A slot's areas (views of the shared memory). */
+	Areas( way: number, depth: number ): SharedAreas;
+	/**
+	 * Calls C# with the incoming slot of `depth`: (the slot's version << 1)
+	 * | 1 when it answered, | 0 when it threw (the error's text in the slot).
+	 */
+	Call( depth: number ): number;
+}
+
+/** A slot's areas in shared memory: viewed anew when they moved. */
+export interface SharedAreas extends SlotAreas {
+	/** The other side says the slot's version: views anew if it changed. */
+	Sync( version: number ): void;
+}
+
+/**
+ * Two bridges in one realm back to back (tests, tools): `Caller` is the
+ * calling bridge's transport, `Served` the other's - both see the same areas,
+ * as the two runtimes share memory. The served bridge runs each call.
+ */
+export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
+	Caller: SlotTransport;
+	Served: SlotTransport;
+} {
+	const slots = Array.from(
+		{ length: depths },
+		(): SharedAreas => Object.assign(
+			LocalAreas(),
+			{ Sync: () => undefined },
+		),
+	);
+	const areas = ( _way: number, depth: number ): SharedAreas => slots[depth]!;
+
+	// one transport for both: the served side reads its calls from the same
+	// areas (its own calls go through a link of their own)
+	const transport: SlotTransport = {
+		Depths: depths,
+		Areas: areas,
+		Call: ( depth ) => served().ServeSlot( depth, 0 ),
+	};
+
+	return { Caller: transport, Served: transport };
 }
 
 interface Registered {
@@ -159,8 +224,15 @@ export class ScriptBridge {
 
 	private _error = "";
 
+	private _calling = 0;
+
+	/** A writer and a reader per depth: nothing is made per call. */
+	private readonly _writers: SlotWriter[] = [];
+
+	private readonly _readers: SlotReader[] = [];
+
 	public constructor(
-		private readonly _callCSharp: ( request: Uint8Array ) => Uint8Array,
+		private readonly _slots: SlotTransport | null,
 		private readonly _fast: FastTransport | null = null,
 	) {
 	}
@@ -224,37 +296,58 @@ export class ScriptBridge {
 			},
 		};
 
-		return Bridge.Proxy( ( method, args ) => {
-			// a writer per depth: C# may call back into TypeScript, which may
-			// call C# again, before this request has gone
-			const writer = this.Writer( this._requests, this._calling );
-			writer.WriteArrayHeader( 4 );
-			writer.WriteString( contract.Name );
-			writer.WriteNumber( entity );
-			writer.WriteNumber( method );
-			writer.Write( args );
-			this._calling++;
-			let response: Uint8Array;
+		const slots = this._slots;
+		let depth = 0;
+		const slow: SlotCall = {
+			Begin: ( method ) => {
+				if ( !slots ) {
+					throw new Error(
+						`C# ${ contract.Name }: C# is not connected`,
+					);
+				}
+				this.BeforeCall();
+				depth = this._calling;
+				if ( depth >= slots.Depths ) {
+					throw new Error(
+						`C# ${ contract.Name }: calls nested deeper than `
+							+ `${ slots.Depths }`,
+					);
+				}
+				const writer = ( this._writers[depth] ??= new SlotWriter(
+					slots.Areas( 0, depth ),
+				) ).Reset( slots.Areas( 0, depth ) );
 
-			try {
-				response = this._callCSharp( writer.Bytes );
-			} finally {
-				this._calling--;
-			}
-			Cross( writer.Bytes.length + response.length );
-			// [ok, value]; whatever follows it is not ours (a reused buffer)
-			const reader = new MessagePackReader( response );
-			reader.ReadArrayHeader();
-			const ok = reader.Read() as boolean;
-			const value = reader.Read();
+				writer.Number( Id );
+				writer.Number( entity );
+				writer.Number( method );
+				return writer;
+			},
+			Call: () => {
+				const at = depth;
+				const areas = slots!.Areas( 0, at );
+				let answer: number;
 
-			if ( !ok ) {
-				throw new Error(
-					`C# ${ contract.Name }: ${ String( value ) }`,
-				);
-			}
-			return value;
-		}, call ) as T;
+				this._calling = at + 1;
+				try {
+					answer = slots!.Call( at );
+				} finally {
+					this._calling = at;
+				}
+				Cross( 0 );
+				areas.Sync( answer >> 1 );
+				const reader = ( this._readers[at] ??= new SlotReader( areas ) )
+					.Reset( areas );
+
+				if ( ( answer & 1 ) === 0 ) {
+					throw new Error(
+						`C# ${ contract.Name }: ${ reader.String() }`,
+					);
+				}
+				return reader;
+			},
+		};
+
+		return Bridge.Proxy( slow, call ) as T;
 	}
 
 	/**
@@ -310,60 +403,40 @@ export class ScriptBridge {
 		return error;
 	}
 
-	/** Writers kept for requests and answers, one per depth of nesting. */
-	private readonly _requests: MessagePackWriter[] = [];
+	/**
+	 * Runs a call from C# written in the outgoing slot of `depth` (its
+	 * version: viewed anew if it moved); the result goes into the same slot. 1,
+	 * or 0 when it failed (the error's text in the slot).
+	 */
+	public ServeSlot( depth: number, version: number ): number {
+		const areas = this._slots!.Areas( 1, depth );
 
-	private readonly _answers: MessagePackWriter[] = [];
-
-	private _calling = 0;
-
-	private _serving = 0;
-
-	private Writer(
-		pool: MessagePackWriter[],
-		depth: number,
-	): MessagePackWriter {
-		const writer = pool[depth] ??= new MessagePackWriter();
-		writer.Reset();
-		return writer;
-	}
-
-	/** Runs a call from C# (a MessagePack request) and answers it. */
-	public Serve( request: Uint8Array ): Uint8Array {
-		this._serving++;
-		let answer: Uint8Array;
+		areas.Sync( version );
+		const args = new SlotReader( areas );
+		const result = new SlotWriter( areas );
 
 		try {
-			answer = this.Answer( true, this.Run( request ) );
+			const id = args.Number();
+			const entity = args.Number();
+			const method = args.Number();
+			const registered = ContractsById.get( id );
+
+			if ( !registered ) {
+				throw new Error(
+					`TypeScript doesn't know the contract ${ id } (is its `
+						+ ".contract.ts imported?)",
+				);
+			}
+			const target = this.Target( registered.Contract, entity );
+
+			// the arguments are read whole before the result is written
+			registered.Bridge.Dispatch( target, method, args, result );
+			Cross( 0 );
+			return 1;
 		} catch ( error ) {
-			answer = this.Answer( false, ( error as Error ).message );
-		} finally {
-			this._serving--;
+			result.Reset().String( ( error as Error ).message );
+			return 0;
 		}
-		Cross( request.length + answer.length );
-		return answer;
-	}
-
-	/** [ok, value] in this depth's writer (the caller copies it at once). */
-	private Answer( ok: boolean, value: unknown ): Uint8Array {
-		const writer = this.Writer( this._answers, this._serving - 1 );
-		writer.WriteArrayHeader( 2 );
-		writer.WriteBoolean( ok );
-		writer.Write( value );
-		return writer.Bytes;
-	}
-
-	private Run( request: Uint8Array ): unknown {
-		const [name, entity, method, args] = new MessagePackReader(
-			request,
-		).Read() as [string, number, number, unknown[]];
-		const { Contract: contract, Bridge } = Registration( name );
-
-		return Bridge.Dispatch(
-			this.Target( contract, entity ),
-			method,
-			args,
-		);
 	}
 
 	/** What implements `contract` on `entity` (or the game's), else throws. */
@@ -382,23 +455,6 @@ export class ScriptBridge {
 		return target;
 	}
 }
-
-/** Helpers of the generated code (how values cross). */
-export const Wire = {
-	/** `convert` applied unless the value is null (or undefined). */
-	Maybe<T, R>( value: T | null | undefined, convert: ( value: T ) => R ): R
-		| null {
-		return value === null || value === undefined ? null : convert( value );
-	},
-	/** A vec3 as it crosses: [x, y, z]. */
-	Vec3( value: { X: number; Y: number; Z: number; } ): number[] {
-		return [value.X, value.Y, value.Z];
-	},
-	/** A quat as it crosses: [x, y, z, w]. */
-	Quat( value: { X: number; Y: number; Z: number; W: number; } ): number[] {
-		return [value.X, value.Y, value.Z, value.W];
-	},
-};
 
 /** The bridge of the game's C# scripts, for DI. */
 export const IScriptBridge = Contract<ScriptBridge>(

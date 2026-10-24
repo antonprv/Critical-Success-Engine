@@ -25,52 +25,44 @@ namespace CSEngine.Browser
 		public static string Start( string assemblyName )
 		{
 			_host = new ScriptHost();
-			_host.Bridge.Send = CallTypeScript;
-			_host.Bridge.SendSlot = CallTypeScriptSlot;
-			_host.Bridge.TakeTypeScriptOverflow = TakeTypeScriptOverflow;
+			_host.Bridge.SendSlot = depth => CallTypeScriptSlot( depth, _host.Bridge.Slots.Outgoing( depth ).Version );
 			_host.Bridge.SendFast = CallTypeScriptFast;
 			_host.Bridge.TakeTypeScriptError = TakeTypeScriptError;
 			_host.Registry.Register( Assembly.Load( assemblyName ) );
 			return string.Join( ",", _host.Registry.Names );
 		}
 
-		/// <summary>One phase: commands in, results out (both MessagePack, see Protocol.cs).</summary>
+		/// <summary>One phase: commands in, results out (see Protocol.cs).</summary>
 		[JSExport]
 		public static byte[] Run( byte[] commands ) => Host.Run( commands );
 
-		/// <summary>TypeScript calling a contract implemented in C# (see Bridge/Contracts.cs).</summary>
-		[JSExport]
-		public static byte[] Call( byte[] request ) => Host.Call( request );
-
-		/// <summary>C# calling a contract implemented in TypeScript: the runtime's "cse-bridge" module answers.</summary>
-		[JSImport( "Call", "cse-bridge" )]
-		private static partial byte[] CallTypeScript( byte[] request );
-
-		// The shared slots (Bridge/SharedSlots.cs): a call carries only where and how long its message is.
-
-		/// <summary>Where the shared slots are in the WebAssembly memory.</summary>
-		[JSExport]
-		public static int SlotsAddress() => (int)Host.Bridge.Slots.Address;
-
-		[JSExport]
-		public static int SlotSize() => SharedSlots.SlotSize;
+		// The shared slots (Bridge/SharedSlots.cs): a call is written into typed areas both sides read in place. A call's
+		// answer carries the slot's version with its status ((version << 1) | ok): an area that grew (moved) is viewed anew.
 
 		[JSExport]
 		public static int SlotDepths() => SharedSlots.Depths;
 
-		/// <summary>TypeScript calling C# with its request in an incoming slot; the answer's length (-1: TakeOverflow).</summary>
+		/// <summary>Where an area of a slot is (way 0: incoming, 1: outgoing; kind 0: numbers, 1: string units, 2: bytes).</summary>
 		[JSExport]
-		public static int CallSlot( int depth, int length ) => Host.Bridge.ServeSlot( depth, length );
+		public static int AreaAddress( int way, int depth, int kind ) => (int)Host.Bridge.Slots.AreaAddress( way, depth, kind );
 
 		[JSExport]
-		public static byte[] TakeOverflow() => Host.Bridge.TakeOverflow();
+		public static int AreaLength( int way, int depth, int kind ) => Host.Bridge.Slots.AreaLength( way, depth, kind );
 
-		/// <summary>C# calling TypeScript with its request in an outgoing slot; the answer's length (-1: TakeOverflow).</summary>
+		[JSExport]
+		public static void GrowArea( int way, int depth, int kind, int count ) => Host.Bridge.Slots.GrowArea( way, depth, kind, count );
+
+		/// <summary>TypeScript calling a contract implemented in C#, written in an incoming slot: (version &lt;&lt; 1) | ok.</summary>
+		[JSExport]
+		public static int CallSlot( int depth )
+		{
+			int ok = Host.Bridge.ServeSlot( depth );
+			return ( Host.Bridge.Slots.Incoming( depth ).Version << 1 ) | ok;
+		}
+
+		/// <summary>C# calling TypeScript, written in an outgoing slot of this version: 1, or 0 when it threw.</summary>
 		[JSImport( "CallSlot", "cse-bridge" )]
-		private static partial int CallTypeScriptSlot( int depth, int length );
-
-		[JSImport( "TakeOverflow", "cse-bridge" )]
-		private static partial byte[] TakeTypeScriptOverflow();
+		private static partial int CallTypeScriptSlot( int depth, int version );
 
 		// A hook run without MessagePack (ScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
 

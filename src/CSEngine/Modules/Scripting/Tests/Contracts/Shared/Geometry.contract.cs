@@ -7,7 +7,6 @@
 #pragma warning disable CA2255 // a module initializer registers the contracts
 
 using CSEngine.Bridge;
-using CSEngine.Messaging;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -32,28 +31,27 @@ namespace Sample.Shared
 		public string? Name { get; set; }
 
 		/// <summary>Writes it as it crosses to TypeScript: its fields in order.</summary>
-		public static void WriteWire( MessagePackWriter writer, Place value )
+		public static void WriteWire( SlotWriter writer, Place value )
 		{
-			writer.WriteArrayHeader( 3 );
-			Wire.WriteVector3( writer, value.At );
-			Wire.WriteQuaternion( writer, value.Facing );
+			writer.Vector3( value.At );
+			writer.Quaternion( value.Facing );
 			if ( value.Name is null )
 			{
-				writer.WriteNil();
+				writer.Bool( false );
 			}
 			else
 			{
-				writer.WriteString( value.Name );
+				writer.Bool( true );
+				writer.String( value.Name );
 			}
 		}
 
-		public static Place ReadWire( ref MessagePackReader reader )
+		public static Place ReadWire( ref SlotReader reader )
 		{
-			reader.ReadArrayHeader();
 			Place value = new();
-			value.At = Wire.ReadVector3( ref reader );
-			value.Facing = Wire.ReadQuaternion( ref reader );
-			value.Name = ( reader.TryReadNil() ? default( string? ) : reader.ReadString() );
+			value.At = reader.Vector3();
+			value.Facing = reader.Quaternion();
+			value.Name = ( reader.Bool() ? reader.String() : default( string? ) );
 			return value;
 		}
 	}

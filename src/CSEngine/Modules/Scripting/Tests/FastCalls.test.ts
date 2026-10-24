@@ -55,7 +55,7 @@ const Length = 16;
 function FastPair( depths = 2 ) {
 	const callerNumbers = new Float64Array( Length * depths * 2 );
 	let servedNumbers = new Float64Array( Length * depths * 2 );
-	const served: ScriptBridge = new ScriptBridge( () => new Uint8Array(), {
+	const served: ScriptBridge = new ScriptBridge( null, {
 		// the memory "grows" in every call: the bridge must view it anew
 		View: () => servedNumbers,
 		Length,
@@ -83,9 +83,7 @@ function FastPair( depths = 2 ) {
 		},
 		TakeError: () => served.TakeError(),
 	};
-	const caller = new ScriptBridge( () => {
-		throw new Error( "the MessagePack way was taken" );
-	}, transport );
+	const caller = new ScriptBridge( null, transport );
 	const arena = new Arena();
 
 	served.Resolver = ( contract, entity ) => (
@@ -120,7 +118,7 @@ describe(
 			expect( before ).toBe( 6 );
 			// a method of other values still takes MessagePack
 			expect( () => proxy.Fail( "x" ) )
-				.toThrow( "the MessagePack way was taken" );
+				.toThrow( "C# Sample.IArena: C# is not connected" );
 		} );
 
 		it( "a failure crosses back as the error", () => {

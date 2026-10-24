@@ -7,7 +7,6 @@
 #pragma warning disable CA2255 // a module initializer registers the contracts
 
 using CSEngine.Bridge;
-using CSEngine.Messaging;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -52,37 +51,37 @@ namespace TestGame
 				fast_[ 0 ] = amount;
 				return (int)_target.CallFast();
 			}
-			MessagePackWriter args_ = _target.Begin( 0, 1 );
-			args_.WriteInteger( amount );
-			MessagePackReader result_ = new( _target.Call() );
-			return checked( (int)result_.ReadInteger() );
+			SlotWriter args_ = _target.Begin( 0 );
+			args_.Number( amount );
+			SlotReader result_ = _target.Call();
+			return result_.Int();
 		}
 
 		public string Label()
 		{
-			_target.Begin( 1, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return result_.ReadString();
+			_target.Begin( 1 );
+			SlotReader result_ = _target.Call();
+			return result_.String();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="ICounter"/> on what implements it in C#.</summary>
 	file static class ICounterDispatch
 	{
-		public static void Run( ICounter target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( ICounter target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
-				int value_ = target_.Add( checked( (int)args_.ReadInteger() ) );
-				result_.WriteInteger( value_ );
+				int value_ = target_.Add( args_.Int() );
+				result_.Number( value_ );
 				break;
 			}
 			case 1:
 			{
 				string value_ = target_.Label();
-				result_.WriteString( value_ );
+				result_.String( value_ );
 				break;
 			}
 			default:
@@ -120,25 +119,25 @@ namespace TestGame
 
 		public string Greet( string name, Vector3 at )
 		{
-			MessagePackWriter args_ = _target.Begin( 0, 2 );
-			args_.WriteString( name );
-			Wire.WriteVector3( args_, at );
-			MessagePackReader result_ = new( _target.Call() );
-			return result_.ReadString();
+			SlotWriter args_ = _target.Begin( 0 );
+			args_.String( name );
+			args_.Vector3( at );
+			SlotReader result_ = _target.Call();
+			return result_.String();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="IGreeter"/> on what implements it in C#.</summary>
 	file static class IGreeterDispatch
 	{
-		public static void Run( IGreeter target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IGreeter target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
-				string value_ = target_.Greet( args_.ReadString(), Wire.ReadVector3( ref args_ ) );
-				result_.WriteString( value_ );
+				string value_ = target_.Greet( args_.String(), args_.Vector3() );
+				result_.String( value_ );
 				break;
 			}
 			default:
@@ -164,23 +163,23 @@ namespace TestGame
 				_target.BeginFast( 0, 0 );
 				return (int)_target.CallFast();
 			}
-			_target.Begin( 0, 0 );
-			MessagePackReader result_ = new( _target.Call() );
-			return checked( (int)result_.ReadInteger() );
+			_target.Begin( 0 );
+			SlotReader result_ = _target.Call();
+			return result_.Int();
 		}
 	}
 
 	/// <summary>Runs TypeScript's calls of <see cref="IClock"/> on what implements it in C#.</summary>
 	file static class IClockDispatch
 	{
-		public static void Run( IClock target_, int method_, ref MessagePackReader args_, MessagePackWriter result_ )
+		public static void Run( IClock target_, int method_, ref SlotReader args_, SlotWriter result_ )
 		{
 			switch ( method_ )
 			{
 			case 0:
 			{
 				int value_ = target_.Ticks();
-				result_.WriteInteger( value_ );
+				result_.Number( value_ );
 				break;
 			}
 			default:
