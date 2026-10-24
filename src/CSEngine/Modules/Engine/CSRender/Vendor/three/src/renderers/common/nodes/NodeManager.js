@@ -699,7 +699,10 @@ class NodeManager extends DataMap {
 
 			if ( this.renderer.lighting.enabled ) {
 
-				_cacheKeyValues.push( lightsNode.getCacheKey( true ) );
+				// CSE: the lights' own part computed again each call (light ids, shadows - they change without a
+				// version), the rest of their node graph from its cache by version: forcing the whole graph walked it
+				// every frame with a Set, arrays and strings per node - most of the render worker's garbage
+				_cacheKeyValues.push( lightsNode.getCacheKey(), lightsNode.customCacheKey() );
 
 				_cacheKeyValues.push( this.renderer.shadowMap.enabled ? 1 : 0 );
 				_cacheKeyValues.push( this.renderer.shadowMap.type );
