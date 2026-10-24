@@ -839,6 +839,12 @@ describe( "PhysicsWorker", () => {
 			reply( { state: PhysState.SyncAck, token: 1 } );
 		}
 
+		public returned: ArrayBuffer[] = [];
+
+		public ReturnBuffers( buffers: ArrayBuffer[] ): void {
+			this.returned.push( ...buffers );
+		}
+
 		public ReadStepPhases(): Float64Array {
 			return new Float64Array( [0.5, 1, 2, 3] );
 		}
@@ -915,6 +921,11 @@ describe( "PhysicsWorker", () => {
 
 			port.Receive( { commands: ["later"] } );
 			expect( world.applied ).toEqual( [["early"], ["later"]] );
+			// the snapshot buffers the game logic read come back for reuse
+			const back = new ArrayBuffer( 8 );
+
+			port.Receive( { commands: [], buffers: [ back ] } );
+			expect( world.returned ).toEqual( [ back ] );
 
 			advance( 10 );
 			advance( 10 );

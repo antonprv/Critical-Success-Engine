@@ -141,22 +141,29 @@ export class PhysicsService {
 	}
 
 	/**
-	 * Sends everything queued since the last flush as one message. The runtime
-	 * calls this at the end of each tick/frame.
+	 * Sends everything queued since the last flush as one message, with the
+	 * snapshot buffers read since (back to the physics for its next steps).
+	 * The runtime calls this at the end of each tick/frame.
 	 */
 	public Flush(): void {
 		if ( this.Failed ) {
 			this._queue.length = 0;
+			this._returning.length = 0;
 			return;
 		}
-		if ( this._queue.length === 0 ) {
+		if ( this._queue.length === 0 && this._returning.length === 0 ) {
 			return;
 		}
+		const buffers = this._returning.splice( 0 );
 		const message: GameLogicToPhysicsMessage = {
 			commands: this._queue.splice( 0, this._queue.length ),
+			buffers,
 		};
-		this._port.postMessage( message );
+		this._port.postMessage( message, buffers );
 	}
+
+	/** Snapshot buffers read, going back with the next flush. */
+	private readonly _returning: ArrayBuffer[] = [];
 
 	public SpawnBody( args: SpawnBodyArgs ): void {
 		const kind = args.objectKind ?? PhysObjectKind.Solid;
@@ -575,6 +582,8 @@ export class PhysicsService {
 		}
 
 		this.OnStep?.( message.step, events );
+		// read: back to the physics for its next steps
+		this._returning.push( message.bodies, message.characters );
 	}
 
 	//#endregion

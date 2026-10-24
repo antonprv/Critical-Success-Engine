@@ -33,6 +33,9 @@ import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type Tuple3 = [number, number, number];
 
+/** Snapshot buffers kept for reuse: a few steps can be in flight at once. */
+const SnapshotPoolSize = 6;
+
 /**
  * Defaults identical to Framework.Physics.CharacterMoveOptions /
  * PhysicsWorldSettings in C#.
@@ -1071,16 +1074,44 @@ export class PhysicsWorld {
 		return ReadView( this._bridge.GetStepPhases() );
 	}
 
-	// Fresh buffers every tick on purpose: once a buffer is in postMessage's
-	// transfer list it is permanently detached from this realm, so there is no
-	// pool to safely reuse.
+	/**
+	 * A buffer of at least `bytes` for a step's snapshot: one the game logic
+	 * gave back (ReturnBuffers), else a new one (with room to grow). A step
+	 * makes nothing new once the pool has them.
+	 */
+	private TakeBuffer( bytes: number ): ArrayBuffer {
+		const pool = this._pool;
+
+		for ( let i = pool.length - 1; i >= 0; i-- ) {
+			if ( pool[i]!.byteLength >= bytes ) {
+				return pool.splice( i, 1 )[0]!;
+			}
+		}
+		return new ArrayBuffer( FMath.Max( bytes * 2, 1024 ) );
+	}
+
+	/**
+	 * Snapshot buffers the game logic read and gave back, for the next steps
+	 * (a few are kept, the larger ones).
+	 */
+	public ReturnBuffers( buffers: ArrayBuffer[] ): void {
+		const pool = this._pool;
+
+		pool.push( ...buffers );
+		if ( pool.length > SnapshotPoolSize ) {
+			pool.sort( ( a, b ) => b.byteLength - a.byteLength );
+			pool.length = SnapshotPoolSize;
+		}
+	}
+
+	private readonly _pool: ArrayBuffer[] = [];
+
 	private PackBodies( flat: ArrayLike<number> ): {
 		bodies: Float64Array<ArrayBuffer>;
 		bodyCount: number;
 	} {
-		const bodies = new Float64Array(
-			FMath.Floor( flat.length / BODY_STRIDE ) * BODY_STRIDE,
-		);
+		const length = FMath.Floor( flat.length / BODY_STRIDE ) * BODY_STRIDE;
+		const bodies = new Float64Array( this.TakeBuffer( length * 8 ) );
 		let bodyCount = 0;
 
 		for ( let i = 0; i + BODY_STRIDE - 1 < flat.length; i += BODY_STRIDE ) {
@@ -1099,61 +1130,66 @@ export class PhysicsWorld {
 			// Characters report their own authoritative position (see
 			// CharacterEntry.position), not the integrated pose.
 			const character = this._characters.get( entry.entityId );
-			const position = character
-				? character.position
-				: PhysicsWorld.EntityOrigin( entry, flat, i );
-			bodies.set( position, base + 1 );
+
+			if ( character ) {
+				bodies.set( character.position, base + 1 );
+			} else {
+				PhysicsWorld.EntityOrigin( entry, bodies, base );
+			}
 			bodyCount++;
 		}
 		return { bodies, bodyCount };
 	}
 
 	/**
-	 * Undoes the hull centroid shift, so the entity's origin stays where its
-	 * source shape was.
+	 * Undoes the hull centroid shift in place (at `base`: id, position,
+	 * orientation), so the entity's origin stays where its source shape was.
 	 */
 	private static EntityOrigin(
 		entry: BodyEntry,
-		flat: ArrayLike<number>,
-		i: number,
-	): Vec3Tuple {
-		const o = entry.centroidOffset;
-		const position: Vec3Tuple = [flat[i + 1]!, flat[i + 2]!, flat[i + 3]!];
+		pose: Float64Array,
+		base: number,
+	): void {
+		const [ ox, oy, oz ] = entry.centroidOffset;
 
-		if ( o[0] === 0 && o[1] === 0 && o[2] === 0 ) {
-			return position;
+		if ( ox === 0 && oy === 0 && oz === 0 ) {
+			return;
 		}
+		const x = pose[base + 4]!;
+		const y = pose[base + 5]!;
+		const z = pose[base + 6]!;
+		const w = pose[base + 7]!;
+		// the offset rotated by the orientation (v + 2w(q x v) + 2q x (q x v))
+		const tx = 2 * ( y * oz - z * oy );
+		const ty = 2 * ( z * ox - x * oz );
+		const tz = 2 * ( x * oy - y * ox );
 
-		const w = new Quat(
-			flat[i + 4]!,
-			flat[i + 5]!,
-			flat[i + 6]!,
-			flat[i + 7]!,
-		).Rotate( new Vec3( o[0], o[1], o[2] ) );
+		const px = pose[base + 1]!;
+		const py = pose[base + 2]!;
+		const pz = pose[base + 3]!;
 
-		return [position[0] - w.X, position[1] - w.Y, position[2] - w.Z];
+		pose[base + 1] = px - ( ox + w * tx + ( y * tz - z * ty ) );
+		pose[base + 2] = py - ( oy + w * ty + ( z * tx - x * tz ) );
+		pose[base + 3] = pz - ( oz + w * tz + ( x * ty - y * tx ) );
 	}
 
 	private PackCharacters(): {
 		characters: Float64Array<ArrayBuffer>;
 		characterCount: number;
 	} {
-		const characters = new Float64Array(
-			this._characters.size * CHARACTER_STRIDE,
-		);
+		const characters = new Float64Array( this.TakeBuffer(
+			this._characters.size * CHARACTER_STRIDE * 8,
+		) );
 		let characterCount = 0;
 
 		for ( const [entityId, c] of this._characters ) {
-			characters.set(
-				[
-					entityId,
-					c.isOnFloor ? 1 : 0,
-					...c.floorNormal,
-					c.groundEntityId,
-					...c.velocity,
-				],
-				characterCount * CHARACTER_STRIDE,
-			);
+			const base = characterCount * CHARACTER_STRIDE;
+
+			characters[base] = entityId;
+			characters[base + 1] = c.isOnFloor ? 1 : 0;
+			characters.set( c.floorNormal, base + 2 );
+			characters[base + 5] = c.groundEntityId;
+			characters.set( c.velocity, base + 6 );
 			characterCount++;
 		}
 		return { characters, characterCount };

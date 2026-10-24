@@ -213,6 +213,11 @@ export type PhysicsCommand =
  */
 export interface GameLogicToPhysicsMessage {
 	commands: PhysicsCommand[];
+	/**
+	 * Snapshot buffers (a step's bodies and characters) the game logic has
+	 * read: back to the physics for its next steps (transferred).
+	 */
+	buffers?: ArrayBuffer[];
 }
 
 export type PhysicsToGameLogicMessage =

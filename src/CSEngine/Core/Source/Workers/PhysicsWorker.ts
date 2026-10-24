@@ -186,6 +186,9 @@ function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
 	}
 	const begin = perf.Begin();
 	world.ApplyCommands( message.commands, ( reply ) => Post( reply ) );
+	if ( message.buffers ) {
+		world.ReturnBuffers( message.buffers );
+	}
 	perf.End( "commands", begin );
 }
 

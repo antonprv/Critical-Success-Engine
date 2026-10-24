@@ -360,7 +360,8 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 				expect( bridge.Calls( "MoveCharacter" ) ).toEqual( [] );
 				const c = new Float64Array( result.characters );
-				expect( Array.from( c ) )
+				// (a pooled buffer: room to spare, the count says what is used)
+				expect( Array.from( c ).slice( 0, 9 ) )
 					.toEqual( [9, 1, 0, 1, 0, 7, 1, 0, 0] );
 				// drawn where the physics put the character
 				expect( Array.from( new Float64Array( result.bodies ) )
@@ -672,7 +673,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		const result = world.Step( 1 / 60 );
 		const view = new Float64Array( result.bodies );
 		expect( result.bodyCount ).toBe( 1 );
-		expect( view.length ).toBe( BODY_STRIDE );
+		expect( view.length ).toBeGreaterThanOrEqual( BODY_STRIDE );
 		expect( Array.from( view.slice( 0, 4 ) ) ).toEqual( [3, 0, 1, 0] );
 	} );
 

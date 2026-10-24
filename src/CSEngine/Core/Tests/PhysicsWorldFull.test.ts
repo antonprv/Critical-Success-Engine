@@ -724,7 +724,41 @@ describe(
 					const step = world.Step( 1 / 60 );
 					expect( step.bodyCount ).toBe( 0 );
 					expect( new Float64Array( step.bodies ).length )
-						.toBe( 2 * BODY_STRIDE );
+						.toBeGreaterThanOrEqual( 2 * BODY_STRIDE );
+				},
+			);
+
+			it(
+				"a step's buffers come from the ones the game logic gave back "
+					+ "(a few, the larger ones kept)",
+				() => {
+					const { bridge, spawn, world } = Setup();
+					// a buffer too small for a body's row: not taken
+					const small = new ArrayBuffer( 8 );
+
+					spawn( 1, PhysBodyType.Dynamic );
+					world.ReturnBuffers( [ small ] );
+					bridge.Step!.mockReturnValueOnce( BridgeView(
+						Float64Array.from(
+							[ 2, ...new Array<number>( 13 ).fill( 0 ) ],
+						),
+					) );
+					expect( world.Step( 1 / 60 ).bodies ).not.toBe( small );
+					const first = world.Step( 1 / 60 );
+
+					world.ReturnBuffers( [ first.bodies, first.characters ] );
+					const second = world.Step( 1 / 60 );
+
+					expect( [ first.bodies, first.characters ] )
+						.toContain( second.bodies );
+					// more than the pool keeps: the larger ones stay
+					world.ReturnBuffers( Array.from(
+						{ length: 8 },
+						( _, i ) => new ArrayBuffer( 1024 * ( i + 1 ) ),
+					) );
+					const third = world.Step( 1 / 60 );
+
+					expect( third.bodies.byteLength ).toBe( 1024 * 3 );
 				},
 			);
 		} );
