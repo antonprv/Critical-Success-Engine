@@ -859,6 +859,17 @@ describe( "DomInputBridge", () => {
 				{ kind: InputEvtType.PointerDown, button: 1 },
 				{ kind: InputEvtType.PointerLeave },
 			] );
+			// where the canvas is was kept: a move after it moved still uses
+			// the old place, until the page resizes (or scrolls)
+			canvas.getBoundingClientRect = () => ( {
+				left: 0, top: 0, width: 400, height: 400, right: 400,
+				bottom: 400, x: 0, y: 0, toJSON: () => ( {} ),
+			} );
+			canvas.dispatchEvent( move );
+			expect( inputs().at( -1 ) ).toMatchObject( { x: 0.25, y: 0.25 } );
+			window.dispatchEvent( new Event( "resize" ) );
+			canvas.dispatchEvent( move );
+			expect( inputs().at( -1 ) ).toMatchObject( { x: 0.75, y: 0.375 } );
 			expect( [wheel.defaultPrevented, middle.defaultPrevented] )
 				.toEqual( [true, true] );
 		},
@@ -913,6 +924,38 @@ describe( "DomInputBridge", () => {
 			expect( inputs() ).toHaveLength( 2 );
 		},
 	);
+
+	it( "forgets where the canvas is when the canvas itself resizes", () => {
+		let resized: ( () => void ) | null = null;
+		const observed: Element[] = [];
+
+		vi.stubGlobal( "ResizeObserver", class {
+			public constructor( callback: () => void ) {
+				resized = callback;
+			}
+
+			public observe( element: Element ): void {
+				observed.push( element );
+			}
+		} );
+		const { canvas, inputs } = Make();
+		let rect = { left: 0, top: 0, width: 100, height: 100 };
+
+		canvas.getBoundingClientRect = () => rect as DOMRect;
+		const move = new MouseEvent(
+			"pointermove",
+			{ clientX: 50, clientY: 50 },
+		);
+
+		canvas.dispatchEvent( move );
+		rect = { left: 0, top: 0, width: 200, height: 200 };
+		resized!();
+		canvas.dispatchEvent( move );
+		expect( observed ).toEqual( [ canvas ] );
+		expect( inputs().map( ( e ) => ( e as { x: number; } ).x ) )
+			.toEqual( [ 0.5, 0.25 ] );
+		vi.unstubAllGlobals();
+	} );
 
 	it( "forwards key presses (not auto-repeats) and releases", () => {
 		const { inputs } = Make();

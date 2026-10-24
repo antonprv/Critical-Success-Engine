@@ -19,9 +19,27 @@ export class DomInputBridge {
 
 	private readonly _canvas: HTMLCanvasElement;
 
+	/**
+	 * Where the canvas is on the page, kept: asked on every pointer move it
+	 * made the browser lay the page out again whenever the UI over it had
+	 * changed (a hitch). Forgotten when the page resizes or scrolls, or the
+	 * canvas does.
+	 */
+	private _rect: DOMRect | null = null;
+
 	public constructor( workers: GameWorkers, canvas: HTMLCanvasElement ) {
 		this._workers = workers;
 		this._canvas = canvas;
+
+		const forget = (): void => {
+			this._rect = null;
+		};
+
+		window.addEventListener( "resize", forget );
+		window.addEventListener( "scroll", forget, true );
+		if ( typeof ResizeObserver !== "undefined" ) {
+			new ResizeObserver( forget ).observe( canvas );
+		}
 
 		this.WireResize();
 		this.WireKeyboard();
@@ -101,7 +119,7 @@ export class DomInputBridge {
 		this._canvas.addEventListener( "pointermove", ( event ) => {
 			// A free cursor (no pointer lock) also says where it is on the game
 			// view, 0..1 - edge scrolling, picking.
-			const rect = this._canvas.getBoundingClientRect();
+			const rect = this._rect ??= this._canvas.getBoundingClientRect();
 			const where = !this.IsLocked && rect.width > 0 && rect.height > 0
 				? {
 					x: ( event.clientX - rect.left ) / rect.width,
