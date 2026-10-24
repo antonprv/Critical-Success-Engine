@@ -238,9 +238,15 @@ describe( "the scene", () => {
 		scene.SetPose( 9, [ 0, 0, 0, 0, 0, 0, 1 ] );
 		scene.SetVisible( 9, true );
 		scene.SetColor( 9, [ 1, 1, 1 ] );
+		const sphere = scene.Scene.children.find( ( c ) => c instanceof Mesh && c.geometry.type === "SphereGeometry" && c.position.x === 0 )!;
+		const disposed = vi.fn();
+
+		sphere.addEventListener( "dispose", disposed );
 		scene.Remove( 9 );
 		scene.Remove( 2 );
 		expect( scene.Count ).toBe( 4 );
+		// the renderer is told to free what it keeps for the removed object
+		expect( disposed ).toHaveBeenCalledTimes( 1 );
 		scene.Clear();
 		expect( [ scene.Count, scene.Scene.children.length ] ).toEqual( [ 0, lights ] );
 	} );

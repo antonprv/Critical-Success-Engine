@@ -686,6 +686,12 @@ export class CsScene {
 			return;
 		}
 		this.Scene.remove( entity );
+		// the renderer's per-object state (uniform buffers, bind groups) goes
+		// only on each object's own dispose event: shared materials and
+		// geometries outlive the entity, so disposing them would not free it
+		entity.traverse(
+			( object ) => object.dispatchEvent( { type: "dispose" } ),
+		);
 		for ( const own of this._owned.get( id )! ) {
 			own.dispose();
 			this._shaded.delete( own as Material );

@@ -229,6 +229,8 @@ export class CsSdfRaymarchLayer {
 	public Dispose(): void {
 		this._scene.remove( this.Mesh );
 		this.Mesh.geometry.dispose();
+		// the renderer's state for the object itself (CsSdfMeshLayer.Drop)
+		this.Mesh.dispatchEvent( { type: "dispose" } );
 		this.Material.dispose();
 		for ( const mesh of [ this._coneMesh, this._lightMesh ] ) {
 			( mesh?.material as MeshBasicNodeMaterial | undefined )?.dispose();

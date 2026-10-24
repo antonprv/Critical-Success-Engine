@@ -243,6 +243,12 @@ export class CsSdfMeshLayer {
 		if ( mesh ) {
 			this._scene.remove( mesh );
 			mesh.geometry.dispose();
+			// the renderer's per-object state (uniform buffers, bind groups,
+			// in the main and the shadow passes) goes only on the object's own
+			// dispose event, as InstancedMesh.dispose sends it: without it
+			// every rebuilt chunk left its GPU memory behind (sdf-digging grew
+			// the GPU process by 70 MB a second)
+			mesh.dispatchEvent( { type: "dispose" } );
 			this._meshes.delete( key );
 		}
 	}

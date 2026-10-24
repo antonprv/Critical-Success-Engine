@@ -49,9 +49,14 @@ describe( "the mesh tier on CSRender", () => {
 		expect( Linear( 0.02 ) ).toBeCloseTo( 0.02 / 12.92 );
 		expect( [ mesh.castShadow, mesh.receiveShadow, layer.MeshOf( "far" )!.castShadow ] ).toEqual( [ true, true, false ] );
 		expect( scene.children ).toHaveLength( 2 );
-		// rebuilt, then gone
+		// rebuilt, then gone: the old mesh tells the renderer to free what it
+		// keeps for it (its GPU memory leaked on every rebuild before)
+		const disposed = vi.fn();
+
+		mesh.addEventListener( "dispose", disposed );
 		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [ "far", "missing" ], Remaining: 0 } );
 		expect( [ layer.Count, layer.MeshOf( "a" ) === mesh, scene.children.length ] ).toEqual( [ 1, false, 1 ] );
+		expect( disposed ).toHaveBeenCalledTimes( 1 );
 		layer.Clear();
 		expect( scene.children ).toEqual( [] );
 	} );
