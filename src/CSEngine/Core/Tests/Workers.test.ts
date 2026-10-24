@@ -801,8 +801,34 @@ describe( "PhysicsWorker", () => {
 			this.OnSdfReset?.();
 		}
 
+		/** Rebuilt chunks waiting: one a "chunks" message with Queued set. */
+		public queued: number[] = [];
+
+		public deadlines: number[] = [];
+
+		private _taken: number[] = [];
+
 		public HandleSdf( message: unknown ): void {
 			this.sdf.push( message );
+
+			const chunks = message as { Type: string; Epoch: number; Queued?: boolean; };
+
+			if ( chunks.Type === "chunks" ) {
+				( chunks.Queued ? this.queued : this._taken ).push( chunks.Epoch );
+			}
+		}
+
+		public get SdfQueued(): number {
+			return this.queued.length;
+		}
+
+		public ApplySdf( deadline: number ): void {
+			this.deadlines.push( deadline );
+			this._taken.push( this.queued.shift()! );
+		}
+
+		public TakeSdfTaken(): number[] {
+			return this._taken.splice( 0 );
 		}
 
 		public ApplyCommands(
@@ -1077,6 +1103,43 @@ describe( "PhysicsWorker", () => {
 			// a new scene's begin needs no answer
 			sdf.Receive( { Type: "begin", Epoch: 2 } );
 			expect( sdf.sent ).toHaveLength( 3 );
+		},
+	);
+
+	it(
+		"swaps rebuilt SDF chunks in after the steps, in the time left before "
+			+ "the next one, and only then tells the SDF worker they are in",
+		async () => {
+			const port = await Start( () => Promise.resolve( {} ) );
+			const sdf = new FakePort();
+
+			fakeSelf.Send( {
+				type: PhysicsMsg.Init,
+				gameLogicPort: port,
+				sdfPort: sdf,
+				settings: { gravity: [0, -20, 0] },
+				fixedTimestepMs: 10,
+			} );
+			await flush();
+
+			const world = World.instances[0]!;
+
+			sdf.sent.length = 0;
+			sdf.Receive( { Type: "chunks", Epoch: 1, Queued: true } );
+			expect( sdf.sent ).toEqual( [] );
+			// 4 ms on: no step, 6 ms before the next is due, 2 kept back
+			clock += 4;
+			vi.advanceTimersByTime( 5 );
+			expect( world.deadlines ).toEqual( [ clock + 4 ] );
+			expect( sdf.sent ).toEqual( [ { Type: "taken", Epoch: 1 } ] );
+			// the next step nearly due: a millisecond all the same
+			sdf.Receive( { Type: "chunks", Epoch: 1, Queued: true } );
+			clock += 3.5;
+			vi.advanceTimersByTime( 5 );
+			expect( world.deadlines.at( -1 ) ).toBe( clock + 1 );
+			// nothing waiting: no call
+			advance( 10 );
+			expect( world.deadlines ).toHaveLength( 2 );
 		},
 	);
 

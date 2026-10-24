@@ -1065,6 +1065,69 @@ describe(
 				expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 2 );
 			} );
 
+			it(
+				"swaps rebuilt chunks in later, the newest of each, and says "
+					+ "which messages are all in",
+				() => {
+					const { bridge, world } = Setup();
+					const chunk = ( key: string ) => ( {
+						Key: key,
+						Positions: new Float32Array( 9 ),
+						Indices: new Uint16Array( 3 ),
+					} );
+					const send = (
+						built: string[],
+						removed: string[] = [],
+					) => world.HandleSdf( {
+						Type: "chunks",
+						Epoch: 2,
+						Built: built.map( chunk ),
+						Removed: removed,
+					} );
+					const now = vi.spyOn( performance, "now" );
+
+					world.HandleSdf(
+						{ Type: "begin", Epoch: 2, Layer: 1, Mask: -1 },
+					);
+					// new chunks go in at once
+					send( [ "a", "b", "c" ] );
+					expect( world.SdfQueued ).toBe( 0 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					// rebuilt ones wait; a newer build of one replaces it, a
+					// removal drops it
+					send( [ "a", "b" ] );
+					send( [ "a" ], [ "b" ] );
+					send( [ "c" ] );
+					expect( world.SdfQueued ).toBe( 2 );
+					expect( bridge.SetStaticShape ).not.toHaveBeenCalled();
+					// the first message has nothing waiting any more
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					// past the deadline: one all the same, oldest first
+					now.mockReturnValue( 100 );
+					world.ApplySdf( 50 );
+					expect( bridge.SetStaticShape ).toHaveBeenCalledTimes( 1 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					world.ApplySdf( 200 );
+					expect( bridge.SetStaticShape ).toHaveBeenCalledTimes( 2 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					world.ApplySdf( 200 );
+					// an older scene's message: in at once (dropped)
+					world.HandleSdf( {
+						Type: "chunks", Epoch: 1, Built: [], Removed: [],
+					} );
+					expect( world.TakeSdfTaken() ).toEqual( [ 1 ] );
+					// a new scene, or world, drops what waits: taken all the
+					// same
+					send( [ "a" ] );
+					world.HandleSdf(
+						{ Type: "begin", Epoch: 3, Layer: 1, Mask: -1 },
+					);
+					expect( world.SdfQueued ).toBe( 0 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					now.mockRestore();
+				},
+			);
+
 			it( "asks for the chunks again when the world is recreated", () => {
 				const { world } = Setup();
 				const reset = vi.fn();

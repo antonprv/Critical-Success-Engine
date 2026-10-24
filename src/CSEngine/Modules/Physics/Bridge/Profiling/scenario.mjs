@@ -289,6 +289,63 @@ export function runBenchmark(P, bodyCount, steps = 300) {
 
 
 /**
+ * The perf stand's sdf-digging chunk swaps: a bumpy 16x16-cell chunk mesh (a pit's worth of triangles, `cells` a side)
+ * rebuilt in place under 200 resting balls, the way PhysicsWorld.SetSdfChunk does it. Returns milliseconds of each part
+ * of one rebuild: { build, swap, surface, remove, total, triangles }.
+ */
+export function runChunkBenchmark(P, cells = 16, rebuilds = 200) {
+	P.CreateWorld(0, -9.81, 0, 8, 1, false, 0.8, 2);
+	const n = cells + 1;
+	const positions = new Float32Array(n * n * 3);
+	const indices = new Uint16Array(cells * cells * 6);
+	const fill = (seed) => {
+		for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+			const i = (z * n + x) * 3;
+			positions[i] = x - cells / 2;
+			positions[i + 1] = Math.sin(x * 0.7 + seed) * Math.cos(z * 0.5 + seed) * 0.8;
+			positions[i + 2] = z - cells / 2;
+		}
+		let k = 0;
+		for (let z = 0; z < cells; z++) for (let x = 0; x < cells; x++) {
+			const a = z * n + x;
+			indices.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], k);
+			k += 6;
+		}
+		const view = P.ChunkBuffer(positions.byteLength + indices.byteLength);
+		view.set(new Uint8Array(positions.buffer));
+		view.set(new Uint8Array(indices.buffer), positions.byteLength);
+		view.dispose();
+		return P.AddIndexedMeshShape(positions.byteLength, indices.byteLength);
+	};
+	let shape = fill(0);
+	const chunk = P.AddStaticBody(shape, 0, 0, 0, ...Q, ALL, ALL, 1, 0);
+	const ball = P.AddSphereShape(0.3);
+	for (let i = 0; i < 200; i++) {
+		P.AddDynamicBody(ball, (i % 14) - 7 + 0.3, 2 + Math.floor(i / 196), Math.floor(i / 14) % 14 - 7 + 0.3, ...Q, 1, ALL, ALL, 100 + i, 0, false);
+	}
+	for (let i = 0; i < 120; i++) Step(P);
+	const time = { build: 0, swap: 0, surface: 0, remove: 0 };
+	for (let r = 0; r < rebuilds; r++) {
+		let t = performance.now();
+		const next = fill(r + 1);
+		time.build += performance.now() - t;
+		t = performance.now();
+		P.SetStaticShape(chunk, next);
+		time.swap += performance.now() - t;
+		t = performance.now();
+		P.SurfaceChanged(chunk);
+		time.surface += performance.now() - t;
+		t = performance.now();
+		P.RemoveShape(shape);
+		time.remove += performance.now() - t;
+		shape = next;
+	}
+	P.DestroyWorld();
+	for (const key in time) time[key] /= rebuilds;
+	return { ...time, total: time.build + time.swap + time.surface + time.remove, triangles: cells * cells * 2 };
+}
+
+/**
  * The perf stand's physics-2000 scene: 2 000 balls of 0.3 m in a walled floor stirred by a turning paddle, so they stay
  * awake. Returns { ms, fast } - milliseconds a step, and fast bodies a step for the continuous pass (off: `continuous`
  * false, to see what it costs).

@@ -19,6 +19,10 @@ export function Mean( values ) {
 	return values.length === 0 ? 0 : values.reduce( ( a, b ) => a + b, 0 ) / values.length;
 }
 
+export function Sum( values ) {
+	return ( values ?? [] ).reduce( ( a, b ) => a + b, 0 );
+}
+
 export function Median( values ) {
 	return Percentile( values, 0.5 );
 }
@@ -92,6 +96,10 @@ export function Summarize( render, logic, physics ) {
 		// the physics' time against the clock's: below 1 it runs slow (the
 		// balls hang in the air); a stall it let go counts too
 		physicsRealtime: round( RealtimeRatio( physics ), 3 ),
+		// the physics worker's time outside its steps: commands and SDF chunks
+		physicsCommandsMs: round( Sum( physics.commands ), 1 ),
+		physicsSdfMs: round( Sum( physics.sdf ), 1 ),
+		physicsSdfP95: round( Percentile( physics.sdf ?? [], 0.95 ), 3 ),
 		// a frame's crossings of the game logic thread (C# calls, streams)
 		crossings: round( Mean( logic.crossings ?? [] ), 1 ),
 		crossingKB: round( Mean( logic.crossingBytes ?? [] ) / 1024, 2 ),

@@ -44,6 +44,7 @@ namespace Physics.Internal
 		private readonly Dictionary<int, Rising> _rising = new Dictionary<int, Rising>();
 		private readonly List<CollidableReference> _found = new List<CollidableReference>();
 		private readonly List<int> _done = new List<int>();
+		private readonly List<int> _triangles = new List<int>();
 
 		public SurfacePushOut( Simulation simulation ) => _simulation = simulation;
 
@@ -67,7 +68,8 @@ namespace Physics.Internal
 				}
 				BodyReference body = _simulation.Bodies[ candidate.BodyHandle ];
 				Vector3 at = body.Pose.Position;
-				if ( at.X < bounds.Min.X || at.X > bounds.Max.X || at.Z < bounds.Min.Z || at.Z > bounds.Max.Z )
+				// over the whole chunk: it closed nothing over this one
+				if ( at.X < bounds.Min.X || at.X > bounds.Max.X || at.Z < bounds.Min.Z || at.Z > bounds.Max.Z || at.Y > bounds.Max.Y )
 				{
 					continue;
 				}
@@ -142,7 +144,11 @@ namespace Physics.Internal
 				}
 				ref Mesh mesh = ref _simulation.Shapes.GetShape<Mesh>( reference.Shape.Index );
 				Vector3 local = at - reference.Pose.Position;
-				for ( int t = 0; t < mesh.Triangles.Length; t++ )
+				// only the triangles the column over the point passes through, from the mesh's tree
+				_triangles.Clear();
+				TriangleCollector triangles = new TriangleCollector { Found = _triangles };
+				mesh.FindLocalOverlaps( local, local + new Vector3( 0, limit, 0 ), _simulation.BufferPool, _simulation.Shapes, ref triangles );
+				foreach ( int t in _triangles )
 				{
 					ref Triangle triangle = ref mesh.Triangles[ t ];
 					Vector3 a = triangle.A * mesh.Scale;
@@ -180,6 +186,17 @@ namespace Physics.Internal
 		/// right-hand normal points into the solid.
 		/// </summary>
 		private const float WindingSign = -1;
+
+		private struct TriangleCollector : IBreakableForEach<int>
+		{
+			public List<int> Found;
+
+			public bool LoopBody( int triangle )
+			{
+				Found.Add( triangle );
+				return true;
+			}
+		}
 
 		private struct Collector : IBreakableForEach<CollidableReference>
 		{

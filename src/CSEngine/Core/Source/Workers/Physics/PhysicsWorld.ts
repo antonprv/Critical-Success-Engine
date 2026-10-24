@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { SdfToPhysics } from "@cse/sdf";
+import type { SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
 import { Logger } from "../../Logging/Logger";
 import { Quat } from "../../Engine/Math/Quat";
 import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
@@ -149,6 +149,23 @@ export class PhysicsWorld {
 	 */
 	private readonly _sdfChunks = new Map<string, SdfChunkEntry>();
 
+	/**
+	 * Rebuilt SDF chunks waiting for the physics' spare time (ApplySdf), by
+	 * key: a newer build replaces one still waiting. Their old meshes stay
+	 * till then (a pit dug shows a step or two late; every rebuild at once
+	 * left no time for the steps: the physics ran at a hundredth of real time
+	 * in sdf-digging).
+	 */
+	private readonly _sdfQueued = new Map<
+		string,
+		{ chunk: SdfPhysicsChunk; message: SdfMessageEntry; }
+	>();
+
+	/** "chunks" messages in order: taken once none of their chunks waits. */
+	private readonly _sdfMessages: SdfMessageEntry[] = [];
+
+	private readonly _sdfTaken: number[] = [];
+
 	private readonly _shapeCache = new Map<string, ShapeEntry>();
 
 	private _stepIndex = 0;
@@ -179,39 +196,119 @@ export class PhysicsWorld {
 		this._characters.clear();
 		this._shapeCache.clear();
 		this._sdfChunks.clear();
+		this.DropSdfQueue();
 		this.OnSdfReset?.();
 	}
 
 	/**
 	 * A message from the SDF worker: a new scene drops the old one's chunks;
-	 * chunks of an older scene still on their way are ignored.
+	 * chunks of an older scene still on their way are ignored. New chunks and
+	 * removed ones go in at once (nothing falls where the ground is coming);
+	 * rebuilt ones wait for ApplySdf.
 	 */
 	public HandleSdf( message: SdfToPhysics ): void {
 		if ( message.Type === "begin" ) {
 			this._sdfEpoch = message.Epoch;
 			this._sdfLayer = message.Layer;
 			this._sdfMask = message.Mask;
+			this.DropSdfQueue();
 			for ( const key of [ ...this._sdfChunks.keys() ] ) {
 				this.RemoveSdfChunk( key );
 			}
 			return;
 		}
 		if ( message.Epoch !== this._sdfEpoch ) {
+			this._sdfTaken.push( message.Epoch );
 			return;
 		}
+
+		const entry: SdfMessageEntry = { epoch: message.Epoch, waiting: 0 };
+
 		for ( const key of message.Removed ) {
+			this.Unqueue( key );
 			this.RemoveSdfChunk( key );
 		}
 		for ( const chunk of message.Built ) {
-			this.SetSdfChunk( {
-				operation: PhysOpType.SdfChunk,
-				key: chunk.Key,
-				positions: chunk.Positions,
-				indices: chunk.Indices,
-				layer: this._sdfLayer,
-				mask: this._sdfMask,
-				ownerId: 0,
-			} );
+			this.Unqueue( chunk.Key );
+			if ( this._sdfChunks.has( chunk.Key ) ) {
+				this._sdfQueued.set( chunk.Key, { chunk, message: entry } );
+				entry.waiting++;
+			} else {
+				this.SetSdfChunk( this.SdfCommand( chunk ) );
+			}
+		}
+		this._sdfMessages.push( entry );
+		this.ReleaseSdfMessages();
+	}
+
+	/**
+	 * Swaps waiting rebuilt chunks in, oldest first, until `deadline`
+	 * (performance.now()) - at least one, so they never stall.
+	 */
+	public ApplySdf( deadline: number ): void {
+		for ( const [key, queued] of this._sdfQueued ) {
+			this._sdfQueued.delete( key );
+			queued.message.waiting--;
+			this.SetSdfChunk( this.SdfCommand( queued.chunk ) );
+			if ( performance.now() >= deadline ) {
+				break;
+			}
+		}
+		this.ReleaseSdfMessages();
+	}
+
+	/** Rebuilt chunks waiting for ApplySdf. */
+	public get SdfQueued(): number {
+		return this._sdfQueued.size;
+	}
+
+	/**
+	 * The epochs of the "chunks" messages now all in, oldest first: the SDF
+	 * worker is told each (it paces moving edits' chunks by them).
+	 */
+	public TakeSdfTaken(): number[] {
+		return this._sdfTaken.splice( 0 );
+	}
+
+	private SdfCommand( chunk: SdfPhysicsChunk ): Extract<
+		PhysicsCommand,
+		{ operation: PhysOpType.SdfChunk; }
+	> {
+		return {
+			operation: PhysOpType.SdfChunk,
+			key: chunk.Key,
+			positions: chunk.Positions,
+			indices: chunk.Indices,
+			layer: this._sdfLayer,
+			mask: this._sdfMask,
+			ownerId: 0,
+		};
+	}
+
+	/** A newer build or a removal replaces a waiting one. */
+	private Unqueue( key: string ): void {
+		const queued = this._sdfQueued.get( key );
+
+		if ( queued ) {
+			queued.message.waiting--;
+			this._sdfQueued.delete( key );
+		}
+	}
+
+	private ReleaseSdfMessages(): void {
+		while ( this._sdfMessages.length > 0
+			&& this._sdfMessages[0]!.waiting === 0 ) {
+			this._sdfTaken.push( this._sdfMessages.shift()!.epoch );
+		}
+	}
+
+	/**
+	 * A new scene or world: what waits is of the old one (taken all the same).
+	 */
+	private DropSdfQueue(): void {
+		this._sdfQueued.clear();
+		for ( const message of this._sdfMessages.splice( 0 ) ) {
+			this._sdfTaken.push( message.epoch );
 		}
 	}
 
@@ -1125,6 +1222,12 @@ export class PhysicsWorld {
 interface SdfChunkEntry {
 	staticId: number;
 	shapeId: number;
+}
+
+/** A "chunks" message of the SDF worker and how many of its chunks wait. */
+interface SdfMessageEntry {
+	epoch: number;
+	waiting: number;
 }
 
 /** How far a hull's points reach from its centroid. */

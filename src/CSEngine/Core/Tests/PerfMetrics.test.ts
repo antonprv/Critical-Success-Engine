@@ -51,7 +51,10 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 					logic: [0.5], csharp: [0.1], step: [0.2],
 					crossings: [2, 4], crossingBytes: [1024, 2048],
 				},
-				{ physics: [0.3], bodies: [7] },
+				{
+					physics: [0.3], bodies: [7], commands: [0.5, 0.25],
+					sdf: [2, 4],
+				},
 			);
 			expect( summary ).toEqual( {
 				frames: 4, fps: 400, drawFps: 400, low1: 250, low01: 250,
@@ -60,6 +63,7 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				renderP50: 1, renderP95: 1.5, draws: 15, triangles: 101,
 				logicP50: 0.5, logicP95: 0.5, csharpP50: 0.1, stepP50: 0.2,
 				physicsP50: 0.3, physicsP95: 0.3, bodies: 7, physicsRealtime: 1,
+				physicsCommandsMs: 0.8, physicsSdfMs: 6, physicsSdfP95: 4,
 				crossings: 3, crossingKB: 1.5,
 			} );
 			expect( Summarize( {}, {}, {} ).fps ).toBe( 0 );

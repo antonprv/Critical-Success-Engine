@@ -229,6 +229,113 @@ export function CreateBridge() {
 
 	const flat = ( ...values ) => values;
 
+	/**
+	 * The AABB character move: [position(3), onFloor, normal(3), ground,
+	 * velocity(3)].
+	 */
+	const moveCharacter = (
+		selfId, from, velocity, dt, radius, cylinderLength, layer, mask, probe,
+	) => {
+		const half = [radius, cylinderLength / 2 + radius, radius];
+		const obstacles = solids( selfId, layer, mask )
+			.map( ( e ) => ( { box: aabb( e ), owner: e.owner } ) );
+		const at = ( p ) => ( {
+			min: p.map( ( v, k ) => v - half[k] ),
+			max: p.map( ( v, k ) => v + half[k] ),
+		} );
+		const hit = ( p ) => obstacles.find(
+			( o ) => overlap( at( p ), o.box, Epsilon ),
+		);
+
+		const pos = [...from],
+			vel = [...velocity];
+
+		// horizontal axes one at a time: sliding along walls falls out of
+		// that
+		for ( const k of [0, 2] ) {
+			pos[k] += vel[k] * dt;
+			if ( hit( pos ) ) {
+				pos[k] -= vel[k] * dt; vel[k] = 0;
+			}
+		}
+
+		pos[1] += vel[1] * dt;
+		let onFloor = false,
+			ground = 0;
+		const blocker = hit( pos );
+
+		if ( blocker ) {
+			if ( vel[1] <= 0 ) {
+				pos[1] = blocker.box.max[1] + half[1] + Epsilon * 2;
+				onFloor = true; ground = blocker.owner;
+			}
+			else {
+				pos[1] = blocker.box.min[1] - half[1] - Epsilon * 2;
+			}
+			vel[1] = 0;
+		} else if ( vel[1] <= 0 ) {
+			const below = hit( [pos[0], pos[1] - probe, pos[2]] );
+
+			if ( below ) {
+				onFloor = true; ground = below.owner;
+			}
+		}
+		return flat( ...pos, onFloor ? 1 : 0, 0, 1, 0, ground, ...vel );
+	};
+
+	/**
+	 * A controlled character's step, much simplified: the wish at full speed
+	 * at once, gravity, a jump from the floor, noclip; then the AABB move.
+	 */
+	const stepCharacter = ( c, dt ) => {
+		const body = World().bodies.get( c.id );
+
+		if ( !body ) {
+			return;
+		}
+		const intent = c.intent;
+
+		if ( intent.noclip ) {
+			const length = Math.hypot( ...intent.wish );
+
+			const scale = length > 1e-6 ? intent.noclipSpeed / length : 0;
+
+			c.vel = intent.wish.map( ( v ) => v * scale );
+			body.pos = body.pos.map( ( v, k ) => v + c.vel[k] * dt );
+			c.onFloor = false; c.ground = 0; intent.jump = false;
+			return;
+		}
+		if ( intent.setVelocity ) {
+			c.vel = [...intent.velocity];
+			intent.setVelocity = false;
+		} else {
+			c.vel[0] = intent.wish[0] * c.maxSpeed;
+			c.vel[2] = intent.wish[2] * c.maxSpeed;
+		}
+		const gravity = World().gravity;
+
+		for ( let k = 0; k < 3; k++ ) {
+			c.vel[k] += gravity[k] * dt;
+		}
+		let jumped = false;
+
+		if ( intent.jump && c.onFloor ) {
+			c.vel[1] = Math.sqrt( 2 * Math.abs( gravity[1] ) * c.jumpHeight );
+			jumped = true;
+		}
+		intent.jump = false;
+
+		const r = moveCharacter(
+			c.id, body.pos, c.vel, dt, c.radius, c.length, c.layer, c.mask,
+			c.probe,
+		);
+
+		body.pos = r.slice( 0, 3 );
+		c.vel = r.slice( 8, 11 );
+		c.onFloor = r[3] === 1 && !jumped;
+		c.ground = c.onFloor ? r[7] : 0;
+	};
+
 	return {
 		//#region world
 		CreateWorld( gx, gy, gz ) {
@@ -236,7 +343,7 @@ export function CreateBridge() {
 				gravity: [gx, gy, gz], shapes: new Map(), bodies: new Map(),
 				statics: new Map(),
 				nextShape: 1, nextBody: 1, nextStatic: 1, contacts: new Set(),
-				events: [],
+				events: [], characters: new Map(), chunk: new Uint8Array( 0 ),
 			};
 		},
 		DestroyWorld() {
@@ -271,6 +378,39 @@ export function CreateBridge() {
 				bounds: pointsBounds( vertices, [sx, sy, sz], false ),
 			},
 		),
+		ChunkBuffer( bytes ) {
+			const chunk = new Uint8Array( bytes );
+
+			World().chunk = chunk;
+			return {
+				set: ( data, at ) => chunk.set( data, at ),
+				dispose: () => undefined,
+			};
+		},
+		AddIndexedMeshShape( positionBytes ) {
+			const positions = new Float32Array(
+				World().chunk.buffer.slice( 0, positionBytes ),
+			);
+
+			return positions.length === 0
+				? 0
+				: addShape( {
+					type: "points",
+					bounds: pointsBounds( positions, [1, 1, 1], false ),
+				} );
+		},
+		RemoveShape( id ) {
+			World().shapes.delete( id );
+		},
+		SetStaticShape( id, shape ) {
+			const entry = World().statics.get( id );
+
+			if ( entry ) {
+				entry.shape = shape;
+			}
+		},
+		SurfaceChanged: () => undefined,
+		SetContinuousCollision: () => undefined,
 		//#endregion
 
 		//#region bodies
@@ -367,6 +507,61 @@ export function CreateBridge() {
 			const b = World().bodies.get( id ); b.pos = [px, py, pz];
 			b.quat = [qx, qy, qz, qw];
 		},
+		SetKinematicTarget( id, px, py, pz, qx, qy, qz, qw ) {
+			World().bodies.get( id ).target = [px, py, pz, qx, qy, qz, qw];
+		},
+		SetCharacterController(
+			id, radius, length, layer, mask, _iterations, _skin, _maxFloorAngle,
+			probe, _preset, _groundAcceleration, maxSpeed, _groundFriction,
+			_airAcceleration, _airMaxSpeed, _airControl, jumpHeight,
+		) {
+			const old = World().characters.get( id );
+
+			World().characters.set( id, {
+				id, radius, length, layer, mask, probe, maxSpeed, jumpHeight,
+				vel: old?.vel ?? [0, 0, 0], onFloor: old?.onFloor ?? false,
+				ground: old?.ground ?? 0,
+				intent: old?.intent ?? {
+					wish: [0, 0, 0], jump: false, noclip: false, noclipSpeed: 0,
+					setVelocity: false, velocity: [0, 0, 0],
+				},
+			} );
+		},
+		RemoveCharacterController( id ) {
+			World().characters.delete( id );
+		},
+		SetCharacterIntent(
+			id, wx, wy, wz, jump, noclip, noclipSpeed, setVelocity, vx, vy, vz,
+		) {
+			const c = World().characters.get( id );
+
+			if ( !c ) {
+				return;
+			}
+			c.intent = {
+				wish: [wx, wy, wz],
+				jump: c.intent.jump || jump,
+				noclip,
+				noclipSpeed,
+				setVelocity: c.intent.setVelocity || setVelocity,
+				velocity: setVelocity ? [vx, vy, vz] : c.intent.velocity,
+			};
+		},
+		GetCharacterStates() {
+			const out = [];
+
+			for ( const c of World().characters.values() ) {
+				const body = World().bodies.get( c.id );
+
+				if ( body ) {
+					out.push(
+						c.id, ...body.pos, ...c.vel, c.onFloor ? 1 : 0, 0, 1, 0,
+						c.ground,
+					);
+				}
+			}
+			return View( Float64Array.from( out ) );
+		},
 		SetAwakeState( id, awake ) {
 			World().bodies.get( id ).awake = awake;
 		},
@@ -408,53 +603,10 @@ export function CreateBridge() {
 			_maxFloorAngle,
 			probe,
 		) {
-			const self = World().bodies.get( selfId );
-			const half = [radius, cylinderLength / 2 + radius, radius];
-			const obstacles = solids( selfId, layer, mask )
-				.map( ( e ) => ( { box: aabb( e ), owner: e.owner } ) );
-			const at = ( p ) => ( {
-				min: p.map( ( v, k ) => v - half[k] ),
-				max: p.map( ( v, k ) => v + half[k] ),
-			} );
-			const hit = ( p ) => obstacles.find(
-				( o ) => overlap( at( p ), o.box, Epsilon ),
+			return moveCharacter(
+				selfId, [px, py, pz], [vx, vy, vz], dt, radius, cylinderLength,
+				layer, mask, probe,
 			);
-
-			const pos = [px, py, pz],
-				vel = [vx, vy, vz];
-
-			// horizontal axes one at a time: sliding along walls falls out of
-			// that
-			for ( const k of [0, 2] ) {
-				pos[k] += vel[k] * dt;
-				if ( hit( pos ) ) {
-					pos[k] -= vel[k] * dt; vel[k] = 0;
-				}
-			}
-
-			pos[1] += vel[1] * dt;
-			let onFloor = false,
-				ground = 0;
-			const blocker = hit( pos );
-
-			if ( blocker ) {
-				if ( vel[1] <= 0 ) {
-					pos[1] = blocker.box.max[1] + half[1] + Epsilon * 2;
-					onFloor = true; ground = blocker.owner;
-				}
-				else {
-					pos[1] = blocker.box.min[1] - half[1] - Epsilon * 2;
-				}
-				vel[1] = 0;
-			} else if ( vel[1] <= 0 ) {
-				const below = hit( [pos[0], pos[1] - probe, pos[2]] );
-
-				if ( below ) {
-					onFloor = true; ground = below.owner;
-				}
-			}
-			void self;
-			return flat( ...pos, onFloor ? 1 : 0, 0, 1, 0, ground, ...vel );
 		},
 
 		SweepProjectile(
@@ -537,9 +689,24 @@ export function CreateBridge() {
 		Step( dt ) {
 			const w = World();
 
+			for ( const c of w.characters.values() ) {
+				stepCharacter( c, dt );
+			}
 			for ( const body of allBodies() ) {
-				// like CSPhysics: kinematic bodies are integrated by their
-				// velocity
+				// like CSPhysics: kinematic bodies go to their target (taken
+				// once), or are integrated by their velocity; a character's
+				// body has been moved already
+				if ( body.type === "kinematic" && body.target ) {
+					body.vel = body.target.slice( 0, 3 )
+						.map( ( v, k ) => ( v - body.pos[k] ) / dt );
+					body.pos = body.target.slice( 0, 3 );
+					body.quat = body.target.slice( 3 );
+					body.target = null;
+					continue;
+				}
+				if ( w.characters.has( body.id ) ) {
+					continue;
+				}
 				if ( body.type === "kinematic" ) {
 					for ( let k = 0; k < 3; k++ ) {
 						body.pos[k] += body.vel[k] * dt;

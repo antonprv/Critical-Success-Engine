@@ -2,10 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 //
 // usage: node check-physics.mjs <unpacked AppBundle> [benchmarkBodyCount]; CSE_STIRRED=1 also runs the stirred-balls
-// benchmark (the perf stand's physics-2000) with the continuous pass on and off
+// benchmark (the perf stand's physics-2000) with the continuous pass on and off; CSE_CHUNKS=1 times rebuilding an SDF
+// chunk (sdf-digging)
 // Smoke test of a built PhysicsBridge (interpreted or AOT) plus an optional Step() benchmark.
 
-import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark } from "./scenario.mjs";
+import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark } from "./scenario.mjs";
 
 const [bundle, benchBodies] = process.argv.slice(2);
 const P = await loadBridge(bundle);
@@ -23,6 +24,12 @@ if (process.env.CSE_STIRRED) {
 	for (const continuous of [true, false]) {
 		const { ms, fast } = runStirredBenchmark(P, continuous);
 		console.log(`stirred 2000 balls, continuous ${continuous ? "on" : "off"}: ${ms.toFixed(2)} ms/step, ${fast.toFixed(0)} fast bodies a step`);
+	}
+}
+if (process.env.CSE_CHUNKS) {
+	for (const cells of [16, 32]) {
+		const t = runChunkBenchmark(P, cells);
+		console.log(`chunk of ${t.triangles} triangles: ${t.total.toFixed(3)} ms (build ${t.build.toFixed(3)}, swap ${t.swap.toFixed(3)}, surface ${t.surface.toFixed(3)}, remove ${t.remove.toFixed(3)})`);
 	}
 }
 process.exit(failed ? 1 : 0);

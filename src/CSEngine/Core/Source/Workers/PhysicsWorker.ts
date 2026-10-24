@@ -41,6 +41,21 @@ let loopHandle: ReturnType<typeof setInterval> | null = null;
 let lastTickTime = 0;
 let accumulator = 0;
 
+/** What ApplySdf leaves of the time before the next step (timer slack). */
+const SdfMarginMs = 2;
+let sdfPort: MessagePort | null = null;
+
+/**
+ * The SDF worker sends the next chunks for moving edits once these are in.
+ */
+function SendSdfTaken( simulation: PhysicsWorld ): void {
+	for ( const epoch of simulation.TakeSdfTaken() ) {
+		sdfPort?.postMessage(
+			{ Type: "taken", Epoch: epoch } satisfies PhysicsToSdf,
+		);
+	}
+}
+
 // Only ever called after "init" set the port (every caller runs from the
 // loader's promise or the step loop it starts).
 function Post(
@@ -68,6 +83,18 @@ function Tick(): void {
 		steps++;
 		StepOnce( world );
 	}
+	// rebuilt SDF chunks in the time left before the next step is due (the
+	// steps just taken have used some of it)
+	if ( world.SdfQueued > 0 ) {
+		const begin = perf.Begin();
+
+		world.ApplySdf( now + FMath.Max(
+			1,
+			fixedTimestepMs - accumulator - SdfMarginMs,
+		) );
+		perf.End( "sdf", begin );
+		SendSdfTaken( world );
+	}
 	// What is left is caught up by the next ticks: time is never dropped for
 	// being a step or two behind (it was, and the physics ran slower than the
 	// clock - "the balls hang in the air"). Only a stall (a tab in the
@@ -80,7 +107,11 @@ function Tick(): void {
 	perf.Add( "realMs", elapsed );
 }
 
-/** For the perf harness: "physics" (ms of each step), "bodies" (per step). */
+/**
+ * For the perf harness: "physics" (ms of each step), "bodies" (per step),
+ * "commands" and "sdf" (ms taking in the game logic's commands, the SDF
+ * worker's chunks).
+ */
 const perf = new PerfSamples();
 ExposePerf( "Physics", perf );
 
@@ -137,7 +168,9 @@ function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
 		pendingMessages.push( message );
 		return;
 	}
+	const begin = perf.Begin();
 	world.ApplyCommands( message.commands, ( reply ) => Post( reply ) );
+	perf.End( "commands", begin );
 }
 
 function InitializeWorld(
@@ -149,20 +182,24 @@ function InitializeWorld(
 		event: MessageEvent<GameLogicToPhysicsMessage>,
 	) => HandleGameLogicMessage( event.data );
 
-	const sdfPort = message.sdfPort ?? null;
+	sdfPort = message.sdfPort ?? null;
 
 	if ( sdfPort ) {
 		sdfPort.onmessage = ( event: MessageEvent<SdfToPhysics> ) => {
 			if ( world ) {
+				const begin = perf.Begin();
 				world.HandleSdf( event.data );
-			} else if ( !failed ) {
+				perf.End( "sdf", begin );
+				SendSdfTaken( world );
+				return;
+			}
+			if ( !failed ) {
 				pendingSdf.push( event.data );
 				return;
 			}
-			// the SDF worker sends the next chunks for moving edits once these
-			// are in
+			// no physics: the SDF worker never waits for it
 			if ( event.data.Type === "chunks" ) {
-				sdfPort.postMessage(
+				sdfPort?.postMessage(
 					{
 						Type: "taken",
 						Epoch: event.data.Epoch,
@@ -190,15 +227,8 @@ function InitializeWorld(
 			world.CreateWorld( message.settings );
 			for ( const queued of pendingSdf.splice( 0 ) ) {
 				world.HandleSdf( queued );
-				if ( queued.Type === "chunks" ) {
-					sdfPort?.postMessage(
-						{
-							Type: "taken",
-							Epoch: queued.Epoch,
-						} satisfies PhysicsToSdf,
-					);
-				}
 			}
+			SendSdfTaken( world );
 
 			Post( { state: PhysState.Ready } );
 

@@ -63,6 +63,14 @@ namespace CSPhysics
 		/// </summary>
 		public float Slop = 0.01f;
 
+		/// <summary>
+		/// An impact the body would end the step less than this times its smallest extent past (along the surface's
+		/// normal) does not stop it: its centre stays well out, and the solver's contacts push it back (Box3D's core
+		/// fraction). Without it a ball skimming the floor fast was held back a step at every little landing, and what
+		/// pushed it caught up with it and flung it.
+		/// </summary>
+		public float CoreFraction = 0.25f;
+
 		/// <summary>What a sweep may stop at. None: anything that is not a sensor stops it.</summary>
 		public IContinuousCallbacks Callbacks;
 
@@ -149,7 +157,7 @@ namespace CSPhysics
 				FastBodyCount++;
 				BodyHandle handle = active.IndexToHandle[ i ];
 				CollidableReference self = new CollidableReference( CollidableMobility.Dynamic, handle );
-				if ( Sweep( self, shape, start, end, _bullets.Contains( handle.Value ), out float t ) )
+				if ( Sweep( self, shape, start, end, minExtent, _bullets.Contains( handle.Value ), out float t ) )
 				{
 					dynamics.Motion.Pose.Position = Vector3.Lerp( start.Position, end.Position, t );
 					dynamics.Motion.Pose.Orientation = Quaternion.Normalize( Quaternion.Lerp( start.Orientation, end.Orientation, t ) );
@@ -159,7 +167,7 @@ namespace CSPhysics
 		}
 
 		/// <summary>The first impact of a shape moving from <paramref name="start"/> to <paramref name="end"/>, in 0..1.</summary>
-		private unsafe bool Sweep( CollidableReference self, TypedIndex shape, in RigidPose start, in RigidPose end, bool bullet, out float firstImpact )
+		private unsafe bool Sweep( CollidableReference self, TypedIndex shape, in RigidPose start, in RigidPose end, float minExtent, bool bullet, out float firstImpact )
 		{
 			_simulation.Shapes.UpdateBounds( start, shape, out BoundingBox from );
 			_simulation.Shapes.UpdateBounds( end, shape, out BoundingBox to );
@@ -228,8 +236,10 @@ namespace CSPhysics
 				{
 					_sensors.Add( (other, t0) );
 				}
-				// only an impact ahead (not one it already touches) and against the motion (not along what it slides on)
-				else if ( t0 * travelLength > Slop && t0 < firstImpact && Vector3.Dot( normal, travel ) < -0.05f * travelLength )
+				// only an impact ahead (not one it already touches), against the motion (not along what it slides on)
+				// and one it would end the step deep past - not one the contacts can push it back out of
+				else if ( t0 * travelLength > Slop && t0 < firstImpact && Vector3.Dot( normal, travel ) < -0.05f * travelLength
+					&& -( 1 - t0 ) * Vector3.Dot( normal, travel ) > CoreFraction * minExtent * normal.Length() )
 				{
 					// t0: the sweep's lower bound - just before the contact, never inside it
 					firstImpact = t0;
