@@ -30,6 +30,7 @@
 		"clean": "rimraf ../Binaries/Core coverage .e2e test-results playwright-report",
 		"rebuild": "pnpm clean && pnpm build",
 		"perf": "node Perf/Run.mjs",
+		"perf:alloc": "node Perf/Alloc.mjs",
 		"perf:bundles": "node Perf/Bundles.mjs",
 		"check:modules": "node Perf/Modules.mjs"
 	},

@@ -59,3 +59,18 @@ export const Pending = [
 	{ Id: "electron", Description: "The same scenes in the Electron build - Electron game builds are S6-07, not built yet." },
 ];
 
+/**
+ * Chromium switches: no throttling of a page that isn't focused, the GPU even if Chromium distrusts it. No
+ * --disable-frame-rate-limit / --disable-gpu-vsync: the page's ?uncapped doesn't draw on the display's clock
+ * anyway, and with them Chromium's compositor spins a whole core (hundreds of thousands of tasks a second), taken
+ * from the game's workers - the physics step was 11 ms with them, 8 without.
+ */
+export const UncappedFlags = [
+	"--disable-background-timer-throttling",
+	"--disable-renderer-backgrounding",
+	"--disable-backgrounding-occluded-windows",
+	"--ignore-gpu-blocklist",
+	"--enable-gpu-rasterization",
+	// a laptop with two GPUs: the discrete one (else the browser may pick the integrated)
+	"--force_high_performance_gpu",
+];

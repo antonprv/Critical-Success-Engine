@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
-import { Pending, Scenarios, TargetFps, Targets } from "./Scenarios.mjs";
+import { Pending, Scenarios, TargetFps, Targets, UncappedFlags } from "./Scenarios.mjs";
 import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./Trace.mjs";
 
 const Core = resolve( dirname( fileURLToPath( import.meta.url ) ), ".." );
@@ -63,21 +63,6 @@ const TracedSeconds = 2;
 const Params = Option( "params", "" );
 const Viewport = { width: 1280, height: 720 };
 
-/**
- * Chromium switches: no throttling of a page that isn't focused, the GPU even if Chromium distrusts it. No
- * --disable-frame-rate-limit / --disable-gpu-vsync: the page's ?uncapped doesn't draw on the display's clock
- * anyway, and with them Chromium's compositor spins a whole core (hundreds of thousands of tasks a second), taken
- * from the game's workers - the physics step was 11 ms with them, 8 without.
- */
-export const UncappedFlags = [
-	"--disable-background-timer-throttling",
-	"--disable-renderer-backgrounding",
-	"--disable-backgrounding-occluded-windows",
-	"--ignore-gpu-blocklist",
-	"--enable-gpu-rasterization",
-	// a laptop with two GPUs: the discrete one (else the browser may pick the integrated)
-	"--force_high_performance_gpu",
-];
 
 function Browser() {
 	const candidates = [process.env["PERF_CHROMIUM_PATH"], "/snap/bin/chromium", "/usr/bin/chromium", "/usr/bin/google-chrome"];
