@@ -46,6 +46,41 @@ namespace CSEngine.Bridge
 			}
 		}
 
+		/// <summary>Doubles a pose takes in <see cref="Poses"/>: entity, position (3), rotation (4).</summary>
+		public const int PoseStride = 8;
+
+		/// <summary>
+		/// The entities' poses of a fast hook run (ScriptHost.RunHookFast): TypeScript writes them in, C# writes the ones
+		/// that changed back - no MessagePack. Grows (a new pinned array: TypeScript asks its address again).
+		/// </summary>
+		public double[] Poses { get; private set; } = GC.AllocateArray<double>( 64 * PoseStride, pinned: true );
+
+		/// <summary>Poses <see cref="Poses"/> holds.</summary>
+		public int PoseCapacity => Poses.Length / PoseStride;
+
+		public unsafe nint PosesAddress
+		{
+			get
+			{
+				fixed ( double* start = Poses )
+				{
+					return (nint)start;
+				}
+			}
+		}
+
+		/// <summary>Room for at least <paramref name="count"/> poses (what was there is kept).</summary>
+		public void GrowPoses( int count )
+		{
+			if ( count <= PoseCapacity )
+			{
+				return;
+			}
+			double[] grown = GC.AllocateArray<double>( Math.Max( count, PoseCapacity * 2 ) * PoseStride, pinned: true );
+			Poses.CopyTo( grown, 0 );
+			Poses = grown;
+		}
+
 		/// <summary>Where the fast calls' numbers start in the runtime's memory (8-byte aligned).</summary>
 		public unsafe nint FastAddress
 		{

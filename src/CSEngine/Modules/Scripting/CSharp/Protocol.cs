@@ -162,6 +162,10 @@ namespace CSEngine
 		public List<int> DestroyedEntities { get; } = new();
 		public List<(int Component, string Message)> Errors { get; } = new();
 
+		/// <summary>Nothing to send (a fast hook run needs no MessagePack then).</summary>
+		public bool IsEmpty => Transforms.Count == 0 && StreamBatches.Count == 0 && Toasts.Count == 0 && Hud.Count == 0
+			&& Logs.Count == 0 && DestroyedEntities.Count == 0 && Errors.Count == 0;
+
 		internal void Clear()
 		{
 			Transforms.Clear();

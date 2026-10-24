@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FastTransport } from "./Bridge.ts";
-import type { ScriptBackend } from "./ScriptRuntime.ts";
+import { TransformStride } from "./ScriptProtocol.ts";
+import type { FastHooks, ScriptBackend } from "./ScriptRuntime.ts";
 
 /**
  * Where the engine serves a game's C# scripts
@@ -20,6 +21,53 @@ export interface SlotExports {
 	Call( request: Uint8Array ): Uint8Array;
 }
 
+/** What C# offers for hook runs without MessagePack (ScriptExports). */
+export interface HookExports {
+	PosesAddress(): number;
+	PoseCapacity(): number;
+	GrowPoses( count: number ): void;
+	RunHookFast(
+		hook: number, dt: number, elapsed: number, frameCount: number,
+		physicsStepCount: number, count: number,
+	): number;
+	TakeResults(): Uint8Array;
+}
+
+/**
+ * Hook runs without MessagePack: the pose area viewed as doubles (anew when
+ * the memory grew or the area moved). None for a runtime built before them.
+ */
+export function FastHookRuns(
+	heap: () => Uint8Array,
+	exports: Partial<HookExports>,
+): FastHooks | null {
+	if ( !exports.RunHookFast ) {
+		return null;
+	}
+	let view: Float64Array | null = null;
+
+	return {
+		Poses(): Float64Array {
+			const buffer = heap().buffer;
+			const address = exports.PosesAddress!();
+			const length = exports.PoseCapacity!() * TransformStride;
+
+			if ( view?.buffer !== buffer || view.byteOffset !== address
+				|| view.length !== length ) {
+				view = new Float64Array( buffer, address, length );
+			}
+			return view;
+		},
+		Grow: ( count ) => exports.GrowPoses!( count ),
+		Run: ( hook, dt, elapsed, frameCount, physicsStepCount, count ) => (
+			exports.RunHookFast!(
+				hook, dt, elapsed, frameCount, physicsStepCount, count,
+			)
+		),
+		TakeResults: () => exports.TakeResults!(),
+	};
+}
+
 /** What C# offers for the fast calls (CSharp/Bridge/SharedSlots.cs). */
 export interface FastExports {
 	FastAddress(): number;
@@ -29,7 +77,7 @@ export interface FastExports {
 	TakeError(): string;
 }
 
-interface ScriptExports extends SlotExports, FastExports {
+interface ScriptExports extends SlotExports, FastExports, HookExports {
 	Start( assemblyName: string ): string;
 	Run( commands: Uint8Array ): Uint8Array;
 }
@@ -266,6 +314,7 @@ export async function LoadScriptsWasm(
 			serve = handler;
 		},
 		Fast: FastCalls( () => runtime.localHeapViewU8(), exports ),
+		Hooks: FastHookRuns( () => runtime.localHeapViewU8(), exports ),
 		ServeFast: ( server ) => {
 			serveFast = server;
 		},

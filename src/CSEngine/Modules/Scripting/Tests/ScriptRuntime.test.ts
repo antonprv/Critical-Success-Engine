@@ -418,6 +418,7 @@ describe( "LoadScriptsWasm", () => {
 			expect( () => bridge.TakeOverflow() ).not.toThrow();
 			// a runtime built before the fast calls: none
 			expect( backend.Fast ).toBeNull();
+			expect( backend.Hooks ).toBeNull();
 		},
 	);
 
@@ -426,7 +427,9 @@ describe( "LoadScriptsWasm", () => {
 			+ "memory "
 			+ "grew), C#'s fast calls reach the server given to ServeFast",
 		async () => {
-			let memory = new Uint8Array( 1024 );
+			let memory = new Uint8Array( 2048 );
+			let poseAddress = 512;
+			let poseCapacity = 2;
 			const Fast = ( address: number ) => ( {
 				create: async () => ( {
 					getConfig: () => ( { mainAssemblyName: "MyGame" } ),
@@ -458,6 +461,18 @@ describe( "LoadScriptsWasm", () => {
 										return 1;
 									},
 									TakeError: () => "from C#",
+									// hook runs: a pose area that moves when
+									// it grows
+									PosesAddress: () => poseAddress,
+									PoseCapacity: () => poseCapacity,
+									GrowPoses: ( count: number ) => {
+										poseCapacity = count;
+										poseAddress += 512;
+									},
+									RunHookFast: ( ...args: number[] ) => (
+										args.length
+									),
+									TakeResults: () => Uint8Array.of( 7 ),
 								},
 							},
 						},
@@ -494,6 +509,18 @@ describe( "LoadScriptsWasm", () => {
 			} );
 			expect( bridge.CallFast( 2 ) ).toBe( 7 );
 			expect( bridge.TakeError() ).toBe( "from TypeScript" );
+
+			// hook runs: the pose area as doubles, viewed anew when it moved
+			const hooks = backend.Hooks!;
+			const poses = hooks.Poses();
+
+			expect( [ poses.byteOffset, poses.length ] ).toEqual( [ 512, 16 ] );
+			expect( hooks.Poses() ).toBe( poses );
+			hooks.Grow( 3 );
+			expect( [ hooks.Poses().byteOffset, hooks.Poses().length ] )
+				.toEqual( [ 1024, 24 ] );
+			expect( hooks.Run( 1, 2, 3, 4, 5, 6 ) ).toBe( 6 );
+			expect( [ ...hooks.TakeResults() ] ).toEqual( [ 7 ] );
 
 			// numbers not 8-byte aligned can't be viewed as doubles: none
 			const unaligned = await LoadScriptsWasm(

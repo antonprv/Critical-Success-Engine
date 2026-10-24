@@ -213,7 +213,8 @@ export class ScriptBridge {
 				} finally {
 					this._fastDepth--;
 				}
-				Cross( ( 5 + count ) * 8 );
+				// a crossing, no MessagePack bytes
+				Cross( 0 );
 				if ( status === 0 ) {
 					throw new Error(
 						`C# ${ contract.Name }: ${ fast.TakeError() }`,
@@ -293,7 +294,7 @@ export class ScriptBridge {
 			}
 			// the memory may have grown in the call
 			fast.View()[at] = result;
-			Cross( ( 5 + numbers[at + 3]! ) * 8 );
+			Cross( 0 );
 			return 1;
 		} catch ( error ) {
 			this._error = ( error as Error ).message;

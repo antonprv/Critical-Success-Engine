@@ -22,6 +22,60 @@ export interface ScriptBackend {
 	readonly Fast?: FastTransport | null;
 	/** Where C#'s fast calls go. */
 	ServeFast?( server: FastServer ): void;
+	/** Hook runs without MessagePack (ScriptHost.RunHookFast). */
+	readonly Hooks?: FastHooks | null;
+}
+
+/**
+ * Hook runs without MessagePack: the time as numbers, the entities' poses in
+ * an area of the WebAssembly memory C# keeps pinned (TransformStride doubles
+ * each), the ones that changed written back at its start.
+ */
+export interface FastHooks {
+	/** The pose area, viewed anew (the memory may grow, the area move). */
+	Poses(): Float64Array;
+	/** Room for at least `count` poses. */
+	Grow( count: number ): void;
+	/**
+	 * Runs the hook with `count` poses in; how many changed (at the area's
+	 * start), plus MoreResults when TakeResults has more.
+	 */
+	Run(
+		hook: Hook, dt: number, elapsed: number, frameCount: number,
+		physicsStepCount: number, count: number,
+	): number;
+	/** The rest of a run's results (logs, toasts, errors...): MessagePack. */
+	TakeResults(): Uint8Array;
+}
+
+/** In FastHooks.Run's answer: there are results beyond the poses. */
+export const MoreResults = 1 << 30;
+
+/** Whether two inputs are the same (nothing to send again). */
+function SameInput( a: InputSnapshot, b: InputSnapshot | null ): boolean {
+	if ( !b || a.Move[0] !== b.Move[0] || a.Move[1] !== b.Move[1]
+		|| !SameStrings( a.Down, b.Down )
+		|| !SameStrings( a.JustPressed, b.JustPressed ) ) {
+		return false;
+	}
+	const keys = Object.keys( a.Values );
+
+	return keys.length === Object.keys( b.Values ).length
+		&& keys.every( ( key ) => a.Values[key] === b.Values[key] );
+}
+
+function SameStrings( a: string[], b: string[] ): boolean {
+	return a.length === b.length && a.every( ( value, i ) => value === b[i] );
+}
+
+/** The input as it was sent (the snapshot's arrays may be reused). */
+function CopyInput( input: InputSnapshot ): InputSnapshot {
+	return {
+		Down: [ ...input.Down ],
+		JustPressed: [ ...input.JustPressed ],
+		Values: { ...input.Values },
+		Move: [ input.Move[0], input.Move[1] ],
+	};
 }
 
 /**
@@ -208,19 +262,86 @@ export class ScriptRuntime {
 		if ( this._live === 0 && this._commands.Count === 0 ) {
 			return;
 		}
+		// the input goes only when it changed (C# keeps the last)
+		const input = phase.Input && hook === Hook.InputUpdate
+			? typeof phase.Input === "function" ? phase.Input() : phase.Input
+			: null;
+		const newInput = input !== null && !SameInput( input, this._input );
+		const hooks = this._backend.Hooks;
+
+		// nothing but the hook: numbers and poses in shared memory, no
+		// MessagePack at all
+		if ( hooks && this._commands.Count === 0 && !newInput ) {
+			this.RunFast( hooks, hook, dt, phase );
+			return;
+		}
 		this._commands.Time(
 			phase.Elapsed,
 			phase.FrameCount,
 			phase.PhysicsStepCount,
 		);
-		if ( phase.Input && hook === Hook.InputUpdate ) {
-			this._commands.Input(
-				typeof phase.Input === "function" ? phase.Input() : phase.Input,
-			);
+		if ( newInput ) {
+			this._commands.Input( input );
+			this._input = CopyInput( input );
 		}
 		this.QueueTransforms();
 		this._commands.Hook( hook, dt );
 		this.Send();
+	}
+
+	/** The input C# has (the last sent). */
+	private _input: InputSnapshot | null = null;
+
+	/** A hook run the fast way (FastHooks). */
+	private RunFast(
+		hooks: FastHooks,
+		hook: Hook,
+		dt: number,
+		phase: PhaseInfo,
+	): void {
+		let poses = hooks.Poses();
+
+		if ( poses.length < this._entities.size * TransformStride ) {
+			hooks.Grow( this._entities.size );
+			poses = hooks.Poses();
+		}
+		let count = 0;
+
+		for ( const entity of this._entities.keys() ) {
+			const at = count * TransformStride;
+
+			poses[at] = entity;
+			if ( this._world.ReadTransform( entity, poses, at + 1 ) ) {
+				count++;
+			}
+		}
+		this._running = true;
+		let answer: number;
+
+		try {
+			answer = hooks.Run(
+				hook, dt, phase.Elapsed, phase.FrameCount,
+				phase.PhysicsStepCount, count,
+			);
+		} finally {
+			this._running = false;
+		}
+		Cross( 0 );
+		const changed = answer & ~MoreResults;
+		// (the area may have grown in the run)
+		const out = hooks.Poses();
+
+		for ( let i = 0; i < changed; i++ ) {
+			const at = i * TransformStride;
+
+			this._world.WriteTransform( out[at]!, out, at + 1 );
+		}
+		if ( answer & MoreResults ) {
+			const results = hooks.TakeResults();
+
+			Cross( results.length );
+			this.Apply( results );
+		}
 	}
 
 	/** Sends the queue and applies what comes back. */

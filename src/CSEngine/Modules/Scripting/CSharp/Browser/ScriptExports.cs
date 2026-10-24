@@ -72,6 +72,24 @@ namespace CSEngine.Browser
 		[JSImport( "TakeOverflow", "cse-bridge" )]
 		private static partial byte[] TakeTypeScriptOverflow();
 
+		// A hook run without MessagePack (ScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
+
+		[JSExport]
+		public static int PosesAddress() => (int)Host.Bridge.Slots.PosesAddress;
+
+		[JSExport]
+		public static int PoseCapacity() => Host.Bridge.Slots.PoseCapacity;
+
+		[JSExport]
+		public static void GrowPoses( int count ) => Host.Bridge.Slots.GrowPoses( count );
+
+		[JSExport]
+		public static int RunHookFast( int hook, double dt, double elapsed, double frameCount, double physicsStepCount, int poseCount ) =>
+			Host.RunHookFast( (Hook)hook, (float)dt, elapsed, (long)frameCount, (long)physicsStepCount, poseCount );
+
+		[JSExport]
+		public static byte[] TakeResults() => Host.TakeResults();
+
 		// The fast calls (Bridge/SharedSlots.cs): a contract's methods of numbers alone, as doubles in place.
 
 		/// <summary>Where the fast calls' numbers are in the WebAssembly memory.</summary>

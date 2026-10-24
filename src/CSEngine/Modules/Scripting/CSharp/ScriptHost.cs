@@ -121,6 +121,64 @@ namespace CSEngine
 			return _writer.WrittenSpan.ToArray();
 		}
 
+		/// <summary>
+		/// A hook run without MessagePack (nothing else queued): the time as numbers, the entities' poses in the bridge's
+		/// pose area (<paramref name="poseCount"/> of them in; the ones that changed out, at its start). Returns how many
+		/// changed, plus <see cref="MoreResults"/> when there is more (logs, toasts, errors, stream batches...): then
+		/// <see cref="TakeResults"/> has it.
+		/// </summary>
+		public int RunHookFast( Hook hook, float dt, double elapsed, long frameCount, long physicsStepCount, int poseCount )
+		{
+			Engine.Time.Elapsed = elapsed;
+			Engine.Time.FrameCount = frameCount;
+			Engine.Time.PhysicsStepCount = physicsStepCount;
+			double[] poses = Bridge.Slots.Poses;
+			for ( int i = 0; i < poseCount; i++ )
+			{
+				int at = i * SharedSlots.PoseStride;
+				Engine.World.Get( (int)poses[ at ] )?.Transform.Set(
+					new Vector3( (float)poses[ at + 1 ], (float)poses[ at + 2 ], (float)poses[ at + 3 ] ),
+					new Quaternion( (float)poses[ at + 4 ], (float)poses[ at + 5 ], (float)poses[ at + 6 ], (float)poses[ at + 7 ] ) );
+			}
+			RunHook( hook, dt );
+			Engine.Stream.Flush();
+			Bridge.Slots.GrowPoses( Engine.World.Entities.Count );
+			poses = Bridge.Slots.Poses;
+			int changed = 0;
+			foreach ( Entity entity in Engine.World.Entities.Values )
+			{
+				if ( !entity.Transform.Changed )
+				{
+					continue;
+				}
+				entity.Transform.Changed = false;
+				int at = changed++ * SharedSlots.PoseStride;
+				Vector3 position = entity.Transform.Position;
+				Quaternion rotation = entity.Transform.Rotation;
+				poses[ at ] = entity.Id;
+				poses[ at + 1 ] = position.X;
+				poses[ at + 2 ] = position.Y;
+				poses[ at + 3 ] = position.Z;
+				poses[ at + 4 ] = rotation.X;
+				poses[ at + 5 ] = rotation.Y;
+				poses[ at + 6 ] = rotation.Z;
+				poses[ at + 7 ] = rotation.W;
+			}
+			return Engine.Results.IsEmpty ? changed : changed | MoreResults;
+		}
+
+		/// <summary>In <see cref="RunHookFast"/>'s answer: there are results beyond the poses (<see cref="TakeResults"/>).</summary>
+		public const int MoreResults = 1 << 30;
+
+		/// <summary>The results a fast hook run left (MessagePack, as <see cref="Run"/> answers).</summary>
+		public byte[] TakeResults()
+		{
+			_writer.Reset();
+			Engine.Results.Write( _writer );
+			Engine.Results.Clear();
+			return _writer.WrittenSpan.ToArray();
+		}
+
 		private void Execute( List<object?> command )
 		{
 			switch ( (Command)Integer( command[ 0 ] ) )
