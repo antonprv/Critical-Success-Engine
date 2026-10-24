@@ -41,6 +41,33 @@ export interface CharacterMoveOptionsDescriptor {
 	floorProbeDistance?: number;
 }
 
+/** The tunables of a character's movement (C# Physics.MovementProfile). */
+export interface MovementProfileDescriptor {
+	GroundAcceleration: number;
+	MaxSpeed: number;
+	GroundFriction: number;
+	AirAcceleration: number;
+	AirMaxSpeed: number;
+	AirControl: number;
+	JumpHeight: number;
+	JumpBufferTime: number;
+	CoyoteTime: number;
+}
+
+/**
+ * A character the physics moves inside its step (C# Physics.CharacterSetup):
+ * the movement preset (MovementPreset, not Custom) and profile, the doom 3
+ * jump, the layers and the mover's options.
+ */
+export interface CharacterMoverDescriptor {
+	preset: number;
+	profile: MovementProfileDescriptor;
+	doom3JumpHeightInches: number;
+	layer: number;
+	mask: number;
+	options?: CharacterMoveOptionsDescriptor;
+}
+
 /** Mirrors Framework.Physics.PhysicsWorldSettings. */
 export interface PhysicsWorldSettingsDescriptor {
 	gravity: Tuple3;
@@ -139,6 +166,22 @@ export type PhysicsCommand =
 		layer: number;
 		mask: number;
 		options?: CharacterMoveOptionsDescriptor;
+	}
+	| {
+		operation: PhysOp.SetCharacterMover;
+		entityId: number;
+		/** Null: the character goes back to MoveCharacter from its script. */
+		mover: CharacterMoverDescriptor | null;
+	}
+	| {
+		operation: PhysOp.CharacterIntent;
+		entityId: number;
+		wish: Tuple3;
+		jump: boolean;
+		noclip: boolean;
+		noclipSpeed: number;
+		/** A script set the velocity: the next step starts from it. */
+		velocity?: Tuple3;
 	}
 	| { operation: PhysOp.Query; queryId: number; query: PhysicsQuery; }
 	| {

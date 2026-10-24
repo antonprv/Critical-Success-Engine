@@ -51,7 +51,7 @@ describe( "a camera looking straight up or down", () => {
 		const player = t.world.Spawn(
 			Ent(
 				"Player",
-				[Comp( MoverComponent )],
+				[Comp( MoverComponent, { MoveInPhysics: false } )],
 				{ position: [0, 1.2, 0] },
 			),
 		);

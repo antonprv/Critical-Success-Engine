@@ -218,6 +218,25 @@ export function runFeatureScenario(P) {
 	}
 	check("character stands on mesh", move[3] === 1 && Math.abs(pos[1] - 6) < 0.1, `y=${pos[1].toFixed(3)}`);
 
+	// A character moved inside the step (the Quake preset's traits and the mover in C#): it walks, jumps, lands.
+	const walker = P.AddKinematicBody(shapes.capsule[0], -100, 1.2, 80, ...Q, ALL, ALL, 93, 1);
+	P.SetCharacterController(walker, 0.5, 1, ALL, ALL, 4, 0.015, 46, 0.08, 1, 25, 7, 12, 10, 0.7, 3, 1.5, 0.12, 0.12, 90);
+	let walk = [];
+	let top = 0;
+	for (let i = 0; i < 120; i++) {
+		P.SetCharacterIntent(walker, 1, 0, 0, i === 30, false, 10, i === 20, 0, 0, 0);
+		Step(P);
+		const view = P.GetCharacterStates();
+		walk = view.slice();
+		view.dispose();
+		if (i > 30) top = Math.max(top, walk[2] - 1);
+	}
+	check("character moved in the step walks, jumps and lands", walk[7] === 1 && walk[1] > -95 && top > 1.3,
+		`x=${walk[1]?.toFixed(3)} top=${top.toFixed(3)} onFloor=${walk[7]}`);
+	P.SetCharacterIntent(walker, 1, 0, 0, false, true, 10, false, 0, 0, 0);
+	Step(P);
+	P.RemoveCharacterController(walker);
+
 	// Removal and teardown.
 	P.RemoveBody(resting[1].id);
 	P.RemoveStatic(1);

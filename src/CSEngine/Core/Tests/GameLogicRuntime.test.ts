@@ -303,9 +303,22 @@ describe( "GameLogicRuntime", () => {
 			"Player",
 		)!.Id;
 
+		/**
+		 * This tick's intent of the player (the physics moves it in its step).
+		 */
+		const intent = () => {
+			const found = harness.AllPhysicsCommands()
+				.find( ( c ) => c.operation === PhysOpType.CharacterIntent );
+
+			if ( found?.operation !== PhysOpType.CharacterIntent ) {
+				throw new Error( "no intent" );
+			}
+			return found;
+		};
+
 		it(
-			"turns WASD into a MoveCharacter command (camera-relative, "
-				+ "accelerating on the ground)",
+			"hands the player to the physics and turns WASD into its intent "
+				+ "(camera-relative)",
 			() => {
 				// InputEvtType.KeyDown
 				harness.runtime.HandleInput( { kind: 0, code: "KeyW" } );
@@ -315,22 +328,21 @@ describe( "GameLogicRuntime", () => {
 					[{ id: player(), onFloor: true }],
 				);
 
-				const move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
-				expect( move ).toBeDefined();
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					return;
-				}
-
+				const move = intent();
 				expect( move.entityId ).toBe( player() );
-				expect( move.velocity[2] ).toBeLessThan( 0 ); // forward is -Z
-				expect( Math.abs( move.velocity[0] ) ).toBeLessThan( 1e-9 );
+				expect( move.wish[2] ).toBeLessThan( 0 ); // forward is -Z
+				expect( Math.abs( move.wish[0] ) ).toBeLessThan( 1e-9 );
+				expect(
+					harness.AllPhysicsCommands().some(
+						( c ) => c.operation === PhysOpType.MoveCharacter,
+					),
+				).toBe( false );
 			},
 		);
 
 		it(
-			"feeds the plane-clipped velocity from the snapshot back into the "
-				+ "next move",
+			"takes the physics' velocity from the snapshot without sending it "
+				+ "back",
 			() => {
 				harness.runtime.HandleInput( { kind: 0, code: "KeyW" } );
 				harness.Step(
@@ -347,49 +359,23 @@ describe( "GameLogicRuntime", () => {
 					[{ id: player(), onFloor: true, velocity: [0.5, 0, 0] }],
 				);
 
-				const move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
-
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					throw new Error( "no move" );
-				}
-				// No input now, so only Doom3-style friction acts on the
-				// *clipped* velocity (0.5 -> less than 0.5, not the old forward
-				// speed).
-				expect( Math.abs( move.velocity[2] ) ).toBeLessThan( 1e-6 );
-				expect( move.velocity[0] ).toBeLessThanOrEqual( 0.5 );
+				const mover = harness.runtime.Context.World.FindByName(
+					"Player",
+				)!.GetComponent( MoverComponent )!;
+				expect( mover.Velocity.X ).toBeCloseTo( 0.5 );
+				expect( intent().velocity ).toBeUndefined();
+				expect( intent().wish ).toEqual( [0, 0, 0] );
 			},
 		);
 
-		it(
-			"applies gravity in the air and fires a jump from the ground",
-			() => {
-				harness.Step(
-					[{ id: player(), pos: [0, 5, 8] }],
-					[{ id: player(), onFloor: false }],
-				);
-				let move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
-
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					throw new Error( "no move" );
-				}
-				expect( move.velocity[1] ).toBeLessThan( 0 );
-
-				harness.ClearSent();
-				harness.runtime.HandleInput( { kind: 0, code: "Space" } );
-				harness.Step(
-					[{ id: player(), pos: [0, 1.2, 8] }],
-					[{ id: player(), onFloor: true }],
-				);
-				move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					throw new Error( "no move" );
-				}
-				expect( move.velocity[1] ).toBeGreaterThan( 5 );
-			},
-		);
+		it( "a jump from the ground is in the intent", () => {
+			harness.runtime.HandleInput( { kind: 0, code: "Space" } );
+			harness.Step(
+				[{ id: player(), pos: [0, 1.2, 8] }],
+				[{ id: player(), onFloor: true }],
+			);
+			expect( intent().jump ).toBe( true );
+		} );
 
 		it(
 			"dispatches trigger overlaps to the zone (toast) and ignores input "
@@ -421,13 +407,7 @@ describe( "GameLogicRuntime", () => {
 					[{ id: player(), pos: [0, 1.2, 8] }],
 					[{ id: player(), onFloor: true }],
 				);
-				const move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
-
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					throw new Error( "no move" );
-				}
-				expect( move.velocity[2] ).toBe( 0 );
+				expect( intent().wish[2] ).toBe( 0 );
 			},
 		);
 	} );
@@ -578,15 +558,17 @@ describe( "GameLogicRuntime", () => {
 						),
 				).toBe( true );
 				expect( playerEntity.Transform.Position.Y ).toBeCloseTo( 1.2 );
-				// The tick's MoveCharacter starts from zero velocity + one tick
-				// of gravity, not from the -40 m/s fall.
+				// The physics carries on from zero velocity, not from the -40
+				// m/s fall (the teleport cleared it, and the intent says so).
 				const move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
+					.find(
+						( c ) => c.operation === PhysOpType.CharacterIntent,
+					);
 
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					throw new Error( "no move" );
+				if ( move?.operation !== PhysOpType.CharacterIntent ) {
+					throw new Error( "no intent" );
 				}
-				expect( move.velocity[1] ).toBeGreaterThan( -1 );
+				expect( move.velocity ).toEqual( [0, 0, 0] );
 				expect( mover.IsOnFloor ).toBe( false );
 				void Coin;
 			},

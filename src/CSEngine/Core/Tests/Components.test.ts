@@ -596,7 +596,9 @@ describe( "MoverComponent", () => {
 		const player = t.world.Spawn(
 			Ent(
 				"Player",
-				[Comp( MoverComponent, props )],
+				// the traits in TypeScript (MoveAndSlide): their maths is
+				// tested here; the physics' own run of them - in the C# tests
+				[Comp( MoverComponent, { MoveInPhysics: false, ...props } )],
 				{ position: [0, 1.2, 0], tags: ["player"] },
 			),
 		);
@@ -615,6 +617,75 @@ describe( "MoverComponent", () => {
 
 		return { player, mover, stand, lastMove };
 	}
+
+	describe( "moving inside the physics step (the default)", () => {
+		it(
+			"hands the player to the physics with its preset and profile, and "
+				+ "sends them again only when they change",
+			() => {
+				const t = MakeEngine();
+				const { mover, stand } = Level( t, { MoveInPhysics: true } );
+				expect( mover.MovesInPhysics ).toBe( true );
+				const handed = find(
+					t.commands(),
+					PhysOpType.SetCharacterMover,
+				);
+				expect( handed ).toHaveLength( 1 );
+				expect( handed[0]!.mover ).toMatchObject( {
+					preset: MovementPreset.QuakeStrafeDoom2016,
+					profile: { MaxSpeed: 7, JumpHeight: 1.8 },
+					doom3JumpHeightInches: 90,
+				} );
+
+				t.press( "KeyW" );
+				stand();
+				const sent = t.commands();
+				expect( find( sent, PhysOpType.SetCharacterMover ) )
+					.toHaveLength( 0 );
+				const intent = find( sent, PhysOpType.CharacterIntent )[0]!;
+				expect( intent.wish[2] ).toBeLessThan( 0 );
+				expect( intent.velocity ).toBeUndefined();
+				expect( find( sent, PhysOpType.MoveCharacter ) )
+					.toHaveLength( 0 );
+
+				// a sprint changes the profile: sent again
+				mover.Profile!.MaxSpeed = 14;
+				stand();
+				expect( find( t.commands(), PhysOpType.SetCharacterMover )[0]!
+					.mover?.profile.MaxSpeed ).toBe( 14 );
+			},
+		);
+
+		it( "takes the noclip along, with the walking layer kept", () => {
+			const t = MakeEngine();
+			const { mover, stand } = Level( t, { MoveInPhysics: true } );
+			stand();
+			mover.SetNoclip( true );
+			stand();
+			expect( find( t.commands(), PhysOpType.CharacterIntent ).at( -1 )!
+				.noclip ).toBe( true );
+			// the noclip's layer (None) is not the one handed to the physics
+			mover.Profile!.AirControl = 1;
+			stand();
+			expect( find( t.commands(), PhysOpType.SetCharacterMover )[0]!
+				.mover?.layer ).toBe( CollisionLayer.Character );
+		} );
+
+		it( "a Custom mode takes it back to the traits here", () => {
+			const t = MakeEngine();
+			const { mover, stand } = Level( t, { MoveInPhysics: true } );
+			stand( [2, 0, 0] );
+			t.commands();
+			mover.SetMovementMode( MovementPreset.Custom );
+			expect( mover.MovesInPhysics ).toBe( false );
+			const sent = t.commands();
+			expect( find( sent, PhysOpType.SetCharacterMover )[0]!.mover )
+				.toBeNull();
+			stand( [2, 0, 0] );
+			expect( find( t.commands(), PhysOpType.MoveCharacter ) )
+				.toHaveLength( 1 );
+		} );
+	} );
 
 	it(
 		"creates the stock profile (jump height 1.8) unless one is given, and "

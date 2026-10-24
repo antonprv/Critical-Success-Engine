@@ -335,13 +335,17 @@ describe( "recipes (guide 08)", () => {
 					[{ id: player, onFloor: true }],
 					[player, pad, 1],
 				);
+				// the mover moves in the physics step: the pad's velocity goes
+				// with this tick's intent
 				const move = harness.AllPhysicsCommands()
-					.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
+					.find(
+						( c ) => c.operation === PhysOpType.CharacterIntent,
+					);
 
-				if ( move?.operation !== PhysOpType.MoveCharacter ) {
-					throw new Error( "no move" );
+				if ( move?.operation !== PhysOpType.CharacterIntent ) {
+					throw new Error( "no intent" );
 				}
-				expect( move.velocity[1] ).toBeCloseTo( 12, 5 );
+				expect( move.velocity?.[1] ).toBeCloseTo( 12, 5 );
 			},
 		);
 

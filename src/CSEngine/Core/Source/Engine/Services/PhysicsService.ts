@@ -12,6 +12,7 @@ import {
 } from "../../Workers/Common/CommonEnums";
 import type {
 	CharacterMoveOptionsDescriptor,
+	CharacterMoverDescriptor,
 	GameLogicToPhysicsMessage,
 	PhysicsCommand,
 	PhysicsQuery,
@@ -280,6 +281,44 @@ export class PhysicsService {
 			layer,
 			mask,
 			...( options ? { options } : {} ),
+		} );
+	}
+
+	/**
+	 * Hands a character to the physics: its movement preset runs inside the
+	 * physics step with the mover (the floor of that very step, no step of
+	 * delay); null takes it back to MoveCharacter.
+	 */
+	public SetCharacterMover(
+		entityId: number,
+		mover: CharacterMoverDescriptor | null,
+	): void {
+		this.Enqueue(
+			{ operation: PhysOpType.SetCharacterMover, entityId, mover },
+		);
+	}
+
+	/**
+	 * What a character handed to the physics wants this frame; a jump is held
+	 * until a step uses it. `velocity`: a script set the character's velocity
+	 * (the physics carries on from it).
+	 */
+	public SetCharacterIntent(
+		entityId: number,
+		wish: Vec3,
+		jump: boolean,
+		noclip: boolean,
+		noclipSpeed: number,
+		velocity?: Vec3,
+	): void {
+		this.Enqueue( {
+			operation: PhysOpType.CharacterIntent,
+			entityId,
+			wish: wish.ToTuple(),
+			jump,
+			noclip,
+			noclipSpeed,
+			...( velocity ? { velocity: velocity.ToTuple() } : {} ),
 		} );
 	}
 

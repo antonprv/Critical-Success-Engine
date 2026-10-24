@@ -142,6 +142,14 @@ export class CharacterBody extends PhysicsBody {
 	}
 
 	/**
+	 * The character is moved by the physics itself (MoverComponent's built-in
+	 * presets): its results arrive with every snapshot without MoveAndSlide.
+	 */
+	protected MovedByPhysics(): void {
+		this._moveSent = true;
+	}
+
+	/**
 	 * Teleport without sliding (respawn, cutscenes). Momentum is cleared too -
 	 * otherwise a respawn after a long fall would keep the fall speed. Call it
 	 * BEFORE the mover in the entity's component list (or from a script that

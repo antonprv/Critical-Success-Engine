@@ -22,6 +22,11 @@ namespace Physics
 		public bool Noclip;
 
 		public float NoclipSpeed;
+
+		/// <summary>The next step starts from <see cref="Velocity"/> (a script set it: a launch pad, a knock-back).</summary>
+		public bool SetVelocity;
+
+		public Vector3 Velocity;
 	}
 
 	/// <summary>A character after the last step.</summary>
@@ -75,6 +80,7 @@ namespace Physics
 			public bool IsOnFloor;
 			public Vector3 FloorNormal = Vector3.UnitY;
 			public int GroundOwnerId;
+			public bool WasNoclip;
 		}
 
 		private readonly Dictionary<int, Controller> _byBody = new Dictionary<int, Controller>();
@@ -117,6 +123,15 @@ namespace Physics
 			if ( _byBody.TryGetValue( body.Value, out Controller? controller ) )
 			{
 				bool jump = controller.Intent.Jump || intent.Jump;
+				if ( intent.SetVelocity )
+				{
+					controller.Motor.Velocity = intent.Velocity;
+					// going up: off the floor, or the gravity trait would cancel it at once
+					if ( intent.Velocity.Y > 0 )
+					{
+						controller.IsOnFloor = false;
+					}
+				}
 				controller.Intent = intent;
 				controller.Intent.Jump = jump;
 			}
@@ -182,6 +197,12 @@ namespace Physics
 					continue;
 				}
 				ref CharacterIntent intent = ref c.Intent;
+				if ( c.WasNoclip && !intent.Noclip )
+				{
+					// out of noclip: no flying speed carried into walking
+					c.Motor.Velocity = Vector3.Zero;
+				}
+				c.WasNoclip = intent.Noclip;
 				if ( intent.Noclip )
 				{
 					Vector3 wish = intent.Wish;

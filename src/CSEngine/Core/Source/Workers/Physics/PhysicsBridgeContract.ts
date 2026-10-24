@@ -182,6 +182,50 @@ export interface PhysicsBridgeExports {
 	): FlatNumbers;
 
 	/**
+	 * Makes a kinematic capsule body a character moved inside the step: its
+	 * movement preset's traits turn its intent into a velocity, the mover
+	 * moves it.
+	 */
+	SetCharacterController(
+		bodyId: number,
+		radius: number, cylinderLength: number,
+		layer: number, mask: number,
+		maxSlideIterations: number,
+		skinWidth: number,
+		maxFloorAngleDegrees: number,
+		floorProbeDistance: number,
+		preset: number,
+		groundAcceleration: number, maxSpeed: number, groundFriction: number,
+		airAcceleration: number, airMaxSpeed: number, airControl: number,
+		jumpHeight: number, jumpBufferTime: number, coyoteTime: number,
+		doom3JumpHeightInches: number
+	): void;
+
+	RemoveCharacterController( bodyId: number ): void;
+
+	SetContinuousCollision( enabled: boolean ): void;
+
+	/**
+	 * What the character wants; a jump is held until a step uses it. With
+	 * `setVelocity` the next step starts from velocity (a script set it).
+	 */
+	SetCharacterIntent(
+		bodyId: number,
+		wishX: number, wishY: number, wishZ: number,
+		jump: boolean,
+		noclip: boolean,
+		noclipSpeed: number,
+		setVelocity: boolean,
+		velocityX: number, velocityY: number, velocityZ: number
+	): void;
+
+	/**
+	 * The controlled characters after the last Step, 12 doubles each: [bodyId,
+	 * position(3), velocity(3), onFloor(0/1), floorNormal(3), groundOwnerId].
+	 */
+	GetCharacterStates(): BridgeView<Float64Array<ArrayBuffer>>;
+
+	/**
 	 * Returns [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ, normalX,
 	 * normalY, normalZ, hitOwnerId].
 	 */

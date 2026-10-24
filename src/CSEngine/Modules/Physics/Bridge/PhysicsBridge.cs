@@ -569,6 +569,95 @@ namespace Physics.Wasm
 		}
 
 		/// <summary>
+		/// Makes a kinematic capsule body a character moved inside the step: its preset's traits (MovementPreset, not
+		/// Custom) turn its intent into a velocity each step, then the mover moves it. Called again, it changes the setup.
+		/// </summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void SetCharacterController(
+			int bodyId,
+			double radius, double cylinderLength,
+			int layer, int mask,
+			int maxSlideIterations,
+			double skinWidth,
+			double maxFloorAngleDegrees,
+			double floorProbeDistance,
+			int preset,
+			double groundAcceleration, double maxSpeed, double groundFriction,
+			double airAcceleration, double airMaxSpeed, double airControl,
+			double jumpHeight, double jumpBufferTime, double coyoteTime,
+			double doom3JumpHeightInches
+		)
+		{
+			CharacterSetup setup = new CharacterSetup
+			{
+				Radius = (float)radius,
+				CylinderLength = (float)cylinderLength,
+				Layer = (uint)layer,
+				Mask = (uint)mask,
+				Options = new CharacterMoveOptions( maxSlideIterations, (float)skinWidth, (float)maxFloorAngleDegrees, (float)floorProbeDistance ),
+				Preset = (MovementPreset)preset,
+				Profile = new MovementProfile
+				{
+					GroundAcceleration = (float)groundAcceleration,
+					MaxSpeed = (float)maxSpeed,
+					GroundFriction = (float)groundFriction,
+					AirAcceleration = (float)airAcceleration,
+					AirMaxSpeed = (float)airMaxSpeed,
+					AirControl = (float)airControl,
+					JumpHeight = (float)jumpHeight,
+					JumpBufferTime = (float)jumpBufferTime,
+					CoyoteTime = (float)coyoteTime,
+				},
+				Doom3JumpHeightInches = (float)doom3JumpHeightInches,
+			};
+			World.SetCharacterController( _bodies[ bodyId ], setup );
+		}
+
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void RemoveCharacterController( int bodyId ) => World.RemoveCharacterController( _bodies[ bodyId ] );
+
+		/// <summary>
+		/// What the character wants; a jump is held until a step uses it. With <paramref name="setVelocity"/> the next step
+		/// starts from that velocity (a script set it: a launch pad, a knock-back).
+		/// </summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void SetCharacterIntent( int bodyId, double wishX, double wishY, double wishZ, bool jump, bool noclip, double noclipSpeed,
+			bool setVelocity, double velocityX, double velocityY, double velocityZ ) =>
+			World.SetCharacterIntent( _bodies[ bodyId ], new CharacterIntent
+			{
+				Wish = new Vector3( (float)wishX, (float)wishY, (float)wishZ ),
+				Jump = jump,
+				Noclip = noclip,
+				NoclipSpeed = (float)noclipSpeed,
+				SetVelocity = setVelocity,
+				Velocity = new Vector3( (float)velocityX, (float)velocityY, (float)velocityZ ),
+			} );
+
+		/// <summary>
+		/// The controlled characters after the last Step as a view (copy it out, then dispose it), 12 numbers each:
+		/// [bodyId, position(3), velocity(3), onFloor(0/1), floorNormal(3), groundOwnerId].
+		/// </summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		[return: JSMarshalAs<JSType.MemoryView>]
+		public static ArraySegment<double> GetCharacterStates()
+		{
+			Grow( ref _characterStates, World.CharacterControllerCount * 12 );
+			int count = World.WriteCharacterStates( _characterStates );
+			for ( int i = 0; i < count; i++ )
+			{
+				// the physics' body handle -> the bridge's body id
+				_characterStates[ i * 12 ] = _bodyIds[ (int)_characterStates[ i * 12 ] ];
+			}
+			return new ArraySegment<double>( _characterStates, 0, count * 12 );
+		}
+
+		private static double[] _characterStates = Array.Empty<double>();
+
+		/// <summary>
 		/// Sweeps a sphere by velocity * dt and reports the first thing it touches (no tunnelling at any speed).
 		/// Does not move any body. Returns [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ,
 		/// normalX, normalY, normalZ, hitOwnerId].

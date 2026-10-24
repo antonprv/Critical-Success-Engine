@@ -16,6 +16,7 @@ import {
 } from "../Common/CommonEnums";
 import type {
 	CharacterMoveOptionsDescriptor,
+	CharacterMoverDescriptor,
 	PhysicsCommand,
 	PhysicsQuery,
 	PhysicsQueryResult,
@@ -85,6 +86,11 @@ interface CharacterEntry {
 	position: Tuple3;
 	radius: number;
 	cylinderLength: number;
+	/**
+	 * Moved by the physics itself inside its step (SetCharacterMover): no
+	 * MoveCharacter here, its state is read back after each step.
+	 */
+	controlled: boolean;
 	pending: {
 		velocity: Tuple3;
 		layer: number;
@@ -313,6 +319,22 @@ export class PhysicsWorld {
 			case PhysOpType.MoveCharacter:
 				this.QueueCharacterMove( command );
 				break;
+			case PhysOpType.SetCharacterMover:
+				this.SetCharacterMover( command.entityId, command.mover );
+				break;
+			case PhysOpType.CharacterIntent: {
+				const character = this._characters.get( command.entityId );
+
+				if ( character?.controlled ) {
+					this._bridge.SetCharacterIntent(
+						character.entity.handle, ...command.wish, command.jump,
+						command.noclip, command.noclipSpeed,
+						command.velocity !== undefined,
+						...( command.velocity ?? ( [0, 0, 0] as Tuple3 ) ),
+					);
+				}
+				break;
+			}
 			case PhysOpType.Query:
 				reply(
 					{
@@ -546,6 +568,83 @@ export class PhysicsWorld {
 		write( body.handle );
 	}
 
+	/**
+	 * Hands a character to the physics (its traits and mover run inside the
+	 * step) or takes it back (null).
+	 */
+	private SetCharacterMover(
+		entityId: number,
+		mover: CharacterMoverDescriptor | null,
+	): void {
+		const character = this._characters.get( entityId );
+
+		if ( !character ) {
+			return;
+		}
+		const handle = character.entity.handle;
+
+		if ( !mover ) {
+			this._bridge.RemoveCharacterController( handle );
+			character.controlled = false;
+			return;
+		}
+		const o = { ...DefaultCharacterOptions, ...mover.options };
+		const p = mover.profile;
+		this._bridge.SetCharacterController(
+			handle, character.radius, character.cylinderLength,
+			mover.layer | 0, mover.mask | 0,
+			o.maxSlideIterations, o.skinWidth, o.maxFloorAngleDegrees,
+			o.floorProbeDistance, mover.preset,
+			p.GroundAcceleration, p.MaxSpeed, p.GroundFriction,
+			p.AirAcceleration, p.AirMaxSpeed, p.AirControl,
+			p.JumpHeight, p.JumpBufferTime, p.CoyoteTime,
+			mover.doom3JumpHeightInches,
+		);
+		character.controlled = true;
+		character.pending = null;
+	}
+
+	/** The state of the characters the physics moved this step. */
+	private ReadControlledCharacters(): void {
+		if ( !this.HasControlledCharacters() ) {
+			return;
+		}
+		const states = ReadView( this._bridge.GetCharacterStates() );
+
+		for ( let i = 0; i + 11 < states.length; i += 12 ) {
+			const entry = this._bodyIdToEntity.get( states[i]! );
+			const character = entry && this._characters.get( entry.entityId );
+
+			if ( !character ) {
+				continue;
+			}
+			character.position = [
+				states[i + 1]!,
+				states[i + 2]!,
+				states[i + 3]!,
+			];
+			character.velocity = [
+				states[i + 4]!,
+				states[i + 5]!,
+				states[i + 6]!,
+			];
+			character.isOnFloor = states[i + 7] === 1;
+			character.floorNormal = [
+				states[i + 8]!, states[i + 9]!, states[i + 10]!,
+			];
+			character.groundEntityId = states[i + 11]!;
+		}
+	}
+
+	private HasControlledCharacters(): boolean {
+		for ( const character of this._characters.values() ) {
+			if ( character.controlled ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private QueueCharacterMove(
 		command: Extract<
 			PhysicsCommand,
@@ -683,6 +782,7 @@ export class PhysicsWorld {
 			position: [transform[0], transform[1], transform[2]],
 			radius: capsule.radius,
 			cylinderLength: capsule.cylinderLength,
+			controlled: false,
 			pending: null,
 			isOnFloor: false,
 			floorNormal: [0, 1, 0],
@@ -956,6 +1056,7 @@ export class PhysicsWorld {
 		this.MoveCharacters( dt );
 
 		const flat = ReadView( this._bridge.Step( dt ) );
+		this.ReadControlledCharacters();
 		const step = this._stepIndex++;
 		const { bodies, bodyCount } = this.PackBodies( flat );
 		const { characters, characterCount } = this.PackCharacters();
@@ -1075,7 +1176,7 @@ export class PhysicsWorld {
 		for ( const character of this._characters.values() ) {
 			const command = character.pending;
 
-			if ( !command ) {
+			if ( !command || character.controlled ) {
 				continue;
 			}
 			character.pending = null;

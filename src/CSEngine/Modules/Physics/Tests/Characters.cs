@@ -116,6 +116,23 @@ namespace Physics.Tests
 		}
 
 		[Fact]
+		public void AVelocityAScriptSetLaunchesIt()
+		{
+			using PhysicsWorld world = World();
+			BodyHandle body = Character( world, new Vector3( 0, Stand, 0 ) );
+			Run( world, body, default, 30 );
+			float top = 0;
+			CharacterIntent intent = new CharacterIntent { SetVelocity = true, Velocity = new Vector3( 0, 12, 0 ) };
+			for ( int i = 0; i < 90; i++ )
+			{
+				top = MathF.Max( top, Run( world, body, intent, 1 ).Position.Y - Stand );
+				intent = default;
+			}
+			// 12 m/s up under 10 m/s²: 7.2 m
+			Assert.InRange( top, 6.8f, 7.4f );
+		}
+
+		[Fact]
 		public void NoclipFliesThroughAWall()
 		{
 			using PhysicsWorld world = World();

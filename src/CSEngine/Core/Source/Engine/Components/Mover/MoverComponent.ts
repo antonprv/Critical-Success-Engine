@@ -23,9 +23,14 @@ import {
 
 /**
  * Player movement (port of the Godot MoverComponent): input -> camera-relative
- * wish direction -> movement traits -> Velocity -> MoveAndSlide. MoveAndSlide's
- * result arrives with the next snapshot, so change `Velocity` from
- * OnPhysicsUpdate. Keys: WASD, Space, N noclip, 1-5 movement presets.
+ * wish direction -> movement traits -> velocity -> the mover. With a built-in
+ * preset the traits and the mover run **inside the physics step** in C#
+ * (Physics.CharacterControllers): this component only sends the intent (wish,
+ * jump, noclip) and reads the result, so the traits see the floor of that very
+ * step. A Custom mode or an overridden BuildTraitsForPreset keeps the traits
+ * here in TypeScript (Velocity -> MoveAndSlide, its result one step later;
+ * change `Velocity` from OnPhysicsUpdate). Keys: WASD, Space, N noclip, 1-5
+ * presets.
  */
 export class MoverComponent extends CharacterBody {
 	public RotationSpeed = 6;
@@ -41,6 +46,12 @@ export class MoverComponent extends CharacterBody {
 	public NoclipSpeed = 10;
 
 	public ShowHud = true;
+
+	/**
+	 * A built-in preset moves inside the physics step (the default). Off: the
+	 * traits run here and MoveAndSlide sends the velocity, one step later.
+	 */
+	public MoveInPhysics = true;
 
 	private _motor!: MovementMotor;
 
@@ -68,12 +79,31 @@ export class MoverComponent extends CharacterBody {
 
 	private _savedLayer: number = CollisionLayer.Character;
 
+	/** The traits and the mover run in the physics step (a built-in preset). */
+	private _inPhysics = false;
+
+	/** The profile last given to the physics (sent again when it changes). */
+	private _sentProfile = "";
+
+	/**
+	 * The velocity the physics gave in the last snapshot: when Velocity is
+	 * not that any more, a script set it (a launch pad) and it is sent.
+	 */
+	private readonly _physicsVelocity = new Vec3();
+
 	public get IsNoclip(): boolean {
 		return this._noclip;
 	}
 
 	public get CurrentMode(): MovementPreset {
 		return this._currentMode;
+	}
+
+	/**
+	 * Whether the movement runs inside the physics step (a built-in preset).
+	 */
+	public get MovesInPhysics(): boolean {
+		return this._inPhysics;
 	}
 
 	public override Awake(): void {
@@ -96,6 +126,7 @@ export class MoverComponent extends CharacterBody {
 	public override Start(): void {
 		const cameraEntity = this.Engine.World.FindByName( this.CameraName );
 		this._camera = cameraEntity?.GetComponent( CameraComponent );
+		this.HandToPhysics();
 	}
 
 	//#region Hooks
@@ -121,6 +152,24 @@ export class MoverComponent extends CharacterBody {
 	}
 
 	public override OnPhysicsUpdate( dt: number ): void {
+		if ( this._inPhysics ) {
+			this.HandleInput();
+			this.SendProfileIfChanged();
+			// a script that set Velocity (a launch pad, a knock-back) since the
+			// snapshot: the physics carries on from it
+			const changed = this.Velocity.DistanceTo(
+				this._physicsVelocity,
+			) > 0;
+			this.Engine.Physics.SetCharacterIntent(
+				this.Entity.Id, this._inputDirection, this._jumpInput,
+				this._noclip, this.NoclipSpeed,
+				changed ? this.Velocity : undefined,
+			);
+			this._physicsVelocity.CopyFrom( this.Velocity );
+			this.DisplayRotation( dt );
+			return;
+		}
+
 		// The snapshot (OnPhysicsSync) already refreshed Velocity with the
 		// plane-clipped result of the last move; the motor carries on from
 		// that, not from its own pre-collision value.
@@ -139,6 +188,13 @@ export class MoverComponent extends CharacterBody {
 
 		this.DisplayRotation( dt );
 		this.MoveAndSlide( dt );
+	}
+
+	public override OnPhysicsSync(): void {
+		super.OnPhysicsSync();
+		if ( this._inPhysics ) {
+			this._physicsVelocity.CopyFrom( this.Velocity );
+		}
 	}
 
 	public override OnUIUpdate( ui: UiService, _dt: number ): void {
@@ -314,7 +370,70 @@ export class MoverComponent extends CharacterBody {
 
 		this._currentMode = mode;
 		this._motor.SetTraits( this.BuildTraitsForPreset( mode ) );
+		this.HandToPhysics();
 		Logger.LogInfo( `Mode -> ${ MovementPreset[mode] }` );
+	}
+
+	/**
+	 * A built-in preset (the stock trait lists) moves in the physics step; a
+	 * Custom mode or a subclass's own BuildTraitsForPreset stays here.
+	 */
+	private HandToPhysics(): void {
+		const inPhysics = this.MoveInPhysics
+			&& this._currentMode !== MovementPreset.Custom
+			&& this.BuildTraitsForPreset
+				=== MoverComponent.prototype.BuildTraitsForPreset;
+
+		if ( !inPhysics && !this._inPhysics ) {
+			return;
+		}
+		if ( !inPhysics ) {
+			this.Engine.Physics.SetCharacterMover( this.Entity.Id, null );
+			this._motor.Velocity.CopyFrom( this.Velocity );
+		}
+		this._inPhysics = inPhysics;
+		this._sentProfile = "";
+		if ( inPhysics ) {
+			this.MovedByPhysics();
+			this.SendProfileIfChanged();
+		}
+	}
+
+	/** The preset and profile to the physics, when they changed. */
+	private SendProfileIfChanged(): void {
+		const p = this.Profile!;
+		const profile = {
+			GroundAcceleration: p.GroundAcceleration,
+			MaxSpeed: p.MaxSpeed,
+			GroundFriction: p.GroundFriction,
+			AirAcceleration: p.AirAcceleration,
+			AirMaxSpeed: p.AirMaxSpeed,
+			AirControl: p.AirControl,
+			JumpHeight: p.JumpHeight,
+			JumpBufferTime: p.JumpBufferTime,
+			CoyoteTime: p.CoyoteTime,
+		};
+		const key = `${ this._currentMode } ${ this.Doom3JumpTraitHeight } ${
+			Object.values( profile ).join( " " )
+		}`;
+
+		if ( key === this._sentProfile ) {
+			return;
+		}
+		this._sentProfile = key;
+		this.Engine.Physics.SetCharacterMover( this.Entity.Id, {
+			preset: this._currentMode,
+			profile,
+			doom3JumpHeightInches: this.Doom3JumpTraitHeight,
+			layer: this._noclip ? this._savedLayer : this.Layer,
+			mask: this.Mask,
+			options: {
+				maxSlideIterations: this.MaxSlideIterations,
+				skinWidth: this.SkinWidth,
+				maxFloorAngleDegrees: this.MaxFloorAngleDegrees,
+				floorProbeDistance: this.FloorProbeDistance,
+			},
+		} );
 	}
 
 	/**

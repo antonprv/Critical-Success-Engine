@@ -55,6 +55,17 @@ export const enum PhysOpType {
 	/** An SDF mesh chunk: added, or swapped in place when rebuilt. */
 	SdfChunk,
 	RemoveSdfChunk,
+	/**
+	 * A character moved by the physics itself, inside its step (the mover's
+	 * built-in traits): its capsule, layers, options and movement; sent again
+	 * when they change.
+	 */
+	SetCharacterMover,
+	/**
+	 * What such a character wants this frame (wish, jump, noclip); a jump is
+	 * held until a step uses it.
+	 */
+	CharacterIntent,
 }
 
 export const enum PhysQueryType {

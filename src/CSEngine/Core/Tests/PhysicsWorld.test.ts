@@ -114,6 +114,24 @@ class FakeBridge {
 		this.Record( "MoveCharacter", a ); return this.moveResult;
 	};
 
+	public characterStates: number[] = [];
+
+	public SetCharacterController = ( ...a: number[] ): void => (
+		this.Record( "SetCharacterController", a )
+	);
+
+	public RemoveCharacterController = ( id: number ): void => (
+		this.Record( "RemoveCharacterController", [id] )
+	);
+
+	public SetCharacterIntent = ( ...a: ( number | boolean )[] ): void => (
+		this.Record( "SetCharacterIntent", a )
+	);
+
+	public GetCharacterStates = () => (
+		BridgeView( Float64Array.from( this.characterStates ) )
+	);
+
 	public Step = ( dt: number ) => {
 		this.Record( "Step", [dt] );
 		return BridgeView( Float64Array.from( this.stepSnapshot ) );
@@ -214,6 +232,173 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			expect( bridge.Calls( "SetBodyPose" ) ).toEqual( [] );
 		},
 	);
+
+	describe( "a character moved by the physics itself", () => {
+		const capsule = {
+			shape: PhysShape.Capsule as const,
+			radius: 0.5,
+			cylinderLength: 1,
+		};
+		const profile = {
+			GroundAcceleration: 1, MaxSpeed: 2, GroundFriction: 3,
+			AirAcceleration: 4, AirMaxSpeed: 5, AirControl: 6,
+			JumpHeight: 7, JumpBufferTime: 8, CoyoteTime: 9,
+		};
+
+		beforeEach( () => apply(
+			{
+				operation: PhysOpType.SpawnBody,
+				entityId: 9,
+				bodyType: PhysBodyType.Kinematic,
+				shape: capsule,
+				transform: [1, 2, 3, 0, 0, 0, 1],
+				layer: 2,
+				mask: -1,
+				objectKind: PhysObjectKind.Character,
+			},
+		) );
+
+		it(
+			"hands it over with its preset, profile, layers and options",
+			() => {
+				apply( {
+					operation: PhysOpType.SetCharacterMover,
+					entityId: 9,
+					mover: {
+						preset: 5, profile, doom3JumpHeightInches: 90,
+						layer: 4294967295, mask: 3,
+					},
+				} );
+				// body 2 (shape 1): radius, cylinder, layers, options, preset,
+				// profile, doom 3 jump
+				expect( bridge.Calls( "SetCharacterController" ) ).toEqual( [[
+					2, 0.5, 1, -1, 3, 4, 0.015, 46, 0.08, 5,
+					1, 2, 3, 4, 5, 6, 7, 8, 9, 90,
+				]] );
+			},
+		);
+
+		it( "forwards the intent, with a velocity only when one is set", () => {
+			apply(
+				{
+					operation: PhysOpType.CharacterIntent,
+					entityId: 9, wish: [1, 0, 0], jump: true, noclip: false,
+					noclipSpeed: 10,
+				},
+			);
+			// not handed over yet: nothing to forward
+			expect( bridge.Calls( "SetCharacterIntent" ) ).toEqual( [] );
+
+			apply(
+				{
+					operation: PhysOpType.SetCharacterMover,
+					entityId: 9,
+					mover: {
+						preset: 1, profile, doom3JumpHeightInches: 90, layer: 1,
+						mask: 1, options: { skinWidth: 0.02 },
+					},
+				},
+				{
+					operation: PhysOpType.CharacterIntent,
+					entityId: 9, wish: [1, 0, 0], jump: true, noclip: false,
+					noclipSpeed: 10,
+				},
+				{
+					operation: PhysOpType.CharacterIntent,
+					entityId: 9, wish: [0, 0, 1], jump: false, noclip: true,
+					noclipSpeed: 10, velocity: [0, 12, 0],
+				},
+			);
+			expect( bridge.Calls( "SetCharacterController" )[0]![6] )
+				.toBe( 0.02 );
+			expect( bridge.Calls( "SetCharacterIntent" ) ).toEqual( [
+				[2, 1, 0, 0, true, false, 10, false, 0, 0, 0],
+				[2, 0, 0, 1, false, true, 10, true, 0, 12, 0],
+			] );
+		} );
+
+		it(
+			"reads its state back after the step instead of moving it here",
+			() => {
+				apply(
+					{
+						operation: PhysOpType.SetCharacterMover,
+						entityId: 9,
+						mover: {
+							preset: 1, profile, doom3JumpHeightInches: 90,
+							layer: 1, mask: 1,
+						},
+					},
+					{
+						operation: PhysOpType.MoveCharacter,
+						entityId: 9, velocity: [0, 0, -5], layer: 1, mask: 1,
+					},
+				);
+				// body 2, at (4, 5, 6) going (1, 0, 0), on the floor of entity
+				// 7; and a body the world does not know
+				bridge.characterStates = [
+					2, 4, 5, 6, 1, 0, 0, 1, 0, 1, 0, 7,
+					99, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+				];
+				bridge.stepSnapshot = [
+					2,
+					9,
+					9,
+					9,
+					0,
+					0,
+					0,
+					1,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+				];
+				const result = world.Step( 1 / 60 );
+
+				expect( bridge.Calls( "MoveCharacter" ) ).toEqual( [] );
+				const c = new Float64Array( result.characters );
+				expect( Array.from( c ) )
+					.toEqual( [9, 1, 0, 1, 0, 7, 1, 0, 0] );
+				// drawn where the physics put the character
+				expect( Array.from( new Float64Array( result.bodies ) )
+					.slice( 1, 4 ) ).toEqual( [4, 5, 6] );
+			},
+		);
+
+		it( "is taken back, and an unknown entity is ignored", () => {
+			apply(
+				{
+					operation: PhysOpType.SetCharacterMover,
+					entityId: 9,
+					mover: {
+						preset: 1, profile, doom3JumpHeightInches: 90, layer: 1,
+						mask: 1,
+					},
+				},
+				{
+					operation: PhysOpType.SetCharacterMover,
+					entityId: 9,
+					mover: null,
+				},
+				{
+					operation: PhysOpType.SetCharacterMover,
+					entityId: 50,
+					mover: null,
+				},
+				{
+					operation: PhysOpType.MoveCharacter,
+					entityId: 9, velocity: [0, 0, -5], layer: 1, mask: 1,
+				},
+			);
+			world.Step( 1 / 60 );
+			expect( bridge.Calls( "RemoveCharacterController" ) )
+				.toEqual( [[2]] );
+			expect( bridge.Calls( "MoveCharacter" ) ).toHaveLength( 1 );
+		} );
+	} );
 
 	it(
 		"moves a character: sweeps from the body pose, reports floor state and "
