@@ -24,8 +24,9 @@ namespace Physics.Internal
 	/// <item>a sleeping body stays inside (sleeping bodies are still in the broad phase), so it never exits by falling asleep;</item>
 	/// <item>a trigger moved onto a sleeping body finds it (the query uses the trigger's pose, not the solver's state);</item>
 	/// <item>a body that goes away, or a trigger removed, exits; a handle taken by a new body is a new visitor;</item>
-	/// <item>a fast body with continuous detection that crossed a trigger within one step is caught by a sweep from where it
-	/// was to where it is: it enters that step and exits the next.</item>
+	/// <item>a fast body that crossed a trigger within one step is caught by the physics' continuous pass
+	/// (<see cref="ContinuousCollision"/>, which sweeps every fast body - no flag needed): it enters that step and exits
+	/// the next.</item>
 	/// </list>
 	/// Triggers detect bodies (dynamic and kinematic) that pass the layer filter, not statics and not other triggers.
 	/// Each trigger keeps its visitors sorted, so the events come from a merge of two sorted lists. Nothing is allocated
@@ -59,14 +60,6 @@ namespace Physics.Internal
 			public readonly List<Visitor> Hits = new List<Visitor>();
 		}
 
-		/// <summary>A fast body's pose at the start of the step.</summary>
-		private struct Start
-		{
-			public CSPhysics.BodyHandle Body;
-			public uint Generation;
-			public RigidPose Pose;
-		}
-
 		/// <summary>Collects broad phase candidates into a list the system keeps.</summary>
 		private struct Collector : IBreakableForEach<CollidableReference>
 		{
@@ -79,12 +72,6 @@ namespace Physics.Internal
 			}
 		}
 
-		/// <summary>Lets every child of a compound (a mesh's triangles) be swept against.</summary>
-		private struct AllChildren : ISweepFilter
-		{
-			public bool AllowTest( int childA, int childB ) => true;
-		}
-
 		private readonly Simulation _simulation;
 		private readonly BufferPool _pool;
 		private readonly CollidableView _view;
@@ -92,8 +79,6 @@ namespace Physics.Internal
 		private readonly Dictionary<uint, Trigger> _byCollidable = new Dictionary<uint, Trigger>();
 		private readonly List<Trigger> _removed = new List<Trigger>();
 		private readonly List<CollidableReference> _found = new List<CollidableReference>();
-		private readonly HashSet<int> _continuous = new HashSet<int>();
-		private readonly List<Start> _starts = new List<Start>();
 
 		public TriggerSystem( Simulation simulation, BufferPool pool, CollidableView view )
 		{
@@ -112,10 +97,6 @@ namespace Physics.Internal
 		/// <summary>A body or static was removed: if it was a trigger, everything in it exits at the next step.</summary>
 		public void Removed( CollidableReference collidable )
 		{
-			if ( collidable.Mobility != CollidableMobility.Static )
-			{
-				_continuous.Remove( collidable.BodyHandle.Value );
-			}
 			if ( !_byCollidable.Remove( collidable.Packed, out Trigger? trigger ) )
 			{
 				return;
@@ -124,22 +105,20 @@ namespace Physics.Internal
 			_removed.Add( trigger );
 		}
 
-		/// <summary>A body with continuous detection: its path through each step is checked against the triggers.</summary>
-		public void AddContinuous( CSPhysics.BodyHandle body ) => _continuous.Add( body.Value );
-
-		/// <summary>Before the step: where the fast bodies start from.</summary>
-		public void BeforeStep()
+		/// <summary>
+		/// A fast body crossed a trigger during the step (the physics' continuous pass saw it): it is inside for this step,
+		/// even if it is gone by the end of it.
+		/// </summary>
+		public void Crossed( CollidableReference sensor, CollidableReference body )
 		{
-			_starts.Clear();
-			if ( _triggers.Count == 0 )
+			if ( !_byCollidable.TryGetValue( sensor.Packed, out Trigger? trigger ) )
 			{
 				return;
 			}
-			foreach ( int handle in _continuous )
+			CollidableUserData data = _view.Data( body );
+			if ( data.Kind != PhysicsObjectKind.Trigger && trigger.Data.CanInteractWith( data ) )
 			{
-				BodyReference body = _simulation.Bodies[ new CSPhysics.BodyHandle( handle ) ];
-				CollidableReference collidable = new CollidableReference( body.Kinematic ? CollidableMobility.Kinematic : CollidableMobility.Dynamic, body.Handle );
-				_starts.Add( new Start { Body = body.Handle, Generation = _view.Data( collidable ).Generation, Pose = body.Pose } );
+				trigger.Hits.Add( new Visitor( body, data.Generation, data.OwnerId ) );
 			}
 		}
 
@@ -160,7 +139,6 @@ namespace Physics.Internal
 				return;
 			}
 
-			CollectSweptHits();
 			foreach ( Trigger trigger in _triggers )
 			{
 				FindVisitors( trigger );
@@ -250,72 +228,6 @@ namespace Physics.Internal
 					j++;
 				}
 			}
-		}
-
-		/// <summary>Sweeps each fast body from its start pose to where it ended against the triggers along the way.</summary>
-		private unsafe void CollectSweptHits()
-		{
-			foreach ( Start start in _starts )
-			{
-				CollidableReference body = BodyCollidable( start.Body );
-				if ( !_view.IsCurrent( body, start.Generation ) )
-				{
-					continue;
-				}
-				CollidableUserData data = _view.Data( body );
-				Pose( body, out RigidPose end, out TypedIndex shape );
-				Vector3 travel = end.Position - start.Pose.Position;
-				_simulation.Shapes.UpdateBounds( start.Pose, shape, out BoundingBox from );
-				_simulation.Shapes.UpdateBounds( end, shape, out BoundingBox to );
-				_found.Clear();
-				Collector collector = new Collector { Found = _found };
-				_simulation.BroadPhase.GetOverlaps( Vector3.Min( from.Min, to.Min ), Vector3.Max( from.Max, to.Max ), _pool, ref collector );
-
-				foreach ( CollidableReference candidate in _found )
-				{
-					if ( !_byCollidable.TryGetValue( candidate.Packed, out Trigger? trigger ) || !trigger.Data.CanInteractWith( data ) )
-					{
-						continue;
-					}
-					Pose( candidate, out RigidPose triggerPose, out TypedIndex triggerShape );
-					if ( Swept( shape, start.Pose, travel, triggerShape, triggerPose, from ) )
-					{
-						trigger.Hits.Add( new Visitor( body, data.Generation, data.OwnerId ) );
-					}
-				}
-			}
-		}
-
-		/// <summary>Whether a shape moving by <paramref name="travel"/> over the step touches the (still) trigger.</summary>
-		private unsafe bool Swept( TypedIndex shape, in RigidPose start, Vector3 travel, TypedIndex triggerShape, in RigidPose triggerPose, in BoundingBox bounds )
-		{
-			SweepTaskRegistry tasks = _simulation.NarrowPhase.SweepTaskRegistry;
-			SweepTask? task = tasks.GetTask( shape.Type, triggerShape.Type );
-			if ( task == null )
-			{
-				return false;
-			}
-			_simulation.Shapes[ shape.Type ].GetShapeData( shape.Index, out void* data, out _ );
-			_simulation.Shapes[ triggerShape.Type ].GetShapeData( triggerShape.Index, out void* triggerData, out _ );
-			// Precision relative to the body's size, as Simulation.Sweep chooses it.
-			Vector3 size = bounds.Max - bounds.Min;
-			float sizeEstimate = FMath.Max( 1e-3f, 0.25f * FMath.Min( size.X, FMath.Min( size.Y, size.Z ) ) );
-			float inverseLength = 1f / FMath.Max( travel.Length(), 1e-6f );
-			AllChildren filter = default;
-			return task.Sweep(
-				data, shape.Type, start.Orientation, new BodyVelocity { Linear = travel },
-				triggerData, triggerShape.Type, triggerPose.Position - start.Position, triggerPose.Orientation, default,
-				1f, 0.1f * sizeEstimate * inverseLength, 1e-5f * sizeEstimate * inverseLength, 25,
-				ref filter, _simulation.Shapes, tasks, _pool, out _, out _, out _, out _ );
-		}
-
-		private CollidableReference BodyCollidable( CSPhysics.BodyHandle handle )
-		{
-			if ( !_simulation.Bodies.BodyExists( handle ) )
-			{
-				return new CollidableReference( CollidableMobility.Dynamic, handle );
-			}
-			return new CollidableReference( _simulation.Bodies[ handle ].Kinematic ? CollidableMobility.Kinematic : CollidableMobility.Dynamic, handle );
 		}
 	}
 }

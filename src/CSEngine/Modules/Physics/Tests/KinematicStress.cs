@@ -20,7 +20,7 @@ namespace Physics.Tests
 		private const float Radius = 0.25f;
 		private const float ShuttleSpeed = 18;
 		private const float ShuttleReach = 6;
-		private static readonly Vector3 ShuttleSize = new Vector3( 2, 1.5f, 2 );
+		private static readonly Vector3 _shuttleSize = new Vector3( 2, 1.5f, 2 );
 
 		private readonly ITestOutputHelper _output;
 
@@ -53,7 +53,7 @@ namespace Physics.Tests
 					balls.Add( world.AddDynamicBody( PhysicsTransform.FromPosition( at ), ball, 1, All, All, id++ ) );
 				}
 			}
-			shuttle = world.AddKinematicBody( PhysicsTransform.FromPosition( new Vector3( ShuttleX( 0 ), 0.75f, 0 ) ), world.AddBoxShape( ShuttleSize ), All, All, 2 );
+			shuttle = world.AddKinematicBody( PhysicsTransform.FromPosition( new Vector3( ShuttleX( 0 ), 0.75f, 0 ) ), world.AddBoxShape( _shuttleSize ), All, All, 2 );
 			return world;
 		}
 
@@ -61,7 +61,7 @@ namespace Physics.Tests
 		private static (float Depth, float Speed) Measure( PhysicsWorld world, List<BodyHandle> balls, BodyHandle shuttle )
 		{
 			Vector3 center = world.GetBodyPose( shuttle ).Position;
-			Vector3 half = ShuttleSize / 2;
+			Vector3 half = _shuttleSize / 2;
 			float depth = 0;
 			float speed = 0;
 			foreach ( BodyHandle ball in balls )

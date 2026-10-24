@@ -89,6 +89,7 @@ namespace Physics
 			);
 			_view = new CollidableView( _simulation, _callbacks );
 			_triggers = new TriggerSystem( _simulation, _pool, _view );
+			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view, _triggers );
 		}
 
 		public void Dispose()
@@ -109,7 +110,6 @@ namespace Physics
 		{
 			_events.Clear();
 			_kinematics.Apply( _simulation.Bodies, dt );
-			_triggers.BeforeStep();
 			bool isSimulationPaused = dt == 0;
 			_simulation.Timestep( dt, _dispatcher, isSimulationPaused );
 			_contacts.Update( _sink.DrainAndReset(), _view, _events, _removals );
@@ -124,6 +124,12 @@ namespace Physics
 		/// active set: nothing is allocated, and nothing is looked up by handle.
 		/// </summary>
 		public ActiveBodyEnumerable ActiveBodies => new ActiveBodyEnumerable( _simulation.Bodies );
+
+		/// <summary>Bodies that moved far for their size in the last step and swept their path (diagnostics).</summary>
+		public int ContinuousFastBodies => _simulation.Continuous.FastBodyCount;
+
+		/// <summary>Bodies the last step's sweeps stopped at an impact (diagnostics).</summary>
+		public int ContinuousImpacts => _simulation.Continuous.ImpactCount;
 
 		/// <summary>
 		/// Writes the awake bodies into <paramref name="destination"/>, 14 numbers each: [id, position(3), orientation(4),
@@ -416,12 +422,7 @@ namespace Physics
 
 			TypedIndex typedIndex = new TypedIndex { Packed = shape.Packed };
 
-			CollidableDescription collidable = new CollidableDescription(
-				typedIndex,
-				continuousDetection ?
-				ContinuousDetection.Continuous() :
-				ContinuousDetection.Discrete
-			);
+			CollidableDescription collidable = new CollidableDescription( typedIndex, ContinuousDetection.Discrete );
 
 			RigidPose rigidPose = new RigidPose( pose.Position, pose.Orientation );
 
@@ -434,10 +435,9 @@ namespace Physics
 
 			CSPhysics.BodyHandle handle = _simulation.Bodies.Add( description );
 			Register( new CollidableReference( CollidableMobility.Dynamic, handle ), layer, mask, ownerId, kind );
-			if ( continuousDetection )
-			{
-				_triggers.AddContinuous( handle );
-			}
+			// every fast dynamic body is swept against statics after the solver; a "continuous" one is a bullet: against
+			// moving bodies too (Box3D's isBullet)
+			_simulation.Continuous.SetBullet( handle, continuousDetection );
 
 			return new BodyHandle( handle.Value );
 		}
@@ -457,12 +457,7 @@ namespace Physics
 				Packed = shape.Packed
 			};
 
-			CollidableDescription collidable = new CollidableDescription(
-				typedIndex,
-				continuousDetection ?
-				ContinuousDetection.Continuous() :
-				ContinuousDetection.Discrete
-			);
+			CollidableDescription collidable = new CollidableDescription( typedIndex, ContinuousDetection.Discrete );
 
 			RigidPose rigidPose = new RigidPose( pose.Position, pose.Orientation );
 
@@ -474,10 +469,6 @@ namespace Physics
 
 			CSPhysics.BodyHandle handle = _simulation.Bodies.Add( description );
 			Register( new CollidableReference( CollidableMobility.Kinematic, handle ), layer, mask, physicsId, kind );
-			if ( continuousDetection )
-			{
-				_triggers.AddContinuous( handle );
-			}
 
 			return new BodyHandle( handle.Value );
 		}
@@ -516,6 +507,7 @@ namespace Physics
 				CollidableMobility mobility = _simulation.Bodies[ simulationHandle ].Kinematic ? CollidableMobility.Kinematic : CollidableMobility.Dynamic;
 				_triggers.Removed( new CollidableReference( mobility, simulationHandle ) );
 				_kinematics.Clear( simulationHandle );
+				_simulation.Continuous.SetBullet( simulationHandle, false );
 				_removals = true;
 				_simulation.Bodies.Remove( simulationHandle );
 			}

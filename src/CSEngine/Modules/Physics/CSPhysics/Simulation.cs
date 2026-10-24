@@ -83,6 +83,12 @@ public partial class Simulation : IDisposable
 	public ITimestepper Timestepper { get; private set; }
 
 	/// <summary>
+	/// Continuous collision after the solver (Box3D's): the bodies that moved far for their size this step sweep their
+	/// path and stop at the first impact. The <see cref="DefaultTimestepper"/> runs it.
+	/// </summary>
+	public ContinuousCollision Continuous { get; private set; }
+
+	/// <summary>
 	/// Gets or sets whether to use a deterministic time step when using multithreading. When set to true, additional time is spent sorting constraint additions and transfers.
 	/// Note that this can only affect determinism locally- different processor architectures may implement instructions differently.
 	/// </summary>
@@ -174,6 +180,7 @@ public partial class Simulation : IDisposable
 		simulation.Bodies.Initialize( simulation.Solver, simulation.Awakener, simulation.Sleeper );
 		simulation.SolverBatchCompressor = new BatchCompressor( simulation.Solver, simulation.Bodies );
 		simulation.Timestepper = timestepper ?? new DefaultTimestepper();
+		simulation.Continuous = new ContinuousCollision( simulation );
 
 		var narrowPhase = new NarrowPhase<TNarrowPhaseCallbacks>( simulation,
 			collisionTaskRegistry, sweepTaskRegistry,
@@ -441,5 +448,6 @@ public partial class Simulation : IDisposable
 		Bodies.Dispose();
 		Statics.Dispose();
 		Shapes.Dispose();
+		Continuous.Dispose( BufferPool );
 	}
 }

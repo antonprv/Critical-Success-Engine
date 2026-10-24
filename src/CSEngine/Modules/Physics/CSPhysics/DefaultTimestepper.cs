@@ -36,7 +36,10 @@ namespace CSPhysics
 			simulation.CollisionDetection( dt, threadDispatcher );
 			CollisionsDetected?.Invoke( dt, threadDispatcher );
 
+			// CSE: continuous collision after the solver (Box3D's): the start poses before it, the sweeps after
+			simulation.Continuous.Capture();
 			simulation.Solve( dt, threadDispatcher );
+			simulation.Continuous.Resolve();
 			ConstraintsSolved?.Invoke( dt, threadDispatcher );
 
 			simulation.IncrementallyOptimizeDataStructures( threadDispatcher );
