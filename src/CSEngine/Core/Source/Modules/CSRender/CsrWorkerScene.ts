@@ -43,8 +43,13 @@ type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
  */
 const MaxFramesInFlight = { WebGPU: 256, WebGL2: 4, WebGL1: 4 } as const;
 
-/** Uncapped: how long the loop asks the GPU again at once before it sleeps. */
-const GpuSpinMs = 0.3;
+/**
+ * Uncapped: how long the loop asks the GPU again at once before it sleeps. A
+ * sleep is a timer, which on Windows wakes 1-2 ms later - the frames that
+ * made the 1 % low (0.3 ms of asking: coin-hunt 1 % low 320, character-test
+ * 380; 8 ms: 354, 456, the mean the same).
+ */
+const GpuSpinMs = 8;
 
 /**
  * The render worker's scene on CSRender: at the display's rate, or uncapped:
