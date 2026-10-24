@@ -187,6 +187,7 @@ namespace CSEngine
 				if ( _components.Remove( id, out Component? removed ) )
 				{
 					_resolved.Clear();
+					Bridge.Forget();
 					_order.Remove( id );
 					removed.Entity.Components.Remove( removed );
 					if ( removed.Entity.Components.Count == 0 )
@@ -250,6 +251,7 @@ namespace CSEngine
 			} );
 			entity.Components.Add( component );
 			_resolved.Clear();
+			Bridge.Forget();
 			// an id given again (a new runtime on the same host) replaces the component, it doesn't run twice
 			_order.Remove( id );
 			_components[ id ] = component;

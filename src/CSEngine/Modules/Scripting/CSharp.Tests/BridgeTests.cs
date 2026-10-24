@@ -366,6 +366,33 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Fact]
+		public void AComponentCalledAgainIsNotLookedUpAgainUntilComponentsChange()
+		{
+			ScriptBridge served = new();
+			ArenaKeeper keeper = new();
+			int lookups = 0;
+			served.Resolver = ( _, _ ) =>
+			{
+				lookups++;
+				return keeper;
+			};
+			ScriptBridge caller = new();
+			ThroughFast( caller, served );
+			IArena proxy = caller.TypeScript<IArena>( 3 );
+
+			proxy.Add( 1 );
+			proxy.Add( 1 );
+			Assert.Equal( 2, proxy.Total() );
+			Assert.Equal( 1, lookups );
+			// another entity: looked up
+			caller.TypeScript<IArena>( 4 ).Total();
+			Assert.Equal( 2, lookups );
+			served.Forget();
+			caller.TypeScript<IArena>( 4 ).Total();
+			Assert.Equal( 3, lookups );
+		}
+
+		[Fact]
 		public void TheServedSideRefusesWhatItCantRun()
 		{
 			ScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };

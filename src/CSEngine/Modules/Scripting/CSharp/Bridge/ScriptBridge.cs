@@ -51,6 +51,14 @@ namespace CSEngine.Bridge
 		private int _fastPending = -1;
 		private string? _error;
 
+		// The last fast call's contract and component: a component called again (hundreds of times a frame) is not
+		// looked up again. The lookups use dictionaries keyed by structs, which the WebAssembly AOT compiles as slow
+		// shared code: they were most of a call's cost.
+		private int _fastId;
+		private int _fastEntity;
+		private Contract? _fastContract;
+		private object? _fastTarget;
+
 		/// <summary>What implements a contract (a type) in C# when TypeScript asks: on an entity, else the game's.</summary>
 		public Func<Type, int, object?> Resolver { get; set; } = ( _, _ ) => null;
 
@@ -99,9 +107,24 @@ namespace CSEngine.Bridge
 				int entity = (int)slot[ 1 ];
 				int method = (int)slot[ 2 ];
 				int count = (int)slot[ 3 ];
-				Contract contract = Contracts.Find( id ) ?? throw new BridgeException( $"C# doesn't know the contract {id} (is its .contract.cs in the project?)" );
-				object target = Resolver( contract.Type, entity )
-					?? throw new BridgeException( $"nothing in C# implements {contract.Name}{( entity == NoEntity ? "" : $" on entity {entity}" )} (a component, or a binding in an installer)" );
+				Contract contract;
+				object target;
+				if ( _fastContract is not null && id == _fastId && entity == _fastEntity )
+				{
+					contract = _fastContract;
+					target = _fastTarget!;
+				}
+				else
+				{
+					contract = Contracts.Find( id ) ?? throw new BridgeException( $"C# doesn't know the contract {id} (is its .contract.cs in the project?)" );
+					target = Resolver( contract.Type, entity )
+						?? throw new BridgeException( $"nothing in C# implements {contract.Name}{( entity == NoEntity ? "" : $" on entity {entity}" )} (a component, or a binding in an installer)" );
+					// a component is kept until components come or go (Forget); what a container gives is asked each time
+					if ( target is Component )
+					{
+						(_fastId, _fastEntity, _fastContract, _fastTarget) = (id, entity, contract, target);
+					}
+				}
 				if ( contract.Fast is null || !contract.Fast( target, method, slot.Slice( 4, count ), out double result ) )
 				{
 					throw new BridgeException( $"{contract.Name} method {method} takes no fast call" );
@@ -114,6 +137,13 @@ namespace CSEngine.Bridge
 				_error = error is BridgeException ? error.Message : $"{error.GetType().Name}: {error.Message}";
 				return 0;
 			}
+		}
+
+		/// <summary>Components came or went: the component the last fast call found is looked up again.</summary>
+		public void Forget()
+		{
+			_fastContract = null;
+			_fastTarget = null;
 		}
 
 		/// <summary>Why the last fast call from TypeScript failed (after <see cref="ServeFast"/> said 0).</summary>
