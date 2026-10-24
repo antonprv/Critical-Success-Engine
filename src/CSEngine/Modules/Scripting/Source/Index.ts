@@ -5,3 +5,4 @@ export * from "./Bridge.ts";
 export * from "./ScriptProtocol.ts";
 export * from "./ScriptRuntime.ts";
 export * from "./ScriptsWasmLoader.ts";
+export * from "./SlotCodec.ts";

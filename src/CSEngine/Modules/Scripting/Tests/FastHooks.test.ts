@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DataStream, Encode, MessagePackReader } from "@cse/datastream";
 import {
 	Hook, MoreResults, ScriptRuntime, TransformStride, type FastHooks,
-	type ScriptBackend, type ScriptHostWorld,
+	type InputSnapshot, type ScriptBackend, type ScriptHostWorld,
 } from "../Source/Index.ts";
 
 const Results = ( logs: [number, string][] ) => Encode( {
@@ -149,7 +149,7 @@ describe( "hook runs without MessagePack (FastHooks)", () => {
 				new DataStream(),
 				World(),
 			);
-			const inputPhase = ( input: ReturnType<typeof Input> ) => (
+			const inputPhase = ( input: InputSnapshot ) => (
 				scripts.RunHook(
 					Hook.InputUpdate,
 					0.1,
