@@ -26,6 +26,36 @@ namespace Physics.Tests
 
 		private static PhysicsTransform At( float x, float y, float z ) => PhysicsTransform.FromPosition( new Vector3( x, y, z ) );
 
+		/// <summary>
+		/// The touching pairs' keys are sorted by bytes (the radix sort that replaced Array.Sort): the same order as
+		/// Array.Sort for keys like packed references, for random ones, with repeats, and for none or one.
+		/// </summary>
+		[Fact]
+		public void PairKeysSortLikeArraySort()
+		{
+			Random random = new Random( 7 );
+			foreach ( int count in new[] { 0, 1, 2, 300, 5000 } )
+			{
+				ulong[] keys = new ulong[ count ];
+				for ( int k = 0; k < count; k++ )
+				{
+					// half like packed references (a mobility in the top bits, a handle below), half anything
+					keys[ k ] = k % 2 == 0
+						? ( (ulong)( ( 1u << 30 ) | (uint)random.Next( 4000 ) ) << 32 ) | (uint)random.Next( 4000 )
+						: (ulong)random.NextInt64();
+				}
+				if ( count > 1 )
+				{
+					keys[ count / 2 ] = keys[ 0 ]; // a repeat
+				}
+				ulong[] expected = (ulong[])keys.Clone();
+				Array.Sort( expected );
+				ulong[] scratch = new ulong[ 1 ];
+				Physics.Internal.ContactEvents.RadixSort( keys, ref scratch, count );
+				Assert.Equal( expected, keys );
+			}
+		}
+
 		/// <summary>Steps `count` times and returns every event seen, in order.</summary>
 		private static List<OverlapEvent> Run( PhysicsWorld world, int count )
 		{

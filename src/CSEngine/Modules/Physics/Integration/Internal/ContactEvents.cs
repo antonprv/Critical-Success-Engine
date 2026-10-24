@@ -75,6 +75,7 @@ namespace Physics.Internal
 		private int _previousCount;
 
 		private ulong[] _reported = new ulong[ 256 ];
+		private ulong[] _scratch = new ulong[ 256 ];
 
 		private ulong[] _nextKeys = new ulong[ 256 ];
 		private Pair[] _nextPairs = new Pair[ 256 ];
@@ -151,7 +152,7 @@ namespace Physics.Internal
 			{
 				_reported[ k ] = ( (ulong)reported[ k ].PackedA << 32 ) | reported[ k ].PackedB;
 			}
-			Array.Sort( _reported, 0, reported.Count );
+			RadixSort( _reported, ref _scratch, reported.Count );
 			int unique = 0;
 			for ( int k = 0; k < reported.Count; k++ )
 			{
@@ -161,6 +162,61 @@ namespace Physics.Internal
 				}
 			}
 			return unique;
+		}
+
+		/// <summary>
+		/// Sorts the first <paramref name="count"/> of <paramref name="keys"/>: least significant byte first, a pass only
+		/// for the bytes that differ (a packed reference uses a few of them); <paramref name="scratch"/> grows to fit.
+		/// Thousands of pairs a step: <see cref="Array.Sort(Array)"/> was most of what the contact events cost.
+		/// </summary>
+		internal static void RadixSort( ulong[] keys, ref ulong[] scratch, int count )
+		{
+			if ( count < 2 )
+			{
+				return;
+			}
+			Grow( ref scratch, count );
+			ulong all = keys[ 0 ];
+			ulong any = 0;
+			for ( int k = 0; k < count; k++ )
+			{
+				all &= keys[ k ];
+				any |= keys[ k ];
+			}
+			// the bits that are not the same in every key
+			ulong differ = any & ~all;
+			ulong[] from = keys;
+			ulong[] to = scratch;
+			Span<int> offsets = stackalloc int[ 256 ];
+			for ( int shift = 0; shift < 64; shift += 8 )
+			{
+				if ( ( ( differ >> shift ) & 0xFF ) == 0 )
+				{
+					continue;
+				}
+				offsets.Clear();
+				for ( int k = 0; k < count; k++ )
+				{
+					offsets[ (int)( ( from[ k ] >> shift ) & 0xFF ) ]++;
+				}
+				int sum = 0;
+				for ( int d = 0; d < 256; d++ )
+				{
+					int n = offsets[ d ];
+					offsets[ d ] = sum;
+					sum += n;
+				}
+				for ( int k = 0; k < count; k++ )
+				{
+					ulong key = from[ k ];
+					to[ offsets[ (int)( ( key >> shift ) & 0xFF ) ]++ ] = key;
+				}
+				(from, to) = (to, from);
+			}
+			if ( from != keys )
+			{
+				Array.Copy( from, keys, count );
+			}
 		}
 
 		private void Keep( ulong key, Pair pair )

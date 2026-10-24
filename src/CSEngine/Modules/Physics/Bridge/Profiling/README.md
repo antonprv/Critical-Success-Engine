@@ -22,6 +22,11 @@ missing from the profile runs in the interpreter. That is correct but about 15x 
 
 ## When to re-record
 
+The profile has to run every hot path **at the size the engine runs it**, not just once: a path only a big input takes
+(a tree built over hundreds of triangles, many solver batches) is a different set of generic instances. The SDF chunk
+mesh build was missing and ran interpreted, 9x slower (512 triangles: 1.55 -> 0.17 ms), until the recorder ran the
+chunk rebuild and the perf stand's physics-2000 scene too (`record-aot-profile.mjs`).
+
 Re-record whenever the physics code changes in a way that adds or renames methods on the hot path: CSPhysics, Integration,
 the bridge API, new shapes or features. A stale profile does not break anything. Code it doesn't cover just runs
 interpreted.

@@ -5,7 +5,7 @@
 // Runs scenario.mjs on the profiling build (-p:CseAotProfile=true) and writes the methods it executed.
 
 import fs from "node:fs";
-import { loadBridge, runFeatureScenario, runBenchmark } from "./scenario.mjs";
+import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark } from "./scenario.mjs";
 
 const [bundle, output] = process.argv.slice(2);
 const P = await loadBridge(bundle, {
@@ -20,6 +20,10 @@ const failed = checks.filter(c => !c.ok);
 for (const c of failed) console.error(`FAIL ${c.name} ${c.info}`);
 // A big pile fills every SIMD lane and splits constraints over many solver batches - paths the small scene misses.
 runBenchmark(P, 2000, 60);
+// The perf stand's physics-2000 (a kinematic paddle stirring balls, the continuous pass busy) and sdf-digging's chunk
+// rebuilds: their hot paths compiled, not interpreted.
+runStirredBenchmark(P, true, 60);
+runChunkBenchmark(P, 16, 20);
 
 P.StopAotProfile();
 const profile = Uint8Array.from(P.GetAotProfile());
