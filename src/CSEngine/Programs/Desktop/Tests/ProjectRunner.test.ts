@@ -80,7 +80,7 @@ function Spawner( behave: ( call: SpawnCall, child: FakeChild ) => void = () => 
 }
 
 /** GET a URL; resolves with the status, the content type and the body. */
-function Fetch( url: string, path: string ): Promise<{ status: number; type: string | undefined; body: string; }> {
+function Fetch( url: string, path: string ): Promise<{ status: number; type: string | undefined; body: string; isolation?: unknown; }> {
 	return new Promise( ( done, fail ) => {
 		const target = new URL( url );
 		const call = request( { host: target.hostname, port: target.port, path, method: "GET" }, ( response ) => {
@@ -88,7 +88,12 @@ function Fetch( url: string, path: string ): Promise<{ status: number; type: str
 			response.on( "data", ( chunk: Buffer ) => {
 				body += chunk.toString();
 			} );
-			response.on( "end", () => done( { status: response.statusCode!, type: response.headers["content-type"], body } ) );
+			response.on( "end", () => done( {
+				status: response.statusCode!, type: response.headers["content-type"], body,
+				...( response.headers["cross-origin-opener-policy"] && {
+					isolation: [ response.headers["cross-origin-opener-policy"], response.headers["cross-origin-embedder-policy"] ],
+				} ),
+			} ) );
 		} );
 		call.on( "error", fail );
 		call.end();
@@ -118,7 +123,10 @@ describe( "hosting a built site", () => {
 		const { Url, Server } = await ServeDirectory( root );
 		servers.push( Server );
 		expect( Url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/$/ );
-		expect( await Fetch( Url, "/?from=menu" ) ).toEqual( { status: 200, type: "text/html; charset=utf-8", body: "<h1>hi</h1>" } );
+		// cross-origin isolated: the game's workers may share memory
+		expect( await Fetch( Url, "/?from=menu" ) ).toEqual( {
+			status: 200, type: "text/html; charset=utf-8", body: "<h1>hi</h1>", isolation: [ "same-origin", "credentialless" ],
+		} );
 		expect( ( await Fetch( Url, "/game.wasm" ) ).type ).toBe( "application/wasm" );
 		expect( ( await Fetch( Url, "/blob.xyz" ) ).type ).toBe( "application/octet-stream" );
 		expect( ( await Fetch( Url, "/nothing.js" ) ).status ).toBe( 404 );
@@ -130,6 +138,7 @@ describe( "hosting a built site", () => {
 		WriteElectronShell( directory, "MoonRise" );
 		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ) ).toEqual( { name: "moonrise", version: "1.0.0", main: "electron-main.cjs" } );
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "new BrowserWindow" );
+		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "...Isolation" );
 	} );
 } );
 

@@ -4,7 +4,7 @@
 // Web server of one E2E variant: builds the site like `pnpm build` into .e2e/<variant>/dist and serves it with `vite preview`.
 //   mock 4173 - the stand-in physics runtime from E2E/fixtures/mock-physics, plus the log sink on :4790 (GET /lines)
 //   none 4174 - no physics build at all
-//   real 4175 - the real publish output (CI, after the wasm step)
+//   real 4175 - the real publish output (CI, after the wasm step), cross-origin isolated as the desktop shell serves it
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -69,5 +69,10 @@ if (variant === "mock") {
 	}).listen(4790, "127.0.0.1");
 }
 
-await preview({ root, configFile: join(root, "vite.config.ts"), build: { outDir }, preview: { port, host: "127.0.0.1", strictPort: true } });
+// The real variant is served as the desktop shell serves a game (Programs/Desktop ProjectRunner IsolationHeaders):
+// cross-origin isolated, its workers may share memory.
+const headers = variant === "real"
+	? { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "credentialless" }
+	: {};
+await preview({ root, configFile: join(root, "vite.config.ts"), build: { outDir }, preview: { port, host: "127.0.0.1", strictPort: true, headers } });
 console.log(`[e2e] ${variant} variant ready on http://127.0.0.1:${port}/`);

@@ -11,6 +11,8 @@ test(
 	async ( { game, page } ) => {
 		test.setTimeout( 120_000 );
 		await game.open();
+		// served as the desktop shell serves it: cross-origin isolated
+		expect( await page.evaluate( () => crossOriginIsolated ) ).toBe( true );
 		await game.play();
 		await game.switchScene( "Character test room" );
 

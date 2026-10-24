@@ -74,6 +74,16 @@ const Pnpm = PnpmCommand(process.platform);
 
 //#region static hosting
 
+/**
+ * What makes a game's page cross-origin isolated (`crossOriginIsolated`): its workers may then share memory
+ * (SharedArrayBuffer - the desktop transport, docs/transport-design.md 3.1). `credentialless`, not `require-corp`: a
+ * resource from elsewhere still loads (without credentials) instead of being blocked for lacking its own header.
+ */
+export const IsolationHeaders = {
+	"Cross-Origin-Opener-Policy": "same-origin",
+	"Cross-Origin-Embedder-Policy": "credentialless",
+} as const;
+
 /** Serves a folder on 127.0.0.1 (a game's workers and wasm need http, not file://). Port 0: any free one. */
 export async function ServeDirectory(root: string): Promise<{ Url: string; Server: Server; }> {
 	const base = resolve(root);
@@ -84,7 +94,7 @@ export async function ServeDirectory(root: string): Promise<{ Url: string; Serve
 				const file = resolve(base, `.${path.endsWith("/") ? `${path}index.html` : path}`);
 				if (file !== base && !file.startsWith(base + sep)) { response.writeHead(403).end(); return; }
 				const body = await readFile(file);
-				response.writeHead(200, { "Content-Type": MimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream" }).end(body);
+				response.writeHead(200, { "Content-Type": MimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream", ...IsolationHeaders }).end(body);
 			} catch {
 				response.writeHead(404).end();
 			}
@@ -109,6 +119,8 @@ const { readFile } = require("node:fs/promises");
 const { appendFileSync, mkdirSync } = require("node:fs");
 const { extname, join, resolve, sep } = require("node:path");
 const Mime = ${JSON.stringify(MimeTypes)};
+// cross-origin isolated: the game's workers may share memory (SharedArrayBuffer)
+const Isolation = ${JSON.stringify(IsolationHeaders)};
 const root = resolve(__dirname);
 const argument = (name) => { const at = process.argv.indexOf(name); return at < 0 ? null : (process.argv[at + 1] ?? ""); };
 if (argument("--cse-profile")) app.setPath("userData", resolve(argument("--cse-profile")));
@@ -132,7 +144,7 @@ const server = createServer((request, response) => {
 			const file = resolve(root, "." + (path.endsWith("/") ? path + "index.html" : path));
 			if (file !== root && !file.startsWith(root + sep)) { response.writeHead(403).end(); return; }
 			const body = await readFile(file);
-			response.writeHead(200, { "Content-Type": Mime[extname(file).toLowerCase()] || "application/octet-stream" }).end(body);
+			response.writeHead(200, { "Content-Type": Mime[extname(file).toLowerCase()] || "application/octet-stream", ...Isolation }).end(body);
 		} catch { response.writeHead(404).end(); }
 	})();
 });
