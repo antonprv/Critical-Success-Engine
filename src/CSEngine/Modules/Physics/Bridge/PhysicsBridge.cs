@@ -35,6 +35,9 @@ namespace Physics.Wasm
 
 		private static PhysicsWorld? _world;
 
+		/// <summary>Threads a multithreaded world (the native build) steps on; 0: all the processor's but one.</summary>
+		public static int ThreadCount { get; set; }
+
 		private static readonly Dictionary<int, ShapeHandle> _shapes = new();
 		private static readonly Dictionary<int, BodyHandle> _bodies = new();
 		private static readonly Dictionary<int, StaticHandle> _statics = new();
@@ -83,16 +86,16 @@ namespace Physics.Wasm
 		{
 			_world?.Dispose();
 
-			// See Bridge.csproj's WasmEnableThreads note: this build only ever runs on
-			// one thread, so useMultithreading is accepted for API parity with the desktop
-			// PhysicsWorldSettings but forced off here rather than trusted from the caller.
+			// See Bridge.csproj's WasmEnableThreads note: the browser build only ever runs on one thread, so
+			// useMultithreading is forced off there; the native one (Modules/Physics/Native) steps on ThreadCount threads.
 			PhysicsWorldSettings settings = new PhysicsWorldSettings(
 				new Vector3( (float)gravityX, (float)gravityY, (float)gravityZ ),
 				velocityIterations,
 				substeps,
-				useMultithreading: false,
+				useMultithreading: useMultithreading && !OperatingSystem.IsBrowser(),
 				frictionCoefficient: (float)frictionCoefficient,
-				maximumRecoveryVelocity: (float)maximumRecoveryVelocity
+				maximumRecoveryVelocity: (float)maximumRecoveryVelocity,
+				threadCount: ThreadCount
 			);
 
 			_world = new PhysicsWorld( settings );

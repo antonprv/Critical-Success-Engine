@@ -95,13 +95,17 @@ namespace Physics
 		public readonly float FrictionCoefficient;
 		public readonly float MaximumRecoveryVelocity;
 
+		/// <summary>Threads a multithreaded world steps on (0: all the processor's but one).</summary>
+		public readonly int ThreadCount;
+
 		public PhysicsWorldSettings(
 			Vector3 gravity,
 			int velocityIterations = 8,
 			int substeps = 1,
 			bool useMultithreading = true,
 			float frictionCoefficient = 0.8f,
-			float maximumRecoveryVelocity = 2f )
+			float maximumRecoveryVelocity = 2f,
+			int threadCount = 0 )
 		{
 			Gravity = gravity;
 			VelocityIterations = velocityIterations;
@@ -109,6 +113,7 @@ namespace Physics
 			UseMultithreading = useMultithreading;
 			FrictionCoefficient = frictionCoefficient;
 			MaximumRecoveryVelocity = maximumRecoveryVelocity;
+			ThreadCount = threadCount;
 		}
 
 		public static PhysicsWorldSettings Default => new( new Vector3( 0f, -20f, 0f ) );

@@ -5,10 +5,23 @@
 // process runs it with the native library's path as its argument.
 
 import { NodeProcess } from "./Physics/PhysicsNativeBridge";
-import { StartPhysicsHost, type ParentPort } from "./PhysicsHost";
+import {
+	ReportPhysicsStats, StartPhysicsHost, type ParentPort,
+} from "./PhysicsHost";
+
+// arguments: [--stats] <library>
+const argv = NodeProcess().argv;
 
 await StartPhysicsHost(
 	NodeProcess().parentPort as ParentPort,
-	NodeProcess().argv.at( -1 )!,
+	argv.at( -1 )!,
 	() => import( "./PhysicsWorker" ),
 );
+if ( argv.includes( "--stats" ) ) {
+	ReportPhysicsStats(
+		() => ( globalThis as unknown as {
+			__csePerf: { Take(): Record<string, number[]>; };
+		} ).__csePerf.Take(),
+		( line ) => console.error( line ),
+	);
+}

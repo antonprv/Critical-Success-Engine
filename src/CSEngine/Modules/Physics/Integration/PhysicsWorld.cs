@@ -75,7 +75,7 @@ namespace Physics
 			_properties = new CollidableProperty<CollidableUserData>( _pool );
 			if ( settings.UseMultithreading )
 			{
-				int threadCount = FMath.Max( 1, Environment.ProcessorCount - 1 );
+				int threadCount = settings.ThreadCount > 0 ? settings.ThreadCount : FMath.Max( 1, Environment.ProcessorCount - 1 );
 				_dispatcher = threadCount > 1 ? new ThreadDispatcher( threadCount ) : null;
 			}
 			_sink = new ContactPairSink( _dispatcher?.ThreadCount ?? 1 );

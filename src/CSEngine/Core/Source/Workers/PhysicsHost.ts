@@ -134,3 +134,34 @@ export async function StartPhysicsHost(
 		deliver( event.data, event.ports );
 	}
 }
+
+/**
+ * The step times every `everyMs` (the perf probe's "physics" and "bodies"
+ * samples, taken) as one line for the shell's log: the perf harness can't
+ * reach a utility process's probe. The shell asks for it with
+ * --cse-physics-stats.
+ */
+export function ReportPhysicsStats(
+	take: () => Record<string, number[]>,
+	write: ( line: string ) => void,
+	everyMs = 2000,
+): ReturnType<typeof setInterval> {
+	return setInterval( () => {
+		const samples = take();
+		const steps = [...samples["physics"] ?? []].sort( ( a, b ) => a - b );
+
+		if ( steps.length === 0 ) {
+			return;
+		}
+		const at = ( share: number ) => steps[Math.min(
+			steps.length - 1,
+			Math.floor( steps.length * share ),
+		)]!.toFixed( 2 );
+		const bodies = samples["bodies"]?.at( -1 ) ?? 0;
+
+		write(
+			`stats steps ${ steps.length } ms p50 ${ at( 0.5 ) } `
+				+ `p99 ${ at( 0.99 ) } max ${ at( 1 ) } bodies ${ bodies }`,
+		);
+	}, everyMs );
+}

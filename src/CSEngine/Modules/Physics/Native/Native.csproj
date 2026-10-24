@@ -19,6 +19,10 @@
 		<NativeLib>Shared</NativeLib>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<IsAotCompatible>true</IsAotCompatible>
+		<!-- AVX2 (x86-64-v3: Haswell, 2013, and later): Vector<T> 8 lanes wide, as .NET's JIT picks on such a processor -
+		     CSPhysics is vectorized through it (2000 balls: 3.45 -> 2.5 ms a step). A processor without it: the process
+		     ends at once, and the Electron shell falls back to the WebAssembly physics. -->
+		<IlcInstructionSet>x86-64-v3</IlcInstructionSet>
 		<BaseOutputPath>..\..\..\Binaries\PhysicsNative\</BaseOutputPath>
 		<!-- PhysicsBridge.cs is written for the browser (JSExport): here its methods are called directly -->
 		<NoWarn>$(NoWarn);CA1416</NoWarn>

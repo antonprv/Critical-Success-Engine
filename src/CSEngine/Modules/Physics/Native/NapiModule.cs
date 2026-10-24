@@ -20,6 +20,9 @@ namespace Physics.Wasm
 	{
 		private const int Float64Array = 8, Int32Array = 5;
 
+		/// <summary>Threads the world steps on by default (the render, the game logic and the GPU need the others).</summary>
+		private const int DefaultThreads = 4;
+
 		private static delegate* unmanaged< nint, byte*, nuint, delegate* unmanaged< nint, nint, nint >, nint, nint*, int > _createFunction;
 		private static delegate* unmanaged< nint, nint, byte*, nint, int > _setNamedProperty;
 		private static delegate* unmanaged< nint, nint, nuint*, nint*, nint*, nint*, int > _getCbInfo;
@@ -96,8 +99,50 @@ namespace Physics.Wasm
 			Export( env, exports, "SweepSphereCast", &SweepSphereCast );
 			Export( env, exports, "Step", &Step );
 			Export( env, exports, "GetLastOverlapEvents", &GetLastOverlapEvents );
+			Unthrottle();
 			return exports;
 		}
+
+		/// <summary>
+		/// The physics process at full speed: Windows runs a background process like Electron's utility one with power
+		/// throttling (EcoQoS: efficiency cores, low clocks) - the same step took 11-13 ms there and 2.5 ms in Node. The
+		/// process asks to be left out of it, and above normal priority (it paces the game).
+		/// </summary>
+		private static void Unthrottle()
+		{
+			if ( !OperatingSystem.IsWindows() )
+			{
+				return;
+			}
+			// PROCESS_POWER_THROTTLING_STATE { Version 1, ControlMask EXECUTION_SPEED, StateMask 0: not throttled }
+			uint* state = stackalloc uint[ 3 ] { 1, 1, 0 };
+			nint process = GetCurrentProcess();
+			_ = SetProcessInformation( process, 4 /* ProcessPowerThrottling */, state, 12 );
+			_ = SetPriorityClass( process, 0x8000 /* ABOVE_NORMAL_PRIORITY_CLASS */ );
+			// and the thread JavaScript runs on (the one that steps): Chromium lowers a utility process's main thread
+			nint thread = GetCurrentThread();
+			_ = SetThreadPriority( thread, 0x00020000 /* THREAD_MODE_BACKGROUND_END */ );
+			_ = SetThreadInformation( thread, 3 /* ThreadPowerThrottling */, state, 12 );
+			_ = SetThreadPriority( thread, 1 /* THREAD_PRIORITY_ABOVE_NORMAL */ );
+		}
+
+		[DllImport( "kernel32" )]
+		private static extern nint GetCurrentThread();
+
+		[DllImport( "kernel32" )]
+		private static extern int SetThreadPriority( nint thread, int priority );
+
+		[DllImport( "kernel32" )]
+		private static extern int SetThreadInformation( nint thread, int informationClass, void* information, int size );
+
+		[DllImport( "kernel32" )]
+		private static extern nint GetCurrentProcess();
+
+		[DllImport( "kernel32" )]
+		private static extern int SetProcessInformation( nint process, int informationClass, void* information, int size );
+
+		[DllImport( "kernel32" )]
+		private static extern int SetPriorityClass( nint process, uint priorityClass );
 
 		#region The bridge's methods
 
@@ -106,7 +151,9 @@ namespace Physics.Wasm
 
 		private static nint CreateWorld( ref Args a )
 		{
-			PhysicsBridge.CreateWorld( a.D( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), a.B( 5 ), a.D( 6 ), a.D( 7 ) );
+			// on the desktop the world steps on several threads (the browser's can't): CSE_PHYSICS_THREADS, or the default
+			PhysicsBridge.ThreadCount = int.TryParse( Environment.GetEnvironmentVariable( "CSE_PHYSICS_THREADS" ), out int threads ) ? threads : DefaultThreads;
+			PhysicsBridge.CreateWorld( a.D( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), PhysicsBridge.ThreadCount != 1, a.D( 6 ), a.D( 7 ) );
 			return a.Undefined();
 		}
 

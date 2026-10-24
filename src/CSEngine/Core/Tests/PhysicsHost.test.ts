@@ -3,7 +3,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	HostPhysics, StartPhysicsHost, WebPort, type HostMessage, type MainPort,
+	HostPhysics, ReportPhysicsStats, StartPhysicsHost, WebPort,
+	type HostMessage, type MainPort,
 	type ParentPort,
 } from "../Source/Workers/PhysicsHost";
 import {
@@ -46,6 +47,7 @@ function FakeMainPort(): MainPort
 
 describe( "the physics host (the desktop's utility process)", () => {
 	afterEach( () => {
+		vi.resetModules();
 		vi.unstubAllGlobals();
 		vi.doUnmock( "../Source/Workers/PhysicsHost" );
 		vi.doUnmock( "../Source/Workers/PhysicsWorker" );
@@ -174,6 +176,63 @@ describe( "the physics host (the desktop's utility process)", () => {
 			expect( host ).toHaveBeenCalledWith( "lib" );
 		},
 	);
+
+	it(
+		"reports the step times every 2 s for the shell's log (nothing without "
+			+ "steps)",
+		() => {
+			vi.useFakeTimers();
+			const take = vi.fn()
+				.mockReturnValueOnce( {} )
+				.mockReturnValueOnce(
+					{ physics: [ 3, 1, 2, 4 ], bodies: [ 10, 12 ] },
+				)
+				.mockReturnValueOnce( { physics: [5] } );
+			const lines: string[] = [];
+			const timer = ReportPhysicsStats(
+				take,
+				( line ) => lines.push( line ),
+			);
+
+			vi.advanceTimersByTime( 6000 );
+			clearInterval( timer );
+			vi.useRealTimers();
+			expect( lines ).toEqual( [
+				"stats steps 4 ms p50 3.00 p99 4.00 max 4.00 bodies 12",
+				"stats steps 1 ms p50 5.00 p99 5.00 max 5.00 bodies 0",
+			] );
+		},
+	);
+
+	it( "the entry with --stats: the step times go to stderr", async () => {
+		const start = vi.fn( async () => undefined );
+		const report = vi.fn();
+
+		vi.doMock(
+			"../Source/Workers/PhysicsHost",
+			() => ( { StartPhysicsHost: start, ReportPhysicsStats: report } ),
+		);
+		vi.stubGlobal(
+			"process",
+			{
+				...process,
+				parentPort: {},
+				argv: [ "electron", "host.mjs", "--stats", "C:/lib.dll" ],
+			},
+		);
+		vi.stubGlobal( "__csePerf", { Take: () => ( { physics: [1] } ) } );
+		await import( "../Source/Workers/PhysicsHostMain" );
+		const [ take, write ] = report.mock.calls[0]! as [
+			() => unknown,
+			( line: string ) => void,
+		];
+		const error = vi.spyOn( console, "error" )
+			.mockImplementation( () => undefined );
+
+		expect( take() ).toEqual( { physics: [1] } );
+		write( "stats" );
+		expect( error ).toHaveBeenCalledWith( "stats" );
+	} );
 
 	it(
 		"the entry: Electron's parent port, the library from its arguments",

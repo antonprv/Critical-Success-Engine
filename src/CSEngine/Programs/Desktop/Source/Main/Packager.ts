@@ -70,6 +70,8 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 		// The app is what the folder holds (a built site and its shell): nothing to install, no native modules to rebuild.
 		npmRebuild: false,
 		asar: true,
+		// the native physics is loaded (process.dlopen) and run (a utility process) from files of its own, not the archive
+		asarUnpack: ["physics-native/**"],
 		// Chromium's locales but these two go: tens of megabytes less.
 		electronLanguages: ["en-US", "ru"],
 		extraMetadata: { version: options.Version ?? "1.0.0" },
