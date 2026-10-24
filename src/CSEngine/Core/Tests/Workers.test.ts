@@ -1303,15 +1303,28 @@ describe( "RenderWorker", () => {
 		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 9 } );
 	} );
 
-	it( "clearing the scene drops a frame that has not been shown yet; a glTF arrival is reported", async () => {
+	it( "a frame's poses go in as it comes (a newer one has only what changed again), its buffer goes back with the next request; clearing the scene drops what was not shown; a glTF arrival is reported", async () => {
 		const { scene, registry } = await Start();
 		const port = await Init();
+		const first = new ArrayBuffer( 8 );
+		const second = new ArrayBuffer( 8 );
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 8 ), entityCount: 1, camera: null } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: first, entityCount: 1, camera: null } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: second, entityCount: 1, camera: null } );
+		// both applied, neither lost to the other
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( first, 1 );
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( second, 1 );
+		port.sent.length = 0;
+		scene.loop!();
+		expect( scene.loopResults.at( -1 ) ).toBe( true );
+		expect( port.sent ).toEqual( [ expect.objectContaining( { type: RenderMsg.FrameRequest, buffers: [ first, second ] } ) ] );
+		// an empty frame: nothing applied, nothing to give back
+		port.Receive( { operation: RendOpType.Frame, frameId: 3, buffer: new ArrayBuffer( 0 ), entityCount: 0, camera: null } );
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		port.Receive( { operation: RendOpType.ClearScene } );
 		scene.loop!();
+		expect( scene.loopResults.at( -1 ) ).toBe( false );
 		expect( registry.Clear ).toHaveBeenCalled();
-		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
 		registry.OnGltfLoaded!( 42 );
 		expect( port.sent ).toContainEqual( { type: RenderMsg.AssetLoaded, entityId: 42 } );
 	} );

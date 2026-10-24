@@ -79,6 +79,9 @@ export interface GameLogicPorts {
 /** How far behind the newest physics step frames are drawn (steps). */
 const RenderLagSteps = 1.5;
 
+/** Frame buffers kept for reuse: the renderer has two frames out at most. */
+const FramePoolSize = 4;
+
 /**
  * Owns the entities and runs their hooks on two clocks: frame requests from the
  * render worker (input, update, UI, answered with interpolated poses) and
@@ -303,6 +306,9 @@ export class GameLogicRuntime {
 				this._renderReadyResolve?.();
 				break;
 			case RenderMsg.FrameRequest:
+				for ( const buffer of message.buffers ?? [] ) {
+					this.ReturnFrameBuffer( buffer );
+				}
 				this.OnFrameRequest( message.frameId );
 				break;
 			case RenderMsg.SyncAck:
@@ -608,7 +614,7 @@ export class GameLogicRuntime {
 			// guarded individually (EntityWorld.Run); this catches engine-level
 			// failures (e.g. a camera that throws in GetPose).
 			Logger.LogException( error, "[GameLogicRuntime] frame failed:" );
-			this._render.PostFrame( frameId, 0, new ArrayBuffer( 0 ), null );
+			this._render.PostFrame( frameId, 0, EmptyFrame, null );
 		}
 		this.Perf.End( "logic", begin );
 	}
@@ -621,7 +627,7 @@ export class GameLogicRuntime {
 			// accounting balanced with an empty frame. The SDF worker meshes
 			// the new scene's start meanwhile (the scene waits for it).
 			this._sdf.TickLoading();
-			this._render.PostFrame( frameId, 0, new ArrayBuffer( 0 ), null );
+			this._render.PostFrame( frameId, 0, EmptyFrame, null );
 			this._lastFrameMs = now;
 			return;
 		}
@@ -700,6 +706,12 @@ export class GameLogicRuntime {
 		const renderables = this._world.Renderables;
 		const at = this._time.RenderStep;
 		const pose = this._pose;
+		// room for every renderable: a buffer the renderer gave back, else a
+		// new one (none is made once the pool has them)
+		const buffer = this.TakeFrameBuffer(
+			renderables.size * TRANSFORM_STRIDE * 8,
+		);
+		const frame = new Float64Array( buffer );
 		let count = 0;
 
 		for ( const entity of renderables.values() ) {
@@ -715,16 +727,9 @@ export class GameLogicRuntime {
 				continue;
 			}
 			( transform.SentPose ??= new Float64Array( 7 ) ).set( pose );
-			if ( ( count + 1 ) * TRANSFORM_STRIDE > this._frame.length ) {
-				const grown = new Float64Array(
-					FMath.Max( 64, this._frame.length * 2 ),
-				);
-				grown.set( this._frame );
-				this._frame = grown;
-			}
 			const base = count * TRANSFORM_STRIDE;
-			this._frame[base] = entity.Id;
-			this._frame.set( pose, base + 1 );
+			frame[base] = entity.Id;
+			frame.set( pose, base + 1 );
 			count++;
 		}
 
@@ -735,25 +740,52 @@ export class GameLogicRuntime {
 			?? [ 0, 0, 0, 0, 0, 0, 1 ];
 
 		this._sdf.Tick( [ px, py, pz ], [ qx, qy, qz, qw ] );
-		// a copy of just the changed part: the buffer itself is kept for the
-		// next frame (what is posted is transferred away)
-		const buffer = count === 0
-			? EmptyFrame
-			: this._frame.slice( 0, count * TRANSFORM_STRIDE ).buffer;
+		// nothing moved: the buffer stays for the next frame
+		if ( count === 0 ) {
+			this.ReturnFrameBuffer( buffer );
+		}
 		this._render.PostFrame(
 			frameId,
 			count,
-			buffer,
+			count === 0 ? EmptyFrame : buffer,
 			camera,
 			this._sdf.TakeDynamic(),
 		);
 	}
 
+	/**
+	 * A frame buffer of at least `bytes`: one the renderer gave back, else a
+	 * new one (with room to grow).
+	 */
+	private TakeFrameBuffer( bytes: number ): ArrayBuffer {
+		const pool = this._framePool;
 
-	/** PostFrame's scratch: one pose, and the frame being built. */
+		for ( let i = pool.length - 1; i >= 0; i-- ) {
+			if ( pool[i]!.byteLength >= bytes ) {
+				return pool.splice( i, 1 )[0]!;
+			}
+		}
+		return new ArrayBuffer(
+			FMath.Max( bytes * 2, 64 * TRANSFORM_STRIDE * 8 ),
+		);
+	}
+
+	/** A frame buffer back for reuse (a few are kept, the larger ones). */
+	private ReturnFrameBuffer( buffer: ArrayBuffer ): void {
+		const pool = this._framePool;
+
+		pool.push( buffer );
+		if ( pool.length > FramePoolSize ) {
+			pool.sort( ( a, b ) => b.byteLength - a.byteLength );
+			pool.length = FramePoolSize;
+		}
+	}
+
+	/** PostFrame's scratch: one pose. */
 	private readonly _pose = new Float64Array( 7 );
 
-	private _frame = new Float64Array( 64 );
+	/** Frame buffers the renderer gave back (TakeFrameBuffer). */
+	private readonly _framePool: ArrayBuffer[] = [];
 
 	//#endregion
 }

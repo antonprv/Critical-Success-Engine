@@ -36,11 +36,16 @@ let sdfReceiver: CsSdfRenderReceiver | null = null;
 
 let nextFrameId = 1;
 let outstanding = 0;
-let pendingFrame: {
-	buffer: ArrayBuffer;
-	entityCount: number;
-	camera: CameraPose | null;
-} | null = null;
+/**
+ * Whether a frame came since the last draw, and its camera: the poses are
+ * applied as each frame comes (a frame carries only the poses that changed,
+ * so one replaced unseen would lose them).
+ */
+let freshFrame = false;
+let pendingCamera: CameraPose | null = null;
+
+/** Frames' pose buffers applied, going back to the game logic for reuse. */
+let returning: ArrayBuffer[] = [];
 
 self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 	const message = event.data;
@@ -106,9 +111,10 @@ async function Init( message: InitMessage ): Promise<void> {
 	}
 	renderScene = scene;
 	const gameLogicPort = message.gameLogicPort;
-	const Post = ( reply: RenderToGameLogicMessage ): void => (
-		gameLogicPort.postMessage( reply )
-	);
+	const Post = (
+		reply: RenderToGameLogicMessage,
+		transfer: Transferable[] = [],
+	): void => gameLogicPort.postMessage( reply, transfer );
 
 	registry.OnGltfLoaded = ( entityId ) => Post(
 		{ type: RenderMsg.AssetLoaded, entityId },
@@ -119,7 +125,7 @@ async function Init( message: InitMessage ): Promise<void> {
 		scene.Wake();
 	};
 
-	scene.RunRenderLoop( () => BeforeRender( scene, registry, Post ) );
+	scene.RunRenderLoop( () => BeforeRender( scene, Post ) );
 	ExposePerf( "Render", scene.Perf, () => scene.GpuInfo );
 	Post( { type: RenderMsg.Ready } );
 }
@@ -129,30 +135,32 @@ async function Init( message: InitMessage ): Promise<void> {
  */
 function BeforeRender(
 	scene: WorkerScene,
-	registry: WorkerRegistry,
-	Post: ( message: RenderToGameLogicMessage ) => void,
+	Post: (
+		message: RenderToGameLogicMessage,
+		transfer?: Transferable[],
+	) => void,
 ): boolean {
-	const fresh = pendingFrame !== null;
+	const fresh = freshFrame;
 
-	if ( pendingFrame ) {
-		registry.ApplyTransformBatch(
-			pendingFrame.buffer,
-			pendingFrame.entityCount,
-		);
-		if ( pendingFrame.camera ) {
-			scene.PoseCamera( pendingFrame.camera );
-		}
-		pendingFrame = null;
+	if ( pendingCamera ) {
+		scene.PoseCamera( pendingCamera );
 	}
+	freshFrame = false;
+	pendingCamera = null;
 
 	if ( outstanding < MaxOutstanding ) {
 		outstanding++;
+		const buffers = returning;
+
+		returning = [];
 		Post(
 			{
 				type: RenderMsg.FrameRequest,
 				frameId: nextFrameId++,
 				time: performance.now(),
+				buffers,
 			},
+			buffers,
 		);
 	}
 	return fresh;
@@ -188,7 +196,8 @@ function HandleGameLogicMessage(
 			break;
 		case RendOp.ClearScene:
 			registry.Clear();
-			pendingFrame = null;
+			freshFrame = false;
+			pendingCamera = null;
 			break;
 		case RendOp.Frame:
 			outstanding = FMath.Max( 0, outstanding - 1 );
@@ -197,13 +206,17 @@ function HandleGameLogicMessage(
 			if ( message.sdfDynamic ) {
 				sdfReceiver?.SetDynamic( message.sdfDynamic );
 			}
-			// Latest frame wins: an older one that was never drawn is simply
-			// superseded.
-			pendingFrame = {
-				buffer: message.buffer,
-				entityCount: message.entityCount,
-				camera: message.camera,
-			};
+			// its poses at once (a newer frame has only what changed again),
+			// the newest camera at the draw; the buffer goes back for reuse
+			if ( message.buffer.byteLength > 0 ) {
+				registry.ApplyTransformBatch(
+					message.buffer,
+					message.entityCount,
+				);
+				returning.push( message.buffer );
+			}
+			pendingCamera = message.camera ?? pendingCamera;
+			freshFrame = true;
 			break;
 		case RendOp.Sync:
 			Post( { type: RenderMsg.SyncAck, token: message.token } );

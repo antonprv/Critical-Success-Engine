@@ -223,30 +223,50 @@ describe( "GameLogicRuntime", () => {
 		async () => {
 			await harness.BootToScene();
 			harness.ClearSent();
-			const frame = ( id: number ) => {
+			let last: ArrayBuffer | null = null;
+			const frame = ( id: number, buffers?: ArrayBuffer[] ) => {
 				harness.render.Receive(
-					{ type: RenderMsg.FrameRequest, frameId: id },
+					{ type: RenderMsg.FrameRequest, frameId: id, buffers },
 				);
 				const sent = harness.render.sent.at( -1 ) as {
 					entityCount: number;
 					buffer: ArrayBuffer;
 				};
 
+				last = sent.buffer;
 				return {
 					count: sent.entityCount,
-					ids: [...new Float64Array( sent.buffer )].filter(
-						( _, i ) => i % TRANSFORM_STRIDE === 0,
-					),
+					// the buffer has room for every renderable: only `count`
+					// used
+					ids: [...new Float64Array( sent.buffer )]
+						.slice( 0, sent.entityCount * TRANSFORM_STRIDE )
+						.filter( ( _, i ) => i % TRANSFORM_STRIDE === 0 ),
 				};
 			};
 			expect( frame( 1 ).count ).toBe( 2 ); // the first: every entity
-			expect( frame( 2 ).count ).toBe( 0 ); // nothing moved
+			const first = last!;
+			// nothing moved: no buffer goes (the one taken stays for later)
+			expect( frame( 2 ).count ).toBe( 0 );
+			expect( last!.byteLength ).toBe( 0 );
 			const one = [
 				...harness.runtime.Context.World.Renderables.values(),
 			][0]!;
 			one.Transform.Teleport( new Vec3( 3, 4, 5 ) );
-			expect( frame( 3 ) ).toEqual( { count: 1, ids: [one.Id] } );
+			// the renderer gave the first buffer back: it is used again
+			// (a buffer too small for every renderable is not)
+			expect( frame( 3, [ new ArrayBuffer( 8 ), first ] ) )
+				.toEqual( { count: 1, ids: [one.Id] } );
+			expect( last ).toBe( first );
 			expect( frame( 4 ).count ).toBe( 0 );
+			// back again, and more than the pool keeps: the larger ones stay
+			const many = Array.from(
+				{ length: 6 },
+				( _, i ) => new ArrayBuffer( 4096 * ( i + 1 ) ),
+			);
+
+			one.Transform.Teleport( new Vec3( 1, 1, 1 ) );
+			frame( 5, many );
+			expect( last!.byteLength ).toBe( 4096 * 3 );
 		},
 	);
 

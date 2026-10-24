@@ -64,7 +64,13 @@ export type RenderToGameLogicMessage =
 	| { type: RenderMsg.AssetLoaded; entityId: number; }
 	/**
 	 * Posted once per rAF while fewer than two frames are outstanding - the
-	 * frame clock for GameLogic's Update.
+	 * frame clock for GameLogic's Update. `buffers`: the frames' pose buffers
+	 * applied since the last request, back for reuse (transferred).
 	 */
-	| { type: RenderMsg.FrameRequest; frameId: number; time: number; }
+	| {
+		type: RenderMsg.FrameRequest;
+		frameId: number;
+		time: number;
+		buffers?: ArrayBuffer[];
+	}
 	| { type: RenderMsg.SyncAck; token: number; };
