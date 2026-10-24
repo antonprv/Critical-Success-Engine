@@ -25,16 +25,16 @@ namespace CSEngine.Scripting.Tests
 		private sealed class TypeScript
 		{
 			public readonly DataStream Stream = new();
-			public readonly List<byte[]> Outgoing = new();
-			private Action<byte[]>? _receive;
+			public readonly List<SlotAreas> Outgoing = new();
+			private BatchReceiver? _receive;
 
 			public TypeScript()
 			{
-				Stream.Connect( new DelegateLink( Outgoing.Add, receive => _receive = receive ) );
+				Stream.Connect( new DelegateLink( batch => Outgoing.Add( batch.ToBatch() ), receive => _receive = receive ) );
 			}
 
 			/// <summary>Takes C#'s batches.</summary>
-			public void Receive( ScriptResults results ) => results.StreamBatches.ForEach( batch => _receive!( batch ) );
+			public void Receive( ScriptResults results ) => results.StreamBatches.ForEach( batch => _receive!( new SlotReader( batch ) ) );
 
 			/// <summary>Adds what TypeScript has for C# to the commands.</summary>
 			public CommandWriter Send( CommandWriter commands )
@@ -66,7 +66,7 @@ namespace CSEngine.Scripting.Tests
 				.Event( 1, OverlapEvent.CollisionEnter, 8, "Ground" )
 				.Event( 1, OverlapEvent.CollisionEnter, 8, "Ground" ) ) );
 			Assert.Equal( 2, landings.Count );
-			Assert.Equal( 1L, landings[ 0 ][ "Count" ] );
+			Assert.Equal( 1.0, landings[ 0 ][ "Count" ] );
 			Assert.Equal( 4.25, (double)landings[ 0 ][ "Height" ]!, 3 );
 			Assert.Equal( 0.0, (double)landings[ 1 ][ "Height" ]! ); // the highest point since the last landing
 		}
@@ -106,7 +106,7 @@ namespace CSEngine.Scripting.Tests
 				toasts.AddRange( results.Toasts );
 			}
 			Assert.Equal( new[] { "10 m walked!", "20 m walked!" }, toasts );
-			Assert.Equal( new[] { 10L, 20L }, milestones.Select( m => (long)m[ "Meters" ]! ) );
+			Assert.Equal( new[] { 10.0, 20.0 }, milestones.Select( m => (double)m[ "Meters" ]! ) );
 		}
 
 		[Fact]
@@ -151,7 +151,7 @@ namespace CSEngine.Scripting.Tests
 			}
 			// the wording is the installer's StreakWording; the coins left come from TypeScript
 			Assert.Equal( new[] { "Streak x2! 3 to go", "Streak x3! 2 to go", "Streak x2!" }, toasts );
-			Assert.Equal( new[] { 2L, 3L, 2L }, streaks.Select( s => (long)s[ "Count" ]! ) );
+			Assert.Equal( new[] { 2.0, 3.0, 2.0 }, streaks.Select( s => (double)s[ "Count" ]! ) );
 			// TypeScript asking the C# component for the best streak (@FromCSharp in GameRules)
 			Assert.Equal( 3, typeScript.TypeScript<IStreaks>( 5 ).Best() );
 		}

@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { DataStream, StreamLink } from "./DataStream.ts";
+import type { StreamBatch } from "./SlotCodec.ts";
 
 /**
  * The part of a MessagePort / Worker / DedicatedWorkerGlobalScope a link needs.
@@ -15,21 +16,29 @@ export interface PortLike {
 }
 
 /**
- * A link over a worker boundary: each batch is posted with its buffer
+ * A link over a worker boundary: each batch is posted with its three buffers
  * transferred (no copy); anything on the port that isn't a batch is ignored,
  * so the port can carry other messages too.
  */
 export function WorkerLink( port: PortLike ): StreamLink {
 	return {
-		Send: ( bytes ) => port.postMessage(
-			bytes,
-			[bytes.buffer as ArrayBuffer],
+		Send: ( batch ) => port.postMessage(
+			{ StreamBatch: batch },
+			[
+				batch.Numbers.buffer as ArrayBuffer,
+				batch.Chars.buffer as ArrayBuffer,
+				batch.Bytes.buffer as ArrayBuffer,
+			],
 		),
 		OnReceive: ( receive ) => port.addEventListener(
 			"message",
 			( event ) => {
-				if ( event.data instanceof Uint8Array ) {
-					receive( event.data );
+				const batch = ( event.data as { StreamBatch?: StreamBatch; }
+					| null )
+					?.StreamBatch;
+
+				if ( batch?.Numbers instanceof Float64Array ) {
+					receive( batch );
 				}
 			},
 		),
@@ -43,25 +52,25 @@ export function WorkerLink( port: PortLike ): StreamLink {
 export function LinkStreams(
 	a: DataStream,
 	b: DataStream,
-	spy?: ( bytes: Uint8Array ) => void,
+	spy?: ( batch: StreamBatch ) => void,
 ): void {
 	// Connect hands over each side's receiver before anything can be sent.
-	let toA!: ( bytes: Uint8Array ) => void;
-	let toB!: ( bytes: Uint8Array ) => void;
+	let toA!: ( batch: StreamBatch ) => void;
+	let toB!: ( batch: StreamBatch ) => void;
 
 	a.Connect( {
-		Send: ( bytes ) => {
-			spy?.( bytes );
-			toB( bytes );
+		Send: ( batch ) => {
+			spy?.( batch );
+			toB( batch );
 		},
 		OnReceive: ( receive ) => {
 			toA = receive;
 		},
 	} );
 	b.Connect( {
-		Send: ( bytes ) => {
-			spy?.( bytes );
-			toA( bytes );
+		Send: ( batch ) => {
+			spy?.( batch );
+			toA( batch );
 		},
 		OnReceive: ( receive ) => {
 			toB = receive;

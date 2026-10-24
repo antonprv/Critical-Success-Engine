@@ -1,43 +1,51 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using CSEngine.Bridge;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
 namespace CSEngine.Messaging
 {
-	/// <summary>The other side of a stream (TypeScript, another runtime): batches of MessagePack go both ways.</summary>
+	/// <summary>Takes a batch from the other side: a reader over it, in place (valid during the call only).</summary>
+	public delegate void BatchReceiver( SlotReader batch );
+
+	/// <summary>
+	/// The other side of a stream (TypeScript, another runtime): batches go both ways in typed areas (SlotCodec.cs: a
+	/// count, then each entry's kind, tag and value), nothing encoded.
+	/// </summary>
 	public interface IStreamLink
 	{
-		void Send( byte[] bytes );
+		/// <summary>A batch: what the writer wrote (it is written again after the call - copy what is kept).</summary>
+		void Send( SlotWriter batch );
 
 		/// <summary>Called once on connect with what takes the other side's batches.</summary>
-		void OnReceive( Action<byte[]> receive );
+		void OnReceive( BatchReceiver receive );
 	}
 
 	/// <summary>A link made of two delegates.</summary>
 	public sealed class DelegateLink : IStreamLink
 	{
-		private readonly Action<byte[]> _send;
-		private readonly Action<Action<byte[]>> _onReceive;
+		private readonly Action<SlotWriter> _send;
+		private readonly Action<BatchReceiver> _onReceive;
 
-		public DelegateLink( Action<byte[]> send, Action<Action<byte[]>> onReceive )
+		public DelegateLink( Action<SlotWriter> send, Action<BatchReceiver> onReceive )
 		{
 			_send = send;
 			_onReceive = onReceive;
 		}
 
-		public void Send( byte[] bytes ) => _send( bytes );
+		public void Send( SlotWriter batch ) => _send( batch );
 
-		public void OnReceive( Action<byte[]> receive ) => _onReceive( receive );
+		public void OnReceive( BatchReceiver receive ) => _onReceive( receive );
 	}
 
 	/// <summary>
 	/// Tagged messages, the twin of Source/DataStream.ts: anything publishes on a tag, anything subscribes to a tag, and
 	/// none of them knows the others. <see cref="Publish{T}(DataTag{T}, T)"/> delivers synchronously; <see cref="Post{T}(string, T)"/>
-	/// queues (a ring buffer) and <see cref="Flush"/> delivers the queue and sends the other side, in one MessagePack
-	/// batch, the messages on tags it subscribed to. A subscriber reads a message as its own type: values cross as plain
+	/// queues (a ring buffer) and <see cref="Flush"/> delivers the queue and sends the other side, in one batch of typed
+	/// areas, the messages on tags it subscribed to. A subscriber reads a message as its own type: values cross as plain
 	/// data and <see cref="MessageMapper"/> makes them the subscriber's class, struct or record.
 	/// </summary>
 	public sealed class DataStream
@@ -87,9 +95,9 @@ namespace CSEngine.Messaging
 
 		private IStreamLink? _link;
 		private readonly HashSet<int> _remote = new();
-		private readonly MessagePackWriter _out = new();
+		// the entries for the other side, after their count
+		private readonly SlotWriter _out = new( new SlotAreas() );
 		private int _outCount;
-		private readonly MessagePackWriter _batch = new();
 
 		/// <param name="onError">Where exceptions thrown by subscribers go (default: the console).</param>
 		/// <param name="queueCapacity">The starting size of the Post queue's ring buffer (it grows).</param>
@@ -98,6 +106,7 @@ namespace CSEngine.Messaging
 			_onError = onError ?? ( error => Console.Error.WriteLine( $"DataStream subscriber failed: {error}" ) );
 			_queueTags = new int[ queueCapacity ];
 			_queueValues = new object?[ queueCapacity ];
+			_out.Number( 0 );
 		}
 
 		/// <summary>Messages posted and not flushed yet.</summary>
@@ -156,12 +165,9 @@ namespace CSEngine.Messaging
 			}
 			if ( _link is not null && _outCount > 0 )
 			{
-				_batch.Reset();
-				_batch.WriteArrayHeader( _outCount );
-				_batch.WriteRaw( _out.WrittenSpan );
-				_out.Reset();
-				_outCount = 0;
-				_link.Send( _batch.WrittenSpan.ToArray() );
+				_out.Areas.Numbers[ 0 ] = _outCount;
+				_link.Send( _out );
+				ResetOut();
 			}
 		}
 
@@ -231,7 +237,13 @@ namespace CSEngine.Messaging
 		{
 			_link = null;
 			_remote.Clear();
+			ResetOut();
+		}
+
+		private void ResetOut()
+		{
 			_out.Reset();
+			_out.Number( 0 );
 			_outCount = 0;
 		}
 
@@ -245,19 +257,19 @@ namespace CSEngine.Messaging
 		}
 
 		/// <summary>Joins two streams of this runtime directly; <paramref name="spy"/> sees every batch.</summary>
-		public static void Link( DataStream a, DataStream b, Action<byte[]>? spy = null )
+		public static void Link( DataStream a, DataStream b, Action<SlotWriter>? spy = null )
 		{
-			Action<byte[]> toA = null!;
-			Action<byte[]> toB = null!;
-			a.Connect( new DelegateLink( bytes =>
+			BatchReceiver toA = null!;
+			BatchReceiver toB = null!;
+			a.Connect( new DelegateLink( batch =>
 			{
-				spy?.Invoke( bytes );
-				toB( bytes );
+				spy?.Invoke( batch );
+				toB( new SlotReader( batch.Areas ) );
 			}, receive => toA = receive ) );
-			b.Connect( new DelegateLink( bytes =>
+			b.Connect( new DelegateLink( batch =>
 			{
-				spy?.Invoke( bytes );
-				toA( bytes );
+				spy?.Invoke( batch );
+				toA( new SlotReader( batch.Areas ) );
 			}, receive => toB = receive ) );
 		}
 
@@ -341,9 +353,8 @@ namespace CSEngine.Messaging
 
 		private void Enqueue( int kind, string name, object? value )
 		{
-			_out.WriteArrayHeader( kind == Message ? 3 : 2 );
-			_out.WriteInteger( kind );
-			_out.WriteString( name );
+			_out.Number( kind );
+			_out.String( name );
 			if ( kind == Message )
 			{
 				MessageMapper.WriteValue( _out, value );
@@ -351,17 +362,15 @@ namespace CSEngine.Messaging
 			_outCount++;
 		}
 
-		private void Receive( byte[] bytes )
+		private void Receive( SlotReader reader )
 		{
 			try
 			{
-				MessagePackReader reader = new MessagePackReader( bytes );
-				int count = reader.ReadArrayHeader();
+				int count = reader.Int();
 				for ( int i = 0; i < count; i++ )
 				{
-					reader.ReadArrayHeader();
-					long kind = reader.ReadInteger();
-					int id = DataTag.IdOf( reader.ReadString() );
+					int kind = reader.Int();
+					int id = DataTag.IdOf( reader.String() );
 					switch ( kind )
 					{
 					case Announce:
@@ -372,7 +381,7 @@ namespace CSEngine.Messaging
 						break;
 					case Message:
 						// from the other side: delivered here, never sent back
-						object? value = reader.Read();
+						object? value = MessageMapper.ReadValue( ref reader );
 						Listeners? listeners = ListenersOf( id );
 						if ( listeners is not null && listeners.Live > 0 )
 						{

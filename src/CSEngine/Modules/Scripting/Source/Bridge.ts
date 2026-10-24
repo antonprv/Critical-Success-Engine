@@ -7,7 +7,7 @@ import {
 } from "@cse/di";
 import {
 	LocalAreas, SlotReader, SlotWriter, type SlotAreas,
-} from "./SlotCodec.ts";
+} from "@cse/datastream";
 
 // TypeScript and C# calling each other through contracts (declared once, in
 // .contract files; the generated code registers each one here). A call is

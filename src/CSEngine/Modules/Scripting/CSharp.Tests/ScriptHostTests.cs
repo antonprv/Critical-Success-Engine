@@ -163,9 +163,13 @@ namespace CSEngine.Scripting.Tests
 				.Lifecycle( 1, Lifecycle.Awake )
 				.Lifecycle( 1, Lifecycle.Start ) );
 
-			// TypeScript subscribed to Coin.Collected: [[0, "Coin.Collected"]]
+			// TypeScript subscribed to Coin.Collected: one entry, kind 0 (announce), the tag
+			SlotWriter announce = new( new SlotAreas() );
+			announce.Number( 1 );
+			announce.Number( 0 );
+			announce.String( "Coin.Collected" );
 			ScriptResults results = Run( host, new CommandWriter()
-				.Stream( Convert.FromHexString( "9192" + "00" + "ae" + Convert.ToHexString( "Coin.Collected"u8 ) ) )
+				.Stream( announce.ToBatch() )
 				.Event( 1, OverlapEvent.TriggerEnter, 30, "Gold" ) );
 
 			Collector collector = (Collector)host.Components[ 1 ];
@@ -178,10 +182,10 @@ namespace CSEngine.Scripting.Tests
 			DataStream typescript = new DataStream();
 			List<Dictionary<string, object?>> got = new();
 			typescript.Subscribe<Dictionary<string, object?>>( "Coin.Collected", got.Add );
-			Action<byte[]>? receive = null;
+			BatchReceiver? receive = null;
 			typescript.Connect( new DelegateLink( _ => { }, r => receive = r ) );
-			receive!( Assert.Single( results.StreamBatches ) );
-			Assert.Equal( 5L, got[ 0 ][ "Value" ] );
+			receive!( new SlotReader( Assert.Single( results.StreamBatches ) ) );
+			Assert.Equal( 5.0, got[ 0 ][ "Value" ] );
 			Assert.Equal( "Gold", got[ 0 ][ "Name" ] );
 		}
 

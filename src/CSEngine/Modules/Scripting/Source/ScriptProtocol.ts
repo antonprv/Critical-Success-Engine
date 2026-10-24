@@ -2,8 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	LocalAreas, SlotReader, SlotWriter, type SlotAreas,
-} from "./SlotCodec.ts";
+	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue, type SlotAreas,
+	type StreamBatch,
+} from "@cse/datastream";
 
 // The protocol between this runtime and the C# ScriptHost (CSharp/Protocol.cs,
 // where it is described): one call per phase through the phase slot both
@@ -61,75 +62,6 @@ export interface InputSnapshot {
 	Move: [number, number];
 }
 
-// a value's kind in SlotValues (CSharp/Protocol.cs)
-const enum ValueKind {
-	Null = 0,
-	Number = 1,
-	Boolean = 2,
-	Text = 3,
-	Bytes = 4,
-	Array = 5,
-	Map = 6,
-}
-
-/**
- * Writes a value without a schema (a component's fields from a scene
- * manifest): its kind, then the value.
- */
-export function WriteValue( writer: SlotWriter, value: unknown ): void {
-	if ( value === null || value === undefined ) {
-		writer.Number( ValueKind.Null );
-	}
-	else if ( typeof value === "boolean" ) {
-		writer.Number( ValueKind.Boolean );
-		writer.Bool( value );
-	}
-	else if ( typeof value === "string" ) {
-		writer.Number( ValueKind.Text );
-		writer.String( value );
-	}
-	else if ( value instanceof Uint8Array ) {
-		writer.Number( ValueKind.Bytes );
-		writer.Blob( value );
-	}
-	else if ( Array.isArray( value ) ) {
-		writer.Number( ValueKind.Array );
-		writer.Number( value.length );
-		for ( const item of value ) {
-			WriteValue( writer, item );
-		}
-	}
-	else if ( typeof value === "object" ) {
-		const entries = Object.entries( value );
-
-		writer.Number( ValueKind.Map );
-		writer.Number( entries.length );
-		for ( const [key, item] of entries ) {
-			writer.String( key );
-			WriteValue( writer, item );
-		}
-	}
-	else {
-		writer.Number( ValueKind.Number );
-		writer.Number( Number( value ) );
-	}
-}
-
-/** A value as WriteValue wrote it. */
-export function ReadValue( r: SlotReader ): unknown {
-	switch ( r.Number() ) {
-		case 1: return r.Number();
-		case 2: return r.Bool();
-		case 3: return r.String();
-		case 4: return r.Blob();
-		case 5: return r.Array( () => ReadValue( r ) );
-		case 6: return Object.fromEntries(
-			r.Array( () => [ r.String(), ReadValue( r ) ] ),
-		);
-		default: return null;
-	}
-}
-
 /**
  * A command batch read back the way ScriptHost reads it (tests and tools):
  * each command an array, its kind first (transforms a Float64Array of the
@@ -156,7 +88,7 @@ export function ReadCommands( areas: SlotAreas ): unknown[][] {
 			case Command.Transforms:
 				return [ kind, r.Numbers( r.Number() * TransformStride ) ];
 			case Command.Stream:
-				return [ kind, r.Blob() ];
+				return [ kind, r.Batch() ];
 			case Command.Input:
 				return [
 					kind,
@@ -272,9 +204,9 @@ export class CommandWriter {
 		return this;
 	}
 
-	/** A DataStream batch for C#. */
-	public Stream( batch: Uint8Array ): this {
-		this.Begin( Command.Stream ).Blob( batch );
+	/** A DataStream batch for C#, embedded (C# reads it in place). */
+	public Stream( batch: StreamBatch ): this {
+		this.Begin( Command.Stream ).Append( batch );
 		return this;
 	}
 
@@ -356,7 +288,7 @@ export interface ScriptResults {
 	/** Transform records of the entities C# moved. */
 	Transforms: Float64Array;
 	/** DataStream batches from C#. */
-	Stream: Uint8Array[];
+	Stream: StreamBatch[];
 	Toasts: string[];
 	Hud: [string, string][];
 	Logs: [LogLevel, string][];
@@ -373,7 +305,7 @@ export function ReadResults( areas: SlotAreas ): ScriptResults {
 	return {
 		// copied out of the slot (it is written again by the next phase)
 		Transforms: r.Numbers( r.Number() * TransformStride ),
-		Stream: r.Array( () => r.Blob() ),
+		Stream: r.Array( () => r.Batch() ),
 		Toasts: r.Array( () => r.String() ),
 		Hud: r.Array( () => [ r.String(), r.String() ] ),
 		Logs: r.Array( () => [ r.Number() as LogLevel, r.String() ] ),
@@ -408,7 +340,7 @@ export function WriteResults(
 	}
 	w.Number( results.Stream?.length ?? 0 );
 	for ( const batch of results.Stream ?? [] ) {
-		w.Blob( batch );
+		w.Append( batch );
 	}
 	w.Number( results.Toasts?.length ?? 0 );
 	for ( const toast of results.Toasts ?? [] ) {

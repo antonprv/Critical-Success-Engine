@@ -8,3 +8,4 @@ export * from "./Links.ts";
 export * from "./MessagePack.ts";
 export * from "./Observable.ts";
 export * from "./ReactiveProperty.ts";
+export * from "./SlotCodec.ts";

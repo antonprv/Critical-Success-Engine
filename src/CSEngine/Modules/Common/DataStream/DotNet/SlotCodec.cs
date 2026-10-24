@@ -4,7 +4,8 @@
 // How a contract call's values lie in memory both runtimes share: three typed areas, each with its own cursor - numbers
 // (double: int, float, double, bool, counts and lengths), the UTF-16 units of strings (char) and raw bytes. The fields go
 // in the order the contract declares them, no type tags, no names: the generated code on each side knows the layout
-// (Modules/Scripting/Source/SlotCodec.ts reads and writes the same areas as Float64Array, Uint16Array, Uint8Array).
+// (Source/SlotCodec.ts reads and writes the same areas as Float64Array, Uint16Array, Uint8Array). DataStream batches and
+// the C# scripts' phases lie in such areas too.
 // Nothing is encoded or parsed - values are written and read by index. A string is its length (a number) and its units;
 // bytes their length and the bytes; vec3, quat 3 and 4 numbers; an array its count and its items; a nullable value a
 // number (1 there, 0 null) before it.
@@ -25,6 +26,14 @@ namespace CSEngine.Bridge
 			Numbers = New<double>( numbers );
 			Chars = New<char>( chars );
 			Bytes = New<byte>( bytes );
+		}
+
+		/// <summary>Areas over arrays given (a batch on its own).</summary>
+		public SlotAreas( double[] numbers, char[] chars, byte[] bytes )
+		{
+			Numbers = numbers;
+			Chars = chars;
+			Bytes = bytes;
 		}
 
 		public double[] Numbers { get; private set; }
@@ -128,6 +137,46 @@ namespace CSEngine.Bridge
 			Number( value is null ? 0 : 1 );
 			return value is not null;
 		}
+
+		/// <summary>
+		/// What another writer wrote, embedded: its three lengths, then its areas, each at its own cursor (read back with
+		/// <see cref="SlotReader.Batch"/>).
+		/// </summary>
+		public void Append( SlotWriter batch ) => Append( batch.Areas, batch.NumberCount, batch.CharCount, batch.ByteCount );
+
+		/// <summary>A batch on its own (its areas whole), embedded.</summary>
+		public void Append( SlotAreas batch ) => Append( batch, batch.Numbers.Length, batch.Chars.Length, batch.Bytes.Length );
+
+		/// <summary>Areas embedded as a batch of these lengths.</summary>
+		public void Append( SlotAreas batch, int numbers, int chars, int bytes )
+		{
+			Number( numbers );
+			Number( chars );
+			Number( bytes );
+			Raw( batch, numbers, chars, bytes );
+		}
+
+		/// <summary>What another writer wrote, as it is (no lengths before it): it reads on as if written here.</summary>
+		public void Concat( SlotWriter other ) => Raw( other.Areas, other.NumberCount, other.CharCount, other.ByteCount );
+
+		private void Raw( SlotAreas batch, int numbers, int chars, int bytes )
+		{
+			Areas.GrowNumbers( NumberCount + numbers );
+			Areas.GrowChars( CharCount + chars );
+			Areas.GrowBytes( ByteCount + bytes );
+			batch.Numbers.AsSpan( 0, numbers ).CopyTo( Areas.Numbers.AsSpan( NumberCount ) );
+			batch.Chars.AsSpan( 0, chars ).CopyTo( Areas.Chars.AsSpan( CharCount ) );
+			batch.Bytes.AsSpan( 0, bytes ).CopyTo( Areas.Bytes.AsSpan( ByteCount ) );
+			NumberCount += numbers;
+			CharCount += chars;
+			ByteCount += bytes;
+		}
+
+		/// <summary>What was written, as a batch of its own (copied out).</summary>
+		public SlotAreas ToBatch() => new(
+			Areas.Numbers.AsSpan( 0, NumberCount ).ToArray(),
+			Areas.Chars.AsSpan( 0, CharCount ).ToArray(),
+			Areas.Bytes.AsSpan( 0, ByteCount ).ToArray() );
 	}
 
 	/// <summary>Reads values in the order they were written.</summary>
@@ -138,10 +187,42 @@ namespace CSEngine.Bridge
 		private int _char;
 		private int _byte;
 
-		public SlotReader( SlotAreas areas )
+		public SlotReader( SlotAreas areas ) : this( areas, 0, 0, 0 )
+		{
+		}
+
+		private SlotReader( SlotAreas areas, int number, int @char, int @byte )
 		{
 			_areas = areas;
-			_number = _char = _byte = 0;
+			_number = number;
+			_char = @char;
+			_byte = @byte;
+		}
+
+		/// <summary>An embedded batch (<see cref="SlotWriter.Append(SlotWriter)"/>): a reader over it, in place.</summary>
+		public SlotReader Batch()
+		{
+			int numbers = Int();
+			int chars = Int();
+			int bytes = Int();
+			SlotReader batch = new( _areas, _number, _char, _byte );
+			_number += numbers;
+			_char += chars;
+			_byte += bytes;
+			return batch;
+		}
+
+		/// <summary>An embedded batch copied out (it outlives the areas).</summary>
+		public SlotAreas BatchCopy()
+		{
+			int numbers = Int();
+			int chars = Int();
+			int bytes = Int();
+			SlotAreas batch = new( _areas.Numbers.AsSpan( _number, numbers ).ToArray(), _areas.Chars.AsSpan( _char, chars ).ToArray(), _areas.Bytes.AsSpan( _byte, bytes ).ToArray() );
+			_number += numbers;
+			_char += chars;
+			_byte += bytes;
+			return batch;
 		}
 
 		public double Number() => _areas.Numbers[ _number++ ];

@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using CSEngine.Bridge;
+using System.Collections;
 using System.Numerics;
 
 using Xunit;
@@ -277,33 +279,95 @@ namespace CSEngine.Messaging.Tests
 		[Fact]
 		public void TheBatchFormatIsTheTypeScriptOne()
 		{
-			// [[0, "T"]] then [[2, "T", 7]], exactly what Source/DataStream.ts writes and reads
-			List<byte[]> sent = new();
-			Action<byte[]>? receive = null;
+			// a count, then each entry's kind, tag and value: exactly what Source/DataStream.ts writes and reads
+			List<SlotAreas> sent = new();
+			BatchReceiver? receive = null;
 			DataStream stream = new DataStream();
-			stream.Connect( new DelegateLink( sent.Add, r => receive = r ) );
+			stream.Connect( new DelegateLink( batch => sent.Add( batch.ToBatch() ), r => receive = r ) );
 			List<int> got = new();
 			stream.Subscribe<int>( "T", got.Add );
 			stream.Flush();
-			Assert.Equal( "919200a154", Convert.ToHexString( sent[ 0 ] ).ToLowerInvariant() );
+			Assert.Equal( new double[] { 1, 0, 1 }, sent[ 0 ].Numbers );
+			Assert.Equal( "T", new string( sent[ 0 ].Chars ) );
 
-			receive!( Convert.FromHexString( "919200a154" ) ); // the other side subscribes to T
+			receive!( Batch( 1, 0, "T" ) ); // the other side subscribes to T
 			stream.Publish( "T", 7 );
 			stream.Flush();
-			Assert.Equal( "919302a15407", Convert.ToHexString( sent[ 1 ] ).ToLowerInvariant() );
-			receive( Convert.FromHexString( "919302a15409" ) );
+			// a message: kind 2, the tag, then the value's kind (1, a number) and the number
+			Assert.Equal( new double[] { 1, 2, 1, 1, 7 }, sent[ 1 ].Numbers );
+			receive( Batch( 1, 2, "T", 1, 9 ) );
 			Assert.Equal( new[] { 7, 9 }, got );
-			receive( Convert.FromHexString( "919201a154" ) ); // withdrawn
+			receive( Batch( 1, 1, "T" ) ); // withdrawn
 			stream.Publish( "T", 8 );
 			stream.Flush();
 			Assert.Equal( 2, sent.Count );
 
-			Assert.Throws<FormatException>( () => receive( Convert.FromHexString( "919207a154" ) ) );
-			Assert.Throws<FormatException>( () => receive( Convert.FromHexString( "9109" ) ) );
+			Assert.Throws<FormatException>( () => receive( Batch( 1, 7, "T" ) ) );
+			Assert.Throws<FormatException>( () => receive( Batch( 1, 2, "T", 9 ) ) );
 			stream.Disconnect();
 			stream.Subscribe<int>( "Z", _ => { } );
 			stream.Flush();
 			Assert.Equal( 2, sent.Count );
+		}
+
+		[Fact]
+		public void ValuesInTypedAreasReadBackAsPlainData()
+		{
+			Squad squad = new Squad
+			{
+				Team = Team.Blue,
+				Members = { 1, 2 },
+				Scores = { [ "kills" ] = 3.5 },
+				Last = new Damage { Amount = 2, Source = "Ice" },
+			};
+			SlotWriter writer = new( new SlotAreas() );
+			MessageMapper.WriteValue( writer, squad );
+			MessageMapper.WriteValue( writer, new object?[] { 'c', new byte[] { 4 }, true, null, 2.5m } );
+			SlotReader reader = new( writer.Areas );
+			Squad back = MessageMapper.Convert<Squad>( MessageMapper.ReadValue( ref reader ) );
+			Assert.Equal( Team.Blue, back.Team );
+			Assert.Equal( new[] { 1, 2 }, back.Members );
+			Assert.Equal( 3.5, back.Scores[ "kills" ] );
+			Assert.Equal( "Ice", back.Last!.Source );
+			List<object?> items = (List<object?>)MessageMapper.ReadValue( ref reader )!;
+			Assert.Equal( "c", items[ 0 ] );
+			Assert.Equal( new byte[] { 4 }, items[ 1 ] );
+			Assert.Equal( new object?[] { true, null, 2.5 }, items.Skip( 2 ) );
+			Assert.Throws<NotSupportedException>( () => MessageMapper.WriteValue( writer, new Hashtable { [ 1 ] = 2 } ) );
+
+			// a batch embedded in other areas, read back in place and copied out
+			SlotWriter inner = new( new SlotAreas() );
+			inner.Number( 5 );
+			inner.String( "in" );
+			inner.Blob( new byte[] { 6 } );
+			SlotWriter outer = new( new SlotAreas( 1, 1, 1 ) );
+			outer.String( "before" );
+			outer.Append( inner );
+			outer.Append( inner.ToBatch() );
+			SlotReader all = new( outer.Areas );
+			Assert.Equal( "before", all.String() );
+			SlotReader first = all.Batch();
+			Assert.Equal( (5.0, "in", (byte)6), (first.Number(), first.String(), first.Blob()[ 0 ]) );
+			SlotReader second = new( all.BatchCopy() );
+			Assert.Equal( (5.0, "in", (byte)6), (second.Number(), second.String(), second.Blob()[ 0 ]) );
+		}
+
+		/// <summary>A batch written by hand: numbers and strings in order.</summary>
+		private static SlotReader Batch( params object[] items )
+		{
+			SlotWriter writer = new( new SlotAreas() );
+			foreach ( object item in items )
+			{
+				if ( item is string text )
+				{
+					writer.String( text );
+				}
+				else
+				{
+					writer.Number( Convert.ToDouble( item ) );
+				}
+			}
+			return new SlotReader( writer.Areas );
 		}
 	}
 }

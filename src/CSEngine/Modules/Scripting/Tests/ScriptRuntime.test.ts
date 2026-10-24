@@ -15,6 +15,13 @@ import {
 
 const NoResults = WriteResults( {} );
 
+/** A DataStream batch (embedded in commands and results). */
+const Batch = {
+	Numbers: Float64Array.of( 1, 2 ),
+	Chars: Uint16Array.of( 65 ),
+	Bytes: Uint8Array.of( 1, 2 ),
+};
+
 /** A backend that records the commands and answers with nothing. */
 function Recorder(): ScriptBackend & { Batches: unknown[][]; } {
 	const batches: unknown[][] = [];
@@ -265,7 +272,7 @@ describe( "ScriptRuntime", () => {
 			writer.Destroy( 8 ).Enabled( 4, true )
 				.Event( 4, 1, 9, "Rock" )
 				.Stream(
-					Uint8Array.of( 1, 2 ),
+					Batch,
 				)
 				.Time( 1, 2, 3 )
 				.Input( {
@@ -282,7 +289,7 @@ describe( "ScriptRuntime", () => {
 				[ Command.Destroy, 8 ],
 				[ Command.Enabled, 4, true ],
 				[ Command.Event, 4, 1, 9, "Rock" ],
-				[ Command.Stream, Uint8Array.of( 1, 2 ) ],
+				[ Command.Stream, Batch ],
 				[ Command.Time, 1, 2, 3 ],
 				[ Command.Input, ["Jump"], [], { Fire: 0.5 }, 1, -1 ],
 				[
@@ -322,7 +329,7 @@ describe( "ScriptRuntime", () => {
 			expect( empty.Transforms ).toHaveLength( 0 );
 			const full = ReadResults( WriteResults( {
 				Transforms: Float64Array.of( 1, 2, 3, 4, 5, 6, 7, 8 ),
-				Stream: [ Uint8Array.of( 9 ) ],
+				Stream: [ Batch ],
 				Toasts: ["hi"],
 				Hud: [ [ "Score", "3" ] ],
 				Logs: [ [ 1, "careful" ] ],
@@ -331,7 +338,7 @@ describe( "ScriptRuntime", () => {
 			} ) );
 			expect( full ).toEqual( {
 				Transforms: Float64Array.of( 1, 2, 3, 4, 5, 6, 7, 8 ),
-				Stream: [ Uint8Array.of( 9 ) ],
+				Stream: [ Batch ],
 				Toasts: ["hi"],
 				Hud: [ [ "Score", "3" ] ],
 				Logs: [ [ 1, "careful" ] ],

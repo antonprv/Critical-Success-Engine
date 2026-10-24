@@ -22,13 +22,13 @@ namespace CSEngine
 		private readonly List<int> _order = new();
 		private readonly Dictionary<int, Component> _components = new();
 		private readonly SlotWriter _writer = new( new SlotAreas() );
-		private Action<byte[]>? _fromTypeScript;
+		private BatchReceiver? _fromTypeScript;
 		private Container? _container;
 
 		public ScriptHost()
 		{
 			Engine = new ScriptEngine();
-			Engine.Stream.Connect( new DelegateLink( Engine.Results.StreamBatches.Add, receive => _fromTypeScript = receive ) );
+			Engine.Stream.Connect( new DelegateLink( Engine.Results.AddStream, receive => _fromTypeScript = receive ) );
 			Bridge.Resolver = Resolve;
 		}
 
@@ -181,7 +181,7 @@ namespace CSEngine
 				int entityId = reader.Int();
 				string entityName = reader.String();
 				string className = reader.String();
-				Create( created, entityId, entityName, className, SlotValues.Read( ref reader ) as IDictionary<string, object?> );
+				Create( created, entityId, entityName, className, MessageMapper.ReadValue( ref reader ) as IDictionary<string, object?> );
 				break;
 			case Command.Lifecycle:
 				int target = reader.Int();
@@ -266,7 +266,7 @@ namespace CSEngine
 				}
 				break;
 			case Command.Stream:
-				_fromTypeScript!( reader.Blob() );
+				_fromTypeScript!( reader.Batch() );
 				break;
 			case Command.Input:
 				Input input = Engine.Input;

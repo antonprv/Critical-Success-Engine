@@ -3,22 +3,26 @@
 
 import { Cross } from "./Crossings.ts";
 import { DataTag, TagOf, type TagLike } from "./DataTag.ts";
-import { MessagePackReader, MessagePackWriter } from "./MessagePack.ts";
 import { Observable, Subscription } from "./Observable.ts";
+import {
+	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
+	type StreamBatch,
+} from "./SlotCodec.ts";
 
 type Handler = ( value: unknown ) => void;
 
 /**
  * The other side of a stream: another worker, the main thread, or the .NET
- * runtime (C# scripts). Batches of MessagePack go both ways.
+ * runtime (C# scripts). Batches go both ways: three typed arrays of their own
+ * (SlotCodec.ts), nothing encoded.
  */
 export interface StreamLink {
-	Send( bytes: Uint8Array ): void;
+	Send( batch: StreamBatch ): void;
 	/**
 	 * Called once on connect with the function that takes the other side's
 	 * batches.
 	 */
-	OnReceive( receive: ( bytes: Uint8Array ) => void ): void;
+	OnReceive( receive: ( batch: StreamBatch ) => void ): void;
 }
 
 export interface DataStreamOptions {
@@ -52,9 +56,10 @@ interface Listeners {
  *   frame.
  * - `Observe` gives an {@link Observable} with R3-style operators.
  * - `Connect` joins another stream (a worker, C#): a message crosses only to
- *   tags the other side subscribes to, encoded as MessagePack and sent in one
- *   batch per Flush. Values are plain data (numbers, strings, arrays, objects,
- *   bytes); C# sees them as its own types.
+ *   tags the other side subscribes to, written into typed areas (a count, then
+ *   each entry's kind, tag and value; SlotCodec.ts) and sent in one batch per
+ *   Flush. Values are plain data (numbers, strings, arrays, objects, bytes);
+ *   C# sees them as its own types.
  */
 export class DataStream {
 	private readonly _listeners: ( Listeners | undefined )[] = [];
@@ -79,11 +84,10 @@ export class DataStream {
 
 	private readonly _remote = new Set<number>();
 
-	private readonly _out = new MessagePackWriter();
+	// the entries for the other side, after their count
+	private readonly _out = new SlotWriter( LocalAreas() );
 
 	private _outCount = 0;
-
-	private readonly _batch = new MessagePackWriter();
 
 	public constructor( options: DataStreamOptions = {} ) {
 		this._onError = options.OnError
@@ -91,6 +95,7 @@ export class DataStream {
 				"DataStream subscriber failed:",
 				error,
 			) );
+		this._out.Number( 0 );
 		const capacity = options.QueueCapacity ?? 64;
 		this._queueTags = new Array<DataTag<unknown>>( capacity );
 		this._queueValues = new Array<unknown>( capacity );
@@ -142,13 +147,12 @@ export class DataStream {
 			this.Publish( tag, value );
 		}
 		if ( this._link && this._outCount > 0 ) {
-			this._batch.Reset();
-			this._batch.WriteArrayHeader( this._outCount );
-			this._batch.WriteRaw( this._out.Bytes );
-			this._out.Reset();
-			this._outCount = 0;
-			Cross( this._batch.Bytes.length );
-			this._link.Send( this._batch.Bytes.slice() );
+			this._out.Areas.Numbers[0] = this._outCount;
+			const batch = this._out.ToBatch();
+
+			this.ResetOut();
+			Cross( BatchBytes( batch ) );
+			this._link.Send( batch );
 		}
 	}
 
@@ -205,7 +209,7 @@ export class DataStream {
 	 */
 	public Connect( link: StreamLink ): void {
 		this._link = link;
-		link.OnReceive( ( bytes ) => this.Receive( bytes ) );
+		link.OnReceive( ( batch ) => this.Receive( batch ) );
 		this._listeners.forEach( ( listeners, id ) => {
 			if ( listeners && listeners.Live > 0 ) {
 				this.Enqueue( Announce, DataTag.ById( id ).Name );
@@ -216,7 +220,11 @@ export class DataStream {
 	public Disconnect(): void {
 		this._link = null;
 		this._remote.clear();
-		this._out.Reset();
+		this.ResetOut();
+	}
+
+	private ResetOut(): void {
+		this._out.Reset().Number( 0 );
 		this._outCount = 0;
 	}
 
@@ -265,25 +273,23 @@ export class DataStream {
 	}
 
 	private Enqueue( kind: number, name: string, value?: unknown ): void {
-		this._out.WriteArrayHeader( kind === Message ? 3 : 2 );
-		this._out.WriteNumber( kind );
-		this._out.WriteString( name );
+		this._out.Number( kind );
+		this._out.String( name );
 		if ( kind === Message ) {
-			this._out.Write( value );
+			WriteValue( this._out, value );
 		}
 		this._outCount++;
 	}
 
-	private Receive( bytes: Uint8Array ): void {
-		Cross( bytes.length );
+	private Receive( batch: StreamBatch ): void {
+		Cross( BatchBytes( batch ) );
 		try {
-			const reader = new MessagePackReader( bytes );
-			const count = reader.ReadArrayHeader();
+			const reader = new SlotReader( batch );
+			const count = reader.Number();
 
 			for ( let i = 0; i < count; i++ ) {
-				reader.ReadArrayHeader();
-				const kind = reader.ReadNumber();
-				const tag = TagOf( reader.ReadString() );
+				const kind = reader.Number();
+				const tag = TagOf( reader.String() );
 
 				if ( kind === Announce ) {
 					this._remote.add( tag.Id );
@@ -293,7 +299,7 @@ export class DataStream {
 				}
 				else if ( kind === Message ) {
 					// from the other side: delivered here, never sent back
-					this.Deliver( tag.Id, reader.Read() );
+					this.Deliver( tag.Id, ReadValue( reader ) );
 				}
 				else {
 					throw new TypeError( `unknown entry kind ${ kind }` );
@@ -322,4 +328,10 @@ export class DataStream {
 		this._queueValues = values;
 		this._head = 0;
 	}
+}
+
+/** The bytes a batch takes. */
+function BatchBytes( batch: StreamBatch ): number {
+	return batch.Numbers.byteLength + batch.Chars.byteLength
+		+ batch.Bytes.byteLength;
 }

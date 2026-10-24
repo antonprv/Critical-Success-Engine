@@ -2,7 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { LocalAreas, SlotReader, SlotWriter } from "../Source/Index.ts";
+import {
+	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
+} from "../Source/Index.ts";
 
 describe( "the slot codec (typed areas, no encoding)", () => {
 	it(
@@ -60,6 +62,63 @@ describe( "the slot codec (typed areas, no encoding)", () => {
 			expect( new SlotReader( areas ).Reset()
 				.String() ).toBe( "again" );
 			expect( writer.Reset( LocalAreas() ).NumberCount ).toBe( 0 );
+		},
+	);
+
+	it(
+		"values without a schema: their kind, then the value, read back as "
+			+ "plain data",
+		() => {
+			const writer = new SlotWriter( LocalAreas() );
+			const value = {
+				N: 1.5, B: true, S: "s", Bytes: Uint8Array.of( 4 ),
+				List: [ 1, [ "x" ], null ], Map: { Deep: { X: undefined } },
+			};
+
+			WriteValue( writer, value );
+			// anything else: a number
+			WriteValue( writer, 7n );
+			const reader = new SlotReader( writer.Areas );
+
+			expect( ReadValue( reader ) ).toEqual( {
+				...value, Map: { Deep: { X: null } },
+			} );
+			expect( ReadValue( reader ) ).toBe( 7 );
+		},
+	);
+
+	it(
+		"a batch on its own, embedded in other areas and read back out, "
+			+ "growing them",
+		() => {
+			const inner = new SlotWriter( LocalAreas() );
+
+			inner.Number( 5 );
+			inner.String( "y".repeat( 300 ) );
+			inner.Blob( new Uint8Array( 300 ).fill( 9 ) );
+			const batch = inner.ToBatch();
+
+			expect( [ batch.Numbers.length, batch.Chars.length ] )
+				.toEqual( [ 3, 300 ] );
+			expect( [ ...new SlotReader( batch ).Numbers( 2 ) ] )
+				.toEqual( [ 5, 300 ] );
+			const outer = new SlotWriter( LocalAreas() );
+
+			outer.String( "before" );
+			for ( let i = 0; i < 70; i++ ) {
+				outer.Append( batch );
+			}
+			const reader = new SlotReader( outer.Areas );
+
+			expect( reader.String() ).toBe( "before" );
+			for ( let i = 0; i < 70; i++ ) {
+				const back = new SlotReader( reader.Batch() );
+
+				expect(
+					[ back.Number(), back.String().length, back.Blob()[299] ],
+				)
+					.toEqual( [ 5, 300, 9 ] );
+			}
 		},
 	);
 } );

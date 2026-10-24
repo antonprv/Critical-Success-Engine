@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Cross, type DataStream } from "@cse/datastream";
+import { Cross, type DataStream, type StreamBatch } from "@cse/datastream";
 import {
 	ScriptBridge, type FastTransport, type SlotTransport,
 } from "./Bridge.ts";
@@ -10,7 +10,7 @@ import {
 	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
 	type InputSnapshot, type LogLevel, type OverlapEvent,
 } from "./ScriptProtocol.ts";
-import type { SlotAreas, SlotWriter } from "./SlotCodec.ts";
+import type { SlotAreas, SlotWriter } from "@cse/datastream";
 
 /** The .NET side: the game's C# components behind one call per phase. */
 export interface ScriptBackend {
@@ -136,7 +136,7 @@ export class ScriptRuntime {
 	private readonly _stream: DataStream;
 
 	// set by the stream as it connects
-	private _receive!: ( bytes: Uint8Array ) => void;
+	private _receive!: ( batch: StreamBatch ) => void;
 
 	// entity -> how many C# components it has
 	private readonly _entities = new Map<number, number>();
@@ -181,7 +181,7 @@ export class ScriptRuntime {
 		backend.ServeSlots?.( this.Bridge );
 		backend.ServeFast?.( this.Bridge );
 		stream.Connect( {
-			Send: ( bytes ) => this._commands.Stream( bytes ),
+			Send: ( batch ) => this._commands.Stream( batch ),
 			OnReceive: ( receive ) => {
 				this._receive = receive;
 			},

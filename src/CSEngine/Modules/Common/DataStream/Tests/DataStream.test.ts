@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	Crossings, DataStream, DataTag, LinkStreams, Observable, ReactiveProperty,
-	WorkerLink, type StreamLink,
+	LocalAreas, SlotWriter, WorkerLink, type StreamBatch, type StreamLink,
 } from "../Source/Index.ts";
 
 interface Damage {
@@ -344,8 +344,8 @@ describe(
 	"Links: one stream across workers, or between TypeScript and C#",
 	() => {
 		it(
-			"a message crosses only to tags the other side subscribed to, as "
-			+ "MessagePack, on Flush",
+			"a message crosses only to tags the other side subscribed to, in "
+			+ "typed areas, on Flush",
 			() => {
 				const main = new DataStream();
 				const worker = new DataStream();
@@ -353,7 +353,7 @@ describe(
 				LinkStreams(
 					main,
 					worker,
-					( bytes ) => sent.push( bytes.length ),
+					( batch ) => sent.push( batch.Numbers.length ),
 				);
 
 				const got: Damage[] = [];
@@ -409,7 +409,7 @@ describe(
 				const stream = new DataStream();
 				const batches: unknown[] = [];
 				const link: StreamLink = {
-					Send: ( bytes ) => batches.push( bytes ),
+					Send: ( batch ) => batches.push( batch ),
 					OnReceive: () => {
 					},
 				};
@@ -466,12 +466,12 @@ describe(
 			const a = new DataStream();
 			const b = new DataStream();
 			const onB = vi.fn();
-			const batches: Uint8Array[] = [];
+			const batches: StreamBatch[] = [];
 			b.Subscribe( "Late", onB );
 			const gone = b.Subscribe( "Gone", () => {
 			} );
 			gone.Dispose(); // no subscribers left: not announced
-			LinkStreams( a, b, ( bytes ) => batches.push( bytes ) );
+			LinkStreams( a, b, ( batch ) => batches.push( batch ) );
 			b.Flush();
 			expect( batches ).toHaveLength( 1 );
 			a.Publish( "Late", "hi" );
@@ -481,19 +481,15 @@ describe(
 
 		it( "rejects a malformed batch", () => {
 			const a = new DataStream();
-			let receive: ( bytes: Uint8Array ) => void = () => {
+			let receive: ( batch: StreamBatch ) => void = () => {
 			};
 			a.Connect( { Send: () => {
 			}, OnReceive: ( r ) => {
 				receive = r;
 			} } );
-			expect( () => receive( Uint8Array.of( 0x91, 0x09 ) ) )
-				.toThrow( /DataStream/ );
-			// [[7, "T"]]: an entry kind that doesn't exist
-			expect(
-				() => receive( Uint8Array.of( 0x91, 0x92, 0x07, 0xa1, 0x54 ) ),
-			)
-				.toThrow( /kind 7/ );
+			// one entry of kind 7, which doesn't exist, on tag "T"
+			expect( () => receive( Batch( 1, 7, ["T"] ) ) )
+				.toThrow( /DataStream: malformed batch .*kind 7/ );
 		} );
 
 		it(
@@ -522,16 +518,25 @@ describe(
 				stream.Subscribe( "T", () => {
 				} );
 				stream.Flush();
-				expect( posted[0]!.data ).toBeInstanceOf( Uint8Array );
-				expect( posted[0]!.transfer )
-					.toEqual( [( posted[0]!.data as Uint8Array ).buffer] );
+				const batch = ( posted[0]!.data as {
+					StreamBatch: StreamBatch;
+				} )
+					.StreamBatch;
+
+				expect( batch.Numbers ).toBeInstanceOf( Float64Array );
+				expect( posted[0]!.transfer ).toEqual( [
+					batch.Numbers.buffer, batch.Chars.buffer,
+					batch.Bytes.buffer,
+				] );
 
 				const got = vi.fn();
 				stream.Subscribe( "FromWorker", got );
 				const other = new DataStream();
 				other.Connect(
 					{
-						Send: ( bytes ) => onmessage!( { data: bytes } ),
+						Send: ( sent ) => onmessage!(
+							{ data: { StreamBatch: sent } },
+						),
 						OnReceive: () => {
 						},
 					},
@@ -539,23 +544,31 @@ describe(
 				// the other side "subscribed" nothing, so it sends a message
 				// batch by hand: announce + message
 				other.Publish( "FromWorker", 1 ); // not announced: dropped
-				onmessage!( { data: "not bytes" } ); // ignored
+				onmessage!( { data: "not a batch" } ); // ignored
+				onmessage!( { data: null } ); // ignored
 				expect( got ).not.toHaveBeenCalled();
-				// [[2, "FromWorker", 7]]: a message from the worker
-				onmessage!(
-					{
-						data: Uint8Array.of(
-							0x91,
-							0x93,
-							0x02,
-							0xaa,
-							...new TextEncoder().encode( "FromWorker" ),
-							0x07,
-						),
-					},
-				);
+				// a message from the worker: kind 2 on "FromWorker", the number
+				// 7
+				onmessage!( {
+					data: { StreamBatch: Batch( 1, 2, ["FromWorker"], 1, 7 ) },
+				} );
 				expect( got ).toHaveBeenCalledWith( 7 );
 			},
 		);
 	},
 );
+
+/** A batch written by hand: its numbers in order, strings where they come. */
+function Batch( ...items: ( number | string[] )[] ): StreamBatch {
+	const writer = new SlotWriter( LocalAreas() );
+
+	for ( const item of items ) {
+		if ( typeof item === "number" ) {
+			writer.Number( item );
+		}
+		else {
+			item.forEach( ( text ) => writer.String( text ) );
+		}
+	}
+	return writer.ToBatch();
+}

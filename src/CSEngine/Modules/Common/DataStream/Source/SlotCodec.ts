@@ -6,20 +6,30 @@
 // bool, counts and lengths), the UTF-16 units of strings (Uint16Array) and raw
 // bytes (Uint8Array). The fields go in the order the contract declares them, no
 // type tags, no names: the generated code on each side knows the layout
-// (CSharp/Bridge/SlotCodec.cs reads and writes the same areas as Span<double>,
-// Span<char>, Span<byte>). Nothing is encoded or parsed - values are written
-// and read by index.
+// (DotNet/SlotCodec.cs reads and writes the same areas as double[], char[],
+// byte[]). Nothing is encoded or parsed - values are written and read by index.
+// DataStream batches and the C# scripts' phases lie in such areas too.
 //   int, float, double: a number; bool: a number (1 or 0);
 //   string: its length (a number) and its units; bytes: length and the bytes;
 //   vec3, quat: 3 and 4 numbers (the generated code makes the Vec3 and Quat);
 //   an array: its count (a number) and its items;
 //   a nullable value: a number (1 there, 0 null) before it.
 
-/** Where a writer puts its values: the three areas, which may grow. */
-export interface SlotAreas {
+/** The three areas, as a reader sees them. */
+export interface SlotView {
 	Numbers: Float64Array;
 	Chars: Uint16Array;
 	Bytes: Uint8Array;
+}
+
+/**
+ * A batch on its own (a DataStream batch): areas of exactly what was written,
+ * in buffers of their own - a worker link transfers them, nothing is copied.
+ */
+export type StreamBatch = SlotView;
+
+/** Where a writer puts its values: the three areas, which may grow. */
+export interface SlotAreas extends SlotView {
 	/**
 	 * Room for at least `count` items in an area (what was written stays);
 	 * the areas are asked again after.
@@ -124,6 +134,50 @@ export class SlotWriter {
 		this.Number( present ? 1 : 0 );
 		return present;
 	}
+
+	/**
+	 * A batch embedded: its three lengths, then its areas, each at its own
+	 * cursor (read back with {@link SlotReader.Batch}).
+	 */
+	public Append( batch: StreamBatch ): void {
+		this.Number( batch.Numbers.length );
+		this.Number( batch.Chars.length );
+		this.Number( batch.Bytes.length );
+		this.Raw( batch.Numbers, batch.Chars, batch.Bytes );
+	}
+
+	/** What was written, as a batch of its own (copied out). */
+	public ToBatch(): StreamBatch {
+		return {
+			Numbers: this.Areas.Numbers.slice( 0, this.NumberCount ),
+			Chars: this.Areas.Chars.slice( 0, this.CharCount ),
+			Bytes: this.Areas.Bytes.slice( 0, this.ByteCount ),
+		};
+	}
+
+	private Raw(
+		numbers: Float64Array,
+		chars: Uint16Array,
+		bytes: Uint8Array,
+	): void {
+		const areas = this.Areas;
+
+		if ( this.NumberCount + numbers.length > areas.Numbers.length ) {
+			areas.Grow( "Numbers", this.NumberCount + numbers.length );
+		}
+		if ( this.CharCount + chars.length > areas.Chars.length ) {
+			areas.Grow( "Chars", this.CharCount + chars.length );
+		}
+		if ( this.ByteCount + bytes.length > areas.Bytes.length ) {
+			areas.Grow( "Bytes", this.ByteCount + bytes.length );
+		}
+		areas.Numbers.set( numbers, this.NumberCount );
+		areas.Chars.set( chars, this.CharCount );
+		areas.Bytes.set( bytes, this.ByteCount );
+		this.NumberCount += numbers.length;
+		this.CharCount += chars.length;
+		this.ByteCount += bytes.length;
+	}
 }
 
 /** Units read at once (an argument list has a limit). */
@@ -137,10 +191,10 @@ export class SlotReader {
 
 	private _byte = 0;
 
-	public constructor( private _areas: SlotAreas ) {
+	public constructor( private _areas: SlotView ) {
 	}
 
-	public Reset( areas: SlotAreas = this._areas ): this {
+	public Reset( areas: SlotView = this._areas ): this {
 		this._areas = areas;
 		this._number = this._char = this._byte = 0;
 		return this;
@@ -202,6 +256,27 @@ export class SlotReader {
 		return bytes;
 	}
 
+	/** A batch {@link SlotWriter.Append} embedded, copied out. */
+	public Batch(): StreamBatch {
+		const numbers = this.Number();
+		const chars = this.Number();
+		const bytes = this.Number();
+		const areas = this._areas;
+		const batch = {
+			Numbers: areas.Numbers.slice(
+				this._number,
+				this._number + numbers,
+			),
+			Chars: areas.Chars.slice( this._char, this._char + chars ),
+			Bytes: areas.Bytes.slice( this._byte, this._byte + bytes ),
+		};
+
+		this._number += numbers;
+		this._char += chars;
+		this._byte += bytes;
+		return batch;
+	}
+
 	/** An array of `read` items (its count first). */
 	public Array<T>( read: () => T ): T[] {
 		const items: T[] = new Array<T>( this.Number() );
@@ -210,5 +285,75 @@ export class SlotReader {
 			items[i] = read();
 		}
 		return items;
+	}
+}
+
+// a value's kind (MessageMapper.WriteValue in C#)
+const enum ValueKind {
+	Null = 0,
+	Number = 1,
+	Boolean = 2,
+	Text = 3,
+	Bytes = 4,
+	Array = 5,
+	Map = 6,
+}
+
+/**
+ * Writes a value without a schema (a DataStream message, a component's fields
+ * from a scene manifest): its kind, then the value - plain data (numbers,
+ * booleans, strings, bytes, arrays, objects).
+ */
+export function WriteValue( writer: SlotWriter, value: unknown ): void {
+	if ( value === null || value === undefined ) {
+		writer.Number( ValueKind.Null );
+	}
+	else if ( typeof value === "boolean" ) {
+		writer.Number( ValueKind.Boolean );
+		writer.Bool( value );
+	}
+	else if ( typeof value === "string" ) {
+		writer.Number( ValueKind.Text );
+		writer.String( value );
+	}
+	else if ( value instanceof Uint8Array ) {
+		writer.Number( ValueKind.Bytes );
+		writer.Blob( value );
+	}
+	else if ( Array.isArray( value ) ) {
+		writer.Number( ValueKind.Array );
+		writer.Number( value.length );
+		for ( const item of value ) {
+			WriteValue( writer, item );
+		}
+	}
+	else if ( typeof value === "object" ) {
+		const entries = Object.entries( value );
+
+		writer.Number( ValueKind.Map );
+		writer.Number( entries.length );
+		for ( const [key, item] of entries ) {
+			writer.String( key );
+			WriteValue( writer, item );
+		}
+	}
+	else {
+		writer.Number( ValueKind.Number );
+		writer.Number( Number( value ) );
+	}
+}
+
+/** A value as WriteValue wrote it. */
+export function ReadValue( r: SlotReader ): unknown {
+	switch ( r.Number() ) {
+		case ValueKind.Number: return r.Number();
+		case ValueKind.Boolean: return r.Bool();
+		case ValueKind.Text: return r.String();
+		case ValueKind.Bytes: return r.Blob();
+		case ValueKind.Array: return r.Array( () => ReadValue( r ) );
+		case ValueKind.Map: return Object.fromEntries(
+			r.Array( () => [ r.String(), ReadValue( r ) ] ),
+		);
+		default: return null;
 	}
 }

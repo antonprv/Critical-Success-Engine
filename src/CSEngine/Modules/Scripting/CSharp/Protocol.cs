@@ -3,10 +3,7 @@
 
 using CSEngine.Bridge;
 using CSEngine.Messaging;
-using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Numerics;
 
 namespace CSEngine
@@ -17,17 +14,17 @@ namespace CSEngine
 	// together.
 	//
 	// Commands: their count, then each its kind and fields:
-	//   0 Create      component, entity, entityName, className, fields (SlotValues)
+	//   0 Create      component, entity, entityName, className, fields (MessageMapper.WriteValue)
 	//   1 Lifecycle   component, Lifecycle                                 Awake / Start
 	//   2 Hook        Hook, dt                                             run a hook on every enabled component
 	//   3 Event       component, OverlapEvent, otherEntity, otherName      collision / trigger
 	//   4 Enabled     component, enabled                                   OnEnable / OnDisable
 	//   5 Destroy     component                                            OnDestroy
 	//   6 Transforms  count, (entity, px, py, pz, qx, qy, qz, qw)*
-	//   7 Stream      a DataStream batch from TypeScript (bytes)
+	//   7 Stream      a DataStream batch from TypeScript, embedded (SlotWriter.Append: three lengths, then its areas)
 	//   8 Input       down (count, strings), justPressed (count, strings), values (count, action and value), moveX, moveY
 	//   9 Time        elapsed, frameCount, physicsStepCount
-	// Results, each a count and its items: transforms (8 numbers), stream batches (bytes), toasts, hud (key, text),
+	// Results, each a count and its items: transforms (8 numbers), stream batches (embedded), toasts, hud (key, text),
 	// logs (level, text), destroyed entities, errors (component, message).
 
 	internal enum Command
@@ -72,96 +69,6 @@ namespace CSEngine
 		public const int Stride = 8;
 	}
 
-	/// <summary>
-	/// Values without a schema (a component's fields from a scene manifest) in a slot: a kind number, then the value - a
-	/// number, a boolean, a string, bytes, an array (count, items) or a map (count, key and value). The values a
-	/// <c>MessageMapper</c> takes: double, bool, string, byte[], List, Dictionary.
-	/// </summary>
-	public static class SlotValues
-	{
-		private const int Null = 0, Number = 1, Boolean = 2, Text = 3, Bytes = 4, Array = 5, Map = 6;
-
-		public static void Write( SlotWriter writer, object? value )
-		{
-			switch ( value )
-			{
-			case null:
-				writer.Number( Null );
-				break;
-			case bool flag:
-				writer.Number( Boolean );
-				writer.Bool( flag );
-				break;
-			case string text:
-				writer.Number( Text );
-				writer.String( text );
-				break;
-			case byte[] bytes:
-				writer.Number( Bytes );
-				writer.Blob( bytes );
-				break;
-			case IDictionary map:
-				writer.Number( Map );
-				writer.Number( map.Count );
-				foreach ( DictionaryEntry entry in map )
-				{
-					writer.String( (string)entry.Key );
-					Write( writer, entry.Value );
-				}
-				break;
-			case IEnumerable items:
-				List<object?> list = new();
-				foreach ( object? item in items )
-				{
-					list.Add( item );
-				}
-				writer.Number( Array );
-				writer.Number( list.Count );
-				foreach ( object? item in list )
-				{
-					Write( writer, item );
-				}
-				break;
-			default:
-				writer.Number( Number );
-				writer.Number( Convert.ToDouble( value, CultureInfo.InvariantCulture ) );
-				break;
-			}
-		}
-
-		public static object? Read( ref SlotReader reader )
-		{
-			switch ( reader.Int() )
-			{
-			case Number:
-				return reader.Number();
-			case Boolean:
-				return reader.Bool();
-			case Text:
-				return reader.String();
-			case Bytes:
-				return reader.Blob();
-			case Array:
-				List<object?> items = new();
-				for ( int count = reader.Int(); count > 0; count-- )
-				{
-					items.Add( Read( ref reader ) );
-				}
-				return items;
-			case Map:
-				Dictionary<string, object?> map = new();
-				for ( int count = reader.Int(); count > 0; count-- )
-				{
-					string key = reader.String();
-					map[ key ] = Read( ref reader );
-				}
-				return map;
-			default:
-				return null;
-			}
-		}
-	}
-
 	/// <summary>Writes a command batch (what the TypeScript runtime sends; tests and tools use it too).</summary>
 	public sealed class CommandWriter
 	{
@@ -180,7 +87,7 @@ namespace CSEngine
 			_writer.Number( entity );
 			_writer.String( entityName );
 			_writer.String( className );
-			SlotValues.Write( _writer, fields );
+			MessageMapper.WriteValue( _writer, fields );
 			return this;
 		}
 
@@ -238,10 +145,11 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Stream( byte[] batch )
+		/// <summary>A DataStream batch on its own (SlotWriter.ToBatch), embedded.</summary>
+		public CommandWriter Stream( SlotAreas batch )
 		{
 			Begin( Command.Stream );
-			_writer.Blob( batch );
+			_writer.Append( batch );
 			return this;
 		}
 
@@ -297,7 +205,14 @@ namespace CSEngine
 	public sealed class ScriptResults
 	{
 		public List<(int Entity, Vector3 Position, Quaternion Rotation)> Transforms { get; } = new();
-		public List<byte[]> StreamBatches { get; } = new();
+
+		/// <summary>The DataStream batches read back (<see cref="Read"/>); the host's go through <see cref="AddStream"/>.</summary>
+		public List<SlotAreas> StreamBatches { get; } = new();
+
+		// the host's batches, embedded one after another as they came (no copy kept per batch)
+		private readonly SlotWriter _stream = new( new SlotAreas() );
+		private int _streamCount;
+
 		public List<string> Toasts { get; } = new();
 		public Dictionary<string, string> Hud { get; } = new();
 		public List<(LogLevel Level, string Text)> Logs { get; } = new();
@@ -305,13 +220,21 @@ namespace CSEngine
 		public List<(int Component, string Message)> Errors { get; } = new();
 
 		/// <summary>Nothing to send (a fast hook run needs no results then).</summary>
-		public bool IsEmpty => Transforms.Count == 0 && StreamBatches.Count == 0 && Toasts.Count == 0 && Hud.Count == 0
+		public bool IsEmpty => Transforms.Count == 0 && _streamCount == 0 && Toasts.Count == 0 && Hud.Count == 0
 			&& Logs.Count == 0 && DestroyedEntities.Count == 0 && Errors.Count == 0;
+
+		/// <summary>A DataStream batch for TypeScript (copied in at once: the stream writes its writer again).</summary>
+		internal void AddStream( SlotWriter batch )
+		{
+			_stream.Append( batch );
+			_streamCount++;
+		}
 
 		internal void Clear()
 		{
 			Transforms.Clear();
-			StreamBatches.Clear();
+			_stream.Reset();
+			_streamCount = 0;
 			Toasts.Clear();
 			Hud.Clear();
 			Logs.Clear();
@@ -329,11 +252,8 @@ namespace CSEngine
 				writer.Vector3( position );
 				writer.Quaternion( rotation );
 			}
-			writer.Number( StreamBatches.Count );
-			foreach ( byte[] batch in StreamBatches )
-			{
-				writer.Blob( batch );
-			}
+			writer.Number( _streamCount );
+			writer.Concat( _stream );
 			writer.Number( Toasts.Count );
 			foreach ( string toast in Toasts )
 			{
@@ -374,7 +294,7 @@ namespace CSEngine
 			}
 			for ( int count = reader.Int(); count > 0; count-- )
 			{
-				results.StreamBatches.Add( reader.Blob() );
+				results.StreamBatches.Add( reader.BatchCopy() );
 			}
 			for ( int count = reader.Int(); count > 0; count-- )
 			{

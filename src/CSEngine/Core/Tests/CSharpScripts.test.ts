@@ -6,11 +6,13 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ResolvedConfig, ViteDevServer } from "vite";
-import { Encode, MessagePackReader } from "@cse/datastream";
+import {
+	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
+	type SlotAreas, type StreamBatch,
+} from "@cse/datastream";
 import {
 	Command, Hook, Lifecycle, LogLevel, OverlapEvent, ReadCommands,
-	TransformStride, WriteResults, type ScriptBackend, type SlotAreas,
-	type SlotWriter,
+	TransformStride, WriteResults, type ScriptBackend,
 } from "@cse/scripting";
 import { CreateRegistry, Harness } from "./Harness";
 import {
@@ -77,6 +79,33 @@ class FakeHost implements ScriptBackend {
 	public Kinds( batch = this.Batches.length - 1 ): number[] {
 		return this.Batches[batch]!.map( ( command ) => command[0] as number );
 	}
+}
+
+/** A DataStream batch of [kind, tag, value?] entries. */
+function Entries( ...entries: [number, string, unknown?][] ): StreamBatch {
+	const w = new SlotWriter( LocalAreas() );
+
+	w.Number( entries.length );
+	for ( const [kind, tag, value] of entries ) {
+		w.Number( kind );
+		w.String( tag );
+		if ( kind === 2 ) {
+			WriteValue( w, value );
+		}
+	}
+	return w.ToBatch();
+}
+
+/** A DataStream batch's entries, as [kind, tag, value?]. */
+function ReadEntries( batch: StreamBatch ): unknown[][] {
+	const r = new SlotReader( batch );
+
+	return r.Array( () => {
+		const kind = r.Number();
+		const tag = r.String();
+
+		return kind === 2 ? [ kind, tag, ReadValue( r ) ] : [ kind, tag ];
+	} );
 }
 
 class Probe extends Component {
@@ -248,9 +277,6 @@ describe( "C# components in the game logic runtime", () => {
 				),
 			).toBe( true );
 			expect( harness.runtime.Context.Scripts!.Count ).toBe( 0 );
-			// gone from the world: its transform is no longer sent
-			const batch = new MessagePackReader( new Uint8Array() );
-			expect( batch.Done ).toBe( true );
 		},
 	);
 
@@ -292,10 +318,9 @@ describe( "C# components in the game logic runtime", () => {
 			const stream = harness.runtime.Context.Stream;
 			const got: unknown[] = [];
 			stream.Subscribe( "Pong", ( value ) => got.push( value ) );
-			// C# subscribes to Ping and sends a Pong: [[0, "Ping"], [2, "Pong",
-			// { N: 2 }]]
+			// C# subscribes to Ping and sends a Pong
 			host.Next = {
-				Stream: [Encode( [[0, "Ping"], [2, "Pong", { N: 2 }]] )],
+				Stream: [ Entries( [ 0, "Ping" ], [ 2, "Pong", { N: 2 } ] ) ],
 			};
 			Frame( harness );
 			expect( got ).toEqual( [{ N: 2 }] );
@@ -303,9 +328,7 @@ describe( "C# components in the game logic runtime", () => {
 			Frame( harness, 2 );
 			const sent = host.Batches.flat()
 				.filter( ( c ) => c[0] === Command.Stream )
-				.map(
-					( c ) => new MessagePackReader( c[1] as Uint8Array ).Read(),
-				);
+				.map( ( c ) => ReadEntries( c[1] as StreamBatch ) );
 			expect( sent ).toContainEqual( [[2, "Ping", { N: 1 }]] );
 		},
 	);

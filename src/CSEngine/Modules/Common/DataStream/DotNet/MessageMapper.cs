@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using CSEngine.Bridge;
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -13,7 +14,8 @@ using System.Reflection;
 namespace CSEngine.Messaging
 {
 	/// <summary>
-	/// C# types to and from MessagePack's plain data, so a message is just a class, struct or record on this side and a
+	/// C# types to and from plain data - a DataStream message in typed areas (<see cref="WriteValue(SlotWriter, object?)"/>,
+	/// <see cref="ReadValue"/>), a file in MessagePack - so a message is just a class, struct or record on this side and a
 	/// plain object on the TypeScript side: nobody writes marshalling code.
 	/// <para>
 	/// A type is written as a map of its public fields and readable properties; read back by matching map keys to
@@ -116,6 +118,107 @@ namespace CSEngine.Messaging
 					WriteValue( writer, member.Get( value ) );
 				}
 				return;
+			}
+		}
+
+		// a value's kind in typed areas (Source/SlotCodec.ts, WriteValue)
+		private const int NullKind = 0, NumberKind = 1, BooleanKind = 2, TextKind = 3, BytesKind = 4, ArrayKind = 5, MapKind = 6;
+
+		/// <summary>
+		/// Writes any value into typed areas: its kind, then the value - numbers as doubles, other types as maps of their
+		/// members (what TypeScript's ReadValue reads).
+		/// </summary>
+		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = Justification )]
+		public static void WriteValue( SlotWriter writer, object? value )
+		{
+			switch ( value )
+			{
+			case null:
+				writer.Number( NullKind );
+				return;
+			case bool flag:
+				writer.Number( BooleanKind );
+				writer.Bool( flag );
+				return;
+			case string text:
+				writer.Number( TextKind );
+				writer.String( text );
+				return;
+			case char character:
+				writer.Number( TextKind );
+				writer.String( character.ToString() );
+				return;
+			case byte[] bytes:
+				writer.Number( BytesKind );
+				writer.Blob( bytes );
+				return;
+			case int or long or float or double or uint or ulong or short or ushort or byte or sbyte or decimal or Enum:
+				writer.Number( NumberKind );
+				writer.Number( System.Convert.ToDouble( value, CultureInfo.InvariantCulture ) );
+				return;
+			case IDictionary dictionary:
+				writer.Number( MapKind );
+				writer.Number( dictionary.Count );
+				foreach ( DictionaryEntry entry in dictionary )
+				{
+					writer.String( entry.Key as string ?? throw new NotSupportedException( "Message maps have string keys" ) );
+					WriteValue( writer, entry.Value );
+				}
+				return;
+			case IEnumerable items:
+				List<object?> list = items.Cast<object?>().ToList();
+				writer.Number( ArrayKind );
+				writer.Number( list.Count );
+				foreach ( object? item in list )
+				{
+					WriteValue( writer, item );
+				}
+				return;
+			default:
+				TypeShape shape = ShapeOf( value.GetType() );
+				writer.Number( MapKind );
+				writer.Number( shape.Members.Length );
+				foreach ( MemberShape member in shape.Members )
+				{
+					writer.String( member.Name );
+					WriteValue( writer, member.Get( value ) );
+				}
+				return;
+			}
+		}
+
+		/// <summary>A value <see cref="WriteValue(SlotWriter, object?)"/> wrote, as plain data (double, bool, string, byte[], List, Dictionary).</summary>
+		public static object? ReadValue( ref SlotReader reader )
+		{
+			switch ( reader.Int() )
+			{
+			case NumberKind:
+				return reader.Number();
+			case BooleanKind:
+				return reader.Bool();
+			case TextKind:
+				return reader.String();
+			case BytesKind:
+				return reader.Blob();
+			case ArrayKind:
+				List<object?> items = new();
+				for ( int count = reader.Int(); count > 0; count-- )
+				{
+					items.Add( ReadValue( ref reader ) );
+				}
+				return items;
+			case MapKind:
+				Dictionary<string, object?> map = new();
+				for ( int count = reader.Int(); count > 0; count-- )
+				{
+					string key = reader.String();
+					map[ key ] = ReadValue( ref reader );
+				}
+				return map;
+			case NullKind:
+				return null;
+			default:
+				throw new FormatException( "Unknown value kind" );
 			}
 		}
 

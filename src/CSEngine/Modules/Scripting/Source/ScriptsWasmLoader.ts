@@ -4,7 +4,7 @@
 import type { FastTransport, SharedAreas, SlotTransport } from "./Bridge.ts";
 import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
 import type { FastHooks, ScriptBackend } from "./ScriptRuntime.ts";
-import type { SlotAreas, SlotWriter } from "./SlotCodec.ts";
+import type { SlotAreas, SlotWriter } from "@cse/datastream";
 
 /**
  * Where the engine serves a game's C# scripts
