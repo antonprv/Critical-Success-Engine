@@ -1,0 +1,578 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Physics.Wasm
+{
+	/// <summary>
+	/// PhysicsBridge as a Node-API module: the native library exports napi_register_module_v1, and the host (Node,
+	/// Electron's utility process) calls it when process.dlopen loads the file. Each function takes its arguments from
+	/// JavaScript and calls the bridge method of the same name - the surface of PhysicsBridgeContract.ts, with two
+	/// differences the TypeScript loader (PhysicsNativeLoader.ts) smooths over: what the browser build gives as a view of
+	/// its memory comes as a typed array of its own, and the SDF chunk is written with ChunkWrite instead of a view.
+	/// The napi_* functions are looked up in the host process at load time: no C++ compiler, no import library.
+	/// An exception never leaves a function (it would end the process): it becomes a JavaScript Error.
+	/// </summary>
+	public static unsafe class NapiModule
+	{
+		private const int Float64Array = 8, Int32Array = 5;
+
+		private static delegate* unmanaged< nint, byte*, nuint, delegate* unmanaged< nint, nint, nint >, nint, nint*, int > _createFunction;
+		private static delegate* unmanaged< nint, nint, byte*, nint, int > _setNamedProperty;
+		private static delegate* unmanaged< nint, nint, nuint*, nint*, nint*, nint*, int > _getCbInfo;
+		private static delegate* unmanaged< nint, nint, double*, int > _getValueDouble;
+		private static delegate* unmanaged< nint, nint, byte*, int > _getValueBool;
+		private static delegate* unmanaged< nint, double, nint*, int > _createDouble;
+		private static delegate* unmanaged< nint, byte, nint*, int > _getBoolean;
+		private static delegate* unmanaged< nint, nint*, int > _getUndefined;
+		private static delegate* unmanaged< nint, nint, byte*, int > _isTypedArray;
+		private static delegate* unmanaged< nint, nint, int*, nuint*, void**, nint*, nuint*, int > _getTypedArrayInfo;
+		private static delegate* unmanaged< nint, nint, uint*, int > _getArrayLength;
+		private static delegate* unmanaged< nint, nint, uint, nint*, int > _getElement;
+		private static delegate* unmanaged< nint, nuint, void**, nint*, int > _createArrayBuffer;
+		private static delegate* unmanaged< nint, int, nuint, nint, nuint, nint*, int > _createTypedArray;
+		private static delegate* unmanaged< nint, byte*, byte*, int > _throwError;
+
+		[UnmanagedCallersOnly( EntryPoint = "napi_register_module_v1" )]
+		public static nint Register( nint env, nint exports )
+		{
+			_createFunction = (delegate* unmanaged< nint, byte*, nuint, delegate* unmanaged< nint, nint, nint >, nint, nint*, int >)Host( "napi_create_function" );
+			_setNamedProperty = (delegate* unmanaged< nint, nint, byte*, nint, int >)Host( "napi_set_named_property" );
+			_getCbInfo = (delegate* unmanaged< nint, nint, nuint*, nint*, nint*, nint*, int >)Host( "napi_get_cb_info" );
+			_getValueDouble = (delegate* unmanaged< nint, nint, double*, int >)Host( "napi_get_value_double" );
+			_getValueBool = (delegate* unmanaged< nint, nint, byte*, int >)Host( "napi_get_value_bool" );
+			_createDouble = (delegate* unmanaged< nint, double, nint*, int >)Host( "napi_create_double" );
+			_getBoolean = (delegate* unmanaged< nint, byte, nint*, int >)Host( "napi_get_boolean" );
+			_getUndefined = (delegate* unmanaged< nint, nint*, int >)Host( "napi_get_undefined" );
+			_isTypedArray = (delegate* unmanaged< nint, nint, byte*, int >)Host( "napi_is_typedarray" );
+			_getTypedArrayInfo = (delegate* unmanaged< nint, nint, int*, nuint*, void**, nint*, nuint*, int >)Host( "napi_get_typedarray_info" );
+			_getArrayLength = (delegate* unmanaged< nint, nint, uint*, int >)Host( "napi_get_array_length" );
+			_getElement = (delegate* unmanaged< nint, nint, uint, nint*, int >)Host( "napi_get_element" );
+			_createArrayBuffer = (delegate* unmanaged< nint, nuint, void**, nint*, int >)Host( "napi_create_arraybuffer" );
+			_createTypedArray = (delegate* unmanaged< nint, int, nuint, nint, nuint, nint*, int >)Host( "napi_create_typedarray" );
+			_throwError = (delegate* unmanaged< nint, byte*, byte*, int >)Host( "napi_throw_error" );
+
+			Export( env, exports, "CreateWorld", &CreateWorld );
+			Export( env, exports, "DestroyWorld", &DestroyWorld );
+			Export( env, exports, "AddBoxShape", &AddBoxShape );
+			Export( env, exports, "AddSphereShape", &AddSphereShape );
+			Export( env, exports, "AddCapsuleShape", &AddCapsuleShape );
+			Export( env, exports, "AddCylinderShape", &AddCylinderShape );
+			Export( env, exports, "AddConvexHullShape", &AddConvexHullShape );
+			Export( env, exports, "AddTriangleMeshShape", &AddTriangleMeshShape );
+			Export( env, exports, "ChunkWrite", &ChunkWrite );
+			Export( env, exports, "AddIndexedMeshShape", &AddIndexedMeshShape );
+			Export( env, exports, "RemoveShape", &RemoveShape );
+			Export( env, exports, "AddDynamicBody", &AddDynamicBody );
+			Export( env, exports, "AddKinematicBody", &AddKinematicBody );
+			Export( env, exports, "AddStaticBody", &AddStaticBody );
+			Export( env, exports, "RemoveBody", &RemoveBody );
+			Export( env, exports, "SurfaceChanged", &SurfaceChanged );
+			Export( env, exports, "SetStaticShape", &SetStaticShape );
+			Export( env, exports, "RemoveStatic", &RemoveStatic );
+			Export( env, exports, "BodyExists", &BodyExists );
+			Export( env, exports, "GetBodyPose", &GetBodyPose );
+			Export( env, exports, "SetBodyPose", &SetBodyPose );
+			Export( env, exports, "SetKinematicTarget", &SetKinematicTarget );
+			Export( env, exports, "SetContinuousCollision", &SetContinuousCollision );
+			Export( env, exports, "GetContinuousFastBodies", &GetContinuousFastBodies );
+			Export( env, exports, "GetStepPhases", &GetStepPhases );
+			Export( env, exports, "SetAwakeState", &SetAwakeState );
+			Export( env, exports, "GetAwakeState", &GetAwakeState );
+			Export( env, exports, "GetLinearVelocity", &GetLinearVelocity );
+			Export( env, exports, "SetLinearVelocity", &SetLinearVelocity );
+			Export( env, exports, "GetAngularVelocity", &GetAngularVelocity );
+			Export( env, exports, "SetAngularVelocity", &SetAngularVelocity );
+			Export( env, exports, "ApplyImpulse", &ApplyImpulse );
+			Export( env, exports, "MoveCharacter", &MoveCharacter );
+			Export( env, exports, "SetCharacterController", &SetCharacterController );
+			Export( env, exports, "RemoveCharacterController", &RemoveCharacterController );
+			Export( env, exports, "SetCharacterIntent", &SetCharacterIntent );
+			Export( env, exports, "GetCharacterStates", &GetCharacterStates );
+			Export( env, exports, "SweepProjectile", &SweepProjectile );
+			Export( env, exports, "SweepSphereCast", &SweepSphereCast );
+			Export( env, exports, "Step", &Step );
+			Export( env, exports, "GetLastOverlapEvents", &GetLastOverlapEvents );
+			return exports;
+		}
+
+		#region The bridge's methods
+
+		[UnmanagedCallersOnly]
+		private static nint CreateWorld( nint env, nint info ) => Run( env, info, &CreateWorld );
+
+		private static nint CreateWorld( ref Args a )
+		{
+			PhysicsBridge.CreateWorld( a.D( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), a.B( 5 ), a.D( 6 ), a.D( 7 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint DestroyWorld( nint env, nint info ) => Run( env, info, &DestroyWorld );
+
+		private static nint DestroyWorld( ref Args a )
+		{
+			PhysicsBridge.DestroyWorld();
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint AddBoxShape( nint env, nint info ) => Run( env, info, &AddBoxShape );
+
+		private static nint AddBoxShape( ref Args a ) => a.Number( PhysicsBridge.AddBoxShape( a.D( 0 ), a.D( 1 ), a.D( 2 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddSphereShape( nint env, nint info ) => Run( env, info, &AddSphereShape );
+
+		private static nint AddSphereShape( ref Args a ) => a.Number( PhysicsBridge.AddSphereShape( a.D( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddCapsuleShape( nint env, nint info ) => Run( env, info, &AddCapsuleShape );
+
+		private static nint AddCapsuleShape( ref Args a ) => a.Number( PhysicsBridge.AddCapsuleShape( a.D( 0 ), a.D( 1 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddCylinderShape( nint env, nint info ) => Run( env, info, &AddCylinderShape );
+
+		private static nint AddCylinderShape( ref Args a ) => a.Number( PhysicsBridge.AddCylinderShape( a.D( 0 ), a.D( 1 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddConvexHullShape( nint env, nint info ) => Run( env, info, &AddConvexHullShape );
+
+		private static nint AddConvexHullShape( ref Args a ) => a.Doubles( PhysicsBridge.AddConvexHullShape( a.DoubleArray( 0 ), a.D( 1 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddTriangleMeshShape( nint env, nint info ) => Run( env, info, &AddTriangleMeshShape );
+
+		private static nint AddTriangleMeshShape( ref Args a ) =>
+			a.Number( PhysicsBridge.AddTriangleMeshShape( a.DoubleArray( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint ChunkWrite( nint env, nint info ) => Run( env, info, &ChunkWrite );
+
+		/// <summary>ChunkWrite( bytes, source, offset ): the browser's ChunkBuffer( bytes ).set( source, offset ).</summary>
+		private static nint ChunkWrite( ref Args a )
+		{
+			ArraySegment<byte> chunk = PhysicsBridge.ChunkBuffer( a.I( 0 ) );
+			a.TypedBytes( 1 ).CopyTo( chunk.AsSpan( a.I( 2 ) ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint AddIndexedMeshShape( nint env, nint info ) => Run( env, info, &AddIndexedMeshShape );
+
+		private static nint AddIndexedMeshShape( ref Args a ) => a.Number( PhysicsBridge.AddIndexedMeshShape( a.I( 0 ), a.I( 1 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint RemoveShape( nint env, nint info ) => Run( env, info, &RemoveShape );
+
+		private static nint RemoveShape( ref Args a )
+		{
+			PhysicsBridge.RemoveShape( a.I( 0 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint AddDynamicBody( nint env, nint info ) => Run( env, info, &AddDynamicBody );
+
+		private static nint AddDynamicBody( ref Args a ) => a.Number( PhysicsBridge.AddDynamicBody(
+			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ), a.I( 12 ), a.B( 13 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddKinematicBody( nint env, nint info ) => Run( env, info, &AddKinematicBody );
+
+		private static nint AddKinematicBody( ref Args a ) => a.Number( PhysicsBridge.AddKinematicBody(
+			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddStaticBody( nint env, nint info ) => Run( env, info, &AddStaticBody );
+
+		private static nint AddStaticBody( ref Args a ) => a.Number( PhysicsBridge.AddStaticBody(
+			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint RemoveBody( nint env, nint info ) => Run( env, info, &RemoveBody );
+
+		private static nint RemoveBody( ref Args a )
+		{
+			PhysicsBridge.RemoveBody( a.I( 0 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint SurfaceChanged( nint env, nint info ) => Run( env, info, &SurfaceChanged );
+
+		private static nint SurfaceChanged( ref Args a )
+		{
+			PhysicsBridge.SurfaceChanged( a.I( 0 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint SetStaticShape( nint env, nint info ) => Run( env, info, &SetStaticShape );
+
+		private static nint SetStaticShape( ref Args a )
+		{
+			PhysicsBridge.SetStaticShape( a.I( 0 ), a.I( 1 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint RemoveStatic( nint env, nint info ) => Run( env, info, &RemoveStatic );
+
+		private static nint RemoveStatic( ref Args a )
+		{
+			PhysicsBridge.RemoveStatic( a.I( 0 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint BodyExists( nint env, nint info ) => Run( env, info, &BodyExists );
+
+		private static nint BodyExists( ref Args a ) => a.Boolean( PhysicsBridge.BodyExists( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint GetBodyPose( nint env, nint info ) => Run( env, info, &GetBodyPose );
+
+		private static nint GetBodyPose( ref Args a ) => a.Doubles( PhysicsBridge.GetBodyPose( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SetBodyPose( nint env, nint info ) => Run( env, info, &SetBodyPose );
+
+		private static nint SetBodyPose( ref Args a )
+		{
+			PhysicsBridge.SetBodyPose( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint SetKinematicTarget( nint env, nint info ) => Run( env, info, &SetKinematicTarget );
+
+		private static nint SetKinematicTarget( ref Args a )
+		{
+			PhysicsBridge.SetKinematicTarget( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint SetContinuousCollision( nint env, nint info ) => Run( env, info, &SetContinuousCollision );
+
+		private static nint SetContinuousCollision( ref Args a )
+		{
+			PhysicsBridge.SetContinuousCollision( a.B( 0 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint GetContinuousFastBodies( nint env, nint info ) => Run( env, info, &GetContinuousFastBodies );
+
+		private static nint GetContinuousFastBodies( ref Args a ) => a.Number( PhysicsBridge.GetContinuousFastBodies() );
+
+		[UnmanagedCallersOnly]
+		private static nint GetStepPhases( nint env, nint info ) => Run( env, info, &GetStepPhases );
+
+		private static nint GetStepPhases( ref Args a ) => a.Doubles( PhysicsBridge.GetStepPhases() );
+
+		[UnmanagedCallersOnly]
+		private static nint SetAwakeState( nint env, nint info ) => Run( env, info, &SetAwakeState );
+
+		private static nint SetAwakeState( ref Args a )
+		{
+			PhysicsBridge.SetAwakeState( a.I( 0 ), a.B( 1 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint GetAwakeState( nint env, nint info ) => Run( env, info, &GetAwakeState );
+
+		private static nint GetAwakeState( ref Args a ) => a.Boolean( PhysicsBridge.GetAwakeState( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint GetLinearVelocity( nint env, nint info ) => Run( env, info, &GetLinearVelocity );
+
+		private static nint GetLinearVelocity( ref Args a ) => a.Doubles( PhysicsBridge.GetLinearVelocity( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SetLinearVelocity( nint env, nint info ) => Run( env, info, &SetLinearVelocity );
+
+		private static nint SetLinearVelocity( ref Args a )
+		{
+			PhysicsBridge.SetLinearVelocity( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint GetAngularVelocity( nint env, nint info ) => Run( env, info, &GetAngularVelocity );
+
+		private static nint GetAngularVelocity( ref Args a ) => a.Doubles( PhysicsBridge.GetAngularVelocity( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SetAngularVelocity( nint env, nint info ) => Run( env, info, &SetAngularVelocity );
+
+		private static nint SetAngularVelocity( ref Args a )
+		{
+			PhysicsBridge.SetAngularVelocity( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint ApplyImpulse( nint env, nint info ) => Run( env, info, &ApplyImpulse );
+
+		private static nint ApplyImpulse( ref Args a )
+		{
+			PhysicsBridge.ApplyImpulse( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint MoveCharacter( nint env, nint info ) => Run( env, info, &MoveCharacter );
+
+		private static nint MoveCharacter( ref Args a ) => a.Doubles( PhysicsBridge.MoveCharacter(
+			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.D( 9 ), a.I( 10 ), a.I( 11 ), a.I( 12 ), a.D( 13 ), a.D( 14 ), a.D( 15 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SetCharacterController( nint env, nint info ) => Run( env, info, &SetCharacterController );
+
+		private static nint SetCharacterController( ref Args a )
+		{
+			PhysicsBridge.SetCharacterController(
+				a.I( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), a.I( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ),
+				a.D( 10 ), a.D( 11 ), a.D( 12 ), a.D( 13 ), a.D( 14 ), a.D( 15 ), a.D( 16 ), a.D( 17 ), a.D( 18 ), a.D( 19 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint RemoveCharacterController( nint env, nint info ) => Run( env, info, &RemoveCharacterController );
+
+		private static nint RemoveCharacterController( ref Args a )
+		{
+			PhysicsBridge.RemoveCharacterController( a.I( 0 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint SetCharacterIntent( nint env, nint info ) => Run( env, info, &SetCharacterIntent );
+
+		private static nint SetCharacterIntent( ref Args a )
+		{
+			PhysicsBridge.SetCharacterIntent( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.B( 4 ), a.B( 5 ), a.D( 6 ), a.B( 7 ), a.D( 8 ), a.D( 9 ), a.D( 10 ) );
+			return a.Undefined();
+		}
+
+		[UnmanagedCallersOnly]
+		private static nint GetCharacterStates( nint env, nint info ) => Run( env, info, &GetCharacterStates );
+
+		private static nint GetCharacterStates( ref Args a ) => a.Doubles( PhysicsBridge.GetCharacterStates() );
+
+		[UnmanagedCallersOnly]
+		private static nint SweepProjectile( nint env, nint info ) => Run( env, info, &SweepProjectile );
+
+		private static nint SweepProjectile( ref Args a ) => a.Doubles( PhysicsBridge.SweepProjectile(
+			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SweepSphereCast( nint env, nint info ) => Run( env, info, &SweepSphereCast );
+
+		private static nint SweepSphereCast( ref Args a ) => a.Doubles( PhysicsBridge.SweepSphereCast(
+			a.D( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint Step( nint env, nint info ) => Run( env, info, &Step );
+
+		private static nint Step( ref Args a ) => a.Doubles( PhysicsBridge.Step( a.D( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint GetLastOverlapEvents( nint env, nint info ) => Run( env, info, &GetLastOverlapEvents );
+
+		private static nint GetLastOverlapEvents( ref Args a ) => a.Ints( PhysicsBridge.GetLastOverlapEvents() );
+
+		#endregion
+
+		#region Marshalling
+
+		/// <summary>A call's arguments (at most <see cref="Max"/>) and what makes its JavaScript answer.</summary>
+		private ref struct Args
+		{
+			public const int Max = 24;
+
+			public nint Env;
+			public Span<nint> Values;
+			public int Count;
+
+			public readonly double D( int i ) => Value( i, out double value ) ? value : 0;
+
+			public readonly int I( int i ) => (int)D( i );
+
+			public readonly bool B( int i )
+			{
+				byte value = 0;
+				return i < Count && _getValueBool( Env, Values[ i ], &value ) == 0 && value != 0;
+			}
+
+			/// <summary>A number[] or a typed array of numbers as doubles.</summary>
+			public readonly double[] DoubleArray( int i )
+			{
+				nint value = Values[ i ];
+				byte typed = 0;
+				Check( _isTypedArray( Env, value, &typed ) );
+				if ( typed != 0 )
+				{
+					int type;
+					nuint length;
+					void* data;
+					Check( _getTypedArrayInfo( Env, value, &type, &length, &data, null, null ) );
+					return type == Float64Array
+						? new ReadOnlySpan<double>( data, (int)length ).ToArray()
+						: throw new ArgumentException( $"argument {i}: a Float64Array or a number[] is expected" );
+				}
+				uint count;
+				Check( _getArrayLength( Env, value, &count ) );
+				double[] result = new double[ count ];
+				for ( uint k = 0; k < count; k++ )
+				{
+					nint element;
+					double number;
+					Check( _getElement( Env, value, k, &element ) );
+					Check( _getValueDouble( Env, element, &number ) );
+					result[ k ] = number;
+				}
+				return result;
+			}
+
+			/// <summary>A typed array's bytes, in place.</summary>
+			public readonly ReadOnlySpan<byte> TypedBytes( int i )
+			{
+				int type;
+				nuint length;
+				void* data;
+				nint buffer;
+				nuint offset;
+				Check( _getTypedArrayInfo( Env, Values[ i ], &type, &length, &data, &buffer, &offset ) );
+				return type == 1 ? new ReadOnlySpan<byte>( data, (int)length ) : throw new ArgumentException( $"argument {i}: a Uint8Array is expected" );
+			}
+
+			public readonly nint Undefined()
+			{
+				nint result;
+				Check( _getUndefined( Env, &result ) );
+				return result;
+			}
+
+			public readonly nint Number( double value )
+			{
+				nint result;
+				Check( _createDouble( Env, value, &result ) );
+				return result;
+			}
+
+			public readonly nint Boolean( bool value )
+			{
+				nint result;
+				Check( _getBoolean( Env, value ? (byte)1 : (byte)0, &result ) );
+				return result;
+			}
+
+			/// <summary>A Float64Array of its own with the numbers.</summary>
+			public readonly nint Doubles( ReadOnlySpan<double> values )
+			{
+				nint buffer = Buffer( values.Length * sizeof( double ), out void* data );
+				values.CopyTo( new Span<double>( data, values.Length ) );
+				nint result;
+				Check( _createTypedArray( Env, Float64Array, (nuint)values.Length, buffer, 0, &result ) );
+				return result;
+			}
+
+			/// <summary>An Int32Array of its own with the numbers.</summary>
+			public readonly nint Ints( ReadOnlySpan<int> values )
+			{
+				nint buffer = Buffer( values.Length * sizeof( int ), out void* data );
+				values.CopyTo( new Span<int>( data, values.Length ) );
+				nint result;
+				Check( _createTypedArray( Env, Int32Array, (nuint)values.Length, buffer, 0, &result ) );
+				return result;
+			}
+
+			private readonly nint Buffer( int bytes, out void* data )
+			{
+				nint buffer;
+				void* start;
+				Check( _createArrayBuffer( Env, (nuint)bytes, &start, &buffer ) );
+				data = start;
+				return buffer;
+			}
+
+			private readonly bool Value( int i, out double value )
+			{
+				double read = 0;
+				bool ok = i < Count && _getValueDouble( Env, Values[ i ], &read ) == 0;
+				value = read;
+				return ok;
+			}
+		}
+
+		/// <summary>Runs a method with the call's arguments; an exception becomes a JavaScript Error.</summary>
+		private static nint Run( nint env, nint info, delegate*< ref Args, nint > method )
+		{
+			nint* values = stackalloc nint[ Args.Max ];
+			nuint count = Args.Max;
+			Args args = new() { Env = env };
+			try
+			{
+				Check( _getCbInfo( env, info, &count, values, null, null ) );
+				args.Values = new Span<nint>( values, Args.Max );
+				args.Count = (int)Math.Min( count, (nuint)Args.Max );
+				return method( ref args );
+			}
+			catch ( Exception error )
+			{
+				fixed ( byte* message = Encoding.UTF8.GetBytes( $"{error.GetType().Name}: {error.Message}\0" ) )
+				{
+					_throwError( env, null, message );
+				}
+				return 0;
+			}
+		}
+
+		private static void Check( int status )
+		{
+			if ( status != 0 )
+			{
+				throw new InvalidOperationException( $"Node-API call failed (status {status})" );
+			}
+		}
+
+		private static void Export( nint env, nint exports, string name, delegate* unmanaged< nint, nint, nint > function )
+		{
+			fixed ( byte* utf8 = Encoding.UTF8.GetBytes( name + "\0" ) )
+			{
+				nint value;
+				Check( _createFunction( env, utf8, (nuint)name.Length, function, 0, &value ) );
+				Check( _setNamedProperty( env, exports, utf8, value ) );
+			}
+		}
+
+		/// <summary>A napi_* function of the host process (the executable that loaded this library).</summary>
+		private static nint Host( string name )
+		{
+			nint function = OperatingSystem.IsWindows()
+				? GetProcAddress( GetModuleHandleW( 0 ), name )
+				: dlsym( 0, name );
+			return function != 0 ? function : throw new EntryPointNotFoundException( $"{name} is not in the host process" );
+		}
+
+		[DllImport( "kernel32" )]
+		private static extern nint GetModuleHandleW( nint name );
+
+		[DllImport( "kernel32", CharSet = CharSet.Ansi, BestFitMapping = false )]
+		private static extern nint GetProcAddress( nint module, string name );
+
+		// RTLD_DEFAULT (0): every library the process loaded, the executable first
+		[DllImport( "libc", CharSet = CharSet.Ansi, BestFitMapping = false )]
+		private static extern nint dlsym( nint handle, string name );
+
+		#endregion
+	}
+}

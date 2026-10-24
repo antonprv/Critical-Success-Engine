@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The physics for the desktop: the same PhysicsBridge as the browser's WebAssembly build, compiled with NativeAOT into
+		a native library that is itself a Node-API module (NapiModule.cs): Electron's utility process loads it with
+		process.dlopen. No C++ compiler, no npm packages - the napi_* functions come from the host process at run time.
+		Publish: dotnet publish -c Release -r win-x64 (or linux-x64), from a shell where MSVC's linker is found.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<OutputType>Library</OutputType>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>annotations</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<RootNamespace>Physics.Wasm</RootNamespace>
+		<!-- the same name as the browser build: Integration lets it see the body handles' values -->
+		<AssemblyName>PhysicsBridge</AssemblyName>
+		<PublishAot>true</PublishAot>
+		<NativeLib>Shared</NativeLib>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<IsAotCompatible>true</IsAotCompatible>
+		<BaseOutputPath>..\..\..\Binaries\PhysicsNative\</BaseOutputPath>
+		<!-- PhysicsBridge.cs is written for the browser (JSExport): here its methods are called directly -->
+		<NoWarn>$(NoWarn);CA1416</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\Bridge\PhysicsBridge.cs" Link="PhysicsBridge.cs" />
+		<Compile Include="..\Bridge\ModuleAttributes.cs" Link="ModuleAttributes.cs" />
+		<ProjectReference Include="..\Integration\Integration.csproj" />
+	</ItemGroup>
+
+</Project>

@@ -51,7 +51,8 @@ modules="$engine/Modules"
 if [ $quick -eq 0 ]; then
 	for project in Common/Math/FastMath.csproj Common/DI/DotNet/DI.csproj Common/DI/DotNet.Tests/DI.Tests.csproj \
 		Physics/CSPhysics.Utilities/CSPhysics.Utilities.csproj Physics/CSPhysics/CSPhysics.csproj \
-		Physics/Integration/Integration.csproj Physics/Bridge/Bridge.csproj Physics/Tests/Physics.Tests.csproj \
+		Physics/Integration/Integration.csproj Physics/Bridge/Bridge.csproj Physics/Native/Native.csproj \
+		Physics/Tests/Physics.Tests.csproj \
 		Common/DataStream/DotNet/DataStream.csproj Common/DataStream/DotNet.Tests/DataStream.Tests.csproj \
 		Scripting/CSharp/CSEngine.Scripting.csproj Scripting/CSharp.Tests/CSEngine.Scripting.Tests.csproj \
 		Scripting/Tests/TestGame/TestGame.csproj; do
