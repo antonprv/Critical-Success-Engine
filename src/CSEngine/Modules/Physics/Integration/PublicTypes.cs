@@ -180,7 +180,8 @@ namespace Physics
 			FloorProbeDistance = floorProbeDistance;
 		}
 
-		public static CharacterMoveOptions Default => new CharacterMoveOptions();
+		// not `new CharacterMoveOptions()`: for a struct that is all zeros, not the defaults above
+		public static CharacterMoveOptions Default => new CharacterMoveOptions( maxSlideIterations: 4 );
 	}
 
 	/// <summary>Result of a <see cref="PhysicsWorld.SweepSphereCast"/> call - a generic, body-less sweep query.</summary>

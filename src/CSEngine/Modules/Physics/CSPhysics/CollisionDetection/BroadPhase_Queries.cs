@@ -136,6 +136,19 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		/// <summary>
+		/// CSE: overlaps of a box with the static leaves only (the continuous pass of a body that is not a bullet stops at
+		/// statics alone - no need to walk the awake bodies around it).
+		/// </summary>
+		public void GetStaticOverlaps<TOverlapEnumerator>( Vector3 min, Vector3 max, BufferPool pool, ref TOverlapEnumerator overlapEnumerator ) where TOverlapEnumerator : IBreakableForEach<CollidableReference>
+		{
+			BoxQueryEnumerator<TOverlapEnumerator> enumerator;
+			enumerator.Enumerator = overlapEnumerator;
+			enumerator.Leaves = StaticLeaves;
+			StaticTree.GetOverlaps( min, max, pool, ref enumerator );
+			overlapEnumerator = enumerator.Enumerator;
+		}
+
+		/// <summary>
 		/// Finds any overlaps between a bounding box and leaf bounding boxes.
 		/// </summary>
 		/// <typeparam name="TOverlapEnumerator">Type of the enumerator to call for overlaps.</typeparam>

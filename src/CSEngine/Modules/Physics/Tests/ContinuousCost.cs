@@ -69,11 +69,11 @@ namespace Physics.Tests
 		}
 
 		/// <summary>Average step in milliseconds and the bodies that got out of the box by the end.</summary>
-		private static (double Milliseconds, int Lost) Run( bool bepuContinuous )
+		private static (double Milliseconds, int Lost) Run( bool bepuContinuous, bool ours = true )
 		{
 			BufferPool pool = new BufferPool();
 			Simulation simulation = Simulation.Create( pool, new Callbacks(), new Gravity(), new SolveDescription( 8, 1 ) );
-			simulation.Continuous.Enabled = !bepuContinuous;
+			simulation.Continuous.Enabled = ours && !bepuContinuous;
 			// a closed box of 0.2 m walls: thin enough for a fast ball to pass in one step
 			TypedIndex floor = simulation.Shapes.Add( new Box( 40, 0.2f, 40 ) );
 			TypedIndex wallX = simulation.Shapes.Add( new Box( 0.2f, 10, 40 ) );
@@ -135,7 +135,8 @@ namespace Physics.Tests
 			Run( true );
 			(double ours, int oursLost) = Run( false );
 			(double bepu, int bepuLost) = Run( true );
-			_output.WriteLine( $"after the solver: {ours:F2} ms a step, {oursLost} out; Bepu continuous: {bepu:F2} ms a step, {bepuLost} out" );
+			(double none, int noneLost) = Run( false, false );
+			_output.WriteLine( $"after the solver: {ours:F2} ms a step, {oursLost} out; Bepu continuous: {bepu:F2} ms a step, {bepuLost} out; none: {none:F2} ms, {noneLost} out" );
 			Assert.Equal( 0, oursLost );
 			Assert.True( ours < bepu, $"after the solver {ours:F2} ms, Bepu continuous {bepu:F2} ms" );
 		}

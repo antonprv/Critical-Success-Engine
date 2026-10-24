@@ -445,6 +445,16 @@ namespace Physics.Wasm
 			World.SetKinematicTarget( _bodies[ bodyId ], MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
 		}
 
+		/// <summary>Continuous collision after the solver on or off (on by default; off only to measure its cost).</summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void SetContinuousCollision( bool enabled ) => World.ContinuousCollision = enabled;
+
+		/// <summary>Bodies the last step's continuous pass found fast.</summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static int GetContinuousFastBodies() => World.ContinuousFastBodies;
+
 		/// <summary>Wakes the body (and its island) up or puts it to sleep.</summary>
 		[SupportedOSPlatform( "browser" )]
 		[JSExport]

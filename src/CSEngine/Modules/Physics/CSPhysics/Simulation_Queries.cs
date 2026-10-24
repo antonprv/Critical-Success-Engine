@@ -155,7 +155,7 @@ namespace CSPhysics
 			return Overlaps( shape, pose, otherShape, *otherPose, pool );
 		}
 
-		internal unsafe void GetPoseAndShape( CollidableReference reference, out RigidPose* pose, out TypedIndex shape )
+		public unsafe void GetPoseAndShape( CollidableReference reference, out RigidPose* pose, out TypedIndex shape )
 		{
 			if ( reference.Mobility == CollidableMobility.Static )
 			{

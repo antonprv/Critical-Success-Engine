@@ -9,8 +9,7 @@ using CoreBodyHandle = Physics.BodyHandle;
 namespace Physics.Internal
 {
 	/// <summary>
-	/// Sweep hit handler shared by <see cref="PhysicsWorld.MoveCharacter"/> and
-	/// <see cref="PhysicsWorld.SweepProjectile"/>: ignores the sweeping body's own collidable and
+	/// Sweep hit handler of <see cref="PhysicsWorld.SweepProjectile"/> and the other sweep queries: ignores the sweeping body's own collidable and
 	/// anything filtered out by collision layer/mask, keeps the closest hit, and records the
 	/// hit collidable's OwnerId so callers can resolve "what did I hit" without ever seeing a
 	/// <see cref="CollidableReference"/> themselves.

@@ -45,6 +45,12 @@ namespace Physics
 		private readonly CollidableView _view;
 		private readonly ContactEvents _contacts = new ContactEvents();
 		private readonly KinematicTargets _kinematics = new KinematicTargets();
+		private readonly CharacterMover _mover;
+		private readonly CharacterControllers _controllers = new CharacterControllers();
+		private readonly Vector3 _gravity;
+
+		/// <summary>The body of each owner id (bodies only: what a character may stand on and be carried by).</summary>
+		private readonly Dictionary<int, BodyHandle> _ownerBodies = new Dictionary<int, BodyHandle>();
 
 		/// <summary>This step's events, handed out as a span: the list is reused, so stepping allocates nothing.</summary>
 		private readonly List<OverlapEvent> _events = new List<OverlapEvent>( 64 );
@@ -58,9 +64,13 @@ namespace Physics
 
 		public int ThreadCount => _dispatcher?.ThreadCount ?? 1;
 
+		/// <summary>The simulation underneath (tests and measurements).</summary>
+		internal Simulation Simulation => _simulation;
+
 		public PhysicsWorld( PhysicsWorldSettings settings )
 		{
 			_pool = new BufferPool();
+			_gravity = settings.Gravity;
 			_properties = new CollidableProperty<CollidableUserData>( _pool );
 			_sink = new ContactPairSink();
 
@@ -87,6 +97,7 @@ namespace Physics
 				DefaultTypes.RegisterContactTypes
 			);
 			_view = new CollidableView( _simulation, _callbacks );
+			_mover = new CharacterMover( _simulation, _callbacks, _pool );
 			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
 			_simulation.Sensors.Callbacks = new SensorCallbacks( _view );
 		}
@@ -108,6 +119,7 @@ namespace Physics
 		public ReadOnlySpan<OverlapEvent> Step( float dt )
 		{
 			_events.Clear();
+			_controllers.Step( this, dt, _gravity );
 			_kinematics.Apply( _simulation.Bodies, dt );
 			bool isSimulationPaused = dt == 0;
 			_simulation.Timestep( dt, _dispatcher, isSimulationPaused );
@@ -127,6 +139,13 @@ namespace Physics
 		/// active set: nothing is allocated, and nothing is looked up by handle.
 		/// </summary>
 		public ActiveBodyEnumerable ActiveBodies => new ActiveBodyEnumerable( _simulation.Bodies );
+
+		/// <summary>Whether fast bodies sweep their path after the solver (on by default; off only to measure what it costs).</summary>
+		public bool ContinuousCollision
+		{
+			get => _simulation.Continuous.Enabled;
+			set => _simulation.Continuous.Enabled = value;
+		}
 
 		/// <summary>Bodies that moved far for their size in the last step and swept their path (diagnostics).</summary>
 		public int ContinuousFastBodies => _simulation.Continuous.FastBodyCount;
@@ -239,6 +258,10 @@ namespace Physics
 					? NextGeneration( ref _staticGenerations, collidable.StaticHandle.Value )
 					: NextGeneration( ref _bodyGenerations, collidable.BodyHandle.Value ),
 			};
+			if ( collidable.Mobility != CollidableMobility.Static )
+			{
+				_ownerBodies[ ownerId ] = new BodyHandle( collidable.BodyHandle.Value );
+			}
 			if ( collidable.Mobility == CollidableMobility.Static )
 			{
 				_properties[ collidable.StaticHandle ] = data;
@@ -403,6 +426,7 @@ namespace Physics
 
 			_inertiaFactories.Remove( shape.Packed );
 			_simulation.Shapes.RemoveAndDispose( index, _pool );
+			_simulation.Continuous.ShapeChanged( index );
 		}
 
 		#endregion
@@ -518,6 +542,7 @@ namespace Physics
 				CollidableMobility mobility = _simulation.Bodies[ simulationHandle ].Kinematic ? CollidableMobility.Kinematic : CollidableMobility.Dynamic;
 				_simulation.Sensors.Removed( new CollidableReference( mobility, simulationHandle ) );
 				_kinematics.Clear( simulationHandle );
+				_controllers.Remove( handle );
 				_simulation.Continuous.SetBullet( simulationHandle, false );
 				_removals = true;
 				_simulation.Bodies.Remove( simulationHandle );
@@ -574,6 +599,7 @@ namespace Physics
 		public void SetBodyPose( BodyHandle handle, PhysicsTransform pose )
 		{
 			_kinematics.Clear( new CSPhysics.BodyHandle( handle.Value ) );
+			_controllers.Teleport( handle, pose.Position );
 			BodyReference reference = _simulation
 				.Bodies
 				.GetBodyReference( new CSPhysics.BodyHandle( handle.Value ) );
@@ -660,14 +686,53 @@ namespace Physics
 
 		#endregion
 
+		#region Characters moved in the step
+
+		/// <summary>
+		/// Makes a kinematic capsule body a character moved inside the step (<see cref="CharacterControllers"/>): each
+		/// step its movement traits - the preset's, or <paramref name="traits"/> - turn its intent into a velocity, and
+		/// the mover moves it. Called again, it changes the setup (a new preset rebuilds the traits).
+		/// </summary>
+		public void SetCharacterController( BodyHandle body, in CharacterSetup setup, IMovementTrait[]? traits = null ) =>
+			_controllers.Set( body, GetBodyPose( body ).Position, setup, traits );
+
+		public void RemoveCharacterController( BodyHandle body ) => _controllers.Remove( body );
+
+		/// <summary>What the character wants; a jump is held until a step uses it.</summary>
+		public void SetCharacterIntent( BodyHandle body, in CharacterIntent intent ) => _controllers.SetIntent( body, intent );
+
+		public bool TryGetCharacterState( BodyHandle body, out CharacterState state ) => _controllers.TryGet( body, out state );
+
+		/// <summary>Every character's state after the last step, 12 numbers each (see <see cref="CharacterControllers.Write"/>).</summary>
+		public int WriteCharacterStates( Span<double> destination ) => _controllers.Write( destination );
+
+		public int CharacterControllerCount => _controllers.Count;
+
+		/// <summary>The velocity of the body an owner id belongs to (statics and unknown owners: none).</summary>
+		internal bool TryGetOwnerVelocity( int ownerId, out Vector3 velocity )
+		{
+			if ( _ownerBodies.TryGetValue( ownerId, out BodyHandle body ) && BodyExists( body ) )
+			{
+				velocity = GetLinearVelocity( body );
+				return true;
+			}
+			velocity = Vector3.Zero;
+			return false;
+		}
+
+		#endregion
+
 		#region Character movement (collide-and-slide)
 
 		/// <summary>
-		/// Sweeps a capsule from <paramref name="position"/> by <paramref name="velocity"/> * dt,
-		/// sliding along anything it hits (the standard Quake/Source collide-and-slide algorithm),
-		/// then probes straight down to settle floor state. The character's own body
-		/// (<paramref name="self"/>) is excluded from the sweep. Purely geometric - does not read
-		/// or write the body's solver state; the caller owns Velocity and calls this once per tick.
+		/// Moves a capsule from <paramref name="position"/> by <paramref name="velocity"/> * dt as Box3D's mover does
+		/// (<see cref="CharacterMover"/>): the planes of everything it touches are gathered and the move is solved
+		/// against all of them at once - out of what it is inside, along the rest - then cast to stop at anything new;
+		/// up to <see cref="CharacterMoveOptions.MaxSlideIterations"/> + 1 rounds. The velocity is clipped by the planes
+		/// that pushed (no speed into a wall, none gained from getting out of one). Not moving up, it stays on a floor
+		/// within <see cref="CharacterMoveOptions.FloorProbeDistance"/> below (down slopes and steps), and it pushes the
+		/// dynamic bodies it walks into. The character's own body (<paramref name="self"/>) is ignored. Does not read or
+		/// write the body's solver state; the caller owns the velocity and calls this once per tick.
 		/// </summary>
 		public CharacterMoveResult MoveCharacter(
 			BodyHandle self,
@@ -681,133 +746,50 @@ namespace Physics
 			CharacterMoveOptions options
 		)
 		{
-			Capsule shape = new Capsule( radius, cylinderLength );
-			float maxFloorDot = FMath.FastCos( options.MaxFloorAngleDegrees * FMath.PI / 180f );
+			Capsule capsule = new Capsule( radius, cylinderLength );
+			// exact: the fast cosine is 1.0045 at 0°, and no flat floor would be one
+			float maxFloorDot = MathF.Cos( options.MaxFloorAngleDegrees * FMath.PI / 180f );
+			Vector3 target = position + velocity * dt;
+			int rounds = FMath.Max( 1, options.MaxSlideIterations + 1 );
+			for ( int round = 0; round < rounds; round++ )
+			{
+				_mover.CollidePlanes( capsule, position, layer, mask, self );
+				Vector3 delta = CharacterMover.SolvePlanes( target - position, _mover.Planes, out _ );
+				delta *= _mover.Cast( capsule, position, delta, layer, mask, self );
+				position += delta;
+				if ( delta.LengthSquared() < 1e-6f )
+				{
+					break;
+				}
+			}
 
-			Vector3 displacement = velocity * dt;
+			// where it ended: what it touches clips the velocity and tells the floor
+			_mover.CollidePlanes( capsule, position, layer, mask, self );
+			CharacterMover.SolvePlanes( Vector3.Zero, _mover.Planes, out _ );
 			bool grounded = false;
 			Vector3 groundNormal = Vector3.UnitY;
 			int groundOwnerId = 0;
-
-			Vector3 finalVelocity = velocity;
-
-			const int maxClipPlanes = 5;
-			Span<Vector3> planes = stackalloc Vector3[ maxClipPlanes ];
-			int numPlanes = 0;
-
-			if ( displacement.LengthSq() > 1e-10f )
+			float floorGap = float.MaxValue;
+			foreach ( CollisionPlane plane in _mover.Planes )
 			{
-				planes[ numPlanes++ ] = displacement.FastNormalized();
-			}
-
-			for ( int iteration = 0; iteration < options.MaxSlideIterations; iteration++ )
-			{
-				if ( displacement.LengthSq() < 1e-10f )
+				// a floor it stands on or hovers just above (offset = -gap)
+				if ( plane.Normal.Y >= maxFloorDot && -plane.Offset <= options.FloorProbeDistance && -plane.Offset < floorGap )
 				{
-					break;
-				}
-
-				SweepHitHandler hit = SweepOnce(
-					shape,
-					position,
-					displacement,
-					layer,
-					mask,
-					self
-				);
-
-				if ( !hit.Hit )
-				{
-					position += displacement;
-					displacement = Vector3.Zero;
-					break;
-				}
-
-				float distance = displacement.FastLength();
-
-				float travelFraction =
-					distance > 0f
-					? FMath.Max( 0f, hit.T - options.SkinWidth / distance )
-					: 0f;
-
-				position += displacement * travelFraction;
-
-				// Prevent starting the next sweep already intersecting the same surface.
-				position += hit.Normal * options.SkinWidth;
-
-				Vector3 remaining = displacement - displacement * travelFraction;
-
-				if ( hit.Normal.FastDot( Vector3.UnitY ) >= maxFloorDot )
-				{
+					floorGap = -plane.Offset;
 					grounded = true;
-					groundNormal = hit.Normal;
-					groundOwnerId = hit.HitOwnerId;
+					groundNormal = plane.Normal;
+					groundOwnerId = _callbacks.GetData( plane.Other ).OwnerId;
 				}
-
-				if ( numPlanes >= maxClipPlanes )
-				{
-					displacement = Vector3.Zero;
-					finalVelocity = Vector3.Zero;
-					break;
-				}
-
-				bool samePlane = false;
-
-				for ( int i = 0; i < numPlanes; i++ )
-				{
-					if ( hit.Normal.FastDot( planes[ i ] ) > 0.995f )
-					{
-						remaining += hit.Normal * ( options.SkinWidth * 2f );
-						samePlane = true;
-						break;
-					}
-				}
-
-				if ( samePlane )
-				{
-					displacement = remaining;
-					finalVelocity = ClipToPlanes(
-						finalVelocity,
-						planes,
-						numPlanes
-					);
-
-					continue;
-				}
-
-				planes[ numPlanes++ ] = hit.Normal;
-
-				displacement = ClipToPlanes(
-					remaining,
-					planes,
-					numPlanes
-				);
-
-				finalVelocity = ClipToPlanes(
-					finalVelocity,
-					planes,
-					numPlanes
-				);
 			}
-
-			if ( !grounded )
+			Vector3 finalVelocity = CharacterMover.ClipVector( velocity, _mover.Planes );
+			if ( grounded && velocity.Y <= 0 && floorGap > CharacterMover.Slop )
 			{
-				SweepHitHandler probe = SweepOnce(
-					shape,
-					position,
-					-Vector3.UnitY * options.FloorProbeDistance,
-					layer,
-					mask,
-					self
-				);
-
-				if ( probe.Hit &&
-					 probe.Normal.FastDot( Vector3.UnitY ) >= maxFloorDot )
-				{
-					grounded = true;
-					groundNormal = probe.Normal;
-					groundOwnerId = probe.HitOwnerId;
-				}
+				// walking down a slope or off a step: down onto the floor (Box3D's pogo spring, stiff)
+				position -= Vector3.UnitY * ( ( floorGap - CharacterMover.Slop ) / groundNormal.Y );
+			}
+			if ( dt > 0 )
+			{
+				_mover.PushBodies( finalVelocity );
 			}
 
 			return new CharacterMoveResult(
@@ -817,110 +799,6 @@ namespace Physics
 				groundOwnerId,
 				finalVelocity
 			);
-		}
-
-		/// <summary>
-		/// Resolves <paramref name="velocity"/> against every plane touched so far this move.
-		/// Direct port of the plane-clipping loop in idPhysics_Player::SlideMove
-		/// (Physics_Player.cpp lines 337-404): find a plane the move still runs into, project
-		/// onto it, and if a second already-touched plane objects to the result, slide along
-		/// the crease line where the two planes meet instead (the fix for corner-catching).
-		/// If a third plane also objects to the crease direction, it's a genuine pocket -
-		/// stop dead rather than oscillate.
-		/// </summary>
-		private static Vector3 ClipToPlanes( Vector3 velocity, Span<Vector3> planes, int numPlanes )
-		{
-			const float overclip = 1.001f; // OVERCLIP in the original
-			const float epsilon = 1e-4f;   // stand-in for the original's 0.1 units/sec threshold
-
-			for ( int i = 0; i < numPlanes; i++ )
-			{
-				float into = velocity.FastDot( planes[ i ] );
-				if ( into >= epsilon )
-				{
-					continue; // move doesn't interact with this plane
-				}
-
-				Vector3 clipped = velocity - planes[ i ] * ( into * overclip );
-
-				for ( int j = 0; j < numPlanes; j++ )
-				{
-					if ( j == i )
-					{
-						continue;
-					}
-
-					float intoJ = clipped.FastDot( planes[ j ] );
-					if ( intoJ >= epsilon )
-					{
-						continue; // doesn't also interact with plane j
-					}
-
-					clipped -= planes[ j ] * ( intoJ * overclip );
-
-					if ( clipped.FastDot( planes[ i ] ) >= 0f )
-					{
-						continue; // fixed without needing the crease
-					}
-
-					// two planes both object - slide along the line where they meet
-					Vector3 dir = planes[ i ].FastCross( planes[ j ] );
-					if ( dir.LengthSq() < 1e-10f )
-					{
-						return Vector3.Zero; // near-parallel planes, no clean crease - bail
-					}
-
-					dir = dir.FastNormalized();
-					clipped = dir * dir.FastDot( velocity );
-
-					for ( int k = 0; k < numPlanes; k++ )
-					{
-						if ( k == i || k == j )
-						{
-							continue;
-						}
-
-						if ( clipped.FastDot( planes[ k ] ) >= epsilon )
-						{
-							continue;
-						}
-
-						// a third plane also objects to the crease direction: dead stop
-						// (Physics_Player.cpp lines 394-396)
-						return Vector3.Zero;
-					}
-				}
-
-				if ( clipped.LengthSq() < 1e-6f )
-				{
-					return Vector3.Zero;
-				}
-
-				return clipped;
-			}
-
-			if ( velocity.LengthSq() < 1e-6f )
-			{
-				return Vector3.Zero;
-			}
-
-			return velocity;
-		}
-
-		private SweepHitHandler SweepOnce(
-			Capsule shape,
-			Vector3 position,
-			Vector3 displacement,
-			uint layer,
-			uint mask,
-			BodyHandle? self
-		)
-		{
-			SweepHitHandler hitHandler = new SweepHitHandler( _callbacks, layer, mask, self );
-			RigidPose pose = new RigidPose( position, Quaternion.Identity );
-			BodyVelocity sweepVelocity = new BodyVelocity { Linear = displacement };
-			_simulation.Sweep( shape, pose, sweepVelocity, 1f, _pool, ref hitHandler );
-			return hitHandler;
 		}
 
 		#endregion

@@ -257,3 +257,43 @@ export function runBenchmark(P, bodyCount, steps = 300) {
 	P.DestroyWorld();
 	return msPerStep;
 }
+
+
+/**
+ * The perf stand's physics-2000 scene: 2 000 balls of 0.3 m in a walled floor stirred by a turning paddle, so they stay
+ * awake. Returns { ms, fast } - milliseconds a step, and fast bodies a step for the continuous pass (off: `continuous`
+ * false, to see what it costs).
+ */
+export function runStirredBenchmark(P, continuous = true, steps = 300) {
+	P.CreateWorld(0, -9.81, 0, 8, 1, false, 0.8, 2);
+	const box = (w, h, d, x, y, z) => P.AddStaticBody(P.AddBoxShape(w, h, d), x, y, z, ...Q, ALL, ALL, 1, 0);
+	box(24, 1, 24, 0, -0.5, 0);
+	box(24, 6, 1, 0, 3, -12);
+	box(24, 6, 1, 0, 3, 12);
+	box(1, 6, 24, 12, 3, 0);
+	box(1, 6, 24, -12, 3, 0);
+	const paddle = P.AddKinematicBody(P.AddBoxShape(21, 4, 0.8), 0, 2, 0, ...Q, ALL, ALL, 2, 0);
+	const ball = P.AddSphereShape(0.3);
+	for (let i = 0; i < 2000; i++) {
+		P.AddDynamicBody(ball, (i % 20) - 9.5 + (((i * 37) % 11) - 5) * 0.04, 1 + Math.floor(i / 400) * 0.8,
+			(Math.floor(i / 20) % 20) - 9.5 + (((i * 53) % 13) - 6) * 0.04, ...Q, 1, ALL, ALL, 100 + i, 0, false);
+	}
+	P.SetContinuousCollision(continuous);
+	let step = 0;
+	const stir = () => {
+		step++;
+		const a = 0.6 * step * DT;
+		P.SetKinematicTarget(paddle, 0, 2, 0, 0, Math.sin(a), 0, Math.cos(a));
+		Step(P);
+	};
+	for (let i = 0; i < 180; i++) stir();
+	let fast = 0;
+	const start = performance.now();
+	for (let i = 0; i < steps; i++) {
+		stir();
+		fast += P.GetContinuousFastBodies();
+	}
+	const ms = (performance.now() - start) / steps;
+	P.DestroyWorld();
+	return { ms, fast: fast / steps };
+}

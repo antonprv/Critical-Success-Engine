@@ -1,0 +1,144 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+using System.Numerics;
+using Xunit;
+
+namespace Physics.Tests
+{
+	/// <summary>
+	/// Characters moved inside the physics step: the movement traits and the mover run in the same step, so the floor
+	/// the traits see is that step's; a jump, a moving platform, noclip, and a trait of one's own.
+	/// </summary>
+	public class Characters
+	{
+		private const float Dt = 1 / 60f;
+		private const uint All = uint.MaxValue;
+		private const float Radius = 0.4f;
+		private const float Cylinder = 1.0f;
+		private const float Stand = Radius + Cylinder / 2;
+
+		private static PhysicsTransform At( float x, float y, float z ) => PhysicsTransform.FromPosition( new Vector3( x, y, z ) );
+
+		private static PhysicsWorld World()
+		{
+			PhysicsWorld world = new PhysicsWorld( new PhysicsWorldSettings( new Vector3( 0, -10, 0 ) ) );
+			world.AddStatic( At( 0, -1, 0 ), world.AddBoxShape( new Vector3( 200, 2, 200 ) ), All, All, 1 );
+			return world;
+		}
+
+		private static CharacterSetup Setup( MovementPreset preset )
+		{
+			MovementProfile profile = MovementProfile.Default;
+			MovementPresets.SetDefaultProfile( preset, ref profile );
+			return new CharacterSetup
+			{
+				Radius = Radius,
+				CylinderLength = Cylinder,
+				Layer = All,
+				Mask = All,
+				Options = CharacterMoveOptions.Default,
+				Preset = preset,
+				Profile = profile,
+				Doom3JumpHeightInches = 90,
+			};
+		}
+
+		private static BodyHandle Character( PhysicsWorld world, Vector3 at, MovementPreset preset = MovementPreset.Quake, IMovementTrait[]? traits = null )
+		{
+			BodyHandle body = world.AddKinematicBody( PhysicsTransform.FromPosition( at ), world.AddCapsuleShape( Radius, Cylinder ), All, All, 9 );
+			world.SetCharacterController( body, Setup( preset ), traits );
+			return body;
+		}
+
+		private static CharacterState Run( PhysicsWorld world, BodyHandle body, CharacterIntent intent, int steps )
+		{
+			for ( int i = 0; i < steps; i++ )
+			{
+				world.SetCharacterIntent( body, intent );
+				world.Step( Dt );
+				intent.Jump = false;
+			}
+			Assert.True( world.TryGetCharacterState( body, out CharacterState state ) );
+			return state;
+		}
+
+		[Fact]
+		public void ItLandsAndRunsAtThePresetsSpeed()
+		{
+			using PhysicsWorld world = World();
+			BodyHandle body = Character( world, new Vector3( 0, Stand + 1, 0 ) );
+			CharacterState state = Run( world, body, default, 60 );
+			Assert.True( state.IsOnFloor );
+			Assert.InRange( state.Position.Y, Stand - 0.01f, Stand + 0.02f );
+
+			state = Run( world, body, new CharacterIntent { Wish = Vector3.UnitX }, 90 );
+			Assert.True( state.IsOnFloor );
+			Assert.InRange( state.Velocity.X, 6.9f, 7.1f );
+			// the body follows the character: drawn and felt where it is
+			Assert.True( Vector3.Distance( world.GetBodyPose( body ).Position, state.Position ) < 0.01f );
+		}
+
+		[Fact]
+		public void AJumpReachesThePresetsHeightAndLands()
+		{
+			using PhysicsWorld world = World();
+			BodyHandle body = Character( world, new Vector3( 0, Stand, 0 ) );
+			Run( world, body, default, 30 );
+			float top = 0;
+			CharacterIntent intent = new CharacterIntent { Jump = true };
+			for ( int i = 0; i < 120; i++ )
+			{
+				CharacterState state = Run( world, body, intent, 1 );
+				intent.Jump = false;
+				top = MathF.Max( top, state.Position.Y - Stand );
+			}
+			// the Quake preset jumps 1.5 m
+			Assert.InRange( top, 1.4f, 1.6f );
+			Assert.True( Run( world, body, default, 1 ).IsOnFloor );
+		}
+
+		[Fact]
+		public void AMovingPlatformCarriesIt()
+		{
+			using PhysicsWorld world = World();
+			BodyHandle platform = world.AddKinematicBody( At( 0, 0.25f, 0 ), world.AddBoxShape( new Vector3( 4, 0.5f, 4 ) ), All, All, 5 );
+			BodyHandle body = Character( world, new Vector3( 0, 0.5f + Stand, 0 ) );
+			Run( world, body, default, 20 );
+			for ( int i = 0; i < 60; i++ )
+			{
+				world.SetKinematicTarget( platform, At( ( i + 1 ) * 2 * Dt, 0.25f, 0 ) );
+				Run( world, body, default, 1 );
+			}
+			Assert.True( world.TryGetCharacterState( body, out CharacterState state ) );
+			Assert.InRange( state.Position.X, 1.8f, 2.1f );
+			Assert.True( state.IsOnFloor );
+		}
+
+		[Fact]
+		public void NoclipFliesThroughAWall()
+		{
+			using PhysicsWorld world = World();
+			world.AddStatic( At( 3, 2, 0 ), world.AddBoxShape( new Vector3( 1, 4, 20 ) ), All, All, 2 );
+			BodyHandle body = Character( world, new Vector3( 0, Stand + 2, 0 ) );
+			CharacterState state = Run( world, body, new CharacterIntent { Wish = Vector3.UnitX, Noclip = true, NoclipSpeed = 10 }, 60 );
+			Assert.InRange( state.Position.X, 9.9f, 10.1f );
+			Assert.InRange( state.Position.Y, Stand + 1.99f, Stand + 2.01f );
+		}
+
+		private sealed class Wind : IMovementTrait
+		{
+			public void Process( ref MovementContext context, ref Vector3 velocity, float delta ) => velocity.Z = 3;
+		}
+
+		[Fact]
+		public void ATraitOfOnesOwnRunsInTheStep()
+		{
+			using PhysicsWorld world = World();
+			BodyHandle body = Character( world, new Vector3( 0, Stand, 0 ), MovementPreset.Custom, [ new GravityTrait(), new Wind() ] );
+			CharacterState state = Run( world, body, default, 60 );
+			Assert.InRange( state.Position.Z, 2.9f, 3.1f );
+			Assert.True( state.IsOnFloor );
+		}
+	}
+}

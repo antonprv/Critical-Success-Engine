@@ -31,7 +31,8 @@ namespace CSPhysics
 	/// <item>A dynamic body is <b>fast</b> when its motion over the step (the travel of its centre plus the arc of its
 	/// farthest point) is more than <see cref="SafetyFactor"/> times its smallest extent - only then could it have passed
 	/// through something. Slow bodies cost nothing more than that check, so every dynamic body is protected.</item>
-	/// <item>A fast body sweeps from where it started the step to where the solver put it against <b>statics</b>; a
+	/// <item>A fast body sweeps from where it started the step to where the solver put it against <b>statics</b> (only
+	/// the static tree is queried); a
 	/// <see cref="IsBullet">bullet</see> also against kinematic and dynamic bodies. At the first impact it is moved back
 	/// to the time of impact (the rest of the step is lost, as in Box3D); its velocity is kept, so the next step's
 	/// contacts stop it.</item>
@@ -44,6 +45,8 @@ namespace CSPhysics
 		private readonly Simulation _simulation;
 		private readonly HashSet<int> _bullets = new HashSet<int>();
 		private readonly List<CollidableReference> _found = new List<CollidableReference>();
+		/// <summary>A shape's smallest half extent and bounding radius, by its packed index (shapes do not change size).</summary>
+		private readonly Dictionary<uint, (float MinExtent, float Radius)> _extents = new Dictionary<uint, (float, float)>();
 		private Buffer<RigidPose> _starts;
 		private int _startCount;
 
@@ -134,11 +137,7 @@ namespace CSPhysics
 				}
 				RigidPose start = _starts[ i ];
 				RigidPose end = dynamics.Motion.Pose;
-				// the body's size: its local bounds' half extents
-				_simulation.Shapes.UpdateBounds( new RigidPose( Vector3.Zero, Quaternion.Identity ), shape, out BoundingBox local );
-				Vector3 half = ( local.Max - local.Min ) * 0.5f;
-				float minExtent = FMath.Min( half.X, FMath.Min( half.Y, half.Z ) );
-				float radius = half.Length();
+				(float minExtent, float radius) = Extents( shape );
 				Quaternion turn = Quaternion.Concatenate( Quaternion.Conjugate( start.Orientation ), end.Orientation );
 				// the chord of the turn: 2 |sin(angle / 2)| per unit of radius
 				float chord = 2 * new Vector3( turn.X, turn.Y, turn.Z ).Length();
@@ -166,7 +165,17 @@ namespace CSPhysics
 			_simulation.Shapes.UpdateBounds( end, shape, out BoundingBox to );
 			_found.Clear();
 			Collector collector = new Collector { Found = _found };
-			_simulation.BroadPhase.GetOverlaps( Vector3.Min( from.Min, to.Min ), Vector3.Max( from.Max, to.Max ), _simulation.BufferPool, ref collector );
+			Vector3 min = Vector3.Min( from.Min, to.Min );
+			Vector3 max = Vector3.Max( from.Max, to.Max );
+			if ( bullet )
+			{
+				_simulation.BroadPhase.GetOverlaps( min, max, _simulation.BufferPool, ref collector );
+			}
+			else
+			{
+				// not a bullet: only statics stop it (and static sensors see it cross) - the bodies around it are not walked
+				_simulation.BroadPhase.GetStaticOverlaps( min, max, _simulation.BufferPool, ref collector );
+			}
 
 			Vector3 travel = end.Position - start.Position;
 			Quaternion delta = Quaternion.Concatenate( Quaternion.Conjugate( start.Orientation ), end.Orientation );
@@ -240,6 +249,24 @@ namespace CSPhysics
 		}
 
 		private readonly List<(CollidableReference Sensor, float T)> _sensors = new List<(CollidableReference, float)>();
+
+		/// <summary>A shape's size: its local bounds' smallest half extent, and how far its points are from its centre (0 for a sphere).</summary>
+		private (float MinExtent, float Radius) Extents( TypedIndex shape )
+		{
+			if ( !_extents.TryGetValue( shape.Packed, out (float MinExtent, float Radius) extents ) )
+			{
+				_simulation.Shapes.UpdateBounds( new RigidPose( Vector3.Zero, Quaternion.Identity ), shape, out BoundingBox local );
+				Vector3 half = ( local.Max - local.Min ) * 0.5f;
+				// a sphere turning on its centre covers nothing new: a rolling ball is fast only by its travel (with a
+				// radius from the bounds' diagonal every rolling ball of a heap counted as fast)
+				extents = (FMath.Min( half.X, FMath.Min( half.Y, half.Z ) ), shape.Type == Sphere.TypeId ? 0 : half.Length());
+				_extents[ shape.Packed ] = extents;
+			}
+			return extents;
+		}
+
+		/// <summary>A shape was removed or replaced: its index may come back as another shape.</summary>
+		public void ShapeChanged( TypedIndex shape ) => _extents.Remove( shape.Packed );
 
 		/// <summary>The vector part of log(q) for a unit quaternion: axis * (angle / 2), the short way round.</summary>
 		private static Vector3 LogVector( Quaternion q )
