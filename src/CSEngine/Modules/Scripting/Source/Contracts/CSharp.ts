@@ -3,8 +3,8 @@
 
 import type { ContractModel } from "./Check.ts";
 import {
-	QualifiedName, type ContractFile, type Declaration, type Method,
-	type TypeRef,
+	IsFast, QualifiedName, type ContractFile, type Declaration, type Method,
+	type Primitive, type TypeRef,
 } from "./Syntax.ts";
 
 // The C# side of a .contract file: interfaces, enums, structs (as classes
@@ -242,6 +242,7 @@ function Contract(
 	const name = declaration.Name;
 	const proxy = `${ name }Proxy`;
 	const methods = declaration.Methods;
+	const fast = methods.some( IsFast );
 
 	return {
 		Interface: [
@@ -269,6 +270,7 @@ function Contract(
 				"",
 				`\tpublic ${ Signature( writer, method ) }`,
 				"\t{",
+				...( IsFast( method ) ? FastProxy( method, index ) : [] ),
 				method.Params.length > 0
 					? "\t\tMessagePackWriter args_ = _target.Begin( "
 						+ `${ index }, ${ method.Params.length } );`
@@ -329,8 +331,91 @@ function Contract(
 			"\t\t}",
 			"\t}",
 			"}",
+			...( fast ? ["", ...FastDispatch( name, methods )] : [] ),
 		],
 	};
+}
+
+/** A number of a fast call as its C# type (from the double `value`). */
+function FromDouble( type: TypeRef, value: string ): string {
+	const name = ( type as { Name: Primitive; } ).Name;
+
+	return name === "bool"
+		? `${ value } != 0`
+		: name === "double" ? value : `(${ name })${ value }`;
+}
+
+/** A C# value of a fast call as a double. */
+function ToDouble( type: TypeRef, value: string ): string {
+	return ( type as { Name: Primitive; } ).Name === "bool"
+		? `${ value } ? 1 : 0`
+		: value;
+}
+
+/**
+ * A proxy method's fast way, first (when TypeScript takes fast calls): its
+ * arguments as doubles in the outgoing fast slot.
+ */
+function FastProxy( method: Method, index: number ): string[] {
+	const count = method.Params.length;
+	const call = "_target.CallFast()";
+
+	return [
+		"\t\tif ( _target.Fast )",
+		"\t\t{",
+		count > 0
+			? `\t\t\tSpan<double> fast_ = _target.BeginFast( ${ index }, `
+				+ `${ count } );`
+			: `\t\t\t_target.BeginFast( ${ index }, 0 );`,
+		...method.Params.map(
+			( p, i ) => (
+				`\t\t\tfast_[ ${ i } ] = ${ ToDouble( p.Type, p.Name ) };`
+			),
+		),
+		...( method.Returns
+			? [`\t\t\treturn ${ FromDouble( method.Returns, call ) };`]
+			: [`\t\t\t${ call };`, "\t\t\treturn;"] ),
+		"\t\t}",
+	];
+}
+
+/** Runs TypeScript's fast calls: the methods of numbers alone. */
+function FastDispatch( name: string, methods: Method[] ): string[] {
+	return [
+		`/// <summary>Runs TypeScript's fast calls of <see cref="${ name }"/> `
+			+ "(its methods of numbers alone).</summary>",
+		`file static class ${ name }Fast`,
+		"{",
+		`\tpublic static bool Run( ${ name } target_, int method_, `
+			+ "ReadOnlySpan<double> args_, out double result_ )",
+		"\t{",
+		"\t\tswitch ( method_ )",
+		"\t\t{",
+		...methods.flatMap( ( method, index ) => {
+			if ( !IsFast( method ) ) {
+				return [];
+			}
+			const args = method.Params.map(
+				( p, i ) => FromDouble( p.Type, `args_[ ${ i } ]` ),
+			);
+			const call = `target_.${ method.Name }( ${ args.join( ", " ) } )`
+				.replace( "(  )", "()" );
+
+			return [
+				`\t\tcase ${ index }:`,
+				...( method.Returns
+					? [`\t\t\tresult_ = ${ ToDouble( method.Returns, call ) };`]
+					: [`\t\t\t${ call };`, "\t\t\tresult_ = 0;"] ),
+				"\t\t\treturn true;",
+			];
+		} ),
+		"\t\tdefault:",
+		"\t\t\tresult_ = 0;",
+		"\t\t\treturn false;",
+		"\t\t}",
+		"\t}",
+		"}",
+	];
 }
 
 /** The C# of one checked file. */
@@ -410,11 +495,15 @@ export function GenerateCSharp(
 				const { Interface, Bridge } = Contract( writer, declaration );
 				types.push( [...doc, ...Interface] );
 				bridges.push( Bridge );
+				const fast = declaration.Methods.some( IsFast )
+					? `, ${ declaration.Name }Fast.Run`
+					: "";
+
 				registrations.push(
 					`\t\tContracts.Register<${ declaration.Name }>( `
 						+ `"${ QualifiedName( file, declaration.Name ) }", `
 						+ `target => new ${ declaration.Name }Proxy( target `
-						+ `), ${ declaration.Name }Dispatch.Run );`,
+						+ `), ${ declaration.Name }Dispatch.Run${ fast } );`,
 				);
 			}
 		}

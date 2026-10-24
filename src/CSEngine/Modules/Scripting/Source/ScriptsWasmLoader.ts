@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { FastTransport } from "./Bridge.ts";
 import type { ScriptBackend } from "./ScriptRuntime.ts";
 
 /**
@@ -19,7 +20,16 @@ export interface SlotExports {
 	Call( request: Uint8Array ): Uint8Array;
 }
 
-interface ScriptExports extends SlotExports {
+/** What C# offers for the fast calls (CSharp/Bridge/SharedSlots.cs). */
+export interface FastExports {
+	FastAddress(): number;
+	FastLength(): number;
+	SlotDepths(): number;
+	CallFast( depth: number ): number;
+	TakeError(): string;
+}
+
+interface ScriptExports extends SlotExports, FastExports {
 	Start( assemblyName: string ): string;
 	Run( commands: Uint8Array ): Uint8Array;
 }
@@ -86,6 +96,44 @@ export function SlotCalls(
 			overflow = null;
 			return taken;
 		},
+	};
+}
+
+/**
+ * The fast calls' numbers in the WebAssembly memory (C# keeps them pinned):
+ * a Float64Array viewed anew when the memory has grown. None when they are not
+ * 8-byte aligned (a Float64Array could not view them).
+ */
+export function FastCalls(
+	heap: () => Uint8Array,
+	exports: Partial<FastExports>,
+): FastTransport | null {
+	// a runtime built before the fast calls: the MessagePack way alone
+	if ( !exports.FastAddress ) {
+		return null;
+	}
+	const address = exports.FastAddress();
+	const length = exports.FastLength!();
+	const depths = exports.SlotDepths!();
+
+	if ( address % 8 !== 0 ) {
+		return null;
+	}
+	let view: Float64Array | null = null;
+
+	return {
+		View(): Float64Array {
+			const buffer = heap().buffer;
+
+			if ( view?.buffer !== buffer ) {
+				view = new Float64Array( buffer, address, length * depths * 2 );
+			}
+			return view;
+		},
+		Length: length,
+		Depths: depths,
+		Call: ( depth ) => exports.CallFast!( depth ),
+		TakeError: () => exports.TakeError!(),
 	};
 }
 
@@ -185,6 +233,11 @@ export async function LoadScriptsWasm(
 		throw new Error( "C# called TypeScript before the bridge was ready" );
 	};
 	let slots: ReturnType<typeof SlotCalls> | null = null;
+	// C#'s fast calls of contracts implemented in TypeScript
+	let serveFast: FastServer = {
+		ServeFast: () => 0,
+		TakeError: () => "C# called TypeScript before the bridge was ready",
+	};
 	runtime.setModuleImports( "cse-bridge", {
 		Call: ( request: Uint8Array ) => serve( request ),
 		CallSlot: ( depth: number, length: number ) => slots!.CallSlot(
@@ -192,6 +245,8 @@ export async function LoadScriptsWasm(
 			length,
 		),
 		TakeOverflow: () => slots!.TakeOverflow(),
+		CallFast: ( depth: number ) => serveFast.ServeFast( depth ),
+		TakeError: () => serveFast.TakeError(),
 	} );
 	const exports = ( await runtime.getAssemblyExports(
 		"CSEngine.Scripting",
@@ -210,5 +265,15 @@ export async function LoadScriptsWasm(
 		Serve: ( handler ) => {
 			serve = handler;
 		},
+		Fast: FastCalls( () => runtime.localHeapViewU8(), exports ),
+		ServeFast: ( server ) => {
+			serveFast = server;
+		},
 	};
+}
+
+/** What answers C#'s fast calls (the bridge: ScriptBridge.ServeFast). */
+export interface FastServer {
+	ServeFast( depth: number ): number;
+	TakeError(): string;
 }

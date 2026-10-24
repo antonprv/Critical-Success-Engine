@@ -78,6 +78,29 @@ export interface Diagnostic extends Position {
 	Message: string;
 }
 
+/** The types a fast call carries as doubles (Bridge.ts, ScriptBridge.cs). */
+export const FastTypes = new Set<Primitive>(
+	[ "bool", "int", "float", "double" ],
+);
+
+/** The arguments a fast call takes at most (SharedSlots.FastArguments). */
+export const FastArguments = 12;
+
+/**
+ * Whether a method goes the fast way: its parameters and result (or void)
+ * numbers and booleans alone, not nullable, at most FastArguments of them -
+ * then a call is doubles in place, no MessagePack.
+ */
+export function IsFast( method: Method ): boolean {
+	const fast = ( type: TypeRef ): boolean => type.Kind === "primitive"
+		&& !type.Nullable
+		&& FastTypes.has( type.Name );
+
+	return method.Params.length <= FastArguments
+		&& method.Params.every( ( p ) => fast( p.Type ) )
+		&& ( method.Returns === null || fast( method.Returns ) );
+}
+
 /** "Game.IRound": what both languages call a declaration at run time. */
 export function QualifiedName( file: ContractFile, name: string ): string {
 	return file.Namespace === "" ? name : `${ file.Namespace }.${ name }`;

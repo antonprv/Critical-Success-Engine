@@ -3,8 +3,8 @@
 
 import type { ContractModel } from "./Check.ts";
 import {
-	QualifiedName, type ContractFile, type Declaration, type Field,
-	type TypeRef,
+	IsFast, QualifiedName, type ContractFile, type Declaration, type Field,
+	type Method, type TypeRef,
 } from "./Syntax.ts";
 
 // The TypeScript side of a .contract file: interfaces, enums, a Contract for
@@ -288,6 +288,56 @@ function Struct( writer: Writer, name: string, fields: Field[] ): string[] {
 }
 
 /** The TypeScript of one checked file. */
+/**
+ * A fast call of a method (its arguments as numbers, booleans as 0 or 1),
+ * its result as its type.
+ */
+function FastCall( method: Method, index: number ): string {
+	const args = method.Params.map( ( p ) => (
+		IsBool( p.Type ) ? `, ${ p.Name } ? 1 : 0` : `, ${ p.Name }`
+	) );
+	const call = `fast_.Call( ${ index }, ${ method.Params.length }${
+		args.join( "" ) } )`;
+
+	return method.Returns && IsBool( method.Returns )
+		? `${ call } !== 0`
+		: call;
+}
+
+function IsBool( type: TypeRef ): boolean {
+	return type.Kind === "primitive" && type.Name === "bool";
+}
+
+/** Runs C#'s fast calls: the methods of numbers alone. */
+function FastDispatch( methods: Method[] ): string[] {
+	return [
+		"\tDispatchFast: ( target_, method_, n_, at_ ) => {",
+		"\t\tswitch ( method_ ) {",
+		...methods.flatMap( ( method, index ) => {
+			if ( !IsFast( method ) ) {
+				return [];
+			}
+			const args = method.Params.map( ( p, i ) => {
+				const value = `n_[at_${ i > 0 ? ` + ${ i }` : "" }]!`;
+
+				return IsBool( p.Type ) ? `${ value } !== 0` : value;
+			} );
+			const call = `target_.${ method.Name }${ Params( args ) }`;
+
+			if ( !method.Returns ) {
+				return [`\t\t\tcase ${ index }: ${ call }; return 0;`];
+			}
+			return [
+				`\t\t\tcase ${ index }: return ${
+					IsBool( method.Returns ) ? `${ call } ? 1 : 0` : call };`,
+			];
+		} ),
+		"\t\t\tdefault: return undefined;",
+		"\t\t}",
+		"\t},",
+	];
+}
+
 export function GenerateTypeScript(
 	model: ContractModel,
 	file: ContractFile,
@@ -347,7 +397,7 @@ export function GenerateTypeScript(
 						QualifiedName( file, name ) }" );`,
 					"",
 					`RegisterContract( ${ name }, {`,
-					"\tProxy: ( call_ ) => ( {",
+					"\tProxy: ( call_, fast_ ) => ( {",
 					...methods.map( ( method, index ) => {
 						const args = method.Params.map(
 							( p ) => writer.ToWire( p.Type, p.Name ) ?? p.Name,
@@ -356,16 +406,28 @@ export function GenerateTypeScript(
 							? ` ${ args.join( ", " ) } `
 							: "";
 						const call = `call_( ${ index }, [${ list }] )`;
+						const fast = IsFast( method )
+							? FastCall( method, index )
+							: null;
 
 						const head =
 							`\t\t${ method.Name }: ${ signature( method ) } =>`;
 
 						if ( !method.Returns ) {
-							return `${ head } {\n\t\t\t${ call };\n\t\t},`;
+							const first = fast
+								? `\n\t\t\tif ( fast_ ) {\n\t\t\t\t${ fast };`
+									+ "\n\t\t\t\treturn;\n\t\t\t}"
+								: "";
+
+							return `${ head } {${ first }\n\t\t\t${ call };`
+								+ "\n\t\t},";
 						}
 						const read = writer.FromWire( method.Returns, call );
 
-						return `${ head } ${ read },`;
+						return fast
+							? `${ head } fast_\n\t\t\t? ${ fast }`
+								+ `\n\t\t\t: ${ read },`
+							: `${ head } ${ read },`;
 					} ),
 					"\t} ),",
 					"\tDispatch: ( target_, method_, args_ ) => {",
@@ -392,6 +454,9 @@ export function GenerateTypeScript(
 						+ "${ method_ }` );",
 					"\t\t}",
 					"\t},",
+					...( methods.some( IsFast )
+						? FastDispatch( methods )
+						: [] ),
 					"} );",
 				);
 			}

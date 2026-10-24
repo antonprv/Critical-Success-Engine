@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Cross, type DataStream } from "@cse/datastream";
-import { ScriptBridge } from "./Bridge.ts";
+import { ScriptBridge, type FastTransport } from "./Bridge.ts";
+import type { FastServer } from "./ScriptsWasmLoader.ts";
 import {
 	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
 	type InputSnapshot, type LogLevel, type OverlapEvent,
@@ -17,6 +18,10 @@ export interface ScriptBackend {
 	Call?( request: Uint8Array ): Uint8Array;
 	/** Where C#'s calls of contracts implemented in TypeScript go. */
 	Serve?( handler: ( request: Uint8Array ) => Uint8Array ): void;
+	/** Fast calls of methods of numbers alone (see Bridge.ts). */
+	readonly Fast?: FastTransport | null;
+	/** Where C#'s fast calls go. */
+	ServeFast?( server: FastServer ): void;
 }
 
 /**
@@ -113,8 +118,14 @@ export class ScriptRuntime {
 				this.Send();
 			}
 			return backend.Call( request );
-		} );
+		}, backend.Fast ?? null );
+		this.Bridge.BeforeCall = () => {
+			if ( !this._running && this._commands.Count > 0 ) {
+				this.Send();
+			}
+		};
 		backend.Serve?.( ( request ) => this.Bridge.Serve( request ) );
+		backend.ServeFast?.( this.Bridge );
 		stream.Connect( {
 			Send: ( bytes ) => this._commands.Stream( bytes ),
 			OnReceive: ( receive ) => {

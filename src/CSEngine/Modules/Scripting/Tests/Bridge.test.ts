@@ -50,6 +50,13 @@ class Arena implements IArena {
 	public Fail( message: string ): void {
 		throw new Error( message );
 	}
+
+	public Toggle( on: boolean, weight: number ): boolean {
+		if ( weight < 0 ) {
+			throw new Error( "negative" );
+		}
+		return on && weight > 1;
+	}
 }
 
 /** Two bridges back to back: what one calls, the other serves (as C# would). */

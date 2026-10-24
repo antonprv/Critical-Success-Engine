@@ -43,6 +43,11 @@ namespace TemplateProject
 
 		public int CoinsLeft()
 		{
+			if ( _target.Fast )
+			{
+				_target.BeginFast( 0, 0 );
+				return (int)_target.CallFast();
+			}
 			_target.Begin( 0, 0 );
 			MessagePackReader result_ = new( _target.Call() );
 			return checked( (int)result_.ReadInteger() );
@@ -50,6 +55,11 @@ namespace TemplateProject
 
 		public double SecondsLeft()
 		{
+			if ( _target.Fast )
+			{
+				_target.BeginFast( 1, 0 );
+				return _target.CallFast();
+			}
 			_target.Begin( 1, 0 );
 			MessagePackReader result_ = new( _target.Call() );
 			return result_.ReadDouble();
@@ -81,6 +91,26 @@ namespace TemplateProject
 		}
 	}
 
+	/// <summary>Runs TypeScript's fast calls of <see cref="IRound"/> (its methods of numbers alone).</summary>
+	file static class IRoundFast
+	{
+		public static bool Run( IRound target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				result_ = target_.CoinsLeft();
+				return true;
+			case 1:
+				result_ = target_.SecondsLeft();
+				return true;
+			default:
+				result_ = 0;
+				return false;
+			}
+		}
+	}
+
 	/// <summary>Calls the TypeScript side of <see cref="IStreaks"/> (whatever implements it there).</summary>
 	file sealed class IStreaksProxy : IStreaks
 	{
@@ -93,6 +123,11 @@ namespace TemplateProject
 
 		public int Best()
 		{
+			if ( _target.Fast )
+			{
+				_target.BeginFast( 0, 0 );
+				return (int)_target.CallFast();
+			}
 			_target.Begin( 0, 0 );
 			MessagePackReader result_ = new( _target.Call() );
 			return checked( (int)result_.ReadInteger() );
@@ -118,14 +153,31 @@ namespace TemplateProject
 		}
 	}
 
+	/// <summary>Runs TypeScript's fast calls of <see cref="IStreaks"/> (its methods of numbers alone).</summary>
+	file static class IStreaksFast
+	{
+		public static bool Run( IStreaks target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				result_ = target_.Best();
+				return true;
+			default:
+				result_ = 0;
+				return false;
+			}
+		}
+	}
+
 	/// <summary>Makes the contracts of this file known to the bridge when the assembly loads.</summary>
 	internal static class Source_Contracts_CoinHunt_Contracts
 	{
 		[ModuleInitializer]
 		internal static void Register()
 		{
-			Contracts.Register<IRound>( "TemplateProject.IRound", target => new IRoundProxy( target ), IRoundDispatch.Run );
-			Contracts.Register<IStreaks>( "TemplateProject.IStreaks", target => new IStreaksProxy( target ), IStreaksDispatch.Run );
+			Contracts.Register<IRound>( "TemplateProject.IRound", target => new IRoundProxy( target ), IRoundDispatch.Run, IRoundFast.Run );
+			Contracts.Register<IStreaks>( "TemplateProject.IStreaks", target => new IStreaksProxy( target ), IStreaksDispatch.Run, IStreaksFast.Run );
 		}
 	}
 }

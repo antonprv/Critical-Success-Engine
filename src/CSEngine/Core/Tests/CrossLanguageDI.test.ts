@@ -107,6 +107,10 @@ class Pit extends Component implements IArena {
 	public Fail( message: string ): void {
 		throw new Error( message );
 	}
+
+	public Toggle( on: boolean ): boolean {
+		return on;
+	}
 }
 
 /** The game's service, implemented in C#, bound for TypeScript's @Inject. */

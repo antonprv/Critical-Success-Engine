@@ -34,8 +34,10 @@ export interface ICounter {
 export const ICounter = Contract<ICounter>( "PerfSuite.ICounter" );
 
 RegisterContract( ICounter, {
-	Proxy: ( call_ ) => ( {
-		Add: ( amount: number ): number => call_( 0, [ amount ] ) as number,
+	Proxy: ( call_, fast_ ) => ( {
+		Add: ( amount: number ): number => fast_
+			? fast_.Call( 0, 1, amount )
+			: call_( 0, [ amount ] ) as number,
 		Echo: ( probe: Probe ): Probe => ProbeWire.From( call_( 1, [ ProbeWire.To( probe ) ] ) ),
 	} ),
 	Dispatch: ( target_, method_, args_ ) => {
@@ -43,6 +45,12 @@ RegisterContract( ICounter, {
 			case 0: return target_.Add( args_[0] as number );
 			case 1: return ProbeWire.To( target_.Echo( ProbeWire.From( args_[0] ) ) );
 			default: throw new Error( `ICounter has no method ${ method_ }` );
+		}
+	},
+	DispatchFast: ( target_, method_, n_, at_ ) => {
+		switch ( method_ ) {
+			case 0: return target_.Add( n_[at_]! );
+			default: return undefined;
 		}
 	},
 } );
@@ -55,13 +63,21 @@ export interface IClock {
 export const IClock = Contract<IClock>( "PerfSuite.IClock" );
 
 RegisterContract( IClock, {
-	Proxy: ( call_ ) => ( {
-		Now: (): number => call_( 0, [] ) as number,
+	Proxy: ( call_, fast_ ) => ( {
+		Now: (): number => fast_
+			? fast_.Call( 0, 0 )
+			: call_( 0, [] ) as number,
 	} ),
 	Dispatch: ( target_, method_, args_ ) => {
 		switch ( method_ ) {
 			case 0: return target_.Now();
 			default: throw new Error( `IClock has no method ${ method_ }` );
+		}
+	},
+	DispatchFast: ( target_, method_, n_, at_ ) => {
+		switch ( method_ ) {
+			case 0: return target_.Now();
+			default: return undefined;
 		}
 	},
 } );

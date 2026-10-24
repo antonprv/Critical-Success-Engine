@@ -37,8 +37,19 @@ namespace CSEngine.Bridge
 		/// <summary>The answer that didn't fit its slot (after <see cref="SendSlot"/> said -1).</summary>
 		public Func<byte[]> TakeTypeScriptOverflow { get; set; } = () => throw new BridgeException( "TypeScript has no answer waiting" );
 
+		/// <summary>
+		/// Sends the fast call in an outgoing fast slot (its depth): 1 when it went, 0 when TypeScript threw (then
+		/// <see cref="TakeTypeScriptError"/> has why). Null: TypeScript takes no fast calls.
+		/// </summary>
+		public Func<int, int>? SendFast { get; set; }
+
+		public Func<string> TakeTypeScriptError { get; set; } = () => "TypeScript failed";
+
 		private int _outgoing;
 		private byte[]? _overflow;
+		private int _fastOutgoing;
+		private int _fastPending = -1;
+		private string? _error;
 
 		/// <summary>What implements a contract (a type) in C# when TypeScript asks: on an entity, else the game's.</summary>
 		public Func<Type, int, object?> Resolver { get; set; } = ( _, _ ) => null;
@@ -73,6 +84,78 @@ namespace CSEngine.Bridge
 			// the request was read whole before the answer was written: the slot is free for it
 			written.CopyTo( Slots.Incoming( depth ) );
 			return written.Length;
+		}
+
+		/// <summary>
+		/// Runs a fast call from TypeScript (numbers in an incoming fast slot: contract, entity, method, count,
+		/// arguments); its result goes where the contract was. 1, or 0 when it failed (then <see cref="TakeError"/>).
+		/// </summary>
+		public int ServeFast( int depth )
+		{
+			Span<double> slot = Slots.FastIncoming( depth );
+			try
+			{
+				int id = (int)slot[ 0 ];
+				int entity = (int)slot[ 1 ];
+				int method = (int)slot[ 2 ];
+				int count = (int)slot[ 3 ];
+				Contract contract = Contracts.Find( id ) ?? throw new BridgeException( $"C# doesn't know the contract {id} (is its .contract.cs in the project?)" );
+				object target = Resolver( contract.Type, entity )
+					?? throw new BridgeException( $"nothing in C# implements {contract.Name}{( entity == NoEntity ? "" : $" on entity {entity}" )} (a component, or a binding in an installer)" );
+				if ( contract.Fast is null || !contract.Fast( target, method, slot.Slice( 4, count ), out double result ) )
+				{
+					throw new BridgeException( $"{contract.Name} method {method} takes no fast call" );
+				}
+				slot[ 0 ] = result;
+				return 1;
+			}
+			catch ( Exception error )
+			{
+				_error = error is BridgeException ? error.Message : $"{error.GetType().Name}: {error.Message}";
+				return 0;
+			}
+		}
+
+		/// <summary>Why the last fast call from TypeScript failed (after <see cref="ServeFast"/> said 0).</summary>
+		public string TakeError()
+		{
+			string error = _error ?? "No error is waiting";
+			_error = null;
+			return error;
+		}
+
+		internal bool CanCallFast => SendFast is not null && _fastOutgoing < SharedSlots.Depths;
+
+		/// <summary>Claims the next outgoing fast slot and writes the call's head; returns where the arguments go.</summary>
+		internal Span<double> BeginFast( int contract, int entity, int method, int count )
+		{
+			Span<double> slot = Slots.FastOutgoing( _fastOutgoing );
+			_fastPending = _fastOutgoing;
+			slot[ 0 ] = contract;
+			slot[ 1 ] = entity;
+			slot[ 2 ] = method;
+			slot[ 3 ] = count;
+			return slot.Slice( 4, count );
+		}
+
+		/// <summary>Sends the call begun by <see cref="BeginFast"/>; returns its result.</summary>
+		internal double CallFast( string contract )
+		{
+			int depth = _fastPending;
+			_fastPending = -1;
+			_fastOutgoing = depth + 1;
+			try
+			{
+				if ( SendFast!( depth ) == 0 )
+				{
+					throw new BridgeException( $"TypeScript {contract}: {TakeTypeScriptError()}" );
+				}
+				return Slots.FastOutgoing( depth )[ 0 ];
+			}
+			finally
+			{
+				_fastOutgoing = depth;
+			}
 		}
 
 		/// <summary>The answer that didn't fit its slot (after <see cref="ServeSlot"/> said -1).</summary>

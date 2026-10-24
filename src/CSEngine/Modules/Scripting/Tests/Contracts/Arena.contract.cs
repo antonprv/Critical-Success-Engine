@@ -107,6 +107,9 @@ namespace Sample
 		int[] Count( double[][] values, bool flag );
 
 		void Fail( string message );
+
+		/// <summary>Numbers and booleans alone: the fast way.</summary>
+		bool Toggle( bool on, double weight );
 	}
 
 	/// <summary>Nothing at all.</summary>
@@ -126,6 +129,13 @@ namespace Sample
 
 		public void Add( int points )
 		{
+			if ( _target.Fast )
+			{
+				Span<double> fast_ = _target.BeginFast( 0, 1 );
+				fast_[ 0 ] = points;
+				_target.CallFast();
+				return;
+			}
 			MessagePackWriter args_ = _target.Begin( 0, 1 );
 			args_.WriteInteger( points );
 			_target.Call();
@@ -133,6 +143,11 @@ namespace Sample
 
 		public int Total()
 		{
+			if ( _target.Fast )
+			{
+				_target.BeginFast( 1, 0 );
+				return (int)_target.CallFast();
+			}
 			_target.Begin( 1, 0 );
 			MessagePackReader result_ = new( _target.Call() );
 			return checked( (int)result_.ReadInteger() );
@@ -184,6 +199,22 @@ namespace Sample
 			MessagePackWriter args_ = _target.Begin( 5, 1 );
 			args_.WriteString( message );
 			_target.Call();
+		}
+
+		public bool Toggle( bool on, double weight )
+		{
+			if ( _target.Fast )
+			{
+				Span<double> fast_ = _target.BeginFast( 6, 2 );
+				fast_[ 0 ] = on ? 1 : 0;
+				fast_[ 1 ] = weight;
+				return _target.CallFast() != 0;
+			}
+			MessagePackWriter args_ = _target.Begin( 6, 2 );
+			args_.WriteBoolean( on );
+			args_.WriteDouble( weight );
+			MessagePackReader result_ = new( _target.Call() );
+			return result_.ReadBoolean();
 		}
 	}
 
@@ -241,8 +272,38 @@ namespace Sample
 				result_.WriteNil();
 				break;
 			}
+			case 6:
+			{
+				bool value_ = target_.Toggle( args_.ReadBoolean(), args_.ReadDouble() );
+				result_.WriteBoolean( value_ );
+				break;
+			}
 			default:
 				throw new BridgeException( $"IArena has no method {method_}" );
+			}
+		}
+	}
+
+	/// <summary>Runs TypeScript's fast calls of <see cref="IArena"/> (its methods of numbers alone).</summary>
+	file static class IArenaFast
+	{
+		public static bool Run( IArena target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				target_.Add( (int)args_[ 0 ] );
+				result_ = 0;
+				return true;
+			case 1:
+				result_ = target_.Total();
+				return true;
+			case 6:
+				result_ = target_.Toggle( args_[ 0 ] != 0, args_[ 1 ] ) ? 1 : 0;
+				return true;
+			default:
+				result_ = 0;
+				return false;
 			}
 		}
 	}
@@ -277,7 +338,7 @@ namespace Sample
 		[ModuleInitializer]
 		internal static void Register()
 		{
-			Contracts.Register<IArena>( "Sample.IArena", target => new IArenaProxy( target ), IArenaDispatch.Run );
+			Contracts.Register<IArena>( "Sample.IArena", target => new IArenaProxy( target ), IArenaDispatch.Run, IArenaFast.Run );
 			Contracts.Register<IEmpty>( "Sample.IEmpty", target => new IEmptyProxy( target ), IEmptyDispatch.Run );
 		}
 	}

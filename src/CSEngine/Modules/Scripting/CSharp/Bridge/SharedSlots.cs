@@ -18,7 +18,21 @@ namespace CSEngine.Bridge
 		/// <summary>Slots each way: calls nested deeper than this take the byte array way.</summary>
 		public const int Depths = 8;
 
+		/// <summary>
+		/// Numbers a fast call takes: contract, entity, method, argument count, then up to <see cref="FastArguments"/>
+		/// arguments; the answer goes where the contract was.
+		/// </summary>
+		public const int FastLength = 16;
+
+		public const int FastArguments = FastLength - 4;
+
 		private readonly byte[] _memory = GC.AllocateArray<byte>( SlotSize * Depths * 2, pinned: true );
+
+		/// <summary>
+		/// The fast calls' numbers (a contract's methods that take and give only numbers and booleans): no MessagePack at
+		/// all, both sides read and write doubles in place. Same depths, same two ways as the byte slots.
+		/// </summary>
+		private readonly double[] _fast = GC.AllocateArray<double>( FastLength * Depths * 2, pinned: true );
 
 		/// <summary>Where the slots start in the runtime's memory (TypeScript sees it in the WebAssembly heap).</summary>
 		public unsafe nint Address
@@ -31,6 +45,24 @@ namespace CSEngine.Bridge
 				}
 			}
 		}
+
+		/// <summary>Where the fast calls' numbers start in the runtime's memory (8-byte aligned).</summary>
+		public unsafe nint FastAddress
+		{
+			get
+			{
+				fixed ( double* start = _fast )
+				{
+					return (nint)start;
+				}
+			}
+		}
+
+		/// <summary>The numbers of a fast call from TypeScript at this depth.</summary>
+		public Span<double> FastIncoming( int depth ) => _fast.AsSpan( depth * FastLength, FastLength );
+
+		/// <summary>The numbers of a fast call to TypeScript at this depth.</summary>
+		public Span<double> FastOutgoing( int depth ) => _fast.AsSpan( ( Depths + depth ) * FastLength, FastLength );
 
 		/// <summary>The slot of a call from TypeScript at this depth (request in, answer out).</summary>
 		public Span<byte> Incoming( int depth ) => _memory.AsSpan( depth * SlotSize, SlotSize );

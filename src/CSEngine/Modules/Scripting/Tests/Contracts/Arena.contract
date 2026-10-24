@@ -22,6 +22,8 @@ contract IArena {
     Find( name: string?, team: Team ): Place?;
     Count( values: double[][], flag: bool ): int[];
     Fail( message: string ): void;
+    /// Numbers and booleans alone: the fast way.
+    Toggle( on: bool, weight: double ): bool;
 }
 
 /// Nothing at all.

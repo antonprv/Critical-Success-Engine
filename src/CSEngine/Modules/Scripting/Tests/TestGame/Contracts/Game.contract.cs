@@ -46,6 +46,12 @@ namespace TestGame
 
 		public int Add( int amount )
 		{
+			if ( _target.Fast )
+			{
+				Span<double> fast_ = _target.BeginFast( 0, 1 );
+				fast_[ 0 ] = amount;
+				return (int)_target.CallFast();
+			}
 			MessagePackWriter args_ = _target.Begin( 0, 1 );
 			args_.WriteInteger( amount );
 			MessagePackReader result_ = new( _target.Call() );
@@ -81,6 +87,23 @@ namespace TestGame
 			}
 			default:
 				throw new BridgeException( $"ICounter has no method {method_}" );
+			}
+		}
+	}
+
+	/// <summary>Runs TypeScript's fast calls of <see cref="ICounter"/> (its methods of numbers alone).</summary>
+	file static class ICounterFast
+	{
+		public static bool Run( ICounter target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				result_ = target_.Add( (int)args_[ 0 ] );
+				return true;
+			default:
+				result_ = 0;
+				return false;
 			}
 		}
 	}
@@ -136,6 +159,11 @@ namespace TestGame
 
 		public int Ticks()
 		{
+			if ( _target.Fast )
+			{
+				_target.BeginFast( 0, 0 );
+				return (int)_target.CallFast();
+			}
 			_target.Begin( 0, 0 );
 			MessagePackReader result_ = new( _target.Call() );
 			return checked( (int)result_.ReadInteger() );
@@ -161,15 +189,32 @@ namespace TestGame
 		}
 	}
 
+	/// <summary>Runs TypeScript's fast calls of <see cref="IClock"/> (its methods of numbers alone).</summary>
+	file static class IClockFast
+	{
+		public static bool Run( IClock target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				result_ = target_.Ticks();
+				return true;
+			default:
+				result_ = 0;
+				return false;
+			}
+		}
+	}
+
 	/// <summary>Makes the contracts of this file known to the bridge when the assembly loads.</summary>
 	internal static class Game_Contracts
 	{
 		[ModuleInitializer]
 		internal static void Register()
 		{
-			Contracts.Register<ICounter>( "TestGame.ICounter", target => new ICounterProxy( target ), ICounterDispatch.Run );
+			Contracts.Register<ICounter>( "TestGame.ICounter", target => new ICounterProxy( target ), ICounterDispatch.Run, ICounterFast.Run );
 			Contracts.Register<IGreeter>( "TestGame.IGreeter", target => new IGreeterProxy( target ), IGreeterDispatch.Run );
-			Contracts.Register<IClock>( "TestGame.IClock", target => new IClockProxy( target ), IClockDispatch.Run );
+			Contracts.Register<IClock>( "TestGame.IClock", target => new IClockProxy( target ), IClockDispatch.Run, IClockFast.Run );
 		}
 	}
 }

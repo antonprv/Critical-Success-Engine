@@ -15,15 +15,26 @@ export interface IRound {
 export const IRound = Contract<IRound>( "TemplateProject.IRound" );
 
 RegisterContract( IRound, {
-	Proxy: ( call_ ) => ( {
-		CoinsLeft: (): number => call_( 0, [] ) as number,
-		SecondsLeft: (): number => call_( 1, [] ) as number,
+	Proxy: ( call_, fast_ ) => ( {
+		CoinsLeft: (): number => fast_
+			? fast_.Call( 0, 0 )
+			: call_( 0, [] ) as number,
+		SecondsLeft: (): number => fast_
+			? fast_.Call( 1, 0 )
+			: call_( 1, [] ) as number,
 	} ),
 	Dispatch: ( target_, method_, args_ ) => {
 		switch ( method_ ) {
 			case 0: return target_.CoinsLeft();
 			case 1: return target_.SecondsLeft();
 			default: throw new Error( `IRound has no method ${ method_ }` );
+		}
+	},
+	DispatchFast: ( target_, method_, n_, at_ ) => {
+		switch ( method_ ) {
+			case 0: return target_.CoinsLeft();
+			case 1: return target_.SecondsLeft();
+			default: return undefined;
 		}
 	},
 } );
@@ -37,13 +48,21 @@ export interface IStreaks {
 export const IStreaks = Contract<IStreaks>( "TemplateProject.IStreaks" );
 
 RegisterContract( IStreaks, {
-	Proxy: ( call_ ) => ( {
-		Best: (): number => call_( 0, [] ) as number,
+	Proxy: ( call_, fast_ ) => ( {
+		Best: (): number => fast_
+			? fast_.Call( 0, 0 )
+			: call_( 0, [] ) as number,
 	} ),
 	Dispatch: ( target_, method_, args_ ) => {
 		switch ( method_ ) {
 			case 0: return target_.Best();
 			default: throw new Error( `IStreaks has no method ${ method_ }` );
+		}
+	},
+	DispatchFast: ( target_, method_, n_, at_ ) => {
+		switch ( method_ ) {
+			case 0: return target_.Best();
+			default: return undefined;
 		}
 	},
 } );

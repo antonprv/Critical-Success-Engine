@@ -27,6 +27,8 @@ namespace CSEngine.Scripting.Tests
 		public int[] Count( double[][] values, bool flag ) => values.Select( row => flag ? row.Length : (int)row.Sum() ).ToArray();
 
 		public void Fail( string message ) => throw new InvalidOperationException( message );
+
+		public bool Toggle( bool on, double weight ) => weight < 0 ? throw new InvalidOperationException( "negative" ) : on && weight > 1;
 	}
 
 	/// <summary>A C# service of the game, bound by its installer.</summary>
@@ -81,6 +83,8 @@ namespace CSEngine.Scripting.Tests
 		public int[] Count( double[][] values, bool flag ) => _own.Count( values, flag );
 
 		public void Fail( string message ) => _own.Fail( message );
+
+		public bool Toggle( bool on, double weight ) => _own.Toggle( on, weight );
 	}
 
 	public interface IUnbound
@@ -236,6 +240,8 @@ namespace CSEngine.Scripting.Tests
 			public void Fail( string message )
 			{
 			}
+
+			public bool Toggle( bool on, double weight ) => on;
 		}
 
 		[Fact]
@@ -318,6 +324,86 @@ namespace CSEngine.Scripting.Tests
 				.Lifecycle( 1, Lifecycle.Awake ).ToArray() ) );
 			Assert.Equal( (1, "InvalidOperationException: NeedyComponent._missing needs IUnbound, and nothing is bound to it"), results.Errors.Single() );
 			Assert.True( NeedyComponent.Woke );
+		}
+
+		/// <summary>The caller's outgoing fast slots wired to the served bridge's incoming ones, as TypeScript does it.</summary>
+		private static void ThroughFast( ScriptBridge caller, ScriptBridge served )
+		{
+			int depth = 0;
+			caller.SendFast = slot =>
+			{
+				caller.Slots.FastOutgoing( slot ).CopyTo( served.Slots.FastIncoming( depth ) );
+				int status = served.ServeFast( depth++ );
+				depth--;
+				caller.Slots.FastOutgoing( slot )[ 0 ] = served.Slots.FastIncoming( depth )[ 0 ];
+				return status;
+			};
+			caller.TakeTypeScriptError = served.TakeError;
+		}
+
+		[Fact]
+		public void MethodsOfNumbersAloneGoTheFastWay()
+		{
+			ScriptBridge served = new();
+			Arena arena = new();
+			served.Resolver = ( type, entity ) => entity == 9 ? null : type == typeof( IArena ) ? arena : new object();
+			ScriptBridge caller = new() { Send = _ => throw new InvalidOperationException( "the MessagePack way was taken" ) };
+			ThroughFast( caller, served );
+			IArena proxy = caller.TypeScript<IArena>( 7 );
+
+			proxy.Add( 5 );
+			proxy.Add( 2 );
+			Assert.Equal( 7, proxy.Total() );
+			Assert.Equal( 7, arena.Points );
+			Assert.True( proxy.Toggle( true, 2 ) );
+			Assert.False( proxy.Toggle( false, 2 ) );
+			// a method of other values still takes MessagePack
+			Assert.Equal( "the MessagePack way was taken", Assert.Throws<InvalidOperationException>( () => proxy.Fail( "x" ) ).Message );
+			// failures cross back as the error
+			Assert.Equal( "TypeScript Sample.IArena: InvalidOperationException: negative", Assert.Throws<BridgeException>( () => proxy.Toggle( true, -1 ) ).Message );
+			Assert.Contains( "nothing in C# implements Sample.IArena on entity 9", Assert.Throws<BridgeException>( () => caller.TypeScript<IArena>( 9 ).Total() ).Message );
+			Assert.Equal( "No error is waiting", served.TakeError() );
+		}
+
+		[Fact]
+		public void TheServedSideRefusesWhatItCantRun()
+		{
+			ScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };
+			string Serve( int id, int method )
+			{
+				Span<double> slot = served.Slots.FastIncoming( 0 );
+				slot[ 0 ] = id;
+				slot[ 1 ] = -1;
+				slot[ 2 ] = method;
+				slot[ 3 ] = 0;
+				Assert.Equal( 0, served.ServeFast( 0 ) );
+				return served.TakeError();
+			}
+
+			Assert.Equal( "C# doesn't know the contract 12345 (is its .contract.cs in the project?)", Serve( 12345, 0 ) );
+			// Echo takes a struct: no fast way
+			Assert.Equal( "Sample.IArena method 2 takes no fast call", Serve( Contracts.IdOf( "Sample.IArena" ), 2 ) );
+			// a contract without fast methods
+			Assert.Equal( "Sample.IEmpty method 0 takes no fast call", Serve( Contracts.IdOf( "Sample.IEmpty" ), 0 ) );
+		}
+
+		public interface IFirst
+		{
+		}
+
+		public interface ISecond
+		{
+		}
+
+		[Fact]
+		public void ContractsAreNumberedAsTypeScriptNumbersThemAndTwoNumbersNeverMeet()
+		{
+			// FNV-1a (TypeScript: ContractId gives the same)
+			Assert.Equal( 1734512937, Contracts.IdOf( "PerfSuite.ICounter" ) );
+			Assert.Equal( -468965076, Contracts.IdOf( "a" ) );
+			Contracts.Register<IFirst>( "Sample.C162789", _ => null!, ( IFirst _, int _, ref Messaging.MessagePackReader _, Messaging.MessagePackWriter _ ) => { } );
+			Assert.Equal( "The contracts Sample.C162789 and Sample.C379192 have the same id: rename one",
+				Assert.Throws<BridgeException>( () => Contracts.Register<ISecond>( "Sample.C379192", _ => null!, ( ISecond _, int _, ref Messaging.MessagePackReader _, Messaging.MessagePackWriter _ ) => { } ) ).Message );
 		}
 	}
 }

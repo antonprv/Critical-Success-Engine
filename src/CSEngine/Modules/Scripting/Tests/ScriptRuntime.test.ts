@@ -281,6 +281,8 @@ describe( "LoadScriptsWasm", () => {
 		Call( request: Uint8Array ): Uint8Array;
 		CallSlot( depth: number, length: number ): number;
 		TakeOverflow(): Uint8Array;
+		CallFast( depth: number ): number;
+		TakeError(): string;
 	};
 	const imports = new Map<string, Imports>();
 	// the WebAssembly heap: one-byte slots at 0 (incoming) and 1 (outgoing)
@@ -414,6 +416,92 @@ describe( "LoadScriptsWasm", () => {
 			expect( heap[1] ).toBe( 10 );
 			expect( bridge.TakeOverflow ).toBeTypeOf( "function" );
 			expect( () => bridge.TakeOverflow() ).not.toThrow();
+			// a runtime built before the fast calls: none
+			expect( backend.Fast ).toBeNull();
+		},
+	);
+
+	it(
+		"fast calls: the pinned numbers viewed as doubles (anew when the "
+			+ "memory "
+			+ "grew), C#'s fast calls reach the server given to ServeFast",
+		async () => {
+			let memory = new Uint8Array( 1024 );
+			const Fast = ( address: number ) => ( {
+				create: async () => ( {
+					getConfig: () => ( { mainAssemblyName: "MyGame" } ),
+					localHeapViewU8: () => memory,
+					setModuleImports: ( name: string, given: Imports ) => {
+						imports.set( name, given );
+					},
+					getAssemblyExports: async () => ( {
+						CSEngine: {
+							Browser: {
+								ScriptExports: {
+									Start: () => "", Run: () => NoResults,
+									Call: ( r: Uint8Array ) => r,
+									SlotsAddress: () => 0, SlotSize: () => 1,
+									SlotDepths: () => 1,
+									CallSlot: () => 0,
+									TakeOverflow: () => new Uint8Array(),
+									FastAddress: () => address,
+									FastLength: () => 4,
+									// C# doubles the number in the slot
+									CallFast: () => {
+										const n = new Float64Array(
+											memory.buffer,
+											address,
+											1,
+										);
+
+										n[0] = n[0]! * 2;
+										return 1;
+									},
+									TakeError: () => "from C#",
+								},
+							},
+						},
+					} ),
+				} ),
+			} );
+			const backend = await LoadScriptsWasm(
+				"file:///b/dotnet.js",
+				async () => ( { dotnet: Fast( 256 ) } ),
+			);
+			const fast = backend.Fast!;
+			const view = fast.View();
+
+			expect( [ view.length, view.byteOffset, fast.Length, fast.Depths ] )
+				.toEqual( [ 8, 256, 4, 1 ] );
+			expect( fast.View() ).toBe( view );
+			view[0] = 21;
+			expect( fast.Call( 0 ) ).toBe( 1 );
+			expect( fast.View()[0] ).toBe( 42 );
+			expect( fast.TakeError() ).toBe( "from C#" );
+			// the memory grew: a new view of the new buffer
+			memory = new Uint8Array( 2048 );
+			expect( fast.View() ).not.toBe( view );
+			expect( fast.View().buffer ).toBe( memory.buffer );
+
+			const bridge = imports.get( "cse-bridge" )!;
+
+			expect( bridge.CallFast( 0 ) ).toBe( 0 );
+			expect( bridge.TakeError() )
+				.toBe( "C# called TypeScript before the bridge was ready" );
+			backend.ServeFast!( {
+				ServeFast: ( depth ) => depth + 5,
+				TakeError: () => "from TypeScript",
+			} );
+			expect( bridge.CallFast( 2 ) ).toBe( 7 );
+			expect( bridge.TakeError() ).toBe( "from TypeScript" );
+
+			// numbers not 8-byte aligned can't be viewed as doubles: none
+			const unaligned = await LoadScriptsWasm(
+				"file:///b/dotnet.js",
+				async () => ( { dotnet: Fast( 3 ) } ),
+			);
+
+			expect( unaligned.Fast ).toBeNull();
 		},
 	);
 } );

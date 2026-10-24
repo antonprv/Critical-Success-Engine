@@ -28,6 +28,8 @@ namespace CSEngine.Browser
 			_host.Bridge.Send = CallTypeScript;
 			_host.Bridge.SendSlot = CallTypeScriptSlot;
 			_host.Bridge.TakeTypeScriptOverflow = TakeTypeScriptOverflow;
+			_host.Bridge.SendFast = CallTypeScriptFast;
+			_host.Bridge.TakeTypeScriptError = TakeTypeScriptError;
 			_host.Registry.Register( Assembly.Load( assemblyName ) );
 			return string.Join( ",", _host.Registry.Names );
 		}
@@ -69,6 +71,29 @@ namespace CSEngine.Browser
 
 		[JSImport( "TakeOverflow", "cse-bridge" )]
 		private static partial byte[] TakeTypeScriptOverflow();
+
+		// The fast calls (Bridge/SharedSlots.cs): a contract's methods of numbers alone, as doubles in place.
+
+		/// <summary>Where the fast calls' numbers are in the WebAssembly memory.</summary>
+		[JSExport]
+		public static int FastAddress() => (int)Host.Bridge.Slots.FastAddress;
+
+		[JSExport]
+		public static int FastLength() => SharedSlots.FastLength;
+
+		/// <summary>TypeScript calling C# with its numbers in an incoming fast slot: 1, or 0 (then TakeError).</summary>
+		[JSExport]
+		public static int CallFast( int depth ) => Host.Bridge.ServeFast( depth );
+
+		[JSExport]
+		public static string TakeError() => Host.Bridge.TakeError();
+
+		/// <summary>C# calling TypeScript with its numbers in an outgoing fast slot: 1, or 0 (then TakeError).</summary>
+		[JSImport( "CallFast", "cse-bridge" )]
+		private static partial int CallTypeScriptFast( int depth );
+
+		[JSImport( "TakeError", "cse-bridge" )]
+		private static partial string TakeTypeScriptError();
 
 		private static ScriptHost Host => _host ?? throw new InvalidOperationException( "ScriptExports.Start was not called" );
 	}

@@ -69,6 +69,12 @@ namespace PerfSuite
 
 		public int Add( int amount )
 		{
+			if ( _target.Fast )
+			{
+				Span<double> fast_ = _target.BeginFast( 0, 1 );
+				fast_[ 0 ] = amount;
+				return (int)_target.CallFast();
+			}
 			MessagePackWriter args_ = _target.Begin( 0, 1 );
 			args_.WriteInteger( amount );
 			MessagePackReader result_ = new( _target.Call() );
@@ -109,6 +115,23 @@ namespace PerfSuite
 		}
 	}
 
+	/// <summary>Runs TypeScript's fast calls of <see cref="ICounter"/> (its methods of numbers alone).</summary>
+	file static class ICounterFast
+	{
+		public static bool Run( ICounter target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				result_ = target_.Add( (int)args_[ 0 ] );
+				return true;
+			default:
+				result_ = 0;
+				return false;
+			}
+		}
+	}
+
 	/// <summary>Calls the TypeScript side of <see cref="IClock"/> (whatever implements it there).</summary>
 	file sealed class IClockProxy : IClock
 	{
@@ -121,6 +144,11 @@ namespace PerfSuite
 
 		public double Now()
 		{
+			if ( _target.Fast )
+			{
+				_target.BeginFast( 0, 0 );
+				return _target.CallFast();
+			}
 			_target.Begin( 0, 0 );
 			MessagePackReader result_ = new( _target.Call() );
 			return result_.ReadDouble();
@@ -146,14 +174,31 @@ namespace PerfSuite
 		}
 	}
 
+	/// <summary>Runs TypeScript's fast calls of <see cref="IClock"/> (its methods of numbers alone).</summary>
+	file static class IClockFast
+	{
+		public static bool Run( IClock target_, int method_, ReadOnlySpan<double> args_, out double result_ )
+		{
+			switch ( method_ )
+			{
+			case 0:
+				result_ = target_.Now();
+				return true;
+			default:
+				result_ = 0;
+				return false;
+			}
+		}
+	}
+
 	/// <summary>Makes the contracts of this file known to the bridge when the assembly loads.</summary>
 	internal static class Source_Contracts_Perf_Contracts
 	{
 		[ModuleInitializer]
 		internal static void Register()
 		{
-			Contracts.Register<ICounter>( "PerfSuite.ICounter", target => new ICounterProxy( target ), ICounterDispatch.Run );
-			Contracts.Register<IClock>( "PerfSuite.IClock", target => new IClockProxy( target ), IClockDispatch.Run );
+			Contracts.Register<ICounter>( "PerfSuite.ICounter", target => new ICounterProxy( target ), ICounterDispatch.Run, ICounterFast.Run );
+			Contracts.Register<IClock>( "PerfSuite.IClock", target => new IClockProxy( target ), IClockDispatch.Run, IClockFast.Run );
 		}
 	}
 }
