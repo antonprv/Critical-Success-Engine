@@ -71,6 +71,11 @@ export class GameRules extends Component implements IRound {
 
 	private _showing = false;
 
+	// what the HUD shows now (NaN: nothing yet)
+	private _shownCoins = Number.NaN;
+
+	private _shownTime = Number.NaN;
+
 	private readonly _hudText = new Map<string, string>();
 
 	public TimeLimitSeconds = 60;
@@ -201,18 +206,31 @@ export class GameRules extends Component implements IRound {
 			this._showing = true;
 			this._ui.Show( HudId );
 		}
-		this.SetHudText(
-			"Coins",
-			`Coins: ${ this.Collected } / ${ this.Total }`,
-		);
-		this.SetHudText(
-			"Time",
-			this.State === CoinHuntState.Playing
-				? `Time: ${ this.TimeLeft.toFixed( 1 ) }`
-				: this.State === CoinHuntState.Won
-					? "YOU WIN - R to restart"
-					: "TIME'S UP - R to restart",
-		);
+		// the text made only when what it shows changed (to a tenth of a
+		// second): a string a frame is garbage for nothing
+		const coins = this.Collected * 1000 + this.Total;
+		const time = this.State === CoinHuntState.Playing
+			? FMath.Round( this.TimeLeft * 10 )
+			: -1 - this.State;
+
+		if ( coins !== this._shownCoins ) {
+			this._shownCoins = coins;
+			this.SetHudText(
+				"Coins",
+				`Coins: ${ this.Collected } / ${ this.Total }`,
+			);
+		}
+		if ( time !== this._shownTime ) {
+			this._shownTime = time;
+			this.SetHudText(
+				"Time",
+				this.State === CoinHuntState.Playing
+					? `Time: ${ ( time / 10 ).toFixed( 1 ) }`
+					: this.State === CoinHuntState.Won
+						? "YOU WIN - R to restart"
+						: "TIME'S UP - R to restart",
+			);
+		}
 	}
 
 	/**

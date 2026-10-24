@@ -32,6 +32,15 @@ import {
  * change `Velocity` from OnPhysicsUpdate). Keys: WASD, Space, N noclip, 1-5
  * presets.
  */
+/** The keys that pick a movement preset. */
+const PresetKeys: readonly ( readonly [string, MovementPreset] )[] = [
+	["Digit1", MovementPreset.Quake],
+	["Digit2", MovementPreset.Realistic],
+	["Digit3", MovementPreset.Hybrid],
+	["Digit4", MovementPreset.Doom3],
+	["Digit5", MovementPreset.QuakeStrafeDoom2016],
+];
+
 export class MoverComponent extends CharacterBody {
 	public RotationSpeed = 6;
 
@@ -136,15 +145,7 @@ export class MoverComponent extends CharacterBody {
 			this.SetNoclip( !this._noclip );
 		}
 
-		const presets: [string, MovementPreset][] = [
-			["Digit1", MovementPreset.Quake],
-			["Digit2", MovementPreset.Realistic],
-			["Digit3", MovementPreset.Hybrid],
-			["Digit4", MovementPreset.Doom3],
-			["Digit5", MovementPreset.QuakeStrafeDoom2016],
-		];
-
-		for ( const [key, preset] of presets ) {
+		for ( const [key, preset] of PresetKeys ) {
 			if ( input.JustPressed( key ) ) {
 				this.SetMovementMode( preset );
 			}
@@ -202,30 +203,53 @@ export class MoverComponent extends CharacterBody {
 			return;
 		}
 
-		const horizontalSpeed = FMath.Length2(
-			this.Velocity.X,
-			this.Velocity.Z,
+		// the lines are written again only when what they show changed (to a
+		// tenth): a string a frame each is garbage for nothing
+		const speed = FMath.Round(
+			FMath.Length2( this.Velocity.X, this.Velocity.Z ) * 10,
 		);
-		ui.SetHud(
-			"mover.mode",
-			`Mode: ${
-				MovementPreset[this._currentMode]
-			}${ this._noclip ? "  (NOCLIP)" : "" }`,
-		);
-		ui.SetHud(
-			"mover.speed",
-			`Speed: ${ horizontalSpeed.toFixed( 1 ) } m/s   `
-				+ `Vertical: ${ this.Velocity.Y.toFixed( 1 ) }`,
-		);
+		const vertical = FMath.Round( this.Velocity.Y * 10 );
+		const ground = this.IsOnFloor ? this.GroundEntityId : -1;
+		const hud = this._hud;
 
-		const ground = this.GroundEntityId
-			? this.Engine.World.Get( this.GroundEntityId )
-			: undefined;
-		ui.SetHud(
-			"mover.floor",
-			`Floor: ${ this.IsOnFloor ? ground?.Name ?? "yes" : "air" }`,
-		);
+		if ( hud.Mode !== this._currentMode || hud.Noclip !== this._noclip ) {
+			hud.Mode = this._currentMode;
+			hud.Noclip = this._noclip;
+			ui.SetHud(
+				"mover.mode",
+				`Mode: ${
+					MovementPreset[this._currentMode]
+				}${ this._noclip ? "  (NOCLIP)" : "" }`,
+			);
+		}
+		if ( hud.Speed !== speed || hud.Vertical !== vertical ) {
+			hud.Speed = speed;
+			hud.Vertical = vertical;
+			ui.SetHud(
+				"mover.speed",
+				`Speed: ${ ( speed / 10 ).toFixed( 1 ) } m/s   `
+					+ `Vertical: ${ ( vertical / 10 ).toFixed( 1 ) }`,
+			);
+		}
+		if ( hud.Ground !== ground ) {
+			hud.Ground = ground;
+			const entity = ground > 0
+				? this.Engine.World.Get( ground )
+				: undefined;
+
+			ui.SetHud(
+				"mover.floor",
+				`Floor: ${ ground >= 0 ? entity?.Name ?? "yes" : "air" }`,
+			);
+		}
 	}
+
+	/** What the HUD shows now (NaN: not shown yet). */
+	private readonly _hud = {
+		Mode: Number.NaN, Noclip: false, Speed: Number.NaN,
+		Vertical: Number.NaN,
+		Ground: Number.NaN,
+	};
 
 	//#endregion
 

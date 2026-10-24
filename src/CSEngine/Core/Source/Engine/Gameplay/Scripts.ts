@@ -42,13 +42,23 @@ export class HudText extends Component {
 	public Lines: string[] = [];
 
 	public override OnUIUpdate( ui: UiService ): void {
-		this.Lines.forEach(
-			( line, index ) => ui.SetHud(
-				`hint.${ this.Entity.Id }.${ index }`,
-				line,
-			),
-		);
+		// the keys made once, the lines written when one changed
+		for ( let i = 0; i < this.Lines.length; i++ ) {
+			const line = this.Lines[i]!;
+
+			if ( this._shown[i] !== line ) {
+				this._shown[i] = line;
+				ui.SetHud(
+					this._keys[i] ??= `hint.${ this.Entity.Id }.${ i }`,
+					line,
+				);
+			}
+		}
 	}
+
+	private readonly _shown: string[] = [];
+
+	private readonly _keys: string[] = [];
 }
 
 /**
