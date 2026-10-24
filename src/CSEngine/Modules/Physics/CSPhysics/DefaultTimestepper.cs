@@ -27,22 +27,32 @@ namespace CSPhysics
 
 		public void Timestep( Simulation simulation, float dt, IThreadDispatcher threadDispatcher = null )
 		{
+			// CSE: each phase timed (Simulation.Timings)
+			StepTimings timings = simulation.Timings;
+			timings.Begin();
 			simulation.Sleep( threadDispatcher );
 			Slept?.Invoke( dt, threadDispatcher );
+			timings.End( StepPhase.Sleep );
 
 			simulation.PredictBoundingBoxes( dt, threadDispatcher );
 			BeforeCollisionDetection?.Invoke( dt, threadDispatcher );
+			timings.End( StepPhase.BoundingBoxes );
 
 			simulation.CollisionDetection( dt, threadDispatcher );
 			CollisionsDetected?.Invoke( dt, threadDispatcher );
+			timings.End( StepPhase.Flush );
 
 			// CSE: continuous collision after the solver (Box3D's): the start poses before it, the sweeps after
 			simulation.Continuous.Capture();
+			timings.End( StepPhase.Continuous );
 			simulation.Solve( dt, threadDispatcher );
+			timings.End( StepPhase.Solve );
 			simulation.Continuous.Resolve();
 			ConstraintsSolved?.Invoke( dt, threadDispatcher );
+			timings.Add( StepPhase.Continuous );
 
 			simulation.IncrementallyOptimizeDataStructures( threadDispatcher );
+			timings.End( StepPhase.Optimize );
 		}
 	}
 }

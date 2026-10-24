@@ -41,6 +41,16 @@ let loopHandle: ReturnType<typeof setInterval> | null = null;
 let lastTickTime = 0;
 let accumulator = 0;
 
+/**
+ * The parts of a physics step the bridge times (CSPhysics.StepPhase), as
+ * perf channels.
+ */
+const StepPhaseNames = [
+	"phase.sleep", "phase.bounds", "phase.broadphase", "phase.collisions",
+	"phase.flush", "phase.solve",
+	"phase.continuous", "phase.optimize", "phase.before", "phase.after",
+];
+
 /** What ApplySdf leaves of the time before the next step (timer slack). */
 const SdfMarginMs = 2;
 let sdfPort: MessagePort | null = null;
@@ -121,6 +131,12 @@ function StepOnce( simulation: PhysicsWorld ): void {
 		const result = simulation.Step( fixedTimestepMs / 1000 );
 		perf.End( "physics", begin );
 		perf.Add( "bodies", result.bodyCount );
+
+		const phases = simulation.ReadStepPhases();
+
+		for ( let k = 0; k < StepPhaseNames.length; k++ ) {
+			perf.Add( StepPhaseNames[k]!, phases[k] ?? 0 );
+		}
 		const message: PhysicsToGameLogicMessage = {
 			state: PhysState.Step,
 			step: result.step,

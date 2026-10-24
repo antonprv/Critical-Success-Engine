@@ -808,6 +808,7 @@ export function CreateBridge() {
 			return View( Float64Array.from( out ) );
 		},
 		GetLastOverlapEvents: () => View( Int32Array.from( World().events ) ),
+		GetStepPhases: () => View( new Float64Array( 10 ) ),
 		//#endregion
 	};
 }

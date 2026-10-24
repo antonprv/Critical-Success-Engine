@@ -212,6 +212,13 @@ export interface PhysicsBridgeExports {
 	SetContinuousCollision( enabled: boolean ): void;
 
 	/**
+	 * Where the last Step's time went, in ms: sleep, bounding boxes, broad
+	 * phase, collisions, flush, solve, continuous, optimize, before the
+	 * timestep (characters, kinematics), after it (contacts, sensors).
+	 */
+	GetStepPhases(): BridgeView<Float64Array<ArrayBuffer>>;
+
+	/**
 	 * What the character wants; a jump is held until a step uses it. With
 	 * `setVelocity` the next step starts from velocity (a script set it).
 	 */

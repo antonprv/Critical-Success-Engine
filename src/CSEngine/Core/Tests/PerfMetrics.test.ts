@@ -53,7 +53,7 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				},
 				{
 					physics: [0.3], bodies: [7], commands: [0.5, 0.25],
-					sdf: [2, 4],
+					sdf: [2, 4], "phase.solve": [1, 3, 2],
 				},
 			);
 			expect( summary ).toEqual( {
@@ -64,6 +64,7 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 				logicP50: 0.5, logicP95: 0.5, csharpP50: 0.1, stepP50: 0.2,
 				physicsP50: 0.3, physicsP95: 0.3, bodies: 7, physicsRealtime: 1,
 				physicsCommandsMs: 0.8, physicsSdfMs: 6, physicsSdfP95: 4,
+				physicsPhases: { solve: 2 },
 				crossings: 3, crossingKB: 1.5,
 			} );
 			expect( Summarize( {}, {}, {} ).fps ).toBe( 0 );
@@ -92,6 +93,12 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 			);
 			expect( combined )
 				.toEqual( { fps: 110, draws: 3, fpsMin: 100, fpsMax: 120 } );
+			// a group of metrics: each one's median
+			expect( Combine( [
+				{ fps: 1, physicsPhases: { solve: 1, after: 5 } },
+				{ fps: 1, physicsPhases: { solve: 3, after: 4 } },
+				{ fps: 1, physicsPhases: { solve: 2, after: 6 } },
+			] ).physicsPhases ).toEqual( { solve: 2, after: 5 } );
 			// the stutter numbers take the worst window, not the median one
 			expect( Combine( [
 				{ fps: 1, maxFrame: 3, hitches: 1, low1: 300, low01: 200 },

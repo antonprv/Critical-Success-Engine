@@ -1063,6 +1063,14 @@ export class PhysicsWorld {
 		};
 	}
 
+	/**
+	 * Where the last step's time went in the physics, in ms by part
+	 * (StepPhaseNames): for the perf stand.
+	 */
+	public ReadStepPhases(): Float64Array {
+		return ReadView( this._bridge.GetStepPhases() );
+	}
+
 	// Fresh buffers every tick on purpose: once a buffer is in postMessage's
 	// transfer list it is permanently detached from this realm, so there is no
 	// pool to safely reuse.

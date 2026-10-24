@@ -1,7 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using CSPhysics;
+
+using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
 using Xunit;
 using Xunit.Abstractions;
@@ -23,7 +27,7 @@ namespace Physics.Tests
 
 		private static PhysicsTransform At( float x, float y, float z ) => PhysicsTransform.FromPosition( new Vector3( x, y, z ) );
 
-		private static (double Milliseconds, int Fast) Run( bool continuous, bool threads )
+		private static (double Milliseconds, int Fast, double[] Phases) Run( bool continuous, bool threads )
 		{
 			using PhysicsWorld world = new PhysicsWorld( new PhysicsWorldSettings( new Vector3( 0, -9.81f, 0 ), useMultithreading: threads ) );
 			world.Simulation.Continuous.Enabled = continuous;
@@ -51,13 +55,18 @@ namespace Physics.Tests
 				Step();
 			}
 			int fast = 0;
+			double[] phases = new double[ StepTimings.PhaseCount ];
 			Stopwatch watch = Stopwatch.StartNew();
 			for ( int i = 0; i < 180; i++ )
 			{
 				Step();
 				fast += world.ContinuousFastBodies;
+				for ( int k = 0; k < phases.Length; k++ )
+				{
+					phases[ k ] += world.StepPhaseMilliseconds[ k ] / 180;
+				}
 			}
-			return (watch.Elapsed.TotalMilliseconds / 180, fast / 180);
+			return (watch.Elapsed.TotalMilliseconds / 180, fast / 180, phases);
 		}
 
 		[Fact]
@@ -65,9 +74,10 @@ namespace Physics.Tests
 		{
 			foreach ( bool threads in new[] { false, true } )
 			{
-				(double on, int fast) = Run( true, threads );
-				(double off, _) = Run( false, threads );
+				(double on, int fast, double[] phases) = Run( true, threads );
+				(double off, _, _) = Run( false, threads );
 				_output.WriteLine( $"threads {threads}: {on:F2} ms with the continuous pass ({fast} fast bodies a step), {off:F2} ms without" );
+				_output.WriteLine( "  " + string.Join( ", ", Enum.GetValues<StepPhase>().Select( p => $"{p} {phases[ (int)p ]:F2}" ) ) );
 				if ( !threads )
 				{
 					Assert.True( on < off * 1.3, $"the continuous pass: {on:F2} ms against {off:F2} ms" );

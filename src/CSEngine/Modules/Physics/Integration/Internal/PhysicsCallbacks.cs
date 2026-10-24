@@ -16,34 +16,37 @@ using System.Runtime.CompilerServices;
 namespace Physics.Internal
 {
 	/// <summary>
-	/// Thread-safe sink that the narrow phase callbacks push overlapping pairs into during
-	/// collision detection. <see cref="PhysicsWorld"/> drains it after each Timestep call to
-	/// diff against the previous frame's set and produce <see cref="OverlapEvent"/>s.
+	/// Where the narrow phase callbacks put the touching pairs during collision detection: one list a worker thread (no
+	/// lock per pair - there were thousands a step), merged when <see cref="PhysicsWorld"/> drains it after the timestep
+	/// to diff against the previous step's set and produce <see cref="OverlapEvent"/>s.
 	/// </summary>
 	internal sealed class ContactPairSink
 	{
-		private readonly object _lock = new object();
-		private List<ContactPairKey> _filling = new List<ContactPairKey>( 256 );
-		private List<ContactPairKey> _drained = new List<ContactPairKey>( 256 );
+		private readonly List<ContactPairKey>[] _workers;
+		private readonly List<ContactPairKey> _drained = new List<ContactPairKey>( 256 );
 
-		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		public void Report( ContactPairKey key )
+		public ContactPairSink( int workerCount )
 		{
-			lock ( _lock )
+			_workers = new List<ContactPairKey>[ workerCount ];
+			for ( int i = 0; i < workerCount; i++ )
 			{
-				_filling.Add( key );
+				_workers[ i ] = new List<ContactPairKey>( 256 );
 			}
 		}
 
-		/// <summary>The pairs reported since the last call. Two lists take turns, so nothing is allocated per step.</summary>
+		[MethodImpl( MethodImplOptions.AggressiveInlining )]
+		public void Report( int workerIndex, ContactPairKey key ) => _workers[ workerIndex ].Add( key );
+
+		/// <summary>The pairs reported since the last call. The lists are reused, so nothing is allocated per step.</summary>
 		public List<ContactPairKey> DrainAndReset()
 		{
-			lock ( _lock )
+			_drained.Clear();
+			foreach ( List<ContactPairKey> worker in _workers )
 			{
-				(_filling, _drained) = (_drained, _filling);
-				_filling.Clear();
-				return _drained;
+				_drained.AddRange( worker );
+				worker.Clear();
 			}
+			return _drained;
 		}
 	}
 
@@ -173,7 +176,7 @@ namespace Physics.Internal
 
 			if ( manifold.Count > 0 )
 			{
-				Sink.Report( new ContactPairKey( pair.A.Packed, pair.B.Packed ) );
+				Sink.Report( workerIndex, new ContactPairKey( pair.A.Packed, pair.B.Packed ) );
 			}
 
 			return true;

@@ -22,8 +22,11 @@ if (benchBodies) {
 }
 if (process.env.CSE_STIRRED) {
 	for (const continuous of [true, false]) {
-		const { ms, fast } = runStirredBenchmark(P, continuous);
+		// CSE_SOLVE=iterations,substeps tries another solver setting (the engine's: 8,1)
+		const [iterations, substeps] = (process.env.CSE_SOLVE ?? "8,1").split(",").map(Number);
+		const { ms, fast, phases } = runStirredBenchmark(P, continuous, 300, iterations, substeps);
 		console.log(`stirred 2000 balls, continuous ${continuous ? "on" : "off"}: ${ms.toFixed(2)} ms/step, ${fast.toFixed(0)} fast bodies a step`);
+		console.log(`  ${Object.entries(phases).map(([name, value]) => `${name} ${value.toFixed(2)}`).join(", ")}`);
 	}
 }
 if (process.env.CSE_CHUNKS) {

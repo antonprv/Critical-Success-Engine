@@ -100,6 +100,12 @@ export function Summarize( render, logic, physics ) {
 		physicsCommandsMs: round( Sum( physics.commands ), 1 ),
 		physicsSdfMs: round( Sum( physics.sdf ), 1 ),
 		physicsSdfP95: round( Percentile( physics.sdf ?? [], 0.95 ), 3 ),
+		// the physics step's parts (median ms): what to make faster
+		physicsPhases: Object.fromEntries(
+			Object.keys( physics )
+				.filter( ( key ) => key.startsWith( "phase." ) )
+				.map( ( key ) => [ key.slice( 6 ), round( Percentile( physics[key], 0.5 ), 3 ) ] ),
+		),
 		// a frame's crossings of the game logic thread (C# calls, streams)
 		crossings: round( Mean( logic.crossings ?? [] ), 1 ),
 		crossingKB: round( Mean( logic.crossingBytes ?? [] ) / 1024, 2 ),
@@ -127,7 +133,13 @@ export function Combine( windows ) {
 
 	for ( const key of keys ) {
 		const values = windows.map( ( w ) => w[key] );
-		result[key] = Worst[key] ? Worst[key]( ...values ) : Median( values );
+
+		// a group of metrics (the physics step's parts): each one's median
+		result[key] = typeof values[0] === "object" && values[0] !== null
+			? Object.fromEntries( Object.keys( values[0] ).map(
+				( part ) => [ part, Median( values.map( ( v ) => v[part] ) ) ],
+			) )
+			: Worst[key] ? Worst[key]( ...values ) : Median( values );
 	}
 	const rates = windows.map( ( w ) => w.fps );
 	result.fpsMin = Math.min( ...rates );

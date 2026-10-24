@@ -73,13 +73,12 @@ namespace Physics
 			_pool = new BufferPool();
 			_gravity = settings.Gravity;
 			_properties = new CollidableProperty<CollidableUserData>( _pool );
-			_sink = new ContactPairSink();
-
 			if ( settings.UseMultithreading )
 			{
 				int threadCount = FMath.Max( 1, Environment.ProcessorCount - 1 );
 				_dispatcher = threadCount > 1 ? new ThreadDispatcher( threadCount ) : null;
 			}
+			_sink = new ContactPairSink( _dispatcher?.ThreadCount ?? 1 );
 
 			_callbacks = new NarrowPhaseCallbacks(
 				_properties,
@@ -120,12 +119,16 @@ namespace Physics
 		/// </summary>
 		public ReadOnlySpan<OverlapEvent> Step( float dt )
 		{
+			StepTimings timings = _simulation.Timings;
+			timings.Begin();
 			_events.Clear();
 			_surfaces.Apply( dt );
 			_controllers.Step( this, dt, _gravity );
 			_kinematics.Apply( _simulation.Bodies, dt );
+			timings.End( StepPhase.Before );
 			bool isSimulationPaused = dt == 0;
 			_simulation.Timestep( dt, _dispatcher, isSimulationPaused );
+			timings.Begin();
 			_contacts.Update( _sink.DrainAndReset(), _view, _events, _removals );
 			_removals = false;
 			_simulation.Sensors.Update( _dispatcher );
@@ -133,6 +136,7 @@ namespace Physics
 			{
 				_events.Add( new OverlapEvent( e.SensorOwner, e.VisitorOwner, e.Entered ) );
 			}
+			timings.End( StepPhase.After );
 			return CollectionsMarshal.AsSpan( _events );
 		}
 
@@ -149,6 +153,9 @@ namespace Physics
 			get => _simulation.Continuous.Enabled;
 			set => _simulation.Continuous.Enabled = value;
 		}
+
+		/// <summary>Where the last step's time went, in milliseconds by <see cref="StepPhase"/> (diagnostics).</summary>
+		public ReadOnlySpan<double> StepPhaseMilliseconds => _simulation.Timings.Milliseconds;
 
 		/// <summary>Bodies that moved far for their size in the last step and swept their path (diagnostics).</summary>
 		public int ContinuousFastBodies => _simulation.Continuous.FastBodyCount;

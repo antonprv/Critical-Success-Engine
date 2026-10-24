@@ -839,6 +839,10 @@ describe( "PhysicsWorker", () => {
 			reply( { state: PhysState.SyncAck, token: 1 } );
 		}
 
+		public ReadStepPhases(): Float64Array {
+			return new Float64Array( [0.5, 1, 2, 3] );
+		}
+
 		public Step(): unknown {
 			if ( this.stepError ) {
 				throw this.stepError;
@@ -927,6 +931,11 @@ describe( "PhysicsWorker", () => {
 			const samples = taken.Take();
 			expect( samples["physics"]!.length ).toBe( steps( port ).length );
 			expect( samples["bodies"]!.length ).toBe( steps( port ).length );
+			// and the parts of each step (the bridge's timings)
+			expect( samples["phase.collisions"]!.length )
+				.toBe( steps( port ).length );
+			expect( samples["phase.collisions"]![0] ).toBe( 3 );
+			expect( samples["phase.after"]![0] ).toBe( 0 );
 		},
 	);
 

@@ -69,6 +69,7 @@ function MakeBridge(): FakeBridge {
 		SweepSphereCast: vi.fn( () => [1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 9, 8] ),
 		Step: vi.fn( () => BridgeView( new Float64Array( 0 ) ) ),
 		GetLastOverlapEvents: vi.fn( () => BridgeView( new Int32Array( 0 ) ) ),
+		GetStepPhases: vi.fn( () => BridgeView( new Float64Array( [1, 2] ) ) ),
 	} as FakeBridge;
 }
 
@@ -1127,6 +1128,12 @@ describe(
 					now.mockRestore();
 				},
 			);
+
+			it( "reads where the last step's time went", () => {
+				const { world } = Setup();
+
+				expect( [ ...world.ReadStepPhases() ] ).toEqual( [1, 2] );
+			} );
 
 			it( "asks for the chunks again when the world is recreated", () => {
 				const { world } = Setup();

@@ -94,6 +94,9 @@ public partial class Simulation : IDisposable
 	/// </summary>
 	public Sensors Sensors { get; private set; }
 
+	/// <summary>Where the last step's time went (<see cref="DefaultTimestepper"/> fills the timestep's phases).</summary>
+	public StepTimings Timings { get; } = new StepTimings();
+
 	/// <summary>
 	/// Gets or sets whether to use a deterministic time step when using multithreading. When set to true, additional time is spent sorting constraint additions and transfers.
 	/// Note that this can only affect determinism locally- different processor architectures may implement instructions differently.
@@ -301,10 +304,12 @@ public partial class Simulation : IDisposable
 		//BroadPhase.Update(threadDispatcher);
 		BroadPhase.Update2( threadDispatcher );
 		profiler.End( BroadPhase );
+		Timings.End( StepPhase.BroadPhase ); // CSE
 
 		profiler.Start( BroadPhaseOverlapFinder );
 		BroadPhaseOverlapFinder.DispatchOverlaps( dt, threadDispatcher );
 		profiler.End( BroadPhaseOverlapFinder );
+		Timings.End( StepPhase.Collisions ); // CSE
 
 		profiler.Start( NarrowPhase );
 		NarrowPhase.Flush( threadDispatcher );

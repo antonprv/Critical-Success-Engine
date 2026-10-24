@@ -460,6 +460,21 @@ namespace Physics.Wasm
 		[JSExport]
 		public static int GetContinuousFastBodies() => World.ContinuousFastBodies;
 
+		/// <summary>
+		/// Where the last step's time went, in milliseconds: sleep, bounding boxes, broad phase, collisions, flush, solve, continuous,
+		/// optimize, before the timestep (characters, kinematics), after it (contacts, sensors). A view: copy it out.
+		/// </summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		[return: JSMarshalAs<JSType.MemoryView>]
+		public static ArraySegment<double> GetStepPhases()
+		{
+			World.StepPhaseMilliseconds.CopyTo( _phases );
+			return new ArraySegment<double>( _phases );
+		}
+
+		private static readonly double[] _phases = new double[ CSPhysics.StepTimings.PhaseCount ];
+
 		/// <summary>Wakes the body (and its island) up or puts it to sleep.</summary>
 		[SupportedOSPlatform( "browser" )]
 		[JSExport]

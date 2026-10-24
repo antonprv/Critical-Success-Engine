@@ -345,13 +345,16 @@ export function runChunkBenchmark(P, cells = 16, rebuilds = 200) {
 	return { ...time, total: time.build + time.swap + time.surface + time.remove, triangles: cells * cells * 2 };
 }
 
+/** The parts of a step GetStepPhases times (CSPhysics.StepPhase). */
+export const PhaseNames = ["sleep", "bounds", "broadphase", "collisions", "flush", "solve", "continuous", "optimize", "before", "after"];
+
 /**
  * The perf stand's physics-2000 scene: 2 000 balls of 0.3 m in a walled floor stirred by a turning paddle, so they stay
- * awake. Returns { ms, fast } - milliseconds a step, and fast bodies a step for the continuous pass (off: `continuous`
- * false, to see what it costs).
+ * awake. Returns { ms, fast, phases } - milliseconds a step, fast bodies a step for the continuous pass (off: `continuous`
+ * false, to see what it costs), and the milliseconds of each part of a step.
  */
-export function runStirredBenchmark(P, continuous = true, steps = 300) {
-	P.CreateWorld(0, -9.81, 0, 8, 1, false, 0.8, 2);
+export function runStirredBenchmark(P, continuous = true, steps = 300, iterations = 8, substeps = 1) {
+	P.CreateWorld(0, -9.81, 0, iterations, substeps, false, 0.8, 2);
 	const box = (w, h, d, x, y, z) => P.AddStaticBody(P.AddBoxShape(w, h, d), x, y, z, ...Q, ALL, ALL, 1, 0);
 	box(24, 1, 24, 0, -0.5, 0);
 	box(24, 6, 1, 0, 3, -12);
@@ -374,12 +377,17 @@ export function runStirredBenchmark(P, continuous = true, steps = 300) {
 	};
 	for (let i = 0; i < 180; i++) stir();
 	let fast = 0;
+	const phases = new Array(PhaseNames.length).fill(0);
 	const start = performance.now();
 	for (let i = 0; i < steps; i++) {
 		stir();
 		fast += P.GetContinuousFastBodies();
+		const view = P.GetStepPhases();
+		const step = view.slice();
+		view.dispose();
+		for (let k = 0; k < phases.length; k++) phases[k] += step[k] / steps;
 	}
 	const ms = (performance.now() - start) / steps;
 	P.DestroyWorld();
-	return { ms, fast: fast / steps };
+	return { ms, fast: fast / steps, phases: Object.fromEntries(PhaseNames.map((name, k) => [name, phases[k]])) };
 }
