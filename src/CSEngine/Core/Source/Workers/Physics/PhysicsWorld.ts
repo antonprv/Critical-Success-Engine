@@ -144,20 +144,10 @@ export class PhysicsWorld {
 	private _sdfMask = -1;
 
 	/**
-	 * SDF chunks by key: their static, its current shape, and its triangles
-	 * with their x, z bounds (what is solid where: NearestAbove).
+	 * SDF chunks by key: their static and its current shape (the physics
+	 * itself pushes bodies out of a chunk that closed over them).
 	 */
 	private readonly _sdfChunks = new Map<string, SdfChunkEntry>();
-
-	/**
-	 * Bodies a new surface closed over (a hole gone by), pushed up out of the
-	 * solid a step at a time - never teleported through what lies above:
-	 * entity id -> the height its center must pass, and the steps so far.
-	 */
-	private readonly _rising = new Map<
-		number,
-		{ surface: number; steps: number; }
-	>();
 
 	private readonly _shapeCache = new Map<string, ShapeEntry>();
 
@@ -401,21 +391,13 @@ export class PhysicsWorld {
 			return;
 		}
 
-		const bounds = XzBounds( positions );
-
 		if ( chunk ) {
 			this._bridge.SetStaticShape( chunk.staticId, shapeId );
 			this._bridge.RemoveShape( chunk.shapeId );
 			chunk.shapeId = shapeId;
-			chunk.positions = positions;
-			chunk.indices = indices;
-			chunk.bounds = bounds;
 		} else {
 			this._sdfChunks.set( command.key, {
 				shapeId,
-				positions,
-				indices,
-				bounds,
 				staticId: this._bridge.AddStaticBody(
 					shapeId,
 					0,
@@ -434,96 +416,10 @@ export class PhysicsWorld {
 		}
 		// a surface that came back (a moving hole gone by) may be over bodies
 		// lying where it was open: under its triangles - they face outwards
-		// only - they would fall through
-		this.FindBuried( bounds );
-	}
-
-	/**
-	 * The dynamic bodies within a chunk's x, z bounds that are inside the
-	 * solid now - the first surface straight above their center, in any
-	 * chunk, faces up (under an overhang the first one above faces down) -
-	 * start rising out of it (PushOut).
-	 */
-	private FindBuried( bounds: XzBox ): void {
-		for ( const body of this._entities.values() ) {
-			if ( body.bodyType !== PhysBodyType.Dynamic ) {
-				continue;
-			}
-
-			const pose = this._bridge.GetBodyPose( body.handle );
-			const [ x, y, z ] = [ pose[0]!, pose[1]!, pose[2]! ];
-
-			if ( !InXz( bounds, x, z ) ) {
-				continue;
-			}
-
-			let nearest: [ number, boolean ] | null = null;
-
-			for ( const chunk of this._sdfChunks.values() ) {
-				if ( !InXz( chunk.bounds, x, z ) ) {
-					continue;
-				}
-
-				const hit = NearestAbove(
-					chunk.positions,
-					chunk.indices,
-					x,
-					y,
-					z,
-					body.reach + 3,
-				);
-
-				if ( hit && ( !nearest || hit[0] < nearest[0] ) ) {
-					nearest = hit;
-				}
-			}
-			if ( nearest && nearest[1] ) {
-				this._rising.set(
-					body.entityId,
-					{ surface: nearest[0], steps: 0 },
-				);
-				this._bridge.SetAwakeState( body.handle, true );
-			}
-		}
-	}
-
-	/**
-	 * Before each step: the buried bodies (FindBuried) go up - faster the
-	 * deeper they are (MaxRiseSpeed at most, as a solver pushes bodies apart
-	 * at a bounded speed) - until their center is out over the surface,
-	 * where its triangles take them; given up after RiseSteps.
-	 */
-	private PushOut( dt: number ): void {
-		for ( const [ id, rising ] of this._rising ) {
-			const body = this._entities.get( id );
-
-			if ( !body || ++rising.steps > RiseSteps ) {
-				this._rising.delete( id );
-				continue;
-			}
-
-			const pose = this._bridge.GetBodyPose( body.handle );
-			const below = rising.surface + RiseClearance - pose[1]!;
-
-			if ( below <= 0 ) {
-				this._rising.delete( id );
-				continue;
-			}
-
-			const velocity = this._bridge.GetLinearVelocity( body.handle );
-			const up = FMath.Min(
-				MaxRiseSpeed,
-				FMath.Max( MinRiseSpeed, below / ( dt * 4 ) ),
-			);
-
-			this._bridge.SetLinearVelocity(
-				body.handle,
-				velocity[0]!,
-				FMath.Max( velocity[1]!, up ),
-				velocity[2]!,
-			);
-			this._bridge.SetAwakeState( body.handle, true );
-		}
+		// only - they would fall through; the physics pushes them up out of it
+		this._bridge.SurfaceChanged(
+			this._sdfChunks.get( command.key )!.staticId,
+		);
 	}
 
 	private RemoveSdfChunk( key: string ): void {
@@ -1052,7 +948,6 @@ export class PhysicsWorld {
 	 * the caller to post.
 	 */
 	public Step( dt: number ): PhysicsStepOutput {
-		this.PushOut( dt );
 		this.MoveCharacters( dt );
 
 		const flat = ReadView( this._bridge.Step( dt ) );
@@ -1230,99 +1125,6 @@ export class PhysicsWorld {
 interface SdfChunkEntry {
 	staticId: number;
 	shapeId: number;
-	positions: Float32Array;
-	indices: Uint16Array;
-	bounds: XzBox;
-}
-
-/** x0, z0, x1, z1. */
-type XzBox = [ number, number, number, number ];
-
-/**
- * A body buried under a new surface is pushed up for at most this many steps.
- */
-const RiseSteps = 120;
-
-/** It rises at least this fast, at most that (m/s). */
-const MinRiseSpeed = 1;
-
-const MaxRiseSpeed = 8;
-
-/**
- * Its center is out once this far over the surface (its triangles take it
- * then).
- */
-const RiseClearance = 0.02;
-
-function XzBounds( positions: Float32Array ): XzBox {
-	const box: XzBox = [ Infinity, Infinity, -Infinity, -Infinity ];
-
-	for ( let i = 0; i < positions.length; i += 3 ) {
-		box[0] = Math.min( box[0], positions[i]! );
-		box[1] = Math.min( box[1], positions[i + 2]! );
-		box[2] = Math.max( box[2], positions[i]! );
-		box[3] = Math.max( box[3], positions[i + 2]! );
-	}
-	return box;
-}
-
-function InXz( box: XzBox, x: number, z: number ): boolean {
-	return x >= box[0] && x <= box[2] && z >= box[1] && z <= box[3];
-}
-
-/**
- * The first triangle straight above (x, y, z), within `limit`: its height,
- * and whether it faces up (the point is under a floor: inside the solid) or
- * down (a ceiling over it); null if there is none. Triangles wind
- * counter-clockwise seen from outside.
- */
-export function NearestAbove(
-	positions: ArrayLike<number>,
-	indices: ArrayLike<number>,
-	x: number,
-	y: number,
-	z: number,
-	limit: number,
-): [ number, boolean ] | null {
-	let best = Infinity;
-	let up = false;
-
-	for ( let t = 0; t + 2 < indices.length; t += 3 ) {
-		const a = indices[t]! * 3;
-		const b = indices[t + 1]! * 3;
-		const c = indices[t + 2]! * 3;
-		const ax = positions[a]!;
-		const az = positions[a + 2]!;
-		const bx = positions[b]!;
-		const bz = positions[b + 2]!;
-		const cx = positions[c]!;
-		const cz = positions[c + 2]!;
-		// where (x, z) lies in the triangle seen from above
-		const d = ( bz - cz ) * ( ax - cx ) + ( cx - bx ) * ( az - cz );
-
-		if ( d === 0 ) {
-			continue;
-		}
-
-		const u = ( ( bz - cz ) * ( x - cx ) + ( cx - bx ) * ( z - cz ) ) / d;
-		const v = ( ( cz - az ) * ( x - cx ) + ( ax - cx ) * ( z - cz ) ) / d;
-
-		if ( u < 0 || v < 0 || u + v > 1 ) {
-			continue;
-		}
-
-		const height = u * positions[a + 1]! + v * positions[b + 1]!
-			+ ( 1 - u - v ) * positions[c + 1]!;
-
-		if ( height < y || height > y + limit || height >= best ) {
-			continue;
-		}
-		best = height;
-		// the normal's y: (b - a) x (c - a), up when seen counter-clockwise
-		// from above
-		up = ( bz - az ) * ( cx - ax ) - ( bx - ax ) * ( cz - az ) > 0;
-	}
-	return best !== Infinity ? [ best, up ] : null;
 }
 
 /** How far a hull's points reach from its centroid. */

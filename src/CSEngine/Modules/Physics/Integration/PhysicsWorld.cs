@@ -47,6 +47,7 @@ namespace Physics
 		private readonly KinematicTargets _kinematics = new KinematicTargets();
 		private readonly CharacterMover _mover;
 		private readonly CharacterControllers _controllers = new CharacterControllers();
+		private readonly SurfacePushOut _surfaces;
 		private readonly Vector3 _gravity;
 
 		/// <summary>The body of each owner id (bodies only: what a character may stand on and be carried by).</summary>
@@ -98,6 +99,7 @@ namespace Physics
 			);
 			_view = new CollidableView( _simulation, _callbacks );
 			_mover = new CharacterMover( _simulation, _callbacks, _pool );
+			_surfaces = new SurfacePushOut( _simulation );
 			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
 			_simulation.Sensors.Callbacks = new SensorCallbacks( _view );
 		}
@@ -119,6 +121,7 @@ namespace Physics
 		public ReadOnlySpan<OverlapEvent> Step( float dt )
 		{
 			_events.Clear();
+			_surfaces.Apply( dt );
 			_controllers.Step( this, dt, _gravity );
 			_kinematics.Apply( _simulation.Bodies, dt );
 			bool isSimulationPaused = dt == 0;
@@ -543,6 +546,7 @@ namespace Physics
 				_simulation.Sensors.Removed( new CollidableReference( mobility, simulationHandle ) );
 				_kinematics.Clear( simulationHandle );
 				_controllers.Remove( handle );
+				_surfaces.BodyRemoved( simulationHandle );
 				_simulation.Continuous.SetBullet( simulationHandle, false );
 				_removals = true;
 				_simulation.Bodies.Remove( simulationHandle );
@@ -570,10 +574,20 @@ namespace Physics
 			if ( _simulation.Statics.StaticExists( simulationHandle ) )
 			{
 				_simulation.Sensors.Removed( new CollidableReference( simulationHandle ) );
+				_surfaces.Removed( simulationHandle );
 				_removals = true;
 				_simulation.Statics.Remove( simulationHandle );
 			}
 		}
+
+		/// <summary>
+		/// A surface chunk (an SDF mesh chunk, a static triangle mesh) was added or rebuilt: the dynamic bodies it closed
+		/// over - inside the solid now - are pushed up out of it over the next steps (<see cref="SurfacePushOut"/>).
+		/// </summary>
+		public void SurfaceChanged( StaticHandle chunk ) => _surfaces.Changed( new CSPhysics.StaticHandle( chunk.Value ) );
+
+		/// <summary>Bodies being pushed up out of a surface that closed over them (diagnostics).</summary>
+		public int BodiesRising => _surfaces.RisingCount;
 
 		public bool BodyExists( BodyHandle handle ) =>
 			_simulation.Bodies.BodyExists( new CSPhysics.BodyHandle( handle.Value ) );

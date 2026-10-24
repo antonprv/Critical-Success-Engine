@@ -377,6 +377,11 @@ namespace Physics.Wasm
 		/// Swaps a static's shape in place (a rebuilt SDF chunk), waking the sleeping bodies around it. Unknown ids are
 		/// ignored. The old shape stays: RemoveShape it afterwards.
 		/// </summary>
+		/// <summary>An SDF chunk was added or rebuilt: the bodies it closed over rise out of it (PhysicsWorld.SurfaceChanged).</summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void SurfaceChanged( int staticId ) => World.SurfaceChanged( _statics[ staticId ] );
+
 		[SupportedOSPlatform( "browser" )]
 		[JSExport]
 		public static void SetStaticShape( int staticId, int shapeId )

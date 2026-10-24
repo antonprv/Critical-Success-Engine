@@ -111,6 +111,7 @@ export function runFeatureScenario(P) {
 	// An SDF chunk: every shape dropped on it; rebuilt in place below.
 	const chunkShape = addChunkShape(P, 5);
 	const chunk = P.AddStaticBody(chunkShape, 0, 0, 0, ...Q, ALL, ALL, 90, 0);
+	P.SurfaceChanged(chunk);
 	const onChunk = [];
 	let cx = -38;
 	for (const name of names) {
@@ -171,8 +172,17 @@ export function runFeatureScenario(P) {
 		const y = P.GetBodyPose(body.id)[1];
 		check(`rest: ${body.name} on a rebuilt SDF chunk`, Math.abs(y - body.rest - 4) <= 0.2, `y=${y.toFixed(3)}`);
 	}
-	P.RemoveStatic(chunk);
+
+	// A pit filled again (the chunk back up at 5 m): what lay in it is pushed up out of the solid onto it.
+	const refilled = addChunkShape(P, 5);
+	P.SetStaticShape(chunk, refilled);
 	P.RemoveShape(rebuilt);
+	P.SurfaceChanged(chunk);
+	for (let i = 0; i < 120; i++) Step(P);
+	const out = onChunk.filter(body => P.GetBodyPose(body.id)[1] > 5);
+	check("buried bodies rise out of a refilled SDF chunk", out.length === onChunk.length, `${out.length} of ${onChunk.length} out`);
+	P.RemoveStatic(chunk);
+	P.RemoveShape(refilled);
 
 	// Sleeping and waking.
 	const sleeper = resting[0].id;

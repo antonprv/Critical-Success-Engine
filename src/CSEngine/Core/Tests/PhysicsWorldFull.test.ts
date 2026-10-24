@@ -52,6 +52,7 @@ function MakeBridge(): FakeBridge {
 		AddIndexedMeshShape: vi.fn( next ),
 		RemoveShape: vi.fn(),
 		SetStaticShape: vi.fn(),
+		SurfaceChanged: vi.fn(),
 		AddDynamicBody: vi.fn( next ), AddKinematicBody: vi.fn( next ),
 		AddStaticBody: vi.fn( next ),
 		RemoveBody: vi.fn(), RemoveStatic: vi.fn(),
@@ -934,82 +935,23 @@ describe(
 				ownerId: 0,
 			} );
 
-			it( "pushes up out of a new surface the bodies under it", () => {
-				const { bridge, world, apply, spawn } = Setup();
-
-				spawn(
-					5,
-					PhysBodyType.Dynamic,
-					{ shape: PhysShape.Sphere, radius: 0.3 },
-				);
-
-				const handle = bridge.AddDynamicBody!.mock.results[0]!.value;
-
-				// under the floor that just came back (a hole gone by)
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 1, 0.5, 1, 0, 0, 0, 1 ],
-				);
-				bridge.GetLinearVelocity!.mockReturnValue( [ 1, -3, 0 ] );
-				apply( Floor() );
-				// never put through it: woken, and pushed up step by step
-				expect( bridge.SetBodyPose ).not.toHaveBeenCalled();
-				expect( bridge.SetAwakeState )
-					.toHaveBeenCalledWith( handle, true );
-				world.Step( 1 / 60 );
-
-				const [ , vx, vy, vz ] =
-					bridge.SetLinearVelocity!.mock.calls.at( -1 )!;
-
-				expect( [ vx, vz ] ).toEqual( [ 1, 0 ] );
-				// half a metre down: out in four steps (7.8 m/s, under the cap)
-				expect( vy ).toBeCloseTo( 7.8, 6 );
-				// deeper: no faster than MaxRiseSpeed
-				bridge.GetBodyPose!.mockReturnValue( [ 1, -2, 1, 0, 0, 0, 1 ] );
-				world.Step( 1 / 60 );
-				expect( bridge.SetLinearVelocity!.mock.calls.at( -1 )![2] )
-					.toBe( 8 );
-				// a little under it: slower, but at least MinRiseSpeed
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 1, 0.995, 1, 0, 0, 0, 1 ],
-				);
-				world.Step( 1 / 60 );
-				expect( bridge.SetLinearVelocity!.mock.calls.at( -1 )![2] )
-					.toBe( 1 );
-				// out over it: left to its triangles
-				bridge.SetLinearVelocity!.mockClear();
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 1, 1.05, 1, 0, 0, 0, 1 ],
-				);
-				world.Step( 1 / 60 );
-				world.Step( 1 / 60 );
-				expect( bridge.SetLinearVelocity ).not.toHaveBeenCalled();
-
-				// on it, beside it, or under a ceiling: left alone
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 1, 1.3, 1, 0, 0, 0, 1 ],
-				);
-				apply( Floor() );
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 9, 0.5, 1, 0, 0, 0, 1 ],
-				);
-				apply( Floor() );
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 1, 0.5, 9, 0, 0, 0, 1 ],
-				);
-				apply( Floor() );
-				bridge.GetBodyPose!.mockReturnValue(
-					[ 1, 0.5, 1, 0, 0, 0, 1 ],
-				);
-				apply( Floor( true ) );
-				world.Step( 1 / 60 );
-				expect( bridge.SetLinearVelocity ).not.toHaveBeenCalled();
-				// kinematic bodies and statics aren't moved
-				spawn( 6, PhysBodyType.Kinematic );
-				spawn( 7, PhysBodyType.Static );
-				bridge.GetBodyPose!.mockClear();
-				apply( Floor( true ) );
-				expect( bridge.GetBodyPose ).toHaveBeenCalledTimes( 1 );
-			} );
+			it(
+				"tells the physics a surface changed: it pushes the bodies it "
+					+ "closed over up out of it",
+				() => {
+					const { bridge, apply } = Setup();
+					apply( Floor() );
+					const staticId = bridge.AddStaticBody!.mock.results.at(
+						-1,
+					)!.value;
+					expect( bridge.SurfaceChanged )
+						.toHaveBeenCalledWith( staticId );
+					// rebuilt in place: told again
+					apply( Floor() );
+					expect( bridge.SurfaceChanged ).toHaveBeenCalledTimes( 2 );
+					expect( bridge.SetLinearVelocity ).not.toHaveBeenCalled();
+				},
+			);
 
 			it(
 				"looks at every chunk over a body: under an overhang it stays",

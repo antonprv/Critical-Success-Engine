@@ -80,6 +80,58 @@ namespace Physics.Tests
 		}
 
 		[Fact]
+		public void ABodyASurfaceClosesOverRisesOntoItWithoutATeleport()
+		{
+			using PhysicsWorld world = new PhysicsWorld( PhysicsWorldSettings.Default );
+			(float[] low, ushort[] indices) = Floor( -2 );
+			(float[] high, _) = Floor( 0 );
+			world.TryAddIndexedMeshShape( low, indices, Vector3.One, out ShapeHandle before );
+			StaticHandle chunk = world.AddStatic( PhysicsTransform.FromPosition( Vector3.Zero ), before, All, All, 1 );
+			world.SurfaceChanged( chunk );
+			BodyHandle box = world.AddDynamicBody( PhysicsTransform.FromPosition( new Vector3( 0, -1, 0 ) ), world.AddBoxShape( Vector3.One ), 1, All, All, 2 );
+			Assert.InRange( FallOnto( world, box, 600 ), -1.55f, -1.45f );
+
+			// the hole closes over it: the surface is 1.5 m over its centre
+			world.TryAddIndexedMeshShape( high, indices, Vector3.One, out ShapeHandle after );
+			world.SetStaticShape( chunk, after );
+			world.SurfaceChanged( chunk );
+			Assert.Equal( 1, world.BodiesRising );
+			float highest = -2;
+			float fastest = 0;
+			for ( int i = 0; i < 120; i++ )
+			{
+				float was = world.GetBodyPose( box ).Position.Y;
+				world.Step( 1 / 60f );
+				float now = world.GetBodyPose( box ).Position.Y;
+				highest = MathF.Max( highest, now );
+				fastest = MathF.Max( fastest, ( now - was ) * 60 );
+			}
+			Assert.InRange( world.GetBodyPose( box ).Position.Y, 0.45f, 0.55f );
+			Assert.True( fastest <= SurfacePushOutMaxSpeed + 0.5f, $"rose at {fastest} m/s" );
+			Assert.Equal( 0, world.BodiesRising );
+		}
+
+		private const float SurfacePushOutMaxSpeed = 8;
+
+		[Fact]
+		public void ABodyUnderAnOverhangIsLeftAlone()
+		{
+			using PhysicsWorld world = new PhysicsWorld( PhysicsWorldSettings.Default );
+			world.AddStatic( PhysicsTransform.FromPosition( new Vector3( 0, -1, 0 ) ), world.AddBoxShape( new Vector3( 40, 2, 40 ) ), All, All, 3 );
+			BodyHandle box = world.AddDynamicBody( PhysicsTransform.FromPosition( new Vector3( 0, 0.5f, 0 ) ), world.AddBoxShape( Vector3.One ), 1, All, All, 2 );
+			FallOnto( world, box, 120 );
+			// a ceiling 3 m up: its triangles face down (wound the other way)
+			(float[] roof, ushort[] indices) = Floor( 3 );
+			for ( int t = 0; t < indices.Length; t += 3 )
+			{
+				(indices[ t + 1 ], indices[ t + 2 ]) = (indices[ t + 2 ], indices[ t + 1 ]);
+			}
+			world.TryAddIndexedMeshShape( roof, indices, Vector3.One, out ShapeHandle shape );
+			world.SurfaceChanged( world.AddStatic( PhysicsTransform.FromPosition( Vector3.Zero ), shape, All, All, 1 ) );
+			Assert.Equal( 0, world.BodiesRising );
+		}
+
+		[Fact]
 		public void AChunkWithoutAreaMakesNoShape()
 		{
 			using PhysicsWorld world = new PhysicsWorld( PhysicsWorldSettings.Default );

@@ -203,6 +203,12 @@ export interface PhysicsBridgeExports {
 
 	RemoveCharacterController( bodyId: number ): void;
 
+	/**
+	 * An SDF chunk was added or rebuilt: the bodies it closed over rise out
+	 * of it over the next steps (the physics' own push-out).
+	 */
+	SurfaceChanged( staticId: number ): void;
+
 	SetContinuousCollision( enabled: boolean ): void;
 
 	/**
