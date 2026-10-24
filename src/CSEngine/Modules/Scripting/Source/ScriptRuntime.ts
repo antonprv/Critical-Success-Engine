@@ -65,14 +65,31 @@ function SameInput( a: InputSnapshot, b: InputSnapshot | null ): boolean {
 		|| !SameStrings( a.JustPressed, b.JustPressed ) ) {
 		return false;
 	}
-	const keys = Object.keys( a.Values );
+	// (key by key: no arrays of keys made - this runs every input phase)
+	let count = 0;
 
-	return keys.length === Object.keys( b.Values ).length
-		&& keys.every( ( key ) => a.Values[key] === b.Values[key] );
+	for ( const key in a.Values ) {
+		if ( a.Values[key] !== b.Values[key] ) {
+			return false;
+		}
+		count++;
+	}
+	for ( const key in b.Values ) {
+		count -= key in a.Values ? 1 : 2;
+	}
+	return count === 0;
 }
 
 function SameStrings( a: string[], b: string[] ): boolean {
-	return a.length === b.length && a.every( ( value, i ) => value === b[i] );
+	if ( a.length !== b.length ) {
+		return false;
+	}
+	for ( let i = 0; i < a.length; i++ ) {
+		if ( a[i] !== b[i] ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /** The input as it was sent (the snapshot's arrays may be reused). */

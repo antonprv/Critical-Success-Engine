@@ -36,7 +36,7 @@ describe( "SdfService", () => {
 		// one recent edit kept: the older folded
 		expect( sdf.Edits.Count ).toBe( 1 );
 		expect( sdf.Remove( hole.Id ) ).toBe( false );
-		sdf.Tick( [ 4, 5, 6 ], [ 0, 0, 0, 1 ] );
+		sdf.Tick( [ 4, 5, 6, 0, 0, 0, 1 ] );
 		expect( port.sent[1] )
 			.toMatchObject( { Type: "tick", Focus: [ 4, 5, 6 ] } );
 
@@ -83,7 +83,7 @@ describe( "SdfService", () => {
 
 		sdf.Load( { Base: { Url: "a.sdf" }, FocusAhead: 10 } );
 		// turned 90 degrees to the left: looking along -X
-		sdf.Tick( [ 1, 2, 3 ], [ 0, Math.SQRT1_2, 0, Math.SQRT1_2 ] );
+		sdf.Tick( [ 1, 2, 3, 0, Math.SQRT1_2, 0, Math.SQRT1_2 ] );
 
 		const focus = ( port.sent[1] as { Focus: number[]; } ).Focus;
 
@@ -131,7 +131,7 @@ describe( "SdfService", () => {
 
 		sdf.Load( null );
 		sdf.Add( { Shape: SdfShape.Sphere } );
-		sdf.Tick( [ 0, 0, 0 ], [ 0, 0, 0, 1 ] );
+		sdf.Tick( [ 0, 0, 0, 0, 0, 0, 1 ] );
 		expect( await sdf.Raycast( [ 0, 0, 0 ], [ 1, 0, 0 ], 5 ) ).toBeNull();
 		expect( await sdf.Distance( [ 0, 0, 0 ] ) ).toBeNull();
 	} );

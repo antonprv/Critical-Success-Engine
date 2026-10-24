@@ -298,10 +298,26 @@ export class InputService {
 	 * (pressed, just pressed, values above 0, the move vector).
 	 */
 	public Snapshot(): InputSnapshot {
-		const snapshot: InputSnapshot = {
-			Down: [], JustPressed: [], Values: {}, Move: this.GetMoveVector(),
-		};
+		// asked every frame: the same snapshot written again (whoever keeps
+		// it copies it - ScriptRuntime does), nothing made while nothing is
+		// held
+		const snapshot = this._snapshot;
+		const values = snapshot.Values;
+		const x = this.ActionValue( "MoveRight" ) - this.ActionValue(
+			"MoveLeft",
+		);
+		const y = this.ActionValue( "MoveBack" ) - this.ActionValue(
+			"MoveForward",
+		);
+		const length = FMath.Length2( x, y );
 
+		snapshot.Down.length = 0;
+		snapshot.JustPressed.length = 0;
+		snapshot.Move[0] = length > 1 ? x / length : x;
+		snapshot.Move[1] = length > 1 ? y / length : y;
+		for ( const name in values ) {
+			delete values[name];
+		}
 		for ( const { Name } of this.Map.Actions ) {
 			if ( this.IsActionDown( Name ) ) {
 				snapshot.Down.push( Name );
@@ -312,11 +328,15 @@ export class InputService {
 			const value = this.ActionValue( Name );
 
 			if ( value > 0 ) {
-				snapshot.Values[Name] = value;
+				values[Name] = value;
 			}
 		}
 		return snapshot;
 	}
+
+	private readonly _snapshot: InputSnapshot = {
+		Down: [], JustPressed: [], Values: {}, Move: [ 0, 0 ],
+	};
 
 	/** The move vector's old name. */
 	public GetInputVector(): [number, number] {

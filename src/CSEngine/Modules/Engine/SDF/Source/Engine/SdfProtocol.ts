@@ -134,7 +134,8 @@ export type ToSdfWorker =
 	/** Once per game frame: the edits since the last one, and the focus. */
 	| {
 		Type: "tick";
-		Delta: ArrayBuffer;
+		/** EditList.TakeDelta; null: no edit changed. */
+		Delta: ArrayBuffer | null;
 		Focus: [ number, number, number ];
 		/**
 		 * The dynamic edits the physics feels (SdfDynamicEdits.PackedPhysics)

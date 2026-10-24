@@ -7,7 +7,8 @@
 // the allocations of the page and of every worker (DevTools' sampling heap profiler, over the browser's DevTools
 // protocol) for a few seconds and prints, per thread, the functions that allocated the most - with the bytes a frame.
 //
-//   node Perf/Alloc.mjs coin-hunt [seconds]
+//   node Perf/Alloc.mjs coin-hunt [seconds] [--dist <site folder>]   (--dist: another build, e.g. a development one
+//                                                                     with readable names and lines)
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +17,9 @@ import { preview } from "vite";
 import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
 
 const Core = join( dirname( fileURLToPath( import.meta.url ) ), ".." );
-const [ , , id = "coin-hunt", seconds = "4" ] = process.argv;
+const distAt = process.argv.indexOf( "--dist" );
+const dist = distAt < 0 ? null : process.argv[distAt + 1];
+const [ , , id = "coin-hunt", seconds = "4" ] = process.argv.filter( ( _, i ) => distAt < 0 || ( i !== distAt && i !== distAt + 1 ) );
 const scenario = Scenarios.find( ( s ) => s.Id === id ) ?? ( () => {
 	throw new Error( `no scenario ${ id }` );
 } )();
@@ -26,7 +29,7 @@ const debugPort = 9339;
 
 const server = await preview( {
 	root: Core, configFile: join( Core, "vite.config.ts" ),
-	build: { outDir: join( Core, ".perf", project, "dist" ) },
+	build: { outDir: dist ?? join( Core, ".perf", project, "dist" ) },
 	preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn",
 } );
 const browser = await chromium.launch( { headless: false, args: [ ...UncappedFlags, `--remote-debugging-port=${ debugPort }` ] } );
@@ -88,7 +91,7 @@ try {
 		walk( profile.head, [] );
 		const thread = target.type === "page" ? "page" : target.url.split( "/" ).pop().split( /[-.?]/ )[0];
 		console.log( `\n== ${ thread }: ${ ( all / 1024 / Number( seconds ) ).toFixed( 0 ) } KB/s, ${ frames ? ( all / frames ).toFixed( 0 ) : "?" } B a frame` );
-		for ( const [stack, bytes] of [ ...totals ].sort( ( a, b ) => b[1] - a[1] ).slice( 0, 12 ) ) {
+		for ( const [stack, bytes] of [ ...totals ].sort( ( a, b ) => b[1] - a[1] ).slice( 0, Number( process.env["ALLOC_TOP"] ?? 12 ) ) ) {
 			console.log( `  ${ ( bytes / 1024 / Number( seconds ) ).toFixed( 1 ).padStart( 8 ) } KB/s  ${ stack }` );
 		}
 	}

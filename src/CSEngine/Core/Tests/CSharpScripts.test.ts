@@ -482,6 +482,16 @@ describe( "InputService.Snapshot (what C# sees)", () => {
 				.toEqual( ["Jump", "MoveRight"] );
 			expect( snapshot.Values ).toEqual( { Jump: 1, MoveRight: 1 } );
 			expect( snapshot.Move ).toEqual( [1, 0] );
+			// the same snapshot, written again: released keys gone, a
+			// diagonal kept at length 1
+			input.Handle( { kind: InputEvtType.KeyUp, code: "Space" } );
+			input.Handle( { kind: InputEvtType.KeyDown, code: "KeyS" } );
+			const again = input.Snapshot();
+
+			expect( again ).toBe( snapshot );
+			expect( again.Values ).toEqual( { MoveRight: 1, MoveBack: 1 } );
+			expect( again.Move[0] ).toBeCloseTo( Math.SQRT1_2, 6 );
+			expect( again.Move[1] ).toBeCloseTo( Math.SQRT1_2, 6 );
 		},
 	);
 } );

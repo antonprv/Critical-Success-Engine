@@ -161,40 +161,61 @@ export class CameraComponent extends Component implements ICameraSource {
 	}
 
 	private ComputePivot( at: number ): Vec3 {
+		return this.WritePivot( at, new Vec3() );
+	}
+
+	/** The point the camera turns around (the target's eyes), into `out`. */
+	private WritePivot( at: number, out: Vec3 ): Vec3 {
 		if ( !this._target ) {
-			return this.Transform.Position.Clone();
+			return out.CopyFrom( this.Transform.Position );
 		}
 		this._target.Transform.WriteInterpolated( at, this._scratch, 0 );
-		return new Vec3(
+		return out.Set(
 			this._scratch[0]!,
 			this._scratch[1]! + this.EyeHeight,
 			this._scratch[2]!,
 		);
 	}
 
+	/**
+	 * Asked every frame: written into what this camera keeps (the render
+	 * service copies it into its message) - nothing made.
+	 */
 	public GetPose( at: number ): CameraPose {
-		const rotation = this.Rotation();
-		const pivot = this.ComputePivot( at );
-		const position = this.ThirdPerson
-			? pivot.Add( rotation.Rotate( new Vec3( 0, 0, this._armLength ) ) )
-			: pivot;
+		const rotation = this._rotation.SetYawPitch(
+			this.Yaw * DegToRad,
+			this.Pitch * DegToRad,
+		);
+		const position = this.WritePivot( at, this.Transform.Position );
 
-		this.Transform.Position.CopyFrom( position );
+		if ( this.ThirdPerson ) {
+			position.AddInPlace(
+				rotation.RotateInto( 0, 0, this._armLength, this._arm ),
+			);
+		}
 		this.Transform.Rotation.CopyFrom( rotation );
+		const pose = this._pose;
+		const transform = pose.transform;
 
-		return {
-			transform: [
-				position.X,
-				position.Y,
-				position.Z,
-				rotation.X,
-				rotation.Y,
-				rotation.Z,
-				rotation.W,
-			],
-			fov: this.FovDegrees * DegToRad,
-		};
+		transform[0] = position.X;
+		transform[1] = position.Y;
+		transform[2] = position.Z;
+		transform[3] = rotation.X;
+		transform[4] = rotation.Y;
+		transform[5] = rotation.Z;
+		transform[6] = rotation.W;
+		pose.fov = this.FovDegrees * DegToRad;
+		return pose;
 	}
+
+	private readonly _pose: CameraPose = {
+		transform: [ 0, 0, 0, 0, 0, 0, 1 ],
+		fov: 0,
+	};
+
+	private readonly _rotation = new Quat();
+
+	private readonly _arm = new Vec3();
 
 	/** Where the camera looks (world space, unit length, includes pitch). */
 	public GetForwardDirection(): Vec3 {

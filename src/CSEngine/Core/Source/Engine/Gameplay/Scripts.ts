@@ -210,10 +210,13 @@ export class BulletHit extends Component implements IProjectileHitListener {
 export class Spinner extends Component {
 	public RadiansPerSecond = 1;
 
+	// this frame's turn, kept: an Update that makes nothing has nothing for
+	// the garbage collector (whose pauses are the frames that stutter)
+	private readonly _turn = new Quat();
+
 	public override Update( dt: number ): void {
-		this.Transform.Rotation = Quat.FromAxisAngle(
-			Vec3.Up(),
-			this.RadiansPerSecond * dt,
-		).Mul( this.Transform.Rotation );
+		this.Transform.Rotation.Premultiply(
+			this._turn.SetAxisAngle( 0, 1, 0, this.RadiansPerSecond * dt ),
+		);
 	}
 }

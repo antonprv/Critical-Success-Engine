@@ -82,6 +82,9 @@ export interface GameLogicPorts {
 	sdf?: MessagePort;
 }
 
+/** Where the SDF worker meshes without a camera: the origin. */
+const NoCameraPose = [ 0, 0, 0, 0, 0, 0, 1 ] as const;
+
 /** How far behind the newest physics step frames are drawn (steps). */
 const RenderLagSteps = 1.5;
 
@@ -742,10 +745,7 @@ export class GameLogicRuntime {
 		const camera = this._render.MainCamera?.GetPose( at ) ?? null;
 
 		// the SDF worker meshes around the camera
-		const [ px, py, pz, qx, qy, qz, qw ] = camera?.transform
-			?? [ 0, 0, 0, 0, 0, 0, 1 ];
-
-		this._sdf.Tick( [ px, py, pz ], [ qx, qy, qz, qw ] );
+		this._sdf.Tick( camera?.transform ?? NoCameraPose );
 		// nothing moved: the buffer stays for the next frame
 		if ( count === 0 ) {
 			this.ReturnFrameBuffer( buffer );

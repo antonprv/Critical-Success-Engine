@@ -18,8 +18,7 @@ import {
 	type SdfSplatInit,
 } from "@cse/sdf";
 import { Task } from "@cse/task";
-import { Quat, type QuatTuple } from "../Math/Quat";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import type { Vec3Tuple } from "../Math/Vec3";
 
 /**
  * The scene's SDF world, as scripts see it (`this.Engine.Sdf`): edits made in
@@ -162,6 +161,7 @@ export class SdfService {
 
 	/** A scene loads: its SDF world (null: none). The edits start empty. */
 	public Load( scene: SdfSceneDescriptor | null ): void {
+		this._world = scene !== null;
 		this._focusAhead = scene?.FocusAhead ?? 0;
 		this._start = scene?.Start ?? [ 0, 0, 0 ];
 		this._client.Load( scene );
@@ -181,7 +181,9 @@ export class SdfService {
 
 	/** Once per frame while the scene loads: meshes around its start. */
 	public TickLoading(): void {
-		this._client.Tick( [ ...this._start ] );
+		if ( this._world ) {
+			this._client.Tick( [ ...this._start ] );
+		}
 	}
 
 	/**
@@ -189,14 +191,30 @@ export class SdfService {
 	 * or the point the scene's FocusAhead in front of it (the camera looks
 	 * along -Z).
 	 */
-	public Tick( position: Vec3Tuple, rotation: QuatTuple ): void {
-		const ahead = Quat.FromTuple( rotation )
-			.Rotate( new Vec3( 0, 0, -this._focusAhead ) );
+	public Tick( pose: ArrayLike<number> ): void {
+		// a scene without an SDF world: nothing to tell its worker
+		if ( !this._world ) {
+			return;
+		}
+		// (0, 0, -ahead) turned by the camera's rotation, in place
+		const qx = pose[3]!,
+			qy = pose[4]!,
+			qz = pose[5]!,
+			qw = pose[6]!;
+		const vz = -this._focusAhead;
+		const tx = 2 * ( qy * vz ),
+			ty = 2 * ( -qx * vz );
+		const focus = this._focus;
 
-		this._client.Tick( [
-			position[0] + ahead.X,
-			position[1] + ahead.Y,
-			position[2] + ahead.Z,
-		] );
+		focus[0] = pose[0]! + qw * tx - qz * ty;
+		focus[1] = pose[1]! + qw * ty + qz * tx;
+		focus[2] = pose[2]! + vz + ( qx * ty - qy * tx );
+		this._client.Tick( focus );
 	}
+
+	// the camera's focus, written again each frame (the tick copies it)
+	private readonly _focus: [ number, number, number ] = [ 0, 0, 0 ];
+
+	/** The scene has an SDF world. */
+	private _world = false;
 }

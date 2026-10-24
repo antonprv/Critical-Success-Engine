@@ -128,8 +128,11 @@ export class Transform {
 
 		const a = i * HistoryStride;
 
+		// (number by number: a subarray would be an object a call)
 		if ( i === this._historyCount - 1 || h[a]! >= at ) {
-			out.set( h.subarray( a + 1, a + HistoryStride ), offset );
+			for ( let k = 1; k < HistoryStride; k++ ) {
+				out[offset + k - 1] = h[a + k]!;
+			}
 			return;
 		}
 
@@ -139,17 +142,7 @@ export class Transform {
 		for ( let k = 1; k <= 3; k++ ) {
 			out[offset + k - 1] = h[a + k]! + ( h[b + k]! - h[a + k]! ) * t;
 		}
-
-		const q = Quat.Slerp(
-			new Quat( h[a + 4]!, h[a + 5]!, h[a + 6]!, h[a + 7]! ),
-			new Quat( h[b + 4]!, h[b + 5]!, h[b + 6]!, h[b + 7]! ),
-			t,
-		);
-
-		out[offset + 3] = q.X;
-		out[offset + 4] = q.Y;
-		out[offset + 5] = q.Z;
-		out[offset + 6] = q.W;
+		Quat.SlerpInto( h, a + 4, b + 4, t, out, offset + 3 );
 	}
 
 	/** The step of the newest pose kept (-1: none). */

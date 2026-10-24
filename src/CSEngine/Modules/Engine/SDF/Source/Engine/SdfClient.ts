@@ -154,9 +154,10 @@ export class SdfClient {
 	 * world matters most (the camera or the player).
 	 */
 	public Tick( focus: [ number, number, number ] ): void {
-		const delta = this.Edits.TakeDelta();
+		// (nothing changed: no buffer - a frame makes nothing to collect)
+		const delta = this.Edits.HasDelta ? this.Edits.TakeDelta() : null;
 		const dynamic = this.TakePhysics();
-		const transfer: Transferable[] = [ delta ];
+		const transfer: Transferable[] = delta ? [ delta ] : [];
 
 		if ( dynamic ) {
 			transfer.push( dynamic.buffer );

@@ -118,6 +118,52 @@ describe( "Vec3", () => {
 describe( "Quat", () => {
 	const forward = Vec3.Forward();
 
+	it(
+		"in place, nothing made: an axis turn, yaw then pitch, a turn added "
+			+ "before, a vector turned into another, slerp between kept "
+			+ "numbers",
+		() => {
+			const yaw = Quat.FromAxisAngle( new Vec3( 0, 1, 0 ), 0.7 );
+			const pitch = Quat.FromAxisAngle( new Vec3( 1, 0, 0 ), -0.3 );
+			const both = new Quat().SetYawPitch( 0.7, -0.3 );
+			const expected = yaw.Mul( pitch );
+
+			for ( const k of [ "X", "Y", "Z", "W" ] as const ) {
+				expect( both[k] ).toBeCloseTo( expected[k], 6 );
+				expect( Quat.FromYawPitch( 0.7, -0.3 )[k] )
+					.toBeCloseTo( expected[k], 6 );
+			}
+			// a zero axis: no turn about anything
+			expect( Quat.FromAxisAngle( new Vec3(), 1 ).X ).toBe( 0 );
+			const spun = new Quat().CopyFrom( pitch )
+				.Premultiply( yaw );
+
+			for ( const k of [ "X", "Y", "Z", "W" ] as const ) {
+				expect( spun[k] ).toBeCloseTo( expected[k], 6 );
+			}
+			const out = new Vec3();
+
+			expect( both.RotateInto( 0, 0, -1, out ) ).toBe( out );
+			expect( out.X ).toBeCloseTo( both.Rotate( forward ).X, 9 );
+			const poses = Float64Array.of( 0, 0, 0, 1, ...yaw.ToTuple() );
+			const into = new Float64Array( 4 );
+
+			Quat.SlerpInto( poses, 0, 4, 0.5, into, 0 );
+			const half = Quat.Slerp( Quat.Identity(), yaw, 0.5 );
+
+			expect( into[1] ).toBeCloseTo( half.Y, 6 );
+			// the long way round taken short; nearly the same: the lerp
+			const negated = Float64Array.of( 0, 0, 0, 1, 0, -yaw.Y, 0, -yaw.W );
+
+			Quat.SlerpInto( negated, 0, 4, 0.5, into, 0 );
+			expect( into[1] ).toBeCloseTo( half.Y, 6 );
+			const close = Float64Array.of( 0, 0, 0, 1, 0, 0.001, 0, 1 );
+
+			Quat.SlerpInto( close, 0, 4, 0.5, into, 0 );
+			expect( into[3] ).toBeCloseTo( 1, 5 );
+		},
+	);
+
 	it( "identity and tuples", () => {
 		expect( Quat.Identity().ToTuple() ).toEqual( [0, 0, 0, 1] );
 		expect( Quat.FromTuple( [1, 2, 3, 4] ).ToTuple() )

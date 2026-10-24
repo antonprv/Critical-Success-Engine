@@ -44,16 +44,32 @@ export class Quat {
 	}
 
 	public static FromAxisAngle( axis: Vec3, angleRadians: number ): Quat {
-		const unit = axis.Normalized();
+		const length = axis.Length();
+
+		return length > 1e-12
+			? new Quat().SetAxisAngle(
+				axis.X / length,
+				axis.Y / length,
+				axis.Z / length,
+				angleRadians,
+			)
+			: new Quat().SetAxisAngle( 0, 0, 0, angleRadians );
+	}
+
+	/**
+	 * This rotation becomes `angleRadians` about the unit axis (x, y, z) -
+	 * FromAxisAngle without making anything (a per-frame spin).
+	 */
+	public SetAxisAngle(
+		x: number,
+		y: number,
+		z: number,
+		angleRadians: number,
+	): this {
 		const half = angleRadians * 0.5;
 		const s = FMath.FastSin( half );
 
-		return new Quat(
-			unit.X * s,
-			unit.Y * s,
-			unit.Z * s,
-			FMath.FastCos( half ),
-		);
+		return this.Set( x * s, y * s, z * s, FMath.FastCos( half ) );
 	}
 
 	/**
@@ -61,10 +77,18 @@ export class Quat {
 	 * camera order. Angles in radians.
 	 */
 	public static FromYawPitch( yaw: number, pitch: number ): Quat {
-		const yawQuat = Quat.FromAxisAngle( new Vec3( 0, 1, 0 ), yaw );
-		const pitchQuat = Quat.FromAxisAngle( new Vec3( 1, 0, 0 ), pitch );
+		return new Quat().SetYawPitch( yaw, pitch );
+	}
 
-		return yawQuat.Mul( pitchQuat );
+	/** This rotation becomes FromYawPitch( yaw, pitch ), in place. */
+	public SetYawPitch( yaw: number, pitch: number ): this {
+		const sy = FMath.FastSin( yaw * 0.5 );
+		const cy = FMath.FastCos( yaw * 0.5 );
+		const sp = FMath.FastSin( pitch * 0.5 );
+		const cp = FMath.FastCos( pitch * 0.5 );
+
+		// (0, sy, 0, cy) * (sp, 0, 0, cp)
+		return this.Set( cy * sp, sy * cp, -sy * sp, cy * cp );
 	}
 
 	/**
@@ -183,6 +207,21 @@ export class Quat {
 		);
 	}
 
+	/**
+	 * This becomes `after` * this, in place: this rotation, then `after` (a
+	 * spin added to a pose each frame without making anything).
+	 */
+	public Premultiply( after: Quat ): this {
+		const { X: x, Y: y, Z: z, W: w } = this;
+
+		return this.Set(
+			after.W * x + after.X * w + after.Y * z - after.Z * y,
+			after.W * y - after.X * z + after.Y * w + after.Z * x,
+			after.W * z + after.X * y - after.Y * x + after.Z * w,
+			after.W * w - after.X * x - after.Y * y - after.Z * z,
+		);
+	}
+
 	public Inverse(): Quat {
 		const lengthSq = this.X * this.X
 			+ this.Y * this.Y
@@ -218,6 +257,23 @@ export class Quat {
 			: Quat.Identity();
 	}
 
+	/** The vector (x, y, z) rotated, written into `out` (nothing made). */
+	public RotateInto( x: number, y: number, z: number, out: Vec3 ): Vec3 {
+		const qx = this.X,
+			qy = this.Y,
+			qz = this.Z,
+			qw = this.W;
+		const tx = 2 * ( qy * z - qz * y );
+		const ty = 2 * ( qz * x - qx * z );
+		const tz = 2 * ( qx * y - qy * x );
+
+		return out.Set(
+			x + qw * tx + ( qy * tz - qz * ty ),
+			y + qw * ty + ( qz * tx - qx * tz ),
+			z + qw * tz + ( qx * ty - qy * tx ),
+		);
+	}
+
 	public Rotate( v: Vec3 ): Vec3 {
 		// v' = v + 2w(q x v) + 2 q x (q x v)
 		const qx = this.X,
@@ -233,6 +289,65 @@ export class Quat {
 			v.Y + qw * ty + ( qz * tx - qx * tz ),
 			v.Z + qw * tz + ( qx * ty - qy * tx ),
 		);
+	}
+
+	/**
+	 * Slerp between two rotations kept as numbers (a pose history), written
+	 * into `out` at `offset` (x, y, z, w) - nothing made.
+	 */
+	public static SlerpInto(
+		poses: ArrayLike<number>,
+		from: number,
+		to: number,
+		t: number,
+		out: Float64Array,
+		offset: number,
+	): void {
+		const ax = poses[from]!,
+			ay = poses[from + 1]!,
+			az = poses[from + 2]!;
+		const aw = poses[from + 3]!;
+		let bx = poses[to]!,
+			by = poses[to + 1]!,
+			bz = poses[to + 2]!;
+		let bw = poses[to + 3]!;
+		let cosHalfTheta = ax * bx + ay * by + az * bz + aw * bw;
+
+		if ( cosHalfTheta < 0 ) {
+			bx = -bx;
+			by = -by;
+			bz = -bz;
+			bw = -bw;
+			cosHalfTheta = -cosHalfTheta;
+		}
+		let ratioA = 1 - t;
+		let ratioB = t;
+
+		if ( cosHalfTheta <= 0.9995 ) {
+			const halfTheta = FMath.FastAcos( cosHalfTheta );
+			const sinHalfTheta = FMath.Sqrt( 1 - cosHalfTheta * cosHalfTheta );
+
+			ratioA = FMath.FastSin( ( 1 - t ) * halfTheta ) / sinHalfTheta;
+			ratioB = FMath.FastSin( t * halfTheta ) / sinHalfTheta;
+		}
+		let x = ax * ratioA + bx * ratioB,
+			y = ay * ratioA + by * ratioB;
+		let z = az * ratioA + bz * ratioB,
+			w = aw * ratioA + bw * ratioB;
+
+		if ( cosHalfTheta > 0.9995 ) {
+			// nearly identical: the lerp, renormalised
+			const length = FMath.Sqrt( x * x + y * y + z * z + w * w );
+
+			x /= length;
+			y /= length;
+			z /= length;
+			w /= length;
+		}
+		out[offset] = x;
+		out[offset + 1] = y;
+		out[offset + 2] = z;
+		out[offset + 3] = w;
 	}
 
 	public static Slerp( from: Quat, to: Quat, t: number ): Quat {

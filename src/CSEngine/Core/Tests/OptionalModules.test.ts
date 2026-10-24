@@ -133,7 +133,7 @@ describe( "the game logic without the Sdf module", () => {
 		await sdf.WhenMeshed();
 		sdf.Load( null );
 		sdf.TickLoading();
-		sdf.Tick( [ 0, 0, 0 ], [ 0, 0, 0, 1 ] );
+		sdf.Tick( [ 0, 0, 0, 0, 0, 0, 1 ] );
 		expect( [ sdf.Loaded, sdf.LoadError, sdf.TakeDynamic() ] ).toEqual( [ true, null, null ] );
 		expect( () => sdf.Load( { Edits: [] } as never ) ).toThrow( "The scene's SDF world is part of the engine's Sdf module" );
 		expect( () => sdf.Add( {} as never ) ).toThrow( "Add is part of the engine's Sdf module, which this project's build has not" );

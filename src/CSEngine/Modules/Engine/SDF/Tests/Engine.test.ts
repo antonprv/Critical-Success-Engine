@@ -151,7 +151,7 @@ describe( "SdfClient", () => {
 
 		expect( tick.Focus ).toEqual( [ 1, 2, 3 ] );
 		// adds, folds, the update and the removal, last change per edit
-		expect( new Uint32Array( tick.Delta, 0, 1 )[0] ).toBe( 6 );
+		expect( new Uint32Array( tick.Delta!, 0, 1 )[0] ).toBe( 6 );
 	} );
 
 	it( "sticks a splat as an edit of the world", () => {
@@ -188,7 +188,7 @@ describe( "SdfClient", () => {
 		const tick = posted.at( -1 ) as Extract<ToSdfWorker, { Type: "tick"; }>;
 
 		// nothing of it goes to the SDF worker
-		expect( new Uint32Array( tick.Delta, 0, 1 )[0] ).toBe( 0 );
+		expect( tick.Delta ).toBeNull();
 		expect( client.Edits.Count ).toBe( 0 );
 
 		const packed = client.TakeDynamic()!;

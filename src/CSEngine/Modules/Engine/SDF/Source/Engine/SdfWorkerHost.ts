@@ -104,6 +104,9 @@ export class SdfWorkerHost {
 	/** Ticks that came while the scene loaded: applied once it has. */
 	private _waiting: Array<Extract<ToSdfWorker, { Type: "tick"; }>> = [];
 
+	/** A scene's world is loading (ticks wait for it). */
+	private _loading = false;
+
 	/** The latest mesh of each chunk (what the physics gets again). */
 	private readonly _meshes = new Map<string, SdfChunk>();
 
@@ -126,7 +129,9 @@ export class SdfWorkerHost {
 			case "tick":
 				if ( this._loaded?.Epoch === this._epoch ) {
 					this.Tick( message );
-				} else {
+				} else if ( this._loading ) {
+					// (while a world loads; with none, nothing is kept - a
+					// scene without SDF would pile up a tick a frame)
 					this._waiting.push( message );
 				}
 				break;
@@ -162,6 +167,7 @@ export class SdfWorkerHost {
 	): Promise<void> {
 		this._epoch = epoch;
 		this._waiting = [];
+		this._loading = scene !== null;
 		this._loaded?.Pool.Dispose();
 		this._loaded?.Volume?.Dispose();
 		this._loaded = null;
@@ -199,6 +205,8 @@ export class SdfWorkerHost {
 				Epoch: epoch,
 				Error: ( error as Error ).message,
 			} );
+			this._loading = false;
+			this._waiting = [];
 			return;
 		}
 		if ( epoch !== this._epoch ) {
@@ -252,6 +260,7 @@ export class SdfWorkerHost {
 		for ( const tick of this._waiting.splice( 0 ) ) {
 			this.Tick( tick );
 		}
+		this._loading = false;
 	}
 
 	/**
@@ -348,7 +357,9 @@ export class SdfWorkerHost {
 		const loaded = this._loaded!;
 		const { World: world, Pool: pool, Epoch: epoch } = loaded;
 
-		world.Edits.ApplyDelta( message.Delta );
+		if ( message.Delta ) {
+			world.Edits.ApplyDelta( message.Delta );
+		}
 		if ( message.Dynamic ) {
 			loaded.Dynamic = message.Dynamic;
 			loaded.DynamicDirty = true;

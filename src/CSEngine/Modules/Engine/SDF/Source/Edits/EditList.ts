@@ -290,6 +290,11 @@ export class EditList {
 	 * worker (sdf-design.md 9.6): ApplyDelta replays it there. The last change
 	 * of an edit wins.
 	 */
+	/** Changes made since the last TakeDelta. */
+	public get HasDelta(): boolean {
+		return this._delta.length > 0;
+	}
+
 	public TakeDelta(): ArrayBuffer {
 		const latest = new Map<number, [ DeltaKind, SdfEdit ]>();
 
