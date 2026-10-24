@@ -130,7 +130,12 @@ export class PhysicsService {
 
 	public OnReady: ( () => void ) | null = null;
 
-	public constructor( port: MessagePort ) {
+	/**
+	 * remote: the physics is in another process (the desktop's native one):
+	 * nothing is transferred to it, and snapshot buffers don't go back (they
+	 * would only be copied).
+	 */
+	public constructor( port: MessagePort, private readonly _remote = false ) {
 		this._port = port;
 	}
 
@@ -583,7 +588,9 @@ export class PhysicsService {
 
 		this.OnStep?.( message.step, events );
 		// read: back to the physics for its next steps
-		this._returning.push( message.bodies, message.characters );
+		if ( !this._remote ) {
+			this._returning.push( message.bodies, message.characters );
+		}
 	}
 
 	//#endregion

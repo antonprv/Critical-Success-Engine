@@ -36,6 +36,13 @@ export type MainToGameLogicMessage =
 		renderPort: MessagePort;
 		/** The physics worker, if the build has the Physics module. */
 		physicsPort?: MessagePort;
+		/**
+		 * The physics runs in another process (the desktop's native physics):
+		 * what goes to it is copied, not transferred - Electron's ports between
+		 * a page's worker and a utility process don't carry transferred
+		 * buffers.
+		 */
+		physicsRemote?: boolean;
 		/** The audio worker, if the build has the Audio module. */
 		audioPort?: MessagePort;
 		uiPort: MessagePort;

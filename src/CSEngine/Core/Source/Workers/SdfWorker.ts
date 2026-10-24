@@ -21,6 +21,10 @@ Logger.SetupAutoFlush();
 self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
 	const message = event.data;
 	const { gameLogicPort, renderPort, physicsPort, baseUrl } = message;
+	// (physics in another process: chunks copied, not transferred)
+	const toPhysics = message.physicsRemote
+		? () => []
+		: ( transfer: Transferable[] ) => transfer;
 	const host = new SdfWorkerHost( {
 		ToGameLogic: ( reply ) => gameLogicPort.postMessage( reply ),
 		ToRender: ( chunks, transfer ) => renderPort.postMessage(
@@ -29,7 +33,7 @@ self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
 		),
 		ToPhysics: ( chunks, transfer ) => physicsPort.postMessage(
 			chunks,
-			transfer,
+			toPhysics( transfer ),
 		),
 	}, {
 		Spawn: CreateMeshWorker,

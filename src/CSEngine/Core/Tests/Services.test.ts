@@ -439,6 +439,33 @@ describe( "PhysicsService", () => {
 	};
 
 	it(
+		"physics in another process (the desktop's native one): snapshot "
+			+ "buffers stay here, nothing is transferred",
+		() => {
+			const port = new FakePort();
+			const transfers: unknown[] = [];
+			const service = new PhysicsService( asPort( {
+				...port,
+				postMessage: ( message: unknown, transfer: unknown[] ) => {
+					port.sent.push( message );
+					transfers.push( transfer );
+				},
+			} as unknown as FakePort ), true );
+
+			service.HandleMessage( {
+				state: PhysState.Step, step: 1, bodyCount: 0,
+				bodies: new ArrayBuffer( 8 ), characterCount: 0,
+				characters: new ArrayBuffer( 8 ), overlaps: null,
+			} );
+			service.SetAwake( 1, true );
+			service.Flush();
+			expect( port.sent )
+				.toEqual( [ { commands: expect.any( Array ), buffers: [] } ] );
+			expect( transfers ).toEqual( [ [] ] );
+		},
+	);
+
+	it(
 		"batches commands: nothing is sent before Flush, one message per "
 			+ "flush, nothing for an empty queue",
 		() => {

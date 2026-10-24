@@ -93,10 +93,21 @@ export function NativeBridge(
 export function LoadNativePhysics(
 	path: string,
 	dlopen: ( module: { exports: unknown; }, path: string ) => void
-		= ( module, file ) => process.dlopen( module, file ),
+		= ( module, file ) => NodeProcess().dlopen( module, file ),
 ): PhysicsBridgeExports {
 	const module = { exports: {} };
 
 	dlopen( module, path );
 	return NativeBridge( module.exports as PhysicsNativeModule );
+}
+
+/** Node's process (the engine's sources are typed for the browser). */
+export function NodeProcess(): {
+	dlopen( module: { exports: unknown; }, path: string ): void;
+	argv: string[];
+	parentPort?: unknown;
+} {
+	return ( globalThis as unknown as {
+		process: ReturnType<typeof NodeProcess>;
+	} ).process;
 }

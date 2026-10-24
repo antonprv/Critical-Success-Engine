@@ -69,6 +69,12 @@ export interface GameLogicPorts {
 	render: MessagePort;
 	/** The physics worker (a build with the Physics module). */
 	physics?: MessagePort;
+	/**
+	 * The physics runs in another process (the desktop's native physics):
+	 * what goes to it is copied, not transferred - Electron's ports between a
+	 * page's worker and a utility process don't carry transferred buffers.
+	 */
+	physicsRemote?: boolean;
 	/** The audio worker (a build with the Audio module). */
 	audio?: MessagePort;
 	ui: MessagePort;
@@ -175,7 +181,7 @@ export class GameLogicRuntime {
 			RenderStep: 0,
 		};
 		this._physics = PhysicsPart && ports.physics
-			? new PhysicsPart.Service( ports.physics )
+			? new PhysicsPart.Service( ports.physics, ports.physicsRemote )
 			: MissingPhysics();
 		this._sdf = SdfGameLogicPart
 			? new SdfGameLogicPart.Service( ports.sdf ?? null )

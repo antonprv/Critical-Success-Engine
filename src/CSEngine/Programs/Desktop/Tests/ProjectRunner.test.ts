@@ -139,6 +139,9 @@ describe( "hosting a built site", () => {
 		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ) ).toEqual( { name: "moonrise", version: "1.0.0", main: "electron-main.cjs" } );
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "new BrowserWindow" );
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "...Isolation" );
+		// the native physics: a utility process, the page's messages through the preload
+		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "utilityProcess.fork(physicsHost" );
+		expect( readFileSync( join( directory, "electron-preload.cjs" ), "utf8" ) ).toContain( "ipcRenderer.postMessage(\"cse-physics\"" );
 	} );
 } );
 

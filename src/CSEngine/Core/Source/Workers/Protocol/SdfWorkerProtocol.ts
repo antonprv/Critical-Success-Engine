@@ -13,6 +13,12 @@ export type MainToSdfMessage = {
 	gameLogicPort: MessagePort;
 	renderPort: MessagePort;
 	physicsPort: MessagePort;
+	/**
+	 * The physics runs in another process (the desktop's native physics):
+	 * what goes to it is copied, not transferred - Electron's ports between a
+	 * page's worker and a utility process don't carry transferred buffers.
+	 */
+	physicsRemote?: boolean;
 	/** Where the game's files are: a scene's baked SDF base by URL. */
 	baseUrl: string;
 };

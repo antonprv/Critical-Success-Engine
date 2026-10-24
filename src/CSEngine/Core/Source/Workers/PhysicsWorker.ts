@@ -5,6 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
 import { PhysicsMsg, PhysState } from "./Common/CommonEnums";
+import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
 import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
@@ -26,6 +27,18 @@ let pendingMessages: GameLogicToPhysicsMessage[] = [];
 /** The SDF worker's chunks that came before the world was up. */
 let pendingSdf: SdfToPhysics[] = [];
 let failed = false;
+
+/**
+ * The bridge: the native library where a desktop host gave one (PhysicsHost.ts,
+ * Electron's utility process), else the WebAssembly build.
+ */
+function LoadBridge(): Promise<PhysicsBridgeExports> {
+	const native = ( globalThis as {
+		__cseNativePhysics?: () => Promise<PhysicsBridgeExports>;
+	} ).__cseNativePhysics;
+
+	return native ? native() : new PhysicsWasmLoader().Load();
+}
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
 Logger.SetupAutoFlush();
@@ -236,8 +249,7 @@ function InitializeWorld(
 		15_000,
 	);
 
-	new PhysicsWasmLoader()
-		.Load()
+	LoadBridge()
 		.then( ( bridge ) => {
 			clearTimeout( watchdog );
 			world = new PhysicsWorld( bridge );

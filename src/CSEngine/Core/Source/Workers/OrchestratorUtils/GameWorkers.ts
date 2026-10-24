@@ -3,6 +3,7 @@
 
 import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
 import { Part as PhysicsPagePart } from "virtual:cse/part/PhysicsPage";
+import { DesktopPhysics } from "./DesktopPhysics";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
@@ -48,6 +49,9 @@ export class GameWorkers {
 	/** The simulation; null in a build without the Physics module. */
 	public readonly PhysicsWorker: Worker | null;
 
+	/** The physics is in another process (the desktop's native one). */
+	private readonly _physicsRemote: boolean;
+
 	public readonly GameLogicWorker: Worker;
 
 	/** The sounds; null in a build without the Audio module. */
@@ -78,7 +82,11 @@ export class GameWorkers {
 			new URL( "../RenderWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		this.PhysicsWorker = PhysicsPagePart?.Spawn() ?? null;
+		// on the desktop with the native library: physics in its own process
+		const desktop = PhysicsPagePart ? DesktopPhysics() : null;
+
+		this._physicsRemote = desktop !== null;
+		this.PhysicsWorker = desktop ?? PhysicsPagePart?.Spawn() ?? null;
 		this.GameLogicWorker = new Worker(
 			new URL( "../GameLogicWorker.ts", import.meta.url ),
 			{ type: "module" },
@@ -210,7 +218,9 @@ export class GameWorkers {
 		const message: MainToGameLogicMessage = {
 			type: GameLogicMsg.Init,
 			renderPort,
-			...physicsPort ? { physicsPort } : {},
+			...physicsPort
+				? { physicsPort, physicsRemote: this._physicsRemote }
+				: {},
 			...audioPort ? { audioPort } : {},
 			uiPort,
 			...sdfPort ? { sdfPort } : {},
@@ -254,6 +264,7 @@ export class GameWorkers {
 			gameLogicPort,
 			renderPort,
 			physicsPort,
+			physicsRemote: this._physicsRemote,
 			baseUrl: new URL( ".", document.baseURI ).href,
 		};
 		worker.postMessage(

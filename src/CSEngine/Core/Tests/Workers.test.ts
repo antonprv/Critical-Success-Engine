@@ -234,9 +234,11 @@ describe( "GameLogicWorker", () => {
 		const instances = MockRuntime();
 		await import( "../Source/Workers/GameLogicWorker" );
 		const ports = { renderPort: new FakePort(), physicsPort: new FakePort(), audioPort: new FakePort(), uiPort: new FakePort() };
-		fakeSelf.Send( { type: GameLogicMsg.Init, ...ports, startScene: "coins" } );
+		// (the desktop's native physics: in another process, copied to)
+		fakeSelf.Send( { type: GameLogicMsg.Init, ...ports, physicsRemote: true, startScene: "coins" } );
 		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 		expect( ( instances[0] as unknown as { StartScene: string | null; } ).StartScene ).toBe( "coins" );
+		expect( instances[0]!.ports ).toMatchObject( { physicsRemote: true } );
 	} );
 
 	it(
@@ -265,6 +267,7 @@ describe( "GameLogicWorker", () => {
 					{
 						render: ports.renderPort,
 						physics: ports.physicsPort,
+						physicsRemote: false,
 						audio: ports.audioPort,
 						ui: ports.uiPort,
 					},
@@ -917,6 +920,19 @@ describe( "PhysicsWorker", () => {
 	const steps = ( port: FakePort ) => ( port.sent as {
 		state: PhysState;
 	}[] ).filter( ( m ) => m.state === PhysState.Step );
+
+	it( "on the desktop's native library when the host gives one, not the WebAssembly one", async () => {
+		const wasm = vi.fn( () => new Promise( () => undefined ) );
+		const native = { native: true };
+
+		vi.stubGlobal( "__cseNativePhysics", () => Promise.resolve( native ) );
+		const port = await Start( wasm );
+
+		init( port );
+		await flush();
+		expect( wasm ).not.toHaveBeenCalled();
+		expect( World.instances[0]!.bridge ).toBe( native );
+	} );
 
 	it(
 		"queues commands until the runtime has loaded, then creates the world, "
@@ -1628,7 +1644,7 @@ describe( "PhysicsWasmLoader", () => {
 } );
 
 describe( "SdfWorker", () => {
-	async function Start() {
+	async function Start( remote = false ) {
 		const hosts: Array<{
 			ports: {
 				ToGameLogic( m: unknown ): void;
@@ -1669,9 +1685,22 @@ describe( "SdfWorker", () => {
 			physicsPort: new FakePort(),
 		};
 
-		fakeSelf.Send( { type: SdfMsg.Init, ...ports, baseUrl: "https://game.test/play/" } );
+		fakeSelf.Send( { type: SdfMsg.Init, ...ports, baseUrl: "https://game.test/play/", physicsRemote: remote } );
 		return { host: hosts[0]!, ...ports };
 	}
+
+	it( "physics in another process: its chunks copied, not transferred", async () => {
+		const { host, physicsPort } = await Start( true );
+		const transfers: unknown[] = [];
+		const post = physicsPort.postMessage.bind( physicsPort );
+
+		physicsPort.postMessage = ( message: unknown, transfer?: unknown ) => {
+			transfers.push( transfer );
+			post( message );
+		};
+		host.ports.ToPhysics( { Type: "chunks" }, [ new ArrayBuffer( 4 ) ] );
+		expect( transfers ).toEqual( [ [] ] );
+	} );
 
 	it( "wires its ports to the host and the host's messages to its ports", async () => {
 		const { host, gameLogicPort, renderPort, physicsPort } = await Start();

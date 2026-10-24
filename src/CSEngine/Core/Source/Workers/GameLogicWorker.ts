@@ -113,7 +113,10 @@ self.addEventListener(
 					{
 						render: message.renderPort,
 						...message.physicsPort
-							? { physics: message.physicsPort }
+							? {
+								physics: message.physicsPort,
+								physicsRemote: message.physicsRemote ?? false,
+							}
 							: {},
 						...message.audioPort
 							? { audio: message.audioPort }

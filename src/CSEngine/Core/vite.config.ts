@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "node:path";
 import { quasar, transformAssetUrls } from "@quasar/vite-plugin";
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vite";
+import { build, defineConfig } from "vite";
 
 import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
 import {
@@ -10,6 +10,7 @@ import {
 	ResolvePhysicsWasmDirectory,
 	ResolvePhysicsWasmNoSimdDirectory,
 } from "./BuildTools/PhysicsWasmPlugin.ts";
+import { PhysicsNativePlugin } from "./BuildTools/PhysicsNativePlugin.ts";
 import {
 	CSharpProjectIn, ProjectEngineModules, ProjectHasModule, ProjectPlugin,
 	ResolveProject,
@@ -123,9 +124,10 @@ export const EngineAliases = {
 };
 
 /**
- * Aliases as Vite's list: "quasar" itself resolves to Quasar's sources (as @cse/ui imports Quasar file by file), so the
- * page has one Quasar - one $q, one Dark, one pop-up container - in development too (@quasar/vite-plugin would serve
- * its single-file build there); "quasar/..." paths are left alone.
+ * Aliases as Vite's list: "quasar" itself resolves to Quasar's sources (as
+ * @cse/ui imports Quasar file by file), so the page has one Quasar - one $q,
+ * one Dark, one pop-up container - in development too (@quasar/vite-plugin
+ * would serve its single-file build there); "quasar/..." paths are left alone.
  */
 export const ResolveAliases = [
 	{ find: /^quasar$/, replacement: "quasar/src/index.dev.js" },
@@ -174,6 +176,14 @@ export default defineConfig( ( { mode } ) => {
 				ResolvePhysicsWasmNoSimdDirectory( RootDirectory ),
 				ProjectHasModule( ProjectOptions, "Physics", mode ),
 			),
+			// a desktop build: the native physics and its host
+			PhysicsNativePlugin( {
+				Desktop: process.env["CSE_PLATFORM"] === "Desktop",
+				Enabled: ProjectHasModule( ProjectOptions, "Physics", mode ),
+				Aliases: ResolveAliases,
+				Development: !isProduction,
+				Bundle: build,
+			} ),
 			LogServerPlugin(),
 			// The project being built: CSE_PROJECT (a .cseproject, a folder or
 			// a registered name), else the samples.
