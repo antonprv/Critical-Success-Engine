@@ -33,10 +33,10 @@ describe.runIf(Output !== undefined && (process.platform === "win32" || process.
 		const file = join(project, "Hello.cseproject");
 		writeFileSync(file, readFileSync(file, "utf8").replaceAll("TemplateProject", "Hello"));
 		const runner = new ProjectRunner({ CoreDirectory: resolve(__dirname, "../../../Core"), Open: () => undefined });
-		const built = await runner.Build(file, "Desktop", "Prod");
+		const built = await runner.Build(file, System, "Prod");
 		expect(built.Executable && existsSync(built.Executable)).toBe(true);
 		// No engine in a program: nothing of Babylon or of the engine's workers is in its page.
-		const assets = join(built.Directory, "assets");
+		const assets = join(resolve(built.Directory, "../../../Intermediate/Shell", System, "Prod"), "assets");
 		const engine = readdirSync(assets).filter((name) => /babylon|GameLogicWorker|PhysicsWorld/i.test(readFileSync(join(assets, name), "latin1")));
 		expect(engine).toEqual([]);
 		writeFileSync(join(Output!, "program-exe.txt"), built.Executable!);

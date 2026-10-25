@@ -12,25 +12,28 @@ const AllGenres = "All genres";
 /** The genre of programs (the Program template): applications without the engine, desktop only. */
 const ProgramGenre = "Application";
 
-/** The run combo's choices, in order: dev runs at once, the build modes need that platform's build of the project. */
-const RunChoices: readonly { Mode: RunMode; Label: string; }[] = [
-	{ Mode: "dev", Label: "dev" },
-	{ Mode: "web:dev", Label: "Web - Dev" },
-	{ Mode: "web:test", Label: "Web - Test" },
-	{ Mode: "web:prod", Label: "Web - Prod" },
-	{ Mode: "desktop:dev", Label: "Desktop - Dev" },
-	{ Mode: "desktop:test", Label: "Desktop - Test" },
-	{ Mode: "desktop:prod", Label: "Desktop - Prod" },
+/** Where a project runs and is built for: a browser, or the desktop (then which system: the OS combo shows). */
+const PlatformChoices = ["Browser", "Desktop"] as const;
+type PlatformChoice = typeof PlatformChoices[number];
+/** The desktop systems (a build goes to Binaries/<Windows|Linux>/<Configuration>: one executable, Data/, Logs/). */
+const OsChoices = ["Windows", "Linux"] as const;
+type OsChoice = typeof OsChoices[number];
+/** The modes: dev (the dev server: runs only) and the three builds. */
+const ModeChoices: readonly { Label: string; Configuration: BuildConfiguration | null; }[] = [
+	{ Label: "dev", Configuration: null },
+	{ Label: "build:dev", Configuration: "Dev" },
+	{ Label: "build:test", Configuration: "Test" },
+	{ Label: "build:prod", Configuration: "Prod" },
 ];
-/** The build combo's choices: where the build goes is Binaries/<Platform>/<Configuration> next to the project. */
-const BuildChoices: readonly { Platform: BuildPlatform; Configuration: BuildConfiguration; Label: string; }[] = [
-	{ Platform: "Web", Configuration: "Dev", Label: "Web - Dev" },
-	{ Platform: "Web", Configuration: "Test", Label: "Web - Test" },
-	{ Platform: "Web", Configuration: "Prod", Label: "Web - Prod" },
-	{ Platform: "Desktop", Configuration: "Dev", Label: "Desktop - Dev" },
-	{ Platform: "Desktop", Configuration: "Test", Label: "Desktop - Test" },
-	{ Platform: "Desktop", Configuration: "Prod", Label: "Desktop - Prod" },
-];
+/** The build combo's modes: the builds alone. */
+const BuildModeChoices = ModeChoices.filter((choice) => choice.Configuration !== null);
+
+/** A platform, a system and a configuration as a build's platform ("Browser" builds for the Web). */
+const BuildPlatformOf = (platform: PlatformChoice, os: OsChoice): BuildPlatform => (platform === "Browser" ? "Web" : os);
+/** The run mode of a platform, a system and a mode (dev: null configuration). */
+function RunModeOf(platform: PlatformChoice, os: OsChoice, configuration: BuildConfiguration | null): RunMode {
+	return configuration === null ? "dev" : `${BuildPlatformOf(platform, os).toLowerCase() as "web" | "windows" | "linux"}:${configuration.toLowerCase() as "dev" | "test" | "prod"}`;
+}
 
 type List = ListViewController<{ text: string; }>;
 type Combo = ComboBoxController<number>;
@@ -63,10 +66,14 @@ export class ProjectBrowser {
 			this.UpdateButtons(browser);
 			void this.ReadAvailability();
 		});
-		browser.Controller<Combo>("RunMode").Options.splice(0, 0, ...RunChoices.map((choice, i) => ({ Value: i, Label: choice.Label, Disabled: true })));
-		browser.Controller<Combo>("BuildMode").Options.splice(0, 0, ...BuildChoices.map((choice, i) => ({ Value: i, Label: choice.Label })));
-		browser.On("RunMode", "change", () => this.UpdateButtons(browser));
-		browser.On("BuildMode", "change", () => this.UpdateButtons(browser));
+		// the platform, mode and (for the desktop) system combos of Run and of Build
+		for (const action of ["Run", "Build"] as const) {
+			Fill(browser.Controller<Combo>(`${action}Platform`), PlatformChoices);
+			Fill(browser.Controller<Combo>(`${action}Os`), OsChoices);
+			Fill(browser.Controller<Combo>(`${action}Mode`), (action === "Run" ? ModeChoices : BuildModeChoices).map((choice) => choice.Label));
+			for (const combo of ["Platform", "Os", "Mode"]) browser.On(`${action}${combo}`, "change", () => this.ShowChoices(browser));
+		}
+		this.ShowChoices(browser);
 		browser.On("RunButton", "click", () => void this.Run());
 		browser.On("BuildButton", "click", () => void this.Build());
 		browser.On("NewButton", "click", () => void this.OpenNewProject());
@@ -95,8 +102,42 @@ export class ProjectBrowser {
 		// Run waits for a project and for a mode that can run (the build modes only when their files exist); Build for a project and a target.
 		const run = browser.Controller<Combo>("RunMode").SelectedOption;
 		browser.Controller<ButtonController>("RunButton").SetEnabled(project?.Exists === true && run !== null && run.Disabled !== true && !this._building);
-		const build = browser.Controller<Combo>("BuildMode").SelectedOption;
+		const build = browser.Controller<Combo>("BuildPlatform").SelectedOption;
 		browser.Controller<ButtonController>("BuildButton").SetEnabled(project?.Exists === true && build !== null && build.Disabled !== true && !this._building);
+	}
+
+	/** The platform, mode and system picked in a section (Run or Build). */
+	private Picked(browser: UiDocument, action: "Run" | "Build"): { Platform: PlatformChoice; Os: OsChoice; Configuration: BuildConfiguration | null; } {
+		const modes = action === "Run" ? ModeChoices : BuildModeChoices;
+		return {
+			Platform: PlatformChoices[browser.Controller<Combo>(`${action}Platform`).SelectedIndex]!,
+			Os: OsChoices[browser.Controller<Combo>(`${action}Os`).SelectedIndex]!,
+			Configuration: modes[browser.Controller<Combo>(`${action}Mode`).SelectedIndex]!.Configuration,
+		};
+	}
+
+	/**
+	 * Shows the system combo for the desktop alone, greys out what can't be picked - a program has no browser build; dev
+	 * runs a game in the browser and a program on the desktop; a build mode runs once its build is there - and keeps
+	 * a pick that went grey off the run.
+	 */
+	private ShowChoices(browser: UiDocument): void {
+		const project = this._projects[this._picked];
+		const program = project?.Genre === ProgramGenre;
+		for (const action of ["Run", "Build"] as const) {
+			const platforms = browser.Controller<Combo>(`${action}Platform`);
+			platforms.Options.forEach((option, i) => { option.Disabled = program && PlatformChoices[i] === "Browser"; });
+			if (program && platforms.SelectedIndex === 0) platforms.Choose(1);
+			browser.Controller<Combo>(`${action}Os`).SetVisible(PlatformChoices[platforms.SelectedIndex] === "Desktop");
+		}
+		const { Platform, Os } = this.Picked(browser, "Run");
+		const modes = browser.Controller<Combo>("RunMode");
+		modes.Options.forEach((option, i) => {
+			const mode = RunModeOf(Platform, Os, ModeChoices[i]!.Configuration);
+			const dev = mode !== "dev" || program === (Platform === "Desktop");
+			option.Disabled = !dev || !(this._availability?.[mode] ?? false);
+		});
+		this.UpdateButtons(browser);
 	}
 
 	/** Asks which run modes the picked project has (its build files) and greys out the ones it has not. */
@@ -106,13 +147,7 @@ export class ProjectBrowser {
 		const availability = project?.Exists ? await this._api.RunModes(project.File) : null;
 		if (this._projects[this._picked] !== project) return;
 		this._availability = availability;
-		const combo = browser.Controller<Combo>("RunMode");
-		combo.Options.splice(0, combo.Options.length, ...RunChoices.map((choice, i) => ({ Value: i, Label: choice.Label, Disabled: !(availability?.[choice.Mode] ?? false) })));
-		// A program (the Program template) is built for the desktop only: the Web targets are greyed out.
-		const program = project?.Genre === ProgramGenre;
-		const build = browser.Controller<Combo>("BuildMode");
-		build.Options.splice(0, build.Options.length, ...BuildChoices.map((choice, i) => ({ Value: i, Label: choice.Label, Disabled: program && choice.Platform === "Web" })));
-		this.UpdateButtons(browser);
+		this.ShowChoices(browser);
 	}
 
 	private Status(text: string): void {
@@ -128,11 +163,13 @@ export class ProjectBrowser {
 	private async Run(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked]!;
-		const choice = RunChoices[browser.Controller<Combo>("RunMode").SelectedIndex]!;
-		this.Status(choice.Mode === "dev" ? `Starting the dev server of ${project.Name}...` : `Opening the ${choice.Label} build of ${project.Name}...`);
+		const picked = this.Picked(browser, "Run");
+		const mode = RunModeOf(picked.Platform, picked.Os, picked.Configuration);
+		const label = Label(picked);
+		this.Status(mode === "dev" ? `Starting the dev server of ${project.Name}...` : `Opening the ${label} build of ${project.Name}...`);
 		try {
-			await this._api.Run(project.File, choice.Mode);
-			this.Status(`${project.Name} runs in the browser (${choice.Label}).`);
+			await this._api.Run(project.File, mode);
+			this.Status(`${project.Name} runs (${label}).`);
 		} catch (error) {
 			this.Status(`${project.Name} did not run: ${(error as Error).message}`);
 		}
@@ -141,13 +178,14 @@ export class ProjectBrowser {
 	private async Build(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked]!;
-		const choice = BuildChoices[browser.Controller<Combo>("BuildMode").SelectedIndex]!;
+		const picked = this.Picked(browser, "Build");
+		const label = Label(picked);
 		this._building = true;
 		this.UpdateButtons(browser);
-		this.Status(`Building ${project.Name} (${choice.Label})...`);
+		this.Status(`Building ${project.Name} (${label})...`);
 		try {
-			const { Directory, Executable } = await this._api.Build(project.File, choice.Platform, choice.Configuration);
-			this.Status(`Built ${project.Name} (${choice.Label}): ${Executable ?? Directory}`);
+			const { Directory, Executable } = await this._api.Build(project.File, BuildPlatformOf(picked.Platform, picked.Os), picked.Configuration!);
+			this.Status(`Built ${project.Name} (${label}): ${Executable ?? Directory}`);
 		} catch (error) {
 			this.Status(`The build of ${project.Name} failed: ${(error as Error).message}`);
 		} finally {
@@ -231,4 +269,16 @@ export class ProjectBrowser {
 	}
 
 	//#endregion
+}
+
+/** Puts a combo's choices in (the first picked). */
+function Fill(combo: Combo, labels: readonly string[]): void {
+	combo.Options.splice(0, combo.Options.length, ...labels.map((label, i) => ({ Value: i, Label: label })));
+	combo.Choose(0);
+}
+
+/** A pick as the status line says it: "Desktop (Windows) - build:test". */
+function Label(picked: { Platform: PlatformChoice; Os: OsChoice; Configuration: BuildConfiguration | null; }): string {
+	const where = picked.Platform === "Desktop" ? `Desktop (${picked.Os})` : picked.Platform;
+	return `${where} - ${picked.Configuration === null ? "dev" : `build:${picked.Configuration.toLowerCase()}`}`;
 }

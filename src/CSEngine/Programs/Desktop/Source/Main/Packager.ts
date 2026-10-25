@@ -1,8 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 /** A file type the packaged program opens (written into an installer; a portable program registers itself, S6-07). */
@@ -112,7 +114,17 @@ export async function PackageApp(options: PackageOptions, builder: Builder = Def
 	const platform = options.Platform ?? PackagePlatformOf(process.platform);
 	const { Portable, Unpacked, Suffix } = Platforms[platform];
 	const target = options.Target === "dir" ? "dir" : Portable;
-	const artifacts = await builder({ projectDir: resolve(options.App), [platform === "win32" ? "win" : "linux"]: [target], config: BuilderConfig(options) });
+	// In Electron (the project browser packages in its main process) fs reads an .asar as a folder, so electron-builder
+	// could not copy Electron's own default_app.asar ("Invalid package"): asar support is off while it packages.
+	const asar = process as { noAsar?: boolean | undefined; };
+	const noAsar = asar.noAsar;
+	asar.noAsar = true;
+	let artifacts: string[];
+	try {
+		artifacts = await builder({ projectDir: resolve(options.App), [platform === "win32" ? "win" : "linux"]: [target], config: BuilderConfig(options) });
+	} finally {
+		asar.noAsar = noAsar;
+	}
 	const unpacked = join(options.Output, Unpacked);
 	if (target === "dir") return join(unpacked, platform === "win32" ? `${options.Name}.exe` : options.Name);
 	rmSync(unpacked, { recursive: true, force: true });
@@ -120,5 +132,57 @@ export async function PackageApp(options: PackageOptions, builder: Builder = Def
 	rmSync(join(options.Output, "builder-effective-config.yaml"), { force: true });
 	const executable = artifacts.find((artifact) => artifact.toLowerCase().endsWith(Suffix.toLowerCase()));
 	if (!executable) throw new Error(`electron-builder made no ${Suffix} (it made: ${artifacts.join(", ") || "nothing"})`);
+	return executable;
+}
+
+/** A Windows path as WSL sees it: C:\Games\Moon -> /mnt/c/Games/Moon. */
+export function WslPath(path: string): string {
+	return resolve(path).replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_drive, letter: string) => `/mnt/${letter.toLowerCase()}`);
+}
+
+/** Runs a bash script in WSL (on its stdin); resolves with its exit code and the end of its output. */
+export type WslRunner = (script: string) => Promise<{ Code: number; Output: string; }>;
+
+function RunInWsl(script: string): Promise<{ Code: number; Output: string; }> {
+	return new Promise((done) => {
+		const child = spawn("wsl.exe", ["--", "bash", "-s"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+		let output = "";
+		const keep = (chunk: Buffer): void => { output = (output + chunk.toString()).slice(-4000); };
+		child.stdout.on("data", keep);
+		child.stderr.on("data", keep);
+		child.once("error", (error) => done({ Code: -1, Output: `wsl.exe did not start: ${error.message}` }));
+		child.once("exit", (code) => done({ Code: code ?? -1, Output: output }));
+		child.stdin.end(script);
+	});
+}
+
+/**
+ * Packages a Linux program on Windows: electron-builder run by WSL's Node (an AppImage needs Linux's mksquashfs),
+ * on the same files through /mnt. WSL's Node is the one devops/smoke-linux.sh puts in ~/.local/node. Returns the
+ * AppImage's path; electron-builder's working folders are removed as PackageApp does.
+ */
+export async function PackageInWsl(options: PackageOptions, run: WslRunner = RunInWsl): Promise<string> {
+	if (!existsSync(join(options.App, "package.json"))) throw new Error(`${options.App} has no package.json: nothing to package`);
+	const config = mkdtempSync(join(tmpdir(), "cse-wsl-"));
+	try {
+		const settings = { ...BuilderConfig({ ...options, Platform: "linux" }), directories: { output: WslPath(options.Output) } };
+		writeFileSync(join(config, "builder.json"), JSON.stringify(settings));
+		const cli = WslPath(createRequire(__filename).resolve("electron-builder/cli.js"));
+		const { Code, Output } = await run([
+			"set -e",
+			// (only Linux's own tools on the PATH: Windows' npm would be found otherwise)
+			"node=\"$(ls -d \"$HOME\"/.local/node/*/bin 2>/dev/null | sort -V | tail -n 1)\"",
+			"if [ -z \"$node\" ]; then echo \"WSL has no Node in ~/.local/node (bash devops/smoke-linux.sh puts it there)\"; exit 3; fi",
+			"export PATH=\"$node:/usr/local/bin:/usr/bin:/bin\"",
+			"cd /tmp",
+			`node '${cli}' --linux AppImage --x64 --projectDir '${WslPath(options.App)}' --config '${WslPath(join(config, "builder.json"))}'`,
+		].join("\n"));
+		if (Code !== 0) throw new Error(`The Linux build in WSL failed (exit code ${Code}):\n${Output.trim()}`);
+	} finally {
+		rmSync(config, { recursive: true, force: true });
+	}
+	for (const leftover of ["linux-unpacked", "builder-debug.yml", "builder-effective-config.yaml"]) rmSync(join(options.Output, leftover), { recursive: true, force: true });
+	const executable = join(options.Output, `${options.Name}.AppImage`);
+	if (!existsSync(executable)) throw new Error(`The Linux build in WSL made no ${options.Name}.AppImage`);
 	return executable;
 }

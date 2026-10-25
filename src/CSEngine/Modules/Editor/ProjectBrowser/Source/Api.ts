@@ -19,12 +19,18 @@ export interface TemplateRow {
 	Genre: string;
 }
 
-/** How a project runs: the dev server in a browser, or a finished build of a platform and configuration (Binaries/<Web|Desktop>/<Dev|Test|Prod>). */
-export type RunMode = "dev" | "web:dev" | "web:test" | "web:prod" | "desktop:dev" | "desktop:test" | "desktop:prod";
+/** How a project runs: the dev server, or a finished build of a platform and configuration (Binaries/<Web|Windows|Linux>/<Dev|Test|Prod>). */
+export type RunMode = "dev" | `${"web" | "windows" | "linux"}:${"dev" | "test" | "prod"}`;
 /** Dev: readable; Test: hardened, with the developer console; Prod: hardened, without it. */
 export type BuildConfiguration = "Dev" | "Test" | "Prod";
-/** Web: the static site. Desktop: the same site and an Electron shell. Each goes to Binaries/<platform>/<configuration>. */
-export type BuildPlatform = "Web" | "Desktop";
+/**
+ * Web: the static site, for a browser. Windows, Linux: the desktop game - one executable with its site in Data/ beside
+ * it, and Logs/ but in a Prod build. Each goes to Binaries/<platform>/<configuration>.
+ */
+export type BuildPlatform = "Web" | "Windows" | "Linux";
+
+/** Every run mode, in order. */
+export const RunModes: readonly RunMode[] = ["dev", ...(["web", "windows", "linux"] as const).flatMap((platform) => (["dev", "test", "prod"] as const).map((configuration) => `${platform}:${configuration}` as const))];
 
 /** What the project browser asks of its host: the desktop app (over IPC), or the memory (a browser, tests). */
 export interface ProjectsApi {
@@ -42,7 +48,7 @@ export interface ProjectsApi {
 	OpenInDesigner(file: string): Promise<void>;
 	/** Which run modes a project can use now (a build mode needs that build in Binaries/<platform>/<configuration>). */
 	RunModes(file: string): Promise<Record<RunMode, boolean>>;
-	/** dev starts the dev server and opens the browser; web:* opens the finished build in the browser, desktop:* in its Electron window. */
+	/** dev starts the dev server (a game in the browser, a program in its window); web:* opens the finished build in the browser, windows:* and linux:* run its executable (on its own system). */
 	Run(file: string, mode: RunMode): Promise<void>;
 	/** Builds into the project's Binaries/<platform>/<configuration>; resolves with that folder. */
 	Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }>;
@@ -95,11 +101,8 @@ export class MemoryProjectsApi implements ProjectsApi {
 	public async OpenInDesigner(file: string): Promise<void> { this.Opened.push(file); }
 
 	public async RunModes(file: string): Promise<Record<RunMode, boolean>> {
-		const has = (platform: BuildPlatform, configuration: BuildConfiguration): boolean => this._builds.has(`${file}|${platform}|${configuration}`);
-		return {
-			"dev": true, "web:dev": has("Web", "Dev"), "web:test": has("Web", "Test"), "web:prod": has("Web", "Prod"),
-			"desktop:dev": has("Desktop", "Dev"), "desktop:test": has("Desktop", "Test"), "desktop:prod": has("Desktop", "Prod"),
-		};
+		const has = (mode: RunMode): boolean => mode === "dev" || [...this._builds].some((build) => build.startsWith(`${file}|`) && build.endsWith(`|${mode}`));
+		return Object.fromEntries(RunModes.map((mode) => [mode, has(mode)])) as Record<RunMode, boolean>;
 	}
 
 	public async Run(file: string, mode: RunMode): Promise<void> {
@@ -108,7 +111,7 @@ export class MemoryProjectsApi implements ProjectsApi {
 	}
 
 	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
-		this._builds.add(`${file}|${platform}|${configuration}`);
+		this._builds.add(`${file}|${platform.toLowerCase()}:${configuration.toLowerCase()}`);
 		this.Built.push({ File: file, Platform: platform, Configuration: configuration });
 		return { Directory: `${file.slice(0, file.lastIndexOf("/"))}/Binaries/${platform}/${configuration}` };
 	}

@@ -2,30 +2,33 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, get, type Server } from "node:http";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { Task, TaskCompletionSource } from "@cse/task";
-import { PackageApp, type PackageOptions, type PackagePlatform } from "./Packager";
+import { PackageApp, PackageInWsl, type PackageOptions } from "./Packager";
 
 /** Dev: as developed (readable); Test: hardened, with the developer console; Prod: hardened, without it. */
 export type BuildConfiguration = "Dev" | "Test" | "Prod";
-/** Web: the static site. Desktop: the same site plus an Electron shell that opens it in a window (run with `electron .` in the folder). */
-export type BuildPlatform = "Web" | "Desktop";
+/**
+ * Web: the static site (for a browser). Windows, Linux: the desktop game - one executable (an .exe, an AppImage) with
+ * its site beside it in Data/, and Logs/ but in a Prod build.
+ */
+export type BuildPlatform = "Web" | "Windows" | "Linux";
+/** The systems a desktop build is made for. */
+export type DesktopPlatform = Exclude<BuildPlatform, "Web">;
 /** How the project browser runs a project: the dev server in a browser, or a finished build of a platform and configuration. */
-export type RunMode = "dev" | "web:dev" | "web:test" | "web:prod" | "desktop:dev" | "desktop:test" | "desktop:prod";
+export type RunMode = "dev" | `${"web" | "windows" | "linux"}:${"dev" | "test" | "prod"}`;
 export type RunAvailability = Record<RunMode, boolean>;
 
-const BuildModes: Record<Exclude<RunMode, "dev">, { Platform: BuildPlatform; Configuration: BuildConfiguration; }> = {
-	"web:dev": { Platform: "Web", Configuration: "Dev" },
-	"web:test": { Platform: "Web", Configuration: "Test" },
-	"web:prod": { Platform: "Web", Configuration: "Prod" },
-	"desktop:dev": { Platform: "Desktop", Configuration: "Dev" },
-	"desktop:test": { Platform: "Desktop", Configuration: "Test" },
-	"desktop:prod": { Platform: "Desktop", Configuration: "Prod" },
-};
+const Configurations: readonly BuildConfiguration[] = ["Dev", "Test", "Prod"];
+const Platforms: readonly BuildPlatform[] = ["Web", "Windows", "Linux"];
+/** Each build mode's platform and configuration ("windows:test": Windows, Test). */
+const BuildModes = Object.fromEntries(Platforms.flatMap((platform) => Configurations.map((configuration) => [
+	`${platform.toLowerCase()}:${configuration.toLowerCase()}`, { Platform: platform, Configuration: configuration },
+]))) as Record<Exclude<RunMode, "dev">, { Platform: BuildPlatform; Configuration: BuildConfiguration; }>;
 
 export interface ProjectRunnerOptions {
 	/** The engine's Vite project (src/CSEngine/Core): it builds the project named by CSE_PROJECT. */
@@ -38,9 +41,11 @@ export interface ProjectRunnerOptions {
 	ElectronPath?: string;
 	/** Tests replace the process spawner. */
 	Spawn?: typeof spawn;
-	/** Packages a Desktop build into an executable (electron-builder by default; tests replace it). */
+	/** Packages a desktop build for this machine's system (electron-builder by default; tests replace it). */
 	Package?: (options: PackageOptions) => Promise<string>;
-	/** The platform the executable is made for (this machine's); only Windows ones are made yet (S6-07). */
+	/** Packages a Linux build on Windows (electron-builder in WSL by default; tests replace it). */
+	PackageInWsl?: (options: PackageOptions) => Promise<string>;
+	/** The system this machine runs (process.platform by default): a desktop build of it runs here. */
 	Platform?: NodeJS.Platform;
 	/** How often and how many times to ask the dev server whether it is up (500 ms, 120 times: a minute). */
 	DevPollMs?: number;
@@ -54,8 +59,21 @@ const MimeTypes: Record<string, string> = {
 	".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
 };
 
-/** A project's finished build: Binaries/<Web|Desktop>/<Dev|Test|Prod> next to the .cseproject, so platforms never overwrite each other. */
+/** A project's finished build: Binaries/<Web|Windows|Linux>/<Dev|Test|Prod> next to the .cseproject, so platforms never overwrite each other. */
 export const BuildDirectory = (file: string, platform: BuildPlatform, configuration: BuildConfiguration): string => join(dirname(file), "Binaries", platform, configuration);
+/** Where a build's site goes: the Web build's folder itself, a desktop build's Data/ beside its executable. */
+export const SiteDirectory = (file: string, platform: BuildPlatform, configuration: BuildConfiguration): string => {
+	const directory = BuildDirectory(file, platform, configuration);
+	return platform === "Web" ? directory : join(directory, "Data");
+};
+/** What is packaged into a desktop build's executable (the Electron shell; a program's whole build): Intermediate/, not shipped. */
+export const ShellDirectory = (file: string, platform: DesktopPlatform, configuration: BuildConfiguration): string => join(dirname(file), "Intermediate", "Shell", platform, configuration);
+/** A desktop build's executable: <Name>.exe on Windows, <Name>.AppImage on Linux. */
+export const ExecutableName = (name: string, platform: DesktopPlatform): string => `${name}${platform === "Windows" ? ".exe" : ".AppImage"}`;
+/** The desktop platform of a system (null: none - macOS is not one, for now). */
+export function DesktopPlatformOf(system: NodeJS.Platform): DesktopPlatform | null {
+	return system === "win32" ? "Windows" : system === "linux" ? "Linux" : null;
+}
 /** Whether a .cseproject is a program (S6-14: no engine, desktop only), built by @cse/program rather than the Core. */
 export function IsProgram(file: string): boolean {
 	try {
@@ -68,12 +86,9 @@ export function IsProgram(file: string): boolean {
 /** The program build's Vite config, from @cse/program's folder (three passes: the page, main, preload). */
 const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
 
-/** Where a Desktop build's executable goes: Binaries/<Windows|Linux>/<Dev|Test|Prod>. */
-export const ExecutableDirectory = (file: string, configuration: BuildConfiguration, platform: PackagePlatform = "win32"): string => join(dirname(file), "Binaries", platform === "win32" ? "Windows" : "Linux", configuration);
 const HasBuild = (directory: string): boolean => existsSync(join(directory, "index.html"));
-/** pnpm's command on a platform (Windows runs its .cmd). */
-export const PnpmCommand = (platform: NodeJS.Platform): string => (platform === "win32" ? "pnpm.cmd" : "pnpm");
-const Pnpm = PnpmCommand(process.platform);
+/** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
+export const Pnpm = "pnpm";
 
 //#region static hosting
 
@@ -113,7 +128,9 @@ export async function ServeDirectory(root: string): Promise<{ Url: string; Serve
 
 //#region electron shell
 
-const ElectronMain = `// Generated by the Critical Success Engine's Build (Electron). Run it with: electron . (or the packaged .exe).
+const ElectronMain = `// Generated by the Critical Success Engine's Build (Electron), packaged into the game's executable. The game's files are
+// in Data/ beside the executable (else beside this script: electron . in a folder with both); its logs go to Logs/ there
+// in a Dev and a Test build (package.json's cseLogs), a Prod build writes none.
 // --cse-uncapped: no frame-rate limit (the perf harness); --cse-smoke <seconds>: quit with 0 that long after the page
 // loaded, 1 if it didn't (the packaging smoke test); --cse-profile <folder>: keep settings, saves and logs there;
 // --cse-wasm-physics: the WebAssembly physics even where the native one is (physics-native/); --cse-physics-stats: the
@@ -122,16 +139,21 @@ const { app, BrowserWindow, ipcMain, utilityProcess } = require("electron");
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
 const { appendFileSync, existsSync, mkdirSync } = require("node:fs");
-const { extname, join, resolve, sep } = require("node:path");
+const { dirname, extname, join, resolve, sep } = require("node:path");
 const Mime = ${JSON.stringify(MimeTypes)};
 // cross-origin isolated: the game's workers may share memory (SharedArrayBuffer)
 const Isolation = ${JSON.stringify(IsolationHeaders)};
-const root = resolve(__dirname);
+const shell = resolve(__dirname);
+const settings = (() => { try { return require(join(shell, "package.json")); } catch { return {}; } })();
+// where the executable is: a portable .exe and an AppImage say so (they run from a copy unpacked elsewhere)
+const home = process.env.PORTABLE_EXECUTABLE_DIR || (process.env.APPIMAGE ? dirname(process.env.APPIMAGE) : dirname(process.execPath));
+const root = [join(home, "Data"), shell].find((folder) => existsSync(join(folder, "index.html"))) || shell;
 const argument = (name) => { const at = process.argv.indexOf(name); return at < 0 ? null : (process.argv[at + 1] ?? ""); };
 if (argument("--cse-profile")) app.setPath("userData", resolve(argument("--cse-profile")));
 if (!app.requestSingleInstanceLock()) { app.quit(); }
-const logs = join(app.getPath("userData"), "logs");
-const log = (line) => { try { mkdirSync(logs, { recursive: true }); appendFileSync(join(logs, "main.log"), new Date().toISOString() + " " + line + "\\n"); } catch { /* no log */ } };
+// (--cse-profile: the smoke test's own folder for them)
+const logs = argument("--cse-profile") ? join(app.getPath("userData"), "logs") : settings.cseLogs ? join(home, "Logs") : null;
+const log = (line) => { if (!logs) return; try { mkdirSync(logs, { recursive: true }); appendFileSync(join(logs, "main.log"), new Date().toISOString() + " " + line + "\\n"); } catch { /* no log */ } };
 process.on("uncaughtException", (error) => { log("uncaught: " + (error.stack || error.message)); app.exit(1); });
 if (argument("--cse-uncapped") !== null) {
 	app.commandLine.appendSwitch("disable-frame-rate-limit");
@@ -178,7 +200,7 @@ ipcMain.on("cse-physics", (event, data) => {
 // (package.json's cseProfiling: the project's Saved/Profiling), else in the user's data.
 const profilerFolder = join(root.replace(/app[.]asar$/, "app.asar.unpacked"), "profiler");
 let hostProfile = null;
-const profilingFolder = () => { try { return require(join(root, "package.json")).cseProfiling || join(app.getPath("userData"), "Saved", "Profiling"); } catch { return join(app.getPath("userData"), "Saved", "Profiling"); } };
+const profilingFolder = () => settings.cseProfiling || join(app.getPath("userData"), "Saved", "Profiling");
 ipcMain.on("cse-profiler-available", (event) => { event.returnValue = existsSync(join(profilerFolder, "HostProfile.mjs")); });
 ipcMain.handle("cse-profiler", async (event, operation, data) => {
 	if (!main || event.sender !== main.webContents) return null;
@@ -264,21 +286,34 @@ export interface ShellProfiler {
 	Profiling: string;
 }
 
+/** What a shell is written with. */
+export interface ShellOptions {
+	/** The built site (its profiler/ goes there): the shell's own folder by default. */
+	Site?: string;
+	/** Whether the game logs to Logs/ beside its executable (a Dev and a Test build; a Prod build writes no logs). */
+	Logs?: boolean;
+	/** The developer console's profiler (a Dev and a Test build). */
+	Profiler?: ShellProfiler | null;
+}
+
 /**
- * Puts an Electron shell next to a built site: electron-main.cjs, its preload and the package.json that names it; a
- * dev build also gets the profiler (profiler/, and where its traces go).
+ * Writes an Electron shell: electron-main.cjs, its preload and the package.json that names it (what is packaged into
+ * the executable); a build with the console also gets the profiler (profiler/ in the site, and where its traces go).
  */
-export function WriteElectronShell(directory: string, projectName: string, profiler: ShellProfiler | null = null): void {
+export function WriteElectronShell(directory: string, projectName: string, options: ShellOptions = {}): void {
+	const profiler = options.Profiler ?? null;
+	const site = options.Site ?? directory;
 	mkdirSync(directory, { recursive: true });
 	writeFileSync(join(directory, "electron-main.cjs"), ElectronMain);
 	writeFileSync(join(directory, "electron-preload.cjs"), ElectronPreload);
 	// (an engine without its Perf modules - a packaged one - builds without the host's half of the profiler)
 	if (profiler && existsSync(join(profiler.CoreDirectory, "Perf", "HostProfile.mjs"))) {
-		mkdirSync(join(directory, "profiler"), { recursive: true });
-		for (const file of ["HostProfile.mjs", "Trace.mjs"]) copyFileSync(join(profiler.CoreDirectory, "Perf", file), join(directory, "profiler", file));
+		mkdirSync(join(site, "profiler"), { recursive: true });
+		for (const file of ["HostProfile.mjs", "Trace.mjs"]) copyFileSync(join(profiler.CoreDirectory, "Perf", file), join(site, "profiler", file));
 	}
 	writeFileSync(join(directory, "package.json"), `${JSON.stringify({
-		name: projectName.toLowerCase(), version: "1.0.0", main: "electron-main.cjs", ...profiler ? { cseProfiling: profiler.Profiling } : {},
+		name: projectName.toLowerCase(), version: "1.0.0", main: "electron-main.cjs",
+		...options.Logs ? { cseLogs: true } : {}, ...profiler ? { cseProfiling: profiler.Profiling } : {},
 	}, null, 2)}\n`);
 }
 
@@ -290,26 +325,34 @@ export class ProjectRunner {
 	private readonly _dev = new Map<string, { Process: ChildProcess; Url: string; }>();
 	private readonly _hosted = new Map<string, { Url: string; Server: Server; }>();
 
+	/** This machine's desktop platform: a desktop build of it runs here. */
+	private readonly _system: DesktopPlatform | null;
+
 	public constructor(private readonly _options: ProjectRunnerOptions) {
 		this._spawn = _options.Spawn ?? spawn;
+		this._system = DesktopPlatformOf(_options.Platform ?? process.platform);
 	}
 
-	/** Dev is always possible; a build mode only when Binaries/<Web|Desktop>/<Dev|Test|Prod> holds that build (a Desktop one with its Electron shell). */
+	/**
+	 * Dev is always possible; a build mode only when its build is there: a Web one's site; a desktop one's executable
+	 * (and its Data/), and only on its own system (a Linux build made on Windows runs on Linux).
+	 */
 	public Availability(file: string): RunAvailability {
 		const program = IsProgram(file);
+		const name = basename(file, ".cseproject");
+		const system = this._system;
 		const built = (mode: Exclude<RunMode, "dev">): boolean => {
 			const { Platform, Configuration } = BuildModes[mode];
-			const directory = BuildDirectory(file, Platform, Configuration);
-			if (program) return Platform === "Desktop" && HasBuild(directory) && existsSync(join(directory, "main.cjs"));
-			return HasBuild(directory) && (Platform === "Web" || existsSync(join(directory, "electron-main.cjs")));
+			if (Platform === "Web") return !program && HasBuild(BuildDirectory(file, Platform, Configuration));
+			return Platform === system && existsSync(join(BuildDirectory(file, Platform, Configuration), ExecutableName(name, Platform)))
+				&& (program || HasBuild(SiteDirectory(file, Platform, Configuration)));
 		};
-		return {
-			"dev": existsSync(file), "web:dev": built("web:dev"), "web:test": built("web:test"), "web:prod": built("web:prod"),
-			"desktop:dev": built("desktop:dev"), "desktop:test": built("desktop:test"), "desktop:prod": built("desktop:prod"),
-		};
+		return Object.fromEntries([
+			["dev", existsSync(file)], ...(Object.keys(BuildModes) as Exclude<RunMode, "dev">[]).map((mode) => [mode, built(mode)]),
+		]) as RunAvailability;
 	}
 
-	/** dev: the dev server starts (once per project) and the page opens in the browser. Web: the build is hosted and opened in the browser. Desktop: the build opens in its own Electron window. */
+	/** dev: the dev server starts (once per project) and the page opens in the browser. Web: the build is hosted and opened in the browser. Desktop: its executable runs. */
 	public async Run(file: string, mode: RunMode): Promise<void> {
 		if (mode === "dev") {
 			if (IsProgram(file)) await this.StartProgramDev(file);
@@ -318,9 +361,9 @@ export class ProjectRunner {
 		}
 		const { Platform, Configuration } = BuildModes[mode];
 		const directory = BuildDirectory(file, Platform, Configuration);
-		if (!this.Availability(file)[mode]) throw new Error(`There is no ${Platform} ${Configuration} build in ${directory}: build the project first`);
-		if (Platform === "Desktop") {
-			const child = this._spawn(this._options.ElectronPath ?? process.execPath, [directory], { cwd: directory, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: "ignore", detached: true });
+		if (!this.Availability(file)[mode]) throw new Error(`There is no ${Platform} ${Configuration} build to run here in ${directory}: build the project first`);
+		if (Platform !== "Web") {
+			const child = this._spawn(join(directory, ExecutableName(basename(file, ".cseproject"), Platform)), [], { cwd: directory, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: "ignore", detached: true });
 			child.once("error", () => undefined);
 			child.unref();
 			return;
@@ -331,37 +374,63 @@ export class ProjectRunner {
 	}
 
 	/**
-	 * Builds the project into Binaries/<platform>/<configuration> (emptied first). Desktop also writes the Electron shell
-	 * and packages it - on Windows into Binaries/Windows/<configuration>/<Name>.exe, on Linux into
-	 * Binaries/Linux/<configuration>/<Name>.AppImage: a double click runs the game with nothing else installed.
+	 * Builds the project into Binaries/<platform>/<configuration>. Web: the site there. Windows, Linux: the site in
+	 * Data/ there (hardened or not, as the configuration says), the Electron shell packaged beside it into one
+	 * executable - <Name>.exe, <Name>.AppImage - and Logs/ but in a Prod build; the source maps of a hardened build go
+	 * beside the folder (<configuration>.Symbols). A program is all in its executable.
 	 */
 	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		const directory = BuildDirectory(file, platform, configuration);
 		const program = IsProgram(file);
-		if (program) {
-			if (platform !== "Desktop") throw new Error("A program is built for the desktop only (Desktop - Dev or Desktop - Prod)");
-			await this.BuildProgram(file, directory, configuration);
-		} else {
-			// Vite's modes: development, test (BuildModes.ts: hardened, with the console), production (the default)
-			const modeArguments = configuration === "Dev" ? ["--mode", "development"] : configuration === "Test" ? ["--mode", "test"] : [];
-			await this.Exec(["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform });
+		if (platform === "Web") {
+			if (program) throw new Error("A program is built for the desktop only (Windows or Linux)");
+			await this.BuildSite(file, directory, configuration, "Web");
+			return { Directory: directory };
 		}
-		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
-		// A server of the old files would serve the folder as it is now, which is fine; nothing to restart.
-		if (platform !== "Desktop") return { Directory: directory };
+		// (asked first: a build that could not be packaged here is not made)
+		const packager = this.Packager(platform);
 		const name = basename(file, ".cseproject");
-		if (!program) {
-			// (the console records traces in a Dev and a Test build)
-			WriteElectronShell(directory, name, configuration !== "Prod"
-				? { CoreDirectory: this._options.CoreDirectory, Profiling: join(dirname(file), "Saved", "Profiling") }
-				: null);
+		const shell = ShellDirectory(file, platform, configuration);
+		rmSync(shell, { recursive: true, force: true });
+		if (program) {
+			await this.BuildProgram(file, shell, configuration);
+			if (!HasBuild(shell)) throw new Error(`The build finished but ${shell} has no index.html`);
+		} else {
+			const site = SiteDirectory(file, platform, configuration);
+			await this.BuildSite(file, site, configuration, "Desktop");
+			// the source maps beside the build, not in it
+			if (existsSync(`${site}.Symbols`)) {
+				rmSync(`${directory}.Symbols`, { recursive: true, force: true });
+				renameSync(`${site}.Symbols`, `${directory}.Symbols`);
+			}
+			// the native physics built here is this system's: of no use to another (it runs the WebAssembly one)
+			if (platform !== this._system) rmSync(join(site, "physics-native"), { recursive: true, force: true });
+			// (the console records traces in a Dev and a Test build; a Prod build has no logs)
+			if (configuration === "Prod") rmSync(join(directory, "Logs"), { recursive: true, force: true });
+			WriteElectronShell(shell, name, {
+				Site: site, Logs: configuration !== "Prod",
+				Profiler: configuration !== "Prod" ? { CoreDirectory: this._options.CoreDirectory, Profiling: join(dirname(file), "Saved", "Profiling") } : null,
+			});
 		}
-		const system = this._options.Platform ?? process.platform;
-		if (system !== "win32" && system !== "linux") return { Directory: directory };
-		const executable = await (this._options.Package ?? PackageApp)({
-			App: directory, Output: ExecutableDirectory(file, configuration, system), Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`, Platform: system,
+		const executable = await packager({
+			App: shell, Output: directory, Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`, Platform: platform === "Windows" ? "win32" : "linux",
 		});
 		return { Directory: directory, Executable: executable };
+	}
+
+	/** What packages a desktop build here: electron-builder for this system, WSL's for Linux on Windows. */
+	private Packager(platform: DesktopPlatform): (options: PackageOptions) => Promise<string> {
+		const system = this._system;
+		if (platform === system) return this._options.Package ?? PackageApp;
+		if (platform === "Linux" && system === "Windows") return this._options.PackageInWsl ?? PackageInWsl;
+		throw new Error(`A ${platform} build is made on ${platform}${platform === "Linux" ? " (or on Windows, in WSL)" : ""}, not here`);
+	}
+
+	/** The engine's site with the Core's Vite into a folder (its modes: development, test - hardened, with the console - and production). */
+	private async BuildSite(file: string, directory: string, configuration: BuildConfiguration, platform: "Web" | "Desktop"): Promise<void> {
+		const modeArguments = configuration === "Dev" ? ["--mode", "development"] : configuration === "Test" ? ["--mode", "test"] : [];
+		await this.Exec(["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform });
+		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
 	}
 
 	public Dispose(): void {
@@ -383,10 +452,10 @@ export class ProjectRunner {
 
 	/**
 	 * A program in development: its page from @cse/program's dev server (hot reload), in a window of its own Electron
-	 * shell (main and preload built into Binaries/Desktop/DevShell), which loads the server's page (CSE_PROGRAM_URL).
+	 * shell (main and preload built into Intermediate/Shell/DevShell), which loads the server's page (CSE_PROGRAM_URL).
 	 */
 	private async StartProgramDev(file: string): Promise<void> {
-		const shell = join(dirname(file), "Binaries", "Desktop", "DevShell");
+		const shell = join(dirname(file), "Intermediate", "Shell", "DevShell");
 		const env = { CSE_PROJECT: file, CSE_OUT_DIR: shell, CSE_CONFIGURATION: "Dev" };
 		const url = await this.StartDev(file, this.ProgramDirectory, ["exec", "vite", ...ProgramConfig], env);
 		for (const pass of [["--mode", "main"], ["--mode", "preload"]]) await this.Exec(["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);

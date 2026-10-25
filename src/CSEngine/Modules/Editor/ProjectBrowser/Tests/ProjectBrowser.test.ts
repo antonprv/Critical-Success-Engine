@@ -222,61 +222,73 @@ describe("the project browser's pages", () => {
 	// The theme, run and build lists sit at the bottom edge of the page: their lists must not be clipped by the window body.
 	it("the bottom row's lists (theme, run, build) may leave the window; the genre list keeps the default", () => {
 		const combos = (text: string) => Object.fromEntries((ParseLayout(text).Root.Children![0]!.Children ?? []).filter((node) => node.Type === WidgetType.ComboBox).map((node) => [node.Name, IsEmbeddedInWindow(node)]));
-		expect(combos(BrowserText)).toEqual({ Theme: false, RunMode: false, BuildMode: false });
+		expect(combos(BrowserText)).toEqual({ Theme: false, RunPlatform: false, RunMode: false, RunOs: false, BuildPlatform: false, BuildMode: false, BuildOs: false });
 		expect(combos(NewProjectText)).toEqual({ Genre: true });
 	});
 });
 
 describe("the project browser: run and build", () => {
-	const modes = (made: Awaited<ReturnType<typeof Make>>) => made.doc(BrowserId).Controller<ComboBoxController<number>>("RunMode");
-	const builds = (made: Awaited<ReturnType<typeof Make>>) => made.doc(BrowserId).Controller<ComboBoxController<number>>("BuildMode");
+	type Made = Awaited<ReturnType<typeof Make>>;
+	const combo = (made: Made, name: string) => made.doc(BrowserId).Controller<ComboBoxController<number>>(name);
+	const modes = (made: Made) => combo(made, "RunMode");
+	const greyed = (made: Made, name: string) => combo(made, name).Options.map((o) => [o.Label, o.Disabled === true]);
 
 	it("Run is grey until a project and a mode are chosen; build modes without files are unavailable", async () => {
 		const made = await Make();
 		expect(made.enabled(BrowserId, "RunButton")).toBe(false);
 		made.pick(BrowserId, "Projects", 0);
 		await settle();
-		expect(made.enabled(BrowserId, "RunButton")).toBe(false);
-		expect(modes(made).Options.map((o) => [o.Label, o.Disabled])).toEqual([["dev", false], ["Web - Dev", true], ["Web - Test", true], ["Web - Prod", true], ["Desktop - Dev", true], ["Desktop - Test", true], ["Desktop - Prod", true]]);
-		modes(made).Choose(1);
-		expect(modes(made).SelectedIndex).toBe(-1);
-		modes(made).Choose(0);
+		// the browser: dev, and the builds there are; no system to pick
+		expect(greyed(made, "RunPlatform")).toEqual([["Browser", false], ["Desktop", false]]);
+		expect(greyed(made, "RunMode")).toEqual([["dev", false], ["build:dev", true], ["build:test", true], ["build:prod", true]]);
+		expect(combo(made, "RunOs").Visible).toBe(false);
 		expect(made.enabled(BrowserId, "RunButton")).toBe(true);
+		modes(made).Choose(1);
+		expect(modes(made).SelectedIndex).toBe(0);
 		await made.press(BrowserId, "RunButton");
 		expect(made.api.Ran).toEqual([{ File: "/games/Starfall/Starfall.cseproject", Mode: "dev" }]);
+		expect(made.label(BrowserId, "Status")).toBe("Starfall runs (Browser - dev).");
+		// the desktop: which system shows; a game's dev runs in the browser only
+		combo(made, "RunPlatform").Choose(1);
+		expect(combo(made, "RunOs").Visible).toBe(true);
+		expect(greyed(made, "RunMode")).toEqual([["dev", true], ["build:dev", true], ["build:test", true], ["build:prod", true]]);
+		expect(made.enabled(BrowserId, "RunButton")).toBe(false);
 	});
 
-	it("Build waits for a target; a build makes its run mode available", async () => {
+	it("Build makes the picked platform's build; it makes that run mode available", async () => {
 		const made = await Make();
 		made.pick(BrowserId, "Projects", 0);
 		await settle();
-		expect(made.enabled(BrowserId, "BuildButton")).toBe(false);
-		builds(made).Choose(3);
+		expect(greyed(made, "BuildMode")).toEqual([["build:dev", false], ["build:test", false], ["build:prod", false]]);
+		expect(combo(made, "BuildOs").Visible).toBe(false);
+		// the browser's Test build: Binaries/Web/Test
+		combo(made, "BuildMode").Choose(1);
 		await made.press(BrowserId, "BuildButton");
-		expect(made.api.Built).toEqual([{ File: "/games/Starfall/Starfall.cseproject", Platform: "Desktop", Configuration: "Dev" }]);
-		expect(made.label(BrowserId, "Status")).toBe("Built Starfall (Desktop - Dev): /games/Starfall/Binaries/Desktop/Dev");
-		// Each platform's build enables only its own run mode.
-		expect(modes(made).Options.map((o) => o.Disabled)).toEqual([false, true, true, true, false, true, true]);
-		builds(made).Choose(0);
+		expect(made.api.Built).toEqual([{ File: "/games/Starfall/Starfall.cseproject", Platform: "Web", Configuration: "Test" }]);
+		expect(made.label(BrowserId, "Status")).toBe("Built Starfall (Browser - build:test): /games/Starfall/Binaries/Web/Test");
+		expect(greyed(made, "RunMode").map(([, grey]) => grey)).toEqual([false, true, false, true]);
+		// Linux's Dev build: its run mode, on the desktop and Linux alone
+		combo(made, "BuildPlatform").Choose(1);
+		expect(combo(made, "BuildOs").Visible).toBe(true);
+		combo(made, "BuildOs").Choose(1);
+		combo(made, "BuildMode").Choose(0);
 		await made.press(BrowserId, "BuildButton");
-		expect(modes(made).Options.map((o) => o.Disabled)).toEqual([false, false, true, true, false, true, true]);
-		// a Test build: hardened, with the developer console
-		builds(made).Choose(4);
-		await made.press(BrowserId, "BuildButton");
-		expect(made.api.Built.at(-1)).toEqual({ File: "/games/Starfall/Starfall.cseproject", Platform: "Desktop", Configuration: "Test" });
-		expect(modes(made).Options[5]!.Disabled).toBe(false);
-	});
-
-	it("runs a build it has; a run or a build that fails says why", async () => {
-		const made = await Make();
-		made.pick(BrowserId, "Projects", 0);
-		await settle();
-		builds(made).Choose(3);
-		await made.press(BrowserId, "BuildButton");
-		modes(made).Choose(4);
+		expect(made.api.Built.at(-1)).toEqual({ File: "/games/Starfall/Starfall.cseproject", Platform: "Linux", Configuration: "Dev" });
+		expect(made.label(BrowserId, "Status")).toBe("Built Starfall (Desktop (Linux) - build:dev): /games/Starfall/Binaries/Linux/Dev");
+		combo(made, "RunPlatform").Choose(1);
+		expect(greyed(made, "RunMode").map(([, grey]) => grey)).toEqual([true, true, true, true]);
+		combo(made, "RunOs").Choose(1);
+		expect(greyed(made, "RunMode").map(([, grey]) => grey)).toEqual([true, false, true, true]);
+		modes(made).Choose(1);
 		await made.press(BrowserId, "RunButton");
-		expect(made.api.Ran).toEqual([{ File: "/games/Starfall/Starfall.cseproject", Mode: "desktop:dev" }]);
-		expect(made.label(BrowserId, "Status")).toBe("Starfall runs in the browser (Desktop - Dev).");
+		expect(made.api.Ran).toEqual([{ File: "/games/Starfall/Starfall.cseproject", Mode: "linux:dev" }]);
+		expect(made.label(BrowserId, "Status")).toBe("Starfall runs (Desktop (Linux) - build:dev).");
+	});
+
+	it("a run or a build that fails says why", async () => {
+		const made = await Make();
+		made.pick(BrowserId, "Projects", 0);
+		await settle();
 		vi.spyOn(made.api, "Run").mockRejectedValueOnce(new Error("the browser is gone"));
 		await made.press(BrowserId, "RunButton");
 		expect(made.label(BrowserId, "Status")).toBe("Starfall did not run: the browser is gone");
@@ -286,17 +298,18 @@ describe("the project browser: run and build", () => {
 		expect(made.enabled(BrowserId, "BuildButton")).toBe(true);
 	});
 
-	it("a program (the Program template) builds for the desktop only, into an .exe", async () => {
+	it("a program (the Program template) builds for the desktop only, into an .exe; its dev runs on the desktop", async () => {
 		const made = await Make([{ ...Project("Hello", true, "Program"), Genre: "Application" }]);
-		vi.spyOn(made.api, "Build").mockResolvedValueOnce({ Directory: "/games/Hello/Binaries/Desktop/Prod", Executable: "/games/Hello/Binaries/Windows/Prod/Hello.exe" });
+		vi.spyOn(made.api, "Build").mockResolvedValueOnce({ Directory: "/games/Hello/Binaries/Windows/Prod", Executable: "/games/Hello/Binaries/Windows/Prod/Hello.exe" });
 		made.pick(BrowserId, "Projects", 0);
 		await settle();
-		expect(builds(made).Options.map((o) => [o.Label, o.Disabled])).toEqual([["Web - Dev", true], ["Web - Test", true], ["Web - Prod", true], ["Desktop - Dev", false], ["Desktop - Test", false], ["Desktop - Prod", false]]);
-		builds(made).Choose(0);
-		expect(made.enabled(BrowserId, "BuildButton")).toBe(false);
-		builds(made).Choose(5);
+		expect(greyed(made, "BuildPlatform")).toEqual([["Browser", true], ["Desktop", false]]);
+		expect(combo(made, "BuildPlatform").SelectedIndex).toBe(1);
+		expect(combo(made, "RunPlatform").SelectedIndex).toBe(1);
+		expect(greyed(made, "RunMode")[0]).toEqual(["dev", false]);
+		combo(made, "BuildMode").Choose(2);
 		await made.press(BrowserId, "BuildButton");
-		expect(made.label(BrowserId, "Status")).toBe("Built Hello (Desktop - Prod): /games/Hello/Binaries/Windows/Prod/Hello.exe");
+		expect(made.label(BrowserId, "Status")).toBe("Built Hello (Desktop (Windows) - build:prod): /games/Hello/Binaries/Windows/Prod/Hello.exe");
 	});
 
 	it("the in-memory API refuses to run a build that isn't there", async () => {
@@ -316,8 +329,6 @@ describe("the project browser: run and build", () => {
 		const made = await Make();
 		made.pick(BrowserId, "Projects", 1);
 		await settle();
-		modes(made).Choose(0);
-		builds(made).Choose(0);
 		expect([made.enabled(BrowserId, "RunButton"), made.enabled(BrowserId, "BuildButton")]).toEqual([false, false]);
 	});
 });

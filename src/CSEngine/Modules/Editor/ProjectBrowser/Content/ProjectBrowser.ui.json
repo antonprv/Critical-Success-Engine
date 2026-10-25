@@ -110,7 +110,7 @@
             "AnchorX": "end"
           },
           {
-            "Name": "RunMode",
+            "Name": "RunPlatform",
             "Type": "combobox",
             "X": 12,
             "Y": 166,
@@ -124,10 +124,38 @@
             "EmbedInWindow": false
           },
           {
+            "Name": "RunMode",
+            "Type": "combobox",
+            "X": 12,
+            "Y": 191,
+            "Width": 176,
+            "Height": 21,
+            "Props": {
+              "Options": [],
+              "Selected": -1
+            },
+            "AnchorX": "end",
+            "EmbedInWindow": false
+          },
+          {
+            "Name": "RunOs",
+            "Type": "combobox",
+            "X": 12,
+            "Y": 216,
+            "Width": 176,
+            "Height": 21,
+            "Props": {
+              "Options": [],
+              "Selected": -1
+            },
+            "AnchorX": "end",
+            "EmbedInWindow": false
+          },
+          {
             "Name": "BuildButton",
             "Type": "button",
             "X": 12,
-            "Y": 204,
+            "Y": 248,
             "Width": 176,
             "Height": 26,
             "Props": {
@@ -136,10 +164,38 @@
             "AnchorX": "end"
           },
           {
+            "Name": "BuildPlatform",
+            "Type": "combobox",
+            "X": 12,
+            "Y": 278,
+            "Width": 176,
+            "Height": 21,
+            "Props": {
+              "Options": [],
+              "Selected": -1
+            },
+            "AnchorX": "end",
+            "EmbedInWindow": false
+          },
+          {
             "Name": "BuildMode",
             "Type": "combobox",
             "X": 12,
-            "Y": 234,
+            "Y": 303,
+            "Width": 176,
+            "Height": 21,
+            "Props": {
+              "Options": [],
+              "Selected": -1
+            },
+            "AnchorX": "end",
+            "EmbedInWindow": false
+          },
+          {
+            "Name": "BuildOs",
+            "Type": "combobox",
+            "X": 12,
+            "Y": 328,
             "Width": 176,
             "Height": 21,
             "Props": {

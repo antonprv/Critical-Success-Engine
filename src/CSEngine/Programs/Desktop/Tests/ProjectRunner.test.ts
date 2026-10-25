@@ -9,7 +9,7 @@ import { createServer as createSocketServer, type Server as SocketServer } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BuildDirectory, IsProgram, PnpmCommand, ProjectRunner, ServeDirectory, WriteElectronShell } from "../Source/Main/ProjectRunner";
+import { BuildDirectory, DesktopPlatformOf, IsProgram, Pnpm, ProjectRunner, ServeDirectory, SiteDirectory, WriteElectronShell } from "../Source/Main/ProjectRunner";
 
 let sandbox = "";
 const servers: { close(): void; }[] = [];
@@ -31,11 +31,13 @@ function Project( ...builds: string[] ): string {
 	mkdirSync( join( sandbox, "Moon" ), { recursive: true } );
 	writeFileSync( file, "{}" );
 	for ( const build of builds ) {
+		// a desktop build: its executable, its site in Data/
 		const directory = join( sandbox, "Moon", "Binaries", build );
-		mkdirSync( directory, { recursive: true } );
-		writeFileSync( join( directory, "index.html" ), "<p>moon</p>" );
-		if ( build.startsWith( "Desktop" ) ) {
-			writeFileSync( join( directory, "electron-main.cjs" ), "" );
+		const web = build.startsWith( "Web" );
+		mkdirSync( join( directory, web ? "" : "Data" ), { recursive: true } );
+		writeFileSync( join( directory, web ? "" : "Data", "index.html" ), "<p>moon</p>" );
+		if ( !web ) {
+			writeFileSync( join( directory, build.startsWith( "Windows" ) ? "Moon.exe" : "Moon.AppImage" ), "" );
 		}
 	}
 	return file;
@@ -109,8 +111,11 @@ function ServeOnPort( args: string[] ): Server {
 }
 
 describe( "hosting a built site", () => {
-	it( "builds go to Binaries/<platform>/<configuration> next to the project", () => {
-		expect( BuildDirectory( "/games/Moon/Moon.cseproject", "Desktop", "Prod" ) ).toBe( join( "/games/Moon", "Binaries", "Desktop", "Prod" ) );
+	it( "builds go to Binaries/<platform>/<configuration> next to the project; a desktop one's site to Data/ there", () => {
+		expect( BuildDirectory( "/games/Moon/Moon.cseproject", "Windows", "Prod" ) ).toBe( join( "/games/Moon", "Binaries", "Windows", "Prod" ) );
+		expect( SiteDirectory( "/games/Moon/Moon.cseproject", "Linux", "Test" ) ).toBe( join( "/games/Moon", "Binaries", "Linux", "Test", "Data" ) );
+		expect( SiteDirectory( "/games/Moon/Moon.cseproject", "Web", "Test" ) ).toBe( join( "/games/Moon", "Binaries", "Web", "Test" ) );
+		expect( [ DesktopPlatformOf( "win32" ), DesktopPlatformOf( "linux" ), DesktopPlatformOf( "darwin" ) ] ).toEqual( [ "Windows", "Linux", null ] );
 	} );
 
 	it( "serves the folder: index.html for a folder, content types by extension, 404 for what is missing, 403 outside it", async () => {
@@ -138,6 +143,9 @@ describe( "hosting a built site", () => {
 		WriteElectronShell( directory, "MoonRise" );
 		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ) ).toEqual( { name: "moonrise", version: "1.0.0", main: "electron-main.cjs" } );
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "new BrowserWindow" );
+		// the game's files in Data/ beside the executable; logs only when asked
+		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "join(home, \"Data\")" );
+		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "settings.cseLogs ? join(home, \"Logs\")" );
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "...Isolation" );
 		// the native physics: a utility process, the page's messages through the preload
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "utilityProcess.fork(physicsHost" );
@@ -148,28 +156,33 @@ describe( "hosting a built site", () => {
 		expect( existsSync( join( directory, "profiler" ) ) ).toBe( false );
 	} );
 
-	it( "a Dev desktop build's shell carries the profiler's modules and where its traces go", () => {
+	it( "a Dev desktop build's shell logs, and its site carries the profiler's modules; where its traces go", () => {
 		const directory = join( sandbox, "dev-shell" );
+		const site = join( sandbox, "dev-site" );
 		const core = join( __dirname, "..", "..", "..", "Core" );
-		WriteElectronShell( directory, "MoonRise", { CoreDirectory: core, Profiling: "C:/Moon/Saved/Profiling" } );
-		expect( readFileSync( join( directory, "profiler", "HostProfile.mjs" ), "utf8" ) ).toContain( "export class HostProfile" );
-		expect( existsSync( join( directory, "profiler", "Trace.mjs" ) ) ).toBe( true );
-		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ).cseProfiling ).toBe( "C:/Moon/Saved/Profiling" );
+		WriteElectronShell( directory, "MoonRise", { Site: site, Logs: true, Profiler: { CoreDirectory: core, Profiling: "C:/Moon/Saved/Profiling" } } );
+		expect( readFileSync( join( site, "profiler", "HostProfile.mjs" ), "utf8" ) ).toContain( "export class HostProfile" );
+		expect( existsSync( join( site, "profiler", "Trace.mjs" ) ) ).toBe( true );
+		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ) ).toMatchObject( { cseLogs: true, cseProfiling: "C:/Moon/Saved/Profiling" } );
 		// an engine without its Perf folder: no host half
 		const bare = join( sandbox, "bare-shell" );
-		WriteElectronShell( bare, "MoonRise", { CoreDirectory: "/core", Profiling: "x" } );
+		WriteElectronShell( bare, "MoonRise", { Profiler: { CoreDirectory: "/core", Profiling: "x" } } );
 		expect( existsSync( join( bare, "profiler" ) ) ).toBe( false );
 	} );
 } );
 
 describe( "ProjectRunner: what can run", () => {
-	it( "dev needs the project; a build mode needs its build (a Desktop one with its Electron shell)", () => {
-		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn() } );
-		expect( runner.Availability( join( sandbox, "Nope.cseproject" ) ) ).toEqual( { "dev": false, "web:dev": false, "web:test": false, "web:prod": false, "desktop:dev": false, "desktop:test": false, "desktop:prod": false } );
-		const file = Project( "Web/Prod", "Desktop/Dev" );
-		mkdirSync( join( sandbox, "Moon", "Binaries", "Desktop", "Prod" ), { recursive: true } );
-		writeFileSync( join( sandbox, "Moon", "Binaries", "Desktop", "Prod", "index.html" ), "" );
-		expect( runner.Availability( file ) ).toEqual( { "dev": true, "web:dev": false, "web:test": false, "web:prod": true, "desktop:dev": true, "desktop:test": false, "desktop:prod": false } );
+	it( "dev needs the project; a build mode needs its build (a desktop one its executable and Data/, on its own system)", () => {
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Platform: "win32" } );
+		const none = { "dev": false, "web:dev": false, "web:test": false, "web:prod": false, "windows:dev": false, "windows:test": false, "windows:prod": false, "linux:dev": false, "linux:test": false, "linux:prod": false };
+		expect( runner.Availability( join( sandbox, "Nope.cseproject" ) ) ).toEqual( none );
+		const file = Project( "Web/Prod", "Windows/Dev", "Linux/Dev" );
+		// an executable without its Data/: not a build
+		mkdirSync( join( sandbox, "Moon", "Binaries", "Windows", "Prod" ), { recursive: true } );
+		writeFileSync( join( sandbox, "Moon", "Binaries", "Windows", "Prod", "Moon.exe" ), "" );
+		expect( runner.Availability( file ) ).toEqual( { ...none, "dev": true, "web:prod": true, "windows:dev": true } );
+		// on Linux the Linux build runs
+		expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Platform: "linux" } ).Availability( file ) ).toEqual( { ...none, "dev": true, "web:prod": true, "linux:dev": true } );
 	} );
 } );
 
@@ -178,7 +191,7 @@ describe( "ProjectRunner: running", () => {
 		const open = vi.fn();
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
 		const file = Project( "Web/Dev" );
-		await expect( runner.Run( file, "web:prod" ) ).rejects.toThrow( "There is no Web Prod build in" );
+		await expect( runner.Run( file, "web:prod" ) ).rejects.toThrow( "There is no Web Prod build to run here in" );
 		await runner.Run( file, "web:dev" );
 		await runner.Run( file, "web:dev" );
 		expect( open ).toHaveBeenCalledTimes( 2 );
@@ -187,18 +200,18 @@ describe( "ProjectRunner: running", () => {
 		runner.Dispose();
 	} );
 
-	it( "a Desktop build opens in its own Electron process, left to run on its own", async () => {
+	it( "a desktop build's executable runs, left to run on its own", async () => {
 		const { Spawn, calls, children } = Spawner();
-		const file = Project( "Desktop/Prod" );
-		await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), ElectronPath: "/bin/electron", Spawn } ).Run( file, "desktop:prod" );
-		const directory = join( sandbox, "Moon", "Binaries", "Desktop", "Prod" );
-		expect( calls[0] ).toMatchObject( { command: "/bin/electron", args: [ directory ], options: { cwd: directory, detached: true } } );
+		const file = Project( "Windows/Prod" );
+		await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, Platform: "win32" } ).Run( file, "windows:prod" );
+		const directory = join( sandbox, "Moon", "Binaries", "Windows", "Prod" );
+		expect( calls[0] ).toMatchObject( { command: join( directory, "Moon.exe" ), args: [], options: { cwd: directory, detached: true } } );
 		expect( calls[0]!.options.env!["ELECTRON_RUN_AS_NODE"] ).toBeUndefined();
 		expect( children[0]!.unref ).toHaveBeenCalled();
 		// a failure to start is the window not appearing, not a crash of the app
 		expect( () => children[0]!.emit( "error", new Error( "no electron" ) ) ).not.toThrow();
-		await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn } ).Run( file, "desktop:prod" );
-		expect( calls[1]!.command ).toBe( process.execPath );
+		// another system's build doesn't run here
+		await expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, Platform: "linux" } ).Run( file, "windows:prod" ) ).rejects.toThrow( "There is no Windows Prod build to run here" );
 	} );
 
 	it( "dev starts the Core's dev server for the project once, and opens it when it answers", async () => {
@@ -264,35 +277,57 @@ describe( "ProjectRunner: building", () => {
 		} );
 	} );
 
-	it( "builds with the Core's Vite into the project's Binaries; Dev in development mode; Desktop adds the Electron shell", async () => {
+	it( "builds with the Core's Vite into the project's Binaries; Dev in development mode; a desktop build: Data/, the shell packaged beside it", async () => {
 		const file = Project();
 		const builder = Builder();
 		const packaged = vi.fn( async ( options: { Output: string; Name: string; } ) => join( options.Output, `${ options.Name }.exe` ) );
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: builder.Spawn, Package: packaged, Platform: "win32" } );
 		const web = await runner.Build( file, "Web", "Prod" );
 		expect( web.Directory ).toBe( join( sandbox, "Moon", "Binaries", "Web", "Prod" ) );
-		expect( builder.calls[0] ).toMatchObject( { args: [ "exec", "vite", "build" ], options: { cwd: "/core" } } );
+		expect( builder.calls[0] ).toMatchObject( { command: Pnpm, args: [ "exec", "vite", "build" ], options: { cwd: "/core" } } );
 		expect( builder.calls[0]!.options.env ).toMatchObject( { CSE_PROJECT: file, CSE_OUT_DIR: web.Directory, CSE_PLATFORM: "Web" } );
-		expect( existsSync( join( web.Directory, "electron-main.cjs" ) ) ).toBe( false );
-		const desktop = await runner.Build( file, "Desktop", "Dev" );
+		expect( web.Executable ).toBeUndefined();
+		// a Dev build for Windows: the site in Data/, its source maps beside the folder, the shell (logging, with the profiler) packaged
+		const directory = join( sandbox, "Moon", "Binaries", "Windows", "Dev" );
+		mkdirSync( join( directory, "Data.Symbols" ), { recursive: true } );
+		mkdirSync( join( `${ directory }.Symbols` ), { recursive: true } );
+		const dev = await runner.Build( file, "Windows", "Dev" );
 		expect( builder.calls[1]!.args ).toEqual( [ "exec", "vite", "build", "--mode", "development" ] );
 		// the modules' rules files may decide by the platform
-		expect( builder.calls[1]!.options.env ).toMatchObject( { CSE_PLATFORM: "Desktop" } );
-		expect( existsSync( join( desktop.Directory, "electron-main.cjs" ) ) ).toBe( true );
-		// On Windows the Desktop build is packaged into Binaries/Windows/<configuration>/<Name>.exe.
-		expect( desktop.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Windows", "Dev", "Moon.exe" ) );
-		expect( packaged ).toHaveBeenCalledWith( { App: desktop.Directory, Output: join( sandbox, "Moon", "Binaries", "Windows", "Dev" ), Name: "Moon", Id: "com.criticalsuccess.moon", Platform: "win32" } );
-		expect( web.Executable ).toBeUndefined();
+		expect( builder.calls[1]!.options.env ).toMatchObject( { CSE_PLATFORM: "Desktop", CSE_OUT_DIR: join( directory, "Data" ) } );
+		expect( [ existsSync( join( directory, "Data.Symbols" ) ), existsSync( `${ directory }.Symbols` ) ] ).toEqual( [ false, true ] );
+		const shell = join( sandbox, "Moon", "Intermediate", "Shell", "Windows", "Dev" );
+		expect( JSON.parse( readFileSync( join( shell, "package.json" ), "utf8" ) ) ).toMatchObject( { cseLogs: true } );
+		expect( dev ).toEqual( { Directory: directory, Executable: join( directory, "Moon.exe" ) } );
+		expect( packaged ).toHaveBeenCalledWith( { App: shell, Output: directory, Name: "Moon", Id: "com.criticalsuccess.moon", Platform: "win32" } );
 		// a Test build: Vite's test mode (hardened, with the console)
 		await runner.Build( file, "Web", "Test" );
 		expect( builder.calls[2]!.args ).toEqual( [ "exec", "vite", "build", "--mode", "test" ] );
-		// On Linux into Binaries/Linux/<configuration>; on macOS only the shell (not packaged for now).
-		const linux = await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: Builder().Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Desktop", "Prod" );
-		expect( packaged ).toHaveBeenLastCalledWith( expect.objectContaining( { Output: join( sandbox, "Moon", "Binaries", "Linux", "Prod" ), Platform: "linux" } ) );
-		expect( linux.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Linux", "Prod", "Moon.exe" ) );
-		const mac = await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: Builder().Spawn, Package: packaged, Platform: "darwin" } ).Build( file, "Desktop", "Prod" );
-		expect( mac.Executable ).toBeUndefined();
-		expect( packaged ).toHaveBeenCalledTimes( 2 );
+		// Prod: no logs (a Logs/ of before goes), no profiler
+		const prod = join( sandbox, "Moon", "Binaries", "Windows", "Prod" );
+		mkdirSync( join( prod, "Logs" ), { recursive: true } );
+		await runner.Build( file, "Windows", "Prod" );
+		expect( existsSync( join( prod, "Logs" ) ) ).toBe( false );
+		expect( JSON.parse( readFileSync( join( sandbox, "Moon", "Intermediate", "Shell", "Windows", "Prod", "package.json" ), "utf8" ) ) ).toEqual( { name: "moon", version: "1.0.0", main: "electron-main.cjs" } );
+		// Linux on Windows: packaged in WSL; this machine's native physics stays out of it
+		const wsl = vi.fn( async ( options: { Output: string; Name: string; } ) => join( options.Output, `${ options.Name }.AppImage` ) );
+		const linuxSite = join( sandbox, "Moon", "Binaries", "Linux", "Test", "Data" );
+		const native = Spawner( ( call, child ) => queueMicrotask( () => {
+			mkdirSync( join( call.options.env!["CSE_OUT_DIR"]!, "physics-native" ), { recursive: true } );
+			writeFileSync( join( call.options.env!["CSE_OUT_DIR"]!, "index.html" ), "" );
+			child.Exit( 0 );
+		} ) );
+		const linux = await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: native.Spawn, Package: packaged, PackageInWsl: wsl, Platform: "win32" } ).Build( file, "Linux", "Test" );
+		expect( wsl ).toHaveBeenCalledWith( expect.objectContaining( { Output: join( sandbox, "Moon", "Binaries", "Linux", "Test" ), Platform: "linux" } ) );
+		expect( linux.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Linux", "Test", "Moon.AppImage" ) );
+		expect( existsSync( join( linuxSite, "physics-native" ) ) ).toBe( false );
+		// on Linux, Linux's own; Windows only on Windows, nothing on macOS (refused before building)
+		await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: Builder().Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Linux", "Prod" );
+		expect( packaged ).toHaveBeenLastCalledWith( expect.objectContaining( { Platform: "linux" } ) );
+		const none = Builder();
+		await expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: none.Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Windows", "Prod" ) ).rejects.toThrow( "A Windows build is made on Windows, not here" );
+		await expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: none.Spawn, Platform: "darwin" } ).Build( file, "Linux", "Prod" ) ).rejects.toThrow( "A Linux build is made on Linux (or on Windows, in WSL), not here" );
+		expect( none.calls ).toEqual( [] );
 	} );
 
 	it( "a failed build reports the end of its output; pnpm that won't start, or a build without a page, are errors too", async () => {
@@ -320,7 +355,7 @@ describe( "ProjectRunner: building", () => {
 		await expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: quiet.Spawn } ).Build( file, "Web", "Dev" ) ).resolves.toBeDefined();
 	} );
 
-	it( "on Windows pnpm is pnpm.cmd, run through the shell", async () => {
+	it( "on Windows pnpm runs through the shell (it finds pnpm.exe or pnpm.cmd)", async () => {
 		const platform = Object.getOwnPropertyDescriptor( process, "platform" )!;
 		Object.defineProperty( process, "platform", { value: "win32" } );
 		try {
@@ -328,17 +363,10 @@ describe( "ProjectRunner: building", () => {
 			const { ProjectRunner: WindowsRunner } = await import( "../Source/Main/ProjectRunner" );
 			const builder = Builder();
 			await new WindowsRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: builder.Spawn } ).Build( Project(), "Web", "Dev" );
-			expect( builder.calls[0] ).toMatchObject( { command: "pnpm.cmd", options: { shell: true } } );
+			expect( builder.calls[0] ).toMatchObject( { command: "pnpm", options: { shell: true } } );
 		} finally {
 			Object.defineProperty( process, "platform", platform );
 		}
-	} );
-} );
-
-describe( "pnpm", () => {
-	it( "is pnpm.cmd on Windows and pnpm elsewhere", () => {
-		expect( PnpmCommand( "win32" ) ).toBe( "pnpm.cmd" );
-		expect( PnpmCommand( "linux" ) ).toBe( "pnpm" );
 	} );
 } );
 
@@ -371,14 +399,19 @@ describe( "programs (S6-14)", () => {
 		expect( IsProgram( join( sandbox, "missing.cseproject" ) ) ).toBe( false );
 	} );
 
-	it( "build for the desktop only, with @cse/program's Vite in three passes, into an .exe on Windows", async () => {
+	it( "build for the desktop only, with @cse/program's Vite in three passes, all in an .exe on Windows", async () => {
 		const file = Program();
 		const builder = ProgramBuilder();
-		const packaged = vi.fn( async () => "C:/Hello.exe" );
+		const packaged = vi.fn( async ( options: { Output: string; Name: string; } ) => {
+			writeFileSync( join( options.Output, `${ options.Name }.exe` ), "" );
+			return join( options.Output, `${ options.Name }.exe` );
+		} );
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: builder.Spawn, Package: packaged, Platform: "win32" } );
 		await expect( runner.Build( file, "Web", "Prod" ) ).rejects.toThrow( /desktop only/ );
-		expect( runner.Availability( file )["desktop:prod"] ).toBe( false );
-		const built = await runner.Build( file, "Desktop", "Prod" );
+		expect( runner.Availability( file )["windows:prod"] ).toBe( false );
+		mkdirSync( join( sandbox, "Hello", "Binaries", "Windows", "Prod" ), { recursive: true } );
+		const built = await runner.Build( file, "Windows", "Prod" );
+		const shell = join( sandbox, "Hello", "Intermediate", "Shell", "Windows", "Prod" );
 		const config = [ "--configLoader", "runner", "--config", "Build/vite.program.config.ts" ];
 		expect( builder.calls.map( ( c ) => c.args ) ).toEqual( [
 			[ "exec", "vite", "build", ...config ],
@@ -386,14 +419,19 @@ describe( "programs (S6-14)", () => {
 			[ "exec", "vite", "build", ...config, "--mode", "preload" ],
 		] );
 		expect( builder.calls[0]!.options.cwd ).toBe( join( "/core", "../Modules/Engine/Program" ) );
-		expect( builder.calls[0]!.options.env ).toMatchObject( { CSE_PROJECT: file, CSE_OUT_DIR: built.Directory, CSE_CONFIGURATION: "Prod" } );
-		expect( existsSync( join( built.Directory, "electron-main.cjs" ) ) ).toBe( false );
-		expect( built.Executable ).toBe( "C:/Hello.exe" );
-		expect( runner.Availability( file ) ).toEqual( { "dev": true, "web:dev": false, "web:test": false, "web:prod": false, "desktop:dev": false, "desktop:test": false, "desktop:prod": true } );
+		expect( builder.calls[0]!.options.env ).toMatchObject( { CSE_PROJECT: file, CSE_OUT_DIR: shell, CSE_CONFIGURATION: "Prod" } );
+		expect( existsSync( join( shell, "electron-main.cjs" ) ) ).toBe( false );
+		expect( packaged ).toHaveBeenCalledWith( expect.objectContaining( { App: shell, Output: built.Directory } ) );
+		expect( built.Executable ).toBe( join( sandbox, "Hello", "Binaries", "Windows", "Prod", "Hello.exe" ) );
+		expect( runner.Availability( file ) ).toMatchObject( { "dev": true, "web:prod": false, "windows:dev": false, "windows:prod": true } );
 		// A folder of its own for @cse/program when the tools say so.
 		const own = ProgramBuilder();
-		await new ProjectRunner( { CoreDirectory: "/core", ProgramDirectory: "/program", Open: vi.fn(), Spawn: own.Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Desktop", "Dev" );
+		mkdirSync( join( sandbox, "Hello", "Binaries", "Linux", "Dev" ), { recursive: true } );
+		await new ProjectRunner( { CoreDirectory: "/core", ProgramDirectory: "/program", Open: vi.fn(), Spawn: own.Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Linux", "Dev" );
 		expect( own.calls[0]!.options.cwd ).toBe( "/program" );
+		// a page that wasn't made
+		const empty = Spawner( ( _call, child ) => queueMicrotask( () => child.Exit( 0 ) ) );
+		await expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: empty.Spawn, Package: packaged, Platform: "win32" } ).Build( file, "Windows", "Dev" ) ).rejects.toThrow( "has no index.html" );
 	} );
 
 	it( "run in development in their own Electron window on the dev server's page", async () => {
@@ -402,7 +440,7 @@ describe( "programs (S6-14)", () => {
 		const open = vi.fn();
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn: builder.Spawn, ElectronPath: "/bin/electron", DevPollMs: 5 } );
 		await runner.Run( file, "dev" );
-		const shell = join( sandbox, "Hello", "Binaries", "Desktop", "DevShell" );
+		const shell = join( sandbox, "Hello", "Intermediate", "Shell", "DevShell" );
 		expect( builder.calls[0]!.args.slice( 0, 6 ) ).toEqual( [ "exec", "vite", "--configLoader", "runner", "--config", "Build/vite.program.config.ts" ] );
 		expect( builder.calls[0]!.options.env ).toMatchObject( { CSE_PROJECT: file, CSE_OUT_DIR: shell, CSE_CONFIGURATION: "Dev" } );
 		expect( builder.calls.slice( 1, 3 ).map( ( c ) => c.args.at( -1 ) ) ).toEqual( [ "main", "preload" ] );

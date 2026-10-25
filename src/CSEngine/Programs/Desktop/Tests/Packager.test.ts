@@ -3,9 +3,9 @@
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BuilderConfig, ElectronVersion, MimeTypeOf, PackageApp, PackagePlatformOf, type Builder } from "../Source/Main/Packager";
+import { BuilderConfig, ElectronVersion, MimeTypeOf, PackageApp, PackageInWsl, PackagePlatformOf, WslPath, type Builder } from "../Source/Main/Packager";
 
 let sandbox = "";
 let app = "";
@@ -44,6 +44,20 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		expect( existsSync( join( output, "win-unpacked" ) ) ).toBe( false );
 		expect( existsSync( join( output, "builder-debug.yml" ) ) ).toBe( false );
 		expect( existsSync( join( output, "builder-effective-config.yaml" ) ) ).toBe( false );
+	} );
+
+	it( "turns Electron's asar support off while electron-builder works (in the project browser it read Electron's own archive as a folder)", async () => {
+		const asar = process as { noAsar?: boolean | undefined; };
+		const seen: ( boolean | undefined )[] = [];
+		const { builder } = FakeBuilder();
+		await PackageApp( { App: app, Output: join( sandbox, "A" ), Name: "Moon", Id: "x", Platform: "win32" }, async ( options ) => {
+			seen.push( asar.noAsar );
+			return builder( options );
+		} );
+		expect( [ seen, asar.noAsar ] ).toEqual( [ [ true ], undefined ] );
+		// a failure puts it back too
+		await expect( PackageApp( { App: app, Output: join( sandbox, "B" ), Name: "Moon", Id: "x", Platform: "win32" }, async () => Promise.reject( new Error( "no disk" ) ) ) ).rejects.toThrow( "no disk" );
+		expect( asar.noAsar ).toBeUndefined();
 	} );
 
 	it( "can make a folder instead, and says when there is nothing to package or no executable came out", async () => {
@@ -99,6 +113,77 @@ describe( "PackageApp: a program as a Linux executable", () => {
 	} );
 } );
 
+describe( "PackageInWsl: a Linux program made on Windows", () => {
+	it( "sees Windows paths as WSL does", () => {
+		const windows = process.platform === "win32";
+		expect( WslPath( "C:\\Games\\Moon" ) ).toBe( windows ? "/mnt/c/Games/Moon" : resolve( "C:\\Games\\Moon" ).replaceAll( "\\", "/" ) );
+		expect( WslPath( "D:/x" ) ).toBe( windows ? "/mnt/d/x" : resolve( "D:/x" ) );
+		// (a path with no drive stays as it is)
+		expect( WslPath( "/home/moon" ) ).toBe( process.platform === "win32" ? "/mnt/c/home/moon" : "/home/moon" );
+	} );
+
+	it( "runs electron-builder in WSL on the same files, then leaves only the AppImage", async () => {
+		const output = join( sandbox, "Binaries", "Linux", "Test" );
+		const scripts: string[] = [];
+		const config: unknown[] = [];
+		const run = vi.fn( async ( script: string ) => {
+			scripts.push( script );
+			const file = /--config '([^']+)'/.exec( script )![1]!;
+			config.push( file );
+			mkdirSync( join( output, "linux-unpacked" ), { recursive: true } );
+			writeFileSync( join( output, "builder-debug.yml" ), "" );
+			writeFileSync( join( output, "Moon.AppImage" ), "" );
+			return { Code: 0, Output: "" };
+		} );
+		const appImage = await PackageInWsl( { App: app, Output: output, Name: "Moon", Id: "com.criticalsuccess.moon" }, run );
+		expect( appImage ).toBe( join( output, "Moon.AppImage" ) );
+		expect( scripts[0] ).toContain( `--linux AppImage --x64 --projectDir '${ WslPath( app ) }'` );
+		expect( scripts[0] ).toContain( ".local/node" );
+		expect( [ existsSync( join( output, "linux-unpacked" ) ), existsSync( join( output, "builder-debug.yml" ) ) ] ).toEqual( [ false, false ] );
+	} );
+
+	it( "says why it failed: nothing to package, WSL's error, no AppImage", async () => {
+		const options = { App: app, Output: join( sandbox, "Out" ), Name: "Moon", Id: "x" };
+		await expect( PackageInWsl( { ...options, App: sandbox }, vi.fn() ) ).rejects.toThrow( /has no package.json/ );
+		await expect( PackageInWsl( options, async () => ( { Code: 3, Output: "WSL has no Node\n" } ) ) ).rejects.toThrow( "The Linux build in WSL failed (exit code 3):\nWSL has no Node" );
+		await expect( PackageInWsl( options, async () => ( { Code: 0, Output: "" } ) ) ).rejects.toThrow( "made no Moon.AppImage" );
+	} );
+} );
+
+describe( "WSL", () => {
+	it( "runs the script on bash's input, keeping the end of what it printed; a WSL that won't start says so", async () => {
+		vi.resetModules();
+		const { EventEmitter } = await import( "node:events" );
+		const scripts: string[] = [];
+		const behaviours: ( ( child: InstanceType<typeof EventEmitter> & { stdout: InstanceType<typeof EventEmitter>; stderr: InstanceType<typeof EventEmitter>; } ) => void )[] = [
+			( child ) => {
+				child.stdout.emit( "data", Buffer.from( "building\n" ) );
+				child.stderr.emit( "data", Buffer.from( "no mksquashfs\n" ) );
+				child.emit( "exit", 1 );
+			},
+			( child ) => child.emit( "error", new Error( "ENOENT" ) ),
+			( child ) => child.emit( "exit", null ),
+		];
+		const spawn = vi.fn( ( command: string, args: string[] ) => {
+			const child = Object.assign( new EventEmitter(), {
+				stdout: new EventEmitter(), stderr: new EventEmitter(),
+				stdin: { end: ( script: string ) => scripts.push( script ) },
+			} );
+			queueMicrotask( () => behaviours.shift()!( child ) );
+			expect( [ command, args ] ).toEqual( [ "wsl.exe", [ "--", "bash", "-s" ] ] );
+			return child;
+		} );
+		vi.doMock( "node:child_process", () => ( { spawn } ) );
+		const { PackageInWsl: InWsl } = await import( "../Source/Main/Packager" );
+		const options = { App: app, Output: join( sandbox, "Out" ), Name: "Moon", Id: "x" };
+		await expect( InWsl( options ) ).rejects.toThrow( "(exit code 1):\nbuilding\nno mksquashfs" );
+		expect( scripts[0] ).toMatch( /^set -e/ );
+		await expect( InWsl( options ) ).rejects.toThrow( "wsl.exe did not start: ENOENT" );
+		await expect( InWsl( options ) ).rejects.toThrow( "(exit code -1)" );
+		vi.doUnmock( "node:child_process" );
+	} );
+} );
+
 describe( "electron-builder", () => {
 	it( "is imported only when packaging, and given the options as they are", async () => {
 		vi.resetModules();
@@ -117,7 +202,8 @@ describe( "the project runner's packaging by default", () => {
 	it( "uses PackageApp (electron-builder) when nothing else is given", async () => {
 		vi.resetModules();
 		const packageApp = vi.fn( async () => "/out/Moon.exe" );
-		vi.doMock( "../Source/Main/Packager", () => ( { PackageApp: packageApp } ) );
+		const packageInWsl = vi.fn( async () => "/out/Moon.AppImage" );
+		vi.doMock( "../Source/Main/Packager", () => ( { PackageApp: packageApp, PackageInWsl: packageInWsl } ) );
 		const { ProjectRunner } = await import( "../Source/Main/ProjectRunner" );
 		const file = join( sandbox, "Moon", "Moon.cseproject" );
 		mkdirSync( join( sandbox, "Moon" ) );
@@ -130,10 +216,13 @@ describe( "the project runner's packaging by default", () => {
 			queueMicrotask( () => handlers.get( "exit" )!( 0 ) );
 			return { stdout: null, stderr: null, once: ( event: string, handler: ( code: number ) => void ) => handlers.set( event, handler ) };
 		} );
-		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: spawn as never } );
-		const result = await runner.Build( file, "Desktop", "Prod" );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: spawn as never, Platform: "win32" } );
+		const result = await runner.Build( file, "Windows", "Prod" );
 		expect( result.Executable ).toBe( "/out/Moon.exe" );
 		expect( packageApp ).toHaveBeenCalledTimes( 1 );
+		// Linux on Windows: in WSL
+		await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: spawn as never, Platform: "win32" } ).Build( file, "Linux", "Prod" );
+		expect( packageInWsl ).toHaveBeenCalledTimes( 1 );
 		vi.doUnmock( "../Source/Main/Packager" );
 	} );
 } );
