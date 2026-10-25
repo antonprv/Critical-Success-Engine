@@ -211,6 +211,26 @@ describe( "the renderer", () => {
 		expect( renderer.Backend ).toBe( "WebGPU" );
 		// its pipelines made in the background: no frame waits for a shader
 		expect( pipelines.asyncPipelines ).toBe( true );
+		// the GPU's frame times: where the device has timestamp queries
+		const backend = three.backend as { hasFeature?( name: string ): boolean; trackTimestamp?: boolean; timestampQueryPool?: unknown; };
+
+		expect( renderer.MeasureGpu( true ) ).toBe( false );
+		backend.hasFeature = ( name ) => name === "timestamp-query";
+		expect( [ renderer.MeasureGpu( true ), backend.trackTimestamp ] ).toEqual( [ true, true ] );
+		expect( [ renderer.MeasureGpu( false ), backend.trackTimestamp ] ).toEqual( [ false, false ] );
+		// each frame's passes summed, by three.js's frame number
+		expect( renderer.Frame ).toBe( 0 );
+		( three.info as { frame?: number; } ).frame = 7;
+		expect( renderer.Frame ).toBe( 7 );
+		expect( await renderer.GpuFrames() ).toEqual( [] );
+		const resolve = vi.fn( async () => undefined );
+
+		( three as { resolveTimestampsAsync?: unknown; } ).resolveTimestampsAsync = resolve;
+		backend.timestampQueryPool = { render: { timestamps: new Map( [ [ "r:0:1:f7", 1.5 ], [ "r:1:2:f7", 0.5 ], [ "r:0:1:f8", 2 ], [ "odd", 1 ] ] ) } };
+		expect( await renderer.GpuFrames() ).toEqual( [ [ 7, 2 ], [ 8, 2 ], [ -1, 1 ] ] );
+		expect( resolve ).toHaveBeenCalledWith( "render" );
+		backend.timestampQueryPool = { render: null };
+		expect( await renderer.GpuFrames() ).toEqual( [] );
 		expect( made[0] ).toMatchObject( { antialias: false, forceWebGL: false } );
 		renderer.Render( new CsScene() );
 		expect( renderer.GpuBusy( 1 ) ).toBe( true );

@@ -1230,7 +1230,7 @@ describe( "RenderWorker", () => {
 			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(),
 			Perf: { Take: () => ( { frame: [1] } ), Add: vi.fn() },
 			GpuInfo: { renderer: "CSRender (WebGL2)" },
-			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(),
+			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
 			Resources: { "Gpu.textures": 2 },
 			loop: null as ( () => void ) | null,
 			loopResults: [] as boolean[],
@@ -1277,12 +1277,14 @@ describe( "RenderWorker", () => {
 		fakeSelf.Send( { type: "cse:diagnostics", port: page.port2 } );
 		await Init( { uncapped: true } );
 		page.port1.onmessage = ( event ) => replies.push( event.data );
-		for ( const [Name, Value] of [["r.VSync", "1"], ["t.MaxFPS", "120"], ["t.MaxFPS", "x"], ["r.VSync", "0"], ["stat.other", "1"]] ) {
+		for ( const [Name, Value] of [["r.VSync", "1"], ["t.MaxFPS", "120"], ["t.MaxFPS", "x"], ["r.VSync", "0"], ["stat.other", "1"], ["r.GpuTime", "1"], ["r.GpuTime", "0"]] ) {
 			page.port1.postMessage( { Op: "set", Name, Value } );
 		}
 		page.port1.postMessage( { Op: "memory" } );
 		await vi.waitFor( () => expect( replies ).toHaveLength( 1 ) );
 		expect( scene.SetFrameLimit.mock.calls ).toEqual( [[true, 0], [true, 120], [true, 0], [false, 0]] );
+		// r.GpuTime: the GPU's frame times, on and off
+		expect( scene.MeasureGpu.mock.calls ).toEqual( [[true], [false]] );
 		expect( replies[0] ).toMatchObject( { Op: "memory", Thread: "Render", Gauges: { "Gpu.textures": 2 } } );
 		page.port1.close();
 	} );

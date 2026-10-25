@@ -9,6 +9,7 @@ import { Part } from "../Source/Modules/CSRender/RenderPart";
 import { BoxGeometry, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, type MeshLambertNodeMaterial } from "three/webgpu";
 import { CsScene, type CsModel, type CsModels } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
+import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
 
 afterEach( () => {
@@ -90,6 +91,61 @@ describe( "the render worker's scene on CSRender", () => {
 		new CsrWorkerScene( ( scene as unknown as { _renderer: never; } )._renderer, Init().canvas ).RunRenderLoop( before );
 		expect( raf ).toHaveBeenCalledTimes( 1 );
 		vi.unstubAllGlobals();
+	} );
+
+	it( "r.GpuTime: each frame's GPU time a \"gpu\" span from its start, read every 16 frames, one read at a time", async () => {
+		const frames: ( () => void )[] = [];
+		const reads: ( ( frames: Array<[ number, number ]> ) => void )[] = [];
+		let frame = 0;
+		const renderer = {
+			Timer: null, ShowEveryMs: 0, Info: { Draws: 0, Triangles: 0 },
+			Render: vi.fn( () => {
+				frame++;
+			} ),
+			get Frame(): number {
+				return frame;
+			},
+			MeasureGpu: vi.fn( ( on: boolean ) => on ),
+			GpuFrames: vi.fn( () => new Promise<Array<[ number, number ]>>( ( done ) => reads.push( done ) ) ),
+		};
+		const span = vi.spyOn( Trace, "Span" );
+		const scene = new CsrWorkerScene( renderer as never, Init().canvas, ( run ) => frames.push( run ) );
+		const Draw = ( count: number ): void => {
+			for ( let i = 0; i < count; i++ ) {
+				frames.shift()!();
+			}
+		};
+
+		scene.RunRenderLoop( () => true );
+		// off: nothing asked
+		Draw( 20 );
+		expect( renderer.GpuFrames ).not.toHaveBeenCalled();
+		scene.MeasureGpu( true );
+		// read at the 16th frame; the next ones wait for that read
+		Draw( 17 );
+		expect( renderer.GpuFrames ).toHaveBeenCalledTimes( 1 );
+		reads[0]!( [ [ 21, 2.5 ], [ 999, 1 ] ] );
+		await vi.waitFor( () => expect( span.mock.calls.filter( ( call ) => call[0] === "gpu" ) ).toHaveLength( 1 ) );
+		const [ , begin, end ] = span.mock.calls.find( ( call ) => call[0] === "gpu" )!;
+
+		expect( end - begin ).toBeCloseTo( 2.5 );
+		// frames whose times never come are let go
+		for ( let i = 0; i < 20; i++ ) {
+			Draw( 1 );
+			await Promise.resolve();
+			reads.at( -1 )?.( [] );
+			await Promise.resolve();
+			await Promise.resolve();
+		}
+		Draw( 260 );
+		reads.at( -1 )!( [] );
+		await vi.waitFor( () => expect( ( scene as unknown as { _gpuStarts: Map<number, number>; } )._gpuStarts.size ).toBe( 0 ) );
+		scene.MeasureGpu( false );
+		const asked = renderer.GpuFrames.mock.calls.length;
+
+		Draw( 40 );
+		expect( renderer.GpuFrames.mock.calls.length ).toBe( asked );
+		span.mockRestore();
 	} );
 
 	it( "uncapped, draws only what is new, and waits while the GPU has four frames", async () => {

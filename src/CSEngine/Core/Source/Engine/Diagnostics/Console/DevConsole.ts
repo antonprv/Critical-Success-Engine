@@ -818,6 +818,15 @@ export class DevConsole {
 			Changed: ( value ) => send( value, "t.MaxFPS" ),
 		} );
 		manager.AddVariable( {
+			Name: "r.GpuTime",
+			Help:
+				"1: the GPU's time of each frame is measured (timestamp "
+					+ "queries, WebGPU) and recorded as a \"gpu\" span while "
+					+ "the profiler records.",
+			Value: "0",
+			Changed: ( value ) => send( value, "r.GpuTime" ),
+		} );
+		manager.AddVariable( {
 			Name: "r.VSync",
 			Help:
 				"0: frames as fast as the GPU takes them; 1: at the display's "

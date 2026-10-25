@@ -142,6 +142,10 @@ async function Init( message: InitMessage ): Promise<void> {
 		else if ( name === "t.MaxFPS" ) {
 			frameLimit.MaxFps = Number( value ) || 0;
 		}
+		else if ( name === "r.GpuTime" ) {
+			scene.MeasureGpu( value !== "0" );
+			return;
+		}
 		else {
 			return;
 		}

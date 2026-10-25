@@ -192,6 +192,48 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 	}
 
+	/** r.GpuTime: whether the GPU's frame times go into the trace. */
+	private _gpu = false;
+
+	/** When each frame measured on the GPU began here, by three.js's number. */
+	private readonly _gpuStarts = new Map<number, number>();
+
+	private _resolving = false;
+
+	public MeasureGpu( on: boolean ): void {
+		this._gpu = this._renderer.MeasureGpu( on );
+		this._gpuStarts.clear();
+	}
+
+	/**
+	 * Every 16 frames, the GPU's times of those drawn so far, each a "gpu"
+	 * span from its frame's start (one read at a time; a frame whose time
+	 * never comes is dropped).
+	 */
+	private GpuSpans( start: number ): void {
+		this._gpuStarts.set( this._renderer.Frame, start );
+		if ( this._gpuStarts.size < 16 || this._resolving ) {
+			return;
+		}
+		this._resolving = true;
+		void this._renderer.GpuFrames().then( ( frames ) => {
+			for ( const [ frame, ms ] of frames ) {
+				const at = this._gpuStarts.get( frame );
+
+				if ( at !== undefined ) {
+					Trace.Span( "gpu", at, at + ms );
+					this._gpuStarts.delete( frame );
+				}
+			}
+			if ( this._gpuStarts.size > 256 ) {
+				this._gpuStarts.clear();
+			}
+		} )
+			.finally( () => {
+				this._resolving = false;
+			} );
+	}
+
 	/** t.MaxFPS: the shortest frame (0: none). */
 	private _minFrameMs = 0;
 
@@ -287,6 +329,9 @@ export class CsrWorkerScene implements WorkerScene {
 		this._times[0] = start;
 		this._renderer.Render( this.Csr );
 		this.Perf.End( "render", start );
+		if ( this._gpu ) {
+			this.GpuSpans( start );
+		}
 		if ( this._fresh ) {
 			if ( this._times[1]! > 0 ) {
 				this.Perf.Add( "fresh", start - this._times[1]! );

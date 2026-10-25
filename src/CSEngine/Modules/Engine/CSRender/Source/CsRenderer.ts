@@ -142,6 +142,15 @@ export interface CsRenderInfo {
 	Triangles: number;
 }
 
+/** What three.js's backend keeps of its timestamp queries. */
+interface GpuTimestamps {
+	trackTimestamp?: boolean;
+	hasFeature?( name: string ): boolean;
+	timestampQueryPool?: {
+		render?: { timestamps: Map<string, number>; } | null;
+	};
+}
+
 /**
  * The context three.js would make for its framebuffer-target frames - on
  * the faster GPU of a laptop with two (as Babylon.js asked by default).
@@ -543,6 +552,50 @@ export class CsRenderer {
 	}
 
 	private readonly _info: CsRenderInfo = { Draws: 0, Triangles: 0 };
+
+	/**
+	 * Measures the GPU's time of each frame (WebGPU's timestamp queries; the
+	 * device has them where the adapter does) or stops; true when it does.
+	 */
+	public MeasureGpu( on: boolean ): boolean {
+		const backend = this._three.backend as GpuTimestamps;
+		const can = this.Backend === "WebGPU"
+			&& backend.hasFeature?.( "timestamp-query" ) === true;
+
+		backend.trackTimestamp = on && can;
+		return on && can;
+	}
+
+	/**
+	 * The number three.js gave the last frame drawn (its timestamps go by it).
+	 */
+	public get Frame(): number {
+		return ( this._three.info as { frame?: number; } ).frame ?? 0;
+	}
+
+	/**
+	 * The GPU's milliseconds of each frame measured since the last call, as
+	 * [frame, ms] (every pass of the frame summed: shadows, the passes, the
+	 * scene).
+	 */
+	public async GpuFrames(): Promise<Array<[ number, number ]>> {
+		const three = this._three as {
+			resolveTimestampsAsync?( type: string ): Promise<unknown>;
+		};
+
+		await three.resolveTimestampsAsync?.( "render" );
+		const timestamps = ( this._three.backend as GpuTimestamps )
+			.timestampQueryPool?.render?.timestamps
+				?? new Map<string, number>();
+		const frames = new Map<number, number>();
+
+		for ( const [ uid, ms ] of timestamps ) {
+			const frame = Number( /:f(\d+)$/u.exec( uid )?.[1] ?? -1 );
+
+			frames.set( frame, ( frames.get( frame ) ?? 0 ) + ms );
+		}
+		return [ ...frames ];
+	}
 
 	/**
 	 * The last frame's draw calls and triangles: the same object each time

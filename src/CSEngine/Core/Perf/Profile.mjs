@@ -16,6 +16,7 @@
 //       (the sampling interval); each thread's profile saved next to the trace (.cpuprofile: DevTools opens it too)
 //     --gpu: also the longest events of Chromium's GPU process (its "gpu" and "dawn" trace: pipelines made, shaders
 //       compiled, submits) - what a frame waiting on the GPU waited for; --gpu-ms 20: the shortest shown
+//     --gpu-time: the GPU's own time of each frame, a "gpu" span on the render thread (r.GpuTime 1)
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -197,6 +198,11 @@ async function Main( args ) {
 		const input = page.locator( ".cse-ui-host [data-ui=\"EngineConsole\"] .dev-console__text" );
 		await page.keyboard.press( "Backquote" );
 		await page.keyboard.press( "Backquote" );
+		// the GPU's time of each frame ("gpu" spans: WebGPU's timestamp queries)
+		if ( args.includes( "--gpu-time" ) ) {
+			await input.fill( "r.GpuTime 1" );
+			await page.keyboard.press( "Enter" );
+		}
 		await input.fill( "Trace.Start" );
 		await page.keyboard.press( "Enter" );
 		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured

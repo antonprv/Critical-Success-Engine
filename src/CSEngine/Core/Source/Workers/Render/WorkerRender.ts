@@ -24,6 +24,8 @@ export interface WorkerScene {
 	Uncap(): void;
 	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
 	SetFrameLimit( vsync: boolean, maxFps: number ): void;
+	/** The console's r.GpuTime: the GPU's time of each frame in the trace ("gpu" spans). */
+	MeasureGpu( on: boolean ): void;
 	/** What the GPU holds: counts and bytes (the profiler's gauges). */
 	readonly Resources: Record<string, number>;
 	/** Something new to draw. */

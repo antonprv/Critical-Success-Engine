@@ -445,8 +445,11 @@ describe( "DevConsole", () => {
 			expect( Run( "obj" ).at( -1 ) ).toBe( "Usage: obj gc" );
 			Run( "t.MaxFPS 144" );
 			Run( "r.VSync 0" );
+			Run( "r.GpuTime 1" );
 			expect( Hub.Set.mock.calls )
-				.toEqual( [["t.MaxFPS", "144"], ["r.VSync", "0"]] );
+				.toEqual(
+					[["t.MaxFPS", "144"], ["r.VSync", "0"], ["r.GpuTime", "1"]],
+				);
 			const bare = Make();
 
 			bare.Run( "gc.CollectGarbage" );
