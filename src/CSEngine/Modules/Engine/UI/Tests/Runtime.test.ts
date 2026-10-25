@@ -69,6 +69,35 @@ describe("GameUi (the game thread's side of the UI plugin)", () => {
 			{ op: "set-visible", id: "Hud", widget: "Restart", visible: false }, { op: "set-enabled", id: "Hud", widget: "Restart", enabled: true },
 			{ op: "toggle", id: "Map" }, { op: "hide", id: "Hud" },
 		]);
+		// channels without PostLatest (a stand-in): a widget's state goes as any message
+		const posted: unknown[] = [];
+		const plain = new GameUi({ Post: (_channel, payload) => posted.push(payload), On: () => () => undefined });
+		plain.SetText("Hud", "Coins", "4");
+		expect(posted).toEqual([{ op: "set-text", id: "Hud", widget: "Coins", text: "4" }]);
+	});
+
+	it("across threads, a widget's state not sent yet keeps only its newest value, in the place of the first", async () => {
+		const channels = new ChannelHub();
+		const batches: Parameters<Parameters<ChannelHub["ConnectBatched"]>[0]>[0][] = [];
+		channels.ConnectBatched((batch) => batches.push(batch));
+		const ui = new GameUi(channels);
+		ui.Show("Hud"); // a first batch, not taken yet
+		await Promise.resolve();
+		ui.SetText("Hud", "Coins", "1");
+		ui.Hide("Map");
+		ui.SetText("Hud", "Coins", "2");
+		ui.SetText("Hud", "Time", "9");
+		await Promise.resolve();
+		expect(batches).toHaveLength(1);
+		channels.Receive({ Numbers: Float64Array.of(-1), Chars: new Uint16Array(), Bytes: new Uint8Array() });
+		const page: unknown[] = [];
+		const other = new ChannelHub();
+		other.On(UiChannel, (payload) => page.push(payload));
+		other.Receive(batches[1]!);
+		expect(page).toEqual([
+			{ op: "set-text", id: "Hud", widget: "Coins", text: "2" }, { op: "hide", id: "Map" },
+			{ op: "set-text", id: "Hud", widget: "Time", text: "9" },
+		]);
 	});
 
 	it("On listens to a widget's event once per kind, calls every handler, and stops when they unsubscribe; errors from the page are reported", () => {

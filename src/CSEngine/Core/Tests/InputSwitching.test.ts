@@ -6,7 +6,9 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { UiMsg } from "../Source/Workers/Common/CommonEnums";
 import { Harness } from "./Harness";
 import type { StreamBatch } from "@cse/datastream";
-import { ChannelBatch, ReadChannelBatch } from "./ChannelBatches";
+import {
+	ChannelAck, ChannelBatch, ReadChannelBatch,
+} from "./ChannelBatches";
 
 /**
  * Three scenes of one project: one plays with the First Person controls, one
@@ -148,13 +150,19 @@ describe( "the controls screen's channel in the runtime", () => {
 				channels,
 			);
 			await harness.BootToScene();
+			// the page took the engine's first batch: the next may go
+			harness.ui.Receive( { type: UiMsg.Channel, batch: ChannelAck() } );
 			harness.ui.Receive(
 				{
 					type: UiMsg.Channel,
 					batch: ChannelBatch( [["input", { op: "request" }]] ),
 				},
 			);
-			await Promise.resolve(); // the answer goes at the end of the run
+			// the page takes each batch (acknowledges it): the answer goes out
+			for ( let i = 0; i < 3; i++ ) {
+				await Promise.resolve();
+				harness.ui.Receive( { type: UiMsg.Channel, batch: ChannelAck() } );
+			}
 			const answer = harness.ui.sent
 				.filter(
 					( m ) => ( m as { type: UiMsg; } ).type === UiMsg.Channel,

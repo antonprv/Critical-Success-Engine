@@ -38,6 +38,8 @@ export type UiReport =
 /** What a thread's channels offer (the engine's ChannelHub). */
 export interface UiChannels {
 	Post(channel: string, payload: unknown): void;
+	/** A value replacing the last one of its key not sent yet (ChannelHub.PostLatest); without it, Post. */
+	PostLatest?(channel: string, key: string, payload: unknown): void;
 	On(channel: string, handler: (payload: unknown) => void): () => void;
 }
 
@@ -60,18 +62,18 @@ export class GameUi {
 	public Hide(id: string): void { this.Post({ op: "hide", id }); }
 	public Toggle(id: string): void { this.Post({ op: "toggle", id }); }
 	/** A widget's text: a label's, a button's, a text box's value, a window's title, a status bar's first panel. */
-	public SetText(id: string, widget: string, text: string): void { this.Post({ op: "set-text", id, widget, text }); }
-	public SetVisible(id: string, widget: string, visible: boolean): void { this.Post({ op: "set-visible", id, widget, visible }); }
-	public SetEnabled(id: string, widget: string, enabled: boolean): void { this.Post({ op: "set-enabled", id, widget, enabled }); }
+	public SetText(id: string, widget: string, text: string): void { this.Latest(Key(id, widget, "text"), { op: "set-text", id, widget, text }); }
+	public SetVisible(id: string, widget: string, visible: boolean): void { this.Latest(Key(id, widget, "visible"), { op: "set-visible", id, widget, visible }); }
+	public SetEnabled(id: string, widget: string, enabled: boolean): void { this.Latest(Key(id, widget, "enabled"), { op: "set-enabled", id, widget, enabled }); }
 	/**
 	 * A widget's value: a progress bar's, slider's or spinner's number (a progress bar runs 0..100 unless its document
 	 * says otherwise); a Quasar widget's model (a toggle's flag, an input's text, a select's option...).
 	 */
-	public SetValue(id: string, widget: string, value: JsonValue): void { this.Post({ op: "set-value", id, widget, value }); }
+	public SetValue(id: string, widget: string, value: JsonValue): void { this.Latest(Key(id, widget, "value"), { op: "set-value", id, widget, value }); }
 	/** A list box's items; a Quasar widget's list (a select's options, a table's rows, a tree's nodes). */
-	public SetItems(id: string, widget: string, items: JsonValue[]): void { this.Post({ op: "set-items", id, widget, items }); }
+	public SetItems(id: string, widget: string, items: JsonValue[]): void { this.Latest(Key(id, widget, "items"), { op: "set-items", id, widget, items }); }
 	/** A prop of a Quasar widget (its colour, its label, a table's columns...); null takes it off. */
-	public SetProp(id: string, widget: string, key: string, value: JsonValue | null): void { this.Post({ op: "set-prop", id, widget, key, value }); }
+	public SetProp(id: string, widget: string, key: string, value: JsonValue | null): void { this.Latest(Key(id, widget, `prop ${key}`), { op: "set-prop", id, widget, key, value }); }
 
 	//#region Quasar's services: on the page, over the game
 
@@ -107,7 +109,7 @@ export class GameUi {
 		const key = Key(id, name, "");
 		if (this._variables.get(key) === value) return;
 		this._variables.set(key, value);
-		this.Post({ op: "set-variable", id, name, value });
+		this.Latest(Key(id, name, "variable"), { op: "set-variable", id, name, value });
 	}
 
 	/** Hears a widget's event (click, change...) whenever the document is on screen; returns the unsubscribe function. */
@@ -125,6 +127,15 @@ export class GameUi {
 
 	private Post(command: UiCommand): void {
 		this._channels.Post(UiChannel, command);
+	}
+
+	/**
+	 * A widget's state: while the page hasn't taken the last batch (a game far faster than the page draws), only
+	 * the newest of each widget's text, value... waits, instead of every frame's.
+	 */
+	private Latest(key: string, command: UiCommand): void {
+		if (this._channels.PostLatest) this._channels.PostLatest(UiChannel, key, command);
+		else this._channels.Post(UiChannel, command);
 	}
 
 	private Receive(report: UiReport): void {

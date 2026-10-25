@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { StreamBatch } from "@cse/datastream";
-import { ReadChannelBatch } from "./ChannelBatches";
+import { ChannelAck, ReadChannelBatch } from "./ChannelBatches";
 import { ChannelHub } from "../Source/Engine/Core/Channels";
 
 describe( "ChannelHub: plugin messages between threads", () => {
@@ -67,12 +67,22 @@ describe( "ChannelHub: plugin messages between threads", () => {
 				],
 				["input", { Rebind: "Jump" }],
 			] );
-			// Flush sends at once (the end of a frame doesn't wait)
+			// the first not taken yet: the next waits, and grows
 			hub.Post( "ui", 2 );
 			hub.Flush();
-			hub.Flush(); // nothing left: nothing sent
+			hub.Post( "ui", 3 );
 			await Promise.resolve();
+			expect( batches ).toHaveLength( 1 );
+			// taken (the other side's acknowledgement): it goes at once, one
+			// batch of both
+			hub.Receive( ChannelAck() );
 			expect( batches ).toHaveLength( 2 );
+			expect( ReadChannelBatch( batches[1]! ) )
+				.toEqual( [ [ "ui", 2 ], [ "ui", 3 ] ] );
+			hub.Receive( ChannelAck() );
+			hub.Flush(); // nothing left: nothing sent
+			expect( batches ).toHaveLength( 2 );
+			expect( ReadChannelBatch( ChannelAck() ) ).toEqual( [] );
 			expect( hub.Connected ).toBe( true );
 
 			const got: unknown[] = [];
@@ -83,6 +93,28 @@ describe( "ChannelHub: plugin messages between threads", () => {
 				{ op: "show", id: "Hud" },
 				{ op: "set-text", id: "Hud", widget: "Coins", text: "1" },
 			] );
+			// keyed values: the newest of each key waits, in the place of the
+			// first (keys are a channel's own)
+			hub.PostLatest( "ui", "coins", 1 );
+			hub.PostLatest( "hud", "coins", "other channel" );
+			hub.PostLatest( "ui", "coins", 2 );
+			hub.Receive( ChannelAck() ); // the batch before taken: these go
+			expect( ReadChannelBatch( batches.at( -1 )! ) )
+				.toEqual( [ [ "ui", 2 ], [ "hud", "other channel" ] ] );
+			const direct: unknown[] = [];
+			const near = new ChannelHub();
+
+			near.PostLatest( "ui", "k", "waits" );
+			near.Connect( ( _channel, payload ) => direct.push( payload ) );
+			near.PostLatest( "ui", "k", "at once" );
+			expect( direct ).toEqual( [ "waits", "at once" ] );
+			// a side on another thread acknowledges what it took
+			const acks: StreamBatch[] = [];
+			const side = new ChannelHub();
+
+			side.ConnectBatched( ( batch ) => acks.push( batch ) );
+			side.Receive( batches[0]! );
+			expect( acks.map( ( ack ) => ack.Numbers[0] ) ).toEqual( [ -1 ] );
 		},
 	);
 } );

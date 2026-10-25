@@ -18,9 +18,20 @@ export function ChannelBatch( messages: [string, unknown][] ): StreamBatch {
 	return writer.ToBatch();
 }
 
-/** A batch's messages, as [channel, payload]. */
+/** A batch's messages, as [channel, payload] (an acknowledgement: none). */
 export function ReadChannelBatch( batch: StreamBatch ): [string, unknown][] {
 	const reader = new SlotReader( batch );
 
-	return reader.Array( () => [ reader.String(), ReadValue( reader ) ] );
+	return batch.Numbers[0]! < 0
+		? []
+		: reader.Array( () => [ reader.String(), ReadValue( reader ) ] );
+}
+
+/** The other side took the last batch (ChannelHub.Receive sends it). */
+export function ChannelAck(): StreamBatch {
+	return {
+		Numbers: Float64Array.of( -1 ),
+		Chars: new Uint16Array(),
+		Bytes: new Uint8Array(),
+	};
 }
