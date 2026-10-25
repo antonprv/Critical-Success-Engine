@@ -63,7 +63,7 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		} );
 		expect( plain["fileAssociations"] ).toBeUndefined();
 		// the native physics, loaded and run from files of its own
-		expect( plain["asarUnpack"] ).toEqual( ["physics-native/**"] );
+		expect( plain["asarUnpack"] ).toEqual( ["physics-native/**", "profiler/**"] );
 		expect( plain["win"] ).toEqual( { signAndEditExecutable: true } );
 		expect( plain["linux"] ).toEqual( { executableName: "Moon", category: "Game" } );
 		expect( plain["appImage"] ).toEqual( { artifactName: "${productName}.AppImage" } );

@@ -29,7 +29,13 @@ export interface DesktopProfiler {
 	 * Starts and stops what only DevTools sees: collections, what they took.
 	 */
 	StartHostTrace?(): Promise<void>;
-	StopHostTrace?(): Promise<HostTrace>;
+	/**
+	 * `SyncEpoch`: when the page's sync call ran (its trace event sets the
+	 * trace's clock); `Started`: when the recording started (epoch ms).
+	 */
+	StopHostTrace?( sync: { SyncEpoch: number; Started: number; } ): Promise<
+		HostTrace
+	>;
 	CollectGarbage?(): Promise<boolean>;
 }
 
@@ -131,7 +137,7 @@ export class DevConsoleBridge {
 		this.Console = new DevConsole( {
 			Hub: this.Hub,
 			SaveTrace: ( capture, name ) => this.Save( capture, name ),
-			OnTraceStart: () => void this._desktop?.StartHostTrace?.(),
+			OnTraceStart: () => this.StartHost(),
 			...this._desktop?.CollectGarbage
 				? { CollectGarbage: () => this._desktop!.CollectGarbage!() }
 				: {},
@@ -161,6 +167,31 @@ export class DevConsoleBridge {
 		SetPageConsole( this.Console );
 	}
 
+	/** When the sync call ran (epoch ms; 0: not yet). */
+	private _syncEpoch = 0;
+
+	/**
+	 * Starts what DevTools records, then makes the sync call: a function
+	 * named cseTraceSync (Perf/HostProfile.mjs finds its trace event) made at
+	 * run time, so no minifier renames it.
+	 */
+	private StartHost(): void {
+		const start = this._desktop?.StartHostTrace;
+
+		if ( !start ) {
+			return;
+		}
+		this._syncEpoch = 0;
+		const sync = new Function(
+			"record",
+			"return function cseTraceSync() { record(); };",
+		) as ( record: () => void ) => () => void;
+
+		void start().then( () => setTimeout( sync( () => {
+			this._syncEpoch = performance.timeOrigin + performance.now();
+		} ) ) );
+	}
+
 	/**
 	 * The console key, Unreal's (Tilde: the key left of 1), without modifiers.
 	 */
@@ -176,7 +207,9 @@ export class DevConsoleBridge {
 	}
 
 	private async Save( capture: TraceCapture, name: string ): Promise<string> {
-		const host = await this._desktop?.StopHostTrace?.() ?? null;
+		const host = await this._desktop?.StopHostTrace?.( {
+			SyncEpoch: this._syncEpoch, Started: capture.Started,
+		} ) ?? null;
 		const bytes = EncodeTrace( {
 			Format: TraceFormat,
 			Kind: "csetrace",

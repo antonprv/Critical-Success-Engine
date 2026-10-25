@@ -142,6 +142,23 @@ describe( "hosting a built site", () => {
 		// the native physics: a utility process, the page's messages through the preload
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "utilityProcess.fork(physicsHost" );
 		expect( readFileSync( join( directory, "electron-preload.cjs" ), "utf8" ) ).toContain( "ipcRenderer.postMessage(\"cse-physics\"" );
+		// the developer console's profiler: asked through the preload, run in main (a dev build has its modules)
+		expect( readFileSync( join( directory, "electron-preload.cjs" ), "utf8" ) ).toContain( "ipcRenderer.invoke(\"cse-profiler\", \"stop\", sync)" );
+		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "new HostProfile(main.webContents" );
+		expect( existsSync( join( directory, "profiler" ) ) ).toBe( false );
+	} );
+
+	it( "a Dev desktop build's shell carries the profiler's modules and where its traces go", () => {
+		const directory = join( sandbox, "dev-shell" );
+		const core = join( __dirname, "..", "..", "..", "Core" );
+		WriteElectronShell( directory, "MoonRise", { CoreDirectory: core, Profiling: "C:/Moon/Saved/Profiling" } );
+		expect( readFileSync( join( directory, "profiler", "HostProfile.mjs" ), "utf8" ) ).toContain( "export class HostProfile" );
+		expect( existsSync( join( directory, "profiler", "Trace.mjs" ) ) ).toBe( true );
+		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ).cseProfiling ).toBe( "C:/Moon/Saved/Profiling" );
+		// an engine without its Perf folder: no host half
+		const bare = join( sandbox, "bare-shell" );
+		WriteElectronShell( bare, "MoonRise", { CoreDirectory: "/core", Profiling: "x" } );
+		expect( existsSync( join( bare, "profiler" ) ) ).toBe( false );
 	} );
 } );
 
