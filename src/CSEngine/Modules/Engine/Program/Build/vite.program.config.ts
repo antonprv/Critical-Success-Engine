@@ -82,6 +82,9 @@ export default defineConfig(({ mode }) => {
 				{ find: /^@cse\/cstables$/, replacement: resolve(Workspace, "Modules/Common/CSTables/Source/Index.ts") },
 				{ find: /^@cse\/ui$/, replacement: resolve(Workspace, "Modules/Engine/UI/Source/index.ts") },
 				{ find: /^@cse\/solution$/, replacement: resolve(Workspace, "Modules/Editor/Solution/Source/index.ts") },
+				{ find: /^@cse\/datastream$/, replacement: resolve(Workspace, "Modules/Common/DataStream/Source/Index.ts") },
+				// the engine's own files a program reads (the profiler: the trace format and its analysis), not the engine
+				{ find: /^@cse\/core\/Engine\/(.+)$/, replacement: `${resolve(Workspace, "Core/Source/Engine")}/$1.ts` },
 			],
 			dedupe: ["vue", "quasar"],
 		},

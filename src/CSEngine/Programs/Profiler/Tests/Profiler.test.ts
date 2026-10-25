@@ -1,0 +1,202 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EncodeTrace, type CseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
+import { TraceKind, TraceStride, type ThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
+import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse/program";
+import type {
+	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController, UiDocument, UiManifest,
+} from "@cse/ui";
+import { DarkTheme, ProfilerForm, Themes, Views } from "../Source/ProfilerForm";
+import {
+	CollectedRows, DropRows, GcRows, LeakRows, Markers, Megabytes, MemorySeries, OpenTrace, StallRows, SummaryText, TimerRows,
+} from "../Source/ProfilerModel";
+
+const Content = join(__dirname, "../Content/UI");
+const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
+const Documents = Object.fromEntries(Manifest.Documents.map((d) => [d.Path, readFileSync(join(Content, d.Path), "utf8")]));
+
+/** A thread's trace from [kind, name, start (ms after 1000), value] rows. */
+function Thread(thread: string, rows: [TraceKind, string, number, number][]): ThreadTrace {
+	const names: string[] = [];
+	const events = new Float64Array(rows.length * TraceStride);
+	rows.forEach(([kind, name, start, value], i) => {
+		if (!names.includes(name)) names.push(name);
+		events.set([kind, names.indexOf(name), 1000 + start, value], i * TraceStride);
+	});
+	return { Thread: thread, Names: names, Events: events, Truncated: false };
+}
+
+/** A recording: 200 frames (two slow), the logic's work and a wait, the heap growing on, a collection. */
+function Trace(truncated = false): CseTraceFile {
+	const frames: [TraceKind, string, number, number][] = Array.from({ length: 200 }, (_, i) => [TraceKind.Frame, "Frame", i * 2, i === 50 ? 30 : i === 120 ? 12 : 2]);
+	const heap: [TraceKind, string, number, number][] = Array.from({ length: 8 }, (_, i) => [TraceKind.Counter, "Memory.JsHeapUsed", i * 50, (10 + i) * 1024 * 1024]);
+	const render = Thread("Render", [...frames, [TraceKind.Span, "render", 100, 25]]);
+	return {
+		Format: 1, Kind: "csetrace", Title: "Coin Hunt", Started: 1000, Ended: 1400,
+		Threads: [Thread("GameLogic", [[TraceKind.Span, "logic", 0, 1], [TraceKind.Wait, "Physics", 100, 20], ...heap]), { ...render, Truncated: truncated }],
+		Bookmarks: [{ At: 1300, Name: "Boss" }],
+		Host: { Gc: [{ Thread: "Render", Start: 1105, Ms: 9, Kind: "Major", HeapBefore: 9 * 1024 * 1024, HeapAfter: 4 * 1024 * 1024 }], Collected: [{ Thread: "Render", Site: "Tick RenderWorker:10", Bytes: 2048, Count: 4 }] },
+	};
+}
+
+class MemoryBackend {
+	public readonly Name = "Memory";
+	public constructor(private readonly _start: Record<string, unknown> = {}) {}
+	public async Load(): Promise<Record<string, never>> { return { ...this._start } as Record<string, never>; }
+	public async Write(): Promise<void> { /* kept by the storage */ }
+	public async Remove(): Promise<void> { /* kept by the storage */ }
+}
+
+class Probe extends ProfilerForm {
+	public static Last: Probe;
+	public override OnConstruct(): void {
+		Probe.Last = this;
+		super.OnConstruct();
+	}
+}
+
+async function Open(options: { start?: string[]; files?: Record<string, Uint8Array>; picked?: string[]; settings?: Record<string, unknown>; } = {}) {
+	let reopen: (files: string[]) => void = () => undefined;
+	const files = options.files ?? {};
+	const native = {
+		Args: vi.fn(async () => []),
+		StartFiles: vi.fn(async () => options.start ?? []),
+		OpenDialog: vi.fn(async () => options.picked ?? []),
+		SaveDialog: vi.fn(async () => null),
+		ReadText: vi.fn(async () => ""),
+		ReadBytes: vi.fn(async (path: string) => {
+			const bytes = files[path];
+			if (!bytes) throw new Error(`no ${path}`);
+			return bytes;
+		}),
+		WriteText: vi.fn(async () => undefined),
+		SetTitle: vi.fn(async () => undefined),
+		OnOpenFiles: vi.fn((listener: (opened: string[]) => void) => {
+			reopen = listener;
+			return () => undefined;
+		}),
+		ProjectOf: vi.fn(async () => null),
+		Files: {} as ProgramNative["Files"],
+		Quit: vi.fn(async () => undefined),
+	};
+	const mount = document.createElement("div");
+	document.body.append(mount);
+	const app = await StartProgram(mount, {
+		Name: "Profiler", Manifest, Documents, Native: native, Storage: new MemoryBackend(options.settings ?? {}),
+		Main: async () => { await Application.Run(Probe, "Profiler"); },
+	});
+	await flushPromises();
+	return { form: Probe.Last, doc: Application.Host.Manager.Get("Profiler")!, native, reopen: (opened: string[]) => reopen(opened), unmount: () => app.unmount() };
+}
+
+const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
+const Fire = (doc: UiDocument, name: string, event: string, ...args: unknown[]) => (doc.Controller<{ Events: { Emit(event: string, ...args: unknown[]): void; }; }>(name)).Events.Emit(event, ...args);
+const Visible = (doc: UiDocument, name: string) => doc.Controller<{ Visible: boolean; }>(name).Visible;
+
+describe("the profiler's model", () => {
+	it("turns a recording into the panels' rows, lines and marks", () => {
+		const report = OpenTrace(EncodeTrace(Trace(true), false));
+		expect(TimerRows(report)[0]!.Cells).toEqual({ Name: "render", Thread: "Render", Count: "1", Total: "25.000", Average: "25.000", Min: "25.000", Max: "25.000" });
+		expect(DropRows(report).map((row) => [row.Id, row.Cells["Level"], row.Error ?? false, row.Warning ?? false])).toEqual([["50", "0.1%", true, false], ["120", "1%", false, true]]);
+		expect(DropRows(report)[0]!.Cells["Causes"]).toContain("GC Major 9.00 ms on Render");
+		expect(DropRows(report)[1]!.Cells["Causes"]).toBe("-");
+		expect(StallRows(report)[0]!.Cells).toEqual({ Thread: "GameLogic", At: "100.000", Ms: "20.000", Reason: "Physics" });
+		expect(GcRows(report)[0]).toMatchObject({ Cells: { Kind: "Major", Before: "9.00", After: "4.00", Freed: "5.00" }, Warning: true });
+		expect(CollectedRows(report)[0]!.Cells).toEqual({ Thread: "Render", Site: "Tick RenderWorker:10", KB: "2.0", Samples: "4" });
+		expect(LeakRows(report)[0]!.Cells).toMatchObject({ Name: "Memory.JsHeapUsed", From: "10.00 MB", To: "16.00 MB" });
+		expect(MemorySeries(report).map((series) => series.Name)).toEqual(["GameLogic Memory.JsHeapUsed"]);
+		expect(Markers(report).map((marker) => marker.Label)).toEqual(["GC Major 9.00 ms (Render)", "Boss", "Frame 50: 30.00 ms"]);
+		expect(SummaryText(report)).toMatch(/^Coin Hunt {2}\| {2}0\.4 s {2}\| {2}200 frames .* {2}\| {2}1 leaks {2}\| {2}truncated: Render$/u);
+		expect(SummaryText(OpenTrace(EncodeTrace(Trace(), true)))).not.toContain("truncated");
+		expect(Megabytes(1024 * 1024)).toBe("1.00");
+		const short = OpenTrace(EncodeTrace({ ...Trace(), Host: { Gc: [{ Thread: "Main", Start: 1001, Ms: 1, Kind: "Minor", HeapBefore: 0, HeapAfter: 0 }], Collected: [] } }, false));
+		expect(GcRows(short)[0]!.Warning).toBeUndefined();
+		const counts = OpenTrace(EncodeTrace({ ...Trace(), Threads: [Thread("Render", Array.from({ length: 8 }, (_, i) => [TraceKind.Counter, "Gpu.textures", i * 50, i + 1]))] }, false));
+		expect(LeakRows(counts)[0]!.Cells).toMatchObject({ From: "1", To: "7", PerSecond: expect.stringMatching(/^\d+\.\d\d$/u) });
+	});
+});
+
+describe("the profiler's window", () => {
+	afterEach(() => {
+		document.body.replaceChildren();
+	});
+
+	it("starts dark with its themes and panels; switching either takes effect", async () => {
+		const { doc, unmount } = await Open();
+		expect(doc.Controller<ComboBoxController<number>>("ThemeBox").Options.map((o) => o.Label)).toEqual(Themes.map((t) => t.Label));
+		expect(ProgramLook()).toMatchObject(Themes[DarkTheme]!.Theme);
+		expect(doc.Controller<ComboBoxController<number>>("ViewBox").Options.map((o) => o.Label)).toEqual(Views.map((v) => v.Label));
+		expect([Visible(doc, "Drops"), Visible(doc, "Gc"), Visible(doc, "Memory")]).toEqual([true, false, false]);
+		Fire(doc, "ViewBox", "change", 3);
+		expect([Visible(doc, "Drops"), Visible(doc, "Memory"), Visible(doc, "Leaks")]).toEqual([false, true, true]);
+		Fire(doc, "ThemeBox", "change", 3);
+		expect(ProgramLook()).toMatchObject(Themes[3]!.Theme);
+		expect(Status(doc)).toBe("Ready");
+		unmount();
+		// a theme saved earlier; one it no longer has: the dark one
+		const kept = await Open({ settings: { "Profiler.Theme": 4 } });
+		expect(ProgramLook()).toMatchObject(Themes[4]!.Theme);
+		kept.unmount();
+		const unknown = await Open({ settings: { "Profiler.Theme": 99 } });
+		expect(ProgramLook()).toMatchObject(Themes[DarkTheme]!.Theme);
+		unknown.unmount();
+	});
+
+	it("opens a trace from the dialog and fills every panel; clicks show what was clicked in the timing view", async () => {
+		const bytes = EncodeTrace(Trace(), true);
+		const { doc, form, native, unmount } = await Open({ files: { "C:/t.csetrace": bytes }, picked: ["C:/t.csetrace"] });
+		doc.Controller<{ PerformClick(): void; }>("OpenButton").PerformClick();
+		await flushPromises();
+		expect(native.OpenDialog).toHaveBeenCalledWith({ Title: "Open a profiler trace", Filters: [{ Name: "Profiler trace", Extensions: ["csetrace"] }] });
+		expect(form.File).toBe("C:/t.csetrace");
+		expect(native.SetTitle).toHaveBeenLastCalledWith("Profiler - C:/t.csetrace");
+		expect(Status(doc)).toBe("C:/t.csetrace: 2 frame drops, 1 collections, 1 leaks");
+		expect(doc.Controller<FrameTrackController>("Frames").Frames).toHaveLength(200);
+		expect(doc.Controller<LabelController>("Summary").Label).toMatch(/^Coin Hunt/u);
+		const timing = doc.Controller<TimingViewController>("Timing");
+		expect(timing.Tracks.map((track) => [track.Thread, track.Rows])).toEqual([["GameLogic", 1], ["Render", 1]]);
+		for (const grid of ["Timers", "Drops", "Stalls", "Gc", "Collected", "Leaks"]) expect(doc.Controller<DataGridController>(grid).Rows.length, grid).toBeGreaterThan(0);
+		// a frame of the track, a drop, a stall, a collection: shown in the timing view, the memory chart follows it
+		Fire(doc, "Frames", "select", 50);
+		expect([timing.From, timing.To]).toEqual([85, 145]);
+		expect(doc.Controller<LineChartController>("Memory").From).toBe(85);
+		Fire(doc, "Drops", "activate", "120");
+		expect(timing.From).toBe(234);
+		Fire(doc, "Stalls", "activate", "0");
+		expect(timing.From).toBe(90);
+		Fire(doc, "Gc", "activate", "0");
+		expect(timing.From).toBeCloseTo(100.5);
+		timing.Select(1, 0);
+		expect(Status(doc)).toBe("render: 25.000 ms at 100.000 ms");
+		unmount();
+	});
+
+	it("opens the trace it was started with, and one handed over later; says what it cannot open", async () => {
+		const bytes = EncodeTrace(Trace(), false);
+		const { form, doc, native, reopen, unmount } = await Open({ start: ["notes.txt", "C:/a.csetrace"], files: { "C:/a.csetrace": bytes, "C:/b.CSETRACE": bytes, "C:/bad.csetrace": new TextEncoder().encode("{\"Kind\":\"x\"}") } });
+		expect(form.File).toBe("C:/a.csetrace");
+		reopen(["readme.md"]);
+		reopen(["C:/b.CSETRACE"]);
+		await flushPromises();
+		expect(form.File).toBe("C:/b.CSETRACE");
+		reopen(["C:/bad.csetrace"]);
+		await flushPromises();
+		expect(Status(doc)).toBe("Could not open: not a profiler trace (.csetrace)");
+		reopen(["C:/missing.csetrace"]);
+		await flushPromises();
+		expect(Status(doc)).toBe("Could not open: no C:/missing.csetrace");
+		// the dialog cancelled: nothing opens
+		doc.Controller<{ PerformClick(): void; }>("OpenButton").PerformClick();
+		await flushPromises();
+		expect(native.ReadBytes).toHaveBeenCalledTimes(4);
+		unmount();
+		const empty = await Open();
+		expect(empty.form.File).toBeNull();
+		empty.unmount();
+	});
+});

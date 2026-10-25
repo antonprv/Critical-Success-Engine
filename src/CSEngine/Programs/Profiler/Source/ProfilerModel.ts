@@ -1,0 +1,97 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { DecodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
+import { Analyze, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
+import { ProfilerColors, type ChartSeries, type DataGridRow, type TimingMarker } from "@cse/ui";
+
+/** Reads a .csetrace (either form) into the report the profiler shows. */
+export function OpenTrace(bytes: Uint8Array): TraceReport {
+	return Analyze(DecodeTrace(bytes));
+}
+
+const Ms = (value: number): string => value.toFixed(3);
+
+/** Bytes as MB (the memory views). */
+export const Megabytes = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
+
+/** The Timers panel: each span of each thread, the most time first. */
+export function TimerRows(report: TraceReport): DataGridRow[] {
+	return report.Timers.map((timer, i) => ({
+		Id: `${i}`,
+		Cells: { Name: timer.Name, Thread: timer.Thread, Count: `${timer.Count}`, Total: Ms(timer.TotalMs), Average: Ms(timer.AverageMs), Min: Ms(timer.MinMs), Max: Ms(timer.MaxMs) },
+	}));
+}
+
+/** Every frame of the worst 1 % (the 0.1 % marked as errors), with what took its time; the id is the frame's index. */
+export function DropRows(report: TraceReport): DataGridRow[] {
+	return report.Drops.map((drop) => ({
+		Id: `${drop.Frame.Index}`,
+		Cells: { Frame: `${drop.Frame.Index}`, At: Ms(drop.Frame.Start), Ms: Ms(drop.Frame.Ms), Level: drop.Level, Causes: drop.Causes.join("; ") || "-" },
+		...drop.Level === "0.1%" ? { Error: true } : { Warning: true },
+	}));
+}
+
+/** Every time a thread stood still; the id is its place in the report's list. */
+export function StallRows(report: TraceReport): DataGridRow[] {
+	return report.Stalls.map((stall, i) => ({ Id: `${i}`, Cells: { Thread: stall.Thread, At: Ms(stall.Start), Ms: Ms(stall.Ms), Reason: stall.Reason } }));
+}
+
+/** Every collection, with what it freed. */
+export function GcRows(report: TraceReport): DataGridRow[] {
+	return report.Gc.map((gc, i) => ({
+		Id: `${i}`,
+		Cells: { Thread: gc.Thread, At: Ms(gc.Start), Ms: Ms(gc.Ms), Kind: gc.Kind, Before: Megabytes(gc.HeapBefore), After: Megabytes(gc.HeapAfter), Freed: Megabytes(gc.HeapBefore - gc.HeapAfter) },
+		...gc.Ms > 1000 / 144 ? { Warning: true } : {},
+	}));
+}
+
+/** Where the collected memory was allocated, most first. */
+export function CollectedRows(report: TraceReport): DataGridRow[] {
+	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: site.Site, KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
+}
+
+/** What only grew. */
+export function LeakRows(report: TraceReport): DataGridRow[] {
+	return report.Leaks.map((leak, i) => {
+		const bytes = leak.Name.startsWith("Memory.");
+		const show = (value: number) => (bytes ? `${Megabytes(value)} MB` : `${Math.round(value)}`);
+		return { Id: `${i}`, Cells: { Thread: leak.Thread, Name: leak.Name, From: show(leak.From), To: show(leak.To), PerSecond: bytes ? `${(leak.PerSecond / 1024).toFixed(1)} KB/s` : leak.PerSecond.toFixed(2) }, Error: true };
+	});
+}
+
+const Palette = ["rgb(90,140,210)", "rgb(127,202,159)", "rgb(244,186,112)", "rgb(233,109,99)", "rgb(204,153,204)", "rgb(100,200,255)", "rgb(220,220,120)"];
+
+/** The memory chart's lines: every thread's byte gauges. */
+export function MemorySeries(report: TraceReport): ChartSeries[] {
+	return report.Counters.filter((series) => series.Name.startsWith("Memory."))
+		.map((series, i) => ({ Name: `${series.Thread} ${series.Name}`, Color: Palette[i % Palette.length]!, Times: series.Times, Values: series.Values }));
+}
+
+/** The marks across the timing view and the charts: collections, bookmarks, the 0.1 % frames. */
+export function Markers(report: TraceReport): TimingMarker[] {
+	return [
+		...report.Gc.map((gc) => ({ At: gc.Start, Ms: gc.Ms, Color: ProfilerColors.Gc, Label: `GC ${gc.Kind} ${gc.Ms.toFixed(2)} ms (${gc.Thread})` })),
+		...report.Bookmarks.map((mark) => ({ At: mark.At, Ms: 0, Color: ProfilerColors.Bookmark, Label: mark.Name })),
+		...report.Drops.filter((drop) => drop.Level === "0.1%").map((drop) => ({ At: drop.Frame.Start, Ms: drop.Frame.Ms, Color: ProfilerColors.Low01, Label: `Frame ${drop.Frame.Index}: ${drop.Frame.Ms.toFixed(2)} ms` })),
+	];
+}
+
+/** The line under the frames: what the recording says in a few numbers. */
+export function SummaryText(report: TraceReport): string {
+	const s = report.Summary;
+	const parts = [
+		`${report.Title}`,
+		`${(report.DurationMs / 1000).toFixed(1)} s`,
+		`${s.Frames} frames`,
+		`avg ${s.AverageFps.toFixed(1)} fps (${s.AverageMs.toFixed(2)} ms)`,
+		`1% low ${s.Low1Fps.toFixed(1)}`,
+		`0.1% low ${s.Low01Fps.toFixed(1)}`,
+		`longest ${s.LongestMs.toFixed(2)} ms`,
+		`${report.Gc.length} GC`,
+		`${report.Stalls.length} stalls`,
+		`${report.Leaks.length} leaks`,
+	];
+	if (report.Truncated.length > 0) parts.push(`truncated: ${report.Truncated.join(", ")}`);
+	return parts.join("  |  ");
+}

@@ -1,0 +1,23 @@
+{
+	"FileVersion": 1,
+	"Name": "Profiler",
+	"Description": "The engine's profiler: opens the developer console's traces (.csetrace) and shows them as Unreal Insights does.",
+	"Kind": "Program",
+	"Genre": "Application",
+	"Template": "Program",
+	"Modules": [],
+	"Plugins": [],
+	"Ui": {
+		"Manifest": "Content/UI/Ui.manifest.json",
+		"Theme": {
+			"Kit": "quasar",
+			"Theme": "xp-blue",
+			"Tailwind": {
+				"Accent": "blue",
+				"Neutral": "gray",
+				"Dark": true,
+				"Radius": "sm"
+			}
+		}
+	}
+}

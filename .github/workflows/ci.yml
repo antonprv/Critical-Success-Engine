@@ -196,6 +196,14 @@ jobs:
           pnpm lint
           pnpm test
 
+      # The profiler (a program, as Unreal Insights): opens the developer console's traces.
+      - name: "Profiler: type check, lint, unit tests (100% coverage)"
+        working-directory: src/CSEngine/Programs/Profiler
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm test
+
       # FastMath for TypeScript: the math the engine's TypeScript runs on.
       - name: "FastMath (TypeScript): type check, lint, unit tests (100% coverage)"
         working-directory: src/CSEngine/Modules/Common/FastMath

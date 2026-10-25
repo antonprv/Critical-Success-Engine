@@ -70,7 +70,7 @@ step "C# scripting tests" "$modules" dotnet test Scripting/CSharp.Tests/CSEngine
 step "C# test game" "$modules" dotnet build Scripting/Tests/TestGame/TestGame.csproj
 
 # TypeScript: every package of the workspace that CI checks
-packages="Core Modules/Engine/Program Programs/TableEditor Modules/Common/FastMath Modules/Common/Task Modules/Common/DI
+packages="Core Modules/Engine/Program Programs/TableEditor Programs/Profiler Modules/Common/FastMath Modules/Common/Task Modules/Common/DI
 	Modules/Common/DataStream Modules/Scripting Modules/Engine/UI Modules/Engine/SDF Modules/Engine/CSRender Modules/Common/DesktopShell
 	Modules/Common/CSTables Modules/Editor/Solution Modules/Editor/UIDesigner Modules/Editor/ProjectBrowser Programs/Desktop"
 for package in $packages; do

@@ -1,0 +1,10 @@
+{
+	"FileVersion": 1,
+	"Documents": [
+		{
+			"Id": "Profiler",
+			"Path": "Profiler.ui.json",
+			"Script": ""
+		}
+	]
+}
