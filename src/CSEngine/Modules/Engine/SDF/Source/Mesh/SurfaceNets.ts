@@ -147,6 +147,28 @@ export function ExtractChunk(
 	return builder.Finish();
 }
 
+/**
+ * The arrays a chunk is meshed in, kept for the next chunk of that size: one
+ * chunk is meshed at a time (synchronously), its mesh copies what it keeps,
+ * and new ones per chunk were most of the meshing workers' garbage.
+ */
+const SampleArrays = new Map<number, Float64Array>();
+const VertexArrays = new Map<number, Int32Array>();
+
+function Reused<T>(
+	arrays: Map<number, T>,
+	length: number,
+	make: ( length: number ) => T,
+): T {
+	let array = arrays.get( length );
+
+	if ( !array ) {
+		array = make( length );
+		arrays.set( length, array );
+	}
+	return array;
+}
+
 /** The chunk's samples: nodes -1..N+1 on each axis. */
 class ChunkGrid {
 	public readonly Samples: Float64Array;
@@ -176,7 +198,12 @@ class ChunkGrid {
 		this.Side = side;
 		this.Origin = options.Origin;
 		this.CellSize = h;
-		this.Samples = new Float64Array( side * side * side );
+		// (every sample is written below: the last chunk's are not read)
+		this.Samples = Reused(
+			SampleArrays,
+			side * side * side,
+			( length ) => new Float64Array( length ),
+		);
 		this._blocks = Math.ceil( side / BlockNodes );
 		if ( options.SkipEmpty === false ) {
 			this.Fill( distance, 0, 0, 0, side, side, side );
@@ -375,7 +402,11 @@ class MeshBuilder {
 		private readonly _options: ChunkOptions,
 	) {
 		this._cellSide = _options.Cells + 2;
-		this._vertexOf = new Int32Array( this._cellSide ** 3 ).fill( -1 );
+		this._vertexOf = Reused(
+			VertexArrays,
+			this._cellSide ** 3,
+			( length ) => new Int32Array( length ),
+		).fill( -1 );
 	}
 
 	/**
