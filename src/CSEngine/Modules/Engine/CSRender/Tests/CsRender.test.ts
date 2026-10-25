@@ -202,17 +202,29 @@ describe( "the renderer", () => {
 		const queue = { onSubmittedWorkDone: () => new Promise<void>( ( resolve ) => {
 			done = resolve;
 		} ) };
-		const { made, Make } = FakeThree( { device: { queue } } );
+		const { three, made, Make } = FakeThree( { device: { queue } } );
+		const pipelines = { asyncPipelines: false };
+
+		( three as { _pipelines?: typeof pipelines; } )._pipelines = pipelines;
 		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Gpu: { requestAdapter: async () => ( {} ) }, Make } );
 
 		expect( renderer.Backend ).toBe( "WebGPU" );
+		// its pipelines made in the background: no frame waits for a shader
+		expect( pipelines.asyncPipelines ).toBe( true );
 		expect( made[0] ).toMatchObject( { antialias: false, forceWebGL: false } );
 		renderer.Render( new CsScene() );
 		expect( renderer.GpuBusy( 1 ) ).toBe( true );
 		done();
 		await vi.waitFor( () => expect( renderer.GpuBusy( 1 ) ).toBe( false ) );
 		// a backend without either (before it has a device): never busy
-		const bare = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: FakeThree( {} ).Make } );
+		const webgl = FakeThree( {} );
+		const glPipelines = { asyncPipelines: false };
+
+		( webgl.three as { _pipelines?: typeof glPipelines; } )._pipelines = glPipelines;
+		const bare = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: webgl.Make } );
+
+		// (WebGL: as three.js makes them)
+		expect( glPipelines.asyncPipelines ).toBe( false );
 
 		bare.Render( new CsScene() );
 		expect( bare.GpuBusy( 1 ) ).toBe( false );

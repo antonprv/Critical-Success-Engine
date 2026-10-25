@@ -9,6 +9,13 @@ import ProgrammableStage from './ProgrammableStage.js';
  * @private
  * @augments DataMap
  */
+/**
+ * CSE: where the background pipelines' promises go (nobody waits for them).
+ *
+ * @private
+ */
+const _backgroundPromises = { push() {} };
+
 class Pipelines extends DataMap {
 
 	/**
@@ -21,6 +28,16 @@ class Pipelines extends DataMap {
 	constructor( backend, nodes, info ) {
 
 		super();
+
+		/**
+		 * CSE: whether a pipeline a frame needs is made in the background (the backend's async creation, as
+		 * compileAsync does), the object not drawn till it is ready (isReady), instead of the frame waiting for its
+		 * shaders to compile (half a second and more for a large shader on D3D12, in the GPU process).
+		 *
+		 * @type {boolean}
+		 * @default false
+		 */
+		this.asyncPipelines = false;
 
 		/**
 		 * The renderer's backend.
@@ -340,7 +357,8 @@ class Pipelines extends DataMap {
 	 */
 	updateForRender( renderObject ) {
 
-		this.getForRender( renderObject );
+		// CSE: in the background when asked (the promise is not awaited: isReady tells when it is done)
+		this.getForRender( renderObject, this.asyncPipelines ? _backgroundPromises : null );
 
 	}
 

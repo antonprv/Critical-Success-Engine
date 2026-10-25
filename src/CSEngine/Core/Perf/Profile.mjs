@@ -14,6 +14,8 @@
 //     --cpu: also what a thread's slow calls spent their time on (DevTools' CPU sampler; with --dev for the names):
 //       --cpu-thread Render, --cpu-root Draw (the function whose calls are timed), --cpu-slow 4 (ms), --cpu-us 100
 //       (the sampling interval); each thread's profile saved next to the trace (.cpuprofile: DevTools opens it too)
+//     --gpu: also the longest events of Chromium's GPU process (its "gpu" and "dawn" trace: pipelines made, shaders
+//       compiled, submits) - what a frame waiting on the GPU waited for
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +26,7 @@ import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import { CpuProfiles, SlowCalls } from "./CpuProfile.mjs";
 import { HostProfile } from "./HostProfile.mjs";
+import { ThreadNames } from "./Trace.mjs";
 import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
 
 const Core = join( fileURLToPath( new URL( ".", import.meta.url ) ), ".." );
@@ -185,7 +188,7 @@ async function Main( args ) {
 		const target = targetInfos.find( ( t ) => t.type === "page" && t.url.includes( `:${ port }` ) );
 		const { sessionId } = await probe.send( "Target.attachToTarget", { targetId: target.targetId, flatten: true } );
 		const devtools = DevToolsHost( socket, sessionId );
-		host = new HostProfile( { debugger: devtools.debugger }, devtools.tracing, args.includes( "--alloc" ) );
+		host = new HostProfile( { debugger: devtools.debugger }, devtools.tracing, args.includes( "--alloc" ), args.includes( "--gpu" ) ? GpuCategories : [] );
 		if ( args.includes( "--cpu" ) ) {
 			cpu = new CpuProfiles( devtools.debugger, () => host.Threads(), Number( Option( args, "cpu-us", "100" ) ) );
 		}
@@ -211,6 +214,9 @@ async function Main( args ) {
 		for ( const line of Lines( report, file ) ) {
 			console.log( line );
 		}
+		for ( const line of GpuLines( host.Events ) ) {
+			console.log( line );
+		}
 		const thread = Option( args, "cpu-thread", "Render" );
 		const root = Option( args, "cpu-root", "Draw" );
 		const slowMs = Number( Option( args, "cpu-slow", "4" ) );
@@ -231,6 +237,40 @@ async function Main( args ) {
 		await browser.close();
 		await server.close();
 	}
+}
+
+/** Chromium's trace of the GPU process: the commands it ran, Dawn's pipelines and shader compiles. */
+const GpuCategories = [ "gpu", "gpu.dawn", "dawn", "disabled-by-default-gpu.dawn", "disabled-by-default-dawn", "disabled-by-default-gpu.service" ];
+
+/**
+ * The longest events of the GPU process (outermost ones only, 20 ms or more), longest first - what the page's frames
+ * waited for when the GPU was busy.
+ */
+export function GpuLines( events, top = 20 ) {
+	if ( events.length === 0 ) {
+		return [];
+	}
+	const names = ThreadNames( events );
+	const gpu = new Set( events.filter( ( e ) => e.ph === "M" && e.name === "process_name" && /GPU/i.test( e.args?.name ?? "" ) ).map( ( e ) => e.pid ) );
+	const long = events.filter( ( e ) => gpu.has( e.pid ) && e.ph === "X" && ( e.dur ?? 0 ) >= 20_000 );
+	// a long event inside another long one is part of it
+	const outer = long.filter( ( e ) => !long.some( ( o ) => o !== e && o.tid === e.tid && o.ts <= e.ts && o.ts + o.dur >= e.ts + e.dur && o.dur > e.dur ) );
+	// what took its time: the events within it of 5 ms or more, by name (summed), longest first
+	const parts = events.filter( ( e ) => gpu.has( e.pid ) && e.ph === "X" && ( e.dur ?? 0 ) >= 5_000 );
+	const inner = ( e ) => {
+		const sums = new Map();
+		for ( const i of parts ) {
+			if ( i !== e && i.tid === e.tid && i.ts >= e.ts && i.ts + i.dur <= e.ts + e.dur ) {
+				const name = i.args?.label ? `${ i.name } (${ i.args.label })` : i.name;
+				sums.set( name, ( sums.get( name ) ?? [ 0, 0 ] ).map( ( v, k ) => v + ( k === 0 ? i.dur / 1000 : 1 ) ) );
+			}
+		}
+		return [ ...sums ].sort( ( a, b ) => b[1][0] - a[1][0] ).slice( 0, 8 ).map( ( [ name, [ ms, n ] ] ) => `${ name } ${ ms.toFixed( 0 ) }${ n > 1 ? `x${ n }` : "" }` ).join( ", " );
+	};
+	return [
+		`-- GPU process: ${ outer.length } events of 20 ms or more (longest first; inside: the longest parts, ms)`,
+		...outer.sort( ( a, b ) => b.dur - a.dur ).slice( 0, top ).map( ( e ) => `   ${ ( e.dur / 1000 ).toFixed( 1 ).padStart( 8 ) } ms  ${ e.name }  [${ names.get( `${ e.pid }:${ e.tid }` ) ?? e.tid }]  ${ inner( e ) }` ),
+	];
 }
 
 /** Gets into the game (as Run.mjs: Play when the menu asks, done when no loading screen or menu is up). */

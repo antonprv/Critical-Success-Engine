@@ -3,8 +3,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, Color, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial } from "three/webgpu";
-import { CsRenderer, CsScene, GenerateGlsl, GenerateWgsl, type RendererLike } from "../Source/Index";
+import { BoxGeometry, Color, Group, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial } from "three/webgpu";
+import { CsRenderer, CsScene, type CsShading, GenerateGlsl, GenerateWgsl, type RendererLike } from "../Source/Index";
 
 /** The shaders a material compiles to, in the scene CSRender draws (its sky light and sun). */
 function Glsl( material: MeshBasicNodeMaterial | MeshLambertNodeMaterial ) {
@@ -94,6 +94,19 @@ describe( "a new mesh's shader", () => {
 		done[2]!( false );
 		await scene.Compiled;
 		expect( scene.Ready( 3 ) ).toBe( true );
+		// a shading added (an SDF world's): the materials changed compile
+		// again while drawn with the fallback; a model (a group) is drawn on,
+		// an entity still waiting keeps waiting for its compile alone
+		scene.SpawnModel( 4, { Root: new Group().add( new Mesh( new BoxGeometry(), new MeshLambertNodeMaterial() ) ), Animations: [] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.Spawn( 5, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		scene.AddShading( { Apply: () => undefined, Remove: () => undefined } as unknown as CsShading );
+		expect( [ box.material, scene.Ready( 1 ), scene.Ready( 3 ) ] ).toEqual( [ scene.Fallback, false, false ] );
+		for ( let i = 3; i < 6; i++ ) {
+			await vi.waitFor( () => expect( compiled.length ).toBeGreaterThan( i ) );
+			done[i]!( true );
+		}
+		await scene.Compiled;
+		expect( [ box.material, scene.Ready( 1 ), scene.Ready( 3 ), scene.Ready( 5 ) ] ).toEqual( [ compiled[0]!.material, true, true, true ] );
 	} );
 
 	it( "is compiled by the renderer, for the scene's camera", async () => {

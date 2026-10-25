@@ -59,6 +59,11 @@ export interface RendererLike {
 	): Promise<void>;
 	dispose(): void;
 	readonly shadowMap: { enabled: boolean; };
+	/**
+	 * three.js's pipelines (after init): CSRender's fork makes them in the
+	 * background when asked.
+	 */
+	readonly _pipelines?: { asyncPipelines: boolean; };
 	readonly info: {
 		render: { drawCalls: number; triangles: number; };
 		/** three.js's counts and bytes of what the GPU holds. */
@@ -350,6 +355,13 @@ export class CsRenderer {
 		const three = ( options.Make ?? MakeThree )( parameters, backend );
 
 		await three.init();
+		// WebGPU: a pipeline a frame needs is made in the background, its
+		// object drawn once it is ready - the frame never waits for a shader
+		// (made at its first draw, an SDF world's shadow pipelines stopped the
+		// frames for seconds as the scene started)
+		if ( three._pipelines && backend === "WebGPU" ) {
+			three._pipelines.asyncPipelines = true;
+		}
 		return new CsRenderer(
 			three,
 			backend,

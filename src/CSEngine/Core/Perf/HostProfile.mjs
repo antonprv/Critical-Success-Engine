@@ -101,9 +101,14 @@ const Sampling = { samplingInterval: 512, includeObjectsCollectedByMajorGC: true
  * as flattened sessions) for the heap. `contents` is the page's webContents.
  */
 export class HostProfile {
-	/** `sampling`: also where memory was allocated (DevTools' heap sampler: it slows the page down). */
-	constructor( contents, tracing, sampling = true ) {
+	/**
+	 * `sampling`: also where memory was allocated (DevTools' heap sampler: it slows the page down); `categories`: more
+	 * of Chromium's trace (the last recording's events kept in Events).
+	 */
+	constructor( contents, tracing, sampling = true, categories = [] ) {
 		this._sampling = sampling;
+		this._categories = categories;
+		this.Events = [];
 		this._debugger = contents.debugger;
 		this._tracing = tracing;
 		this._sessions = new Map();
@@ -140,7 +145,7 @@ export class HostProfile {
 	async Start() {
 		await this.Attach();
 		this._recording = true;
-		await this._tracing.startRecording( { included_categories: GcCategories, excluded_categories: [ "*" ] } );
+		await this._tracing.startRecording( { included_categories: [ ...GcCategories, ...this._categories ], excluded_categories: [ "*" ] } );
 		if ( !this._sampling ) {
 			return;
 		}
@@ -163,6 +168,7 @@ export class HostProfile {
 		const path = await this._tracing.stopRecording();
 		const events = ParseTraceEvents( await readFile( path ) );
 		await rm( path, { force: true } );
+		this.Events = this._categories.length > 0 ? events : [];
 		const sync = SyncPoint( events );
 		// no sync call in the trace: its first event is taken for the recording's start
 		const syncTs = sync ?? Math.min( ...events.filter( ( event ) => event.ts > 0 ).map( ( event ) => event.ts ) );

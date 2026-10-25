@@ -316,6 +316,18 @@ export class CsScene {
 		for ( const material of this._shaded.keys() ) {
 			this.Shade( material, shading );
 		}
+		// the entities' materials changed: drawn with the fallback again till
+		// they have compiled (made at their next draw, they stopped the
+		// frames for seconds as an SDF world came)
+		const compile = this._options.Compile;
+
+		for ( const [ id, material ] of compile ? this._materials : [] ) {
+			const mesh = this._entities.get( id );
+
+			if ( mesh instanceof Mesh && mesh.material === material ) {
+				this.CompileFor( id, mesh, material, compile! );
+			}
+		}
 	}
 
 	/** Takes a shading off every material it shades. */
@@ -403,22 +415,34 @@ export class CsScene {
 		this._materials.set( id, material );
 		this.SetPose( id, pose );
 		if ( compile ) {
-			// compiled on a mesh of its own (the entity keeps being drawn),
-			// one at a time: three.js's compileAsync can't run two at once.
-			// A compile that fails gives the material anyway - it compiles
-			// when first drawn, as without this.
-			const Own = (): void => {
-				if ( this._entities.get( id ) === mesh ) {
-					mesh.material = material;
-					this._pending.delete( id );
-				}
-			};
-
-			this._pending.add( id );
-			this._compiling = this._compiling
-				.then( () => compile( new Mesh( geometry, material ) ) )
-				.then( Own, Own );
+			this.CompileFor( id, mesh, material, compile );
 		}
+	}
+
+	/**
+	 * An entity's material compiled on a mesh of its own (the entity keeps
+	 * being drawn, with the fallback), one at a time: three.js's
+	 * compileAsync can't run two at once. A compile that fails gives the
+	 * material anyway - it compiles when first drawn, as without this.
+	 */
+	private CompileFor(
+		id: number,
+		mesh: Mesh,
+		material: NodeMaterial,
+		compile: ( mesh: Mesh ) => Promise<unknown>,
+	): void {
+		const Own = (): void => {
+			if ( this._entities.get( id ) === mesh ) {
+				mesh.material = material;
+				this._pending.delete( id );
+			}
+		};
+
+		mesh.material = this.Fallback;
+		this._pending.add( id );
+		this._compiling = this._compiling
+			.then( () => compile( new Mesh( mesh.geometry, material ) ) )
+			.then( Own, Own );
 	}
 
 	/** The compiles in turn: the last one queued. */
