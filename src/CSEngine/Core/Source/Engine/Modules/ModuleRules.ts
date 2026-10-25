@@ -24,8 +24,11 @@
 /** Where the game runs. */
 export type RulesPlatform = "Web" | "Desktop";
 
-/** Dev: a development build (__DEV__ on); Prod: what players get. */
-export type RulesConfiguration = "Dev" | "Prod";
+/**
+ * Dev: a development build (__DEV__ on); Test: what players get, with the
+ * developer console; Prod: what players get.
+ */
+export type RulesConfiguration = "Dev" | "Test" | "Prod";
 
 /** What is built: the game, or the editor (which also has editor modules). */
 export type RulesTarget = "Game" | "Editor";

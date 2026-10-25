@@ -3,7 +3,7 @@
 
 import type { ChannelHub } from "../Engine/Core/Channels";
 import type { UiStore } from "../Ui/UiStore";
-import { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
+import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { GameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
@@ -24,6 +24,7 @@ export class Orchestrator {
 		devMode: boolean,
 		uiStore: UiStore,
 		channels?: ChannelHub,
+		console = false,
 	) {
 		this._workers = new GameWorkers( canvas, devMode );
 		this._inputBridge = new DomInputBridge( this._workers, canvas );
@@ -33,17 +34,21 @@ export class Orchestrator {
 			uiStore,
 			channels,
 		);
-		// a dev build: the developer console (`~`), the stat overlays, the
-		// profiler
-		this.Console = devMode
-			? new DevConsoleBridge(
-				this._workers,
-				() => this._inputBridge.ReleaseAll(),
+		// dev, Dev and Test builds: the developer console (`~`), the stat
+		// overlays, the profiler - a chunk of its own, not in a Prod build
+		// (__CSE_CONSOLE__ is false there: the branch and its import go)
+		this.Console = __CSE_CONSOLE__ && console
+			? import( "./OrchestratorUtils/DevConsoleBridge" ).then(
+				( { DevConsoleBridge } ) => new DevConsoleBridge(
+					this._workers,
+					() => this._inputBridge.ReleaseAll(),
+				),
 			)
 			: null;
 	}
 
-	public readonly Console: DevConsoleBridge | null;
+	/** The developer console's bridge, once its chunk is in (null: none). */
+	public readonly Console: Promise<DevConsoleBridge> | null;
 
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
 	public Dispose(): void {

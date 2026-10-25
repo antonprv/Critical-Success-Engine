@@ -19,9 +19,10 @@ export interface TemplateRow {
 	Genre: string;
 }
 
-/** How a project runs: the dev server in a browser, or a finished build of a platform and configuration (Binaries/<Web|Desktop>/<Dev|Prod>). */
-export type RunMode = "dev" | "web:dev" | "web:prod" | "desktop:dev" | "desktop:prod";
-export type BuildConfiguration = "Dev" | "Prod";
+/** How a project runs: the dev server in a browser, or a finished build of a platform and configuration (Binaries/<Web|Desktop>/<Dev|Test|Prod>). */
+export type RunMode = "dev" | "web:dev" | "web:test" | "web:prod" | "desktop:dev" | "desktop:test" | "desktop:prod";
+/** Dev: readable; Test: hardened, with the developer console; Prod: hardened, without it. */
+export type BuildConfiguration = "Dev" | "Test" | "Prod";
 /** Web: the static site. Desktop: the same site and an Electron shell. Each goes to Binaries/<platform>/<configuration>. */
 export type BuildPlatform = "Web" | "Desktop";
 
@@ -95,7 +96,10 @@ export class MemoryProjectsApi implements ProjectsApi {
 
 	public async RunModes(file: string): Promise<Record<RunMode, boolean>> {
 		const has = (platform: BuildPlatform, configuration: BuildConfiguration): boolean => this._builds.has(`${file}|${platform}|${configuration}`);
-		return { "dev": true, "web:dev": has("Web", "Dev"), "web:prod": has("Web", "Prod"), "desktop:dev": has("Desktop", "Dev"), "desktop:prod": has("Desktop", "Prod") };
+		return {
+			"dev": true, "web:dev": has("Web", "Dev"), "web:test": has("Web", "Test"), "web:prod": has("Web", "Prod"),
+			"desktop:dev": has("Desktop", "Dev"), "desktop:test": has("Desktop", "Test"), "desktop:prod": has("Desktop", "Prod"),
+		};
 	}
 
 	public async Run(file: string, mode: RunMode): Promise<void> {

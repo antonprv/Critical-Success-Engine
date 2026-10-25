@@ -624,12 +624,12 @@ describe( "vite.config.ts", () => {
 	}
 
 	it(
-		"production: __DEV__ is false, source maps are on, output goes where "
+		"production: __DEV__ and the console off, source maps hidden (moved out), output goes where "
 			+ "Core.esproj and CI expect it",
 		async () => {
 			const config = await ConfigFor( "production" );
-			expect( config.define ).toEqual( { __DEV__: "false" } );
-			expect( config.build.sourcemap ).toBe( true );
+			expect( config.define ).toEqual( { __DEV__: "false", __CSE_CONSOLE__: "false" } );
+			expect( config.build.sourcemap ).toBe( "hidden" );
 			expect( config.build.outDir )
 				.toBe( resolve( process.cwd(), "../Binaries/Core" ) );
 			expect( config.build.emptyOutDir ).toBe( true );
@@ -649,8 +649,12 @@ describe( "vite.config.ts", () => {
 		"development builds keep __DEV__ true and skip source maps",
 		async () => {
 			const config = await ConfigFor( "development" );
-			expect( config.define ).toEqual( { __DEV__: "true" } );
+			expect( config.define ).toEqual( { __DEV__: "true", __CSE_CONSOLE__: "true" } );
 			expect( config.build.sourcemap ).toBe( false );
+			// a Test build: hardened, with the console
+			const test = await ConfigFor( "test" );
+			expect( test.define ).toEqual( { __DEV__: "false", __CSE_CONSOLE__: "true" } );
+			expect( test.build.sourcemap ).toBe( "hidden" );
 		},
 	);
 

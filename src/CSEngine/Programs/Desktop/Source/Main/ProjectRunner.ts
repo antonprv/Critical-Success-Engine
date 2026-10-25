@@ -10,17 +10,20 @@ import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { Task, TaskCompletionSource } from "@cse/task";
 import { PackageApp, type PackageOptions, type PackagePlatform } from "./Packager";
 
-export type BuildConfiguration = "Dev" | "Prod";
+/** Dev: as developed (readable); Test: hardened, with the developer console; Prod: hardened, without it. */
+export type BuildConfiguration = "Dev" | "Test" | "Prod";
 /** Web: the static site. Desktop: the same site plus an Electron shell that opens it in a window (run with `electron .` in the folder). */
 export type BuildPlatform = "Web" | "Desktop";
 /** How the project browser runs a project: the dev server in a browser, or a finished build of a platform and configuration. */
-export type RunMode = "dev" | "web:dev" | "web:prod" | "desktop:dev" | "desktop:prod";
+export type RunMode = "dev" | "web:dev" | "web:test" | "web:prod" | "desktop:dev" | "desktop:test" | "desktop:prod";
 export type RunAvailability = Record<RunMode, boolean>;
 
 const BuildModes: Record<Exclude<RunMode, "dev">, { Platform: BuildPlatform; Configuration: BuildConfiguration; }> = {
 	"web:dev": { Platform: "Web", Configuration: "Dev" },
+	"web:test": { Platform: "Web", Configuration: "Test" },
 	"web:prod": { Platform: "Web", Configuration: "Prod" },
 	"desktop:dev": { Platform: "Desktop", Configuration: "Dev" },
+	"desktop:test": { Platform: "Desktop", Configuration: "Test" },
 	"desktop:prod": { Platform: "Desktop", Configuration: "Prod" },
 };
 
@@ -51,7 +54,7 @@ const MimeTypes: Record<string, string> = {
 	".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
 };
 
-/** A project's finished build: Binaries/<Web|Desktop>/<Dev|Prod> next to the .cseproject, so platforms never overwrite each other. */
+/** A project's finished build: Binaries/<Web|Desktop>/<Dev|Test|Prod> next to the .cseproject, so platforms never overwrite each other. */
 export const BuildDirectory = (file: string, platform: BuildPlatform, configuration: BuildConfiguration): string => join(dirname(file), "Binaries", platform, configuration);
 /** Whether a .cseproject is a program (S6-14: no engine, desktop only), built by @cse/program rather than the Core. */
 export function IsProgram(file: string): boolean {
@@ -65,7 +68,7 @@ export function IsProgram(file: string): boolean {
 /** The program build's Vite config, from @cse/program's folder (three passes: the page, main, preload). */
 const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
 
-/** Where a Desktop build's executable goes: Binaries/<Windows|Linux>/<Dev|Prod>. */
+/** Where a Desktop build's executable goes: Binaries/<Windows|Linux>/<Dev|Test|Prod>. */
 export const ExecutableDirectory = (file: string, configuration: BuildConfiguration, platform: PackagePlatform = "win32"): string => join(dirname(file), "Binaries", platform === "win32" ? "Windows" : "Linux", configuration);
 const HasBuild = (directory: string): boolean => existsSync(join(directory, "index.html"));
 /** pnpm's command on a platform (Windows runs its .cmd). */
@@ -291,7 +294,7 @@ export class ProjectRunner {
 		this._spawn = _options.Spawn ?? spawn;
 	}
 
-	/** Dev is always possible; a build mode only when Binaries/<Web|Desktop>/<Dev|Prod> holds that build (a Desktop one with its Electron shell). */
+	/** Dev is always possible; a build mode only when Binaries/<Web|Desktop>/<Dev|Test|Prod> holds that build (a Desktop one with its Electron shell). */
 	public Availability(file: string): RunAvailability {
 		const program = IsProgram(file);
 		const built = (mode: Exclude<RunMode, "dev">): boolean => {
@@ -300,7 +303,10 @@ export class ProjectRunner {
 			if (program) return Platform === "Desktop" && HasBuild(directory) && existsSync(join(directory, "main.cjs"));
 			return HasBuild(directory) && (Platform === "Web" || existsSync(join(directory, "electron-main.cjs")));
 		};
-		return { "dev": existsSync(file), "web:dev": built("web:dev"), "web:prod": built("web:prod"), "desktop:dev": built("desktop:dev"), "desktop:prod": built("desktop:prod") };
+		return {
+			"dev": existsSync(file), "web:dev": built("web:dev"), "web:test": built("web:test"), "web:prod": built("web:prod"),
+			"desktop:dev": built("desktop:dev"), "desktop:test": built("desktop:test"), "desktop:prod": built("desktop:prod"),
+		};
 	}
 
 	/** dev: the dev server starts (once per project) and the page opens in the browser. Web: the build is hosted and opened in the browser. Desktop: the build opens in its own Electron window. */
@@ -336,7 +342,8 @@ export class ProjectRunner {
 			if (platform !== "Desktop") throw new Error("A program is built for the desktop only (Desktop - Dev or Desktop - Prod)");
 			await this.BuildProgram(file, directory, configuration);
 		} else {
-			const modeArguments = configuration === "Dev" ? ["--mode", "development"] : [];
+			// Vite's modes: development, test (BuildModes.ts: hardened, with the console), production (the default)
+			const modeArguments = configuration === "Dev" ? ["--mode", "development"] : configuration === "Test" ? ["--mode", "test"] : [];
 			await this.Exec(["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform });
 		}
 		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
@@ -344,7 +351,8 @@ export class ProjectRunner {
 		if (platform !== "Desktop") return { Directory: directory };
 		const name = basename(file, ".cseproject");
 		if (!program) {
-			WriteElectronShell(directory, name, configuration === "Dev"
+			// (the console records traces in a Dev and a Test build)
+			WriteElectronShell(directory, name, configuration !== "Prod"
 				? { CoreDirectory: this._options.CoreDirectory, Profiling: join(dirname(file), "Saved", "Profiling") }
 				: null);
 		}

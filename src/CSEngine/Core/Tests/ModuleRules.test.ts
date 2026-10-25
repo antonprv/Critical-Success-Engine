@@ -180,6 +180,7 @@ describe( "rules files on disk", () => {
 		expect( RulesTargetOf( "development", { CSE_PLATFORM: "Desktop" } ) )
 			.toEqual( { Platform: "Desktop", Configuration: "Dev", Target: "Game" } );
 		expect( RulesTargetOf( "production" ).Target ).toBe( "Game" );
+		expect( RulesTargetOf( "test", {} ).Configuration ).toBe( "Test" );
 		expect( RulesFileOf( "Starfall", join( "Source", "StarfallModule.ts" ) ) )
 			.toBe( join( "Source", "Starfall.Build.ts" ) );
 	} );

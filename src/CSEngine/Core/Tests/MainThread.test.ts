@@ -1438,14 +1438,23 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( store.Actions.constructor.name ).toBe( "UiBridge" );
 			expect( orchestrator.Console ).toBeNull();
 			// a dev build: the developer console, linked to every worker; it lets go of held keys
-			const dev = new Orchestrator( Canvas(), true, new UiStore() );
+			const dev = new Orchestrator( Canvas(), true, new UiStore(), undefined, true );
 
-			expect( dev.Console!.Hub.Threads ).toBe( 7 );
+			expect( ( await dev.Console! ).Hub.Threads ).toBe( 7 );
 			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;
 
 			window.dispatchEvent( new KeyboardEvent( "keydown", { code: "Backquote" } ) );
 			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( InputEvtType.ReleaseAll );
 			dev.Dispose();
+			// a Prod build (__CSE_CONSOLE__ off): none, whatever is asked
+			const flags = globalThis as { __CSE_CONSOLE__?: boolean; };
+
+			flags.__CSE_CONSOLE__ = false;
+			const prod = new Orchestrator( Canvas(), false, new UiStore(), undefined, true );
+
+			flags.__CSE_CONSOLE__ = true;
+			expect( prod.Console ).toBeNull();
+			prod.Dispose();
 
 			orchestrator.Dispose();
 			expect( FakeWorker.created.every( ( w ) => w.terminated ) )

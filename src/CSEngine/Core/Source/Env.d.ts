@@ -8,6 +8,10 @@
 // bundle.
 declare const __DEV__: boolean;
 
+// The developer console, the cheats and the profiler's page half: on in `vite
+// dev`, Dev and Test builds, off (and their code removed) in Prod ones.
+declare const __CSE_CONSOLE__: boolean;
+
 
 // The optional engine modules' parts, one per thread (BuildTools/
 // ProjectPlugin.ts, EngineParts): the part in a build with the module, null

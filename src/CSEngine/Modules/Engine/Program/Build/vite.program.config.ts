@@ -10,10 +10,11 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CSTablesPlugin } from "@cse/cstables/build";
 import { QuasarDefines } from "@cse/ui/build";
+import { IsHardened, ObfuscatePlugin, OutputNames, SourceMapOf, SymbolsPlugin, type BuildConfiguration } from "../../../../Core/BuildTools/BuildModes.ts";
 
 /**
  * The build of a program made from the Program template (S6-14), in three passes like the desktop app's, into
- * CSE_OUT_DIR (the project's Binaries/Desktop/<Dev|Prod>):
+ * CSE_OUT_DIR (the project's Binaries/Desktop/<Dev|Test|Prod>):
  *
  *   vite build --config Build/vite.program.config.ts                 the page (App/), with the project's documents
  *   vite build --config Build/vite.program.config.ts --mode main     the Electron main process (main.cjs)
@@ -55,8 +56,10 @@ export default defineConfig(({ mode }) => {
 	const out = Required("CSE_OUT_DIR");
 	const projectDirectory = dirname(projectFile);
 	const project = ReadProject(projectFile);
-	const development = process.env["CSE_CONFIGURATION"] === "Dev";
-	const node = { target: "node22", minify: false, sourcemap: development, outDir: out, emptyOutDir: false };
+	// Dev: readable, with maps; Test and Prod: the page obfuscated, its maps beside the build (Core's BuildModes.ts)
+	const configuration: BuildConfiguration = process.env["CSE_CONFIGURATION"] === "Dev" ? "Dev" : process.env["CSE_CONFIGURATION"] === "Test" ? "Test" : "Prod";
+	const development = configuration === "Dev";
+	const node = { target: "node22", minify: !development, sourcemap: development, outDir: out, emptyOutDir: false };
 	const external = ["electron", ...builtinModules, ...builtinModules.map((name) => `node:${name}`)];
 	const defines = { __CSE_PROGRAM_NAME__: JSON.stringify(project.Name), "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production") };
 	if (mode === "main" || mode === "preload") {
@@ -72,7 +75,7 @@ export default defineConfig(({ mode }) => {
 		root: resolve(PackageDirectory, "App"),
 		// Relative paths: the program opens its page from disk (file://).
 		base: "./",
-		plugins: [...tables, vue(), tailwindcss(), PackageJson(out, project)],
+		plugins: [...tables, vue(), tailwindcss(), PackageJson(out, project), ObfuscatePlugin(configuration), SymbolsPlugin(configuration)],
 		define: { ...QuasarDefines, __CSE_PROGRAM__: JSON.stringify({ Name: project.Name, Manifest: project.Manifest, ...(project.Theme ? { Theme: project.Theme } : {}) }), __DEV__: JSON.stringify(development) },
 		resolve: {
 			alias: [
@@ -89,6 +92,9 @@ export default defineConfig(({ mode }) => {
 			dedupe: ["vue", "quasar"],
 		},
 		server: { fs: { allow: [Workspace, projectDirectory] } },
-		build: { outDir: out, emptyOutDir: true, sourcemap: development, minify: !development, chunkSizeWarningLimit: 8192, target: "chrome130" },
+		build: {
+			outDir: out, emptyOutDir: true, sourcemap: development || SourceMapOf(configuration), minify: IsHardened(configuration), chunkSizeWarningLimit: 8192, target: "chrome130",
+			rolldownOptions: { output: OutputNames(configuration) },
+		},
 	};
 });

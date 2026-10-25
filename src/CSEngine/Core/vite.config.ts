@@ -7,6 +7,10 @@ import { build, defineConfig } from "vite";
 import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
 import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
 import {
+	BuildDefines, ConfigurationOf, ObfuscatePlugin, OutputNames, SourceMapOf,
+	SymbolsPlugin,
+} from "./BuildTools/BuildModes.ts";
+import {
 	PhysicsWasmPlugin,
 	ResolvePhysicsWasmDirectory,
 	ResolvePhysicsWasmNoSimdDirectory,
@@ -159,7 +163,9 @@ function ScriptsProject(): { Directory: string; CSharp: string | null; } {
 }
 
 export default defineConfig( ( { mode } ) => {
-	const isProduction = mode === "production";
+	// development: a Dev build; test: a Test build (hardened, with the
+	// console); anything else: Prod (BuildModes.ts)
+	const configuration = ConfigurationOf( mode );
 
 	// Set by the desktop app's Build (a project's own Binaries/Dev or
 	// Binaries/Prod): the output goes there, and with relative URLs, so the
@@ -172,10 +178,9 @@ export default defineConfig( ( { mode } ) => {
 		base: OutputDirectory ? "./" : "/",
 
 		// `if (__DEV__) { ... }` blocks (and what they import) are removed from
-		// production bundles.
-		define: {
-			__DEV__: JSON.stringify( !isProduction ),
-		},
+		// Test and Prod bundles; `if (__CSE_CONSOLE__)` ones (the console, the
+		// cheats, the profiler's page half) from Prod ones.
+		define: BuildDefines( configuration ),
 
 		plugins: [
 			vue( { template: { transformAssetUrls } } ),
@@ -193,13 +198,16 @@ export default defineConfig( ( { mode } ) => {
 				Desktop: process.env["CSE_PLATFORM"] === "Desktop",
 				Enabled: ProjectHasModule( ProjectOptions, "Physics", mode ),
 				Aliases: ResolveAliases,
-				Development: !isProduction,
+				Development: configuration === "Dev",
 				Bundle: build,
 			} ),
 			LogServerPlugin(),
 			// the developer console's traces: into the project's
 			// Saved/Profiling
 			TraceSavePlugin( Scripts.Directory ),
+			// Test, Prod: the code obfuscated, its maps out of the build
+			ObfuscatePlugin( configuration ),
+			SymbolsPlugin( configuration ),
 			// The project being built: CSE_PROJECT (a .cseproject, a folder or
 			// a registered name), else the samples.
 			ProjectPlugin( { ...ProjectOptions, Thread: "Main" } ),
@@ -241,8 +249,12 @@ export default defineConfig( ( { mode } ) => {
 			format: "es",
 			// The game logic worker loads the project's modules.
 			plugins: () => (
-				[ProjectPlugin( { ...ProjectOptions, Thread: "GameLogic" } )]
+				[
+					ProjectPlugin( { ...ProjectOptions, Thread: "GameLogic" } ),
+					ObfuscatePlugin( configuration ),
+				]
 			),
+			rolldownOptions: { output: OutputNames( configuration ) },
 		},
 
 		build: {
@@ -252,7 +264,9 @@ export default defineConfig( ( { mode } ) => {
 				: resolve( RootDirectory, "../Binaries/Core" ),
 			emptyOutDir: true,
 			target: "es2022",
-			sourcemap: isProduction,
+			// Dev: none, as it was; Test, Prod: hidden ones, moved beside the
+			// build (SymbolsPlugin)
+			sourcemap: SourceMapOf( configuration ),
 			reportCompressedSize: false,
 			rolldownOptions: {
 				// The game's page (the UI toolkit and its gallery are the UI
@@ -264,6 +278,8 @@ export default defineConfig( ( { mode } ) => {
 				// The "plugin took 99% of the build" hint is noise for a build
 				// dominated by one big dependency.
 				checks: { pluginTimings: false },
+				// Test, Prod: files named by their hash alone
+				output: OutputNames( configuration ),
 			},
 		},
 

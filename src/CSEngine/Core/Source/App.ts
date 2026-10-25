@@ -86,6 +86,7 @@ async function Boot(): Promise<void> {
 		__DEV__,
 		store,
 		modules.GetModuleChecked<EngineModule>( "Engine" ).Channels,
+		__CSE_CONSOLE__,
 	);
 
 	// From here on the loading screen is driven by UiWorker (scene loading

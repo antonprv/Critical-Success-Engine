@@ -14,3 +14,4 @@ if ( typeof ( globalThis as { self?: unknown; } ).self === "undefined" ) {
 // Normally replaced at build time by Vite's `define` (vite.config.ts); a real
 // global here so tests can flip it (vi.stubGlobal).
 ( globalThis as { __DEV__?: boolean; } ).__DEV__ = true;
+( globalThis as { __CSE_CONSOLE__?: boolean; } ).__CSE_CONSOLE__ = true;

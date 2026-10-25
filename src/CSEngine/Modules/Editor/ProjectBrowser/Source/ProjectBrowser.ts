@@ -16,15 +16,19 @@ const ProgramGenre = "Application";
 const RunChoices: readonly { Mode: RunMode; Label: string; }[] = [
 	{ Mode: "dev", Label: "dev" },
 	{ Mode: "web:dev", Label: "Web - Dev" },
+	{ Mode: "web:test", Label: "Web - Test" },
 	{ Mode: "web:prod", Label: "Web - Prod" },
 	{ Mode: "desktop:dev", Label: "Desktop - Dev" },
+	{ Mode: "desktop:test", Label: "Desktop - Test" },
 	{ Mode: "desktop:prod", Label: "Desktop - Prod" },
 ];
 /** The build combo's choices: where the build goes is Binaries/<Platform>/<Configuration> next to the project. */
 const BuildChoices: readonly { Platform: BuildPlatform; Configuration: BuildConfiguration; Label: string; }[] = [
 	{ Platform: "Web", Configuration: "Dev", Label: "Web - Dev" },
+	{ Platform: "Web", Configuration: "Test", Label: "Web - Test" },
 	{ Platform: "Web", Configuration: "Prod", Label: "Web - Prod" },
 	{ Platform: "Desktop", Configuration: "Dev", Label: "Desktop - Dev" },
+	{ Platform: "Desktop", Configuration: "Test", Label: "Desktop - Test" },
 	{ Platform: "Desktop", Configuration: "Prod", Label: "Desktop - Prod" },
 ];
 

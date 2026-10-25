@@ -388,7 +388,7 @@ describe( "the host's profile of a desktop page", () => {
 					},
 				),
 			);
-			expect( ( await host.Stop( 0, 9_000 ) ).Gc[0].Start ).toBe( 9_000 );
+			expect( ( await host.Stop( 0, 9_000 ) ).Gc[0]!.Start ).toBe( 9_000 );
 			expect( await host.CollectGarbage() ).toBe( true );
 			expect(
 				commands.filter(

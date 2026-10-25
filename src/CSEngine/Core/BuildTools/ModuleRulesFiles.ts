@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { ConfigurationOf } from "./BuildModes.ts";
 import {
 	ApplyRules,
 	ExpandEngine,
@@ -29,7 +30,8 @@ export interface ModuleRulesOf extends ResolvedRules {
 
 /**
  * The build the rules are read for: CSE_PLATFORM ("Desktop" from the tools'
- * Desktop builds; the web otherwise), Dev in development mode.
+ * Desktop builds; the web otherwise), the configuration of the mode (Dev,
+ * Test, Prod: BuildModes.ts).
  */
 export function RulesTargetOf(
 	mode: string,
@@ -38,9 +40,7 @@ export function RulesTargetOf(
 	const platform: RulesPlatform = env["CSE_PLATFORM"] === "Desktop"
 		? "Desktop"
 		: "Web";
-	const configuration: RulesConfiguration = mode === "development"
-		? "Dev"
-		: "Prod";
+	const configuration: RulesConfiguration = ConfigurationOf( mode );
 
 	return { Platform: platform, Configuration: configuration, Target: "Game" };
 }
