@@ -78,3 +78,6 @@ stats.json
 
 # === File tree checks ===
 file-tree.txt
+
+# === Profiler traces and other per-machine output of a project (Unreal's Saved) ===
+**/Saved/

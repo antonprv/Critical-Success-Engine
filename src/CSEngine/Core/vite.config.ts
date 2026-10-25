@@ -5,6 +5,7 @@ import vue from "@vitejs/plugin-vue";
 import { build, defineConfig } from "vite";
 
 import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
+import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
 import {
 	PhysicsWasmPlugin,
 	ResolvePhysicsWasmDirectory,
@@ -196,6 +197,9 @@ export default defineConfig( ( { mode } ) => {
 				Bundle: build,
 			} ),
 			LogServerPlugin(),
+			// the developer console's traces: into the project's
+			// Saved/Profiling
+			TraceSavePlugin( Scripts.Directory ),
 			// The project being built: CSE_PROJECT (a .cseproject, a folder or
 			// a registered name), else the samples.
 			ProjectPlugin( { ...ProjectOptions, Thread: "Main" } ),

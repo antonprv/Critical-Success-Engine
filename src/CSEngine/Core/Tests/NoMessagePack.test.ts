@@ -47,6 +47,8 @@ const Allowed = new Set( [
 	"Modules/Common/DataStream/DotNet/MessageMapper.cs",
 	// stored data: a release build keeps it binary
 	"Core/Source/Engine/Storage/SettingsStorage.ts",
+	// the profiler's files: a release build writes them binary
+	"Core/Source/Engine/Diagnostics/CseTrace.ts",
 ] );
 
 // an import of the codec from @cse/datastream

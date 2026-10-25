@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Logger } from "../Logging/Logger";
+import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { AudioBank } from "./Audio/AudioBank";
 import {
 	AudioMsg,
@@ -26,6 +27,8 @@ const mainThread = WorkerScope();
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
 Logger.SetupAutoFlush();
+// the console's link (memory, the profiler)
+AttachDiagnostics( "Audio" );
 
 self.onmessage = ( event: MessageEvent<MainToAudioMessage> ) => {
 	const message = event.data;

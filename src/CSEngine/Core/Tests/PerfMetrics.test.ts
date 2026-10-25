@@ -94,11 +94,11 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 			expect( combined )
 				.toEqual( { fps: 110, draws: 3, fpsMin: 100, fpsMax: 120 } );
 			// a group of metrics: each one's median
-			expect( Combine( [
+			expect( ( Combine( [
 				{ fps: 1, physicsPhases: { solve: 1, after: 5 } },
 				{ fps: 1, physicsPhases: { solve: 3, after: 4 } },
 				{ fps: 1, physicsPhases: { solve: 2, after: 6 } },
-			] ).physicsPhases ).toEqual( { solve: 2, after: 5 } );
+			] ) as { physicsPhases?: unknown; } ).physicsPhases ).toEqual( { solve: 2, after: 5 } );
 			// the stutter numbers take the worst window, not the median one
 			expect( Combine( [
 				{ fps: 1, maxFrame: 3, hitches: 1, low1: 300, low01: 200 },

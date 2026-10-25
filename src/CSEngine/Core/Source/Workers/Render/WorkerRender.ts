@@ -22,6 +22,10 @@ export interface WorkerScene {
 	PoseCamera( pose: CameraPose ): void;
 	/** Draws as fast as the machine can (?uncapped). */
 	Uncap(): void;
+	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
+	SetFrameLimit( vsync: boolean, maxFps: number ): void;
+	/** What the GPU holds: counts and bytes (the profiler's gauges). */
+	readonly Resources: Record<string, number>;
 	/** Something new to draw. */
 	Wake(): void;
 	RunRenderLoop( beforeRender: () => boolean | void ): void;

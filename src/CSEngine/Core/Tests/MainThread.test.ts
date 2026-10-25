@@ -1436,6 +1436,16 @@ describe( "GameWorkers and Orchestrator", () => {
 			const orchestrator = new Orchestrator( Canvas(), false, store );
 			expect( FakeWorker.created ).toHaveLength( 6 );
 			expect( store.Actions.constructor.name ).toBe( "UiBridge" );
+			expect( orchestrator.Console ).toBeNull();
+			// a dev build: the developer console, linked to every worker; it lets go of held keys
+			const dev = new Orchestrator( Canvas(), true, new UiStore() );
+
+			expect( dev.Console!.Hub.Threads ).toBe( 7 );
+			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;
+
+			window.dispatchEvent( new KeyboardEvent( "keydown", { code: "Backquote" } ) );
+			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( InputEvtType.ReleaseAll );
+			dev.Dispose();
 
 			orchestrator.Dispose();
 			expect( FakeWorker.created.every( ( w ) => w.terminated ) )

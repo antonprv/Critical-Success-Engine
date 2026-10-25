@@ -3,6 +3,7 @@
 
 import type { ChannelHub } from "../Engine/Core/Channels";
 import type { UiStore } from "../Ui/UiStore";
+import { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { GameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
@@ -32,7 +33,17 @@ export class Orchestrator {
 			uiStore,
 			channels,
 		);
+		// a dev build: the developer console (`~`), the stat overlays, the
+		// profiler
+		this.Console = devMode
+			? new DevConsoleBridge(
+				this._workers,
+				() => this._inputBridge.ReleaseAll(),
+			)
+			: null;
 	}
+
+	public readonly Console: DevConsoleBridge | null;
 
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
 	public Dispose(): void {

@@ -10,6 +10,7 @@ import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
+import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
 	CameraPose,
 	GameLogicToRenderMessage,
@@ -19,6 +20,10 @@ import type { MainToRenderMessage } from "./Protocol/RenderProtocol";
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
 Logger.SetupAutoFlush();
+
+/** The console's link (stat overlays, the profiler); its frame limits. */
+const diagnostics = AttachDiagnostics( "Render" );
+const frameLimit = { VSync: true, MaxFps: 0 };
 
 /**
  * The render worker owns the display clock: once per displayed frame it
@@ -127,6 +132,21 @@ async function Init( message: InitMessage ): Promise<void> {
 
 	scene.RunRenderLoop( () => BeforeRender( scene, Post ) );
 	ExposePerf( "Render", scene.Perf, () => scene.GpuInfo );
+	frameLimit.VSync = !message.uncapped;
+	diagnostics.Options.Perf = scene.Perf;
+	diagnostics.Options.Gauges = () => scene.Resources;
+	diagnostics.Options.Set = ( name, value ) => {
+		if ( name === "r.VSync" ) {
+			frameLimit.VSync = value !== "0";
+		}
+		else if ( name === "t.MaxFPS" ) {
+			frameLimit.MaxFps = Number( value ) || 0;
+		}
+		else {
+			return;
+		}
+		scene.SetFrameLimit( frameLimit.VSync, frameLimit.MaxFps );
+	};
 	Post( { type: RenderMsg.Ready } );
 }
 

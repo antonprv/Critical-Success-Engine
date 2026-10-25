@@ -3,6 +3,7 @@
 
 import { BatchBuffers } from "@cse/datastream";
 import { Logger } from "../Logging/Logger";
+import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { UiController } from "./Ui/UiController";
 import type {
 	ChannelMessage,
@@ -16,6 +17,8 @@ import { WorkerScope } from "./Common/WorkerScope";
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
 Logger.SetupAutoFlush();
+// the console's link (memory, the profiler)
+AttachDiagnostics( "Ui" );
 
 const mainThread = WorkerScope();
 

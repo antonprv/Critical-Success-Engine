@@ -42,7 +42,7 @@ type Batch = unknown[][];
 
 interface Answer {
 	Transforms?: number[];
-	Stream?: Uint8Array[];
+	Stream?: StreamBatch[];
 	Toasts?: string[];
 	Hud?: [string, string][];
 	Logs?: [LogLevel, string][];

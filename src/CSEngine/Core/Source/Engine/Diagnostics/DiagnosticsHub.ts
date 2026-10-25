@@ -1,0 +1,176 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import {
+	DiagnosticsInit, type FromAgent, type ToAgent,
+} from "./DiagnosticsAgent";
+import type { PerfSummary } from "./PerfProbe";
+import type { ThreadTrace } from "./Trace";
+
+/** What a thread's stat summary says (the newest of each thread). */
+export interface ThreadStats {
+	Summary: Record<string, PerfSummary>;
+	Gauges: Record<string, number>;
+	/** When it came (performance.now() of the page). */
+	At: number;
+}
+
+/** Something a worker's diagnostics port can be sent to. */
+export interface PortTarget {
+	postMessage( message: unknown, transfer: Transferable[] ): void;
+}
+
+/**
+ * The page's end of the diagnostics links, one port per thread (the workers,
+ * the page's own agent): it turns the stat overlays on and off and keeps the
+ * newest summary of each thread, starts and stops the profiler's recording on
+ * every thread at once and gathers what they recorded, asks for memory.
+ */
+export class DiagnosticsHub {
+	private readonly _ports: MessagePort[] = [];
+
+	private readonly _stats = new Map<string, ThreadStats>();
+
+	private _traces: ThreadTrace[] | null = null;
+
+	private _memory: { Thread: string; Gauges: Record<string, number>; }[]
+		| null = null;
+
+	private _statsOn = false;
+
+	public constructor(
+		private readonly _now: () => number = () => performance.now(),
+	) {
+	}
+
+	/** The newest summary of each thread (stat overlays on). */
+	public get Stats(): ReadonlyMap<string, ThreadStats> {
+		return this._stats;
+	}
+
+	public get Threads(): number {
+		return this._ports.length;
+	}
+
+	/** Links a worker (or the page's own agent through a target of its own). */
+	public Attach( target: PortTarget ): void {
+		const channel = new MessageChannel();
+
+		target.postMessage(
+			{ type: DiagnosticsInit, port: channel.port2 },
+			[channel.port2],
+		);
+		this.Listen( channel.port1 );
+	}
+
+	/** Links an agent of this thread (the page's own). */
+	public AttachAgent( agent: { Connect( port: MessagePort ): void; } ): void {
+		const channel = new MessageChannel();
+
+		agent.Connect( channel.port2 );
+		this.Listen( channel.port1 );
+	}
+
+	private Listen( port: MessagePort ): void {
+		port.onmessage = ( event: MessageEvent<FromAgent> ) => (
+			this.Receive( event.data )
+		);
+		this._ports.push( port );
+		if ( this._statsOn ) {
+			port.postMessage( { Op: "stats", On: true } );
+		}
+	}
+
+	public SetStats( on: boolean ): void {
+		this._statsOn = on;
+		if ( !on ) {
+			this._stats.clear();
+		}
+		this.Send( { Op: "stats", On: on } );
+	}
+
+	/** A console variable to every thread (each acts on its own). */
+	public Set( name: string, value: string ): void {
+		this.Send( { Op: "set", Name: name, Value: value } );
+	}
+
+	public StartTrace( gaugesEveryMs = 100 ): void {
+		this._traces = [];
+		this.Send( { Op: "trace-start", GaugesEveryMs: gaugesEveryMs } );
+	}
+
+	/**
+	 * Stops the recording; what every thread recorded (those that answer in
+	 * time).
+	 */
+	public async StopTrace( timeoutMs = 5000 ): Promise<ThreadTrace[]> {
+		this._traces = [];
+		this.Send( { Op: "trace-stop" } );
+		const traces = await this.Gather( () => this._traces!, timeoutMs );
+
+		this._traces = null;
+		return traces;
+	}
+
+	/** Every thread's gauges now (memreport). */
+	public async Memory(
+		timeoutMs = 2000,
+	): Promise<{ Thread: string; Gauges: Record<string, number>; }[]> {
+		this._memory = [];
+		this.Send( { Op: "memory" } );
+		const memory = await this.Gather( () => this._memory!, timeoutMs );
+
+		this._memory = null;
+		return memory;
+	}
+
+	private Receive( message: FromAgent ): void {
+		switch ( message.Op ) {
+			case "stats":
+				if ( this._statsOn ) {
+					// a channel with nothing new keeps its last numbers
+					this._stats.set( message.Thread, {
+						Summary: {
+							...this._stats.get( message.Thread )?.Summary,
+							...message.Summary,
+						},
+						Gauges: message.Gauges,
+						At: this._now(),
+					} );
+				}
+				break;
+			case "trace":
+				this._traces?.push( message.Trace );
+				break;
+			case "memory":
+				this._memory?.push( {
+					Thread: message.Thread, Gauges: message.Gauges,
+				} );
+				break;
+		}
+	}
+
+	/** Waits until every thread answered, or the time is up. */
+	private Gather<T>( list: () => T[], timeoutMs: number ): Promise<T[]> {
+		const until = this._now() + timeoutMs;
+
+		return new Promise( ( resolve ) => {
+			const check = () => {
+				if ( list().length >= this._ports.length
+					|| this._now() >= until ) {
+					resolve( [...list()] );
+					return;
+				}
+				setTimeout( check, 10 );
+			};
+
+			check();
+		} );
+	}
+
+	private Send( message: ToAgent ): void {
+		for ( const port of this._ports ) {
+			port.postMessage( message );
+		}
+	}
+}

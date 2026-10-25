@@ -193,6 +193,14 @@ export class DomInputBridge {
 		return document.pointerLockElement === this._canvas;
 	}
 
+	/**
+	 * Lets go of every key and button (the developer console took the
+	 * keyboard).
+	 */
+	public ReleaseAll(): void {
+		this.SendInput( { kind: InputEvtType.ReleaseAll } );
+	}
+
 	private SendInput( event: InputEvent ): void {
 		const message: MainToGameLogicMessage = {
 			type: GameLogicMsg.Input,

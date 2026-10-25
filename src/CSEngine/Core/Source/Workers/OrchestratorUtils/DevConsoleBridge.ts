@@ -1,0 +1,214 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { SetPageConsole } from "../../Engine/Core/PageUi";
+import {
+	DevConsole,
+	ConsoleMode,
+	type TraceCapture,
+} from "../../Engine/Diagnostics/Console/DevConsole";
+import {
+	EncodeTrace,
+	TraceExtension,
+	TraceFormat,
+	type HostTrace,
+} from "../../Engine/Diagnostics/CseTrace";
+import { DiagnosticsAgent } from "../../Engine/Diagnostics/DiagnosticsAgent";
+import {
+	DiagnosticsHub,
+	type PortTarget,
+} from "../../Engine/Diagnostics/DiagnosticsHub";
+
+/** What the desktop shell's preload offers the console (ElectronShell). */
+export interface DesktopProfiler {
+	/**
+	 * Saves a trace into the project's Saved/Profiling; resolves to its path.
+	 */
+	SaveTrace?( name: string, bytes: Uint8Array ): Promise<string>;
+	/**
+	 * Starts and stops what only DevTools sees: collections, what they took.
+	 */
+	StartHostTrace?(): Promise<void>;
+	StopHostTrace?(): Promise<HostTrace>;
+	CollectGarbage?(): Promise<boolean>;
+}
+
+/** The workers the console links (the GameWorkers). */
+export interface ConsoleWorkers {
+	readonly RenderWorker: PortTarget;
+	readonly GameLogicWorker: PortTarget;
+	readonly UiWorker: PortTarget;
+	readonly PhysicsWorker: PortTarget | null;
+	readonly PhysicsRemote: boolean;
+	readonly AudioWorker: PortTarget | null;
+	readonly SdfWorker: PortTarget | null;
+}
+
+/** What the page offers the bridge (the window, in tests a stand-in). */
+export interface ConsolePage {
+	addEventListener(
+		type: "keydown",
+		listener: ( event: KeyboardEvent ) => void,
+		capture: boolean
+	): void;
+	readonly cseDesktop: { Profiler?: DesktopProfiler; } | undefined;
+	fetch( url: string, init: RequestInit ): Promise<
+		Pick<Response, "ok" | "text">
+	>;
+	/** Hands the file to the player (no desktop shell, no dev server). */
+	Download( name: string, bytes: Uint8Array ): void;
+	readonly Storage: Pick<Storage, "getItem" | "setItem"> | null;
+	readonly Title: string;
+}
+
+const HistoryKey = "cse.console.history";
+
+/** The browser's page as a ConsolePage. */
+export function BrowserConsolePage(): ConsolePage {
+	let storage: Storage | null = null;
+
+	try {
+		storage = window.localStorage;
+	}
+	catch {
+		storage = null;
+	}
+	return {
+		addEventListener: ( type, listener, capture ) => (
+			window.addEventListener( type, listener, capture )
+		),
+		cseDesktop: ( window as Window
+			& { cseDesktop?: { Profiler?: DesktopProfiler; }; } ).cseDesktop,
+		fetch: ( url, init ) => window.fetch( url, init ),
+		Download: ( name, bytes ) => {
+			const link = document.createElement( "a" );
+
+			link.href = URL.createObjectURL( new Blob( [bytes as BlobPart] ) );
+			link.download = name;
+			link.click();
+			URL.revokeObjectURL( link.href );
+		},
+		Storage: storage,
+		Title: document.title,
+	};
+}
+
+/**
+ * The developer console on the page of a dev build: links every worker's
+ * diagnostics (and the page's own), opens and closes on the console key (`~`,
+ * before the game sees it), keeps the history, and saves what the profiler
+ * recorded - through the desktop shell, else the dev server (both into the
+ * project's Saved/Profiling), else as a download.
+ */
+export class DevConsoleBridge {
+	public readonly Hub = new DiagnosticsHub();
+
+	public readonly Console: DevConsole;
+
+	private readonly _desktop: DesktopProfiler | undefined;
+
+	public constructor(
+		workers: ConsoleWorkers,
+		releaseKeys: () => void,
+		private readonly _page: ConsolePage = BrowserConsolePage(),
+		private readonly _binary = false,
+	) {
+		this._desktop = _page.cseDesktop?.Profiler;
+		for ( const worker of [
+			workers.RenderWorker, workers.GameLogicWorker, workers.UiWorker,
+			// the desktop's native physics runs in another process: no port
+			// there
+			workers.PhysicsRemote ? null : workers.PhysicsWorker,
+			workers.AudioWorker, workers.SdfWorker,
+		] ) {
+			if ( worker ) {
+				this.Hub.Attach( worker );
+			}
+		}
+		this.Hub.AttachAgent( new DiagnosticsAgent( "Main" ) );
+		const storage = _page.Storage;
+
+		this.Console = new DevConsole( {
+			Hub: this.Hub,
+			SaveTrace: ( capture, name ) => this.Save( capture, name ),
+			OnTraceStart: () => void this._desktop?.StartHostTrace?.(),
+			...this._desktop?.CollectGarbage
+				? { CollectGarbage: () => this._desktop!.CollectGarbage!() }
+				: {},
+			LoadHistory: () => JSON.parse(
+				storage?.getItem( HistoryKey ) ?? "[]",
+			) as string[],
+			SaveHistory: ( lines ) => storage?.setItem(
+				HistoryKey,
+				JSON.stringify( lines ),
+			),
+		} );
+		let mode = this.Console.Mode;
+
+		this.Console.OnChange( () => {
+			// keys held when the console opens would stay pressed in the game
+			if ( mode === ConsoleMode.Closed
+				&& this.Console.Mode !== ConsoleMode.Closed ) {
+				releaseKeys();
+			}
+			mode = this.Console.Mode;
+		} );
+		_page.addEventListener(
+			"keydown",
+			( event ) => this.OnKey( event ),
+			true,
+		);
+		SetPageConsole( this.Console );
+	}
+
+	/**
+	 * The console key, Unreal's (Tilde: the key left of 1), without modifiers.
+	 */
+	private OnKey( event: KeyboardEvent ): void {
+		if ( event.code !== "Backquote" || event.repeat
+			|| event.ctrlKey || event.altKey || event.metaKey
+			|| event.shiftKey ) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		this.Console.Toggle();
+	}
+
+	private async Save( capture: TraceCapture, name: string ): Promise<string> {
+		const host = await this._desktop?.StopHostTrace?.() ?? null;
+		const bytes = EncodeTrace( {
+			Format: TraceFormat,
+			Kind: "csetrace",
+			Title: this._page.Title,
+			Started: capture.Started,
+			Ended: capture.Ended,
+			Threads: capture.Threads,
+			Bookmarks: capture.Bookmarks,
+			Host: host,
+		}, this._binary );
+		const file = `${ name }${ TraceExtension }`;
+
+		if ( this._desktop?.SaveTrace ) {
+			return this._desktop.SaveTrace( file, bytes );
+		}
+		try {
+			const response = await this._page.fetch(
+				`/__cse/trace?name=${ encodeURIComponent( file ) }`,
+				{
+					method: "POST",
+					body: bytes as BodyInit,
+				},
+			);
+
+			if ( response.ok ) {
+				return await response.text();
+			}
+		}
+		catch {
+			// no dev server: the download below
+		}
+		this._page.Download( file, bytes );
+		return `Downloads/${ file }`;
+	}
+}

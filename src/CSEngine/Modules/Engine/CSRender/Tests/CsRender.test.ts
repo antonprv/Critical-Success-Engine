@@ -162,6 +162,12 @@ describe( "the renderer", () => {
 		expect( renderer.GpuBusy( 2 ) ).toBe( false );
 		expect( gl.deleteSync ).toHaveBeenCalledTimes( 1 );
 		expect( renderer.Info ).toEqual( { Draws: 3, Triangles: 36 } );
+		// what the GPU holds: three.js's counts and bytes (none told: zeros)
+		expect( renderer.Resources["Gpu.textures"] ).toBe( 0 );
+		( three as { info: { memory?: Record<string, number>; }; } ).info.memory = { textures: 5, programs: 2, total: 1024 };
+		expect( renderer.Resources ).toEqual( {
+			"Gpu.geometries": 0, "Gpu.textures": 5, "Gpu.programs": 2, "Gpu.renderTargets": 0, "Gpu.uniformBuffers": 0, "Memory.Gpu": 1024,
+		} );
 		renderer.Dispose();
 		expect( gl.deleteSync ).toHaveBeenCalledTimes( 2 );
 		expect( three.dispose ).toHaveBeenCalled();

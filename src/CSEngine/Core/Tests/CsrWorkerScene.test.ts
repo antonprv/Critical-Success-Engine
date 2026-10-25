@@ -126,6 +126,71 @@ describe( "the render worker's scene on CSRender", () => {
 		scene.Wake();
 		scene.Wake();
 	} );
+
+	it( "switches between the display's rate and uncapped at once, and holds t.MaxFPS", async () => {
+		const { three, Make } = Three();
+		const frames: ( () => void )[] = [];
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( made as unknown as { _renderer: { GpuBusy: () => boolean; ShowEveryMs: number; }; } )._renderer;
+
+		vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
+		const scene = new CsrWorkerScene( renderer as never, Init().canvas, ( run ) => frames.push( run ) );
+
+		// before the loop runs: only remembered
+		scene.SetFrameLimit( false, 0 );
+		scene.SetFrameLimit( true, 0 );
+		expect( frames ).toHaveLength( 0 );
+		expect( scene.Resources ).toEqual( {
+			"Gpu.geometries": 0, "Gpu.textures": 0, "Gpu.programs": 0, "Gpu.renderTargets": 0, "Gpu.uniformBuffers": 0, "Memory.Gpu": 0,
+		} );
+		( three as { info: object; } ).info = { ...three.info as object, memory: { geometries: 3, total: 99 } };
+		expect( scene.Resources["Gpu.geometries"] ).toBe( 3 );
+		expect( scene.Resources["Memory.Gpu"] ).toBe( 99 );
+		scene.RunRenderLoop( () => true );
+		frames.shift()!();
+		expect( three.render ).toHaveBeenCalledTimes( 1 );
+		// the same mode again: nothing changes
+		scene.SetFrameLimit( true, 0 );
+		// r.VSync 0: the uncapped loop takes over, the display's frame stops
+		scene.SetFrameLimit( false, 0 );
+		expect( renderer.ShowEveryMs ).toBe( 4 );
+		await vi.waitFor( () => expect( ( three.render as ReturnType<typeof vi.fn> ).mock.calls.length ).toBeGreaterThan( 3 ) );
+		frames.shift()!();
+		expect( frames ).toHaveLength( 0 );
+		// t.MaxFPS 100 uncapped: at most a frame every 10 ms
+		scene.SetFrameLimit( false, 100 );
+		await new Promise( ( done ) => setTimeout( done, 15 ) );
+		const count = ( three.render as ReturnType<typeof vi.fn> ).mock.calls.length;
+
+		await new Promise( ( done ) => setTimeout( done, 45 ) );
+		expect( ( three.render as ReturnType<typeof vi.fn> ).mock.calls.length - count ).toBeLessThan( 8 );
+		// r.VSync 1 with a cap: back to the display's frames, those too early skipped
+		scene.SetFrameLimit( true, 1 );
+		expect( renderer.ShowEveryMs ).toBe( 0 );
+		await new Promise( ( done ) => setTimeout( done, 20 ) );
+		const capped = ( three.render as ReturnType<typeof vi.fn> ).mock.calls.length;
+
+		frames.shift()!();
+		expect( ( three.render as ReturnType<typeof vi.fn> ).mock.calls.length ).toBe( capped );
+		scene.SetFrameLimit( true, 0 );
+		frames.shift()!();
+		expect( ( three.render as ReturnType<typeof vi.fn> ).mock.calls.length ).toBe( capped + 1 );
+		// off and back on before the display's next frame: still one loop
+		scene.SetFrameLimit( false, 0 );
+		scene.SetFrameLimit( true, 0 );
+		const pending = frames.length;
+
+		for ( const run of frames.splice( 0 ) ) {
+			run();
+		}
+		expect( pending ).toBe( 2 );
+		expect( frames ).toHaveLength( 1 );
+		// uncapped again before a loop: kicked when it starts
+		const idle = new CsrWorkerScene( renderer as never, Init().canvas, ( run ) => frames.push( run ) );
+
+		idle.SetFrameLimit( false, 0 );
+		idle.RunRenderLoop( () => undefined );
+	} );
 } );
 
 describe( "the game's entities in CSRender", () => {

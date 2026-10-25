@@ -59,7 +59,11 @@ export interface RendererLike {
 	): Promise<void>;
 	dispose(): void;
 	readonly shadowMap: { enabled: boolean; };
-	readonly info: { render: { drawCalls: number; triangles: number; }; };
+	readonly info: {
+		render: { drawCalls: number; triangles: number; };
+		/** three.js's counts and bytes of what the GPU holds. */
+		memory?: Record<string, number>;
+	};
 	readonly backend: {
 		readonly gl?: WebGL2RenderingContext;
 		readonly device?: {
@@ -497,6 +501,27 @@ export class CsRenderer {
 		const { drawCalls, triangles } = this._three.info.render;
 
 		return { Draws: drawCalls, Triangles: triangles };
+	}
+
+	/**
+	 * What the GPU holds (the profiler's gauges: a count that only grows
+	 * leaks).
+	 */
+	public get Resources(): Record<string, number> {
+		const memory = this._three.info.memory ?? {};
+		const resources: Record<string, number> = {};
+
+		for ( const name of [
+			"geometries",
+			"textures",
+			"programs",
+			"renderTargets",
+			"uniformBuffers",
+		] ) {
+			resources[`Gpu.${ name }`] = memory[name] ?? 0;
+		}
+		resources["Memory.Gpu"] = memory["total"] ?? 0;
+		return resources;
 	}
 
 	/** Whether `max` frames or more are still running on the GPU. */

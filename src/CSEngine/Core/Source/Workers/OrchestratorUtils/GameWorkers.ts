@@ -52,6 +52,10 @@ export class GameWorkers {
 	/** The physics is in another process (the desktop's native one). */
 	private readonly _physicsRemote: boolean;
 
+	public get PhysicsRemote(): boolean {
+		return this._physicsRemote;
+	}
+
 	public readonly GameLogicWorker: Worker;
 
 	/** The sounds; null in a build without the Audio module. */

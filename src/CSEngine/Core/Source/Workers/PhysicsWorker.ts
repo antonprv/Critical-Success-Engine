@@ -9,6 +9,7 @@ import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
 import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
+import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
 	GameLogicToPhysicsMessage,
 	PhysicsToGameLogicMessage,
@@ -137,6 +138,8 @@ function Tick(): void {
  */
 const perf = new PerfSamples();
 ExposePerf( "Physics", perf );
+// the console's link (stat overlays, the profiler)
+AttachDiagnostics( "Physics", { Perf: perf } );
 
 function StepOnce( simulation: PhysicsWorld ): void {
 	try {

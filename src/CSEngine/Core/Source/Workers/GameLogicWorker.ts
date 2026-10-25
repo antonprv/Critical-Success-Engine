@@ -11,6 +11,7 @@ import {
 } from "../Engine/Storage/SettingsStorage";
 import { GameLogicRuntime } from "../Engine/Runtime/GameLogicRuntime";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
+import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { Logger } from "../Logging/Logger";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { Task } from "@cse/task";
@@ -63,6 +64,9 @@ const started = Task.WhenAll(
 } );
 
 let runtime: GameLogicRuntime | null = null;
+
+/** The console's link (stat overlays, the profiler). */
+const diagnostics = AttachDiagnostics( "GameLogic" );
 /**
  * Messages that arrive after Init, while the modules are still starting:
  * delivered in order once the runtime exists.
@@ -140,6 +144,7 @@ self.addEventListener(
 				);
 				runtime.StartScene = message.startScene ?? null;
 				ExposePerf( "GameLogic", runtime.Perf );
+				diagnostics.Options.Perf = runtime.Perf;
 				for ( const queued of waiting!.splice( 0 ) ) {
 					runtime.HandleMainMessage( queued );
 				}

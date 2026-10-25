@@ -14,6 +14,7 @@ import {
 } from "@cse/render";
 import { FMath } from "@cse/fastmath";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
+import { Trace } from "../../Engine/Diagnostics/Trace";
 import { Logger } from "../../Logging/Logger";
 import { RendMesh, type RenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
@@ -82,6 +83,8 @@ export class CsrWorkerScene implements WorkerScene {
 	/** Uncapped: runs the loop again (set by Uncap). */
 	private _kick!: () => void;
 
+	private _channel: MessageChannel | null = null;
+
 	public constructor(
 		private readonly _renderer: CsRenderer,
 		private readonly _canvas: OffscreenCanvas,
@@ -118,6 +121,10 @@ export class CsrWorkerScene implements WorkerScene {
 		};
 	}
 
+	public get Resources(): Record<string, number> {
+		return this._renderer.Resources;
+	}
+
 	/** Whether its GPU draws instances (bare WebGL1: not). */
 	public get Instancing(): boolean {
 		return this._renderer.Instancing;
@@ -146,13 +153,48 @@ export class CsrWorkerScene implements WorkerScene {
 
 	/** Draws as fast as the GPU takes it, only when there is something new. */
 	public Uncap(): void {
-		const channel = new MessageChannel();
+		if ( !this._channel ) {
+			const channel = new MessageChannel();
 
-		channel.port1.onmessage = () => this.Tick();
-		this._kick = () => channel.port2.postMessage( null );
+			channel.port1.onmessage = () => this.Tick();
+			this._kick = () => channel.port2.postMessage( null );
+			this._channel = channel;
+		}
 		this._uncapped = true;
 		this._renderer.ShowEveryMs = UncappedShowMs;
 	}
+
+	/**
+	 * The console's r.VSync and t.MaxFPS: at the display's rate or uncapped,
+	 * and at most this many frames a second (0: no limit). Takes effect at
+	 * once, on a loop already running too.
+	 */
+	public SetFrameLimit( vsync: boolean, maxFps: number ): void {
+		this._minFrameMs = maxFps > 0 ? 1000 / maxFps : 0;
+		if ( vsync === !this._uncapped ) {
+			return;
+		}
+		if ( vsync ) {
+			this._uncapped = false;
+			this._renderer.ShowEveryMs = 0;
+			if ( this._before ) {
+				// the uncapped loop stops by itself (nothing kicks it again)
+				this.RunRenderLoop( this._before );
+			}
+			return;
+		}
+		this.Uncap();
+		if ( this._before ) {
+			this._sleeping = false;
+			this._kick();
+		}
+	}
+
+	/** t.MaxFPS: the shortest frame (0: none). */
+	private _minFrameMs = 0;
+
+	/** Display loops started: only the newest runs. */
+	private _loops = 0;
 
 	public Wake(): void {
 		this._dirty = true;
@@ -163,7 +205,7 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 
 	/** What brings a new game state (set by RunRenderLoop). */
-	private _before!: () => boolean | void;
+	private _before: ( () => boolean | void ) | null = null;
 
 	private _times = new Float64Array( 2 );
 
@@ -175,7 +217,13 @@ export class CsrWorkerScene implements WorkerScene {
 			this._kick();
 			return;
 		}
+		const loop = ++this._loops;
 		const Loop = (): void => {
+			// r.VSync 0 came: the uncapped loop takes over (and a newer
+			// display loop, if it came back since)
+			if ( this._uncapped || loop !== this._loops ) {
+				return;
+			}
 			this.Tick();
 			this._frame( Loop );
 		};
@@ -185,9 +233,21 @@ export class CsrWorkerScene implements WorkerScene {
 
 	/** One turn of the loop: the new game state, then a frame if it's time. */
 	private Tick(): void {
-		if ( this._before() === true ) {
+		if ( this._before!() === true ) {
 			this._dirty = true;
 			this._fresh = true;
+		}
+		if ( this._minFrameMs > 0 ) {
+			const early = this._times[0]! + this._minFrameMs
+				- performance.now();
+
+			if ( early > 0 ) {
+				// capped: the next display frame looks again
+				if ( this._uncapped ) {
+					setTimeout( () => this._kick(), early );
+				}
+				return;
+			}
 		}
 		if ( this._uncapped ) {
 			if ( !this._dirty ) {
@@ -220,6 +280,7 @@ export class CsrWorkerScene implements WorkerScene {
 
 		if ( this._times[0]! > 0 ) {
 			this.Perf.Add( "frame", start - this._times[0]! );
+			Trace.Frame( this._times[0]!, start );
 		}
 		this._times[0] = start;
 		this._renderer.Render( this.Csr );

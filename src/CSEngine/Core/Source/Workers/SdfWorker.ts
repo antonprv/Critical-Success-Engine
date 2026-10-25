@@ -8,6 +8,7 @@ import {
 	type ToSdfWorker,
 } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
+import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type { MainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
 
 /**
@@ -17,6 +18,8 @@ import type { MainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
  * them. Nothing heavy waits in GameLogic, where the scripts run.
  */
 Logger.SetupAutoFlush();
+// the console's link (memory, the profiler)
+AttachDiagnostics( "Sdf" );
 
 self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
 	const message = event.data;

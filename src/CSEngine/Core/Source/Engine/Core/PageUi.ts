@@ -3,6 +3,7 @@
 
 import { MenuMode } from "../../Workers/Common/CommonEnums";
 import type { UiState } from "../../Workers/Protocol/UiProtocol";
+import type { DevConsole } from "../Diagnostics/Console/DevConsole";
 
 /**
  * The page's menu and loading screen, for a plugin that draws them (the UI
@@ -30,6 +31,11 @@ export interface PageUi {
 	 * own ones step aside.
 	 */
 	UseDocumentScreens(): void;
+	/**
+	 * The developer console of a dev build (null in a release one, and until
+	 * the workers start).
+	 */
+	readonly Console: DevConsole | null;
 }
 
 /** What the page links: its store (state + actions). */
@@ -45,6 +51,13 @@ interface PageStore {
 
 let current: PageUi | null = null;
 
+let pageConsole: DevConsole | null = null;
+
+/** The page's developer console, once it exists (DevConsoleBridge). */
+export function SetPageConsole( console: DevConsole | null ): void {
+	pageConsole = console;
+}
+
 /** The page links its store at startup, before its modules load. */
 export function LinkPageUi( store: PageStore, title: string ): void {
 	current = {
@@ -59,6 +72,9 @@ export function LinkPageUi( store: PageStore, title: string ): void {
 		SetTouchMode: ( enabled ) => store.Actions.SetTouchMode( enabled ),
 		UseDocumentScreens: () => {
 			store.State.documentScreens = true;
+		},
+		get Console() {
+			return pageConsole;
 		},
 	};
 }
