@@ -34,13 +34,18 @@ export interface HookExports extends SlotExports {
 	TakeResults(): number;
 }
 
+/** In RunHookFast's answer: the pose area grew in the run (ScriptHost.cs). */
+export const PosesMoved = 1 << 29;
+
 /** Way of the phase slot (CSharp/Bridge/SharedSlots.cs). */
 const PhaseWay = 2;
 
 /**
  * Hook runs without commands: the pose area viewed as doubles (anew when
  * the memory grew or the area moved), the other results in the phase slot.
- * None for a runtime built before them.
+ * Where the area is, is asked only after it grew (GrowPoses, or a run that
+ * says PosesMoved): each call into C# boxed its numbers, twice a hook. None
+ * for a runtime built before them.
  */
 export function FastHookRuns(
 	heap: () => Uint8Array,
@@ -50,26 +55,34 @@ export function FastHookRuns(
 		return null;
 	}
 	let view: Float64Array | null = null;
+	let moved = true;
 	const phase = SharedSlot( heap, exports as SlotExports, PhaseWay, 0 );
 
 	return {
 		Poses(): Float64Array {
 			const buffer = heap().buffer;
-			const address = exports.PosesAddress!();
-			const length = exports.PoseCapacity!() * TransformStride;
 
-			if ( view?.buffer !== buffer || view.byteOffset !== address
-				|| view.length !== length ) {
+			if ( moved || view!.buffer !== buffer ) {
+				const address = exports.PosesAddress!();
+				const length = exports.PoseCapacity!() * TransformStride;
+
 				view = new Float64Array( buffer, address, length );
+				moved = false;
 			}
-			return view;
+			return view!;
 		},
-		Grow: ( count ) => exports.GrowPoses!( count ),
-		Run: ( hook, dt, elapsed, frameCount, physicsStepCount, count ) => (
-			exports.RunHookFast!(
+		Grow: ( count ) => {
+			exports.GrowPoses!( count );
+			moved = true;
+		},
+		Run: ( hook, dt, elapsed, frameCount, physicsStepCount, count ) => {
+			const answer = exports.RunHookFast!(
 				hook, dt, elapsed, frameCount, physicsStepCount, count,
-			)
-		),
+			);
+
+			moved ||= ( answer & PosesMoved ) !== 0;
+			return answer & ~PosesMoved;
+		},
 		TakeResults: () => {
 			const areas = phase.Current();
 

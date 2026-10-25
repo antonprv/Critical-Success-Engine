@@ -118,7 +118,7 @@ namespace CSEngine
 		/// A hook run without commands (nothing else queued): the time as numbers, the entities' poses in the bridge's
 		/// pose area (<paramref name="poseCount"/> of them in; the ones that changed out, at its start). Returns how many
 		/// changed, plus <see cref="MoreResults"/> when there is more (logs, toasts, errors, stream batches...): then
-		/// <see cref="TakeResults"/> has it.
+		/// <see cref="TakeResults"/> has it; plus <see cref="PosesMoved"/> when the pose area grew.
 		/// </summary>
 		public int RunHookFast( Hook hook, float dt, double elapsed, long frameCount, long physicsStepCount, int poseCount )
 		{
@@ -136,6 +136,8 @@ namespace CSEngine
 			RunHook( hook, dt );
 			Engine.Stream.Flush();
 			Bridge.Slots.GrowPoses( Engine.World.Entities.Count );
+			// (a grown area is elsewhere: TypeScript asks where once, not on every run)
+			bool moved = !ReferenceEquals( poses, Bridge.Slots.Poses );
 			poses = Bridge.Slots.Poses;
 			int changed = 0;
 			foreach ( Entity entity in Engine.World.Entities.Values )
@@ -157,11 +159,14 @@ namespace CSEngine
 				poses[ at + 6 ] = rotation.Z;
 				poses[ at + 7 ] = rotation.W;
 			}
-			return Engine.Results.IsEmpty ? changed : changed | MoreResults;
+			return changed | ( Engine.Results.IsEmpty ? 0 : MoreResults ) | ( moved ? PosesMoved : 0 );
 		}
 
 		/// <summary>In <see cref="RunHookFast"/>'s answer: there are results beyond the poses (<see cref="TakeResults"/>).</summary>
 		public const int MoreResults = 1 << 30;
+
+		/// <summary>In <see cref="RunHookFast"/>'s answer: the pose area grew in the run, so it is elsewhere now.</summary>
+		public const int PosesMoved = 1 << 29;
 
 		/// <summary>The results so far (a fast hook run's), written in <paramref name="areas"/> as <see cref="Run"/> answers.</summary>
 		public SlotAreas TakeResults( SlotAreas areas )

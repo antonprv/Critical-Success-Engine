@@ -92,6 +92,30 @@ namespace CSEngine.Scripting.Tests
 		private static ScriptResults Run( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		[Fact]
+		public void RunsAHookTheFastWayAndSaysWhenThePoseAreaMoved()
+		{
+			ScriptHost host = NewHost();
+			// one entity more than the pose area holds at first: it grows in the run
+			int count = host.Bridge.Slots.PoseCapacity + 1;
+			CommandWriter commands = new CommandWriter();
+			for ( int i = 1; i <= count; i++ )
+			{
+				commands.Create( i, 100 + i, $"Wheel{i}", "Spinner", new Dictionary<string, object?> { [ "Speed" ] = 2.0 } ).Lifecycle( i, Lifecycle.Awake );
+			}
+			Run( host, commands );
+			double[] before = host.Bridge.Slots.Poses;
+			int grew = host.RunHookFast( Hook.Update, 0.5f, 1, 2, 3, 0 );
+
+			Assert.NotSame( before, host.Bridge.Slots.Poses );
+			Assert.Equal( count | ScriptHost.PosesMoved, grew );
+			// the poses that changed at its start: the first wheel moved by its speed
+			Assert.Equal( 101, host.Bridge.Slots.Poses[ 0 ] );
+			Assert.Equal( 1, host.Bridge.Slots.Poses[ 1 ] );
+			// room enough now: where it is stays
+			Assert.Equal( count, host.RunHookFast( Hook.Update, 0.5f, 1, 2, 3, 0 ) );
+		}
+
+		[Fact]
 		public void FindsTheComponentsOfAGameAssembly()
 		{
 			ScriptRegistry registry = new ScriptRegistry();

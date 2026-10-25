@@ -581,9 +581,16 @@ describe( "LoadScriptsWasm", () => {
 										poseCapacity = count;
 										poseAddress += 512;
 									},
-									RunHookFast: ( ...args: number[] ) => (
-										args.length
-									),
+									// grown in the run when asked for more
+									// than there is room for
+									RunHookFast: ( ...args: number[] ) => {
+										if ( args[5]! > poseCapacity ) {
+											poseCapacity = args[5]!;
+											poseAddress += 512;
+											return args.length | ( 1 << 29 );
+										}
+										return args.length;
+									},
 									// the results in the phase slot, its
 									// version 4
 									TakeResults: () => {
@@ -636,7 +643,13 @@ describe( "LoadScriptsWasm", () => {
 			hooks.Grow( 3 );
 			expect( [ hooks.Poses().byteOffset, hooks.Poses().length ] )
 				.toEqual( [ 1024, 24 ] );
+			expect( hooks.Run( 1, 2, 3, 4, 5, 3 ) ).toBe( 6 );
+			// (not asked where it is again: it didn't move)
+			expect( hooks.Poses().byteOffset ).toBe( 1024 );
+			// a run that grew it: the answer without the flag, the new place
 			expect( hooks.Run( 1, 2, 3, 4, 5, 6 ) ).toBe( 6 );
+			expect( [ hooks.Poses().byteOffset, hooks.Poses().length ] )
+				.toEqual( [ 1536, 48 ] );
 			const taken = hooks.TakeResults();
 
 			expect( [ taken.Numbers.byteOffset, taken.Bytes[0] ] )
