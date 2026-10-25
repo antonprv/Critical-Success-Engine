@@ -23,7 +23,12 @@ export interface UiManagerOptions {
 	Dialogs?: DialogService;
 }
 
-export interface ShownDocument { Id: string; Document: UiDocument; }
+/**
+ * A document on screen. `Main`: the first one the manager ever showed - an app's main form, the project manager's
+ * window, a game's first screen - which appears at once, as an application's window does (not growing in like the
+ * windows and dialogs opened from it).
+ */
+export interface ShownDocument { Id: string; Document: UiDocument; Main?: boolean; }
 
 export type UiManagerEvents = { shown: [id: string, document: UiDocument]; hidden: [id: string]; };
 
@@ -41,6 +46,8 @@ export class UiManager {
 
 	private readonly _layouts = new Map<string, UiLayout>();
 	private readonly _showing = new Map<string, Task<UiDocument>>();
+	/** Whether any document was shown yet (the first is the main one). */
+	private _shownAny = false;
 	private readonly _variables = new Map<string, Record<string, GraphValue>>();
 	/** The screens an app went through (Navigate), the current one last. */
 	private readonly _history: string[] = reactive([]);
@@ -72,7 +79,8 @@ export class UiManager {
 			const document = markRaw(new UiDocument(layout, { ...this.DocumentOptions(), Variables: this.Variables(id) }));
 			// A document that closes itself (a button's DialogResult, its close box) leaves the screen.
 			document.Events.On("closed", () => this.Hide(id));
-			this.Shown.push({ Id: id, Document: document });
+			this.Shown.push({ Id: id, Document: document, ...this._shownAny ? {} : { Main: true } });
+			this._shownAny = true;
 			this.Events.Emit("shown", id, document);
 			return document;
 		}).finally(() => this._showing.delete(id));

@@ -59,6 +59,23 @@ describe("UI manifests (Ui.manifest.json)", () => {
 });
 
 describe("UiManager: scripts show UI documents by their manifest id", () => {
+	it("the first document shown is the main form: it appears at once, the windows opened after it grow in", async () => {
+		const { load } = Files();
+		const ui = new UiManager({ Manifest, Load: load });
+		const host = mount(WinUiHost, { props: { manager: ui } });
+		await ui.Show("PauseMenu");
+		await ui.Show("Hud");
+		await nextTick();
+		expect(ui.Shown.map((s) => [s.Id, s.Main ?? false])).toEqual([["PauseMenu", true], ["Hud", false]]);
+		const layers = host.findAll(".win-ui-host__layer");
+		expect(layers.map((layer) => layer.classes().includes("win-ui-host__layer--main"))).toEqual([true, false]);
+		// shown again later, it is no longer the first: it opens as any window
+		ui.Hide("PauseMenu");
+		await ui.Show("PauseMenu");
+		expect(ui.Shown.find((s) => s.Id === "PauseMenu")!.Main).toBeUndefined();
+		host.unmount();
+	});
+
 	it("Show loads a document once and shows it; showing again returns it; Hide removes it", async () => {
 		const { load } = Files();
 		const ui = new UiManager({ Manifest, Load: load });
