@@ -1,6 +1,8 @@
 {
 	"compilerOptions": {
 		"target": "ES2022",
+		// a field declared without a value is not made one (V8 then boxed every number written to it)
+		"useDefineForClassFields": false,
 		"module": "ESNext",
 		"moduleResolution": "bundler",
 		"lib": [ "ES2022" ],

@@ -28,6 +28,9 @@
 		// File Layout
 
 		"target": "ES2022",
+		// A field declared without a value (`public X: number;`) is not made one (it was defined as undefined first, and
+		// V8 then kept every number written to it in a new heap object: garbage on each write to a Vec3, a Quat...).
+		"useDefineForClassFields": false,
 		// @Inject( IContract ) fields (the engine's DI): TypeScript's own decorators, which oxc compiles too.
 		"experimentalDecorators": true,
 		"module": "ESNext",
