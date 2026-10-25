@@ -1,0 +1,23 @@
+/* JetBrains Mono 2.2 (SIL OFL 1.1, see OFL.txt beside it): the font of the developer console and the profiler. */
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./JetBrainsMono-Regular.woff2) format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(./JetBrainsMono-Bold.woff2) format("woff2");
+}
+
+/* Its ligatures: "===" is one long bar, "=>" an arrow, "!=" a crossed equals. */
+.cse-mono {
+  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-variant-ligatures: contextual common-ligatures;
+  font-feature-settings: "calt" 1, "liga" 1;
+}

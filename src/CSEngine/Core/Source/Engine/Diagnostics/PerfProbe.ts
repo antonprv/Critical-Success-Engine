@@ -2,19 +2,34 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
+import { Trace } from "./Trace";
+
+/**
+ * A channel's numbers since the last Summary: for the console's stat overlays.
+ */
+export interface PerfSummary {
+	Average: number;
+	Max: number;
+	Last: number;
+	Count: number;
+}
 
 /**
  * What a thread measured, for the perf harness (Perf/Run.mjs): samples per
  * channel ("frame", "render", "physics"...) in fixed rings, so measuring costs
  * a performance.now() and an array write, never an allocation. The harness
  * reads them with `__csePerf.Take()` in each worker (Playwright's
- * worker.evaluate).
+ * worker.evaluate). While the profiler records (Trace), spans and samples go
+ * into the trace too; and a running sum feeds the console's stat overlays.
  */
 export class PerfSamples {
 	private readonly _channels = new Map<string, {
 		Values: Float64Array;
 		Next: number;
 		Count: number;
+		Sum: number;
+		Summed: number;
+		Max: number;
 	}>();
 
 	public constructor(
@@ -24,6 +39,11 @@ export class PerfSamples {
 	}
 
 	public Add( channel: string, value: number ): void {
+		this.Sample( channel, value );
+		Trace.Counter( channel, value );
+	}
+
+	private Sample( channel: string, value: number ): void {
 		let ring = this._channels.get( channel );
 
 		if ( !ring ) {
@@ -31,12 +51,18 @@ export class PerfSamples {
 				Values: new Float64Array( this._capacity ),
 				Next: 0,
 				Count: 0,
+				Sum: 0,
+				Summed: 0,
+				Max: 0,
 			};
 			this._channels.set( channel, ring );
 		}
 		ring.Values[ring.Next] = value;
 		ring.Next = ( ring.Next + 1 ) % this._capacity;
 		ring.Count = FMath.Min( ring.Count + 1, this._capacity );
+		ring.Sum += value;
+		ring.Summed++;
+		ring.Max = FMath.Max( ring.Max, value );
 	}
 
 	/** Starts a span: pass what it returns to End. */
@@ -46,7 +72,36 @@ export class PerfSamples {
 
 	/** Ends a span: its length (ms) becomes a sample of the channel. */
 	public End( channel: string, begin: number ): void {
-		this.Add( channel, this._now() - begin );
+		const end = this._now();
+
+		this.Sample( channel, end - begin );
+		Trace.Span( channel, begin, end );
+	}
+
+	/**
+	 * Every channel's average, maximum and last sample since the last call (the
+	 * stat overlays ask a few times a second); channels with nothing new are
+	 * left out.
+	 */
+	public Summary(): Record<string, PerfSummary> {
+		const summary: Record<string, PerfSummary> = {};
+
+		for ( const [name, ring] of this._channels ) {
+			if ( ring.Summed === 0 ) {
+				continue;
+			}
+			summary[name] = {
+				Average: ring.Sum / ring.Summed,
+				Max: ring.Max,
+				Last: ring.Values[( ring.Next - 1 + this._capacity )
+					% this._capacity]!,
+				Count: ring.Summed,
+			};
+			ring.Sum = 0;
+			ring.Summed = 0;
+			ring.Max = 0;
+		}
+		return summary;
 	}
 
 	/** Every channel's samples, oldest first; the rings start empty again. */
