@@ -134,6 +134,8 @@ describe( "the diagnostics link", () => {
 			const [trace] = await hub.StopTrace();
 
 			expect( trace!.Thread ).toBe( "GameLogic" );
+			// (Node has no location: no script)
+			expect( trace!.Script ).toBe( "" );
 			const kinds = new Set<number>();
 			const names = new Set<string>();
 
@@ -193,6 +195,28 @@ describe( "the diagnostics link", () => {
 			delete performance.memory;
 		}
 	} );
+
+	it(
+		"says which script the thread runs (what DevTools names it by)",
+		async () => {
+			const scope = globalThis as unknown as {
+				location?: { href: string; };
+			};
+			const hub = new DiagnosticsHub();
+
+			scope.location = { href: "http://x/assets/1a2b.js" };
+			try {
+				hub.AttachAgent( new DiagnosticsAgent( "Render" ) );
+				hub.StartTrace();
+				await Flush();
+				expect( ( await hub.StopTrace() )[0]!.Script )
+					.toBe( "http://x/assets/1a2b.js" );
+			}
+			finally {
+				delete scope.location;
+			}
+		},
+	);
 
 	it(
 		"posts nothing before it has a port, and stops a recording never "

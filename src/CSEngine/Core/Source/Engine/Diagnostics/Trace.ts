@@ -44,6 +44,11 @@ export interface ThreadTrace {
 	Events: Float64Array;
 	/** More events came than one recording keeps: the latest were dropped. */
 	Truncated: boolean;
+	/**
+	 * The thread's script (a worker's URL): what DevTools names it by - a
+	 * hardened build's is a hash, which the profiler maps back to the thread.
+	 */
+	Script?: string;
 }
 
 /**

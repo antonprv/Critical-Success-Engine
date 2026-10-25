@@ -122,6 +122,8 @@ export class DiagnosticsAgent {
 				this._gauges = null;
 				const trace = Trace.Stop();
 
+				trace.Script = String( globalThis.location?.href ?? "" );
+
 				this.Post(
 					{ Op: "trace", Trace: trace },
 					[trace.Events.buffer],

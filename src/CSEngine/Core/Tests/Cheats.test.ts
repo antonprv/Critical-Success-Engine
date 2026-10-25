@@ -136,6 +136,9 @@ describe( "the game's cheats", () => {
 				CheatsChannel,
 				{ Op: "run", Id: 1, Name: "x", Args: [] },
 			);
+			// and a result is not the game logic's to take
+			link.Page.Post( CheatsChannel, { Op: "result", Id: 1, Lines: [] } );
+			expect( cheats.Names ).toEqual( ["God", "ghost"] );
 		},
 	);
 

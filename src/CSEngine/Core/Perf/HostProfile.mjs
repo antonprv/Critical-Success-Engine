@@ -97,7 +97,9 @@ const Sampling = { samplingInterval: 512, includeObjectsCollectedByMajorGC: true
  * as flattened sessions) for the heap. `contents` is the page's webContents.
  */
 export class HostProfile {
-	constructor( contents, tracing ) {
+	/** `sampling`: also where memory was allocated (DevTools' heap sampler: it slows the page down). */
+	constructor( contents, tracing, sampling = true ) {
+		this._sampling = sampling;
 		this._debugger = contents.debugger;
 		this._tracing = tracing;
 		this._sessions = new Map();
@@ -105,7 +107,7 @@ export class HostProfile {
 		this._debugger.on( "message", ( _event, method, params ) => {
 			if ( method === "Target.attachedToTarget" && params.targetInfo.type === "worker" ) {
 				this._sessions.set( params.sessionId, EngineThread( params.targetInfo.url ) );
-				if ( this._recording ) {
+				if ( this._recording && this._sampling ) {
 					void this.Sample( params.sessionId );
 				}
 			}
@@ -128,6 +130,9 @@ export class HostProfile {
 		await this.Attach();
 		this._recording = true;
 		await this._tracing.startRecording( { included_categories: GcCategories, excluded_categories: [ "*" ] } );
+		if ( !this._sampling ) {
+			return;
+		}
 		await this.Sample( undefined );
 		for ( const session of this._sessions.keys() ) {
 			await this.Sample( session );
@@ -138,7 +143,7 @@ export class HostProfile {
 	async Stop( syncEpoch, started ) {
 		this._recording = false;
 		const collected = [];
-		for ( const [ session, thread ] of [ [ undefined, "Main" ], ...this._sessions ] ) {
+		for ( const [ session, thread ] of this._sampling ? [ [ undefined, "Main" ], ...this._sessions ] : [] ) {
 			const result = await this._debugger.sendCommand( "HeapProfiler.stopSampling", {}, session ).catch( () => null );
 			if ( result ) {
 				collected.push( ...CollectedSites( result.profile, thread ) );

@@ -1438,7 +1438,8 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( store.Actions.constructor.name ).toBe( "UiBridge" );
 			expect( orchestrator.Console ).toBeNull();
 			// a dev build: the developer console, linked to every worker; it lets go of held keys
-			const dev = new Orchestrator( Canvas(), true, new UiStore(), undefined, true );
+			const { ChannelHub } = await import( "../Source/Engine/Core/Channels" );
+			const dev = new Orchestrator( Canvas(), true, new UiStore(), new ChannelHub(), true );
 
 			expect( ( await dev.Console! ).Hub.Threads ).toBe( 7 );
 			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;
@@ -1446,6 +1447,11 @@ describe( "GameWorkers and Orchestrator", () => {
 			window.dispatchEvent( new KeyboardEvent( "keydown", { code: "Backquote" } ) );
 			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( InputEvtType.ReleaseAll );
 			dev.Dispose();
+			// no engine channels (no plugin): the console without the game's cheats
+			const bare = new Orchestrator( Canvas(), true, new UiStore(), undefined, true );
+
+			expect( ( await bare.Console! ).Console.Manager.Complete( "god" ) ).toEqual( [] );
+			bare.Dispose();
 			// a Prod build (__CSE_CONSOLE__ off): none, whatever is asked
 			const flags = globalThis as { __CSE_CONSOLE__?: boolean; };
 

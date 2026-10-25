@@ -1,0 +1,228 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+// The profiler from the command line: records a scenario of the perf stand the way a developer would with the console
+// (a Test build: `~`, Trace.Start ... Trace.Stop) and what only DevTools sees (every thread's garbage collections and
+// what was allocated where: HostProfile.mjs over the browser's DevTools protocol), saves the .csetrace for the
+// Profiler program and prints what it says: the frames, the worst 1 % and 0.1 % with what took their time, the
+// timers, the collections, the threads that stood still, what only grew, the errors.
+//
+//   pnpm perf:profile <scenario> [--seconds 4] [--warmup 3] [--reuse] [--params "aa=off"]
+//     --reuse: the Test build of the last run (no rebuild)
+//     --alloc: also where the collected memory was allocated (DevTools' heap sampler; it slows the page several times)
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createJiti } from "jiti";
+import { chromium } from "playwright-core";
+import { build, preview } from "vite";
+import { HostProfile } from "./HostProfile.mjs";
+import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
+
+const Core = join( fileURLToPath( new URL( ".", import.meta.url ) ), ".." );
+const jiti = createJiti( import.meta.url );
+
+/** A command line option's value. */
+export function Option( args, name, fallback ) {
+	const at = args.indexOf( `--${ name }` );
+	return at < 0 ? fallback : args[at + 1];
+}
+
+/**
+ * Electron's debugger and contentTracing, as HostProfile expects them, over one DevTools socket of the browser: the
+ * page and its workers as flattened sessions, the trace written to a file as Electron's is.
+ */
+export function DevToolsHost( socket, pageSession ) {
+	let next = 1;
+	const pending = new Map();
+	const listeners = [];
+	const traceEvents = [];
+	let traced = null;
+	socket.addEventListener( "message", ( event ) => {
+		const message = JSON.parse( String( event.data ) );
+		if ( message.id ) {
+			pending.get( message.id )?.( message );
+			pending.delete( message.id );
+			return;
+		}
+		if ( message.method === "Tracing.dataCollected" ) {
+			traceEvents.push( ...message.params.value );
+		}
+		else if ( message.method === "Tracing.tracingComplete" ) {
+			traced?.();
+		}
+		else if ( message.sessionId === pageSession || message.method === "Target.attachedToTarget" || message.method === "Target.detachedFromTarget" ) {
+			for ( const listener of listeners ) {
+				listener( {}, message.method, message.params );
+			}
+		}
+	} );
+	const send = ( method, params = {}, sessionId = undefined ) => new Promise( ( resolve, reject ) => {
+		const id = next++;
+		pending.set( id, ( m ) => ( m.error ? reject( new Error( `${ method }: ${ m.error.message }` ) ) : resolve( m.result ) ) );
+		socket.send( JSON.stringify( { id, method, params, ...( sessionId ? { sessionId } : {} ) } ) );
+	} );
+	let attached = false;
+	return {
+		debugger: {
+			isAttached: () => attached,
+			attach: () => {
+				attached = true;
+			},
+			on: ( _event, listener ) => listeners.push( listener ),
+			// no session: the page's own
+			sendCommand: ( method, params, session ) => send( method, params, session ?? pageSession ),
+		},
+		tracing: {
+			startRecording: ( { included_categories, excluded_categories } ) => {
+				traceEvents.length = 0;
+				return send( "Tracing.start", { transferMode: "ReportEvents", traceConfig: { includedCategories: included_categories, excludedCategories: excluded_categories } } );
+			},
+			stopRecording: async () => {
+				const done = new Promise( ( resolve ) => {
+					traced = resolve;
+				} );
+				await send( "Tracing.end" );
+				await done;
+				const path = join( tmpdir(), `cse-profile-${ process.pid }.json` );
+				writeFileSync( path, JSON.stringify( { traceEvents } ) );
+				return path;
+			},
+		},
+		send,
+	};
+}
+
+/** What a report says, as lines for the terminal. */
+export function Lines( report, file ) {
+	const s = report.Summary;
+	const ms = ( value ) => value.toFixed( 2 );
+	const lines = [
+		`== ${ report.Title }: ${ ( report.DurationMs / 1000 ).toFixed( 1 ) } s, ${ s.Frames } frames`,
+		`   avg ${ s.AverageFps.toFixed( 0 ) } fps (${ ms( s.AverageMs ) } ms)  1% low ${ s.Low1Fps.toFixed( 0 ) }  0.1% low ${ s.Low01Fps.toFixed( 0 ) }  longest ${ ms( s.LongestMs ) } ms  hitches ${ s.Hitches }`,
+		"-- the worst frames (0.1 % first) and what took their time",
+		...[...report.Drops].sort( ( a, b ) => b.Frame.Ms - a.Frame.Ms ).slice( 0, 12 )
+			.map( ( drop ) => `   ${ drop.Level.padEnd( 4 ) } #${ drop.Frame.Index } ${ ms( drop.Frame.Ms ) } ms at ${ ms( drop.Frame.Start ) }: ${ drop.Causes.join( "; " ) || "-" }` ),
+		"-- timers (most time first)",
+		...report.Timers.slice( 0, 12 ).map( ( t ) => `   ${ t.Thread.padEnd( 10 ) } ${ t.Name.padEnd( 18 ) } ${ String( t.Count ).padStart( 7 ) }x  avg ${ t.AverageMs.toFixed( 3 ) }  max ${ ms( t.MaxMs ) }  total ${ ms( t.TotalMs ) } ms` ),
+		`-- garbage collections: ${ report.Gc.length }, ${ ms( report.Gc.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms paused, longest ${ ms( Math.max( 0, ...report.Gc.map( ( gc ) => gc.Ms ) ) ) } ms`,
+		...Object.entries( Object.groupBy( report.Gc, ( gc ) => `${ gc.Thread } ${ gc.Kind }` ) )
+			.map( ( [key, list] ) => `   ${ key.padEnd( 18 ) } ${ list.length }x  ${ ms( list.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms` ),
+		"-- where the collected memory was allocated",
+		...report.Collected.slice( 0, 10 ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ site.Site }` ),
+		`-- threads that stood still: ${ report.Stalls.length }`,
+		...[...report.Stalls].sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, 6 ).map( ( stall ) => `   ${ stall.Thread.padEnd( 10 ) } ${ ms( stall.Ms ) } ms at ${ ms( stall.Start ) } (${ stall.Reason })` ),
+		`-- only grew: ${ report.Leaks.length }`,
+		...report.Leaks.map( ( leak ) => `   ${ leak.Thread } ${ leak.Name }: ${ leak.From } -> ${ leak.To } (${ leak.PerSecond.toFixed( 0 ) }/s)` ),
+		`-- errors: ${ report.Errors.length }`,
+		...report.Errors.slice( 0, 5 ).map( ( error ) => `   ${ error.Thread }: ${ error.Message.split( "\n" )[0] }` ),
+		`-- saved: ${ file } (open it in the Profiler)`,
+	];
+	return lines;
+}
+
+async function Main( args ) {
+	const id = args.find( ( arg ) => !arg.startsWith( "--" ) && !args[args.indexOf( arg ) - 1]?.startsWith( "--" ) );
+	const scenario = Scenarios.find( ( s ) => s.Id === id );
+	if ( !scenario ) {
+		console.log( `usage: pnpm perf:profile <scenario> [--seconds 4] [--warmup 3] [--reuse]\n  scenarios: ${ Scenarios.map( ( s ) => s.Id ).join( ", " ) }` );
+		return 2;
+	}
+	const seconds = Number( Option( args, "seconds", "4" ) );
+	const warmup = Number( Option( args, "warmup", "3" ) );
+	const params = Option( args, "params", "" );
+	const project = scenario.Project ? basename( scenario.Project ) : "GamesSample";
+	const out = join( Core, ".perf", project, "dist-test" );
+	if ( scenario.Project ) {
+		process.env["CSE_PROJECT"] = scenario.Project;
+	}
+	if ( !args.includes( "--reuse" ) || !existsSync( join( out, "index.html" ) ) ) {
+		console.log( `[profile] building ${ project } (Test: the console is there)…` );
+		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), mode: "test", build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
+	}
+	const port = 4398;
+	const server = await preview( { root: Core, configFile: join( Core, "vite.config.ts" ), mode: "test", build: { outDir: out }, preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn" } );
+	const debugPort = 9338;
+	const browser = await chromium.launch( { headless: false, args: [...UncappedFlags, `--remote-debugging-port=${ debugPort }`] } );
+	try {
+		const page = await ( await browser.newContext( { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } ) ).newPage();
+		// the console's host half (what the desktop shell's preload offers): DevTools' collections and allocations
+		await page.addInitScript( () => {
+			window.cseDesktop = { Profiler: {
+				StartHostTrace: () => window.__cseHostStart(),
+				StopHostTrace: ( sync ) => window.__cseHostStop( sync ),
+				CollectGarbage: () => window.__cseHostGc(),
+			} };
+		} );
+		const { webSocketDebuggerUrl } = await ( await fetch( `http://127.0.0.1:${ debugPort }/json/version` ) ).json();
+		const socket = new WebSocket( webSocketDebuggerUrl );
+		await new Promise( ( resolve ) => socket.addEventListener( "open", resolve, { once: true } ) );
+		let host = null;
+		await page.exposeFunction( "__cseHostStart", async () => host.Start() );
+		await page.exposeFunction( "__cseHostStop", async ( sync ) => host.Stop( sync.SyncEpoch, sync.Started ) );
+		await page.exposeFunction( "__cseHostGc", async () => host.CollectGarbage() );
+		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }&uncapped${ params ? `&${ params }` : "" }` );
+		// the page's target, as a flattened session: its workers attach under it
+		const probe = DevToolsHost( socket, null );
+		const { targetInfos } = await probe.send( "Target.getTargets" );
+		const target = targetInfos.find( ( t ) => t.type === "page" && t.url.includes( `:${ port }` ) );
+		const { sessionId } = await probe.send( "Target.attachToTarget", { targetId: target.targetId, flatten: true } );
+		const devtools = DevToolsHost( socket, sessionId );
+		host = new HostProfile( { debugger: devtools.debugger }, devtools.tracing, args.includes( "--alloc" ) );
+		await Play( page );
+		await page.waitForTimeout( warmup * 1000 );
+		const input = page.locator( ".cse-ui-host [data-ui=\"EngineConsole\"] .dev-console__text" );
+		await page.keyboard.press( "Backquote" );
+		await page.keyboard.press( "Backquote" );
+		await input.fill( "Trace.Start" );
+		await page.keyboard.press( "Enter" );
+		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured
+		await page.waitForTimeout( seconds * 1000 );
+		await page.keyboard.press( "Backquote" );
+		await page.keyboard.press( "Backquote" );
+		await input.fill( "Trace.Stop" );
+		await page.keyboard.press( "Enter" );
+		const saved = page.locator( ".dev-console__line", { hasText: / Saved to / } ).last();
+		await saved.waitFor( { timeout: 120_000 } );
+		const file = ( await saved.textContent() ).replace( /^.* Saved to /u, "" ).trim();
+		const { DecodeTrace } = await jiti.import( "../Source/Engine/Diagnostics/CseTrace.ts" );
+		const { Analyze } = await jiti.import( "../Source/Engine/Diagnostics/TraceAnalysis.ts" );
+		const report = Analyze( DecodeTrace( new Uint8Array( readFileSync( file ) ) ) );
+		for ( const line of Lines( report, file ) ) {
+			console.log( line );
+		}
+		socket.close();
+		return 0;
+	}
+	finally {
+		await browser.close();
+		await server.close();
+	}
+}
+
+/** Gets into the game (as Run.mjs: Play when the menu asks, done when no loading screen or menu is up). */
+async function Play( page ) {
+	const layer = ( name ) => page.locator( `.cse-ui-host [data-ui="${ name }"]:not([inert])` );
+	const play = page.getByRole( "button", { name: /^(Play|Resume)$/ } );
+	const deadline = Date.now() + 120_000;
+	while ( Date.now() < deadline ) {
+		await page.waitForTimeout( 500 );
+		if ( await layer( "EngineLoading" ).count() > 0 ) {
+			continue;
+		}
+		if ( await play.isVisible() ) {
+			await play.click( { timeout: 2_000 } ).catch( () => undefined );
+			continue;
+		}
+		if ( await layer( "EnginePauseMenu" ).count() === 0 && await page.locator( ".cse-ui-host" ).count() > 0 ) {
+			return;
+		}
+	}
+	throw new Error( "the game did not start" );
+}
+
+if ( process.argv[1] === fileURLToPath( import.meta.url ) ) {
+	process.exitCode = await Main( process.argv.slice( 2 ) );
+}

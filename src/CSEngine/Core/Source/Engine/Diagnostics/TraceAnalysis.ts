@@ -304,6 +304,17 @@ export function Causes(
 		.map( ( cause ) => cause.Text );
 }
 
+/**
+ * A script's name as DevTools gives it: its file without the extension and a
+ * build's hash (RenderWorker-1a2b.js -> RenderWorker).
+ */
+export function ScriptStem( url: string ): string {
+	const file = url.split( /[?#]/u )[0]!.split( "/" ).at( -1 )!;
+
+	return file.replace( /\.[cm]?js$/u, "" )
+		.replace( /-[A-Za-z0-9_]{6,}$/u, "" );
+}
+
 /** Reads a recording into what the profiler shows. */
 export function Analyze( file: CseTraceFile ): TraceReport {
 	const origin = file.Started;
@@ -417,9 +428,20 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 		row.AverageMs = row.TotalMs / row.Count;
 	}
 	const summary = SummarizeFrames( frames.map( ( frame ) => frame.Ms ) );
+	// DevTools names a worker by its script (a hardened build's: a hash): the
+	// thread that runs it
+	const scripts = new Map(
+		file.Threads.filter( ( thread ) => thread.Script )
+			.map( ( thread ) => [ScriptStem( thread.Script! ), thread.Thread] ),
+	);
+	const named = ( thread: string ) => scripts.get( thread ) ?? thread;
 	const gc = ( file.Host?.Gc
 		?? [] ).map(
-		( event ) => ( { ...event, Start: event.Start - origin } ),
+		( event ) => ( {
+			...event,
+			Thread: named( event.Thread ),
+			Start: event.Start - origin,
+		} ),
 	);
 	const report: TraceReport = {
 		Title: file.Title,
@@ -434,7 +456,10 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 		Counters: counters,
 		Leaks: FindLeaks( counters ),
 		Gc: gc,
-		Collected: file.Host?.Collected ?? [],
+		Collected: ( file.Host?.Collected
+			?? [] ).map(
+			( site ) => ( { ...site, Thread: named( site.Thread ) } ),
+		),
 		Bookmarks: file.Bookmarks.map(
 			( mark ) => ( { At: mark.At - origin, Name: mark.Name } ),
 		),

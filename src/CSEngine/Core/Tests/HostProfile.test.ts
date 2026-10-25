@@ -388,14 +388,52 @@ describe( "the host's profile of a desktop page", () => {
 					},
 				),
 			);
-			expect( ( await host.Stop( 0, 9_000 ) ).Gc[0]!.Start ).toBe( 9_000 );
+			expect( ( await host.Stop( 0, 9_000 ) ).Gc[0]!.Start )
+				.toBe( 9_000 );
+			// without the heap sampler: the collections only
+			const timing = new HostProfile(
+				{ debugger: debuggerStub },
+				tracing,
+				false,
+			);
+			const before = commands.length;
+
+			emit(
+				"Target.attachedToTarget",
+				{
+					sessionId: "w3",
+					targetInfo: {
+						type: "worker",
+						url: "/assets/AudioWorker-1a2b3c4d.js",
+					},
+				},
+			);
+			await timing.Start();
+			emit(
+				"Target.attachedToTarget",
+				{
+					sessionId: "w4",
+					targetInfo: {
+						type: "worker",
+						url: "/assets/UiWorker-1a2b3c4d.js",
+					},
+				},
+			);
+			await writeFile( tracePath, JSON.stringify( { traceEvents: [] } ) );
+			expect( ( await timing.Stop( 0, 0 ) ).Collected ).toEqual( [] );
+			expect(
+				commands.slice( before )
+					.some(
+						( [method] ) => method.startsWith( "HeapProfiler" ),
+					),
+			).toBe( false );
 			expect( await host.CollectGarbage() ).toBe( true );
 			expect(
 				commands.filter(
 					( [method] ) => method === "HeapProfiler.collectGarbage",
 				).map( ( [, session] ) => session ),
 			)
-				.toEqual( [undefined, "w1", "gone"] );
+				.toEqual( [undefined, "w1", "gone", "w3", "w4"] );
 			debuggerStub.sendCommand.mockRejectedValue(
 				new Error( "detached" ),
 			);

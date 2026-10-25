@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import type { CseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
 import {
-	Analyze, Causes, FindLeaks, IdleGaps, IsGauge, Nest, type CounterSeries,
+	Analyze, Causes, FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
+	type CounterSeries,
 } from "../Source/Engine/Diagnostics/TraceAnalysis";
 import {
 	TraceKind,
@@ -303,6 +304,48 @@ describe( "TraceAnalysis", () => {
 					),
 				).Frames[0]!.Ms,
 			).toBe( 4 );
+		},
+	);
+
+	it(
+		"names what DevTools saw by a thread's script after the thread (a "
+			+ "hardened build's scripts are hashes)",
+		() => {
+			expect( ScriptStem( "http://127.0.0.1/assets/JFicJEzc.js?v=1" ) )
+				.toBe( "JFicJEzc" );
+			expect( ScriptStem( "http://x/assets/RenderWorker-1a2b3c4d.js" ) )
+				.toBe( "RenderWorker" );
+			const render = {
+				...Thread( "Render", [] ),
+				Script: "http://x/assets/JFicJEzc.js",
+			};
+			const report = Analyze( File( [render, Thread( "Main", [] )], {
+				Gc: [
+					{
+						Thread: "JFicJEzc",
+						Start: 1001,
+						Ms: 1,
+						Kind: "Minor",
+						HeapBefore: 0,
+						HeapAfter: 0,
+					},
+					{
+						Thread: "Pool",
+						Start: 1002,
+						Ms: 1,
+						Kind: "Minor",
+						HeapBefore: 0,
+						HeapAfter: 0,
+					},
+				],
+				Collected: [
+					{ Thread: "JFicJEzc", Site: "Tick", Bytes: 1, Count: 1 },
+				],
+			} ) );
+
+			expect( report.Gc.map( ( gc ) => gc.Thread ) )
+				.toEqual( ["Render", "Pool"] );
+			expect( report.Collected[0]!.Thread ).toBe( "Render" );
 		},
 	);
 
