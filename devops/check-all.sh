@@ -8,6 +8,9 @@
 #   bash devops/check-all.sh --package  the same as with no option, then the packaged executables run as a player
 #                                       would: this system's (.exe on Windows, AppImage on Linux), and on Windows with
 #                                       WSL the Linux ones too (devops/smoke-linux.sh: the committed branch)
+#   bash devops/check-all.sh --reverse  the same, then Dev, Test and Prod builds of the samples, checked with REA's
+#                                       reverse engineering tools (Tools/ReverseCheck: Test and Prod give nothing back,
+#                                       Dev does - the check still sees); a big heap and some minutes
 #
 # Each step's output goes to a log in $CSE_CHECK_LOGS (by default a fresh folder in the system's temp); the summary
 # lists every step with its result and time. The exit code is 1 when any step failed.
@@ -20,11 +23,13 @@ mkdir -p "$logs"
 e2e=0
 quick=0
 packaged=0
+reverse=0
 for arg in "$@"; do
 	case "$arg" in
 		--e2e) e2e=1 ;;
 		--quick) quick=1 ;;
 		--package) packaged=1 ;;
+		--reverse) reverse=1 ;;
 		*) echo "Unknown option: $arg"; exit 2 ;;
 	esac
 done
@@ -70,7 +75,7 @@ step "C# scripting tests" "$modules" dotnet test Scripting/CSharp.Tests/CSEngine
 step "C# test game" "$modules" dotnet build Scripting/Tests/TestGame/TestGame.csproj
 
 # TypeScript: every package of the workspace that CI checks
-packages="Core Modules/Engine/Program Programs/TableEditor Programs/Profiler Modules/Common/FastMath Modules/Common/Task Modules/Common/DI
+packages="Core Modules/Engine/Program Programs/TableEditor Programs/Profiler Tools/ReverseCheck Modules/Common/FastMath Modules/Common/Task Modules/Common/DI
 	Modules/Common/DataStream Modules/Scripting Modules/Engine/UI Modules/Engine/SDF Modules/Engine/CSRender Modules/Common/DesktopShell
 	Modules/Common/CSTables Modules/Editor/Solution Modules/Editor/UIDesigner Modules/Editor/ProjectBrowser Programs/Desktop"
 for package in $packages; do
@@ -98,6 +103,15 @@ if [ $e2e -eq 1 ]; then
 	for package in Core Modules/Engine/UI Modules/Engine/SDF Modules/Engine/CSRender Modules/Editor/UIDesigner Programs/Desktop; do
 		step "$package: end-to-end" "$engine/$package" pnpm test:e2e
 	done
+fi
+
+if [ $reverse -eq 1 ]; then
+	builds="$logs/reverse-builds"
+	for mode in development test production; do
+		step "build ($mode) for the reverse check" "$engine/Core" env CSE_OUT_DIR="$builds/$mode" pnpm exec vite build --mode "$mode"
+	done
+	step "reverse check: Test and Prod give nothing back" "$engine/Tools/ReverseCheck" pnpm check "$builds/test" "$builds/production"
+	step "reverse check: Dev is readable (the check still sees)" "$engine/Tools/ReverseCheck" pnpm check "$builds/development" --readable
 fi
 
 if [ $packaged -eq 1 ]; then

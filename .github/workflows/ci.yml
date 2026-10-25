@@ -204,6 +204,14 @@ jobs:
           pnpm lint
           pnpm test
 
+      # The check of Test and Prod builds against reverse engineering (REA's tools): its own code.
+      - name: "Reverse engineering check: type check, lint, unit tests (100% coverage)"
+        working-directory: src/CSEngine/Tools/ReverseCheck
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm test
+
       # FastMath for TypeScript: the math the engine's TypeScript runs on.
       - name: "FastMath (TypeScript): type check, lint, unit tests (100% coverage)"
         working-directory: src/CSEngine/Modules/Common/FastMath

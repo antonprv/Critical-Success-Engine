@@ -1,0 +1,25 @@
+{
+	"name": "@cse/reverse-check",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Checks that a Test or Prod build resists reverse engineering, with the tools of REA (morluto/rea, MIT): no source maps to find, no original names, C# without IL.",
+	"type": "module",
+	"engines": {
+		"node": ">=22.12"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"lint": "eslint .",
+		"test": "vitest run --coverage",
+		"check": "node --max-old-space-size=12288 --experimental-strip-types Source/Run.ts"
+	},
+	"devDependencies": {
+		"@types/node": "^26.2.0",
+		"@vitest/coverage-v8": "^5.0.3",
+		"eslint": "^10.11.0",
+		"rea-agents": "6.3.0",
+		"typescript": "~6.0.3",
+		"typescript-eslint": "^8.71.0",
+		"vitest": "^5.0.3"
+	}
+}
