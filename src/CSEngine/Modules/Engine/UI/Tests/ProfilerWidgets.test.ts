@@ -24,16 +24,18 @@ describe("FrameTrackController", () => {
 		c.SetFrames(Frames(4, [2]), [{ Index: 2, Level: "0.1%" }], 5);
 		expect(c.Bars(0)).toEqual([]);
 		expect(c.Bars(100).map((bar) => [bar.X, bar.Ms, bar.Drop])).toEqual([[0, 2, ""], [2, 2, ""], [4, 20, "0.1%"], [6, 2, ""]]);
-		expect(c.ScaleMs).toBe(20);
+		expect(c.ScaleMs).toBe(40);
 		c.SetFrames(Frames(10, [3, 7]), [{ Index: 3, Level: "1%" }, { Index: 7, Level: "0.1%" }, { Index: 6, Level: "1%" }]);
 		const bars = c.Bars(5);
 		expect(bars).toHaveLength(5);
 		expect(bars[1]).toEqual({ X: 1, Width: 1, Ms: 20, Index: 3, Drop: "1%" });
 		// a 0.1 % frame wins its pixel over a 1 % one
 		expect(bars[3]).toMatchObject({ Ms: 20, Index: 7, Drop: "0.1%" });
-		expect(c.ScaleMs).toBe(20);
+		expect(c.ScaleMs).toBe(40);
 		c.SetFrames(Frames(2), []);
-		expect(c.ScaleMs).toBe(c.TargetMs * 2 > 2 ? c.TargetMs * 2 : 2);
+		expect(c.ScaleMs).toBe(10); // twice the target it kept (5 ms)
+		// no frames: twice the target
+		expect(new FrameTrackController().ScaleMs).toBe(2 * 1000 / 600);
 	});
 
 	it("selects a frame and says so; none outside the frames", () => {

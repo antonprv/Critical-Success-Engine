@@ -85,11 +85,14 @@ export class FrameTrackController extends ControlBase<FrameTrackEvents> {
 		return bars;
 	}
 
-	/** The time at the top of the track: the longest frame, at least twice the target. */
+	/**
+	 * The time at the top of the track: twice the 99th percentile frame, at least twice the target - the ordinary
+	 * frames show, the hitches reach the top.
+	 */
 	public get ScaleMs(): number {
-		let longest = this.TargetMs * 2;
-		for (const frame of this.Frames) longest = Math.max(longest, frame.Ms);
-		return longest;
+		if (this.Frames.length === 0) return this.TargetMs * 2;
+		const sorted = this.Frames.map((frame) => frame.Ms).sort((a, b) => a - b);
+		return Math.max(this.TargetMs * 2, 2 * sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))]!);
 	}
 
 	public Select(index: number): void {

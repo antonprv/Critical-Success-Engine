@@ -205,7 +205,8 @@ describe("the profiler's window", () => {
 		// a frame of the track, a drop, a stall, a collection: shown in the timing view, the memory chart follows it
 		Fire(doc, "Frames", "select", 50);
 		expect([timing.From, timing.To]).toEqual([85, 145]);
-		expect(doc.Controller<LineChartController>("Memory").From).toBe(85);
+		// the memory chart keeps the whole recording
+		expect(doc.Controller<LineChartController>("Memory").To).toBe(400);
 		Fire(doc, "Drops", "activate", "120");
 		expect(timing.From).toBe(234);
 		Fire(doc, "Stalls", "activate", "0");

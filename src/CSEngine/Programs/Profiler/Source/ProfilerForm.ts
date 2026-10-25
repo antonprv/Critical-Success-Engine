@@ -68,7 +68,6 @@ export class ProfilerForm extends Form {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
 		});
-		this.On("Timing", "view", (from, to) => this.Widget<LineChartController>("Memory").SetView(from as number, to as number));
 		this.On("Timing", "select", () => {
 			const span = this.Timing.SelectedSpan!;
 			this.Status(`${span.Name}: ${span.Ms.toFixed(3)} ms at ${span.Start.toFixed(3)} ms`);

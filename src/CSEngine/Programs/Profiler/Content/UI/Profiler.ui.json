@@ -96,11 +96,11 @@
         "Type": "timingview",
         "X": 8,
         "Y": 146,
-        "Width": 824,
+        "Width": 704,
         "Height": 390,
         "Props": {},
         "AnchorX": "stretch",
-        "Right": 448,
+        "Right": 568,
         "AnchorY": "stretch",
         "Bottom": 264
       },
@@ -109,39 +109,39 @@
         "Type": "datagrid",
         "X": 8,
         "Y": 146,
-        "Width": 432,
+        "Width": 552,
         "Height": 390,
         "Props": {
           "Columns": [
             {
               "Key": "Name",
               "Label": "Timer",
-              "Width": 130
+              "Width": 96
             },
             {
               "Key": "Thread",
               "Label": "Thread",
-              "Width": 80
+              "Width": 112
             },
             {
               "Key": "Count",
               "Label": "Count",
-              "Width": 56
+              "Width": 66
             },
             {
               "Key": "Total",
-              "Label": "Incl (ms)",
-              "Width": 72
+              "Label": "Incl ms",
+              "Width": 104
             },
             {
               "Key": "Average",
-              "Label": "Avg (ms)",
-              "Width": 64
+              "Label": "Avg ms",
+              "Width": 76
             },
             {
               "Key": "Max",
-              "Label": "Max (ms)",
-              "Width": 64
+              "Label": "Max ms",
+              "Width": 84
             }
           ],
           "RowHeight": 20,
@@ -163,27 +163,27 @@
             {
               "Key": "Frame",
               "Label": "Frame",
-              "Width": 70
+              "Width": 80
             },
             {
               "Key": "At",
-              "Label": "At (ms)",
-              "Width": 90
+              "Label": "At ms",
+              "Width": 100
             },
             {
               "Key": "Ms",
-              "Label": "Length (ms)",
-              "Width": 90
+              "Label": "Length ms",
+              "Width": 110
             },
             {
               "Key": "Level",
               "Label": "Low",
-              "Width": 60
+              "Width": 70
             },
             {
               "Key": "Causes",
               "Label": "What took its time",
-              "Width": 860
+              "Width": 880
             }
           ],
           "RowHeight": 20,
@@ -209,13 +209,13 @@
             },
             {
               "Key": "At",
-              "Label": "At (ms)",
-              "Width": 100
+              "Label": "At ms",
+              "Width": 110
             },
             {
               "Key": "Ms",
-              "Label": "Length (ms)",
-              "Width": 100
+              "Label": "Length ms",
+              "Width": 110
             },
             {
               "Key": "Reason",
@@ -235,44 +235,44 @@
         "Type": "datagrid",
         "X": 8,
         "Y": 30,
-        "Width": 620,
+        "Width": 700,
         "Height": 230,
         "Props": {
           "Columns": [
             {
               "Key": "Thread",
               "Label": "Thread",
-              "Width": 90
+              "Width": 100
             },
             {
               "Key": "At",
-              "Label": "At (ms)",
-              "Width": 90
+              "Label": "At ms",
+              "Width": 100
             },
             {
               "Key": "Ms",
-              "Label": "Pause (ms)",
-              "Width": 80
+              "Label": "Pause ms",
+              "Width": 100
             },
             {
               "Key": "Kind",
               "Label": "Kind",
-              "Width": 60
+              "Width": 80
             },
             {
               "Key": "Before",
-              "Label": "Before (MB)",
-              "Width": 90
+              "Label": "Before MB",
+              "Width": 105
             },
             {
               "Key": "After",
-              "Label": "After (MB)",
-              "Width": 90
+              "Label": "After MB",
+              "Width": 105
             },
             {
               "Key": "Freed",
-              "Label": "Freed (MB)",
-              "Width": 90
+              "Label": "Freed MB",
+              "Width": 105
             }
           ],
           "RowHeight": 20,
@@ -283,31 +283,31 @@
       {
         "Name": "Collected",
         "Type": "datagrid",
-        "X": 636,
+        "X": 716,
         "Y": 30,
-        "Width": 636,
+        "Width": 556,
         "Height": 230,
         "Props": {
           "Columns": [
             {
               "Key": "Thread",
               "Label": "Thread",
-              "Width": 90
+              "Width": 100
             },
             {
               "Key": "Site",
               "Label": "Allocated (and collected) at",
-              "Width": 380
+              "Width": 260
             },
             {
               "Key": "KB",
               "Label": "KB",
-              "Width": 70
+              "Width": 80
             },
             {
               "Key": "Samples",
               "Label": "Samples",
-              "Width": 70
+              "Width": 90
             }
           ],
           "RowHeight": 20,
@@ -322,7 +322,7 @@
         "Type": "linechart",
         "X": 8,
         "Y": 30,
-        "Width": 700,
+        "Width": 560,
         "Height": 230,
         "Props": {},
         "AnchorY": "end"
@@ -330,36 +330,36 @@
       {
         "Name": "Leaks",
         "Type": "datagrid",
-        "X": 716,
+        "X": 576,
         "Y": 30,
-        "Width": 556,
+        "Width": 696,
         "Height": 230,
         "Props": {
           "Columns": [
             {
               "Key": "Thread",
               "Label": "Thread",
-              "Width": 90
+              "Width": 110
             },
             {
               "Key": "Name",
               "Label": "Only grew",
-              "Width": 170
+              "Width": 190
             },
             {
               "Key": "From",
               "Label": "From",
-              "Width": 90
+              "Width": 110
             },
             {
               "Key": "To",
               "Label": "To",
-              "Width": 90
+              "Width": 110
             },
             {
               "Key": "PerSecond",
               "Label": "Per second",
-              "Width": 100
+              "Width": 120
             }
           ],
           "RowHeight": 20,
@@ -381,12 +381,12 @@
             {
               "Key": "Thread",
               "Label": "Thread",
-              "Width": 90
+              "Width": 100
             },
             {
               "Key": "At",
-              "Label": "At (ms)",
-              "Width": 90
+              "Label": "At ms",
+              "Width": 100
             },
             {
               "Key": "Message",
@@ -396,7 +396,7 @@
             {
               "Key": "Where",
               "Label": "Where (with the build's symbols)",
-              "Width": 600
+              "Width": 620
             }
           ],
           "RowHeight": 20,
