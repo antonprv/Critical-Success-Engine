@@ -33,6 +33,17 @@ const PhysicsWasmFrameworkDirectory = ResolvePhysicsWasmDirectory(
  * engine's own project, made of the templates' game modules (src/Templates),
  * whose files may import the engine like any project's.
  */
+/**
+ * What makes a page cross-origin isolated (`crossOriginIsolated`): its workers
+ * may then share memory. `credentialless`: a resource from elsewhere still
+ * loads (without credentials). The desktop shell sends the same
+ * (Programs/Desktop ProjectRunner.ts).
+ */
+export const IsolationHeaders = {
+	"Cross-Origin-Opener-Policy": "same-origin",
+	"Cross-Origin-Embedder-Policy": "credentialless",
+};
+
 export const ProjectOptions = {
 	Default: resolve( RootDirectory, "Samples/GamesSample.cseproject" ),
 	EngineRoot: RootDirectory,
@@ -252,10 +263,14 @@ export default defineConfig( ( { mode } ) => {
 			},
 		},
 
+		// cross-origin isolated, as the desktop shell serves a game: the
+		// workers may share memory (SharedArrayBuffer) here too - the dev
+		// server, the preview and the perf harness on it
 		server: {
 			host: "127.0.0.1",
 			port: 5173,
 			strictPort: true,
+			headers: IsolationHeaders,
 			watch: {
 				ignored: [
 					"**/.vs/**",
@@ -271,6 +286,7 @@ export default defineConfig( ( { mode } ) => {
 			host: "127.0.0.1",
 			port: 4173,
 			strictPort: true,
+			headers: IsolationHeaders,
 		},
 	};
 } );
