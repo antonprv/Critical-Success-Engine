@@ -12,6 +12,7 @@ import type {
 	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController, UiDocument, UiManifest,
 } from "@cse/ui";
 import { DarkTheme, ProfilerForm, Themes, Views } from "../Source/ProfilerForm";
+import { ErrorTrace, TestMap as SourceMap } from "./Fixtures";
 import {
 	CollectedRows, DropRows, GcRows, LeakRows, Markers, Megabytes, MemorySeries, OpenTrace, StallRows, SummaryText, TimerRows,
 } from "../Source/ProfilerModel";
@@ -60,7 +61,7 @@ class Probe extends ProfilerForm {
 	}
 }
 
-async function Open(options: { start?: string[]; files?: Record<string, Uint8Array>; picked?: string[]; settings?: Record<string, unknown>; } = {}) {
+async function Open(options: { start?: string[]; files?: Record<string, Uint8Array>; picked?: string[]; settings?: Record<string, unknown>; folders?: Record<string, Record<string, string>>; } = {}) {
 	let reopen: (files: string[]) => void = () => undefined;
 	const files = options.files ?? {};
 	const native = {
@@ -81,7 +82,10 @@ async function Open(options: { start?: string[]; files?: Record<string, Uint8Arr
 			return () => undefined;
 		}),
 		ProjectOf: vi.fn(async () => null),
-		Files: {} as ProgramNative["Files"],
+		Files: {
+			List: vi.fn(async (folder: string) => Object.keys(options.folders?.[folder] ?? {}).map((path) => ({ Path: path, Folder: !path.includes(".") }))),
+			ReadText: vi.fn(async (folder: string, path: string) => options.folders?.[folder]?.[path] ?? null),
+		} as unknown as ProgramNative["Files"],
 		Quit: vi.fn(async () => undefined),
 	};
 	const mount = document.createElement("div");
@@ -111,13 +115,50 @@ describe("the profiler's model", () => {
 		expect(LeakRows(report)[0]!.Cells).toMatchObject({ Name: "Memory.JsHeapUsed", From: "10.00 MB", To: "16.00 MB" });
 		expect(MemorySeries(report).map((series) => series.Name)).toEqual(["GameLogic Memory.JsHeapUsed"]);
 		expect(Markers(report).map((marker) => marker.Label)).toEqual(["GC Major 9.00 ms (Render)", "Boss", "Frame 50: 30.00 ms"]);
-		expect(SummaryText(report)).toMatch(/^Coin Hunt {2}\| {2}0\.4 s {2}\| {2}200 frames .* {2}\| {2}1 leaks {2}\| {2}truncated: Render$/u);
+		expect(SummaryText(report)).toMatch(/^Coin Hunt {2}\| {2}0\.4 s {2}\| {2}200 frames .* {2}\| {2}1 leaks {2}\| {2}0 errors {2}\| {2}truncated: Render$/u);
 		expect(SummaryText(OpenTrace(EncodeTrace(Trace(), true)))).not.toContain("truncated");
 		expect(Megabytes(1024 * 1024)).toBe("1.00");
 		const short = OpenTrace(EncodeTrace({ ...Trace(), Host: { Gc: [{ Thread: "Main", Start: 1001, Ms: 1, Kind: "Minor", HeapBefore: 0, HeapAfter: 0 }], Collected: [] } }, false));
 		expect(GcRows(short)[0]!.Warning).toBeUndefined();
 		const counts = OpenTrace(EncodeTrace({ ...Trace(), Threads: [Thread("Render", Array.from({ length: 8 }, (_, i) => [TraceKind.Counter, "Gpu.textures", i * 50, i + 1]))] }, false));
 		expect(LeakRows(counts)[0]!.Cells).toMatchObject({ From: "1", To: "7", PerSecond: expect.stringMatching(/^\d+\.\d\d$/u) });
+	});
+});
+
+describe("the profiler's window: errors", () => {
+	afterEach(() => {
+		document.body.replaceChildren();
+	});
+
+	it("lists the errors, and reads their stacks through a build's symbols", async () => {
+		const { doc, form, native, unmount } = await Open({
+			start: ["C:/e.csetrace"],
+			files: { "C:/e.csetrace": EncodeTrace(ErrorTrace(), true) },
+			folders: { "C:/Game/Binaries/Web/Test.Symbols": { "assets": "", "assets/1a2b.js.map": SourceMap(), "assets/notes.txt": "" } },
+		});
+		const errors = doc.Controller<DataGridController>("Errors");
+		expect(errors.Rows[0]!.Cells["Where"]).toContain("1a2b.js:1:200");
+		Fire(doc, "ViewBox", "change", 4);
+		expect(Visible(doc, "Errors")).toBe(true);
+		// cancelled: nothing changes
+		doc.Controller<{ PerformClick(): void; }>("SymbolsButton").PerformClick();
+		await flushPromises();
+		expect(form.Symbols.Count).toBe(0);
+		native.OpenDialog.mockResolvedValueOnce(["C:/Game/Binaries/Web/Test.Symbols"]);
+		doc.Controller<{ PerformClick(): void; }>("SymbolsButton").PerformClick();
+		await flushPromises();
+		expect(native.OpenDialog).toHaveBeenLastCalledWith({ Title: "The build's symbols (its .Symbols folder)", Folder: true });
+		expect(form.Symbols.Count).toBe(1);
+		expect(Status(doc)).toBe("1 source maps from C:/Game/Binaries/Web/Test.Symbols");
+		expect(errors.Rows[0]!.Cells["Where"]).toMatch(/^Tick \(Source\/Modules\/CSRender\/CsrWorkerScene\.ts:42:5\)/u);
+		unmount();
+		// symbols before any trace
+		const early = await Open({ folders: { "C:/S": { "a.js.map": SourceMap() } } });
+		early.native.OpenDialog.mockResolvedValueOnce(["C:/S"]);
+		early.doc.Controller<{ PerformClick(): void; }>("SymbolsButton").PerformClick();
+		await flushPromises();
+		expect(early.form.Symbols.Count).toBe(1);
+		early.unmount();
 	});
 });
 

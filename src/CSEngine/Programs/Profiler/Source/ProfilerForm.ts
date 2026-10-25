@@ -7,8 +7,9 @@ import type {
 	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController,
 } from "@cse/ui";
 import {
-	CollectedRows, DropRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, StallRows, SummaryText, TimerRows,
+	CollectedRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, StallRows, SummaryText, TimerRows,
 } from "./ProfilerModel";
+import { SymbolTable } from "./Symbols";
 
 /** The themes, as the project manager and the table editor offer them; the profiler starts dark, as Insights does. */
 export const Themes: { Label: string; Theme: ProgramTheme; }[] = [
@@ -27,6 +28,7 @@ export const Views: { Label: string; Widgets: string[]; }[] = [
 	{ Label: "Thread stalls", Widgets: ["Stalls"] },
 	{ Label: "Garbage collection", Widgets: ["Gc", "Collected"] },
 	{ Label: "Memory and leaks", Widgets: ["Memory", "Leaks"] },
+	{ Label: "Errors", Widgets: ["Errors"] },
 ];
 
 export const TraceFilters = [{ Name: "Profiler trace", Extensions: ["csetrace"] }];
@@ -41,6 +43,8 @@ const IsTrace = (path: string): boolean => path.toLowerCase().endsWith(".csetrac
 export class ProfilerForm extends Form {
 	public Report: TraceReport | null = null;
 	public File: string | null = null;
+	/** A Test or Prod build's symbols (Symbols...): its errors' stacks read as written. */
+	public Symbols = new SymbolTable();
 
 	public override OnConstruct(): void {
 		const themes = this.Widget<ComboBoxController<number>>("ThemeBox");
@@ -59,6 +63,7 @@ export class ProfilerForm extends Form {
 		});
 		this.On("ViewBox", "change", (index) => this.ShowView(index as number));
 		this.On("OpenButton", "click", () => void this.Guard(() => this.Pick()));
+		this.On("SymbolsButton", "click", () => void this.Guard(() => this.PickSymbols()));
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
@@ -102,6 +107,19 @@ export class ProfilerForm extends Form {
 		if (file !== undefined) await this.OpenFile(file);
 	}
 
+	/** Reads the source maps of a build's symbols folder (<build>.Symbols) and shows the errors through them. */
+	public async PickSymbols(): Promise<void> {
+		const [folder] = await this.Native.OpenDialog({ Title: "The build's symbols (its .Symbols folder)", Folder: true });
+		if (folder === undefined) return;
+		const maps = new Map<string, string>();
+		for (const entry of await this.Native.Files.List(folder)) {
+			if (!entry.Folder && entry.Path.endsWith(".map")) maps.set(entry.Path, (await this.Native.Files.ReadText(folder, entry.Path))!);
+		}
+		this.Symbols = new SymbolTable(maps);
+		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
+		this.Status(`${this.Symbols.Count} source maps from ${folder}`);
+	}
+
 	public async OpenFile(file: string): Promise<void> {
 		this.Status(`Opening ${file}...`);
 		this.ShowReport(OpenTrace(await this.Native.ReadBytes(file)), file);
@@ -123,6 +141,7 @@ export class ProfilerForm extends Form {
 		this.Widget<DataGridController>("Gc").SetRows(GcRows(report));
 		this.Widget<DataGridController>("Collected").SetRows(CollectedRows(report));
 		this.Widget<DataGridController>("Leaks").SetRows(LeakRows(report));
+		this.Widget<DataGridController>("Errors").SetRows(ErrorRows(report, this.Symbols));
 		this.Widget<LabelController>("Summary").Label = SummaryText(report);
 		void this.Native.SetTitle(`Profiler - ${file}`);
 		this.Status(`${file}: ${report.Drops.length} frame drops, ${report.Gc.length} collections, ${report.Leaks.length} leaks`);

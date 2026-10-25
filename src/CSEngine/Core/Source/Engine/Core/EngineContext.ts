@@ -7,6 +7,7 @@ import type { ScriptRuntime } from "@cse/scripting";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SettingsStorage } from "../Storage/SettingsStorage";
 import type { SettingsService } from "../Services/SettingsService";
+import type { CheatsService } from "../Services/CheatsService";
 import type { AudioService } from "../Services/AudioService";
 import type { InputService } from "../Services/InputService";
 import type { PhysicsService } from "../Services/PhysicsService";
@@ -51,6 +52,11 @@ export interface EngineContext {
 	 * player changes them in the menu).
 	 */
 	readonly Settings: SettingsService;
+	/**
+	 * The game's cheats: commands of the developer console (`~`) that the game
+	 * logic runs; none in a Prod build.
+	 */
+	readonly Cheats: CheatsService;
 	/**
 	 * Where the project keeps what the player chose (as Unity's PlayerPrefs):
 	 * JSON by key, kept between sessions.

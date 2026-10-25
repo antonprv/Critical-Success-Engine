@@ -1,0 +1,36 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { EncodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
+import { TraceKind } from "@cse/core/Engine/Diagnostics/Trace";
+import { ErrorTrace, TestMap } from "./Fixtures";
+import { ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
+import { SymbolTable } from "../Source/Symbols";
+
+describe("a build's symbols", () => {
+	it("read an obfuscated stack as the code that was written", () => {
+		const symbols = new SymbolTable(new Map([["assets\\1a2b.js.map", TestMap()]]));
+		expect(symbols.Count).toBe(1);
+		expect(symbols.Resolve("at a (http://127.0.0.1/assets/1a2b.js:1:200)")).toBe("Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)");
+		// no name in the map: the frame's own; none at all: anonymous
+		expect(symbols.Resolve("at http://127.0.0.1/assets/1a2b.js:1:301")).toBe("(anonymous) (Source/App.ts:7:1)");
+		expect(symbols.Resolve("at f (http://127.0.0.1/assets/1a2b.js:1:301)")).toBe("f (Source/App.ts:7:1)");
+		// what it has no map for, or where the map says nothing, as it was
+		expect(symbols.Resolve("at c (http://x/other.js:5:5)")).toBe("at c (http://x/other.js:5:5)");
+		expect(symbols.Resolve("at a (http://x/1a2b.js:9:9)")).toBe("at a (http://x/1a2b.js:9:9)");
+		expect(symbols.Resolve("at native code")).toBe("at native code");
+		expect(new SymbolTable().Count).toBe(0);
+	});
+
+	it("show every error, its stack through them", () => {
+		const report = OpenTrace(EncodeTrace(ErrorTrace(), false));
+		expect(ErrorRows(report)[0]).toMatchObject({ Cells: { Thread: "Render", At: "10.000", Message: "[Render] frame\nError: boom" }, Error: true });
+		expect(ErrorRows(report)[0]!.Cells["Where"]).toContain("at a (http://127.0.0.1/assets/1a2b.js:1:200)");
+		const resolved = ErrorRows(report, new SymbolTable(new Map([["1a2b.js.map", TestMap()]])))[0]!.Cells["Where"]!;
+		expect(resolved.split("  <  ")).toEqual(["Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)", "(anonymous) (Source/App.ts:7:1)", "at c (http://127.0.0.1/assets/other.js:5:5)", "at native code"]);
+		expect(SummaryText(report)).toContain("1 errors");
+		const quiet = OpenTrace(EncodeTrace({ ...ErrorTrace(), Threads: [{ Thread: "Main", Names: ["no stack"], Events: Float64Array.of(TraceKind.Error, 0, 1001, 0), Truncated: false }] }, false));
+		expect(ErrorRows(quiet)[0]!.Cells["Where"]).toBe("-");
+	});
+});

@@ -75,6 +75,11 @@ export class ConsoleManager {
 		this._commands.set( command.Name.toLowerCase(), command );
 	}
 
+	/** Takes a command away (a cheat the game no longer has). */
+	public RemoveCommand( name: string ): void {
+		this._commands.delete( name.toLowerCase() );
+	}
+
 	/**
 	 * A variable with its default (SetBy "Constructor"); returns it to read its
 	 * Value.

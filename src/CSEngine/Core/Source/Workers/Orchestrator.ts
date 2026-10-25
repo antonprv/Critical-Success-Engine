@@ -39,10 +39,18 @@ export class Orchestrator {
 		// (__CSE_CONSOLE__ is false there: the branch and its import go)
 		this.Console = __CSE_CONSOLE__ && console
 			? import( "./OrchestratorUtils/DevConsoleBridge" ).then(
-				( { DevConsoleBridge } ) => new DevConsoleBridge(
-					this._workers,
-					() => this._inputBridge.ReleaseAll(),
-				),
+				( { DevConsoleBridge } ) => {
+					const bridge = new DevConsoleBridge(
+						this._workers,
+						() => this._inputBridge.ReleaseAll(),
+					);
+
+					// the game's cheats come over the engine's channels
+					if ( channels ) {
+						bridge.LinkCheats( channels );
+					}
+					return bridge;
+				},
 			)
 			: null;
 	}

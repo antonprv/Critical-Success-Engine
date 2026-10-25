@@ -26,9 +26,20 @@
         }
       },
       {
+        "Name": "SymbolsButton",
+        "Type": "button",
+        "X": 134,
+        "Y": 6,
+        "Width": 110,
+        "Height": 28,
+        "Props": {
+          "Text": "Symbols..."
+        }
+      },
+      {
         "Name": "ViewLabel",
         "Type": "label",
-        "X": 140,
+        "X": 256,
         "Y": 12,
         "Width": 40,
         "Height": 18,
@@ -39,7 +50,7 @@
       {
         "Name": "ViewBox",
         "Type": "combobox",
-        "X": 184,
+        "X": 300,
         "Y": 6,
         "Width": 220,
         "Height": 28,
@@ -349,6 +360,43 @@
               "Key": "PerSecond",
               "Label": "Per second",
               "Width": 100
+            }
+          ],
+          "RowHeight": 20,
+          "AllowAdd": false
+        },
+        "AnchorX": "stretch",
+        "Right": 8,
+        "AnchorY": "end"
+      },
+      {
+        "Name": "Errors",
+        "Type": "datagrid",
+        "X": 8,
+        "Y": 30,
+        "Width": 1264,
+        "Height": 230,
+        "Props": {
+          "Columns": [
+            {
+              "Key": "Thread",
+              "Label": "Thread",
+              "Width": 90
+            },
+            {
+              "Key": "At",
+              "Label": "At (ms)",
+              "Width": 90
+            },
+            {
+              "Key": "Message",
+              "Label": "Error",
+              "Width": 420
+            },
+            {
+              "Key": "Where",
+              "Label": "Where (with the build's symbols)",
+              "Width": 600
             }
           ],
           "RowHeight": 20,

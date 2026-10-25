@@ -79,6 +79,34 @@ export interface FrameDrop {
 	Causes: string[];
 }
 
+/**
+ * An error a thread logged: its message and its stack's lines (a Test build's
+ * point into its obfuscated code).
+ */
+export interface TraceError {
+	Thread: string;
+	At: number;
+	Message: string;
+	Stack: string[];
+}
+
+/**
+ * An error's text split: the first line is the message, the "at ..." lines its
+ * stack.
+ */
+export function SplitError( text: string ): {
+	Message: string;
+	Stack: string[];
+} {
+	const lines = text.split( "\n" );
+	const stack = lines.filter( ( line ) => /^\s*at\s/u.test( line ) )
+		.map( ( line ) => line.trim() );
+	const message = lines.filter( ( line ) => !/^\s*at\s/u.test( line ) )
+		.join( "\n" );
+
+	return { Message: message, Stack: stack };
+}
+
 /** A collection, on the recording's clock. */
 export type TimelineGc = Omit<GcEvent, "Start"> & { Start: number; };
 
@@ -99,6 +127,8 @@ export interface TraceReport {
 	Collected: CollectedSite[];
 	Bookmarks: { At: number; Name: string; }[];
 	Truncated: string[];
+	/** Every error the threads logged, in time order. */
+	Errors: TraceError[];
 }
 
 /**
@@ -281,6 +311,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 	const counters: CounterSeries[] = [];
 	const timers = new Map<string, TimerRow>();
 	const stalls: Stall[] = [];
+	const errors: TraceError[] = [];
 	let frames: TimelineFrame[] = [];
 
 	for ( const trace of file.Threads ) {
@@ -347,6 +378,15 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 					series.set( name, counter );
 					break;
 				}
+				case TraceKind.Error:
+					errors.push(
+						{
+							Thread: trace.Thread,
+							At: start,
+							...SplitError( name ),
+						},
+					);
+					break;
 				case TraceKind.Mark:
 					break;
 			}
@@ -400,6 +440,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 		),
 		Truncated: file.Threads.filter( ( thread ) => thread.Truncated )
 			.map( ( thread ) => thread.Thread ),
+		Errors: errors.sort( ( a, b ) => a.At - b.At ),
 	};
 
 	// the worst 1 % of frames by rank (as the 1 % low counts them), the worst

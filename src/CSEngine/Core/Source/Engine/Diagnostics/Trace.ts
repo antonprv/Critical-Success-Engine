@@ -16,6 +16,12 @@ export const enum TraceKind {
 	Counter = 3,
 	/** Something happened (a scene loaded, a stat toggled). */
 	Mark = 4,
+	/**
+	 * Something went wrong: the name is the message and its stack (a Test
+	 * build's frames point into its obfuscated code; the profiler maps them
+	 * back with the build's symbols).
+	 */
+	Error = 5,
 }
 
 /** One event is these four numbers. */
@@ -151,6 +157,11 @@ export class TraceRecorder {
 
 	public Mark( name: string, at = this._now() ): void {
 		this.Push( TraceKind.Mark, name, at, 0 );
+	}
+
+	/** An error: its message, then its stack's lines. */
+	public Error( text: string, at = this._now() ): void {
+		this.Push( TraceKind.Error, text, at, 0 );
 	}
 
 	private Push(

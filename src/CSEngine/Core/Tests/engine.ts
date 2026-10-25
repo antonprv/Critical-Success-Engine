@@ -7,6 +7,7 @@ import {
 	SettingsStorage,
 } from "../Source/Engine/Storage/SettingsStorage";
 import { SettingsService } from "../Source/Engine/Services/SettingsService";
+import { CheatsService } from "../Source/Engine/Services/CheatsService";
 import { TestProjectInput } from "./InputFixture";
 import { vi } from "vitest";
 import type {
@@ -124,6 +125,7 @@ export function MakeEngine() {
 		Input: input,
 		Ui: new UiService( ports.ui as never ),
 		Settings: new SettingsService(),
+		Cheats: new CheatsService(),
 		Storage: new SettingsStorage( new MemoryBackend() ),
 		// no project data: components use their classes' defaults (a test gives
 		// its own)

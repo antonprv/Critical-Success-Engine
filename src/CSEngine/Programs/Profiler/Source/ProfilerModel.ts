@@ -4,6 +4,7 @@
 import { DecodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { Analyze, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { ProfilerColors, type ChartSeries, type DataGridRow, type TimingMarker } from "@cse/ui";
+import { SymbolTable } from "./Symbols";
 
 /** Reads a .csetrace (either form) into the report the profiler shows. */
 export function OpenTrace(bytes: Uint8Array): TraceReport {
@@ -51,6 +52,15 @@ export function CollectedRows(report: TraceReport): DataGridRow[] {
 	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: site.Site, KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
 }
 
+/** Every error, where it happened read through the build's symbols (none: as recorded). */
+export function ErrorRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+	return report.Errors.map((error, i) => ({
+		Id: `${i}`,
+		Cells: { Thread: error.Thread, At: Ms(error.At), Message: error.Message, Where: error.Stack.map((frame) => symbols.Resolve(frame)).join("  <  ") || "-" },
+		Error: true,
+	}));
+}
+
 /** What only grew. */
 export function LeakRows(report: TraceReport): DataGridRow[] {
 	return report.Leaks.map((leak, i) => {
@@ -91,6 +101,7 @@ export function SummaryText(report: TraceReport): string {
 		`${report.Gc.length} GC`,
 		`${report.Stalls.length} stalls`,
 		`${report.Leaks.length} leaks`,
+		`${report.Errors.length} errors`,
 	];
 	if (report.Truncated.length > 0) parts.push(`truncated: ${report.Truncated.join(", ")}`);
 	return parts.join("  |  ");

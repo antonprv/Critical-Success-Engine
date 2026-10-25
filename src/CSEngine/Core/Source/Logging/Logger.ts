@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { LogType } from "./LogType";
+import { Trace } from "../Engine/Diagnostics/Trace";
 import { WorkerScope } from "../Workers/Common/WorkerScope";
 
 export class Logger {
@@ -43,6 +44,8 @@ export class Logger {
 
 	public static LogError( message: string ): void {
 		Logger.Write( LogType.Error, message );
+		// the profiler's recording keeps every error (with its stack)
+		Trace.Error( message );
 	}
 
 	/**
@@ -52,10 +55,10 @@ export class Logger {
 	public static LogException( error: unknown, context?: string ): void {
 		const detail = error instanceof Error ? ( error.stack
 			?? error.message ) : String( error );
-		Logger.Write(
-			LogType.Error,
-			context ? `${ context }\n${ detail }` : detail,
-		);
+		const text = context ? `${ context }\n${ detail }` : detail;
+
+		Logger.Write( LogType.Error, text );
+		Trace.Error( text );
 	}
 
 	/**

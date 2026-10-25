@@ -18,6 +18,7 @@ import { MemoryBackend, SettingsStorage } from "../Storage/SettingsStorage";
 import { SettingsService } from "../Services/SettingsService";
 import type { ProjectInput } from "../Input/InputActions";
 import { ChannelHub } from "../Core/Channels";
+import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import {
 	GameLogicMsg,
@@ -209,6 +210,7 @@ export class GameLogicRuntime {
 			Input: this._input,
 			Ui: this._ui,
 			Settings: new SettingsService( this._channels, storage ),
+			Cheats: new CheatsService( this._channels ),
 			Storage: storage,
 			Data: data,
 			Audio: AudioGameLogicPart && ports.audio

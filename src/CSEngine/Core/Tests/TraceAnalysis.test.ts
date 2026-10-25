@@ -63,7 +63,15 @@ describe( "TraceAnalysis", () => {
 			{ Name: "tied", Start: 10, Ms: 0.5 },
 			{ Name: "next", Start: 10, Ms: 1 },
 		] ).map( ( span ) => [span.Name, span.Depth] ) )
-			.toEqual( [["outer", 0], ["inner", 1], ["deep", 2], ["next", 0], ["tied", 1]] );
+			.toEqual(
+				[
+					["outer", 0],
+					["inner", 1],
+					["deep", 2],
+					["next", 0],
+					["tied", 1],
+				],
+			);
 	} );
 
 	it( "finds a thread's gaps much longer than its usual ones", () => {
@@ -177,7 +185,11 @@ describe( "TraceAnalysis", () => {
 					] ),
 					Thread(
 						"Render",
-						[...frames, [TraceKind.Span, "render", 100, 25], [TraceKind.Wait, "Gpu", 1, 0.5]],
+						[
+							...frames,
+							[TraceKind.Span, "render", 100, 25],
+							[TraceKind.Wait, "Gpu", 1, 0.5],
+						],
 						true,
 					),
 					Thread( "Ui", [[TraceKind.Frame, "Frame", 0, 5]] ),
@@ -293,6 +305,26 @@ describe( "TraceAnalysis", () => {
 			).toBe( 4 );
 		},
 	);
+
+	it( "lists every error with its stack, in time order", () => {
+		const report = Analyze( File( [
+			Thread(
+				"Render",
+				[[TraceKind.Error, "late\n    at b (x.js:1:2)", 9, 0]],
+			),
+			Thread( "GameLogic", [[TraceKind.Error, "early", 3, 0]] ),
+		] ) );
+
+		expect( report.Errors ).toEqual( [
+			{ Thread: "GameLogic", At: 3, Message: "early", Stack: [] },
+			{
+				Thread: "Render",
+				At: 9,
+				Message: "late",
+				Stack: ["at b (x.js:1:2)"],
+			},
+		] );
+	} );
 
 	it( "lists at most the top causes, collections first", () => {
 		const frame = { Index: 0, Start: 0, Ms: 10 };

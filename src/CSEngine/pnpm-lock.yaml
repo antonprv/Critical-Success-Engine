@@ -652,6 +652,9 @@ importers:
       '@cse/ui':
         specifier: workspace:*
         version: link:../../Modules/Engine/UI
+      source-map-js:
+        specifier: 1.2.2
+        version: 1.2.2
       vue:
         specifier: ^3.5.43
         version: 3.5.43(typescript@6.0.3)

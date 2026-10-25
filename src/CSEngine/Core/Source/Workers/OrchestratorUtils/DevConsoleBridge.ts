@@ -18,6 +18,15 @@ import {
 	DiagnosticsHub,
 	type PortTarget,
 } from "../../Engine/Diagnostics/DiagnosticsHub";
+import {
+	CheatsChannel, type CheatsMessage,
+} from "../../Engine/Services/CheatsService";
+
+/** What the bridge needs of the page's channels (the engine's ChannelHub). */
+export interface CheatChannels {
+	Post( channel: string, payload: unknown ): void;
+	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
+}
 
 /** What the desktop shell's preload offers the console (ElectronShell). */
 export interface DesktopProfiler {
@@ -165,6 +174,51 @@ export class DevConsoleBridge {
 			true,
 		);
 		SetPageConsole( this.Console );
+	}
+
+	/**
+	 * The game's cheats there are now: console commands the game logic runs.
+	 */
+	private readonly _cheats = new Set<string>();
+
+	private _cheatRuns = 0;
+
+	/**
+	 * Links the game's cheats (CheatsService, over the engine's channels): the
+	 * list the game logic sends becomes console commands, which run there; what
+	 * they say back goes to the log.
+	 */
+	public LinkCheats( channels: CheatChannels ): void {
+		channels.On( CheatsChannel, ( payload ) => {
+			const message = payload as CheatsMessage;
+
+			if ( message.Op === "result" ) {
+				for ( const line of message.Lines ) {
+					this.Console.Log( line );
+				}
+				return;
+			}
+			if ( message.Op !== "list" ) {
+				return;
+			}
+			for ( const name of this._cheats ) {
+				this.Console.Manager.RemoveCommand( name );
+			}
+			this._cheats.clear();
+			for ( const cheat of message.Commands ) {
+				this._cheats.add( cheat.Name );
+				this.Console.Manager.AddCommand( {
+					Name: cheat.Name,
+					Help: `${ cheat.Help } (a cheat)`,
+					Execute: ( args ) => channels.Post( CheatsChannel, {
+						Op: "run", Id: ++this._cheatRuns, Name: cheat.Name,
+						Args: args,
+					} ),
+				} );
+			}
+		} );
+		// the game may have added its cheats before the page listened
+		channels.Post( CheatsChannel, { Op: "list", Commands: [] } );
 	}
 
 	/** When the sync call ran (epoch ms; 0: not yet). */
