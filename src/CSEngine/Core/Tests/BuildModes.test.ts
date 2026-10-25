@@ -59,7 +59,7 @@ describe( "the four build modes", () => {
 					controlFlowFlattening: false,
 					deadCodeInjection: false,
 					renameProperties: false,
-					stringArray: true,
+					stringArray: false,
 				},
 			);
 	} );
@@ -86,7 +86,7 @@ describe( "the four build modes", () => {
 				.toHaveBeenCalledWith(
 					"let secret;",
 					expect.objectContaining(
-						{ inputFileName: "assets/index.js", stringArray: true },
+						{ inputFileName: "assets/index.js", renameGlobals: true },
 					),
 				);
 			expect( await hook( "x", { fileName: "assets/style.css" } ) )
@@ -115,7 +115,8 @@ describe( "the four build modes", () => {
 			);
 
 			expect( result.Code ).not.toContain( "SecretPlan" );
-			expect( result.Code ).not.toContain( "launch the rockets" );
+			// (its strings stay: a decoder call on each would slow the hot code)
+			expect( result.Code ).toContain( "launch" );
 			new Function( result.Code )();
 			expect( ( globalThis as { result?: string; } ).result )
 				.toBe( "launch the rockets3" );

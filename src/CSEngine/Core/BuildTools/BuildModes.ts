@@ -45,9 +45,11 @@ export const IsHardened = ( configuration: BuildConfiguration ): boolean => (
 );
 
 /**
- * The obfuscator's settings: names and strings hidden, the code's shape left
- * alone - control flow flattening and dead code make hot code several times
- * slower (the engine aims at 600 fps), and properties keep their names (the
+ * The obfuscator's settings: every name a chunk declares hidden; the code's
+ * shape and its strings left alone - the string array put a decoder call on
+ * every literal of the hot code (the perf stand: physics-2000 1842 -> 733 fps,
+ * coin-hunt 5017 -> 3393; without it 1857 and 5648), control flow flattening
+ * and dead code are slower still - and properties keep their names (the
  * workers' messages and the UI documents read them).
  */
 export const ObfuscatorOptions = {
@@ -59,16 +61,11 @@ export const ObfuscatorOptions = {
 	renameGlobals: true,
 	renameProperties: false,
 	transformObjectKeys: false,
-	stringArray: true,
-	stringArrayEncoding: ["base64"],
-	stringArrayThreshold: 0.75,
-	stringArrayRotate: true,
-	stringArrayShuffle: true,
-	// Vite fills these in after the chunks are rendered: the hashed names of
-	// chunks (!~{00E}~) and its preload helpers. Hidden in the string array
-	// they'd be left unfilled, and every dynamic import would fail.
+	stringArray: false,
+	// (were the string array ever on: Vite fills these in after the chunks are
+	// rendered - the hashed names of chunks, !~{00E}~, and its preload helpers;
+	// hidden in the array they'd stay unfilled and every dynamic import fail)
 	reservedStrings: ["!~\\{[0-9A-Za-z]+\\}~", "__VITE", "__vite"],
-	stringArrayWrappersCount: 1,
 	splitStrings: false,
 	controlFlowFlattening: false,
 	deadCodeInjection: false,
