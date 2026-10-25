@@ -64,6 +64,10 @@ export const ObfuscatorOptions = {
 	stringArrayThreshold: 0.75,
 	stringArrayRotate: true,
 	stringArrayShuffle: true,
+	// Vite fills these in after the chunks are rendered: the hashed names of
+	// chunks (!~{00E}~) and its preload helpers. Hidden in the string array
+	// they'd be left unfilled, and every dynamic import would fail.
+	reservedStrings: ["!~\\{[0-9A-Za-z]+\\}~", "__VITE", "__vite"],
 	stringArrayWrappersCount: 1,
 	splitStrings: false,
 	controlFlowFlattening: false,

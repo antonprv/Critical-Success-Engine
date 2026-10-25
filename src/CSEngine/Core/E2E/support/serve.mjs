@@ -5,6 +5,7 @@
 //   mock 4173 - the stand-in physics runtime from E2E/fixtures/mock-physics, plus the log sink on :4790 (GET /lines)
 //   none 4174 - no physics build at all
 //   real 4175 - the real publish output (CI, after the wasm step), cross-origin isolated as the desktop shell serves it
+//   console 4176 - as mock, but a Test build (hardened, with the developer console): the console's own tests
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -15,8 +16,8 @@ import { build, preview } from "vite";
 
 const [variant, portArgument] = process.argv.slice(2);
 const port = Number(portArgument);
-if (!["mock", "none", "real"].includes(variant) || !Number.isInteger(port)) {
-	console.error("usage: node E2E/support/serve.mjs <mock|none|real> <port>");
+if (!["mock", "none", "real", "console"].includes(variant) || !Number.isInteger(port)) {
+	console.error("usage: node E2E/support/serve.mjs <mock|none|real|console> <port>");
 	process.exit(2);
 }
 
@@ -25,7 +26,7 @@ const work = resolve(root, ".e2e", variant);
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
-if (variant === "mock") {
+if (variant === "mock" || variant === "console") {
 	const framework = join(work, "physics", "_framework");
 	cpSync(join(root, "E2E/fixtures/mock-physics"), framework, { recursive: true });
 	// Like the real publish output, the runtime's .wasm is shipped gzip-only (GzipCompressWasmAssets.targets).
@@ -43,7 +44,7 @@ if (variant === "mock") {
 }
 
 const outDir = join(work, "dist");
-await build({ root, configFile: join(root, "vite.config.ts"), build: { outDir, emptyOutDir: true }, logLevel: "warn" });
+await build({ root, configFile: join(root, "vite.config.ts"), build: { outDir, emptyOutDir: true }, logLevel: "warn", ...variant === "console" ? { mode: "test" } : {} });
 
 if (variant === "mock") {
 	const lines = [];

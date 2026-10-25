@@ -73,6 +73,8 @@
    pointer-events is inherited: the root canvas follows its document, every other widget takes clicks unless it says not. */
 .win-ui-host { position: absolute; inset: 0; pointer-events: none; }
 .win-ui-host__layer { position: absolute; inset: 0; }
+/* The developer console is over everything (the stat overlays, a game's menus), as Unreal draws its console last. */
+.win-ui-host__layer:has(.dev-console) { z-index: 2; }
 .win-ui-host__layer > .win-layout { pointer-events: auto; }
 .win-ui-host__layer > .win-layout.win-layout--click-through { pointer-events: none; }
 .win-ui-host__layer .win-layout__node:not(.win-layout__node--canvas) { pointer-events: auto; }

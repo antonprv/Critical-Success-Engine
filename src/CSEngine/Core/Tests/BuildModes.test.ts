@@ -120,6 +120,17 @@ describe( "the four build modes", () => {
 			expect( ( globalThis as { result?: string; } ).result )
 				.toBe( "launch the rockets3" );
 			expect( JSON.parse( result.Map ).version ).toBe( 3 );
+			// Vite's placeholders of chunk names stay as they are: it fills
+			// them in after the obfuscation
+			const chunk = obfuscate(
+				"export const load = () => import('./!~{00E}~.js'); const deps "
+					+ "= "
+				+ "'__VITE_PRELOAD__';",
+				{ ...ObfuscatorOptions, inputFileName: "b.js" },
+			);
+
+			expect( chunk.Code ).toContain( "!~{00E}~" );
+			expect( chunk.Code ).toContain( "__VITE_PRELOAD__" );
 		},
 	);
 

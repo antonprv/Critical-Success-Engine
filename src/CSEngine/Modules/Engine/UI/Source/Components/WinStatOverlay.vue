@@ -9,13 +9,14 @@ const props = defineProps<{ controller?: StatOverlayController; }>();
 const c = UseControl(props.controller ?? new StatOverlayController());
 defineExpose({ controller: c });
 
-/** stat unitgraph as Unreal draws it: 2 px a sample, the target time at 85 % of the height. */
+/** stat unitgraph: 2 px a sample, as Unreal; the target time at 85 % of the height, or lower when frames take longer. */
 const Width = 240, Height = 120;
 
 const graph = computed(() => {
 	const lines = c.Graph;
 	if (!lines) return null;
-	const msHeight = (Height * 0.85) / c.TargetMs;
+	const longest = Math.max(c.TargetMs / 0.85, ...lines.flatMap((line) => line.Values).map((value) => value * 1.1));
+	const msHeight = Height / longest;
 	return {
 		target: Height - c.TargetMs * msHeight,
 		lines: lines.map((line) => ({

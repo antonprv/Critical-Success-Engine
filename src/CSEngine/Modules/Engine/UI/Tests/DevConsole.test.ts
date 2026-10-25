@@ -221,7 +221,7 @@ const Panels = (): StatPanel[] => [
 ];
 
 describe("WinStatOverlay", () => {
-	it("draws the panels' rows, titles to the left of their values, and stat unitgraph", () => {
+	it("draws the panels' rows, titles to the left of their values, and stat unitgraph", async () => {
 		const c = UseControl(new StatOverlayController());
 		expect(c.Graph).toBeNull();
 		c.SetPanels(Panels(), 2);
@@ -231,9 +231,13 @@ describe("WinStatOverlay", () => {
 		expect(rows.map((row) => row.text())).toEqual(["600.00 FPS", "Frame:   " + "1.67 ms"]);
 		expect(wrapper.find(".stat-overlay__title").attributes("style")).toContain("color: rgb(100, 255, 100)");
 		const line = wrapper.find("polyline");
-		// 1 ms is under the target (at 85 % of the height), 200 ms is clipped at the top
-		expect(line.attributes("points")).toBe("0,69.0 2,0.0");
-		expect(wrapper.find("line").attributes("y1")).toBe(`${120 - 120 * 0.85}`);
+		// frames far over the target: the axis reaches the longest (and a tenth), the target line near the bottom
+		expect(line.attributes("points")).toBe("0,119.5 2,10.9");
+		expect(Number(wrapper.find("line").attributes("y1"))).toBeCloseTo(120 - 2 * 120 / 220);
+		// frames within it: the target at 85 % of the height
+		c.SetPanels([{ ...Panels()[1]!, Graph: [{ Name: "Frame", Color: "red", Values: [1] }] }], 2);
+		await nextTick();
+		expect(Number(wrapper.find("line").attributes("y1"))).toBeCloseTo(120 - 120 * 0.85);
 		c.SetPanels([Panels()[0]!]);
 		expect(c.TargetMs).toBe(2);
 		expect(mount(WinStatOverlay).find("svg").exists()).toBe(false);
@@ -304,6 +308,15 @@ describe("EngineScreens: the developer console", () => {
 		console.Change();
 		await settle();
 		expect(manager.IsShown(EngineConsoleId)).toBe(false);
+		// opened again: a new document, wired too
+		console.Mode = "typing";
+		console.Change();
+		await settle();
+		const again = manager.Get(EngineConsoleId)!.Controller<DevConsoleController>("Console");
+		expect(again).not.toBe(controller);
+		again.Input("stat unit");
+		again.KeyDown("Enter");
+		expect(console.Submit).toHaveBeenLastCalledWith("stat unit");
 		screens.Dispose();
 	});
 

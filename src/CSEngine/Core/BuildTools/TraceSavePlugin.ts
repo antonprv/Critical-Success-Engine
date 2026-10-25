@@ -52,26 +52,35 @@ export async function SaveTrace(
 }
 
 /**
- * `vite dev`: a trace the developer console stops goes into the project's
- * Saved/Profiling (a page can't write files itself).
+ * `vite dev` and `vite preview`: a trace the developer console stops goes into
+ * the project's Saved/Profiling (a page can't write files itself).
  */
 export function TraceSavePlugin( projectDirectory: string ): Plugin {
+	const handle = (
+		request: IncomingMessage,
+		response: ServerResponse,
+	): void => {
+		if ( request.method !== "POST" ) {
+			response.statusCode = 405;
+			response.end();
+			return;
+		}
+		SaveTrace( request, response, projectDirectory )
+			.catch( ( error: Error ) => {
+				response.statusCode = 500;
+				response.end( error.message );
+			} );
+	};
+
 	return {
 		name: "cse-trace-save",
 
 		configureServer( server ) {
-			server.middlewares.use( TraceSaveRoute, ( request, response ) => {
-				if ( request.method !== "POST" ) {
-					response.statusCode = 405;
-					response.end();
-					return;
-				}
-				SaveTrace( request, response, projectDirectory )
-					.catch( ( error: Error ) => {
-						response.statusCode = 500;
-						response.end( error.message );
-					} );
-			} );
+			server.middlewares.use( TraceSaveRoute, handle );
+		},
+
+		configurePreviewServer( server ) {
+			server.middlewares.use( TraceSaveRoute, handle );
 		},
 	};
 }

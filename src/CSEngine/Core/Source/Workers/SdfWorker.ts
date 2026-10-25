@@ -10,6 +10,7 @@ import {
 import { Logger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type { MainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
+import { SdfMsg } from "./Common/CommonEnums";
 
 /**
  * The SDF world's own worker (SdfWorkerHost does the work): GameLogic's
@@ -23,6 +24,12 @@ AttachDiagnostics( "Sdf" );
 
 self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
 	const message = event.data;
+
+	// only the page's Init: other messages (the console's diagnostics port) are
+	// not this handler's
+	if ( message.type !== SdfMsg.Init ) {
+		return;
+	}
 	const { gameLogicPort, renderPort, physicsPort, baseUrl } = message;
 	// (physics in another process: chunks copied, not transferred)
 	const toPhysics = message.physicsRemote

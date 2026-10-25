@@ -1704,6 +1704,9 @@ describe( "SdfWorker", () => {
 			physicsPort: new FakePort(),
 		};
 
+		// the console's diagnostics port first: not an Init, so no host from it
+		fakeSelf.Send( { type: "cse:diagnostics", port: new MessageChannel().port2 } );
+		expect( hosts ).toHaveLength( 0 );
 		fakeSelf.Send( { type: SdfMsg.Init, ...ports, baseUrl: "https://game.test/play/", physicsRemote: remote } );
 		return { host: hosts[0]!, ...ports };
 	}

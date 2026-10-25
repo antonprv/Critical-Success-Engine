@@ -58,8 +58,14 @@ export default defineConfig( {
 	projects: [
 		{
 			name: "site",
-			testMatch: /^(?!.*no-physics|.*real-physics).*\.spec\.ts$/,
+			testMatch: /^(?!.*no-physics|.*real-physics|.*dev-console).*\.spec\.ts$/,
 			use: { baseURL: "http://127.0.0.1:4173" },
+		},
+		{
+			// a Test build: the developer console is there
+			name: "console",
+			testMatch: /dev-console\.spec\.ts$/,
+			use: { baseURL: "http://127.0.0.1:4176" },
 		},
 		{
 			name: "no-physics",
@@ -99,6 +105,12 @@ export default defineConfig( {
 		{
 			command: "node E2E/support/serve.mjs mock 4173",
 			url: "http://127.0.0.1:4173/",
+			timeout: 300_000,
+			reuseExistingServer: false,
+		},
+		{
+			command: "node E2E/support/serve.mjs console 4176",
+			url: "http://127.0.0.1:4176/",
 			timeout: 300_000,
 			reuseExistingServer: false,
 		},

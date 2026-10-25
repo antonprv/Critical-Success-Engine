@@ -121,7 +121,8 @@ export class EngineScreens {
 
 	/** The console's screens follow it: its document while it is up, the stat overlays while any is on. */
 	private WireConsole(console: EngineConsole): void {
-		let wired = false;
+		// the document wired last: a closed console is disposed, the next ~ shows a new one to wire
+		let wired: UiDocument | null = null;
 		let timer: ReturnType<typeof setInterval> | null = null;
 		const drawStats = () => this.Enqueue(() => this.DrawStats(console));
 		const draw = () => {
@@ -132,8 +133,8 @@ export class EngineScreens {
 				}
 				const screen = await this._manager.Show(EngineConsoleId);
 				const controller = screen.Controller<DevConsoleController>("Console");
-				if (!wired) {
-					wired = true;
+				if (wired !== screen) {
+					wired = screen;
 					controller.SetCompleter((input) => console.Complete(input));
 					screen.On("Console", "submit", (line) => console.Submit(line as string));
 					screen.On("Console", "close", () => console.Close());

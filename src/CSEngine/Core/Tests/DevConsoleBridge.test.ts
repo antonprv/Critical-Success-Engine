@@ -454,6 +454,15 @@ describe( "TraceSavePlugin", () => {
 					handler = use;
 				} },
 			} );
+			// the preview server takes the same route
+			let previewed: unknown = null;
+
+			( plugin.configurePreviewServer as ( server: unknown ) => void )( {
+				middlewares: { use: ( route: string, use: unknown ) => {
+					previewed = route === TraceSaveRoute ? use : null;
+				} },
+			} );
+			expect( previewed ).toBe( handler );
 			const get = { statusCode: 0, end: vi.fn() };
 
 			handler( { method: "GET" }, get );

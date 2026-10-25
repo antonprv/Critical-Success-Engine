@@ -37,6 +37,9 @@ test("the desktop app: the project browser creates a project from a template, op
 	const window = await (await Launch()).firstWindow();
 	await expect(doc(window, "ProjectBrowser")).toBeVisible();
 	expect(await window.title()).toBe("Critical Success Engine - Projects");
+	// the main window appears at once: its layer is the main one, with no animation playing in
+	await expect(doc(window, "ProjectBrowser")).toHaveClass(/win-ui-host__layer--main/);
+	await expect(window.locator(".win-ui-layer-enter-active")).toHaveCount(0);
 	await expect(doc(window, "ProjectBrowser").locator('[data-name="Projects"] .win-listview__row')).toHaveCount(0);
 
 	await button(window, "ProjectBrowser", "NewButton").click();
