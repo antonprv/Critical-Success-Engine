@@ -8,6 +8,7 @@ export const ProgramChannels = {
 	OpenDialog: "program:open-dialog",
 	SaveDialog: "program:save-dialog",
 	ReadText: "program:read-text",
+	ReadBytes: "program:read-bytes",
 	WriteText: "program:write-text",
 	SetTitle: "program:set-title",
 	Quit: "program:quit",

@@ -98,6 +98,7 @@ function Register(): void {
 		return result.canceled || !result.filePath ? null : Allow([result.filePath])[0]!;
 	});
 	handle(ProgramChannels.ReadText, (_event, path: string) => readFileSync(Checked(path), "utf8"));
+	handle(ProgramChannels.ReadBytes, (_event, path: string) => new Uint8Array(readFileSync(Checked(path))));
 	handle(ProgramChannels.WriteText, (_event, path: string, text: string) => {
 		const file = Checked(path);
 		mkdirSync(dirname(file), { recursive: true });

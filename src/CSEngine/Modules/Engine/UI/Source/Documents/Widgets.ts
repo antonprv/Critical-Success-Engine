@@ -21,6 +21,9 @@ import WinSolutionTree from "../Components/WinSolutionTree.vue";
 import WinDataGrid from "../Components/WinDataGrid.vue";
 import WinDevConsole from "../Components/WinDevConsole.vue";
 import WinStatOverlay from "../Components/WinStatOverlay.vue";
+import WinFrameTrack from "../Components/WinFrameTrack.vue";
+import WinTimingView from "../Components/WinTimingView.vue";
+import WinLineChart from "../Components/WinLineChart.vue";
 import { ButtonController } from "../Controls/ButtonController";
 import { CheckBoxController, CheckState } from "../Controls/CheckBoxController";
 import { ComboBoxController } from "../Controls/ComboBoxController";
@@ -40,6 +43,7 @@ import { SolutionTreeController, type SolutionTreeNode } from "../Controls/Solut
 import { DataGridController, type DataGridColumn } from "../Controls/DataGridController";
 import { DevConsoleController } from "../Controls/DevConsoleController";
 import { StatOverlayController } from "../Controls/StatOverlayController";
+import { FrameTrackController, LineChartController, TimingViewController } from "../Controls/ProfilerControllers";
 import { UseControl } from "../Core/UseControl";
 import { DialogResult, DialogResults } from "./DialogResult";
 import { IsJson, type JsonValue } from "./Json";
@@ -74,6 +78,12 @@ export const enum WidgetType {
 	DevConsole = "devconsole",
 	/** The console's stat overlays (stat fps, stat unit...). */
 	StatOverlay = "statoverlay",
+	/** The profiler's Frames panel (Unreal Insights'): a bar per frame. */
+	FrameTrack = "frametrack",
+	/** The profiler's Timing view: a track per thread, its spans nested. */
+	TimingView = "timingview",
+	/** Lines of counters over time (the profiler's counters and memory). */
+	LineChart = "linechart",
 }
 
 export const enum PropKind {
@@ -415,6 +425,18 @@ export const BuiltInWidgets = new WidgetRegistry()
 	.Register({
 		Type: WidgetType.StatOverlay, Label: "Stat overlay", Group: "Developer", Container: false, Size: [800, 500], Events: [], Props: [],
 		Component: Control(WinStatOverlay), CreateController: () => UseControl(new StatOverlayController()),
+	})
+	.Register({
+		Type: WidgetType.FrameTrack, Label: "Frames track", Group: "Profiler", Container: false, Size: [800, 80], Events: ["select"], Props: [],
+		Component: Control(WinFrameTrack), CreateController: () => UseControl(new FrameTrackController()),
+	})
+	.Register({
+		Type: WidgetType.TimingView, Label: "Timing view", Group: "Profiler", Container: false, Size: [800, 400], Events: ["select", "view"], Props: [],
+		Component: Control(WinTimingView), CreateController: () => UseControl(new TimingViewController()),
+	})
+	.Register({
+		Type: WidgetType.LineChart, Label: "Line chart", Group: "Profiler", Container: false, Size: [600, 180], Events: [], Props: [],
+		Component: Control(WinLineChart), CreateController: () => UseControl(new LineChartController()),
 	})
 	.Register({
 		Type: WidgetType.Slider, Label: "Slider", Container: false, Size: [160, 30], Events: ["change"], Component: Control(WinSlider),

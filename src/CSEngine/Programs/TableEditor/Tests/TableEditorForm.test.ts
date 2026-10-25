@@ -81,6 +81,7 @@ async function Open(options: { start?: string[]; storage?: MemoryBackend; lone?:
 		OpenDialog: vi.fn(async () => ["C:/Games/Starfall"]),
 		SaveDialog: vi.fn(async () => null),
 		ReadText: vi.fn(async (path: string) => lone[path]!),
+		ReadBytes: vi.fn(async () => new Uint8Array()),
 		WriteText: vi.fn(async (path: string, text: string) => { lone[path] = text; }),
 		SetTitle: vi.fn(async () => undefined),
 		OnOpenFiles: vi.fn((listener: (files: string[]) => void) => {

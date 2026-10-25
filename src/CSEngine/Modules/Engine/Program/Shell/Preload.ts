@@ -19,6 +19,7 @@ const native: ProgramNative = {
 	OpenDialog: (options = {}) => Call(ProgramChannels.OpenDialog, options),
 	SaveDialog: (options = {}) => Call(ProgramChannels.SaveDialog, options),
 	ReadText: (path) => Call(ProgramChannels.ReadText, path),
+	ReadBytes: (path) => Call(ProgramChannels.ReadBytes, path),
 	WriteText: (path, text) => Call(ProgramChannels.WriteText, path, text),
 	SetTitle: (title) => Call(ProgramChannels.SetTitle, title),
 	OnOpenFiles: (listener) => {

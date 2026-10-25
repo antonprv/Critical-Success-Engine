@@ -17,6 +17,9 @@ export * from "./Core/UseControl";
 
 // Controllers
 export * from "./Controls/ButtonController";
+export * from "./Controls/DevConsoleController";
+export * from "./Controls/StatOverlayController";
+export * from "./Controls/ProfilerControllers";
 export * from "./Controls/LabelController";
 export * from "./Controls/CheckBoxController";
 export * from "./Controls/ComboBoxController";

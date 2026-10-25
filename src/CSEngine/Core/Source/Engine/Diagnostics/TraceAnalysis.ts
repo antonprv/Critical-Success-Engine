@@ -1,0 +1,421 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { CollectedSite, CseTraceFile, GcEvent } from "./CseTrace";
+import { SummarizeFrames, type FrameSummary } from "./FrameStats";
+import { TraceKind, TraceStride } from "./Trace";
+
+/** A span on a thread's track, in milliseconds from the recording's start. */
+export interface TimelineSpan {
+	Name: string;
+	Start: number;
+	Ms: number;
+	/** How deep it sits in the spans around it (0: on its own). */
+	Depth: number;
+}
+
+/** A frame of the drawing thread. */
+export interface TimelineFrame {
+	Index: number;
+	Start: number;
+	Ms: number;
+}
+
+/**
+ * A time a thread stood still: a wait it recorded, or a gap in its loop much
+ * longer than its usual ones.
+ */
+export interface Stall {
+	Thread: string;
+	Start: number;
+	Ms: number;
+	/** The wait's name, or "Idle gap". */
+	Reason: string;
+}
+
+export interface ThreadTimeline {
+	Thread: string;
+	Spans: TimelineSpan[];
+	/** The deepest span's depth + 1: the track's rows. */
+	Rows: number;
+	Waits: TimelineSpan[];
+}
+
+/** Unreal Insights' Timers panel: each span name of each thread. */
+export interface TimerRow {
+	Thread: string;
+	Name: string;
+	Count: number;
+	TotalMs: number;
+	AverageMs: number;
+	MinMs: number;
+	MaxMs: number;
+}
+
+export interface CounterSeries {
+	Thread: string;
+	Name: string;
+	/** Milliseconds from the start. */
+	Times: number[];
+	Values: number[];
+}
+
+/**
+ * Something that only grew through the recording: its floor rose in every
+ * quarter.
+ */
+export interface Leak {
+	Thread: string;
+	Name: string;
+	From: number;
+	To: number;
+	PerSecond: number;
+}
+
+/** A frame among the worst 1 % (or 0.1 %), with what took its time. */
+export interface FrameDrop {
+	Frame: TimelineFrame;
+	Level: "1%" | "0.1%";
+	Causes: string[];
+}
+
+/** A collection, on the recording's clock. */
+export type TimelineGc = Omit<GcEvent, "Start"> & { Start: number; };
+
+export interface TraceReport {
+	Title: string;
+	/** Epoch ms of the recording's start: every Start is relative to it. */
+	Origin: number;
+	DurationMs: number;
+	Threads: ThreadTimeline[];
+	Frames: TimelineFrame[];
+	Summary: FrameSummary;
+	Drops: FrameDrop[];
+	Stalls: Stall[];
+	Timers: TimerRow[];
+	Counters: CounterSeries[];
+	Leaks: Leak[];
+	Gc: TimelineGc[];
+	Collected: CollectedSite[];
+	Bookmarks: { At: number; Name: string; }[];
+	Truncated: string[];
+}
+
+/**
+ * The gauges a leak is looked for in (sampled every 100 ms): memory, GPU
+ * objects.
+ */
+export function IsGauge( name: string ): boolean {
+	return name.startsWith( "Memory." ) || name.startsWith( "Gpu." );
+}
+
+/**
+ * Spans with their depths: a span inside another (it starts and ends within it)
+ * is one deeper.
+ */
+export function Nest( spans: Omit<TimelineSpan, "Depth">[] ): TimelineSpan[] {
+	const sorted = [...spans].sort(
+		( a, b ) => a.Start - b.Start || b.Ms - a.Ms,
+	);
+	const open: number[] = [];
+
+	return sorted.map( ( span ) => {
+		while ( open.length > 0 && open.at( -1 )! <= span.Start ) {
+			open.pop();
+		}
+		const depth = open.length;
+
+		open.push( span.Start + span.Ms );
+		return { ...span, Depth: depth };
+	} );
+}
+
+/**
+ * A thread's gaps between its outermost spans that are much longer than its
+ * usual ones (and over 2 ms).
+ */
+export function IdleGaps(
+	thread: string,
+	spans: readonly TimelineSpan[],
+): Stall[] {
+	const outer = spans.filter( ( span ) => span.Depth === 0 );
+	const gaps: { Start: number; Ms: number; }[] = [];
+
+	for ( let i = 1; i < outer.length; i++ ) {
+		const end = outer[i - 1]!.Start + outer[i - 1]!.Ms;
+
+		gaps.push( { Start: end, Ms: outer[i]!.Start - end } );
+	}
+	if ( gaps.length === 0 ) {
+		return [];
+	}
+	const sorted = gaps.map( ( gap ) => gap.Ms ).sort( ( a, b ) => a - b );
+	const limit = Math.max( 4 * sorted[Math.floor( sorted.length / 2 )]!, 2 );
+
+	return gaps.filter( ( gap ) => gap.Ms > limit )
+		.map(
+			( gap ) => ( {
+				Thread: thread,
+				Start: gap.Start,
+				Ms: gap.Ms,
+				Reason: "Idle gap",
+			} ),
+		);
+}
+
+/**
+ * The gauges whose floor (the least value of each quarter) rose in every
+ * quarter: what was never given back.
+ */
+export function FindLeaks( series: readonly CounterSeries[] ): Leak[] {
+	const leaks: Leak[] = [];
+
+	for ( const { Thread, Name, Times, Values } of series ) {
+		if ( !IsGauge( Name ) || Values.length < 8 ) {
+			continue;
+		}
+		const quarter = Math.floor( Values.length / 4 );
+		const floors = [0, 1, 2, 3].map(
+			( q ) => Math.min(
+				...Values.slice(
+					q * quarter,
+					q === 3 ? Values.length : ( q + 1 ) * quarter,
+				),
+			),
+		);
+		const rising = floors.every(
+			( floor, q ) => q === 0 || floor > floors[q - 1]!,
+		);
+		// bytes: by more than 5 % (a heap breathes); a count: by anything
+		const enough = Name.startsWith( "Memory." )
+			? floors[3]! > floors[0]! * 1.05
+			: true;
+
+		if ( rising && enough ) {
+			const seconds = Math.max(
+				1e-3,
+				( Times.at( -1 )! - Times[0]! ) / 1000,
+			);
+
+			leaks.push(
+				{
+					Thread,
+					Name,
+					From: floors[0]!,
+					To: floors[3]!,
+					PerSecond: ( floors[3]! - floors[0]! ) / seconds,
+				},
+			);
+		}
+	}
+	return leaks;
+}
+
+const Overlaps = ( start: number, ms: number, frame: TimelineFrame ) => (
+	start < frame.Start + frame.Ms && start + ms > frame.Start
+);
+
+/**
+ * What took a dropped frame's time: collections in it, threads that stood
+ * still, the longest work of each thread.
+ */
+export function Causes(
+	frame: TimelineFrame,
+	report: Pick<TraceReport, "Gc" | "Stalls" | "Threads">,
+	top = 5,
+): string[] {
+	const causes: { Ms: number; Text: string; }[] = [];
+
+	for ( const gc of report.Gc ) {
+		if ( Overlaps( gc.Start, gc.Ms, frame ) ) {
+			causes.push(
+				{
+					Ms: gc.Ms + 1e6,
+					Text:
+						`GC ${ gc.Kind } ${ gc.Ms.toFixed( 2 ) } ms `
+							+ `on ${ gc.Thread }`,
+				},
+			);
+		}
+	}
+	for ( const stall of report.Stalls ) {
+		if ( Overlaps( stall.Start, stall.Ms, frame ) ) {
+			causes.push(
+				{
+					Ms: stall.Ms,
+					Text:
+						`${ stall.Thread } stood `
+							+ `still ${ stall.Ms.toFixed( 2 ) } ms `
+							+ `(${ stall.Reason })`,
+				},
+			);
+		}
+	}
+	for ( const thread of report.Threads ) {
+		let longest: TimelineSpan | null = null;
+
+		for ( const span of thread.Spans ) {
+			if ( Overlaps( span.Start, span.Ms, frame ) && ( !longest
+				|| span.Ms > longest.Ms ) ) {
+				longest = span;
+			}
+		}
+		if ( longest && longest.Ms >= frame.Ms * 0.25 ) {
+			causes.push(
+				{
+					Ms: longest.Ms,
+					Text:
+						`${ thread.Thread }: ${ longest.Name } ${ longest.Ms.toFixed( 2 ) } ms`,
+				},
+			);
+		}
+	}
+	return causes.sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, top )
+		.map( ( cause ) => cause.Text );
+}
+
+/** Reads a recording into what the profiler shows. */
+export function Analyze( file: CseTraceFile ): TraceReport {
+	const origin = file.Started;
+	const threads: ThreadTimeline[] = [];
+	const counters: CounterSeries[] = [];
+	const timers = new Map<string, TimerRow>();
+	const stalls: Stall[] = [];
+	let frames: TimelineFrame[] = [];
+
+	for ( const trace of file.Threads ) {
+		const spans: Omit<TimelineSpan, "Depth">[] = [];
+		const waits: TimelineSpan[] = [];
+		const series = new Map<string, CounterSeries>();
+		const own: TimelineFrame[] = [];
+		const events = trace.Events;
+
+		for ( let i = 0; i < events.length; i += TraceStride ) {
+			const name = trace.Names[events[i + 1]!]!;
+			const start = events[i + 2]! - origin;
+			const value = events[i + 3]!;
+
+			switch ( events[i] as TraceKind ) {
+				case TraceKind.Span: {
+					spans.push( { Name: name, Start: start, Ms: value } );
+					const key = `${ trace.Thread }\u0000${ name }`;
+					const row = timers.get( key )
+						?? {
+							Thread: trace.Thread,
+							Name: name,
+							Count: 0,
+							TotalMs: 0,
+							AverageMs: 0,
+							MinMs: Infinity,
+							MaxMs: 0,
+						};
+
+					row.Count++;
+					row.TotalMs += value;
+					row.MinMs = Math.min( row.MinMs, value );
+					row.MaxMs = Math.max( row.MaxMs, value );
+					timers.set( key, row );
+					break;
+				}
+				case TraceKind.Wait:
+					waits.push(
+						{ Name: name, Start: start, Ms: value, Depth: 0 },
+					);
+					stalls.push(
+						{
+							Thread: trace.Thread,
+							Start: start,
+							Ms: value,
+							Reason: name,
+						},
+					);
+					break;
+				case TraceKind.Frame:
+					own.push( { Index: own.length, Start: start, Ms: value } );
+					break;
+				case TraceKind.Counter: {
+					const counter = series.get( name )
+						?? {
+							Thread: trace.Thread,
+							Name: name,
+							Times: [],
+							Values: [],
+						};
+
+					counter.Times.push( start );
+					counter.Values.push( value );
+					series.set( name, counter );
+					break;
+				}
+				case TraceKind.Mark:
+					break;
+			}
+		}
+		const nested = Nest( spans );
+
+		threads.push(
+			{
+				Thread: trace.Thread,
+				Spans: nested,
+				Rows: nested.reduce(
+					( rows, span ) => Math.max( rows, span.Depth + 1 ),
+					0,
+				),
+				Waits: waits,
+			},
+		);
+		stalls.push( ...IdleGaps( trace.Thread, nested ) );
+		counters.push( ...series.values() );
+		// the frames: the drawing thread's (Render), else the first thread that
+		// has any
+		if ( own.length > 0 && ( trace.Thread === "Render"
+			|| frames.length === 0 ) ) {
+			frames = own;
+		}
+	}
+	for ( const row of timers.values() ) {
+		row.AverageMs = row.TotalMs / row.Count;
+	}
+	const summary = SummarizeFrames( frames.map( ( frame ) => frame.Ms ) );
+	const gc = ( file.Host?.Gc
+		?? [] ).map(
+		( event ) => ( { ...event, Start: event.Start - origin } ),
+	);
+	const report: TraceReport = {
+		Title: file.Title,
+		Origin: origin,
+		DurationMs: file.Ended - file.Started,
+		Threads: threads,
+		Frames: frames,
+		Summary: summary,
+		Drops: [],
+		Stalls: stalls.sort( ( a, b ) => a.Start - b.Start ),
+		Timers: [...timers.values()].sort( ( a, b ) => b.TotalMs - a.TotalMs ),
+		Counters: counters,
+		Leaks: FindLeaks( counters ),
+		Gc: gc,
+		Collected: file.Host?.Collected ?? [],
+		Bookmarks: file.Bookmarks.map(
+			( mark ) => ( { At: mark.At - origin, Name: mark.Name } ),
+		),
+		Truncated: file.Threads.filter( ( thread ) => thread.Truncated )
+			.map( ( thread ) => thread.Thread ),
+	};
+
+	// the worst 1 % of frames by rank (as the 1 % low counts them), the worst
+	// 0.1 % among them; in time order
+	const worst = [...frames].sort(
+		( a, b ) => b.Ms - a.Ms || a.Index - b.Index,
+	);
+	const low1 = frames.length === 0
+		? 0
+		: Math.max( 1, Math.round( frames.length * 0.01 ) );
+	const low01 = Math.max( 1, Math.round( frames.length * 0.001 ) );
+
+	report.Drops = worst.slice( 0, low1 ).map( ( frame, rank ) => ( {
+		Frame: frame, Level: rank < low01 ? "0.1%" as const : "1%" as const,
+		Causes: Causes( frame, report ),
+	} ) )
+		.sort( ( a, b ) => a.Frame.Index - b.Frame.Index );
+	return report;
+}

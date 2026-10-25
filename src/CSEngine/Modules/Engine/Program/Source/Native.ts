@@ -42,6 +42,8 @@ export interface ProgramNative {
 	SaveDialog(options?: SaveOptions): Promise<string | null>;
 	/** Reads a file the user picked (or the program was started with). */
 	ReadText(path: string): Promise<string>;
+	/** Reads a binary file the user picked (or the program was started with): a release build's .csetrace. */
+	ReadBytes(path: string): Promise<Uint8Array>;
 	/** Writes a file the user picked to save to (atomically: a crash leaves the old one whole). */
 	WriteText(path: string, text: string): Promise<void>;
 	SetTitle(title: string): Promise<void>;
@@ -82,6 +84,10 @@ export class BrowserNative implements ProgramNative {
 		const text = this._files.get(path);
 		if (text === undefined) throw new Error(`There is no ${path} in this browser`);
 		return text;
+	}
+
+	public async ReadBytes(path: string): Promise<Uint8Array> {
+		return new TextEncoder().encode(await this.ReadText(path));
 	}
 
 	public async WriteText(path: string, text: string): Promise<void> {

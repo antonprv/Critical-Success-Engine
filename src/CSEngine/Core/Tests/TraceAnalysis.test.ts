@@ -1,0 +1,335 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import type { CseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
+import {
+	Analyze, Causes, FindLeaks, IdleGaps, IsGauge, Nest, type CounterSeries,
+} from "../Source/Engine/Diagnostics/TraceAnalysis";
+import {
+	TraceKind,
+	TraceStride,
+	type ThreadTrace,
+} from "../Source/Engine/Diagnostics/Trace";
+
+/** A thread's trace from [kind, name, start (ms after 1000), value] rows. */
+function Thread(
+	thread: string,
+	rows: [TraceKind, string, number, number][],
+	truncated = false,
+): ThreadTrace {
+	const names: string[] = [];
+	const events = new Float64Array( rows.length * TraceStride );
+
+	rows.forEach( ( [kind, name, start, value], i ) => {
+		if ( !names.includes( name ) ) {
+			names.push( name );
+		}
+		events.set(
+			[kind, names.indexOf( name ), 1000 + start, value],
+			i * TraceStride,
+		);
+	} );
+	return {
+		Thread: thread,
+		Names: names,
+		Events: events,
+		Truncated: truncated,
+	};
+}
+
+function File(
+	threads: ThreadTrace[],
+	host: CseTraceFile["Host"] = null,
+): CseTraceFile {
+	return {
+		Format: 1,
+		Kind: "csetrace",
+		Title: "Coin Hunt",
+		Started: 1000,
+		Ended: 3000,
+		Threads: threads,
+		Bookmarks: [{ At: 1500, Name: "Boss" }],
+		Host: host,
+	};
+}
+
+describe( "TraceAnalysis", () => {
+	it( "nests spans by containment", () => {
+		expect( Nest( [
+			{ Name: "inner", Start: 1, Ms: 2 },
+			{ Name: "outer", Start: 0, Ms: 10 },
+			{ Name: "deep", Start: 1.5, Ms: 0.5 },
+			{ Name: "tied", Start: 10, Ms: 0.5 },
+			{ Name: "next", Start: 10, Ms: 1 },
+		] ).map( ( span ) => [span.Name, span.Depth] ) )
+			.toEqual( [["outer", 0], ["inner", 1], ["deep", 2], ["next", 0], ["tied", 1]] );
+	} );
+
+	it( "finds a thread's gaps much longer than its usual ones", () => {
+		const spans = Nest(
+			[0, 2, 4, 6, 20].map(
+				( start ) => ( { Name: "tick", Start: start, Ms: 1 } ),
+			),
+		);
+
+		expect( IdleGaps( "GameLogic", spans ) )
+			.toEqual(
+				[{ Thread: "GameLogic", Start: 7, Ms: 13, Reason: "Idle gap" }],
+			);
+		expect( IdleGaps( "Ui", Nest( [{ Name: "one", Start: 0, Ms: 1 }] ) ) )
+			.toEqual( [] );
+	} );
+
+	it(
+		"calls a gauge a leak only when its floor rose in every quarter",
+		() => {
+			const series = (
+				Name: string,
+				Values: number[],
+			): CounterSeries => ( {
+				Thread: "Render",
+				Name,
+				Times: Values.map( ( _, i ) => i * 500 ),
+				Values,
+			} );
+
+			expect(
+				IsGauge( "Memory.JsHeapUsed" )
+				&& IsGauge( "Gpu.textures" )
+				&& !IsGauge( "draws" ),
+			).toBe( true );
+			expect( FindLeaks( [
+				series( "Gpu.textures", [1, 2, 2, 3, 3, 4, 4, 5] ),
+				// a heap that breathes: its floor stays
+				series(
+					"Memory.JsHeapUsed",
+					[100, 150, 100, 160, 100, 170, 100, 180],
+				),
+				// grows, but by under 5 %
+				series(
+					"Memory.Wasm",
+					[100, 100, 101, 101, 102, 102, 103, 103],
+				),
+				series( "draws", [1, 2, 3, 4, 5, 6, 7, 8] ),
+				series( "Gpu.programs", [1, 2, 3] ),
+			] ) )
+				.toEqual(
+					[
+						{
+							Thread: "Render",
+							Name: "Gpu.textures",
+							From: 1,
+							To: 4,
+							PerSecond: 3 / 3.5,
+						},
+					],
+				);
+			expect(
+				FindLeaks(
+					[
+						series(
+							"Memory.Heap",
+							[100, 100, 120, 120, 140, 140, 160, 160],
+						),
+					],
+				)[0]!.To,
+			).toBe( 160 );
+			expect(
+				FindLeaks(
+					[
+						{
+							Thread: "x",
+							Name: "Gpu.a",
+							Times: Array( 8 ).fill( 0 ),
+							Values: [1, 1, 2, 2, 3, 3, 4, 4],
+						},
+					],
+				)[0]!.PerSecond,
+			).toBe( 3000 );
+		},
+	);
+
+	it(
+		"reads a recording: tracks, frames, timers, counters, collections, "
+			+ "drops and their causes",
+		() => {
+			const frames: [TraceKind, string, number, number][] = Array.from(
+				{ length: 200 },
+				( _, i ) => (
+					[
+						TraceKind.Frame,
+						"Frame",
+						i * 2,
+						i === 50 ? 30 : i === 120 ? 12 : 2,
+					]
+				),
+			);
+			const report = Analyze( File(
+				[
+					Thread( "GameLogic", [
+						[TraceKind.Span, "logic", 0, 1],
+						[TraceKind.Span, "csharp", 0.2, 0.5],
+						[TraceKind.Span, "logic", 2, 3],
+						[TraceKind.Mark, "Loaded", 0, 0],
+						[TraceKind.Counter, "Memory.JsHeapUsed", 0, 10],
+						[TraceKind.Wait, "Physics", 100, 20],
+					] ),
+					Thread(
+						"Render",
+						[...frames, [TraceKind.Span, "render", 100, 25], [TraceKind.Wait, "Gpu", 1, 0.5]],
+						true,
+					),
+					Thread( "Ui", [[TraceKind.Frame, "Frame", 0, 5]] ),
+				],
+				{
+					Gc: [
+						{
+							Thread: "Render",
+							Start: 1105,
+							Ms: 2,
+							Kind: "Major",
+							HeapBefore: 9,
+							HeapAfter: 4,
+						},
+					],
+					Collected: [
+						{ Thread: "Render", Site: "Tick", Bytes: 1, Count: 1 },
+					],
+				},
+			) );
+
+			expect( [report.Title, report.Origin, report.DurationMs] )
+				.toEqual( ["Coin Hunt", 1000, 2000] );
+			expect(
+				report.Threads.map(
+					( thread ) => (
+						[
+							thread.Thread,
+							thread.Rows,
+							thread.Spans.length,
+							thread.Waits.length,
+						]
+					),
+				),
+			).toEqual( [
+				["GameLogic", 2, 3, 1], ["Render", 1, 1, 1], ["Ui", 0, 0, 0],
+			] );
+			// the drawing thread's frames, not the UI's
+			expect( report.Frames ).toHaveLength( 200 );
+			expect( report.Summary.Frames ).toBe( 200 );
+			expect( report.Timers[0] )
+				.toEqual(
+					{
+						Thread: "Render",
+						Name: "render",
+						Count: 1,
+						TotalMs: 25,
+						AverageMs: 25,
+						MinMs: 25,
+						MaxMs: 25,
+					},
+				);
+			expect( report.Timers.find( ( row ) => row.Name === "logic" ) )
+				.toMatchObject(
+					{ Count: 2, TotalMs: 4, AverageMs: 2, MinMs: 1, MaxMs: 3 },
+				);
+			expect( report.Counters )
+				.toEqual(
+					[
+						{
+							Thread: "GameLogic",
+							Name: "Memory.JsHeapUsed",
+							Times: [0],
+							Values: [10],
+						},
+					],
+				);
+			expect( report.Gc[0]!.Start ).toBe( 105 );
+			expect( report.Collected ).toHaveLength( 1 );
+			expect( report.Bookmarks ).toEqual( [{ At: 500, Name: "Boss" }] );
+			expect( report.Truncated ).toEqual( ["Render"] );
+			expect( report.Stalls.map( ( stall ) => stall.Reason ) )
+				.toEqual( ["Gpu", "Physics"] );
+			// 200 frames: the worst two are the 1 %, the worst one the 0.1 %
+			expect(
+				report.Drops.map( ( drop ) => [drop.Frame.Index, drop.Level] ),
+			)
+				.toEqual( [[50, "0.1%"], [120, "1%"]] );
+			expect( report.Drops[0]!.Causes ).toEqual( [
+				"GC Major 2.00 ms on Render", "Render: render 25.00 ms",
+				"GameLogic stood still 20.00 ms (Physics)",
+			] );
+			expect( report.Drops[1]!.Causes ).toEqual( [] );
+		},
+	);
+
+	it(
+		"is empty for a recording without frames, and takes any thread's "
+			+ "frames without a render thread",
+		() => {
+			const empty = Analyze( File( [] ) );
+
+			expect(
+				[
+					empty.Frames.length,
+					empty.Drops.length,
+					empty.Gc.length,
+					empty.Collected.length,
+				],
+			).toEqual( [0, 0, 0, 0] );
+			expect(
+				Analyze(
+					File(
+						[
+							Thread(
+								"Main",
+								[[TraceKind.Frame, "Frame", 0, 4]],
+							),
+							Thread( "Ui", [[TraceKind.Frame, "Frame", 0, 9]] ),
+						],
+					),
+				).Frames[0]!.Ms,
+			).toBe( 4 );
+		},
+	);
+
+	it( "lists at most the top causes, collections first", () => {
+		const frame = { Index: 0, Start: 0, Ms: 10 };
+		const causes = Causes( frame, {
+			Gc: [
+				{
+					Thread: "Main",
+					Start: 1,
+					Ms: 1,
+					Kind: "Minor",
+					HeapBefore: 0,
+					HeapAfter: 0,
+				},
+				{
+					Thread: "Main",
+					Start: 50,
+					Ms: 1,
+					Kind: "Minor",
+					HeapBefore: 0,
+					HeapAfter: 0,
+				},
+			],
+			Stalls: [{ Thread: "Ui", Start: 2, Ms: 8, Reason: "Idle gap" }],
+			Threads: [
+				{
+					Thread: "Render",
+					Rows: 1,
+					Waits: [],
+					Spans: [
+						{ Name: "a", Start: 0, Ms: 2, Depth: 0 },
+						{ Name: "b", Start: 0, Ms: 9, Depth: 0 },
+					],
+				},
+			],
+		}, 2 );
+
+		expect( causes )
+			.toEqual( ["GC Minor 1.00 ms on Main", "Render: b 9.00 ms"] );
+	} );
+} );

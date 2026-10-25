@@ -24,6 +24,7 @@ function Native(): ProgramNative & { Quit: ReturnType<typeof vi.fn>; SetTitle: R
 		OpenDialog: vi.fn(async () => ["C:/picked.txt"]),
 		SaveDialog: vi.fn(async () => null),
 		ReadText: vi.fn(async () => "one\ntwo"),
+		ReadBytes: vi.fn(async () => new Uint8Array()),
 		WriteText: vi.fn(async () => undefined),
 		SetTitle: vi.fn(async () => undefined),
 		OnOpenFiles: vi.fn(() => () => undefined),
@@ -153,6 +154,7 @@ describe("the browser's stand-in for the native side", () => {
 		await expect(native.ReadText("a.txt")).rejects.toThrow(/no a.txt/);
 		await native.WriteText("a.txt", "x");
 		expect(await native.ReadText("a.txt")).toBe("x");
+		expect([...await native.ReadBytes("a.txt")]).toEqual([0x78]);
 		await native.SetTitle("T");
 		expect(page.document.title).toBe("T");
 		native.OnOpenFiles()();
