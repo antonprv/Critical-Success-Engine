@@ -96,6 +96,40 @@ describe( "the renderer", () => {
 		renderer.Dispose();
 	} );
 
+	it( "shows the canvas at most every ShowEveryMs: the frames between drawn into a target of its size, made again when it changes", async () => {
+		const { gl } = FakeGl();
+		const { three, Make } = FakeThree( { gl } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make } );
+		const scene = new CsScene();
+		let now = 100;
+
+		vi.spyOn( performance, "now" ).mockImplementation( () => now );
+		renderer.ShowEveryMs = 4;
+		renderer.Render( scene ); // shown
+		now = 102;
+		renderer.Render( scene ); // not: into the target
+		const first = three.setRenderTarget.mock.calls[0]![0] as RenderTarget;
+
+		expect( [ first.width, first.height ] ).toEqual( [ 640, 480 ] );
+		expect( three.setRenderTarget.mock.calls ).toEqual( [ [ first ], [ null ] ] );
+		now = 103;
+		renderer.Render( scene ); // the same target
+		expect( three.setRenderTarget.mock.calls[2]![0] ).toBe( first );
+		three.getDrawingBufferSize.mockImplementation( ( size: Vector2 ) => size.set( 800, 600 ) );
+		renderer.Render( scene ); // a new size: a new target
+		expect( ( three.setRenderTarget.mock.calls[4]![0] as RenderTarget ).width ).toBe( 800 );
+		three.getDrawingBufferSize.mockImplementation( ( size: Vector2 ) => size.set( 800, 500 ) );
+		renderer.Render( scene ); // the height alone
+		expect( ( three.setRenderTarget.mock.calls[6]![0] as RenderTarget ).height ).toBe( 500 );
+		now = 104;
+		const calls = three.setRenderTarget.mock.calls.length;
+
+		renderer.Render( scene ); // 4 ms after: shown
+		expect( three.setRenderTarget.mock.calls.length ).toBe( calls );
+		renderer.Dispose();
+		vi.restoreAllMocks();
+	} );
+
 	it( "draws on WebGL2 with a fence a frame, and counts the frames still on the GPU", async () => {
 		const { gl, signalled } = FakeGl();
 		const { three, made, Make } = FakeThree( { gl } );

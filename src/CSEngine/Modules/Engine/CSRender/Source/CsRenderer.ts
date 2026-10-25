@@ -10,6 +10,7 @@ import {
 	Vector2,
 	WebGPURenderer,
 	Color,
+	RenderTarget as RenderTargetClass,
 	type Camera,
 	type RenderTarget,
 	type Scene,
@@ -407,13 +408,58 @@ export class CsRenderer {
 			}
 		}
 		const pipeline = this.Pipeline( scene );
+		const target = this.Unshown();
 
+		if ( target ) {
+			( this._three as unknown as PassRenderer ).setRenderTarget(
+				target,
+			);
+		}
 		if ( pipeline ) {
 			pipeline.render();
 		} else {
 			this._three.render( scene.Scene, scene.Camera );
 		}
+		if ( target ) {
+			( this._three as unknown as PassRenderer ).setRenderTarget( null );
+		}
 		this.Fence();
+	}
+
+	/**
+	 * Shown on the canvas at most this often (ms; 0: every frame). Uncapped -
+	 * the measuring mode - draws thousands of frames a second, and a canvas
+	 * shown that often stops the render worker while the compositor frees one
+	 * of its buffers (its frames 10 ms apart were most of the 1 % and 0.1 %
+	 * lows); the display shows 240 a second at most anyway. The frames between
+	 * are drawn all the same, into a target of the canvas's size.
+	 */
+	public ShowEveryMs = 0;
+
+	private _shownAt = Number.NEGATIVE_INFINITY;
+
+	private _unshown: RenderTarget | null = null;
+
+	private readonly _canvasSize = new Vector2();
+
+	/** Where this frame goes when it isn't shown (null: the canvas). */
+	private Unshown(): RenderTarget | null {
+		const now = performance.now();
+
+		if ( this.ShowEveryMs <= 0
+			|| now - this._shownAt >= this.ShowEveryMs ) {
+			this._shownAt = now;
+			return null;
+		}
+		const size = ( this._three as unknown as PassRenderer )
+			.getDrawingBufferSize( this._canvasSize );
+
+		if ( !this._unshown || this._unshown.width !== size.x
+			|| this._unshown.height !== size.y ) {
+			this._unshown?.dispose();
+			this._unshown = new RenderTargetClass( size.x, size.y );
+		}
+		return this._unshown;
 	}
 
 	/**
@@ -469,6 +515,7 @@ export class CsRenderer {
 	}
 
 	public Dispose(): void {
+		this._unshown?.dispose();
 		for ( const fence of this._fences.splice( 0 ) ) {
 			this._gl!.deleteSync( fence );
 		}

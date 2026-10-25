@@ -52,6 +52,14 @@ const MaxFramesInFlight = { WebGPU: 256, WebGL2: 4, WebGL1: 4 } as const;
 const GpuSpinMs = 8;
 
 /**
+ * Uncapped: the canvas shown at most every this many ms, the frames between
+ * drawn into a target (CsRenderer.ShowEveryMs). A canvas shown thousands of
+ * times a second stopped the render worker for the compositor: coin-hunt 1 %
+ * low 394 -> 556, 0.1 % low 120 -> 158, the mean 4 500 -> 5 800.
+ */
+const UncappedShowMs = 4;
+
+/**
  * The render worker's scene on CSRender: at the display's rate, or uncapped:
  * only when there is something new, with at most a few frames on the GPU.
  */
@@ -143,6 +151,7 @@ export class CsrWorkerScene implements WorkerScene {
 		channel.port1.onmessage = () => this.Tick();
 		this._kick = () => channel.port2.postMessage( null );
 		this._uncapped = true;
+		this._renderer.ShowEveryMs = UncappedShowMs;
 	}
 
 	public Wake(): void {

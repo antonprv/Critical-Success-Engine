@@ -18,7 +18,10 @@ afterEach( () => {
 /** three.js's renderer stood in for, on a WebGL2 context whose fences the test signals. */
 function Three() {
 	const busy = { frames: 0 };
-	const three: RendererLike = {
+	const three: RendererLike & Record<string, unknown> = {
+		// uncapped, the frames not shown go into a target of the canvas's size
+		setRenderTarget: vi.fn(),
+		getDrawingBufferSize: vi.fn( ( size: { set( x: number, y: number ): unknown; } ) => size.set( 64, 48 ) ),
 		init: vi.fn( async () => undefined ),
 		setPixelRatio: vi.fn(),
 		setSize: vi.fn(),
