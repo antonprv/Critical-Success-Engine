@@ -96,6 +96,26 @@ describe( "the renderer", () => {
 		renderer.Dispose();
 	} );
 
+	it( "times a frame's parts as spans when it has a timer, and gives the same info object every frame", async () => {
+		const { gl } = FakeGl();
+		const { Make } = FakeThree( { gl } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make } );
+		const scene = new CsScene();
+		const spans: string[] = [];
+
+		renderer.Timer = { Begin: () => 0, End: ( name ) => spans.push( name ) };
+		renderer.Render( scene );
+		// no passes: no span for them
+		expect( spans ).toEqual( [ "render.prepare", "render.draw", "render.fence" ] );
+		spans.length = 0;
+		scene.Passes.push( () => undefined );
+		renderer.Render( scene );
+		expect( spans ).toEqual( [ "render.prepare", "render.passes", "render.draw", "render.fence" ] );
+		expect( renderer.Info ).toEqual( { Draws: 3, Triangles: 36 } );
+		expect( renderer.Info ).toBe( renderer.Info );
+		renderer.Dispose();
+	} );
+
 	it( "shows the canvas at most every ShowEveryMs: the frames between drawn into a target of its size, made again when it changes", async () => {
 		const { gl } = FakeGl();
 		const { three, Make } = FakeThree( { gl } );

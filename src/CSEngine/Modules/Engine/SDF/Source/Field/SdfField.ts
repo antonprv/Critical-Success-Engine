@@ -221,7 +221,11 @@ export function EditDistance(
 	y: number,
 	z: number,
 ): number {
-	const [ qx, qy, qz, qw ] = edit.Rotation;
+	const rotation = edit.Rotation;
+	const qx = rotation[0];
+	const qy = rotation[1];
+	const qz = rotation[2];
+	const qw = rotation[3];
 	const s = edit.Scale;
 	const px = x - edit.Position[0];
 	const py = y - edit.Position[1];

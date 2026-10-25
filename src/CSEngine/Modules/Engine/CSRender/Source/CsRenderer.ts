@@ -123,6 +123,21 @@ export interface CsRendererOptions {
 }
 
 /**
+ * Times the parts of a frame (the profiler's nested spans): Begin gives a
+ * start, End names what ran since it.
+ */
+export interface CsTimer {
+	Begin(): number;
+	End( name: string, begin: number ): void;
+}
+
+/** A frame's draw calls and triangles (one object, rewritten each frame). */
+export interface CsRenderInfo {
+	Draws: number;
+	Triangles: number;
+}
+
+/**
  * The context three.js would make for its framebuffer-target frames - on
  * the faster GPU of a laptop with two (as Babylon.js asked by default).
  */
@@ -387,7 +402,13 @@ export class CsRenderer {
 		return this._three.compileAsync( object, scene.Camera, scene.Scene );
 	}
 
+	/** Times the parts of each frame (null: not timed). */
+	public Timer: CsTimer | null = null;
+
 	public Render( scene: CsScene ): void {
+		const timer = this.Timer;
+		let begin = timer?.Begin() ?? 0;
+
 		// shadows need depth textures compared on sampling: not on WebGL1
 		this._three.shadowMap.enabled = scene.Lights.Shadows
 			&& this.Backend !== "WebGL1";
@@ -404,11 +425,19 @@ export class CsRenderer {
 		if ( this.Backend === "WebGL1" ) {
 			CpuMorph( scene.Scene );
 		}
+		if ( timer ) {
+			timer.End( "render.prepare", begin );
+			begin = timer.Begin();
+		}
 		if ( scene.Passes.length > 0 ) {
 			const draw = this.PassDraw();
 
 			for ( const pass of scene.Passes ) {
 				pass( draw );
+			}
+			if ( timer ) {
+				timer.End( "render.passes", begin );
+				begin = timer.Begin();
 			}
 		}
 		const pipeline = this.Pipeline( scene );
@@ -427,7 +456,12 @@ export class CsRenderer {
 		if ( target ) {
 			( this._three as unknown as PassRenderer ).setRenderTarget( null );
 		}
+		if ( timer ) {
+			timer.End( "render.draw", begin );
+			begin = timer.Begin();
+		}
 		this.Fence();
+		timer?.End( "render.fence", begin );
 	}
 
 	/**
@@ -496,11 +530,18 @@ export class CsRenderer {
 		};
 	}
 
-	/** The last frame's draw calls and triangles. */
-	public get Info(): { Draws: number; Triangles: number; } {
-		const { drawCalls, triangles } = this._three.info.render;
+	private readonly _info: CsRenderInfo = { Draws: 0, Triangles: 0 };
 
-		return { Draws: drawCalls, Triangles: triangles };
+	/**
+	 * The last frame's draw calls and triangles: the same object each time
+	 * (read every frame, so no new one per frame).
+	 */
+	public get Info(): Readonly<CsRenderInfo> {
+		const render = this._three.info.render;
+
+		this._info.Draws = render.drawCalls;
+		this._info.Triangles = render.triangles;
+		return this._info;
 	}
 
 	/**

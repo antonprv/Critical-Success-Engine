@@ -11,14 +11,18 @@
 //     --reuse: the Test build of the last run (no rebuild)
 //     --dev: a Dev build instead (readable: the allocation sites name their functions and lines)
 //     --alloc: also where the collected memory was allocated (DevTools' heap sampler; it slows the page several times)
+//     --cpu: also what a thread's slow calls spent their time on (DevTools' CPU sampler; with --dev for the names):
+//       --cpu-thread Render, --cpu-root Draw (the function whose calls are timed), --cpu-slow 4 (ms), --cpu-us 100
+//       (the sampling interval); each thread's profile saved next to the trace (.cpuprofile: DevTools opens it too)
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
+import { CpuProfiles, SlowCalls } from "./CpuProfile.mjs";
 import { HostProfile } from "./HostProfile.mjs";
 import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
 
@@ -112,7 +116,7 @@ export function Lines( report, file ) {
 		...Object.entries( Object.groupBy( report.Gc, ( gc ) => `${ gc.Thread } ${ gc.Kind }` ) )
 			.map( ( [key, list] ) => `   ${ key.padEnd( 18 ) } ${ list.length }x  ${ ms( list.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms` ),
 		"-- where the collected memory was allocated",
-		...report.Collected.slice( 0, Number( process.env["PROFILE_SITES"] ?? 10 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ site.Site }` ),
+		...[...report.Collected].sort( ( a, b ) => b.Bytes - a.Bytes ).slice( 0, Number( process.env["PROFILE_SITES"] ?? 16 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ site.Site }` ),
 		`-- threads that stood still: ${ report.Stalls.length }`,
 		...[...report.Stalls].sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, 6 ).map( ( stall ) => `   ${ stall.Thread.padEnd( 10 ) } ${ ms( stall.Ms ) } ms at ${ ms( stall.Start ) } (${ stall.Reason })` ),
 		`-- only grew: ${ report.Leaks.length }`,
@@ -142,7 +146,8 @@ async function Main( args ) {
 	}
 	if ( !args.includes( "--reuse" ) || !existsSync( join( out, "index.html" ) ) ) {
 		console.log( `[profile] building ${ project } (${ mode }: the console is there)…` );
-		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), mode, build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
+		// (--dev: not minified either, so a site's line is the code's)
+		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), mode, build: { outDir: out, emptyOutDir: true, ...mode === "development" ? { minify: false } : {} }, logLevel: "warn" } );
 	}
 	const port = 4398;
 	const server = await preview( { root: Core, configFile: join( Core, "vite.config.ts" ), mode, build: { outDir: out }, preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn" } );
@@ -162,8 +167,16 @@ async function Main( args ) {
 		const socket = new WebSocket( webSocketDebuggerUrl );
 		await new Promise( ( resolve ) => socket.addEventListener( "open", resolve, { once: true } ) );
 		let host = null;
-		await page.exposeFunction( "__cseHostStart", async () => host.Start() );
-		await page.exposeFunction( "__cseHostStop", async ( sync ) => host.Stop( sync.SyncEpoch, sync.Started ) );
+		let cpu = null;
+		let cpuProfiles = [];
+		await page.exposeFunction( "__cseHostStart", async () => {
+			await host.Start();
+			await cpu?.Start();
+		} );
+		await page.exposeFunction( "__cseHostStop", async ( sync ) => {
+			cpuProfiles = await cpu?.Stop() ?? [];
+			return host.Stop( sync.SyncEpoch, sync.Started );
+		} );
 		await page.exposeFunction( "__cseHostGc", async () => host.CollectGarbage() );
 		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }&uncapped${ params ? `&${ params }` : "" }` );
 		// the page's target, as a flattened session: its workers attach under it
@@ -173,6 +186,9 @@ async function Main( args ) {
 		const { sessionId } = await probe.send( "Target.attachToTarget", { targetId: target.targetId, flatten: true } );
 		const devtools = DevToolsHost( socket, sessionId );
 		host = new HostProfile( { debugger: devtools.debugger }, devtools.tracing, args.includes( "--alloc" ) );
+		if ( args.includes( "--cpu" ) ) {
+			cpu = new CpuProfiles( devtools.debugger, () => host.Threads(), Number( Option( args, "cpu-us", "100" ) ) );
+		}
 		await Play( page );
 		await page.waitForTimeout( warmup * 1000 );
 		const input = page.locator( ".cse-ui-host [data-ui=\"EngineConsole\"] .dev-console__text" );
@@ -194,6 +210,19 @@ async function Main( args ) {
 		const report = Analyze( DecodeTrace( new Uint8Array( readFileSync( file ) ) ) );
 		for ( const line of Lines( report, file ) ) {
 			console.log( line );
+		}
+		const thread = Option( args, "cpu-thread", "Render" );
+		const root = Option( args, "cpu-root", "Draw" );
+		const slowMs = Number( Option( args, "cpu-slow", "4" ) );
+		for ( const { Thread, Profile } of cpuProfiles ) {
+			writeFileSync( file.replace( /\.csetrace$/u, `.${ Thread }.cpuprofile` ), JSON.stringify( Profile ) );
+		}
+		for ( const { Profile } of cpuProfiles.filter( ( p ) => p.Thread === thread ) ) {
+			const slow = SlowCalls( Profile, root, slowMs );
+			console.log( `-- ${ thread }: ${ slow.Slow } of ${ slow.Calls } calls of ${ root } took ${ slowMs } ms or more (${ slow.Ms.toFixed( 1 ) } ms, longest ${ slow.Longest.toFixed( 2 ) }); their self time:` );
+			for ( const site of slow.Sites ) {
+				console.log( `   ${ site.Ms.toFixed( 2 ).padStart( 8 ) } ms  ${ site.Site }` );
+			}
 		}
 		socket.close();
 		return 0;

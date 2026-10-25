@@ -185,7 +185,10 @@ export class SdfBakedLayer implements SdfBaseLayer {
 		const fx = ( x - this.Min[0] ) / c;
 		const fy = ( y - this.Min[1] ) / c;
 		const fz = ( z - this.Min[2] ) / c;
-		const [ sx, sy, sz ] = this.Size;
+		// read by index: a destructuring runs an iterator per sample
+		const sx = this.Size[0];
+		const sy = this.Size[1];
+		const sz = this.Size[2];
 
 		if ( fx < 0 || fy < 0 || fz < 0 || fx >= sx || fy >= sy || fz >= sz ) {
 			// empty outside: at least as far as the box

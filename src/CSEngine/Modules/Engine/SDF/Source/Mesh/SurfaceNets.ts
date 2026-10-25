@@ -243,7 +243,9 @@ class ChunkGrid {
 		y1: number,
 		z1: number,
 	): void {
-		const [ ox, oy, oz ] = this.Origin;
+		const ox = this.Origin[0];
+		const oy = this.Origin[1];
+		const oz = this.Origin[2];
 		const h = this.CellSize;
 		const s = this.Side;
 
@@ -310,23 +312,24 @@ class ChunkGrid {
 	}
 }
 
-/** The 12 edges of a cell as pairs of corner offsets. */
-const CellEdges: ReadonlyArray<readonly [ number, number ]> = [
-	[ 0, 1 ], [ 2, 3 ], [ 4, 5 ], [ 6, 7 ],
-	[ 0, 2 ], [ 1, 3 ], [ 4, 6 ], [ 5, 7 ],
-	[ 0, 4 ], [ 1, 5 ], [ 2, 6 ], [ 3, 7 ],
-];
+/**
+ * The 12 edges of a cell as pairs of corner offsets, flat (the hot loop reads
+ * them by index: no iterator, no pair).
+ */
+const CellEdges = Int8Array.of(
+	0, 1, 2, 3, 4, 5, 6, 7,
+	0, 2, 1, 3, 4, 6, 5, 7,
+	0, 4, 1, 5, 2, 6, 3, 7,
+);
 
 /**
  * The four cells around an edge from node (i, j, k), as offsets, per axis
  * of the edge; listed counter-clockwise seen from +axis.
  */
-const QuadCells: ReadonlyArray<
-	ReadonlyArray<readonly [ number, number, number ]>
-> = [
-	[ [ 0, -1, -1 ], [ 0, 0, -1 ], [ 0, 0, 0 ], [ 0, -1, 0 ] ],
-	[ [ -1, 0, -1 ], [ -1, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, -1 ] ],
-	[ [ -1, -1, 0 ], [ 0, -1, 0 ], [ 0, 0, 0 ], [ -1, 0, 0 ] ],
+const QuadCells: readonly Int8Array[] = [
+	Int8Array.of( 0, -1, -1, 0, 0, -1, 0, 0, 0, 0, -1, 0 ),
+	Int8Array.of( -1, 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, -1 ),
+	Int8Array.of( -1, -1, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0 ),
 ];
 
 /**
@@ -360,6 +363,8 @@ class MeshBuilder {
 
 	private readonly _corners = new Float64Array( 8 );
 
+	private readonly _gradient = new Float64Array( 3 );
+
 	public constructor(
 		private readonly _grid: ChunkGrid,
 		private readonly _distance: (
@@ -390,19 +395,20 @@ class MeshBuilder {
 			return;
 		}
 
-		const offsets = QuadCells[axis]!;
-		const v: number[] = [];
-
-		for ( let c = 0; c < 4; c++ ) {
-			const o = offsets[c]!;
-
-			v.push( this.Vertex( i + o[0], j + o[1], k + o[2] ) );
-		}
+		const o = QuadCells[axis]!;
+		const v0 = this.Vertex( i + o[0]!, j + o[1]!, k + o[2]! );
+		let v1 = this.Vertex( i + o[3]!, j + o[4]!, k + o[5]! );
+		const v2 = this.Vertex( i + o[6]!, j + o[7]!, k + o[8]! );
+		let v3 = this.Vertex( i + o[9]!, j + o[10]!, k + o[11]! );
 
 		// listed for a normal along +axis: inside at a, outside at b
-		const [ v0, v1, v2, v3 ] = a < 0 ? v : [ v[0], v[3], v[2], v[1] ];
+		if ( a >= 0 ) {
+			const swap = v1;
 
-		this._indices.push( v0!, v1!, v2!, v0!, v2!, v3! );
+			v1 = v3;
+			v3 = swap;
+		}
+		this._indices.push( v0, v1, v2, v0, v2, v3 );
 	}
 
 	/** A cell's vertex, made the first time a quad needs it. */
@@ -432,7 +438,9 @@ class MeshBuilder {
 		let sz = 0;
 		let count = 0;
 
-		for ( const [ p, q ] of CellEdges ) {
+		for ( let e = 0; e < CellEdges.length; e += 2 ) {
+			const p = CellEdges[e]!;
+			const q = CellEdges[e + 1]!;
 			const dp = corners[p]!;
 			const dq = corners[q]!;
 
@@ -453,13 +461,16 @@ class MeshBuilder {
 		const y = grid.Origin[1] + ( cy + sy / count ) * h;
 		const z = grid.Origin[2] + ( cz + sz / count ) * h;
 		const index = this._positions.length / 3;
-		const [ nx, ny, nz ] = this.Gradient(
+		const normal = this.Gradient(
 			grid.FieldOf( cx, cy, cz ) ?? this._distance,
 			x,
 			y,
 			z,
 			h * 0.25,
 		);
+		const nx = normal[0]!;
+		const ny = normal[1]!;
+		const nz = normal[2]!;
 
 		this._positions.push( x, y, z );
 		this._normals.push( nx, ny, nz );
@@ -473,14 +484,17 @@ class MeshBuilder {
 		return index;
 	}
 
-	/** Unit gradient by four samples on a tetrahedron; +Y where flat. */
+	/**
+	 * Unit gradient by four samples on a tetrahedron; +Y where flat. Written
+	 * to one buffer, read before the next call (no array per vertex).
+	 */
 	private Gradient(
 		f: ( x: number, y: number, z: number ) => number,
 		x: number,
 		y: number,
 		z: number,
 		e: number,
-	): [ number, number, number ] {
+	): Float64Array {
 		const a = f( x + e, y - e, z - e );
 		const b = f( x - e, y - e, z + e );
 		const c = f( x - e, y + e, z - e );
@@ -489,10 +503,19 @@ class MeshBuilder {
 		const gy = -a - b + c + d;
 		const gz = -a + b - c + d;
 		const length = FMath.Length3( gx, gy, gz );
+		const out = this._gradient;
 
-		return length > 0
-			? [ gx / length, gy / length, gz / length ]
-			: [ 0, 1, 0 ];
+		if ( length > 0 ) {
+			out[0] = gx / length;
+			out[1] = gy / length;
+			out[2] = gz / length;
+		}
+		else {
+			out[0] = 0;
+			out[1] = 1;
+			out[2] = 0;
+		}
+		return out;
 	}
 
 	/**
@@ -512,7 +535,8 @@ class MeshBuilder {
 		const start = this._distance( x, y, z );
 		let occlusion = 0;
 
-		AoWeights.forEach( ( weight, i ) => {
+		for ( let i = 0; i < AoWeights.length; i++ ) {
+			const weight = AoWeights[i]!;
 			const t = step * ( i + 1 );
 			const d = this._distance(
 				x + nx * t,
@@ -521,7 +545,7 @@ class MeshBuilder {
 			) - start;
 
 			occlusion += weight * FMath.Clamp01( ( t - d ) / t );
-		} );
+		}
 		return 1 - occlusion / AoTotal;
 	}
 

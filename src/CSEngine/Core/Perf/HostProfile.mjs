@@ -111,6 +111,8 @@ export class HostProfile {
 		this._debugger.on( "message", ( _event, method, params ) => {
 			if ( method === "Target.attachedToTarget" && params.targetInfo.type === "worker" ) {
 				this._sessions.set( params.sessionId, EngineThread( params.targetInfo.url ) );
+				// a worker's own workers (the SDF world's meshing pool) attach through it
+				void this._debugger.sendCommand( "Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, params.sessionId ).catch( () => undefined );
 				if ( this._recording && this._sampling ) {
 					void this.Sample( params.sessionId );
 				}
@@ -119,6 +121,11 @@ export class HostProfile {
 				this._sessions.delete( params.sessionId );
 			}
 		} );
+	}
+
+	/** The page and the workers attached now, as [session, thread] (the page's session: none). */
+	Threads() {
+		return [ [ undefined, "Main" ], ...this._sessions ];
 	}
 
 	/** The page and its workers under the debugger (once). */
@@ -147,7 +154,7 @@ export class HostProfile {
 	async Stop( syncEpoch, started ) {
 		this._recording = false;
 		const collected = [];
-		for ( const [ session, thread ] of this._sampling ? [ [ undefined, "Main" ], ...this._sessions ] : [] ) {
+		for ( const [ session, thread ] of this._sampling ? this.Threads() : [] ) {
 			const result = await this._debugger.sendCommand( "HeapProfiler.stopSampling", {}, session ).catch( () => null );
 			if ( result ) {
 				collected.push( ...CollectedSites( result.profile, thread ) );

@@ -7,6 +7,11 @@ import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
 import { CreateAabb, EditList, SdfField, SdfShape, SdfVolume } from "../Source/Index";
 import { CsSdfRaymarchLayer, CsSdfRenderReceiver, SdfLighting, SdfNodes } from "../Source/Csr/Index";
 
+/** A 3D texture's slices marked to be sent alone. */
+interface Layers {
+	layerUpdates: Set<number>;
+}
+
 /** A ball in bricks of 0.1, the map's window round it; bounded by a box, or not. */
 function Ball( bounded: boolean ): SdfVolume {
 	const list = new EditList();
@@ -42,11 +47,24 @@ describe( "the SDF world in bricks on CSRender", () => {
 		// nothing changed: nothing uploaded
 		nodes.UpdateBricks();
 		expect( nodes.BrickMap.version ).toBe( map );
+		// the distances sent once (the materials not yet)
+		nodes.Distance.onUpdate!( nodes.Distance );
+		const distance = nodes.Distance.version;
+		const materials = nodes.Materials.version;
+
 		// the map moved: uploaded
 		volume.CenterOn( 3, 0, 0 );
 		volume.Update();
 		nodes.UpdateBricks();
 		expect( nodes.BrickMap.version ).toBeGreaterThan( map );
+		// a brick written into the second layer of slots: its slices of the
+		// distances alone, the materials whole (never sent)
+		volume.Atlas.Write( 16, new Uint8Array( 1000 ) );
+		nodes.UpdateBricks();
+		expect( nodes.Distance.version ).toBeGreaterThan( distance );
+		expect( nodes.Materials.version ).toBeGreaterThan( materials );
+		expect( [ ...( nodes.Distance as unknown as Layers ).layerUpdates ] ).toEqual( [ 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 ] );
+		expect( ( nodes.Materials as unknown as Layers ).layerUpdates.size ).toBe( 0 );
 		nodes.Dispose();
 	} );
 

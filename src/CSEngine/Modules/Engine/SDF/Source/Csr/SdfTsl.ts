@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /* eslint-disable @cse/max-len -- shader code: long expressions read best whole */
+import { BRICK_STORED } from "../Bricks/BrickCodec";
 import type { SdfVolume } from "../Bricks/SdfVolume";
 import type { FormulaBase } from "../Field/Formula/FormulaBase";
 import type { Aabb } from "../Spatial/Aabb";
@@ -820,9 +821,23 @@ export class SdfNodes {
 		if ( !volume ) {
 			return;
 		}
-		if ( volume.Atlas.TakeDirty().length > 0 ) {
-			this.Distance.needsUpdate = true;
-			this.Materials.needsUpdate = true;
+		const dirty = volume.Atlas.TakeDirty();
+
+		if ( dirty.length > 0 ) {
+			// once sent whole, only the slices of the bricks written (the
+			// whole atlases were megabytes a pit: frames of 10 ms and more)
+			for ( const texture of [ this.Distance, this.Materials ] ) {
+				if ( texture.userData["cseSent"] === true ) {
+					for ( const slot of dirty ) {
+						const z = volume.Atlas.SlotOrigin( slot )[2];
+
+						for ( let slice = z; slice < z + BRICK_STORED; slice++ ) {
+							( texture as unknown as Layered ).addLayerUpdate( slice );
+						}
+					}
+				}
+				texture.needsUpdate = true;
+			}
 		}
 		if ( volume.Version !== this._brickVersion ) {
 			this._brickVersion = volume.Version;
@@ -882,5 +897,10 @@ function Atlas3D(
 	texture.minFilter = texture.magFilter = filter;
 	texture.unpackAlignment = 1;
 	texture.needsUpdate = true;
+	// sent whole the first time: slices alone only after that
+	texture.userData["cseSent"] = false;
+	texture.onUpdate = () => {
+		texture.userData["cseSent"] = true;
+	};
 	return texture;
 }

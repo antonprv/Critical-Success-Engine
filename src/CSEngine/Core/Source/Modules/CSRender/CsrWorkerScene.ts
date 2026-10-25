@@ -92,6 +92,8 @@ export class CsrWorkerScene implements WorkerScene {
 			self.requestAnimationFrame( run );
 		},
 	) {
+		// the frame's parts as spans within "render" (the profiler nests them)
+		_renderer.Timer = this.Perf;
 	}
 
 	/** Starts CSRender on the worker's canvas, as the page asked. */
