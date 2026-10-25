@@ -185,6 +185,22 @@ describe( "DevConsoleBridge", () => {
 		},
 	);
 
+	it( "tells the page's UI when the console comes, and at once once it has", () => {
+		LinkPageUi( { State: CreateInitialUiState(), Actions: { Resume: vi.fn(), SelectScene: vi.fn(), Pause: vi.fn(), SetTouchMode: vi.fn() } }, "Game" );
+		const early = vi.fn();
+
+		GetPageUi()!.OnConsole( early );
+		SetPageConsole( null );
+		expect( early ).not.toHaveBeenCalled();
+		const bridge = new DevConsoleBridge( Workers(), () => undefined, Page().Page );
+
+		expect( early ).toHaveBeenCalledWith( bridge.Console );
+		const late = vi.fn();
+
+		GetPageUi()!.OnConsole( late );
+		expect( late ).toHaveBeenCalledWith( bridge.Console );
+	} );
+
 	it( "keeps the history in the page's storage", () => {
 		const page = Page();
 

@@ -22,7 +22,7 @@ const Layout = (name: string) => JSON.stringify({ Format: 1, Name: name, Script:
 describe("DesignerService: the UI designer works on a project's UI documents", () => {
 	it("opens a project: its name and the documents of its UI manifest", () => {
 		// the game's HUD, and the engine's screens as the project's own documents (the template's copies)
-		const screens = ["EnginePauseMenu", "EngineLoading", "EngineSettings", "EngineControls", "EngineHints", "EngineToasts", "EngineTouch"];
+		const screens = ["EnginePauseMenu", "EngineLoading", "EngineSettings", "EngineControls", "EngineHints", "EngineToasts", "EngineTouch", "EngineConsole", "EngineStats"];
 		expect(new DesignerService().Open(project)).toEqual({
 			Name: "Moonrise", File: project,
 			Documents: ["CoinHuntHud", ...screens].map((Id) => ({ Id, Path: `${Id}.ui.json`, Script: "" })),
@@ -34,7 +34,7 @@ describe("DesignerService: the UI designer works on a project's UI documents", (
 		expect(JSON.parse(service.Read(project, "CoinHuntHud")).Name).toBe("Coin Hunt HUD");
 		const documents = service.Save(project, { Id: "CoinHuntHud", Layout: Layout("Changed HUD") });
 		expect(JSON.parse(readFileSync(join(sandbox, "Moonrise/Content/UI/CoinHuntHud.ui.json"), "utf8")).Name).toBe("Changed HUD");
-		expect(documents).toHaveLength(8);
+		expect(documents).toHaveLength(10);
 		const after = service.Save(project, { Id: "PauseMenu", Layout: Layout("Pause menu"), Script: { ClassName: "PauseMenuNodes", Text: "export class PauseMenuNodes {}\n" } });
 		expect(after.map((d) => d.Id).at(-1)).toBe("PauseMenu");
 		expect(JSON.parse(readFileSync(join(sandbox, "Moonrise/Content/UI/Ui.manifest.json"), "utf8")).Documents.at(-1)).toEqual({ Id: "PauseMenu", Path: "PauseMenu.ui.json", Script: "" });

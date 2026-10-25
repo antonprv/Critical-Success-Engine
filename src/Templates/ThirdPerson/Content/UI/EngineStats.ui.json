@@ -1,0 +1,30 @@
+{
+  "Format": 1,
+  "Name": "Engine stat overlays",
+  "Script": "",
+  "ClickThrough": true,
+  "Root": {
+    "Name": "Root",
+    "Type": "canvas",
+    "X": 0,
+    "Y": 0,
+    "Width": 800,
+    "Height": 500,
+    "Props": {},
+    "Children": [
+      {
+        "Name": "Stats",
+        "Type": "statoverlay",
+        "X": 0,
+        "Y": 0,
+        "Width": 800,
+        "Height": 500,
+        "AnchorX": "stretch",
+        "AnchorY": "stretch",
+        "Right": 0,
+        "Bottom": 0,
+        "Props": {}
+      }
+    ]
+  }
+}

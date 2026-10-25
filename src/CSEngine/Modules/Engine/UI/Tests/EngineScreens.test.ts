@@ -160,7 +160,7 @@ describe("EngineScreens: the engine's menu and loading screen as UI documents", 
 		const { page, manager, screens } = Make([{ Id: EngineLoadingId, Path: "MyLoading.ui.json", Script: "" }], async () => own);
 		await settle();
 		expect(manager.Get(EngineLoadingId)!.Layout.Name).toBe("Mine");
-		expect(Object.keys(EngineDocuments)).toEqual([EngineMenuId, EngineLoadingId, "EngineSettings", "EngineControls", EngineHintsId, EngineToastsId, "EngineTouch"]);
+		expect(Object.keys(EngineDocuments)).toEqual([EngineMenuId, EngineLoadingId, "EngineSettings", "EngineControls", EngineHintsId, EngineToastsId, "EngineTouch", "EngineConsole", "EngineStats"]);
 		screens.Dispose();
 		page.State.loading.visible = false;
 		await settle();

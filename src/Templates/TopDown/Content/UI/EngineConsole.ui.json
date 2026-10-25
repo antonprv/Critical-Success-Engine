@@ -1,0 +1,30 @@
+{
+  "Format": 1,
+  "Name": "Engine developer console",
+  "Script": "",
+  "ClickThrough": true,
+  "Root": {
+    "Name": "Root",
+    "Type": "canvas",
+    "X": 0,
+    "Y": 0,
+    "Width": 800,
+    "Height": 500,
+    "Props": {},
+    "Children": [
+      {
+        "Name": "Console",
+        "Type": "devconsole",
+        "X": 0,
+        "Y": 0,
+        "Width": 800,
+        "Height": 500,
+        "AnchorX": "stretch",
+        "AnchorY": "stretch",
+        "Right": 0,
+        "Bottom": 0,
+        "Props": {}
+      }
+    ]
+  }
+}

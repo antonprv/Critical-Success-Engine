@@ -36,6 +36,8 @@ export interface PageUi {
 	 * the workers start).
 	 */
 	readonly Console: DevConsole | null;
+	/** Calls back with the console once it exists (at once if it does). */
+	OnConsole( listener: ( console: DevConsole ) => void ): void;
 }
 
 /** What the page links: its store (state + actions). */
@@ -53,9 +55,16 @@ let current: PageUi | null = null;
 
 let pageConsole: DevConsole | null = null;
 
+const consoleListeners: ( ( console: DevConsole ) => void )[] = [];
+
 /** The page's developer console, once it exists (DevConsoleBridge). */
 export function SetPageConsole( console: DevConsole | null ): void {
 	pageConsole = console;
+	if ( console ) {
+		for ( const listener of consoleListeners.splice( 0 ) ) {
+			listener( console );
+		}
+	}
 }
 
 /** The page links its store at startup, before its modules load. */
@@ -75,6 +84,14 @@ export function LinkPageUi( store: PageStore, title: string ): void {
 		},
 		get Console() {
 			return pageConsole;
+		},
+		OnConsole: ( listener ) => {
+			if ( pageConsole ) {
+				listener( pageConsole );
+			}
+			else {
+				consoleListeners.push( listener );
+			}
 		},
 	};
 }

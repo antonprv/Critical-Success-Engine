@@ -40,6 +40,16 @@
 			"Id": "EngineTouch",
 			"Path": "EngineTouch.ui.json",
 			"Script": ""
+		},
+		{
+			"Id": "EngineConsole",
+			"Path": "EngineConsole.ui.json",
+			"Script": ""
+		},
+		{
+			"Id": "EngineStats",
+			"Path": "EngineStats.ui.json",
+			"Script": ""
 		}
 	]
 }

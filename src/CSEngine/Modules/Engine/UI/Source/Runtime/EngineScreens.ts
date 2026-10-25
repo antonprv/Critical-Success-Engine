@@ -15,6 +15,10 @@ import { ParseLayout, type UiLayout } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
 import type { UiManager, UiManagerOptions } from "../Documents/UiManager";
 import { Task } from "@cse/task";
+import ConsoleText from "../../Content/EngineConsole.ui.json?raw";
+import StatsText from "../../Content/EngineStats.ui.json?raw";
+import type { DevConsoleCompletion, DevConsoleController, DevConsoleMode } from "../Controls/DevConsoleController";
+import type { StatOverlayController, StatPanel } from "../Controls/StatOverlayController";
 
 /** The engine's own screens: UI documents a project can replace by giving its own documents these Ids. */
 export const EngineMenuId = "EnginePauseMenu";
@@ -27,10 +31,31 @@ export const EngineHintsId = "EngineHints";
 export const EngineToastsId = "EngineToasts";
 /** Where the touch controls are (TouchControls reads it, arranging writes it). */
 export const EngineTouchId = "EngineTouch";
+/** The developer console of a dev build (`~`), over everything. */
+export const EngineConsoleId = "EngineConsole";
+/** The console's stat overlays. */
+export const EngineStatsId = "EngineStats";
 export const EngineDocuments: Record<string, string> = {
 	[EngineMenuId]: PauseMenuText, [EngineLoadingId]: LoadingText, [EngineSettingsId]: SettingsText, [EngineControlsId]: ControlsText,
 	[EngineHintsId]: HintsText, [EngineToastsId]: ToastsText, [EngineTouchId]: TouchText,
+	[EngineConsoleId]: ConsoleText, [EngineStatsId]: StatsText,
 };
+
+/** How often the stat overlays are drawn again (the threads' summaries come four times a second). */
+export const StatsEveryMs = 250;
+
+/** The page's developer console (Core's DevConsole), as far as its screens need it. */
+export interface EngineConsole {
+	readonly Mode: DevConsoleMode;
+	readonly Lines: readonly { Text: string; Color: string; }[];
+	readonly Shown: ReadonlySet<string>;
+	readonly Manager: { Variable(name: string): { Value: string; } | undefined; };
+	Submit(line: string): void;
+	Close(): void;
+	Complete(input: string): DevConsoleCompletion[];
+	Panels(): StatPanel[];
+	OnChange(listener: () => void): () => void;
+}
 
 /** The project's documents, and the engine's screens it doesn't replace (read from the engine, not the project). */
 export function WithEngineDocuments(project: Pick<UiManagerOptions, "Manifest" | "Load">): Pick<UiManagerOptions, "Manifest" | "Load"> {
@@ -63,6 +88,8 @@ export interface EnginePage {
 	SelectScene(sceneId: string): void;
 	IsStartMenu(): boolean;
 	UseDocumentScreens(): void;
+	/** Calls back with the developer console once the page has one (a dev build). */
+	OnConsole?(listener: (console: EngineConsole) => void): void;
 	/** The touch scheme's pause, and the scheme on or off (the game doesn't take the mouse then). */
 	Pause(): void;
 	SetTouchMode(enabled: boolean): void;
@@ -89,6 +116,52 @@ export class EngineScreens {
 		this._stops.push(watch(() => [menu.visible, menu.mode, menu.scenes, menu.currentSceneId], () => this.Enqueue(() => this.DrawMenu()), { immediate: true }));
 		this._stops.push(watch(() => [hud.visible, hud.lines, hud.bars, menu.visible, loading.visible], () => this.Enqueue(() => this.DrawHints()), { immediate: true, deep: true }));
 		this._stops.push(watch(() => _page.State.toasts, () => this.Enqueue(() => this.DrawToasts()), { immediate: true, deep: true }));
+		_page.OnConsole?.((console) => this.WireConsole(console));
+	}
+
+	/** The console's screens follow it: its document while it is up, the stat overlays while any is on. */
+	private WireConsole(console: EngineConsole): void {
+		let wired = false;
+		let timer: ReturnType<typeof setInterval> | null = null;
+		const drawStats = () => this.Enqueue(() => this.DrawStats(console));
+		const draw = () => {
+			this.Enqueue(async () => {
+				if (console.Mode === "closed") {
+					this._manager.Hide(EngineConsoleId);
+					return;
+				}
+				const screen = await this._manager.Show(EngineConsoleId);
+				const controller = screen.Controller<DevConsoleController>("Console");
+				if (!wired) {
+					wired = true;
+					controller.SetCompleter((input) => console.Complete(input));
+					screen.On("Console", "submit", (line) => console.Submit(line as string));
+					screen.On("Console", "close", () => console.Close());
+				}
+				controller.SetMode(console.Mode);
+				controller.SetLines(console.Lines);
+			});
+			if (console.Shown.size > 0 && !timer) {
+				timer = setInterval(drawStats, StatsEveryMs);
+				drawStats();
+			}
+			else if (console.Shown.size === 0 && timer) {
+				clearInterval(timer);
+				timer = null;
+				drawStats();
+			}
+		};
+		this._stops.push(console.OnChange(draw), () => clearInterval(timer ?? undefined));
+		draw();
+	}
+
+	private async DrawStats(console: EngineConsole): Promise<void> {
+		if (console.Shown.size === 0) {
+			this._manager.Hide(EngineStatsId);
+			return;
+		}
+		const screen = await this._manager.Show(EngineStatsId);
+		screen.Controller<StatOverlayController>("Stats").SetPanels(console.Panels(), Number(console.Manager.Variable("t.TargetFrameTimeThreshold")?.Value ?? 1000 / 600));
 	}
 
 	public Dispose(): void {

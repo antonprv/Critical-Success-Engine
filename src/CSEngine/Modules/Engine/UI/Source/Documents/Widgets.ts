@@ -19,6 +19,8 @@ import WinTextBox from "../Components/WinTextBox.vue";
 import WinWindow from "../Components/WinWindow.vue";
 import WinSolutionTree from "../Components/WinSolutionTree.vue";
 import WinDataGrid from "../Components/WinDataGrid.vue";
+import WinDevConsole from "../Components/WinDevConsole.vue";
+import WinStatOverlay from "../Components/WinStatOverlay.vue";
 import { ButtonController } from "../Controls/ButtonController";
 import { CheckBoxController, CheckState } from "../Controls/CheckBoxController";
 import { ComboBoxController } from "../Controls/ComboBoxController";
@@ -36,6 +38,8 @@ import { TextBoxController } from "../Controls/TextBoxController";
 import { WindowController } from "../Controls/WindowController";
 import { SolutionTreeController, type SolutionTreeNode } from "../Controls/SolutionTreeController";
 import { DataGridController, type DataGridColumn } from "../Controls/DataGridController";
+import { DevConsoleController } from "../Controls/DevConsoleController";
+import { StatOverlayController } from "../Controls/StatOverlayController";
 import { UseControl } from "../Core/UseControl";
 import { DialogResult, DialogResults } from "./DialogResult";
 import { IsJson, type JsonValue } from "./Json";
@@ -66,6 +70,10 @@ export const enum WidgetType {
 	Toast = "toast",
 	SolutionTree = "solutiontree",
 	DataGrid = "datagrid",
+	/** The developer console (Unreal's: `~`), drawn over the whole screen. */
+	DevConsole = "devconsole",
+	/** The console's stat overlays (stat fps, stat unit...). */
+	StatOverlay = "statoverlay",
 }
 
 export const enum PropKind {
@@ -400,6 +408,14 @@ export const BuiltInWidgets = new WidgetRegistry()
 		},
 	})
 	.Register({ Type: WidgetType.Toast, Label: "Toast", Container: false, Size: [320, 200], Events: [], Props: [], Component: Control(WinToast), CreateController: () => UseControl(new ToastController()) })
+	.Register({
+		Type: WidgetType.DevConsole, Label: "Developer console", Group: "Developer", Container: false, Size: [800, 500], Events: ["submit", "close"], Props: [],
+		Component: Control(WinDevConsole), CreateController: () => UseControl(new DevConsoleController()),
+	})
+	.Register({
+		Type: WidgetType.StatOverlay, Label: "Stat overlay", Group: "Developer", Container: false, Size: [800, 500], Events: [], Props: [],
+		Component: Control(WinStatOverlay), CreateController: () => UseControl(new StatOverlayController()),
+	})
 	.Register({
 		Type: WidgetType.Slider, Label: "Slider", Container: false, Size: [160, 30], Events: ["change"], Component: Control(WinSlider),
 		Props: [...Range(50), Prop("Step", "Step", PropKind.Number, 1), Enabled],
