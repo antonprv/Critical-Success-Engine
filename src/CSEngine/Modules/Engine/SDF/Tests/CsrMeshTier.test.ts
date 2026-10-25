@@ -49,14 +49,25 @@ describe( "the mesh tier on CSRender", () => {
 		expect( Linear( 0.02 ) ).toBeCloseTo( 0.02 / 12.92 );
 		expect( [ mesh.castShadow, mesh.receiveShadow, layer.MeshOf( "far" )!.castShadow ] ).toEqual( [ true, true, false ] );
 		expect( scene.children ).toHaveLength( 2 );
-		// rebuilt, then gone: the old mesh tells the renderer to free what it
-		// keeps for it (its GPU memory leaked on every rebuild before)
+		// rebuilt: the same mesh (the renderer keeps its state for it), a new
+		// geometry, the old one freed
 		const disposed = vi.fn();
+		const geometry = mesh.geometry;
+		const freed = vi.fn();
 
 		mesh.addEventListener( "dispose", disposed );
-		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [ "far", "missing" ], Remaining: 0 } );
-		expect( [ layer.Count, layer.MeshOf( "a" ) === mesh, scene.children.length ] ).toEqual( [ 1, false, 1 ] );
-		expect( disposed ).toHaveBeenCalledTimes( 1 );
+		geometry.addEventListener( "dispose", freed );
+		layer.Apply( { Built: [ Chunk( "a", 2 ) ], Removed: [ "far", "missing" ], Remaining: 0 } );
+		expect( [ layer.Count, layer.MeshOf( "a" ) === mesh, scene.children.length ] ).toEqual( [ 1, true, 1 ] );
+		expect( [ mesh.geometry === geometry, mesh.castShadow ] ).toEqual( [ false, false ] );
+		expect( [ freed.mock.calls.length, disposed.mock.calls.length ] ).toEqual( [ 1, 0 ] );
+		// (no level: the finest, in the shadows again)
+		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [], Remaining: 0 } );
+		expect( mesh.castShadow ).toBe( true );
+		// rebuilt empty, then gone: the mesh tells the renderer to free what it
+		// keeps for it (its GPU memory leaked on every rebuild before)
+		layer.Apply( { Built: [ Chunk( "a", 0, true ) ], Removed: [], Remaining: 0 } );
+		expect( [ layer.Count, disposed.mock.calls.length ] ).toEqual( [ 0, 1 ] );
 		layer.Clear();
 		expect( scene.children ).toEqual( [] );
 	} );

@@ -179,6 +179,19 @@ export class CsSdfMeshLayer {
 			this.Drop( key );
 		}
 		for ( const chunk of update.Built ) {
+			const drawn = this._meshes.get( chunk.Key );
+
+			if ( drawn && chunk.Mesh.Indices.length > 0 ) {
+				// rebuilt: the same mesh, a new geometry - the renderer keeps
+				// its state for the object (a new one in every pass and shadow
+				// cascade was most of a pit's frame)
+				// (the old one freed first: the renderer drops what it kept
+				// for it, then takes the new one)
+				drawn.geometry.dispose();
+				drawn.geometry = this.Geometry( chunk );
+				drawn.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+				continue;
+			}
 			this.Drop( chunk.Key );
 			if ( chunk.Mesh.Indices.length > 0 ) {
 				this._meshes.set( chunk.Key, this.Build( chunk ) );
@@ -194,6 +207,18 @@ export class CsSdfMeshLayer {
 	}
 
 	private Build( chunk: SdfChunk ): Mesh {
+		const mesh = new Mesh( this.Geometry( chunk ), this.Material );
+
+		mesh.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+		// the world, not a body: presses no grass, occludes nothing
+		mesh.userData["cseBody"] = false;
+		mesh.receiveShadow = true;
+		this._scene.add( mesh );
+		return mesh;
+	}
+
+	/** A chunk's geometry: its vertices coloured by their materials. */
+	private Geometry( chunk: SdfChunk ): BufferGeometry {
 		const data = chunk.Mesh;
 		const count = data.Ao.length;
 		const colors = new Float32Array( count * 3 );
@@ -227,14 +252,7 @@ export class CsSdfMeshLayer {
 		geometry.setIndex( new BufferAttribute( data.Indices, 1 ) );
 		geometry.computeBoundingSphere();
 		geometry.computeBoundingBox();
-		const mesh = new Mesh( geometry, this.Material );
-
-		mesh.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
-		// the world, not a body: presses no grass, occludes nothing
-		mesh.userData["cseBody"] = false;
-		mesh.receiveShadow = true;
-		this._scene.add( mesh );
-		return mesh;
+		return geometry;
 	}
 
 	private Drop( key: string ): void {

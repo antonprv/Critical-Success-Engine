@@ -315,6 +315,8 @@ describe( "TraceAnalysis", () => {
 				.toBe( "JFicJEzc" );
 			expect( ScriptStem( "http://x/assets/RenderWorker-1a2b3c4d.js" ) )
 				.toBe( "RenderWorker" );
+			expect( ScriptStem( "http://x/assets/RenderWorker-C2BJa-Y2.js" ) )
+				.toBe( "RenderWorker" );
 			const render = {
 				...Thread( "Render", [] ),
 				Script: "http://x/assets/JFicJEzc.js",

@@ -88,7 +88,8 @@ const TopLevel = new Set( [ "RunTask", "ThreadControllerImpl::RunTask", "ThreadP
 /** The script a thread runs, short: "assets/RenderWorker-1a2b.js" -> "RenderWorker". */
 export function ScriptName( url ) {
 	const file = String( url ).split( /[?#]/ )[0].split( "/" ).pop() ?? "";
-	return file.replace( /\.[cm]?js$/, "" ).replace( /-[A-Za-z0-9_]{6,}$/, "" );
+	// (Vite's hash: 8 characters of base64url, a dash among them at times)
+	return file.replace( /\.[cm]?js$/, "" ).replace( /-(?:[A-Za-z0-9_-]{8}|[A-Za-z0-9_]{6,})$/, "" );
 }
 
 /**

@@ -312,7 +312,8 @@ export function ScriptStem( url: string ): string {
 	const file = url.split( /[?#]/u )[0]!.split( "/" ).at( -1 )!;
 
 	return file.replace( /\.[cm]?js$/u, "" )
-		.replace( /-[A-Za-z0-9_]{6,}$/u, "" );
+		// (Vite's hash: 8 characters of base64url, a dash among them at times)
+		.replace( /-(?:[A-Za-z0-9_-]{8}|[A-Za-z0-9_]{6,})$/u, "" );
 }
 
 /** Reads a recording into what the profiler shows. */

@@ -85,7 +85,9 @@ describe( "perf trace (the hitch trace's arithmetic)", () => {
 			ScriptName( "http://x/assets/RenderWorker-AbC123.js" ),
 			ScriptName( "PhysicsWorker-zz99yy.mjs?v=1#a" ),
 			ScriptName( "plain.js" ),
-		] ).toEqual( [ "RenderWorker", "PhysicsWorker", "plain" ] );
+			// a hash with a dash in it
+			ScriptName( "http://x/assets/RenderWorker-C2BJa-Y2.js" ),
+		] ).toEqual( [ "RenderWorker", "PhysicsWorker", "plain", "RenderWorker" ] );
 	} );
 
 	it(
