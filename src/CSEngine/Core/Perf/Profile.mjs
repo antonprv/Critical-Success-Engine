@@ -9,6 +9,7 @@
 //
 //   pnpm perf:profile <scenario> [--seconds 4] [--warmup 3] [--reuse] [--params "aa=off"]
 //     --reuse: the Test build of the last run (no rebuild)
+//     --dev: a Dev build instead (readable: the allocation sites name their functions and lines)
 //     --alloc: also where the collected memory was allocated (DevTools' heap sampler; it slows the page several times)
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -111,7 +112,7 @@ export function Lines( report, file ) {
 		...Object.entries( Object.groupBy( report.Gc, ( gc ) => `${ gc.Thread } ${ gc.Kind }` ) )
 			.map( ( [key, list] ) => `   ${ key.padEnd( 18 ) } ${ list.length }x  ${ ms( list.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms` ),
 		"-- where the collected memory was allocated",
-		...report.Collected.slice( 0, 10 ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ site.Site }` ),
+		...report.Collected.slice( 0, Number( process.env["PROFILE_SITES"] ?? 10 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ site.Site }` ),
 		`-- threads that stood still: ${ report.Stalls.length }`,
 		...[...report.Stalls].sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, 6 ).map( ( stall ) => `   ${ stall.Thread.padEnd( 10 ) } ${ ms( stall.Ms ) } ms at ${ ms( stall.Start ) } (${ stall.Reason })` ),
 		`-- only grew: ${ report.Leaks.length }`,
@@ -134,16 +135,17 @@ async function Main( args ) {
 	const warmup = Number( Option( args, "warmup", "3" ) );
 	const params = Option( args, "params", "" );
 	const project = scenario.Project ? basename( scenario.Project ) : "GamesSample";
-	const out = join( Core, ".perf", project, "dist-test" );
+	const mode = args.includes( "--dev" ) ? "development" : "test";
+	const out = join( Core, ".perf", project, `dist-${ mode }` );
 	if ( scenario.Project ) {
 		process.env["CSE_PROJECT"] = scenario.Project;
 	}
 	if ( !args.includes( "--reuse" ) || !existsSync( join( out, "index.html" ) ) ) {
-		console.log( `[profile] building ${ project } (Test: the console is there)…` );
-		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), mode: "test", build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
+		console.log( `[profile] building ${ project } (${ mode }: the console is there)…` );
+		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), mode, build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
 	}
 	const port = 4398;
-	const server = await preview( { root: Core, configFile: join( Core, "vite.config.ts" ), mode: "test", build: { outDir: out }, preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn" } );
+	const server = await preview( { root: Core, configFile: join( Core, "vite.config.ts" ), mode, build: { outDir: out }, preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn" } );
 	const debugPort = 9338;
 	const browser = await chromium.launch( { headless: false, args: [...UncappedFlags, `--remote-debugging-port=${ debugPort }`] } );
 	try {

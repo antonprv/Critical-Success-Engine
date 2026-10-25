@@ -26,7 +26,11 @@ export function EngineThread( name ) {
 		return "Main";
 	}
 	const script = ScriptName( name );
-	return /Worker$/.test( script ) ? script.replace( /Worker$/, "" ) : name;
+	if ( /Worker$/.test( script ) ) {
+		return script.replace( /Worker$/, "" );
+	}
+	// a hardened build's worker: its script's hash (the profiler maps it to the thread)
+	return /^https?:|\.m?js$/.test( name ) ? script : name;
 }
 
 /** Where the page's sync call is in the trace (its microseconds), or null. */

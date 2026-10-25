@@ -38,6 +38,9 @@ describe( "the host's profile of a desktop page", () => {
 		).toBe( "Render" );
 		expect( EngineThread( "GameLogicWorker" ) ).toBe( "GameLogic" );
 		expect( EngineThread( "Compositor" ) ).toBe( "Compositor" );
+		// a hardened build's worker: its script's hash, which the profiler maps to the thread
+		expect( EngineThread( "http://127.0.0.1:4398/assets/JdCIIVKo.js" ) ).toBe( "JdCIIVKo" );
+		expect( EngineThread( "assets/JdCIIVKo.mjs" ) ).toBe( "JdCIIVKo" );
 	} );
 
 	it(
