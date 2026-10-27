@@ -239,8 +239,8 @@ export interface PhysicsBridgeExports {
 	GetCharacterStates(): BridgeView<Float64Array<ArrayBuffer>>;
 
 	/**
-	 * Returns [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ, normalX,
-	 * normalY, normalZ, hitOwnerId].
+	 * Answers in QueryResult: [hit(0/1), posX, posY, posZ, pointX, pointY,
+	 * pointZ, normalX, normalY, normalZ, hitOwnerId].
 	 */
 	SweepProjectile(
 		selfBodyId: number,
@@ -249,11 +249,12 @@ export interface PhysicsBridgeExports {
 		dt: number,
 		radius: number,
 		layer: number, mask: number
-	): FlatNumbers;
+	): void;
 
 	/**
-	 * `excludeBodyId` 0 = exclude nothing. Returns [hit(0/1), posX, posY, posZ,
-	 * pointX, pointY, pointZ, normalX, normalY, normalZ, distance, hitOwnerId].
+	 * `excludeBodyId` 0 = exclude nothing. Answers in QueryResult: [hit(0/1),
+	 * posX, posY, posZ, pointX, pointY, pointZ, normalX, normalY, normalZ,
+	 * distance, hitOwnerId].
 	 */
 	SweepSphereCast(
 		originX: number, originY: number, originZ: number,
@@ -262,7 +263,15 @@ export interface PhysicsBridgeExports {
 		radius: number,
 		layer: number, mask: number,
 		excludeBodyId: number
-	): FlatNumbers;
+	): void;
+
+	/**
+	 * The last query's answer (QUERY_RESULT_LENGTH doubles), read in place
+	 * right after it: the bridge's own memory (the browser build), or an array
+	 * the native one writes into. Nothing is made per query; ask again for
+	 * each one (the view is renewed when the memory grows).
+	 */
+	QueryResult(): Float64Array;
 
 	//#endregion
 
@@ -285,6 +294,18 @@ export interface PhysicsBridgeExports {
 	//#endregion
 }
 
+/** Doubles in the bridge's QueryResult (PhysicsBridge.QueryResultLength). */
+export const QUERY_RESULT_LENGTH = 12;
+
+/**
+ * The browser build's [JSExport] surface as dotnet.js gives it: QueryResult is
+ * not a method there, its address is.
+ */
+export type PhysicsWasmExports = Omit<PhysicsBridgeExports, "QueryResult"> & {
+	/** Where QueryResult is in the module's memory (bytes). */
+	QueryResultAddress(): number;
+};
+
 /**
  * Minimal slice of the generated `dotnet.js` boot API (net10.0 wasm-tools) that
  * we actually use.
@@ -292,6 +313,33 @@ export interface PhysicsBridgeExports {
 export interface DotnetRuntimeApi {
 	getConfig(): { mainAssemblyName: string; };
 	getAssemblyExports( assemblyName: string ): Promise<{
-		Physics: { Wasm: { PhysicsBridge: PhysicsBridgeExports; }; };
+		Physics: { Wasm: { PhysicsBridge: PhysicsWasmExports; }; };
 	}>;
+	/** The module's memory as doubles (the same array until it grows). */
+	localHeapViewF64(): Float64Array;
+}
+
+/**
+ * The browser build's exports with QueryResult: a view of its memory at the
+ * answer's address, made again only when the memory has grown.
+ */
+export function WasmBridge(
+	exports: PhysicsWasmExports,
+	heap: () => Float64Array,
+): PhysicsBridgeExports {
+	const start = exports.QueryResultAddress() / 8;
+	let memory: Float64Array | null = null;
+	let view: Float64Array = new Float64Array( 0 );
+
+	return Object.assign( Object.create( exports ) as PhysicsWasmExports, {
+		QueryResult: (): Float64Array => {
+			const current = heap();
+
+			if ( current !== memory ) {
+				memory = current;
+				view = current.subarray( start, start + QUERY_RESULT_LENGTH );
+			}
+			return view;
+		},
+	} );
 }

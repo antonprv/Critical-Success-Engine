@@ -41,6 +41,7 @@ export const dotnet = {
 
 				return {
 					getConfig: () => ( { mainAssemblyName: "PhysicsBridge" } ),
+					localHeapViewF64: () => bridge.Heap,
 					getAssemblyExports: async ( assembly ) => {
 						if ( assembly !== "PhysicsBridge" ) {
 							throw new Error(

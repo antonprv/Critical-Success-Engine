@@ -1534,7 +1534,12 @@ describe( "PhysicsWasmLoader", () => {
 					globalThis.__resourceLoader = loader;
 					return { create: async () => ({
 						getConfig: () => ({ mainAssemblyName: "PhysicsBridge" }),
-						getAssemblyExports: async (name) => ({ Physics: { Wasm: { PhysicsBridge: { assembly: name } } } }),
+						getAssemblyExports: async (name) => ({ Physics: { Wasm: { PhysicsBridge: {
+							assembly: () => name,
+							QueryResultAddress: () => 16,
+						} } } }),
+						// the memory grows once: a new array of it
+						localHeapViewF64: () => globalThis.__heap,
 					}) };
 				},
 			};
@@ -1556,8 +1561,26 @@ describe( "PhysicsWasmLoader", () => {
 			const {
 				PhysicsWasmLoader,
 			} = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
+			const heap = { __heap: Float64Array.from(
+				{ length: 32 },
+				( _, i ) => i,
+			) };
+
+			Object.assign( globalThis, heap );
 			const bridge = await new PhysicsWasmLoader( FakeDotnet() ).Load();
-			expect( bridge ).toEqual( { assembly: "PhysicsBridge" } );
+			const named = bridge as unknown as { assembly(): string; };
+
+			expect( named.assembly() ).toBe( "PhysicsBridge" );
+			// the answer area: 12 doubles at byte 16, in place
+			const query = bridge.QueryResult();
+
+			expect( [...query] )
+				.toEqual( Array.from( { length: 12 }, ( _, i ) => i + 2 ) );
+			expect( bridge.QueryResult() ).toBe( query );
+			( globalThis as unknown as { __heap: Float64Array; } ).__heap
+				= new Float64Array( 64 ).fill( 5 );
+			expect( bridge.QueryResult() ).not.toBe( query );
+			expect( bridge.QueryResult()[0] ).toBe( 5 );
 		},
 	);
 

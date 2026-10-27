@@ -31,6 +31,7 @@ namespace Physics.Wasm
 		private static delegate* unmanaged< nint, double, nint*, int > _createDouble;
 		private static delegate* unmanaged< nint, byte, nint*, int > _getBoolean;
 		private static delegate* unmanaged< nint, nint*, int > _getUndefined;
+		private static delegate* unmanaged< nint, nint, uint, nint*, int > _createReference;
 		private static delegate* unmanaged< nint, nint, byte*, int > _isTypedArray;
 		private static delegate* unmanaged< nint, nint, int*, nuint*, void**, nint*, nuint*, int > _getTypedArrayInfo;
 		private static delegate* unmanaged< nint, nint, uint*, int > _getArrayLength;
@@ -50,6 +51,7 @@ namespace Physics.Wasm
 			_createDouble = (delegate* unmanaged< nint, double, nint*, int >)Host( "napi_create_double" );
 			_getBoolean = (delegate* unmanaged< nint, byte, nint*, int >)Host( "napi_get_boolean" );
 			_getUndefined = (delegate* unmanaged< nint, nint*, int >)Host( "napi_get_undefined" );
+			_createReference = (delegate* unmanaged< nint, nint, uint, nint*, int >)Host( "napi_create_reference" );
 			_isTypedArray = (delegate* unmanaged< nint, nint, byte*, int >)Host( "napi_is_typedarray" );
 			_getTypedArrayInfo = (delegate* unmanaged< nint, nint, int*, nuint*, void**, nint*, nuint*, int >)Host( "napi_get_typedarray_info" );
 			_getArrayLength = (delegate* unmanaged< nint, nint, uint*, int >)Host( "napi_get_array_length" );
@@ -97,6 +99,7 @@ namespace Physics.Wasm
 			Export( env, exports, "GetCharacterStates", &GetCharacterStates );
 			Export( env, exports, "SweepProjectile", &SweepProjectile );
 			Export( env, exports, "SweepSphereCast", &SweepSphereCast );
+			Export( env, exports, "QueryResult", &QueryResult );
 			Export( env, exports, "Step", &Step );
 			Export( env, exports, "GetLastOverlapEvents", &GetLastOverlapEvents );
 			Unthrottle();
@@ -417,14 +420,55 @@ namespace Physics.Wasm
 		[UnmanagedCallersOnly]
 		private static nint SweepProjectile( nint env, nint info ) => Run( env, info, &SweepProjectile );
 
-		private static nint SweepProjectile( ref Args a ) => a.Doubles( PhysicsBridge.SweepProjectile(
-			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ) ) );
+		private static nint SweepProjectile( ref Args a )
+		{
+			PhysicsBridge.SweepProjectile(
+				a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ) );
+			return AnswerQuery( ref a );
+		}
 
 		[UnmanagedCallersOnly]
 		private static nint SweepSphereCast( nint env, nint info ) => Run( env, info, &SweepSphereCast );
 
-		private static nint SweepSphereCast( ref Args a ) => a.Doubles( PhysicsBridge.SweepSphereCast(
-			a.D( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ) ) );
+		private static nint SweepSphereCast( ref Args a )
+		{
+			PhysicsBridge.SweepSphereCast(
+				a.D( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ) );
+			return AnswerQuery( ref a );
+		}
+
+		/// <summary>
+		/// The memory of the Float64Array QueryResult handed out: a query's answer is copied there (the browser
+		/// build's JS reads PhysicsBridge.QueryResult in place; here JS memory and ours are apart). Kept alive by a
+		/// reference, so the pointer stays good.
+		/// </summary>
+		private static double* _queryOut;
+
+		[UnmanagedCallersOnly]
+		private static nint QueryResult( nint env, nint info ) => Run( env, info, &QueryResult );
+
+		private static nint QueryResult( ref Args a )
+		{
+			nint array = a.Doubles( PhysicsBridge.QueryResult );
+			int type;
+			nuint length;
+			void* data;
+			nint reference;
+			Check( _getTypedArrayInfo( a.Env, array, &type, &length, &data, null, null ) );
+			Check( _createReference( a.Env, array, 1, &reference ) );
+			_queryOut = (double*)data;
+			return array;
+		}
+
+		/// <summary>The answer into the array JS reads (nothing made per query).</summary>
+		private static nint AnswerQuery( ref Args a )
+		{
+			if ( _queryOut != null )
+			{
+				PhysicsBridge.QueryResult.CopyTo( new Span<double>( _queryOut, PhysicsBridge.QueryResultLength ) );
+			}
+			return a.Undefined();
+		}
 
 		[UnmanagedCallersOnly]
 		private static nint Step( nint env, nint info ) => Run( env, info, &Step );

@@ -680,15 +680,34 @@ namespace Physics.Wasm
 
 		private static double[] _characterStates = Array.Empty<double>();
 
+		/// <summary>Doubles in <see cref="QueryResult"/>.</summary>
+		public const int QueryResultLength = 12;
+
+		/// <summary>
+		/// The answer of the last query (a sweep), read by JS in place: pinned, so its address
+		/// (<see cref="QueryResultAddress"/>) never changes and nothing is made or marshalled per query.
+		/// </summary>
+		public static readonly double[] QueryResult = GC.AllocateArray<double>( QueryResultLength, pinned: true );
+
+		/// <summary>Where <see cref="QueryResult"/> is in the module's memory (bytes).</summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static unsafe int QueryResultAddress()
+		{
+			fixed ( double* start = QueryResult )
+			{
+				return (int)(nint)start;
+			}
+		}
+
 		/// <summary>
 		/// Sweeps a sphere by velocity * dt and reports the first thing it touches (no tunnelling at any speed).
-		/// Does not move any body. Returns [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ,
-		/// normalX, normalY, normalZ, hitOwnerId].
+		/// Does not move any body. Writes [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ,
+		/// normalX, normalY, normalZ, hitOwnerId] into <see cref="QueryResult"/>.
 		/// </summary>
 		[SupportedOSPlatform( "browser" )]
 		[JSExport]
-		[return: JSMarshalAs<JSType.Array<JSType.Number>>]
-		public static double[] SweepProjectile(
+		public static void SweepProjectile(
 			int selfBodyId,
 			double posX, double posY, double posZ,
 			double velX, double velY, double velZ,
@@ -706,25 +725,36 @@ namespace Physics.Wasm
 				(uint)layer, (uint)mask
 			);
 
-			return new double[]
-			{
-				result.Hit ? 1 : 0,
-				result.Position.X, result.Position.Y, result.Position.Z,
-				result.Point.X, result.Point.Y, result.Point.Z,
-				result.Normal.X, result.Normal.Y, result.Normal.Z,
-				result.HitOwnerId,
-			};
+			WriteHit( result.Hit, result.Position, result.Point, result.Normal );
+			QueryResult[ 10 ] = result.HitOwnerId;
+			QueryResult[ 11 ] = 0;
+		}
+
+		/// <summary>The start both sweeps share: [hit, position, point, normal].</summary>
+		private static void WriteHit( bool hit, Vector3 position, Vector3 point, Vector3 normal )
+		{
+			double[] r = QueryResult;
+			r[ 0 ] = hit ? 1 : 0;
+			r[ 1 ] = position.X;
+			r[ 2 ] = position.Y;
+			r[ 3 ] = position.Z;
+			r[ 4 ] = point.X;
+			r[ 5 ] = point.Y;
+			r[ 6 ] = point.Z;
+			r[ 7 ] = normal.X;
+			r[ 8 ] = normal.Y;
+			r[ 9 ] = normal.Z;
 		}
 
 		/// <summary>
 		/// One-off sphere sweep, not tied to any registered body (camera booms, ground probes...).
 		/// <paramref name="excludeBodyId"/> 0 means "exclude nothing" (body ids start at 1).
-		/// Returns [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ, normalX, normalY, normalZ, distance, hitOwnerId].
+		/// Writes [hit(0/1), posX, posY, posZ, pointX, pointY, pointZ, normalX, normalY, normalZ, distance, hitOwnerId]
+		/// into <see cref="QueryResult"/>.
 		/// </summary>
 		[SupportedOSPlatform( "browser" )]
 		[JSExport]
-		[return: JSMarshalAs<JSType.Array<JSType.Number>>]
-		public static double[] SweepSphereCast(
+		public static void SweepSphereCast(
 			double originX, double originY, double originZ,
 			double dirX, double dirY, double dirZ,
 			double maxDistance,
@@ -746,15 +776,9 @@ namespace Physics.Wasm
 				exclude
 			);
 
-			return new double[]
-			{
-				result.Hit ? 1 : 0,
-				result.Position.X, result.Position.Y, result.Position.Z,
-				result.Point.X, result.Point.Y, result.Point.Z,
-				result.Normal.X, result.Normal.Y, result.Normal.Z,
-				result.Distance,
-				result.HitOwnerId,
-			};
+			WriteHit( result.Hit, result.Position, result.Point, result.Normal );
+			QueryResult[ 10 ] = result.Distance;
+			QueryResult[ 11 ] = result.HitOwnerId;
 		}
 
 		#endregion

@@ -59,6 +59,8 @@ try {
 	const { targetInfos } = await send( "Target.getTargets" );
 	const targets = targetInfos.filter( ( t ) => t.type === "worker" || ( t.type === "page" && t.url.includes( `:${ port }` ) ) );
 	const sessions = [];
+	// the frames are counted outside the sampling: taking the probe's samples allocates in the render worker
+	await Frames( page );
 	for ( const target of targets ) {
 		const { sessionId } = await send( "Target.attachToTarget", { targetId: target.targetId, flatten: true } );
 		await send( "HeapProfiler.enable", {}, sessionId ).catch( () => undefined );
@@ -66,13 +68,14 @@ try {
 		await send( "HeapProfiler.startSampling", { samplingInterval: 512, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }, sessionId );
 		sessions.push( { target, sessionId } );
 	}
-	await Frames( page );
 	await page.waitForTimeout( Number( seconds ) * 1000 );
+	for ( const session of sessions ) {
+		session.profile = ( await send( "HeapProfiler.stopSampling", {}, session.sessionId ) ).profile;
+	}
 	const frames = await Frames( page );
 
 	console.log( `${ id }: ${ seconds } s, ${ frames } frames (${ Math.round( frames / Number( seconds ) ) } fps)` );
-	for ( const { target, sessionId } of sessions ) {
-		const { profile } = await send( "HeapProfiler.stopSampling", {}, sessionId );
+	for ( const { target, profile } of sessions ) {
 		const totals = new Map();
 		let all = 0;
 		const walk = ( node, stack ) => {

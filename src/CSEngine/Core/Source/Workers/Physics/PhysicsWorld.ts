@@ -1093,11 +1093,12 @@ export class PhysicsWorld {
 				const exclude = Number.isNaN( d[q + 10] )
 					? 0
 					: this.GetMovable( d[q + 10]! )?.handle ?? 0;
-				const r = this._bridge.SweepSphereCast(
+				this._bridge.SweepSphereCast(
 					d[q]!, d[q + 1]!, d[q + 2]!, d[q + 3]!, d[q + 4]!,
 					d[q + 5]!,
 					d[q + 6]!, d[q + 7]!, d[q + 8]! | 0, d[q + 9]! | 0, exclude,
 				);
+				const r = this._bridge.QueryResult();
 
 				// [hit, position, point, normal, distance, hitEntityId]
 				for ( let k = 0; k < 12; k++ ) {
@@ -1116,11 +1117,12 @@ export class PhysicsWorld {
 					answers[answer + 9] = 1;
 					break;
 				}
-				const r = this._bridge.SweepProjectile(
+				this._bridge.SweepProjectile(
 					self.handle, d[q + 1]!, d[q + 2]!, d[q + 3]!, d[q + 4]!,
 					d[q + 5]!, d[q + 6]!, d[q + 7]!, d[q + 8]!, d[q + 9]! | 0,
 					d[q + 10]! | 0,
 				);
+				const r = this._bridge.QueryResult();
 
 				// [hit, position, point, normal, hitEntityId]
 				for ( let k = 0; k < 10; k++ ) {

@@ -29,7 +29,18 @@ export async function loadBridge(appBundleDir, config = {}) {
 	const { dotnet } = await import(url);
 	const runtime = await dotnet.withConfig(config).create();
 	const exports = await runtime.getAssemblyExports("PhysicsBridge.dll");
-	return exports.Physics.Wasm.PhysicsBridge;
+	const bridge = exports.Physics.Wasm.PhysicsBridge;
+	const start = bridge.QueryResultAddress() / 8;
+	// a query's answer is read in place, as PhysicsWorld does (WasmBridge): here copied out
+	return Object.assign(Object.create(bridge), {
+		QueryResult: () => runtime.localHeapViewF64().slice(start, start + 12),
+	});
+}
+
+/** A query's answer: the bridge writes it into its answer area. */
+function answer(P, query) {
+	query();
+	return P.QueryResult();
 }
 
 function createShapes(P) {
@@ -195,20 +206,20 @@ export function runFeatureScenario(P) {
 	P.SetBodyPose(sleeper, -8, 3, 0, ...Q);
 
 	// Sweeps against every surface kind.
-	const meshHit = P.SweepSphereCast(30, 20, 0, 0, -1, 0, 50, 0.25, ALL, ALL, 0);
+	const meshHit = answer(P, () => P.SweepSphereCast(30, 20, 0, 0, -1, 0, 50, 0.25, ALL, ALL, 0));
 	check("sphere cast hits mesh", meshHit[0] === 1 && Math.abs(meshHit[10] - 14.75) < 0.05, `dist=${meshHit[10].toFixed(3)} owner=${meshHit[11]}`);
-	const groundHit = P.SweepSphereCast(-100, 20, -100, 0, -1, 0, 50, 0.25, ALL, ALL, 0);
+	const groundHit = answer(P, () => P.SweepSphereCast(-100, 20, -100, 0, -1, 0, 50, 0.25, ALL, ALL, 0));
 	check("sphere cast hits ground", groundHit[0] === 1 && Math.abs(groundHit[10] - 19.75) < 0.05, `dist=${groundHit[10].toFixed(3)}`);
 	let sweepHits = 0;
 	for (const body of resting) {
 		const pose = P.GetBodyPose(body.id);
-		const hit = P.SweepSphereCast(pose[0], pose[1] + 10, pose[2], 0, -1, 0, 20, 0.1, ALL, ALL, 0);
+		const hit = answer(P, () => P.SweepSphereCast(pose[0], pose[1] + 10, pose[2], 0, -1, 0, 20, 0.1, ALL, ALL, 0));
 		if (hit[0] === 1) sweepHits++;
 	}
 	check("sphere cast hits every body", sweepHits === resting.length, `${sweepHits}/${resting.length}`);
 
 	const projectile = P.AddKinematicBody(shapes.sphere[0], -100, 10, 0, ...Q, ALL, ALL, 90, 3);
-	const shot = P.SweepProjectile(projectile, -100, 10, 0, 0, -50, 0, 1, 0.5, ALL, ALL);
+	const shot = answer(P, () => P.SweepProjectile(projectile, -100, 10, 0, 0, -50, 0, 1, 0.5, ALL, ALL));
 	check("projectile sweep hits ground", shot[0] === 1 && Math.abs(shot[2] - 0.5) < 0.05, `y=${shot[2].toFixed(3)}`);
 
 	// Character: walk on the ground into a box, then on the mesh.

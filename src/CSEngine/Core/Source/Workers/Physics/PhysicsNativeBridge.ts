@@ -24,6 +24,11 @@ export interface PhysicsNativeModule
 	GetLastOverlapEvents(): Int32Array<ArrayBuffer>;
 	GetCharacterStates(): Float64Array<ArrayBuffer>;
 	GetStepPhases(): Float64Array<ArrayBuffer>;
+	/**
+	 * The array the module writes each query's answer into (made once: the
+	 * module keeps writing into the first one asked for).
+	 */
+	QueryResult(): Float64Array<ArrayBuffer>;
 	/** The browser's ChunkBuffer( bytes ).set( source, offset ). */
 	ChunkWrite( bytes: number, source: Uint8Array, offset: number ): void;
 }
@@ -61,6 +66,7 @@ export function NativeBridge(
 	const characters = Views<Float64Array<ArrayBuffer>>();
 	const phases = Views<Float64Array<ArrayBuffer>>();
 	let chunkBytes = 0;
+	let query: Float64Array | null = null;
 	const chunk: WritableBridgeView = {
 		get length(): number {
 			return chunkBytes;
@@ -79,6 +85,7 @@ export function NativeBridge(
 		GetLastOverlapEvents: () => events( native.GetLastOverlapEvents() ),
 		GetCharacterStates: () => characters( native.GetCharacterStates() ),
 		GetStepPhases: () => phases( native.GetStepPhases() ),
+		QueryResult: () => ( query ??= native.QueryResult() ),
 		ChunkBuffer: ( bytes ) => {
 			chunkBytes = bytes;
 			return chunk;

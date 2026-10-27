@@ -2,9 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Logger } from "../../Logging/Logger";
-import type {
-	DotnetRuntimeApi,
-	PhysicsBridgeExports,
+import {
+	WasmBridge,
+	type DotnetRuntimeApi,
+	type PhysicsBridgeExports,
 } from "./PhysicsBridgeContract";
 
 /**
@@ -82,15 +83,18 @@ export class PhysicsWasmLoader {
 			};
 		};
 
-		const {
-			getAssemblyExports,
-			getConfig,
-		} = await dotnet.withResourceLoader( this.LoadGzippedWasmAsset )
+		const runtime = await dotnet
+			.withResourceLoader( this.LoadGzippedWasmAsset )
 			.create();
-		const config = getConfig();
-		const exports = await getAssemblyExports( config.mainAssemblyName );
+		const config = runtime.getConfig();
+		const exports = await runtime.getAssemblyExports(
+			config.mainAssemblyName,
+		);
 
-		return exports.Physics.Wasm.PhysicsBridge;
+		return WasmBridge(
+			exports.Physics.Wasm.PhysicsBridge,
+			() => runtime.localHeapViewF64(),
+		);
 	}
 
 	/**

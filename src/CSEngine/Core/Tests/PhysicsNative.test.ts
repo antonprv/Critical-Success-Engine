@@ -34,6 +34,7 @@ describe( "the native physics (desktop)", () => {
 				GetLastOverlapEvents: vi.fn( () => Int32Array.of( 7 ) ),
 				GetCharacterStates: vi.fn( () => new Float64Array( 12 ) ),
 				GetStepPhases: vi.fn( () => new Float64Array( 10 ) ),
+				QueryResult: vi.fn( () => new Float64Array( 12 ) ),
 				ChunkWrite: vi.fn(),
 			} as unknown as PhysicsNativeModule;
 			const bridge = NativeBridge( native );
@@ -51,6 +52,11 @@ describe( "the native physics (desktop)", () => {
 			expect( ReadView( bridge.GetCharacterStates() ) )
 				.toHaveLength( 12 );
 			expect( ReadView( bridge.GetStepPhases() ) ).toHaveLength( 10 );
+			// the answer array: asked of the module once, then the same one
+			const query = bridge.QueryResult();
+
+			expect( bridge.QueryResult() ).toBe( query );
+			expect( native.QueryResult ).toHaveBeenCalledTimes( 1 );
 			const chunk = bridge.ChunkBuffer( 6 );
 			const bytes = Uint8Array.of( 1, 2 );
 
@@ -152,11 +158,26 @@ describe( "the native physics (desktop)", () => {
 				0,
 			);
 			// down from y = 20: hits the square at 10 (distance 10 - radius)
-			const hit = bridge.SweepSphereCast(
-				0, 20, 0, 0, -1, 0, 50, 0.25, 1, 0xffff, 0,
-			);
+			const hit = bridge.QueryResult();
 
+			bridge.SweepSphereCast(
+				0,
+				20,
+				0,
+				0,
+				-1,
+				0,
+				50,
+				0.25,
+				1,
+				0xffff,
+				0,
+			);
 			expect( hit[0] ).toBe( 1 );
+			expect( hit[10] ).toBeCloseTo( 9.75, 2 );
+			// the same array, answered again in place
+			bridge.SweepSphereCast( 5, 20, 5, 0, 1, 0, 50, 0.25, 1, 0xffff, 0 );
+			expect( hit[0] ).toBe( 0 );
 			expect( () => bridge.SurfaceChanged( 999 ) )
 				.toThrow( /KeyNotFoundException/ );
 			bridge.DestroyWorld();

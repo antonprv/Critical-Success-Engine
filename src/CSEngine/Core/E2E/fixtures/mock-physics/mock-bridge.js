@@ -228,6 +228,13 @@ export function CreateBridge() {
 	//#endregion
 
 	const flat = ( ...values ) => values;
+	// the module's memory as doubles (localHeapViewF64): a query's answer
+	// lives at its start (QueryResultAddress 0), as the real one's is pinned
+	const heap = new Float64Array( 16 );
+	const answer = ( ...values ) => {
+		heap.fill( 0, 0, 12 );
+		heap.set( values );
+	};
 
 	/**
 	 * The AABB character move: [position(3), onFloor, normal(3), ground,
@@ -337,6 +344,9 @@ export function CreateBridge() {
 	};
 
 	return {
+		Heap: heap,
+		QueryResultAddress: () => 0,
+
 		//#region world
 		CreateWorld( gx, gy, gz ) {
 			world = {
@@ -633,7 +643,7 @@ export function CreateBridge() {
 			const t = best ? best.t : 1;
 			const position = from.map( ( v, k ) => v + delta[k] * t );
 
-			return flat(
+			answer(
 				best ? 1 : 0,
 				...position,
 				...position,
@@ -674,7 +684,7 @@ export function CreateBridge() {
 				oz + delta[2] * t,
 			];
 
-			return flat(
+			answer(
 				best ? 1 : 0,
 				...position,
 				...position,

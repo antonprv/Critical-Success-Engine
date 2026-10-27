@@ -30,6 +30,7 @@ type FakeBridge = Record<keyof PhysicsBridgeExports, Fn>;
 function MakeBridge(): FakeBridge {
 	let id = 1;
 	const next = (): number => id++;
+	const query = new Float64Array( 12 );
 
 	return {
 		CreateWorld: vi.fn(), DestroyWorld: vi.fn(),
@@ -66,8 +67,14 @@ function MakeBridge(): FakeBridge {
 		SetKinematicTarget: vi.fn(),
 		ApplyImpulse: vi.fn(),
 		MoveCharacter: vi.fn( () => [0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0] ),
-		SweepProjectile: vi.fn( () => [1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 7] ),
-		SweepSphereCast: vi.fn( () => [1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 9, 8] ),
+		// the answers go into the query area, as the bridge's do
+		SweepProjectile: vi.fn( () => query.set(
+			[1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 7, 0],
+		) ),
+		SweepSphereCast: vi.fn( () => query.set(
+			[1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 9, 8],
+		) ),
+		QueryResult: vi.fn( () => query ),
 		Step: vi.fn( () => BridgeView( new Float64Array( 0 ) ) ),
 		GetLastOverlapEvents: vi.fn( () => BridgeView( new Int32Array( 0 ) ) ),
 		GetStepPhases: vi.fn( () => BridgeView( new Float64Array( [1, 2] ) ) ),
