@@ -5,6 +5,7 @@
 // playing the part of the render, physics, audio and UI workers (answering
 // their sync markers, posting physics snapshots).
 
+import { SentCommands } from "./SentCommands";
 import type { DataAssets } from "../Source/Engine/Data/DataAsset";
 import type { SettingsStorage } from "../Source/Engine/Storage/SettingsStorage";
 import type { ProjectInput } from "../Source/Engine/Input/InputActions";
@@ -168,9 +169,7 @@ export class Harness {
 	}
 
 	private PhysicsBatch( index: number ): PhysicsCommand[] {
-		return ( this.physics.sent[index] as {
-			commands: PhysicsCommand[];
-		} ).commands;
+		return SentCommands( this.physics.sent[index] );
 	}
 
 	/**

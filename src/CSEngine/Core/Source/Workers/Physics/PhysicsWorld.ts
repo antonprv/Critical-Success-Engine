@@ -18,8 +18,6 @@ import type {
 	CharacterMoveOptionsDescriptor,
 	CharacterMoverDescriptor,
 	PhysicsCommand,
-	PhysicsQuery,
-	PhysicsQueryResult,
 	PhysicsShapeDescriptor,
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
@@ -29,6 +27,11 @@ import {
 	CHARACTER_STRIDE,
 	type FlatTransform,
 } from "../Protocol/TransformProtocol";
+import {
+	PhysicsCommandWriter,
+	QUERY_RESULT_STRIDE,
+} from "../Protocol/PhysicsCommandBuffer";
+import { BufferPool } from "../Common/BufferPool";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type Tuple3 = [number, number, number];
@@ -320,125 +323,215 @@ export class PhysicsWorld {
 	//#region Commands
 
 	/**
-	 * `reply` receives anything that has to travel back immediately (query
-	 * results, sync acks).
+	 * Commands as objects (tests, tools): written into a batch and applied as
+	 * the game logic's are.
 	 */
 	public ApplyCommands(
 		commands: PhysicsCommand[],
 		reply: ( message: PhysicsToGameLogicMessage ) => void,
 	): void {
+		const writer = new PhysicsCommandWriter();
+
 		for ( const command of commands ) {
+			writer.Write( command );
+		}
+		this.ApplyBatch( writer.Data, writer.Length, writer.Objects, reply );
+	}
+
+	/**
+	 * A frame's commands (`length` doubles of `data`, the PhysicsCommandBuffer
+	 * layout; `objects` - the rare ones it names), read in place. `reply`
+	 * receives what travels back at once: the sync acks, and the answers to
+	 * the queries (one message for all of them, at the end).
+	 */
+	public ApplyBatch(
+		data: Float64Array,
+		length: number,
+		objects: readonly PhysicsCommand[] | null,
+		reply: ( message: PhysicsToGameLogicMessage ) => void,
+	): void {
+		let object = 0;
+		let i = 0;
+
+		this._answerCount = 0;
+		while ( i < length ) {
+			const operation = data[i] as PhysOpType;
+			const size = PhysicsWorld.CommandSize( operation, data, i );
+
 			try {
-				this.ApplyCommand( command, reply );
+				if ( size === 1 ) {
+					this.ApplyObject( objects![object++]! );
+				} else {
+					this.ApplyCommand( operation, data, i + 1, reply );
+				}
 			} catch ( error ) {
 				Logger.LogException(
 					error,
-					`[PhysicsWorld] command ${ String( command.operation ) } `
-						+ "failed:",
+					`[PhysicsWorld] command ${ String( operation ) } failed:`,
 				);
 			}
+			i += size;
+		}
+		this.SendAnswers( reply );
+	}
+
+	/** The answers to the queries so far, in one message. */
+	private SendAnswers(
+		reply: ( message: PhysicsToGameLogicMessage ) => void,
+	): void {
+		const count = this._answerCount;
+
+		if ( count === 0 ) {
+			return;
+		}
+		const results = new Float64Array(
+			this._answerPool.Take( count * QUERY_RESULT_STRIDE * 8 ),
+		);
+
+		for ( let k = 0; k < count * QUERY_RESULT_STRIDE; k++ ) {
+			results[k] = this._answers[k]!;
+		}
+		this._answerCount = 0;
+		reply(
+			{ state: PhysState.QueryResult, count, results, buffers: null },
+		);
+	}
+
+	/**
+	 * Doubles a command takes (with its opcode); 1 - a rare one, the next of
+	 * the batch's objects.
+	 */
+	private static CommandSize(
+		operation: PhysOpType,
+		data: Float64Array,
+		at: number,
+	): number {
+		switch ( operation ) {
+			case PhysOpType.RemoveBody:
+			case PhysOpType.Sync:
+				return 2;
+			case PhysOpType.SetPose:
+			case PhysOpType.SetKinematicTarget:
+				return 9;
+			case PhysOpType.SetLinearVelocity:
+			case PhysOpType.SetAngularVelocity:
+				return 5;
+			case PhysOpType.ApplyImpulse:
+				return 8;
+			case PhysOpType.SetAwake:
+				return 3;
+			case PhysOpType.MoveCharacter:
+				return 11;
+			case PhysOpType.CharacterIntent:
+				return 12;
+			case PhysOpType.Query:
+				return data[at + 2] === PhysQueryType.AwakeState ? 4 : 14;
+			default:
+				return 1;
 		}
 	}
 
+	/** One command of a batch; its fields start at `at` (after the opcode). */
 	private ApplyCommand(
-		command: PhysicsCommand,
+		operation: PhysOpType,
+		d: Float64Array,
+		at: number,
 		reply: ( message: PhysicsToGameLogicMessage ) => void,
 	): void {
-		switch ( command.operation ) {
-			case PhysOpType.SpawnBody:
-				this.SpawnBody( command );
-				break;
+		switch ( operation ) {
 			case PhysOpType.RemoveBody:
-				this.RemoveBody( command.entityId );
+				this.RemoveBody( d[at]! );
 				break;
 			case PhysOpType.SetPose:
-				this.Teleport( command.entityId, command.transform );
+				this.Teleport( d[at]!, d, at + 1 );
 				break;
 			case PhysOpType.SetKinematicTarget: {
-				const body = this.GetMovable( command.entityId );
+				const body = this.GetMovable( d[at]! );
 
 				// the physics queues it and moves the body there, a step
 				// each, with the velocity that takes it there
 				if ( body ) {
-					const [px, py, pz, qx, qy, qz, qw] = this.CentroidPose(
-						body,
-						command.transform,
-					);
+					const p = this.CentroidPose( body, d, at + 1 );
+
 					this._bridge.SetKinematicTarget(
-						body.handle, px, py, pz, qx, qy, qz, qw,
+						body.handle, p[0]!, p[1]!, p[2]!, p[3]!, p[4]!, p[5]!,
+						p[6]!,
 					);
 				}
 				break;
 			}
 			case PhysOpType.SetLinearVelocity:
-				this.WithAwakeBody(
-					command.entityId,
-					( handle ) => this._bridge.SetLinearVelocity(
-						handle,
-						...command.velocity,
-					),
-				);
-				break;
 			case PhysOpType.SetAngularVelocity:
-				this.WithAwakeBody(
-					command.entityId,
-					( handle ) => this._bridge.SetAngularVelocity(
-						handle,
-						...command.velocity,
-					),
-				);
+			case PhysOpType.ApplyImpulse: {
+				const body = this.GetMovable( d[at]! );
+
+				if ( !body ) {
+					break;
+				}
+				// CSPhysics ignores velocity writes while a body sleeps
+				this._bridge.SetAwakeState( body.handle, true );
+				if ( operation === PhysOpType.SetLinearVelocity ) {
+					this._bridge.SetLinearVelocity(
+						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
+					);
+				} else if ( operation === PhysOpType.SetAngularVelocity ) {
+					this._bridge.SetAngularVelocity(
+						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
+					);
+				} else {
+					this._bridge.ApplyImpulse(
+						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
+						d[at + 4]!, d[at + 5]!, d[at + 6]!,
+					);
+				}
 				break;
-			case PhysOpType.ApplyImpulse:
-				this.WithAwakeBody(
-					command.entityId,
-					( handle ) => this._bridge.ApplyImpulse(
-						handle,
-						...command.impulse,
-						...command.offset,
-					),
-				);
-				break;
+			}
 			case PhysOpType.SetAwake: {
-				const body = this.GetMovable( command.entityId );
+				const body = this.GetMovable( d[at]! );
 
 				if ( body ) {
-					this._bridge.SetAwakeState( body.handle, command.awake );
+					this._bridge.SetAwakeState( body.handle, d[at + 1] === 1 );
 				}
 				break;
 			}
 			case PhysOpType.MoveCharacter:
-				this.QueueCharacterMove( command );
-				break;
-			case PhysOpType.SetCharacterMover:
-				this.SetCharacterMover( command.entityId, command.mover );
+				this.QueueCharacterMove( d, at );
 				break;
 			case PhysOpType.CharacterIntent: {
-				const character = this._characters.get( command.entityId );
+				const character = this._characters.get( d[at]! );
 
 				if ( character?.controlled ) {
 					this._bridge.SetCharacterIntent(
-						character.entity.handle, ...command.wish, command.jump,
-						command.noclip, command.noclipSpeed,
-						command.velocity !== undefined,
-						...( command.velocity ?? ( [0, 0, 0] as Tuple3 ) ),
+						character.entity.handle, d[at + 1]!, d[at + 2]!,
+						d[at + 3]!,
+						d[at + 4] === 1, d[at + 5] === 1, d[at + 6]!,
+						d[at + 7] === 1, d[at + 8]!, d[at + 9]!, d[at + 10]!,
 					);
 				}
 				break;
 			}
 			case PhysOpType.Query:
-				reply(
-					{
-						state: PhysState.QueryResult,
-						queryId: command.queryId,
-						result: this.RunQuery( command.query ),
-					},
-				);
+				this.RunQuery( d, at );
+				break;
+			case PhysOpType.Sync:
+				// the queries before it are answered before it
+				this.SendAnswers( reply );
+				reply( { state: PhysState.SyncAck, token: d[at]! } );
+				break;
+		}
+	}
+
+	/** A rare command, as it came. */
+	private ApplyObject( command: PhysicsCommand ): void {
+		switch ( command.operation ) {
+			case PhysOpType.SpawnBody:
+				this.SpawnBody( command );
+				break;
+			case PhysOpType.SetCharacterMover:
+				this.SetCharacterMover( command.entityId, command.mover );
 				break;
 			case PhysOpType.ResetWorld:
 				this.CreateWorld( command.settings );
-				break;
-			case PhysOpType.Sync:
-				reply( { state: PhysState.SyncAck, token: command.token } );
 				break;
 			case PhysOpType.SdfChunk:
 				this.SetSdfChunk( command );
@@ -532,36 +625,37 @@ export class PhysicsWorld {
 		}
 	}
 
-	private Teleport( entityId: number, transform: FlatTransform ): void {
-		const body = this.GetMovable( entityId );
-
-		if ( !body ) {
-			return;
-		}
-		this.WritePose( body, transform );
-
-		const character = this._characters.get( entityId );
-
-		if ( character ) {
-			character.position = [transform[0], transform[1], transform[2]];
-		}
-	}
-
-	/**
-	 * CSPhysics puts resting bodies to sleep and ignores velocity writes while
-	 * they sleep, so wake the body first.
-	 */
-	private WithAwakeBody(
+	/** The pose: [x, y, z, qx, qy, qz, qw] at `at` of `pose`. */
+	private Teleport(
 		entityId: number,
-		write: ( handle: number ) => void,
+		pose: ArrayLike<number>,
+		at: number,
 	): void {
 		const body = this.GetMovable( entityId );
 
 		if ( !body ) {
 			return;
 		}
-		this._bridge.SetAwakeState( body.handle, true );
-		write( body.handle );
+		const p = this.CentroidPose( body, pose, at );
+
+		this.SetPoseAwake(
+			body,
+			p[0]!,
+			p[1]!,
+			p[2]!,
+			p[3]!,
+			p[4]!,
+			p[5]!,
+			p[6]!,
+		);
+
+		const character = this._characters.get( entityId );
+
+		if ( character ) {
+			character.position[0] = pose[at]!;
+			character.position[1] = pose[at + 1]!;
+			character.position[2] = pose[at + 2]!;
+		}
 	}
 
 	/**
@@ -641,22 +735,36 @@ export class PhysicsWorld {
 		return false;
 	}
 
-	private QueueCharacterMove(
-		command: Extract<
-			PhysicsCommand,
-			{ operation: PhysOpType.MoveCharacter; }
-		>,
-	): void {
-		const character = this._characters.get( command.entityId );
+	/**
+	 * A MoveCharacter of a batch (its fields at `at`: entity, velocity, layer,
+	 * mask, the options - NaN: the default).
+	 */
+	private QueueCharacterMove( d: Float64Array, at: number ): void {
+		const character = this._characters.get( d[at]! );
 
 		if ( !character ) {
 			return;
 		}
+		const option = ( k: number, fallback: number ): number => (
+			Number.isNaN( d[at + 6 + k] ) ? fallback : d[at + 6 + k]!
+		);
+
 		character.pending = {
-			velocity: command.velocity,
-			layer: command.layer,
-			mask: command.mask,
-			options: { ...DefaultCharacterOptions, ...command.options },
+			velocity: [d[at + 1]!, d[at + 2]!, d[at + 3]!],
+			layer: d[at + 4]!,
+			mask: d[at + 5]!,
+			options: {
+				maxSlideIterations: option(
+					0, DefaultCharacterOptions.maxSlideIterations,
+				),
+				skinWidth: option( 1, DefaultCharacterOptions.skinWidth ),
+				maxFloorAngleDegrees: option(
+					2, DefaultCharacterOptions.maxFloorAngleDegrees,
+				),
+				floorProbeDistance: option(
+					3, DefaultCharacterOptions.floorProbeDistance,
+				),
+			},
 		};
 	}
 
@@ -804,35 +912,37 @@ export class PhysicsWorld {
 		this._characters.delete( entityId );
 	}
 
-	private WritePose( body: BodyEntry, transform: FlatTransform ): void {
-		const [px, py, pz, qx, qy, qz, qw] = this.CentroidPose(
-			body,
-			transform,
-		);
-		this.SetPoseAwake( body, px, py, pz, qx, qy, qz, qw );
-	}
-
 	/**
-	 * An entity's pose as its body's: the body sits at the shape's centroid.
+	 * An entity's pose ([x, y, z, qx, qy, qz, qw] at `at` of `pose`) as its
+	 * body's - the body sits at the shape's centroid - in a scratch array.
 	 */
 	private CentroidPose(
 		body: BodyEntry,
-		transform: FlatTransform,
-	): FlatTransform {
-		const [px, py, pz, qx, qy, qz, qw] = transform;
-		const worldOffset = Quat.FromTuple( [qx, qy, qz, qw] )
-			.Rotate( Vec3.FromTuple( body.centroidOffset ) );
+		pose: ArrayLike<number>,
+		at: number,
+	): Float64Array {
+		const out = this._centroidPose;
+		const [vx, vy, vz] = body.centroidOffset;
+		const qx = pose[at + 3]!;
+		const qy = pose[at + 4]!;
+		const qz = pose[at + 5]!;
+		const qw = pose[at + 6]!;
+		// the offset turned by the rotation: v + w t + q x t, t = 2 q x v
+		const tx = 2 * ( qy * vz - qz * vy );
+		const ty = 2 * ( qz * vx - qx * vz );
+		const tz = 2 * ( qx * vy - qy * vx );
 
-		return [
-			px + worldOffset.X,
-			py + worldOffset.Y,
-			pz + worldOffset.Z,
-			qx,
-			qy,
-			qz,
-			qw,
-		];
+		out[0] = pose[at]! + vx + qw * tx + ( qy * tz - qz * ty );
+		out[1] = pose[at + 1]! + vy + qw * ty + ( qz * tx - qx * tz );
+		out[2] = pose[at + 2]! + vz + qw * tz + ( qx * ty - qy * tx );
+		out[3] = qx;
+		out[4] = qy;
+		out[5] = qz;
+		out[6] = qw;
+		return out;
 	}
+
+	private readonly _centroidPose = new Float64Array( 7 );
 
 	/**
 	 * CSPhysics recomputes broad-phase bounds only for awake bodies: a pose
@@ -969,74 +1079,95 @@ export class PhysicsWorld {
 
 	//#region Queries
 
-	private RunQuery( query: PhysicsQuery ): PhysicsQueryResult {
-		switch ( query.type ) {
+	/**
+	 * A query of a batch (its fields at `at`: id, type, then the type's),
+	 * answered into the batch's answers (QUERY_RESULT_STRIDE doubles each).
+	 */
+	private RunQuery( d: Float64Array, at: number ): void {
+		const answer = this.NextAnswer( d[at]! );
+		const answers = this._answers;
+		const q = at + 2;
+
+		switch ( d[at + 1] as PhysQueryType ) {
 			case PhysQueryType.SweepSphere: {
-				const exclude = query.excludeEntityId !== undefined
-					? this.GetMovable( query.excludeEntityId )?.handle ?? 0
-					: 0;
+				const exclude = Number.isNaN( d[q + 10] )
+					? 0
+					: this.GetMovable( d[q + 10]! )?.handle ?? 0;
 				const r = this._bridge.SweepSphereCast(
-					...query.origin, ...query.direction, query.maxDistance,
-					query.radius,
-					query.layer | 0, query.mask | 0, exclude,
+					d[q]!, d[q + 1]!, d[q + 2]!, d[q + 3]!, d[q + 4]!,
+					d[q + 5]!,
+					d[q + 6]!, d[q + 7]!, d[q + 8]! | 0, d[q + 9]! | 0, exclude,
 				);
 
-				return {
-					...PhysicsWorld.ReadSweepHit( r ),
-					distance: r[10]!,
-					hitEntityId: r[11]!,
-				};
+				// [hit, position, point, normal, distance, hitEntityId]
+				for ( let k = 0; k < 12; k++ ) {
+					answers[answer + 1 + k] = r[k]!;
+				}
+				break;
 			}
 			case PhysQueryType.SweepProjectile: {
-				const self = this.GetMovable( query.entityId );
+				const self = this.GetMovable( d[q]! );
 
 				if ( !self ) {
-					return {
-						hit: false,
-						position: query.position,
-						point: [0, 0, 0],
-						normal: [0, 1, 0],
-						hitEntityId: 0,
-					};
+					// no hit: where it is, the normal up
+					answers[answer + 2] = d[q + 1]!;
+					answers[answer + 3] = d[q + 2]!;
+					answers[answer + 4] = d[q + 3]!;
+					answers[answer + 9] = 1;
+					break;
 				}
 				const r = this._bridge.SweepProjectile(
-					self.handle, ...query.position, ...query.velocity, query.dt,
-					query.radius, query.layer | 0, query.mask | 0,
+					self.handle, d[q + 1]!, d[q + 2]!, d[q + 3]!, d[q + 4]!,
+					d[q + 5]!, d[q + 6]!, d[q + 7]!, d[q + 8]!, d[q + 9]! | 0,
+					d[q + 10]! | 0,
 				);
 
-				return {
-					...PhysicsWorld.ReadSweepHit( r ),
-					hitEntityId: r[10]!,
-				};
+				// [hit, position, point, normal, hitEntityId]
+				for ( let k = 0; k < 10; k++ ) {
+					answers[answer + 1 + k] = r[k]!;
+				}
+				answers[answer + 12] = r[10]!;
+				break;
 			}
 			case PhysQueryType.AwakeState: {
-				const body = this.GetMovable( query.entityId );
+				const body = this.GetMovable( d[q]! );
 
-				return {
-					awake: body
-						? this._bridge.GetAwakeState( body.handle )
-						: false,
-				};
+				answers[answer + 1] = body
+					&& this._bridge.GetAwakeState( body.handle )
+					? 1
+					: 0;
+				break;
 			}
 		}
 	}
 
-	/**
-	 * The layout both sweeps start with: [hit, position xyz, point xyz, normal
-	 * xyz, ...].
-	 */
-	private static ReadSweepHit( r: ArrayLike<number> ): {
-		hit: boolean;
-		position: Vec3Tuple;
-		point: Vec3Tuple;
-		normal: Vec3Tuple;
-	} {
-		return {
-			hit: r[0] === 1,
-			position: [r[1]!, r[2]!, r[3]!],
-			point: [r[4]!, r[5]!, r[6]!],
-			normal: [r[7]!, r[8]!, r[9]!],
-		};
+	/** Room for one more answer, zeroed, with its query id; its start. */
+	private NextAnswer( queryId: number ): number {
+		const at = this._answerCount * QUERY_RESULT_STRIDE;
+
+		if ( at + QUERY_RESULT_STRIDE > this._answers.length ) {
+			const grown = new Float64Array( this._answers.length * 2 );
+
+			grown.set( this._answers );
+			this._answers = grown;
+		}
+		this._answers.fill( 0, at, at + QUERY_RESULT_STRIDE );
+		this._answers[at] = queryId;
+		this._answerCount++;
+		return at;
+	}
+
+	/** The answers of the batch being applied (sent at its end). */
+	private _answers = new Float64Array( 16 * QUERY_RESULT_STRIDE );
+
+	private _answerCount = 0;
+
+	/** Answer buffers the game logic read and gave back. */
+	private readonly _answerPool = new BufferPool( 8, 1024 );
+
+	/** Answer buffers back from the game logic, for the next ones. */
+	public ReturnAnswerBuffers( buffers: readonly ArrayBuffer[] ): void {
+		this._answerPool.ReturnAll( buffers );
 	}
 
 	//#endregion
@@ -1075,43 +1206,22 @@ export class PhysicsWorld {
 	}
 
 	/**
-	 * A buffer of at least `bytes` for a step's snapshot: one the game logic
-	 * gave back (ReturnBuffers), else a new one (with room to grow). A step
-	 * makes nothing new once the pool has them.
-	 */
-	private TakeBuffer( bytes: number ): ArrayBuffer {
-		const pool = this._pool;
-
-		for ( let i = pool.length - 1; i >= 0; i-- ) {
-			if ( pool[i]!.byteLength >= bytes ) {
-				return pool.splice( i, 1 )[0]!;
-			}
-		}
-		return new ArrayBuffer( FMath.Max( bytes * 2, 1024 ) );
-	}
-
-	/**
 	 * Snapshot buffers the game logic read and gave back, for the next steps
-	 * (a few are kept, the larger ones).
+	 * (a few are kept, the larger ones): a step makes nothing new once the
+	 * pool has them.
 	 */
 	public ReturnBuffers( buffers: ArrayBuffer[] ): void {
-		const pool = this._pool;
-
-		pool.push( ...buffers );
-		if ( pool.length > SnapshotPoolSize ) {
-			pool.sort( ( a, b ) => b.byteLength - a.byteLength );
-			pool.length = SnapshotPoolSize;
-		}
+		this._pool.ReturnAll( buffers );
 	}
 
-	private readonly _pool: ArrayBuffer[] = [];
+	private readonly _pool = new BufferPool( SnapshotPoolSize, 1024 );
 
 	private PackBodies( flat: ArrayLike<number> ): {
 		bodies: Float64Array<ArrayBuffer>;
 		bodyCount: number;
 	} {
 		const length = FMath.Floor( flat.length / BODY_STRIDE ) * BODY_STRIDE;
-		const bodies = new Float64Array( this.TakeBuffer( length * 8 ) );
+		const bodies = new Float64Array( this._pool.Take( length * 8 ) );
 		let bodyCount = 0;
 
 		for ( let i = 0; i + BODY_STRIDE - 1 < flat.length; i += BODY_STRIDE ) {
@@ -1177,7 +1287,7 @@ export class PhysicsWorld {
 		characters: Float64Array<ArrayBuffer>;
 		characterCount: number;
 	} {
-		const characters = new Float64Array( this.TakeBuffer(
+		const characters = new Float64Array( this._pool.Take(
 			this._characters.size * CHARACTER_STRIDE * 8,
 		) );
 		let characterCount = 0;

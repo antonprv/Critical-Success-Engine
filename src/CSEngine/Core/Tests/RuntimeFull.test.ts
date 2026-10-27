@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { SentCommands } from "./SentCommands";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Component } from "../Source/Engine/Core/Component";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
@@ -297,11 +298,9 @@ describe( "GameLogicRuntime - the corners", () => {
 			harness.ClearSent();
 
 			harness.Step( [] );
-			const batches = harness.physics.sent as {
-				commands: { operation: PhysOpType; }[];
-			}[];
+			const batches = harness.physics.sent;
 			expect( batches ).toHaveLength( 1 );
-			expect( batches[0]!.commands.map( ( c ) => c.operation ) )
+			expect( SentCommands( batches[0] ).map( ( c ) => c.operation ) )
 				.toEqual( [PhysOpType.SetAwake, PhysOpType.SetAwake] );
 		},
 	);

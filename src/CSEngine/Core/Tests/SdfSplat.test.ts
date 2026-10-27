@@ -1,13 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Answer } from "./SentCommands";
 import { SdfOp, SdfShape } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
-import { PhysOpType, PhysState } from "../Source/Workers/Common/CommonEnums";
+import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
@@ -75,17 +76,17 @@ describe( "SdfSplat", () => {
 
 		entity.GetComponent( Projectile )!.Velocity.Set( 0, 0, -10 );
 		t.step();
-		physicsSweep( t ).forEach( ( query ) => t.physics.HandleMessage( {
-			state: PhysState.QueryResult,
-			queryId: query.queryId,
-			result: {
-				hit: true,
-				position: [ 0, 1, -0.9 ],
-				point: [ 0, 1, -1 ],
-				normal: [ 0, 0, 1 ],
-				hitEntityId: 0,
-			} as never,
-		} ) );
+		physicsSweep( t )
+			.forEach( ( query ) => t.physics.HandleMessage( Answer( {
+				queryId: query.queryId,
+				result: {
+					hit: true,
+					position: [ 0, 1, -0.9 ],
+					point: [ 0, 1, -1 ],
+					normal: [ 0, 0, 1 ],
+					hitEntityId: 0,
+				} as never,
+			} ) ) );
 		await settle();
 		t.world.FlushDestroyed();
 
@@ -148,17 +149,17 @@ describe( "SdfSplat carving", () => {
 		entity.GetComponent( SdfSplat )!.Carve = true;
 		entity.GetComponent( Projectile )!.Velocity.Set( 0, 0, -10 );
 		t.step();
-		physicsSweep( t ).forEach( ( query ) => t.physics.HandleMessage( {
-			state: PhysState.QueryResult,
-			queryId: query.queryId,
-			result: {
-				hit: true,
-				position: [ 0, 1, -0.9 ],
-				point: [ 0, 1, -1 ],
-				normal: [ 0, 0, 1 ],
-				hitEntityId: 0,
-			} as never,
-		} ) );
+		physicsSweep( t )
+			.forEach( ( query ) => t.physics.HandleMessage( Answer( {
+				queryId: query.queryId,
+				result: {
+					hit: true,
+					position: [ 0, 1, -0.9 ],
+					point: [ 0, 1, -1 ],
+					normal: [ 0, 0, 1 ],
+					hitEntityId: 0,
+				} as never,
+			} ) ) );
 		await settle();
 		expect( sdf.Edits.Edits[0]!.Op ).toBe( SdfOp.SmoothSubtract );
 	} );

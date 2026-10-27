@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Answer } from "./SentCommands";
 import { describe, expect, it } from "vitest";
 import { Cross } from "@cse/datastream";
 import {
@@ -67,7 +68,6 @@ import {
 import {
 	PhysOpType,
 	PhysQueryType,
-	PhysState,
 	UiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -957,8 +957,7 @@ describe( "guide examples", () => {
 				);
 
 			t.physics.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: queries[0]!.queryId,
 					result: {
 						hit: false,
@@ -968,7 +967,7 @@ describe( "guide examples", () => {
 						distance: 20,
 						hitEntityId: 0,
 					},
-				},
+				} ),
 			);
 			await settle();
 			t.frame();

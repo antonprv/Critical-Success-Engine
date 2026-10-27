@@ -208,16 +208,26 @@ export type PhysicsCommand =
 	| { operation: PhysOp.RemoveSdfChunk; key: string; };
 
 /**
- * GameLogic -> Physics. Commands are batched: one postMessage per tick instead
- * of one per command.
+ * GameLogic -> Physics: a frame's commands in one message, `length` doubles of
+ * `commands` in the PhysicsCommandBuffer layout; the rare commands it names are
+ * `objects`, in order.
  */
 export interface GameLogicToPhysicsMessage {
-	commands: PhysicsCommand[];
+	commands: Float64Array<ArrayBuffer>;
+	length: number;
+	objects: PhysicsCommand[] | null;
+	/**
+	 * The commands' buffer was transferred: the physics gives it back with its
+	 * next message (not when it was copied to another process).
+	 */
+	recycle: boolean;
 	/**
 	 * Snapshot buffers (a step's bodies and characters) the game logic has
 	 * read: back to the physics for its next steps (transferred).
 	 */
 	buffers?: ArrayBuffer[];
+	/** Query answer buffers read, back the same way. */
+	answers?: ArrayBuffer[];
 }
 
 export type PhysicsToGameLogicMessage =
@@ -236,11 +246,18 @@ export type PhysicsToGameLogicMessage =
 		 * ids); null when nothing changed this step.
 		 */
 		overlaps: Int32Array<ArrayBuffer> | null;
+		/** Command buffers the physics has read, back to the game logic. */
+		buffers?: ArrayBuffer[] | null;
 	}
 	| {
+		/**
+		 * The answers to a batch's queries: `count` groups of
+		 * QUERY_RESULT_STRIDE doubles (PhysicsCommandBuffer).
+		 */
 		state: PhysState.QueryResult;
-		queryId: number;
-		result: PhysicsQueryResult;
+		count: number;
+		results: Float64Array<ArrayBuffer>;
+		buffers?: ArrayBuffer[] | null;
 	}
 	| { state: PhysState.SyncAck; token: number; }
 	| { state: PhysState.Failed; message: string; };

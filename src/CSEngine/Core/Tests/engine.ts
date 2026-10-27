@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { SentCommands } from "./SentCommands";
 import { DataAssets } from "../Source/Engine/Data/DataAsset";
 import {
 	MemoryBackend,
@@ -153,11 +154,9 @@ export function MakeEngine() {
 		 */
 		commands(): PhysicsCommand[] {
 			physics.Flush();
-			const batches = ports.physics.sent.slice( physicsSeen ) as {
-				commands: PhysicsCommand[];
-			}[];
+			const batches = ports.physics.sent.slice( physicsSeen );
 			physicsSeen = ports.physics.sent.length;
-			return batches.flatMap( ( batch ) => batch.commands );
+			return batches.flatMap( SentCommands );
 		},
 
 		/**

@@ -2,6 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Answer } from "./SentCommands";
 import { describe, expect, it } from "vitest";
 import {
 	CameraComponent,
@@ -23,7 +24,6 @@ import { BallGun, Lifetime } from "../Source/Examples/ComponentExamples";
 import {
 	InputEvtType,
 	PhysOpType,
-	PhysState,
 	RendOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine, type TestEngine } from "./engine";
@@ -390,8 +390,7 @@ describe( "projectiles from a pool", () => {
 				.filter( ( c ) => c.operation === PhysOpType.Query )
 				.at( -1 ) as { queryId: number; };
 			t.physics.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: query.queryId,
 					result: {
 						hit,
@@ -400,7 +399,7 @@ describe( "projectiles from a pool", () => {
 						normal: [0, 0, 1],
 						hitEntityId: 0,
 					},
-				} as never,
+				} ) as never,
 			);
 			await Promise.resolve();
 			await Promise.resolve();

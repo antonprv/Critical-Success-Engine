@@ -62,6 +62,7 @@ import {
 } from "../Modules/MissingModule";
 import { EmptyFrame, RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
+import { BufferPool } from "../../Workers/Common/BufferPool";
 
 /** Boots the .NET runtime of the project's C# scripts (when it has some). */
 export type ScriptsLoader = () => Promise<ScriptBackend>;
@@ -318,7 +319,7 @@ export class GameLogicRuntime {
 				break;
 			case RenderMsg.FrameRequest:
 				for ( const buffer of message.buffers ?? [] ) {
-					this.ReturnFrameBuffer( buffer );
+					this._framePool.Return( buffer );
 				}
 				this.OnFrameRequest( message.frameId );
 				break;
@@ -719,7 +720,7 @@ export class GameLogicRuntime {
 		const pose = this._pose;
 		// room for every renderable: a buffer the renderer gave back, else a
 		// new one (none is made once the pool has them)
-		const buffer = this.TakeFrameBuffer(
+		const buffer = this._framePool.Take(
 			renderables.size * TRANSFORM_STRIDE * 8,
 		);
 		const frame = new Float64Array( buffer );
@@ -750,7 +751,7 @@ export class GameLogicRuntime {
 		this._sdf.Tick( camera?.transform ?? NoCameraPose );
 		// nothing moved: the buffer stays for the next frame
 		if ( count === 0 ) {
-			this.ReturnFrameBuffer( buffer );
+			this._framePool.Return( buffer );
 		}
 		this._render.PostFrame(
 			frameId,
@@ -761,39 +762,14 @@ export class GameLogicRuntime {
 		);
 	}
 
-	/**
-	 * A frame buffer of at least `bytes`: one the renderer gave back, else a
-	 * new one (with room to grow).
-	 */
-	private TakeFrameBuffer( bytes: number ): ArrayBuffer {
-		const pool = this._framePool;
-
-		for ( let i = pool.length - 1; i >= 0; i-- ) {
-			if ( pool[i]!.byteLength >= bytes ) {
-				return pool.splice( i, 1 )[0]!;
-			}
-		}
-		return new ArrayBuffer(
-			FMath.Max( bytes * 2, 64 * TRANSFORM_STRIDE * 8 ),
-		);
-	}
-
-	/** A frame buffer back for reuse (a few are kept, the larger ones). */
-	private ReturnFrameBuffer( buffer: ArrayBuffer ): void {
-		const pool = this._framePool;
-
-		pool.push( buffer );
-		if ( pool.length > FramePoolSize ) {
-			pool.sort( ( a, b ) => b.byteLength - a.byteLength );
-			pool.length = FramePoolSize;
-		}
-	}
-
 	/** PostFrame's scratch: one pose. */
 	private readonly _pose = new Float64Array( 7 );
 
-	/** Frame buffers the renderer gave back (TakeFrameBuffer). */
-	private readonly _framePool: ArrayBuffer[] = [];
+	/** Frame buffers the renderer gave back (a few, the larger ones). */
+	private readonly _framePool = new BufferPool(
+		FramePoolSize,
+		64 * TRANSFORM_STRIDE * 8,
+	);
 
 	//#endregion
 }

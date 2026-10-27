@@ -4,6 +4,7 @@
 // The code printed in docs/en/guides is real code under Source/Examples - these
 // tests make sure it also runs.
 
+import { Answer } from "./SentCommands";
 import { describe, expect, it } from "vitest";
 
 import { CollisionLayer } from "../Source/Engine/Core/CollisionLayer";
@@ -33,7 +34,6 @@ import {
 } from "../Source/Examples/PlayerExamples";
 import {
 	PhysOpType,
-	PhysState,
 	RenderMsg,
 	UiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -218,8 +218,8 @@ describe( "guide 04: physics", () => {
 					.filter( ( c ) => c.operation === PhysOpType.Query ),
 			).toHaveLength( 1 );
 
-			harness.physics.Receive( {
-				state: PhysState.QueryResult, queryId: query.queryId,
+			harness.physics.Receive( Answer( {
+				queryId: query.queryId,
 				result: {
 					hit: true,
 					position: [0, 1, -7],
@@ -228,7 +228,7 @@ describe( "guide 04: physics", () => {
 					distance: 7.5,
 					hitEntityId: 0,
 				},
-			} );
+			} ) );
 			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 			harness.render.Receive(
 				{ type: RenderMsg.FrameRequest, frameId: 1 },

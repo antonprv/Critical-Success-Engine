@@ -89,6 +89,38 @@ function Post(
 	( gameLogicPort as MessagePort ).postMessage( message, transfer );
 }
 
+/**
+ * Command buffers read, back to the game logic with the next step or answers
+ * (transferred, so they are its own again).
+ */
+let returning: ArrayBuffer[] = [];
+
+/** The buffers going back, in the message and its transfer list. */
+function TakeReturning( transfer: Transferable[] ): ArrayBuffer[] | null {
+	if ( returning.length === 0 ) {
+		return null;
+	}
+	const buffers = returning;
+
+	returning = [];
+	for ( const buffer of buffers ) {
+		transfer.push( buffer );
+	}
+	return buffers;
+}
+
+/** What a batch sends back at once: sync acks, and its queries' answers. */
+function Reply( message: PhysicsToGameLogicMessage ): void {
+	if ( message.state !== PhysState.QueryResult ) {
+		Post( message );
+		return;
+	}
+	const transfer: Transferable[] = [message.results.buffer];
+
+	message.buffers = TakeReturning( transfer );
+	Post( message, transfer );
+}
+
 function Tick(): void {
 	if ( !world ) {
 		return;
@@ -161,8 +193,11 @@ function StepOnce( simulation: PhysicsWorld ): void {
 			characterCount: result.characterCount,
 			characters: result.characters,
 			overlaps: result.overlaps,
+			buffers: null,
 		};
 		const transfer: Transferable[] = [result.bodies, result.characters];
+
+		message.buffers = TakeReturning( transfer );
 
 		if ( result.overlaps ) {
 			transfer.push( result.overlaps.buffer );
@@ -201,9 +236,20 @@ function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
 		return;
 	}
 	const begin = perf.Begin();
-	world.ApplyCommands( message.commands, ( reply ) => Post( reply ) );
+	world.ApplyBatch(
+		message.commands,
+		message.length,
+		message.objects,
+		Reply,
+	);
+	if ( message.recycle ) {
+		returning.push( message.commands.buffer );
+	}
 	if ( message.buffers ) {
 		world.ReturnBuffers( message.buffers );
+	}
+	if ( message.answers ) {
+		world.ReturnAnswerBuffers( message.answers );
 	}
 	perf.End( "commands", begin );
 }

@@ -12,6 +12,7 @@ import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import type { InputService } from "../../Services/InputService";
+import { SweepHit } from "../../Services/PhysicsService";
 import type { ICameraSource } from "../../Services/RenderService";
 
 /**
@@ -63,7 +64,11 @@ export class CameraComponent extends Component implements ICameraSource {
 
 	private _armLength = 0;
 
-	private _armQueryInFlight = false;
+	/** The arm's sweep: asked again once answered. */
+	private readonly _sweep = new SweepHit();
+
+	/** The sweep was asked: its answer is the arm's length once in. */
+	private _swept = false;
 
 	private readonly _scratch = new Float64Array( 7 );
 
@@ -130,38 +135,53 @@ export class CameraComponent extends Component implements ICameraSource {
 
 		// One sweep in flight at a time; the camera uses the latest answer (a
 		// tick or two old - invisible in practice).
-		if ( this._armQueryInFlight ) {
+		const sweep = this._sweep;
+
+		if ( sweep.Pending ) {
 			return;
 		}
-		this._armQueryInFlight = true;
+		this.TakeSweep();
+		this._swept = true;
 
-		const pivot = this.ComputePivot( this.Engine.Time.RenderStep );
-		const back = this.Rotation().Rotate( new Vec3( 0, 0, 1 ) );
+		const pivot = this.WritePivot(
+			this.Engine.Time.RenderStep,
+			this._pivot,
+		);
+		const back = this._rotation
+			.SetYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad )
+			.RotateInto( 0, 0, 1, this._back );
 
-		void this.Engine.Physics
-			.SweepSphere(
-				pivot,
-				back,
-				this.ArmLength,
-				this.ArmRadius,
-				CollisionLayer.Character,
-				CollisionLayer.World,
-				this._target.Id,
-			)
-			.then( ( result ) => {
-				this._armQueryInFlight = false;
-				this._armLength = result.hit
-					? FMath.Max( 0, result.distance - this.ArmMargin )
-					: this.ArmLength;
-			} );
+		this.Engine.Physics.SweepSphereInto(
+			sweep,
+			pivot,
+			back,
+			this.ArmLength,
+			this.ArmRadius,
+			CollisionLayer.Character,
+			CollisionLayer.World,
+			this._target.Id,
+		);
 	}
+
+	/** The sweep's answer, once in: the arm's length (the margin off). */
+	private TakeSweep(): void {
+		const sweep = this._sweep;
+
+		if ( !this._swept || sweep.Pending ) {
+			return;
+		}
+		this._swept = false;
+		this._armLength = sweep.Hit
+			? FMath.Max( 0, sweep.Distance - this.ArmMargin )
+			: this.ArmLength;
+	}
+
+	private readonly _pivot = new Vec3();
+
+	private readonly _back = new Vec3();
 
 	private Rotation(): Quat {
 		return Quat.FromYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
-	}
-
-	private ComputePivot( at: number ): Vec3 {
-		return this.WritePivot( at, new Vec3() );
 	}
 
 	/** The point the camera turns around (the target's eyes), into `out`. */
@@ -189,6 +209,7 @@ export class CameraComponent extends Component implements ICameraSource {
 		const position = this.WritePivot( at, this.Transform.Position );
 
 		if ( this.ThirdPerson ) {
+			this.TakeSweep();
 			position.AddInPlace(
 				rotation.RotateInto( 0, 0, this._armLength, this._arm ),
 			);

@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Answer, SentCommands } from "./SentCommands";
 import { describe, expect, it, vi } from "vitest";
 
 import { Quat } from "../Source/Engine/Math/Quat";
@@ -432,7 +433,7 @@ describe( "PhysicsService", () => {
 		const port = new FakePort();
 		const service = new PhysicsService( asPort( port ) );
 		const commands = (): PhysicsCommand[] => port.sent.flatMap(
-			( m ) => ( m as { commands: PhysicsCommand[]; } ).commands,
+			SentCommands,
 		);
 
 		return { port, service, commands };
@@ -459,8 +460,12 @@ describe( "PhysicsService", () => {
 			} );
 			service.SetAwake( 1, true );
 			service.Flush();
-			expect( port.sent )
-				.toEqual( [ { commands: expect.any( Array ), buffers: [] } ] );
+			expect( port.sent ).toEqual( [ {
+				commands: new Float64Array( [ PhysOpType.SetAwake, 1, 1 ] ),
+				length: 3,
+				objects: null,
+				recycle: false,
+			} ] );
 			expect( transfers ).toEqual( [ [] ] );
 		},
 	);
@@ -478,8 +483,7 @@ describe( "PhysicsService", () => {
 			expect( port.sent ).toEqual( [] );
 			service.Flush();
 			expect( port.sent ).toHaveLength( 1 );
-			expect( ( port.sent[0] as { commands: unknown[]; } ).commands )
-				.toHaveLength( 2 );
+			expect( SentCommands( port.sent[0] ) ).toHaveLength( 2 );
 		},
 	);
 
@@ -657,40 +661,35 @@ describe( "PhysicsService", () => {
 				hitEntityId: 2,
 			};
 			service.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: queries[0]!.queryId,
 					result: hit as never,
-				},
+				} ),
 			);
 			service.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: queries[1]!.queryId,
 					result: { ...hit, hit: false } as never,
-				},
+				} ),
 			);
 			service.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: queries[2]!.queryId,
 					result: { hit: false } as never,
-				},
+				} ),
 			);
 			service.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: queries[3]!.queryId,
 					result: { awake: true },
-				},
+				} ),
 			);
 			// nobody waits for it
 			service.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: 12345,
 					result: { awake: false },
-				},
+				} ),
 			);
 
 			await expect( cast ).resolves

@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Answer } from "./SentCommands";
 import { describe, expect, it, vi } from "vitest";
 import {
 	CameraComponent,
@@ -42,7 +43,6 @@ import {
 	PhysObjectKind,
 	PhysOpType,
 	PhysQueryType,
-	PhysState,
 	RendOpType,
 	UiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -1129,8 +1129,7 @@ describe( "CameraComponent", () => {
 					.toHaveLength( 0 );
 
 				t.physics.HandleMessage(
-					{
-						state: PhysState.QueryResult,
+					Answer( {
 						queryId: query.queryId,
 						result: {
 							hit: true,
@@ -1140,7 +1139,7 @@ describe( "CameraComponent", () => {
 							distance: 1.5,
 							hitEntityId: 1,
 						},
-					},
+					} ),
 				);
 				await settle();
 				// eye at z = 0, the arm 1.5 - margin 0.05 behind it (yaw 0: +Z)
@@ -1154,8 +1153,7 @@ describe( "CameraComponent", () => {
 			t.frame();
 			const query = find( t.commands(), PhysOpType.Query )[0]!;
 			t.physics.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: query.queryId,
 					result: {
 						hit: false,
@@ -1165,7 +1163,7 @@ describe( "CameraComponent", () => {
 						distance: 4,
 						hitEntityId: 0,
 					},
-				},
+				} ),
 			);
 			await settle();
 			expect( component.GetPose( 0 ).transform[2] ).toBeCloseTo( 4 );
@@ -1180,8 +1178,7 @@ describe( "CameraComponent", () => {
 				t.frame();
 				const query = find( t.commands(), PhysOpType.Query )[0]!;
 				t.physics.HandleMessage(
-					{
-						state: PhysState.QueryResult,
+					Answer( {
 						queryId: query.queryId,
 						result: {
 							hit: true,
@@ -1191,7 +1188,7 @@ describe( "CameraComponent", () => {
 							distance: 0.01,
 							hitEntityId: 1,
 						},
-					},
+					} ),
 				);
 				await settle();
 				expect( component.GetPose( 0 ).transform[2] ).toBeCloseTo( 0 );
@@ -1338,8 +1335,7 @@ describe( "Projectile", () => {
 		): Promise<void> => {
 			const query = find( t.commands(), PhysOpType.Query )[0]!;
 			t.physics.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: query.queryId,
 					result: {
 						hit: false,
@@ -1349,7 +1345,7 @@ describe( "Projectile", () => {
 						hitEntityId: 0,
 						...result,
 					} as never,
-				},
+				} ),
 			);
 			await settle();
 		};
@@ -1414,8 +1410,7 @@ describe( "Projectile", () => {
 
 			t.step();
 			t.physics.HandleMessage(
-				{
-					state: PhysState.QueryResult,
+				Answer( {
 					queryId: first[0]!.queryId,
 					result: {
 						hit: false,
@@ -1424,7 +1419,7 @@ describe( "Projectile", () => {
 						normal: [0, 1, 0],
 						hitEntityId: 0,
 					},
-				},
+				} ),
 			);
 			await settle();
 			t.step();

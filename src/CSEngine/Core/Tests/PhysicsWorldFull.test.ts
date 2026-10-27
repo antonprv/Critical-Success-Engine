@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { Answers } from "./SentCommands";
 import { describe, expect, it, vi } from "vitest";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
 import { BridgeView } from "./helpers";
@@ -521,17 +522,12 @@ describe(
 						),
 					)
 						.toEqual( [0, expect.any( Number ), 0] );
-					expect( replies[0] ).toEqual( {
-						state: PhysState.QueryResult, queryId: 1,
-						result: {
-							hit: true,
-							position: [1, 2, 3],
-							point: [4, 5, 6],
-							normal: [0, 1, 0],
-							distance: 9,
-							hitEntityId: 8,
-						},
-					} );
+					// one message answers the batch: [hit, position, point,
+					// normal, distance, hitEntityId] each
+					expect( replies ).toHaveLength( 1 );
+					expect( Answers( replies )[0] ).toEqual(
+						[1, [1, 1, 2, 3, 4, 5, 6, 0, 1, 0, 9, 8]],
+					);
 				},
 			);
 
@@ -563,27 +559,16 @@ describe(
 
 					apply( sweep( 1 ), sweep( 99 ) );
 					expect( bridge.SweepProjectile ).toHaveBeenCalledTimes( 1 );
-					expect( replies[0] )
-						.toMatchObject(
-							{
-								result: {
-									hit: true,
-									position: [1, 2, 3],
-									point: [4, 5, 6],
-									hitEntityId: 7,
-								},
-							},
-						);
-					expect( replies[1] )
-						.toMatchObject(
-							{
-								result: {
-									hit: false,
-									position: [1, 2, 3],
-									hitEntityId: 0,
-								},
-							},
-						);
+					const [found, missed] = Answers( replies );
+
+					expect( found![0] ).toBe( 1 );
+					expect( found![1].slice( 0, 7 ) )
+						.toEqual( [1, 1, 2, 3, 4, 5, 6] );
+					expect( found![1][11] ).toBe( 7 );
+					// a miss where it is, the normal up
+					expect( missed ).toEqual(
+						[99, [0, 1, 2, 3, 0, 0, 0, 0, 1, 0, 0, 0]],
+					);
 				},
 			);
 
@@ -603,11 +588,8 @@ describe(
 						query: { type: PhysQueryType.AwakeState, entityId: 99 },
 					},
 				);
-				expect(
-					replies.map(
-						( r ) => ( r as { result: unknown; } ).result,
-					),
-				).toEqual( [{ awake: false }, { awake: false }] );
+				expect( Answers( replies ).map( ( [, a] ) => a[0] ) )
+					.toEqual( [0, 0] );
 			} );
 		} );
 
@@ -865,6 +847,57 @@ describe(
 				},
 			);
 		} );
+
+		it(
+			"answers a batch's queries in one message - those before a Sync "
+				+ "before it - and reuses the answer buffers given back",
+			() => {
+				const { apply, replies, world, spawn } = Setup();
+				const awake = ( queryId: number ): PhysicsCommand => ( {
+					operation: PhysOpType.Query,
+					queryId,
+					query: { type: PhysQueryType.AwakeState, entityId: 99 },
+				} );
+				const ids = Array.from( { length: 20 }, ( _, i ) => i + 1 );
+
+				apply(
+					...ids.map( awake ),
+					{ operation: PhysOpType.Sync, token: 5 },
+					awake( 30 ),
+				);
+				expect( replies.map( ( r ) => r.state ) ).toEqual(
+					[
+						PhysState.QueryResult,
+						PhysState.SyncAck,
+						PhysState.QueryResult,
+					],
+				);
+				expect( Answers( replies ).map( ( [id] ) => id ) )
+					.toEqual( [...ids, 30] );
+
+				const used = ( replies[2] as {
+					results: Float64Array<ArrayBuffer>;
+				} )
+					.results.buffer;
+
+				world.ReturnAnswerBuffers( [used] );
+				apply( awake( 40 ) );
+				expect(
+					( replies[3] as { results: Float64Array; } ).results.buffer,
+				)
+					.toBe( used );
+
+				// a body that is there and awake
+				spawn( 1, PhysBodyType.Dynamic );
+				apply( {
+					operation: PhysOpType.Query,
+					queryId: 50,
+					query: { type: PhysQueryType.AwakeState, entityId: 1 },
+				} );
+				expect( Answers( replies ).at( -1 ) )
+					.toEqual( [50, [1, ...new Array<number>( 11 ).fill( 0 )]] );
+			},
+		);
 
 		it( "answers Sync markers", () => {
 			const { apply, replies } = Setup();

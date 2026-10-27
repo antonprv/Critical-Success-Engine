@@ -852,11 +852,21 @@ describe( "PhysicsWorker", () => {
 			return this._taken.splice( 0 );
 		}
 
-		public ApplyCommands(
+		public ApplyBatch(
 			commands: unknown,
+			_length: number,
+			_objects: unknown,
 			reply: ( m: unknown ) => void,
 		): void {
 			this.applied.push( commands );
+			if ( commands === "ask" ) {
+				reply( {
+					state: PhysState.QueryResult,
+					count: 0,
+					results: new Float64Array( 1 ),
+					buffers: null,
+				} );
+			}
 			reply( { state: PhysState.SyncAck, token: 1 } );
 		}
 
@@ -864,6 +874,12 @@ describe( "PhysicsWorker", () => {
 
 		public ReturnBuffers( buffers: ArrayBuffer[] ): void {
 			this.returned.push( ...buffers );
+		}
+
+		public answersBack: ArrayBuffer[] = [];
+
+		public ReturnAnswerBuffers( buffers: ArrayBuffer[] ): void {
+			this.answersBack.push( ...buffers );
 		}
 
 		public ReadStepPhases(): Float64Array {
@@ -960,6 +976,23 @@ describe( "PhysicsWorker", () => {
 
 			port.Receive( { commands: [], buffers: [ back ] } );
 			expect( world.returned ).toEqual( [ back ] );
+			// and the answer buffers read
+			const answers = new ArrayBuffer( 8 );
+
+			port.Receive( { commands: [], answers: [ answers ] } );
+			expect( world.answersBack ).toEqual( [ answers ] );
+
+			// a transferred command buffer goes back with the next answers,
+			// or else the next step
+			const first = new Float64Array( 2 );
+			const second = new Float64Array( 2 );
+
+			port.Receive( { commands: first, recycle: true } );
+			port.Receive( { commands: "ask", recycle: false } );
+			expect( port.sent.at( -2 ) ).toMatchObject( {
+				state: PhysState.QueryResult, buffers: [ first.buffer ],
+			} );
+			port.Receive( { commands: second, recycle: true } );
 
 			advance( 10 );
 			advance( 10 );
@@ -968,6 +1001,10 @@ describe( "PhysicsWorker", () => {
 				overlaps?: Int32Array | null;
 			}[] ).find( ( m ) => m.overlaps );
 			expect( withOverlaps ).toBeDefined();
+			expect( steps( port )[0] ).toMatchObject(
+				{ buffers: [ second.buffer ] },
+			);
+			expect( steps( port )[1] ).toMatchObject( { buffers: null } );
 			// the perf probe: each step's time and body count
 			const taken = ( globalThis as unknown as {
 				__csePerf: { Thread: string; Take(): Record<string, number[]>; };

@@ -15,7 +15,6 @@ import type {
 	CharacterMoverDescriptor,
 	GameLogicToPhysicsMessage,
 	PhysicsCommand,
-	PhysicsQuery,
 	PhysicsQueryResult,
 	PhysicsShapeDescriptor,
 	PhysicsToGameLogicMessage,
@@ -28,6 +27,10 @@ import {
 	CHARACTER_STRIDE,
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
+import {
+	PhysicsCommandWriter,
+	QUERY_RESULT_STRIDE,
+} from "../../Workers/Protocol/PhysicsCommandBuffer";
 import { SyncTracker } from "../Core/SyncTracker";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
@@ -66,6 +69,34 @@ export interface SpawnBodyArgs {
 	continuousDetection?: boolean;
 }
 
+/**
+ * A sphere sweep's answer (SweepSphereInto), written into the same object every
+ * time: nothing is made per ask. `Pending` until the answer is in.
+ */
+export class SweepHit {
+	public Pending = false;
+
+	public Hit = false;
+
+	/** Where the sphere's centre stops (the end of the sweep without a hit). */
+	public readonly Position = new Vec3();
+
+	public readonly Point = new Vec3();
+
+	public readonly Normal = new Vec3( 0, 1, 0 );
+
+	public Distance = 0;
+
+	/** Entity id of what was hit (0 = nothing, or the SDF world's surface). */
+	public HitEntityId = 0;
+}
+
+/** A query asked through a task: its type says how to read the answer. */
+interface PendingQuery {
+	type: PhysQueryType;
+	source: TaskCompletionSource<PhysicsQueryResult>;
+}
+
 export interface OverlapEventData {
 	entityA: number;
 	entityB: number;
@@ -80,7 +111,8 @@ export interface OverlapEventData {
 export class PhysicsService {
 	private readonly _port: MessagePort;
 
-	private readonly _queue: PhysicsCommand[] = [];
+	/** The commands of the frame (one message at Flush). */
+	private readonly _writer = new PhysicsCommandWriter();
 
 	private readonly _kinds = new Map<number, PhysObjectKind>();
 
@@ -88,10 +120,9 @@ export class PhysicsService {
 
 	private readonly _characters = new Map<number, CharacterState>();
 
-	private readonly _queries = new Map<
-		number,
-		TaskCompletionSource<PhysicsQueryResult>
-	>();
+	private readonly _queries = new Map<number, PendingQuery>();
+
+	private readonly _sweeps = new Map<number, SweepHit>();
 
 	private readonly _sync = new SyncTracker();
 
@@ -142,33 +173,60 @@ export class PhysicsService {
 	//#region Commands
 
 	private Enqueue( command: PhysicsCommand ): void {
-		this._queue.push( command );
+		this._writer.Object( command );
 	}
 
 	/**
 	 * Sends everything queued since the last flush as one message, with the
-	 * snapshot buffers read since (back to the physics for its next steps).
-	 * The runtime calls this at the end of each tick/frame.
+	 * buffers read since (back to the physics for its next steps). The runtime
+	 * calls this at the end of each tick/frame.
 	 */
 	public Flush(): void {
+		const writer = this._writer;
+
 		if ( this.Failed ) {
-			this._queue.length = 0;
+			writer.Clear();
 			this._returning.length = 0;
+			this._returningAnswers.length = 0;
 			return;
 		}
-		if ( this._queue.length === 0 && this._returning.length === 0 ) {
+		if ( writer.Empty && this._returning.length === 0
+			&& this._returningAnswers.length === 0 ) {
 			return;
 		}
-		const buffers = this._returning.splice( 0 );
+		const transfer: Transferable[] = [];
 		const message: GameLogicToPhysicsMessage = {
-			commands: this._queue.splice( 0, this._queue.length ),
-			buffers,
+			commands: writer.Data,
+			length: writer.Length,
+			objects: writer.Objects,
+			recycle: !this._remote,
 		};
-		this._port.postMessage( message, buffers );
+
+		if ( this._returning.length > 0 ) {
+			message.buffers = this._returning.splice( 0 );
+			transfer.push( ...message.buffers );
+		}
+		if ( this._returningAnswers.length > 0 ) {
+			message.answers = this._returningAnswers.splice( 0 );
+			transfer.push( ...message.answers );
+		}
+		if ( this._remote ) {
+			// another process: a copy of what was written, the buffer stays
+			message.commands = writer.Data.slice( 0, writer.Length );
+			this._port.postMessage( message, transfer );
+			writer.Clear();
+		} else {
+			transfer.push( writer.Data.buffer );
+			this._port.postMessage( message, transfer );
+			writer.Detach();
+		}
 	}
 
 	/** Snapshot buffers read, going back with the next flush. */
 	private readonly _returning: ArrayBuffer[] = [];
+
+	/** Query answer buffers read, going back with the next flush. */
+	private readonly _returningAnswers: ArrayBuffer[] = [];
 
 	public SpawnBody( args: SpawnBodyArgs ): void {
 		const kind = args.objectKind ?? PhysObjectKind.Solid;
@@ -213,12 +271,12 @@ export class PhysicsService {
 		this._kinds.delete( entityId );
 		this._bodies.delete( entityId );
 		this._characters.delete( entityId );
-		this.Enqueue( { operation: PhysOpType.RemoveBody, entityId } );
+		this._writer.RemoveBody( entityId );
 	}
 
 	/** Teleport (dynamic/kinematic). */
 	public SetPose( entityId: number, transform: FlatTransform ): void {
-		this.Enqueue( { operation: PhysOpType.SetPose, entityId, transform } );
+		this._writer.Pose( PhysOpType.SetPose, entityId, transform );
 	}
 
 	/**
@@ -229,28 +287,20 @@ export class PhysicsService {
 		entityId: number,
 		transform: FlatTransform,
 	): void {
-		this.Enqueue(
-			{ operation: PhysOpType.SetKinematicTarget, entityId, transform },
-		);
+		this._writer.Pose( PhysOpType.SetKinematicTarget, entityId, transform );
 	}
 
 	public SetLinearVelocity( entityId: number, velocity: Vec3 ): void {
-		this.Enqueue(
-			{
-				operation: PhysOpType.SetLinearVelocity,
-				entityId,
-				velocity: velocity.ToTuple(),
-			},
+		this._writer.Velocity(
+			PhysOpType.SetLinearVelocity, entityId, velocity.X, velocity.Y,
+			velocity.Z,
 		);
 	}
 
 	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
-		this.Enqueue(
-			{
-				operation: PhysOpType.SetAngularVelocity,
-				entityId,
-				velocity: velocity.ToTuple(),
-			},
+		this._writer.Velocity(
+			PhysOpType.SetAngularVelocity, entityId, velocity.X, velocity.Y,
+			velocity.Z,
 		);
 	}
 
@@ -261,18 +311,18 @@ export class PhysicsService {
 	public ApplyImpulse(
 		entityId: number,
 		impulse: Vec3,
-		worldOffsetFromCenterOfMass: Vec3 = new Vec3(),
+		worldOffsetFromCenterOfMass?: Vec3,
 	): void {
-		this.Enqueue( {
-			operation: PhysOpType.ApplyImpulse,
-			entityId,
-			impulse: impulse.ToTuple(),
-			offset: worldOffsetFromCenterOfMass.ToTuple(),
-		} );
+		const offset = worldOffsetFromCenterOfMass;
+
+		this._writer.ApplyImpulse(
+			entityId, impulse.X, impulse.Y, impulse.Z, offset?.X ?? 0,
+			offset?.Y ?? 0, offset?.Z ?? 0,
+		);
 	}
 
 	public SetAwake( entityId: number, awake: boolean ): void {
-		this.Enqueue( { operation: PhysOpType.SetAwake, entityId, awake } );
+		this._writer.SetAwake( entityId, awake );
 	}
 
 	/**
@@ -286,14 +336,9 @@ export class PhysicsService {
 		mask: number,
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
-		this.Enqueue( {
-			operation: PhysOpType.MoveCharacter,
-			entityId,
-			velocity: velocity.ToTuple(),
-			layer,
-			mask,
-			...( options ? { options } : {} ),
-		} );
+		this._writer.MoveCharacter(
+			entityId, velocity.X, velocity.Y, velocity.Z, layer, mask, options,
+		);
 	}
 
 	/**
@@ -323,29 +368,34 @@ export class PhysicsService {
 		noclipSpeed: number,
 		velocity?: Vec3,
 	): void {
-		this.Enqueue( {
-			operation: PhysOpType.CharacterIntent,
-			entityId,
-			wish: wish.ToTuple(),
-			jump,
-			noclip,
-			noclipSpeed,
-			...( velocity ? { velocity: velocity.ToTuple() } : {} ),
-		} );
+		const v = this._intentVelocity;
+
+		if ( velocity ) {
+			v[0] = velocity.X;
+			v[1] = velocity.Y;
+			v[2] = velocity.Z;
+		}
+		this._writer.CharacterIntent(
+			entityId, wish.X, wish.Y, wish.Z, jump, noclip, noclipSpeed,
+			velocity ? v : null,
+		);
 	}
+
+	private readonly _intentVelocity = new Float64Array( 3 );
 
 	//#endregion
 
 	//#region Queries
 
-	private Query<T extends PhysicsQueryResult>( query: PhysicsQuery ): Task<
-		T
-	> {
+	/** A query id, its answer awaited through a task. */
+	private Ask<T extends PhysicsQueryResult>(
+		type: PhysQueryType,
+	): [number, Task<T>] {
 		const queryId = this._nextQueryId++;
 		const source = new TaskCompletionSource<PhysicsQueryResult>();
-		this._queries.set( queryId, source );
-		this.Enqueue( { operation: PhysOpType.Query, queryId, query } );
-		return source.Task as unknown as Task<T>;
+
+		this._queries.set( queryId, { type, source } );
+		return [queryId, source.Task as unknown as Task<T>];
 	}
 
 	/**
@@ -356,16 +406,39 @@ export class PhysicsService {
 		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
 		layer: number, mask: number, excludeEntityId?: number,
 	): Task<ShapeCastResult> {
-		return this.Query<ShapeCastResult>( {
-			type: PhysQueryType.SweepSphere,
-			origin: origin.ToTuple(),
-			direction: direction.ToTuple(),
-			maxDistance,
-			radius,
-			layer,
-			mask,
-			...( excludeEntityId !== undefined ? { excludeEntityId } : {} ),
-		} );
+		const [queryId, task] = this.Ask<ShapeCastResult>(
+			PhysQueryType.SweepSphere,
+		);
+
+		this._writer.SweepSphere(
+			queryId, origin.X, origin.Y, origin.Z, direction.X, direction.Y,
+			direction.Z, maxDistance, radius, layer, mask, excludeEntityId,
+		);
+		return task;
+	}
+
+	/**
+	 * SweepSphere answered into `into` (no task, nothing made per ask): it is
+	 * Pending until the answer is in, then holds it until the next ask.
+	 */
+	public SweepSphereInto(
+		into: SweepHit,
+		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
+		layer: number, mask: number, excludeEntityId?: number,
+	): void {
+		if ( this.Failed ) {
+			into.Pending = false;
+			into.Hit = false;
+			return;
+		}
+		const queryId = this._nextQueryId++;
+
+		into.Pending = true;
+		this._sweeps.set( queryId, into );
+		this._writer.SweepSphere(
+			queryId, origin.X, origin.Y, origin.Z, direction.X, direction.Y,
+			direction.Z, maxDistance, radius, layer, mask, excludeEntityId,
+		);
 	}
 
 	/**
@@ -376,22 +449,24 @@ export class PhysicsService {
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
 	): Task<ProjectileSweepResult> {
-		return this.Query<ProjectileSweepResult>( {
-			type: PhysQueryType.SweepProjectile,
-			entityId,
-			position: position.ToTuple(),
-			velocity: velocity.ToTuple(),
-			dt,
-			radius,
-			layer,
-			mask,
-		} );
+		const [queryId, task] = this.Ask<ProjectileSweepResult>(
+			PhysQueryType.SweepProjectile,
+		);
+
+		this._writer.SweepProjectile(
+			queryId, entityId, position.ToTuple(), velocity.ToTuple(), dt,
+			radius, layer, mask,
+		);
+		return task;
 	}
 
 	public IsAwake( entityId: number ): Task<boolean> {
-		return this.Query<{ awake: boolean; }>(
-			{ type: PhysQueryType.AwakeState, entityId },
-		).then( ( result ) => result.awake );
+		const [queryId, task] = this.Ask<{ awake: boolean; }>(
+			PhysQueryType.AwakeState,
+		);
+
+		this._writer.AwakeState( queryId, entityId );
+		return task.then( ( result ) => result.awake );
 	}
 
 	//#endregion
@@ -437,11 +512,17 @@ export class PhysicsService {
 	public async ResetWorld(
 		settings: PhysicsWorldSettingsDescriptor,
 	): Promise<void> {
-		this._queue.length = 0;
+		this._writer.Clear();
 		this._kinds.clear();
 		this._bodies.clear();
 		this._characters.clear();
 		this._queries.clear();
+		// the old world's sweeps get no answer: none hit
+		for ( const sweep of this._sweeps.values() ) {
+			sweep.Pending = false;
+			sweep.Hit = false;
+		}
+		this._sweeps.clear();
 		this.Gravity.Set( ...settings.gravity );
 		if ( this.Failed ) {
 			return;
@@ -450,7 +531,7 @@ export class PhysicsService {
 
 		this.Enqueue( { operation: PhysOpType.ResetWorld, settings } );
 		const acknowledged = this._sync.Begin(
-			( token ) => this.Enqueue( { operation: PhysOpType.Sync, token } ),
+			( token ) => this._writer.Sync( token ),
 		);
 		this.Flush();
 		await acknowledged;
@@ -466,7 +547,7 @@ export class PhysicsService {
 			return Task.CompletedTask;
 		}
 		const acknowledged = this._sync.Begin(
-			( token ) => this.Enqueue( { operation: PhysOpType.Sync, token } ),
+			( token ) => this._writer.Sync( token ),
 		);
 		this.Flush();
 		return acknowledged;
@@ -494,14 +575,16 @@ export class PhysicsService {
 				this._sync.Acknowledge( message.token );
 				break;
 
-			case PhysState.QueryResult: {
-				const query = this._queries.get( message.queryId );
-				this._queries.delete( message.queryId );
-				query?.TrySetResult( message.result );
+			case PhysState.QueryResult:
+				this.ReturnCommandBuffers( message.buffers );
+				this.ApplyAnswers( message.results, message.count );
+				if ( !this._remote ) {
+					this._returningAnswers.push( message.results.buffer );
+				}
 				break;
-			}
 
 			case PhysState.Step:
+				this.ReturnCommandBuffers( message.buffers );
 				// Snapshots racing past a world reset belong to the old world.
 				if ( this._awaitingReset ) {
 					break;
@@ -509,6 +592,64 @@ export class PhysicsService {
 				this.ApplySnapshot( message );
 				break;
 		}
+	}
+
+	/** Command buffers the physics has read: the writer's again. */
+	private ReturnCommandBuffers( buffers?: ArrayBuffer[] | null ): void {
+		if ( buffers ) {
+			this._writer.Pool.ReturnAll( buffers );
+		}
+	}
+
+	/** The answers to queries: QUERY_RESULT_STRIDE doubles each. */
+	private ApplyAnswers( r: Float64Array, count: number ): void {
+		for ( let i = 0; i < count; i++ ) {
+			const a = i * QUERY_RESULT_STRIDE;
+			const queryId = r[a]!;
+			const into = this._sweeps.get( queryId );
+
+			if ( into ) {
+				this._sweeps.delete( queryId );
+				into.Hit = r[a + 1] === 1;
+				into.Position.Set( r[a + 2]!, r[a + 3]!, r[a + 4]! );
+				into.Point.Set( r[a + 5]!, r[a + 6]!, r[a + 7]! );
+				into.Normal.Set( r[a + 8]!, r[a + 9]!, r[a + 10]! );
+				into.Distance = r[a + 11]!;
+				into.HitEntityId = r[a + 12]!;
+				into.Pending = false;
+				continue;
+			}
+			const query = this._queries.get( queryId );
+
+			if ( !query ) {
+				continue;
+			}
+			this._queries.delete( queryId );
+			query.source.TrySetResult(
+				PhysicsService.ReadAnswer( query.type, r, a ),
+			);
+		}
+	}
+
+	private static ReadAnswer(
+		type: PhysQueryType,
+		r: Float64Array,
+		a: number,
+	): PhysicsQueryResult {
+		if ( type === PhysQueryType.AwakeState ) {
+			return { awake: r[a + 1] === 1 };
+		}
+		const hit = {
+			hit: r[a + 1] === 1,
+			position: [r[a + 2]!, r[a + 3]!, r[a + 4]!] as Vec3Tuple,
+			point: [r[a + 5]!, r[a + 6]!, r[a + 7]!] as Vec3Tuple,
+			normal: [r[a + 8]!, r[a + 9]!, r[a + 10]!] as Vec3Tuple,
+			hitEntityId: r[a + 12]!,
+		};
+
+		return type === PhysQueryType.SweepSphere
+			? { ...hit, distance: r[a + 11]! }
+			: hit;
 	}
 
 	private ApplySnapshot(
