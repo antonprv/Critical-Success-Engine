@@ -28,6 +28,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
+import { StartCpuClock } from "./CpuClock.mjs";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
 import { Pending, Scenarios, TargetFps, Targets, UncappedFlags } from "./Scenarios.mjs";
 import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./Trace.mjs";
@@ -247,6 +248,7 @@ async function Measure( page, url, scenario ) {
 		}
 	}
 	const windows = [];
+	const measuredFrom = Date.now();
 	for ( let i = 0; i < Runs; i++ ) {
 		await page.waitForTimeout( Seconds * 1000 );
 		windows.push( Summarize( await Take( probes, "Render" ), await Take( probes, "GameLogic" ), await Take( probes, "Physics" ) ) );
@@ -264,7 +266,9 @@ async function Measure( page, url, scenario ) {
 				.catch( ( error ) => issues.push( `no screenshot ${ i }: ${ error.message.split( "\n" )[0] }` ) );
 		}
 	}
-	const result = { ...Combine( windows ), start: Startup( start ), ...( await Memory( page, probes ) ) };
+	// the CPU's clock in the windows (the quiet mode's two: compare runs only at the same one)
+	const cpuClock = Clock?.Average( measuredFrom, Date.now() ) ?? null;
+	const result = { ...Combine( windows ), cpuClock, start: Startup( start ), ...( await Memory( page, probes ) ) };
 	return { result: { ...result, missed: Gates( result, Targets ) }, windows, gpu, issues };
 }
 
@@ -315,22 +319,22 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		"",
 		"## Results",
 		"",
-		"fps counts frames that show a new game state; \"draw loop\" is how often the renderer drew (it may draw the same state again).",
+		"fps counts frames that show a new game state; \"draw loop\" is how often the renderer drew (it may draw the same state again). \"CPU clock\": the processor's clock in the windows, % of nominal (Windows' `% Processor Performance`): the quiet mode of a laptop gives the same code two results - compare runs at the same clock.",
 		"",
-		"| Scenario | fps | min..max | 1% low | 0.1% low | longest frame, ms | hitches | start: longest frame, ms / hitches | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | crossings / KB a frame | physics step p50, ms | physics / real time | draws | triangles | vs baseline | gates |",
-		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+		"| Scenario | fps | min..max | 1% low | 0.1% low | longest frame, ms | hitches | start: longest frame, ms / hitches | frame p50 / p99, ms | draw loop fps | render CPU p50, ms | logic p50, ms | CPU clock, % | crossings / KB a frame | physics step p50, ms | physics / real time | draws | triangles | vs baseline | gates |",
+		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
 	];
 	for ( const { scenario, result, comparison, error } of rows ) {
 		if ( error ) {
-			lines.push( `| ${ scenario.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 failed: ${ error.replaceAll( "|", "/" ) } |` );
+			lines.push( `| ${ scenario.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 failed: ${ error.replaceAll( "|", "/" ) } |` );
 			continue;
 		}
 		const change = comparison.change === null ? "new" : `${ comparison.change > 0 ? "+" : "" }${ comparison.change } %${ comparison.regression ? " 🔴 regression" : "" }`;
 		const gates = result.missed.length === 0 ? mark( true ) : `${ mark( false ) } ${ result.missed.join( ", " ) }`;
-		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.maxFrame } | ${ result.hitches } | ${ result.start.maxFrame } / ${ result.start.hitches } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.physicsRealtime } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ gates } |` );
+		lines.push( `| ${ scenario.Id } | **${ result.fps }** | ${ result.fpsMin }..${ result.fpsMax } | ${ result.low1 } | ${ result.low01 } | ${ result.maxFrame } | ${ result.hitches } | ${ result.start.maxFrame } / ${ result.start.hitches } | ${ result.frameP50 } / ${ result.frameP99 } | ${ result.drawFps } | ${ result.renderP50 } | ${ result.logicP50 } | ${ result.cpuClock ?? "?" } | ${ result.crossings } / ${ result.crossingKB } | ${ result.physicsP50 } | ${ result.physicsRealtime } | ${ result.draws } | ${ result.triangles } | ${ change } | ${ gates } |` );
 	}
 	for ( const pending of Pending ) {
-		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
+		lines.push( `| ${ pending.Id } | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 🔴 not measurable yet |` );
 	}
 	const traced = rows.filter( ( row ) => row.trace );
 	if ( traced.length > 0 ) {
@@ -358,6 +362,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 //#endregion
 
 const machine = Machine();
+const Clock = StartCpuClock();
 const executablePath = Browser();
 const flags = [...UncappedFlags, ...( Headless ? ["--use-angle=gl"] : [] )];
 const browser = await chromium.launch( { headless: Headless, args: flags, ...( executablePath ? { executablePath } : {} ) } );
@@ -390,7 +395,7 @@ for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
 				: null;
 			rows.push( { scenario, ...measured, comparison, trace } );
 			const { result } = measured;
-			console.log( `[perf] ${ scenario.Id }: ${ result.fps } fps (1% low ${ result.low1 }, 0.1% low ${ result.low01 }, longest ${ result.maxFrame } ms, start longest ${ result.start.maxFrame } ms), render ${ result.renderP50 } ms, logic ${ result.logicP50 } ms${ result.missed.length ? ` - missed: ${ result.missed.join( ", " ) }` : "" }` );
+			console.log( `[perf] ${ scenario.Id }: ${ result.fps } fps (1% low ${ result.low1 }, 0.1% low ${ result.low01 }, longest ${ result.maxFrame } ms, start longest ${ result.start.maxFrame } ms), render ${ result.renderP50 } ms, logic ${ result.logicP50 } ms, CPU clock ${ result.cpuClock ?? "?" } %${ result.missed.length ? ` - missed: ${ result.missed.join( ", " ) }` : "" }` );
 		}
 		catch ( error ) {
 			rows.push( { scenario, error: error.message.split( "\n" )[0] } );
@@ -408,6 +413,7 @@ if ( WrongGpu( machine.gpu, gpu?.gpu || gpu?.renderer ) ) {
 }
 const browserVersion = browser.version();
 await browser.close();
+Clock?.Stop();
 
 mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
