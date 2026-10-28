@@ -292,6 +292,47 @@ export class Quat {
 	}
 
 	/**
+	 * Normalised lerp between two rotations kept as numbers (a pose history),
+	 * written into `out` at `offset` (x, y, z, w) - nothing made. Along the
+	 * shorter arc; between two physics steps (small angles) it is slerp to the
+	 * eye at a fraction of the cost (no acos, no sines: ~8x cheaper).
+	 */
+	public static NlerpInto(
+		poses: ArrayLike<number>,
+		from: number,
+		to: number,
+		t: number,
+		out: Float64Array,
+		offset: number,
+	): void {
+		const ax = poses[from]!;
+		const ay = poses[from + 1]!;
+		const az = poses[from + 2]!;
+		const aw = poses[from + 3]!;
+		let bx = poses[to]!;
+		let by = poses[to + 1]!;
+		let bz = poses[to + 2]!;
+		let bw = poses[to + 3]!;
+
+		if ( ax * bx + ay * by + az * bz + aw * bw < 0 ) {
+			bx = -bx;
+			by = -by;
+			bz = -bz;
+			bw = -bw;
+		}
+		const x = ax + ( bx - ax ) * t;
+		const y = ay + ( by - ay ) * t;
+		const z = az + ( bz - az ) * t;
+		const w = aw + ( bw - aw ) * t;
+		const inverse = 1 / Math.sqrt( x * x + y * y + z * z + w * w );
+
+		out[offset] = x * inverse;
+		out[offset + 1] = y * inverse;
+		out[offset + 2] = z * inverse;
+		out[offset + 3] = w * inverse;
+	}
+
+	/**
 	 * Slerp between two rotations kept as numbers (a pose history), written
 	 * into `out` at `offset` (x, y, z, w) - nothing made.
 	 */

@@ -189,7 +189,7 @@ export class Transform {
 		for ( let k = 1; k <= 3; k++ ) {
 			out[offset + k - 1] = h[a + k]! + ( h[b + k]! - h[a + k]! ) * t;
 		}
-		Quat.SlerpInto( h, a + 4, b + 4, t, out, offset + 3 );
+		Quat.NlerpInto( h, a + 4, b + 4, t, out, offset + 3 );
 	}
 
 	/** The step of the newest pose kept (-1: none). */

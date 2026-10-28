@@ -161,6 +161,20 @@ describe( "Quat", () => {
 
 			Quat.SlerpInto( close, 0, 4, 0.5, into, 0 );
 			expect( into[3] ).toBeCloseTo( 1, 5 );
+			// the normalised lerp: the same at a physics step's angle, the
+			// short way round, of unit length
+			const step = Quat.FromAxisAngle( new Vec3( 0, 1, 0 ), 0.3 );
+			const steps = Float64Array.of( 0, 0, 0, 1, ...step.ToTuple() );
+			const slerped = new Float64Array( 4 );
+
+			Quat.SlerpInto( steps, 0, 4, 0.37, slerped, 0 );
+			Quat.NlerpInto( steps, 0, 4, 0.37, into, 0 );
+			for ( let k = 0; k < 4; k++ ) {
+				expect( into[k] ).toBeCloseTo( slerped[k]!, 3 );
+			}
+			Quat.NlerpInto( negated, 0, 4, 0.5, into, 0 );
+			expect( into[1] ).toBeCloseTo( half.Y, 6 );
+			expect( Math.hypot( ...into ) ).toBeCloseTo( 1, 12 );
 		},
 	);
 
