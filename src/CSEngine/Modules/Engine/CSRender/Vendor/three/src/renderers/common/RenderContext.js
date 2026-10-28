@@ -282,17 +282,27 @@ class RenderContext {
  * @param {RenderContext} renderContext - The render context.
  * @return {number} The cache key.
  */
+// CSE: one scratch array for the key's numbers, written by index (a new array and an iterator a call were garbage a
+// frame); its length changes only with the number of textures
+const _keyValues = [];
+
 export function getCacheKey( renderContext ) {
 
 	const { textures, activeCubeFace, activeMipmapLevel } = renderContext;
 
-	const values = [ activeCubeFace, activeMipmapLevel ];
+	const values = _keyValues;
+	let length = 2;
 
-	for ( const texture of textures ) {
+	values[ 0 ] = activeCubeFace;
+	values[ 1 ] = activeMipmapLevel;
 
-		values.push( texture.id );
+	for ( let i = 0; i < textures.length; i ++ ) {
+
+		values[ length ++ ] = textures[ i ].id;
 
 	}
+
+	if ( values.length !== length ) values.length = length;
 
 	return hashArray( values );
 

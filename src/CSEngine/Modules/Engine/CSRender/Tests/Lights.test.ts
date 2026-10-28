@@ -158,11 +158,21 @@ describe( "the environment and the shadows, as the renderer draws them", () => {
 		expect( [ one.shadowMap.enabled, MakeEnvironment.mock.calls.length ] ).toEqual( [ false, 0 ] );
 	} );
 
-	it( "the room's light by default (three.js's PMREM: it needs a GPU)", async () => {
-		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => Three() } );
+	it( "the room's light by default (three.js's PMREM: it needs a GPU), made with pipelines made at once", async () => {
+		const three = Three();
+		const pipelines = { asyncPipelines: true };
+
+		( three as { _pipelines?: typeof pipelines; } )._pipelines = pipelines;
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
 		const scene = new CsScene();
 
 		scene.SetEnvironment( "Room" );
 		expect( () => renderer.Render( scene ) ).toThrow();
+		// the background pipelines back as they were, failed or not
+		expect( pipelines.asyncPipelines ).toBe( true );
+		// a renderer without them (before init) makes it all the same
+		const bare = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => Three() } );
+
+		expect( () => bare.Render( scene ) ).toThrow();
 	} );
 } );

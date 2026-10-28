@@ -33,6 +33,8 @@ import GPUTextureViewDescriptor from './descriptors/GPUTextureViewDescriptor.js'
 import GPUExtent3D from './descriptors/GPUExtent3D.js';
 
 const _clearValue = { r: 0, g: 0, b: 0, a: 1 };
+// CSE: the clear colour of a pass descriptor's attachments unless one is given (shared, never changed in place)
+const _defaultClearValue = { r: 0, g: 0, b: 0, a: 1 };
 const _blendConstant = { r: 0, g: 0, b: 0, a: 0 };
 const _bufferDescriptor = new GPUBufferDescriptor();
 const _commandEncoderDescriptor = new GPUCommandEncoderDescriptor();
@@ -848,7 +850,8 @@ class WebGPUBackend extends Backend {
 
 			const attachment = descriptorBase.colorAttachments[ i ];
 
-			let clearValue = { r: 0, g: 0, b: 0, a: 1 };
+			// CSE: the default shared (a new object an attachment a frame was garbage; nothing changes it in place)
+			let clearValue = _defaultClearValue;
 			if ( i === 0 && colorAttachmentsConfig.clearValue ) {
 
 				clearValue = colorAttachmentsConfig.clearValue;

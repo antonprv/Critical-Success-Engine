@@ -184,10 +184,20 @@ function Context(
 /** The room's light, prefiltered for every roughness (PMREM). */
 function MakeEnvironment( three: RendererLike ): Texture {
 	const generator = new PMREMGenerator( three as unknown as WebGPURenderer );
-	const texture = generator.fromScene( new RoomEnvironment(), 0.04 ).texture;
+	// (before init, or a renderer without: a stand-in nobody reads)
+	const pipelines = three._pipelines ?? { asyncPipelines: false };
+	const background = pipelines.asyncPipelines;
 
-	generator.dispose();
-	return texture;
+	// drawn once, with pipelines made at once: with the background ones its
+	// passes were skipped while theirs were not ready, and the environment
+	// stayed black (no reflections on WebGPU)
+	pipelines.asyncPipelines = false;
+	try {
+		return generator.fromScene( new RoomEnvironment(), 0.04 ).texture;
+	} finally {
+		pipelines.asyncPipelines = background;
+		generator.dispose();
+	}
 }
 
 /**
