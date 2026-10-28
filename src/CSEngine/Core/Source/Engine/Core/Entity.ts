@@ -16,7 +16,7 @@ export class Entity {
 
 	public readonly Tags = new Set<string>();
 
-	public readonly Transform = new Transform();
+	public readonly Transform: Transform;
 
 	public readonly Engine: EngineContext;
 
@@ -26,10 +26,17 @@ export class Entity {
 
 	private _destroyed = false;
 
-	public constructor( id: number, name: string, engine: EngineContext ) {
+	/** transform: in the world's store (EntityWorld.Spawn); else its own. */
+	public constructor(
+		id: number,
+		name: string,
+		engine: EngineContext,
+		transform: Transform = new Transform(),
+	) {
 		this.Id = id;
 		this.Name = name;
 		this.Engine = engine;
+		this.Transform = transform;
 	}
 
 	/**

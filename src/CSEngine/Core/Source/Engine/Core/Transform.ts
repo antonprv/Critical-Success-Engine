@@ -3,6 +3,12 @@
 
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
+import {
+	PoseStride,
+	StoredQuat,
+	StoredVec3,
+	type TransformStore,
+} from "./TransformStore";
 
 /**
  * Physics poses kept to draw from: the two a frame falls between, and a burst.
@@ -19,9 +25,51 @@ const HistoryStride = 8;
  * once (the physics worker catches up in bursts) don't show on screen.
  */
 export class Transform {
-	public Position = new Vec3();
+	/** In the world's store (a view of its numbers), or a Vec3 of its own. */
+	public readonly Position: Vec3;
 
-	public Rotation = Quat.Identity();
+	public readonly Rotation: Quat;
+
+	/** Its numbers' place in the world's store (-1: none, its own numbers). */
+	public get Slot(): number {
+		return this._slot;
+	}
+
+	private _slot = -1;
+
+	/**
+	 * store: the world's - the pose lives in its dense arrays (a slot taken
+	 * here, given back by Release); without, the pose is the transform's own.
+	 */
+	public constructor(
+		private readonly _store: TransformStore | null = null,
+	) {
+		if ( _store ) {
+			this._slot = _store.Take();
+			this.Position = new StoredVec3( _store, this._slot * PoseStride );
+			this.Rotation = new StoredQuat(
+				_store,
+				this._slot * PoseStride + 3,
+			);
+		} else {
+			this.Position = new Vec3();
+			this.Rotation = Quat.Identity();
+		}
+	}
+
+	/**
+	 * The entity is gone: its slot back to the store; the pose stays readable
+	 * (and writable) as its own numbers.
+	 */
+	public Release(): void {
+		if ( this._slot < 0 ) {
+			return;
+		}
+		( this.Position as StoredVec3 ).Detach();
+		( this.Rotation as StoredQuat ).Detach();
+		this._store!.Release( this._slot );
+		this._slot = -1;
+	}
 
 	public PreviousPosition = new Vec3();
 
@@ -32,12 +80,6 @@ export class Transform {
 	 * PushPhysicsPose.
 	 */
 	public IsPhysicsDriven = false;
-
-	/**
-	 * The pose the renderer was last sent (x, y, z, qx, qy, qz, qw), or null
-	 * before the first: a frame sends only poses that differ from it.
-	 */
-	public SentPose: Float64Array | null = null;
 
 	/** The last physics poses, oldest first (HistoryStride numbers each). */
 	private readonly _history = new Float64Array(
@@ -95,6 +137,11 @@ export class Transform {
 			this._historyCount = 0;
 			this.Remember( step, this.Position, this.Rotation );
 		}
+	}
+
+	/** Drawn from the physics poses kept (else: as it is). */
+	public get Interpolates(): boolean {
+		return this.IsPhysicsDriven && this._historyCount > 0;
 	}
 
 	/**
@@ -167,6 +214,11 @@ export class Transform {
 		}
 
 		const e = this._historyCount * HistoryStride;
+
+		// (a physics pose: drawn from them from now on)
+		if ( this._slot >= 0 ) {
+			this._store!.Interpolated[this._slot] = 1;
+		}
 
 		h[e] = step;
 		h[e + 1] = position.X;

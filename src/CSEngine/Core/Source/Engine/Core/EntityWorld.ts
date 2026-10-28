@@ -10,6 +10,8 @@ import { Component } from "./Component";
 import type { EngineContext } from "./EngineContext";
 import { Entity } from "./Entity";
 import type { EntityManifest } from "./EntityManifest";
+import { Transform } from "./Transform";
+import { TransformStore } from "./TransformStore";
 
 type Hook = ( component: Component ) => void;
 
@@ -80,6 +82,70 @@ export class EntityWorld {
 	 */
 	public readonly Renderables = new Map<number, Entity>();
 
+	/** The entities' poses in dense arrays (docs/soa-design.md). */
+	public readonly Poses = new TransformStore();
+
+	/**
+	 * The renderables again, dense (the frame goes over them in a row):
+	 * `RenderCount` of them; a removed one takes the last one's place.
+	 */
+	public readonly RenderList: Entity[] = [];
+
+	public get RenderCount(): number {
+		return this._renderCount;
+	}
+
+	/** RenderList's slots in Poses and entity ids, in the same order. */
+	public RenderSlots = new Int32Array( 64 );
+
+	public RenderIds = new Float64Array( 64 );
+
+	private _renderCount = 0;
+
+	/** Where a renderable is in RenderList, by entity id. */
+	private readonly _renderAt = new Map<number, number>();
+
+	/** An entity draws something (MeshRenderer): built into every frame. */
+	public AddRenderable( entity: Entity ): void {
+		if ( this._renderAt.has( entity.Id ) ) {
+			return;
+		}
+		this.Renderables.set( entity.Id, entity );
+		if ( this._renderCount === this.RenderSlots.length ) {
+			const slots = new Int32Array( this._renderCount * 2 );
+			const ids = new Float64Array( this._renderCount * 2 );
+
+			slots.set( this.RenderSlots );
+			ids.set( this.RenderIds );
+			this.RenderSlots = slots;
+			this.RenderIds = ids;
+		}
+		this._renderAt.set( entity.Id, this._renderCount );
+		this.RenderSlots[this._renderCount] = entity.Transform.Slot;
+		this.RenderIds[this._renderCount] = entity.Id;
+		this.RenderList[this._renderCount++] = entity;
+	}
+
+	/** It draws nothing any more. */
+	public RemoveRenderable( id: number ): void {
+		const at = this._renderAt.get( id );
+
+		this.Renderables.delete( id );
+		if ( at === undefined ) {
+			return;
+		}
+		this._renderAt.delete( id );
+		const last = this.RenderList[--this._renderCount]!;
+
+		this.RenderList[this._renderCount] = undefined!;
+		if ( last.Id !== id ) {
+			this.RenderList[at] = last;
+			this.RenderSlots[at] = this.RenderSlots[this._renderCount]!;
+			this.RenderIds[at] = last.Id;
+			this._renderAt.set( last.Id, at );
+		}
+	}
+
 	public constructor( engine: EngineContext ) {
 		this._engine = engine;
 	}
@@ -119,6 +185,7 @@ export class EntityWorld {
 			this._nextEntityId++,
 			manifest.name,
 			this._engine,
+			new Transform( this.Poses ),
 		);
 
 		if ( manifest.position ) {
@@ -235,7 +302,7 @@ export class EntityWorld {
 		this._awakeQueue.length = 0;
 		this._startQueue.length = 0;
 		this._byId.clear();
-		this.Renderables.clear();
+		// (the renderables went with their entities: Teardown)
 	}
 
 	private Teardown( entity: Entity ): void {
@@ -249,7 +316,8 @@ export class EntityWorld {
 			}
 		}
 		this._byId.delete( entity.Id );
-		this.Renderables.delete( entity.Id );
+		this.RemoveRenderable( entity.Id );
+		entity.Transform.Release();
 	}
 
 	//#endregion

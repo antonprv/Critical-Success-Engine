@@ -41,6 +41,7 @@ import {
 	CAMERA_STRIDE,
 	TRANSFORM_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
+import { PoseStride } from "../Core/TransformStore";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { WithTimeout } from "../Core/SyncTracker";
@@ -724,33 +725,51 @@ export class GameLogicRuntime {
 	 * (an entity standing still costs nothing here or there) and the camera.
 	 */
 	private PostFrame( frameId: number ): void {
-		const renderables = this._world.Renderables;
+		const world = this._world;
+		const renderCount = world.RenderCount;
 		const at = this._time.RenderStep;
 		const pose = this._pose;
 		// room for every renderable and the camera: a buffer the renderer gave
 		// back, else a new one (none is made once the pool has them)
 		let buffer = this._framePool.Take(
-			( renderables.size * TRANSFORM_STRIDE + CAMERA_STRIDE ) * 8,
+			( renderCount * TRANSFORM_STRIDE + CAMERA_STRIDE ) * 8,
 		);
 		const frame = new Float64Array( buffer );
+		const { Poses: poses, Sent: sent, Interpolated: interpolated }
+			= world.Poses;
+		const slots = world.RenderSlots;
 		let count = 0;
 
-		for ( const entity of renderables.values() ) {
-			const transform = entity.Transform;
-			transform.WriteInterpolated( at, pose, 0 );
+		// the renderables in a row, their poses in the store's dense arrays:
+		// a transform is asked only when it draws from physics poses
+		for ( let i = 0; i < renderCount; i++ ) {
+			const slot = slots[i]!;
+			const a = slot * PoseStride;
+			let source: Float64Array = poses;
+			let s = a;
 
-			const sent = transform.SentPose;
-
-			if ( sent && sent[0] === pose[0] && sent[1] === pose[1]
-				&& sent[2] === pose[2] && sent[3] === pose[3]
-				&& sent[4] === pose[4] && sent[5] === pose[5]
-				&& sent[6] === pose[6] ) {
+			if ( interpolated[slot] === 1 ) {
+				world.RenderList[i]!.Transform.WriteInterpolated( at, pose, 0 );
+				source = pose;
+				s = 0;
+			}
+			if ( sent[a] === source[s] && sent[a + 1] === source[s + 1]
+				&& sent[a + 2] === source[s + 2]
+				&& sent[a + 3] === source[s + 3]
+				&& sent[a + 4] === source[s + 4]
+				&& sent[a + 5] === source[s + 5]
+				&& sent[a + 6] === source[s + 6] ) {
 				continue;
 			}
-			( transform.SentPose ??= new Float64Array( 7 ) ).set( pose );
 			const base = count * TRANSFORM_STRIDE;
-			frame[base] = entity.Id;
-			frame.set( pose, base + 1 );
+
+			frame[base] = world.RenderIds[i]!;
+			for ( let k = 0; k < PoseStride; k++ ) {
+				const value = source[s + k]!;
+
+				sent[a + k] = value;
+				frame[base + 1 + k] = value;
+			}
 			count++;
 		}
 

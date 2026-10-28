@@ -34,7 +34,7 @@ export class MeshRenderer extends Component {
 		if ( !this.Visible ) {
 			this.Engine.Render.SetVisible( this.Entity.Id, false );
 		}
-		this.Engine.World.Renderables.set( this.Entity.Id, this.Entity );
+		this.Engine.World.AddRenderable( this.Entity );
 	}
 
 	public SetVisible( visible: boolean ): void {
@@ -71,6 +71,6 @@ export class MeshRenderer extends Component {
 			return;
 		}
 		this.Engine.Render.Remove( this.Entity.Id );
-		this.Engine.World.Renderables.delete( this.Entity.Id );
+		this.Engine.World.RemoveRenderable( this.Entity.Id );
 	}
 }

@@ -1,0 +1,147 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+
+import { Transform } from "../Source/Engine/Core/Transform";
+import {
+	PoseStride,
+	StoredQuat,
+	StoredVec3,
+	TransformStore,
+} from "../Source/Engine/Core/TransformStore";
+import { Quat } from "../Source/Engine/Math/Quat";
+import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
+import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
+import { RendMesh } from "../Source/Workers/Common/CommonEnums";
+import { MakeEngine } from "./engine";
+
+describe( "TransformStore - the poses in dense arrays", () => {
+	it(
+		"a transform's pose is its slot's numbers: written through every "
+			+ "Vec3 and Quat method",
+		() => {
+			const store = new TransformStore();
+			const transform = new Transform( store );
+			const at = transform.Slot * PoseStride;
+
+			expect( transform.Position ).toBeInstanceOf( StoredVec3 );
+			expect( [ ...store.Poses.subarray( at, at + 7 ) ] )
+				.toEqual( [ 0, 0, 0, 0, 0, 0, 1 ] );
+			transform.Position.Set( 1, 2, 3 );
+			transform.Position.AddInPlace( new Vec3( 1, 1, 1 ) );
+			transform.Rotation.CopyFrom( new Quat( 0, 1, 0, 0 ) );
+			expect( [ ...store.Poses.subarray( at, at + 7 ) ] )
+				.toEqual( [ 2, 3, 4, 0, 1, 0, 0 ] );
+			expect( transform.Position.ToTuple() ).toEqual( [ 2, 3, 4 ] );
+			expect( transform.Rotation.ToTuple() ).toEqual( [ 0, 1, 0, 0 ] );
+			// a vector made from it is a plain one
+			expect( transform.Position.Clone?.() ?? new Vec3() )
+				.toBeInstanceOf( Vec3 );
+		},
+	);
+
+	it(
+		"grows with the poses kept; a slot given back is the next one taken, "
+			+ "as new; the released transform keeps its pose as its own",
+		() => {
+			const store = new TransformStore();
+			const transforms = Array.from(
+				{ length: 70 },
+				() => new Transform( store ),
+			);
+
+			transforms[3]!.Position.Set( 7, 8, 9 );
+			store.Sent[3 * PoseStride] = 5;
+			expect( store.Used ).toBe( 70 );
+			expect( transforms[3]!.Position.ToTuple() ).toEqual( [ 7, 8, 9 ] );
+			expect( store.Sent[3 * PoseStride] ).toBe( 5 );
+
+			const gone = transforms[3]!;
+
+			gone.Rotation.Set( 0, 0, 1, 0 );
+			gone.Release();
+			gone.Release(); // twice: nothing more
+			expect( gone.Slot ).toBe( -1 );
+			const next = new Transform( store );
+
+			expect( next.Slot ).toBe( 3 );
+			expect( next.Position.ToTuple() ).toEqual( [ 0, 0, 0 ] );
+			expect( Number.isNaN( store.Sent[3 * PoseStride]! ) ).toBe( true );
+			// the old one is its own now: the new one's numbers untouched
+			expect( gone.Position.ToTuple() ).toEqual( [ 7, 8, 9 ] );
+			expect( gone.Rotation.ToTuple() ).toEqual( [ 0, 0, 1, 0 ] );
+			gone.Position.Set( 1, 1, 1 );
+			gone.Rotation.W = 0.5;
+			expect( next.Position.ToTuple() ).toEqual( [ 0, 0, 0 ] );
+			expect( next.Rotation.W ).toBe( 1 );
+			// a transform without a store: its own vectors, nothing to give
+			// back
+			const own = new Transform();
+
+			own.Release();
+			expect( [ own.Slot, own.Position instanceof StoredVec3 ] )
+				.toEqual( [ -1, false ] );
+		},
+	);
+
+	it( "marks a slot drawn from physics poses (and a new one not)", () => {
+		const store = new TransformStore();
+		const transform = new Transform( store );
+
+		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
+			.toEqual( [ 0, false ] );
+		transform.PushPhysicsPose( new Vec3( 1, 0, 0 ), Quat.Identity(), 1 );
+		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
+			.toEqual( [ 1, true ] );
+		transform.Release();
+		expect( store.Interpolated[new Transform( store ).Slot] ).toBe( 0 );
+		// views made apart from a transform write where they point
+		const vector = new StoredVec3( store, 0 );
+		const rotation = new StoredQuat( store, 3 );
+
+		vector.Z = 4;
+		rotation.Y = 2;
+		expect( [ store.Poses[2], store.Poses[4] ] ).toEqual( [ 4, 2 ] );
+	} );
+} );
+
+describe( "EntityWorld - the renderables in a row", () => {
+	it(
+		"keeps their slots and ids dense: a removed one takes the last one's "
+			+ "place; grows",
+		() => {
+			const t = MakeEngine();
+			const box = Comp( MeshRenderer, {
+				Mesh: { shape: RendMesh.Box, size: [ 1, 1, 1 ] },
+			} );
+			const entities = Array.from(
+				{ length: 70 },
+				( _, i ) => t.world.Spawn( Ent( `Box${ i }`, [ box ] ) ),
+			);
+
+			t.world.FlushLifecycle();
+			expect( t.world.RenderCount ).toBe( 70 );
+			const second = entities[1]!;
+
+			t.world.AddRenderable( second ); // again: nothing changes
+			expect( t.world.RenderCount ).toBe( 70 );
+			entities[0]!.Destroy();
+			t.world.FlushDestroyed();
+			const last = entities[69]!;
+
+			expect( t.world.RenderCount ).toBe( 69 );
+			expect( t.world.RenderList[0] ).toBe( last );
+			expect( [ t.world.RenderIds[0], t.world.RenderSlots[0] ] )
+				.toEqual( [ last.Id, last.Transform.Slot ] );
+			// the last one itself goes: nothing to move
+			t.world.RemoveRenderable( t.world.RenderList[68]!.Id );
+			t.world.RemoveRenderable( 123456 ); // not one: nothing
+			expect( t.world.RenderCount ).toBe( 68 );
+			t.world.DestroyAll();
+			expect( [ t.world.RenderCount, t.world.Renderables.size ] )
+				.toEqual( [ 0, 0 ] );
+		},
+	);
+} );

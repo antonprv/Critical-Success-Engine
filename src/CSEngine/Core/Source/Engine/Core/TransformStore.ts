@@ -1,0 +1,168 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { Quat } from "../Math/Quat";
+import { Vec3 } from "../Math/Vec3";
+
+/** Doubles a pose takes in the store: position (3), rotation (4). */
+export const PoseStride = 7;
+
+/** Where a view points: an array that may be replaced (the store grows). */
+interface PoseArrays {
+	Poses: Float64Array;
+}
+
+/**
+ * The entities' poses in dense arrays, a slot each (docs/soa-design.md): what
+ * goes over every renderable every frame reads them in a row, not object by
+ * object. A slot is reused after its entity is gone; the arrays grow by
+ * doubling (the views read `Poses` anew each time).
+ */
+export class TransformStore implements PoseArrays {
+	/** [x, y, z, qx, qy, qz, qw] a slot. */
+	public Poses = new Float64Array( 64 * PoseStride );
+
+	/** The pose a slot's renderable was last sent the renderer (NaN: none). */
+	public Sent = new Float64Array( 64 * PoseStride ).fill( NaN );
+
+	/**
+	 * 1: the slot's pose is drawn from physics poses (Transform.Interpolates):
+	 * the frame asks its transform; 0: as it is in Poses.
+	 */
+	public Interpolated = new Uint8Array( 64 );
+
+	private readonly _free: number[] = [];
+
+	private _next = 0;
+
+	/** Slots taken (the high-water mark). */
+	public get Used(): number {
+		return this._next;
+	}
+
+	/** A slot for a new entity: at the origin, not turned, never sent. */
+	public Take(): number {
+		const slot = this._free.length > 0 ? this._free.pop()! : this._next++;
+		const at = slot * PoseStride;
+
+		if ( at + PoseStride > this.Poses.length ) {
+			this.Grow();
+		}
+		this.Poses.fill( 0, at, at + 6 );
+		this.Poses[at + 6] = 1;
+		this.Sent.fill( NaN, at, at + PoseStride );
+		this.Interpolated[slot] = 0;
+		return slot;
+	}
+
+	/** A slot back (its entity is gone). */
+	public Release( slot: number ): void {
+		this._free.push( slot );
+	}
+
+	private Grow(): void {
+		const poses = new Float64Array( this.Poses.length * 2 );
+		const sent = new Float64Array( this.Sent.length * 2 ).fill( NaN );
+		const interpolated = new Uint8Array( this.Interpolated.length * 2 );
+
+		poses.set( this.Poses );
+		sent.set( this.Sent );
+		interpolated.set( this.Interpolated );
+		this.Poses = poses;
+		this.Sent = sent;
+		this.Interpolated = interpolated;
+	}
+}
+
+/**
+ * Where a view writes while its class's constructor runs (Vec3's and Quat's
+ * set their fields before the view knows its store), and a detached view's
+ * values live: a pose of its own.
+ */
+function OwnPose(): PoseArrays {
+	return { Poses: new Float64Array( PoseStride ) };
+}
+
+const Constructing = OwnPose();
+
+/**
+ * A Vec3 that is three numbers of a store (a transform's position): every
+ * Vec3 method works on it, writing through to the store.
+ */
+export class StoredVec3 extends Vec3 {
+	declare private _arrays: PoseArrays;
+
+	declare private _at: number;
+
+	public constructor( arrays: PoseArrays, at: number ) {
+		super();
+		this._arrays = arrays;
+		this._at = at;
+	}
+
+	/** Holds its own numbers from now on (its slot went to another entity). */
+	public Detach(): void {
+		const own = OwnPose();
+
+		own.Poses[0] = this.X;
+		own.Poses[1] = this.Y;
+		own.Poses[2] = this.Z;
+		this._arrays = own;
+		this._at = 0;
+	}
+}
+
+/** A Quat that is four numbers of a store (a transform's rotation). */
+export class StoredQuat extends Quat {
+	declare private _arrays: PoseArrays;
+
+	declare private _at: number;
+
+	public constructor( arrays: PoseArrays, at: number ) {
+		super();
+		this._arrays = arrays;
+		this._at = at;
+	}
+
+	/** Holds its own numbers from now on (its slot went to another entity). */
+	public Detach(): void {
+		const own = OwnPose();
+
+		own.Poses[0] = this.X;
+		own.Poses[1] = this.Y;
+		own.Poses[2] = this.Z;
+		own.Poses[3] = this.W;
+		this._arrays = own;
+		this._at = 0;
+	}
+}
+
+/**
+ * The numbers of a view: accessors on its class (X, Y, Z, W are fields of
+ * Vec3 and Quat - TypeScript has no override of a field by an accessor), the
+ * k-th reading the k-th number of its pose. Until the constructor gives it
+ * its store, a view writes into a scratch pose (the base constructors write
+ * X, Y, Z (W) first).
+ */
+function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
+	const numbers: PropertyDescriptorMap = {
+		_arrays: { value: Constructing, writable: true },
+		_at: { value: 0, writable: true },
+	};
+
+	names.forEach( ( name, k ) => {
+		numbers[name] = {
+			get( this: { _arrays: PoseArrays; _at: number; } ): number {
+				return this._arrays.Poses[this._at + k]!;
+			},
+			set( this: { _arrays: PoseArrays; _at: number; }, value: number ) {
+				this._arrays.Poses[this._at + k] = value;
+			},
+			enumerable: true,
+		};
+	} );
+	Object.defineProperties( view.prototype, numbers );
+}
+
+DefineNumbers( StoredVec3, [ "X", "Y", "Z" ] );
+DefineNumbers( StoredQuat, [ "X", "Y", "Z", "W" ] );
