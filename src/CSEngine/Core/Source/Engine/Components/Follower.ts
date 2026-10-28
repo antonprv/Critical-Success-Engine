@@ -24,6 +24,10 @@ export class Follower extends Component {
 
 	private readonly _scratch = new Float64Array( 7 );
 
+	private readonly _rotation = new Quat();
+
+	private readonly _offset = new Vec3();
+
 	public override Update( _dt: number ): void {
 		this._target ??= this.Engine.World.FindByName( this.TargetName );
 		if ( !this._target ) {
@@ -36,10 +40,13 @@ export class Follower extends Component {
 			0,
 		);
 		const s = this._scratch;
+		// (kept objects: asked every frame, nothing made)
 		const rotation = this.FollowRotation
-			? new Quat( s[3]!, s[4]!, s[5]!, s[6]! )
-			: Quat.Identity();
-		const offset = rotation.Rotate( Vec3.FromTuple( this.Offset ) );
+			? this._rotation.Set( s[3]!, s[4]!, s[5]!, s[6]! )
+			: this._rotation.Set( 0, 0, 0, 1 );
+		const offset = rotation.RotateInto(
+			this.Offset[0], this.Offset[1], this.Offset[2], this._offset,
+		);
 
 		this.Transform.Position.Set(
 			s[0]! + offset.X,

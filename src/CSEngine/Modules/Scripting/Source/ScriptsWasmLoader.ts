@@ -26,13 +26,16 @@ export interface HookExports extends SlotExports {
 	PosesAddress(): number;
 	PoseCapacity(): number;
 	GrowPoses( count: number ): void;
-	RunHookFast(
-		hook: number, dt: number, elapsed: number, frameCount: number,
-		physicsStepCount: number, count: number,
-	): number;
+	/** Where the run's numbers go (SharedSlots.HookArgs). */
+	HookArgsAddress(): number;
+	/** A run with the numbers written at HookArgsAddress (none marshalled). */
+	RunHookFast(): number;
 	/** The results so far written in the phase slot; its version. */
 	TakeResults(): number;
 }
+
+/** The numbers of a fast hook run (SharedSlots.HookArgs). */
+const HookArgCount = 6;
 
 /** In RunHookFast's answer: the pose area grew in the run (ScriptHost.cs). */
 export const PosesMoved = 1 << 29;
@@ -56,6 +59,7 @@ export function FastHookRuns(
 	}
 	let view: Float64Array | null = null;
 	let moved = true;
+	let args: Float64Array | null = null;
 	const phase = SharedSlot( heap, exports as SlotExports, PhaseWay, 0 );
 
 	return {
@@ -76,9 +80,24 @@ export function FastHookRuns(
 			moved = true;
 		},
 		Run: ( hook, dt, elapsed, frameCount, physicsStepCount, count ) => {
-			const answer = exports.RunHookFast!(
-				hook, dt, elapsed, frameCount, physicsStepCount, count,
-			);
+			const buffer = heap().buffer;
+
+			// the numbers in their pinned area (a view made again only when
+			// the memory grew): passing them marshalled each one
+			if ( args?.buffer !== buffer ) {
+				args = new Float64Array(
+					buffer,
+					exports.HookArgsAddress!(),
+					HookArgCount,
+				);
+			}
+			args[0] = hook;
+			args[1] = dt;
+			args[2] = elapsed;
+			args[3] = frameCount;
+			args[4] = physicsStepCount;
+			args[5] = count;
+			const answer = exports.RunHookFast!();
 
 			moved ||= ( answer & PosesMoved ) !== 0;
 			return answer & ~PosesMoved;

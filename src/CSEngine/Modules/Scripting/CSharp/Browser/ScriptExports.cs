@@ -76,8 +76,15 @@ namespace CSEngine.Browser
 		public static void GrowPoses( int count ) => Host.Bridge.Slots.GrowPoses( count );
 
 		[JSExport]
-		public static int RunHookFast( int hook, double dt, double elapsed, double frameCount, double physicsStepCount, int poseCount ) =>
-			Host.RunHookFast( (Hook)hook, (float)dt, elapsed, (long)frameCount, (long)physicsStepCount, poseCount );
+		public static int HookArgsAddress() => (int)Host.Bridge.Slots.HookArgsAddress;
+
+		/// <summary>A fast hook run with the numbers in <see cref="SharedSlots.HookArgs"/>.</summary>
+		[JSExport]
+		public static int RunHookFast()
+		{
+			double[] a = Host.Bridge.Slots.HookArgs;
+			return Host.RunHookFast( (Hook)(int)a[ 0 ], (float)a[ 1 ], a[ 2 ], (long)a[ 3 ], (long)a[ 4 ], (int)a[ 5 ] );
+		}
 
 		/// <summary>A fast hook run's other results, written in the phase slot; its version.</summary>
 		[JSExport]

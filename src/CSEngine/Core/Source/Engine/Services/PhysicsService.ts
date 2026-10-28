@@ -122,7 +122,35 @@ export class PhysicsService {
 
 	private readonly _queries = new Map<number, PendingQuery>();
 
-	private readonly _sweeps = new Map<number, SweepHit>();
+	/**
+	 * The sweeps awaiting their answers (SweepSphereInto): ids and objects in
+	 * kept slots, `_sweepCount` of them - a Map's delete re-made its table
+	 * every answer (a few are ever in flight: found by a scan).
+	 */
+	private readonly _sweepIds: number[] = [];
+
+	private readonly _sweepHits: ( SweepHit | null )[] = [];
+
+	private _sweepCount = 0;
+
+	/** The sweep awaiting this answer, taken out of the slots (or null). */
+	private TakeSweep( queryId: number ): SweepHit | null {
+		const ids = this._sweepIds;
+		const hits = this._sweepHits;
+
+		for ( let i = 0; i < this._sweepCount; i++ ) {
+			if ( ids[i] === queryId ) {
+				const hit = hits[i]!;
+				const last = --this._sweepCount;
+
+				ids[i] = ids[last]!;
+				hits[i] = hits[last]!;
+				hits[last] = null;
+				return hit;
+			}
+		}
+		return null;
+	}
 
 	private readonly _sync = new SyncTracker();
 
@@ -434,7 +462,8 @@ export class PhysicsService {
 		const queryId = this._nextQueryId++;
 
 		into.Pending = true;
-		this._sweeps.set( queryId, into );
+		this._sweepIds[this._sweepCount] = queryId;
+		this._sweepHits[this._sweepCount++] = into;
 		this._writer.SweepSphere(
 			queryId, origin.X, origin.Y, origin.Z, direction.X, direction.Y,
 			direction.Z, maxDistance, radius, layer, mask, excludeEntityId,
@@ -518,11 +547,12 @@ export class PhysicsService {
 		this._characters.clear();
 		this._queries.clear();
 		// the old world's sweeps get no answer: none hit
-		for ( const sweep of this._sweeps.values() ) {
-			sweep.Pending = false;
-			sweep.Hit = false;
+		for ( let i = 0; i < this._sweepCount; i++ ) {
+			this._sweepHits[i]!.Pending = false;
+			this._sweepHits[i]!.Hit = false;
+			this._sweepHits[i] = null;
 		}
-		this._sweeps.clear();
+		this._sweepCount = 0;
 		this.Gravity.Set( ...settings.gravity );
 		if ( this.Failed ) {
 			return;
@@ -606,10 +636,9 @@ export class PhysicsService {
 		for ( let i = 0; i < count; i++ ) {
 			const a = i * QUERY_RESULT_STRIDE;
 			const queryId = r[a]!;
-			const into = this._sweeps.get( queryId );
+			const into = this.TakeSweep( queryId );
 
 			if ( into ) {
-				this._sweeps.delete( queryId );
 				into.Hit = r[a + 1] === 1;
 				into.Position.Set( r[a + 2]!, r[a + 3]!, r[a + 4]! );
 				into.Point.Set( r[a + 5]!, r[a + 6]!, r[a + 7]! );

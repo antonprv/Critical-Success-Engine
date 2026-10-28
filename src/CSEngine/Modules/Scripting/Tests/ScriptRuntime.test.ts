@@ -540,6 +540,7 @@ describe( "LoadScriptsWasm", () => {
 			let memory = new Uint8Array( 2048 );
 			let poseAddress = 512;
 			let poseCapacity = 2;
+			const hookArgs: number[][] = [];
 			const Fast = ( address: number ) => ( {
 				create: async () => ( {
 					getConfig: () => ( { mainAssemblyName: "MyGame" } ),
@@ -583,7 +584,16 @@ describe( "LoadScriptsWasm", () => {
 									},
 									// grown in the run when asked for more
 									// than there is room for
-									RunHookFast: ( ...args: number[] ) => {
+									// the run's numbers: in memory at 1984
+									HookArgsAddress: () => 1984,
+									RunHookFast: () => {
+										const args = [ ...new Float64Array(
+											memory.buffer,
+											1984,
+											6,
+										) ];
+
+										hookArgs.push( args );
 										if ( args[5]! > poseCapacity ) {
 											poseCapacity = args[5]!;
 											poseAddress += 512;
@@ -650,6 +660,14 @@ describe( "LoadScriptsWasm", () => {
 			expect( hooks.Run( 1, 2, 3, 4, 5, 6 ) ).toBe( 6 );
 			expect( [ hooks.Poses().byteOffset, hooks.Poses().length ] )
 				.toEqual( [ 1536, 48 ] );
+			// the numbers went through memory, none as arguments
+			expect( hookArgs ).toEqual(
+				[ [ 1, 2, 3, 4, 5, 3 ], [ 1, 2, 3, 4, 5, 6 ] ],
+			);
+			// the memory grew: the numbers' view made again
+			memory = new Uint8Array( 4096 );
+			hooks.Run( 2, 0.5, 9, 8, 7, 1 );
+			expect( hookArgs.at( -1 ) ).toEqual( [ 2, 0.5, 9, 8, 7, 1 ] );
 			const taken = hooks.TakeResults();
 
 			expect( [ taken.Numbers.byteOffset, taken.Bytes[0] ] )

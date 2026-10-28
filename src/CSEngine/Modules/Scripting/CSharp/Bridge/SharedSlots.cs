@@ -72,6 +72,24 @@ namespace CSEngine.Bridge
 			}
 		}
 
+		/// <summary>
+		/// The numbers of a fast hook run (ScriptHost.RunHookFast), written by TypeScript before the call: hook, dt,
+		/// elapsed, frame count, physics step count, pose count. A call with numbers marshals each one (an object per
+		/// number on the JavaScript side); a call without them, none.
+		/// </summary>
+		public readonly double[] HookArgs = GC.AllocateArray<double>( 8, pinned: true );
+
+		public unsafe nint HookArgsAddress
+		{
+			get
+			{
+				fixed ( double* start = HookArgs )
+				{
+					return (nint)start;
+				}
+			}
+		}
+
 		/// <summary>Room for at least <paramref name="count"/> poses (what was there is kept).</summary>
 		public void GrowPoses( int count )
 		{

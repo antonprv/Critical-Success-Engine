@@ -306,6 +306,22 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			expect( hit.Normal.ToTuple() ).toEqual( [0, 0, -1] );
 			expect( hit.Distance ).toBe( 2 );
 			expect( hit.HitEntityId ).toBe( 5 );
+
+			// two in flight, the later answered first: each its own
+			const first = new SweepHit();
+			const second = new SweepHit();
+
+			sweep( service, first );
+			sweep( service, second );
+			service.HandleMessage( Answer( {
+				queryId: queryId + 2, result: { hit: true, distance: 3 },
+			} ) );
+			expect( [ first.Pending, second.Pending, second.Distance ] )
+				.toEqual( [ true, false, 3 ] );
+			service.HandleMessage( Answer( {
+				queryId: queryId + 1, result: { hit: false },
+			} ) );
+			expect( [ first.Pending, first.Hit ] ).toEqual( [ false, false ] );
 		},
 	);
 
