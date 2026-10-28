@@ -38,6 +38,8 @@ export type GameLogicToRenderMessage =
 	| {
 		operation: RendOpType.SpawnEntity;
 		entityId: number;
+		/** Its pose slot: what a frame names it by (Transform.Slot). */
+		slot?: number;
 		mesh: MeshDescriptor;
 		transform: FlatTransform;
 		color?: Tuple3;

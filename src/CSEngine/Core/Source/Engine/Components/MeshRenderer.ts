@@ -30,6 +30,7 @@ export class MeshRenderer extends Component {
 			this.Mesh,
 			this.Transform.ToFlat(),
 			this.Color,
+			this.Transform.Slot,
 		);
 		if ( !this.Visible ) {
 			this.Engine.Render.SetVisible( this.Entity.Id, false );

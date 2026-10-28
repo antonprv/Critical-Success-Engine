@@ -53,10 +53,12 @@ export class RenderService {
 		mesh: MeshDescriptor,
 		transform: FlatTransform,
 		color?: Vec3Tuple,
+		slot?: number,
 	): void {
 		this.Post( {
 			operation: RendOpType.SpawnEntity,
 			entityId,
+			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
 			mesh,
 			transform,
 			...( color ? { color } : {} ),

@@ -1401,7 +1401,7 @@ describe( "RenderWorker", () => {
 		port.Receive( { operation: RendOpType.RemoveEntity, entityId: 1 } );
 		port.Receive( { operation: RendOpType.SetEnvironment, clearColor: [ 0.1, 0.2, 0.3 ] } );
 		port.Receive( { operation: RendOpType.Sync, token: 9 } );
-		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], undefined );
 		expect( registry.SetVisible ).toHaveBeenCalledWith( 1, false );
 		expect( registry.SetColor ).toHaveBeenCalledWith( 1, [ 0, 1, 0 ] );
 		expect( registry.Remove ).toHaveBeenCalledWith( 1 );

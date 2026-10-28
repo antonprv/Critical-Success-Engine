@@ -231,6 +231,7 @@ function HandleGameLogicMessage(
 				message.mesh,
 				message.transform,
 				message.color,
+				message.slot,
 			);
 			break;
 		case RendOp.RemoveEntity:

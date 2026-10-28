@@ -240,7 +240,7 @@ describe( "GameLogicRuntime", () => {
 					count: sent.entityCount,
 					// the buffer has room for every renderable: only `count`
 					// used
-					ids: [...new Float64Array( sent.buffer )]
+					slots: [...new Float64Array( sent.buffer )]
 						.slice( 0, sent.entityCount * TRANSFORM_STRIDE )
 						.filter( ( _, i ) => i % TRANSFORM_STRIDE === 0 ),
 				};
@@ -257,7 +257,7 @@ describe( "GameLogicRuntime", () => {
 			// the renderer gave the first buffer back: it is used again
 			// (a buffer too small for every renderable is not)
 			expect( frame( 3, [ new ArrayBuffer( 8 ), first ] ) )
-				.toEqual( { count: 1, ids: [one.Id] } );
+				.toEqual( { count: 1, slots: [one.Transform.Slot] } );
 			expect( last ).toBe( first );
 			expect( frame( 4 ).count ).toBe( 0 );
 			// back again, and more than the pool keeps: the larger ones stay

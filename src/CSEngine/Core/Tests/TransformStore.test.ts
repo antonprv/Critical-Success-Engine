@@ -109,7 +109,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 
 describe( "EntityWorld - the renderables in a row", () => {
 	it(
-		"keeps their slots and ids dense: a removed one takes the last one's "
+		"keeps their slots dense: a removed one takes the last one's "
 			+ "place; grows",
 		() => {
 			const t = MakeEngine();
@@ -133,8 +133,7 @@ describe( "EntityWorld - the renderables in a row", () => {
 
 			expect( t.world.RenderCount ).toBe( 69 );
 			expect( t.world.RenderList[0] ).toBe( last );
-			expect( [ t.world.RenderIds[0], t.world.RenderSlots[0] ] )
-				.toEqual( [ last.Id, last.Transform.Slot ] );
+			expect( t.world.RenderSlots[0] ).toBe( last.Transform.Slot );
 			// the last one itself goes: nothing to move
 			t.world.RemoveRenderable( t.world.RenderList[68]!.Id );
 			t.world.RemoveRenderable( 123456 ); // not one: nothing

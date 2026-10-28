@@ -763,7 +763,8 @@ export class GameLogicRuntime {
 			}
 			const base = count * TRANSFORM_STRIDE;
 
-			frame[base] = world.RenderIds[i]!;
+			// named by its slot: the renderer finds it by index
+			frame[base] = slot;
 			for ( let k = 0; k < PoseStride; k++ ) {
 				const value = source[s + k]!;
 

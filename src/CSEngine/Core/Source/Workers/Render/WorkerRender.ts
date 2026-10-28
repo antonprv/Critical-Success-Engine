@@ -44,11 +44,16 @@ export interface WorkerRegistry {
 		mesh: MeshDescriptor,
 		transform: FlatTransform,
 		color?: Tuple3,
+		/**
+		 * Its pose slot: what frames name it by (none: not posed by frames).
+		 */
+		slot?: number,
 	): void;
 	Remove( entityId: number ): void;
 	SetVisible( entityId: number, visible: boolean ): void;
 	SetColor( entityId: number, color: Tuple3 ): void;
 	Clear(): void;
 	/** A frame's poses (TRANSFORM_STRIDE doubles each), read in place. */
+	/** A frame's poses (TRANSFORM_STRIDE doubles each, by slot), in place. */
 	ApplyTransformBatch( frame: Float64Array, entityCount: number ): void;
 }

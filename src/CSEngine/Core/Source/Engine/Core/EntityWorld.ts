@@ -95,10 +95,8 @@ export class EntityWorld {
 		return this._renderCount;
 	}
 
-	/** RenderList's slots in Poses and entity ids, in the same order. */
+	/** RenderList's slots in Poses, in the same order. */
 	public RenderSlots = new Int32Array( 64 );
-
-	public RenderIds = new Float64Array( 64 );
 
 	private _renderCount = 0;
 
@@ -113,16 +111,12 @@ export class EntityWorld {
 		this.Renderables.set( entity.Id, entity );
 		if ( this._renderCount === this.RenderSlots.length ) {
 			const slots = new Int32Array( this._renderCount * 2 );
-			const ids = new Float64Array( this._renderCount * 2 );
 
 			slots.set( this.RenderSlots );
-			ids.set( this.RenderIds );
 			this.RenderSlots = slots;
-			this.RenderIds = ids;
 		}
 		this._renderAt.set( entity.Id, this._renderCount );
 		this.RenderSlots[this._renderCount] = entity.Transform.Slot;
-		this.RenderIds[this._renderCount] = entity.Id;
 		this.RenderList[this._renderCount++] = entity;
 	}
 
@@ -141,7 +135,6 @@ export class EntityWorld {
 		if ( last.Id !== id ) {
 			this.RenderList[at] = last;
 			this.RenderSlots[at] = this.RenderSlots[this._renderCount]!;
-			this.RenderIds[at] = last.Id;
 			this._renderAt.set( last.Id, at );
 		}
 	}

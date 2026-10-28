@@ -383,6 +383,27 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private readonly _entries = new Map<number, Entry>();
 
+	/**
+	 * The entries again by the entity's slot (the logic's pose slot: dense,
+	 * its own while it lives) and its id: a frame names its poses by slot,
+	 * read by index - no lookup a pose.
+	 */
+	private readonly _bySlot: ( Entry | undefined )[] = [];
+
+	private readonly _idBySlot: number[] = [];
+
+	private readonly _slotOf = new Map<number, number>();
+
+	/** An entity's entry, by id and by its slot. */
+	private SetEntry( id: number, entry: Entry ): void {
+		this._entries.set( id, entry );
+		const slot = this._slotOf.get( id );
+
+		if ( slot !== undefined ) {
+			this._bySlot[slot] = entry;
+		}
+	}
+
 	private readonly _pools = new Map<string, CsInstances>();
 
 	private readonly _models = new Map<string, Promise<CsModel>>();
@@ -405,8 +426,13 @@ export class CsrRegistry implements WorkerRegistry {
 		mesh: MeshDescriptor,
 		transform: FlatTransform,
 		color?: Tuple3,
+		slot = -1,
 	): void {
 		this.Remove( id );
+		if ( slot >= 0 ) {
+			this._slotOf.set( id, slot );
+			this._idBySlot[slot] = id;
+		}
 		switch ( mesh.shape ) {
 			case RendMesh.Triangles:
 				this._scene.Spawn(
@@ -417,7 +443,7 @@ export class CsrRegistry implements WorkerRegistry {
 					"Lambert",
 					{ DoubleSided: color !== undefined },
 				);
-				this._entries.set( id, { Own: true } );
+				this.SetEntry( id, { Own: true } );
 				return;
 			case RendMesh.Gltf:
 				this.SpawnModel(
@@ -445,7 +471,7 @@ export class CsrRegistry implements WorkerRegistry {
 					}
 					: { ...shared, Kind: "Point", Position: at } );
 				this._scene.Lights.SetPose( id, transform );
-				this._entries.set( id, { Light: true } );
+				this.SetEntry( id, { Light: true } );
 				return;
 			}
 			default: {
@@ -456,12 +482,12 @@ export class CsrRegistry implements WorkerRegistry {
 						transform,
 						color ?? DefaultColor,
 					);
-					this._entries.set( id, { Own: true } );
+					this.SetEntry( id, { Own: true } );
 					return;
 				}
 				const pool = this.Pool( mesh );
 
-				this._entries.set( id, {
+				this.SetEntry( id, {
 					Pool: pool,
 					Slot: pool.Add( id, transform, color ?? DefaultColor ),
 				} );
@@ -476,6 +502,12 @@ export class CsrRegistry implements WorkerRegistry {
 			return;
 		}
 		this._entries.delete( id );
+		const slot = this._slotOf.get( id );
+
+		if ( slot !== undefined ) {
+			this._slotOf.delete( id );
+			this._bySlot[slot] = undefined;
+		}
 		if ( "Pool" in entry ) {
 			const moved = entry.Pool.Remove( entry.Slot );
 
@@ -538,21 +570,26 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 		this._pools.clear();
 		this._entries.clear();
+		this._bySlot.length = 0;
+		this._idBySlot.length = 0;
+		this._slotOf.clear();
 	}
 
 	/**
-	 * `buffer` is TRANSFORM_STRIDE-wide float64 groups: [id, position,
+	 * `view` is TRANSFORM_STRIDE-wide float64 groups: [slot, position,
 	 * rotation]; read in place, nothing allocated for a pooled entity.
 	 */
 	public ApplyTransformBatch( view: Float64Array, count: number ): void {
 		for ( let entity = 0; entity < count; entity++ ) {
 			const base = entity * TRANSFORM_STRIDE;
-			const id = view[base]!;
-			const entry = this._entries.get( id );
+			const slot = view[base]!;
+			const entry = this._bySlot[slot];
 
 			if ( !entry ) {
 				continue;
 			}
+			const id = this._idBySlot[slot]!;
+
 			if ( "Pool" in entry ) {
 				entry.Pool.SetPose(
 					entry.Slot,
@@ -582,7 +619,7 @@ export class CsrRegistry implements WorkerRegistry {
 			model = this._loaders.then( ( loaders ) => loaders.Load( url ) );
 			this._models.set( url, model );
 		}
-		this._entries.set( id, { Loading: token } );
+		this.SetEntry( id, { Loading: token } );
 		model.then( ( loaded ) => {
 			// (removed, or spawned again, while it loaded)
 			if ( ( this._entries.get( id ) as { Loading?: object; }
@@ -590,7 +627,7 @@ export class CsrRegistry implements WorkerRegistry {
 				return;
 			}
 			this._scene.SpawnModel( id, loaded, transform );
-			this._entries.set( id, { Own: true } );
+			this.SetEntry( id, { Own: true } );
 			this.OnGltfLoaded?.( id );
 		}, ( error: Error ) => {
 			Logger.LogError(
