@@ -1372,15 +1372,18 @@ describe( "RenderWorker", () => {
 
 		scene.loop!();
 		scene.loop!();
-		const buffer = new ArrayBuffer( 8 );
+		// a pose, then the camera: [has camera, pose, fov]
+		const buffer = Float64Array.of( 5, 1, 2, 3, 0, 0, 0, 1, 1, 4, 5, 6, 0, 0, 0, 1, 0.8 ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1, camera: { transform: [ 0, 0, 0, 0, 0, 0, 1 ], fov: 1 } } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1 } );
 		scene.loop!();
-		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( buffer, 1 );
-		expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( new Float64Array( buffer ), 1 );
+		expect( scene.PoseCamera ).toHaveBeenCalledWith( { transform: [ 4, 5, 6, 0, 0, 0, 1 ], fov: 0.8 } );
 		expect( ( port.sent as { type: RenderMsg; }[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest ) ).toHaveLength( 3 );
 		// no camera in this scene
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer, entityCount: 1, camera: null } );
+		const without = Float64Array.of( 5, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ).buffer;
+
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: without, entityCount: 1 } );
 		scene.loop!();
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
@@ -1409,20 +1412,24 @@ describe( "RenderWorker", () => {
 	it( "a frame's poses go in as it comes (a newer one has only what changed again), its buffer goes back with the next request; clearing the scene drops what was not shown; a glTF arrival is reported", async () => {
 		const { scene, registry } = await Start();
 		const port = await Init();
-		const first = new ArrayBuffer( 8 );
-		const second = new ArrayBuffer( 8 );
+		const first = Float64Array.of( 1, 0, 0, 0, 0, 0, 0, 1 ).buffer;
+		const second = Float64Array.of( 2, 0, 0, 0, 0, 0, 0, 1 ).buffer;
+		// nothing moved, the camera only
+		const still = new Float64Array( 9 ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: first, entityCount: 1, camera: null } );
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: second, entityCount: 1, camera: null } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: first, entityCount: 1 } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: second, entityCount: 1 } );
 		// both applied, neither lost to the other
-		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( first, 1 );
-		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( second, 1 );
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( new Float64Array( first ), 1 );
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( new Float64Array( second ), 1 );
+		port.Receive( { operation: RendOpType.Frame, frameId: 3, buffer: still, entityCount: 0 } );
+		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		port.sent.length = 0;
 		scene.loop!();
 		expect( scene.loopResults.at( -1 ) ).toBe( true );
-		expect( port.sent ).toEqual( [ expect.objectContaining( { type: RenderMsg.FrameRequest, buffers: [ first, second ] } ) ] );
+		expect( port.sent ).toEqual( [ expect.objectContaining( { type: RenderMsg.FrameRequest, buffers: [ first, second, still ] } ) ] );
 		// an empty frame: nothing applied, nothing to give back
-		port.Receive( { operation: RendOpType.Frame, frameId: 3, buffer: new ArrayBuffer( 0 ), entityCount: 0, camera: null } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 4, buffer: new ArrayBuffer( 0 ), entityCount: 0 } );
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		port.Receive( { operation: RendOpType.ClearScene } );
 		scene.loop!();
@@ -1485,7 +1492,7 @@ describe( "RenderWorker", () => {
 		expect( [ scene.Wake.mock.calls.length, handled.length ] ).toEqual( [ 1, 2 ] );
 		// a frame's dynamic edits go to the SDF world at once
 		const packed = new Float32Array( 16 );
-		const frame = { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, camera: null };
+		const frame = { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0 };
 
 		gameLogicPort.Receive( { ...frame, sdfDynamic: null } );
 		expect( dynamic ).toEqual( [] );
@@ -1509,7 +1516,7 @@ describe( "RenderWorker", () => {
 		const { registry } = await Start();
 		const gameLogicPort = await Init( { sdfOcclusion: false } );
 
-		gameLogicPort.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, camera: null, sdfDynamic: new Float32Array( 16 ) } );
+		gameLogicPort.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, sdfDynamic: new Float32Array( 16 ) } );
 		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
 	} );
 } );

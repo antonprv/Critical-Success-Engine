@@ -248,9 +248,10 @@ describe( "GameLogicRuntime - the corners", () => {
 				( m ) => ( m as {
 					operation: RendOpType;
 				} ).operation === RendOpType.Frame,
-			) as { frameId: number; entityCount: number; camera: unknown; };
-			expect( frame )
-				.toMatchObject( { frameId: 41, entityCount: 0, camera: null } );
+			) as { frameId: number; entityCount: number; buffer: ArrayBuffer; };
+			// empty: no poses, no camera
+			expect( frame ).toMatchObject( { frameId: 41, entityCount: 0 } );
+			expect( frame.buffer.byteLength ).toBe( 0 );
 			await harness.Pump();
 		},
 	);
@@ -278,7 +279,7 @@ describe( "GameLogicRuntime - the corners", () => {
 						operation: RendOpType.Frame,
 						frameId: 7,
 						entityCount: 0,
-						camera: null,
+						buffer: new ArrayBuffer( 0 ),
 					},
 				);
 			expect( String( log.error.mock.calls[0]![0] ) )

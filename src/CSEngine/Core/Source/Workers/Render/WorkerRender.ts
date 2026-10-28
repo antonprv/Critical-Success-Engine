@@ -24,7 +24,10 @@ export interface WorkerScene {
 	Uncap(): void;
 	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
 	SetFrameLimit( vsync: boolean, maxFps: number ): void;
-	/** The console's r.GpuTime: the GPU's time of each frame in the trace ("gpu" spans). */
+	/**
+	 * The console's r.GpuTime: the GPU's time of each frame in the trace ("gpu"
+	 * spans).
+	 */
 	MeasureGpu( on: boolean ): void;
 	/** What the GPU holds: counts and bytes (the profiler's gauges). */
 	readonly Resources: Record<string, number>;
@@ -46,5 +49,6 @@ export interface WorkerRegistry {
 	SetVisible( entityId: number, visible: boolean ): void;
 	SetColor( entityId: number, color: Tuple3 ): void;
 	Clear(): void;
-	ApplyTransformBatch( buffer: ArrayBuffer, entityCount: number ): void;
+	/** A frame's poses (TRANSFORM_STRIDE doubles each), read in place. */
+	ApplyTransformBatch( frame: Float64Array, entityCount: number ): void;
 }

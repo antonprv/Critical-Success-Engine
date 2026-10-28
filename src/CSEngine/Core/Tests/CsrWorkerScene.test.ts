@@ -270,7 +270,7 @@ describe( "the game's entities in CSRender", () => {
 		registry.Spawn( 3, { shape: RendMesh.Light, kind: "Spot", intensity: 5, range: 4 }, Pose );
 		expect( scene.Lights.Count ).toBe( 3 );
 		expect( scene.Lights.Points[0]!.position.toArray() ).toEqual( [ 1, 2, 3 ] );
-		const buffer = new Float64Array( [ 1, 4, 5, 6, 0, 0, 0, 1 ] ).buffer;
+		const buffer = new Float64Array( [ 1, 4, 5, 6, 0, 0, 0, 1 ] );
 
 		registry.ApplyTransformBatch( buffer, 1 );
 		expect( scene.Lights.Points[0]!.position.toArray() ).toEqual( [ 4, 5, 6 ] );
@@ -314,7 +314,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( pools ).toHaveLength( 4 );
 		expect( registry.Describe( 2 ) ).toEqual( { Position: [ 2, 0, 0 ], Rotation: [ 0, 0, 0, 1 ], Color: [ 0.75, 0.78, 0.82 ], Visible: true, Batched: true } );
 		// a frame's poses: id, then position and rotation, eight numbers each (99: gone)
-		registry.ApplyTransformBatch( new Float64Array( [ 1, 5, 6, 7, 0, 0, 0, 1, 99, 0, 0, 0, 0, 0, 0, 1 ] ).buffer, 2 );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 5, 6, 7, 0, 0, 0, 1, 99, 0, 0, 0, 0, 0, 0, 1 ] ), 2 );
 		registry.SetVisible( 2, false );
 		registry.SetColor( 1, [ 0, 0, 1 ] );
 		expect( registry.Describe( 1 ) ).toMatchObject( { Position: [ 5, 6, 7 ], Color: [ 0, 0, 1 ] } );
@@ -342,7 +342,7 @@ describe( "the game's entities in CSRender", () => {
 		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ] );
 		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, Pose );
 		expect( [ scene.Count, scene.Scene.children.some( ( c ) => c instanceof InstancedMesh ) ] ).toEqual( [ 2, false ] );
-		registry.ApplyTransformBatch( new Float64Array( [ 1, 4, 0, 0, 0, 0, 0, 1 ] ).buffer, 1 );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 4, 0, 0, 0, 0, 0, 1 ] ), 1 );
 		expect( scene.Scene.children.find( ( c ) => c.position.x === 4 ) ).toBeDefined();
 		registry.Remove( 1 );
 		expect( scene.Has( 1 ) ).toBe( false );
@@ -357,7 +357,7 @@ describe( "the game's entities in CSRender", () => {
 		const [ coloured, plain ] = scene.Scene.children.filter( ( c ) => c instanceof Mesh && !( c instanceof InstancedMesh ) ) as Mesh[];
 
 		expect( [ ( coloured!.material as MeshLambertNodeMaterial ).side, ( plain!.material as MeshLambertNodeMaterial ).side ] ).toEqual( [ DoubleSide, FrontSide ] );
-		registry.ApplyTransformBatch( new Float64Array( [ 1, 3, 0, 0, 0, 0, 0, 1 ] ).buffer, 1 );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 3, 0, 0, 0, 0, 0, 1 ] ), 1 );
 		registry.SetVisible( 1, false );
 		registry.SetColor( 2, [ 0, 1, 0 ] );
 		expect( [ coloured!.position.x, coloured!.visible, ( plain!.material as MeshLambertNodeMaterial ).color.g ] ).toEqual( [ 3, false, 1 ] );
@@ -385,7 +385,7 @@ describe( "the game's entities in CSRender", () => {
 		loads[1]!.reject( new Error( "404" ) );
 		await vi.waitFor( () => expect( loaded ).toHaveBeenCalledWith( 1 ) );
 		expect( [ loaded.mock.calls.length, scene.Has( 1 ), scene.Has( 2 ), error.mock.calls[0]![0] ] ).toEqual( [ 1, true, false, "[CSRender] the model /m/a.glb did not load: 404".replace( "a.glb", "bad.glb" ) ] );
-		registry.ApplyTransformBatch( new Float64Array( [ 1, 9, 0, 0, 0, 0, 0, 1 ] ).buffer, 1 );
+		registry.ApplyTransformBatch( new Float64Array( [ 1, 9, 0, 0, 0, 0, 0, 1 ] ), 1 );
 		expect( scene.Scene.children.find( ( c ) => c.position.x === 9 ) ).toBeDefined();
 		// without a callback, still drawn
 		delete registry.OnGltfLoaded;

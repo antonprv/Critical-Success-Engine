@@ -194,17 +194,23 @@ export class CsLights {
 	 * A light where an entity is: a point light at its position, a spot
 	 * light there shining along its forward (local -Z).
 	 */
-	public SetPose( id: number, pose: readonly number[] ): void {
+	/**
+	 * The pose at `at` of `pose` ([x, y, z, qx, qy, qz, qw]: read in place).
+	 */
+	public SetPose( id: number, pose: ArrayLike<number>, at = 0 ): void {
 		const light = this._lights.get( id );
 
 		if ( !light ) {
 			return;
 		}
-		light.position.set( pose[0]!, pose[1]!, pose[2]! );
+		light.position.set( pose[at]!, pose[at + 1]!, pose[at + 2]! );
 		if ( light instanceof SpotLight ) {
 			_forward.set( 0, 0, -1 )
 				.applyQuaternion(
-					_rotation.set( pose[3]!, pose[4]!, pose[5]!, pose[6]! ),
+					_rotation.set(
+						pose[at + 3]!, pose[at + 4]!, pose[at + 5]!,
+						pose[at + 6]!,
+					),
 				);
 			light.target.position.copy( light.position ).add( _forward );
 			light.target.updateMatrixWorld();
@@ -234,16 +240,27 @@ export class CsLights {
 	 * counts them).
 	 */
 	public get LocalShown(): number {
-		let shown = 0;
-
-		for ( const light of this._lights.values() ) {
-			if ( ( light instanceof PointLight || light instanceof SpotLight )
-				&& !this._hidden.has( light ) ) {
-				shown++;
-			}
-		}
-		return shown;
+		return this.CollectLocal().length;
 	}
+
+	/**
+	 * The point and spot lights shown, into a kept array (asked every frame:
+	 * nothing is made - no iterator, no copy).
+	 */
+	private CollectLocal(): Array<PointLight | SpotLight> {
+		this._local.length = 0;
+		this._lights.forEach( this._collect );
+		return this._local;
+	}
+
+	private readonly _local: Array<PointLight | SpotLight> = [];
+
+	private readonly _collect = ( light: Light ): void => {
+		if ( ( light instanceof PointLight || light instanceof SpotLight )
+			&& !this._hidden.has( light ) ) {
+			this._local.push( light );
+		}
+	};
 
 	/**
 	 * Forward's light budget: of the point and spot lights shown, the `max`
@@ -253,32 +270,44 @@ export class CsLights {
 	 * or more, always `max`: the shaders keep their number of lights.
 	 */
 	public Select( eye: Vector3, max: number | null ): void {
-		const local = [ ...this._lights.values() ].filter(
-			( light ) => ( light instanceof PointLight
-				|| light instanceof SpotLight ) && !this._hidden.has( light ),
-		) as Array<PointLight | SpotLight>;
+		const local = this.CollectLocal();
 
 		if ( max === null || local.length <= max ) {
-			for ( const light of local ) {
-				light.visible = true;
+			for ( let i = 0; i < local.length; i++ ) {
+				local[i]!.visible = true;
 			}
 			return;
 		}
-		const Significance = ( light: PointLight | SpotLight ): number => {
+		const weights = this._weights;
+		const order = this._order;
+
+		weights.length = local.length;
+		order.length = local.length;
+		for ( let i = 0; i < local.length; i++ ) {
+			const light = local[i]!;
 			const d2 = light.position.distanceToSquared( eye );
 
-			return light.distance > 0 && d2 > light.distance * light.distance
+			weights[i] = light.distance > 0
+				&& d2 > light.distance * light.distance
 				? 0
 				: light.intensity / Math.max( d2, 1 );
-		};
-		const ranked = local
-			.map( ( light ) => ( { light, weight: Significance( light ) } ) )
-			.sort( ( a, b ) => b.weight - a.weight );
-
-		ranked.forEach( ( { light }, i ) => {
-			light.visible = i < max;
-		} );
+			order[i] = i;
+		}
+		// the most significant first (a kept comparator: nothing made)
+		order.sort( this._byWeight );
+		for ( let rank = 0; rank < order.length; rank++ ) {
+			local[order[rank]!]!.visible = rank < max;
+		}
 	}
+
+	/** Select's scratch: the weights of the lights, their order by it. */
+	private readonly _weights: number[] = [];
+
+	private readonly _order: number[] = [];
+
+	private readonly _byWeight = ( a: number, b: number ): number => (
+		this._weights[b]! - this._weights[a]!
+	);
 
 	public Remove( id: number ): void {
 		const light = this._lights.get( id );

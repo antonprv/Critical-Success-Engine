@@ -37,7 +37,10 @@ import type {
 import type {
 	RenderToGameLogicMessage,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import { TRANSFORM_STRIDE } from "../../Workers/Protocol/TransformProtocol";
+import {
+	CAMERA_STRIDE,
+	TRANSFORM_STRIDE,
+} from "../../Workers/Protocol/TransformProtocol";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { WithTimeout } from "../Core/SyncTracker";
@@ -91,7 +94,13 @@ const NoCameraPose = [ 0, 0, 0, 0, 0, 0, 1 ] as const;
 const RenderLagSteps = 1.5;
 
 /** Frame buffers kept for reuse: the renderer has two frames out at most. */
-const FramePoolSize = 4;
+const FramePoolSize = 8;
+
+/** The size of a frame buffer with the camera alone. */
+const CameraFrameBytes = CAMERA_STRIDE * 8;
+
+/** The least a frame buffer with poses has (smaller ones: the camera's). */
+const FrameBytes = 64 * TRANSFORM_STRIDE * 8;
 
 /**
  * Owns the entities and runs their hooks on two clocks: frame requests from the
@@ -319,7 +328,7 @@ export class GameLogicRuntime {
 				break;
 			case RenderMsg.FrameRequest:
 				for ( const buffer of message.buffers ?? [] ) {
-					this._framePool.Return( buffer );
+					this.ReturnFrameBuffer( buffer );
 				}
 				this.OnFrameRequest( message.frameId );
 				break;
@@ -718,10 +727,10 @@ export class GameLogicRuntime {
 		const renderables = this._world.Renderables;
 		const at = this._time.RenderStep;
 		const pose = this._pose;
-		// room for every renderable: a buffer the renderer gave back, else a
-		// new one (none is made once the pool has them)
-		const buffer = this._framePool.Take(
-			renderables.size * TRANSFORM_STRIDE * 8,
+		// room for every renderable and the camera: a buffer the renderer gave
+		// back, else a new one (none is made once the pool has them)
+		let buffer = this._framePool.Take(
+			( renderables.size * TRANSFORM_STRIDE + CAMERA_STRIDE ) * 8,
 		);
 		const frame = new Float64Array( buffer );
 		let count = 0;
@@ -749,14 +758,16 @@ export class GameLogicRuntime {
 
 		// the SDF worker meshes around the camera
 		this._sdf.Tick( camera?.transform ?? NoCameraPose );
-		// nothing moved: the buffer stays for the next frame
+		// nothing moved: the camera alone, in a small buffer (the large one
+		// stays for a frame that moves things)
 		if ( count === 0 ) {
 			this._framePool.Return( buffer );
+			buffer = this._cameraPool.Take( CAMERA_STRIDE * 8 );
 		}
 		this._render.PostFrame(
 			frameId,
 			count,
-			count === 0 ? EmptyFrame : buffer,
+			buffer,
 			camera,
 			this._sdf.TakeDynamic(),
 		);
@@ -765,11 +776,25 @@ export class GameLogicRuntime {
 	/** PostFrame's scratch: one pose. */
 	private readonly _pose = new Float64Array( 7 );
 
-	/** Frame buffers the renderer gave back (a few, the larger ones). */
-	private readonly _framePool = new BufferPool(
+	/**
+	 * A frame buffer back: the camera-only ones to their own pool (a large
+	 * one never goes out for a camera alone, and a frame that moves things
+	 * never waits for a large one to come back).
+	 */
+	private ReturnFrameBuffer( buffer: ArrayBuffer ): void {
+		( buffer.byteLength < FrameBytes
+			? this._cameraPool
+			: this._framePool ).Return( buffer );
+	}
+
+	/** Buffers of the frames where nothing moved: the camera alone. */
+	private readonly _cameraPool = new BufferPool(
 		FramePoolSize,
-		64 * TRANSFORM_STRIDE * 8,
+		CameraFrameBytes,
 	);
+
+	/** Frame buffers the renderer gave back (a few, the larger ones). */
+	private readonly _framePool = new BufferPool( FramePoolSize, FrameBytes );
 
 	//#endregion
 }

@@ -390,26 +390,33 @@ describe( "RenderService", () => {
 			render.AcknowledgeSync( 1 );
 			await sync;
 
-			const buffer = new ArrayBuffer( 16 );
-			render.PostFrame( 7, 2, buffer, null );
+			// two poses, then the camera (written into the buffer)
+			const buffer = new ArrayBuffer( ( 2 * 8 + 9 ) * 8 );
+			render.PostFrame(
+				7, 2, buffer, { transform: [1, 2, 3, 0, 0, 0, 1], fov: 0.9 },
+			);
 			expect( port.sent[1] )
 				.toEqual(
 					{
 						operation: RendOpType.Frame,
 						frameId: 7,
-						camera: null,
 						entityCount: 2,
 						buffer,
 						sdfDynamic: null,
 					},
 				);
+			expect( [...new Float64Array( buffer, 16 * 8 )] )
+				.toEqual( [1, 1, 2, 3, 0, 0, 0, 1, 0.9] );
 			expect( port.transfers[1] ).toEqual( [buffer] );
+			// no camera: said so
+			render.PostFrame( 9, 2, buffer, null );
+			expect( new Float64Array( buffer )[16] ).toBe( 0 );
 
 			// the SDF world's dynamic edits, when they changed, go along
 			const dynamic = new Float32Array( 16 );
 			render.PostFrame( 8, 0, new ArrayBuffer( 0 ), null, dynamic );
-			expect( port.sent[2] ).toMatchObject( { sdfDynamic: dynamic } );
-			expect( port.transfers[2] ).toEqual( [dynamic.buffer] );
+			expect( port.sent[3] ).toMatchObject( { sdfDynamic: dynamic } );
+			expect( port.transfers[3] ).toEqual( [dynamic.buffer] );
 			expect( render.MainCamera ).toBeNull();
 		},
 	);

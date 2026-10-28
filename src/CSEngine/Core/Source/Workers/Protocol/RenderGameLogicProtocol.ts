@@ -46,7 +46,10 @@ export type GameLogicToRenderMessage =
 	| ( {
 		operation: RendOpType.Frame;
 		frameId: number;
-		camera: CameraPose | null;
+		/**
+		 * The poses, then the camera (CAMERA_STRIDE doubles); empty while a
+		 * scene loads (no camera).
+		 */
 		/**
 		 * The SDF world's dynamic edits, packed (SdfDynamicEdits.Packed),
 		 * when they changed since the last frame; else null.

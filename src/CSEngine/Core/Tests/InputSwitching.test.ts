@@ -161,7 +161,9 @@ describe( "the controls screen's channel in the runtime", () => {
 			// the page takes each batch (acknowledges it): the answer goes out
 			for ( let i = 0; i < 3; i++ ) {
 				await Promise.resolve();
-				harness.ui.Receive( { type: UiMsg.Channel, batch: ChannelAck() } );
+				harness.ui.Receive(
+					{ type: UiMsg.Channel, batch: ChannelAck() },
+				);
 			}
 			const answer = harness.ui.sent
 				.filter(

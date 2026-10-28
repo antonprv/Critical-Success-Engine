@@ -179,12 +179,14 @@ describe( "GameLogicRuntime", () => {
 			operation: RendOpType;
 			frameId: number;
 			entityCount: number;
-			camera: unknown;
+			buffer: ArrayBuffer;
 		};
 		expect( frame.operation ).toBe( RendOpType.Frame );
 		expect( frame.frameId ).toBe( 7 );
 		expect( frame.entityCount ).toBe( 2 );
-		expect( frame.camera ).not.toBeNull();
+		// the camera after the poses: there is one
+		expect( new Float64Array( frame.buffer )[2 * TRANSFORM_STRIDE] )
+			.toBe( 1 );
 	} );
 
 	it(
@@ -245,9 +247,9 @@ describe( "GameLogicRuntime", () => {
 			};
 			expect( frame( 1 ).count ).toBe( 2 ); // the first: every entity
 			const first = last!;
-			// nothing moved: no buffer goes (the one taken stays for later)
+			// nothing moved: a buffer goes all the same (the camera is in it)
 			expect( frame( 2 ).count ).toBe( 0 );
-			expect( last!.byteLength ).toBe( 0 );
+			expect( new Float64Array( last! )[0] ).toBe( 1 );
 			const one = [
 				...harness.runtime.Context.World.Renderables.values(),
 			][0]!;
@@ -260,7 +262,7 @@ describe( "GameLogicRuntime", () => {
 			expect( frame( 4 ).count ).toBe( 0 );
 			// back again, and more than the pool keeps: the larger ones stay
 			const many = Array.from(
-				{ length: 6 },
+				{ length: 10 },
 				( _, i ) => new ArrayBuffer( 4096 * ( i + 1 ) ),
 			);
 

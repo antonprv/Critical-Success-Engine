@@ -17,6 +17,10 @@ import type {
 	RenderToGameLogicMessage,
 } from "./Protocol/RenderGameLogicProtocol";
 import type { MainToRenderMessage } from "./Protocol/RenderProtocol";
+import {
+	CAMERA_STRIDE,
+	TRANSFORM_STRIDE,
+} from "./Protocol/TransformProtocol";
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
 Logger.SetupAutoFlush();
@@ -48,6 +52,29 @@ let outstanding = 0;
  */
 let freshFrame = false;
 let pendingCamera: CameraPose | null = null;
+
+/** The newest frame's camera, copied out of its buffer (one object, kept). */
+const frameCamera: CameraPose = { transform: [ 0, 0, 0, 0, 0, 0, 1 ], fov: 1 };
+
+/**
+ * A frame's camera, after its poses (CAMERA_STRIDE doubles): into frameCamera,
+ * or null when the frame has none.
+ */
+function ReadCamera(
+	frame: Float64Array,
+	entityCount: number,
+): CameraPose | null {
+	const at = entityCount * TRANSFORM_STRIDE;
+
+	if ( frame.length < at + CAMERA_STRIDE || frame[at] !== 1 ) {
+		return null;
+	}
+	for ( let k = 0; k < 7; k++ ) {
+		frameCamera.transform[k] = frame[at + 1 + k]!;
+	}
+	frameCamera.fov = frame[at + 8]!;
+	return frameCamera;
+}
 
 /** Frames' pose buffers applied, going back to the game logic for reuse. */
 let returning: ArrayBuffer[] = [];
@@ -233,13 +260,16 @@ function HandleGameLogicMessage(
 			// its poses at once (a newer frame has only what changed again),
 			// the newest camera at the draw; the buffer goes back for reuse
 			if ( message.buffer.byteLength > 0 ) {
-				registry.ApplyTransformBatch(
-					message.buffer,
-					message.entityCount,
-				);
+				// one view of the frame: its poses, then its camera
+				const frame = new Float64Array( message.buffer );
+
+				if ( message.entityCount > 0 ) {
+					registry.ApplyTransformBatch( frame, message.entityCount );
+				}
+				pendingCamera = ReadCamera( frame, message.entityCount )
+					?? pendingCamera;
 				returning.push( message.buffer );
 			}
-			pendingCamera = message.camera ?? pendingCamera;
 			freshFrame = true;
 			break;
 		case RendOp.Sync:

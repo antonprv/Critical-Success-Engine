@@ -35,6 +35,13 @@ export const BODY_STRIDE = 14;
 export const CHARACTER_STRIDE = 9;
 
 /**
+ * Float64 slots of the camera in a frame's buffer, right after its
+ * `entityCount` poses: no object of its own to clone a frame.
+ */
+// [has camera (0/1), posX, posY, posZ, quatX, quatY, quatZ, quatW, fov]
+export const CAMERA_STRIDE = 9;
+
+/**
  * Sent in the transfer list: the receiver reads it right away and never keeps
  * it. `buffer.byteLength` may exceed `count * stride * 8`, so iterate up to
  * `count`.

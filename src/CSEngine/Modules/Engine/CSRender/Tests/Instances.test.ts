@@ -58,6 +58,15 @@ describe( "a pool of instances", () => {
 		pool.Flush();
 		expect( mesh.instanceMatrix.updateRanges ).toEqual( [ { start: 16, count: 32 } ] );
 		expect( [ mesh.instanceMatrix.version - matrices, mesh.instanceColor!.version - colors ] ).toEqual( [ 1, 0 ] );
+		// the backend clears the ranges after an upload: the one range stays, the same object, set anew by the next Flush
+		const range = mesh.instanceMatrix.updateRanges[0];
+
+		mesh.instanceMatrix.clearUpdateRanges();
+		expect( mesh.instanceMatrix.updateRanges ).toEqual( [ { start: 16, count: 32 } ] );
+		pool.SetPose( 0, 5, 0, 0, 0, 0, 0, 1 );
+		pool.Flush();
+		expect( mesh.instanceMatrix.updateRanges[0] ).toBe( range );
+		expect( range ).toEqual( { start: 0, count: 16 } );
 		// a colour alone: the colours, not the matrices
 		const moved = mesh.instanceMatrix.version;
 

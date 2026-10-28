@@ -368,6 +368,9 @@ type Entry =
 
 const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
 
+/** What changed in a pool, to the GPU. */
+const FlushPool = ( pool: CsInstances ): void => pool.Flush();
+
 /**
  * The engine's entities in a CsScene:
  * primitives of one shape and size share one pool of instances (one draw
@@ -393,11 +396,8 @@ export class CsrRegistry implements WorkerRegistry {
 		private readonly _pooled = true,
 	) {
 		// what changed in the pools goes to the GPU once, before a frame
-		_scene.BeforeRender.push( () => {
-			for ( const pool of this._pools.values() ) {
-				pool.Flush();
-			}
-		} );
+		// (forEach with a kept callback: no iterator a frame)
+		_scene.BeforeRender.push( () => this._pools.forEach( FlushPool ) );
 	}
 
 	public Spawn(
@@ -544,9 +544,7 @@ export class CsrRegistry implements WorkerRegistry {
 	 * `buffer` is TRANSFORM_STRIDE-wide float64 groups: [id, position,
 	 * rotation]; read in place, nothing allocated for a pooled entity.
 	 */
-	public ApplyTransformBatch( buffer: ArrayBuffer, count: number ): void {
-		const view = new Float64Array( buffer );
-
+	public ApplyTransformBatch( view: Float64Array, count: number ): void {
 		for ( let entity = 0; entity < count; entity++ ) {
 			const base = entity * TRANSFORM_STRIDE;
 			const id = view[base]!;
@@ -563,16 +561,9 @@ export class CsrRegistry implements WorkerRegistry {
 					view[base + 7]!,
 				);
 			} else if ( "Light" in entry ) {
-				this._scene.Lights.SetPose(
-					id,
-					view.subarray( base + 1, base + 8 ) as unknown as number[],
-				);
+				this._scene.Lights.SetPose( id, view, base + 1 );
 			} else {
-				this._scene.SetPose( id, [
-					view[base + 1]!, view[base + 2]!, view[base + 3]!,
-					view[base + 4]!, view[base + 5]!, view[base + 6]!,
-					view[base + 7]!,
-				] );
+				this._scene.SetPose( id, view, base + 1 );
 			}
 		}
 	}

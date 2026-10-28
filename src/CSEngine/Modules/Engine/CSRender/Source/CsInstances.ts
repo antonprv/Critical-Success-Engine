@@ -22,6 +22,10 @@ export interface CsInstanceInfo {
 
 const PoseStride = 7;
 
+/** The ranges an instance mesh's matrices keep (Make): never cleared. */
+function KeepRanges(): void {
+}
+
 /**
  * Many entities of one shape drawn as one mesh (an InstancedMesh): each with
  * its own pose and colour (sRGB, as the engine gives colours), shown or not.
@@ -180,13 +184,11 @@ export class CsInstances {
 		this._mesh.count = this._ids.length;
 		const matrices = this._mesh.instanceMatrix;
 
-		// the slots that changed alone (all of them after a Grow: lo 0)
+		// the slots that changed alone (all of them after a Grow: lo 0), in
+		// the one range the attribute keeps (Make)
 		if ( this._lo <= this._hi ) {
-			matrices.clearUpdateRanges();
-			matrices.addUpdateRange(
-				this._lo * 16,
-				( this._hi - this._lo + 1 ) * 16,
-			);
+			this._range.start = this._lo * 16;
+			this._range.count = ( this._hi - this._lo + 1 ) * 16;
 			matrices.needsUpdate = true;
 		}
 		if ( this._colorsDirty ) {
@@ -239,9 +241,19 @@ export class CsInstances {
 		mesh.castShadow = mesh.receiveShadow = true;
 		mesh.count = 0;
 		mesh.setColorAt( 0, this._color.setRGB( 1, 1, 1 ) );
+		// one update range, changed in place: three.js clears the ranges
+		// after each upload and adds an object per range - garbage a frame;
+		// an upload happens only with needsUpdate, and Flush sets the range
+		// whenever it sets that
+		mesh.instanceMatrix.updateRanges = this._ranges;
+		mesh.instanceMatrix.clearUpdateRanges = KeepRanges;
 		this._scene.add( mesh );
 		return mesh;
 	}
+
+	private readonly _range = { start: 0, count: 0 };
+
+	private readonly _ranges = [ this._range ];
 
 	/** Twice the room: a new mesh with the instances so far. */
 	private Grow(): void {

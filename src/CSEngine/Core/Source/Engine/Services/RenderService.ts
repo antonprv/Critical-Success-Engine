@@ -9,7 +9,10 @@ import type {
 	GameLogicToRenderMessage,
 	MeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
+import {
+	TRANSFORM_STRIDE,
+	type FlatTransform,
+} from "../../Workers/Protocol/TransformProtocol";
 import { SyncTracker } from "../Core/SyncTracker";
 import type { Vec3Tuple } from "../Math/Vec3";
 
@@ -93,7 +96,9 @@ export class RenderService {
 	/**
 	 * Answers a frame request: every renderable's pose plus the camera, with
 	 * the buffer transferred (zero copy); an empty one is not (it may be
-	 * shared, see EmptyFrame).
+	 * shared, see EmptyFrame). The camera goes into the buffer after the
+	 * poses (CAMERA_STRIDE doubles; the buffer has room for them): an empty
+	 * buffer has none.
 	 */
 	public PostFrame(
 		frameId: number,
@@ -104,6 +109,14 @@ export class RenderService {
 	): void {
 		const transfer: Transferable[] = buffer.byteLength > 0 ? [buffer] : [];
 
+		if ( buffer.byteLength > 0 ) {
+			WriteCamera(
+				new Float64Array( buffer ),
+				entityCount * TRANSFORM_STRIDE,
+				camera,
+			);
+		}
+
 		if ( sdfDynamic ) {
 			transfer.push( sdfDynamic.buffer );
 		}
@@ -111,7 +124,6 @@ export class RenderService {
 			{
 				operation: RendOpType.Frame,
 				frameId,
-				camera,
 				entityCount,
 				buffer,
 				sdfDynamic,
@@ -121,5 +133,20 @@ export class RenderService {
 	}
 }
 
-/** The poses of a frame where nothing moved: one buffer, never transferred. */
+/** A frame with nothing in it (loading): one buffer, never transferred. */
 export const EmptyFrame = new ArrayBuffer( 0 );
+
+/** The camera into a frame's buffer at `at` (CAMERA_STRIDE doubles). */
+function WriteCamera(
+	frame: Float64Array,
+	at: number,
+	camera: CameraPose | null,
+): void {
+	frame[at] = camera ? 1 : 0;
+	if ( camera ) {
+		for ( let k = 0; k < 7; k++ ) {
+			frame[at + 1 + k] = camera.transform[k]!;
+		}
+		frame[at + 8] = camera.fov;
+	}
+}

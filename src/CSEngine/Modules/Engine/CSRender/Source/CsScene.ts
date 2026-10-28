@@ -675,11 +675,20 @@ export class CsScene {
 		return this._entities.has( id );
 	}
 
-	public SetPose( id: number, pose: CsPose ): void {
+	/**
+	 * The pose at `at` of `pose` ([x, y, z, qx, qy, qz, qw]: read in place).
+	 */
+	public SetPose(
+		id: number,
+		pose: CsPose | ArrayLike<number>,
+		at = 0,
+	): void {
 		const mesh = this._entities.get( id );
 
-		mesh?.position.set( pose[0], pose[1], pose[2] );
-		mesh?.quaternion.set( pose[3], pose[4], pose[5], pose[6] );
+		mesh?.position.set( pose[at]!, pose[at + 1]!, pose[at + 2]! );
+		mesh?.quaternion.set(
+			pose[at + 3]!, pose[at + 4]!, pose[at + 5]!, pose[at + 6]!,
+		);
 	}
 
 	public SetVisible( id: number, visible: boolean ): void {
