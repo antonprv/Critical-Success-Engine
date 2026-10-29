@@ -8,6 +8,7 @@
 //   pnpm perf                          every scenario
 //   pnpm perf -- --only coin-hunt      some of them (comma-separated ids)
 //   pnpm perf -- --runs 5 --seconds 15 --warmup 5
+//   pnpm perf -- --reuse               measure the existing builds (for alternating saved A/B builds)
 //   pnpm perf -- --update-baseline     also keep these results as the baseline
 //   pnpm perf -- --params aa=off       an experiment: more of the page's switches
 //   pnpm perf -- --no-screenshots      without the picture of each scenario (perf/screens/<id>.png; a scenario with a
@@ -49,6 +50,8 @@ const Seconds = Number( Option( "seconds", "10" ) );
 const Warmup = Number( Option( "warmup", "3" ) );
 const Only = Option( "only", "" ).split( "," ).filter( Boolean );
 const UpdateBaseline = process.argv.includes( "--update-baseline" );
+/** Measure saved builds without rebuilding; absent ones are still built. */
+const Reuse = process.argv.includes( "--reuse" );
 const Headless = process.argv.includes( "--headless" );
 /** A picture of each scenario after its measurement, to see what was measured (on unless --no-screenshots). */
 const Screenshots = !process.argv.includes( "--no-screenshots" );
@@ -123,7 +126,9 @@ async function Serve( project, port ) {
 		delete process.env["CSE_PROJECT"];
 	}
 	delete process.env["PHYSICS_WASM_DIR"]; // the real physics, where `pnpm build` takes it from
-	await build( { root: Core, configFile: join( Core, "vite.config.ts" ), build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
+	if ( !Reuse || !existsSync( join( out, "index.html" ) ) ) {
+		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
+	}
 	const server = await preview( {
 		root: Core, configFile: join( Core, "vite.config.ts" ), build: { outDir: out },
 		preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn",
@@ -308,7 +313,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 	const lines = [
 		"# Performance report",
 		"",
-		`Measured ${ new Date().toISOString() } by \`pnpm perf\` (src/CSEngine/Core/Perf/Run.mjs). Gates in every scenario: **${ Targets.Fps } fps**, 1 % low ≥ ${ Targets.Low1 }, 0.1 % low ≥ ${ Targets.Low01 }, no frame over ${ Targets.MaxFrameMs } ms - in the windows and from the moment the game started (block O).`,
+		`Measured ${ new Date().toISOString() } by \`pnpm perf\` (src/CSEngine/Core/Perf/Run.mjs). Gates in every scenario: **${ Targets.Fps } fps**, 1 % low ≥ ${ Targets.Low1 } and at most ${ Targets.Low1Gap } fps below average, 0.1 % low ≥ ${ Targets.Low01 }, no frame over ${ Targets.MaxFrameMs } ms - in the windows and from the moment the game started (block O).`,
 		"",
 		"## The machine",
 		"",
@@ -376,7 +381,7 @@ let gpu = null;
 let port = 4300;
 
 for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
-	console.log( `[perf] building ${ project ?? "the Games Sample" }…` );
+	console.log( `[perf] ${ Reuse ? "preparing saved build of" : "building" } ${ project ?? "the Games Sample" }…` );
 	const site = await Serve( project, port++ );
 	for ( const scenario of chosen.filter( ( s ) => s.Project === project ) ) {
 		console.log( `[perf] ${ scenario.Id }…` );
@@ -419,7 +424,7 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds }, targetFps: TargetFps, targets: Targets,
+	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds, reuseBuilds: Reuse }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );

@@ -172,6 +172,30 @@ describe( "perf metrics (the harness's arithmetic)", () => {
 			.toEqual( [] );
 	} );
 
+	it( "a high average still fails when its 1% low is too far behind", () => {
+		const targets = {
+			Fps: 600, Low1: 300, Low1Gap: 10, Low01: 144,
+			MaxFrameMs: 16.7, PhysicsRealtime: 0.98,
+		};
+		const result = {
+			fps: 1000, low1: 990, low01: 900, maxFrame: 2,
+		};
+
+		expect( Gates( result, targets ) ).toEqual( [] );
+		expect( Gates( { ...result, fps: 1024.4, low1: 1014.4 }, targets ) )
+			.toEqual( [] );
+		expect( Gates( { ...result, low1: 995 }, targets ) ).toEqual( [] );
+		expect( Gates( { ...result, low1: 989.9 }, targets ) ).toEqual( [
+			"1% low 10.1 fps below average (> 10)",
+		] );
+		expect( Gates( { ...result, low1: 400 }, targets ) ).toEqual( [
+			"1% low 600.0 fps below average (> 10)",
+		] );
+		expect( Gates( { ...result, low1: 1000 }, {
+			...targets, Low1Gap: 0,
+		} ) ).toEqual( [] );
+	} );
+
 	it( "sums a build's files in all and by kind, in KB, maps apart", () => {
 		expect( [
 			FileKind( "assets/Index-1a.js" ),

@@ -174,6 +174,12 @@ export function Gates( result, targets ) {
 	if ( result.low1 < targets.Low1 ) {
 		missed.push( `1% low < ${ targets.Low1 }` );
 	}
+	// Rates are reported to tenths: a binary rounding error at exactly ten
+	// (1024.4 - 1014.4) must not turn a passing result red.
+	const low1Gap = Number( ( result.fps - result.low1 ).toFixed( 1 ) );
+	if ( targets.Low1Gap !== undefined && low1Gap > targets.Low1Gap ) {
+		missed.push( `1% low ${ low1Gap.toFixed( 1 ) } fps below average (> ${ targets.Low1Gap })` );
+	}
 	if ( result.low01 < targets.Low01 ) {
 		missed.push( `0.1% low < ${ targets.Low01 }` );
 	}
