@@ -4,13 +4,14 @@
 import { BufferPool } from "../Common/BufferPool";
 import {
 	PhysicsSnapshotBufferLimit,
+	PhysicsRenderPoseStride,
 	type PhysicsToRenderMessage,
 	type RenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
 import { BODY_STRIDE } from "../Protocol/TransformProtocol";
 
 /**
- * A separate, bounded copy of the game logic's snapshot for rendering.
+ * A bounded copy of render poses (or a legacy raw snapshot for diagnostics).
  * No credit: skip this render snapshot, never stall the simulation. Native
  * ports keep and reuse their source buffer; browser ports get it back.
  */
@@ -64,11 +65,26 @@ export class PhysicsSnapshotSender {
 		bodyCount: number,
 		bodies: ArrayBuffer,
 	): boolean {
+		return this.SendBuffer( step, bodyCount, bodies, BODY_STRIDE );
+	}
+
+	public SendPoses(
+		step: number, bodyCount: number, poses: ArrayBuffer,
+	): boolean {
+		return this.SendBuffer(
+			step, bodyCount, poses, PhysicsRenderPoseStride, "render-poses",
+		);
+	}
+
+	private SendBuffer(
+		step: number, bodyCount: number, bodies: ArrayBuffer, stride: number,
+		format?: "render-poses",
+	): boolean {
 		for ( let i = 0; i < this._ids.length; i++ ) {
 			if ( this._ids[i] !== 0 ) {
 				continue;
 			}
-			const length = bodyCount * BODY_STRIDE;
+			const length = bodyCount * stride;
 			const buffer = this._pool.Take( length * 8 );
 			const id = this._nextId++;
 
@@ -79,6 +95,7 @@ export class PhysicsSnapshotSender {
 			this._port.postMessage( {
 				Type: "snapshot", Id: id, Epoch: this._epoch, Step: step,
 				BodyCount: bodyCount, Buffer: buffer, Copied: this._copied,
+				...( format ? { Format: format } : {} ),
 			} satisfies PhysicsToRenderMessage, [buffer] );
 			if ( this._copied ) {
 				this._pool.Return( buffer );

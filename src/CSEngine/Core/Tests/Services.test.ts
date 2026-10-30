@@ -513,6 +513,57 @@ describe( "PhysicsService", () => {
 	);
 
 	it(
+		"versions bound dynamic poses across teleport, respawn, removal and "
+			+ "reset",
+		async () => {
+			const { service, commands } = create();
+			const args = {
+				entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
+				transform, layer: 1, mask: -1, renderSlot: 0,
+			};
+
+			service.SpawnBody( args );
+			expect( service.GetRenderBinding( 9 ) )
+				.toEqual( { Slot: 0, Version: 1 } );
+			service.SetPose( 9, transform );
+			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 2 );
+			service.SpawnBody( args );
+			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 3 );
+			service.RemoveBody( 9 );
+			expect( service.GetRenderBinding( 9 ) ).toBeUndefined();
+			service.SetPose( 9, transform );
+			service.SpawnBody( { ...args, entityId: 10, renderSlot: -1 } );
+			service.SpawnBody(
+				{ ...args, entityId: 11, bodyType: PhysBodyType.Kinematic },
+			);
+			expect( service.GetRenderBinding( 10 ) ).toBeUndefined();
+			expect( service.GetRenderBinding( 11 ) ).toBeUndefined();
+			service.Flush();
+			expect( commands().slice( 0, 5 ) ).toMatchObject( [
+				{
+					operation: PhysOpType.SpawnBody,
+					renderSlot: 0,
+					renderVersion: 1,
+				},
+				{ operation: PhysOpType.SetPose },
+				{
+					operation: PhysOpType.BindRenderPose,
+					renderSlot: 0,
+					renderVersion: 2,
+				},
+				{ operation: PhysOpType.SpawnBody, renderVersion: 3 },
+				{ operation: PhysOpType.RemoveBody },
+			] );
+			service.SpawnBody( args );
+			service.Failed = true;
+			await service.ResetWorld( { gravity: [0, -20, 0] } );
+			expect( service.GetRenderBinding( 9 ) ).toBeUndefined();
+			service.SpawnBody( args );
+			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 5 );
+		},
+	);
+
+	it(
 		"spawns bodies with exactly the fields given, and tracks their kinds "
 			+ "and state",
 		() => {

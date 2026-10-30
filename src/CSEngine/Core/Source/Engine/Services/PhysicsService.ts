@@ -67,6 +67,13 @@ export interface SpawnBodyArgs {
 	objectKind?: PhysObjectKind;
 	mass?: number;
 	continuousDetection?: boolean;
+	renderSlot?: number;
+}
+
+/** Changes on spawn and teleport, even when an entity or slot is reused. */
+export interface PhysicsRenderBinding {
+	readonly Slot: number;
+	Version: number;
 }
 
 /**
@@ -117,6 +124,10 @@ export class PhysicsService {
 	private readonly _kinds = new Map<number, PhysObjectKind>();
 
 	private readonly _bodies = new Map<number, BodyState>();
+
+	private readonly _renderBindings = new Map<number, PhysicsRenderBinding>();
+
+	private _nextRenderVersion = 1;
 
 	private readonly _characters = new Map<number, CharacterState>();
 
@@ -261,6 +272,15 @@ export class PhysicsService {
 	public SpawnBody( args: SpawnBodyArgs ): void {
 		const kind = args.objectKind ?? PhysObjectKind.Solid;
 		this._kinds.set( args.entityId, kind );
+		this._renderBindings.delete( args.entityId );
+		const binding = args.bodyType === PhysBodyType.Dynamic
+			&& args.renderSlot !== undefined && args.renderSlot >= 0
+			? { Slot: args.renderSlot, Version: this._nextRenderVersion++ }
+			: undefined;
+
+		if ( binding ) {
+			this._renderBindings.set( args.entityId, binding );
+		}
 
 		if ( args.bodyType !== PhysBodyType.Static ) {
 			this._bodies.set( args.entityId, {
@@ -289,6 +309,9 @@ export class PhysicsService {
 			layer: args.layer,
 			mask: args.mask,
 			objectKind: kind,
+			...( binding ? {
+				renderSlot: binding.Slot, renderVersion: binding.Version,
+			} : {} ),
 			...( args.mass !== undefined ? { mass: args.mass } : {} ),
 			...( args.continuousDetection !== undefined
 				? { continuousDetection: args.continuousDetection }
@@ -298,6 +321,7 @@ export class PhysicsService {
 	}
 
 	public RemoveBody( entityId: number ): void {
+		this._renderBindings.delete( entityId );
 		this._kinds.delete( entityId );
 		this._bodies.delete( entityId );
 		this._characters.delete( entityId );
@@ -307,6 +331,21 @@ export class PhysicsService {
 	/** Teleport (dynamic/kinematic). */
 	public SetPose( entityId: number, transform: FlatTransform ): void {
 		this._writer.Pose( PhysOpType.SetPose, entityId, transform );
+		const binding = this._renderBindings.get( entityId );
+
+		if ( binding ) {
+			binding.Version = this._nextRenderVersion++;
+			this.Enqueue( {
+				operation: PhysOpType.BindRenderPose, entityId,
+				renderSlot: binding.Slot, renderVersion: binding.Version,
+			} );
+		}
+	}
+
+	public GetRenderBinding(
+		entityId: number,
+	): Readonly<PhysicsRenderBinding> | undefined {
+		return this._renderBindings.get( entityId );
 	}
 
 	/**
@@ -546,6 +585,7 @@ export class PhysicsService {
 		this._writer.Clear();
 		this._kinds.clear();
 		this._bodies.clear();
+		this._renderBindings.clear();
 		this._characters.clear();
 		this._queries.clear();
 		// the old world's sweeps get no answer: none hit

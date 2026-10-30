@@ -33,6 +33,7 @@ import {
 } from "../Protocol/PhysicsCommandBuffer";
 import { BufferPool } from "../Common/BufferPool";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 
 type Tuple3 = [number, number, number];
 
@@ -68,6 +69,7 @@ type SpawnCommand = Extract<
 >;
 
 interface BodyEntry {
+	renderIndex: number;
 	entityId: number;
 	/**
 	 * Bridge body id (dynamic/kinematic) or static id (static) - see
@@ -176,8 +178,11 @@ export class PhysicsWorld {
 
 	private _stepIndex = 0;
 
-	public constructor( bridge: PhysicsBridgeExports ) {
+	public readonly RenderPoses: PhysicsRenderPoseStore | null;
+
+	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
+		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;
 	}
 
 	public get StepIndex(): number {
@@ -198,6 +203,7 @@ export class PhysicsWorld {
 		);
 
 		this._entities.clear();
+		this.RenderPoses?.Clear();
 		this._bodyIdToEntity.clear();
 		this._characters.clear();
 		this._shapeCache.clear();
@@ -527,6 +533,17 @@ export class PhysicsWorld {
 			case PhysOpType.SpawnBody:
 				this.SpawnBody( command );
 				break;
+			case PhysOpType.BindRenderPose: {
+				const body = this._entities.get( command.entityId );
+
+				if ( body && body.renderIndex >= 0 ) {
+					this.RenderPoses!.Bind(
+						body.renderIndex, command.renderSlot,
+						command.renderVersion,
+					);
+				}
+				break;
+			}
 			case PhysOpType.SetCharacterMover:
 				this.SetCharacterMover( command.entityId, command.mover );
 				break;
@@ -648,6 +665,9 @@ export class PhysicsWorld {
 			p[5]!,
 			p[6]!,
 		);
+		if ( body.renderIndex >= 0 ) {
+			this.RenderPoses!.WritePose( body.renderIndex, pose, at );
+		}
 
 		const character = this._characters.get( entityId );
 
@@ -794,12 +814,23 @@ export class PhysicsWorld {
 		);
 
 		const entry: BodyEntry = {
+			renderIndex: -1,
 			entityId: command.entityId,
 			handle,
 			bodyType: command.bodyType,
 			centroidOffset: shape.centroidOffset,
 			reach: shape.reach,
 		};
+
+		if ( this.RenderPoses && command.bodyType === PhysBodyType.Dynamic
+			&& command.renderSlot !== undefined && command.renderSlot >= 0
+			&& command.renderVersion !== undefined
+			&& command.renderVersion > 0 ) {
+			entry.renderIndex = this.RenderPoses.Add(
+				command.renderSlot, command.entityId, command.renderVersion,
+				command.transform,
+			);
+		}
 		this._entities.set( command.entityId, entry );
 		if ( command.bodyType !== PhysBodyType.Static ) {
 			this._bodyIdToEntity.set( handle, entry );
@@ -902,6 +933,13 @@ export class PhysicsWorld {
 			return;
 		}
 
+		if ( body.renderIndex >= 0 ) {
+			const moved = this.RenderPoses!.Remove( body.renderIndex );
+
+			if ( moved >= 0 ) {
+				this._entities.get( moved )!.renderIndex = body.renderIndex;
+			}
+		}
 		if ( body.bodyType === PhysBodyType.Static ) {
 			this._bridge.RemoveStatic( body.handle );
 		} else {
@@ -1247,6 +1285,13 @@ export class PhysicsWorld {
 				bodies.set( character.position, base + 1 );
 			} else {
 				PhysicsWorld.EntityOrigin( entry, bodies, base );
+			}
+			if ( entry.renderIndex >= 0 ) {
+				this.RenderPoses!.WritePose(
+					entry.renderIndex,
+					bodies,
+					base + 1,
+				);
 			}
 			bodyCount++;
 		}

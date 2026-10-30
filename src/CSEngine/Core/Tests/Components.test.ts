@@ -354,6 +354,7 @@ describe( "physics body components", () => {
 						bodyType: PhysBodyType.Dynamic,
 						mass: 3,
 						continuousDetection: true,
+						renderSlot: e.Transform.Slot,
 					},
 				);
 			expect( e.Transform.IsPhysicsDriven ).toBe( true );

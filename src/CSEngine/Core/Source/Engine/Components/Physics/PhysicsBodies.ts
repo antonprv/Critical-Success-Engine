@@ -59,6 +59,8 @@ export abstract class PhysicsBody extends Component {
 			layer: this.Layer,
 			mask: this.Mask,
 			objectKind: this.ObjectKind,
+			...( this.BodyType === PhysBodyType.Dynamic
+				? { renderSlot: this.Transform.Slot } : {} ),
 			...this.GetSpawnExtras(),
 		} );
 	}

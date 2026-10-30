@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CreateRegistry, Harness } from "./Harness";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
@@ -275,6 +275,9 @@ describe( "GameLogicRuntime", () => {
 	it(
 		"converts frame time after loading and rejects stale world clocks",
 		async () => {
+			// This test controls RenderStep; real frame delays can advance it
+			// to the first accepted pose while the full suite is running.
+			vi.spyOn( performance, "now" ).mockReturnValue( 1000 );
 			await harness.BootToScene();
 			const time = harness.runtime.Context.Time;
 			let id = 1;

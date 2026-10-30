@@ -71,6 +71,10 @@ export class PhysicsSnapshotWindow {
 
 	private _received = 0;
 
+	private _poseSnapshots = 0;
+
+	private _poseBodies = 0;
+
 	private _dropped = 0;
 
 	private _bytes = 0;
@@ -91,6 +95,8 @@ export class PhysicsSnapshotWindow {
 	public get Resources(): Record<string, number> {
 		return {
 			"PhysicsSnapshots.received": this._received,
+			"PhysicsSnapshots.poseSnapshots": this._poseSnapshots,
+			"PhysicsSnapshots.poseBodies": this._poseBodies,
 			"PhysicsSnapshots.dropped": this._dropped,
 			"PhysicsSnapshots.held": Capacity - this._freeCount,
 			"PhysicsSnapshots.bytes": this._bytes,
@@ -142,6 +148,10 @@ export class PhysicsSnapshotWindow {
 		this._lastStep = snapshot.Step;
 		this._bytes += snapshot.Buffer.byteLength;
 		this._received++;
+		if ( snapshot.Format === "render-poses" ) {
+			this._poseSnapshots++;
+			this._poseBodies = snapshot.BodyCount;
+		}
 	}
 
 	/** The returned metadata belongs to this frame only until Release/Clear. */

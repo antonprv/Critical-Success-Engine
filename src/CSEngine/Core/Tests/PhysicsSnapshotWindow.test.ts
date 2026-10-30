@@ -10,6 +10,7 @@ import {
 } from "../Source/Workers/Render/PhysicsSnapshotWindow";
 import {
 	PhysicsSnapshotBufferLimit,
+	PhysicsRenderPoseStride,
 } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 import type {
 	PhysicsToRenderMessage,
@@ -95,6 +96,43 @@ function Pipeline( copied = false ) {
 }
 
 describe( "direct physics snapshot ownership", () => {
+	for ( const copied of [false, true] ) {
+		it(
+			"owns full render pose records without transferring the store "
+				+ `(copied=${ copied })`,
+			() => {
+				const { sender, window, Flush } = Pipeline( copied );
+				const data = new Float64Array(
+					[0, 42, 7, 1, 2, 3, 0, 0, 0, 1],
+				);
+
+				for ( let step = 1; step <= 2; step++ ) {
+					expect( sender.SendPoses( step, 1, data.buffer ) )
+						.toBe( true );
+					Flush();
+				}
+				expect( window.Retain( 1 ) ).not.toBeNull();
+				const snapshot = window.Read( 1, 0 )!;
+
+				expect( snapshot.Format ).toBe( "render-poses" );
+				expect( snapshot.BodyCount ).toBe( 1 );
+				expect( window.Resources ).toMatchObject( {
+					"PhysicsSnapshots.poseSnapshots": 2,
+					"PhysicsSnapshots.poseBodies": 1,
+				} );
+				expect( Array.from( new Float64Array(
+					snapshot.Buffer, 0, PhysicsRenderPoseStride,
+				) ) ).toEqual( Array.from( data ) );
+				data[3] = 999;
+				expect( new Float64Array( snapshot.Buffer )[3] ).toBe( 1 );
+				window.Release( 1 );
+				window.Clear();
+				Flush();
+				expect( data.byteLength ).toBe( PhysicsRenderPoseStride * 8 );
+			},
+		);
+	}
+
 	it( "checks converted time against its pinned world and interval", () => {
 		const { window, Send, Flush } = Pipeline();
 

@@ -8,9 +8,12 @@ export const PhysicsSnapshotLeaseLimit = 2;
 /** Current window, two pinned windows, and four messages in transit. */
 export const PhysicsSnapshotBufferLimit = 16;
 
+/** slot, entity id, motion version, position xyz, rotation xyzw. */
+export const PhysicsRenderPoseStride = 10;
+
 /**
- * Raw BODY_STRIDE records, including velocities. These may omit sleeping
- * bodies: a window's time range alone does not prove per-body coverage.
+ * Render poses are complete for bound dynamic bodies, including sleep.
+ * Legacy packets without Format contain sparse BODY_STRIDE records.
  */
 export interface PhysicsRenderSnapshot {
 	Type: "snapshot";
@@ -19,6 +22,7 @@ export interface PhysicsRenderSnapshot {
 	/** Raw PhysicsWorld step, not GameLogic's loading-filtered step count. */
 	Step: number;
 	BodyCount: number;
+	Format?: "render-poses";
 	Buffer: ArrayBuffer;
 	/** Native ports clone buffers; browser ports transfer them. */
 	Copied: boolean;

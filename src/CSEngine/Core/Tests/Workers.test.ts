@@ -809,6 +809,11 @@ describe( "PhysicsWorker", () => {
 
 		public steps = 0;
 
+		public readonly RenderPoses = {
+			Count: 1,
+			Data: new Float64Array( [2, 42, 7, 1, 2, 3, 0, 0, 0, 1] ),
+		};
+
 		public sdf: unknown[] = [];
 
 		public OnSdfReset: ( () => void ) | null = null;
@@ -953,7 +958,10 @@ describe( "PhysicsWorker", () => {
 			const snapshots = render.sent.filter( ( item ) => ( item as { Type: string; } ).Type === "snapshot" );
 
 			expect( snapshots ).toHaveLength( 16 );
-			expect( snapshots[0] ).toMatchObject( { Epoch: 1, Step: 1, Copied: copied } );
+			expect( snapshots[0] ).toMatchObject( { Epoch: 1, Step: 1, Copied: copied,
+				Format: "render-poses", BodyCount: 1 } );
+			expect( Array.from( new Float64Array( ( snapshots[0] as { Buffer: ArrayBuffer; } ).Buffer ).subarray( 0, 10 ) ) )
+				.toEqual( [2, 42, 7, 1, 2, 3, 0, 0, 0, 1] );
 			expect( steps( port ) ).toHaveLength( 25 );
 			World.instances[0]!.CreateWorld( {} );
 			expect( render.sent.at( -1 ) ).toEqual( { Type: "reset", Epoch: 2 } );

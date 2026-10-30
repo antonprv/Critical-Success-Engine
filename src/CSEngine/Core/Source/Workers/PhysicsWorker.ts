@@ -180,7 +180,16 @@ function StepOnce( simulation: PhysicsWorld ): void {
 	try {
 		const begin = perf.Begin();
 		const result = simulation.Step( fixedTimestepMs / 1000 );
-		renderSnapshots?.Send( result.step, result.bodyCount, result.bodies );
+
+		if ( renderSnapshots ) {
+			const poses = simulation.RenderPoses!;
+
+			renderSnapshots.SendPoses(
+				result.step,
+				poses.Count,
+				poses.Data.buffer,
+			);
+		}
 		perf.End( "physics", begin );
 		perf.Add( "bodies", result.bodyCount );
 
@@ -312,7 +321,7 @@ function InitializeWorld(
 	LoadBridge()
 		.then( ( bridge ) => {
 			clearTimeout( watchdog );
-			world = new PhysicsWorld( bridge );
+			world = new PhysicsWorld( bridge, renderSnapshots !== null );
 			// a recreated world (a scene load) gets the SDF chunks again
 			world.OnSdfReset = () => {
 				sdfPort?.postMessage( { Type: "reset" } );

@@ -66,6 +66,8 @@ export const enum PhysOpType {
 	 * held until a step uses it.
 	 */
 	CharacterIntent,
+	/** A spawn/teleport's render slot and motion version, in command order. */
+	BindRenderPose,
 }
 
 export const enum PhysQueryType {

@@ -134,6 +134,14 @@ export type PhysicsCommand =
 		objectKind: PhysObjectKind;
 		mass?: number; // dynamic only
 		continuousDetection?: boolean;
+		renderSlot?: number;
+		renderVersion?: number;
+	}
+	| {
+		operation: PhysOp.BindRenderPose;
+		entityId: number;
+		renderSlot: number;
+		renderVersion: number;
 	}
 	| { operation: PhysOp.RemoveBody; entityId: number; }
 	| { operation: PhysOp.SetPose; entityId: number; transform: FlatTransform; }

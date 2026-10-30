@@ -110,6 +110,10 @@ class FakeBridge {
 
 	public SetAwakeState = (): void => undefined;
 
+	public RemoveBody = ( id: number ): void => {
+		this.poses.delete( id );
+	};
+
 	public MoveCharacter = ( ...a: number[] ): number[] => {
 		this.Record( "MoveCharacter", a ); return this.moveResult;
 	};
@@ -170,6 +174,145 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		expect( bridge.Calls( "CreateWorld" )[0] )
 			.toEqual( [0, -20, 0, 8, 1, false, 0.8, 2] );
 	} );
+
+	it(
+		"keeps complete versioned render poses through sleep, teleport and "
+			+ "slot reuse",
+		() => {
+			expect( world.RenderPoses ).toBeNull();
+			world = new PhysicsWorld(
+				bridge as unknown as PhysicsBridgeExports,
+				true,
+			);
+			const spawn = (
+				entityId: number,
+				renderSlot = entityId,
+			): PhysicsCommand => ( {
+				operation: PhysOpType.SpawnBody, entityId,
+				bodyType: PhysBodyType.Dynamic,
+				shape: { shape: PhysShape.Sphere, radius: 1 },
+				transform: ZeroTransform, layer: 1, mask: -1,
+				objectKind: PhysObjectKind.Solid, renderSlot,
+				renderVersion: entityId,
+			} );
+			const poses = world.RenderPoses!;
+			const row = ( index: number ): number[] => Array.from(
+				poses.Data.subarray( index * 10, index * 10 + 10 ),
+			);
+
+			// Enough bodies to grow the compact storage, including a slot zero.
+			for ( let id = 1; id <= 17; id++ ) {
+				apply( spawn( id, id - 1 ) );
+			}
+			expect( poses.Count ).toBe( 17 );
+			expect( row( 0 ) ).toEqual( [0, 1, 1, ...ZeroTransform] );
+			const handle = [...bridge.poses.keys()][0]!;
+
+			bridge.stepSnapshot = [
+				handle,
+				1,
+				2,
+				3,
+				0,
+				0,
+				0,
+				1,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+			];
+			world.Step( 1 / 60 );
+			expect( row( 0 ) ).toEqual( [0, 1, 1, 1, 2, 3, 0, 0, 0, 1] );
+			// Sleeping bodies are absent from raw data.
+			bridge.stepSnapshot = [];
+			expect( world.Step( 1 / 60 ).bodyCount ).toBe( 0 );
+			expect( row( 0 ) ).toEqual( [0, 1, 1, 1, 2, 3, 0, 0, 0, 1] );
+			apply(
+				{ operation: PhysOpType.SetPose, entityId: 1,
+					transform: [9, 8, 7, 0, 0, 1, 0] },
+				{ operation: PhysOpType.BindRenderPose, entityId: 1,
+					renderSlot: 0, renderVersion: 50 },
+			);
+			world.Step( 1 / 60 );
+			expect( row( 0 ) ).toEqual( [0, 1, 50, 9, 8, 7, 0, 0, 1, 0] );
+			apply( { operation: PhysOpType.RemoveBody, entityId: 1 } );
+			expect( poses.Count ).toBe( 16 );
+			expect( row( 0 )[1] ).toBe( 17 );
+			// The moved body's index must be repaired, including later
+			// teleports.
+			apply( { operation: PhysOpType.SetPose, entityId: 17,
+				transform: [4, 5, 6, 0, 0, 0, 1] } );
+			expect( row( 0 ).slice( 3, 6 ) ).toEqual( [4, 5, 6] );
+			apply( { operation: PhysOpType.RemoveBody, entityId: 16 } );
+			// Replacement, same render slot.
+			apply( spawn( 18, 0 ), spawn( 18, 0 ) );
+			expect( row( poses.Count - 1 ).slice( 0, 3 ) )
+				.toEqual( [0, 18, 18] );
+			world.CreateWorld( { gravity: [0, -20, 0] } );
+			expect( poses.Count ).toBe( 0 );
+			apply( spawn( 19, 0 ) );
+			expect( row( 0 ).slice( 0, 3 ) ).toEqual( [0, 19, 19] );
+		},
+	);
+
+	it(
+		"excludes unbound, static and kinematic bodies and stores hull entity "
+			+ "origins",
+		() => {
+			world = new PhysicsWorld(
+				bridge as unknown as PhysicsBridgeExports,
+				true,
+			);
+			const spawn = {
+				operation: PhysOpType.SpawnBody as const, entityId: 1,
+				bodyType: PhysBodyType.Dynamic,
+				shape: {
+					shape: PhysShape.ConvexHull as const,
+					points: [0, 0, 0],
+				},
+				transform: ZeroTransform, layer: 1, mask: -1,
+				objectKind: PhysObjectKind.Solid,
+			};
+
+			apply( spawn ); // Missing slot.
+			apply( { ...spawn, renderSlot: -1 } );
+			apply( { ...spawn, renderSlot: 0 } ); // Missing version.
+			apply( { ...spawn, renderSlot: 0, renderVersion: 0 } );
+			apply( { ...spawn, renderSlot: 0, renderVersion: 1,
+				bodyType: PhysBodyType.Kinematic } );
+			apply( { operation: PhysOpType.BindRenderPose, entityId: 1,
+				renderSlot: 0, renderVersion: 2 } ); // Not a bound dynamic.
+			apply( { operation: PhysOpType.BindRenderPose, entityId: 999,
+				renderSlot: 0, renderVersion: 2 } ); // Already removed.
+			expect( world.RenderPoses!.Count ).toBe( 0 );
+			bridge.hullOffset = [1, 0, 0];
+			apply( { ...spawn, renderSlot: 0, renderVersion: 3 } );
+			const handle = [...bridge.poses.keys()].at( -1 )!;
+
+			bridge.stepSnapshot = [
+				handle,
+				5,
+				6,
+				7,
+				0,
+				0,
+				0,
+				1,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+			];
+			world.Step( 1 / 60 );
+			expect( Array.from( world.RenderPoses!.Data.subarray( 0, 10 ) ) )
+				.toEqual( [0, 1, 3, 4, 6, 7, 0, 0, 0, 1] );
+		},
+	);
 
 	it( "caches primitive shapes but not hulls", () => {
 		const box = {
