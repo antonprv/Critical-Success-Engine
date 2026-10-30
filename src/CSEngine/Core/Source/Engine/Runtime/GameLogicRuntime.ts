@@ -735,13 +735,14 @@ export class GameLogicRuntime {
 			( renderCount * TRANSFORM_STRIDE + CAMERA_STRIDE ) * 8,
 		);
 		const frame = new Float64Array( buffer );
-		const { Poses: poses, Sent: sent, Interpolated: interpolated }
+		const { Poses: poses, Sent: sent, Interpolated: interpolated,
+			History: histories, HistorySlots: historySlots }
 			= world.Poses;
 		const slots = world.RenderSlots;
 		let count = 0;
 
 		// the renderables in a row, their poses in the store's dense arrays:
-		// a transform is asked only when it draws from physics poses
+		// physics poses are interpolated by numeric history slot too
 		for ( let i = 0; i < renderCount; i++ ) {
 			const slot = slots[i]!;
 			const a = slot * PoseStride;
@@ -749,7 +750,7 @@ export class GameLogicRuntime {
 			let s = a;
 
 			if ( interpolated[slot] === 1 ) {
-				world.RenderList[i]!.Transform.WriteInterpolated( at, pose, 0 );
+				histories.WriteInterpolated( historySlots[slot]!, at, pose, 0 );
 				source = pose;
 				s = 0;
 			}

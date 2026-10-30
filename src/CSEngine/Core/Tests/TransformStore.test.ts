@@ -92,9 +92,17 @@ describe( "TransformStore - the poses in dense arrays", () => {
 
 		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
 			.toEqual( [ 0, false ] );
+		transform.IsPhysicsDriven = true;
+		expect( store.Interpolated[transform.Slot] ).toBe( 0 );
 		transform.PushPhysicsPose( new Vec3( 1, 0, 0 ), Quat.Identity(), 1 );
 		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
 			.toEqual( [ 1, true ] );
+		expect( store.HistorySlots[transform.Slot] ).toBe( 0 );
+		transform.IsPhysicsDriven = false;
+		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
+			.toEqual( [ 0, false ] );
+		transform.IsPhysicsDriven = true;
+		expect( store.Interpolated[transform.Slot] ).toBe( 1 );
 		transform.Release();
 		expect( store.Interpolated[new Transform( store ).Slot] ).toBe( 0 );
 		// views made apart from a transform write where they point

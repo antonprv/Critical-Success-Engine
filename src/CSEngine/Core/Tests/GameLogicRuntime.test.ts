@@ -272,6 +272,52 @@ describe( "GameLogicRuntime", () => {
 		},
 	);
 
+	it( "physics history yields to a script-controlled pose", async () => {
+		await harness.BootToScene();
+		const world = harness.runtime.Context.World;
+		const entity = [ ...world.Renderables.values() ][0]!;
+		const transform = entity.Transform;
+		const time = harness.runtime.Context.Time;
+
+		transform.PushPhysicsPose(
+			new Vec3( 10, 0, 0 ),
+			transform.Rotation,
+			10,
+		);
+		transform.PushPhysicsPose(
+			new Vec3( 12, 0, 0 ),
+			transform.Rotation,
+			11,
+		);
+		time.PhysicsStepCount = 11;
+		time.RenderStep = 10.5;
+		const position = ( id: number ): number | undefined => {
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: id },
+			);
+			const frame = harness.render.sent.at( -1 ) as {
+				entityCount: number; buffer: ArrayBuffer;
+			};
+			const values = new Float64Array( frame.buffer );
+
+			for ( let i = 0; i < frame.entityCount; i++ ) {
+				if ( values[i * TRANSFORM_STRIDE] === transform.Slot ) {
+					return values[i * TRANSFORM_STRIDE + 1];
+				}
+			}
+			return undefined;
+		};
+
+		expect( position( 1 ) )
+			.toBeCloseTo( 10 + 2 * ( time.RenderStep - 10 ), 10 );
+		transform.IsPhysicsDriven = false;
+		transform.Position.X = 30;
+		expect( position( 2 ) ).toBe( 30 );
+		transform.IsPhysicsDriven = true;
+		expect( position( 3 ) )
+			.toBeCloseTo( 10 + 2 * ( time.RenderStep - 10 ), 10 );
+	} );
+
 	it(
 		"switches scenes: wipes both worlds, destroys old entities, builds the "
 			+ "new ones, finishes loading",

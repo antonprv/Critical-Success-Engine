@@ -3,6 +3,7 @@
 
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
+import { PoseHistoryStore } from "./PoseHistoryStore";
 
 /** Doubles a pose takes in the store: position (3), rotation (4). */
 export const PoseStride = 7;
@@ -19,6 +20,9 @@ interface PoseArrays {
  * doubling (the views read `Poses` anew each time).
  */
 export class TransformStore implements PoseArrays {
+	/** Compact history slots only for transforms that receive physics poses. */
+	public readonly History = new PoseHistoryStore();
+
 	/** [x, y, z, qx, qy, qz, qw] a slot. */
 	public Poses = new Float64Array( 64 * PoseStride );
 
@@ -27,9 +31,12 @@ export class TransformStore implements PoseArrays {
 
 	/**
 	 * 1: the slot's pose is drawn from physics poses (Transform.Interpolates):
-	 * the frame asks its transform; 0: as it is in Poses.
+	 * read by HistorySlots; 0: as it is in Poses.
 	 */
 	public Interpolated = new Uint8Array( 64 );
+
+	/** Its compact history slot, or -1 before a first physics pose. */
+	public HistorySlots = new Int32Array( 64 ).fill( -1 );
 
 	private readonly _free: number[] = [];
 
@@ -52,11 +59,14 @@ export class TransformStore implements PoseArrays {
 		this.Poses[at + 6] = 1;
 		this.Sent.fill( NaN, at, at + PoseStride );
 		this.Interpolated[slot] = 0;
+		this.HistorySlots[slot] = -1;
 		return slot;
 	}
 
 	/** A slot back (its entity is gone). */
 	public Release( slot: number ): void {
+		this.Interpolated[slot] = 0;
+		this.HistorySlots[slot] = -1;
 		this._free.push( slot );
 	}
 
@@ -64,13 +74,17 @@ export class TransformStore implements PoseArrays {
 		const poses = new Float64Array( this.Poses.length * 2 );
 		const sent = new Float64Array( this.Sent.length * 2 ).fill( NaN );
 		const interpolated = new Uint8Array( this.Interpolated.length * 2 );
+		const histories = new Int32Array( this.HistorySlots.length * 2 )
+			.fill( -1 );
 
 		poses.set( this.Poses );
 		sent.set( this.Sent );
 		interpolated.set( this.Interpolated );
+		histories.set( this.HistorySlots );
 		this.Poses = poses;
 		this.Sent = sent;
 		this.Interpolated = interpolated;
+		this.HistorySlots = histories;
 	}
 }
 

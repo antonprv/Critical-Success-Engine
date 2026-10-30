@@ -3,20 +3,13 @@
 
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
+import { PoseHistoryStore } from "./PoseHistoryStore";
 import {
 	PoseStride,
 	StoredQuat,
 	StoredVec3,
 	type TransformStore,
 } from "./TransformStore";
-
-/**
- * Physics poses kept to draw from: the two a frame falls between, and a burst.
- */
-const HistoryLength = 4;
-
-/** An entry of the history: the step, x, y, z, qx, qy, qz, qw. */
-const HistoryStride = 8;
 
 /**
  * World-space transform (no hierarchy yet). Physics-driven entities keep the
@@ -67,6 +60,14 @@ export class Transform {
 		}
 		( this.Position as StoredVec3 ).Detach();
 		( this.Rotation as StoredQuat ).Detach();
+		if ( this._history ) {
+			const shared = this._history;
+			const slot = this._historySlot;
+
+			this._history = shared.Clone( slot );
+			this._historySlot = 0;
+			shared.Release( slot );
+		}
 		this._store!.Release( this._slot );
 		this._slot = -1;
 	}
@@ -79,14 +80,24 @@ export class Transform {
 	 * True once something (a physics body component) feeds this transform with
 	 * PushPhysicsPose.
 	 */
-	public IsPhysicsDriven = false;
+	public get IsPhysicsDriven(): boolean {
+		return this._isPhysicsDriven;
+	}
 
-	/** The last physics poses, oldest first (HistoryStride numbers each). */
-	private readonly _history = new Float64Array(
-		HistoryLength * HistoryStride,
-	);
+	public set IsPhysicsDriven( driven: boolean ) {
+		this._isPhysicsDriven = driven;
+		if ( this._slot >= 0 ) {
+			this._store!.Interpolated[this._slot]
+				= driven && this._history !== null ? 1 : 0;
+		}
+	}
 
-	private _historyCount = 0;
+	private _isPhysicsDriven = false;
+
+	/** Shared dense histories, taken lazily on the first physics pose. */
+	private _history: PoseHistoryStore | null = null;
+
+	private _historySlot = -1;
 
 	/**
 	 * The pose of a physics step (TimeInfo.PhysicsStepCount; by default the
@@ -100,7 +111,7 @@ export class Transform {
 		this.PreviousPosition.CopyFrom( this.Position );
 		this.PreviousRotation.CopyFrom( this.Rotation );
 		// steps without a pose (it slept): it stood where it was until now
-		if ( this._historyCount > 0 && step - this.LastStep() > 1 ) {
+		if ( this._history && step - this.LastStep() > 1 ) {
 			this.Remember( step - 1, this.Position, this.Rotation );
 		}
 		this.Position.CopyFrom( position );
@@ -131,17 +142,17 @@ export class Transform {
 			this.PreviousRotation.CopyFrom( rotation );
 		}
 		// drawn where it is now, whatever the step
-		if ( this._historyCount > 0 ) {
+		if ( this._history ) {
 			const step = this.LastStep();
 
-			this._historyCount = 0;
+			this._history.Clear( this._historySlot );
 			this.Remember( step, this.Position, this.Rotation );
 		}
 	}
 
 	/** Drawn from the physics poses kept (else: as it is). */
 	public get Interpolates(): boolean {
-		return this.IsPhysicsDriven && this._historyCount > 0;
+		return this.IsPhysicsDriven && this._history !== null;
 	}
 
 	/**
@@ -154,49 +165,24 @@ export class Transform {
 		out: Float64Array,
 		offset: number,
 	): void {
-		if ( !this.IsPhysicsDriven || this._historyCount === 0 ) {
-			out[offset] = this.Position.X;
-			out[offset + 1] = this.Position.Y;
-			out[offset + 2] = this.Position.Z;
-			out[offset + 3] = this.Rotation.X;
-			out[offset + 4] = this.Rotation.Y;
-			out[offset + 5] = this.Rotation.Z;
-			out[offset + 6] = this.Rotation.W;
+		if ( this.IsPhysicsDriven && this._history ) {
+			this._history.WriteInterpolated(
+				this._historySlot, at, out, offset,
+			);
 			return;
 		}
-
-		const h = this._history;
-		let i = this._historyCount - 1;
-
-		// the newest entry at or before `at` (the oldest if none is)
-		while ( i > 0 && h[i * HistoryStride]! > at ) {
-			i--;
-		}
-
-		const a = i * HistoryStride;
-
-		// (number by number: a subarray would be an object a call)
-		if ( i === this._historyCount - 1 || h[a]! >= at ) {
-			for ( let k = 1; k < HistoryStride; k++ ) {
-				out[offset + k - 1] = h[a + k]!;
-			}
-			return;
-		}
-
-		const b = a + HistoryStride;
-		const t = ( at - h[a]! ) / ( h[b]! - h[a]! );
-
-		for ( let k = 1; k <= 3; k++ ) {
-			out[offset + k - 1] = h[a + k]! + ( h[b + k]! - h[a + k]! ) * t;
-		}
-		Quat.NlerpInto( h, a + 4, b + 4, t, out, offset + 3 );
+		out[offset] = this.Position.X;
+		out[offset + 1] = this.Position.Y;
+		out[offset + 2] = this.Position.Z;
+		out[offset + 3] = this.Rotation.X;
+		out[offset + 4] = this.Rotation.Y;
+		out[offset + 5] = this.Rotation.Z;
+		out[offset + 6] = this.Rotation.W;
 	}
 
 	/** The step of the newest pose kept (-1: none). */
 	private LastStep(): number {
-		return this._historyCount > 0
-			? this._history[( this._historyCount - 1 ) * HistoryStride]!
-			: -1;
+		return this._history?.LastStep( this._historySlot ) ?? -1;
 	}
 
 	/**
@@ -204,31 +190,20 @@ export class Transform {
 	 * drops its oldest.
 	 */
 	private Remember( step: number, position: Vec3, rotation: Quat ): void {
-		const h = this._history;
-
-		if ( this._historyCount > 0 && this.LastStep() === step ) {
-			this._historyCount--;
-		} else if ( this._historyCount === HistoryLength ) {
-			h.copyWithin( 0, HistoryStride );
-			this._historyCount--;
+		if ( !this._history ) {
+			this._history = this._slot >= 0
+				? this._store!.History : new PoseHistoryStore();
+			this._historySlot = this._history.Take();
+			if ( this._slot >= 0 ) {
+				this._store!.HistorySlots[this._slot] = this._historySlot;
+			}
 		}
 
-		const e = this._historyCount * HistoryStride;
-
-		// (a physics pose: drawn from them from now on)
-		if ( this._slot >= 0 ) {
-			this._store!.Interpolated[this._slot] = 1;
-		}
-
-		h[e] = step;
-		h[e + 1] = position.X;
-		h[e + 2] = position.Y;
-		h[e + 3] = position.Z;
-		h[e + 4] = rotation.X;
-		h[e + 5] = rotation.Y;
-		h[e + 6] = rotation.Z;
-		h[e + 7] = rotation.W;
-		this._historyCount++;
+		this._history.Remember(
+			this._historySlot, step,
+			position.X, position.Y, position.Z,
+			rotation.X, rotation.Y, rotation.Z, rotation.W,
+		);
 	}
 
 	public ToFlat(): [number, number, number, number, number, number, number] {
