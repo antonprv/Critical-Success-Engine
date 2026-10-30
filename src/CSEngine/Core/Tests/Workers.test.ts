@@ -195,9 +195,20 @@ describe( "GameLogicWorker", () => {
 		"listens with addEventListener, never self.onmessage: dotnet.js (the "
 			+ "C# scripts) would take the worker for a plain one and hang",
 		async () => {
-			MockRuntime();
+			const instances = MockRuntime();
 			await import( "../Source/Workers/GameLogicWorker" );
 			expect( fakeSelf.onmessage ).toBeNull();
+			// Import starts async module loads. Finish boot before the next
+			// test resets the module cache beneath those dynamic imports.
+			fakeSelf.Send( {
+				type: GameLogicMsg.Init,
+				renderPort: new FakePort(),
+				physicsPort: new FakePort(),
+				audioPort: new FakePort(),
+				uiPort: new FakePort(),
+			} );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ),
+				{ timeout: 30_000 } );
 		},
 	);
 
@@ -898,6 +909,7 @@ describe( "PhysicsWorker", () => {
 			this.steps++;
 			return {
 				step: this.steps,
+				renderVersion: 7,
 				bodyCount: 0,
 				bodies: new ArrayBuffer( 8 ),
 				characterCount: 0,
@@ -963,6 +975,7 @@ describe( "PhysicsWorker", () => {
 			expect( Array.from( new Float64Array( ( snapshots[0] as { Buffer: ArrayBuffer; } ).Buffer ).subarray( 0, 10 ) ) )
 				.toEqual( [2, 42, 7, 1, 2, 3, 0, 0, 0, 1] );
 			expect( steps( port ) ).toHaveLength( 25 );
+			expect( steps( port )[0] ).toMatchObject( { renderVersion: 7 } );
 			World.instances[0]!.CreateWorld( {} );
 			expect( render.sent.at( -1 ) ).toEqual( { Type: "reset", Epoch: 2 } );
 			advance( 10 );

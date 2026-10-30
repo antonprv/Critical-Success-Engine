@@ -524,7 +524,8 @@ describe( "PhysicsService", () => {
 
 			service.SpawnBody( args );
 			expect( service.GetRenderBinding( 9 ) )
-				.toEqual( { Slot: 0, Version: 1 } );
+				.toMatchObject( { Slot: 0, Version: 1, Epoch: 0,
+					FirstRawStep: -1, FirstLogicalStep: -1 } );
 			service.SetPose( 9, transform );
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 2 );
 			service.SpawnBody( args );
@@ -562,6 +563,135 @@ describe( "PhysicsService", () => {
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 5 );
 		},
 	);
+
+	for ( const remote of [false, true] ) {
+		it(
+			"confirms render versions only after matching poses and accepted "
+				+ `logic steps (remote=${ remote })`,
+			() => {
+				const service = new PhysicsService(
+					asPort( new FakePort() ),
+					remote,
+				);
+				const spawn = (): void => service.SpawnBody( {
+					entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
+					transform, layer: 1, mask: -1, renderSlot: 0,
+				} );
+				const step = (
+					raw: number, version?: number, epoch = 1, present = true,
+				): void => service.HandleMessage( {
+					state: PhysState.Step, step: raw, epoch,
+					...( version === undefined
+						? {}
+						: { renderVersion: version } ),
+					bodyCount: present ? 1 : 0,
+					bodies: new Float64Array(
+						present
+							? [9, raw, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] : [],
+					).buffer,
+					characterCount: 0, characters: new ArrayBuffer( 0 ),
+					overlaps: null,
+				} );
+
+				spawn();
+				const binding = service.GetRenderBinding( 9 )!;
+
+				service.ConfirmRenderStep( 1 ); // No physics snapshot yet.
+				step( 10 ); // Legacy peer: no version watermark.
+				service.ConfirmRenderStep( 1 );
+				step( 11, 1, 0 ); // No usable world generation.
+				service.ConfirmRenderStep( 1 );
+				step( 12, 0 ); // Spawn is still in flight.
+				service.ConfirmRenderStep( 1 );
+				// Processed command, but no matching pose.
+				step( 13, 1, 1, false );
+				service.ConfirmRenderStep( 1 );
+				expect( binding.FirstRawStep ).toBe( -1 );
+
+				step( 14, 1 ); // A pose during loading, no accepted logic step.
+				expect( binding.FirstRawStep ).toBe( -1 );
+				// A stale marker cannot confirm cached data.
+				step( 14, 0, 1, false );
+				service.ConfirmRenderStep( 6 );
+				expect( binding.FirstRawStep ).toBe( -1 );
+				step( 15, 1, 1, false ); // Sleeping: sync uses the cached pose.
+				service.ConfirmRenderStep( 7 );
+				expect( binding ).toMatchObject( { Epoch: 1,
+					FirstRawStep: 15, FirstLogicalStep: 7 } );
+				expect( service.GetBodyState( 9 )!.Position.X ).toBe( 14 );
+				step( 16, 1 );
+				service.ConfirmRenderStep( 8 );
+				expect( binding.FirstRawStep ).toBe( 15 );
+
+				service.SetPose( 9, transform );
+				expect( binding ).toMatchObject( { Version: 2, Epoch: 0,
+					FirstRawStep: -1, FirstLogicalStep: -1 } );
+				step( 17, 1 ); // Old ordinary Step racing the teleport command.
+				service.ConfirmRenderStep( 9 );
+				// A watermark cannot relabel that old pose.
+				step( 18, 2, 1, false );
+				service.ConfirmRenderStep( 10 );
+				expect( binding.FirstRawStep ).toBe( -1 );
+				// A later global version also confirms version 2.
+				step( 19, 3 );
+				service.Failed = true;
+				service.ConfirmRenderStep( 11 );
+				expect( binding.FirstRawStep ).toBe( -1 );
+				service.Failed = false;
+				service.ConfirmRenderStep( 11 );
+				expect( binding ).toMatchObject( { Epoch: 1,
+					FirstRawStep: 19, FirstLogicalStep: 11 } );
+
+				service.SetPose( 9, transform );
+				step( 20, 3 );
+				// Cached pose belongs to another world.
+				step( 21, 3, 2, false );
+				service.ConfirmRenderStep( 12 );
+				expect( binding.FirstRawStep ).toBe( -1 );
+				step( 22, 3, 2 );
+				service.ConfirmRenderStep( 13 );
+				expect( binding ).toMatchObject( { Epoch: 2,
+					FirstRawStep: 22, FirstLogicalStep: 13 } );
+
+				service.SetPose( 9, transform );
+				step( 23, 4, 2 );
+				service.RemoveBody( 9 );
+				service.ConfirmRenderStep( 14 );
+				expect( binding.FirstRawStep ).toBe( -1 );
+				// Reusing the id/slot must not reuse the old pose evidence.
+				spawn();
+				step( 24, 5, 2, false );
+				service.ConfirmRenderStep( 15 );
+				expect( service.GetRenderBinding( 9 )!.FirstRawStep )
+					.toBe( -1 );
+			},
+		);
+	}
+
+	it( "discards pending pose evidence when the world resets", async () => {
+		const { service } = create();
+
+		service.SpawnBody( {
+			entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
+			transform, layer: 1, mask: -1, renderSlot: 0,
+		} );
+		service.HandleMessage( {
+			state: PhysState.Step, step: 12, epoch: 1, renderVersion: 1,
+			bodyCount: 1,
+			bodies: new Float64Array(
+				[9, ...transform, 0, 0, 0, 0, 0, 0],
+			).buffer,
+			characterCount: 0, characters: new ArrayBuffer( 0 ), overlaps: null,
+		} );
+		const previous = service.GetRenderBinding( 9 )!;
+
+		service.Failed = true;
+		await service.ResetWorld( { gravity: [0, -20, 0] } );
+		service.Failed = false;
+		service.ConfirmRenderStep( 1 );
+		expect( previous.FirstRawStep ).toBe( -1 );
+		expect( service.GetRenderBinding( 9 ) ).toBeUndefined();
+	} );
 
 	it(
 		"spawns bodies with exactly the fields given, and tracks their kinds "

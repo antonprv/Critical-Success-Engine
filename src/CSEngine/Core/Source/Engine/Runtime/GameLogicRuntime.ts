@@ -600,6 +600,7 @@ export class GameLogicRuntime {
 
 		this._world.FlushLifecycle();
 		this._world.RunPhysicsSync();
+		this._physics.ConfirmRenderStep( this._time.PhysicsStepCount );
 
 		for ( const event of overlaps ) {
 			this.DispatchOverlap( event );

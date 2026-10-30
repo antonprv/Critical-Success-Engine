@@ -245,6 +245,11 @@ export type PhysicsToGameLogicMessage =
 		/** World generation; omitted by legacy peers. */
 		epoch?: number;
 		step: number;
+		/**
+		 * Highest spawn/teleport render version processed before this step.
+		 * A watermark of command order, not per-body or mesh readiness.
+		 */
+		renderVersion?: number;
 		bodyCount: number;
 		/** BODY_STRIDE-wide float64 groups, see TransformProtocol. */
 		bodies: ArrayBuffer;

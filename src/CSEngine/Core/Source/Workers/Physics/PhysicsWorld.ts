@@ -116,6 +116,7 @@ interface CharacterEntry {
 
 export interface PhysicsStepOutput {
 	step: number;
+	renderVersion: number;
 	bodyCount: number;
 	bodies: ArrayBuffer;
 	characterCount: number;
@@ -178,6 +179,8 @@ export class PhysicsWorld {
 
 	private _stepIndex = 0;
 
+	private _renderVersion = 0;
+
 	public readonly RenderPoses: PhysicsRenderPoseStore | null;
 
 	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
@@ -203,6 +206,7 @@ export class PhysicsWorld {
 		);
 
 		this._entities.clear();
+		this._renderVersion = 0;
 		this.RenderPoses?.Clear();
 		this._bodyIdToEntity.clear();
 		this._characters.clear();
@@ -532,6 +536,9 @@ export class PhysicsWorld {
 		switch ( command.operation ) {
 			case PhysOpType.SpawnBody:
 				this.SpawnBody( command );
+				this._renderVersion = Math.max(
+					this._renderVersion, command.renderVersion ?? 0,
+				);
 				break;
 			case PhysOpType.BindRenderPose: {
 				const body = this._entities.get( command.entityId );
@@ -542,6 +549,9 @@ export class PhysicsWorld {
 						command.renderVersion,
 					);
 				}
+				this._renderVersion = Math.max(
+					this._renderVersion, command.renderVersion,
+				);
 				break;
 			}
 			case PhysOpType.SetCharacterMover:
@@ -1229,6 +1239,7 @@ export class PhysicsWorld {
 
 		return {
 			step,
+			renderVersion: this._renderVersion,
 			bodyCount,
 			bodies: bodies.buffer,
 			characterCount,

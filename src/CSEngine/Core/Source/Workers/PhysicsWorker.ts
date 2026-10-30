@@ -202,6 +202,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 			state: PhysState.Step,
 			epoch: physicsEpoch,
 			step: result.step,
+			renderVersion: result.renderVersion,
 			bodyCount: result.bodyCount,
 			bodies: result.bodies,
 			characterCount: result.characterCount,

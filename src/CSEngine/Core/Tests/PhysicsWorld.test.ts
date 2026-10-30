@@ -259,6 +259,37 @@ describe( "PhysicsWorld (physics worker side)", () => {
 	);
 
 	it(
+		"marks only steps after versioned commands, also without a direct port",
+		() => {
+			const before = world.Step( 1 / 60 );
+
+			expect( before.renderVersion ).toBe( 0 );
+			apply( {
+				operation: PhysOpType.SpawnBody, entityId: 1,
+				bodyType: PhysBodyType.Dynamic,
+				shape: { shape: PhysShape.Sphere, radius: 1 },
+				transform: ZeroTransform, layer: 1, mask: -1,
+				objectKind: PhysObjectKind.Solid, renderSlot: 0,
+				renderVersion: 7,
+			} );
+			// The old packet is immutable.
+			expect( before.renderVersion ).toBe( 0 );
+			expect( world.Step( 1 / 60 ).renderVersion ).toBe( 7 );
+			apply( {
+				operation: PhysOpType.SetPose, entityId: 1,
+				transform: ZeroTransform,
+			}, {
+				operation: PhysOpType.BindRenderPose, entityId: 1,
+				renderSlot: 0, renderVersion: 8,
+			} );
+			expect( world.Step( 1 / 60 ).renderVersion ).toBe( 8 );
+			expect( world.RenderPoses ).toBeNull();
+			world.CreateWorld( { gravity: [0, -20, 0] } );
+			expect( world.Step( 1 / 60 ).renderVersion ).toBe( 0 );
+		},
+	);
+
+	it(
 		"excludes unbound, static and kinematic bodies and stores hull entity "
 			+ "origins",
 		() => {

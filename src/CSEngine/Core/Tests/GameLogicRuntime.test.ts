@@ -331,6 +331,51 @@ describe( "GameLogicRuntime", () => {
 		},
 	);
 
+	it(
+		"confirms a render boundary after pose sync, outside loading",
+		async () => {
+			await harness.BootToScene();
+			const { Physics: physics, World: world, Scenes: scenes, Time: time }
+				= harness.runtime.Context;
+			const ball = world.FindByName( "Ball" )!;
+			const binding = physics.GetRenderBinding( ball.Id )!;
+			const observed: number[] = [];
+			class Probe extends Component {
+				public override OnPhysicsSync(): void {
+					observed.push( binding.FirstRawStep );
+				}
+			}
+			world.Spawn( Ent( "Probe", [Comp( Probe )] ) );
+			const send = ( raw: number, present: boolean ): void => {
+				harness.physics.Receive( {
+					state: PhysState.Step, step: raw, epoch: 3,
+					renderVersion: binding.Version, bodyCount: present ? 1 : 0,
+					bodies: new Float64Array(
+						present
+							? [ball.Id, 20, 5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+							: [],
+					).buffer,
+					characterCount: 0, characters: new ArrayBuffer( 0 ),
+					overlaps: null,
+				} );
+			};
+			const loading = vi.spyOn( scenes, "IsLoading", "get" )
+				.mockReturnValue( true );
+
+			send( 70, true );
+			expect( binding.FirstRawStep ).toBe( -1 );
+			expect( time.PhysicsStepCount ).toBe( 0 );
+			expect( observed ).toEqual( [] );
+			loading.mockRestore();
+			send( 71, false );
+			// Never confirmed ahead of sync.
+			expect( observed ).toEqual( [-1] );
+			expect( ball.Transform.Position.X ).toBe( 20 );
+			expect( binding ).toMatchObject( { Epoch: 3,
+				FirstRawStep: 71, FirstLogicalStep: 1 } );
+		},
+	);
+
 	it( "physics history yields to a script-controlled pose", async () => {
 		await harness.BootToScene();
 		const world = harness.runtime.Context.World;
