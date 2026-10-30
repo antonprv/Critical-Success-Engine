@@ -320,6 +320,12 @@ function HandleGameLogicMessage(
 					message.physicsRenderStep,
 				);
 			}
+			if ( snapshots ) {
+				registry.ApplyPhysicsPoses(
+					snapshots, message.frameId, message.physicsEpoch ?? 0,
+					message.renderStep, message.physicsRenderStep ?? NaN,
+				);
+			}
 			snapshots?.Release( message.frameId );
 			freshFrame = true;
 			break;

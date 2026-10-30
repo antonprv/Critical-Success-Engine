@@ -9,6 +9,7 @@ import {
 	type RenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
 import { PhysicsPoseIndex } from "./PhysicsPoseIndex";
+import { PhysicsPoseFrame } from "./PhysicsPoseFrame";
 
 interface Entry {
 	Snapshot: PhysicsRenderSnapshot | null;
@@ -25,6 +26,7 @@ export interface PhysicsSnapshotLease {
 }
 
 interface Lease extends PhysicsSnapshotLease {
+	Poses: PhysicsPoseFrame;
 	FrameId: number;
 	Epoch: number;
 	FirstStep: number;
@@ -64,6 +66,7 @@ export class PhysicsSnapshotWindow {
 	private readonly _leases: Lease[] = Array.from(
 		{ length: PhysicsSnapshotLeaseLimit },
 		() => ( {
+			Poses: new PhysicsPoseFrame(),
 			FrameId: 0, Epoch: 0, FirstStep: 0, LastStep: 0, Count: 0,
 			Indices: new Int32Array( PhysicsSnapshotWindowSize ),
 		} ),
@@ -104,6 +107,9 @@ export class PhysicsSnapshotWindow {
 		for ( let i = 0; i < this._entries.length; i++ ) {
 			indexBytes += this._entries[i]!.Poses.Bytes;
 		}
+		for ( let i = 0; i < this._leases.length; i++ ) {
+			indexBytes += this._leases[i]!.Poses.Bytes;
+		}
 		return {
 			"PhysicsSnapshots.received": this._received,
 			"PhysicsSnapshots.poseSnapshots": this._poseSnapshots,
@@ -121,12 +127,14 @@ export class PhysicsSnapshotWindow {
 	private Handle( message: PhysicsToRenderMessage ): void {
 		if ( message.Type === "reset" ) {
 			if ( message.Epoch > this._epoch ) {
+				this.InvalidatePoses();
 				this.DropWindow();
 				this._epoch = message.Epoch;
 				this._lastStep = -1;
 				this._failed = false;
 			}
 		} else if ( message.Type === "failed" ) {
+			this.InvalidatePoses();
 			this._failed = true;
 			this.DropWindow();
 		} else {
@@ -235,12 +243,23 @@ export class PhysicsSnapshotWindow {
 		slot: number, id: number, version: number, firstRawStep: number,
 		out: Float64Array, offset: number,
 	): boolean {
+		return this.PreparePoses( frameId, epoch, 0, rawStep )?.WritePose(
+			slot, id, version, firstRawStep, out, offset,
+		) ?? false;
+	}
+
+	/**
+	 * Select the immutable endpoints once for this frame, not once per body.
+	 */
+	public PreparePoses(
+		frameId: number, epoch: number, logicalStep: number, rawStep: number,
+	): PhysicsPoseFrame | null {
 		const lease = this.Find( frameId );
 
 		if ( this._failed || epoch !== this._epoch || !lease
 			|| lease.Epoch !== epoch
 			|| !( rawStep >= lease.FirstStep && rawStep <= lease.LastStep ) ) {
-			return false;
+			return null;
 		}
 		// A lease contains consecutive integer steps. An exact boundary needs
 		// only that snapshot; a fractional time needs its two neighbours.
@@ -249,13 +268,11 @@ export class PhysicsSnapshotWindow {
 		const a = this._entries[lease.Indices[first]!]!;
 		const b = this._entries[lease.Indices[last]!]!;
 
-		if ( !( a.Snapshot!.Step >= firstRawStep
-			&& b.Snapshot!.Step >= firstRawStep ) ) {
-			return false;
-		}
-		return a.Poses.WriteInterpolated(
-			b.Poses, slot, id, version, rawStep - a.Snapshot!.Step, out, offset,
+		lease.Poses.Set(
+			a.Poses, b.Poses, epoch, logicalStep, rawStep,
+			a.Snapshot!.Step, b.Snapshot!.Step,
 		);
+		return lease.Poses;
 	}
 
 	public Release( frameId: number ): void {
@@ -264,6 +281,7 @@ export class PhysicsSnapshotWindow {
 		if ( !lease ) {
 			return;
 		}
+		lease.Poses.Clear();
 		for ( let i = 0; i < lease.Count; i++ ) {
 			const index = lease.Indices[i]!;
 			const entry = this._entries[index]!;
@@ -276,6 +294,12 @@ export class PhysicsSnapshotWindow {
 		lease.FrameId = 0;
 		lease.Count = 0;
 		this._leased--;
+	}
+
+	private InvalidatePoses(): void {
+		for ( let i = 0; i < this._leases.length; i++ ) {
+			this._leases[i]!.Poses.Clear();
+		}
 	}
 
 	/** A scene clear cancels frames as well as the current snapshot window. */

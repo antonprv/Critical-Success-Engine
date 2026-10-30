@@ -1343,6 +1343,7 @@ describe( "RenderWorker", () => {
 		};
 		const registry = {
 			BindPhysicsPoses: vi.fn(),
+			ApplyPhysicsPoses: vi.fn(),
 			Spawn: vi.fn(),
 			Remove: vi.fn(),
 			SetVisible: vi.fn(),
@@ -1370,6 +1371,43 @@ describe( "RenderWorker", () => {
 		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
 		return gameLogicPort;
 	}
+
+	it( "samples after logic deltas, before lease release, including zero-delta fallback frames", async () => {
+		const { scene, registry } = await Start();
+		const physics = new FakePort();
+		const port = await Init( { physicsPort: physics } );
+		const out = new Float64Array( 7 );
+
+		physics.Receive( { Type: "reset", Epoch: 3 } );
+		for ( const step of [70, 71] ) {
+			physics.Receive( { Type: "snapshot", Id: step, Epoch: 3, Step: step,
+				Format: "render-poses", BodyCount: 1,
+				Buffer: new Float64Array( [0, 42, 7, step === 70 ? 1 : 3, 0, 0, 0, 0, 0, 1] ).buffer,
+				Copied: false } );
+		}
+		registry.ApplyPhysicsPoses.mockImplementation( ( snapshots, frameId, epoch, logical, raw ) => {
+			expect( snapshots.Read( frameId, 0 ) ).not.toBeNull();
+			expect( [epoch, logical, raw] ).toEqual( [3, 2.5, 70.5] );
+			expect( snapshots.WritePose( frameId, epoch, raw, 0, 42, 7, 70, out, 0 ) ).toBe( true );
+		} );
+		scene.loop!();
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 2.5,
+			physicsEpoch: 3, physicsRenderStep: 70.5, entityCount: 1,
+			buffer: new Float64Array( [0, -2, 0, 0, 0, 0, 0, 1, 0] ).buffer,
+			physicsBindings: { buffer: new Float64Array( [0, 42, 7, 3, 70, 2, 1] ).buffer, count: 1 } } );
+		expect( out[0] ).toBe( 2 );
+		expect( registry.BindPhysicsPoses.mock.invocationCallOrder[0] ).toBeLessThan( registry.ApplyTransformBatch.mock.invocationCallOrder[0]! );
+		expect( registry.ApplyTransformBatch.mock.invocationCallOrder[0] ).toBeLessThan( registry.ApplyPhysicsPoses.mock.invocationCallOrder[0]! );
+		const snapshots = registry.ApplyPhysicsPoses.mock.calls[0]![0];
+
+		expect( snapshots.Read( 1, 0 ) ).toBeNull();
+		registry.ApplyPhysicsPoses.mockReset();
+		scene.loop!();
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, renderStep: 3,
+			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		expect( registry.ApplyPhysicsPoses ).toHaveBeenCalledWith( snapshots, 2, 0, 3, NaN );
+		expect( snapshots.Read( 2, 0 ) ).toBeNull();
+	} );
 
 	it( "reads binding deltas before poses and returns their buffer separately", async () => {
 		const { scene, registry } = await Start();

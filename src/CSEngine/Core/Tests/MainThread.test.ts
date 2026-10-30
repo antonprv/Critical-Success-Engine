@@ -1360,26 +1360,33 @@ describe( "GameWorkers and Orchestrator", () => {
 		},
 	);
 
-	it( "opts into a direct physics channel only for snapshot bring-up", async () => {
-		history.replaceState( {}, "", "/?physicsSnapshots=1" );
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		const workers = new GameWorkers( Canvas(), false );
-		const render = ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!;
-		const physics = ( workers.PhysicsWorker as unknown as FakeWorker ).sent[0]!;
-		const renderInit = render.message as { physicsPort: MessagePort; };
-		const physicsInit = physics.message as { renderPort: MessagePort; renderCopiesBuffers: boolean; };
+	for ( const mode of ["1", "apply"] ) {
+		it( `opts into direct physics snapshots in mode ${ mode }`, async () => {
+			history.replaceState( {}, "", `/?physicsSnapshots=${ mode }` );
+			const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+			const workers = new GameWorkers( Canvas(), false );
+			const render = ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!;
+			const physics = ( workers.PhysicsWorker as unknown as FakeWorker ).sent[0]!;
+			const renderInit = render.message as { physicsPort: MessagePort; };
+			const physicsInit = physics.message as { renderPort: MessagePort; renderCopiesBuffers: boolean; };
 
-		try {
-			expect( renderInit.physicsPort instanceof MessagePort ).toBe( true );
-			expect( physicsInit.renderPort instanceof MessagePort ).toBe( true );
-			expect( physicsInit.renderCopiesBuffers ).toBe( false );
-			expect( render.transfer!.some( ( item ) => item === renderInit.physicsPort ) ).toBe( true );
-			expect( physics.transfer!.some( ( item ) => item === physicsInit.renderPort ) ).toBe( true );
-		} finally {
-			workers.Dispose();
-			history.replaceState( null, "", "/" );
-		}
-	} );
+			try {
+				if ( mode === "apply" ) {
+					expect( render.message ).toHaveProperty( "applyPhysicsPoses", true );
+				} else {
+					expect( render.message ).not.toHaveProperty( "applyPhysicsPoses" );
+				}
+				expect( renderInit.physicsPort instanceof MessagePort ).toBe( true );
+				expect( physicsInit.renderPort instanceof MessagePort ).toBe( true );
+				expect( physicsInit.renderCopiesBuffers ).toBe( false );
+				expect( render.transfer!.some( ( item ) => item === renderInit.physicsPort ) ).toBe( true );
+				expect( physics.transfer!.some( ( item ) => item === physicsInit.renderPort ) ).toBe( true );
+			} finally {
+				workers.Dispose();
+				history.replaceState( null, "", "/" );
+			}
+		} );
+	}
 
 	it( "start no SDF worker in a build without the Sdf module: nobody gets an SDF port", async () => {
 		vi.doMock( "virtual:cse/part/SdfWorker", () => ( { Part: null } ) );

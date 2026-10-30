@@ -7,6 +7,7 @@ import type {
 	MeshDescriptor,
 } from "../Protocol/RenderGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
+import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
 
 type Tuple3 = [number, number, number];
 
@@ -41,6 +42,10 @@ export interface WorkerRegistry {
 	OnGltfLoaded?: ( entityId: number ) => void;
 	readonly PhysicsPoseResources?: Record<string, number>;
 	BindPhysicsPoses( records: Float64Array, count: number ): void;
+	ApplyPhysicsPoses(
+		snapshots: PhysicsSnapshotWindow, frameId: number, epoch: number,
+		logicalStep: number, rawStep: number,
+	): void;
 	Spawn(
 		entityId: number,
 		mesh: MeshDescriptor,
@@ -55,7 +60,6 @@ export interface WorkerRegistry {
 	SetVisible( entityId: number, visible: boolean ): void;
 	SetColor( entityId: number, color: Tuple3 ): void;
 	Clear(): void;
-	/** A frame's poses (TRANSFORM_STRIDE doubles each), read in place. */
 	/** A frame's poses (TRANSFORM_STRIDE doubles each, by slot), in place. */
 	ApplyTransformBatch( frame: Float64Array, entityCount: number ): void;
 }

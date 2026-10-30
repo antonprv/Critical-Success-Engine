@@ -12,6 +12,10 @@ export type MainToRenderMessage =
 		gameLogicPort: MessagePort;
 		/** Optional direct physics snapshots (diagnostic bring-up). */
 		physicsPort?: MessagePort;
+		/**
+		 * Experimental application; the receive-only channel leaves this off.
+		 */
+		applyPhysicsPoses?: boolean;
 		/** The SDF worker's chunks (SdfToRender), if there is one. */
 		sdfPort?: MessagePort;
 		/** CSRender's backend (?gpu=webgpu|webgl2; else the best there is). */

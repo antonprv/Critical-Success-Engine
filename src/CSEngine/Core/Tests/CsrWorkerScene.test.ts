@@ -11,6 +11,8 @@ import { CsScene, type CsModel, type CsModels } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
+import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotWindow";
+import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 
 afterEach( () => {
 	vi.useRealTimers();
@@ -253,14 +255,246 @@ describe( "the game's entities in CSRender", () => {
 	const Pose: [ number, number, number, number, number, number, number ] = [ 0, 0, 0, 0, 0, 0, 1 ];
 
 	/** A registry on a scene of its own, its models loaded by the test. */
-	function Registry() {
+	function Registry( directPhysics = false ) {
 		const scene = new CsScene();
 		const loads: { url: string; resolve: ( model: CsModel ) => void; reject: ( error: Error ) => void; }[] = [];
 		const Load = vi.fn( ( url: string ) => new Promise<CsModel>( ( resolve, reject ) => loads.push( { url, resolve, reject } ) ) );
 		const MakeModels = vi.fn( async () => ( { Load } as unknown as CsModels ) );
 
-		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels ) };
+		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels, true, directPhysics ) };
 	}
+
+	/** Complete snapshots on the same bounded receiver used by RenderWorker. */
+	function Snapshots() {
+		const port = {
+			onmessage: null as ( ( event: { data: PhysicsToRenderMessage; } ) => void ) | null,
+			postMessage: vi.fn(),
+		};
+		const window = new PhysicsSnapshotWindow( port as unknown as MessagePort );
+		const Send = ( step: number, records: number[][], epoch = 3 ): void => {
+			port.onmessage!( { data: {
+				Type: "snapshot", Id: step + 1, Epoch: epoch, Step: step,
+				Format: "render-poses", BodyCount: records.length,
+				Buffer: new Float64Array( records.flat() ).buffer, Copied: false,
+			} } );
+		};
+		const Reset = ( epoch: number ): void => port.onmessage!( { data: { Type: "reset", Epoch: epoch } } );
+
+		Reset( 3 );
+		return { window, Send, Reset, Fail: () => port.onmessage!( { data: { Type: "failed" } } ) };
+	}
+
+	const Record = ( slot: number, x: number, id = 42, version = 7 ): number[] => [slot, id, version, x, 0, 0, 0, 0, 0, 1];
+	const Box = { shape: RendMesh.Box as const, size: [1, 1, 1] as [number, number, number] };
+	const Bind = ( registry: CsrRegistry, slot = 0, id = 42, version = 7, epoch = 3, firstRaw = 70, firstLogical = 2, enabled = 1 ): void => {
+		registry.BindPhysicsPoses( new Float64Array( [slot, id, version, epoch, firstRaw, firstLogical, enabled] ), 1 );
+	};
+
+	it( "applies direct poses and restores the latest logic pose without another delta", () => {
+		const { registry } = Registry( true );
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 42, Box, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 );
+		Bind( registry );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] );
+		window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [2, 0, 0] );
+		expect( registry.PhysicsPoseResources ).toMatchObject( { "PhysicsPoses.active": 1, "PhysicsPoses.applied": 1 } );
+		// The logic delta is retained independently of the visible direct pose.
+		const logic = new Float64Array( [0, -3, 0, 0, 0, 0, 0, 1] );
+
+		registry.ApplyTransformBatch( logic, 1 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 2 );
+		logic.fill( 999 ); // Its transferred frame buffer is already reusable.
+		window.Release( 1 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3, 72 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -3 );
+		expect( registry.PhysicsPoseResources ).toMatchObject( { "PhysicsPoses.active": 0, "PhysicsPoses.restored": 1 } );
+		registry.ApplyPhysicsPoses( window, 3, 0, 3, NaN );
+		expect( registry.PhysicsPoseResources["PhysicsPoses.restored"] ).toBe( 1 );
+		// A later fully covered frame can resume direct interpolation.
+		window.Retain( 4 );
+		registry.ApplyPhysicsPoses( window, 4, 3, 2.75, 70.75 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 2.5 );
+		registry.Clear();
+		expect( registry.PhysicsPoseResources["PhysicsPoses.active"] ).toBe( 0 );
+	} );
+
+	for ( const directPhysics of [false, true] ) {
+		it( `ignores invalid and missing frame slots (direct: ${ directPhysics })`, () => {
+			const { registry } = Registry( directPhysics );
+
+			registry.Spawn( 42, Box, Pose, undefined, 0 );
+			for ( const slot of [-1, 99, 0.5, 2 ** 32, NaN, Infinity] ) {
+				registry.ApplyTransformBatch( new Float64Array( [slot, 9, 0, 0, 0, 0, 0, 1] ), 1 );
+			}
+			expect( registry.Describe( 42 )!.Position[0] ).toBe( 0 );
+			registry.ApplyTransformBatch( new Float64Array( [0, 1, 0, 0, 0, 0, 0, 1] ), 1 );
+			expect( registry.Describe( 42 )!.Position[0] ).toBe( 1 );
+		} );
+	}
+
+	it( "keeps a physics-bound light on logic poses with direct sampling enabled", () => {
+		const { registry, scene } = Registry( true );
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 7, { shape: RendMesh.Light, kind: "Point", intensity: 1, range: 2 }, Pose, undefined, 10 );
+		Bind( registry, 10, 7 );
+		Send( 70, [Record( 10, 9, 7 )] ); Send( 71, [Record( 10, 9, 7 )] ); window.Retain( 1 );
+		registry.ApplyTransformBatch( new Float64Array( [10, 1, 0, 0, 0, 0, 0, 1] ), 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( scene.Lights.Points[0]!.position.x ).toBe( 1 );
+		expect( registry.PhysicsPoseResources["PhysicsPoses.active"] ).toBe( 0 );
+	} );
+
+	it( "grows fallback storage, preserves active slots, and keeps bare WebGL1 poses", () => {
+		const scene = new CsScene();
+		const registry = new CsrRegistry( scene, async () => ( {} as CsModels ), false, true );
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 42, Box, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 );
+		Bind( registry );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] );
+		window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		registry.Spawn( 99, Box, [-5, 0, 0, 0, 0, 0, 1], undefined, 200 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.PhysicsPoseResources["PhysicsPoses.active"] ).toBe( 1 );
+		window.Release( 1 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3, 72 );
+		expect( scene.Scene.children.some( ( child ) => child.position.x === -2 ) ).toBe( true );
+		expect( scene.Scene.children.some( ( child ) => child.position.x === -5 ) ).toBe( true );
+	} );
+
+	it( "requires the channel and explicit application opt-in", async () => {
+		const { registry } = Registry();
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 42, Box, Pose, undefined, 0 ); Bind( registry );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] );
+		window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 0 );
+		const { Make } = Three();
+		const part = await Part.Create( Init( { physicsPort: {} as MessagePort } ), { Make } );
+
+		part.Registry.Spawn( 42, Box, Pose, undefined, 0 ); Bind( part.Registry );
+		part.Registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( part.Registry.Describe( 42 )!.Position[0] ).toBe( 0 );
+		const apply = await Part.Create( Init( { physicsPort: {} as MessagePort, applyPhysicsPoses: true } ), { Make } );
+
+		apply.Registry.Spawn( 42, Box, Pose, undefined, 0 ); Bind( apply.Registry );
+		apply.Registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( apply.Registry.Describe( 42 )!.Position[0] ).toBe( 2 );
+	} );
+
+	it( "rejects early logical/raw time, missing endpoints and foreign bindings", () => {
+		const { registry } = Registry( true );
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 42, Box, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 );
+		Bind( registry, 0, 42, 7, 3, 71, 2 );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] );
+		window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 ); // Lower endpoint before firstRaw.
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 1.9, 71 ); // First logical pose not accepted.
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2, 71 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 3 );
+		registry.ApplyPhysicsPoses( window, 1, 2, 2, 71 ); // Foreign world restores.
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		window.Release( 1 );
+		Send( 72, [] ); window.Retain( 2 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3, 71.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		Bind( registry, 0, 99 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3, 71 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+	} );
+
+	it( "teleport and interpolation cancellation restore before a zero-delta frame", () => {
+		const { registry } = Registry( true );
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 42, Box, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 );
+		Bind( registry );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] ); window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		Bind( registry, 0, 42, 8, 0, -1, -1 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 3, 71 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		window.Release( 1 );
+		Send( 72, [Record( 0, 10, 42, 8 )] ); Send( 73, [Record( 0, 12, 42, 8 )] );
+		Bind( registry, 0, 42, 8, 3, 72, 3 ); window.Retain( 2 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3.5, 72.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 11 );
+		Bind( registry, 0, 42, 8, 3, 72, 3, 0 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		Bind( registry, 0, 42, 8, 3, 72, 3 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3.5, 72.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 11 );
+	} );
+
+	it( "reset and failure fall back, while sleeping complete poses stay usable", () => {
+		const { registry } = Registry( true );
+		const { window, Send, Reset, Fail } = Snapshots();
+
+		registry.Spawn( 42, Box, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 ); Bind( registry );
+		Send( 70, [Record( 0, 2 )] ); Send( 71, [Record( 0, 2 )] ); window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 2 );
+		Fail(); registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+		Reset( 4 ); Bind( registry, 0, 42, 7, 4, 0, 0 );
+		Send( 0, [Record( 0, 4 )], 4 ); Send( 1, [Record( 0, 4 )], 4 ); window.Retain( 2 );
+		registry.ApplyPhysicsPoses( window, 2, 4, 0.5, 0.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( 4 );
+		Reset( 5 ); registry.ApplyPhysicsPoses( window, 2, 4, 0.5, 0.5 );
+		expect( registry.Describe( 42 )!.Position[0] ).toBe( -2 );
+	} );
+
+	it( "deletion and slot reuse cannot apply an old body's pose or fallback", () => {
+		const { registry } = Registry( true );
+		const { window, Send } = Snapshots();
+
+		registry.Spawn( 42, Box, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 ); Bind( registry );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] ); window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		registry.Spawn( 99, Box, [-5, 0, 0, 0, 0, 0, 1], undefined, 0 );
+		expect( registry.PhysicsPoseResources["PhysicsPoses.active"] ).toBe( 0 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 99 )!.Position[0] ).toBe( -5 );
+		Bind( registry, 0, 99, 8 );
+		registry.Remove( 42 ); registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 99 )!.Position[0] ).toBe( -5 );
+		registry.Remove( 99 ); registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 99 ) ).toBeNull();
+	} );
+
+	it( "a late glTF uses the newest logic fallback, then direct poses and restoration", async () => {
+		const { registry, scene, loads } = Registry( true );
+		const { window, Send } = Snapshots();
+		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
+
+		registry.Spawn( 42, mesh, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 ); Bind( registry );
+		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] ); window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.PhysicsPoseResources["PhysicsPoses.applied"] ).toBe( 0 );
+		registry.ApplyTransformBatch( new Float64Array( [0, -3, 0, 0, 0, 0, 0, 1] ), 1 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) );
+		loads[0]!.resolve( { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] } );
+		await vi.waitFor( () => expect( scene.Has( 42 ) ).toBe( true ) );
+		const model = scene.Scene.children.find( ( child ) => child.position.x === -3 )!;
+
+		expect( model ).toBeDefined();
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( model.position.x ).toBe( 2 );
+		window.Release( 1 ); registry.ApplyPhysicsPoses( window, 2, 0, 3, NaN );
+		expect( model.position.x ).toBe( -3 );
+	} );
 
 	it( "authorizes only the ready mesh for a bound slot and version", () => {
 		const { scene, registry } = Registry();
@@ -274,11 +508,11 @@ describe( "the game's entities in CSRender", () => {
 		expect( ready() ).toBe( false );
 		registry.Spawn( 42, box, Pose, undefined, 0 );
 		expect( ready() ).toBe( true );
-		expect( registry.PhysicsPoseResources ).toEqual( { "PhysicsBindings.confirmed": 1, "PhysicsBindings.ready": 1 } );
+		expect( registry.PhysicsPoseResources ).toMatchObject( { "PhysicsBindings.confirmed": 1, "PhysicsBindings.ready": 1 } );
 		bind( 42, 8, 0 );
 		expect( ready() ).toBe( false );
 		expect( ready( 42, 8 ) ).toBe( false );
-		expect( registry.PhysicsPoseResources ).toEqual( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
+		expect( registry.PhysicsPoseResources ).toMatchObject( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
 		bind( 42, 8 );
 		expect( ready( 42, 8 ) ).toBe( true );
 		bind( 42, 8, 3, 0 );
@@ -300,7 +534,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( ready( 99, 9 ) ).toBe( false );
 		expect( scene.Lights.Count ).toBe( 1 );
 		registry.Clear();
-		expect( registry.PhysicsPoseResources ).toEqual( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
+		expect( registry.PhysicsPoseResources ).toMatchObject( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
 		registry.Spawn( 99, box, Pose, undefined, 0 );
 		expect( ready( 99, 9 ) ).toBe( false );
 	} );

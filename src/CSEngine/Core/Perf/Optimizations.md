@@ -88,6 +88,76 @@ at 148.6 fps; their remaining limits and profiler work are in section 0.
 Evidence, every attempt and viewed physics frames:
 %TEMP%/cse-pose-reader-20261030; logs %TEMP%/cse-direct-sampling-*.log.
 
+## 2026-10-31: experimental direct physics pose application
+
+The early measurements in this entry used end-of-window sampling. Saturated
+channels are incomplete; they cannot establish complete-window acceptance.
+The collection fix and final evidence are recorded below.
+
+`physicsSnapshots=apply` samples the pinned interval after GameLogic deltas and
+before releasing its lease. Confirmed bindings use a dense slot list. The reader
+selects the two snapshots once per frame and checks both body identities, motion
+versions and accepted time boundaries. Its arrays and readers are reused.
+A separate latest GameLogic pose restores coverage loss, cancellation or failure,
+even without a new pose delta. Loading glTF models retain their fallback until
+ready; slot reuse cannot restore a previous owner's pose.
+
+The default and `physicsSnapshots=1` still draw GameLogic poses. Application is
+experimental: the original implementation regressed physics-2000 to 1061.7 fps
+and physics-stress to 3020.7. Selecting the interval once and separating the hot
+Float64Array fallback copy from cold JS-array spawn initialization reduced its
+cost, but did not make it an accepted optimization. Earlier profiles and all
+candidates remain in %TEMP%/cse-direct-apply-20261030.
+
+Resumed Core baseline: 958 tests, 82 files, 100% coverage (89.16 s). The early
+E builds retain the same 48 runtime files per project, verified by SHA-256.
+Full receive-only harness: 24 scenes, 3 x 4 s, 2 s warm-up, RTX 4070 / WebGPU,
+no page/worker errors. All 24 still miss hitch gates. Below 600 fps:
+
+| Scenario | fps / CPU clock, % | 1% / 0.1% low | longest / start, ms |
+|---|---:|---:|---:|
+| sdf-dynamic-16 | 581.5 / 40 | 60.3 / 32.1 | 46.945 / 29.005 |
+| sdf-grass | 370.1 / 66 | 100.7 / 79.6 | 12.565 / 35.850 |
+| sdf-lod | 564.3 / 63 | 73.3 / 42.8 | 27.085 / 104.755 |
+| sdf-digging | 256.2 / 40 | 35.9 / 31.1 | 32.205 / 68.550 |
+
+The harness exits 1 for historical baseline comparisons of grass, LOD and digging;
+their clocks are not matched. These results do not establish a new regression
+against that baseline. Evidence: resume-full-* in the same TEMP folder.
+
+The final F candidate selects the fallback mode once per batch and restores the
+ordinary receive loop separately, including its direct pool call. Final version-3
+controls use complete windows, 3 x 4 s and a 2 s warm-up, without diagnostic flags:
+
+| Scenario | A fps / CPU, % | F fps / CPU, % | A 1% / 0.1% low | F 1% / 0.1% low |
+|---|---:|---:|---:|---:|
+| entities-10k | 2982.2 / 59 | 3084.4 / 61 | 470.1 / 168.8 | 503.0 / 163.2 |
+| forward-plus-lights | 4169.1 / 56 | 4547.1 / 60 | 442.0 / 163.0 | 489.0 / 158.4 |
+| physics-2000 | 1820.8 / 51 | 1968.2 / 50 | 327.8 / 134.6 | 313.1 / 136.6 |
+
+No speedup is claimed: clocks vary, and the light scene still lacks a strict
+same-clock pair. The final full F run also measures entities-10k at 3073.5 fps /
+60% and physics-2000 at 1997.9 / 52%. Evidence: sampling3-A-* and
+sampling3-F-control-*; the candidate is not accepted as a completed optimization.
+
+Application remains expensive: physics-2000 1312.5 fps / 57% (lows 339.6 / 144.1),
+physics-stress 3594.3 / 62% (521.4 / 166.7), interop 1829.7 / 70% (503.4 / 183.0).
+Their longest/start frames are 8.770/28.330, 13.330/13.740 and 9.640/12.210 ms.
+The clocks differ from the default path, so these are not exact regression
+percentages. The first scene reports 2000 active direct bodies, 48,370,000 applied
+poses and 16,000 restorations: the experimental path really runs. It remains off
+by default. Evidence: sampling3-F-apply-*.
+
+The final WebGPU QA passes eleven states through actual MessageChannel transfers
+and a delayed glTF: fallback, direct, gap, teleport, pending, loaded, model-direct,
+model-gap, sleeping, failure and reused slot. All eleven PNGs were viewed; pixel
+position/colour checks pass, no errors. The orange mesh moves right for direct
+poses and left for fallback; the reused slot gets the new blue mesh's own pose.
+The apply physics-2000 screenshot and all nine stress frames were viewed too:
+paddle and blue block move; some balls leave the arena in ordinary mode as well.
+These images do not establish CCD correctness. Evidence: qa-resume-20261031 and
+sampling3-F-apply-screens in the same TEMP folder.
+
 ## 2026-10-31: complete performance windows
 
 PerfSamples retains 16,384 values per channel. Reading only at a window's end

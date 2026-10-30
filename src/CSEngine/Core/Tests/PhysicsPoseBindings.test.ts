@@ -7,6 +7,45 @@ import {
 } from "../Source/Workers/Render/PhysicsPoseBindings";
 
 describe( "ordered physics pose bindings", () => {
+	it(
+		"keeps a dense confirmed list through growth, replacement and swap "
+			+ "removal",
+		() => {
+			const bindings = new PhysicsPoseBindings();
+			const update = ( slot: number, enabled = 1, version = 7 ): void => {
+				bindings.Update(
+					new Float64Array( [slot, 42, version, 3, 70, 2, enabled] ),
+					1,
+				);
+			};
+			const slots = (): number[] => Array.from(
+				bindings.Slots.subarray( 0, bindings.Count ),
+			);
+
+			expect( slots() ).toEqual( [] );
+			update( 1 ); update( 4 ); update( 200 );
+			expect( slots() ).toEqual( [1, 4, 200] );
+			update( 200, 1, 8 );
+			expect( slots() ).toEqual( [1, 4, 200] );
+			expect(
+				Array.from( bindings.Records.subarray( 200 * 6, 200 * 6 + 6 ) ),
+			)
+				.toEqual( [42, 8, 3, 70, 2, 1] );
+			update( 1, 0 );
+			expect( slots() ).toEqual( [200, 4] );
+			update( 200, 0 );
+			expect( slots() ).toEqual( [4] );
+			update( 4, 1, 0 );
+			expect( slots() ).toEqual( [] );
+			update( 4, 0 ); update( 1 ); update( 5000 );
+			expect( slots() ).toEqual( [1, 5000] );
+			bindings.Clear();
+			expect( slots() ).toEqual( [] );
+			update( 5000 ); update( 1 );
+			expect( slots() ).toEqual( [5000, 1] );
+		},
+	);
+
 	it( "requires identity, version, world, and both lower time bounds", () => {
 		const bindings = new PhysicsPoseBindings();
 		const record = new Float64Array( [0, 42, 7, 3, 70, 2, 1] );

@@ -116,12 +116,12 @@ export class GameWorkers {
 	private WireWorkers( canvas: HTMLCanvasElement, devMode: boolean ): void {
 		const render = new MessageChannel();
 		const physics = this.PhysicsWorker ? new MessageChannel() : null;
-		// Bring up buffer ownership before switching visible poses to this
-		// path.
+		const physicsSnapshotMode = new URLSearchParams( location.search )
+			.get( "physicsSnapshots" );
+		// Receive-only bring-up and experimental pose application are separate.
 		const physicsRender = this.PhysicsWorker
-			&& new URLSearchParams( location.search ).get(
-				"physicsSnapshots",
-			) === "1"
+			&& ( physicsSnapshotMode === "1"
+				|| physicsSnapshotMode === "apply" )
 			? new MessageChannel() : null;
 		const audio = this.AudioWorker ? new MessageChannel() : null;
 		const ui = new MessageChannel();
@@ -134,6 +134,7 @@ export class GameWorkers {
 		this.InitRender(
 			canvas, devMode, render.port2, sdfRender?.port2,
 			physicsRender?.port2,
+			physicsSnapshotMode === "apply",
 		);
 		if ( this.PhysicsWorker ) {
 			this.InitPhysics(
@@ -170,11 +171,15 @@ export class GameWorkers {
 		gameLogicPort: MessagePort,
 		sdfPort: MessagePort | undefined,
 		physicsPort: MessagePort | undefined,
+		applyPhysicsPoses: boolean,
 	): void {
 		const offscreenCanvas = canvas.transferControlToOffscreen();
 		const message: MainToRenderMessage = {
 			type: RenderMsg.Init,
 			...physicsPort ? { physicsPort } : {},
+			...physicsPort && applyPhysicsPoses
+				? { applyPhysicsPoses: true }
+				: {},
 			canvas: offscreenCanvas,
 			gameLogicPort,
 			...sdfPort ? { sdfPort } : {},

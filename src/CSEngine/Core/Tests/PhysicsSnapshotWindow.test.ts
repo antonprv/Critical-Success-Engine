@@ -342,6 +342,95 @@ const Pose = (
 ): number[] => [slot, id, version, ...pose];
 
 describe( "sampling a pinned complete physics pose", () => {
+	it(
+		"prepares a bound reader once and revokes it on release, reset and "
+			+ "failure",
+		() => {
+			const { window, sender, SendPoses, Flush } = Pipeline();
+			const records = new Float64Array( 12 );
+			const out = new Float64Array( 9 ).fill( 123 );
+
+			records.set( [42, 7, 1, 70, 2, 1], 6 );
+			SendPoses( 70, [Pose( 3, 42, 7, [1, 0, 0, 0, 0, 0, 1] )] );
+			SendPoses( 71, [Pose( 3, 42, 7, [3, 0, 0, 0, 0, 0, 1] )] );
+			Flush(); window.Retain( 1 );
+			const reader = window.PreparePoses( 1, 1, 2.5, 70.5 )!;
+
+			expect( reader.WriteBoundPose( 3, 42, records, 6, out, 1 ) )
+				.toBe( true );
+			expect( Array.from( out ) )
+				.toEqual( [123, 2, 0, 0, 0, 0, 0, 1, 123] );
+			for ( const [field, value] of [
+				[0, 99],
+				[1, 8],
+				[2, 2],
+				[3, 71],
+				[4, 3],
+				[5, 0],
+			] ) {
+				const original = records[6 + field!]!;
+
+				records[6 + field!] = value!;
+				out.fill( 123 );
+				expect( reader.WriteBoundPose( 3, 42, records, 6, out, 1 ) )
+					.toBe( false );
+				expect( Array.from( out ) ).toEqual( Array( 9 ).fill( 123 ) );
+				records[6 + field!] = original;
+			}
+			expect( window.PreparePoses( 1, 1, 2.5, 71 ) ).toBe( reader );
+			expect( reader.WriteBoundPose( 3, 42, records, 6, out, 1 ) )
+				.toBe( true );
+			expect( out[1] ).toBe( 3 );
+			window.Release( 1 );
+			expect( reader.WriteBoundPose( 3, 42, records, 6, out, 1 ) )
+				.toBe( false );
+			window.Retain( 2 );
+			const failed = window.PreparePoses( 2, 1, 2.5, 70.5 )!;
+
+			sender.Fail(); Flush();
+			expect( failed.WriteBoundPose( 3, 42, records, 6, out, 1 ) )
+				.toBe( false );
+			window.Clear(); sender.Reset(); Flush();
+			SendPoses( 70, [Pose( 3 )] ); SendPoses( 71, [Pose( 3 )] ); Flush();
+			window.Retain( 3 );
+			const reset = window.PreparePoses( 3, 2, 2.5, 70.5 )!;
+
+			sender.Reset(); Flush();
+			expect( reset.WriteBoundPose( 3, 42, records, 6, out, 1 ) )
+				.toBe( false );
+		},
+	);
+
+	it(
+		"interpolates changes to every pose field and holds a constant "
+			+ "complete pose",
+		() => {
+			for ( let field = 0; field < 7; field++ ) {
+				const { window, SendPoses, Flush } = Pipeline();
+				const a = [0, 0, 0, 0, 0, 0, 1];
+				const b = [...a];
+				const out = new Float64Array( 7 );
+
+				b[field] = field === 6 ? -1 : 1;
+				SendPoses( 0, [Pose( 0, 42, 7, a )] );
+				SendPoses( 1, [Pose( 0, 42, 7, b )] ); Flush();
+				window.Retain( 1 );
+				expect( window.WritePose( 1, 1, 0.5, 0, 42, 7, 0, out, 0 ) )
+					.toBe( true );
+				if ( field < 3 ) {
+					expect( out[field] ).toBe( 0.5 );
+				} else if ( field === 6 ) {
+					// Antipodal rotations take the short arc.
+					expect( out[6] ).toBe( 1 );
+				} else {
+					expect( out[field] ).toBeCloseTo( 1 / Math.sqrt( 5 ) );
+					expect( out[6] ).toBeCloseTo( 2 / Math.sqrt( 5 ) );
+				}
+				window.Clear();
+			}
+		},
+	);
+
 	for ( const copied of [false, true] ) {
 		it(
 			"indexes reordered records and nlerps in place "

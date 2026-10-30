@@ -12,6 +12,25 @@ const Stride = PhysicsBindingStride - 1;
 export class PhysicsPoseBindings {
 	private _data = new Float64Array( 64 * Stride );
 
+	private _slots = new Int32Array( 64 );
+
+	/** Dense-list position + 1; zero means not confirmed. */
+	private _positions = new Uint32Array( 64 );
+
+	private _count = 0;
+
+	public get Slots(): Int32Array {
+		return this._slots;
+	}
+
+	public get Records(): Float64Array {
+		return this._data;
+	}
+
+	public get Count(): number {
+		return this._count;
+	}
+
 	public Update( records: Float64Array, count: number ): void {
 		for ( let i = 0; i < count; i++ ) {
 			const from = i * PhysicsBindingStride;
@@ -25,9 +44,31 @@ export class PhysicsPoseBindings {
 
 				grown.set( this._data );
 				this._data = grown;
+				const capacity = grown.length / Stride;
+				const slots = new Int32Array( capacity );
+				const positions = new Uint32Array( capacity );
+
+				slots.set( this._slots );
+				positions.set( this._positions );
+				this._slots = slots;
+				this._positions = positions;
 			}
 			for ( let k = 0; k < Stride; k++ ) {
 				this._data[at + k] = records[from + 1 + k]!;
+			}
+			const position = this._positions[slot]!;
+
+			if ( this.IsConfirmed( slot ) ) {
+				if ( position === 0 ) {
+					this._slots[this._count] = slot;
+					this._positions[slot] = ++this._count;
+				}
+			} else if ( position > 0 ) {
+				const moved = this._slots[--this._count]!;
+
+				this._slots[position - 1] = moved;
+				this._positions[moved] = position;
+				this._positions[slot] = 0;
 			}
 		}
 	}
@@ -62,5 +103,7 @@ export class PhysicsPoseBindings {
 
 	public Clear(): void {
 		this._data.fill( 0 );
+		this._positions.fill( 0 );
+		this._count = 0;
 	}
 }
