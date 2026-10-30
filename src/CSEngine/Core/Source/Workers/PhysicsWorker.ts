@@ -8,6 +8,7 @@ import { PhysicsMsg, PhysState } from "./Common/CommonEnums";
 import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
+import { PhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
 import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
@@ -17,6 +18,7 @@ import type {
 import type { MainToPhysicsMessage } from "./Protocol/PhysicsProtocol";
 
 let world: PhysicsWorld | null = null;
+let renderSnapshots: PhysicsSnapshotSender | null = null;
 let gameLogicPort: MessagePort | null = null;
 let running = false;
 let fixedTimestepMs = 1000 / 60;
@@ -177,6 +179,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 	try {
 		const begin = perf.Begin();
 		const result = simulation.Step( fixedTimestepMs / 1000 );
+		renderSnapshots?.Send( result.step, result.bodyCount, result.bodies );
 		perf.End( "physics", begin );
 		perf.Add( "bodies", result.bodyCount );
 
@@ -204,6 +207,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 		}
 		Post( message, transfer );
 	} catch ( error ) {
+		renderSnapshots?.Fail();
 		Logger.LogException(
 			error,
 			"[PhysicsWorker] step failed - stopping the simulation:",
@@ -258,6 +262,10 @@ function InitializeWorld(
 	message: MainToPhysicsMessage & { type: PhysicsMsg.Init; },
 ): void {
 	gameLogicPort = message.gameLogicPort;
+	renderSnapshots = message.renderPort
+		? new PhysicsSnapshotSender(
+			message.renderPort, message.renderCopiesBuffers ?? false,
+		) : null;
 	fixedTimestepMs = message.fixedTimestepMs;
 	gameLogicPort.onmessage = (
 		event: MessageEvent<GameLogicToPhysicsMessage>,
@@ -303,7 +311,10 @@ function InitializeWorld(
 			clearTimeout( watchdog );
 			world = new PhysicsWorld( bridge );
 			// a recreated world (a scene load) gets the SDF chunks again
-			world.OnSdfReset = () => sdfPort?.postMessage( { Type: "reset" } );
+			world.OnSdfReset = () => {
+				sdfPort?.postMessage( { Type: "reset" } );
+				renderSnapshots?.Reset();
+			};
 			world.CreateWorld( message.settings );
 			for ( const queued of pendingSdf.splice( 0 ) ) {
 				world.HandleSdf( queued );
@@ -331,6 +342,7 @@ function InitializeWorld(
 					+ "physics is disabled this session.",
 			);
 			failed = true;
+			renderSnapshots?.Fail();
 			pendingMessages = [];
 			pendingSdf = [];
 			// Tell GameLogic right away, so it neither waits for a "ready" that

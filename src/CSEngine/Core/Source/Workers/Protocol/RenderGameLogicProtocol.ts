@@ -78,6 +78,11 @@ export type RenderToGameLogicMessage =
 		type: RenderMsg.FrameRequest;
 		frameId: number;
 		time: number;
+		/** A pinned raw snapshot window, not yet per-body pose readiness. */
+		physicsEpoch?: number;
+		/** Raw physics indices: require conversion from Time.RenderStep. */
+		physicsFirstStep?: number;
+		physicsLastStep?: number;
 		buffers?: ArrayBuffer[];
 	}
 	| { type: RenderMsg.SyncAck; token: number; };

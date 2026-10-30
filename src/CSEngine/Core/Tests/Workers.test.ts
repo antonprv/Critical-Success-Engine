@@ -937,6 +937,45 @@ describe( "PhysicsWorker", () => {
 		state: PhysState;
 	}[] ).filter( ( m ) => m.state === PhysState.Step );
 
+	it( "sends bounded direct snapshots, scene epochs and failures without blocking simulation", async () => {
+		for ( const copied of [false, true] ) {
+			const port = await Start( () => Promise.resolve( {} ) );
+			const render = new FakePort();
+
+			fakeSelf.Send( { type: PhysicsMsg.Init, gameLogicPort: port, renderPort: render,
+				...copied ? { renderCopiesBuffers: true } : {},
+				settings: { gravity: [0, -20, 0] }, fixedTimestepMs: 10 } );
+			await flush();
+			expect( render.sent[0] ).toEqual( { Type: "reset", Epoch: 1 } );
+			for ( let i = 0; i < 25; i++ ) {
+				advance( 10 );
+			}
+			const snapshots = render.sent.filter( ( item ) => ( item as { Type: string; } ).Type === "snapshot" );
+
+			expect( snapshots ).toHaveLength( 16 );
+			expect( snapshots[0] ).toMatchObject( { Epoch: 1, Step: 1, Copied: copied } );
+			expect( steps( port ) ).toHaveLength( 25 );
+			World.instances[0]!.CreateWorld( {} );
+			expect( render.sent.at( -1 ) ).toEqual( { Type: "reset", Epoch: 2 } );
+			World.instances[0]!.stepError = new Error( "stopped" );
+			SilenceConsole();
+			advance( 10 );
+			expect( render.sent.at( -1 ) ).toEqual( { Type: "failed" } );
+			fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		}
+	} );
+
+	it( "reports a loader failure to the direct snapshot receiver too", async () => {
+		SilenceConsole();
+		const port = await Start( () => Promise.reject( new Error( "missing" ) ) );
+		const render = new FakePort();
+
+		fakeSelf.Send( { type: PhysicsMsg.Init, gameLogicPort: port, renderPort: render,
+			settings: { gravity: [0, -20, 0] }, fixedTimestepMs: 10 } );
+		await flush();
+		expect( render.sent ).toEqual( [{ Type: "failed" }] );
+	} );
+
 	it( "on the desktop's native library when the host gives one, not the WebAssembly one", async () => {
 		const wasm = vi.fn( () => new Promise( () => undefined ) );
 		const native = { native: true };
@@ -1305,6 +1344,55 @@ describe( "RenderWorker", () => {
 		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
 		return gameLogicPort;
 	}
+
+	it( "leases direct snapshots until frame replies, and cancels leases with the scene", async () => {
+		const { scene, registry } = await Start();
+		const physics = new FakePort();
+		const diagnostics = new MessageChannel();
+		const reports: { Gauges: Record<string, number>; }[] = [];
+
+		fakeSelf.Send( { type: "cse:diagnostics", port: diagnostics.port2 } );
+		const port = await Init( { physicsPort: physics } );
+		const probe = ( globalThis as unknown as { __csePerf: { Info(): Record<string, unknown>; }; } ).__csePerf;
+		const snapshot = ( step: number ): void => physics.Receive( {
+			Type: "snapshot", Id: step + 1, Epoch: 1, Step: step,
+			BodyCount: 0, Buffer: new ArrayBuffer( 8 ), Copied: false,
+		} );
+
+		physics.Receive( { Type: "reset", Epoch: 1 } );
+		for ( let step = 0; step < 4; step++ ) {
+			snapshot( step );
+		}
+		scene.loop!(); scene.loop!();
+		expect( port.sent.at( -1 ) ).toMatchObject( {
+			frameId: 2, physicsEpoch: 1, physicsFirstStep: 0, physicsLastStep: 3,
+		} );
+		for ( let step = 4; step < 104; step++ ) {
+			snapshot( step );
+		}
+		expect( probe.Info() ).toMatchObject( {
+			"PhysicsSnapshots.received": 104, "PhysicsSnapshots.leases": 2,
+			"PhysicsSnapshots.held": 8,
+		} );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 1.5,
+			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		expect( probe.Info()["PhysicsSnapshots.leases"] ).toBe( 1 );
+		diagnostics.port1.onmessage = ( event ) => reports.push( event.data );
+		diagnostics.port1.postMessage( { Op: "memory" } );
+		await vi.waitFor( () => expect( reports ).toHaveLength( 1 ) );
+		expect( reports[0]!.Gauges["PhysicsSnapshots.leases"] ).toBe( 1 );
+		diagnostics.port1.close();
+		scene.loop!();
+		expect( port.sent.at( -1 ) ).toMatchObject( {
+			frameId: 3, physicsEpoch: 1, physicsFirstStep: 100, physicsLastStep: 103,
+		} );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		expect( probe.Info() ).toMatchObject( {
+			"PhysicsSnapshots.held": 0, "PhysicsSnapshots.bytes": 0,
+			"PhysicsSnapshots.leases": 0,
+		} );
+		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
+	} );
 
 	it( "takes the console's frame limits and reports what the GPU holds", async () => {
 		const { scene } = await Start();

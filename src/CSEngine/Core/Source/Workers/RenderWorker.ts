@@ -9,6 +9,8 @@ import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
+import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
+import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
@@ -34,7 +36,7 @@ const frameLimit = { VSync: true, MaxFps: 0 };
  * requests a frame from GameLogic (at most MaxOutstanding unanswered, so a slow
  * GameLogic can't build a queue) and draws the latest one received.
  */
-const MaxOutstanding = 2;
+const MaxOutstanding = PhysicsSnapshotLeaseLimit;
 
 // Only for "resize", which may arrive before "init"; everything after init gets
 // the scene and registry passed in.
@@ -145,6 +147,8 @@ async function Init( message: InitMessage ): Promise<void> {
 		scene.Uncap();
 	}
 	renderScene = scene;
+	const snapshots = message.physicsPort
+		? new PhysicsSnapshotWindow( message.physicsPort ) : null;
 	const gameLogicPort = message.gameLogicPort;
 	const Post = (
 		reply: RenderToGameLogicMessage,
@@ -155,18 +159,20 @@ async function Init( message: InitMessage ): Promise<void> {
 		{ type: RenderMsg.AssetLoaded, entityId },
 	);
 	gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToRenderMessage> ) => {
-		HandleGameLogicMessage( e.data, scene, registry, Post );
+		HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
 		// something new to draw (uncapped, the loop sleeps until then)
 		scene.Wake();
 	};
 
-	scene.RunRenderLoop( () => BeforeRender( scene, Post ) );
-	ExposePerf( "Render", scene.Perf, () => scene.GpuInfo );
+	scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ) );
+	ExposePerf( "Render", scene.Perf, () => snapshots
+		? { ...scene.GpuInfo, ...snapshots.Resources } : scene.GpuInfo );
 	frameLimit.VSync = !message.uncapped;
 	diagnostics.Options.Perf = scene.Perf;
 	diagnostics.Options.Gauges = () => ( {
 		...scene.Resources,
 		"Frame.renderStep": renderStep,
+		...snapshots?.Resources,
 	} );
 	diagnostics.Options.Set = ( name, value ) => {
 		if ( name === "r.VSync" ) {
@@ -196,6 +202,7 @@ function BeforeRender(
 		message: RenderToGameLogicMessage,
 		transfer?: Transferable[],
 	) => void,
+	snapshots: PhysicsSnapshotWindow | null,
 ): boolean {
 	const fresh = freshFrame;
 
@@ -208,17 +215,23 @@ function BeforeRender(
 	if ( outstanding < MaxOutstanding ) {
 		outstanding++;
 		const buffers = returning;
+		const frameId = nextFrameId++;
+		const lease = snapshots?.Retain( frameId );
+		const request: RenderToGameLogicMessage = {
+			type: RenderMsg.FrameRequest,
+			frameId,
+			time: performance.now(),
+			buffers,
+		};
+
+		if ( lease ) {
+			request.physicsEpoch = lease.Epoch;
+			request.physicsFirstStep = lease.FirstStep;
+			request.physicsLastStep = lease.LastStep;
+		}
 
 		returning = [];
-		Post(
-			{
-				type: RenderMsg.FrameRequest,
-				frameId: nextFrameId++,
-				time: performance.now(),
-				buffers,
-			},
-			buffers,
-		);
+		Post( request, buffers );
 	}
 	return fresh;
 }
@@ -228,6 +241,7 @@ function HandleGameLogicMessage(
 	renderScene: WorkerScene,
 	registry: WorkerRegistry,
 	Post: ( message: RenderToGameLogicMessage ) => void,
+	snapshots: PhysicsSnapshotWindow | null,
 ): void {
 
 	switch ( message.operation ) {
@@ -253,6 +267,7 @@ function HandleGameLogicMessage(
 			renderScene.SetClearColor( ...message.clearColor );
 			break;
 		case RendOp.ClearScene:
+			snapshots?.Clear();
 			registry.Clear();
 			renderStep = 0;
 			freshFrame = false;
@@ -279,6 +294,7 @@ function HandleGameLogicMessage(
 					?? pendingCamera;
 				returning.push( message.buffer );
 			}
+			snapshots?.Release( message.frameId );
 			freshFrame = true;
 			break;
 		case RendOp.Sync:

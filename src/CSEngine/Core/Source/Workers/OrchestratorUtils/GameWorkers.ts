@@ -116,6 +116,13 @@ export class GameWorkers {
 	private WireWorkers( canvas: HTMLCanvasElement, devMode: boolean ): void {
 		const render = new MessageChannel();
 		const physics = this.PhysicsWorker ? new MessageChannel() : null;
+		// Bring up buffer ownership before switching visible poses to this
+		// path.
+		const physicsRender = this.PhysicsWorker
+			&& new URLSearchParams( location.search ).get(
+				"physicsSnapshots",
+			) === "1"
+			? new MessageChannel() : null;
 		const audio = this.AudioWorker ? new MessageChannel() : null;
 		const ui = new MessageChannel();
 		// no SDF worker: nobody gets an SDF port
@@ -124,12 +131,16 @@ export class GameWorkers {
 		// (the Sdf module needs Physics: an SDF worker has a physics one)
 		const sdfPhysics = this.SdfWorker ? new MessageChannel() : null;
 
-		this.InitRender( canvas, devMode, render.port2, sdfRender?.port2 );
+		this.InitRender(
+			canvas, devMode, render.port2, sdfRender?.port2,
+			physicsRender?.port2,
+		);
 		if ( this.PhysicsWorker ) {
 			this.InitPhysics(
 				this.PhysicsWorker,
 				physics!.port2,
 				sdfPhysics?.port2,
+				physicsRender?.port1,
 			);
 		}
 		this.InitGameLogic(
@@ -158,10 +169,12 @@ export class GameWorkers {
 		devMode: boolean,
 		gameLogicPort: MessagePort,
 		sdfPort: MessagePort | undefined,
+		physicsPort: MessagePort | undefined,
 	): void {
 		const offscreenCanvas = canvas.transferControlToOffscreen();
 		const message: MainToRenderMessage = {
 			type: RenderMsg.Init,
+			...physicsPort ? { physicsPort } : {},
 			canvas: offscreenCanvas,
 			gameLogicPort,
 			...sdfPort ? { sdfPort } : {},
@@ -188,7 +201,10 @@ export class GameWorkers {
 		};
 		this.RenderWorker.postMessage(
 			message,
-			[offscreenCanvas, gameLogicPort, ...sdfPort ? [ sdfPort ] : []],
+			[
+				offscreenCanvas, gameLogicPort, ...sdfPort ? [ sdfPort ] : [],
+				...physicsPort ? [physicsPort] : [],
+			],
 		);
 	}
 
@@ -196,9 +212,13 @@ export class GameWorkers {
 		worker: Worker,
 		gameLogicPort: MessagePort,
 		sdfPort: MessagePort | undefined,
+		renderPort: MessagePort | undefined,
 	): void {
 		const message: MainToPhysicsMessage = {
 			type: PhysicsMsg.Init,
+			...renderPort
+				? { renderPort, renderCopiesBuffers: this._physicsRemote }
+				: {},
 			gameLogicPort,
 			...sdfPort ? { sdfPort } : {},
 			settings: { gravity: [...DefaultGravity] },
@@ -206,7 +226,11 @@ export class GameWorkers {
 		};
 		worker.postMessage(
 			message,
-			[gameLogicPort, ...sdfPort ? [ sdfPort ] : []],
+			[
+				gameLogicPort,
+				...sdfPort ? [ sdfPort ] : [],
+				...renderPort ? [renderPort] : [],
+			],
 		);
 	}
 

@@ -10,6 +10,9 @@ export type MainToPhysicsMessage =
 	| {
 		type: PhysicsMsg.Init;
 		gameLogicPort: MessagePort;
+		/** Optional direct snapshot channel (diagnostic bring-up). */
+		renderPort?: MessagePort;
+		renderCopiesBuffers?: boolean;
 		/** The SDF worker's chunks (SdfToPhysics), if there is one. */
 		sdfPort?: MessagePort;
 		settings: PhysicsWorldSettingsDescriptor;
