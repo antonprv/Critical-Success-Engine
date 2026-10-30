@@ -61,3 +61,29 @@ What is left, measured and understood:
   own work, or the thread moved by the OS) and the rarer minor GCs. Every scenario's 1 % low is still above 120 fps.
 
 Upscaling was not needed.
+
+## 2026-10-30: reading pinned physics poses (infrastructure, not a speedup)
+
+Complete direct snapshots now have reusable dense record indices by pose slot.
+The pinned-window reader checks both endpoints' entity id, motion version and
+first accepted raw step, then writes lerp/nlerp into a supplied pose array.
+Reset, failure, gaps and absent bodies cannot produce a clamped or stale pose.
+Visible poses still come from GameLogic; applying direct samples together with
+a retained fallback remains to be implemented.
+
+Core: 943 tests, 82 files, 100% coverage. Full normal harness: 24 scenes, 3 x 4 s,
+2 s warm-up, physicsSnapshots=1, RTX 4070 / WebGPU, no page/worker errors. Every
+scene still misses hitch gates; sdf 565 fps, sdf-grass 342.3 and sdf-digging 172.8
+also miss 600 fps. Historical baseline regressions are not a matched comparison.
+
+Saved-build controls align all 48 runtime files (publishing changed seven script
+runtime files). At equal CPU clocks: physics-2000 1684.7 -> 1709.6 fps (48%),
+physics-stress 4976.5 -> 4923.3 (56%), interop 1806.3 -> 1762.8 (68%). A first
+stress comparison, 5357.6 -> 4923.3 at 57% -> 56%, was -8.1%; the old build's
+repeat at 56% fell to 4976.5, so that regression did not reproduce. These are
+checks of reception/indexing; WritePose is not yet called by rendered frames.
+SDF controls retain large clock/run variance, including a bad digging repeat
+at 148.6 fps; their remaining limits and profiler work are in section 0.
+
+Evidence, every attempt and viewed physics frames:
+%TEMP%/cse-pose-reader-20261030; logs %TEMP%/cse-direct-sampling-*.log.

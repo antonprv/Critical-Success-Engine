@@ -8,9 +8,11 @@ import {
 	type PhysicsToRenderMessage,
 	type RenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
+import { PhysicsPoseIndex } from "./PhysicsPoseIndex";
 
 interface Entry {
 	Snapshot: PhysicsRenderSnapshot | null;
+	Poses: PhysicsPoseIndex;
 	References: number;
 	Current: boolean;
 }
@@ -37,12 +39,16 @@ const Capacity = PhysicsSnapshotWindowSize * ( PhysicsSnapshotLeaseLimit + 1 );
  * A bounded owner of transferred snapshots. A frame pins an immutable window
  * until its reply arrives; new physics cannot evict those buffers. Resetting
  * the physics drops the current window, but keeps old frames' leases alive.
- * The next receiver stage must also check bindings and per-body coverage.
+ * The caller must authorize mesh bindings and the first logical pose before
+ * using WritePose; time coverage alone never authorizes a body.
  */
 export class PhysicsSnapshotWindow {
 	private readonly _entries: Entry[] = Array.from(
 		{ length: Capacity },
-		() => ( { Snapshot: null, References: 0, Current: false } ),
+		() => ( {
+			Snapshot: null, Poses: new PhysicsPoseIndex(),
+			References: 0, Current: false,
+		} ),
 	);
 
 	private readonly _free = Int32Array.from(
@@ -93,6 +99,11 @@ export class PhysicsSnapshotWindow {
 
 	/** Diagnostics only. Lease records themselves are reused. */
 	public get Resources(): Record<string, number> {
+		let indexBytes = 0;
+
+		for ( let i = 0; i < this._entries.length; i++ ) {
+			indexBytes += this._entries[i]!.Poses.Bytes;
+		}
 		return {
 			"PhysicsSnapshots.received": this._received,
 			"PhysicsSnapshots.poseSnapshots": this._poseSnapshots,
@@ -100,6 +111,7 @@ export class PhysicsSnapshotWindow {
 			"PhysicsSnapshots.dropped": this._dropped,
 			"PhysicsSnapshots.held": Capacity - this._freeCount,
 			"PhysicsSnapshots.bytes": this._bytes,
+			"PhysicsSnapshots.indexBytes": indexBytes,
 			"PhysicsSnapshots.leases": this._leased,
 			"PhysicsSnapshots.timedFrames": this._timedFrames,
 			"PhysicsSnapshots.coveredFrames": this._coveredFrames,
@@ -143,6 +155,7 @@ export class PhysicsSnapshotWindow {
 		const entry = this._entries[index]!;
 
 		entry.Snapshot = snapshot;
+		entry.Poses.Update( snapshot );
 		entry.Current = true;
 		this._window[this._count++] = index;
 		this._lastStep = snapshot.Step;
@@ -209,6 +222,40 @@ export class PhysicsSnapshotWindow {
 			this._coveredFrames++;
 		}
 		return covered;
+	}
+
+	/**
+	 * Read a complete pose through this frame's pinned window. No clamping,
+	 * extrapolation or sparse legacy poses. Both steps must follow the
+	 * binding's first accepted raw step. The caller must still authorize the
+	 * ready mesh, enabled binding and first logical step (CanUsePhysicsPose).
+	 */
+	public WritePose(
+		frameId: number, epoch: number, rawStep: number,
+		slot: number, id: number, version: number, firstRawStep: number,
+		out: Float64Array, offset: number,
+	): boolean {
+		const lease = this.Find( frameId );
+
+		if ( this._failed || epoch !== this._epoch || !lease
+			|| lease.Epoch !== epoch
+			|| !( rawStep >= lease.FirstStep && rawStep <= lease.LastStep ) ) {
+			return false;
+		}
+		// A lease contains consecutive integer steps. An exact boundary needs
+		// only that snapshot; a fractional time needs its two neighbours.
+		const first = Math.floor( rawStep - lease.FirstStep );
+		const last = Math.ceil( rawStep - lease.FirstStep );
+		const a = this._entries[lease.Indices[first]!]!;
+		const b = this._entries[lease.Indices[last]!]!;
+
+		if ( !( a.Snapshot!.Step >= firstRawStep
+			&& b.Snapshot!.Step >= firstRawStep ) ) {
+			return false;
+		}
+		return a.Poses.WriteInterpolated(
+			b.Poses, slot, id, version, rawStep - a.Snapshot!.Step, out, offset,
+		);
 	}
 
 	public Release( frameId: number ): void {
@@ -285,6 +332,7 @@ export class PhysicsSnapshotWindow {
 
 		this._bytes -= snapshot.Buffer.byteLength;
 		entry.Snapshot = null;
+		entry.Poses.Clear();
 		this._free[this._freeCount++] = index;
 		this.Return( snapshot );
 	}
