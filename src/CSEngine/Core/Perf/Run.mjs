@@ -32,6 +32,7 @@ import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import { StartCpuClock } from "./CpuClock.mjs";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
+import { AssertSamples, CollectSamples, SampleIntervalMs } from "./Sampling.mjs";
 import { Pending, Scenarios, TargetFps, Targets, UncappedFlags } from "./Scenarios.mjs";
 import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./Trace.mjs";
 
@@ -219,7 +220,13 @@ async function Measure( page, url, scenario ) {
 	}
 	// from here on every frame counts: the loading screen is gone, a player is
 	// looking (block O: hitches are measured, not waited out)
-	await Take( probes, "Render" );
+	const readThreads = async () => {
+		const [Render, GameLogic, Physics] = await Promise.all( [
+			Take( probes, "Render" ), Take( probes, "GameLogic" ), Take( probes, "Physics" ),
+		] );
+		return { Render, GameLogic, Physics };
+	};
+	await readThreads();
 	/** The frames from the start of the game to the first measured window. */
 	const start = [];
 	const keep = ( render ) => {
@@ -230,8 +237,8 @@ async function Measure( page, url, scenario ) {
 	};
 	await scenario.Act?.( page );
 
-	await page.waitForTimeout( Warmup * 1000 );
-	keep( await Take( probes, "Render" ) );
+	const pause = ( milliseconds ) => page.waitForTimeout( milliseconds );
+	let steadyRender = keep( ( await CollectSamples( Warmup * 1000, readThreads, pause ) ).Render ?? {} );
 	// shaders still compiling (CSRender's SDF hulls take seconds the first
 	// time, one variant after another): the windows wait until the render
 	// worker has drawn steadily for three seconds in a row - but those frames
@@ -239,9 +246,8 @@ async function Measure( page, url, scenario ) {
 	let steady = 0;
 
 	for ( let waited = 0; waited < 120 && steady < 3; waited++ ) {
-		const render = keep( await Take( probes, "Render" ) );
 		// frames showing a new game state, as the windows count them
-		const frames = ( render.fresh ?? render.frame ?? [] ).length;
+		const frames = ( steadyRender.fresh ?? steadyRender.frame ?? [] ).length;
 
 		steady = frames >= 30 ? steady + 1 : 0;
 		if ( steady === 0 && waited === 0 ) {
@@ -250,21 +256,27 @@ async function Measure( page, url, scenario ) {
 		if ( waited === 119 ) {
 			issues.push( "the render worker never drew steadily (30 frames a second, three seconds running) in 120 s" );
 		}
-		await page.waitForTimeout( 1000 );
+		steadyRender = keep( ( await CollectSamples( 1000, readThreads, pause ) ).Render ?? {} );
 	}
-	await page.waitForTimeout( Warmup * 1000 );
-	for ( const thread of Object.keys( probes ) ) {
-		const taken = await Take( probes, thread );
-		if ( thread === "Render" ) {
-			keep( taken );
-		}
+	keep( ( await CollectSamples( Warmup * 1000, readThreads, pause ) ).Render ?? {} );
+	const remainder = await readThreads();
+	for ( const channels of Object.values( remainder ) ) {
+		AssertSamples( channels );
 	}
-	const windows = [];
+	keep( remainder.Render );
+	const sampledWindows = [];
 	const measuredFrom = Date.now();
 	for ( let i = 0; i < Runs; i++ ) {
-		await page.waitForTimeout( Seconds * 1000 );
-		windows.push( Summarize( await Take( probes, "Render" ), await Take( probes, "GameLogic" ), await Take( probes, "Physics" ) ) );
+		sampledWindows.push( await CollectSamples( Seconds * 1000, readThreads, pause ) );
 	}
+	const cpuClock = Clock?.Average( measuredFrom, Date.now() ) ?? null;
+	// Sorting complete windows can take longer than a worker ring holds.
+	// Keep it outside collection, and outside the CPU-clock interval.
+	const windows = sampledWindows.map( ( samples ) => ( {
+		...Summarize( samples.Render, samples.GameLogic, samples.Physics ),
+		logicSamples: samples.GameLogic.logic?.length ?? 0,
+		csharpSamples: samples.GameLogic.csharp?.length ?? 0,
+	} ) );
 	const gpu = await probes["Render"].evaluate( () => globalThis.__csePerf.Info() );
 	if ( Screenshots ) {
 		mkdirSync( join( Output, "screens" ), { recursive: true } );
@@ -278,8 +290,6 @@ async function Measure( page, url, scenario ) {
 				.catch( ( error ) => issues.push( `no screenshot ${ i }: ${ error.message.split( "\n" )[0] }` ) );
 		}
 	}
-	// the CPU's clock in the windows (the quiet mode's two: compare runs only at the same one)
-	const cpuClock = Clock?.Average( measuredFrom, Date.now() ) ?? null;
 	const result = { ...Combine( windows ), cpuClock, start: Startup( start ), ...( await Memory( page, probes ) ) };
 	return { result: { ...result, missed: Gates( result, Targets ) }, windows, gpu, issues };
 }
@@ -328,6 +338,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		`- GPU: ${ machine.gpu || "?" } - WebGL renderer: ${ gpu?.renderer ?? "?" }${ gpu?.gpu ? ` (${ gpu.gpu })` : "" }${ WrongGpu( machine.gpu, gpu?.gpu || gpu?.renderer ) ? " - 🔴 the integrated GPU drew, not the discrete one" : "" }`,
 		`- Browser: Chromium ${ browserVersion }, ${ Headless ? "headless" : "a window" } of ${ Viewport.width }x${ Viewport.height }, flags: ${ flags.join( " " ) }`,
 		`- Method: from the moment the loading screen goes, every frame is kept ("start": the warm-up of ${ Warmup } s and the wait for steady drawing, shader compiles included); then ${ Runs } windows of ${ Seconds } s: the median window for the averages, the worst one for the longest frame, the hitches and the lows; fps min..max shows the spread. A hitch is a frame over twice the median one and over the 600 fps budget (1.67 ms).`,
+		`- Sampling: worker rings are drained every ${ SampleIntervalMs } ms throughout each window; saturated reads fail instead of silently dropping early frames.`,
 		"",
 		"## Results",
 		"",
@@ -431,7 +442,7 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
+	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );

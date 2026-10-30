@@ -44,6 +44,7 @@ export default defineConfig( {
 				"Source/**/*.{ts,vue}",
 				"BuildTools/**/*.{ts,mjs}",
 				"vite.config.ts",
+				"Perf/Sampling.mjs",
 				`${
 					resolve( process.cwd(), "../../Templates" )
 				}/*/Source/**/*.ts`,

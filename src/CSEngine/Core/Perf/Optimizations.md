@@ -87,3 +87,47 @@ at 148.6 fps; their remaining limits and profiler work are in section 0.
 
 Evidence, every attempt and viewed physics frames:
 %TEMP%/cse-pose-reader-20261030; logs %TEMP%/cse-direct-sampling-*.log.
+
+## 2026-10-31: complete performance windows
+
+PerfSamples retains 16,384 values per channel. Reading only at a window's end
+could overwrite early frames and hitches, including in four-second windows.
+Phase channels fill faster than rendered frames: a four-second static-100k
+window contains 33,130-39,020 logic samples and 99,643-117,305 C# phase samples.
+
+Sampling version 3 drains all worker rings throughout startup and measured
+windows, waiting 50 ms between reads. A saturated read fails the scenario.
+All chunks are retained; percentile calculation happens after collecting all
+windows, so sorting cannot delay the next drain. CPU clock is averaged over
+collection only, excluding sorting and screenshots. JSON records the version,
+interval and per-window logicSamples/csharpSamples.
+
+The 250 ms candidate caught a saturated C# channel in static-100k, including
+after startup was changed to drain every worker. The first full attempt was
+stopped; its log and partial artifacts remain marked aborted. The 50 ms
+candidate passes that scene and retains 19,024-20,544 rendered frames per window.
+Its 4802.9 fps, 384.2 / 119.0 lows and 20.040 / 13.615 ms longest/start frames
+still miss hitch gates. These are measurement corrections, not engine gains.
+
+Core: 964 tests, 83 files, 100% coverage (85.90 s); types and lint pass.
+Tests retain an early 40 ms frame among 25,000 collected frames, reproduce
+actual ring overwrite with PerfSamples, reject saturated reads and preserve
+worker errors. A focused run passes 14 tests with 100% Sampling.mjs coverage.
+Evidence: %TEMP%/cse-direct-apply-20261030/sampling3-* and
+%TEMP%/cse-direct-apply-sampling3-*.log. Final status stays in section 0.
+
+Final full default-path run with version 3: all 24 scenes, no page/worker errors
+or saturated reads. All 24 still miss hitch gates. The command exits 1 for the
+historical grass/LOD/digging baseline, which uses another collection method and
+unmatched CPU clocks. It is not a matched code regression comparison.
+
+| Below 600 fps | fps / CPU, % | 1% / 0.1% low | longest / start, ms |
+|---|---:|---:|---:|
+| sdf | 517.4 / 44 | 67.1 / 42.8 | 23.680 / 38.740 |
+| sdf-grass | 358.3 / 63 | 98.6 / 79.5 | 12.580 / 30.900 |
+| sdf-digging | 233.5 / 28 | 29.5 / 27.0 | 36.970 / 79.410 |
+
+See sampling3-F-full-* for the full report, every window and screenshots. The
+three SDF pictures and the five Games Sample pictures were viewed: scenes and
+HUD render, terrain cuts/grass/dug areas are visible. This does not close their
+performance gates; exact timer attribution still needs a trace.
