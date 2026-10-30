@@ -296,8 +296,9 @@ describe( "GameLogicRuntime", () => {
 				{ type: RenderMsg.FrameRequest, frameId: id },
 			);
 			const frame = harness.render.sent.at( -1 ) as {
-				entityCount: number; buffer: ArrayBuffer;
+				entityCount: number; buffer: ArrayBuffer; renderStep: number;
 			};
+			expect( frame.renderStep ).toBe( time.RenderStep );
 			const values = new Float64Array( frame.buffer );
 
 			for ( let i = 0; i < frame.entityCount; i++ ) {

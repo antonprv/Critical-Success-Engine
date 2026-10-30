@@ -23,6 +23,7 @@
 // read here with worker.evaluate( () => __csePerf.Take() ).
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, platform, release, totalmem } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -37,6 +38,8 @@ import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./T
 const Core = resolve( dirname( fileURLToPath( import.meta.url ) ), ".." );
 const Repository = resolve( Core, "../../.." );
 const Output = join( Repository, "perf" );
+/** The exact served entry points, so saved-build comparisons are auditable. */
+const Builds = [];
 
 //#region options
 
@@ -129,6 +132,10 @@ async function Serve( project, port ) {
 	if ( !Reuse || !existsSync( join( out, "index.html" ) ) ) {
 		await build( { root: Core, configFile: join( Core, "vite.config.ts" ), build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
 	}
+	const indexSha256 = createHash( "sha256" )
+		.update( readFileSync( join( out, "index.html" ) ) ).digest( "hex" );
+	Builds.push( { project: project ?? "GamesSample", directory: out, indexSha256 } );
+	console.log( `[perf] serving ${ out } (index SHA-256 ${ indexSha256 })` );
 	const server = await preview( {
 		root: Core, configFile: join( Core, "vite.config.ts" ), build: { outDir: out },
 		preview: { port, host: "127.0.0.1", strictPort: true }, logLevel: "warn",
@@ -424,7 +431,7 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds, reuseBuilds: Reuse }, targetFps: TargetFps, targets: Targets,
+	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );

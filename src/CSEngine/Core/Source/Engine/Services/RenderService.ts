@@ -108,6 +108,7 @@ export class RenderService {
 		buffer: ArrayBuffer,
 		camera: CameraPose | null,
 		sdfDynamic: Float32Array | null = null,
+		renderStep = 0,
 	): void {
 		const transfer: Transferable[] = buffer.byteLength > 0 ? [buffer] : [];
 
@@ -126,6 +127,7 @@ export class RenderService {
 			{
 				operation: RendOpType.Frame,
 				frameId,
+				renderStep,
 				entityCount,
 				buffer,
 				sdfDynamic,

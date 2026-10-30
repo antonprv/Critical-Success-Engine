@@ -53,6 +53,9 @@ let outstanding = 0;
 let freshFrame = false;
 let pendingCamera: CameraPose | null = null;
 
+/** Latest frame's sampling time, including frames with only a camera. */
+let renderStep = 0;
+
 /** The newest frame's camera, copied out of its buffer (one object, kept). */
 const frameCamera: CameraPose = { transform: [ 0, 0, 0, 0, 0, 0, 1 ], fov: 1 };
 
@@ -161,7 +164,10 @@ async function Init( message: InitMessage ): Promise<void> {
 	ExposePerf( "Render", scene.Perf, () => scene.GpuInfo );
 	frameLimit.VSync = !message.uncapped;
 	diagnostics.Options.Perf = scene.Perf;
-	diagnostics.Options.Gauges = () => scene.Resources;
+	diagnostics.Options.Gauges = () => ( {
+		...scene.Resources,
+		"Frame.renderStep": renderStep,
+	} );
 	diagnostics.Options.Set = ( name, value ) => {
 		if ( name === "r.VSync" ) {
 			frameLimit.VSync = value !== "0";
@@ -248,10 +254,12 @@ function HandleGameLogicMessage(
 			break;
 		case RendOp.ClearScene:
 			registry.Clear();
+			renderStep = 0;
 			freshFrame = false;
 			pendingCamera = null;
 			break;
 		case RendOp.Frame:
+			renderStep = message.renderStep;
 			outstanding = FMath.Max( 0, outstanding - 1 );
 			// at once, not with the frame drawn: a newer frame may replace
 			// this one, and it carries the edits only if they changed again

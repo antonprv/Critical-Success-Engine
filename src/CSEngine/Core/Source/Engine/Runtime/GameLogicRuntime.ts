@@ -791,6 +791,7 @@ export class GameLogicRuntime {
 			buffer,
 			camera,
 			this._sdf.TakeDynamic(),
+			at,
 		);
 	}
 

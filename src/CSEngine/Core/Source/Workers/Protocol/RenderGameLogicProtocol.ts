@@ -48,6 +48,8 @@ export type GameLogicToRenderMessage =
 	| ( {
 		operation: RendOpType.Frame;
 		frameId: number;
+		/** Physics-step time shared by this frame's poses and camera. */
+		renderStep: number;
 		/**
 		 * The poses, then the camera (CAMERA_STRIDE doubles); empty while a
 		 * scene loads (no camera).

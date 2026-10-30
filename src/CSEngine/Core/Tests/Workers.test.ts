@@ -1326,6 +1326,36 @@ describe( "RenderWorker", () => {
 		page.port1.close();
 	} );
 
+	it( "keeps the frame's exact timeline, including camera-only frames, and resets it with the scene", async () => {
+		await Start();
+		const page = new MessageChannel();
+		const replies: { Gauges: Record<string, number>; }[] = [];
+
+		fakeSelf.Send( { type: "cse:diagnostics", port: page.port2 } );
+		const port = await Init();
+
+		page.port1.onmessage = ( event ) => replies.push( event.data );
+		const step = async (): Promise<number | undefined> => {
+			replies.length = 0;
+			page.port1.postMessage( { Op: "memory" } );
+			await vi.waitFor( () => expect( replies ).toHaveLength( 1 ) );
+			return replies[0]!.Gauges["Frame.renderStep"];
+		};
+
+		expect( await step() ).toBe( 0 );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 123.25, entityCount: 1, buffer: new ArrayBuffer( 8 * 8 ) } );
+		expect( await step() ).toBe( 123.25 );
+		// No changed entities: it still carries the camera's sampling time.
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, renderStep: 123.5, entityCount: 0, buffer: new ArrayBuffer( 9 * 8 ) } );
+		expect( await step() ).toBe( 123.5 );
+		port.Receive( { operation: RendOpType.Frame, frameId: 3, renderStep: 0, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		expect( await step() ).toBe( 0 );
+		port.Receive( { operation: RendOpType.Frame, frameId: 4, renderStep: 130.5, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		expect( await step() ).toBe( 0 );
+		page.port1.close();
+	} );
+
 	it( "a resize before init is ignored; after init it reaches the scene; the inspector toggle is a no-op", async () => {
 		const { scene } = await Start();
 

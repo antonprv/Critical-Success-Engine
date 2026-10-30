@@ -394,12 +394,14 @@ describe( "RenderService", () => {
 			const buffer = new ArrayBuffer( ( 2 * 8 + 9 ) * 8 );
 			render.PostFrame(
 				7, 2, buffer, { transform: [1, 2, 3, 0, 0, 0, 1], fov: 0.9 },
+				null, 12.5,
 			);
 			expect( port.sent[1] )
 				.toEqual(
 					{
 						operation: RendOpType.Frame,
 						frameId: 7,
+						renderStep: 12.5,
 						entityCount: 2,
 						buffer,
 						sdfDynamic: null,
@@ -410,6 +412,7 @@ describe( "RenderService", () => {
 			expect( port.transfers[1] ).toEqual( [buffer] );
 			// no camera: said so
 			render.PostFrame( 9, 2, buffer, null );
+			expect( port.sent[2] ).toMatchObject( { renderStep: 0 } );
 			expect( new Float64Array( buffer )[16] ).toBe( 0 );
 
 			// the SDF world's dynamic edits, when they changed, go along
