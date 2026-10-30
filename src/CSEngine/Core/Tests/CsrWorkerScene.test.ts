@@ -262,6 +262,77 @@ describe( "the game's entities in CSRender", () => {
 		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels ) };
 	}
 
+	it( "authorizes only the ready mesh for a bound slot and version", () => {
+		const { scene, registry } = Registry();
+		const bind = ( id = 42, version = 7, epoch = 3, enabled = 1 ): void => {
+			registry.BindPhysicsPoses( new Float64Array( [0, id, version, epoch, 70, 2, enabled] ), 1 );
+		};
+		const ready = ( id = 42, version = 7 ): boolean => registry.CanUsePhysicsPose( 0, id, version, 3, 2.5, 70.5 );
+		const box = { shape: RendMesh.Box as const, size: [1, 1, 1] as [number, number, number] };
+
+		bind(); // Body may confirm before a mesh exists.
+		expect( ready() ).toBe( false );
+		registry.Spawn( 42, box, Pose, undefined, 0 );
+		expect( ready() ).toBe( true );
+		expect( registry.PhysicsPoseResources ).toEqual( { "PhysicsBindings.confirmed": 1, "PhysicsBindings.ready": 1 } );
+		bind( 42, 8, 0 );
+		expect( ready() ).toBe( false );
+		expect( ready( 42, 8 ) ).toBe( false );
+		expect( registry.PhysicsPoseResources ).toEqual( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
+		bind( 42, 8 );
+		expect( ready( 42, 8 ) ).toBe( true );
+		bind( 42, 8, 3, 0 );
+		expect( ready( 42, 8 ) ).toBe( false );
+		bind( 42, 8 );
+		registry.Spawn( 99, box, Pose, undefined, 0 ); // Reuse without an old remove.
+		expect( registry.Describe( 42 ) ).toBeNull();
+		expect( ready( 42, 8 ) ).toBe( false );
+		expect( ready( 99, 8 ) ).toBe( false );
+		expect( registry.PhysicsPoseResources["PhysicsBindings.ready"] ).toBe( 0 );
+		bind( 99, 9 );
+		registry.Remove( 42 ); // An old removal cannot unbind the new occupant.
+		expect( ready( 99, 9 ) ).toBe( true );
+		registry.Remove( 99 );
+		expect( ready( 99, 9 ) ).toBe( false );
+		registry.Spawn( 99, box, Pose, undefined, 5 ); // Mesh moved to another slot.
+		expect( registry.CanUsePhysicsPose( 5, 99, 9, 3, 2.5, 70.5 ) ).toBe( false );
+		registry.Spawn( 99, { shape: RendMesh.Light, kind: "Point", intensity: 1, range: 1 }, Pose, undefined, 0 );
+		expect( ready( 99, 9 ) ).toBe( false );
+		expect( scene.Lights.Count ).toBe( 1 );
+		registry.Clear();
+		expect( registry.PhysicsPoseResources ).toEqual( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
+		registry.Spawn( 99, box, Pose, undefined, 0 );
+		expect( ready( 99, 9 ) ).toBe( false );
+	} );
+
+	it( "a delayed model starts at the newest fallback pose and binds only when ready", async () => {
+		const { scene, loads, registry } = Registry();
+		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
+		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
+		const ready = (): boolean => registry.CanUsePhysicsPose( 0, 42, 7, 3, 2, 70 );
+
+		registry.Spawn( 42, mesh, Pose, undefined, 0 );
+		registry.BindPhysicsPoses( new Float64Array( [0, 42, 7, 3, 70, 2, 1] ), 1 );
+		expect( ready() ).toBe( false );
+		registry.ApplyTransformBatch( new Float64Array( [0, 1, 2, 3, 0, 0, 0, 1] ), 1 );
+		registry.ApplyTransformBatch( new Float64Array( [0, 9, 8, 7, 0, 0, 1, 0] ), 1 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) );
+		loads[0]!.resolve( model );
+		await vi.waitFor( () => expect( scene.Has( 42 ) ).toBe( true ) );
+		expect( ready() ).toBe( true );
+		expect( scene.Scene.children.find( ( child ) => child.position.x === 9 )?.position.toArray() ).toEqual( [9, 8, 7] );
+		expect( Pose ).toEqual( [0, 0, 0, 0, 0, 0, 1] );
+
+		registry.Spawn( 42, { ...mesh, sceneFilename: "later.glb" }, Pose, undefined, 0 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
+		registry.Spawn( 99, { shape: RendMesh.Sphere, diameter: 1 }, Pose, undefined, 0 );
+		loads[1]!.resolve( model );
+		await Promise.resolve();
+		expect( scene.Has( 42 ) ).toBe( false );
+		expect( registry.Describe( 99 ) ).not.toBeNull();
+		expect( ready() ).toBe( false );
+	} );
+
 	it( "a light entity: the scene's point or spot light, moving with its pose, shown, coloured, gone with it or the scene", () => {
 		const { scene, registry } = Registry();
 

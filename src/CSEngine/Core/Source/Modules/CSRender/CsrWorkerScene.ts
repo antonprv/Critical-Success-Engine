@@ -15,6 +15,7 @@ import {
 import { FMath } from "@cse/fastmath";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../../Engine/Diagnostics/Trace";
+import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
 import { Logger } from "../../Logging/Logger";
 import { RendMesh, type RenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
@@ -364,7 +365,7 @@ type Entry =
 	| { Pool: CsInstances; Slot: number; }
 	| { Own: true; }
 	| { Light: true; }
-	| { Loading: object; };
+	| { Loading: true; Pose: FlatTransform; };
 
 const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
 
@@ -393,6 +394,54 @@ export class CsrRegistry implements WorkerRegistry {
 	private readonly _idBySlot: number[] = [];
 
 	private readonly _slotOf = new Map<number, number>();
+
+	private readonly _physicsBindings = new PhysicsPoseBindings();
+
+	public BindPhysicsPoses( records: Float64Array, count: number ): void {
+		this._physicsBindings.Update( records, count );
+	}
+
+	private HasPhysicsMesh( slot: number, id: number | undefined ): boolean {
+		const entry = this._bySlot[slot];
+
+		return !!entry && this._idBySlot[slot] === id
+			&& !( "Loading" in entry ) && !( "Light" in entry );
+	}
+
+	/**
+	 * Neither a loading model nor a recycled slot can receive a direct pose.
+	 */
+	public CanUsePhysicsPose(
+		slot: number, id: number, version: number, epoch: number,
+		logicalStep: number, rawStep: number,
+	): boolean {
+		return this.HasPhysicsMesh( slot, id )
+			&& this._physicsBindings.CanSample(
+				slot, id, version, epoch, logicalStep, rawStep,
+			);
+	}
+
+	/** Diagnostic query only, never a per-frame scan. */
+	public get PhysicsPoseResources(): Record<string, number> {
+		let confirmed = 0;
+		let ready = 0;
+
+		for ( let slot = 0; slot < this._bySlot.length; slot++ ) {
+			if ( this._physicsBindings.IsConfirmed( slot ) ) {
+				confirmed++;
+				if ( this.HasPhysicsMesh(
+					slot,
+					this._physicsBindings.EntityId( slot ),
+				) ) {
+					ready++;
+				}
+			}
+		}
+		return {
+			"PhysicsBindings.confirmed": confirmed,
+			"PhysicsBindings.ready": ready,
+		};
+	}
 
 	/** An entity's entry, by id and by its slot. */
 	private SetEntry( id: number, entry: Entry ): void {
@@ -430,6 +479,11 @@ export class CsrRegistry implements WorkerRegistry {
 	): void {
 		this.Remove( id );
 		if ( slot >= 0 ) {
+			const previous = this._idBySlot[slot];
+
+			if ( previous !== undefined ) {
+				this.Remove( previous );
+			}
 			this._slotOf.set( id, slot );
 			this._idBySlot[slot] = id;
 		}
@@ -507,6 +561,7 @@ export class CsrRegistry implements WorkerRegistry {
 		if ( slot !== undefined ) {
 			this._slotOf.delete( id );
 			this._bySlot[slot] = undefined;
+			delete this._idBySlot[slot];
 		}
 		if ( "Pool" in entry ) {
 			const moved = entry.Pool.Remove( entry.Slot );
@@ -573,6 +628,7 @@ export class CsrRegistry implements WorkerRegistry {
 		this._bySlot.length = 0;
 		this._idBySlot.length = 0;
 		this._slotOf.clear();
+		this._physicsBindings.Clear();
 	}
 
 	/**
@@ -599,6 +655,10 @@ export class CsrRegistry implements WorkerRegistry {
 				);
 			} else if ( "Light" in entry ) {
 				this._scene.Lights.SetPose( id, view, base + 1 );
+			} else if ( "Loading" in entry ) {
+				for ( let k = 0; k < 7; k++ ) {
+					entry.Pose[k] = view[base + 1 + k]!;
+				}
 			} else {
 				this._scene.SetPose( id, view, base + 1 );
 			}
@@ -611,7 +671,10 @@ export class CsrRegistry implements WorkerRegistry {
 		url: string,
 		transform: FlatTransform,
 	): void {
-		const token = {};
+		const loading = {
+			Loading: true as const,
+			Pose: [...transform] as FlatTransform,
+		};
 		let model = this._models.get( url );
 
 		if ( !model ) {
@@ -619,14 +682,13 @@ export class CsrRegistry implements WorkerRegistry {
 			model = this._loaders.then( ( loaders ) => loaders.Load( url ) );
 			this._models.set( url, model );
 		}
-		this.SetEntry( id, { Loading: token } );
+		this.SetEntry( id, loading );
 		model.then( ( loaded ) => {
 			// (removed, or spawned again, while it loaded)
-			if ( ( this._entries.get( id ) as { Loading?: object; }
-				| undefined )?.Loading !== token ) {
+			if ( this._entries.get( id ) !== loading ) {
 				return;
 			}
-			this._scene.SpawnModel( id, loaded, transform );
+			this._scene.SpawnModel( id, loaded, loading.Pose );
 			this.SetEntry( id, { Own: true } );
 			this.OnGltfLoaded?.( id );
 		}, ( error: Error ) => {

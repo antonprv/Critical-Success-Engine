@@ -82,6 +82,7 @@ export interface PhysicsRenderBinding {
 }
 
 interface RenderBindingState extends PhysicsRenderBinding {
+	EntityId: number;
 	PoseEpoch: number;
 	PoseVersion: number;
 }
@@ -140,6 +141,16 @@ export class PhysicsService {
 	private readonly _bodies = new Map<number, TrackedBodyState>();
 
 	private readonly _renderBindings = new Map<number, RenderBindingState>();
+
+	private readonly _renderBySlot: ( RenderBindingState | undefined )[] = [];
+
+	/**
+	 * Body lifecycle and confirmation, consumed by the runtime's render link.
+	 */
+	public OnRenderBinding: ( (
+		entityId: number, binding: Readonly<PhysicsRenderBinding>,
+		active: boolean,
+	) => void ) | null = null;
 
 	private readonly _pendingRenderBindings = new Set<RenderBindingState>();
 
@@ -299,6 +310,7 @@ export class PhysicsService {
 			= args.bodyType === PhysBodyType.Dynamic
 			&& args.renderSlot !== undefined && args.renderSlot >= 0
 				? {
+					EntityId: args.entityId,
 					Slot: args.renderSlot, Version: this._nextRenderVersion++,
 					Epoch: 0, FirstRawStep: -1, FirstLogicalStep: -1,
 					PoseEpoch: 0, PoseVersion: 0,
@@ -308,6 +320,8 @@ export class PhysicsService {
 		if ( binding ) {
 			this._renderBindings.set( args.entityId, binding );
 			this._pendingRenderBindings.add( binding );
+			this._renderBySlot[binding.Slot] = binding;
+			this.OnRenderBinding?.( args.entityId, binding, true );
 		}
 
 		if ( args.bodyType !== PhysBodyType.Static ) {
@@ -374,6 +388,7 @@ export class PhysicsService {
 				operation: PhysOpType.BindRenderPose, entityId,
 				renderSlot: binding.Slot, renderVersion: binding.Version,
 			} );
+			this.OnRenderBinding?.( entityId, binding, true );
 		}
 	}
 
@@ -387,8 +402,21 @@ export class PhysicsService {
 		const binding = this._renderBindings.get( entityId );
 
 		if ( binding ) {
+			this.OnRenderBinding?.( entityId, binding, false );
+			if ( this._renderBySlot[binding.Slot] === binding ) {
+				this._renderBySlot[binding.Slot] = undefined;
+			}
 			this._pendingRenderBindings.delete( binding );
 			this._renderBindings.delete( entityId );
+		}
+	}
+
+	/** A Transform switched between physics interpolation and script poses. */
+	public NotifyRenderInterpolation( slot: number ): void {
+		const binding = this._renderBySlot[slot];
+
+		if ( binding ) {
+			this.OnRenderBinding?.( binding.EntityId, binding, true );
 		}
 	}
 
@@ -412,6 +440,7 @@ export class PhysicsService {
 				binding.FirstRawStep = this._snapshotStep;
 				binding.FirstLogicalStep = logicalStep;
 				this._pendingRenderBindings.delete( binding );
+				this.OnRenderBinding?.( binding.EntityId, binding, true );
 			}
 		}
 	}
@@ -653,7 +682,11 @@ export class PhysicsService {
 		this._writer.Clear();
 		this._kinds.clear();
 		this._bodies.clear();
+		for ( const binding of this._renderBindings.values() ) {
+			this.OnRenderBinding?.( binding.EntityId, binding, false );
+		}
 		this._renderBindings.clear();
+		this._renderBySlot.length = 0;
 		this._pendingRenderBindings.clear();
 		this._snapshotEpoch = 0;
 		this._snapshotStep = -1;
@@ -711,6 +744,9 @@ export class PhysicsService {
 			case PhysState.Failed:
 				this.Failed = true;
 				this.FailureMessage = message.message;
+				for ( const binding of this._renderBindings.values() ) {
+					this.OnRenderBinding?.( binding.EntityId, binding, false );
+				}
 				// boot must not wait for a "ready" that will never come
 				this.OnReady?.();
 				break;

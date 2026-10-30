@@ -8,6 +8,13 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { TRANSFORM_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
 import { Component } from "../Source/Engine/Core/Component";
+import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
+import {
+	PhysicsPoseBindings,
+} from "../Source/Workers/Render/PhysicsPoseBindings";
+import type {
+	GameLogicToRenderMessage,
+} from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import {
 	Coin,
@@ -373,6 +380,121 @@ describe( "GameLogicRuntime", () => {
 			expect( ball.Transform.Position.X ).toBe( 20 );
 			expect( binding ).toMatchObject( { Epoch: 3,
 				FirstRawStep: 71, FirstLogicalStep: 1 } );
+		},
+	);
+
+	it(
+		"publishes binding changes in frames, including pose-only and failure "
+			+ "transitions",
+		async () => {
+			vi.spyOn( performance, "now" ).mockReturnValue( 1000 );
+			await harness.BootToScene();
+			const {
+				Physics: physics,
+				World: world,
+				Time: time,
+			} = harness.runtime.Context;
+			const ball = world.FindByName( "Ball" )!;
+			const body = ball.GetComponent( RigidBody )!;
+			const receiver = new PhysicsPoseBindings();
+			let frameId = 1;
+			let returned: ArrayBuffer[] = [];
+			const frame = () => {
+				harness.render.Receive(
+					{
+						type: RenderMsg.FrameRequest,
+						frameId: frameId++,
+						physicsEpoch: 3,
+						physicsBindingBuffers: returned,
+					},
+				);
+				const message = harness.render.sent.at( -1 ) as Extract<
+					GameLogicToRenderMessage,
+					{ operation: RendOpType.Frame; }
+				>;
+
+				returned = [];
+				if ( message.physicsBindings ) {
+					const packet = message.physicsBindings;
+
+					receiver.Update(
+						new Float64Array( packet.buffer ),
+						packet.count,
+					);
+					returned.push( packet.buffer );
+				}
+				return message;
+			};
+			const step = ( raw: number, version: number ): void => {
+				harness.physics.Receive( {
+					state: PhysState.Step, step: raw, epoch: 3,
+					renderVersion: version,
+					bodyCount: 1,
+					bodies: new Float64Array(
+						[ball.Id, 20, 5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+					).buffer,
+					characterCount: 0, characters: new ArrayBuffer( 0 ),
+					overlaps: null,
+				} );
+			};
+			const allowed = ( version: number ): boolean => receiver.CanSample(
+				ball.Transform.Slot,
+				ball.Id,
+				version,
+				3,
+				time.RenderStep,
+				69 + time.RenderStep,
+			);
+			const firstVersion = physics.GetRenderBinding( ball.Id )!.Version;
+
+			frame();
+			expect( allowed( firstVersion ) ).toBe( false );
+			step( 70, firstVersion );
+			time.RenderStep = time.PhysicsStepCount;
+			frame();
+			expect( allowed( firstVersion ) ).toBe( true );
+			// No unchanged bindings per frame.
+			expect( frame() ).not.toHaveProperty( "physicsBindings" );
+			ball.Transform.IsPhysicsDriven = false;
+			frame();
+			expect( allowed( firstVersion ) ).toBe( false );
+			ball.Transform.IsPhysicsDriven = true;
+			frame();
+			expect( allowed( firstVersion ) ).toBe( true );
+
+			body.Teleport( new Vec3( 30, 5, 0 ) );
+			const nextVersion = physics.GetRenderBinding( ball.Id )!.Version;
+
+			frame();
+			expect( allowed( firstVersion ) ).toBe( false );
+			expect( allowed( nextVersion ) ).toBe( false );
+			step( 71, firstVersion ); // Delayed pre-teleport ordinary Step.
+			frame();
+			expect( allowed( nextVersion ) ).toBe( false );
+			step( 72, nextVersion );
+			time.RenderStep = time.PhysicsStepCount;
+			frame();
+			expect( allowed( nextVersion ) ).toBe( true );
+			body.OnDisable();
+			frame();
+			expect( allowed( nextVersion ) ).toBe( false );
+			body.OnEnable();
+			const restoredVersion = physics.GetRenderBinding(
+				ball.Id,
+			)!.Version;
+
+			step( 73, restoredVersion );
+			time.RenderStep = time.PhysicsStepCount;
+			frame();
+			expect( allowed( restoredVersion ) ).toBe( true );
+			physics.HandleMessage(
+				{ state: PhysState.Failed, message: "stopped" },
+			);
+			frame();
+			expect( allowed( restoredVersion ) ).toBe( false );
+			await physics.ResetWorld( { gravity: [0, -20, 0] } );
+			frame();
+			expect( allowed( restoredVersion ) ).toBe( false );
 		},
 	);
 

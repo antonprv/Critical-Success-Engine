@@ -1342,6 +1342,7 @@ describe( "RenderWorker", () => {
 			},
 		};
 		const registry = {
+			BindPhysicsPoses: vi.fn(),
 			Spawn: vi.fn(),
 			Remove: vi.fn(),
 			SetVisible: vi.fn(),
@@ -1369,6 +1370,25 @@ describe( "RenderWorker", () => {
 		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
 		return gameLogicPort;
 	}
+
+	it( "reads binding deltas before poses and returns their buffer separately", async () => {
+		const { scene, registry } = await Start();
+		const port = await Init();
+		const bindings = new Float64Array( [0, 42, 7, 3, 70, 2, 1] );
+		const poses = new Float64Array( [0, 1, 2, 3, 0, 0, 0, 1, 0] );
+
+		scene.loop!();
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 2,
+			entityCount: 1, buffer: poses.buffer, physicsBindings: { buffer: bindings.buffer, count: 1 } } );
+		expect( registry.BindPhysicsPoses ).toHaveBeenCalledWith( bindings, 1 );
+		expect( registry.BindPhysicsPoses.mock.invocationCallOrder[0] ).toBeLessThan( registry.ApplyTransformBatch.mock.invocationCallOrder[0]! );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		scene.loop!();
+		const request = port.sent.at( -1 ) as { buffers: ArrayBuffer[]; physicsBindingBuffers: ArrayBuffer[]; };
+
+		expect( request.buffers ).toEqual( [poses.buffer] );
+		expect( request.physicsBindingBuffers ).toEqual( [bindings.buffer] );
+	} );
 
 	it( "leases direct snapshots until frame replies, and cancels leases with the scene", async () => {
 		const { scene, registry } = await Start();

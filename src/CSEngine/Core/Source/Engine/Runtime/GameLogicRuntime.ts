@@ -253,6 +253,17 @@ export class GameLogicRuntime {
 		} );
 
 		this._world = new EntityWorld( context as EngineContext );
+		if ( PhysicsPart && ports.physics ) {
+			this._physics.OnRenderBinding = ( id, binding, active ) => {
+				this._render.QueuePhysicsBinding(
+					id, binding, active && !this._physics.Failed
+						&& this._world.Poses.Interpolated[binding.Slot] === 1,
+				);
+			};
+			this._world.Poses.OnInterpolationChanged = ( slot ) => {
+				this._physics.NotifyRenderInterpolation( slot );
+			};
+		}
 		context.World = this._world;
 		this.Context = context as EngineContext;
 		this._scenes.Attach( this.Context );
@@ -333,6 +344,11 @@ export class GameLogicRuntime {
 				this._renderReadyResolve?.();
 				break;
 			case RenderMsg.FrameRequest:
+				if ( message.physicsBindingBuffers ) {
+					this._render.ReturnPhysicsBindingBuffers(
+						message.physicsBindingBuffers,
+					);
+				}
 				for ( const buffer of message.buffers ?? [] ) {
 					this.ReturnFrameBuffer( buffer );
 				}

@@ -87,8 +87,9 @@ export class Transform {
 	public set IsPhysicsDriven( driven: boolean ) {
 		this._isPhysicsDriven = driven;
 		if ( this._slot >= 0 ) {
-			this._store!.Interpolated[this._slot]
-				= driven && this._history !== null ? 1 : 0;
+			this._store!.SetInterpolated(
+				this._slot, driven && this._history !== null ? 1 : 0,
+			);
 		}
 	}
 

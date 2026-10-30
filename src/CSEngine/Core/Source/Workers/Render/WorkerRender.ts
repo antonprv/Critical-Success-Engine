@@ -39,6 +39,8 @@ export interface WorkerScene {
 /** The game's entities, by id, in a WorkerScene. */
 export interface WorkerRegistry {
 	OnGltfLoaded?: ( entityId: number ) => void;
+	readonly PhysicsPoseResources?: Record<string, number>;
+	BindPhysicsPoses( records: Float64Array, count: number ): void;
 	Spawn(
 		entityId: number,
 		mesh: MeshDescriptor,

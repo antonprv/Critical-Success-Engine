@@ -38,6 +38,16 @@ export class TransformStore implements PoseArrays {
 	/** Its compact history slot, or -1 before a first physics pose. */
 	public HistorySlots = new Int32Array( 64 ).fill( -1 );
 
+	/** Cold transitions only; no callback for an unchanged physics pose. */
+	public OnInterpolationChanged: ( ( slot: number ) => void ) | null = null;
+
+	public SetInterpolated( slot: number, value: number ): void {
+		if ( this.Interpolated[slot] !== value ) {
+			this.Interpolated[slot] = value;
+			this.OnInterpolationChanged?.( slot );
+		}
+	}
+
 	private readonly _free: number[] = [];
 
 	private _next = 0;
@@ -65,7 +75,7 @@ export class TransformStore implements PoseArrays {
 
 	/** A slot back (its entity is gone). */
 	public Release( slot: number ): void {
-		this.Interpolated[slot] = 0;
+		this.SetInterpolated( slot, 0 );
 		this.HistorySlots[slot] = -1;
 		this._free.push( slot );
 	}

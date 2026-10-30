@@ -4,17 +4,22 @@
 import type { Task } from "@cse/task";
 
 import { RendOpType } from "../../Workers/Common/CommonEnums";
-import type {
-	CameraPose,
-	GameLogicToRenderMessage,
-	MeshDescriptor,
+import {
+	PhysicsBindingStride,
+	type CameraPose,
+	type GameLogicToRenderMessage,
+	type MeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
+import { BufferPool } from "../../Workers/Common/BufferPool";
 import {
 	TRANSFORM_STRIDE,
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import { SyncTracker } from "../Core/SyncTracker";
 import type { Vec3Tuple } from "../Math/Vec3";
+import type { PhysicsRenderBinding } from "./PhysicsService";
+
+const EmptyBindings = new Float64Array( 0 );
 
 /**
  * Something that can say where the main camera is at a physics step time
@@ -28,6 +33,46 @@ export class RenderService {
 	private readonly _port: MessagePort;
 
 	private readonly _sync = new SyncTracker();
+
+	private readonly _bindingPool = new BufferPool( 3, 1024 );
+
+	private _bindings = EmptyBindings;
+
+	private _bindingCount = 0;
+
+	/** Cold deltas only, sent in the next frame, never one message per body. */
+	public QueuePhysicsBinding(
+		entityId: number, binding: Readonly<PhysicsRenderBinding>,
+		enabled: boolean,
+	): void {
+		const at = this._bindingCount * PhysicsBindingStride;
+
+		if ( at + PhysicsBindingStride > this._bindings.length ) {
+			const grown = new Float64Array( this._bindingPool.Take(
+				( at + PhysicsBindingStride ) * 8,
+			) );
+
+			grown.set( this._bindings );
+			this._bindingPool.Return( this._bindings.buffer );
+			this._bindings = grown;
+		}
+		const data = this._bindings;
+
+		data[at] = binding.Slot;
+		data[at + 1] = entityId;
+		data[at + 2] = binding.Version;
+		data[at + 3] = binding.Epoch;
+		data[at + 4] = binding.FirstRawStep;
+		data[at + 5] = binding.FirstLogicalStep;
+		data[at + 6] = enabled ? 1 : 0;
+		this._bindingCount++;
+	}
+
+	public ReturnPhysicsBindingBuffers(
+		buffers: readonly ArrayBuffer[],
+	): void {
+		this._bindingPool.ReturnAll( buffers );
+	}
 
 	public Ready = false;
 
@@ -82,6 +127,9 @@ export class RenderService {
 	}
 
 	public ClearScene(): void {
+		this._bindingPool.Return( this._bindings.buffer );
+		this._bindings = EmptyBindings;
+		this._bindingCount = 0;
 		this.Post( { operation: RendOpType.ClearScene } );
 	}
 
@@ -137,6 +185,14 @@ export class RenderService {
 		if ( physicsEpoch !== undefined && physicsRenderStep !== undefined ) {
 			message.physicsEpoch = physicsEpoch;
 			message.physicsRenderStep = physicsRenderStep;
+		}
+		if ( this._bindingCount > 0 ) {
+			message.physicsBindings = {
+				buffer: this._bindings.buffer, count: this._bindingCount,
+			};
+			transfer.push( this._bindings.buffer );
+			this._bindings = EmptyBindings;
+			this._bindingCount = 0;
 		}
 		this.Post( message, transfer );
 	}

@@ -18,6 +18,23 @@ import { RendMesh } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 describe( "TransformStore - the poses in dense arrays", () => {
+	it( "notifies only interpolation transitions, including release", () => {
+		const store = new TransformStore();
+		const transform = new Transform( store );
+		const transitions: number[] = [];
+
+		store.OnInterpolationChanged = ( slot ) => transitions.push(
+			store.Interpolated[slot]!,
+		);
+		transform.IsPhysicsDriven = true; // Still no history.
+		transform.PushPhysicsPose( new Vec3(), Quat.Identity(), 1 );
+		transform.PushPhysicsPose( new Vec3(), Quat.Identity(), 2 );
+		transform.IsPhysicsDriven = false;
+		transform.IsPhysicsDriven = false;
+		transform.IsPhysicsDriven = true;
+		transform.Release();
+		expect( transitions ).toEqual( [1, 0, 1, 0] );
+	} );
 	it(
 		"a transform's pose is its slot's numbers: written through every "
 			+ "Vec3 and Quat method",

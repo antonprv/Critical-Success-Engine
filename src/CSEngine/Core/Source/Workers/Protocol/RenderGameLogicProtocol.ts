@@ -6,6 +6,9 @@ import type { FlatTransform, TransformBatchPayload } from "./TransformProtocol";
 
 type Tuple3 = [number, number, number];
 
+/** slot, entity id, version, epoch, first raw/logical step, enabled. */
+export const PhysicsBindingStride = 7;
+
 export type MeshDescriptor =
 	| { shape: RendMesh.Sphere; diameter: number; }
 	// full extents, same convention as PhysicsShapeDescriptor
@@ -54,6 +57,10 @@ export type GameLogicToRenderMessage =
 		physicsEpoch?: number;
 		physicsRenderStep?: number;
 		/**
+		 * Binding deltas in FIFO frame order; returned separately for reuse.
+		 */
+		physicsBindings?: { buffer: ArrayBuffer; count: number; };
+		/**
 		 * The poses, then the camera (CAMERA_STRIDE doubles); empty while a
 		 * scene loads (no camera).
 		 */
@@ -87,5 +94,6 @@ export type RenderToGameLogicMessage =
 		physicsFirstStep?: number;
 		physicsLastStep?: number;
 		buffers?: ArrayBuffer[];
+		physicsBindingBuffers?: ArrayBuffer[];
 	}
 	| { type: RenderMsg.SyncAck; token: number; };

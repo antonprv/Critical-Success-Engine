@@ -27,6 +27,9 @@ import {
 import type {
 	PhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
+import type {
+	GameLogicToRenderMessage,
+} from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import {
 	BODY_STRIDE,
 	CHARACTER_STRIDE,
@@ -314,6 +317,108 @@ describe( "AudioService", () => {
 } );
 
 describe( "RenderService", () => {
+	for ( const copied of [false, true] ) {
+		it(
+			"batches binding changes with frames and recycles buffers "
+				+ `(copied=${ copied })`,
+			() => {
+				type Frame = Extract<
+					GameLogicToRenderMessage,
+					{ operation: RendOpType.Frame; }
+				>;
+				const frames: Frame[] = [];
+				const originals: ArrayBuffer[] = [];
+				const port = {
+					postMessage(
+						message: GameLogicToRenderMessage,
+						transfer: ArrayBuffer[] = [],
+					): void {
+						if ( message.operation === RendOpType.Frame ) {
+							if ( message.physicsBindings ) {
+								originals.push(
+									message.physicsBindings.buffer,
+								);
+							}
+							frames.push(
+								structuredClone(
+									message,
+									{ transfer: copied ? [] : transfer },
+								),
+							);
+						}
+					},
+				};
+				const render = new RenderService(
+					port as unknown as MessagePort,
+				);
+				const binding = {
+					Slot: 0,
+					Version: 7,
+					Epoch: 3,
+					FirstRawStep: 70,
+					FirstLogicalStep: 2,
+				};
+
+				render.QueuePhysicsBinding( 42, binding, true );
+				binding.Version = 8;
+				binding.Epoch = 0;
+				render.QueuePhysicsBinding( 42, binding, false );
+				expect( frames ).toHaveLength( 0 );
+				render.PostFrame( 1, 0, new ArrayBuffer( 0 ), null );
+				const packet = frames[0]!.physicsBindings!;
+
+				expect( packet.count ).toBe( 2 );
+				expect(
+					[...new Float64Array( packet.buffer ).subarray( 0, 14 )],
+				)
+					.toEqual( [0, 42, 7, 3, 70, 2, 1, 0, 42, 8, 0, 70, 2, 0] );
+				expect( originals[0]!.byteLength === 0 ).toBe( !copied );
+				const returned = structuredClone(
+					packet.buffer,
+					{ transfer: copied ? [] : [packet.buffer] },
+				);
+				render.ReturnPhysicsBindingBuffers( [returned] );
+				render.QueuePhysicsBinding( 42, binding, true );
+				render.PostFrame( 2, 0, new ArrayBuffer( 0 ), null );
+				expect( originals[1] ).toBe( returned );
+				expect( frames[1]!.physicsBindings!.count ).toBe( 1 );
+				render.PostFrame( 3, 0, new ArrayBuffer( 0 ), null );
+				expect( frames[2] ).not.toHaveProperty( "physicsBindings" );
+			},
+		);
+	}
+
+	it(
+		"grows binding batches and clears unsent changes with the scene",
+		() => {
+			const port = new FakePort();
+			const render = new RenderService( asPort( port ) );
+			const binding = {
+				Slot: 0,
+				Version: 7,
+				Epoch: 3,
+				FirstRawStep: 70,
+				FirstLogicalStep: 2,
+			};
+
+			for ( let i = 0; i < 100; i++ ) {
+				render.QueuePhysicsBinding( i, binding, true );
+			}
+			render.PostFrame( 1, 0, new ArrayBuffer( 0 ), null );
+			const packet = ( port.sent[0] as Extract<
+				GameLogicToRenderMessage,
+				{ operation: RendOpType.Frame; }
+			> ).physicsBindings!;
+
+			expect( packet.count ).toBe( 100 );
+			expect( new Float64Array( packet.buffer )[99 * 7 + 1] ).toBe( 99 );
+			render.QueuePhysicsBinding( 42, binding, false );
+			render.ClearScene();
+			render.PostFrame( 2, 0, new ArrayBuffer( 0 ), null );
+			expect( port.sent[2] ).not.toHaveProperty( "physicsBindings" );
+		},
+	);
+
 	it(
 		"posts spawn/remove/visibility/colour/environment/clear messages",
 		() => {
@@ -463,6 +568,42 @@ describe( "PhysicsService", () => {
 
 		return { port, service, commands };
 	};
+
+	it(
+		"an old removal preserves the current interpolation binding of a slot",
+		() => {
+			const { service } = create();
+			const changed = vi.fn();
+
+			service.OnRenderBinding = changed;
+			for ( const entityId of [9, 10] ) {
+				service.SpawnBody(
+					{
+						entityId,
+						bodyType: PhysBodyType.Dynamic,
+						shape: box,
+						transform,
+						layer: 1,
+						mask: -1,
+						renderSlot: 0,
+					},
+				);
+			}
+			service.RemoveBody( 9 );
+			changed.mockClear();
+			service.NotifyRenderInterpolation( 0 );
+			expect( changed )
+				.toHaveBeenCalledWith(
+					10,
+					service.GetRenderBinding( 10 ),
+					true,
+				);
+			service.RemoveBody( 10 );
+			changed.mockClear();
+			service.NotifyRenderInterpolation( 0 );
+			expect( changed ).not.toHaveBeenCalled();
+		},
+	);
 
 	it(
 		"physics in another process (the desktop's native one): snapshot "

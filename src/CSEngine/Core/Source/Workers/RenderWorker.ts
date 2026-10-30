@@ -84,6 +84,8 @@ function ReadCamera(
 /** Frames' pose buffers applied, going back to the game logic for reuse. */
 let returning: ArrayBuffer[] = [];
 
+let returningBindings: ArrayBuffer[] = [];
+
 self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 	const message = event.data;
 
@@ -165,12 +167,15 @@ async function Init( message: InitMessage ): Promise<void> {
 	};
 
 	scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ) );
-	ExposePerf( "Render", scene.Perf, () => snapshots
-		? { ...scene.GpuInfo, ...snapshots.Resources } : scene.GpuInfo );
+	ExposePerf( "Render", scene.Perf, () => ( {
+		...scene.GpuInfo, ...registry.PhysicsPoseResources,
+		...snapshots?.Resources,
+	} ) );
 	frameLimit.VSync = !message.uncapped;
 	diagnostics.Options.Perf = scene.Perf;
 	diagnostics.Options.Gauges = () => ( {
 		...scene.Resources,
+		...registry.PhysicsPoseResources,
 		"Frame.renderStep": renderStep,
 		...snapshots?.Resources,
 	} );
@@ -229,9 +234,16 @@ function BeforeRender(
 			request.physicsFirstStep = lease.FirstStep;
 			request.physicsLastStep = lease.LastStep;
 		}
+		let transfer = buffers;
+
+		if ( returningBindings.length > 0 ) {
+			request.physicsBindingBuffers = returningBindings;
+			transfer = buffers.concat( returningBindings );
+			returningBindings = [];
+		}
 
 		returning = [];
-		Post( request, buffers );
+		Post( request, transfer );
 	}
 	return fresh;
 }
@@ -276,6 +288,13 @@ function HandleGameLogicMessage(
 		case RendOp.Frame:
 			renderStep = message.renderStep;
 			outstanding = FMath.Max( 0, outstanding - 1 );
+			if ( message.physicsBindings ) {
+				registry.BindPhysicsPoses(
+					new Float64Array( message.physicsBindings.buffer ),
+					message.physicsBindings.count,
+				);
+				returningBindings.push( message.physicsBindings.buffer );
+			}
 			// at once, not with the frame drawn: a newer frame may replace
 			// this one, and it carries the edits only if they changed again
 			if ( message.sdfDynamic ) {
