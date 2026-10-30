@@ -77,6 +77,10 @@ export class PhysicsSnapshotWindow {
 
 	private _leased = 0;
 
+	private _timedFrames = 0;
+
+	private _coveredFrames = 0;
+
 	public constructor( private readonly _port: MessagePort ) {
 		_port.onmessage = ( event: MessageEvent<PhysicsToRenderMessage> ) => {
 			this.Handle( event.data );
@@ -91,6 +95,8 @@ export class PhysicsSnapshotWindow {
 			"PhysicsSnapshots.held": Capacity - this._freeCount,
 			"PhysicsSnapshots.bytes": this._bytes,
 			"PhysicsSnapshots.leases": this._leased,
+			"PhysicsSnapshots.timedFrames": this._timedFrames,
+			"PhysicsSnapshots.coveredFrames": this._coveredFrames,
 		};
 	}
 
@@ -176,6 +182,23 @@ export class PhysicsSnapshotWindow {
 
 		return lease && index >= 0 && index < lease.Count
 			? this._entries[lease.Indices[index]!]!.Snapshot : null;
+	}
+
+	/** Time coverage only: does not authorize sampling any particular body. */
+	public CheckTime(
+		frameId: number,
+		epoch: number,
+		rawStep: number,
+	): boolean {
+		this._timedFrames++;
+		const lease = this.Find( frameId );
+		const covered = !!lease && lease.Epoch === epoch
+			&& rawStep >= lease.FirstStep && rawStep <= lease.LastStep;
+
+		if ( covered ) {
+			this._coveredFrames++;
+		}
+		return covered;
 	}
 
 	public Release( frameId: number ): void {

@@ -272,6 +272,62 @@ describe( "GameLogicRuntime", () => {
 		},
 	);
 
+	it(
+		"converts frame time after loading and rejects stale world clocks",
+		async () => {
+			await harness.BootToScene();
+			const time = harness.runtime.Context.Time;
+			let id = 1;
+			const frame = ( epoch: number ): Record<string, number> => {
+				harness.render.Receive( {
+					type: RenderMsg.FrameRequest, frameId: id++,
+					physicsEpoch: epoch,
+				} );
+				return harness.render.sent.at( -1 ) as Record<string, number>;
+			};
+			const step = ( raw: number, epoch: number ): void => (
+				harness.physics.Receive( {
+					state: PhysState.Step, step: raw, epoch,
+					bodyCount: 0, bodies: new ArrayBuffer( 0 ),
+					characterCount: 0, characters: new ArrayBuffer( 0 ),
+					overlaps: null,
+				} )
+			);
+
+			expect( frame( 3 ) ).not.toHaveProperty( "physicsRenderStep" );
+			step( 99, 3 );
+			const offset = 99 - time.PhysicsStepCount;
+
+			expect( frame( 3 ) ).not.toHaveProperty( "physicsRenderStep" );
+			time.RenderStep = time.PhysicsStepCount;
+			const first = frame( 3 );
+
+			expect( first["physicsEpoch"] ).toBe( 3 );
+			expect( first["physicsRenderStep"] )
+				.toBe( first["renderStep"]! + offset );
+			expect( frame( 4 ) ).not.toHaveProperty( "physicsRenderStep" );
+			const before = time.PhysicsStepCount;
+			const loading = harness.runtime.Context.Scenes.Load(
+				"character-test",
+			);
+
+			step( 500, 4 );
+			expect( time.PhysicsStepCount ).toBe( before );
+			expect( frame( 3 ) ).not.toHaveProperty( "physicsRenderStep" );
+			await harness.Pump();
+			await loading;
+			expect( frame( 3 ) ).not.toHaveProperty( "physicsRenderStep" );
+			step( 1000, 4 );
+			expect( frame( 4 ) ).not.toHaveProperty( "physicsRenderStep" );
+			time.RenderStep = time.PhysicsStepCount;
+			const next = frame( 4 );
+
+			expect( next["physicsRenderStep"] )
+				.toBe( next["renderStep"]! + 1000 - time.PhysicsStepCount );
+			expect( frame( 3 ) ).not.toHaveProperty( "physicsRenderStep" );
+		},
+	);
+
 	it( "physics history yields to a script-controlled pose", async () => {
 		await harness.BootToScene();
 		const world = harness.runtime.Context.World;

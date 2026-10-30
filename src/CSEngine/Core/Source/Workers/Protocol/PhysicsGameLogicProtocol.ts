@@ -234,6 +234,8 @@ export type PhysicsToGameLogicMessage =
 	| { state: PhysState.Ready; }
 	| {
 		state: PhysState.Step;
+		/** World generation; omitted by legacy peers. */
+		epoch?: number;
 		step: number;
 		bodyCount: number;
 		/** BODY_STRIDE-wide float64 groups, see TransformProtocol. */

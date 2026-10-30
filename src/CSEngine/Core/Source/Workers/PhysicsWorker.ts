@@ -19,6 +19,7 @@ import type { MainToPhysicsMessage } from "./Protocol/PhysicsProtocol";
 
 let world: PhysicsWorld | null = null;
 let renderSnapshots: PhysicsSnapshotSender | null = null;
+let physicsEpoch = 0;
 let gameLogicPort: MessagePort | null = null;
 let running = false;
 let fixedTimestepMs = 1000 / 60;
@@ -190,6 +191,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 		}
 		const message: PhysicsToGameLogicMessage = {
 			state: PhysState.Step,
+			epoch: physicsEpoch,
 			step: result.step,
 			bodyCount: result.bodyCount,
 			bodies: result.bodies,
@@ -262,6 +264,7 @@ function InitializeWorld(
 	message: MainToPhysicsMessage & { type: PhysicsMsg.Init; },
 ): void {
 	gameLogicPort = message.gameLogicPort;
+	physicsEpoch = 0;
 	renderSnapshots = message.renderPort
 		? new PhysicsSnapshotSender(
 			message.renderPort, message.renderCopiesBuffers ?? false,
@@ -313,7 +316,8 @@ function InitializeWorld(
 			// a recreated world (a scene load) gets the SDF chunks again
 			world.OnSdfReset = () => {
 				sdfPort?.postMessage( { Type: "reset" } );
-				renderSnapshots?.Reset();
+				physicsEpoch++;
+				renderSnapshots?.Reset( physicsEpoch );
 			};
 			world.CreateWorld( message.settings );
 			for ( const queued of pendingSdf.splice( 0 ) ) {

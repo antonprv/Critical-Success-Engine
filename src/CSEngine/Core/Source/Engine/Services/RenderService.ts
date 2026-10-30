@@ -109,6 +109,8 @@ export class RenderService {
 		camera: CameraPose | null,
 		sdfDynamic: Float32Array | null = null,
 		renderStep = 0,
+		physicsEpoch?: number,
+		physicsRenderStep?: number,
 	): void {
 		const transfer: Transferable[] = buffer.byteLength > 0 ? [buffer] : [];
 
@@ -123,17 +125,20 @@ export class RenderService {
 		if ( sdfDynamic ) {
 			transfer.push( sdfDynamic.buffer );
 		}
-		this.Post(
-			{
-				operation: RendOpType.Frame,
-				frameId,
-				renderStep,
-				entityCount,
-				buffer,
-				sdfDynamic,
-			},
-			transfer,
-		);
+		const message: GameLogicToRenderMessage = {
+			operation: RendOpType.Frame,
+			frameId,
+			renderStep,
+			entityCount,
+			buffer,
+			sdfDynamic,
+		};
+
+		if ( physicsEpoch !== undefined && physicsRenderStep !== undefined ) {
+			message.physicsEpoch = physicsEpoch;
+			message.physicsRenderStep = physicsRenderStep;
+		}
+		this.Post( message, transfer );
 	}
 }
 

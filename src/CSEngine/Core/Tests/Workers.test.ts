@@ -957,6 +957,8 @@ describe( "PhysicsWorker", () => {
 			expect( steps( port ) ).toHaveLength( 25 );
 			World.instances[0]!.CreateWorld( {} );
 			expect( render.sent.at( -1 ) ).toEqual( { Type: "reset", Epoch: 2 } );
+			advance( 10 );
+			expect( steps( port ).at( -1 ) ).toMatchObject( { epoch: 2 } );
 			World.instances[0]!.stepError = new Error( "stopped" );
 			SilenceConsole();
 			advance( 10 );
@@ -987,6 +989,8 @@ describe( "PhysicsWorker", () => {
 		await flush();
 		expect( wasm ).not.toHaveBeenCalled();
 		expect( World.instances[0]!.bridge ).toBe( native );
+		advance( 10 );
+		expect( steps( port )[0] ).toMatchObject( { epoch: 1 } );
 	} );
 
 	it(
@@ -1375,8 +1379,10 @@ describe( "RenderWorker", () => {
 			"PhysicsSnapshots.held": 8,
 		} );
 		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 1.5,
+			physicsEpoch: 1, physicsRenderStep: 1.5,
 			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		expect( probe.Info()["PhysicsSnapshots.leases"] ).toBe( 1 );
+		expect( probe.Info()["PhysicsSnapshots.coveredFrames"] ).toBe( 1 );
 		diagnostics.port1.onmessage = ( event ) => reports.push( event.data );
 		diagnostics.port1.postMessage( { Op: "memory" } );
 		await vi.waitFor( () => expect( reports ).toHaveLength( 1 ) );
@@ -1501,7 +1507,8 @@ describe( "RenderWorker", () => {
 		// no camera in this scene
 		const without = Float64Array.of( 5, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: without, entityCount: 1 } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: without, entityCount: 1,
+			physicsEpoch: 1, physicsRenderStep: 0.5 } );
 		scene.loop!();
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		expect( scene.PoseCamera ).toHaveBeenCalledTimes( 1 );
@@ -1547,7 +1554,8 @@ describe( "RenderWorker", () => {
 		expect( scene.loopResults.at( -1 ) ).toBe( true );
 		expect( port.sent ).toEqual( [ expect.objectContaining( { type: RenderMsg.FrameRequest, buffers: [ first, second, still ] } ) ] );
 		// an empty frame: nothing applied, nothing to give back
-		port.Receive( { operation: RendOpType.Frame, frameId: 4, buffer: new ArrayBuffer( 0 ), entityCount: 0 } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 4, buffer: new ArrayBuffer( 0 ), entityCount: 0,
+			physicsEpoch: 1 } );
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		port.Receive( { operation: RendOpType.ClearScene } );
 		scene.loop!();

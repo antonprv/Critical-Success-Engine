@@ -421,6 +421,21 @@ describe( "RenderService", () => {
 			expect( port.sent[3] ).toMatchObject( { sdfDynamic: dynamic } );
 			expect( port.transfers[3] ).toEqual( [dynamic.buffer] );
 			expect( render.MainCamera ).toBeNull();
+			render.PostFrame(
+				10,
+				0,
+				new ArrayBuffer( 0 ),
+				null,
+				null,
+				2.5,
+				4,
+				99.5,
+			);
+			expect( port.sent.at( -1 ) ).toMatchObject( {
+				renderStep: 2.5, physicsEpoch: 4, physicsRenderStep: 99.5,
+			} );
+			render.PostFrame( 11, 0, new ArrayBuffer( 0 ), null, null, 3, 4 );
+			expect( port.sent.at( -1 ) ).not.toHaveProperty( "physicsEpoch" );
 		},
 	);
 } );

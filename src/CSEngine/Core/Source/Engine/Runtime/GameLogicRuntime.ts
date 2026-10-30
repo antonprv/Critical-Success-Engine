@@ -47,6 +47,7 @@ import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { WithTimeout } from "../Core/SyncTracker";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
+import { PhysicsStepClock } from "../Core/PhysicsStepClock";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
@@ -137,6 +138,8 @@ export class GameLogicRuntime {
 	private readonly _ui: UiService;
 
 	private readonly _scenes: SceneManager;
+
+	private readonly _physicsClock = new PhysicsStepClock();
 
 	private readonly _registry: SceneRegistry;
 
@@ -266,14 +269,16 @@ export class GameLogicRuntime {
 			installers,
 			modules,
 		);
-		this._scenes.OnBeginScene = ( manifest ) => this._containers.BeginScene(
-			manifest.installer,
-		);
+		this._scenes.OnBeginScene = ( manifest ) => {
+			this._physicsClock.Reset();
+			this._containers.BeginScene( manifest.installer );
+		};
 
 		this._physics.FixedDelta = this._time.FixedDelta;
-		this._physics.OnStep = ( step, overlaps ) => this.OnPhysicsStep(
+		this._physics.OnStep = ( step, overlaps, epoch ) => this.OnPhysicsStep(
 			step,
 			overlaps,
+			epoch,
 		);
 		this._physics.OnReady = () => this._physicsReadyResolve?.();
 
@@ -331,7 +336,7 @@ export class GameLogicRuntime {
 				for ( const buffer of message.buffers ?? [] ) {
 					this.ReturnFrameBuffer( buffer );
 				}
-				this.OnFrameRequest( message.frameId );
+				this.OnFrameRequest( message.frameId, message.physicsEpoch );
 				break;
 			case RenderMsg.SyncAck:
 				this._render.AcknowledgeSync( message.token );
@@ -571,22 +576,26 @@ export class GameLogicRuntime {
 
 	//#region Physics clock
 
-	private OnPhysicsStep( step: number, overlaps: OverlapEventData[] ): void {
+	private OnPhysicsStep(
+		step: number, overlaps: OverlapEventData[], epoch: number,
+	): void {
 		const begin = this.Perf.Begin();
 
-		this.RunPhysicsStep( step, overlaps );
+		this.RunPhysicsStep( step, overlaps, epoch );
 		this.Perf.End( "step", begin );
 	}
 
 	private RunPhysicsStep(
-		_step: number,
+		step: number,
 		overlaps: OverlapEventData[],
+		epoch: number,
 	): void {
 		if ( this._scenes.IsLoading ) {
 			return;
 		}
 
 		this._time.PhysicsStepCount++;
+		this._physicsClock.Observe( epoch, step, this._time.PhysicsStepCount );
 		const dt = this._time.FixedDelta;
 
 		this._world.FlushLifecycle();
@@ -624,11 +633,11 @@ export class GameLogicRuntime {
 
 	//#region Render clock
 
-	private OnFrameRequest( frameId: number ): void {
+	private OnFrameRequest( frameId: number, physicsEpoch?: number ): void {
 		const begin = this.Perf.Begin();
 
 		try {
-			this.RunFrame( frameId );
+			this.RunFrame( frameId, physicsEpoch );
 		} catch ( error ) {
 			// Every request MUST be answered: the render worker stops asking
 			// once two are outstanding, so a single exception here would
@@ -641,7 +650,7 @@ export class GameLogicRuntime {
 		this.Perf.End( "logic", begin );
 	}
 
-	private RunFrame( frameId: number ): void {
+	private RunFrame( frameId: number, physicsEpoch?: number ): void {
 		const now = performance.now();
 
 		if ( this._scenes.IsLoading ) {
@@ -679,7 +688,7 @@ export class GameLogicRuntime {
 		this._ui.Flush( now );
 		this._physics.Flush();
 
-		this.PostFrame( frameId );
+		this.PostFrame( frameId, physicsEpoch );
 		this._input.EndFrame();
 		this.CountCrossings();
 	}
@@ -724,10 +733,12 @@ export class GameLogicRuntime {
 	 * The frame for the renderer: the poses that changed since the last one
 	 * (an entity standing still costs nothing here or there) and the camera.
 	 */
-	private PostFrame( frameId: number ): void {
+	private PostFrame( frameId: number, physicsEpoch?: number ): void {
 		const world = this._world;
 		const renderCount = world.RenderCount;
 		const at = this._time.RenderStep;
+		const rawAt = physicsEpoch === undefined
+			? null : this._physicsClock.ToRaw( physicsEpoch, at );
 		const pose = this._pose;
 		// room for every renderable and the camera: a buffer the renderer gave
 		// back, else a new one (none is made once the pool has them)
@@ -792,6 +803,8 @@ export class GameLogicRuntime {
 			camera,
 			this._sdf.TakeDynamic(),
 			at,
+			rawAt === null ? undefined : physicsEpoch,
+			rawAt ?? undefined,
 		);
 	}
 

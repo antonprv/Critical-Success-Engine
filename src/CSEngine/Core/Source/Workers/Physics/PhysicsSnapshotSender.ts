@@ -46,9 +46,10 @@ export class PhysicsSnapshotSender {
 		};
 	}
 
-	public Reset(): void {
+	public Reset( epoch = this._epoch + 1 ): void {
+		this._epoch = epoch;
 		this._port.postMessage( {
-			Type: "reset", Epoch: ++this._epoch,
+			Type: "reset", Epoch: this._epoch,
 		} satisfies PhysicsToRenderMessage );
 	}
 

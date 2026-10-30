@@ -95,6 +95,27 @@ function Pipeline( copied = false ) {
 }
 
 describe( "direct physics snapshot ownership", () => {
+	it( "checks converted time against its pinned world and interval", () => {
+		const { window, Send, Flush } = Pipeline();
+
+		for ( let step = 10; step <= 13; step++ ) {
+			Send( step );
+		}
+		Flush();
+		window.Retain( 1 );
+		expect( window.CheckTime( 1, 1, 11.5 ) ).toBe( true );
+		expect( window.CheckTime( 1, 1, 10 ) ).toBe( true );
+		expect( window.CheckTime( 1, 1, 13 ) ).toBe( true );
+		expect( window.CheckTime( 1, 2, 11.5 ) ).toBe( false );
+		expect( window.CheckTime( 1, 1, 9.99 ) ).toBe( false );
+		expect( window.CheckTime( 1, 1, 13.01 ) ).toBe( false );
+		expect( window.CheckTime( 2, 1, 11.5 ) ).toBe( false );
+		expect( window.Resources ).toMatchObject( {
+			"PhysicsSnapshots.timedFrames": 7,
+			"PhysicsSnapshots.coveredFrames": 3,
+		} );
+	} );
+
 	for ( const copied of [false, true] ) {
 		it(
 			`pins two disjoint windows through a burst (copied=${ copied })`,
@@ -184,6 +205,7 @@ describe( "direct physics snapshot ownership", () => {
 			Send( 4 ); Flush();
 			expect( window.Retain( 12 ) ).toBeNull();
 			expect( window.Read( 10, 0 )!.Epoch ).toBe( 1 );
+			expect( window.CheckTime( 10, 1, 0.5 ) ).toBe( true );
 			expect( window.Read( 11, 0 )!.Epoch ).toBe( 2 );
 			window.Clear(); Flush();
 			expect( window.Resources["PhysicsSnapshots.held"] ).toBe( 0 );

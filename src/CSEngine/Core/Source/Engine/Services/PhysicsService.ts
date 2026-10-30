@@ -184,7 +184,9 @@ export class PhysicsService {
 	 * Fired once per physics step, after the snapshot has been copied into this
 	 * service, with that step's overlap transitions.
 	 */
-	public OnStep: ( ( step: number, overlaps: OverlapEventData[] ) => void )
+	public OnStep: ( (
+		step: number, overlaps: OverlapEventData[], epoch: number,
+	) => void )
 		| null = null;
 
 	public OnReady: ( () => void ) | null = null;
@@ -756,7 +758,7 @@ export class PhysicsService {
 			}
 		}
 
-		this.OnStep?.( message.step, events );
+		this.OnStep?.( message.step, events, message.epoch ?? 0 );
 		// read: back to the physics for its next steps
 		if ( !this._remote ) {
 			this._returning.push( message.bodies, message.characters );

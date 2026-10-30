@@ -294,6 +294,13 @@ function HandleGameLogicMessage(
 					?? pendingCamera;
 				returning.push( message.buffer );
 			}
+			if ( message.physicsEpoch !== undefined
+				&& message.physicsRenderStep !== undefined ) {
+				snapshots?.CheckTime(
+					message.frameId, message.physicsEpoch,
+					message.physicsRenderStep,
+				);
+			}
 			snapshots?.Release( message.frameId );
 			freshFrame = true;
 			break;
