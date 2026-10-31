@@ -136,7 +136,7 @@ export function DevToolsHost( socket, pageSession ) {
 }
 
 /** What a report says, as lines for the terminal. */
-export function Lines( report, file, symbols = null ) {
+export function Lines( report, file, symbols = null, cpuFrame = null ) {
 	const s = report.Summary;
 	const ms = ( value ) => value.toFixed( 2 );
 	const resolveSite = ( site ) => symbols?.ResolveSite( site ) ?? site;
@@ -145,7 +145,17 @@ export function Lines( report, file, symbols = null ) {
 		`   avg ${ s.AverageFps.toFixed( 0 ) } fps (${ ms( s.AverageMs ) } ms)  1% low ${ s.Low1Fps.toFixed( 0 ) }  0.1% low ${ s.Low01Fps.toFixed( 0 ) }  longest ${ ms( s.LongestMs ) } ms  hitches ${ s.Hitches }`,
 		"-- the worst frames (0.1 % first) and what took their time",
 		...[...report.Drops].sort( ( a, b ) => b.Frame.Ms - a.Frame.Ms ).slice( 0, 12 )
-			.map( ( drop ) => `   ${ drop.Level.padEnd( 4 ) } #${ drop.Frame.Index } ${ ms( drop.Frame.Ms ) } ms at ${ ms( drop.Frame.Start ) }: ${ drop.Causes.join( "; " ) || "-" }` ),
+			.flatMap( ( drop ) => {
+				const heading = `   ${ drop.Level.padEnd( 4 ) } #${ drop.Frame.Index } ${ ms( drop.Frame.Ms ) } ms at ${ ms( drop.Frame.Start ) }: ${ drop.Causes.join( "; " ) || "-" }`;
+				const nodes = cpuFrame?.( report, drop.Frame );
+				if ( !nodes ) return [heading, "      CPU samples unavailable (no confirmed clock or profile)"];
+				const top = nodes.filter( ( node ) => node.SelfMs > 0 ).sort( ( a, b ) => b.SelfMs - a.SelfMs ).slice( 0, 5 );
+				return [heading, ...( top.length ? top.map( ( node ) => {
+					const name = node.Name || "(anonymous)";
+					const site = node.Url ? `${ name } ${ node.Url }:${ node.Line }:${ node.Column }` : name;
+					return `      sampled ${ node.Thread } ${ resolveSite( site ) } self ${ ms( node.SelfMs ) } ms (coverage may be partial)`;
+				} ) : ["      no overlapping CPU samples"] )];
+			} ),
 		"-- timers (most time first)",
 		...report.Timers.slice( 0, 12 ).map( ( t ) => `   ${ t.Thread.padEnd( 10 ) } ${ t.Name.padEnd( 18 ) } ${ String( t.Count ).padStart( 7 ) }x  avg ${ t.AverageMs.toFixed( 3 ) }  max ${ ms( t.MaxMs ) }  total ${ ms( t.TotalMs ) } ms` ),
 		"-- CPU call tree (sampled estimates over the whole recording, not exact calls)",
@@ -173,12 +183,13 @@ export function Lines( report, file, symbols = null ) {
 
 async function Main( args ) {
 	const savedFile = Option( args, "read", "" );
+	const { CpuFrame } = await jiti.import( "../Source/Engine/Diagnostics/TraceAnalysis.ts" );
 
 	if ( savedFile ) {
 		const report = await ReadReport( savedFile );
 		const symbols = await LoadSymbols( Option( args, "symbols", "" ) );
 
-		for ( const line of Lines( report, savedFile, symbols ) ) {
+		for ( const line of Lines( report, savedFile, symbols, CpuFrame ) ) {
 			console.log( line );
 		}
 		return 0;
@@ -267,7 +278,7 @@ async function Main( args ) {
 		const file = ( await saved.textContent() ).replace( /^.* Saved to /u, "" ).trim();
 		const report = await ReadReport( file );
 		const symbols = await LoadSymbols( Option( args, "symbols", mode === "development" ? out : "" ) );
-		for ( const line of Lines( report, file, symbols ) ) {
+		for ( const line of Lines( report, file, symbols, CpuFrame ) ) {
 			console.log( line );
 		}
 		for ( const line of GpuLines( host.Events, 20, Number( Option( args, "gpu-ms", "20" ) ) ) ) {

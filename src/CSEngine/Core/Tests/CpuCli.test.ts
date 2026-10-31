@@ -6,6 +6,7 @@ import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { TraceKind } from "../Source/Engine/Diagnostics/Trace";
 import {
 	EncodeTrace,
 	type CseTraceFile,
@@ -20,9 +21,17 @@ it(
 		const file: CseTraceFile = {
 			Format: 1, Kind: "csetrace", Title: "CLI", Started: 1000,
 			Ended: 2000,
-			Threads: [], Bookmarks: [],
+			Threads: [
+				{
+					Thread: "Main",
+					Names: ["Frame"],
+					Events: new Float64Array( [TraceKind.Frame, 0, 1000, 1] ),
+					Truncated: false,
+				},
+			], Bookmarks: [],
 			Host: {
 				Gc: [],
+				Clock: { TraceUs: 0, EpochMs: 1000 },
 				Collected: [
 					{
 						Thread: "Main",
@@ -75,6 +84,11 @@ it(
 					"tick (src.ts:1:1)  self 1.00 ms  inclusive 1.00 ms",
 				);
 			expect( output ).toContain( "1 KB  tick (src.ts:1:1)" );
+			expect( output )
+				.toContain(
+					"sampled Main tick (src.ts:1:1) self 1.00 ms (coverage may "
+						+ "be partial)",
+				);
 		} finally {
 			unlinkSync( trace );
 			unlinkSync( map );

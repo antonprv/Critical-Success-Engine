@@ -25,7 +25,10 @@ export interface CpuTreeNode {
  * Summarize the sampled stack tree. A sample owns the interval to the next
  * sample.
  */
-export function CpuTree( profiles: CpuSampleProfile[] ): CpuTreeNode[] {
+export function CpuTree(
+	profiles: CpuSampleProfile[],
+	window?: { StartUs: number; EndUs: number; },
+): CpuTreeNode[] {
 	const result: CpuTreeNode[] = [];
 
 	for ( const { Thread, Profile } of profiles ) {
@@ -51,11 +54,24 @@ export function CpuTree( profiles: CpuSampleProfile[] ): CpuTreeNode[] {
 				}
 			}
 		}
-		for ( let i = 0; i < ( Profile.samples?.length ?? 0 ); i++ ) {
-			const row = nodes.get( Profile.samples![i]! );
+		let at = Profile.startTime;
 
-			if ( row ) {
-				row.SelfMs += ( Profile.timeDeltas?.[i + 1] ?? 0 ) / 1000;
+		for ( let i = 0; i < ( Profile.samples?.length ?? 0 ); i++ ) {
+			at += Profile.timeDeltas?.[i] ?? 0;
+			const row = nodes.get( Profile.samples![i]! );
+			const end = at + ( Profile.timeDeltas?.[i + 1] ?? 0 );
+			const duration = window
+				? Math.max(
+					0,
+					Math.min( end, window.EndUs ) - Math.max(
+						at,
+						window.StartUs,
+					),
+				)
+				: end - at;
+
+			if ( row && ( !window || duration > 0 ) ) {
+				row.SelfMs += duration / 1000;
 				row.Samples++;
 			}
 		}

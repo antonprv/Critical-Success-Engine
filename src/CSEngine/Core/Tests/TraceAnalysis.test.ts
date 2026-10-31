@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { CseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
 import {
-	Analyze, Causes, FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
+	Analyze, Causes, CpuFrame, FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
 	type CounterSeries,
 } from "../Source/Engine/Diagnostics/TraceAnalysis";
 import {
@@ -56,6 +56,40 @@ function File(
 }
 
 describe( "TraceAnalysis", () => {
+	it( "uses a confirmed clock to select sampled CPU in a frame", () => {
+		const frame = { Index: 0, Start: 2, Ms: 2 };
+		const host: NonNullable<CseTraceFile["Host"]> = {
+			Gc: [],
+			Collected: [],
+			Clock: { TraceUs: 1000, EpochMs: 1000 },
+			Cpu: [{ Thread: "Render", Profile: {
+				startTime: 1000, endTime: 6000,
+				nodes: [
+					{
+						id: 1,
+						callFrame: {
+							functionName: "Draw",
+							url: "x.js",
+							lineNumber: 0,
+							columnNumber: 0,
+						},
+					},
+				], samples: [1, 1, 1], timeDeltas: [0, 2000, 2000],
+			} }],
+		};
+		const report = Analyze( File( [], host ) );
+
+		expect( CpuFrame( report, frame )?.[0]?.SelfMs ).toBe( 2 );
+		expect( CpuFrame( Analyze( File( [] ) ), frame ) ).toBeNull();
+		expect(
+			CpuFrame(
+				Analyze(
+					File( [], { Gc: [], Collected: [], Clock: host.Clock! } ),
+				),
+				frame,
+			),
+		).toBeNull();
+	} );
 	it( "nests spans by containment", () => {
 		expect( Nest( [
 			{ Name: "inner", Start: 1, Ms: 2 },

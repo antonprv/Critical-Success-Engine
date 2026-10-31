@@ -6,6 +6,27 @@ import { CpuTree } from "../Source/Engine/Diagnostics/CpuSamples";
 import type { CpuSampleProfile } from "../Source/Engine/Diagnostics/CseTrace";
 
 describe( "sampled CPU call trees", () => {
+	it( "clips sample intervals at both frame boundaries", () => {
+		const profile: CpuSampleProfile = { Thread: "Render", Profile: {
+			startTime: 1000, endTime: 6000,
+			nodes: [
+				{
+					id: 1,
+					callFrame: {
+						functionName: "Draw",
+						url: "x.js",
+						lineNumber: 0,
+						columnNumber: 0,
+					},
+				},
+			],
+			samples: [1, 1, 1], timeDeltas: [0, 2000, 2000],
+		} };
+		expect( CpuTree( [profile], { StartUs: 2000, EndUs: 4000 } )[0] )
+			.toMatchObject( { SelfMs: 2, TotalMs: 2, Samples: 2 } );
+		expect( CpuTree( [profile], { StartUs: 5000, EndUs: 6000 } ) )
+			.toEqual( [] );
+	} );
 	it(
 		"accumulates self and inclusive time by call path, with coordinates",
 		() => {

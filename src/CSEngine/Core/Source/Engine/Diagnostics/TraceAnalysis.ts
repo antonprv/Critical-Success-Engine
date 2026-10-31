@@ -1,7 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CollectedSite, CseTraceFile, GcEvent } from "./CseTrace";
+import type {
+	CollectedSite,
+	CseTraceFile,
+	GcEvent,
+	HostTrace,
+} from "./CseTrace";
 import { CpuTree, type CpuTreeNode } from "./CpuSamples";
 import { SummarizeFrames, type FrameSummary } from "./FrameStats";
 import { TraceKind, TraceStride } from "./Trace";
@@ -127,10 +132,32 @@ export interface TraceReport {
 	Gc: TimelineGc[];
 	Collected: CollectedSite[];
 	Cpu: CpuTreeNode[];
+	CpuSource: HostTrace | null;
 	Bookmarks: { At: number; Name: string; }[];
 	Truncated: string[];
 	/** Every error the threads logged, in time order. */
 	Errors: TraceError[];
+}
+
+/** Sampled CPU paths overlapping a frame, or null without a confirmed clock. */
+export function CpuFrame(
+	report: TraceReport,
+	frame: TimelineFrame,
+): CpuTreeNode[] | null {
+	const clock = report.CpuSource?.Clock;
+	const profiles = report.CpuSource?.Cpu;
+
+	if ( !clock || !profiles ) {
+		return null;
+	}
+	const start = clock.TraceUs + ( report.Origin
+		+ frame.Start
+		- clock.EpochMs ) * 1000;
+
+	return CpuTree(
+		profiles,
+		{ StartUs: start, EndUs: start + frame.Ms * 1000 },
+	);
 }
 
 /**
@@ -464,6 +491,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 			( site ) => ( { ...site, Thread: named( site.Thread ) } ),
 		),
 		Cpu: CpuTree( file.Host?.Cpu ?? [] ),
+		CpuSource: file.Host,
 		Bookmarks: file.Bookmarks.map(
 			( mark ) => ( { At: mark.At - origin, Name: mark.Name } ),
 		),

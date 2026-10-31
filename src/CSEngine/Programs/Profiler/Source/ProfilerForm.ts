@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
+import { CpuFrame, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import type {
 	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController,
@@ -46,6 +46,7 @@ export class ProfilerForm extends Form {
 	public File: string | null = null;
 	/** A Test or Prod build's symbols (Symbols...): its errors' stacks read as written. */
 	public Symbols = new SymbolTable();
+	private CpuSelection: TraceReport["Cpu"] | null = null;
 
 	public override OnConstruct(): void {
 		const themes = this.Widget<ComboBoxController<number>>("ThemeBox");
@@ -68,6 +69,12 @@ export class ProfilerForm extends Form {
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
+			const cpu = CpuFrame(this.Report!, frame);
+			this.CpuSelection = cpu ?? [];
+			this.Widget<DataGridController>("Cpu").SetRows(CpuRows({ ...this.Report!, Cpu: this.CpuSelection }, this.Symbols));
+			this.Status(cpu === null ? "Frame CPU unavailable: no confirmed clock or CPU profile"
+				: cpu.length === 0 ? `Frame ${frame.Index}: no CPU samples overlap`
+					: `Frame ${frame.Index}: sampled CPU over ${frame.Ms.toFixed(3)} ms (coverage may be partial)`);
 		});
 		this.On("Timing", "select", () => {
 			const span = this.Timing.SelectedSpan!;
@@ -118,7 +125,7 @@ export class ProfilerForm extends Form {
 		this.Symbols = new SymbolTable(maps);
 		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
 		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
-		if (this.Report) this.Widget<DataGridController>("Cpu").SetRows(CpuRows(this.Report, this.Symbols));
+		if (this.Report) this.Widget<DataGridController>("Cpu").SetRows(CpuRows({ ...this.Report, Cpu: this.CpuSelection ?? this.Report.Cpu }, this.Symbols));
 		this.Status(`${this.Symbols.Count} source maps from ${folder}`);
 	}
 
@@ -130,6 +137,7 @@ export class ProfilerForm extends Form {
 	/** Fills every view from a report. */
 	public ShowReport(report: TraceReport, file: string): void {
 		this.Report = report;
+		this.CpuSelection = null;
 		this.File = file;
 		const markers = Markers(report);
 		this.Widget<FrameTrackController>("Frames").SetFrames(report.Frames, report.Drops.map((drop) => ({ Index: drop.Frame.Index, Level: drop.Level })));

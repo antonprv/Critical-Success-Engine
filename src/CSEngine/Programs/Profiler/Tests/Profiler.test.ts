@@ -167,6 +167,19 @@ describe("the profiler's window", () => {
 		document.body.replaceChildren();
 	});
 
+	it("shows only sampled CPU overlapping the selected frame", async () => {
+		const trace = Trace();
+		trace.Host!.Clock = { TraceUs: 1000000, EpochMs: 1000 };
+		trace.Host!.Cpu = [{ Thread: "Render", Profile: { startTime: 1000000, endTime: 1004000, nodes: [{ id: 1, callFrame: { functionName: "Draw", url: "x.js", lineNumber: 0, columnNumber: 0 } }], samples: [1, 1, 1], timeDeltas: [0, 1000, 1000] } }];
+		const { doc, unmount } = await Open({ start: ["C:/cpu.csetrace"], files: { "C:/cpu.csetrace": EncodeTrace(trace, true) } });
+		Fire(doc, "Frames", "select", 0);
+		expect(Status(doc)).toContain("Frame 0: sampled CPU");
+		expect(doc.Controller<DataGridController>("Cpu").Rows[0]!.Cells).toMatchObject({ Self: "2.000", Total: "2.000" });
+		Fire(doc, "Frames", "select", 50);
+		expect(Status(doc)).toContain("no CPU samples overlap");
+		unmount();
+	});
+
 	it("starts dark with its themes and panels; switching either takes effect", async () => {
 		const { doc, unmount } = await Open();
 		expect(doc.Controller<ComboBoxController<number>>("ThemeBox").Options.map((o) => o.Label)).toEqual(Themes.map((t) => t.Label));
