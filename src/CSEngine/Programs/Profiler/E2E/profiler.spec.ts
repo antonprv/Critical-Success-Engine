@@ -158,11 +158,11 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 			}, realSymbols);
 			await widget(realPage, "SymbolsButton").click();
 			await expect(widget(realPage, "Status")).toContainText("source maps", { timeout: 30_000 });
-			await widget(realPage, "Cpu").locator(".win-datagrid").evaluate((element) => {
-				element.scrollTop = 200;
+			await widget(realPage, "Cpu").locator(".win-datagrid").evaluate((element, scroll) => {
+				element.scrollTop = scroll;
 				element.dispatchEvent(new Event("scroll"));
-			});
-			await expect(widget(realPage, "Cpu")).toContainText("DiagnosticsAgent.ts", { timeout: 30_000 });
+			}, Number(process.env["PROFILER_SYMBOL_SCROLL"] ?? "200"));
+			await expect(widget(realPage, "Cpu")).toContainText(process.env["PROFILER_SYMBOL_EXPECT"] ?? "DiagnosticsAgent.ts", { timeout: 30_000 });
 			await realPage.screenshot({ path: join(shots, "profiler-cpu-symbols-real.png") });
 		}
 	}

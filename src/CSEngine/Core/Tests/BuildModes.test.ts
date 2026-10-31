@@ -42,7 +42,7 @@ describe( "the four build modes", () => {
 				SourceMapOf( "Test" ),
 				SourceMapOf( "Prod" ),
 			],
-		).toEqual( [false, "hidden", "hidden"] );
+		).toEqual( [true, "hidden", "hidden"] );
 		expect( OutputNames( "Dev" ) ).toEqual( {} );
 		expect( OutputNames( "Prod" ) )
 			.toEqual(

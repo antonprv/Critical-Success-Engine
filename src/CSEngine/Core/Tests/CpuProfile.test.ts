@@ -114,4 +114,21 @@ describe( "the CPU profile's slow calls", () => {
 			] );
 		},
 	);
+
+	it( "keeps generated columns for symbolizing slow calls", () => {
+		const node = Node( 1, "Draw" );
+		const withColumn = {
+			...node,
+			callFrame: { ...node.callFrame, columnNumber: 8 },
+		};
+
+		expect(
+			SlowCalls(
+				{ nodes: [withColumn], samples: [1, 1], timeDeltas: [0, 1000] },
+				"Draw",
+				0,
+			).Sites,
+		)
+			.toEqual( [{ Site: "Draw Render.js:2:9", Ms: 1 }] );
+	} );
 } );

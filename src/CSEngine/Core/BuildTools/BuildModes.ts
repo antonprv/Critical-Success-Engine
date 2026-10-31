@@ -239,8 +239,7 @@ export function SymbolsPlugin( configuration: BuildConfiguration ): Plugin {
 }
 
 /**
- * Vite's build.sourcemap for a configuration: none in Dev (as it was), hidden
- * ones (moved out) when hardened.
+ * Vite's build.sourcemap: visible in Dev, hidden and moved out when hardened.
  */
 export const SourceMapOf = ( configuration: BuildConfiguration ): boolean
-	| "hidden" => ( IsHardened( configuration ) ? "hidden" : false );
+	| "hidden" => ( IsHardened( configuration ) ? "hidden" : true );

@@ -264,8 +264,7 @@ export default defineConfig( ( { mode } ) => {
 				: resolve( RootDirectory, "../Binaries/Core" ),
 			emptyOutDir: true,
 			target: "es2022",
-			// Dev: none, as it was; Test, Prod: hidden ones, moved beside the
-			// build (SymbolsPlugin)
+			// Dev keeps maps; Test and Prod move hidden maps beside the build.
 			sourcemap: SourceMapOf( configuration ),
 			reportCompressedSize: false,
 			rolldownOptions: {

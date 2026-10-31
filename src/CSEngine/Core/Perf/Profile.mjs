@@ -266,7 +266,7 @@ async function Main( args ) {
 		await saved.waitFor( { timeout: 120_000 } );
 		const file = ( await saved.textContent() ).replace( /^.* Saved to /u, "" ).trim();
 		const report = await ReadReport( file );
-		const symbols = await LoadSymbols( Option( args, "symbols", "" ) );
+		const symbols = await LoadSymbols( Option( args, "symbols", mode === "development" ? out : "" ) );
 		for ( const line of Lines( report, file, symbols ) ) {
 			console.log( line );
 		}
@@ -283,7 +283,7 @@ async function Main( args ) {
 			const slow = SlowCalls( Profile, root, slowMs );
 			console.log( `-- ${ thread }: ${ slow.Slow } of ${ slow.Calls } calls of ${ root } took ${ slowMs } ms or more (${ slow.Ms.toFixed( 1 ) } ms, longest ${ slow.Longest.toFixed( 2 ) }); their self time:` );
 			for ( const site of slow.Sites ) {
-				console.log( `   ${ site.Ms.toFixed( 2 ).padStart( 8 ) } ms  ${ site.Site }` );
+				console.log( `   ${ site.Ms.toFixed( 2 ).padStart( 8 ) } ms  ${ symbols?.ResolveSite( site.Site ) ?? site.Site }` );
 			}
 		}
 		socket.close();

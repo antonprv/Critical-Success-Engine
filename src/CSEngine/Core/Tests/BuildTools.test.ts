@@ -646,11 +646,11 @@ describe( "vite.config.ts", () => {
 	);
 
 	it(
-		"development builds keep __DEV__ true and skip source maps",
+		"development builds keep __DEV__ true and include source maps",
 		async () => {
 			const config = await ConfigFor( "development" );
 			expect( config.define ).toEqual( { __DEV__: "true", __CSE_CONSOLE__: "true" } );
-			expect( config.build.sourcemap ).toBe( false );
+			expect( config.build.sourcemap ).toBe( true );
 			// a Test build: hardened, with the console
 			const test = await ConfigFor( "test" );
 			expect( test.define ).toEqual( { __DEV__: "false", __CSE_CONSOLE__: "true" } );

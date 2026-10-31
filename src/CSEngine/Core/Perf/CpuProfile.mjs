@@ -9,7 +9,8 @@
 /** The function, script and line a profile node stands for. */
 function Site( frame ) {
 	const script = frame.url.split( /[?#]/u )[0].split( "/" ).at( -1 );
-	return `${ frame.functionName || "(anonymous)" } ${ script || "(native)" }:${ frame.lineNumber + 1 }`;
+	const column = frame.columnNumber >= 0 ? `:${ frame.columnNumber + 1 }` : "";
+	return `${ frame.functionName || "(anonymous)" } ${ script || "(native)" }:${ frame.lineNumber + 1 }${ column }`;
 }
 
 /**
