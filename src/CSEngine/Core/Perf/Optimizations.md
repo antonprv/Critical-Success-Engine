@@ -158,6 +158,116 @@ paddle and blue block move; some balls leave the arena in ordinary mode as well.
 These images do not establish CCD correctness. Evidence: qa-resume-20261031 and
 sampling3-F-apply-screens in the same TEMP folder.
 
+## 2026-10-31: rejected direct quaternion read candidate
+
+Dev CPU profiling of physics-2000/apply sampled 512.6 ms under
+ApplyPhysicsPoses: WriteBoundPose 153.1 ms, NlerpInto 117.3 ms, instance
+matrices 66.8 ms and the two SetPose layers 60.8 ms. This identifies a candidate;
+profiling overhead makes its fps unsuitable for acceptance. A separate allocation
+profile did not put the direct reader among the top sixteen sites; it does not
+prove zero allocation. The resumed Core baseline passes 964 tests, 83 files,
+100% coverage (85.72 s).
+
+Candidate G reads the two immutable snapshot quaternions directly and computes
+the same shortest-arc nlerp locally. It removes eight scratch writes/reads and
+one call per interpolated body, plus 64 retained bytes per reader (128 bytes for
+two leases). Authorization, bounds, sleeping poses and the independent fallback
+are unchanged. The shared Quat and default GameLogic path are unchanged.
+Sixteen differential cases, including negative dots, antipodes and nonzero
+output offsets, match Quat.NlerpInto exactly. Targeted tests pass 51/51 with
+100% of the three reader/window files; full Core passes 965/965, 83 files,
+100% (83.73 s). Types, lint and formatting pass; previous lint warnings remain.
+
+Production controls use samplingVersion 3, three four-second windows, two-second
+warm-up, RTX 4070 / WebGPU and physicsSnapshots=apply. Each build has the same
+48 runtime hashes per project. Served Core/.perf HTML hashes match the saved
+F (891ac4ca… / 3794f130…) and G (6042dcf2… / 6a24c04c…) builds.
+
+| Run | Scene | fps / CPU clock, % | 1% / 0.1% low | longest / start, ms |
+|---|---|---:|---:|---:|
+| F1 | physics-2000 | 1380.2 / 59 | 399.3 / 162.9 | 7.595 / 35.490 |
+| G1 | physics-2000 | 1431.1 / 59 | 393.9 / 153.2 | 8.005 / 47.480 |
+| F1 | physics-stress | 3722.9 / 63 | 565.4 / 192.2 | 8.030 / 12.365 |
+| G1 | physics-stress | 3879.4 / 65 | 532.1 / 159.7 | 17.265 / 16.370 |
+| F1 | interop | 1881.0 / 72 | 536.1 / 177.4 | 11.055 / 11.760 |
+| G1 | interop | 1836.4 / 71 | 538.2 / 166.0 | 10.345 / 12.045 |
+| F2 | physics-2000 | 1355.6 / 60 | 407.7 / 165.0 | 11.930 / 42.435 |
+| G2 | physics-2000 | 1147.8 / 53 | 267.2 / 126.7 | 9.055 / 31.145 |
+| F2 | physics-stress | 3386.0 / 63 | 521.3 / 175.1 | 12.515 / 13.215 |
+| G2 | physics-stress | 3262.4 / 64 | 505.2 / 171.2 | 9.195 / 11.805 |
+| F2 | interop | 1824.4 / 72 | 551.9 / 180.7 | 9.050 / 10.975 |
+| G2 | interop | 1796.9 / 64 | 298.8 / 111.9 | 11.800 / 5.840 |
+| G3 | physics-2000 | 1303.2 / 57 | 343.4 / 135.6 | 11.045 / 45.165 |
+| F3 | physics-2000 | 1321.8 / 59 | 386.6 / 147.6 | 9.830 / 30.440 |
+
+The same-clock F1/G1 pair improves the average 3.7%, without improving lows.
+Repeated pairs have different clocks and substantial scatter. No repeatable fps
+gain or hitch-gate acceptance is claimed. G is rejected: the full F/apply control
+shows sdf-dynamic 615.1 fps / 44% against G's 483.2 / 43%, and sdf-dynamic-16
+564.6 / 42% against G's 400.7 / 43%. The clocks are close, the observed losses
+are well above 5%, and their cause is not isolated. A small physics-2000 gain
+does not establish safety across scenes. The original shared-nlerp reader is
+restored; the differential test and profiling evidence are retained.
+All attempts are retained, including
+the lower-clock G2. Evidence: %TEMP%/cse-direct-apply-20261030/nlerp-*,
+DevF/G-builds.json, Trace-2026-10-31T05-35-01-691Z* (CPU),
+Trace-2026-10-31T05-41-07-225Z* (allocation), and
+%TEMP%/cse-direct-next-*.log.
+
+The full G/apply run completes all 24 scenes with no page/worker errors or
+saturated reads. All 24 still miss hitch gates; exit 1 also reports comparisons
+against the historical baseline, whose collection method, clocks and flags
+differ. That baseline is not a code regression control for this change.
+
+| Below 600 fps | fps / CPU, % | 1% / 0.1% low | longest / start, ms |
+|---|---:|---:|---:|
+| sdf | 322.5 / 34 | 48.9 / 27.3 | 36.610 / 45.095 |
+| sdf-dynamic | 483.2 / 43 | 68.2 / 60.1 | 17.495 / 28.645 |
+| sdf-dynamic-16 | 400.7 / 43 | 80.2 / 60.0 | 16.700 / 24.980 |
+| sdf-grass | 349.8 / 64 | 112.2 / 85.1 | 11.755 / 30.845 |
+| sdf-digging | 189.3 / 28 | 30.0 / 22.6 | 44.200 / 62.225 |
+
+Physics-2000 is 1325.4 fps / 56%, lows 296.4 / 149.4, longest/start
+11.190/35.540 ms, physics/real time 0.877. It still fails physics timing.
+All 32 full-run PNGs were viewed, including nine stress frames and five demos.
+The paddle turns and blue block moves; SDF cuts, splats, grass and dug terrain
+are visible, demos retain their character/HUD. This does not prove CCD or the
+exact first-visible-frame startup boundary. Evidence: nlerp-G-full-*.
+
+The full F/apply control also completes 24/24 without errors or saturated reads,
+with the same parameters and no new screenshots. All 24 miss gates; the command
+exits 1 for historical baseline comparisons. Physics-2000 is 1352.9 fps / 59%,
+lows 334.8 / 158.0, longest/start 7.815/39.480 ms, physics/real time 0.947.
+It does not pass the physics timing gate either. Below 600 fps in retained F:
+
+| Scenario | fps / CPU, % | 1% / 0.1% low | longest / start, ms |
+|---|---:|---:|---:|
+| sdf | 542.7 / 45 | 73.9 / 40.7 | 25.020 / 38.390 |
+| sdf-dynamic-16 | 564.6 / 42 | 85.6 / 64.4 | 16.820 / 39.175 |
+| sdf-grass | 325.0 / 60 | 106.8 / 81.2 | 12.320 / 38.975 |
+| sdf-digging | 188.6 / 27 | 25.6 / 21.9 | 45.610 / 69.850 |
+
+Worm also differs substantially (F 1898.0 / 52%, G 1126.1 / 55%) and LOD
+falls from 686.8 / 72% to 622.1 / 73%. These concerns are unresolved, despite
+passing functional checks. Other clock-mismatched comparisons are not treated
+as measured gains or exact regression percentages. Evidence: nlerp-F-full-apply-*;
+section 0 records current bottlenecks and follow-up profiling for the red scenes.
+
+DevG's CPU profile samples 502.4 ms over 1322 ApplyPhysicsPoses calls:
+WriteBoundPose 274.25 ms, SetPose 149.33 ms and ApplyPhysicsPoses self 78.80 ms.
+The separate nlerp label disappears; this does not demonstrate a lower combined
+cost at comparable clocks. Trace-2026-10-31T06-22-01-244Z* is retained with
+DevG-builds.json and rejected-G-PhysicsPoseFrame.ts.
+G's WebGPU QA passes eleven transferred-snapshot/delayed-glTF states, including
+the interpolated 45-degree rotation for both the pooled cube and loaded model.
+All eleven PNGs were viewed: the direct orange cube is right and rotated,
+fallback is left with its original rotation, and the new blue owner uses its
+own pose. No errors; evidence: qa-G and cse-direct-next-G-qa.log. G remains
+rejected. Source and served production/development builds are restored to F/DevF.
+After restoration, full Core passes 965/965, 83 files, 100% coverage (61.82 s);
+cse-direct-next-final-F-core.log. The retained test is unchanged from the version
+that passed types, lint and formatting. Production source has no diff from F.
+
 ## 2026-10-31: complete performance windows
 
 PerfSamples retains 16,384 values per channel. Reading only at a window's end

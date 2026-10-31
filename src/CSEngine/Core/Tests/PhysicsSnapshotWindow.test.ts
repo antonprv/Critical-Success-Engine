@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import { Quat } from "../Source/Engine/Math/Quat";
 import {
 	PhysicsSnapshotSender,
 } from "../Source/Workers/Physics/PhysicsSnapshotSender";
@@ -342,6 +343,55 @@ const Pose = (
 ): number[] => [slot, id, version, ...pose];
 
 describe( "sampling a pinned complete physics pose", () => {
+	it(
+		"matches shared nlerp for separated rotations and shortest-arc signs",
+		() => {
+			const unit = ( values: number[] ): number[] => {
+				const length = Math.hypot( ...values );
+
+				return values.map( ( value ) => value / length );
+			};
+			const pairs = [
+				[[0, 0, 0, 1], [0, 1, 0, 0]],
+				[unit( [1, 2, 3, 4] ), unit( [4, -3, 2, -1] )],
+				[unit( [1, 2, 3, 4] ), unit( [-4, -3, -2, -1] )],
+				[[0.5, 0.5, 0.5, 0.5], [-0.5, -0.5, -0.5, -0.5]],
+			];
+
+			for ( const [a, b] of pairs ) {
+				const { window, SendPoses, Flush } = Pipeline();
+				SendPoses( 70, [Pose( 3, 42, 7, [1, 2, 3, ...a!] )] );
+				SendPoses( 71, [Pose( 3, 42, 7, [4, 5, 6, ...b!] )] );
+				Flush(); window.Retain( 1 );
+				for ( const alpha of [0.125, 0.375, 0.5, 0.875] ) {
+					const expected = new Float64Array( 9 ).fill( 123 );
+					const actual = new Float64Array( 9 ).fill( 123 );
+					Quat.NlerpInto( [...a!, ...b!], 0, 4, alpha, expected, 4 );
+					expected.set(
+						[1 + 3 * alpha, 2 + 3 * alpha, 3 + 3 * alpha],
+						1,
+					);
+					expect(
+						window.WritePose(
+							1,
+							1,
+							70 + alpha,
+							3,
+							42,
+							7,
+							70,
+							actual,
+							1,
+						),
+					)
+						.toBe( true );
+					expect( actual ).toEqual( expected );
+				}
+				window.Clear();
+			}
+		},
+	);
+
 	it(
 		"prepares a bound reader once and revokes it on release, reset and "
 			+ "failure",
