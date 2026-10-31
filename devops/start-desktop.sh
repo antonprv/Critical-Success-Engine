@@ -19,7 +19,7 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE="$(cd "$SCRIPT_DIR/.." && pwd)/src/CSEngine"
 DESKTOP="$ENGINE/Programs/Desktop"
-BINARIES="$ENGINE/Binaries"
+BINARIES="$ENGINE/Intermediate"
 
 if [ "$BUILD" -eq 1 ]; then
   bash "$SCRIPT_DIR/build-all.sh" --skip-physics

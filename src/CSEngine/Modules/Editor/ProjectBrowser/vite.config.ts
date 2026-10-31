@@ -20,7 +20,7 @@ export default defineConfig({
 	server: { host: "127.0.0.1", port: 5177, fs: { allow: [resolve(RootDirectory, "../../..")] } },
 	preview: { host: "127.0.0.1", port: 4178 },
 	build: {
-		outDir: resolve(RootDirectory, "../../../Binaries/Modules/Editor/ProjectBrowser"),
+		outDir: resolve(RootDirectory, "../../../Intermediate/Modules/Editor/ProjectBrowser"),
 		emptyOutDir: true,
 		sourcemap: true,
 		chunkSizeWarningLimit: 4096,

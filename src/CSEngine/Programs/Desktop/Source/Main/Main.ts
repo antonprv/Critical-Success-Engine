@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { FileLog } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { DesignerService } from "./DesignerService";
@@ -19,6 +20,17 @@ import { SolutionService } from "./SolutionService";
  * Started with --ui-designer, it opens the UI designer on its own (it asks which project the UI is for).
  */
 const Binaries = join(__dirname, "../..");
+// Portable executables unpack Electron to a temporary folder; find the engine
+// beside the original executable, which is in Binaries/Programs.
+const Engine = process.env["CSE_ENGINE_ROOT"] ?? (app.isPackaged
+	? resolve(process.env["PORTABLE_EXECUTABLE_DIR"] ?? dirname(process.env["APPIMAGE"] ?? app.getPath("exe")), "../..")
+	: resolve(Binaries, ".."));
+const option = (name: string): string | undefined => {
+	const at = process.argv.indexOf(name);
+	return at < 0 ? undefined : process.argv[at + 1];
+};
+if (option("--cse-profile")) app.setPath("userData", resolve(option("--cse-profile")!));
+const log = FileLog(app.getPath("userData"));
 const Page = (variable: string, built: string): string => process.env[variable] ?? pathToFileURL(join(Binaries, built)).href;
 
 function Window(title: string, url: string): BrowserWindow {
@@ -27,6 +39,15 @@ function Window(title: string, url: string): BrowserWindow {
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	window.setMenuBarVisibility(false);
+	if (process.argv.includes("--cse-smoke")) {
+		window.webContents.once("did-finish-load", () => setTimeout(() => {
+			void window.webContents.executeJavaScript('document.querySelector(".win-root") !== null').then((ready: boolean) => {
+				log(ready ? "smoke: ok" : "smoke: UI did not start");
+				app.exit(ready ? 0 : 1);
+			});
+		}, Number(option("--cse-smoke") ?? 5) * 1000));
+		window.webContents.once("did-fail-load", () => app.exit(1));
+	}
 	void window.loadURL(url);
 	return window;
 }
@@ -41,14 +62,14 @@ function OpenDesigner(file: string | null): void {
 export function StartDesktop(): void {
 	const service = new ProjectsService({
 		Registry: RegistryPath(),
-		TemplatesDirectory: process.env["CSE_TEMPLATES_DIR"] ?? join(Binaries, "../../Templates"),
+		TemplatesDirectory: process.env["CSE_TEMPLATES_DIR"] ?? join(Engine, "../Templates"),
 		// where "CSE Projects" goes (the user's home; the end-to-end tests give a sandbox: HOME alone isn't Windows' home)
 		...(process.env["CSE_HOME"] ? { Home: process.env["CSE_HOME"] } : {}),
 	});
 	let browser: BrowserWindow | null = null;
 	// Running and building projects: the Core (the engine's Vite project) builds whichever .cseproject it is told to.
 	const runner = new ProjectRunner({
-		CoreDirectory: process.env["CSE_CORE_DIR"] ?? join(Binaries, "../Core"),
+		CoreDirectory: process.env["CSE_CORE_DIR"] ?? join(Engine, "Core"),
 		Open: (url) => shell.openExternal(url),
 	});
 	// Solution Explorer's files (S6-20): deletes go to the recycle bin.
@@ -70,7 +91,7 @@ export function StartDesktop(): void {
 	RegisterSolutionIpc(ipcMain, solution);
 	app.on("window-all-closed", () => app.quit());
 	void app.whenReady().then(() => {
-		if (process.argv.includes("--ui-designer")) OpenDesigner(null);
+		if (process.argv.includes("--ui-designer")) OpenDesigner(option("--project") ?? process.argv.find((arg) => arg.endsWith(".cseproject")) ?? null);
 		else browser = Window("Critical Success Engine - Projects", Page("CSE_PROJECT_BROWSER_URL", "Modules/Editor/ProjectBrowser/index.html"));
 	});
 }

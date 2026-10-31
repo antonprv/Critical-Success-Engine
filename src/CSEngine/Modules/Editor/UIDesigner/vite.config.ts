@@ -27,7 +27,7 @@ export default defineConfig({
 	},
 	preview: { host: "127.0.0.1", port: 4176 },
 	build: {
-		outDir: resolve(RootDirectory, "../../../Binaries/Modules/Editor/UIDesigner"),
+		outDir: resolve(RootDirectory, "../../../Intermediate/Modules/Editor/UIDesigner"),
 		emptyOutDir: true,
 		sourcemap: true,
 		chunkSizeWarningLimit: 4096,

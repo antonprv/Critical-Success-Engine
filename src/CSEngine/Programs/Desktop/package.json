@@ -4,13 +4,14 @@
   "private": true,
   "description": "The desktop app (Electron): the editor's programs - the project browser, the UI designer - in windows of the operating system.",
   "type": "module",
-  "main": "../../Binaries/Programs/Desktop/main.cjs",
+  "main": "../../Intermediate/Programs/Desktop/main.cjs",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "build": "vite build && vite build --mode preload",
     "start": "electron .",
+    "package:programs": "node Scripts/BuildPrograms.mjs",
     "typecheck": "tsc --noEmit && tsc --project tsconfig.node.json",
     "lint": "eslint .",
     "test": "vitest run --coverage",

@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 
 /** Where the e2e build of the profiler goes (its page, main.cjs and preload.cjs). */
-export const Out = resolve(import.meta.dirname, "../../../../Binaries/Programs/ProfilerE2E");
+export const Out = resolve(import.meta.dirname, "../../../Intermediate/Programs/ProfilerE2E");
 
 /** Builds the profiler as the desktop app does (@cse/program's Vite, three passes), a Dev build. */
 export default function Setup(): void {

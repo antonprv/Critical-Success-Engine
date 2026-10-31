@@ -7,6 +7,10 @@
   Do not run `pnpm install`.
 .PARAMETER SkipPhysics
   Do not publish the physics wasm (the game then runs without a simulation).
+.PARAMETER WindowsOnly
+  Package the programs (.exe) for Windows only.
+.PARAMETER LinuxOnly
+  Package the programs (.AppImage) for Linux only (on Windows: in WSL). Without both switches: for Windows and Linux.
 .PARAMETER Web
   Also build the web game (Core) into src/CSEngine/Binaries/Core.
 .EXAMPLE
@@ -16,10 +20,14 @@
 param(
     [switch]$SkipInstall,
     [switch]$SkipPhysics,
+    [switch]$WindowsOnly,
+    [switch]$LinuxOnly,
     [switch]$Web
 )
 
 $ErrorActionPreference = 'Stop'
+if ($WindowsOnly -and $LinuxOnly) { throw '-WindowsOnly and -LinuxOnly exclude each other.' }
+$Systems = if ($WindowsOnly) { '--windows' } elseif ($LinuxOnly) { '--linux' } else { '--all' }
 
 $Root   = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Engine = Join-Path $Root 'src/CSEngine'
@@ -108,6 +116,8 @@ Invoke-In (Join-Path $Editor 'UIDesigner') { pnpm build }
 # --- 5. Desktop (Electron) ---
 Step 'Building Desktop (Electron main process + preload)'
 Invoke-In (Join-Path $Engine 'Programs/Desktop') { pnpm build }
+Step "Packaging ProjectManager, UIDesigner, Profiler and CSTables as standalone programs ($Systems)"
+Invoke-In (Join-Path $Engine 'Programs/Desktop') { pnpm package:programs $Systems }
 
 # --- 6. Tools (plugins) ---
 # Every folder of Tools with a package.json: one that packs itself (a "package" script) is built and packed into a

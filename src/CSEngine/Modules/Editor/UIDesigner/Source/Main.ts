@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CodeSession, MemoryCodeHost } from "./Code/CodeSession";
+import { InstallButtonHover } from "./ButtonHover";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { createApp } from "vue";
 import LoginDialog from "./Examples/LoginDialog.ui.json?raw";
@@ -44,4 +45,7 @@ export async function StartDesigner(mount: HTMLElement, location: Pick<Location,
 }
 
 const mount = document.getElementById("designer");
-if (mount) void StartDesigner(mount);
+if (mount) {
+	InstallButtonHover();
+	void StartDesigner(mount);
+}

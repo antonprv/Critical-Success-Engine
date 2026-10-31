@@ -11,6 +11,6 @@ export default defineConfig( {
 	// CSRender's three.js
 	resolve: { alias: ThreeAliases() },
 	build: {
-		outDir: "../../../../Binaries/Modules/Engine/SDF",
+		outDir: "../../../Binaries/Modules/Engine/SDF",
 	},
 } );

@@ -7,7 +7,7 @@ import { defineConfig } from "vite";
 export default defineConfig( {
 	build: {
 		ssr: "Bench/Bench.ts",
-		outDir: "../../../../Binaries/Bench/SDF",
+		outDir: "../../../Intermediate/Bench/SDF",
 		emptyOutDir: true,
 		rolldownOptions: { output: { entryFileNames: "Bench.mjs" } },
 	},

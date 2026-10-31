@@ -21,7 +21,7 @@
 		"test": "vitest run --coverage",
 		"test:e2e": "playwright test",
 		"shoot": "node Demo/Shoot.mjs",
-		"bench": "vite build --config vite.bench.config.ts --logLevel warn && node ../../../../Binaries/Bench/SDF/Bench.mjs"
+		"bench": "vite build --config vite.bench.config.ts --logLevel warn && node ../../../Intermediate/Bench/SDF/Bench.mjs"
 	},
 	"dependencies": {
 		"@cse/fastmath": "workspace:*",

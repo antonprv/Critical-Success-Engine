@@ -10,6 +10,7 @@ pnpm-debug.log*
 **/obj/
 **/bin/
 **/Binaries/
+**/Intermediate/
 **/dist/
 **/build/
 # a Build folder of sources (Windows matches the line above whatever the case)

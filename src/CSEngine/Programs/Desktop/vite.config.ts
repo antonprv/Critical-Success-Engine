@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
 	const entry = preload ? "Source/Preload/Preload.ts" : "Source/Main/Main.ts";
 	return {
 		build: {
-			outDir: resolve(RootDirectory, "../../Binaries/Programs/Desktop"),
+			outDir: resolve(RootDirectory, "../../Intermediate/Programs/Desktop"),
 			emptyOutDir: !preload,
 			sourcemap: true,
 			target: "node22",

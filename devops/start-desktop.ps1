@@ -20,7 +20,7 @@ $ErrorActionPreference = 'Stop'
 $Root     = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Engine   = Join-Path $Root 'src/CSEngine'
 $Desktop  = Join-Path $Engine 'Programs/Desktop'
-$Binaries = Join-Path $Engine 'Binaries'
+$Binaries = Join-Path $Engine 'Intermediate'
 
 if ($Build) {
     & (Join-Path $PSScriptRoot 'build-all.ps1') -SkipPhysics

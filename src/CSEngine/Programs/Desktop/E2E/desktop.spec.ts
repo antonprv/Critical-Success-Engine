@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const Main = fileURLToPath(new URL("../../../Binaries/Programs/Desktop/main.cjs", import.meta.url));
+const Main = fileURLToPath(new URL("../../../Intermediate/Programs/Desktop/main.cjs", import.meta.url));
 let sandbox = "";
 let app: ElectronApplication;
 

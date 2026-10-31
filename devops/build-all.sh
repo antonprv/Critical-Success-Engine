@@ -2,19 +2,24 @@
 # Builds everything step by step: dependencies, physics (wasm), Project Browser, UI Designer, Desktop (Electron),
 # the tools (src/CSEngine/Tools/*: the VSCodium extension is built and packed as a .vsix into src/CSEngine/Binaries/Tools).
 #
-# Usage: bash devops/build-all.sh [--skip-install] [--skip-physics] [--web]
+# Usage: bash devops/build-all.sh [--skip-install] [--skip-physics] [--windows-only | --linux-only] [--web]
 #   --skip-install   do not run `pnpm install`
 #   --skip-physics   do not publish the physics wasm (the game then runs without a simulation)
+#   --windows-only   package the programs (.exe) for Windows only
+#   --linux-only     package the programs (.AppImage) for Linux only
+#                    (without both: the programs for Windows and Linux)
 #   --web            also build the web game (Core) into src/CSEngine/Binaries/Core
 set -euo pipefail
 
-SKIP_INSTALL=0; SKIP_PHYSICS=0; WEB=0
+SKIP_INSTALL=0; SKIP_PHYSICS=0; WEB=0; ONLY=""
 for arg in "$@"; do
   case "$arg" in
     --skip-install) SKIP_INSTALL=1 ;;
     --skip-physics) SKIP_PHYSICS=1 ;;
+    --windows-only) ONLY="--windows" ;;
+    --linux-only)   ONLY="--linux" ;;
     --web)          WEB=1 ;;
-    -h|--help)      sed -n '2,9p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)      sed -n '2,12p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -85,6 +90,8 @@ step "Building UI Designer"
 # --- 5. Desktop (Electron) ---
 step "Building Desktop (Electron main process + preload)"
 (cd "$ENGINE/Programs/Desktop" && pnpm build)
+step "Packaging ProjectManager, UIDesigner, Profiler and CSTables as standalone programs (${ONLY:---all})"
+(cd "$ENGINE/Programs/Desktop" && pnpm package:programs ${ONLY:---all})
 
 # --- 6. Tools (plugins) ---
 # Every folder of Tools with a package.json: one that packs itself (a "package" script) is built and packed into a

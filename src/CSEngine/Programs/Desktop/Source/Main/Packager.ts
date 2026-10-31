@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 /** A file type the packaged program opens (written into an installer; a portable program registers itself, S6-07). */
 export interface PackagedFileType {
@@ -40,6 +41,8 @@ export interface PackageOptions {
 	Target?: "portable" | "dir";
 	/** The system to package for: this one by default (electron-builder makes an AppImage only on Linux). */
 	Platform?: PackagePlatform;
+	/** More globs kept outside the archive (asarUnpack): the tools a packaged program carries to package others. */
+	Unpack?: readonly string[];
 }
 
 /** The part of electron-builder's API used (tests replace it). */
@@ -47,8 +50,16 @@ export type Builder = (options: { projectDir: string; win?: string[]; linux?: st
 
 /** The Electron version the program is packaged with: the one the tools run on. */
 export function ElectronVersion(): string {
-	const require = createRequire(__filename);
-	return (JSON.parse(readFileSync(require.resolve("electron/package.json"), "utf8")) as { version: string; }).version;
+	try {
+		const require = createRequire(__filename);
+		return (JSON.parse(readFileSync(require.resolve("electron/package.json"), "utf8")) as { version: string; }).version;
+	}
+	catch (error) {
+		// A packaged program has no electron package, but it runs on Electron: the version it runs on is the one to package with.
+		const running = process.versions.electron;
+		if (running) return running;
+		throw error;
+	}
 }
 
 /** The system a program is packaged for by default: this one, if it is one of those. */
@@ -74,11 +85,12 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 		asar: true,
 		// the native physics is loaded (process.dlopen) and run (a utility process) from files of its own, not the archive;
 		// a dev build's profiler is imported as ES modules (profiler/)
-		asarUnpack: ["physics-native/**", "profiler/**"],
+		asarUnpack: ["physics-native/**", "profiler/**", ...(options.Unpack ?? [])],
 		// Chromium's locales but these two go: tens of megabytes less.
 		electronLanguages: ["en-US", "ru"],
 		extraMetadata: { version: options.Version ?? "1.0.0" },
-		win: { ...icon(".ico"), signAndEditExecutable: true },
+		// (editing the .exe's resources needs Windows - or wine, on Linux)
+		win: { ...icon(".ico"), signAndEditExecutable: process.platform === "win32" },
 		portable: { artifactName: "${productName}.exe" },
 		// The executable is named as the program (not after package.json's lower-case name); its .desktop entry says
 		// which files it opens.
