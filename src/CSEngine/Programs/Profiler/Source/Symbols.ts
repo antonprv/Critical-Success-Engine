@@ -26,6 +26,14 @@ export class SymbolTable {
 		return this._maps.size;
 	}
 
+	/** Resolve a sampled allocation site, preserving old traces without columns. */
+	public ResolveSite(site: string): string {
+		const match = /^(.*?) (.+):(\d+):(\d+)$/u.exec(site);
+		if (!match) return site;
+		const resolved = this.Resolve(`at ${match[1]} (${match[2]}:${match[3]}:${match[4]})`);
+		return resolved.startsWith("at ") ? site : resolved;
+	}
+
 	/** A frame as written: `Function (Source/File.ts:line:column)`; a frame it has no map for, as it was. */
 	public Resolve(frame: string): string {
 		const parsed = Frame.exec(frame.trim());

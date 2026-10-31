@@ -198,13 +198,13 @@ describe( "the host's profile of a desktop page", () => {
 		expect( CollectedSites( profile, "Render" ) ).toEqual( [
 			{
 				Thread: "Render",
-				Site: "Tick RenderWorker:10",
+				Site: "Tick RenderWorker-1a2b3c4d.js:10:1",
 				Bytes: 500,
 				Count: 3,
 			},
 			{
 				Thread: "Render",
-				Site: "(anonymous) (native):1",
+				Site: "(anonymous) (native):1:1",
 				Bytes: 100,
 				Count: 0,
 			},

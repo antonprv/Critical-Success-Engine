@@ -48,8 +48,8 @@ export function GcRows(report: TraceReport): DataGridRow[] {
 }
 
 /** Where the collected memory was allocated, most first. */
-export function CollectedRows(report: TraceReport): DataGridRow[] {
-	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: site.Site, KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
+export function CollectedRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: symbols.ResolveSite(site.Site), KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
 }
 
 /** Every error, where it happened read through the build's symbols (none: as recorded). */

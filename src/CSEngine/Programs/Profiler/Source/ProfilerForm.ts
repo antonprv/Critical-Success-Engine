@@ -116,6 +116,7 @@ export class ProfilerForm extends Form {
 		}
 		this.Symbols = new SymbolTable(maps);
 		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
+		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
 		this.Status(`${this.Symbols.Count} source maps from ${folder}`);
 	}
 
@@ -138,7 +139,7 @@ export class ProfilerForm extends Form {
 		this.Widget<DataGridController>("Drops").SetRows(DropRows(report));
 		this.Widget<DataGridController>("Stalls").SetRows(StallRows(report));
 		this.Widget<DataGridController>("Gc").SetRows(GcRows(report));
-		this.Widget<DataGridController>("Collected").SetRows(CollectedRows(report));
+		this.Widget<DataGridController>("Collected").SetRows(CollectedRows(report, this.Symbols));
 		this.Widget<DataGridController>("Leaks").SetRows(LeakRows(report));
 		this.Widget<DataGridController>("Errors").SetRows(ErrorRows(report, this.Symbols));
 		this.Widget<LabelController>("Summary").Label = SummaryText(report);

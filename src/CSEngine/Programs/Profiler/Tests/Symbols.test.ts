@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { EncodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { TraceKind } from "@cse/core/Engine/Diagnostics/Trace";
 import { ErrorTrace, TestMap } from "./Fixtures";
-import { ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
+import { CollectedRows, ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
 import { SymbolTable } from "../Source/Symbols";
 
 describe("a build's symbols", () => {
@@ -21,6 +21,9 @@ describe("a build's symbols", () => {
 		expect(symbols.Resolve("at a (http://x/1a2b.js:9:9)")).toBe("at a (http://x/1a2b.js:9:9)");
 		expect(symbols.Resolve("at native code")).toBe("at native code");
 		expect(new SymbolTable().Count).toBe(0);
+		expect(symbols.ResolveSite("a 1a2b.js:1:200")).toBe("Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)");
+		expect(symbols.ResolveSite("a other.js:1:200")).toBe("a other.js:1:200");
+		expect(symbols.ResolveSite("Tick RenderWorker:10")).toBe("Tick RenderWorker:10");
 	});
 
 	it("show every error, its stack through them", () => {
@@ -32,5 +35,13 @@ describe("a build's symbols", () => {
 		expect(SummaryText(report)).toContain("1 errors");
 		const quiet = OpenTrace(EncodeTrace({ ...ErrorTrace(), Threads: [{ Thread: "Main", Names: ["no stack"], Events: Float64Array.of(TraceKind.Error, 0, 1001, 0), Truncated: false }] }, false));
 		expect(ErrorRows(quiet)[0]!.Cells["Where"]).toBe("-");
+	});
+
+	it("maps recorded allocation sites when symbols are selected", () => {
+		const trace = { ...ErrorTrace(), Host: { Gc: [], Collected: [{ Thread: "Render", Site: "a 1a2b.js:1:200", Bytes: 2048, Count: 4 }] } };
+		const report = OpenTrace(EncodeTrace(trace, false));
+		const symbols = new SymbolTable(new Map([["1a2b.js.map", TestMap()]]));
+		expect(CollectedRows(report)[0]!.Cells["Site"]).toBe("a 1a2b.js:1:200");
+		expect(CollectedRows(report, symbols)[0]!.Cells).toEqual({ Thread: "Render", Site: "Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)", KB: "2.0", Samples: "4" });
 	});
 });

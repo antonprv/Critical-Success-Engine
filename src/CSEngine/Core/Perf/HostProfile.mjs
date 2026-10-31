@@ -79,7 +79,8 @@ export function CollectedSites( profile, thread, top = 40 ) {
 	const walk = ( node ) => {
 		if ( node.selfSize > 0 ) {
 			const frame = node.callFrame;
-			const site = `${ frame.functionName || "(anonymous)" } ${ ScriptName( frame.url ) || "(native)" }:${ frame.lineNumber + 1 }`;
+			const file = frame.url?.split( /[?#]/u )[0]?.split( /[/\\]/u ).pop() || "(native)";
+			const site = `${ frame.functionName || "(anonymous)" } ${ file }:${ frame.lineNumber + 1 }:${ ( frame.columnNumber ?? 0 ) + 1 }`;
 			const entry = sites.get( site ) ?? { Thread: thread, Site: site, Bytes: 0, Count: 0 };
 			entry.Bytes += node.selfSize;
 			entry.Count += counts.get( node.id ) ?? 0;
