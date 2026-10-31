@@ -170,6 +170,8 @@ export function Lines( report, file, symbols = null, cpuFrame = null ) {
 			.map( ( [key, list] ) => `   ${ key.padEnd( 18 ) } ${ list.length }x  ${ ms( list.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms` ),
 		"-- where the collected memory was allocated",
 		...[...report.Collected].sort( ( a, b ) => b.Bytes - a.Bytes ).slice( 0, Number( process.env["PROFILE_SITES"] ?? 16 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ resolveSite( site.Site ) }` ),
+		`-- page resource timing: ${ report.Resources ? `${ report.Resources.length } buffered entries` : "unavailable in this trace" } (may omit workers or overflow; includes startup)`,
+		...[...( report.Resources ?? [] )].sort( ( a, b ) => ( b.Ms ?? -1 ) - ( a.Ms ?? -1 ) ).map( ( resource ) => `   ${ resource.Ms === null ? "  unknown" : ms( resource.Ms ).padStart( 9 ) } ms  ${ resource.TransferBytes } transferred / ${ resource.DecodedBytes } decoded bytes  ${ resource.Initiator }  ${ resource.Url }` ),
 		`-- threads that stood still: ${ report.Stalls.length }`,
 		...[...report.Stalls].sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, 6 ).map( ( stall ) => `   ${ stall.Thread.padEnd( 10 ) } ${ ms( stall.Ms ) } ms at ${ ms( stall.Start ) } (${ stall.Reason })` ),
 		`-- only grew: ${ report.Leaks.length }`,

@@ -248,7 +248,32 @@ describe( "DevConsoleBridge", () => {
 	it(
 		"saves a trace through the dev server, else as a download",
 		async () => {
-			const page = Page();
+			const page = Page( { Resources: () => [
+				{
+					Url: "/startup.bin",
+					Initiator: "fetch",
+					Start: 1,
+					Ms: 5,
+					TransferBytes: 10,
+					DecodedBytes: 20,
+				},
+				{
+					Url: "/worker.js",
+					Initiator: "other",
+					Start: 2,
+					Ms: null,
+					TransferBytes: 10,
+					DecodedBytes: 20,
+				},
+				{
+					Url: "/future.bin",
+					Initiator: "fetch",
+					Start: Date.now() + 60000,
+					Ms: 5,
+					TransferBytes: 0,
+					DecodedBytes: 0,
+				},
+			] } );
 			const bridge = new DevConsoleBridge(
 				Workers(),
 				() => undefined,
@@ -271,6 +296,24 @@ describe( "DevConsoleBridge", () => {
 			const file = DecodeTrace( init.body as Uint8Array );
 
 			expect( file.Title ).toBe( "Coin Hunt" );
+			expect( file.Resources ).toEqual( [
+				{
+					Url: "/startup.bin",
+					Initiator: "fetch",
+					Start: 1,
+					Ms: 5,
+					TransferBytes: 10,
+					DecodedBytes: 20,
+				},
+				{
+					Url: "/worker.js",
+					Initiator: "other",
+					Start: 2,
+					Ms: null,
+					TransferBytes: 10,
+					DecodedBytes: 20,
+				},
+			] );
 			expect( file.Threads.map( ( thread ) => thread.Thread ) )
 				.toContain( "Main" );
 			expect( file.Host ).toBeNull();
@@ -368,6 +411,22 @@ describe( "DevConsoleBridge", () => {
 			),
 		);
 		const page = BrowserConsolePage();
+		vi.spyOn( performance, "getEntriesByType" ).mockReturnValueOnce( [{
+			name: "/asset.bin", initiatorType: "fetch", startTime: 2,
+			duration: 4, transferSize: 11, decodedBodySize: 22,
+		} as PerformanceResourceTiming, {
+			name: "/worker.js", initiatorType: "other", startTime: 3,
+			duration: -3, transferSize: 33, decodedBodySize: 44,
+		} as PerformanceResourceTiming] );
+		expect( page.Resources?.() ).toEqual( [{
+			Url: "/asset.bin", Initiator: "fetch",
+			Start: performance.timeOrigin + 2,
+			Ms: 4, TransferBytes: 11, DecodedBytes: 22,
+		}, {
+			Url: "/worker.js", Initiator: "other",
+			Start: performance.timeOrigin + 3,
+			Ms: null, TransferBytes: 33, DecodedBytes: 44,
+		}] );
 
 		page.addEventListener( "keydown", () => undefined, true );
 		expect( listeners ).toHaveLength( 1 );

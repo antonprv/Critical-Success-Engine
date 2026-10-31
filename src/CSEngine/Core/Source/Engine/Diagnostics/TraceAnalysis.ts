@@ -135,6 +135,7 @@ export interface TraceReport {
 	CpuSource: HostTrace | null;
 	Bookmarks: { At: number; Name: string; }[];
 	Truncated: string[];
+	Resources: CseTraceFile["Resources"] | null;
 	/** Every error the threads logged, in time order. */
 	Errors: TraceError[];
 }
@@ -497,6 +498,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 		),
 		Truncated: file.Threads.filter( ( thread ) => thread.Truncated )
 			.map( ( thread ) => thread.Thread ),
+		Resources: file.Resources ?? null,
 		Errors: errors.sort( ( a, b ) => a.At - b.At ),
 	};
 

@@ -35,6 +35,18 @@ export interface CollectedSite {
 	Count: number;
 }
 
+/** A page resource entry from the browser's timing buffer. */
+export interface ResourceLoad {
+	Url: string;
+	Initiator: string;
+	/** Epoch milliseconds; may precede the trace. */
+	Start: number;
+	/** Null when the browser did not provide a usable duration. */
+	Ms: number | null;
+	TransferBytes: number;
+	DecodedBytes: number;
+}
+
 /** What the host saw from outside the page: collections and what they took. */
 export interface HostTrace {
 	Gc: GcEvent[];
@@ -86,6 +98,8 @@ export interface CseTraceFile {
 	Ended: number;
 	Threads: ThreadTrace[];
 	Bookmarks: { At: number; Name: string; }[];
+	/** Buffered page requests, including those before the trace began. */
+	Resources?: ResourceLoad[];
 	Host: HostTrace | null;
 }
 

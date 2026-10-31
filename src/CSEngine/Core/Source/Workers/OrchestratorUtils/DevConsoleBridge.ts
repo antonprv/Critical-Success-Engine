@@ -12,6 +12,7 @@ import {
 	TraceExtension,
 	TraceFormat,
 	type HostTrace,
+	type ResourceLoad,
 } from "../../Engine/Diagnostics/CseTrace";
 import { DiagnosticsAgent } from "../../Engine/Diagnostics/DiagnosticsAgent";
 import {
@@ -74,6 +75,8 @@ export interface ConsolePage {
 	Download( name: string, bytes: Uint8Array ): void;
 	readonly Storage: Pick<Storage, "getItem" | "setItem"> | null;
 	readonly Title: string;
+	/** Page resource entries still retained by the browser. */
+	Resources?(): ResourceLoad[];
 }
 
 const HistoryKey = "cse.console.history";
@@ -105,6 +108,19 @@ export function BrowserConsolePage(): ConsolePage {
 		},
 		Storage: storage,
 		Title: document.title,
+		Resources: () => performance.getEntriesByType( "resource" ).map(
+			( entry ) => {
+				const resource = entry as PerformanceResourceTiming;
+
+				return {
+					Url: resource.name, Initiator: resource.initiatorType,
+					Start: performance.timeOrigin + resource.startTime,
+					Ms: resource.duration >= 0 ? resource.duration : null,
+					TransferBytes: resource.transferSize,
+					DecodedBytes: resource.decodedBodySize,
+				};
+			},
+		),
 	};
 }
 
@@ -261,6 +277,10 @@ export class DevConsoleBridge {
 	}
 
 	private async Save( capture: TraceCapture, name: string ): Promise<string> {
+		const resources = this._page.Resources?.().filter(
+			( resource ) => resource.Start + ( resource.Ms
+				?? 0 ) <= capture.Ended,
+		);
 		const host = await this._desktop?.StopHostTrace?.( {
 			SyncEpoch: this._syncEpoch, Started: capture.Started,
 		} ) ?? null;
@@ -272,6 +292,7 @@ export class DevConsoleBridge {
 			Ended: capture.Ended,
 			Threads: capture.Threads,
 			Bookmarks: capture.Bookmarks,
+			...resources ? { Resources: resources } : {},
 			Host: host,
 		}, this._binary );
 		const file = `${ name }${ TraceExtension }`;

@@ -21,6 +21,16 @@ it(
 		const file: CseTraceFile = {
 			Format: 1, Kind: "csetrace", Title: "CLI", Started: 1000,
 			Ended: 2000,
+			Resources: [
+				{
+					Url: "/asset.bin",
+					Initiator: "fetch",
+					Start: 900,
+					Ms: 12,
+					TransferBytes: 30,
+					DecodedBytes: 40,
+				},
+			],
 			Threads: [
 				{
 					Thread: "Main",
@@ -79,6 +89,11 @@ it(
 			);
 
 			expect( output ).toContain( "-- symbols: 1 maps" );
+			expect( output )
+				.toContain(
+					"12.00 ms  30 transferred / 40 decoded bytes  fetch  "
+						+ "/asset.bin",
+				);
 			expect( output )
 				.toContain(
 					"tick (src.ts:1:1)  self 1.00 ms  inclusive 1.00 ms",
