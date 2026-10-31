@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { EncodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { TraceKind } from "@cse/core/Engine/Diagnostics/Trace";
 import { ErrorTrace, TestMap } from "./Fixtures";
-import { CollectedRows, ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
+import { CollectedRows, CpuRows, ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
 import { SymbolTable } from "../Source/Symbols";
 
 describe("a build's symbols", () => {
@@ -43,5 +43,12 @@ describe("a build's symbols", () => {
 		const symbols = new SymbolTable(new Map([["1a2b.js.map", TestMap()]]));
 		expect(CollectedRows(report)[0]!.Cells["Site"]).toBe("a 1a2b.js:1:200");
 		expect(CollectedRows(report, symbols)[0]!.Cells).toEqual({ Thread: "Render", Site: "Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)", KB: "2.0", Samples: "4" });
+	});
+
+	it("maps a sampled CPU path while preserving timing and nesting", () => {
+		const trace = { ...ErrorTrace(), Host: { Gc: [], Collected: [], Cpu: [{ Thread: "Render", Profile: { startTime: 0, endTime: 2000, nodes: [{ id: 1, callFrame: { functionName: "", url: "", lineNumber: -1, columnNumber: -1 }, children: [2] }, { id: 2, callFrame: { functionName: "a", url: "https://x/1a2b.js", lineNumber: 0, columnNumber: 199 } }], samples: [2, 2], timeDeltas: [0, 2000] } }] } };
+		const report = OpenTrace(EncodeTrace(trace, false));
+		const symbols = new SymbolTable(new Map([["1a2b.js.map", TestMap()]]));
+		expect(CpuRows(report, symbols)[1]!.Cells).toEqual({ Thread: "Render", Call: "│ Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)", Self: "2.000", Total: "2.000", Samples: "2" });
 	});
 });

@@ -41,7 +41,7 @@ function Recording(): CseTraceFile {
 		Format: 1, Kind: "csetrace", Title: "Coin Hunt (e2e)", Started: 1000, Ended: 1000 + at,
 		Threads: [Thread("GameLogic", logic), Thread("Render", render), Thread("Physics", [[TraceKind.Span, "physics", 10, 1.2], [TraceKind.Span, "physics", 30, 1.1]])],
 		Bookmarks: [{ At: 1000 + 1500, Name: "boss" }],
-		Host: { Gc: [{ Thread: "Render", Start: 1000 + 400 * 1.95 + 2, Ms: 6.5, Kind: "Major", HeapBefore: 60e6, HeapAfter: 31e6 }], Collected: [{ Thread: "Render", Site: "Tick RenderWorker:120", Bytes: 512_000, Count: 900 }] },
+		Host: { Gc: [{ Thread: "Render", Start: 1000 + 400 * 1.95 + 2, Ms: 6.5, Kind: "Major", HeapBefore: 60e6, HeapAfter: 31e6 }], Collected: [{ Thread: "Render", Site: "Tick RenderWorker:120", Bytes: 512_000, Count: 900 }], Cpu: [{ Thread: "Render", Profile: { startTime: 0, endTime: 3000, nodes: [{ id: 1, callFrame: { functionName: "Loop", url: "RenderWorker.js", lineNumber: 10, columnNumber: 2 }, children: [2] }, { id: 2, callFrame: { functionName: "Draw", url: "RenderWorker.js", lineNumber: 20, columnNumber: 4 } }], samples: [2, 2], timeDeltas: [0, 2000] } }] },
 	};
 }
 
@@ -113,6 +113,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		["Garbage collection", "Gc", "Major"],
 		["Memory and leaks", "Leaks", "Memory.JsHeapUsed"],
 		["Errors", "Errors", "boom"],
+		["CPU call tree", "Cpu", "Draw RenderWorker.js:21:5"],
 	];
 	for (const [label, grid, text] of panels) {
 		await views.click();
@@ -137,4 +138,32 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		await page.screenshot({ path: join(shots, `profiler-theme-${theme.replace(/\W+/gu, "-").toLowerCase()}.png`) });
 	}
 	await expect(widget(page, "ThemeBox")).toContainText("Quasar (dark)");
+
+	// An optional real engine recording exercises a full-sized sampled tree.
+	const realTrace = process.env["PROFILER_REAL_TRACE"];
+	if (realTrace) {
+		await app.close();
+		app = await electron.launch({ args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), Out, realTrace] });
+		const realPage = await app.firstWindow();
+		await realPage.setViewportSize({ width: 1280, height: 800 });
+		await expect(widget(realPage, "Summary")).toContainText("frames", { timeout: 30_000 });
+		await widget(realPage, "ViewBox").click();
+		await realPage.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: "CPU call tree" }).first().click();
+		await expect(widget(realPage, "Cpu")).toContainText("(root)");
+		await realPage.screenshot({ path: join(shots, "profiler-cpu-real.png") });
+		const realSymbols = process.env["PROFILER_REAL_SYMBOLS"];
+		if (realSymbols) {
+			await app.evaluate(({ dialog }, folder) => {
+				Object.defineProperty(dialog, "showOpenDialog", { configurable: true, value: async () => ({ canceled: false, filePaths: [folder] }) });
+			}, realSymbols);
+			await widget(realPage, "SymbolsButton").click();
+			await expect(widget(realPage, "Status")).toContainText("source maps", { timeout: 30_000 });
+			await widget(realPage, "Cpu").locator(".win-datagrid").evaluate((element) => {
+				element.scrollTop = 200;
+				element.dispatchEvent(new Event("scroll"));
+			});
+			await expect(widget(realPage, "Cpu")).toContainText("DiagnosticsAgent.ts", { timeout: 30_000 });
+			await realPage.screenshot({ path: join(shots, "profiler-cpu-symbols-real.png") });
+		}
+	}
 });

@@ -52,6 +52,15 @@ export function CollectedRows(report: TraceReport, symbols: SymbolTable = new Sy
 	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: symbols.ResolveSite(site.Site), KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
 }
 
+/** Sampled CPU call paths; times are estimates over the whole recording. */
+export function CpuRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+	return report.Cpu.map((node, i) => {
+		const name = node.Name || "(anonymous)";
+		const site = node.Url ? `${name} ${node.Url}:${node.Line}:${node.Column}` : name;
+		return { Id: `${i}`, Cells: { Thread: node.Thread, Call: `${"│ ".repeat(node.Depth)}${symbols.ResolveSite(site)}`, Self: Ms(node.SelfMs), Total: Ms(node.TotalMs), Samples: `${node.Samples}` } };
+	});
+}
+
 /** Every error, where it happened read through the build's symbols (none: as recorded). */
 export function ErrorRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
 	return report.Errors.map((error, i) => ({

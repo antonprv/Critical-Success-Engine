@@ -7,7 +7,7 @@ import type {
 	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController,
 } from "@cse/ui";
 import {
-	CollectedRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, StallRows, SummaryText, TimerRows,
+	CollectedRows, CpuRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, StallRows, SummaryText, TimerRows,
 } from "./ProfilerModel";
 import { SymbolTable } from "./Symbols";
 
@@ -29,6 +29,7 @@ export const Views: { Label: string; Widgets: string[]; }[] = [
 	{ Label: "Garbage collection", Widgets: ["Gc", "Collected"] },
 	{ Label: "Memory and leaks", Widgets: ["Memory", "Leaks"] },
 	{ Label: "Errors", Widgets: ["Errors"] },
+	{ Label: "CPU call tree (sampled)", Widgets: ["Cpu"] },
 ];
 
 export const TraceFilters = [{ Name: "Profiler trace", Extensions: ["csetrace"] }];
@@ -117,6 +118,7 @@ export class ProfilerForm extends Form {
 		this.Symbols = new SymbolTable(maps);
 		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
 		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
+		if (this.Report) this.Widget<DataGridController>("Cpu").SetRows(CpuRows(this.Report, this.Symbols));
 		this.Status(`${this.Symbols.Count} source maps from ${folder}`);
 	}
 
@@ -140,6 +142,7 @@ export class ProfilerForm extends Form {
 		this.Widget<DataGridController>("Stalls").SetRows(StallRows(report));
 		this.Widget<DataGridController>("Gc").SetRows(GcRows(report));
 		this.Widget<DataGridController>("Collected").SetRows(CollectedRows(report, this.Symbols));
+		this.Widget<DataGridController>("Cpu").SetRows(CpuRows(report, this.Symbols));
 		this.Widget<DataGridController>("Leaks").SetRows(LeakRows(report));
 		this.Widget<DataGridController>("Errors").SetRows(ErrorRows(report, this.Symbols));
 		this.Widget<LabelController>("Summary").Label = SummaryText(report);

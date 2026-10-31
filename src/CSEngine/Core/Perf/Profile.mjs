@@ -8,17 +8,19 @@
 // timers, the collections, the threads that stood still, what only grew, the errors.
 //
 //   pnpm perf:profile <scenario> [--seconds 4] [--warmup 3] [--reuse] [--params "aa=off"]
+//   pnpm perf:profile --read <file.csetrace> [--symbols <folder>]: analyze an existing recording
 //     --reuse: the Test build of the last run (no rebuild)
 //     --dev: a Dev build instead (readable: the allocation sites name their functions and lines)
 //     --alloc: also where the collected memory was allocated (DevTools' heap sampler; it slows the page several times)
 //     --cpu: also what a thread's slow calls spent their time on (DevTools' CPU sampler; with --dev for the names):
 //       --cpu-thread Render, --cpu-root Draw (the function whose calls are timed), --cpu-slow 4 (ms), --cpu-us 100
 //       (the sampling interval); each thread's profile saved next to the trace (.cpuprofile: DevTools opens it too)
+//     --symbols <folder>: resolve sampled CPU and allocation sites using that build's source maps
 //     --gpu: also the longest events of Chromium's GPU process (its "gpu" and "dawn" trace: pipelines made, shaders
 //       compiled, submits) - what a frame waiting on the GPU waited for; --gpu-ms 20: the shortest shown
 //     --gpu-time: the GPU's own time of each frame, a "gpu" span on the render thread (r.GpuTime 1)
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +39,35 @@ const jiti = createJiti( import.meta.url );
 export function Option( args, name, fallback ) {
 	const at = args.indexOf( `--${ name }` );
 	return at < 0 ? fallback : args[at + 1];
+}
+
+/** Read a build's private source maps; leave the original locations when absent. */
+async function LoadSymbols( path ) {
+	if ( !path ) {
+		return null;
+	}
+	const { SymbolTable } = await jiti.import( "../../Programs/Profiler/Source/Symbols.ts" );
+	const maps = new Map();
+
+	for ( const entry of readdirSync( path, { recursive: true, withFileTypes: true } ) ) {
+		if ( entry.isFile() && entry.name.endsWith( ".map" ) ) {
+			const file = join( entry.parentPath, entry.name );
+
+			maps.set( file, readFileSync( file, "utf8" ) );
+		}
+	}
+	const symbols = new SymbolTable( maps );
+
+	console.log( `-- symbols: ${ symbols.Count } maps from ${ path }` );
+	return symbols;
+}
+
+/** Read a trace without starting a browser, using the same analyzer as the UI. */
+async function ReadReport( path ) {
+	const { DecodeTrace } = await jiti.import( "../Source/Engine/Diagnostics/CseTrace.ts" );
+	const { Analyze } = await jiti.import( "../Source/Engine/Diagnostics/TraceAnalysis.ts" );
+
+	return Analyze( DecodeTrace( new Uint8Array( readFileSync( path ) ) ) );
 }
 
 /**
@@ -105,9 +136,10 @@ export function DevToolsHost( socket, pageSession ) {
 }
 
 /** What a report says, as lines for the terminal. */
-export function Lines( report, file ) {
+export function Lines( report, file, symbols = null ) {
 	const s = report.Summary;
 	const ms = ( value ) => value.toFixed( 2 );
+	const resolveSite = ( site ) => symbols?.ResolveSite( site ) ?? site;
 	const lines = [
 		`== ${ report.Title }: ${ ( report.DurationMs / 1000 ).toFixed( 1 ) } s, ${ s.Frames } frames`,
 		`   avg ${ s.AverageFps.toFixed( 0 ) } fps (${ ms( s.AverageMs ) } ms)  1% low ${ s.Low1Fps.toFixed( 0 ) }  0.1% low ${ s.Low01Fps.toFixed( 0 ) }  longest ${ ms( s.LongestMs ) } ms  hitches ${ s.Hitches }`,
@@ -116,11 +148,18 @@ export function Lines( report, file ) {
 			.map( ( drop ) => `   ${ drop.Level.padEnd( 4 ) } #${ drop.Frame.Index } ${ ms( drop.Frame.Ms ) } ms at ${ ms( drop.Frame.Start ) }: ${ drop.Causes.join( "; " ) || "-" }` ),
 		"-- timers (most time first)",
 		...report.Timers.slice( 0, 12 ).map( ( t ) => `   ${ t.Thread.padEnd( 10 ) } ${ t.Name.padEnd( 18 ) } ${ String( t.Count ).padStart( 7 ) }x  avg ${ t.AverageMs.toFixed( 3 ) }  max ${ ms( t.MaxMs ) }  total ${ ms( t.TotalMs ) } ms` ),
+		"-- CPU call tree (sampled estimates over the whole recording, not exact calls)",
+		...report.Cpu.map( ( node ) => {
+			const name = node.Name || "(anonymous)";
+			const site = node.Url ? `${ name } ${ node.Url }:${ node.Line }:${ node.Column }` : name;
+
+			return `   ${ node.Thread } ${ "| ".repeat( node.Depth ) }${ resolveSite( site ) }  self ${ ms( node.SelfMs ) } ms  inclusive ${ ms( node.TotalMs ) } ms  samples ${ node.Samples }`;
+		} ),
 		`-- garbage collections: ${ report.Gc.length }, ${ ms( report.Gc.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms paused, longest ${ ms( Math.max( 0, ...report.Gc.map( ( gc ) => gc.Ms ) ) ) } ms`,
 		...Object.entries( Object.groupBy( report.Gc, ( gc ) => `${ gc.Thread } ${ gc.Kind }` ) )
 			.map( ( [key, list] ) => `   ${ key.padEnd( 18 ) } ${ list.length }x  ${ ms( list.reduce( ( sum, gc ) => sum + gc.Ms, 0 ) ) } ms` ),
 		"-- where the collected memory was allocated",
-		...[...report.Collected].sort( ( a, b ) => b.Bytes - a.Bytes ).slice( 0, Number( process.env["PROFILE_SITES"] ?? 16 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ site.Site }` ),
+		...[...report.Collected].sort( ( a, b ) => b.Bytes - a.Bytes ).slice( 0, Number( process.env["PROFILE_SITES"] ?? 16 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ resolveSite( site.Site ) }` ),
 		`-- threads that stood still: ${ report.Stalls.length }`,
 		...[...report.Stalls].sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, 6 ).map( ( stall ) => `   ${ stall.Thread.padEnd( 10 ) } ${ ms( stall.Ms ) } ms at ${ ms( stall.Start ) } (${ stall.Reason })` ),
 		`-- only grew: ${ report.Leaks.length }`,
@@ -133,6 +172,17 @@ export function Lines( report, file ) {
 }
 
 async function Main( args ) {
+	const savedFile = Option( args, "read", "" );
+
+	if ( savedFile ) {
+		const report = await ReadReport( savedFile );
+		const symbols = await LoadSymbols( Option( args, "symbols", "" ) );
+
+		for ( const line of Lines( report, savedFile, symbols ) ) {
+			console.log( line );
+		}
+		return 0;
+	}
 	const id = args.find( ( arg ) => !arg.startsWith( "--" ) && !args[args.indexOf( arg ) - 1]?.startsWith( "--" ) );
 	const scenario = Scenarios.find( ( s ) => s.Id === id );
 	if ( !scenario ) {
@@ -215,10 +265,9 @@ async function Main( args ) {
 		const saved = page.locator( ".dev-console__line", { hasText: / Saved to / } ).last();
 		await saved.waitFor( { timeout: 120_000 } );
 		const file = ( await saved.textContent() ).replace( /^.* Saved to /u, "" ).trim();
-		const { DecodeTrace } = await jiti.import( "../Source/Engine/Diagnostics/CseTrace.ts" );
-		const { Analyze } = await jiti.import( "../Source/Engine/Diagnostics/TraceAnalysis.ts" );
-		const report = Analyze( DecodeTrace( new Uint8Array( readFileSync( file ) ) ) );
-		for ( const line of Lines( report, file ) ) {
+		const report = await ReadReport( file );
+		const symbols = await LoadSymbols( Option( args, "symbols", "" ) );
+		for ( const line of Lines( report, file, symbols ) ) {
 			console.log( line );
 		}
 		for ( const line of GpuLines( host.Events, 20, Number( Option( args, "gpu-ms", "20" ) ) ) ) {

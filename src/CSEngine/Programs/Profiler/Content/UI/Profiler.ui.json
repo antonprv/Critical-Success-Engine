@@ -194,6 +194,28 @@
         "AnchorY": "end"
       },
       {
+        "Name": "Cpu",
+        "Type": "datagrid",
+        "X": 8,
+        "Y": 30,
+        "Width": 1264,
+        "Height": 230,
+        "Props": {
+          "Columns": [
+            { "Key": "Thread", "Label": "Thread", "Width": 110 },
+            { "Key": "Call", "Label": "Sampled call path", "Width": 780 },
+            { "Key": "Self", "Label": "Self ms", "Width": 105 },
+            { "Key": "Total", "Label": "Incl ms", "Width": 105 },
+            { "Key": "Samples", "Label": "Samples", "Width": 100 }
+          ],
+          "RowHeight": 20,
+          "AllowAdd": false
+        },
+        "AnchorX": "stretch",
+        "Right": 8,
+        "AnchorY": "end"
+      },
+      {
         "Name": "Stalls",
         "Type": "datagrid",
         "X": 8,

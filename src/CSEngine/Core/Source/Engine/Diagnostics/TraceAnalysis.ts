@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CollectedSite, CseTraceFile, GcEvent } from "./CseTrace";
+import { CpuTree, type CpuTreeNode } from "./CpuSamples";
 import { SummarizeFrames, type FrameSummary } from "./FrameStats";
 import { TraceKind, TraceStride } from "./Trace";
 
@@ -125,6 +126,7 @@ export interface TraceReport {
 	Leaks: Leak[];
 	Gc: TimelineGc[];
 	Collected: CollectedSite[];
+	Cpu: CpuTreeNode[];
 	Bookmarks: { At: number; Name: string; }[];
 	Truncated: string[];
 	/** Every error the threads logged, in time order. */
@@ -461,6 +463,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 			?? [] ).map(
 			( site ) => ( { ...site, Thread: named( site.Thread ) } ),
 		),
+		Cpu: CpuTree( file.Host?.Cpu ?? [] ),
 		Bookmarks: file.Bookmarks.map(
 			( mark ) => ( { At: mark.At - origin, Name: mark.Name } ),
 		),
