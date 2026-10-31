@@ -22,7 +22,7 @@ import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
 describe("widget definitions", () => {
 	it("cover containers and every toolkit control, each with a palette label, a default size and typed props", () => {
 		expect(BuiltInWidgets.Palette.filter((type) => !type.startsWith("q-"))).toEqual([
-			WidgetType.Window, WidgetType.GroupBox, WidgetType.Label, WidgetType.Image, WidgetType.Button, WidgetType.CheckBox,
+			WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox, WidgetType.Label, WidgetType.Image, WidgetType.Button, WidgetType.CheckBox,
 			WidgetType.RadioGroup, WidgetType.TextBox, WidgetType.Spinner, WidgetType.ComboBox, WidgetType.ProgressBar, WidgetType.Toast,
 			WidgetType.DevConsole, WidgetType.StatOverlay, WidgetType.FrameTrack, WidgetType.TimingView, WidgetType.LineChart,
 			WidgetType.Slider, WidgetType.Joystick, WidgetType.GameButton, WidgetType.ListBox, WidgetType.StatusBar, WidgetType.SolutionTree, WidgetType.DataGrid,
@@ -33,7 +33,7 @@ describe("widget definitions", () => {
 			expect(definition.Size[0], type).toBeGreaterThan(0);
 			for (const prop of definition.Props) expect(prop.Default, `${type}.${prop.Key}`).toBeDefined();
 		}
-		expect([WidgetType.Canvas, WidgetType.Window, WidgetType.GroupBox].every((t) => BuiltInWidgets.Get(t)!.Container)).toBe(true);
+		expect([WidgetType.Canvas, WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox].every((t) => BuiltInWidgets.Get(t)!.Container)).toBe(true);
 		expect(BuiltInWidgets.Get(WidgetType.Button)!.Container).toBe(false);
 	});
 

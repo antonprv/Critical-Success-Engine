@@ -3,22 +3,43 @@
 
 import { ControlBase, type ControlEvents } from "../Core/ControlBase";
 
-/** Unreal Insights' look: its dark panels, its frame colors, the stat colors for the worst frames. */
+/** Accents that stay the same in every theme (Insights' frame and marker colours). */
+const Accents = {
+	Frame: "rgb(90,140,210)",
+	Selected: "rgb(255,200,60)",
+	Low1: "rgb(244,186,112)",
+	Low01: "rgb(233,109,99)",
+	Target: "rgb(127,202,159)",
+	Gc: "rgb(204,153,204)",
+	Bookmark: "rgb(100,200,255)",
+} as const;
+
+/** Unreal Insights' dark panels. */
 export const ProfilerColors = {
 	Background: "rgb(26,26,26)",
 	Panel: "rgb(36,36,36)",
 	Grid: "rgb(60,60,60)",
 	Text: "rgb(200,200,200)",
 	Faded: "rgb(120,120,120)",
-	Frame: "rgb(90,140,210)",
-	Selected: "rgb(255,200,60)",
-	Low1: "rgb(244,186,112)",
-	Low01: "rgb(233,109,99)",
-	Target: "rgb(127,202,159)",
 	Merged: "rgb(90,90,90)",
-	Gc: "rgb(204,153,204)",
-	Bookmark: "rgb(100,200,255)",
+	...Accents,
 } as const;
+
+/** The same charts on a light kit: readable text on the theme's surface. */
+export const LightProfilerColors = {
+	Background: "rgb(245,245,245)",
+	Panel: "rgb(232,232,232)",
+	Grid: "rgb(200,200,200)",
+	Text: "rgb(32,32,32)",
+	Faded: "rgb(96,96,96)",
+	Merged: "rgb(168,168,168)",
+	...Accents,
+} as const;
+
+export type ProfilerSurface = { [K in keyof typeof ProfilerColors]: string };
+
+/** Dark charts until a light kit is wearing (Classic, Tailwind light, Quasar light). */
+export const ProfilerSurfaceOf = (dark: boolean): ProfilerSurface => (dark ? ProfilerColors : LightProfilerColors);
 
 /** A span name's color, the same each time (Insights colors timers by their name). */
 export function SpanColor(name: string): string {

@@ -15,7 +15,9 @@ const controller = computed(() => props.document.Find(props.node.Name)!.Controll
  * In a slot, a Quasar widget is its component alone (the parent's layout - a toolbar's flex, a list - takes it as its
  * own child), a toolkit widget keeps its size.
  */
-const contents = computed(() => props.flow && definition.value.OpenProps === true);
+/** A window on a desktop is placed by its own controller (drag, resize), not by the layout rectangle. */
+const floating = computed(() => props.flow && props.node.Type === "window");
+const contents = computed(() => floating.value || (props.flow && definition.value.OpenProps === true));
 /** The root fills the view; every other widget sits at its anchors (see Anchors.ts), so the layout reflows by itself. */
 const style = computed(() => {
 	if (contents.value) return {};
@@ -42,7 +44,7 @@ const slotted = computed(() => {
 <template>
 	<div
 		class="win-layout__node"
-		:class="[`win-layout__node--${node.Type}`, { 'win-layout__node--selected': isSelected, 'win-layout__node--invalid': error, 'win-layout__node--click-through': node.ClickThrough === true, 'win-layout__node--flow': flow, 'win-layout__node--contents': contents }]"
+		:class="[`win-layout__node--${node.Type}`, { 'win-layout__node--selected': isSelected, 'win-layout__node--invalid': error, 'win-layout__node--click-through': node.ClickThrough === true, 'win-layout__node--flow': flow, 'win-layout__node--contents': contents, 'win-layout__node--floating': floating }]"
 		:data-name="node.Name"
 		:style="[style, hidden ? { display: 'none' } : {}]"
 	>

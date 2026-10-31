@@ -9,452 +9,284 @@
     "Y": 0,
     "Width": 1280,
     "Height": 800,
-    "Props": {
-      "Fill": "solid",
-      "Color": "#1a1a1a"
-    },
+    "Props": { "Fill": "none" },
     "Children": [
+      { "Name": "OpenButton", "Type": "button", "X": 8, "Y": 6, "Width": 120, "Height": 28, "Props": { "Text": "Open trace..." } },
+      { "Name": "SymbolsButton", "Type": "button", "X": 134, "Y": 6, "Width": 110, "Height": 28, "Props": { "Text": "Symbols..." } },
+      { "Name": "ViewLabel", "Type": "label", "X": 256, "Y": 12, "Width": 40, "Height": 18, "Props": { "Text": "Panel" } },
+      { "Name": "ViewBox", "Type": "combobox", "X": 300, "Y": 6, "Width": 200, "Height": 28, "Props": {} },
+      { "Name": "CpuAllButton", "Type": "button", "X": 508, "Y": 6, "Width": 130, "Height": 28, "Props": { "Text": "CPU: whole trace" } },
+      { "Name": "DrillButton", "Type": "button", "X": 644, "Y": 6, "Width": 110, "Height": 28, "Props": { "Text": "Callers / drill" } },
+      { "Name": "StackButton", "Type": "button", "X": 760, "Y": 6, "Width": 100, "Height": 28, "Props": { "Text": "Call stack" } },
+      { "Name": "ResetLayoutButton", "Type": "button", "X": 866, "Y": 6, "Width": 110, "Height": 28, "Props": { "Text": "Reset layout" } },
+      { "Name": "ThemeBox", "Type": "combobox", "X": 8, "Y": 6, "Width": 220, "Height": 28, "Props": {}, "AnchorX": "end" },
+      { "Name": "Summary", "Type": "label", "X": 8, "Y": 38, "Width": 1264, "Height": 16, "Props": { "Text": "Open a trace (.csetrace) the developer console saved: Trace.Start, then Trace.Stop.", "FontFamily": "JetBrains Mono, monospace" }, "AnchorX": "stretch", "Right": 8 },
       {
-        "Name": "OpenButton",
-        "Type": "button",
-        "X": 8,
-        "Y": 6,
-        "Width": 120,
-        "Height": 28,
-        "Props": {
-          "Text": "Open trace..."
-        }
-      },
-      {
-        "Name": "SymbolsButton",
-        "Type": "button",
-        "X": 134,
-        "Y": 6,
-        "Width": 110,
-        "Height": 28,
-        "Props": {
-          "Text": "Symbols..."
-        }
-      },
-      {
-        "Name": "ViewLabel",
-        "Type": "label",
-        "X": 256,
-        "Y": 12,
-        "Width": 40,
-        "Height": 18,
-        "Props": {
-          "Text": "Panel"
-        }
-      },
-      {
-        "Name": "ViewBox",
-        "Type": "combobox",
-        "X": 300,
-        "Y": 6,
-        "Width": 220,
-        "Height": 28,
-        "Props": {}
-      },
-      {
-        "Name": "CpuAllButton",
-        "Type": "button",
-        "X": 530,
-        "Y": 6,
-        "Width": 160,
-        "Height": 28,
-        "Props": {
-          "Text": "CPU: whole trace"
-        }
-      },
-      {
-        "Name": "ThemeBox",
-        "Type": "combobox",
-        "X": 8,
-        "Y": 6,
-        "Width": 150,
-        "Height": 28,
-        "Props": {},
-        "AnchorX": "end"
-      },
-      {
-        "Name": "Frames",
-        "Type": "frametrack",
-        "X": 8,
-        "Y": 40,
-        "Width": 1264,
-        "Height": 80,
-        "Props": {},
+        "Name": "Workspace",
+        "Type": "desktop",
+        "X": 0,
+        "Y": 56,
+        "Width": 1280,
+        "Height": 720,
         "AnchorX": "stretch",
-        "Right": 8
-      },
-      {
-        "Name": "Summary",
-        "Type": "label",
-        "X": 8,
-        "Y": 124,
-        "Width": 1264,
-        "Height": 18,
-        "Props": {
-          "Text": "Open a trace (.csetrace) the developer console saved: Trace.Start, then Trace.Stop.",
-          "FontFamily": "JetBrains Mono, monospace"
-        },
-        "AnchorX": "stretch",
-        "Right": 8
-      },
-      {
-        "Name": "Timing",
-        "Type": "timingview",
-        "X": 8,
-        "Y": 146,
-        "Width": 704,
-        "Height": 390,
-        "Props": {},
-        "AnchorX": "stretch",
-        "Right": 568,
+        "Right": 0,
         "AnchorY": "stretch",
-        "Bottom": 264
-      },
-      {
-        "Name": "Timers",
-        "Type": "datagrid",
-        "X": 8,
-        "Y": 146,
-        "Width": 552,
-        "Height": 390,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Name",
-              "Label": "Timer",
-              "Width": 96
-            },
-            {
-              "Key": "Thread",
-              "Label": "Thread",
-              "Width": 112
-            },
-            {
-              "Key": "Count",
-              "Label": "Count",
-              "Width": 66
-            },
-            {
-              "Key": "Total",
-              "Label": "Incl ms",
-              "Width": 104
-            },
-            {
-              "Key": "Average",
-              "Label": "Avg ms",
-              "Width": 76
-            },
-            {
-              "Key": "Max",
-              "Label": "Max ms",
-              "Width": 84
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "end",
-        "AnchorY": "stretch",
-        "Bottom": 264
-      },
-      {
-        "Name": "Drops",
-        "Type": "datagrid",
-        "X": 8,
-        "Y": 30,
-        "Width": 1264,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Frame",
-              "Label": "Frame",
-              "Width": 80
-            },
-            {
-              "Key": "At",
-              "Label": "At ms",
-              "Width": 100
-            },
-            {
-              "Key": "Ms",
-              "Label": "Length ms",
-              "Width": 110
-            },
-            {
-              "Key": "Level",
-              "Label": "Low",
-              "Width": 70
-            },
-            {
-              "Key": "Causes",
-              "Label": "What took its time",
-              "Width": 880
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "stretch",
-        "Right": 8,
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Cpu",
-        "Type": "datagrid",
-        "X": 8,
-        "Y": 30,
-        "Width": 1264,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            { "Key": "Thread", "Label": "Thread", "Width": 110 },
-            { "Key": "Call", "Label": "Sampled call path", "Width": 780 },
-            { "Key": "Self", "Label": "Self ms", "Width": 105 },
-            { "Key": "Total", "Label": "Incl ms", "Width": 105 },
-            { "Key": "Samples", "Label": "Samples", "Width": 100 }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "stretch",
-        "Right": 8,
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Stalls",
-        "Type": "datagrid",
-        "X": 8,
-        "Y": 30,
-        "Width": 1264,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Thread",
-              "Label": "Thread",
-              "Width": 120
-            },
-            {
-              "Key": "At",
-              "Label": "At ms",
-              "Width": 110
-            },
-            {
-              "Key": "Ms",
-              "Label": "Length ms",
-              "Width": 110
-            },
-            {
-              "Key": "Reason",
-              "Label": "Waited for",
-              "Width": 400
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "stretch",
-        "Right": 8,
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Gc",
-        "Type": "datagrid",
-        "X": 8,
-        "Y": 30,
-        "Width": 700,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Thread",
-              "Label": "Thread",
-              "Width": 100
-            },
-            {
-              "Key": "At",
-              "Label": "At ms",
-              "Width": 100
-            },
-            {
-              "Key": "Ms",
-              "Label": "Pause ms",
-              "Width": 100
-            },
-            {
-              "Key": "Kind",
-              "Label": "Kind",
-              "Width": 80
-            },
-            {
-              "Key": "Before",
-              "Label": "Before MB",
-              "Width": 105
-            },
-            {
-              "Key": "After",
-              "Label": "After MB",
-              "Width": 105
-            },
-            {
-              "Key": "Freed",
-              "Label": "Freed MB",
-              "Width": 105
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Collected",
-        "Type": "datagrid",
-        "X": 716,
-        "Y": 30,
-        "Width": 556,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Thread",
-              "Label": "Thread",
-              "Width": 100
-            },
-            {
-              "Key": "Site",
-              "Label": "Allocated (and collected) at",
-              "Width": 260
-            },
-            {
-              "Key": "KB",
-              "Label": "KB",
-              "Width": 80
-            },
-            {
-              "Key": "Samples",
-              "Label": "Samples",
-              "Width": 90
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "stretch",
-        "Right": 8,
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Memory",
-        "Type": "linechart",
-        "X": 8,
-        "Y": 30,
-        "Width": 560,
-        "Height": 230,
+        "Bottom": 24,
         "Props": {},
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Leaks",
-        "Type": "datagrid",
-        "X": 576,
-        "Y": 30,
-        "Width": 696,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Thread",
-              "Label": "Thread",
-              "Width": 110
-            },
-            {
-              "Key": "Name",
-              "Label": "Only grew",
-              "Width": 190
-            },
-            {
-              "Key": "From",
-              "Label": "From",
-              "Width": 110
-            },
-            {
-              "Key": "To",
-              "Label": "To",
-              "Width": 110
-            },
-            {
-              "Key": "PerSecond",
-              "Label": "Per second",
-              "Width": 120
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "stretch",
-        "Right": 8,
-        "AnchorY": "end"
-      },
-      {
-        "Name": "Errors",
-        "Type": "datagrid",
-        "X": 8,
-        "Y": 30,
-        "Width": 1264,
-        "Height": 230,
-        "Props": {
-          "Columns": [
-            {
-              "Key": "Thread",
-              "Label": "Thread",
-              "Width": 100
-            },
-            {
-              "Key": "At",
-              "Label": "At ms",
-              "Width": 100
-            },
-            {
-              "Key": "Message",
-              "Label": "Error",
-              "Width": 420
-            },
-            {
-              "Key": "Where",
-              "Label": "Where (with the build's symbols)",
-              "Width": 620
-            }
-          ],
-          "RowHeight": 20,
-          "AllowAdd": false
-        },
-        "AnchorX": "stretch",
-        "Right": 8,
-        "AnchorY": "end"
+        "Children": [
+          {
+            "Name": "FramesWindow",
+            "Type": "window",
+            "X": 8,
+            "Y": 8,
+            "Width": 1264,
+            "Height": 88,
+            "Props": { "Title": "Frames", "Closable": true, "Minimizable": true, "Maximizable": true, "Resizable": true },
+            "Children": [
+              { "Name": "Frames", "Type": "frametrack", "X": 0, "Y": 0, "Width": 1264, "Height": 88, "Props": {}, "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0 }
+            ]
+          },
+          {
+            "Name": "TimingWindow",
+            "Type": "window",
+            "X": 8,
+            "Y": 104,
+            "Width": 720,
+            "Height": 360,
+            "Props": { "Title": "Timing", "Closable": true, "Minimizable": true, "Maximizable": true, "Resizable": true },
+            "Children": [
+              { "Name": "Timing", "Type": "timingview", "X": 0, "Y": 0, "Width": 720, "Height": 360, "Props": {}, "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0 }
+            ]
+          },
+          {
+            "Name": "TimersWindow",
+            "Type": "window",
+            "X": 736,
+            "Y": 104,
+            "Width": 536,
+            "Height": 180,
+            "Props": { "Title": "Timers", "Closable": true, "Minimizable": true, "Maximizable": true, "Resizable": true },
+            "Children": [
+              {
+                "Name": "Timers",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 536, "Height": 180,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Name", "Label": "Timer", "Width": 140 },
+                    { "Key": "Thread", "Label": "Thread", "Width": 100 },
+                    { "Key": "Count", "Label": "Count", "Width": 56 },
+                    { "Key": "Total", "Label": "Incl ms", "Width": 80 },
+                    { "Key": "Average", "Label": "Avg ms", "Width": 70 },
+                    { "Key": "Max", "Label": "Max ms", "Width": 70 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              }
+            ]
+          },
+          {
+            "Name": "CallersWindow",
+            "Type": "window",
+            "X": 736,
+            "Y": 292,
+            "Width": 264,
+            "Height": 172,
+            "Props": { "Title": "Callers", "Closable": true, "Minimizable": true, "Maximizable": true, "Resizable": true },
+            "Children": [
+              {
+                "Name": "Callers",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 264, "Height": 172,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Name", "Label": "Caller", "Width": 120 },
+                    { "Key": "Thread", "Label": "Thread", "Width": 72 },
+                    { "Key": "Count", "Label": "Count", "Width": 48 },
+                    { "Key": "Total", "Label": "Incl ms", "Width": 70 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              }
+            ]
+          },
+          {
+            "Name": "CalleesWindow",
+            "Type": "window",
+            "X": 1008,
+            "Y": 292,
+            "Width": 264,
+            "Height": 172,
+            "Props": { "Title": "Callees", "Closable": true, "Minimizable": true, "Maximizable": true, "Resizable": true },
+            "Children": [
+              {
+                "Name": "Callees",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 264, "Height": 172,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Name", "Label": "Callee", "Width": 120 },
+                    { "Key": "Thread", "Label": "Thread", "Width": 72 },
+                    { "Key": "Count", "Label": "Count", "Width": 48 },
+                    { "Key": "Total", "Label": "Incl ms", "Width": 70 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              }
+            ]
+          },
+          {
+            "Name": "DetailsWindow",
+            "Type": "window",
+            "X": 8,
+            "Y": 472,
+            "Width": 1264,
+            "Height": 230,
+            "Props": { "Title": "Details", "Closable": true, "Minimizable": true, "Maximizable": true, "Resizable": true },
+            "Children": [
+              {
+                "Name": "Drops",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 1264, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Frame", "Label": "Frame", "Width": 80 },
+                    { "Key": "At", "Label": "At ms", "Width": 100 },
+                    { "Key": "Ms", "Label": "Length ms", "Width": 110 },
+                    { "Key": "Level", "Label": "Low", "Width": 70 },
+                    { "Key": "Causes", "Label": "What took its time", "Width": 880 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Cpu",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 1264, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Thread", "Label": "Thread", "Width": 100 },
+                    { "Key": "Function", "Label": "Function", "Width": 360 },
+                    { "Key": "File", "Label": "File", "Width": 320 },
+                    { "Key": "Line", "Label": "Line", "Width": 80 },
+                    { "Key": "Self", "Label": "Self ms", "Width": 90 },
+                    { "Key": "Total", "Label": "Incl ms", "Width": 90 },
+                    { "Key": "Samples", "Label": "Samples", "Width": 80 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Stalls",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 1264, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Thread", "Label": "Thread", "Width": 120 },
+                    { "Key": "At", "Label": "At ms", "Width": 110 },
+                    { "Key": "Ms", "Label": "Length ms", "Width": 110 },
+                    { "Key": "Reason", "Label": "Waited for", "Width": 400 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Gc",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 700, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Thread", "Label": "Thread", "Width": 100 },
+                    { "Key": "At", "Label": "At ms", "Width": 100 },
+                    { "Key": "Ms", "Label": "Pause ms", "Width": 100 },
+                    { "Key": "Kind", "Label": "Kind", "Width": 80 },
+                    { "Key": "Before", "Label": "Before MB", "Width": 105 },
+                    { "Key": "After", "Label": "After MB", "Width": 105 },
+                    { "Key": "Freed", "Label": "Freed MB", "Width": 105 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Collected",
+                "Type": "datagrid",
+                "X": 708, "Y": 0, "Width": 556, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Thread", "Label": "Thread", "Width": 100 },
+                    { "Key": "Site", "Label": "Allocated (and collected) at", "Width": 260 },
+                    { "Key": "KB", "Label": "KB", "Width": 80 },
+                    { "Key": "Samples", "Label": "Samples", "Width": 90 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Memory",
+                "Type": "linechart",
+                "X": 0, "Y": 0, "Width": 560, "Height": 230,
+                "Props": {},
+                "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Leaks",
+                "Type": "datagrid",
+                "X": 568, "Y": 0, "Width": 696, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Thread", "Label": "Thread", "Width": 110 },
+                    { "Key": "Name", "Label": "Only grew", "Width": 190 },
+                    { "Key": "From", "Label": "From", "Width": 110 },
+                    { "Key": "To", "Label": "To", "Width": 110 },
+                    { "Key": "PerSecond", "Label": "Per second", "Width": 120 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              },
+              {
+                "Name": "Errors",
+                "Type": "datagrid",
+                "X": 0, "Y": 0, "Width": 1264, "Height": 230,
+                "Props": {
+                  "Columns": [
+                    { "Key": "Thread", "Label": "Thread", "Width": 100 },
+                    { "Key": "At", "Label": "At ms", "Width": 100 },
+                    { "Key": "Message", "Label": "Error", "Width": 420 },
+                    { "Key": "Where", "Label": "Where (with the build's symbols)", "Width": 620 }
+                  ],
+                  "RowHeight": 20,
+                  "AllowAdd": false
+                },
+                "AnchorX": "stretch", "Right": 0, "AnchorY": "stretch", "Bottom": 0
+              }
+            ]
+          }
+        ]
       },
       {
         "Name": "Status",
         "Type": "statusbar",
-        "X": 0,
-        "Y": 0,
-        "Width": 1280,
-        "Height": 24,
-        "Props": {
-          "Panels": [
-            "Ready",
-            ""
-          ]
-        },
-        "AnchorX": "stretch",
-        "Right": 0,
-        "AnchorY": "end"
+        "X": 0, "Y": 0, "Width": 1280, "Height": 24,
+        "Props": { "Panels": ["Ready", ""] },
+        "AnchorX": "stretch", "Right": 0, "AnchorY": "end"
       }
     ]
   }

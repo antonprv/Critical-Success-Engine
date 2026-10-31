@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CoreDirectory, EngineRoot, TemplatesDirectory } from "../Source/Main/EnginePaths";
 import { DesignerChannels, ProjectChannels, SolutionChannels, RegisterDesignerIpc, RegisterProjectIpc, type IpcResult } from "../Source/Main/Ipc";
 import { ProjectsService } from "../Source/Main/ProjectsService";
 
@@ -13,6 +14,23 @@ let sandbox = "";
 beforeEach(() => { sandbox = mkdtempSync(join(tmpdir(), "cse-desktop-")); });
 afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 const Service = () => new ProjectsService({ Registry: join(sandbox, "Projects.json"), TemplatesDirectory: Templates, Home: "/home/anton" });
+
+describe("where a packaged tool finds the engine", () => {
+	it("uses the original Programs folder, not Electron's unpack directory", () => {
+		const binaries = join(sandbox, "CSEngine", "Binaries");
+		expect(EngineRoot({ Packaged: false, Binaries: binaries, Executable: join(binaries, "Programs", "ProjectManager.exe") }))
+			.toBe(join(sandbox, "CSEngine"));
+		const programs = join(sandbox, "CSEngine", "Binaries", "Programs");
+		expect(EngineRoot({ Packaged: true, Binaries: join(sandbox, "tmp", "unpack"), PortableDirectory: programs, Executable: join(sandbox, "tmp", "unpack", "ProjectManager.exe") }))
+			.toBe(join(sandbox, "CSEngine"));
+		expect(EngineRoot({ Packaged: true, Binaries: binaries, AppImage: join(programs, "ProjectManager.AppImage"), Executable: join(sandbox, "squash", "ProjectManager") }))
+			.toBe(join(sandbox, "CSEngine"));
+		expect(EngineRoot({ Packaged: true, Binaries: binaries, Executable: join(programs, "UIDesigner.exe"), Override: join(sandbox, "Elsewhere") }))
+			.toBe(join(sandbox, "Elsewhere"));
+		expect(TemplatesDirectory(join(sandbox, "CSEngine"))).toBe(join(sandbox, "Templates"));
+		expect(CoreDirectory(join(sandbox, "CSEngine"))).toBe(join(sandbox, "CSEngine", "Core"));
+	});
+});
 
 describe("ProjectsService: the engine's registry and templates, for the project browser", () => {
 	it("lists the templates (with their genres) and nothing registered at first; new projects go to ~/CSE Projects", () => {
@@ -102,18 +120,28 @@ describe("the preload: what the pages may call", () => {
 	});
 });
 
-describe("the main process", () => {
-	function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
-		const windows: { title: string; url: string; preload: string; isolated: boolean; }[] = [];
+function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
+		const windows: {
+			title: string; url: string; preload: string; isolated: boolean;
+			events: Map<string, () => void>; executeJavaScript: ReturnType<typeof vi.fn>;
+		}[] = [];
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
 		const appEvents = new Map<string, () => void>();
 		let ready: () => void = () => undefined;
 		const electron = {
-			app: { whenReady: () => new Promise<void>((resolve) => { ready = resolve; }), on: (name: string, handler: () => void) => appEvents.set(name, handler), quit: vi.fn() },
+			app: {
+				whenReady: () => new Promise<void>((resolve) => { ready = resolve; }), on: (name: string, handler: () => void) => appEvents.set(name, handler), quit: vi.fn(),
+				isPackaged: false, exit: vi.fn(), setPath: vi.fn(),
+				getPath: (name: string) => name === "exe" ? join(sandbox, "ProjectManager.exe") : join(sandbox, name),
+			},
 			BrowserWindow: class {
 				public constructor(options: { title: string; webPreferences: { preload: string; contextIsolation: boolean; }; }) {
-					windows.push({ title: options.title, url: "", preload: options.webPreferences.preload, isolated: options.webPreferences.contextIsolation });
+					const events = new Map<string, () => void>();
+					const executeJavaScript = vi.fn(async () => true);
+					windows.push({ title: options.title, url: "", preload: options.webPreferences.preload, isolated: options.webPreferences.contextIsolation, events, executeJavaScript });
+					this.webContents = { once: (event: string, handler: () => void) => events.set(event, handler), executeJavaScript };
 				}
+				public readonly webContents: { once: (event: string, handler: () => void) => void; executeJavaScript: ReturnType<typeof vi.fn>; };
 				public setMenuBarVisibility(): void { /* no menu bar */ }
 				public loadURL(url: string): Promise<void> { windows.at(-1)!.url = url; return Promise.resolve(); }
 			},
@@ -122,8 +150,9 @@ describe("the main process", () => {
 			shell: { openExternal: vi.fn(async () => undefined), trashItem: vi.fn(async () => undefined) },
 		};
 		return { electron, windows, handlers, appEvents, ready: () => ready() };
-	}
+}
 
+describe("the main process", () => {
 	it("opens the project browser when ready; a project opens in a UI Designer window; the folder dialog; closing every window quits", async () => {
 		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
 		vi.stubEnv("CSE_UI_DESIGNER_URL", "http://127.0.0.1:5175/");
@@ -226,7 +255,7 @@ describe("the designer's IPC, and starting on the designer alone", () => {
 		const windows: { title: string; url: string; }[] = [];
 		let ready: () => void = () => undefined;
 		vi.doMock("electron", () => ({
-			app: { whenReady: () => new Promise<void>((resolve) => { ready = resolve; }), on: () => undefined, quit: vi.fn() },
+			app: { whenReady: () => new Promise<void>((resolve) => { ready = resolve; }), on: () => undefined, quit: vi.fn(), getPath: (name: string) => join(sandbox, name), setPath: vi.fn() },
 			BrowserWindow: class {
 				public constructor(options: { title: string; }) { windows.push({ title: options.title, url: "" }); }
 				public setMenuBarVisibility(): void { /* none */ }
@@ -243,6 +272,105 @@ describe("the designer's IPC, and starting on the designer alone", () => {
 		expect(windows).toHaveLength(1);
 		expect(windows[0]!.title).toBe("UI Designer");
 		expect(windows[0]!.url).toMatch(/UIDesigner\/index\.html$/); // no ?project: it asks
+		vi.doUnmock("electron");
+	});
+
+	it("opens the designer on a project from --project or a .cseproject argument", async () => {
+		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
+		const argv = process.argv;
+		process.argv = [...argv, "--ui-designer", "--project", "/games/Moon/Moon.cseproject"];
+		const fake = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => fake.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		fake.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(fake.windows[0]!.url).toContain("project=%2Fgames%2FMoon%2FMoon.cseproject");
+		process.argv = [...argv, "--ui-designer", "/games/Ball/Ball.cseproject"];
+		const fromArg = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => fromArg.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		fromArg.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		process.argv = argv;
+		expect(fromArg.windows[0]!.url).toContain("project=%2Fgames%2FBall%2FBall.cseproject");
+		vi.doUnmock("electron");
+	});
+});
+
+describe("a packaged project manager", () => {
+	it("finds the engine beside the original executable, AppImage, or the running file", async () => {
+		delete process.env["CSE_ENGINE_ROOT"];
+		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
+		vi.stubEnv("CSE_TEMPLATES_DIR", Templates);
+		const argv = process.argv;
+		process.argv = [...argv, "--cse-profile", join(sandbox, "profile")];
+		const portable = FakeElectron({ canceled: true, filePaths: [] });
+		portable.electron.app.isPackaged = true;
+		vi.stubEnv("PORTABLE_EXECUTABLE_DIR", join(sandbox, "Binaries", "Programs"));
+		vi.doMock("electron", () => portable.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		expect(portable.electron.app.setPath).toHaveBeenCalledWith("userData", resolve(join(sandbox, "profile")));
+		delete process.env["PORTABLE_EXECUTABLE_DIR"];
+		vi.stubEnv("APPIMAGE", join(sandbox, "ProjectManager.AppImage"));
+		const appImage = FakeElectron({ canceled: true, filePaths: [] });
+		appImage.electron.app.isPackaged = true;
+		vi.doMock("electron", () => appImage.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		delete process.env["APPIMAGE"];
+		const exe = FakeElectron({ canceled: true, filePaths: [] });
+		exe.electron.app.isPackaged = true;
+		vi.doMock("electron", () => exe.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		process.argv = argv;
+		exe.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(exe.windows[0]!.title).toBe("Critical Success Engine - Projects");
+		vi.doUnmock("electron");
+	});
+
+	it("a smoke launch exits 0 when the UI started, 1 when it did not or the page failed to load", async () => {
+		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
+		const argv = process.argv;
+		process.argv = [...argv, "--cse-smoke", "0"];
+		const ok = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => ok.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		ok.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		ok.windows[0]!.events.get("did-finish-load")!();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(ok.electron.app.exit).toHaveBeenCalledWith(0);
+		const missing = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => missing.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		missing.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		missing.windows[0]!.executeJavaScript.mockResolvedValue(false);
+		missing.windows[0]!.events.get("did-finish-load")!();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(missing.electron.app.exit).toHaveBeenCalledWith(1);
+		process.argv = [...argv, "--cse-smoke"];
+		vi.useFakeTimers();
+		const failed = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => failed.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		failed.ready();
+		await Promise.resolve();
+		failed.windows[0]!.events.get("did-fail-load")!();
+		expect(failed.electron.app.exit).toHaveBeenCalledWith(1);
+		failed.windows[0]!.events.get("did-finish-load")!();
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(failed.electron.app.exit).toHaveBeenCalledWith(0);
+		vi.useRealTimers();
+		process.argv = argv;
 		vi.doUnmock("electron");
 	});
 });

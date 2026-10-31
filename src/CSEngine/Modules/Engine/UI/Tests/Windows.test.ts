@@ -147,6 +147,7 @@ describe("WindowManager", () => {
 		manager.Add(a);
 		manager.Add(b);
 		manager.Add(c);
+		manager.Add(c);
 		expect(manager.Windows.map((w) => w.Title)).toEqual(["A", "B", "C"]);
 		expect(manager.ActiveWindow).toBe(c);
 		expect([a.Active, b.Active, c.Active]).toEqual([false, false, true]);

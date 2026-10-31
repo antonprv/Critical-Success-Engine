@@ -9,8 +9,9 @@ import { EncodeTrace, type CseTraceFile } from "@cse/core/Engine/Diagnostics/Cse
 import { TraceKind, TraceStride, type ThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
 import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse/program";
 import type {
-	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController, UiDocument, UiManifest,
+	ComboBoxController, DataGridController, FrameTrackController, LabelController, LineChartController, StatusBarController, TimingViewController, UiDocument, UiManifest, WindowController,
 } from "@cse/ui";
+import { ToolThemeIndex, WindowState } from "@cse/ui";
 import { DarkTheme, ProfilerForm, Themes, Views } from "../Source/ProfilerForm";
 import { ErrorTrace, TestMap as SourceMap } from "./Fixtures";
 import {
@@ -39,7 +40,7 @@ function Trace(truncated = false): CseTraceFile {
 	const render = Thread("Render", [...frames, [TraceKind.Span, "render", 100, 25]]);
 	return {
 		Format: 1, Kind: "csetrace", Title: "Coin Hunt", Started: 1000, Ended: 1400,
-		Threads: [Thread("GameLogic", [[TraceKind.Span, "logic", 0, 1], [TraceKind.Wait, "Physics", 100, 20], ...heap]), { ...render, Truncated: truncated }],
+		Threads: [Thread("GameLogic", [[TraceKind.Span, "logic", 0, 1], [TraceKind.Span, "csharp", 0.1, 0.4], [TraceKind.Wait, "Physics", 100, 20], ...heap]), { ...render, Truncated: truncated }],
 		Bookmarks: [{ At: 1300, Name: "Boss" }],
 		Host: { Gc: [{ Thread: "Render", Start: 1105, Ms: 9, Kind: "Major", HeapBefore: 9 * 1024 * 1024, HeapAfter: 4 * 1024 * 1024 }], Collected: [{ Thread: "Render", Site: "Tick RenderWorker:10", Bytes: 2048, Count: 4 }] },
 	};
@@ -151,6 +152,7 @@ describe("the profiler's window: errors", () => {
 		expect(form.Symbols.Count).toBe(1);
 		expect(Status(doc)).toBe("1 source maps from C:/Game/Binaries/Web/Test.Symbols");
 		expect(errors.Rows[0]!.Cells["Where"]).toMatch(/^Tick \(Source\/Modules\/CSRender\/CsrWorkerScene\.ts:42:5\)/u);
+		Fire(doc, "Errors", "activate", "0");
 		unmount();
 		// symbols before any trace
 		const early = await Open({ folders: { "C:/S": { "a.js.map": SourceMap() } } });
@@ -170,16 +172,41 @@ describe("the profiler's window", () => {
 	it("shows only sampled CPU overlapping the selected frame", async () => {
 		const trace = Trace();
 		trace.Host!.Clock = { TraceUs: 1000000, EpochMs: 1000 };
-		trace.Host!.Cpu = [{ Thread: "Render", Profile: { startTime: 1000000, endTime: 1004000, nodes: [{ id: 1, callFrame: { functionName: "Draw", url: "x.js", lineNumber: 0, columnNumber: 0 } }], samples: [1, 1, 1], timeDeltas: [0, 1000, 1000] } }];
+		trace.Host!.Cpu = [{ Thread: "Render", Profile: { startTime: 1000000, endTime: 1004000, nodes: [{ id: 1, callFrame: { functionName: "Loop", url: "x.js", lineNumber: 0, columnNumber: 0 }, children: [2, 3] }, { id: 2, callFrame: { functionName: "Draw", url: "x.js", lineNumber: 1, columnNumber: 0 } }, { id: 3, callFrame: { functionName: "", url: "", lineNumber: 0, columnNumber: 0 } }], samples: [2, 2, 3, 3], timeDeltas: [0, 1000, 1000, 1000] } }];
 		const { doc, unmount } = await Open({ start: ["C:/cpu.csetrace"], files: { "C:/cpu.csetrace": EncodeTrace(trace, true) } });
 		Fire(doc, "Frames", "select", 0);
 		expect(Status(doc)).toContain("Frame 0: sampled CPU");
-		expect(doc.Controller<DataGridController>("Cpu").Rows[0]!.Cells).toMatchObject({ Self: "2.000", Total: "2.000" });
+		expect(doc.Controller<DataGridController>("Cpu").Rows.map((row) => row.Cells["Function"])).toEqual(["Loop", "│ Draw"]);
 		Fire(doc, "Frames", "select", 50);
 		expect(Status(doc)).toContain("no CPU samples overlap");
 		doc.Controller<{ PerformClick(): void; }>("CpuAllButton").PerformClick();
 		expect(Status(doc)).toBe("CPU: sampled over the whole trace");
-		expect(doc.Controller<DataGridController>("Cpu").Rows[0]!.Cells).toMatchObject({ Self: "2.000", Total: "2.000" });
+		expect(doc.Controller<DataGridController>("Cpu").Rows.map((row) => row.Cells["Function"])).toContain("│ (anonymous)");
+		Fire(doc, "Cpu", "selection-change", ["Render:1"]);
+		expect(doc.Controller<DataGridController>("Callees").Rows[0]!.Cells["Name"]).toBe("Draw");
+		Fire(doc, "Cpu", "selection-change", ["Render:3"]);
+		expect(doc.Controller<WindowController>("CallersWindow").Title).toBe("Callers — (anonymous)");
+		Fire(doc, "Cpu", "selection-change", ["Render:2"]);
+		expect(doc.Controller<DataGridController>("Callers").Rows[0]!.Cells["Name"]).toBe("Loop");
+		doc.Controller<{ PerformClick(): void; }>("StackButton").PerformClick();
+		expect(Status(doc)).toBe("Loop  >  Draw");
+		expect(Visible(doc, "Cpu")).toBe(true);
+		Fire(doc, "Cpu", "activate", "Render:2");
+		expect(Status(doc)).toContain("CPU: tree under");
+		expect(doc.Controller<DataGridController>("Cpu").Rows.map((row) => row.Cells["Function"])).toEqual(["Draw"]);
+		const details = doc.Controller<WindowController>("DetailsWindow");
+		details.Minimize();
+		doc.Controller<{ PerformClick(): void; }>("ResetLayoutButton").PerformClick();
+		expect(details.State).toBe(WindowState.Normal);
+		details.Maximize({ Width: 400, Height: 200 });
+		doc.Controller<{ PerformClick(): void; }>("ResetLayoutButton").PerformClick();
+		expect(details.State).toBe(WindowState.Normal);
+		Fire(doc, "Cpu", "selection-change", ["Render:99"]);
+		expect(doc.Controller<WindowController>("CallersWindow").Title).toBe("Callers");
+		doc.Controller<{ PerformClick(): void; }>("StackButton").PerformClick();
+		Fire(doc, "Timers", "selection-change", []);
+		Fire(doc, "Cpu", "selection-change", []);
+		Fire(doc, "Timers", "activate", "nocolon");
 		unmount();
 	});
 
@@ -197,10 +224,12 @@ describe("the profiler's window", () => {
 		expect(ProgramLook()).toMatchObject(Themes[3]!.Theme);
 		expect(Status(doc)).toBe("Ready");
 		unmount();
-		// a theme saved earlier; one it no longer has: the dark one
 		const kept = await Open({ settings: { "Profiler.Theme": 4 } });
-		expect(ProgramLook()).toMatchObject(Themes[4]!.Theme);
+		expect(ProgramLook()).toMatchObject(Themes[ToolThemeIndex(4)]!.Theme);
 		kept.unmount();
+		const named = await Open({ settings: { "Profiler.Theme": "Windows XP (Blue)" } });
+		expect(ProgramLook()).toMatchObject(Themes.find((theme) => theme.Label === "Windows XP (Blue)")!.Theme);
+		named.unmount();
 		const unknown = await Open({ settings: { "Profiler.Theme": 99 } });
 		expect(ProgramLook()).toMatchObject(Themes[DarkTheme]!.Theme);
 		unknown.unmount();
@@ -218,13 +247,13 @@ describe("the profiler's window", () => {
 		expect(doc.Controller<FrameTrackController>("Frames").Frames).toHaveLength(200);
 		expect(doc.Controller<LabelController>("Summary").Label).toMatch(/^Coin Hunt/u);
 		const timing = doc.Controller<TimingViewController>("Timing");
-		expect(timing.Tracks.map((track) => [track.Thread, track.Rows])).toEqual([["GameLogic", 1], ["Render", 1]]);
+		expect(timing.Tracks.map((track) => [track.Thread, track.Rows])).toEqual([["GameLogic", 2], ["Render", 1]]);
+		doc.Controller<{ PerformClick(): void; }>("DrillButton").PerformClick();
 		for (const grid of ["Timers", "Drops", "Stalls", "Gc", "Collected", "Leaks"]) expect(doc.Controller<DataGridController>(grid).Rows.length, grid).toBeGreaterThan(0);
 		// a frame of the track, a drop, a stall, a collection: shown in the timing view, the memory chart follows it
 		Fire(doc, "Frames", "select", 50);
 		expect([timing.From, timing.To]).toEqual([85, 145]);
-		// the memory chart keeps the whole recording
-		expect(doc.Controller<LineChartController>("Memory").To).toBe(400);
+		expect(doc.Controller<LineChartController>("Memory").To).toBe(145);
 		Fire(doc, "Drops", "activate", "120");
 		expect(timing.From).toBe(234);
 		Fire(doc, "Stalls", "activate", "0");
@@ -233,6 +262,29 @@ describe("the profiler's window", () => {
 		expect(timing.From).toBeCloseTo(100.5);
 		timing.Select(1, 0);
 		expect(Status(doc)).toBe("render: 25.000 ms at 100.000 ms");
+		Fire(doc, "Timers", "activate", "GameLogic\u0000logic");
+		expect(doc.Controller<DataGridController>("Callees").Rows[0]!.Cells["Name"]).toBe("csharp");
+		Fire(doc, "Callees", "activate", "GameLogic\u0000csharp");
+		expect(doc.Controller<DataGridController>("Callers").Rows[0]!.Cells["Name"]).toBe("logic");
+		Fire(doc, "Callers", "activate", "GameLogic\u0000logic");
+		expect(doc.Controller<DataGridController>("Callees").Rows[0]!.Cells["Name"]).toBe("csharp");
+		doc.Controller<{ PerformClick(): void; }>("DrillButton").PerformClick();
+		expect(timing.From).toBeLessThanOrEqual(0.1);
+		timing.SetView(1000, 1001);
+		Fire(doc, "Timers", "selection-change", ["GameLogic\u0000logic"]);
+		expect(doc.Controller<DataGridController>("Callees").Rows[0]!.Cells["Name"]).toBe("csharp");
+		Fire(doc, "Timers", "activate", "Render\u0000render");
+		expect(doc.Controller<DataGridController>("Callees").Rows).toEqual([]);
+		Fire(doc, "Timers", "activate", "GameLogic\u0000missing");
+		Fire(doc, "Timers", "activate", "GameLogic\u0000logic");
+		Fire(doc, "Frames", "select", 50);
+		expect(doc.Controller<DataGridController>("Callees").Rows[0]!.Cells["Name"]).toBe("csharp");
+		doc.Controller<{ PerformClick(): void; }>("DrillButton").PerformClick();
+		const frames = doc.Controller<WindowController>("FramesWindow");
+		frames.MoveTo(40, 40);
+		doc.Controller<{ PerformClick(): void; }>("ResetLayoutButton").PerformClick();
+		expect([frames.X, frames.Y]).toEqual([doc.Find("FramesWindow")!.Node.X, doc.Find("FramesWindow")!.Node.Y]);
+		doc.Controller<{ PerformClick(): void; }>("DrillButton").PerformClick();
 		unmount();
 	});
 
@@ -257,6 +309,13 @@ describe("the profiler's window", () => {
 		unmount();
 		const empty = await Open();
 		expect(empty.form.File).toBeNull();
+		Fire(empty.doc, "Timing", "view", 0, 1);
+		Fire(empty.doc, "Timers", "selection-change", ["GameLogic\u0000logic"]);
+		Fire(empty.doc, "Timers", "activate", "GameLogic\u0000logic");
+		Fire(empty.doc, "Callers", "activate", "GameLogic\u0000logic");
+		Fire(empty.doc, "Callees", "activate", "GameLogic\u0000csharp");
+		empty.doc.Controller<{ PerformClick(): void; }>("StackButton").PerformClick();
+		empty.doc.Controller<{ PerformClick(): void; }>("DrillButton").PerformClick();
 		empty.unmount();
 	});
 });

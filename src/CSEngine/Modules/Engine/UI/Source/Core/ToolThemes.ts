@@ -1,0 +1,43 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { DefaultQuasarTheme, DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
+import { AllThemes, WinTheme } from "./Themes";
+
+/** A named look every engine program can wear from its theme combo. */
+export interface ToolThemePreset {
+	Label: string;
+	Kit: WinKit;
+	Theme: WinTheme;
+	Tailwind: TailwindTheme;
+}
+
+/** Every classic Windows theme, then Tailwind and Quasar, light and dark. */
+export const ToolThemes: readonly ToolThemePreset[] = [
+	...AllThemes.map((theme) => ({
+		Label: theme.Name, Kit: WinKit.Classic, Theme: theme.Id, Tailwind: { ...DefaultTailwindTheme },
+	})),
+	{ Label: "Tailwind (light)", Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme } },
+	{ Label: "Tailwind (dark)", Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } },
+	{ Label: "Quasar (light)", Kit: WinKit.Quasar, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultQuasarTheme } },
+	{ Label: "Quasar (dark)", Kit: WinKit.Quasar, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultQuasarTheme, Dark: true } },
+];
+
+export const DefaultToolThemeIndex = ToolThemes.findIndex((theme) => theme.Label === "Quasar (dark)");
+
+/**
+ * A stored theme: its label, or a leftover index from the five-theme combo
+ * (Quasar, Quasar dark, Tailwind, XP, Windows 7).
+ */
+export function ToolThemeIndex(saved: unknown, fallback = DefaultToolThemeIndex): number {
+	if (typeof saved === "string") {
+		const index = ToolThemes.findIndex((theme) => theme.Label === saved);
+		return index >= 0 ? index : fallback;
+	}
+	if (typeof saved !== "number" || !Number.isInteger(saved)) return fallback;
+	const legacy = ["Quasar (light)", "Quasar (dark)", "Tailwind (light)", "Windows XP (Blue)", "Windows 7 (Aero)"];
+	if (saved >= 0 && saved < legacy.length) {
+		return ToolThemes.findIndex((theme) => theme.Label === legacy[saved]);
+	}
+	return ToolThemes[saved] ? saved : fallback;
+}

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { DecodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
-import { Analyze, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
+import { Analyze, type RelatedTimer, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { ProfilerColors, type ChartSeries, type DataGridRow, type TimingMarker } from "@cse/ui";
 import { SymbolTable } from "./Symbols";
 
@@ -17,10 +17,18 @@ const Ms = (value: number): string => value.toFixed(3);
 export const Megabytes = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
 
 /** The Timers panel: each span of each thread, the most time first. */
-export function TimerRows(report: TraceReport): DataGridRow[] {
-	return report.Timers.map((timer, i) => ({
-		Id: `${i}`,
+export function TimerRows(report: Pick<TraceReport, "Timers">): DataGridRow[] {
+	return report.Timers.map((timer) => ({
+		Id: `${timer.Thread}\u0000${timer.Name}`,
 		Cells: { Name: timer.Name, Thread: timer.Thread, Count: `${timer.Count}`, Total: Ms(timer.TotalMs), Average: Ms(timer.AverageMs), Min: Ms(timer.MinMs), Max: Ms(timer.MaxMs) },
+	}));
+}
+
+/** Callers or callees of a timer or a sampled node. */
+export function RelatedRows(rows: readonly RelatedTimer[]): DataGridRow[] {
+	return rows.map((row) => ({
+		Id: `${row.Thread}\u0000${row.Name}`,
+		Cells: { Name: row.Name, Thread: row.Thread, Count: `${row.Count}`, Total: Ms(row.TotalMs) },
 	}));
 }
 
@@ -53,11 +61,21 @@ export function CollectedRows(report: TraceReport, symbols: SymbolTable = new Sy
 }
 
 /** Sampled CPU call paths; times are estimates over the whole recording. */
-export function CpuRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
-	return report.Cpu.map((node, i) => {
-		const name = node.Name || "(anonymous)";
-		const site = node.Url ? `${name} ${node.Url}:${node.Line}:${node.Column}` : name;
-		return { Id: `${i}`, Cells: { Thread: node.Thread, Call: `${"│ ".repeat(node.Depth)}${symbols.ResolveSite(site)}`, Self: Ms(node.SelfMs), Total: Ms(node.TotalMs), Samples: `${node.Samples}` } };
+export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+	return report.Cpu.map((node) => {
+		const place = symbols.Locate(node.Name, node.Url, node.Line, node.Column);
+		return {
+			Id: `${node.Thread}:${node.Id}`,
+			Cells: {
+				Thread: node.Thread,
+				Function: `${"│ ".repeat(node.Depth)}${place.Name}`,
+				File: place.File,
+				Line: place.Line,
+				Self: Ms(node.SelfMs),
+				Total: Ms(node.TotalMs),
+				Samples: `${node.Samples}`,
+			},
+		};
 	});
 }
 

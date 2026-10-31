@@ -9,13 +9,22 @@ import WinFrameTrack from "../Source/Components/WinFrameTrack.vue";
 import WinLineChart from "../Source/Components/WinLineChart.vue";
 import WinTimingView from "../Source/Components/WinTimingView.vue";
 import {
-	FrameTrackController, LineChartController, ProfilerColors, RowHeight, SpanColor, TimingViewController, TrackHeader, type TimingTrack,
+	FrameTrackController, LightProfilerColors, LineChartController, ProfilerColors, ProfilerSurfaceOf, RowHeight, SpanColor, TimingViewController, TrackHeader, type TimingTrack,
 } from "../Source/Controls/ProfilerControllers";
 import { UseControl } from "../Source/Core/UseControl";
 
 const Frames = (count: number, slow: number[] = []) => Array.from({ length: count }, (_, i) => ({ Index: i, Start: i * 2, Ms: slow.includes(i) ? 20 : 2 }));
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("profiler surfaces", () => {
+	it("keeps Insights' dark panels until a light kit is wearing", () => {
+		expect(ProfilerSurfaceOf(true)).toBe(ProfilerColors);
+		expect(ProfilerSurfaceOf(false)).toBe(LightProfilerColors);
+		expect(LightProfilerColors.Background).not.toBe(ProfilerColors.Background);
+		expect(LightProfilerColors.Low01).toBe(ProfilerColors.Low01);
+	});
+});
 
 describe("FrameTrackController", () => {
 	it("draws a bar a frame while they fit, the worst of each pixel when not", () => {

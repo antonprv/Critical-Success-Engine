@@ -9,7 +9,7 @@ import { defineConfig } from "vite";
 const RootDirectory = fileURLToPath(new URL(".", import.meta.url));
 
 /**
- * The desktop app's main process and preload, for Node (CommonJS): Binaries/Programs/Desktop/main.cjs and preload.cjs,
+ * The desktop app's main process and preload, for Node (CommonJS): Intermediate/Programs/Desktop/main.cjs and preload.cjs,
  * in two passes ("vite build", then "vite build --mode preload"): a sandboxed preload may require nothing but electron,
  * so it must be one file, sharing no chunk with the main process.
  */

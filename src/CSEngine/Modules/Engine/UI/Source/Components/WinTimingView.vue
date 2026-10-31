@@ -2,7 +2,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { ProfilerColors, RowHeight, TimingViewController, TrackHeader } from "../Controls/ProfilerControllers";
+import { ProfilerColors, ProfilerSurfaceOf, RowHeight, TimingViewController, TrackHeader } from "../Controls/ProfilerControllers";
+import { UseKit } from "../Core/KitContext";
 import { UseControl } from "../Core/UseControl";
 import { UseWidth } from "./UseWidth";
 
@@ -17,6 +18,8 @@ const boxes = computed(() => c.Boxes(width.value));
 const ticks = computed(() => c.Ticks(width.value));
 const height = computed(() => Ruler + c.Height);
 const selected = computed(() => c.SelectedSpan);
+const kit = UseKit();
+const surface = computed(() => ProfilerSurfaceOf(kit.Dark));
 
 let dragFrom: number | null = null;
 
@@ -38,17 +41,17 @@ function OnUp(): void { dragFrom = null; }
 <template>
 	<div ref="root" class="timing-view cse-mono" @wheel.prevent="OnWheel" @pointerdown="OnDown" @pointermove="OnMove" @pointerup="OnUp" @pointerleave="OnUp">
 		<svg :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" role="img" aria-label="Timing">
-			<rect x="0" y="0" :width="width" :height="height" :fill="ProfilerColors.Background" />
+			<rect x="0" y="0" :width="width" :height="height" :fill="surface.Background" />
 			<g class="timing-view__ruler">
-				<rect x="0" y="0" :width="width" :height="Ruler" :fill="ProfilerColors.Panel" />
+				<rect x="0" y="0" :width="width" :height="Ruler" :fill="surface.Panel" />
 				<g v-for="tick in ticks" :key="tick.X">
-					<line :x1="tick.X" y1="0" :x2="tick.X" :y2="height" :stroke="ProfilerColors.Grid" />
-					<text :x="tick.X + 3" y="14" :fill="ProfilerColors.Faded" font-size="10">{{ tick.Label }}</text>
+					<line :x1="tick.X" y1="0" :x2="tick.X" :y2="height" :stroke="surface.Grid" />
+					<text :x="tick.X + 3" y="14" :fill="surface.Faded" font-size="10">{{ tick.Label }}</text>
 				</g>
 			</g>
 			<g v-for="(track, t) in c.Tracks" :key="track.Thread" :transform="`translate(0 ${Ruler + c.TrackTop(t)})`">
-				<rect x="0" y="0" :width="width" :height="TrackHeader" :fill="ProfilerColors.Panel" />
-				<text x="4" y="13" :fill="ProfilerColors.Text" font-size="11">{{ track.Thread }}</text>
+				<rect x="0" y="0" :width="width" :height="TrackHeader" :fill="surface.Panel" />
+				<text x="4" y="13" :fill="surface.Text" font-size="11">{{ track.Thread }}</text>
 			</g>
 			<g v-for="box in boxes" :key="`${box.Track}:${box.Span}`" :transform="`translate(${box.X} ${Ruler + c.TrackTop(box.Track) + TrackHeader + box.Row * RowHeight})`">
 				<rect
@@ -82,7 +85,7 @@ function OnUp(): void { dragFrom = null; }
 	width: 100%;
 	height: 100%;
 	overflow: hidden auto;
-	background: rgb(26, 26, 26);
+	background: v-bind("surface.Background");
 	user-select: none;
 	touch-action: none;
 }
@@ -95,8 +98,8 @@ function OnUp(): void { dragFrom = null; }
 	position: sticky;
 	bottom: 0;
 	padding: 2px 6px;
-	background: rgb(36, 36, 36);
-	color: rgb(200, 200, 200);
+	background: v-bind("surface.Panel");
+	color: v-bind("surface.Text");
 	font-size: 11px;
 }
 </style>

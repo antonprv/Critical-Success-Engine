@@ -1,12 +1,12 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { inject, onUnmounted, ref, watch } from "vue";
+import { computed, inject, onUnmounted, ref, watch } from "vue";
 import { ResizeEdge, WindowController, WindowState } from "../Controls/WindowController";
 import type { WindowManager } from "../Controls/WindowManager";
 import type { CancelableEvent } from "../Core/EventHub";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
-import { DesktopAreaKey } from "./Keys";
+import { DesktopAreaKey, WindowManagerKey } from "./Keys";
 
 const props = defineProps<{ controller: WindowController; manager?: WindowManager; }>();
 const emit = defineEmits<{
@@ -17,6 +17,13 @@ const emit = defineEmits<{
 const c = UseControl(props.controller);
 ForwardEvents(c.Events, emit, ["move", "resize", "state-change", "closing", "close", "activate", "deactivate"]);
 defineExpose({ controller: c });
+const injected = inject(WindowManagerKey, undefined);
+const manager = computed(() => props.manager ?? injected);
+watch(manager, (next, previous) => {
+	previous?.Remove(c);
+	next?.Add(c);
+}, { immediate: true });
+onUnmounted(() => manager.value?.Remove(c));
 
 /** Outside a WinDesktop, windows maximize to the browser window. */
 const Area = inject(DesktopAreaKey, () => ({ Width: window.innerWidth, Height: window.innerHeight }));

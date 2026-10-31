@@ -38,6 +38,7 @@ export class WindowManager {
 	}
 
 	public Add(window: WindowController, options: { Cascade?: boolean; } = {}): void {
+		if (this._windows.includes(window)) return;
 		const top = this._windows.at(-1);
 		if (options.Cascade && top) window.MoveTo(top.X + this._cascadeOffset, top.Y + this._cascadeOffset);
 

@@ -104,6 +104,17 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 	await page.screenshot({ path: join(shots, "profiler-timing.png") });
 	// the timers beside it
 	await expect(widget(page, "Timers").locator(".win-datagrid__row").first()).toContainText("render");
+	await widget(page, "Timers").locator(".win-datagrid__row").filter({ hasText: "logic" }).first().dblclick();
+	await expect(widget(page, "Callees")).toContainText("csharp");
+	await widget(page, "Callees").locator(".win-datagrid__row").first().dblclick();
+	await expect(widget(page, "Callers")).toContainText("logic");
+	const timersBar = widget(page, "TimersWindow").locator(".win-window__titlebar");
+	const timersBox = (await timersBar.boundingBox())!;
+	await page.mouse.move(timersBox.x + 40, timersBox.y + 8);
+	await page.mouse.down();
+	await page.mouse.move(timersBox.x + 80, timersBox.y + 48, { steps: 4 });
+	await page.mouse.up();
+	await widget(page, "ResetLayoutButton").click();
 
 	// every panel of the lower part, one at a time
 	const views = widget(page, "ViewBox");
@@ -113,7 +124,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		["Garbage collection", "Gc", "Major"],
 		["Memory and leaks", "Leaks", "Memory.JsHeapUsed"],
 		["Errors", "Errors", "boom"],
-		["CPU call tree", "Cpu", "Draw RenderWorker.js:21:5"],
+		["CPU call tree", "Cpu", "Draw"],
 	];
 	for (const [label, grid, text] of panels) {
 		await views.click();
@@ -125,7 +136,12 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 	await expect(widget(page, "Collected")).toContainText("Tick RenderWorker:120");
 	await widget(page, "CpuAllButton").click();
 	await expect(widget(page, "Status")).toContainText("CPU: sampled over the whole trace");
-	await expect(widget(page, "Cpu")).toContainText("Draw RenderWorker.js:21:5");
+	await expect(widget(page, "Cpu")).toContainText("Draw");
+	await expect(widget(page, "Cpu")).toContainText("RenderWorker.js");
+	await widget(page, "Cpu").locator(".win-datagrid__row").filter({ hasText: "Draw" }).click();
+	await widget(page, "StackButton").click();
+	await expect(widget(page, "Status")).toContainText("Loop");
+	await expect(widget(page, "Status")).toContainText("Draw");
 	await page.screenshot({ path: join(shots, "profiler-cpu-whole-trace.png") });
 	await expect(widget(page, "Memory").locator("polyline")).toHaveCount(1);
 	// a drop's row shows its frame
@@ -136,7 +152,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 
 	// the themes, as the project manager's
 	const themes = widget(page, "ThemeBox");
-	for (const theme of ["Windows XP", "Tailwind", "Quasar (dark)"]) {
+	for (const theme of ["Windows XP (Blue)", "Tailwind (light)", "Quasar (dark)"]) {
 		await themes.click();
 		await page.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: theme }).first().click();
 		await page.screenshot({ path: join(shots, `profiler-theme-${theme.replace(/\W+/gu, "-").toLowerCase()}.png`) });

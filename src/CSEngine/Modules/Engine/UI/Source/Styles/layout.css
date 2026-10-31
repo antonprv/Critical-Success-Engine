@@ -9,7 +9,8 @@
 .win-layout__node > :not(.win-layout__handle, .win-layout__error) { width: 100%; height: 100%; min-width: 0; min-height: 0; }
 .win-layout img { -webkit-user-drag: none; user-select: none; }
 /* A window in a layout is placed and sized by its anchors (its controller's own bounds would pin it). */
-.win-layout__node--window > .win-window { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.win-layout__node--window:not(.win-layout__node--floating) > .win-window { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.win-layout__node--desktop > .win-desktop { width: 100%; height: 100%; }
 /* A frameless window is only a surface: no title bar (the markup leaves it out), border, sprite frame, rounding or shadow in any kit or skin,
    so a page that sits in a window of the operating system (the editor's tools) isn't framed twice. */
 .win-window.win-window--frameless { padding: 0 !important; border: 0 !important; border-image: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }

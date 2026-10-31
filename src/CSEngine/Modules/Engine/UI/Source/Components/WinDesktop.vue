@@ -4,7 +4,7 @@ import { provide, ref } from "vue";
 import type { Area, WindowController } from "../Controls/WindowController";
 import { WindowManager } from "../Controls/WindowManager";
 import { UseControl } from "../Core/UseControl";
-import { DesktopAreaKey } from "./Keys";
+import { DesktopAreaKey, WindowManagerKey } from "./Keys";
 
 const props = defineProps<{ manager?: WindowManager; }>();
 
@@ -16,6 +16,7 @@ function Area(): Area {
 }
 
 provide(DesktopAreaKey, Area);
+provide(WindowManagerKey, m);
 defineExpose({ manager: m, Area });
 
 /** The taskbar's rule: clicking the active window's button minimizes it, any other button brings that window up. */

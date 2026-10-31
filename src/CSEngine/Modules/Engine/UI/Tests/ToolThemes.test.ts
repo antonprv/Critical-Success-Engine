@@ -1,0 +1,29 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { WinKit } from "../Source/Core/Kits";
+import { AllThemes } from "../Source/Core/Themes";
+import { DefaultToolThemeIndex, ToolThemeIndex, ToolThemes } from "../Source/Core/ToolThemes";
+
+describe("ToolThemes", () => {
+	it("lists every classic theme, then Tailwind and Quasar light and dark", () => {
+		expect(ToolThemes.map((theme) => theme.Label)).toEqual([
+			...AllThemes.map((theme) => theme.Name),
+			"Tailwind (light)", "Tailwind (dark)", "Quasar (light)", "Quasar (dark)",
+		]);
+		expect(ToolThemes[DefaultToolThemeIndex]!.Label).toBe("Quasar (dark)");
+		expect(ToolThemes.filter((theme) => theme.Kit === WinKit.Classic)).toHaveLength(AllThemes.length);
+	});
+
+	it("reads a stored label, a leftover five-theme index, or falls back", () => {
+		expect(ToolThemeIndex("Windows XP (Blue)")).toBe(ToolThemes.findIndex((theme) => theme.Label === "Windows XP (Blue)"));
+		expect(ToolThemeIndex("no such theme")).toBe(DefaultToolThemeIndex);
+		expect(ToolThemeIndex(1)).toBe(ToolThemes.findIndex((theme) => theme.Label === "Quasar (dark)"));
+		expect(ToolThemeIndex(4)).toBe(ToolThemes.findIndex((theme) => theme.Label === "Windows 7 (Aero)"));
+		expect(ToolThemeIndex(DefaultToolThemeIndex)).toBe(DefaultToolThemeIndex);
+		expect(ToolThemeIndex(99)).toBe(DefaultToolThemeIndex);
+		expect(ToolThemeIndex(1.5)).toBe(DefaultToolThemeIndex);
+		expect(ToolThemeIndex(null)).toBe(DefaultToolThemeIndex);
+	});
+});

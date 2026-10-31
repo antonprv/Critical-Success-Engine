@@ -6,7 +6,7 @@ import { EncodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { TraceKind } from "@cse/core/Engine/Diagnostics/Trace";
 import { ErrorTrace, TestMap } from "./Fixtures";
 import { CollectedRows, CpuRows, ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
-import { SymbolTable } from "../Source/Symbols";
+import { HumanName, SymbolTable } from "../Source/Symbols";
 
 describe("a build's symbols", () => {
 	it("read an obfuscated stack as the code that was written", () => {
@@ -24,6 +24,13 @@ describe("a build's symbols", () => {
 		expect(symbols.ResolveSite("a 1a2b.js:1:200")).toBe("Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)");
 		expect(symbols.ResolveSite("a other.js:1:200")).toBe("a other.js:1:200");
 		expect(symbols.ResolveSite("Tick RenderWorker:10")).toBe("Tick RenderWorker:10");
+		expect(HumanName("wasm-function[645]")).toBe("WASM #645");
+		expect(HumanName("")).toBe("(anonymous)");
+		expect(symbols.Locate("wasm-function[1]", "", 0, 0)).toEqual({ Name: "WASM #1", File: "", Line: "" });
+		expect(symbols.Locate("a", "http://127.0.0.1/assets/1a2b.js", 1, 200)).toEqual({ Name: "Tick", File: "Source/Modules/CSRender/CsrWorkerScene.ts", Line: "42:5" });
+		expect(symbols.Locate("Draw", "RenderWorker.js", 21, 5)).toEqual({ Name: "Draw", File: "RenderWorker.js", Line: "21:5" });
+		expect(symbols.Locate("", "?", 1, 1)).toEqual({ Name: "(anonymous)", File: "?", Line: "1:1" });
+		expect(symbols.Locate("Tick", "http://", 0, 0)).toEqual({ Name: "Tick", File: "", Line: "" });
 	});
 
 	it("show every error, its stack through them", () => {
@@ -49,6 +56,6 @@ describe("a build's symbols", () => {
 		const trace = { ...ErrorTrace(), Host: { Gc: [], Collected: [], Cpu: [{ Thread: "Render", Profile: { startTime: 0, endTime: 2000, nodes: [{ id: 1, callFrame: { functionName: "", url: "", lineNumber: -1, columnNumber: -1 }, children: [2] }, { id: 2, callFrame: { functionName: "a", url: "https://x/1a2b.js", lineNumber: 0, columnNumber: 199 } }], samples: [2, 2], timeDeltas: [0, 2000] } }] } };
 		const report = OpenTrace(EncodeTrace(trace, false));
 		const symbols = new SymbolTable(new Map([["1a2b.js.map", TestMap()]]));
-		expect(CpuRows(report, symbols)[1]!.Cells).toEqual({ Thread: "Render", Call: "│ Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)", Self: "2.000", Total: "2.000", Samples: "2" });
+		expect(CpuRows(report, symbols)[1]!.Cells).toEqual({ Thread: "Render", Function: "│ Tick", File: "Source/Modules/CSRender/CsrWorkerScene.ts", Line: "42:5", Self: "2.000", Total: "2.000", Samples: "2" });
 	});
 });

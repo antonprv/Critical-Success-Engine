@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import type { CseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
 import {
-	Analyze, Causes, CpuFrame, FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
+	Analyze, Causes, ClipMs, CpuCallees, CpuCallers, CpuFrame, CpuSubtree, FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
+	TimerRelations, TimersInRange,
 	type CounterSeries,
 } from "../Source/Engine/Diagnostics/TraceAnalysis";
 import {
@@ -442,5 +443,49 @@ describe( "TraceAnalysis", () => {
 
 		expect( causes )
 			.toEqual( ["GC Minor 1.00 ms on Main", "Render: b 9.00 ms"] );
+	} );
+
+	it( "filters timers to a window of time and names their callers and callees", () => {
+		const threads = [{
+			Thread: "GameLogic",
+			Rows: 2,
+			Waits: [],
+			Spans: [
+				{ Name: "logic", Start: 0, Ms: 50, Depth: 0 },
+				{ Name: "csharp", Start: 10, Ms: 20, Depth: 1 },
+				{ Name: "logic", Start: 60, Ms: 30, Depth: 0 },
+			],
+		}];
+
+		expect( ClipMs( 0, 50, 40, 70 ) ).toBe( 10 );
+		expect( TimersInRange( threads, 0, 100 ).map( ( row ) => [row.Name, row.Count, row.TotalMs] ) )
+			.toEqual( [["logic", 2, 80], ["csharp", 1, 20]] );
+		expect( TimersInRange( threads, 55, 100 )[0] )
+			.toMatchObject( { Name: "logic", Count: 1, TotalMs: 30 } );
+		expect( TimerRelations( threads, "GameLogic", "csharp", 0, 100 ) )
+			.toEqual( {
+				Callers: [{ Thread: "GameLogic", Name: "logic", Count: 1, TotalMs: 50 }],
+				Callees: [],
+			} );
+		expect( TimerRelations( threads, "GameLogic", "logic", 0, 100 ).Callees )
+			.toEqual( [{ Thread: "GameLogic", Name: "csharp", Count: 1, TotalMs: 20 }] );
+		expect( TimerRelations( threads, "Render", "logic", 0, 100 ) )
+			.toEqual( { Callers: [], Callees: [] } );
+		expect( TimersInRange( threads, 200, 300 ) ).toEqual( [] );
+	} );
+
+	it( "walks a sampled tree: callers, children, and the subtree under a node", () => {
+		const nodes = [
+			{ Thread: "Render", Id: 1, Parent: null, Depth: 0, Name: "Loop", Url: "", Line: 0, Column: 0, SelfMs: 1, TotalMs: 4, Samples: 1 },
+			{ Thread: "Render", Id: 2, Parent: 1, Depth: 1, Name: "Draw", Url: "x.js", Line: 1, Column: 1, SelfMs: 3, TotalMs: 3, Samples: 3 },
+			{ Thread: "Logic", Id: 1, Parent: null, Depth: 0, Name: "Tick", Url: "", Line: 0, Column: 0, SelfMs: 2, TotalMs: 2, Samples: 1 },
+		];
+
+		expect( CpuCallers( nodes, "Render", 2 ).map( ( node ) => node.Name ) ).toEqual( ["Loop"] );
+		expect( CpuCallees( nodes, "Render", 1 ).map( ( node ) => node.Name ) ).toEqual( ["Draw"] );
+		expect( CpuSubtree( nodes, "Render", 2 ).map( ( node ) => [node.Name, node.Depth] ) )
+			.toEqual( [["Draw", 0]] );
+		expect( CpuSubtree( nodes, "Render", 9 ) ).toEqual( [] );
+		expect( CpuCallers( nodes, "Render", 1 ) ).toEqual( [] );
 	} );
 } );

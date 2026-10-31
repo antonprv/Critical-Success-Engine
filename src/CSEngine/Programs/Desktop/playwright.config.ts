@@ -4,7 +4,7 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * The desktop app, run for real: Electron starts Binaries/Programs/Desktop/main.cjs (build it, and the project browser
+ * The desktop app, run for real: Electron starts Intermediate/Programs/Desktop/main.cjs (build it, and the project browser
  * and UI designer pages, first). On Linux without a screen, run under a virtual one (xvfb-run).
  */
 export default defineConfig({

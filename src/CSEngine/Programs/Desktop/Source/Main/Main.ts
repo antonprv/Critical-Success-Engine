@@ -2,11 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { FileLog } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { DesignerService } from "./DesignerService";
+import { CoreDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
 import { RegisterDesignerIpc, RegisterProjectIpc, RegisterSolutionIpc } from "./Ipc";
 import { ProjectRunner } from "./ProjectRunner";
 import { ProjectsService } from "./ProjectsService";
@@ -15,16 +16,19 @@ import { SolutionService } from "./SolutionService";
 /**
  * The desktop app's main process: the editor's programs in windows of the operating system. It starts on the project
  * browser; a project opens in the UI Designer's own window. Where things are is found from this built file
- * (Binaries/Programs/Desktop/main.cjs) and can be overridden for development and tests:
+ * (Intermediate/Programs/Desktop/main.cjs, or the packaged file in Binaries/Programs) and can be overridden for development and tests:
  * CSE_PROJECT_BROWSER_URL, CSE_UI_DESIGNER_URL (dev servers), CSE_TEMPLATES_DIR, CSE_PROJECTS_REGISTRY.
  * Started with --ui-designer, it opens the UI designer on its own (it asks which project the UI is for).
  */
 const Binaries = join(__dirname, "../..");
-// Portable executables unpack Electron to a temporary folder; find the engine
-// beside the original executable, which is in Binaries/Programs.
-const Engine = process.env["CSE_ENGINE_ROOT"] ?? (app.isPackaged
-	? resolve(process.env["PORTABLE_EXECUTABLE_DIR"] ?? dirname(process.env["APPIMAGE"] ?? app.getPath("exe")), "../..")
-	: resolve(Binaries, ".."));
+const Engine = EngineRoot({
+	Packaged: app.isPackaged,
+	Binaries,
+	PortableDirectory: process.env["PORTABLE_EXECUTABLE_DIR"],
+	AppImage: process.env["APPIMAGE"],
+	Executable: app.getPath("exe"),
+	Override: process.env["CSE_ENGINE_ROOT"],
+});
 const option = (name: string): string | undefined => {
 	const at = process.argv.indexOf(name);
 	return at < 0 ? undefined : process.argv[at + 1];
@@ -62,14 +66,14 @@ function OpenDesigner(file: string | null): void {
 export function StartDesktop(): void {
 	const service = new ProjectsService({
 		Registry: RegistryPath(),
-		TemplatesDirectory: process.env["CSE_TEMPLATES_DIR"] ?? join(Engine, "../Templates"),
+		TemplatesDirectory: process.env["CSE_TEMPLATES_DIR"] ?? TemplatesDirectory(Engine),
 		// where "CSE Projects" goes (the user's home; the end-to-end tests give a sandbox: HOME alone isn't Windows' home)
 		...(process.env["CSE_HOME"] ? { Home: process.env["CSE_HOME"] } : {}),
 	});
 	let browser: BrowserWindow | null = null;
 	// Running and building projects: the Core (the engine's Vite project) builds whichever .cseproject it is told to.
 	const runner = new ProjectRunner({
-		CoreDirectory: process.env["CSE_CORE_DIR"] ?? join(Engine, "Core"),
+		CoreDirectory: process.env["CSE_CORE_DIR"] ?? CoreDirectory(Engine),
 		Open: (url) => shell.openExternal(url),
 	});
 	// Solution Explorer's files (S6-20): deletes go to the recycle bin.

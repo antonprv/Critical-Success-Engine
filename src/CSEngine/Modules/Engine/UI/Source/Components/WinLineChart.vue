@@ -2,7 +2,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { LineChartController, ProfilerColors } from "../Controls/ProfilerControllers";
+import { LineChartController, ProfilerSurfaceOf } from "../Controls/ProfilerControllers";
+import { UseKit } from "../Core/KitContext";
 import { UseControl } from "../Core/UseControl";
 import { UseWidth } from "./UseWidth";
 
@@ -15,15 +16,17 @@ const width = UseWidth(root);
 const Height = 160;
 const lines = computed(() => c.Series.map((series) => ({ ...series, points: c.Points(series, width.value, Height) })));
 const x = (time: number) => ((time - c.From) / (c.To - c.From)) * width.value;
+const kit = UseKit();
+const surface = computed(() => ProfilerSurfaceOf(kit.Dark));
 </script>
 
 <template>
 	<div ref="root" class="line-chart cse-mono">
 		<svg :width="width" :height="Height" :viewBox="`0 0 ${width} ${Height}`" role="img" aria-label="Counters">
-			<rect x="0" y="0" :width="width" :height="Height" :fill="ProfilerColors.Background" />
+			<rect x="0" y="0" :width="width" :height="Height" :fill="surface.Background" />
 			<line v-for="(marker, index) in c.Markers" :key="index" :x1="x(marker.At)" :x2="x(marker.At)" y1="0" :y2="Height" :stroke="marker.Color" stroke-dasharray="2 2"><title>{{ marker.Label }}</title></line>
 			<polyline v-for="line in lines" :key="line.Name" :points="line.points" fill="none" :stroke="line.Color" stroke-width="1" />
-			<text x="4" y="12" :fill="ProfilerColors.Text" font-size="11">{{ c.Max.toLocaleString("en-US") }}</text>
+			<text x="4" y="12" :fill="surface.Text" font-size="11">{{ c.Max.toLocaleString("en-US") }}</text>
 		</svg>
 		<div class="line-chart__legend">
 			<span v-for="line in lines" :key="line.Name" class="line-chart__item" :style="{ color: line.Color }">{{ line.Name }}</span>
@@ -36,8 +39,8 @@ const x = (time: number) => ((time - c.From) / (c.To - c.From)) * width.value;
 	width: 100%;
 	height: 100%;
 	overflow: hidden;
-	background: rgb(26, 26, 26);
-	color: rgb(200, 200, 200);
+	background: v-bind("surface.Background");
+	color: v-bind("surface.Text");
 	font-size: 11px;
 }
 

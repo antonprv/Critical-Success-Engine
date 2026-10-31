@@ -12,7 +12,7 @@ describe("@cse/core/ui", () => {
 			"WidgetRegistry", "GraphRunner", "ParseGraph", "Chain", "Actions", "DialogService", "DialogResults", "ValidationContext",
 			"NodeStyle", "Reanchor", "SkinPresets", "GenerateSkinCss", "ParseSkin", "WinLayoutView", "WinDialogHost", "WinThemeProvider",
 			"WinWindow", "WinButton", "WinSplitter", "WinSwitch", "ButtonController", "WindowController", "UseControl", "EventHub",
-			"AllThemes", "TailwindAccents", "UsePointerTracking",
+			"AllThemes", "ToolThemes", "DefaultToolThemeIndex", "TailwindAccents", "UsePointerTracking",
 		]) expect(Ui, name).toHaveProperty(name);
 	});
 });

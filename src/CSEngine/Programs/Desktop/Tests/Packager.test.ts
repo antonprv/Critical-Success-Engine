@@ -4,8 +4,12 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BuilderConfig, ElectronVersion, MimeTypeOf, PackageApp, PackageInWsl, PackagePlatformOf, WslPath, type Builder } from "../Source/Main/Packager";
+import {
+	BuilderConfig, ElectronVersion, ImportElectronBuilder, MimeTypeOf, PackageApp, PackageInWsl, PackagePlatformOf,
+	PackagedModuleRoots, ResolveRuntimePackage, RuntimePackageError, UnpackedAsarPath, WslPath, type Builder,
+} from "../Source/Main/Packager";
 
 let sandbox = "";
 let app = "";
@@ -76,8 +80,10 @@ describe( "PackageApp: a program as a Windows executable", () => {
 			npmRebuild: false, asar: true, electronLanguages: [ "en-US", "ru" ], extraMetadata: { version: "1.0.0" }, portable: { artifactName: "${productName}.exe" },
 		} );
 		expect( plain["fileAssociations"] ).toBeUndefined();
-		// the native physics, loaded and run from files of its own
+		// the native physics, loaded and run from files of its own; tools a packaged program carries stay outside the archive
 		expect( plain["asarUnpack"] ).toEqual( ["physics-native/**", "profiler/**"] );
+		expect( BuilderConfig( { App: app, Output: "/out", Name: "Moon", Id: "x", Unpack: [ "node_modules/**" ] } )["asarUnpack"] )
+			.toEqual( [ "physics-native/**", "profiler/**", "node_modules/**" ] );
 		expect( plain["win"] ).toEqual( { signAndEditExecutable: true } );
 		expect( plain["linux"] ).toEqual( { executableName: "Moon", category: "Game" } );
 		expect( plain["appImage"] ).toEqual( { artifactName: "${productName}.AppImage" } );
@@ -90,6 +96,28 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		expect( BuilderConfig( { App: app, Output: "/out", Name: "Moon", Id: "x", Icon: "/Moon.PNG" } )["linux"] ).toMatchObject( { icon: "/Moon.PNG" } );
 		expect( MimeTypeOf( { Extension: "Map", Name: "", Description: "", MimeType: "text/x-map" } ) ).toBe( "text/x-map" );
 		expect( ElectronVersion() ).toMatch( /^\d+\.\d+\.\d+/ );
+	} );
+
+	it( "uses the running Electron when the electron package is missing, and fails without either", async () => {
+		vi.resetModules();
+		const previous = process.versions.electron;
+		vi.doMock( "node:fs", async () => {
+			const actual = await vi.importActual<typeof import( "node:fs" )>( "node:fs" );
+			return {
+				...actual,
+				readFileSync: ( path: string, encoding?: BufferEncoding ) => {
+					if ( /[/\\]electron[/\\]package\.json$/.test( path ) ) throw new Error( "ENOENT" );
+					return encoding === undefined ? actual.readFileSync( path ) : actual.readFileSync( path, encoding );
+				},
+			};
+		} );
+		Object.defineProperty( process.versions, "electron", { value: "44.4.5", configurable: true } );
+		const { ElectronVersion: Version } = await import( "../Source/Main/Packager" );
+		expect( Version() ).toBe( "44.4.5" );
+		Object.defineProperty( process.versions, "electron", { value: undefined, configurable: true } );
+		expect( () => Version() ).toThrow( "ENOENT" );
+		Object.defineProperty( process.versions, "electron", { value: previous, configurable: true } );
+		vi.doUnmock( "node:fs" );
 	} );
 } );
 
@@ -185,6 +213,42 @@ describe( "WSL", () => {
 } );
 
 describe( "electron-builder", () => {
+	it( "finds a packaged copy beside the archive, and the real file when Electron resolved through app.asar", () => {
+		expect( PackagedModuleRoots() ).toEqual( [] );
+		expect( PackagedModuleRoots( "" ) ).toEqual( [] );
+		expect( PackagedModuleRoots( join( sandbox, "empty" ) ) ).toEqual( [] );
+		const resources = join( sandbox, "resources" );
+		const pkg = join( resources, "app.asar.unpacked", "node_modules", "fake-builder" );
+		mkdirSync( pkg, { recursive: true } );
+		writeFileSync( join( pkg, "package.json" ), JSON.stringify( { name: "fake-builder", main: "index.js" } ) );
+		writeFileSync( join( pkg, "index.js" ), "exports.build = () => [];" );
+		expect( PackagedModuleRoots( resources ) ).toEqual( [ join( resources, "app.asar.unpacked" ) ] );
+		expect( ResolveRuntimePackage( "fake-builder", PackagedModuleRoots( resources ) ) ).toBe( join( pkg, "index.js" ) );
+		expect( ResolveRuntimePackage( "electron-builder" ) ).toContain( `${ join( "electron-builder" ) }` );
+		expect( () => ResolveRuntimePackage( "no-such-cse-package", [] ) ).toThrow( /Cannot find|Cannot resolve/ );
+		expect( RuntimePackageError( "electron-builder", new Error( "no disk" ) ).message ).toBe( "no disk" );
+		expect( RuntimePackageError( "electron-builder", undefined ).message ).toBe( "Cannot find package 'electron-builder'" );
+		const archived = join( sandbox, "app.asar", "node_modules", "p", "index.js" );
+		const unpacked = join( sandbox, "app.asar.unpacked", "node_modules", "p", "index.js" );
+		mkdirSync( join( sandbox, "app.asar.unpacked", "node_modules", "p" ), { recursive: true } );
+		writeFileSync( unpacked, "exports.ok = 1;" );
+		expect( UnpackedAsarPath( archived ) ).toBe( unpacked );
+		expect( UnpackedAsarPath( join( sandbox, "plain.js" ) ) ).toBe( join( sandbox, "plain.js" ) );
+		expect( UnpackedAsarPath( join( sandbox, "app.asar", "missing.js" ) ) ).toBe( join( sandbox, "app.asar", "missing.js" ) );
+	} );
+
+	it( "loads electron-builder from the unpacked copy when Node cannot see the package name from inside the archive", async () => {
+		const build = vi.fn( async () => [] );
+		const load = vi.fn<( specifier: string ) => Promise<{ build: Builder; }>>()
+			.mockRejectedValueOnce( new Error( "Cannot find package 'electron-builder'" ) )
+			.mockResolvedValueOnce( { build } );
+		expect( await ImportElectronBuilder( load, () => join( sandbox, "electron-builder", "index.js" ) ) ).toEqual( { build } );
+		expect( load.mock.calls[1]![0] ).toBe( pathToFileURL( join( sandbox, "electron-builder", "index.js" ) ).href );
+		const missing = vi.fn<( specifier: string ) => Promise<{ build: Builder; }>>()
+			.mockRejectedValue( new Error( "Cannot find package 'electron-builder'" ) );
+		await expect( ImportElectronBuilder( missing, () => { throw new Error( "no copy" ); } ) ).rejects.toThrow( "Cannot find package 'electron-builder'" );
+	} );
+
 	it( "is imported only when packaging, and given the options as they are", async () => {
 		vi.resetModules();
 		const build = vi.fn( async () => [ join( sandbox, "Out", "Moon.exe" ), join( sandbox, "Out", "Moon.AppImage" ) ] );

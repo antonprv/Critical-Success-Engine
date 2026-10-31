@@ -8,6 +8,7 @@ import type {
 	HostTrace,
 } from "./CseTrace";
 import { CpuTree, type CpuTreeNode } from "./CpuSamples";
+export type { CpuTreeNode } from "./CpuSamples";
 import { SummarizeFrames, type FrameSummary } from "./FrameStats";
 import { TraceKind, TraceStride } from "./Trace";
 
@@ -518,4 +519,238 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 	} ) )
 		.sort( ( a, b ) => a.Frame.Index - b.Frame.Index );
 	return report;
+}
+
+/** How much of a span lies inside from..to (ms). */
+export function ClipMs(
+	start: number,
+	ms: number,
+	from: number,
+	to: number,
+): number {
+	return Math.max( 0, Math.min( start + ms, to ) - Math.max( start, from ) );
+}
+
+/**
+ * Timers for the visible window of time, as Unreal Insights' Timing view
+ * filters the Timers panel when you zoom.
+ */
+export function TimersInRange(
+	threads: readonly ThreadTimeline[],
+	from: number,
+	to: number,
+): TimerRow[] {
+	const timers = new Map<string, TimerRow>();
+
+	for ( const thread of threads ) {
+		for ( const span of thread.Spans ) {
+			const ms = ClipMs( span.Start, span.Ms, from, to );
+
+			if ( ms <= 0 ) {
+				continue;
+			}
+			const key = `${ thread.Thread }\u0000${ span.Name }`;
+			const row = timers.get( key )
+				?? {
+					Thread: thread.Thread,
+					Name: span.Name,
+					Count: 0,
+					TotalMs: 0,
+					AverageMs: 0,
+					MinMs: Infinity,
+					MaxMs: 0,
+				};
+
+			row.Count++;
+			row.TotalMs += ms;
+			row.MinMs = Math.min( row.MinMs, ms );
+			row.MaxMs = Math.max( row.MaxMs, ms );
+			timers.set( key, row );
+		}
+	}
+	for ( const row of timers.values() ) {
+		row.AverageMs = row.TotalMs / row.Count;
+	}
+	return [...timers.values()].sort( ( a, b ) => b.TotalMs - a.TotalMs );
+}
+
+/** A caller or callee of a timer, aggregated by name. */
+export interface RelatedTimer {
+	Thread: string;
+	Name: string;
+	Count: number;
+	TotalMs: number;
+}
+
+function ParentSpan(
+	spans: readonly TimelineSpan[],
+	child: TimelineSpan,
+): TimelineSpan | null {
+	for ( let i = spans.length - 1; i >= 0; i-- ) {
+		const span = spans[i]!;
+
+		if (
+			span.Depth === child.Depth - 1
+			&& span.Start <= child.Start
+			&& span.Start + span.Ms >= child.Start + child.Ms
+		) {
+			return span;
+		}
+	}
+	return null;
+}
+
+function AddRelated(
+	map: Map<string, RelatedTimer>,
+	thread: string,
+	name: string,
+	ms: number,
+): void {
+	const key = `${ thread }\u0000${ name }`;
+	const row = map.get( key )
+		?? { Thread: thread, Name: name, Count: 0, TotalMs: 0 };
+
+	row.Count++;
+	row.TotalMs += ms;
+	map.set( key, row );
+}
+
+/**
+ * Who called a timer in the window, and what it called: nested spans on the
+ * same thread, as Insights' Callers / Callees panels.
+ */
+export function TimerRelations(
+	threads: readonly ThreadTimeline[],
+	threadName: string,
+	timerName: string,
+	from: number,
+	to: number,
+): { Callers: RelatedTimer[]; Callees: RelatedTimer[]; } {
+	const callers = new Map<string, RelatedTimer>();
+	const callees = new Map<string, RelatedTimer>();
+
+	for ( const thread of threads ) {
+		if ( thread.Thread !== threadName ) {
+			continue;
+		}
+		for ( const span of thread.Spans ) {
+			if ( span.Name !== timerName ) {
+				continue;
+			}
+			const ms = ClipMs( span.Start, span.Ms, from, to );
+
+			if ( ms <= 0 ) {
+				continue;
+			}
+			const parent = ParentSpan( thread.Spans, span );
+
+			if ( parent ) {
+				AddRelated(
+					callers,
+					thread.Thread,
+					parent.Name,
+					ClipMs( parent.Start, parent.Ms, from, to ) || ms,
+				);
+			}
+			for ( const child of thread.Spans ) {
+				if (
+					child.Depth === span.Depth + 1
+					&& child.Start >= span.Start
+					&& child.Start + child.Ms <= span.Start + span.Ms
+				) {
+					const childMs = ClipMs( child.Start, child.Ms, from, to );
+
+					if ( childMs > 0 ) {
+						AddRelated(
+							callees, thread.Thread, child.Name, childMs,
+						);
+					}
+				}
+			}
+		}
+	}
+	const sort = ( rows: RelatedTimer[] ) => rows.sort(
+		( a, b ) => b.TotalMs - a.TotalMs,
+	);
+
+	return {
+		Callers: sort( [...callers.values()] ),
+		Callees: sort( [...callees.values()] ),
+	};
+}
+
+/** The sampled tree under one node, depths relative to it. */
+export function CpuSubtree(
+	nodes: readonly CpuTreeNode[],
+	thread: string,
+	id: number,
+): CpuTreeNode[] {
+	const selected = nodes.find(
+		( node ) => node.Thread === thread && node.Id === id,
+	);
+
+	if ( !selected ) {
+		return [];
+	}
+	const keep = new Set<number>( [id] );
+	let growing = true;
+
+	while ( growing ) {
+		growing = false;
+		for ( const node of nodes ) {
+			if (
+				node.Thread === thread
+				&& node.Parent !== null
+				&& keep.has( node.Parent )
+				&& !keep.has( node.Id )
+			) {
+				keep.add( node.Id );
+				growing = true;
+			}
+		}
+	}
+	return nodes.filter(
+		( node ) => node.Thread === thread && keep.has( node.Id ),
+	)
+		.map(
+			( node ) => ( {
+				...node, Depth: node.Depth - selected.Depth,
+			} ),
+		);
+}
+
+/** Ancestors of a sampled node, root first. */
+export function CpuCallers(
+	nodes: readonly CpuTreeNode[],
+	thread: string,
+	id: number,
+): CpuTreeNode[] {
+	const byId = new Map(
+		nodes.filter( ( node ) => node.Thread === thread )
+			.map( ( node ) => [node.Id, node] ),
+	);
+	const stack: CpuTreeNode[] = [];
+	let at = byId.get( id )?.Parent ?? null;
+
+	while ( at !== null ) {
+		const node = byId.get( at );
+
+		if ( !node ) {
+			break;
+		}
+		stack.push( node );
+		at = node.Parent;
+	}
+	return stack.reverse();
+}
+
+/** Direct children of a sampled node. */
+export function CpuCallees(
+	nodes: readonly CpuTreeNode[],
+	thread: string,
+	id: number,
+): CpuTreeNode[] {
+	return nodes.filter(
+		( node ) => node.Thread === thread && node.Parent === id,
+	);
 }

@@ -16,6 +16,7 @@ import WinSpinner from "../Components/WinSpinner.vue";
 import WinStatusBar from "../Components/WinStatusBar.vue";
 import WinToast from "../Components/WinToast.vue";
 import WinTextBox from "../Components/WinTextBox.vue";
+import WinDesktop from "../Components/WinDesktop.vue";
 import WinWindow from "../Components/WinWindow.vue";
 import WinSolutionTree from "../Components/WinSolutionTree.vue";
 import WinDataGrid from "../Components/WinDataGrid.vue";
@@ -56,6 +57,8 @@ import type { UiDocument } from "./UiDocument";
 export const enum WidgetType {
 	Canvas = "canvas",
 	Window = "window",
+	/** A desktop that stacks, activates and rearranges its child windows. */
+	Desktop = "desktop",
 	GroupBox = "groupbox",
 	Label = "label",
 	Image = "image",
@@ -340,9 +343,21 @@ export const BuiltInWidgets = new WidgetRegistry()
 		],
 		CreateController: (node) => {
 			const p = P(node);
-			// Placed by its layout wrapper, so at 0, 0 inside it.
-			return UseControl(new WindowController({ Title: p.text("Title"), X: 0, Y: 0, Width: node.Width, Height: node.Height, Closable: p.flag("Closable"), Minimizable: p.flag("Minimizable"), Maximizable: p.flag("Maximizable"), Resizable: p.flag("Resizable"), Frameless: p.flag("Frameless"), Visible: p.flag("Visible") }));
+			return UseControl(new WindowController({ Title: p.text("Title"), X: node.X, Y: node.Y, Width: node.Width, Height: node.Height, Closable: p.flag("Closable"), Minimizable: p.flag("Minimizable"), Maximizable: p.flag("Maximizable"), Resizable: p.flag("Resizable"), Frameless: p.flag("Frameless"), Visible: p.flag("Visible") }));
 		},
+	})
+	.Register({
+		Type: WidgetType.Desktop,
+		Label: "Desktop",
+		Container: true,
+		Size: [800, 500],
+		Events: [],
+		Props: [],
+		Slots: ["default"],
+		Component: defineComponent({
+			props: ViewProps,
+			setup: (_props, { slots }) => () => h(WinDesktop, null, { default: () => slots["default"]?.() }),
+		}),
 	})
 	.Register({ Type: WidgetType.GroupBox, Label: "Group box", Container: true, Size: [200, 120], Events: [], Props: [Prop("Title", "Title", PropKind.Text, "Group")], Component: GroupBoxView })
 	.Register({

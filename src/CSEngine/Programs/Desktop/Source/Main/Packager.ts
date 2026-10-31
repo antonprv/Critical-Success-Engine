@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** A file type the packaged program opens (written into an installer; a portable program registers itself, S6-07). */
@@ -47,6 +47,60 @@ export interface PackageOptions {
 
 /** The part of electron-builder's API used (tests replace it). */
 export type Builder = (options: { projectDir: string; win?: string[]; linux?: string[]; config: Record<string, unknown>; }) => Promise<string[]>;
+
+type BuilderModule = { build: Builder };
+
+/** Folders a packaged program keeps outside the archive, where Node can still resolve tools once asar is off. */
+export function PackagedModuleRoots(resourcesPath = process.resourcesPath): string[] {
+	if (!resourcesPath) return [];
+	const unpacked = join(resourcesPath, "app.asar.unpacked");
+	return existsSync(join(unpacked, "node_modules")) ? [unpacked] : [];
+}
+
+/** The real file for a path Electron resolved through the archive: WSL and noAsar cannot read app.asar as a folder. */
+export function UnpackedAsarPath(file: string): string {
+	const unpacked = file.replace(/[/\\]app\.asar(?=[/\\])/, `${sep}app.asar.unpacked`);
+	return unpacked !== file && existsSync(unpacked) ? unpacked : file;
+}
+
+/**
+ * Resolves a package the packaged project manager carries beside its archive. Node's import from a file inside
+ * app.asar does not see that folder once asar support is off (electron-builder must copy Electron's own archive).
+ */
+export function ResolveRuntimePackage(specifier: string, roots: readonly string[] = PackagedModuleRoots()): string {
+	const require = createRequire(__filename);
+	let last: unknown;
+	for (const root of [undefined, ...roots]) {
+		try {
+			const resolved = root === undefined ? require.resolve(specifier) : require.resolve(specifier, { paths: [root] });
+			return UnpackedAsarPath(resolved);
+		} catch (error) {
+			last = error;
+		}
+	}
+	throw RuntimePackageError(specifier, last);
+}
+
+/** The error from a failed resolve: Node's own, or one that names the package when nothing was thrown. */
+export function RuntimePackageError(specifier: string, last: unknown): Error {
+	return last instanceof Error ? last : new Error(`Cannot find package '${specifier}'`);
+}
+
+/** Loads electron-builder: the package name when Node can see it, otherwise the copy next to the archive. */
+export async function ImportElectronBuilder(
+	load: (specifier: string) => Promise<BuilderModule> = (specifier) => import(specifier) as Promise<BuilderModule>,
+	resolvePackage: (specifier: string) => string = ResolveRuntimePackage,
+): Promise<BuilderModule> {
+	try {
+		return await load("electron-builder");
+	} catch (error) {
+		try {
+			return await load(pathToFileURL(resolvePackage("electron-builder")).href);
+		} catch {
+			throw error;
+		}
+	}
+}
 
 /** The Electron version the program is packaged with: the one the tools run on. */
 export function ElectronVersion(): string {
@@ -105,7 +159,7 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 
 async function DefaultBuilder(options: Parameters<Builder>[0]): Promise<string[]> {
 	// Only when packaging: electron-builder is big, and the app may run where it isn't installed.
-	const { build } = await import("electron-builder");
+	const { build } = await ImportElectronBuilder();
 	return build(options as never);
 }
 
@@ -179,7 +233,7 @@ export async function PackageInWsl(options: PackageOptions, run: WslRunner = Run
 	try {
 		const settings = { ...BuilderConfig({ ...options, Platform: "linux" }), directories: { output: WslPath(options.Output) } };
 		writeFileSync(join(config, "builder.json"), JSON.stringify(settings));
-		const cli = WslPath(createRequire(__filename).resolve("electron-builder/cli.js"));
+		const cli = WslPath(ResolveRuntimePackage("electron-builder/cli.js"));
 		const { Code, Output } = await run([
 			"set -e",
 			// (only Linux's own tools on the PATH: Windows' npm would be found otherwise)
