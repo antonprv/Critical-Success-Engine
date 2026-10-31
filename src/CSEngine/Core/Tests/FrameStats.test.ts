@@ -121,6 +121,51 @@ describe( "the .csetrace file", () => {
 		},
 	);
 
+	it(
+		"keeps sampled CPU stacks and generated coordinates in either format",
+		() => {
+			const cpu = [{
+				Thread: "Render",
+				Profile: {
+					startTime: 10, endTime: 50,
+					nodes: [
+						{
+							id: 1,
+							callFrame: {
+								functionName: "a",
+								url: "https://example.test/assets/x.js",
+								lineNumber: 3,
+								columnNumber: 17,
+							},
+							children: [2],
+						},
+						{
+							id: 2,
+							callFrame: {
+								functionName: "b",
+								url: "",
+								lineNumber: -1,
+								columnNumber: -1,
+							},
+						},
+					],
+					samples: [1, 2], timeDeltas: [10, 20],
+				},
+			}];
+			const file = {
+				...File(),
+				Host: { Gc: [], Collected: [], Cpu: cpu },
+			};
+
+			for ( const binary of [false, true] ) {
+				expect( DecodeTrace( EncodeTrace( file, binary ) ).Host?.Cpu )
+					.toEqual( cpu );
+			}
+			expect( DecodeTrace( EncodeTrace( File(), true ) ).Host?.Cpu )
+				.toBeUndefined();
+		},
+	);
+
 	it( "refuses what is not a trace, or one too new", () => {
 		expect(
 			() => DecodeTrace(

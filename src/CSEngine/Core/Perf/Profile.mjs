@@ -179,7 +179,8 @@ async function Main( args ) {
 		} );
 		await page.exposeFunction( "__cseHostStop", async ( sync ) => {
 			cpuProfiles = await cpu?.Stop() ?? [];
-			return host.Stop( sync.SyncEpoch, sync.Started );
+			const trace = await host.Stop( sync.SyncEpoch, sync.Started );
+			return cpuProfiles.length > 0 ? { ...trace, Cpu: cpuProfiles } : trace;
 		} );
 		await page.exposeFunction( "__cseHostGc", async () => host.CollectGarbage() );
 		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }&uncapped${ params ? `&${ params }` : "" }` );
