@@ -66,6 +66,12 @@ export class ProfilerForm extends Form {
 		this.On("ViewBox", "change", (index) => this.ShowView(index as number));
 		this.On("OpenButton", "click", () => void this.Guard(() => this.Pick()));
 		this.On("SymbolsButton", "click", () => void this.Guard(() => this.PickSymbols()));
+		this.On("CpuAllButton", "click", () => {
+			if (!this.Report) return;
+			this.CpuSelection = null;
+			this.Widget<DataGridController>("Cpu").SetRows(CpuRows(this.Report, this.Symbols));
+			this.Status("CPU: sampled over the whole trace");
+		});
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);

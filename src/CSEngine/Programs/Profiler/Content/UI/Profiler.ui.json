@@ -57,6 +57,17 @@
         "Props": {}
       },
       {
+        "Name": "CpuAllButton",
+        "Type": "button",
+        "X": 530,
+        "Y": 6,
+        "Width": 160,
+        "Height": 28,
+        "Props": {
+          "Text": "CPU: whole trace"
+        }
+      },
+      {
         "Name": "ThemeBox",
         "Type": "combobox",
         "X": 8,

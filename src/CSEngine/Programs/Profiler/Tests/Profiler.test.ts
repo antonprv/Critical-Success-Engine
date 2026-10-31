@@ -177,11 +177,16 @@ describe("the profiler's window", () => {
 		expect(doc.Controller<DataGridController>("Cpu").Rows[0]!.Cells).toMatchObject({ Self: "2.000", Total: "2.000" });
 		Fire(doc, "Frames", "select", 50);
 		expect(Status(doc)).toContain("no CPU samples overlap");
+		doc.Controller<{ PerformClick(): void; }>("CpuAllButton").PerformClick();
+		expect(Status(doc)).toBe("CPU: sampled over the whole trace");
+		expect(doc.Controller<DataGridController>("Cpu").Rows[0]!.Cells).toMatchObject({ Self: "2.000", Total: "2.000" });
 		unmount();
 	});
 
 	it("starts dark with its themes and panels; switching either takes effect", async () => {
 		const { doc, unmount } = await Open();
+		doc.Controller<{ PerformClick(): void; }>("CpuAllButton").PerformClick();
+		expect(Status(doc)).toBe("Ready");
 		expect(doc.Controller<ComboBoxController<number>>("ThemeBox").Options.map((o) => o.Label)).toEqual(Themes.map((t) => t.Label));
 		expect(ProgramLook()).toMatchObject(Themes[DarkTheme]!.Theme);
 		expect(doc.Controller<ComboBoxController<number>>("ViewBox").Options.map((o) => o.Label)).toEqual(Views.map((v) => v.Label));

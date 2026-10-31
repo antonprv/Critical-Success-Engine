@@ -123,6 +123,10 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		await page.screenshot({ path: join(shots, `profiler-${grid.toLowerCase()}.png`) });
 	}
 	await expect(widget(page, "Collected")).toContainText("Tick RenderWorker:120");
+	await widget(page, "CpuAllButton").click();
+	await expect(widget(page, "Status")).toContainText("CPU: sampled over the whole trace");
+	await expect(widget(page, "Cpu")).toContainText("Draw RenderWorker.js:21:5");
+	await page.screenshot({ path: join(shots, "profiler-cpu-whole-trace.png") });
 	await expect(widget(page, "Memory").locator("polyline")).toHaveCount(1);
 	// a drop's row shows its frame
 	await views.click();
