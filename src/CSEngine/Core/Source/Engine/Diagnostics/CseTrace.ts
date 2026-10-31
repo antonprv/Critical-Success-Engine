@@ -39,17 +39,37 @@ export interface CollectedSite {
 export interface HostTrace {
 	Gc: GcEvent[];
 	Collected: CollectedSite[];
-	/** Raw DevTools sampling profiles; optional in recordings made without CPU sampling. */
+	/**
+	 * A confirmed Chromium monotonic timestamp matched to the page's epoch
+	 * clock.
+	 */
+	Clock?: { TraceUs: number; EpochMs: number; };
+	/**
+	 * Raw DevTools sampling profiles; optional in recordings made without CPU
+	 * sampling.
+	 */
 	Cpu?: CpuSampleProfile[];
 }
 
-/** A DevTools CPU profile retains generated URLs and zero-based source coordinates. */
+/**
+ * A DevTools CPU profile retains generated URLs and zero-based source
+ * coordinates.
+ */
 export interface CpuSampleProfile {
 	Thread: string;
 	Profile: {
 		startTime: number;
 		endTime: number;
-		nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number; }; children?: number[]; }[];
+		nodes: {
+			id: number;
+			callFrame: {
+				functionName: string;
+				url: string;
+				lineNumber: number;
+				columnNumber: number;
+			};
+			children?: number[];
+		}[];
 		samples?: number[];
 		timeDeltas?: number[];
 	};

@@ -173,7 +173,11 @@ export class HostProfile {
 		const sync = SyncPoint( events );
 		// no sync call in the trace: its first event is taken for the recording's start
 		const syncTs = sync ?? Math.min( ...events.filter( ( event ) => event.ts > 0 ).map( ( event ) => event.ts ) );
-		return { Gc: GcEvents( events, syncTs, sync === null ? started : syncEpoch ), Collected: collected };
+		return {
+			Gc: GcEvents( events, syncTs, sync === null ? started : syncEpoch ),
+			Collected: collected,
+			...( sync !== null && syncEpoch > 0 ? { Clock: { TraceUs: sync, EpochMs: syncEpoch } } : {} ),
+		};
 	}
 
 	/** obj gc: a full collection in the page and every worker. */

@@ -356,6 +356,8 @@ describe( "the host's profile of a desktop page", () => {
 			] } ) );
 			const result = await host.Stop( 10_000, 9_000 );
 
+			expect( result.Clock ).toEqual( { TraceUs: 500, EpochMs: 10_000 } );
+
 			expect( result.Gc )
 				.toEqual(
 					[
@@ -393,8 +395,14 @@ describe( "the host's profile of a desktop page", () => {
 					},
 				),
 			);
-			expect( ( await host.Stop( 0, 9_000 ) ).Gc[0]!.Start )
-				.toBe( 9_000 );
+			const withoutMarker = await host.Stop( 0, 9_000 );
+			expect( withoutMarker.Gc[0]!.Start ).toBe( 9_000 );
+			expect( withoutMarker.Clock ).toBeUndefined();
+			await writeFile( tracePath, JSON.stringify( { traceEvents: [{
+				ph: "X", pid: 1, tid: 1, name: "FunctionCall", ts: 500,
+				dur: 1, args: { data: { functionName: SyncFunction } },
+			}] } ) );
+			expect( ( await host.Stop( 0, 9_000 ) ).Clock ).toBeUndefined();
 			// without the heap sampler: the collections only
 			const timing = new HostProfile(
 				{ debugger: debuggerStub },

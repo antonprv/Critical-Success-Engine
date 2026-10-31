@@ -154,12 +154,19 @@ describe( "the .csetrace file", () => {
 			}];
 			const file = {
 				...File(),
-				Host: { Gc: [], Collected: [], Cpu: cpu },
+				Host: {
+					Gc: [],
+					Collected: [],
+					Cpu: cpu,
+					Clock: { TraceUs: 123456, EpochMs: 1700000000123.5 },
+				},
 			};
 
 			for ( const binary of [false, true] ) {
 				expect( DecodeTrace( EncodeTrace( file, binary ) ).Host?.Cpu )
 					.toEqual( cpu );
+				expect( DecodeTrace( EncodeTrace( file, binary ) ).Host?.Clock )
+					.toEqual( file.Host.Clock );
 			}
 			expect( DecodeTrace( EncodeTrace( File(), true ) ).Host?.Cpu )
 				.toBeUndefined();
