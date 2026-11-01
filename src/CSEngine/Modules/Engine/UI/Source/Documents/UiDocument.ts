@@ -2,6 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { reactive, watch } from "vue";
+import { PlaceDock, type DockZone } from "./DockTree";
+import { SplitController, SplitWeights } from "../Controls/SplitController";
 import { Logger } from "../../../../../Core/Source/Logging/Logger";
 import type { ButtonController } from "../Controls/ButtonController";
 import type { WindowController } from "../Controls/WindowController";
@@ -112,6 +114,8 @@ export class UiDocument {
 	 * Write them with SetVariable, which reads a value as the variable's kind.
 	 */
 	public readonly Variables: Record<string, GraphValue>;
+	/** Bumped when panels are docked, so the view builds the tree again. */
+	public readonly Structure = reactive({ Revision: 0 });
 
 	private readonly _kinds = new Map<string, GraphVariable["Kind"]>();
 	private readonly _widgets = new Map<string, UiWidget>();
@@ -323,7 +327,48 @@ export class UiDocument {
 		return out;
 	}
 
+	/**
+	 * Drops `source` onto `target` in `zone` and rebuilds parent links. The new split is registered.
+	 * Returns whether the panels moved.
+	 */
+	public MoveDock(source: string, target: string, zone: DockZone): boolean {
+		const names = new Set(this._widgets.keys());
+		let serial = 1;
+		while (names.has(`Dock${serial}`)) serial += 1;
+		const wrap = PlaceDock(this.Layout.Root, source, target, zone, `Dock${serial}`);
+		if (!wrap) return false;
+		this.Reindex();
+		return true;
+	}
+
+	/** Parent links and split weights follow the tree after a preset rearranges it. */
+	public Reindex(): void {
+		this._parents.clear();
+		const walk = (node: LayoutNode, parent: LayoutNode | null): void => {
+			if (!this._widgets.has(node.Name)) this.Build(node, parent);
+			else if (parent) this._parents.set(node.Name, parent.Name);
+			const known = this._widgets.get(node.Name)!;
+			known.Node = node;
+			if (node.Type === "split") {
+				const weights = SplitWeights(node.Props["Weights"], node.Children?.length ?? 0);
+				node.Props["Weights"] = weights;
+				const split = known.Controller as SplitController | null;
+				if (split) {
+					split.Axis = node.Props["Axis"] === "vertical" ? "vertical" : "horizontal";
+					split.SetWeights(weights);
+				}
+			}
+			for (const child of node.Children ?? []) walk(child, node);
+		};
+		walk(this.Layout.Root, null);
+		this.Structure.Revision += 1;
+	}
+
 	private Build(node: LayoutNode, parent: LayoutNode | null): void {
+		if (this._widgets.has(node.Name)) {
+			if (parent) this._parents.set(node.Name, parent.Name);
+			return;
+		}
 		const definition = this.Widgets.Get(node.Type)!;
 		const controller = definition.CreateController?.(node) ?? null;
 		this._widgets.set(node.Name, { Node: node, Controller: controller });

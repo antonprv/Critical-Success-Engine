@@ -263,7 +263,7 @@ const WindowView = defineComponent({
 			if (event.code === "Enter" && (event.target as Element).matches("button, textarea")) return;
 			if (props.document.DialogKey(props.node.Name, event.code)) event.preventDefault();
 		};
-		return () => h(WinWindow, { controller: props.controller as WindowController, onKeydown: OnKeyDown }, { default: () => slots["default"]!() });
+		return () => h(WinWindow, { controller: props.controller as WindowController, document: props.document, dockId: props.node.Name, onKeydown: OnKeyDown }, { default: () => slots["default"]!() });
 	},
 });
 

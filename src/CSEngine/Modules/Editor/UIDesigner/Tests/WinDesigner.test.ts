@@ -11,6 +11,9 @@ import { DesignerMode, type DesignerController } from "../Source/DesignerControl
 import { CreateNode, DefaultTailwindTheme, NewLayout, RememberedTheme, SerializeLayout, WidgetType, WinKit, WinTheme, type ToolTheme } from "@cse/ui";
 import { UiScript, UiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
+import WinDock from "../Source/WinDock.vue";
+import type { DockItem } from "@cse/ui";
+import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
 
 afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
@@ -313,10 +316,10 @@ describe("WinDesigner: live editing", () => {
 		};
 		expect(wrapper.find(".win-designer__activity").exists()).toBe(false);
 		await click("Minimal");
-		expect(wrapper.find('[data-float="palette"]').exists()).toBe(false);
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
 		await click("Wide");
-		expect(wrapper.find('[data-float="palette"]').exists()).toBe(false);
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		expect(wrapper.find(".win-designer__details").exists()).toBe(true);
 		await click("Nodes");
 		expect(wrapper.get('[data-view="nodes"]').classes()).toContain("win-tab--selected");
@@ -324,8 +327,8 @@ describe("WinDesigner: live editing", () => {
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
 		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
 		await click("Design");
-		expect(wrapper.find('[data-float="palette"]').exists()).toBe(true);
-		expect(wrapper.find('[data-float="hierarchy"]').exists()).toBe(true);
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(true);
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
 		expect(localStorage.getItem("cse.designer.shell")).toBe("design");
 
 		designer.Add(WidgetType.Split);
@@ -344,30 +347,26 @@ describe("WinDesigner: live editing", () => {
 		shown.Events.Emit("widget-event", "Split1", "click", []);
 	});
 
-	it("palette and hierarchy float, and a resolution frame scales into the canvas", async () => {
+	it("palette and hierarchy dock, and a resolution frame scales into the canvas", async () => {
 		const { wrapper } = Mount();
-		const body = wrapper.get(".win-designer__body").element as HTMLElement;
-		const panel = wrapper.get('[data-float="palette"]').element as HTMLElement;
-		Object.defineProperty(body, "clientWidth", { configurable: true, value: 800 });
-		Object.defineProperty(body, "clientHeight", { configurable: true, value: 600 });
-		Object.defineProperty(panel, "offsetWidth", { configurable: true, value: 240 });
-		const title = wrapper.get('[data-float="palette"] .win-designer__float-title').element;
+		const hierarchy = wrapper.get('[data-dock="hierarchy"]').element as HTMLElement;
+		Rect(hierarchy, { left: 400, top: 100 });
+		Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => hierarchy });
+		const title = wrapper.get('[data-dock="palette"] .win-dock__title').element;
+		const dockJson = () => JSON.stringify((wrapper.vm as unknown as { $: { setupState: { dockRoot: unknown; }; }; }).$.setupState.dockRoot);
+		const before = dockJson();
 		title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 2, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		expect(dockJson()).toBe(before);
 		title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
-		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 40, clientY: 30 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 450, clientY: 150 }));
 		await nextTick();
-		expect(panel.style.left).toBe("42px");
-		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 5000, clientY: 5000 }));
-		await nextTick();
-		expect(panel.style.left).toBe("560px");
+		expect(document.querySelector(".win-dock-preview")).toBeTruthy();
 		window.dispatchEvent(new PointerEvent("pointerup"));
-		const hierarchy = wrapper.get('[data-float="hierarchy"]').element as HTMLElement;
-		Object.defineProperty(hierarchy, "offsetWidth", { configurable: true, value: 900 });
-		hierarchy.querySelector(".win-designer__float-title")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
-		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
 		await nextTick();
-		expect(hierarchy.style.left).toBe("0px");
-		window.dispatchEvent(new PointerEvent("pointerup"));
+		delete (document as { elementFromPoint?: unknown; }).elementFromPoint;
+		expect(dockJson()).not.toBe(before);
+		expect(dockJson()).toContain('"Type":"split"');
 
 		const canvas = wrapper.get(".win-designer__canvas").element as HTMLElement;
 		Object.defineProperty(canvas, "clientWidth", { configurable: true, value: 400 });
@@ -536,7 +535,7 @@ describe("WinDesigner: menus, files, keys", () => {
 		await nextTick();
 		expect(wrapper.get(".win-root").classes()).toContain("win-kit--tailwind");
 		expect(RememberedTheme("UIDesigner")).toBeNull(); // the project's look isn't the designer's own
-		wrapper.get('[data-float="project"] .win-designer__float-title').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		wrapper.get('[data-dock="project"] .win-dock__title').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
 		window.dispatchEvent(new PointerEvent("pointerup"));
 		await wrapper.get(".win-designer__use-theme").trigger("click");
 		await nextTick();
@@ -569,7 +568,7 @@ describe("WinDesigner: preview", () => {
 		expect(designer.Mode).toBe(DesignerMode.Simulate);
 		expect(status(wrapper)[1]).toBe("Simulate");
 		expect(wrapper.find(".win-layout--design").exists()).toBe(false);
-		expect(wrapper.find('[data-float="palette"]').exists()).toBe(false);
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		designer.KeyDown("Delete");
 		expect(designer.Find("Button1")).toBeDefined();
 
@@ -770,20 +769,329 @@ describe("WinDesigner: anchors and screen sizes", () => {
 	});
 });
 
-describe("WinDesigner: resizable panels", () => {
-	it("the side panels have splitters; dragging or keys resize them, within limits", async () => {
+describe("WinDesigner: dock shell", () => {
+	const layoutMenu = async (wrapper: VueWrapper, label: string): Promise<void> => {
+		await wrapper.findAll(".win-designer .win-menubar__item")[2]!.trigger("click");
+		const items = wrapper.findAll(".win-menu__item").filter((item) => item.text() === label);
+		await items[items.length - 1]!.trigger("click");
+	};
+
+	it("Floating preset uses the tab strip; closing a panel removes it from the tree", async () => {
 		const { wrapper } = Mount();
-		const columns = () => (wrapper.get(".win-designer__main").element as HTMLElement).style.gridTemplateColumns;
-		expect(columns()).toBe("1fr 4px 260px");
-		const right = wrapper.get(".win-designer__main > [role=separator]");
-		right.element.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 400 }));
-		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 340 }));
-		window.dispatchEvent(new MouseEvent("pointerup"));
+		await layoutMenu(wrapper, "Floating");
+		expect(wrapper.find('[data-dock-tab="palette"]').exists()).toBe(true);
+		await wrapper.get('[data-dock="palette"] button[aria-label="Close"]').trigger("click");
 		await nextTick();
-		expect(columns()).toBe("1fr 4px 320px");
-		await right.trigger("keydown", { code: "ArrowLeft" }); // the details panel grows towards the left
-		expect(columns()).toBe("1fr 4px 330px");
-		await right.trigger("keydown", { code: "End" });
-		expect(columns()).toBe("1fr 4px 560px");
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+	});
+
+	it("the dock panel menu changes preview and size", async () => {
+		const { wrapper } = Mount();
+		const panel = wrapper.get('[data-dock="palette"]');
+		await panel.get(".win-window__button--menu").trigger("click");
+		panel.get(".win-window__button--menu").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+		panel.get('button[aria-label="Close"]').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+		panel.get(".win-window__menu").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+		for (const kind of ["small", "medium", "large"] as const) {
+			await panel.get(`.win-window__preview[data-preview="${kind}"]`).trigger("click");
+			expect(panel.attributes("data-preview")).toBe(kind);
+			await panel.get(".win-window__button--menu").trigger("click");
+		}
+		await panel.get('.win-window__size input[type="range"]').setValue("80");
+		expect(Number(panel.attributes("style")?.match(/font-size:\s*([\d.]+)px/)?.[1])).toBeGreaterThan(12);
+	});
+
+	it("Floating preset drags a panel by its title bar and tabs raise it", async () => {
+		const { wrapper } = Mount();
+		await layoutMenu(wrapper, "Floating");
+		const host = wrapper.get(".win-dock--float").element as HTMLElement;
+		Object.defineProperty(host, "clientWidth", { configurable: true, value: 800 });
+		Object.defineProperty(host, "clientHeight", { configurable: true, value: 600 });
+		const panel = wrapper.get('[data-dock="palette"]').element as HTMLElement;
+		Object.defineProperty(panel, "offsetWidth", { configurable: true, value: 260 });
+		wrapper.get('[data-dock="palette"] .win-dock__title').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 40, clientY: 30 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		const root = (wrapper.vm as unknown as { $: { setupState: { dockRoot: { Children: { Name: string; Props: Record<string, unknown>; }[]; }; }; }; }).$.setupState.dockRoot;
+		expect(root.Children!.find((child) => child.Name === "palette")!.Props["X"]).toBe(52);
+		await wrapper.get('[data-dock-tab="hierarchy"]').trigger("click");
+		expect(root.Children!.find((child) => child.Name === "hierarchy")!.Props["Z"]).toBe(3);
+	});
+
+	it("drags a vertical sash in the left stack", async () => {
+		const { wrapper } = Mount();
+		const leftSplit = wrapper.get('[data-dock-split="Dock1"]').element as HTMLElement;
+		for (const pane of [...leftSplit.querySelectorAll(":scope > .win-dock__pane")] as HTMLElement[]) {
+			pane.getBoundingClientRect = () => ({ width: 200, height: 120, x: 0, y: 0, top: 0, left: 0, right: 200, bottom: 120, toJSON: () => ({}) });
+		}
+		const splitNode = (wrapper.vm as unknown as { $: { setupState: { dockRoot: { Children: { Name: string; Props: Record<string, unknown>; }[]; }; }; }; }).$.setupState.dockRoot.Children!.find((child) => child.Name === "Dock1")!;
+		const before = [...(splitNode.Props["Weights"] as number[])];
+		leftSplit.querySelector(":scope > .win-splitter")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 60 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 100 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect(splitNode.Props["Weights"]).not.toEqual(before);
+	});
+
+	it("remembers the Floating shell preset from localStorage", async () => {
+		localStorage.setItem("cse.designer.shell", "float");
+		const { wrapper } = Mount();
+		expect(wrapper.find(".win-dock--float").exists()).toBe(true);
+		wrapper.unmount();
+		localStorage.removeItem("cse.designer.shell");
+	});
+
+	it("preview and the code tab collapse the dock instead of leaving empty panes", async () => {
+		const code = new CodeSession(new MemoryCodeHost({ "Source/Game.ts": "export {};\n" }));
+		await code.Refresh();
+		const { wrapper, designer } = Mount({ code });
+		await layoutMenu(wrapper, "Wide");
+		await wrapper.get('[data-view="code"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-dock="properties"]').exists()).toBe(false);
+		expect(wrapper.find('[data-dock="center"]').exists()).toBe(true);
+		await layoutMenu(wrapper, "Floating");
+		designer.SetMode(DesignerMode.Preview);
+		await nextTick();
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+		const root = (wrapper.vm as unknown as { $: { setupState: { dockRoot: DockItem; }; }; }).$.setupState.dockRoot;
+		root.Type = "split";
+		root.Props = { Axis: "horizontal" };
+		root.Children = [
+			{ Name: "palette", Type: "panel", Props: { Title: "Palette" } },
+			{ Name: "center", Type: "panel", Props: { Title: "Canvas" } },
+			{ Name: "properties", Type: "panel", Props: { Title: "Properties" } },
+		];
+		designer.SetMode(DesignerMode.Design);
+		await nextTick();
+		designer.SetMode(DesignerMode.Preview);
+		await nextTick();
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+		expect(wrapper.find('[data-dock="center"]').exists()).toBe(true);
+		root.Children = [{ Name: "palette", Type: "panel", Props: { Title: "Palette" } }];
+		designer.SetMode(DesignerMode.Design);
+		await nextTick();
+		designer.SetMode(DesignerMode.Preview);
+		await nextTick();
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(true);
+		root.Type = "split";
+		root.Props = { Axis: "horizontal" };
+		delete root.Children;
+		designer.SetMode(DesignerMode.Design);
+		await nextTick();
+		designer.SetMode(DesignerMode.Preview);
+		await nextTick();
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+		root.Name = "properties";
+		root.Type = "panel";
+		root.Props = { Title: "Properties" };
+		(wrapper.vm as unknown as { $: { setupState: { centerView: string; }; }; }).$.setupState.centerView = "code";
+		designer.SetMode(DesignerMode.Design);
+		await nextTick();
+		expect(wrapper.find('[data-dock="properties"]').exists()).toBe(true);
+		wrapper.unmount();
+	});
+
+	it("Floating preset keeps the project panel when a project is open", async () => {
+		const project = reactive({ State: { Name: "Moonrise", File: "/m", Documents: [], Current: null, Theme: null }, SetTheme: async () => "ok" });
+		const { wrapper } = Mount({ project });
+		await layoutMenu(wrapper, "Floating");
+		expect(wrapper.find('[data-dock-tab="project"]').exists()).toBe(true);
+		wrapper.unmount();
+	});
+
+	it("Code shell preset selects the code tab when a code session exists", async () => {
+		const code = new CodeSession(new MemoryCodeHost({ "Source/Game.ts": "export {};\n" }));
+		await code.Refresh();
+		const { wrapper } = Mount({ code });
+		await layoutMenu(wrapper, "Code");
+		expect(wrapper.get('[data-view="code"]').classes()).toContain("win-tab--selected");
+		wrapper.unmount();
+	});
+
+	it("ignores an invalid dock drag target and a non-left title press", async () => {
+		const { wrapper } = Mount();
+		Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => null });
+		const title = wrapper.get('[data-dock="palette"] .win-dock__title').element;
+		const before = JSON.stringify((wrapper.vm as unknown as { $: { setupState: { dockRoot: unknown; }; }; }).$.setupState.dockRoot);
+		title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 40, clientY: 30 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect(JSON.stringify((wrapper.vm as unknown as { $: { setupState: { dockRoot: unknown; }; }; }).$.setupState.dockRoot)).toBe(before);
+		title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 1, clientX: 0, clientY: 0 }));
+		delete (document as { elementFromPoint?: unknown; }).elementFromPoint;
+	});
+});
+
+describe("WinDock", () => {
+	it("re-emits close and move from nested splits and skips a zero-size sash", async () => {
+		const root = reactive<DockItem>({
+			Name: "DockRoot",
+			Type: "split",
+			Props: { Axis: "horizontal", Weights: [1, 1] },
+			Children: [
+				{ Name: "a", Type: "panel", Props: { Title: "A" } },
+				{ Name: "b", Type: "panel", Props: { Title: "B" } },
+			],
+		});
+		const wrapper = mount(WinDock, {
+			props: { node: root },
+			slots: { a: "<span data-slot-a>A</span>", b: "<span data-slot-b>B</span>" },
+			attachTo: document.body,
+		});
+		await wrapper.get('[data-dock="b"] button[aria-label="Close"]').trigger("click");
+		expect(wrapper.emitted("close")).toEqual([["b"]]);
+		const splitEl = wrapper.get('[data-dock-split="DockRoot"]').element as HTMLElement;
+		for (const pane of [...splitEl.querySelectorAll(":scope > .win-dock__pane")] as HTMLElement[]) {
+			pane.getBoundingClientRect = () => ({ width: 0, height: 0, x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, toJSON: () => ({}) });
+		}
+		const weights = [...(root.Props["Weights"] as number[])];
+		splitEl.querySelector(":scope > .win-splitter")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 2, clientX: 0, clientY: 0 }));
+		splitEl.querySelector(":scope > .win-splitter")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		expect(root.Props["Weights"]).toEqual(weights);
+		wrapper.unmount();
+	});
+
+	it("shows dock zones while dragging and drops onto a sibling panel", async () => {
+		const root = reactive<DockItem>({
+			Name: "DockRoot",
+			Type: "split",
+			Props: { Axis: "horizontal", Weights: [1, 1] },
+			Children: [
+				{ Name: "a", Type: "panel", Props: { Title: "A" } },
+				{ Name: "b", Type: "panel", Props: { Title: "B" } },
+			],
+		});
+		const wrapper = mount(WinDock, { props: { node: root }, attachTo: document.body });
+		const target = wrapper.get('[data-dock="b"]').element as HTMLElement;
+		Rect(target, { left: 200, top: 40 });
+		Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => target });
+		wrapper.get('[data-dock="a"] .win-dock__title').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 210, clientY: 50 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		delete (document as { elementFromPoint?: unknown; }).elementFromPoint;
+		expect(wrapper.emitted("move")?.[0]?.slice(0, 2)).toEqual(["a", "b"]);
+		wrapper.unmount();
+	});
+
+	it("float tabs raise panels and float titles move them", async () => {
+		const root = reactive<DockItem>({
+			Name: "FloatRoot",
+			Type: "float",
+			Props: {},
+			Children: [
+				{ Name: "a", Type: "panel", Props: { Title: "A", X: 4, Y: 4, Z: 1 } },
+				{ Name: "b", Type: "panel", Props: { Title: "B", X: 40, Y: 40, Z: 2 } },
+			],
+		});
+		const wrapper = mount(WinDock, { props: { node: root }, attachTo: document.body });
+		await wrapper.get('[data-dock-tab="a"]').trigger("click");
+		expect(root.Children!.find((child) => child.Name === "a")!.Props["Z"]).toBe(3);
+		const host = wrapper.get(".win-dock--float").element as HTMLElement;
+		Object.defineProperty(host, "clientWidth", { configurable: true, value: 400 });
+		Object.defineProperty(host, "clientHeight", { configurable: true, value: 300 });
+		const panel = wrapper.get('[data-dock="b"]').element as HTMLElement;
+		Object.defineProperty(panel, "offsetWidth", { configurable: true, value: 200 });
+		wrapper.get('[data-dock="b"] .win-dock__title').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 40, clientY: 40 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 80, clientY: 70 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect(root.Children!.find((child) => child.Name === "b")!.Props["Y"]).toBe(70);
+		wrapper.unmount();
+	});
+
+	it("skips a dock drag onto the same panel", async () => {
+		const root = reactive<DockItem>({ Name: "solo", Type: "panel", Props: { Title: "Solo" } });
+		const wrapper = mount(WinDock, { props: { node: root }, attachTo: document.body });
+		const panel = wrapper.get('[data-dock="solo"]').element;
+		Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => panel });
+		wrapper.get(".win-dock__title").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 5, clientY: 5 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		delete (document as { elementFromPoint?: unknown; }).elementFromPoint;
+		expect(wrapper.emitted("move")).toBeUndefined();
+		wrapper.unmount();
+	});
+
+	it("pads missing weights, names an untitled panel, and clamps a floating panel to the host", async () => {
+		const root = reactive<DockItem>({
+			Name: "Col",
+			Type: "split",
+			Props: { Axis: "vertical", Weights: [0, "no", 2] },
+			Children: [
+				{ Name: "a", Type: "panel", Props: {} },
+				{ Name: "b", Type: "panel", Props: { Title: "B" } },
+			],
+		});
+		const split = mount(WinDock, { props: { node: root }, attachTo: document.body });
+		expect(split.get('[data-dock="a"] .win-dock__title').text()).toContain("a");
+		const column = split.get('[data-dock-split="Col"]').element as HTMLElement;
+		for (const pane of [...column.querySelectorAll(":scope > .win-dock__pane")] as HTMLElement[]) {
+			pane.getBoundingClientRect = () => ({ width: 80, height: 100, x: 0, y: 0, top: 0, left: 0, right: 80, bottom: 100, toJSON: () => ({}) });
+		}
+		column.querySelector(":scope > .win-splitter")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 40 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 10 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		expect(root.Props["Weights"]).not.toEqual([0, "no", 2]);
+		split.unmount();
+
+		const floating = reactive<DockItem>({
+			Name: "Loose", Type: "float", Props: {},
+			Children: [{ Name: "a", Type: "panel", Props: { Title: "A" } }],
+		});
+		const hostWrap = mount(WinDock, { props: { node: floating }, attachTo: document.body });
+		const host = hostWrap.get(".win-dock--float").element as HTMLElement;
+		Object.defineProperty(host, "clientWidth", { configurable: true, value: 100 });
+		Object.defineProperty(host, "clientHeight", { configurable: true, value: 80 });
+		const panel = hostWrap.get('[data-dock="a"]').element as HTMLElement;
+		Object.defineProperty(panel, "offsetWidth", { configurable: true, value: 200 });
+		hostWrap.get(".win-dock__title").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: -40, clientY: -40 }));
+		await nextTick();
+		expect(floating.Children![0]!.Props["X"]).toBe(0);
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 500, clientY: 500 }));
+		await nextTick();
+		expect(floating.Children![0]!.Props["X"]).toBe(0);
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		const blank = document.createElement("div");
+		blank.dataset["dock"] = "";
+		Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => blank });
+		hostWrap.unmount();
+
+		const one = reactive<DockItem>({ Name: "one", Type: "panel", Props: { Title: "One" } });
+		const lone = mount(WinDock, { props: { node: one }, attachTo: document.body });
+		lone.get(".win-dock__title").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 8, clientY: 8 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		delete (document as { elementFromPoint?: unknown; }).elementFromPoint;
+		expect(lone.emitted("move")).toBeUndefined();
+		lone.unmount();
+
+		const empty = reactive<DockItem>({ Name: "Empty", Type: "split", Props: { Axis: "horizontal" } });
+		const bare = mount(WinDock, { props: { node: empty }, attachTo: document.body });
+		expect(bare.find(".win-dock__pane").exists()).toBe(false);
+		bare.unmount();
+	});
+});
+
+describe("WinDesigner: resizable panels", () => {
+	it("the side panels have splitters; dragging a sash changes its split weights", async () => {
+		const { wrapper } = Mount();
+		const root = (wrapper.vm as unknown as { $: { setupState: { dockRoot: { Name: string; Props: Record<string, unknown>; }; }; }; }).$.setupState.dockRoot;
+		const weightsBefore = [...(root.Props["Weights"] as number[])];
+		const splitEl = wrapper.get(`[data-dock-split="${root.Name}"]`).element as HTMLElement;
+		for (const pane of [...splitEl.querySelectorAll(":scope > .win-dock__pane")] as HTMLElement[]) {
+			pane.getBoundingClientRect = () => ({ width: 400, height: 300, x: 0, y: 0, top: 0, left: 0, right: 400, bottom: 300, toJSON: () => ({}) });
+		}
+		const separators = splitEl.querySelectorAll(":scope > .win-splitter");
+		separators[separators.length - 1]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 400, clientY: 150 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 340, clientY: 150 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect(root.Props["Weights"]).not.toEqual(weightsBefore);
 	});
 });

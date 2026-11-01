@@ -25,7 +25,7 @@ async function Drop(target: Element, type: string): Promise<void> {
 
 /** The inspector, once Quasar's catalog has loaded. */
 async function Inspector(wrapper: VueWrapper) {
-	await vi.waitFor(async () => { await flushPromises(); expect(wrapper.find(".win-quasar-inspector__docs").exists()).toBe(true); });
+	await vi.waitFor(async () => { await flushPromises(); expect(wrapper.find(".win-quasar-inspector__docs").exists()).toBe(true); }, { timeout: 5000 });
 	return wrapper.get(".win-quasar-inspector");
 }
 

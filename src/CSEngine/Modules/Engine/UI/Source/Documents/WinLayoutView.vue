@@ -32,6 +32,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", OnKeyDown));
 		:class="[{ 'win-layout--design': design, 'win-layout--click-through': IsClickThrough(document.Layout) }, document.Layout.Skin ? ['win-skin', SkinClass(document.Layout.Skin)] : []]"
 		:style="{ width: width === null ? '100%' : `${width}px`, height: height === null ? '100%' : `${height}px` }"
 	>
-		<WinLayoutNode :key="document.Id" :document="document" :node="document.Layout.Root" :design="design" :selected="selected" />
+		<WinLayoutNode :key="`${document.Id}-${document.Structure.Revision}`" :document="document" :node="document.Layout.Root" :design="design" :selected="selected" />
 	</div>
 </template>

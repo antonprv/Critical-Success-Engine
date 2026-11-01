@@ -7,6 +7,10 @@
 .win-datagrid__rows { position: absolute; top: 0; left: 0; right: 0; }
 .win-datagrid__row { display: grid; box-sizing: border-box; min-height: 0; }
 .win-datagrid__cell { position: relative; display: flex; align-items: center; min-width: 0; overflow: hidden; box-sizing: border-box; border-right: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.win-listview.win-datagrid .win-listview__cell { min-height: 0; height: 100%; padding: 0 4px; font-size: inherit; }
+.win-listview.win-datagrid .win-listview__row--selected,
+.win-listview.win-datagrid .win-listview__row--selected:hover { background: var(--kit-primary, #378ef0); color: var(--cf-on-primary, #fff); }
+.win-listview.win-datagrid .win-listview__row--selected > .win-datagrid__cell:first-child { background: var(--kit-primary, #378ef0); color: inherit; }
 /* The first column (the key's name) stays when the grid scrolls sideways, as Visual Studio's Name column. */
 .win-datagrid__header > :first-child, .win-datagrid__cell:first-child { position: sticky; left: 0; z-index: 1; background: inherit; }
 .win-datagrid__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }

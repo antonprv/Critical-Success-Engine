@@ -121,7 +121,7 @@ test("the UI designer on a project: its documents, Ctrl+S saves into the project
 		.toEqual([...template.Documents.map((d: { Id: string; }) => d.Id), "PauseMenu"]);
 	await designer.screenshot({ path: "/tmp/shots/desktop-designer-project.png" });
 	// The left column fits its width: nothing in it (the project panel, the palette) pushes it sideways.
-	expect(await designer.evaluate(() => { const side = document.querySelector('[data-float="palette"]')!; return side.scrollWidth - side.clientWidth; })).toBeLessThanOrEqual(0);
+	expect(await designer.evaluate(() => { const side = document.querySelector('[data-dock="palette"]')!; return side.scrollWidth - side.clientWidth; })).toBeLessThanOrEqual(0);
 
 	// The Code tab: the project's own code (its Source folder), edited in Monaco and saved to disk with Ctrl+S.
 	await designer.locator('[data-view="code"]').click();

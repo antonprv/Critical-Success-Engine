@@ -4,7 +4,8 @@
 
 import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import WinWindow from "../Source/Components/WinWindow.vue";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
 import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
 import { UiDocument } from "../Source/Documents/UiDocument";
@@ -124,5 +125,152 @@ describe("a split in a document", () => {
 		await nextTick();
 		expect(document.Controller<SplitController>("Stack").Weights[0]).toBeGreaterThan(1);
 		view.unmount();
+	});
+
+	it("hides a child split that has no Children array", async () => {
+		const layout = NewLayout("EmptyInner");
+		const outer = CreateNode(WidgetType.Split, "Outer", 0, 0);
+		outer.Props["Axis"] = "horizontal";
+		outer.Props["Weights"] = [1, 1];
+		const inner = CreateNode(WidgetType.Split, "Inner", 0, 0);
+		delete inner.Children;
+		const keep = CreateNode(WidgetType.Label, "Keep", 0, 0);
+		outer.Children = [inner, keep];
+		layout.Root.Children = [outer];
+		const document = new UiDocument(layout);
+		const view = mount(WinLayoutView, { props: { document, width: 300, height: 120 } });
+		await nextTick();
+		expect(view.findAll(".win-split__pane")).toHaveLength(1);
+		view.unmount();
+	});
+
+	it("drops a nested split when every panel inside it is hidden", async () => {
+		const layout = NewLayout("Nested");
+		const outer = CreateNode(WidgetType.Split, "Outer", 0, 0);
+		outer.Props["Axis"] = "horizontal";
+		outer.Props["Weights"] = [1, 1];
+		const inner = CreateNode(WidgetType.Split, "Inner", 0, 0);
+		inner.Props["Axis"] = "vertical";
+		inner.Props["Weights"] = [1, 1];
+		const winA = CreateNode(WidgetType.Window, "WinA", 0, 0);
+		const winB = CreateNode(WidgetType.Window, "WinB", 0, 0);
+		const keep = CreateNode(WidgetType.Label, "Keep", 0, 0);
+		delete inner.Children;
+		inner.Children = [winA, winB];
+		outer.Children = [inner, keep];
+		layout.Root.Children = [outer];
+		const document = new UiDocument(layout);
+		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 }, attachTo: document.body });
+		await nextTick();
+		expect(view.findAll(".win-split__pane")).toHaveLength(4);
+		document.Controller<WindowController>("WinA").SetVisible(false);
+		await nextTick();
+		expect(view.findAll(".win-split__pane")).toHaveLength(3);
+		document.Controller<WindowController>("WinB").SetVisible(false);
+		await nextTick();
+		expect(view.findAll(".win-split__pane")).toHaveLength(1);
+		view.unmount();
+	});
+
+	it("MoveDock rearranges the tree and bumps Structure.Revision", () => {
+		const layout = NewLayout("Dock");
+		const row = CreateNode(WidgetType.Split, "Row", 0, 0);
+		row.Props["Axis"] = "horizontal";
+		row.Props["Weights"] = [1, 1];
+		const a = CreateNode(WidgetType.Window, "DockA", 0, 0);
+		const b = CreateNode(WidgetType.Window, "DockB", 0, 0);
+		row.Children = [a, b];
+		layout.Root.Children = [row];
+		const document = new UiDocument(layout);
+		const revision = document.Structure.Revision;
+		expect(document.MoveDock("DockA", "DockB", "right")).toBe(true);
+		expect(document.Structure.Revision).toBe(revision + 1);
+		expect(document.MoveDock("DockA", "DockA", "center")).toBe(false);
+		const vertLayout = NewLayout("Vert");
+		const vert = CreateNode(WidgetType.Split, "Vert", 0, 0);
+		vert.Props["Axis"] = "vertical";
+		delete vert.Children;
+		vertLayout.Root.Children = [vert];
+		const vertical = new UiDocument(vertLayout);
+		(vertical as unknown as { _widgets: Map<string, { Controller: unknown; }>; })._widgets.get("Vert")!.Controller = null;
+		expect(vertical.Structure.Revision).toBe(0);
+		vertical.Reindex();
+		expect(vertical.Structure.Revision).toBe(1);
+		const again = document as unknown as { Build(node: typeof layout.Root, parent: null): void; };
+		again.Build(layout.Root, null);
+	});
+
+	it("reindexes split axes", () => {
+		const layout = NewLayout("Axes");
+		const horiz = CreateNode(WidgetType.Split, "Horiz", 0, 0);
+		horiz.Props["Axis"] = "horizontal";
+		horiz.Children = [CreateNode(WidgetType.Label, "Label", 0, 0)];
+		const vert = CreateNode(WidgetType.Split, "Vert", 0, 0);
+		vert.Props["Axis"] = "vertical";
+		vert.Children = [CreateNode(WidgetType.Label, "Top", 0, 0)];
+		layout.Root.Children = [horiz, vert];
+		const document = new UiDocument(layout);
+		document.Reindex();
+		expect(document.Controller<SplitController>("Horiz").Axis).toBe("horizontal");
+		expect(document.Controller<SplitController>("Vert").Axis).toBe("vertical");
+	});
+
+	it("docks a panel through the title bar and panel menu", async () => {
+		const layout = NewLayout("Drag");
+		const row = CreateNode(WidgetType.Split, "Row", 0, 0);
+		row.Props["Axis"] = "horizontal";
+		row.Props["Weights"] = [1, 1];
+		const a = CreateNode(WidgetType.Window, "DockA", 0, 0);
+		const b = CreateNode(WidgetType.Window, "DockB", 0, 0);
+		row.Children = [a, b];
+		layout.Root.Children = [row];
+		const ui = new UiDocument(layout);
+		const paneA = globalThis.document.createElement("div");
+		paneA.className = "win-split__pane";
+		const paneB = globalThis.document.createElement("div");
+		paneB.className = "win-split__pane";
+		const target = globalThis.document.createElement("div");
+		target.setAttribute("data-name", "DockB");
+		paneB.append(target);
+		globalThis.document.body.append(paneA, paneB);
+		Box(paneA, 240, 240);
+		Box(paneB, 260, 240);
+		const wrapper = mount(WinWindow, {
+			props: {
+				controller: ui.Controller<WindowController>("DockA"),
+				document: ui,
+				dockId: "DockA",
+			},
+			attachTo: paneA,
+		});
+		await nextTick();
+		await wrapper.get('[aria-label="Panel menu"]').trigger("pointerdown");
+		await wrapper.get('[aria-label="Panel menu"]').trigger("click");
+		await wrapper.get(".win-window__menu").trigger("pointerdown");
+		await wrapper.get(".win-window__size input").setValue("72");
+		await wrapper.get("[data-preview=large]").trigger("click");
+		expect(ui.Controller<WindowController>("DockA").Preview).toBe("large");
+		expect(ui.Controller<WindowController>("DockA").Size).toBe(72);
+		const revision = ui.Structure.Revision;
+		const fromPoint = vi.fn(() => target);
+		Object.defineProperty(globalThis.document, "elementFromPoint", { configurable: true, value: fromPoint });
+		wrapper.get(".win-window__titlebar").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 120 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect(ui.Structure.Revision).toBeGreaterThan(revision);
+
+		const idle = ui.Structure.Revision;
+		wrapper.get(".win-window__titlebar").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
+		fromPoint.mockReturnValue(null);
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect(ui.Structure.Revision).toBe(idle);
+
+		wrapper.get(".win-window__titlebar").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 }));
+		expect(ui.Controller<WindowController>("DockA").Dragging).toBe(false);
+		wrapper.unmount();
+		globalThis.document.body.replaceChildren();
 	});
 });

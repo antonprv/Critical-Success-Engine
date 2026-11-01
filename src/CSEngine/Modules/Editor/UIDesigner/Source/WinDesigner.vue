@@ -40,6 +40,8 @@ import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { WinLayoutView } from "@cse/ui";
 import WinNodeEditor from "./WinNodeEditor.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
+import WinDock from "./WinDock.vue";
+import { PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; }>();
@@ -51,9 +53,6 @@ const designer = UseControl(props.controller ?? new DesignerController(props.lay
 defineExpose({ designer });
 
 const message = ref("Ready");
-
-// Details stay docked. Palette and hierarchy float over the canvas, like Photoshop palettes.
-const rightPanel = UseControl(new SplitterController({ Size: 260, Min: 200, Max: 560, Reverse: true }));
 
 /** Where the code editor sits: a tab of its own, or beside the design (any side), with a splitter between. Kept between runs. */
 type CodePlace = "tab" | "right" | "left" | "bottom" | "top";
@@ -75,10 +74,10 @@ const codePlace = ref<CodePlace>(KeptCodePlace());
 const codeNear = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400 }));
 const codeFar = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
 /** Saved arrangements of the side panels. Chosen from the View menu. */
-type ShellPreset = "design" | "code" | "nodes" | "minimal" | "wide";
+type ShellPreset = "design" | "code" | "nodes" | "minimal" | "wide" | "float";
 const ShellPresets: { Id: ShellPreset; Label: string; }[] = [
 	{ Id: "design", Label: "Design" }, { Id: "code", Label: "Code" }, { Id: "nodes", Label: "Nodes" },
-	{ Id: "minimal", Label: "Minimal" }, { Id: "wide", Label: "Wide" },
+	{ Id: "minimal", Label: "Minimal" }, { Id: "wide", Label: "Wide" }, { Id: "float", Label: "Floating" },
 ];
 const ShellKey = "cse.designer.shell";
 function KeptShell(): ShellPreset {
@@ -90,47 +89,74 @@ function KeptShell(): ShellPreset {
 	}
 }
 const shell = ref<ShellPreset>(KeptShell());
-const showLeft = computed(() => shell.value === "design" || shell.value === "code" || shell.value === "nodes");
-const showRight = computed(() => (shell.value === "design" || shell.value === "nodes" || shell.value === "wide") && centerView.value !== "code");
-/** Palette and hierarchy float over the canvas, and only while designing. */
-const showFloats = computed(() => showLeft.value && centerView.value === "canvas" && designer.Mode === DesignerMode.Design);
-const shellColumns = computed(() => {
-	const columns = ["1fr"];
-	if (showRight.value) columns.push("4px", `${rightPanel.Size}px`);
-	return columns.join(" ");
-});
-type FloatId = "palette" | "hierarchy" | "project";
-const floats = reactive({
-	palette: { x: 12, y: 12, z: 3 },
-	hierarchy: { x: 260, y: 12, z: 2 },
-	project: { x: 248, y: 12, z: 1 },
-});
-let floatZ = 4;
-function FloatStyle(id: FloatId): { left: string; top: string; zIndex: string; } {
-	return { left: `${floats[id].x}px`, top: `${floats[id].y}px`, zIndex: String(floats[id].z) };
+
+let buildSerial = 0;
+function DockPanel(name: string, title: string, extra: Record<string, unknown> = {}): DockItem {
+	return { Name: name, Type: "panel", Props: { Title: title, ...extra } };
+}
+function DockSplit(axis: "horizontal" | "vertical", children: DockItem[], weights: number[]): DockItem {
+	buildSerial += 1;
+	return { Name: `Dock${buildSerial}`, Type: "split", Props: { Axis: axis, Weights: weights }, Children: children };
+}
+function BuildShellTree(preset: ShellPreset, hasProject: boolean): DockItem {
+	buildSerial = 0;
+	const palette = DockPanel("palette", "Palette");
+	const hierarchy = DockPanel("hierarchy", "Hierarchy");
+	const project = DockPanel("project", "Project");
+	const center = DockPanel("center", "Canvas");
+	const properties = DockPanel("properties", "Properties");
+	const leftStack = hasProject
+		? DockSplit("vertical", [palette, hierarchy, project], [1, 1, 1])
+		: DockSplit("vertical", [palette, hierarchy], [1, 1]);
+	if (preset === "design") return DockSplit("horizontal", [leftStack, center, properties], [1, 4, 1.2]);
+	if (preset === "wide" || preset === "nodes") return DockSplit("horizontal", [center, properties], [4, 1.2]);
+	if (preset === "code" || preset === "minimal") return center;
+	const floatPanels: DockItem[] = [
+		{ ...palette, Props: { ...palette.Props, X: 12, Y: 12, Z: 3 } },
+		{ ...hierarchy, Props: { ...hierarchy.Props, X: 260, Y: 12, Z: 2 } },
+		...(hasProject ? [{ ...project, Props: { ...project.Props, X: 248, Y: 12, Z: 1 } }] : []),
+		{ ...center, Props: { ...center.Props, X: 12, Y: 200, Z: 1 } },
+		{ ...properties, Props: { ...properties.Props, X: 520, Y: 12, Z: 2 } },
+	];
+	return { Name: "DockFloat", Type: "float", Props: {}, Children: floatPanels };
+}
+function CloneDock(node: DockItem): DockItem {
+	const props = { ...node.Props };
+	if (Array.isArray(node.Props["Weights"])) props["Weights"] = [...(node.Props["Weights"] as number[])];
+	const clone: DockItem = { Name: node.Name, Type: node.Type, Props: props };
+	if (node.Children) clone.Children = node.Children.map(CloneDock);
+	return clone;
+}
+function PrunePanels(node: DockItem, remove: Set<string>): DockItem | null {
+	if (node.Type === "panel") return remove.has(node.Name) ? null : node;
+	const children = (node.Children ?? []).map((child) => PrunePanels(child, remove)).filter((child): child is DockItem => child !== null);
+	if (children.length === 0) return null;
+	if (node.Type === "float") return { ...node, Children: children };
+	if (children.length === 1) return children[0]!;
+	const weights = Array.isArray(node.Props["Weights"]) ? (node.Props["Weights"] as number[]).slice(0, children.length) : [];
+	while (weights.length < children.length) weights.push(1);
+	return { ...node, Props: { ...node.Props, Weights: weights }, Children: children };
+}
+function ReplaceDock(next: DockItem): void {
+	dockRoot.Name = next.Name;
+	dockRoot.Type = next.Type;
+	dockRoot.Props = next.Props;
+	if (next.Children) dockRoot.Children = next.Children;
+	else delete dockRoot.Children;
+}
+const dockRoot = reactive<DockItem>(BuildShellTree(KeptShell(), props.project !== undefined));
+let dockMoveSerial = 100;
+function OnDockMove(source: string, target: string, zone: DockZone): void {
+	PlaceDock(dockRoot, source, target, zone, `Dock${++dockMoveSerial}`);
+}
+function OnDockClose(name: string): void {
+	RemoveDock(dockRoot, name);
 }
 
 const codeBeside = computed(() => props.code !== undefined && codePlace.value !== "tab");
 const codeAcross = computed(() => codePlace.value === "top" || codePlace.value === "bottom");
 const codeSplitter = computed(() => (codePlace.value === "right" || codePlace.value === "bottom" ? codeFar : codeNear));
 const track = UsePointerTracking();
-
-/** Drags a floating panel by its title and keeps it inside the designer body. */
-function DragFloat(id: FloatId, event: PointerEvent): void {
-	if (event.button !== 0) return;
-	event.preventDefault();
-	event.stopPropagation();
-	floats[id].z = ++floatZ;
-	const start = { x: floats[id].x, y: floats[id].y, px: event.clientX, py: event.clientY };
-	const body = (event.currentTarget as HTMLElement).closest(".win-designer__body") as HTMLElement;
-	const panel = (event.currentTarget as HTMLElement).closest(".win-designer__float") as HTMLElement;
-	track((move) => {
-		const maxX = Math.max(0, body.clientWidth - panel.offsetWidth);
-		const maxY = Math.max(0, body.clientHeight - 28);
-		floats[id].x = Math.min(maxX, Math.max(0, start.x + move.clientX - start.px));
-		floats[id].y = Math.min(maxY, Math.max(0, start.y + move.clientY - start.py));
-	}, () => undefined);
-}
 const openInput = ref<HTMLInputElement>();
 
 //#region commands, menu, toolbar, status bar
@@ -157,6 +183,15 @@ function Save(): void {
 
 /** The centre shows the canvas or the node graph (with its generated code). */
 const centerView = ref<"canvas" | "nodes" | "code">("canvas");
+const displayRoot = computed(() => {
+	const sideHidden = designer.Mode !== DesignerMode.Design || centerView.value !== "canvas";
+	const detailsHidden = centerView.value === "code";
+	if (!sideHidden && !detailsHidden) return dockRoot;
+	let tree = CloneDock(dockRoot);
+	tree = PrunePanels(tree, new Set(["palette", "hierarchy", "project"])) ?? tree;
+	if (detailsHidden) tree = PrunePanels(tree, new Set(["properties"])) ?? tree;
+	return tree;
+});
 const generatedCode = computed(() => GenerateGraphScript(designer.Layout));
 
 const Commands: Record<string, () => void> = {
@@ -205,6 +240,12 @@ function PlaceCode(place: CodePlace): void {
 	for (const item of menu.Items.find((top) => top.Id === "view")!.Items!) if (item.Id.startsWith("code-")) item.Checked = item.Id === `code-${place}`;
 }
 
+function ApplyCenterView(preset: ShellPreset): void {
+	if (preset === "code") centerView.value = props.code ? "code" : "canvas";
+	else if (preset === "nodes") centerView.value = "nodes";
+	else centerView.value = "canvas";
+}
+
 /** Switches the side panels and which view fills the centre, and remembers the choice. */
 function SetShell(preset: ShellPreset): void {
 	shell.value = preset;
@@ -213,11 +254,11 @@ function SetShell(preset: ShellPreset): void {
 	} catch {
 		// a browser that keeps nothing: it holds for this run
 	}
-	if (preset === "code") centerView.value = props.code ? "code" : "canvas";
-	else if (preset === "nodes") centerView.value = "nodes";
-	else centerView.value = "canvas";
+	ReplaceDock(BuildShellTree(preset, props.project !== undefined));
+	ApplyCenterView(preset);
 	for (const item of menu.Items.find((top) => top.Id === "view")!.Items!) if (item.Id.startsWith("layout-")) item.Checked = item.Id === `layout-${preset}`;
 }
+ApplyCenterView(shell.value);
 
 const toolbar = UseControl(new ToolbarController({ Buttons: [
 	{ Id: "design", Label: "Design", Toggle: true, Group: "mode", Pressed: true },
@@ -716,9 +757,54 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<input ref="openInput" class="win-designer__open" type="file" accept=".json,application/json" hidden @change="OnOpen">
 			</div>
 
-			<!-- On the Code tab the layout's details step aside: the code gets the room. -->
 			<div class="win-designer__body">
-			<div class="win-designer__main" :style="{ gridTemplateColumns: shellColumns }">
+				<WinDock class="win-designer__dock" :node="displayRoot" @move="OnDockMove" @close="OnDockClose">
+				<template v-if="project" #project>
+					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
+				</template>
+				<template #palette>
+					<fieldset class="win-groupbox win-designer__palette">
+						<input v-model="paletteFilter" class="win-textbox win-designer__palette-filter" data-field="PaletteFilter" placeholder="Find a widget…">
+						<div class="win-designer__palette-groups">
+						<details v-for="group in paletteGroups" :key="group.Name" class="win-designer__palette-group" :open="group.Open" :data-group="group.Name">
+						<summary>{{ group.Name }}</summary>
+						<div class="win-designer__palette-list">
+						<button
+							v-for="type in group.Types"
+							:key="type"
+							type="button"
+							class="win-button win-designer__palette-item"
+							draggable="true"
+							:data-type="type"
+							@click="designer.Add(type)"
+							@dragstart="OnDragStart($event, type)"
+						>{{ widgets.Get(type)!.Label }}</button>
+						</div>
+						</details>
+						</div>
+					</fieldset>
+				</template>
+				<template #hierarchy>
+					<fieldset class="win-groupbox win-designer__hierarchy">
+						<div class="win-designer__hierarchy-tools">
+							<button type="button" class="win-button" aria-label="Move up" @click="WithSelected(designer.SendBackward.bind(designer))">▲</button>
+							<button type="button" class="win-button" aria-label="Move down" @click="WithSelected(designer.BringForward.bind(designer))">▼</button>
+							<button type="button" class="win-button" aria-label="Duplicate" @click="WithSelected(designer.Duplicate.bind(designer))">⧉</button>
+							<button type="button" class="win-button" aria-label="Delete" @click="WithSelected(designer.Delete.bind(designer))">✕</button>
+						</div>
+						<ul class="win-tree win-designer__tree">
+							<li
+								v-for="entry in designer.Hierarchy"
+								:key="entry.Node.Name"
+								class="win-designer__tree-item"
+								:class="{ 'win-designer__tree-item--selected': entry.Node.Name === designer.SelectedName }"
+								:style="{ paddingLeft: `${4 + entry.Depth * 14}px` }"
+								@click="designer.Select(entry.Node.Name)"
+							>{{ entry.Node.Name }}</li>
+						</ul>
+					</fieldset>
+				</template>
+				<template #center>
 				<div class="win-designer__center">
 				<div class="win-designer__tabs win-designer__views">
 					<button type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'canvas' }" data-view="canvas" @click="centerView = 'canvas'">Canvas</button>
@@ -765,9 +851,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				</template>
 				</div>
 				</div>
-
-				<WinSplitter v-if="showRight" :controller="rightPanel" />
-				<aside v-if="showRight" class="win-designer__details">
+				</template>
+				<template #properties>
+				<div class="win-designer__details">
 					<div class="win-designer__tabs">
 						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'properties' }" data-tab="properties" @click="detailsTab = 'properties'">Properties</button>
 						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'skin' }" data-tab="skin" @click="detailsTab = 'skin'">Skin</button>
@@ -912,58 +998,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 							<button type="button" class="win-button" data-skin="Clear" @click="designer.ClearSkinState(skinPart, skinState)">Clear this state</button>
 						</fieldset>
 					</template>
-				</aside>
-			</div>
-			<template v-if="showFloats">
-				<section v-if="project" class="win-designer__float" data-float="project" :style="FloatStyle('project')">
-					<header class="win-designer__float-title" @pointerdown="DragFloat('project', $event)">Project</header>
-					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
-				</section>
-				<section class="win-designer__float" data-float="palette" :style="FloatStyle('palette')">
-					<header class="win-designer__float-title" @pointerdown="DragFloat('palette', $event)">Palette</header>
-					<fieldset class="win-groupbox win-designer__palette">
-						<input v-model="paletteFilter" class="win-textbox win-designer__palette-filter" data-field="PaletteFilter" placeholder="Find a widget…">
-						<div class="win-designer__palette-groups">
-						<details v-for="group in paletteGroups" :key="group.Name" class="win-designer__palette-group" :open="group.Open" :data-group="group.Name">
-						<summary>{{ group.Name }}</summary>
-						<div class="win-designer__palette-list">
-						<button
-							v-for="type in group.Types"
-							:key="type"
-							type="button"
-							class="win-button win-designer__palette-item"
-							draggable="true"
-							:data-type="type"
-							@click="designer.Add(type)"
-							@dragstart="OnDragStart($event, type)"
-						>{{ widgets.Get(type)!.Label }}</button>
-						</div>
-						</details>
-						</div>
-					</fieldset>
-				</section>
-				<section class="win-designer__float" data-float="hierarchy" :style="FloatStyle('hierarchy')">
-					<header class="win-designer__float-title" @pointerdown="DragFloat('hierarchy', $event)">Hierarchy</header>
-					<fieldset class="win-groupbox win-designer__hierarchy">
-						<div class="win-designer__hierarchy-tools">
-							<button type="button" class="win-button" aria-label="Move up" @click="WithSelected(designer.SendBackward.bind(designer))">▲</button>
-							<button type="button" class="win-button" aria-label="Move down" @click="WithSelected(designer.BringForward.bind(designer))">▼</button>
-							<button type="button" class="win-button" aria-label="Duplicate" @click="WithSelected(designer.Duplicate.bind(designer))">⧉</button>
-							<button type="button" class="win-button" aria-label="Delete" @click="WithSelected(designer.Delete.bind(designer))">✕</button>
-						</div>
-						<ul class="win-tree win-designer__tree">
-							<li
-								v-for="entry in designer.Hierarchy"
-								:key="entry.Node.Name"
-								class="win-designer__tree-item"
-								:class="{ 'win-designer__tree-item--selected': entry.Node.Name === designer.SelectedName }"
-								:style="{ paddingLeft: `${4 + entry.Depth * 14}px` }"
-								@click="designer.Select(entry.Node.Name)"
-							>{{ entry.Node.Name }}</li>
-						</ul>
-					</fieldset>
-				</section>
-			</template>
+				</div>
+				</template>
+				</WinDock>
 			</div>
 
 			<WinStatusBar :controller="status" class="win-designer__statusbar" />
@@ -994,13 +1031,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 6px; }
 .win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
-.win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; }
-.win-designer__main { display: grid; flex: 1; min-height: 0; background: var(--d-surface); }
-.win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); }
-.win-designer__details { border-left: 1px solid var(--d-line); }
-.win-designer__float { position: absolute; display: flex; flex-direction: column; width: 240px; max-height: 46%; overflow: hidden; background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); box-shadow: 3px 3px 12px rgb(0 0 0 / 35%); }
-.win-designer__float-title { flex: 0 0 auto; padding: 3px 8px; cursor: grab; background: var(--d-selected); color: var(--d-selected-ink); font-size: 12px; }
-.win-designer__float > fieldset { min-inline-size: 0; margin: 0; border: 0; }
+.win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; background: var(--d-surface); }
+.win-designer__dock { flex: 1; min-width: 0; min-height: 0; }
+.win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); min-height: 0; }
 .win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
 .win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }

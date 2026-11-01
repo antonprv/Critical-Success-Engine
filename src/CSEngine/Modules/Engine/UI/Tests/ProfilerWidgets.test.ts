@@ -45,6 +45,13 @@ describe("FrameTrackController", () => {
 		expect(c.ScaleMs).toBe(10); // twice the target it kept (5 ms)
 		// no frames: twice the target
 		expect(new FrameTrackController().ScaleMs).toBe(2 * 1000 / 600);
+		expect(new FrameTrackController().Bars(0)).toEqual([]);
+	});
+
+	it("measures scale from an empty recording", () => {
+		const c = new FrameTrackController();
+		c.SetFrames([], []);
+		expect(c.ScaleMs).toBeCloseTo(2 * 1000 / 600);
 	});
 
 	it("selects a frame and says so; none outside the frames", () => {

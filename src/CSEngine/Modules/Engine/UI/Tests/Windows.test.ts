@@ -63,6 +63,15 @@ describe("WindowController", () => {
 		expect(window.RequestClose()).toBe(false);
 		expect(closed).toHaveBeenCalledOnce();
 		expect(Win({ Closable: false }).RequestClose()).toBe(false);
+		window.Reopen();
+		expect(window.Closed).toBe(false);
+		expect(window.Visible).toBe(true);
+		const chrome = vi.fn();
+		window.Events.On("chrome", chrome);
+		window.SetChrome("large", 80);
+		expect(window.Preview).toBe("large");
+		expect(window.Size).toBe(80);
+		expect(chrome).toHaveBeenCalledWith("large", 80);
 	});
 
 	it("dragging the title bar moves the window; not while maximized", () => {

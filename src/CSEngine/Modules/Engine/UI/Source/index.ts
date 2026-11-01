@@ -81,6 +81,7 @@ export * from "./Skins/SkinPresets";
 export * from "./Skins/UseSkinStyle";
 
 // UI documents: model, widgets, runtime, scripts, node graphs, dialogs
+export * from "./Documents/DockTree";
 export * from "./Documents/Anchors";
 export * from "./Documents/DialogResult";
 export * from "./Documents/Graph";

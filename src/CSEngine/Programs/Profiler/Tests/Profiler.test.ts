@@ -178,6 +178,7 @@ describe("the profiler's window", () => {
 		trace.Host!.Clock = { TraceUs: 1000000, EpochMs: 1000 };
 		trace.Host!.Cpu = [{ Thread: "Render", Profile: { startTime: 1000000, endTime: 1004000, nodes: [{ id: 1, callFrame: { functionName: "Loop", url: "x.js", lineNumber: 0, columnNumber: 0 }, children: [2, 3] }, { id: 2, callFrame: { functionName: "Draw", url: "x.js", lineNumber: 1, columnNumber: 0 } }, { id: 3, callFrame: { functionName: "", url: "", lineNumber: 0, columnNumber: 0 } }], samples: [2, 2, 3, 3], timeDeltas: [0, 1000, 1000, 1000] } }];
 		const { doc, unmount } = await Open({ start: ["C:/cpu.csetrace"], files: { "C:/cpu.csetrace": EncodeTrace(trace, true) } });
+		Click(doc, "layout-cpu");
 		Fire(doc, "Frames", "select", 0);
 		expect(Status(doc)).toContain("Frame 0: sampled CPU");
 		expect(doc.Controller<DataGridController>("Cpu").Rows.map((row) => row.Cells["Function"])).toEqual(["Loop", "│ Draw"]);
@@ -287,6 +288,14 @@ describe("the profiler's window", () => {
 		const frames = doc.Controller<WindowController>("FramesWindow");
 		Click(doc, "layout-timing");
 		expect(doc.Controller<WindowController>("DetailsWindow").Visible).toBe(false);
+		const workspaceNames: string[] = [];
+		const walk = (node: { Name: string; Children?: { Name: string; Children?: unknown[]; }[]; }): void => {
+			workspaceNames.push(node.Name);
+			for (const child of node.Children ?? []) walk(child);
+		};
+		walk(doc.Find("Workspace")!.Node);
+		expect(workspaceNames).not.toContain("DetailsWindow");
+		expect(workspaceNames).not.toContain("Body");
 		Click(doc, "win-DetailsWindow");
 		expect(doc.Controller<WindowController>("DetailsWindow").Visible).toBe(true);
 		Click(doc, "win-DetailsWindow");
@@ -312,6 +321,64 @@ describe("the profiler's window", () => {
 		expect(frames.Visible).toBe(false);
 		Click(doc, "win-FramesWindow");
 		expect(frames.Visible).toBe(true);
+		unmount();
+	});
+
+	it("clears window menu checks when a panel closes and floating uses the desktop", async () => {
+		const bytes = EncodeTrace(Trace(), true);
+		const { doc, unmount } = await Open({ files: { "C:/t.csetrace": bytes }, picked: ["C:/t.csetrace"] });
+		const menu = doc.Controller<MenuController>("Menu");
+		Click(doc, "open");
+		await flushPromises();
+		if (!menu.Find("win-DetailsWindow")!.Checked) Click(doc, "win-DetailsWindow");
+		expect(menu.Find("win-DetailsWindow")!.Checked).toBe(true);
+		expect(doc.Controller<WindowController>("DetailsWindow").RequestClose()).toBe(false);
+		await flushPromises();
+		expect(menu.Find("win-DetailsWindow")!.Checked).toBe(false);
+		Click(doc, "layout-float");
+		expect(doc.Find("Workspace")!.Node.Type).toBe("desktop");
+		expect(Visible(doc, "TabDrops")).toBe(true);
+		expect(Visible(doc, "TabCpu")).toBe(true);
+		Fire(doc, "TabDrops", "click");
+		Fire(doc, "TabCpu", "click");
+		expect(Visible(doc, "Cpu")).toBe(true);
+		unmount();
+	});
+
+	it("reopens closed panels and rebuilds a workspace without a child list", async () => {
+		const { doc, form, unmount } = await Open();
+		const timers = doc.Controller<WindowController>("TimersWindow");
+		(timers as unknown as { _closed: boolean })._closed = true;
+		timers.SetVisible(false);
+		Click(doc, "layout-insights");
+		expect(timers.Visible).toBe(true);
+		const callers = doc.Controller<WindowController>("CallersWindow");
+		(callers as unknown as { _closed: boolean })._closed = true;
+		callers.SetVisible(false);
+		doc.Controller<MenuController>("Menu").Find("win-CallersWindow")!.Checked = false;
+		Click(doc, "win-CallersWindow");
+		expect(callers.Visible).toBe(true);
+		Click(doc, "win-CallersWindow");
+		(form as unknown as { InTree(name: string): boolean }).InTree = () => false;
+		const workspace = doc.Find("Workspace")!.Node;
+		delete workspace.Children;
+		Click(doc, "win-CallersWindow");
+		await flushPromises();
+		expect(workspace.Children?.some((child) => child.Name === "CallersWindow")).toBe(true);
+		unmount();
+	});
+
+	it("reports when frame CPU is unavailable and restores timers after CPU refresh", async () => {
+		const trace = Trace();
+		delete trace.Host!.Clock;
+		delete trace.Host!.Cpu;
+		const { doc, unmount } = await Open({ start: ["C:/nocpu.csetrace"], files: { "C:/nocpu.csetrace": EncodeTrace(trace, true) } });
+		Click(doc, "layout-cpu");
+		Fire(doc, "Frames", "select", 0);
+		expect(Status(doc)).toContain("Frame CPU unavailable");
+		Fire(doc, "Timers", "selection-change", ["GameLogic\u0000logic"]);
+		Click(doc, "cpu-all");
+		expect(doc.Controller<DataGridController>("Callees").Rows[0]!.Cells["Name"]).toBe("csharp");
 		unmount();
 	});
 

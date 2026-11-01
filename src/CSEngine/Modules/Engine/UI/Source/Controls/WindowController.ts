@@ -54,6 +54,7 @@ export type WindowEvents = {
 	"resize-start": [];
 	"resize-end": [];
 	"dialog-result": [result: string];
+	chrome: [preview: string, size: number];
 };
 
 interface Bounds { X: number; Y: number; Width: number; Height: number; }
@@ -68,6 +69,10 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public Maximizable: boolean;
 	public Closable: boolean;
 	public Frameless: boolean;
+	/** How crowded the panel's preview is: small, medium or large. */
+	public Preview = "medium";
+	/** 0 to 100, the panel menu's size slider. */
+	public Size = 50;
 
 	private _x: number;
 	private _y: number;
@@ -193,6 +198,18 @@ export class WindowController extends ControlBase<WindowEvents> {
 		this.SetVisible(false);
 		this.Emit("dialog-result", result);
 		this.Emit("close");
+	}
+
+	/** Shows a window again after its close box or its menu entry hid it. */
+	public Reopen(): void {
+		this._closed = false;
+		this.SetVisible(true);
+	}
+
+	public SetChrome(preview: string, size: number): void {
+		this.Preview = preview;
+		this.Size = size;
+		this.Emit("chrome", preview, size);
 	}
 
 	/** Set by the WindowManager. */

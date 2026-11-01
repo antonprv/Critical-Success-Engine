@@ -8,7 +8,7 @@ import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
 	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, type DataGridController,
 	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type MenuItem,
-	type StatusBarController, type TimingViewController, type WindowController,
+	type StatusBarController, type TimingViewController, type WindowController, type LayoutNode,
 } from "@cse/ui";
 import {
 	CollectedRows, CpuRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, RelatedRows, StallRows, SummaryText, TimerRows,
@@ -49,6 +49,7 @@ const LayoutChoices = [
 	{ Id: "timing", Label: "Timing" },
 	{ Id: "cpu", Label: "CPU" },
 	{ Id: "memory", Label: "Memory" },
+	{ Id: "float", Label: "Floating" },
 ];
 
 const IsTrace = (path: string): boolean => path.toLowerCase().endsWith(".csetrace");
@@ -76,11 +77,23 @@ export class ProfilerForm extends Form {
 		this.Widget<LabelController>("Summary").SetVisible(false);
 		this.ShowView(0);
 		this.ChooseLayout("insights");
+		for (const name of Panels) {
+			this.On(name, "close", () => this.SyncWindowChecks());
+			this.On(name, "visible-change", () => this.SyncWindowChecks());
+		}
+		for (const [name, index] of [["TabDrops", 0], ["TabStalls", 1], ["TabGc", 2], ["TabMemory", 3], ["TabErrors", 4], ["TabCpu", 5]] as const) {
+			this.On(name, "click", () => this.ShowView(index));
+		}
 
 		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
+			if (!this.Widget<{ Visible: boolean; }>("Cpu").Visible) {
+				this.CpuSelection = null;
+				this.Status(`Frame ${frame.Index}: ${frame.Ms.toFixed(3)} ms`);
+				return;
+			}
 			const cpu = CpuFrame(this.Report!, frame);
 			this.CpuSelection = cpu ?? [];
 			this.CpuFocus = null;
@@ -198,28 +211,102 @@ export class ProfilerForm extends Form {
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
 	}
 
-	/** Shows the preset's panels. Hidden ones leave their space to the split beside them. */
+	/** Shows the preset's panels in that preset's arrangement, not as holes in one fixed tree. */
 	public ChooseLayout(id: string): void {
-		const listed = Layouts[id];
-		if (!listed) return;
-		const hidden = new Set(listed);
-		for (const name of Panels) this.Widget<WindowController>(name).SetVisible(!hidden.has(name));
+		if (!Layouts[id] && id !== "float") return;
+		this.Arrange(id);
+		const hidden = new Set(id === "float" ? [] : Layouts[id]!);
+		for (const name of Panels) {
+			const window = this.Widget<WindowController>(name);
+			if (hidden.has(name)) window.SetVisible(false);
+			else if (window.Closed) window.Reopen();
+			else window.SetVisible(true);
+		}
 		for (const item of this.Menu.Find("layout")!.Items!) item.Checked = item.Id === `layout-${id}`;
 		if (id === "cpu") this.ShowView(5);
 		if (id === "memory") this.ShowView(3);
+		this.Document.Reindex();
 		this.SyncWindowChecks();
+	}
+
+	/** Each preset is its own tree. Floating puts every panel on the desktop, with the tabs along the bottom. */
+	private Arrange(id: string): void {
+		const node = (name: string): LayoutNode => this.Document.Find(name)!.Node;
+		const place = (name: string, axis: "horizontal" | "vertical", weights: number[], children: LayoutNode[]): void => {
+			const item = node(name);
+			item.Type = "split";
+			item.Props["Axis"] = axis;
+			item.Props["Weights"] = weights;
+			item.Children = children;
+		};
+		const frames = node("FramesWindow");
+		const timing = node("TimingWindow");
+		const timers = node("TimersWindow");
+		const callers = node("CallersWindow");
+		const callees = node("CalleesWindow");
+		const details = node("DetailsWindow");
+		const workspace = node("Workspace");
+		if (id === "float") {
+			workspace.Type = "desktop";
+			workspace.Children = [frames, timing, timers, callers, callees, details];
+			return;
+		}
+		workspace.Type = "split";
+		if (id === "timing") {
+			place("Columns", "horizontal", [0.7, 0.3], [timing, timers]);
+			place("Workspace", "vertical", [0.16, 0.84], [frames, node("Columns")]);
+			return;
+		}
+		if (id === "cpu") {
+			place("Calls", "horizontal", [1, 1], [callers, callees]);
+			place("Side", "vertical", [0.62, 0.38], [details, node("Calls")]);
+			place("Columns", "horizontal", [0.55, 0.45], [timing, node("Side")]);
+			place("Workspace", "vertical", [0.14, 0.86], [frames, node("Columns")]);
+			return;
+		}
+		if (id === "memory") {
+			place("Columns", "horizontal", [0.42, 0.58], [timers, details]);
+			place("Workspace", "vertical", [0.14, 0.86], [frames, node("Columns")]);
+			return;
+		}
+		place("Calls", "horizontal", [1, 1], [callers, callees]);
+		place("Side", "vertical", [0.5, 0.5], [timers, node("Calls")]);
+		place("Columns", "horizontal", [0.58, 0.42], [timing, node("Side")]);
+		place("Body", "vertical", [0.72, 0.28], [node("Columns"), details]);
+		place("Workspace", "vertical", [0.14, 0.86], [frames, node("Body")]);
+	}
+
+	private InTree(name: string): boolean {
+		let found = false;
+		const walk = (node: LayoutNode): void => {
+			if (node.Name === name) found = true;
+			for (const child of node.Children ?? []) walk(child);
+		};
+		walk(this.Document.Layout.Root);
+		return found;
 	}
 
 	private TogglePanel(item: MenuItem): void {
 		const name = item.Id.slice("win-".length);
-		this.Widget<WindowController>(name).SetVisible(item.Checked);
+		const window = this.Widget<WindowController>(name);
+		if (item.Checked) {
+			if (window.Closed) window.Reopen();
+			else window.SetVisible(true);
+			if (!this.InTree(name)) {
+				const workspace = this.Document.Find("Workspace")!.Node;
+				workspace.Children = [...(workspace.Children ?? []), this.Document.Find(name)!.Node];
+				this.Document.Reindex();
+			}
+		} else window.SetVisible(false);
 		this.SyncWindowChecks();
 	}
 
 	private SyncWindowChecks(): void {
 		for (const item of this.Menu.Find("window")!.Items!) {
 			if (!item.Id.startsWith("win-")) continue;
-			item.Checked = this.Widget<WindowController>(item.Id.slice("win-".length)).Visible;
+			const name = item.Id.slice("win-".length);
+			const window = this.Widget<WindowController>(name);
+			item.Checked = window.Visible && !window.Closed && this.InTree(name);
 		}
 	}
 

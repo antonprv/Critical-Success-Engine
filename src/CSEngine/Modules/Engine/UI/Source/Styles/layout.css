@@ -127,4 +127,18 @@ html, body { height: 100%; margin: 0; }
 .win-toast::after { bottom: -10px; right: 29px; border-width: 10px 10px 0 0; border-top-color: var(--xp-tooltip, #ffffe1); }
 .win-toast-enter-active, .win-toast-leave-active, .win-toast-move { transition: opacity 0.2s ease, transform 0.2s ease; }
 .win-toast-enter-from, .win-toast-leave-to { opacity: 0; transform: translateY(8px); }
+
+/* PhotoCraft's drop preview and the panel menu on a window's title (three dots). */
+.win-dock-preview { position: fixed; z-index: 80; box-sizing: border-box; pointer-events: none; background: color-mix(in srgb, var(--kit-primary, #378ef0) 35%, transparent); border: 2px solid var(--kit-primary, #378ef0); }
+.win-window__titlebar { position: relative; }
+.win-window__menu { position: absolute; top: 100%; right: 0; z-index: 6; display: flex; flex-direction: column; gap: 6px; min-width: 140px; padding: 8px; background: var(--kit-panel, Canvas); color: var(--kit-ink, CanvasText); border: 1px solid var(--kit-line, GrayText); }
+.win-window__previews { display: flex; gap: 6px; }
+.win-window__preview { display: grid; width: 36px; height: 28px; place-items: center; padding: 0; border: 1px solid var(--kit-line, GrayText); background: transparent; cursor: pointer; }
+.win-window__preview--on { outline: 2px solid var(--kit-primary, #378ef0); }
+.win-window__sample { display: block; background: var(--kit-primary, #378ef0); }
+.win-window__sample--small { width: 8px; height: 6px; }
+.win-window__sample--medium { width: 14px; height: 10px; }
+.win-window__sample--large { width: 22px; height: 16px; }
+.win-window__size { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.win-window__body { font-size: calc(12px + (var(--panel-size, 50) - 50) * 0.04px); }
 @media (prefers-reduced-motion: reduce) { .win-toast-enter-active, .win-toast-leave-active, .win-toast-move { transition: none; } }

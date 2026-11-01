@@ -76,12 +76,14 @@ export class FrameTrackController extends ControlBase<FrameTrackEvents> {
 	public Selected = -1;
 	/** The frame time the target line is drawn at. */
 	public TargetMs = 1000 / 600;
+	private scaleMs = this.TargetMs * 2;
 
 	public SetFrames(frames: readonly TrackFrame[], drops: readonly { Index: number; Level: Exclude<DropLevel, "">; }[], targetMs = this.TargetMs): void {
 		this.Frames = [...frames];
 		this.Drops = new Map(drops.map((drop) => [drop.Index, drop.Level]));
 		this.TargetMs = targetMs;
 		this.Selected = -1;
+		this.scaleMs = this.MeasureScale();
 	}
 
 	/** The bars for a track this many pixels wide: 2 px a frame while they fit, else the longest frame of each pixel. */
@@ -110,7 +112,9 @@ export class FrameTrackController extends ControlBase<FrameTrackEvents> {
 	 * The time at the top of the track: twice the 99th percentile frame, at least twice the target - the ordinary
 	 * frames show, the hitches reach the top.
 	 */
-	public get ScaleMs(): number {
+	public get ScaleMs(): number { return this.scaleMs; }
+
+	private MeasureScale(): number {
 		if (this.Frames.length === 0) return this.TargetMs * 2;
 		const sorted = this.Frames.map((frame) => frame.Ms).sort((a, b) => a - b);
 		return Math.max(this.TargetMs * 2, 2 * sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))]!);

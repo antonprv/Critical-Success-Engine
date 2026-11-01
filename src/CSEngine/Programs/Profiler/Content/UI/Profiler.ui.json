@@ -47,7 +47,7 @@
         "AnchorX": "stretch",
         "Right": 0,
         "AnchorY": "stretch",
-        "Bottom": 24,
+        "Bottom": 56,
         "Props": {
           "Axis": "vertical",
           "Weights": [
@@ -731,6 +731,27 @@
               }
             ]
           }
+        ]
+      },
+      {
+        "Name": "ViewBar",
+        "Type": "bar",
+        "X": 0,
+        "Y": 0,
+        "Width": 1280,
+        "Height": 28,
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "end",
+        "Bottom": 24,
+        "Props": {},
+        "Children": [
+          { "Name": "TabDrops", "Type": "button", "X": 0, "Y": 0, "Width": 120, "Height": 24, "Props": { "Text": "Frame drops" } },
+          { "Name": "TabStalls", "Type": "button", "X": 0, "Y": 0, "Width": 110, "Height": 24, "Props": { "Text": "Stalls" } },
+          { "Name": "TabGc", "Type": "button", "X": 0, "Y": 0, "Width": 90, "Height": 24, "Props": { "Text": "GC" } },
+          { "Name": "TabMemory", "Type": "button", "X": 0, "Y": 0, "Width": 110, "Height": 24, "Props": { "Text": "Memory" } },
+          { "Name": "TabErrors", "Type": "button", "X": 0, "Y": 0, "Width": 90, "Height": 24, "Props": { "Text": "Errors" } },
+          { "Name": "TabCpu", "Type": "button", "X": 0, "Y": 0, "Width": 70, "Height": 24, "Props": { "Text": "CPU" } }
         ]
       },
       {

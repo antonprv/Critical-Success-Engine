@@ -9,6 +9,12 @@ import { UseControl } from "../Core/UseControl";
 
 type Hideable = { Events?: { On: (event: string, handler: () => void) => () => void; }; };
 
+/** A split stays only while one of its panels is still open. An empty split leaves no gap. */
+function BranchShown(document: UiDocument, node: LayoutNode): boolean {
+	if (node.Type === "split") return (node.Children ?? []).some((child) => BranchShown(document, child));
+	return PanelShown(document.Find(node.Name)?.Controller ?? null);
+}
+
 /**
  * Photocraft's split: children fill the parent in a row or a column, and a sash between two of them
  * changes only that pair. A window here is a docked panel, not a floating window.
@@ -59,7 +65,7 @@ export default defineComponent({
 			tick.value;
 			const children = props.node.Children ?? [];
 			const vnodes = SlotNodes(slots.default?.() ?? []);
-			const open = children.map((child, index) => ({ child, vnode: vnodes[index], index })).filter((entry) => PanelShown(props.document.Find(entry.child.Name)!.Controller));
+			const open = children.map((child, index) => ({ child, vnode: vnodes[index], index })).filter((entry) => entry.vnode && BranchShown(props.document, entry.child));
 			const weights = c.Weights;
 			const panes: VNode[] = [];
 			open.forEach((entry, place) => {

@@ -84,6 +84,7 @@ describe( "sampled CPU call trees", () => {
 						Column: 6,
 					},
 				);
+			expect( CpuTree( [profile] ) ).toEqual( rows );
 		},
 	);
 
