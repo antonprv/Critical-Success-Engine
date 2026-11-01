@@ -101,6 +101,8 @@ function OnTitle(event: PointerEvent): void {
 	ghost.className = "win-dock-preview";
 	ghost.hidden = true;
 	document.body.append(ghost);
+	const panel = (event.currentTarget as HTMLElement).closest(".win-dock__panel") as HTMLElement;
+	panel.classList.add("win-dock__panel--lifting");
 	let target = "";
 	let zone: DockZone = "center";
 	track((move) => {
@@ -123,6 +125,8 @@ function OnTitle(event: PointerEvent): void {
 		target = name;
 	}, () => {
 		ghost.remove();
+		panel.classList.remove("win-dock__panel--lifting");
+		panel.classList.add("win-dock__panel--settling");
 		if (target !== "") emit("move", props.node.Name, target, zone);
 	});
 }
@@ -166,8 +170,7 @@ function Raise(child: DockItem): void {
 			<span>{{ title }}</span>
 			<button type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" @pointerdown.stop @click="node.Props['Menu'] = node.Props['Menu'] !== true">⋮</button>
 			<button type="button" aria-label="Close" @pointerdown.stop @click="emit('close', node.Name)">×</button>
-		</header>
-		<div v-if="node.Props['Menu'] === true" class="win-window__menu" @pointerdown.stop>
+			<div v-if="node.Props['Menu'] === true" class="win-window__menu" @pointerdown.stop>
 			<div class="win-window__previews">
 				<button v-for="kind in (['small', 'medium', 'large'] as const)" :key="kind" type="button" class="win-window__preview" :data-preview="kind" @click="node.Props['Preview'] = kind; node.Props['Menu'] = false"><span :class="`win-window__sample win-window__sample--${kind}`" /></button>
 			</div>
@@ -177,7 +180,8 @@ function Raise(child: DockItem): void {
 			<button type="button" class="win-window__edge" data-edge="left" @click="emit('edge', node.Name, 'left'); node.Props['Menu'] = false">Vertical tab</button>
 			<button type="button" class="win-window__edge" data-edge="bottom" @click="emit('edge', node.Name, 'bottom'); node.Props['Menu'] = false">Horizontal tab</button>
 			<button v-if="node.Props['AutoHide']" type="button" class="win-window__edge" data-edge="dock" @click="emit('edge', node.Name, ''); node.Props['Menu'] = false">Dock</button>
-		</div>
+			</div>
+		</header>
 		<div class="win-dock__body">
 			<component :is="body" v-if="body" />
 		</div>
@@ -198,9 +202,16 @@ function Raise(child: DockItem): void {
 .win-dock { display: flex; min-width: 0; min-height: 0; flex: 1; }
 .win-dock--row { flex-direction: row; }
 .win-dock--column { flex-direction: column; }
-.win-dock__pane { display: flex; min-width: 0; min-height: 0; }
+.win-dock__pane { display: flex; min-width: 0; min-height: 0; transition: flex-basis 200ms ease, max-width 200ms ease, opacity 180ms ease; }
+.win-splitter { transition: flex-basis 200ms ease, width 200ms ease, opacity 180ms ease; }
+.win-dock--hide-side > .win-dock--row > .win-dock__pane:first-child { flex: 0 0 0px !important; max-width: 0; opacity: 0; overflow: hidden; }
+.win-dock--hide-side > .win-dock--row > .win-splitter:first-of-type { flex-basis: 0; width: 0; opacity: 0; overflow: hidden; }
 .win-dock__panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: var(--d-panel, var(--kit-panel, Canvas)); color: var(--d-ink, inherit); }
-.win-dock__title { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 24px; padding: 0 6px; cursor: grab; background: var(--d-selected, var(--kit-selected, #378ef0)); color: var(--d-selected-ink, #fff); }
+.win-dock__panel:has(.win-window__menu) { overflow: visible; z-index: 5; }
+.win-dock__title { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 24px; padding: 0 6px; cursor: grab; background: var(--d-selected, var(--kit-selected, #378ef0)); color: var(--d-selected-ink, #fff); }
+.win-dock-preview { transition: left 120ms ease, top 120ms ease, width 120ms ease, height 120ms ease; }
+.win-dock__panel--lifting { opacity: 0.55; transform: scale(0.96); }
+.win-dock__panel--settling { transition: transform 180ms ease, opacity 180ms ease; }
 .win-dock__title > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-dock__body { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .win-dock__body > * { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }

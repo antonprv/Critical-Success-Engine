@@ -24,6 +24,12 @@ describe("PlayerView", () => {
 		window.dispatchEvent(new MessageEvent("message", { data: { type: "cse-player", payload: Payload() } }));
 		await nextTick();
 		expect(wrapper.find('[data-name="Button1"]').exists()).toBe(true);
+		const box = wrapper.get(".ui-player").element as HTMLElement;
+		Object.defineProperty(box, "clientWidth", { configurable: true, value: 400 });
+		Object.defineProperty(box, "clientHeight", { configurable: true, value: 200 });
+		window.dispatchEvent(new Event("resize"));
+		await nextTick();
+		expect(wrapper.get(".ui-player__fit").attributes("style")).toContain("scale(0.4)");
 		window.dispatchEvent(new MessageEvent("message", {
 			data: { type: "cse-player", payload: Payload({ Kit: WinKit.Craft, Theme: WinTheme.XpBlue, Tailwind: DefaultTailwindTheme }) },
 		}));

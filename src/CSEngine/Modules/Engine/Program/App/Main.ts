@@ -11,6 +11,14 @@ import * as Entry from "@cse-project/Source/Program.ts";
 
 declare const __CSE_PROGRAM__: { Name: string; Manifest: string; Theme?: ProgramTheme; };
 
+if (__CSE_PROGRAM__.Name === "CSTables") {
+	const icon = document.createElement("link");
+	icon.rel = "icon";
+	icon.type = "image/svg+xml";
+	icon.href = new URL("./cstables.svg", import.meta.url).href;
+	document.head.append(icon);
+}
+
 // Every document of the project, by its path from the project's folder; the manifest names them from its own folder.
 const files = import.meta.glob("@cse-project/Content/**/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const ByPath = (path: string): string | undefined => Object.entries(files).find(([key]) => key.endsWith(`/${path}`))?.[1];

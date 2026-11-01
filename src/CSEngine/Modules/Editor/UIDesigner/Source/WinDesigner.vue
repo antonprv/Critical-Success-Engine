@@ -232,7 +232,7 @@ const displayRoot = computed(() => {
 	const detailsHidden = centerView.value === "code";
 	if (onCanvas && !detailsHidden) return dockRoot;
 	let tree = CloneDock(dockRoot);
-	if (centerView.value === "nodes" && designer.Mode === DesignerMode.Design && nodesSide.value) {
+	if (centerView.value === "nodes" && designer.Mode === DesignerMode.Design) {
 		tree = PrunePanels(tree, new Set(["palette"]))!;
 		if (!HasPanel(tree, "hierarchy")) tree = AttachNodesSides(tree);
 	} else tree = PrunePanels(tree, new Set(["palette", "hierarchy", "project"])) ?? tree;
@@ -429,8 +429,7 @@ function OpenDesign(): UiDocument {
 	return doc;
 }
 const designDocument = shallowRef(OpenDesign());
-const graphEpoch = ref(0);
-const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); graphEpoch.value += 1; });
+const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); });
 const preview = shallowRef<UiDocument | null>(null);
 /** Dialogs and message boxes the previewed script opens appear over the canvas. */
 const previewDialogs = new DialogService();
@@ -443,7 +442,9 @@ function PlayerHost(): PlayerHostApi | undefined {
 }
 
 function PlayerPayload(): PlayerLaunch {
-	const rect = canvasStage.value!.getBoundingClientRect();
+	const frame = canvasStage.value!.querySelector(".win-designer__fit");
+	const fitted = frame?.getBoundingClientRect();
+	const rect = fitted && fitted.width > 0 ? fitted : canvasStage.value!.getBoundingClientRect();
 	return {
 		layout: designer.Export(),
 		theme: Look(),
@@ -573,8 +574,19 @@ function OnCanvasPointerDown(event: PointerEvent): void {
 	const start = { ...designer.Find(name)! };
 	const pointer = { X: event.clientX, Y: event.clientY };
 	const handle = (target.closest<HTMLElement>("[data-handle]")?.dataset["handle"] ?? "move") as DragHandle;
+	const box = element.getBoundingClientRect();
+	element.classList.add("win-designer__lifting");
+	lift.value = { x: event.clientX, y: event.clientY, w: box.width, h: box.height };
 	designer.BeginGesture();
-	track((move) => designer.DragTo(name, start, (move.clientX - pointer.X) / fit.value, (move.clientY - pointer.Y) / fit.value, handle), () => designer.EndGesture());
+	track((move) => {
+		lift.value = { x: move.clientX, y: move.clientY, w: box.width, h: box.height };
+		designer.DragTo(name, start, (move.clientX - pointer.X) / fit.value, (move.clientY - pointer.Y) / fit.value, handle);
+	}, () => {
+		designer.EndGesture();
+		element.classList.remove("win-designer__lifting");
+		element.classList.add("win-designer__settling");
+		lift.value = null;
+	});
 }
 
 //#endregion
@@ -660,6 +672,7 @@ function OnGeometry(field: GeometryField, event: Event): void {
 	else designer.ResizeTo(node.Name, geometry.Width, geometry.Height);
 }
 
+const lift = ref<{ x: number; y: number; w: number; h: number; } | null>(null);
 const canvas = ref<HTMLElement>();
 /** The visible canvas viewport (toolbar excluded): fit is derived from this box, not from the scaled frame. */
 const canvasStage = ref<HTMLElement>();
@@ -902,23 +915,26 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 <template>
 	<WinThemeProvider :theme="theme" :kit="kit" :tailwind="tailwind" class="win-designer-root">
 		<div class="win-designer" tabindex="0" @keydown="OnKeyDown">
+			<div v-if="lift" class="win-designer__ghost" :style="{ left: `${lift.x}px`, top: `${lift.y}px`, width: `${lift.w}px`, height: `${lift.h}px` }" />
 			<div class="win-designer__chrome">
 				<WinMenuBar :controller="menu" class="win-designer__menu" />
 			<div class="win-designer__bar">
 				<WinToolbar :controller="toolbar" class="win-designer__toolbar" />
-				<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
-				<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
-				<div v-else class="win-designer__tailwind">
-					<label><span class="win-designer__bar-label">Accent</span><WinComboBox :controller="accents" /></label>
-					<label><span class="win-designer__bar-label">Neutral</span><WinComboBox :controller="neutrals" /></label>
-					<WinSwitch :controller="dark" />
+				<div class="win-designer__look">
+					<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
+					<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
+					<div v-else class="win-designer__tailwind">
+						<label><span class="win-designer__bar-label">Accent</span><WinComboBox :controller="accents" /></label>
+						<label><span class="win-designer__bar-label">Neutral</span><WinComboBox :controller="neutrals" /></label>
+						<WinSwitch :controller="dark" />
+					</div>
 				</div>
 				<input ref="openInput" class="win-designer__open" type="file" accept=".json,application/json" hidden @change="OnOpen">
 			</div>
 			</div>
 
 			<div class="win-designer__body">
-				<WinDock edges class="win-designer__dock" :node="displayRoot" @move="OnDockMove" @close="OnDockClose" @edge="OnEdge" @open-edge="OnOpenEdge">
+				<WinDock edges class="win-designer__dock" :class="{ 'win-dock--hide-side': centerView === 'nodes' && !nodesSide }" :node="displayRoot" @move="OnDockMove" @close="OnDockClose" @edge="OnEdge" @open-edge="OnOpenEdge">
 				<template v-if="project" #project>
 					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
 				</template>
@@ -977,7 +993,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					<WinCodeEditor :session="code" :dark="dark.Checked" @message="(text: string) => message = text" />
 				</div>
 				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
-					<WinNodeEditor :key="graphEpoch" :designer="designer" :widgets="widgets" />
+					<WinNodeEditor :designer="designer" :widgets="widgets" />
 					<pre class="win-designer__code">{{ generatedCode }}</pre>
 				</div>
 				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas win-designer__stretch" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
@@ -996,7 +1012,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 						</label>
 					</header>
 					<div ref="canvasStage" class="win-designer__stage">
-						<iframe v-if="playback === 'playing' && !PlayerHost()" ref="playerFrame" class="win-designer__player" src="./player.html" title="Play" @load="SendPlayerFrame"></iframe>
+						<iframe v-if="playback === 'playing' && !PlayerHost()" ref="playerFrame" class="win-designer__player" :style="{ width: `${Math.max(1, screenSize[0] * fit)}px`, height: `${Math.max(1, screenSize[1] * fit)}px` }" src="./player.html" title="Play" @load="SendPlayerFrame"></iframe>
 						<div class="win-designer__fit" :style="{ width: `${screenSize[0] * fit}px`, height: `${screenSize[1] * fit}px` }">
 							<div class="win-designer__frame" data-resolution :data-scale="fit" :style="{ width: `${screenSize[0]}px`, height: `${screenSize[1]}px`, transform: `scale(${fit})` }">
 								<span class="win-designer__screen-tag">{{ screenSize[0] }} × {{ screenSize[1] }}</span>
@@ -1196,8 +1212,10 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer input, .win-designer textarea { user-select: text; }
 .win-designer__chrome { position: relative; z-index: 50; display: flex; flex-direction: column; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
 .win-designer__menu { height: 28px; }
-.win-designer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 8px; background: var(--d-panel); }
-.win-designer__kit { margin-left: auto; }
+.win-designer__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 2px 8px; background: var(--d-panel); }
+.win-designer__toolbar { justify-self: center; }
+.win-designer__toolbar :deep(.win-toolbar__button) { min-height: 22px; padding: 0 8px; font-size: 12px; }
+.win-designer__look { justify-self: end; display: flex; align-items: center; gap: 12px; }
 .win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 8px; }
 .win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
@@ -1234,7 +1252,10 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 	background-position: 16px 16px;
 }
 .win-designer__stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.win-designer__player { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; border: 0; background: var(--d-panel); }
+.win-designer__player { position: absolute; left: 50%; top: 50%; z-index: 5; border: 0; background: transparent; transform: translate(-50%, -50%); }
+.win-designer__ghost { position: fixed; z-index: 80; box-sizing: border-box; transform: translate(-50%, -50%) scale(0.92); opacity: 0.72; pointer-events: none; border: 1px solid var(--accent, var(--d-selected)); background: color-mix(in srgb, var(--accent, var(--d-selected)) 28%, transparent); border-radius: 6px; }
+.win-designer-root :deep(.win-designer__lifting) { opacity: 0.35; transform: scale(0.94); transition: transform 140ms ease, opacity 140ms ease; }
+.win-designer-root :deep(.win-designer__settling) { transition: transform 200ms ease, opacity 200ms ease; }
 .win-designer__fit { position: relative; flex: 0 0 auto; }
 .win-designer__frame { position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; border: 2px solid var(--d-selected); box-shadow: 0 0 0 1px var(--d-ink); background: var(--d-panel); }
 .win-designer__screen-tag { position: absolute; top: 4px; right: 6px; z-index: 4; font-size: 11px; color: var(--d-muted); pointer-events: none; }
@@ -1268,11 +1289,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__code { margin: 0; padding: 10px; overflow: auto; border-left: 1px solid var(--d-line); background: var(--d-field); color: var(--d-ink); font: 12px/1.5 "Cascadia Code", Consolas, "Lucida Console", monospace; white-space: pre; tab-size: 4; user-select: text; }
 .win-designer__geometry { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }
 .win-designer__canvas-toolbar { position: relative; display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; min-height: 32px; margin-bottom: 8px; }
-.win-designer__transport { position: absolute; left: 50%; top: 0; display: flex; gap: 8px; transform: translateX(-50%); }
-.win-designer__transport [data-transport="stop"] { background: #c0392b; color: #fff; }
-.win-designer__transport [data-transport="pause"] { background: #e67e22; color: #fff; }
-.win-designer__transport [data-transport="play"] { background: #1e8449; color: #fff; }
-.win-designer__transport--on { outline: 2px solid var(--d-ink); outline-offset: -3px; }
+.win-designer__transport { position: absolute; left: 50%; top: 0; display: flex; gap: 4px; transform: translateX(-50%); }
+.win-designer__transport .win-button { min-height: 22px; padding: 0 8px; font-size: 12px; background: color-mix(in srgb, var(--accent, var(--d-selected)) 55%, var(--d-panel)); color: var(--d-ink); border-color: var(--accent, var(--d-selected)); }
+.win-designer__transport--on { background: var(--accent, var(--d-selected)) !important; color: var(--d-selected-ink, #fff) !important; }
 .win-designer__screen { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 .win-designer__screen-label { font-size: 0.85em; color: var(--d-muted); }
 .win-designer__tabs { display: flex; gap: 2px; }

@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 import { UsePointerTracking } from "@cse/ui";
 import { DialogResult, DialogResults } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
@@ -14,7 +14,13 @@ const PortY = 14;
 const track = UsePointerTracking();
 const canvas = ref<HTMLElement>();
 
-const graph = computed(() => props.designer.Layout.Graph ?? { Nodes: [], Links: [] });
+const revision = ref(0);
+const offGraph = props.designer.Events.On("change", () => { revision.value += 1; });
+onUnmounted(offGraph);
+const graph = computed(() => {
+	void revision.value;
+	return props.designer.Layout.Graph ?? { Nodes: [], Links: [] };
+});
 
 /** Widgets with behaviour (a controller): only they have events and can be acted on. */
 const live = computed(() => props.designer.Hierarchy.map((h) => h.Node).filter((n) => props.widgets.Get(n.Type)!.CreateController));

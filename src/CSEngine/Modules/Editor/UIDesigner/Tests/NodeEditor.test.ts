@@ -204,8 +204,10 @@ describe("WinNodeEditor", () => {
 		const header = nodes(wrapper)[0]!.get(".win-nodes__header").element;
 		await pointer(header, "pointerdown", { clientX: 100, clientY: 100 });
 		await pointer(window, "pointermove", { clientX: 140, clientY: 124 });
+		await nextTick();
+		await pointer(window, "pointermove", { clientX: 160, clientY: 140 });
 		await pointer(window, "pointerup");
-		expect(designer.Layout.Graph!.Nodes[0]).toMatchObject({ X: 56, Y: 40 });
+		expect(designer.Layout.Graph!.Nodes[0]).toMatchObject({ X: 80, Y: 56 });
 		designer.Undo();
 		expect(designer.Layout.Graph!.Nodes[0]).toMatchObject({ X: 16, Y: 16 });
 		await pointer(nodes(wrapper)[0]!.get(".win-nodes__header").element, "pointerdown", { button: 2 });
