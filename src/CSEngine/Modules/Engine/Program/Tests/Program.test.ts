@@ -76,7 +76,7 @@ describe("a program", () => {
 		expect(startup).toHaveBeenCalledWith(["--flag", "file.txt"]);
 		expect(Application.MainForm).toBe("Main");
 		expect(ProgramLook()).toEqual(DefaultProgramTheme);
-		expect(mount.querySelector(".win-kit--quasar")).not.toBeNull();
+		expect(mount.querySelector(".win-kit--bootstrap")).not.toBeNull();
 
 		const main = Application.Host.Manager.Get("Main")!;
 		main.Controller<TextBoxController>("NameBox").SetValue("Ann");

@@ -8,16 +8,25 @@ export const enum WinKit {
 	/** Tailwind CSS design tokens: any palette, light or dark, any radius. */
 	Tailwind = "tailwind",
 	/**
-	 * Quasar's own look (Material): Quasar's components as Quasar draws them, the toolkit's on the Tailwind kit's tokens
-	 * with Quasar's font; the palette, dark mode and radius are the Tailwind theme's.
+	 * Kept so a saved look named quasar still loads. The theme provider draws it as Bootstrap.
 	 */
 	Quasar = "quasar",
+	/** Bootstrap 5: system font, bordered fields, filled primary buttons. */
+	Bootstrap = "bootstrap",
+	/** Babylon.js Editor chrome: Inter, 8px corners, #222 / #333 when dark. */
+	Babylon = "babylon",
 }
 
-export const AllKits: readonly WinKit[] = [WinKit.Classic, WinKit.Tailwind, WinKit.Quasar];
+export const AllKits: readonly WinKit[] = [WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon];
 
 /** The kit's name for people. */
-export const KitLabels: Readonly<Record<WinKit, string>> = { [WinKit.Classic]: "Windows (Classic)", [WinKit.Tailwind]: "Tailwind", [WinKit.Quasar]: "Quasar" };
+export const KitLabels: Readonly<Record<WinKit, string>> = {
+	[WinKit.Classic]: "Windows (Classic)",
+	[WinKit.Tailwind]: "Tailwind",
+	[WinKit.Quasar]: "Bootstrap",
+	[WinKit.Bootstrap]: "Bootstrap",
+	[WinKit.Babylon]: "Babylon",
+};
 
 /** Every colour palette of Tailwind CSS 4, in Tailwind's order: any of them can be the accent. */
 export const TailwindAccents: readonly string[] = [
@@ -40,8 +49,13 @@ export interface TailwindTheme {
 
 export const DefaultTailwindTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "indigo", Neutral: "zinc", Dark: false, Radius: "md" });
 
-/** The Quasar kit starts in Quasar's own colours: its primary is a blue, its corners small. */
+/** Bootstrap's blue, small corners. Also the stand-in for a saved Quasar look. */
 export const DefaultQuasarTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" });
+
+export const DefaultBootstrapTheme: Readonly<TailwindTheme> = DefaultQuasarTheme;
+
+/** Babylon's indigo accent. Dark is the editor's usual panels. */
+export const DefaultBabylonTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "lg" });
 
 /** The classes that select a Tailwind theme on the kit's root element. */
 export function TailwindThemeClasses(theme: TailwindTheme): string[] {
@@ -55,9 +69,20 @@ export function TailwindThemeClasses(theme: TailwindTheme): string[] {
  * its own) and the palette's variables - not the Tailwind kit's look. A palette other than Quasar's default replaces
  * Quasar's primary colour.
  */
-export function QuasarThemeClasses(theme: TailwindTheme): string[] {
-	const classes = ["win-kit--quasar", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
-	if (theme.Accent !== DefaultQuasarTheme.Accent) classes.push("qk-brand--palette");
+/** Classes for the Bootstrap kit. A saved Quasar look uses the same classes. */
+export function BootstrapThemeClasses(theme: TailwindTheme): string[] {
+	const classes = ["win-kit--bootstrap", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
+	if (theme.Accent !== DefaultBootstrapTheme.Accent) classes.push("bk-brand--palette");
+	if (theme.Dark) classes.push("tw-dark");
+	return classes;
+}
+
+/** @deprecated Draws as Bootstrap. */
+export const QuasarThemeClasses = BootstrapThemeClasses;
+
+export function BabylonThemeClasses(theme: TailwindTheme): string[] {
+	const classes = ["win-kit--babylon", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
+	if (theme.Accent !== DefaultBabylonTheme.Accent) classes.push("bb-brand--palette");
 	if (theme.Dark) classes.push("tw-dark");
 	return classes;
 }

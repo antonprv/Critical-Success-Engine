@@ -70,11 +70,12 @@ describe("the project browser", () => {
 		const { doc, wear } = await Make();
 		const theme = doc(BrowserId).Controller<ComboBoxController<number>>("Theme");
 		expect(theme.Options.map((o) => o.Label)).toEqual(ThemeChoices.map((c) => c.Label));
-		expect(ThemeChoices.length).toBe(14);
+		expect(ThemeChoices.some((choice) => choice.Label === "Babylon (dark)")).toBe(true);
 		expect(theme.SelectedIndex).toBe(5);
-		theme.Choose(13);
-		expect(wear).toHaveBeenLastCalledWith(ThemeChoices[13]);
-		expect(ThemeChoices[13]!.Tailwind.Dark).toBe(true);
+		const dark = ThemeChoices.findIndex((choice) => choice.Label === "Bootstrap (dark)");
+		theme.Choose(dark);
+		expect(wear).toHaveBeenLastCalledWith(ThemeChoices[dark]);
+		expect(ThemeChoices[dark]!.Tailwind.Dark).toBe(true);
 	});
 });
 

@@ -28,7 +28,7 @@ export interface ProgramPage {
 	Storage?: StorageBackend;
 }
 
-export const DefaultProgramTheme: ProgramTheme = { Kit: WinKit.Quasar, Theme: WinTheme.XpBlue };
+export const DefaultProgramTheme: ProgramTheme = { Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } };
 
 /** The page's look, which a program changes on the fly (SetTheme). */
 const look = reactive<ProgramTheme>({ ...DefaultProgramTheme });

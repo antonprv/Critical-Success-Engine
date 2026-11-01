@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DefaultQuasarTheme, DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
+import { DefaultBabylonTheme, DefaultBootstrapTheme, DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
 import { AllThemes, WinTheme } from "./Themes";
 
 /** A named look every engine program can wear from its theme combo. */
@@ -19,11 +19,13 @@ export const ToolThemes: readonly ToolThemePreset[] = [
 	})),
 	{ Label: "Tailwind (light)", Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme } },
 	{ Label: "Tailwind (dark)", Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } },
-	{ Label: "Quasar (light)", Kit: WinKit.Quasar, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultQuasarTheme } },
-	{ Label: "Quasar (dark)", Kit: WinKit.Quasar, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultQuasarTheme, Dark: true } },
+	{ Label: "Bootstrap (light)", Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBootstrapTheme } },
+	{ Label: "Bootstrap (dark)", Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBootstrapTheme, Dark: true } },
+	{ Label: "Babylon (light)", Kit: WinKit.Babylon, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBabylonTheme, Dark: false } },
+	{ Label: "Babylon (dark)", Kit: WinKit.Babylon, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBabylonTheme } },
 ];
 
-export const DefaultToolThemeIndex = ToolThemes.findIndex((theme) => theme.Label === "Quasar (dark)");
+export const DefaultToolThemeIndex = ToolThemes.findIndex((theme) => theme.Label === "Bootstrap (dark)");
 
 /**
  * A stored theme: its label, or a leftover index from the five-theme combo
@@ -31,11 +33,12 @@ export const DefaultToolThemeIndex = ToolThemes.findIndex((theme) => theme.Label
  */
 export function ToolThemeIndex(saved: unknown, fallback = DefaultToolThemeIndex): number {
 	if (typeof saved === "string") {
-		const index = ToolThemes.findIndex((theme) => theme.Label === saved);
+		const label = saved === "Quasar (light)" ? "Bootstrap (light)" : saved === "Quasar (dark)" ? "Bootstrap (dark)" : saved;
+		const index = ToolThemes.findIndex((theme) => theme.Label === label);
 		return index >= 0 ? index : fallback;
 	}
 	if (typeof saved !== "number" || !Number.isInteger(saved)) return fallback;
-	const legacy = ["Quasar (light)", "Quasar (dark)", "Tailwind (light)", "Windows XP (Blue)", "Windows 7 (Aero)"];
+	const legacy = ["Bootstrap (light)", "Bootstrap (dark)", "Tailwind (light)", "Windows XP (Blue)", "Windows 7 (Aero)"];
 	if (saved >= 0 && saved < legacy.length) {
 		return ToolThemes.findIndex((theme) => theme.Label === legacy[saved]);
 	}

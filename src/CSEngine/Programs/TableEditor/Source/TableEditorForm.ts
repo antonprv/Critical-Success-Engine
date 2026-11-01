@@ -5,7 +5,7 @@ import { Access, Accesses, Severity, TableDocument, TableExtension, type Diagnos
 import { Form, SetProgramTheme, type ProgramNative, type ProgramTheme } from "@cse/program";
 import { BridgeFileSystem, SolutionModel, ViewMode, type FileEntry, type ProjectFileSystem } from "@cse/solution";
 import {
-	MessageBoxButtons, MessageBoxResult,
+	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
 	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
@@ -26,13 +26,10 @@ const Filters: Record<RowFilter, ((row: DataGridRow) => boolean) | null> = {
 	[RowFilter.Changed]: (row) => row.Modified === true,
 };
 
-export const Themes: { Label: string; Theme: ProgramTheme; }[] = [
-	{ Label: "Quasar", Theme: { Kit: "quasar", Theme: "xp-blue" } },
-	{ Label: "Quasar (dark)", Theme: { Kit: "quasar", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } } },
-	{ Label: "Tailwind", Theme: { Kit: "tailwind", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: false, Radius: "md" } } },
-	{ Label: "Windows XP", Theme: { Kit: "classic", Theme: "xp-blue" } },
-	{ Label: "Windows 7", Theme: { Kit: "classic", Theme: "win7-aero" } },
-];
+export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
+	Label: theme.Label,
+	Theme: { Kit: theme.Kit, Theme: theme.Theme, Tailwind: theme.Tailwind },
+}));
 
 const IsTable = (path: string): boolean => path.toLowerCase().endsWith(TableExtension);
 const Folder = (path: string): string => path.replace(/[\\/][^\\/]*$/, "");
@@ -75,9 +72,9 @@ export class TableEditorForm extends Form {
 	public override OnConstruct(): void {
 		const themes = this.Widget<ComboBoxController<number>>("ThemeBox");
 		themes.Options.splice(0, themes.Options.length, ...Themes.map((t, index) => ({ Value: index, Label: t.Label })));
-		const theme = this.Settings.Get("TableEditor.Theme", 0);
+		const theme = ToolThemeIndex(this.Settings.Get("TableEditor.Theme", Themes.find((item) => item.Label === "Bootstrap (dark)")!.Label));
 		themes.Choose(theme);
-		SetProgramTheme(Themes[theme]?.Theme ?? Themes[0]!.Theme);
+		SetProgramTheme(Themes[theme]!.Theme);
 		const languages = this.Widget<ComboBoxController<string>>("LanguageBox");
 		languages.Options.splice(0, languages.Options.length, ...CSTablesRuntime.Languages.map((code) => ({ Value: code, Label: code })));
 		languages.Choose(CSTablesRuntime.Languages.indexOf(CSTablesRuntime.Language));
@@ -85,7 +82,7 @@ export class TableEditorForm extends Form {
 		access.Options.splice(0, access.Options.length, ...Accesses.map((a) => ({ Value: a, Label: a })));
 		this.On("ThemeBox", "change", (index) => {
 			SetProgramTheme(Themes[index as number]!.Theme);
-			this.Settings.Set("TableEditor.Theme", index as number);
+			this.Settings.Set("TableEditor.Theme", Themes[index as number]!.Label);
 		});
 		// a combo box's change: (index, value)
 		this.On("LanguageBox", "change", (_index, code) => void CSTablesRuntime.SetLanguage(code as string).then(() => {

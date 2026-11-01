@@ -10,16 +10,18 @@ describe("ToolThemes", () => {
 	it("lists every classic theme, then Tailwind and Quasar light and dark", () => {
 		expect(ToolThemes.map((theme) => theme.Label)).toEqual([
 			...AllThemes.map((theme) => theme.Name),
-			"Tailwind (light)", "Tailwind (dark)", "Quasar (light)", "Quasar (dark)",
+			"Tailwind (light)", "Tailwind (dark)", "Bootstrap (light)", "Bootstrap (dark)", "Babylon (light)", "Babylon (dark)",
 		]);
-		expect(ToolThemes[DefaultToolThemeIndex]!.Label).toBe("Quasar (dark)");
+		expect(ToolThemes[DefaultToolThemeIndex]!.Label).toBe("Bootstrap (dark)");
 		expect(ToolThemes.filter((theme) => theme.Kit === WinKit.Classic)).toHaveLength(AllThemes.length);
 	});
 
 	it("reads a stored label, a leftover five-theme index, or falls back", () => {
 		expect(ToolThemeIndex("Windows XP (Blue)")).toBe(ToolThemes.findIndex((theme) => theme.Label === "Windows XP (Blue)"));
 		expect(ToolThemeIndex("no such theme")).toBe(DefaultToolThemeIndex);
-		expect(ToolThemeIndex(1)).toBe(ToolThemes.findIndex((theme) => theme.Label === "Quasar (dark)"));
+		expect(ToolThemeIndex(1)).toBe(ToolThemes.findIndex((theme) => theme.Label === "Bootstrap (dark)"));
+		expect(ToolThemeIndex("Quasar (dark)")).toBe(ToolThemes.findIndex((theme) => theme.Label === "Bootstrap (dark)"));
+		expect(ToolThemeIndex("Quasar (light)")).toBe(ToolThemes.findIndex((theme) => theme.Label === "Bootstrap (light)"));
 		expect(ToolThemeIndex(4)).toBe(ToolThemes.findIndex((theme) => theme.Label === "Windows 7 (Aero)"));
 		expect(ToolThemeIndex(DefaultToolThemeIndex)).toBe(DefaultToolThemeIndex);
 		expect(ToolThemeIndex(99)).toBe(DefaultToolThemeIndex);

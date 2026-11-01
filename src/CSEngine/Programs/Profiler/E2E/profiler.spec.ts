@@ -152,12 +152,12 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 
 	// the themes, as the project manager's
 	const themes = widget(page, "ThemeBox");
-	for (const theme of ["Windows XP (Blue)", "Tailwind (light)", "Quasar (dark)"]) {
+	for (const theme of ["Windows XP (Blue)", "Tailwind (light)", "Bootstrap (dark)", "Babylon (dark)"]) {
 		await themes.click();
 		await page.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: theme }).first().click();
 		await page.screenshot({ path: join(shots, `profiler-theme-${theme.replace(/\W+/gu, "-").toLowerCase()}.png`) });
 	}
-	await expect(widget(page, "ThemeBox")).toContainText("Quasar (dark)");
+	await expect(widget(page, "ThemeBox")).toContainText("Babylon (dark)");
 
 	// An optional real engine recording exercises a full-sized sampled tree.
 	const realTrace = process.env["PROFILER_REAL_TRACE"];

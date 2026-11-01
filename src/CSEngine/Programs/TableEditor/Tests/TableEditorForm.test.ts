@@ -143,9 +143,10 @@ describe("the table editor's window", () => {
 		const storage = new MemoryBackend();
 		const first = await Open({ storage });
 		const themes = first.doc.Controller<ComboBoxController<number>>("ThemeBox");
-		themes.Choose(2);
+		const tailwind = Themes.findIndex((theme) => theme.Label === "Tailwind (light)");
+		themes.Choose(tailwind);
 		expect(ProgramLook().Kit).toBe("tailwind");
-		expect(Application.Host.Settings.Get("TableEditor.Theme", 0)).toBe(2);
+		expect(Application.Host.Settings.Get("TableEditor.Theme", "")).toBe("Tailwind (light)");
 		first.doc.Controller<ComboBoxController<string>>("LanguageBox").Choose(0);
 		await flushPromises();
 		expect(CSTablesRuntime.Language).toBe("ru");
@@ -155,7 +156,7 @@ describe("the table editor's window", () => {
 
 		await CSTablesRuntime.SetLanguage("en");
 		const second = await Open({ storage: new MemoryBackend({ "TableEditor.Theme": 99 }) });
-		expect(ProgramLook()).toEqual(Themes[0]!.Theme);
+		expect(ProgramLook()).toEqual(Themes.find((theme) => theme.Label === "Bootstrap (dark)")!.Theme);
 		second.unmount();
 	});
 
