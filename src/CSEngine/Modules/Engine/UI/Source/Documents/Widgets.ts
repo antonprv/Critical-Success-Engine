@@ -13,6 +13,7 @@ import WinProgressBar from "../Components/WinProgressBar.vue";
 import WinRadioGroup from "../Components/WinRadioGroup.vue";
 import WinSlider from "../Components/WinSlider.vue";
 import WinSpinner from "../Components/WinSpinner.vue";
+import WinMenuBar from "../Components/WinMenuBar.vue";
 import WinStatusBar from "../Components/WinStatusBar.vue";
 import WinToast from "../Components/WinToast.vue";
 import WinTextBox from "../Components/WinTextBox.vue";
@@ -36,6 +37,7 @@ import { ProgressBarController } from "../Controls/ProgressBarController";
 import { RadioGroupController } from "../Controls/RadioGroupController";
 import { SliderController } from "../Controls/SliderController";
 import { SpinnerController } from "../Controls/SpinnerController";
+import { MenuController } from "../Controls/MenuController";
 import { StatusBarController } from "../Controls/StatusBarController";
 import { ToastController } from "../Controls/ToastController";
 import { TextBoxController } from "../Controls/TextBoxController";
@@ -74,6 +76,7 @@ export const enum WidgetType {
 	GameButton = "gamebutton",
 	ListBox = "listbox",
 	StatusBar = "statusbar",
+	MenuBar = "menubar",
 	Toast = "toast",
 	SolutionTree = "solutiontree",
 	DataGrid = "datagrid",
@@ -480,6 +483,11 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Type: WidgetType.StatusBar, Label: "Status bar", Container: false, Size: [300, 22], Events: [], Component: Control(WinStatusBar),
 		Props: [Prop("Panels", "Panels", PropKind.Lines, ["Ready"])],
 		CreateController: (node) => UseControl(new StatusBarController({ Panels: P(node).lines("Panels").map((panel) => ({ Text: panel })) })),
+	})
+	.Register({
+		Type: WidgetType.MenuBar, Label: "Menu bar", Container: false, Size: [320, 28], Events: ["invoke", "open-change", "check-change"],
+		Props: [], Component: Control(WinMenuBar),
+		CreateController: () => UseControl(new MenuController({ Items: [] })),
 	});
 
 //#endregion

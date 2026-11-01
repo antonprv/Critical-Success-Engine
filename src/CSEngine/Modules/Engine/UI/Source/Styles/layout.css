@@ -1,5 +1,8 @@
 /* Structure of layouts made in the designer and of forms: shared by every kit. */
 
+html, body { height: 100%; margin: 0; }
+.win-root { position: relative; height: 100%; }
+
 /* ---------- layouts made in the designer ---------- */
 
 /* A layout is laid out by its anchors: whatever the screen size, nothing scrolls. */
@@ -44,7 +47,10 @@
 .win-layout--design .win-layout__node { pointer-events: auto; cursor: move; }
 .win-layout--design .win-layout__node--canvas { cursor: default; outline: 1px dashed rgba(0, 0, 0, 0.25); }
 .win-layout__node--selected, .win-layout--design .win-layout__node.win-layout__node--selected { outline: 1px dashed #0a64ff; outline-offset: 1px; z-index: 1; }
-.win-layout__handle { position: absolute; width: 7px; height: 7px; border: 1px solid #0a64ff; background: #fff; }
+.win-layout__handle { position: absolute; width: 7px; height: 7px; border: 1px solid var(--kit-panel, #fff); background: var(--kit-primary, #0a64ff); }
+.win-layout .win-menubar { min-height: 0; height: 100%; align-items: center; }
+.win-desktop--docked .win-taskbar { display: none; }
+.win-desktop--docked .win-window { border-radius: 0; box-shadow: none; }
 .win-layout__handle--right { right: -4px; top: calc(50% - 4px); cursor: ew-resize; }
 .win-layout__handle--bottom { bottom: -4px; left: calc(50% - 4px); cursor: ns-resize; }
 .win-layout__handle--corner { right: -4px; bottom: -4px; cursor: nwse-resize; }

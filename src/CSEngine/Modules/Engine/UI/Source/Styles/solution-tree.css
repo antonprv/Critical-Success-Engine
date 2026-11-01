@@ -1,6 +1,6 @@
 /* Solution Explorer's tree (WinSolutionTree): its structure, flags and icons, shared by every kit (the rows are the kits' .win-tree items). */
 
-.win-solution { position: relative; overflow: auto; }
+.win-solution { position: relative; overflow: auto; background: var(--kit-field, var(--window, Canvas)); color: inherit; }
 .win-solution__space { position: relative; min-height: 100%; }
 .win-solution__rows { position: absolute; top: 0; left: 0; right: 0; }
 .win-solution__row { box-sizing: border-box; }

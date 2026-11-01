@@ -104,8 +104,10 @@ describe("a program", () => {
 
 	it("wears the project's theme and changes it on the fly", async () => {
 		const mount = document.createElement("div");
+		const native = Native();
+		native.SetChrome = vi.fn(async () => undefined);
 		const app = await StartProgram(mount, {
-			Name: "Themed", Manifest: Manifest(), Documents: { "Main.ui.json": Layout("Main") }, Native: Native(), Storage: new MemoryBackend(),
+			Name: "Themed", Manifest: Manifest(), Documents: { "Main.ui.json": Layout("Main") }, Native: native, Storage: new MemoryBackend(),
 			Theme: { Kit: "tailwind", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "md" } },
 			Main: () => undefined,
 		});
@@ -115,6 +117,12 @@ describe("a program", () => {
 		await flushPromises();
 		expect(ProgramLook().Tailwind).toBeUndefined();
 		expect(mount.querySelector(".win-kit--classic")).not.toBeNull();
+		SetProgramTheme({ Kit: "babylon", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "lg" } });
+		SetProgramTheme({ Kit: "babylon", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: false, Radius: "lg" } });
+		SetProgramTheme({ Kit: "tailwind", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" } });
+		SetProgramTheme({ Kit: "bootstrap", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" } });
+		SetProgramTheme({ Kit: "quasar", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } });
+		SetProgramTheme({ Kit: "bootstrap", Theme: "xp-blue" });
 		app.unmount();
 	});
 

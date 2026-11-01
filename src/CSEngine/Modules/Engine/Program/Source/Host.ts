@@ -5,7 +5,7 @@ import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { UiManager, UiScriptRegistry, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
 import { Application } from "./Application";
-import { NativeOf, type ProgramNative } from "./Native";
+import { BrowserNative, NativeOf, type ProgramNative } from "./Native";
 
 /** A program's look: the project's Ui.Theme (.cseproject); Quasar's own when it names none. */
 export interface ProgramTheme {
@@ -32,10 +32,21 @@ export const DefaultProgramTheme: ProgramTheme = { Kit: WinKit.Bootstrap, Theme:
 
 /** The page's look, which a program changes on the fly (SetTheme). */
 const look = reactive<ProgramTheme>({ ...DefaultProgramTheme });
+let chromeNative: ProgramNative = new BrowserNative();
+
+/** The title bar follows the kit: a dark theme is not a light strip above the page. */
+function ChromeOf(theme: ProgramTheme): { Color: string; Symbol: string; } {
+	const dark = theme.Kit !== WinKit.Classic && theme.Tailwind?.Dark === true;
+	if (theme.Kit === WinKit.Babylon) return dark ? { Color: "#222222", Symbol: "#f4f4f5" } : { Color: "#fafafa", Symbol: "#232323" };
+	if (theme.Kit === WinKit.Tailwind) return dark ? { Color: "#0a0a0a", Symbol: "#fafafa" } : { Color: "#f5f5f5", Symbol: "#171717" };
+	if (theme.Kit === WinKit.Bootstrap || theme.Kit === WinKit.Quasar) return dark ? { Color: "#212529", Symbol: "#dee2e6" } : { Color: "#f8f9fa", Symbol: "#212529" };
+	return { Color: "#ece9d8", Symbol: "#000000" };
+}
 
 /** Changes the program's look without a restart (the template's theme switch). */
 export function SetProgramTheme(theme: ProgramTheme): void {
 	Object.assign(look, { Tailwind: undefined }, theme);
+	void chromeNative.SetChrome?.(ChromeOf(theme));
 }
 
 export function ProgramLook(): Readonly<ProgramTheme> {
@@ -53,12 +64,13 @@ export async function StartProgram(mount: Element, page: ProgramPage): Promise<A
 		if (text === undefined) throw new Error(`${path} is not among the program's documents`);
 		return text;
 	} });
+	chromeNative = page.Native ?? NativeOf();
 	SetProgramTheme(page.Theme ?? DefaultProgramTheme);
 	const app = createApp({
 		render: () => h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program" }, () => h(WinUiHost, { manager })),
 	});
 	app.mount(mount);
-	const native = page.Native ?? NativeOf();
+	const native = chromeNative;
 	await native.SetTitle(page.Name);
 	const settings = new SettingsStorage(page.Storage ?? new IndexedDbBackend(`cse-program-${page.Name}`));
 	await Application.Start({ Manifest: page.Manifest, Manager: manager, Scripts: scripts, Native: native, Settings: settings }, page.Main);

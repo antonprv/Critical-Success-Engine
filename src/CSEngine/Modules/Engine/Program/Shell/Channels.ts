@@ -11,6 +11,7 @@ export const ProgramChannels = {
 	ReadBytes: "program:read-bytes",
 	WriteText: "program:write-text",
 	SetTitle: "program:set-title",
+	SetChrome: "program:set-chrome",
 	Quit: "program:quit",
 	ProjectOf: "program:project-of",
 	FilesList: "program:files-list",

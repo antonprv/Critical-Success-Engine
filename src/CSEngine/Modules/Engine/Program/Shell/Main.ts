@@ -108,6 +108,11 @@ function Register(): void {
 		renameSync(temporary, file);
 	});
 	handle(ProgramChannels.SetTitle, (_event, title: string) => window?.setTitle(title));
+	handle(ProgramChannels.SetChrome, (_event, colors: { Color: string; Symbol: string; }) => {
+		if (!window) return;
+		window.setBackgroundColor(colors.Color);
+		window.setTitleBarOverlay({ color: colors.Color, symbolColor: colors.Symbol, height: 32 });
+	});
 	handle(ProgramChannels.ProjectOf, (_event, file: string) => {
 		Checked(file);
 		const project = ProjectOf(file);
@@ -141,6 +146,8 @@ function Register(): void {
 function Open(): void {
 	window = new BrowserWindow({
 		title: __CSE_PROGRAM_NAME__, width: 960, height: 640, show: true, autoHideMenuBar: true,
+		backgroundColor: "#212529",
+		titleBarOverlay: { color: "#212529", symbolColor: "#dee2e6", height: 32 },
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	const smoke = Argument("--cse-smoke");

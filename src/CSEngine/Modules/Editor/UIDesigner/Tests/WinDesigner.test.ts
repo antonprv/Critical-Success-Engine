@@ -51,7 +51,7 @@ describe("WinDesigner: building", () => {
 	it("starts with the given layout (or an empty one), the palette, and an empty hierarchy", () => {
 		const { wrapper } = Mount();
 		expect(wrapper.findAll('[data-group="Controls"] .win-designer__palette-item').map((i) => i.text())).toEqual([
-			"Window", "Group box", "Label", "Image", "Button", "Check box", "Radio buttons", "Text box", "Spinner", "Combo box", "Progress bar", "Toast", "Slider", "Stick (touch)", "Game button (touch)", "List box", "Status bar", "Solution tree", "Data grid",
+			"Window", "Desktop", "Group box", "Label", "Image", "Button", "Check box", "Radio buttons", "Text box", "Spinner", "Combo box", "Progress bar", "Toast", "Slider", "Stick (touch)", "Game button (touch)", "List box", "Status bar", "Menu bar", "Solution tree", "Data grid",
 		]);
 		// then the developer console's and the profiler's widgets, then Quasar's components, by Quasar's groups
 		expect(wrapper.findAll(".win-designer__palette-group").map((group) => group.attributes("data-group"))).toEqual(["Controls", "Developer", "Profiler", ...QuasarGroups.map((group) => `Quasar: ${group}`)]);
@@ -66,7 +66,7 @@ describe("WinDesigner: building", () => {
 
 	it("clicking a palette item adds that widget; it appears on the canvas and in the hierarchy, selected", async () => {
 		const { wrapper, designer } = Mount();
-		await wrapper.findAll(".win-designer__palette-item")[4]!.trigger("click");
+		await wrapper.findAll(".win-designer__palette-item")[5]!.trigger("click");
 		expect(designer.SelectedName).toBe("Button1");
 		expect(wrapper.find('.win-designer__canvas [data-name="Button1"]').classes()).toContain("win-layout__node--selected");
 		expect(wrapper.get(".win-designer__tree-item--selected").text()).toBe("Button1");
@@ -77,7 +77,7 @@ describe("WinDesigner: building", () => {
 		const { wrapper, designer } = Mount();
 		designer.Add(WidgetType.Window, { X: 100, Y: 100 });
 		await nextTick();
-		const item = wrapper.findAll(".win-designer__palette-item")[4]!;
+		const item = wrapper.findAll(".win-designer__palette-item")[5]!;
 		const setData = vi.fn();
 		const start = new MouseEvent("dragstart", { bubbles: true });
 		Object.defineProperty(start, "dataTransfer", { value: { setData, effectAllowed: "" } });

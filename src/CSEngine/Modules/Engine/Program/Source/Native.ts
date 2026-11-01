@@ -47,6 +47,8 @@ export interface ProgramNative {
 	/** Writes a file the user picked to save to (atomically: a crash leaves the old one whole). */
 	WriteText(path: string, text: string): Promise<void>;
 	SetTitle(title: string): Promise<void>;
+	/** Paints the operating system's title bar so a dark theme is not a light strip (a browser ignores it). */
+	SetChrome?(colors: { Color: string; Symbol: string; }): Promise<void>;
 	/**
 	 * The project a file belongs to: the nearest folder above it holding a .cseproject (null: none). The folder is then
 	 * granted, as one picked in a dialog is.
@@ -93,6 +95,8 @@ export class BrowserNative implements ProgramNative {
 	public async WriteText(path: string, text: string): Promise<void> {
 		this._files.set(path, text);
 	}
+
+	public async SetChrome(): Promise<void> { /* a browser tab has no title bar of its own */ }
 
 	public async SetTitle(title: string): Promise<void> {
 		this._window.document.title = title;

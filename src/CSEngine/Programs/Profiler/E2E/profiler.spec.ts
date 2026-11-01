@@ -114,10 +114,10 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 	await page.mouse.down();
 	await page.mouse.move(timersBox.x + 80, timersBox.y + 48, { steps: 4 });
 	await page.mouse.up();
-	await widget(page, "ResetLayoutButton").click();
+	await widget(page, "Menu").getByRole("button", { name: "Layout" }).click();
+	await page.getByRole("menuitemcheckbox", { name: "Insights" }).click();
 
 	// every panel of the lower part, one at a time
-	const views = widget(page, "ViewBox");
 	const panels: [string, string, string][] = [
 		["Frame drops (1% / 0.1%)", "Drops", "GC Major 6.50 ms on Render"],
 		["Thread stalls", "Stalls", "Physics"],
@@ -127,37 +127,40 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		["CPU call tree", "Cpu", "Draw"],
 	];
 	for (const [label, grid, text] of panels) {
-		await views.click();
-		await page.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: label }).first().click();
+		await widget(page, "Menu").getByRole("button", { name: "Window" }).click();
+		await page.getByRole("menuitem", { name: "Details panel" }).click();
+		await page.getByRole("menuitemcheckbox", { name: label }).click();
 		await expect(widget(page, grid)).toBeVisible();
 		await expect(widget(page, grid)).toContainText(text);
 		await page.screenshot({ path: join(shots, `profiler-${grid.toLowerCase()}.png`) });
 	}
 	await expect(widget(page, "Collected")).toContainText("Tick RenderWorker:120");
-	await widget(page, "CpuAllButton").click();
+	await widget(page, "Menu").getByRole("button", { name: "Window" }).click();
+	await page.getByRole("menuitem", { name: "CPU: whole trace" }).click();
 	await expect(widget(page, "Status")).toContainText("CPU: sampled over the whole trace");
 	await expect(widget(page, "Cpu")).toContainText("Draw");
 	await expect(widget(page, "Cpu")).toContainText("RenderWorker.js");
 	await widget(page, "Cpu").locator(".win-datagrid__row").filter({ hasText: "Draw" }).click();
-	await widget(page, "StackButton").click();
+	await widget(page, "Menu").getByRole("button", { name: "Window" }).click();
+	await page.getByRole("menuitem", { name: "Call stack" }).click();
 	await expect(widget(page, "Status")).toContainText("Loop");
 	await expect(widget(page, "Status")).toContainText("Draw");
 	await page.screenshot({ path: join(shots, "profiler-cpu-whole-trace.png") });
 	await expect(widget(page, "Memory").locator("polyline")).toHaveCount(1);
 	// a drop's row shows its frame
-	await views.click();
-	await page.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: "Frame drops" }).first().click();
+	await widget(page, "Menu").getByRole("button", { name: "Window" }).click();
+	await page.getByRole("menuitem", { name: "Details panel" }).click();
+	await page.getByRole("menuitemcheckbox", { name: "Frame drops" }).click();
 	await widget(page, "Drops").locator(".win-datagrid__row").nth(1).dblclick();
 	await expect(widget(page, "Frames").locator('.frame-track__bar[fill="rgb(255,200,60)"]')).toHaveCount(1);
 
 	// the themes, as the project manager's
-	const themes = widget(page, "ThemeBox");
 	for (const theme of ["Windows XP (Blue)", "Tailwind (light)", "Bootstrap (dark)", "Babylon (dark)"]) {
-		await themes.click();
-		await page.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: theme }).first().click();
+		await widget(page, "Menu").getByRole("button", { name: "Theme" }).click();
+		await page.getByRole("menuitemcheckbox", { name: theme }).click();
 		await page.screenshot({ path: join(shots, `profiler-theme-${theme.replace(/\W+/gu, "-").toLowerCase()}.png`) });
 	}
-	await expect(widget(page, "ThemeBox")).toContainText("Babylon (dark)");
+	await expect(page.locator(".win-root")).toHaveClass(/win-kit--babylon/);
 
 	// An optional real engine recording exercises a full-sized sampled tree.
 	const realTrace = process.env["PROFILER_REAL_TRACE"];
@@ -167,8 +170,9 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		const realPage = await app.firstWindow();
 		await realPage.setViewportSize({ width: 1280, height: 800 });
 		await expect(widget(realPage, "Summary")).toContainText("frames", { timeout: 30_000 });
-		await widget(realPage, "ViewBox").click();
-		await realPage.locator(".win-combobox__item, .win-combobox__option, [role=option]", { hasText: "CPU call tree" }).first().click();
+		await widget(realPage, "Menu").getByRole("button", { name: "Window" }).click();
+		await realPage.getByRole("menuitem", { name: "Details panel" }).click();
+		await realPage.getByRole("menuitemcheckbox", { name: "CPU call tree" }).click();
 		await expect(widget(realPage, "Cpu")).toContainText("(root)");
 		await realPage.screenshot({ path: join(shots, "profiler-cpu-real.png") });
 		await widget(realPage, "Frames").locator(".frame-track__bar").nth(100).click();
@@ -179,7 +183,8 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 			await app.evaluate(({ dialog }, folder) => {
 				Object.defineProperty(dialog, "showOpenDialog", { configurable: true, value: async () => ({ canceled: false, filePaths: [folder] }) });
 			}, realSymbols);
-			await widget(realPage, "SymbolsButton").click();
+			await widget(realPage, "Menu").getByRole("button", { name: "File" }).click();
+			await realPage.getByRole("menuitem", { name: "Load symbols..." }).click();
 			await expect(widget(realPage, "Status")).toContainText("source maps", { timeout: 30_000 });
 			await widget(realPage, "Cpu").locator(".win-datagrid").evaluate((element, scroll) => {
 				element.scrollTop = scroll;

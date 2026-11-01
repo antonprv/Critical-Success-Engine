@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { provide, ref } from "vue";
+import { computed, provide, ref } from "vue";
 import type { Area, WindowController } from "../Controls/WindowController";
 import { WindowManager } from "../Controls/WindowManager";
 import { UseControl } from "../Core/UseControl";
@@ -19,6 +19,9 @@ provide(DesktopAreaKey, Area);
 provide(WindowManagerKey, m);
 defineExpose({ manager: m, Area });
 
+/** A hidden panel is not a taskbar tab. Minimized windows stay: the tab is how they come back. */
+const shown = computed(() => m.TaskOrder.filter((window) => window.Visible && !window.Closed));
+
 /** The taskbar's rule: clicking the active window's button minimizes it, any other button brings that window up. */
 function OnTaskClick(window: WindowController): void {
 	if (window === m.ActiveWindow) window.Minimize();
@@ -33,7 +36,7 @@ function OnTaskClick(window: WindowController): void {
 		</div>
 		<div class="win-taskbar" role="toolbar" aria-label="Taskbar">
 			<button
-				v-for="(window, index) in m.TaskOrder"
+				v-for="(window, index) in shown"
 				:key="index"
 				type="button"
 				class="win-taskbar__button"

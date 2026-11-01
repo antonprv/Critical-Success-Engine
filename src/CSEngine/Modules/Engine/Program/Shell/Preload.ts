@@ -22,6 +22,7 @@ const native: ProgramNative = {
 	ReadBytes: (path) => Call(ProgramChannels.ReadBytes, path),
 	WriteText: (path, text) => Call(ProgramChannels.WriteText, path, text),
 	SetTitle: (title) => Call(ProgramChannels.SetTitle, title),
+	SetChrome: (colors) => Call(ProgramChannels.SetChrome, colors),
 	OnOpenFiles: (listener) => {
 		const handler = (_event: unknown, files: string[]): void => listener(files);
 		ipcRenderer.on(ProgramChannels.OpenFiles, handler);

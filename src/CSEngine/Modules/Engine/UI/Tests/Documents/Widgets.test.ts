@@ -7,6 +7,7 @@ import { defineComponent, h, nextTick, type PropType } from "vue";
 import { describe, expect, it } from "vitest";
 import { EventHub } from "../../Source/Core/EventHub";
 import { UseControl } from "../../Source/Core/UseControl";
+import { MenuController } from "../../Source/Controls/MenuController";
 import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type LayoutNode } from "../../Source/Documents/Layout";
 import { UiDocument } from "../../Source/Documents/UiDocument";
 import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
@@ -97,6 +98,20 @@ describe("a custom widget goes through the whole pipeline", () => {
 		await nextTick();
 		expect(wrapper.get(".rating").text()).toBe("★★★★★");
 		expect(document.Find("Box")!.Controller).toBeNull();
+	});
+
+	it("a menu bar is a widget whose items the form fills in", async () => {
+		const layout = NewLayout("Menu");
+		layout.Root.Children!.push(CreateNode(WidgetType.MenuBar, "Menu", 0, 0));
+		const document = new UiDocument(layout);
+		const wrapper = mount(WinLayoutView, { props: { document } });
+		const menu = document.Find("Menu")!.Controller as MenuController;
+		menu.Items.push({ Id: "file", Label: "&File", Items: [{ Id: "open", Label: "Open" }] });
+		await nextTick();
+		expect(wrapper.get("[role=menubar]").text()).toContain("File");
+		await wrapper.get(".win-menubar__item").trigger("click");
+		expect(menu.OpenPath).toEqual(["file"]);
+		wrapper.unmount();
 	});
 
 });

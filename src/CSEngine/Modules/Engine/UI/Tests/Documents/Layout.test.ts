@@ -25,7 +25,7 @@ describe("widget definitions", () => {
 			WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox, WidgetType.Label, WidgetType.Image, WidgetType.Button, WidgetType.CheckBox,
 			WidgetType.RadioGroup, WidgetType.TextBox, WidgetType.Spinner, WidgetType.ComboBox, WidgetType.ProgressBar, WidgetType.Toast,
 			WidgetType.DevConsole, WidgetType.StatOverlay, WidgetType.FrameTrack, WidgetType.TimingView, WidgetType.LineChart,
-			WidgetType.Slider, WidgetType.Joystick, WidgetType.GameButton, WidgetType.ListBox, WidgetType.StatusBar, WidgetType.SolutionTree, WidgetType.DataGrid,
+			WidgetType.Slider, WidgetType.Joystick, WidgetType.GameButton, WidgetType.ListBox, WidgetType.StatusBar, WidgetType.MenuBar, WidgetType.SolutionTree, WidgetType.DataGrid,
 		]);
 		for (const type of [WidgetType.Canvas, ...BuiltInWidgets.Palette]) {
 			const definition = BuiltInWidgets.Get(type)!;

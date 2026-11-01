@@ -37,6 +37,16 @@
 	--bk-shadow-24: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
 	--bk-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
+	--kit-surface: var(--bk-page);
+	--kit-panel: var(--bk-surface);
+	--kit-field: var(--bk-field);
+	--kit-ink: var(--bk-ink);
+	--kit-muted: var(--bk-muted);
+	--kit-line: var(--bk-line);
+	--kit-primary: var(--bk-primary);
+	--kit-selected: var(--bk-selected);
+	--kit-selected-ink: var(--bk-ink);
+	background: var(--bk-page);
 	color: var(--bk-ink);
 	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 	font-size: 16px;
@@ -108,9 +118,9 @@
 .win-kit--bootstrap .win-window__resize--bottom-left { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
 
 .win-kit--bootstrap .win-taskbar { display: flex; flex-shrink: 0; gap: 4px; height: 40px; padding: 4px 8px; background: var(--bk-bar); color: var(--bk-ink); border-top: 1px solid var(--bk-line); }
-.win-kit--bootstrap .win-taskbar__button { flex: 0 1 10rem; min-width: 0; max-width: 10rem; padding: 0 12px; border: 0; border-radius: var(--bk-radius); background: transparent; color: inherit; font: inherit; font-weight: 400; text-align: left; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; opacity: 0.8; }
-.win-kit--bootstrap .win-taskbar__button:hover { background: rgba(255, 255, 255, 0.15); opacity: 1; }
-.win-kit--bootstrap .win-taskbar__button--active { opacity: 1; box-shadow: inset 0 -2px 0 currentColor; }
+.win-kit--bootstrap .win-taskbar__button { flex: 0 1 10rem; min-width: 0; max-width: 10rem; padding: 0 12px; border: 0; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 400; text-align: left; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; opacity: 0.8; }
+.win-kit--bootstrap .win-taskbar__button:hover { background: var(--bk-hover); opacity: 1; }
+.win-kit--bootstrap .win-taskbar__button--active { opacity: 1; background: var(--bk-page); border-bottom-color: var(--bk-primary); box-shadow: none; }
 
 /* ---------- buttons (QBtn): flat, the default one unelevated in the primary colour ---------- */
 

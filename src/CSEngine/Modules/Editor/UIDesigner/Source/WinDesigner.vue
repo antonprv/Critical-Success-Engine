@@ -897,7 +897,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 	overflow: auto;
 	padding: 16px;
 	background-color: var(--d-surface);
-	background-image: radial-gradient(color-mix(in srgb, var(--d-ink) 16%, transparent) 1px, transparent 1.5px);
+	background-image: radial-gradient(color-mix(in srgb, var(--d-ink) 42%, transparent) 1.25px, transparent 1.6px);
 	background-size: 8px 8px;
 	background-position: 16px 16px;
 }

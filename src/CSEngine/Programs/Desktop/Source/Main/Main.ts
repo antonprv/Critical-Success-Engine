@@ -40,6 +40,8 @@ const Page = (variable: string, built: string): string => process.env[variable] 
 function Window(title: string, url: string): BrowserWindow {
 	const window = new BrowserWindow({
 		title, width: 900, height: 620, show: true,
+		backgroundColor: "#222222",
+		titleBarOverlay: { color: "#222222", symbolColor: "#f4f4f5", height: 32 },
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	window.setMenuBarVisibility(false);

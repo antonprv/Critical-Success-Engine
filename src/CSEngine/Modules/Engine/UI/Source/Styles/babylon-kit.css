@@ -37,6 +37,16 @@
 	--bb-shadow-24: 0 11px 15px -7px rgba(0, 0, 0, 0.2), 0 24px 38px 3px rgba(0, 0, 0, 0.14), 0 9px 46px 8px rgba(0, 0, 0, 0.12);
 	--bb-ease: cubic-bezier(0.25, 0.8, 0.5, 1);
 
+	--kit-surface: var(--bb-page);
+	--kit-panel: var(--bb-surface);
+	--kit-field: var(--bb-field);
+	--kit-ink: var(--bb-ink);
+	--kit-muted: var(--bb-muted);
+	--kit-line: var(--bb-line);
+	--kit-primary: var(--bb-primary);
+	--kit-selected: var(--bb-selected);
+	--kit-selected-ink: var(--bb-ink);
+	background: var(--bb-page);
 	color: var(--bb-ink);
 	font-family: Inter, system-ui, sans-serif;
 	font-size: 14px;
@@ -111,9 +121,9 @@
 .win-kit--babylon .win-window__resize--bottom-left { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
 
 .win-kit--babylon .win-taskbar { display: flex; flex-shrink: 0; gap: 4px; height: 36px; padding: 4px 8px; background: var(--bb-bar); color: var(--bb-ink); border-top: 1px solid var(--bb-line); }
-.win-kit--babylon .win-taskbar__button { flex: 0 1 10rem; min-width: 0; max-width: 10rem; padding: 0 12px; border: 0; border-radius: var(--bb-radius); background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; opacity: 0.8; }
-.win-kit--babylon .win-taskbar__button:hover { background: rgba(255, 255, 255, 0.15); opacity: 1; }
-.win-kit--babylon .win-taskbar__button--active { opacity: 1; box-shadow: inset 0 -2px 0 currentColor; }
+.win-kit--babylon .win-taskbar__button { flex: 0 1 10rem; min-width: 0; max-width: 10rem; padding: 0 12px; border: 0; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; opacity: 0.8; }
+.win-kit--babylon .win-taskbar__button:hover { background: var(--bb-hover); opacity: 1; }
+.win-kit--babylon .win-taskbar__button--active { opacity: 1; background: var(--bb-page); border-bottom-color: var(--bb-primary); box-shadow: none; }
 
 /* ---------- buttons (QBtn): flat, the default one unelevated in the primary colour ---------- */
 

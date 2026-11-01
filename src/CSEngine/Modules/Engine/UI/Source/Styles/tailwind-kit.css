@@ -60,6 +60,7 @@
 	--kit-tip: var(--neutral-900);
 	--kit-tip-ink: var(--neutral-50);
 	color-scheme: light;
+	background: var(--kit-surface);
 	@apply font-sans text-sm text-ink antialiased;
 }
 

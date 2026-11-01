@@ -6,9 +6,9 @@ import {
 } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
-	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, WindowState, type ComboBoxController, type DataGridController,
-	type FrameTrackController, type LabelController, type LineChartController, type StatusBarController,
-	type TimingViewController, type WindowController,
+	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, WindowState, type DataGridController,
+	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type MenuItem,
+	type StatusBarController, type TimingViewController, type WindowController,
 } from "@cse/ui";
 import {
 	CollectedRows, CpuRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, RelatedRows, StallRows, SummaryText, TimerRows,
@@ -36,6 +36,53 @@ export const TraceFilters = [{ Name: "Profiler trace", Extensions: ["csetrace"] 
 
 const Panels = ["FramesWindow", "TimingWindow", "TimersWindow", "CallersWindow", "CalleesWindow", "DetailsWindow"] as const;
 
+/** A panel's place in a docked layout, as fractions of the workspace. A zero size hides it. */
+interface Fraction { x: number; y: number; w: number; h: number; }
+const Hide: Fraction = { x: 0, y: 0, w: 0, h: 0 };
+const Layouts: Record<string, Record<string, Fraction> | null> = {
+	insights: {
+		FramesWindow: { x: 0, y: 0, w: 1, h: 0.14 },
+		TimingWindow: { x: 0, y: 0.14, w: 0.58, h: 0.48 },
+		TimersWindow: { x: 0.58, y: 0.14, w: 0.42, h: 0.24 },
+		CallersWindow: { x: 0.58, y: 0.38, w: 0.21, h: 0.24 },
+		CalleesWindow: { x: 0.79, y: 0.38, w: 0.21, h: 0.24 },
+		DetailsWindow: { x: 0, y: 0.62, w: 1, h: 0.38 },
+	},
+	timing: {
+		FramesWindow: { x: 0, y: 0, w: 1, h: 0.12 },
+		TimingWindow: { x: 0, y: 0.12, w: 0.68, h: 0.88 },
+		TimersWindow: { x: 0.68, y: 0.12, w: 0.32, h: 0.5 },
+		CallersWindow: { x: 0.68, y: 0.62, w: 0.16, h: 0.38 },
+		CalleesWindow: { x: 0.84, y: 0.62, w: 0.16, h: 0.38 },
+		DetailsWindow: Hide,
+	},
+	cpu: {
+		FramesWindow: { x: 0, y: 0, w: 1, h: 0.12 },
+		TimingWindow: { x: 0, y: 0.12, w: 0.4, h: 0.4 },
+		TimersWindow: Hide,
+		CallersWindow: { x: 0, y: 0.52, w: 0.4, h: 0.48 },
+		CalleesWindow: { x: 0.4, y: 0.67, w: 0.6, h: 0.33 },
+		DetailsWindow: { x: 0.4, y: 0.12, w: 0.6, h: 0.55 },
+	},
+	memory: {
+		FramesWindow: { x: 0, y: 0, w: 1, h: 0.12 },
+		TimingWindow: { x: 0.68, y: 0.12, w: 0.32, h: 0.46 },
+		TimersWindow: { x: 0.68, y: 0.58, w: 0.32, h: 0.42 },
+		CallersWindow: Hide,
+		CalleesWindow: Hide,
+		DetailsWindow: { x: 0, y: 0.12, w: 0.68, h: 0.88 },
+	},
+	free: null,
+};
+
+const LayoutChoices = [
+	{ Id: "insights", Label: "&Insights" },
+	{ Id: "timing", Label: "&Timing" },
+	{ Id: "cpu", Label: "&CPU" },
+	{ Id: "memory", Label: "&Memory" },
+	{ Id: "free", Label: "&Free windows" },
+];
+
 const IsTrace = (path: string): boolean => path.toLowerCase().endsWith(".csetrace");
 
 /**
@@ -51,36 +98,23 @@ export class ProfilerForm extends Form {
 	private CpuSelection: TraceReport["Cpu"] | null = null;
 	private CpuFocus: { Thread: string; Id: number; } | null = null;
 	private TimerId: string | null = null;
+	private LayoutId = "insights";
+	private Fractions: Record<string, Fraction> = {};
+	private Applying = false;
+	private static Current: ProfilerForm | null = null;
+	private static Listening = false;
+
+	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
 	public override OnConstruct(): void {
-		const themes = this.Widget<ComboBoxController<number>>("ThemeBox");
-		themes.Options.splice(0, themes.Options.length, ...Themes.map((theme, index) => ({ Value: index, Label: theme.Label })));
 		const theme = ToolThemeIndex(this.Settings.Get("Profiler.Theme", Themes[DarkTheme]!.Label), DarkTheme);
-		themes.Choose(theme);
 		SetProgramTheme(Themes[theme]!.Theme);
-		const views = this.Widget<ComboBoxController<number>>("ViewBox");
-		views.Options.splice(0, views.Options.length, ...Views.map((view, index) => ({ Value: index, Label: view.Label })));
-		views.Choose(0);
+		this.BuildMenu(theme);
 		this.ShowView(0);
-		this.PlaceWindows();
+		this.ChooseLayout("insights");
+		this.HookResize();
 
-		this.On("ThemeBox", "change", (index) => {
-			SetProgramTheme(Themes[index as number]!.Theme);
-			this.Settings.Set("Profiler.Theme", Themes[index as number]!.Label);
-		});
-		this.On("ViewBox", "change", (index) => this.ShowView(index as number));
-		this.On("OpenButton", "click", () => void this.Guard(() => this.Pick()));
-		this.On("SymbolsButton", "click", () => void this.Guard(() => this.PickSymbols()));
-		this.On("ResetLayoutButton", "click", () => this.PlaceWindows());
-		this.On("CpuAllButton", "click", () => {
-			if (!this.Report) return;
-			this.CpuSelection = null;
-			this.CpuFocus = null;
-			this.ShowCpu();
-			this.Status("CPU: sampled over the whole trace");
-		});
-		this.On("DrillButton", "click", () => this.Drill());
-		this.On("StackButton", "click", () => this.ShowStack());
+		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
@@ -143,24 +177,164 @@ export class ProfilerForm extends Form {
 
 	private get Timing(): TimingViewController { return this.Widget<TimingViewController>("Timing"); }
 
-	/** Puts every Insights panel back where the document placed it. */
-	public PlaceWindows(): void {
-		for (const name of Panels) {
-			const item = this.Document.Find(name)!;
-			const window = item.Controller as WindowController;
-			if (window.State === WindowState.Minimized) window.Restore();
-			if (window.State === WindowState.Maximized) window.Restore();
-			window.SetVisible(true);
-			window.MoveTo(item.Node.X, item.Node.Y);
-			window.SetSize(item.Node.Width, item.Node.Height);
-		}
-	}
-
 	/** The lower panel shows one view's widgets and hides the others'. */
 	public ShowView(index: number): void {
 		Views.forEach((view, i) => {
 			for (const widget of view.Widgets) this.Widget<{ SetVisible(visible: boolean): void; }>(widget).SetVisible(i === index);
 		});
+		for (const item of this.Menu.Find("panel")!.Items!) item.Checked = item.Id === `view-${index}`;
+	}
+
+	/** File, Window, Layout and Theme, in place of the old toolbar. */
+	private BuildMenu(theme: number): void {
+		const windows: MenuItem[] = Panels.map((name) => ({
+			Id: `win-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true, Checked: true,
+		}));
+		this.Menu.Items.splice(0, this.Menu.Items.length,
+			{ Id: "file", Label: "&File", Items: [
+				{ Id: "open", Label: "&Open trace..." },
+				{ Id: "symbols", Label: "Load &symbols..." },
+			] },
+			{ Id: "window", Label: "&Window", Items: [
+				...windows,
+				{ Id: "sep-window", Label: "", Separator: true },
+				{ Id: "cpu-all", Label: "CPU: &whole trace" },
+				{ Id: "drill", Label: "Callers / &drill" },
+				{ Id: "stack", Label: "Call &stack" },
+				{ Id: "sep-views", Label: "", Separator: true },
+				{ Id: "panel", Label: "&Details panel", Items: Views.map((view, index) => ({ Id: `view-${index}`, Label: view.Label, Checkable: true, Checked: index === 0 })) },
+			] },
+			{ Id: "layout", Label: "&Layout", Items: LayoutChoices.map((choice) => ({ Id: `layout-${choice.Id}`, Label: choice.Label, Checkable: true, Checked: choice.Id === "insights" })) },
+			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({ Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme })) },
+		);
+		for (const name of Panels) {
+			const window = this.Widget<WindowController>(name);
+			window.Events.On("move", () => this.Capture());
+			window.Events.On("resize", () => this.Capture());
+		}
+	}
+
+	private HookResize(): void {
+		ProfilerForm.Current = this;
+		if (ProfilerForm.Listening) return;
+		ProfilerForm.Listening = true;
+		window.addEventListener("resize", () => {
+			const form = ProfilerForm.Current!;
+			if (form.LayoutId !== "free") form.ApplyLayout();
+		});
+	}
+
+	private OnMenu(item: MenuItem): void {
+		if (item.Id === "open") { void this.Guard(() => this.Pick()); return; }
+		if (item.Id === "symbols") { void this.Guard(() => this.PickSymbols()); return; }
+		if (item.Id === "cpu-all") { this.ShowWholeCpu(); return; }
+		if (item.Id === "drill") { this.Drill(); return; }
+		if (item.Id === "stack") { this.ShowStack(); return; }
+		if (item.Id.startsWith("layout-")) { this.ChooseLayout(item.Id.slice("layout-".length)); return; }
+		if (item.Id.startsWith("theme-")) { this.ChooseTheme(Number(item.Id.slice("theme-".length))); return; }
+		if (item.Id.startsWith("view-")) { this.ShowView(Number(item.Id.slice("view-".length))); return; }
+		if (item.Id.startsWith("win-")) { this.TogglePanel(item); return; }
+	}
+
+	private ShowWholeCpu(): void {
+		if (!this.Report) return;
+		this.CpuSelection = null;
+		this.CpuFocus = null;
+		this.ShowCpu();
+		this.Status("CPU: sampled over the whole trace");
+	}
+
+	private ChooseTheme(index: number): void {
+		SetProgramTheme(Themes[index]!.Theme);
+		this.Settings.Set("Profiler.Theme", Themes[index]!.Label);
+		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
+	}
+
+	/** A docked preset, or the document's own places (free windows). */
+	public ChooseLayout(id: string): void {
+		this.LayoutId = id;
+		const preset = Layouts[id];
+		this.Fractions = preset === null ? {} : { ...preset };
+		for (const item of this.Menu.Find("layout")!.Items!) item.Checked = item.Id === `layout-${id}`;
+		if (id === "cpu") this.ShowView(5);
+		if (id === "memory") this.ShowView(3);
+		this.ApplyLayout();
+	}
+
+	public ApplyLayout(): void {
+		const desktop = document.querySelector('[data-name="Workspace"] .win-desktop');
+		if (desktop) desktop.classList.toggle("win-desktop--docked", this.LayoutId !== "free");
+		if (this.LayoutId === "free") { this.PlaceFree(); return; }
+		const area = this.AreaSize();
+		this.Applying = true;
+		for (const name of Panels) {
+			const rect = this.Fractions[name]!;
+			const window = this.Widget<WindowController>(name);
+			const show = rect.w > 0 && rect.h > 0;
+			if (window.State !== WindowState.Normal) window.Restore();
+			window.SetVisible(show);
+			if (!show) continue;
+			window.MoveTo(Math.round(rect.x * area.w), Math.round(rect.y * area.h));
+			window.SetSize(Math.round(rect.w * area.w), Math.round(rect.h * area.h));
+		}
+		this.Applying = false;
+		this.SyncWindowChecks();
+	}
+
+	/** Puts every panel back where the document placed it, and shows the taskbar. */
+	private PlaceFree(): void {
+		this.Applying = true;
+		for (const name of Panels) {
+			const item = this.Document.Find(name)!;
+			const window = item.Controller as WindowController;
+			if (window.State !== WindowState.Normal) window.Restore();
+			window.SetVisible(true);
+			window.MoveTo(item.Node.X, item.Node.Y);
+			window.SetSize(item.Node.Width, item.Node.Height);
+		}
+		this.Applying = false;
+		this.SyncWindowChecks();
+	}
+
+	private TogglePanel(item: MenuItem): void {
+		const name = item.Id.slice("win-".length);
+		const window = this.Widget<WindowController>(name);
+		if (!item.Checked) { window.SetVisible(false); return; }
+		if (this.LayoutId === "free") {
+			const node = this.Document.Find(name)!.Node;
+			window.SetVisible(true);
+			window.MoveTo(node.X, node.Y);
+			window.SetSize(node.Width, node.Height);
+			return;
+		}
+		const rect = this.Fractions[name]!;
+		if (rect.w * rect.h <= 0) this.Fractions[name] = { x: 0.55, y: 0.55, w: 0.45, h: 0.45 };
+		this.ApplyLayout();
+	}
+
+	/** A drag in a docked layout becomes the new fractions, so the next resize keeps it. */
+	private Capture(): void {
+		if (this.Applying || this.LayoutId === "free") return;
+		const area = this.AreaSize();
+		for (const name of Panels) {
+			const window = this.Widget<WindowController>(name);
+			if (!window.Visible) continue;
+			this.Fractions[name] = { x: window.X / area.w, y: window.Y / area.h, w: window.Width / area.w, h: window.Height / area.h };
+		}
+	}
+
+	private AreaSize(): { w: number; h: number; } {
+		const node = this.Document.Find("Workspace")!.Node;
+		const area = document.querySelector('[data-name="Workspace"] .win-desktop__area');
+		if (area && area.clientWidth > 40 && area.clientHeight > 40) return { w: area.clientWidth, h: area.clientHeight };
+		return { w: node.Width, h: node.Height };
+	}
+
+	private SyncWindowChecks(): void {
+		for (const item of this.Menu.Find("window")!.Items!) {
+			if (!item.Id.startsWith("win-")) continue;
+			item.Checked = this.Widget<WindowController>(item.Id.slice("win-".length)).Visible;
+		}
 	}
 
 	public async Pick(): Promise<void> {
@@ -308,7 +482,6 @@ export class ProfilerForm extends Form {
 		const stack = [...CpuCallers(nodes, self.Thread, self.Id), self];
 		this.Status(stack.map((node) => this.Symbols.Locate(node.Name, node.Url, node.Line, node.Column).Name).join("  >  "));
 		this.ShowView(5);
-		this.Widget<ComboBoxController<number>>("ViewBox").Choose(5);
 		this.Widget<DataGridController>("Cpu").Reveal(`${self.Thread}:${self.Id}`);
 	}
 

@@ -1,6 +1,6 @@
 /* The data grid (WinDataGrid): its structure, shared by every kit (the header, rows and cells are the kits' list view's). */
 
-.win-datagrid { position: relative; overflow: auto; outline: none; }
+.win-datagrid { position: relative; overflow: auto; outline: none; background: var(--kit-field, var(--window, Canvas)); color: inherit; }
 .win-datagrid__header { position: sticky; top: 0; z-index: 2; display: grid; min-width: max-content; }
 .win-datagrid__column { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-datagrid__space { position: relative; min-width: max-content; }
