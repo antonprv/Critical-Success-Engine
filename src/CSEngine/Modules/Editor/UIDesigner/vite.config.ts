@@ -31,5 +31,11 @@ export default defineConfig({
 		emptyOutDir: true,
 		sourcemap: true,
 		chunkSizeWarningLimit: 4096,
+		rollupOptions: {
+			input: {
+				index: resolve(RootDirectory, "index.html"),
+				player: resolve(RootDirectory, "player.html"),
+			},
+		},
 	},
 });

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ParseProject, SerializeProject, type ProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { ParseUiManifest, SerializeUiManifest, UpsertManifestEntry, type UiManifest, type UiManifestEntry } from "../../../../Modules/Engine/UI/Source/Documents/UiManifest.ts";
@@ -11,6 +11,8 @@ export interface DesignerProject {
 	Name: string;
 	File: string;
 	Documents: UiManifestEntry[];
+	/** Folders under the UI folder, so an empty one still shows in the document tree. */
+	Folders: string[];
 	/** The theme the game draws its documents in (none: the engine's). */
 	Theme?: ProjectTheme;
 }
@@ -23,6 +25,14 @@ export interface DocumentToSave {
 }
 
 const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const FolderSegment = /^[A-Za-z0-9][A-Za-z0-9 _.-]*$/;
+
+/** A folder under the UI folder: no empty name, no `.` or `..`, one segment at a time. */
+function FolderParts(folder: string): string[] {
+	const parts = folder.split(/[\\/]+/).filter((part) => part.length > 0);
+	if (parts.length === 0 || parts.some((part) => part === "." || part === ".." || !FolderSegment.test(part))) throw new Error(`"${folder}" is not a folder name`);
+	return parts;
+}
 
 /** The layout as it is kept on disk (indented), after checking it is one. */
 function Readable(text: string): string {
@@ -46,7 +56,7 @@ export class DesignerService {
 	public Open(projectFile: string): DesignerProject {
 		const { project } = this.Project(projectFile);
 		const theme = project.Ui.Theme;
-		return { Name: project.Name, File: projectFile, Documents: this.Manifest(projectFile).manifest.Documents, ...(theme ? { Theme: theme } : {}) };
+		return { Name: project.Name, File: projectFile, Documents: this.Manifest(projectFile).manifest.Documents, Folders: this.Folders(projectFile), ...(theme ? { Theme: theme } : {}) };
 	}
 
 	/** Makes `theme` the one the game draws its documents in (Ui.Theme of the .cseproject); one that isn't a theme is refused. */
@@ -89,6 +99,49 @@ export class DesignerService {
 			this.Write(projectFile, join(dirname(projectFile), "Source", "UI", `${document.Script.ClassName}.ts`), document.Script.Text);
 		}
 		const saved = UpsertManifestEntry(manifest, entry);
+		this.Write(projectFile, file, SerializeUiManifest(saved));
+		return saved.Documents;
+	}
+
+	/** Every folder under the UI folder, relative to it (`Menus/Dialogs`). */
+	public Folders(projectFile: string): string[] {
+		const { folder } = this.Manifest(projectFile);
+		if (!existsSync(folder)) return [];
+		const found: string[] = [];
+		const walk = (dir: string, prefix: string): void => {
+			for (const entry of readdirSync(dir, { withFileTypes: true })) {
+				if (!entry.isDirectory()) continue;
+				const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+				found.push(rel);
+				walk(join(dir, entry.name), rel);
+			}
+		};
+		walk(folder, "");
+		return found.sort();
+	}
+
+	/** Creates a real folder under the project's UI folder and returns every folder there. */
+	public MakeFolder(projectFile: string, folder: string): string[] {
+		const { folder: ui } = this.Manifest(projectFile);
+		mkdirSync(this.Inside(projectFile, join(ui, ...FolderParts(folder))), { recursive: true });
+		return this.Folders(projectFile);
+	}
+
+	/** Moves a document into a folder (`""` is the UI folder itself) and updates its manifest path. */
+	public MoveDocument(projectFile: string, id: string, folder: string): UiManifestEntry[] {
+		const { manifest, file, folder: ui } = this.Manifest(projectFile);
+		const entry = manifest.Documents.find((d) => d.Id === id);
+		if (!entry) throw new Error(`The project has no UI document "${id}"`);
+		const name = entry.Path.split(/[\\/]/).pop()!;
+		const next = folder === "" ? name : `${FolderParts(folder).join("/")}/${name}`;
+		const current = entry.Path.split(/[\\/]/).join("/");
+		if (next !== current) {
+			const from = this.Inside(projectFile, join(ui, entry.Path));
+			const to = this.Inside(projectFile, join(ui, ...next.split("/")));
+			mkdirSync(dirname(to), { recursive: true });
+			renameSync(from, to);
+		}
+		const saved = UpsertManifestEntry(manifest, { ...entry, Path: next });
 		this.Write(projectFile, file, SerializeUiManifest(saved));
 		return saved.Documents;
 	}

@@ -26,6 +26,7 @@ describe("DesignerService: the UI designer works on a project's UI documents", (
 		expect(new DesignerService().Open(project)).toEqual({
 			Name: "Moonrise", File: project,
 			Documents: ["CoinHuntHud", ...screens].map((Id) => ({ Id, Path: `${Id}.ui.json`, Script: "" })),
+			Folders: [],
 		});
 	});
 
@@ -49,6 +50,25 @@ describe("DesignerService: the UI designer works on a project's UI documents", (
 		expect(service.IdProblem(project, "CoinHuntHud")).toBe('There is a document called "CoinHuntHud" already');
 		expect(service.IdProblem(project, "2nd menu")).toBe('"2nd menu" must start with a letter and hold only letters, digits and _');
 		expect(() => service.Save(project, { Id: "2nd menu", Layout: Layout("x") })).toThrow("must start with a letter"); // a new document with a bad Id isn't saved
+	});
+
+	it("makes a real folder and moves a document into it", () => {
+		const service = new DesignerService();
+		expect(service.MakeFolder(project, "Menus")).toEqual(["Menus"]);
+		expect(existsSync(join(sandbox, "Moonrise/Content/UI/Menus"))).toBe(true);
+		expect(service.MakeFolder(project, "Menus/Dialogs")).toEqual(["Menus", "Menus/Dialogs"]);
+		expect(() => service.MakeFolder(project, "../out")).toThrow("is not a folder name");
+		expect(() => service.MakeFolder(project, "")).toThrow("is not a folder name");
+		const moved = service.MoveDocument(project, "CoinHuntHud", "Menus");
+		expect(moved.find((d) => d.Id === "CoinHuntHud")!.Path).toBe("Menus/CoinHuntHud.ui.json");
+		expect(existsSync(join(sandbox, "Moonrise/Content/UI/Menus/CoinHuntHud.ui.json"))).toBe(true);
+		expect(service.Read(project, "CoinHuntHud")).toContain("Coin Hunt");
+		expect(service.MoveDocument(project, "CoinHuntHud", "Menus").find((d) => d.Id === "CoinHuntHud")!.Path).toBe("Menus/CoinHuntHud.ui.json");
+		expect(service.MoveDocument(project, "CoinHuntHud", "").find((d) => d.Id === "CoinHuntHud")!.Path).toBe("CoinHuntHud.ui.json");
+		expect(() => service.MoveDocument(project, "Nope", "Menus")).toThrow('The project has no UI document "Nope"');
+		expect(() => service.MoveDocument(project, "CoinHuntHud", "../out")).toThrow("is not a folder name");
+		rmSync(join(sandbox, "Moonrise/Content/UI"), { recursive: true });
+		expect(service.Folders(project)).toEqual([]);
 	});
 
 	it("a project without a UI manifest has no documents yet; the first save makes the manifest", () => {

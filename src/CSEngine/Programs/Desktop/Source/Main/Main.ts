@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, WebContentsView } from "electron";
 import { join, resolve } from "node:path";
 import { FileLog } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { DesignerService } from "./DesignerService";
 import { CoreDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
-import { RegisterDesignerIpc, RegisterProjectIpc, RegisterSolutionIpc } from "./Ipc";
+import { RegisterDesignerIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
 import { ProjectRunner } from "./ProjectRunner";
 import { ProjectsService } from "./ProjectsService";
 import { SolutionService } from "./SolutionService";
@@ -66,6 +66,66 @@ function OpenDesigner(file: string | null): void {
 	Window("UI Designer", url.href);
 }
 
+type PlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; };
+
+type PlayerSlot = { view: WebContentsView; loaded: boolean; pending: PlayerLaunch | null; };
+
+const players = new Map<number, PlayerSlot>();
+
+function DesignerPlayerPage(): string {
+	const custom = process.env["CSE_UI_DESIGNER_URL"];
+	if (custom !== undefined) {
+		const url = new URL(custom);
+		url.pathname = url.pathname.replace(/index\.html$/, "player.html");
+		return url.href;
+	}
+	return pathToFileURL(join(Binaries, "Modules/Editor/UIDesigner/player.html")).href;
+}
+
+async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>> {
+	try {
+		return { ok: true, value: await work() };
+	} catch (error) {
+		return { ok: false, error: (error as Error).message };
+	}
+}
+
+/** Embeds a player WebContentsView in the designer window (Play): a separate renderer running the layout snapshot. */
+function RegisterDesignerPlayerIpc(): void {
+	const preload = join(__dirname, "preload.cjs");
+	ipcMain.handle("designer:player-open", (event, payload: PlayerLaunch) => PlayerAnswer(async () => {
+		const parent = BrowserWindow.fromWebContents(event.sender);
+		if (parent === null) throw new Error("No designer window");
+		let slot = players.get(parent.id);
+		if (slot === undefined) {
+			const view = new WebContentsView({
+				webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
+			});
+			parent.contentView.addChildView(view);
+			slot = { view, loaded: false, pending: payload };
+			players.set(parent.id, slot);
+			view.webContents.once("did-finish-load", () => {
+				slot!.loaded = true;
+				view.webContents.send("designer:player-layout", slot!.pending);
+				slot!.pending = null;
+			});
+			parent.once("closed", () => { players.delete(parent.id); });
+			await view.webContents.loadURL(DesignerPlayerPage());
+		} else if (slot.loaded) {
+			slot.view.webContents.send("designer:player-layout", payload);
+		} else {
+			slot.pending = payload;
+		}
+		slot.view.setBounds(payload.bounds);
+		slot.view.setVisible(true);
+	}));
+	ipcMain.handle("designer:player-close", (event) => PlayerAnswer(() => {
+		const parent = BrowserWindow.fromWebContents(event.sender);
+		if (parent === null) return;
+		players.get(parent.id)?.view.setVisible(false);
+	}));
+}
+
 export function StartDesktop(): void {
 	const service = new ProjectsService({
 		Registry: RegistryPath(),
@@ -95,6 +155,7 @@ export function StartDesktop(): void {
 		},
 	}, runner);
 	RegisterDesignerIpc(ipcMain, new DesignerService());
+	RegisterDesignerPlayerIpc();
 	RegisterSolutionIpc(ipcMain, solution);
 	app.on("window-all-closed", () => app.quit());
 	void app.whenReady().then(() => {

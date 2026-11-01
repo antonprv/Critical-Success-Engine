@@ -2,6 +2,7 @@
   "Format": 1,
   "Name": "Profiler",
   "Script": "",
+  "Hotkeys": { "Ctrl+O": "OpenHotkey" },
   "Root": {
     "Name": "Root",
     "Type": "canvas",
@@ -24,6 +25,7 @@
         "AnchorX": "stretch",
         "Right": 0
       },
+      { "Name": "OpenHotkey", "Type": "button", "X": 0, "Y": 0, "Width": 1, "Height": 1, "Props": { "Text": "Open" } },
       {
         "Name": "Summary",
         "Type": "label",

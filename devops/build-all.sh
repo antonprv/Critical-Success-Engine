@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds everything step by step: dependencies, physics (wasm), Project Browser, UI Designer, Desktop (Electron),
+# Builds everything step by step: dependencies, physics (wasm), the programs (devops/build-programs.sh),
 # the tools (src/CSEngine/Tools/*: the VSCodium extension is built and packed as a .vsix into src/CSEngine/Binaries/Tools).
 #
 # Usage: bash devops/build-all.sh [--skip-install] [--skip-physics] [--windows-only | --linux-only] [--web]
@@ -27,7 +27,6 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ENGINE="$ROOT/src/CSEngine"
-EDITOR="$ENGINE/Modules/Editor"
 STEP=0
 WARNINGS=()
 
@@ -79,19 +78,9 @@ else
   fi
 fi
 
-# --- 3. Project Browser ---
-step "Building Project Browser"
-(cd "$EDITOR/ProjectBrowser" && pnpm build)
-
-# --- 4. UI Designer ---
-step "Building UI Designer"
-(cd "$EDITOR/UIDesigner" && pnpm build)
-
-# --- 5. Desktop (Electron) ---
-step "Building Desktop (Electron main process + preload)"
-(cd "$ENGINE/Programs/Desktop" && pnpm build)
-step "Packaging ProjectManager, UIDesigner, Profiler and CSTables as standalone programs (${ONLY:---all})"
-(cd "$ENGINE/Programs/Desktop" && pnpm package:programs ${ONLY:---all})
+# --- 3. Programs (Project Manager, UI Designer, Profiler, CSTables) ---
+step "Building and packaging the programs (${ONLY:---all})"
+bash "$SCRIPT_DIR/build-programs.sh" ${ONLY:---all}
 
 # --- 6. Tools (plugins) ---
 # Every folder of Tools with a package.json: one that packs itself (a "package" script) is built and packed into a

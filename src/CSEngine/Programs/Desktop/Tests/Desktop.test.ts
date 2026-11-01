@@ -100,13 +100,23 @@ describe("the preload: what the pages may call", () => {
 	it("puts the project calls on window.cse; a failure in the main process comes back as an Error with its message", async () => {
 		const exposed: Record<string, { projects: Record<string, (...args: unknown[]) => Promise<unknown>>; }> = {};
 		const invoke = vi.fn(async (channel: string) => (channel === ProjectChannels.Create ? { ok: false, error: "it exists" } : { ok: true, value: channel }));
-		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke } }));
+		const on = vi.fn();
+		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
 		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "OpenInDesigner", "RunModes", "Run", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
-		for (const call of Object.values(designer)) await call("/p.cseproject", "Hud");
-		expect(invoke.mock.calls.slice(-Object.keys(DesignerChannels).length).map((c) => c[0])).toEqual(Object.values(DesignerChannels));
+		const seen: unknown[] = [];
+		for (const [name, call] of Object.entries(designer)) {
+			if (name === "OnPlayerLayout") {
+				call((payload: unknown) => { seen.push(payload); });
+				continue;
+			}
+			await call("/p.cseproject", "Hud", "Menus");
+		}
+		on.mock.calls[0]![1](null, "layout");
+		expect(seen).toEqual(["layout"]);
+		expect(invoke.mock.calls.map((c) => c[0]).filter((channel) => (Object.values(DesignerChannels) as string[]).includes(channel))).toEqual(Object.values(DesignerChannels));
 		expect(invoke).toHaveBeenCalledWith(DesignerChannels.Read, "/p.cseproject", "Hud");
 		invoke.mockClear();
 		for (const [name, call] of Object.entries(projects)) {
@@ -125,6 +135,8 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 			title: string; url: string; preload: string; isolated: boolean;
 			events: Map<string, () => void>; executeJavaScript: ReturnType<typeof vi.fn>;
 		}[] = [];
+		const views: { url: string; bounds: unknown; visible: boolean; sent: unknown[]; loaded: Map<string, () => void>; }[] = [];
+		const instances: unknown[] = [];
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
 		const appEvents = new Map<string, () => void>();
 		let ready: () => void = () => undefined;
@@ -135,22 +147,47 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				getPath: (name: string) => name === "exe" ? join(sandbox, "ProjectManager.exe") : join(sandbox, name),
 			},
 			BrowserWindow: class {
+				public static fromWebContents(sender: unknown): InstanceType<typeof this> | null {
+					return sender === null ? null : instances[0] ?? null;
+				}
+				public readonly id = 1;
+				public readonly contentView = { addChildView: vi.fn() };
 				public constructor(options: { title: string; webPreferences: { preload: string; contextIsolation: boolean; }; }) {
 					const events = new Map<string, () => void>();
 					const executeJavaScript = vi.fn(async () => true);
 					windows.push({ title: options.title, url: "", preload: options.webPreferences.preload, isolated: options.webPreferences.contextIsolation, events, executeJavaScript });
 					this.webContents = { once: (event: string, handler: () => void) => events.set(event, handler), executeJavaScript };
+					this.events = events;
+					instances.push(this);
 				}
 				public readonly webContents: { once: (event: string, handler: () => void) => void; executeJavaScript: ReturnType<typeof vi.fn>; };
+				public readonly events: Map<string, () => void>;
+				public once(event: string, handler: () => void): void { this.events.set(event, handler); }
 				public setMenuBarVisibility(): void { /* no menu bar */ }
 				public loadURL(url: string): Promise<void> { windows.at(-1)!.url = url; return Promise.resolve(); }
+			},
+			WebContentsView: class {
+				public readonly webContents: { once: (event: string, handler: () => void) => void; loadURL: (url: string) => Promise<void>; send: (channel: string, payload: unknown) => void; };
+				public constructor() {
+					const view = { url: "", bounds: null as unknown, visible: false, sent: [] as unknown[], loaded: new Map<string, () => void>() };
+					views.push(view);
+					this.webContents = {
+						once: (event: string, handler: () => void) => view.loaded.set(event, handler),
+						loadURL: async (url: string) => { view.url = url; },
+						send: (_channel: string, payload: unknown) => { view.sent.push(payload); },
+					};
+					this.setBounds = (bounds: unknown) => { view.bounds = bounds; };
+					this.setVisible = (visible: boolean) => { view.visible = visible; };
+				}
+				public setBounds: (bounds: unknown) => void;
+				public setVisible: (visible: boolean) => void;
 			},
 			Menu: { setApplicationMenu: () => undefined },
 			ipcMain: { handle: (channel: string, handler: never) => handlers.set(channel, handler) },
 			dialog: { showOpenDialog: vi.fn(async () => picked) },
 			shell: { openExternal: vi.fn(async () => undefined), trashItem: vi.fn(async () => undefined) },
 		};
-		return { electron, windows, handlers, appEvents, ready: () => ready() };
+		return { electron, windows, views, handlers, appEvents, ready: () => ready() };
 }
 
 describe("the main process", () => {
@@ -229,6 +266,45 @@ describe("the main process", () => {
 		expect(await empty.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: null });
 		vi.doUnmock("electron");
 	});
+
+	it("plays a layout in its own view and hides that view", async () => {
+		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
+		delete process.env["CSE_UI_DESIGNER_URL"];
+		const fake = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => fake.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		const payload = { layout: {}, theme: {}, bounds: { x: 1, y: 2, width: 3, height: 4 } };
+		const open = fake.handlers.get("designer:player-open")!;
+		const close = fake.handlers.get("designer:player-close")!;
+		expect(await open({ sender: null }, payload)).toMatchObject({ ok: false, error: "No designer window" });
+		expect(await open({ sender: {} }, payload)).toMatchObject({ ok: false, error: "No designer window" });
+		fake.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(await open({ sender: {} }, payload)).toMatchObject({ ok: true });
+		expect(fake.views[0]!.url).toMatch(/player\.html$/);
+		expect([fake.views[0]!.bounds, fake.views[0]!.visible]).toEqual([payload.bounds, true]);
+		const replaced = { ...payload, bounds: { x: 5, y: 6, width: 7, height: 8 } };
+		expect(await open({ sender: {} }, replaced)).toMatchObject({ ok: true });
+		fake.views[0]!.loaded.get("did-finish-load")!();
+		expect(fake.views[0]!.sent.at(-1)).toEqual(replaced);
+		expect(await open({ sender: {} }, payload)).toMatchObject({ ok: true });
+		expect(fake.views[0]!.sent.at(-1)).toEqual(payload);
+		expect(await close({ sender: {} })).toMatchObject({ ok: true });
+		expect(fake.views[0]!.visible).toBe(false);
+		expect(await close({ sender: null })).toMatchObject({ ok: true });
+		fake.windows[0]!.events.get("closed")!();
+		vi.stubEnv("CSE_UI_DESIGNER_URL", "http://127.0.0.1:5175/index.html");
+		const custom = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => custom.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		custom.ready();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(await custom.handlers.get("designer:player-open")!({ sender: {} }, payload)).toMatchObject({ ok: true });
+		expect(custom.views[0]!.url).toBe("http://127.0.0.1:5175/player.html");
+		vi.doUnmock("electron");
+	});
 });
 
 describe("the designer's IPC, and starting on the designer alone", () => {
@@ -247,6 +323,9 @@ describe("the designer's IPC, and starting on the designer alone", () => {
 		const layout = JSON.stringify({ Format: 1, Name: "Hud", Script: "", Root: { Name: "Root", Type: "canvas", X: 0, Y: 0, Width: 800, Height: 500, Props: {}, Children: [] } });
 		expect(await handlers.get(DesignerChannels.Save)!(null, project, { Id: "Hud", Layout: layout })).toMatchObject({ ok: true });
 		expect(await handlers.get(DesignerChannels.Read)!(null, project, "Hud")).toMatchObject({ ok: true });
+		expect(await handlers.get(DesignerChannels.MakeFolder)!(null, project, "Menus")).toMatchObject({ ok: true, value: ["Menus"] });
+		expect(await handlers.get(DesignerChannels.Folders)!(null, project)).toMatchObject({ ok: true, value: ["Menus"] });
+		expect(await handlers.get(DesignerChannels.MoveDocument)!(null, project, "Hud", "Menus")).toMatchObject({ ok: true });
 	});
 
 	it("--ui-designer opens the designer on its own (it will ask for the project)", async () => {

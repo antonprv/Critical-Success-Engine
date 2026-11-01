@@ -7,7 +7,7 @@ import type { ToolTheme, UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 
-export interface DesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
+export interface DesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
 export interface DesignerApi {
@@ -21,6 +21,10 @@ export interface DesignerApi {
 	WriteCode(file: string, path: string, text: string): Promise<void>;
 	/** Writes the theme the game draws its documents in into the project (its .cseproject). */
 	SetTheme(file: string, theme: ToolTheme): Promise<void>;
+	/** Creates a real folder under the project's UI folder. The browser designer has no files, so this is optional. */
+	MakeFolder?(file: string, folder: string): Promise<string[]>;
+	/** Moves a document into that folder (`""` puts it back beside the manifest). */
+	MoveDocument?(file: string, id: string, folder: string): Promise<UiManifestEntry[]>;
 }
 
 /** The projects the tools know (the project browser's list), for choosing one. */
@@ -38,7 +42,7 @@ declare global {
  * add one. Saving writes the layout into the project and, when it has node scripting, the class generated from it.
  */
 export class ProjectSession {
-	public readonly State = reactive({ Name: "", File: "", Documents: [] as UiManifestEntry[], Current: null as string | null, Theme: null as ToolTheme | null });
+	public readonly State = reactive({ Name: "", File: "", Documents: [] as UiManifestEntry[], Folders: [] as string[], Current: null as string | null, Theme: null as ToolTheme | null });
 
 	private constructor(private readonly _api: DesignerApi) {}
 
@@ -46,7 +50,7 @@ export class ProjectSession {
 	public static async Start(api: DesignerApi, file: string, designer: DesignerController): Promise<ProjectSession> {
 		const session = new ProjectSession(api);
 		const project = await api.Open(file);
-		Object.assign(session.State, { Name: project.Name, File: project.File, Documents: project.Documents, Theme: project.Theme ?? null });
+		Object.assign(session.State, { Name: project.Name, File: project.File, Documents: project.Documents, Folders: project.Folders ?? [], Theme: project.Theme ?? null });
 		const first = project.Documents[0];
 		if (first) await session.OpenDocument(first.Id, designer);
 		return session;
@@ -92,6 +96,28 @@ export class ProjectSession {
 			await this._api.SetTheme(this.State.File, theme);
 			this.State.Theme = theme;
 			return `${this.State.Name} now uses this theme in the game`;
+		} catch (error) {
+			return (error as Error).message;
+		}
+	}
+
+	/** Creates a folder on disk under the project's UI folder. */
+	public async MakeFolder(name: string): Promise<string> {
+		if (!this._api.MakeFolder) return "Folders are kept with the project in the desktop app.";
+		try {
+			this.State.Folders = await this._api.MakeFolder(this.State.File, name);
+			return `Created ${name}`;
+		} catch (error) {
+			return (error as Error).message;
+		}
+	}
+
+	/** Moves a document into a folder (`""` is the UI folder itself). */
+	public async MoveDocument(id: string, folder: string): Promise<string> {
+		if (!this._api.MoveDocument) return "Folders are kept with the project in the desktop app.";
+		try {
+			this.State.Documents = await this._api.MoveDocument(this.State.File, id, folder);
+			return `Moved ${id}`;
 		} catch (error) {
 			return (error as Error).message;
 		}

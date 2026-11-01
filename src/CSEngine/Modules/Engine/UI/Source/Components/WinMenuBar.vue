@@ -158,9 +158,9 @@ onUnmounted(() => window.removeEventListener("pointerdown", OnWindowPointerDown,
 						@click="c.Invoke(item.Id, level)"
 						@pointerenter="OnItemEnter(item, level)"
 					>
-						<span class="win-menu__check">{{ item.Checked ? "✓" : "" }}</span>
-						<span class="win-menu__label">{{ LabelParts(item.Label).Before }}<u>{{ LabelParts(item.Label).Key }}</u>{{ LabelParts(item.Label).After }}</span>
+						<span class="win-menu__label"><span v-if="item.Checkable && item.Checked" class="win-menu__check" aria-hidden="true">✓</span>{{ LabelParts(item.Label).Before }}<u>{{ LabelParts(item.Label).Key }}</u>{{ LabelParts(item.Label).After }}</span>
 						<span class="win-menu__shortcut">{{ item.Shortcut ?? "" }}</span>
+						<span v-if="item.Items" class="win-menu__submenu-arrow" aria-hidden="true" />
 					</li>
 				</template>
 			</ul>

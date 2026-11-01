@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  Builds everything step by step: dependencies, physics (wasm), Project Browser, UI Designer, Desktop (Electron),
+  Builds everything step by step: dependencies, physics (wasm), the programs (devops/build-programs.ps1),
   the tools (src/CSEngine/Tools/*: the VSCodium extension is built and packed as a .vsix into src/CSEngine/Binaries/Tools).
 .PARAMETER SkipInstall
   Do not run `pnpm install`.
@@ -31,7 +31,6 @@ $Systems = if ($WindowsOnly) { '--windows' } elseif ($LinuxOnly) { '--linux' } e
 
 $Root   = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Engine = Join-Path $Root 'src/CSEngine'
-$Editor = Join-Path $Engine 'Modules/Editor'
 $script:StepNumber = 0
 $script:Warnings = @()
 
@@ -105,19 +104,12 @@ else {
     }
 }
 
-# --- 3. Project Browser ---
-Step 'Building Project Browser'
-Invoke-In (Join-Path $Editor 'ProjectBrowser') { pnpm build }
-
-# --- 4. UI Designer ---
-Step 'Building UI Designer'
-Invoke-In (Join-Path $Editor 'UIDesigner') { pnpm build }
-
-# --- 5. Desktop (Electron) ---
-Step 'Building Desktop (Electron main process + preload)'
-Invoke-In (Join-Path $Engine 'Programs/Desktop') { pnpm build }
-Step "Packaging ProjectManager, UIDesigner, Profiler and CSTables as standalone programs ($Systems)"
-Invoke-In (Join-Path $Engine 'Programs/Desktop') { pnpm package:programs $Systems }
+# --- 3. Programs (Project Manager, UI Designer, Profiler, CSTables) ---
+Step "Building and packaging the programs ($Systems)"
+$programArgs = @()
+if ($WindowsOnly) { $programArgs = @('-WindowsOnly') } elseif ($LinuxOnly) { $programArgs = @('-LinuxOnly') }
+& (Join-Path $PSScriptRoot 'build-programs.ps1') @programArgs
+if ($LASTEXITCODE -ne 0) { throw "Program build failed with exit code $LASTEXITCODE" }
 
 # --- 6. Tools (plugins) ---
 # Every folder of Tools with a package.json: one that packs itself (a "package" script) is built and packed into a

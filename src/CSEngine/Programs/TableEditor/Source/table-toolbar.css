@@ -1,0 +1,11 @@
+/* The filter row stays one line. A narrow window scrolls it sideways. */
+[data-name="Toolbar"] > .win-bar {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+[data-name="Toolbar"] > .win-bar .win-layout__node--flow {
+	flex: 0 0 auto;
+	max-width: none;
+}

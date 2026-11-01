@@ -48,6 +48,9 @@ export const DesignerChannels = {
 	CodeRead: "designer:code-read",
 	CodeWrite: "designer:code-write",
 	SetTheme: "designer:set-theme",
+	Folders: "designer:folders",
+	MakeFolder: "designer:make-folder",
+	MoveDocument: "designer:move-document",
 } as const;
 
 /** The UI designer's calls on a project, answered by the main process. */
@@ -60,6 +63,9 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: Desig
 	ipc.handle(DesignerChannels.CodeRead, (_event, file: string, path: string) => Answer(() => service.ReadCode(file, path)));
 	ipc.handle(DesignerChannels.CodeWrite, (_event, file: string, path: string, text: string) => Answer(() => service.WriteCode(file, path, text)));
 	ipc.handle(DesignerChannels.SetTheme, (_event, file: string, theme: ProjectTheme) => Answer(() => service.SetTheme(file, theme)));
+	ipc.handle(DesignerChannels.Folders, (_event, file: string) => Answer(() => service.Folders(file)));
+	ipc.handle(DesignerChannels.MakeFolder, (_event, file: string, folder: string) => Answer(() => service.MakeFolder(file, folder)));
+	ipc.handle(DesignerChannels.MoveDocument, (_event, file: string, id: string, folder: string) => Answer(() => service.MoveDocument(file, id, folder)));
 }
 
 /** The project browser's calls, answered by the main process. */

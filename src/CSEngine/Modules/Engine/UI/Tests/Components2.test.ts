@@ -115,6 +115,8 @@ describe("WinMenuBar", () => {
 		expect(items.map((i) => i.attributes("role"))).toEqual(["menuitem", "separator", "menuitem", "menuitem"]);
 		expect(items[0]!.text()).toContain("Ctrl+N");
 		expect(items[2]!.classes()).toContain("win-menu__item--submenu");
+		expect(items[2]!.find(".win-menu__submenu-arrow").exists()).toBe(true);
+		expect(items[0]!.find(".win-menu__submenu-arrow").exists()).toBe(false);
 		expect(items[3]!.attributes("aria-disabled")).toBe("true");
 		await top[0]!.trigger("click");
 		expect(controller.OpenPath).toEqual([]);
@@ -131,6 +133,7 @@ describe("WinMenuBar", () => {
 		expect(controller.OpenPath).toEqual(["view"]);
 		const check = wrapper.get("[role=menuitemcheckbox]");
 		expect(check.attributes("aria-checked")).toBe("true");
+		expect(check.find(".win-menu__check").exists()).toBe(true);
 		await check.trigger("click");
 		expect(controller.Find("status")!.Checked).toBe(false);
 		expect(wrapper.emitted("invoke")).toHaveLength(1);

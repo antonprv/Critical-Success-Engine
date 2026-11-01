@@ -54,6 +54,14 @@ contextBridge.exposeInMainWorld("cse", {
 		ReadCode: (file: string, path: string) => Call(DesignerChannels.CodeRead, file, path),
 		WriteCode: (file: string, path: string, text: string) => Call(DesignerChannels.CodeWrite, file, path, text),
 		SetTheme: (file: string, theme: unknown) => Call(DesignerChannels.SetTheme, file, theme),
+		Folders: (file: string) => Call(DesignerChannels.Folders, file),
+		MakeFolder: (file: string, folder: string) => Call(DesignerChannels.MakeFolder, file, folder),
+		MoveDocument: (file: string, id: string, folder: string) => Call(DesignerChannels.MoveDocument, file, id, folder),
+		OpenPlayer: (payload: unknown) => Call("designer:player-open", payload),
+		ClosePlayer: () => Call("designer:player-close"),
+		OnPlayerLayout: (handler: (payload: unknown) => void) => {
+			ipcRenderer.on("designer:player-layout", (_event, payload) => { handler(payload); });
+		},
 	},
 	solution: {
 		List: (project: string) => Call(SolutionChannels.List, project),

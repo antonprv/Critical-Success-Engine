@@ -4,7 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Critical Success Engine - Projects</title>
-    <style>html, body, #projects { margin: 0; height: 100%; overflow: hidden; } .project-browser { height: 100%; background: var(--kit-soft, var(--face, #ece9d8)); }</style>
+    <style>
+        html, body, #projects { margin: 0; height: 100%; overflow: hidden; }
+        .project-browser { height: 100%; background: var(--kit-soft, var(--face, #ece9d8)); }
+        /* Right-hand actions: one column that scrolls when the host window is shorter than the stack. */
+        .project-browser [data-name="ActionsColumn"] > .win-bar {
+            flex-direction: column;
+            flex-wrap: nowrap;
+            align-items: stretch;
+            align-content: flex-start;
+            overflow-x: hidden;
+            overflow-y: auto;
+            scrollbar-gutter: stable;
+        }
+        .project-browser [data-name="ActionsColumn"] > .win-bar .win-layout__node--flow { flex: 0 0 auto; width: 100%; max-width: 100%; }
+    </style>
 </head>
 <body>
     <div id="projects"></div>

@@ -206,14 +206,14 @@ describe("the designer's layout: where the code sits", () => {
 	it("the View menu puts the code beside the design on any side (or back in a tab), checks the choice and keeps it", async () => {
 		localStorage.clear();
 		const { view, choose, checked, WinDesigner } = await Designer();
-		expect([view.find('[data-view="code"]').exists(), checked()]).toEqual([true, ["code-tab", "layout-design"]]);
+		expect([view.find('[data-view="code"]').exists(), checked()]).toEqual([true, ["side-panels", "code-tab", "layout-design"]]);
 		await view.get('[data-view="code"]').trigger("click");
 		await choose("code-right");
 		expect(view.find('[data-view="code"]').exists()).toBe(false); // no tab: it is beside the design
 		expect(view.get(".win-designer__work").classes()).toContain("win-designer__work--code-right");
 		expect(view.find(".win-designer__code-docked .win-code").exists()).toBe(true);
 		expect(view.find(".win-designer__canvas").isVisible()).toBe(true); // the design is back in view
-		expect(checked()).toEqual(["code-right", "layout-design"]);
+		expect(checked()).toEqual(["side-panels", "code-right", "layout-design"]);
 		expect(localStorage.getItem("cse.designer.code-place")).toBe("right");
 		(view.vm as unknown as { $: { props: { code: CodeSession; }; }; }).$.props.code.State.Files.push("Source/Gone.ts");
 		await settle();

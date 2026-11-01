@@ -6,7 +6,8 @@ import { Form, SetProgramTheme, type ProgramNative, type ProgramTheme } from "@c
 import { BridgeFileSystem, SolutionModel, ViewMode, type FileEntry, type ProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
-	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type SolutionTreeController, type StatusBarController,
+	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type MenuController, type MenuItem,
+	type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
 import { RowId, TableError, TableSession, type Column } from "./TableSession";
@@ -69,30 +70,19 @@ export class TableEditorForm extends Form {
 	public Problems: Diagnostic[] = [];
 	private _unwatch: () => void = () => undefined;
 
+	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
+
 	public override OnConstruct(): void {
-		const themes = this.Widget<ComboBoxController<number>>("ThemeBox");
-		themes.Options.splice(0, themes.Options.length, ...Themes.map((t, index) => ({ Value: index, Label: t.Label })));
+		for (const name of ["SaveHotkey", "UndoHotkey", "RedoHotkey"]) this.Widget<{ SetVisible(visible: boolean): void; }>(name).SetVisible(false);
 		const theme = ToolThemeIndex(this.Settings.Get("TableEditor.Theme", Themes.find((item) => item.Label === "Bootstrap (dark)")!.Label));
-		themes.Choose(theme);
 		SetProgramTheme(Themes[theme]!.Theme);
-		const languages = this.Widget<ComboBoxController<string>>("LanguageBox");
-		languages.Options.splice(0, languages.Options.length, ...CSTablesRuntime.Languages.map((code) => ({ Value: code, Label: code })));
-		languages.Choose(CSTablesRuntime.Languages.indexOf(CSTablesRuntime.Language));
+		this.BuildMenu(theme);
 		const access = this.Widget<ComboBoxController<Access>>("AccessBox");
 		access.Options.splice(0, access.Options.length, ...Accesses.map((a) => ({ Value: a, Label: a })));
-		this.On("ThemeBox", "change", (index) => {
-			SetProgramTheme(Themes[index as number]!.Theme);
-			this.Settings.Set("TableEditor.Theme", Themes[index as number]!.Label);
-		});
-		// a combo box's change: (index, value)
-		this.On("LanguageBox", "change", (_index, code) => void CSTablesRuntime.SetLanguage(code as string).then(() => {
-			this.Settings.Set("TableEditor.Language", code as string);
-			this.ShowTexts();
-		}));
-		this.On("OpenProjectButton", "click", () => void this.Guard(() => this.PickProject()));
-		this.On("SaveButton", "click", () => void this.Guard(() => this.Save()));
-		this.On("UndoButton", "click", () => this.Step(() => this.Session!.Undo()));
-		this.On("RedoButton", "click", () => this.Step(() => this.Session!.Redo()));
+		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
+		this.On("SaveHotkey", "click", () => void this.Guard(() => this.Save()));
+		this.On("UndoHotkey", "click", () => this.Step(() => this.Session!.Undo()));
+		this.On("RedoHotkey", "click", () => this.Step(() => this.Session!.Redo()));
 		this.On("AccessBox", "change", (_index, value) => this.Step(() => this.Session!.SetAccess(value as Access)));
 		this.On("FilterBox", "change", (_index, value) => this.Grid.SetRowFilter(Filters[value as RowFilter]));
 		this.On("SearchBox", "change", (text) => this.Grid.SetFilter(String(text)));
@@ -132,6 +122,49 @@ export class TableEditorForm extends Form {
 	}
 
 	private get Grid(): DataGridController { return this.Widget<DataGridController>("Grid"); }
+
+	/** File, Edit, Theme and Language: the same names and shortcuts as the other tools. */
+	private BuildMenu(theme: number): void {
+		const e = CSTables.Editor;
+		this.Menu.Items.splice(0, this.Menu.Items.length,
+			{ Id: "file", Label: "&File", Items: [
+				{ Id: "open-project", Label: this.Marked(e.OpenProject) },
+				{ Id: "save", Label: this.Marked(e.Save), Shortcut: "Ctrl+S" },
+			] },
+			{ Id: "edit", Label: "&Edit", Items: [
+				{ Id: "undo", Label: this.Marked(e.Undo), Shortcut: "Ctrl+Z" },
+				{ Id: "redo", Label: this.Marked(e.Redo), Shortcut: "Ctrl+Y" },
+			] },
+			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({ Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme })) },
+			{ Id: "language", Label: "&Language", Items: CSTablesRuntime.Languages.map((code) => ({ Id: `lang-${code}`, Label: code === "ru" ? "Русский" : "English", Checkable: true, Checked: code === CSTablesRuntime.Language })) },
+		);
+	}
+
+	private Marked(text: string): string {
+		return `&${text}`;
+	}
+
+	private OnMenu(item: MenuItem): void {
+		if (item.Id === "open-project") { void this.Guard(() => this.PickProject()); return; }
+		if (item.Id === "save") { void this.Guard(() => this.Save()); return; }
+		if (item.Id === "undo") { this.Step(() => this.Session!.Undo()); return; }
+		if (item.Id === "redo") { this.Step(() => this.Session!.Redo()); return; }
+		if (item.Id.startsWith("theme-")) {
+			const index = Number(item.Id.slice("theme-".length));
+			SetProgramTheme(Themes[index]!.Theme);
+			this.Settings.Set("TableEditor.Theme", Themes[index]!.Label);
+			for (const entry of this.Menu.Find("theme")!.Items!) entry.Checked = entry.Id === item.Id;
+			return;
+		}
+		if (item.Id.startsWith("lang-")) {
+			const code = item.Id.slice("lang-".length);
+			void CSTablesRuntime.SetLanguage(code).then(() => {
+				this.Settings.Set("TableEditor.Language", code);
+				this.ShowTexts();
+				for (const entry of this.Menu.Find("language")!.Items!) entry.Checked = entry.Id === `lang-${code}`;
+			});
+		}
+	}
 
 	//#region opening
 
@@ -237,9 +270,12 @@ export class TableEditorForm extends Form {
 		const access = this.Widget<ComboBoxController<Access>>("AccessBox");
 		if (current) access.Choose(Accesses.indexOf(session!.Access));
 		this.Widget<ListViewController<{ text: string; }>>("Problems").SetItems(this.Problems.map((p) => ({ text: `${p.Severity === Severity.Error ? "✖" : "⚠"} ${p.Code} ${p.File}${p.Line > 0 ? `(${p.Line})` : ""}: ${p.Message}` })));
-		for (const name of ["SaveButton", "AccessBox", "CloseTabButton", "Grid"]) this.Widget<{ SetEnabled(enabled: boolean): void; }>(name).SetEnabled(current !== null);
-		this.Widget<{ SetEnabled(enabled: boolean): void; }>("UndoButton").SetEnabled(current?.CanUndo === true);
-		this.Widget<{ SetEnabled(enabled: boolean): void; }>("RedoButton").SetEnabled(current?.CanRedo === true);
+		for (const name of ["SaveHotkey", "AccessBox", "CloseTabButton", "Grid"]) this.Widget<{ SetEnabled(enabled: boolean): void; }>(name).SetEnabled(current !== null);
+		this.Widget<{ SetEnabled(enabled: boolean): void; }>("UndoHotkey").SetEnabled(current?.CanUndo === true);
+		this.Widget<{ SetEnabled(enabled: boolean): void; }>("RedoHotkey").SetEnabled(current?.CanRedo === true);
+		this.Menu.Find("save")!.Disabled = current === null;
+		this.Menu.Find("undo")!.Disabled = !(current?.CanUndo === true);
+		this.Menu.Find("redo")!.Disabled = !(current?.CanRedo === true);
 		this.Widget<StatusBarController>("Status").SetText(1, current?.Dirty ? CSTables.Editor.Changed : "");
 		void this.Native.SetTitle(current ? `${current.Path}${current.Dirty ? " *" : ""} - ${CSTables.Editor.Title}` : CSTables.Editor.Title);
 	}
@@ -255,7 +291,11 @@ export class TableEditorForm extends Form {
 	/** The texts of the window in the current language. */
 	private ShowTexts(): void {
 		const e = CSTables.Editor;
-		for (const [name, text] of [["OpenProjectButton", e.OpenProject], ["SaveButton", e.Save], ["UndoButton", e.Undo], ["RedoButton", e.Redo], ["AccessLabel", e.Access], ["CloseTabButton", e.Close], ["ProblemsLabel", e.Problems]] as const) this.SetText(name, text);
+		for (const [name, text] of [["AccessLabel", e.Access], ["CloseTabButton", e.Close], ["ProblemsLabel", e.Problems]] as const) this.SetText(name, text);
+		this.Menu.Find("open-project")!.Label = this.Marked(e.OpenProject);
+		this.Menu.Find("save")!.Label = this.Marked(e.Save);
+		this.Menu.Find("undo")!.Label = this.Marked(e.Undo);
+		this.Menu.Find("redo")!.Label = this.Marked(e.Redo);
 		const filters = this.Widget<ComboBoxController<RowFilter>>("FilterBox");
 		const chosen = Math.max(0, filters.SelectedIndex);
 		filters.Options.splice(0, filters.Options.length, ...[e.FilterAll, e.FilterUntranslated, e.FilterErrors, e.FilterChanged].map((label, index) => ({ Value: index as RowFilter, Label: label })));

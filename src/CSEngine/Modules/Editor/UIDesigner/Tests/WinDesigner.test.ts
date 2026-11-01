@@ -8,10 +8,12 @@ import { nextTick, reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "@cse/ui";
 import { DesignerMode, type DesignerController } from "../Source/DesignerController";
-import { CreateNode, DefaultTailwindTheme, NewLayout, RememberedTheme, SerializeLayout, WidgetType, WinKit, WinTheme, type ToolTheme } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, GraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, WidgetType, WinKit, WinTheme, type ToolTheme } from "@cse/ui";
 import { UiScript, UiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import WinDock from "../Source/WinDock.vue";
+import { BuildPlayerDocument } from "../Source/UiPlayer";
+import { WinLayoutView } from "@cse/ui";
 import type { DockItem } from "@cse/ui";
 import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
 
@@ -24,6 +26,7 @@ class Greeter extends UiScript {
 }
 
 function Mount(props: Record<string, unknown> = {}) {
+	localStorage.removeItem("cse.designer.nodesSide");
 	const wrapper = mount(WinDesigner, { props: { scripts: new UiScriptRegistry().Register("Greeter", Greeter), ...props }, attachTo: document.body });
 	const designer = (wrapper.vm as unknown as { designer: DesignerController; }).designer;
 	return { wrapper, designer };
@@ -321,6 +324,9 @@ describe("WinDesigner: live editing", () => {
 		expect(wrapper.find(".win-designer__activity").exists()).toBe(false);
 		await click("Minimal");
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+		await wrapper.get('[data-view="nodes"]').trigger("click");
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
+		expect(wrapper.find('[data-dock="project"]').exists()).toBe(false);
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
 		await click("Wide");
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
@@ -328,6 +334,8 @@ describe("WinDesigner: live editing", () => {
 		await click("Nodes");
 		expect(wrapper.get('[data-view="nodes"]').classes()).toContain("win-tab--selected");
 		expect(wrapper.get(".win-designer__nodes").classes()).toContain("win-designer__stretch");
+		expect(wrapper.get('[data-dock="hierarchy"]').text()).toContain("Components");
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		await click("Code");
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
 		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
@@ -373,12 +381,12 @@ describe("WinDesigner: live editing", () => {
 		expect(dockJson()).not.toBe(before);
 		expect(dockJson()).toContain('"Type":"split"');
 
-		const canvas = wrapper.get(".win-designer__canvas").element as HTMLElement;
-		Object.defineProperty(canvas, "clientWidth", { configurable: true, value: 400 });
-		Object.defineProperty(canvas, "clientHeight", { configurable: true, value: 10 });
+		const stage = wrapper.get(".win-designer__stage").element as HTMLElement;
+		Object.defineProperty(stage, "clientWidth", { configurable: true, value: 400 });
+		Object.defineProperty(stage, "clientHeight", { configurable: true, value: 10 });
 		await wrapper.get('[data-field="Screen"]').setValue("800x600");
 		expect(wrapper.get("[data-resolution]").attributes("data-scale")).toBe("1");
-		Object.defineProperty(canvas, "clientHeight", { configurable: true, value: 300 });
+		Object.defineProperty(stage, "clientHeight", { configurable: true, value: 300 });
 		await wrapper.get('[data-field="Screen"]').setValue("1920x1080");
 		const frame = wrapper.get("[data-resolution]");
 		expect(frame.attributes("style")).toContain("width: 1920px");
@@ -395,7 +403,7 @@ describe("WinDesigner: live editing", () => {
 		}
 		globalThis.ResizeObserver = Fake as unknown as typeof ResizeObserver;
 		const watching = Mount().wrapper;
-		expect(seen[0]?.classList.contains("win-designer__canvas")).toBe(true);
+		expect(seen[0]?.classList.contains("win-designer__stage")).toBe(true);
 		watching.unmount();
 		expect(seen).toEqual([]);
 		globalThis.ResizeObserver = undefined as unknown as typeof ResizeObserver;
@@ -424,12 +432,21 @@ describe("WinDesigner: menus, files, keys", () => {
 		await menu(2, "Preview");
 		expect(designer.Mode).toBe(DesignerMode.Preview);
 		await menu(2, "Design");
-		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Undo")!.trigger("click");
-		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Redo")!.trigger("click");
+		expect(wrapper.findAll(".win-designer__toolbar .win-toolbar__button").map((b) => b.text())).toEqual(["Design", "Preview", "Simulate"]);
+		expect(wrapper.get(".win-designer__menu").element.nextElementSibling).toBe(wrapper.get(".win-designer__bar").element);
+		expect(wrapper.get(".win-designer__bar").find(".win-menubar").exists()).toBe(false);
+		await wrapper.get('[data-view="nodes"]').trigger("click");
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Preview")!.trigger("click");
 		expect(designer.Mode).toBe(DesignerMode.Preview);
+		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Design")!.trigger("click");
 		expect(designer.Mode).toBe(DesignerMode.Design);
+		await wrapper.get('[data-view="nodes"]').trigger("click");
+		await menu(2, "Simulate");
+		expect(designer.Mode).toBe(DesignerMode.Simulate);
+		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.find(".win-designer__transport").exists()).toBe(true);
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Simulate")!.trigger("click");
 		await menu(0, "New");
 		expect(designer.Hierarchy).toHaveLength(1);
 	});
@@ -480,6 +497,11 @@ describe("WinDesigner: menus, files, keys", () => {
 		await nextTick();
 		await field(wrapper, "Name").trigger("keydown", { code: "Delete" });
 		expect(designer.Find("Button1")).toBeDefined();
+		const open = wrapper.get(".win-designer__open");
+		const openClick = vi.spyOn(open.element as HTMLInputElement, "click").mockImplementation(() => undefined);
+		await wrapper.get(".win-designer").trigger("keydown", { code: "KeyO", ctrlKey: true });
+		await wrapper.get(".win-designer").trigger("keydown", { code: "KeyO", metaKey: true });
+		expect(openClick).toHaveBeenCalledTimes(2);
 		await wrapper.get(".win-designer").trigger("keydown", { code: "KeyD", ctrlKey: true });
 		expect(designer.Find("Button2")).toBeDefined();
 		await wrapper.get(".win-designer").trigger("keydown", { code: "KeyZ", metaKey: true }); // Cmd on a Mac
@@ -515,6 +537,10 @@ describe("WinDesigner: menus, files, keys", () => {
 		await wrapper.get(".win-designer__theme [role=combobox]").trigger("click");
 		await wrapper.findAll(".win-designer__theme [role=option]")[0]!.trigger("click");
 		expect(wrapper.get(".win-root").classes()).toContain("win-theme--win98");
+		await wrapper.findAll(".win-designer .win-menubar__item")[3]!.trigger("click");
+		await wrapper.findAll(".win-menu__item").find((item) => item.text().includes("Craft (dark)"))!.trigger("click");
+		expect(wrapper.get(".win-root").classes()).toContain("win-kit--craft");
+		expect(status(wrapper)[0]).toBe("Craft (dark)");
 	});
 
 	it("starts in the theme it was left in: each change is remembered", async () => {
@@ -568,15 +594,6 @@ describe("WinDesigner: preview", () => {
 		await pointer(wrapper.get('.win-designer__canvas [data-name="Button1"]'), "pointerdown", { button: 0 });
 		expect(designer.SelectedName).toBeNull(); // the canvas doesn't edit while previewing
 
-		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
-		await nextTick();
-		expect(designer.Mode).toBe(DesignerMode.Simulate);
-		expect(status(wrapper)[1]).toBe("Simulate");
-		expect(wrapper.find(".win-layout--design").exists()).toBe(false);
-		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
-		designer.KeyDown("Delete");
-		expect(designer.Find("Button1")).toBeDefined();
-
 		designer.SetMode(DesignerMode.Design);
 		await nextTick();
 		expect(wrapper.find(".win-layout--design").exists()).toBe(true);
@@ -591,9 +608,110 @@ describe("WinDesigner: preview", () => {
 		designer.SetMode(DesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(['Script "Nobody" is not registered: previewing without it']);
-		designer.SetMode(DesignerMode.Simulate);
+		wrapper.unmount();
+	});
+});
+
+describe("WinDesigner: play", () => {
+	it("BuildPlayerDocument clones the layout and runs scripts without touching the design document", async () => {
+		const layout = NewLayout("Hello");
+		layout.Script = "Greeter";
+		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Button1", 16, 16));
+		const { wrapper, designer } = Mount({ layout });
 		await nextTick();
-		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(['Script "Nobody" is not registered: simulating without it']);
+		const designBefore = (wrapper.vm as unknown as { $: { setupState: { designDocument: unknown; }; }; }).$.setupState.designDocument;
+		const player = BuildPlayerDocument(designer.Layout, { Scripts: new UiScriptRegistry().Register("Greeter", Greeter) });
+		expect(player).not.toBe(designBefore);
+		const playerView = mount(WinLayoutView, { props: { document: player, width: 800, height: 500 }, attachTo: document.body });
+		await playerView.get('[data-name="Button1"] button').trigger("keydown", { code: "Enter" });
+		expect(playerView.get('[data-name="Button1"] button').text()).toBe("Hello!");
+		expect(designer.Find("Button1")!.Props["Text"]).toBe("Button");
+		player.Dispose();
+		playerView.unmount();
+		wrapper.unmount();
+	});
+
+	it("Play toggles pressed state and calls the desktop player host with a serialized layout", async () => {
+		const open = vi.fn(async () => undefined);
+		const close = vi.fn(async () => undefined);
+		const previous = window.cse;
+		window.cse = { designer: { OpenPlayer: open, ClosePlayer: close } as never };
+		const layout = NewLayout("Hud");
+		const { wrapper } = Mount({ layout });
+		await nextTick();
+		const transport = (name: string) => wrapper.get(`[data-transport="${name}"]`);
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
+		const stage = wrapper.get(".win-designer__stage").element as HTMLElement;
+		stage.getBoundingClientRect = () => ({ x: 40, y: 80, width: 640, height: 360, top: 80, left: 40, right: 680, bottom: 440, toJSON: () => ({}) });
+		await transport("play").trigger("click");
+		expect(transport("play").classes()).toContain("win-designer__transport--on");
+		expect(status(wrapper)[1]).toBe("Play");
+		expect(open).toHaveBeenCalledWith(expect.objectContaining({
+			layout: SerializeLayout(layout),
+			bounds: { x: 40, y: 80, width: 640, height: 360 },
+		}));
+		await transport("pause").trigger("click");
+		expect(close).toHaveBeenCalled();
+		expect(status(wrapper)[1]).toBe("Pause");
+		await transport("play").trigger("click");
+		await transport("stop").trigger("click");
+		expect(status(wrapper)[1]).toBe("Simulate");
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Design")!.trigger("click");
+		expect(close).toHaveBeenCalledTimes(2);
+		expect(wrapper.find(".win-designer__transport").exists()).toBe(false);
+		window.cse = previous;
+		wrapper.unmount();
+	});
+
+	it("Play without a desktop host embeds the player page in the canvas", async () => {
+		const previous = window.cse;
+		window.cse = undefined;
+		const { wrapper } = Mount();
+		await nextTick();
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
+		await wrapper.get('[data-transport="pause"]').trigger("click");
+		expect(status(wrapper)[1]).toBe("Pause");
+		await wrapper.get('[data-transport="play"]').trigger("click");
+		expect(status(wrapper)[1]).toBe("Play");
+		const frame = wrapper.get("iframe.win-designer__player");
+		await frame.trigger("load");
+		expect(frame.attributes("src")).toBe("./player.html");
+		await wrapper.get('[data-transport="stop"]').trigger("click");
+		expect(wrapper.find("iframe.win-designer__player").exists()).toBe(false);
+		expect(status(wrapper)[1]).toBe("Simulate");
+		window.cse = previous;
+		wrapper.unmount();
+	});
+
+	it("Play ignores a host that cannot both open and close, and follows the window while playing", async () => {
+		const previous = window.cse;
+		window.cse = { designer: { OpenPlayer: async () => undefined } } as never;
+		const { wrapper } = Mount();
+		await nextTick();
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
+		await wrapper.get('[data-transport="play"]').trigger("click");
+		expect(wrapper.find("iframe.win-designer__player").exists()).toBe(true);
+		window.cse = { designer: { ClosePlayer: async () => undefined } } as never;
+		await wrapper.get('[data-transport="stop"]').trigger("click");
+		expect(wrapper.find("iframe.win-designer__player").exists()).toBe(false);
+		const open = vi.fn(async () => undefined);
+		window.cse = { designer: { OpenPlayer: open, ClosePlayer: async () => undefined } } as never;
+		await wrapper.get('[data-transport="play"]').trigger("click");
+		window.dispatchEvent(new Event("resize"));
+		await nextTick();
+		expect(open).toHaveBeenCalled();
+		window.cse = previous;
+		wrapper.unmount();
+	});
+
+	it("preview mode keeps the canvas weight when side panels are pruned", async () => {
+		const { wrapper, designer } = Mount();
+		designer.SetMode(DesignerMode.Preview);
+		await nextTick();
+		const root = (wrapper.vm as unknown as { $: { setupState: { displayRoot: { Props: Record<string, unknown>; Children: { Name: string; }[]; }; }; }; }).$.setupState.displayRoot;
+		expect(root.Children!.map((child) => child.Name)).toEqual(["center", "properties"]);
+		const weights = root.Props["Weights"] as number[];
+		expect(weights[0]).toBeGreaterThan(weights[1]!);
 		wrapper.unmount();
 	});
 });
@@ -809,6 +927,76 @@ describe("WinDesigner: dock shell", () => {
 		expect(Number(panel.attributes("style")?.match(/font-size:\s*([\d.]+)px/)?.[1])).toBeGreaterThan(12);
 	});
 
+	it("pins a panel to a vertical or horizontal tab and opens it from that tab", async () => {
+		const { wrapper } = Mount();
+		const palette = wrapper.get('[data-dock="palette"]');
+		await palette.get(".win-window__button--menu").trigger("click");
+		await palette.get('[data-edge="left"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+		await wrapper.get('[data-edge-tab="palette"]').trigger("click");
+		await nextTick();
+		const flyout = wrapper.get(".win-dock__flyout");
+		expect(flyout.find('[data-dock="palette"]').exists()).toBe(true);
+		flyout.element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+		await nextTick();
+		expect(wrapper.find(".win-dock__flyout").exists()).toBe(true);
+		wrapper.get(".win-designer__canvas").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+		await nextTick();
+		expect(wrapper.find(".win-dock__flyout").exists()).toBe(false);
+		await wrapper.get('[data-edge-tab="palette"]').trigger("click");
+		await nextTick();
+		await wrapper.get(".win-dock__flyout").get(".win-window__button--menu").trigger("click");
+		await wrapper.get(".win-dock__flyout").get('[data-edge="dock"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-edge-tab="palette"]').exists()).toBe(false);
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(true);
+		const hierarchy = wrapper.get('[data-dock="hierarchy"]');
+		await hierarchy.get(".win-window__button--menu").trigger("click");
+		await hierarchy.get('[data-edge="bottom"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-edge-tab="hierarchy"]').exists()).toBe(true);
+		await wrapper.get('[data-edge-tab="hierarchy"]').trigger("click");
+		await nextTick();
+		expect(wrapper.get(".win-dock__flyout").classes()).toContain("win-dock__flyout--bottom");
+		await wrapper.get('[data-edge-tab="hierarchy"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find(".win-dock__flyout").exists()).toBe(false);
+		wrapper.findComponent(WinDock).vm.$emit("edge", "missing", "left");
+		wrapper.findComponent(WinDock).vm.$emit("edge", "hierarchy", "");
+		wrapper.findComponent(WinDock).vm.$emit("open-edge", "");
+		await nextTick();
+		const menu = (wrapper.vm as unknown as { $: { setupState: { menu: { Invoke(id: string): void; }; }; }; }).$.setupState.menu;
+		menu.Invoke("side-panels");
+		await wrapper.get('[data-view="nodes"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(false);
+		menu.Invoke("side-panels");
+		await nextTick();
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+		menu.Invoke("side-panels");
+		await nextTick();
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(false);
+		vi.restoreAllMocks();
+		localStorage.setItem("cse.designer.nodesSide", "0");
+		const hidden = mount(WinDesigner, { props: { scripts: new UiScriptRegistry().Register("Greeter", Greeter) }, attachTo: document.body });
+		await hidden.get('[data-view="nodes"]').trigger("click");
+		await nextTick();
+		expect(hidden.find('[data-dock="hierarchy"]').exists()).toBe(false);
+		hidden.unmount();
+		localStorage.removeItem("cse.designer.nodesSide");
+		await layoutMenu(wrapper, "Floating");
+		await wrapper.get('[data-dock="palette"] .win-window__button--menu').trigger("click");
+		await wrapper.get('[data-dock="palette"] [data-edge="left"]').trigger("click");
+		await nextTick();
+		await wrapper.get('[data-edge-tab="palette"]').trigger("click");
+		await nextTick();
+		await wrapper.get(".win-dock__flyout").get('button[aria-label="Close"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-edge-tab="palette"]').exists()).toBe(false);
+	});
+
 	it("Floating preset drags a panel by its title bar and tabs raise it", async () => {
 		const { wrapper } = Mount();
 		await layoutMenu(wrapper, "Floating");
@@ -906,6 +1094,52 @@ describe("WinDesigner: dock shell", () => {
 		const { wrapper } = Mount({ project });
 		await layoutMenu(wrapper, "Floating");
 		expect(wrapper.find('[data-dock-tab="project"]').exists()).toBe(true);
+		wrapper.unmount();
+	});
+
+	it("Nodes shows the project's components and documents, and another document brings its own nodes", async () => {
+		const hud = NewLayout("Hud");
+		const shop = NewLayout("Shop");
+		const project = reactive({
+			State: { Name: "Moon", File: "/m", Documents: [{ Id: "Hud" }, { Id: "Shop" }], Current: "Hud" as string | null, Theme: null },
+			async OpenDocument(id: string, target: DesignerController) {
+				target.Import(id === "Shop" ? SerializeLayout(shop) : SerializeLayout(hud));
+				this.State.Current = id;
+				return null;
+			},
+			async Save() { return "Saved"; },
+			async SetTheme() { return "ok"; },
+		});
+		const { wrapper, designer } = Mount({ layout: hud, project });
+		designer.AddGraphNode(GraphNodeKind.Event, "click", 10, 10, { Widget: "" });
+		Object.assign(hud, JSON.parse(designer.Export()) as typeof hud);
+		designer.New("Shop");
+		designer.AddGraphNode(GraphNodeKind.Event, "click", 10, 10, { Widget: "" });
+		designer.AddGraphNode(GraphNodeKind.Action, "show", 40, 10, { Widget: "" });
+		Object.assign(shop, JSON.parse(designer.Export()) as typeof shop);
+		designer.Import(SerializeLayout(hud));
+		await wrapper.get('[data-view="nodes"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
+		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
+		expect(wrapper.findAll(".win-designer__document").map((item) => item.text())).toEqual(["Hud", "Shop"]);
+		expect(wrapper.findAll(".win-nodes__node")).toHaveLength(1);
+		await wrapper.findAll(".win-designer__document")[1]!.trigger("click");
+		await nextTick();
+		expect(wrapper.findAll(".win-nodes__node")).toHaveLength(2);
+		await wrapper.findAll(".win-designer__document")[0]!.trigger("click");
+		await nextTick();
+		expect(wrapper.findAll(".win-nodes__node")).toHaveLength(1);
+		await wrapper.findAll(".win-designer .win-menubar__item")[2]!.trigger("click");
+		await wrapper.findAll(".win-menu__item").find((item) => item.text() === "Minimal")!.trigger("click");
+		await wrapper.get('[data-view="nodes"]').trigger("click");
+		await nextTick();
+		expect(wrapper.find('[data-dock="project"]').exists()).toBe(true);
+		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
+		await wrapper.findAll(".win-designer .win-menubar__item")[2]!.trigger("click");
+		await wrapper.findAll(".win-menu__item").filter((item) => item.text() === "Nodes").at(-1)!.trigger("click");
+		expect(wrapper.get('[data-dock="hierarchy"]').text()).toContain("Components");
+		expect(wrapper.get('[data-dock="project"]').text()).toContain("Documents");
 		wrapper.unmount();
 	});
 

@@ -3,8 +3,8 @@
 import { computed, inject, provide, useSlots, type Slots, type VNode } from "vue";
 import { PreviewShare, UsePointerTracking, ZoneOf, type DockItem, type DockZone } from "@cse/ui";
 
-const props = withDefaults(defineProps<{ node: DockItem; floating?: boolean; }>(), { floating: false });
-const emit = defineEmits<{ move: [source: string, target: string, zone: DockZone]; close: [name: string]; }>();
+const props = withDefaults(defineProps<{ node: DockItem; floating?: boolean; edges?: boolean; }>(), { floating: false, edges: false });
+const emit = defineEmits<{ move: [source: string, target: string, zone: DockZone]; close: [name: string]; edge: [name: string, edge: string]; "open-edge": [name: string]; }>();
 
 const ownSlots = useSlots();
 const given = inject<Slots | null>("dock-slots", null);
@@ -25,6 +25,37 @@ const body = computed(() => {
 });
 const preview = computed(() => String(props.node.Props["Preview"] ?? "medium"));
 const size = computed(() => Number(props.node.Props["Size"] ?? 50));
+const shown = computed(() => {
+	const children = props.node.Children;
+	if (!children) return [];
+	return children.filter((child) => child.Props["AutoHide"] !== "left" && child.Props["AutoHide"] !== "bottom");
+});
+
+function CollectRails(node: DockItem, found: DockItem[]): void {
+	const edge = node.Props["AutoHide"];
+	if (edge === "left" || edge === "bottom") found.push(node);
+	for (const child of node.Children ?? []) CollectRails(child, found);
+}
+const rails = computed(() => {
+	const found: DockItem[] = [];
+	if (props.edges) CollectRails(props.node, found);
+	return found;
+});
+const openRail = computed(() => rails.value.find((panel) => panel.Props["Open"] === true) ?? null);
+
+function Flex(child: DockItem): string {
+	return `${weights.value[props.node.Children!.indexOf(child)]} 1 0`;
+}
+
+function OnFrame(event: PointerEvent): void {
+	const visible = shown.value.length;
+	void visible;
+	const open = rails.value.find((panel) => panel.Props["Open"] === true);
+	if (!props.edges || open === undefined) return;
+	const target = event.target as HTMLElement;
+	if (target.closest(".win-dock__flyout, .win-dock__tab, .win-window__menu")) return;
+	emit("open-edge", "");
+}
 
 function OnSash(event: PointerEvent, index: number): void {
 	if (event.button !== 0) return;
@@ -37,14 +68,16 @@ function OnSash(event: PointerEvent, index: number): void {
 	const pair = measure(panes[index]!) + measure(panes[index + 1]!);
 	if (pair <= 0) return;
 	const before = measure(panes[index]!);
+	const left = props.node.Children!.indexOf(shown.value[index]!);
+	const right = props.node.Children!.indexOf(shown.value[index + 1]!);
 	const base = weights.value.slice();
 	track((move) => {
 		const at = across ? move.clientY : move.clientX;
 		const share = Math.min(0.92, Math.max(0.08, (before + at - start) / pair));
-		const sum = base[index]! + base[index + 1]!;
+		const sum = base[left]! + base[right]!;
 		const next = base.slice();
-		next[index] = sum * share;
-		next[index + 1] = sum - next[index]!;
+		next[left] = sum * share;
+		next[right] = sum - next[left]!;
 		props.node.Props["Weights"] = next;
 	}, () => undefined);
 }
@@ -100,8 +133,9 @@ function Raise(child: DockItem): void {
 </script>
 
 <template>
+	<div class="win-dock-frame" @pointerdown="OnFrame">
 	<div v-if="node.Type === 'split'" class="win-dock" :class="node.Props['Axis'] === 'vertical' ? 'win-dock--column' : 'win-dock--row'" :data-dock-split="node.Name">
-		<template v-for="(child, index) in node.Children" :key="child.Name">
+		<template v-for="(child, index) in shown" :key="child.Name">
 			<div
 				v-if="index > 0"
 				class="win-splitter"
@@ -109,21 +143,22 @@ function Raise(child: DockItem): void {
 				role="separator"
 				@pointerdown="OnSash($event, index - 1)"
 			/>
-			<WinDock class="win-dock__pane" :style="{ flex: `${weights[index]} 1 0` }" :node="child" @move="(source, target, zone) => emit('move', source, target, zone)" @close="(name) => emit('close', name)" />
+			<WinDock class="win-dock__pane" :style="{ flex: Flex(child) }" :node="child" @move="(source, target, zone) => emit('move', source, target, zone)" @close="(name) => emit('close', name)" @edge="(name, edge) => emit('edge', name, edge)" />
 		</template>
 	</div>
 	<div v-else-if="node.Type === 'float'" class="win-dock win-dock--float">
 		<WinDock
-			v-for="child in node.Children"
+			v-for="child in shown"
 			:key="child.Name"
 			floating
 			class="win-dock__panel"
 			:node="child"
 			:style="{ left: `${Number(child.Props['X'] ?? 12)}px`, top: `${Number(child.Props['Y'] ?? 12)}px`, zIndex: Number(child.Props['Z'] ?? 1) }"
 			@close="(name) => emit('close', name)"
+			@edge="(name, edge) => emit('edge', name, edge)"
 		/>
 		<div class="win-dock__tabs">
-			<button v-for="child in node.Children" :key="child.Name" type="button" class="win-tab" :data-dock-tab="child.Name" @click="Raise(child)">{{ child.Props["Title"] }}</button>
+			<button v-for="child in shown" :key="child.Name" type="button" class="win-tab" :data-dock-tab="child.Name" @click="Raise(child)">{{ child.Props["Title"] }}</button>
 		</div>
 	</div>
 	<section v-else class="win-dock__panel" :data-dock="node.Name" :data-preview="preview" :style="{ fontSize: `${12 + (size - 50) * 0.04}px` }">
@@ -139,11 +174,24 @@ function Raise(child: DockItem): void {
 			<label class="win-window__size">Size
 				<input type="range" min="0" max="100" :value="size" @input="node.Props['Size'] = Number(($event.target as HTMLInputElement).value)">
 			</label>
+			<button type="button" class="win-window__edge" data-edge="left" @click="emit('edge', node.Name, 'left'); node.Props['Menu'] = false">Vertical tab</button>
+			<button type="button" class="win-window__edge" data-edge="bottom" @click="emit('edge', node.Name, 'bottom'); node.Props['Menu'] = false">Horizontal tab</button>
+			<button v-if="node.Props['AutoHide']" type="button" class="win-window__edge" data-edge="dock" @click="emit('edge', node.Name, ''); node.Props['Menu'] = false">Dock</button>
 		</div>
 		<div class="win-dock__body">
 			<component :is="body" v-if="body" />
 		</div>
 	</section>
+	<div v-if="edges && rails.some((panel) => panel.Props['AutoHide'] === 'left')" class="win-dock__rail win-dock__rail--left">
+		<button v-for="panel in rails.filter((item) => item.Props['AutoHide'] === 'left')" :key="panel.Name" type="button" class="win-dock__tab" :data-edge-tab="panel.Name" @click="emit('open-edge', panel.Name)">{{ panel.Props["Title"] }}</button>
+	</div>
+	<div v-if="edges && rails.some((panel) => panel.Props['AutoHide'] === 'bottom')" class="win-dock__rail win-dock__rail--bottom">
+		<button v-for="panel in rails.filter((item) => item.Props['AutoHide'] === 'bottom')" :key="panel.Name" type="button" class="win-dock__tab" :data-edge-tab="panel.Name" @click="emit('open-edge', panel.Name)">{{ panel.Props["Title"] }}</button>
+	</div>
+	<div v-if="edges && openRail" class="win-dock__flyout" :class="openRail.Props['AutoHide'] === 'bottom' ? 'win-dock__flyout--bottom' : 'win-dock__flyout--left'">
+		<WinDock :node="openRail" @close="(name) => emit('close', name)" @edge="(name, edge) => emit('edge', name, edge)" />
+	</div>
+	</div>
 </template>
 
 <style>
@@ -159,4 +207,15 @@ function Raise(child: DockItem): void {
 .win-dock--float { position: relative; display: block; }
 .win-dock--float > .win-dock__panel { position: absolute; width: 260px; max-height: 70%; }
 .win-dock__tabs { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 4px; }
+.win-dock-frame { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.win-dock-frame > .win-dock { flex: 1; }
+.win-dock__rail { position: absolute; z-index: 8; display: flex; gap: 2px; }
+.win-dock__rail--left { left: 0; top: 0; bottom: 0; flex-direction: column; }
+.win-dock__rail--bottom { left: 0; right: 0; bottom: 0; flex-direction: row; }
+.win-dock__tab { height: 22px; padding: 0 8px; border: 1px solid var(--d-line, #888); background: var(--d-panel, Canvas); color: var(--d-ink, inherit); }
+.win-dock__rail--left .win-dock__tab { writing-mode: vertical-rl; transform: rotate(180deg); height: auto; padding: 8px 2px; }
+.win-dock__flyout { position: absolute; z-index: 9; display: flex; background: var(--d-panel, Canvas); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); }
+.win-dock__flyout--left { left: 28px; top: 0; bottom: 28px; width: 280px; }
+.win-dock__flyout--bottom { left: 0; right: 0; bottom: 26px; height: 220px; }
+.win-window__edge { display: block; width: 100%; text-align: left; }
 </style>

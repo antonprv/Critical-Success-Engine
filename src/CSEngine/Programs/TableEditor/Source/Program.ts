@@ -5,6 +5,7 @@
 import { Application } from "@cse/program";
 import { CSTablesRuntime } from "./Generated/CSTables";
 import { TableEditorForm } from "./TableEditorForm";
+import "./table-toolbar.css";
 
 export async function main(): Promise<void> {
 	const chosen = Application.Host.Settings.Get("TableEditor.Language", "");

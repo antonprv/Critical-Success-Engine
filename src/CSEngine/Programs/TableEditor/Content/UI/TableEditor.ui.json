@@ -2,6 +2,11 @@
   "Format": 1,
   "Name": "Table editor",
   "Script": "",
+  "Hotkeys": {
+    "Ctrl+S": "SaveHotkey",
+    "Ctrl+Z": "UndoHotkey",
+    "Ctrl+Y": "RedoHotkey"
+  },
   "Root": {
     "Name": "Root",
     "Type": "canvas",
@@ -12,60 +17,27 @@
     "Props": {},
     "Children": [
       {
-        "Name": "Toolbar",
-        "Type": "bar",
+        "Name": "Menu",
+        "Type": "menubar",
         "X": 0,
         "Y": 0,
         "Width": 1200,
-        "Height": 40,
+        "Height": 28,
+        "Props": {},
+        "AnchorX": "stretch",
+        "Right": 0
+      },
+      {
+        "Name": "Toolbar",
+        "Type": "bar",
+        "X": 0,
+        "Y": 28,
+        "Width": 1200,
+        "Height": 36,
         "Props": {},
         "AnchorX": "stretch",
         "Right": 0,
         "Children": [
-          {
-            "Name": "OpenProjectButton",
-            "Type": "button",
-            "X": 0,
-            "Y": 0,
-            "Width": 132,
-            "Height": 28,
-            "Props": {
-              "Text": "Open project..."
-            }
-          },
-          {
-            "Name": "SaveButton",
-            "Type": "button",
-            "X": 0,
-            "Y": 0,
-            "Width": 72,
-            "Height": 28,
-            "Props": {
-              "Text": "Save"
-            }
-          },
-          {
-            "Name": "UndoButton",
-            "Type": "button",
-            "X": 0,
-            "Y": 0,
-            "Width": 64,
-            "Height": 28,
-            "Props": {
-              "Text": "Undo"
-            }
-          },
-          {
-            "Name": "RedoButton",
-            "Type": "button",
-            "X": 0,
-            "Y": 0,
-            "Width": 64,
-            "Height": 28,
-            "Props": {
-              "Text": "Redo"
-            }
-          },
           {
             "Name": "AccessLabel",
             "Type": "label",
@@ -107,32 +79,58 @@
             }
           },
           {
-            "Name": "ThemeBox",
-            "Type": "combobox",
+            "Name": "CloseTabButton",
+            "Type": "button",
             "X": 0,
             "Y": 0,
-            "Width": 150,
+            "Width": 104,
             "Height": 28,
-            "Props": {}
-          },
-          {
-            "Name": "LanguageBox",
-            "Type": "combobox",
-            "X": 0,
-            "Y": 0,
-            "Width": 72,
-            "Height": 28,
-            "Props": {}
+            "Props": {
+              "Text": "Close"
+            }
           }
         ]
+      },
+      {
+        "Name": "SaveHotkey",
+        "Type": "button",
+        "X": 0,
+        "Y": 0,
+        "Width": 1,
+        "Height": 1,
+        "Props": {
+          "Text": ""
+        }
+      },
+      {
+        "Name": "UndoHotkey",
+        "Type": "button",
+        "X": 0,
+        "Y": 0,
+        "Width": 1,
+        "Height": 1,
+        "Props": {
+          "Text": ""
+        }
+      },
+      {
+        "Name": "RedoHotkey",
+        "Type": "button",
+        "X": 0,
+        "Y": 0,
+        "Width": 1,
+        "Height": 1,
+        "Props": {
+          "Text": ""
+        }
       },
       {
         "Name": "Body",
         "Type": "split",
         "X": 0,
-        "Y": 40,
+        "Y": 64,
         "Width": 1200,
-        "Height": 696,
+        "Height": 672,
         "Props": {
           "Axis": "vertical",
           "Weights": [
@@ -219,17 +217,6 @@
                         "Width": 360,
                         "Height": 28,
                         "Props": {}
-                      },
-                      {
-                        "Name": "CloseTabButton",
-                        "Type": "button",
-                        "X": 0,
-                        "Y": 0,
-                        "Width": 104,
-                        "Height": 28,
-                        "Props": {
-                          "Text": "Close"
-                        }
                       }
                     ]
                   },

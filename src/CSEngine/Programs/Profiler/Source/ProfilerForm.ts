@@ -74,6 +74,8 @@ export class ProfilerForm extends Form {
 		const theme = ToolThemeIndex(this.Settings.Get("Profiler.Theme", Themes[DarkTheme]!.Label), DarkTheme);
 		SetProgramTheme(Themes[theme]!.Theme);
 		this.BuildMenu(theme);
+		this.Widget<{ SetVisible(visible: boolean): void; }>("OpenHotkey").SetVisible(false);
+		this.On("OpenHotkey", "click", () => void this.Guard(() => this.Pick()));
 		this.Widget<LabelController>("Summary").SetVisible(false);
 		this.ShowView(0);
 		this.ChooseLayout("insights");
@@ -167,11 +169,11 @@ export class ProfilerForm extends Form {
 			Id: `win-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true, Checked: true,
 		}));
 		this.Menu.Items.splice(0, this.Menu.Items.length,
-			{ Id: "file", Label: "File", Items: [
-				{ Id: "open", Label: "Open trace..." },
-				{ Id: "symbols", Label: "Load symbols..." },
+			{ Id: "file", Label: "&File", Items: [
+				{ Id: "open", Label: "&Open trace...", Shortcut: "Ctrl+O" },
+				{ Id: "symbols", Label: "&Load symbols..." },
 			] },
-			{ Id: "window", Label: "Window", Items: [
+			{ Id: "window", Label: "&Window", Items: [
 				...windows,
 				{ Id: "sep-window", Label: "", Separator: true },
 				{ Id: "cpu-all", Label: "CPU: whole trace" },
@@ -180,8 +182,8 @@ export class ProfilerForm extends Form {
 				{ Id: "sep-views", Label: "", Separator: true },
 				{ Id: "panel", Label: "Details panel", Items: Views.map((view, index) => ({ Id: `view-${index}`, Label: view.Label, Checkable: true, Checked: index === 0 })) },
 			] },
-			{ Id: "layout", Label: "Layout", Items: LayoutChoices.map((choice) => ({ Id: `layout-${choice.Id}`, Label: choice.Label, Checkable: true, Checked: choice.Id === "insights" })) },
-			{ Id: "theme", Label: "Theme", Items: Themes.map((entry, index) => ({ Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme })) },
+			{ Id: "layout", Label: "&View", Items: LayoutChoices.map((choice) => ({ Id: `layout-${choice.Id}`, Label: choice.Label, Checkable: true, Checked: choice.Id === "insights" })) },
+			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({ Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme })) },
 		);
 	}
 
@@ -209,6 +211,7 @@ export class ProfilerForm extends Form {
 		SetProgramTheme(Themes[index]!.Theme);
 		this.Settings.Set("Profiler.Theme", Themes[index]!.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
+		this.Status(Themes[index]!.Label);
 	}
 
 	/** Shows the preset's panels in that preset's arrangement, not as holes in one fixed tree. */

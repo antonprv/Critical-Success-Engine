@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { CodeSession } from "./Code/CodeSession";
 import WinCodeEditor from "./Code/WinCodeEditor.vue";
 import { IsClickThrough } from "@cse/ui";
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
 import { CheckBoxController, CheckState } from "@cse/ui";
 import { ComboBoxController } from "@cse/ui";
 import { MenuController } from "@cse/ui";
@@ -14,7 +14,7 @@ import { StatusBarController } from "@cse/ui";
 import { ToolbarController } from "@cse/ui";
 import { UsePointerTracking } from "@cse/ui";
 import { AllKits, KitLabels } from "@cse/ui";
-import { DefaultTailwindTheme, DefaultToolTheme, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals, WinKit, type TailwindTheme, type ToolTheme } from "@cse/ui";
+import { DefaultTailwindTheme, DefaultToolTheme, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals, ToolThemes, WinKit, type TailwindTheme, type ToolTheme } from "@cse/ui";
 import { AllThemes, WinTheme } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { WinComboBox } from "@cse/ui";
@@ -41,7 +41,8 @@ import { WinLayoutView } from "@cse/ui";
 import WinNodeEditor from "./WinNodeEditor.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
-import { PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
+import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
+import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; }>();
@@ -109,7 +110,13 @@ function BuildShellTree(preset: ShellPreset, hasProject: boolean): DockItem {
 		? DockSplit("vertical", [palette, hierarchy, project], [1, 1, 1])
 		: DockSplit("vertical", [palette, hierarchy], [1, 1]);
 	if (preset === "design") return DockSplit("horizontal", [leftStack, center, properties], [1, 4, 1.2]);
-	if (preset === "wide" || preset === "nodes") return DockSplit("horizontal", [center, properties], [4, 1.2]);
+	if (preset === "nodes") {
+		const components = DockPanel("hierarchy", "Components");
+		const documents = DockPanel("project", "Documents");
+		const side = hasProject ? DockSplit("vertical", [components, documents], [1, 1]) : components;
+		return DockSplit("horizontal", [side, center, properties], [1, 4, 1.2]);
+	}
+	if (preset === "wide") return DockSplit("horizontal", [center, properties], [4, 1.2]);
 	if (preset === "code" || preset === "minimal") return center;
 	const floatPanels: DockItem[] = [
 		{ ...palette, Props: { ...palette.Props, X: 12, Y: 12, Z: 3 } },
@@ -129,14 +136,32 @@ function CloneDock(node: DockItem): DockItem {
 }
 function PrunePanels(node: DockItem, remove: Set<string>): DockItem | null {
 	if (node.Type === "panel") return remove.has(node.Name) ? null : node;
-	const children = (node.Children ?? []).map((child) => PrunePanels(child, remove)).filter((child): child is DockItem => child !== null);
-	if (children.length === 0) return null;
-	if (node.Type === "float") return { ...node, Children: children };
-	if (children.length === 1) return children[0]!;
-	const weights = Array.isArray(node.Props["Weights"]) ? (node.Props["Weights"] as number[]).slice(0, children.length) : [];
-	while (weights.length < children.length) weights.push(1);
-	return { ...node, Props: { ...node.Props, Weights: weights }, Children: children };
+	const original = node.Children ?? [];
+	const kept: { child: DockItem; index: number; }[] = [];
+	for (let index = 0; index < original.length; index++) {
+		const pruned = PrunePanels(original[index]!, remove);
+		if (pruned !== null) kept.push({ child: pruned, index });
+	}
+	if (kept.length === 0) return null;
+	if (node.Type === "float") return { ...node, Children: kept.map((entry) => entry.child) };
+	if (kept.length === 1) return kept[0]!.child;
+	const allWeights = Array.isArray(node.Props["Weights"]) ? (node.Props["Weights"] as number[]) : [];
+	const weights = kept.map((entry) => allWeights[entry.index] ?? 1);
+	return { ...node, Props: { ...node.Props, Weights: weights }, Children: kept.map((entry) => entry.child) };
 }
+function HasPanel(node: DockItem, name: string): boolean {
+	if (node.Name === name) return true;
+	return (node.Children ?? []).some((child) => HasPanel(child, name));
+}
+
+/** Nodes keeps the document's components and the project's documents beside the graph. */
+function AttachNodesSides(tree: DockItem): DockItem {
+	const components = DockPanel("hierarchy", "Components");
+	const documents = DockPanel("project", "Documents");
+	const side = props.project !== undefined ? DockSplit("vertical", [components, documents], [1, 1]) : components;
+	return DockSplit("horizontal", [side, tree], [1, 4]);
+}
+
 function ReplaceDock(next: DockItem): void {
 	dockRoot.Name = next.Name;
 	dockRoot.Type = next.Type;
@@ -151,6 +176,25 @@ function OnDockMove(source: string, target: string, zone: DockZone): void {
 }
 function OnDockClose(name: string): void {
 	RemoveDock(dockRoot, name);
+}
+
+/** Pins a panel to an edge as a tab, or puts it back in the dock. */
+function OnEdge(name: string, edge: string): void {
+	const place = Locate(dockRoot, name);
+	if (!place) return;
+	if (edge === "left" || edge === "bottom") place.node.Props["AutoHide"] = edge;
+	else delete place.node.Props["AutoHide"];
+	place.node.Props["Open"] = false;
+}
+
+/** Opens one edge tab's flyout. An empty name closes them. */
+function OnOpenEdge(name: string): void {
+	const walk = (node: DockItem): void => {
+		const edge = node.Props["AutoHide"];
+		if (edge === "left" || edge === "bottom") node.Props["Open"] = name !== "" && node.Name === name ? node.Props["Open"] !== true : false;
+		for (const child of node.Children ?? []) walk(child);
+	};
+	walk(dockRoot);
 }
 
 const codeBeside = computed(() => props.code !== undefined && codePlace.value !== "tab");
@@ -184,15 +228,26 @@ function Save(): void {
 /** The centre shows the canvas or the node graph (with its generated code). */
 const centerView = ref<"canvas" | "nodes" | "code">("canvas");
 const displayRoot = computed(() => {
-	const sideHidden = designer.Mode !== DesignerMode.Design || centerView.value !== "canvas";
+	const onCanvas = designer.Mode === DesignerMode.Design && centerView.value === "canvas";
 	const detailsHidden = centerView.value === "code";
-	if (!sideHidden && !detailsHidden) return dockRoot;
+	if (onCanvas && !detailsHidden) return dockRoot;
 	let tree = CloneDock(dockRoot);
-	tree = PrunePanels(tree, new Set(["palette", "hierarchy", "project"])) ?? tree;
+	if (centerView.value === "nodes" && designer.Mode === DesignerMode.Design && nodesSide.value) {
+		tree = PrunePanels(tree, new Set(["palette"]))!;
+		if (!HasPanel(tree, "hierarchy")) tree = AttachNodesSides(tree);
+	} else tree = PrunePanels(tree, new Set(["palette", "hierarchy", "project"])) ?? tree;
 	if (detailsHidden) tree = PrunePanels(tree, new Set(["properties"])) ?? tree;
 	return tree;
 });
 const generatedCode = computed(() => GenerateGraphScript(designer.Layout));
+
+const NodesSideKey = "cse.designer.nodesSide";
+const nodesSide = ref(true);
+try {
+	nodesSide.value = localStorage.getItem(NodesSideKey) !== "0";
+} catch {
+	// a browser that keeps nothing: the side stays
+}
 
 const Commands: Record<string, () => void> = {
 	new: () => designer.New(),
@@ -203,12 +258,12 @@ const Commands: Record<string, () => void> = {
 	duplicate: () => designer.Duplicate(),
 	delete: () => designer.Delete(),
 	design: () => designer.SetMode(DesignerMode.Design),
-	preview: () => designer.SetMode(DesignerMode.Preview),
-	simulate: () => designer.SetMode(DesignerMode.Simulate),
+	preview: () => { ShowCanvas(); designer.SetMode(DesignerMode.Preview); },
+	simulate: () => { ShowCanvas(); designer.SetMode(DesignerMode.Simulate); },
 };
 
 const menu = UseControl(new MenuController({ Items: [
-	{ Id: "file", Label: "&File", Items: [{ Id: "new", Label: "&New" }, { Id: "open", Label: "&Open..." }, { Id: "save", Label: "&Save", Shortcut: "Ctrl+S" }] },
+	{ Id: "file", Label: "&File", Items: [{ Id: "new", Label: "&New" }, { Id: "open", Label: "&Open...", Shortcut: "Ctrl+O" }, { Id: "save", Label: "&Save", Shortcut: "Ctrl+S" }] },
 	{ Id: "edit", Label: "&Edit", Items: [
 		{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z" }, { Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y" },
 		{ Id: "sep", Label: "", Separator: true },
@@ -216,15 +271,25 @@ const menu = UseControl(new MenuController({ Items: [
 	] },
 	{ Id: "view", Label: "&View", Items: [
 		{ Id: "design", Label: "&Design" }, { Id: "preview", Label: "&Preview" }, { Id: "simulate", Label: "&Simulate" },
+		{ Id: "side-panels", Label: "Side &panels", Checkable: true, Checked: nodesSide.value },
 		{ Id: "sep-code", Label: "", Separator: true },
 		...CodePlaces.map((place) => ({ Id: `code-${place.Id}`, Label: place.Label, Checkable: true, Checked: place.Id === codePlace.value })),
 		{ Id: "sep-layout", Label: "", Separator: true },
 		...ShellPresets.map((preset) => ({ Id: `layout-${preset.Id}`, Label: preset.Label, Checkable: true, Checked: preset.Id === shell.value })),
 	] },
+	{ Id: "theme", Label: "&Theme", Items: ToolThemes.map((preset, index) => ({ Id: `theme-${index}`, Label: preset.Label, Checkable: true, Checked: false })) },
 ] }));
 menu.Events.On("invoke", (item) => {
-	if (item.Id.startsWith("code-")) PlaceCode(item.Id.slice("code-".length) as CodePlace);
+	if (item.Id === "side-panels") {
+		nodesSide.value = item.Checked === true;
+		try {
+			localStorage.setItem(NodesSideKey, nodesSide.value ? "1" : "0");
+		} catch {
+			// a browser that keeps nothing: it holds for this run
+		}
+	} else if (item.Id.startsWith("code-")) PlaceCode(item.Id.slice("code-".length) as CodePlace);
 	else if (item.Id.startsWith("layout-")) SetShell(item.Id.slice("layout-".length) as ShellPreset);
+	else if (item.Id.startsWith("theme-")) WearTheme(Number(item.Id.slice("theme-".length)));
 	else Commands[item.Id]!();
 });
 
@@ -238,6 +303,11 @@ function PlaceCode(place: CodePlace): void {
 	}
 	if (place !== "tab" && centerView.value === "code") centerView.value = "canvas";
 	for (const item of menu.Items.find((top) => top.Id === "view")!.Items!) if (item.Id.startsWith("code-")) item.Checked = item.Id === `code-${place}`;
+}
+
+/** Preview and Simulate edit on the canvas, the same surface Design uses. */
+function ShowCanvas(): void {
+	centerView.value = "canvas";
 }
 
 function ApplyCenterView(preset: ShellPreset): void {
@@ -264,23 +334,26 @@ const toolbar = UseControl(new ToolbarController({ Buttons: [
 	{ Id: "design", Label: "Design", Toggle: true, Group: "mode", Pressed: true },
 	{ Id: "preview", Label: "Preview", Toggle: true, Group: "mode" },
 	{ Id: "simulate", Label: "Simulate", Toggle: true, Group: "mode" },
-	{ Id: "save", Label: "Save" },
-	{ Id: "undo", Label: "Undo" },
-	{ Id: "redo", Label: "Redo" },
 ] }));
-toolbar.Events.On("click", (id) => Commands[id]!());
+toolbar.Events.On("click", (id) => {
+	ShowCanvas();
+	HaltPlayback();
+	Commands[id]!();
+});
+
+const playback = ref<"stopped" | "paused" | "playing">("stopped");
 
 const status = UseControl(new StatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
 watchEffect(() => {
 	status.SetText(0, message.value);
-	status.SetText(1, designer.Mode === DesignerMode.Preview ? "Preview" : designer.Mode === DesignerMode.Simulate ? "Simulate" : "Design");
+	status.SetText(1, playback.value === "playing" ? "Play" : playback.value === "paused" ? "Pause" : designer.Mode === DesignerMode.Preview ? "Preview" : designer.Mode === DesignerMode.Simulate ? "Simulate" : "Design");
 	status.SetText(2, designer.Dirty ? "Modified" : "");
 });
 
 // The designer's look: the one it was left in last time (each change is remembered), or a project's when one opens.
 const initial = RememberedTheme("UIDesigner") ?? DefaultToolTheme;
 let wearing = false;
-const Remember = (): void => { if (!wearing) RememberTheme("UIDesigner", Look()); };
+const Remember = (): void => { if (!wearing) RememberTheme("UIDesigner", Look()); SyncThemeChecks(); };
 
 const theme = ref(initial.Theme);
 const themes = UseControl(new ComboBoxController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), SelectedIndex: AllThemes.findIndex((t) => t.Id === initial.Theme) }));
@@ -318,6 +391,21 @@ function Wear(look: ToolTheme): void {
 	theme.value = look.Theme;
 	kit.value = look.Kit;
 	wearing = false;
+	SyncThemeChecks();
+}
+
+/** The shared theme list, the same one the other tools use. A custom accent simply leaves them all unchecked. */
+function SyncThemeChecks(): void {
+	const items = menu.Items.find((top) => top.Id === "theme")!.Items!;
+	const match = ToolThemes.findIndex((preset) => preset.Kit === kit.value && preset.Theme === theme.value && preset.Tailwind.Accent === tailwind.Accent && preset.Tailwind.Neutral === tailwind.Neutral && preset.Tailwind.Dark === tailwind.Dark);
+	for (const item of items) item.Checked = item.Id === `theme-${match}`;
+}
+
+function WearTheme(index: number): void {
+	const preset = ToolThemes[index]!;
+	Wear({ Kit: preset.Kit, Theme: preset.Theme, Tailwind: { ...preset.Tailwind } });
+	Remember();
+	message.value = preset.Label;
 }
 
 // A project opens in the theme its game uses, so its documents look as they will.
@@ -341,23 +429,74 @@ function OpenDesign(): UiDocument {
 	return doc;
 }
 const designDocument = shallowRef(OpenDesign());
-const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); });
+const graphEpoch = ref(0);
+const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); graphEpoch.value += 1; });
 const preview = shallowRef<UiDocument | null>(null);
 /** Dialogs and message boxes the previewed script opens appear over the canvas. */
 const previewDialogs = new DialogService();
 const log = ref<string[]>([]);
 
+function PlayerHost(): PlayerHostApi | undefined {
+	const host = window.cse?.designer;
+	if (!host?.OpenPlayer || !host.ClosePlayer) return undefined;
+	return host as PlayerHostApi;
+}
+
+function PlayerPayload(): PlayerLaunch {
+	const rect = canvasStage.value!.getBoundingClientRect();
+	return {
+		layout: designer.Export(),
+		theme: Look(),
+		bounds: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+	};
+}
+
+const playerFrame = ref<HTMLIFrameElement>();
+
+/** The browser designer has no desktop host: the same player page runs in its own frame. */
+function SendPlayerFrame(): void {
+	playerFrame.value?.contentWindow?.postMessage({ type: "cse-player", payload: PlayerPayload() }, "*");
+}
+
+async function SyncPlayer(): Promise<void> {
+	const host = PlayerHost();
+	if (!host) {
+		SendPlayerFrame();
+		return;
+	}
+	await host.OpenPlayer(PlayerPayload());
+}
+
+function HaltPlayback(): void {
+	const live = playback.value === "playing";
+	playback.value = "stopped";
+	if (live) void PlayerHost()?.ClosePlayer();
+}
+
+function StartPlayback(): void {
+	ShowCanvas();
+	playback.value = "playing";
+	void SyncPlayer();
+}
+
+function PausePlayback(): void {
+	const live = playback.value === "playing";
+	playback.value = "paused";
+	if (live) void PlayerHost()?.ClosePlayer();
+}
+
 const offMode = designer.Events.On("mode-change", (mode) => {
-	for (const button of toolbar.Buttons) if (button.Group === "mode") button.Pressed = button.Id === mode;
-	if (mode === DesignerMode.Design) {
+	for (const button of toolbar.Buttons) button.Pressed = button.Id === mode;
+	HaltPlayback();
+	if (mode !== DesignerMode.Preview) {
 		preview.value?.Dispose();
 		preview.value = null;
+		log.value = [];
 		return;
 	}
 	preview.value?.Dispose();
 	const document = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Scripts: registry, Widgets: widgets, Dialogs: previewDialogs });
-	const word = mode === DesignerMode.Simulate ? "simulating" : "previewing";
-	log.value = document.MissingScript ? [`Script "${document.MissingScript}" is not registered: ${word} without it`] : [];
+	log.value = document.MissingScript ? [`Script "${document.MissingScript}" is not registered: previewing without it`] : [];
 	document.Events.On("widget-event", (name, event) => log.value.push(`${name}.${event}`));
 	document.Events.On("closed", (result) => log.value.push(`closed: ${result}`));
 	preview.value = document;
@@ -365,7 +504,9 @@ const offMode = designer.Events.On("mode-change", (mode) => {
 onUnmounted(() => {
 	offMode();
 	offDesign();
+	HaltPlayback();
 	preview.value?.Dispose();
+	window.removeEventListener("resize", ReadCanvas);
 	canvasObserver?.disconnect();
 });
 
@@ -520,6 +661,8 @@ function OnGeometry(field: GeometryField, event: Event): void {
 }
 
 const canvas = ref<HTMLElement>();
+/** The visible canvas viewport (toolbar excluded): fit is derived from this box, not from the scaled frame. */
+const canvasStage = ref<HTMLElement>();
 /** New anchors keep the widget in place: the parent's size is measured on the canvas. */
 function OnAnchor(axis: "AnchorX" | "AnchorY", event: Event): void {
 	const node = selected.value!;
@@ -537,18 +680,28 @@ const canvasBox = ref({ w: 0, h: 0 });
 const fit = computed(() => {
 	const [w, h] = screenSize.value;
 	if (canvasBox.value.w < 32 || canvasBox.value.h < 32) return 1;
-	return Math.min(Math.max(1, canvasBox.value.w - 28) / w, Math.max(1, canvasBox.value.h - 52) / h);
+	return Math.min(1, canvasBox.value.w / w, canvasBox.value.h / h);
 });
 function ReadCanvas(): void {
-	canvasBox.value = { w: canvas.value!.clientWidth, h: canvas.value!.clientHeight };
+	const stage = canvasStage.value;
+	if (!stage) return;
+	canvasBox.value = { w: stage.clientWidth, h: stage.clientHeight };
+	if (playback.value === "playing") void SyncPlayer();
 }
 let canvasObserver: ResizeObserver | undefined;
+function ObserveStage(): void {
+	const stage = canvasStage.value;
+	if (!canvasObserver || !stage) return;
+	canvasObserver.observe(stage);
+}
 onMounted(() => {
+	if (typeof ResizeObserver !== "undefined") canvasObserver = new ResizeObserver(ReadCanvas);
+	ObserveStage();
 	ReadCanvas();
-	if (typeof ResizeObserver === "undefined") return;
-	canvasObserver = new ResizeObserver(ReadCanvas);
-	canvasObserver.observe(canvas.value!);
+	window.addEventListener("resize", ReadCanvas);
 });
+watch(canvasStage, () => { ObserveStage(); ReadCanvas(); });
+watch(centerView, () => { void nextTick(ReadCanvas); });
 
 function OnProp(kind: PropKind, key: string, event: Event): void {
 	const element = event.target as HTMLInputElement;
@@ -725,6 +878,11 @@ function OnKeyDown(event: KeyboardEvent): void {
 		else Save();
 		return;
 	}
+	if (event.code === "KeyO" && (event.ctrlKey || event.metaKey)) {
+		event.preventDefault();
+		openInput.value!.click();
+		return;
+	}
 	if (inCode) return;
 	if ((event.target as Element).matches("input, textarea, select")) return;
 	designer.KeyDown(event.code, { Ctrl: event.ctrlKey || event.metaKey, Shift: event.shiftKey });
@@ -744,8 +902,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 <template>
 	<WinThemeProvider :theme="theme" :kit="kit" :tailwind="tailwind" class="win-designer-root">
 		<div class="win-designer" tabindex="0" @keydown="OnKeyDown">
+			<div class="win-designer__chrome">
+				<WinMenuBar :controller="menu" class="win-designer__menu" />
 			<div class="win-designer__bar">
-				<WinMenuBar :controller="menu" />
 				<WinToolbar :controller="toolbar" class="win-designer__toolbar" />
 				<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
 				<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
@@ -756,9 +915,10 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				</div>
 				<input ref="openInput" class="win-designer__open" type="file" accept=".json,application/json" hidden @change="OnOpen">
 			</div>
+			</div>
 
 			<div class="win-designer__body">
-				<WinDock class="win-designer__dock" :node="displayRoot" @move="OnDockMove" @close="OnDockClose">
+				<WinDock edges class="win-designer__dock" :node="displayRoot" @move="OnDockMove" @close="OnDockClose" @edge="OnEdge" @open-edge="OnOpenEdge">
 				<template v-if="project" #project>
 					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
 				</template>
@@ -817,11 +977,16 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					<WinCodeEditor :session="code" :dark="dark.Checked" @message="(text: string) => message = text" />
 				</div>
 				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
-					<WinNodeEditor :designer="designer" :widgets="widgets" />
+					<WinNodeEditor :key="graphEpoch" :designer="designer" :widgets="widgets" />
 					<pre class="win-designer__code">{{ generatedCode }}</pre>
 				</div>
 				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas win-designer__stretch" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
 					<header class="win-designer__canvas-toolbar">
+						<div v-if="designer.Mode === DesignerMode.Simulate" class="win-designer__transport">
+							<button type="button" class="win-button" data-transport="stop" :class="{ 'win-designer__transport--on': playback === 'stopped' }" @click="HaltPlayback">Stop</button>
+							<button type="button" class="win-button" data-transport="pause" :class="{ 'win-designer__transport--on': playback === 'paused' }" @click="PausePlayback">Pause</button>
+							<button type="button" class="win-button" data-transport="play" :class="{ 'win-designer__transport--on': playback === 'playing' }" @click="StartPlayback">Play</button>
+						</div>
 						<label class="win-designer__screen">
 							<span class="win-designer__screen-label">Screen</span>
 							<select class="win-textbox" data-field="Screen" :value="screen" @change="screen = InputValue($event); ReadCanvas()">
@@ -830,7 +995,8 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 							</select>
 						</label>
 					</header>
-					<div class="win-designer__stage">
+					<div ref="canvasStage" class="win-designer__stage">
+						<iframe v-if="playback === 'playing' && !PlayerHost()" ref="playerFrame" class="win-designer__player" src="./player.html" title="Play" @load="SendPlayerFrame"></iframe>
 						<div class="win-designer__fit" :style="{ width: `${screenSize[0] * fit}px`, height: `${screenSize[1] * fit}px` }">
 							<div class="win-designer__frame" data-resolution :data-scale="fit" :style="{ width: `${screenSize[0]}px`, height: `${screenSize[1]}px`, transform: `scale(${fit})` }">
 								<span class="win-designer__screen-tag">{{ screenSize[0] }} × {{ screenSize[1] }}</span>
@@ -1028,15 +1194,17 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 }
 .win-designer { display: flex; flex-direction: column; height: 100%; background: var(--d-panel); color: var(--d-ink); outline: none; user-select: none; }
 .win-designer input, .win-designer textarea { user-select: text; }
-.win-designer__bar { position: relative; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 8px; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
+.win-designer__chrome { position: relative; z-index: 50; display: flex; flex-direction: column; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
+.win-designer__menu { height: 28px; }
+.win-designer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 8px; background: var(--d-panel); }
 .win-designer__kit { margin-left: auto; }
-.win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 6px; }
+.win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 8px; }
 .win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
 .win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; background: var(--d-surface); }
 .win-designer__dock { flex: 1 1 auto; align-self: stretch; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .win-designer__stretch { flex: 1 1 auto; min-width: 0; min-height: 0; }
-.win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); }
+.win-designer__details { display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow: auto; background: var(--d-panel); }
 .win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
 .win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }
@@ -1051,6 +1219,11 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 /* A dot grid on the snap step (8 px), drawn in the text colour so it suits light and dark alike. */
 .win-designer__canvas {
 	position: relative;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	width: 100%;
+	height: 100%;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -1060,7 +1233,8 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 	background-size: 8px 8px;
 	background-position: 16px 16px;
 }
-.win-designer__stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.win-designer__stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.win-designer__player { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; border: 0; background: var(--d-panel); }
 .win-designer__fit { position: relative; flex: 0 0 auto; }
 .win-designer__frame { position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; border: 2px solid var(--d-selected); box-shadow: 0 0 0 1px var(--d-ink); background: var(--d-panel); }
 .win-designer__screen-tag { position: absolute; top: 4px; right: 6px; z-index: 4; font-size: 11px; color: var(--d-muted); pointer-events: none; }
@@ -1078,7 +1252,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__field--invalid { outline: 2px solid #d40000 !important; outline-offset: -1px; }
 .win-designer__prop--boolean { grid-template-columns: 90px auto !important; justify-content: start; }
 .win-designer__hint { color: var(--d-muted); }
-.win-designer__center { display: flex; flex-direction: column; }
+.win-designer__center { display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .win-designer__views { padding: 4px 8px 0; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
 .win-designer__center > .win-designer__canvas { flex: 1; }
 /* The design and, beside it on any side, the code: a splitter between. */
@@ -1093,8 +1267,13 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__nodes > * { min-height: 0; min-width: 0; }
 .win-designer__code { margin: 0; padding: 10px; overflow: auto; border-left: 1px solid var(--d-line); background: var(--d-field); color: var(--d-ink); font: 12px/1.5 "Cascadia Code", Consolas, "Lucida Console", monospace; white-space: pre; tab-size: 4; user-select: text; }
 .win-designer__geometry { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }
-.win-designer__canvas-toolbar { display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; margin-bottom: 8px; }
-.win-designer__screen { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.win-designer__canvas-toolbar { position: relative; display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; min-height: 32px; margin-bottom: 8px; }
+.win-designer__transport { position: absolute; left: 50%; top: 0; display: flex; gap: 8px; transform: translateX(-50%); }
+.win-designer__transport [data-transport="stop"] { background: #c0392b; color: #fff; }
+.win-designer__transport [data-transport="pause"] { background: #e67e22; color: #fff; }
+.win-designer__transport [data-transport="play"] { background: #1e8449; color: #fff; }
+.win-designer__transport--on { outline: 2px solid var(--d-ink); outline-offset: -3px; }
+.win-designer__screen { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 .win-designer__screen-label { font-size: 0.85em; color: var(--d-muted); }
 .win-designer__tabs { display: flex; gap: 2px; }
 .win-designer__code-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }

@@ -108,7 +108,7 @@
 	cursor: default;
 }
 .win-kit--classic.win-family--classic .win-button--pressed { box-shadow: inset 1px 1px var(--dark), inset -1px -1px var(--hilight), inset 2px 2px var(--shadow), inset -2px -2px var(--light); padding: 1px 11px 0 13px; }
-.win-kit--classic.win-family--classic .win-button--default { outline: 1px solid var(--dark); }
+.win-kit--classic.win-family--classic .win-button--default { outline: 2px solid var(--highlight, var(--dark)); outline-offset: -4px; font-weight: 600; }
 .win-kit--classic.win-family--classic .win-button--focused { outline: 1px dotted var(--dark); outline-offset: -4px; }
 
 .win-kit--classic.win-family--luna .win-button {
@@ -256,21 +256,25 @@
 
 /* ---------- menus ---------- */
 
-.win-kit--classic .win-menubar { position: relative; display: flex; flex-wrap: wrap; background: var(--face); outline: none; user-select: none; }
-.win-kit--classic .win-menubar__item { padding: 2px 7px; border: 1px solid transparent; background: none; font: inherit; color: inherit; }
+.win-kit--classic .win-menubar { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 0; height: 28px; min-height: 28px; padding: 0 4px; overflow: hidden; background: var(--face); outline: none; user-select: none; }
+.win-kit--classic .win-menubar__item { flex: 0 0 auto; height: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; font: inherit; color: inherit; cursor: default; line-height: 24px; }
+.win-kit--classic .win-menubar__item:hover,
 .win-kit--classic .win-menubar__item--open { background: var(--select); color: var(--select-text); }
-.win-kit--classic.win-family--classic .win-menubar__item--open { background: none; color: inherit; border-color: var(--shadow) var(--hilight) var(--hilight) var(--shadow); }
+.win-kit--classic.win-family--classic .win-menubar__item:hover,
+.win-kit--classic.win-family--classic .win-menubar__item--open { background: var(--select); color: var(--select-text); border: 0; }
 .win-kit--classic .win-menubar__item u { text-decoration: underline; }
 .win-kit--classic .win-menu__levels { position: absolute; top: 100%; left: 0; display: flex; align-items: flex-start; z-index: 1000; }
-.win-kit--classic .win-menu { min-width: 150px; margin: 0; padding: 2px; list-style: none; background: var(--face); box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow), inset 2px 2px var(--light), 2px 2px 4px rgba(0, 0, 0, 0.3); }
-.win-kit--classic.win-family--luna .win-menu { background: #fff; box-shadow: inset 0 0 0 1px #aca899, 2px 2px 4px rgba(0, 0, 0, 0.3); }
-.win-kit--classic.win-family--aero .win-menu { background: #f0f0f0; box-shadow: inset 0 0 0 1px #979797, 2px 2px 4px rgba(0, 0, 0, 0.25); }
-.win-kit--classic .win-menu__item { display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; padding: 2px 6px 2px 2px; white-space: nowrap; }
+.win-kit--classic .win-menu { min-width: 150px; margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--dark); border-radius: 6px; background: var(--face); box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.25); }
+.win-kit--classic.win-family--luna .win-menu { background: #fff; border-color: #aca899; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.win-kit--classic.win-family--aero .win-menu { background: #f0f0f0; border-color: #979797; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.win-kit--classic .win-menu__item { display: grid; grid-template-columns: 1fr auto 12px; align-items: center; column-gap: 12px; min-height: 28px; padding: 0 8px; white-space: nowrap; cursor: default; border-radius: 4px; }
+.win-kit--classic .win-menu__item:not(.win-menu__item--submenu) { grid-template-columns: 1fr auto; }
 .win-kit--classic .win-menu__item--highlighted, .win-kit--classic .win-menu__item:hover:not(.win-menu__item--disabled) { background: var(--select); color: var(--select-text); }
-.win-kit--classic .win-menu__item--submenu .win-menu__shortcut::after { content: "▸"; }
-.win-kit--classic .win-menu__item--disabled { color: var(--shadow); }
-.win-kit--classic .win-menu__separator { height: 2px; margin: 3px 1px; border-top: 1px solid var(--shadow); border-bottom: 1px solid var(--hilight); }
-.win-kit--classic .win-menu__check { text-align: center; }
+.win-kit--classic .win-menu__item--disabled { color: var(--shadow); opacity: 0.6; }
+.win-kit--classic .win-menu__separator { height: 1px; margin: 6px 8px; padding: 0; border: 0; background: var(--shadow); }
+.win-kit--classic .win-menu__check { margin-right: 6px; font-size: 0.85em; }
+.win-kit--classic .win-menu__shortcut { color: var(--shadow); font-size: 0.85em; }
+.win-kit--classic .win-menu__submenu-arrow { justify-self: end; width: 0; height: 0; border: 4px solid transparent; border-left-color: currentColor; opacity: 0.75; }
 
 /* ---------- windows ---------- */
 

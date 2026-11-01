@@ -220,11 +220,35 @@ describe("the project browser's pages", () => {
 		expect(page).toMatchObject({ Type: "window", AnchorX: "stretch", AnchorY: "stretch", Right: 0, Bottom: 0, Props: { Frameless: true } });
 	});
 
-	// The theme, run and build lists sit at the bottom edge of the page: their lists must not be clipped by the window body.
-	it("the bottom row's lists (theme, run, build) may leave the window; the genre list keeps the default", () => {
-		const combos = (text: string) => Object.fromEntries((ParseLayout(text).Root.Children![0]!.Children ?? []).filter((node) => node.Type === WidgetType.ComboBox).map((node) => [node.Name, IsEmbeddedInWindow(node)]));
-		expect(combos(BrowserText)).toEqual({ Theme: false, RunPlatform: false, RunMode: false, RunOs: false, BuildPlatform: false, BuildMode: false, BuildOs: false });
-		expect(combos(NewProjectText)).toEqual({ Genre: true });
+	// Run, build and theme combo lists float above the window; the new-project genre list stays inside its window.
+	it("the project browser's combo lists may leave the window; the genre list keeps the default", () => {
+		const walk = (nodes: { Type: string; Name: string; Children?: typeof nodes; EmbedInWindow?: false; }[]): Record<string, boolean> => {
+			const out: Record<string, boolean> = {};
+			for (const node of nodes) {
+				if (node.Type === WidgetType.ComboBox) out[node.Name] = IsEmbeddedInWindow(node);
+				if (node.Children) Object.assign(out, walk(node.Children));
+			}
+			return out;
+		};
+		expect(walk(ParseLayout(BrowserText).Root.Children![0]!.Children ?? [])).toEqual({
+			Theme: false, RunPlatform: false, RunMode: false, RunOs: false, BuildPlatform: false, BuildMode: false, BuildOs: false,
+		});
+		expect(walk(ParseLayout(NewProjectText).Root.Children![0]!.Children ?? [])).toEqual({ Genre: true });
+	});
+
+	it("the action controls sit in one bar column (theme is not bottom-pinned)", () => {
+		const window = ParseLayout(BrowserText).Root.Children![0]!;
+		const column = window.Children!.find((node) => node.Name === "ActionsColumn");
+		expect(column?.Type).toBe(WidgetType.Bar);
+		expect(column?.AnchorY).toBe("stretch");
+		expect(column?.Children?.map((node) => node.Name)).toEqual([
+			"NewButton", "OpenButton", "RemoveButton", "RunButton", "RunPlatform", "RunMode", "RunOs",
+			"BuildButton", "BuildPlatform", "BuildMode", "BuildOs", "ThemeLabel", "Theme",
+		]);
+		for (const name of ["Theme", "ThemeLabel"]) {
+			const node = column!.Children!.find((child) => child.Name === name)!;
+			expect(node.AnchorY, name).toBeUndefined();
+		}
 	});
 });
 

@@ -127,15 +127,83 @@ describe("the project panel", () => {
 		await settle();
 		expect(session.State.Current).toBe("CoinHuntHud");
 		expect(view.emitted("message")!.at(-1)).toEqual(["Opened CoinHuntHud"]);
-		await view.get("input").setValue("Shop");
+		await view.get("[aria-label='New document Id']").setValue("Shop");
 		await view.get(".win-designer__add-document").trigger("click");
 		await settle();
 		expect(session.State.Documents.map((d) => d.Id)).toContain("Shop");
 		expect(view.emitted("message")!.at(-1)).toEqual(["Saved Shop to Moonrise"]);
-		await view.get("input").setValue("Shop");
+		await view.get("[aria-label='New document Id']").setValue("Shop");
 		await view.get(".win-designer__add-document").trigger("click");
 		await settle();
 		expect(view.get(".win-designer__project-problem").text()).toBe('There is a document called "Shop" already');
+		expect(await session.MoveDocument("CoinHuntHud", "Menus")).toBe("Folders are kept with the project in the desktop app.");
+		await view.get(".win-designer__add-folder").trigger("click");
+		await view.get("[aria-label='New folder']").setValue("Menus");
+		await view.get(".win-designer__add-folder").trigger("click");
+		await settle();
+		expect(view.emitted("message")!.at(-1)).toEqual(["Folders are kept with the project in the desktop app."]);
+	});
+
+	it("groups documents in a folder that the project keeps", async () => {
+		const { api } = MemoryProject();
+		let folders: string[] = [];
+		let documents = [{ Id: "CoinHuntHud", Path: "CoinHuntHud.ui.json", Script: "" }, { Id: "PauseMenu", Path: "PauseMenu.ui.json", Script: "" }];
+		const grouped: DesignerApi = {
+			...api,
+			Open: async (file) => ({ Name: "Moonrise", File: file, Documents: documents, Folders: folders }),
+			MakeFolder: async (_file, folder) => {
+				if (folder === "bad") throw new Error("no");
+				folders = [...folders, folder].sort();
+				return folders;
+			},
+			MoveDocument: async (_file, id, folder) => {
+				if (id === "Stuck") throw new Error("stuck");
+				documents = documents.map((d) => (d.Id === id ? { ...d, Path: folder === "" ? `${id}.ui.json` : `${folder}/${id}.ui.json` } : d));
+				return documents;
+			},
+		};
+		const designer = new DesignerController();
+		const session = await ProjectSession.Start(grouped, "/p.cseproject", designer);
+		expect(await session.MakeFolder("Menus")).toBe("Created Menus");
+		expect(await session.MakeFolder("bad")).toBe("no");
+		expect(await session.MoveDocument("PauseMenu", "Menus")).toBe("Moved PauseMenu");
+		expect(session.State.Documents.find((d) => d.Id === "PauseMenu")!.Path).toBe("Menus/PauseMenu.ui.json");
+		expect(await session.MoveDocument("Stuck", "Menus")).toBe("stuck");
+		documents.push({ Id: "Extra", Path: "Menus/Dialogs/Extra.ui.json", Script: "" });
+		session.State.Documents = documents;
+		const view = mount(WinProjectPanel, { props: { session, designer } });
+		await nextTick();
+		expect(view.get(".win-docs__folder").text()).toContain("Menus");
+		expect(view.findAll(".win-designer__document").map((item) => item.text())).toEqual(["CoinHuntHud"]);
+		await view.get(".win-docs__folder").trigger("click");
+		await nextTick();
+		expect(view.findAll(".win-designer__document").map((item) => item.text())).toEqual(["PauseMenu", "CoinHuntHud"]);
+		await view.get(".win-designer__document").trigger("dragstart");
+		const event = new Event("drop", { bubbles: true });
+		Object.defineProperty(event, "dataTransfer", { value: { getData: () => "" } });
+		view.get(".win-docs__folder").element.dispatchEvent(event);
+		view.get(".win-docs__folder").element.dispatchEvent(new Event("drop", { bubbles: true }));
+		view.get(".win-docs__folder").element.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
+		await view.get(".win-designer__document").trigger("drop");
+		await view.get(".win-designer__document").trigger("dragover");
+		const moved = new Event("drop", { bubbles: true });
+		Object.defineProperty(moved, "dataTransfer", { value: { getData: () => "CoinHuntHud" } });
+		view.get(".win-docs__folder").element.dispatchEvent(moved);
+		await settle();
+		expect(session.State.Documents.find((d) => d.Id === "CoinHuntHud")!.Path).toBe("Menus/CoinHuntHud.ui.json");
+		await view.get("[aria-label='New folder']").setValue("Dialogs");
+		await view.get(".win-designer__add-folder").trigger("click");
+		await settle();
+		expect(view.emitted("message")!.at(-1)).toEqual(["Created Dialogs"]);
+		await view.get("[aria-label='New folder']").setValue("bad");
+		await view.get(".win-designer__add-folder").trigger("click");
+		await settle();
+		expect(view.get(".win-designer__project-problem").text()).toBe("no");
+		const stuck = new Event("drop", { bubbles: true });
+		Object.defineProperty(stuck, "dataTransfer", { value: { getData: () => "Stuck" } });
+		view.get(".win-docs__folder").element.dispatchEvent(stuck);
+		await settle();
+		expect(view.emitted("message")!.at(-1)).toEqual(["stuck"]);
 	});
 });
 
@@ -198,7 +266,8 @@ describe("the designer's page", () => {
 		const project = await ProjectSession.Start(api, "/p.cseproject", controller);
 		const { default: WinDesigner } = await import("../Source/WinDesigner.vue");
 		const view = mount(WinDesigner, { props: { controller, project }, attachTo: document.body });
-		await view.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Save")!.trigger("click");
+		await view.findAll(".win-designer .win-menubar__item")[0]!.trigger("click");
+		await view.findAll(".win-menu__item").find((item) => item.text().includes("Save"))!.trigger("click");
 		await settle();
 		expect(saved.map((s) => s.Id)).toEqual(["CoinHuntHud"]);
 		expect(view.text()).toContain("Saved CoinHuntHud to Moonrise");

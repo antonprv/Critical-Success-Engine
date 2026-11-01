@@ -219,6 +219,10 @@ describe("the profiler's window", () => {
 		const { doc, unmount } = await Open();
 		Click(doc, "cpu-all");
 		expect(Status(doc)).toBe("Ready");
+		expect(doc.Controller<MenuController>("Menu").Find("file")!.Label).toBe("&File");
+		expect(doc.Controller<MenuController>("Menu").Find("layout")!.Label).toBe("&View");
+		expect(doc.Controller<MenuController>("Menu").Find("open")!.Shortcut).toBe("Ctrl+O");
+		expect(doc.PressHotkey("Ctrl+O")).toBe(true);
 		expect(doc.Controller<MenuController>("Menu").Find("theme")!.Items!.map((item) => item.Label)).toEqual(Themes.map((t) => t.Label));
 		expect(ProgramLook()).toMatchObject(Themes[DarkTheme]!.Theme);
 		expect(doc.Controller<MenuController>("Menu").Find("panel")!.Items!.map((item) => item.Label)).toEqual(Views.map((v) => v.Label));
@@ -227,7 +231,7 @@ describe("the profiler's window", () => {
 		expect([Visible(doc, "Drops"), Visible(doc, "Memory"), Visible(doc, "Leaks")]).toEqual([false, true, true]);
 		Click(doc, "theme-3");
 		expect(ProgramLook()).toMatchObject(Themes[3]!.Theme);
-		expect(Status(doc)).toBe("Ready");
+		expect(Status(doc)).toBe(Themes[3]!.Label);
 		unmount();
 		const kept = await Open({ settings: { "Profiler.Theme": 4 } });
 		expect(ProgramLook()).toMatchObject(Themes[ToolThemeIndex(4)]!.Theme);

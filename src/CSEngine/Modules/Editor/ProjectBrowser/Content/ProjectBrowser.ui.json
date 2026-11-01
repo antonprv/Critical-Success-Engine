@@ -61,180 +61,179 @@
             "Bottom": 60
           },
           {
-            "Name": "NewButton",
-            "Type": "button",
+            "Name": "ActionsColumn",
+            "Type": "bar",
             "X": 12,
             "Y": 32,
             "Width": 176,
-            "Height": 26,
-            "Props": {
-              "Text": "New project...",
-              "Default": true
-            },
-            "AnchorX": "end"
-          },
-          {
-            "Name": "OpenButton",
-            "Type": "button",
-            "X": 12,
-            "Y": 64,
-            "Width": 176,
-            "Height": 26,
-            "Props": {
-              "Text": "Open in UI Designer"
-            },
-            "AnchorX": "end"
-          },
-          {
-            "Name": "RemoveButton",
-            "Type": "button",
-            "X": 12,
-            "Y": 96,
-            "Width": 176,
-            "Height": 26,
-            "Props": {
-              "Text": "Remove from list"
-            },
-            "AnchorX": "end"
-          },
-          {
-            "Name": "RunButton",
-            "Type": "button",
-            "X": 12,
-            "Y": 136,
-            "Width": 176,
-            "Height": 26,
-            "Props": {
-              "Text": "Run"
-            },
-            "AnchorX": "end"
-          },
-          {
-            "Name": "RunPlatform",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 166,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": -1
-            },
+            "Height": 316,
             "AnchorX": "end",
-            "EmbedInWindow": false
-          },
-          {
-            "Name": "RunMode",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 191,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": -1
-            },
-            "AnchorX": "end",
-            "EmbedInWindow": false
-          },
-          {
-            "Name": "RunOs",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 216,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": -1
-            },
-            "AnchorX": "end",
-            "EmbedInWindow": false
-          },
-          {
-            "Name": "BuildButton",
-            "Type": "button",
-            "X": 12,
-            "Y": 248,
-            "Width": 176,
-            "Height": 26,
-            "Props": {
-              "Text": "Build"
-            },
-            "AnchorX": "end"
-          },
-          {
-            "Name": "BuildPlatform",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 278,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": -1
-            },
-            "AnchorX": "end",
-            "EmbedInWindow": false
-          },
-          {
-            "Name": "BuildMode",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 303,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": -1
-            },
-            "AnchorX": "end",
-            "EmbedInWindow": false
-          },
-          {
-            "Name": "BuildOs",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 328,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": -1
-            },
-            "AnchorX": "end",
-            "EmbedInWindow": false
-          },
-          {
-            "Name": "ThemeLabel",
-            "Type": "label",
-            "X": 12,
-            "Y": 90,
-            "Width": 176,
-            "Height": 18,
-            "Props": {
-              "Text": "Theme",
-              "FontSize": 11,
-              "Bold": false,
-              "Wrap": false
-            },
-            "AnchorX": "end",
-            "AnchorY": "end"
-          },
-          {
-            "Name": "Theme",
-            "Type": "combobox",
-            "X": 12,
-            "Y": 66,
-            "Width": 176,
-            "Height": 21,
-            "Props": {
-              "Options": [],
-              "Selected": 0
-            },
-            "AnchorX": "end",
-            "AnchorY": "end",
-            "EmbedInWindow": false
+            "AnchorY": "stretch",
+            "Bottom": 60,
+            "Props": {},
+            "Children": [
+              {
+                "Name": "NewButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "New project...",
+                  "Default": true
+                }
+              },
+              {
+                "Name": "OpenButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "Open in UI Designer"
+                }
+              },
+              {
+                "Name": "RemoveButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "Remove from list"
+                }
+              },
+              {
+                "Name": "RunButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "Run"
+                }
+              },
+              {
+                "Name": "RunPlatform",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": -1
+                },
+                "EmbedInWindow": false
+              },
+              {
+                "Name": "RunMode",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": -1
+                },
+                "EmbedInWindow": false
+              },
+              {
+                "Name": "RunOs",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": -1
+                },
+                "EmbedInWindow": false
+              },
+              {
+                "Name": "BuildButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "Build"
+                }
+              },
+              {
+                "Name": "BuildPlatform",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": -1
+                },
+                "EmbedInWindow": false
+              },
+              {
+                "Name": "BuildMode",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": -1
+                },
+                "EmbedInWindow": false
+              },
+              {
+                "Name": "BuildOs",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": -1
+                },
+                "EmbedInWindow": false
+              },
+              {
+                "Name": "ThemeLabel",
+                "Type": "label",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 18,
+                "Props": {
+                  "Text": "Theme",
+                  "FontSize": 11,
+                  "Bold": false,
+                  "Wrap": false
+                }
+              },
+              {
+                "Name": "Theme",
+                "Type": "combobox",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 21,
+                "Props": {
+                  "Options": [],
+                  "Selected": 0
+                },
+                "EmbedInWindow": false
+              }
+            ]
           },
           {
             "Name": "Status",

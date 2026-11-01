@@ -10,7 +10,7 @@ import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse
 import { MemoryFileSystem, ViewMode, type ProjectFilesApi } from "@cse/solution";
 import {
 	MessageBoxResult, NodeRect, ParseLayout,
-	type ButtonController, type ComboBoxController, type DataGridController, type LayoutNode, type ListViewController, type StatusBarController, type UiDocument, type UiManifest,
+	type ButtonController, type ComboBoxController, type DataGridController, type LayoutNode, type ListViewController, type MenuController, type StatusBarController, type UiDocument, type UiManifest,
 } from "@cse/ui";
 import { CSTablesRuntime } from "../Source/Generated/CSTables";
 import { LoneFile, RowFilter, TableEditorForm, Themes } from "../Source/TableEditorForm";
@@ -117,6 +117,7 @@ const Fire = (doc: UiDocument, name: string, event: string, ...args: unknown[]) 
 const Status = (doc: UiDocument, panel = 0) => doc.Controller<StatusBarController>("Status").Panels[panel]!.Text;
 const Problems = (doc: UiDocument) => doc.Controller<ListViewController<{ text: string; }>>("Problems").Items.map((item) => item.text);
 const Enabled = (doc: UiDocument, name: string) => doc.Controller<{ Enabled: boolean; }>(name).Enabled;
+const Menu = (doc: UiDocument) => doc.Controller<MenuController>("Menu");
 
 describe("the table editor's window", () => {
 	it("tiles toolbar, columns, grid, and problems across the client area", () => {
@@ -135,8 +136,11 @@ describe("the table editor's window", () => {
 			expect(node.Bottom).toBe(0);
 		}
 		const body = tile("Body");
-		expect(body.Y).toBe(40);
+		expect(body.Y).toBe(64);
 		expect(body.Bottom).toBe(24);
+		expect(tile("Menu").Height).toBe(28);
+		expect(tile("Toolbar").Y).toBe(28);
+		expect(tile("Toolbar").Height).toBe(36);
 		const parent = 1200;
 		expect(NodeRect(tile("Files"), parent * 0.24, 500).Left).toBe(0);
 		expect(NodeRect(tile("Grid"), parent * 0.76, 400).Left).toBe(0);
@@ -170,15 +174,19 @@ describe("the table editor's window", () => {
 	it("starts with no project: its texts, themes and languages, everything that needs a table off", async () => {
 		const { doc, native, unmount } = await Open();
 		expect(Status(doc)).toBe("Open a project or a table.");
-		expect(doc.Controller<ButtonController>("SaveButton").Label).toBe("Save");
-		expect(doc.Controller<ComboBoxController<number>>("ThemeBox").Options.map((o) => o.Label)).toEqual(Themes.map((t) => t.Label));
-		expect(doc.Controller<ComboBoxController<string>>("LanguageBox").Options.map((o) => o.Value)).toEqual(["ru", "en"]);
+		expect(Menu(doc).Find("save")!.Label).toBe("&Save");
+		expect(Menu(doc).Find("save")!.Shortcut).toBe("Ctrl+S");
+		expect(Menu(doc).Find("file")!.Label).toBe("&File");
+		expect(Menu(doc).Find("theme")!.Items!.map((item) => item.Label)).toEqual(Themes.map((theme) => theme.Label));
+		expect(Menu(doc).Find("language")!.Items!.map((item) => item.Label)).toEqual(["Русский", "English"]);
 		expect(doc.Controller<ComboBoxController<RowFilter>>("FilterBox").Options.map((o) => o.Label)).toEqual(["All rows", "Not translated", "With errors", "Changed"]);
-		for (const name of ["SaveButton", "AccessBox", "CloseTabButton", "Grid", "UndoButton", "RedoButton"]) expect(Enabled(doc, name)).toBe(false);
+		for (const name of ["SaveHotkey", "AccessBox", "CloseTabButton", "Grid", "UndoHotkey", "RedoHotkey"]) expect(Enabled(doc, name)).toBe(false);
+		expect(Menu(doc).Find("save")!.Disabled).toBe(true);
+		expect(Menu(doc).Find("undo")!.Disabled).toBe(true);
 		expect(native.SetTitle).toHaveBeenLastCalledWith("Table Editor");
 		// with nothing open: saving and closing do nothing, the panel modes have no model to switch
-		doc.Controller<ButtonController>("SaveButton").SetEnabled(true);
-		doc.Controller<ButtonController>("SaveButton").PerformClick();
+		doc.Controller<ButtonController>("SaveHotkey").SetEnabled(true);
+		doc.Controller<ButtonController>("SaveHotkey").PerformClick();
 		doc.Controller<ButtonController>("CloseTabButton").SetEnabled(true);
 		doc.Controller<ButtonController>("CloseTabButton").PerformClick();
 		Fire(doc, "Files", "expand-change", "s", true);
@@ -191,16 +199,17 @@ describe("the table editor's window", () => {
 	it("keeps the theme and the language the user chose; an unknown theme falls back to the first", async () => {
 		const storage = new MemoryBackend();
 		const first = await Open({ storage });
-		const themes = first.doc.Controller<ComboBoxController<number>>("ThemeBox");
 		const tailwind = Themes.findIndex((theme) => theme.Label === "Tailwind (light)");
-		themes.Choose(tailwind);
+		Menu(first.doc).Invoke(`theme-${tailwind}`);
 		expect(ProgramLook().Kit).toBe("tailwind");
 		expect(Application.Host.Settings.Get("TableEditor.Theme", "")).toBe("Tailwind (light)");
-		first.doc.Controller<ComboBoxController<string>>("LanguageBox").Choose(0);
+		expect(Menu(first.doc).Find("theme")!.Items!.find((item) => item.Id === `theme-${tailwind}`)!.Checked).toBe(true);
+		Menu(first.doc).Invoke("lang-ru");
 		await flushPromises();
 		expect(CSTablesRuntime.Language).toBe("ru");
 		expect(Application.Host.Settings.Get("TableEditor.Language", "")).toBe("ru");
-		expect(first.doc.Controller<ButtonController>("SaveButton").Label).toBe("Сохранить");
+		expect(Menu(first.doc).Find("save")!.Label).toBe("&Сохранить");
+		expect(Menu(first.doc).Find("language")!.Items!.find((item) => item.Id === "lang-ru")!.Checked).toBe(true);
 		first.unmount();
 
 		await CSTablesRuntime.SetLanguage("en");
@@ -212,16 +221,16 @@ describe("the table editor's window", () => {
 	it("opens a project picked in the dialog: its files on the left, a table in a tab, its rows, its problems", async () => {
 		const { form, doc, native, unmount } = await Open();
 		native.OpenDialog.mockResolvedValueOnce([]);
-		doc.Controller<ButtonController>("OpenProjectButton").PerformClick();
+		Menu(doc).Invoke("open-project");
 		await flushPromises();
 		expect(form.Root).toBeNull();
-		doc.Controller<ButtonController>("OpenProjectButton").PerformClick();
+		Menu(doc).Invoke("open-project");
 		await flushPromises();
 		expect(form.Root).toBe("C:/Games/Starfall");
 		expect(Status(doc)).toBe("Project: C:/Games/Starfall");
 		expect(form.Solution!.Tree.Children.length).toBeGreaterThan(0);
 		// a language changed with a project open keeps the status line
-		doc.Controller<ComboBoxController<string>>("LanguageBox").Choose(0);
+		Menu(doc).Invoke("lang-ru");
 		await flushPromises();
 		expect(Status(doc)).toBe("Project: C:/Games/Starfall");
 		await CSTablesRuntime.SetLanguage("en");
@@ -235,7 +244,7 @@ describe("the table editor's window", () => {
 		await flushPromises();
 		expect(form.Session!.Current!.Path).toBe("Resources/UiNames.cstables");
 		expect(Grid(doc).Rows.map((row) => row.Cells["Name"])).toEqual(["MenuTitle", "Greeting"]);
-		for (const name of ["SaveButton", "AccessBox", "CloseTabButton", "Grid"]) expect(Enabled(doc, name)).toBe(true);
+		for (const name of ["SaveHotkey", "AccessBox", "CloseTabButton", "Grid"]) expect(Enabled(doc, name)).toBe(true);
 		expect(native.SetTitle).toHaveBeenLastCalledWith("Resources/UiNames.cstables - Table Editor");
 		// the English table lacks Greeting: a warning without a line
 		expect(Problems(doc)).toContainEqual(expect.stringMatching(/^⚠ CST020 Resources\/UiNames\.en\.cstables: Greeting is not translated/));
@@ -257,7 +266,8 @@ describe("the table editor's window", () => {
 		expect(native.SetTitle).toHaveBeenLastCalledWith("Resources/UiNames.cstables * - Table Editor");
 		expect(doc.Controller<ComboBoxController<string>>("TabsBox").Options[0]!.Label).toBe("Resources/UiNames.cstables *");
 		expect(Status(doc, 1)).toBe("Changed");
-		expect(Enabled(doc, "UndoButton")).toBe(true);
+		expect(Enabled(doc, "UndoHotkey")).toBe(true);
+		expect(Menu(doc).Find("undo")!.Disabled).toBe(false);
 		Fire(doc, "Grid", "row-add", "Name", "Farewell");
 		expect(Grid(doc).Rows.map((row) => row.Cells["Name"])).toContain("Farewell");
 		Fire(doc, "Grid", "delete-rows", ["Farewell"]);
@@ -268,9 +278,13 @@ describe("the table editor's window", () => {
 		expect(Grid(doc).Rows.map((row) => row.Cells["Name"])).not.toContain("Bye");
 		Fire(doc, "Grid", "redo");
 		expect(Grid(doc).Rows.map((row) => row.Cells["Name"])).toContain("Bye");
-		doc.Controller<ButtonController>("UndoButton").PerformClick();
-		expect(Enabled(doc, "RedoButton")).toBe(true);
-		doc.Controller<ButtonController>("RedoButton").PerformClick();
+		Menu(doc).Invoke("undo");
+		expect(Enabled(doc, "RedoHotkey")).toBe(true);
+		doc.Controller<ButtonController>("UndoHotkey").PerformClick();
+		doc.Controller<ButtonController>("RedoHotkey").PerformClick();
+		Menu(doc).Invoke("redo");
+		Menu(doc).Items.push({ Id: "nope", Label: "Nope" });
+		Menu(doc).Invoke("nope");
 		Fire(doc, "Grid", "cell-edit", "MenuTitle", "Name", "2bad");
 		expect(Status(doc)).toMatch(/not a key/);
 		Fire(doc, "AccessBox", "change", 1, "internal");
@@ -334,7 +348,7 @@ describe("the table editor's window", () => {
 		await form.OpenProject("C:/Games/Starfall");
 		await form.OpenTable("Resources/UiNames.cstables");
 		Fire(doc, "Grid", "cell-edit", "MenuTitle", "Value", "Меню");
-		doc.Controller<ButtonController>("SaveButton").PerformClick();
+		Menu(doc).Invoke("save");
 		await flushPromises();
 		expect(await disk.Of("C:/Games/Starfall").ReadText("Resources/UiNames.cstables")).toContain("MenuTitle = Меню");
 		expect(Status(doc)).toBe("Saved, 1 problem");
