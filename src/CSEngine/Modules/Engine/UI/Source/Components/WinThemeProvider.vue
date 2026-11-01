@@ -12,6 +12,7 @@ import "../Styles/bootstrap-kit.css";
 import "../Styles/babylon-kit.css";
 import "../Styles/craft-kit.css";
 import "../Styles/layout.css";
+import "../Styles/scrollbars.css";
 import "../Styles/motion.css";
 import "../Styles/solution-tree.css";
 import "../Styles/data-grid.css";

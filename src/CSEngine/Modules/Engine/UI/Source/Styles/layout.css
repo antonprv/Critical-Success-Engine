@@ -63,7 +63,7 @@ html, body { height: 100%; margin: 0; }
 .win-layout--design .win-split > .win-splitter { pointer-events: auto; cursor: ew-resize; }
 .win-layout--design .win-split--vertical > .win-splitter { cursor: ns-resize; }
 .win-desktop--docked .win-taskbar { display: none; }
-.win-desktop--docked .win-window { border-radius: 0; box-shadow: none; }
+.win-desktop--docked .win-window:not(.win-window--frameless) { border-radius: 0; }
 .win-layout__handle--right { right: -4px; top: calc(50% - 4px); cursor: ew-resize; }
 .win-layout__handle--bottom { bottom: -4px; left: calc(50% - 4px); cursor: ns-resize; }
 .win-layout__handle--corner { right: -4px; bottom: -4px; cursor: nwse-resize; }

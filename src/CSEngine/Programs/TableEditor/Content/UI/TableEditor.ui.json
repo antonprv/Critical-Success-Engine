@@ -17,7 +17,7 @@
         "X": 0,
         "Y": 0,
         "Width": 1200,
-        "Height": 76,
+        "Height": 40,
         "Props": {},
         "AnchorX": "stretch",
         "Right": 0,
@@ -130,9 +130,9 @@
         "Name": "Body",
         "Type": "split",
         "X": 0,
-        "Y": 0,
-        "Width": 800,
-        "Height": 400,
+        "Y": 40,
+        "Width": 1200,
+        "Height": 696,
         "Props": {
           "Axis": "vertical",
           "Weights": [
@@ -143,15 +143,15 @@
         "AnchorX": "stretch",
         "Right": 0,
         "AnchorY": "stretch",
-        "Bottom": 0,
+        "Bottom": 24,
         "Children": [
           {
             "Name": "Columns",
             "Type": "split",
             "X": 0,
             "Y": 0,
-            "Width": 800,
-            "Height": 400,
+            "Width": 1200,
+            "Height": 542,
             "Props": {
               "Axis": "horizontal",
               "Weights": [
@@ -167,25 +167,25 @@
               {
                 "Name": "Files",
                 "Type": "solutiontree",
-                "X": 8,
-                "Y": 120,
+                "X": 0,
+                "Y": 0,
                 "Width": 280,
                 "Height": 480,
                 "Props": {
                   "Nodes": []
                 },
-                "AnchorY": "stretch",
-                "Bottom": 0,
                 "AnchorX": "stretch",
-                "Right": 0
+                "Right": 0,
+                "AnchorY": "stretch",
+                "Bottom": 0
               },
               {
                 "Name": "Editor",
                 "Type": "split",
                 "X": 0,
                 "Y": 0,
-                "Width": 800,
-                "Height": 400,
+                "Width": 920,
+                "Height": 542,
                 "Props": {
                   "Axis": "vertical",
                   "Weights": [
@@ -201,13 +201,15 @@
                   {
                     "Name": "TabBar",
                     "Type": "bar",
-                    "X": 296,
-                    "Y": 80,
-                    "Width": 896,
-                    "Height": 40,
+                    "X": 0,
+                    "Y": 0,
+                    "Width": 920,
+                    "Height": 36,
                     "Props": {},
                     "AnchorX": "stretch",
                     "Right": 0,
+                    "AnchorY": "stretch",
+                    "Bottom": 0,
                     "Children": [
                       {
                         "Name": "TabsBox",
@@ -229,17 +231,15 @@
                           "Text": "Close"
                         }
                       }
-                    ],
-                    "AnchorY": "stretch",
-                    "Bottom": 0
+                    ]
                   },
                   {
                     "Name": "Grid",
                     "Type": "datagrid",
-                    "X": 296,
-                    "Y": 128,
-                    "Width": 896,
-                    "Height": 526,
+                    "X": 0,
+                    "Y": 0,
+                    "Width": 920,
+                    "Height": 506,
                     "Props": {},
                     "AnchorX": "stretch",
                     "Right": 0,
@@ -255,13 +255,13 @@
             "Type": "split",
             "X": 0,
             "Y": 0,
-            "Width": 800,
-            "Height": 400,
+            "Width": 1200,
+            "Height": 154,
             "Props": {
               "Axis": "vertical",
               "Weights": [
-                0.2,
-                0.8
+                0.18,
+                0.82
               ]
             },
             "AnchorX": "stretch",
@@ -272,25 +272,25 @@
               {
                 "Name": "ProblemsLabel",
                 "Type": "label",
-                "X": 8,
-                "Y": 114,
+                "X": 0,
+                "Y": 0,
                 "Width": 300,
                 "Height": 18,
                 "Props": {
                   "Text": "Problems"
                 },
-                "AnchorY": "stretch",
                 "AnchorX": "stretch",
                 "Right": 0,
+                "AnchorY": "stretch",
                 "Bottom": 0
               },
               {
                 "Name": "Problems",
                 "Type": "listbox",
-                "X": 8,
-                "Y": 30,
-                "Width": 1184,
-                "Height": 82,
+                "X": 0,
+                "Y": 0,
+                "Width": 1200,
+                "Height": 136,
                 "Props": {
                   "Header": "Problems",
                   "Items": []

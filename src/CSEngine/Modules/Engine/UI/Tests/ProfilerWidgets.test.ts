@@ -3,19 +3,35 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { h, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WinFrameTrack from "../Source/Components/WinFrameTrack.vue";
 import WinLineChart from "../Source/Components/WinLineChart.vue";
 import WinTimingView from "../Source/Components/WinTimingView.vue";
+import WinWindow from "../Source/Components/WinWindow.vue";
 import {
-	FrameTrackController, LightProfilerColors, LineChartController, ProfilerColors, ProfilerSurfaceOf, RowHeight, SpanColor, TimingViewController, TrackHeader, type TimingTrack,
+	FrameTrackController, LightProfilerColors, LineChartController, PanelContentScale, PanelRowMetrics, ProfilerColors, ProfilerSurfaceOf, SpanColor, TimingViewController, type TimingTrack,
 } from "../Source/Controls/ProfilerControllers";
+import { WindowController } from "../Source/Controls/WindowController";
 import { UseControl } from "../Source/Core/UseControl";
 
 const Frames = (count: number, slow: number[] = []) => Array.from({ length: count }, (_, i) => ({ Index: i, Start: i * 2, Ms: slow.includes(i) ? 20 : 2 }));
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("panel chrome metrics", () => {
+	it("maps the size slider to a visible scale and preview density to row heights", () => {
+		expect(PanelContentScale(0)).toBeCloseTo(0.75);
+		expect(PanelContentScale(50)).toBeCloseTo(1.05);
+		expect(PanelContentScale(100)).toBeCloseTo(1.35);
+		const medium = PanelRowMetrics("medium", 50);
+		const small = PanelRowMetrics("small", 50);
+		const large = PanelRowMetrics("large", 50);
+		expect(small.RowHeight).toBeLessThan(medium.RowHeight);
+		expect(large.RowHeight).toBeGreaterThan(medium.RowHeight);
+		expect(PanelRowMetrics("medium", 0).RowHeight).toBeLessThan(PanelRowMetrics("medium", 100).RowHeight);
+	});
+});
 
 describe("profiler surfaces", () => {
 	it("keeps Insights' dark panels until a light kit is wearing", () => {
@@ -87,8 +103,9 @@ describe("TimingViewController", () => {
 		expect(render).toHaveLength(1);
 		expect(render[0]).toMatchObject({ Merged: 50, Color: ProfilerColors.Merged });
 		expect(boxes[0]!.Color).toBe(SpanColor("logic"));
-		expect(c.Height).toBe(2 * TrackHeader + 3 * RowHeight);
-		expect(c.TrackTop(1)).toBe(TrackHeader + 2 * RowHeight);
+		const metrics = PanelRowMetrics("medium", 50);
+		expect(c.Height(metrics)).toBe(2 * metrics.TrackHeader + 3 * metrics.RowHeight);
+		expect(c.TrackTop(1, metrics)).toBe(metrics.TrackHeader + 2 * metrics.RowHeight);
 		// zoomed in: the render spans apart, the logic spans clipped to the view
 		c.SetView(0, 5);
 		const close = c.Boxes(1000);
@@ -213,6 +230,27 @@ describe("the profiler's widgets", () => {
 		expect(mount(WinTimingView).find(".timing-view__info").exists()).toBe(false);
 	});
 
+	it("the timing view grows with the hosting window's preview and size slider", async () => {
+		const observe = vi.fn(), disconnect = vi.fn();
+		vi.stubGlobal("ResizeObserver", class { public constructor(private readonly _callback: () => void) { this._callback(); } public observe = observe; public disconnect = disconnect; });
+		const window = UseControl(new WindowController({ Title: "Timing" }));
+		const timing = UseControl(new TimingViewController());
+		timing.SetTracks(Tracks(), 100);
+		const wrapper = mount(WinWindow, {
+			props: { controller: window },
+			slots: { default: () => h(WinTimingView, { controller: timing }) },
+		});
+		const svgHeight = () => Number(wrapper.find("svg").attributes("height"));
+		const base = svgHeight();
+		window.SetChrome("small", 50);
+		await nextTick();
+		expect(svgHeight()).toBeLessThan(base);
+		window.SetChrome("large", 100);
+		await nextTick();
+		expect(svgHeight()).toBeGreaterThan(base);
+		wrapper.unmount();
+	});
+
 	it("measures its width where the page lays it out", async () => {
 		const width = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400);
 		// a page without ResizeObserver: measured once
@@ -231,7 +269,9 @@ describe("the profiler's widgets", () => {
 		c.SetSeries([{ Name: "Memory.JsHeapUsed", Color: "red", Times: [0, 1], Values: [1, 2] }], [{ At: 0.5, Ms: 0, Color: "blue", Label: "GC" }]);
 		c.SetView(0, 1);
 		const wrapper = mount(WinLineChart, { props: { controller: c } });
-		expect(wrapper.find("polyline").attributes("points")).toBe("0,80.0 800,0.0");
+		const chartH = PanelRowMetrics("medium", 50).LineChartHeight;
+		const midY = (chartH - (1 / 2) * chartH).toFixed(1);
+		expect(wrapper.find("polyline").attributes("points")).toBe(`0,${midY} 800,0.0`);
 		expect(wrapper.find(".line-chart__item").text()).toBe("Memory.JsHeapUsed");
 		expect(wrapper.find("line").attributes("x1")).toBe("400");
 		expect(mount(WinLineChart).findAll("polyline")).toHaveLength(0);

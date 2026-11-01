@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
+import { PanelRowMetrics } from "../Source/Controls/ProfilerControllers";
 import { ResizeEdge, WindowController, WindowState } from "../Source/Controls/WindowController";
 import { WindowManager } from "../Source/Controls/WindowManager";
 
@@ -72,6 +73,16 @@ describe("WindowController", () => {
 		expect(window.Preview).toBe("large");
 		expect(window.Size).toBe(80);
 		expect(chrome).toHaveBeenCalledWith("large", 80);
+	});
+
+	it("panel preview and size drive profiler layout metrics without touching the document", () => {
+		const window = Win();
+		window.SetChrome("small", 0);
+		expect(PanelRowMetrics(window.Preview, window.Size).Density).toBe(0.75);
+		expect(PanelRowMetrics(window.Preview, window.Size).Scale).toBeCloseTo(0.75);
+		window.SetChrome("large", 100);
+		expect(PanelRowMetrics(window.Preview, window.Size).Density).toBe(1.3);
+		expect(PanelRowMetrics(window.Preview, window.Size).RowHeight).toBeGreaterThan(PanelRowMetrics("medium", 50).RowHeight);
 	});
 
 	it("dragging the title bar moves the window; not while maximized", () => {

@@ -145,6 +145,9 @@ describe("WinMenuBar", () => {
 		await wrapper.get(".win-menu__item--submenu").trigger("click");
 		expect(wrapper.findAll("[role=menu]")).toHaveLength(2);
 		expect(wrapper.findAll("[role=menu]")[1]!.text()).toContain("notes.txt");
+		await wrapper.get(".win-menu__item--submenu").trigger("click");
+		expect(wrapper.findAll("[role=menu]")).toHaveLength(2);
+		expect(controller.OpenPath).toEqual(["file", "recent"]);
 
 		await wrapper.get("[role=menubar]").trigger("keydown", { code: "ArrowDown" });
 		expect(controller.HighlightedId).toBe("r1");
@@ -157,6 +160,58 @@ describe("WinMenuBar", () => {
 		expect(controller.OpenPath).toEqual([]);
 		await pointer(document.body, "pointerdown"); // already closed: nothing to do
 		expect(wrapper.emitted("open-change")).toHaveLength(3);
+		wrapper.unmount();
+	});
+
+	it("hovering a submenu row opens it without duplicating levels", async () => {
+		const controller = menu();
+		const wrapper = mount(WinMenuBar, { props: { controller }, attachTo: document.body });
+		await wrapper.findAll(".win-menubar__item")[0]!.trigger("click");
+		await pointer(wrapper.get(".win-menu__item--submenu"), "pointerenter");
+		expect(controller.OpenPath).toEqual(["file", "recent"]);
+		expect(wrapper.findAll("[role=menu]")).toHaveLength(2);
+		await pointer(wrapper.get(".win-menu__item--submenu"), "pointerenter");
+		expect(wrapper.findAll("[role=menu]")).toHaveLength(2);
+		wrapper.unmount();
+	});
+
+	it("flips a submenu that would leave the viewport and skips a row that is not on the parent menu", async () => {
+		const controller = menu();
+		const nested = controller.Find("recent")!.Items![0]!;
+		nested.Items = [{ Id: "deeper", Label: "Inside", Items: [{ Id: "leaf", Label: "Leaf" }] }];
+		const wrapper = mount(WinMenuBar, { props: { controller }, attachTo: document.body });
+		const width = window.innerWidth;
+		const height = window.innerHeight;
+		const rect = HTMLElement.prototype.getBoundingClientRect;
+		Object.defineProperty(window, "innerWidth", { configurable: true, value: 300 });
+		Object.defineProperty(window, "innerHeight", { configurable: true, value: 200 });
+		HTMLElement.prototype.getBoundingClientRect = function () {
+			if (this.getAttribute("role") === "menu") return { left: 0, top: 0, right: 220, bottom: 500, width: 220, height: 500, x: 0, y: 0, toJSON: () => ({}) };
+			if (this.classList.contains("win-menu__item--submenu")) return { left: 250, top: 160, right: 400, bottom: 184, width: 150, height: 24, x: 250, y: 160, toJSON: () => ({}) };
+			return { left: 0, top: 170, right: 40, bottom: 190, width: 40, height: 20, x: 0, y: 170, toJSON: () => ({}) };
+		};
+		await wrapper.findAll(".win-menubar__item")[0]!.trigger("click");
+		await nextTick();
+		expect(wrapper.get("[role=menu]").attributes("style")).toContain("overflow-y: auto");
+		await pointer(wrapper.get(".win-menu__item--submenu"), "pointerenter");
+		await nextTick();
+		await nextTick();
+		const placed = wrapper.findAll("[role=menu]")[1]!.attributes("style") ?? "";
+		expect(placed).toContain("left: 30px");
+		expect(placed).toContain("top: 4px");
+		controller.OpenSubmenuAt(controller.Find("deeper")!, 0);
+		await nextTick();
+		await nextTick();
+		await nextTick();
+		expect(wrapper.findAll("[role=menu]")[1]!.attributes("style") ?? "").toContain("left:");
+		controller.OpenSubmenuAt(controller.Find("recent")!, -1);
+		await nextTick();
+		await nextTick();
+		await nextTick();
+		expect(controller.OpenPath).toEqual(["recent"]);
+		HTMLElement.prototype.getBoundingClientRect = rect;
+		Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+		Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
 		wrapper.unmount();
 	});
 });

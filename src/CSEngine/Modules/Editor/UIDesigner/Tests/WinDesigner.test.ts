@@ -314,6 +314,10 @@ describe("WinDesigner: live editing", () => {
 			const items = wrapper.findAll(".win-menu__item").filter((item) => item.text() === label);
 			await items[items.length - 1]!.trigger("click");
 		};
+		expect(wrapper.get(".win-designer__center").classes()).toContain("win-designer__stretch");
+		expect(wrapper.get(".win-designer__details").classes()).toContain("win-designer__stretch");
+		expect(wrapper.get(".win-designer__palette").classes()).toContain("win-designer__stretch");
+		expect(wrapper.get(".win-designer__hierarchy").classes()).toContain("win-designer__stretch");
 		expect(wrapper.find(".win-designer__activity").exists()).toBe(false);
 		await click("Minimal");
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
@@ -323,6 +327,7 @@ describe("WinDesigner: live editing", () => {
 		expect(wrapper.find(".win-designer__details").exists()).toBe(true);
 		await click("Nodes");
 		expect(wrapper.get('[data-view="nodes"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.get(".win-designer__nodes").classes()).toContain("win-designer__stretch");
 		await click("Code");
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
 		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
@@ -753,7 +758,10 @@ describe("WinDesigner: anchors and screen sizes", () => {
 		const { wrapper, designer } = Mount();
 		const view = () => wrapper.get(".win-designer__canvas .win-layout").element as HTMLElement;
 		expect([view().style.width, view().style.height]).toEqual(["800px", "500px"]);
+		const toolbar = wrapper.get(".win-designer__canvas-toolbar");
 		const screen = field(wrapper, "Screen");
+		expect(toolbar.element.contains(screen.element)).toBe(true);
+		expect(toolbar.element.lastElementChild?.classList.contains("win-designer__screen")).toBe(true);
 		expect(screen.findAll("option").map((o) => o.text())[0]).toBe("Layout size (800 × 500)");
 		await screen.setValue("1920x1080");
 		expect([view().style.width, view().style.height]).toEqual(["1920px", "1080px"]);

@@ -9,8 +9,8 @@ import { Severity } from "@cse/cstables";
 import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse/program";
 import { MemoryFileSystem, ViewMode, type ProjectFilesApi } from "@cse/solution";
 import {
-	MessageBoxResult,
-	type ButtonController, type ComboBoxController, type DataGridController, type ListViewController, type StatusBarController, type UiDocument, type UiManifest,
+	MessageBoxResult, NodeRect, ParseLayout,
+	type ButtonController, type ComboBoxController, type DataGridController, type LayoutNode, type ListViewController, type StatusBarController, type UiDocument, type UiManifest,
 } from "@cse/ui";
 import { CSTablesRuntime } from "../Source/Generated/CSTables";
 import { LoneFile, RowFilter, TableEditorForm, Themes } from "../Source/TableEditorForm";
@@ -18,6 +18,16 @@ import { LoneFile, RowFilter, TableEditorForm, Themes } from "../Source/TableEdi
 const Content = join(__dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
 const Documents = Object.fromEntries(Manifest.Documents.map((d) => [d.Path, readFileSync(join(Content, d.Path), "utf8")]));
+const TableEditorLayout = ParseLayout(Documents["TableEditor.ui.json"]!);
+
+function FindLayoutNode(root: LayoutNode, name: string): LayoutNode | null {
+	if (root.Name === name) return root;
+	for (const child of root.Children ?? []) {
+		const found = FindLayoutNode(child, name);
+		if (found) return found;
+	}
+	return null;
+}
 
 const Base = "# The main menu.\nMenuTitle = Главное меню\nGreeting = Привет, {name}!\n";
 const English = "MenuTitle = Main menu\n";
@@ -109,6 +119,45 @@ const Problems = (doc: UiDocument) => doc.Controller<ListViewController<{ text: 
 const Enabled = (doc: UiDocument, name: string) => doc.Controller<{ Enabled: boolean; }>(name).Enabled;
 
 describe("the table editor's window", () => {
+	it("tiles toolbar, columns, grid, and problems across the client area", () => {
+		const tile = (name: string): LayoutNode => {
+			const node = FindLayoutNode(TableEditorLayout.Root, name);
+			expect(node).not.toBeNull();
+			return node!;
+		};
+		for (const name of ["Files", "Grid", "Columns", "Editor", "ProblemsPane", "Problems"]) {
+			const node = tile(name);
+			expect(node.X).toBe(0);
+			expect(node.Y).toBe(0);
+			expect(node.AnchorX).toBe("stretch");
+			expect(node.AnchorY).toBe("stretch");
+			expect(node.Right).toBe(0);
+			expect(node.Bottom).toBe(0);
+		}
+		const body = tile("Body");
+		expect(body.Y).toBe(40);
+		expect(body.Bottom).toBe(24);
+		const parent = 1200;
+		expect(NodeRect(tile("Files"), parent * 0.24, 500).Left).toBe(0);
+		expect(NodeRect(tile("Grid"), parent * 0.76, 400).Left).toBe(0);
+	});
+
+	it("draws the file tree beside the grid when the window opens", async () => {
+		const { doc, unmount } = await Open();
+		const mount = document.body.querySelector("div") as HTMLElement;
+		mount.style.width = "1200px";
+		mount.style.height = "760px";
+		await flushPromises();
+		const host = mount.getBoundingClientRect();
+		const files = mount.querySelector<HTMLElement>('[data-name="Files"]')!;
+		const grid = mount.querySelector<HTMLElement>('[data-name="Grid"]')!;
+		expect(files.getBoundingClientRect().left).toBeCloseTo(host.left, 0);
+		expect(grid.getBoundingClientRect().right).toBeCloseTo(host.right, 0);
+		expect(grid.getBoundingClientRect().left).toBeGreaterThan(files.getBoundingClientRect().right - 4);
+		expect(doc.Controller("Files")).toBeTruthy();
+		unmount();
+	});
+
 	beforeEach(async () => {
 		Probe.Answer = MessageBoxResult.Yes;
 		await CSTablesRuntime.SetLanguage("en");

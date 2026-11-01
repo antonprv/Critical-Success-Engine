@@ -154,7 +154,8 @@ function Raise(child: DockItem): void {
 .win-dock__panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: var(--d-panel, var(--kit-panel, Canvas)); color: var(--d-ink, inherit); }
 .win-dock__title { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 24px; padding: 0 6px; cursor: grab; background: var(--d-selected, var(--kit-selected, #378ef0)); color: var(--d-selected-ink, #fff); }
 .win-dock__title > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.win-dock__body { flex: 1; min-height: 0; overflow: auto; }
+.win-dock__body { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.win-dock__body > * { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
 .win-dock--float { position: relative; display: block; }
 .win-dock--float > .win-dock__panel { position: absolute; width: 260px; max-height: 70%; }
 .win-dock__tabs { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 4px; }

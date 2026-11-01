@@ -144,6 +144,47 @@ export type TimingViewEvents = ControlEvents & { select: [track: number, span: n
 /** Rows of a track: its header, then a row for each depth. */
 export const TrackHeader = 18, RowHeight = 16;
 
+/** Layout numbers derived from a window's preview density and size slider. */
+export interface PanelMetrics {
+	/** Preview density alone (small / medium / large). */
+	Density: number;
+	/** Size slider alone (about 0.75×..1.35× at 0..100). */
+	Scale: number;
+	TrackHeader: number;
+	RowHeight: number;
+	Ruler: number;
+	Label: number;
+	SpanLabel: number;
+	FrameTrackHeight: number;
+	LineChartHeight: number;
+}
+
+const PanelDensityOf = (preview: string): number => (preview === "small" ? 0.75 : preview === "large" ? 1.3 : 1);
+
+/** Maps the panel menu's size slider (0..100) to a visible content scale (~0.75×..1.35×). */
+export function PanelContentScale(size: number): number {
+	const t = Math.min(100, Math.max(0, size)) / 100;
+	return 0.75 + t * 0.6;
+}
+
+/** Row heights, ruler and chart sizes for a window preview and size slider. */
+export function PanelRowMetrics(preview: string, size: number): PanelMetrics {
+	const density = PanelDensityOf(preview);
+	const scale = PanelContentScale(size);
+	const factor = density * scale;
+	return {
+		Density: density,
+		Scale: scale,
+		TrackHeader: Math.max(12, Math.round(TrackHeader * factor)),
+		RowHeight: Math.max(10, Math.round(RowHeight * factor)),
+		Ruler: Math.max(14, Math.round(20 * factor)),
+		Label: Math.max(8, Math.round(11 * factor)),
+		SpanLabel: Math.max(7, Math.round(10 * factor)),
+		FrameTrackHeight: Math.max(48, Math.round(80 * factor)),
+		LineChartHeight: Math.max(96, Math.round(160 * factor)),
+	};
+}
+
 /**
  * Unreal Insights' Timing view: a track per thread with its spans nested by depth, over a window of time that zooms
  * (around the cursor) and pans; spans narrower than a pixel merge, so a long recording draws as fast as a short one.
@@ -196,14 +237,14 @@ export class TimingViewController extends ControlBase<TimingViewEvents> {
 		return ((time - this.From) / (this.To - this.From)) * width;
 	}
 
-	public TrackTop(track: number): number {
+	public TrackTop(track: number, metrics: PanelMetrics = PanelRowMetrics("medium", 50)): number {
 		let top = 0;
-		for (let i = 0; i < track; i++) top += TrackHeader + this.Tracks[i]!.Rows * RowHeight;
+		for (let i = 0; i < track; i++) top += metrics.TrackHeader + this.Tracks[i]!.Rows * metrics.RowHeight;
 		return top;
 	}
 
-	public get Height(): number {
-		return this.TrackTop(this.Tracks.length);
+	public Height(metrics: PanelMetrics = PanelRowMetrics("medium", 50)): number {
+		return this.TrackTop(this.Tracks.length, metrics);
 	}
 
 	/** What to draw for a view this many pixels wide. */

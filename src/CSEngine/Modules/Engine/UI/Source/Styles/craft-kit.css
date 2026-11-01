@@ -89,8 +89,8 @@
 .win-kit--craft .win-desktop { position: relative; display: flex; flex-direction: column; height: 100%; background: var(--cf-surface); }
 .win-kit--craft .win-desktop__area { position: relative; flex: 1; overflow: hidden; }
 
-.win-kit--craft .win-window { position: absolute; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); background: var(--cf-card); box-shadow: none; }
-.win-kit--craft .win-window--inactive { box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-window { position: absolute; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); background: var(--cf-card); box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-window--inactive { box-shadow: var(--cf-shadow-4); }
 .win-kit--craft .win-window--maximized { border-radius: 0; }
 .win-kit--craft .win-window__titlebar { display: flex; flex-shrink: 0; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px; background: var(--cf-bar); color: var(--cf-ink); font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--cf-line); user-select: none; }
 .win-kit--craft .win-window--inactive .win-window__titlebar { background: var(--cf-bar); }

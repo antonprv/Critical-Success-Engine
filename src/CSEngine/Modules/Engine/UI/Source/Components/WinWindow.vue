@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { computed, inject, onUnmounted, ref, watch } from "vue";
+import { computed, inject, onUnmounted, provide, ref, watch } from "vue";
+import { PanelRowMetrics } from "../Controls/ProfilerControllers";
 import { ResizeEdge, WindowController, WindowState } from "../Controls/WindowController";
 import type { WindowManager } from "../Controls/WindowManager";
 import type { CancelableEvent } from "../Core/EventHub";
@@ -8,7 +9,7 @@ import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 import { PreviewShare, ZoneOf, type DockZone } from "../Documents/DockTree";
 import type { UiDocument } from "../Documents/UiDocument";
-import { DesktopAreaKey, WindowManagerKey } from "./Keys";
+import { DesktopAreaKey, WindowChromeKey, WindowManagerKey } from "./Keys";
 
 const props = defineProps<{ controller: WindowController; manager?: WindowManager; document?: UiDocument; dockId?: string; }>();
 const emit = defineEmits<{
@@ -17,6 +18,12 @@ const emit = defineEmits<{
 }>();
 
 const c = UseControl(props.controller);
+const panelChrome = computed(() => PanelRowMetrics(c.Preview, c.Size));
+provide(WindowChromeKey, panelChrome);
+const bodyStyle = computed(() => ({
+	"--panel-scale": `${panelChrome.value.Scale}`,
+	fontSize: `${Math.round(12 * panelChrome.value.Scale)}px`,
+}));
 ForwardEvents(c.Events, emit, ["move", "resize", "state-change", "closing", "close", "activate", "deactivate"]);
 defineExpose({ controller: c });
 const injected = inject(WindowManagerKey, undefined);
@@ -157,7 +164,7 @@ function OnTitleDoubleClick(): void {
 			/>
 			<button v-if="c.Closable" type="button" class="win-window__button win-window__button--close" aria-label="Close" @pointerdown.stop @click="c.RequestClose()" />
 		</header>
-		<div class="win-window__body">
+		<div class="win-window__body" :data-preview="c.Preview" :style="bodyStyle">
 			<slot />
 		</div>
 		<template v-if="c.Resizable && !c.Frameless && c.State === WindowState.Normal">

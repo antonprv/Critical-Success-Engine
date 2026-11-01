@@ -242,6 +242,39 @@ describe("MenuController", () => {
 		menu.Close();
 		expect(paths).toEqual([["file"], []]);
 	});
+
+	it("reopening the same submenu from its parent level does not grow the path", () => {
+		const menu = new MenuController({ Items: items() });
+		menu.Open("file");
+		menu.OpenSubmenuAt(menu.Find("recent")!, 0);
+		menu.OpenSubmenuAt(menu.Find("recent")!, 0);
+		expect(menu.OpenPath).toEqual(["file", "recent"]);
+		menu.Invoke("recent", 0);
+		expect(menu.OpenPath).toEqual(["file", "recent"]);
+		menu.PointAt(menu.Find("new")!, 0);
+		expect(menu.OpenPath).toEqual(["file"]);
+	});
+
+	it("PointAt opens submenus on hover and closes deeper levels for plain items", () => {
+		const menu = new MenuController({ Items: items() });
+		menu.Open("file");
+		menu.PointAt(menu.Find("recent")!, 0);
+		expect(menu.OpenPath).toEqual(["file", "recent"]);
+		expect(menu.HighlightedId).toBe("r1");
+		menu.PointAt(menu.Find("new")!, 0);
+		expect(menu.OpenPath).toEqual(["file"]);
+		expect(menu.HighlightedId).toBe("new");
+		menu.PointAt({ Separator: true, Label: "", Id: "sep" }, 0);
+		expect(menu.OpenPath).toEqual(["file"]);
+		menu.OpenSubmenuAt(menu.Find("exit")!, 0);
+		menu.OpenSubmenuAt(menu.Find("new")!, 0);
+		expect(menu.OpenPath).toEqual(["file"]);
+		menu.PointAt({ Id: "gone", Label: "Gone", Disabled: true }, 0);
+		expect(menu.OpenPath).toEqual(["file"]);
+		menu.PointAt({ Id: "box", Label: "Box", Items: [{ Id: "x", Label: "X", Disabled: true }] }, 0);
+		expect(menu.OpenPath).toEqual(["file", "box"]);
+		expect(menu.HighlightedId).toBe("box");
+	});
 });
 
 describe("SliderController", () => {

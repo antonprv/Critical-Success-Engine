@@ -763,7 +763,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
 				</template>
 				<template #palette>
-					<fieldset class="win-groupbox win-designer__palette">
+					<fieldset class="win-groupbox win-designer__palette win-designer__stretch">
 						<input v-model="paletteFilter" class="win-textbox win-designer__palette-filter" data-field="PaletteFilter" placeholder="Find a widget…">
 						<div class="win-designer__palette-groups">
 						<details v-for="group in paletteGroups" :key="group.Name" class="win-designer__palette-group" :open="group.Open" :data-group="group.Name">
@@ -785,7 +785,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					</fieldset>
 				</template>
 				<template #hierarchy>
-					<fieldset class="win-groupbox win-designer__hierarchy">
+					<fieldset class="win-groupbox win-designer__hierarchy win-designer__stretch">
 						<div class="win-designer__hierarchy-tools">
 							<button type="button" class="win-button" aria-label="Move up" @click="WithSelected(designer.SendBackward.bind(designer))">▲</button>
 							<button type="button" class="win-button" aria-label="Move down" @click="WithSelected(designer.BringForward.bind(designer))">▼</button>
@@ -805,7 +805,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					</fieldset>
 				</template>
 				<template #center>
-				<div class="win-designer__center">
+				<div class="win-designer__center win-designer__stretch">
 				<div class="win-designer__tabs win-designer__views">
 					<button type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'canvas' }" data-view="canvas" @click="centerView = 'canvas'">Canvas</button>
 					<button type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'nodes' }" data-view="nodes" @click="centerView = 'nodes'">Nodes</button>
@@ -816,18 +816,20 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<div v-if="code && centerView === 'code'" class="win-designer__code-view">
 					<WinCodeEditor :session="code" :dark="dark.Checked" @message="(text: string) => message = text" />
 				</div>
-				<div v-if="centerView === 'nodes'" class="win-designer__nodes">
+				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
 					<WinNodeEditor :designer="designer" :widgets="widgets" />
 					<pre class="win-designer__code">{{ generatedCode }}</pre>
 				</div>
-				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
-					<label class="win-designer__screen">
-						<span class="win-designer__screen-label">Screen</span>
-						<select class="win-textbox" data-field="Screen" :value="screen" @change="screen = InputValue($event); ReadCanvas()">
-							<option value="layout">Layout size ({{ designer.Layout.Root.Width }} × {{ designer.Layout.Root.Height }})</option>
-							<option v-for="size in ScreenSizes" :key="size" :value="size">{{ size.replace("x", " × ") }}</option>
-						</select>
-					</label>
+				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas win-designer__stretch" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
+					<header class="win-designer__canvas-toolbar">
+						<label class="win-designer__screen">
+							<span class="win-designer__screen-label">Screen</span>
+							<select class="win-textbox" data-field="Screen" :value="screen" @change="screen = InputValue($event); ReadCanvas()">
+								<option value="layout">Layout size ({{ designer.Layout.Root.Width }} × {{ designer.Layout.Root.Height }})</option>
+								<option v-for="size in ScreenSizes" :key="size" :value="size">{{ size.replace("x", " × ") }}</option>
+							</select>
+						</label>
+					</header>
 					<div class="win-designer__stage">
 						<div class="win-designer__fit" :style="{ width: `${screenSize[0] * fit}px`, height: `${screenSize[1] * fit}px` }">
 							<div class="win-designer__frame" data-resolution :data-scale="fit" :style="{ width: `${screenSize[0]}px`, height: `${screenSize[1]}px`, transform: `scale(${fit})` }">
@@ -853,7 +855,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				</div>
 				</template>
 				<template #properties>
-				<div class="win-designer__details">
+				<div class="win-designer__details win-designer__stretch">
 					<div class="win-designer__tabs">
 						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'properties' }" data-tab="properties" @click="detailsTab = 'properties'">Properties</button>
 						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'skin' }" data-tab="skin" @click="detailsTab = 'skin'">Skin</button>
@@ -1032,8 +1034,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
 .win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; background: var(--d-surface); }
-.win-designer__dock { flex: 1; min-width: 0; min-height: 0; }
-.win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); min-height: 0; }
+.win-designer__dock { flex: 1 1 auto; align-self: stretch; min-width: 0; min-height: 0; width: 100%; height: 100%; }
+.win-designer__stretch { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); }
 .win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
 .win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }
@@ -1075,7 +1078,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__field--invalid { outline: 2px solid #d40000 !important; outline-offset: -1px; }
 .win-designer__prop--boolean { grid-template-columns: 90px auto !important; justify-content: start; }
 .win-designer__hint { color: var(--d-muted); }
-.win-designer__center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.win-designer__center { display: flex; flex-direction: column; }
 .win-designer__views { padding: 4px 8px 0; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
 .win-designer__center > .win-designer__canvas { flex: 1; }
 /* The design and, beside it on any side, the code: a splitter between. */
@@ -1086,10 +1089,12 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__design { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .win-designer__design > .win-designer__canvas { flex: 1; }
 .win-designer__code-docked { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; min-height: 0; border: 1px solid var(--d-line); background: var(--d-panel); }
-.win-designer__nodes { display: grid; grid-template-columns: 1fr minmax(260px, 38%); flex: 1; min-height: 0; }
+.win-designer__nodes { display: grid; grid-template-columns: 1fr minmax(260px, 38%); grid-template-rows: minmax(0, 1fr); }
+.win-designer__nodes > * { min-height: 0; min-width: 0; }
 .win-designer__code { margin: 0; padding: 10px; overflow: auto; border-left: 1px solid var(--d-line); background: var(--d-field); color: var(--d-ink); font: 12px/1.5 "Cascadia Code", Consolas, "Lucida Console", monospace; white-space: pre; tab-size: 4; user-select: text; }
 .win-designer__geometry { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }
-.win-designer__screen { position: sticky; left: 0; top: 0; z-index: 3; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.win-designer__canvas-toolbar { display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; margin-bottom: 8px; }
+.win-designer__screen { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .win-designer__screen-label { font-size: 0.85em; color: var(--d-muted); }
 .win-designer__tabs { display: flex; gap: 2px; }
 .win-designer__code-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }

@@ -77,11 +77,11 @@ export class MenuController extends ControlBase<MenuEvents> {
 	}
 
 	/** Chooses an item: toggles it if checkable, reports it, closes the menu. Submenu items open instead. */
-	public Invoke(id: string): void {
+	public Invoke(id: string, level?: number): void {
 		const item = this.Find(id);
 		if (!item || item.Disabled || item.Separator) return;
 		if (item.Items) {
-			this.OpenSubmenu(item);
+			this.OpenSubmenuAt(item, level ?? this._openPath.length - 1);
 			return;
 		}
 		if (item.Checkable) {
@@ -132,10 +132,33 @@ export class MenuController extends ControlBase<MenuEvents> {
 		this._highlighted = items[next]!.Id;
 	}
 
+	/** Opens a submenu from the menu at `level` (0 = the top drop-down), replacing deeper path segments. */
+	public OpenSubmenuAt(item: MenuItem, level: number): void {
+		if (!item.Items || item.Disabled) return;
+		this.SetOpenPath([...this._openPath.slice(0, level + 1), item.Id]);
+		this._highlighted = item.Items.find((child) => this.Selectable(child))?.Id ?? null;
+	}
+
+	/** Mouse hover: opens submenus and closes deeper levels when pointing at a plain item. */
+	public PointAt(item: MenuItem, level: number): void {
+		if (item.Disabled || item.Separator) return;
+		const nextPath = item.Items
+			? [...this._openPath.slice(0, level + 1), item.Id]
+			: [...this._openPath.slice(0, level + 1)];
+		this.SetOpenPath(nextPath);
+		this._highlighted = item.Items
+			? item.Items.find((child) => this.Selectable(child))?.Id ?? item.Id
+			: item.Id;
+	}
+
 	private OpenSubmenu(item: MenuItem): void {
-		this._openPath = [...this._openPath, item.Id];
-		this._highlighted = item.Items!.find((child) => this.Selectable(child))?.Id ?? null;
-		this.Emit("open-change", this._openPath);
+		this.OpenSubmenuAt(item, this._openPath.length - 1);
+	}
+
+	private SetOpenPath(nextPath: string[]): void {
+		const unchanged = nextPath.length === this._openPath.length && nextPath.every((id, index) => id === this._openPath[index]);
+		this._openPath = nextPath;
+		if (!unchanged) this.Emit("open-change", this._openPath);
 	}
 
 	private Right(): void {

@@ -84,8 +84,11 @@
 
 /* ---------- shared 3D edges (classic) ---------- */
 
-.win-kit--classic.win-family--classic .win-button, .win-kit--classic.win-family--classic .win-window, .win-kit--classic.win-family--classic .win-taskbar__button {
+.win-kit--classic.win-family--classic .win-button, .win-kit--classic.win-family--classic .win-taskbar__button {
 	box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.win-kit--classic.win-family--classic .win-window {
+	box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.22), inset -1px -1px var(--dark), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow), inset 2px 2px var(--light);
 }
 
 .win-kit--classic.win-family--classic .win-listview, .win-kit--classic.win-family--classic .win-tree, .win-kit--classic.win-family--classic .win-progress, .win-kit--classic.win-family--classic .win-checkbox__box, .win-kit--classic.win-family--classic .win-tabs__page {

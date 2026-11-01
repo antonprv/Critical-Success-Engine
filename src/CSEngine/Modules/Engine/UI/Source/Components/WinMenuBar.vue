@@ -1,7 +1,8 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { MenuController, MenuItem } from "../Controls/MenuController";
+import { PlacePopup, PopupZIndex } from "../Core/PopupPlacement";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller: MenuController; }>();
@@ -13,6 +14,9 @@ defineExpose({ controller: c });
 
 const root = ref<HTMLElement>();
 const tops = ref<HTMLElement[]>([]);
+const menuLevels = ref<(HTMLElement | null)[]>([]);
+const itemAnchors = new Map<string, HTMLElement>();
+const levelStyles = ref<Record<number, Record<string, string>>>({});
 
 /** "&File" -> "", "F", "ile": the mnemonic is drawn underlined. */
 function LabelParts(label: string): { Before: string; Key: string; After: string; } {
@@ -21,14 +25,77 @@ function LabelParts(label: string): { Before: string; Key: string; After: string
 	return { Before: label.slice(0, index), Key: label[index + 1]!, After: label.slice(index + 2) };
 }
 
+function ItemAnchorKey(level: number, id: string): string { return `${level}:${id}`; }
+
+function SetItemAnchor(level: number, id: string, element: Element | null): void {
+	const key = ItemAnchorKey(level, id);
+	if (element) itemAnchors.set(key, element as HTMLElement);
+	else itemAnchors.delete(key);
+}
+
 /** The open menus, from the drop-down of the menu bar item to the deepest submenu. */
 const levels = computed(() => c.OpenPath.map((id) => c.Find(id)!.Items!));
-/** Fixed, so a menu opens over a layout that clips its contents (a form's menu bar). */
-const dropStyle = computed(() => {
-	const button = tops.value[c.Items.findIndex((item) => item.Id === c.OpenPath[0])]!;
-	const box = button.getBoundingClientRect();
-	return { position: "fixed" as const, top: `${box.bottom}px`, left: `${box.left}px`, marginLeft: "0" };
-});
+
+function Viewport(): { Width: number; Height: number; } {
+	return { Width: window.innerWidth, Height: window.innerHeight };
+}
+
+/** Submenu to the right of its parent row, or to the left when it would leave the viewport. */
+function PlaceSubmenuLevel(anchor: DOMRect, width: number, height: number, margin = 4): { Left: number; Top: number; } {
+	let left = anchor.right;
+	if (left + width > Viewport().Width - margin) left = anchor.left - width;
+	left = Math.max(margin, Math.min(left, Viewport().Width - width - margin));
+	let top = anchor.top;
+	if (top + height > Viewport().Height - margin) top = Math.max(margin, Viewport().Height - height - margin);
+	top = Math.max(margin, top);
+	return { Left: left, Top: top };
+}
+
+async function UpdateLevelStyles(): Promise<void> {
+	await nextTick();
+	await nextTick();
+	const viewport = Viewport();
+	const styles: Record<number, Record<string, string>> = {};
+	const zIndex = String(PopupZIndex);
+	for (let level = 0; level < levels.value.length; level++) {
+		const menu = menuLevels.value[level];
+		if (!menu) continue;
+		const { height, width } = menu.getBoundingClientRect();
+		if (level === 0) {
+			const button = tops.value[c.Items.findIndex((item) => item.Id === c.OpenPath[0])];
+			if (!button) continue;
+			const anchor = button.getBoundingClientRect();
+			const place = PlacePopup(
+				{ Left: anchor.left, Top: anchor.top, Bottom: anchor.bottom, Width: anchor.width },
+				height,
+				viewport,
+			);
+			styles[level] = {
+				position: "fixed",
+				left: `${place.Left}px`,
+				top: `${place.Top}px`,
+				minWidth: `${place.MinWidth}px`,
+				maxHeight: `${place.MaxHeight}px`,
+				overflowY: height > place.MaxHeight ? "auto" : "visible",
+				zIndex,
+			};
+		} else {
+			const parentId = c.OpenPath[level]!;
+			const parent = itemAnchors.get(ItemAnchorKey(level - 1, parentId)) ?? menuLevels.value[level - 1]!;
+			const place = PlaceSubmenuLevel(parent.getBoundingClientRect(), width, height);
+			styles[level] = {
+				position: "fixed",
+				left: `${place.Left}px`,
+				top: `${place.Top}px`,
+				zIndex,
+			};
+		}
+	}
+	levelStyles.value = styles;
+}
+
+watch(() => [...c.OpenPath], () => { void UpdateLevelStyles(); }, { flush: "post" });
+onMounted(() => { void UpdateLevelStyles(); });
 
 function OnTopClick(id: string): void {
 	if (c.OpenPath[0] === id) c.Close();
@@ -38,6 +105,10 @@ function OnTopClick(id: string): void {
 /** While a menu is open, pointing at another menu bar item opens that one instead (no click needed). */
 function OnTopEnter(id: string): void {
 	if (c.OpenPath.length > 0) c.Open(id);
+}
+
+function OnItemEnter(item: MenuItem, level: number): void {
+	c.PointAt(item, level);
 }
 
 const OnWindowPointerDown = (event: Event): void => {
@@ -61,12 +132,20 @@ onUnmounted(() => window.removeEventListener("pointerdown", OnWindowPointerDown,
 		>{{ LabelParts(item.Label).Before }}<u>{{ LabelParts(item.Label).Key }}</u>{{ LabelParts(item.Label).After }}</button>
 
 		<Transition name="win-flyout">
-		<div v-if="levels.length > 0" class="win-menu__levels" :style="dropStyle">
-			<ul v-for="(items, level) in levels" :key="c.OpenPath[level]" role="menu" class="win-menu">
+		<div v-if="levels.length > 0" class="win-menu__levels">
+			<ul
+				v-for="(items, level) in levels"
+				:key="c.OpenPath[level]"
+				ref="menuLevels"
+				role="menu"
+				class="win-menu"
+				:style="levelStyles[level]"
+			>
 				<template v-for="item in items" :key="item.Id">
 					<li v-if="item.Separator" role="separator" class="win-menu__separator" />
 					<li
 						v-else
+						:ref="(element) => SetItemAnchor(level, item.Id, element as Element | null)"
 						:role="item.Checkable ? 'menuitemcheckbox' : 'menuitem'"
 						class="win-menu__item"
 						:class="{
@@ -76,7 +155,8 @@ onUnmounted(() => window.removeEventListener("pointerdown", OnWindowPointerDown,
 						}"
 						:aria-checked="item.Checkable ? Boolean(item.Checked) : undefined"
 						:aria-disabled="item.Disabled ? 'true' : undefined"
-						@click="c.Invoke(item.Id)"
+						@click="c.Invoke(item.Id, level)"
+						@pointerenter="OnItemEnter(item, level)"
 					>
 						<span class="win-menu__check">{{ item.Checked ? "✓" : "" }}</span>
 						<span class="win-menu__label">{{ LabelParts(item.Label).Before }}<u>{{ LabelParts(item.Label).Key }}</u>{{ LabelParts(item.Label).After }}</span>

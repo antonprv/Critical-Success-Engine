@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 // Build and package the engine tools, with all Electron dependencies inside.
-import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -26,17 +26,98 @@ const stage = join(engine, "Intermediate", "Programs");
 const output = join(engine, "Binaries", "Programs");
 mkdirSync(output, { recursive: true });
 
+const viteBin = join(dirname(require.resolve("vite/package.json")), "bin/vite.js");
+
 function Vite(cwd, args = [], env = {}) {
-	const result = spawnSync(process.execPath, [join(dirname(require.resolve("vite/package.json")), "bin/vite.js"), "build", ...args], {
-		cwd, env: { ...process.env, ...env }, stdio: "inherit", windowsHide: true,
+	return new Promise((resolve, reject) => {
+		const child = spawn(process.execPath, [viteBin, "build", ...args], {
+			cwd, env: { ...process.env, ...env }, stdio: "inherit", windowsHide: true,
+		});
+		child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`Build failed in ${cwd}: ${code ?? "missing"}`))));
 	});
-	if (result.status !== 0) throw new Error(`Build failed in ${cwd}: ${result.error?.message ?? result.status}`);
 }
 
-if (targets.some((name) => !(name in Standalone))) {
-	for (const module of ["ProjectBrowser", "UIDesigner"]) Vite(join(engine, "Modules", "Editor", module));
-	Vite(desktop);
-	Vite(desktop, ["--mode", "preload"]);
+const scriptPath = fileURLToPath(import.meta.url);
+const platformArgs = process.argv.filter((arg) => arg === "--all" || arg === "--windows" || arg === "--linux");
+
+/** One program, after its folder is ready. A child process: electron-builder shares process.noAsar. */
+function PackageChild(name) {
+	return new Promise((resolve, reject) => {
+		const child = spawn(process.execPath, [scriptPath, "--package-only", name, ...platformArgs], { stdio: "inherit", windowsHide: true });
+		child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${name} was not packaged (${code ?? "missing"})`))));
+	});
+}
+
+async function Prepare(name) {
+	const app = join(stage, `${name}Package`);
+	mkdirSync(app, { recursive: true });
+	if (name in Standalone) {
+		for (const mode of [[], ["--mode", "main"], ["--mode", "preload"]]) {
+			await Vite(join(engine, "Modules/Engine/Program"), ["--configLoader", "runner", "--config", "Build/vite.program.config.ts", ...mode], {
+				CSE_PROJECT: join(engine, Standalone[name]), CSE_OUT_DIR: app, CSE_CONFIGURATION: "Dev",
+			});
+		}
+		return;
+	}
+	for (const module of ["ProjectBrowser", "UIDesigner"]) cpSync(join(engine, "Intermediate/Modules/Editor", module), join(app, "Modules/Editor", module), { recursive: true });
+	cpSync(join(stage, "Desktop"), join(app, "Programs/Desktop"), { recursive: true });
+	// The program builds games with electron-builder: it carries it (outside the archive, as it runs tools from its folder).
+	CopyWithDependencies(["electron-builder"], app);
+	writeFileSync(join(app, "main.cjs"), `${name === "UIDesigner" ? 'process.argv.push("--ui-designer");' : ""}\nrequire("./Programs/Desktop/main.cjs");\n`);
+	writeFileSync(join(app, "package.json"), JSON.stringify({ name: name.toLowerCase(), productName: name, version: "1.0.0", main: "main.cjs" }));
+}
+
+async function PackagePrepared(name) {
+	const app = join(stage, `${name}Package`);
+	const packing = join(output, "packing", name);
+	mkdirSync(packing, { recursive: true });
+	const failures = [];
+	for (const platform of platforms) {
+		const options = {
+			App: app, Output: packing, Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`, Platform: platform,
+			...(name in Standalone ? {} : { Unpack: ["node_modules/**"] }),
+		};
+		try {
+			const made = await (platform === "linux" && process.platform === "win32" ? PackageInWsl(options) : PackageApp(options));
+			const suffix = platform === "linux" ? ".AppImage" : ".exe";
+			const finalPath = join(output, `${name}${suffix}`);
+			rmSync(finalPath, { force: true });
+			renameSync(made, finalPath);
+			console.log(finalPath);
+		} catch (error) {
+			// With one system asked for, a failure fails the build; with both, the other system's one is a warning.
+			if (platforms.length === 1 || platform === (process.platform === "win32" ? "win32" : "linux")) throw error;
+			failures.push(`${name} (${platform}): ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+		}
+	}
+	rmSync(packing, { recursive: true, force: true });
+	for (const failure of failures) console.warn(`WARNING: not packaged - ${failure}`);
+}
+
+if (process.argv.includes("--package-only")) {
+	for (const name of targets) await PackagePrepared(name);
+} else {
+	if (targets.some((name) => !(name in Standalone))) {
+		await Promise.all([
+			Vite(join(engine, "Modules", "Editor", "ProjectBrowser")),
+			Vite(join(engine, "Modules", "Editor", "UIDesigner")),
+			Vite(desktop).then(() => Vite(desktop, ["--mode", "preload"])),
+		]);
+	}
+	await Promise.all(targets.map((name) => Prepare(name)));
+	const failed = [];
+	await Promise.all(targets.map(async (name) => {
+		try {
+			await PackageChild(name);
+		} catch (error) {
+			failed.push(name);
+			console.warn(error instanceof Error ? error.message : error);
+		}
+	}));
+	if (failed.length > 0) {
+		console.warn(`Retrying ${failed.join(", ")}`);
+		await Promise.all(failed.map((name) => PackageChild(name)));
+	}
 }
 
 /** A package and everything it needs at run time (dependencies, recursively) copied into <destination>/node_modules. */
@@ -60,37 +141,3 @@ function CopyWithDependencies(roots, destination) {
 	};
 	for (const root of roots) walk(root, desktop);
 }
-
-const failures = [];
-for (const name of targets) {
-	const app = join(stage, `${name}Package`);
-	mkdirSync(app, { recursive: true });
-	if (name in Standalone) {
-		for (const mode of [[], ["--mode", "main"], ["--mode", "preload"]]) {
-			Vite(join(engine, "Modules/Engine/Program"), ["--configLoader", "runner", "--config", "Build/vite.program.config.ts", ...mode], {
-				CSE_PROJECT: join(engine, Standalone[name]), CSE_OUT_DIR: app, CSE_CONFIGURATION: "Dev",
-			});
-		}
-	} else {
-		for (const module of ["ProjectBrowser", "UIDesigner"]) cpSync(join(engine, "Intermediate/Modules/Editor", module), join(app, "Modules/Editor", module), { recursive: true });
-		cpSync(join(stage, "Desktop"), join(app, "Programs/Desktop"), { recursive: true });
-		// The program builds games with electron-builder: it carries it (outside the archive, as it runs tools from its folder).
-		CopyWithDependencies(["electron-builder"], app);
-		writeFileSync(join(app, "main.cjs"), `${name === "UIDesigner" ? 'process.argv.push("--ui-designer");' : ""}\nrequire("./Programs/Desktop/main.cjs");\n`);
-		writeFileSync(join(app, "package.json"), JSON.stringify({ name: name.toLowerCase(), productName: name, version: "1.0.0", main: "main.cjs" }));
-	}
-	for (const platform of platforms) {
-		const options = {
-			App: app, Output: output, Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`, Platform: platform,
-			...(name in Standalone ? {} : { Unpack: ["node_modules/**"] }),
-		};
-		try {
-			console.log(await (platform === "linux" && process.platform === "win32" ? PackageInWsl(options) : PackageApp(options)));
-		} catch (error) {
-			// With one system asked for, a failure fails the build; with both, the other system's one is a warning.
-			if (platforms.length === 1 || platform === (process.platform === "win32" ? "win32" : "linux")) throw error;
-			failures.push(`${name} (${platform}): ${error instanceof Error ? error.message.split("\n")[0] : error}`);
-		}
-	}
-}
-for (const failure of failures) console.warn(`WARNING: not packaged - ${failure}`);
