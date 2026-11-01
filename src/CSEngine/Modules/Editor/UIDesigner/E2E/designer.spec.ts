@@ -167,11 +167,11 @@ test.describe("UI designer: Tailwind look", () => {
 
 	test("dark mode paints the whole editor, and the neutral palette visibly changes it", async ({ page }) => {
 		await page.locator(".win-designer__tailwind .win-switch").click();
-		await expect.poll(() => Background(page, ".win-designer__side")).toBe(await Resolve(page, "--color-zinc-900"));
+		await expect.poll(() => Background(page, '[data-float="palette"]')).toBe(await Resolve(page, "--color-zinc-900"));
 		expect(await Background(page, ".win-designer__bar")).toBe(await Resolve(page, "--color-zinc-900"));
 		await page.locator(".win-designer__tailwind label", { hasText: "Neutral" }).locator("[role=combobox]").click();
 		await page.locator(".win-designer__tailwind [role=option]", { hasText: /^slate$/ }).click();
-		await expect.poll(() => Background(page, ".win-designer__side")).toBe(await Resolve(page, "--color-slate-900"));
+		await expect.poll(() => Background(page, '[data-float="palette"]')).toBe(await Resolve(page, "--color-slate-900"));
 	});
 
 	test("the selected widget is highlighted in the hierarchy; widgets on the canvas are exactly their size", async ({ page }) => {

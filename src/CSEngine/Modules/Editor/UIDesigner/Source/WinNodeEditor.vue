@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 import { UsePointerTracking } from "@cse/ui";
 import { DialogResult, DialogResults } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
-import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, VariableEvent, VariableKind, VariableKinds, type ActionType, type GraphNode, type GraphParam, type GraphVariable } from "@cse/ui";
+import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, VariableKind, VariableKinds, type ActionType, type GraphNode, type GraphParam, type GraphVariable } from "@cse/ui";
 import { WidgetType, type WidgetRegistry } from "@cse/ui";
 /** The node scripting canvas: events and actions as cards, linked output to input. */
 const props = defineProps<{ designer: DesignerController; widgets: WidgetRegistry; }>();
@@ -29,6 +29,8 @@ const IsVariableEvent = (node: GraphNode): boolean => node.Kind === GraphNodeKin
 const CompareOf = (node: GraphNode): Compare => (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
 
 function Title(node: GraphNode): string {
+	if (node.Kind === GraphNodeKind.Group) return String(node.Params["Title"] || "Group");
+	if (node.Kind === GraphNodeKind.Output) return node.Type;
 	if (IsVariableEvent(node)) {
 		const compare = CompareOf(node);
 		return `When ${node.Params["Variable"]} ${compare === Compare.Any ? "changes" : `${compare} ${node.Params["Value"]}`}`;
@@ -118,17 +120,75 @@ const Results = DialogResults.filter((r) => r !== DialogResult.None);
 
 //#region dragging nodes and links
 
-const pending = ref<{ From: string; X: number; Y: number; } | null>(null);
+const pending = ref<{ From: string; Pin?: string; X: number; Y: number; } | null>(null);
+const selected = ref<string[]>([]);
+const opened = ref<string | null>(null);
+const query = ref("");
+const menu = ref<{ X: number; Y: number; } | null>(null);
 
-const OutPort = (node: GraphNode) => ({ X: node.X + NodeWidth, Y: node.Y + PortY });
+const MembersOf = (node: GraphNode): string[] => GroupMembers(node);
+const OutputsOf = (node: GraphNode): string[] => GroupOutputs(node);
+const Inside = (id: string): boolean => graph.value.Nodes.some((node) => node.Kind === GraphNodeKind.Group && MembersOf(node).includes(id));
+const shown = computed(() => graph.value.Nodes.filter((node) => {
+	if (opened.value) {
+		if (node.Kind === GraphNodeKind.Output) return node.Params["Group"] === opened.value;
+		return MembersOf(graph.value.Nodes.find((n) => n.Id === opened.value) ?? node).includes(node.Id);
+	}
+	if (node.Kind === GraphNodeKind.Output) return false;
+	return !Inside(node.Id);
+}));
+
+interface Choice { Label: string; Add: () => void; }
+const choices = computed((): Choice[] => {
+	const at = menu.value!;
+	const text = query.value.trim().toLowerCase();
+	const list: Choice[] = [
+		{ Label: "Event", Add: () => props.designer.AddGraphNode(GraphNodeKind.Event, EventsOf(live.value[0]?.Name)[0]!, at.X, at.Y, { Widget: live.value.find((n) => n.Name === props.designer.SelectedName)?.Name ?? live.value[0]?.Name ?? "" }) },
+		{ Label: "When variable", Add: () => props.designer.AddGraphNode(GraphNodeKind.Event, VariableEvent, at.X, at.Y, { Variable: variables.value[0]?.Name ?? "", Compare: Compare.Any, Value: "" }) },
+		...ActionTypes.map((type) => ({ Label: ActionInfos[type].Label, Add: () => AddActionAt(type, at.X, at.Y) })),
+		{ Label: "Group", Add: () => props.designer.CreateGroup(at.X, at.Y) },
+	];
+	if (selected.value.length > 0) list.push({ Label: "Group selected", Add: () => { props.designer.GroupNodes(selected.value, at.X, at.Y); selected.value = []; } });
+	return text === "" ? list : list.filter((item) => item.Label.toLowerCase().includes(text));
+});
+
+function AddActionAt(type: ActionType, x: number, y: number): void {
+	const firstWidget = live.value[0]?.Name ?? "";
+	const firstCheck = live.value.find((n) => n.Type === WidgetType.CheckBox)?.Name ?? firstWidget;
+	const params: Record<string, GraphParam> = {};
+	for (const param of ActionInfos[type].Params) {
+		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: DialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
+	}
+	props.designer.AddGraphNode(GraphNodeKind.Action, type, x, y, params);
+}
+
+function OnCanvasMenu(event: MouseEvent): void {
+	if ((event.target as Element).closest?.(".win-nodes__node, .win-nodes__menu")) return;
+	event.preventDefault();
+	menu.value = Local(event);
+	query.value = "";
+}
+
+function Place(choice: Choice): void {
+	choice.Add();
+	menu.value = null;
+}
+
+const OutPort = (node: GraphNode, pin?: string) => {
+	const index = pin === undefined ? 0 : Math.max(0, OutputsOf(node).indexOf(pin));
+	return { X: node.X + NodeWidth, Y: node.Y + PortY + index * 18 };
+};
 const InPort = (node: GraphNode) => ({ X: node.X, Y: node.Y + PortY });
 const Curve = (a: { X: number; Y: number; }, b: { X: number; Y: number; }) => `M ${a.X} ${a.Y} C ${a.X + 60} ${a.Y}, ${b.X - 60} ${b.Y}, ${b.X} ${b.Y}`;
 
-const links = computed(() => graph.value.Links.map((link) => {
-	const from = OutPort(graph.value.Nodes.find((n) => n.Id === link.From)!);
-	const to = InPort(graph.value.Nodes.find((n) => n.Id === link.To)!);
-	return { Link: link, Path: Curve(from, to), Middle: { X: (from.X + to.X) / 2, Y: (from.Y + to.Y) / 2 } };
-}));
+const links = computed(() => {
+	const visible = new Set(shown.value.map((node) => node.Id));
+	return graph.value.Links.filter((link) => visible.has(link.From) && visible.has(link.To)).map((link) => {
+		const from = OutPort(graph.value.Nodes.find((n) => n.Id === link.From)!, link.Pin);
+		const to = InPort(graph.value.Nodes.find((n) => n.Id === link.To)!);
+		return { Link: link, Path: Curve(from, to), Middle: { X: (from.X + to.X) / 2, Y: (from.Y + to.Y) / 2 } };
+	});
+});
 
 function Local(event: MouseEvent): { X: number; Y: number; } {
 	const rect = canvas.value!.getBoundingClientRect();
@@ -136,20 +196,22 @@ function Local(event: MouseEvent): { X: number; Y: number; } {
 }
 
 /** From an output port: a link follows the pointer until it is released on an input port. */
-function OnPortOut(node: GraphNode, event: PointerEvent): void {
+function OnPortOut(node: GraphNode, event: PointerEvent, pin?: string): void {
 	if (event.button !== 0) return;
 	event.preventDefault();
-	pending.value = { From: node.Id, ...Local(event) };
-	track((move) => { pending.value = { From: node.Id, ...Local(move) }; }, () => { pending.value = null; });
+	pending.value = { From: node.Id, Pin: pin, ...Local(event) };
+	const from = node.Id;
+	track((move) => { pending.value = { From: from, Pin: pin, ...Local(move) }; }, () => { pending.value = null; });
 }
 
 function OnPortIn(node: GraphNode): void {
-	if (pending.value) props.designer.Connect(pending.value.From, node.Id);
+	if (pending.value) props.designer.Connect(pending.value.From, node.Id, pending.value.Pin);
 }
 
 function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 	if (event.button !== 0) return;
 	event.preventDefault();
+	selected.value = event.shiftKey ? [...new Set([...selected.value, node.Id])] : [node.Id];
 	const start = { X: node.X, Y: node.Y, PointerX: event.clientX, PointerY: event.clientY };
 	props.designer.BeginGesture();
 	track((move) => props.designer.MoveGraphNode(node.Id, start.X + move.clientX - start.PointerX, start.Y + move.clientY - start.PointerY), () => props.designer.EndGesture());
@@ -184,10 +246,14 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 			</div>
 			<button type="button" class="win-button" data-add="variable" @click="designer.AddGraphVariable()">+ Variable</button>
 		</div>
-		<div ref="canvas" class="win-nodes__canvas">
+		<div v-if="opened" class="win-nodes__crumb">
+			<button type="button" class="win-button" data-group="back" @click="opened = null">Back</button>
+			<span>{{ graph.Nodes.find((n) => n.Id === opened)?.Params["Title"] }}</span>
+		</div>
+		<div ref="canvas" class="win-nodes__canvas" @contextmenu="OnCanvasMenu">
 			<svg class="win-nodes__links">
 				<path v-for="link in links" :key="`${link.Link.From}>${link.Link.To}`" :d="link.Path" />
-				<path v-if="pending" class="win-nodes__pending" :d="Curve(OutPort(graph.Nodes.find((n) => n.Id === pending!.From)!), pending)" />
+				<path v-if="pending" class="win-nodes__pending" :d="Curve(OutPort(graph.Nodes.find((n) => n.Id === pending!.From)!, pending.Pin), pending)" />
 			</svg>
 			<button
 				v-for="link in links"
@@ -200,19 +266,22 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 			>×</button>
 
 			<div
-				v-for="node in graph.Nodes"
+				v-for="node in shown"
 				:key="node.Id"
 				class="win-nodes__node"
-				:class="`win-nodes__node--${node.Kind}`"
+				:class="[`win-nodes__node--${node.Kind}`, { 'win-nodes__node--selected': selected.includes(node.Id) }]"
 				:data-node="node.Id"
 				:style="{ left: `${node.X}px`, top: `${node.Y}px`, width: `${NodeWidth}px` }"
 			>
-				<header class="win-nodes__header" @pointerdown="OnHeaderPointerDown(node, $event)">
+				<header class="win-nodes__header" @pointerdown="OnHeaderPointerDown(node, $event)" @dblclick.stop="node.Kind === GraphNodeKind.Group ? opened = node.Id : undefined">
 					<span class="win-nodes__title">{{ Title(node) }}</span>
 					<button type="button" class="win-nodes__delete" aria-label="Delete node" @pointerdown.stop @click="designer.DeleteGraphNode(node.Id)">×</button>
 				</header>
-				<span v-if="node.Kind === GraphNodeKind.Action" class="win-nodes__port win-nodes__port--in" @pointerup="OnPortIn(node)" />
-				<span class="win-nodes__port win-nodes__port--out" @pointerdown="OnPortOut(node, $event)" />
+				<span v-if="node.Kind === GraphNodeKind.Action || node.Kind === GraphNodeKind.Group || node.Kind === GraphNodeKind.Output" class="win-nodes__port win-nodes__port--in" @pointerup="OnPortIn(node)" />
+				<template v-if="node.Kind === GraphNodeKind.Group">
+					<span v-for="(pin, index) in OutputsOf(node)" :key="pin" class="win-nodes__port win-nodes__port--out" :data-pin="pin" :style="{ top: `${8 + index * 18}px` }" @pointerdown="OnPortOut(node, $event, pin)">{{ pin }}</span>
+				</template>
+				<span v-else-if="node.Kind !== GraphNodeKind.Output" class="win-nodes__port win-nodes__port--out" @pointerdown="OnPortOut(node, $event)" />
 
 				<div class="win-nodes__body">
 					<template v-if="IsVariableEvent(node)">
@@ -256,6 +325,12 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 							</select>
 						</label>
 					</template>
+					<template v-else-if="node.Kind === GraphNodeKind.Group">
+						<label>Name <input class="win-textbox" data-param="Title" :value="node.Params['Title']" @change="designer.SetGraphParam(node.Id, 'Title', Value($event))"></label>
+						<button type="button" class="win-button" data-group="open" @click="opened = node.Id">Open</button>
+						<button type="button" class="win-button" data-group="output" @click="designer.AddGroupOutput(node.Id)">Add output</button>
+					</template>
+					<template v-else-if="node.Kind === GraphNodeKind.Output"><span>{{ node.Type }}</span></template>
 					<template v-else>
 						<label v-for="param in ActionInfos[node.Type as ActionType].Params" :key="param.Key">{{ param.Label }}
 							<select v-if="param.Kind === 'widget'" class="win-textbox" :data-param="param.Key" :value="node.Params[param.Key]" @change="designer.SetGraphParam(node.Id, param.Key, Value($event))">
@@ -272,6 +347,10 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 						</label>
 					</template>
 				</div>
+			</div>
+			<div v-if="menu" class="win-nodes__menu" :style="{ left: `${menu.X}px`, top: `${menu.Y}px` }" @contextmenu.prevent>
+				<input v-model="query" class="win-textbox" data-field="NodeSearch" placeholder="Search nodes" @keydown.esc="menu = null">
+				<button v-for="choice in choices" :key="choice.Label" type="button" class="win-button" data-node-choice @click="Place(choice)">{{ choice.Label }}</button>
 			</div>
 		</div>
 	</div>
@@ -302,6 +381,13 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 .win-nodes__header { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px 8px 0 0; color: #fff; font-weight: 600; font-size: 12px; cursor: move; }
 .win-nodes__node--event .win-nodes__header { background: linear-gradient(90deg, #c2410c, #ea580c); }
 .win-nodes__node--action .win-nodes__header { background: linear-gradient(90deg, #1d4ed8, #4f46e5); }
+.win-nodes__node--group .win-nodes__header { background: linear-gradient(90deg, #0f766e, #0d9488); }
+.win-nodes__node--output .win-nodes__header { background: linear-gradient(90deg, #6d28d9, #7c3aed); }
+.win-nodes__node--selected { outline: 2px solid var(--kit-primary, var(--accent, #316ac5)); }
+.win-nodes__menu { position: absolute; z-index: 6; display: flex; flex-direction: column; gap: 2px; width: 220px; max-height: 280px; overflow: auto; padding: 6px; background: var(--d-panel, var(--face)); color: var(--d-ink, var(--text)); border: 1px solid var(--d-line, var(--shadow)); box-shadow: 2px 2px 8px rgb(0 0 0 / 30%); }
+.win-nodes__menu .win-button { text-align: left; }
+.win-nodes__crumb { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-bottom: 1px solid var(--d-line); }
+.win-nodes__port--out[data-pin] { width: auto; height: auto; padding: 0 4px; border-radius: 8px; font-size: 10px; color: #fff; }
 .win-nodes__title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .win-nodes__delete { padding: 0 4px; border: 0; background: transparent; color: inherit; font-size: 15px; cursor: pointer; opacity: 0.8; }
 .win-nodes__port { position: absolute; top: 8px; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: var(--kit-primary, var(--accent, #316ac5)); cursor: crosshair; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }

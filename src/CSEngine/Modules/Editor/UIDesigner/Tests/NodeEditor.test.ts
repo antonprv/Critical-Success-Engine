@@ -216,6 +216,106 @@ describe("WinNodeEditor", () => {
 		await nodes(wrapper)[0]!.get(".win-nodes__delete").trigger("click");
 		expect(designer.Layout.Graph!.Nodes).toEqual([]);
 	});
+
+	it("right click searches for a node, and selected nodes collapse into a group with outputs", async () => {
+		const { wrapper, designer } = Mount();
+		designer.Add(WidgetType.Button);
+		const canvas = wrapper.get(".win-nodes__canvas").element as HTMLElement;
+		canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 600, width: 900, height: 600, x: 0, y: 0, toJSON: () => ({}) });
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 48 }));
+		await nextTick();
+		expect(wrapper.find('[data-field="NodeSearch"]').exists()).toBe(true);
+		expect(wrapper.findAll("[data-node-choice]").some((button) => button.text() === "Group selected")).toBe(false);
+		await wrapper.get('[data-field="NodeSearch"]').setValue("show /");
+		const choice = wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Show / hide")!;
+		await choice.trigger("click");
+		expect(designer.Layout.Graph!.Nodes[0]).toMatchObject({ Type: ActionType.ToggleVisible, X: 40, Y: 48 });
+		expect(wrapper.find(".win-nodes__menu").exists()).toBe(false);
+
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 80 }));
+		await nextTick();
+		await wrapper.get('[data-field="NodeSearch"]').trigger("keydown.esc");
+		expect(wrapper.find(".win-nodes__menu").exists()).toBe(false);
+		nodes(wrapper)[0]!.get(".win-nodes__header").element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+		await nextTick();
+		expect(wrapper.find(".win-nodes__menu").exists()).toBe(false);
+
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 80 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Group")!.trigger("click");
+		const group = designer.Layout.Graph!.Nodes.find((node) => node.Kind === GraphNodeKind.Group)!;
+		expect(wrapper.find(`[data-node="${group.Id}"] [data-pin="Then"]`).exists()).toBe(true);
+		await wrapper.get(`[data-node="${group.Id}"] [data-group="output"]`).trigger("click");
+		expect(wrapper.find(`[data-node="${group.Id}"] [data-pin="Out 2"]`).exists()).toBe(true);
+		await wrapper.get(`[data-node="${group.Id}"] .win-nodes__header`).trigger("dblclick");
+		expect(wrapper.find('[data-group="back"]').exists()).toBe(true);
+		expect(wrapper.find(".win-nodes__node--output").exists()).toBe(true);
+		await wrapper.get('[data-group="back"]').trigger("click");
+		expect(wrapper.find(".win-nodes__node--output").exists()).toBe(false);
+
+		const first = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Show, 8, 8, { Widget: "Button1" });
+		const second = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Hide, 8, 48, { Widget: "Button1" });
+		designer.Connect(first.Id, second.Id);
+		await nextTick();
+		await pointer(wrapper.get(`[data-node="${first.Id}"] .win-nodes__header`).element, "pointerdown", { shiftKey: true });
+		await pointer(window, "pointerup");
+		await pointer(wrapper.get(`[data-node="${second.Id}"] .win-nodes__header`).element, "pointerdown", { shiftKey: true });
+		await pointer(window, "pointerup");
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 16, clientY: 16 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Group selected")!.trigger("click");
+		expect(wrapper.find(`[data-node="${first.Id}"]`).exists()).toBe(false);
+		expect(designer.Layout.Graph!.Nodes.some((node) => node.Kind === GraphNodeKind.Group && String(node.Params["Members"]).includes(first.Id))).toBe(true);
+
+		designer.Select("Button1");
+		designer.Add(WidgetType.CheckBox);
+		designer.AddGraphVariable();
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 64, clientY: 64 }));
+		await nextTick();
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 64, clientY: 64 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Event")!.trigger("click");
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 96, clientY: 64 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "When variable")!.trigger("click");
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 96, clientY: 96 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Enabled follows check box")!.trigger("click");
+		const placed = designer.Layout.Graph!.Nodes.at(-1)!;
+		expect(placed.Params["Check"]).toBe("CheckBox1");
+		expect(placed.Params["Variable"]).toBeUndefined();
+
+		const shownGroup = designer.Layout.Graph!.Nodes.find((node) => node.Kind === GraphNodeKind.Group && wrapper.find(`[data-node="${node.Id}"]`).exists())!;
+		await wrapper.get(`[data-node="${shownGroup.Id}"] [data-param="Title"]`).setValue("");
+		await wrapper.get(`[data-node="${shownGroup.Id}"] [data-group="open"]`).trigger("click");
+		expect(wrapper.find('[data-group="back"]').exists()).toBe(true);
+		designer.DeleteGraphNode(shownGroup.Id);
+		await nextTick();
+		await wrapper.get('[data-group="back"]').trigger("click");
+
+		const pinGroup = designer.Layout.Graph!.Nodes.find((node) => node.Kind === GraphNodeKind.Group)!;
+		await pointer(wrapper.get(`[data-node="${pinGroup.Id}"] [data-pin]`).element, "pointerdown", { clientX: 10, clientY: 10 });
+		await pointer(window, "pointerup");
+		nodes(wrapper)[0]!.get(".win-nodes__header").element.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+	});
+
+	it("a search on an empty canvas still adds an action", async () => {
+		const { wrapper, designer } = Mount();
+		const canvas = wrapper.get(".win-nodes__canvas").element as HTMLElement;
+		canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300, x: 0, y: 0, toJSON: () => ({}) });
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 }));
+		await nextTick();
+		wrapper.get(".win-nodes__menu").element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Go back")!.trigger("click");
+		expect(designer.Layout.Graph!.Nodes[0]!.Type).toBe(ActionType.GoBack);
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 24, clientY: 24 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "Event")!.trigger("click");
+		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 32, clientY: 32 }));
+		await nextTick();
+		await wrapper.findAll("[data-node-choice]").find((button) => button.text() === "When variable")!.trigger("click");
+		expect(designer.Layout.Graph!.Nodes.map((node) => node.Type)).toEqual([ActionType.GoBack, "click", "variable"]);
+	});
 });
 
 describe("node scripting in the designer", () => {

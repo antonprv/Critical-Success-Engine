@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { CodeSession } from "./Code/CodeSession";
 import WinCodeEditor from "./Code/WinCodeEditor.vue";
 import { IsClickThrough } from "@cse/ui";
-import { computed, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
 import { CheckBoxController, CheckState } from "@cse/ui";
 import { ComboBoxController } from "@cse/ui";
 import { MenuController } from "@cse/ui";
@@ -52,8 +52,7 @@ defineExpose({ designer });
 
 const message = ref("Ready");
 
-// The side panels are resizable: palette and hierarchy on the left, details on the right.
-const leftPanel = UseControl(new SplitterController({ Size: 180, Min: 140, Max: 420 }));
+// Details stay docked. Palette and hierarchy float over the canvas, like Photoshop palettes.
 const rightPanel = UseControl(new SplitterController({ Size: 260, Min: 200, Max: 560, Reverse: true }));
 
 /** Where the code editor sits: a tab of its own, or beside the design (any side), with a splitter between. Kept between runs. */
@@ -75,7 +74,7 @@ const codePlace = ref<CodePlace>(KeptCodePlace());
 /** The code's side panel: a splitter towards the design (the far side - right, below - shrinks moving towards it). */
 const codeNear = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400 }));
 const codeFar = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
-/** The same idea as Cursor: an activity bar and a few saved arrangements of the side panels. */
+/** Saved arrangements of the side panels. Chosen from the View menu. */
 type ShellPreset = "design" | "code" | "nodes" | "minimal" | "wide";
 const ShellPresets: { Id: ShellPreset; Label: string; }[] = [
 	{ Id: "design", Label: "Design" }, { Id: "code", Label: "Code" }, { Id: "nodes", Label: "Nodes" },
@@ -93,18 +92,45 @@ function KeptShell(): ShellPreset {
 const shell = ref<ShellPreset>(KeptShell());
 const showLeft = computed(() => shell.value === "design" || shell.value === "code" || shell.value === "nodes");
 const showRight = computed(() => (shell.value === "design" || shell.value === "nodes" || shell.value === "wide") && centerView.value !== "code");
+/** Palette and hierarchy float over the canvas, and only while designing. */
+const showFloats = computed(() => showLeft.value && centerView.value === "canvas" && designer.Mode === DesignerMode.Design);
 const shellColumns = computed(() => {
-	const columns: string[] = [];
-	if (showLeft.value) columns.push(`${leftPanel.Size}px`, "4px");
-	columns.push("1fr");
+	const columns = ["1fr"];
 	if (showRight.value) columns.push("4px", `${rightPanel.Size}px`);
 	return columns.join(" ");
 });
+type FloatId = "palette" | "hierarchy" | "project";
+const floats = reactive({
+	palette: { x: 12, y: 12, z: 3 },
+	hierarchy: { x: 260, y: 12, z: 2 },
+	project: { x: 248, y: 12, z: 1 },
+});
+let floatZ = 4;
+function FloatStyle(id: FloatId): { left: string; top: string; zIndex: string; } {
+	return { left: `${floats[id].x}px`, top: `${floats[id].y}px`, zIndex: String(floats[id].z) };
+}
 
 const codeBeside = computed(() => props.code !== undefined && codePlace.value !== "tab");
 const codeAcross = computed(() => codePlace.value === "top" || codePlace.value === "bottom");
 const codeSplitter = computed(() => (codePlace.value === "right" || codePlace.value === "bottom" ? codeFar : codeNear));
 const track = UsePointerTracking();
+
+/** Drags a floating panel by its title and keeps it inside the designer body. */
+function DragFloat(id: FloatId, event: PointerEvent): void {
+	if (event.button !== 0) return;
+	event.preventDefault();
+	event.stopPropagation();
+	floats[id].z = ++floatZ;
+	const start = { x: floats[id].x, y: floats[id].y, px: event.clientX, py: event.clientY };
+	const body = (event.currentTarget as HTMLElement).closest(".win-designer__body") as HTMLElement;
+	const panel = (event.currentTarget as HTMLElement).closest(".win-designer__float") as HTMLElement;
+	track((move) => {
+		const maxX = Math.max(0, body.clientWidth - panel.offsetWidth);
+		const maxY = Math.max(0, body.clientHeight - 28);
+		floats[id].x = Math.min(maxX, Math.max(0, start.x + move.clientX - start.px));
+		floats[id].y = Math.min(maxY, Math.max(0, start.y + move.clientY - start.py));
+	}, () => undefined);
+}
 const openInput = ref<HTMLInputElement>();
 
 //#region commands, menu, toolbar, status bar
@@ -143,6 +169,7 @@ const Commands: Record<string, () => void> = {
 	delete: () => designer.Delete(),
 	design: () => designer.SetMode(DesignerMode.Design),
 	preview: () => designer.SetMode(DesignerMode.Preview),
+	simulate: () => designer.SetMode(DesignerMode.Simulate),
 };
 
 const menu = UseControl(new MenuController({ Items: [
@@ -153,7 +180,7 @@ const menu = UseControl(new MenuController({ Items: [
 		{ Id: "duplicate", Label: "&Duplicate", Shortcut: "Ctrl+D" }, { Id: "delete", Label: "De&lete", Shortcut: "Del" },
 	] },
 	{ Id: "view", Label: "&View", Items: [
-		{ Id: "design", Label: "&Design" }, { Id: "preview", Label: "&Preview" },
+		{ Id: "design", Label: "&Design" }, { Id: "preview", Label: "&Preview" }, { Id: "simulate", Label: "&Simulate" },
 		{ Id: "sep-code", Label: "", Separator: true },
 		...CodePlaces.map((place) => ({ Id: `code-${place.Id}`, Label: place.Label, Checkable: true, Checked: place.Id === codePlace.value })),
 		{ Id: "sep-layout", Label: "", Separator: true },
@@ -195,6 +222,7 @@ function SetShell(preset: ShellPreset): void {
 const toolbar = UseControl(new ToolbarController({ Buttons: [
 	{ Id: "design", Label: "Design", Toggle: true, Group: "mode", Pressed: true },
 	{ Id: "preview", Label: "Preview", Toggle: true, Group: "mode" },
+	{ Id: "simulate", Label: "Simulate", Toggle: true, Group: "mode" },
 	{ Id: "save", Label: "Save" },
 	{ Id: "undo", Label: "Undo" },
 	{ Id: "redo", Label: "Redo" },
@@ -204,7 +232,7 @@ toolbar.Events.On("click", (id) => Commands[id]!());
 const status = UseControl(new StatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
 watchEffect(() => {
 	status.SetText(0, message.value);
-	status.SetText(1, designer.Mode === DesignerMode.Preview ? "Preview" : "Design");
+	status.SetText(1, designer.Mode === DesignerMode.Preview ? "Preview" : designer.Mode === DesignerMode.Simulate ? "Simulate" : "Design");
 	status.SetText(2, designer.Dirty ? "Modified" : "");
 });
 
@@ -280,21 +308,24 @@ const log = ref<string[]>([]);
 
 const offMode = designer.Events.On("mode-change", (mode) => {
 	for (const button of toolbar.Buttons) if (button.Group === "mode") button.Pressed = button.Id === mode;
-	if (mode === DesignerMode.Preview) {
-		const document = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Scripts: registry, Widgets: widgets, Dialogs: previewDialogs });
-		log.value = document.MissingScript ? [`Script "${document.MissingScript}" is not registered: previewing without it`] : [];
-		document.Events.On("widget-event", (name, event) => log.value.push(`${name}.${event}`));
-		document.Events.On("closed", (result) => log.value.push(`closed: ${result}`));
-		preview.value = document;
-	} else {
-		preview.value!.Dispose();
+	if (mode === DesignerMode.Design) {
+		preview.value?.Dispose();
 		preview.value = null;
+		return;
 	}
+	preview.value?.Dispose();
+	const document = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Scripts: registry, Widgets: widgets, Dialogs: previewDialogs });
+	const word = mode === DesignerMode.Simulate ? "simulating" : "previewing";
+	log.value = document.MissingScript ? [`Script "${document.MissingScript}" is not registered: ${word} without it`] : [];
+	document.Events.On("widget-event", (name, event) => log.value.push(`${name}.${event}`));
+	document.Events.On("closed", (result) => log.value.push(`closed: ${result}`));
+	preview.value = document;
 });
 onUnmounted(() => {
 	offMode();
 	offDesign();
 	preview.value?.Dispose();
+	canvasObserver?.disconnect();
 });
 
 //#endregion
@@ -340,7 +371,7 @@ function OnDrop(event: DragEvent): void {
 	const own = widget.querySelector<HTMLElement>(`[data-container="${widget.dataset["name"]}"]`);
 	const container = own ?? widget.parentElement!.closest<HTMLElement>("[data-container]")!;
 	const rect = container.getBoundingClientRect();
-	designer.Add(type, { Parent: container.dataset["container"]!, X: event.clientX - rect.left, Y: event.clientY - rect.top });
+	designer.Add(type, { Parent: container.dataset["container"]!, X: (event.clientX - rect.left) / fit.value, Y: (event.clientY - rect.top) / fit.value });
 }
 
 /** Press: select. Drag: move, or resize from a handle. The whole drag is one undo step. */
@@ -361,7 +392,7 @@ function OnCanvasPointerDown(event: PointerEvent): void {
 	const pointer = { X: event.clientX, Y: event.clientY };
 	const handle = (target.closest<HTMLElement>("[data-handle]")?.dataset["handle"] ?? "move") as DragHandle;
 	designer.BeginGesture();
-	track((move) => designer.DragTo(name, start, move.clientX - pointer.X, move.clientY - pointer.Y, handle), () => designer.EndGesture());
+	track((move) => designer.DragTo(name, start, (move.clientX - pointer.X) / fit.value, (move.clientY - pointer.Y) / fit.value, handle), () => designer.EndGesture());
 }
 
 //#endregion
@@ -460,6 +491,23 @@ function OnAnchor(axis: "AnchorX" | "AnchorY", event: Event): void {
 const ScreenSizes = ["640x480", "800x600", "1024x768", "1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "390x844", "768x1024"];
 const screen = ref("layout");
 const screenSize = computed(() => (screen.value === "layout" ? [designer.Layout.Root.Width, designer.Layout.Root.Height] : screen.value.split("x").map(Number)) as [number, number]);
+const canvasBox = ref({ w: 0, h: 0 });
+/** How far the chosen resolution must shrink to sit inside the canvas. Unmeasured canvases stay at 1. */
+const fit = computed(() => {
+	const [w, h] = screenSize.value;
+	if (canvasBox.value.w < 32 || canvasBox.value.h < 32) return 1;
+	return Math.min(Math.max(1, canvasBox.value.w - 28) / w, Math.max(1, canvasBox.value.h - 52) / h);
+});
+function ReadCanvas(): void {
+	canvasBox.value = { w: canvas.value!.clientWidth, h: canvas.value!.clientHeight };
+}
+let canvasObserver: ResizeObserver | undefined;
+onMounted(() => {
+	ReadCanvas();
+	if (typeof ResizeObserver === "undefined") return;
+	canvasObserver = new ResizeObserver(ReadCanvas);
+	canvasObserver.observe(canvas.value!);
+});
 
 function OnProp(kind: PropKind, key: string, event: Event): void {
 	const element = event.target as HTMLInputElement;
@@ -670,55 +718,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
 			<!-- On the Code tab the layout's details step aside: the code gets the room. -->
 			<div class="win-designer__body">
-			<nav class="win-designer__activity" aria-label="Layout">
-				<button v-for="preset in ShellPresets" :key="preset.Id" type="button" class="win-designer__activity-button" :class="{ 'win-designer__activity-button--on': shell === preset.Id }" :data-layout="preset.Id" @click="SetShell(preset.Id)">{{ preset.Label }}</button>
-			</nav>
 			<div class="win-designer__main" :style="{ gridTemplateColumns: shellColumns }">
-				<aside v-if="showLeft" class="win-designer__side">
-					<WinProjectPanel v-if="project" :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
-					<fieldset class="win-groupbox win-designer__palette">
-						<legend class="win-groupbox__title">Palette</legend>
-						<input v-model="paletteFilter" class="win-textbox win-designer__palette-filter" data-field="PaletteFilter" placeholder="Find a widget…">
-						<div class="win-designer__palette-groups">
-						<details v-for="group in paletteGroups" :key="group.Name" class="win-designer__palette-group" :open="group.Open" :data-group="group.Name">
-						<summary>{{ group.Name }}</summary>
-						<div class="win-designer__palette-list">
-						<button
-							v-for="type in group.Types"
-							:key="type"
-							type="button"
-							class="win-button win-designer__palette-item"
-							draggable="true"
-							:data-type="type"
-							@click="designer.Add(type)"
-							@dragstart="OnDragStart($event, type)"
-						>{{ widgets.Get(type)!.Label }}</button>
-						</div>
-						</details>
-						</div>
-					</fieldset>
-					<fieldset class="win-groupbox win-designer__hierarchy">
-						<legend class="win-groupbox__title">Hierarchy</legend>
-						<div class="win-designer__hierarchy-tools">
-							<button type="button" class="win-button" aria-label="Move up" @click="WithSelected(designer.SendBackward.bind(designer))">▲</button>
-							<button type="button" class="win-button" aria-label="Move down" @click="WithSelected(designer.BringForward.bind(designer))">▼</button>
-							<button type="button" class="win-button" aria-label="Duplicate" @click="WithSelected(designer.Duplicate.bind(designer))">⧉</button>
-							<button type="button" class="win-button" aria-label="Delete" @click="WithSelected(designer.Delete.bind(designer))">✕</button>
-						</div>
-						<ul class="win-tree win-designer__tree">
-							<li
-								v-for="entry in designer.Hierarchy"
-								:key="entry.Node.Name"
-								class="win-designer__tree-item"
-								:class="{ 'win-designer__tree-item--selected': entry.Node.Name === designer.SelectedName }"
-								:style="{ paddingLeft: `${4 + entry.Depth * 14}px` }"
-								@click="designer.Select(entry.Node.Name)"
-							>{{ entry.Node.Name }}</li>
-						</ul>
-					</fieldset>
-				</aside>
-				<WinSplitter v-if="showLeft" :controller="leftPanel" />
-
 				<div class="win-designer__center">
 				<div class="win-designer__tabs win-designer__views">
 					<button type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'canvas' }" data-view="canvas" @click="centerView = 'canvas'">Canvas</button>
@@ -737,17 +737,24 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
 					<label class="win-designer__screen">
 						<span class="win-designer__screen-label">Screen</span>
-						<select class="win-textbox" data-field="Screen" :value="screen" @change="screen = InputValue($event)">
+						<select class="win-textbox" data-field="Screen" :value="screen" @change="screen = InputValue($event); ReadCanvas()">
 							<option value="layout">Layout size ({{ designer.Layout.Root.Width }} × {{ designer.Layout.Root.Height }})</option>
 							<option v-for="size in ScreenSizes" :key="size" :value="size">{{ size.replace("x", " × ") }}</option>
 						</select>
 					</label>
-					<WinLayoutView v-if="preview" :document="preview" :width="screenSize[0]" :height="screenSize[1]" />
-					<WinLayoutView v-else :document="designDocument" design :selected="designer.SelectedName" :width="screenSize[0]" :height="screenSize[1]" />
-					<WinDialogHost v-if="preview" :service="previewDialogs" />
-					<ul v-if="preview" class="win-designer__log">
-						<li v-for="(line, index) in log" :key="index">{{ line }}</li>
-					</ul>
+					<div class="win-designer__stage">
+						<div class="win-designer__fit" :style="{ width: `${screenSize[0] * fit}px`, height: `${screenSize[1] * fit}px` }">
+							<div class="win-designer__frame" data-resolution :data-scale="fit" :style="{ width: `${screenSize[0]}px`, height: `${screenSize[1]}px`, transform: `scale(${fit})` }">
+								<span class="win-designer__screen-tag">{{ screenSize[0] }} × {{ screenSize[1] }}</span>
+								<WinLayoutView v-if="preview" :document="preview" :width="screenSize[0]" :height="screenSize[1]" />
+								<WinLayoutView v-else :document="designDocument" design :selected="designer.SelectedName" :width="screenSize[0]" :height="screenSize[1]" />
+								<WinDialogHost v-if="preview" :service="previewDialogs" />
+								<ul v-if="preview" class="win-designer__log">
+									<li v-for="(line, index) in log" :key="index">{{ line }}</li>
+								</ul>
+							</div>
+						</div>
+					</div>
 				</section>
 				</div>
 				<template v-if="codeBeside">
@@ -907,6 +914,56 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					</template>
 				</aside>
 			</div>
+			<template v-if="showFloats">
+				<section v-if="project" class="win-designer__float" data-float="project" :style="FloatStyle('project')">
+					<header class="win-designer__float-title" @pointerdown="DragFloat('project', $event)">Project</header>
+					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
+				</section>
+				<section class="win-designer__float" data-float="palette" :style="FloatStyle('palette')">
+					<header class="win-designer__float-title" @pointerdown="DragFloat('palette', $event)">Palette</header>
+					<fieldset class="win-groupbox win-designer__palette">
+						<input v-model="paletteFilter" class="win-textbox win-designer__palette-filter" data-field="PaletteFilter" placeholder="Find a widget…">
+						<div class="win-designer__palette-groups">
+						<details v-for="group in paletteGroups" :key="group.Name" class="win-designer__palette-group" :open="group.Open" :data-group="group.Name">
+						<summary>{{ group.Name }}</summary>
+						<div class="win-designer__palette-list">
+						<button
+							v-for="type in group.Types"
+							:key="type"
+							type="button"
+							class="win-button win-designer__palette-item"
+							draggable="true"
+							:data-type="type"
+							@click="designer.Add(type)"
+							@dragstart="OnDragStart($event, type)"
+						>{{ widgets.Get(type)!.Label }}</button>
+						</div>
+						</details>
+						</div>
+					</fieldset>
+				</section>
+				<section class="win-designer__float" data-float="hierarchy" :style="FloatStyle('hierarchy')">
+					<header class="win-designer__float-title" @pointerdown="DragFloat('hierarchy', $event)">Hierarchy</header>
+					<fieldset class="win-groupbox win-designer__hierarchy">
+						<div class="win-designer__hierarchy-tools">
+							<button type="button" class="win-button" aria-label="Move up" @click="WithSelected(designer.SendBackward.bind(designer))">▲</button>
+							<button type="button" class="win-button" aria-label="Move down" @click="WithSelected(designer.BringForward.bind(designer))">▼</button>
+							<button type="button" class="win-button" aria-label="Duplicate" @click="WithSelected(designer.Duplicate.bind(designer))">⧉</button>
+							<button type="button" class="win-button" aria-label="Delete" @click="WithSelected(designer.Delete.bind(designer))">✕</button>
+						</div>
+						<ul class="win-tree win-designer__tree">
+							<li
+								v-for="entry in designer.Hierarchy"
+								:key="entry.Node.Name"
+								class="win-designer__tree-item"
+								:class="{ 'win-designer__tree-item--selected': entry.Node.Name === designer.SelectedName }"
+								:style="{ paddingLeft: `${4 + entry.Depth * 14}px` }"
+								@click="designer.Select(entry.Node.Name)"
+							>{{ entry.Node.Name }}</li>
+						</ul>
+					</fieldset>
+				</section>
+			</template>
 			</div>
 
 			<WinStatusBar :controller="status" class="win-designer__statusbar" />
@@ -932,23 +989,19 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 }
 .win-designer { display: flex; flex-direction: column; height: 100%; background: var(--d-panel); color: var(--d-ink); outline: none; user-select: none; }
 .win-designer input, .win-designer textarea { user-select: text; }
-.win-designer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 8px; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
+.win-designer__bar { position: relative; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 8px; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
 .win-designer__kit { margin-left: auto; }
 .win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 6px; }
 .win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
-.win-designer__body { display: flex; flex: 1; min-height: 0; }
-.win-designer__activity { display: flex; flex-direction: column; gap: 2px; width: 68px; flex: 0 0 68px; padding: 6px 4px; border-right: 1px solid var(--d-line); background: var(--d-panel); }
-.win-designer__activity-button { min-width: 0; padding: 4px 2px; font-size: 10px; }
-.win-designer__activity-button--on { background: var(--d-selected); color: var(--d-selected-ink); }
+.win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; }
 .win-designer__main { display: grid; flex: 1; min-height: 0; background: var(--d-surface); }
-.win-designer__side,
 .win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); }
-.win-designer__side { border-right: 1px solid var(--d-line); }
-/* A fieldset is never narrower than its widest content by default: here the groups fit the column instead. */
-.win-designer__side > fieldset { min-inline-size: 0; }
 .win-designer__details { border-left: 1px solid var(--d-line); }
-.win-designer__palette { flex: 0 1 auto; display: flex; flex-direction: column; gap: 4px; min-height: 120px; max-height: 45%; }
+.win-designer__float { position: absolute; display: flex; flex-direction: column; width: 240px; max-height: 46%; overflow: hidden; background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); box-shadow: 3px 3px 12px rgb(0 0 0 / 35%); }
+.win-designer__float-title { flex: 0 0 auto; padding: 3px 8px; cursor: grab; background: var(--d-selected); color: var(--d-selected-ink); font-size: 12px; }
+.win-designer__float > fieldset { min-inline-size: 0; margin: 0; border: 0; }
+.win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
 .win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }
 .win-designer__palette-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start; padding-bottom: 4px; }
@@ -962,13 +1015,25 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 /* A dot grid on the snap step (8 px), drawn in the text colour so it suits light and dark alike. */
 .win-designer__canvas {
 	position: relative;
-	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 	padding: 16px;
 	background-color: var(--d-surface);
 	background-image: radial-gradient(color-mix(in srgb, var(--d-ink) 42%, transparent) 1.25px, transparent 1.6px);
 	background-size: 8px 8px;
 	background-position: 16px 16px;
 }
+.win-designer__stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.win-designer__fit { position: relative; flex: 0 0 auto; }
+.win-designer__frame { position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; border: 2px solid var(--d-selected); box-shadow: 0 0 0 1px var(--d-ink); background: var(--d-panel); }
+.win-designer__screen-tag { position: absolute; top: 4px; right: 6px; z-index: 4; font-size: 11px; color: var(--d-muted); pointer-events: none; }
+.win-designer-root :deep(.win-menu__levels) { z-index: 40; }
+.win-designer-root :deep(.win-menu) { background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); box-shadow: 2px 2px 8px rgb(0 0 0 / 30%); }
+.win-designer-root :deep(.win-menu__item) { color: var(--d-ink); }
+.win-designer-root :deep(.win-menu__item--highlighted),
+.win-designer-root :deep(.win-menu__item:hover:not(.win-menu__item--disabled)) { background: var(--d-selected); color: var(--d-selected-ink); }
+.win-designer-root :deep(.win-menu__separator) { background: var(--d-line); }
 .win-designer__log { position: absolute; right: 8px; bottom: 8px; width: 260px; max-height: 40%; margin: 0; padding: 4px 4px 4px 18px; overflow: auto; background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); border-radius: 4px; font: 11px "Lucida Console", monospace; user-select: text; }
 .win-designer__details label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }
 .win-designer__details .win-textbox { min-width: 0; width: 100%; }

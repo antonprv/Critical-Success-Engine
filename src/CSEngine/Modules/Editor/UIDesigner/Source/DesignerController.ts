@@ -6,7 +6,7 @@ import { EventHub } from "@cse/ui";
 import { EmptySkin, PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
 import type { KeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
-import { Coerce, GraphNodeKind, VariableKind, type GraphNode, type GraphParam, type GraphValue, type GraphVariable, type UiGraph } from "@cse/ui";
+import { Coerce, GraphNodeKind, GroupMembers, VariableKind, type GraphLink, type GraphNode, type GraphParam, type GraphValue, type GraphVariable, type UiGraph } from "@cse/ui";
 
 /** The params of graph nodes that name a widget. */
 const WidgetParams = ["Widget", "Check"];
@@ -15,6 +15,8 @@ import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/u
 export const enum DesignerMode {
 	Design = "design",
 	Preview = "preview",
+	/** The layout runs as it would in the game: scripts, dialogs and widget logic, without the design overlay. */
+	Simulate = "simulate",
 }
 
 export type DragHandle = "move" | "right" | "bottom" | "corner";
@@ -290,13 +292,75 @@ export class DesignerController {
 		this.Mutate(() => { node.Type = type; });
 	}
 
-	/** Links an event or an action to the action that follows it: never into an event, onto itself, or twice. */
-	public Connect(from: string, to: string): boolean {
+	/** Links a node to the one that follows it. `pin` is the output of a group. Never into an event, onto itself, or twice. */
+	public Connect(from: string, to: string, pin?: string): boolean {
+		const source = this.GraphNode(from);
 		const target = this.GraphNode(to);
-		if (!this.GraphNode(from) || !target || target.Kind !== GraphNodeKind.Action || from === to) return false;
-		if (this.Graph.Links.some((link) => link.From === from && link.To === to)) return false;
-		this.Mutate(() => this.Graph.Links.push({ From: from, To: to }));
+		if (!source || !target || target.Kind === GraphNodeKind.Event || from === to) return false;
+		if (this.Graph.Links.some((link) => link.From === from && link.To === to && (link.Pin ?? "") === (pin ?? ""))) return false;
+		this.Mutate(() => {
+			const link: GraphLink = { From: from, To: to };
+			if (pin) link.Pin = pin;
+			this.Graph.Links.push(link);
+		});
 		return true;
+	}
+
+	/** An empty group, with its Then output, at a point on the graph. */
+	public CreateGroup(x: number, y: number): GraphNode {
+		let group!: GraphNode;
+		this.Mutate(() => {
+			group = { Id: this.NextGraphId(), Kind: GraphNodeKind.Group, Type: "group", X: this.SnapValue(x), Y: this.SnapValue(y), Params: { Title: "Group", Members: "", Outputs: "Then" } };
+			this.Graph.Nodes.push(group, { Id: this.NextGraphId(), Kind: GraphNodeKind.Output, Type: "Then", X: this.SnapValue(x + 240), Y: this.SnapValue(y), Params: { Group: group.Id } });
+		});
+		return group;
+	}
+
+	/** Collapses the given nodes into one group with a Then output. Links that crossed the boundary leave that output or enter the group. */
+	public GroupNodes(ids: readonly string[], x: number, y: number): GraphNode | null {
+		const chosen = ids.map((id) => this.GraphNode(id)).filter((node): node is GraphNode => node !== undefined && node.Kind !== GraphNodeKind.Group && node.Kind !== GraphNodeKind.Output);
+		if (chosen.length === 0) return null;
+		const set = new Set(chosen.map((node) => node.Id));
+		let group!: GraphNode;
+		this.Mutate(() => {
+			group = { Id: this.NextGraphId(), Kind: GraphNodeKind.Group, Type: "group", X: this.SnapValue(x), Y: this.SnapValue(y), Params: { Title: "Group", Members: chosen.map((node) => node.Id).join(","), Outputs: "Then" } };
+			const output: GraphNode = { Id: this.NextGraphId(), Kind: GraphNodeKind.Output, Type: "Then", X: this.SnapValue(x + 240), Y: this.SnapValue(y), Params: { Group: group.Id } };
+			this.Graph.Nodes.push(group, output);
+			for (const link of [...this.Graph.Links]) {
+				const fromIn = set.has(link.From);
+				const toIn = set.has(link.To);
+				if (fromIn && !toIn) {
+					this.Graph.Links.push({ From: link.From, To: output.Id });
+					link.From = group.Id;
+					link.Pin = "Then";
+				} else if (!fromIn && toIn) link.To = group.Id;
+			}
+		});
+		return group;
+	}
+
+	/** Adds a named output to a group, and the output node inside it. */
+	public AddGroupOutput(id: string): GraphNode | null {
+		const group = this.GraphNode(id);
+		if (!group || group.Kind !== GraphNodeKind.Group) return null;
+		const names = (group.Params["Outputs"] as string).split(",").map((name) => name.trim()).filter((name) => name !== "");
+		let index = names.length + 1;
+		let name = `Out ${index}`;
+		while (names.includes(name)) name = `Out ${++index}`;
+		let output!: GraphNode;
+		this.Mutate(() => {
+			group.Params["Outputs"] = [...names, name].join(",");
+			output = { Id: this.NextGraphId(), Kind: GraphNodeKind.Output, Type: name, X: this.SnapValue(group.X + 240), Y: this.SnapValue(group.Y + names.length * 40), Params: { Group: group.Id } };
+			this.Graph.Nodes.push(output);
+		});
+		return output;
+	}
+
+	private NextGraphId(): string {
+		const used = new Set(this._layout.Graph?.Nodes.map((node) => node.Id));
+		let n = 1;
+		while (used.has(`n${n}`)) n++;
+		return `n${n}`;
 	}
 
 	public Disconnect(from: string, to: string): void {
@@ -311,8 +375,16 @@ export class DesignerController {
 		if (!this.GraphNode(id)) return;
 		this.Mutate(() => {
 			const graph = this.Graph;
-			graph.Nodes = graph.Nodes.filter((node) => node.Id !== id);
-			graph.Links = graph.Links.filter((link) => link.From !== id && link.To !== id);
+			const node = graph.Nodes.find((item) => item.Id === id)!;
+			const drop = new Set<string>([id]);
+			if (node.Kind === GraphNodeKind.Group) for (const output of graph.Nodes) if (output.Kind === GraphNodeKind.Output && output.Params["Group"] === id) drop.add(output.Id);
+			graph.Nodes = graph.Nodes.filter((item) => !drop.has(item.Id));
+			for (const group of graph.Nodes) {
+				if (group.Kind !== GraphNodeKind.Group) continue;
+				const members = GroupMembers(group).filter((member) => member !== id);
+				group.Params["Members"] = members.join(",");
+			}
+			graph.Links = graph.Links.filter((link) => !drop.has(link.From) && !drop.has(link.To));
 		});
 	}
 
@@ -601,7 +673,7 @@ export class DesignerController {
 	}
 
 	public KeyDown(code: string, modifiers: KeyModifiers = {}): void {
-		if (this._mode === DesignerMode.Preview) return;
+		if (this._mode !== DesignerMode.Design) return;
 		const selected = this.Selected;
 		if (modifiers.Ctrl) {
 			if (code === "KeyZ") this[modifiers.Shift ? "Redo" : "Undo"]();

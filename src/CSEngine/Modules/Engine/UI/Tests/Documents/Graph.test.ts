@@ -11,7 +11,7 @@ import type { StatusBarController } from "../../Source/Controls/StatusBarControl
 import type { TextBoxController } from "../../Source/Controls/TextBoxController";
 import type { WindowController } from "../../Source/Controls/WindowController";
 import { DialogService } from "../../Source/Documents/Dialogs";
-import { ActionType, CheckCondition, ChoiceCondition, GraphNodeKind, ParseGraph, type UiGraph } from "../../Source/Documents/Graph";
+import { ActionType, Chain, CheckCondition, ChoiceCondition, GraphNodeKind, GroupMembers, GroupOutputs, ParseGraph, type UiGraph } from "../../Source/Documents/Graph";
 import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { UiDocument } from "../../Source/Documents/UiDocument";
 
@@ -133,6 +133,36 @@ describe("graph edges", () => {
 		const document = new UiDocument(Screen(graph));
 		expect(() => document.Controller<ButtonController>("OpenSettings").PerformClick()).toThrow(/no dialog service/);
 		expect(ParseGraph({ Nodes: [{ Id: "a", Kind: "event", Type: "click", X: 0, Y: 0, Params: "x" }], Links: [] }).Nodes[0]!.Params).toEqual({});
+	});
+
+	it("a group runs the nodes inside it and leaves through the output that was reached", () => {
+		const graph: UiGraph = {
+			Nodes: [
+				Event("e", "OpenSettings", "click"),
+				{ Id: "g", Kind: GraphNodeKind.Group, Type: "group", X: 0, Y: 0, Params: { Members: "show,gate", Outputs: "Then,Else" } },
+				Action("show", ActionType.Show, { Widget: "Settings" }),
+				{ Id: "gate", Kind: GraphNodeKind.Event, Type: "click", X: 0, Y: 0, Params: { Widget: "OpenSettings" } },
+				{ Id: "then", Kind: GraphNodeKind.Output, Type: "Then", X: 0, Y: 0, Params: { Group: "g" } },
+				{ Id: "else", Kind: GraphNodeKind.Output, Type: "Else", X: 0, Y: 0, Params: { Group: "g" } },
+				Action("hide", ActionType.Hide, { Widget: "Settings" }),
+				Action("later", ActionType.SetText, { Widget: "Status", Text: "later" }),
+			],
+			Links: [
+				{ From: "e", To: "g" }, { From: "e", To: "later", Pin: "Then" },
+				{ From: "show", To: "then" }, { From: "show", To: "missing" }, { From: "show", To: "then" }, { From: "show", To: "gate" },
+				{ From: "gate", To: "else" },
+				{ From: "g", To: "hide", Pin: "Then" }, { From: "g", To: "later", Pin: "Else" }, { From: "g", To: "hide" },
+			],
+		};
+		expect(Chain(graph, "e").map((node) => node.Id)).toEqual(["show", "hide", "later"]);
+		expect(Chain({ Nodes: [Event("e", "OpenSettings", "click"), { Id: "out", Kind: GraphNodeKind.Output, Type: "Then", X: 0, Y: 0, Params: {} }], Links: [{ From: "e", To: "out" }] }, "e")).toEqual([]);
+		expect(GroupOutputs({ Id: "g", Kind: GraphNodeKind.Group, Type: "group", X: 0, Y: 0, Params: {} })).toEqual(["Then"]);
+		expect(GroupOutputs({ Id: "g", Kind: GraphNodeKind.Group, Type: "group", X: 0, Y: 0, Params: { Outputs: "Then, Else, " } })).toEqual(["Then", "Else"]);
+		expect(GroupOutputs({ Id: "g", Kind: GraphNodeKind.Group, Type: "group", X: 0, Y: 0, Params: { Outputs: " " } })).toEqual(["Then"]);
+		expect(GroupMembers({ Id: "g", Kind: GraphNodeKind.Group, Type: "group", X: 0, Y: 0, Params: {} })).toEqual([]);
+		const saved = ParseGraph({ Nodes: graph.Nodes, Links: [{ From: "g", To: "hide", Pin: "Then" }, { From: "g", To: "hide", Pin: "" }], Variables: [] });
+		expect(saved.Links).toEqual([{ From: "g", To: "hide", Pin: "Then" }, { From: "g", To: "hide" }]);
+		expect(ParseGraph({ Nodes: [{ Id: "bad", Kind: "group", Type: "box", X: 0, Y: 0, Params: {} }] }).Nodes).toEqual([]);
 	});
 });
 

@@ -18,6 +18,10 @@ import type { UiDocument } from "./UiDocument";
 export const enum GraphNodeKind {
 	Event = "event",
 	Action = "action",
+	/** A collapsed set of nodes. It has named outputs; each output continues on its own links. */
+	Group = "group",
+	/** Inside a group: reaching it fires that group's output of the same name. */
+	Output = "output",
 }
 
 export const enum ActionType {
@@ -156,7 +160,25 @@ export interface GraphNode {
 	Params: Record<string, GraphParam>;
 }
 
-export interface GraphLink { From: string; To: string; }
+export interface GraphLink {
+	From: string;
+	To: string;
+	/** Which output of a group this link leaves. Absent on an ordinary link. */
+	Pin?: string;
+}
+
+/** Ids stored on a group as "a,b,c". */
+export function GroupMembers(node: GraphNode): string[] {
+	const raw = node.Params["Members"];
+	return typeof raw === "string" && raw !== "" ? raw.split(",").map((id) => id.trim()).filter((id) => id !== "") : [];
+}
+
+/** Output names of a group. A group always has at least Then. */
+export function GroupOutputs(node: GraphNode): string[] {
+	const raw = node.Params["Outputs"];
+	const names = typeof raw === "string" ? raw.split(",").map((name) => name.trim()).filter((name) => name !== "") : [];
+	return names.length > 0 ? names : ["Then"];
+}
 
 export interface UiGraph {
 	Nodes: GraphNode[];
@@ -280,14 +302,44 @@ function Execute(document: UiDocument, node: GraphNode): void {
 //#endregion
 
 /** The actions an event (or action) leads to, in link order, each once (what runs, and what code generation writes). */
-export function Chain(graph: UiGraph, from: string, visited = new Set<string>([from])): GraphNode[] {
+export function Chain(graph: UiGraph, from: string, visited = new Set<string>([from]), pin?: string): GraphNode[] {
 	const out: GraphNode[] = [];
 	for (const link of graph.Links) {
-		if (link.From !== from || visited.has(link.To)) continue;
+		if (link.From !== from || (pin === undefined ? link.Pin !== undefined : link.Pin !== pin) || visited.has(link.To)) continue;
 		const node = graph.Nodes.find((n) => n.Id === link.To);
 		if (!node) continue;
 		visited.add(node.Id);
+		if (node.Kind === GraphNodeKind.Group) {
+			out.push(...GroupChain(graph, node, visited));
+			continue;
+		}
+		if (node.Kind === GraphNodeKind.Output) continue;
 		out.push(node, ...Chain(graph, node.Id, visited));
+	}
+	return out;
+}
+
+/** Walks a group's own nodes. An output node continues outside, on the links that leave that pin. */
+function GroupChain(graph: UiGraph, group: GraphNode, visited: Set<string>): GraphNode[] {
+	const members = new Set(GroupMembers(group));
+	const targeted = new Set(graph.Links.filter((link) => members.has(link.From) && members.has(link.To)).map((link) => link.To));
+	const out: GraphNode[] = [];
+	for (const entry of graph.Nodes) {
+		if (!members.has(entry.Id) || targeted.has(entry.Id) || visited.has(entry.Id)) continue;
+		out.push(...WalkMember(graph, group, entry, visited));
+	}
+	return out;
+}
+
+function WalkMember(graph: UiGraph, group: GraphNode, node: GraphNode, visited: Set<string>): GraphNode[] {
+	visited.add(node.Id);
+	if (node.Kind === GraphNodeKind.Output) return Chain(graph, group.Id, visited, node.Type);
+	const out: GraphNode[] = node.Kind === GraphNodeKind.Action ? [node] : [];
+	for (const link of graph.Links) {
+		if (link.From !== node.Id || visited.has(link.To)) continue;
+		const next = graph.Nodes.find((n) => n.Id === link.To);
+		if (!next) continue;
+		out.push(...WalkMember(graph, group, next, visited));
 	}
 	return out;
 }
@@ -351,11 +403,12 @@ export class GraphRunner {
 //#region files
 
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const Kinds: string[] = [GraphNodeKind.Event, GraphNodeKind.Action];
+const Kinds: string[] = [GraphNodeKind.Event, GraphNodeKind.Action, GraphNodeKind.Group, GraphNodeKind.Output];
 
 function ReadNode(raw: unknown): GraphNode | null {
 	if (!IsObject(raw) || typeof raw["Id"] !== "string" || !Kinds.includes(raw["Kind"] as string) || typeof raw["Type"] !== "string") return null;
 	if (raw["Kind"] === GraphNodeKind.Action && !ActionTypes.includes(raw["Type"] as ActionType)) return null;
+	if (raw["Kind"] === GraphNodeKind.Group && raw["Type"] !== "group") return null;
 	if (typeof raw["X"] !== "number" || typeof raw["Y"] !== "number") return null;
 	const params: Record<string, GraphParam> = {};
 	for (const [key, value] of Object.entries(IsObject(raw["Params"]) ? raw["Params"] : {})) {
@@ -383,9 +436,16 @@ export function ParseGraph(raw: unknown): UiGraph {
 	const record = IsObject(raw) ? raw : {};
 	const nodes = (Array.isArray(record["Nodes"]) ? record["Nodes"] : []).map(ReadNode).filter((n): n is GraphNode => n !== null);
 	const ids = new Set(nodes.map((n) => n.Id));
-	const links = (Array.isArray(record["Links"]) ? record["Links"] : []).filter((l): l is GraphLink =>
+	const links = (Array.isArray(record["Links"]) ? record["Links"] : []).filter((l): l is Record<string, unknown> =>
 		IsObject(l) && typeof l["From"] === "string" && typeof l["To"] === "string" && ids.has(l["From"]) && ids.has(l["To"]));
-	const graph: UiGraph = { Nodes: nodes, Links: links.map((l) => ({ From: l.From, To: l.To })) };
+	const graph: UiGraph = {
+		Nodes: nodes,
+		Links: links.map((l) => {
+			const link: GraphLink = { From: l["From"] as string, To: l["To"] as string };
+			if (typeof l["Pin"] === "string" && l["Pin"] !== "") link.Pin = l["Pin"];
+			return link;
+		}),
+	};
 	if (Array.isArray(record["Variables"])) graph.Variables = ReadVariables(record["Variables"]);
 	return graph;
 }

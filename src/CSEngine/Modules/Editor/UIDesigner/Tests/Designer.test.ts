@@ -290,8 +290,11 @@ describe("DesignerController: files, undo, modes", () => {
 		designer.SetMode(DesignerMode.Preview);
 		designer.KeyDown("Delete");
 		expect(designer.Find("Button1")).toBeDefined();
+		designer.SetMode(DesignerMode.Simulate);
+		designer.KeyDown("Delete");
+		expect(designer.Find("Button1")).toBeDefined();
 		designer.SetMode(DesignerMode.Design);
-		expect(modes).toEqual([DesignerMode.Preview, DesignerMode.Design]);
+		expect(modes).toEqual([DesignerMode.Preview, DesignerMode.Simulate, DesignerMode.Design]);
 	});
 });
 
@@ -443,6 +446,41 @@ describe("DesignerController: node graph", () => {
 		designer.DeleteGraphNode(a.Id);
 		designer.DeleteGraphNode("ghost");
 		expect(designer.Layout.Graph).toEqual({ Nodes: [e, b], Links: [] });
+	});
+
+	it("groups nodes behind one node with outputs, and rewires links that cross the boundary", async () => {
+		const { ActionType, GraphNodeKind } = await import("@cse/ui");
+		const designer = new DesignerController();
+		const outside = designer.AddGraphNode(GraphNodeKind.Event, "click", 0, 0, {});
+		const inside = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Show, 40, 0, {});
+		const also = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Hide, 80, 0, {});
+		const after = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Show, 120, 0, {});
+		designer.Connect(outside.Id, inside.Id);
+		designer.Connect(inside.Id, also.Id);
+		designer.Connect(inside.Id, after.Id);
+		expect(designer.GroupNodes([], 0, 0)).toBeNull();
+		expect(designer.GroupNodes(["missing"], 0, 0)).toBeNull();
+		const group = designer.GroupNodes([inside.Id, also.Id], 16, 24)!;
+		expect(group.Params["Members"]).toBe(`${inside.Id},${also.Id}`);
+		expect(designer.Layout.Graph!.Links).toEqual(expect.arrayContaining([
+			{ From: outside.Id, To: group.Id },
+			{ From: inside.Id, To: also.Id },
+			expect.objectContaining({ From: group.Id, To: after.Id, Pin: "Then" }),
+		]));
+		expect(designer.Connect(group.Id, after.Id, "Then")).toBe(false);
+		expect(designer.Connect(group.Id, after.Id, "Else")).toBe(true);
+		expect(designer.GroupNodes([group.Id], 0, 0)).toBeNull();
+		expect(designer.AddGroupOutput("missing")).toBeNull();
+		expect(designer.AddGroupOutput(inside.Id)).toBeNull();
+		designer.SetGraphParam(group.Id, "Outputs", "Out 2");
+		expect(designer.AddGroupOutput(group.Id)!.Type).toBe("Out 3");
+		const empty = designer.CreateGroup(3, 5);
+		expect(empty).toMatchObject({ Kind: GraphNodeKind.Group, X: 0, Y: 8 });
+		designer.DeleteGraphNode(inside.Id);
+		expect(group.Params["Members"]).toBe(also.Id);
+		designer.DeleteGraphNode(group.Id);
+		expect(designer.Layout.Graph!.Nodes.some((node) => node.Kind === GraphNodeKind.Output && node.Params["Group"] === group.Id)).toBe(false);
+		expect(designer.Layout.Graph!.Nodes.some((node) => node.Id === empty.Id)).toBe(true);
 	});
 
 	it("renaming a widget renames it in the graph too", async () => {

@@ -306,20 +306,26 @@ describe("WinDesigner: live editing", () => {
 
 	it("layout presets open and close the side panels, and dragging a split writes its weights", async () => {
 		const { wrapper, designer } = Mount();
-		const click = async (id: string): Promise<void> => { await wrapper.get(`[data-layout="${id}"]`).trigger("click"); };
-		await click("minimal");
-		expect(wrapper.find(".win-designer__side").exists()).toBe(false);
+		const click = async (label: string): Promise<void> => {
+			await wrapper.findAll(".win-designer .win-menubar__item")[2]!.trigger("click");
+			const items = wrapper.findAll(".win-menu__item").filter((item) => item.text() === label);
+			await items[items.length - 1]!.trigger("click");
+		};
+		expect(wrapper.find(".win-designer__activity").exists()).toBe(false);
+		await click("Minimal");
+		expect(wrapper.find('[data-float="palette"]').exists()).toBe(false);
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
-		await click("wide");
-		expect(wrapper.find(".win-designer__side").exists()).toBe(false);
+		await click("Wide");
+		expect(wrapper.find('[data-float="palette"]').exists()).toBe(false);
 		expect(wrapper.find(".win-designer__details").exists()).toBe(true);
-		await click("nodes");
+		await click("Nodes");
 		expect(wrapper.get('[data-view="nodes"]').classes()).toContain("win-tab--selected");
-		await click("code");
+		await click("Code");
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
 		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
-		await click("design");
-		expect(wrapper.find(".win-designer__side").exists()).toBe(true);
+		await click("Design");
+		expect(wrapper.find('[data-float="palette"]').exists()).toBe(true);
+		expect(wrapper.find('[data-float="hierarchy"]').exists()).toBe(true);
 		expect(localStorage.getItem("cse.designer.shell")).toBe("design");
 
 		designer.Add(WidgetType.Split);
@@ -336,6 +342,63 @@ describe("WinDesigner: live editing", () => {
 		expect((designer.Find("Split1")!.Props["Weights"] as number[])[0]).toBeGreaterThan(1);
 		const shown = (wrapper.vm as unknown as { $: { setupState: { designDocument: { Events: { Emit(name: string, widget: string, event: string, args: unknown[]): void; }; }; }; }; }).$.setupState.designDocument;
 		shown.Events.Emit("widget-event", "Split1", "click", []);
+	});
+
+	it("palette and hierarchy float, and a resolution frame scales into the canvas", async () => {
+		const { wrapper } = Mount();
+		const body = wrapper.get(".win-designer__body").element as HTMLElement;
+		const panel = wrapper.get('[data-float="palette"]').element as HTMLElement;
+		Object.defineProperty(body, "clientWidth", { configurable: true, value: 800 });
+		Object.defineProperty(body, "clientHeight", { configurable: true, value: 600 });
+		Object.defineProperty(panel, "offsetWidth", { configurable: true, value: 240 });
+		const title = wrapper.get('[data-float="palette"] .win-designer__float-title').element;
+		title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 2, clientX: 0, clientY: 0 }));
+		title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 40, clientY: 30 }));
+		await nextTick();
+		expect(panel.style.left).toBe("42px");
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 5000, clientY: 5000 }));
+		await nextTick();
+		expect(panel.style.left).toBe("560px");
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		const hierarchy = wrapper.get('[data-float="hierarchy"]').element as HTMLElement;
+		Object.defineProperty(hierarchy, "offsetWidth", { configurable: true, value: 900 });
+		hierarchy.querySelector(".win-designer__float-title")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 30, clientY: 30 }));
+		await nextTick();
+		expect(hierarchy.style.left).toBe("0px");
+		window.dispatchEvent(new PointerEvent("pointerup"));
+
+		const canvas = wrapper.get(".win-designer__canvas").element as HTMLElement;
+		Object.defineProperty(canvas, "clientWidth", { configurable: true, value: 400 });
+		Object.defineProperty(canvas, "clientHeight", { configurable: true, value: 10 });
+		await wrapper.get('[data-field="Screen"]').setValue("800x600");
+		expect(wrapper.get("[data-resolution]").attributes("data-scale")).toBe("1");
+		Object.defineProperty(canvas, "clientHeight", { configurable: true, value: 300 });
+		await wrapper.get('[data-field="Screen"]').setValue("1920x1080");
+		const frame = wrapper.get("[data-resolution]");
+		expect(frame.attributes("style")).toContain("width: 1920px");
+		expect(frame.text()).toContain("1920 × 1080");
+		expect(Number(frame.attributes("data-scale"))).toBeLessThan(1);
+	});
+
+	it("follows the canvas size when the browser can observe it, and skips that when it cannot", () => {
+		const original = globalThis.ResizeObserver;
+		const seen: Element[] = [];
+		class Fake {
+			public observe(element: Element): void { seen.push(element); }
+			public disconnect(): void { seen.length = 0; }
+		}
+		globalThis.ResizeObserver = Fake as unknown as typeof ResizeObserver;
+		const watching = Mount().wrapper;
+		expect(seen[0]?.classList.contains("win-designer__canvas")).toBe(true);
+		watching.unmount();
+		expect(seen).toEqual([]);
+		globalThis.ResizeObserver = undefined as unknown as typeof ResizeObserver;
+		const plain = Mount().wrapper;
+		expect(plain.find("[data-resolution]").exists()).toBe(true);
+		plain.unmount();
+		globalThis.ResizeObserver = original;
 	});
 });
 
@@ -473,6 +536,8 @@ describe("WinDesigner: menus, files, keys", () => {
 		await nextTick();
 		expect(wrapper.get(".win-root").classes()).toContain("win-kit--tailwind");
 		expect(RememberedTheme("UIDesigner")).toBeNull(); // the project's look isn't the designer's own
+		wrapper.get('[data-float="project"] .win-designer__float-title').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 0, clientY: 0 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
 		await wrapper.get(".win-designer__use-theme").trigger("click");
 		await nextTick();
 		expect(setTheme).toHaveBeenCalledWith(tailwind);
@@ -499,6 +564,15 @@ describe("WinDesigner: preview", () => {
 		await pointer(wrapper.get('.win-designer__canvas [data-name="Button1"]'), "pointerdown", { button: 0 });
 		expect(designer.SelectedName).toBeNull(); // the canvas doesn't edit while previewing
 
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
+		await nextTick();
+		expect(designer.Mode).toBe(DesignerMode.Simulate);
+		expect(status(wrapper)[1]).toBe("Simulate");
+		expect(wrapper.find(".win-layout--design").exists()).toBe(false);
+		expect(wrapper.find('[data-float="palette"]').exists()).toBe(false);
+		designer.KeyDown("Delete");
+		expect(designer.Find("Button1")).toBeDefined();
+
 		designer.SetMode(DesignerMode.Design);
 		await nextTick();
 		expect(wrapper.find(".win-layout--design").exists()).toBe(true);
@@ -513,6 +587,9 @@ describe("WinDesigner: preview", () => {
 		designer.SetMode(DesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(['Script "Nobody" is not registered: previewing without it']);
+		designer.SetMode(DesignerMode.Simulate);
+		await nextTick();
+		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(['Script "Nobody" is not registered: simulating without it']);
 		wrapper.unmount();
 	});
 });
@@ -697,16 +774,16 @@ describe("WinDesigner: resizable panels", () => {
 	it("the side panels have splitters; dragging or keys resize them, within limits", async () => {
 		const { wrapper } = Mount();
 		const columns = () => (wrapper.get(".win-designer__main").element as HTMLElement).style.gridTemplateColumns;
-		expect(columns()).toBe("180px 4px 1fr 4px 260px");
-		const [left, right] = wrapper.findAll(".win-designer__main > [role=separator]");
-		left!.element.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 180 }));
-		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 240 }));
+		expect(columns()).toBe("1fr 4px 260px");
+		const right = wrapper.get(".win-designer__main > [role=separator]");
+		right.element.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 400 }));
+		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 340 }));
 		window.dispatchEvent(new MouseEvent("pointerup"));
 		await nextTick();
-		expect(columns()).toBe("240px 4px 1fr 4px 260px");
-		await right!.trigger("keydown", { code: "ArrowLeft" }); // the right panel grows towards the left
-		expect(columns()).toBe("240px 4px 1fr 4px 270px");
-		await right!.trigger("keydown", { code: "End" });
-		expect(columns()).toBe("240px 4px 1fr 4px 560px");
+		expect(columns()).toBe("1fr 4px 320px");
+		await right.trigger("keydown", { code: "ArrowLeft" }); // the details panel grows towards the left
+		expect(columns()).toBe("1fr 4px 330px");
+		await right.trigger("keydown", { code: "End" });
+		expect(columns()).toBe("1fr 4px 560px");
 	});
 });
