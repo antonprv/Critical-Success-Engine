@@ -1,9 +1,9 @@
 /* The data grid (WinDataGrid): its structure, shared by every kit (the header, rows and cells are the kits' list view's). */
 
 .win-datagrid { position: relative; overflow: auto; outline: none; background: var(--kit-field, var(--window, Canvas)); color: inherit; }
-.win-datagrid__header { position: sticky; top: 0; z-index: 2; display: grid; min-width: max-content; }
+.win-datagrid__header { position: sticky; top: 0; z-index: 2; display: grid; min-width: 0; width: 100%; }
 .win-datagrid__column { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.win-datagrid__space { position: relative; min-width: max-content; }
+.win-datagrid__space { position: relative; min-width: 0; width: 100%; }
 .win-datagrid__rows { position: absolute; top: 0; left: 0; right: 0; }
 .win-datagrid__row { display: grid; box-sizing: border-box; min-height: 0; }
 .win-datagrid__cell { position: relative; display: flex; align-items: center; min-width: 0; overflow: hidden; box-sizing: border-box; border-right: 1px solid color-mix(in srgb, currentColor 12%, transparent); }

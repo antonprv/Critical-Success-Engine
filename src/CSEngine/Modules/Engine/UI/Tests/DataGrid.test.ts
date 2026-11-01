@@ -268,7 +268,7 @@ describe("WinDataGrid", () => {
 	it("draws the header, the rows with their marks and the new row; sorts on a header click", async () => {
 		const { wrapper, row, controller } = Mount();
 		expect(wrapper.findAll(".win-datagrid__column").map((h) => h.text())).toEqual(["Name", "Value", "Comment"]);
-		expect(wrapper.get(".win-datagrid__header").attributes("style")).toContain("200px 300px 200px 1fr");
+		expect(wrapper.get(".win-datagrid__header").attributes("style")).toContain("minmax(28px, 200fr) minmax(28px, 300fr) minmax(28px, 200fr)");
 		expect(row("Greet").classes()).toContain("win-datagrid__row--error");
 		expect(row("Item2").classes()).toEqual(expect.arrayContaining(["win-datagrid__row--warning", "win-datagrid__row--modified"]));
 		expect(row(NewRowId).classes()).toContain("win-datagrid__row--new");

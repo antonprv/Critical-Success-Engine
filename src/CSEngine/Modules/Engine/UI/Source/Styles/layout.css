@@ -48,7 +48,20 @@ html, body { height: 100%; margin: 0; }
 .win-layout--design .win-layout__node--canvas { cursor: default; outline: 1px dashed rgba(0, 0, 0, 0.25); }
 .win-layout__node--selected, .win-layout--design .win-layout__node.win-layout__node--selected { outline: 1px dashed #0a64ff; outline-offset: 1px; z-index: 1; }
 .win-layout__handle { position: absolute; width: 7px; height: 7px; border: 1px solid var(--kit-panel, #fff); background: var(--kit-primary, #0a64ff); }
-.win-layout .win-menubar { min-height: 0; height: 100%; align-items: center; }
+.win-layout .win-menubar { min-height: 0; height: 100%; align-items: center; font-size: 13px; font-weight: 400; }
+.win-root .win-menubar__item, .win-root .win-menu, .win-root .win-menu__item { font-size: 13px; font-weight: 400; }
+.win-root .win-menu__item { min-height: 24px; }
+.win-root .win-menubar u, .win-root .win-menu u { text-decoration: none; }
+.win-bar { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 6px; box-sizing: border-box; height: 100%; padding: 4px 6px; overflow: hidden; }
+.win-bar .win-layout__node--flow { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.win-bar .win-button, .win-bar .win-combobox, .win-bar .win-textbox { min-width: 0; max-width: 100%; }
+.win-split { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.win-split--vertical { flex-direction: column; }
+.win-split__pane { min-width: 0; min-height: 0; overflow: hidden; display: flex; }
+.win-split__pane > .win-layout__node { position: relative; flex: 1 1 auto; width: 100% !important; height: 100% !important; min-width: 0; min-height: 0; }
+.win-split > .win-splitter { flex: 0 0 4px; position: relative; }
+.win-layout--design .win-split > .win-splitter { pointer-events: auto; cursor: ew-resize; }
+.win-layout--design .win-split--vertical > .win-splitter { cursor: ns-resize; }
 .win-desktop--docked .win-taskbar { display: none; }
 .win-desktop--docked .win-window { border-radius: 0; box-shadow: none; }
 .win-layout__handle--right { right: -4px; top: calc(50% - 4px); cursor: ew-resize; }

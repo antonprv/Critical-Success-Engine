@@ -67,6 +67,17 @@ export interface UiLayout {
 	Hotkeys?: Record<string, string>;
 }
 
+/** The type of the widget this one sits in. Null for the root and for a name that is not in the tree. */
+export function ParentType(root: LayoutNode, name: string): string | null {
+	let found: string | null = null;
+	const walk = (node: LayoutNode, parent: LayoutNode | null): void => {
+		if (node.Name === name) found = parent === null ? null : parent.Type;
+		for (const child of node.Children ?? []) walk(child, node);
+	};
+	walk(root, null);
+	return found;
+}
+
 /** Whether a document's empty places let clicks through to what is under it (the game). */
 export function IsClickThrough(layout: UiLayout): boolean {
 	return layout.ClickThrough !== false;

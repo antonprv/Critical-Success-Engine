@@ -66,7 +66,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(doc(page)).toBeVisible();
 	await expect(widget(page, "Status")).toContainText("15 frame drops", { timeout: 30_000 });
-	await expect(widget(page, "Summary")).toContainText("Coin Hunt (e2e)");
+	await expect(widget(page, "Status")).toContainText("Coin Hunt (e2e)");
 	// the window's title (the main process sets it), not the page's
 	expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle())).toContain("Trace.csetrace");
 	// the main form appears at once: no layer is still animating in
@@ -169,7 +169,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 		app = await electron.launch({ args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), Out, realTrace] });
 		const realPage = await app.firstWindow();
 		await realPage.setViewportSize({ width: 1280, height: 800 });
-		await expect(widget(realPage, "Summary")).toContainText("frames", { timeout: 30_000 });
+		await expect(widget(realPage, "Status")).toContainText("frames", { timeout: 30_000 });
 		await widget(realPage, "Menu").getByRole("button", { name: "Window" }).click();
 		await realPage.getByRole("menuitem", { name: "Details panel" }).click();
 		await realPage.getByRole("menuitemcheckbox", { name: "CPU call tree" }).click();

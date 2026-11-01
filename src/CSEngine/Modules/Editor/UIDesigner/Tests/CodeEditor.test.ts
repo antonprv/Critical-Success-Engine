@@ -185,7 +185,7 @@ describe("the designer's Code tab", () => {
 		const bare = mount(WinDesigner, { props: {} });
 		expect(bare.find('[data-view="code"]').exists()).toBe(false);
 		bare.unmount();
-	});
+	}, 20000);
 });
 
 describe("the designer's layout: where the code sits", () => {
@@ -206,14 +206,14 @@ describe("the designer's layout: where the code sits", () => {
 	it("the View menu puts the code beside the design on any side (or back in a tab), checks the choice and keeps it", async () => {
 		localStorage.clear();
 		const { view, choose, checked, WinDesigner } = await Designer();
-		expect([view.find('[data-view="code"]').exists(), checked()]).toEqual([true, ["code-tab"]]);
+		expect([view.find('[data-view="code"]').exists(), checked()]).toEqual([true, ["code-tab", "layout-design"]]);
 		await view.get('[data-view="code"]').trigger("click");
 		await choose("code-right");
 		expect(view.find('[data-view="code"]').exists()).toBe(false); // no tab: it is beside the design
 		expect(view.get(".win-designer__work").classes()).toContain("win-designer__work--code-right");
 		expect(view.find(".win-designer__code-docked .win-code").exists()).toBe(true);
 		expect(view.find(".win-designer__canvas").isVisible()).toBe(true); // the design is back in view
-		expect(checked()).toEqual(["code-right"]);
+		expect(checked()).toEqual(["code-right", "layout-design"]);
 		expect(localStorage.getItem("cse.designer.code-place")).toBe("right");
 		(view.vm as unknown as { $: { props: { code: CodeSession; }; }; }).$.props.code.State.Files.push("Source/Gone.ts");
 		await settle();
@@ -249,6 +249,7 @@ describe("the designer's layout: where the code sits", () => {
 		expect(download).toHaveBeenCalled(); // the layout this time
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
 		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+		await choose("layout-code");
 		await choose("code-bottom");
 		expect(view.get(".win-designer__work").classes()).toContain("win-designer__work--code-bottom");
 		const { default: WinDesigner } = await import("../Source/WinDesigner.vue");

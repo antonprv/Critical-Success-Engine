@@ -145,6 +145,7 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				public setMenuBarVisibility(): void { /* no menu bar */ }
 				public loadURL(url: string): Promise<void> { windows.at(-1)!.url = url; return Promise.resolve(); }
 			},
+			Menu: { setApplicationMenu: () => undefined },
 			ipcMain: { handle: (channel: string, handler: never) => handlers.set(channel, handler) },
 			dialog: { showOpenDialog: vi.fn(async () => picked) },
 			shell: { openExternal: vi.fn(async () => undefined), trashItem: vi.fn(async () => undefined) },
@@ -261,6 +262,7 @@ describe("the designer's IPC, and starting on the designer alone", () => {
 				public setMenuBarVisibility(): void { /* none */ }
 				public loadURL(url: string): Promise<void> { windows.at(-1)!.url = url; return Promise.resolve(); }
 			},
+			Menu: { setApplicationMenu: () => undefined },
 			ipcMain: { handle: () => undefined },
 			dialog: { showOpenDialog: vi.fn() },
 		}));

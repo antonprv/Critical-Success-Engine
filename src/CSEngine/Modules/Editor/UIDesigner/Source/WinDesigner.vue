@@ -75,6 +75,32 @@ const codePlace = ref<CodePlace>(KeptCodePlace());
 /** The code's side panel: a splitter towards the design (the far side - right, below - shrinks moving towards it). */
 const codeNear = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400 }));
 const codeFar = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
+/** The same idea as Cursor: an activity bar and a few saved arrangements of the side panels. */
+type ShellPreset = "design" | "code" | "nodes" | "minimal" | "wide";
+const ShellPresets: { Id: ShellPreset; Label: string; }[] = [
+	{ Id: "design", Label: "Design" }, { Id: "code", Label: "Code" }, { Id: "nodes", Label: "Nodes" },
+	{ Id: "minimal", Label: "Minimal" }, { Id: "wide", Label: "Wide" },
+];
+const ShellKey = "cse.designer.shell";
+function KeptShell(): ShellPreset {
+	try {
+		const kept = localStorage.getItem(ShellKey);
+		return ShellPresets.find((preset) => preset.Id === kept)?.Id ?? "design";
+	} catch {
+		return "design";
+	}
+}
+const shell = ref<ShellPreset>(KeptShell());
+const showLeft = computed(() => shell.value === "design" || shell.value === "code" || shell.value === "nodes");
+const showRight = computed(() => (shell.value === "design" || shell.value === "nodes" || shell.value === "wide") && centerView.value !== "code");
+const shellColumns = computed(() => {
+	const columns: string[] = [];
+	if (showLeft.value) columns.push(`${leftPanel.Size}px`, "4px");
+	columns.push("1fr");
+	if (showRight.value) columns.push("4px", `${rightPanel.Size}px`);
+	return columns.join(" ");
+});
+
 const codeBeside = computed(() => props.code !== undefined && codePlace.value !== "tab");
 const codeAcross = computed(() => codePlace.value === "top" || codePlace.value === "bottom");
 const codeSplitter = computed(() => (codePlace.value === "right" || codePlace.value === "bottom" ? codeFar : codeNear));
@@ -130,9 +156,15 @@ const menu = UseControl(new MenuController({ Items: [
 		{ Id: "design", Label: "&Design" }, { Id: "preview", Label: "&Preview" },
 		{ Id: "sep-code", Label: "", Separator: true },
 		...CodePlaces.map((place) => ({ Id: `code-${place.Id}`, Label: place.Label, Checkable: true, Checked: place.Id === codePlace.value })),
+		{ Id: "sep-layout", Label: "", Separator: true },
+		...ShellPresets.map((preset) => ({ Id: `layout-${preset.Id}`, Label: preset.Label, Checkable: true, Checked: preset.Id === shell.value })),
 	] },
 ] }));
-menu.Events.On("invoke", (item) => (item.Id.startsWith("code-") ? PlaceCode(item.Id.slice(5) as CodePlace) : Commands[item.Id]!()));
+menu.Events.On("invoke", (item) => {
+	if (item.Id.startsWith("code-")) PlaceCode(item.Id.slice("code-".length) as CodePlace);
+	else if (item.Id.startsWith("layout-")) SetShell(item.Id.slice("layout-".length) as ShellPreset);
+	else Commands[item.Id]!();
+});
 
 /** Puts the code editor somewhere else (and remembers it). */
 function PlaceCode(place: CodePlace): void {
@@ -143,7 +175,21 @@ function PlaceCode(place: CodePlace): void {
 		// a browser that keeps nothing: it holds for this run
 	}
 	if (place !== "tab" && centerView.value === "code") centerView.value = "canvas";
-	for (const item of menu.Items.find((top) => top.Id === "view")!.Items!) if (item.Checkable) item.Checked = item.Id === `code-${place}`;
+	for (const item of menu.Items.find((top) => top.Id === "view")!.Items!) if (item.Id.startsWith("code-")) item.Checked = item.Id === `code-${place}`;
+}
+
+/** Switches the side panels and which view fills the centre, and remembers the choice. */
+function SetShell(preset: ShellPreset): void {
+	shell.value = preset;
+	try {
+		localStorage.setItem(ShellKey, preset);
+	} catch {
+		// a browser that keeps nothing: it holds for this run
+	}
+	if (preset === "code") centerView.value = props.code ? "code" : "canvas";
+	else if (preset === "nodes") centerView.value = "nodes";
+	else centerView.value = "canvas";
+	for (const item of menu.Items.find((top) => top.Id === "view")!.Items!) if (item.Id.startsWith("layout-")) item.Checked = item.Id === `layout-${preset}`;
 }
 
 const toolbar = UseControl(new ToolbarController({ Buttons: [
@@ -216,7 +262,17 @@ async function UseThemeInGame(): Promise<void> {
 
 //#region preview
 
-const designDocument = computed(() => new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Widgets: widgets }));
+/** A fresh view of the layout. Built on each edit: a computed would rebuild twice and the sash would talk to the copy nobody is listening to. */
+function OpenDesign(): UiDocument {
+	const doc = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Widgets: widgets });
+	doc.Events.On("widget-event", (name, event, args) => {
+		if (event !== "weights") return;
+		designer.SetProp(name, "Weights", args[0] as number[]);
+	});
+	return doc;
+}
+const designDocument = shallowRef(OpenDesign());
+const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); });
 const preview = shallowRef<UiDocument | null>(null);
 /** Dialogs and message boxes the previewed script opens appear over the canvas. */
 const previewDialogs = new DialogService();
@@ -237,6 +293,7 @@ const offMode = designer.Events.On("mode-change", (mode) => {
 });
 onUnmounted(() => {
 	offMode();
+	offDesign();
 	preview.value?.Dispose();
 });
 
@@ -290,6 +347,8 @@ function OnDrop(event: DragEvent): void {
 function OnCanvasPointerDown(event: PointerEvent): void {
 	if (designer.Mode !== DesignerMode.Design || event.button !== 0) return;
 	const target = event.target as Element;
+	// A sash belongs to the split, not to the widget drag.
+	if (target.closest(".win-splitter") !== null) return;
 	const element = target.closest<HTMLElement>("[data-name]");
 	if (!element) return;
 	const name = element.dataset["name"]!;
@@ -610,8 +669,12 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 			</div>
 
 			<!-- On the Code tab the layout's details step aside: the code gets the room. -->
-			<div class="win-designer__main" :style="{ gridTemplateColumns: centerView === 'code' ? `${leftPanel.Size}px 4px 1fr` : `${leftPanel.Size}px 4px 1fr 4px ${rightPanel.Size}px` }">
-				<aside class="win-designer__side">
+			<div class="win-designer__body">
+			<nav class="win-designer__activity" aria-label="Layout">
+				<button v-for="preset in ShellPresets" :key="preset.Id" type="button" class="win-designer__activity-button" :class="{ 'win-designer__activity-button--on': shell === preset.Id }" :data-layout="preset.Id" @click="SetShell(preset.Id)">{{ preset.Label }}</button>
+			</nav>
+			<div class="win-designer__main" :style="{ gridTemplateColumns: shellColumns }">
+				<aside v-if="showLeft" class="win-designer__side">
 					<WinProjectPanel v-if="project" :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
 					<fieldset class="win-groupbox win-designer__palette">
 						<legend class="win-groupbox__title">Palette</legend>
@@ -654,7 +717,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 						</ul>
 					</fieldset>
 				</aside>
-				<WinSplitter :controller="leftPanel" />
+				<WinSplitter v-if="showLeft" :controller="leftPanel" />
 
 				<div class="win-designer__center">
 				<div class="win-designer__tabs win-designer__views">
@@ -696,8 +759,8 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				</div>
 				</div>
 
-				<WinSplitter v-if="centerView !== 'code'" :controller="rightPanel" />
-				<aside v-show="centerView !== 'code'" class="win-designer__details">
+				<WinSplitter v-if="showRight" :controller="rightPanel" />
+				<aside v-if="showRight" class="win-designer__details">
 					<div class="win-designer__tabs">
 						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'properties' }" data-tab="properties" @click="detailsTab = 'properties'">Properties</button>
 						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'skin' }" data-tab="skin" @click="detailsTab = 'skin'">Skin</button>
@@ -844,6 +907,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 					</template>
 				</aside>
 			</div>
+			</div>
 
 			<WinStatusBar :controller="status" class="win-designer__statusbar" />
 		</div>
@@ -873,6 +937,10 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 6px; }
 .win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
+.win-designer__body { display: flex; flex: 1; min-height: 0; }
+.win-designer__activity { display: flex; flex-direction: column; gap: 2px; width: 68px; flex: 0 0 68px; padding: 6px 4px; border-right: 1px solid var(--d-line); background: var(--d-panel); }
+.win-designer__activity-button { min-width: 0; padding: 4px 2px; font-size: 10px; }
+.win-designer__activity-button--on { background: var(--d-selected); color: var(--d-selected-ink); }
 .win-designer__main { display: grid; flex: 1; min-height: 0; background: var(--d-surface); }
 .win-designer__side,
 .win-designer__details { display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow: auto; background: var(--d-panel); }

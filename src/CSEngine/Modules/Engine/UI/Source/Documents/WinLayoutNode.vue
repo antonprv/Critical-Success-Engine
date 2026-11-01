@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { NodeStyle } from "./Anchors";
-import type { LayoutNode } from "./Layout";
+import { ParentType, type LayoutNode } from "./Layout";
 import type { UiDocument } from "./UiDocument";
 
 /** `flow`: the parent lays this widget out itself (a Quasar widget's slot), so it isn't placed at its X and Y. */
@@ -15,8 +15,9 @@ const controller = computed(() => props.document.Find(props.node.Name)!.Controll
  * In a slot, a Quasar widget is its component alone (the parent's layout - a toolbar's flex, a list - takes it as its
  * own child), a toolkit widget keeps its size.
  */
-/** A window on a desktop is placed by its own controller (drag, resize), not by the layout rectangle. */
-const floating = computed(() => props.flow && props.node.Type === "window");
+/** A window on a desktop is placed by its own controller. Inside a split it is a docked panel and fills its side. */
+const parentType = computed(() => ParentType(props.document.Layout.Root, props.node.Name));
+const floating = computed(() => props.flow && props.node.Type === "window" && parentType.value === "desktop");
 const contents = computed(() => floating.value || (props.flow && definition.value.OpenProps === true));
 /** The root fills the view; every other widget sits at its anchors (see Anchors.ts), so the layout reflows by itself. */
 const style = computed(() => {

@@ -14,15 +14,20 @@ import { SpinnerController } from "../../Source/Controls/SpinnerController";
 import { StatusBarController } from "../../Source/Controls/StatusBarController";
 import { TextBoxController } from "../../Source/Controls/TextBoxController";
 import { WindowController } from "../../Source/Controls/WindowController";
-import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, ParentType, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { BuiltInWidgets } from "../../Source/Documents/Widgets";
 import { UiDocument } from "../../Source/Documents/UiDocument";
 import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
 
 describe("widget definitions", () => {
 	it("cover containers and every toolkit control, each with a palette label, a default size and typed props", () => {
+		const sample = NewLayout("Desk");
+		sample.Root.Children = [CreateNode(WidgetType.Label, "Leaf", 0, 0)];
+		expect(ParentType(sample.Root, "Root")).toBeNull();
+		expect(ParentType(sample.Root, "Leaf")).toBe("canvas");
+		expect(ParentType(sample.Root, "Missing")).toBeNull();
 		expect(BuiltInWidgets.Palette.filter((type) => !type.startsWith("q-"))).toEqual([
-			WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox, WidgetType.Label, WidgetType.Image, WidgetType.Button, WidgetType.CheckBox,
+			WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox, WidgetType.Bar, WidgetType.Split, WidgetType.Label, WidgetType.Image, WidgetType.Button, WidgetType.CheckBox,
 			WidgetType.RadioGroup, WidgetType.TextBox, WidgetType.Spinner, WidgetType.ComboBox, WidgetType.ProgressBar, WidgetType.Toast,
 			WidgetType.DevConsole, WidgetType.StatOverlay, WidgetType.FrameTrack, WidgetType.TimingView, WidgetType.LineChart,
 			WidgetType.Slider, WidgetType.Joystick, WidgetType.GameButton, WidgetType.ListBox, WidgetType.StatusBar, WidgetType.MenuBar, WidgetType.SolutionTree, WidgetType.DataGrid,

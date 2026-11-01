@@ -1,213 +1,326 @@
 {
-	"Format": 1,
-	"Name": "Table editor",
-	"Script": "",
-	"Root": {
-		"Name": "Root",
-		"Type": "canvas",
-		"X": 0,
-		"Y": 0,
-		"Width": 1200,
-		"Height": 760,
-		"Props": {},
-		"Children": [
-			{
-				"Name": "OpenProjectButton",
-				"Type": "button",
-				"X": 8,
-				"Y": 6,
-				"Width": 120,
-				"Height": 28,
-				"Props": {
-					"Text": "Open project..."
-				}
-			},
-			{
-				"Name": "SaveButton",
-				"Type": "button",
-				"X": 134,
-				"Y": 6,
-				"Width": 90,
-				"Height": 28,
-				"Props": {
-					"Text": "Save"
-				}
-			},
-			{
-				"Name": "UndoButton",
-				"Type": "button",
-				"X": 230,
-				"Y": 6,
-				"Width": 70,
-				"Height": 28,
-				"Props": {
-					"Text": "Undo"
-				}
-			},
-			{
-				"Name": "RedoButton",
-				"Type": "button",
-				"X": 306,
-				"Y": 6,
-				"Width": 70,
-				"Height": 28,
-				"Props": {
-					"Text": "Redo"
-				}
-			},
-			{
-				"Name": "AccessLabel",
-				"Type": "label",
-				"X": 388,
-				"Y": 12,
-				"Width": 90,
-				"Height": 18,
-				"Props": {
-					"Text": "Access"
-				}
-			},
-			{
-				"Name": "AccessBox",
-				"Type": "combobox",
-				"X": 480,
-				"Y": 6,
-				"Width": 130,
-				"Height": 28,
-				"Props": {}
-			},
-			{
-				"Name": "FilterBox",
-				"Type": "combobox",
-				"X": 620,
-				"Y": 6,
-				"Width": 160,
-				"Height": 28,
-				"Props": {}
-			},
-			{
-				"Name": "SearchBox",
-				"Type": "textbox",
-				"X": 790,
-				"Y": 6,
-				"Width": 200,
-				"Height": 28,
-				"Props": {
-					"Text": ""
-				}
-			},
-			{
-				"Name": "LanguageBox",
-				"Type": "combobox",
-				"X": 8,
-				"Y": 6,
-				"Width": 80,
-				"Height": 28,
-				"Props": {},
-				"AnchorX": "end"
-			},
-			{
-				"Name": "ThemeBox",
-				"Type": "combobox",
-				"X": 96,
-				"Y": 6,
-				"Width": 150,
-				"Height": 28,
-				"Props": {},
-				"AnchorX": "end"
-			},
-			{
-				"Name": "Files",
-				"Type": "solutiontree",
-				"X": 8,
-				"Y": 42,
-				"Width": 280,
-				"Height": 560,
-				"Props": {
-					"Nodes": []
-				},
-				"AnchorY": "stretch",
-				"Bottom": 140
-			},
-			{
-				"Name": "TabsBox",
-				"Type": "combobox",
-				"X": 296,
-				"Y": 42,
-				"Width": 600,
-				"Height": 28,
-				"Props": {},
-				"AnchorX": "stretch",
-				"Right": 120
-			},
-			{
-				"Name": "CloseTabButton",
-				"Type": "button",
-				"X": 8,
-				"Y": 42,
-				"Width": 104,
-				"Height": 28,
-				"Props": {
-					"Text": "Close"
-				},
-				"AnchorX": "end"
-			},
-			{
-				"Name": "Grid",
-				"Type": "datagrid",
-				"X": 296,
-				"Y": 76,
-				"Width": 896,
-				"Height": 526,
-				"Props": {},
-				"AnchorX": "stretch",
-				"Right": 8,
-				"AnchorY": "stretch",
-				"Bottom": 140
-			},
-			{
-				"Name": "ProblemsLabel",
-				"Type": "label",
-				"X": 8,
-				"Y": 114,
-				"Width": 300,
-				"Height": 18,
-				"Props": {
-					"Text": "Problems"
-				},
-				"AnchorY": "end"
-			},
-			{
-				"Name": "Problems",
-				"Type": "listbox",
-				"X": 8,
-				"Y": 30,
-				"Width": 1184,
-				"Height": 82,
-				"Props": {
-					"Header": "Problems",
-					"Items": []
-				},
-				"AnchorX": "stretch",
-				"Right": 8,
-				"AnchorY": "end"
-			},
-			{
-				"Name": "Status",
-				"Type": "statusbar",
-				"X": 0,
-				"Y": 0,
-				"Width": 1200,
-				"Height": 24,
-				"Props": {
-					"Panels": [
-						"Ready",
-						""
-					]
-				},
-				"AnchorX": "stretch",
-				"Right": 0,
-				"AnchorY": "end"
-			}
-		]
-	}
+  "Format": 1,
+  "Name": "Table editor",
+  "Script": "",
+  "Root": {
+    "Name": "Root",
+    "Type": "canvas",
+    "X": 0,
+    "Y": 0,
+    "Width": 1200,
+    "Height": 760,
+    "Props": {},
+    "Children": [
+      {
+        "Name": "Toolbar",
+        "Type": "bar",
+        "X": 0,
+        "Y": 0,
+        "Width": 1200,
+        "Height": 76,
+        "Props": {},
+        "AnchorX": "stretch",
+        "Right": 0,
+        "Children": [
+          {
+            "Name": "OpenProjectButton",
+            "Type": "button",
+            "X": 0,
+            "Y": 0,
+            "Width": 132,
+            "Height": 28,
+            "Props": {
+              "Text": "Open project..."
+            }
+          },
+          {
+            "Name": "SaveButton",
+            "Type": "button",
+            "X": 0,
+            "Y": 0,
+            "Width": 72,
+            "Height": 28,
+            "Props": {
+              "Text": "Save"
+            }
+          },
+          {
+            "Name": "UndoButton",
+            "Type": "button",
+            "X": 0,
+            "Y": 0,
+            "Width": 64,
+            "Height": 28,
+            "Props": {
+              "Text": "Undo"
+            }
+          },
+          {
+            "Name": "RedoButton",
+            "Type": "button",
+            "X": 0,
+            "Y": 0,
+            "Width": 64,
+            "Height": 28,
+            "Props": {
+              "Text": "Redo"
+            }
+          },
+          {
+            "Name": "AccessLabel",
+            "Type": "label",
+            "X": 0,
+            "Y": 0,
+            "Width": 56,
+            "Height": 28,
+            "Props": {
+              "Text": "Access"
+            }
+          },
+          {
+            "Name": "AccessBox",
+            "Type": "combobox",
+            "X": 0,
+            "Y": 0,
+            "Width": 120,
+            "Height": 28,
+            "Props": {}
+          },
+          {
+            "Name": "FilterBox",
+            "Type": "combobox",
+            "X": 0,
+            "Y": 0,
+            "Width": 150,
+            "Height": 28,
+            "Props": {}
+          },
+          {
+            "Name": "SearchBox",
+            "Type": "textbox",
+            "X": 0,
+            "Y": 0,
+            "Width": 160,
+            "Height": 28,
+            "Props": {
+              "Text": ""
+            }
+          },
+          {
+            "Name": "ThemeBox",
+            "Type": "combobox",
+            "X": 0,
+            "Y": 0,
+            "Width": 150,
+            "Height": 28,
+            "Props": {}
+          },
+          {
+            "Name": "LanguageBox",
+            "Type": "combobox",
+            "X": 0,
+            "Y": 0,
+            "Width": 72,
+            "Height": 28,
+            "Props": {}
+          }
+        ]
+      },
+      {
+        "Name": "Body",
+        "Type": "split",
+        "X": 0,
+        "Y": 0,
+        "Width": 800,
+        "Height": 400,
+        "Props": {
+          "Axis": "vertical",
+          "Weights": [
+            0.78,
+            0.22
+          ]
+        },
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "stretch",
+        "Bottom": 0,
+        "Children": [
+          {
+            "Name": "Columns",
+            "Type": "split",
+            "X": 0,
+            "Y": 0,
+            "Width": 800,
+            "Height": 400,
+            "Props": {
+              "Axis": "horizontal",
+              "Weights": [
+                0.24,
+                0.76
+              ]
+            },
+            "AnchorX": "stretch",
+            "Right": 0,
+            "AnchorY": "stretch",
+            "Bottom": 0,
+            "Children": [
+              {
+                "Name": "Files",
+                "Type": "solutiontree",
+                "X": 8,
+                "Y": 120,
+                "Width": 280,
+                "Height": 480,
+                "Props": {
+                  "Nodes": []
+                },
+                "AnchorY": "stretch",
+                "Bottom": 0,
+                "AnchorX": "stretch",
+                "Right": 0
+              },
+              {
+                "Name": "Editor",
+                "Type": "split",
+                "X": 0,
+                "Y": 0,
+                "Width": 800,
+                "Height": 400,
+                "Props": {
+                  "Axis": "vertical",
+                  "Weights": [
+                    0.08,
+                    0.92
+                  ]
+                },
+                "AnchorX": "stretch",
+                "Right": 0,
+                "AnchorY": "stretch",
+                "Bottom": 0,
+                "Children": [
+                  {
+                    "Name": "TabBar",
+                    "Type": "bar",
+                    "X": 296,
+                    "Y": 80,
+                    "Width": 896,
+                    "Height": 40,
+                    "Props": {},
+                    "AnchorX": "stretch",
+                    "Right": 0,
+                    "Children": [
+                      {
+                        "Name": "TabsBox",
+                        "Type": "combobox",
+                        "X": 0,
+                        "Y": 0,
+                        "Width": 360,
+                        "Height": 28,
+                        "Props": {}
+                      },
+                      {
+                        "Name": "CloseTabButton",
+                        "Type": "button",
+                        "X": 0,
+                        "Y": 0,
+                        "Width": 104,
+                        "Height": 28,
+                        "Props": {
+                          "Text": "Close"
+                        }
+                      }
+                    ],
+                    "AnchorY": "stretch",
+                    "Bottom": 0
+                  },
+                  {
+                    "Name": "Grid",
+                    "Type": "datagrid",
+                    "X": 296,
+                    "Y": 128,
+                    "Width": 896,
+                    "Height": 526,
+                    "Props": {},
+                    "AnchorX": "stretch",
+                    "Right": 0,
+                    "AnchorY": "stretch",
+                    "Bottom": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "Name": "ProblemsPane",
+            "Type": "split",
+            "X": 0,
+            "Y": 0,
+            "Width": 800,
+            "Height": 400,
+            "Props": {
+              "Axis": "vertical",
+              "Weights": [
+                0.2,
+                0.8
+              ]
+            },
+            "AnchorX": "stretch",
+            "Right": 0,
+            "AnchorY": "stretch",
+            "Bottom": 0,
+            "Children": [
+              {
+                "Name": "ProblemsLabel",
+                "Type": "label",
+                "X": 8,
+                "Y": 114,
+                "Width": 300,
+                "Height": 18,
+                "Props": {
+                  "Text": "Problems"
+                },
+                "AnchorY": "stretch",
+                "AnchorX": "stretch",
+                "Right": 0,
+                "Bottom": 0
+              },
+              {
+                "Name": "Problems",
+                "Type": "listbox",
+                "X": 8,
+                "Y": 30,
+                "Width": 1184,
+                "Height": 82,
+                "Props": {
+                  "Header": "Problems",
+                  "Items": []
+                },
+                "AnchorX": "stretch",
+                "Right": 0,
+                "AnchorY": "stretch",
+                "Bottom": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "Name": "Status",
+        "Type": "statusbar",
+        "X": 0,
+        "Y": 0,
+        "Width": 1200,
+        "Height": 24,
+        "Props": {
+          "Panels": [
+            "Ready",
+            ""
+          ]
+        },
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "end"
+      }
+    ]
+  }
 }

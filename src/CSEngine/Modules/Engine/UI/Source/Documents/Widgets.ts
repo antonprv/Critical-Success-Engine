@@ -18,6 +18,7 @@ import WinStatusBar from "../Components/WinStatusBar.vue";
 import WinToast from "../Components/WinToast.vue";
 import WinTextBox from "../Components/WinTextBox.vue";
 import WinDesktop from "../Components/WinDesktop.vue";
+import WinSplit from "../Components/WinSplit.vue";
 import WinWindow from "../Components/WinWindow.vue";
 import WinSolutionTree from "../Components/WinSolutionTree.vue";
 import WinDataGrid from "../Components/WinDataGrid.vue";
@@ -37,6 +38,7 @@ import { ProgressBarController } from "../Controls/ProgressBarController";
 import { RadioGroupController } from "../Controls/RadioGroupController";
 import { SliderController } from "../Controls/SliderController";
 import { SpinnerController } from "../Controls/SpinnerController";
+import { SplitController, SplitWeights } from "../Controls/SplitController";
 import { MenuController } from "../Controls/MenuController";
 import { StatusBarController } from "../Controls/StatusBarController";
 import { ToastController } from "../Controls/ToastController";
@@ -62,6 +64,10 @@ export const enum WidgetType {
 	/** A desktop that stacks, activates and rearranges its child windows. */
 	Desktop = "desktop",
 	GroupBox = "groupbox",
+	/** A row that wraps its children when the window is too narrow for one line. */
+	Bar = "bar",
+	/** Panels that fill a row or a column. A sash moves the two sides it touches. */
+	Split = "split",
 	Label = "label",
 	Image = "image",
 	Button = "button",
@@ -363,6 +369,19 @@ export const BuiltInWidgets = new WidgetRegistry()
 		}),
 	})
 	.Register({ Type: WidgetType.GroupBox, Label: "Group box", Container: true, Size: [200, 120], Events: [], Props: [Prop("Title", "Title", PropKind.Text, "Group")], Component: GroupBoxView })
+	.Register({
+		Type: WidgetType.Bar, Label: "Bar", Container: true, Slots: ["default"], Size: [400, 36], Events: [], Props: [],
+		Component: defineComponent({ props: ViewProps, setup: (_props, { slots }) => () => h("div", { class: "win-bar" }, slots["default"]?.()) }),
+	})
+	.Register({
+		Type: WidgetType.Split, Label: "Split", Container: true, Slots: ["default"], Size: [400, 240], Events: [],
+		Props: [
+			{ ...Prop("Axis", "Axis", PropKind.Choice, "horizontal"), Choices: ["horizontal", "vertical"] },
+			Prop("Weights", "Weights", PropKind.Json, []),
+		],
+		CreateController: (node) => UseControl(new SplitController(node.Props["Axis"] === "vertical" ? "vertical" : "horizontal", SplitWeights(node.Props["Weights"], node.Children?.length ?? 0))),
+		Component: WinSplit,
+	})
 	.Register({
 		Type: WidgetType.Label, Label: "Label", Container: false, Size: [100, 16], Events: [], Props: [
 			Text("Label"), Prop("FontSize", "Font size", PropKind.Number, 11), Prop("Bold", "Bold", PropKind.Boolean, false),

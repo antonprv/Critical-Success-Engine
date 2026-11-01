@@ -51,7 +51,7 @@ describe("WinDesigner: building", () => {
 	it("starts with the given layout (or an empty one), the palette, and an empty hierarchy", () => {
 		const { wrapper } = Mount();
 		expect(wrapper.findAll('[data-group="Controls"] .win-designer__palette-item').map((i) => i.text())).toEqual([
-			"Window", "Desktop", "Group box", "Label", "Image", "Button", "Check box", "Radio buttons", "Text box", "Spinner", "Combo box", "Progress bar", "Toast", "Slider", "Stick (touch)", "Game button (touch)", "List box", "Status bar", "Menu bar", "Solution tree", "Data grid",
+			"Window", "Desktop", "Group box", "Bar", "Split", "Label", "Image", "Button", "Check box", "Radio buttons", "Text box", "Spinner", "Combo box", "Progress bar", "Toast", "Slider", "Stick (touch)", "Game button (touch)", "List box", "Status bar", "Menu bar", "Solution tree", "Data grid",
 		]);
 		// then the developer console's and the profiler's widgets, then Quasar's components, by Quasar's groups
 		expect(wrapper.findAll(".win-designer__palette-group").map((group) => group.attributes("data-group"))).toEqual(["Controls", "Developer", "Profiler", ...QuasarGroups.map((group) => `Quasar: ${group}`)]);
@@ -66,7 +66,7 @@ describe("WinDesigner: building", () => {
 
 	it("clicking a palette item adds that widget; it appears on the canvas and in the hierarchy, selected", async () => {
 		const { wrapper, designer } = Mount();
-		await wrapper.findAll(".win-designer__palette-item")[5]!.trigger("click");
+		await wrapper.findAll(".win-designer__palette-item")[7]!.trigger("click");
 		expect(designer.SelectedName).toBe("Button1");
 		expect(wrapper.find('.win-designer__canvas [data-name="Button1"]').classes()).toContain("win-layout__node--selected");
 		expect(wrapper.get(".win-designer__tree-item--selected").text()).toBe("Button1");
@@ -77,7 +77,7 @@ describe("WinDesigner: building", () => {
 		const { wrapper, designer } = Mount();
 		designer.Add(WidgetType.Window, { X: 100, Y: 100 });
 		await nextTick();
-		const item = wrapper.findAll(".win-designer__palette-item")[5]!;
+		const item = wrapper.findAll(".win-designer__palette-item")[7]!;
 		const setData = vi.fn();
 		const start = new MouseEvent("dragstart", { bubbles: true });
 		Object.defineProperty(start, "dataTransfer", { value: { setData, effectAllowed: "" } });
@@ -302,6 +302,40 @@ describe("WinDesigner: live editing", () => {
 		await wrapper.findAll(".win-designer__kit [role=option]")[1]!.trigger("click");
 		expect(wrapper.findAll(".win-designer__bar-label").map((l) => l.text())).toEqual(["Kit", "Accent", "Neutral"]);
 		expect(wrapper.find(".win-designer__tailwind [role=switch]").exists()).toBe(true);
+	});
+
+	it("layout presets open and close the side panels, and dragging a split writes its weights", async () => {
+		const { wrapper, designer } = Mount();
+		const click = async (id: string): Promise<void> => { await wrapper.get(`[data-layout="${id}"]`).trigger("click"); };
+		await click("minimal");
+		expect(wrapper.find(".win-designer__side").exists()).toBe(false);
+		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
+		await click("wide");
+		expect(wrapper.find(".win-designer__side").exists()).toBe(false);
+		expect(wrapper.find(".win-designer__details").exists()).toBe(true);
+		await click("nodes");
+		expect(wrapper.get('[data-view="nodes"]').classes()).toContain("win-tab--selected");
+		await click("code");
+		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
+		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
+		await click("design");
+		expect(wrapper.find(".win-designer__side").exists()).toBe(true);
+		expect(localStorage.getItem("cse.designer.shell")).toBe("design");
+
+		designer.Add(WidgetType.Split);
+		designer.Add(WidgetType.Label, { Parent: "Split1" });
+		designer.Add(WidgetType.Label, { Parent: "Split1" });
+		await nextTick();
+		const panes = wrapper.findAll(".win-split__pane");
+		expect(panes).toHaveLength(2);
+		for (const pane of panes) (pane.element as HTMLElement).getBoundingClientRect = () => ({ width: 120, height: 80, x: 0, y: 0, top: 0, left: 0, right: 120, bottom: 80, toJSON: () => ({}) });
+		wrapper.get(".win-split [role=separator]").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 120, clientY: 8 }));
+		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 180, clientY: 8 }));
+		window.dispatchEvent(new PointerEvent("pointerup"));
+		await nextTick();
+		expect((designer.Find("Split1")!.Props["Weights"] as number[])[0]).toBeGreaterThan(1);
+		const shown = (wrapper.vm as unknown as { $: { setupState: { designDocument: { Events: { Emit(name: string, widget: string, event: string, args: unknown[]): void; }; }; }; }; }).$.setupState.designDocument;
+		shown.Events.Emit("widget-event", "Split1", "click", []);
 	});
 });
 

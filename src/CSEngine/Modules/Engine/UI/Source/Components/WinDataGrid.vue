@@ -18,7 +18,7 @@ defineExpose({ controller: c });
 const DefaultWidth = 200;
 const view = ref<HTMLElement | null>(null);
 const box = ref<(HTMLInputElement | HTMLTextAreaElement)[]>([]);
-const template = computed(() => c.Columns.map((column) => `${column.Width ?? DefaultWidth}px`).join(" ") + " 1fr");
+const template = computed(() => c.Columns.map((column) => `minmax(28px, ${column.Width ?? DefaultWidth}fr)`).join(" "));
 
 const Mods = (event: MouseEvent | KeyboardEvent) => ({ Ctrl: event.ctrlKey || event.metaKey, Shift: event.shiftKey });
 

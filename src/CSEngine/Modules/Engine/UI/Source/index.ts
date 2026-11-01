@@ -33,6 +33,7 @@ export * from "./Controls/ScrollBarController";
 export * from "./Controls/SliderController";
 export * from "./Controls/SpinnerController";
 export * from "./Controls/SplitterController";
+export * from "./Controls/SplitController";
 export * from "./Controls/StatusBarController";
 export * from "./Controls/TabsController";
 export * from "./Controls/TextBoxController";

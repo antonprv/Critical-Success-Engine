@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
 import { join, resolve } from "node:path";
 import { FileLog } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
@@ -38,6 +38,7 @@ const log = FileLog(app.getPath("userData"));
 const Page = (variable: string, built: string): string => process.env[variable] ?? pathToFileURL(join(Binaries, built)).href;
 
 function Window(title: string, url: string): BrowserWindow {
+	Menu.setApplicationMenu(null);
 	const window = new BrowserWindow({
 		title, width: 900, height: 620, show: true,
 		backgroundColor: "#222222",

@@ -8,14 +8,18 @@
  */
 export function InstallButtonHover(root: Document = document): () => void {
 	const Button = (event: Event): HTMLElement | null => {
-		const button = (event.target as Element | null)?.closest?.(".win-button") ?? null;
+		const target = event.target;
+		if (!(target instanceof Element)) return null;
+		const button = target.closest(".win-button");
 		return button instanceof HTMLElement && !(button as HTMLButtonElement).disabled ? button : null;
 	};
 	const Leave = (event: Event): void => {
-		const button = (event.target as Element | null)?.closest?.(".win-button");
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		const button = target.closest(".win-button");
 		if (!button) return;
-		const to = (event as PointerEvent).relatedTarget as Node | null;
-		if (to && button.contains(to)) return;
+		const to = (event as PointerEvent).relatedTarget;
+		if (to instanceof Node && button.contains(to)) return;
 		button.classList.remove("win-button--hovered", "win-button--pressed");
 	};
 	const On = (cls: string): ((event: Event) => void) => (event) => { Button(event)?.classList.add(cls); };
