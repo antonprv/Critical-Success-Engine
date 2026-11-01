@@ -42,6 +42,7 @@ export * from "./Controls/TreeViewController";
 export * from "./Controls/SolutionTreeController";
 export * from "./Controls/DataGridController";
 export * from "./Controls/WindowController";
+export * from "./Controls/DockEdges";
 export * from "./Controls/WindowManager";
 
 // Components

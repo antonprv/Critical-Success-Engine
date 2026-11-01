@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, reactive, watchEffect } from "vue";
 import { HidePortalTheme, KitContextKey, ShowPortalTheme, type KitContext } from "../Core/KitContext";
-import { BabylonThemeClasses, BootstrapThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultTailwindTheme, TailwindThemeClasses, WinKit, type TailwindTheme } from "../Core/Kits";
+import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, WinKit, type TailwindTheme } from "../Core/Kits";
 import { GetTheme, type WinTheme } from "../Core/Themes";
 import { SkinClass, type Skin } from "../Skins/Skin";
 import { UseSkinStyle } from "../Skins/UseSkinStyle";
@@ -10,6 +10,7 @@ import "../Styles/classic-kit.css";
 import "../Styles/tailwind-kit.css";
 import "../Styles/bootstrap-kit.css";
 import "../Styles/babylon-kit.css";
+import "../Styles/craft-kit.css";
 import "../Styles/layout.css";
 import "../Styles/motion.css";
 import "../Styles/solution-tree.css";
@@ -24,12 +25,14 @@ const props = withDefaults(defineProps<{ theme: WinTheme; kit?: WinKit; tailwind
 
 const palette = computed(() => props.tailwind ?? (
 	props.kit === WinKit.Babylon ? { ...DefaultBabylonTheme }
-		: props.kit === WinKit.Bootstrap || props.kit === WinKit.Quasar ? { ...DefaultBootstrapTheme }
-			: { ...DefaultTailwindTheme }
+		: props.kit === WinKit.Craft ? { ...DefaultCraftTheme }
+			: props.kit === WinKit.Bootstrap || props.kit === WinKit.Quasar ? { ...DefaultBootstrapTheme }
+				: { ...DefaultTailwindTheme }
 ));
 const kitClasses = computed(() => {
 	if (props.kit === WinKit.Tailwind) return TailwindThemeClasses(palette.value);
 	if (props.kit === WinKit.Babylon) return BabylonThemeClasses(palette.value);
+	if (props.kit === WinKit.Craft) return CraftThemeClasses(palette.value);
 	if (props.kit === WinKit.Bootstrap || props.kit === WinKit.Quasar) return BootstrapThemeClasses(palette.value);
 	const info = GetTheme(props.theme);
 	return ["win-kit--classic", `win-family--${info.Family}`, info.ClassName];

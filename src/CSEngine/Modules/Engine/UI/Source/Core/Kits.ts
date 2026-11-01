@@ -15,9 +15,11 @@ export const enum WinKit {
 	Bootstrap = "bootstrap",
 	/** Babylon.js Editor chrome: Inter, 8px corners, #222 / #333 when dark. */
 	Babylon = "babylon",
+	/** PhotoCraft's Photoshop chrome: flat grey panels, 3px corners, blue #378ef0. */
+	Craft = "craft",
 }
 
-export const AllKits: readonly WinKit[] = [WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon];
+export const AllKits: readonly WinKit[] = [WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon, WinKit.Craft];
 
 /** The kit's name for people. */
 export const KitLabels: Readonly<Record<WinKit, string>> = {
@@ -26,6 +28,7 @@ export const KitLabels: Readonly<Record<WinKit, string>> = {
 	[WinKit.Quasar]: "Bootstrap",
 	[WinKit.Bootstrap]: "Bootstrap",
 	[WinKit.Babylon]: "Babylon",
+	[WinKit.Craft]: "Craft",
 };
 
 /** Every colour palette of Tailwind CSS 4, in Tailwind's order: any of them can be the accent. */
@@ -83,6 +86,16 @@ export const QuasarThemeClasses = BootstrapThemeClasses;
 export function BabylonThemeClasses(theme: TailwindTheme): string[] {
 	const classes = ["win-kit--babylon", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
 	if (theme.Accent !== DefaultBabylonTheme.Accent) classes.push("bb-brand--palette");
+	if (theme.Dark) classes.push("tw-dark");
+	return classes;
+}
+
+/** PhotoCraft's medium grey. Dark is that default; light is Photoshop's lightest panels. */
+export const DefaultCraftTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" });
+
+export function CraftThemeClasses(theme: TailwindTheme): string[] {
+	const classes = ["win-kit--craft", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
+	if (theme.Accent !== DefaultCraftTheme.Accent) classes.push("cf-brand--palette");
 	if (theme.Dark) classes.push("tw-dark");
 	return classes;
 }

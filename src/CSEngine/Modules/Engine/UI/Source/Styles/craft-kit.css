@@ -1,0 +1,341 @@
+/*
+ * The Craft kit: PhotoCraft's Photoshop chrome. Flat grey panels, 3px corners,
+ * Segoe UI, accent #378ef0. Dark is the medium grey; light is the lightest panels.
+ * A palette other than blue replaces the accent.
+ */
+.win-kit--craft {
+	--cf-primary: #378ef0;
+	--cf-secondary: #6e6e6e;
+	--cf-accent: #378ef0;
+	--cf-positive: #16a34a;
+	--cf-negative: #dc2626;
+	--cf-info: #0284c7;
+	--cf-warning: #d97706;
+	--cf-dark: #222222;
+	--cf-dark-page: #222222;
+
+	--cf-page: #f0f0f0;
+	--cf-surface: #e2e2e2;
+	--cf-card: #f0f0f0;
+	--cf-field: #ffffff;
+	--cf-ink: #141414;
+	--cf-muted: #404040;
+	--cf-faint: #787878;
+	--cf-line: #d6d6d6;
+	--cf-underline: #d6d6d6;
+	--cf-hover: #e2e2e2;
+	--cf-pressed: #cecece;
+	--cf-selected: #cccccc;
+	--cf-on-primary: #fff;
+	--cf-bar: #e2e2e2;
+	--cf-tip: #323232;
+	--cf-radius: 3px;
+	--cf-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.2), 0 1px 1px rgba(0, 0, 0, 0.14), 0 2px 1px -1px rgba(0, 0, 0, 0.12);
+	--cf-shadow-2: 0 1px 5px rgba(0, 0, 0, 0.2), 0 2px 2px rgba(0, 0, 0, 0.14), 0 3px 1px -2px rgba(0, 0, 0, 0.12);
+	--cf-shadow-4: 0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 5px rgba(0, 0, 0, 0.14), 0 1px 10px rgba(0, 0, 0, 0.12);
+	--cf-shadow-8: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
+	--cf-shadow-24: 0 11px 15px -7px rgba(0, 0, 0, 0.2), 0 24px 38px 3px rgba(0, 0, 0, 0.14), 0 9px 46px 8px rgba(0, 0, 0, 0.12);
+	--cf-ease: cubic-bezier(0.25, 0.8, 0.5, 1);
+
+	--kit-surface: var(--cf-page);
+	--kit-panel: var(--cf-surface);
+	--kit-field: var(--cf-field);
+	--kit-ink: var(--cf-ink);
+	--kit-muted: var(--cf-muted);
+	--kit-line: var(--cf-line);
+	--kit-primary: var(--cf-primary);
+	--kit-selected: var(--cf-selected);
+	--kit-selected-ink: var(--cf-ink);
+	background: var(--cf-page);
+	color: var(--cf-ink);
+	font-family: "Segoe UI", "SegoeUI", system-ui, sans-serif;
+	font-size: 14px;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	color-scheme: light;
+}
+
+/* a palette other than blue (Core/Kits.ts adds the class): its colour is the primary */
+.win-kit--craft.cf-brand--palette { --cf-primary: var(--accent-700); }
+
+.win-kit--craft.tw-dark {
+	--cf-page: #424242;
+	--cf-surface: #535353;
+	--cf-card: #535353;
+	--cf-field: #454545;
+	--cf-ink: #eeeeee;
+	--cf-muted: #d4d4d4;
+	--cf-faint: #a0a0a0;
+	--cf-line: #3e3e3e;
+	--cf-underline: #3e3e3e;
+	--cf-hover: #626262;
+	--cf-pressed: #707070;
+	--cf-selected: #6b6b6b;
+	--cf-on-primary: #fff;
+	--cf-bar: #4a4a4a;
+	--cf-tip: #323232;
+	color-scheme: dark;
+}
+.win-kit--craft.tw-dark.cf-brand--palette { --cf-primary: var(--accent-400); }
+
+.win-kit--craft,
+.win-kit--craft *,
+.win-kit--craft *::before,
+.win-kit--craft *::after { box-sizing: border-box; }
+
+/* ---------- desktop, windows (QCard, title in a QBar), taskbar (a QFooter) ---------- */
+
+.win-kit--craft .win-desktop { position: relative; display: flex; flex-direction: column; height: 100%; background: var(--cf-surface); }
+.win-kit--craft .win-desktop__area { position: relative; flex: 1; overflow: hidden; }
+
+.win-kit--craft .win-window { position: absolute; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); background: var(--cf-card); box-shadow: none; }
+.win-kit--craft .win-window--inactive { box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-window--maximized { border-radius: 0; }
+.win-kit--craft .win-window__titlebar { display: flex; flex-shrink: 0; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px; background: var(--cf-bar); color: var(--cf-ink); font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--cf-line); user-select: none; }
+.win-kit--craft .win-window--inactive .win-window__titlebar { background: var(--cf-bar); }
+.win-kit--craft .win-window__title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-kit--craft .win-window__button { position: relative; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color 0.3s var(--cf-ease); }
+.win-kit--craft .win-window__button:hover { background: rgba(255, 255, 255, 0.15); }
+.win-kit--craft .win-window__button:disabled { opacity: 0.4; cursor: default; }
+.win-kit--craft .win-window__button::before,
+.win-kit--craft .win-window__button::after { content: ""; position: absolute; left: 50%; top: 50%; }
+.win-kit--craft .win-window__button--minimize::before { width: 10px; height: 2px; transform: translate(-50%, 3px); background: currentColor; }
+.win-kit--craft .win-window__button--maximize::before { width: 10px; height: 10px; transform: translate(-50%, -50%); border: 2px solid currentColor; }
+.win-kit--craft .win-window__button--restore::before { width: 8px; height: 8px; transform: translate(-65%, -35%); border: 2px solid currentColor; }
+.win-kit--craft .win-window__button--restore::after { width: 8px; height: 8px; transform: translate(-35%, -65%); border-top: 2px solid currentColor; border-right: 2px solid currentColor; }
+.win-kit--craft .win-window__button--close::before,
+.win-kit--craft .win-window__button--close::after { width: 12px; height: 2px; background: currentColor; }
+.win-kit--craft .win-window__button--close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.win-kit--craft .win-window__button--close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.win-kit--craft .win-window__body { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 16px; }
+.win-kit--craft .win-window__body > .win-statusbar { margin: auto -16px -16px; }
+.win-kit--craft .win-window__resize { position: absolute; z-index: 2; }
+.win-kit--craft .win-window__resize--top { top: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.win-kit--craft .win-window__resize--bottom { bottom: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.win-kit--craft .win-window__resize--left { left: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.win-kit--craft .win-window__resize--right { right: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.win-kit--craft .win-window__resize--top-left { top: -4px; left: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+.win-kit--craft .win-window__resize--bottom-right { right: -4px; bottom: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+.win-kit--craft .win-window__resize--top-right { top: -4px; right: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+.win-kit--craft .win-window__resize--bottom-left { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+
+.win-kit--craft .win-taskbar { display: flex; flex-shrink: 0; gap: 4px; height: 36px; padding: 4px 8px; background: var(--cf-bar); color: var(--cf-ink); border-top: 1px solid var(--cf-line); }
+.win-kit--craft .win-taskbar__button { flex: 0 1 10rem; min-width: 0; max-width: 10rem; padding: 0 12px; border: 0; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; opacity: 0.8; }
+.win-kit--craft .win-taskbar__button:hover { background: var(--cf-hover); opacity: 1; }
+.win-kit--craft .win-taskbar__button--active { opacity: 1; background: var(--cf-page); border-bottom-color: var(--cf-primary); box-shadow: none; }
+
+/* ---------- buttons (QBtn): flat, the default one unelevated in the primary colour ---------- */
+
+.win-kit--craft .win-button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 64px; min-height: 30px; padding: 4px 12px; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); background: var(--cf-card); color: var(--cf-ink); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.4; letter-spacing: normal; text-transform: none; cursor: pointer; user-select: none; outline: 0; }
+.win-kit--craft .win-button--hovered { background: color-mix(in srgb, currentColor 8%, transparent); }
+.win-kit--craft .win-button--pressed { background: color-mix(in srgb, currentColor 18%, transparent); }
+.win-kit--craft .win-button--focused { background: color-mix(in srgb, currentColor 12%, transparent); }
+.win-kit--craft .win-button--default { background: var(--cf-primary); color: var(--cf-on-primary); box-shadow: var(--cf-shadow-2); }
+.win-kit--craft .win-button--default.win-button--hovered { background: color-mix(in srgb, var(--cf-primary) 88%, #fff); }
+.win-kit--craft .win-button--default.win-button--pressed { background: color-mix(in srgb, var(--cf-primary) 80%, #000); box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-button--default.win-button--focused { box-shadow: var(--cf-shadow-4); }
+.win-kit--craft .win-button:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- choices: QCheckbox, QRadio, QToggle ---------- */
+
+.win-kit--craft .win-checkbox,
+.win-kit--craft .win-radio,
+.win-kit--craft .win-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.win-kit--craft .win-radiogroup { display: flex; flex-direction: column; gap: 8px; }
+.win-kit--craft .win-checkbox__box { position: relative; flex-shrink: 0; width: 18px; height: 18px; border: 2px solid var(--cf-muted); border-radius: 2px; background: var(--cf-field); transition: background-color 0.22s var(--cf-ease), border-color 0.22s var(--cf-ease); outline: 0; }
+.win-kit--craft .win-checkbox__box[aria-checked="true"],
+.win-kit--craft .win-checkbox__box[aria-checked="mixed"] { border-color: var(--cf-primary); background: var(--cf-primary); }
+.win-kit--craft .win-checkbox__box[aria-checked="true"]::after { content: ""; position: absolute; left: 4px; top: 0; width: 6px; height: 11px; transform: rotate(45deg); border-right: 2px solid #fff; border-bottom: 2px solid #fff; }
+.win-kit--craft .win-checkbox__box[aria-checked="mixed"]::after { content: ""; position: absolute; left: 2px; top: 6px; width: 10px; height: 2px; background: #fff; }
+.win-kit--craft .win-radio__dot { position: relative; flex-shrink: 0; width: 20px; height: 20px; border: 2px solid var(--cf-muted); border-radius: 50%; outline: 0; transition: border-color 0.22s var(--cf-ease); }
+.win-kit--craft .win-radio__dot[aria-checked="true"] { border-color: var(--cf-primary); }
+.win-kit--craft .win-radio__dot[aria-checked="true"]::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--cf-primary); }
+.win-kit--craft .win-checkbox__box:focus-visible,
+.win-kit--craft .win-radio__dot:focus-visible { box-shadow: 0 0 0 8px color-mix(in srgb, var(--cf-primary) 15%, transparent); }
+.win-kit--craft .win-checkbox--disabled,
+.win-kit--craft .win-radio--disabled,
+.win-kit--craft .win-switch--disabled { opacity: 0.6; cursor: not-allowed; }
+
+.win-kit--craft .win-switch__track { position: relative; display: inline-flex; flex-shrink: 0; width: 34px; height: 14px; margin: 3px; border-radius: 7px; background: var(--cf-faint); outline: 0; transition: background-color 0.22s var(--cf-ease); }
+.win-kit--craft .win-switch__thumb { position: absolute; top: -3px; left: -3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: var(--cf-shadow-1); transition: transform 0.22s var(--cf-ease), background-color 0.22s var(--cf-ease); }
+.win-kit--craft .win-switch--on .win-switch__track { background: color-mix(in srgb, var(--cf-primary) 50%, transparent); }
+.win-kit--craft .win-switch--on .win-switch__thumb { transform: translateX(20px); background: var(--cf-primary); }
+.win-kit--craft .win-switch__track:focus-visible .win-switch__thumb { box-shadow: var(--cf-shadow-1), 0 0 0 8px color-mix(in srgb, var(--cf-primary) 15%, transparent); }
+
+/* ---------- fields: QInput, QSelect, a number with its arrows (standard: an underline) ---------- */
+
+.win-kit--craft .win-textbox,
+.win-kit--craft .win-spinner__edit { width: 100%; min-width: 0; height: 32px; padding: 4px 8px; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); background: var(--cf-field); color: var(--cf-ink); font: inherit; font-size: 13px; outline: 0; }
+.win-kit--craft .win-textbox:hover,
+.win-kit--craft .win-spinner__edit:hover { border-bottom-color: var(--cf-ink); }
+.win-kit--craft .win-textbox:focus,
+.win-kit--craft .win-spinner__edit:focus { border-bottom-color: var(--cf-primary); box-shadow: inset 0 -1px 0 var(--cf-primary); }
+.win-kit--craft .win-textbox::placeholder { color: var(--cf-faint); }
+.win-kit--craft textarea.win-textbox { height: auto; min-height: 80px; padding: 8px 2px; resize: vertical; }
+.win-kit--craft .win-textbox:disabled,
+.win-kit--craft .win-textbox[readonly] { border-bottom-style: dashed; color: var(--cf-muted); }
+.win-kit--craft .win-spinner { display: inline-flex; align-items: stretch; }
+.win-kit--craft .win-spinner__edit { width: 64px; }
+.win-kit--craft .win-spinner__buttons { display: flex; flex-direction: column; }
+.win-kit--craft .win-spinner__button { position: relative; flex: 1; width: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--cf-muted); cursor: pointer; }
+.win-kit--craft .win-spinner__button:hover { background: var(--cf-hover); color: var(--cf-ink); }
+.win-kit--craft .win-spinner__button:active { background: var(--cf-pressed); }
+.win-kit--craft .win-spinner__button::after { content: ""; position: absolute; left: 50%; top: 50%; border: 5px solid transparent; }
+.win-kit--craft .win-spinner__button--up::after { border-bottom-color: currentColor; transform: translate(-50%, -75%); }
+.win-kit--craft .win-spinner__button--down::after { border-top-color: currentColor; transform: translate(-50%, -25%); }
+
+.win-kit--craft .win-combobox { position: relative; display: inline-flex; align-items: center; min-width: 160px; height: 32px; padding: 0 28px 0 8px; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); background: var(--cf-field); color: var(--cf-ink); cursor: pointer; outline: 0; user-select: none; }
+.win-kit--craft .win-combobox:hover { border-bottom-color: var(--cf-ink); }
+.win-kit--craft .win-combobox:focus { border-bottom-color: var(--cf-primary); box-shadow: inset 0 -1px 0 var(--cf-primary); }
+.win-kit--craft .win-combobox__text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Quasar's arrow_drop_down: a small filled triangle */
+.win-kit--craft .win-combobox__arrow { position: absolute; right: 6px; top: 50%; border: 5px solid transparent; border-top-color: var(--cf-muted); transform: translateY(-25%); }
+.win-kit--craft .win-combobox[aria-disabled="true"] { border-bottom-style: dashed; color: var(--cf-muted); cursor: not-allowed; }
+.win-kit--craft .win-combobox__list { position: absolute; top: 100%; left: 0; right: 0; z-index: 50; margin: 2px 0 0; padding: 8px 0; list-style: none; border-radius: var(--cf-radius); background: var(--cf-card); box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-combobox__option { display: flex; align-items: center; min-height: 36px; padding: 0 16px; }
+.win-kit--craft .win-combobox__option:hover { background: var(--cf-hover); }
+.win-kit--craft .win-combobox__option[aria-selected="true"] { background: var(--cf-selected); color: var(--cf-ink); }
+.win-kit--craft .win-combobox__option[aria-disabled="true"] { opacity: 0.6; }
+
+/* ---------- progress (QLinearProgress), slider (QSlider), scroll bars (QScrollArea's) ---------- */
+
+.win-kit--craft .win-progress { position: relative; height: 4px; overflow: hidden; background: color-mix(in srgb, var(--cf-primary) 25%, transparent); }
+.win-kit--craft .win-progress__fill { height: 100%; background: var(--cf-primary); transition: width 0.3s var(--cf-ease); }
+.win-kit--craft .win-progress--paused .win-progress__fill { background: var(--cf-warning); }
+.win-kit--craft .win-progress--error .win-progress__fill { background: var(--cf-negative); }
+.win-kit--craft .win-progress--marquee .win-progress__fill { width: 35% !important; animation: cf-indeterminate 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite; }
+@keyframes cf-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+.win-kit--craft .win-slider { position: relative; height: 40px; padding: 0 10px; outline: 0; }
+.win-kit--craft .win-slider__track { position: relative; top: 18px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--cf-primary) 25%, transparent); }
+.win-kit--craft .win-slider__track::before { content: ""; position: absolute; inset: -16px 0; }
+.win-kit--craft .win-slider__thumb { position: absolute; top: -8px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--cf-primary); transition: box-shadow 0.18s var(--cf-ease); }
+.win-kit--craft .win-slider:focus-visible .win-slider__thumb,
+.win-kit--craft .win-slider__thumb:hover { box-shadow: 0 0 0 10px color-mix(in srgb, var(--cf-primary) 18%, transparent); }
+.win-kit--craft .win-slider__ticks { position: relative; top: 26px; height: 4px; }
+.win-kit--craft .win-slider__tick { position: absolute; width: 2px; height: 4px; background: color-mix(in srgb, var(--cf-primary) 50%, transparent); }
+
+.win-kit--craft .win-scrollbar { position: relative; display: flex; outline: 0; }
+.win-kit--craft .win-scrollbar--horizontal { height: 10px; }
+.win-kit--craft .win-scrollbar--vertical { flex-direction: column; width: 10px; height: 100%; }
+.win-kit--craft .win-scrollbar__button { width: 0; height: 0; padding: 0; border: 0; background: transparent; }
+.win-kit--craft .win-scrollbar__track { position: relative; flex: 1; }
+.win-kit--craft .win-scrollbar__thumb { position: absolute; border-radius: 3px; background: var(--cf-ink); opacity: 0.2; transition: opacity 0.3s; }
+.win-kit--craft .win-scrollbar__thumb:hover { opacity: 0.35; }
+.win-kit--craft .win-scrollbar--horizontal .win-scrollbar__thumb { top: 2px; bottom: 2px; }
+.win-kit--craft .win-scrollbar--vertical .win-scrollbar__thumb { left: 2px; right: 2px; }
+
+/* ---------- tabs (QTabs: an indicator under the selected one), menu bar and menus (QMenu of QItems) ---------- */
+
+.win-kit--craft .win-tabs__strip { display: flex; gap: 0; border-bottom: 1px solid var(--cf-line); }
+.win-kit--craft .win-tab { position: relative; min-height: 48px; padding: 0 16px; border: 0; background: transparent; color: var(--cf-muted); font: inherit; font-size: 14px; font-weight: 500; letter-spacing: normal; text-transform: none; cursor: pointer; transition: color 0.3s var(--cf-ease), background-color 0.3s var(--cf-ease); }
+.win-kit--craft .win-tab:hover { background: var(--cf-hover); }
+.win-kit--craft .win-tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; opacity: 0; transition: opacity 0.3s var(--cf-ease); }
+.win-kit--craft .win-tab--selected { color: var(--cf-primary); }
+.win-kit--craft .win-tab--selected::after { opacity: 1; }
+.win-kit--craft .win-tab[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.win-kit--craft .win-tabs__page { padding: 16px 0; }
+
+.win-kit--craft .win-menubar { position: relative; display: flex; flex-wrap: wrap; gap: 0; min-height: 36px; padding: 2px 8px; background: var(--cf-bar); color: var(--cf-ink); border-bottom: 1px solid var(--cf-line); outline: 0; user-select: none; }
+.win-kit--craft .win-menubar__item { padding: 6px 12px; border: 0; border-radius: var(--cf-radius); background: transparent; color: inherit; font: inherit; font-weight: 500; text-transform: none; letter-spacing: normal; cursor: pointer; }
+.win-kit--craft .win-menubar__item:hover,
+.win-kit--craft .win-menubar__item--open { background: rgba(255, 255, 255, 0.15); }
+.win-kit--craft .win-menu__levels { position: absolute; top: 100%; left: 0; z-index: 1000; display: flex; align-items: flex-start; gap: 2px; margin-top: 2px; }
+.win-kit--craft .win-menu { min-width: 200px; margin: 0; padding: 8px 0; list-style: none; border-radius: var(--cf-radius); background: var(--cf-card); color: var(--cf-ink); box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-menu__item { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 12px; min-height: 36px; padding: 0 16px; white-space: nowrap; cursor: pointer; }
+.win-kit--craft .win-menu__item--highlighted,
+.win-kit--craft .win-menu__item:hover:not(.win-menu__item--disabled) { background: var(--cf-hover); }
+.win-kit--craft .win-menu__item--disabled { opacity: 0.6; cursor: default; }
+.win-kit--craft .win-menu__item--submenu .win-menu__shortcut::after { content: ""; display: inline-block; margin-left: 8px; border: 4px solid transparent; border-left-color: currentColor; }
+.win-kit--craft .win-menu__shortcut { color: var(--cf-muted); font-size: 12px; }
+.win-kit--craft .win-menu__separator { height: 1px; margin: 8px 0; background: var(--cf-line); }
+.win-kit--craft .win-menu__check { color: var(--cf-primary); text-align: center; }
+
+/* ---------- list, tree (QList of QItems, QTable's header; QTree) ---------- */
+
+.win-kit--craft .win-listview,
+.win-kit--craft .win-tree { margin: 0; overflow: auto; list-style: none; border-radius: var(--cf-radius); background: var(--cf-card); box-shadow: var(--cf-shadow-1); cursor: default; outline: 0; user-select: none; }
+.win-kit--craft .win-listview__header,
+.win-kit--craft .win-listview__row { display: grid; grid-auto-columns: minmax(80px, 1fr); grid-auto-flow: column; }
+.win-kit--craft .win-listview__header { position: sticky; top: 0; border-bottom: 1px solid var(--cf-line); background: var(--cf-card); }
+.win-kit--craft .win-listview__column { padding: 0 16px; height: 48px; border: 0; background: transparent; color: var(--cf-muted); font: inherit; font-size: 12px; font-weight: 500; text-align: left; cursor: pointer; }
+.win-kit--craft .win-listview__column:hover { color: var(--cf-ink); }
+.win-kit--craft .win-listview__column[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
+.win-kit--craft .win-listview__column[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
+.win-kit--craft .win-listview__row { border-bottom: 1px solid var(--cf-line); }
+.win-kit--craft .win-listview__row:last-child { border-bottom: 0; }
+.win-kit--craft .win-listview__row:hover { background: var(--cf-hover); }
+.win-kit--craft .win-listview__cell { min-height: 48px; padding: 14px 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.win-kit--craft .win-listview__row--selected,
+.win-kit--craft .win-listview__row--selected:hover { background: var(--cf-selected); }
+.win-kit--craft .win-listview:focus .win-listview__row--focused { box-shadow: inset 2px 0 0 var(--cf-primary); }
+.win-kit--craft .win-tree { padding: 4px 0; }
+.win-kit--craft .win-tree__item { display: flex; align-items: center; gap: 4px; min-height: 32px; padding-right: 8px; white-space: nowrap; }
+.win-kit--craft .win-tree__label { padding: 4px; border-radius: var(--cf-radius); }
+.win-kit--craft .win-tree__item:not(:has(.win-tree__expander)) .win-tree__label { margin-left: 24px; }
+.win-kit--craft .win-tree__item:hover .win-tree__label { background: var(--cf-hover); }
+.win-kit--craft .win-tree__item--selected .win-tree__label { background: var(--cf-selected); color: var(--cf-ink); }
+.win-kit--craft .win-tree__expander { position: relative; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--cf-muted); cursor: pointer; }
+.win-kit--craft .win-tree__expander:hover { background: var(--cf-hover); }
+/* Quasar's play_arrow, turned down when open */
+.win-kit--craft .win-tree__expander::before { content: ""; position: absolute; left: 50%; top: 50%; border: 5px solid transparent; border-left: 7px solid currentColor; border-right-width: 0; transform: translate(-35%, -50%); transition: transform 0.3s var(--cf-ease); }
+.win-kit--craft .win-tree__expander[aria-label="Collapse"]::before { transform: translate(-50%, -35%) rotate(90deg); }
+
+/* ---------- toolbar (QToolbar), status bar, group box (a bordered QCard), tooltip (QTooltip) ---------- */
+
+.win-kit--craft .win-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; background: var(--cf-bar); color: var(--cf-ink); border-bottom: 1px solid var(--cf-line); }
+.win-kit--craft .win-toolbar__button { min-width: 36px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--cf-radius); background: transparent; color: inherit; font: inherit; font-weight: 500; text-transform: none; letter-spacing: normal; cursor: pointer; transition: background-color 0.3s var(--cf-ease); }
+.win-kit--craft .win-toolbar__button:hover { background: rgba(255, 255, 255, 0.15); }
+.win-kit--craft .win-toolbar__button:disabled { opacity: 0.5; cursor: default; background: transparent; }
+.win-kit--craft .win-toolbar__button--pressed,
+.win-kit--craft .win-toolbar__button--pressed:hover { background: rgba(255, 255, 255, 0.25); }
+.win-kit--craft .win-statusbar { display: flex; gap: 0; border-top: 1px solid var(--cf-line); background: var(--cf-surface); color: var(--cf-muted); font-size: 12px; }
+.win-kit--craft .win-statusbar__panel { flex: 1; min-width: 0; padding: 4px 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-kit--craft .win-statusbar__panel[style*="width"] { flex: none; border-left: 1px solid var(--cf-line); }
+.win-kit--craft .win-groupbox { margin: 0; padding: 4px 16px 16px; border: 1px solid var(--cf-line); border-radius: var(--cf-radius); }
+.win-kit--craft .win-groupbox__title { padding: 0 4px; color: var(--cf-muted); font-size: 12px; font-weight: 500; letter-spacing: 0.0333em; }
+.win-kit--craft .win-tooltip-host { position: relative; display: inline-block; }
+.win-kit--craft .win-tooltip { position: absolute; top: 100%; left: 8px; z-index: 2000; margin-top: 10px; padding: 6px 10px; border-radius: var(--cf-radius); background: var(--cf-tip); color: #fafafa; font-size: 10px; white-space: nowrap; pointer-events: none; }
+
+/* ---------- message box (a QDialog's card: text, then flat buttons) ---------- */
+
+.win-kit--craft .win-messagebox { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4); }
+.win-kit--craft .win-messagebox__dialog { position: relative; min-width: 280px; max-width: 560px; outline: 0; }
+.win-kit--craft .win-messagebox__body { display: flex; align-items: flex-start; gap: 16px; padding: 24px 24px 8px; }
+.win-kit--craft .win-messagebox__text { margin: 0; padding-top: 6px; color: var(--cf-muted); font-size: 14px; line-height: 1.5; }
+.win-kit--craft .win-messagebox__buttons { display: flex; justify-content: flex-end; gap: 8px; padding: 8px; }
+.win-kit--craft .win-messagebox__icon { position: relative; display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; font-size: 20px; font-weight: 700; }
+.win-kit--craft .win-messagebox__icon--information { background: var(--cf-info); }
+.win-kit--craft .win-messagebox__icon--information::after { content: "i"; }
+.win-kit--craft .win-messagebox__icon--question { background: var(--cf-primary); }
+.win-kit--craft .win-messagebox__icon--question::after { content: "?"; }
+.win-kit--craft .win-messagebox__icon--warning { background: var(--cf-warning); color: rgba(0, 0, 0, 0.87); }
+.win-kit--craft .win-messagebox__icon--warning::after { content: "!"; }
+.win-kit--craft .win-messagebox__icon--error { background: var(--cf-negative); }
+.win-kit--craft .win-messagebox__icon--error::after { content: "\00d7"; }
+
+/* ---------- touch controls, select list (QItems, the current one active) ---------- */
+
+.win-kit--craft .win-joystick { position: relative; width: 100%; height: 100%; touch-action: none; user-select: none; }
+.win-kit--craft .win-joystick__base { position: absolute; inset: 8%; border-radius: 50%; background: color-mix(in srgb, var(--cf-ink) 8%, transparent); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.2); }
+.win-kit--craft .win-joystick__knob { position: absolute; left: 50%; top: 50%; width: 40%; height: 40%; border-radius: 50%; background: var(--cf-card); box-shadow: var(--cf-shadow-4); }
+.win-kit--craft .win-joystick--active .win-joystick__knob { background: var(--cf-primary); box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-joystick--returning .win-joystick__knob { transition: transform 0.15s var(--cf-ease); }
+.win-kit--craft .win-joystick--disabled { opacity: 0.5; }
+.win-kit--craft .win-game-button { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--cf-primary); color: var(--cf-on-primary); font-size: 16px; font-weight: 500; text-transform: none; box-shadow: var(--cf-shadow-4); touch-action: none; user-select: none; transition: transform 0.1s var(--cf-ease), box-shadow 0.1s var(--cf-ease); }
+.win-kit--craft .win-game-button--pressed { transform: scale(0.92); box-shadow: var(--cf-shadow-8); }
+.win-kit--craft .win-game-button--disabled { opacity: 0.5; }
+.win-kit--craft .win-game-button__label { padding: 0 8px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+
+.win-kit--craft .win-selectlist { display: flex; flex-direction: column; gap: 0; }
+.win-kit--craft .win-selectlist__item { width: 100%; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--cf-radius); background: transparent; color: var(--cf-ink); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; outline: 0; }
+.win-kit--craft .win-selectlist__item:hover { background: var(--cf-hover); }
+.win-kit--craft .win-selectlist__item:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cf-primary) 50%, transparent); }
+.win-kit--craft .win-selectlist__item:disabled { opacity: 0.5; cursor: default; }
+.win-kit--craft .win-selectlist__item--current { background: var(--cf-selected); color: var(--cf-ink); font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+	.win-kit--craft .win-progress--marquee .win-progress__fill { animation: none; }
+	.win-kit--craft .win-progress__fill { transition: none; }
+}

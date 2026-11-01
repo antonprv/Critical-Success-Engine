@@ -11,7 +11,7 @@ import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse
 import type {
 	DataGridController, FrameTrackController, LabelController, LineChartController, MenuController, StatusBarController, TimingViewController, UiDocument, UiManifest, WindowController,
 } from "@cse/ui";
-import { ToolThemeIndex, WindowState } from "@cse/ui";
+import { ResizeEdge, ToolThemeIndex, WindowState } from "@cse/ui";
 import { DarkTheme, ProfilerForm, Themes, Views } from "../Source/ProfilerForm";
 import { ErrorTrace, TestMap as SourceMap } from "./Fixtures";
 import {
@@ -307,11 +307,33 @@ describe("the profiler's window", () => {
 		Object.defineProperty(area, "clientHeight", { configurable: true, value: 600 });
 		window.dispatchEvent(new Event("resize"));
 		expect(frames.Width).toBe(900);
+		const timingWindow = doc.Controller<WindowController>("TimingWindow");
+		const timersWindow = doc.Controller<WindowController>("TimersWindow");
+		const timersFar = timersWindow.X + timersWindow.Width;
+		const seam = timingWindow.X + timingWindow.Width;
+		timingWindow.BeginResize(ResizeEdge.Right, seam, timingWindow.Y + 8);
+		timingWindow.ResizeTo(seam + 40, timingWindow.Y + 8);
+		expect(timersWindow.X).toBe(timingWindow.X + timingWindow.Width);
+		expect(timersWindow.X + timersWindow.Width).toBe(timersFar);
+		timingWindow.EndResize();
+		timingWindow.MoveTo(3, 3);
+		expect(timingWindow.X).toBe(0);
+		timingWindow.BeginResize(ResizeEdge.Left, timingWindow.X, timingWindow.Y);
+		timingWindow.ResizeTo(timingWindow.X + 12, timingWindow.Y);
+		timingWindow.EndResize();
+		timingWindow.SetSize(timingWindow.Width + 1, timingWindow.Height);
+		Click(doc, "win-TimersWindow");
+		timingWindow.BeginResize(ResizeEdge.Right, timingWindow.X + timingWindow.Width, timingWindow.Y + 4);
+		timingWindow.ResizeTo(timingWindow.X + timingWindow.Width + 10, timingWindow.Y + 4);
+		timingWindow.EndResize();
+		Click(doc, "win-TimersWindow");
 		Click(doc, "win-TimersWindow");
 		Click(doc, "win-TimersWindow");
 		doc.Controller<MenuController>("Menu").Items.push({ Id: "nope", Label: "Nope" });
 		Click(doc, "nope");
 		Click(doc, "layout-free");
+		frames.MoveTo(frames.X + 6, frames.Y);
+		frames.SetSize(frames.Width + 4, frames.Height);
 		window.dispatchEvent(new Event("resize"));
 		Click(doc, "win-FramesWindow");
 		expect(frames.Visible).toBe(false);

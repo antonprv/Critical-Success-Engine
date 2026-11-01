@@ -122,6 +122,8 @@ describe("a program", () => {
 		SetProgramTheme({ Kit: "tailwind", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" } });
 		SetProgramTheme({ Kit: "bootstrap", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" } });
 		SetProgramTheme({ Kit: "quasar", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } });
+		SetProgramTheme({ Kit: "craft", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } });
+		SetProgramTheme({ Kit: "craft", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" } });
 		SetProgramTheme({ Kit: "bootstrap", Theme: "xp-blue" });
 		app.unmount();
 	});

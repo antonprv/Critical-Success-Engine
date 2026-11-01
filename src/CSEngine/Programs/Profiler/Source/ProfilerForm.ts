@@ -6,7 +6,7 @@ import {
 } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
-	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, WindowState, type DataGridController,
+	CoupleDockEdges, DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, WindowState, type DataGridController,
 	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type MenuItem,
 	type StatusBarController, type TimingViewController, type WindowController,
 } from "@cse/ui";
@@ -209,8 +209,8 @@ export class ProfilerForm extends Form {
 		);
 		for (const name of Panels) {
 			const window = this.Widget<WindowController>(name);
-			window.Events.On("move", () => this.Capture());
-			window.Events.On("resize", () => this.Capture());
+			window.Events.On("move", () => this.HoldDock(window));
+			window.Events.On("resize", () => this.OnDock(window));
 		}
 	}
 
@@ -312,9 +312,23 @@ export class ProfilerForm extends Form {
 		this.ApplyLayout();
 	}
 
+	/** A title drag in a docked layout does not slide a panel over its neighbour. */
+	private HoldDock(window: WindowController): void {
+		if (this.Applying || this.LayoutId === "free" || window.Resizing) return;
+		this.ApplyLayout();
+	}
+
+	/** A docked edge is a shared seam: the neighbour resizes with it and the pair stays flush. */
+	private OnDock(window: WindowController): void {
+		if (this.Applying || this.LayoutId === "free" || !window.Resizing) return;
+		this.Applying = true;
+		CoupleDockEdges(Panels.map((name) => this.Widget<WindowController>(name)), window);
+		this.Applying = false;
+		this.Capture();
+	}
+
 	/** A drag in a docked layout becomes the new fractions, so the next resize keeps it. */
 	private Capture(): void {
-		if (this.Applying || this.LayoutId === "free") return;
 		const area = this.AreaSize();
 		for (const name of Panels) {
 			const window = this.Widget<WindowController>(name);

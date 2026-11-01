@@ -7,18 +7,21 @@ import { defineComponent, h, nextTick, ref } from "vue";
 import { describe, expect, it } from "vitest";
 import WinThemeProvider from "../../Source/Components/WinThemeProvider.vue";
 import { HidePortalTheme, PortalHost, ShowPortalTheme, UseKit, type KitContext } from "../../Source/Core/KitContext";
-import { AllKits, BabylonThemeClasses, DefaultBabylonTheme, DefaultQuasarTheme, KitLabels, QuasarThemeClasses, WinKit } from "../../Source/Core/Kits";
+import { AllKits, BabylonThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultCraftTheme, DefaultQuasarTheme, KitLabels, QuasarThemeClasses, WinKit } from "../../Source/Core/Kits";
 import { WinTheme } from "../../Source/Core/Themes";
 
 describe("the Quasar kit", () => {
 	it("is a third kit of its own look, in Quasar's own colours by default", () => {
-		expect(AllKits).toEqual([WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon]);
+		expect(AllKits).toEqual([WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon, WinKit.Craft]);
 		expect(KitLabels[WinKit.Bootstrap]).toBe("Bootstrap");
 		expect(KitLabels[WinKit.Quasar]).toBe("Bootstrap");
 		expect(QuasarThemeClasses({ ...DefaultQuasarTheme, Dark: true })).toEqual(["win-kit--bootstrap", "tw-accent--blue", "tw-neutral--gray", "tw-dark"]);
 		expect(QuasarThemeClasses({ ...DefaultQuasarTheme, Accent: "emerald" })).toEqual(["win-kit--bootstrap", "tw-accent--emerald", "tw-neutral--gray", "bk-brand--palette"]);
 		expect(BabylonThemeClasses(DefaultBabylonTheme)).toEqual(["win-kit--babylon", "tw-accent--indigo", "tw-neutral--zinc", "tw-dark"]);
 		expect(BabylonThemeClasses({ ...DefaultBabylonTheme, Accent: "rose", Dark: false })).toEqual(["win-kit--babylon", "tw-accent--rose", "tw-neutral--zinc", "bb-brand--palette"]);
+		expect(KitLabels[WinKit.Craft]).toBe("Craft");
+		expect(CraftThemeClasses(DefaultCraftTheme)).toEqual(["win-kit--craft", "tw-accent--blue", "tw-neutral--gray", "tw-dark"]);
+		expect(CraftThemeClasses({ ...DefaultCraftTheme, Accent: "rose", Dark: false })).toEqual(["win-kit--craft", "tw-accent--rose", "tw-neutral--gray", "cf-brand--palette"]);
 	});
 
 	it("tells what is inside a provider its kit and whether it is dark; outside one, Classic and light", () => {
@@ -40,6 +43,10 @@ describe("the Quasar kit", () => {
 		expect(babylon.get(".win-root").classes()).toEqual(expect.arrayContaining(["win-kit--babylon", "tw-dark"]));
 		expect(seen!.Dark).toBe(true);
 		babylon.unmount();
+		const craft = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: WinKit.Craft }, () => h(Probe)) });
+		expect(craft.get(".win-root").classes()).toEqual(expect.arrayContaining(["win-kit--craft", "tw-dark"]));
+		expect(seen!.Dark).toBe(true);
+		craft.unmount();
 		const dark = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: WinKit.Tailwind, tailwind: { Accent: "rose", Neutral: "stone", Dark: true, Radius: "lg" } }, () => h(Probe)) });
 		expect(seen!.Dark).toBe(true);
 		expect(dark.get(".win-root").classes()).toContain("tw-accent--rose");

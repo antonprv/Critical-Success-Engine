@@ -38,6 +38,7 @@ let chromeNative: ProgramNative = new BrowserNative();
 function ChromeOf(theme: ProgramTheme): { Color: string; Symbol: string; } {
 	const dark = theme.Kit !== WinKit.Classic && theme.Tailwind?.Dark === true;
 	if (theme.Kit === WinKit.Babylon) return dark ? { Color: "#222222", Symbol: "#f4f4f5" } : { Color: "#fafafa", Symbol: "#232323" };
+	if (theme.Kit === WinKit.Craft) return dark ? { Color: "#535353", Symbol: "#eeeeee" } : { Color: "#f0f0f0", Symbol: "#141414" };
 	if (theme.Kit === WinKit.Tailwind) return dark ? { Color: "#0a0a0a", Symbol: "#fafafa" } : { Color: "#f5f5f5", Symbol: "#171717" };
 	if (theme.Kit === WinKit.Bootstrap || theme.Kit === WinKit.Quasar) return dark ? { Color: "#212529", Symbol: "#dee2e6" } : { Color: "#f8f9fa", Symbol: "#212529" };
 	return { Color: "#ece9d8", Symbol: "#000000" };

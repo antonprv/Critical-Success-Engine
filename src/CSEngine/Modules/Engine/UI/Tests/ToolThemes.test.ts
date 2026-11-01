@@ -10,7 +10,7 @@ describe("ToolThemes", () => {
 	it("lists every classic theme, then Tailwind and Quasar light and dark", () => {
 		expect(ToolThemes.map((theme) => theme.Label)).toEqual([
 			...AllThemes.map((theme) => theme.Name),
-			"Tailwind (light)", "Tailwind (dark)", "Bootstrap (light)", "Bootstrap (dark)", "Babylon (light)", "Babylon (dark)",
+			"Tailwind (light)", "Tailwind (dark)", "Bootstrap (light)", "Bootstrap (dark)", "Babylon (light)", "Babylon (dark)", "Craft (light)", "Craft (dark)",
 		]);
 		expect(ToolThemes[DefaultToolThemeIndex]!.Label).toBe("Bootstrap (dark)");
 		expect(ToolThemes.filter((theme) => theme.Kit === WinKit.Classic)).toHaveLength(AllThemes.length);

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DefaultBabylonTheme, DefaultBootstrapTheme, DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
+import { DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
 import { AllThemes, WinTheme } from "./Themes";
 
 /** A named look every engine program can wear from its theme combo. */
@@ -23,6 +23,8 @@ export const ToolThemes: readonly ToolThemePreset[] = [
 	{ Label: "Bootstrap (dark)", Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBootstrapTheme, Dark: true } },
 	{ Label: "Babylon (light)", Kit: WinKit.Babylon, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBabylonTheme, Dark: false } },
 	{ Label: "Babylon (dark)", Kit: WinKit.Babylon, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultBabylonTheme } },
+	{ Label: "Craft (light)", Kit: WinKit.Craft, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultCraftTheme, Dark: false } },
+	{ Label: "Craft (dark)", Kit: WinKit.Craft, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultCraftTheme } },
 ];
 
 export const DefaultToolThemeIndex = ToolThemes.findIndex((theme) => theme.Label === "Bootstrap (dark)");

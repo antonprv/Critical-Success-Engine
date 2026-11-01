@@ -106,6 +106,13 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public get Closed(): boolean { return this._closed; }
 	public get Dragging(): boolean { return this._drag !== null; }
 	public get Resizing(): boolean { return this._resize !== null; }
+	/** The border under the pointer, or null when the window is not being resized. */
+	public get ResizeEdge(): ResizeEdge | null { return this._resize?.Edge ?? null; }
+	/** Bounds at the moment the border drag started. */
+	public get ResizeStart(): Bounds | null {
+		const start = this._resize?.Start;
+		return start ? { X: start.X, Y: start.Y, Width: start.Width, Height: start.Height } : null;
+	}
 
 	//#region bounds
 

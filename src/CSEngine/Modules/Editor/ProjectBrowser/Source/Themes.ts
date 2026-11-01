@@ -6,5 +6,5 @@ import { ToolThemes, type ToolThemePreset } from "@cse/ui";
 /** A theme the tools can wear. The same list as the profiler and the table editor. */
 export type ThemeChoice = ToolThemePreset;
 
-/** Every theme the programs share: classic Windows, Tailwind, Bootstrap and Babylon. */
+/** Every theme the programs share: classic Windows, Tailwind, Bootstrap, Babylon and Craft. */
 export const ThemeChoices: readonly ThemeChoice[] = ToolThemes;
