@@ -313,6 +313,7 @@ describe("the profiler's window", () => {
 		const seam = timingWindow.X + timingWindow.Width;
 		timingWindow.BeginResize(ResizeEdge.Right, seam, timingWindow.Y + 8);
 		timingWindow.ResizeTo(seam + 40, timingWindow.Y + 8);
+		timingWindow.ResizeTo(seam + 120, timingWindow.Y + 8);
 		expect(timersWindow.X).toBe(timingWindow.X + timingWindow.Width);
 		expect(timersWindow.X + timersWindow.Width).toBe(timersFar);
 		timingWindow.EndResize();

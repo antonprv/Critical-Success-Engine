@@ -36,6 +36,17 @@ describe("CoupleDockEdges", () => {
 		CoupleDockEdges([left, right, below, beside, hidden, closed, minimized], left);
 		expect(right.X).toBe(left.X + left.Width);
 		expect(right.X + right.Width).toBe(400);
+		left.ResizeTo(320, 20);
+		CoupleDockEdges([left, right, below, beside, hidden, closed, minimized], left);
+		expect(right.X).toBe(left.X + left.Width);
+		expect(right.X + right.Width).toBe(400);
+		const lone = Window(0, 0, 200, 200);
+		const other = Window(200, 0, 200, 200);
+		lone.BeginResize(ResizeEdge.Right, 200, 10);
+		lone.ResizeTo(230, 10);
+		CoupleDockEdges([other], lone);
+		expect(other.X).toBe(200);
+		lone.EndResize();
 		expect(below.Y).toBe(400);
 		expect(beside.X).toBe(200);
 		left.EndResize();

@@ -6,39 +6,52 @@ import { ResizeEdge, WindowController, WindowState } from "./WindowController";
 /** How close two edges must be to count as one shared seam, in pixels. */
 const Seam = 8;
 
-interface Axis {
-	pos(window: WindowController): number;
-	size(window: WindowController): number;
-	cross(window: WindowController): number;
-	crossSize(window: WindowController): number;
-	min(window: WindowController): number;
-	place(window: WindowController, pos: number, size: number): void;
+/** Horizontal moves X and width. Vertical moves Y and height. */
+const Horizontal = true;
+const Vertical = false;
+
+function Pos(box: Box, horizontal: boolean): number { return horizontal ? box.x : box.y; }
+function Size(box: Box, horizontal: boolean): number { return horizontal ? box.w : box.h; }
+function Cross(box: Box, horizontal: boolean): number { return horizontal ? box.y : box.x; }
+function CrossSize(box: Box, horizontal: boolean): number { return horizontal ? box.h : box.w; }
+function Min(window: WindowController, horizontal: boolean): number { return horizontal ? window.MinWidth : window.MinHeight; }
+
+function LiveBox(window: WindowController): Box {
+	return { window, x: window.X, y: window.Y, w: window.Width, h: window.Height };
 }
 
-const Horizontal: Axis = {
-	pos: (window) => window.X,
-	size: (window) => window.Width,
-	cross: (window) => window.Y,
-	crossSize: (window) => window.Height,
-	min: (window) => window.MinWidth,
-	place: (window, pos, size) => { window.MoveTo(pos, window.Y); window.SetSize(size, window.Height); },
-};
-
-const Vertical: Axis = {
-	pos: (window) => window.Y,
-	size: (window) => window.Height,
-	cross: (window) => window.X,
-	crossSize: (window) => window.Width,
-	min: (window) => window.MinHeight,
-	place: (window, pos, size) => { window.MoveTo(window.X, pos); window.SetSize(window.Width, size); },
-};
-
-function Overlap(axis: Axis, a: WindowController, b: WindowController): number {
-	return Math.min(axis.cross(a) + axis.crossSize(a), axis.cross(b) + axis.crossSize(b)) - Math.max(axis.cross(a), axis.cross(b));
+function Place(window: WindowController, horizontal: boolean, pos: number, size: number): void {
+	if (horizontal) { window.MoveTo(pos, window.Y); window.SetSize(size, window.Height); return; }
+	window.MoveTo(window.X, pos);
+	window.SetSize(window.Width, size);
 }
+
+function Overlap(horizontal: boolean, a: Box, b: Box): number {
+	return Math.min(Cross(a, horizontal) + CrossSize(a, horizontal), Cross(b, horizontal) + CrossSize(b, horizontal)) - Math.max(Cross(a, horizontal), Cross(b, horizontal));
+}
+
+interface Box {
+	window: WindowController;
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+/** Positions at the first sample of a drag. Later samples must not look the neighbours up again: they have already moved. */
+const gestures = new WeakMap<WindowController, { key: string; boxes: Box[]; }>();
 
 function Live(windows: readonly WindowController[]): WindowController[] {
 	return windows.filter((window) => window.Visible && !window.Closed && window.State === WindowState.Normal);
+}
+
+function Remember(windows: readonly WindowController[], dragged: WindowController, start: { X: number; Y: number; Width: number; Height: number; }): Box[] {
+	const key = `${start.X}|${start.Y}|${start.Width}|${start.Height}`;
+	const known = gestures.get(dragged);
+	if (known?.key === key) return known.boxes;
+	const boxes = Live(windows).map((window) => ({ window, x: window.X, y: window.Y, w: window.Width, h: window.Height }));
+	gestures.set(dragged, { key, boxes });
+	return boxes;
 }
 
 /**
@@ -50,43 +63,46 @@ export function CoupleDockEdges(windows: readonly WindowController[], dragged: W
 	const start = dragged.ResizeStart;
 	if (start === null) return;
 	const edge = dragged.ResizeEdge!;
-	const live = Live(windows);
-	if ((edge & ResizeEdge.Right) !== 0) ShareFar(live, dragged, Horizontal, start.X + start.Width);
-	if ((edge & ResizeEdge.Left) !== 0) ShareNear(live, dragged, Horizontal, start.X);
-	if ((edge & ResizeEdge.Bottom) !== 0) ShareFar(live, dragged, Vertical, start.Y + start.Height);
-	if ((edge & ResizeEdge.Top) !== 0) ShareNear(live, dragged, Vertical, start.Y);
+	const boxes = Remember(windows, dragged, start);
+	if ((edge & ResizeEdge.Right) !== 0) ShareFar(boxes, dragged, Horizontal, start.X + start.Width);
+	if ((edge & ResizeEdge.Left) !== 0) ShareNear(boxes, dragged, Horizontal, start.X);
+	if ((edge & ResizeEdge.Bottom) !== 0) ShareFar(boxes, dragged, Vertical, start.Y + start.Height);
+	if ((edge & ResizeEdge.Top) !== 0) ShareNear(boxes, dragged, Vertical, start.Y);
 }
 
 /** The far edge (right or bottom) moved. Neighbours that began on that seam keep their far side. */
-function ShareFar(live: readonly WindowController[], dragged: WindowController, axis: Axis, oldSeam: number): void {
-	const neighbors = Neighbors(live, dragged, axis, (other) => Math.abs(axis.pos(other) - oldSeam) <= Seam);
+function ShareFar(boxes: readonly Box[], dragged: WindowController, horizontal: boolean, oldSeam: number): void {
+	const neighbors = Neighbors(boxes, dragged, horizontal, (box) => Math.abs(Pos(box, horizontal) - oldSeam) <= Seam);
 	if (neighbors.length === 0) return;
-	let seam = axis.pos(dragged) + axis.size(dragged);
-	const limit = Math.min(...neighbors.map((other) => axis.pos(other) + axis.size(other) - axis.min(other)));
+	const now = LiveBox(dragged);
+	let seam = Pos(now, horizontal) + Size(now, horizontal);
+	const limit = Math.min(...neighbors.map((box) => Pos(box, horizontal) + Size(box, horizontal) - Min(box.window, horizontal)));
 	if (seam > limit) {
 		seam = limit;
-		axis.place(dragged, axis.pos(dragged), seam - axis.pos(dragged));
+		Place(dragged, horizontal, Pos(now, horizontal), seam - Pos(now, horizontal));
 	}
-	for (const other of neighbors) {
-		const far = axis.pos(other) + axis.size(other);
-		axis.place(other, seam, far - seam);
+	for (const box of neighbors) {
+		const far = Pos(box, horizontal) + Size(box, horizontal);
+		Place(box.window, horizontal, seam, far - seam);
 	}
 }
 
 /** The near edge (left or top) moved. Neighbours that ended on that seam keep their near side. */
-function ShareNear(live: readonly WindowController[], dragged: WindowController, axis: Axis, oldSeam: number): void {
-	const neighbors = Neighbors(live, dragged, axis, (other) => Math.abs(axis.pos(other) + axis.size(other) - oldSeam) <= Seam);
+function ShareNear(boxes: readonly Box[], dragged: WindowController, horizontal: boolean, oldSeam: number): void {
+	const neighbors = Neighbors(boxes, dragged, horizontal, (box) => Math.abs(Pos(box, horizontal) + Size(box, horizontal) - oldSeam) <= Seam);
 	if (neighbors.length === 0) return;
-	let seam = axis.pos(dragged);
-	const limit = Math.max(...neighbors.map((other) => axis.pos(other) + axis.min(other)));
+	const now = LiveBox(dragged);
+	let seam = Pos(now, horizontal);
+	const limit = Math.max(...neighbors.map((box) => Pos(box, horizontal) + Min(box.window, horizontal)));
 	if (seam < limit) {
-		const far = axis.pos(dragged) + axis.size(dragged);
-		axis.place(dragged, limit, far - limit);
+		const far = Pos(now, horizontal) + Size(now, horizontal);
+		Place(dragged, horizontal, limit, far - limit);
 		seam = limit;
 	}
-	for (const other of neighbors) axis.place(other, axis.pos(other), seam - axis.pos(other));
+	for (const box of neighbors) Place(box.window, horizontal, Pos(box, horizontal), seam - Pos(box, horizontal));
 }
 
-function Neighbors(live: readonly WindowController[], dragged: WindowController, axis: Axis, onSeam: (other: WindowController) => boolean): WindowController[] {
-	return live.filter((other) => other !== dragged && onSeam(other) && Overlap(axis, dragged, other) >= Seam);
+function Neighbors(boxes: readonly Box[], dragged: WindowController, horizontal: boolean, onSeam: (box: Box) => boolean): Box[] {
+	const mine = boxes.find((box) => box.window === dragged);
+	return boxes.filter((box) => box !== mine && onSeam(box) && mine !== undefined && Overlap(horizontal, mine, box) >= Seam);
 }
