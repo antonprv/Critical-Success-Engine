@@ -5,12 +5,13 @@ import type { CodeHost } from "./Code/CodeSession";
 import { reactive } from "vue";
 import type { ToolTheme, UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
+import type { PlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 
 export interface DesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
-export interface DesignerApi {
+export interface DesignerApi extends Partial<PlayerHostApi> {
 	Open(file: string): Promise<DesignerProject>;
 	Read(file: string, id: string): Promise<string>;
 	IdProblem(file: string, id: string): Promise<string | null>;

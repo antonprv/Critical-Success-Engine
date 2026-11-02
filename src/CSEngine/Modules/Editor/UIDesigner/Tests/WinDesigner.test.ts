@@ -17,6 +17,9 @@ import { WinLayoutView } from "@cse/ui";
 import type { DockItem } from "@cse/ui";
 import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
 
+// The shell tests panel placement; Monaco integration is covered by CodeEditor and browser tests.
+vi.mock("../Source/Code/WinCodeEditor.vue", () => ({ default: { props: ["session", "dark"], template: '<div class="win-code" />' } }));
+
 afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
 class Greeter extends UiScript {
@@ -662,13 +665,13 @@ describe("WinDesigner: play", () => {
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Design")!.trigger("click");
 		expect(close).toHaveBeenCalledTimes(2);
 		expect(wrapper.find(".win-designer__transport").exists()).toBe(false);
-		window.cse = previous;
+		if (previous === undefined) delete window.cse; else window.cse = previous;
 		wrapper.unmount();
 	});
 
 	it("Play without a desktop host embeds the player page in the canvas", async () => {
 		const previous = window.cse;
-		window.cse = undefined;
+		delete window.cse;
 		const { wrapper } = Mount();
 		await nextTick();
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
@@ -682,7 +685,7 @@ describe("WinDesigner: play", () => {
 		await wrapper.get('[data-transport="stop"]').trigger("click");
 		expect(wrapper.find("iframe.win-designer__player").exists()).toBe(false);
 		expect(status(wrapper)[1]).toBe("Simulate");
-		window.cse = previous;
+		if (previous === undefined) delete window.cse; else window.cse = previous;
 		wrapper.unmount();
 	});
 
@@ -703,7 +706,7 @@ describe("WinDesigner: play", () => {
 		window.dispatchEvent(new Event("resize"));
 		await nextTick();
 		expect(open).toHaveBeenCalled();
-		window.cse = previous;
+		if (previous === undefined) delete window.cse; else window.cse = previous;
 		wrapper.unmount();
 	});
 

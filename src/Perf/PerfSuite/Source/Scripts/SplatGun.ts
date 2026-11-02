@@ -2,7 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "@cse/core/Engine/Core/Component";
-import { Comp, Ent, type EntityManifest } from "@cse/core/Engine/Core/EntityManifest";
+import {
+	Comp,
+	Ent,
+	type EntityManifest,
+} from "@cse/core/Engine/Core/EntityManifest";
 import { EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Projectile } from "@cse/core/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "@cse/core/Engine/Components/Sdf/SdfSplat";

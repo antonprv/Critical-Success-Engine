@@ -58,7 +58,8 @@ export default defineConfig( {
 	projects: [
 		{
 			name: "site",
-			testMatch: /^(?!.*no-physics|.*real-physics|.*dev-console).*\.spec\.ts$/,
+			testMatch:
+				/^(?!.*no-physics|.*real-physics|.*dev-console).*\.spec\.ts$/,
 			use: { baseURL: "http://127.0.0.1:4173" },
 		},
 		{

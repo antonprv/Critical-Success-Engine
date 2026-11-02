@@ -126,7 +126,7 @@ const Results = DialogResults.filter((r) => r !== DialogResult.None);
 
 //#region dragging nodes and links
 
-const pending = ref<{ From: string; Pin?: string; X: number; Y: number; } | null>(null);
+const pending = ref<{ From: string; Pin: string | undefined; X: number; Y: number; } | null>(null);
 const selected = ref<string[]>([]);
 const opened = ref<string | null>(null);
 const query = ref("");

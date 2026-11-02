@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, onBeforeUnmount, onMounted, ref, type PropType } from "vue";
+import { defineComponent, h, onBeforeUnmount, onMounted, ref, type PropType, type VNode } from "vue";
 import type { LayoutNode } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
 import { PanelShown, SlotNodes, SplitController } from "../Controls/SplitController";

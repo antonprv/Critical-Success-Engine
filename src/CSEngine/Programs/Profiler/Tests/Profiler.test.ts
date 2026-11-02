@@ -293,7 +293,8 @@ describe("the profiler's window", () => {
 		Click(doc, "layout-timing");
 		expect(doc.Controller<WindowController>("DetailsWindow").Visible).toBe(false);
 		const workspaceNames: string[] = [];
-		const walk = (node: { Name: string; Children?: { Name: string; Children?: unknown[]; }[]; }): void => {
+		type NamedNode = { Name: string; Children?: NamedNode[]; };
+		const walk = (node: NamedNode): void => {
 			workspaceNames.push(node.Name);
 			for (const child of node.Children ?? []) walk(child);
 		};
@@ -368,7 +369,7 @@ describe("the profiler's window", () => {
 		delete workspace.Children;
 		Click(doc, "win-CallersWindow");
 		await flushPromises();
-		expect(workspace.Children?.some((child) => child.Name === "CallersWindow")).toBe(true);
+		expect(doc.Find("Workspace")!.Node.Children?.some((child) => child.Name === "CallersWindow")).toBe(true);
 		unmount();
 	});
 

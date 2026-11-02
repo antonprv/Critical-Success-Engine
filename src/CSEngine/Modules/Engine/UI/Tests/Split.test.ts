@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import WinWindow from "../Source/Components/WinWindow.vue";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
 import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
+import { AnchorMode } from "../Source/Documents/Anchors";
 import { UiDocument } from "../Source/Documents/UiDocument";
 import { DragWeights, PanelShown, SlotNodes, SplitController, SplitWeights } from "../Source/Controls/SplitController";
 import type { WindowController } from "../Source/Controls/WindowController";
@@ -45,8 +46,8 @@ describe("a split in a document", () => {
 		const split = CreateNode(WidgetType.Split, "Row", 0, 0);
 		split.Props["Axis"] = "horizontal";
 		split.Props["Weights"] = [1, 3];
-		split.AnchorX = "stretch";
-		split.AnchorY = "stretch";
+		split.AnchorX = AnchorMode.Stretch;
+		split.AnchorY = AnchorMode.Stretch;
 		split.Right = 0;
 		split.Bottom = 0;
 		const left = CreateNode(WidgetType.Label, "Left", 0, 0);
@@ -57,7 +58,7 @@ describe("a split in a document", () => {
 		const document = new UiDocument(layout);
 		const weights: unknown[] = [];
 		document.Events.On("widget-event", (_name, event, args) => { if (event === "weights") weights.push(args[0]); });
-		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 }, attachTo: document.body ? undefined : undefined });
+		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 } });
 		await nextTick();
 		expect(view.get('[data-name="Right"]').classes()).not.toContain("win-layout__node--floating");
 		expect(view.findAll(".win-split__pane")).toHaveLength(3);
@@ -113,7 +114,7 @@ describe("a split in a document", () => {
 		split.Children = [top, bottom];
 		layout.Root.Children = [split];
 		const document = new UiDocument(layout);
-		const view = mount(WinLayoutView, { props: { document, width: 200, height: 400 }, attachTo: document.body });
+		const view = mount(WinLayoutView, { props: { document, width: 200, height: 400 }, attachTo: globalThis.document.body });
 		await nextTick();
 		expect(view.get(".win-split").classes()).toContain("win-split--vertical");
 		const panes = view.findAll(".win-split__pane");
@@ -160,7 +161,7 @@ describe("a split in a document", () => {
 		outer.Children = [inner, keep];
 		layout.Root.Children = [outer];
 		const document = new UiDocument(layout);
-		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 }, attachTo: document.body });
+		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 }, attachTo: globalThis.document.body });
 		await nextTick();
 		expect(view.findAll(".win-split__pane")).toHaveLength(4);
 		document.Controller<WindowController>("WinA").SetVisible(false);
@@ -252,7 +253,7 @@ describe("a split in a document", () => {
 		expect(ui.Controller<WindowController>("DockA").Preview).toBe("large");
 		expect(ui.Controller<WindowController>("DockA").Size).toBe(72);
 		const revision = ui.Structure.Revision;
-		const fromPoint = vi.fn(() => target);
+		const fromPoint = vi.fn<() => Element | null>(() => target);
 		Object.defineProperty(globalThis.document, "elementFromPoint", { configurable: true, value: fromPoint });
 		wrapper.get(".win-window__titlebar").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
 		window.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 120 }));

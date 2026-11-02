@@ -2,14 +2,16 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mount } from "@vue/test-utils";
+import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { CreateNode, NewLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { BuiltInWidgets } from "../../Source/Documents/Widgets";
 import { UiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
+
+enableAutoUnmount(afterEach);
 
 function EveryWidget(): UiLayout {
 	const layout = NewLayout("All");

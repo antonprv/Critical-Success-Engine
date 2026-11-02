@@ -148,7 +148,7 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 			},
 			BrowserWindow: class {
 				public static fromWebContents(sender: unknown): InstanceType<typeof this> | null {
-					return sender === null ? null : instances[0] ?? null;
+					return sender === null ? null : (instances[0] ?? null) as InstanceType<typeof this> | null;
 				}
 				public readonly id = 1;
 				public readonly contentView = { addChildView: vi.fn() };

@@ -46,7 +46,9 @@ export class SdfDigger extends Component {
 				Params: [ blob ? 0.8 : 1.5, 0, 0, 0 ],
 				SmoothK: 0.4,
 				MaterialId: blob ? 6 : 2,
-				Flags: this.Physics ? SdfDynamicFlags.Physics : SdfDynamicFlags.None,
+				Flags: this.Physics
+					? SdfDynamicFlags.Physics
+					: SdfDynamicFlags.None,
 			} ).Id );
 		}
 	}

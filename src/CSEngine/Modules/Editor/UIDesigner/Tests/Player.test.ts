@@ -54,7 +54,7 @@ describe("PlayerView", () => {
 		const wrong = mount(PlayerView, { attachTo: document.body });
 		expect(wrong.find('[data-name="Button1"]').exists()).toBe(false);
 		wrong.unmount();
-		window.cse = undefined;
+		delete window.cse;
 	});
 });
 

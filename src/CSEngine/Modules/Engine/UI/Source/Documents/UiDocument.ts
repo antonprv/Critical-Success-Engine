@@ -17,7 +17,7 @@ import { BuiltInWidgets, WidgetType, type WidgetRegistry } from "./Widgets";
 
 export interface UiDocumentOptions {
 	/** Scripts the layout may name. */
-	Scripts?: UiScriptRegistry;
+	Scripts?: UiScriptRegistry | undefined;
 	/** Widget types the layout uses (built-ins by default). */
 	Widgets?: WidgetRegistry;
 	/** Where ShowDialog / MessageBox calls of this UI's script put their modals. */

@@ -23,6 +23,8 @@ export default defineConfig( {
 	oxc: { decorator: { legacy: true } },
 
 	test: {
+		// Bound concurrent transforms and jsdom startup on quiet-mode laptops.
+		maxWorkers: 4,
 		// the heavy tests (meshing, render scenes) take seconds, more when
 		// every package runs at once
 		testTimeout: 30000,

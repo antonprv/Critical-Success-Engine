@@ -3,7 +3,11 @@
 
 import { Component } from "@cse/core/Engine/Core/Component";
 import { CollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
-import { Comp, Ent, type EntityManifest } from "@cse/core/Engine/Core/EntityManifest";
+import {
+	Comp,
+	Ent,
+	type EntityManifest,
+} from "@cse/core/Engine/Core/EntityManifest";
 import { Despawn, EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Shapes } from "@cse/core/Engine/Core/Shapes";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
@@ -43,7 +47,11 @@ export class SdfCannon extends Component {
 	private _timer = 0;
 
 	public override Update( dt: number ): void {
-		this._pool ??= new EntityPool( this.Engine.World, SdfCannon.Ball, { MaxSize: this.InFlight } );
+		this._pool ??= new EntityPool(
+			this.Engine.World,
+			SdfCannon.Ball,
+			{ MaxSize: this.InFlight },
+		);
 		this._timer += dt;
 		while ( this._timer >= this.Every ) {
 			this._timer -= this.Every;
@@ -66,7 +74,15 @@ export class SdfCannon extends Component {
 
 	private static Ball(): EntityManifest {
 		return Ent( "Shot", [
-			Comp( RigidBody, { Shape: Shapes.Sphere( 0.25 ), Mass: 4, Layer: CollisionLayer.Prop, ContinuousDetection: true } ),
+			Comp(
+				RigidBody,
+				{
+					Shape: Shapes.Sphere( 0.25 ),
+					Mass: 4,
+					Layer: CollisionLayer.Prop,
+					ContinuousDetection: true,
+				},
+			),
 			Comp( SdfBody, {
 				Shape: SdfShape.Sphere,
 				Params: [ 0.25, 0, 0, 0 ],
@@ -81,7 +97,10 @@ export class SdfCannon extends Component {
 	}
 }
 
-/** Sets off a body with a velocity when it starts (again, out of a pool), and sends it back after `Life` seconds. */
+/**
+ * Sets off a body with a velocity when it starts (again, out of a pool), and
+ * sends it back after `Life` seconds.
+ */
 export class Launch extends Component {
 	public Velocity = new Vec3();
 
@@ -106,6 +125,7 @@ export class Launch extends Component {
 
 	private Go(): void {
 		this._age = 0;
-		this.Entity.RequireComponent( RigidBody ).SetLinearVelocity( this.Velocity );
+		this.Entity.RequireComponent( RigidBody )
+			.SetLinearVelocity( this.Velocity );
 	}
 }

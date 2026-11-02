@@ -649,7 +649,7 @@ export function TimerRelations(
 					callers,
 					thread.Thread,
 					parent.Name,
-					ClipMs( parent.Start, parent.Ms, from, to ) || ms,
+					ClipMs( parent.Start, parent.Ms, from, to ),
 				);
 			}
 			for ( const child of thread.Spans ) {

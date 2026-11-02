@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import type { CseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
 import {
-	Analyze, Causes, ClipMs, CpuCallees, CpuCallers, CpuFrame, CpuSubtree, FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
+	Analyze, Causes, ClipMs, CpuCallees, CpuCallers, CpuFrame, CpuSubtree,
+	FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
 	TimerRelations, TimersInRange,
 	type CounterSeries,
 } from "../Source/Engine/Diagnostics/TraceAnalysis";
@@ -445,47 +446,160 @@ describe( "TraceAnalysis", () => {
 			.toEqual( ["GC Minor 1.00 ms on Main", "Render: b 9.00 ms"] );
 	} );
 
-	it( "filters timers to a window of time and names their callers and callees", () => {
+	it(
+		"filters timers to a window of time and names their callers and "
+			+ "callees",
+		() => {
+			const threads = [{
+				Thread: "GameLogic",
+				Rows: 2,
+				Waits: [],
+				Spans: [
+					{ Name: "logic", Start: 0, Ms: 50, Depth: 0 },
+					{ Name: "csharp", Start: 10, Ms: 20, Depth: 1 },
+					{ Name: "logic", Start: 60, Ms: 30, Depth: 0 },
+				],
+			}];
+
+			expect( ClipMs( 0, 50, 40, 70 ) ).toBe( 10 );
+			expect(
+				TimersInRange( threads, 0, 100 )
+					.map( ( row ) => [row.Name, row.Count, row.TotalMs] ),
+			)
+				.toEqual( [["logic", 2, 80], ["csharp", 1, 20]] );
+			expect( TimersInRange( threads, 55, 100 )[0] )
+				.toMatchObject( { Name: "logic", Count: 1, TotalMs: 30 } );
+			expect( TimerRelations( threads, "GameLogic", "csharp", 0, 100 ) )
+				.toEqual( {
+					Callers: [
+						{
+							Thread: "GameLogic",
+							Name: "logic",
+							Count: 1,
+							TotalMs: 50,
+						},
+					],
+					Callees: [],
+				} );
+			expect(
+				TimerRelations( threads, "GameLogic", "logic", 0, 100 ).Callees,
+			)
+				.toEqual(
+					[
+						{
+							Thread: "GameLogic",
+							Name: "csharp",
+							Count: 1,
+							TotalMs: 20,
+						},
+					],
+				);
+			expect( TimerRelations( threads, "Render", "logic", 0, 100 ) )
+				.toEqual( { Callers: [], Callees: [] } );
+			expect( TimersInRange( threads, 200, 300 ) ).toEqual( [] );
+		},
+	);
+
+	it(
+		"walks a sampled tree: callers, children, and the subtree under a node",
+		() => {
+			const nodes = [
+				{
+					Thread: "Render",
+					Id: 1,
+					Parent: null,
+					Depth: 0,
+					Name: "Loop",
+					Url: "",
+					Line: 0,
+					Column: 0,
+					SelfMs: 1,
+					TotalMs: 4,
+					Samples: 1,
+				},
+				{
+					Thread: "Render",
+					Id: 2,
+					Parent: 1,
+					Depth: 1,
+					Name: "Draw",
+					Url: "x.js",
+					Line: 1,
+					Column: 1,
+					SelfMs: 3,
+					TotalMs: 3,
+					Samples: 3,
+				},
+				{
+					Thread: "Logic",
+					Id: 1,
+					Parent: null,
+					Depth: 0,
+					Name: "Tick",
+					Url: "",
+					Line: 0,
+					Column: 0,
+					SelfMs: 2,
+					TotalMs: 2,
+					Samples: 1,
+				},
+			];
+
+			expect(
+				CpuCallers( nodes, "Render", 2 ).map( ( node ) => node.Name ),
+			)
+				.toEqual( ["Loop"] );
+			expect(
+				CpuCallees( nodes, "Render", 1 ).map( ( node ) => node.Name ),
+			)
+				.toEqual( ["Draw"] );
+			expect(
+				CpuSubtree( nodes, "Render", 2 )
+					.map( ( node ) => [node.Name, node.Depth] ),
+			)
+				.toEqual( [["Draw", 0]] );
+			expect( CpuSubtree( nodes, "Render", 9 ) ).toEqual( [] );
+			expect( CpuCallers( nodes, "Render", 1 ) ).toEqual( [] );
+			expect( CpuCallers( nodes, "Render", 9 ) ).toEqual( [] );
+			const descendant = {
+				...nodes[1]!, Id: 3, Parent: 2, Depth: 2, Name: "Shade",
+			};
+
+			expect(
+				CpuSubtree( [descendant, ...nodes], "Render", 1 )
+					.map( ( node ) => [node.Name, node.Depth] ),
+			).toEqual( [["Shade", 2], ["Loop", 0], ["Draw", 1]] );
+			expect(
+				CpuCallers( [{ ...descendant, Parent: 99 }], "Render", 3 ),
+			).toEqual( [] );
+		},
+	);
+
+	it( "aggregates timer relations and clips callees to the window", () => {
 		const threads = [{
-			Thread: "GameLogic",
-			Rows: 2,
-			Waits: [],
+			Thread: "GameLogic", Rows: 9, Waits: [],
 			Spans: [
-				{ Name: "logic", Start: 0, Ms: 50, Depth: 0 },
-				{ Name: "csharp", Start: 10, Ms: 20, Depth: 1 },
-				{ Name: "logic", Start: 60, Ms: 30, Depth: 0 },
+				{ Name: "outer", Start: 0, Ms: 20, Depth: 0 },
+				{ Name: "target", Start: 2, Ms: 4, Depth: 1 },
+				{ Name: "short", Start: 2, Ms: 1, Depth: 2 },
+				{ Name: "long", Start: 3, Ms: 2, Depth: 2 },
+				{ Name: "other", Start: 30, Ms: 10, Depth: 0 },
+				{ Name: "target", Start: 31, Ms: 4, Depth: 1 },
+				{ Name: "short", Start: 31, Ms: 1, Depth: 2 },
+				{ Name: "target", Start: 70, Ms: 2, Depth: 0 },
 			],
 		}];
+		const relations = TimerRelations(
+			threads, "GameLogic", "target", 0, 50,
+		);
 
-		expect( ClipMs( 0, 50, 40, 70 ) ).toBe( 10 );
-		expect( TimersInRange( threads, 0, 100 ).map( ( row ) => [row.Name, row.Count, row.TotalMs] ) )
-			.toEqual( [["logic", 2, 80], ["csharp", 1, 20]] );
-		expect( TimersInRange( threads, 55, 100 )[0] )
-			.toMatchObject( { Name: "logic", Count: 1, TotalMs: 30 } );
-		expect( TimerRelations( threads, "GameLogic", "csharp", 0, 100 ) )
-			.toEqual( {
-				Callers: [{ Thread: "GameLogic", Name: "logic", Count: 1, TotalMs: 50 }],
-				Callees: [],
-			} );
-		expect( TimerRelations( threads, "GameLogic", "logic", 0, 100 ).Callees )
-			.toEqual( [{ Thread: "GameLogic", Name: "csharp", Count: 1, TotalMs: 20 }] );
-		expect( TimerRelations( threads, "Render", "logic", 0, 100 ) )
-			.toEqual( { Callers: [], Callees: [] } );
-		expect( TimersInRange( threads, 200, 300 ) ).toEqual( [] );
-	} );
-
-	it( "walks a sampled tree: callers, children, and the subtree under a node", () => {
-		const nodes = [
-			{ Thread: "Render", Id: 1, Parent: null, Depth: 0, Name: "Loop", Url: "", Line: 0, Column: 0, SelfMs: 1, TotalMs: 4, Samples: 1 },
-			{ Thread: "Render", Id: 2, Parent: 1, Depth: 1, Name: "Draw", Url: "x.js", Line: 1, Column: 1, SelfMs: 3, TotalMs: 3, Samples: 3 },
-			{ Thread: "Logic", Id: 1, Parent: null, Depth: 0, Name: "Tick", Url: "", Line: 0, Column: 0, SelfMs: 2, TotalMs: 2, Samples: 1 },
-		];
-
-		expect( CpuCallers( nodes, "Render", 2 ).map( ( node ) => node.Name ) ).toEqual( ["Loop"] );
-		expect( CpuCallees( nodes, "Render", 1 ).map( ( node ) => node.Name ) ).toEqual( ["Draw"] );
-		expect( CpuSubtree( nodes, "Render", 2 ).map( ( node ) => [node.Name, node.Depth] ) )
-			.toEqual( [["Draw", 0]] );
-		expect( CpuSubtree( nodes, "Render", 9 ) ).toEqual( [] );
-		expect( CpuCallers( nodes, "Render", 1 ) ).toEqual( [] );
+		expect( relations.Callers.map( ( row ) => [row.Name, row.TotalMs] ) )
+			.toEqual( [["outer", 20], ["other", 10]] );
+		expect( relations.Callees.map( ( row ) => [row.Name, row.Count] ) )
+			.toEqual( [["short", 2], ["long", 1]] );
+		expect(
+			TimerRelations( threads, "GameLogic", "target", 3.5, 4.5 )
+				.Callees.map( ( row ) => [row.Name, row.TotalMs] ),
+		).toEqual( [["long", 1]] );
 	} );
 } );

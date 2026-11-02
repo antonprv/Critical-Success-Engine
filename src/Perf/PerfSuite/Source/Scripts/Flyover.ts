@@ -2,7 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "@cse/core/Engine/Core/Component";
-import { FixedCamera } from "@cse/core/Engine/Components/Camera/CameraComponent";
+import {
+	FixedCamera,
+} from "@cse/core/Engine/Components/Camera/CameraComponent";
 
 /**
  * Flies its camera round a circle above the land, looking at the ground a
