@@ -1,5 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
+import { WinNativeFrame } from "@cse/ui";
 import { TaskCompletionSource, type Task } from "@cse/task";
 import { FMath } from "@cse/fastmath";
 import type { CodeSession } from "./Code/CodeSession";
@@ -919,6 +920,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
 <template>
 	<WinThemeProvider :theme="theme" :kit="kit" :tailwind="tailwind" class="win-designer-root">
+	<WinNativeFrame title="UI Designer">
 		<div class="win-designer" tabindex="0" @keydown="OnKeyDown">
 			<div v-if="lift" class="win-designer__ghost" :style="{ left: `${lift.x}px`, top: `${lift.y}px`, width: `${lift.w}px`, height: `${lift.h}px` }" />
 			<div class="win-designer__chrome">
@@ -1194,6 +1196,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
 			<WinStatusBar :controller="status" class="win-designer__statusbar" />
 		</div>
+	</WinNativeFrame>
 	</WinThemeProvider>
 </template>
 

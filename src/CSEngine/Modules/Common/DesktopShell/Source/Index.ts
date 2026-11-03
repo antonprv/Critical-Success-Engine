@@ -5,3 +5,5 @@
 // programs made from the Program template.
 export * from "./LinuxDesktop.ts";
 export * from "./Shell.ts";
+
+export * from "./WindowChrome.ts";

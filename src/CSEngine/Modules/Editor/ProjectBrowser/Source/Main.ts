@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createApp, h, reactive } from "vue";
-import { RememberedTheme, RememberTheme, UiManager, WinThemeProvider, WinUiHost } from "@cse/ui";
+import { RememberedTheme, RememberTheme, UiManager, WinNativeFrame, WinThemeProvider, WinUiHost } from "@cse/ui";
 import BrowserText from "../Content/ProjectBrowser.ui.json?raw";
 import NewProjectText from "../Content/NewProject.ui.json?raw";
 import { MemoryProjectsApi, type ProjectsApi } from "./Api";
@@ -22,7 +22,7 @@ export function StartProjectBrowser(mount: HTMLElement, api: ProjectsApi = windo
 	const start = kept >= 0 ? kept : ThemeChoices.findIndex((choice) => choice.Label.startsWith("Windows XP"));
 	const theme = reactive<ThemeChoice>({ ...ThemeChoices[start]! });
 	createApp({
-		render: () => h(WinThemeProvider, { theme: theme.Theme, kit: theme.Kit, tailwind: theme.Tailwind, class: "project-browser" }, () => h(WinUiHost, { manager })),
+		render: () => h(WinThemeProvider, { theme: theme.Theme, kit: theme.Kit, tailwind: theme.Tailwind, class: "project-browser" }, () => h(WinNativeFrame, { title: "Project Manager" }, () => h(WinUiHost, { manager }))),
 	}).mount(mount);
 	const browser = new ProjectBrowser(manager, api, (choice) => {
 		Object.assign(theme, choice);

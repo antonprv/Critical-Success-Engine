@@ -2,6 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { contextBridge, ipcRenderer } from "electron";
+import { ExposeWindowChrome } from "../../../Common/DesktopShell/Source/WindowChrome";
+
+ExposeWindowChrome(contextBridge, ipcRenderer);
 import type { ProgramNative } from "../Source/Native";
 import { ProgramChannels, type IpcAnswer } from "./Channels";
 

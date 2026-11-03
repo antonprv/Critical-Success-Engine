@@ -3,7 +3,7 @@
 
 import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
-import { UiManager, UiScriptRegistry, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
+import { UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
 import { Application } from "./Application";
 import { BrowserNative, NativeOf, type ProgramNative } from "./Native";
 
@@ -34,7 +34,7 @@ export const DefaultProgramTheme: ProgramTheme = { Kit: WinKit.Bootstrap, Theme:
 const look = reactive<ProgramTheme>({ ...DefaultProgramTheme });
 let chromeNative: ProgramNative = new BrowserNative();
 
-/** The title bar follows the kit: a dark theme is not a light strip above the page. */
+/** The native surface behind the themed frame follows the kit's light or dark palette. */
 function ChromeOf(theme: ProgramTheme): { Color: string; Symbol: string; } {
 	const dark = theme.Kit !== WinKit.Classic && theme.Tailwind?.Dark === true;
 	if (theme.Kit === WinKit.Babylon) return dark ? { Color: "#222222", Symbol: "#f4f4f5" } : { Color: "#fafafa", Symbol: "#232323" };
@@ -69,11 +69,9 @@ export async function StartProgram(mount: Element, page: ProgramPage): Promise<A
 	SetProgramTheme(page.Theme ?? DefaultProgramTheme);
 	const app = createApp({
 		render: () => {
-			const chrome = ChromeOf(look);
-			return h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program", style: { display: "flex", flexDirection: "column" } }, () => [
-				h("header", { class: "cse-program__title", style: { height: "32px", flexShrink: 0, padding: "0 16px", lineHeight: "32px", background: chrome.Color, color: chrome.Symbol, appRegion: "drag", userSelect: "none", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", paddingRight: "calc(100% - env(titlebar-area-width, 100%) + 16px)", boxSizing: "border-box" } }, page.Name),
-				h("div", { style: { flex: 1, minHeight: 0, position: "relative", overflow: "hidden" } }, [h(WinUiHost, { manager })]),
-			]);
+			return h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program" }, () =>
+				h(WinNativeFrame, { title: page.Name, always: true }, () => h(WinUiHost, { manager })),
+			);
 		},
 	});
 	app.mount(mount);

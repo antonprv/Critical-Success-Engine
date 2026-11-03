@@ -202,7 +202,9 @@ describe("WinDesigner: details panel", () => {
 		await prop(wrapper, "Header").setValue("Files");
 		await prop(wrapper, "Items").setValue("a.txt\nb.txt\n");
 		await prop(wrapper, "Enabled").setValue(false);
-		expect(designer.Find("ListBox1")!.Props).toEqual({ Header: "Files", Items: ["a.txt", "b.txt"], Enabled: false });
+		expect(designer.Find("ListBox1")!.Props).toEqual({ FitContent: false, Header: "Files", Items: ["a.txt", "b.txt"], Enabled: false });
+		await prop(wrapper, "FitContent").setValue(true);
+		expect(designer.Find("ListBox1")!.Props["FitContent"]).toBe(true);
 		designer.Add(WidgetType.Spinner, { Parent: "Root" });
 		await nextTick();
 		await prop(wrapper, "Max").setValue("10");

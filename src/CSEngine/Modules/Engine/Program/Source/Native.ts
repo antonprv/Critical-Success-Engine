@@ -47,7 +47,7 @@ export interface ProgramNative {
 	/** Writes a file the user picked to save to (atomically: a crash leaves the old one whole). */
 	WriteText(path: string, text: string): Promise<void>;
 	SetTitle(title: string): Promise<void>;
-	/** Paints the operating system's title bar so a dark theme is not a light strip (a browser ignores it). */
+	/** Sets the native surface behind the themed frame (a browser ignores it). */
 	SetChrome?(colors: { Color: string; Symbol: string; }): Promise<void>;
 	/**
 	 * The project a file belongs to: the nearest folder above it holding a .cseproject (null: none). The folder is then

@@ -110,3 +110,5 @@ export { ListenerOf, ParseDirectiveKey, QuasarView } from "./Quasar/QuasarView";
 export const LoadQuasarCatalog = (): Promise<import("./Quasar/QuasarTypes").QuasarCatalog> => import("./Quasar/QuasarCatalog.generated.json").then((module) => module.default as unknown as import("./Quasar/QuasarTypes").QuasarCatalog);
 export { ConfigureQuasarStorage, GetQuasarServices, MemoryStore, QuasarServices, WebStorageOver, type DialogOutcome, type KeyValueStore, type QuasarOptions } from "./Quasar/QuasarServices";
 export { QuasarLanguageTable } from "./Quasar/QuasarTable.generated";
+
+export { default as WinNativeFrame } from "./Components/WinNativeFrame.vue";

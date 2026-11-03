@@ -176,3 +176,37 @@ test("the UI designer on its own (--ui-designer) asks which project the UI is fo
 	await expect(window.locator(".win-designer__project legend")).toHaveText("Project: Starfall");
 	await expect(window.locator(".win-designer__document--current")).toHaveText("FirstPersonHud");
 });
+
+
+test("the native frame follows the theme and controls its own window", async () => {
+	const page = await (await Launch()).firstWindow();
+	const frame = page.locator(".win-native-frame");
+	const title = frame.locator(":scope > header");
+	await expect(frame).toBeVisible();
+	await expect(page.locator(".win-window__button--menu")).toHaveCount(0);
+	const native = await app.browserWindow(page);
+	expect(await title.evaluate((element) => getComputedStyle(element).getPropertyValue("-webkit-app-region"))).toBe("drag");
+	const before = await title.evaluate((element) => getComputedStyle(element).backgroundColor);
+	await doc(page, "ProjectBrowser").locator('[data-name="Theme"] [role="combobox"]').click();
+	await page.locator(".win-combobox__option", { hasText: "Craft (dark)" }).click();
+	await expect(page.locator(".win-kit--craft")).toBeVisible();
+	expect(await title.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(before);
+	await title.getByRole("button", { name: "Maximize", exact: true }).click();
+	await expect.poll(() => native.evaluate((window) => window.isMaximized())).toBe(true);
+	await expect(title.getByRole("button", { name: "Restore", exact: true })).toBeVisible();
+	await native.evaluate((window) => window.unmaximize());
+	await expect(title.getByRole("button", { name: "Maximize", exact: true })).toBeVisible();
+	await title.getByRole("button", { name: "Minimize", exact: true }).click();
+	await expect.poll(() => native.evaluate((window) => window.isMinimized())).toBe(true);
+	await native.evaluate((window) => window.restore());
+	await native.evaluate((window) => window.setBounds({ width: 1024, height: 720 }));
+	await expect.poll(() => page.evaluate(() => Math.round(document.querySelector(".win-native-frame")!.getBoundingClientRect().width) === innerWidth)).toBe(true);
+	await native.evaluate((window) => window.setFullScreen(true));
+	await expect(title).toBeHidden();
+	await native.evaluate((window) => window.setFullScreen(false));
+	await expect(title).toBeVisible();
+	await page.screenshot({ path: join(tmpdir(), "cse-themed-native-frame.png") });
+	// Keep the process alive while checking that Close destroys exactly this window.
+	await app.evaluate(({ BrowserWindow }) => { new BrowserWindow({ show: false }); });
+	await Promise.all([page.waitForEvent("close"), title.getByRole("button", { name: "Close", exact: true }).click()]);
+});

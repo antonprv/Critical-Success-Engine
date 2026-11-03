@@ -2,6 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { contextBridge, ipcRenderer } from "electron";
+import { ExposeWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/WindowChrome";
+
+ExposeWindowChrome(contextBridge, ipcRenderer);
 import { DesignerChannels, ProjectChannels, SolutionChannels, type IpcResult } from "../Main/Ipc";
 
 /** Calls the main process; a failure comes back as an Error with the main process's own message. */

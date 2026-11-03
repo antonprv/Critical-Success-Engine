@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, WebContentsView } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, WebContentsView, type WebContents } from "electron";
 import { join, resolve } from "node:path";
-import { FileLog } from "../../../../Modules/Common/DesktopShell/Source/Index";
+import { FileLog, RegisterWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
@@ -44,7 +44,7 @@ function Window(title: string, url: string): BrowserWindow {
 		title, width: 900, height: 620, show: true,
 		backgroundColor: "#222222",
 		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
-		titleBarOverlay: { color: "#222222", symbolColor: "#f4f4f5", height: 32 },
+		frame: false,
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	window.setMenuBarVisibility(false);
@@ -94,6 +94,7 @@ async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>
 
 /** Embeds a player WebContentsView in the designer window (Play): a separate renderer running the layout snapshot. */
 function RegisterDesignerPlayerIpc(): void {
+	RegisterWindowChrome(ipcMain, (sender) => BrowserWindow.fromWebContents(sender as WebContents));
 	const preload = join(__dirname, "preload.cjs");
 	ipcMain.handle("designer:player-open", (event, payload: PlayerLaunch) => PlayerAnswer(async () => {
 		const parent = BrowserWindow.fromWebContents(event.sender);

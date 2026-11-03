@@ -204,6 +204,7 @@ describe("the main process", () => {
 		expect(fake.windows[0]).toMatchObject({ title: "Critical Success Engine - Projects", isolated: true });
 		expect(fake.windows[0]!.url).toMatch(/^file:\/\/.*\/Modules\/Editor\/ProjectBrowser\/index\.html$/);
 		expect(fake.windows[0]!.preload).toMatch(/preload\.cjs$/);
+		expect(await fake.handlers.get("cse:window-command")!({ sender: null }, "state")).toEqual({ Maximized: false, Fullscreen: false });
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: "/chosen" });
 		await fake.handlers.get(ProjectChannels.OpenInDesigner)!(null, "/games/Moon/Moon.cseproject");
 		expect(fake.windows[1]).toMatchObject({ title: "UI Designer", url: "http://127.0.0.1:5175/?project=%2Fgames%2FMoon%2FMoon.cseproject" });

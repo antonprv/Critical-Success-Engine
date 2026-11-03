@@ -6,7 +6,7 @@ import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { FileLog, FilesInArguments, SingleInstance } from "@cse/desktop-shell";
+import { FileLog, FilesInArguments, SingleInstance, RegisterWindowChrome } from "@cse/desktop-shell";
 import { NodeFileSystem } from "@cse/solution/node";
 import { ProgramChannels, type IpcAnswer } from "./Channels";
 
@@ -112,7 +112,6 @@ function Register(): void {
 	handle(ProgramChannels.SetChrome, (_event, colors: { Color: string; Symbol: string; }) => {
 		if (!window) return;
 		window.setBackgroundColor(colors.Color);
-		window.setTitleBarOverlay({ color: colors.Color, symbolColor: colors.Symbol, height: 32 });
 	});
 	handle(ProgramChannels.ProjectOf, (_event, file: string) => {
 		Checked(file);
@@ -147,12 +146,12 @@ function Register(): void {
 function Open(): void {
 	// Alt would otherwise drop down Electron's own File / Edit / View / Window bar.
 	Menu.setApplicationMenu(null);
+	RegisterWindowChrome(ipcMain, () => window);
 	window = new BrowserWindow({
 		title: __CSE_PROGRAM_NAME__, width: 960, height: 640, show: true, autoHideMenuBar: true,
 		backgroundColor: "#212529",
 		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
-		titleBarStyle: "hidden",
-		titleBarOverlay: { color: "#212529", symbolColor: "#dee2e6", height: 32 },
+		frame: false,
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	const smoke = Argument("--cse-smoke");

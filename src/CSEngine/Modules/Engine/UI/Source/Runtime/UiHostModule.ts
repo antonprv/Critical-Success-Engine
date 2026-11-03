@@ -3,6 +3,7 @@
 
 import { ModuleInterface, ModuleManager } from "@cse/core/modules";
 import { createApp, h, type App } from "vue";
+import WinNativeFrame from "../Components/WinNativeFrame.vue";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { ThemeOfProject } from "../Core/ThemeMemory";
 import { UiManager, type UiManagerOptions } from "../Documents/UiManager";
@@ -71,8 +72,9 @@ export default class UiHostModule extends ModuleInterface {
 		const touch = this._touch;
 		// the project's theme (its .cseproject's Ui.Theme), else the engine's
 		const look = ThemeOfProject(engine.ProjectUi.Theme);
+		const canvas = document.querySelector<HTMLCanvasElement>("#gameCanvas");
 		this._app = createApp({
-			render: () => h(WinThemeProvider, { theme: look.Theme, kit: look.Kit, tailwind: look.Tailwind, style: { background: "transparent" } }, () => [h(WinUiHost, { manager: this.Manager }), touch ? h(WinTouchOverlay, { touch }) : null]),
+			render: () => h(WinThemeProvider, { theme: look.Theme, kit: look.Kit, tailwind: look.Tailwind, style: { background: "transparent" } }, () => h(WinNativeFrame, { title: engine.PageUi?.Title ?? document.title, canvas }, () => [h(WinUiHost, { manager: this.Manager }), touch ? h(WinTouchOverlay, { touch }) : null])),
 		});
 		this._app.mount(this._element);
 	}

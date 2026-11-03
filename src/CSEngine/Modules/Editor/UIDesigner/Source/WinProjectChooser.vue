@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { DefaultToolThemeIndex, RememberedTheme, ToolThemes, WinSelectList, WinThemeProvider } from "@cse/ui";
+import { DefaultToolThemeIndex, RememberedTheme, ToolThemes, WinNativeFrame, WinSelectList, WinThemeProvider } from "@cse/ui";
 import type { KnownProjects } from "./Project";
 
 const props = defineProps<{ projects: KnownProjects; open: (file: string) => void; }>();
@@ -24,6 +24,8 @@ onMounted(async () => {
 
 <template>
 	<WinThemeProvider :kit="theme.Kit" :theme="theme.Theme" :tailwind="theme.Tailwind" class="win-designer-chooser">
+	<WinNativeFrame title="UI Designer">
+	<div class="win-designer-chooser__center">
 		<div class="win-window win-designer-chooser__window" role="dialog" aria-labelledby="project-chooser-title">
 			<div class="win-window__titlebar"><span id="project-chooser-title" class="win-window__title">Open project</span></div>
 			<div class="win-window__body win-designer-chooser__body">
@@ -33,11 +35,14 @@ onMounted(async () => {
 				<p v-else-if="rows.length === 0">No projects yet. Create one in Project Manager.</p>
 			</div>
 		</div>
+	</div>
+	</WinNativeFrame>
 	</WinThemeProvider>
 </template>
 
 <style scoped>
-.win-designer-chooser { height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+.win-designer-chooser { height: 100%; }
+.win-designer-chooser__center { height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
 .win-designer-chooser__window { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; }
 .win-designer-chooser__body { padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
 .win-designer-chooser__body p { margin: 0; }
