@@ -209,17 +209,35 @@ describe("the project panel", () => {
 
 describe("the project chooser (the designer started without a project)", () => {
 	it("asks which project the UI is for: the known projects (a missing one can't be chosen); choosing one opens it", async () => {
+		localStorage.removeItem("cse.theme.UIDesigner");
 		const open = vi.fn();
 		const projects = { List: async () => [{ Name: "Moonrise", File: "/g/Moonrise.cseproject", Exists: true, Template: "CoinHunt", Genre: "Collectathon" }, { Name: "Gone", File: "/g/Gone.cseproject", Exists: false, Template: "", Genre: "Blank" }] };
 		const view = mount(WinProjectChooser, { props: { projects, open } });
 		await settle();
+		expect(view.find(".win-root.win-kit--bootstrap.tw-dark").exists()).toBe(true);
 		const rows = view.findAll(".win-designer__project-choice");
 		expect(rows.map((r) => [r.text(), (r.element as HTMLButtonElement).disabled])).toEqual([["Moonrise (Collectathon) - /g/Moonrise.cseproject", false], ["Gone (Blank) - /g/Gone.cseproject [missing]", true]]);
 		await rows[0]!.trigger("click");
 		expect(open).toHaveBeenCalledWith("/g/Moonrise.cseproject");
 		const none = mount(WinProjectChooser, { props: { projects: { List: async () => [] }, open } });
 		await settle();
-		expect(none.text()).toContain("No projects yet: create one in the project browser.");
+		expect(none.text()).toContain("No projects yet. Create one in Project Manager.");
+		view.unmount();
+		none.unmount();
+	});
+
+	it("keeps the selected theme and shows progress and project-list failures", async () => {
+		localStorage.setItem("cse.theme.UIDesigner", JSON.stringify({ Kit: WinKit.Craft, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } }));
+		let reject!: (error: Error) => void;
+		const view = mount(WinProjectChooser, { props: { projects: { List: () => new Promise((_resolve, fail) => { reject = fail; }) }, open: vi.fn() } });
+		expect(view.find(".win-kit--craft").exists()).toBe(true);
+		expect(view.find('[role="status"]').text()).toBe("Loading projects...");
+		reject(new Error("disk unavailable"));
+		await settle();
+		expect(view.find('[role="alert"]').text()).toContain("Could not load projects.");
+		expect(view.text()).not.toContain("No projects yet.");
+		view.unmount();
+		localStorage.removeItem("cse.theme.UIDesigner");
 	});
 });
 

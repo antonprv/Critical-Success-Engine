@@ -15,7 +15,7 @@ let app: ElectronApplication;
 async function Launch(...extra: string[]): Promise<ElectronApplication> {
 	app = await electron.launch({
 		// Chromium refuses its sandbox to root (a container): only then is it switched off.
-		args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), Main, ...extra],
+		args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), Main, "--cse-profile", join(sandbox, "Profile"), ...extra],
 		env: { ...process.env, CSE_PROJECTS_REGISTRY: join(sandbox, "Projects.json"), HOME: sandbox, CSE_HOME: sandbox },
 	});
 	return app;
@@ -32,6 +32,17 @@ test.afterEach(async () => {
 
 const doc = (page: Page, id: string) => page.locator(`[data-ui="${id}"]`);
 const button = (page: Page, id: string, name: string) => doc(page, id).locator(`[data-name="${name}"] button`);
+
+test("the standalone designer shows a themed project chooser with an empty registry", async () => {
+	const window = await (await Launch("--ui-designer")).firstWindow();
+	const errors: string[] = [];
+	window.on("pageerror", (error) => errors.push(error.message));
+	await expect(window.locator(".win-root.win-kit--bootstrap.tw-dark")).toBeVisible();
+	await expect(window.getByRole("dialog", { name: "Open project" })).toBeVisible();
+	await expect(window.getByText("No projects yet. Create one in Project Manager.")).toBeVisible();
+	await window.screenshot({ path: join(tmpdir(), "cse-designer-chooser.png") });
+	expect(errors).toEqual([]);
+});
 
 test("the desktop app: the project browser creates a project from a template, opens it in a UI Designer window, wears any theme, forgets it", async () => {
 	const window = await (await Launch()).firstWindow();
