@@ -272,7 +272,7 @@ describe("WinWindow", () => {
 	});
 
 	it("the panel menu can be omitted and hiding it closes its popup", async () => {
-		const controller = Window({ MenuButton: false });
+		const controller = Window();
 		const wrapper = mount(WinWindow, { props: { controller } });
 		expect(wrapper.find('[aria-label="Panel menu"]').exists()).toBe(false);
 		controller.MenuButton = true;

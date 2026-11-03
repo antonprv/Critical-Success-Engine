@@ -102,7 +102,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		this.Minimizable = options.Minimizable ?? true;
 		this.Maximizable = options.Maximizable ?? true;
 		this.Closable = options.Closable ?? true;
-		this.MenuButton = options.MenuButton ?? true;
+		this.MenuButton = options.MenuButton ?? false;
 		this.Frameless = options.Frameless ?? false;
 	}
 

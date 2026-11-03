@@ -236,6 +236,7 @@ describe("a split in a document", () => {
 		globalThis.document.body.append(paneA, paneB);
 		Box(paneA, 240, 240);
 		Box(paneB, 260, 240);
+		ui.Controller<WindowController>("DockA").MenuButton = true;
 		const wrapper = mount(WinWindow, {
 			props: {
 				controller: ui.Controller<WindowController>("DockA"),

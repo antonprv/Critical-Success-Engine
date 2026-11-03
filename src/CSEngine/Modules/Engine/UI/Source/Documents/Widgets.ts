@@ -345,7 +345,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Component: WindowView,
 		Props: [
 			Prop("Title", "Title", PropKind.Text, "Window"), Prop("Closable", "Close box", PropKind.Boolean, true), Prop("Minimizable", "Minimize box", PropKind.Boolean, true),
-			Prop("MenuButton", "Panel menu", PropKind.Boolean, true), Prop("Maximizable", "Maximize box", PropKind.Boolean, true), Prop("Resizable", "Resizable", PropKind.Boolean, true),
+			Prop("MenuButton", "Panel menu", PropKind.Boolean, false), Prop("Maximizable", "Maximize box", PropKind.Boolean, true), Prop("Resizable", "Resizable", PropKind.Boolean, true),
 			Prop("Frameless", "Frameless (no title bar or border)", PropKind.Boolean, false),
 			Prop("AcceptButton", "Accept button (Enter)", PropKind.Text, ""), Prop("CancelButton", "Cancel button (Escape)", PropKind.Text, ""),
 			Prop("Visible", "Shown at start", PropKind.Boolean, true),
