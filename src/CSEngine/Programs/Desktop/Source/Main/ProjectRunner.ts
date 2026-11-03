@@ -9,6 +9,7 @@ import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { Task, TaskCompletionSource } from "@cse/task";
 import { PackageApp, PackageInWsl, type PackageOptions } from "./Packager";
+import { StopDevProcess } from "./Processes";
 
 /** Dev: as developed (readable); Test: hardened, with the developer console; Prod: hardened, without it. */
 export type BuildConfiguration = "Dev" | "Test" | "Prod";
@@ -435,7 +436,7 @@ export class ProjectRunner {
 	}
 
 	public Dispose(): void {
-		for (const { Process } of this._dev.values()) Process.kill();
+		for (const { Process } of this._dev.values()) StopDevProcess(Process);
 		for (const { Server } of this._hosted.values()) Server.close();
 		this._dev.clear();
 		this._hosted.clear();
@@ -473,7 +474,7 @@ export class ProjectRunner {
 		const port = await FreePort();
 		const url = `http://127.0.0.1:${port}/`;
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
-			cwd, env: { ...process.env, ...env }, stdio: "ignore", shell: process.platform === "win32",
+			cwd, env: { ...process.env, ...env }, stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
 		this._dev.set(file, { Process: child, Url: url });
 		let failure: string | null = null;
@@ -488,7 +489,7 @@ export class ProjectRunner {
 			setTimeout(() => waited.TrySetResult(), interval);
 			await waited.Task;
 		}
-		child.kill();
+		StopDevProcess(child);
 		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds`);
 	}
 
