@@ -27,6 +27,8 @@ test(
 			await page.waitForTimeout( 150 );
 			return ( await game.hudLines() ).includes( "Floor: air" );
 		}, { timeout: 30_000, intervals: [50] } ).toBe( true );
-		await game.expectHud( /^Floor: Floor$/ );
+		// The shuttle can move underneath the player during the jump.
+		await game.expectHud( /^Floor: (?!air$).+$/ );
+		await game.expectHud( /^Speed: 0\.0 m\/s\s+Vertical: 0\.0$/ );
 	},
 );

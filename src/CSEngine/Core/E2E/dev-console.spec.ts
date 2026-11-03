@@ -124,7 +124,8 @@ test.describe( "the developer console in a Test build", () => {
 					{ hasText: /^Trace started \(\d+ threads\)\.$/u },
 				),
 			).toBeVisible();
-			await page.waitForTimeout( 1500 );
+			// Software rendering needs a longer window to record a useful trace.
+			await page.waitForTimeout( 3000 );
 			await input.fill( "Trace.Stop" );
 			await page.keyboard.press( "Enter" );
 			const saved = console.locator(
