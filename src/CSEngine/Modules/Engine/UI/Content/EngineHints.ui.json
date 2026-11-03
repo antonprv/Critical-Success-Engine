@@ -22,8 +22,11 @@
         "Props": {
           "Header": "Hints",
           "Items": [],
-          "Enabled": true
-        }
+          "Enabled": true,
+          "FitContent": true
+        },
+        "AnchorX": "stretch",
+        "Right": 8
       }
     ]
   }

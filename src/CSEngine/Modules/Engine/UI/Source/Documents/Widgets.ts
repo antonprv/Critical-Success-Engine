@@ -298,7 +298,7 @@ const ImageView = defineComponent({
 
 const ListBoxView = defineComponent({
 	props: ViewProps,
-	setup: (props) => () => h(WinListView, { controller: props.controller as ListViewController<unknown>, columns: [{ Key: "text", Label: props.node.Props["Header"] as string }] }),
+	setup: (props) => () => h(WinListView, { controller: props.controller as ListViewController<unknown>, fitContent: props.node.Props["FitContent"] === true, columns: [{ Key: "text", Label: props.node.Props["Header"] as string }] }),
 });
 
 const ComboBoxView = defineComponent({
@@ -345,14 +345,14 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Component: WindowView,
 		Props: [
 			Prop("Title", "Title", PropKind.Text, "Window"), Prop("Closable", "Close box", PropKind.Boolean, true), Prop("Minimizable", "Minimize box", PropKind.Boolean, true),
-			Prop("Maximizable", "Maximize box", PropKind.Boolean, true), Prop("Resizable", "Resizable", PropKind.Boolean, true),
+			Prop("MenuButton", "Panel menu", PropKind.Boolean, true), Prop("Maximizable", "Maximize box", PropKind.Boolean, true), Prop("Resizable", "Resizable", PropKind.Boolean, true),
 			Prop("Frameless", "Frameless (no title bar or border)", PropKind.Boolean, false),
 			Prop("AcceptButton", "Accept button (Enter)", PropKind.Text, ""), Prop("CancelButton", "Cancel button (Escape)", PropKind.Text, ""),
 			Prop("Visible", "Shown at start", PropKind.Boolean, true),
 		],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new WindowController({ Title: p.text("Title"), X: node.X, Y: node.Y, Width: node.Width, Height: node.Height, Closable: p.flag("Closable"), Minimizable: p.flag("Minimizable"), Maximizable: p.flag("Maximizable"), Resizable: p.flag("Resizable"), Frameless: p.flag("Frameless"), Visible: p.flag("Visible") }));
+			return UseControl(new WindowController({ Title: p.text("Title"), X: node.X, Y: node.Y, Width: node.Width, Height: node.Height, Closable: p.flag("Closable"), MenuButton: p.flag("MenuButton"), Minimizable: p.flag("Minimizable"), Maximizable: p.flag("Maximizable"), Resizable: p.flag("Resizable"), Frameless: p.flag("Frameless"), Visible: p.flag("Visible") }));
 		},
 	})
 	.Register({
@@ -495,7 +495,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 	})
 	.Register({
 		Type: WidgetType.ListBox, Label: "List box", Container: false, Size: [180, 120], Events: ["selection-change", "activate"], Component: ListBoxView,
-		Props: [Prop("Header", "Header", PropKind.Text, "Name"), Prop("Items", "Items", PropKind.Lines, ["Item 1", "Item 2", "Item 3"]), Enabled],
+		Props: [Prop("FitContent", "Fit contents (wrap text and grow)", PropKind.Boolean, false), Prop("Header", "Header", PropKind.Text, "Name"), Prop("Items", "Items", PropKind.Lines, ["Item 1", "Item 2", "Item 3"]), Enabled],
 		CreateController: (node) => UseControl(new ListViewController({ Items: P(node).lines("Items").map((item) => ({ text: item })), SelectionMode: SelectionMode.Single, Enabled: P(node).flag("Enabled") })),
 	})
 	.Register({

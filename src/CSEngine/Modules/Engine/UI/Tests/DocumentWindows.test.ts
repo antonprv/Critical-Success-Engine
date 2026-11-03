@@ -19,6 +19,14 @@ function Form(): UiDocument {
 }
 
 describe( "windows of a UI document", () => {
+	it( "the designer's panel menu option reaches the window controller", () => {
+		const layout = NewLayout( "Form" );
+		const node = CreateNode( WidgetType.Window, "Main", 0, 0 );
+		node.Props["MenuButton"] = false;
+		layout.Root.Children!.push( node );
+		expect( new UiDocument( layout ).Controller<WindowController>( "Main" ).MenuButton ).toBe( false );
+	} );
+
 	it( "closing the main window closes the document with Cancel; a canceled close keeps both open", () => {
 		const document = Form();
 		const veto = document.Events.On( "closing", ( event ) => event.Cancel() );

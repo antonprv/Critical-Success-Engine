@@ -271,6 +271,23 @@ describe("WinWindow", () => {
 		wrapper.unmount();
 	});
 
+	it("the panel menu can be omitted and hiding it closes its popup", async () => {
+		const controller = Window({ MenuButton: false });
+		const wrapper = mount(WinWindow, { props: { controller } });
+		expect(wrapper.find('[aria-label="Panel menu"]').exists()).toBe(false);
+		controller.MenuButton = true;
+		await nextTick();
+		await wrapper.get('[aria-label="Panel menu"]').trigger("click");
+		expect(wrapper.find(".win-window__menu").exists()).toBe(true);
+		controller.MenuButton = false;
+		await nextTick();
+		expect(wrapper.find(".win-window__menu").exists()).toBe(false);
+		controller.MenuButton = true;
+		await nextTick();
+		expect(wrapper.find(".win-window__menu").exists()).toBe(false);
+		wrapper.unmount();
+	});
+
 	it("a frameless window has no title bar, buttons or resize edges: only its body", () => {
 		const wrapper = mount(WinWindow, { props: { controller: Window({ Frameless: true }) }, slots: { default: "<p>Hello</p>" } });
 		expect(wrapper.get(".win-window").classes()).toContain("win-window--frameless");

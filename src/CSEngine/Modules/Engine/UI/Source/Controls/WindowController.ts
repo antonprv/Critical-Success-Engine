@@ -35,6 +35,8 @@ export interface WindowOptions extends ControlOptions {
 	Minimizable?: boolean;
 	Maximizable?: boolean;
 	Closable?: boolean;
+	/** Whether the title bar offers the panel preview and size menu. */
+	MenuButton?: boolean;
 	/** No title bar, border, shadow or resize edges: the window is just a surface (the host's own window is the frame). */
 	Frameless?: boolean;
 }
@@ -68,6 +70,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public Minimizable: boolean;
 	public Maximizable: boolean;
 	public Closable: boolean;
+	public MenuButton: boolean;
 	public Frameless: boolean;
 	/** How crowded the panel's preview is: small, medium or large. */
 	public Preview = "medium";
@@ -99,6 +102,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		this.Minimizable = options.Minimizable ?? true;
 		this.Maximizable = options.Maximizable ?? true;
 		this.Closable = options.Closable ?? true;
+		this.MenuButton = options.MenuButton ?? true;
 		this.Frameless = options.Frameless ?? false;
 	}
 

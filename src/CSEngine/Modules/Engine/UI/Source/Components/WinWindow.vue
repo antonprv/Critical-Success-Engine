@@ -46,6 +46,7 @@ const Edges: { Edge: ResizeEdge; Name: string; }[] = [
 ];
 
 const menu = ref(false);
+watch(() => c.MenuButton, () => { menu.value = false; });
 const previews = ["small", "medium", "large"] as const;
 
 function OnTitlePointerDown(event: PointerEvent): void {
@@ -135,8 +136,8 @@ function OnTitleDoubleClick(): void {
 	>
 		<header v-if="!c.Frameless" class="win-window__titlebar" @pointerdown="OnTitlePointerDown" @dblclick="OnTitleDoubleClick">
 			<span class="win-window__title">{{ c.Title }}</span>
-			<button type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" @pointerdown.stop @click="menu = !menu">⋮</button>
-			<div v-if="menu" class="win-window__menu" @pointerdown.stop>
+			<button v-if="c.MenuButton" type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" @pointerdown.stop @click="menu = !menu">⋮</button>
+			<div v-if="c.MenuButton && menu" class="win-window__menu" @pointerdown.stop>
 				<div class="win-window__previews">
 					<button
 						v-for="preview in previews"

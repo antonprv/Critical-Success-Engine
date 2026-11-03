@@ -10,7 +10,7 @@ export interface ListColumn<Item> {
 	Compare?: (a: Item, b: Item) => number;
 }
 
-const props = defineProps<{ controller: ListViewController<T>; columns: ListColumn<T>[]; }>();
+const props = defineProps<{ controller: ListViewController<T>; columns: ListColumn<T>[]; fitContent?: boolean; }>();
 const emit = defineEmits<{ "selection-change": [indices: number[]]; activate: [index: number, item: T]; sort: [column: string, direction: SortDirection]; }>();
 
 const c = UseControl(props.controller);
@@ -31,7 +31,7 @@ function AriaSort(column: ListColumn<T>): "none" | "ascending" | "descending" {
 </script>
 
 <template>
-	<div role="grid" class="win-listview" tabindex="0" @keydown="c.KeyDown($event.code, Mods($event))">
+	<div role="grid" class="win-listview" :class="{ 'win-listview--fit-content': fitContent }" tabindex="0" @keydown="c.KeyDown($event.code, Mods($event))">
 		<div role="row" class="win-listview__header">
 			<button
 				v-for="column in columns"
