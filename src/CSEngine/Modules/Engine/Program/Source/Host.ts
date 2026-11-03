@@ -68,7 +68,13 @@ export async function StartProgram(mount: Element, page: ProgramPage): Promise<A
 	chromeNative = page.Native ?? NativeOf();
 	SetProgramTheme(page.Theme ?? DefaultProgramTheme);
 	const app = createApp({
-		render: () => h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program" }, () => h(WinUiHost, { manager })),
+		render: () => {
+			const chrome = ChromeOf(look);
+			return h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program", style: { display: "flex", flexDirection: "column" } }, () => [
+				h("header", { class: "cse-program__title", style: { height: "32px", flexShrink: 0, padding: "0 16px", lineHeight: "32px", background: chrome.Color, color: chrome.Symbol, appRegion: "drag", userSelect: "none", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", paddingRight: "calc(100% - env(titlebar-area-width, 100%) + 16px)", boxSizing: "border-box" } }, page.Name),
+				h("div", { style: { flex: 1, minHeight: 0, position: "relative", overflow: "hidden" } }, [h(WinUiHost, { manager })]),
+			]);
+		},
 	});
 	app.mount(mount);
 	const native = chromeNative;

@@ -45,7 +45,7 @@ function ReadProject(file: string): ProjectFacts {
 function PackageJson(out: string, project: ProjectFacts): Plugin {
 	return {
 		name: "cse-program-package",
-		closeBundle(): void {
+		writeBundle(): void {
 			writeFileSync(resolve(out, "package.json"), `${JSON.stringify({ name: project.Name.toLowerCase(), productName: project.Name, version: project.Version, main: "main.cjs" }, null, 2)}\n`);
 		},
 	};

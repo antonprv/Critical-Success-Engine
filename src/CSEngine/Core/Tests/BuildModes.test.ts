@@ -161,6 +161,11 @@ describe( "the four build modes", () => {
 			const plugin = SymbolsPlugin( "Prod" );
 
 			( plugin.configResolved as Hook )( { build: { outDir: out } } );
+			// A failed build preserves its previous output and original error.
+			await ( plugin.closeBundle as Hook )();
+			expect( existsSync( join( out, "assets", "index.js.map" ) ) )
+				.toBe( true );
+			( plugin.writeBundle as Hook )();
 			await ( plugin.closeBundle as Hook )();
 			expect( existsSync( join( out, "assets", "index.js.map" ) ) )
 				.toBe( false );
@@ -193,6 +198,7 @@ describe( "the four build modes", () => {
 			const dev = SymbolsPlugin( "Dev" );
 
 			( dev.configResolved as Hook )( { build: { outDir: out } } );
+			( dev.writeBundle as Hook )();
 			await ( dev.closeBundle as Hook )();
 			expect( existsSync( join( out, "x.map" ) ) ).toBe( true );
 			expect( await MoveSymbols( out ) ).toEqual( ["x.map"] );

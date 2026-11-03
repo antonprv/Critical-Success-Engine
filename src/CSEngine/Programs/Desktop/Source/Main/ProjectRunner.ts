@@ -239,11 +239,16 @@ server.listen(0, "127.0.0.1", () => {
 		Menu.setApplicationMenu(null);
 		main = new BrowserWindow({ width: 1280, height: 720, autoHideMenuBar: true, webPreferences: {
 			contextIsolation: true, nodeIntegration: false, sandbox: true,
-			preload: join(root, "electron-preload.cjs"),
+			preload: join(shell, "electron-preload.cjs"),
 		} });
 		const smoke = argument("--cse-smoke");
 		if (smoke !== null) {
-			main.webContents.once("did-finish-load", () => setTimeout(() => { log("smoke: ok"); app.exit(0); }, Number(smoke || 10) * 1000));
+			main.webContents.once("did-finish-load", () => setTimeout(() => {
+				void main.webContents.executeJavaScript("typeof window.cseDesktop === 'object'").then((ready) => {
+					log(ready ? "smoke: ok" : "smoke: desktop bridge did not start");
+					app.exit(ready ? 0 : 1);
+				}, () => { log("smoke: desktop bridge check failed"); app.exit(1); });
+			}, Number(smoke || 10) * 1000));
 			main.webContents.once("did-fail-load", (_event, code, reason) => { log("smoke: load failed " + code + " " + reason); app.exit(1); });
 		}
 		// A crashed page is logged and loaded again rather than left blank.

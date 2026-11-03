@@ -62,6 +62,7 @@ function Smoke(exe, profile) {
 	console.log(`smoke: ${(statSync(exe).size / 1024 / 1024).toFixed(1)} MB, exit ${run.status ?? run.error?.message}, ${((Date.now() - started) / 1000).toFixed(1)} s`);
 	console.log(text.trim().replace(/^/gm, "  log: "));
 	if (run.status !== 0) Fail(`the program exited with ${run.status ?? run.error?.message}`);
+	else if (/page:.*(?:Uncaught|Error:)|uncaught:/i.test(text)) Fail("the page or shell reported an error");
 	else if (!text.includes("smoke: ok")) Fail("the page did not report having loaded");
 	else console.log("smoke: OK");
 }

@@ -113,10 +113,15 @@ describe("a program", () => {
 		});
 		await flushPromises();
 		expect(mount.querySelector(".win-kit--tailwind")).not.toBeNull();
+		const title = mount.querySelector<HTMLElement>(".cse-program__title")!;
+		expect(title.textContent).toBe("Themed");
+		expect(title.style.height).toBe("32px");
+		expect(title.style.background).toBe("rgb(10, 10, 10)");
 		SetProgramTheme({ Kit: "classic", Theme: "xp-blue" });
 		await flushPromises();
 		expect(ProgramLook().Tailwind).toBeUndefined();
 		expect(mount.querySelector(".win-kit--classic")).not.toBeNull();
+		expect(title.style.background).toBe("rgb(236, 233, 216)");
 		SetProgramTheme({ Kit: "babylon", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "lg" } });
 		SetProgramTheme({ Kit: "babylon", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: false, Radius: "lg" } });
 		SetProgramTheme({ Kit: "tailwind", Theme: "xp-blue", Tailwind: { Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" } });

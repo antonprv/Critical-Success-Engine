@@ -149,6 +149,7 @@ function Open(): void {
 	window = new BrowserWindow({
 		title: __CSE_PROGRAM_NAME__, width: 960, height: 640, show: true, autoHideMenuBar: true,
 		backgroundColor: "#212529",
+		titleBarStyle: "hidden",
 		titleBarOverlay: { color: "#212529", symbolColor: "#dee2e6", height: 32 },
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});

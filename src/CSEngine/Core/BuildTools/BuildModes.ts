@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import type { Plugin } from "vite";
 
@@ -87,7 +88,10 @@ export type Obfuscate = ( code: string, options: Record<string, unknown> ) => {
 
 /** javascript-obfuscator, loaded when a hardened build needs it. */
 export async function LoadObfuscator(): Promise<Obfuscate> {
-	const { default: obfuscator } = await import( "javascript-obfuscator" );
+	// Config runners can close before renderChunk. Resolve through Node.
+	const obfuscator = createRequire( import.meta.url )(
+		"javascript-obfuscator",
+	) as typeof import( "javascript-obfuscator" );
 
 	return ( code, options ) => {
 		const result = obfuscator.obfuscate( code, options );
@@ -222,6 +226,7 @@ export function OutputNames( configuration: BuildConfiguration ): Record<
  */
 export function SymbolsPlugin( configuration: BuildConfiguration ): Plugin {
 	let outDir = "";
+	let written = false;
 
 	return {
 		name: "cse-symbols",
@@ -229,8 +234,11 @@ export function SymbolsPlugin( configuration: BuildConfiguration ): Plugin {
 		configResolved( config ) {
 			outDir = config.build.outDir;
 		},
+		writeBundle() {
+			written = true;
+		},
 		async closeBundle() {
-			if ( IsHardened( configuration ) ) {
+			if ( written && IsHardened( configuration ) ) {
 				await MoveSymbols( outDir );
 				await StripMapComments( outDir );
 			}
