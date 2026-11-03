@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
+import { DefaultTailwindTheme, KitLabels, WinKit, type TailwindTheme } from "./Kits";
 import { GetTheme, WinTheme } from "./Themes";
 
 /** A whole look: the kit, the Windows theme (the classic kit's), the Tailwind palette (the Tailwind kit's). */
@@ -53,5 +53,5 @@ export function ThemeOfProject(theme: { Kit: string; Theme: string; Tailwind?: T
 
 /** A look in words: the Windows theme's name, or the Tailwind palette ("Tailwind rose, dark"). */
 export function ThemeLabel(theme: ToolTheme): string {
-	return theme.Kit === WinKit.Tailwind ? `Tailwind ${theme.Tailwind.Accent}${theme.Tailwind.Dark ? ", dark" : ""}` : GetTheme(theme.Theme).Name;
+	return theme.Kit === WinKit.Classic ? GetTheme(theme.Theme).Name : `${KitLabels[theme.Kit]} ${theme.Tailwind.Accent}${theme.Tailwind.Dark ? ", dark" : ""}`;
 }

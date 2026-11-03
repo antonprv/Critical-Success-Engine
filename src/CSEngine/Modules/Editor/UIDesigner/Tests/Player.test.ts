@@ -16,6 +16,37 @@ function Payload(theme: unknown = null): PlayerLaunch {
 }
 
 describe("PlayerView", () => {
+	it("keeps input across resize updates, uses the screen size, and resets only a new run or layout", async () => {
+		const layout = NewLayout("Portrait");
+		layout.Root.Children!.push(CreateNode(WidgetType.TextBox, "Name", 16, 16));
+		const launch: PlayerLaunch = { ...Payload(), layout: SerializeLayout(layout), run: 1, viewport: { width: 390, height: 844 } };
+		const send = async (payload: PlayerLaunch) => {
+			window.dispatchEvent(new MessageEvent("message", { data: { type: "cse-player", payload } }));
+			await nextTick();
+		};
+		const wrapper = mount(PlayerView, { attachTo: document.body });
+		await send(launch);
+		expect(wrapper.get(".win-layout").attributes("style")).toContain("width: 390px; height: 844px");
+		await wrapper.get('[data-name="Name"] input').setValue("Keep this");
+		await send({ ...launch, bounds: { x: 20, y: 40, width: 195, height: 422 } });
+		expect((wrapper.get('[data-name="Name"] input').element as HTMLInputElement).value).toBe("Keep this");
+		await send({ ...launch, run: 2 });
+		expect((wrapper.get('[data-name="Name"] input').element as HTMLInputElement).value).toBe("");
+		layout.Root.Children![0]!.Props["Text"] = "Fresh layout";
+		await send({ ...launch, run: 2, layout: SerializeLayout(layout) });
+		expect((wrapper.get('[data-name="Name"] input').element as HTMLInputElement).value).toBe("Fresh layout");
+		wrapper.unmount();
+		await send(launch);
+	});
+
+	it("accepts a layout delivered synchronously by the host before mounting", () => {
+		window.cse = { designer: { OnPlayerLayout: (handler: (payload: PlayerLaunch) => void) => handler(Payload()) } } as never;
+		const wrapper = mount(PlayerView, { attachTo: document.body });
+		expect(wrapper.find('[data-name="Button1"]').exists()).toBe(true);
+		wrapper.unmount();
+		delete window.cse;
+	});
+
 	it("ignores unrelated messages and shows a posted layout in the posted theme", async () => {
 		const wrapper = mount(PlayerView, { attachTo: document.body });
 		window.dispatchEvent(new MessageEvent("message", { data: null }));

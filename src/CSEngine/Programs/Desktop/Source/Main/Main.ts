@@ -66,7 +66,7 @@ function OpenDesigner(file: string | null): void {
 	Window("UI Designer", url.href);
 }
 
-type PlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; };
+type PlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; run?: number; viewport?: { width: number; height: number; }; };
 
 type PlayerSlot = { view: WebContentsView; loaded: boolean; pending: PlayerLaunch | null; };
 

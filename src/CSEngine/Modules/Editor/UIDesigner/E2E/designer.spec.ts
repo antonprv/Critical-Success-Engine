@@ -2,6 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Page } from "@playwright/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 // The UI designer (designer.html), used like a person would: palette, mouse, details panel, preview, files.
@@ -9,6 +11,7 @@ import { expect, test } from "@playwright/test";
 const canvasNode = (page: Page, name: string) => page.locator(`.win-designer__canvas [data-name="${name}"]`);
 const treeItems = (page: Page) => page.locator(".win-designer__tree-item");
 const toolbarButton = (page: Page, label: string) => page.locator(".win-designer__toolbar .win-toolbar__button", { hasText: label });
+const canvasScale = (page: Page) => page.locator(".win-designer__canvas .win-layout").evaluate((el) => el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth);
 
 test.describe("UI designer", () => {
 	test.beforeEach(async ({ page }) => {
@@ -37,29 +40,48 @@ test.describe("UI designer", () => {
 		await expect(canvasNode(page, "Status")).toContainText("Enter your name"); // design shows the layout as saved
 	});
 
+	test("Play keeps entered text on resize and uses the selected portrait resolution", async ({ page }) => {
+		await toolbarButton(page, "Simulate").click();
+		await page.locator('[data-field="Screen"]').selectOption("390x844");
+		await page.locator('[data-transport="play"]').click();
+		const player = page.frameLocator("iframe.win-designer__player");
+		await expect(player.locator(".win-layout")).toHaveCSS("width", "390px");
+		await expect(player.locator(".win-layout")).toHaveCSS("height", "844px");
+		const name = player.locator('[data-name="UserName"] input');
+		await name.fill("Keep this");
+		await page.setViewportSize({ width: 1100, height: 850 });
+		await expect(name).toHaveValue("Keep this");
+		await page.screenshot({ path: join(tmpdir(), "cse-designer-play-portrait.png") });
+		await page.locator('[data-transport="stop"]').click();
+		await page.locator('[data-transport="play"]').click();
+		await expect(player.locator('[data-name="UserName"] input')).toHaveValue("");
+	});
+
 	test("a widget dragged from the palette lands where it is dropped; the mouse moves and resizes it; Ctrl+Z undoes", async ({ page }) => {
 		const container = page.locator('[data-container="LoginWindow"]');
 		const box = (await container.boundingBox())!;
 		// Aim at the window widget (in design mode only widget wrappers take the pointer), at a point 24, 136 into its inner area.
 		const windowNode = canvasNode(page, "LoginWindow");
 		const outer = (await windowNode.boundingBox())!;
-		await page.locator(".win-designer__palette-item", { hasText: "Button" }).first().dragTo(windowNode, { targetPosition: { x: box.x - outer.x + 24, y: box.y - outer.y + 136 } });
+		const scale = await canvasScale(page);
+		await page.locator(".win-designer__palette-item", { hasText: "Button" }).first().dragTo(windowNode, { targetPosition: { x: box.x - outer.x + 24 * scale, y: box.y - outer.y + 136 * scale } });
 		await expect(treeItems(page).filter({ hasText: "Button1" })).toHaveCount(1);
 		const button = canvasNode(page, "Button1");
 		await expect(button).toHaveClass(/win-layout__node--selected/);
 		const placed = (await button.boundingBox())!;
-		expect([Math.round(placed.x - box.x), Math.round(placed.y - box.y)]).toEqual([24, 136]);
+		await expect(page.locator('[data-field="X"]')).toHaveValue("24");
+		await expect(page.locator('[data-field="Y"]')).toHaveValue("136");
 
 		await page.mouse.move(placed.x + 10, placed.y + 10);
 		await page.mouse.down();
-		await page.mouse.move(placed.x + 50, placed.y + 10, { steps: 4 });
+		await page.mouse.move(placed.x + 10 + 40 * scale, placed.y + 10, { steps: 4 });
 		await page.mouse.up();
 		await expect(page.locator('[data-field="X"]')).toHaveValue("64");
 
 		const corner = (await button.locator('[data-handle="corner"]').boundingBox())!;
 		await page.mouse.move(corner.x + 3, corner.y + 3);
 		await page.mouse.down();
-		await page.mouse.move(corner.x + 3 + 29, corner.y + 3 + 9, { steps: 4 }); // 75 + 29 = 104, 23 + 9 = 32
+		await page.mouse.move(corner.x + 3 + 29 * scale, corner.y + 3 + 9 * scale, { steps: 4 }); // 75 + 29 = 104, 23 + 9 = 32
 		await page.mouse.up();
 		await expect(page.locator('[data-field="Width"]')).toHaveValue("104");
 		await expect(page.locator('[data-field="Height"]')).toHaveValue("32");
@@ -202,7 +224,8 @@ test.describe("UI designer: anchors and screen sizes", () => {
 		const margins = async () => {
 			const view = (await page.locator(".win-designer__canvas .win-layout").boundingBox())!;
 			const box = (await canvasNode(page, "LoginWindow").boundingBox())!;
-			return [Math.round(view.x + view.width - box.x - box.width), Math.round(view.y + view.height - box.y - box.height)];
+			const scale = await canvasScale(page);
+			return [Math.round((view.x + view.width - box.x - box.width) / scale), Math.round((view.y + view.height - box.y - box.height) / scale)];
 		};
 		const before = await margins();
 		await toolbarButton(page, "Preview").click();
@@ -323,8 +346,12 @@ test.describe("UI designer: where the code sits", () => {
 		await page.mouse.up();
 		expect((await docked.boundingBox())!.width).toBeGreaterThan(before + 100); // dragged towards the design: the code grows
 		await page.screenshot({ path: "/tmp/shots/designer-code-right.png" });
-		// The narrower design still reaches its whole layout: the canvas scrolls sideways within its part.
-		expect(await page.locator(".win-designer__canvas").evaluate((canvas) => { canvas.scrollLeft = 10_000; return canvas.scrollLeft > 0; })).toBe(true);
+		// The entire resolution frame fits inside the narrower canvas without horizontal scrolling.
+		await expect.poll(async () => {
+			const stage = (await page.locator(".win-designer__stage").boundingBox())!;
+			const frame = (await page.locator(".win-designer__fit").boundingBox())!;
+			return frame.width <= stage.width + 1 && frame.height <= stage.height + 1;
+		}).toBe(true);
 		await page.reload();
 		await expect(page.locator(".win-designer__work")).toHaveClass(/win-designer__work--code-right/);
 	});

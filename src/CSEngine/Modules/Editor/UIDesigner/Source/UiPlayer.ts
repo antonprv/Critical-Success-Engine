@@ -28,6 +28,10 @@ export interface PlayerLaunch {
 	layout: string;
 	theme: unknown;
 	bounds: { x: number; y: number; width: number; height: number; };
+	/** Identifies a new Play session; geometry updates keep the same run. */
+	run?: number;
+	/** Logical screen size before the player is fitted to its host. */
+	viewport?: { width: number; height: number; };
 }
 
 /** Desktop preload: open and close the player WebContentsView (no-op in a plain browser). */

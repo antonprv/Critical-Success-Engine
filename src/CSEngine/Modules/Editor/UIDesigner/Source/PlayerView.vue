@@ -14,17 +14,23 @@ const document = shallowRef<ReturnType<typeof BuildPlayerDocument> | null>(null)
 const dialogs = shallowRef<ReturnType<typeof BuildPlayerDocument>["Dialogs"] | null>(null);
 const width = shallowRef(800);
 const height = shallowRef(500);
+let activeRun: number | undefined;
+let activeLayout: string | undefined;
 
 function Apply(payload: PlayerLaunch): void {
 	const theme = payload.theme;
 	if (theme && typeof theme === "object" && "Kit" in theme && "Theme" in theme) look.value = theme as ToolTheme;
-	document.value?.Dispose();
-	const layout = ParseLayout(payload.layout) as UiLayout;
-	width.value = layout.Root.Width;
-	height.value = layout.Root.Height;
-	const next = BuildPlayerDocument(layout, { Scripts: ExampleScripts(), Widgets: BuiltInWidgets });
-	document.value = next;
-	dialogs.value = next.Dialogs;
+	if (!document.value || payload.run === undefined || activeRun !== payload.run || activeLayout !== payload.layout) {
+		document.value?.Dispose();
+		const layout = ParseLayout(payload.layout) as UiLayout;
+		const next = BuildPlayerDocument(layout, { Scripts: ExampleScripts(), Widgets: BuiltInWidgets });
+		document.value = next;
+		dialogs.value = next.Dialogs;
+		activeRun = payload.run;
+		activeLayout = payload.layout;
+	}
+	width.value = payload.viewport?.width ?? document.value.Layout.Root.Width;
+	height.value = payload.viewport?.height ?? document.value.Layout.Root.Height;
 	Measure();
 }
 
@@ -32,6 +38,7 @@ const root = ref<HTMLElement>();
 const scale = ref(1);
 function Measure(): void {
 	const box = root.value as HTMLElement;
+	if (!box) return;
 	const next = Math.min(box.clientWidth / width.value, box.clientHeight / height.value);
 	if (next > 0) scale.value = next;
 }
@@ -40,14 +47,19 @@ onMounted(() => {
 	Measure();
 	window.addEventListener("resize", Measure);
 });
-onUnmounted(() => window.removeEventListener("resize", Measure));
+onUnmounted(() => {
+	window.removeEventListener("resize", Measure);
+	window.removeEventListener("message", OnMessage);
+	document.value?.Dispose();
+});
 
 const host = window.cse?.designer;
 if (host && "OnPlayerLayout" in host && typeof host.OnPlayerLayout === "function") host.OnPlayerLayout(Apply);
-window.addEventListener("message", (event: MessageEvent) => {
+function OnMessage(event: MessageEvent): void {
 	const data = event.data as { type?: string; payload?: PlayerLaunch; } | null;
 	if (data?.type === "cse-player" && data.payload) Apply(data.payload);
-});
+}
+window.addEventListener("message", OnMessage);
 </script>
 
 <template>

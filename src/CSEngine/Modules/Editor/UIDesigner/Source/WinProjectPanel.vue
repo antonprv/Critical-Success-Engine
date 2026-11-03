@@ -137,18 +137,20 @@ async function DropOnFolder(event: DragEvent, folder: string): Promise<void> {
 		</div>
 		<div v-if="problem" class="win-designer__project-problem">{{ problem }}</div>
 		<div class="win-designer__project-theme">Theme in the game: {{ projectTheme }}</div>
-		<button type="button" class="win-button win-designer__use-theme" @click="emit('use-theme')">Use the designer's theme in the game</button>
+		<button type="button" class="win-button win-designer__use-theme" @click="emit('use-theme')">Apply theme</button>
 	</fieldset>
 </template>
 
 <style scoped>
-.win-designer__project { display: flex; flex-direction: column; gap: 4px; }
+.win-designer__project { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
+.win-designer__project > :not(.win-docs) { flex-shrink: 0; }
+.win-designer__project-theme { overflow-wrap: anywhere; }
 .win-docs { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .win-docs__row { display: block; width: 100%; height: 20px; padding: 0 4px; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 20px; text-align: left; white-space: nowrap; cursor: pointer; }
 .win-docs__row:hover { background: color-mix(in srgb, var(--d-selected, #378ef0) 18%, transparent); }
 .win-docs__folder { font-weight: 600; }
 .win-designer__document--current { background: var(--d-selected, #378ef0); color: var(--d-selected-ink, #fff); }
-.win-designer__new-document, .win-designer__new-folder { display: flex; gap: 4px; }
-.win-designer__new-document input, .win-designer__new-folder input { flex: 1; min-width: 0; }
+.win-designer__new-document, .win-designer__new-folder { display: flex; flex-wrap: wrap; gap: 4px; }
+.win-designer__new-document input, .win-designer__new-folder input { flex: 1 1 120px; min-width: 0; }
 .win-designer__project-problem { color: #b00020; overflow-wrap: anywhere; }
 </style>

@@ -72,7 +72,7 @@ export default class UiHostModule extends ModuleInterface {
 		// the project's theme (its .cseproject's Ui.Theme), else the engine's
 		const look = ThemeOfProject(engine.ProjectUi.Theme);
 		this._app = createApp({
-			render: () => h(WinThemeProvider, { theme: look.Theme, kit: look.Kit, tailwind: look.Tailwind }, () => [h(WinUiHost, { manager: this.Manager }), touch ? h(WinTouchOverlay, { touch }) : null]),
+			render: () => h(WinThemeProvider, { theme: look.Theme, kit: look.Kit, tailwind: look.Tailwind, style: { background: "transparent" } }, () => [h(WinUiHost, { manager: this.Manager }), touch ? h(WinTouchOverlay, { touch }) : null]),
 		});
 		this._app.mount(this._element);
 	}

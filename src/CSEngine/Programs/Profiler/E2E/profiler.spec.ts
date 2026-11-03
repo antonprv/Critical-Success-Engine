@@ -114,7 +114,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 	await page.mouse.down();
 	await page.mouse.move(timersBox.x + 80, timersBox.y + 48, { steps: 4 });
 	await page.mouse.up();
-	await widget(page, "Menu").getByRole("button", { name: "Layout" }).click();
+	await widget(page, "Menu").getByRole("button", { name: "View" }).click();
 	await page.getByRole("menuitemcheckbox", { name: "Insights" }).click();
 
 	// every panel of the lower part, one at a time
@@ -158,6 +158,7 @@ test("the profiler opens a trace: frames, timing, every panel, the themes - all 
 	for (const theme of ["Windows XP (Blue)", "Tailwind (light)", "Bootstrap (dark)", "Babylon (dark)", "Craft (dark)"]) {
 		await widget(page, "Menu").getByRole("button", { name: "Theme" }).click();
 		await page.getByRole("menuitemcheckbox", { name: theme }).click();
+		await expect(widget(page, "Menu").locator(".win-menu__levels")).toHaveCount(0);
 		await page.screenshot({ path: join(shots, `profiler-theme-${theme.replace(/\W+/gu, "-").toLowerCase()}.png`) });
 	}
 	await expect(page.locator(".win-root")).toHaveClass(/win-kit--craft/);

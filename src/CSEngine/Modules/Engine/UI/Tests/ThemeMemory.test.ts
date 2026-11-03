@@ -50,6 +50,10 @@ describe("ThemeMemory: each tool remembers its theme", () => {
 
 	it("names a look", () => {
 		expect(ThemeLabel(DefaultToolTheme)).toBe("Windows XP (Blue)");
+		for (const [Kit, label] of [[WinKit.Bootstrap, "Bootstrap"], [WinKit.Babylon, "Babylon"], [WinKit.Craft, "Craft"]] as const) {
+			expect(ThemeLabel({ ...DefaultToolTheme, Kit })).toBe(`${label} indigo`);
+			expect(ThemeLabel({ ...DefaultToolTheme, Kit, Tailwind: { ...DefaultTailwindTheme, Dark: true } })).toBe(`${label} indigo, dark`);
+		}
 		expect(ThemeLabel({ ...DefaultToolTheme, Kit: WinKit.Tailwind })).toBe("Tailwind indigo");
 		expect(ThemeLabel({ ...DefaultToolTheme, Kit: WinKit.Tailwind, Tailwind: { ...DefaultTailwindTheme, Dark: true } })).toBe("Tailwind indigo, dark");
 	});

@@ -669,6 +669,22 @@ describe("WinDesigner: play", () => {
 		wrapper.unmount();
 	});
 
+	it("Stop cancels a queued player resize instead of opening the view again", async () => {
+		const previous = window.cse;
+		const open = vi.fn(async () => undefined);
+		window.cse = { designer: { OpenPlayer: open, ClosePlayer: async () => undefined } } as never;
+		const { wrapper } = Mount();
+		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
+		await wrapper.get('[data-transport="play"]').trigger("click");
+		const calls = open.mock.calls.length;
+		window.dispatchEvent(new Event("resize"));
+		(wrapper.get('[data-transport="stop"]').element as HTMLButtonElement).click();
+		await nextTick();
+		expect(open).toHaveBeenCalledTimes(calls);
+		wrapper.unmount();
+		if (previous === undefined) delete window.cse; else window.cse = previous;
+	});
+
 	it("Play without a desktop host embeds the player page in the canvas", async () => {
 		const previous = window.cse;
 		delete window.cse;

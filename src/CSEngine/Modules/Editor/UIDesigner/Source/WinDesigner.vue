@@ -342,6 +342,7 @@ toolbar.Events.On("click", (id) => {
 });
 
 const playback = ref<"stopped" | "paused" | "playing">("stopped");
+let playerRun = 0;
 
 const status = UseControl(new StatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
 watchEffect(() => {
@@ -448,6 +449,8 @@ function PlayerPayload(): PlayerLaunch {
 	return {
 		layout: designer.Export(),
 		theme: Look(),
+		run: playerRun,
+		viewport: { width: screenSize.value[0], height: screenSize.value[1] },
 		bounds: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
 	};
 }
@@ -460,6 +463,7 @@ function SendPlayerFrame(): void {
 }
 
 async function SyncPlayer(): Promise<void> {
+	if (playback.value !== "playing") return;
 	const host = PlayerHost();
 	if (!host) {
 		SendPlayerFrame();
@@ -476,6 +480,7 @@ function HaltPlayback(): void {
 
 function StartPlayback(): void {
 	ShowCanvas();
+	playerRun += 1;
 	playback.value = "playing";
 	void SyncPlayer();
 }
@@ -699,7 +704,7 @@ function ReadCanvas(): void {
 	const stage = canvasStage.value;
 	if (!stage) return;
 	canvasBox.value = { w: stage.clientWidth, h: stage.clientHeight };
-	if (playback.value === "playing") void SyncPlayer();
+	if (playback.value === "playing") void nextTick(SyncPlayer);
 }
 let canvasObserver: ResizeObserver | undefined;
 function ObserveStage(): void {
@@ -1212,12 +1217,12 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer input, .win-designer textarea { user-select: text; }
 .win-designer__chrome { position: relative; z-index: 50; display: flex; flex-direction: column; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
 .win-designer__menu { height: 28px; }
-.win-designer__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 2px 8px; background: var(--d-panel); }
-.win-designer__toolbar { justify-self: center; }
+.win-designer__bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 4px 8px; background: var(--d-panel); }
+.win-designer__toolbar { flex: 0 0 auto; flex-wrap: nowrap; }
 .win-designer__toolbar :deep(.win-toolbar__button) { min-height: 22px; padding: 0 8px; font-size: 12px; }
-.win-designer__look { justify-self: end; display: flex; align-items: center; gap: 12px; }
+.win-designer__look { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; min-width: 0; }
 .win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 8px; }
-.win-designer__tailwind { display: flex; align-items: center; gap: 12px; }
+.win-designer__tailwind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .win-designer__bar-label { font-size: 0.85em; color: var(--d-muted); white-space: nowrap; }
 .win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; background: var(--d-surface); }
 .win-designer__dock { flex: 1 1 auto; align-self: stretch; min-width: 0; min-height: 0; width: 100%; height: 100%; }
@@ -1266,7 +1271,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer-root :deep(.win-menu__item:hover:not(.win-menu__item--disabled)) { background: var(--d-selected); color: var(--d-selected-ink); }
 .win-designer-root :deep(.win-menu__separator) { background: var(--d-line); }
 .win-designer__log { position: absolute; right: 8px; bottom: 8px; width: 260px; max-height: 40%; margin: 0; padding: 4px 4px 4px 18px; overflow: auto; background: var(--d-panel); color: var(--d-ink); border: 1px solid var(--d-line); border-radius: 4px; font: 11px "Lucida Console", monospace; user-select: text; }
-.win-designer__details label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }
+.win-designer__details label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4px; margin: 4px 0; }
 .win-designer__details .win-textbox { min-width: 0; width: 100%; }
 .win-designer__items { margin: 3px 0; }
 .win-designer__item { grid-template-columns: 24px 1fr !important; }

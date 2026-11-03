@@ -102,6 +102,12 @@ test("the UI designer on a project: its documents, Ctrl+S saves into the project
 	await expect(designer.locator(".win-designer__project legend")).toHaveText("Project: Moonrise");
 	await expect(designer).toHaveTitle("UI Designer - Moonrise");
 	await expect(designer.locator(".win-designer__document--current")).toHaveText("CoinHuntHud");
+	await designer.locator(".win-menubar__item", { hasText: "Theme" }).click();
+	await designer.locator(".win-menu__item", { hasText: "Craft (dark)" }).click();
+	await expect(designer.locator(".win-designer-root")).toHaveClass(/win-kit--craft/);
+	await designer.locator(".win-designer__use-theme").click();
+	await expect(designer.locator(".win-designer__project-theme")).toHaveText("Theme in the game: Craft blue, dark");
+	expect(JSON.parse(readFileSync(join(sandbox, "CSE Projects/Moonrise/Moonrise.cseproject"), "utf8")).Ui.Theme.Kit).toBe("craft");
 
 	const hud = join(sandbox, "CSE Projects/Moonrise/Content/UI/CoinHuntHud.ui.json");
 	const before = JSON.parse(readFileSync(hud, "utf8")).Root.Children.length;
@@ -119,6 +125,11 @@ test("the UI designer on a project: its documents, Ctrl+S saves into the project
 	const template = JSON.parse(readFileSync(new URL("../../../../Templates/CoinHunt/Content/UI/Ui.manifest.json", import.meta.url), "utf8"));
 	expect(manifest.Documents.map((d: { Id: string; }) => d.Id))
 		.toEqual([...template.Documents.map((d: { Id: string; }) => d.Id), "PauseMenu"]);
+	await expect.poll(async () => {
+		const theme = (await designer.locator(".win-designer__project-theme").boundingBox())!;
+		const apply = (await designer.locator(".win-designer__use-theme").boundingBox())!;
+		return theme.y + theme.height <= apply.y + 1;
+	}).toBe(true);
 	await designer.screenshot({ path: "/tmp/shots/desktop-designer-project.png" });
 	// The left column fits its width: nothing in it (the project panel, the palette) pushes it sideways.
 	expect(await designer.evaluate(() => { const side = document.querySelector('[data-dock="palette"]')!; return side.scrollWidth - side.clientWidth; })).toBeLessThanOrEqual(0);

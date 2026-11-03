@@ -250,6 +250,7 @@ describe("the UI plugin's modules", () => {
 		document.body.innerHTML = '<canvas id="gameCanvas"></canvas><div id="ui"></div>';
 		const host = await page.LoadModuleChecked<import("../Source/Runtime/UiHostModule").default>("UIHost");
 		const layer = document.querySelector(".cse-ui-host")!;
+		expect(layer.querySelector<HTMLElement>(".win-root")!.style.background).toBe("transparent");
 		expect(layer.nextElementSibling?.id).toBe("ui"); // under the engine's own menus and HUD
 		const { GetGameUi, GameUiInstaller, IGameUi } = await import("../Source/Runtime/GameUiModule");
 		await page.LoadModuleChecked("UIGame");
