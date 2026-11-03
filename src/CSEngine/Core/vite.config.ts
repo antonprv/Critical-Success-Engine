@@ -6,6 +6,7 @@ import { build, defineConfig } from "vite";
 
 import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
 import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
+import { EngineIconsPlugin } from "./BuildTools/EngineIcons.ts";
 import {
 	BuildDefines, ConfigurationOf, ObfuscatePlugin, OutputNames, SourceMapOf,
 	SymbolsPlugin,
@@ -190,6 +191,7 @@ export default defineConfig( ( { mode } ) => {
 		define: BuildDefines( configuration ),
 
 		plugins: [
+			EngineIconsPlugin( resolve( RootDirectory, "Assets" ) ),
 			vue( { template: { transformAssetUrls } } ),
 			// Auto-imports only the Quasar components the templates actually
 			// use (q-btn, q-card, ...).

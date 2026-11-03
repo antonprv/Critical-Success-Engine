@@ -31,7 +31,7 @@ export interface PackageOptions {
 	/** Reverse-domain id (com.criticalsuccess.moonrise): Windows groups the program's windows and settings by it. */
 	Id: string;
 	Version?: string;
-	/** An .ico (Windows) or a .png (Linux); the Electron icon without one. */
+	/** Override the shared application icon: .ico on Windows or .png on Linux. */
 	Icon?: string;
 	FileTypes?: readonly PackagedFileType[];
 	/**
@@ -43,6 +43,8 @@ export interface PackageOptions {
 	Platform?: PackagePlatform;
 	/** More globs kept outside the archive (asarUnpack): the tools a packaged program carries to package others. */
 	Unpack?: readonly string[];
+	/** Tooling packages copied outside the archive, including build-time packages. */
+	RuntimeModules?: string;
 }
 
 /** The part of electron-builder's API used (tests replace it). */
@@ -127,7 +129,11 @@ export const MimeTypeOf = (type: PackagedFileType): string => type.MimeType ?? `
 
 /** The electron-builder configuration for a program (exported for the tests and the docs). */
 export function BuilderConfig(options: PackageOptions): Record<string, unknown> {
-	const icon = (extension: string): Record<string, string> => (options.Icon?.toLowerCase().endsWith(extension) ? { icon: options.Icon } : {});
+	const icon = (extension: string): Record<string, string> => {
+		if (options.Icon?.toLowerCase().endsWith(extension)) return { icon: options.Icon };
+		const shared = join(options.App, "assets", `EngineIcon${extension}`);
+		return existsSync(shared) ? { icon: shared } : {};
+	};
 	const types = options.FileTypes ?? [];
 	return {
 		appId: options.Id,
@@ -140,6 +146,7 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 		// the native physics is loaded (process.dlopen) and run (a utility process) from files of its own, not the archive;
 		// a dev build's profiler is imported as ES modules (profiler/)
 		asarUnpack: ["physics-native/**", "profiler/**", ...(options.Unpack ?? [])],
+		...(options.RuntimeModules ? { extraResources: [{ from: options.RuntimeModules, to: "app.asar.unpacked/node_modules", filter: ["**/*"] }] } : {}),
 		// Chromium's locales but these two go: tens of megabytes less.
 		electronLanguages: ["en-US", "ru"],
 		extraMetadata: { version: options.Version ?? "1.0.0" },
@@ -231,7 +238,10 @@ export async function PackageInWsl(options: PackageOptions, run: WslRunner = Run
 	if (!existsSync(join(options.App, "package.json"))) throw new Error(`${options.App} has no package.json: nothing to package`);
 	const config = mkdtempSync(join(tmpdir(), "cse-wsl-"));
 	try {
-		const settings = { ...BuilderConfig({ ...options, Platform: "linux" }), directories: { output: WslPath(options.Output) } };
+		const settings: Record<string, unknown> = { ...BuilderConfig({ ...options, Platform: "linux" }), directories: { output: WslPath(options.Output) } };
+		const linux = settings["linux"] as { icon?: string; };
+		if (linux.icon) linux.icon = WslPath(linux.icon);
+		for (const resource of (settings["extraResources"] ?? []) as { from: string; }[]) resource.from = WslPath(resource.from);
 		writeFileSync(join(config, "builder.json"), JSON.stringify(settings));
 		const cli = WslPath(ResolveRuntimePackage("electron-builder/cli.js"));
 		const { Code, Output } = await run([

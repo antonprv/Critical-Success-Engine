@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { FileLog } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
+import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { DesignerService } from "./DesignerService";
 import { CoreDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
 import { RegisterDesignerIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
@@ -42,6 +43,7 @@ function Window(title: string, url: string): BrowserWindow {
 	const window = new BrowserWindow({
 		title, width: 900, height: 620, show: true,
 		backgroundColor: "#222222",
+		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
 		titleBarOverlay: { color: "#222222", symbolColor: "#f4f4f5", height: 32 },
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});

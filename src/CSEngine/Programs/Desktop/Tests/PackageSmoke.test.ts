@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PackageApp } from "../Source/Main/Packager";
 import { ProjectRunner, WriteElectronShell } from "../Source/Main/ProjectRunner";
+import { CopyEngineIcons } from "../../../Core/BuildTools/EngineIcons";
 
 // The packaging half of the smoke test (S6-07): a built site with the engine's Electron shell, packaged with
 // electron-builder into CSE_PACKAGE_SMOKE_OUT. Scripts/SmokeExe.mjs (`pnpm smoke:exe`, Windows) runs it, then starts the
@@ -21,6 +22,7 @@ describe.runIf(Output !== undefined && (process.platform === "win32" || process.
 		const binaries = join(Output!, "Binaries", System, "Prod");
 		const site = join(binaries, "Data");
 		mkdirSync(site, { recursive: true });
+		CopyEngineIcons(resolve(__dirname, "../../../Core/Assets"), site);
 		writeFileSync(join(site, "index.html"), "<!doctype html><title>Smoke</title><p>The game would be here.</p>");
 		WriteElectronShell(shell, "Smoke", { Site: site });
 		const exe = await PackageApp({ App: shell, Output: binaries, Name: "Smoke", Id: "com.criticalsuccess.smoke", Platform });

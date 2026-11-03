@@ -237,7 +237,8 @@ const server = createServer((request, response) => {
 server.listen(0, "127.0.0.1", () => {
 	app.whenReady().then(() => {
 		Menu.setApplicationMenu(null);
-		main = new BrowserWindow({ width: 1280, height: 720, autoHideMenuBar: true, webPreferences: {
+		main = new BrowserWindow({ width: 1280, height: 720, autoHideMenuBar: true,
+			icon: join(root, "assets", process.platform === "win32" ? "EngineIcon.ico" : "EngineIcon.png"), webPreferences: {
 			contextIsolation: true, nodeIntegration: false, sandbox: true,
 			preload: join(shell, "electron-preload.cjs"),
 		} });
@@ -311,6 +312,13 @@ export function WriteElectronShell(directory: string, projectName: string, optio
 	const profiler = options.Profiler ?? null;
 	const site = options.Site ?? directory;
 	mkdirSync(directory, { recursive: true });
+	for (const file of ["EngineIcon.svg", "EngineIcon.png", "EngineIcon.ico"]) {
+		const source = join(site, "assets", file);
+		if (site !== directory && existsSync(source)) {
+			mkdirSync(join(directory, "assets"), { recursive: true });
+			copyFileSync(source, join(directory, "assets", file));
+		}
+	}
 	writeFileSync(join(directory, "electron-main.cjs"), ElectronMain);
 	writeFileSync(join(directory, "electron-preload.cjs"), ElectronPreload);
 	// (an engine without its Perf modules - a packaged one - builds without the host's half of the profiler)

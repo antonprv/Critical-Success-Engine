@@ -1,6 +1,7 @@
 {
 	"name": "csengine-support",
 	"displayName": "Critical Success Engine",
+	"icon": "EngineIcon.png",
 	"description": "Projects made on Critical Success Engine: @cse/* imports resolve to the engine's sources (types, completion, go to definition), and the project's C# scripts build against the engine.",
 	"version": "1.0.0",
 	"publisher": "csengine",

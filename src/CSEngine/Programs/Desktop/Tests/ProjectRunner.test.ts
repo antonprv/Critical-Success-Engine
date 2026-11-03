@@ -160,7 +160,10 @@ describe( "hosting a built site", () => {
 		const directory = join( sandbox, "dev-shell" );
 		const site = join( sandbox, "dev-site" );
 		const core = join( __dirname, "..", "..", "..", "Core" );
+		mkdirSync(join(site, "assets"), { recursive: true });
+		for (const file of ["EngineIcon.svg", "EngineIcon.png", "EngineIcon.ico"]) writeFileSync(join(site, "assets", file), file);
 		WriteElectronShell( directory, "MoonRise", { Site: site, Logs: true, Profiler: { CoreDirectory: core, Profiling: "C:/Moon/Saved/Profiling" } } );
+		expect(readFileSync(join(directory, "assets/EngineIcon.ico"), "utf8")).toBe("EngineIcon.ico");
 		expect( readFileSync( join( site, "profiler", "HostProfile.mjs" ), "utf8" ) ).toContain( "export class HostProfile" );
 		expect( existsSync( join( site, "profiler", "Trace.mjs" ) ) ).toBe( true );
 		expect( JSON.parse( readFileSync( join( directory, "package.json" ), "utf8" ) ) ).toMatchObject( { cseLogs: true, cseProfiling: "C:/Moon/Saved/Profiling" } );

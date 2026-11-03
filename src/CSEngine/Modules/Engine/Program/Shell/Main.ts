@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from "electron";
+import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -149,6 +150,7 @@ function Open(): void {
 	window = new BrowserWindow({
 		title: __CSE_PROGRAM_NAME__, width: 960, height: 640, show: true, autoHideMenuBar: true,
 		backgroundColor: "#212529",
+		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
 		titleBarStyle: "hidden",
 		titleBarOverlay: { color: "#212529", symbolColor: "#dee2e6", height: 32 },
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },

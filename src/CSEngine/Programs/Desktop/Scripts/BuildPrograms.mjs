@@ -13,6 +13,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const engine = resolve(desktop, "../..");
 const require = createRequire(import.meta.url);
 const { PackageApp, PackageInWsl } = await createJiti(import.meta.url).import("../Source/Main/Packager.ts");
+const { CopyEngineIcons } = await createJiti(import.meta.url).import("../../../Core/BuildTools/EngineIcons.ts");
 // Programs: ProjectManager, UIDesigner, Profiler, CSTables (the table editor, Programs/TableEditor).
 // Systems: --windows, --linux or --all (both); this system's own by default.
 const Programs = ["ProjectManager", "UIDesigner", "Profiler", "CSTables"];
@@ -50,6 +51,8 @@ function PackageChild(name) {
 
 async function Prepare(name) {
 	const app = join(stage, `${name}Package`);
+	if (dirname(app) !== stage) throw new Error("The package folder must stay inside the staging directory");
+	rmSync(app, { recursive: true, force: true });
 	mkdirSync(app, { recursive: true });
 	if (name in Standalone) {
 		for (const mode of [[], ["--mode", "main"], ["--mode", "preload"]]) {
@@ -61,6 +64,7 @@ async function Prepare(name) {
 	}
 	for (const module of ["ProjectBrowser", "UIDesigner"]) cpSync(join(engine, "Intermediate/Modules/Editor", module), join(app, "Modules/Editor", module), { recursive: true });
 	cpSync(join(stage, "Desktop"), join(app, "Programs/Desktop"), { recursive: true });
+	CopyEngineIcons(join(engine, "Core/Assets"), app);
 	// The program builds games with electron-builder: it carries it (outside the archive, as it runs tools from its folder).
 	CopyWithDependencies(["electron-builder"], app);
 	writeFileSync(join(app, "main.cjs"), `${name === "UIDesigner" ? 'process.argv.push("--ui-designer");' : ""}\nrequire("./Programs/Desktop/main.cjs");\n`);
@@ -75,7 +79,7 @@ async function PackagePrepared(name) {
 	for (const platform of platforms) {
 		const options = {
 			App: app, Output: packing, Name: name, Id: `com.criticalsuccess.${name.toLowerCase()}`, Platform: platform,
-			...(name in Standalone ? {} : { Unpack: ["node_modules/**"] }),
+			...(name in Standalone ? {} : { RuntimeModules: join(app, "node_modules") }),
 		};
 		try {
 			const made = await (platform === "linux" && process.platform === "win32" ? PackageInWsl(options) : PackageApp(options));
@@ -98,25 +102,24 @@ if (process.argv.includes("--package-only")) {
 	for (const name of targets) await PackagePrepared(name);
 } else {
 	if (targets.some((name) => !(name in Standalone))) {
-		await Promise.all([
-			Vite(join(engine, "Modules", "Editor", "ProjectBrowser")),
-			Vite(join(engine, "Modules", "Editor", "UIDesigner")),
-			Vite(desktop).then(() => Vite(desktop, ["--mode", "preload"])),
-		]);
+		await Vite(join(engine, "Modules", "Editor", "ProjectBrowser"));
+		await Vite(join(engine, "Modules", "Editor", "UIDesigner"));
+		await Vite(desktop);
+		await Vite(desktop, ["--mode", "preload"]);
 	}
-	await Promise.all(targets.map((name) => Prepare(name)));
+	for (const name of targets) await Prepare(name);
 	const failed = [];
-	await Promise.all(targets.map(async (name) => {
+	for (const name of targets) {
 		try {
 			await PackageChild(name);
 		} catch (error) {
 			failed.push(name);
 			console.warn(error instanceof Error ? error.message : error);
 		}
-	}));
+	}
 	if (failed.length > 0) {
 		console.warn(`Retrying ${failed.join(", ")}`);
-		await Promise.all(failed.map((name) => PackageChild(name)));
+		for (const name of failed) await PackageChild(name);
 	}
 }
 

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -80,6 +80,8 @@ describe( "PackageApp: a program as a Windows executable", () => {
 			npmRebuild: false, asar: true, electronLanguages: [ "en-US", "ru" ], extraMetadata: { version: "1.0.0" }, portable: { artifactName: "${productName}.exe" },
 		} );
 		expect( plain["fileAssociations"] ).toBeUndefined();
+		expect(BuilderConfig({ App: app, Output: "/out", Name: "Moon", Id: "x", RuntimeModules: "/tools/node_modules" })["extraResources"])
+			.toEqual([{ from: "/tools/node_modules", to: "app.asar.unpacked/node_modules", filter: ["**/*"] }]);
 		// the native physics, loaded and run from files of its own; tools a packaged program carries stay outside the archive
 		expect( plain["asarUnpack"] ).toEqual( ["physics-native/**", "profiler/**"] );
 		expect( BuilderConfig( { App: app, Output: "/out", Name: "Moon", Id: "x", Unpack: [ "node_modules/**" ] } )["asarUnpack"] )
@@ -142,6 +144,14 @@ describe( "PackageApp: a program as a Linux executable", () => {
 } );
 
 describe( "PackageInWsl: a Linux program made on Windows", () => {
+	it( "uses shared platform icons and keeps an explicit override", () => {
+		mkdirSync(join(app, "assets"));
+		for (const file of ["EngineIcon.ico", "EngineIcon.png"]) writeFileSync(join(app, "assets", file), "icon");
+		const options = { App: app, Output: "/out", Name: "Moon", Id: "x" };
+		expect(BuilderConfig(options)["win"]).toMatchObject({ icon: join(app, "assets/EngineIcon.ico") });
+		expect(BuilderConfig(options)["linux"]).toMatchObject({ icon: join(app, "assets/EngineIcon.png") });
+		expect(BuilderConfig({ ...options, Icon: "/custom.ico" })["win"]).toMatchObject({ icon: "/custom.ico" });
+	} );
 	it( "sees Windows paths as WSL does", () => {
 		const windows = process.platform === "win32";
 		expect( WslPath( "C:\\Games\\Moon" ) ).toBe( windows ? "/mnt/c/Games/Moon" : resolve( "C:\\Games\\Moon" ).replaceAll( "\\", "/" ) );
@@ -157,13 +167,16 @@ describe( "PackageInWsl: a Linux program made on Windows", () => {
 		const run = vi.fn( async ( script: string ) => {
 			scripts.push( script );
 			const file = /--config '([^']+)'/.exec( script )![1]!;
+			const settings = JSON.parse(readFileSync(file.replace(/^\/mnt\/([a-z])\//, "$1:/"), "utf8")) as { linux: { icon: string; }; extraResources: { from: string; }[]; };
+			expect(settings.linux.icon).toBe("/mnt/c/Icons/EngineIcon.png");
+			expect(settings.extraResources[0]!.from).toBe("/mnt/c/Runtime/node_modules");
 			config.push( file );
 			mkdirSync( join( output, "linux-unpacked" ), { recursive: true } );
 			writeFileSync( join( output, "builder-debug.yml" ), "" );
 			writeFileSync( join( output, "Moon.AppImage" ), "" );
 			return { Code: 0, Output: "" };
 		} );
-		const appImage = await PackageInWsl( { App: app, Output: output, Name: "Moon", Id: "com.criticalsuccess.moon" }, run );
+		const appImage = await PackageInWsl( { App: app, Output: output, Name: "Moon", Id: "com.criticalsuccess.moon", Icon: "C:/Icons/EngineIcon.png", RuntimeModules: "C:/Runtime/node_modules" }, run );
 		expect( appImage ).toBe( join( output, "Moon.AppImage" ) );
 		expect( scripts[0] ).toContain( `--linux AppImage --x64 --projectDir '${ WslPath( app ) }'` );
 		expect( scripts[0] ).toContain( ".local/node" );

@@ -5,6 +5,7 @@ import { builtinModules } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { EngineIconsPlugin } from "../../Core/BuildTools/EngineIcons.ts";
 
 const RootDirectory = fileURLToPath(new URL(".", import.meta.url));
 
@@ -17,6 +18,7 @@ export default defineConfig(({ mode }) => {
 	const preload = mode === "preload";
 	const entry = preload ? "Source/Preload/Preload.ts" : "Source/Main/Main.ts";
 	return {
+		plugins: [EngineIconsPlugin(resolve(RootDirectory, "../../Core/Assets"))],
 		build: {
 			outDir: resolve(RootDirectory, "../../Intermediate/Programs/Desktop"),
 			emptyOutDir: !preload,

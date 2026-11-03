@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CSTablesPlugin } from "@cse/cstables/build";
 import { QuasarDefines } from "@cse/ui/build";
+import { EngineIconsPlugin } from "../../../../Core/BuildTools/EngineIcons.ts";
 import { IsHardened, ObfuscatePlugin, OutputNames, SourceMapOf, SymbolsPlugin, type BuildConfiguration } from "../../../../Core/BuildTools/BuildModes.ts";
 
 /**
@@ -75,7 +76,7 @@ export default defineConfig(({ mode }) => {
 		root: resolve(PackageDirectory, "App"),
 		// Relative paths: the program opens its page from disk (file://).
 		base: "./",
-		plugins: [...tables, vue(), tailwindcss(), PackageJson(out, project), ObfuscatePlugin(configuration), SymbolsPlugin(configuration)],
+		plugins: [...tables, vue(), tailwindcss(), EngineIconsPlugin(resolve(Workspace, "Core/Assets")), PackageJson(out, project), ObfuscatePlugin(configuration), SymbolsPlugin(configuration)],
 		define: { ...QuasarDefines, __CSE_PROGRAM__: JSON.stringify({ Name: project.Name, Manifest: project.Manifest, ...(project.Theme ? { Theme: project.Theme } : {}) }), __DEV__: JSON.stringify(development) },
 		resolve: {
 			alias: [

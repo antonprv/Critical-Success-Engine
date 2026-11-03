@@ -47,6 +47,7 @@ writeFileSync( resolve( PluginDirectory, "package.json" ), `${JSON.stringify( {
 }, null, "\t" )}\n` );
 
 copyFileSync( resolve( Here, "Extension/package.json" ), resolve( OutDirectory, "package.json" ) );
+copyFileSync( resolve( Here, "../../Core/Assets/EngineIcon.png" ), resolve( OutDirectory, "EngineIcon.png" ) );
 // the contract language (.contract files): highlighting, comments, brackets
 mkdirSync( resolve( OutDirectory, "Syntaxes" ), { recursive: true } );
 copyFileSync( resolve( Here, "Extension/Syntaxes/Contract.tmLanguage.json" ), resolve( OutDirectory, "Syntaxes/Contract.tmLanguage.json" ) );

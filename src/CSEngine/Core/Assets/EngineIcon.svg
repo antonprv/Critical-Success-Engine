@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <title>Critical Success Engine</title>
+  <g stroke="#fff" stroke-width="4" stroke-linejoin="round">
+    <path fill="#53617b" d="M100 15 171 54 171 143 100 186 29 143 29 54Z"/>
+    <path fill="#65718a" d="M100 15V35L29 54ZM100 15 171 54 100 35Z"/>
+    <path fill="#4c5972" d="m29 54 71-19-53 101Zm142 0-71-19 53 101Z"/>
+    <path fill="#596780" d="m29 54 18 82-18 7Zm142 0-18 82 18 7Z"/>
+    <path fill="#53617b" d="m47 136 53 50-71-43Zm106 0-53 50 71-43Z"/>
+    <path fill="#48566f" d="m47 136 53-101 53 101Z"/>
+    <path fill="#58657e" d="m47 136 53 50 53-50Z"/>
+  </g>
+  <g fill="#f4edce" transform="translate(22 26) scale(.75)">
+    <path d="M73 94c0-8 5-14 14-14 9 0 14 5 14 12 0 7-5 12-11 17l-6 5h18v7H72v-7l13-12c5-4 8-7 8-10 0-3-2-5-6-5s-6 3-6 7Z"/>
+    <path fill-rule="evenodd" d="M120 80c10 0 16 8 16 21s-6 21-16 21-16-8-16-21 6-21 16-21Zm0 7c-5 0-8 5-8 14s3 14 8 14 8-5 8-14-3-14-8-14Z"/>
+  </g>
+</svg>
