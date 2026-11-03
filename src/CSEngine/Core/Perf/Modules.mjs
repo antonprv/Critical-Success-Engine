@@ -10,7 +10,7 @@
 //   pnpm check:modules
 
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "vite";
@@ -25,13 +25,13 @@ const Work = join( Core, ".perf", "modules" );
  * minifying keeps (methods, uniforms, messages).
  */
 const Markers = {
-	Physics: { Files: [ /^physics-wasm\//, /PhysicsWorker-[^/]*\.js$/ ], Text: [ "SweepProjectile", "RegisterCharacter" ] },
-	Sdf: { Files: [ /SdfWorker-[^/]*\.js$/, /MeshWorker-[^/]*\.js$/ ], Text: [ "FindStandingPlace", "cseSdfWorld" ] },
+	Physics: { Files: [ /^physics-wasm\// ], Workers: [ "PhysicsWorker.ts" ], Text: [ "SweepProjectile", "RegisterCharacter" ] },
+	Sdf: { Files: [], Workers: [ "SdfWorker.ts", "MeshWorker.ts" ], Text: [ "FindStandingPlace", "cseSdfWorld" ] },
 	// (its WASM is the project's C# scripts': a project without a .csproj has none either way)
-	CSharpScripting: { Files: [], Text: [ "This C# runtime can't take calls" ] },
-	Audio: { Files: [ /AudioWorker-[^/]*\.js$/ ], Text: [ "createBufferSource" ] },
+	CSharpScripting: { Files: [], Workers: [], Text: [ "C# called TypeScript before the bridge was ready" ] },
+	Audio: { Files: [], Workers: [ "AudioWorker.ts" ], Text: [ "createBufferSource" ] },
 	// (in every build: what every game draws with)
-	CSRender: { Files: [], Text: [ "WebGPU is not available, running under WebGL2 backend" ] },
+	CSRender: { Files: [], Workers: [], Text: [ "WebGPU is not available, running under WebGL2 backend" ] },
 };
 
 /** The builds: what the project's module depends on, and the engine modules that brings. */
@@ -76,6 +76,27 @@ function Files( folder ) {
 const problems = [];
 const results = {};
 
+/** Track actual worker entries and their emitted files, including hashed production names. */
+function WorkerOutputs( workers ) {
+	return {
+		name: "cse-check-worker-outputs",
+		config( config ) {
+			const original = config.worker.plugins;
+
+			config.worker.plugins = () => [ ...original(), {
+				name: "cse-record-worker-outputs",
+				generateBundle( _options, bundle ) {
+					for ( const chunk of Object.values( bundle ) ) {
+						if ( chunk.type === "chunk" && chunk.isEntry && chunk.facadeModuleId ) {
+							workers.set( basename( chunk.facadeModuleId.split( "?" )[0] ), chunk.fileName );
+						}
+					}
+				},
+			} ];
+		},
+	};
+}
+
 for ( const { Name, Needs, Has } of Cases ) {
 	const folder = join( Work, Name );
 	const project = join( folder, "project" );
@@ -84,12 +105,21 @@ for ( const { Name, Needs, Has } of Cases ) {
 	process.env["CSE_PROJECT"] = project;
 	delete process.env["PHYSICS_WASM_DIR"];
 	console.log( `[modules] building ${ Name }…` );
-	await build( { root: Core, configFile: join( Core, "vite.config.ts" ), build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
+	const workers = new Map();
+	await build( { root: Core, configFile: join( Core, "vite.config.ts" ), plugins: [ WorkerOutputs( workers ) ], build: { outDir: out, emptyOutDir: true }, logLevel: "warn" } );
 	const files = Files( out );
 	const code = files.filter( ( file ) => file.path.endsWith( ".js" ) ).map( ( file ) => file.bytes.toString( "latin1" ) ).join( "\n" );
 
-	for ( const [ module, { Files: patterns, Text } ] of Object.entries( Markers ) ) {
+	for ( const [ module, { Files: patterns, Workers, Text } ] of Object.entries( Markers ) ) {
 		const has = Has.includes( module );
+		for ( const worker of Workers ) {
+			const emitted = workers.get( worker );
+			const found = emitted !== undefined && files.some( ( file ) => file.path === emitted );
+
+			if ( found !== has ) {
+				problems.push( `${ Name }: ${ worker } ${ has ? "missing" : "found" } in emitted worker entries (${ module } is ${ has ? "in" : "not in" } the build)` );
+			}
+		}
 		for ( const pattern of patterns ) {
 			const found = files.some( ( file ) => pattern.test( file.path ) );
 			if ( found !== has ) {

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { IsEmbeddedInWindow, ParseLayout, UiManager, WidgetType, type ButtonController, type ComboBoxController, type LabelController, type ListViewController, type TextBoxController } from "@cse/ui";
+import { IsEmbeddedInWindow, ParseLayout, UiManager, WidgetType, type ButtonController, type ComboBoxController, type LabelController, type LayoutNode, type ListViewController, type TextBoxController } from "@cse/ui";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import BrowserText from "../Content/ProjectBrowser.ui.json?raw";
@@ -222,7 +222,7 @@ describe("the project browser's pages", () => {
 
 	// Run, build and theme combo lists float above the window; the new-project genre list stays inside its window.
 	it("the project browser's combo lists may leave the window; the genre list keeps the default", () => {
-		const walk = (nodes: { Type: string; Name: string; Children?: typeof nodes; EmbedInWindow?: false; }[]): Record<string, boolean> => {
+		const walk = (nodes: LayoutNode[]): Record<string, boolean> => {
 			const out: Record<string, boolean> = {};
 			for (const node of nodes) {
 				if (node.Type === WidgetType.ComboBox) out[node.Name] = IsEmbeddedInWindow(node);

@@ -26,6 +26,13 @@ import { ScriptsWasmPlugin } from "./BuildTools/ScriptsWasmPlugin.ts";
 
 const RootDirectory = process.cwd();
 
+/** Generated outputs are never source changes, including saved benchmark builds. */
+export const SourceWatchIgnored = [
+	"**/.vs/**", "**/.git/**", "**/node_modules/**", "**/.e2e/**",
+	"**/.perf/**", "**/Binaries/**", "**/obj/**", "**/bin/**",
+	"**/test-results/**", "**/playwright-report/**", "**/coverage/**",
+];
+
 // The .NET publish output for the physics engine lives outside this project -
 // see Modules/Physics/Bridge/BUILD.md. Dev serves it from there, the production
 // build copies it into the site (PHYSICS_WASM_DIR overrides the location).
@@ -291,13 +298,7 @@ export default defineConfig( ( { mode } ) => {
 			strictPort: true,
 			headers: IsolationHeaders,
 			watch: {
-				ignored: [
-					"**/.vs/**",
-					"**/.git/**",
-					"**/node_modules/**",
-					"**/.e2e/**",
-					"**/coverage/**",
-				],
+				ignored: SourceWatchIgnored,
 			},
 		},
 

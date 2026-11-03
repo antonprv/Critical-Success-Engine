@@ -3,7 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import { ProjectPlugin } from "./BuildTools/ProjectPlugin.ts";
-import { ProjectOptions, ResolveAliases } from "./vite.config.ts";
+import { ProjectOptions, ResolveAliases, SourceWatchIgnored } from "./vite.config.ts";
 
 // Unit and integration tests (Node; the UI and main-thread tests switch to
 // jsdom per file). `pnpm test` runs them with coverage, and fails if any file
@@ -18,6 +18,7 @@ export default defineConfig( {
 	],
 
 	resolve: { alias: ResolveAliases },
+	server: { watch: { ignored: SourceWatchIgnored } },
 
 	// @Inject( IContract ) fields: TypeScript's own (legacy) decorators.
 	oxc: { decorator: { legacy: true } },

@@ -694,6 +694,9 @@ describe( "vite.config.ts", () => {
 				.toMatchObject(
 					{ host: "127.0.0.1", port: 5173, strictPort: true },
 				);
+			expect( config.server!.watch!.ignored ).toEqual(
+				expect.arrayContaining( ["**/.perf/**", "**/Binaries/**", "**/obj/**"] ),
+			);
 			expect( config.preview )
 				.toMatchObject(
 					{ host: "127.0.0.1", port: 4173, strictPort: true },
