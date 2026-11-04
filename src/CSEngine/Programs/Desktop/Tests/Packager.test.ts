@@ -102,7 +102,7 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		expect( Object.keys(checksums) ).toContain(`electron-v${ElectronVersion()}-win32-x64.zip`);
 		expect( Object.keys(checksums) ).toContain(`electron-v${ElectronVersion()}-linux-x64.zip`);
 		expect( Object.values(checksums).every((hash) => /^[a-f0-9]{64}$/.test(hash)) ).toBe(true);
-		expect( plain["electronDownload"] ).toEqual({ checksums });
+		expect( plain["electronDownload"] ).toEqual({ mirrorOptions: {}, checksums });
 
 	} );
 
