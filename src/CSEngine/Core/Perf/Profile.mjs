@@ -19,6 +19,8 @@
 //     --gpu: also the longest events of Chromium's GPU process (its "gpu" and "dawn" trace: pipelines made, shaders
 //       compiled, submits) - what a frame waiting on the GPU waited for; --gpu-ms 20: the shortest shown
 //     --gpu-time: the GPU's own time of each frame, a "gpu" span on the render thread (r.GpuTime 1)
+//     --display: ordinary display pacing instead of uncapped
+//     --strafe: alternate A/D every 500 ms while recording (Coin Hunt's follow camera moves too)
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +33,7 @@ import { CpuProfiles, SlowCalls } from "./CpuProfile.mjs";
 import { HostProfile } from "./HostProfile.mjs";
 import { ThreadNames } from "./Trace.mjs";
 import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
+import { Strafe } from "./Motion.mjs";
 
 const Core = join( fileURLToPath( new URL( ".", import.meta.url ) ), ".." );
 const jiti = createJiti( import.meta.url );
@@ -205,6 +208,11 @@ async function Main( args ) {
 	const seconds = Number( Option( args, "seconds", "4" ) );
 	const warmup = Number( Option( args, "warmup", "3" ) );
 	const params = Option( args, "params", "" );
+	const display = args.includes( "--display" );
+	if ( display && new URLSearchParams( params ).has( "uncapped" ) ) {
+		throw new Error( "--display cannot include an uncapped query parameter" );
+	}
+	console.log( `[profile] pacing=${ display ? "display" : "uncapped" }, input=${ args.includes( "--strafe" ) ? "strafe-500ms" : "scenario" }` );
 	const project = scenario.Project ? basename( scenario.Project ) : "GamesSample";
 	const mode = args.includes( "--dev" ) ? "development" : "test";
 	const out = join( Core, ".perf", project, `dist-${ mode }` );
@@ -246,7 +254,7 @@ async function Main( args ) {
 			return cpuProfiles.length > 0 ? { ...trace, Cpu: cpuProfiles } : trace;
 		} );
 		await page.exposeFunction( "__cseHostGc", async () => host.CollectGarbage() );
-		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }&uncapped${ params ? `&${ params }` : "" }` );
+		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }${ display ? "" : "&uncapped" }${ params ? `&${ params }` : "" }` );
 		// the page's target, as a flattened session: its workers attach under it
 		const probe = DevToolsHost( socket, null );
 		const { targetInfos } = await probe.send( "Target.getTargets" );
@@ -270,7 +278,11 @@ async function Main( args ) {
 		await input.fill( "Trace.Start" );
 		await page.keyboard.press( "Enter" );
 		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured
-		await page.waitForTimeout( seconds * 1000 );
+		if ( args.includes( "--strafe" ) ) {
+			await Strafe( page, seconds * 1000 );
+		} else {
+			await page.waitForTimeout( seconds * 1000 );
+		}
 		await page.keyboard.press( "Backquote" );
 		await page.keyboard.press( "Backquote" );
 		await input.fill( "Trace.Stop" );

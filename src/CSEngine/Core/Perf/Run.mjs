@@ -11,6 +11,7 @@
 //   pnpm perf -- --reuse               measure the existing builds (for alternating saved A/B builds)
 //   pnpm perf -- --display             diagnose the ordinary display-paced loop; separate perf/display output,
 //                                      no capacity-baseline comparison or update; capacity gates still reported
+//   pnpm perf -- --strafe              alternate A/D every 500 ms during each window (separate perf/motion output)
 //   pnpm perf -- --update-baseline     also keep these results as the baseline
 //   pnpm perf -- --params aa=off       an experiment: more of the page's switches
 //   pnpm perf -- --no-screenshots      without the picture of each scenario (perf/screens/<id>.png; a scenario with a
@@ -34,6 +35,7 @@ import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import { StartCpuClock } from "./CpuClock.mjs";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
+import { Strafe } from "./Motion.mjs";
 import { AssertSamples, CollectSamples, SampleIntervalMs } from "./Sampling.mjs";
 import { Pending, Scenarios, TargetFps, Targets, UncappedFlags } from "./Scenarios.mjs";
 import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./Trace.mjs";
@@ -59,9 +61,11 @@ const UpdateBaseline = process.argv.includes( "--update-baseline" );
 const Reuse = process.argv.includes( "--reuse" );
 /** Ordinary worker requestAnimationFrame, for diagnosing pacing rather than maximum throughput. */
 const Display = process.argv.includes( "--display" );
-const Output = join( Repository, "perf", ...( Display ? ["display"] : [] ) );
-if ( Display && UpdateBaseline ) {
-	throw new Error( "--display cannot update the uncapped capacity baseline" );
+const Moving = process.argv.includes( "--strafe" );
+const Diagnostic = Display || Moving;
+const Output = join( Repository, "perf", ...( Display ? ["display"] : [] ), ...( Moving ? ["motion"] : [] ) );
+if ( Diagnostic && UpdateBaseline ) {
+	throw new Error( "Diagnostic runs cannot update the uncapped capacity baseline" );
 }
 const Headless = process.argv.includes( "--headless" );
 /** A picture of each scenario after its measurement, to see what was measured (on unless --no-screenshots). */
@@ -281,7 +285,18 @@ async function Measure( page, url, scenario ) {
 	const sampledWindows = [];
 	const measuredFrom = Date.now();
 	for ( let i = 0; i < Runs; i++ ) {
-		sampledWindows.push( await CollectSamples( Seconds * 1000, readThreads, pause ) );
+		// Input runs alongside sampling; wait for both, including key release on failure.
+		const [samples, motion] = await Promise.allSettled( [
+			CollectSamples( Seconds * 1000, readThreads, pause ),
+			Moving ? Strafe( page, Seconds * 1000 ) : Promise.resolve(),
+		] );
+		if ( samples.status === "rejected" ) {
+			throw samples.reason;
+		}
+		if ( motion.status === "rejected" ) {
+			throw motion.reason;
+		}
+		sampledWindows.push( samples.value );
 	}
 	const cpuClock = Clock?.Average( measuredFrom, Date.now() ) ?? null;
 	// Sorting complete windows can take longer than a worker ring holds.
@@ -318,7 +333,12 @@ async function TraceScenario( browser, page, url, scenario ) {
 		await page.goto( SceneUrl( url, scenario ) );
 		await Play( page );
 		await scenario.Act?.( page );
-		await page.waitForTimeout( ( Warmup + TracedSeconds ) * 1000 );
+		await page.waitForTimeout( Warmup * 1000 );
+		if ( Moving ) {
+			await Strafe( page, TracedSeconds * 1000 );
+		} else {
+			await page.waitForTimeout( TracedSeconds * 1000 );
+		}
 	}
 	finally {
 		const buffer = await browser.stopTracing();
@@ -354,6 +374,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		`- Method: from the moment the loading screen goes, every frame is kept ("start": the warm-up of ${ Warmup } s and the wait for steady drawing, shader compiles included); then ${ Runs } windows of ${ Seconds } s: the median window for the averages, the worst one for the longest frame, the hitches and the lows; fps min..max shows the spread. A hitch is a frame over twice the median one and over the 600 fps budget (1.67 ms).`,
 		`- Sampling: worker rings are drained every ${ SampleIntervalMs } ms throughout each window; saturated reads fail instead of silently dropping early frames.`,
 		`- Pacing: ${ Display ? "display (ordinary worker requestAnimationFrame); diagnostic only, capacity gates above remain unchanged and do not certify display smoothness; no uncapped baseline comparison or update" : "uncapped (maximum engine throughput)" }. Frame samples measure engine draws, not confirmed monitor presentations or input-to-display latency.`,
+		`- Input: ${ Moving ? "A/D strafe alternating every 500 ms in each measured window; separate output, no stationary baseline comparison or update" : "the scenario's ordinary input" }.`,
 		"",
 		"## Results",
 		"",
@@ -408,7 +429,7 @@ const context = await browser.newContext( { viewport: Viewport, deviceScaleFacto
 let page = await context.newPage();
 const chosen = Scenarios.filter( ( s ) => Only.length === 0 || Only.includes( s.Id ) );
 const baselinePath = join( Output, "baseline.json" );
-const baseline = !Display && existsSync( baselinePath ) ? JSON.parse( readFileSync( baselinePath, "utf8" ) ) : {};
+const baseline = !Diagnostic && existsSync( baselinePath ) ? JSON.parse( readFileSync( baselinePath, "utf8" ) ) : {};
 const rows = [];
 let gpu = null;
 let port = 4300;
@@ -457,13 +478,13 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { pacing: Display ? "display" : "uncapped", warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
+	method: { pacing: Display ? "display" : "uncapped", input: Moving ? "strafe-500ms" : "scenario", warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "results", "latest.json" ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "REPORT.md" ), Report( machine, browserVersion, gpu, rows, flags ) );
-if ( !Display && ( UpdateBaseline || !existsSync( baselinePath ) ) ) {
+if ( !Diagnostic && ( UpdateBaseline || !existsSync( baselinePath ) ) ) {
 	const next = { ...baseline };
 	for ( const row of rows.filter( ( r ) => !r.error ) ) {
 		next[row.scenario.Id] = { fps: row.result.fps, low1: row.result.low1, low01: row.result.low01, maxFrame: row.result.maxFrame, startMaxFrame: row.result.start.maxFrame, date: results.date };
