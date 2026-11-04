@@ -86,11 +86,11 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		expect( plain["asarUnpack"] ).toEqual( ["physics-native/**", "profiler/**"] );
 		expect( BuilderConfig( { App: app, Output: "/out", Name: "Moon", Id: "x", Unpack: [ "node_modules/**" ] } )["asarUnpack"] )
 			.toEqual( [ "physics-native/**", "profiler/**", "node_modules/**" ] );
-		expect( plain["win"] ).toEqual( { signAndEditExecutable: true } );
+		expect( plain["win"] ).toEqual( { signAndEditExecutable: process.platform === "win32" } );
 		expect( plain["linux"] ).toEqual( { executableName: "Moon", category: "Game" } );
 		expect( plain["appImage"] ).toEqual( { artifactName: "${productName}.AppImage" } );
 		const full = BuilderConfig( { App: app, Output: "/out", Name: "Tables", Id: "x", Version: "2.1.0", Icon: "/icon.ico", FileTypes: [ { Extension: "cstables", Name: "CSTables", Description: "CSTables table" } ] } );
-		expect( full["win"] ).toEqual( { icon: "/icon.ico", signAndEditExecutable: true } );
+		expect( full["win"] ).toEqual( { icon: "/icon.ico", signAndEditExecutable: process.platform === "win32" } );
 		expect( full["extraMetadata"] ).toEqual( { version: "2.1.0" } );
 		expect( full["fileAssociations"] ).toEqual( [ { ext: "cstables", name: "CSTables", description: "CSTables table", mimeType: "application/x-cstables" } ] );
 		// a program that opens files is a tool, its .desktop entry names their MIME types; a .png is Linux's icon
@@ -168,8 +168,8 @@ describe( "PackageInWsl: a Linux program made on Windows", () => {
 			scripts.push( script );
 			const file = /--config '([^']+)'/.exec( script )![1]!;
 			const settings = JSON.parse(readFileSync(file.replace(/^\/mnt\/([a-z])\//, "$1:/"), "utf8")) as { linux: { icon: string; }; extraResources: { from: string; }[]; };
-			expect(settings.linux.icon).toBe("/mnt/c/Icons/EngineIcon.png");
-			expect(settings.extraResources[0]!.from).toBe("/mnt/c/Runtime/node_modules");
+			expect(settings.linux.icon).toBe(process.platform === "win32" ? "/mnt/c/Icons/EngineIcon.png" : resolve("C:/Icons/EngineIcon.png"));
+			expect(settings.extraResources[0]!.from).toBe(process.platform === "win32" ? "/mnt/c/Runtime/node_modules" : resolve("C:/Runtime/node_modules"));
 			config.push( file );
 			mkdirSync( join( output, "linux-unpacked" ), { recursive: true } );
 			writeFileSync( join( output, "builder-debug.yml" ), "" );
