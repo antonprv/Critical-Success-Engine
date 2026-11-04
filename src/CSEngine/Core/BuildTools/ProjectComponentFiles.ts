@@ -56,6 +56,7 @@ export function UsesProjectQuasar( project: string ): boolean {
  */
 export function ProjectComponentImports( project: string ): string {
 	const quasar = UsesProjectQuasar( project );
+
 	return "{\n" + ComponentFiles( project )
 		.filter( ( file ) => file.endsWith( ".vue" ) )
 		.map(
