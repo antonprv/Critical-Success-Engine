@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, WebContentsView, type WebContents } from "electron";
+import { release } from "node:os";
 import { join, resolve } from "node:path";
 import { FileLog, RegisterWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
@@ -94,7 +95,7 @@ async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>
 
 /** Embeds a player WebContentsView in the designer window (Play): a separate renderer running the layout snapshot. */
 function RegisterDesignerPlayerIpc(): void {
-	RegisterWindowChrome(ipcMain, (sender) => BrowserWindow.fromWebContents(sender as WebContents));
+	RegisterWindowChrome(ipcMain, (sender) => BrowserWindow.fromWebContents(sender as WebContents), process.platform, release());
 	const preload = join(__dirname, "preload.cjs");
 	ipcMain.handle("designer:player-open", (event, payload: PlayerLaunch) => PlayerAnswer(async () => {
 		const parent = BrowserWindow.fromWebContents(event.sender);

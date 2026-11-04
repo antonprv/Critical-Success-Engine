@@ -248,9 +248,36 @@ test("the native frame follows the theme and controls its own window", async () 
 	const native = await app.browserWindow(page);
 	expect(await title.evaluate((element) => getComputedStyle(element).getPropertyValue("-webkit-app-region"))).toBe("drag");
 	const before = await title.evaluate((element) => getComputedStyle(element).backgroundColor);
+	if (process.platform === "win32") {
+		await native.evaluate((window) => {
+			const apply = window.setBackgroundMaterial.bind(window);
+			const materials: string[] = [];
+			(window as typeof window & { testMaterials: string[]; }).testMaterials = materials;
+			window.setBackgroundMaterial = (material: "auto" | "none" | "mica" | "acrylic" | "tabbed") => { materials.push(material); apply(material); };
+		});
+		for (const theme of ["Windows Vista (Aero)", "Windows 7 (Aero)"]) {
+			await doc(page, "ProjectBrowser").locator('[data-name="Theme"] [role="combobox"]').click();
+			await page.locator(".win-combobox__option", { hasText: theme }).click();
+			await expect(frame).toHaveClass(/win-native-frame--aero/);
+			await expect(page.locator(".win-combobox__list")).toHaveCount(0);
+			expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+			await page.screenshot({ path: join(tmpdir(), `cse-native-${theme.startsWith("Windows Vista") ? "vista" : "win7"}.png`) });
+		}
+		await native.evaluate((window) => window.setFullScreen(true));
+		await expect(frame).not.toHaveClass(/win-native-frame--aero/);
+		await native.evaluate((window) => window.setFullScreen(false));
+		await expect(frame).toHaveClass(/win-native-frame--aero/);
+	}
+
 	await doc(page, "ProjectBrowser").locator('[data-name="Theme"] [role="combobox"]').click();
 	await page.locator(".win-combobox__option", { hasText: "Craft (dark)" }).click();
 	await expect(page.locator(".win-kit--craft")).toBeVisible();
+	await expect(frame).not.toHaveClass(/win-native-frame--aero/);
+	if (process.platform === "win32") {
+		const materials = await native.evaluate((window) => (window as typeof window & { testMaterials: string[]; }).testMaterials);
+		expect(materials).toContain("acrylic"); expect(materials.at(-1)).toBe("none");
+	}
+
 	expect(await title.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(before);
 	await title.getByRole("button", { name: "Maximize", exact: true }).click();
 	await expect.poll(() => native.evaluate((window) => window.isMaximized())).toBe(true);

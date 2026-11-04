@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, provide, reactive, watchEffect } from "vue";
 import { HidePortalTheme, KitContextKey, ShowPortalTheme, type KitContext } from "../Core/KitContext";
 import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, WinKit, type TailwindTheme } from "../Core/Kits";
-import { GetTheme, type WinTheme } from "../Core/Themes";
+import { GetTheme, WinTheme } from "../Core/Themes";
 import { SkinClass, type Skin } from "../Skins/Skin";
 import { UseSkinStyle } from "../Skins/UseSkinStyle";
 import "../Styles/classic-kit.css";
@@ -42,6 +42,7 @@ const kitClasses = computed(() => {
 
 const context: KitContext = reactive({
 	Kit: computed(() => props.kit),
+	Aero: computed(() => props.kit === WinKit.Classic && [WinTheme.VistaAero, WinTheme.Win7Aero].includes(props.theme)),
 	Dark: computed(() => props.kit !== WinKit.Classic && palette.value.Dark),
 }) as unknown as KitContext;
 provide(KitContextKey, context);

@@ -9,6 +9,8 @@ export interface KitContext {
 	readonly Kit: WinKit;
 	/** The theme is dark (a dark Tailwind or Quasar theme): Quasar's components get their dark look. */
 	readonly Dark: boolean;
+	/** The Windows Vista/7 glass family. */
+	readonly Aero?: boolean;
 }
 
 export const KitContextKey: InjectionKey<KitContext> = Symbol("cse.kit");

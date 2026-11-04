@@ -4,6 +4,9 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { reactive } from "vue";
+import { KitContextKey } from "../Source/Core/KitContext";
+import { WinKit } from "../Source/Core/Kits";
 import WinNativeFrame from "../Source/Components/WinNativeFrame.vue";
 
 describe("the themed native frame", () => {
@@ -46,6 +49,20 @@ describe("the themed native frame", () => {
 		expect(frame.classes()).toContain("win-native-frame--fullscreen");
 		frame.unmount(); Command.mockClear();
 		window.dispatchEvent(new Event("resize")); expect(Command).not.toHaveBeenCalled();
+	});
+	it("selects native glass with the theme and disables it in fullscreen and on teardown", async () => {
+		const kit = reactive({ Kit: WinKit.Classic, Dark: false, Aero: false });
+		let fullscreen = false;
+		const Command = vi.fn(async (command: string) => ({ Maximized: false, Fullscreen: fullscreen, Backdrop: command === "aero" }));
+		vi.stubGlobal("cseWindow", { Command });
+		const frame = mount(WinNativeFrame, { props: { title: "Glass" }, global: { provide: { [KitContextKey as symbol]: kit } } });
+		await flushPromises(); expect(frame.classes()).not.toContain("win-native-frame--aero");
+		kit.Aero = true; await flushPromises(); expect(frame.classes()).toContain("win-native-frame--aero");
+		fullscreen = true; window.dispatchEvent(new Event("resize")); await flushPromises();
+		expect(frame.classes()).not.toContain("win-native-frame--aero");
+		fullscreen = false; window.dispatchEvent(new Event("resize")); await flushPromises();
+		expect(frame.classes()).toContain("win-native-frame--aero");
+		frame.unmount(); expect(Command).toHaveBeenLastCalledWith("opaque");
 	});
 	it("puts the game's canvas in the frame's client area and restores it on shutdown", async () => {
 		vi.stubGlobal("cseWindow", { Command: async () => ({ Maximized: false, Fullscreen: false }) });

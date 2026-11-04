@@ -19,6 +19,8 @@ describe( "the native window bridge", () => {
 				maximize: vi.fn(),
 				unmaximize: vi.fn(),
 				close: vi.fn(),
+				setBackgroundColor: vi.fn(),
+				setBackgroundMaterial: vi.fn(),
 			};
 			const find = vi.fn( () => native as typeof native | null );
 			let call!: (
@@ -52,6 +54,28 @@ describe( "the native window bridge", () => {
 			expect( native.close ).toHaveBeenCalledOnce();
 		},
 	);
+	it( "uses system glass only on Windows and restores an opaque backdrop", () => {
+		const native = {
+			isMaximized: () => false, isFullScreen: () => false,
+			minimize: vi.fn(), maximize: vi.fn(), unmaximize: vi.fn(), close: vi.fn(),
+			setBackgroundColor: vi.fn(), setBackgroundMaterial: vi.fn(),
+		};
+		let call!: ( event: { sender: unknown; }, command: unknown ) => unknown;
+
+		for ( const platform of ["win32", "linux"] ) {
+			RegisterWindowChrome( { handle: ( _channel, listener ) => {
+				call = listener;
+			} }, () => native, platform, "10.0.22621" );
+			expect( call( { sender: {} }, "aero" ) ).toMatchObject( { Backdrop: platform === "win32" } );
+			expect( call( { sender: {} }, "opaque" ) ).toMatchObject( { Backdrop: false } );
+		}
+		RegisterWindowChrome( { handle: ( _channel, listener ) => {
+			call = listener;
+		} }, () => native, "win32", "10.0.19045" );
+		expect( call( { sender: {} }, "aero" ) ).toMatchObject( { Backdrop: false } );
+		expect( native.setBackgroundMaterial.mock.calls ).toEqual( [["acrylic"], ["none"]] );
+		expect( native.setBackgroundColor.mock.calls ).toEqual( [["#00000000"], ["#222222"]] );
+	} );
 	it( "exposes only the window command API to a sandboxed page", async () => {
 		let api!: WindowChromeApi;
 		const invoke = vi.fn(
