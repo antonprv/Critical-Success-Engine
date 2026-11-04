@@ -118,6 +118,17 @@ export function ElectronVersion(): string {
 	}
 }
 
+/** Use the installed distribution's trusted hashes to verify cached archives offline. */
+export function ElectronChecksums(): Record<string, string> | undefined {
+	try {
+		const require = createRequire(__filename);
+		return JSON.parse(readFileSync(require.resolve("electron/checksums.json"), "utf8")) as Record<string, string>;
+	} catch {
+		// Packaged tools can have no electron package: the downloader fetches hashes normally.
+		return undefined;
+	}
+}
+
 /** The system a program is packaged for by default: this one, if it is one of those. */
 export function PackagePlatformOf(platform: NodeJS.Platform): PackagePlatform {
 	if (platform === "win32" || platform === "linux") return platform;
@@ -135,10 +146,12 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 		return existsSync(shared) ? { icon: shared } : {};
 	};
 	const types = options.FileTypes ?? [];
+	const checksums = ElectronChecksums();
 	return {
 		appId: options.Id,
 		productName: options.Name,
 		electronVersion: ElectronVersion(),
+		...(checksums ? { electronDownload: { checksums } } : {}),
 		directories: { output: options.Output },
 		// The app is what the folder holds (a built site and its shell): nothing to install, no native modules to rebuild.
 		npmRebuild: false,

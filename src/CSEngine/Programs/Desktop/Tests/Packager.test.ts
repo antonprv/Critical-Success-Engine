@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	BuilderConfig, ElectronVersion, ImportElectronBuilder, MimeTypeOf, PackageApp, PackageInWsl, PackagePlatformOf,
+	BuilderConfig, ElectronChecksums, ElectronVersion, ImportElectronBuilder, MimeTypeOf, PackageApp, PackageInWsl, PackagePlatformOf,
 	PackagedModuleRoots, ResolveRuntimePackage, RuntimePackageError, UnpackedAsarPath, WslPath, type Builder,
 } from "../Source/Main/Packager";
 
@@ -98,6 +98,12 @@ describe( "PackageApp: a program as a Windows executable", () => {
 		expect( BuilderConfig( { App: app, Output: "/out", Name: "Moon", Id: "x", Icon: "/Moon.PNG" } )["linux"] ).toMatchObject( { icon: "/Moon.PNG" } );
 		expect( MimeTypeOf( { Extension: "Map", Name: "", Description: "", MimeType: "text/x-map" } ) ).toBe( "text/x-map" );
 		expect( ElectronVersion() ).toMatch( /^\d+\.\d+\.\d+/ );
+		const checksums = ElectronChecksums()!;
+		expect( Object.keys(checksums) ).toContain(`electron-v${ElectronVersion()}-win32-x64.zip`);
+		expect( Object.keys(checksums) ).toContain(`electron-v${ElectronVersion()}-linux-x64.zip`);
+		expect( Object.values(checksums).every((hash) => /^[a-f0-9]{64}$/.test(hash)) ).toBe(true);
+		expect( plain["electronDownload"] ).toEqual({ checksums });
+
 	} );
 
 	it( "uses the running Electron when the electron package is missing, and fails without either", async () => {
@@ -108,14 +114,16 @@ describe( "PackageApp: a program as a Windows executable", () => {
 			return {
 				...actual,
 				readFileSync: ( path: string, encoding?: BufferEncoding ) => {
-					if ( /[/\\]electron[/\\]package\.json$/.test( path ) ) throw new Error( "ENOENT" );
+					if ( /[/\\]electron[/\\](?:package|checksums)\.json$/.test( path ) ) throw new Error( "ENOENT" );
 					return encoding === undefined ? actual.readFileSync( path ) : actual.readFileSync( path, encoding );
 				},
 			};
 		} );
 		Object.defineProperty( process.versions, "electron", { value: "44.4.5", configurable: true } );
-		const { ElectronVersion: Version } = await import( "../Source/Main/Packager" );
+		const { ElectronVersion: Version, ElectronChecksums: Checksums, BuilderConfig: Config } = await import( "../Source/Main/Packager" );
 		expect( Version() ).toBe( "44.4.5" );
+		expect( Checksums() ).toBeUndefined();
+		expect( Config({ App: app, Output: "/out", Name: "Moon", Id: "x" })["electronDownload"] ).toBeUndefined();
 		Object.defineProperty( process.versions, "electron", { value: undefined, configurable: true } );
 		expect( () => Version() ).toThrow( "ENOENT" );
 		Object.defineProperty( process.versions, "electron", { value: previous, configurable: true } );
