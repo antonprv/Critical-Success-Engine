@@ -151,8 +151,8 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 		appId: options.Id,
 		productName: options.Name,
 		electronVersion: ElectronVersion(),
-		// mirrorOptions selects the modern config shape; the legacy shape drops hashes.
-		...(checksums ? { electronDownload: { mirrorOptions: {}, checksums } } : {}),
+		// force:false selects modern download options without flattening away hashes.
+		...(checksums ? { electronDownload: { force: false, checksums } } : {}),
 		directories: { output: options.Output },
 		// The app is what the folder holds (a built site and its shell): nothing to install, no native modules to rebuild.
 		npmRebuild: false,
