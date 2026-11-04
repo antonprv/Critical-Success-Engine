@@ -190,6 +190,17 @@ test("the UI designer on a project: its documents, Ctrl+S saves into the project
 	// The project's real script, with its engine imports (@cse/core, @cse/ui/game): the editor knows them, no errors.
 	await designer.waitForTimeout(4_000);
 	await expect(designer.locator(".win-code__editor .squiggly-error")).toHaveCount(0);
+	// Panel size changes Monaco itself, including after the dock is pruned for the Code tab.
+	const codePanel = designer.locator('[data-dock="center"]');
+	await codePanel.getByRole("button", {name:"Panel menu",exact:true}).click();
+	await expect(codePanel.locator(".win-window__previews")).toHaveCount(0);
+	const scale = codePanel.locator('input[type="range"]');
+	await scale.fill("100");
+	await expect.poll(()=>lines.evaluate((element)=>getComputedStyle(element).fontSize)).toBe("22px");
+	await scale.fill("0");
+	await expect.poll(()=>lines.evaluate((element)=>getComputedStyle(element).fontSize)).toBe("10px");
+	await scale.fill("50");
+	await codePanel.getByRole("button", {name:"Panel menu",exact:true}).click();
 	await lines.click();
 	await designer.keyboard.press("Control+Home");
 	await designer.keyboard.type("// Tuned in the code editor.\n");

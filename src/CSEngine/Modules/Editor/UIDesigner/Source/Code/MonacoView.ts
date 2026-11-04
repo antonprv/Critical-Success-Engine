@@ -20,8 +20,8 @@ export class MonacoView {
 	public readonly Loaded: Promise<void>;
 	private readonly _stop: WatchStopHandle;
 
-	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CodeSession, dark = false) {
-		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize: 13, minimap: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
+	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CodeSession, dark = false, fontSize = 13) {
+		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, minimap: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
 		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.Show(), { immediate: true });
 		this.Loaded = this.LoadProject();
 	}
@@ -43,6 +43,7 @@ export class MonacoView {
 	public SetDark(dark: boolean): void {
 		this._monaco.editor.setTheme(dark ? "vs-dark" : "vs");
 	}
+	public SetFontSize(fontSize: number): void { this._editor.updateOptions({ fontSize }); }
 
 	public Dispose(): void {
 		this._stop();

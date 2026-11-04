@@ -48,6 +48,7 @@ const Edges: { Edge: ResizeEdge; Name: string; }[] = [
 const menu = ref(false);
 watch(() => c.MenuButton, () => { menu.value = false; });
 const previews = ["small", "medium", "large"] as const;
+function CloseMenu(): void { menu.value = false; }
 
 function OnTitlePointerDown(event: PointerEvent): void {
 	if (event.button !== 0) return;
@@ -136,8 +137,9 @@ function OnTitleDoubleClick(): void {
 	>
 		<header v-if="!c.Frameless" class="win-window__titlebar" @pointerdown="OnTitlePointerDown" @dblclick="OnTitleDoubleClick">
 			<span class="win-window__title">{{ c.Title }}</span>
-			<button v-if="c.MenuButton" type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" @pointerdown.stop @click="menu = !menu">⋮</button>
+			<button v-if="c.MenuButton" type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" :aria-expanded="menu" @pointerdown.stop @click="menu = !menu">⋮</button>
 			<div v-if="c.MenuButton && menu" class="win-window__menu" @pointerdown.stop>
+				<slot name="menu" :controller="c" :close="CloseMenu">
 				<div class="win-window__previews">
 					<button
 						v-for="preview in previews"
@@ -152,6 +154,7 @@ function OnTitleDoubleClick(): void {
 				<label class="win-window__size">Size
 					<input type="range" min="0" max="100" :value="c.Size" @input="c.SetChrome(c.Preview, Number(($event.target as HTMLInputElement).value))">
 				</label>
+				</slot>
 			</div>
 			<button v-if="c.Minimizable" type="button" class="win-window__button win-window__button--minimize" aria-label="Minimize" @pointerdown.stop @click="c.Minimize()" />
 			<button

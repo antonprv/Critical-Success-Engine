@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CodeSession } from "./CodeSession";
 import { MonacoView } from "./MonacoView";
 
-const props = defineProps<{ session: CodeSession; dark?: boolean; }>();
+const props = defineProps<{ session: CodeSession; dark?: boolean; fontSize?: number | undefined; }>();
 const emit = defineEmits<{ message: [text: string]; }>();
 
 const host = ref<HTMLElement>();
@@ -13,10 +13,11 @@ let view: MonacoView | null = null;
 onMounted(async () => {
 	// Monaco is big: it loads when the code tab first shows.
 	const { monaco } = await import("./MonacoSetup");
-	view = new MonacoView(monaco, host.value!, props.session, props.dark);
+	view = new MonacoView(monaco, host.value!, props.session, props.dark, props.fontSize);
 });
 onBeforeUnmount(() => view?.Dispose());
 watch(() => props.dark, (dark) => view?.SetDark(dark));
+watch(() => props.fontSize, (size) => view?.SetFontSize(size ?? 13));
 
 async function Open(path: string): Promise<void> {
 	const problem = await props.session.Open(path);

@@ -96,7 +96,7 @@ const shell = ref<ShellPreset>(KeptShell());
 
 let buildSerial = 0;
 function DockPanel(name: string, title: string, extra: Record<string, unknown> = {}): DockItem {
-	return { Name: name, Type: "panel", Props: { Title: title, ...extra } };
+	return { Name: name, Type: "panel", Props: { Title: title, Views: name === "palette" ? ["list", "tiles", "columns"] : [], ...extra } };
 }
 function DockSplit(axis: "horizontal" | "vertical", children: DockItem[], weights: number[]): DockItem {
 	buildSerial += 1;
@@ -131,7 +131,7 @@ function BuildShellTree(preset: ShellPreset, hasProject: boolean): DockItem {
 	return { Name: "DockFloat", Type: "float", Props: {}, Children: floatPanels };
 }
 function CloneDock(node: DockItem): DockItem {
-	const props = { ...node.Props };
+	const props = node.Type === "panel" ? node.Props : { ...node.Props };
 	if (Array.isArray(node.Props["Weights"])) props["Weights"] = [...(node.Props["Weights"] as number[])];
 	const clone: DockItem = { Name: node.Name, Type: node.Type, Props: props };
 	if (node.Children) clone.Children = node.Children.map(CloneDock);
@@ -173,6 +173,7 @@ function ReplaceDock(next: DockItem): void {
 	else delete dockRoot.Children;
 }
 const dockRoot = reactive<DockItem>(BuildShellTree(KeptShell(), props.project !== undefined));
+const codeFontSize = computed(() => 10 + Number(Locate(dockRoot, "center")?.node.Props["Size"] ?? 50) * 0.12);
 let dockMoveSerial = 100;
 function OnDockMove(source: string, target: string, zone: DockZone): void {
 	PlaceDock(dockRoot, source, target, zone, `Dock${++dockMoveSerial}`);
@@ -1004,7 +1005,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<div class="win-designer__work" :class="`win-designer__work--code-${codeBeside ? codePlace : 'tab'}`">
 				<div class="win-designer__design">
 				<div v-if="code && centerView === 'code'" class="win-designer__code-view">
-					<WinCodeEditor :session="code" :dark="dark.Checked" @message="(text: string) => message = text" />
+					<WinCodeEditor :session="code" :dark="dark.Checked" :font-size="codeFontSize" @message="(text: string) => message = text" />
 				</div>
 				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
 					<WinNodeEditor :designer="designer" :widgets="widgets" />
@@ -1044,7 +1045,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<template v-if="codeBeside">
 					<WinSplitter :controller="codeSplitter" :horizontal="codeAcross" />
 					<div class="win-designer__code-docked" :style="codeAcross ? { height: `${codeSplitter.Size}px` } : { width: `${codeSplitter.Size}px` }">
-						<WinCodeEditor :session="code!" :dark="dark.Checked" @message="(text: string) => message = text" />
+						<WinCodeEditor :session="code!" :dark="dark.Checked" :font-size="codeFontSize" @message="(text: string) => message = text" />
 					</div>
 				</template>
 				</div>

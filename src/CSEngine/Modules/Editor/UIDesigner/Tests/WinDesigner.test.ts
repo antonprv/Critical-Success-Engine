@@ -4,7 +4,7 @@
 
 import { QuasarGroups } from "@cse/ui";
 import { mount, type VueWrapper } from "@vue/test-utils";
-import { nextTick, reactive } from "vue";
+import { h, nextTick, reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "@cse/ui";
 import { DesignerMode, type DesignerController } from "../Source/DesignerController";
@@ -1195,6 +1195,22 @@ describe("WinDesigner: dock shell", () => {
 });
 
 describe("WinDock", () => {
+	it("offers only declared views and hides the switch when there is no alternative", async () => {
+		const node = reactive<DockItem>({Name:"partial",Type:"panel",Props:{Menu:true,Views:["list","columns"]}});
+		const wrapper = mount(WinDock,{props:{node}});
+		expect(wrapper.findAll(".win-window__preview").map((button)=>button.attributes("aria-label"))).toEqual(["List","Columns"]);
+		node.Props["Views"]=["list"]; await nextTick(); expect(wrapper.find(".win-window__previews").exists()).toBe(false);
+		delete node.Props["Views"]; await nextTick(); expect(wrapper.find(".win-window__previews").exists()).toBe(false);
+		expect(wrapper.find('.win-window__size input').exists()).toBe(true); wrapper.unmount();
+	});
+	it("lets a root supply a different menu for each nested panel", async () => {
+		const panel:DockItem={Name:"custom",Type:"panel",Props:{Title:"Custom"}};
+		const root=reactive<DockItem>({Name:"root",Type:"split",Props:{},Children:[panel]});
+		const wrapper=mount(WinDock,{props:{node:root},slots:{"custom-menu":({node,close}:{node:DockItem;close:()=>void})=>h("button",{onClick:()=>{node.Props["Size"]=80;close();}},"Custom panel action")}});
+		await wrapper.get('[aria-label="Panel menu"]').trigger("click"); expect(wrapper.find(".win-window__previews").exists()).toBe(false);
+		await wrapper.get(".win-window__menu button").trigger("click"); expect(panel.Props["Size"]).toBe(80); await nextTick();
+		expect(wrapper.find(".win-window__menu").exists()).toBe(false);wrapper.unmount();
+	});
 	it("re-emits close and move from nested splits and skips a zero-size sash", async () => {
 		const root = reactive<DockItem>({
 			Name: "DockRoot",

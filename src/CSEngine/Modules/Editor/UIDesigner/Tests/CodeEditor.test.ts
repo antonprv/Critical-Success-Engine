@@ -17,7 +17,7 @@ const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((reso
 /** Monaco, as far as the view uses it: models with text and change listeners, an editor showing one. */
 function FakeMonaco() {
 	const models: { uri: string; language: string; text: string; disposed: boolean; listeners: (() => void)[]; getValue(): string; setValue(text: string): void; onDidChangeContent(listener: () => void): void; dispose(): void; }[] = [];
-	const editor = { model: null as unknown, options: {} as Record<string, unknown>, setModel(model: unknown) { this.model = model; }, dispose: vi.fn() };
+	const editor = { model: null as unknown, options: {} as Record<string, unknown>, updateOptions: vi.fn(), setModel(model: unknown) { this.model = model; }, dispose: vi.fn() };
 	const monaco = {
 		editor: {
 			create: vi.fn((_element: HTMLElement, options: Record<string, unknown>) => { editor.options = options; return editor; }),
@@ -153,6 +153,8 @@ describe("WinCodeEditor", () => {
 		expect(confirm).toHaveBeenCalledTimes(2);
 		await view.setProps({ dark: true });
 		expect(fake.monaco.editor.setTheme).toHaveBeenCalledWith("vs-dark");
+		await view.setProps({ fontSize: 22 }); expect(fake.editor.updateOptions).toHaveBeenCalledWith({fontSize:22});
+		await view.setProps({ fontSize: undefined }); expect(fake.editor.updateOptions).toHaveBeenCalledWith({fontSize:13});
 		view.unmount();
 	});
 });
@@ -167,6 +169,9 @@ describe("the designer's Code tab", () => {
 		await view.get('[data-view="code"]').trigger("click");
 		await settle();
 		expect(view.find(".win-code").exists()).toBe(true);
+		const panel = view.get('[data-dock="center"]'); await panel.get('[aria-label="Panel menu"]').trigger("click");
+		await panel.get('input[type="range"]').setValue("100"); await settle();
+		expect(fake.editor.updateOptions).toHaveBeenCalledWith({fontSize:22});
 		await session.Open("Source/Game.ts");
 		session.Edit("Source/Game.ts", "export const A = 3;\n");
 		const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);

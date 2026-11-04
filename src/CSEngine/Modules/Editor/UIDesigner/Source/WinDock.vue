@@ -24,8 +24,14 @@ const body = computed(() => {
 	return slot ? { render: () => slot() } : null;
 });
 const preview = computed(() => String(props.node.Props["Preview"] ?? "list"));
+function CloseMenu(): void { props.node.Props["Menu"] = false; }
+const menuBody = computed(() => {
+	const slot = bodies[`${props.node.Name}-menu`];
+	return slot ? { render: () => slot({ node: props.node, close: CloseMenu }) } : null;
+});
 const view = computed(() => ({ small: "list", medium: "tiles", large: "columns" })[preview.value as "small" | "medium" | "large"] ?? preview.value);
-const views = [{ Id: "list", Label: "List" }, { Id: "tiles", Label: "Tiles" }, { Id: "columns", Label: "Columns" }];
+const allViews = [{ Id: "list", Label: "List" }, { Id: "tiles", Label: "Tiles" }, { Id: "columns", Label: "Columns" }];
+const views = computed(() => allViews.filter((mode) => Array.isArray(props.node.Props["Views"]) && props.node.Props["Views"].includes(mode.Id)));
 const size = computed(() => Number(props.node.Props["Size"] ?? 50));
 const shown = computed(() => {
 	const children = props.node.Children;
@@ -170,10 +176,12 @@ function Raise(child: DockItem): void {
 	<section v-else class="win-dock__panel" :data-dock="node.Name" :data-preview="preview" :data-view="view" :style="{ fontSize: `${10 + size * 0.12}px`, '--panel-tile': `${64 + size * 1.28}px`, '--panel-row': `${20 + size * 0.2}px` }">
 		<header class="win-dock__title" @pointerdown="OnTitle">
 			<span>{{ title }}</span>
-			<button type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" @pointerdown.stop @click="node.Props['Menu'] = node.Props['Menu'] !== true">⋮</button>
+			<button type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" :aria-expanded="node.Props['Menu'] === true" @pointerdown.stop @click="node.Props['Menu'] = node.Props['Menu'] !== true">⋮</button>
 			<button type="button" aria-label="Close" @pointerdown.stop @click="emit('close', node.Name)">×</button>
 			<div v-if="node.Props['Menu'] === true" class="win-window__menu" @pointerdown.stop>
-			<div class="win-window__previews">
+			<component :is="menuBody" v-if="menuBody" />
+			<template v-else>
+			<div v-if="views.length > 1" class="win-window__previews">
 				<button v-for="mode in views" :key="mode.Id" type="button" class="win-window__preview" :data-preview="mode.Id" :aria-label="mode.Label" :aria-pressed="view === mode.Id" @click="node.Props['Preview'] = mode.Id; node.Props['Menu'] = false">
 					<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
 						<path v-if="mode.Id === 'list'" d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13" />
@@ -188,6 +196,7 @@ function Raise(child: DockItem): void {
 			<button type="button" class="win-window__edge" data-edge="left" @click="emit('edge', node.Name, 'left'); node.Props['Menu'] = false">Vertical tab</button>
 			<button type="button" class="win-window__edge" data-edge="bottom" @click="emit('edge', node.Name, 'bottom'); node.Props['Menu'] = false">Horizontal tab</button>
 			<button v-if="node.Props['AutoHide']" type="button" class="win-window__edge" data-edge="dock" @click="emit('edge', node.Name, ''); node.Props['Menu'] = false">Dock</button>
+			</template>
 			</div>
 		</header>
 		<div class="win-dock__body">

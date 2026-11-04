@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { h, nextTick } from "vue";
 import { describe, expect, it } from "vitest";
 import { ListViewController, SelectionMode, SortDirection } from "../Source/Controls/ListViewController";
 import { MenuController } from "../Source/Controls/MenuController";
@@ -286,6 +286,14 @@ describe("WinWindow", () => {
 		await nextTick();
 		expect(wrapper.find(".win-window__menu").exists()).toBe(false);
 		wrapper.unmount();
+	});
+	it("lets a window replace its entire panel menu and close it after a custom action", async () => {
+		const controller = Window({ MenuButton: true });
+		const wrapper = mount(WinWindow, {props:{controller},slots:{menu:({controller:current,close}: {controller:WindowController;close:()=>void})=>h("button",{onClick:()=>{current.Title="Custom action";close();}},"Custom action")}});
+		await wrapper.get('[aria-label="Panel menu"]').trigger("click");
+		expect(wrapper.find(".win-window__previews").exists()).toBe(false);
+		await wrapper.get(".win-window__menu button").trigger("click");
+		expect(controller.Title).toBe("Custom action"); expect(wrapper.find(".win-window__menu").exists()).toBe(false); wrapper.unmount();
 	});
 
 	it("a frameless window has no title bar, buttons or resize edges: only its body", () => {
