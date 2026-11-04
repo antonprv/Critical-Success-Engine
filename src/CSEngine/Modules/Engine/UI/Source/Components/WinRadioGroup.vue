@@ -22,6 +22,7 @@ defineExpose({ controller: c });
 			<span
 				role="radio"
 				class="win-radio__dot"
+				:aria-label="option.Label"
 				:aria-checked="option.Value === c.Value ? 'true' : 'false'"
 				:aria-disabled="option.Disabled ? 'true' : undefined"
 				:tabindex="option.Value === c.Value ? 0 : -1"

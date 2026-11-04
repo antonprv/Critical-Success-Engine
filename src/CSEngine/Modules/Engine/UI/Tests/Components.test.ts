@@ -126,6 +126,7 @@ describe("WinRadioGroup", () => {
 		const controller = UseControl(new RadioGroupController({ Options: [{ Value: "a", Label: "Small" }, { Value: "b", Label: "Large", Disabled: true }, { Value: "c", Label: "Huge" }], Value: "a" }));
 		const wrapper = mount(WinRadioGroup, { props: { controller } });
 		const radios = wrapper.findAll("[role=radio]");
+		expect(radios.map((radio) => radio.attributes("aria-label"))).toEqual(["Small", "Large", "Huge"]);
 		expect(radios.map((r) => r.attributes("aria-checked"))).toEqual(["true", "false", "false"]);
 		expect(radios[1]!.attributes("aria-disabled")).toBe("true");
 
