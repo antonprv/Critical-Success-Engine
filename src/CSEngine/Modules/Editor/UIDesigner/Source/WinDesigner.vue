@@ -934,7 +934,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 			<div class="win-designer__chrome">
 				<WinMenuBar :controller="menu" class="win-designer__menu" />
 			<div class="win-designer__bar">
-				<WinToolbar :controller="toolbar" class="win-designer__toolbar" />
+				<WinToolbar :controller="toolbar" class="win-designer__toolbar" aria-label="Editor mode" :data-mode="designer.Mode" :style="{ '--mode-index': ['design', 'preview', 'simulate'].indexOf(designer.Mode) }" />
 				<div class="win-designer__look">
 					<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
 					<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
@@ -1231,6 +1231,23 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 4px 8px; background: var(--d-panel); }
 .win-designer__toolbar { flex: 0 0 auto; flex-wrap: nowrap; }
 .win-designer__toolbar :deep(.win-toolbar__button) { min-height: 22px; padding: 0 8px; font-size: 12px; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; min-height: 0; padding: 4px; border: 1px solid var(--kit-line, transparent); border-radius: 12px; background: color-mix(in srgb, var(--kit-ink, #111) 8%, var(--kit-panel, #fff)); }
+.win-designer__toolbar[data-mode="design"] { --mode-color: #6cb8fb; }
+.win-designer__toolbar[data-mode="preview"] { --mode-color: #f6b18a; }
+.win-designer__toolbar[data-mode="simulate"] { --mode-color: #baa1f5; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar::before { content: ""; position: absolute; z-index: 0; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 8px; background: var(--mode-color); transform: translateX(calc(var(--mode-index) * 100%)); transition: transform 180ms ease, background-color 180ms ease; pointer-events: none; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button) { position: relative; z-index: 1; min-width: 80px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-weight: 600; transition: color 180ms ease; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button:not(.win-toolbar__button--pressed):hover) { background: color-mix(in srgb, currentColor 8%, transparent); }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button--pressed) { color: #172033; }
+.win-designer__toolbar :deep(.win-toolbar__button:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
+.win-designer-root.win-kit--classic .win-designer__toolbar { gap: 4px; padding: 0; min-height: 28px; background: transparent; }
+.win-designer-root.win-kit--classic .win-designer__toolbar :deep(.win-toolbar__button) { border-radius: 0; background: transparent; box-shadow: none; transition: none; }
+.win-designer-root.win-kit--classic .win-designer__toolbar :deep(.win-toolbar__button:hover:not(:disabled)) { border-color: var(--shadow); background: color-mix(in srgb, var(--face) 92%, var(--text)); }
+.win-designer-root.win-kit--classic .win-designer__toolbar :deep(.win-toolbar__button--pressed) { border-color: var(--shadow) !important; background: color-mix(in srgb, var(--face) 88%, var(--text)); }
+@media (prefers-reduced-motion: reduce) {
+	.win-designer-root:not(.win-kit--classic) .win-designer__toolbar::before,
+	.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button) { transition: none; }
+}
 .win-designer__look { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; min-width: 0; }
 .win-designer__kit, .win-designer__theme, .win-designer__tailwind label { display: inline-flex; align-items: center; gap: 8px; }
 .win-designer__tailwind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
