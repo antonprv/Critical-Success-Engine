@@ -57,49 +57,6 @@ test.describe( "Coin Hunt (sample game)", () => {
 		},
 	);
 
-	test(
-		"when the clock runs out the game says so, and R starts over with "
-			+ "every coin back",
-		async ( { game, page } ) => {
-			test.setTimeout( 180_000 );
-
-			await page.keyboard.down( "KeyA" );
-			await game.expectUi(
-				"CoinHuntHud",
-				"Coins",
-				/^Coins: 1 \/ 9$/,
-				30_000,
-			);
-			await page.keyboard.up( "KeyA" );
-
-			await game.expectUi(
-				"CoinHuntHud",
-				"Time",
-				/^TIME'S UP - R to restart$/,
-				100_000,
-			);
-			await expect(
-				game.toasts.filter( { hasText: "Time's up!" } ).first(),
-			)
-				.toBeVisible();
-
-			await page.keyboard.press( "KeyR" );
-			await game.expectUi(
-				"CoinHuntHud",
-				"Coins",
-				/^Coins: 0 \/ 9$/,
-				45_000,
-			);
-			const time = Number(
-				( await game.uiText( "CoinHuntHud", "Time" ) ).replace(
-					"Time: ",
-					"",
-				),
-			);
-			expect( time ).toBeGreaterThan( 50 );
-			await game.expectHud( /^Floor: / );
-		},
-	);
 
 	test(
 		"the HUD is a UI document over the game; leaving the scene takes it "
@@ -140,3 +97,67 @@ test.describe( "Coin Hunt (sample game)", () => {
 		},
 	);
 } );
+
+test(
+	"when the clock runs out the game says so, and R starts over with "
+		+ "every coin back",
+	async ( { game, page } ) => {
+		test.setTimeout( 90_000 );
+		const roundSeconds = 20;
+
+		// Exercise expiry through the real rules asset without waiting a full
+		// minute of simulation on software-rendered, slower test machines.
+		await page.context().route(
+			"**/data/CoinHuntRules.csedata",
+			( route ) => route.fulfill( { json: {
+				FileVersion: 1,
+				Type: "CoinHuntRules",
+				Values: {
+					TimeLimitSeconds: roundSeconds,
+					TimeLimitChoices: [roundSeconds],
+				},
+			} } ),
+		);
+		await game.open();
+		await game.play();
+		await game.switchScene( /Coin Hunt/ );
+
+		await page.keyboard.down( "KeyA" );
+		await game.expectUi(
+			"CoinHuntHud",
+			"Coins",
+			/^Coins: 1 \/ 9$/,
+			30_000,
+		);
+		await page.keyboard.up( "KeyA" );
+
+		await game.expectUi(
+			"CoinHuntHud",
+			"Time",
+			/^TIME'S UP - R to restart$/,
+			60_000,
+		);
+		await expect(
+			game.toasts.filter( { hasText: "Time's up!" } ).first(),
+		)
+			.toBeVisible();
+
+		await page.keyboard.press( "KeyR" );
+		await game.expectUi(
+			"CoinHuntHud",
+			"Coins",
+			/^Coins: 0 \/ 9$/,
+			45_000,
+		);
+		const time = Number(
+			( await game.uiText( "CoinHuntHud", "Time" ) ).replace(
+				"Time: ",
+				"",
+			),
+		);
+		expect( time ).toBeGreaterThan( roundSeconds - 5 );
+		expect( time ).toBeLessThanOrEqual( roundSeconds );
+		await game.expectHud( /^Floor: / );
+	},
+);
+

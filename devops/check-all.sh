@@ -101,7 +101,11 @@ fi
 
 if [ $e2e -eq 1 ]; then
 	for package in Core Modules/Engine/UI Modules/Engine/SDF Modules/Engine/CSRender Modules/Editor/UIDesigner Programs/Desktop; do
-		step "$package: end-to-end" "$engine/$package" pnpm test:e2e
+		if [ "$package" = "Core" ]; then
+			step "$package: end-to-end" "$engine/$package" env E2E_REAL_PHYSICS=1 pnpm test:e2e
+		else
+			step "$package: end-to-end" "$engine/$package" pnpm test:e2e
+		fi
 	done
 fi
 
