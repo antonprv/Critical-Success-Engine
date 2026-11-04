@@ -7,10 +7,11 @@ import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { createApp } from "vue";
 import LoginDialog from "./Examples/LoginDialog.ui.json?raw";
 import { ExampleScripts } from "./Examples/LoginDialog";
-import { ParseLayout } from "@cse/ui";
+import { LoadComponentBundle, ParseLayout } from "@cse/ui";
 import { DesignerController } from "./DesignerController";
 import { ProjectSession } from "./Project";
 import WinDesigner from "./WinDesigner.vue";
+import WinProjectError from "./WinProjectError.vue";
 import WinProjectChooser from "./WinProjectChooser.vue";
 
 /**
@@ -36,12 +37,23 @@ export async function StartDesigner(mount: HTMLElement, location: Pick<Location,
 		createApp(WinProjectChooser, { projects, open: (chosen: string) => location.assign(`?project=${encodeURIComponent(chosen)}`) }).mount(mount);
 		return;
 	}
-	const controller = new DesignerController();
-	const project = await ProjectSession.Start(api, file, controller);
-	document.title = `UI Designer - ${project.State.Name}`;
-	const code = new CodeSession(project.Code()); // the project's Source folder
-	await code.Refresh();
-	createApp(WinDesigner, { controller, project, code }).mount(mount);
+	let components: Awaited<ReturnType<typeof LoadComponentBundle>> | undefined;
+	try {
+		const bundle = await api.Components?.(file);
+		components = bundle ? await LoadComponentBundle(bundle) : undefined;
+		const controller = new DesignerController(undefined, components?.Widgets);
+		const project = await ProjectSession.Start(api, file, controller);
+		document.title = `UI Designer - ${project.State.Name}`;
+		const code = new CodeSession(project.Code()); // the project's Source folder
+		await code.Refresh();
+		const app = createApp(WinDesigner, { controller, project, code, ...(components ? { widgets: components.Widgets, componentBundle: bundle } : {}) });
+		app.onUnmount(() => components?.Dispose());
+		app.mount(mount);
+	} catch (error) {
+		components?.Dispose();
+		createApp(WinProjectError, { message: error instanceof Error ? error.message : String(error), retry: () => location.assign(location.search), choose: () => location.assign("?") }).mount(mount);
+	}
+
 }
 
 const mount = document.getElementById("designer");

@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld("cse", {
 		Build: (file: string, platform: string, configuration: string) => Call(ProjectChannels.Build, file, platform, configuration),
 	},
 	designer: {
+		Components: (file: string) => Call(DesignerChannels.Components, file),
 		Open: (file: string) => Call(DesignerChannels.Open, file),
 		Read: (file: string, id: string) => Call(DesignerChannels.Read, file, id),
 		IdProblem: (file: string, id: string) => Call(DesignerChannels.IdProblem, file, id),

@@ -3,6 +3,8 @@
 
 import { ModuleInterface, ModuleManager } from "@cse/core/modules";
 import { createApp, h, type App } from "vue";
+import { BuiltInWidgets } from "../Documents/Widgets";
+import { RegisterProjectComponent } from "../Documents/ProjectComponents";
 import WinNativeFrame from "../Components/WinNativeFrame.vue";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { ThemeOfProject } from "../Core/ThemeMemory";
@@ -24,7 +26,7 @@ export const QuasarStorageDatabase = "cse-ui-quasar";
 /** What the page's Engine module offers this module: its channels and the project's UI documents. */
 type PageEngine = ModuleInterface & {
 	Channels: UiChannels;
-	ProjectUi: Pick<UiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; };
+	ProjectUi: Pick<UiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; Components?: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>; };
 	PageUi?: EnginePage | null;
 };
 
@@ -45,7 +47,12 @@ export default class UiHostModule extends ModuleInterface {
 		const storage = new SettingsStorage(new IndexedDbBackend(QuasarStorageDatabase));
 		void storage.Open().then(() => ConfigureQuasarStorage(storage));
 		// The project's documents, and the engine's own screens it doesn't replace.
-		const documents = WithEngineDocuments(engine.ProjectUi);
+		const widgets = BuiltInWidgets.Extend();
+		const ready = Promise.all(Object.entries(engine.ProjectUi.Components ?? {}).map(async ([path, load]) => {
+			const module = await load();
+			RegisterProjectComponent(widgets, path, module.default as Parameters<typeof RegisterProjectComponent>[2], module.Quasar);
+		}));
+		const documents = WithEngineDocuments({ ...engine.ProjectUi, Widgets: widgets, Load: async (path) => { await ready; return engine.ProjectUi.Load(path); } });
 		this.Manager = new UiManager(documents);
 		this._bridge = new UiHostBridge(this.Manager, engine.Channels);
 		// The engine's menu and loading screen, drawn as documents (on a page that offers them).

@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { CreateNode, DefaultTailwindTheme, NewLayout, SerializeLayout, WidgetType, WinKit, WinTheme } from "@cse/ui";
@@ -16,6 +16,26 @@ function Payload(theme: unknown = null): PlayerLaunch {
 }
 
 describe("PlayerView", () => {
+	it("keeps the newest asynchronous run, disposes replaced styles and preserves the last working preview on errors", async () => {
+		const wrapper = mount(PlayerView, { attachTo: document.body });
+		const send = (payload: PlayerLaunch) => window.dispatchEvent(new MessageEvent("message", { data: {type:"cse-player",payload} }));
+		const components = (style: string) => ({ Modules: {}, Entries: [], Styles: [style] });
+		const broken = {Modules:{"Bad.vue":"throw 'Component failed'"},Entries:["Bad.vue"],Styles:[]};
+		send({...Payload(),run:0,components:broken});
+		send({...Payload(),run:1,components:components(".older-play{}")});
+		send({...Payload(),run:2,components:components(".newer-play{}")});
+		await flushPromises();
+		expect(wrapper.find('[data-name="Button1"]').exists()).toBe(true);
+		expect(document.head.textContent).not.toContain(".older-play{}"); expect(document.head.textContent).toContain(".newer-play{}");
+		send({...Payload(),run:3,layout:"invalid",components:components(".broken-play{}")}); await flushPromises();
+		expect(wrapper.get('[role="alert"]').text()).toContain("Could not load preview");
+		expect(wrapper.find('[data-name="Button1"]').exists()).toBe(true); expect(document.head.textContent).not.toContain(".broken-play{}");
+		send({...Payload(),run:4}); await flushPromises();
+		expect(wrapper.find('[role="alert"]').exists()).toBe(false); expect(document.head.textContent).not.toContain(".newer-play{}");
+		send({...Payload(),run:5,components:broken}); await flushPromises(); expect(wrapper.get('[role="alert"]').text()).toContain("Component failed");
+		send({...Payload(),run:5,components:components(".unmounted-play{}")}); wrapper.unmount(); await flushPromises();
+		expect(document.head.textContent).not.toContain(".unmounted-play{}");
+	});
 	it("keeps input across resize updates, uses the screen size, and resets only a new run or layout", async () => {
 		const layout = NewLayout("Portrait");
 		layout.Root.Children!.push(CreateNode(WidgetType.TextBox, "Name", 16, 16));

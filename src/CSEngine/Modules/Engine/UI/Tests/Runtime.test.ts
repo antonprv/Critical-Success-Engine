@@ -4,7 +4,7 @@
 
 import { ChannelHub } from "@cse/core/Engine/Core/Channels";
 import { LoadingPhase, ModuleInterface, ModuleManager, ModuleThread, ModuleType } from "@cse/core/modules";
-import { nextTick } from "vue";
+import { h, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { LabelController } from "../Source/Controls/LabelController";
 import type { ButtonController } from "../Source/Controls/ButtonController";
@@ -241,7 +241,9 @@ describe("the UI plugin's modules", () => {
 		const engineChannels = new ChannelHub();
 		class FakeEngine extends ModuleInterface {
 			public readonly Channels = engineChannels;
-			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Load: async () => Hud() };
+			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Components: {
+				"Custom.vue": async () => { await new Promise((resolve) => setTimeout(resolve, 8)); return { default: { ui: { name: "Custom", category: "Game" }, render: () => h("span", { "data-project-host": "" }, "Project component") } }; },
+			}, Load: async () => { const layout = JSON.parse(Hud()); layout.Root.Children.push({ ...CreateNode(WidgetType.Label, "Custom", 0, 60), Type: "project:Custom", Props: {} }); return JSON.stringify(layout); } };
 		}
 		const descriptor = (Name: string, Load: () => Promise<{ default: new () => ModuleInterface; }>) => ({ Name, Type: ModuleType.Runtime, LoadingPhase: LoadingPhase.Default, Thread: ModuleThread.Any, Dependencies: Name === "Engine" ? [] : ["Engine"], Load });
 		page.Register(descriptor("Engine", async () => ({ default: FakeEngine })))
@@ -264,6 +266,7 @@ describe("the UI plugin's modules", () => {
 		await settle();
 		expect(host.Manager.IsShown("Hud")).toBe(true);
 		expect(layer.querySelector('[data-ui="Hud"] [data-name="Coins"]')?.textContent).toBe("Coins: 0");
+		expect(layer.querySelector("[data-project-host]")?.textContent).toBe("Project component");
 		page.UnloadModule("UIHost");
 		expect(document.querySelector(".cse-ui-host")).toBeNull();
 		expect(sent).toContainEqual({ op: "show", id: "Hud" });

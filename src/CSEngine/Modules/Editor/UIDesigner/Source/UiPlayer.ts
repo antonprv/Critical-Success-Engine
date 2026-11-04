@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type UiLayout, type WidgetRegistry } from "@cse/ui";
+import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type UiLayout, type ComponentBundle, type WidgetRegistry } from "@cse/ui";
 
 /** Options for a layout run outside the designer canvas (Play / the embedded player view). */
 export interface PlayerDocumentOptions {
@@ -25,6 +25,7 @@ export function BuildPlayerDocument(layout: UiLayout, options: PlayerDocumentOpt
 
 /** Payload the desktop host needs to open the embedded player view. */
 export interface PlayerLaunch {
+	components?: ComponentBundle;
 	layout: string;
 	theme: unknown;
 	bounds: { x: number; y: number; width: number; height: number; };

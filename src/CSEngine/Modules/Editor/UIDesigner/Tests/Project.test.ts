@@ -242,8 +242,30 @@ describe("the project chooser (the designer started without a project)", () => {
 });
 
 describe("the designer's page", () => {
+	it("loads project components before opening a document and offers recovery when loading fails", async () => {
+		const { StartDesigner } = await import("../Source/Main");
+		const { api } = MemoryProject(); const assign = vi.fn();
+		api.Components = async () => ({ Modules: { "Local.vue": "exports.default={ui:{name:'Local widget',category:'Game'}}" }, Entries: ["Local.vue"], Styles: [] });
+		window.cse = { designer: api };
+		const element = document.createElement("div"); await StartDesigner(element, {search:"?project=p",assign}); await settle();
+		expect(element.textContent).toContain("Local widget");
+		(element as unknown as { __vue_app__: { unmount(): void; }; }).__vue_app__.unmount();
+		api.Components = async () => { throw new Error("Invalid component"); };
+		const error = document.createElement("div"); await StartDesigner(error, {search:"?project=p",assign}); await settle();
+		expect(error.querySelector('[role="alert"]')?.textContent).toContain("Invalid component");
+		const press = (button: Element) => { button.dispatchEvent(new KeyboardEvent("keydown", {code:"Enter",bubbles:true})); button.dispatchEvent(new KeyboardEvent("keyup",{code:"Enter",bubbles:true})); };
+		press(error.querySelector("button")!); expect(assign).toHaveBeenCalledWith("?project=p");
+		press(error.querySelectorAll("button")[1]!); expect(assign).toHaveBeenCalledWith("?");
+		(error as unknown as {__vue_app__: {unmount(): void}}).__vue_app__.unmount();
+		api.Components = async () => ({Modules:{},Entries:[],Styles:[]}); api.Read = async () => "invalid";
+		const broken = document.createElement("div"); await StartDesigner(broken,{search:"?project=p",assign}); expect(broken.querySelector('[role="alert"]')).not.toBeNull();
+		api.Components = async () => { throw "Component unavailable"; };
+		const unavailable = document.createElement("div"); await StartDesigner(unavailable,{search:"?project=p",assign}); expect(unavailable.textContent).toContain("Component unavailable");
+		delete window.cse;
+	});
 	it("in a plain browser: the examples; in the desktop app: on the given project, or asking which one", async () => {
 		document.body.innerHTML = '<div id="designer"></div>';
+		vi.resetModules();
 		const { StartDesigner } = await import("../Source/Main");
 		await settle();
 		expect(document.querySelector(".win-designer")).not.toBeNull(); // the examples, started by the module itself

@@ -5,7 +5,7 @@ import { WinLayoutView } from "@cse/ui";
 import { WinDialogHost } from "@cse/ui";
 import { ParseLayout, RememberedTheme, DefaultToolTheme, type ToolTheme, type UiLayout } from "@cse/ui";
 import { WinThemeProvider } from "@cse/ui";
-import { BuiltInWidgets } from "@cse/ui";
+import { LoadComponentBundle, BuiltInWidgets } from "@cse/ui";
 import { ExampleScripts } from "./Examples/LoginDialog";
 import { BuildPlayerDocument, type PlayerLaunch } from "./UiPlayer";
 
@@ -17,21 +17,36 @@ const height = shallowRef(500);
 let activeRun: number | undefined;
 let activeLayout: string | undefined;
 
-function Apply(payload: PlayerLaunch): void {
-	const theme = payload.theme;
-	if (theme && typeof theme === "object" && "Kit" in theme && "Theme" in theme) look.value = theme as ToolTheme;
-	if (!document.value || payload.run === undefined || activeRun !== payload.run || activeLayout !== payload.layout) {
-		document.value?.Dispose();
-		const layout = ParseLayout(payload.layout) as UiLayout;
-		const next = BuildPlayerDocument(layout, { Scripts: ExampleScripts(), Widgets: BuiltInWidgets });
-		document.value = next;
-		dialogs.value = next.Dialogs;
-		activeRun = payload.run;
-		activeLayout = payload.layout;
+let componentSet: Awaited<ReturnType<typeof LoadComponentBundle>> | undefined;
+let generation = 0;
+const problem = ref("");
+async function Apply(payload: PlayerLaunch): Promise<void> {
+	const request = ++generation;
+	try {
+		const theme = payload.theme;
+		if (theme && typeof theme === "object" && "Kit" in theme && "Theme" in theme) look.value = theme as ToolTheme;
+		if (!document.value || payload.run === undefined || activeRun !== payload.run || activeLayout !== payload.layout) {
+			const loaded = payload.components ? await LoadComponentBundle(payload.components) : undefined;
+			if (request !== generation) { loaded?.Dispose(); return; }
+			const widgets = loaded?.Widgets ?? BuiltInWidgets;
+			let next: ReturnType<typeof BuildPlayerDocument>;
+			try { next = BuildPlayerDocument(ParseLayout(payload.layout, widgets) as UiLayout, { Scripts: ExampleScripts(), Widgets: widgets }); }
+			catch (error) { loaded?.Dispose(); throw error; }
+			document.value?.Dispose();
+			componentSet?.Dispose();
+			componentSet = loaded;
+			document.value = next;
+			dialogs.value = next.Dialogs;
+			activeRun = payload.run;
+			activeLayout = payload.layout;
+		}
+		width.value = payload.viewport?.width ?? document.value.Layout.Root.Width;
+		height.value = payload.viewport?.height ?? document.value.Layout.Root.Height;
+		Measure();
+		problem.value = "";
+	} catch (error) {
+		if (request === generation) problem.value = `Could not load preview: ${error instanceof Error ? error.message : String(error)}`;
 	}
-	width.value = payload.viewport?.width ?? document.value.Layout.Root.Width;
-	height.value = payload.viewport?.height ?? document.value.Layout.Root.Height;
-	Measure();
 }
 
 const root = ref<HTMLElement>();
@@ -48,9 +63,11 @@ onMounted(() => {
 	window.addEventListener("resize", Measure);
 });
 onUnmounted(() => {
+	generation++;
 	window.removeEventListener("resize", Measure);
 	window.removeEventListener("message", OnMessage);
 	document.value?.Dispose();
+	componentSet?.Dispose();
 });
 
 const host = window.cse?.designer;
@@ -65,6 +82,7 @@ window.addEventListener("message", OnMessage);
 <template>
 	<WinThemeProvider :theme="look.Theme" :kit="look.Kit" :tailwind="look.Tailwind" class="ui-player-root">
 		<div ref="root" class="ui-player">
+			<p v-if="problem" role="alert">{{ problem }}</p>
 			<div v-if="document" class="ui-player__fit" :style="fitStyle">
 				<WinLayoutView :document="document" :width="width" :height="height" />
 				<WinDialogHost v-if="dialogs" :service="dialogs" />

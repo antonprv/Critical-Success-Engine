@@ -112,6 +112,13 @@ describe("DesignerService: the theme the game draws its documents in", () => {
 });
 
 describe("DesignerService: the project's code, for the code editor", () => {
+	it("lists, edits and compiles project-local Vue components", () => {
+		const service = new DesignerService();
+		service.WriteCode(project, "UIComponents/Counter.vue", '<script setup>defineOptions({ui:{name:"Counter",category:"Game"}})</script><template><span>Counter</span></template>');
+		expect(service.ReadCode(project, "UIComponents/Counter.vue")).toContain("defineOptions");
+		expect(service.CodeFiles(project)).toContain("UIComponents/Counter.vue");
+		expect(service.Components(project).Entries).toEqual(["Counter.vue"]);
+	});
 	it("lists the code files under Source (paths from the project's folder), reads one and writes one (a new one too)", () => {
 		const service = new DesignerService();
 		const files = service.CodeFiles(project);

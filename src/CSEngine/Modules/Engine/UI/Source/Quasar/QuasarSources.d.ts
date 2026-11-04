@@ -39,3 +39,5 @@ declare module "quasar/lang/*" {
 	const pack: unknown;
 	export default pack;
 }
+
+declare module "quasar/src/index.dev.js" { const sdk: Record<string, unknown>; export = sdk; }

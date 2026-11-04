@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,6 +102,42 @@ async function CreateInBrowser(window: Page, template: string, name: string): Pr
 	await expect(dialog).toBeHidden();
 	return join(sandbox, "CSE Projects", name, `${name}.cseproject`);
 }
+
+test("project Vue components appear in the palette, persist inspector values and render in Play", async () => {
+	const browser = await (await Launch()).firstWindow();
+	const file = await CreateInBrowser(browser,"Coin Hunt","Components");
+	writeFileSync(join(file,"../UIComponents/Score.vue"), `<script setup>defineOptions({ui:{name:'Project score',category:'Gameplay',size:[180,60]}});defineProps({score:{type:Number,default:7,ui:'Score'}})</script><template><button data-project-score>{{score}}</button></template><style scoped>button{width:100%;height:100%;color:rgb(255,0,0)}</style>`);
+	await doc(browser,"ProjectBrowser").locator(".win-listview__row").first().click();
+	const opened = app.waitForEvent("window"); await button(browser,"ProjectBrowser","OpenButton").click(); const designer = await opened;
+	const errors:string[]=[]; designer.on("pageerror",(error)=>errors.push(error.message));
+	const group = designer.locator('details[data-group="Gameplay"]'); await group.locator("summary").click();
+	await group.locator('[data-type="project:Score"]').click();
+	await designer.locator('[data-prop="score"]').fill("42");
+	await expect(designer.locator('.win-designer__canvas [data-project-score]')).toHaveText("42");
+	await designer.locator(".win-designer").press("Control+s");
+	await expect.poll(()=>JSON.parse(readFileSync(join(file,"../Content/UI/CoinHuntHud.ui.json"),"utf8")).Root.Children.some((node:{Type:string;Props:{score?:number}})=>node.Type==="project:Score"&&node.Props.score===42)).toBe(true);
+	await designer.screenshot({path:join(tmpdir(),"cse-project-component-designer.png")});
+	await designer.locator(".win-designer__toolbar .win-toolbar__button",{hasText:"Simulate"}).click();
+	await designer.locator('[data-transport="play"]').click();
+	await expect.poll(()=>app.context().pages().some((page)=>page.url().includes("player.html"))).toBe(true);
+	const player = app.context().pages().find((page)=>page.url().includes("player.html"))!;
+	await expect(player.locator("[data-project-score]")).toHaveText("42");
+	await player.screenshot({path:join(tmpdir(),"cse-project-component-play.png")});
+	await designer.locator('[data-transport="stop"]').click(); expect(errors).toEqual([]);
+});
+
+test("a broken project component offers Reload and recovers after the source is fixed", async () => {
+	const browser = await (await Launch()).firstWindow(); const file = await CreateInBrowser(browser,"Coin Hunt","ComponentError");
+	const component = join(file,"../UIComponents/Broken.vue"); writeFileSync(component,'<template><div v-model="value"/></template>');
+	await doc(browser,"ProjectBrowser").locator(".win-listview__row").first().click();
+	const opened = app.waitForEvent("window"); await button(browser,"ProjectBrowser","OpenButton").click(); const designer = await opened;
+	await expect(designer.getByRole("alert")).toContainText("Could not open the project");
+	await designer.screenshot({path:join(tmpdir(),"cse-project-component-error.png")});
+	writeFileSync(component,'<script setup>defineOptions({ui:{name:"Fixed component",category:"Gameplay"}})</script><template><span>Fixed</span></template>');
+	await designer.getByRole("button",{name:"Reload",exact:true}).click();
+	await expect(designer.locator(".win-designer__document--current")).toHaveText("CoinHuntHud");
+	await expect(designer.getByRole("alert")).toHaveCount(0);
+});
 
 test("the UI designer on a project: its documents, Ctrl+S saves into the project, a new document lands in the manifest", async () => {
 	const window = await (await Launch()).firstWindow();

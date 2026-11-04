@@ -316,6 +316,7 @@ describe("the designer's IPC, and starting on the designer alone", () => {
 		const project = Service().Create({ Template: "Blank", Name: "Ball", Location: sandbox }).File;
 		expect([...handlers.keys()]).toEqual(Object.values(DesignerChannels));
 		expect(await handlers.get(DesignerChannels.Open)!(null, project)).toMatchObject({ ok: true, value: { Name: "Ball" } });
+		expect(await handlers.get(DesignerChannels.Components)!(null, project)).toMatchObject({ok:true,value:{Entries:[],Modules:{},Styles:[]}});
 		expect(((await handlers.get(DesignerChannels.CodeFiles)!(null, project)) as { value: string[]; }).value).toContain("Source/BallModule.ts");
 		expect(await handlers.get(DesignerChannels.CodeWrite)!(null, project, "Source/New.ts", "export {};\n")).toEqual({ ok: true, value: undefined });
 		expect(await handlers.get(DesignerChannels.SetTheme)!(null, project, { Kit: "classic", Theme: "win98" })).toEqual({ ok: true, value: undefined });

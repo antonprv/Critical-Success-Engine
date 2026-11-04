@@ -1,0 +1,89 @@
+{
+	"Format": 1,
+	"Name": "Project error",
+	"Script": "",
+	"Root": {
+		"Name": "Root",
+		"Type": "canvas",
+		"X": 0,
+		"Y": 0,
+		"Width": 800,
+		"Height": 500,
+		"Props": {},
+		"Children": [
+			{
+				"Name": "Heading",
+				"Type": "label",
+				"X": 24,
+				"Y": 24,
+				"Width": 752,
+				"Height": 32,
+				"Props": {
+					"Text": "Could not open the project",
+					"FontSize": 20,
+					"Bold": true
+				},
+				"AnchorX": "stretch",
+				"Right": 24
+			},
+			{
+				"Name": "Hint",
+				"Type": "label",
+				"X": 24,
+				"Y": 72,
+				"Width": 752,
+				"Height": 32,
+				"Props": {
+					"Text": "Fix the component or project file, then reload.",
+					"Wrap": true
+				},
+				"AnchorX": "stretch",
+				"Right": 24
+			},
+			{
+				"Name": "Details",
+				"Type": "label",
+				"X": 24,
+				"Y": 120,
+				"Width": 752,
+				"Height": 276,
+				"Props": {
+					"Text": "",
+					"Wrap": true,
+					"FontSize": 12
+				},
+				"AnchorX": "stretch",
+				"Right": 24,
+				"AnchorY": "stretch",
+				"Bottom": 104
+			},
+			{
+				"Name": "Reload",
+				"Type": "button",
+				"X": 24,
+				"Y": 24,
+				"Width": 104,
+				"Height": 40,
+				"Props": {
+					"Text": "Reload",
+					"Default": true,
+					"Enabled": true
+				},
+				"AnchorY": "end"
+			},
+			{
+				"Name": "Choose",
+				"Type": "button",
+				"X": 136,
+				"Y": 24,
+				"Width": 184,
+				"Height": 40,
+				"Props": {
+					"Text": "Choose project\u2026",
+					"Enabled": true
+				},
+				"AnchorY": "end"
+			}
+		]
+	}
+}

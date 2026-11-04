@@ -64,6 +64,7 @@ declare module "virtual:cse/project" {
 	export const Project: CseProject;
 	/** The project's modules; Load fetches each one's code on demand. */
 	export const ProjectModules: ModuleDescriptor[];
+	export const UiComponents: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>;
 	export const UiManifest: {
 		FileVersion: number;
 		Documents: { Id: string; Path: string; Script: string; }[];

@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { flushPromises } from "@vue/test-utils";
+import { h } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import type { ButtonController, TextBoxController, UiManifest } from "@cse/ui";
@@ -53,6 +54,12 @@ class Greeter extends Form {
 const Manifest = (): UiManifest => ({ FileVersion: 1, Documents: [{ Id: "Main", Path: "Main.ui.json", Script: "" }, { Id: "Tool", Path: "Tool.ui.json", Script: "" }] });
 
 describe("a program", () => {
+	it("registers project components before main opens an existing document", async () => {
+		const layout = JSON.parse(Layout("Main")); layout.Root.Children.push({Name:"Custom",Type:"project:Local",X:0,Y:80,Width:100,Height:30,Props:{}});
+		const element = document.createElement("div");
+		const app = await StartProgram(element, {Name:"Components",Manifest:Manifest(),Documents:{"Main.ui.json":JSON.stringify(layout)},Native:Native(),Storage:new MemoryBackend(),Components:{"Local.vue":{default:{ui:{name:"Local",category:"Game"},render:()=>h("span",{"data-local-component":""},"Local component")}}},Main:async()=>{await Application.Host.Manager.Show("Main");}});
+		await flushPromises(); expect(element.querySelector("[data-local-component]")?.textContent).toBe("Local component"); app.unmount();
+	});
 	it("starts: its settings, its args, main, the main form in its theme; closing the main form ends it", async () => {
 		const native = Native();
 		const mount = document.createElement("div");

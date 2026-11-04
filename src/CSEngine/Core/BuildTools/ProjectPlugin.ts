@@ -1,3 +1,4 @@
+import { ProjectComponentImports } from "./ProjectComponentFiles.ts";
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
@@ -679,6 +680,8 @@ export function ProjectModuleSource(
 
 	return [
 		`export const Project = ${ Json( Project ) };`,
+		"export const UiComponents "
+			+ `= ${ thread === undefined || thread === "Main" ? ProjectComponentImports( Directory ) : "{}" };`,
 		`export const ProjectModules = [${ modules.join( ", " ) }];`,
 		"export const UiManifest "
 			+ `= ${ Json( {

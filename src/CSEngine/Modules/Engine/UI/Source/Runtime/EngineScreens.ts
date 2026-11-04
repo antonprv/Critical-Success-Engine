@@ -58,19 +58,20 @@ export interface EngineConsole {
 }
 
 /** The project's documents, and the engine's screens it doesn't replace (read from the engine, not the project). */
-export function WithEngineDocuments(project: Pick<UiManagerOptions, "Manifest" | "Load">): Pick<UiManagerOptions, "Manifest" | "Load"> {
+export function WithEngineDocuments(project: Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets">): Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets"> {
 	const own = new Set(project.Manifest.Documents.map((d) => d.Id));
 	const engine = Object.keys(EngineDocuments).filter((id) => !own.has(id)).map((id) => ({ Id: id, Path: `engine:${id}`, Script: "" }));
 	return {
+		...(project.Widgets ? { Widgets: project.Widgets } : {}),
 		Manifest: { ...project.Manifest, Documents: [...project.Manifest.Documents, ...engine] },
 		Load: (path) => (path.startsWith("engine:") ? Task.FromResult(EngineDocuments[path.slice("engine:".length)]!) : project.Load(path)),
 	};
 }
 
 /** A document of the project (or the engine's) by its Id, read and parsed; null when the manifest has no such Id. */
-export async function LoadDocument(documents: Pick<UiManagerOptions, "Manifest" | "Load">, id: string): Promise<UiLayout | null> {
+export async function LoadDocument(documents: Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets">, id: string): Promise<UiLayout | null> {
 	const entry = documents.Manifest.Documents.find((document) => document.Id === id);
-	return entry ? ParseLayout(await documents.Load(entry.Path)) : null;
+	return entry ? ParseLayout(await documents.Load(entry.Path), documents.Widgets) : null;
 }
 
 type Scene = { id: string; name: string; description: string; };

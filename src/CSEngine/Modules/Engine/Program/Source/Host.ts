@@ -3,7 +3,7 @@
 
 import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
-import { UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
+import { ProjectWidgets, UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
 import { Application } from "./Application";
 import { BrowserNative, NativeOf, type ProgramNative } from "./Native";
 
@@ -15,6 +15,8 @@ export interface ProgramTheme {
 }
 
 export interface ProgramPage {
+	Components?: Record<string, unknown>;
+	ComponentsQuasar?: boolean;
 	/** The program's name (the project's): its settings' database, the window's first title. */
 	Name: string;
 	Manifest: UiManifest;
@@ -60,7 +62,7 @@ export function ProgramLook(): Readonly<ProgramTheme> {
  */
 export async function StartProgram(mount: Element, page: ProgramPage): Promise<App> {
 	const scripts = new UiScriptRegistry();
-	const manager = new UiManager({ Manifest: page.Manifest, Scripts: scripts, Load: async (path) => {
+	const manager = new UiManager({ ...(page.Components ? { Widgets: ProjectWidgets(page.Components, page.ComponentsQuasar) } : {}), Manifest: page.Manifest, Scripts: scripts, Load: async (path) => {
 		const text = page.Documents[path];
 		if (text === undefined) throw new Error(`${path} is not among the program's documents`);
 		return text;

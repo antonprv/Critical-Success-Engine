@@ -9,7 +9,7 @@ import { StartProgram, type ProgramTheme } from "../Source/Index";
 // @ts-ignore - the project's own file, found through the build's alias
 import * as Entry from "@cse-project/Source/Program.ts";
 
-declare const __CSE_PROGRAM__: { Name: string; Manifest: string; Theme?: ProgramTheme; };
+declare const __CSE_PROGRAM__: { Name: string; Manifest: string; Theme?: ProgramTheme; ComponentsQuasar?: boolean; };
 
 // Every document of the project, by its path from the project's folder; the manifest names them from its own folder.
 const files = import.meta.glob("@cse-project/Content/**/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -26,7 +26,10 @@ const main = (Entry as { main?: (args: string[]) => void | Promise<void>; }).mai
 if (!main) throw new Error("The program's Source/Program.ts has no main(args)");
 
 // Ready (the smoke test asks): main(args) has run.
+const components = import.meta.glob("@cse-project/UIComponents/**/*.vue", { eager: true });
+const namedComponents = Object.fromEntries(Object.entries(components).map(([path, module]) => [path.split("/UIComponents/")[1]!, module]));
 void StartProgram(document.getElementById("program")!, {
+	Components: namedComponents, ComponentsQuasar: __CSE_PROGRAM__.ComponentsQuasar ?? false,
 	Name: __CSE_PROGRAM__.Name, Manifest: manifest, Documents: documents, Main: main,
 	...(__CSE_PROGRAM__.Theme ? { Theme: __CSE_PROGRAM__.Theme } : {}),
 }).then(() => {

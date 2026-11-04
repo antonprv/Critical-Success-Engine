@@ -34,7 +34,7 @@ export class MemoryCodeHost implements CodeHost {
 /** The editor's language for a file (Monaco's names). */
 export function LanguageOf(path: string): string {
 	const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-	return ({ ts: "typescript", tsx: "typescript", js: "javascript", json: "json", md: "markdown", css: "css" } as Record<string, string>)[extension] ?? "plaintext";
+	return ({ ts: "typescript", tsx: "typescript", js: "javascript", json: "json", md: "markdown", css: "css", vue: "html" } as Record<string, string>)[extension] ?? "plaintext";
 }
 
 export interface CodeTab {

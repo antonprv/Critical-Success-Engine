@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import PalettePreview from "./PalettePreview.vue";
+import type { ComponentBundle } from "@cse/ui";
 import { WinNativeFrame } from "@cse/ui";
 import { TaskCompletionSource, type Task } from "@cse/task";
 import { FMath } from "@cse/fastmath";
@@ -47,7 +48,7 @@ import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cs
 import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; }>();
+const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; }>();
 
 const WidgetMime = "application/x-win-widget";
 const registry = props.scripts ?? new UiScriptRegistry();
@@ -450,6 +451,7 @@ function PlayerPayload(): PlayerLaunch {
 	const rect = fitted && fitted.width > 0 ? fitted : canvasStage.value!.getBoundingClientRect();
 	return {
 		layout: designer.Export(),
+		...(props.componentBundle ? { components: props.componentBundle } : {}),
 		theme: Look(),
 		run: playerRun,
 		viewport: { width: screenSize.value[0], height: screenSize.value[1] },

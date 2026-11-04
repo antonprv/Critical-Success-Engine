@@ -8,6 +8,7 @@ import {
 	LoadUiDocument,
 	Project,
 	UiManifest,
+	UiComponents,
 } from "virtual:cse/project";
 import type { Installer } from "@cse/di";
 import { ChannelHub } from "./Core/Channels";
@@ -46,6 +47,7 @@ export default class EngineModule extends ModuleInterface {
 	 */
 	public readonly ProjectUi = {
 		Manifest: UiManifest,
+		Components: UiComponents,
 		Load: LoadUiDocument,
 		/** The theme the game draws its documents in (none: the engine's). */
 		Theme: Project.Ui.Theme,

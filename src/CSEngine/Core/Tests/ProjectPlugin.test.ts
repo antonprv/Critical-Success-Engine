@@ -125,6 +125,13 @@ describe(
 );
 
 describe( "the project's virtual module", () => {
+	it( "loads project Vue components only into the page, never into worker bundles", () => {
+		const directory = MakeProject( "Components" ); Write( join( directory,"UIComponents/Local.vue" ),"<template><span/></template>" );
+		const project = ResolveProject( directory,{Registry:join( sandbox,"r.json" ),Default:""} );
+		expect( ProjectModuleSource( project,[],"Main" ) ).toContain( "\"Local.vue\": async () =>" );
+		expect( ProjectModuleSource( project,[],"GameLogic" ) ).toContain( "export const UiComponents = {};" );
+		expect( ProjectModuleSource( project,[],"GameLogic" ) ).not.toContain( "Local.vue" );
+	} );
 	it(
 		"exports the descriptor, the project's modules (loaded on demand) and "
 			+ "its UI documents (loaded on demand)",

@@ -22,3 +22,5 @@ export const QuasarDefines = {
 	__QUASAR_SSR_CLIENT__: false,
 	__QUASAR_SSR_PWA__: false,
 };
+
+export const QuasarSource = require.resolve("quasar/src/index.dev.js");

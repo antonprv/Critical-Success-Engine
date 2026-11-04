@@ -642,7 +642,8 @@ describe("WinDesigner: play", () => {
 		const previous = window.cse;
 		window.cse = { designer: { OpenPlayer: open, ClosePlayer: close } as never };
 		const layout = NewLayout("Hud");
-		const { wrapper } = Mount({ layout });
+		const componentBundle = {Modules:{},Entries:[],Styles:[]};
+		const { wrapper } = Mount({ layout, componentBundle });
 		await nextTick();
 		const transport = (name: string) => wrapper.get(`[data-transport="${name}"]`);
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((button) => button.text() === "Simulate")!.trigger("click");
@@ -653,6 +654,7 @@ describe("WinDesigner: play", () => {
 		expect(status(wrapper)[1]).toBe("Play");
 		expect(open).toHaveBeenCalledWith(expect.objectContaining({
 			layout: SerializeLayout(layout),
+			components: componentBundle,
 			bounds: { x: 40, y: 80, width: 640, height: 360 },
 		}));
 		await transport("pause").trigger("click");

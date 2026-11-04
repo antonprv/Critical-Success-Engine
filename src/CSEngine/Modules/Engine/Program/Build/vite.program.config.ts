@@ -1,3 +1,4 @@
+import { UsesProjectQuasar } from "../../../../Core/BuildTools/ProjectComponentFiles.ts";
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
@@ -9,7 +10,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CSTablesPlugin } from "@cse/cstables/build";
-import { QuasarDefines } from "@cse/ui/build";
+import { QuasarDefines, QuasarSource } from "@cse/ui/build";
 import { EngineIconsPlugin } from "../../../../Core/BuildTools/EngineIcons.ts";
 import { IsHardened, ObfuscatePlugin, OutputNames, SourceMapOf, SymbolsPlugin, type BuildConfiguration } from "../../../../Core/BuildTools/BuildModes.ts";
 
@@ -77,9 +78,10 @@ export default defineConfig(({ mode }) => {
 		// Relative paths: the program opens its page from disk (file://).
 		base: "./",
 		plugins: [...tables, vue(), tailwindcss(), EngineIconsPlugin(resolve(Workspace, "Core/Assets")), PackageJson(out, project), ObfuscatePlugin(configuration), SymbolsPlugin(configuration)],
-		define: { ...QuasarDefines, __CSE_PROGRAM__: JSON.stringify({ Name: project.Name, Manifest: project.Manifest, ...(project.Theme ? { Theme: project.Theme } : {}) }), __DEV__: JSON.stringify(development) },
+		define: { ...QuasarDefines, __CSE_PROGRAM__: JSON.stringify({ Name: project.Name, Manifest: project.Manifest, ComponentsQuasar: UsesProjectQuasar(projectDirectory), ...(project.Theme ? { Theme: project.Theme } : {}) }), __DEV__: JSON.stringify(development) },
 		resolve: {
 			alias: [
+				{ find: /^quasar$/, replacement: QuasarSource },
 				{ find: "@cse-project", replacement: projectDirectory },
 				// The project's code imports these; it has no node_modules of its own.
 				{ find: /^@cse\/program$/, replacement: resolve(PackageDirectory, "Source/Index.ts") },

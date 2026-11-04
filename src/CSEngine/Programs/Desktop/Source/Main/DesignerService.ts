@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { CompileProjectComponents, type ComponentBundle } from "../../../../Core/BuildTools/ProjectComponents";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ParseProject, SerializeProject, type ProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
@@ -53,6 +54,11 @@ function Readable(text: string): string {
  * its manifest entry. Nothing is read or written outside the project's folder.
  */
 export class DesignerService {
+	public Components(projectFile: string): ComponentBundle {
+		this.Project(projectFile);
+		return CompileProjectComponents(dirname(projectFile));
+	}
+
 	public Open(projectFile: string): DesignerProject {
 		const { project } = this.Project(projectFile);
 		const theme = project.Ui.Theme;
@@ -148,14 +154,14 @@ export class DesignerService {
 
 	//#region the project's code (the code editor)
 
-	/** Every file under the project's Source folder, as paths from the project's folder ("Source/..."). */
+	/** Source files and editable project components, as paths from the project's folder. */
 	public CodeFiles(projectFile: string): string[] {
-		const source = join(dirname(projectFile), "Source");
-		if (!existsSync(source)) return [];
-		return readdirSync(source, { recursive: true, withFileTypes: true })
-			.filter((entry) => entry.isFile())
-			.map((entry) => relative(dirname(projectFile), join(entry.parentPath, entry.name)).split(sep).join("/"))
-			.sort();
+		return ["Source", "UIComponents"].flatMap((folder) => {
+			const source = join(dirname(projectFile), folder);
+			if (!existsSync(source)) return [];
+			return readdirSync(source, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && (folder === "Source" || /\.(vue|ts|js|css|json)$/.test(entry.name)))
+				.map((entry) => relative(dirname(projectFile), join(entry.parentPath, entry.name)).split(sep).join("/"));
+		}).sort();
 	}
 
 	public ReadCode(projectFile: string, path: string): string {
@@ -168,11 +174,14 @@ export class DesignerService {
 		this.Write(projectFile, this.InSource(projectFile, path), text);
 	}
 
-	/** The path, if it is inside the project's Source folder (the code editor reaches nothing else). */
+	/** The path, if it is inside Source or UIComponents. */
 	private InSource(projectFile: string, path: string): string {
 		const target = resolve(dirname(projectFile), path);
-		const way = relative(resolve(dirname(projectFile), "Source"), target);
-		if (way === "" || way === ".." || way.startsWith(`..${sep}`) || isAbsolute(way)) throw new Error(`${path} is not in the project's Source folder`);
+		const inside = ["Source", "UIComponents"].some((folder) => {
+			const way = relative(resolve(dirname(projectFile), folder), target);
+			return way !== "" && way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+		});
+		if (!inside) throw new Error(`${path} is not in the project's Source folder or UIComponents folder`);
 		return target;
 	}
 

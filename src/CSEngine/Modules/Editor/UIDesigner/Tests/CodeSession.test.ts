@@ -14,7 +14,7 @@ describe("CodeSession: the code editor's files and tabs (whatever shows them)", 
 		const { session } = Make();
 		await session.Refresh();
 		expect(session.State.Files).toEqual(["Source/Game.ts", "Source/Notes.md", "Source/UI/HudNodes.ts"]);
-		expect(["a.ts", "a.tsx", "a.js", "a.json", "a.md", "a.css", "a.txt"].map(LanguageOf)).toEqual(["typescript", "typescript", "javascript", "json", "markdown", "css", "plaintext"]);
+		expect(["a.ts", "a.tsx", "a.js", "a.json", "a.md", "a.css", "a.vue", "a.txt"].map(LanguageOf)).toEqual(["typescript", "typescript", "javascript", "json", "markdown", "css", "html", "plaintext"]);
 	});
 
 	it("opens a file in a tab (once), the one active; editing marks it changed; saving writes it and clears the mark", async () => {

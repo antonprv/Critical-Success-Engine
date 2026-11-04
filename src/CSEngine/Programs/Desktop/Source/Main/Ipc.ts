@@ -40,6 +40,7 @@ async function Answer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>> {
 }
 
 export const DesignerChannels = {
+	Components: "designer:components",
 	Open: "designer:open",
 	Read: "designer:read",
 	IdProblem: "designer:id-problem",
@@ -55,6 +56,7 @@ export const DesignerChannels = {
 
 /** The UI designer's calls on a project, answered by the main process. */
 export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: DesignerService): void {
+	ipc.handle(DesignerChannels.Components, (_event, file: string) => Answer(() => service.Components(file)));
 	ipc.handle(DesignerChannels.Open, (_event, file: string) => Answer(() => service.Open(file)));
 	ipc.handle(DesignerChannels.Read, (_event, file: string, id: string) => Answer(() => service.Read(file, id)));
 	ipc.handle(DesignerChannels.IdProblem, (_event, file: string, id: string) => Answer(() => service.IdProblem(file, id)));

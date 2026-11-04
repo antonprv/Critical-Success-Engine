@@ -3,7 +3,7 @@
 
 import type { CodeHost } from "./Code/CodeSession";
 import { reactive } from "vue";
-import type { ToolTheme, UiManifestEntry } from "@cse/ui";
+import type { ComponentBundle, ToolTheme, UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import type { PlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
@@ -12,6 +12,7 @@ export interface DesignerProject { Name: string; File: string; Documents: UiMani
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
 export interface DesignerApi extends Partial<PlayerHostApi> {
+	Components?(file: string): Promise<ComponentBundle>;
 	Open(file: string): Promise<DesignerProject>;
 	Read(file: string, id: string): Promise<string>;
 	IdProblem(file: string, id: string): Promise<string | null>;
@@ -53,7 +54,10 @@ export class ProjectSession {
 		const project = await api.Open(file);
 		Object.assign(session.State, { Name: project.Name, File: project.File, Documents: project.Documents, Folders: project.Folders ?? [], Theme: project.Theme ?? null });
 		const first = project.Documents[0];
-		if (first) await session.OpenDocument(first.Id, designer);
+		if (first) {
+			const problem = await session.OpenDocument(first.Id, designer);
+			if (problem) throw new Error(problem);
+		}
 		return session;
 	}
 

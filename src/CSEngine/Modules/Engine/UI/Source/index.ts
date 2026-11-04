@@ -112,3 +112,5 @@ export { ConfigureQuasarStorage, GetQuasarServices, MemoryStore, QuasarServices,
 export { QuasarLanguageTable } from "./Quasar/QuasarTable.generated";
 
 export { default as WinNativeFrame } from "./Components/WinNativeFrame.vue";
+
+export * from "./Documents/ProjectComponents";

@@ -1,3 +1,4 @@
+import { QuasarSource } from "../Modules/Engine/UI/Build/QuasarBuild.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "node:path";
 import { quasar, transformAssetUrls } from "@quasar/vite-plugin";
@@ -236,7 +237,8 @@ export default defineConfig( ( { mode } ) => {
 		],
 
 		resolve: {
-			alias: ResolveAliases,
+			alias: [{ find: /^quasar$/, replacement: QuasarSource }, ...ResolveAliases],
+			dedupe: ["vue", "quasar"],
 		},
 
 		// @Inject( IContract ) fields: TypeScript's own (legacy) decorators.
