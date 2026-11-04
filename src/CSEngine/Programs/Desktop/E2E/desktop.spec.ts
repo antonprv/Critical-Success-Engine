@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import type { WindowChromeApi } from "../../../Modules/Common/DesktopShell/Source/WindowChrome";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -279,11 +280,13 @@ test("the native frame follows the theme and controls its own window", async () 
 	}
 
 	expect(await title.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(before);
+	const restoredBounds = await native.evaluate((window) => window.getBounds());
 	await title.getByRole("button", { name: "Maximize", exact: true }).click();
-	await expect.poll(() => native.evaluate((window) => window.isMaximized())).toBe(true);
+	await expect.poll(() => page.evaluate(() => (window as unknown as { cseWindow: WindowChromeApi; }).cseWindow.Command("state").then((state) => state.Maximized))).toBe(true);
 	await expect(title.getByRole("button", { name: "Restore", exact: true })).toBeVisible();
-	await native.evaluate((window) => window.unmaximize());
+	await title.getByRole("button", { name: "Restore", exact: true }).click();
 	await expect(title.getByRole("button", { name: "Maximize", exact: true })).toBeVisible();
+	await expect.poll(() => native.evaluate((window) => window.getBounds())).toEqual(restoredBounds);
 	await title.getByRole("button", { name: "Minimize", exact: true }).click();
 	await expect.poll(() => native.evaluate((window) => window.isMinimized())).toBe(true);
 	await native.evaluate((window) => window.restore());

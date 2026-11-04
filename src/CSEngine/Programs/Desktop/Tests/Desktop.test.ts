@@ -150,6 +150,9 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				public static fromWebContents(sender: unknown): InstanceType<typeof this> | null {
 					return sender === null ? null : (instances[0] ?? null) as InstanceType<typeof this> | null;
 				}
+				public getBounds(): {x:number;y:number;width:number;height:number} { return {x:10,y:10,width:900,height:620}; }
+				public isFullScreen(): boolean { return false; }
+				public isMaximized(): boolean { return false; }
 				public readonly id = 1;
 				public readonly contentView = { addChildView: vi.fn() };
 				public constructor(options: { title: string; webPreferences: { preload: string; contextIsolation: boolean; }; }) {
@@ -182,6 +185,7 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				public setBounds: (bounds: unknown) => void;
 				public setVisible: (visible: boolean) => void;
 			},
+			screen: { getDisplayMatching: () => ({ bounds: {x:0,y:0,width:1920,height:1080}, workArea: {x:0,y:0,width:1920,height:1040} }) },
 			Menu: { setApplicationMenu: () => undefined },
 			ipcMain: { handle: (channel: string, handler: never) => handlers.set(channel, handler) },
 			dialog: { showOpenDialog: vi.fn(async () => picked) },
@@ -205,6 +209,7 @@ describe("the main process", () => {
 		expect(fake.windows[0]!.url).toMatch(/^file:\/\/.*\/Modules\/Editor\/ProjectBrowser\/index\.html$/);
 		expect(fake.windows[0]!.preload).toMatch(/preload\.cjs$/);
 		expect(await fake.handlers.get("cse:window-command")!({ sender: null }, "state")).toEqual({ Maximized: false, Fullscreen: false });
+		expect(await fake.handlers.get("cse:window-command")!({ sender: {} }, "state")).toEqual({ Maximized: false, Fullscreen: false });
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: "/chosen" });
 		await fake.handlers.get(ProjectChannels.OpenInDesigner)!(null, "/games/Moon/Moon.cseproject");
 		expect(fake.windows[1]).toMatchObject({ title: "UI Designer", url: "http://127.0.0.1:5175/?project=%2Fgames%2FMoon%2FMoon.cseproject" });

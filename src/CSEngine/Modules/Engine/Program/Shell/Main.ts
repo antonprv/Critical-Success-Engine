@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from "electron";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
@@ -147,12 +147,13 @@ function Register(): void {
 function Open(): void {
 	// Alt would otherwise drop down Electron's own File / Edit / View / Window bar.
 	Menu.setApplicationMenu(null);
-	RegisterWindowChrome(ipcMain, () => window, process.platform, release());
+	RegisterWindowChrome(ipcMain, () => window, process.platform, release(), (window) => screen.getDisplayMatching(window.getBounds()).bounds, (window) => screen.getDisplayMatching(window.getBounds()).workArea);
 	window = new BrowserWindow({
 		title: __CSE_PROGRAM_NAME__, width: 960, height: 640, show: true, autoHideMenuBar: true,
 		backgroundColor: "#212529",
 		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
 		frame: false,
+		transparent: process.platform === "win32" && Number(release().split(".")[2]) >= 22621,
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	const smoke = Argument("--cse-smoke");
