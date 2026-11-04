@@ -153,9 +153,8 @@ describe( "PackageInWsl: a Linux program made on Windows", () => {
 		expect(BuilderConfig({ ...options, Icon: "/custom.ico" })["win"]).toMatchObject({ icon: "/custom.ico" });
 	} );
 	it( "sees Windows paths as WSL does", () => {
-		const windows = process.platform === "win32";
-		expect( WslPath( "C:\\Games\\Moon" ) ).toBe( windows ? "/mnt/c/Games/Moon" : resolve( "C:\\Games\\Moon" ).replaceAll( "\\", "/" ) );
-		expect( WslPath( "D:/x" ) ).toBe( windows ? "/mnt/d/x" : resolve( "D:/x" ) );
+		expect( WslPath( "C:\\Games\\Moon" ) ).toBe( "/mnt/c/Games/Moon" );
+		expect( WslPath( "D:/x" ) ).toBe( "/mnt/d/x" );
 		// (a path with no drive stays as it is)
 		expect( WslPath( "/home/moon" ) ).toBe( process.platform === "win32" ? "/mnt/c/home/moon" : "/home/moon" );
 	} );
@@ -168,8 +167,8 @@ describe( "PackageInWsl: a Linux program made on Windows", () => {
 			scripts.push( script );
 			const file = /--config '([^']+)'/.exec( script )![1]!;
 			const settings = JSON.parse(readFileSync(file.replace(/^\/mnt\/([a-z])\//, "$1:/"), "utf8")) as { linux: { icon: string; }; extraResources: { from: string; }[]; };
-			expect(settings.linux.icon).toBe(process.platform === "win32" ? "/mnt/c/Icons/EngineIcon.png" : resolve("C:/Icons/EngineIcon.png"));
-			expect(settings.extraResources[0]!.from).toBe(process.platform === "win32" ? "/mnt/c/Runtime/node_modules" : resolve("C:/Runtime/node_modules"));
+			expect(settings.linux.icon).toBe("/mnt/c/Icons/EngineIcon.png");
+			expect(settings.extraResources[0]!.from).toBe("/mnt/c/Runtime/node_modules");
 			config.push( file );
 			mkdirSync( join( output, "linux-unpacked" ), { recursive: true } );
 			writeFileSync( join( output, "builder-debug.yml" ), "" );

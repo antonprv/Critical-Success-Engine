@@ -210,7 +210,8 @@ export async function PackageApp(options: PackageOptions, builder: Builder = Def
 
 /** A Windows path as WSL sees it: C:\Games\Moon -> /mnt/c/Games/Moon. */
 export function WslPath(path: string): string {
-	return resolve(path).replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_drive, letter: string) => `/mnt/${letter.toLowerCase()}`);
+	const absolute = /^[A-Za-z]:[\\/]/.test(path) ? path : resolve(path);
+	return absolute.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_drive, letter: string) => `/mnt/${letter.toLowerCase()}`);
 }
 
 /** Runs a bash script in WSL (on its stdin); resolves with its exit code and the end of its output. */
