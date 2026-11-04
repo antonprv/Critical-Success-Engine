@@ -205,6 +205,20 @@ test("the UI designer on a project: its documents, Ctrl+S saves into the project
 	await designer.keyboard.press("Control+Home");
 	await designer.keyboard.type("// Tuned in the code editor.\n");
 	await expect(designer.locator(".win-code__tab--changed")).toHaveCount(1);
+	await designer.locator(".win-menubar__item",{hasText:"Theme"}).click();await designer.locator(".win-menu__item",{hasText:"Windows 7 (Aero)"}).click();
+	await expect(designer.locator(".win-code__editor .editor-scrollable > .scrollbar > .scra")).toHaveCount(4);
+	const vertical = designer.locator(".win-code__editor .editor-scrollable > .scrollbar.vertical");
+	await expect.poll(()=>vertical.evaluate(element=>getComputedStyle(element).opacity)).toBe("1");
+	for(const [theme,radius]of [["Windows 98","0px"],["Windows XP (Blue)","3px"],["Windows 7 (Aero)","2px"]] as const){
+		await designer.locator(".win-menubar__item",{hasText:"Theme"}).click();await designer.locator(".win-menu__item",{hasText:theme}).click();
+		await expect.poll(()=>vertical.locator(":scope > .slider").evaluate(element=>getComputedStyle(element).borderRadius)).toBe(radius);
+	}
+	await expect(lines).toContainText("Tuned in the code editor.");await expect(designer.locator(".win-code__tab--changed")).toHaveCount(1);
+	await expect(designer.locator(".win-menu")).toHaveCount(0);
+	await designer.screenshot({path:join(tmpdir(),"cse-windows-monaco-scrollbars.png")});
+	await designer.locator(".win-menubar__item",{hasText:"Theme"}).click();await designer.locator(".win-menu__item",{hasText:"Craft (dark)"}).click();
+	await expect(designer.locator(".win-code__editor .editor-scrollable > .scrollbar > .scra")).toHaveCount(0);
+	await expect(lines).toContainText("Tuned in the code editor.");await lines.click();
 	await designer.keyboard.press("Control+s");
 	await expect(designer.locator(".win-statusbar")).toContainText("Saved Source/Scripts/CoinHunt.ts");
 	const script = readFileSync(join(sandbox, "CSE Projects/Moonrise/Source/Scripts/CoinHunt.ts"), "utf8");

@@ -1,0 +1,106 @@
+/* Windows scrollbars use their system's geometry and controls, independently of the kit accent. */
+.win-root.win-kit--classic,
+.win-root.win-kit--classic * { scrollbar-color: auto; scrollbar-width: auto; }
+
+.win-root.win-kit--classic {
+	--ws-track: repeating-conic-gradient(var(--face) 0 25%, var(--hilight) 0 50%) 0 0 / 2px 2px;
+	--ws-thumb-v: none;
+	--ws-thumb-h: none;
+	--ws-hover-v: var(--ws-thumb-v);
+	--ws-hover-h: var(--ws-thumb-h);
+	--ws-pressed-v: var(--ws-thumb-v);
+	--ws-pressed-h: var(--ws-thumb-h);
+	--ws-border: var(--shadow);
+	--ws-border-width: 0px;
+	--ws-radius: 0px;
+	--ws-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+	--ws-grip-v: none;
+	--ws-grip-h: none;
+	--ws-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M0 5 3.5 1 7 5z'/%3E%3C/svg%3E");
+	--ws-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M0 2 3.5 6 7 2z'/%3E%3C/svg%3E");
+	--ws-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M5 0 1 3.5 5 7z'/%3E%3C/svg%3E");
+	--ws-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M2 0 6 3.5 2 7z'/%3E%3C/svg%3E");
+}
+.win-root.win-kit--classic.win-family--luna {
+	--ws-track: #f3f2ea;
+	--ws-thumb-v: linear-gradient(90deg, var(--control-1), var(--control-2));
+	--ws-thumb-h: linear-gradient(180deg, var(--control-1), var(--control-2));
+	--ws-hover-v: linear-gradient(90deg, #fff, var(--control-1));
+	--ws-hover-h: linear-gradient(180deg, #fff, var(--control-1));
+	--ws-pressed-v: linear-gradient(90deg, var(--control-2), var(--control-1));
+	--ws-pressed-h: linear-gradient(180deg, var(--control-2), var(--control-1));
+	--ws-border: var(--control-border);
+	--ws-border-width: 1px;
+	--ws-radius: 3px;
+	--ws-shadow: inset 0 0 0 1px #fff;
+	--ws-grip-v: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M0 1h8M0 4h8M0 7h8' stroke='%23677891'/%3E%3C/svg%3E");
+	--ws-grip-h: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M1 0v8M4 0v8M7 0v8' stroke='%23677891'/%3E%3C/svg%3E");
+}
+.win-root.win-kit--classic.win-family--aero {
+	--ws-track: linear-gradient(90deg, #f0f0f0, #fafafa);
+	--ws-thumb-v: linear-gradient(90deg, #f3f3f3, #d5d5d5);
+	--ws-thumb-h: linear-gradient(180deg, #f3f3f3, #d5d5d5);
+	--ws-hover-v: linear-gradient(90deg, #f2fbff, #bde6f8);
+	--ws-hover-h: linear-gradient(180deg, #f2fbff, #bde6f8);
+	--ws-pressed-v: linear-gradient(90deg, #c6eafa, #7cb5d4);
+	--ws-pressed-h: linear-gradient(180deg, #c6eafa, #7cb5d4);
+	--ws-border: #9a9a9a;
+	--ws-border-width: 1px;
+	--ws-radius: 2px;
+	--ws-shadow: inset 0 0 0 1px #fff;
+	--ws-grip-v: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M0 1h8M0 4h8M0 7h8' stroke='%23999'/%3E%3C/svg%3E");
+	--ws-grip-h: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M1 0v8M4 0v8M7 0v8' stroke='%23999'/%3E%3C/svg%3E");
+}
+
+.win-root.win-kit--classic ::-webkit-scrollbar { width: 17px; height: 17px; }
+.win-root.win-kit--classic ::-webkit-scrollbar-track { background: var(--ws-track); border-radius: 0; }
+.win-root.win-kit--classic ::-webkit-scrollbar-thumb,
+.win-root.win-kit--classic .win-scrollbar__thumb,
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar > .slider {
+	box-sizing: border-box; min-width: 17px; min-height: 17px;
+	border: var(--ws-border-width) solid var(--ws-border); border-radius: var(--ws-radius);
+	background-color: var(--face); background-image: var(--ws-grip-v), var(--ws-thumb-v);
+	background-position: center; background-repeat: no-repeat; box-shadow: var(--ws-shadow);
+}
+.win-root.win-kit--classic ::-webkit-scrollbar-thumb:horizontal,
+.win-root.win-kit--classic .win-scrollbar--horizontal .win-scrollbar__thumb,
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar.horizontal > .slider { background-image: var(--ws-grip-h), var(--ws-thumb-h); }
+.win-root.win-kit--classic ::-webkit-scrollbar-thumb:hover,
+.win-root.win-kit--classic .win-scrollbar--vertical .win-scrollbar__thumb:hover,
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar.vertical > .slider:hover { background-image: var(--ws-grip-v), var(--ws-hover-v); }
+.win-root.win-kit--classic ::-webkit-scrollbar-thumb:horizontal:hover,
+.win-root.win-kit--classic .win-scrollbar--horizontal .win-scrollbar__thumb:hover,
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar.horizontal > .slider:hover { background-image: var(--ws-grip-h), var(--ws-hover-h); }
+.win-root.win-kit--classic ::-webkit-scrollbar-thumb:active { background-image: var(--ws-grip-v), var(--ws-pressed-v); }
+.win-root.win-kit--classic ::-webkit-scrollbar-thumb:horizontal:active { background-image: var(--ws-grip-h), var(--ws-pressed-h); }
+.win-root.win-kit--classic ::-webkit-scrollbar-corner { background: var(--face); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button { display: none; }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:single-button {
+	display: block; width: 17px; height: 17px; border: var(--ws-border-width) solid var(--ws-border); border-radius: var(--ws-radius);
+	background-color: var(--face); background-position: center; background-repeat: no-repeat; box-shadow: var(--ws-shadow);
+}
+.win-root.win-kit--classic ::-webkit-scrollbar-button:vertical:decrement { background-image: var(--ws-up), var(--ws-thumb-v); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:vertical:increment { background-image: var(--ws-down), var(--ws-thumb-v); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:horizontal:decrement { background-image: var(--ws-left), var(--ws-thumb-h); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:horizontal:increment { background-image: var(--ws-right), var(--ws-thumb-h); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:vertical:hover { background-image: var(--ws-arrow), var(--ws-hover-v); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:vertical:decrement { --ws-arrow: var(--ws-up); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:vertical:increment { --ws-arrow: var(--ws-down); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:horizontal:decrement { --ws-arrow: var(--ws-left); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:horizontal:increment { --ws-arrow: var(--ws-right); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:horizontal:hover { background-image: var(--ws-arrow), var(--ws-hover-h); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:active { box-shadow: inset 1px 1px var(--shadow); }
+.win-root.win-kit--classic ::-webkit-scrollbar-button:start:increment,
+.win-root.win-kit--classic ::-webkit-scrollbar-button:end:decrement { display: none; }
+
+.win-root.win-kit--classic .win-scrollbar { background: var(--ws-track); }
+.win-root.win-kit--classic .win-scrollbar--vertical { width: 17px; }
+.win-root.win-kit--classic .win-scrollbar--horizontal { height: 17px; }
+.win-root.win-kit--classic .win-scrollbar__button { flex-basis: 17px; border: var(--ws-border-width) solid var(--ws-border); border-radius: var(--ws-radius); background: var(--ws-thumb-v) var(--face); box-shadow: var(--ws-shadow); }
+.win-root.win-kit--classic .win-scrollbar__button:hover { background-image: var(--ws-hover-v); }
+.win-root.win-kit--classic .win-scrollbar--horizontal .win-scrollbar__button { background-image: var(--ws-thumb-h); }
+.win-root.win-kit--classic .win-scrollbar--horizontal .win-scrollbar__button:hover { background-image: var(--ws-hover-h); }
+.win-root.win-kit--classic .win-scrollbar__button:active { box-shadow: inset 1px 1px var(--shadow); }
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar { background: var(--ws-track); }
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar > .scra { border: var(--ws-border-width) solid var(--ws-border); border-radius: var(--ws-radius); background: var(--ws-thumb-v) var(--face); color: var(--text); box-shadow: var(--ws-shadow); }
+.win-root.win-kit--classic .monaco-scrollable-element > .scrollbar > .scra:hover { background-image: var(--ws-hover-v); }

@@ -3,7 +3,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { nextTick, reactive } from "vue";
+import { KitContextKey, WinKit } from "@cse/ui";
 import { describe, expect, it, vi } from "vitest";
 import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
 import { MonacoView } from "../Source/Code/MonacoView";
@@ -17,7 +18,7 @@ const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((reso
 /** Monaco, as far as the view uses it: models with text and change listeners, an editor showing one. */
 function FakeMonaco() {
 	const models: { uri: string; language: string; text: string; disposed: boolean; listeners: (() => void)[]; getValue(): string; setValue(text: string): void; onDidChangeContent(listener: () => void): void; dispose(): void; }[] = [];
-	const editor = { model: null as unknown, options: {} as Record<string, unknown>, updateOptions: vi.fn(), setModel(model: unknown) { this.model = model; }, dispose: vi.fn() };
+	const editor = { model: null as unknown, options: {} as Record<string, unknown>, updateOptions: vi.fn(), setModel(model: unknown) { this.model = model; }, getModel(){return this.model;}, getRawOptions(){return this.options;}, saveViewState:vi.fn(()=>({scrollTop:20})),restoreViewState:vi.fn(),hasTextFocus:vi.fn(()=>false),focus:vi.fn(), dispose: vi.fn() };
 	const monaco = {
 		editor: {
 			create: vi.fn((_element: HTMLElement, options: Record<string, unknown>) => { editor.options = options; return editor; }),
@@ -102,6 +103,18 @@ describe("MonacoView: a code session shown in Monaco", () => {
 });
 
 describe("WinCodeEditor", () => {
+	it("uses Windows arrow controls only in Windows themes, including theme changes during lazy loading", async () => {
+		const {session}=await Session();const fake=FakeMonaco();loaded.monaco=fake.monaco;
+		const kit=reactive({Kit:WinKit.Classic as WinKit,Dark:false});
+		const {default:WinCodeEditor}=await import("../Source/Code/WinCodeEditor.vue");
+		const view=mount(WinCodeEditor,{props:{session},global:{provide:{[KitContextKey as symbol]:kit}}});
+		kit.Kit=WinKit.Craft;await settle();
+		expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:false,horizontalHasArrows:false});
+		await session.Open("Source/Game.ts");await nextTick();const model=fake.editor.model;
+		kit.Kit=WinKit.Classic;await nextTick();expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:true,verticalScrollbarSize:17});expect(fake.editor.options["model"]).toBe(model);expect(fake.editor.restoreViewState).toHaveBeenCalledWith({scrollTop:20});
+		await view.setProps({dark:true});fake.editor.hasTextFocus.mockReturnValueOnce(true);kit.Kit=WinKit.Bootstrap;await nextTick();expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:false,verticalScrollbarSize:14});expect(fake.editor.options["theme"]).toBe("vs-dark");expect(fake.editor.focus).toHaveBeenCalled();
+		const creates=fake.monaco.editor.create.mock.calls.length;kit.Kit=WinKit.Craft;await nextTick();expect(fake.monaco.editor.create).toHaveBeenCalledTimes(creates);view.unmount();
+	});
 	async function Mounted() {
 		const { session, host } = await Session();
 		const fake = FakeMonaco();
