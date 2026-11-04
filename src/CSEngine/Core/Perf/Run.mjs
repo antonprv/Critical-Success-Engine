@@ -2,13 +2,15 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 // The perf harness: builds the site like `pnpm build` (with the real physics), opens each scenario's scene in
-// Chromium with the frame rate limit and vsync off, warms up, measures several windows and writes
+// Chromium, warms up, measures several windows and writes
 // perf/results/*.json, perf/REPORT.md and (on request) perf/baseline.json at the repository root.
 //
 //   pnpm perf                          every scenario
 //   pnpm perf -- --only coin-hunt      some of them (comma-separated ids)
 //   pnpm perf -- --runs 5 --seconds 15 --warmup 5
 //   pnpm perf -- --reuse               measure the existing builds (for alternating saved A/B builds)
+//   pnpm perf -- --display             diagnose the ordinary display-paced loop; separate perf/display output,
+//                                      no capacity-baseline comparison or update; capacity gates still reported
 //   pnpm perf -- --update-baseline     also keep these results as the baseline
 //   pnpm perf -- --params aa=off       an experiment: more of the page's switches
 //   pnpm perf -- --no-screenshots      without the picture of each scenario (perf/screens/<id>.png; a scenario with a
@@ -38,7 +40,6 @@ import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./T
 
 const Core = resolve( dirname( fileURLToPath( import.meta.url ) ), ".." );
 const Repository = resolve( Core, "../../.." );
-const Output = join( Repository, "perf" );
 /** The exact served entry points, so saved-build comparisons are auditable. */
 const Builds = [];
 
@@ -56,6 +57,12 @@ const Only = Option( "only", "" ).split( "," ).filter( Boolean );
 const UpdateBaseline = process.argv.includes( "--update-baseline" );
 /** Measure saved builds without rebuilding; absent ones are still built. */
 const Reuse = process.argv.includes( "--reuse" );
+/** Ordinary worker requestAnimationFrame, for diagnosing pacing rather than maximum throughput. */
+const Display = process.argv.includes( "--display" );
+const Output = join( Repository, "perf", ...( Display ? ["display"] : [] ) );
+if ( Display && UpdateBaseline ) {
+	throw new Error( "--display cannot update the uncapped capacity baseline" );
+}
 const Headless = process.argv.includes( "--headless" );
 /** A picture of each scenario after its measurement, to see what was measured (on unless --no-screenshots). */
 const Screenshots = !process.argv.includes( "--no-screenshots" );
@@ -69,7 +76,14 @@ const LongTaskMs = 8;
 const TracedSeconds = 2;
 /** More of the page's switches for an experiment (e.g. "aa=off"). */
 const Params = Option( "params", "" );
+if ( Display && new URLSearchParams( Params ).has( "uncapped" ) ) {
+	throw new Error( "--display cannot include an uncapped query parameter" );
+}
 const Viewport = { width: 1280, height: 720 };
+
+function SceneUrl( url, scenario ) {
+	return `${ url }?scene=${ scenario.Scene }${ Display ? "" : "&uncapped" }${ Params ? `&${ Params }` : "" }`;
+}
 
 
 function Browser() {
@@ -201,7 +215,7 @@ async function Play( page ) {
 	throw new Error( "the game did not start (loading screen or menu still up after 120 s)" );
 }
 
-/** Opens the scene (with no frame rate limit), gets into the game, then measures. */
+/** Opens the scene with the selected pacing, gets into the game, then measures. */
 async function Measure( page, url, scenario ) {
 	const issues = [];
 	page.removeAllListeners( "pageerror" );
@@ -212,7 +226,7 @@ async function Measure( page, url, scenario ) {
 			issues.push( message.text().slice( 0, 2000 ) );
 		}
 	} );
-	await page.goto( `${ url }?scene=${ scenario.Scene }&uncapped${ Params ? `&${ Params }` : "" }` );
+	await page.goto( SceneUrl( url, scenario ) );
 	await Play( page );
 	const probes = await Probes( page );
 	if ( !probes["Render"] ) {
@@ -301,7 +315,7 @@ async function Measure( page, url, scenario ) {
 async function TraceScenario( browser, page, url, scenario ) {
 	await browser.startTracing( page, { categories: TraceCategories } );
 	try {
-		await page.goto( `${ url }?scene=${ scenario.Scene }&uncapped${ Params ? `&${ Params }` : "" }` );
+		await page.goto( SceneUrl( url, scenario ) );
 		await Play( page );
 		await scenario.Act?.( page );
 		await page.waitForTimeout( ( Warmup + TracedSeconds ) * 1000 );
@@ -339,6 +353,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		`- Browser: Chromium ${ browserVersion }, ${ Headless ? "headless" : "a window" } of ${ Viewport.width }x${ Viewport.height }, flags: ${ flags.join( " " ) }`,
 		`- Method: from the moment the loading screen goes, every frame is kept ("start": the warm-up of ${ Warmup } s and the wait for steady drawing, shader compiles included); then ${ Runs } windows of ${ Seconds } s: the median window for the averages, the worst one for the longest frame, the hitches and the lows; fps min..max shows the spread. A hitch is a frame over twice the median one and over the 600 fps budget (1.67 ms).`,
 		`- Sampling: worker rings are drained every ${ SampleIntervalMs } ms throughout each window; saturated reads fail instead of silently dropping early frames.`,
+		`- Pacing: ${ Display ? "display (ordinary worker requestAnimationFrame); diagnostic only, capacity gates above remain unchanged and do not certify display smoothness; no uncapped baseline comparison or update" : "uncapped (maximum engine throughput)" }. Frame samples measure engine draws, not confirmed monitor presentations or input-to-display latency.`,
 		"",
 		"## Results",
 		"",
@@ -393,7 +408,7 @@ const context = await browser.newContext( { viewport: Viewport, deviceScaleFacto
 let page = await context.newPage();
 const chosen = Scenarios.filter( ( s ) => Only.length === 0 || Only.includes( s.Id ) );
 const baselinePath = join( Output, "baseline.json" );
-const baseline = existsSync( baselinePath ) ? JSON.parse( readFileSync( baselinePath, "utf8" ) ) : {};
+const baseline = !Display && existsSync( baselinePath ) ? JSON.parse( readFileSync( baselinePath, "utf8" ) ) : {};
 const rows = [];
 let gpu = null;
 let port = 4300;
@@ -442,13 +457,13 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
+	method: { pacing: Display ? "display" : "uncapped", warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "results", "latest.json" ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "REPORT.md" ), Report( machine, browserVersion, gpu, rows, flags ) );
-if ( UpdateBaseline || !existsSync( baselinePath ) ) {
+if ( !Display && ( UpdateBaseline || !existsSync( baselinePath ) ) ) {
 	const next = { ...baseline };
 	for ( const row of rows.filter( ( r ) => !r.error ) ) {
 		next[row.scenario.Id] = { fps: row.result.fps, low1: row.result.low1, low01: row.result.low01, maxFrame: row.result.maxFrame, startMaxFrame: row.result.start.maxFrame, date: results.date };
