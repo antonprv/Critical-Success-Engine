@@ -942,7 +942,7 @@ describe("WinDesigner: dock shell", () => {
 		panel.get(".win-window__button--menu").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
 		panel.get('button[aria-label="Close"]').element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
 		panel.get(".win-window__menu").element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
-		for (const kind of ["small", "medium", "large"] as const) {
+		for (const kind of ["list", "tiles", "columns"] as const) {
 			await panel.get(`.win-window__preview[data-preview="${kind}"]`).trigger("click");
 			expect(panel.attributes("data-preview")).toBe(kind);
 			await panel.get(".win-window__button--menu").trigger("click");

@@ -23,7 +23,9 @@ const body = computed(() => {
 	const slot = bodies[props.node.Name] as (() => VNode[]) | undefined;
 	return slot ? { render: () => slot() } : null;
 });
-const preview = computed(() => String(props.node.Props["Preview"] ?? "medium"));
+const preview = computed(() => String(props.node.Props["Preview"] ?? "list"));
+const view = computed(() => ({ small: "list", medium: "tiles", large: "columns" })[preview.value as "small" | "medium" | "large"] ?? preview.value);
+const views = [{ Id: "list", Label: "List" }, { Id: "tiles", Label: "Tiles" }, { Id: "columns", Label: "Columns" }];
 const size = computed(() => Number(props.node.Props["Size"] ?? 50));
 const shown = computed(() => {
 	const children = props.node.Children;
@@ -165,14 +167,20 @@ function Raise(child: DockItem): void {
 			<button v-for="child in shown" :key="child.Name" type="button" class="win-tab" :data-dock-tab="child.Name" @click="Raise(child)">{{ child.Props["Title"] }}</button>
 		</div>
 	</div>
-	<section v-else class="win-dock__panel" :data-dock="node.Name" :data-preview="preview" :style="{ fontSize: `${12 + (size - 50) * 0.04}px` }">
+	<section v-else class="win-dock__panel" :data-dock="node.Name" :data-preview="preview" :data-view="view" :style="{ fontSize: `${10 + size * 0.12}px`, '--panel-tile': `${64 + size * 1.28}px`, '--panel-row': `${20 + size * 0.2}px` }">
 		<header class="win-dock__title" @pointerdown="OnTitle">
 			<span>{{ title }}</span>
 			<button type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" @pointerdown.stop @click="node.Props['Menu'] = node.Props['Menu'] !== true">⋮</button>
 			<button type="button" aria-label="Close" @pointerdown.stop @click="emit('close', node.Name)">×</button>
 			<div v-if="node.Props['Menu'] === true" class="win-window__menu" @pointerdown.stop>
 			<div class="win-window__previews">
-				<button v-for="kind in (['small', 'medium', 'large'] as const)" :key="kind" type="button" class="win-window__preview" :data-preview="kind" @click="node.Props['Preview'] = kind; node.Props['Menu'] = false"><span :class="`win-window__sample win-window__sample--${kind}`" /></button>
+				<button v-for="mode in views" :key="mode.Id" type="button" class="win-window__preview" :data-preview="mode.Id" :aria-label="mode.Label" :aria-pressed="view === mode.Id" @click="node.Props['Preview'] = mode.Id; node.Props['Menu'] = false">
+					<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+						<path v-if="mode.Id === 'list'" d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13" />
+						<path v-else-if="mode.Id === 'tiles'" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+						<path v-else d="M2 4h8M2 9h8M2 14h8M14 4h8M14 9h8M14 14h8M4 21h16m-3-3 3 3-3 3" />
+					</svg>
+				</button>
 			</div>
 			<label class="win-window__size">Size
 				<input type="range" min="0" max="100" :value="size" @input="node.Props['Size'] = Number(($event.target as HTMLInputElement).value)">

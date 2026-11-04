@@ -1,5 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
+import PalettePreview from "./PalettePreview.vue";
 import { WinNativeFrame } from "@cse/ui";
 import { TaskCompletionSource, type Task } from "@cse/task";
 import { FMath } from "@cse/fastmath";
@@ -523,6 +524,10 @@ onUnmounted(() => {
 
 /** The palette by groups: the toolkit's widgets first, then Quasar's by Quasar's own groups; the search narrows all of them. */
 const paletteFilter = ref("");
+const paletteTiles = computed(() => {
+	const panel = Locate(dockRoot, "palette");
+	return panel?.node.Props["Preview"] === "tiles" || panel?.node.Props["Preview"] === "medium";
+});
 const paletteGroups = computed(() => {
 	const wanted = paletteFilter.value.trim().toLowerCase();
 	const groups = new Map<string, string[]>();
@@ -961,7 +966,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 							:data-type="type"
 							@click="designer.Add(type)"
 							@dragstart="OnDragStart($event, type)"
-						>{{ widgets.Get(type)!.Label }}</button>
+						><PalettePreview v-if="paletteTiles" :type="type" :widgets="widgets" /><span>{{ widgets.Get(type)!.Label }}</span></button>
 						</div>
 						</details>
 						</div>
@@ -1234,8 +1239,14 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
 .win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }
-.win-designer__palette-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start; padding-bottom: 4px; }
-.win-designer__palette-item { min-width: 0; padding: 0 4px; font-size: 10px; cursor: grab; }
+.win-designer__palette-list { display: grid; grid-template-columns: 1fr; gap: 4px; align-content: start; padding-bottom: 4px; }
+:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-list { flex: 1; min-height: 0; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(auto-fill, var(--panel-tile)); grid-auto-columns: var(--panel-tile); }
+:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-item { min-height: var(--panel-tile); display: flex; flex-direction: column; justify-content: center; gap: 8px; font-size: 12px; white-space: normal; }
+:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-groups, :deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-groups { display: flex; flex: 1; overflow-x: auto; overflow-y: hidden; gap: 16px; }
+:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-group, :deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-group { flex: 0 0 auto; display: flex; flex-direction: column; height: 100%; }
+:deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-group[open] .win-designer__palette-list { flex: 1; min-height: 0; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(auto-fill, var(--panel-row)); grid-auto-columns: max-content; }
+.win-designer__palette-group[open]::details-content { display: contents; }
+.win-designer__palette-item { min-width: 0; padding: 0 4px; font-size: inherit; cursor: grab; }
 .win-designer__hierarchy { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .win-designer__hierarchy-tools { display: flex; gap: 2px; margin-bottom: 4px; }
 .win-designer__hierarchy-tools .win-button { min-width: 0; flex: 1; padding: 0; }

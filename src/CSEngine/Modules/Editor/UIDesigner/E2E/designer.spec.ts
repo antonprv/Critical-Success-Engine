@@ -357,3 +357,35 @@ test.describe("UI designer: where the code sits", () => {
 	});
 });
 
+
+
+test("palette modes preserve categories and scale tiles and list text", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	const panel = page.locator('[data-dock="palette"]');
+	const groups = await panel.locator("summary").allTextContents();
+	const menu = panel.getByRole("button", { name: "Panel menu", exact: true });
+	await menu.click(); await panel.getByRole("button", { name: "Tiles", exact: true }).click();
+	await expect(panel).toHaveAttribute("data-view", "tiles");
+	await expect(panel.locator(".palette-preview .win-layout").first()).toBeVisible();
+	await menu.click();
+	const slider = panel.locator('input[type="range"]');
+	await slider.fill("0");
+	const small = await panel.locator(".win-designer__palette-item").first().boundingBox();
+	const rows = () => panel.locator(".win-designer__palette-group").first().locator(".win-designer__palette-item").evaluateAll((items) => new Set(items.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+	const smallRows = await rows();
+	await slider.fill("100");
+	const large = await panel.locator(".win-designer__palette-item").first().boundingBox();
+	expect(large!.height).toBeGreaterThan(small!.height);
+	expect(await rows()).toBeLessThan(smallRows);
+	await page.screenshot({ path: process.env["TEMP"] + "/cse-palette-tiles.png" });
+	await panel.getByRole("button", { name: "Columns", exact: true }).click();
+	await expect(panel).toHaveAttribute("data-view", "columns");
+	expect(await panel.locator("summary").allTextContents()).toEqual(groups);
+	await page.screenshot({ path: process.env["TEMP"] + "/cse-palette-columns.png" });
+	expect(await panel.locator(".win-designer__palette-groups").evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+	await menu.click(); await panel.getByRole("button", { name: "List", exact: true }).click();
+	await expect(panel).toHaveAttribute("data-view", "list");
+	await expect(panel.locator(".palette-preview")).toHaveCount(0);
+	await page.screenshot({ path: process.env["TEMP"] + "/cse-palette-list.png" });
+});
