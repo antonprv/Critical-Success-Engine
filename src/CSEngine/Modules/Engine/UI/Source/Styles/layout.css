@@ -35,7 +35,8 @@ html, body { height: 100%; margin: 0; }
 .win-layout__node--contents.win-layout__node--selected > :first-child { outline: 1px dashed #0a64ff; outline-offset: 1px; }
 .win-layout--design .win-layout__node--contents > :first-child { pointer-events: auto; }
 /* Quasar's pop-ups (see KitContext): above the game and every document, in the theme's look. */
-#cse-portals { position: relative; z-index: 9000; }
+#cse-portals { position: relative; z-index: 9000; pointer-events: none; }
+:where(#cse-portals) > * { pointer-events: auto; }
 .win-quasar--loading { min-width: 8px; min-height: 8px; }
 .win-quasar--failed { color: #d40000; font: 11px sans-serif; overflow: hidden; }
 /* a layout's part outside a layout: says where it goes */
