@@ -15,6 +15,7 @@ import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotW
 import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 
 afterEach( () => {
+	Trace.Stop();
 	vi.useRealTimers();
 } );
 
@@ -151,6 +152,8 @@ describe( "the render worker's scene on CSRender", () => {
 	} );
 
 	it( "uncapped, draws only what is new, and waits while the GPU has four frames", async () => {
+		Trace.Start();
+		const wait = vi.spyOn( Trace, "Wait" );
 		const { three, Make } = Three();
 		const scene = await CsrWorkerScene.Create( Init(), { Make } );
 		const renderer = ( scene as unknown as { _renderer: { GpuBusy: ( max: number ) => boolean; }; } )._renderer;
@@ -179,6 +182,12 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( three.render ).toHaveBeenCalledTimes( 2 );
 		busy.mockReturnValue( false );
 		await vi.waitFor( () => expect( three.render ).toHaveBeenCalledTimes( 3 ) );
+		expect( wait.mock.calls.some( ( call ) => (
+			call[0] === "gpu.backpressure" && call[2] > call[1]
+		) ) ).toBe( true );
+		expect( wait.mock.calls.some( ( call ) => (
+			call[0] === "render.noState" && call[2] >= call[1]
+		) ) ).toBe( true );
 		clock.mockRestore();
 		// awake already: a Wake doesn't kick it twice
 		scene.Wake();

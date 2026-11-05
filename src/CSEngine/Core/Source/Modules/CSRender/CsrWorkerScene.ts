@@ -184,6 +184,7 @@ export class CsrWorkerScene implements WorkerScene {
 			return;
 		}
 		if ( vsync ) {
+			Trace.SetWaiting( "gpu.backpressure", false );
 			this._uncapped = false;
 			this._renderer.ShowEveryMs = 0;
 			if ( this._before ) {
@@ -248,6 +249,7 @@ export class CsrWorkerScene implements WorkerScene {
 	private _loops = 0;
 
 	public Wake(): void {
+		Trace.SetWaiting( "render.noState", false );
 		this._dirty = true;
 		if ( this._sleeping ) {
 			this._sleeping = false;
@@ -302,12 +304,16 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		if ( this._uncapped ) {
 			if ( !this._dirty ) {
+				Trace.SetWaiting( "render.noState", true );
 				this._sleeping = true; // until Wake
 				return;
 			}
-			if ( this._renderer.GpuBusy(
+			const busy = this._renderer.GpuBusy(
 				MaxFramesInFlight[this._renderer.Backend],
-			) ) {
+			);
+
+			Trace.SetWaiting( "gpu.backpressure", busy );
+			if ( busy ) {
 				this._busySince ||= performance.now();
 				// a quick look again at first, then sleeps of a millisecond
 				if ( performance.now() - this._busySince > GpuSpinMs ) {

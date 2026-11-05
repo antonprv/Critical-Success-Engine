@@ -307,7 +307,7 @@ describe( "TraceAnalysis", () => {
 				.toEqual( [[50, "0.1%"], [120, "1%"]] );
 			expect( report.Drops[0]!.Causes ).toEqual( [
 				"GC Major 2.00 ms on Render", "Render: render 25.00 ms",
-				"GameLogic stood still 20.00 ms (Physics)",
+				"GameLogic: Physics 20.00 ms",
 			] );
 			expect( report.Drops[1]!.Causes ).toEqual( [] );
 		},

@@ -6,8 +6,8 @@ export const enum TraceKind {
 	/** Work: a named span of time (a frame's logic, a draw, a physics step). */
 	Span = 0,
 	/**
-	 * The thread stood still on purpose: waiting for another thread, the GPU, a
-	 * lock.
+	 * An operation waited for another thread, the GPU, or a lock. An async
+	 * admission wait can overlap other work on the same thread.
 	 */
 	Wait = 1,
 	/** A frame of the thread's loop ended: the value is how long it was. */
@@ -66,6 +66,9 @@ export class TraceRecorder {
 
 	private readonly _names: string[] = [];
 
+	/** Current recording's waits; repeated polls allocate nothing. */
+	private readonly _waits = new Map<string, number>();
+
 	private readonly _chunks: Float64Array[] = [];
 
 	private _chunk = new Float64Array( 0 );
@@ -104,6 +107,7 @@ export class TraceRecorder {
 
 	/** Starts a new recording (what an earlier one had is dropped). */
 	public Start(): void {
+		this._waits.clear();
 		this._ids.clear();
 		this._names.length = 0;
 		this._chunks.length = 0;
@@ -119,6 +123,13 @@ export class TraceRecorder {
 	 * nothing).
 	 */
 	public Stop(): ThreadTrace {
+		if ( this._waits.size > 0 ) {
+			const end = this._now();
+
+			for ( const [name, begin] of this._waits ) {
+				this.Wait( name, begin, end );
+			}
+		}
 		this._recording = false;
 		const events = new Float64Array( this._count * TraceStride );
 		let offset = 0;
@@ -149,6 +160,23 @@ export class TraceRecorder {
 	/** The thread waited from begin to end, for what the name says. */
 	public Wait( name: string, begin: number, end: number ): void {
 		this.Push( TraceKind.Wait, name, begin, end - begin );
+	}
+
+	/** Record observed admission states, closing unfinished waits at Stop. */
+	public SetWaiting( name: string, waiting: boolean, at?: number ): void {
+		if ( !this._recording ) {
+			return;
+		}
+		const begin = this._waits.get( name );
+
+		if ( waiting ) {
+			if ( begin === undefined ) {
+				this._waits.set( name, at ?? this._now() );
+			}
+		} else if ( begin !== undefined ) {
+			this.Wait( name, begin, at ?? this._now() );
+			this._waits.delete( name );
+		}
 	}
 
 	/** A frame of this thread's loop, from begin to end. */

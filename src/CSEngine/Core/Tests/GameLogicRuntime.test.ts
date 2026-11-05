@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Trace } from "../Source/Engine/Diagnostics/Trace";
 
 import { CreateRegistry, Harness } from "./Harness";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
@@ -34,6 +35,7 @@ import {
 
 
 describe( "GameLogicRuntime", () => {
+	afterEach( () => Trace.Stop() );
 	let harness: Harness;
 
 	beforeEach( () => {
@@ -194,6 +196,35 @@ describe( "GameLogicRuntime", () => {
 		// the camera after the poses: there is one
 		expect( new Float64Array( frame.buffer )[2 * TRANSFORM_STRIDE] )
 			.toBe( 1 );
+	} );
+
+	it( "traces logic and loading without changing replies", async () => {
+		Trace.Start();
+		await harness.BootToScene();
+		const loading = vi.spyOn(
+			harness.runtime.Context.Scenes, "IsLoading", "get",
+		).mockReturnValue( true );
+
+		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 88 } );
+		loading.mockRestore();
+		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 89 } );
+		const trace = Trace.Stop();
+		const values = ( name: string ): number[] => {
+			const result: number[] = [];
+
+			for ( let at = 0; at < trace.Events.length; at += 4 ) {
+				if ( trace.Names[trace.Events[at + 1]!] === name ) {
+					result.push( trace.Events[at + 3]! );
+				}
+			}
+
+			return result;
+		};
+
+		expect( values( "frame.logic" ).slice( -2 ) ).toEqual( [88, 89] );
+		expect( values( "frame.loading" ).slice( -2 ) ).toEqual( [1, 0] );
+		expect( trace.Names ).toContain( "scene.load.begin" );
+		expect( trace.Names ).toContain( "scene.load.end" );
 	} );
 
 	it(

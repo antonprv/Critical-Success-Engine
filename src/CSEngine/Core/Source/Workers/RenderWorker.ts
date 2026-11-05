@@ -12,6 +12,7 @@ import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
+import { Trace } from "../Engine/Diagnostics/Trace";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
 	CameraPose,
@@ -47,6 +48,7 @@ let sdfReceiver: CsSdfRenderReceiver | null = null;
 
 let nextFrameId = 1;
 let outstanding = 0;
+let receivedFrameId = 0;
 /**
  * Whether a frame came since the last draw, and its camera: the poses are
  * applied as each frame comes (a frame carries only the poses that changed,
@@ -216,6 +218,10 @@ function BeforeRender(
 	}
 	freshFrame = false;
 	pendingCamera = null;
+	if ( Trace.Recording && fresh ) {
+		Trace.Counter( "frame.selected", receivedFrameId );
+	}
+	Trace.SetWaiting( "frame.responses", outstanding >= MaxOutstanding );
 
 	if ( outstanding < MaxOutstanding ) {
 		outstanding++;
@@ -243,6 +249,10 @@ function BeforeRender(
 		}
 
 		returning = [];
+		if ( Trace.Recording ) {
+			Trace.Counter( "frame.request", frameId, request.time );
+			Trace.Counter( "frame.outstanding", outstanding, request.time );
+		}
 		Post( request, transfer );
 	}
 	return fresh;
@@ -282,12 +292,22 @@ function HandleGameLogicMessage(
 			snapshots?.Clear();
 			registry.Clear();
 			renderStep = 0;
+			receivedFrameId = 0;
+			Trace.Mark( "frame.clear" );
 			freshFrame = false;
 			pendingCamera = null;
 			break;
 		case RendOp.Frame:
+			receivedFrameId = message.frameId;
 			renderStep = message.renderStep;
 			outstanding = FMath.Max( 0, outstanding - 1 );
+			if ( Trace.Recording ) {
+				const now = performance.now();
+
+				Trace.Counter( "frame.received", message.frameId, now );
+				Trace.Counter( "frame.outstanding", outstanding, now );
+				Trace.SetWaiting( "frame.responses", false, now );
+			}
 			if ( message.physicsBindings ) {
 				registry.BindPhysicsPoses(
 					new Float64Array( message.physicsBindings.buffer ),

@@ -29,8 +29,8 @@ export interface TimelineFrame {
 }
 
 /**
- * A time a thread stood still: a wait it recorded, or a gap in its loop much
- * longer than its usual ones.
+ * A recorded operation wait (possibly overlapping other thread work), or an
+ * inferred gap in the thread's loop much longer than its usual ones.
  */
 export interface Stall {
 	Thread: string;
@@ -305,9 +305,8 @@ export function Causes(
 				{
 					Ms: stall.Ms,
 					Text:
-						`${ stall.Thread } stood `
-							+ `still ${ stall.Ms.toFixed( 2 ) } ms `
-							+ `(${ stall.Reason })`,
+						`${ stall.Thread }: ${ stall.Reason } `
+							+ `${ stall.Ms.toFixed( 2 ) } ms`,
 				},
 			);
 		}

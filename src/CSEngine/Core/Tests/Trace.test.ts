@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	Trace, TraceKind, TraceRecorder, TraceStride,
 } from "../Source/Engine/Diagnostics/Trace";
@@ -76,6 +76,49 @@ describe( "TraceRecorder", () => {
 		// a new recording starts empty
 		recorder.Start();
 		expect( recorder.Stop().Events.length ).toBe( 0 );
+	} );
+
+	it( "bounds waits to one recording and closes them at Stop", () => {
+		let now = 10;
+		const clock = vi.fn( () => now );
+		const recorder = new TraceRecorder( "Render", clock, 0 );
+
+		recorder.SetWaiting( "gpu", true );
+		expect( clock ).not.toHaveBeenCalled();
+		recorder.Start();
+		recorder.SetWaiting( "gpu", false );
+		recorder.SetWaiting( "gpu", true, 11 );
+		// Repeated polls keep the first edge.
+		recorder.SetWaiting( "gpu", true );
+		recorder.SetWaiting( "gpu", false, 16 );
+		recorder.SetWaiting( "gpu", false );
+		now = 17;
+		recorder.SetWaiting( "state", true );
+		recorder.SetWaiting( "late", true, 18 );
+		now = 19;
+		recorder.SetWaiting( "late", false );
+		now = 20;
+		const trace = recorder.Stop();
+
+		expect( Rows( trace.Events, trace.Names ) ).toEqual( [
+			[TraceKind.Wait, "gpu", 11, 5],
+			[TraceKind.Wait, "late", 18, 1],
+			[TraceKind.Wait, "state", 17, 3],
+		] );
+		expect( clock ).toHaveBeenCalledTimes( 3 );
+		recorder.Start();
+		recorder.SetWaiting( "discarded", true, 21 );
+		recorder.Start();
+		expect( recorder.Stop().Events ).toHaveLength( 0 );
+	} );
+
+	it( "marks truncation when a final wait exceeds the event limit", () => {
+		const recorder = new TraceRecorder( "Render", () => 2, 0, 1, 1 );
+
+		recorder.Start();
+		recorder.Mark( "first", 0 );
+		recorder.SetWaiting( "gpu", true, 1 );
+		expect( recorder.Stop().Truncated ).toBe( true );
 	} );
 
 	it( "is the thread's own, named by the worker", () => {

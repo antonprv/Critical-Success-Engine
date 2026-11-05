@@ -5,7 +5,7 @@
 // (a Test build: `~`, Trace.Start ... Trace.Stop) and what only DevTools sees (every thread's garbage collections and
 // what was allocated where: HostProfile.mjs over the browser's DevTools protocol), saves the .csetrace for the
 // Profiler program and prints what it says: the frames, the worst 1 % and 0.1 % with what took their time, the
-// timers, the collections, the threads that stood still, what only grew, the errors.
+// timers, collections, recorded waits and inferred idle gaps, growth, errors.
 //
 //   pnpm perf:profile <scenario> [--seconds 4] [--warmup 3] [--reuse] [--params "aa=off"]
 //   pnpm perf:profile --read <file.csetrace> [--symbols <folder>]: analyze an existing recording
@@ -21,6 +21,7 @@
 //     --gpu-time: the GPU's own time of each frame, a "gpu" span on the render thread (r.GpuTime 1)
 //     --display: ordinary display pacing instead of uncapped
 //     --strafe: alternate A/D every 500 ms while recording (Coin Hunt's follow camera moves too)
+//     --startup: record from console availability, before Play/loading completes (not browser navigation)
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,6 +43,24 @@ const jiti = createJiti( import.meta.url );
 export function Option( args, name, fallback ) {
 	const at = args.indexOf( `--${ name }` );
 	return at < 0 ? fallback : args[at + 1];
+}
+
+/** Console UI is lazy; early startup keys can precede its listener. */
+async function OpenConsole( page ) {
+	const input = page.locator( ".cse-ui-host [data-ui=\"EngineConsole\"] .dev-console__text" );
+	const until = Date.now() + 30_000;
+
+	while ( Date.now() < until ) {
+		if ( await input.isVisible() ) {
+			if ( !await page.locator( ".dev-console--open" ).isVisible() ) {
+				await page.keyboard.press( "Backquote" );
+			}
+			return input;
+		}
+		await page.keyboard.press( "Backquote" );
+		await input.waitFor( { state: "visible", timeout: 250 } ).catch( () => undefined );
+	}
+	throw new Error( "The developer console was not available within 30 seconds" );
 }
 
 /** Read a build's private source maps; leave the original locations when absent. */
@@ -175,7 +194,7 @@ export function Lines( report, file, symbols = null, cpuFrame = null ) {
 		...[...report.Collected].sort( ( a, b ) => b.Bytes - a.Bytes ).slice( 0, Number( process.env["PROFILE_SITES"] ?? 16 ) ).map( ( site ) => `   ${ site.Thread.padEnd( 10 ) } ${ ( site.Bytes / 1024 ).toFixed( 0 ).padStart( 7 ) } KB  ${ resolveSite( site.Site ) }` ),
 		`-- page resource timing: ${ report.Resources ? `${ report.Resources.length } buffered entries` : "unavailable in this trace" } (may omit workers or overflow; includes startup)`,
 		...[...( report.Resources ?? [] )].sort( ( a, b ) => ( b.Ms ?? -1 ) - ( a.Ms ?? -1 ) ).map( ( resource ) => `   ${ resource.Ms === null ? "  unknown" : ms( resource.Ms ).padStart( 9 ) } ms  ${ resource.TransferBytes } transferred / ${ resource.DecodedBytes } decoded bytes  ${ resource.Initiator }  ${ resource.Url }` ),
-		`-- threads that stood still: ${ report.Stalls.length }`,
+		`-- recorded waits and inferred idle gaps: ${ report.Stalls.length }`,
 		...[...report.Stalls].sort( ( a, b ) => b.Ms - a.Ms ).slice( 0, 6 ).map( ( stall ) => `   ${ stall.Thread.padEnd( 10 ) } ${ ms( stall.Ms ) } ms at ${ ms( stall.Start ) } (${ stall.Reason })` ),
 		`-- only grew: ${ report.Leaks.length }`,
 		...report.Leaks.map( ( leak ) => `   ${ leak.Thread } ${ leak.Name }: ${ leak.From } -> ${ leak.To } (${ leak.PerSecond.toFixed( 0 ) }/s)` ),
@@ -209,6 +228,7 @@ async function Main( args ) {
 	const warmup = Number( Option( args, "warmup", "3" ) );
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
+	const startup = args.includes( "--startup" );
 	if ( display && new URLSearchParams( params ).has( "uncapped" ) ) {
 		throw new Error( "--display cannot include an uncapped query parameter" );
 	}
@@ -265,11 +285,11 @@ async function Main( args ) {
 		if ( args.includes( "--cpu" ) ) {
 			cpu = new CpuProfiles( devtools.debugger, () => host.Threads(), Number( Option( args, "cpu-us", "100" ) ) );
 		}
-		await Play( page );
-		await page.waitForTimeout( warmup * 1000 );
-		const input = page.locator( ".cse-ui-host [data-ui=\"EngineConsole\"] .dev-console__text" );
-		await page.keyboard.press( "Backquote" );
-		await page.keyboard.press( "Backquote" );
+		if ( !startup ) {
+			await Play( page );
+			await page.waitForTimeout( warmup * 1000 );
+		}
+		const input = await OpenConsole( page );
 		// the GPU's time of each frame ("gpu" spans: WebGPU's timestamp queries)
 		if ( args.includes( "--gpu-time" ) ) {
 			await input.fill( "r.GpuTime 1" );
@@ -278,13 +298,17 @@ async function Main( args ) {
 		await input.fill( "Trace.Start" );
 		await page.keyboard.press( "Enter" );
 		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured
+		if ( startup ) {
+			await Play( page );
+			console.log( `[profile] Play completed at epoch ms ${ await page.evaluate( () => performance.timeOrigin + performance.now() ) }` );
+			await page.waitForTimeout( warmup * 1000 );
+		}
 		if ( args.includes( "--strafe" ) ) {
 			await Strafe( page, seconds * 1000 );
 		} else {
 			await page.waitForTimeout( seconds * 1000 );
 		}
-		await page.keyboard.press( "Backquote" );
-		await page.keyboard.press( "Backquote" );
+		await OpenConsole( page );
 		await input.fill( "Trace.Stop" );
 		await page.keyboard.press( "Enter" );
 		const saved = page.locator( ".dev-console__line", { hasText: / Saved to / } ).last();

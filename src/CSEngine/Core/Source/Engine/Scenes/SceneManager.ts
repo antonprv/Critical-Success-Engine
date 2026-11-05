@@ -4,6 +4,7 @@
 import { Task, TaskCompletionSource } from "@cse/task";
 
 import { Logger } from "../../Logging/Logger";
+import { Trace } from "../Diagnostics/Trace";
 import type { EngineContext } from "../Core/EngineContext";
 import type { SceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
@@ -71,6 +72,7 @@ export class SceneManager {
 		}
 
 		this._loading = true;
+		Trace.Mark( "scene.load.begin" );
 		try {
 			await this.Unload( sceneId );
 			this.OnBeginScene?.( manifest );
@@ -96,6 +98,8 @@ export class SceneManager {
 			);
 		} finally {
 			this._loading = false;
+			// Completion includes failure, not only successful readiness.
+			Trace.Mark( "scene.load.end" );
 		}
 	}
 

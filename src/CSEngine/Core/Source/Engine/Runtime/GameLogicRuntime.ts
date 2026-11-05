@@ -6,6 +6,7 @@ import { PlayerLoop, TaskCompletionSource } from "@cse/task";
 import type { Contract, Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
+import { Trace } from "../Diagnostics/Trace";
 import { FMath } from "@cse/fastmath";
 import {
 	Hook, ImplementsContract, LogLevel, type InputSnapshot, type PhaseInfo,
@@ -652,6 +653,13 @@ export class GameLogicRuntime {
 
 	private OnFrameRequest( frameId: number, physicsEpoch?: number ): void {
 		const begin = this.Perf.Begin();
+
+		if ( Trace.Recording ) {
+			Trace.Counter( "frame.logic", frameId, begin );
+			Trace.Counter(
+				"frame.loading", this._scenes.IsLoading ? 1 : 0, begin,
+			);
+		}
 
 		try {
 			this.RunFrame( frameId, physicsEpoch );
