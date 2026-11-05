@@ -51,6 +51,8 @@ export type GameLogicToRenderMessage =
 	| ( {
 		operation: RendOpType.Frame;
 		frameId: number;
+		/** Loading service reply: retire lead without requiring a draw. */
+		loading?: boolean;
 		/** Physics-step time shared by this frame's poses and camera. */
 		renderStep: number;
 		/** Same frame time, converted to the raw physics clock. */

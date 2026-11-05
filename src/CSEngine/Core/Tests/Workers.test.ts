@@ -1359,8 +1359,10 @@ describe( "RenderWorker", () => {
 			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
 			Resources: { "Gpu.textures": 2 },
 			loop: null as ( () => void ) | null,
+			afterRender: null as ( () => void ) | null,
 			loopResults: [] as boolean[],
-			RunRenderLoop( callback: () => boolean ) {
+			RunRenderLoop( callback: () => boolean, afterRender?: () => void ) {
+				this.afterRender = afterRender ?? null;
 				this.loop = () => {
 					this.loopResults.push( callback() );
 				};
@@ -1598,6 +1600,116 @@ describe( "RenderWorker", () => {
 		const { scene } = await Start();
 		await Init( { uncapped: true, uncappedPacing: "queue" } );
 		expect( scene.Uncap ).toHaveBeenCalledWith( "queue" );
+	} );
+
+	it.each( ["pipeline", "pipeline-rhi"] )(
+		"%s bounds game-frame lead until submission while applying every delta",
+		async ( pacing ) => {
+			const { scene, registry } = await Start();
+			const port = await Init( { uncapped: true, uncappedPacing: pacing } );
+			const { Trace, TraceKind } = await import( "../Source/Engine/Diagnostics/Trace" );
+
+			Trace.Start();
+			const requests = (): number[] => ( port.sent as { type: RenderMsg; frameId: number; }[] )
+				.filter( ( message ) => message.type === RenderMsg.FrameRequest )
+				.map( ( message ) => message.frameId );
+			const first = Float64Array.of( 1, 2, 3, 4, 0, 0, 0, 1 );
+			const second = Float64Array.of( 2, 5, 6, 7, 0, 0, 0, 1 );
+
+			scene.loop!();
+			scene.loop!();
+			port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: first.buffer, entityCount: 1 } );
+			scene.loop!(); // selecting the state is not a submission
+			port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: second.buffer, entityCount: 1 } );
+			for ( let poll = 0; poll < 100; poll++ ) {
+				scene.loop!();
+			}
+			expect( requests() ).toEqual( [1, 2] );
+			const probe = ( globalThis as unknown as {
+				__csePerf: { Info(): Record<string, unknown>; };
+			} ).__csePerf;
+			expect( probe.Info() ).toMatchObject( { frameLead: 2, pendingStates: 2 } );
+			expect( registry.ApplyTransformBatch.mock.calls ).toEqual( [[first, 1], [second, 1]] );
+			port.Receive( { operation: RendOpType.Sync, token: 17 } );
+			expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 17 } );
+			scene.afterRender!();
+			expect( probe.Info() ).toMatchObject( { frameLead: 0, pendingStates: 0 } );
+			scene.loop!();
+			scene.loop!();
+			expect( requests() ).toEqual( [1, 2, 3, 4] );
+			// A submission with no received states grants no additional credit.
+			scene.afterRender!();
+			scene.loop!();
+			expect( requests() ).toEqual( [1, 2, 3, 4] );
+			const trace = Trace.Stop();
+			const leads: number[] = [];
+			const submitted: number[] = [];
+
+			for ( let at = 0; at < trace.Events.length; at += 4 ) {
+				if ( trace.Events[at] !== TraceKind.Counter ) {
+					continue;
+				}
+				const name = trace.Names[trace.Events[at + 1]!];
+
+				if ( name === "frame.lead" ) {
+					leads.push( trace.Events[at + 3]! );
+				}
+				if ( name === "frame.submitted" ) {
+					submitted.push( trace.Events[at + 3]! );
+				}
+			}
+			expect( Math.max( ...leads ) ).toBe( 2 );
+			expect( leads ).toContain( 0 );
+			expect( submitted ).toContain( 2 );
+		},
+	);
+
+	it( "keeps loading requests progressing without a submitted draw", async () => {
+		const { scene } = await Start();
+		const port = await Init( { uncapped: true, uncappedPacing: "pipeline-rhi" } );
+		const requests = (): { frameId: number; }[] => ( port.sent as { type: RenderMsg; frameId: number; }[] )
+			.filter( ( message ) => message.type === RenderMsg.FrameRequest );
+
+		for ( let frameId = 1; frameId <= 20; frameId++ ) {
+			scene.loop!();
+			expect( requests().at( -1 )!.frameId ).toBe( frameId );
+			port.Receive( { operation: RendOpType.Frame, frameId, entityCount: 0,
+				buffer: new ArrayBuffer( 0 ), loading: true } );
+		}
+		for ( let frameId = 21; frameId <= 22; frameId++ ) {
+			scene.loop!();
+			port.Receive( { operation: RendOpType.Frame, frameId, entityCount: 0,
+				buffer: new ArrayBuffer( 0 ), loading: false } );
+		}
+		scene.loop!();
+		expect( requests() ).toHaveLength( 22 );
+		scene.afterRender!();
+		scene.loop!();
+		expect( requests().at( -1 )!.frameId ).toBe( 23 );
+	} );
+
+	it( "clearing a pipeline refunds received states without refunding unanswered requests", async () => {
+		const { scene } = await Start();
+		const port = await Init( { uncapped: true, uncappedPacing: "pipeline" } );
+		const requests = (): number[] => ( port.sent as { type: RenderMsg; frameId: number; }[] )
+			.filter( ( message ) => message.type === RenderMsg.FrameRequest )
+			.map( ( message ) => message.frameId );
+
+		scene.loop!();
+		scene.loop!();
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		scene.loop!();
+		expect( requests() ).toEqual( [1, 2, 3] );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		scene.loop!();
+		expect( requests() ).toEqual( [1, 2, 3] );
+		port.Receive( { operation: RendOpType.Frame, frameId: 2, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		scene.loop!();
+		expect( requests() ).toEqual( [1, 2, 3] );
+		port.Receive( { operation: RendOpType.ClearScene } );
+		scene.loop!();
+		expect( requests() ).toEqual( [1, 2, 3, 4] );
 	} );
 
 	it( "applies a received frame on the next display frame (transforms + camera), then asks for another", async () => {

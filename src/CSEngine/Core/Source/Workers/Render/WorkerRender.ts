@@ -35,7 +35,9 @@ export interface WorkerScene {
 	readonly Resources: Record<string, number>;
 	/** Something new to draw. */
 	Wake(): void;
-	RunRenderLoop( beforeRender: () => boolean | void ): void;
+	RunRenderLoop(
+		beforeRender: () => boolean | void, afterRender?: () => void,
+	): void;
 }
 
 /** The game's entities, by id, in a WorkerScene. */

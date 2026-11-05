@@ -198,7 +198,7 @@ describe( "GameLogicRuntime", () => {
 			.toBe( 1 );
 	} );
 
-	it( "traces logic and loading without changing replies", async () => {
+	it( "traces logic and identifies loading replies", async () => {
 		Trace.Start();
 		await harness.BootToScene();
 		const loading = vi.spyOn(
@@ -208,6 +208,12 @@ describe( "GameLogicRuntime", () => {
 		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 88 } );
 		loading.mockRestore();
 		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 89 } );
+		const replies = harness.render.sent as GameLogicToRenderMessage[];
+
+		expect( replies.find( ( reply ) => reply.operation === RendOpType.Frame
+			&& reply.frameId === 88 ) ).toMatchObject( { loading: true } );
+		expect( replies.find( ( reply ) => reply.operation === RendOpType.Frame
+			&& reply.frameId === 89 ) ).not.toHaveProperty( "loading" );
 		const trace = Trace.Stop();
 		const values = ( name: string ): number[] => {
 			const result: number[] = [];

@@ -195,6 +195,66 @@ describe( "the render worker's scene on CSRender", () => {
 		scene.Wake();
 	} );
 
+	it( "RHI admission sleeps for GPU progress without spinning or drawing on completion alone", async () => {
+		const { Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( made as unknown as {
+			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+		} )._renderer;
+		const scene = new CsrWorkerScene( renderer, Init().canvas, () => {
+		} );
+		Trace.Start();
+		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
+		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
+		const draw = vi.spyOn( renderer, "Render" );
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		scene.Uncap( "pipeline-rhi" );
+		loop._kick = vi.fn();
+		const submitted = vi.fn();
+		scene.RunRenderLoop( () => false, submitted );
+		loop.Tick();
+		expect( busy ).toHaveBeenLastCalledWith( 3 );
+		expect( loop._kick ).toHaveBeenCalledTimes( 1 );
+		renderer.OnGpuProgress!();
+		renderer.OnGpuProgress!();
+		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
+		busy.mockReturnValue( false );
+		loop.Tick();
+		expect( submitted ).toHaveBeenCalledTimes( 1 );
+		expect( draw ).toHaveBeenCalledTimes( 1 );
+		loop.Tick(); // clean: wait for a new state
+		renderer.OnGpuProgress!();
+		expect( draw ).toHaveBeenCalledTimes( 1 );
+		busy.mockReturnValue( true );
+		scene.Wake();
+		loop.Tick();
+		scene.SetFrameLimit( true, 0 );
+		const kicks = loop._kick.mock.calls.length;
+		renderer.OnGpuProgress!();
+		expect( loop._kick ).toHaveBeenCalledTimes( kicks );
+		scene.Uncap( "throughput" );
+		expect( renderer.OnGpuProgress ).toBeNull();
+	} );
+
+	it( "RHI admission falls back to one timer for GL fences", async () => {
+		vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
+		const { Make } = Three();
+		const scene = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( scene as unknown as {
+			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+		} )._renderer;
+		vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		scene.Uncap( "pipeline-rhi" );
+		loop._kick = vi.fn();
+		scene.RunRenderLoop( () => true );
+		loop.Tick();
+		loop.Tick();
+		expect( vi.getTimerCount() ).toBe( 1 );
+		vi.advanceTimersByTime( 1 );
+		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
+	} );
+
 	it.each( ["yield", "cooperative"] as UncappedPacing[] )(
 		"%s coalesces timers and keeps logic progressing during GPU waits",
 		async ( pacing ) => {

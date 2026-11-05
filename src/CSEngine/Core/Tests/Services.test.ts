@@ -543,6 +543,22 @@ describe( "RenderService", () => {
 			expect( port.sent.at( -1 ) ).not.toHaveProperty( "physicsEpoch" );
 		},
 	);
+
+	it( "marks loading replies separately from ordinary empty frames", () => {
+		const port = new FakePort();
+		const render = new RenderService( asPort( port ) );
+
+		render.PostFrame(
+			1, 0, new ArrayBuffer( 0 ), null, null, 0,
+			undefined, undefined, true,
+		);
+		expect( port.sent.at( -1 ) ).toMatchObject( {
+			frameId: 1, loading: true, entityCount: 0,
+		} );
+		render.PostFrame( 2, 0, new ArrayBuffer( 0 ), null );
+		expect( port.sent.at( -1 ) ).toMatchObject( { frameId: 2 } );
+		expect( port.sent.at( -1 ) ).not.toHaveProperty( "loading" );
+	} );
 } );
 
 describe( "PhysicsService", () => {

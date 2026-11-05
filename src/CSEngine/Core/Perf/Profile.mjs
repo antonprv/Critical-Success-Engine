@@ -245,7 +245,7 @@ async function Main( args ) {
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
 	const pacing = Option( args, "pacing", "throughput" );
-	if ( !["throughput", "yield", "queue", "cooperative"].includes( pacing )
+	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi"].includes( pacing )
 		|| ( display && pacing !== "throughput" ) ) {
 		throw new Error( "Select an uncapped pacing policy, or --display alone" );
 	}

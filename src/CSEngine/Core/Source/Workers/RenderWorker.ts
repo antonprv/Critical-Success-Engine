@@ -49,6 +49,11 @@ let sdfReceiver: CsSdfRenderReceiver | null = null;
 let nextFrameId = 1;
 let outstanding = 0;
 let receivedFrameId = 0;
+
+/** Experimental lead: replied states remain charged until render submits. */
+let boundedLead = false;
+let frameLead = 0;
+let pendingStates = 0;
 /**
  * Whether a frame came since the last draw, and its camera: the poses are
  * applied as each frame comes (a frame carries only the poses that changed,
@@ -138,6 +143,9 @@ async function Csr(
 }
 
 async function Init( message: InitMessage ): Promise<void> {
+	boundedLead = message.uncapped === true
+		&& ( message.uncappedPacing === "pipeline"
+			|| message.uncappedPacing === "pipeline-rhi" );
 	// CSRender: every build has it (ProjectPlugin's modules)
 	if ( !CsRenderPart ) {
 		throw new Error( "the build has no renderer (the CSRender module)" );
@@ -168,9 +176,18 @@ async function Init( message: InitMessage ): Promise<void> {
 		scene.Wake();
 	};
 
-	scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ) );
+	scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ),
+		boundedLead ? () => {
+			frameLead -= pendingStates;
+			pendingStates = 0;
+			if ( Trace.Recording ) {
+				Trace.Counter( "frame.submitted", receivedFrameId );
+				Trace.Counter( "frame.lead", frameLead );
+			}
+		} : undefined );
 	ExposePerf( "Render", scene.Perf, () => ( {
 		...scene.GpuInfo, ...registry.PhysicsPoseResources,
+		...( boundedLead ? { frameLead, pendingStates } : {} ),
 		...snapshots?.Resources,
 	} ) );
 	frameLimit.VSync = !message.uncapped;
@@ -223,8 +240,12 @@ function BeforeRender(
 	}
 	Trace.SetWaiting( "frame.responses", outstanding >= MaxOutstanding );
 
-	if ( outstanding < MaxOutstanding ) {
+	Trace.SetWaiting( "frame.pipelineLead", boundedLead && frameLead >= 2 );
+	if ( outstanding < MaxOutstanding && ( !boundedLead || frameLead < 2 ) ) {
 		outstanding++;
+		if ( boundedLead ) {
+			frameLead++;
+		}
 		const buffers = returning;
 		const frameId = nextFrameId++;
 		const lease = snapshots?.Retain( frameId );
@@ -252,6 +273,9 @@ function BeforeRender(
 		if ( Trace.Recording ) {
 			Trace.Counter( "frame.request", frameId, request.time );
 			Trace.Counter( "frame.outstanding", outstanding, request.time );
+			if ( boundedLead ) {
+				Trace.Counter( "frame.lead", frameLead, request.time );
+			}
 		}
 		Post( request, transfer );
 	}
@@ -289,6 +313,10 @@ function HandleGameLogicMessage(
 			renderScene.SetClearColor( ...message.clearColor );
 			break;
 		case RendOp.ClearScene:
+			if ( boundedLead ) {
+				frameLead -= pendingStates;
+				pendingStates = 0;
+			}
 			snapshots?.Clear();
 			registry.Clear();
 			renderStep = 0;
@@ -298,6 +326,13 @@ function HandleGameLogicMessage(
 			pendingCamera = null;
 			break;
 		case RendOp.Frame:
+			if ( boundedLead ) {
+				if ( message.loading ) {
+					frameLead--;
+				} else {
+					pendingStates++;
+				}
+			}
 			receivedFrameId = message.frameId;
 			renderStep = message.renderStep;
 			outstanding = FMath.Max( 0, outstanding - 1 );

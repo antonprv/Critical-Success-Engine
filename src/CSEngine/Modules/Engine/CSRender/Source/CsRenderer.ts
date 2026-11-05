@@ -241,6 +241,14 @@ export class CsRenderer {
 	/** WebGPU: frames submitted and not yet done. */
 	private _submitted = 0;
 
+	/** Optional scheduling notification, after a queue completion retires. */
+	public OnGpuProgress: ( () => void ) | null = null;
+
+	private readonly _gpuDone = (): void => {
+		this._submitted--;
+		this.OnGpuProgress?.();
+	};
+
 	/** The scenes' FXAA pipelines. */
 	private readonly _pipelines = new Map<CsScene, PipelineLike>();
 
@@ -640,6 +648,11 @@ export class CsRenderer {
 		return resources;
 	}
 
+	/** Queue completions can wake a scheduler; GL fences need polling. */
+	public get GpuEvents(): boolean {
+		return !this._gl && !!this._three.backend.device?.queue;
+	}
+
 	/** Whether `max` frames or more are still running on the GPU. */
 	public GpuBusy( max: number ): boolean {
 		const gl = this._gl;
@@ -656,6 +669,7 @@ export class CsRenderer {
 	}
 
 	public Dispose(): void {
+		this.OnGpuProgress = null;
 		this._unshown?.dispose();
 		for ( const fence of this._fences.splice( 0 ) ) {
 			this._gl!.deleteSync( fence );
@@ -718,9 +732,11 @@ export class CsRenderer {
 
 		if ( queue ) {
 			this._submitted++;
-			void queue.onSubmittedWorkDone().finally( () => {
-				this._submitted--;
-			} );
+			// Rejection also retires the work (e.g. device loss); don't leave
+			// an admission waiter asleep or create an unhandled rejection.
+			void queue.onSubmittedWorkDone().then(
+				this._gpuDone, this._gpuDone,
+			);
 		}
 	}
 }

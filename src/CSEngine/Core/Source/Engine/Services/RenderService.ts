@@ -159,6 +159,7 @@ export class RenderService {
 		renderStep = 0,
 		physicsEpoch?: number,
 		physicsRenderStep?: number,
+		loading = false,
 	): void {
 		const transfer: Transferable[] = buffer.byteLength > 0 ? [buffer] : [];
 
@@ -181,6 +182,10 @@ export class RenderService {
 			buffer,
 			sdfDynamic,
 		};
+
+		if ( loading ) {
+			message.loading = true;
+		}
 
 		if ( physicsEpoch !== undefined && physicsRenderStep !== undefined ) {
 			message.physicsEpoch = physicsEpoch;

@@ -683,7 +683,10 @@ export class GameLogicRuntime {
 			// accounting balanced with an empty frame. The SDF worker meshes
 			// the new scene's start meanwhile (the scene waits for it).
 			this._sdf.TickLoading();
-			this._render.PostFrame( frameId, 0, EmptyFrame, null );
+			this._render.PostFrame(
+				frameId, 0, EmptyFrame, null, null, 0,
+				undefined, undefined, true,
+			);
 			this._lastFrameMs = now;
 			return;
 		}

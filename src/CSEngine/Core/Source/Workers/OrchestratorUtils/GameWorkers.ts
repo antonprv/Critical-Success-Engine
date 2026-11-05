@@ -38,6 +38,7 @@ export function Antialias( value: string | null ): Antialiasing {
 /** Unknown URL values retain the existing uncapped behaviour. */
 export function FramePacing( value: string | null ): UncappedPacing {
 	return value === "yield" || value === "queue" || value === "cooperative"
+		|| value === "pipeline" || value === "pipeline-rhi"
 		? value : "throughput";
 }
 

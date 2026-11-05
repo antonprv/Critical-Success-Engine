@@ -94,6 +94,18 @@ export class CsrWorkerScene implements WorkerScene {
 
 	private _sleeping = false;
 
+	private _rhiWaiting = false;
+
+	/** Completion resumes admission; it must not manufacture a dirty frame. */
+	private readonly _resumeRhi = (): void => {
+		if ( this._rhiWaiting && this._uncapped ) {
+			this._rhiWaiting = false;
+			this._sleeping = false;
+			Trace.Counter( "rhi.progress", this._renderer.Frame );
+			this._kick();
+		}
+	};
+
 	/** Uncapped: runs the loop again (set by Uncap). */
 	private _kick!: () => void;
 
@@ -177,6 +189,9 @@ export class CsrWorkerScene implements WorkerScene {
 			this._lastTick = Number.NEGATIVE_INFINITY;
 		}
 		this._pacing = pacing;
+		this._rhiWaiting = false;
+		this._renderer.OnGpuProgress = pacing === "pipeline-rhi"
+			? this._resumeRhi : null;
 		if ( !this._channel ) {
 			const channel = new MessageChannel();
 
@@ -204,6 +219,7 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		if ( vsync ) {
 			this.CancelCooperativeTurn();
+			this._rhiWaiting = false;
 			Trace.SetWaiting( "gpu.backpressure", false );
 			this._uncapped = false;
 			this._renderer.ShowEveryMs = 0;
@@ -280,12 +296,17 @@ export class CsrWorkerScene implements WorkerScene {
 	/** What brings a new game state (set by RunRenderLoop). */
 	private _before: ( () => boolean | void ) | null = null;
 
+	private _after: ( () => void ) | undefined;
+
 	private _times = new Float64Array( 2 );
 
 	private _fresh = false;
 
-	public RunRenderLoop( beforeRender: () => boolean | void ): void {
+	public RunRenderLoop(
+		beforeRender: () => boolean | void, afterRender?: () => void,
+	): void {
 		this._before = beforeRender;
+		this._after = afterRender ?? this._after;
 		if ( this._uncapped ) {
 			this._kick();
 			return;
@@ -344,6 +365,7 @@ export class CsrWorkerScene implements WorkerScene {
 			}
 			const limits = this._pacing === "queue"
 				|| this._pacing === "cooperative"
+				|| this._pacing === "pipeline-rhi"
 				? SmallFrameQueue : MaxFramesInFlight;
 			const busy = this._renderer.GpuBusy(
 				limits[this._renderer.Backend],
@@ -351,6 +373,14 @@ export class CsrWorkerScene implements WorkerScene {
 
 			Trace.SetWaiting( "gpu.backpressure", busy );
 			if ( busy ) {
+				if ( this._pacing === "pipeline-rhi" ) {
+					this._rhiWaiting = true;
+					this._sleeping = true;
+					if ( !this._renderer.GpuEvents ) {
+						this.ScheduleCooperativeTurn();
+					}
+					return;
+				}
 				this._busySince ||= performance.now();
 				// a quick look again at first, then sleeps of a millisecond
 				if ( yielding ) {
@@ -363,6 +393,7 @@ export class CsrWorkerScene implements WorkerScene {
 				return;
 			}
 			this._busySince = 0;
+			this._rhiWaiting = false;
 		}
 		this.Draw();
 		if ( this._uncapped ) {
@@ -396,6 +427,10 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		this._times[0] = start;
 		this._renderer.Render( this.Csr );
+		this._after?.();
+		if ( this._pacing === "pipeline-rhi" && Trace.Recording ) {
+			Trace.Counter( "rhi.submitted", this._renderer.Frame );
+		}
 		this.Perf.End( "render", start );
 		if ( this._gpu ) {
 			this.GpuSpans( start );

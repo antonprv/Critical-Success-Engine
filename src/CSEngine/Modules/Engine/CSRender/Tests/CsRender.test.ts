@@ -160,6 +160,7 @@ describe( "the renderer", () => {
 		const scene = new CsScene();
 
 		expect( renderer.Backend ).toBe( "WebGL2" );
+		expect( renderer.GpuEvents ).toBe( false );
 		// its own WebGL2 context (multisampled, as asked), on the faster GPU of two
 		expect( made ).toEqual( [ { canvas, antialias: true, forceWebGL: true, context: {}, powerPreference: "high-performance" } ] );
 		// on Windows the system picks the GPU (the browser ignores the wish, and warns)
@@ -248,7 +249,47 @@ describe( "the renderer", () => {
 
 		bare.Render( new CsScene() );
 		expect( bare.GpuBusy( 1 ) ).toBe( false );
+		expect( bare.GpuEvents ).toBe( false );
 		bare.Dispose();
+	} );
+
+	it( "notifies queue progress after retirement, including failure, until disposed", async () => {
+		const pending: { Done(): void; Fail( error: Error ): void; }[] = [];
+		const queue = { onSubmittedWorkDone: vi.fn( () => new Promise<void>( ( resolve, reject ) => {
+			pending.push( { Done: resolve, Fail: reject } );
+		} ) ) };
+		const { Make } = FakeThree( { device: { queue } } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, {
+			Gpu: { requestAdapter: async () => ( {} ) }, Make,
+		} );
+		const scene = new CsScene();
+
+		expect( renderer.GpuEvents ).toBe( true );
+		expect( renderer.OnGpuProgress ).toBeNull();
+		renderer.Render( scene );
+		pending[0]!.Done();
+		await Promise.resolve();
+		expect( renderer.GpuBusy( 1 ) ).toBe( false );
+		const wake = vi.fn( () => expect( renderer.GpuBusy( 1 ) ).toBe( false ) );
+
+		renderer.OnGpuProgress = wake;
+		renderer.Render( scene );
+		expect( renderer.GpuBusy( 1 ) ).toBe( true );
+		pending[1]!.Done();
+		await Promise.resolve();
+		expect( wake ).toHaveBeenCalledTimes( 1 );
+		renderer.Render( scene );
+		pending[2]!.Fail( new Error( "device lost" ) );
+		await Promise.resolve();
+		expect( wake ).toHaveBeenCalledTimes( 2 );
+		renderer.Render( scene );
+		renderer.Dispose();
+		pending[3]!.Done();
+		await Promise.resolve();
+		expect( renderer.OnGpuProgress ).toBeNull();
+		expect( renderer.GpuBusy( 1 ) ).toBe( false );
+		expect( wake ).toHaveBeenCalledTimes( 2 );
+		expect( queue.onSubmittedWorkDone ).toHaveBeenCalledTimes( 4 );
 	} );
 
 	it( "without WebGPU, takes the canvas's WebGL2 context; without WebGL2, WebGL1", async () => {
