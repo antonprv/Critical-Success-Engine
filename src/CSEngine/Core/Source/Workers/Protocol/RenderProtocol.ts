@@ -5,6 +5,9 @@ import type { RenderMsg } from "../Common/CommonEnums";
 /** How edges are smoothed. */
 export type Antialiasing = "msaa" | "fxaa" | "off";
 
+/** Explicit experiments; throughput preserves the original uncapped loop. */
+export type UncappedPacing = "throughput" | "yield" | "queue" | "cooperative";
+
 export type MainToRenderMessage =
 	| {
 		type: RenderMsg.Init;
@@ -23,10 +26,12 @@ export type MainToRenderMessage =
 		gl1Bare?: boolean;
 		devMode: boolean;
 		/**
-		 * Draw as fast as possible instead of at the display's rate
+		 * Use worker-scheduled frames instead of the display's clock
 		 * (?uncapped).
 		 */
 		uncapped?: boolean;
+		/** Experimental ?framePacing=, used only with uncapped. */
+		uncappedPacing?: UncappedPacing;
 		/** The sun's shadows in SDF scenes (?shadows=off: none). */
 		shadows?: boolean;
 		/**

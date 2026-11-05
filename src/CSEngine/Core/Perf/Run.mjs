@@ -12,6 +12,7 @@
 //   pnpm perf -- --display             diagnose the ordinary display-paced loop; separate perf/display output,
 //                                      no capacity-baseline comparison or update; capacity gates still reported
 //   pnpm perf -- --strafe              alternate A/D every 500 ms during each window (separate perf/motion output)
+//   pnpm perf -- --pacing yield        throughput (default), yield, queue, cooperative; separate experiment output
 //   pnpm perf -- --update-baseline     also keep these results as the baseline
 //   pnpm perf -- --params aa=off       an experiment: more of the page's switches
 //   pnpm perf -- --no-screenshots      without the picture of each scenario (perf/screens/<id>.png; a scenario with a
@@ -62,8 +63,15 @@ const Reuse = process.argv.includes( "--reuse" );
 /** Ordinary worker requestAnimationFrame, for diagnosing pacing rather than maximum throughput. */
 const Display = process.argv.includes( "--display" );
 const Moving = process.argv.includes( "--strafe" );
-const Diagnostic = Display || Moving;
-const Output = join( Repository, "perf", ...( Display ? ["display"] : [] ), ...( Moving ? ["motion"] : [] ) );
+const Pacing = Option( "pacing", "throughput" );
+if ( !["throughput", "yield", "queue", "cooperative"].includes( Pacing ) ) {
+	throw new Error( "--pacing must be throughput, yield, queue or cooperative" );
+}
+if ( Display && Pacing !== "throughput" ) {
+	throw new Error( "--pacing experiments require uncapped, without --display" );
+}
+const Diagnostic = Display || Moving || Pacing !== "throughput";
+const Output = join( Repository, "perf", ...( Display ? ["display"] : [] ), ...( Moving ? ["motion"] : [] ), ...( Pacing !== "throughput" ? ["pacing", Pacing] : [] ) );
 if ( Diagnostic && UpdateBaseline ) {
 	throw new Error( "Diagnostic runs cannot update the uncapped capacity baseline" );
 }
@@ -80,13 +88,16 @@ const LongTaskMs = 8;
 const TracedSeconds = 2;
 /** More of the page's switches for an experiment (e.g. "aa=off"). */
 const Params = Option( "params", "" );
+if ( new URLSearchParams( Params ).has( "framePacing" ) ) {
+	throw new Error( "Use --pacing instead of a framePacing query parameter" );
+}
 if ( Display && new URLSearchParams( Params ).has( "uncapped" ) ) {
 	throw new Error( "--display cannot include an uncapped query parameter" );
 }
 const Viewport = { width: 1280, height: 720 };
 
 function SceneUrl( url, scenario ) {
-	return `${ url }?scene=${ scenario.Scene }${ Display ? "" : "&uncapped" }${ Params ? `&${ Params }` : "" }`;
+	return `${ url }?scene=${ scenario.Scene }${ Display ? "" : `&uncapped&framePacing=${ Pacing }` }${ Params ? `&${ Params }` : "" }`;
 }
 
 
@@ -236,6 +247,10 @@ async function Measure( page, url, scenario ) {
 	if ( !probes["Render"] ) {
 		throw new Error( "the render worker's perf probe is missing" );
 	}
+	const active = await probes["Render"].evaluate( () => globalThis.__csePerf.Info() );
+	if ( active.uncappedPacing !== ( Display ? "display" : Pacing ) ) {
+		throw new Error( "The served build did not activate the requested pacing; rebuild it" );
+	}
 	// from here on every frame counts: the loading screen is gone, a player is
 	// looking (block O: hitches are measured, not waited out)
 	const readThreads = async () => {
@@ -373,8 +388,9 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		`- Browser: Chromium ${ browserVersion }, ${ Headless ? "headless" : "a window" } of ${ Viewport.width }x${ Viewport.height }, flags: ${ flags.join( " " ) }`,
 		`- Method: from the moment the loading screen goes, every frame is kept ("start": the warm-up of ${ Warmup } s and the wait for steady drawing, shader compiles included); then ${ Runs } windows of ${ Seconds } s: the median window for the averages, the worst one for the longest frame, the hitches and the lows; fps min..max shows the spread. A hitch is a frame over twice the median one and over the 600 fps budget (1.67 ms).`,
 		`- Sampling: worker rings are drained every ${ SampleIntervalMs } ms throughout each window; saturated reads fail instead of silently dropping early frames.`,
-		`- Pacing: ${ Display ? "display (ordinary worker requestAnimationFrame); diagnostic only, capacity gates above remain unchanged and do not certify display smoothness; no uncapped baseline comparison or update" : "uncapped (maximum engine throughput)" }. Frame samples measure engine draws, not confirmed monitor presentations or input-to-display latency.`,
+		`- Pacing: ${ Display ? "display (ordinary worker requestAnimationFrame); diagnostic only, capacity gates above remain unchanged and do not certify display smoothness; no uncapped baseline comparison or update" : Pacing === "throughput" ? "uncapped (maximum engine throughput)" : "uncapped scheduling experiment; diagnostic only, original capacity gates remain unchanged; no capacity-baseline comparison or update" }. Frame samples measure engine draws, not confirmed monitor presentations or input-to-display latency.`,
 		`- Input: ${ Moving ? "A/D strafe alternating every 500 ms in each measured window; separate output, no stationary baseline comparison or update" : "the scenario's ordinary input" }.`,
+		`- Uncapped policy: ${ Pacing }. Yield: 1 ms turns without GPU spin; queue: 8 WebGPU / 3 GL completions; cooperative: both. Throughput retains the original scheduler and limits.`,
 		"",
 		"## Results",
 		"",
@@ -478,7 +494,7 @@ mkdirSync( join( Output, "results" ), { recursive: true } );
 const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "" );
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
-	method: { pacing: Display ? "display" : "uncapped", input: Moving ? "strafe-500ms" : "scenario", warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
+	method: { pacing: Display ? "display" : "uncapped", uncappedPacing: Pacing, input: Moving ? "strafe-500ms" : "scenario", warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
 	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );

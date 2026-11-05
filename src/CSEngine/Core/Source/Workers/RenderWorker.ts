@@ -148,7 +148,7 @@ async function Init( message: InitMessage ): Promise<void> {
 	);
 
 	if ( message.uncapped ) {
-		scene.Uncap();
+		scene.Uncap( message.uncappedPacing );
 	}
 	renderScene = scene;
 	const snapshots = message.physicsPort

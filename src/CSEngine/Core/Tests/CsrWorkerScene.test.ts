@@ -13,6 +13,7 @@ import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
 import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotWindow";
 import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
+import type { UncappedPacing } from "../Source/Workers/Protocol/RenderProtocol";
 
 afterEach( () => {
 	Trace.Stop();
@@ -59,7 +60,7 @@ describe( "the render worker's scene on CSRender", () => {
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
-		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900 } );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display" } );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
@@ -193,6 +194,88 @@ describe( "the render worker's scene on CSRender", () => {
 		scene.Wake();
 		scene.Wake();
 	} );
+
+	it.each( ["yield", "cooperative"] as UncappedPacing[] )(
+		"%s coalesces timers and keeps logic progressing during GPU waits",
+		async ( pacing ) => {
+			vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
+			let now = 1000;
+			vi.spyOn( performance, "now" ).mockImplementation( () => now );
+			const { Make } = Three();
+			const made = await CsrWorkerScene.Create( Init(), { Make } );
+			const renderer = ( made as unknown as {
+				_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+			} )._renderer;
+			const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
+			const frames: ( () => void )[] = [];
+			const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
+			scene.Uncap( pacing );
+			const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+			loop._kick = vi.fn();
+			const before = vi.fn( () => true );
+			scene.RunRenderLoop( before );
+			loop.Tick();
+			now = 1000.2;
+			expect( busy ).toHaveBeenLastCalledWith( pacing === "cooperative" ? 3 : 4 );
+			loop.Tick();
+			loop.Tick();
+			expect( before ).toHaveBeenCalledTimes( 1 );
+			expect( vi.getTimerCount() ).toBe( 1 );
+			vi.advanceTimersByTime( 1 );
+			now = 1001.2;
+			busy.mockReturnValue( true );
+			loop.Tick();
+			expect( before ).toHaveBeenCalledTimes( 2 );
+			expect( vi.getTimerCount() ).toBe( 1 );
+			vi.advanceTimersByTime( 1 );
+			now = 1002.2;
+			loop.Tick();
+			expect( before ).toHaveBeenCalledTimes( 3 );
+			// A display switch cancels the pending cooperative turn.
+			scene.SetFrameLimit( true, 0 );
+			expect( vi.getTimerCount() ).toBe( 0 );
+			expect( scene.GpuInfo["uncappedPacing"] ).toBe( "display" );
+			scene.SetFrameLimit( false, 0 );
+			expect( scene.GpuInfo["uncappedPacing"] ).toBe( pacing );
+			now = 1004;
+			busy.mockReturnValue( false );
+			loop.Tick();
+			now = 1004.2;
+			loop.Tick();
+			expect( vi.getTimerCount() ).toBe( 1 );
+			const kicks = loop._kick.mock.calls.length;
+			scene.Uncap( "throughput" );
+			expect( vi.getTimerCount() ).toBe( 0 );
+			expect( loop._kick ).toHaveBeenCalledTimes( kicks + 1 );
+		},
+	);
+
+	it.each( ["WebGPU", "WebGL2", "WebGL1"] as const )(
+		"queue policy bounds %s without changing the original spin policy",
+		async ( backend ) => {
+			vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
+			let now = 1000;
+			vi.spyOn( performance, "now" ).mockImplementation( () => now );
+			const { Make } = Three();
+			const scene = await CsrWorkerScene.Create( Init(), { Make } );
+			const renderer = ( scene as unknown as { _renderer: { Backend: string; GpuBusy( max: number ): boolean; }; } )._renderer;
+			renderer.Backend = backend;
+			const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
+			scene.Uncap( "queue" );
+			const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+			loop._kick = vi.fn();
+			const before = vi.fn( () => true );
+			scene.RunRenderLoop( before );
+			loop.Tick();
+			expect( busy ).toHaveBeenCalledWith( backend === "WebGPU" ? 8 : 3 );
+			expect( before ).toHaveBeenCalledTimes( 1 );
+			expect( vi.getTimerCount() ).toBe( 0 );
+			expect( loop._kick ).toHaveBeenCalledTimes( 2 );
+			now = 1010;
+			loop.Tick();
+			expect( vi.getTimerCount() ).toBe( 1 );
+		},
+	);
 
 	it( "switches between the display's rate and uncapped at once, and holds t.MaxFPS", async () => {
 		const { three, Make } = Three();

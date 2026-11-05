@@ -7,6 +7,7 @@ import type {
 	MeshDescriptor,
 } from "../Protocol/RenderGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
+import type { UncappedPacing } from "../Protocol/RenderProtocol";
 import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
 
 type Tuple3 = [number, number, number];
@@ -21,8 +22,8 @@ export interface WorkerScene {
 	Resize( width: number, height: number, devicePixelRatio: number ): void;
 	SetClearColor( r: number, g: number, b: number ): void;
 	PoseCamera( pose: CameraPose ): void;
-	/** Draws as fast as the machine can (?uncapped). */
-	Uncap(): void;
+	/** Worker-scheduled frames (?uncapped), with an explicit policy. */
+	Uncap( pacing?: UncappedPacing ): void;
 	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
 	SetFrameLimit( vsync: boolean, maxFps: number ): void;
 	/**

@@ -1594,6 +1594,12 @@ describe( "RenderWorker", () => {
 		expect( scene.Uncap ).toHaveBeenCalled();
 	} );
 
+	it( "selects the requested uncapped policy", async () => {
+		const { scene } = await Start();
+		await Init( { uncapped: true, uncappedPacing: "queue" } );
+		expect( scene.Uncap ).toHaveBeenCalledWith( "queue" );
+	} );
+
 	it( "applies a received frame on the next display frame (transforms + camera), then asks for another", async () => {
 		const { scene, registry } = await Start();
 		const port = await Init();

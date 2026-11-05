@@ -10,7 +10,7 @@ import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
 import type { MainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
 import type { MainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
 import type {
-	Antialiasing, MainToRenderMessage,
+	Antialiasing, MainToRenderMessage, UncappedPacing,
 } from "../Protocol/RenderProtocol";
 import type { MainToSdfMessage } from "../Protocol/SdfWorkerProtocol";
 import type { MainToUiMessage } from "../Protocol/UiProtocol";
@@ -33,6 +33,12 @@ import {
  */
 export function Antialias( value: string | null ): Antialiasing {
 	return value === "msaa" || value === "off" ? value : "fxaa";
+}
+
+/** Unknown URL values retain the existing uncapped behaviour. */
+export function FramePacing( value: string | null ): UncappedPacing {
+	return value === "yield" || value === "queue" || value === "cooperative"
+		? value : "throughput";
 }
 
 /**
@@ -189,6 +195,9 @@ export class GameWorkers {
 			devicePixelRatio: window.devicePixelRatio,
 			// ?uncapped: no frame rate limit (the perf harness measures so)
 			uncapped: new URLSearchParams( location.search ).has( "uncapped" ),
+			uncappedPacing: FramePacing(
+				new URLSearchParams( location.search ).get( "framePacing" ),
+			),
 			// ?shadows=off, ?sdfao=off: the SDF scenes' shadows, occlusion
 			shadows: new URLSearchParams( location.search ).get( "shadows" )
 				!== "off",

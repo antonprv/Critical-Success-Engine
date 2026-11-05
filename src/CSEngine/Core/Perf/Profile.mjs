@@ -22,6 +22,7 @@
 //     --display: ordinary display pacing instead of uncapped
 //     --strafe: alternate A/D every 500 ms while recording (Coin Hunt's follow camera moves too)
 //     --startup: record from console availability, before Play/loading completes (not browser navigation)
+//     --pacing throughput|yield|queue|cooperative: an explicit uncapped experiment
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,6 +62,21 @@ async function OpenConsole( page ) {
 		await input.waitFor( { state: "visible", timeout: 250 } ).catch( () => undefined );
 	}
 	throw new Error( "The developer console was not available within 30 seconds" );
+}
+
+async function VerifyPacing( page, expected ) {
+	for ( const worker of page.workers() ) {
+		const info = await worker.evaluate( () => globalThis.__csePerf?.Thread === "Render"
+			? globalThis.__csePerf.Info() : null ).catch( () => null );
+		if ( info ) {
+			if ( info.uncappedPacing !== expected ) {
+				throw new Error( "The served build has a different pacing policy; rebuild it" );
+			}
+			console.log( `[profile] served pacing=${ info.uncappedPacing }` );
+			return;
+		}
+	}
+	throw new Error( "The render worker's pacing probe is missing" );
 }
 
 /** Read a build's private source maps; leave the original locations when absent. */
@@ -228,11 +244,19 @@ async function Main( args ) {
 	const warmup = Number( Option( args, "warmup", "3" ) );
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
+	const pacing = Option( args, "pacing", "throughput" );
+	if ( !["throughput", "yield", "queue", "cooperative"].includes( pacing )
+		|| ( display && pacing !== "throughput" ) ) {
+		throw new Error( "Select an uncapped pacing policy, or --display alone" );
+	}
+	if ( new URLSearchParams( params ).has( "framePacing" ) ) {
+		throw new Error( "Use --pacing instead of a framePacing query parameter" );
+	}
 	const startup = args.includes( "--startup" );
 	if ( display && new URLSearchParams( params ).has( "uncapped" ) ) {
 		throw new Error( "--display cannot include an uncapped query parameter" );
 	}
-	console.log( `[profile] pacing=${ display ? "display" : "uncapped" }, input=${ args.includes( "--strafe" ) ? "strafe-500ms" : "scenario" }` );
+	console.log( `[profile] pacing=${ display ? "display" : pacing }, input=${ args.includes( "--strafe" ) ? "strafe-500ms" : "scenario" }` );
 	const project = scenario.Project ? basename( scenario.Project ) : "GamesSample";
 	const mode = args.includes( "--dev" ) ? "development" : "test";
 	const out = join( Core, ".perf", project, `dist-${ mode }` );
@@ -274,7 +298,7 @@ async function Main( args ) {
 			return cpuProfiles.length > 0 ? { ...trace, Cpu: cpuProfiles } : trace;
 		} );
 		await page.exposeFunction( "__cseHostGc", async () => host.CollectGarbage() );
-		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }${ display ? "" : "&uncapped" }${ params ? `&${ params }` : "" }` );
+		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }${ display ? "" : `&uncapped&framePacing=${ pacing }` }${ params ? `&${ params }` : "" }` );
 		// the page's target, as a flattened session: its workers attach under it
 		const probe = DevToolsHost( socket, null );
 		const { targetInfos } = await probe.send( "Target.getTargets" );
@@ -287,6 +311,7 @@ async function Main( args ) {
 		}
 		if ( !startup ) {
 			await Play( page );
+			await VerifyPacing( page, display ? "display" : pacing );
 			await page.waitForTimeout( warmup * 1000 );
 		}
 		const input = await OpenConsole( page );
@@ -300,6 +325,7 @@ async function Main( args ) {
 		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured
 		if ( startup ) {
 			await Play( page );
+			await VerifyPacing( page, display ? "display" : pacing );
 			console.log( `[profile] Play completed at epoch ms ${ await page.evaluate( () => performance.timeOrigin + performance.now() ) }` );
 			await page.waitForTimeout( warmup * 1000 );
 		}

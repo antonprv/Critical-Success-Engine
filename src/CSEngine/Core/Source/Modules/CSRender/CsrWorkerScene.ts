@@ -29,7 +29,7 @@ import {
 	PhysicsBindingStride,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type {
-	MainToRenderMessage,
+	MainToRenderMessage, UncappedPacing,
 } from "../../Workers/Protocol/RenderProtocol";
 import {
 	TRANSFORM_STRIDE,
@@ -50,6 +50,7 @@ type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
  * Uncapped is the measuring mode - at the display's rate nothing queues up.
  */
 const MaxFramesInFlight = { WebGPU: 256, WebGL2: 4, WebGL1: 4 } as const;
+const SmallFrameQueue = { WebGPU: 8, WebGL2: 3, WebGL1: 3 } as const;
 
 /**
  * Uncapped: how long the loop asks the GPU again at once before it sleeps. A
@@ -80,6 +81,12 @@ export class CsrWorkerScene implements WorkerScene {
 	} );
 
 	private _uncapped = false;
+
+	private _pacing: UncappedPacing = "throughput";
+
+	private _lastTick = Number.NEGATIVE_INFINITY;
+
+	private _cooperativeTimer: ReturnType<typeof setTimeout> | null = null;
 
 	private _dirty = true;
 
@@ -127,6 +134,7 @@ export class CsrWorkerScene implements WorkerScene {
 			gpu: this._renderer.Gpu,
 			width: this._canvas.width,
 			height: this._canvas.height,
+			uncappedPacing: this._uncapped ? this._pacing : "display",
 		};
 	}
 
@@ -160,8 +168,15 @@ export class CsrWorkerScene implements WorkerScene {
 		this.Csr.PoseCamera( pose.transform, pose.fov );
 	}
 
-	/** Draws as fast as the GPU takes it, only when there is something new. */
-	public Uncap(): void {
+	/** Configure uncapped scheduling; throughput keeps the original cadence. */
+	public Uncap( pacing: UncappedPacing = this._pacing ): void {
+		const changed = pacing !== this._pacing;
+
+		if ( changed ) {
+			this.CancelCooperativeTurn();
+			this._lastTick = Number.NEGATIVE_INFINITY;
+		}
+		this._pacing = pacing;
 		if ( !this._channel ) {
 			const channel = new MessageChannel();
 
@@ -171,6 +186,10 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		this._uncapped = true;
 		this._renderer.ShowEveryMs = UncappedShowMs;
+		if ( changed && this._before ) {
+			this._sleeping = false;
+			this._kick();
+		}
 	}
 
 	/**
@@ -184,6 +203,7 @@ export class CsrWorkerScene implements WorkerScene {
 			return;
 		}
 		if ( vsync ) {
+			this.CancelCooperativeTurn();
 			Trace.SetWaiting( "gpu.backpressure", false );
 			this._uncapped = false;
 			this._renderer.ShowEveryMs = 0;
@@ -286,6 +306,20 @@ export class CsrWorkerScene implements WorkerScene {
 
 	/** One turn of the loop: the new game state, then a frame if it's time. */
 	private Tick(): void {
+		const yielding = this._pacing === "yield"
+			|| this._pacing === "cooperative";
+
+		if ( this._uncapped && yielding ) {
+			const now = performance.now();
+			const early = now - this._lastTick < 1;
+
+			Trace.SetWaiting( "render.cooperativeTimer", early );
+			if ( early ) {
+				this.ScheduleCooperativeTurn();
+				return;
+			}
+			this._lastTick = now;
+		}
 		if ( this._before!() === true ) {
 			this._dirty = true;
 			this._fresh = true;
@@ -308,15 +342,20 @@ export class CsrWorkerScene implements WorkerScene {
 				this._sleeping = true; // until Wake
 				return;
 			}
+			const limits = this._pacing === "queue"
+				|| this._pacing === "cooperative"
+				? SmallFrameQueue : MaxFramesInFlight;
 			const busy = this._renderer.GpuBusy(
-				MaxFramesInFlight[this._renderer.Backend],
+				limits[this._renderer.Backend],
 			);
 
 			Trace.SetWaiting( "gpu.backpressure", busy );
 			if ( busy ) {
 				this._busySince ||= performance.now();
 				// a quick look again at first, then sleeps of a millisecond
-				if ( performance.now() - this._busySince > GpuSpinMs ) {
+				if ( yielding ) {
+					this.ScheduleCooperativeTurn();
+				} else if ( performance.now() - this._busySince > GpuSpinMs ) {
 					setTimeout( () => this._kick(), 1 );
 				} else {
 					this._kick();
@@ -329,6 +368,22 @@ export class CsrWorkerScene implements WorkerScene {
 		if ( this._uncapped ) {
 			this._kick();
 		}
+	}
+
+	/** One outstanding timer; a real yield even for a fractional deadline. */
+	private ScheduleCooperativeTurn(): void {
+		if ( this._cooperativeTimer === null ) {
+			this._cooperativeTimer = setTimeout( () => {
+				this._cooperativeTimer = null;
+				this._kick();
+			}, 1 );
+		}
+	}
+
+	private CancelCooperativeTurn(): void {
+		clearTimeout( this._cooperativeTimer ?? undefined );
+		this._cooperativeTimer = null;
+		Trace.SetWaiting( "render.cooperativeTimer", false );
 	}
 
 	private Draw(): void {
