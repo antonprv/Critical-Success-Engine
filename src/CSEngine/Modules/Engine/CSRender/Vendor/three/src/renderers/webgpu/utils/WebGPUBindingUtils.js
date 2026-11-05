@@ -7,6 +7,7 @@ import { FloatType, IntType, UnsignedIntType, Compatibility, UnsignedShortType, 
 import { NodeAccess } from '../../../nodes/core/constants.js';
 import { isTypedArray, error } from '../../../utils.js';
 import { hashString } from '../../../nodes/core/NodeUtils.js';
+import { flush } from './WebGPUCommands.js';
 
 import GPUBindGroupDescriptor from '../descriptors/GPUBindGroupDescriptor.js';
 import GPUBufferDescriptor from '../descriptors/GPUBufferDescriptor.js';
@@ -202,6 +203,7 @@ class WebGPUBindingUtils {
 
 		if ( updateRanges.length === 0 ) {
 
+			flush( device );
 			device.queue.writeBuffer(
 				buffer,
 				0,
@@ -237,6 +239,7 @@ class WebGPUBindingUtils {
 
 				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
 
+				flush( device );
 				device.queue.writeBuffer(
 					buffer,
 					bufferOffset,
@@ -278,6 +281,7 @@ class WebGPUBindingUtils {
 
 		_bufferDescriptor.reset();
 
+		flush( device );
 		device.queue.writeBuffer( buffer, 0, data, 0 );
 
 		_bindGroupDescriptor.label = 'bindGroupCameraIndex_' + index;

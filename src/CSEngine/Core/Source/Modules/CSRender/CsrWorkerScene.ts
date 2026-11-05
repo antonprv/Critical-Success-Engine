@@ -141,12 +141,22 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 
 	public get GpuInfo(): Record<string, unknown> {
+		const stats = this._renderer.BatchingActive
+			? this._renderer.SubmissionStats : null;
+
 		return {
 			renderer: `CSRender (${ this._renderer.Backend })`,
 			gpu: this._renderer.Gpu,
 			width: this._canvas.width,
 			height: this._canvas.height,
 			uncappedPacing: this._uncapped ? this._pacing : "display",
+			rhiBatching: this._renderer.BatchingActive,
+			...( stats ? {
+				rhiCommands: stats.Commands,
+				rhiSubmissions: stats.Submissions,
+				rhiMaxPending: stats.MaxPending,
+				rhiSubmitMs: stats.SubmitMs,
+			} : {} ),
 		};
 	}
 
@@ -189,6 +199,7 @@ export class CsrWorkerScene implements WorkerScene {
 			this._lastTick = Number.NEGATIVE_INFINITY;
 		}
 		this._pacing = pacing;
+		this._renderer.SubmissionBatching = pacing === "pipeline-batch";
 		this._rhiWaiting = false;
 		this._renderer.OnGpuProgress = pacing === "pipeline-rhi"
 			? this._resumeRhi : null;
@@ -219,6 +230,7 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		if ( vsync ) {
 			this.CancelCooperativeTurn();
+			this._renderer.SubmissionBatching = false;
 			this._rhiWaiting = false;
 			Trace.SetWaiting( "gpu.backpressure", false );
 			this._uncapped = false;

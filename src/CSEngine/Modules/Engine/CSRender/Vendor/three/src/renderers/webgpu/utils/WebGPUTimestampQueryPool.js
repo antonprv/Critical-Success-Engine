@@ -1,6 +1,7 @@
 import { error } from '../../../utils.js';
 import TimestampQueryPool from '../../common/TimestampQueryPool.js';
 import { submit } from './WebGPUUtils.js';
+import { flush } from './WebGPUCommands.js';
 import GPUBufferDescriptor from '../descriptors/GPUBufferDescriptor.js';
 import GPUCommandEncoderDescriptor from '../descriptors/GPUCommandEncoderDescriptor.js';
 import GPUQuerySetDescriptor from '../descriptors/GPUQuerySetDescriptor.js';
@@ -181,6 +182,7 @@ class WebGPUTimestampQueryPool extends TimestampQueryPool {
 			}
 
 			// Create and track the mapping operation
+			flush( this.device );
 			await this.resultBuffer.mapAsync( GPUMapMode.READ, 0, bytesUsed );
 
 			if ( this.isDisposed ) {
@@ -300,6 +302,7 @@ class WebGPUTimestampQueryPool extends TimestampQueryPool {
 		// Destroy resources
 		if ( this.querySet ) {
 
+			flush( this.device );
 			this.querySet.destroy();
 			this.querySet = null;
 
@@ -307,6 +310,7 @@ class WebGPUTimestampQueryPool extends TimestampQueryPool {
 
 		if ( this.resolveBuffer ) {
 
+			flush( this.device );
 			this.resolveBuffer.destroy();
 			this.resolveBuffer = null;
 
@@ -314,6 +318,7 @@ class WebGPUTimestampQueryPool extends TimestampQueryPool {
 
 		if ( this.resultBuffer ) {
 
+			flush( this.device );
 			this.resultBuffer.destroy();
 			this.resultBuffer = null;
 

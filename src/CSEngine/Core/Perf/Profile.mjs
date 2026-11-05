@@ -72,6 +72,9 @@ async function VerifyPacing( page, expected ) {
 			if ( info.uncappedPacing !== expected ) {
 				throw new Error( "The served build has a different pacing policy; rebuild it" );
 			}
+			if ( expected === "pipeline-batch" && info.rhiBatching !== true ) {
+				throw new Error( "The served build did not activate WebGPU submission batching" );
+			}
 			console.log( `[profile] served pacing=${ info.uncappedPacing }` );
 			return;
 		}
@@ -245,7 +248,7 @@ async function Main( args ) {
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
 	const pacing = Option( args, "pacing", "throughput" );
-	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi"].includes( pacing )
+	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch"].includes( pacing )
 		|| ( display && pacing !== "throughput" ) ) {
 		throw new Error( "Select an uncapped pacing policy, or --display alone" );
 	}

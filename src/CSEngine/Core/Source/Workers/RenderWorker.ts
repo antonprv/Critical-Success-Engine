@@ -145,7 +145,8 @@ async function Csr(
 async function Init( message: InitMessage ): Promise<void> {
 	boundedLead = message.uncapped === true
 		&& ( message.uncappedPacing === "pipeline"
-			|| message.uncappedPacing === "pipeline-rhi" );
+			|| message.uncappedPacing === "pipeline-rhi"
+			|| message.uncappedPacing === "pipeline-batch" );
 	// CSRender: every build has it (ProjectPlugin's modules)
 	if ( !CsRenderPart ) {
 		throw new Error( "the build has no renderer (the CSRender module)" );

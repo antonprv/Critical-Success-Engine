@@ -7,6 +7,7 @@ import WGSLNodeBuilder from './nodes/WGSLNodeBuilder.js';
 import Backend from '../common/Backend.js';
 
 import WebGPUUtils, { submit } from './utils/WebGPUUtils.js';
+import { flush } from './utils/WebGPUCommands.js';
 import WebGPUAttributeUtils from './utils/WebGPUAttributeUtils.js';
 import WebGPUBindingUtils from './utils/WebGPUBindingUtils.js';
 import WebGPUCapabilities from './utils/WebGPUCapabilities.js';
@@ -357,6 +358,7 @@ class WebGPUBackend extends Backend {
 
 			const toneMappingMode = parameters.outputType === HalfFloatType ? 'extended' : 'standard';
 
+			flush( this.device );
 			context.configure( {
 				device: this.device,
 				format: this.utils.getPreferredCanvasFormat(),
@@ -552,6 +554,7 @@ class WebGPUBackend extends Backend {
 
 			if ( textureData.msaaTextures !== undefined ) {
 
+				flush( this.device );
 				for ( const texture of textureData.msaaTextures ) texture.destroy();
 
 				textureData.msaaTextures = undefined;
@@ -576,6 +579,7 @@ class WebGPUBackend extends Backend {
 
 			if ( textureData.msaaTextures !== undefined ) {
 
+				flush( this.device );
 				for ( const texture of textureData.msaaTextures ) texture.destroy();
 
 			}
@@ -896,8 +900,18 @@ class WebGPUBackend extends Backend {
 
 		if ( occlusionQueryCount > 0 ) {
 
-			if ( occlusionData.currentOcclusionQuerySet ) occlusionData.currentOcclusionQuerySet.destroy();
-			if ( occlusionData.currentOcclusionQueryBuffer ) occlusionData.currentOcclusionQueryBuffer.destroy();
+			if ( occlusionData.currentOcclusionQuerySet ) {
+
+				flush( device );
+				occlusionData.currentOcclusionQuerySet.destroy();
+
+			}
+			if ( occlusionData.currentOcclusionQueryBuffer ) {
+
+				flush( device );
+				occlusionData.currentOcclusionQueryBuffer.destroy();
+
+			}
 
 			// Get a reference to the array of objects with queries. The occlusionData property
 			// can be changed by another render pass before the buffer.mapAsyc() completes.
@@ -927,6 +941,7 @@ class WebGPUBackend extends Backend {
 
 			occlusionData.lastOcclusionObject = undefined;
 
+			flush( device );
 			occlusionData.occlusionQuerySet.destroy();
 			occlusionData.occlusionQuerySet = undefined;
 
@@ -1648,6 +1663,7 @@ class WebGPUBackend extends Backend {
 			occlusionData.currentOcclusionQueryObjects = null;
 			occlusionData.currentOcclusionQueryBuffer = null;
 
+			flush( this.device );
 			await currentOcclusionQueryBuffer.mapAsync( GPUMapMode.READ );
 
 			const buffer = currentOcclusionQueryBuffer.getMappedRange();
@@ -1665,6 +1681,7 @@ class WebGPUBackend extends Backend {
 
 			}
 
+			flush( this.device );
 			currentOcclusionQueryBuffer.destroy();
 
 			occlusionData.occluded = occluded;
@@ -2832,6 +2849,7 @@ class WebGPUBackend extends Backend {
 
 		const uniformBufferData = this.get( uniformBuffer );
 
+		flush( this.device );
 		uniformBufferData.buffer.destroy();
 
 		this.delete( uniformBuffer );
@@ -3309,6 +3327,7 @@ class WebGPUBackend extends Backend {
 
 			for ( const buffer of this.occludedResolveCache.values() ) {
 
+				flush( this.device );
 				buffer.destroy();
 
 			}
@@ -3319,6 +3338,7 @@ class WebGPUBackend extends Backend {
 
 		if ( this.parameters.device === undefined && this.device !== null ) {
 
+			flush( this.device );
 			this.device.destroy();
 
 		}

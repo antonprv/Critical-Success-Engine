@@ -1602,7 +1602,7 @@ describe( "RenderWorker", () => {
 		expect( scene.Uncap ).toHaveBeenCalledWith( "queue" );
 	} );
 
-	it.each( ["pipeline", "pipeline-rhi"] )(
+	it.each( ["pipeline", "pipeline-rhi", "pipeline-batch"] )(
 		"%s bounds game-frame lead until submission while applying every delta",
 		async ( pacing ) => {
 			const { scene, registry } = await Start();

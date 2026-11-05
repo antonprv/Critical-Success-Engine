@@ -5,6 +5,7 @@ import { ColorManagement } from '../../../math/ColorManagement.js';
 
 import WebGPUTexturePassUtils from './WebGPUTexturePassUtils.js';
 import { submit } from './WebGPUUtils.js';
+import { flush } from './WebGPUCommands.js';
 import GPUBufferDescriptor from '../descriptors/GPUBufferDescriptor.js';
 import GPUCommandEncoderDescriptor from '../descriptors/GPUCommandEncoderDescriptor.js';
 import GPUSamplerDescriptor from '../descriptors/GPUSamplerDescriptor.js';
@@ -70,6 +71,7 @@ function writeTextureLayer( device, textureGPU, mipLevel, layerIndex, mipmap, da
 	_extent3D.width = textureWidth;
 	_extent3D.height = textureHeight;
 
+	flush( device );
 	device.queue.writeTexture(
 		_texelCopyTextureInfo,
 		mipmap.data,
@@ -483,12 +485,23 @@ class WebGPUTextureUtils {
 		const backend = this.backend;
 		const textureData = backend.get( texture );
 
-		if ( textureData.texture !== undefined && isDefaultTexture === false && texture.isExternalTexture !== true && textureData.externalTexture !== true ) textureData.texture.destroy();
+		if ( textureData.texture !== undefined && isDefaultTexture === false && texture.isExternalTexture !== true && textureData.externalTexture !== true ) {
 
-		if ( textureData.msaaTexture !== undefined ) textureData.msaaTexture.destroy();
+			flush( backend.device );
+			textureData.texture.destroy();
+
+		}
+
+		if ( textureData.msaaTexture !== undefined ) {
+
+			flush( backend.device );
+			textureData.msaaTexture.destroy();
+
+		}
 
 		if ( textureData.msaaTextures !== undefined ) {
 
+			flush( backend.device );
 			for ( const msaaTexture of textureData.msaaTextures ) msaaTexture.destroy();
 
 		}
@@ -537,7 +550,12 @@ class WebGPUTextureUtils {
 
 		let colorBuffer = colorTextureData.texture;
 
-		if ( colorBuffer ) colorBuffer.destroy();
+		if ( colorBuffer ) {
+
+			flush( backend.device );
+			colorBuffer.destroy();
+
+		}
 
 		_textureDescriptor.label = 'colorBuffer';
 		_textureDescriptor.size.width = width;
@@ -743,6 +761,7 @@ class WebGPUTextureUtils {
 
 				// Chrome 150+
 
+				flush( device );
 				device.queue.copyElementImageToTexture(
 					{ source: image },
 					{
@@ -756,6 +775,7 @@ class WebGPUTextureUtils {
 
 				// Chrome 138 - 149
 
+				flush( device );
 				device.queue.copyElementImageToTexture(
 					image, width, height,
 					{ texture: textureData.texture }
@@ -854,6 +874,7 @@ class WebGPUTextureUtils {
 
 		submit( device, encoder.finish() );
 
+		flush( device );
 		await readBuffer.mapAsync( GPUMapMode.READ );
 
 		// remove the row padding so the result is tightly packed
@@ -869,6 +890,7 @@ class WebGPUTextureUtils {
 
 		}
 
+		flush( device );
 		readBuffer.destroy();
 
 		return new typedArrayType( data.buffer );
@@ -1019,6 +1041,7 @@ class WebGPUTextureUtils {
 		_extent3D.width = width;
 		_extent3D.height = height;
 
+		flush( device );
 		try {
 
 			device.queue.copyExternalImageToTexture(
@@ -1122,6 +1145,7 @@ class WebGPUTextureUtils {
 		_extent3D.width = image.width;
 		_extent3D.height = image.height;
 
+		flush( device );
 		device.queue.writeTexture(
 			_texelCopyTextureInfo,
 			data,

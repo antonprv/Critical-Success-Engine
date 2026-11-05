@@ -1,5 +1,6 @@
 import { GPUInputStepMode } from './WebGPUConstants.js';
 import { submit } from './WebGPUUtils.js';
+import { flush } from './WebGPUCommands.js';
 import GPUBufferDescriptor from '../descriptors/GPUBufferDescriptor.js';
 import GPUCommandEncoderDescriptor from '../descriptors/GPUCommandEncoderDescriptor.js';
 
@@ -59,13 +60,19 @@ function writeBufferAligned( device, buffer, array, start, count ) {
 	const byteEnd = ( start + count ) * array.BYTES_PER_ELEMENT;
 	const alignedEnd = Math.floor( byteEnd / 4 ) * 4;
 
-	if ( alignedEnd > byteStart ) device.queue.writeBuffer( buffer, byteStart, bytes, byteStart, alignedEnd - byteStart );
+	if ( alignedEnd > byteStart ) {
+
+		flush( device );
+		device.queue.writeBuffer( buffer, byteStart, bytes, byteStart, alignedEnd - byteStart );
+
+	}
 
 	if ( byteEnd > alignedEnd ) {
 
 		_tail.fill( 0 );
 		_tail.set( bytes.subarray( alignedEnd, alignedEnd + 4 ) );
 
+		flush( device );
 		device.queue.writeBuffer( buffer, alignedEnd, _tail );
 
 	}
@@ -283,6 +290,7 @@ class WebGPUAttributeUtils {
 
 			} else {
 
+				flush( device );
 				device.queue.writeBuffer( buffer, 0, array, 0 );
 
 			}
@@ -319,6 +327,7 @@ class WebGPUAttributeUtils {
 
 					const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
 
+					flush( device );
 					device.queue.writeBuffer( buffer, bufferOffset, array, dataOffset, size );
 
 				}
@@ -443,6 +452,7 @@ class WebGPUAttributeUtils {
 		const bufferAttribute = backend.getBufferAttribute( attribute );
 		const data = backend.get( bufferAttribute );
 
+		flush( backend.device );
 		data.buffer.destroy();
 
 		backend.delete( bufferAttribute );
@@ -510,6 +520,7 @@ class WebGPUAttributeUtils {
 					target.buffer = null;
 					target._mapped = false;
 
+					flush( device );
 					readBufferGPU.destroy();
 
 					backend.delete( target );
@@ -561,6 +572,7 @@ class WebGPUAttributeUtils {
 		submit( device, gpuCommands );
 
 		// map the data to the CPU
+		flush( device );
 		await readBufferGPU.mapAsync( GPUMapMode.READ, 0, byteLength );
 
 		if ( target === null ) {
@@ -568,6 +580,7 @@ class WebGPUAttributeUtils {
 			// return a new array buffer and clean up the gpu handles
 			const arrayBuffer = readBufferGPU.getMappedRange( 0, byteLength );
 			const result = arrayBuffer.slice();
+			flush( device );
 			readBufferGPU.destroy();
 			return result;
 
@@ -582,6 +595,7 @@ class WebGPUAttributeUtils {
 			// copy the data into the target array buffer
 			const arrayBuffer = readBufferGPU.getMappedRange( 0, byteLength );
 			new Uint8Array( target ).set( new Uint8Array( arrayBuffer ) );
+			flush( device );
 			readBufferGPU.destroy();
 			return target;
 

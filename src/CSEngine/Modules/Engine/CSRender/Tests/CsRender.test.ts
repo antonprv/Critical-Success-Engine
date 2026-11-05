@@ -4,6 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { Color, HalfFloatType, Mesh, MeshLambertMaterial, SRGBColorSpace, UnsignedByteType, Vector2, type RenderTarget } from "three/webgpu";
+import { submit } from "../Vendor/three/src/renderers/webgpu/utils/WebGPUCommands.js";
 import {
 	BackendChoiceOf,
 	ChooseBackend,
@@ -290,6 +291,55 @@ describe( "the renderer", () => {
 		expect( renderer.GpuBusy( 1 ) ).toBe( false );
 		expect( wake ).toHaveBeenCalledTimes( 2 );
 		expect( queue.onSubmittedWorkDone ).toHaveBeenCalledTimes( 4 );
+	} );
+
+	it( "separates encoding from ordered submission before the completion fence", async () => {
+		const calls: unknown[] = [];
+		const queue = {
+			submit: vi.fn( ( commands: unknown[] ) => calls.push( [...commands] ) ),
+			onSubmittedWorkDone: vi.fn( async () => {
+				calls.push( "fence" );
+			} ),
+		};
+		const device = { queue };
+		const { three, Make } = FakeThree( { device } );
+		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas,
+			{ Gpu: { requestAdapter: async () => ( {} ) }, Make } );
+
+		expect( renderer.BatchingActive ).toBe( false );
+		renderer.SubmissionBatching = true;
+		expect( renderer.BatchingActive ).toBe( true );
+		expect( renderer.SubmissionStats ).toBeNull();
+		three.render.mockImplementation( () => {
+			submit( device, "A" );
+			submit( device, "B" );
+			expect( calls ).toEqual( [] );
+		} );
+		renderer.Render( new CsScene() );
+		expect( calls ).toEqual( [["A", "B"], "fence"] );
+		expect( renderer.SubmissionStats ).toMatchObject( { Commands: 2, Submissions: 1, Pending: 0, Depth: 0 } );
+		expect( renderer.Resources ).toMatchObject( { "Rhi.commands": 2, "Rhi.submissions": 1, "Rhi.maxPending": 2 } );
+		three.render.mockImplementation( () => {
+			submit( device, "partial" );
+			throw new Error( "encode" );
+		} );
+		expect( () => renderer.Render( new CsScene() ) ).toThrow( "encode" );
+		expect( renderer.SubmissionStats ).toMatchObject( { Depth: 0, Pending: 0 } );
+		expect( calls.at( -1 ) ).toEqual( ["partial"] );
+		renderer.SubmissionBatching = false;
+		expect( renderer.SubmissionStats ).toBeNull();
+	} );
+
+	it( "batching is unavailable on GL and a WebGPU stand-in without submission", async () => {
+		for ( const backend of [{}, { device: { queue: { onSubmittedWorkDone: async () => undefined } } }] ) {
+			const { Make } = FakeThree( backend );
+			const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas,
+				{ Backend: "device" in backend ? "webgpu" : "webgl2", Gpu: { requestAdapter: async () => ( {} ) }, Make } );
+
+			renderer.SubmissionBatching = true;
+			expect( renderer.BatchingActive ).toBe( false );
+			expect( renderer.SubmissionStats ).toBeNull();
+		}
 	} );
 
 	it( "without WebGPU, takes the canvas's WebGL2 context; without WebGL2, WebGL1", async () => {

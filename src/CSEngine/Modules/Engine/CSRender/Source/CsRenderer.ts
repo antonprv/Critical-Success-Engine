@@ -31,6 +31,10 @@ import type { CsEnvironment, CsPassDraw, CsScene } from "./CsScene";
 import { CpuMorph } from "./WebGL1/CpuMorph";
 import { WebGL2On1, type Gl2On1Options } from "./WebGL1/Gl2On1";
 import { WebGL1Renderer } from "./WebGL1/WebGL1Renderer";
+import {
+	beginBatch, endBatch, batchStats,
+	type CommandDevice, type CommandBatchStats,
+} from "../Vendor/three/src/renderers/webgpu/utils/WebGPUCommands.js";
 
 /** The part of three.js's renderer CSRender drives (tests stand in for it). */
 /**
@@ -72,7 +76,10 @@ export interface RendererLike {
 	readonly backend: {
 		readonly gl?: WebGL2RenderingContext;
 		readonly device?: {
-			queue: { onSubmittedWorkDone(): Promise<void>; };
+			queue: {
+				onSubmittedWorkDone(): Promise<void>;
+				submit?( commands: unknown[] ): void;
+			};
 			adapterInfo?: {
 				vendor: string;
 				architecture: string;
@@ -444,7 +451,45 @@ export class CsRenderer {
 	/** Times the parts of each frame (null: not timed). */
 	public Timer: CsTimer | null = null;
 
+	/** Opt-in synchronous encoding scope, flushed before queue mutations. */
+	public SubmissionBatching = false;
+
+	public get BatchingActive(): boolean {
+		return this.SubmissionBatching && this.Backend === "WebGPU"
+			&& !!this._three.backend.device?.queue.submit;
+	}
+
+	public get SubmissionStats(): CommandBatchStats | null {
+		const device = this._three.backend.device;
+
+		return this.BatchingActive
+			? batchStats( device as CommandDevice<unknown> ) : null;
+	}
+
 	public Render( scene: CsScene ): void {
+		const device = this.BatchingActive
+			? this._three.backend.device as CommandDevice<unknown> : null;
+
+		if ( device ) {
+			beginBatch( device );
+		}
+		try {
+			this.Encode( scene );
+		} finally {
+			// No encoder/canvas texture survives this synchronous scope,
+			// including failed draws and passes that submitted partial work.
+			if ( device ) {
+				endBatch( device );
+			}
+		}
+		const timer = this.Timer;
+		const begin = timer?.Begin() ?? 0;
+
+		this.Fence();
+		timer?.End( "render.fence", begin );
+	}
+
+	private Encode( scene: CsScene ): void {
 		const timer = this.Timer;
 		let begin = timer?.Begin() ?? 0;
 
@@ -497,10 +542,7 @@ export class CsRenderer {
 		}
 		if ( timer ) {
 			timer.End( "render.draw", begin );
-			begin = timer.Begin();
 		}
-		this.Fence();
-		timer?.End( "render.fence", begin );
 	}
 
 	/**
@@ -645,6 +687,14 @@ export class CsRenderer {
 			resources[`Gpu.${ name }`] = memory[name] ?? 0;
 		}
 		resources["Memory.Gpu"] = memory["total"] ?? 0;
+		const stats = this.SubmissionStats;
+
+		if ( stats ) {
+			resources["Rhi.commands"] = stats.Commands;
+			resources["Rhi.submissions"] = stats.Submissions;
+			resources["Rhi.maxPending"] = stats.MaxPending;
+			resources["Rhi.submitMs"] = stats.SubmitMs;
+		}
 		return resources;
 	}
 

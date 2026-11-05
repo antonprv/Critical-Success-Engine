@@ -60,7 +60,7 @@ describe( "the render worker's scene on CSRender", () => {
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
-		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display" } );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false } );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
@@ -193,6 +193,50 @@ describe( "the render worker's scene on CSRender", () => {
 		// awake already: a Wake doesn't kick it twice
 		scene.Wake();
 		scene.Wake();
+	} );
+
+	it( "batches WebGPU submissions with the original GPU limit and restores the policy after VSync", async () => {
+		const { three, Make } = Three();
+		Object.assign( three.backend, { device: { queue: {
+			submit: vi.fn(), onSubmittedWorkDone: async () => undefined,
+		} } } );
+		const made = await CsrWorkerScene.Create( Init( { gpu: "webgpu" } ), {
+			Make, Gpu: { requestAdapter: async () => ( {} ) },
+		} );
+		const renderer = ( made as unknown as {
+			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+		} )._renderer;
+		const frames: ( () => void )[] = [];
+		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+
+		scene.Uncap( "pipeline-batch" );
+		loop._kick = vi.fn();
+		expect( scene.GpuInfo["rhiBatching"] ).toBe( true );
+		expect( scene.GpuInfo["rhiCommands"] ).toBeUndefined(); // no batch recorded yet
+		scene.RunRenderLoop( () => true );
+		loop.Tick();
+		expect( busy ).toHaveBeenLastCalledWith( 256 );
+		expect( renderer.OnGpuProgress ).toBeNull(); // original spin scheduler
+		busy.mockReturnValue( false );
+		loop.Tick();
+		expect( scene.GpuInfo ).toMatchObject( { rhiCommands: 0, rhiSubmissions: 0, rhiMaxPending: 0 } );
+		scene.SetFrameLimit( true, 0 );
+		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "display", rhiBatching: false } );
+		expect( scene.GpuInfo["rhiCommands"] ).toBeUndefined();
+		scene.SetFrameLimit( false, 0 );
+		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "pipeline-batch", rhiBatching: true } );
+		scene.Uncap( "pipeline" );
+		expect( renderer.SubmissionBatching ).toBe( false );
+	} );
+
+	it( "does not report WebGPU batching as active on the GL fallback", async () => {
+		const { Make } = Three();
+		const scene = await CsrWorkerScene.Create( Init(), { Make } );
+
+		scene.Uncap( "pipeline-batch" );
+		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "pipeline-batch", rhiBatching: false } );
 	} );
 
 	it( "RHI admission sleeps for GPU progress without spinning or drawing on completion alone", async () => {
