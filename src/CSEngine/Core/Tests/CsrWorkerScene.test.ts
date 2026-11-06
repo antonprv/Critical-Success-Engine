@@ -576,7 +576,7 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( loop._kick ).toHaveBeenCalledTimes( 1 );
 		expect( before ).not.toHaveBeenCalled();
 		expect( frames ).toHaveLength( 0 );
-		expect( renderer.ShowEveryMs ).toBe( 0 );
+		expect( renderer.ShowEveryMs ).toBe( 4 );
 		expect( renderer.OnGpuProgress ).toEqual( expect.any( Function ) );
 		expect( scene.GpuInfo ).toMatchObject( {
 			uncappedPacing: "fork-sync", forkSync: true,
@@ -635,7 +635,7 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( three.render ).toHaveBeenCalledTimes( 4 );
 		loop._kick = vi.fn();
 		scene.SetFrameLimit( false, 0 );
-		expect( renderer.ShowEveryMs ).toBe( 0 );
+		expect( renderer.ShowEveryMs ).toBe( 4 );
 		expect( scene.GpuInfo["forkSync"] ).toBe( true );
 		scene.Uncap( "throughput" );
 		expect( renderer.ShowEveryMs ).toBe( 4 );

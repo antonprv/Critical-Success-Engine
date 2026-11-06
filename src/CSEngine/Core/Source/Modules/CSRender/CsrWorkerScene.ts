@@ -226,10 +226,10 @@ export class CsrWorkerScene implements WorkerScene {
 			this._channel = channel;
 		}
 		this._uncapped = true;
-		// VSync off presents every frame. The measuring loop still hides most
-		// of them: a canvas shown thousands of times a second stalls.
-		this._renderer.ShowEveryMs = pacing === "fork-sync"
-			? 0 : UncappedShowMs;
+		// The canvas texture waits for the monitor. VSync off still renders
+		// every frame, and shows one at most every UncappedShowMs, so t.MaxFPS
+		// is not clamped to the refresh.
+		this._renderer.ShowEveryMs = UncappedShowMs;
 		if ( pacing === "fork-sync" ) {
 			this._sleeping = false;
 			if ( this._before ) {
