@@ -178,8 +178,11 @@ async function Init( message: InitMessage ): Promise<void> {
 		CsRenderPart,
 	);
 
+	const pacing = message.uncappedPacing ?? "fork-sync";
+
+	scene.RememberPacing( pacing );
 	if ( message.uncapped ) {
-		scene.Uncap( message.uncappedPacing );
+		scene.Uncap( pacing );
 	}
 	renderScene = scene;
 	const snapshots = message.physicsPort
@@ -320,10 +323,16 @@ function BeforeRender(
 	if ( Trace.Recording && fresh ) {
 		Trace.Counter( "frame.selected", receivedFrameId );
 	}
-	Trace.SetWaiting( "frame.responses", outstanding >= MaxOutstanding );
+	// One unanswered request while presents are display-synced: the next
+	// world tick starts only after this one has been answered, which is the
+	// fork's one-frame game/render lag without a second tick during the wait.
+	const admission = scene.GpuInfo["uncappedPacing"] === "fork-sync"
+		? 1 : MaxOutstanding;
+
+	Trace.SetWaiting( "frame.responses", outstanding >= admission );
 
 	Trace.SetWaiting( "frame.pipelineLead", boundedLead && frameLead >= 2 );
-	if ( outstanding < MaxOutstanding && ( !boundedLead || frameLead < 2 ) ) {
+	if ( outstanding < admission && ( !boundedLead || frameLead < 2 ) ) {
 		outstanding++;
 		if ( boundedLead ) {
 			frameLead++;

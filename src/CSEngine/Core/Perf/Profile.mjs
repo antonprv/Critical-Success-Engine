@@ -78,6 +78,9 @@ async function VerifyPacing( page, expected ) {
 			if ( expected === "fork-fifo" && info.fifoStages !== true ) {
 				throw new Error( "The served build did not activate the FIFO CPU stages" );
 			}
+			if ( expected === "fork-sync" && info.syncPresent !== true ) {
+				throw new Error( "The served build did not activate display-synced presents" );
+			}
 			console.log( `[profile] served pacing=${ info.uncappedPacing }` );
 			return;
 		}
@@ -251,7 +254,7 @@ async function Main( args ) {
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
 	const pacing = Option( args, "pacing", "throughput" );
-	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo"].includes( pacing )
+	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo", "fork-sync"].includes( pacing )
 		|| ( display && pacing !== "throughput" ) ) {
 		throw new Error( "Select an uncapped pacing policy, or --display alone" );
 	}

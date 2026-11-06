@@ -152,6 +152,7 @@ export class CsrWorkerScene implements WorkerScene {
 			uncappedPacing: this._uncapped ? this._pacing : "display",
 			rhiBatching: this._renderer.BatchingActive,
 			fifoStages: this._service !== undefined,
+			syncPresent: this._uncapped && this._pacing === "fork-sync",
 			...( stats ? {
 				rhiCommands: stats.Commands,
 				rhiSubmissions: stats.Submissions,
@@ -191,13 +192,23 @@ export class CsrWorkerScene implements WorkerScene {
 		this.Csr.PoseCamera( pose.transform, pose.fov );
 	}
 
+	/** r.VSync 0 uses this policy even if the display clock is running now. */
+	public RememberPacing( pacing: UncappedPacing ): void {
+		this._pacing = pacing;
+	}
+
 	/** Configure uncapped scheduling; throughput keeps the original cadence. */
 	public Uncap( pacing: UncappedPacing = this._pacing ): void {
 		const changed = pacing !== this._pacing;
+		const leaveSync = this._pacing === "fork-sync"
+			&& pacing !== "fork-sync";
 
 		if ( changed ) {
 			this.CancelCooperativeTurn();
 			this._lastTick = Number.NEGATIVE_INFINITY;
+		}
+		if ( leaveSync ) {
+			this.DisarmPresent();
 		}
 		this._pacing = pacing;
 		this._renderer.SubmissionBatching = pacing === "pipeline-batch";
@@ -219,7 +230,16 @@ export class CsrWorkerScene implements WorkerScene {
 			this._channel = channel;
 		}
 		this._uncapped = true;
-		this._renderer.ShowEveryMs = UncappedShowMs;
+		// fork-sync shows every frame. The measuring loop still hides most
+		// frames: presenting thousands a second stalls on the compositor.
+		this._renderer.ShowEveryMs = pacing === "fork-sync"
+			? 0 : UncappedShowMs;
+		if ( pacing === "fork-sync" ) {
+			this.CancelPresent();
+			this._sleeping = false;
+			this.ArmPresent();
+			return;
+		}
 		if ( changed && this._before ) {
 			this._sleeping = false;
 			this._kick();
@@ -244,6 +264,7 @@ export class CsrWorkerScene implements WorkerScene {
 				this._sleeping = false;
 			}
 			Trace.SetWaiting( "gpu.backpressure", false );
+			this.DisarmPresent();
 			this._uncapped = false;
 			this._renderer.ShowEveryMs = 0;
 			if ( this._before ) {
@@ -253,7 +274,7 @@ export class CsrWorkerScene implements WorkerScene {
 			return;
 		}
 		this.Uncap();
-		if ( this._before ) {
+		if ( this._before && this._pacing !== "fork-sync" ) {
 			this._sleeping = false;
 			this._kick();
 		}
@@ -310,6 +331,10 @@ export class CsrWorkerScene implements WorkerScene {
 	public Wake(): void {
 		Trace.SetWaiting( "render.noState", false );
 		this._dirty = true;
+		if ( this._uncapped && this._pacing === "fork-sync" ) {
+			this.ArmPresent();
+			return;
+		}
 		if ( this._sleeping ) {
 			this._sleeping = false;
 			this._kick();
@@ -336,7 +361,11 @@ export class CsrWorkerScene implements WorkerScene {
 		this._after = afterRender ?? this._after;
 		this._service = service ?? this._service;
 		if ( this._uncapped ) {
-			this._kick();
+			if ( this._pacing === "fork-sync" ) {
+				this.ArmPresent();
+			} else {
+				this._kick();
+			}
 			return;
 		}
 		const loop = ++this._loops;
@@ -353,10 +382,58 @@ export class CsrWorkerScene implements WorkerScene {
 		this._frame( Loop );
 	}
 
+	/** One display slot is already waiting. Another wake must not queue one. */
+	private _presentArmed = false;
+
+	/** Bumped when the slot is cancelled, so a stale callback cannot draw. */
+	private _presentGen = 0;
+
+	/**
+	 * The next display interval. This is the browser's swapchain present:
+	 * Vite waits on the previous frame's fence instead of starting another
+	 * world tick, and without an RHI thread it flushes the frame it has.
+	 */
+	private ArmPresent(): void {
+		if ( this._presentArmed ) {
+			return;
+		}
+		this._presentArmed = true;
+		const generation = this._presentGen;
+
+		this._frame( () => {
+			if ( generation !== this._presentGen ) {
+				return;
+			}
+			this._presentArmed = false;
+			if ( !this._uncapped ) {
+				return;
+			}
+			if ( this._pacing !== "fork-sync" ) {
+				return;
+			}
+			this.TickForkSync();
+		} );
+	}
+
+	/** Drop the slot without retiring a callback that a newer slot replaced. */
+	private DisarmPresent(): void {
+		this._presentArmed = false;
+	}
+
+	private CancelPresent(): void {
+		this._presentGen++;
+		this.DisarmPresent();
+	}
+
 	/** One turn of the loop: the new game state, then a frame if it's time. */
 	private Tick(): void {
 		if ( this._service ) {
 			this.TickFifo();
+			return;
+		}
+		if ( this._uncapped && this._pacing === "fork-sync" ) {
+			// A message-channel kick is not a present slot and must not spin.
+			this.ArmPresent();
 			return;
 		}
 		const yielding = this._pacing === "yield"
@@ -481,6 +558,49 @@ export class CsrWorkerScene implements WorkerScene {
 		if ( this._uncapped ) {
 			this._kick();
 		}
+	}
+
+	/**
+	 * One presented frame. The game tick runs only when a GPU slot is free;
+	 * waiting for the previous submission does not sample the world again.
+	 * Two submissions in flight match the swapchain the fork keeps between
+	 * the render thread and the GPU when VSync is off.
+	 */
+	private TickForkSync(): void {
+		if ( !this._before ) {
+			this.ArmPresent();
+			return;
+		}
+		if ( this._minFrameMs > 0 ) {
+			const early = this._times[0]! + this._minFrameMs
+				- performance.now();
+
+			Trace.SetWaiting( "render.cooperativeTimer", early > 0 );
+			if ( early > 0 ) {
+				this.ArmPresent();
+				return;
+			}
+		}
+		const busy = this._renderer.GpuBusy( 2 );
+
+		Trace.SetWaiting( "gpu.backpressure", busy );
+		if ( busy ) {
+			this._rhiWaiting = true;
+			this.ArmPresent();
+			return;
+		}
+		this._rhiWaiting = false;
+		const fresh = this._before() === true;
+
+		Trace.SetWaiting( "render.noState", !fresh );
+		if ( !fresh ) {
+			this.ArmPresent();
+			return;
+		}
+		this._sleeping = false;
+		this._fresh = true;
+		this.Draw();
+		this.ArmPresent();
 	}
 
 	/** One outstanding timer; a real yield even for a fractional deadline. */

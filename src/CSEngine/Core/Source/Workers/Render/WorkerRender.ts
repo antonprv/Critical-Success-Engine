@@ -24,6 +24,11 @@ export interface WorkerScene {
 	PoseCamera( pose: CameraPose ): void;
 	/** Worker-scheduled frames (?uncapped), with an explicit policy. */
 	Uncap( pacing?: UncappedPacing ): void;
+	/**
+	 * The policy r.VSync 0 will use. Stored even while the display clock is
+	 * still running, so unlocking does not fall back to the measuring loop.
+	 */
+	RememberPacing( pacing: UncappedPacing ): void;
 	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
 	SetFrameLimit( vsync: boolean, maxFps: number ): void;
 	/**

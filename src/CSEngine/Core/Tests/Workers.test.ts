@@ -1355,8 +1355,8 @@ describe( "RenderWorker", () => {
 			Csr: { csr: true },
 			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(),
 			Perf: { Take: () => ( { frame: [1] } ), Add: vi.fn() },
-			GpuInfo: { renderer: "CSRender (WebGL2)" },
-			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
+			GpuInfo: { renderer: "CSRender (WebGL2)" } as Record<string, unknown>,
+			Uncap: vi.fn(), RememberPacing: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
 			Resources: { "Gpu.textures": 2 },
 			loop: null as ( () => void ) | null,
 			afterRender: null as ( () => void ) | null,
@@ -1815,11 +1815,28 @@ describe( "RenderWorker", () => {
 		expect( requests.map( ( r ) => r.frameId ) ).toEqual( [ 1, 2 ] );
 	} );
 
-	it( "with uncapped (the page's ?uncapped) it draws without the display's limit", async () => {
+	it( "with uncapped (the page's ?uncapped) it presents in sync with the display", async () => {
 		const { scene } = await Start();
 
 		await Init( { uncapped: true } );
-		expect( scene.Uncap ).toHaveBeenCalled();
+		expect( scene.RememberPacing ).toHaveBeenCalledWith( "fork-sync" );
+		expect( scene.Uncap ).toHaveBeenCalledWith( "fork-sync" );
+	} );
+
+	it( "fork-sync keeps a single unanswered game frame", async () => {
+		const { scene } = await Start();
+		const port = await Init( { uncapped: true, uncappedPacing: "fork-sync" } );
+		const ids = (): Array<number | undefined> => ( port.sent as Array<{ type: RenderMsg; frameId?: number; }> )
+			.filter( ( message ) => message.type === RenderMsg.FrameRequest )
+			.map( ( message ) => message.frameId );
+
+		scene.GpuInfo = { uncappedPacing: "fork-sync" };
+		scene.loop!();
+		scene.loop!();
+		expect( ids() ).toEqual( [1] );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		scene.loop!();
+		expect( ids() ).toEqual( [1, 2] );
 	} );
 
 	it( "selects the requested uncapped policy", async () => {

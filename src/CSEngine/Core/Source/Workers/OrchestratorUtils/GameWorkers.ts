@@ -35,12 +35,17 @@ export function Antialias( value: string | null ): Antialiasing {
 	return value === "msaa" || value === "off" ? value : "fxaa";
 }
 
-/** Unknown URL values retain the existing uncapped behaviour. */
+/**
+ * Named experiments keep their schedulers. Anything else, including no
+ * parameter, presents with the display-synced fork (`fork-sync`).
+ * `throughput` stays available for the capacity measurement.
+ */
 export function FramePacing( value: string | null ): UncappedPacing {
 	return value === "yield" || value === "queue" || value === "cooperative"
 		|| value === "pipeline" || value === "pipeline-rhi"
 		|| value === "pipeline-batch" || value === "fork-fifo"
-		? value : "throughput";
+		|| value === "throughput"
+		? value : "fork-sync";
 }
 
 /**

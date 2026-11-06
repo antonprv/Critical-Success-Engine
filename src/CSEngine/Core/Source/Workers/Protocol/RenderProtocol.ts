@@ -7,7 +7,8 @@ export type Antialiasing = "msaa" | "fxaa" | "off";
 
 /** Explicit experiments; throughput preserves the original uncapped loop. */
 export type UncappedPacing = "throughput" | "yield" | "queue" | "cooperative"
-	| "pipeline" | "pipeline-rhi" | "pipeline-batch" | "fork-fifo";
+	| "pipeline" | "pipeline-rhi" | "pipeline-batch" | "fork-fifo"
+	| "fork-sync";
 
 export type MainToRenderMessage =
 	| {
