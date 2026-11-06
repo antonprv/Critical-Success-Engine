@@ -37,12 +37,15 @@ export interface WorkerScene {
 	Wake(): void;
 	RunRenderLoop(
 		beforeRender: () => boolean | void, afterRender?: () => void,
+		service?: () => void,
 	): void;
 }
 
 /** The game's entities, by id, in a WorkerScene. */
 export interface WorkerRegistry {
 	OnGltfLoaded?: ( entityId: number ) => void;
+	/** Queue asynchronous scene mutations with the backend's FIFO work. */
+	Dispatch?: ( run: () => void ) => void;
 	readonly PhysicsPoseResources?: Record<string, number>;
 	BindPhysicsPoses( records: Float64Array, count: number ): void;
 	ApplyPhysicsPoses(

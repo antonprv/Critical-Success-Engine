@@ -1210,8 +1210,8 @@ describe( "AudioPlayer", () => {
 describe( "Antialias", () => {
 	it( "accepts only the named pacing experiments", async () => {
 		const { FramePacing } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		expect( [null, "throughput", "unknown", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch"].map( FramePacing ) )
-			.toEqual( ["throughput", "throughput", "throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch"] );
+		expect( [null, "throughput", "unknown", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo"].map( FramePacing ) )
+			.toEqual( ["throughput", "throughput", "throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo"] );
 	} );
 	it( "reads the page's ?aa=: msaa, off, else FXAA (the default)", async () => {
 		const { Antialias } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );

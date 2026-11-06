@@ -60,7 +60,7 @@ describe( "the render worker's scene on CSRender", () => {
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
-		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false } );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false, fifoStages: false } );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
@@ -193,6 +193,170 @@ describe( "the render worker's scene on CSRender", () => {
 		// awake already: a Wake doesn't kick it twice
 		scene.Wake();
 		scene.Wake();
+	} );
+
+	it( "FIFO services controls while blocked and admits each packet exactly once after GPU progress", async () => {
+		const { three, Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( made as unknown as {
+			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+		} )._renderer;
+		const frames: ( () => void )[] = [];
+		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
+		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		const packets = [1, 2];
+		const submitted = vi.fn();
+		const service = vi.fn();
+		const prepare = vi.fn( () => {
+			const id = packets.shift();
+
+			if ( id === undefined ) {
+				return false;
+			}
+			scene.PoseCamera( { transform: [ id, 0, 0, 0, 0, 0, 1 ], fov: 1 } );
+			return true;
+		} );
+		const drawn: number[] = [];
+		three.render = vi.fn( () => drawn.push( scene.Csr.Camera.position.x ) );
+		scene.Uncap( "fork-fifo" );
+		loop._kick = vi.fn();
+		scene.RunRenderLoop( prepare, submitted, service );
+		expect( scene.GpuInfo["fifoStages"] ).toBe( true );
+		const channel = ( scene as unknown as {
+			_channel: { port1: { onmessage(): void; }; };
+		} )._channel;
+
+		channel.port1.onmessage();
+		scene.Wake();
+		loop.Tick();
+		expect( service ).toHaveBeenCalledTimes( 2 );
+		expect( prepare ).not.toHaveBeenCalled();
+		expect( busy ).toHaveBeenLastCalledWith( 4 );
+		expect( drawn ).toEqual( [] );
+		renderer.OnGpuProgress!();
+		const kicks = loop._kick.mock.calls.length;
+		renderer.OnGpuProgress!();
+		expect( loop._kick ).toHaveBeenCalledTimes( kicks );
+		busy.mockReturnValue( false );
+		loop.Tick();
+		loop.Tick();
+		loop.Tick();
+		expect( drawn ).toEqual( [1, 2] );
+		expect( submitted ).toHaveBeenCalledTimes( 2 );
+		// Wake without a packet cannot turn the previous state into a new frame.
+		scene.Wake();
+		loop.Tick();
+		expect( drawn ).toEqual( [1, 2] );
+		busy.mockReturnValue( true );
+		loop.Tick();
+		scene.SetFrameLimit( true, 0 );
+		const displayKicks = loop._kick.mock.calls.length;
+		renderer.OnGpuProgress!();
+		expect( loop._kick ).toHaveBeenCalledTimes( displayKicks );
+		const services = service.mock.calls.length;
+		channel.port1.onmessage(); // an old uncapped event cannot bypass rAF
+		scene.Wake();
+		expect( loop._kick ).toHaveBeenCalledTimes( displayKicks );
+		expect( service ).toHaveBeenCalledTimes( services );
+		frames.pop()!();
+		expect( service ).toHaveBeenCalledTimes( services + 1 );
+		expect( submitted ).toHaveBeenCalledTimes( 2 );
+		packets.push( 3 );
+		frames.pop()!();
+		expect( drawn ).toEqual( [1, 2, 3] );
+		expect( submitted ).toHaveBeenCalledTimes( 3 );
+		// Changing the pacing name cannot detach an installed FIFO source.
+		scene.Uncap( "throughput" );
+		busy.mockReturnValue( true );
+		loop.Tick();
+		expect( renderer.OnGpuProgress ).not.toBeNull();
+		const policyKicks = loop._kick.mock.calls.length;
+		renderer.OnGpuProgress!();
+		expect( loop._kick ).toHaveBeenCalledTimes( policyKicks + 1 );
+		busy.mockReturnValue( false );
+		packets.push( 4 );
+		loop.Tick();
+		expect( drawn ).toEqual( [1, 2, 3, 4] );
+		expect( submitted ).toHaveBeenCalledTimes( 4 );
+	} );
+
+	it( "FIFO clock changes during service hand admission to the new loop", async () => {
+		const { Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( made as unknown as {
+			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+		} )._renderer;
+		const frames: ( () => void )[] = [];
+		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		const prepare = vi.fn( () => true );
+		const submitted = vi.fn();
+		const service = vi.fn();
+
+		scene.Uncap( "fork-fifo" );
+		loop._kick = vi.fn();
+		scene.RunRenderLoop( prepare, submitted, service );
+		service.mockImplementationOnce( () => scene.SetFrameLimit( true, 0 ) );
+		loop.Tick();
+		expect( prepare ).not.toHaveBeenCalled();
+		frames.pop()!();
+		expect( submitted ).toHaveBeenCalledTimes( 1 );
+		service.mockImplementationOnce( () => scene.SetFrameLimit( false, 0 ) );
+		frames.pop()!();
+		expect( submitted ).toHaveBeenCalledTimes( 1 );
+		loop.Tick();
+		expect( submitted ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( "FIFO coalesces GL polling and capped deadlines without consuming packets early", async () => {
+		vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
+		let now = 1000;
+		vi.spyOn( performance, "now" ).mockImplementation( () => now );
+		const { Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( made as unknown as {
+			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
+		} )._renderer;
+		const frames: ( () => void )[] = [];
+		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
+		const prepare = vi.fn( () => true );
+		const service = vi.fn();
+		const submitted = vi.fn();
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+
+		scene.Uncap( "fork-fifo" );
+		loop._kick = vi.fn();
+		scene.RunRenderLoop( prepare, submitted, service );
+		loop.Tick();
+		loop.Tick();
+		expect( vi.getTimerCount() ).toBe( 1 );
+		vi.advanceTimersByTime( 1 );
+		busy.mockReturnValue( false );
+		loop.Tick();
+		expect( submitted ).toHaveBeenCalledTimes( 1 );
+		scene.SetFrameLimit( false, 500 );
+		now = 1000.25;
+		loop.Tick();
+		loop.Tick();
+		expect( prepare ).toHaveBeenCalledTimes( 1 );
+		expect( service ).toHaveBeenCalledTimes( 5 );
+		expect( vi.getTimerCount() ).toBe( 1 );
+		vi.advanceTimersByTime( 2 );
+		now = 1002.25;
+		loop.Tick();
+		expect( submitted ).toHaveBeenCalledTimes( 2 );
+		scene.SetFrameLimit( true, 500 );
+		now = 1002.5;
+		frames.pop()!();
+		expect( prepare ).toHaveBeenCalledTimes( 2 );
+		expect( vi.getTimerCount() ).toBe( 0 );
+		scene.SetFrameLimit( false, 0 );
+		prepare.mockReturnValue( false );
+		loop.Tick();
+		expect( submitted ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( "batches WebGPU submissions with the original GPU limit and restores the policy after VSync", async () => {
@@ -733,6 +897,32 @@ describe( "the game's entities in CSRender", () => {
 		expect( registry.PhysicsPoseResources ).toMatchObject( { "PhysicsBindings.confirmed": 0, "PhysicsBindings.ready": 0 } );
 		registry.Spawn( 99, box, Pose, undefined, 0 );
 		expect( ready( 99, 9 ) ).toBe( false );
+	} );
+
+	it( "queued glTF completions obey backend order and recheck identity after a clear", async () => {
+		const { scene, loads, registry } = Registry();
+		const queued: ( () => void )[] = [];
+		const loaded = vi.fn();
+		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
+
+		registry.Dispatch = ( run ) => queued.push( run );
+		registry.OnGltfLoaded = loaded;
+		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "one.glb" }, Pose );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) );
+		loads[0]!.resolve( model );
+		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) );
+		expect( scene.Has( 1 ) ).toBe( false );
+		queued.shift()!();
+		expect( scene.Has( 1 ) ).toBe( true );
+		expect( loaded ).toHaveBeenLastCalledWith( 1 );
+		registry.Spawn( 2, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "two.glb" }, Pose );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
+		loads[1]!.resolve( model );
+		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) );
+		registry.Clear();
+		queued.shift()!();
+		expect( scene.Has( 2 ) ).toBe( false );
+		expect( loaded ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( "a delayed model starts at the newest fallback pose and binds only when ready", async () => {

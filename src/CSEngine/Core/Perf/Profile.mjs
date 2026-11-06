@@ -75,6 +75,9 @@ async function VerifyPacing( page, expected ) {
 			if ( expected === "pipeline-batch" && info.rhiBatching !== true ) {
 				throw new Error( "The served build did not activate WebGPU submission batching" );
 			}
+			if ( expected === "fork-fifo" && info.fifoStages !== true ) {
+				throw new Error( "The served build did not activate the FIFO CPU stages" );
+			}
 			console.log( `[profile] served pacing=${ info.uncappedPacing }` );
 			return;
 		}
@@ -248,12 +251,16 @@ async function Main( args ) {
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
 	const pacing = Option( args, "pacing", "throughput" );
-	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch"].includes( pacing )
+	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo"].includes( pacing )
 		|| ( display && pacing !== "throughput" ) ) {
 		throw new Error( "Select an uncapped pacing policy, or --display alone" );
 	}
 	if ( new URLSearchParams( params ).has( "framePacing" ) ) {
 		throw new Error( "Use --pacing instead of a framePacing query parameter" );
+	}
+	if ( pacing === "fork-fifo" && new URLSearchParams( params )
+		.getAll( "physicsSnapshots" ).some( ( value ) => value === "1" || value === "apply" ) ) {
+		throw new Error( "fork-fifo does not support direct physics snapshots yet" );
 	}
 	const startup = args.includes( "--startup" );
 	if ( display && new URLSearchParams( params ).has( "uncapped" ) ) {

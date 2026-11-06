@@ -10,6 +10,7 @@ import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
+import { FifoRenderDriver } from "./Render/FifoRenderDriver";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../Engine/Diagnostics/Trace";
@@ -42,6 +43,17 @@ const MaxOutstanding = PhysicsSnapshotLeaseLimit;
 // Only for "resize", which may arrive before "init"; everything after init gets
 // the scene and registry passed in.
 let renderScene: WorkerScene | null = null;
+
+/** Opt-in protocol frontend and ordered backend CPU stages. */
+let fifo: FifoRenderDriver | null = null;
+
+function Backend( run: () => void ): void {
+	if ( fifo ) {
+		fifo.External( run );
+	} else {
+		run();
+	}
+}
 
 /** The SDF world's chunks and dynamic edits, if there is an SDF worker. */
 let sdfReceiver: CsSdfRenderReceiver | null = null;
@@ -103,11 +115,11 @@ self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 			) );
 			break;
 		case RenderMsg.Resize:
-			renderScene?.Resize(
+			Backend( () => renderScene?.Resize(
 				message.width,
 				message.height,
 				message.devicePixelRatio,
-			);
+			) );
 			break;
 		case RenderMsg.SetInspectorVisible:
 			// an inspector needs `document`, which a worker doesn't have
@@ -133,9 +145,11 @@ async function Csr(
 		} );
 
 		message.sdfPort.onmessage = ( e: MessageEvent<SdfToRender> ) => {
-			if ( sdf.Handle( e.data ) ) {
-				csr.Scene.Wake();
-			}
+			Backend( () => {
+				if ( sdf.Handle( e.data ) ) {
+					csr.Scene.Wake();
+				}
+			} );
 		};
 		sdfReceiver = sdf;
 	}
@@ -143,6 +157,14 @@ async function Csr(
 }
 
 async function Init( message: InitMessage ): Promise<void> {
+	const useFifo = message.uncapped === true
+		&& message.uncappedPacing === "fork-fifo";
+
+	if ( useFifo && message.physicsPort ) {
+		throw new Error(
+			"fork-fifo does not support direct physics snapshots",
+		);
+	}
 	boundedLead = message.uncapped === true
 		&& ( message.uncappedPacing === "pipeline"
 			|| message.uncappedPacing === "pipeline-rhi"
@@ -171,24 +193,82 @@ async function Init( message: InitMessage ): Promise<void> {
 	registry.OnGltfLoaded = ( entityId ) => Post(
 		{ type: RenderMsg.AssetLoaded, entityId },
 	);
+	if ( useFifo ) {
+		const turns = new MessageChannel();
+		let next: ( () => void ) | null = null;
+
+		turns.port1.onmessage = () => {
+			const run = next!;
+
+			next = null;
+			run();
+		};
+		fifo = new FifoRenderDriver( {
+			Schedule: ( run ) => {
+				next = run;
+				turns.port2.postMessage( null );
+			},
+			Request: ( frameId ) => {
+				outstanding++;
+				PostFrameRequest( frameId, Post, null );
+			},
+			Apply: ( packet ) => {
+				HandleGameLogicMessage( packet, scene, registry, Post, null );
+				if ( pendingCamera ) {
+					scene.PoseCamera( pendingCamera );
+					pendingCamera = null;
+				}
+				freshFrame = false;
+				if ( packet.operation === RendOp.Frame && Trace.Recording ) {
+					Trace.Counter(
+						packet.loading ? "fifo.loadingFrame" : "frame.selected",
+						packet.frameId,
+					);
+				}
+			},
+			Wake: () => scene.Wake(),
+			Drawn: ( frameId ) => {
+				if ( Trace.Recording ) {
+					Trace.Counter( "frame.submitted", frameId );
+				}
+			},
+		} );
+		registry.Dispatch = ( run ) => fifo!.External( run );
+	}
 	gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToRenderMessage> ) => {
-		HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
-		// something new to draw (uncapped, the loop sleeps until then)
-		scene.Wake();
+		if ( fifo ) {
+			fifo.Receive( e.data );
+			if ( e.data.operation === RendOp.Frame ) {
+				FrameReceived( e.data.frameId );
+			}
+		} else {
+			HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
+			// something new to draw (uncapped, the loop sleeps until then)
+			scene.Wake();
+		}
 	};
 
-	scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ),
-		boundedLead ? () => {
-			frameLead -= pendingStates;
-			pendingStates = 0;
-			if ( Trace.Recording ) {
-				Trace.Counter( "frame.submitted", receivedFrameId );
-				Trace.Counter( "frame.lead", frameLead );
-			}
-		} : undefined );
+	if ( fifo ) {
+		const driver = fifo;
+
+		scene.RunRenderLoop( () => driver.Prepare(), () => driver.After(),
+			() => driver.Service() );
+		driver.Start();
+	} else {
+		scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ),
+			boundedLead ? () => {
+				frameLead -= pendingStates;
+				pendingStates = 0;
+				if ( Trace.Recording ) {
+					Trace.Counter( "frame.submitted", receivedFrameId );
+					Trace.Counter( "frame.lead", frameLead );
+				}
+			} : undefined );
+	}
 	ExposePerf( "Render", scene.Perf, () => ( {
 		...scene.GpuInfo, ...registry.PhysicsPoseResources,
 		...( boundedLead ? { frameLead, pendingStates } : {} ),
+		...fifo?.Counters,
 		...snapshots?.Resources,
 	} ) );
 	frameLimit.VSync = !message.uncapped;
@@ -197,9 +277,10 @@ async function Init( message: InitMessage ): Promise<void> {
 		...scene.Resources,
 		...registry.PhysicsPoseResources,
 		"Frame.renderStep": renderStep,
+		...fifo?.Counters,
 		...snapshots?.Resources,
 	} );
-	diagnostics.Options.Set = ( name, value ) => {
+	diagnostics.Options.Set = ( name, value ) => Backend( () => {
 		if ( name === "r.VSync" ) {
 			frameLimit.VSync = value !== "0";
 		}
@@ -214,7 +295,7 @@ async function Init( message: InitMessage ): Promise<void> {
 			return;
 		}
 		scene.SetFrameLimit( frameLimit.VSync, frameLimit.MaxFps );
-	};
+	} );
 	Post( { type: RenderMsg.Ready } );
 }
 
@@ -247,40 +328,61 @@ function BeforeRender(
 		if ( boundedLead ) {
 			frameLead++;
 		}
-		const buffers = returning;
-		const frameId = nextFrameId++;
-		const lease = snapshots?.Retain( frameId );
-		const request: RenderToGameLogicMessage = {
-			type: RenderMsg.FrameRequest,
-			frameId,
-			time: performance.now(),
-			buffers,
-		};
-
-		if ( lease ) {
-			request.physicsEpoch = lease.Epoch;
-			request.physicsFirstStep = lease.FirstStep;
-			request.physicsLastStep = lease.LastStep;
-		}
-		let transfer = buffers;
-
-		if ( returningBindings.length > 0 ) {
-			request.physicsBindingBuffers = returningBindings;
-			transfer = buffers.concat( returningBindings );
-			returningBindings = [];
-		}
-
-		returning = [];
-		if ( Trace.Recording ) {
-			Trace.Counter( "frame.request", frameId, request.time );
-			Trace.Counter( "frame.outstanding", outstanding, request.time );
-			if ( boundedLead ) {
-				Trace.Counter( "frame.lead", frameLead, request.time );
-			}
-		}
-		Post( request, transfer );
+		PostFrameRequest( nextFrameId++, Post, snapshots );
 	}
 	return fresh;
+}
+
+function PostFrameRequest(
+	frameId: number,
+	Post: (
+		message: RenderToGameLogicMessage,
+		transfer?: Transferable[],
+	) => void,
+	snapshots: PhysicsSnapshotWindow | null,
+): void {
+	const buffers = returning;
+	const lease = snapshots?.Retain( frameId );
+	const request: RenderToGameLogicMessage = {
+		type: RenderMsg.FrameRequest,
+		frameId,
+		time: performance.now(),
+		buffers,
+	};
+
+	if ( lease ) {
+		request.physicsEpoch = lease.Epoch;
+		request.physicsFirstStep = lease.FirstStep;
+		request.physicsLastStep = lease.LastStep;
+	}
+	let transfer = buffers;
+
+	if ( returningBindings.length > 0 ) {
+		request.physicsBindingBuffers = returningBindings;
+		transfer = buffers.concat( returningBindings );
+		returningBindings = [];
+	}
+
+	returning = [];
+	if ( Trace.Recording ) {
+		Trace.Counter( "frame.request", frameId, request.time );
+		Trace.Counter( "frame.outstanding", outstanding, request.time );
+		if ( boundedLead ) {
+			Trace.Counter( "frame.lead", frameLead, request.time );
+		}
+	}
+	Post( request, transfer );
+}
+
+function FrameReceived( frameId: number ): void {
+	outstanding = FMath.Max( 0, outstanding - 1 );
+	if ( Trace.Recording ) {
+		const now = performance.now();
+
+		Trace.Counter( "frame.received", frameId, now );
+		Trace.Counter( "frame.outstanding", outstanding, now );
+		Trace.SetWaiting( "frame.responses", false, now );
+	}
 }
 
 function HandleGameLogicMessage(
@@ -336,13 +438,8 @@ function HandleGameLogicMessage(
 			}
 			receivedFrameId = message.frameId;
 			renderStep = message.renderStep;
-			outstanding = FMath.Max( 0, outstanding - 1 );
-			if ( Trace.Recording ) {
-				const now = performance.now();
-
-				Trace.Counter( "frame.received", message.frameId, now );
-				Trace.Counter( "frame.outstanding", outstanding, now );
-				Trace.SetWaiting( "frame.responses", false, now );
+			if ( !fifo ) {
+				FrameReceived( message.frameId );
 			}
 			if ( message.physicsBindings ) {
 				registry.BindPhysicsPoses(

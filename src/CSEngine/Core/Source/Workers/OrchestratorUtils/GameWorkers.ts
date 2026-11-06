@@ -39,7 +39,7 @@ export function Antialias( value: string | null ): Antialiasing {
 export function FramePacing( value: string | null ): UncappedPacing {
 	return value === "yield" || value === "queue" || value === "cooperative"
 		|| value === "pipeline" || value === "pipeline-rhi"
-		|| value === "pipeline-batch"
+		|| value === "pipeline-batch" || value === "fork-fifo"
 		? value : "throughput";
 }
 

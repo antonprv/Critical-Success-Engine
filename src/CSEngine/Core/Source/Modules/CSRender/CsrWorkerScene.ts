@@ -151,6 +151,7 @@ export class CsrWorkerScene implements WorkerScene {
 			height: this._canvas.height,
 			uncappedPacing: this._uncapped ? this._pacing : "display",
 			rhiBatching: this._renderer.BatchingActive,
+			fifoStages: this._service !== undefined,
 			...( stats ? {
 				rhiCommands: stats.Commands,
 				rhiSubmissions: stats.Submissions,
@@ -202,11 +203,18 @@ export class CsrWorkerScene implements WorkerScene {
 		this._renderer.SubmissionBatching = pacing === "pipeline-batch";
 		this._rhiWaiting = false;
 		this._renderer.OnGpuProgress = pacing === "pipeline-rhi"
+			|| pacing === "fork-fifo"
+			|| this._service !== undefined
 			? this._resumeRhi : null;
 		if ( !this._channel ) {
 			const channel = new MessageChannel();
 
-			channel.port1.onmessage = () => this.Tick();
+			channel.port1.onmessage = () => {
+				if ( this._service && !this._uncapped ) {
+					return; // a FIFO turn queued before VSync was enabled
+				}
+				this.Tick();
+			};
 			this._kick = () => channel.port2.postMessage( null );
 			this._channel = channel;
 		}
@@ -232,6 +240,9 @@ export class CsrWorkerScene implements WorkerScene {
 			this.CancelCooperativeTurn();
 			this._renderer.SubmissionBatching = false;
 			this._rhiWaiting = false;
+			if ( this._service ) {
+				this._sleeping = false;
+			}
 			Trace.SetWaiting( "gpu.backpressure", false );
 			this._uncapped = false;
 			this._renderer.ShowEveryMs = 0;
@@ -310,15 +321,20 @@ export class CsrWorkerScene implements WorkerScene {
 
 	private _after: ( () => void ) | undefined;
 
+	/** FIFO control/loading work may progress without admitting a draw. */
+	private _service: ( () => void ) | undefined;
+
 	private _times = new Float64Array( 2 );
 
 	private _fresh = false;
 
 	public RunRenderLoop(
 		beforeRender: () => boolean | void, afterRender?: () => void,
+		service?: () => void,
 	): void {
 		this._before = beforeRender;
 		this._after = afterRender ?? this._after;
+		this._service = service ?? this._service;
 		if ( this._uncapped ) {
 			this._kick();
 			return;
@@ -339,6 +355,10 @@ export class CsrWorkerScene implements WorkerScene {
 
 	/** One turn of the loop: the new game state, then a frame if it's time. */
 	private Tick(): void {
+		if ( this._service ) {
+			this.TickFifo();
+			return;
+		}
 		const yielding = this._pacing === "yield"
 			|| this._pacing === "cooperative";
 
@@ -413,13 +433,63 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 	}
 
+	/** Admit one immutable packet only after timing and GPU admission. */
+	private TickFifo(): void {
+		const uncapped = this._uncapped;
+
+		this._service!();
+		if ( uncapped !== this._uncapped ) {
+			return; // service changed the clock; its new loop admits the packet
+		}
+		if ( this._minFrameMs > 0 ) {
+			const early = this._times[0]! + this._minFrameMs
+				- performance.now();
+
+			if ( early > 0 ) {
+				if ( this._uncapped ) {
+					this.ScheduleCooperativeTurn( early );
+				}
+				return;
+			}
+		}
+		if ( this._uncapped ) {
+			const busy = this._renderer.GpuBusy(
+				MaxFramesInFlight[this._renderer.Backend],
+			);
+
+			Trace.SetWaiting( "gpu.backpressure", busy );
+			if ( busy ) {
+				this._rhiWaiting = true;
+				this._sleeping = true;
+				if ( !this._renderer.GpuEvents ) {
+					this.ScheduleCooperativeTurn();
+				}
+				return;
+			}
+		}
+		this._rhiWaiting = false;
+		const fresh = this._before!() === true;
+
+		Trace.SetWaiting( "render.noState", !fresh );
+		if ( !fresh ) {
+			this._sleeping = this._uncapped;
+			return;
+		}
+		this._sleeping = false;
+		this._fresh = true;
+		this.Draw();
+		if ( this._uncapped ) {
+			this._kick();
+		}
+	}
+
 	/** One outstanding timer; a real yield even for a fractional deadline. */
-	private ScheduleCooperativeTurn(): void {
+	private ScheduleCooperativeTurn( delay = 1 ): void {
 		if ( this._cooperativeTimer === null ) {
 			this._cooperativeTimer = setTimeout( () => {
 				this._cooperativeTimer = null;
 				this._kick();
-			}, 1 );
+			}, delay );
 		}
 	}
 
@@ -495,6 +565,8 @@ const FlushPool = ( pool: CsInstances ): void => pool.Flush();
  */
 export class CsrRegistry implements WorkerRegistry {
 	public OnGltfLoaded?: ( entityId: number ) => void;
+
+	public Dispatch?: ( run: () => void ) => void;
 
 	private readonly _entries = new Map<number, Entry>();
 
@@ -964,13 +1036,21 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 		this.SetEntry( id, loading );
 		model.then( ( loaded ) => {
-			// (removed, or spawned again, while it loaded)
-			if ( this._entries.get( id ) !== loading ) {
-				return;
+			const apply = (): void => {
+				// Recheck on execution: Clear/remove may precede this task.
+				if ( this._entries.get( id ) !== loading ) {
+					return;
+				}
+				this._scene.SpawnModel( id, loaded, loading.Pose );
+				this.SetEntry( id, { Own: true } );
+				this.OnGltfLoaded?.( id );
+			};
+
+			if ( this.Dispatch ) {
+				this.Dispatch( apply );
+			} else {
+				apply();
 			}
-			this._scene.SpawnModel( id, loaded, loading.Pose );
-			this.SetEntry( id, { Own: true } );
-			this.OnGltfLoaded?.( id );
 		}, ( error: Error ) => {
 			Logger.LogError(
 				`[CSRender] the model ${ url } did not `
