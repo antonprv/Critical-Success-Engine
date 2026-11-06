@@ -60,7 +60,7 @@ describe( "the render worker's scene on CSRender", () => {
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
-		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false, fifoStages: false, syncPresent: false } );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false, fifoStages: false, forkSync: false } );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
@@ -545,9 +545,16 @@ describe( "the render worker's scene on CSRender", () => {
 		},
 	);
 
-	it( "fork-sync presents one frame per display callback and does not tick while the GPU queue is full", async () => {
+	it( "fork-sync follows t.MaxFPS and does not wait for the display", async () => {
+		vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
 		let now = 5000;
-		vi.spyOn( performance, "now" ).mockImplementation( () => now );
+		let park = false;
+		vi.spyOn( performance, "now" ).mockImplementation( () => {
+			if ( park ) {
+				now += 0.05;
+			}
+			return now;
+		} );
 		const { three, Make } = Three();
 		const made = await CsrWorkerScene.Create( Init(), { Make } );
 		const renderer = ( made as unknown as {
@@ -558,71 +565,82 @@ describe( "the render worker's scene on CSRender", () => {
 			frames.push( run );
 		} );
 		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
+		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
 		const before = vi.fn( () => true );
-		const loop = scene as unknown as { Tick(): void; _kick: () => void; };
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
 
 		scene.RememberPacing( "fork-sync" );
 		scene.Uncap();
+		loop._kick = vi.fn();
+		loop.Tick(); // the loop is not installed yet
+		expect( loop._kick ).toHaveBeenCalledTimes( 1 );
+		expect( before ).not.toHaveBeenCalled();
+		expect( frames ).toHaveLength( 0 );
 		expect( renderer.ShowEveryMs ).toBe( 0 );
-		expect( renderer.OnGpuProgress ).toBeNull();
+		expect( renderer.OnGpuProgress ).toEqual( expect.any( Function ) );
 		expect( scene.GpuInfo ).toMatchObject( {
-			uncappedPacing: "fork-sync", syncPresent: true,
+			uncappedPacing: "fork-sync", forkSync: true,
 		} );
-		frames.pop()!(); // the loop is not installed yet: keep the slot, do not draw
-		expect( before ).not.toHaveBeenCalled();
-		expect( three.render ).not.toHaveBeenCalled();
 		scene.RunRenderLoop( before );
-		expect( frames ).toHaveLength( 1 );
-		scene.Uncap( "fork-sync" ); // a new slot replaces one already waiting
-		expect( frames ).toHaveLength( 2 );
-		frames.shift()!();
-		expect( before ).not.toHaveBeenCalled();
-		expect( frames ).toHaveLength( 1 );
-		scene.Wake();
-		loop.Tick(); // a channel kick is not another present slot
-		expect( frames ).toHaveLength( 1 );
-		expect( before ).not.toHaveBeenCalled();
+		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
+		expect( frames ).toHaveLength( 0 );
 		busy.mockReturnValue( true );
-		frames.pop()!();
+		loop.Tick();
 		expect( busy ).toHaveBeenLastCalledWith( 2 );
 		expect( before ).not.toHaveBeenCalled();
 		expect( three.render ).not.toHaveBeenCalled();
-		expect( frames ).toHaveLength( 1 );
+		expect( vi.getTimerCount() ).toBe( 0 );
+		const parked = loop._kick.mock.calls.length;
+		renderer.OnGpuProgress!();
+		renderer.OnGpuProgress!();
+		expect( loop._kick ).toHaveBeenCalledTimes( parked + 1 );
+		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( false );
+		loop.Tick();
+		expect( vi.getTimerCount() ).toBe( 1 );
+		vi.advanceTimersByTime( 1 );
+		expect( loop._kick ).toHaveBeenCalledTimes( parked + 2 );
+		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
 		busy.mockReturnValue( false );
 		before.mockReturnValueOnce( false );
-		frames.pop()!();
+		loop.Tick();
 		expect( before ).toHaveBeenCalledTimes( 1 );
 		expect( three.render ).not.toHaveBeenCalled();
-		frames.pop()!();
+		scene.Wake();
+		expect( loop._kick ).toHaveBeenCalledTimes( parked + 3 );
+		loop.Tick();
 		expect( before ).toHaveBeenCalledTimes( 2 );
 		expect( three.render ).toHaveBeenCalledTimes( 1 );
-		scene.SetFrameLimit( false, 20 );
-		now = 5020;
-		frames.pop()!();
-		expect( before ).toHaveBeenCalledTimes( 2 );
-		now = 5050;
-		frames.pop()!();
+		scene.SetFrameLimit( false, 5000 );
+		now = 5000.05;
+		park = true;
+		loop.Tick();
 		expect( before ).toHaveBeenCalledTimes( 3 );
-		expect( three.render ).toHaveBeenCalledTimes( 2 );
-		const queued = frames.length;
-
+		expect( vi.getTimerCount() ).toBe( 0 );
+		park = false;
+		scene.SetFrameLimit( false, 20 );
+		now += 10;
+		loop.Tick();
+		expect( before ).toHaveBeenCalledTimes( 3 );
+		expect( vi.getTimerCount() ).toBe( 1 );
+		vi.advanceTimersByTime( 50 );
+		now += 50;
+		loop.Tick();
+		expect( before ).toHaveBeenCalledTimes( 4 );
+		expect( three.render ).toHaveBeenCalledTimes( 3 );
 		scene.SetFrameLimit( true, 0 );
 		expect( scene.GpuInfo["uncappedPacing"] ).toBe( "display" );
-		expect( frames ).toHaveLength( queued + 1 );
-		frames.shift()!();
-		expect( three.render ).toHaveBeenCalledTimes( 2 );
-		frames.shift()!();
-		expect( three.render ).toHaveBeenCalledTimes( 3 );
+		expect( scene.GpuInfo["forkSync"] ).toBe( false );
+		expect( frames ).toHaveLength( 1 );
+		frames.pop()!();
+		expect( three.render ).toHaveBeenCalledTimes( 4 );
+		loop._kick = vi.fn();
 		scene.SetFrameLimit( false, 0 );
 		expect( renderer.ShowEveryMs ).toBe( 0 );
-		expect( scene.GpuInfo["syncPresent"] ).toBe( true );
-		loop._kick = () => undefined;
+		expect( scene.GpuInfo["forkSync"] ).toBe( true );
 		scene.Uncap( "throughput" );
 		expect( renderer.ShowEveryMs ).toBe( 4 );
-		expect( scene.GpuInfo["syncPresent"] ).toBe( false );
 		expect( renderer.OnGpuProgress ).toBeNull();
-		frames.pop()!(); // the slot queued before the policy changed does not draw
-		expect( three.render ).toHaveBeenCalledTimes( 3 );
+		expect( scene.GpuInfo["forkSync"] ).toBe( false );
 	} );
 
 	it( "switches between the display's rate and uncapped at once, and holds t.MaxFPS", async () => {

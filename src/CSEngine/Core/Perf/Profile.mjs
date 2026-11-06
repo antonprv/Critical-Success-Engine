@@ -78,8 +78,8 @@ async function VerifyPacing( page, expected ) {
 			if ( expected === "fork-fifo" && info.fifoStages !== true ) {
 				throw new Error( "The served build did not activate the FIFO CPU stages" );
 			}
-			if ( expected === "fork-sync" && info.syncPresent !== true ) {
-				throw new Error( "The served build did not activate display-synced presents" );
+			if ( expected === "fork-sync" && info.forkSync !== true ) {
+				throw new Error( "The served build did not activate the VSync-off frame fence" );
 			}
 			console.log( `[profile] served pacing=${ info.uncappedPacing }` );
 			return;

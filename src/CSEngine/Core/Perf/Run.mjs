@@ -261,8 +261,8 @@ async function Measure( page, url, scenario ) {
 	if ( Pacing === "fork-fifo" && active.fifoStages !== true ) {
 		throw new Error( "The served build did not activate the FIFO CPU stages" );
 	}
-	if ( Pacing === "fork-sync" && active.syncPresent !== true ) {
-		throw new Error( "The served build did not activate display-synced presents" );
+	if ( Pacing === "fork-sync" && active.forkSync !== true ) {
+		throw new Error( "The served build did not activate the VSync-off frame fence" );
 	}
 	// from here on every frame counts: the loading screen is gone, a player is
 	// looking (block O: hitches are measured, not waited out)
@@ -403,7 +403,7 @@ function Report( machine, browserVersion, gpu, rows, flags ) {
 		`- Sampling: worker rings are drained every ${ SampleIntervalMs } ms throughout each window; saturated reads fail instead of silently dropping early frames.`,
 		`- Pacing: ${ Display ? "display (ordinary worker requestAnimationFrame); diagnostic only, capacity gates above remain unchanged and do not certify display smoothness; no uncapped baseline comparison or update" : Pacing === "throughput" ? "uncapped (maximum engine throughput)" : "uncapped scheduling experiment; diagnostic only, original capacity gates remain unchanged; no capacity-baseline comparison or update" }. Frame samples measure engine draws, not confirmed monitor presentations or input-to-display latency.`,
 		`- Input: ${ Moving ? "A/D strafe alternating every 500 ms in each measured window; separate output, no stationary baseline comparison or update" : "the scenario's ordinary input" }.`,
-		`- Uncapped policy: ${ Pacing }. Yield: 1 ms turns without GPU spin; queue: 8 WebGPU / 3 GL completions; cooperative: both. Pipeline: game-frame lead 2 until render submission, original GPU scheduler; pipeline-rhi: lead 2 plus 8/3 completions, WebGPU event wake (GL timer fallback); pipeline-batch: pipeline with synchronous WebGPU submission batches and ordering barriers; fork-fifo: FIFO packets and separate N-1 CPU fence rings; fork-sync: one presented frame per display interval, one unanswered game tick, two GPU submissions. Throughput retains the original scheduler and limits.`,
+		`- Uncapped policy: ${ Pacing }. Yield: 1 ms turns without GPU spin; queue: 8 WebGPU / 3 GL completions; cooperative: both. Pipeline: game-frame lead 2 until render submission, original GPU scheduler; pipeline-rhi: lead 2 plus 8/3 completions, WebGPU event wake (GL timer fallback); pipeline-batch: pipeline with synchronous WebGPU submission batches and ordering barriers; fork-fifo: FIFO packets and separate N-1 CPU fence rings; fork-sync: VSync off, t.MaxFPS remainder only, one unanswered game tick, two GPU submissions. Throughput retains the original scheduler and limits.`,
 		"",
 		"## Results",
 		"",
