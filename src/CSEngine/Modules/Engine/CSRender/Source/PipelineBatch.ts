@@ -19,9 +19,13 @@ import type { GpuInstanceUpload } from "./GpuInstanceUpload";
 import type { MeshArena } from "./MeshArena";
 import type { MultiDrawList } from "./MultiDrawList";
 
-/** WebGPU draws with `firstInstance`. WebGL2 keeps one draw per pool. */
-export function ShouldBatch( backend: CsBackend ): boolean {
-	return backend === "WebGPU";
+/**
+ * The combined draw is off. On WebGPU it submitted the triangles and then
+ * skipped the pools, but the boxes did not appear (entities-10k, 2026-11-07).
+ * Per-pool draws stay until those positions land.
+ */
+export function ShouldBatch( _backend: CsBackend ): boolean {
+	return false;
 }
 
 /**
@@ -58,8 +62,8 @@ export class PipelineBatch {
 		this.Mesh.castShadow = true;
 		this.Mesh.receiveShadow = true;
 		this.Mesh.renderOrder = 100000;
-		this.Mesh.count = 0;
-		this.Mesh.visible = false;
+		this.Mesh.count = 1;
+		this.Mesh.visible = true;
 		( this.Mesh.userData as { cseMultiDraw?: MultiDrawList; } )
 			.cseMultiDraw = _commands;
 		upload.Attach(
@@ -90,8 +94,6 @@ export class PipelineBatch {
 			const pool = pools[i]!;
 
 			this._pools[i] = pool;
-			( pool.Mesh.userData as { cseCovered?: boolean; } ).cseCovered
-				= true;
 		}
 		this._poolCount = count;
 	}
@@ -123,8 +125,14 @@ export class PipelineBatch {
 			this._ids.addUpdateRange( 0, total );
 		}
 		this._ids.needsUpdate = true;
-		this.Mesh.count = total;
-		this.Mesh.visible = total > 0;
+		this.Mesh.count = Math.max( total, 1 );
+		this.Mesh.visible = true;
+		const cover = total > 0;
+
+		for ( let i = 0; i < this._poolCount; i++ ) {
+			( this._pools[i]!.Mesh.userData as { cseCovered?: boolean; } )
+				.cseCovered = cover;
+		}
 	}
 
 	private Grow( needed: number ): void {

@@ -18,7 +18,7 @@ import { PipelineBatch, ShouldBatch } from "../Source/PipelineBatch";
 
 describe( "one submit for every pooled mesh", () => {
 	it( "batches on WebGPU only", () => {
-		expect( ShouldBatch( "WebGPU" ) ).toBe( true );
+		expect( ShouldBatch( "WebGPU" ) ).toBe( false );
 		expect( ShouldBatch( "WebGL2" ) ).toBe( false );
 		expect( ShouldBatch( "WebGL1" ) ).toBe( false );
 	} );
@@ -127,7 +127,10 @@ describe( "one submit for every pooled mesh", () => {
 		quiet.Adopt( view.Arena );
 		batch.SetPools( [ quiet, unused ], 2 );
 		batch.Prepare( camera );
-		expect( batch.Mesh.visible ).toBe( false );
+		expect( batch.Mesh.visible ).toBe( true );
+		expect( batch.Mesh.count ).toBe( 1 );
 		expect( batch.Commands.Count ).toBe( 0 );
+		expect( ( quiet.Mesh.userData as { cseCovered?: boolean; } ).cseCovered )
+			.toBe( false );
 	} );
 } );

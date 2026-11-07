@@ -726,6 +726,7 @@ export class CsrRegistry implements WorkerRegistry {
 			}
 			if ( this._batch ) {
 				this._batch.SetPools( this._drawn, this._drawnCount );
+				this._batch.Prepare( this._scene.Camera );
 			}
 		} );
 	}
