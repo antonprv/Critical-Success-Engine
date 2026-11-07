@@ -781,6 +781,10 @@ describe( "the game's entities in CSRender", () => {
 		scene.BeforeRender.forEach( ( before ) => before() );
 		expect( scene.StaticBundle.version ).toBe( bundle + 1 );
 		expect( ( pools[0] as InstancedMesh ).count ).toBe( 0 );
+		expect( scene.Commands.Count ).toBe( 3 );
+		expect( scene.Commands.Offsets[1] ).toBeGreaterThan(
+			scene.Commands.Offsets[0]!,
+		);
 		expect( pools.map( ( mesh ) => mesh.renderOrder ).sort() )
 			.toEqual( [ 0, 1, 2, 3 ] );
 		expect( registry.Describe( 7 ) ).toBeNull();

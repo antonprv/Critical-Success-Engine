@@ -708,8 +708,12 @@ export class CsrRegistry implements WorkerRegistry {
 			this._queue.Sort();
 			const order = this._queue.Order;
 
+			this._scene.Commands.Clear();
 			for ( let i = 0; i < this._queue.Count; i++ ) {
-				this._drawn[order[i]!]!.Mesh.renderOrder = i;
+				const pool = this._drawn[order[i]!]!;
+
+				pool.Mesh.renderOrder = i;
+				this._scene.Commands.Push( pool.Span!, pool.Mesh.count );
 			}
 		} );
 	}
@@ -1043,6 +1047,7 @@ export class CsrRegistry implements WorkerRegistry {
 				this._scene.StaticBundle,
 			);
 			pool.DrawMesh = this._pools.size;
+			pool.Adopt( this._scene.Arena );
 			this._pools.set( key, pool );
 		}
 		return pool;

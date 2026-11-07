@@ -49,7 +49,7 @@ describe( "the draw queue", () => {
 		const queue = new DrawQueue();
 
 		for ( let i = 0; i < 20; i++ ) {
-			queue.Push( 1, i, 0, 0 );
+			queue.Push( 1, i, 0, 0, false );
 		}
 		queue.Sort();
 		expect( queue.Order[0] ).toBe( 0 );
@@ -57,8 +57,8 @@ describe( "the draw queue", () => {
 		const order = queue.Order;
 
 		queue.Clear();
-		queue.Push( 3, 1, 0, 1 );
-		queue.Push( 2, 1, 0, 1 );
+		queue.Push( 3, 1, 0, 1, false );
+		queue.Push( 2, 1, 0, 1, false );
 		queue.Sort();
 		expect( queue.Order ).toBe( order );
 		expect( Array.from( queue.Order.subarray( 0, 2 ) ) ).toEqual( [ 1, 0 ] );

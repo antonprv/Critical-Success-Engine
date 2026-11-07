@@ -16,6 +16,7 @@ import {
 } from "three/webgpu";
 import { ExtractPlanes, FrustumFloats, Outside } from "./InstanceCull";
 import type { GpuInstanceUpload } from "./GpuInstanceUpload";
+import type { MeshArena, MeshSpan } from "./MeshArena";
 
 type Tuple3 = [number, number, number];
 
@@ -166,6 +167,20 @@ export class CsInstances {
 
 	/** Mesh id in the frame's draw key. The registry assigns it. */
 	public DrawMesh = 0;
+
+	private _span: MeshSpan | null = null;
+
+	/** This pool's range in the shared mesh buffer, once adopted. */
+	public get Span(): MeshSpan | null {
+		return this._span;
+	}
+
+	/** Copies the geometry into the arena. Once per pool. */
+	public Adopt( arena: MeshArena ): void {
+		if ( this._span === null ) {
+			this._span = arena.Add( this._geometry );
+		}
+	}
 
 	/** An entity's instance; its slot. */
 	public Add( id: number, pose: readonly number[], color: Tuple3 ): number {

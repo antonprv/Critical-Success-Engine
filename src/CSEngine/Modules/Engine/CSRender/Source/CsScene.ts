@@ -38,6 +38,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { CsLights } from "./CsLights";
 import type { CsModel } from "./CsModels";
+import { MeshArena } from "./MeshArena";
+import { MultiDrawList } from "./MultiDrawList";
 
 type Tuple3 = [number, number, number];
 
@@ -176,6 +178,12 @@ export class CsScene {
 	 * children one by one.
 	 */
 	public readonly StaticBundle = new BundleGroup();
+
+	/** Every pooled primitive, packed for one multi-draw per pipeline. */
+	public readonly Arena = new MeshArena();
+
+	/** This frame's multi-draw of {@link CsScene.Arena}. */
+	public readonly Commands = new MultiDrawList();
 
 	/**
 	 * What shades every entity's material besides its own look (the SDF
