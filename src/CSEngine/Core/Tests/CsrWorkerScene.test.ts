@@ -798,7 +798,8 @@ describe( "the game's entities in CSRender", () => {
 		scene.BeforeRender.forEach( ( before ) => before() );
 		expect( scene.StaticBundle.version ).toBe( bundle + 1 );
 		scene.BeforeRender.forEach( ( before ) => before() );
-		expect( scene.StaticBundle.version ).toBe( bundle + 1 );
+		// recorded again: a frozen WebGPU bundle drops the pools
+		expect( scene.StaticBundle.version ).toBe( bundle + 2 );
 		expect( ( pools[0] as InstancedMesh ).count ).toBe( 0 );
 		expect( scene.Commands.Count ).toBe( 3 );
 		expect( scene.Commands.Offsets[1] ).toBeGreaterThan(

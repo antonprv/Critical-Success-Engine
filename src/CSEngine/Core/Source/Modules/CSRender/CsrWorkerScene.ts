@@ -675,14 +675,6 @@ export class CsrRegistry implements WorkerRegistry {
 		this._drawnCount++;
 	};
 
-	private _bundleDirty = false;
-
-	private readonly _note = ( pool: CsInstances ): void => {
-		if ( pool.Redraw ) {
-			this._bundleDirty = true;
-		}
-	};
-
 	private readonly _settle = ( pool: CsInstances ): void => {
 		pool.Settle();
 	};
@@ -705,11 +697,10 @@ export class CsrRegistry implements WorkerRegistry {
 		_scene.BeforeRender.push( () => {
 			this._pools.forEach( FlushPool );
 			this._pools.forEach( this._cull );
-			this._bundleDirty = false;
-			this._pools.forEach( this._note );
-			if ( this._bundleDirty ) {
-				this._scene.StaticBundle.needsUpdate = true;
-			}
+			// A frozen WebGPU render bundle stops drawing these pools after a
+			// few seconds (third-person and top-down, 2026-11-07). Record it
+			// again every frame until a replay keeps the same picture.
+			this._scene.StaticBundle.needsUpdate = true;
 			this._pools.forEach( this._settle );
 			this._queue.Clear();
 			this._drawnCount = 0;
