@@ -4,6 +4,7 @@
 import {
 	AnimationMixer,
 	BatchedMesh,
+	BundleGroup,
 	BoxGeometry,
 	CapsuleGeometry,
 	Color,
@@ -170,6 +171,13 @@ export class CsScene {
 	public readonly Lights = new CsLights( this.Scene, this.Camera );
 
 	/**
+	 * Instance pools live here. WebGPU records the group as one render
+	 * bundle and keeps it while nothing in it changed. WebGL draws the
+	 * children one by one.
+	 */
+	public readonly StaticBundle = new BundleGroup();
+
+	/**
 	 * What shades every entity's material besides its own look (the SDF
 	 * world's occlusion): given each material once, the ones there and every
 	 * new one, until taken away.
@@ -215,6 +223,7 @@ export class CsScene {
 	private readonly _materials = new Map<number, NodeMaterial>();
 
 	public constructor( private readonly _options: CsSceneOptions = {} ) {
+		this.Scene.add( this.StaticBundle );
 		this.SetClearColor( 0.08, 0.1, 0.14 );
 		this.Camera.position.set( 0, 8, 13 );
 		this.Camera.lookAt( 0, 1, 0 );

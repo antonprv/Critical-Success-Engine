@@ -11,6 +11,7 @@ import {
 	type BufferGeometry,
 	type Camera,
 	type Material,
+	type Object3D,
 	type Scene,
 } from "three/webgpu";
 import { ExtractPlanes, FrustumFloats, Outside } from "./InstanceCull";
@@ -105,13 +106,22 @@ export class CsInstances {
 	/** The attribute currently holds `_kept`, not the frustum list. */
 	private _showingKept = true;
 
+	private _listed = -1;
+
+	/** The bundle must be recorded again: matrices or the two lists differ. */
+	private _redraw = false;
+
+	private _parent!: Object3D;
+
 	public constructor(
 		private readonly _scene: Scene,
 		private readonly _geometry: BufferGeometry,
 		private readonly _material: Material,
 		private _capacity = 16,
 		private readonly _upload: GpuInstanceUpload | null = null,
+		parent: Object3D | null = null,
 	) {
+		this._parent = parent ?? _scene;
 		this._mesh = this.Make( _capacity );
 		this._poses = new Float64Array( _capacity * PoseStride );
 		if ( _upload && !_geometry.boundingSphere ) {
@@ -147,6 +157,11 @@ export class CsInstances {
 
 	public get Count(): number {
 		return this._ids.length;
+	}
+
+	/** Matrices or a split cull list changed since the last settle. */
+	public get Redraw(): boolean {
+		return this._redraw;
 	}
 
 	/** Mesh id in the frame's draw key. The registry assigns it. */
@@ -257,7 +272,9 @@ export class CsInstances {
 			return;
 		}
 		this._dirty = false;
-		this._mesh.count = this._ids.length;
+		if ( !this._drawIds ) {
+			this._mesh.count = this._ids.length;
+		}
 		const matrices = this._mesh.instanceMatrix;
 
 		// the slots that changed alone (all of them after a Grow: lo 0), in
@@ -266,9 +283,11 @@ export class CsInstances {
 			this._range.start = this._lo * 16;
 			this._range.count = ( this._hi - this._lo + 1 ) * 16;
 			matrices.needsUpdate = true;
+			this._redraw = true;
 		}
 		if ( this._colorsDirty && this._mesh.instanceColor ) {
 			this._mesh.instanceColor.needsUpdate = true;
+			this._redraw = true;
 		}
 		this.PublishTable();
 		this.FillKept();
@@ -362,7 +381,7 @@ export class CsInstances {
 	 * owner's).
 	 */
 	public Dispose(): void {
-		this._scene.remove( this._mesh );
+		this._parent.remove( this._mesh );
 		this._mesh.dispose();
 	}
 
@@ -386,7 +405,7 @@ export class CsInstances {
 		// whenever it sets that
 		mesh.instanceMatrix.updateRanges = this._ranges;
 		mesh.instanceMatrix.clearUpdateRanges = KeepRanges;
-		this._scene.add( mesh );
+		this._parent.add( mesh );
 		return mesh;
 	}
 
@@ -409,7 +428,7 @@ export class CsInstances {
 		}
 		this._poses = new Float64Array( this._capacity * PoseStride );
 		this._poses.set( poses );
-		this._scene.remove( old );
+		this._parent.remove( old );
 		old.dispose();
 		// a new buffer: all of it to the GPU
 		this._lo = 0;
@@ -476,6 +495,22 @@ export class CsInstances {
 		}
 		this._seenCount = count;
 		this._view = camera;
+		const same = this.SameList(
+			this._seen,
+			count,
+			this._kept,
+			this._keptCount,
+		);
+
+		if ( !same ) {
+			this._redraw = true;
+		}
+	}
+
+	/** Unchanged pools stay static so a recorded bundle can be replayed. */
+	public Settle(): void {
+		this._mesh.static = !this._redraw;
+		this._redraw = false;
 	}
 
 	/** The draw list for this camera: culled, or every shown slot. */
@@ -536,9 +571,31 @@ export class CsInstances {
 		this.Show( this._kept, count, true );
 	}
 
+	private SameList(
+		left: Uint32Array,
+		leftCount: number,
+		right: Uint32Array,
+		rightCount: number,
+	): boolean {
+		if ( leftCount !== rightCount ) {
+			return false;
+		}
+		for ( let i = 0; i < leftCount; i++ ) {
+			if ( left[i] !== right[i] ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private Show( source: Uint32Array, count: number, kept: boolean ): void {
 		const draw = this._drawIds!;
+		const same = kept === this._showingKept
+			&& this.SameList( this._order, this._listed, source, count );
 
+		if ( same ) {
+			return;
+		}
 		this._order.set( source.subarray( 0, count ) );
 		draw.clearUpdateRanges();
 		if ( count > 0 ) {
@@ -546,7 +603,9 @@ export class CsInstances {
 		}
 		draw.needsUpdate = true;
 		this._mesh.count = count;
+		this._listed = count;
 		this._showingKept = kept;
+		this._redraw = true;
 	}
 
 	/** A slot's matrix from its pose: rotation, then position (scale 1). */

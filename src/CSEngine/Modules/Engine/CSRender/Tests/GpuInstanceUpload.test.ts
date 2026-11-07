@@ -177,6 +177,53 @@ describe( "a pool writing the shared table", () => {
 		expect( plain.Mesh.instanceColor ).not.toBeNull();
 	} );
 
+	it( "keeps a render bundle while the draw list does not change", () => {
+		const view = new CsScene();
+		const upload = new GpuInstanceUpload( "storage" );
+		const pool = new CsInstances(
+			view.Scene,
+			new BoxGeometry(),
+			new MeshLambertNodeMaterial(),
+			4,
+			upload,
+			view.StaticBundle,
+		);
+		const camera = new PerspectiveCamera( 50, 1, 0.1, 40 );
+
+		camera.position.set( 0, 0, 10 );
+		camera.lookAt( 0, 0, 0 );
+		expect( pool.Mesh.parent ).toBe( view.StaticBundle );
+		pool.Add( 1, Pose, [ 1, 0, 0 ] );
+		pool.Add( 2, [ 0.2, 0, 0, 0, 0, 0, 1 ], [ 0, 1, 0 ] );
+		pool.Add( 3, [ 0.4, 0, 0, 0, 0, 0, 1 ], [ 0, 0, 1 ] );
+		pool.SetVisible( 1, false );
+		pool.Flush();
+		expect( pool.Redraw ).toBe( true );
+		const version = view.StaticBundle.version;
+
+		if ( pool.Redraw ) {
+			view.StaticBundle.needsUpdate = true;
+		}
+		pool.Settle();
+		expect( view.StaticBundle.version ).toBe( version + 1 );
+		expect( pool.Mesh.static ).toBe( false );
+		pool.SetColor( 0, [ 0, 1, 0 ] );
+		pool.Flush();
+		expect( pool.Redraw ).toBe( false );
+		pool.Cull( camera );
+		expect( pool.Redraw ).toBe( false );
+		pool.Settle();
+		expect( pool.Mesh.static ).toBe( true );
+		pool.SetVisible( 1, true );
+		pool.SetVisible( 2, false );
+		pool.Flush();
+		expect( pool.Redraw ).toBe( true );
+		pool.Cull( camera );
+		expect( pool.Redraw ).toBe( true );
+		pool.Settle();
+		expect( pool.Mesh.static ).toBe( false );
+	} );
+
 	it( "reads the data texture, keeps a prepared sphere, and rebuilds when the buffer grows", () => {
 		const scene = new Scene();
 		const view = new CsScene();

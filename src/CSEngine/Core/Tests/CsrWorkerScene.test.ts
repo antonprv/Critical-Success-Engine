@@ -745,7 +745,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( scene.InstanceUpload.Kind ).toBe( "texture" );
 		expect( scene.InstanceUpload.Texture ).not.toBeNull();
 		expect( scene.InstanceUpload.Table.Dirty() ).toBeNull();
-		const pooled = scene.Csr.Scene.children.find( ( child ) => child instanceof InstancedMesh );
+		const pooled = scene.Csr.StaticBundle.children.find( ( child ) => child instanceof InstancedMesh );
 
 		expect( ( pooled!.material as { positionNode?: unknown; } ).positionNode ).toBeTruthy();
 	} );
@@ -758,7 +758,7 @@ describe( "the game's entities in CSRender", () => {
 		registry.Spawn( 3, { shape: RendMesh.Sphere, diameter: 1 }, Pose, undefined, 3 );
 		registry.Spawn( 4, { shape: RendMesh.Capsule, radius: 0.5, height: 2 }, Pose, undefined, 4 );
 		registry.Spawn( 5, { shape: RendMesh.Cylinder, diameter: 1, height: 1 }, Pose, undefined, 5 );
-		const pools = scene.Scene.children.filter( ( c ) => c instanceof InstancedMesh );
+		const pools = scene.StaticBundle.children.filter( ( c ) => c instanceof InstancedMesh );
 
 		expect( pools ).toHaveLength( 4 );
 		expect( registry.Describe( 2 ) ).toEqual( { Position: [ 2, 0, 0 ], Rotation: [ 0, 0, 0, 1 ], Color: [ 0.75, 0.78, 0.82 ], Visible: true, Batched: true } );
@@ -773,8 +773,13 @@ describe( "the game's entities in CSRender", () => {
 		registry.Remove( 99 );
 		expect( registry.Describe( 2 ) ).toMatchObject( { Position: [ 2, 0, 0 ], Visible: false } );
 		registry.Remove( 2 );
-		// before a frame, what changed goes to the GPU
+		// before a frame, what changed goes to the GPU and the bundle
+		const bundle = scene.StaticBundle.version;
+
 		scene.BeforeRender.forEach( ( before ) => before() );
+		expect( scene.StaticBundle.version ).toBe( bundle + 1 );
+		scene.BeforeRender.forEach( ( before ) => before() );
+		expect( scene.StaticBundle.version ).toBe( bundle + 1 );
 		expect( ( pools[0] as InstancedMesh ).count ).toBe( 0 );
 		expect( pools.map( ( mesh ) => mesh.renderOrder ).sort() )
 			.toEqual( [ 0, 1, 2, 3 ] );

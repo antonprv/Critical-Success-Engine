@@ -666,6 +666,18 @@ export class CsrRegistry implements WorkerRegistry {
 		this._drawnCount++;
 	};
 
+	private _bundleDirty = false;
+
+	private readonly _note = ( pool: CsInstances ): void => {
+		if ( pool.Redraw ) {
+			this._bundleDirty = true;
+		}
+	};
+
+	private readonly _settle = ( pool: CsInstances ): void => {
+		pool.Settle();
+	};
+
 	private readonly _models = new Map<string, Promise<CsModel>>();
 
 	private _loaders: Promise<CsModels> | null = null;
@@ -684,6 +696,12 @@ export class CsrRegistry implements WorkerRegistry {
 		_scene.BeforeRender.push( () => {
 			this._pools.forEach( FlushPool );
 			this._pools.forEach( this._cull );
+			this._bundleDirty = false;
+			this._pools.forEach( this._note );
+			if ( this._bundleDirty ) {
+				this._scene.StaticBundle.needsUpdate = true;
+			}
+			this._pools.forEach( this._settle );
 			this._queue.Clear();
 			this._drawnCount = 0;
 			this._pools.forEach( this._submit );
@@ -1022,6 +1040,7 @@ export class CsrRegistry implements WorkerRegistry {
 				this._scene.Shaded( CsScene.Lit() ),
 				16,
 				this._upload,
+				this._scene.StaticBundle,
 			);
 			pool.DrawMesh = this._pools.size;
 			this._pools.set( key, pool );
