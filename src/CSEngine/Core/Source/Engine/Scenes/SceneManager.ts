@@ -184,6 +184,17 @@ export class SceneManager {
 					+ this._engine.Sdf.LoadError,
 			);
 		}
+		this._engine.Ui.LoadProgress(
+			sceneId,
+			"Compiling shaders…",
+			0.28,
+		);
+		if ( !( await WithTimeout( this._engine.Render.Sync( true ), 30_000 ) ) ) {
+			Logger.LogWarning(
+				"[SceneManager] the SDF shaders did not compile in time; "
+					+ `continuing "${ sceneId }" anyway.`,
+			);
+		}
 	}
 
 	private async SpawnEntities(

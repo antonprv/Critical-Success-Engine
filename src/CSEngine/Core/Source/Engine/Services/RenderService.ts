@@ -133,9 +133,13 @@ export class RenderService {
 		this.Post( { operation: RendOpType.ClearScene } );
 	}
 
-	public Sync(): Task {
+	public Sync( shaders = false ): Task {
 		return this._sync.Begin(
-			( token ) => this.Post( { operation: RendOpType.Sync, token } ),
+			( token ) => this.Post( {
+				operation: RendOpType.Sync,
+				token,
+				...shaders ? { shaders: true } : {},
+			} ),
 		);
 	}
 

@@ -106,6 +106,20 @@ describe( "the render worker's scene on CSRender", () => {
 		vi.unstubAllGlobals();
 	} );
 
+	it( "posted work runs two tasks a turn and keeps the rest", async () => {
+		const { Make } = Three();
+		const scene = await CsrWorkerScene.Create( Init(), { Make } );
+		const ran: number[] = [];
+
+		scene.Post( () => ran.push( 1 ) );
+		scene.Post( () => ran.push( 2 ) );
+		scene.Post( () => ran.push( 3 ) );
+		expect( scene.Drain( 2 ) ).toBe( true );
+		expect( ran ).toEqual( [ 1, 2 ] );
+		expect( scene.Drain( 2 ) ).toBe( false );
+		expect( ran ).toEqual( [ 1, 2, 3 ] );
+	} );
+
 	it( "r.GpuTime: each frame's GPU time a \"gpu\" span from its start, read every 16 frames, one read at a time", async () => {
 		const frames: ( () => void )[] = [];
 		const reads: ( ( frames: Array<[ number, number ]> ) => void )[] = [];

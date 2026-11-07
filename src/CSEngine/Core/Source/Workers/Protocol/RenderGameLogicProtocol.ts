@@ -76,7 +76,7 @@ export type GameLogicToRenderMessage =
 	| { operation: RendOpType.SetVisible; entityId: number; visible: boolean; }
 	| { operation: RendOpType.SetColor; entityId: number; color: Tuple3; }
 	| { operation: RendOpType.SetEnvironment; clearColor: Tuple3; }
-	| { operation: RendOpType.Sync; token: number; };
+	| { operation: RendOpType.Sync; token: number; shaders?: boolean; };
 
 export type RenderToGameLogicMessage =
 	| { type: RenderMsg.Ready; }

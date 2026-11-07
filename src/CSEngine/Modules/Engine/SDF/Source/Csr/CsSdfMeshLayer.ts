@@ -68,6 +68,9 @@ export class CsSdfMeshLayer {
 
 	private readonly _meshes = new Map<string, Mesh>();
 
+	/** False while the world's shaders compile: chunks stay out of the frame. */
+	private _reveal = true;
+
 	private readonly _palette: readonly Rgb[];
 
 	private readonly _shadowLevels: number;
@@ -166,6 +169,22 @@ export class CsSdfMeshLayer {
 		return update;
 	}
 
+	/** Hide chunks until the colour and shadow shaders have compiled. */
+	public Hold(): void {
+		this._reveal = false;
+		for ( const mesh of this._meshes.values() ) {
+			mesh.visible = false;
+		}
+	}
+
+	/** The shaders are ready: the chunks may draw. */
+	public Reveal(): void {
+		this._reveal = true;
+		for ( const mesh of this._meshes.values() ) {
+			mesh.visible = true;
+		}
+	}
+
 	/** Drops every chunk (a new scene). */
 	public Clear(): void {
 		for ( const key of [ ...this._meshes.keys() ] ) {
@@ -210,6 +229,7 @@ export class CsSdfMeshLayer {
 		const mesh = new Mesh( this.Geometry( chunk ), this.Material );
 
 		mesh.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+		mesh.visible = this._reveal;
 		// the world, not a body: presses no grass, occludes nothing
 		mesh.userData["cseBody"] = false;
 		mesh.receiveShadow = true;

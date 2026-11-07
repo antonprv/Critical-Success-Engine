@@ -4,7 +4,7 @@
 import type { SdfVolume } from "../Bricks/SdfVolume";
 import type { FormulaBase } from "../Field/Formula/FormulaBase";
 import type { Aabb } from "../Spatial/Aabb";
-import type { Material } from "three/webgpu";
+import { BoxGeometry, Mesh, type Material } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { SdfToRender } from "../Engine/SdfProtocol";
@@ -62,6 +62,11 @@ export interface CsSdfReceiverOptions extends Omit<
 	 * on WebGL1). Default true.
 	 */
 	Cone?: boolean;
+	/**
+	 * Compiles a mesh's shaders before it is shown (the loading screen waits).
+	 * Absent: chunks draw at once and compile on the first frame.
+	 */
+	Compile?: ( mesh: Mesh ) => Promise<unknown>;
 }
 
 /**
@@ -106,6 +111,12 @@ export class CsSdfRenderReceiver {
 
 	private readonly _distances = new Float64Array( MaxOccluders );
 
+	/** The current world's shader compile (resolved: none in flight). */
+	private _warm: Promise<void> = Promise.resolve();
+
+	/** Syncs that arrived before the world existed. */
+	private _waiting: Array<() => void> | null = null;
+
 	public constructor(
 		private readonly _scene: CsScene,
 		private readonly _options: CsSdfReceiverOptions = {},
@@ -142,6 +153,19 @@ export class CsSdfRenderReceiver {
 	/** The current scene's grass (null: none, or no volume yet). */
 	public get Grass(): CsSdfGrassLayer | null {
 		return this._world?.Grass ?? null;
+	}
+
+	/**
+	 * Resolves when this world's colour and shadow shaders have compiled.
+	 * If the world has not begun yet, when the next one has.
+	 */
+	public Warm(): Promise<void> {
+		if ( this._world ) {
+			return this._warm;
+		}
+		return new Promise( ( resolve ) => {
+			( this._waiting ??= [] ).push( resolve );
+		} );
 	}
 
 	/** Takes a message; true if something to draw changed. */
@@ -204,6 +228,49 @@ export class CsSdfRenderReceiver {
 		return true;
 	}
 
+	/**
+	 * Compiles the chunk material (colour and the sun's shadow) and the
+	 * dynamic hulls before the chunks are shown. Without a compiler the
+	 * chunks draw immediately.
+	 */
+	private WarmShaders( hulls: Mesh | null, march: Mesh | null ): void {
+		const compile = this._options.Compile;
+
+		if ( !compile ) {
+			this._warm = Promise.resolve();
+			this.ReleaseWaiters();
+			return;
+		}
+		this._layer.Hold();
+		const probe = new Mesh(
+			new BoxGeometry( 1, 1, 1 ),
+			this._layer.Material,
+		);
+
+		probe.castShadow = true;
+		probe.receiveShadow = true;
+		this._scene.StaticBundle.add( probe );
+		const meshes = [ probe, hulls, march ].filter(
+			( mesh ): mesh is Mesh => mesh !== null,
+		);
+
+		this._warm = Promise.all(
+			meshes.map( ( mesh ) => compile( mesh ).then( () => undefined, () => undefined ) ),
+		).then( () => {
+			this._scene.StaticBundle.remove( probe );
+			probe.geometry.dispose();
+			this._layer.Reveal();
+			this.ReleaseWaiters();
+		} );
+	}
+
+	private ReleaseWaiters(): void {
+		const waiting = this._waiting;
+
+		this._waiting = null;
+		waiting?.forEach( ( resolve ) => resolve() );
+	}
+
 	public Dispose(): void {
 		this.Reset( null );
 		this._layer.Dispose();
@@ -244,10 +311,12 @@ export class CsSdfRenderReceiver {
 		);
 		if ( shadows === null ) {
 			this._layer = new CsSdfMeshLayer(
-				this._scene.Scene,
+				this._scene.StaticBundle,
 				null,
 				this._options,
 			);
+			this._warm = Promise.resolve();
+			this.ReleaseWaiters();
 			return;
 		}
 		const nodes = new SdfNodes();
@@ -255,7 +324,7 @@ export class CsSdfRenderReceiver {
 
 		lighting.SetPalette( this._options.Palette ?? CsDefaultPalette );
 		this._layer = new CsSdfMeshLayer(
-			this._scene.Scene,
+			this._scene.StaticBundle,
 			null,
 			{ ...this._options, Nodes: nodes },
 		);
@@ -270,7 +339,7 @@ export class CsSdfRenderReceiver {
 		const proxies = marched
 			? null
 			: new CsSdfProxies(
-				this._scene.Scene,
+				this._scene.StaticBundle,
 				nodes,
 				lighting,
 				16,
@@ -279,7 +348,7 @@ export class CsSdfRenderReceiver {
 			);
 		const march = marched
 			? new CsSdfRaymarchLayer(
-				this._scene.Scene,
+				this._scene.StaticBundle,
 				nodes,
 				lighting,
 				lit,
@@ -324,6 +393,7 @@ export class CsSdfRenderReceiver {
 
 		this._scene.BeforeRender.push( world.Before );
 		this._scene.Passes.push( world.Pass );
+		this.WarmShaders( proxies?.Mesh ?? null, march?.Mesh ?? null );
 		if ( world.Occlusion ) {
 			this._scene.AddShading( world.Occlusion );
 		}
@@ -389,7 +459,7 @@ export class CsSdfRenderReceiver {
 			world.Nodes.SetVolume( part );
 			if ( world.GrassOptions ) {
 				world.Grass ??= new CsSdfGrassLayer(
-					this._scene.Scene,
+					this._scene.StaticBundle,
 					world.Nodes,
 					world.GrassOptions,
 					this._options.Palette ?? CsDefaultPalette,

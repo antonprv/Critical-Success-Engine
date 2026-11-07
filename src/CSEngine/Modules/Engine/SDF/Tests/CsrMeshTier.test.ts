@@ -137,4 +137,27 @@ describe( "the receiver on CSRender", () => {
 		new CsSdfRenderReceiver( sized, { ShadowMapSize: 512 } ).Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: true } } );
 		expect( [ never.Lights.Shadows, sized.Lights.Sun.shadow.mapSize.x ] ).toEqual( [ false, 512 ] );
 	} );
+
+	it( "hides chunks until the colour and shadow shaders have compiled", async () => {
+		const pending: Array<() => void> = [];
+		const compile = vi.fn( () => new Promise<void>( ( resolve ) => {
+			pending.push( resolve );
+		} ) );
+		const csr = new CsScene();
+		const receiver = new CsSdfRenderReceiver( csr, { Compile: compile } );
+		const before = receiver.Warm();
+
+		receiver.Handle( {
+			Type: "begin", Epoch: 1, Settings: { Shadows: true },
+		} );
+		receiver.Handle( {
+			Type: "chunks", Epoch: 1, Built: [ Chunk( "a" ) ], Removed: [],
+		} );
+		expect( receiver.Layer.MeshOf( "a" )!.visible ).toBe( false );
+		expect( compile ).toHaveBeenCalled();
+		pending.forEach( ( resolve ) => resolve() );
+		await before;
+		await receiver.Warm();
+		expect( receiver.Layer.MeshOf( "a" )!.visible ).toBe( true );
+	} );
 } );

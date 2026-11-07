@@ -129,13 +129,39 @@ async function Csr(
 		const sdf = new CsSdfRenderReceiver( csr.Scene.Csr, {
 			Shadows: message.shadows ?? true,
 			Occlusion: message.sdfOcclusion ?? true,
+			Compile: ( mesh ) => csr.Scene.Compile( mesh ),
 		} );
 
 		message.sdfPort.onmessage = ( e: MessageEvent<SdfToRender> ) => {
-			Backend( () => {
-				if ( sdf.Handle( e.data ) ) {
-					csr.Scene.Wake();
+			const data = e.data;
+
+			// One chunk (or one other message) a task: the same cooperative
+			// turns as the rest of the frame, not a burst beside them.
+			if ( data.Type === "chunks" && data.Built.length > 1 ) {
+				for ( const chunk of data.Built ) {
+					csr.Scene.Post( () => {
+						sdf.Handle( {
+							Type: "chunks",
+							Epoch: data.Epoch,
+							Built: [ chunk ],
+							Removed: [],
+						} );
+					} );
 				}
+				if ( data.Removed.length > 0 ) {
+					csr.Scene.Post( () => {
+						sdf.Handle( {
+							Type: "chunks",
+							Epoch: data.Epoch,
+							Built: [],
+							Removed: data.Removed,
+						} );
+					} );
+				}
+				return;
+			}
+			csr.Scene.Post( () => {
+				sdf.Handle( data );
 			} );
 		};
 		sdfReceiver = sdf;
@@ -372,8 +398,20 @@ function HandleGameLogicMessage(
 			snapshots?.Release( message.frameId );
 			freshFrame = true;
 			break;
-		case RendOp.Sync:
-			Post( { type: RenderMsg.SyncAck, token: message.token } );
+		case RendOp.Sync: {
+			const ack = (): void => Post( {
+				type: RenderMsg.SyncAck,
+				token: message.token,
+			} );
+
+			// The loading screen stays up until the SDF shaders exist, so the
+			// first frame is not empty, then shadows, then the world.
+			if ( message.shaders && sdfReceiver ) {
+				void sdfReceiver.Warm().then( ack, ack );
+			} else {
+				ack();
+			}
 			break;
+		}
 	}
 }

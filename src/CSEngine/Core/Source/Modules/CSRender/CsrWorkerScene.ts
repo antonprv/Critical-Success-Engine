@@ -287,6 +287,29 @@ export class CsrWorkerScene implements WorkerScene {
 	/** Display loops started: only the newest runs. */
 	private _loops = 0;
 
+	public Compile( mesh: unknown ): Promise<void> {
+		return this._renderer.Compile( mesh, this.Csr );
+	}
+
+	private readonly _posted: Array<() => void> = [];
+
+	/** Queues work onto the frame loop and wakes it. */
+	public Post( task: () => void ): void {
+		this._posted.push( task );
+		this.Wake();
+	}
+
+	/** Runs up to `budget` posted tasks. True when some remain. */
+	public Drain( budget: number ): boolean {
+		let left = budget;
+
+		while ( left > 0 && this._posted.length > 0 ) {
+			this._posted.shift()!();
+			left--;
+		}
+		return this._posted.length > 0;
+	}
+
 	public Wake(): void {
 		Trace.SetWaiting( "render.noState", false );
 		this._dirty = true;
@@ -334,9 +357,14 @@ export class CsrWorkerScene implements WorkerScene {
 			this.TickUncapped();
 			return;
 		}
+		const more = this.Drain( 2 );
+
 		if ( this._before!() === true ) {
 			this._dirty = true;
 			this._fresh = true;
+		}
+		if ( more ) {
+			this.ScheduleCooperativeTurn();
 		}
 		if ( this._minFrameMs > 0 ) {
 			const early = this._times[0]! + this._minFrameMs
@@ -359,7 +387,12 @@ export class CsrWorkerScene implements WorkerScene {
 			this._kick();
 			return;
 		}
+		const more = this.Drain( 2 );
+
 		if ( this.HoldForMaxFps() ) {
+			if ( more ) {
+				this.ScheduleCooperativeTurn();
+			}
 			return;
 		}
 		const busy = this._renderer.GpuBusy( GpuFramesInFlight );
@@ -376,14 +409,20 @@ export class CsrWorkerScene implements WorkerScene {
 		const fresh = this._before() === true;
 
 		Trace.SetWaiting( "render.noState", !fresh );
-		if ( !fresh ) {
+		if ( !fresh && !more ) {
 			this._sleeping = true;
 			return;
 		}
 		this._sleeping = false;
-		this._fresh = true;
-		this.Draw();
-		this._kick();
+		if ( fresh ) {
+			this._fresh = true;
+			this.Draw();
+		}
+		if ( more ) {
+			this.ScheduleCooperativeTurn();
+		} else {
+			this._kick();
+		}
 	}
 
 	/**
