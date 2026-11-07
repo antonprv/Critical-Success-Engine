@@ -177,6 +177,7 @@ export class KinematicBody extends PhysicsBody {
 	 * there - like the bodies it pushes, not ahead of them.
 	 */
 	public override OnPhysicsUpdate(): void {
+		this.Transform.DrawScriptRotation = true;
 		this.Engine.Physics.SetKinematicTarget(
 			this.Entity.Id,
 			this.Transform.ToFlat(),

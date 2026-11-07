@@ -93,6 +93,17 @@ export class Transform {
 		}
 	}
 
+	/**
+	 * Drawn rotation is the script's, not the physics timeline's. A
+	 * kinematic spinner sets this: the body still carries the rotation,
+	 * and the mesh must show the same turn.
+	 */
+	public set DrawScriptRotation( enabled: boolean ) {
+		if ( this._slot >= 0 ) {
+			this._store!.ScriptRotation[this._slot] = enabled ? 1 : 0;
+		}
+	}
+
 	private _isPhysicsDriven = false;
 
 	/** Shared dense histories, taken lazily on the first physics pose. */
@@ -170,11 +181,23 @@ export class Transform {
 			this._history.WriteInterpolated(
 				this._historySlot, at, out, offset,
 			);
+			this.WriteScriptRotation( out, offset );
 			return;
 		}
 		out[offset] = this.Position.X;
 		out[offset + 1] = this.Position.Y;
 		out[offset + 2] = this.Position.Z;
+		out[offset + 3] = this.Rotation.X;
+		out[offset + 4] = this.Rotation.Y;
+		out[offset + 5] = this.Rotation.Z;
+		out[offset + 6] = this.Rotation.W;
+	}
+
+	/** Overlay the live script rotation when this body asked for it. */
+	private WriteScriptRotation( out: Float64Array, offset: number ): void {
+		if ( this._slot < 0 || this._store!.ScriptRotation[this._slot] !== 1 ) {
+			return;
+		}
 		out[offset + 3] = this.Rotation.X;
 		out[offset + 4] = this.Rotation.Y;
 		out[offset + 5] = this.Rotation.Z;

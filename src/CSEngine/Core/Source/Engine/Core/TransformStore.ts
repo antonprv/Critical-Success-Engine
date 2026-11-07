@@ -38,6 +38,13 @@ export class TransformStore implements PoseArrays {
 	/** Its compact history slot, or -1 before a first physics pose. */
 	public HistorySlots = new Int32Array( 64 ).fill( -1 );
 
+	/**
+	 * 1: a kinematic body. Position is drawn from the physics timeline;
+	 * rotation stays the script's, so a spinner is not left on the pose
+	 * the body had when the step was recorded.
+	 */
+	public ScriptRotation = new Uint8Array( 64 );
+
 	/** Cold transitions only; no callback for an unchanged physics pose. */
 	public OnInterpolationChanged: ( ( slot: number ) => void ) | null = null;
 
@@ -70,6 +77,7 @@ export class TransformStore implements PoseArrays {
 		this.Sent.fill( NaN, at, at + PoseStride );
 		this.Interpolated[slot] = 0;
 		this.HistorySlots[slot] = -1;
+		this.ScriptRotation[slot] = 0;
 		return slot;
 	}
 
@@ -86,15 +94,18 @@ export class TransformStore implements PoseArrays {
 		const interpolated = new Uint8Array( this.Interpolated.length * 2 );
 		const histories = new Int32Array( this.HistorySlots.length * 2 )
 			.fill( -1 );
+		const scriptRotation = new Uint8Array( this.ScriptRotation.length * 2 );
 
 		poses.set( this.Poses );
 		sent.set( this.Sent );
 		interpolated.set( this.Interpolated );
 		histories.set( this.HistorySlots );
+		scriptRotation.set( this.ScriptRotation );
 		this.Poses = poses;
 		this.Sent = sent;
 		this.Interpolated = interpolated;
 		this.HistorySlots = histories;
+		this.ScriptRotation = scriptRotation;
 	}
 }
 

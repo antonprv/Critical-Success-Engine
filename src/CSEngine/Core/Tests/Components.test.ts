@@ -470,6 +470,15 @@ describe( "physics body components", () => {
 			// drawn on the physics' timeline (the step it gets there), like
 			// the bodies it pushes
 			expect( e.Transform.IsPhysicsDriven ).toBe( true );
+			// a later spin is what the mesh shows, not the recorded step
+			e.Transform.Rotation.CopyFrom(
+				Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ),
+			);
+			const drawn = new Float64Array( 7 );
+
+			e.Transform.WriteInterpolated( 0, drawn, 0 );
+			expect( drawn[4] ).toBeCloseTo( Math.sin( Math.PI / 4 ) );
+			expect( drawn[6] ).toBeCloseTo( Math.cos( Math.PI / 4 ) );
 		},
 	);
 } );

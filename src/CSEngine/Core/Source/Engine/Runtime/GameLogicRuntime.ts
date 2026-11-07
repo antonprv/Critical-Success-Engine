@@ -790,6 +790,14 @@ export class GameLogicRuntime {
 
 			if ( interpolated[slot] === 1 ) {
 				histories.WriteInterpolated( historySlots[slot]!, at, pose, 0 );
+				// A kinematic spinner: the mesh turns with the script, not
+				// with the pose recorded for the physics step.
+				if ( world.Poses.ScriptRotation[slot] === 1 ) {
+					pose[3] = poses[a + 3]!;
+					pose[4] = poses[a + 4]!;
+					pose[5] = poses[a + 5]!;
+					pose[6] = poses[a + 6]!;
+				}
 				source = pose;
 				s = 0;
 			}
