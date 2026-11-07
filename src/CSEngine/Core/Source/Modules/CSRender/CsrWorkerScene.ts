@@ -7,6 +7,8 @@ import {
 	CsModels,
 	CsRenderer,
 	CsScene,
+	GpuInstanceUpload,
+	InstanceUploadKind,
 	type CsInstanceInfo,
 	type CsModel,
 	type CsRendererOptions,
@@ -90,6 +92,12 @@ export class CsrWorkerScene implements WorkerScene {
 
 	private _channel: MessageChannel | null = null;
 
+	/**
+	 * The shared instance table for this scene's pools. WebGPU stores it;
+	 * WebGL keeps it in a float texture. WebGL1 does not draw from it.
+	 */
+	public InstanceUpload!: GpuInstanceUpload;
+
 	public constructor(
 		private readonly _renderer: CsRenderer,
 		private readonly _canvas: OffscreenCanvas,
@@ -99,6 +107,9 @@ export class CsrWorkerScene implements WorkerScene {
 	) {
 		// the frame's parts as spans within "render" (the profiler nests them)
 		_renderer.Timer = this.Perf;
+		this.InstanceUpload = new GpuInstanceUpload(
+			InstanceUploadKind( _renderer.Backend ),
+		);
 	}
 
 	/** Starts CSRender on the worker's canvas, as the page asked. */
@@ -648,6 +659,7 @@ export class CsrRegistry implements WorkerRegistry {
 		/** Pools of instances; without instancing, a mesh per primitive. */
 		private readonly _pooled = true,
 		private readonly _directPhysics = false,
+		private readonly _upload: GpuInstanceUpload | null = null,
 	) {
 		// what changed in the pools goes to the GPU once, before a frame
 		// (forEach with a kept callback: no iterator a frame)
@@ -978,6 +990,8 @@ export class CsrRegistry implements WorkerRegistry {
 				this._scene.Scene,
 				CsScene.Shaped( CsrRegistry.Shape( mesh ) ),
 				this._scene.Shaded( CsScene.Lit() ),
+				16,
+				this._upload,
 			);
 			this._pools.set( key, pool );
 		}

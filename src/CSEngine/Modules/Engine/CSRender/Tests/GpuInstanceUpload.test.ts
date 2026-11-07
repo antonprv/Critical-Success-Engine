@@ -1,0 +1,165 @@
+/* eslint-disable @cse/max-len */
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import {
+	BoxGeometry,
+	BufferGeometry,
+	MeshLambertMaterial,
+	MeshLambertNodeMaterial,
+	Scene,
+	Sphere,
+	Vector3,
+} from "three/webgpu";
+import {
+	CsInstances,
+	CsScene,
+	GenerateGlsl,
+	GenerateWgsl,
+	GpuInstanceFloats,
+	GpuInstanceTable,
+	GpuInstanceUpload,
+	InstanceUploadKind,
+} from "../Source/Index";
+
+const Pose = [ 1, 2, 3, 0, 0, 0, 1 ];
+
+describe( "the instance table on the GPU", () => {
+	it( "picks a storage buffer on WebGPU and a data texture otherwise", () => {
+		expect( InstanceUploadKind( "WebGPU" ) ).toBe( "storage" );
+		expect( InstanceUploadKind( "WebGL2" ) ).toBe( "texture" );
+		expect( InstanceUploadKind( "WebGL1" ) ).toBe( "texture" );
+	} );
+
+	it( "uploads only the dirty span of a storage buffer", () => {
+		const upload = new GpuInstanceUpload( "storage", new GpuInstanceTable( 4 ) );
+
+		expect( upload.Claim( 0 ) ).toEqual( { Base: 0, Replaced: false } );
+		expect( upload.Publish() ).toBeNull();
+		const claimed = upload.Claim( 2 );
+
+		expect( claimed ).toEqual( { Base: 0, Replaced: false } );
+		expect( upload.Attribute!.array ).toBe( upload.Table.Data );
+		upload.Table.Write( 1, [ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1 ], [ 0.5, 0.25, 1 ], 0, 1 );
+		const published = upload.Publish();
+
+		expect( published ).toEqual( {
+			Dirty: { Start: GpuInstanceFloats, Count: GpuInstanceFloats },
+			Replaced: false,
+		} );
+		expect( upload.Attribute!.updateRanges ).toEqual( [
+			{ start: GpuInstanceFloats, count: GpuInstanceFloats },
+		] );
+		expect( upload.Publish() ).toBeNull();
+		upload.Dispose();
+		expect( upload.Attribute ).toBeNull();
+	} );
+
+	it( "uploads the dirty rows of a float data texture and replaces it when the table grows", () => {
+		const upload = new GpuInstanceUpload( "texture", new GpuInstanceTable( 1 ) );
+
+		upload.Claim( 1 );
+		const first = upload.Texture!;
+
+		expect( first.image.width ).toBe( 10 );
+		expect( first.image.data ).toBe( upload.Table.Data );
+		upload.Table.Write( 0, [ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ], 0, 1 );
+		expect( upload.Publish()!.Replaced ).toBe( false );
+		expect( upload.Texture!.updateRanges ).toEqual( [ { start: 0, count: 1 } ] );
+		const grown = upload.Claim( 4 );
+
+		expect( grown.Base ).toBe( 1 );
+		expect( grown.Replaced ).toBe( true );
+		expect( upload.Texture ).not.toBe( first );
+		expect( upload.Texture!.image.height ).toBe( upload.Table.Capacity );
+		upload.Dispose();
+		expect( upload.Texture ).toBeNull();
+	} );
+} );
+
+describe( "a pool writing the shared table", () => {
+	it( "copies changed slots and the draw reads the storage buffer", () => {
+		const scene = new Scene();
+		const view = new CsScene();
+		const upload = new GpuInstanceUpload( "storage", new GpuInstanceTable( 4 ) );
+		const material = new MeshLambertNodeMaterial();
+		const pool = new CsInstances( scene, new BoxGeometry(), material, 4, upload );
+
+		pool.Add( 1, Pose, [ 1, 0, 0 ] );
+		pool.Flush();
+		const data = upload.Table.Data;
+
+		expect( Array.from( data.subarray( 12, 16 ) ) ).toEqual( [ 1, 2, 3, 1 ] );
+		expect( Array.from( data.subarray( 28, 32 ) ) ).toEqual( [ 1, 2, 3, 1 ] );
+		expect( data[32] ).toBe( 1 );
+		expect( data[36] ).toBe( 0 );
+		expect( data[37] ).toBeCloseTo( Math.sqrt( 0.75 ) );
+		expect( upload.Publish() ).toBeNull();
+		expect( material.positionNode ).toBeTruthy();
+		const shaders = GenerateWgsl( pool.Mesh, view.Scene, view.Camera );
+
+		expect( shaders.Vertex ).toMatch( /storage|array<vec4/ );
+		pool.SetColor( 0, [ 0, 1, 0 ] );
+		pool.Flush();
+		expect( data[33] ).toBe( 1 );
+		pool.SetVisible( 0, false );
+		pool.Flush();
+		expect( data[12] ).toBe( 0 );
+		pool.Add( 2, [ 4, 0, 0, 0, 0, 0, 1 ], [ 0, 0, 1 ] );
+		pool.Remove( 0 );
+		pool.Flush();
+		expect( data[12] ).toBe( 4 );
+		pool.Remove( 0 );
+		pool.Flush();
+		expect( upload.Table.Dirty() ).toBeNull();
+		const wide = new GpuInstanceUpload( "storage", new GpuInstanceTable( 32 ) );
+		const kept = new MeshLambertNodeMaterial();
+		const growing = new CsInstances( scene, new BoxGeometry(), kept, 2, wide );
+
+		growing.Add( 1, Pose, [ 1, 1, 1 ] );
+		growing.Add( 2, Pose, [ 1, 1, 1 ] );
+		const version = kept.version;
+
+		growing.Add( 3, Pose, [ 1, 1, 1 ] );
+		expect( kept.version ).toBe( version );
+	} );
+
+	it( "reads the data texture, keeps a prepared sphere, and rebuilds when the buffer grows", () => {
+		const scene = new Scene();
+		const view = new CsScene();
+		const geometry = new BoxGeometry();
+
+		geometry.boundingSphere = new Sphere( new Vector3(), 3 );
+		const upload = new GpuInstanceUpload( "texture", new GpuInstanceTable( 1 ) );
+		const material = new MeshLambertNodeMaterial();
+		const pool = new CsInstances( scene, geometry, material, 1, upload );
+
+		pool.Add( 1, Pose, [ 1, 1, 1 ] );
+		pool.Flush();
+		expect( upload.Table.Data[37] ).toBe( 3 );
+		const glsl = GenerateGlsl( pool.Mesh, view.Scene, view.Camera );
+
+		expect( glsl.Vertex ).toMatch( /texelFetch|textureLod/ );
+		const version = material.version;
+
+		pool.Add( 2, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ] );
+		expect( material.version ).toBe( version + 1 );
+		pool.Flush();
+		expect( upload.Table.Capacity ).toBeGreaterThan( 1 );
+	} );
+
+	it( "still uploads when the material has no node position", () => {
+		const scene = new Scene();
+		const upload = new GpuInstanceUpload( "storage" );
+		const material = new MeshLambertMaterial();
+		const geometry = new BufferGeometry();
+		const pool = new CsInstances( scene, geometry, material, 2, upload );
+
+		pool.Add( 1, Pose, [ 1, 0, 0 ] );
+		pool.Flush();
+		expect( "positionNode" in material ).toBe( false );
+		expect( upload.Table.Data[12] ).toBe( 1 );
+		expect( upload.Attribute!.updateRanges[0]!.count ).toBe( GpuInstanceFloats );
+	} );
+} );

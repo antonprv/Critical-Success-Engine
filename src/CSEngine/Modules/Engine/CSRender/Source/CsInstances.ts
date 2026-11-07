@@ -9,6 +9,7 @@ import {
 	type Material,
 	type Scene,
 } from "three/webgpu";
+import type { GpuInstanceUpload } from "./GpuInstanceUpload";
 
 type Tuple3 = [number, number, number];
 
@@ -60,14 +61,37 @@ export class CsInstances {
 
 	private readonly _color = new Color();
 
+	/** Slots of the shared table this pool owns (lo > hi: none). */
+	private _tLo = Infinity;
+
+	private _tHi = -1;
+
+	private _base = 0;
+
+	private _slotBase: { value: number; } | null = null;
+
+	private readonly _radius: number;
+
 	public constructor(
 		private readonly _scene: Scene,
 		private readonly _geometry: BufferGeometry,
 		private readonly _material: Material,
 		private _capacity = 16,
+		private readonly _upload: GpuInstanceUpload | null = null,
 	) {
 		this._mesh = this.Make( _capacity );
 		this._poses = new Float64Array( _capacity * PoseStride );
+		if ( _upload && !_geometry.boundingSphere ) {
+			_geometry.computeBoundingSphere();
+		}
+		this._radius = _geometry.boundingSphere?.radius ?? 0;
+		if ( _upload ) {
+			const claimed = _upload.Claim( _capacity );
+
+			this._base = claimed.Base;
+			this._slotBase = _upload.SlotBase( claimed.Base );
+			this.AttachDraw();
+		}
 	}
 
 	/** The mesh that draws them (it is replaced when the pool grows). */
@@ -130,6 +154,7 @@ export class CsInstances {
 		);
 		this._colorsDirty = true;
 		this._dirty = true;
+		this.Touch( slot );
 	}
 
 	/** A hidden instance is drawn at no size (its pose is kept). */
@@ -194,6 +219,7 @@ export class CsInstances {
 		if ( this._colorsDirty ) {
 			this._mesh.instanceColor!.needsUpdate = true;
 		}
+		this.PublishTable();
 		this._lo = Infinity;
 		this._hi = -1;
 		this._colorsDirty = false;
@@ -204,6 +230,63 @@ export class CsInstances {
 		this._lo = Math.min( this._lo, slot );
 		this._hi = Math.max( this._hi, slot );
 		this._dirty = true;
+		this.Touch( slot );
+	}
+
+	/** A slot's row in the shared table changed. */
+	private Touch( slot: number ): void {
+		if ( !this._upload ) {
+			return;
+		}
+		this._tLo = Math.min( this._tLo, slot );
+		this._tHi = Math.max( this._tHi, slot );
+	}
+
+	/** A node material reads the table for its position. */
+	private AttachDraw(): void {
+		if ( !( "positionNode" in this._material ) ) {
+			return;
+		}
+		this._upload!.Attach(
+			this._material as { positionNode: unknown; },
+			this._slotBase!,
+		);
+	}
+
+	/** Copies the touched slots into the table and uploads the dirty span. */
+	private PublishTable(): void {
+		const upload = this._upload;
+
+		if ( !upload || this._tLo > this._tHi ) {
+			return;
+		}
+		const last = Math.min( this._tHi, this._ids.length - 1 );
+
+		for ( let slot = this._tLo; slot <= last; slot++ ) {
+			this.WriteTable( slot );
+		}
+		upload.Publish();
+		this._tLo = Infinity;
+		this._tHi = -1;
+	}
+
+	private WriteTable( slot: number ): void {
+		const upload = this._upload;
+		const matrix = this._mesh.instanceMatrix.array;
+		const at = slot * 16;
+		const color = slot * 3;
+
+		upload!.Table.Write(
+			this._base + slot,
+			matrix.subarray( at, at + 16 ),
+			[
+				this._colors[color]!,
+				this._colors[color + 1]!,
+				this._colors[color + 2]!,
+			],
+			0,
+			this._radius,
+		);
 	}
 
 	public Describe( slot: number ): CsInstanceInfo {
@@ -273,6 +356,17 @@ export class CsInstances {
 		this._hi = this._capacity - 1;
 		this._colorsDirty = true;
 		this._dirty = true;
+		if ( this._upload && this._slotBase ) {
+			const claimed = this._upload.Claim( this._capacity );
+
+			this._base = claimed.Base;
+			this._slotBase.value = claimed.Base;
+			if ( claimed.Replaced ) {
+				this._material.needsUpdate = true;
+			}
+			this._tLo = 0;
+			this._tHi = this._ids.length - 1;
+		}
 	}
 
 	/** A slot's matrix from its pose: rotation, then position (scale 1). */

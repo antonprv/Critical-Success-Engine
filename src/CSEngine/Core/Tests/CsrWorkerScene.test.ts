@@ -740,6 +740,14 @@ describe( "the game's entities in CSRender", () => {
 		// an entity of the scene's own: compiled by the renderer
 		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, Pose, undefined, 2 );
 		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalled() );
+		registry.Spawn( 3, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 3 );
+		scene.Csr.BeforeRender.forEach( ( before ) => before() );
+		expect( scene.InstanceUpload.Kind ).toBe( "texture" );
+		expect( scene.InstanceUpload.Texture ).not.toBeNull();
+		expect( scene.InstanceUpload.Table.Dirty() ).toBeNull();
+		const pooled = scene.Csr.Scene.children.find( ( child ) => child instanceof InstancedMesh );
+
+		expect( ( pooled!.material as { positionNode?: unknown; } ).positionNode ).toBeTruthy();
 	} );
 
 	it( "primitives: one pool of instances per shape and size, posed, coloured, hidden, moved", () => {

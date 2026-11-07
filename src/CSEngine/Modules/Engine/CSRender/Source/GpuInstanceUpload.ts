@@ -1,0 +1,216 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import {
+	DataTexture,
+	FloatType,
+	RGBAFormat,
+	StorageBufferAttribute,
+} from "three/webgpu";
+import * as Tsl from "three/tsl";
+import type { CsBackend } from "./Backend";
+import {
+	GpuInstanceFloats,
+	GpuInstanceTable,
+	type GpuInstanceDirty,
+} from "./GpuInstanceTable";
+
+/** One slot is this many vec4s: 40 floats. */
+export const GpuInstanceVec4s = GpuInstanceFloats / 4;
+
+/** WebGPU reads a storage buffer. WebGL2 reads a float data texture. */
+export type GpuInstanceKind = "storage" | "texture";
+
+/** What a draw uploads, and whether the GPU resource was replaced. */
+export interface GpuInstanceUploadResult {
+	Dirty: GpuInstanceDirty;
+	Replaced: boolean;
+}
+
+type NodeLike = {
+	add( other: unknown ): NodeLike;
+	mul( other: unknown ): NodeLike;
+	element( index: unknown ): NodeLike;
+	toReadOnly(): NodeLike;
+};
+
+const T = Tsl as unknown as {
+	Fn: ( body: () => unknown ) => () => unknown;
+	instanceIndex: NodeLike;
+	int: ( value: unknown ) => NodeLike;
+	ivec2: ( x: unknown, y: unknown ) => NodeLike;
+	mat4: ( ...columns: unknown[] ) => NodeLike;
+	positionGeometry: NodeLike;
+	storage: ( value: unknown, type: string, count: number ) => NodeLike;
+	textureLoad: ( texture: unknown, index: unknown ) => NodeLike;
+	uniform: ( value: number ) => { value: number; };
+};
+
+/**
+ * Storage on WebGPU, a data texture on WebGL2 (and on WebGL1, which does not
+ * instance). WebGL1 has no storage buffers.
+ */
+export function InstanceUploadKind( backend: CsBackend ): GpuInstanceKind {
+	return backend === "WebGPU" ? "storage" : "texture";
+}
+
+/**
+ * The instance table on the GPU. A pool claims a run of slots, writes them,
+ * and {@link GpuInstanceUpload.Publish} sends only the dirty span. The draw
+ * reads the current matrix from that resource.
+ */
+export class GpuInstanceUpload {
+	public readonly Table: GpuInstanceTable;
+
+	public readonly Kind: GpuInstanceKind;
+
+	private _high = 0;
+
+	private _attribute: StorageBufferAttribute | null = null;
+
+	private _texture: DataTexture | null = null;
+
+	public constructor(
+		kind: GpuInstanceKind,
+		table = new GpuInstanceTable(),
+	) {
+		this.Kind = kind;
+		this.Table = table;
+	}
+
+	/** The storage buffer, once the table has been claimed. */
+	public get Attribute(): StorageBufferAttribute | null {
+		return this._attribute;
+	}
+
+	/** The data texture, once the table has been claimed. */
+	public get Texture(): DataTexture | null {
+		return this._texture;
+	}
+
+	/**
+	 * The next `count` slots. The table grows to hold them; a new array
+	 * replaces the GPU resource.
+	 */
+	public Claim( count: number ): { Base: number; Replaced: boolean; } {
+		const base = this._high;
+
+		this._high += count;
+		if ( count > 0 ) {
+			this.Table.Ensure( this._high - 1 );
+		}
+		return { Base: base, Replaced: this.Bind() };
+	}
+
+	/**
+	 * Sends {@link GpuInstanceTable.Dirty} and clears it. Nothing to send
+	 * leaves the GPU resource alone.
+	 */
+	public Publish(): GpuInstanceUploadResult | null {
+		const dirty = this.Table.Dirty();
+
+		if ( !dirty ) {
+			return null;
+		}
+		const replaced = this.Bind();
+
+		if ( this._attribute ) {
+			this._attribute.clearUpdateRanges();
+			this._attribute.addUpdateRange( dirty.Start, dirty.Count );
+			this._attribute.needsUpdate = true;
+		}
+		if ( this._texture ) {
+			const row = dirty.Start / GpuInstanceFloats;
+			const rows = dirty.Count / GpuInstanceFloats;
+
+			this._texture.clearUpdateRanges();
+			this._texture.addUpdateRange( row, rows );
+			this._texture.needsUpdate = true;
+		}
+		this.Table.ClearDirty();
+		return { Dirty: dirty, Replaced: replaced };
+	}
+
+	/** A uniform holding this pool's first slot. */
+	public SlotBase( base: number ): { value: number; } {
+		return T.uniform( base );
+	}
+
+	/**
+	 * The mesh's position is the table's current matrix times the vertex.
+	 * Rebuilt when the GPU resource is replaced (`needsUpdate`).
+	 */
+	public Attach(
+		material: { positionNode: unknown; },
+		slotBase: { value: number; },
+	): void {
+		material.positionNode = T.Fn( () => {
+			const slot = T.instanceIndex.add( slotBase );
+
+			return this.Matrix( slot ).mul( T.positionGeometry );
+		} )();
+	}
+
+	public Dispose(): void {
+		this._texture?.dispose();
+		this._texture = null;
+		this._attribute = null;
+	}
+
+	/** The current matrix: four vec4 columns at the slot. */
+	private Matrix( slot: NodeLike ): NodeLike {
+		if ( this.Kind === "storage" ) {
+			const attribute = this._attribute!;
+			const table = T.storage(
+				attribute,
+				"vec4",
+				attribute.count,
+			).toReadOnly();
+			const base = T.int( slot ).mul( GpuInstanceVec4s );
+
+			return T.mat4(
+				table.element( base ),
+				table.element( base.add( 1 ) ),
+				table.element( base.add( 2 ) ),
+				table.element( base.add( 3 ) ),
+			);
+		}
+		const y = T.int( slot );
+		const column = ( x: number ): NodeLike => T.textureLoad(
+			this._texture,
+			T.ivec2( x, y ),
+		);
+
+		return T.mat4( column( 0 ), column( 1 ), column( 2 ), column( 3 ) );
+	}
+
+	/** Points the GPU resource at the table's current array. */
+	private Bind(): boolean {
+		const data = this.Table.Data;
+
+		if ( this.Kind === "storage" ) {
+			if ( this._attribute?.array === data ) {
+				return false;
+			}
+			const replaced = this._attribute !== null;
+
+			this._attribute = new StorageBufferAttribute( data, 4 );
+			return replaced;
+		}
+		if ( this._texture?.image.data === data ) {
+			return false;
+		}
+		const replaced = this._texture !== null;
+
+		this._texture?.dispose();
+		this._texture = new DataTexture(
+			data,
+			GpuInstanceVec4s,
+			this.Table.Capacity,
+			RGBAFormat,
+			FloatType,
+		);
+		this._texture.needsUpdate = true;
+		return replaced;
+	}
+}

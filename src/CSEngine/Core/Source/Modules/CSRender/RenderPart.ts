@@ -26,6 +26,7 @@ export const Part = {
 				() => scene.Models(),
 				scene.Instancing,
 				!!args[0].physicsPort && !!args[0].applyPhysicsPoses,
+				scene.InstanceUpload,
 			),
 		};
 	},
