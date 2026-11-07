@@ -1208,11 +1208,6 @@ describe( "AudioPlayer", () => {
 } );
 
 describe( "Antialias", () => {
-	it( "accepts only the named pacing experiments", async () => {
-		const { FramePacing } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		expect( [null, "throughput", "unknown", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo", "fork-sync"].map( FramePacing ) )
-			.toEqual( ["fork-sync", "throughput", "fork-sync", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo", "fork-sync"] );
-	} );
 	it( "reads the page's ?aa=: msaa, off, else FXAA (the default)", async () => {
 		const { Antialias } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		expect( [Antialias( "fxaa" ), Antialias( "off" ), Antialias( null ), Antialias( "x" )] )
@@ -1424,13 +1419,14 @@ describe( "GameWorkers and Orchestrator", () => {
 		}
 	} );
 
-	it( "passes an explicit pacing experiment through render init", async () => {
+	it( "passes ?uncapped to the render worker", async () => {
 		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		history.replaceState( null, "", "/?uncapped&framePacing=cooperative" );
+		history.replaceState( null, "", "/?uncapped" );
 		try {
 			const workers = new GameWorkers( Canvas(), false );
 			const init = ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
-			expect( init ).toMatchObject( { uncapped: true, uncappedPacing: "cooperative" } );
+			expect( init ).toMatchObject( { uncapped: true } );
+			expect( init ).not.toHaveProperty( "uncappedPacing" );
 			workers.Dispose();
 		} finally {
 			history.replaceState( null, "", "/" );

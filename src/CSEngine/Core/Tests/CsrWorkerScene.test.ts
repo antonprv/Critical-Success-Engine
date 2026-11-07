@@ -13,8 +13,6 @@ import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
 import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotWindow";
 import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
-import type { UncappedPacing } from "../Source/Workers/Protocol/RenderProtocol";
-
 afterEach( () => {
 	Trace.Stop();
 	vi.useRealTimers();
@@ -60,7 +58,18 @@ describe( "the render worker's scene on CSRender", () => {
 
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 450, false );
 		expect( scene.Csr.Camera.aspect ).toBeCloseTo( 800 / 450 );
-		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false, fifoStages: false, forkSync: false } );
+		expect( scene.GpuInfo ).toEqual( { renderer: "CSRender (WebGL2)", gpu: "", width: 1600, height: 900, uncappedPacing: "display", rhiBatching: false } );
+		const renderer = ( scene as unknown as {
+			_renderer: { BatchingActive: boolean; SubmissionStats: object; };
+		} )._renderer;
+		vi.spyOn( renderer, "BatchingActive", "get" ).mockReturnValue( true );
+		vi.spyOn( renderer, "SubmissionStats", "get" ).mockReturnValue( {
+			Commands: 3, Submissions: 2, MaxPending: 1, SubmitMs: 0.5,
+		} );
+		expect( scene.GpuInfo ).toMatchObject( {
+			rhiBatching: true, rhiCommands: 3, rhiSubmissions: 2,
+			rhiMaxPending: 1, rhiSubmitMs: 0.5,
+		} );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
@@ -152,32 +161,34 @@ describe( "the render worker's scene on CSRender", () => {
 		span.mockRestore();
 	} );
 
-	it( "uncapped, draws only what is new, and waits while the GPU has four frames", async () => {
+	it( "uncapped draws a new state and waits while two GPU frames are in flight", async () => {
 		Trace.Start();
 		const wait = vi.spyOn( Trace, "Wait" );
 		const { three, Make } = Three();
 		const scene = await CsrWorkerScene.Create( Init(), { Make } );
-		const renderer = ( scene as unknown as { _renderer: { GpuBusy: ( max: number ) => boolean; }; } )._renderer;
+		const renderer = ( scene as unknown as {
+			_renderer: { GpuBusy: ( max: number ) => boolean; };
+		} )._renderer;
 		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
-		let fresh = true;
+		let allow = 1;
 
 		scene.Uncap();
 		scene.RunRenderLoop( () => {
-			const was = fresh;
-			fresh = false;
-			return was;
+			if ( allow <= 0 ) {
+				return false;
+			}
+			allow--;
+			return true;
 		} );
 		await vi.waitFor( () => expect( three.render ).toHaveBeenCalledTimes( 1 ) );
-		// nothing new: asleep; woken: drawn again
 		await new Promise( ( done ) => setTimeout( done, 20 ) );
 		expect( three.render ).toHaveBeenCalledTimes( 1 );
+		allow = 1;
 		scene.Wake();
 		await vi.waitFor( () => expect( three.render ).toHaveBeenCalledTimes( 2 ) );
-		// the GPU busy: asked again at once, then every millisecond, then drawn
 		busy.mockReturnValue( true );
-		let now = 1000;
-		const clock = vi.spyOn( performance, "now" ).mockImplementation( () => ( now += 0.2 ) );
-
+		expect( busy ).toHaveBeenCalledWith( 2 );
+		allow = 1;
 		scene.Wake();
 		await new Promise( ( done ) => setTimeout( done, 20 ) );
 		expect( three.render ).toHaveBeenCalledTimes( 2 );
@@ -189,363 +200,9 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( wait.mock.calls.some( ( call ) => (
 			call[0] === "render.noState" && call[2] >= call[1]
 		) ) ).toBe( true );
-		clock.mockRestore();
-		// awake already: a Wake doesn't kick it twice
-		scene.Wake();
-		scene.Wake();
 	} );
 
-	it( "FIFO services controls while blocked and admits each packet exactly once after GPU progress", async () => {
-		const { three, Make } = Three();
-		const made = await CsrWorkerScene.Create( Init(), { Make } );
-		const renderer = ( made as unknown as {
-			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-		} )._renderer;
-		const frames: ( () => void )[] = [];
-		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
-		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
-		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-		const packets = [1, 2];
-		const submitted = vi.fn();
-		const service = vi.fn();
-		const prepare = vi.fn( () => {
-			const id = packets.shift();
-
-			if ( id === undefined ) {
-				return false;
-			}
-			scene.PoseCamera( { transform: [ id, 0, 0, 0, 0, 0, 1 ], fov: 1 } );
-			return true;
-		} );
-		const drawn: number[] = [];
-		three.render = vi.fn( () => drawn.push( scene.Csr.Camera.position.x ) );
-		scene.Uncap( "fork-fifo" );
-		loop._kick = vi.fn();
-		scene.RunRenderLoop( prepare, submitted, service );
-		expect( scene.GpuInfo["fifoStages"] ).toBe( true );
-		const channel = ( scene as unknown as {
-			_channel: { port1: { onmessage(): void; }; };
-		} )._channel;
-
-		channel.port1.onmessage();
-		scene.Wake();
-		loop.Tick();
-		expect( service ).toHaveBeenCalledTimes( 2 );
-		expect( prepare ).not.toHaveBeenCalled();
-		expect( busy ).toHaveBeenLastCalledWith( 4 );
-		expect( drawn ).toEqual( [] );
-		renderer.OnGpuProgress!();
-		const kicks = loop._kick.mock.calls.length;
-		renderer.OnGpuProgress!();
-		expect( loop._kick ).toHaveBeenCalledTimes( kicks );
-		busy.mockReturnValue( false );
-		loop.Tick();
-		loop.Tick();
-		loop.Tick();
-		expect( drawn ).toEqual( [1, 2] );
-		expect( submitted ).toHaveBeenCalledTimes( 2 );
-		// Wake without a packet cannot turn the previous state into a new frame.
-		scene.Wake();
-		loop.Tick();
-		expect( drawn ).toEqual( [1, 2] );
-		busy.mockReturnValue( true );
-		loop.Tick();
-		scene.SetFrameLimit( true, 0 );
-		const displayKicks = loop._kick.mock.calls.length;
-		renderer.OnGpuProgress!();
-		expect( loop._kick ).toHaveBeenCalledTimes( displayKicks );
-		const services = service.mock.calls.length;
-		channel.port1.onmessage(); // an old uncapped event cannot bypass rAF
-		scene.Wake();
-		expect( loop._kick ).toHaveBeenCalledTimes( displayKicks );
-		expect( service ).toHaveBeenCalledTimes( services );
-		frames.pop()!();
-		expect( service ).toHaveBeenCalledTimes( services + 1 );
-		expect( submitted ).toHaveBeenCalledTimes( 2 );
-		packets.push( 3 );
-		frames.pop()!();
-		expect( drawn ).toEqual( [1, 2, 3] );
-		expect( submitted ).toHaveBeenCalledTimes( 3 );
-		// Changing the pacing name cannot detach an installed FIFO source.
-		scene.Uncap( "throughput" );
-		busy.mockReturnValue( true );
-		loop.Tick();
-		expect( renderer.OnGpuProgress ).not.toBeNull();
-		const policyKicks = loop._kick.mock.calls.length;
-		renderer.OnGpuProgress!();
-		expect( loop._kick ).toHaveBeenCalledTimes( policyKicks + 1 );
-		busy.mockReturnValue( false );
-		packets.push( 4 );
-		loop.Tick();
-		expect( drawn ).toEqual( [1, 2, 3, 4] );
-		expect( submitted ).toHaveBeenCalledTimes( 4 );
-	} );
-
-	it( "FIFO clock changes during service hand admission to the new loop", async () => {
-		const { Make } = Three();
-		const made = await CsrWorkerScene.Create( Init(), { Make } );
-		const renderer = ( made as unknown as {
-			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-		} )._renderer;
-		const frames: ( () => void )[] = [];
-		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-		const prepare = vi.fn( () => true );
-		const submitted = vi.fn();
-		const service = vi.fn();
-
-		scene.Uncap( "fork-fifo" );
-		loop._kick = vi.fn();
-		scene.RunRenderLoop( prepare, submitted, service );
-		service.mockImplementationOnce( () => scene.SetFrameLimit( true, 0 ) );
-		loop.Tick();
-		expect( prepare ).not.toHaveBeenCalled();
-		frames.pop()!();
-		expect( submitted ).toHaveBeenCalledTimes( 1 );
-		service.mockImplementationOnce( () => scene.SetFrameLimit( false, 0 ) );
-		frames.pop()!();
-		expect( submitted ).toHaveBeenCalledTimes( 1 );
-		loop.Tick();
-		expect( submitted ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it( "FIFO coalesces GL polling and capped deadlines without consuming packets early", async () => {
-		vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
-		let now = 1000;
-		vi.spyOn( performance, "now" ).mockImplementation( () => now );
-		const { Make } = Three();
-		const made = await CsrWorkerScene.Create( Init(), { Make } );
-		const renderer = ( made as unknown as {
-			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-		} )._renderer;
-		const frames: ( () => void )[] = [];
-		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
-		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
-		const prepare = vi.fn( () => true );
-		const service = vi.fn();
-		const submitted = vi.fn();
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-
-		scene.Uncap( "fork-fifo" );
-		loop._kick = vi.fn();
-		scene.RunRenderLoop( prepare, submitted, service );
-		loop.Tick();
-		loop.Tick();
-		expect( vi.getTimerCount() ).toBe( 1 );
-		vi.advanceTimersByTime( 1 );
-		busy.mockReturnValue( false );
-		loop.Tick();
-		expect( submitted ).toHaveBeenCalledTimes( 1 );
-		scene.SetFrameLimit( false, 500 );
-		now = 1000.25;
-		loop.Tick();
-		loop.Tick();
-		expect( prepare ).toHaveBeenCalledTimes( 1 );
-		expect( service ).toHaveBeenCalledTimes( 5 );
-		expect( vi.getTimerCount() ).toBe( 1 );
-		vi.advanceTimersByTime( 2 );
-		now = 1002.25;
-		loop.Tick();
-		expect( submitted ).toHaveBeenCalledTimes( 2 );
-		scene.SetFrameLimit( true, 500 );
-		now = 1002.5;
-		frames.pop()!();
-		expect( prepare ).toHaveBeenCalledTimes( 2 );
-		expect( vi.getTimerCount() ).toBe( 0 );
-		scene.SetFrameLimit( false, 0 );
-		prepare.mockReturnValue( false );
-		loop.Tick();
-		expect( submitted ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it( "batches WebGPU submissions with the original GPU limit and restores the policy after VSync", async () => {
-		const { three, Make } = Three();
-		Object.assign( three.backend, { device: { queue: {
-			submit: vi.fn(), onSubmittedWorkDone: async () => undefined,
-		} } } );
-		const made = await CsrWorkerScene.Create( Init( { gpu: "webgpu" } ), {
-			Make, Gpu: { requestAdapter: async () => ( {} ) },
-		} );
-		const renderer = ( made as unknown as {
-			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-		} )._renderer;
-		const frames: ( () => void )[] = [];
-		const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
-		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-
-		scene.Uncap( "pipeline-batch" );
-		loop._kick = vi.fn();
-		expect( scene.GpuInfo["rhiBatching"] ).toBe( true );
-		expect( scene.GpuInfo["rhiCommands"] ).toBeUndefined(); // no batch recorded yet
-		scene.RunRenderLoop( () => true );
-		loop.Tick();
-		expect( busy ).toHaveBeenLastCalledWith( 256 );
-		expect( renderer.OnGpuProgress ).toBeNull(); // original spin scheduler
-		busy.mockReturnValue( false );
-		loop.Tick();
-		expect( scene.GpuInfo ).toMatchObject( { rhiCommands: 0, rhiSubmissions: 0, rhiMaxPending: 0 } );
-		scene.SetFrameLimit( true, 0 );
-		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "display", rhiBatching: false } );
-		expect( scene.GpuInfo["rhiCommands"] ).toBeUndefined();
-		scene.SetFrameLimit( false, 0 );
-		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "pipeline-batch", rhiBatching: true } );
-		scene.Uncap( "pipeline" );
-		expect( renderer.SubmissionBatching ).toBe( false );
-	} );
-
-	it( "does not report WebGPU batching as active on the GL fallback", async () => {
-		const { Make } = Three();
-		const scene = await CsrWorkerScene.Create( Init(), { Make } );
-
-		scene.Uncap( "pipeline-batch" );
-		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "pipeline-batch", rhiBatching: false } );
-	} );
-
-	it( "RHI admission sleeps for GPU progress without spinning or drawing on completion alone", async () => {
-		const { Make } = Three();
-		const made = await CsrWorkerScene.Create( Init(), { Make } );
-		const renderer = ( made as unknown as {
-			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-		} )._renderer;
-		const scene = new CsrWorkerScene( renderer, Init().canvas, () => {
-		} );
-		Trace.Start();
-		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
-		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
-		const draw = vi.spyOn( renderer, "Render" );
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-		scene.Uncap( "pipeline-rhi" );
-		loop._kick = vi.fn();
-		const submitted = vi.fn();
-		scene.RunRenderLoop( () => false, submitted );
-		loop.Tick();
-		expect( busy ).toHaveBeenLastCalledWith( 3 );
-		expect( loop._kick ).toHaveBeenCalledTimes( 1 );
-		renderer.OnGpuProgress!();
-		renderer.OnGpuProgress!();
-		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
-		busy.mockReturnValue( false );
-		loop.Tick();
-		expect( submitted ).toHaveBeenCalledTimes( 1 );
-		expect( draw ).toHaveBeenCalledTimes( 1 );
-		loop.Tick(); // clean: wait for a new state
-		renderer.OnGpuProgress!();
-		expect( draw ).toHaveBeenCalledTimes( 1 );
-		busy.mockReturnValue( true );
-		scene.Wake();
-		loop.Tick();
-		scene.SetFrameLimit( true, 0 );
-		const kicks = loop._kick.mock.calls.length;
-		renderer.OnGpuProgress!();
-		expect( loop._kick ).toHaveBeenCalledTimes( kicks );
-		scene.Uncap( "throughput" );
-		expect( renderer.OnGpuProgress ).toBeNull();
-	} );
-
-	it( "RHI admission falls back to one timer for GL fences", async () => {
-		vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
-		const { Make } = Three();
-		const scene = await CsrWorkerScene.Create( Init(), { Make } );
-		const renderer = ( scene as unknown as {
-			_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-		} )._renderer;
-		vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-		scene.Uncap( "pipeline-rhi" );
-		loop._kick = vi.fn();
-		scene.RunRenderLoop( () => true );
-		loop.Tick();
-		loop.Tick();
-		expect( vi.getTimerCount() ).toBe( 1 );
-		vi.advanceTimersByTime( 1 );
-		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it.each( ["yield", "cooperative"] as UncappedPacing[] )(
-		"%s coalesces timers and keeps logic progressing during GPU waits",
-		async ( pacing ) => {
-			vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
-			let now = 1000;
-			vi.spyOn( performance, "now" ).mockImplementation( () => now );
-			const { Make } = Three();
-			const made = await CsrWorkerScene.Create( Init(), { Make } );
-			const renderer = ( made as unknown as {
-				_renderer: ConstructorParameters<typeof CsrWorkerScene>[0];
-			} )._renderer;
-			const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
-			const frames: ( () => void )[] = [];
-			const scene = new CsrWorkerScene( renderer, Init().canvas, ( run ) => frames.push( run ) );
-			scene.Uncap( pacing );
-			const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-			loop._kick = vi.fn();
-			const before = vi.fn( () => true );
-			scene.RunRenderLoop( before );
-			loop.Tick();
-			now = 1000.2;
-			expect( busy ).toHaveBeenLastCalledWith( pacing === "cooperative" ? 3 : 4 );
-			loop.Tick();
-			loop.Tick();
-			expect( before ).toHaveBeenCalledTimes( 1 );
-			expect( vi.getTimerCount() ).toBe( 1 );
-			vi.advanceTimersByTime( 1 );
-			now = 1001.2;
-			busy.mockReturnValue( true );
-			loop.Tick();
-			expect( before ).toHaveBeenCalledTimes( 2 );
-			expect( vi.getTimerCount() ).toBe( 1 );
-			vi.advanceTimersByTime( 1 );
-			now = 1002.2;
-			loop.Tick();
-			expect( before ).toHaveBeenCalledTimes( 3 );
-			// A display switch cancels the pending cooperative turn.
-			scene.SetFrameLimit( true, 0 );
-			expect( vi.getTimerCount() ).toBe( 0 );
-			expect( scene.GpuInfo["uncappedPacing"] ).toBe( "display" );
-			scene.SetFrameLimit( false, 0 );
-			expect( scene.GpuInfo["uncappedPacing"] ).toBe( pacing );
-			now = 1004;
-			busy.mockReturnValue( false );
-			loop.Tick();
-			now = 1004.2;
-			loop.Tick();
-			expect( vi.getTimerCount() ).toBe( 1 );
-			const kicks = loop._kick.mock.calls.length;
-			scene.Uncap( "throughput" );
-			expect( vi.getTimerCount() ).toBe( 0 );
-			expect( loop._kick ).toHaveBeenCalledTimes( kicks + 1 );
-		},
-	);
-
-	it.each( ["WebGPU", "WebGL2", "WebGL1"] as const )(
-		"queue policy bounds %s without changing the original spin policy",
-		async ( backend ) => {
-			vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
-			let now = 1000;
-			vi.spyOn( performance, "now" ).mockImplementation( () => now );
-			const { Make } = Three();
-			const scene = await CsrWorkerScene.Create( Init(), { Make } );
-			const renderer = ( scene as unknown as { _renderer: { Backend: string; GpuBusy( max: number ): boolean; }; } )._renderer;
-			renderer.Backend = backend;
-			const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( true );
-			scene.Uncap( "queue" );
-			const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
-			loop._kick = vi.fn();
-			const before = vi.fn( () => true );
-			scene.RunRenderLoop( before );
-			loop.Tick();
-			expect( busy ).toHaveBeenCalledWith( backend === "WebGPU" ? 8 : 3 );
-			expect( before ).toHaveBeenCalledTimes( 1 );
-			expect( vi.getTimerCount() ).toBe( 0 );
-			expect( loop._kick ).toHaveBeenCalledTimes( 2 );
-			now = 1010;
-			loop.Tick();
-			expect( vi.getTimerCount() ).toBe( 1 );
-		},
-	);
-
-	it( "fork-sync follows t.MaxFPS and does not wait for the display", async () => {
+	it( "uncapped follows t.MaxFPS and does not wait for the display", async () => {
 		vi.useFakeTimers( { toFake: ["setTimeout", "clearTimeout"] } );
 		let now = 5000;
 		let park = false;
@@ -569,7 +226,6 @@ describe( "the render worker's scene on CSRender", () => {
 		const before = vi.fn( () => true );
 		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
 
-		scene.RememberPacing( "fork-sync" );
 		scene.Uncap();
 		loop._kick = vi.fn();
 		loop.Tick(); // the loop is not installed yet
@@ -578,9 +234,7 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( frames ).toHaveLength( 0 );
 		expect( renderer.ShowEveryMs ).toBe( 4 );
 		expect( renderer.OnGpuProgress ).toEqual( expect.any( Function ) );
-		expect( scene.GpuInfo ).toMatchObject( {
-			uncappedPacing: "fork-sync", forkSync: true,
-		} );
+		expect( scene.GpuInfo ).toMatchObject( { uncappedPacing: "uncapped" } );
 		scene.RunRenderLoop( before );
 		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
 		expect( frames ).toHaveLength( 0 );
@@ -622,25 +276,23 @@ describe( "the render worker's scene on CSRender", () => {
 		loop.Tick();
 		expect( before ).toHaveBeenCalledTimes( 3 );
 		expect( vi.getTimerCount() ).toBe( 1 );
+		loop.Tick();
+		expect( vi.getTimerCount() ).toBe( 1 );
 		vi.advanceTimersByTime( 50 );
 		now += 50;
 		loop.Tick();
 		expect( before ).toHaveBeenCalledTimes( 4 );
 		expect( three.render ).toHaveBeenCalledTimes( 3 );
-		scene.SetFrameLimit( true, 0 );
+		scene.SetFrameLimit( true, 100 );
+		now += 1000;
 		expect( scene.GpuInfo["uncappedPacing"] ).toBe( "display" );
-		expect( scene.GpuInfo["forkSync"] ).toBe( false );
+		expect( renderer.OnGpuProgress ).toBeNull();
 		expect( frames ).toHaveLength( 1 );
 		frames.pop()!();
 		expect( three.render ).toHaveBeenCalledTimes( 4 );
-		loop._kick = vi.fn();
 		scene.SetFrameLimit( false, 0 );
 		expect( renderer.ShowEveryMs ).toBe( 4 );
-		expect( scene.GpuInfo["forkSync"] ).toBe( true );
-		scene.Uncap( "throughput" );
-		expect( renderer.ShowEveryMs ).toBe( 4 );
-		expect( renderer.OnGpuProgress ).toBeNull();
-		expect( scene.GpuInfo["forkSync"] ).toBe( false );
+		expect( scene.GpuInfo["uncappedPacing"] ).toBe( "uncapped" );
 	} );
 
 	it( "switches between the display's rate and uncapped at once, and holds t.MaxFPS", async () => {

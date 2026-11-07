@@ -5,11 +5,6 @@ import type { RenderMsg } from "../Common/CommonEnums";
 /** How edges are smoothed. */
 export type Antialiasing = "msaa" | "fxaa" | "off";
 
-/** Explicit experiments; throughput preserves the original uncapped loop. */
-export type UncappedPacing = "throughput" | "yield" | "queue" | "cooperative"
-	| "pipeline" | "pipeline-rhi" | "pipeline-batch" | "fork-fifo"
-	| "fork-sync";
-
 export type MainToRenderMessage =
 	| {
 		type: RenderMsg.Init;
@@ -32,8 +27,6 @@ export type MainToRenderMessage =
 		 * (?uncapped).
 		 */
 		uncapped?: boolean;
-		/** Experimental ?framePacing=, used only with uncapped. */
-		uncappedPacing?: UncappedPacing;
 		/** The sun's shadows in SDF scenes (?shadows=off: none). */
 		shadows?: boolean;
 		/**

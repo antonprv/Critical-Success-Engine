@@ -7,7 +7,6 @@ import type {
 	MeshDescriptor,
 } from "../Protocol/RenderGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
-import type { UncappedPacing } from "../Protocol/RenderProtocol";
 import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
 
 type Tuple3 = [number, number, number];
@@ -22,13 +21,8 @@ export interface WorkerScene {
 	Resize( width: number, height: number, devicePixelRatio: number ): void;
 	SetClearColor( r: number, g: number, b: number ): void;
 	PoseCamera( pose: CameraPose ): void;
-	/** Worker-scheduled frames (?uncapped), with an explicit policy. */
-	Uncap( pacing?: UncappedPacing ): void;
-	/**
-	 * The policy r.VSync 0 will use. Stored even while the display clock is
-	 * still running, so unlocking does not fall back to the measuring loop.
-	 */
-	RememberPacing( pacing: UncappedPacing ): void;
+	/** r.VSync 0: t.MaxFPS, not the display. */
+	Uncap(): void;
 	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
 	SetFrameLimit( vsync: boolean, maxFps: number ): void;
 	/**
@@ -42,7 +36,6 @@ export interface WorkerScene {
 	Wake(): void;
 	RunRenderLoop(
 		beforeRender: () => boolean | void, afterRender?: () => void,
-		service?: () => void,
 	): void;
 }
 

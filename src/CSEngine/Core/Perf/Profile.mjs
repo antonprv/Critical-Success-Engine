@@ -22,8 +22,6 @@
 //     --display: ordinary display pacing instead of uncapped
 //     --strafe: alternate A/D every 500 ms while recording (Coin Hunt's follow camera moves too)
 //     --startup: record from console availability, before Play/loading completes (not browser navigation)
-//     --pacing throughput|yield|queue|cooperative: an explicit uncapped experiment
-
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -71,15 +69,6 @@ async function VerifyPacing( page, expected ) {
 		if ( info ) {
 			if ( info.uncappedPacing !== expected ) {
 				throw new Error( "The served build has a different pacing policy; rebuild it" );
-			}
-			if ( expected === "pipeline-batch" && info.rhiBatching !== true ) {
-				throw new Error( "The served build did not activate WebGPU submission batching" );
-			}
-			if ( expected === "fork-fifo" && info.fifoStages !== true ) {
-				throw new Error( "The served build did not activate the FIFO CPU stages" );
-			}
-			if ( expected === "fork-sync" && info.forkSync !== true ) {
-				throw new Error( "The served build did not activate the VSync-off frame fence" );
 			}
 			console.log( `[profile] served pacing=${ info.uncappedPacing }` );
 			return;
@@ -253,23 +242,17 @@ async function Main( args ) {
 	const warmup = Number( Option( args, "warmup", "3" ) );
 	const params = Option( args, "params", "" );
 	const display = args.includes( "--display" );
-	const pacing = Option( args, "pacing", "throughput" );
-	if ( !["throughput", "yield", "queue", "cooperative", "pipeline", "pipeline-rhi", "pipeline-batch", "fork-fifo", "fork-sync"].includes( pacing )
-		|| ( display && pacing !== "throughput" ) ) {
-		throw new Error( "Select an uncapped pacing policy, or --display alone" );
+	if ( args.includes( "--pacing" ) ) {
+		throw new Error( "Removed --pacing. Uncapped rendering is the engine's own scheduler" );
 	}
 	if ( new URLSearchParams( params ).has( "framePacing" ) ) {
-		throw new Error( "Use --pacing instead of a framePacing query parameter" );
-	}
-	if ( pacing === "fork-fifo" && new URLSearchParams( params )
-		.getAll( "physicsSnapshots" ).some( ( value ) => value === "1" || value === "apply" ) ) {
-		throw new Error( "fork-fifo does not support direct physics snapshots yet" );
+		throw new Error( "framePacing was removed; uncapped rendering has one scheduler" );
 	}
 	const startup = args.includes( "--startup" );
 	if ( display && new URLSearchParams( params ).has( "uncapped" ) ) {
 		throw new Error( "--display cannot include an uncapped query parameter" );
 	}
-	console.log( `[profile] pacing=${ display ? "display" : pacing }, input=${ args.includes( "--strafe" ) ? "strafe-500ms" : "scenario" }` );
+	console.log( `[profile] pacing=${ display ? "display" : "uncapped" }, input=${ args.includes( "--strafe" ) ? "strafe-500ms" : "scenario" }` );
 	const project = scenario.Project ? basename( scenario.Project ) : "GamesSample";
 	const mode = args.includes( "--dev" ) ? "development" : "test";
 	const out = join( Core, ".perf", project, `dist-${ mode }` );
@@ -311,7 +294,7 @@ async function Main( args ) {
 			return cpuProfiles.length > 0 ? { ...trace, Cpu: cpuProfiles } : trace;
 		} );
 		await page.exposeFunction( "__cseHostGc", async () => host.CollectGarbage() );
-		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }${ display ? "" : `&uncapped&framePacing=${ pacing }` }${ params ? `&${ params }` : "" }` );
+		await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }${ display ? "" : "&uncapped" }${ params ? `&${ params }` : "" }` );
 		// the page's target, as a flattened session: its workers attach under it
 		const probe = DevToolsHost( socket, null );
 		const { targetInfos } = await probe.send( "Target.getTargets" );
@@ -324,7 +307,7 @@ async function Main( args ) {
 		}
 		if ( !startup ) {
 			await Play( page );
-			await VerifyPacing( page, display ? "display" : pacing );
+			await VerifyPacing( page, display ? "display" : "uncapped" );
 			await page.waitForTimeout( warmup * 1000 );
 		}
 		const input = await OpenConsole( page );
@@ -338,7 +321,7 @@ async function Main( args ) {
 		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured
 		if ( startup ) {
 			await Play( page );
-			await VerifyPacing( page, display ? "display" : pacing );
+			await VerifyPacing( page, display ? "display" : "uncapped" );
 			console.log( `[profile] Play completed at epoch ms ${ await page.evaluate( () => performance.timeOrigin + performance.now() ) }` );
 			await page.waitForTimeout( warmup * 1000 );
 		}

@@ -29,7 +29,7 @@ import {
 	PhysicsBindingStride,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type {
-	MainToRenderMessage, UncappedPacing,
+	MainToRenderMessage,
 } from "../../Workers/Protocol/RenderProtocol";
 import {
 	TRANSFORM_STRIDE,
@@ -44,29 +44,14 @@ type Tuple3 = [number, number, number];
 type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
 
 /**
- * Uncapped: frames the GPU may still be running when the next is drawn. On
- * WebGPU many more: the queue says a frame is done some milliseconds after it
- * is (a scene of nothing: 16 in flight - 3 250 fps, 64 - 4 130, 256 - 4 860).
- * Uncapped is the measuring mode - at the display's rate nothing queues up.
- */
-const MaxFramesInFlight = { WebGPU: 256, WebGL2: 4, WebGL1: 4 } as const;
-const SmallFrameQueue = { WebGPU: 8, WebGL2: 3, WebGL1: 3 } as const;
-
-/**
- * Uncapped: how long the loop asks the GPU again at once before it sleeps. A
- * sleep is a timer, which on Windows wakes 1-2 ms later - the frames that
- * made the 1 % low (0.3 ms of asking: coin-hunt 1 % low 320, character-test
- * 380; 8 ms: 354, 456, the mean the same).
- */
-const GpuSpinMs = 8;
-
-/**
- * Uncapped: the canvas shown at most every this many ms, the frames between
- * drawn into a target (CsRenderer.ShowEveryMs). A canvas shown thousands of
- * times a second stopped the render worker for the compositor: coin-hunt 1 %
- * low 394 -> 556, 0.1 % low 120 -> 158, the mean 4 500 -> 5 800.
+ * Uncapped: the canvas shown at most every this many ms. Frames between are
+ * still drawn, into a target. Showing the canvas every frame waits on the
+ * monitor, so t.MaxFPS cannot rise above the refresh.
  */
 const UncappedShowMs = 4;
+
+/** Submissions still on the GPU before another one starts. */
+const GpuFramesInFlight = 2;
 
 /**
  * The render worker's scene on CSRender: at the display's rate, or uncapped:
@@ -82,15 +67,9 @@ export class CsrWorkerScene implements WorkerScene {
 
 	private _uncapped = false;
 
-	private _pacing: UncappedPacing = "throughput";
-
-	private _lastTick = Number.NEGATIVE_INFINITY;
-
 	private _cooperativeTimer: ReturnType<typeof setTimeout> | null = null;
 
 	private _dirty = true;
-
-	private _busySince = 0;
 
 	private _sleeping = false;
 
@@ -149,10 +128,8 @@ export class CsrWorkerScene implements WorkerScene {
 			gpu: this._renderer.Gpu,
 			width: this._canvas.width,
 			height: this._canvas.height,
-			uncappedPacing: this._uncapped ? this._pacing : "display",
+			uncappedPacing: this._uncapped ? "uncapped" : "display",
 			rhiBatching: this._renderer.BatchingActive,
-			fifoStages: this._service !== undefined,
-			forkSync: this._uncapped && this._pacing === "fork-sync",
 			...( stats ? {
 				rhiCommands: stats.Commands,
 				rhiSubmissions: stats.Submissions,
@@ -192,33 +169,17 @@ export class CsrWorkerScene implements WorkerScene {
 		this.Csr.PoseCamera( pose.transform, pose.fov );
 	}
 
-	/** r.VSync 0 uses this policy even if the display clock is running now. */
-	public RememberPacing( pacing: UncappedPacing ): void {
-		this._pacing = pacing;
-	}
-
-	/** Configure uncapped scheduling; throughput keeps the original cadence. */
-	public Uncap( pacing: UncappedPacing = this._pacing ): void {
-		const changed = pacing !== this._pacing;
-
-		if ( changed ) {
-			this.CancelCooperativeTurn();
-			this._lastTick = Number.NEGATIVE_INFINITY;
-		}
-		this._pacing = pacing;
-		this._renderer.SubmissionBatching = pacing === "pipeline-batch";
+	/** r.VSync 0: t.MaxFPS, not the display. */
+	public Uncap(): void {
+		this.CancelCooperativeTurn();
 		this._rhiWaiting = false;
-		this._renderer.OnGpuProgress = pacing === "pipeline-rhi"
-			|| pacing === "fork-fifo"
-			|| pacing === "fork-sync"
-			|| this._service !== undefined
-			? this._resumeRhi : null;
+		this._renderer.OnGpuProgress = this._resumeRhi;
 		if ( !this._channel ) {
 			const channel = new MessageChannel();
 
 			channel.port1.onmessage = () => {
-				if ( this._service && !this._uncapped ) {
-					return; // a FIFO turn queued before VSync was enabled
+				if ( !this._uncapped ) {
+					return;
 				}
 				this.Tick();
 			};
@@ -226,19 +187,9 @@ export class CsrWorkerScene implements WorkerScene {
 			this._channel = channel;
 		}
 		this._uncapped = true;
-		// The canvas texture waits for the monitor. VSync off still renders
-		// every frame, and shows one at most every UncappedShowMs, so t.MaxFPS
-		// is not clamped to the refresh.
 		this._renderer.ShowEveryMs = UncappedShowMs;
-		if ( pacing === "fork-sync" ) {
-			this._sleeping = false;
-			if ( this._before ) {
-				this._kick();
-			}
-			return;
-		}
-		if ( changed && this._before ) {
-			this._sleeping = false;
+		this._sleeping = false;
+		if ( this._before ) {
 			this._kick();
 		}
 	}
@@ -255,11 +206,8 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		if ( vsync ) {
 			this.CancelCooperativeTurn();
-			this._renderer.SubmissionBatching = false;
+			this._renderer.OnGpuProgress = null;
 			this._rhiWaiting = false;
-			if ( this._service ) {
-				this._sleeping = false;
-			}
 			Trace.SetWaiting( "gpu.backpressure", false );
 			this._uncapped = false;
 			this._renderer.ShowEveryMs = 0;
@@ -270,10 +218,6 @@ export class CsrWorkerScene implements WorkerScene {
 			return;
 		}
 		this.Uncap();
-		if ( this._before && this._pacing !== "fork-sync" ) {
-			this._sleeping = false;
-			this._kick();
-		}
 	}
 
 	/** r.GpuTime: whether the GPU's frame times go into the trace. */
@@ -338,20 +282,15 @@ export class CsrWorkerScene implements WorkerScene {
 
 	private _after: ( () => void ) | undefined;
 
-	/** FIFO control/loading work may progress without admitting a draw. */
-	private _service: ( () => void ) | undefined;
-
 	private _times = new Float64Array( 2 );
 
 	private _fresh = false;
 
 	public RunRenderLoop(
 		beforeRender: () => boolean | void, afterRender?: () => void,
-		service?: () => void,
 	): void {
 		this._before = beforeRender;
 		this._after = afterRender ?? this._after;
-		this._service = service ?? this._service;
 		if ( this._uncapped ) {
 			this._kick();
 			return;
@@ -372,27 +311,9 @@ export class CsrWorkerScene implements WorkerScene {
 
 	/** One turn of the loop: the new game state, then a frame if it's time. */
 	private Tick(): void {
-		if ( this._service ) {
-			this.TickFifo();
+		if ( this._uncapped ) {
+			this.TickUncapped();
 			return;
-		}
-		if ( this._uncapped && this._pacing === "fork-sync" ) {
-			this.TickForkSync();
-			return;
-		}
-		const yielding = this._pacing === "yield"
-			|| this._pacing === "cooperative";
-
-		if ( this._uncapped && yielding ) {
-			const now = performance.now();
-			const early = now - this._lastTick < 1;
-
-			Trace.SetWaiting( "render.cooperativeTimer", early );
-			if ( early ) {
-				this.ScheduleCooperativeTurn();
-				return;
-			}
-			this._lastTick = now;
 		}
 		if ( this._before!() === true ) {
 			this._dirty = true;
@@ -403,114 +324,18 @@ export class CsrWorkerScene implements WorkerScene {
 				- performance.now();
 
 			if ( early > 0 ) {
-				// capped: the next display frame looks again
-				if ( this._uncapped ) {
-					setTimeout( () => this._kick(), early );
-				}
 				return;
 			}
-		}
-		if ( this._uncapped ) {
-			if ( !this._dirty ) {
-				Trace.SetWaiting( "render.noState", true );
-				this._sleeping = true; // until Wake
-				return;
-			}
-			const limits = this._pacing === "queue"
-				|| this._pacing === "cooperative"
-				|| this._pacing === "pipeline-rhi"
-				? SmallFrameQueue : MaxFramesInFlight;
-			const busy = this._renderer.GpuBusy(
-				limits[this._renderer.Backend],
-			);
-
-			Trace.SetWaiting( "gpu.backpressure", busy );
-			if ( busy ) {
-				if ( this._pacing === "pipeline-rhi" ) {
-					this._rhiWaiting = true;
-					this._sleeping = true;
-					if ( !this._renderer.GpuEvents ) {
-						this.ScheduleCooperativeTurn();
-					}
-					return;
-				}
-				this._busySince ||= performance.now();
-				// a quick look again at first, then sleeps of a millisecond
-				if ( yielding ) {
-					this.ScheduleCooperativeTurn();
-				} else if ( performance.now() - this._busySince > GpuSpinMs ) {
-					setTimeout( () => this._kick(), 1 );
-				} else {
-					this._kick();
-				}
-				return;
-			}
-			this._busySince = 0;
-			this._rhiWaiting = false;
 		}
 		this.Draw();
-		if ( this._uncapped ) {
-			this._kick();
-		}
-	}
-
-	/** Admit one immutable packet only after timing and GPU admission. */
-	private TickFifo(): void {
-		const uncapped = this._uncapped;
-
-		this._service!();
-		if ( uncapped !== this._uncapped ) {
-			return; // service changed the clock; its new loop admits the packet
-		}
-		if ( this._minFrameMs > 0 ) {
-			const early = this._times[0]! + this._minFrameMs
-				- performance.now();
-
-			if ( early > 0 ) {
-				if ( this._uncapped ) {
-					this.ScheduleCooperativeTurn( early );
-				}
-				return;
-			}
-		}
-		if ( this._uncapped ) {
-			const busy = this._renderer.GpuBusy(
-				MaxFramesInFlight[this._renderer.Backend],
-			);
-
-			Trace.SetWaiting( "gpu.backpressure", busy );
-			if ( busy ) {
-				this._rhiWaiting = true;
-				this._sleeping = true;
-				if ( !this._renderer.GpuEvents ) {
-					this.ScheduleCooperativeTurn();
-				}
-				return;
-			}
-		}
-		this._rhiWaiting = false;
-		const fresh = this._before!() === true;
-
-		Trace.SetWaiting( "render.noState", !fresh );
-		if ( !fresh ) {
-			this._sleeping = this._uncapped;
-			return;
-		}
-		this._sleeping = false;
-		this._fresh = true;
-		this.Draw();
-		if ( this._uncapped ) {
-			this._kick();
-		}
 	}
 
 	/**
-	 * VSync off, as in the Vite fork. `t.MaxFPS` waits out only the remainder
-	 * of its period (5000 is 0.2 ms; a slower frame does not wait). The game
-	 * thread is not tied to the refresh. The previous frame's GPU completion
-	 * is still required before another submission, and that wait is not a tick.
+	 * r.VSync 0. `t.MaxFPS` waits out only the remainder of its period.
+	 * A frame that already took longer is not delayed. Two GPU submissions
+	 * in flight block the next draw, and that wait does not tick the world.
 	 */
-	private TickForkSync(): void {
+	private TickUncapped(): void {
 		if ( !this._before ) {
 			this._kick();
 			return;
@@ -518,7 +343,7 @@ export class CsrWorkerScene implements WorkerScene {
 		if ( this.HoldForMaxFps() ) {
 			return;
 		}
-		const busy = this._renderer.GpuBusy( 2 );
+		const busy = this._renderer.GpuBusy( GpuFramesInFlight );
 
 		Trace.SetWaiting( "gpu.backpressure", busy );
 		if ( busy ) {
@@ -597,9 +422,6 @@ export class CsrWorkerScene implements WorkerScene {
 		this._times[0] = start;
 		this._renderer.Render( this.Csr );
 		this._after?.();
-		if ( this._pacing === "pipeline-rhi" && Trace.Recording ) {
-			Trace.Counter( "rhi.submitted", this._renderer.Frame );
-		}
 		this.Perf.End( "render", start );
 		if ( this._gpu ) {
 			this.GpuSpans( start );

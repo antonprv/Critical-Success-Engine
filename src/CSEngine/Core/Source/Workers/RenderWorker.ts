@@ -10,7 +10,6 @@ import { Logger } from "../Logging/Logger";
 import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
-import { FifoRenderDriver } from "./Render/FifoRenderDriver";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../Engine/Diagnostics/Trace";
@@ -44,15 +43,8 @@ const MaxOutstanding = PhysicsSnapshotLeaseLimit;
 // the scene and registry passed in.
 let renderScene: WorkerScene | null = null;
 
-/** Opt-in protocol frontend and ordered backend CPU stages. */
-let fifo: FifoRenderDriver | null = null;
-
 function Backend( run: () => void ): void {
-	if ( fifo ) {
-		fifo.External( run );
-	} else {
-		run();
-	}
+	run();
 }
 
 /** The SDF world's chunks and dynamic edits, if there is an SDF worker. */
@@ -61,11 +53,6 @@ let sdfReceiver: CsSdfRenderReceiver | null = null;
 let nextFrameId = 1;
 let outstanding = 0;
 let receivedFrameId = 0;
-
-/** Experimental lead: replied states remain charged until render submits. */
-let boundedLead = false;
-let frameLead = 0;
-let pendingStates = 0;
 /**
  * Whether a frame came since the last draw, and its camera: the poses are
  * applied as each frame comes (a frame carries only the poses that changed,
@@ -157,18 +144,6 @@ async function Csr(
 }
 
 async function Init( message: InitMessage ): Promise<void> {
-	const useFifo = message.uncapped === true
-		&& message.uncappedPacing === "fork-fifo";
-
-	if ( useFifo && message.physicsPort ) {
-		throw new Error(
-			"fork-fifo does not support direct physics snapshots",
-		);
-	}
-	boundedLead = message.uncapped === true
-		&& ( message.uncappedPacing === "pipeline"
-			|| message.uncappedPacing === "pipeline-rhi"
-			|| message.uncappedPacing === "pipeline-batch" );
 	// CSRender: every build has it (ProjectPlugin's modules)
 	if ( !CsRenderPart ) {
 		throw new Error( "the build has no renderer (the CSRender module)" );
@@ -178,11 +153,8 @@ async function Init( message: InitMessage ): Promise<void> {
 		CsRenderPart,
 	);
 
-	const pacing = message.uncappedPacing ?? "fork-sync";
-
-	scene.RememberPacing( pacing );
 	if ( message.uncapped ) {
-		scene.Uncap( pacing );
+		scene.Uncap();
 	}
 	renderScene = scene;
 	const snapshots = message.physicsPort
@@ -196,82 +168,14 @@ async function Init( message: InitMessage ): Promise<void> {
 	registry.OnGltfLoaded = ( entityId ) => Post(
 		{ type: RenderMsg.AssetLoaded, entityId },
 	);
-	if ( useFifo ) {
-		const turns = new MessageChannel();
-		let next: ( () => void ) | null = null;
-
-		turns.port1.onmessage = () => {
-			const run = next!;
-
-			next = null;
-			run();
-		};
-		fifo = new FifoRenderDriver( {
-			Schedule: ( run ) => {
-				next = run;
-				turns.port2.postMessage( null );
-			},
-			Request: ( frameId ) => {
-				outstanding++;
-				PostFrameRequest( frameId, Post, null );
-			},
-			Apply: ( packet ) => {
-				HandleGameLogicMessage( packet, scene, registry, Post, null );
-				if ( pendingCamera ) {
-					scene.PoseCamera( pendingCamera );
-					pendingCamera = null;
-				}
-				freshFrame = false;
-				if ( packet.operation === RendOp.Frame && Trace.Recording ) {
-					Trace.Counter(
-						packet.loading ? "fifo.loadingFrame" : "frame.selected",
-						packet.frameId,
-					);
-				}
-			},
-			Wake: () => scene.Wake(),
-			Drawn: ( frameId ) => {
-				if ( Trace.Recording ) {
-					Trace.Counter( "frame.submitted", frameId );
-				}
-			},
-		} );
-		registry.Dispatch = ( run ) => fifo!.External( run );
-	}
 	gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToRenderMessage> ) => {
-		if ( fifo ) {
-			fifo.Receive( e.data );
-			if ( e.data.operation === RendOp.Frame ) {
-				FrameReceived( e.data.frameId );
-			}
-		} else {
-			HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
-			// something new to draw (uncapped, the loop sleeps until then)
-			scene.Wake();
-		}
+		HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
+		// something new to draw (uncapped, the loop sleeps until then)
+		scene.Wake();
 	};
-
-	if ( fifo ) {
-		const driver = fifo;
-
-		scene.RunRenderLoop( () => driver.Prepare(), () => driver.After(),
-			() => driver.Service() );
-		driver.Start();
-	} else {
-		scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ),
-			boundedLead ? () => {
-				frameLead -= pendingStates;
-				pendingStates = 0;
-				if ( Trace.Recording ) {
-					Trace.Counter( "frame.submitted", receivedFrameId );
-					Trace.Counter( "frame.lead", frameLead );
-				}
-			} : undefined );
-	}
+	scene.RunRenderLoop( () => BeforeRender( scene, Post, snapshots ) );
 	ExposePerf( "Render", scene.Perf, () => ( {
 		...scene.GpuInfo, ...registry.PhysicsPoseResources,
-		...( boundedLead ? { frameLead, pendingStates } : {} ),
-		...fifo?.Counters,
 		...snapshots?.Resources,
 	} ) );
 	frameLimit.VSync = !message.uncapped;
@@ -280,7 +184,6 @@ async function Init( message: InitMessage ): Promise<void> {
 		...scene.Resources,
 		...registry.PhysicsPoseResources,
 		"Frame.renderStep": renderStep,
-		...fifo?.Counters,
 		...snapshots?.Resources,
 	} );
 	diagnostics.Options.Set = ( name, value ) => Backend( () => {
@@ -323,20 +226,14 @@ function BeforeRender(
 	if ( Trace.Recording && fresh ) {
 		Trace.Counter( "frame.selected", receivedFrameId );
 	}
-	// One unanswered request while presents are display-synced: the next
-	// world tick starts only after this one has been answered, which is the
-	// fork's one-frame game/render lag without a second tick during the wait.
-	const admission = scene.GpuInfo["uncappedPacing"] === "fork-sync"
+	// Uncapped: one unanswered request. The next world tick starts only
+	// after this one has been answered.
+	const admission = scene.GpuInfo["uncappedPacing"] === "uncapped"
 		? 1 : MaxOutstanding;
 
 	Trace.SetWaiting( "frame.responses", outstanding >= admission );
-
-	Trace.SetWaiting( "frame.pipelineLead", boundedLead && frameLead >= 2 );
-	if ( outstanding < admission && ( !boundedLead || frameLead < 2 ) ) {
+	if ( outstanding < admission ) {
 		outstanding++;
-		if ( boundedLead ) {
-			frameLead++;
-		}
 		PostFrameRequest( nextFrameId++, Post, snapshots );
 	}
 	return fresh;
@@ -376,9 +273,6 @@ function PostFrameRequest(
 	if ( Trace.Recording ) {
 		Trace.Counter( "frame.request", frameId, request.time );
 		Trace.Counter( "frame.outstanding", outstanding, request.time );
-		if ( boundedLead ) {
-			Trace.Counter( "frame.lead", frameLead, request.time );
-		}
 	}
 	Post( request, transfer );
 }
@@ -425,10 +319,6 @@ function HandleGameLogicMessage(
 			renderScene.SetClearColor( ...message.clearColor );
 			break;
 		case RendOp.ClearScene:
-			if ( boundedLead ) {
-				frameLead -= pendingStates;
-				pendingStates = 0;
-			}
 			snapshots?.Clear();
 			registry.Clear();
 			renderStep = 0;
@@ -438,18 +328,9 @@ function HandleGameLogicMessage(
 			pendingCamera = null;
 			break;
 		case RendOp.Frame:
-			if ( boundedLead ) {
-				if ( message.loading ) {
-					frameLead--;
-				} else {
-					pendingStates++;
-				}
-			}
 			receivedFrameId = message.frameId;
 			renderStep = message.renderStep;
-			if ( !fifo ) {
-				FrameReceived( message.frameId );
-			}
+			FrameReceived( message.frameId );
 			if ( message.physicsBindings ) {
 				registry.BindPhysicsPoses(
 					new Float64Array( message.physicsBindings.buffer ),

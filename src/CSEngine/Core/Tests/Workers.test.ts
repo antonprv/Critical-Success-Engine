@@ -1356,7 +1356,7 @@ describe( "RenderWorker", () => {
 			Resize: vi.fn(), SetClearColor: vi.fn(), PoseCamera: vi.fn(),
 			Perf: { Take: () => ( { frame: [1] } ), Add: vi.fn() },
 			GpuInfo: { renderer: "CSRender (WebGL2)" } as Record<string, unknown>,
-			Uncap: vi.fn(), RememberPacing: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
+			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
 			Resources: { "Gpu.textures": 2 },
 			loop: null as ( () => void ) | null,
 			afterRender: null as ( () => void ) | null,
@@ -1401,229 +1401,6 @@ describe( "RenderWorker", () => {
 		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
 		return gameLogicPort;
 	}
-
-	/** Worker turns are manually delivered; GPU/backend progress stays separate. */
-	function FifoTurns() {
-		const jobs: ( () => void )[] = [];
-		class Channel {
-			public readonly port1 = new FakePort();
-
-			public readonly port2 = new FakePort();
-
-			public constructor() {
-				this.port1.postMessage = ( data ) => {
-					jobs.push( () => this.port2.Receive( data ) );
-				};
-				this.port2.postMessage = ( data ) => {
-					jobs.push( () => this.port1.Receive( data ) );
-				};
-			}
-		}
-		vi.stubGlobal( "MessageChannel", Channel );
-		return () => {
-			let left = 100;
-
-			while ( jobs.length > 0 && left-- > 0 ) {
-				jobs.shift()!();
-			}
-			expect( jobs ).toHaveLength( 0 );
-		};
-	}
-
-	it( "FIFO draws distinct frame poses and cameras, returning buffers only after backend consumption", async () => {
-		const turns = FifoTurns();
-		const { scene, registry } = await Start();
-		const port = await Init( { uncapped: true, uncappedPacing: "fork-fifo" } );
-		const { Trace, TraceKind } = await import( "../Source/Engine/Diagnostics/Trace" );
-		const probe = ( globalThis as unknown as { __csePerf: { Info(): Record<string, unknown>; }; } ).__csePerf;
-		const requests = () => ( port.sent as { type: RenderMsg; frameId: number; buffers?: ArrayBuffer[]; physicsBindingBuffers?: ArrayBuffer[]; }[] )
-			.filter( ( message ) => message.type === RenderMsg.FrameRequest );
-		const cameras: number[][] = [];
-
-		scene.PoseCamera.mockImplementation( ( pose ) => cameras.push( [...pose.transform] ) );
-		turns();
-		expect( requests().map( ( request ) => request.frameId ) ).toEqual( [1, 2] );
-		const first = Float64Array.of( 11, 1, 2, 3, 0, 0, 0, 1, 1, 7, 8, 9, 0, 0, 0, 1, 1.25 );
-		const second = Float64Array.of( 11, 4, 5, 6, 0, 0, 0, 1, 1, 10, 11, 12, 0, 0, 0, 1, 1.5 );
-		const binding = Float64Array.of( 11, 42, 1, 1, 0, 0, 1 );
-
-		Trace.Start();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 1, buffer: first.buffer, entityCount: 1,
-			physicsBindings: { buffer: binding.buffer, count: 1 } } );
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, renderStep: 2, buffer: second.buffer, entityCount: 1 } );
-		turns();
-		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
-		expect( registry.BindPhysicsPoses ).not.toHaveBeenCalled();
-		expect( requests().map( ( request ) => request.frameId ) ).toEqual( [1, 2, 3] );
-		expect( requests().flatMap( ( request ) => request.buffers ?? [] ) ).toEqual( [] );
-		expect( probe.Info() ).toMatchObject( { fifoGameIssued: 3, fifoRenderCompleted: 1, fifoRhiCompleted: 0 } );
-		scene.service!();
-		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
-		scene.loop!();
-		expect( scene.loopResults.at( -1 ) ).toBe( true );
-		expect( registry.ApplyTransformBatch.mock.calls ).toEqual( [[first, 1]] );
-		expect( cameras ).toEqual( [[7, 8, 9, 0, 0, 0, 1]] );
-		turns();
-		expect( requests().flatMap( ( request ) => request.buffers ?? [] ) ).toEqual( [] );
-		expect( requests().flatMap( ( request ) => request.physicsBindingBuffers ?? [] ) ).toEqual( [] );
-		scene.afterRender!();
-		turns();
-		expect( requests().at( -1 ) ).toMatchObject( { frameId: 4, buffers: [first.buffer], physicsBindingBuffers: [binding.buffer] } );
-		expect( probe.Info() ).toMatchObject( { fifoRenderCompleted: 2, fifoRhiCompleted: 1 } );
-		scene.service!();
-		scene.loop!();
-		expect( registry.ApplyTransformBatch.mock.calls ).toEqual( [[first, 1], [second, 1]] );
-		expect( cameras ).toEqual( [[7, 8, 9, 0, 0, 0, 1], [10, 11, 12, 0, 0, 0, 1]] );
-		scene.afterRender!();
-		const trace = Trace.Stop();
-		const submitted: number[] = [];
-
-		for ( let at = 0; at < trace.Events.length; at += 4 ) {
-			if ( trace.Events[at] === TraceKind.Counter && trace.Names[trace.Events[at + 1]!] === "frame.submitted" ) {
-				submitted.push( trace.Events[at + 3]! );
-			}
-		}
-		expect( submitted ).toEqual( [1, 2] );
-		expect( probe.Info()["fifoRhiCompleted"] ).toBe( 2 );
-	} );
-
-	it( "FIFO clears and acknowledges reset without waiting for a gameplay reply, while preserving older draws", async () => {
-		const turns = FifoTurns();
-		const { scene, registry } = await Start();
-		const port = await Init( { uncapped: true, uncappedPacing: "fork-fifo" } );
-
-		turns();
-		port.Receive( { operation: RendOpType.ClearScene } );
-		port.Receive( { operation: RendOpType.SetEnvironment, clearColor: [0.1, 0.2, 0.3] } );
-		port.Receive( { operation: RendOpType.Sync, token: 41 } );
-		turns();
-		expect( registry.Clear ).not.toHaveBeenCalled();
-		expect( port.sent ).not.toContainEqual( { type: RenderMsg.SyncAck, token: 41 } );
-		scene.service!();
-		expect( registry.Clear ).toHaveBeenCalledTimes( 1 );
-		expect( scene.SetClearColor ).toHaveBeenCalledWith( 0.1, 0.2, 0.3 );
-		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 41 } );
-		registry.Clear.mockClear();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0 } );
-		port.Receive( { operation: RendOpType.ClearScene } );
-		port.Receive( { operation: RendOpType.Sync, token: 42 } );
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: new ArrayBuffer( 0 ), entityCount: 0 } );
-		turns();
-		scene.service!();
-		expect( registry.Clear ).not.toHaveBeenCalled();
-		expect( port.sent ).not.toContainEqual( { type: RenderMsg.SyncAck, token: 42 } );
-		scene.loop!();
-		scene.afterRender!();
-		turns();
-		scene.service!();
-		expect( registry.Clear ).toHaveBeenCalledTimes( 1 );
-		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 42 } );
-		expect( scene.loopResults ).toEqual( [true] );
-		scene.loop!();
-		scene.afterRender!();
-	} );
-
-	it( "FIFO loading service advances CPU fences without a draw", async () => {
-		const turns = FifoTurns();
-		const { scene } = await Start();
-		const port = await Init( { uncapped: true, uncappedPacing: "fork-fifo" } );
-		const { Trace, TraceKind } = await import( "../Source/Engine/Diagnostics/Trace" );
-
-		Trace.Start();
-		turns();
-		for ( let frameId = 1; frameId <= 12; frameId++ ) {
-			port.Receive( { operation: RendOpType.Frame, frameId, loading: true,
-				buffer: new ArrayBuffer( 0 ), entityCount: 0 } );
-			turns();
-			scene.service!();
-			turns();
-			scene.loop!();
-			expect( scene.loopResults.at( -1 ) ).toBe( false );
-		}
-		const probe = ( globalThis as unknown as { __csePerf: { Info(): Record<string, unknown>; }; } ).__csePerf;
-
-		expect( probe.Info() ).toMatchObject( { fifoRenderCompleted: 12, fifoRhiCompleted: 12 } );
-		expect( scene.PoseCamera ).not.toHaveBeenCalled();
-		const trace = Trace.Stop();
-		const loading: number[] = [];
-
-		for ( let at = 0; at < trace.Events.length; at += 4 ) {
-			if ( trace.Events[at] === TraceKind.Counter && trace.Names[trace.Events[at + 1]!] === "fifo.loadingFrame" ) {
-				loading.push( trace.Events[at + 3]! );
-			}
-		}
-		expect( loading ).toEqual( Array.from( { length: 12 }, ( _, i ) => i + 1 ) );
-	} );
-
-	it( "FIFO serializes SDF, resize, settings and asset completion behind an admitted frame", async () => {
-		const events: string[] = [];
-
-		vi.doMock( "@cse/sdf/csr", () => ( {
-			CsSdfRenderReceiver: class {
-				public Handle(): boolean {
-					events.push( "sdf" );
-					return true;
-				}
-
-				public SetDynamic(): boolean {
-					events.push( "dynamic" );
-					return true;
-				}
-			},
-		} ) );
-		const turns = FifoTurns();
-		const { scene, registry } = await Start();
-		const sdfPort = new FakePort();
-		const page = new FakePort();
-
-		fakeSelf.Send( { type: "cse:diagnostics", port: page } );
-		const port = await Init( { uncapped: true, uncappedPacing: "fork-fifo", sdfPort } );
-
-		scene.Resize.mockImplementation( () => events.push( "resize" ) );
-		scene.SetFrameLimit.mockImplementation( () => events.push( "limit" ) );
-		scene.MeasureGpu.mockImplementation( () => events.push( "gpu-time" ) );
-		turns();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0,
-			sdfDynamic: new Float32Array( [1] ) } );
-		sdfPort.Receive( { Type: "chunks", changed: true } );
-		fakeSelf.Send( { type: RenderMsg.Resize, width: 640, height: 360, devicePixelRatio: 1 } );
-		page.Receive( { Op: "set", Name: "t.MaxFPS", Value: "144" } );
-		page.Receive( { Op: "set", Name: "r.VSync", Value: "1" } );
-		page.Receive( { Op: "set", Name: "r.GpuTime", Value: "1" } );
-		registry.Dispatch!( () => {
-			events.push( "asset" );
-			registry.OnGltfLoaded!( 42 );
-		} );
-		turns();
-		scene.service!();
-		expect( events ).toEqual( [] );
-		expect( port.sent ).not.toContainEqual( { type: RenderMsg.AssetLoaded, entityId: 42 } );
-		scene.loop!();
-		expect( events ).toEqual( ["dynamic"] );
-		events.push( "draw" );
-		scene.afterRender!();
-		turns();
-		scene.service!();
-		expect( events ).toEqual( ["dynamic", "draw", "sdf", "resize", "limit", "limit", "gpu-time", "asset"] );
-		expect( scene.Resize ).toHaveBeenCalledWith( 640, 360, 1 );
-		expect( scene.SetFrameLimit.mock.calls ).toEqual( [[false, 144], [true, 144]] );
-		expect( port.sent ).toContainEqual( { type: RenderMsg.AssetLoaded, entityId: 42 } );
-	} );
-
-	it( "rejects direct snapshot ports for FIFO before creating a renderer", async () => {
-		const { create } = await Start();
-		const { Logger } = await import( "../Source/Logging/Logger" );
-		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
-		const port = new FakePort();
-
-		fakeSelf.Send( { type: RenderMsg.Init, uncapped: true, uncappedPacing: "fork-fifo",
-			physicsPort: new FakePort(), gameLogicPort: port } );
-		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith(
-			"[RenderWorker] the renderer did not start: fork-fifo does not support direct physics snapshots",
-		) );
-		expect( create ).not.toHaveBeenCalled();
-		expect( port.sent ).not.toContainEqual( { type: RenderMsg.Ready } );
-	} );
 
 	it( "samples after logic deltas, before lease release, including zero-delta fallback frames", async () => {
 		const { scene, registry } = await Start();
@@ -1815,22 +1592,21 @@ describe( "RenderWorker", () => {
 		expect( requests.map( ( r ) => r.frameId ) ).toEqual( [ 1, 2 ] );
 	} );
 
-	it( "with uncapped (the page's ?uncapped) it presents in sync with the display", async () => {
+	it( "with uncapped (the page's ?uncapped) it leaves the display clock", async () => {
 		const { scene } = await Start();
 
 		await Init( { uncapped: true } );
-		expect( scene.RememberPacing ).toHaveBeenCalledWith( "fork-sync" );
-		expect( scene.Uncap ).toHaveBeenCalledWith( "fork-sync" );
+		expect( scene.Uncap ).toHaveBeenCalledWith();
 	} );
 
-	it( "fork-sync keeps a single unanswered game frame", async () => {
+	it( "uncapped keeps a single unanswered game frame", async () => {
 		const { scene } = await Start();
-		const port = await Init( { uncapped: true, uncappedPacing: "fork-sync" } );
+		const port = await Init( { uncapped: true } );
 		const ids = (): Array<number | undefined> => ( port.sent as Array<{ type: RenderMsg; frameId?: number; }> )
 			.filter( ( message ) => message.type === RenderMsg.FrameRequest )
 			.map( ( message ) => message.frameId );
 
-		scene.GpuInfo = { uncappedPacing: "fork-sync" };
+		scene.GpuInfo = { uncappedPacing: "uncapped" };
 		scene.loop!();
 		scene.loop!();
 		expect( ids() ).toEqual( [1] );
@@ -1839,121 +1615,6 @@ describe( "RenderWorker", () => {
 		expect( ids() ).toEqual( [1, 2] );
 	} );
 
-	it( "selects the requested uncapped policy", async () => {
-		const { scene } = await Start();
-		await Init( { uncapped: true, uncappedPacing: "queue" } );
-		expect( scene.Uncap ).toHaveBeenCalledWith( "queue" );
-	} );
-
-	it.each( ["pipeline", "pipeline-rhi", "pipeline-batch"] )(
-		"%s bounds game-frame lead until submission while applying every delta",
-		async ( pacing ) => {
-			const { scene, registry } = await Start();
-			const port = await Init( { uncapped: true, uncappedPacing: pacing } );
-			const { Trace, TraceKind } = await import( "../Source/Engine/Diagnostics/Trace" );
-
-			Trace.Start();
-			const requests = (): number[] => ( port.sent as { type: RenderMsg; frameId: number; }[] )
-				.filter( ( message ) => message.type === RenderMsg.FrameRequest )
-				.map( ( message ) => message.frameId );
-			const first = Float64Array.of( 1, 2, 3, 4, 0, 0, 0, 1 );
-			const second = Float64Array.of( 2, 5, 6, 7, 0, 0, 0, 1 );
-
-			scene.loop!();
-			scene.loop!();
-			port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: first.buffer, entityCount: 1 } );
-			scene.loop!(); // selecting the state is not a submission
-			port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: second.buffer, entityCount: 1 } );
-			for ( let poll = 0; poll < 100; poll++ ) {
-				scene.loop!();
-			}
-			expect( requests() ).toEqual( [1, 2] );
-			const probe = ( globalThis as unknown as {
-				__csePerf: { Info(): Record<string, unknown>; };
-			} ).__csePerf;
-			expect( probe.Info() ).toMatchObject( { frameLead: 2, pendingStates: 2 } );
-			expect( registry.ApplyTransformBatch.mock.calls ).toEqual( [[first, 1], [second, 1]] );
-			port.Receive( { operation: RendOpType.Sync, token: 17 } );
-			expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 17 } );
-			scene.afterRender!();
-			expect( probe.Info() ).toMatchObject( { frameLead: 0, pendingStates: 0 } );
-			scene.loop!();
-			scene.loop!();
-			expect( requests() ).toEqual( [1, 2, 3, 4] );
-			// A submission with no received states grants no additional credit.
-			scene.afterRender!();
-			scene.loop!();
-			expect( requests() ).toEqual( [1, 2, 3, 4] );
-			const trace = Trace.Stop();
-			const leads: number[] = [];
-			const submitted: number[] = [];
-
-			for ( let at = 0; at < trace.Events.length; at += 4 ) {
-				if ( trace.Events[at] !== TraceKind.Counter ) {
-					continue;
-				}
-				const name = trace.Names[trace.Events[at + 1]!];
-
-				if ( name === "frame.lead" ) {
-					leads.push( trace.Events[at + 3]! );
-				}
-				if ( name === "frame.submitted" ) {
-					submitted.push( trace.Events[at + 3]! );
-				}
-			}
-			expect( Math.max( ...leads ) ).toBe( 2 );
-			expect( leads ).toContain( 0 );
-			expect( submitted ).toContain( 2 );
-		},
-	);
-
-	it( "keeps loading requests progressing without a submitted draw", async () => {
-		const { scene } = await Start();
-		const port = await Init( { uncapped: true, uncappedPacing: "pipeline-rhi" } );
-		const requests = (): { frameId: number; }[] => ( port.sent as { type: RenderMsg; frameId: number; }[] )
-			.filter( ( message ) => message.type === RenderMsg.FrameRequest );
-
-		for ( let frameId = 1; frameId <= 20; frameId++ ) {
-			scene.loop!();
-			expect( requests().at( -1 )!.frameId ).toBe( frameId );
-			port.Receive( { operation: RendOpType.Frame, frameId, entityCount: 0,
-				buffer: new ArrayBuffer( 0 ), loading: true } );
-		}
-		for ( let frameId = 21; frameId <= 22; frameId++ ) {
-			scene.loop!();
-			port.Receive( { operation: RendOpType.Frame, frameId, entityCount: 0,
-				buffer: new ArrayBuffer( 0 ), loading: false } );
-		}
-		scene.loop!();
-		expect( requests() ).toHaveLength( 22 );
-		scene.afterRender!();
-		scene.loop!();
-		expect( requests().at( -1 )!.frameId ).toBe( 23 );
-	} );
-
-	it( "clearing a pipeline refunds received states without refunding unanswered requests", async () => {
-		const { scene } = await Start();
-		const port = await Init( { uncapped: true, uncappedPacing: "pipeline" } );
-		const requests = (): number[] => ( port.sent as { type: RenderMsg; frameId: number; }[] )
-			.filter( ( message ) => message.type === RenderMsg.FrameRequest )
-			.map( ( message ) => message.frameId );
-
-		scene.loop!();
-		scene.loop!();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
-		port.Receive( { operation: RendOpType.ClearScene } );
-		scene.loop!();
-		expect( requests() ).toEqual( [1, 2, 3] );
-		port.Receive( { operation: RendOpType.ClearScene } );
-		scene.loop!();
-		expect( requests() ).toEqual( [1, 2, 3] );
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
-		scene.loop!();
-		expect( requests() ).toEqual( [1, 2, 3] );
-		port.Receive( { operation: RendOpType.ClearScene } );
-		scene.loop!();
-		expect( requests() ).toEqual( [1, 2, 3, 4] );
-	} );
 
 	it( "applies a received frame on the next display frame (transforms + camera), then asks for another", async () => {
 		const { scene, registry } = await Start();
