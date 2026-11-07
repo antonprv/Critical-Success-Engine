@@ -2,24 +2,28 @@
 # Builds everything step by step: dependencies, physics (wasm), the programs (devops/build-programs.sh),
 # the tools (src/CSEngine/Tools/*: the VSCodium extension is built and packed as a .vsix into src/CSEngine/Binaries/Tools).
 #
-# Usage: bash devops/build-all.sh [--skip-install] [--skip-physics] [--windows-only | --linux-only] [--web]
+# Usage: bash devops/build-all.sh [--skip-install] [--skip-physics] [--skip-programs] [--skip-vsix] [--windows-only | --linux-only] [--web]
 #   --skip-install   do not run `pnpm install`
 #   --skip-physics   do not publish the physics wasm (the game then runs without a simulation)
+#   --skip-programs  do not build or package the programs
+#   --skip-vsix      do not build or package the VSCodium extension (.vsix)
 #   --windows-only   package the programs (.exe) for Windows only
 #   --linux-only     package the programs (.AppImage) for Linux only
 #                    (without both: the programs for Windows and Linux)
 #   --web            also build the web game (Core) into src/CSEngine/Binaries/Core
 set -euo pipefail
 
-SKIP_INSTALL=0; SKIP_PHYSICS=0; WEB=0; ONLY=""
+SKIP_INSTALL=0; SKIP_PHYSICS=0; SKIP_PROGRAMS=0; SKIP_VSIX=0; WEB=0; ONLY=""
 for arg in "$@"; do
   case "$arg" in
     --skip-install) SKIP_INSTALL=1 ;;
     --skip-physics) SKIP_PHYSICS=1 ;;
+    --skip-programs) SKIP_PROGRAMS=1 ;;
+    --skip-vsix)    SKIP_VSIX=1 ;;
     --windows-only) ONLY="--windows" ;;
     --linux-only)   ONLY="--linux" ;;
     --web)          WEB=1 ;;
-    -h|--help)      sed -n '2,12p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)      sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -79,8 +83,12 @@ else
 fi
 
 # --- 3. Programs (Project Manager, UI Designer, Profiler, CSTables) ---
-step "Building and packaging the programs (${ONLY:---all})"
-bash "$SCRIPT_DIR/build-programs.sh" ${ONLY:---all}
+if [ "$SKIP_PROGRAMS" -eq 1 ]; then
+  step "Programs: skipped (--skip-programs)"
+else
+  step "Building and packaging the programs (${ONLY:---all})"
+  bash "$SCRIPT_DIR/build-programs.sh" ${ONLY:---all}
+fi
 
 # --- 6. Tools (plugins) ---
 # Every folder of Tools with a package.json: one that packs itself (a "package" script) is built and packed into a
@@ -91,6 +99,10 @@ for TOOL in "$ENGINE"/Tools/*/; do
   NAME="$(basename "$TOOL")"
   OUT="$ENGINE/Binaries/Tools/$NAME"
   if grep -q '"package"' "$TOOL/package.json"; then
+    if [ "$SKIP_VSIX" -eq 1 ]; then
+      echo "$NAME: skipped (--skip-vsix)"
+      continue
+    fi
     echo "$NAME: build and package"
     if ! (cd "$TOOL" && pnpm run package); then
       # The build comes first and leaves the unpacked extension; only the packing (it fetches @vscode/vsce with npm) can fail alone.

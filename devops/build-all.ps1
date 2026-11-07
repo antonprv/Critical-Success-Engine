@@ -7,6 +7,10 @@
   Do not run `pnpm install`.
 .PARAMETER SkipPhysics
   Do not publish the physics wasm (the game then runs without a simulation).
+.PARAMETER SkipPrograms
+  Do not build or package the programs (Project Manager, UI Designer, Profiler, CSTables).
+.PARAMETER SkipVsix
+  Do not build or package the VSCodium extension (.vsix).
 .PARAMETER WindowsOnly
   Package the programs (.exe) for Windows only.
 .PARAMETER LinuxOnly
@@ -20,6 +24,8 @@
 param(
     [switch]$SkipInstall,
     [switch]$SkipPhysics,
+    [switch]$SkipPrograms,
+    [switch]$SkipVsix,
     [switch]$WindowsOnly,
     [switch]$LinuxOnly,
     [switch]$Web
@@ -105,11 +111,16 @@ else {
 }
 
 # --- 3. Programs (Project Manager, UI Designer, Profiler, CSTables) ---
-Step "Building and packaging the programs ($Systems)"
-$programArgs = @()
-if ($WindowsOnly) { $programArgs = @('-WindowsOnly') } elseif ($LinuxOnly) { $programArgs = @('-LinuxOnly') }
-& (Join-Path $PSScriptRoot 'build-programs.ps1') @programArgs
-if ($LASTEXITCODE -ne 0) { throw "Program build failed with exit code $LASTEXITCODE" }
+if ($SkipPrograms) {
+    Step 'Programs: skipped (-SkipPrograms)'
+}
+else {
+    Step "Building and packaging the programs ($Systems)"
+    $programArgs = @()
+    if ($WindowsOnly) { $programArgs = @('-WindowsOnly') } elseif ($LinuxOnly) { $programArgs = @('-LinuxOnly') }
+    & (Join-Path $PSScriptRoot 'build-programs.ps1') @programArgs
+    if ($LASTEXITCODE -ne 0) { throw "Program build failed with exit code $LASTEXITCODE" }
+}
 
 # --- 6. Tools (plugins) ---
 # Every folder of Tools with a package.json: one that packs itself (a "package" script) is built and packed into a
@@ -121,6 +132,10 @@ foreach ($tool in Get-ChildItem (Join-Path $Engine 'Tools') -Directory) {
     $scripts = (Get-Content $manifest -Raw | ConvertFrom-Json).scripts
     $out = Join-Path $Engine "Binaries/Tools/$($tool.Name)"
     if ($scripts.PSObject.Properties.Name -contains 'package') {
+        if ($SkipVsix) {
+            Write-Host "$($tool.Name): skipped (-SkipVsix)"
+            continue
+        }
         Write-Host "$($tool.Name): build and package"
         try {
             Invoke-In $tool.FullName { pnpm run package }
