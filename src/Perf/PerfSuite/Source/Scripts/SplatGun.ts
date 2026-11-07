@@ -100,7 +100,7 @@ export class SplatGun extends Component {
 				Gravity: -9.81,
 				MaxLifetimeSeconds: 3,
 			} ),
-			Comp( SdfSplat, { Radius: 0.22 } ),
+			Comp( SdfSplat, { Radius: 0.45, Flatness: 0.65 } ),
 		] );
 	}
 }

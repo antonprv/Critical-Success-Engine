@@ -407,7 +407,7 @@ const SdfWorld: NonNullable<SceneManifest["sdf"]> = {
 		Bake: {
 			Ground: 0,
 			Bounds: [ -16, -2, -16, 16, 6, 16 ],
-			Spacing: 0.2,
+			Spacing: 0.12,
 			Edits: [
 				{
 					Shape: SdfShape.Sphere,
@@ -435,7 +435,7 @@ const SdfWorld: NonNullable<SceneManifest["sdf"]> = {
 		},
 	},
 	MaxEdits: 8,
-	CellSize: 0.25,
+	CellSize: 0.12,
 	ChunkCells: 16,
 	Radius: 3,
 	FocusAhead: 26,
@@ -589,7 +589,7 @@ export const SdfGrassScene: SceneManifest = {
 			Bake: {
 				Ground: 0,
 				Bounds: [ -16, -2, -16, 16, 6, 16 ],
-				Spacing: 0.2,
+				Spacing: 0.12,
 				Edits: [
 					{
 						Shape: SdfShape.RoundBox,
@@ -634,7 +634,7 @@ export const SdfSplatsScene: SceneManifest = {
 			Bake: {
 				Ground: 0,
 				Bounds: [ -16, -2, -16, 16, 6, 16 ],
-				Spacing: 0.2,
+				Spacing: 0.12,
 				Edits: [
 					{
 						Shape: SdfShape.RoundBox,
@@ -658,7 +658,7 @@ const FlatWorld = (
 		Bake: {
 			Ground: 0,
 			Bounds: [ -16, -2, -16, 16, 6, 16 ],
-			Spacing: 0.2,
+			Spacing: 0.12,
 			Edits: [],
 		},
 	},
@@ -740,7 +740,7 @@ export const SdfBreachScene: SceneManifest = {
 			Bake: {
 				Ground: 0,
 				Bounds: [ -16, -2, -16, 16, 6, 16 ],
-				Spacing: 0.2,
+				Spacing: 0.12,
 				Edits: [
 					{
 						Shape: SdfShape.RoundBox,
@@ -876,9 +876,9 @@ export const SdfFractalScene: SceneManifest = {
 	),
 	sdf: {
 		Start: [ 12, 2, 0 ],
-		Base: { Analytic: InvertedMandelbrot( 20 ), Spacing: 0.25 },
-		CellSize: 0.25,
-		ChunkCells: 16,
+		Base: { Analytic: InvertedMandelbrot( 20 ), Spacing: 0.08 },
+		CellSize: 0.08,
+		ChunkCells: 12,
 		Radius: 2,
 		Levels: 5,
 		Shadows: false,
