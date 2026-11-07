@@ -7,6 +7,7 @@ import {
 	CsModels,
 	CsRenderer,
 	CsScene,
+	DrawQueue,
 	GpuInstanceUpload,
 	InstanceUploadKind,
 	type CsInstanceInfo,
@@ -653,6 +654,18 @@ export class CsrRegistry implements WorkerRegistry {
 		pool.Cull( this._scene.Camera );
 	};
 
+	private readonly _queue = new DrawQueue();
+
+	private readonly _drawn: CsInstances[] = [];
+
+	private _drawnCount = 0;
+
+	private readonly _submit = ( pool: CsInstances ): void => {
+		this._drawn[this._drawnCount] = pool;
+		this._queue.Push( 1, pool.DrawMesh, 0, 0, false );
+		this._drawnCount++;
+	};
+
 	private readonly _models = new Map<string, Promise<CsModel>>();
 
 	private _loaders: Promise<CsModels> | null = null;
@@ -671,6 +684,15 @@ export class CsrRegistry implements WorkerRegistry {
 		_scene.BeforeRender.push( () => {
 			this._pools.forEach( FlushPool );
 			this._pools.forEach( this._cull );
+			this._queue.Clear();
+			this._drawnCount = 0;
+			this._pools.forEach( this._submit );
+			this._queue.Sort();
+			const order = this._queue.Order;
+
+			for ( let i = 0; i < this._queue.Count; i++ ) {
+				this._drawn[order[i]!]!.Mesh.renderOrder = i;
+			}
 		} );
 	}
 
@@ -1001,6 +1023,7 @@ export class CsrRegistry implements WorkerRegistry {
 				16,
 				this._upload,
 			);
+			pool.DrawMesh = this._pools.size;
 			this._pools.set( key, pool );
 		}
 		return pool;

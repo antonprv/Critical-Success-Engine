@@ -776,6 +776,8 @@ describe( "the game's entities in CSRender", () => {
 		// before a frame, what changed goes to the GPU
 		scene.BeforeRender.forEach( ( before ) => before() );
 		expect( ( pools[0] as InstancedMesh ).count ).toBe( 0 );
+		expect( pools.map( ( mesh ) => mesh.renderOrder ).sort() )
+			.toEqual( [ 0, 1, 2, 3 ] );
 		expect( registry.Describe( 7 ) ).toBeNull();
 		registry.Clear();
 		expect( scene.Scene.children.filter( ( c ) => c instanceof InstancedMesh ) ).toEqual( [] );

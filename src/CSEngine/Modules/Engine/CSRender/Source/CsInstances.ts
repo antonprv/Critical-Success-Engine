@@ -149,6 +149,9 @@ export class CsInstances {
 		return this._ids.length;
 	}
 
+	/** Mesh id in the frame's draw key. The registry assigns it. */
+	public DrawMesh = 0;
+
 	/** An entity's instance; its slot. */
 	public Add( id: number, pose: readonly number[], color: Tuple3 ): number {
 		const slot = this._ids.length;

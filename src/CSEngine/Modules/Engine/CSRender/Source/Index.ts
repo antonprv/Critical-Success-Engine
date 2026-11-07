@@ -11,6 +11,7 @@ export * from "./CsInstances";
 export * from "./GpuInstanceTable";
 export * from "./GpuInstanceUpload";
 export * from "./InstanceCull";
+export * from "./DrawQueue";
 export * from "./CsLights";
 export * from "./CsModels";
 export * from "./CsScene";
