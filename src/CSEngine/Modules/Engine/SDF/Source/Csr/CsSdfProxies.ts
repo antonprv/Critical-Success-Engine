@@ -45,7 +45,8 @@ const {
 const HullScale = 1.1;
 
 /** Steps a hull's march takes at most (a hull is small). */
-const HullSteps = 80;
+/** The hull is only 10 % larger than the edit, so the march is a short gap. */
+const HullSteps = 24;
 
 /** Point lights the march takes at most. */
 export const MaxPointLights = 4;
@@ -544,7 +545,7 @@ export class CsSdfProxies {
 		this.Mesh = new InstancedMesh( geometry, this.Material, _capacity );
 		this.Mesh.userData["cseBody"] = false;
 		// its instances are anywhere: never culled as a whole
-		this.Mesh.frustumCulled = false;
+		this.Mesh.frustumCulled = true;
 		// The march writes depth. Casting would run those steps again in every
 		// sun cascade (the dynamic-scene hitch). The edited chunks already
 		// sit in the shadow map; the hull only receives that shadow.
@@ -590,6 +591,13 @@ export class CsSdfProxies {
 		this.Mesh.instanceMatrix.needsUpdate = true;
 		this._spheres.needsUpdate = true;
 		this._masks.needsUpdate = true;
+		if ( count === 0 ) {
+			this.Mesh.visible = false;
+			return;
+		}
+		this.Mesh.visible = true;
+		this.Mesh.computeBoundingSphere();
+		this.Mesh.frustumCulled = true;
 	}
 
 	public Dispose(): void {
