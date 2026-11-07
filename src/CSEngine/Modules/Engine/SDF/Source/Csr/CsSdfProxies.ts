@@ -512,6 +512,10 @@ export class CsSdfProxies {
 
 	private readonly _matrix = new Matrix4();
 
+	private _version = -1;
+
+	private _hadVolume = false;
+
 	public constructor(
 		private readonly _scene: Scene,
 		private readonly _nodes: SdfNodes,
@@ -556,7 +560,15 @@ export class CsSdfProxies {
 
 	/** A hull around every bounded dynamic edit (before every frame). */
 	public Update(): void {
-		const edits = this._nodes.HasVolume ? this._nodes.Dynamic.Edits : [];
+		const hasVolume = this._nodes.HasVolume;
+		const version = this._nodes.Dynamic.Version;
+
+		if ( version === this._version && hasVolume === this._hadVolume ) {
+			return;
+		}
+		this._version = version;
+		this._hadVolume = hasVolume;
+		const edits = hasVolume ? this._nodes.Dynamic.Edits : [];
 		const reaches = edits.map( ( edit ) => SdfDynamicEdits.Reach( edit ) );
 		let count = 0;
 

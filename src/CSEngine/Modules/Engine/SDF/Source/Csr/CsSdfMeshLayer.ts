@@ -75,6 +75,13 @@ export class CsSdfMeshLayer {
 	/** False while the world's shaders compile: chunks stay out of the frame. */
 	private _reveal = true;
 
+	/** Bumps when chunks are added, rebuilt or dropped. */
+	private _structure = 0;
+
+	private _cutVersion = -1;
+
+	private _cutStructure = -1;
+
 	private readonly _palette: readonly Rgb[];
 
 	private readonly _shadowLevels: number;
@@ -129,6 +136,13 @@ export class CsSdfMeshLayer {
 		if ( !cut ) {
 			return;
 		}
+		const version = this._nodes!.Dynamic.Version;
+
+		if ( version === this._cutVersion && this._structure === this._cutStructure ) {
+			return;
+		}
+		this._cutVersion = version;
+		this._cutStructure = this._structure;
 		const reaches = this._nodes!.Dynamic.Edits
 			.filter( ( edit ) => IsCarving( edit.Op ) || IsGlobal( edit.Op ) )
 			.map( ( edit ) => SdfDynamicEdits.Reach( edit, 0.05 ) );
@@ -206,6 +220,7 @@ export class CsSdfMeshLayer {
 
 	/** Swaps in rebuilt chunks and drops the ones that left. */
 	public Apply( update: MeshChunksUpdate ): void {
+		this._structure++;
 		for ( const key of update.Removed ) {
 			this.Drop( key );
 		}
