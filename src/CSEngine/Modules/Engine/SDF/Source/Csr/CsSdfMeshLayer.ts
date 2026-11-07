@@ -2,8 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
+	BatchedMesh,
 	BufferAttribute,
 	BufferGeometry,
+	Matrix4,
 	Mesh,
 	MeshLambertNodeMaterial,
 	type Scene,
@@ -55,10 +57,10 @@ export const CsDefaultPalette: readonly Rgb[] = [
 ];
 
 /**
- * The mesh tier on CSRender (sdf-design.md 22.3): one mesh per chunk,
- * coloured per vertex by its material and its baked occlusion, lit by the
- * scene's lights and in the sun's shadows - ordinary triangles. Update
- * remeshes within the chunks' budget and swaps the results in.
+ * The mesh tier on CSRender (sdf-design.md 22.3): chunks that share a
+ * material and a shadow class are one BatchedMesh, coloured per vertex by
+ * material and baked occlusion. Update remeshes within the chunks' budget
+ * and swaps that geometry into the batch.
  */
 export class CsSdfMeshLayer {
 	/** The chunks' look: vertex colours lit by the scene's lights. */
@@ -66,7 +68,9 @@ export class CsSdfMeshLayer {
 		{ vertexColors: true },
 	);
 
-	private readonly _meshes = new Map<string, Mesh>();
+	private readonly _drawn = new Map<string, DrawnChunk>();
+
+	private readonly _batches: SdfChunkBatch[] = [];
 
 	/** False while the world's shaders compile: chunks stay out of the frame. */
 	private _reveal = true;
@@ -129,35 +133,37 @@ export class CsSdfMeshLayer {
 			.filter( ( edit ) => IsCarving( edit.Op ) || IsGlobal( edit.Op ) )
 			.map( ( edit ) => SdfDynamicEdits.Reach( edit, 0.05 ) );
 
-		for ( const mesh of this._meshes.values() ) {
-			const { min, max } = mesh.geometry.boundingBox!;
+		for ( const drawn of this._drawn.values() ) {
+			const { min, max } = drawn.mesh.geometry.boundingBox!;
 			const reached = reaches.some( ( reach ) => !reach || (
 				reach[0]! <= max.x && reach[3]! >= min.x
 				&& reach[1]! <= max.y && reach[4]! >= min.y
 				&& reach[2]! <= max.z && reach[5]! >= min.z ) );
 
-			mesh.material = reached ? cut : this.Material;
+			if ( reached !== drawn.cut ) {
+				this.Place( drawn, reached );
+			}
 		}
 	}
 
 	/** Chunks drawn now. */
 	public get Count(): number {
-		return this._meshes.size;
+		return this._drawn.size;
 	}
 
 	/** Triangles drawn now (skirts too): the tier's budget. */
 	public get Triangles(): number {
 		let total = 0;
 
-		for ( const mesh of this._meshes.values() ) {
-			total += mesh.geometry.index!.count / 3;
+		for ( const drawn of this._drawn.values() ) {
+			total += drawn.mesh.geometry.index!.count / 3;
 		}
 		return total;
 	}
 
 	/** The mesh drawn for a chunk key, if any. */
 	public MeshOf( key: string ): Mesh | undefined {
-		return this._meshes.get( key );
+		return this._drawn.get( key )?.mesh;
 	}
 
 	/** Takes the chunks the source has ready; returns what changed. */
@@ -172,22 +178,28 @@ export class CsSdfMeshLayer {
 	/** Hide chunks until the colour and shadow shaders have compiled. */
 	public Hold(): void {
 		this._reveal = false;
-		for ( const mesh of this._meshes.values() ) {
-			mesh.visible = false;
+		for ( const drawn of this._drawn.values() ) {
+			drawn.mesh.visible = false;
+		}
+		for ( const batch of this._batches ) {
+			batch.Show( false );
 		}
 	}
 
 	/** The shaders are ready: the chunks may draw. */
 	public Reveal(): void {
 		this._reveal = true;
-		for ( const mesh of this._meshes.values() ) {
-			mesh.visible = true;
+		for ( const drawn of this._drawn.values() ) {
+			drawn.mesh.visible = true;
+		}
+		for ( const batch of this._batches ) {
+			batch.Show( true );
 		}
 	}
 
 	/** Drops every chunk (a new scene). */
 	public Clear(): void {
-		for ( const key of [ ...this._meshes.keys() ] ) {
+		for ( const key of [ ...this._drawn.keys() ] ) {
 			this.Drop( key );
 		}
 	}
@@ -198,43 +210,89 @@ export class CsSdfMeshLayer {
 			this.Drop( key );
 		}
 		for ( const chunk of update.Built ) {
-			const drawn = this._meshes.get( chunk.Key );
+			const drawn = this._drawn.get( chunk.Key );
 
 			if ( drawn && chunk.Mesh.Indices.length > 0 ) {
-				// rebuilt: the same mesh, a new geometry - the renderer keeps
-				// its state for the object (a new one in every pass and shadow
-				// cascade was most of a pit's frame)
-				// (the old one freed first: the renderer drops what it kept
-				// for it, then takes the new one)
-				drawn.geometry.dispose();
-				drawn.geometry = this.Geometry( chunk );
-				drawn.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+				// rebuilt: the same mesh object, a new geometry in the batch
+				const geometry = this.Geometry( chunk );
+				const shadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+
+				drawn.mesh.geometry.dispose();
+				drawn.mesh.geometry = geometry;
+				drawn.mesh.castShadow = shadow;
+				if ( shadow !== drawn.shadow ) {
+					this.Place( drawn, drawn.cut );
+				} else {
+					drawn.batch.Replace( drawn, geometry );
+				}
 				continue;
 			}
 			this.Drop( chunk.Key );
 			if ( chunk.Mesh.Indices.length > 0 ) {
-				this._meshes.set( chunk.Key, this.Build( chunk ) );
+				this._drawn.set( chunk.Key, this.Build( chunk ) );
 			}
 		}
 	}
 
 	public Dispose(): void {
 		this.Clear();
+		for ( const batch of this._batches ) {
+			batch.Mesh.dispose();
+		}
+		this._batches.length = 0;
 		this.Material.dispose();
 		this.CutMaterial?.dispose();
 		this.Chunks?.Dispose();
 	}
 
-	private Build( chunk: SdfChunk ): Mesh {
+	private Build( chunk: SdfChunk ): DrawnChunk {
 		const mesh = new Mesh( this.Geometry( chunk ), this.Material );
+		const drawn: DrawnChunk = {
+			mesh,
+			shadow: ( chunk.Level ?? 0 ) < this._shadowLevels,
+			cut: false,
+			batch: null,
+			geometryId: -1,
+			instanceId: -1,
+		};
 
-		mesh.castShadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+		mesh.castShadow = drawn.shadow;
 		mesh.visible = this._reveal;
+		mesh.receiveShadow = true;
 		// the world, not a body: presses no grass, occludes nothing
 		mesh.userData["cseBody"] = false;
-		mesh.receiveShadow = true;
-		this._scene.add( mesh );
-		return mesh;
+		this.Place( drawn, false );
+		return drawn;
+	}
+
+	/** Moves a chunk into the batch for this cut and shadow class. */
+	private Place( drawn: DrawnChunk, cut: boolean ): void {
+		const shadow = drawn.mesh.castShadow;
+
+		drawn.batch?.Detach( drawn );
+		drawn.cut = cut;
+		drawn.shadow = shadow;
+		drawn.mesh.material = cut && this.CutMaterial
+			? this.CutMaterial
+			: this.Material;
+		drawn.batch = this.Batch( drawn.cut, shadow );
+		drawn.batch.Attach( drawn );
+		drawn.batch.Show( this._reveal );
+	}
+
+	private Batch( cut: boolean, shadow: boolean ): SdfChunkBatch {
+		const material = cut && this.CutMaterial
+			? this.CutMaterial
+			: this.Material;
+		let batch = this._batches.find(
+			( item ) => item.Material === material && item.Shadow === shadow,
+		);
+
+		if ( !batch ) {
+			batch = new SdfChunkBatch( this._scene, material, shadow );
+			this._batches.push( batch );
+		}
+		return batch;
 	}
 
 	/** A chunk's geometry: its vertices coloured by their materials. */
@@ -276,21 +334,132 @@ export class CsSdfMeshLayer {
 	}
 
 	private Drop( key: string ): void {
-		const mesh = this._meshes.get( key );
+		const drawn = this._drawn.get( key );
 
-		if ( mesh ) {
-			this._scene.remove( mesh );
-			mesh.geometry.dispose();
-			// the renderer's per-object state (uniform buffers, bind groups,
-			// in the main and the shadow passes) goes only on the object's own
-			// dispose event, as InstancedMesh.dispose sends it: without it
-			// every rebuilt chunk left its GPU memory behind (sdf-digging grew
-			// the GPU process by 70 MB a second)
-			mesh.dispatchEvent( { type: "dispose" } );
-			this._meshes.delete( key );
+		if ( !drawn ) {
+			return;
+		}
+		drawn.batch.Detach( drawn );
+		drawn.mesh.geometry.dispose();
+		// the renderer's per-object state goes on the object's dispose event
+		drawn.mesh.dispatchEvent( { type: "dispose" } );
+		this._drawn.delete( key );
+	}
+}
+
+/** One chunk inside a shared batch. The mesh keeps its geometry for tests. */
+interface DrawnChunk {
+	mesh: Mesh;
+	shadow: boolean;
+	cut: boolean;
+	batch: SdfChunkBatch | null;
+	geometryId: number;
+	instanceId: number;
+}
+
+/**
+ * Chunks of one material and one shadow class: one draw, grown as they
+ * arrive. An empty batch leaves the scene.
+ */
+class SdfChunkBatch {
+	public readonly Mesh: BatchedMesh;
+
+	private _vertices = 8192;
+
+	private _indices = 16384;
+
+	private _instances = 32;
+
+	private _mounted = false;
+
+	public constructor(
+		private readonly _scene: Scene,
+		public readonly Material: MeshLambertNodeMaterial,
+		public readonly Shadow: boolean,
+	) {
+		this.Mesh = new BatchedMesh(
+			this._instances,
+			this._vertices,
+			this._indices,
+			Material,
+		);
+		this.Mesh.castShadow = Shadow;
+		this.Mesh.receiveShadow = true;
+		this.Mesh.frustumCulled = false;
+		this.Mesh.userData["cseBody"] = false;
+	}
+
+	public Show( visible: boolean ): void {
+		this.Mesh.visible = visible;
+	}
+
+	public Attach( drawn: DrawnChunk ): void {
+		const geometry = drawn.mesh.geometry;
+		const vertices = geometry.getAttribute( "position" ).count;
+		const indices = geometry.getIndex()?.count ?? 0;
+
+		this.Grow( vertices, indices );
+		drawn.geometryId = this.Mesh.addGeometry( geometry );
+		drawn.instanceId = this.Mesh.addInstance( drawn.geometryId );
+		this.Mesh.setMatrixAt( drawn.instanceId, Identity );
+		if ( !this._mounted ) {
+			this._scene.add( this.Mesh );
+			this._mounted = true;
+		}
+	}
+
+	public Replace( drawn: DrawnChunk, geometry: BufferGeometry ): void {
+		const vertices = geometry.getAttribute( "position" ).count;
+		const indices = geometry.getIndex()?.count ?? 0;
+
+		try {
+			this.Mesh.setGeometryAt( drawn.geometryId, geometry );
+			return;
+		} catch {
+			// the reserved range is smaller than the new chunk
+		}
+		this.Detach( drawn );
+		this.Grow( vertices, indices );
+		drawn.geometryId = this.Mesh.addGeometry( geometry );
+		drawn.instanceId = this.Mesh.addInstance( drawn.geometryId );
+		this.Mesh.setMatrixAt( drawn.instanceId, Identity );
+	}
+
+	public Detach( drawn: DrawnChunk ): void {
+		if ( drawn.instanceId < 0 ) {
+			return;
+		}
+		this.Mesh.deleteInstance( drawn.instanceId );
+		this.Mesh.deleteGeometry( drawn.geometryId );
+		drawn.instanceId = -1;
+		drawn.geometryId = -1;
+		if ( this.Mesh.instanceCount === 0 && this._mounted ) {
+			this._scene.remove( this.Mesh );
+			this._mounted = false;
+		}
+	}
+
+	private Grow( vertices: number, indices: number ): void {
+		if ( this.Mesh.unusedVertexCount < vertices
+			|| this.Mesh.unusedIndexCount < indices ) {
+			this._vertices = Math.max(
+				this._vertices * 2,
+				this._vertices + vertices,
+			);
+			this._indices = Math.max(
+				this._indices * 2,
+				this._indices + indices,
+			);
+			this.Mesh.setGeometrySize( this._vertices, this._indices );
+		}
+		if ( this.Mesh.instanceCount + 1 > this._instances ) {
+			this._instances *= 2;
+			this.Mesh.setInstanceCount( this._instances );
 		}
 	}
 }
+
+const Identity = new Matrix4();
 
 /** An sRGB component as a linear one. */
 function Linear( c: number ): number {
