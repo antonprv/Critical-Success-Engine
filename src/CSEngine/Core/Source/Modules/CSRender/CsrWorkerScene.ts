@@ -649,6 +649,10 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private readonly _pools = new Map<string, CsInstances>();
 
+	private readonly _cull = ( pool: CsInstances ): void => {
+		pool.Cull( this._scene.Camera );
+	};
+
 	private readonly _models = new Map<string, Promise<CsModel>>();
 
 	private _loaders: Promise<CsModels> | null = null;
@@ -661,9 +665,13 @@ export class CsrRegistry implements WorkerRegistry {
 		private readonly _directPhysics = false,
 		private readonly _upload: GpuInstanceUpload | null = null,
 	) {
-		// what changed in the pools goes to the GPU once, before a frame
-		// (forEach with a kept callback: no iterator a frame)
-		_scene.BeforeRender.push( () => this._pools.forEach( FlushPool ) );
+		// what changed in the pools goes to the GPU once, before a frame,
+		// then the camera drops slots that are wholly outside (forEach with
+		// a kept callback: no iterator a frame)
+		_scene.BeforeRender.push( () => {
+			this._pools.forEach( FlushPool );
+			this._pools.forEach( this._cull );
+		} );
 	}
 
 	public Spawn(

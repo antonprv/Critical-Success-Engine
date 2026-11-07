@@ -8,6 +8,7 @@ import {
 	BufferGeometry,
 	MeshLambertMaterial,
 	MeshLambertNodeMaterial,
+	PerspectiveCamera,
 	Scene,
 	Sphere,
 	Vector3,
@@ -120,9 +121,60 @@ describe( "a pool writing the shared table", () => {
 		growing.Add( 1, Pose, [ 1, 1, 1 ] );
 		growing.Add( 2, Pose, [ 1, 1, 1 ] );
 		const version = kept.version;
+		const stored = wide.Attribute!.array;
 
 		growing.Add( 3, Pose, [ 1, 1, 1 ] );
-		expect( kept.version ).toBe( version );
+		expect( wide.Attribute!.array ).toBe( stored );
+		expect( kept.version ).toBe( version + 1 );
+	} );
+
+	it( "draws the slots a camera can see and every shown slot for a shadow", () => {
+		const scene = new Scene();
+		const upload = new GpuInstanceUpload( "storage" );
+		const material = new MeshLambertNodeMaterial();
+		const pool = new CsInstances( scene, new BoxGeometry(), material, 4, upload );
+		const camera = new PerspectiveCamera( 50, 1, 0.1, 40 );
+
+		camera.position.set( 0, 0, 10 );
+		camera.lookAt( 0, 0, 0 );
+		pool.Add( 1, Pose, [ 1, 0, 0 ] );
+		pool.Add( 2, [ 0, 80, 0, 0, 0, 0, 1 ], [ 0, 1, 0 ] );
+		pool.Flush();
+		pool.Select( camera );
+		pool.Cull( camera );
+		expect( pool.Mesh.count ).toBe( 2 );
+		pool.Select( camera );
+		expect( pool.Mesh.count ).toBe( 1 );
+		expect( pool.Mesh.instanceMatrix.array[12] ).toBe( 1 );
+		pool.Select( camera );
+		expect( pool.Mesh.count ).toBe( 1 );
+		const shadow = new PerspectiveCamera( 50, 1, 0.1, 40 );
+
+		pool.Mesh.onBeforeRender!( {} as never, {} as never, shadow, {} as never, {} as never, {} as never );
+		expect( pool.Mesh.count ).toBe( 2 );
+		pool.SetVisible( 0, false );
+		pool.Flush();
+		expect( pool.Mesh.count ).toBe( 1 );
+		pool.SetVisible( 1, false );
+		pool.Flush();
+		expect( pool.Mesh.count ).toBe( 0 );
+
+		const plain = new CsInstances(
+			scene,
+			new BoxGeometry(),
+			new MeshLambertMaterial(),
+			2,
+			upload,
+		);
+
+		plain.Add( 3, Pose, [ 1, 1, 1 ] );
+		plain.Add( 4, Pose, [ 1, 1, 1 ] );
+		plain.Add( 5, Pose, [ 1, 1, 1 ] );
+		plain.Flush();
+		plain.Cull( camera );
+		plain.Select( camera );
+		expect( plain.Mesh.count ).toBe( 3 );
+		expect( plain.Mesh.instanceColor ).not.toBeNull();
 	} );
 
 	it( "reads the data texture, keeps a prepared sphere, and rebuilds when the buffer grows", () => {
@@ -144,7 +196,7 @@ describe( "a pool writing the shared table", () => {
 		const version = material.version;
 
 		pool.Add( 2, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ] );
-		expect( material.version ).toBe( version + 1 );
+		expect( material.version ).toBe( version + 2 );
 		pool.Flush();
 		expect( upload.Table.Capacity ).toBeGreaterThan( 1 );
 	} );

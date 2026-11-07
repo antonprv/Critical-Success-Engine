@@ -3,12 +3,17 @@
 
 import {
 	Color,
+	DynamicDrawUsage,
+	InstancedBufferAttribute,
 	InstancedMesh,
+	Matrix4,
 	SRGBColorSpace,
 	type BufferGeometry,
+	type Camera,
 	type Material,
 	type Scene,
 } from "three/webgpu";
+import { ExtractPlanes, FrustumFloats, Outside } from "./InstanceCull";
 import type { GpuInstanceUpload } from "./GpuInstanceUpload";
 
 type Tuple3 = [number, number, number];
@@ -72,6 +77,34 @@ export class CsInstances {
 
 	private readonly _radius: number;
 
+	private readonly _centreX: number;
+
+	private readonly _centreY: number;
+
+	private readonly _centreZ: number;
+
+	/** Draw order. The attribute shares `_order`. */
+	private _order = new Uint32Array( 0 );
+
+	private _kept = new Uint32Array( 0 );
+
+	private _seen = new Uint32Array( 0 );
+
+	private _keptCount = 0;
+
+	private _seenCount = 0;
+
+	private _drawIds: InstancedBufferAttribute | null = null;
+
+	private readonly _planes = new Float32Array( FrustumFloats );
+
+	private readonly _clip = new Matrix4();
+
+	private _view: Camera | null = null;
+
+	/** The attribute currently holds `_kept`, not the frustum list. */
+	private _showingKept = true;
+
 	public constructor(
 		private readonly _scene: Scene,
 		private readonly _geometry: BufferGeometry,
@@ -84,13 +117,26 @@ export class CsInstances {
 		if ( _upload && !_geometry.boundingSphere ) {
 			_geometry.computeBoundingSphere();
 		}
-		this._radius = _geometry.boundingSphere?.radius ?? 0;
+		const sphere = _geometry.boundingSphere;
+
+		this._radius = sphere?.radius ?? 0;
+		this._centreX = sphere?.center.x ?? 0;
+		this._centreY = sphere?.center.y ?? 0;
+		this._centreZ = sphere?.center.z ?? 0;
 		if ( _upload ) {
 			const claimed = _upload.Claim( _capacity );
 
 			this._base = claimed.Base;
 			this._slotBase = _upload.SlotBase( claimed.Base );
-			this.AttachDraw();
+			if ( "positionNode" in this._material ) {
+				this._order = new Uint32Array( _capacity );
+				this._kept = new Uint32Array( _capacity );
+				this._seen = new Uint32Array( _capacity );
+				this._drawIds = new InstancedBufferAttribute( this._order, 1 );
+				this._drawIds.setUsage( DynamicDrawUsage );
+				this.Hook( this._mesh );
+				this.AttachDraw();
+			}
 		}
 	}
 
@@ -148,10 +194,12 @@ export class CsInstances {
 
 	public SetColor( slot: number, [ r, g, b ]: Tuple3 ): void {
 		this._colors.splice( slot * 3, 3, r, g, b );
-		this._mesh.setColorAt(
-			slot,
-			this._color.setRGB( r, g, b, SRGBColorSpace ),
-		);
+		if ( !this._drawIds ) {
+			this._mesh.setColorAt(
+				slot,
+				this._color.setRGB( r, g, b, SRGBColorSpace ),
+			);
+		}
 		this._colorsDirty = true;
 		this._dirty = true;
 		this.Touch( slot );
@@ -216,10 +264,11 @@ export class CsInstances {
 			this._range.count = ( this._hi - this._lo + 1 ) * 16;
 			matrices.needsUpdate = true;
 		}
-		if ( this._colorsDirty ) {
-			this._mesh.instanceColor!.needsUpdate = true;
+		if ( this._colorsDirty && this._mesh.instanceColor ) {
+			this._mesh.instanceColor.needsUpdate = true;
 		}
 		this.PublishTable();
+		this.FillKept();
 		this._lo = Infinity;
 		this._hi = -1;
 		this._colorsDirty = false;
@@ -242,14 +291,16 @@ export class CsInstances {
 		this._tHi = Math.max( this._tHi, slot );
 	}
 
-	/** A node material reads the table for its position. */
+	/** A node material reads the table at the draw list's slot. */
 	private AttachDraw(): void {
-		if ( !( "positionNode" in this._material ) ) {
-			return;
-		}
 		this._upload!.Attach(
-			this._material as { positionNode: unknown; },
+			this._material as unknown as {
+				positionNode: unknown;
+				normalNode: unknown;
+				colorNode: unknown;
+			},
 			this._slotBase!,
+			this._drawIds,
 		);
 	}
 
@@ -323,7 +374,9 @@ export class CsInstances {
 		mesh.frustumCulled = false;
 		mesh.castShadow = mesh.receiveShadow = true;
 		mesh.count = 0;
-		mesh.setColorAt( 0, this._color.setRGB( 1, 1, 1 ) );
+		if ( !this._upload || !( "positionNode" in this._material ) ) {
+			mesh.setColorAt( 0, this._color.setRGB( 1, 1, 1 ) );
+		}
 		// one update range, changed in place: three.js clears the ranges
 		// after each upload and adds an object per range - garbage a frame;
 		// an upload happens only with needsUpdate, and Flush sets the range
@@ -346,7 +399,11 @@ export class CsInstances {
 		this._capacity *= 2;
 		this._mesh = this.Make( this._capacity );
 		this._mesh.instanceMatrix.array.set( old.instanceMatrix.array );
-		this._mesh.instanceColor!.array.set( old.instanceColor!.array );
+		const colors = old.instanceColor;
+
+		if ( colors ) {
+			this._mesh.instanceColor!.array.set( colors.array );
+		}
 		this._poses = new Float64Array( this._capacity * PoseStride );
 		this._poses.set( poses );
 		this._scene.remove( old );
@@ -364,9 +421,129 @@ export class CsInstances {
 			if ( claimed.Replaced ) {
 				this._material.needsUpdate = true;
 			}
+			this.GrowLists();
 			this._tLo = 0;
 			this._tHi = this._ids.length - 1;
 		}
+	}
+
+	/**
+	 * Camera-visible slots. A later draw of this camera uses that list; a
+	 * shadow camera still draws every shown slot. No effect without the
+	 * table draw list.
+	 */
+	public Cull( camera: Camera ): void {
+		if ( !this._drawIds ) {
+			return;
+		}
+		( camera as Camera & { updateProjectionMatrix(): void; } )
+			.updateProjectionMatrix();
+		camera.updateMatrixWorld();
+		this._clip.multiplyMatrices(
+			camera.projectionMatrix,
+			camera.matrixWorldInverse,
+		);
+		ExtractPlanes( this._clip.elements, this._planes );
+		const matrices = this._mesh.instanceMatrix.array;
+		const lx = this._centreX;
+		const ly = this._centreY;
+		const lz = this._centreZ;
+		let count = 0;
+
+		for ( let i = 0; i < this._keptCount; i++ ) {
+			const slot = this._kept[i]!;
+			const at = slot * 16;
+			const x = matrices[at]! * lx
+				+ matrices[at + 4]! * ly
+				+ matrices[at + 8]! * lz
+				+ matrices[at + 12]!;
+			const y = matrices[at + 1]! * lx
+				+ matrices[at + 5]! * ly
+				+ matrices[at + 9]! * lz
+				+ matrices[at + 13]!;
+			const z = matrices[at + 2]! * lx
+				+ matrices[at + 6]! * ly
+				+ matrices[at + 10]! * lz
+				+ matrices[at + 14]!;
+
+			if ( !Outside( this._planes, x, y, z, this._radius ) ) {
+				this._seen[count] = slot;
+				count++;
+			}
+		}
+		this._seenCount = count;
+		this._view = camera;
+	}
+
+	/** The draw list for this camera: culled, or every shown slot. */
+	public Select( camera: Camera ): void {
+		if ( !this._drawIds || this._view === null ) {
+			return;
+		}
+		const kept = camera !== this._view;
+
+		if ( kept === this._showingKept ) {
+			return;
+		}
+		this.Show( kept ? this._kept : this._seen, kept
+			? this._keptCount
+			: this._seenCount, kept );
+	}
+
+	private Hook( mesh: InstancedMesh ): void {
+		mesh.onBeforeRender = ( _renderer, _scene, camera ) => {
+			this.Select( camera );
+		};
+	}
+
+	private GrowLists(): void {
+		if ( !this._drawIds ) {
+			return;
+		}
+		const order = new Uint32Array( this._capacity );
+		const kept = new Uint32Array( this._capacity );
+		const seen = new Uint32Array( this._capacity );
+
+		order.set( this._order );
+		kept.set( this._kept );
+		seen.set( this._seen );
+		this._order = order;
+		this._kept = kept;
+		this._seen = seen;
+		this._drawIds.array = order;
+		( this._drawIds as { count: number; } ).count = order.length;
+		this._material.needsUpdate = true;
+	}
+
+	/** Shown slots, in slot order, become the draw until a cull. */
+	private FillKept(): void {
+		if ( !this._drawIds ) {
+			return;
+		}
+		let count = 0;
+
+		for ( let slot = 0; slot < this._ids.length; slot++ ) {
+			if ( this._visible[slot] ) {
+				this._kept[count] = slot;
+				count++;
+			}
+		}
+		this._keptCount = count;
+		this._view = null;
+		this.Show( this._kept, count, true );
+	}
+
+	private Show( source: Uint32Array, count: number, kept: boolean ): void {
+		const draw = this._drawIds!;
+
+		this._order.set( source.subarray( 0, count ) );
+		draw.clearUpdateRanges();
+		if ( count > 0 ) {
+			draw.addUpdateRange( 0, count );
+		}
+		draw.needsUpdate = true;
+		this._mesh.count = count;
+		this._showingKept = kept;
 	}
 
 	/** A slot's matrix from its pose: rotation, then position (scale 1). */

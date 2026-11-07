@@ -36,14 +36,18 @@ type NodeLike = {
 
 const T = Tsl as unknown as {
 	Fn: ( body: () => unknown ) => () => unknown;
-	instanceIndex: NodeLike;
+	instancedBufferAttribute: ( value: unknown, type: string ) => NodeLike;
 	int: ( value: unknown ) => NodeLike;
 	ivec2: ( x: unknown, y: unknown ) => NodeLike;
 	mat4: ( ...columns: unknown[] ) => NodeLike;
+	normalGeometry: NodeLike;
 	positionGeometry: NodeLike;
+	sRGBTransferEOTF: ( color: unknown ) => unknown;
 	storage: ( value: unknown, type: string, count: number ) => NodeLike;
 	textureLoad: ( texture: unknown, index: unknown ) => NodeLike;
+	transformNormal: ( normal: unknown, matrix: unknown ) => unknown;
 	uniform: ( value: number ) => { value: number; };
+	vec3: ( value: unknown ) => unknown;
 };
 
 /**
@@ -137,18 +141,34 @@ export class GpuInstanceUpload {
 	}
 
 	/**
-	 * The mesh's position is the table's current matrix times the vertex.
-	 * Rebuilt when the GPU resource is replaced (`needsUpdate`).
+	 * Position, normal and colour come from the table at the draw list's
+	 * slot. The list is `0 .. count` until a cull compacts it. Rebuilt when
+	 * the GPU resource is replaced (`needsUpdate`).
 	 */
 	public Attach(
-		material: { positionNode: unknown; },
+		material: {
+			positionNode: unknown;
+			normalNode: unknown;
+			colorNode: unknown;
+		},
 		slotBase: { value: number; },
+		drawIds: unknown,
 	): void {
-		material.positionNode = T.Fn( () => {
-			const slot = T.instanceIndex.add( slotBase );
+		const base = slotBase as unknown as NodeLike;
+		const slot = (): NodeLike => base.add(
+			T.instancedBufferAttribute( drawIds, "uint" ),
+		);
+		const matrix = (): NodeLike => this.Matrix( slot() );
 
-			return this.Matrix( slot ).mul( T.positionGeometry );
-		} )();
+		material.positionNode = T.Fn(
+			() => matrix().mul( T.positionGeometry ),
+		)();
+		material.normalNode = T.Fn(
+			() => T.transformNormal( T.normalGeometry, matrix() ),
+		)();
+		material.colorNode = T.Fn( () => T.sRGBTransferEOTF(
+			T.vec3( this.Color( slot() ) ),
+		) )();
 	}
 
 	public Dispose(): void {
@@ -182,6 +202,26 @@ export class GpuInstanceUpload {
 		);
 
 		return T.mat4( column( 0 ), column( 1 ), column( 2 ), column( 3 ) );
+	}
+
+	/** RGB at floats 32..34, one vec4 past the two matrices. */
+	private Color( slot: NodeLike ): NodeLike {
+		if ( this.Kind === "storage" ) {
+			const attribute = this._attribute!;
+			const table = T.storage(
+				attribute,
+				"vec4",
+				attribute.count,
+			).toReadOnly();
+			const index = T.int( slot ).mul( GpuInstanceVec4s )
+				.add( 8 );
+
+			return table.element( index );
+		}
+		return T.textureLoad(
+			this._texture,
+			T.ivec2( 8, T.int( slot ) ),
+		);
 	}
 
 	/** Points the GPU resource at the table's current array. */

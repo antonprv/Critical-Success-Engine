@@ -10,6 +10,7 @@ export * from "./CsRenderer";
 export * from "./CsInstances";
 export * from "./GpuInstanceTable";
 export * from "./GpuInstanceUpload";
+export * from "./InstanceCull";
 export * from "./CsLights";
 export * from "./CsModels";
 export * from "./CsScene";
