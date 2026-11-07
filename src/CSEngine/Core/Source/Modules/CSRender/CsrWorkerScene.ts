@@ -10,6 +10,8 @@ import {
 	DrawQueue,
 	GpuInstanceUpload,
 	InstanceUploadKind,
+	PipelineBatch,
+	ShouldBatch,
 	type CsInstanceInfo,
 	type CsModel,
 	type CsRendererOptions,
@@ -158,6 +160,11 @@ export class CsrWorkerScene implements WorkerScene {
 	/** Whether its GPU draws instances (bare WebGL1: not). */
 	public get Instancing(): boolean {
 		return this._renderer.Instancing;
+	}
+
+	/** WebGPU submits every pool as one multi-draw. */
+	public WantsBatch(): boolean {
+		return ShouldBatch( this._renderer.Backend );
 	}
 
 	/**
@@ -656,6 +663,8 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private readonly _queue = new DrawQueue();
 
+	private _batch: PipelineBatch | null = null;
+
 	private readonly _drawn: CsInstances[] = [];
 
 	private _drawnCount = 0;
@@ -715,7 +724,24 @@ export class CsrRegistry implements WorkerRegistry {
 				pool.Mesh.renderOrder = i;
 				this._scene.Commands.Push( pool.Span!, pool.Mesh.count );
 			}
+			if ( this._batch ) {
+				this._batch.SetPools( this._drawn, this._drawnCount );
+			}
 		} );
+	}
+
+	/** Draw every pooled mesh in one WebGPU submit. No upload: ignored. */
+	public UseBatch( enabled: boolean ): void {
+		if ( !enabled || this._batch || !this._upload ) {
+			return;
+		}
+		this._batch = new PipelineBatch(
+			this._scene.Scene,
+			this._upload,
+			this._scene.Arena,
+			this._scene.Commands,
+			this._scene.Shaded( CsScene.Lit() ),
+		);
 	}
 
 	public Spawn(

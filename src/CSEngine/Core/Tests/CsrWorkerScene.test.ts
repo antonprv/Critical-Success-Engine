@@ -750,6 +750,25 @@ describe( "the game's entities in CSRender", () => {
 		expect( ( pooled!.material as { positionNode?: unknown; } ).positionNode ).toBeTruthy();
 	} );
 
+	it( "can submit every pool as one WebGPU draw", async () => {
+		const { Make } = Three();
+		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
+		const bare = Registry();
+
+		bare.registry.UseBatch( true );
+		registry.UseBatch( false );
+		registry.UseBatch( true );
+		registry.UseBatch( true );
+		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
+		scene.Csr.BeforeRender.forEach( ( before ) => before() );
+		const batch = scene.Csr.Scene.children.find( ( child ) => child.renderOrder === 100000 );
+		const pool = scene.Csr.StaticBundle.children[0];
+
+		expect( batch ).toBeDefined();
+		expect( ( pool!.userData as { cseCovered?: boolean; } ).cseCovered ).toBe( true );
+		expect( scene.WantsBatch() ).toBe( false );
+	} );
+
 	it( "primitives: one pool of instances per shape and size, posed, coloured, hidden, moved", () => {
 		const { scene, registry } = Registry();
 

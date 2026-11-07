@@ -182,6 +182,23 @@ export class CsInstances {
 		}
 	}
 
+	/**
+	 * Writes the global table slots currently drawn, at `offset`.
+	 * Returns how many were written.
+	 */
+	public CopySlots( target: Uint32Array, offset: number ): number {
+		const count = this._drawIds && this._listed >= 0
+			? this._listed
+			: this._mesh.count;
+
+		for ( let i = 0; i < count; i++ ) {
+			const local = this._drawIds ? this._order[i]! : i;
+
+			target[offset + i] = this._base + local;
+		}
+		return count;
+	}
+
 	/** An entity's instance; its slot. */
 	public Add( id: number, pose: readonly number[], color: Tuple3 ): number {
 		const slot = this._ids.length;

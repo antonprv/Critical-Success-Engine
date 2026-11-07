@@ -2059,6 +2059,9 @@ class WebGPUBackend extends Backend {
 
 		const { object, material, context } = renderObject;
 
+		// Engine: a pool drawn by the pipeline batch is not submitted again.
+		if ( object.userData && object.userData.cseCovered === true ) return;
+
 		const index = renderObject.getIndex();
 		const hasIndex = ( index !== null );
 
@@ -2203,7 +2206,28 @@ class WebGPUBackend extends Backend {
 
 			} else {
 
-				passEncoderGPU.drawIndexed( indexCount, instanceCount, firstIndex, 0, 0 );
+				// Engine: several meshes, one instance buffer, firstInstance per span.
+				const commands = object.userData && object.userData.cseMultiDraw;
+
+				if ( commands && commands.Count > 0 ) {
+
+					commands.DrawIndexed( passEncoderGPU );
+
+					let elements = 0;
+
+					for ( let i = 0; i < commands.Count; i ++ ) {
+
+						elements += commands.Counts[ i ];
+
+					}
+
+					info.update( object, elements, commands.InstanceTotal );
+
+				} else {
+
+					passEncoderGPU.drawIndexed( indexCount, instanceCount, firstIndex, 0, 0 );
+
+				}
 
 			}
 

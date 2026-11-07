@@ -32,6 +32,21 @@ export interface MultiDrawApi {
 		offset: number,
 		instanceCount: number,
 	): void;
+	multiDrawElementsInstancedBaseVertexBaseInstanceWEBGL?(
+		mode: number,
+		counts: Int32Array,
+		countsOffset: number,
+		type: number,
+		offsets: Int32Array,
+		offsetsOffset: number,
+		instanceCounts: Int32Array,
+		instanceCountsOffset: number,
+		baseVertices: Int32Array,
+		baseVerticesOffset: number,
+		baseInstances: Int32Array,
+		baseInstancesOffset: number,
+		drawCount: number,
+	): void;
 }
 
 /**
@@ -45,7 +60,14 @@ export class MultiDrawList {
 
 	private _instances = new Int32Array( 16 );
 
+	/** First instance in the shared instance buffer for each span. */
+	private _bases = new Int32Array( 16 );
+
+	private _baseVertices = new Int32Array( 16 );
+
 	private _count = 0;
+
+	private _baseSum = 0;
 
 	public get Count(): number {
 		return this._count;
@@ -59,8 +81,18 @@ export class MultiDrawList {
 		return this._offsets;
 	}
 
+	public get Bases(): Int32Array {
+		return this._bases;
+	}
+
+	/** Instances across every span. Also the next base. */
+	public get InstanceTotal(): number {
+		return this._baseSum;
+	}
+
 	public Clear(): void {
 		this._count = 0;
+		this._baseSum = 0;
 	}
 
 	public Push( span: MeshSpan, instances: number ): void {
@@ -73,6 +105,8 @@ export class MultiDrawList {
 		this._counts[at] = span.IndexCount;
 		this._offsets[at] = span.IndexStart * 4;
 		this._instances[at] = instances;
+		this._bases[at] = this._baseSum;
+		this._baseSum += instances;
 		this._count = at + 1;
 	}
 
@@ -81,6 +115,27 @@ export class MultiDrawList {
 		const count = this._count;
 
 		if ( count === 0 ) {
+			return;
+		}
+		const based = api.multiDrawElementsInstancedBaseVertexBaseInstanceWEBGL;
+
+		if ( based ) {
+			based.call(
+				api,
+				Triangles,
+				this._counts,
+				0,
+				UnsignedInt,
+				this._offsets,
+				0,
+				this._instances,
+				0,
+				this._baseVertices,
+				0,
+				this._bases,
+				0,
+				count,
+			);
 			return;
 		}
 		const multi = api.multiDrawElementsInstancedWEBGL;
@@ -133,8 +188,41 @@ export class MultiDrawList {
 		counts.set( this._counts );
 		offsets.set( this._offsets );
 		instances.set( this._instances );
+		const bases = new Int32Array( size );
+		const baseVertices = new Int32Array( size );
+
+		bases.set( this._bases );
 		this._counts = counts;
 		this._offsets = offsets;
 		this._instances = instances;
+		this._bases = bases;
+		this._baseVertices = baseVertices;
+	}
+
+	/**
+	 * WebGPU: one indexed draw per span. `firstInstance` selects that
+	 * span's rows in the shared instance buffer. Indices already contain
+	 * the vertex base, so `baseVertex` is 0.
+	 */
+	public DrawIndexed( pass: {
+		drawIndexed(
+			indexCount: number,
+			instanceCount: number,
+			firstIndex: number,
+			baseVertex: number,
+			firstInstance: number,
+		): void;
+	} ): void {
+		const count = this._count;
+
+		for ( let i = 0; i < count; i++ ) {
+			pass.drawIndexed(
+				this._counts[i]!,
+				this._instances[i]!,
+				this._offsets[i]! / 4,
+				0,
+				this._bases[i]!,
+			);
+		}
 	}
 }

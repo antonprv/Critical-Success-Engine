@@ -14,6 +14,7 @@ export * from "./InstanceCull";
 export * from "./DrawQueue";
 export * from "./MeshArena";
 export * from "./MultiDrawList";
+export * from "./PipelineBatch";
 export * from "./CsLights";
 export * from "./CsModels";
 export * from "./CsScene";

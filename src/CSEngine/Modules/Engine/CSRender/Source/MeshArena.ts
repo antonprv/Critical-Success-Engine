@@ -26,6 +26,13 @@ export class MeshArena {
 
 	private _indexCount = 0;
 
+	private _generation = 0;
+
+	/** Bumps when the arrays are replaced. Meshes rebind then. */
+	public get Generation(): number {
+		return this._generation;
+	}
+
 	public get Positions(): Float32Array {
 		return this._positions;
 	}
@@ -96,6 +103,7 @@ export class MeshArena {
 			normals.set( this._normals );
 			this._positions = positions;
 			this._normals = normals;
+			this._generation++;
 		}
 		if ( indexNeed > this._indices.length ) {
 			let size = this._indices.length;
@@ -107,6 +115,7 @@ export class MeshArena {
 
 			next.set( this._indices );
 			this._indices = next;
+			this._generation++;
 		}
 	}
 }

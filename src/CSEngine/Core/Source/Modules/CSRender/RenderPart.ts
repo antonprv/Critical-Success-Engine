@@ -19,15 +19,18 @@ export const Part = {
 		const csr = await import( "./CsrWorkerScene" );
 		const scene = await csr.CsrWorkerScene.Create( ...args );
 
+		const registry = new csr.CsrRegistry(
+			scene.Csr,
+			() => scene.Models(),
+			scene.Instancing,
+			!!args[0].physicsPort && !!args[0].applyPhysicsPoses,
+			scene.InstanceUpload,
+		);
+
+		registry.UseBatch( scene.WantsBatch() );
 		return {
 			Scene: scene,
-			Registry: new csr.CsrRegistry(
-				scene.Csr,
-				() => scene.Models(),
-				scene.Instancing,
-				!!args[0].physicsPort && !!args[0].applyPhysicsPoses,
-				scene.InstanceUpload,
-			),
+			Registry: registry,
 		};
 	},
 };
