@@ -545,9 +545,10 @@ export class CsSdfProxies {
 		this.Mesh.userData["cseBody"] = false;
 		// its instances are anywhere: never culled as a whole
 		this.Mesh.frustumCulled = false;
-		// its march draws into the sun's shadow maps too
-		this.Mesh.castShadow = true;
-		// and take the meshes' shadows, as the chunks do
+		// The march writes depth. Casting would run those steps again in every
+		// sun cascade (the dynamic-scene hitch). The edited chunks already
+		// sit in the shadow map; the hull only receives that shadow.
+		this.Mesh.castShadow = false;
 		this.Mesh.receiveShadow = true;
 		this.Mesh.count = 0;
 		_scene.add( this.Mesh );
