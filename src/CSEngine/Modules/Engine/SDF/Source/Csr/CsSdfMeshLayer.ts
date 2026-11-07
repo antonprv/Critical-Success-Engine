@@ -19,6 +19,7 @@ import type {
 	SdfChunkSource,
 } from "../Mesh/MeshChunks";
 import { AllEdits, type SdfNodes } from "./SdfTsl";
+import { CsSdfPointCloud } from "./CsSdfPoints";
 
 /** A colour, sRGB as the engine gives colours (Babylon's Color3 is one). */
 export interface Rgb {
@@ -42,6 +43,11 @@ export interface CsSdfMeshLayerOptions {
 	 * hulls draw it there (CsSdfProxies).
 	 */
 	Nodes?: SdfNodes;
+	/**
+	 * Chunks at this level of detail and farther are points, not triangles
+	 * (none: every level stays a mesh).
+	 */
+	PointLevel?: number;
 }
 
 /** Colours of material ids 0..7 until a game sets its own. */
@@ -92,7 +98,22 @@ export class CsSdfMeshLayer {
 	 */
 	public readonly CutMaterial: MeshLambertNodeMaterial | null = null;
 
+	/** From here outward, chunks are points. Infinity: meshes only. */
+	public set PointLevel( level: number ) {
+		this._pointLevel = level;
+		if ( !Number.isFinite( level ) ) {
+			this.Points?.Clear();
+			return;
+		}
+		this.Points ??= new CsSdfPointCloud( this._scene );
+	}
+
 	private readonly _nodes: SdfNodes | null;
+
+	/** Far chunks (and a fractal, once told) drawn as points. */
+	public Points: CsSdfPointCloud | null;
+
+	private _pointLevel: number;
 
 	public constructor(
 		private readonly _scene: Scene,
@@ -102,6 +123,10 @@ export class CsSdfMeshLayer {
 		this._palette = options.Palette ?? CsDefaultPalette;
 		this._shadowLevels = options.ShadowLevels ?? 2;
 		this._nodes = options.Nodes ?? null;
+		this._pointLevel = options.PointLevel ?? Number.POSITIVE_INFINITY;
+		this.Points = Number.isFinite( this._pointLevel )
+			? new CsSdfPointCloud( _scene )
+			: null;
 		if ( this._nodes ) {
 			const nodes = this._nodes;
 
@@ -198,6 +223,9 @@ export class CsSdfMeshLayer {
 		for ( const batch of this._batches ) {
 			batch.Show( false );
 		}
+		if ( this.Points ) {
+			this.Points.Mesh.visible = false;
+		}
 	}
 
 	/** The shaders are ready: the chunks may draw. */
@@ -209,6 +237,9 @@ export class CsSdfMeshLayer {
 		for ( const batch of this._batches ) {
 			batch.Show( true );
 		}
+		if ( this.Points ) {
+			this.Points.Mesh.visible = true;
+		}
 	}
 
 	/** Drops every chunk (a new scene). */
@@ -216,6 +247,7 @@ export class CsSdfMeshLayer {
 		for ( const key of [ ...this._drawn.keys() ] ) {
 			this.Drop( key );
 		}
+		this.Points?.Clear();
 	}
 
 	/** Swaps in rebuilt chunks and drops the ones that left. */
@@ -227,6 +259,12 @@ export class CsSdfMeshLayer {
 		for ( const chunk of update.Built ) {
 			const drawn = this._drawn.get( chunk.Key );
 
+			if ( this.AsPoints( chunk ) ) {
+				this.Drop( chunk.Key );
+				this.Points!.Set( chunk );
+				continue;
+			}
+			this.Points?.Remove( chunk.Key );
 			if ( drawn && chunk.Mesh.Indices.length > 0 ) {
 				// rebuilt: the same mesh object, a new geometry in the batch
 				const geometry = this.Geometry( chunk );
@@ -243,7 +281,9 @@ export class CsSdfMeshLayer {
 				continue;
 			}
 			this.Drop( chunk.Key );
-			if ( chunk.Mesh.Indices.length > 0 ) {
+			if ( this.AsPoints( chunk ) ) {
+				this.Points!.Set( chunk );
+			} else if ( chunk.Mesh.Indices.length > 0 ) {
 				this._drawn.set( chunk.Key, this.Build( chunk ) );
 			}
 		}
@@ -255,6 +295,7 @@ export class CsSdfMeshLayer {
 			batch.Mesh.dispose();
 		}
 		this._batches.length = 0;
+		this.Points?.Dispose();
 		this.Material.dispose();
 		this.CutMaterial?.dispose();
 		this.Chunks?.Dispose();
@@ -351,14 +392,20 @@ export class CsSdfMeshLayer {
 	private Drop( key: string ): void {
 		const drawn = this._drawn.get( key );
 
-		if ( !drawn ) {
-			return;
+		if ( drawn ) {
+			drawn.batch.Detach( drawn );
+			drawn.mesh.geometry.dispose();
+			// the renderer's per-object state goes on the object's dispose event
+			drawn.mesh.dispatchEvent( { type: "dispose" } );
+			this._drawn.delete( key );
 		}
-		drawn.batch.Detach( drawn );
-		drawn.mesh.geometry.dispose();
-		// the renderer's per-object state goes on the object's dispose event
-		drawn.mesh.dispatchEvent( { type: "dispose" } );
-		this._drawn.delete( key );
+		this.Points?.Remove( key );
+	}
+
+	/** A chunk far enough, or a fractal told to be points entirely. */
+	private AsPoints( chunk: SdfChunk ): boolean {
+		return ( chunk.Level ?? 0 ) >= this._pointLevel
+			&& chunk.Mesh.Indices.length > 0;
 	}
 }
 

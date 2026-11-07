@@ -83,6 +83,23 @@ describe( "the mesh tier on CSRender", () => {
 		layer.Dispose();
 		expect( source.Dispose ).toHaveBeenCalled();
 	} );
+
+	it( "a far level is points, not another triangle mesh", () => {
+		const scene = new Scene();
+		const layer = new CsSdfMeshLayer( scene, null, { PointLevel: 2 } );
+
+		layer.Apply( {
+			Built: [ Chunk( "near" ), Chunk( "far", 2 ) ],
+			Removed: [],
+			Remaining: 0,
+		} );
+		expect( layer.MeshOf( "near" ) ).toBeDefined();
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		expect( layer.Points!.Count ).toBe( 3 );
+		layer.Apply( { Built: [], Removed: [ "far" ], Remaining: 0 } );
+		expect( layer.Points!.Count ).toBe( 0 );
+		layer.Dispose();
+	} );
 } );
 
 describe( "the receiver on CSRender", () => {

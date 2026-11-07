@@ -7,6 +7,7 @@
  */
 export * from "./CsSdfGrassLayer";
 export * from "./CsSdfMeshLayer";
+export * from "./CsSdfPoints";
 export * from "./CsSdfProxies";
 export * from "./CsSdfRaymarchLayer";
 export * from "./FormulaTsl";

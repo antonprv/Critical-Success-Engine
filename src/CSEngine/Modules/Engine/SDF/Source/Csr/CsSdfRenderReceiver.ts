@@ -213,6 +213,10 @@ export class CsSdfRenderReceiver {
 		spacing: number,
 	): boolean {
 		this._world?.Nodes.SetFormula( base, box, spacing );
+		// A fractal is the field itself: points, not a triangle cage.
+		if ( this._world ) {
+			this._layer.PointLevel = 0;
+		}
 		return this._world !== null;
 	}
 
@@ -326,7 +330,11 @@ export class CsSdfRenderReceiver {
 		this._layer = new CsSdfMeshLayer(
 			this._scene.StaticBundle,
 			null,
-			{ ...this._options, Nodes: nodes },
+			{
+				...this._options,
+				Nodes: nodes,
+				PointLevel: this._options.PointLevel ?? 3,
+			},
 		);
 		const marched = this._options.Tier === "March";
 		// lit by the sky and the sun with its shadow maps (the point lights:
