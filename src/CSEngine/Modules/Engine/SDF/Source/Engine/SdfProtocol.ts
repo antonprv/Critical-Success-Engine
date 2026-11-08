@@ -164,6 +164,8 @@ export type FromSdfWorker =
 export type SdfToRender =
 	/** A new scene: drop every chunk of the old one. */
 	| { Type: "begin"; Epoch: number; Settings: SdfRenderSettings | null; }
+	/** FIFO barrier after the first area's chunks and collision acks. */
+	| { Type: "meshed"; Epoch: number; }
 	| {
 		Type: "chunks";
 		Epoch: number;

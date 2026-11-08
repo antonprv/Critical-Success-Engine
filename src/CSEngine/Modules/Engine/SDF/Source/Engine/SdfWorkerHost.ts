@@ -384,8 +384,10 @@ export class SdfWorkerHost {
 
 		this.Publish( epoch, update );
 		this.MeshDynamic( loaded );
-		if ( !loaded.Meshed && update.Remaining === 0 ) {
+		if ( !loaded.Meshed && update.Remaining === 0
+			&& loaded.Unacked.length === 0 && pool.PhysicsIdle ) {
 			loaded.Meshed = true;
+			this._ports.ToRender( { Type: "meshed", Epoch: epoch }, [] );
 			this._ports.ToGameLogic( { Type: "meshed", Epoch: epoch } );
 		}
 	}

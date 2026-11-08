@@ -438,6 +438,9 @@ const SdfWorld: NonNullable<SceneManifest["sdf"]> = {
 	CellSize: 0.12,
 	ChunkCells: 16,
 	Radius: 3,
+	// Keep the original 12 m play radius with the finer near cells. Both
+	// levels remain collision meshes (the default PhysicsLevels is 2).
+	Levels: 2,
 	FocusAhead: 26,
 };
 

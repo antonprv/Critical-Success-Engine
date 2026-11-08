@@ -1721,7 +1721,7 @@ describe( "RenderWorker", () => {
 
 		vi.doMock( "@cse/sdf/csr", () => ( {
 			CsSdfRenderReceiver: class {
-				public Warm = warm;
+				public Ready = warm;
 
 				public constructor( scene: unknown, given: unknown ) {
 					options.push( scene, given );

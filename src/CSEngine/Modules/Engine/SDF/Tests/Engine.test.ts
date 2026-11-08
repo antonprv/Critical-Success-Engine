@@ -296,6 +296,28 @@ describe( "SdfWorkerHost", () => {
 		},
 	);
 
+	it( "waits for physics to install the first area", async () => {
+		const wired = Wire( undefined, { Workers: 2 }, false );
+
+		wired.client.Load( Scene );
+		await Settle();
+		await Mesh( wired );
+		expect( wired.client.Meshed ).toBe( false );
+		expect( wired.render.some( ( message ) => message.Type === "meshed" ) )
+			.toBe( false );
+		wired.host.HandlePhysics( { Type: "taken", Epoch: 99 } );
+		await Mesh( wired );
+		expect( wired.client.Meshed ).toBe( false );
+		for ( const message of wired.physics ) {
+			if ( message.Type === "chunks" ) {
+				wired.host.HandlePhysics( { Type: "taken", Epoch: 1 } );
+			}
+		}
+		await Mesh( wired );
+		expect( wired.client.Meshed ).toBe( true );
+		expect( wired.render.at( -1 ) ).toEqual( { Type: "meshed", Epoch: 1 } );
+	} );
+
 	it(
 		"samples the base into a volume for the renderer, again after edits",
 		async () => {

@@ -123,6 +123,10 @@ export class CsSdfRenderReceiver {
 	/** Syncs that arrived before the world existed. */
 	private _waiting: Array<() => void> | null = null;
 
+	private _meshed = false;
+
+	private readonly _whenMeshed: Array<() => void> = [];
+
 	public constructor(
 		private readonly _scene: CsScene,
 		private readonly _options: CsSdfReceiverOptions = {},
@@ -174,11 +178,22 @@ export class CsSdfRenderReceiver {
 		} );
 	}
 
+	/** The first area's queued chunks are applied and its shaders compiled. */
+	public Ready(): Promise<void> {
+		return ( this._meshed ? Promise.resolve() : new Promise<void>(
+			( resolve ) => this._whenMeshed.push( resolve ),
+		) ).then( () => this._warm );
+	}
+
 	/** Takes a message; true if something to draw changed. */
 	public Handle( message: SdfToRender ): boolean {
 		if ( message.Type === "begin" ) {
 			this._epoch = message.Epoch;
+			this._meshed = message.Settings === null;
 			this.Reset( message.Settings?.Shadows ?? null );
+			if ( this._meshed ) {
+				this.ReleaseMeshed();
+			}
 			if ( message.Settings?.PointLevel !== undefined ) {
 				this._layer.PointLevel = message.Settings.PointLevel;
 			}
@@ -188,6 +203,11 @@ export class CsSdfRenderReceiver {
 			return true;
 		}
 		if ( message.Epoch !== this._epoch ) {
+			return false;
+		}
+		if ( message.Type === "meshed" ) {
+			this._meshed = true;
+			this.ReleaseMeshed();
 			return false;
 		}
 		if ( message.Type === "volume" ) {
@@ -318,6 +338,10 @@ export class CsSdfRenderReceiver {
 
 		this._waiting = null;
 		waiting?.forEach( ( resolve ) => resolve() );
+	}
+
+	private ReleaseMeshed(): void {
+		this._whenMeshed.splice( 0 ).forEach( ( resolve ) => resolve() );
 	}
 
 	public Dispose(): void {

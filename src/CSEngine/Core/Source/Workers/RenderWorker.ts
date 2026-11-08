@@ -407,7 +407,7 @@ function HandleGameLogicMessage(
 			// The loading screen stays up until the SDF shaders exist, so the
 			// first frame is not empty, then shadows, then the world.
 			if ( message.shaders && sdfReceiver ) {
-				void sdfReceiver.Warm().then( ack, ack );
+				void sdfReceiver.Ready().then( ack, ack );
 			} else {
 				ack();
 			}

@@ -246,6 +246,32 @@ describe( "SDF splats", () => {
 } );
 
 describe( "the receiver on CSRender", () => {
+	it( "waits for the queued first-area barrier as well as shaders", async () => {
+		const pending: Array<() => void> = [];
+		const receiver = new CsSdfRenderReceiver( new CsScene(), {
+			Compile: () => new Promise<void>( ( resolve ) => pending.push( resolve ) ),
+		} );
+		const ready = vi.fn();
+
+		const completed = receiver.Ready().then( ready );
+		receiver.Handle( { Type: "begin", Epoch: 2, Settings: { Shadows: false } } );
+		receiver.Handle( { Type: "meshed", Epoch: 1 } );
+		await Promise.resolve();
+		expect( ready ).not.toHaveBeenCalled();
+		receiver.Handle( { Type: "chunks", Epoch: 2, Built: [ Chunk( "a" ) ], Removed: [] } );
+		receiver.Handle( { Type: "meshed", Epoch: 2 } );
+		await Promise.resolve();
+		expect( ready ).not.toHaveBeenCalled();
+		// All variants must finish, rather than just the last callback.
+		pending.forEach( ( resolve ) => resolve() );
+		await completed;
+		await receiver.Ready();
+		expect( ready ).toHaveBeenCalledOnce();
+		receiver.Handle( { Type: "begin", Epoch: 3, Settings: null } );
+		await receiver.Ready();
+		receiver.Dispose();
+	} );
+
 	const Volume = ( first: number | undefined, slices: number, fill: number ) => ( {
 		Data: new Uint8Array( 2 * 2 * slices * 4 ).fill( fill ),
 		Resolution: [ 2, 2, 2 ] as [ number, number, number ],
