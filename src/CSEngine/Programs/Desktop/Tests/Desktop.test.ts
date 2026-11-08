@@ -33,6 +33,19 @@ describe("where a packaged tool finds the engine", () => {
 });
 
 describe("ProjectsService: the engine's registry and templates, for the project browser", () => {
+	it("registers an existing descriptor and rejects wrong, missing and damaged files", () => {
+		const service = Service();
+		const { File } = service.Create({ Template: "Blank", Name: "Existing", Location: sandbox });
+		service.Remove(File);
+		expect(service.Register(File)).toEqual({ File, Name: "Existing" });
+		expect(service.List()).toMatchObject([{ File, Name: "Existing", Exists: true }]);
+		service.Register(File);
+		expect(service.List()).toHaveLength(1);
+		expect(() => service.Register(join(sandbox, "wrong.txt"))).toThrow("is not a .cseproject");
+		expect(() => service.Register(join(sandbox, "missing.cseproject"))).toThrow("does not exist");
+		writeFileSync(File, "not JSON");
+		expect(() => service.Register(File)).toThrow();
+	});
 	it("lists the templates (with their genres) and nothing registered at first; new projects go to ~/CSE Projects", () => {
 		const service = Service();
 		expect(service.Templates().map((t) => [t.Name, t.Genre])).toEqual(expect.arrayContaining([["Blank", "Blank"], ["CoinHunt", "Collectathon"], ["TopDown", "TopDown"]]));
@@ -87,8 +100,10 @@ describe("the project browser's IPC", () => {
 		expect(await call(ProjectChannels.NameProblem, "Fine")).toEqual({ ok: true, value: null });
 		expect(await call(ProjectChannels.DefaultLocation)).toEqual({ ok: true, value: join("/home/anton", "CSE Projects") });
 		expect(await call(ProjectChannels.PickFolder)).toEqual({ ok: true, value: "/picked" });
+		expect(await call(ProjectChannels.PickProjectFile)).toEqual({ ok: true, value: null });
 		const created = await call(ProjectChannels.Create, { Template: "Blank", Name: "Ball", Location: sandbox });
 		expect(created).toEqual({ ok: true, value: { File: join(sandbox, "Ball", "Ball.cseproject") } });
+		expect(await call(ProjectChannels.Register, join(sandbox, "Ball", "Ball.cseproject"))).toEqual({ ok: true, value: { File: join(sandbox, "Ball", "Ball.cseproject"), Name: "Ball" } });
 		expect(await call(ProjectChannels.Create, { Template: "Blank", Name: "Ball", Location: sandbox })).toEqual({ ok: false, error: `${join(sandbox, "Ball")} already exists` });
 		expect(await call(ProjectChannels.OpenInDesigner, "/x.cseproject")).toEqual({ ok: true, value: undefined });
 		expect(shell.OpenInDesigner).toHaveBeenCalledWith("/x.cseproject");
@@ -211,6 +226,7 @@ describe("the main process", () => {
 		expect(await fake.handlers.get("cse:window-command")!({ sender: null }, "state")).toEqual({ Maximized: false, Fullscreen: false });
 		expect(await fake.handlers.get("cse:window-command")!({ sender: {} }, "state")).toEqual({ Maximized: false, Fullscreen: false });
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: "/chosen" });
+		expect(await fake.handlers.get(ProjectChannels.PickProjectFile)!(null)).toEqual({ ok: true, value: "/chosen" });
 		await fake.handlers.get(ProjectChannels.OpenInDesigner)!(null, "/games/Moon/Moon.cseproject");
 		expect(fake.windows[1]).toMatchObject({ title: "UI Designer", url: "http://127.0.0.1:5175/?project=%2Fgames%2FMoon%2FMoon.cseproject" });
 		expect(await fake.handlers.get(ProjectChannels.List)!(null)).toEqual({ ok: true, value: [] }); // the registry from CSE_PROJECTS_REGISTRY
@@ -251,6 +267,7 @@ describe("the main process", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(fake.windows[0]!.url).toBe("http://127.0.0.1:5177/");
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: null });
+		expect(await fake.handlers.get(ProjectChannels.PickProjectFile)!(null)).toEqual({ ok: true, value: null });
 		const templates = await fake.handlers.get(ProjectChannels.Templates)!(null) as { value: { Name: string; }[]; };
 		expect(templates.value.map((t) => t.Name)).toContain("Blank");
 		// CSE_HOME: where new projects go by default
@@ -270,6 +287,7 @@ describe("the main process", () => {
 		empty.ready();
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(await empty.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: null });
+		expect(await empty.handlers.get(ProjectChannels.PickProjectFile)!(null)).toEqual({ ok: true, value: null });
 		vi.doUnmock("electron");
 	});
 

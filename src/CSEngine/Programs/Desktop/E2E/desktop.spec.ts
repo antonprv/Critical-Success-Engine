@@ -34,6 +34,37 @@ test.afterEach(async () => {
 const doc = (page: Page, id: string) => page.locator(`[data-ui="${id}"]`);
 const button = (page: Page, id: string, name: string) => doc(page, id).locator(`[data-name="${name}"] button`);
 
+test("the project browser adds an existing descriptor through the native file dialog", async () => {
+	const window = await (await Launch()).firstWindow();
+	await expect(doc(window, "ProjectBrowser")).toBeVisible();
+	const file = await window.evaluate(async (location) => {
+		const projects = (globalThis as unknown as { cse: { projects: {
+			Create(options: { Template: string; Name: string; Location: string; }): Promise<{ File: string; }>;
+			Remove(file: string): Promise<void>;
+		}; }; }).cse.projects;
+		const made = await projects.Create({ Template: "Blank", Name: "Imported", Location: location });
+		await projects.Remove(made.File);
+		return made.File;
+	}, sandbox);
+	await app.evaluate(({ dialog }, picked) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
+	}, file);
+	await button(window, "ProjectBrowser", "RegisterButton").click();
+	await expect(doc(window, "ProjectBrowser").locator('[data-name="Projects"]')).toContainText("Imported");
+	await expect(doc(window, "ProjectBrowser").locator('[data-name="Status"]')).toContainText("Imported is listed");
+	await expect(button(window, "ProjectBrowser", "OpenButton")).toBeEnabled();
+	const enabledColor = await button(window, "ProjectBrowser", "RegisterButton").evaluate((element) => getComputedStyle(element).color);
+	await expect.poll(() => button(window, "ProjectBrowser", "OpenButton").evaluate((element) => getComputedStyle(element).color)).toBe(enabledColor);
+	await window.screenshot({ path: join(tmpdir(), "cse-audit-register-project.png") });
+	await button(window, "ProjectBrowser", "RemoveButton").click();
+	expect(existsSync(file)).toBe(true);
+	await app.evaluate(({ dialog }) => {
+		dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+	});
+	await button(window, "ProjectBrowser", "RegisterButton").click();
+	await expect(doc(window, "ProjectBrowser").locator('[data-name="Projects"] .win-listview__row')).toHaveCount(0);
+});
+
 test("the standalone designer shows a themed project chooser with an empty registry", async () => {
 	const window = await (await Launch("--ui-designer")).firstWindow();
 	const errors: string[] = [];

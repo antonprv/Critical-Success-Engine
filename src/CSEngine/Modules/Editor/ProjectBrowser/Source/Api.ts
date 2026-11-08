@@ -85,8 +85,8 @@ export class MemoryProjectsApi implements ProjectsApi {
 	public async PickProjectFile(): Promise<string | null> { return this.NextFile; }
 
 	public async Register(file: string): Promise<{ File: string; Name: string; }> {
-		if (!file.endsWith(".cseproject")) throw new Error(`${file} is not a .cseproject`);
-		const name = file.slice(file.lastIndexOf("/") + 1, -".cseproject".length);
+		if (!file.toLowerCase().endsWith(".cseproject")) throw new Error(`${file} is not a .cseproject`);
+		const name = file.slice(Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")) + 1, -".cseproject".length);
 		const index = this._projects.findIndex((p) => p.File === file);
 		if (index >= 0) this._projects.splice(index, 1);
 		this._projects.unshift({ Name: name, File: file, Template: "", Genre: "", LastOpened: new Date(0).toISOString(), Exists: true });

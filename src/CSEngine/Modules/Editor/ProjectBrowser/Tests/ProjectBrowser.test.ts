@@ -38,6 +38,22 @@ async function Make(projects: ProjectRow[] = [Project("Starfall"), Project("Lost
 }
 
 describe("the project browser", () => {
+	it("registers an existing project, selects it, and handles cancellation and errors", async () => {
+		const made = await Make();
+		await made.press(BrowserId, "RegisterButton");
+		expect(made.rows(BrowserId, "Projects")).toHaveLength(2);
+		made.api.NextFile = "C:\\games\\Moon.CSEPROJECT";
+		await made.press(BrowserId, "RegisterButton");
+		expect(made.rows(BrowserId, "Projects")[0]).toContain("Moon - no template");
+		expect(made.enabled(BrowserId, "OpenButton")).toBe(true);
+		expect(made.label(BrowserId, "Status")).toContain("Moon is listed");
+		await made.press(BrowserId, "RegisterButton");
+		expect(made.rows(BrowserId, "Projects")).toHaveLength(3);
+		made.api.NextFile = "/games/not-a-project.txt";
+		await made.press(BrowserId, "RegisterButton");
+		expect(made.label(BrowserId, "Status")).toContain("The project was not added:");
+		expect(made.rows(BrowserId, "Projects")).toHaveLength(3);
+	});
 	it("lists the projects the tools know (a missing one is marked); Open and Remove wait for a pick", async () => {
 		const { rows, enabled } = await Make();
 		expect(rows(BrowserId, "Projects")).toEqual([
@@ -242,7 +258,7 @@ describe("the project browser's pages", () => {
 		expect(column?.Type).toBe(WidgetType.Bar);
 		expect(column?.AnchorY).toBe("stretch");
 		expect(column?.Children?.map((node) => node.Name)).toEqual([
-			"NewButton", "OpenButton", "RemoveButton", "RunButton", "RunPlatform", "RunMode", "RunOs",
+			"NewButton", "RegisterButton", "OpenButton", "RemoveButton", "RunButton", "RunPlatform", "RunMode", "RunOs",
 			"BuildButton", "BuildPlatform", "BuildMode", "BuildOs", "ThemeLabel", "Theme",
 		]);
 		for (const name of ["Theme", "ThemeLabel"]) {
