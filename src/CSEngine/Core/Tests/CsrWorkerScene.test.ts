@@ -120,6 +120,71 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( ran ).toEqual( [ 1, 2, 3 ] );
 	} );
 
+	it( "drains posted chunks between display frames without an uncapped channel or extra draws", async () => {
+		vi.useFakeTimers();
+		const { three, Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const frames: Array<() => void> = [];
+		const scene = new CsrWorkerScene( ( made as unknown as { _renderer: never; } )._renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const ran: number[] = [];
+
+		scene.RunRenderLoop( () => true );
+		for ( let i = 0; i < 7; i++ ) {
+			scene.Post( () => ran.push( i ) );
+		}
+		frames.shift()!();
+		expect( ran ).toEqual( [ 0, 1 ] );
+		vi.advanceTimersByTime( 1 );
+		expect( ran ).toEqual( [ 0, 1, 2, 3 ] );
+		vi.advanceTimersByTime( 2 );
+		expect( ran ).toEqual( [ 0, 1, 2, 3, 4, 5, 6 ] );
+		expect( three.render ).toHaveBeenCalledTimes( 1 );
+		await scene.Compile( new Mesh() );
+		expect( three.compileAsync ).toHaveBeenCalledOnce();
+	} );
+
+	it( "services queued chunks while uncapped has no fresh state or waits for its frame cap", async () => {
+		vi.useFakeTimers( { toFake: [ "setTimeout", "clearTimeout" ] } );
+		let now = 5000;
+		vi.spyOn( performance, "now" ).mockImplementation( () => now );
+		const { three, Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const renderer = ( made as unknown as { _renderer: ConstructorParameters<typeof CsrWorkerScene>[0]; } )._renderer;
+		const scene = new CsrWorkerScene( renderer, Init().canvas, () => undefined );
+
+		vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
+		scene.Uncap();
+		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+
+		loop._kick = vi.fn();
+		const before = vi.fn( () => false );
+		const ran: number[] = [];
+
+		scene.RunRenderLoop( before );
+		for ( let i = 0; i < 5; i++ ) {
+			scene.Post( () => ran.push( i ) );
+		}
+		loop.Tick();
+		expect( ran ).toEqual( [ 0, 1 ] );
+		expect( three.render ).not.toHaveBeenCalled();
+		vi.advanceTimersByTime( 1 );
+		before.mockReturnValue( true );
+		loop.Tick();
+		expect( ran ).toEqual( [ 0, 1, 2, 3 ] );
+		expect( three.render ).toHaveBeenCalledTimes( 1 );
+		loop.Tick();
+		scene.SetFrameLimit( false, 10 );
+		now += 1;
+		for ( let i = 5; i < 8; i++ ) {
+			scene.Post( () => ran.push( i ) );
+		}
+		loop.Tick();
+		expect( ran ).toEqual( [ 0, 1, 2, 3, 4, 5, 6 ] );
+		expect( three.render ).toHaveBeenCalledTimes( 2 );
+		scene.SetFrameLimit( true, 0 );
+		scene.Drain( 2 );
+	} );
+
 	it( "r.GpuTime: each frame's GPU time a \"gpu\" span from its start, read every 16 frames, one read at a time", async () => {
 		const frames: ( () => void )[] = [];
 		const reads: ( ( frames: Array<[ number, number ]> ) => void )[] = [];

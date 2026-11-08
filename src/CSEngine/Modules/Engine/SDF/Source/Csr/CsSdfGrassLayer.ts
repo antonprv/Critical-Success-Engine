@@ -18,7 +18,7 @@ import {
 	Sphere,
 	Vector3,
 	type Camera,
-	type Scene,
+	type Object3D,
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import { GrassField } from "../Splats/GrassField";
@@ -73,7 +73,7 @@ export class CsSdfGrassLayer {
 	private _sinceUpload = Infinity;
 
 	public constructor(
-		private readonly _scene: Scene,
+		private readonly _scene: Object3D,
 		nodes: SdfNodes,
 		options: SdfGrassOptions,
 		private readonly _palette: readonly Rgb[],

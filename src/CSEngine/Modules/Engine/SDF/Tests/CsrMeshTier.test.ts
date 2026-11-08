@@ -3,8 +3,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { Mesh, Scene } from "three/webgpu";
-import { CsScene } from "@cse/render";
+import { BatchedMesh, Mesh, Scene } from "three/webgpu";
+import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
+import { CsSdfPointCloud } from "../Source/Csr/CsSdfPoints";
 import { CsDefaultPalette, CsSdfMeshLayer, CsSdfRenderReceiver } from "../Source/Csr/Index";
 import type { SdfChunk, SdfChunkSource } from "../Source/Mesh/MeshChunks";
 
@@ -100,6 +101,114 @@ describe( "the mesh tier on CSRender", () => {
 		expect( layer.Points!.Count ).toBe( 0 );
 		layer.Dispose();
 	} );
+
+	it( "keeps colours and loading visibility through point updates and level changes", () => {
+		const scene = new Scene();
+		const layer = new CsSdfMeshLayer( scene, null );
+		const chunk = Chunk( "a", 2 );
+
+		layer.Apply( { Built: [ chunk ], Removed: [], Remaining: 0 } );
+		const color = layer.MeshOf( "a" )!.geometry.getAttribute( "color" ).array.slice();
+
+		layer.Hold();
+		layer.PointLevel = 2;
+		expect( layer.MeshOf( "a" ) ).toBeUndefined();
+		expect( layer.Points!.Mesh.visible ).toBe( false );
+		expect( layer.Points!.Mesh.geometry.getAttribute( "cseShade" ).array.slice( 0, 9 ) ).toEqual( color );
+		layer.Apply( { Built: [ chunk ], Removed: [], Remaining: 0 } );
+		expect( layer.Points!.Mesh.visible ).toBe( false );
+		layer.Reveal();
+		expect( layer.Points!.Mesh.visible ).toBe( true );
+		layer.PointLevel = Infinity;
+		expect( layer.Points!.Count ).toBe( 0 );
+		expect( layer.MeshOf( "a" ) ).toBeDefined();
+		layer.Hold();
+		layer.Reveal();
+		layer.Apply( { Built: [ Chunk( "a", 2, true ) ], Removed: [], Remaining: 0 } );
+		expect( layer.Count ).toBe( 0 );
+		layer.Clear();
+		layer.PointLevel = 0;
+		expect( layer.Points!.Count ).toBe( 0 );
+		layer.Dispose();
+	} );
+
+	it( "remounts a single chunk's batch when its rebuilt geometry outgrows its reservation", () => {
+		const scene = new Scene();
+		const layer = new CsSdfMeshLayer( scene, null );
+		const chunk = Chunk( "growing" );
+
+		layer.Apply( { Built: [ chunk ], Removed: [], Remaining: 0 } );
+		const mesh = layer.MeshOf( chunk.Key )!;
+		const batch = scene.children[0] as BatchedMesh;
+		const large = Chunk( chunk.Key );
+
+		large.Mesh.Positions = new Float32Array( 9000 * 3 );
+		large.Mesh.Normals = new Float32Array( 9000 * 3 );
+		large.Mesh.Ao = new Float32Array( 9000 );
+		large.Mesh.MaterialIds = new Uint16Array( 9000 );
+		large.Mesh.MaterialIdsB = new Uint16Array( 9000 );
+		large.Mesh.MaterialMix = new Uint8Array( 9000 );
+		large.Mesh.Indices = new Uint16Array( 18000 );
+		layer.Apply( { Built: [ large ], Removed: [], Remaining: 0 } );
+		expect( layer.MeshOf( chunk.Key ) ).toBe( mesh );
+		expect( batch.instanceCount ).toBe( 1 );
+		expect( scene.children ).toContain( batch );
+		layer.Apply( { Built: Array.from( { length: 33 }, ( _, i ) => Chunk( `extra-${ i }` ) ), Removed: [], Remaining: 0 } );
+		expect( batch.instanceCount ).toBe( 34 );
+		layer.Dispose();
+		expect( scene.children ).toEqual( [] );
+	} );
+} );
+
+describe( "SDF splats", () => {
+	it( "builds both GPU shader languages and preserves loading state when the buffer grows", () => {
+		const scene = new Scene();
+		const cloud = new CsSdfPointCloud( scene );
+		const camera = new CsScene().Camera;
+
+		cloud.Set( Chunk( "a" ) );
+		for ( const generate of [ GenerateGlsl, GenerateWgsl ] ) {
+			const shaders = generate( cloud.Mesh, scene, camera );
+
+			expect( shaders.Vertex ).toContain( "cseSplat" );
+			expect( shaders.Vertex ).toContain( "cseShade" );
+		}
+		cloud.Show( false );
+		const old = cloud.Mesh;
+		const freed = vi.fn();
+
+		old.geometry.addEventListener( "dispose", freed );
+		cloud.SetBuffer( "large", new Float32Array( 900 ), new Float32Array() );
+		expect( cloud.Mesh ).not.toBe( old );
+		expect( freed ).toHaveBeenCalledOnce();
+		expect( scene.children ).toEqual( [ cloud.Mesh ] );
+		expect( cloud.Mesh.visible ).toBe( false );
+		expect( cloud.Count ).toBe( 303 );
+		expect( cloud.Mesh.geometry.getAttribute( "cseShade" ).getX( 3 ) ).toBe( 1 );
+		cloud.Show( true );
+		expect( cloud.Mesh.visible ).toBe( true );
+		cloud.Remove( "missing" );
+		cloud.Remove( "large" );
+		cloud.Clear();
+		expect( scene.children ).toEqual( [] );
+		cloud.Show( true );
+		expect( cloud.Mesh.visible ).toBe( false );
+		cloud.Dispose();
+	} );
+
+	it( "sizes splats from connected triangle edges, including coincident and empty data", () => {
+		const cloud = new CsSdfPointCloud( new Scene() );
+		const chunk = Chunk( "a" );
+
+		chunk.Mesh.Positions = new Float32Array( [ 0, 0, 0, 100, 0, 0, 0, 1, 0 ] );
+		cloud.Set( chunk );
+		expect( cloud.Mesh.geometry.getAttribute( "cseSplat" ).getW( 0 ) ).toBeCloseTo( 1.3 );
+		chunk.Mesh.Positions.fill( 0 );
+		cloud.Set( chunk );
+		expect( cloud.Mesh.geometry.getAttribute( "cseSplat" ).getW( 0 ) ).toBeCloseTo( 0.2 );
+		cloud.Set( Chunk( "empty", 0, true ) );
+		cloud.Dispose();
+	} );
 } );
 
 describe( "the receiver on CSRender", () => {
@@ -176,5 +285,37 @@ describe( "the receiver on CSRender", () => {
 		await before;
 		await receiver.Warm();
 		expect( receiver.Layer.MeshOf( "a" )!.visible ).toBe( true );
+	} );
+
+	it( "an old world's compile cannot reveal a newer world before its shaders are ready", async () => {
+		const pending: Array<() => void> = [];
+		const compile = vi.fn( () => new Promise<void>( ( resolve ) => pending.push( resolve ) ) );
+		const receiver = new CsSdfRenderReceiver( new CsScene(), { Compile: compile } );
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		const oldWarm = receiver.Warm();
+		const old = pending.splice( 0 );
+
+		receiver.Handle( { Type: "begin", Epoch: 2, Settings: { Shadows: false, PointLevel: 0 } } );
+		receiver.Handle( { Type: "chunks", Epoch: 2, Built: [ Chunk( "new", 3 ) ], Removed: [] } );
+		old.forEach( ( resolve ) => resolve() );
+		await oldWarm;
+		expect( receiver.Layer.Points!.Mesh.visible ).toBe( false );
+		pending.forEach( ( resolve ) => resolve() );
+		await receiver.Warm();
+		expect( receiver.Layer.Points!.Mesh.visible ).toBe( true );
+		receiver.Dispose();
+	} );
+
+	it( "releases loading after a failed march-tier compile so rendering can retry", async () => {
+		const compile = vi.fn( async () => {
+			throw new Error( "temporary compiler failure" );
+		} );
+		const receiver = new CsSdfRenderReceiver( new CsScene(), { Compile: compile, Tier: "March", PointLevel: Infinity } );
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		await receiver.Warm();
+		expect( compile ).toHaveBeenCalledTimes( 3 );
+		receiver.Dispose();
 	} );
 } );

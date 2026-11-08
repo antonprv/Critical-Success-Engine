@@ -179,6 +179,10 @@ export class SdfWorkerHost {
 				? {
 					Shadows: scene.Shadows ?? true,
 					...scene.Grass ? { Grass: scene.Grass } : {},
+					...( "Analytic" in scene.Base
+						&& ( scene.Base.Analytic.Kind === "Formula"
+							|| scene.Base.Analytic.Kind === "Mandelbulb" )
+						? { PointLevel: 0 } : {} ),
 				}
 				: null,
 		}, [] );

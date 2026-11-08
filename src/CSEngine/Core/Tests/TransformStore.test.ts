@@ -130,6 +130,33 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		rotation.Y = 2;
 		expect( [ store.Poses[2], store.Poses[4] ] ).toEqual( [ 4, 2 ] );
 	} );
+
+	it(
+		"can return a dense transform from script rotation to its physics "
+			+ "timeline",
+		() => {
+			const transform = new Transform( new TransformStore() );
+			const out = new Float64Array( 7 );
+
+			transform.PushPhysicsPose(
+				new Vec3( 2, 0, 0 ),
+				Quat.Identity(),
+				1,
+			);
+			transform.Rotation.CopyFrom( new Quat( 0, 1, 0, 0 ) );
+			transform.DrawScriptRotation = true;
+			transform.WriteInterpolated( 1, out, 0 );
+			expect( [ ...out ] ).toEqual( [ 2, 0, 0, 0, 1, 0, 0 ] );
+			transform.DrawScriptRotation = false;
+			transform.WriteInterpolated( 1, out, 0 );
+			expect( [ ...out ] ).toEqual( [ 2, 0, 0, 0, 0, 0, 1 ] );
+			const standalone = new Transform();
+
+			standalone.DrawScriptRotation = false;
+			standalone.WriteInterpolated( 1, out, 0 );
+			expect( [ ...out ] ).toEqual( [ 0, 0, 0, 0, 0, 0, 1 ] );
+		},
+	);
 } );
 
 describe( "EntityWorld - the renderables in a row", () => {

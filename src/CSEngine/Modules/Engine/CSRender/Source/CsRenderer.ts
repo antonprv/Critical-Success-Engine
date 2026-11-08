@@ -440,12 +440,21 @@ export class CsRenderer {
 		this._three.setSize( width, height, false );
 	}
 
+	private _compiling: Promise<void> = Promise.resolve();
+
 	/**
 	 * Compiles an object's material for a scene (in parallel where the GPU
 	 * can: KHR_parallel_shader_compile on WebGL2), without drawing it.
 	 */
 	public Compile( object: unknown, scene: CsScene ): Promise<void> {
-		return this._three.compileAsync( object, scene.Camera, scene.Scene );
+		const pending = this._compiling.then(
+			() => this._three.compileAsync( object, scene.Camera, scene.Scene ),
+		);
+
+		// SDF, pools and ordinary meshes share one renderer's mutable compiler.
+		// A failed variant must not prevent the next queued variant compiling.
+		this._compiling = pending.catch( () => undefined );
+		return pending;
 	}
 
 	/** Times the parts of each frame (null: not timed). */

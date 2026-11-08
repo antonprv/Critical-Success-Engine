@@ -111,12 +111,17 @@ describe( "the hulls of the dynamic edits", () => {
 		expect( proxies.Count ).toBe( 0 );
 		nodes.SetVolume( Volume() );
 		proxies.Update();
-		// the added sphere is points; the cut is the chunk, not a march
-		expect( proxies.Count ).toBe( 0 );
-		expect( proxies.Points.Count ).toBe( 24 );
-		const place = proxies.Points.Mesh.geometry.getAttribute( "cseSplat" ).array;
+		// room for one: the second waits
+		expect( proxies.Count ).toBe( 1 );
+		const uploaded = proxies.Mesh.instanceMatrix.version;
 
-		expect( Math.hypot( place[0]!, place[1]!, place[2]! ) ).toBeCloseTo( 0.5, 1 );
+		proxies.Update();
+		expect( proxies.Mesh.instanceMatrix.version ).toBe( uploaded );
+		expect( proxies.Count ).toBe( 1 );
+		const matrix = proxies.Mesh.instanceMatrix.array;
+
+		expect( matrix[12] ).toBeCloseTo( 0 );
+		expect( matrix[0] ).toBeGreaterThan( 0.5 );
 		// an intersection changes everything: no hull, but in every mask
 		const global = new SdfDynamicEdits();
 
@@ -124,7 +129,6 @@ describe( "the hulls of the dynamic edits", () => {
 		nodes.SetDynamic( global.Packed() );
 		proxies.Update();
 		expect( proxies.Count ).toBe( 0 );
-		expect( proxies.Points.Count ).toBe( 0 );
 		proxies.Dispose();
 		expect( scene.children ).toEqual( [] );
 	} );

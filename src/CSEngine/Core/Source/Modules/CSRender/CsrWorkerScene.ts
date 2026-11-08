@@ -458,7 +458,11 @@ export class CsrWorkerScene implements WorkerScene {
 		if ( this._cooperativeTimer === null ) {
 			this._cooperativeTimer = setTimeout( () => {
 				this._cooperativeTimer = null;
-				this._kick();
+				if ( this._uncapped ) {
+					this._kick();
+				} else if ( this.Drain( 2 ) ) {
+					this.ScheduleCooperativeTurn();
+				}
 			}, delay );
 		}
 	}

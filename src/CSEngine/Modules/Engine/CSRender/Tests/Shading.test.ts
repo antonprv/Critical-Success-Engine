@@ -121,5 +121,20 @@ describe( "a new mesh's shader", () => {
 
 		await renderer.Compile( mesh, scene );
 		expect( three.compileAsync ).toHaveBeenCalledWith( mesh, scene.Camera, scene.Scene );
+		let fail!: ( error: Error ) => void;
+
+		three.compileAsync.mockImplementationOnce( () => new Promise<undefined>( ( _, reject ) => {
+			fail = reject;
+		} ) );
+		const first = renderer.Compile( mesh, scene );
+		const rejected = expect( first ).rejects.toThrow( "bad variant" );
+		const second = renderer.Compile( mesh, scene );
+
+		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalledTimes( 2 ) );
+		expect( three.compileAsync ).toHaveBeenCalledTimes( 2 );
+		fail( new Error( "bad variant" ) );
+		await rejected;
+		await second;
+		expect( three.compileAsync ).toHaveBeenCalledTimes( 3 );
 	} );
 } );

@@ -100,6 +100,8 @@ export interface SdfSceneDescriptor {
 export interface SdfRenderSettings {
 	Shadows: boolean;
 	Grass?: SdfGrassOptions;
+	/** First mesh LOD drawn as splats (0: the whole formula surface). */
+	PointLevel?: number;
 }
 
 export type SdfQuery =

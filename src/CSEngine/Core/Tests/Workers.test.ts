@@ -1357,6 +1357,8 @@ describe( "RenderWorker", () => {
 			Perf: { Take: () => ( { frame: [1] } ), Add: vi.fn() },
 			GpuInfo: { renderer: "CSRender (WebGL2)" } as Record<string, unknown>,
 			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
+			Post: vi.fn( ( task: () => void ) => task() ),
+			Compile: vi.fn( async () => undefined ),
 			Resources: { "Gpu.textures": 2 },
 			loop: null as ( () => void ) | null,
 			afterRender: null as ( () => void ) | null,
@@ -1715,9 +1717,12 @@ describe( "RenderWorker", () => {
 		const handled: unknown[] = [];
 		const options: unknown[] = [];
 		const dynamic: Float32Array[] = [];
+		const warm = vi.fn( async () => undefined );
 
 		vi.doMock( "@cse/sdf/csr", () => ( {
 			CsSdfRenderReceiver: class {
+				public Warm = warm;
+
 				public constructor( scene: unknown, given: unknown ) {
 					options.push( scene, given );
 				}
@@ -1737,11 +1742,23 @@ describe( "RenderWorker", () => {
 		const sdfPort = new FakePort();
 		const gameLogicPort = await Init( { sdfPort, shadows: false } );
 
-		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true } ] );
+		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true, Compile: expect.any( Function ) } ] );
 		sdfPort.Receive( { changed: false } );
-		expect( scene.Wake ).not.toHaveBeenCalled();
+		expect( scene.Post ).toHaveBeenCalledOnce();
 		sdfPort.Receive( { changed: true } );
-		expect( [ scene.Wake.mock.calls.length, handled.length ] ).toEqual( [ 1, 2 ] );
+		expect( [ scene.Post.mock.calls.length, handled.length ] ).toEqual( [ 2, 2 ] );
+		const chunks = { Type: "chunks", Epoch: 1, Built: [ { Key: "a" }, { Key: "b" } ], Removed: [ "old" ] };
+
+		sdfPort.Receive( chunks );
+		expect( handled.slice( -3 ) ).toEqual( [
+			{ ...chunks, Built: [ chunks.Built[0] ], Removed: [] },
+			{ ...chunks, Built: [ chunks.Built[1] ], Removed: [] },
+			{ ...chunks, Built: [] },
+		] );
+		sdfPort.Receive( { ...chunks, Removed: [] } );
+		expect( options[1] ).toHaveProperty( "Compile" );
+		await ( options[1] as { Compile: () => Promise<void>; } ).Compile();
+		expect( scene.Compile ).toHaveBeenCalled();
 		// a frame's dynamic edits go to the SDF world at once
 		const packed = new Float32Array( 16 );
 		const frame = { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0 };
@@ -1750,9 +1767,17 @@ describe( "RenderWorker", () => {
 		expect( dynamic ).toEqual( [] );
 		gameLogicPort.Receive( { ...frame, frameId: 2, sdfDynamic: packed } );
 		expect( dynamic ).toEqual( [ packed ] );
+		gameLogicPort.Receive( { operation: RendOpType.Sync, token: 44, shaders: true } );
+		await flush();
+		expect( warm ).toHaveBeenCalledOnce();
+		expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 44 } );
+		warm.mockRejectedValueOnce( new Error( "compiler unavailable" ) );
+		gameLogicPort.Receive( { operation: RendOpType.Sync, token: 45, shaders: true } );
+		await flush();
+		expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 45 } );
 		// the page says nothing of shadows: on; no occlusion, as it asks
 		await Init( { sdfPort: new FakePort(), sdfOcclusion: false } );
-		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false } );
+		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false, Compile: expect.any( Function ) } );
 	} );
 
 	it( "draws no SDF world in a build without the Sdf module, even given a port", async () => {

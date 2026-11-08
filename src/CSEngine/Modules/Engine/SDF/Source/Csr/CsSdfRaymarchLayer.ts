@@ -16,7 +16,7 @@ import {
 	type MeshBasicNodeMaterial,
 	type MeshLambertNodeMaterial,
 	type PerspectiveCamera,
-	type Scene,
+	type Object3D,
 } from "three/webgpu";
 import type { CsPassDraw } from "@cse/render";
 import { int, uniform } from "three/tsl";
@@ -93,7 +93,7 @@ export class CsSdfRaymarchLayer {
 	private readonly _sphere = uniform( new Vector4( 0, 0, 0, 1 ) );
 
 	public constructor(
-		private readonly _scene: Scene,
+		private readonly _scene: Object3D,
 		private readonly _nodes: SdfNodes,
 		lighting: SdfLighting,
 		/** What lights it (MarchOptions.Lights). */

@@ -400,6 +400,33 @@ describe( "SdfWorkerHost", () => {
 	} );
 
 	it(
+		"tells the render worker to draw every fractal LOD as splats",
+		async () => {
+			for ( const Analytic of [
+				{ Kind: "Mandelbulb" } as const,
+				{
+					Kind: "Formula",
+					Options: {
+						Source:
+							"iterate { } distance { return length(z) - 1; }",
+					},
+				} as const,
+			] ) {
+				const wired = Wire();
+
+				await wired.host.HandleGameLogic( {
+					Type: "load", Epoch: 1,
+					Scene: { ...Scene, Base: { Analytic }, VolumeTexels: 0 },
+				} );
+				expect( wired.render[0] ).toEqual( {
+					Type: "begin", Epoch: 1,
+					Settings: { Shadows: true, PointLevel: 0 },
+				} );
+			}
+		},
+	);
+
+	it(
 		"loads an analytic base without bounds, its volume where asked",
 		async () => {
 			const wired = Wire();

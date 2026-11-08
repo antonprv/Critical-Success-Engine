@@ -403,12 +403,48 @@ describe( "SceneManager - an SDF scene", () => {
 		}
 		await vi.advanceTimersByTimeAsync( 30_000 );
 		await vi.advanceTimersByTimeAsync( 1_000 );
+		// After the meshing deadline the renderer still acknowledges shader
+		// warm-up.
+		harness.AckSyncs();
+		await vi.advanceTimersByTimeAsync( 1_000 );
 		await boot;
 		expect( log.warn.mock.calls.some(
 			( c ) => String( c[0] ).includes( "was not meshed in time" ),
 		) ).toBe( true );
 		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBe( "sdf" );
 	} );
+
+	it(
+		"continues with a warning if SDF shader warm-up never acknowledges",
+		async () => {
+			vi.useFakeTimers();
+			const log = SilenceConsole();
+			const harness = new Harness(
+				new SceneRegistry().Register( SdfScene() ),
+			);
+			const boot = harness.runtime.Boot();
+
+			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.physics.Receive( { state: PhysState.Ready } );
+			for ( let i = 0; i < 10; i++ ) {
+				await vi.advanceTimersByTimeAsync( 0 );
+				harness.AckSyncs();
+			}
+			harness.sdf.Receive( { Type: "loaded", Epoch: 1, Error: null } );
+			harness.sdf.Receive( { Type: "meshed", Epoch: 1 } );
+			await vi.advanceTimersByTimeAsync( 30_000 );
+			await vi.advanceTimersByTimeAsync( 1_000 );
+			await boot;
+			expect(
+				log.warn.mock.calls.some(
+					( call ) => String( call[0] )
+						.includes( "shaders did not compile in time" ),
+				),
+			).toBe( true );
+			expect( harness.runtime.Context.Scenes.CurrentSceneId )
+				.toBe( "sdf" );
+		},
+	);
 } );
 
 describe( "SceneManager - the corners", () => {

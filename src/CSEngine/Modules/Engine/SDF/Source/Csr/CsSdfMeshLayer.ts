@@ -8,7 +8,7 @@ import {
 	Matrix4,
 	Mesh,
 	MeshLambertNodeMaterial,
-	type Scene,
+	type Object3D,
 } from "three/webgpu";
 import { materialColor, normalWorld, positionWorld } from "three/tsl";
 import { IsCarving, IsGlobal } from "../Edits/SdfEdit";
@@ -76,9 +76,13 @@ export class CsSdfMeshLayer {
 
 	private readonly _drawn = new Map<string, DrawnChunk>();
 
+	private readonly _chunks = new Map<string, SdfChunk>();
+
 	private readonly _batches: SdfChunkBatch[] = [];
 
-	/** False while the world's shaders compile: chunks stay out of the frame. */
+	/**
+	 * False while the world's shaders compile: chunks stay out of the frame.
+	 */
 	private _reveal = true;
 
 	/** Bumps when chunks are added, rebuilt or dropped. */
@@ -101,11 +105,13 @@ export class CsSdfMeshLayer {
 	/** From here outward, chunks are points. Infinity: meshes only. */
 	public set PointLevel( level: number ) {
 		this._pointLevel = level;
-		if ( !Number.isFinite( level ) ) {
-			this.Points?.Clear();
-			return;
+		if ( Number.isFinite( level ) ) {
+			this.Points ??= new CsSdfPointCloud( this._scene );
+			this.Points.Show( this._reveal );
 		}
-		this.Points ??= new CsSdfPointCloud( this._scene );
+		this.Apply(
+			{ Built: [ ...this._chunks.values() ], Removed: [], Remaining: 0 },
+		);
 	}
 
 	private readonly _nodes: SdfNodes | null;
@@ -116,7 +122,7 @@ export class CsSdfMeshLayer {
 	private _pointLevel: number;
 
 	public constructor(
-		private readonly _scene: Scene,
+		private readonly _scene: Object3D,
 		public readonly Chunks: SdfChunkSource | null,
 		options: CsSdfMeshLayerOptions = {},
 	) {
@@ -163,7 +169,8 @@ export class CsSdfMeshLayer {
 		}
 		const version = this._nodes!.Dynamic.Version;
 
-		if ( version === this._cutVersion && this._structure === this._cutStructure ) {
+		if ( version === this._cutVersion
+			&& this._structure === this._cutStructure ) {
 			return;
 		}
 		this._cutVersion = version;
@@ -223,9 +230,7 @@ export class CsSdfMeshLayer {
 		for ( const batch of this._batches ) {
 			batch.Show( false );
 		}
-		if ( this.Points ) {
-			this.Points.Mesh.visible = false;
-		}
+		this.Points?.Show( false );
 	}
 
 	/** The shaders are ready: the chunks may draw. */
@@ -237,13 +242,12 @@ export class CsSdfMeshLayer {
 		for ( const batch of this._batches ) {
 			batch.Show( true );
 		}
-		if ( this.Points ) {
-			this.Points.Mesh.visible = true;
-		}
+		this.Points?.Show( true );
 	}
 
 	/** Drops every chunk (a new scene). */
 	public Clear(): void {
+		this._chunks.clear();
 		for ( const key of [ ...this._drawn.keys() ] ) {
 			this.Drop( key );
 		}
@@ -254,14 +258,16 @@ export class CsSdfMeshLayer {
 	public Apply( update: MeshChunksUpdate ): void {
 		this._structure++;
 		for ( const key of update.Removed ) {
+			this._chunks.delete( key );
 			this.Drop( key );
 		}
 		for ( const chunk of update.Built ) {
+			this._chunks.set( chunk.Key, chunk );
 			const drawn = this._drawn.get( chunk.Key );
 
 			if ( this.AsPoints( chunk ) ) {
 				this.Drop( chunk.Key );
-				this.Points!.Set( chunk );
+				this.Points!.Set( chunk, this.Colors( chunk ) );
 				continue;
 			}
 			this.Points?.Remove( chunk.Key );
@@ -276,14 +282,12 @@ export class CsSdfMeshLayer {
 				if ( shadow !== drawn.shadow ) {
 					this.Place( drawn, drawn.cut );
 				} else {
-					drawn.batch.Replace( drawn, geometry );
+					drawn.batch!.Replace( drawn, geometry );
 				}
 				continue;
 			}
 			this.Drop( chunk.Key );
-			if ( this.AsPoints( chunk ) ) {
-				this.Points!.Set( chunk );
-			} else if ( chunk.Mesh.Indices.length > 0 ) {
+			if ( chunk.Mesh.Indices.length > 0 ) {
 				this._drawn.set( chunk.Key, this.Build( chunk ) );
 			}
 		}
@@ -351,8 +355,8 @@ export class CsSdfMeshLayer {
 		return batch;
 	}
 
-	/** A chunk's geometry: its vertices coloured by their materials. */
-	private Geometry( chunk: SdfChunk ): BufferGeometry {
+	/** The same material blends and baked occlusion for meshes and splats. */
+	private Colors( chunk: SdfChunk ): Float32Array {
 		const data = chunk.Mesh;
 		const count = data.Ao.length;
 		const colors = new Float32Array( count * 3 );
@@ -370,6 +374,12 @@ export class CsSdfMeshLayer {
 			colors[v * 3 + 1] = Linear( ( a.g + ( b.g - a.g ) * t ) * ao );
 			colors[v * 3 + 2] = Linear( ( a.b + ( b.b - a.b ) * t ) * ao );
 		}
+		return colors;
+	}
+
+	/** A chunk's geometry: its vertices coloured by their materials. */
+	private Geometry( chunk: SdfChunk ): BufferGeometry {
+		const data = chunk.Mesh;
 		const geometry = new BufferGeometry();
 
 		geometry.setAttribute(
@@ -380,7 +390,10 @@ export class CsSdfMeshLayer {
 			"normal",
 			new BufferAttribute( data.Normals, 3 ),
 		);
-		geometry.setAttribute( "color", new BufferAttribute( colors, 3 ) );
+		geometry.setAttribute(
+			"color",
+			new BufferAttribute( this.Colors( chunk ), 3 ),
+		);
 		// (the chunks wind counter-clockwise seen from outside, as three.js's
 		// front faces do)
 		geometry.setIndex( new BufferAttribute( data.Indices, 1 ) );
@@ -393,9 +406,10 @@ export class CsSdfMeshLayer {
 		const drawn = this._drawn.get( key );
 
 		if ( drawn ) {
-			drawn.batch.Detach( drawn );
+			drawn.batch!.Detach( drawn );
 			drawn.mesh.geometry.dispose();
-			// the renderer's per-object state goes on the object's dispose event
+			// the renderer's per-object state goes on the object's dispose
+			// event
 			drawn.mesh.dispatchEvent( { type: "dispose" } );
 			this._drawn.delete( key );
 		}
@@ -435,7 +449,7 @@ class SdfChunkBatch {
 	private _mounted = false;
 
 	public constructor(
-		private readonly _scene: Scene,
+		private readonly _scene: Object3D,
 		public readonly Material: MeshLambertNodeMaterial,
 		public readonly Shadow: boolean,
 	) {
@@ -458,7 +472,7 @@ class SdfChunkBatch {
 	public Attach( drawn: DrawnChunk ): void {
 		const geometry = drawn.mesh.geometry;
 		const vertices = geometry.getAttribute( "position" ).count;
-		const indices = geometry.getIndex()?.count ?? 0;
+		const indices = geometry.getIndex()!.count;
 
 		this.Grow( vertices, indices );
 		drawn.geometryId = this.Mesh.addGeometry( geometry );
@@ -471,32 +485,19 @@ class SdfChunkBatch {
 	}
 
 	public Replace( drawn: DrawnChunk, geometry: BufferGeometry ): void {
-		const vertices = geometry.getAttribute( "position" ).count;
-		const indices = geometry.getIndex()?.count ?? 0;
-
-		if (drawn.batch) {
-			try {
-				this.Mesh.setGeometryAt( drawn.geometryId, geometry );
-				return;
-			} catch {
-				// the reserved range is smaller than the new chunk
-			}
+		try {
+			this.Mesh.setGeometryAt( drawn.geometryId, geometry );
+			return;
+		} catch {
+			// the reserved range is smaller than the new chunk
 		}
 		this.Detach( drawn );
-		this.Grow( vertices, indices );
-		drawn.geometryId = this.Mesh.addGeometry( geometry );
-		drawn.instanceId = this.Mesh.addInstance( drawn.geometryId );
-		this.Mesh.setMatrixAt( drawn.instanceId, Identity );
+		this.Attach( drawn );
 	}
 
 	public Detach( drawn: DrawnChunk ): void {
-		if ( drawn.instanceId < 0 ) {
-			return;
-		}
-		if (drawn.batch) {
-			this.Mesh.deleteInstance( drawn.instanceId );
-			this.Mesh.deleteGeometry( drawn.geometryId );
-		}
+		this.Mesh.deleteInstance( drawn.instanceId );
+		this.Mesh.deleteGeometry( drawn.geometryId );
 		drawn.instanceId = -1;
 		drawn.geometryId = -1;
 		if ( this.Mesh.instanceCount === 0 && this._mounted ) {

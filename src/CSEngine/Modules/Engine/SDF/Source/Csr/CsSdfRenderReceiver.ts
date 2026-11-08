@@ -4,7 +4,13 @@
 import type { SdfVolume } from "../Bricks/SdfVolume";
 import type { FormulaBase } from "../Field/Formula/FormulaBase";
 import type { Aabb } from "../Spatial/Aabb";
-import { BoxGeometry, Mesh, type Material } from "three/webgpu";
+import {
+	BatchedMesh,
+	BoxGeometry,
+	BufferAttribute,
+	Mesh,
+	type Material,
+} from "three/webgpu";
 import * as Tsl from "three/tsl";
 import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { SdfToRender } from "../Engine/SdfProtocol";
@@ -173,6 +179,9 @@ export class CsSdfRenderReceiver {
 		if ( message.Type === "begin" ) {
 			this._epoch = message.Epoch;
 			this.Reset( message.Settings?.Shadows ?? null );
+			if ( message.Settings?.PointLevel !== undefined ) {
+				this._layer.PointLevel = message.Settings.PointLevel;
+			}
 			if ( this._world ) {
 				this._world.GrassOptions = message.Settings?.Grass ?? null;
 			}
@@ -246,25 +255,61 @@ export class CsSdfRenderReceiver {
 			return;
 		}
 		this._layer.Hold();
-		const probe = new Mesh(
-			new BoxGeometry( 1, 1, 1 ),
-			this._layer.Material,
-		);
+		const layer = this._layer;
+		const geometry = new BoxGeometry( 1, 1, 1 );
+		const vertices = geometry.getAttribute( "position" ).count;
 
-		probe.castShadow = true;
-		probe.receiveShadow = true;
-		this._scene.StaticBundle.add( probe );
-		const meshes = [ probe, hulls, march ].filter(
-			( mesh ): mesh is Mesh => mesh !== null,
+		geometry.setAttribute(
+			"color",
+			new BufferAttribute(
+				new Float32Array( vertices * 3 ).fill( 1 ),
+				3,
+			),
 		);
+		const probes = [ layer.Material, layer.CutMaterial ].filter(
+			( material ): material is NonNullable<typeof material> => (
+				material !== null
+			),
+		).map( ( material ) => {
+			const probe = new BatchedMesh(
+				1,
+				vertices,
+				geometry.index!.count,
+				material,
+			);
+
+			probe.addInstance( probe.addGeometry( geometry ) );
+			probe.castShadow = true;
+			probe.receiveShadow = true;
+			return probe;
+		} );
+		// compileAsync skips invisible objects. Compile visible stand-ins so
+		// the actual chunks and empty splat buffer can remain held at load.
+		const standins = [ hulls, march, layer.Points?.Mesh ?? null ].filter(
+			( mesh ): mesh is Mesh => mesh !== null,
+		).map( ( mesh ) => {
+			const probe = mesh.clone( false );
+
+			probe.visible = true;
+			return probe;
+		} );
+		const meshes = [ ...probes, ...standins ];
 
 		this._warm = Promise.all(
-			meshes.map( ( mesh ) => compile( mesh ).then( () => undefined, () => undefined ) ),
+			meshes.map(
+				( mesh ) => compile( mesh )
+					.then( () => undefined, () => undefined ),
+			),
 		).then( () => {
-			this._scene.StaticBundle.remove( probe );
-			probe.geometry.dispose();
-			this._layer.Reveal();
-			this.ReleaseWaiters();
+			probes.forEach( ( probe ) => probe.dispose() );
+			standins.forEach(
+				( probe ) => probe.dispatchEvent( { type: "dispose" } ),
+			);
+			geometry.dispose();
+			if ( this._layer === layer ) {
+				layer.Reveal();
+				this.ReleaseWaiters();
+			}
 		} );
 	}
 
