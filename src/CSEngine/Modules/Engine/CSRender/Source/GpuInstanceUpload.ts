@@ -51,8 +51,8 @@ const T = Tsl as unknown as {
 };
 
 /**
- * Storage on WebGPU, a data texture on WebGL2 (and on WebGL1, which does not
- * instance). WebGL1 has no storage buffers.
+ * Storage on WebGPU, a data texture on WebGL2. WebGL1 callers retain the
+ * matrix path: the table's draw-id varyings need GLSL ES 3.00.
  */
 export function InstanceUploadKind( backend: CsBackend ): GpuInstanceKind {
 	return backend === "WebGPU" ? "storage" : "texture";

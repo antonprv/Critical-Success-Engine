@@ -448,6 +448,8 @@ class SdfChunkBatch {
 
 	private _mounted = false;
 
+	private _hasHoles = false;
+
 	public constructor(
 		private readonly _scene: Object3D,
 		public readonly Material: MeshLambertNodeMaterial,
@@ -498,6 +500,7 @@ class SdfChunkBatch {
 	public Detach( drawn: DrawnChunk ): void {
 		this.Mesh.deleteInstance( drawn.instanceId );
 		this.Mesh.deleteGeometry( drawn.geometryId );
+		this._hasHoles = true;
 		drawn.instanceId = -1;
 		drawn.geometryId = -1;
 		if ( this.Mesh.instanceCount === 0 && this._mounted ) {
@@ -507,6 +510,13 @@ class SdfChunkBatch {
 	}
 
 	private Grow( vertices: number, indices: number ): void {
+		// BatchedMesh appends geometry even when it reuses a deleted id.
+		// Reclaim those ranges before growing a streaming world's buffers.
+		if ( this._hasHoles && ( this.Mesh.unusedVertexCount < vertices
+			|| this.Mesh.unusedIndexCount < indices ) ) {
+			this.Mesh.optimize();
+			this._hasHoles = false;
+		}
 		if ( this.Mesh.unusedVertexCount < vertices
 			|| this.Mesh.unusedIndexCount < indices ) {
 			this._vertices = Math.max(

@@ -158,6 +158,40 @@ describe( "the mesh tier on CSRender", () => {
 		layer.Dispose();
 		expect( scene.children ).toEqual( [] );
 	} );
+
+	it( "reclaims departed chunks instead of growing buffers as a bounded world streams", () => {
+		const scene = new Scene();
+		const layer = new CsSdfMeshLayer( scene, null );
+		const data = Chunk( "template" ).Mesh;
+
+		data.Positions = new Float32Array( 1000 * 3 );
+		data.Normals = new Float32Array( 1000 * 3 );
+		data.Ao = new Float32Array( 1000 );
+		data.MaterialIds = new Uint16Array( 1000 );
+		data.MaterialIdsB = new Uint16Array( 1000 );
+		data.MaterialMix = new Uint8Array( 1000 );
+		data.Indices = new Uint16Array( 3000 );
+		const anchored = { ...data, Positions: data.Positions.slice() };
+
+		anchored.Positions[0] = 11;
+		layer.Apply( { Built: [ { ...Chunk( "0" ), Mesh: data }, { ...Chunk( "anchor" ), Mesh: anchored } ], Removed: [], Remaining: 0 } );
+		const batch = scene.children[0] as BatchedMesh;
+		const vertices = batch.geometry.getAttribute( "position" ).count;
+		const indices = batch.geometry.index!.count;
+
+		for ( let i = 1; i <= 40; i++ ) {
+			layer.Apply( { Built: [ { ...Chunk( `${ i }` ), Mesh: data } ], Removed: [ `${ i - 1 }` ], Remaining: 0 } );
+			expect( [ layer.Count, batch.instanceCount ] ).toEqual( [ 2, 2 ] );
+			expect( scene.children ).toEqual( [ batch ] );
+			expect( batch.geometry.getAttribute( "position" ).count ).toBe( vertices );
+			expect( batch.geometry.index!.count ).toBe( indices );
+		}
+		// The surviving chunk moved into the reclaimed prefix, with its
+		// vertices and indices still addressing the same surface.
+		expect( batch.geometry.getAttribute( "position" ).getX( 0 ) ).toBe( 11 );
+		expect( batch.geometry.index!.getX( 0 ) ).toBe( 0 );
+		layer.Dispose();
+	} );
 } );
 
 describe( "SDF splats", () => {

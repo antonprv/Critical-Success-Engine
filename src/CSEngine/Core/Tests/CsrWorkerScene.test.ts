@@ -7,7 +7,7 @@ import type { RendererLike } from "@cse/render";
 import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
 import { Part } from "../Source/Modules/CSRender/RenderPart";
 import { BoxGeometry, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, type MeshLambertNodeMaterial } from "three/webgpu";
-import { CsScene, type CsModel, type CsModels } from "@cse/render";
+import { CsScene, GenerateGlsl1, type CsModel, type CsModels } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -821,12 +821,27 @@ describe( "the game's entities in CSRender", () => {
 		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalled() );
 		registry.Spawn( 3, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 3 );
 		scene.Csr.BeforeRender.forEach( ( before ) => before() );
-		expect( scene.InstanceUpload.Kind ).toBe( "texture" );
-		expect( scene.InstanceUpload.Texture ).not.toBeNull();
-		expect( scene.InstanceUpload.Table.Dirty() ).toBeNull();
+		expect( scene.InstanceUpload!.Kind ).toBe( "texture" );
+		expect( scene.InstanceUpload!.Texture ).not.toBeNull();
+		expect( scene.InstanceUpload!.Table.Dirty() ).toBeNull();
 		const pooled = scene.Csr.StaticBundle.children.find( ( child ) => child instanceof InstancedMesh );
 
 		expect( ( pooled!.material as { positionNode?: unknown; } ).positionNode ).toBeTruthy();
+	} );
+
+	it( "keeps WebGL1 instance matrices without the table's unsupported integer varyings", () => {
+		const scene = new CsrWorkerScene( { Backend: "WebGL1", Timer: null } as never, Init().canvas, () => undefined );
+		const registry = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), true, false, scene.InstanceUpload );
+
+		expect( scene.InstanceUpload ).toBeNull();
+		registry.Spawn( 1, Box, Pose, [ 1, 0, 0 ], 0 );
+		scene.Csr.BeforeRender.forEach( ( before ) => before() );
+		const pool = scene.Csr.StaticBundle.children.find( ( child ) => child instanceof InstancedMesh ) as InstancedMesh;
+		const shaders = GenerateGlsl1( pool, scene.Csr.Scene, scene.Csr.Camera );
+
+		expect( shaders.Vertex ).toContain( "attribute" );
+		expect( shaders.Fragment ).not.toMatch( /varying\s+(?:int|uint)/ );
+		expect( registry.Describe( 1 )!.Position ).toEqual( [ 0, 0, 0 ] );
 	} );
 
 	it( "can submit every pool as one WebGPU draw", async () => {

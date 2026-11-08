@@ -99,7 +99,7 @@ export class CsrWorkerScene implements WorkerScene {
 	 * The shared instance table for this scene's pools. WebGPU stores it;
 	 * WebGL keeps it in a float texture. WebGL1 does not draw from it.
 	 */
-	public InstanceUpload!: GpuInstanceUpload;
+	public InstanceUpload: GpuInstanceUpload | null;
 
 	public constructor(
 		private readonly _renderer: CsRenderer,
@@ -110,9 +110,8 @@ export class CsrWorkerScene implements WorkerScene {
 	) {
 		// the frame's parts as spans within "render" (the profiler nests them)
 		_renderer.Timer = this.Perf;
-		this.InstanceUpload = new GpuInstanceUpload(
-			InstanceUploadKind( _renderer.Backend ),
-		);
+		this.InstanceUpload = _renderer.Backend === "WebGL1" ? null
+			: new GpuInstanceUpload( InstanceUploadKind( _renderer.Backend ) );
 	}
 
 	/** Starts CSRender on the worker's canvas, as the page asked. */
