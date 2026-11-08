@@ -11,6 +11,9 @@ export default defineConfig({
 	plugins: [vue(), tailwindcss()],
 	define: QuasarDefines,
 	test: {
+		// Each jsdom worker loads Vue and Quasar. Bound CPU and memory pressure
+		// so lazy imports and browser feedback checks can complete on this host.
+		maxWorkers: 4,
 		// the heavy tests (meshing, whole documents) take seconds, more when every package runs at once
 		testTimeout: 30000,
 		include: ["Tests/**/*.test.ts"],
