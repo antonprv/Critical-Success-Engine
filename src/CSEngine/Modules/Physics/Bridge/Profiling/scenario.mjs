@@ -350,6 +350,9 @@ export function runChunkBenchmark(P, cells = 16, rebuilds = 200) {
 		P.RemoveShape(shape);
 		time.remove += performance.now() - t;
 		shape = next;
+		// Exercise collision generation after replacing the surface too.
+		// Building and swapping meshes alone never records these AOT paths.
+		Step(P);
 	}
 	P.DestroyWorld();
 	for (const key in time) time[key] /= rebuilds;
@@ -358,6 +361,38 @@ export function runChunkBenchmark(P, cells = 16, rebuilds = 200) {
 
 /** The parts of a step GetStepPhases times (CSPhysics.StepPhase). */
 export const PhaseNames = ["sleep", "bounds", "broadphase", "collisions", "flush", "solve", "continuous", "optimize", "before", "after"];
+
+/** Fine SDF cells put more than 128 child triangles under a single body. */
+export function runDenseMeshScenario(P) {
+	P.CreateWorld(0, -9.81, 0, 8, 1, false, 0.8, 2);
+	const cells = 24, n = cells + 1;
+	const positions = new Float32Array(n * n * 3);
+	const indices = new Uint16Array(cells * cells * 6);
+	for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+		const at = (z * n + x) * 3;
+		positions[at] = (x - cells / 2) * 0.08;
+		positions[at + 1] = Math.sin(x * 0.7) * Math.cos(z * 0.5) * 0.08;
+		positions[at + 2] = (z - cells / 2) * 0.08;
+	}
+	let at = 0;
+	for (let z = 0; z < cells; z++) for (let x = 0; x < cells; x++) {
+		const a = z * n + x;
+		indices.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], at);
+		at += 6;
+	}
+	const view = P.ChunkBuffer(positions.byteLength + indices.byteLength);
+	view.set(new Uint8Array(positions.buffer));
+	view.set(new Uint8Array(indices.buffer), positions.byteLength);
+	view.dispose();
+	const shape = P.AddIndexedMeshShape(positions.byteLength, indices.byteLength);
+	P.AddStaticBody(shape, 0, 0, 0, ...Q, ALL, ALL, 1, 0);
+	const ball = P.AddDynamicBody(P.AddSphereShape(0.45), 0.02, 0.42, 0.03, ...Q, 1, ALL, ALL, 2, 0, false);
+	for (let i = 0; i < 120; i++) Step(P);
+	const y = P.GetBodyPose(ball)[1];
+	if (!Number.isFinite(y) || y < 0.3 || y > 0.7) throw new Error(`Dense mesh failed to support the sphere: y=${y}`);
+	P.DestroyWorld();
+	return y;
+}
 
 /**
  * The perf stand's physics-2000 scene: 2 000 balls of 0.3 m in a walled floor stirred by a turning paddle, so they stay

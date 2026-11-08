@@ -28,8 +28,10 @@ mesh build was missing and ran interpreted, 9x slower (512 triangles: 1.55 -> 0.
 chunk rebuild and the perf stand's physics-2000 scene too (`record-aot-profile.mjs`).
 
 Re-record whenever the physics code changes in a way that adds or renames methods on the hot path: CSPhysics, Integration,
-the bridge API, new shapes or features. A stale profile does not break anything. Code it doesn't cover just runs
-interpreted.
+the bridge API, new shapes or features. Missing ordinary methods run interpreted;
+missing targets of generic managed function pointers can instead fail at the
+AOT/interpreter boundary with a function-signature mismatch. The dense-mesh smoke
+case below must pass on the actual published runtime.
 
 ```bash
 src/CSEngine/Modules/Physics/Bridge/Profiling/record-aot-profile.sh
@@ -47,6 +49,13 @@ Commit `aot.profile` together with the code change.
 `scenario.mjs` is the whole coverage: every shape on the ground, on a mesh and on every other shape, a 2000-body pile,
 triggers, CCD, kinematics, sleep/wake, all sweeps, character moves, removal. If you add a PhysicsBridge feature, add it
 to the scenario too. Otherwise it stays interpreted in the release build.
+
+It also covers a sphere overlapping more than 128 child triangles of a mesh with
+0.08 m cells. This enters `MeshReduction.ReduceManifolds`' spatial-query branch
+and its generic mesh thunks; coarse floor meshes never exercise those calls.
+The smoke test runs this case unconditionally, along with stepping after SDF
+chunk replacements. Mesh creation and replacement without subsequent steps do
+not cover collision callbacks on the changed surface.
 
 ## Checking a build
 

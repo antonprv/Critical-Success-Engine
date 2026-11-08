@@ -6,15 +6,24 @@
 // chunk (sdf-digging)
 // Smoke test of a built PhysicsBridge (interpreted or AOT) plus an optional Step() benchmark.
 
-import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark } from "./scenario.mjs";
+import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark, runDenseMeshScenario } from "./scenario.mjs";
 
 const [bundle, benchBodies] = process.argv.slice(2);
 const P = await loadBridge(bundle);
+
+console.log(`ok   dense SDF mesh supports its sphere at y=${runDenseMeshScenario(P)}`);
 
 const { checks } = runFeatureScenario(P);
 for (const c of checks) console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name} ${c.info}`);
 const failed = checks.filter(c => !c.ok).length;
 console.log(failed ? `${failed} of ${checks.length} checks FAILED` : `all ${checks.length} checks passed`);
+
+// Collision callbacks on replaced terrain must work in the published WASM,
+// even when the standalone mesh-build benchmark is not requested.
+for (const cells of [16, 32]) {
+	runChunkBenchmark(P, cells, 20);
+	console.log(`ok   stepping after ${cells}-cell SDF chunk replacements`);
+}
 
 if (benchBodies) {
 	for (const count of benchBodies.split(",").map(Number))
