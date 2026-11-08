@@ -2,20 +2,19 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	Color,
-	InstancedMesh,
-	Matrix4,
+	InstancedBufferAttribute,
+	InstancedBufferGeometry,
+	Mesh,
 	MeshBasicNodeMaterial,
 	PlaneGeometry,
 	type Scene,
 } from "three/webgpu";
 import {
 	Fn,
+	attribute,
 	cameraWorldMatrix,
-	instanceColor,
-	instanceMatrix,
-	length,
 	positionGeometry,
+	vec3,
 	vec4,
 } from "three/tsl";
 import type { SdfChunk } from "../Mesh/MeshChunks";
@@ -26,7 +25,8 @@ import type { SdfChunk } from "../Mesh/MeshChunks";
  * is the gap to the next vertex, so the cloud covers the cell it came from.
  */
 export class CsSdfPointCloud {
-	public Mesh: InstancedMesh;
+	/** One quad, drawn once per splat: centre and size in `cseSplat`, shade in `cseShade` (instanced attributes). */
+	public Mesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
 
 	private readonly _material: MeshBasicNodeMaterial;
 
@@ -39,7 +39,7 @@ export class CsSdfPointCloud {
 	public constructor( private readonly _scene: Scene ) {
 		this._material = new MeshBasicNodeMaterial();
 		this._material.positionNode = Billboard();
-		this._material.colorNode = instanceColor;
+		this._material.colorNode = vec3( attribute( "cseShade", "float" ) );
 		this.Mesh = this.Make( this._capacity );
 	}
 
@@ -50,10 +50,16 @@ export class CsSdfPointCloud {
 
 	/** Replaces one chunk's splats (a rebuild of the same key). */
 	public Set( chunk: SdfChunk ): void {
-		this._chunks.set( chunk.Key, {
-			Positions: chunk.Mesh.Positions,
-			Ao: chunk.Mesh.Ao,
-		} );
+		this.SetBuffer( chunk.Key, chunk.Mesh.Positions, chunk.Mesh.Ao );
+	}
+
+	/** Replaces one cloud's splats and rebuilds the quad once. */
+	public SetBuffer(
+		key: string,
+		positions: Float32Array,
+		ao: Float32Array,
+	): void {
+		this._chunks.set( key, { Positions: positions, Ao: ao } );
 		this.Rebuild();
 	}
 
@@ -71,20 +77,28 @@ export class CsSdfPointCloud {
 	public Dispose(): void {
 		this._scene.remove( this.Mesh );
 		this.Mesh.geometry.dispose();
-		this.Mesh.dispose();
 		this._material.dispose();
 	}
 
-	private Make( capacity: number ): InstancedMesh {
-		const mesh = new InstancedMesh(
-			new PlaneGeometry( 1, 1 ),
-			this._material,
-			capacity,
-		);
+	private Make( capacity: number ): Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial> {
+		const quad = new PlaneGeometry( 1, 1 );
+		const geometry = new InstancedBufferGeometry();
 
-		mesh.count = 0;
+		geometry.setIndex( quad.index );
+		geometry.setAttribute( "position", quad.getAttribute( "position" ) );
+		geometry.setAttribute(
+			"cseSplat",
+			new InstancedBufferAttribute( new Float32Array( capacity * 4 ), 4 ),
+		);
+		geometry.setAttribute(
+			"cseShade",
+			new InstancedBufferAttribute( new Float32Array( capacity ), 1 ),
+		);
+		geometry.instanceCount = 0;
+		const mesh = new Mesh( geometry, this._material );
+
 		mesh.frustumCulled = false;
-		mesh.userData["cseBody"] = false;
+		mesh.userData[ "cseBody" ] = false;
 		mesh.visible = false;
 		return mesh;
 	}
@@ -99,10 +113,12 @@ export class CsSdfPointCloud {
 		if ( count > this._capacity ) {
 			this._scene.remove( this.Mesh );
 			this.Mesh.geometry.dispose();
-			this.Mesh.dispose();
 			this._capacity = Math.max( this._capacity * 2, count );
 			this.Mesh = this.Make( this._capacity );
 		}
+		const geometry = this.Mesh.geometry;
+		const splats = geometry.getAttribute( "cseSplat" ) as InstancedBufferAttribute;
+		const shades = geometry.getAttribute( "cseShade" ) as InstancedBufferAttribute;
 		let at = 0;
 
 		for ( const chunk of this._chunks.values() ) {
@@ -110,31 +126,21 @@ export class CsSdfPointCloud {
 			const size = SplatSize( p );
 
 			for ( let i = 0; i < p.length; i += 3 ) {
-				Place.makeScale( size, size, size );
-				Place.setPosition( p[i]!, p[i + 1]!, p[i + 2]! );
-				this.Mesh.setMatrixAt( at, Place );
-				const shade = chunk.Ao[i / 3] ?? 1;
-
-				Tint.setRGB( shade, shade, shade );
-				this.Mesh.setColorAt( at, Tint );
+				splats.setXYZW( at, p[i]!, p[i + 1]!, p[i + 2]!, size );
+				shades.setX( at, chunk.Ao[i / 3] ?? 1 );
 				at++;
 			}
 		}
-		this.Mesh.count = count;
+		geometry.instanceCount = count;
 		this._count = count;
-		this.Mesh.instanceMatrix.needsUpdate = true;
-		if ( this.Mesh.instanceColor ) {
-			this.Mesh.instanceColor.needsUpdate = true;
-		}
+		splats.needsUpdate = true;
+		shades.needsUpdate = true;
 		this.Mesh.visible = count > 0;
 		if ( count > 0 && !this.Mesh.parent ) {
 			this._scene.add( this.Mesh );
 		}
 		if ( count === 0 ) {
 			this._scene.remove( this.Mesh );
-		}
-		if ( count > 0 ) {
-			this.Mesh.computeBoundingSphere();
 		}
 	}
 }
@@ -143,10 +149,6 @@ interface ChunkPoints {
 	Positions: Float32Array;
 	Ao: Float32Array;
 }
-
-const Place = new Matrix4();
-
-const Tint = new Color();
 
 /** Distance between the first two vertices, or a small default. */
 function SplatSize( positions: Float32Array ): number {
@@ -161,15 +163,14 @@ function SplatSize( positions: Float32Array ): number {
 	return gap > 1e-4 ? gap * 1.3 : 0.2;
 }
 
-/** A camera-facing quad at the instance origin, scaled by its matrix. */
+/** A camera-facing quad at the splat's centre, as wide as its size. */
 function Billboard(): unknown {
 	return Fn( () => {
+		const splat = attribute( "cseSplat", "vec4" );
 		const local = positionGeometry;
-		const center = instanceMatrix.mul( vec4( 0, 0, 0, 1 ) );
-		const span = length( instanceMatrix.mul( vec4( 1, 0, 0, 0 ) ).xyz );
-		const right = cameraWorldMatrix.mul( vec4( local.x, 0, 0, 0 ) );
-		const up = cameraWorldMatrix.mul( vec4( 0, local.y, 0, 0 ) );
+		const right = cameraWorldMatrix.mul( vec4( local.x, 0, 0, 0 ) ).xyz;
+		const up = cameraWorldMatrix.mul( vec4( 0, local.y, 0, 0 ) ).xyz;
 
-		return center.add( right.mul( span ) ).add( up.mul( span ) );
+		return splat.xyz.add( right.mul( splat.w ) ).add( up.mul( splat.w ) );
 	} )();
 }

@@ -14,6 +14,7 @@ export type IpcResult<T> = { ok: true; value: T; } | { ok: false; error: string;
 /** What only the app's windows can do: the system's folder dialog, opening the UI Designer. */
 export interface DesktopShell {
 	PickFolder(): Promise<string | null>;
+	PickProjectFile(): Promise<string | null>;
 	OpenInDesigner(file: string): Promise<void>;
 }
 
@@ -25,6 +26,8 @@ export const ProjectChannels = {
 	PickFolder: "projects:pick-folder",
 	Create: "projects:create",
 	Remove: "projects:remove",
+	PickProjectFile: "projects:pick-project-file",
+	Register: "projects:register",
 	OpenInDesigner: "projects:open-in-designer",
 	RunModes: "projects:run-modes",
 	Run: "projects:run",
@@ -79,6 +82,8 @@ export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: Projec
 	ipc.handle(ProjectChannels.PickFolder, () => Answer(() => shell.PickFolder()));
 	ipc.handle(ProjectChannels.Create, (_event, options: { Template: string; Name: string; Location: string; }) => Answer(() => service.Create(options)));
 	ipc.handle(ProjectChannels.Remove, (_event, file: string) => Answer(() => service.Remove(file)));
+	ipc.handle(ProjectChannels.PickProjectFile, () => Answer(() => shell.PickProjectFile()));
+	ipc.handle(ProjectChannels.Register, (_event, file: string) => Answer(() => service.Register(file)));
 	ipc.handle(ProjectChannels.OpenInDesigner, (_event, file: string) => Answer(() => shell.OpenInDesigner(file)));
 	const Runner = (): ProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));

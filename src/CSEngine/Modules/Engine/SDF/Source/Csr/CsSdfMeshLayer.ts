@@ -474,11 +474,13 @@ class SdfChunkBatch {
 		const vertices = geometry.getAttribute( "position" ).count;
 		const indices = geometry.getIndex()?.count ?? 0;
 
-		try {
-			this.Mesh.setGeometryAt( drawn.geometryId, geometry );
-			return;
-		} catch {
-			// the reserved range is smaller than the new chunk
+		if (drawn.batch) {
+			try {
+				this.Mesh.setGeometryAt( drawn.geometryId, geometry );
+				return;
+			} catch {
+				// the reserved range is smaller than the new chunk
+			}
 		}
 		this.Detach( drawn );
 		this.Grow( vertices, indices );
@@ -491,8 +493,10 @@ class SdfChunkBatch {
 		if ( drawn.instanceId < 0 ) {
 			return;
 		}
-		this.Mesh.deleteInstance( drawn.instanceId );
-		this.Mesh.deleteGeometry( drawn.geometryId );
+		if (drawn.batch) {
+			this.Mesh.deleteInstance( drawn.instanceId );
+			this.Mesh.deleteGeometry( drawn.geometryId );
+		}
 		drawn.instanceId = -1;
 		drawn.geometryId = -1;
 		if ( this.Mesh.instanceCount === 0 && this._mounted ) {

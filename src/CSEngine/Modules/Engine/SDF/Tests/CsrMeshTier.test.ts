@@ -139,7 +139,7 @@ describe( "the receiver on CSRender", () => {
 		expect( receiver.Nodes!.EditCount.value ).toBe( 1 );
 		// before a frame: the lights into the march, the hulls, the cuts
 		csr.BeforeRender.forEach( ( before ) => before() );
-		expect( receiver.Proxies!.Count ).toBe( 1 );
+		expect( receiver.Proxies!.Count ).toBe( 0 );
 		// a scene without an SDF world drops it all
 		receiver.Handle( { Type: "begin", Epoch: 3, Settings: null } );
 		expect( csr.Lights.Shadows ).toBe( false );

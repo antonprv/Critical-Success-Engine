@@ -7,7 +7,6 @@ import {
 	IcosahedronGeometry,
 	InstancedBufferAttribute,
 	InstancedMesh,
-	Matrix4,
 	MeshBasicNodeMaterial,
 	MeshLambertNodeMaterial,
 	type Light,
@@ -22,8 +21,11 @@ import {
 import * as Tsl from "three/tsl";
 import type { CsLights } from "@cse/render";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
+import { SdfOp } from "../Edits/SdfEdit";
+import { ShapeRadius } from "../Field/Shapes";
 import type { Aabb } from "../Spatial/Aabb";
 import type { Rgb } from "./CsSdfMeshLayer";
+import { CsSdfPointCloud } from "./CsSdfPoints";
 import { AllEdits, type SdfNodes } from "./SdfTsl";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- TSL's nodes typed loosely here: proxies of every type, swizzles and all */
@@ -42,7 +44,8 @@ const {
  * nearer to the centre than its corners, so scaled by this, it holds the
  * whole sphere - hardly more pixels than it.
  */
-const HullScale = 1.1;
+/** Points on an added edit. Enough to read as a ball, not a march. */
+const ShellPoints = 24;
 
 /** Steps a hull's march takes at most (a hull is small). */
 /** The hull is only 10 % larger than the edit, so the march is a short gap. */
@@ -511,11 +514,12 @@ export class CsSdfProxies {
 
 	private readonly _masks: InstancedBufferAttribute;
 
-	private readonly _matrix = new Matrix4();
-
 	private _version = -1;
 
 	private _hadVolume = false;
+
+	/** Additive edits, as splats. The march stays off: a cut is the chunk. */
+	public readonly Points = new CsSdfPointCloud( this._scene );
 
 	public constructor(
 		private readonly _scene: Scene,
@@ -571,33 +575,35 @@ export class CsSdfProxies {
 		this._version = version;
 		this._hadVolume = hasVolume;
 		const edits = hasVolume ? this._nodes.Dynamic.Edits : [];
-		const reaches = edits.map( ( edit ) => SdfDynamicEdits.Reach( edit ) );
-		let count = 0;
 
-		reaches.forEach( ( reach ) => {
-			if ( !reach || count === this._capacity ) {
-				return; // an intersection changes everything: not drawn
+		// Adds are splats. A cut is the chunk shader. Neither pays the march.
+		this.Points.Clear();
+		this.Mesh.count = 0;
+		this.Mesh.visible = false;
+		for ( let i = 0; i < edits.length; i++ ) {
+			const edit = edits[i]!;
+
+			if ( edit.Op !== SdfOp.Union && edit.Op !== SdfOp.SmoothUnion ) {
+				continue;
 			}
-			const radius = ( reach[3]! - reach[0]! ) / 2;
-			const [ x, y, z ] = [ ( reach[0]! + reach[3]! ) / 2, ( reach[1]! + reach[4]! ) / 2, ( reach[2]! + reach[5]! ) / 2 ];
-			const size = radius * HullScale;
+			const radius = ShapeRadius( edit.Shape, edit.Params ) * edit.Scale;
 
-			this.Mesh.setMatrixAt( count, this._matrix.makeScale( size, size, size ).setPosition( x, y, z ) );
-			this._spheres.setXYZW( count, x, y, z, radius );
-			this._masks.setX( count, MaskOf( reach, reaches ) );
-			count++;
-		} );
-		this.Mesh.count = count;
-		this.Mesh.instanceMatrix.needsUpdate = true;
-		this._spheres.needsUpdate = true;
-		this._masks.needsUpdate = true;
-		if ( count === 0 ) {
-			this.Mesh.visible = false;
-			return;
+			if ( !( radius > 0 ) ) {
+				continue;
+			}
+			const ao = new Float32Array( ShellPoints ).fill( 1 );
+
+			this.Points.SetBuffer(
+				`edit-${ i }`,
+				Shell(
+					edit.Position[0],
+					edit.Position[1],
+					edit.Position[2],
+					radius,
+				),
+				ao,
+			);
 		}
-		this.Mesh.visible = true;
-		this.Mesh.computeBoundingSphere();
-		this.Mesh.frustumCulled = true;
 	}
 
 	public Dispose(): void {
@@ -605,6 +611,7 @@ export class CsSdfProxies {
 		this.Mesh.geometry.dispose();
 		this.Mesh.dispose();
 		this.Material.dispose();
+		this.Points.Dispose();
 	}
 }
 
@@ -690,4 +697,21 @@ export function LightMaterial( nodes: SdfNodes, lighting: SdfLighting, options: 
 	material.colorNode = vec4( lit.Soft, lit.Ao, lit.Distance, 1 );
 	lit.dispose();
 	return material;
+}
+
+/** A sphere of points around an added edit. */
+function Shell( x: number, y: number, z: number, radius: number ): Float32Array {
+	const out = new Float32Array( ShellPoints * 3 );
+	const turn = Math.PI * ( 3 - Math.sqrt( 5 ) );
+
+	for ( let i = 0; i < ShellPoints; i++ ) {
+		const height = 1 - ( i / ( ShellPoints - 1 ) ) * 2;
+		const ring = Math.sqrt( 1 - height * height );
+		const angle = turn * i;
+
+		out[i * 3] = x + Math.cos( angle ) * ring * radius;
+		out[i * 3 + 1] = y + height * radius;
+		out[i * 3 + 2] = z + Math.sin( angle ) * ring * radius;
+	}
+	return out;
 }

@@ -43,6 +43,10 @@ export interface ProjectsApi {
 	/** A folder chosen in the system's dialog (null: cancelled). */
 	PickFolder(): Promise<string | null>;
 	Create(options: { Template: string; Name: string; Location: string; }): Promise<{ File: string; }>;
+	/** A .cseproject chosen in the system's dialog (null: cancelled). */
+	PickProjectFile(): Promise<string | null>;
+	/** Lists a .cseproject made outside the browser, so the engine and the tools know it (its files stay where they are). */
+	Register(file: string): Promise<{ File: string; Name: string; }>;
 	/** Forgets a project (its files stay). */
 	Remove(file: string): Promise<void>;
 	OpenInDesigner(file: string): Promise<void>;
@@ -69,6 +73,8 @@ export class MemoryProjectsApi implements ProjectsApi {
 	private readonly _builds = new Set<string>();
 	/** What the "system dialog" answers next. */
 	public NextFolder: string | null = null;
+	/** What the "system dialog" answers next for a project file. */
+	public NextFile: string | null = null;
 
 	public constructor(private readonly _projects: ProjectRow[] = [], private readonly _templates: TemplateRow[] = [], private readonly _location = "/projects") {}
 
@@ -76,6 +82,16 @@ export class MemoryProjectsApi implements ProjectsApi {
 	public async Templates(): Promise<TemplateRow[]> { return this._templates.map((t) => ({ ...t })); }
 	public async DefaultLocation(): Promise<string> { return this._location; }
 	public async PickFolder(): Promise<string | null> { return this.NextFolder; }
+	public async PickProjectFile(): Promise<string | null> { return this.NextFile; }
+
+	public async Register(file: string): Promise<{ File: string; Name: string; }> {
+		if (!file.endsWith(".cseproject")) throw new Error(`${file} is not a .cseproject`);
+		const name = file.slice(file.lastIndexOf("/") + 1, -".cseproject".length);
+		const index = this._projects.findIndex((p) => p.File === file);
+		if (index >= 0) this._projects.splice(index, 1);
+		this._projects.unshift({ Name: name, File: file, Template: "", Genre: "", LastOpened: new Date(0).toISOString(), Exists: true });
+		return { File: file, Name: name };
+	}
 
 	public async NameProblem(name: string): Promise<string | null> {
 		if (!Identifier.test(name)) return `"${name}" must start with a letter and hold only letters, digits and _`;

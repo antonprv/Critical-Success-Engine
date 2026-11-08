@@ -77,6 +77,7 @@ export class ProjectBrowser {
 		browser.On("RunButton", "click", () => void this.Run());
 		browser.On("BuildButton", "click", () => void this.Build());
 		browser.On("NewButton", "click", () => void this.OpenNewProject());
+		browser.On("RegisterButton", "click", () => void this.Register());
 		browser.On("OpenButton", "click", () => void this.Open());
 		browser.On("RemoveButton", "click", () => void this.Remove());
 		await this.Refresh();
@@ -191,6 +192,19 @@ export class ProjectBrowser {
 		} finally {
 			this._building = false;
 			await this.ReadAvailability();
+		}
+	}
+
+	/** Lists a .cseproject made outside the browser: picks the file in the system's dialog and registers it. */
+	private async Register(): Promise<void> {
+		try {
+			const file = await this._api.PickProjectFile();
+			if (file === null) return;
+			const { File, Name } = await this._api.Register(file);
+			await this.Refresh(File);
+			this.Status(`${Name} is listed: the engine and the tools know it now.`);
+		} catch (error) {
+			this.Status(`The project was not added: ${(error as Error).message}`);
 		}
 	}
 

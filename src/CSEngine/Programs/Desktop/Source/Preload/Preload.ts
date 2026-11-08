@@ -43,6 +43,8 @@ contextBridge.exposeInMainWorld("cse", {
 		PickFolder: () => Call(ProjectChannels.PickFolder),
 		Create: (options: { Template: string; Name: string; Location: string; }) => Call(ProjectChannels.Create, options),
 		Remove: (file: string) => Call(ProjectChannels.Remove, file),
+		PickProjectFile: () => Call(ProjectChannels.PickProjectFile),
+		Register: (file: string) => Call(ProjectChannels.Register, file),
 		OpenInDesigner: (file: string) => Call(ProjectChannels.OpenInDesigner, file),
 		RunModes: (file: string) => Call(ProjectChannels.RunModes, file),
 		Run: (file: string, mode: string) => Call(ProjectChannels.Run, file, mode),

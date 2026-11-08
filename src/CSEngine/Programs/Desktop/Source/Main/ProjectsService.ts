@@ -3,8 +3,8 @@
 
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import { CreateProject, FindProject, ListProjects, ListTemplates, ProjectNameProblem, UnregisterProject } from "../../../../Core/BuildTools/Projects.ts";
+import { extname, join } from "node:path";
+import { CreateProject, FindProject, ListProjects, ListTemplates, ProjectNameProblem, RegisterProject, UnregisterProject } from "../../../../Core/BuildTools/Projects.ts";
 
 export interface ProjectRow { Name: string; File: string; Template: string; Genre: string; LastOpened: string; Exists: boolean; }
 export interface TemplateRow { Name: string; Title: string; Description: string; Genre: string; }
@@ -34,6 +34,14 @@ export class ProjectsService {
 	public Create(options: { Template: string; Name: string; Location: string; }): { File: string; } {
 		const { File } = CreateProject({ ...options, TemplatesDirectory: this._options.TemplatesDirectory, Registry: this._options.Registry });
 		return { File };
+	}
+
+	/** Lists a .cseproject made outside the browser (a damaged descriptor is an error with its reason). */
+	public Register(file: string): { File: string; Name: string; } {
+		if (extname(file).toLowerCase() !== ".cseproject") throw new Error(`${file} is not a .cseproject`);
+		if (!existsSync(file)) throw new Error(`${file} does not exist`);
+		const { File, Name } = RegisterProject(this._options.Registry, file);
+		return { File, Name };
 	}
 
 	/** Forgets a project (its files stay). */

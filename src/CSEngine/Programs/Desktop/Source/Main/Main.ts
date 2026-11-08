@@ -155,6 +155,10 @@ export function StartDesktop(): void {
 			const result = await dialog.showOpenDialog(browser!, { properties: ["openDirectory", "createDirectory"] });
 			return result.canceled ? null : result.filePaths[0] ?? null;
 		},
+		PickProjectFile: async () => {
+			const result = await dialog.showOpenDialog(browser!, { properties: ["openFile"], filters: [{ name: "CSE project", extensions: ["cseproject"] }] });
+			return result.canceled ? null : result.filePaths[0] ?? null;
+		},
 		OpenInDesigner: async (file) => {
 			OpenDesigner(file);
 		},

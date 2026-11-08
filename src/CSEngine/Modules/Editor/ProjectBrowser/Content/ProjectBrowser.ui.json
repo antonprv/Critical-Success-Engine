@@ -85,6 +85,17 @@
                 }
               },
               {
+                "Name": "RegisterButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "Register project..."
+                }
+              },
+              {
                 "Name": "OpenButton",
                 "Type": "button",
                 "X": 0,

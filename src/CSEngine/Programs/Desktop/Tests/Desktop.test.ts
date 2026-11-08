@@ -59,7 +59,7 @@ describe("ProjectsService: the engine's registry and templates, for the project 
 describe("the project browser's IPC", () => {
 	function Wire() {
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
-		const shell = { PickFolder: vi.fn(async () => "/picked"), OpenInDesigner: vi.fn(async () => undefined) };
+		const shell = { PickFolder: vi.fn(async () => "/picked"), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined) };
 		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell);
 		const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!(null, ...args);
 		return { handlers, shell, call };
@@ -68,7 +68,7 @@ describe("the project browser's IPC", () => {
 	it("running and building go to the runner; without one they say they are not available", async () => {
 		const runner = { Availability: vi.fn(() => ({ dev: true })), Run: vi.fn(async () => undefined), Build: vi.fn(async () => ({ Directory: "/out" })) };
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
-		const shell = { PickFolder: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined) };
+		const shell = { PickFolder: vi.fn(async () => null), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined) };
 		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, runner as never);
 		expect(await handlers.get(ProjectChannels.RunModes)!(null, "/m.cseproject")).toEqual({ ok: true, value: { dev: true } });
 		expect(await handlers.get(ProjectChannels.Run)!(null, "/m.cseproject", "dev")).toEqual({ ok: true, value: undefined });
@@ -104,7 +104,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "OpenInDesigner", "RunModes", "Run", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "RunModes", "Run", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {
