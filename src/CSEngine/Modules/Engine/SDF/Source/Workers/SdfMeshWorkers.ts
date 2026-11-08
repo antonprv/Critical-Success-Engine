@@ -186,7 +186,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 		}
 
 		const free = this._workers.reduce(
-			( sum, slot ) => sum + this._inFlight - slot.Busy,
+			( sum, slot ) => sum + Math.max( 0, this._inFlight - slot.Busy ),
 			0,
 		);
 
@@ -197,12 +197,8 @@ export class SdfMeshWorkers implements SdfChunkSource {
 			? this._chunks.Next( free, ( key ) => this._latest.has( key ) )
 			: [];
 
-		// a couple of workers at most: the rest keep the cores free for the
-		// render and the physics (the physics' chunks may come a frame later)
-		const slots = this._workers.slice( 0, PhysicsSlots );
-
 		for ( const job of jobs ) {
-			const slot = slots.reduce(
+			const slot = this._workers.reduce(
 				( best, next ) => ( next.Busy < best.Busy ? next : best ),
 			);
 			const id = this._nextJob++;

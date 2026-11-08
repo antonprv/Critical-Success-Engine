@@ -84,6 +84,32 @@ afterEach( () => {
 } );
 
 describe( "SdfMeshWorkers", () => {
+	it( "bounds work per worker across the whole pool", () => {
+		const workers: FakeWorker[] = [];
+		const pool = new SdfMeshWorkers(
+			NewWorld(),
+			{ ...Options, Workers: 4, InFlight: 2 },
+			() => {
+				const worker = new FakeWorker( true );
+
+				workers.push( worker );
+				return worker;
+			},
+		);
+
+		pool.Update();
+		expect( workers.map( ( worker ) => worker.Held.length ) )
+			.toEqual( [ 2, 2, 2, 2 ] );
+		pool.Update();
+		expect( workers.map( ( worker ) => worker.Held.length ) )
+			.toEqual( [ 2, 2, 2, 2 ] );
+		workers[3]!.Flush();
+		pool.Update();
+		expect( workers.map( ( worker ) => worker.Held.length ) )
+			.toEqual( [ 2, 2, 2, 2 ] );
+		pool.Dispose();
+	} );
+
 	it( "meshes in workers what the main thread would", async () => {
 		const world = NewWorld();
 		const workers: FakeWorker[] = [];
