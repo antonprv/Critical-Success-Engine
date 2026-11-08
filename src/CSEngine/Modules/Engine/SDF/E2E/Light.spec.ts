@@ -15,13 +15,17 @@ interface Probe {
 	Pending: number;
 }
 
-async function Rgb( page: Page, x: number, y: number, z: number ): Promise<
-	number[]
+async function Rgb(
+	page: Page,
+	points: Array<[ number, number, number ]>,
+): Promise<
+	number[][]
 > {
 	return page.evaluate(
-		( [ px, py, pz ] ) => ( window as unknown as { sdfProbe: Probe; } )
-			.sdfProbe.Pixel( px!, py!, pz! ),
-		[ x, y, z ],
+		( places ) => Promise.all( places.map( ( [ x, y, z ] ) => (
+			window as unknown as { sdfProbe: Probe; }
+		).sdfProbe.Pixel( x, y, z ) ) ),
+		points,
 	);
 }
 
@@ -59,25 +63,32 @@ for ( const tier of [ "gl", "mesh" ] ) {
 			) ).toBe( 0 );
 			await page.waitForTimeout( 1500 );
 
+			// One frame for every sample: separate calls can each wait behind
+			// another expensive SwiftShader march of this still scene.
+			const pixels = await Rgb( page, [
+				[ 3, 0, 0 ], [ 3, 0, 2.5 ],
+				[ 0, 1.5, 0 ], [ 0.6, 1.5, -0.6 ],
+				[ -3, 0, 0 ], [ -3, 0, 2.5 ],
+			] );
 			// the floating cube's shadow on the SDF ground
-			const shaded = Luma( await Rgb( page, 3, 0, 0 ) );
-			const lit = Luma( await Rgb( page, 3, 0, 2.5 ) );
+			const shaded = Luma( pixels[0]! );
+			const lit = Luma( pixels[1]! );
 
 			expect( shaded ).toBeLessThan( lit * 0.75 );
 
 			// the SDF ball's shadow on the cube's top
-			const under = Luma( await Rgb( page, 0, 1.5, 0 ) );
-			const beside = Luma( await Rgb( page, 0.6, 1.5, -0.6 ) );
+			const under = Luma( pixels[2]! );
+			const beside = Luma( pixels[3]! );
 
 			expect( under ).toBeLessThan( beside * 0.75 );
 
 			// the dynamic hole: where the ground was, its green inside
-			const [ r, g, b ] = await Rgb( page, -3, 0, 0 );
+			const [ r, g, b ] = pixels[4]!;
 
 			expect( g! ).toBeGreaterThan( r! * 1.2 );
 			expect( g! ).toBeGreaterThan( b! * 1.2 );
 			// and the ground beside it stays grey
-			const [ gr, gg ] = await Rgb( page, -3, 0, 2.5 );
+			const [ gr, gg ] = pixels[5]!;
 
 			expect( gg! ).toBeLessThan( gr! * 1.2 );
 			expect( errors ).toEqual( [] );
