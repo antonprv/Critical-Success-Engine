@@ -80,6 +80,41 @@ describe( "the instance table on the GPU", () => {
 } );
 
 describe( "a pool writing the shared table", () => {
+	it.each( [ "storage", "texture" ] as const )( "keeps every pool's pending %s upload until the renderer consumes it", ( kind ) => {
+		const upload = new GpuInstanceUpload( kind, new GpuInstanceTable( 8 ) );
+		const scene = new Scene();
+		const first = new CsInstances( scene, new BoxGeometry(), new MeshLambertNodeMaterial(), 2, upload );
+		const last = new CsInstances( scene, new BoxGeometry(), new MeshLambertNodeMaterial(), 2, upload );
+
+		first.Add( 1, Pose, [ 1, 0, 0 ] );
+		last.Add( 2, Pose, [ 0, 1, 0 ] );
+		first.Flush();
+		last.Flush();
+		const resource = kind === "storage" ? upload.Attribute! : upload.Texture!;
+		const stride = kind === "storage" ? 1 : GpuInstanceFloats;
+		const gpu = upload.Table.Data.slice();
+
+		resource.clearUpdateRanges(); // The initial GPU allocation copied the whole array.
+		first.SetPose( 0, 10, 20, 30, 0, 0, 0, 1 );
+		last.SetPose( 0, 40, 50, 60, 0, 0, 0, 1 );
+		first.Flush();
+		last.Flush();
+		for ( const range of resource.updateRanges ) {
+			const start = range.start * stride;
+
+			gpu.set( upload.Table.Data.subarray( start, start + range.count * stride ), start );
+		}
+		expect( Array.from( gpu.subarray( 12, 15 ) ) ).toEqual( [ 10, 20, 30 ] );
+		expect( Array.from( gpu.subarray( 2 * GpuInstanceFloats + 12, 2 * GpuInstanceFloats + 15 ) ) ).toEqual( [ 40, 50, 60 ] );
+		resource.clearUpdateRanges();
+		last.SetPose( 0, 70, 80, 90, 0, 0, 0, 1 );
+		last.Flush();
+		expect( resource.updateRanges ).toEqual( [ { start: 2 * GpuInstanceFloats / stride, count: GpuInstanceFloats / stride } ] );
+		first.Dispose();
+		last.Dispose();
+		upload.Dispose();
+	} );
+
 	it( "copies changed slots and the draw reads the storage buffer", () => {
 		const scene = new Scene();
 		const view = new CsScene();

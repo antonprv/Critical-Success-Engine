@@ -58,6 +58,27 @@ export function InstanceUploadKind( backend: CsBackend ): GpuInstanceKind {
 	return backend === "WebGPU" ? "storage" : "texture";
 }
 
+/** Retain all pools' changes until the backend consumes them at a draw. */
+function KeepUploadRange(
+	target: {
+		updateRanges: { start: number; count: number; }[];
+		addUpdateRange( start: number, count: number ): void;
+	},
+	start: number,
+	count: number,
+): void {
+	const pending = target.updateRanges[0];
+
+	if ( pending ) {
+		const end = Math.max( pending.start + pending.count, start + count );
+
+		pending.start = Math.min( pending.start, start );
+		pending.count = end - pending.start;
+	} else {
+		target.addUpdateRange( start, count );
+	}
+}
+
 /**
  * The instance table on the GPU. A pool claims a run of slots, writes them,
  * and {@link GpuInstanceUpload.Publish} sends only the dirty span. The draw
@@ -119,16 +140,14 @@ export class GpuInstanceUpload {
 		const replaced = this.Bind();
 
 		if ( this._attribute ) {
-			this._attribute.clearUpdateRanges();
-			this._attribute.addUpdateRange( dirty.Start, dirty.Count );
+			KeepUploadRange( this._attribute, dirty.Start, dirty.Count );
 			this._attribute.needsUpdate = true;
 		}
 		if ( this._texture ) {
 			const row = dirty.Start / GpuInstanceFloats;
 			const rows = dirty.Count / GpuInstanceFloats;
 
-			this._texture.clearUpdateRanges();
-			this._texture.addUpdateRange( row, rows );
+			KeepUploadRange( this._texture, row, rows );
 			this._texture.needsUpdate = true;
 		}
 		this.Table.ClearDirty();
