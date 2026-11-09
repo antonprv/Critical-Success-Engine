@@ -130,6 +130,7 @@ async function Csr(
 			Shadows: message.shadows ?? true,
 			Occlusion: message.sdfOcclusion ?? true,
 			Compile: ( mesh ) => csr.Scene.Compile( mesh ),
+			OnImpact: ( reply ) => message.sdfPort!.postMessage( reply ),
 		} );
 
 		message.sdfPort.onmessage = ( e: MessageEvent<SdfToRender> ) => {
@@ -405,7 +406,8 @@ function HandleGameLogicMessage(
 			} );
 
 			// The same compiler covers the SDF layers and actual scene meshes,
-			// including instanced and shadow variants created by script startup.
+			// including instanced and shadow variants created by script
+			// startup.
 			if ( message.shaders ) {
 				void ( sdfReceiver?.Ready() ?? Promise.resolve() )
 					.then( () => renderScene.Warm() ).then( ack, ack );

@@ -13,7 +13,8 @@ import {
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
-import type { SdfToRender } from "../Engine/SdfProtocol";
+import type { RenderToSdf, SdfToRender } from "../Engine/SdfProtocol";
+import { MAX_DYNAMIC_EDITS } from "../Edits/SdfDynamicEdits";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
 import { CsSdfGrassLayer } from "./CsSdfGrassLayer";
@@ -73,6 +74,8 @@ export interface CsSdfReceiverOptions extends Omit<
 	 * Absent: chunks draw at once and compile on the first frame.
 	 */
 	Compile?: ( mesh: Mesh ) => Promise<unknown>;
+	/** A permanent impact's target geometry has entered the render queue. */
+	OnImpact?: ( message: RenderToSdf ) => void;
 }
 
 /**
@@ -127,6 +130,10 @@ export class CsSdfRenderReceiver {
 	private _waiting: Array<() => void> | null = null;
 
 	private _meshed = false;
+
+	private readonly _impacts: Array<{
+		Token: number; Version: number; Keys: Set<string>;
+	}> = [];
 
 	private readonly _whenMeshed: Array<() => void> = [];
 
@@ -191,6 +198,7 @@ export class CsSdfRenderReceiver {
 	/** Takes a message; true if something to draw changed. */
 	public Handle( message: SdfToRender ): boolean {
 		if ( message.Type === "begin" ) {
+			this._impacts.length = 0;
 			this._epoch = message.Epoch;
 			this._meshed = message.Settings === null;
 			this.Reset( message.Settings?.Shadows ?? null );
@@ -208,6 +216,17 @@ export class CsSdfRenderReceiver {
 		if ( message.Epoch !== this._epoch ) {
 			return false;
 		}
+		if ( message.Type === "impact" ) {
+			if ( this._impacts.length === MAX_DYNAMIC_EDITS ) {
+				this._impacts.shift();
+			}
+			this._impacts.push( {
+				Token: message.Token, Version: message.Version,
+				Keys: new Set( message.Keys ),
+			} );
+			this.CheckImpacts( [] );
+			return false;
+		}
 		if ( message.Type === "meshed" ) {
 			this._meshed = true;
 			this.ReleaseMeshed();
@@ -221,7 +240,27 @@ export class CsSdfRenderReceiver {
 			Removed: message.Removed,
 			Remaining: 0,
 		} );
+		this.CheckImpacts( message.Removed );
 		return true;
+	}
+
+	private CheckImpacts( removed: readonly string[] ): void {
+		for ( let index = this._impacts.length - 1; index >= 0; index-- ) {
+			const impact = this._impacts[index]!;
+
+			for ( const key of impact.Keys ) {
+				if ( removed.includes( key )
+					|| this._layer.RevisionOf( key ) >= impact.Version ) {
+					impact.Keys.delete( key );
+				}
+			}
+			if ( impact.Keys.size === 0 ) {
+				this._impacts.splice( index, 1 );
+				this._options.OnImpact?.( {
+					Type: "impact", Epoch: this._epoch, Token: impact.Token,
+				} );
+			}
+		}
 	}
 
 	/**
@@ -357,6 +396,7 @@ export class CsSdfRenderReceiver {
 	}
 
 	public Dispose(): void {
+		this._impacts.length = 0;
 		this.Reset( null );
 		this._layer.Dispose();
 	}

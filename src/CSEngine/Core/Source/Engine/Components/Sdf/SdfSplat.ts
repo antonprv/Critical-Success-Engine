@@ -103,7 +103,7 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		normal: Vec3,
 		_hit: Entity | undefined,
 	): void {
-		this.Engine.Sdf.Splat( {
+		const edit = this.Engine.Sdf.Splat( {
 			Position: point.ToTuple(),
 			Normal: normal.ToTuple(),
 			Radius: this.Radius,
@@ -113,6 +113,20 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 			Mask: this.Mask,
 			Carve: this.Carve,
 		} );
+
+		if ( this._blob !== 0 ) {
+			this.Engine.Sdf.UpdateDynamic( this._blob, {
+				Position: [
+					point.X + normal.X * this.Radius * 0.5,
+					point.Y + normal.Y * this.Radius * 0.5,
+					point.Z + normal.Z * this.Radius * 0.5,
+				],
+				Params: [ this.Radius, this.Radius, this.Radius, 0 ],
+			} );
+			if ( this.Engine.Sdf.HoldImpact( this._blob, edit ) ) {
+				this._blob = 0;
+			}
+		}
 	}
 
 	/** Back in a pool, or destroyed: no blob any more. */

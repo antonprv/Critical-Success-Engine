@@ -119,6 +119,11 @@ export class SdfMeshWorkers implements SdfChunkSource {
 		return this._chunks.ChunksIn( box );
 	}
 
+	/** Active and retained LOD chunks whose geometry or AO an edit affects. */
+	public AffectedKeys( box: Aabb ): string[] {
+		return this._chunks.AffectedKeys( box );
+	}
+
 	/** Whether every physics mesh asked for is back. */
 	public get PhysicsIdle(): boolean {
 		return this._physicsBusy === 0;

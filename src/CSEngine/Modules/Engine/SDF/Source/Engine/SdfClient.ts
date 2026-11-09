@@ -4,6 +4,7 @@
 import { EditList } from "../Edits/EditList";
 import {
 	SdfDynamicEdits,
+	MAX_DYNAMIC_EDITS,
 	type SdfDynamicEdit,
 	type SdfDynamicInit,
 } from "../Edits/SdfDynamicEdits";
@@ -19,6 +20,7 @@ import type {
 	SdfQueryResult,
 	SdfSceneDescriptor,
 	ToSdfWorker,
+	SdfImpact,
 } from "./SdfProtocol";
 
 /**
@@ -65,6 +67,12 @@ export class SdfClient {
 
 	private _nextQuery = 1;
 
+	private _nextImpact = 1;
+
+	private readonly _held: Array<{ Token: number; Blob: number; }> = [];
+
+	private _impacts: SdfImpact[] = [];
+
 	private readonly _waiting = new Map<
 		number,
 		( result: SdfQueryResult ) => void
@@ -83,6 +91,8 @@ export class SdfClient {
 		this.Epoch++;
 		this.Edits = new EditList();
 		this.Dynamic.Clear();
+		this._held.length = 0;
+		this._impacts = [];
 		// a new scene's worker knows of none
 		this._physicsVersion = this.Dynamic.Version;
 		this._hadPhysics = false;
@@ -127,7 +137,25 @@ export class SdfClient {
 
 	/** Adds a dynamic edit (at most MAX_DYNAMIC_EDITS at once). */
 	public AddDynamic( init: SdfDynamicInit ): SdfDynamicEdit {
+		if ( this.Dynamic.Count === MAX_DYNAMIC_EDITS && this._held.length ) {
+			this.RemoveDynamic( this._held[0]!.Blob );
+		}
 		return this.Dynamic.Add( init );
+	}
+
+	/** Detaches a projectile's visual until its permanent edit is applied. */
+	public HoldImpact( blob: number, edit: SdfEdit ): boolean {
+		if ( !this.Dynamic.Get( blob )
+			|| this._held.some( ( held ) => held.Blob === blob ) ) {
+			return false;
+		}
+		const token = this._nextImpact++;
+
+		this._held.push( { Token: token, Blob: blob } );
+		this._impacts.push( {
+			Epoch: this.Epoch, Token: token, Bounds: this.Edits.Reach( edit ),
+		} );
+		return true;
 	}
 
 	public UpdateDynamic(
@@ -138,6 +166,20 @@ export class SdfClient {
 	}
 
 	public RemoveDynamic( id: number ): boolean {
+		const index = this._held.findIndex( ( held ) => held.Blob === id );
+
+		if ( index >= 0 ) {
+			const token = this._held[index]!.Token;
+
+			this._held.splice( index, 1 );
+			const queued = this._impacts.findIndex(
+				( impact ) => impact.Token === token,
+			);
+
+			if ( queued >= 0 ) {
+				this._impacts.splice( queued, 1 );
+			}
+		}
 		return this.Dynamic.Remove( id );
 	}
 
@@ -162,10 +204,15 @@ export class SdfClient {
 		if ( dynamic ) {
 			transfer.push( dynamic.buffer );
 		}
-		this._post(
-			{ Type: "tick", Delta: delta, Focus: focus, Dynamic: dynamic },
-			transfer,
-		);
+		const message: Extract<ToSdfWorker, { Type: "tick"; }> = {
+			Type: "tick", Delta: delta, Focus: focus, Dynamic: dynamic,
+		};
+
+		if ( this._impacts.length ) {
+			message.Impacts = this._impacts;
+			this._impacts = [];
+		}
+		this._post( message, transfer );
 	}
 
 	/**
@@ -236,6 +283,18 @@ export class SdfClient {
 
 	/** A message from the SDF worker. */
 	public Handle( message: FromSdfWorker ): void {
+		if ( message.Type === "impact" ) {
+			if ( message.Epoch === this.Epoch ) {
+				const held = this._held.find(
+					( item ) => item.Token === message.Token,
+				);
+
+				if ( held ) {
+					this.RemoveDynamic( held.Blob );
+				}
+			}
+			return;
+		}
 		if ( message.Type === "loaded" ) {
 			if ( message.Epoch === this.Epoch ) {
 				this.Loaded = message.Error === null;

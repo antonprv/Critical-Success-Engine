@@ -8,6 +8,8 @@ import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
+import { Vec3 } from "../Source/Engine/Math/Vec3";
+import type { FromSdfWorker, ToSdfWorker } from "@cse/sdf";
 import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -20,9 +22,9 @@ const settle = async (): Promise<void> => {
 };
 
 /** A splat flying from the origin, with an SDF service of its own. */
-function Thrown() {
+function Thrown( port: MessagePort | null = null ) {
 	const t = MakeEngine();
-	const sdf = new SdfService( null );
+	const sdf = new SdfService( port );
 
 	sdf.Load( null );
 	Object.assign( t.engine, { Sdf: sdf } );
@@ -37,6 +39,50 @@ function Thrown() {
 }
 
 describe( "SdfSplat", () => {
+	it( "records a hit even when its temporary visual has already gone", () => {
+		const { sdf, splat } = Thrown();
+
+		splat.OnDisable();
+		splat.OnProjectileHit( new Vec3( 0, 1, -1 ),
+			new Vec3( 0, 0, 1 ), undefined );
+		expect( sdf.Dynamic.Count ).toBe( 0 );
+		expect( sdf.Edits.Count ).toBe( 1 );
+	} );
+	it( "keeps a detached impact visual when its pooled projectile flies again",
+		() => {
+			const sent: ToSdfWorker[] = [];
+			const port = {
+				onmessage: null as ( ( e: { data: FromSdfWorker; } ) => void )
+					| null,
+				postMessage: ( m: ToSdfWorker ) => sent.push( m ),
+			};
+			const { sdf, splat } = Thrown( port as unknown as MessagePort );
+
+			sdf.Load( { Base: { Url: "world.sdf" } } );
+			splat.OnDisable();
+			splat.OnEnable();
+			splat.OnProjectileHit( new Vec3( 0, 1, -1 ),
+				new Vec3( 0, 0, 1 ), undefined );
+			splat.OnDisable();
+			splat.OnDestroy();
+			expect( sdf.Dynamic.Count ).toBe( 1 );
+			sdf.Tick( [ 0, 0, 0, 0, 0, 0, 1 ] );
+			const tick = sent.at( -1 ) as Extract<
+				ToSdfWorker,
+				{ Type: "tick"; }
+			>;
+			const token = tick.Impacts![0]!.Token;
+
+			splat.OnEnable();
+			expect( sdf.Dynamic.Count ).toBe( 2 );
+			port.onmessage!(
+				{ data: { Type: "impact", Epoch: 2, Token: token } },
+			);
+			expect( sdf.Dynamic.Count ).toBe( 1 );
+			splat.Update();
+			splat.OnDisable();
+			expect( sdf.Dynamic.Count ).toBe( 0 );
+		} );
 	it( "flies as a blob of the world, stretched along its flight", () => {
 		const { t, sdf, entity } = Thrown();
 		const blob = sdf.Dynamic.Edits[0]!;

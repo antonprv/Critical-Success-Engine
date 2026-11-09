@@ -1790,7 +1790,12 @@ describe( "RenderWorker", () => {
 		const sdfPort = new FakePort();
 		const gameLogicPort = await Init( { sdfPort, shadows: false } );
 
-		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true, Compile: expect.any( Function ) } ] );
+		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } ] );
+		const impact = { Type: "impact", Epoch: 1, Token: 3 };
+
+		( options[1] as { OnImpact: ( m: unknown ) => void; } )
+			.OnImpact( impact );
+		expect( sdfPort.sent ).toEqual( [ impact ] );
 		sdfPort.Receive( { changed: false } );
 		expect( scene.Post ).toHaveBeenCalledOnce();
 		sdfPort.Receive( { changed: true } );
@@ -1825,7 +1830,7 @@ describe( "RenderWorker", () => {
 		expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 45 } );
 		// the page says nothing of shadows: on; no occlusion, as it asks
 		await Init( { sdfPort: new FakePort(), sdfOcclusion: false } );
-		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false, Compile: expect.any( Function ) } );
+		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } );
 	} );
 
 	it( "draws no SDF world in a build without the Sdf module, even given a port", async () => {
@@ -2067,6 +2072,7 @@ describe( "SdfWorker", () => {
 			options: { Spawn: unknown; Fetch( url: string ): Promise<ArrayBuffer>; };
 			gameLogic: unknown[];
 			physics: unknown[];
+			render: unknown[];
 		}> = [];
 
 		vi.doMock( "@cse/sdf", () => ( {
@@ -2075,6 +2081,8 @@ describe( "SdfWorker", () => {
 				public gameLogic: unknown[] = [];
 
 				public physics: unknown[] = [];
+
+				public render: unknown[] = [];
 
 				public constructor( public ports: unknown, public options: unknown ) {
 					hosts.push( this as never );
@@ -2087,6 +2095,10 @@ describe( "SdfWorker", () => {
 
 				public HandlePhysics( message: unknown ): void {
 					this.physics.push( message );
+				}
+
+				public HandleRender( message: unknown ): void {
+					this.render.push( message );
 				}
 			},
 		} ) );
@@ -2124,8 +2136,12 @@ describe( "SdfWorker", () => {
 		expect( host.options.Spawn ).toBe( "spawn" );
 		gameLogicPort.Receive( { Type: "tick" } );
 		physicsPort.Receive( { Type: "reset" } );
+		renderPort.Receive( { Type: "impact", Epoch: 1, Token: 3 } );
 		expect( host.gameLogic ).toEqual( [ { Type: "tick" } ] );
 		expect( host.physics ).toEqual( [ { Type: "reset" } ] );
+		expect( host.render ).toEqual( [
+			{ Type: "impact", Epoch: 1, Token: 3 },
+		] );
 		host.ports.ToGameLogic( { Type: "loaded" } );
 		host.ports.ToRender( { Type: "begin" }, [] );
 		host.ports.ToPhysics( { Type: "begin" }, [] );

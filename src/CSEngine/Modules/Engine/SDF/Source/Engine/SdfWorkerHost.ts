@@ -19,6 +19,7 @@ import { SdfWorld, type SdfFoldBase } from "../World/SdfWorld";
 import type {
 	FromSdfWorker,
 	PhysicsToSdf,
+	RenderToSdf,
 	SdfQuery,
 	SdfQueryResult,
 	SdfSceneDescriptor,
@@ -158,6 +159,12 @@ export class SdfWorkerHost {
 				[ ...this._meshes.values() ].map( PhysicsChunk ),
 				[],
 			);
+		}
+	}
+
+	public HandleRender( message: RenderToSdf ): void {
+		if ( this._loaded?.Epoch === message.Epoch ) {
+			this._ports.ToGameLogic( message );
 		}
 	}
 
@@ -363,6 +370,17 @@ export class SdfWorkerHost {
 
 		if ( message.Delta ) {
 			world.Edits.ApplyDelta( message.Delta );
+		}
+		if ( message.Impacts ) {
+			for ( const impact of message.Impacts ) {
+				if ( impact.Epoch === epoch ) {
+					this._ports.ToRender( {
+						Type: "impact", Epoch: epoch, Token: impact.Token,
+						Version: world.Edits.Version,
+						Keys: pool.AffectedKeys( impact.Bounds ),
+					}, [] );
+				}
+			}
 		}
 		if ( message.Dynamic ) {
 			loaded.Dynamic = message.Dynamic;

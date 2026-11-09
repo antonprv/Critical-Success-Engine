@@ -5,6 +5,7 @@ import {
 	CreateMeshWorker,
 	SdfWorkerHost,
 	type PhysicsToSdf,
+	type RenderToSdf,
 	type ToSdfWorker,
 } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
@@ -64,5 +65,8 @@ self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
 	};
 	physicsPort.onmessage = ( e: MessageEvent<PhysicsToSdf> ) => (
 		host.HandlePhysics( e.data )
+	);
+	renderPort.onmessage = ( e: MessageEvent<RenderToSdf> ) => (
+		host.HandleRender( e.data )
 	);
 };

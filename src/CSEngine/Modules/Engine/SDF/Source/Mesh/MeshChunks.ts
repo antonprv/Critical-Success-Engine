@@ -317,9 +317,27 @@ export class SdfMeshChunks implements SdfChunkSource {
 	}
 
 	/**
-	 * Every chunk a box reaches: the area's, at their levels, and past the
-	 * area those of level 0.
+	 * Chunks currently shown or retained during LOD replacement, including
+	 * the geometry/normal/AO sampling halo used by Collect.
 	 */
+	public AffectedKeys( box: Aabb ): string[] {
+		const keys = new Set<string>();
+
+		for ( const area of [ this._area, this._leaving ] ) {
+			for ( const [ key, chunk ] of area ) {
+				const reach = this.CellSize * 2 ** chunk.Level
+					* ( AoReachCells + 2 );
+
+				if ( Overlaps( Expanded( box, reach ),
+					this.ChunkBox( chunk.Coord, chunk.Level ) ) ) {
+					keys.add( key );
+				}
+			}
+		}
+		return [ ...keys ];
+	}
+
+	/** Every chunk a box reaches, including level 0 outside the active area. */
 	public ChunksIn( box: Aabb ): ChunkJob[] {
 		const size = this.ChunkSize;
 		const jobs = new Map<string, ChunkJob>();

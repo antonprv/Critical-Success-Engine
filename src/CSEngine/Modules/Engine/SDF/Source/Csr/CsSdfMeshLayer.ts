@@ -247,6 +247,11 @@ export class CsSdfMeshLayer {
 		return this._drawn.get( key )?.mesh;
 	}
 
+	/** Includes empty and point chunks: applied geometry, not draw count. */
+	public RevisionOf( key: string ): number {
+		return this._chunks.get( key )?.Version ?? -1;
+	}
+
 	/** Takes the chunks the source has ready; returns what changed. */
 	public Update(): MeshChunksUpdate {
 		const update = this.Chunks?.Update()

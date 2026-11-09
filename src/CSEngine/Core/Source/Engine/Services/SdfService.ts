@@ -98,6 +98,11 @@ export class SdfService {
 		return this._client.Splat( splat );
 	}
 
+	/** Keeps a detached projectile visual until the render queue applies it. */
+	public HoldImpact( blob: number, edit: SdfEdit ): boolean {
+		return this._port !== null && this._client.HoldImpact( blob, edit );
+	}
+
 	/**
 	 * A tube along a curve (SdfCurveInit: points, a radius at each): its
 	 * pieces as edits, in order - a worm, a root, a cable, a tunnel with Op

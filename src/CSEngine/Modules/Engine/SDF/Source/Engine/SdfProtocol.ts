@@ -8,6 +8,14 @@ import type { SdfHit } from "../Field/SdfField";
 import type { SdfChunk } from "../Mesh/MeshChunks";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
+import type { Aabb } from "../Spatial/Aabb";
+
+/** One bounded visual waiting for its permanent edit's render revision. */
+export interface SdfImpact {
+	Epoch: number;
+	Token: number;
+	Bounds: Aabb;
+}
 
 /**
  * The messages of the SDF worker: GameLogic sends it the game's edits and
@@ -144,11 +152,13 @@ export type ToSdfWorker =
 		 * when they changed since the last tick; else null.
 		 */
 		Dynamic: Float32Array | null;
+		Impacts?: SdfImpact[];
 	}
 	| { Type: "query"; Id: number; Query: SdfQuery; };
 
 /** SDF worker -> GameLogic. */
 export type FromSdfWorker =
+	| { Type: "impact"; Epoch: number; Token: number; }
 	| {
 		Type: "loaded";
 		Epoch: number;
@@ -162,6 +172,14 @@ export type FromSdfWorker =
 
 /** SDF worker -> render worker. */
 export type SdfToRender =
+	| {
+		Type: "impact";
+		Epoch: number;
+		Token: number;
+		/** The host's version after applying this tick's delta and folds. */
+		Version: number;
+		Keys: string[];
+	}
 	/** A new scene: drop every chunk of the old one. */
 	| { Type: "begin"; Epoch: number; Settings: SdfRenderSettings | null; }
 	/** FIFO barrier after the first area's chunks and collision acks. */
@@ -202,3 +220,10 @@ export type PhysicsToSdf =
 	 * edits).
 	 */
 	| { Type: "taken"; Epoch: number; };
+
+/** Sent only after the cooperative render queue applies every target chunk. */
+export interface RenderToSdf {
+	Type: "impact";
+	Epoch: number;
+	Token: number;
+}
