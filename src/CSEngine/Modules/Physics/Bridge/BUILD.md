@@ -10,6 +10,12 @@ publish Release. Both SIMD and scalar runtimes use the same policy.
 Desktop Dev uses managed WASM too, so C# IL and debug symbols remain available;
 Desktop Test/Prod can use the native AOT library.
 
+Release assemblies keep their declared informational version without appending
+the repository commit hash. This lets unchanged C# reuse its compiled/AOT output
+after changes elsewhere in the repository. A C# source, compiler option, SDK or
+AOT profile change can still require recompilation. Record the source revision
+with the build artifact rather than using the managed assembly version for it.
+
 ## One-time setup
 
 ```bash

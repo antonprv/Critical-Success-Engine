@@ -16,6 +16,8 @@
     <DefineConstants>$(DefineConstants);CSE_NO_SIMD</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <!-- A repository-only revision must not invalidate unchanged managed code and its AOT output. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
