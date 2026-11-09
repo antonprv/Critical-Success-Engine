@@ -415,6 +415,8 @@ export class CsInstances {
 	public Dispose(): void {
 		this._parent.remove( this._mesh );
 		this._mesh.dispose();
+		this._drawIds?.dispose();
+		this._drawIds = null;
 	}
 
 	private Make( capacity: number ): InstancedMesh {
@@ -580,8 +582,15 @@ export class CsInstances {
 		this._order = order;
 		this._kept = kept;
 		this._seen = seen;
-		this._drawIds.array = order;
-		( this._drawIds as { count: number; } ).count = order.length;
+		// A renderer may already have allocated the old attribute's buffer.
+		// A new array on that same attribute cannot resize its GPU allocation.
+		const previous = this._drawIds;
+
+		this._drawIds = new InstancedBufferAttribute( order, 1 );
+		this._drawIds.setUsage( DynamicDrawUsage );
+		this.AttachDraw();
+		this.Hook( this._mesh );
+		previous.dispose();
 		this._material.needsUpdate = true;
 	}
 

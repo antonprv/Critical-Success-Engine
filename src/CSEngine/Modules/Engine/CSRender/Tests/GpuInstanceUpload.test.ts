@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	BoxGeometry,
 	BufferGeometry,
@@ -12,6 +12,7 @@ import {
 	Scene,
 	Sphere,
 	Vector3,
+	type InstancedBufferAttribute,
 } from "three/webgpu";
 import {
 	CsInstances,
@@ -80,6 +81,65 @@ describe( "the instance table on the GPU", () => {
 } );
 
 describe( "a pool writing the shared table", () => {
+	it.each( [ "storage", "texture" ] as const )( "replaces the %s draw buffer after an early upload and preserves shadow selection", ( kind ) => {
+		const upload = new GpuInstanceUpload( kind );
+		const attach = vi.spyOn( upload, "Attach" );
+		const material = new MeshLambertNodeMaterial();
+		const pool = new CsInstances( new Scene(), new BoxGeometry(), material, 128, upload );
+		const first = attach.mock.lastCall![2] as InstancedBufferAttribute;
+		const oldDisposed = vi.fn();
+
+		first.addEventListener( "dispose", oldDisposed );
+		for ( let id = 0; id < 128; id++ ) {
+			pool.Add( id, id === 0 ? [ 0, 0, 0, 0, 0, 0, 1 ] : [ 1000, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		}
+		pool.Flush();
+		// The GPU has already allocated the original 128-entry draw list.
+		const allocations = new WeakMap<InstancedBufferAttribute, number>();
+		const write = ( attribute: InstancedBufferAttribute ): void => {
+			const capacity = allocations.get( attribute ) ?? attribute.array.byteLength;
+
+			allocations.set( attribute, capacity );
+			for ( const range of attribute.updateRanges ) {
+				if ( ( range.start + range.count ) * 4 > capacity ) {
+					throw new Error( `Write range does not fit in buffer size ${ capacity }` );
+				}
+			}
+		};
+
+		write( first );
+		for ( let id = 128; id < 200; id++ ) {
+			pool.Add( id, [ 1000, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		}
+		pool.Flush();
+		const current = attach.mock.lastCall![2] as InstancedBufferAttribute;
+
+		expect( () => write( current ) ).not.toThrow();
+		expect( current ).not.toBe( first );
+		expect( first.array.byteLength ).toBe( 512 );
+		expect( oldDisposed ).toHaveBeenCalledOnce();
+		const camera = new PerspectiveCamera( 50, 1, 0.1, 40 );
+
+		camera.position.set( 0, 0, 10 );
+		camera.lookAt( 0, 0, 0 );
+		camera.updateMatrixWorld();
+		pool.Cull( camera );
+		pool.Mesh.onBeforeRender!( {} as never, {} as never, camera, {} as never, {} as never, {} as never );
+		expect( pool.Mesh.count ).toBe( 1 );
+		const shadow = new PerspectiveCamera();
+
+		pool.Mesh.onBeforeRender!( {} as never, {} as never, shadow, {} as never, {} as never, {} as never );
+		expect( pool.Mesh.count ).toBe( 200 );
+		pool.Mesh.onBeforeRender!( {} as never, {} as never, camera, {} as never, {} as never, {} as never );
+		expect( pool.Mesh.count ).toBe( 1 );
+		const disposed = vi.fn();
+
+		current.addEventListener( "dispose", disposed );
+		pool.Dispose();
+		expect( disposed ).toHaveBeenCalledOnce();
+		upload.Dispose();
+	} );
+
 	it.each( [ "storage", "texture" ] as const )( "keeps every pool's pending %s upload until the renderer consumes it", ( kind ) => {
 		const upload = new GpuInstanceUpload( kind, new GpuInstanceTable( 8 ) );
 		const scene = new Scene();
