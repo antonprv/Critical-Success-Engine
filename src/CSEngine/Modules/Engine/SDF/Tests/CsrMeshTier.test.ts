@@ -246,6 +246,27 @@ describe( "SDF splats", () => {
 } );
 
 describe( "the receiver on CSRender", () => {
+	it( "retains warmed pipeline references until the world is replaced", async () => {
+		const released: ReturnType<typeof vi.fn>[] = [];
+		const receiver = new CsSdfRenderReceiver( new CsScene(), {
+			Compile: async ( mesh ) => {
+				const dispose = vi.fn();
+
+				mesh.addEventListener( "dispose", dispose );
+				released.push( dispose );
+			},
+		} );
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		await receiver.Warm();
+		expect( released.length ).toBeGreaterThan( 0 );
+		expect( released.every( ( dispose ) => dispose.mock.calls.length === 0 ) ).toBe( true );
+		receiver.Handle( { Type: "begin", Epoch: 2, Settings: null } );
+		expect( released.every( ( dispose ) => dispose.mock.calls.length === 1 ) ).toBe( true );
+		receiver.Dispose();
+		expect( released.every( ( dispose ) => dispose.mock.calls.length === 1 ) ).toBe( true );
+	} );
+
 	it( "waits for the queued first-area barrier as well as shaders", async () => {
 		const pending: Array<() => void> = [];
 		const receiver = new CsSdfRenderReceiver( new CsScene(), {

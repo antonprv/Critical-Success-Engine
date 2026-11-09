@@ -120,6 +120,9 @@ export class CsSdfRenderReceiver {
 	/** The current world's shader compile (resolved: none in flight). */
 	private _warm: Promise<void> = Promise.resolve();
 
+	/** Keep the compiled variants referenced until this world is replaced. */
+	private _releaseWarm: ( () => void ) | null = null;
+
 	/** Syncs that arrived before the world existed. */
 	private _waiting: Array<() => void> | null = null;
 
@@ -314,6 +317,13 @@ export class CsSdfRenderReceiver {
 			return probe;
 		} );
 		const meshes = [ ...probes, ...standins ];
+		const release = (): void => {
+			probes.forEach( ( probe ) => probe.dispose() );
+			standins.forEach(
+				( probe ) => probe.dispatchEvent( { type: "dispose" } ),
+			);
+			geometry.dispose();
+		};
 
 		this._warm = Promise.all(
 			meshes.map(
@@ -321,14 +331,15 @@ export class CsSdfRenderReceiver {
 					.then( () => undefined, () => undefined ),
 			),
 		).then( () => {
-			probes.forEach( ( probe ) => probe.dispose() );
-			standins.forEach(
-				( probe ) => probe.dispatchEvent( { type: "dispose" } ),
-			);
-			geometry.dispose();
 			if ( this._layer === layer ) {
+				// Disposing the last compiled object evicts its pipeline and
+				// shader programs. Retain these small, unparented probes so
+				// the first real draw can reuse the warmed variants.
+				this._releaseWarm = release;
 				layer.Reveal();
 				this.ReleaseWaiters();
+			} else {
+				release();
 			}
 		} );
 	}
@@ -351,6 +362,8 @@ export class CsSdfRenderReceiver {
 
 	/** Drops the old scene; `shadows` null: the new one has no SDF world. */
 	private Reset( shadows: boolean | null ): void {
+		this._releaseWarm?.();
+		this._releaseWarm = null;
 		const old = this._world;
 
 		if ( old ) {
