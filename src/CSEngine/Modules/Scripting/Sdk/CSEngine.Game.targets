@@ -53,10 +53,12 @@
 		<DebugSymbols>false</DebugSymbols>
 		<UseSystemResourceKeys>true</UseSystemResourceKeys>
 		<Optimize>true</Optimize>
-		<!-- the published .wasm files are gzip-only, like the physics' (the loader inflates them) -->
-		<CseWasmFrameworkDir>$(MSBuildProjectDirectory)/Binaries/Scripts/$(Configuration)/$(TargetFramework)/browser-wasm/AppBundle/_framework/</CseWasmFrameworkDir>
 	</PropertyGroup>
 
+	<PropertyGroup>
+		<CseWasmFrameworkDir>$(MSBuildProjectDirectory)/Binaries/Scripts/$(Configuration)/$(TargetFramework)/browser-wasm/AppBundle/_framework/</CseWasmFrameworkDir>
+	</PropertyGroup>
+	<Import Project="$(MSBuildThisFileDirectory)../../Common/Build/WasmDevelopment.targets" />
 	<Import Project="$(MSBuildThisFileDirectory)../../Physics/Bridge/GzipCompressWasmAssets.targets" />
 
 	<ItemGroup>

@@ -4,12 +4,11 @@ This compiles your actual `Framework.Physics` (CSPhysics wrapper) to a real
 browser WebAssembly module, so `PhysicsWorker.ts` runs the same simulation
 code as your Godot project - not a JS reimplementation and not Rapier/Cannon.
 
-Status of the current `PhysicsBridge.cs`: it was compile-checked (C# only, against the real Integration/CSPhysics/FastMath
-sources with net8 reference assemblies) but the browser-wasm build and its behaviour in a browser have not been run by the
-author of the last change - treat the commands below as the intended path, and the failure points at the bottom as the
-first places to look. The project targets net10.0; the output goes to
-`CSEngine/Binaries/Physics/Release/net10.0/browser-wasm/AppBundle/_framework` (which is where Vite looks, see
-`Core/vite.config.ts`).
+The project targets .NET 10. Vite prepares the matching runtime automatically:
+`dev` and `build:dev` publish Debug; `build:test`, `build:prod` and `build`
+publish Release. Both SIMD and scalar runtimes use the same policy.
+Desktop Dev uses managed WASM too, so C# IL and debug symbols remain available;
+Desktop Test/Prod can use the native AOT library.
 
 ## One-time setup
 
@@ -20,19 +19,17 @@ dotnet workload install wasm-tools
 ## Build
 
 ```bash
-cd physics-wasm/Bridge
-dotnet build -c Release
+cd src/CSEngine/Modules/Physics/Bridge
+dotnet publish -c Debug     # IL, portable PDB, WASM symbols and source maps
+dotnet publish -c Release   # profiled AOT, trimming and IL stripping
 ```
 
-Output lands in `Binaries/Physics/Release/net10.0/browser-wasm/AppBundle/`, containing
-`_framework/dotnet.js`, `_framework/dotnet.wasm`, `_framework/*.dll` (your
-managed assemblies, shipped as data files the runtime loads), and `main.js`/
-`index.html` (only used for the manual smoke test below).
-
-For a smaller, longer-loading-time-optimized build once everything actually
-works, swap to `dotnet publish -c Release` and turn `RunAOTCompilation`/
-`PublishTrimmed` back on in `PhysicsBridge.csproj` (left off for the first
-build - see "If it doesn't build" below).
+Output lands in `src/CSEngine/Binaries/Physics/<configuration>/net10.0/browser-wasm/AppBundle/`.
+The runtime and Webcil assemblies under `_framework/` are gzip-compressed.
+Debug additionally includes portable PDBs and `managed-symbols/*.dll.map`,
+generated from PDB method sequence points with C# source contents. The browser
+profiler records sampled managed calls as `C# ...` timers on the Physics thread.
+Use these Dev recordings to diagnose code paths; measure performance in Test/Prod.
 
 ## AOT profile
 
@@ -69,14 +66,14 @@ physics; everyone else is unaffected. `dotnet test -p:CseNoSimd=true` runs the p
 `/physics-wasm/_framework/dotnet.js`. Nothing has to be copied by hand - the
 Vite build already handles it (`src/CSEngine/Core/BuildTools/PhysicsWasmPlugin.ts`):
 
-- `pnpm dev` serves `src/CSEngine/Binaries/Physics/Release/net10.0/browser-wasm/AppBundle/_framework`
-  (what `devops/build-physics.sh` publishes) directly under `/physics-wasm/_framework/`;
-- `pnpm build` copies that folder into `src/CSEngine/Binaries/Core/physics-wasm/_framework`,
+- `pnpm dev` serves the Debug bundle directly under `/physics-wasm/_framework/`;
+- `pnpm build:dev` copies Debug, while `build:test`, `build:prod` and `build` copy Release into `src/CSEngine/Binaries/Core/physics-wasm/_framework`,
   so `pnpm preview` and any static host serve it from the same URL.
 
 To use a runtime from somewhere else, set `PHYSICS_WASM_DIR` (absolute, or relative
-to `src/CSEngine/Core`) for `pnpm dev` / `pnpm build`. Without a published runtime
-the site still builds and runs - just without physics (the game says so on screen).
+to `src/CSEngine/Core`) for `pnpm dev` / `pnpm build`. An explicit override skips
+automatic preparation of that variant. Without an overridden runtime the game
+runs without physics; a failed automatic publish stops the build.
 
 ## Manual smoke test (before wiring up the worker)
 
@@ -113,11 +110,9 @@ not the C# side.
   never globs their source directly) - but if you move files around, keep
   each vendored project's source inside its own project directory and out of
   `Bridge/`.
-- **Trimming/AOT-related build failures**: `PublishTrimmed` and
-  `RunAOTCompilation` are off in `PhysicsBridge.csproj` on purpose for the
-  first build. Both interact badly with unsafe/reflection-heavy code until
-  you've confirmed the plain interpreted build works; turn them on one at a
-  time afterwards if you want the smaller/faster output.
+- **Trimming/AOT-related build failures**: Debug retains IL without trimming.
+  Release requires a valid AOT profile; re-record it when adding managed physics
+  paths and run the smoke checks against the published runtime.
 - **A `PlatformNotSupportedException` or silent wrong results from
   `Avx.IsSupported` code paths**: `Tree_BinnedBuilder.cs`, `Tree_SelfQueries.cs`,
   and `Bodies*.cs` under `vendor/CSPhysics` branch on `Avx.IsSupported` (false

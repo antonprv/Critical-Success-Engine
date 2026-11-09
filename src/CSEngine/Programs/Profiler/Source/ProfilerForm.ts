@@ -330,6 +330,7 @@ export class ProfilerForm extends Form {
 		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
 		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
 		if (this.Report) this.ShowCpu();
+		if (this.Report) this.RefreshTimers();
 		this.Status(`${this.Symbols.Count} source maps from ${folder}`);
 	}
 
@@ -371,7 +372,7 @@ export class ProfilerForm extends Form {
 	}
 
 	private RefreshTimers(): void {
-		this.Widget<DataGridController>("Timers").SetRows(TimerRows({ Timers: TimersInRange(this.Report!.Threads, this.Timing.From, this.Timing.To) }));
+		this.Widget<DataGridController>("Timers").SetRows(TimerRows({ Timers: TimersInRange(this.Report!.Threads, this.Timing.From, this.Timing.To) }, this.Symbols));
 	}
 
 	private OpenTimer(id: string): void {
@@ -388,6 +389,7 @@ export class ProfilerForm extends Form {
 	private SelectTimer(thread: string, name: string): void {
 		if (!this.Report) return;
 		this.TimerId = `${thread}\u0000${name}`;
+		if (name.startsWith("C# ")) this.Status(this.Symbols.DescribeManaged(name));
 		let related = TimerRelations(this.Report.Threads, thread, name, this.Timing.From, this.Timing.To);
 		if (related.Callers.length === 0 && related.Callees.length === 0) {
 			related = TimerRelations(this.Report.Threads, thread, name, 0, this.Report.DurationMs);

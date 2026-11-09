@@ -58,6 +58,39 @@ test.afterEach(async () => {
 const doc = (page: Page) => page.locator('[data-ui="Profiler"]');
 const widget = (page: Page, name: string) => doc(page).locator(`[data-name="${name}"]`);
 
+test("managed timers resolve their source after symbols load and remain selectable", async () => {
+	const method = "C# Physics.Wasm.PhysicsBridge:Step (double)";
+	const recording = Recording();
+	recording.Threads.push(Thread("Managed", [[TraceKind.Span, method, 10, 20]]));
+	const fixture = join(sandbox, "Managed.csetrace");
+	writeFileSync(fixture, EncodeTrace(recording, false));
+	const symbols = join(sandbox, "Symbols");
+	mkdirSync(symbols);
+	writeFileSync(join(symbols, "PhysicsBridge.dll.map"), JSON.stringify({
+		version: 3, file: "PhysicsBridge.dll", sources: ["src/PhysicsBridge.cs"], names: [], mappings: "",
+		x_cseManaged: [{ Name: "Physics.Wasm.PhysicsBridge:Step", Parameters: 1, Source: 0, Line: 799, Column: 3 }],
+	}));
+	app = await electron.launch({ args: [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), Out, process.env["PROFILER_MANAGED_TRACE"] ?? fixture] });
+	const page = await app.firstWindow();
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(widget(page, "Status")).toContainText("frame drops", { timeout: 30_000 });
+	await expect(widget(page, "Timers")).toContainText(method);
+	await app.evaluate(({ dialog }, folder) => {
+		Object.defineProperty(dialog, "showOpenDialog", { configurable: true, value: async () => ({ canceled: false, filePaths: [folder] }) });
+	}, process.env["PROFILER_MANAGED_SYMBOLS"] ?? symbols);
+	await widget(page, "Menu").getByRole("button", { name: "File" }).click();
+	await page.getByRole("menuitem", { name: "Load symbols..." }).click();
+	await expect(widget(page, "Status")).toContainText("source maps");
+	const row = widget(page, "Timers").locator(".win-datagrid__row").filter({ hasText: method });
+	await expect(row).toContainText(/PhysicsBridge\.cs:\d+:\d+/u);
+	await row.click();
+	await expect(widget(page, "Status")).toContainText(/PhysicsBridge\.cs:\d+:\d+/u);
+	await page.screenshot({ path: join(shots, "profiler-managed-symbols.png") });
+	await row.dblclick();
+	await expect(widget(page, "Timing")).toContainText("C#");
+	await expect(widget(page, "CallersWindow")).toContainText(method);
+});
+
 test("the profiler opens a trace: frames, timing, every panel, the themes - all of it answers", async () => {
 	const trace = join(sandbox, "Trace.csetrace");
 	writeFileSync(trace, EncodeTrace(Recording(), false));

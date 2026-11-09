@@ -2,9 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { cpSync, createReadStream, existsSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
+import type { RunCommand } from "./ScriptsWasmPlugin.ts";
 
 /**
  * Where the browser looks for the physics runtime - PhysicsWasmLoader.ts's
@@ -49,12 +51,15 @@ const ContentTypesByExtension: Record<string, string> = {
 export function ResolvePhysicsWasmDirectory(
 	projectRoot: string,
 	environment: NodeJS.ProcessEnv = process.env,
+	configuration: "Debug" | "Release" = "Release",
 ): string {
 	const override = environment["PHYSICS_WASM_DIR"];
 
 	return override
 		? resolve( projectRoot, override )
-		: resolve( projectRoot, PhysicsWasmDefaultDirectory );
+		: resolve( projectRoot, PhysicsWasmDefaultDirectory.replace(
+			"/Release/", `/${ configuration }/`,
+		) );
 }
 
 /**
@@ -64,13 +69,36 @@ export function ResolvePhysicsWasmDirectory(
 export function ResolvePhysicsWasmNoSimdDirectory(
 	projectRoot: string,
 	environment: NodeJS.ProcessEnv = process.env,
+	configuration: "Debug" | "Release" = "Release",
 ): string {
 	const override = environment["PHYSICS_WASM_NOSIMD_DIR"];
 
 	return resolve(
 		projectRoot,
-		override || PhysicsWasmNoSimdDefaultDirectory,
+		override || PhysicsWasmNoSimdDefaultDirectory.replace(
+			"/Release/", `/${ configuration }/`,
+		),
 	);
+}
+
+/** Prepare a matching managed runtime before serving or packaging a game. */
+export function BuildPhysicsWasm(
+	root: string,
+	configuration: "Debug" | "Release",
+	noSimd = false,
+	run: RunCommand = spawnSync,
+): void {
+	const project = resolve( root, "../Modules/Physics/Bridge/Bridge.csproj" );
+	const result = run( "dotnet", [
+		"publish", project, "-c", configuration, "-nologo", "-v:q",
+		...noSimd ? [ "-p:CseNoSimd=true" ] : [],
+	], { cwd: root, encoding: "utf8" } );
+
+	if ( result.error || result.status !== 0 ) {
+		throw new Error( `Physics ${ configuration } build failed: ${
+			result.error?.message ?? `${ result.stdout }\n${ result.stderr }`
+		}` );
+	}
 }
 
 type Next = ( error?: unknown ) => void;
@@ -153,6 +181,7 @@ export function PhysicsWasmPlugin(
 	directory: string,
 	noSimdDirectory?: string,
 	enabled: () => boolean | Promise<boolean> = () => true,
+	prepare?: () => void,
 ): Plugin {
 	let config: ResolvedConfig;
 
@@ -161,6 +190,12 @@ export function PhysicsWasmPlugin(
 
 		configResolved( resolved ) {
 			config = resolved;
+		},
+
+		async buildStart() {
+			if ( prepare && await enabled() ) {
+				prepare();
+			}
 		},
 
 		configureServer( server ) {

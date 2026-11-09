@@ -521,6 +521,37 @@ describe( "a project's C# scripts at build time", () => {
 		return directory;
 	};
 
+	it.each( [ "development", "test", "production" ] )(
+		"copies the matching managed runtime and symbols in %s", ( mode ) => {
+			const directory = Folder( [ "Game.csproj" ] );
+			const managed = mode === "development" ? "Debug" : "Release";
+			const bundle = ScriptsBundleDirectory( directory, managed );
+
+			mkdirSync( bundle, { recursive: true } );
+			writeFileSync( join( bundle, "dotnet.js" ), managed );
+			writeFileSync( join( bundle, "Game.pdb" ), "portable symbols" );
+			const run = vi.fn<RunCommand>( () => ( {
+				status: 0, stdout: "", stderr: "",
+			} ) );
+			const plugin = ScriptsWasmPlugin( {
+				Directory: directory, CSharp: "Game.csproj", Run: run,
+			} );
+
+			( plugin.configResolved as ( value: unknown ) => void )( {
+				command: "build", mode, root: directory,
+				build: { outDir: "dist" },
+				logger: { info: vi.fn(), error: vi.fn() },
+			} );
+			( plugin.writeBundle as () => void )();
+			expect( run.mock.lastCall![1] ).toContain( managed );
+			expect( readFileSync( join( directory, "dist", "scripts-wasm",
+				"_framework", "dotnet.js" ), "utf8" ) ).toBe( managed );
+			expect( readFileSync( join( directory, "dist", "scripts-wasm",
+				"_framework", "Game.pdb" ), "utf8" ) )
+				.toBe( "portable symbols" );
+		},
+	);
+
 	it(
 		"the project's .csproj is the one at its root; two are an error",
 		() => {
@@ -552,7 +583,7 @@ describe( "a project's C# scripts at build time", () => {
 			expect( run )
 				.toHaveBeenLastCalledWith(
 					"dotnet",
-					["build", "G.csproj", "-c", "Debug", "-nologo", "-v:q"],
+					["publish", "G.csproj", "-c", "Debug", "-nologo", "-v:q"],
 					{ cwd: "/p", encoding: "utf8" },
 				);
 			BuildScripts( "/p", "G.csproj", "Release", run );
@@ -577,7 +608,7 @@ describe( "a project's C# scripts at build time", () => {
 
 			} );
 			expect( BuildScripts( "/p", "G.csproj", "Debug", silent ) )
-				.toBe( "dotnet build failed" );
+				.toBe( "dotnet publish failed" );
 			const missing: RunCommand = () => ( {
 				status: null,
 				stdout: "",
@@ -638,7 +669,7 @@ describe( "a project's C# scripts at build time", () => {
 				},
 				ws: { send },
 			} as unknown as ViteDevServer );
-			expect( run.mock.calls[0]![1][0] ).toBe( "build" );
+			expect( run.mock.calls[0]![1][0] ).toBe( "publish" );
 			expect( use ).toHaveBeenCalledTimes( 1 );
 			listeners[0]!( join( directory, "Source/Game.cs" ) );
 			expect( send ).toHaveBeenCalledWith( { type: "full-reload" } );

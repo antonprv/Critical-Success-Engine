@@ -1,0 +1,55 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { Trace, type TraceRecorder } from "./Trace";
+
+/** .NET's Dev browser profiler emits sampled managed calls as measures. */
+export class ManagedTrace {
+	private readonly _observer: PerformanceObserver | null;
+
+	public constructor(
+		private readonly _trace: TraceRecorder = Trace,
+		private readonly _performance: Pick<
+			Performance,
+			"clearMeasures"
+		> = performance,
+		Observer: typeof PerformanceObserver | null = (
+			typeof PerformanceObserver === "undefined"
+				? null
+				: PerformanceObserver
+		),
+	) {
+		this._observer = Observer ? new Observer( ( list ) => {
+			this.Take( list.getEntries() );
+		} ) : null;
+		this._observer?.observe( { entryTypes: [ "measure" ] } );
+	}
+
+	/** Include the final queued managed calls before stopping a recording. */
+	public Flush(): void {
+		this.Take( this._observer?.takeRecords() ?? [] );
+	}
+
+	public Dispose(): void {
+		this._observer?.disconnect();
+	}
+
+	private Take( entries: PerformanceEntryList ): void {
+		for ( const entry of entries ) {
+			// Managed names are Type:Method (arguments), not JS runtime marks.
+			if ( !/^[^:]+:[^()]+\(/u.test( entry.name )
+				|| entry.name.startsWith( "mono." )
+				|| entry.name.includes( "://" ) ) {
+				continue;
+			}
+			if ( this._trace.Recording ) {
+				this._trace.Span(
+					`C# ${ entry.name }`, entry.startTime,
+					entry.startTime + entry.duration,
+				);
+			}
+			// The browser otherwise retains every sampled call indefinitely.
+			this._performance.clearMeasures( entry.name );
+		}
+	}
+}

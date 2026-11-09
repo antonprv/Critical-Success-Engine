@@ -58,6 +58,26 @@ async function Run(
 }
 
 describe( "the native physics in a desktop build", () => {
+	it(
+		"keeps Dev on the managed WASM runtime even with a native library",
+		async () => {
+			const { root, config } = Setup( "lib/PhysicsBridge.dll" );
+			const bundle = vi.fn();
+
+			await Run( PhysicsNativePlugin( {
+				Desktop: true, Development: true, Enabled: () => true,
+				Aliases: [], Bundle: bundle,
+				Library: {
+					Path: "lib/PhysicsBridge.dll",
+					File: "PhysicsBridge.dll",
+				},
+			} ), config );
+			expect( bundle ).not.toHaveBeenCalled();
+			expect( existsSync( join( root, "dist", "physics-native" ) ) )
+				.toBe( false );
+		},
+	);
+
 	it( "the library this system publishes; none for others", () => {
 		expect( PhysicsNativeLibrary( "win32" )?.File )
 			.toBe( "PhysicsBridge.dll" );
@@ -114,7 +134,7 @@ describe( "the native physics in a desktop build", () => {
 			const bundle = vi.fn();
 			const { root, info, config } = Setup( null );
 			const options = {
-				Aliases: [], Development: true, Bundle: bundle,
+				Aliases: [], Development: false, Bundle: bundle,
 				Library: {
 					Path: "lib/PhysicsBridge.dll",
 					File: "PhysicsBridge.dll",
@@ -162,7 +182,7 @@ describe( "the native physics in a desktop build", () => {
 				PhysicsNativePlugin(
 					{
 						Aliases: [],
-						Development: true,
+						Development: false,
 						Bundle: bundle,
 						Desktop: true,
 						Enabled: () => true,

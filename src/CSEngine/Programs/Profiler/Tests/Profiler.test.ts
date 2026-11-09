@@ -136,10 +136,15 @@ describe("the profiler's window: errors", () => {
 	});
 
 	it("lists the errors, and reads their stacks through a build's symbols", async () => {
+		const trace = ErrorTrace();
+		trace.Threads.push({ Thread: "Physics", Names: ["C# Physics:Step (double)"], Events: Float64Array.of(TraceKind.Span, 0, 1010, 2), Truncated: false });
+		const map = JSON.parse(SourceMap());
+		map.sources.push("Source/Physics.cs");
+		map.x_cseManaged = [{ Name: "Physics:Step", Parameters: 1, Source: map.sources.length - 1, Line: 12, Column: 3 }];
 		const { doc, form, native, unmount } = await Open({
 			start: ["C:/e.csetrace"],
-			files: { "C:/e.csetrace": EncodeTrace(ErrorTrace(), true) },
-			folders: { "C:/Game/Binaries/Web/Test.Symbols": { "assets": "", "assets/1a2b.js.map": SourceMap(), "assets/notes.txt": "" } },
+			files: { "C:/e.csetrace": EncodeTrace(trace, true) },
+			folders: { "C:/Game/Binaries/Web/Test.Symbols": { "assets": "", "assets/1a2b.js.map": JSON.stringify(map), "assets/notes.txt": "" } },
 		});
 		const errors = doc.Controller<DataGridController>("Errors");
 		expect(errors.Rows[0]!.Cells["Where"]).toContain("1a2b.js:1:200");
@@ -156,6 +161,9 @@ describe("the profiler's window: errors", () => {
 		expect(form.Symbols.Count).toBe(1);
 		expect(Status(doc)).toBe("1 source maps from C:/Game/Binaries/Web/Test.Symbols");
 		expect(errors.Rows[0]!.Cells["Where"]).toMatch(/^Tick \(Source\/Modules\/CSRender\/CsrWorkerScene\.ts:42:5\)/u);
+		expect(doc.Controller<DataGridController>("Timers").Rows[0]!.Cells["Name"]).toContain("Source/Physics.cs:12:3");
+		Fire(doc, "Timers", "selection-change", ["Physics\u0000C# Physics:Step (double)"]);
+		expect(Status(doc)).toContain("C# Physics:Step (double) (Source/Physics.cs:12:3)");
 		Fire(doc, "Errors", "activate", "0");
 		unmount();
 		// symbols before any trace

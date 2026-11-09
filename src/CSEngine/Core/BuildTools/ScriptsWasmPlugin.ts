@@ -40,11 +40,11 @@ export type RunCommand = (
 ) => Pick<SpawnSyncReturns<string>, "status" | "stdout" | "stderr" | "error">;
 
 /**
- * Builds the scripts: Debug (`pnpm dev`) is interpreted and quick; Release
- * (`pnpm build`) is published AOT-compiled with the IL stripped. `modules`:
- * the engine modules of the build, given to MSBuild as CSEngineModules (the
- * scripts see CSE_MODULE_<NAME> constants: Sdk/CSEngine.Game.targets).
- * Returns the errors, or null when it built.
+ * Publishes the scripts: Debug (dev and build:dev) keeps IL and symbols;
+ * Release (`pnpm build`) is published AOT-compiled with the IL stripped.
+ * `modules`: the engine modules of the build, given to MSBuild as
+ * CSEngineModules (the scripts see CSE_MODULE_<NAME> constants:
+ * Sdk/CSEngine.Game.targets). Returns the errors, or null when it built.
  */
 export function BuildScripts(
 	projectDirectory: string,
@@ -53,7 +53,8 @@ export function BuildScripts(
 	run: RunCommand = spawnSync,
 	modules: readonly string[] = [],
 ): string | null {
-	const verb = configuration === "Release" ? "publish" : "build";
+	// Publish also prepares the compressed runtime assets for an IL Dev build.
+	const verb = "publish";
 	// (";" is MSBuild's list separator, escaped on the command line)
 	const property = modules.length > 0
 		? [ `-p:CSEngineModules=${ modules.join( "%3B" ) }` ]
@@ -143,7 +144,8 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 
 		configResolved( resolved ) {
 			config = resolved;
-			configuration = resolved.command === "build" ? "Release" : "Debug";
+			configuration = resolved.command === "serve"
+				|| resolved.mode === "development" ? "Debug" : "Release";
 		},
 
 		// the build's engine modules, before the scripts are built
@@ -162,7 +164,7 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 			}
 			build();
 			server.middlewares.use( CreatePhysicsWasmMiddleware(
-				ScriptsBundleDirectory( directory, "Debug" ),
+				ScriptsBundleDirectory( directory, configuration ),
 				ScriptsWasmUrlPrefix,
 			) );
 			server.watcher.add( join( directory, "**/*.cs" ) );
@@ -180,7 +182,7 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 				return;
 			}
 			const output = resolve( config.root, config.build.outDir );
-			const bundle = ScriptsBundleDirectory( directory, "Release" );
+			const bundle = ScriptsBundleDirectory( directory, configuration );
 
 			if ( CopyPhysicsWasm( bundle, output, "scripts-wasm" ) ) {
 				config.logger.info(

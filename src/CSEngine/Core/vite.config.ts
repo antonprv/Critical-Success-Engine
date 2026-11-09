@@ -14,6 +14,7 @@ import {
 } from "./BuildTools/BuildModes.ts";
 import {
 	PhysicsWasmPlugin,
+	BuildPhysicsWasm,
 	ResolvePhysicsWasmDirectory,
 	ResolvePhysicsWasmNoSimdDirectory,
 } from "./BuildTools/PhysicsWasmPlugin.ts";
@@ -28,7 +29,9 @@ import { ScriptsWasmPlugin } from "./BuildTools/ScriptsWasmPlugin.ts";
 
 const RootDirectory = process.cwd();
 
-/** Generated outputs are never source changes, including saved benchmark builds. */
+/**
+ * Generated outputs are never source changes, including saved benchmark builds.
+ */
 export const SourceWatchIgnored = [
 	"**/.vs/**", "**/.git/**", "**/node_modules/**", "**/.e2e/**",
 	"**/.perf/**", "**/Binaries/**", "**/obj/**", "**/bin/**",
@@ -38,10 +41,6 @@ export const SourceWatchIgnored = [
 // The .NET publish output for the physics engine lives outside this project -
 // see Modules/Physics/Bridge/BUILD.md. Dev serves it from there, the production
 // build copies it into the site (PHYSICS_WASM_DIR overrides the location).
-const PhysicsWasmFrameworkDirectory = ResolvePhysicsWasmDirectory(
-	RootDirectory,
-);
-
 /**
  * The project the engine builds when CSE_PROJECT names none: Games Sample, the
  * engine's own project, made of the templates' game modules (src/Templates),
@@ -171,10 +170,11 @@ function ScriptsProject(): { Directory: string; CSharp: string | null; } {
 	return { Directory, CSharp: CSharpProjectIn( Directory ) };
 }
 
-export default defineConfig( ( { mode } ) => {
+export default defineConfig( ( { mode, command } ) => {
 	// development: a Dev build; test: a Test build (hardened, with the
 	// console); anything else: Prod (BuildModes.ts)
-	const configuration = ConfigurationOf( mode );
+	const configuration = command === "serve" ? "Dev" : ConfigurationOf( mode );
+	const managed = configuration === "Dev" ? "Debug" : "Release";
 
 	// Set by the desktop app's Build (a project's own Binaries/Dev or
 	// Binaries/Prod): the output goes there, and with relative URLs, so the
@@ -199,9 +199,23 @@ export default defineConfig( ( { mode } ) => {
 			quasar(),
 			// (only for a project with the Physics module)
 			PhysicsWasmPlugin(
-				PhysicsWasmFrameworkDirectory,
-				ResolvePhysicsWasmNoSimdDirectory( RootDirectory ),
+				ResolvePhysicsWasmDirectory(
+					RootDirectory,
+					process.env,
+					managed,
+				),
+				ResolvePhysicsWasmNoSimdDirectory(
+					RootDirectory, process.env, managed,
+				),
 				ProjectHasModule( ProjectOptions, "Physics", mode ),
+				() => {
+					if ( !process.env["PHYSICS_WASM_DIR"] ) {
+						BuildPhysicsWasm( RootDirectory, managed );
+					}
+					if ( !process.env["PHYSICS_WASM_NOSIMD_DIR"] ) {
+						BuildPhysicsWasm( RootDirectory, managed, true );
+					}
+				},
 			),
 			// a desktop build: the native physics and its host
 			PhysicsNativePlugin( {
@@ -237,7 +251,10 @@ export default defineConfig( ( { mode } ) => {
 		],
 
 		resolve: {
-			alias: [{ find: /^quasar$/, replacement: QuasarSource }, ...ResolveAliases],
+			alias: [
+				{ find: /^quasar$/, replacement: QuasarSource },
+				...ResolveAliases,
+			],
 			dedupe: ["vue", "quasar"],
 		},
 

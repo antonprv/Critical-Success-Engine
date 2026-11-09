@@ -17,10 +17,10 @@ const Ms = (value: number): string => value.toFixed(3);
 export const Megabytes = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
 
 /** The Timers panel: each span of each thread, the most time first. */
-export function TimerRows(report: Pick<TraceReport, "Timers">): DataGridRow[] {
+export function TimerRows(report: Pick<TraceReport, "Timers">, symbols?: SymbolTable): DataGridRow[] {
 	return report.Timers.map((timer) => ({
 		Id: `${timer.Thread}\u0000${timer.Name}`,
-		Cells: { Name: timer.Name, Thread: timer.Thread, Count: `${timer.Count}`, Total: Ms(timer.TotalMs), Average: Ms(timer.AverageMs), Min: Ms(timer.MinMs), Max: Ms(timer.MaxMs) },
+		Cells: { Name: symbols?.DescribeManaged(timer.Name) ?? timer.Name, Thread: timer.Thread, Count: `${timer.Count}`, Total: Ms(timer.TotalMs), Average: Ms(timer.AverageMs), Min: Ms(timer.MinMs), Max: Ms(timer.MaxMs) },
 	}));
 }
 

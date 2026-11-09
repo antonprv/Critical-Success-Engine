@@ -71,7 +71,8 @@ export function PhysicsNativePlugin( options: PhysicsNativeOptions ): Plugin {
 		},
 
 		async writeBundle() {
-			if ( !options.Desktop || !( await options.Enabled() ) ) {
+			if ( !options.Desktop || options.Development
+				|| !( await options.Enabled() ) ) {
 				return;
 			}
 			const library = options.Library === undefined

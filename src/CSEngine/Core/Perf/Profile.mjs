@@ -193,7 +193,7 @@ export function Lines( report, file, symbols = null, cpuFrame = null ) {
 				} ) : ["      no overlapping CPU samples"] )];
 			} ),
 		"-- timers (most time first)",
-		...report.Timers.slice( 0, 12 ).map( ( t ) => `   ${ t.Thread.padEnd( 10 ) } ${ t.Name.padEnd( 18 ) } ${ String( t.Count ).padStart( 7 ) }x  avg ${ t.AverageMs.toFixed( 3 ) }  max ${ ms( t.MaxMs ) }  total ${ ms( t.TotalMs ) } ms` ),
+		...report.Timers.slice( 0, 12 ).map( ( t ) => `   ${ t.Thread.padEnd( 10 ) } ${ ( symbols?.DescribeManaged( t.Name ) ?? t.Name ).padEnd( 18 ) } ${ String( t.Count ).padStart( 7 ) }x  avg ${ t.AverageMs.toFixed( 3 ) }  max ${ ms( t.MaxMs ) }  total ${ ms( t.TotalMs ) } ms` ),
 		"-- CPU call tree (sampled estimates over the whole recording, not exact calls)",
 		...report.Cpu.map( ( node ) => {
 			const name = node.Name || "(anonymous)";

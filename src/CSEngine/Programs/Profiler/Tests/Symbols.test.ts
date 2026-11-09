@@ -5,10 +5,36 @@ import { describe, expect, it } from "vitest";
 import { EncodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { TraceKind } from "@cse/core/Engine/Diagnostics/Trace";
 import { ErrorTrace, TestMap } from "./Fixtures";
-import { CollectedRows, CpuRows, ErrorRows, OpenTrace, SummaryText } from "../Source/ProfilerModel";
+import { CollectedRows, CpuRows, ErrorRows, OpenTrace, SummaryText, TimerRows } from "../Source/ProfilerModel";
 import { HumanName, SymbolTable } from "../Source/Symbols";
 
 describe("a build's symbols", () => {
+	it("locates managed samples and timers from portable PDB maps without guessing overloads", () => {
+		const symbols = new SymbolTable(new Map([["physics/Physics.dll.map", JSON.stringify({
+			version: 3, file: "Physics.dll", sources: ["Physics/World.cs"], names: [], mappings: "",
+			x_cseManaged: [
+				{ Name: "Physics.World:Step", Parameters: 1, Source: 0, Line: 42, Column: 5 },
+				{ Name: "Game.Generic`1+Inner:Run", Parameters: 2, Source: 0, Line: 50, Column: 1 },
+				{ Name: "Game:Overloaded", Parameters: 1, Source: 0, Line: 60, Column: 1 },
+				{ Name: "Game:Overloaded", Parameters: 1, Source: 0, Line: 70, Column: 1 },
+				{ Name: "Game:Start", Parameters: 0, Source: 0, Line: 80, Column: 1 },
+			],
+		})]]));
+		expect(symbols.Locate("C# Physics.World:Step (double)", "", 0, 0)).toEqual({ Name: "Physics.World:Step", File: "Physics/World.cs", Line: "42:5" });
+		expect(symbols.DescribeManaged("C# Game.Generic<int>/Inner:Run (List<int,string>, int[])")).toContain("World.cs:50:1");
+		expect(symbols.DescribeManaged("C# Game:Overloaded (int)")).toBe("C# Game:Overloaded (int)");
+		expect(symbols.DescribeManaged("C# Game:Start ()")).toContain("World.cs:80:1");
+		expect(symbols.DescribeManaged("unmapped")).toBe("unmapped");
+		const row = TimerRows({ Timers: [{ Name: "C# Physics.World:Step (double)", Thread: "Physics", Count: 1, TotalMs: 2, AverageMs: 2, MinMs: 2, MaxMs: 2 }] }, symbols)[0]!;
+		expect(row.Cells["Name"]).toContain("Physics/World.cs:42:5");
+		expect(row.Id).toBe("Physics\u0000C# Physics.World:Step (double)");
+		const map = JSON.stringify({ version: 3, sources: ["Physics/World.cs"], names: [], mappings: "", x_cseManaged: [
+			{ Name: "Physics.World:Step", Parameters: 1, Source: 0, Line: 42, Column: 5 },
+		] });
+		const variants = new SymbolTable(new Map([["simd/Physics.dll.map", map], ["scalar/Physics.dll.map", map]]));
+		expect(variants.DescribeManaged("C# Physics.World:Step (double)")).toContain("World.cs:42:5");
+	});
+
 	it("read an obfuscated stack as the code that was written", () => {
 		const symbols = new SymbolTable(new Map([["assets\\1a2b.js.map", TestMap()]]));
 		expect(symbols.Count).toBe(1);

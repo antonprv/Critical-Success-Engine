@@ -1,0 +1,28 @@
+<Project>
+	<!-- Dev keeps managed IL and portable PDBs; Test/Prod select Release. -->
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+		<RunAOTCompilation>false</RunAOTCompilation>
+		<WasmStripILAfterAOT>false</WasmStripILAfterAOT>
+		<PublishTrimmed>false</PublishTrimmed>
+		<DebugType>portable</DebugType>
+		<DebugSymbols>true</DebugSymbols>
+		<DebuggerSupport>true</DebuggerSupport>
+		<WasmDebugLevel>1</WasmDebugLevel>
+		<StackTraceSupport>true</StackTraceSupport>
+		<Optimize>false</Optimize>
+		<WasmBuildNative>true</WasmBuildNative>
+		<WasmNativeDebugSymbols>true</WasmNativeDebugSymbols>
+		<WasmNativeStrip>false</WasmNativeStrip>
+		<WasmEmitSymbolMap>true</WasmEmitSymbolMap>
+		<WasmEmitSourceMap>true</WasmEmitSourceMap>
+		<WasmProfilers>browser:callspec=all</WasmProfilers>
+		<EmccExtraLDFlags>$(EmccExtraLDFlags) -Wl,--wrap=mono_wasm_profiler_record</EmccExtraLDFlags>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
+		<NativeFileReference Include="$(MSBuildThisFileDirectory)managed-profiler.c" />
+	</ItemGroup>
+	<Target Name="CseCollectManagedSymbols" AfterTargets="GzipCompressWasmAssets"
+			Condition="'$(Configuration)' == 'Debug'">
+		<Exec Command="dotnet run --project &quot;$(MSBuildThisFileDirectory)../../../Tools/ManagedSymbols/ManagedSymbols.csproj&quot; --configuration Debug --no-launch-profile -- &quot;$(_WasmFrameworkDir)../..&quot; &quot;$(_WasmFrameworkDir)managed-symbols&quot; &quot;$(MSBuildThisFileDirectory)../../../../../&quot;" />
+	</Target>
+</Project>

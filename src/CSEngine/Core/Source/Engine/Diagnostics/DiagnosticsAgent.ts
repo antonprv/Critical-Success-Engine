@@ -3,6 +3,7 @@
 
 import type { PerfSamples, PerfSummary } from "./PerfProbe";
 import { Trace, type ThreadTrace } from "./Trace";
+import { ManagedTrace } from "./ManagedTrace";
 
 /** The message that brings a worker its diagnostics port: `{ type, port }`. */
 export const DiagnosticsInit = "cse:diagnostics";
@@ -71,12 +72,16 @@ export class DiagnosticsAgent {
 
 	private _gauges: ReturnType<typeof setInterval> | null = null;
 
+	private readonly _managed: ManagedTrace | null;
+
 	public constructor(
 		private readonly _thread: string,
 		/** What it reports: a worker fills it in as its parts start. */
 		public readonly Options: AgentOptions = {},
 	) {
 		Trace.Thread = _thread;
+		this._managed = __DEV__ && ( _thread === "Physics"
+			|| _thread === "GameLogic" ) ? new ManagedTrace() : null;
 	}
 
 	/** Listens on the port the page sent. */
@@ -110,6 +115,7 @@ export class DiagnosticsAgent {
 				this.Stats( message.On );
 				break;
 			case "trace-start":
+				this._managed?.Flush();
 				Trace.Start();
 				this.SampleGauges();
 				this._gauges = setInterval(
@@ -120,6 +126,7 @@ export class DiagnosticsAgent {
 			case "trace-stop": {
 				clearInterval( this._gauges ?? undefined );
 				this._gauges = null;
+				this._managed?.Flush();
 				const trace = Trace.Stop();
 
 				trace.Script = String( globalThis.location?.href ?? "" );
