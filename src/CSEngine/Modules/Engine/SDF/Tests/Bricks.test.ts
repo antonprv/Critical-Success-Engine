@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
 import {
 	BRICK_STORED,
 	BRICK_VOLUME,
@@ -29,6 +30,9 @@ import {
 	SdfShape,
 	SdfVolume,
 } from "../Source/Index";
+
+const OverlapGridHash =
+	"3ba92b3f80853030fe91c3475062554c01cc0e65485989230d23178500a63645";
 
 describe( "brick codec", () => {
 	it( "encodes distances into a byte around 0.5", () => {
@@ -487,6 +491,153 @@ describe( "SdfVolume", () => {
 } );
 
 describe( "DenseSdfGrid", () => {
+	it(
+		"samples repeated edit bounds once while keeping the final material",
+		() => {
+			const repeated = new EditList();
+			const single = new EditList();
+			const bounds = CreateAabb( -4, -2, -4, 4, 2, 4 );
+			const grid = new DenseSdfGrid(
+				new SdfField( repeated ),
+				bounds,
+				32,
+				1,
+			);
+			const reference = new DenseSdfGrid(
+				new SdfField( single ),
+				bounds,
+				32,
+				1,
+			);
+			const init = {
+				Shape: SdfShape.Sphere,
+				Params: [ 0.5, 0, 0, 0 ] as [ number, number, number, number ],
+			};
+			const edit = repeated.Add( init );
+
+			repeated.Update( edit.Id, { MaterialId: 1 } );
+			repeated.Update( edit.Id, { MaterialId: 2 } );
+			single.Add( { ...init, MaterialId: 2 } );
+			expect( grid.Refresh() ).toBe( reference.Refresh() );
+			expect( grid.Data ).toEqual( reference.Data );
+			expect( grid.Written ).toEqual( reference.Written );
+			expect( grid.Version ).toBe( 1 );
+			expect( grid.Refresh() ).toBe( 0 );
+			grid.Dispose();
+			reference.Dispose();
+		},
+	);
+
+	it(
+		"keeps distinct overlapping bounds when a changing edit repeats an "
+			+ "earlier region",
+		() => {
+			const edits = new EditList();
+			const field = new SdfField( edits );
+			const bounds = CreateAabb( -3, -2, -3, 3, 2, 3 );
+			const grid = new DenseSdfGrid( field, bounds, 24, 1 );
+			const a = edits.Add(
+				{
+					Shape: SdfShape.Sphere,
+					Params: [ 0.5, 0, 0, 0 ],
+					MaterialId: 1,
+				},
+			);
+
+			edits.Add(
+				{
+					Shape: SdfShape.Sphere,
+					Position: [ 0.25, 0.5, 0 ],
+					Params: [ 0.6, 0, 0, 0 ],
+					MaterialId: 2,
+				},
+			);
+			edits.Update( a.Id, { MaterialId: 3 } );
+			edits.Update( a.Id, { Params: [ 0.75, 0, 0, 0 ] } );
+			expect( grid.Refresh() ).toBeGreaterThan( 0 );
+			// Preserve the previous incremental distance/material bytes,
+			// including saturated texels outside the refreshed regions.
+			expect( createHash( "sha256" ).update( grid.Data )
+				.digest( "hex" ) )
+				.toBe(
+					OverlapGridHash,
+				);
+			grid.Dispose();
+		},
+	);
+
+	it(
+		"keeps the last sampling program when equal regions surround a "
+			+ "distinct one",
+		() => {
+			const edits = new EditList();
+			const field = new SdfField( edits );
+			const grid = new DenseSdfGrid(
+				field,
+				CreateAabb( -4, -2, -4, 4, 2, 4 ),
+				32,
+				1,
+			);
+			const compile = vi.spyOn( field, "Compile" );
+			const a = edits.Add(
+				{
+					Shape: SdfShape.Sphere,
+					Position: [ -2, 0, 0 ],
+					Params: [ 0.25, 0, 0, 0 ],
+				},
+			);
+			const b = edits.Add(
+				{
+					Shape: SdfShape.Sphere,
+					Position: [ 2, 0, 0 ],
+					Params: [ 0.25, 0, 0, 0 ],
+				},
+			);
+
+			edits.Update( a.Id, { MaterialId: 2 } );
+			grid.Refresh();
+			expect(
+				compile.mock.calls.map(
+					( [ candidates ] ) => candidates!.map(
+						( edit ) => edit.Id,
+					),
+				),
+			)
+				.toEqual( [ [ b.Id ], [ a.Id ] ] );
+			grid.Dispose();
+		},
+	);
+
+	it( "bounds comparison work for large distinct change batches", () => {
+		const edits = new EditList();
+		let reads = 0;
+		const boxes = Array.from( { length: 1024 }, ( _, index ) => new Proxy(
+			CreateAabb( 100 + index, 100, 100, 101 + index, 101, 101 ),
+			{ get: ( target, property ) => {
+				if ( typeof property === "string"
+					&& /^[0-5]$/.test( property ) ) {
+					reads++;
+				}
+				return Reflect.get( target, property );
+			} },
+		) );
+		const stop = vi.fn();
+
+		vi.spyOn( edits, "Watch" )
+			.mockReturnValue( { Take: () => boxes, Stop: stop } );
+		const grid = new DenseSdfGrid(
+			new SdfField( edits ),
+			CreateAabb( -1, -1, -1, 1, 1, 1 ),
+			8,
+		);
+
+		expect( grid.Refresh() ).toBe( 0 );
+		expect( grid.Version ).toBe( 0 );
+		expect( reads ).toBeLessThan( boxes.length * 128 );
+		grid.Dispose();
+		expect( stop ).toHaveBeenCalledOnce();
+	} );
+
 	it( "an edit outside its box writes nothing: no new version", () => {
 		const list = new EditList();
 		const grid = new DenseSdfGrid(

@@ -98,7 +98,27 @@ export class DenseSdfGrid {
 
 		this.Written[0] = this.Resolution[2];
 		this.Written[1] = -1;
-		for ( const box of this._changes.Take() ) {
+		const boxes = this._changes.Take();
+		// Bound comparison work for burst/editor batches; those keep the
+		// original sampling path instead of scanning a quadratic tail.
+		const scanEnd = boxes.length <= 64 ? boxes.length : 0;
+
+		for ( let index = 0; index < boxes.length; index++ ) {
+			const box = boxes[index]!;
+			let repeated = false;
+
+			// An update/fold can report the same reach more than once.
+			// Retain its last occurrence so overlapping regions still write
+			// in their original order. Distinct regions are never merged.
+			for ( let next = index + 1; next < scanEnd; next++ ) {
+				if ( SameBox( box, boxes[next]! ) ) {
+					repeated = true;
+					break;
+				}
+			}
+			if ( repeated ) {
+				continue;
+			}
 			written += this.SampleBox(
 				Expanded( box, this.Range + this.Spacing ),
 			);
@@ -199,4 +219,14 @@ export class DenseSdfGrid {
 		}
 		return ( x1 - x0 + 1 ) * ( y1 - y0 + 1 ) * ( z1 - z0 + 1 );
 	}
+}
+
+/** Exact bounds only: nearby regions can have different candidate programs. */
+function SameBox( a: Aabb, b: Aabb ): boolean {
+	for ( let axis = 0; axis < 6; axis++ ) {
+		if ( a[axis] !== b[axis] ) {
+			return false;
+		}
+	}
+	return true;
 }
