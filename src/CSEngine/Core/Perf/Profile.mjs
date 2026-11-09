@@ -34,6 +34,7 @@ import { HostProfile } from "./HostProfile.mjs";
 import { ThreadNames } from "./Trace.mjs";
 import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
 import { Strafe } from "./Motion.mjs";
+import { Play } from "./Play.mjs";
 
 const Core = join( fileURLToPath( new URL( ".", import.meta.url ) ), ".." );
 const jiti = createJiti( import.meta.url );
@@ -306,7 +307,7 @@ async function Main( args ) {
 			cpu = new CpuProfiles( devtools.debugger, () => host.Threads(), Number( Option( args, "cpu-us", "100" ) ) );
 		}
 		if ( !startup ) {
-			await Play( page );
+			await Play( page, scenario.Scene );
 			await VerifyPacing( page, display ? "display" : "uncapped" );
 			await page.waitForTimeout( warmup * 1000 );
 		}
@@ -320,7 +321,7 @@ async function Main( args ) {
 		await page.keyboard.press( "Enter" );
 		await page.keyboard.press( "Backquote" ); // closed while it records: the console is not what is measured
 		if ( startup ) {
-			await Play( page );
+			await Play( page, scenario.Scene );
 			await VerifyPacing( page, display ? "display" : "uncapped" );
 			console.log( `[profile] Play completed at epoch ms ${ await page.evaluate( () => performance.timeOrigin + performance.now() ) }` );
 			await page.waitForTimeout( warmup * 1000 );
@@ -398,27 +399,6 @@ export function GpuLines( events, top = 20, minMs = 20 ) {
 		`-- GPU process: ${ outer.length } events of ${ minMs } ms or more (longest first; inside: the longest parts, ms)`,
 		...outer.sort( ( a, b ) => b.dur - a.dur ).slice( 0, top ).map( ( e ) => `   ${ ( e.dur / 1000 ).toFixed( 1 ).padStart( 8 ) } ms  ${ e.name }  [${ names.get( `${ e.pid }:${ e.tid }` ) ?? e.tid }]  ${ inner( e ) }` ),
 	];
-}
-
-/** Gets into the game (as Run.mjs: Play when the menu asks, done when no loading screen or menu is up). */
-async function Play( page ) {
-	const layer = ( name ) => page.locator( `.cse-ui-host [data-ui="${ name }"]:not([inert])` );
-	const play = page.getByRole( "button", { name: /^(Play|Resume)$/ } );
-	const deadline = Date.now() + 120_000;
-	while ( Date.now() < deadline ) {
-		await page.waitForTimeout( 500 );
-		if ( await layer( "EngineLoading" ).count() > 0 ) {
-			continue;
-		}
-		if ( await play.isVisible() ) {
-			await play.click( { timeout: 2_000 } ).catch( () => undefined );
-			continue;
-		}
-		if ( await layer( "EnginePauseMenu" ).count() === 0 && await page.locator( ".cse-ui-host" ).count() > 0 ) {
-			return;
-		}
-	}
-	throw new Error( "the game did not start" );
 }
 
 if ( process.argv[1] === fileURLToPath( import.meta.url ) ) {

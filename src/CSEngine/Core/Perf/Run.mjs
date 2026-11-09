@@ -36,6 +36,7 @@ import { build, preview } from "vite";
 import { StartCpuClock } from "./CpuClock.mjs";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
 import { Strafe } from "./Motion.mjs";
+import { Play } from "./Play.mjs";
 import { AssertSamples, CollectSamples, SampleIntervalMs } from "./Sampling.mjs";
 import { CanUpdateBaseline, ObserveRuntime } from "./RuntimeHealth.mjs";
 import { Pending, Scenarios, TargetFps, Targets, UncappedFlags } from "./Scenarios.mjs";
@@ -200,33 +201,6 @@ async function Memory( page, probes ) {
 	};
 }
 
-/**
- * Gets into the game: once loaded, clicks Play when the start menu asks for it
- * (after a first Play the game may start by itself); done when neither the
- * loading screen nor the menu is up.
- */
-async function Play( page, assertRuntime = () => undefined ) {
-	const layer = ( id ) => page.locator( `.cse-ui-host [data-ui="${ id }"]:not([inert])` );
-	const play = page.getByRole( "button", { name: /^(Play|Resume)$/ } );
-	const deadline = Date.now() + 120_000;
-
-	while ( Date.now() < deadline ) {
-		await page.waitForTimeout( 500 );
-		assertRuntime();
-		if ( await layer( "EngineLoading" ).count() > 0 ) {
-			continue;
-		}
-		if ( await play.isVisible() ) {
-			await play.click( { timeout: 2_000 } ).catch( () => undefined );
-			continue;
-		}
-		if ( await layer( "EnginePauseMenu" ).count() === 0 && await page.locator( ".cse-ui-host" ).count() > 0 ) {
-			return;
-		}
-	}
-	throw new Error( "the game did not start (loading screen or menu still up after 120 s)" );
-}
-
 /** Opens the scene with the selected pacing, gets into the game, then measures. */
 async function Measure( page, url, scenario ) {
 	const health = ObserveRuntime( page );
@@ -240,7 +214,7 @@ async function Measure( page, url, scenario ) {
 async function MeasureScene( page, url, scenario, health ) {
 	const issues = health.Issues;
 	await page.goto( SceneUrl( url, scenario ) );
-	await Play( page, () => health.Assert() );
+	await Play( page, scenario.Scene, () => health.Assert() );
 	const probes = await Probes( page );
 	if ( !probes["Render"] ) {
 		throw new Error( "the render worker's perf probe is missing" );
@@ -346,7 +320,7 @@ async function TraceScenario( browser, page, url, scenario ) {
 	await browser.startTracing( page, { categories: TraceCategories } );
 	try {
 		await page.goto( SceneUrl( url, scenario ) );
-		await Play( page );
+		await Play( page, scenario.Scene );
 		await scenario.Act?.( page );
 		await page.waitForTimeout( Warmup * 1000 );
 		if ( Moving ) {

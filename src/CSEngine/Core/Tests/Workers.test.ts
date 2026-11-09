@@ -162,12 +162,21 @@ describe( "GameLogicWorker", () => {
 			channels: unknown;
 			storage: { Backend: string; };
 			data: { Ids: string[]; };
+			Context: {
+				Scenes: { CurrentSceneId: string | null; IsLoading: boolean; };
+				Input: { CapturePlayerInput: boolean; };
+			};
 			scripts: ( () => Promise<unknown> ) | null;
 			handled: unknown[];
 		}[] = [];
 		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
 			GameLogicRuntime: class {
 				public handled: unknown[] = [];
+
+				public readonly Context = {
+					Scenes: { CurrentSceneId: null as string | null, IsLoading: true },
+					Input: { CapturePlayerInput: false },
+				};
 
 				public constructor(
 					public ports: unknown,
@@ -209,6 +218,22 @@ describe( "GameLogicWorker", () => {
 			} );
 			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ),
 				{ timeout: 30_000 } );
+			const perf = ( globalThis as unknown as {
+				__csePerf: { Info(): unknown; };
+			} ).__csePerf;
+
+			expect( perf.Info() ).toEqual( {
+				readinessVersion: 1, sceneId: null, loading: true, playing: false,
+			} );
+			instances[0]!.Context.Scenes.CurrentSceneId = "level";
+			instances[0]!.Context.Scenes.IsLoading = false;
+			expect( perf.Info() ).toEqual( {
+				readinessVersion: 1, sceneId: "level", loading: false, playing: false,
+			} );
+			instances[0]!.Context.Input.CapturePlayerInput = true;
+			expect( perf.Info() ).toEqual( {
+				readinessVersion: 1, sceneId: "level", loading: false, playing: true,
+			} );
 		},
 	);
 

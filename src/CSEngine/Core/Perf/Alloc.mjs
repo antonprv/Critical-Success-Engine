@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { Scenarios, UncappedFlags } from "./Scenarios.mjs";
+import { Play } from "./Play.mjs";
 
 const Core = join( dirname( fileURLToPath( import.meta.url ) ), ".." );
 const distAt = process.argv.indexOf( "--dist" );
@@ -37,7 +38,7 @@ const browser = await chromium.launch( { headless: false, args: [ ...UncappedFla
 try {
 	const page = await browser.newPage( { viewport: { width: 1280, height: 720 } } );
 	await page.goto( `http://127.0.0.1:${ port }/?scene=${ scenario.Scene }&uncapped` );
-	await Play( page );
+	await Play( page, scenario.Scene );
 	await page.waitForTimeout( 2000 );
 
 	// the browser's DevTools protocol, flattened: one socket, a session per target (the workers among them)
@@ -121,25 +122,4 @@ async function Frames( page ) {
 		}
 	}
 	return 0;
-}
-
-/** Gets into the game (as Run.mjs: Play when the menu asks, done when no loading screen or menu is up). */
-async function Play( page ) {
-	const layer = ( name ) => page.locator( `.cse-ui-host [data-ui="${ name }"]:not([inert])` );
-	const play = page.getByRole( "button", { name: /^(Play|Resume)$/ } );
-	const deadline = Date.now() + 120_000;
-	while ( Date.now() < deadline ) {
-		await page.waitForTimeout( 500 );
-		if ( await layer( "EngineLoading" ).count() > 0 ) {
-			continue;
-		}
-		if ( await play.isVisible() ) {
-			await play.click( { timeout: 2_000 } ).catch( () => undefined );
-			continue;
-		}
-		if ( await layer( "EnginePauseMenu" ).count() === 0 && await page.locator( ".cse-ui-host" ).count() > 0 ) {
-			return;
-		}
-	}
-	throw new Error( "the game did not start" );
 }

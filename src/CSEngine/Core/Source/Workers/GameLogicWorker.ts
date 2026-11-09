@@ -143,7 +143,14 @@ self.addEventListener(
 					engine.Installers,
 				);
 				runtime.StartScene = message.startScene ?? null;
-				ExposePerf( "GameLogic", runtime.Perf );
+				const context = runtime.Context;
+
+				ExposePerf( "GameLogic", runtime.Perf, () => ( {
+					readinessVersion: 1,
+					sceneId: context.Scenes.CurrentSceneId,
+					loading: context.Scenes.IsLoading,
+					playing: context.Input.CapturePlayerInput,
+				} ) );
 				diagnostics.Options.Perf = runtime.Perf;
 				for ( const queued of waiting!.splice( 0 ) ) {
 					runtime.HandleMainMessage( queued );
