@@ -67,7 +67,10 @@ export interface RendererLike {
 	 * three.js's pipelines (after init): CSRender's fork makes them in the
 	 * background when asked.
 	 */
-	readonly _pipelines?: { asyncPipelines: boolean; };
+	readonly _pipelines?: {
+		asyncPipelines: boolean;
+		whenReady?(): Promise<void>;
+	};
 	readonly info: {
 		render: { drawCalls: number; triangles: number; };
 		/** three.js's counts and bytes of what the GPU holds. */
@@ -447,11 +450,12 @@ export class CsRenderer {
 	 * can: KHR_parallel_shader_compile on WebGL2), without drawing it.
 	 */
 	public Compile( object: unknown, scene: CsScene ): Promise<void> {
-		const pending = this._compiling.then( () => {
+		const pending = this._compiling.then( async () => {
 			this.Prepare( scene );
-			return this._three.compileAsync(
+			await this._three.compileAsync(
 				object, scene.Camera, scene.Scene,
 			);
+			await this._three._pipelines?.whenReady?.();
 		} );
 
 		// SDF, pools and ordinary meshes share one renderer's mutable compiler.

@@ -114,6 +114,10 @@ describe( "a new mesh's shader", () => {
 			init: vi.fn( async () => undefined ), setPixelRatio: vi.fn(), setSize: vi.fn(), render: vi.fn(),
 			compileAsync: vi.fn( async () => undefined ), dispose: vi.fn(), shadowMap: { enabled: false },
 			info: { render: { drawCalls: 0, triangles: 0 } }, backend: {},
+			_pipelines: {
+				asyncPipelines: false,
+				whenReady: vi.fn( async (): Promise<void> => undefined ),
+			},
 		} satisfies RendererLike;
 		const renderer = await CsRenderer.Create( { getContext: () => ( {} ) } as unknown as OffscreenCanvas, { Backend: "webgl2", Make: () => three } );
 		const scene = new CsScene();
@@ -144,5 +148,20 @@ describe( "a new mesh's shader", () => {
 		await renderer.Compile( scene.Scene, scene );
 		expect( prepare ).toHaveBeenCalledTimes( 2 );
 		expect( three.compileAsync ).toHaveBeenLastCalledWith( scene.Scene, scene.Camera, scene.Scene );
+		let finish!: () => void;
+		let ready = false;
+		const previous = three._pipelines.whenReady.mock.calls.length;
+
+		three._pipelines.whenReady.mockImplementationOnce(
+			() => new Promise<void>( ( resolve ) => ( finish = resolve ) ),
+		);
+		const warming = renderer.Compile( mesh, scene ).then( () => ( ready = true ) );
+
+		await vi.waitFor( () => expect( three._pipelines.whenReady )
+			.toHaveBeenCalledTimes( previous + 1 ) );
+		expect( ready ).toBe( false );
+		finish();
+		await warming;
+		expect( ready ).toBe( true );
 	} );
 } );

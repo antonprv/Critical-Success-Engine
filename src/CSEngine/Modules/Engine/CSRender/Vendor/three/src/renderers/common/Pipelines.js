@@ -9,13 +9,6 @@ import ProgrammableStage from './ProgrammableStage.js';
  * @private
  * @augments DataMap
  */
-/**
- * CSE: where the background pipelines' promises go (nobody waits for them).
- *
- * @private
- */
-const _backgroundPromises = { push() {} };
-
 class Pipelines extends DataMap {
 
 	/**
@@ -38,6 +31,17 @@ class Pipelines extends DataMap {
 		 * @default false
 		 */
 		this.asyncPipelines = false;
+
+		// CSE: one reference per in-flight compile, removed on either outcome.
+		// Reuse the collector: ordinary draws must not allocate a promises array.
+		this._pending = new Set();
+		this._backgroundPromises = {
+			push: ( promise ) => {
+				this._pending.add( promise );
+				const retire = () => this._pending.delete( promise );
+				promise.then( retire, retire );
+			}
+		};
 
 		/**
 		 * The renderer's backend.
@@ -347,6 +351,7 @@ class Pipelines extends DataMap {
 			fragment: new Map(),
 			compute: new Map()
 		};
+		this._pending.clear();
 
 	}
 
@@ -357,8 +362,19 @@ class Pipelines extends DataMap {
 	 */
 	updateForRender( renderObject ) {
 
-		// CSE: in the background when asked (the promise is not awaited: isReady tells when it is done)
-		this.getForRender( renderObject, this.asyncPipelines ? _backgroundPromises : null );
+		// CSE: rendering remains asynchronous; loading can await these jobs too.
+		this.getForRender( renderObject, this.asyncPipelines ? this._backgroundPromises : null );
+
+	}
+
+	/** CSE: include cached jobs that began before compileAsync visited them. */
+	async whenReady() {
+
+		while ( this._pending.size > 0 ) {
+
+			await Promise.all( this._pending );
+
+		}
 
 	}
 
