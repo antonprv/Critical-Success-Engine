@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BatchedMesh, Mesh, Scene } from "three/webgpu";
+import { BatchedMesh, InstancedBufferAttribute, Mesh, Scene } from "three/webgpu";
 import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
 import { CsSdfPointCloud } from "../Source/Csr/CsSdfPoints";
 import { CsDefaultPalette, CsSdfMeshLayer, CsSdfRenderReceiver } from "../Source/Csr/Index";
@@ -227,6 +227,65 @@ describe( "SDF splats", () => {
 		expect( scene.children ).toEqual( [] );
 		cloud.Show( true );
 		expect( cloud.Mesh.visible ).toBe( false );
+		cloud.Dispose();
+	} );
+
+	it( "keeps dense ownership through interleaved replacement, growth and removal", () => {
+		const cloud = new CsSdfPointCloud( new Scene() );
+		const expected = new Map<string, number[]>();
+		let serial = 1;
+
+		for ( let turn = 0; turn < 80; turn++ ) {
+			const key = String( turn % 9 );
+
+			if ( turn % 4 === 0 ) {
+				cloud.Remove( key );
+				expected.delete( key );
+			} else {
+				const values = Array.from( { length: turn % 13 * 7 }, () => serial++ );
+				const positions = new Float32Array( values.flatMap( ( value ) => [ value, 2, 3 ] ) );
+
+				expected.set( key, values );
+				cloud.SetBuffer( key, positions, new Float32Array(), positions, 0.3 );
+			}
+			const splats = cloud.Mesh.geometry.getAttribute( "cseSplat" ) as InstancedBufferAttribute;
+			const shades = cloud.Mesh.geometry.getAttribute( "cseShade" );
+			const actual: number[] = [];
+
+			for ( let i = 0; i < cloud.Count; i++ ) {
+				actual.push( splats.getX( i ) );
+				expect( splats.getY( i ) ).toBe( 2 );
+				expect( splats.getZ( i ) ).toBe( 3 );
+				expect( splats.getW( i ) ).toBeCloseTo( 0.3 );
+				expect( shades.getX( i ) ).toBe( splats.getX( i ) );
+			}
+			expect( actual.sort( ( a, b ) => a - b ) ).toEqual(
+				[ ...expected.values() ].flat().sort( ( a, b ) => a - b ),
+			);
+			expect( cloud.Mesh.geometry.instanceCount ).toBe( cloud.Count );
+		}
+		cloud.Clear();
+		cloud.SetBuffer( "empty", new Float32Array(), new Float32Array() );
+		cloud.Remove( "empty" );
+		cloud.SetBuffer( "again", new Float32Array( [ 1, 2, 3 ] ), new Float32Array() );
+		expect( cloud.Count ).toBe( 1 );
+		cloud.Dispose();
+	} );
+
+	it( "uploads the appended range and merges pending edits until upload", () => {
+		const cloud = new CsSdfPointCloud( new Scene() );
+
+		cloud.SetBuffer( "a", new Float32Array( [ 1, 2, 3 ] ), new Float32Array() );
+		const splats = cloud.Mesh.geometry.getAttribute( "cseSplat" ) as InstancedBufferAttribute;
+
+		splats.clearUpdateRanges(); // the first draw consumed the upload
+		cloud.SetBuffer( "b", new Float32Array( [ 4, 5, 6 ] ), new Float32Array() );
+		expect( splats.updateRanges ).toEqual( [ { start: 4, count: 4 } ] );
+		cloud.SetBuffer( "c", new Float32Array( [ 7, 8, 9 ] ), new Float32Array() );
+		expect( splats.updateRanges ).toEqual( [ { start: 4, count: 8 } ] );
+		cloud.Remove( "a" );
+		expect( splats.updateRanges ).toEqual( [ { start: 0, count: 12 } ] );
+		expect( splats.getX( 0 ) ).toBe( 7 );
 		cloud.Dispose();
 	} );
 

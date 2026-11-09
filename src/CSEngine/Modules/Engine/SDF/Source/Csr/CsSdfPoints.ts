@@ -32,7 +32,15 @@ export class CsSdfPointCloud {
 
 	private readonly _material: MeshBasicNodeMaterial;
 
-	private readonly _chunks = new Map<string, ChunkPoints>();
+	private readonly _chunks = new Map<string, number>();
+
+	private readonly _slots: Uint32Array[] = [];
+
+	private readonly _free: number[] = [];
+
+	private _owners = new Uint32Array( 256 );
+
+	private _vertices = new Uint32Array( 256 );
 
 	private _capacity = 256;
 
@@ -64,7 +72,7 @@ export class CsSdfPointCloud {
 		this.Mesh.visible = visible && this._count > 0;
 	}
 
-	/** Replaces one cloud's splats and rebuilds the quad once. */
+	/** Replaces only one chunk's splats in the dense cloud. */
 	public SetBuffer(
 		key: string,
 		positions: Float32Array,
@@ -72,22 +80,91 @@ export class CsSdfPointCloud {
 		colors?: Float32Array,
 		size = 0.2,
 	): void {
-		this._chunks.set(
-			key,
-			{ Positions: positions, Ao: ao, Colors: colors, Size: size },
-		);
-		this.Rebuild();
+		this.Remove( key );
+		const count = positions.length / 3;
+
+		this.Grow( this._count + count );
+		const id = this._free.pop() ?? this._slots.length;
+		const slots = new Uint32Array( count );
+
+		this._slots[id] = slots;
+		this._chunks.set( key, id );
+		const geometry = this.Mesh.geometry;
+		const splats = geometry.getAttribute(
+			"cseSplat",
+		) as InstancedBufferAttribute;
+		const shades = geometry.getAttribute(
+			"cseShade",
+		) as InstancedBufferAttribute;
+		const start = this._count;
+
+		for ( let vertex = 0; vertex < count; vertex++ ) {
+			const at = this._count++;
+			const i = vertex * 3;
+			const shade = ao[vertex] ?? 1;
+
+			slots[vertex] = at;
+			this._owners[at] = id;
+			this._vertices[at] = vertex;
+			splats.setXYZW(
+				at,
+				positions[i]!,
+				positions[i + 1]!,
+				positions[i + 2]!,
+				size,
+			);
+			shades.setXYZ( at, colors?.[i] ?? shade,
+				colors?.[i + 1] ?? shade, colors?.[i + 2] ?? shade );
+		}
+		this.Changed( start, this._count );
 	}
 
 	public Remove( key: string ): void {
-		if ( this._chunks.delete( key ) ) {
-			this.Rebuild();
+		const id = this._chunks.get( key );
+
+		if ( id === undefined ) {
+			return;
 		}
+		const geometry = this.Mesh.geometry;
+		const splats = geometry.getAttribute(
+			"cseSplat",
+		) as InstancedBufferAttribute;
+		const shades = geometry.getAttribute(
+			"cseShade",
+		) as InstancedBufferAttribute;
+		let start = this._count;
+		let end = 0;
+
+		// Fill each hole from the tail. A moved point may belong to this
+		// same chunk: its reverse slot is updated before the next removal.
+		for ( const at of this._slots[id]! ) {
+			const last = --this._count;
+
+			if ( at !== last ) {
+				splats.copyAt( at, splats, last );
+				shades.copyAt( at, shades, last );
+				const owner = this._owners[last]!;
+				const vertex = this._vertices[last]!;
+
+				this._owners[at] = owner;
+				this._vertices[at] = vertex;
+				this._slots[owner]![vertex] = at;
+				start = Math.min( start, at );
+				end = Math.max( end, at + 1 );
+			}
+		}
+		this._chunks.delete( key );
+		this._slots[id] = new Uint32Array();
+		this._free.push( id );
+		this.Changed( start, end );
 	}
 
 	public Clear(): void {
 		this._chunks.clear();
-		this.Rebuild();
+		this._slots.length = 0;
+		this._free.length = 0;
+		this._count = 0;
+		this.Changed( 0, 0 );
 	}
 
 	public Dispose(): void {
@@ -123,61 +200,70 @@ export class CsSdfPointCloud {
 		return mesh;
 	}
 
-	/** Writes every chunk into one instanced quad. */
-	private Rebuild(): void {
-		let count = 0;
+	/** Only a capacity increase copies the existing cloud. */
+	private Grow( count: number ): void {
+		if ( count <= this._capacity ) {
+			return;
+		}
+		const old = this.Mesh;
 
-		for ( const chunk of this._chunks.values() ) {
-			count += chunk.Positions.length / 3;
+		this._capacity = Math.max( this._capacity * 2, count );
+		this.Mesh = this.Make( this._capacity );
+		for ( const name of [ "cseSplat", "cseShade" ] ) {
+			const next = this.Mesh.geometry.getAttribute(
+				name,
+			) as InstancedBufferAttribute;
+			const previous = old.geometry.getAttribute(
+				name,
+			) as InstancedBufferAttribute;
+
+			next.array.set( previous.array );
 		}
-		if ( count > this._capacity ) {
-			this._scene.remove( this.Mesh );
-			this.Mesh.geometry.dispose();
-			this.Mesh.dispatchEvent( { type: "dispose" } );
-			this._capacity = Math.max( this._capacity * 2, count );
-			this.Mesh = this.Make( this._capacity );
-		}
+		const owners = new Uint32Array( this._capacity );
+		const vertices = new Uint32Array( this._capacity );
+
+		owners.set( this._owners );
+		vertices.set( this._vertices );
+		this._owners = owners;
+		this._vertices = vertices;
+		this._scene.remove( old );
+		old.geometry.dispose();
+		old.dispatchEvent( { type: "dispose" } );
+	}
+
+	/**
+	 * Merge writes not yet uploaded, keeping one bounded range per attribute.
+	 */
+	private Changed( start: number, end: number ): void {
 		const geometry = this.Mesh.geometry;
-		const splats = geometry.getAttribute(
-			"cseSplat",
-		) as InstancedBufferAttribute;
-		const shades = geometry.getAttribute(
-			"cseShade",
-		) as InstancedBufferAttribute;
-		let at = 0;
 
-		for ( const chunk of this._chunks.values() ) {
-			const p = chunk.Positions;
-			const size = chunk.Size;
+		if ( end > start ) {
+			for ( const name of [ "cseSplat", "cseShade" ] ) {
+				const attribute = geometry.getAttribute(
+					name,
+				) as InstancedBufferAttribute;
+				let from = start * attribute.itemSize;
+				let to = end * attribute.itemSize;
+				const pending = attribute.updateRanges[0];
 
-			for ( let i = 0; i < p.length; i += 3 ) {
-				splats.setXYZW( at, p[i]!, p[i + 1]!, p[i + 2]!, size );
-				const ao = chunk.Ao[i / 3] ?? 1;
-
-				shades.setXYZ( at, chunk.Colors?.[i] ?? ao,
-					chunk.Colors?.[i + 1] ?? ao, chunk.Colors?.[i + 2] ?? ao );
-				at++;
+				if ( pending ) {
+					from = Math.min( from, pending.start );
+					to = Math.max( to, pending.start + pending.count );
+				}
+				attribute.clearUpdateRanges();
+				attribute.addUpdateRange( from, to - from );
+				attribute.needsUpdate = true;
 			}
 		}
-		geometry.instanceCount = count;
-		this._count = count;
-		splats.needsUpdate = true;
-		shades.needsUpdate = true;
-		this.Mesh.visible = this._shown && count > 0;
-		if ( count > 0 && !this.Mesh.parent ) {
+		geometry.instanceCount = this._count;
+		this.Mesh.visible = this._shown && this._count > 0;
+		if ( this._count > 0 && !this.Mesh.parent ) {
 			this._scene.add( this.Mesh );
 		}
-		if ( count === 0 ) {
+		if ( this._count === 0 ) {
 			this._scene.remove( this.Mesh );
 		}
 	}
-}
-
-interface ChunkPoints {
-	Positions: Float32Array;
-	Ao: Float32Array;
-	Colors: Float32Array | undefined;
-	Size: number;
 }
 
 /** Mean shortest triangle edge: independent of vertex storage order. */
