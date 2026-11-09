@@ -48,6 +48,7 @@ export default defineConfig( {
 				"BuildTools/**/*.{ts,mjs}",
 				"vite.config.ts",
 				"Perf/Sampling.mjs",
+				"Perf/RuntimeHealth.mjs",
 				`${
 					resolve( process.cwd(), "../../Templates" )
 				}/*/Source/**/*.ts`,

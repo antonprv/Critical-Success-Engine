@@ -37,6 +37,7 @@ import { StartCpuClock } from "./CpuClock.mjs";
 import { Combine, Compare, Gates, Startup, Summarize } from "./Metrics.mjs";
 import { Strafe } from "./Motion.mjs";
 import { AssertSamples, CollectSamples, SampleIntervalMs } from "./Sampling.mjs";
+import { CanUpdateBaseline, ObserveRuntime } from "./RuntimeHealth.mjs";
 import { Pending, Scenarios, TargetFps, Targets, UncappedFlags } from "./Scenarios.mjs";
 import { DescribeTasks, LongTasks, ParseTraceEvents, TraceCategories } from "./Trace.mjs";
 
@@ -204,13 +205,14 @@ async function Memory( page, probes ) {
  * (after a first Play the game may start by itself); done when neither the
  * loading screen nor the menu is up.
  */
-async function Play( page ) {
+async function Play( page, assertRuntime = () => undefined ) {
 	const layer = ( id ) => page.locator( `.cse-ui-host [data-ui="${ id }"]:not([inert])` );
 	const play = page.getByRole( "button", { name: /^(Play|Resume)$/ } );
 	const deadline = Date.now() + 120_000;
 
 	while ( Date.now() < deadline ) {
 		await page.waitForTimeout( 500 );
+		assertRuntime();
 		if ( await layer( "EngineLoading" ).count() > 0 ) {
 			continue;
 		}
@@ -227,17 +229,18 @@ async function Play( page ) {
 
 /** Opens the scene with the selected pacing, gets into the game, then measures. */
 async function Measure( page, url, scenario ) {
-	const issues = [];
-	page.removeAllListeners( "pageerror" );
-	page.on( "pageerror", ( error ) => issues.push( error.message ) );
-	// the workers' errors too (a renderer that fails a frame says so there)
-	page.on( "console", ( message ) => {
-		if ( ( message.type() === "error" || message.type() === "warning" ) && issues.length < 20 ) {
-			issues.push( message.text().slice( 0, 2000 ) );
-		}
-	} );
+	const health = ObserveRuntime( page );
+	try {
+		return await MeasureScene( page, url, scenario, health );
+	} finally {
+		health.Dispose();
+	}
+}
+
+async function MeasureScene( page, url, scenario, health ) {
+	const issues = health.Issues;
 	await page.goto( SceneUrl( url, scenario ) );
-	await Play( page );
+	await Play( page, () => health.Assert() );
 	const probes = await Probes( page );
 	if ( !probes["Render"] ) {
 		throw new Error( "the render worker's perf probe is missing" );
@@ -249,6 +252,7 @@ async function Measure( page, url, scenario ) {
 	// from here on every frame counts: the loading screen is gone, a player is
 	// looking (block O: hitches are measured, not waited out)
 	const readThreads = async () => {
+		health.Assert();
 		const [Render, GameLogic, Physics] = await Promise.all( [
 			Take( probes, "Render" ), Take( probes, "GameLogic" ), Take( probes, "Physics" ),
 		] );
@@ -282,7 +286,7 @@ async function Measure( page, url, scenario ) {
 			console.log( `[perf] ${ scenario.Id }: not drawing steadily yet, waiting…` );
 		}
 		if ( waited === 119 ) {
-			issues.push( "the render worker never drew steadily (30 frames a second, three seconds running) in 120 s" );
+			throw new Error( "the render worker never drew steadily (30 frames a second, three seconds running) in 120 s" );
 		}
 		steadyRender = keep( ( await CollectSamples( 1000, readThreads, pause ) ).Render ?? {} );
 	}
@@ -330,6 +334,7 @@ async function Measure( page, url, scenario ) {
 		}
 	}
 	const result = { ...Combine( windows ), cpuClock, start: Startup( start ), ...( await Memory( page, probes ) ) };
+	health.Assert();
 	return { result: { ...result, missed: Gates( result, Targets ) }, windows, gpu, issues };
 }
 
@@ -467,7 +472,7 @@ for ( const project of [...new Set( chosen.map( ( s ) => s.Project ) )] ) {
 			console.log( `[perf] ${ scenario.Id }: ${ result.fps } fps (1% low ${ result.low1 }, 0.1% low ${ result.low01 }, longest ${ result.maxFrame } ms, start longest ${ result.start.maxFrame } ms), render ${ result.renderP50 } ms, logic ${ result.logicP50 } ms, CPU clock ${ result.cpuClock ?? "?" } %${ result.missed.length ? ` - missed: ${ result.missed.join( ", " ) }` : "" }` );
 		}
 		catch ( error ) {
-			rows.push( { scenario, error: error.message.split( "\n" )[0] } );
+			rows.push( { scenario, error: error.message.split( "\n" )[0], issues: error.runtimeIssues ?? [], runtimeErrors: error.runtimeErrors ?? [] } );
 			console.error( `[perf] ${ scenario.Id } failed: ${ error.message }` );
 			// a page that hung can't run the next scenario
 			await page.close( { runBeforeUnload: false } ).catch( () => undefined );
@@ -489,12 +494,12 @@ const stamp = new Date().toISOString().replaceAll( ":", "-" ).replace( /\..*/, "
 const results = {
 	date: new Date().toISOString(), machine, browser: browserVersion, gpu, flags, viewport: Viewport,
 	method: { pacing: Display ? "display" : "uncapped", input: Moving ? "strafe-500ms" : "scenario", warmupSeconds: Warmup, runs: Runs, seconds: Seconds, samplingVersion: 3, sampleIntervalMs: SampleIntervalMs, reuseBuilds: Reuse, builds: Builds }, targetFps: TargetFps, targets: Targets,
-	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
+	scenarios: Object.fromEntries( rows.map( ( r ) => [r.scenario.Id, r.error ? { error: r.error, issues: r.issues, runtimeErrors: r.runtimeErrors } : { ...r.result, windows: r.windows, issues: r.issues, trace: r.trace }] ) ),
 };
 writeFileSync( join( Output, "results", `${ stamp }.json` ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "results", "latest.json" ), `${ JSON.stringify( results, null, "\t" ) }\n` );
 writeFileSync( join( Output, "REPORT.md" ), Report( machine, browserVersion, gpu, rows, flags ) );
-if ( !Diagnostic && ( UpdateBaseline || !existsSync( baselinePath ) ) ) {
+if ( !Diagnostic && CanUpdateBaseline( rows ) && ( UpdateBaseline || !existsSync( baselinePath ) ) ) {
 	const next = { ...baseline };
 	for ( const row of rows.filter( ( r ) => !r.error ) ) {
 		next[row.scenario.Id] = { fps: row.result.fps, low1: row.result.low1, low01: row.result.low01, maxFrame: row.result.maxFrame, startMaxFrame: row.result.start.maxFrame, date: results.date };
