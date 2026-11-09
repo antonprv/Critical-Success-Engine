@@ -170,6 +170,9 @@ export class CsScene {
 
 	public readonly Camera = new PerspectiveCamera( 60, 1, 0.05, 500 );
 
+	/** Physical canvas pixels available during frame preparation. */
+	public ViewportHeight = 0;
+
 	public readonly Lights = new CsLights( this.Scene, this.Camera );
 
 	/**

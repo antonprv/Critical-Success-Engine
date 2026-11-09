@@ -176,9 +176,16 @@ describe( "the renderer", () => {
 		renderer.Resize( 800, 600, 2 );
 		expect( three.setPixelRatio ).toHaveBeenCalledWith( 2 );
 		expect( three.setSize ).toHaveBeenCalledWith( 800, 600, false );
+		const preparedHeights: number[] = [];
+
+		scene.BeforeRender.push( () => {
+			preparedHeights.push( scene.ViewportHeight );
+		} );
+		await renderer.Compile( new Mesh(), scene );
 		renderer.Render( scene );
 		renderer.Render( scene );
 		expect( three.render ).toHaveBeenCalledWith( scene.Scene, scene.Camera );
+		expect( preparedHeights ).toEqual( [ 1200, 1200, 1200 ] );
 		expect( renderer.GpuBusy( 2 ) ).toBe( true );
 		signalled.add( vi.mocked( gl.fenceSync ).mock.results[0]!.value as object );
 		expect( renderer.GpuBusy( 2 ) ).toBe( false );

@@ -3,11 +3,14 @@
 
 import {
 	BatchedMesh,
+	Box3,
 	BufferAttribute,
 	BufferGeometry,
 	Matrix4,
 	Mesh,
 	MeshLambertNodeMaterial,
+	Sphere,
+	type Camera,
 	type Object3D,
 } from "three/webgpu";
 import { materialColor, normalWorld, positionWorld } from "three/tsl";
@@ -19,7 +22,7 @@ import type {
 	SdfChunkSource,
 } from "../Mesh/MeshChunks";
 import { AllEdits, type SdfNodes } from "./SdfTsl";
-import { CsSdfPointCloud } from "./CsSdfPoints";
+import { CsSdfPointCloud, SplatSize } from "./CsSdfPoints";
 
 /** A colour, sRGB as the engine gives colours (Babylon's Color3 is one). */
 export interface Rgb {
@@ -44,8 +47,8 @@ export interface CsSdfMeshLayerOptions {
 	 */
 	Nodes?: SdfNodes;
 	/**
-	 * Chunks at this level of detail and farther are points, not triangles
-	 * (none: every level stays a mesh).
+	 * Chunks at this level and farther may use points (none: meshes only).
+	 * UpdateView keeps large projected footprints as meshes.
 	 */
 	PointLevel?: number;
 }
@@ -78,6 +81,8 @@ export class CsSdfMeshLayer {
 
 	private readonly _chunks = new Map<string, SdfChunk>();
 
+	private readonly _pointCandidates = new Map<string, SdfChunk>();
+
 	private readonly _batches: SdfChunkBatch[] = [];
 
 	/**
@@ -102,9 +107,10 @@ export class CsSdfMeshLayer {
 	 */
 	public readonly CutMaterial: MeshLambertNodeMaterial | null = null;
 
-	/** From here outward, chunks are points. Infinity: meshes only. */
+	/** From here outward, chunks may use points. Infinity: meshes only. */
 	public set PointLevel( level: number ) {
 		this._pointLevel = level;
+		this._pointCandidates.clear();
 		if ( Number.isFinite( level ) ) {
 			this.Points ??= new CsSdfPointCloud( this._scene );
 			this.Points.Show( this._reveal );
@@ -116,10 +122,39 @@ export class CsSdfMeshLayer {
 
 	private readonly _nodes: SdfNodes | null;
 
-	/** Far chunks (and a fractal, once told) drawn as points. */
+	/** Chunks whose level and screen footprint qualify for points. */
 	public Points: CsSdfPointCloud | null;
 
 	private _pointLevel: number;
+
+	private _view: Camera | null = null;
+
+	private _viewHeight = 0;
+
+	private readonly _footprints = new WeakMap<SdfChunk, {
+		Sphere: Sphere; Size: number;
+	}>();
+
+	/**
+	 * Keep visible point footprints below two physical pixels. The nearer
+	 * mesh stays until 1.5 px, so camera motion inside the band is stable.
+	 * Without a view, standalone layers retain their level-only selection.
+	 */
+	public UpdateView( camera: Camera, height: number ): void {
+		this._view = camera;
+		this._viewHeight = height;
+		if ( this._pointCandidates.size > 0 ) {
+			camera.updateMatrixWorld();
+			this._pointCandidates.forEach( this.UpdateChunkView );
+		}
+	}
+
+	private readonly UpdateChunkView = ( chunk: SdfChunk ): void => {
+		if ( this.AsPoints( chunk ) === this._drawn.has( chunk.Key ) ) {
+			this._structure++;
+			this.Draw( chunk );
+		}
+	};
 
 	public constructor(
 		private readonly _scene: Object3D,
@@ -248,6 +283,7 @@ export class CsSdfMeshLayer {
 	/** Drops every chunk (a new scene). */
 	public Clear(): void {
 		this._chunks.clear();
+		this._pointCandidates.clear();
 		for ( const key of [ ...this._drawn.keys() ] ) {
 			this.Drop( key );
 		}
@@ -259,37 +295,49 @@ export class CsSdfMeshLayer {
 		this._structure++;
 		for ( const key of update.Removed ) {
 			this._chunks.delete( key );
+			this._pointCandidates.delete( key );
 			this.Drop( key );
 		}
 		for ( const chunk of update.Built ) {
 			this._chunks.set( chunk.Key, chunk );
-			const drawn = this._drawn.get( chunk.Key );
-
-			if ( this.AsPoints( chunk ) ) {
-				this.Drop( chunk.Key );
-				this.Points!.Set( chunk, this.Colors( chunk ) );
-				continue;
+			this._pointCandidates.delete( chunk.Key );
+			if ( ( chunk.Level ?? 0 ) >= this._pointLevel
+				&& chunk.Mesh.Indices.length > 0 ) {
+				this._pointCandidates.set( chunk.Key, chunk );
 			}
-			this.Points?.Remove( chunk.Key );
-			if ( drawn && chunk.Mesh.Indices.length > 0 ) {
-				// rebuilt: the same mesh object, a new geometry in the batch
-				const geometry = this.Geometry( chunk );
-				const shadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+			// Rebuilds may reuse the chunk object with new vertex arrays.
+			this._footprints.delete( chunk );
+			this.Draw( chunk );
+		}
+	}
 
-				drawn.mesh.geometry.dispose();
-				drawn.mesh.geometry = geometry;
-				drawn.mesh.castShadow = shadow;
-				if ( shadow !== drawn.shadow ) {
-					this.Place( drawn, drawn.cut );
-				} else {
-					drawn.batch!.Replace( drawn, geometry );
-				}
-				continue;
-			}
+	private Draw( chunk: SdfChunk ): void {
+		const drawn = this._drawn.get( chunk.Key );
+
+		if ( this.AsPoints( chunk ) ) {
 			this.Drop( chunk.Key );
-			if ( chunk.Mesh.Indices.length > 0 ) {
-				this._drawn.set( chunk.Key, this.Build( chunk ) );
+			this.Points!.Set( chunk, this.Colors( chunk ) );
+			return;
+		}
+		this.Points?.Remove( chunk.Key );
+		if ( drawn && chunk.Mesh.Indices.length > 0 ) {
+			// rebuilt: the same mesh object, a new geometry in the batch
+			const geometry = this.Geometry( chunk );
+			const shadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
+
+			drawn.mesh.geometry.dispose();
+			drawn.mesh.geometry = geometry;
+			drawn.mesh.castShadow = shadow;
+			if ( shadow !== drawn.shadow ) {
+				this.Place( drawn, drawn.cut );
+			} else {
+				drawn.batch!.Replace( drawn, geometry );
 			}
+			return;
+		}
+		this.Drop( chunk.Key );
+		if ( chunk.Mesh.Indices.length > 0 ) {
+			this._drawn.set( chunk.Key, this.Build( chunk ) );
 		}
 	}
 
@@ -416,10 +464,44 @@ export class CsSdfMeshLayer {
 		this.Points?.Remove( key );
 	}
 
-	/** A chunk far enough, or a fractal told to be points entirely. */
+	/** A candidate with a small enough footprint when a view is known. */
 	private AsPoints( chunk: SdfChunk ): boolean {
-		return ( chunk.Level ?? 0 ) >= this._pointLevel
-			&& chunk.Mesh.Indices.length > 0;
+		if ( ( chunk.Level ?? 0 ) < this._pointLevel
+			|| chunk.Mesh.Indices.length === 0 ) {
+			return false;
+		}
+		const camera = this._view;
+
+		if ( !camera ) {
+			return true;
+		}
+		if ( this._viewHeight <= 0 ) {
+			return false;
+		}
+		let footprint = this._footprints.get( chunk );
+
+		if ( !footprint ) {
+			footprint = {
+				Sphere: new Box3().setFromArray( chunk.Mesh.Positions )
+					.getBoundingSphere( new Sphere() ),
+				Size: SplatSize( chunk.Mesh.Positions, chunk.Mesh.Indices ),
+			};
+			this._footprints.set( chunk, footprint );
+		}
+		const sphere = footprint.Sphere;
+		const center = sphere.center;
+		const view = camera.matrixWorldInverse.elements;
+		const depth = -( view[2]! * center.x + view[6]! * center.y
+			+ view[10]! * center.z + view[14]! ) - sphere.radius;
+
+		if ( depth <= 0 ) {
+			return false;
+		}
+		const projection = camera.projectionMatrix.elements;
+		const pixels = footprint.Size * Math.abs( projection[5]! )
+			* this._viewHeight / 2 / ( projection[15] === 0 ? depth : 1 );
+
+		return pixels <= ( this._drawn.has( chunk.Key ) ? 1.5 : 2 );
 	}
 }
 

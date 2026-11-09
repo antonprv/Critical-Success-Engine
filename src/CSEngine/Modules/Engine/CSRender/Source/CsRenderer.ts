@@ -439,11 +439,14 @@ export class CsRenderer {
 		return this._three;
 	}
 
+	private _viewportHeight = 1;
+
 	/** The canvas's size in CSS pixels and the device's pixel ratio. */
 	public Resize( width: number, height: number, ratio: number ): void {
 		this._three.setPixelRatio( ratio );
 		// an OffscreenCanvas has no style to change
 		this._three.setSize( width, height, false );
+		this._viewportHeight = Math.floor( height * ratio );
 	}
 
 	private _compiling: Promise<void> = Promise.resolve();
@@ -569,6 +572,7 @@ export class CsRenderer {
 
 	/** The same prepared pools, SDF layers and lights for warm-up and draws. */
 	private Prepare( scene: CsScene ): void {
+		scene.ViewportHeight = this._viewportHeight;
 		// shadows need depth textures compared on sampling: not on WebGL1
 		this._three.shadowMap.enabled = scene.Lights.Shadows
 			&& this.Backend !== "WebGL1";

@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BatchedMesh, InstancedBufferAttribute, Mesh, Scene } from "three/webgpu";
+import { BatchedMesh, InstancedBufferAttribute, Mesh, OrthographicCamera, PerspectiveCamera, Scene } from "three/webgpu";
 import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
 import { CsSdfPointCloud } from "../Source/Csr/CsSdfPoints";
 import { CsDefaultPalette, CsSdfMeshLayer, CsSdfRenderReceiver } from "../Source/Csr/Index";
@@ -99,6 +99,77 @@ describe( "the mesh tier on CSRender", () => {
 		expect( layer.Points!.Count ).toBe( 3 );
 		layer.Apply( { Built: [], Removed: [ "far" ], Remaining: 0 } );
 		expect( layer.Points!.Count ).toBe( 0 );
+		layer.Dispose();
+	} );
+
+	it( "bounds point footprints across camera motion, zoom and resolution without toggling in the transition band", () => {
+		const layer = new CsSdfMeshLayer( new Scene(), null, { PointLevel: 2 } );
+		const camera = new PerspectiveCamera( 90, 1, 0.1, 1000 );
+		const chunk = Chunk( "far", 2 );
+
+		camera.position.z = 10;
+		layer.UpdateView( camera, 100 );
+		layer.Apply( { Built: [ chunk, Chunk( "empty", 2, true ), Chunk( "near" ) ], Removed: [], Remaining: 0 } );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		const color = layer.MeshOf( "far" )!.geometry.getAttribute( "color" ).array.slice();
+
+		layer.Hold();
+		camera.position.z = 60;
+		layer.UpdateView( camera, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		expect( layer.Points!.Count ).toBe( 3 );
+		expect( layer.Points!.Mesh.visible ).toBe( false );
+		expect( layer.Points!.Mesh.geometry.getAttribute( "cseShade" ).array.slice( 0, 9 ) ).toEqual( color );
+		// A rebuild may reuse the chunk object with a different footprint.
+		chunk.Mesh.Positions = chunk.Mesh.Positions.map( ( value ) => value * 10 );
+		layer.Apply( { Built: [ chunk ], Removed: [], Remaining: 0 } );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		chunk.Mesh.Positions = chunk.Mesh.Positions.map( ( value ) => value / 10 );
+		layer.Apply( { Built: [ chunk ], Removed: [], Remaining: 0 } );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		camera.position.z = 40;
+		layer.UpdateView( camera, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		layer.Reveal();
+		camera.position.z = 30;
+		layer.UpdateView( camera, 100 );
+		expect( layer.Points!.Count ).toBe( 0 );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		const mesh = layer.MeshOf( "far" );
+
+		camera.position.z = 40;
+		layer.UpdateView( camera, 100 );
+		expect( layer.MeshOf( "far" ) ).toBe( mesh );
+		camera.position.z = 60;
+		layer.UpdateView( camera, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		layer.UpdateView( camera, 200 );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		layer.UpdateView( camera, 0 );
+		expect( layer.Points!.Count ).toBe( 0 );
+		camera.position.z = -5;
+		layer.UpdateView( camera, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		const ortho = new OrthographicCamera( -50, 50, 50, -50, 0.1, 1000 );
+
+		ortho.position.z = 60;
+		layer.UpdateView( ortho, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		ortho.zoom = 3;
+		ortho.updateProjectionMatrix();
+		layer.UpdateView( ortho, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		layer.PointLevel = Infinity;
+		ortho.zoom = 0.1;
+		ortho.updateProjectionMatrix();
+		layer.UpdateView( ortho, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeDefined();
+		layer.PointLevel = 2;
+		layer.UpdateView( ortho, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
+		layer.Apply( { Built: [], Removed: [ "far" ], Remaining: 0 } );
+		layer.UpdateView( camera, 100 );
+		expect( layer.MeshOf( "far" ) ).toBeUndefined();
 		layer.Dispose();
 	} );
 

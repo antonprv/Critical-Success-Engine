@@ -267,7 +267,10 @@ export class CsSdfPointCloud {
 }
 
 /** Mean shortest triangle edge: independent of vertex storage order. */
-function SplatSize( positions: Float32Array, indices: Uint16Array ): number {
+export function SplatSize(
+	positions: Float32Array,
+	indices: Uint16Array,
+): number {
 	let sum = 0;
 	let count = 0;
 

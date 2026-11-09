@@ -245,7 +245,8 @@ export class CsSdfRenderReceiver {
 		spacing: number,
 	): boolean {
 		this._world?.Nodes.SetFormula( base, box, spacing );
-		// A fractal is the field itself: points, not a triangle cage.
+		// Every fractal level may use points when its screen footprint
+		// is small.
 		if ( this._world ) {
 			this._layer.PointLevel = 0;
 		}
@@ -471,6 +472,9 @@ export class CsSdfRenderReceiver {
 				}
 				proxies?.Update();
 				march?.Update();
+				this._layer.UpdateView(
+					this._scene.Camera, this._scene.ViewportHeight,
+				);
 				this._layer.AssignCuts();
 				world.Grass?.Update(
 					( now - last ) / 1000,
