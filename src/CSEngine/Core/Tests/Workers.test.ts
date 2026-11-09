@@ -1359,6 +1359,7 @@ describe( "RenderWorker", () => {
 			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
 			Post: vi.fn( ( task: () => void ) => task() ),
 			Compile: vi.fn( async () => undefined ),
+			Warm: vi.fn( async (): Promise<void> => undefined ),
 			Resources: { "Gpu.textures": 2 },
 			loop: null as ( () => void ) | null,
 			afterRender: null as ( () => void ) | null,
@@ -1509,6 +1510,28 @@ describe( "RenderWorker", () => {
 			"PhysicsSnapshots.leases": 0,
 		} );
 		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
+	} );
+
+	it( "acknowledges shader sync only after the scene variants finish, including without SDF", async () => {
+		const { scene } = await Start();
+		let finish!: () => void;
+
+		scene.Warm.mockImplementationOnce( () => new Promise<void>( ( resolve ) => {
+			finish = resolve;
+		} ) );
+		const port = await Init();
+
+		port.Receive( { operation: RendOpType.Sync, token: 81, shaders: true } );
+		await flush();
+		expect( scene.Warm ).toHaveBeenCalledOnce();
+		expect( port.sent ).not.toContainEqual( { type: RenderMsg.SyncAck, token: 81 } );
+		finish();
+		await flush();
+		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 81 } );
+		scene.Warm.mockRejectedValueOnce( new Error( "temporary compile failure" ) );
+		port.Receive( { operation: RendOpType.Sync, token: 82, shaders: true } );
+		await flush();
+		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 82 } );
 	} );
 
 	it( "takes the console's frame limits and reports what the GPU holds", async () => {

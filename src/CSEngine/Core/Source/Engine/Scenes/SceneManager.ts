@@ -224,6 +224,13 @@ export class SceneManager {
 		await Yield();
 		this._engine.World.FlushLifecycle();
 		this._engine.Physics.Flush();
+		this._engine.Ui.LoadProgress( sceneId, "Compiling shaders…", 0.98 );
+		if ( !( await WithTimeout( this._engine.Render.Sync( true ), 30_000 ) ) ) {
+			Logger.LogWarning(
+				"[SceneManager] the scene shaders did not compile in time; "
+					+ `continuing "${ sceneId }" anyway.`,
+			);
+		}
 
 		this._currentId = sceneId;
 		this._engine.Ui.LoadProgress( sceneId, "Done", 1 );

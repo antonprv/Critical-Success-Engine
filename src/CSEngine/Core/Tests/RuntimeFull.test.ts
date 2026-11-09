@@ -151,6 +151,8 @@ describe( "GameLogicRuntime - the corners", () => {
 			await vi.advanceTimersByTimeAsync( 30_000 );
 			// physics never answers the reset either
 			await vi.advanceTimersByTimeAsync( 15_000 );
+			// The renderer also never answers the final shader barrier.
+			await vi.advanceTimersByTimeAsync( 30_000 );
 			await boot;
 
 			expect( String( log.error.mock.calls[0]![0] ) )
@@ -407,6 +409,7 @@ describe( "SceneManager - an SDF scene", () => {
 		// warm-up.
 		harness.AckSyncs();
 		await vi.advanceTimersByTimeAsync( 1_000 );
+		harness.AckSyncs();
 		await boot;
 		expect( log.warn.mock.calls.some(
 			( c ) => String( c[0] ).includes( "was not meshed in time" ),
@@ -434,6 +437,8 @@ describe( "SceneManager - an SDF scene", () => {
 			harness.sdf.Receive( { Type: "meshed", Epoch: 1 } );
 			await vi.advanceTimersByTimeAsync( 30_000 );
 			await vi.advanceTimersByTimeAsync( 1_000 );
+			// The final barrier has the same deadline after startup.
+			await vi.advanceTimersByTimeAsync( 30_000 );
 			await boot;
 			expect(
 				log.warn.mock.calls.some(
@@ -448,6 +453,36 @@ describe( "SceneManager - an SDF scene", () => {
 } );
 
 describe( "SceneManager - the corners", () => {
+	it( "keeps loading open after startup until the final scene shader acknowledgement", async () => {
+		const harness = new Harness(
+			new SceneRegistry().Register( Scene( "a" ) )
+				.Register( Scene( "b", [ Ent( "B", [] ) ] ) ),
+		);
+
+		await harness.BootToScene();
+		harness.ClearSent();
+		harness.ui.sent.length = 0;
+		const loading = harness.runtime.Context.Scenes.Load( "b" );
+
+		await tick();
+		harness.AckSyncs();
+		let shaderSync: { token: number; } | undefined;
+
+		await vi.waitFor( () => {
+			shaderSync = ( harness.render.sent as Array<{
+				operation: RendOpType; shaders?: boolean; token: number;
+			}> ).find( ( command ) => command.operation === RendOpType.Sync && command.shaders );
+			expect( shaderSync ).toBeDefined();
+		} );
+		expect( harness.runtime.Context.World.FindByName( "B" ) ).toBeDefined();
+		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
+		expect( messages( harness.ui, UiMsg.LoadFinished ) ).toHaveLength( 0 );
+		harness.render.Receive( { type: RenderMsg.SyncAck, token: shaderSync!.token } );
+		await loading;
+		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
+		expect( messages( harness.ui, UiMsg.LoadFinished ) ).toHaveLength( 1 );
+	} );
+
 	it( "an unknown scene id is reported, not loaded", async () => {
 		const harness = new Harness(
 			new SceneRegistry().Register( Scene( "a" ) ),
@@ -490,6 +525,7 @@ describe( "SceneManager - the corners", () => {
 			// nobody acks the reset
 			await vi.advanceTimersByTimeAsync( 10_000 );
 			await vi.advanceTimersByTimeAsync( 1_000 );
+			await vi.advanceTimersByTimeAsync( 30_000 );
 			await boot;
 
 			expect(

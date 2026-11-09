@@ -136,5 +136,13 @@ describe( "a new mesh's shader", () => {
 		await rejected;
 		await second;
 		expect( three.compileAsync ).toHaveBeenCalledTimes( 3 );
+		const prepare = vi.fn();
+
+		scene.BeforeRender.push( prepare );
+		await renderer.Compile( mesh, scene );
+		expect( prepare ).toHaveBeenCalledOnce();
+		await renderer.Compile( scene.Scene, scene );
+		expect( prepare ).toHaveBeenCalledTimes( 2 );
+		expect( three.compileAsync ).toHaveBeenLastCalledWith( scene.Scene, scene.Camera, scene.Scene );
 	} );
 } );

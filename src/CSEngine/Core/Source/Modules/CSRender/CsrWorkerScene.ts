@@ -290,6 +290,11 @@ export class CsrWorkerScene implements WorkerScene {
 		return this._renderer.Compile( mesh, this.Csr );
 	}
 
+	public async Warm(): Promise<void> {
+		await this.Csr.Compiled;
+		await this.Compile( this.Csr.Scene );
+	}
+
 	private readonly _posted: Array<() => void> = [];
 
 	/** Queues work onto the frame loop and wakes it. */

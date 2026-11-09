@@ -43,6 +43,8 @@ export interface WorkerScene {
 	Drain( budget: number ): boolean;
 	/** Compiles a mesh's shaders for this scene, without drawing it. */
 	Compile( mesh: unknown ): Promise<void>;
+	/** Compiles the current scene's actual draw variants after queued materials. */
+	Warm(): Promise<void>;
 	RunRenderLoop(
 		beforeRender: () => boolean | void, afterRender?: () => void,
 	): void;

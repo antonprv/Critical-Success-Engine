@@ -52,6 +52,29 @@ const Init = ( more: Record<string, unknown> = {} ) => ( {
 } ) as Parameters<typeof CsrWorkerScene.Create>[0];
 
 describe( "the render worker's scene on CSRender", () => {
+	it( "warms actual scene objects after pending materials have been installed", async () => {
+		const { three, Make } = Three();
+		const scene = await CsrWorkerScene.Create( Init(), { Make } );
+		let finish!: () => void;
+
+		vi.mocked( three.compileAsync ).mockImplementationOnce( () => new Promise<void>( ( resolve ) => {
+			finish = resolve;
+		} ) );
+		scene.Csr.Spawn( 42, { Kind: "Box", Size: [ 1, 1, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ] );
+		const warming = scene.Warm();
+
+		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalledOnce() );
+		expect( scene.Csr.Ready( 42 ) ).toBe( false );
+		finish();
+		await warming;
+		expect( scene.Csr.Ready( 42 ) ).toBe( true );
+		expect( three.compileAsync ).toHaveBeenCalledTimes( 2 );
+		expect( three.compileAsync ).toHaveBeenLastCalledWith(
+			scene.Csr.Scene, scene.Csr.Camera, scene.Csr.Scene,
+		);
+		scene.Csr.Clear();
+	} );
+
 	it( "starts on the page's canvas with what it asked for, and is sized", async () => {
 		const { three, Make } = Three();
 		const scene = await CsrWorkerScene.Create( Init( { gpu: "webgl2", antialias: "msaa", gl1Bare: true } ), { Make } );

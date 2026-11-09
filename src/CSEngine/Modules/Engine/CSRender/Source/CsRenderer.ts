@@ -447,9 +447,12 @@ export class CsRenderer {
 	 * can: KHR_parallel_shader_compile on WebGL2), without drawing it.
 	 */
 	public Compile( object: unknown, scene: CsScene ): Promise<void> {
-		const pending = this._compiling.then(
-			() => this._three.compileAsync( object, scene.Camera, scene.Scene ),
-		);
+		const pending = this._compiling.then( () => {
+			this.Prepare( scene );
+			return this._three.compileAsync(
+				object, scene.Camera, scene.Scene,
+			);
+		} );
 
 		// SDF, pools and ordinary meshes share one renderer's mutable compiler.
 		// A failed variant must not prevent the next queued variant compiling.
@@ -498,10 +501,8 @@ export class CsRenderer {
 		timer?.End( "render.fence", begin );
 	}
 
-	private Encode( scene: CsScene ): void {
-		const timer = this.Timer;
-		let begin = timer?.Begin() ?? 0;
-
+	/** The same prepared pools, SDF layers and lights for warm-up and draws. */
+	private Prepare( scene: CsScene ): void {
 		// shadows need depth textures compared on sampling: not on WebGL1
 		this._three.shadowMap.enabled = scene.Lights.Shadows
 			&& this.Backend !== "WebGL1";
@@ -518,6 +519,13 @@ export class CsRenderer {
 		if ( this.Backend === "WebGL1" ) {
 			CpuMorph( scene.Scene );
 		}
+	}
+
+	private Encode( scene: CsScene ): void {
+		const timer = this.Timer;
+		let begin = timer?.Begin() ?? 0;
+
+		this.Prepare( scene );
 		if ( timer ) {
 			timer.End( "render.prepare", begin );
 			begin = timer.Begin();

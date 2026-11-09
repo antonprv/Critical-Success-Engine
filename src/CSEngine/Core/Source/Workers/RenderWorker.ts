@@ -404,10 +404,11 @@ function HandleGameLogicMessage(
 				token: message.token,
 			} );
 
-			// The loading screen stays up until the SDF shaders exist, so the
-			// first frame is not empty, then shadows, then the world.
-			if ( message.shaders && sdfReceiver ) {
-				void sdfReceiver.Ready().then( ack, ack );
+			// The same compiler covers the SDF layers and actual scene meshes,
+			// including instanced and shadow variants created by script startup.
+			if ( message.shaders ) {
+				void ( sdfReceiver?.Ready() ?? Promise.resolve() )
+					.then( () => renderScene.Warm() ).then( ack, ack );
 			} else {
 				ack();
 			}
