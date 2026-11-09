@@ -10,6 +10,9 @@ import {
 	Vector2,
 	WebGPURenderer,
 	Color,
+	Mesh,
+	Scene as SceneClass,
+	ShadowNode,
 	RenderTarget as RenderTargetClass,
 	type Camera,
 	type RenderTarget,
@@ -445,6 +448,10 @@ export class CsRenderer {
 
 	private _compiling: Promise<void> = Promise.resolve();
 
+	private readonly _shadowCompiles = new Map<CsScene, {
+		Node: ShadowNode; Scene: Scene; Target: RenderTarget;
+	}>();
+
 	/**
 	 * Compiles an object's material for a scene (in parallel where the GPU
 	 * can: KHR_parallel_shader_compile on WebGL2), without drawing it.
@@ -455,6 +462,10 @@ export class CsRenderer {
 			await this._three.compileAsync(
 				object, scene.Camera, scene.Scene,
 			);
+			if ( object instanceof Mesh && object.castShadow
+				&& scene.Lights.Shadows && this.Backend !== "WebGL1" ) {
+				await this.CompileShadow( object, scene );
+			}
 			await this._three._pipelines?.whenReady?.();
 		} );
 
@@ -462,6 +473,57 @@ export class CsRenderer {
 		// A failed variant must not prevent the next queued variant compiling.
 		this._compiling = pending.catch( () => undefined );
 		return pending;
+	}
+
+	/**
+	 * A stable override scene keeps live draws untouched between compiler
+	 * turns.
+	 */
+	private async CompileShadow( object: Mesh, scene: CsScene ): Promise<void> {
+		let context = this._shadowCompiles.get( scene );
+
+		if ( !context ) {
+			const node = new ShadowNode(
+				scene.Lights.Sun,
+				scene.Lights.Sun.shadow,
+			);
+			const shadowScene = new SceneClass();
+
+			shadowScene.overrideMaterial = node.getShadowMaterial();
+			context = {
+				Node: node,
+				Scene: shadowScene,
+				Target: new RenderTargetClass( 1, 1 ),
+			};
+			this._shadowCompiles.set( scene, context );
+		}
+		const light = scene.Lights.Sun;
+
+		light.updateMatrixWorld();
+		light.target.updateMatrixWorld();
+		light.shadow.updateMatrices( light );
+		const camera = light.shadow.camera.clone();
+
+		camera.coordinateSystem = scene.Camera.coordinateSystem;
+		camera.updateProjectionMatrix();
+		const renderer = this._three as unknown as PassRenderer;
+		const previous = renderer.getRenderTarget();
+		let compiling: Promise<void>;
+
+		try {
+			renderer.setRenderTarget( context.Target );
+			// init has already finished. compileAsync captures this target
+			// before its first yield, then restores it around each later
+			// compiler turn.
+			compiling = this._three.compileAsync(
+				object,
+				camera,
+				context.Scene,
+			);
+		} finally {
+			renderer.setRenderTarget( previous );
+		}
+		await compiling;
 	}
 
 	/** Times the parts of each frame (null: not timed). */
@@ -748,6 +810,11 @@ export class CsRenderer {
 		for ( const pipeline of this._pipelines.values() ) {
 			pipeline.dispose();
 		}
+		for ( const context of this._shadowCompiles.values() ) {
+			context.Node.dispose();
+			context.Target.dispose();
+		}
+		this._shadowCompiles.clear();
 		this._three.dispose();
 	}
 

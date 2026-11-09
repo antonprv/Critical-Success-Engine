@@ -57,6 +57,19 @@ const _compileYieldInterval = 8;
 // Too many pipelines in flight stall the rendering of new frames.
 const _maxCompilingPipelines = 16;
 
+// CSE: renderObject temporarily changes these on an override material.
+const _compileOverrideKeys = [
+	'colorNode', 'depthNode', 'positionNode', 'alphaTest', 'alphaMap', 'transparent',
+	'displacementMap', 'displacementScale', 'displacementBias'
+];
+const _captureCompileOverride = ( material ) => {
+
+	const state = {};
+	for ( const key of _compileOverrideKeys ) state[ key ] = material[ key ];
+	return state;
+
+};
+
 /**
  * Yields to the main thread during an async compilation, but only after a time
  * budget, so the compilation does not wait for a new task or frame after every
@@ -1197,21 +1210,22 @@ class Renderer {
 
 			this._beginPreCompile( precompilationState );
 
-			const renderObject = this._objects.get( item.object, item.material, item.scene, item.camera, item.lightsNode, item.renderContext, item.clippingContext, item.passId );
-			renderObject.drawRange = item.object.geometry.drawRange;
-			renderObject.group = item.group;
+			try {
+				const renderObject = this._objects.get( item.object, item.material, item.scene, item.camera, item.lightsNode, item.renderContext, item.clippingContext, item.passId );
+				renderObject.drawRange = item.object.geometry.drawRange;
+				renderObject.group = item.group;
 
-			await this._nodes.getForRenderAsync( renderObject, yieldPreCompile );
-			this._nodes.updateBefore( renderObject );
-			this._geometries.updateForRender( renderObject );
-			this._nodes.updateForRender( renderObject );
-			this._bindings.updateForRender( renderObject );
-			this._pipelines.getForRender( renderObject, pipelinePromises );
-			this._nodes.updateAfter( renderObject );
-
-			this._finishPreCompile();
-
-			precompilationState.item = null;
+				await this._nodes.getForRenderAsync( renderObject, yieldPreCompile );
+				this._nodes.updateBefore( renderObject );
+				this._geometries.updateForRender( renderObject );
+				this._nodes.updateForRender( renderObject );
+				this._bindings.updateForRender( renderObject );
+				this._pipelines.getForRender( renderObject, pipelinePromises );
+				this._nodes.updateAfter( renderObject );
+			} finally {
+				if ( this._precompilationState === precompilationState ) this._finishPreCompile();
+				precompilationState.item = null;
+			}
 
 			if ( pipelinePromises.length > 0 ) {
 
@@ -1250,9 +1264,13 @@ class Renderer {
 	 */
 	_beginPreCompile( precompilationState ) {
 
-		const { useFrameBufferTarget, renderTarget, renderContext, item } = precompilationState;
+		const { renderTarget, renderContext, item } = precompilationState;
 
-		if ( useFrameBufferTarget === true ) this.setRenderTarget( renderTarget );
+		// CSE: explicit shadow targets also need restoring around scheduler yields.
+		precompilationState.previousTarget = this.getRenderTarget();
+		precompilationState.previousCubeFace = this._activeCubeFace;
+		precompilationState.previousMipmap = this._activeMipmapLevel;
+		this.setRenderTarget( renderTarget, precompilationState.activeCubeFace, precompilationState.activeMipmapLevel );
 
 		if ( item !== null ) {
 
@@ -1261,6 +1279,14 @@ class Renderer {
 
 			precompilationState.materialSide = item.material.side;
 			item.material.side = item.side;
+			if ( item.overrideState !== null ) {
+
+				precompilationState.overrideState = _captureCompileOverride( item.material );
+				precompilationState.sourceMaterial = this._currentSourceMaterial;
+				Object.assign( item.material, item.overrideState );
+				this._currentSourceMaterial = item.sourceMaterial;
+
+			}
 
 		}
 
@@ -1283,11 +1309,17 @@ class Renderer {
 	 */
 	_finishPreCompile() {
 
-		const { useFrameBufferTarget, outputRenderTarget, activeCubeFace, activeMipmapLevel, previousRenderContext, item, materialSide } = this._precompilationState;
+		const { previousRenderContext, item, materialSide } = this._precompilationState;
 
-		if ( useFrameBufferTarget === true ) this.setRenderTarget( outputRenderTarget, activeCubeFace, activeMipmapLevel );
+		this.setRenderTarget( this._precompilationState.previousTarget, this._precompilationState.previousCubeFace, this._precompilationState.previousMipmap );
 
 		if ( item !== null ) item.material.side = materialSide;
+		if ( item !== null && item.overrideState !== null ) {
+
+			Object.assign( item.material, this._precompilationState.overrideState );
+			this._currentSourceMaterial = this._precompilationState.sourceMaterial;
+
+		}
 
 		this._currentRenderContext = previousRenderContext;
 
@@ -4198,6 +4230,9 @@ class Renderer {
 				object,
 				material,
 				side: material.side,
+				// CSE: build the graph that existed before renderObject restored it.
+				overrideState: this._currentSourceMaterial !== null ? _captureCompileOverride( material ) : null,
+				sourceMaterial: this._currentSourceMaterial,
 				scene,
 				camera,
 				lightsNode,
