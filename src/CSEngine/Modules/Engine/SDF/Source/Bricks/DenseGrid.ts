@@ -36,7 +36,8 @@ export class DenseSdfGrid {
 
 	/**
 	 * Per texel (x fastest): distance, material, second material, then the mix
-	 * (5 bits) and the layer (3 bits).
+	 * (5 bits) and the layer (3 bits). Only Slices' inclusive z range is stored;
+	 * Resolution, Min and Size still describe the whole box.
 	 */
 	public readonly Data: Uint8Array;
 
@@ -57,14 +58,26 @@ export class DenseSdfGrid {
 	private readonly _changes: EditWatcher;
 
 	/**
+	 * Clipped texel bounds for a bounded dirty batch, reused between updates.
+	 */
+	private readonly _dirtyBounds = new Int32Array( 64 * 6 );
+
+	/** Global z slices owned by this grid (the default owns the whole box). */
+	public readonly Slices: Readonly<[ number, number ]>;
+
+	/**
 	 * @param texels Texels along the box's longest axis; the others get as
 	 * many as fit the same spacing.
+	 * @param seed Owned bytes for the current field; skips initial sampling.
+	 * @param slices Inclusive global z range owned by this grid.
 	 */
 	public constructor(
 		public readonly Field: SdfField,
 		bounds: Aabb,
 		texels: number,
 		rangeSpacings = 8,
+		seed?: Uint8Array,
+		slices?: Readonly<[ number, number ]>,
 	) {
 		const sx = bounds[3]! - bounds[0]!;
 		const sy = bounds[4]! - bounds[1]!;
@@ -79,9 +92,23 @@ export class DenseSdfGrid {
 		this.Resolution = [ nx, ny, nz ];
 		this.Min = [ bounds[0]!, bounds[1]!, bounds[2]! ];
 		this.Size = [ nx * h, ny * h, nz * h ];
-		this.Data = new Uint8Array( nx * ny * nz * TexelBytes );
+		this.Slices = slices ?? [ 0, nz - 1 ];
+		const [ first, last ] = this.Slices;
+
+		if ( first < 0 || last >= nz || last < first
+			|| !Number.isInteger( first ) || !Number.isInteger( last ) ) {
+			throw new Error( "The volume slices are invalid" );
+		}
+		const length = nx * ny * ( last - first + 1 ) * TexelBytes;
+
+		if ( seed && seed.length !== length ) {
+			throw new Error( "The volume seed has the wrong size" );
+		}
+		this.Data = seed ?? new Uint8Array( length );
 		this._changes = Field.Edits.Watch();
-		this.Sample( 0, 0, 0, nx - 1, ny - 1, nz - 1 );
+		if ( !seed ) {
+			this.Sample( 0, 0, 0, nx - 1, ny - 1, nz - 1 );
+		}
 	}
 
 	/** World distance a byte of 0 or 255 stands for. */
@@ -103,6 +130,14 @@ export class DenseSdfGrid {
 		// original sampling path instead of scanning a quadratic tail.
 		const scanEnd = boxes.length <= 64 ? boxes.length : 0;
 
+		for ( let index = 0; index < scanEnd; index++ ) {
+			this.TexelBounds(
+				Expanded( boxes[index]!, this.Range + this.Spacing ),
+				this._dirtyBounds,
+				index * 6,
+			);
+		}
+
 		for ( let index = 0; index < boxes.length; index++ ) {
 			const box = boxes[index]!;
 			let repeated = false;
@@ -119,9 +154,25 @@ export class DenseSdfGrid {
 			if ( repeated ) {
 				continue;
 			}
-			written += this.SampleBox(
-				Expanded( box, this.Range + this.Spacing ),
-			);
+			if ( scanEnd > 0 ) {
+				const at = index * 6;
+				const bounds = this._dirtyBounds;
+
+				written += this.Sample(
+					bounds[at]!,
+					bounds[at + 1]!,
+					bounds[at + 2]!,
+					bounds[at + 3]!,
+					bounds[at + 4]!,
+					bounds[at + 5]!,
+					index + 1,
+					scanEnd,
+				);
+			} else {
+				written += this.SampleBox(
+					Expanded( box, this.Range + this.Spacing ),
+				);
+			}
 		}
 		if ( written > 0 ) {
 			this.Version++;
@@ -136,26 +187,39 @@ export class DenseSdfGrid {
 
 	/** Re-samples the texels inside a world box; returns how many. */
 	private SampleBox( box: Aabb ): number {
+		const bounds = this._dirtyBounds;
+
+		this.TexelBounds( box, bounds, 0 );
+		return this.Sample( bounds[0]!, bounds[1]!, bounds[2]!,
+			bounds[3]!, bounds[4]!, bounds[5]! );
+	}
+
+	private TexelBounds( box: Aabb, target: Int32Array, at: number ): void {
 		const [ nx, ny, nz ] = this.Resolution;
-		const Lo = ( axis: number ): number => FMath.Max(
-			0,
-			FMath.Ceil( ( box[axis]! - this.Min[axis]! ) / this.Spacing - 0.5 ),
+		const Lo = ( axis: number, n: number ): number => FMath.Min(
+			n,
+			FMath.Max(
+				0,
+				FMath.Ceil(
+					( box[axis]! - this.Min[axis]! ) / this.Spacing - 0.5,
+				),
+			),
 		);
-		const Hi = ( axis: number, n: number ): number => FMath.Min(
-			n - 1,
-			FMath.Floor(
-				( box[axis + 3]! - this.Min[axis]! ) / this.Spacing - 0.5,
+		const Hi = ( axis: number, n: number ): number => FMath.Max(
+			-1,
+			FMath.Min(
+				n - 1, FMath.Floor(
+					( box[axis + 3]! - this.Min[axis]! ) / this.Spacing - 0.5,
+				),
 			),
 		);
 
-		return this.Sample(
-			Lo( 0 ),
-			Lo( 1 ),
-			Lo( 2 ),
-			Hi( 0, nx ),
-			Hi( 1, ny ),
-			Hi( 2, nz ),
-		);
+		target[at] = Lo( 0, nx );
+		target[at + 1] = Lo( 1, ny );
+		target[at + 2] = Lo( 2, nz );
+		target[at + 3] = Hi( 0, nx );
+		target[at + 4] = Hi( 1, ny );
+		target[at + 5] = Hi( 2, nz );
 	}
 
 	private Sample(
@@ -165,16 +229,24 @@ export class DenseSdfGrid {
 		x1: number,
 		y1: number,
 		z1: number,
+		skipStart = 0,
+		skipEnd = 0,
 	): number {
 		if ( x0 > x1 || y0 > y1 || z0 > z1 ) {
+			return 0;
+		}
+		const first = FMath.Max( z0, this.Slices[0] );
+		const last = FMath.Min( z1, this.Slices[1] );
+
+		if ( first > last ) {
 			return 0;
 		}
 
 		const h = this.Spacing;
 		const [ mx, my, mz ] = this.Min;
 
-		this.Written[0] = FMath.Min( this.Written[0], z0 );
-		this.Written[1] = FMath.Max( this.Written[1], z1 );
+		this.Written[0] = FMath.Min( this.Written[0], first );
+		this.Written[1] = FMath.Max( this.Written[1], last );
 		const [ nx, ny ] = this.Resolution;
 		const range = this.Range;
 		const field = this.Field;
@@ -194,30 +266,66 @@ export class DenseSdfGrid {
 		// EncodeDistance clamps at RANGE_SPACINGS spacings: scale the
 		// spacing so the clamp lands at this grid's range
 		const unit = range / RANGE_SPACINGS;
+		let written = 0;
 
-		for ( let z = z0; z <= z1; z++ ) {
+		// Compile the original region before clipping work to our z partition:
+		// all partitions retain the sequential sampler's candidate program.
+		for ( let z = first; z <= last; z++ ) {
 			const wz = mz + ( z + 0.5 ) * h;
 
 			for ( let y = y0; y <= y1; y++ ) {
 				const wy = my + ( y + 0.5 ) * h;
-				let at = ( x0 + y * nx + z * nx * ny ) * TexelBytes;
+				let x = x0;
 
-				for ( let x = x0; x <= x1; x++ ) {
-					const d = program.Distance( mx + ( x + 0.5 ) * h, wy, wz );
+				while ( x <= x1 ) {
+					let through = x;
+					let until = x1 + 1;
 
-					this.Data[at] = EncodeDistance( d, unit );
-					this.Data[at + 1] = program.LastMaterial & 0xff;
-					this.Data[at + 2] = program.LastMaterialB & 0xff;
-					// the mix in 5 bits, the layer in 3
-					this.Data[at + 3] = ( Math.round(
-						program.LastMix * 31,
-					) << 3 )
-						| ( program.LastLayer & 7 );
-					at += TexelBytes;
+					// Keep each region's original candidate program. Only omit
+					// texels a later region overwrites, preserving its last
+					// writer.
+					for ( let next = skipStart; next < skipEnd; next++ ) {
+						const at = next * 6;
+						const bounds = this._dirtyBounds;
+
+						if ( y < bounds[at + 1]! || y > bounds[at + 4]!
+							|| z < bounds[at + 2]! || z > bounds[at + 5]! ) {
+							continue;
+						}
+						if ( bounds[at]! <= x ) {
+							through = FMath.Max( through, bounds[at + 3]! + 1 );
+						} else {
+							until = FMath.Min( until, bounds[at]! );
+						}
+					}
+					if ( through > x ) {
+						x = through;
+						continue;
+					}
+					let at = ( x + y * nx
+						+ ( z - this.Slices[0] ) * nx * ny ) * TexelBytes;
+
+					written += until - x;
+					for ( ; x < until; x++ ) {
+						const d = program.Distance(
+							mx + ( x + 0.5 ) * h,
+							wy,
+							wz,
+						);
+
+						this.Data[at] = EncodeDistance( d, unit );
+						this.Data[at + 1] = program.LastMaterial & 0xff;
+						this.Data[at + 2] = program.LastMaterialB & 0xff;
+						// the mix in 5 bits, the layer in 3
+						this.Data[at + 3] = ( Math.round(
+							program.LastMix * 31,
+						) << 3 ) | ( program.LastLayer & 7 );
+						at += TexelBytes;
+					}
 				}
 			}
 		}
-		return ( x1 - x0 + 1 ) * ( y1 - y0 + 1 ) * ( z1 - z0 + 1 );
+		return written;
 	}
 }
 

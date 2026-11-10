@@ -63,6 +63,7 @@ function Wire(
 	fetch = vi.fn( async ( _url: string ) => new ArrayBuffer( 0 ) ),
 	pool: { Workers?: number; PoolMs?: number; } = { Workers: 2 },
 	ack = true,
+	spawn = () => new FakeWorker(),
 ) {
 	const render: SdfToRender[] = [];
 	const physics: SdfToPhysics[] = [];
@@ -85,7 +86,7 @@ function Wire(
 				) );
 			}
 		},
-	}, { Spawn: () => new FakeWorker(), Fetch: fetch, PoolMs: 0, ...pool } );
+	}, { Spawn: spawn, Fetch: fetch, PoolMs: 0, ...pool } );
 	const posted: ToSdfWorker[] = [];
 
 	client = new SdfClient( ( message ) => {
@@ -321,7 +322,7 @@ describe( "SdfWorkerHost", () => {
 	it(
 		"samples the base into a volume for the renderer, again after edits",
 		async () => {
-			const wired = Wire();
+			const wired = Wire( undefined, { Workers: 1 } );
 
 			wired.client.Load( Scene );
 			await Settle();
@@ -357,6 +358,7 @@ describe( "SdfWorkerHost", () => {
 			} );
 			wired.client.Tick( [ 0, 0, 0 ] );
 			await Settle();
+			wired.client.Tick( [ 0, 0, 0 ] );
 			expect( volumes() ).toHaveLength( 2 );
 
 			// only the slices the edit changed (here all of them: it reaches
@@ -369,6 +371,48 @@ describe( "SdfWorkerHost", () => {
 			expect( second.Data ).not.toEqual(
 				first.Volume.Data.slice( from, from + second.Data.length ),
 			);
+		},
+	);
+
+	it(
+		"publishes the sampled revision before its waiting meshes",
+		async () => {
+			const worker = new FakeWorker();
+			const wired = Wire( undefined, { Workers: 1 }, true, () => worker );
+
+			wired.client.Load( { ...Scene, Radius: 0 } );
+			await Settle();
+			await Mesh( wired );
+			worker.Manual = true;
+			wired.render.length = 0;
+			wired.client.Add(
+				{ Shape: SdfShape.Sphere, Position: [ 1, 1, 1 ] },
+			);
+			wired.client.Tick( [ 1, 1, 1 ] );
+			await Settle();
+			expect( worker.Volumes ).toHaveLength( 1 );
+			while ( worker.Held.length ) {
+				worker.Flush();
+			}
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.render.filter( ( m ) => m.Type === "chunks" ) )
+				.toHaveLength( 0 );
+			worker.FlushVolume();
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.render[0]!.Type ).toBe( "volume" );
+			expect( wired.render[1]!.Type ).toBe( "chunks" );
+			// An edit outside the sampled box still advances the volume
+			// revision.
+			worker.Manual = false;
+			wired.client.Add( {
+				Shape: SdfShape.Sphere, Position: [ 1000, 1000, 1000 ],
+			} );
+			wired.client.Tick( [ 1, 1, 1 ] );
+			await Settle();
+			wired.client.Tick( [ 1, 1, 1 ] );
+			wired.client.Load( null );
+			await Settle();
+			expect( worker.Terminated ).toBe( true );
 		},
 	);
 

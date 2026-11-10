@@ -13,17 +13,21 @@ import {
 	type SdfChunkSource,
 } from "../Mesh/MeshChunks";
 import type { SdfWorld } from "../World/SdfWorld";
-import type { FromMeshWorker, ToMeshWorker } from "./MeshWorkerHost";
+import type {
+	FromSdfMeshWorker, ToMeshWorker,
+} from "./MeshWorkerHost";
+import { type DenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** What the pool needs of a worker (a Worker, or a stand-in in tests). */
 export interface MeshWorkerPort {
 	postMessage( message: ToMeshWorker, transfer?: Transferable[] ): void;
-	onmessage: ( ( event: { data: FromMeshWorker; } ) => void ) | null;
+	onmessage: ( ( event: { data: FromSdfMeshWorker; } ) => void ) | null;
 	terminate(): void;
 }
 
 export interface MeshWorkersOptions extends MeshChunksOptions {
-	/** Workers in the pool. Default: the cores but one, at least 1. */
+	/** Workers in the pool. Default: up to four, leaving one logical core. */
 	Workers?: number;
 	/** Chunks a worker is given at once. Default 2. */
 	InFlight?: number;
@@ -36,6 +40,11 @@ interface WorkerSlot {
 
 /** Workers that mesh chunks for the physics' moving edits. */
 const PhysicsSlots = 2;
+
+interface VolumeUpdate {
+	Version: number;
+	Volumes: SdfVolumeData[];
+}
 
 /**
  * The mesh tier meshed in parallel (sdf-design.md 9.6, 22.3): the same area and
@@ -68,6 +77,16 @@ export class SdfMeshWorkers implements SdfChunkSource {
 
 	private readonly _baked: BakedChanges | null;
 
+	private _volumeRequested = -1;
+
+	private _volumeBusy = 0;
+
+	private _volumeReady: VolumeUpdate | null = null;
+
+	private _volumeSlices: SdfVolumeData[] = [];
+
+	private _volumeWorkers: WorkerSlot[] = [];
+
 	public constructor(
 		private readonly _world: SdfWorld,
 		options: MeshWorkersOptions,
@@ -78,7 +97,10 @@ export class SdfMeshWorkers implements SdfChunkSource {
 
 		const count = options.Workers ?? FMath.Max(
 			1,
-			( globalThis.navigator?.hardwareConcurrency ?? 2 ) - 1,
+			FMath.Min(
+				4,
+				( globalThis.navigator?.hardwareConcurrency ?? 2 ) - 1,
+			),
 		);
 		// the workers start from the world as it is now; the deltas
 		// collected so far are in it already
@@ -117,7 +139,38 @@ export class SdfMeshWorkers implements SdfChunkSource {
 
 	/** Chunks queued or being meshed. */
 	public get Pending(): number {
-		return this._chunks.Pending + this._latest.size;
+		return this._chunks.Pending + this._latest.size
+			+ this._volumeBusy
+			+ ( this._volumeRequested >= 0
+				&& this._volumeRequested < this._world.Edits.Version ? 1 : 0 );
+	}
+
+	/** Seed disjoint partitions without repeating the initial volume sample. */
+	public SetVolume( bounds: Aabb, texels: number, grid: DenseSdfGrid ): void {
+		const [ nx, ny, nz ] = grid.Resolution;
+		const count = Math.min( 4, this._workers.length, nz );
+		const slice = nx * ny * TexelBytes;
+
+		this._volumeWorkers = this._workers.slice( 0, count );
+		for ( let i = 0; i < count; i++ ) {
+			const first = Math.floor( nz * i / count );
+			const last = Math.floor( nz * ( i + 1 ) / count ) - 1;
+			const data = grid.Data.slice( first * slice, ( last + 1 ) * slice );
+
+			this._volumeWorkers[i]!.Port.postMessage( {
+				Type: "volume-init", Bounds: bounds, Texels: texels,
+				RangeSpacings: grid.RangeSpacings, Data: data,
+				Slices: [ first, last ],
+			}, [ data.buffer ] );
+		}
+		this._volumeRequested = this._world.Edits.Version;
+	}
+
+	public TakeVolume(): VolumeUpdate | null {
+		const ready = this._volumeReady;
+
+		this._volumeReady = null;
+		return ready;
 	}
 
 	/** The chunks a box reaches (see SdfMeshChunks.ChunksIn). */
@@ -179,6 +232,16 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	}
 
 	public Update(): MeshChunksUpdate {
+		// Keep the mesh replicas on the in-flight volume's snapshot. Advancing
+		// them on every tick would replace waiting meshes with newer versions
+		// before the volume catches up, starving publication under steady
+		// edits.
+		if ( this._volumeBusy || this._volumeReady ) {
+			const built = this._ready;
+
+			this._ready = [];
+			return { Built: built, Removed: [], Remaining: this.Pending };
+		}
 		const delta = this._world.Edits.TakeDelta();
 
 		if ( new Uint32Array( delta, 0, 1 )[0]! > 0 ) {
@@ -202,6 +265,21 @@ export class SdfMeshWorkers implements SdfChunkSource {
 					Type: "delta", Delta: own,
 					...this._baked ? { Baked: patch ?? null } : {},
 				}, patch instanceof ArrayBuffer ? [ own, patch ] : [ own ] );
+			}
+		}
+		// A single outstanding refresh shares the ordinary pool capacity.
+		// Deltas ahead of it on the same port define its exact field version.
+		if ( this._volumeRequested >= 0 && !this._volumeBusy
+			&& !this._volumeReady
+			&& this._volumeRequested < this._world.Edits.Version
+			&& this._volumeWorkers.every(
+				( slot ) => slot.Busy < this._inFlight,
+			) ) {
+			this._volumeRequested = this._world.Edits.Version;
+			this._volumeBusy = this._volumeWorkers.length;
+			for ( const slot of this._volumeWorkers ) {
+				slot.Busy++;
+				slot.Port.postMessage( { Type: "volume" } );
 			}
 		}
 		this._chunks.Collect();
@@ -261,8 +339,20 @@ export class SdfMeshWorkers implements SdfChunkSource {
 		this._chunks.Dispose();
 	}
 
-	private Receive( slot: WorkerSlot, message: FromMeshWorker ): void {
+	private Receive( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
 		slot.Busy--;
+		if ( message.Type === "volume" ) {
+			if ( message.Volume ) {
+				this._volumeSlices.push( message.Volume );
+			}
+			if ( --this._volumeBusy === 0 ) {
+				this._volumeReady = {
+					Version: message.Version, Volumes: this._volumeSlices,
+				};
+				this._volumeSlices = [];
+			}
+			return;
+		}
 		if ( message.Physics ) {
 			this._physicsBusy--;
 			this._physicsReady.push( {

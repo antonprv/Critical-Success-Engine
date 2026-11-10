@@ -342,6 +342,19 @@ describe( "dense grid (M0)", () => {
 		} );
 		grid.Refresh();
 	} );
+	bench( "re-sample eight overlapping hole moves in one batch", () => {
+		for ( let i = 0; i < 8; i++ ) {
+			time += 0.002;
+			field.Edits.Update( hole.Id, {
+				Position: [
+					Math.sin( time ) * 3.5,
+					0.2,
+					Math.cos( time ) * 3.5,
+				],
+			} );
+		}
+		grid.Refresh();
+	} );
 } );
 
 describe( "gameplay queries", () => {

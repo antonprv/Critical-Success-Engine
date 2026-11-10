@@ -4,6 +4,8 @@
 import {
 	MeshWorkerHost,
 	type FromMeshWorker,
+	type FromSdfMeshWorker,
+	type FromVolumeWorker,
 	type MeshWorkerPort,
 	type ToMeshWorker,
 } from "../Source/Index";
@@ -12,13 +14,15 @@ import {
 export class FakeWorker implements MeshWorkerPort {
 	public readonly Host = new MeshWorkerHost();
 
-	public onmessage: ( ( event: { data: FromMeshWorker; } ) => void )
+	public onmessage: ( ( event: { data: FromSdfMeshWorker; } ) => void )
 		| null = null;
 
 	public Terminated = false;
 
 	/** Replies waiting for Flush (with Manual), else sent on a microtask. */
 	public readonly Held: FromMeshWorker[] = [];
+
+	public readonly Volumes: FromVolumeWorker[] = [];
 
 	public constructor( public Manual = false ) {
 	}
@@ -35,10 +39,17 @@ export class FakeWorker implements MeshWorkerPort {
 			return;
 		}
 
-		const copy = structuredClone( reply.Message );
+		const copy = structuredClone(
+			reply.Message,
+			{ transfer: reply.Transfer },
+		);
 
 		if ( this.Manual ) {
-			this.Held.push( copy );
+			if ( copy.Type === "volume" ) {
+				this.Volumes.push( copy );
+			} else {
+				this.Held.push( copy );
+			}
 		} else {
 			queueMicrotask( () => this.onmessage?.( { data: copy } ) );
 		}
@@ -48,6 +59,10 @@ export class FakeWorker implements MeshWorkerPort {
 		const [ message ] = this.Held.splice( index, 1 );
 
 		this.onmessage?.( { data: message! } );
+	}
+
+	public FlushVolume(): void {
+		this.onmessage?.( { data: this.Volumes.shift()! } );
 	}
 
 	public terminate(): void {

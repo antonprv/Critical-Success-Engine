@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeWorker } from "./FakeWorker";
 import {
 	CreateAabb,
+	DenseSdfGrid,
 	EditList,
 	GroundPlane,
 	CreateMeshWorker,
@@ -85,6 +86,76 @@ afterEach( () => {
 } );
 
 describe( "SdfMeshWorkers", () => {
+	it( "waits for every volume partition and assembles exact bytes", () => {
+		const world = NewWorld();
+		const workers: FakeWorker[] = [];
+		const pool = new SdfMeshWorkers(
+			world, { ...Options, Workers: 4 }, () => {
+				const worker = new FakeWorker( true );
+
+				workers.push( worker );
+				return worker;
+			},
+		);
+		const bounds = CreateAabb( -4, -2, -4, 4, 4, 4 );
+		const grid = new DenseSdfGrid( world.Field, bounds, 16 );
+
+		pool.SetVolume( bounds, 16, grid );
+		world.Edits.Add( { Shape: SdfShape.Sphere } );
+		grid.Refresh();
+		pool.Update();
+		for ( const worker of workers.slice( 0, 3 ) ) {
+			worker.FlushVolume();
+			expect( pool.TakeVolume() ).toBeNull();
+		}
+		workers[3]!.FlushVolume();
+		const result = pool.TakeVolume()!;
+		const joined = new Uint8Array( grid.Data.length );
+		const slice = grid.Resolution[0] * grid.Resolution[1] * 4;
+
+		for ( const volume of result.Volumes ) {
+			joined.set( volume.Data, ( volume.First ?? 0 ) * slice );
+		}
+		expect( result.Version ).toBe( world.Edits.Version );
+		expect( joined ).toEqual( grid.Data );
+		grid.Dispose();
+		pool.Dispose();
+	} );
+	it( "refreshes one volume at a time within pool capacity", async () => {
+		const world = NewWorld();
+		const worker = new FakeWorker( true );
+		const pool = new SdfMeshWorkers(
+			world, { ...Options, Workers: 1, InFlight: 1 }, () => worker,
+		);
+		const bounds = CreateAabb( -4, -2, -4, 4, 4, 4 );
+		const grid = new DenseSdfGrid( world.Field, bounds, 16 );
+		const initial = grid.Data.slice();
+
+		pool.SetVolume( bounds, 16, grid );
+		expect( pool.TakeVolume() ).toBeNull();
+		pool.Update(); // the only slot is already occupied by a mesh
+		world.Edits.Add( { Shape: SdfShape.Sphere } );
+		pool.Update();
+		expect( worker.Volumes ).toHaveLength( 0 );
+		worker.Flush();
+		pool.Update();
+		expect( worker.Volumes ).toHaveLength( 1 );
+		expect( worker.Held ).toHaveLength( 0 );
+		world.Edits.Add( { Shape: SdfShape.Sphere, Position: [ 1, 0, 0 ] } );
+		pool.Update();
+		expect( worker.Volumes ).toHaveLength( 1 );
+		worker.FlushVolume();
+		pool.Update(); // unread volume must not be replaced
+		expect( worker.Volumes ).toHaveLength( 0 );
+		expect( pool.TakeVolume()!.Version ).toBe( 1 );
+		pool.Update();
+		expect( worker.Volumes ).toHaveLength( 1 );
+		worker.FlushVolume();
+		expect( pool.TakeVolume()!.Version ).toBe( 2 );
+		expect( grid.Data ).toEqual( initial ); // seed ownership stayed local
+		grid.Dispose();
+		pool.Dispose();
+	} );
 	it.each( [ true, false, null ] )(
 		"ships baked fold results once while sparse replicas keep replaying "
 			+ "folds (isolation=%s)",
@@ -369,7 +440,7 @@ describe( "SdfMeshWorkers", () => {
 		expect( made[0]![1] ).toEqual( { type: "module" } );
 	} );
 
-	it( "uses all cores but one by default", () => {
+	it( "caps the default pool while leaving one logical core", () => {
 		vi.stubGlobal( "navigator", { hardwareConcurrency: 6 } );
 		expect(
 			new SdfMeshWorkers(
@@ -377,7 +448,7 @@ describe( "SdfMeshWorkers", () => {
 				Options,
 				() => new FakeWorker(),
 			).Workers,
-		).toBe( 5 );
+		).toBe( 4 );
 		vi.stubGlobal( "navigator", undefined );
 		expect(
 			new SdfMeshWorkers(
@@ -390,6 +461,57 @@ describe( "SdfMeshWorkers", () => {
 } );
 
 describe( "MeshWorkerHost", () => {
+	it( "seeds a volume, transfers exact changed slices and resets it", () => {
+		const host = new MeshWorkerHost();
+		const init: ToMeshWorker = {
+			Type: "init", Base: null, Edits: null, Version: 0,
+			CellSize: 0.25, ChunkCells: 8, Ao: false,
+		};
+
+		expect( () => host.Handle( { Type: "volume" } ) )
+			.toThrow( "no volume" );
+		host.Handle( init );
+		const edits = new EditList();
+		const field = new SdfField( edits );
+		const bounds = CreateAabb( -10, -10, -10, 10, 10, 10 );
+		const grid = new DenseSdfGrid( field, bounds, 40 );
+		const seed = {
+			Type: "volume-init" as const, Bounds: bounds, Texels: 40,
+			RangeSpacings: grid.RangeSpacings, Data: grid.Data.slice(),
+		};
+
+		host.Handle( seed );
+		host.Handle( { ...seed, Data: grid.Data.slice() } );
+		expect( host.Handle( { Type: "volume" } ).Message.Volume ).toBeNull();
+		for ( const radius of [ 1, 30 ] ) {
+			edits.Add(
+				{ Shape: SdfShape.Sphere, Params: [ radius, 0, 0, 0 ] },
+			);
+			host.Handle( { Type: "delta", Delta: edits.TakeDelta() } );
+			grid.Refresh();
+
+			const reply = host.Handle( { Type: "volume" } );
+			const volume = reply.Message.Volume!;
+			const [ first, last ] = grid.Written;
+			const slice = 40 * 40 * 4;
+
+			expect( volume.Data ).toEqual(
+				grid.Data.slice( first * slice, ( last + 1 ) * slice ),
+			);
+			expect( volume.First ?? 0 ).toBe( first );
+			expect( volume.Resolution ).toEqual( grid.Resolution );
+			expect( volume.Min ).toEqual( grid.Min );
+			expect( volume.Spacing ).toBe( grid.Spacing );
+			expect( volume.Range ).toBe( grid.Range );
+			expect( reply.Message.Version ).toBe( edits.Version );
+			expect( reply.Transfer ).toEqual( [ volume.Data.buffer ] );
+			structuredClone( reply.Message, { transfer: reply.Transfer } );
+		}
+		host.Handle( init );
+		expect( () => host.Handle( { Type: "volume" } ) )
+			.toThrow( "no volume" );
+		grid.Dispose();
+	} );
 	it( "refuses work before init and meshes a world without a base", () => {
 		const host = new MeshWorkerHost();
 

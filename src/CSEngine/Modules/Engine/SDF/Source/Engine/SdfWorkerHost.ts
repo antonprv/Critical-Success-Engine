@@ -3,7 +3,7 @@
 
 import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
 import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
-import { DenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
+import { DenseSdfGrid } from "../Bricks/DenseGrid";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { EditList } from "../Edits/EditList";
 import { GroundPlane } from "../Field/BaseLayers";
@@ -60,6 +60,8 @@ interface Loaded {
 	Meshed: boolean;
 	/** The world sampled for the renderer (null: the scene wants none). */
 	Volume: DenseSdfGrid | null;
+	/** Field revision already sent to the renderer's sampled volume. */
+	VolumeVersion: number;
 	/** The dynamic edits the physics feels (packed), as last told. */
 	Dynamic: Float32Array;
 	/** They changed since their chunks were last meshed for the physics. */
@@ -110,6 +112,9 @@ export class SdfWorkerHost {
 
 	/** The latest mesh of each chunk (what the physics gets again). */
 	private readonly _meshes = new Map<string, SdfChunk>();
+
+	/** Latest mesh per key waiting for its sampled field revision. */
+	private readonly _pendingVolume = new Map<string, SdfChunk>();
 
 	public constructor(
 		private readonly _ports: SdfHostPorts,
@@ -179,6 +184,7 @@ export class SdfWorkerHost {
 		this._loaded?.Volume?.Dispose();
 		this._loaded = null;
 		this._meshes.clear();
+		this._pendingVolume.clear();
 		this._ports.ToRender( {
 			Type: "begin",
 			Epoch: epoch,
@@ -241,6 +247,7 @@ export class SdfWorkerHost {
 			}, this._options.Spawn ),
 			Meshed: false,
 			Volume: null,
+			VolumeVersion: world.Edits.Version,
 			Dynamic: new Float32Array( 0 ),
 			DynamicDirty: false,
 			Touched: new Set(),
@@ -302,23 +309,18 @@ export class SdfWorkerHost {
 		const volume = new DenseSdfGrid( world.Field, bounds, texels );
 
 		this.SendVolume( this._epoch, volume );
+		this._loaded!.Pool.SetVolume( bounds, texels, volume );
+		// Queries read world.Field; the replica owns all subsequent sampling.
+		volume.Dispose();
 		return volume;
 	}
 
-	/**
-	 * The volume to the renderer: all of it, or (`written`) only the slices
-	 * the last Refresh wrote.
-	 */
+	/** The initial sampled volume to the renderer. */
 	private SendVolume(
 		epoch: number,
 		volume: DenseSdfGrid,
-		written = false,
 	): void {
-		const slice = volume.Resolution[0] * volume.Resolution[1] * TexelBytes;
-		const [ z0, z1 ] = written
-			? volume.Written
-			: [ 0, volume.Resolution[2] - 1 ];
-		const data = volume.Data.slice( z0 * slice, ( z1 + 1 ) * slice );
+		const data = volume.Data.slice();
 
 		this._ports.ToRender( {
 			Type: "volume",
@@ -329,7 +331,6 @@ export class SdfWorkerHost {
 				Min: volume.Min,
 				Spacing: volume.Spacing,
 				Range: volume.Range,
-				...z0 > 0 || z1 < volume.Resolution[2] - 1 ? { First: z0 } : {},
 			},
 		}, [ data.buffer ] );
 	}
@@ -394,12 +395,35 @@ export class SdfWorkerHost {
 		}
 		loaded.PoolAt = now;
 		pool.CenterOn( ...message.Focus );
-		if ( loaded.Volume && loaded.Volume.Refresh() > 0 ) {
-			this.SendVolume( epoch, loaded.Volume, true );
+		const volume = pool.TakeVolume();
+
+		if ( volume ) {
+			loaded.VolumeVersion = volume.Version;
+			for ( const part of volume.Volumes ) {
+				this._ports.ToRender( {
+					Type: "volume", Epoch: epoch, Volume: part,
+				}, [ part.Data.buffer as ArrayBuffer ] );
+			}
 		}
 
 		const update = pool.Update();
 
+		if ( loaded.Volume ) {
+			for ( const chunk of update.Built ) {
+				this._pendingVolume.set( chunk.Key, chunk );
+			}
+			for ( const key of update.Removed ) {
+				this._pendingVolume.delete( key );
+			}
+			update.Built = [];
+			for ( const [ key, chunk ] of this._pendingVolume ) {
+				if ( chunk.Version <= loaded.VolumeVersion ) {
+					update.Built.push( chunk );
+					this._pendingVolume.delete( key );
+				}
+			}
+			update.Remaining += this._pendingVolume.size;
+		}
 		this.Publish( epoch, update );
 		this.MeshDynamic( loaded );
 		if ( !loaded.Meshed && update.Remaining === 0

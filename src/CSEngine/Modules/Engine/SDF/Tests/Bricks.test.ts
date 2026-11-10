@@ -27,12 +27,90 @@ import {
 	MapTexelSolid,
 	RANGE_SPACINGS,
 	SdfField,
+	SdfOp,
+	SdfProgram,
 	SdfShape,
 	SdfVolume,
+	type Aabb,
 } from "../Source/Index";
 
 const OverlapGridHash =
 	"3ba92b3f80853030fe91c3475062554c01cc0e65485989230d23178500a63645";
+
+it( "partitions z storage while retaining exact candidate programs", () => {
+	const edits = new EditList();
+	const field = new SdfField( edits, new GroundPlane( 0 ) );
+	const bounds = CreateAabb( -8, -8, -8, 8, 8, 8 );
+	const whole = new DenseSdfGrid( field, bounds, 32 );
+	const slices: Array<[ number, number ]> = [
+		[ 0, 7 ],
+		[ 8, 19 ],
+		[ 20, 31 ],
+	];
+	const parts = slices.map( ( pair ) => new DenseSdfGrid(
+		field, bounds, 32, 8, undefined, pair,
+	) );
+	const same = (): void => {
+		const joined = new Uint8Array( whole.Data.length );
+		let offset = 0;
+
+		for ( const part of parts ) {
+			joined.set( part.Data, offset );
+			offset += part.Data.length;
+		}
+		expect( joined ).toEqual( whole.Data );
+	};
+
+	same();
+	for ( const z of [ -7, 7, 0 ] ) {
+		for ( let i = 0; i < 3; i++ ) {
+			edits.Add( {
+				Shape: SdfShape.Sphere, Position: [ i * 0.5, 0, z ],
+				Params: [ 1, 0, 0, 0 ], MaterialId: i + 1,
+			} );
+		}
+		const written = whole.Refresh();
+
+		expect( parts.reduce( ( n, p ) => n + p.Refresh(), 0 ) )
+			.toBe( written );
+		same();
+	}
+	for ( const pair of [
+		[ -1, 1 ],
+		[ 0, 99 ],
+		[ 2, 1 ],
+		[ 0.5, 1 ],
+		[ 0, 1.5 ],
+	] ) {
+		expect( () => new DenseSdfGrid(
+			field, bounds, 32, 8, undefined, pair as [ number, number ],
+		) ).toThrow( "slices are invalid" );
+	}
+	whole.Dispose();
+	parts.forEach( ( p ) => p.Dispose() );
+} );
+
+it(
+	"accepts an owned volume seed without sampling and validates its size",
+	() => {
+		const field = new SdfField( new EditList(), new GroundPlane( 0 ) );
+		const bounds = CreateAabb( -2, -2, -2, 2, 2, 2 );
+		const grid = new DenseSdfGrid( field, bounds, 8 );
+		const sample = vi.spyOn( field, "Compile" );
+		const seed = grid.Data.slice();
+		const replica = new DenseSdfGrid( field, bounds, 8, 8, seed );
+
+		expect( sample ).not.toHaveBeenCalled();
+		expect( replica.Data ).toBe( seed );
+		expect( replica.Refresh() ).toBe( 0 );
+		expect( () => new DenseSdfGrid(
+			field, bounds, 8, 8, new Uint8Array( 1 ),
+		) ).toThrow( "wrong size" );
+		grid.Dispose();
+		replica.Dispose();
+		sample.mockRestore();
+	},
+);
 
 describe( "brick codec", () => {
 	it( "encodes distances into a byte around 0.5", () => {
@@ -491,6 +569,100 @@ describe( "SdfVolume", () => {
 } );
 
 describe( "DenseSdfGrid", () => {
+	it(
+		"samples overlapping dirty texels once with the original last writer",
+		() => {
+			const edits = new EditList();
+			const field = new SdfField( edits, new GroundPlane( 0 ) );
+			const bounds = CreateAabb( -3, -3, -3, 3, 3, 3 );
+			const grid = new DenseSdfGrid( field, bounds, 30, 1 );
+			const watch = edits.Watch();
+			let current: Aabb[] = [];
+
+			vi.spyOn( edits, "Watch" ).mockReturnValue( {
+				Take: () => current, Stop: () => undefined,
+			} );
+			const reference = new DenseSdfGrid( field, bounds, 30, 1 );
+
+			for ( const [ x, y, z ] of [
+				[ 0, 0, 0 ],
+				[ 0.4, 0, 0 ],
+				[ 0.8, 0, 0 ],
+				[ -0.8, 0, 0 ],
+				[ 0, 1.8, 0 ],
+				[ 0, -1.8, 0 ],
+				[ 0, 0, 1.8 ],
+				[ 0, 0, -1.8 ],
+				[ 2.6, 0.4, 0 ],
+				[ -2.6, 0, 0 ],
+			] ) {
+				edits.Add( {
+					Shape: SdfShape.Sphere,
+					Position: [ x!, y!, z! ],
+					Params: [ 0.7, 0, 0, 0 ],
+					Op: SdfOp.SmoothUnion,
+					SmoothK: 0.2,
+					MaterialId: edits.Count + 1,
+					Layer: edits.Count % 3,
+				} );
+			}
+			const boxes = watch.Take();
+			const distance = vi.spyOn( SdfProgram.prototype, "Distance" );
+			const written = grid.Refresh();
+			const visits = distance.mock.calls.map(
+				( point ) => point.join( "," ),
+			);
+
+			expect( visits ).toHaveLength( written );
+			expect( new Set( visits ).size ).toBe( written );
+			distance.mockRestore();
+			let repeated = 0;
+			let first = reference.Resolution[2];
+			let last = -1;
+
+			for ( const box of boxes ) {
+				current = [ box ];
+				repeated += reference.Refresh();
+				first = Math.min( first, reference.Written[0] );
+				last = Math.max( last, reference.Written[1] );
+			}
+			expect( written ).toBeLessThan( repeated * 0.8 );
+			expect( grid.Data ).toEqual( reference.Data );
+			expect( grid.Written ).toEqual( [ first, last ] );
+			expect( grid.Version ).toBe( 1 );
+			grid.Dispose();
+			reference.Dispose();
+			watch.Stop();
+		},
+	);
+
+	it(
+		"clips huge and unbounded dirty coordinates before integer storage",
+		() => {
+			const edits = new EditList();
+			const boxes = [ CreateAabb( 1e30, 0, 0, 2e30, 1, 1 ),
+				CreateAabb( -2e30, 0, 0, -1e30, 1, 1 ),
+				CreateAabb(
+					-Infinity,
+					-Infinity,
+					-Infinity,
+					Infinity,
+					Infinity,
+					Infinity,
+				) ];
+
+			vi.spyOn( edits, "Watch" ).mockReturnValue( {
+				Take: () => boxes, Stop: () => undefined,
+			} );
+			const grid = new DenseSdfGrid( new SdfField( edits ),
+				CreateAabb( -1, -1, -1, 1, 1, 1 ), 8, 1 );
+
+			expect( grid.Refresh() ).toBe( 8 ** 3 );
+			expect( grid.Written ).toEqual( [ 0, 7 ] );
+			grid.Dispose();
+		},
+	);
+
 	it(
 		"samples repeated edit bounds once while keeping the final material",
 		() => {

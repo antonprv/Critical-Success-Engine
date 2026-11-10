@@ -9,9 +9,21 @@ import { SdfField } from "../Field/SdfField";
 import { SdfMeshChunks } from "../Mesh/MeshChunks";
 import type { SdfMeshData } from "../Mesh/SurfaceNets";
 import { SdfWorld } from "../World/SdfWorld";
+import { DenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
+import type { Aabb } from "../Spatial/Aabb";
+import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** Main thread -> mesh worker. */
 export type ToMeshWorker =
+	| {
+		Type: "volume-init";
+		Bounds: Aabb;
+		Texels: number;
+		RangeSpacings: number;
+		Data: Uint8Array;
+		Slices?: Readonly<[ number, number ]>;
+	}
+	| { Type: "volume"; }
 	| {
 		Type: "init";
 		/** The baked base (SdfBakedLayer.Serialize), or none. */
@@ -70,6 +82,19 @@ export interface MeshWorkerReply {
 	Transfer: ArrayBuffer[];
 }
 
+export interface FromVolumeWorker {
+	Type: "volume";
+	Version: number;
+	Volume: SdfVolumeData | null;
+}
+
+export type FromSdfMeshWorker = FromMeshWorker | FromVolumeWorker;
+
+export interface VolumeWorkerReply {
+	Message: FromVolumeWorker;
+	Transfer: ArrayBuffer[];
+}
+
 /**
  * What a mesh worker does (the worker file only wires it to its port): a
  * replica of the world - the same baked base, the main world's deltas
@@ -87,9 +112,67 @@ export class MeshWorkerHost {
 
 	private _base: SdfBakedLayer | null = null;
 
-	public Handle( message: ToMeshWorker ): MeshWorkerReply | null {
+	private _volume: DenseSdfGrid | null = null;
+
+	public Handle(
+		message: Extract<ToMeshWorker, { Type: "mesh"; }>,
+	): MeshWorkerReply;
+	public Handle(
+		message: Extract<ToMeshWorker, { Type: "volume"; }>,
+	): VolumeWorkerReply;
+	public Handle( message: ToMeshWorker ):
+		MeshWorkerReply | VolumeWorkerReply | null;
+	public Handle( message: ToMeshWorker ):
+		MeshWorkerReply | VolumeWorkerReply | null {
 		switch ( message.Type ) {
+			case "volume-init":
+				this._volume?.Dispose();
+				this._volume = new DenseSdfGrid(
+					this.Ready()[1].Field, message.Bounds, message.Texels,
+					message.RangeSpacings, message.Data, message.Slices,
+				);
+				return null;
+			case "volume": {
+				const volume = this._volume;
+
+				if ( !volume ) {
+					throw new Error( "The mesh worker has no volume" );
+				}
+				if ( volume.Refresh() === 0 ) {
+					return {
+						Message: {
+							Type: "volume", Version: this._version,
+							Volume: null,
+						},
+						Transfer: [],
+					};
+				}
+
+				const slice = volume.Resolution[0] * volume.Resolution[1]
+					* TexelBytes;
+				const [ first, last ] = volume.Written;
+				const offset = volume.Slices[0];
+				const data = volume.Data.slice(
+					( first - offset ) * slice, ( last + 1 - offset ) * slice,
+				);
+
+				return {
+					Message: {
+						Type: "volume", Version: this._version,
+						Volume: {
+							Data: data, Resolution: volume.Resolution,
+							Min: volume.Min, Spacing: volume.Spacing,
+							Range: volume.Range,
+							...first > 0 || last < volume.Resolution[2] - 1
+								? { First: first } : {},
+						},
+					},
+					Transfer: [ data.buffer ],
+				};
+			}
 			case "init": {
+				this._volume?.Dispose();
+				this._volume = null;
 				const field = message.Base
 					? SdfWorld.FromBase(
 						message.Base,
