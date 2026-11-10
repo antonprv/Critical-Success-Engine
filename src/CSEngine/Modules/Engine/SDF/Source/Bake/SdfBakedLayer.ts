@@ -484,6 +484,17 @@ export class SdfBakedLayer implements SdfBaseLayer {
 		v: number,
 		w: number,
 	): number {
+		// Folds revisit stored nodes. At exact node coordinates all seven
+		// interpolations reproduce the byte; never snap nearby fractions.
+		if ( Number.isInteger( u ) && Number.isInteger( v )
+			&& Number.isInteger( w ) ) {
+			const node = brick * BAKED_BRICK_NODES
+				+ u
+				+ ( v + w * Nodes ) * Nodes;
+
+			this.SetMaterialFrom( this._materials, node * ( NodeBytes - 1 ) );
+			return ( this._distances[node]! / 255 - 0.5 ) * 2 * this.Range;
+		}
 		const x0 = FMath.Min( FMath.Floor( u ), Cells - 1 );
 		const y0 = FMath.Min( FMath.Floor( v ), Cells - 1 );
 		const z0 = FMath.Min( FMath.Floor( w ), Cells - 1 );

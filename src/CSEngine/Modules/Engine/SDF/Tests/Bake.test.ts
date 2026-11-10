@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import {
 	BAKED_MAGIC,
 	CreateAabb,
@@ -13,6 +14,7 @@ import {
 	SdfOp,
 	SdfShape,
 	SdfWorld,
+	SplatEdit,
 	type SdfEditInit,
 } from "../Source/Index";
 
@@ -61,6 +63,42 @@ function NearSurface( count: number ): Array<[ number, number, number ]> {
 }
 
 describe( "SdfBakedLayer", () => {
+	it.each( [
+		[
+			false,
+			"d57f571718be541dc918de0a8017ba4763eb1fd9b04fb4d893ce0adb20611d76",
+		],
+		[
+			true,
+			"9e5c30eca2553e6b79cb1a28110396fa8231c82db30001fca06a74b881579eba",
+		],
+	] as const )( "keeps baked bytes after repeated layered folds (carve=%s)",
+		( carve, expected ) => {
+			const edits = new EditList();
+
+			edits.Add( { Shape: SdfShape.Box, Position: [ 0, 1.6, -6 ],
+				Params: [ 3, 1.6, 0.4, 0 ], MaterialId: 3 } );
+			const base = SdfBakedLayer.Bake(
+				new SdfField( edits, new GroundPlane( 0 ) ),
+				{ Bounds: CreateAabb( -4, -2, -8, 4, 4, -4 ), Spacing: 0.2 },
+			);
+			const world = new SdfWorld( base, { MaxEdits: 2 } );
+
+			for ( let i = 0; i < 14; i++ ) {
+				world.Add( SplatEdit( {
+					Position: [ Math.sin( i * 1.7 ) * 1.8,
+						0.6 + ( i % 6 ) * 0.3, -5.6 ],
+					Normal: [ 0, 0, 1 ], Radius: 0.3, MaterialId: i % 7,
+					Layer: i % 3, Mask: i % 2 ? 65535 : 2, Carve: carve,
+				} ) );
+			}
+			// Captured from the previous full interpolation path, with
+			// non-binary spacing and material/layer changes between folds.
+			expect( createHash( "sha256" ).update(
+				new Uint8Array( base.Serialize() ),
+			)
+				.digest( "hex" ) ).toBe( expected );
+		} );
 	it(
 		"keeps the surface within quantization and never overshoots far away",
 		() => {

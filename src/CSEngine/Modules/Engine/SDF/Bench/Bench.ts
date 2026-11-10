@@ -57,12 +57,45 @@ import {
 	GroundPlane,
 	Overlaps,
 	SdfField,
+	SdfBakedLayer,
 	SdfOp,
 	SdfShape,
 	SdfVolume,
+	SdfWorld,
+	SplatEdit,
 	SphereAabb,
 	type SdfEdit,
 } from "../Source/Index";
+
+describe( "baked edit folding", () => {
+	const edits = new EditList();
+
+	edits.Add( { Shape: SdfShape.Box, Position: [ 0, 1.6, -6 ],
+		Params: [ 3, 1.6, 0.4, 0 ], MaterialId: 3 } );
+	const saved = SdfBakedLayer.Bake(
+		new SdfField( edits, new GroundPlane( 0 ) ),
+		{ Bounds: CreateAabb( -16, -2, -16, 16, 6, 16 ), Spacing: 0.12 },
+	).Serialize();
+
+	for ( const carve of [ false, true ] ) {
+		bench(
+			`${ carve ? "carve" : "splat" }: restore base, 40 edits, 32 folds`,
+			() => {
+				const world = new SdfWorld( SdfBakedLayer.Deserialize( saved ),
+					{ MaxEdits: 8 } );
+
+				for ( let i = 0; i < 40; i++ ) {
+					world.Add( SplatEdit( {
+						Position: [ Math.sin( i * 1.7 ) * 1.8,
+							0.6 + ( i % 6 ) * 0.3, -5.6 ],
+						Normal: [ 0, 0, 1 ], Radius: 0.3,
+						MaterialId: i % 7, Layer: i % 3,
+						Mask: i % 2 ? 65535 : 2, Carve: carve,
+					} ) );
+				}
+			} );
+	}
+} );
 
 /** The demo's showcase: ground, ball, round box, torus, tunnel, hole. */
 function Showcase(): { field: SdfField; hole: SdfEdit; } {
