@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
+import { SdfBakedLayer, type BakedChanges } from "../Bake/SdfBakedLayer";
 import type { Aabb } from "../Spatial/Aabb";
 import {
 	type ChunkJob,
@@ -65,6 +66,8 @@ export class SdfMeshWorkers implements SdfChunkSource {
 
 	private _physicsReady: SdfChunk[] = [];
 
+	private readonly _baked: BakedChanges | null;
+
 	public constructor(
 		private readonly _world: SdfWorld,
 		options: MeshWorkersOptions,
@@ -83,6 +86,9 @@ export class SdfMeshWorkers implements SdfChunkSource {
 
 		const base = _world.Base.Serialize();
 		const edits = _world.Edits.Serialize();
+
+		this._baked = _world.Base instanceof SdfBakedLayer
+			? _world.Base.WatchChanges() : null;
 
 		for ( let i = 0; i < count; i++ ) {
 			const slot: WorkerSlot = { Port: spawn(), Busy: 0 };
@@ -176,10 +182,26 @@ export class SdfMeshWorkers implements SdfChunkSource {
 		const delta = this._world.Edits.TakeDelta();
 
 		if ( new Uint32Array( delta, 0, 1 )[0]! > 0 ) {
+			const baked = this._baked?.Take();
+			// One immutable snapshot for all isolated workers. Later folds
+			// write the base, never this packet; port order supplies the
+			// version.
+			const shared = baked && typeof SharedArrayBuffer !== "undefined"
+				&& globalThis.crossOriginIsolated
+				? new SharedArrayBuffer( baked.byteLength ) : null;
+
+			if ( shared ) {
+				new Uint8Array( shared ).set( new Uint8Array( baked! ) );
+			}
+
 			for ( const slot of this._workers ) {
 				const own = delta.slice( 0 );
+				const patch = shared ?? baked?.slice( 0 );
 
-				slot.Port.postMessage( { Type: "delta", Delta: own }, [ own ] );
+				slot.Port.postMessage( {
+					Type: "delta", Delta: own,
+					...this._baked ? { Baked: patch ?? null } : {},
+				}, patch instanceof ArrayBuffer ? [ own, patch ] : [ own ] );
 			}
 		}
 		this._chunks.Collect();
@@ -230,6 +252,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	}
 
 	public Dispose(): void {
+		this._baked?.Stop();
 		for ( const slot of this._workers ) {
 			slot.Port.onmessage = null;
 			slot.Port.terminate();

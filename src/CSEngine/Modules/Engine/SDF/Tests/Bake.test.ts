@@ -63,6 +63,62 @@ function NearSurface( count: number ): Array<[ number, number, number ]> {
 }
 
 describe( "SdfBakedLayer", () => {
+	it(
+		"streams exact changed bytes through growth, free slots and coalesced "
+			+ "reuse",
+		() => {
+			const edits = new EditList();
+			const layer = Bake( new SdfField( edits ) );
+			const replica = SdfBakedLayer.Deserialize( layer.Serialize() );
+			const stream = layer.WatchChanges();
+			const second = layer.WatchChanges();
+			const apply = () => {
+				const packet = stream.Take()!;
+
+				expect( packet ).not.toBeNull();
+				replica.ApplyChanges(
+					structuredClone( packet, { transfer: [ packet ] } ),
+				);
+				expect( replica.Serialize() ).toEqual( layer.Serialize() );
+				expect( stream.Take() ).toBeNull();
+			};
+			const fold = ( radius: number, op = SdfOp.Union ) => {
+				const edit = edits.Add(
+					{ Shape: SdfShape.Sphere, Position: [ 0, 1, 0 ],
+						Params: [ radius, 0, 0, 0 ], Op: op, MaterialId: 7,
+						Layer: 1 },
+				);
+
+				layer.Fold( edit, edits.Reach( edit ) );
+				return edit;
+			};
+
+			expect( stream.Take() ).toBeNull();
+			fold( 1.2 );
+			apply(); // grows a previously empty base
+			fold( 2.5, SdfOp.Subtract );
+			expect( layer.BrickCount ).toBe( 0 );
+			apply(); // keeps the bytes of freed bricks
+			fold( 1.8 );
+			fold( 3, SdfOp.Subtract );
+			fold( 0.6 );
+			apply(); // several folds reuse and free slots before one packet
+			const packet = second.Take()!;
+			const initial = Bake( new SdfField( new EditList() ) );
+
+			initial.ApplyChanges( packet );
+			expect( initial.Serialize() ).toEqual( layer.Serialize() );
+			second.Stop();
+			stream.Stop();
+			const next = fold( 0.8 );
+
+			replica.Fold( next, edits.Reach( next ) );
+			expect( replica.Serialize() ).toEqual( layer.Serialize() );
+			expect( stream.Take() ).toBeNull();
+			expect( second.Take() ).toBeNull();
+		},
+	);
+
 	it.each( [
 		[
 			false,
@@ -83,6 +139,8 @@ describe( "SdfBakedLayer", () => {
 				{ Bounds: CreateAabb( -4, -2, -8, 4, 4, -4 ), Spacing: 0.2 },
 			);
 			const world = new SdfWorld( base, { MaxEdits: 2 } );
+			const replica = SdfBakedLayer.Deserialize( base.Serialize() );
+			const changes = base.WatchChanges();
 
 			for ( let i = 0; i < 14; i++ ) {
 				world.Add( SplatEdit( {
@@ -91,7 +149,14 @@ describe( "SdfBakedLayer", () => {
 					Normal: [ 0, 0, 1 ], Radius: 0.3, MaterialId: i % 7,
 					Layer: i % 3, Mask: i % 2 ? 65535 : 2, Carve: carve,
 				} ) );
+				const patch = changes.Take();
+
+				if ( patch ) {
+					replica.ApplyChanges( patch );
+				}
+				expect( replica.Serialize() ).toEqual( base.Serialize() );
 			}
+			changes.Stop();
 			// Captured from the previous full interpolation path, with
 			// non-binary spacing and material/layer changes between folds.
 			expect( createHash( "sha256" ).update(

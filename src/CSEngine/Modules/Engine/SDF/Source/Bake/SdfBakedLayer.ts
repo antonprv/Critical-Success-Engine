@@ -38,6 +38,15 @@ const RangeSpacings = BAKED_RANGE_SPACINGS;
 /** Byte offset of the cell arrays in the saved form. */
 const HeaderBytes = 56;
 
+/** An ordered worker stream of changed cells and already sampled bricks. */
+export interface BakedChanges {
+	Take(): ArrayBuffer | null;
+	Stop(): void;
+}
+
+/** Slot word, node bytes, then padding to keep every packet view aligned. */
+const PatchBrickBytes = 4 + BAKED_BRICK_NODES * NodeBytes + 3;
+
 export interface BakeOptions {
 	/** World box the bake covers (whole cells: it may grow a little). */
 	Bounds: Aabb;
@@ -98,6 +107,11 @@ export class SdfBakedLayer implements SdfBaseLayer {
 
 	/** Free brick slots (from bricks that stopped being needed). */
 	private readonly _free: number[] = [];
+
+	private readonly _changes = new Set<{
+		Cells: Set<number>;
+		Bricks: Set<number>;
+	}>();
 
 	private constructor(
 		min: [ number, number, number ],
@@ -259,6 +273,117 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			Hi( 1 ),
 			Hi( 2 ),
 		);
+	}
+
+	/**
+	 * Watch folds after a replica's initial Serialize. Take coalesces writes,
+	 * including slots freed or reused again before the next pool update.
+	 */
+	public WatchChanges(): BakedChanges {
+		const changes = { Cells: new Set<number>(), Bricks: new Set<number>() };
+
+		this._changes.add( changes );
+		return {
+			Take: () => {
+				if ( changes.Cells.size === 0 ) {
+					return null;
+				}
+				const buffer = new ArrayBuffer( 16 + changes.Cells.size * 16
+					+ changes.Bricks.size * PatchBrickBytes
+					+ this._free.length * 4 );
+				const words = new Uint32Array( buffer );
+				const signed = new Int32Array( buffer );
+				const floats = new Float32Array( buffer );
+				let at = 16;
+
+				new Uint32Array( buffer, 0, 4 ).set( [
+					changes.Cells.size, changes.Bricks.size,
+					this._brickCount, this._free.length,
+				] );
+				for ( const index of changes.Cells ) {
+					words[at / 4] = index;
+					signed[at / 4 + 1] = this._brickOf[index]!;
+					floats[at / 4 + 2] = this._center[index]!;
+					new Uint8Array( buffer, at + 12, CellBytes ).set(
+						this._cellMaterial.subarray(
+							index * CellBytes,
+							( index + 1 ) * CellBytes,
+						),
+					);
+					at += 16;
+				}
+				for ( const slot of changes.Bricks ) {
+					words[at / 4] = slot;
+					const node = slot * BAKED_BRICK_NODES;
+
+					new Uint8Array( buffer, at + 4, BAKED_BRICK_NODES ).set(
+						this._distances.subarray(
+							node,
+							node + BAKED_BRICK_NODES,
+						),
+					);
+					new Uint8Array( buffer, at + 4 + BAKED_BRICK_NODES,
+						BAKED_BRICK_NODES * ( NodeBytes - 1 ) ).set(
+						this._materials.subarray( node * ( NodeBytes - 1 ),
+							( node + BAKED_BRICK_NODES ) * ( NodeBytes - 1 ) ),
+					);
+					at += PatchBrickBytes;
+				}
+				new Uint32Array( buffer, at, this._free.length ).set(
+					this._free,
+				);
+				changes.Cells.clear();
+				changes.Bricks.clear();
+				return buffer;
+			},
+			Stop: () => {
+				this._changes.delete( changes );
+			},
+		};
+	}
+
+	/**
+	 * Apply a WatchChanges packet to the same initialized base, in port order.
+	 * This is an internal worker packet, not a saved-file format. No sampling
+	 * or quantization is repeated; even freed slot bytes remain identical.
+	 */
+	public ApplyChanges( buffer: ArrayBufferLike ): void {
+		const [ cells, bricks, count, free ] = new Uint32Array( buffer, 0, 4 );
+		const words = new Uint32Array( buffer );
+		const signed = new Int32Array( buffer );
+		const floats = new Float32Array( buffer );
+		let at = 16;
+
+		while ( this._brickCount < count! ) {
+			this.Grow();
+		}
+		for ( let i = 0; i < cells!; i++, at += 16 ) {
+			const index = words[at / 4]!;
+
+			this._brickOf[index] = signed[at / 4 + 1]!;
+			this._center[index] = floats[at / 4 + 2]!;
+			this._cellMaterial.set(
+				new Uint8Array( buffer, at + 12, CellBytes ),
+				index * CellBytes,
+			);
+		}
+		for ( let i = 0; i < bricks!; i++, at += PatchBrickBytes ) {
+			const node = words[at / 4]! * BAKED_BRICK_NODES;
+
+			this._distances.set(
+				new Uint8Array( buffer, at + 4, BAKED_BRICK_NODES ),
+				node,
+			);
+			this._materials.set(
+				new Uint8Array( buffer, at + 4 + BAKED_BRICK_NODES,
+					BAKED_BRICK_NODES * ( NodeBytes - 1 ) ),
+				node * ( NodeBytes - 1 ),
+			);
+		}
+		this._free.length = 0;
+		for ( const slot of new Uint32Array( buffer, at, free ) ) {
+			this._free.push( slot );
+		}
 	}
 
 	/**
@@ -433,6 +558,9 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	): void {
 		let slot = this._brickOf[index]!;
 
+		for ( const changes of this._changes ) {
+			changes.Cells.add( index );
+		}
 		this._center[index] = center;
 		this._cellMaterial.set( material, index * CellBytes );
 		if ( brick === null ) {
@@ -449,6 +577,9 @@ export class SdfBakedLayer implements SdfBaseLayer {
 
 		const at = slot * BAKED_BRICK_NODES;
 
+		for ( const changes of this._changes ) {
+			changes.Bricks.add( slot );
+		}
 		this._distances.set( brick.subarray( 0, BAKED_BRICK_NODES ), at );
 		this._materials.set(
 			brick.subarray( BAKED_BRICK_NODES ),

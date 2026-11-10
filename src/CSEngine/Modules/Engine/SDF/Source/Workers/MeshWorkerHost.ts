@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EditList } from "../Edits/EditList";
+import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
 import type { SdfEdit } from "../Edits/SdfEdit";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { SdfField } from "../Field/SdfField";
@@ -26,7 +27,15 @@ export type ToMeshWorker =
 		Skirts?: boolean;
 	}
 	/** EditList.TakeDelta of the main world. */
-	| { Type: "delta"; Delta: ArrayBuffer; }
+	| {
+		Type: "delta";
+		Delta: ArrayBuffer;
+		/**
+		 * Present for baked replicas: no repeated fold sampling (null:
+		 * unchanged).
+		 */
+		Baked?: ArrayBufferLike | null;
+	}
 	| {
 		Type: "mesh";
 		Job: number;
@@ -64,7 +73,8 @@ export interface MeshWorkerReply {
 /**
  * What a mesh worker does (the worker file only wires it to its port): a
  * replica of the world - the same baked base, the main world's deltas
- * replayed in order, folds included - and chunks meshed from it on request.
+ * replayed in order, with baked fold results supplied by the pool - and
+ * chunks meshed from it on request. Sparse bases replay the folds locally.
  * Messages on a port arrive in order, so a job always sees every edit sent
  * before it.
  */
@@ -74,6 +84,8 @@ export class MeshWorkerHost {
 	private _edits: EditList | null = null;
 
 	private _version = 0;
+
+	private _base: SdfBakedLayer | null = null;
 
 	public Handle( message: ToMeshWorker ): MeshWorkerReply | null {
 		switch ( message.Type ) {
@@ -89,6 +101,9 @@ export class MeshWorkerHost {
 						: new EditList() );
 
 				this._edits = field.Edits;
+				this._base = field.Base instanceof SdfBakedLayer
+					? field.Base
+					: null;
 				this._version = message.Version;
 				this._chunks?.Dispose();
 				this._chunks = new SdfMeshChunks( field, {
@@ -101,7 +116,12 @@ export class MeshWorkerHost {
 				return null;
 			}
 			case "delta":
-				this._version = this.Ready()[0].ApplyDelta( message.Delta );
+				this._version = this.Ready()[0].ApplyDelta(
+					message.Delta, message.Baked === undefined,
+				);
+				if ( message.Baked ) {
+					this._base!.ApplyChanges( message.Baked );
+				}
 				return null;
 			case "mesh": {
 				const physics = message.Physics;

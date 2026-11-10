@@ -18,6 +18,7 @@ import {
 	SdfMeshWorkers,
 	SdfOp,
 	SdfShape,
+	SdfSparseLayer,
 	SdfWorld,
 	type MeshChunksUpdate,
 	type SdfMeshData,
@@ -84,6 +85,80 @@ afterEach( () => {
 } );
 
 describe( "SdfMeshWorkers", () => {
+	it.each( [ true, false, null ] )(
+		"ships baked fold results once while sparse replicas keep replaying "
+			+ "folds (isolation=%s)",
+		async ( isolation ) => {
+			vi.stubGlobal( "crossOriginIsolated", isolation !== false );
+			if ( isolation === null ) {
+				vi.stubGlobal( "SharedArrayBuffer", undefined );
+			}
+			for ( const baked of [ true, false ] ) {
+				const world = baked ? NewWorld( 0 ) : new SdfWorld(
+					new SdfSparseLayer( { Kind: "Ground", Height: 0 }, 0.25 ),
+					{ MaxEdits: 0 },
+				);
+				const workers: FakeWorker[] = [];
+				const packets: Array<ArrayBufferLike | null | undefined> = [];
+				const pool = new SdfMeshWorkers( world,
+					{ ...Options, Radius: 0, Workers: 2, Ao: false }, () => {
+						const worker = new FakeWorker();
+						const send = worker.postMessage.bind( worker );
+
+						worker.postMessage = ( message, transfer ) => {
+							if ( message.Type === "delta" ) {
+								packets.push( message.Baked );
+							}
+							send( message, transfer );
+						};
+
+						workers.push( worker );
+						return worker;
+					} );
+
+				await Drain( pool );
+				const fold = vi.spyOn( baked ? SdfBakedLayer.prototype
+					: SdfSparseLayer.prototype, "Fold" );
+
+				world.Add( { Shape: SdfShape.Sphere, Position: [ 0, 0.5, 0 ],
+					Params: [ 0.75, 0, 0, 0 ], MaterialId: 4 } );
+				expect( fold ).toHaveBeenCalledTimes( 1 );
+				const parallel = await Drain( pool );
+				const local = await Drain( new SdfMeshChunks( world.Field,
+					{ ...Options, Radius: 0, Ao: false } ) );
+
+				expect( fold ).toHaveBeenCalledTimes( baked ? 1 : 3 );
+				if ( baked ) {
+					if ( isolation === true ) {
+						expect( packets[0] )
+							.toBeInstanceOf( SharedArrayBuffer );
+						expect( packets[0] ).toBe( packets[1] );
+					} else {
+						expect( packets[0] ).toBeInstanceOf( ArrayBuffer );
+						expect( packets[0] ).not.toBe( packets[1] );
+						expect( packets[0]!.byteLength ).toBe( 0 );
+					}
+				} else {
+					expect( packets ).toEqual( [ undefined, undefined ] );
+				}
+				Same( parallel, local );
+				for ( const [ key, mesh ] of parallel ) {
+					expect( mesh.MaterialIds )
+						.toEqual( local.get( key )!.MaterialIds );
+					expect( mesh.Normals ).toEqual( local.get( key )!.Normals );
+				}
+				// An unchanged baked packet still removes a fold outside its
+				// bounds.
+				world.Add(
+					{ Shape: SdfShape.Sphere, Position: [ 100, 100, 100 ] },
+				);
+				await Drain( pool );
+				fold.mockRestore();
+				pool.Dispose();
+			}
+		},
+	);
+
 	it( "bounds work per worker across the whole pool", () => {
 		const workers: FakeWorker[] = [];
 		const pool = new SdfMeshWorkers(

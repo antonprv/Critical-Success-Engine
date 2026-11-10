@@ -188,13 +188,13 @@ export class EditList {
 		return this.Drop( id, DeltaKind.Fold );
 	}
 
-	private Drop( id: number, kind: DeltaKind ): boolean {
+	private Drop( id: number, kind: DeltaKind, foldBase = true ): boolean {
 		const edit = this._edits.get( id );
 
 		if ( !edit ) {
 			return false;
 		}
-		if ( kind === DeltaKind.Fold ) {
+		if ( kind === DeltaKind.Fold && foldBase ) {
 			this.OnFold?.( edit, this.Reach( edit ) );
 		}
 		this._edits.delete( id );
@@ -334,9 +334,10 @@ export class EditList {
 
 	/**
 	 * Replays another list's TakeDelta here, keeping its ids (so both sides
-	 * address the same edits). Returns the sender's version.
+	 * address the same edits). Returns the sender's version. With foldBase
+	 * false, an ordered baked-base packet supplies the already sampled folds.
 	 */
-	public ApplyDelta( buffer: ArrayBuffer ): number {
+	public ApplyDelta( buffer: ArrayBuffer, foldBase = true ): number {
 		const head = new Uint32Array( buffer, 0, 2 );
 		const words = new Uint32Array( buffer, 8 );
 		const floats = new Float32Array( buffer, 8 );
@@ -362,7 +363,7 @@ export class EditList {
 				if ( !this.Update( id, edit ) ) {
 					this.Adopt( edit );
 				}
-				this.Fold( id );
+				this.Drop( id, DeltaKind.Fold, foldBase );
 				continue;
 			}
 

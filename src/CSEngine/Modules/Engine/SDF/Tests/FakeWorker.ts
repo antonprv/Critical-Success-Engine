@@ -23,8 +23,13 @@ export class FakeWorker implements MeshWorkerPort {
 	public constructor( public Manual = false ) {
 	}
 
-	public postMessage( message: ToMeshWorker ): void {
-		const reply = this.Host.Handle( structuredClone( message ) );
+	public postMessage(
+		message: ToMeshWorker,
+		transfer: Transferable[] = [],
+	): void {
+		const reply = this.Host.Handle(
+			structuredClone( message, { transfer } ),
+		);
 
 		if ( !reply ) {
 			return;
