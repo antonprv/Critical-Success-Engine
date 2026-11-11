@@ -399,10 +399,12 @@ export class SdfWorkerHost {
 
 		if ( volume ) {
 			loaded.VolumeVersion = volume.Version;
-			for ( const part of volume.Volumes ) {
+			if ( volume.Volumes.length > 0 ) {
 				this._ports.ToRender( {
-					Type: "volume", Epoch: epoch, Volume: part,
-				}, [ part.Data.buffer as ArrayBuffer ] );
+					Type: "volumes", Epoch: epoch, Volumes: volume.Volumes,
+				}, volume.Volumes.map( ( part ) => (
+					part.Data.buffer as ArrayBuffer
+				) ) );
 			}
 		}
 

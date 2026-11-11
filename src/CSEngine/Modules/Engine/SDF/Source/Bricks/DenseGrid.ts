@@ -36,8 +36,8 @@ export class DenseSdfGrid {
 
 	/**
 	 * Per texel (x fastest): distance, material, second material, then the mix
-	 * (5 bits) and the layer (3 bits). Only Slices' inclusive z range is stored;
-	 * Resolution, Min and Size still describe the whole box.
+	 * (5 bits) and the layer (3 bits). Only Slices' z range is stored.
+	 * Resolution, Min and Size describe the whole box.
 	 */
 	public readonly Data: Uint8Array;
 

@@ -233,7 +233,23 @@ export class CsSdfRenderReceiver {
 			return false;
 		}
 		if ( message.Type === "volume" ) {
-			return this.TakeVolume( message.Volume );
+			const changed = this.TakeVolume( message.Volume );
+
+			if ( changed ) {
+				this.ScatterGrass();
+			}
+			return changed;
+		}
+		if ( message.Type === "volumes" ) {
+			let changed = false;
+
+			for ( const part of message.Volumes ) {
+				changed = this.TakeVolume( part ) || changed;
+			}
+			if ( changed ) {
+				this.ScatterGrass();
+			}
+			return changed;
 		}
 		this._layer.Apply( {
 			Built: message.Built,
@@ -591,17 +607,21 @@ export class CsSdfRenderReceiver {
 
 		if ( world ) {
 			world.Nodes.SetVolume( part );
-			if ( world.GrassOptions ) {
-				world.Grass ??= new CsSdfGrassLayer(
-					this._scene.StaticBundle,
-					world.Nodes,
-					world.GrassOptions,
-					this._options.Palette ?? CsDefaultPalette,
-				);
-				world.Grass.Scatter( this._volume! );
-			}
 		}
 		return true;
+	}
+
+	/** Grass sees the complete revision, never a partial partition. */
+	private ScatterGrass(): void {
+		const world = this._world;
+
+		if ( world?.GrassOptions ) {
+			world.Grass ??= new CsSdfGrassLayer(
+				this._scene.StaticBundle, world.Nodes, world.GrassOptions,
+				this._options.Palette ?? CsDefaultPalette,
+			);
+			world.Grass.Scatter( this._volume! );
+		}
 	}
 }
 

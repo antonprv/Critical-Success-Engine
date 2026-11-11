@@ -72,6 +72,13 @@ export class CsSdfGrassLayer {
 
 	private _sinceUpload = Infinity;
 
+	private _style: number[] = [];
+
+	/** Exact sorted blade records for the currently retained tiles. */
+	private _tiles = new Map<number, {
+		Mesh: InstancedMesh; Blades: Float32Array;
+	}>();
+
 	public constructor(
 		private readonly _scene: Object3D,
 		nodes: SdfNodes,
@@ -104,6 +111,12 @@ export class CsSdfGrassLayer {
 	public Scatter( volume: SdfVolumeData ): void {
 		const field = this.Field;
 		const count = field.Scatter( volume );
+		const style = [ ...field.RootColor,
+			...this._palette.flatMap( ( color ) => [ color.r, color.g, color.b ] ) ];
+		const sameStyle = style.length === this._style.length
+			&& style.every( ( value, index ) => value === this._style[index] );
+
+		this._style = style;
 		const blades = field.Blades;
 		const [ x0, z0 ] = field.Bounds;
 		// the blades of each tile, in a random order (their phase is random)
@@ -117,11 +130,40 @@ export class CsSdfGrassLayer {
 			list.push( b );
 			tiles.set( key, list );
 		}
-		this.DropTiles();
-		for ( const list of tiles.values() ) {
+		const next = new Map<number, {
+			Mesh: InstancedMesh; Blades: Float32Array;
+		}>();
+
+		this.Tiles.length = 0;
+		for ( const [ key, list ] of tiles ) {
 			list.sort( ( a, b ) => blades[a * GrassField.Stride + 5]! - blades[b * GrassField.Stride + 5]! );
-			this.AddTile( list );
+			const old = this._tiles.get( key );
+
+			if ( old && sameStyle && SameBlades( old.Blades, blades, list ) ) {
+				this.Tiles.push( old.Mesh );
+				next.set( key, old );
+			} else {
+				const snapshot = new Float32Array( list.length * GrassField.Stride );
+
+				for ( let i = 0; i < list.length; i++ ) {
+					const from = list[i]! * GrassField.Stride;
+
+					snapshot.set(
+						blades.subarray( from, from + GrassField.Stride ),
+						i * GrassField.Stride,
+					);
+				}
+				next.set( key, { Mesh: this.AddTile( list ), Blades: snapshot } );
+				if ( old ) {
+					this.DropTile( old.Mesh );
+				}
+			}
+			this._tiles.delete( key );
 		}
+		for ( const old of this._tiles.values() ) {
+			this.DropTile( old.Mesh );
+		}
+		this._tiles = next;
 	}
 
 	/**
@@ -156,7 +198,7 @@ export class CsSdfGrassLayer {
 	}
 
 	/** A tile of blades (their indices): a draw with its own bounds. */
-	private AddTile( list: readonly number[] ): void {
+	private AddTile( list: readonly number[] ): InstancedMesh {
 		const field = this.Field;
 		const blades = field.Blades;
 		const count = list.length;
@@ -211,15 +253,21 @@ export class CsSdfGrassLayer {
 		tile.userData["cseBody"] = false;
 		this._scene.add( tile );
 		this.Tiles.push( tile );
+		return tile;
 	}
 
 	private DropTiles(): void {
 		for ( const tile of this.Tiles ) {
-			this._scene.remove( tile );
-			tile.geometry.dispose();
-			tile.dispose();
+			this.DropTile( tile );
 		}
 		this.Tiles.length = 0;
+		this._tiles.clear();
+	}
+
+	private DropTile( tile: InstancedMesh ): void {
+		this._scene.remove( tile );
+		tile.geometry.dispose();
+		tile.dispose();
 	}
 
 	/** Each tile's share of blades by its distance to the camera. */
@@ -299,6 +347,29 @@ export class CsSdfGrassLayer {
 			.mul( mix( 0.45, 1, h ) );
 		return material;
 	}
+}
+
+/** Compare all fields, including materials: no collision-prone tile hash. */
+function SameBlades(
+	previous: Float32Array,
+	blades: Float32Array,
+	indices: readonly number[],
+): boolean {
+	const stride = GrassField.Stride;
+
+	if ( previous.length !== indices.length * stride ) {
+		return false;
+	}
+	for ( let i = 0; i < indices.length; i++ ) {
+		const from = indices[i]! * stride;
+
+		for ( let k = 0; k < stride; k++ ) {
+			if ( previous[i * stride + k] !== blades[from + k] ) {
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 /**

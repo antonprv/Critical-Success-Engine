@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { InstancedMesh, PerspectiveCamera, Scene } from "three/webgpu";
 import { CsScene, GenerateGlsl } from "@cse/render";
 import { CreateAabb, DenseSdfGrid, EditList, GroundPlane, SdfField } from "../Source/Index";
@@ -22,6 +22,91 @@ function Field(): SdfVolumeData {
 const Options = { Bounds: [ -10, -10, 10, 10 ] as [ number, number, number, number ], Density: 2, TrampleTexels: 32, LodDistance: 5 };
 
 describe( "the SDF world's grass on CSRender", () => {
+	it( "keeps exact unchanged tiles, replaces changed ones and removes empty ones", () => {
+		const scene = new Scene();
+		const palette = [ { r: 0.2, g: 0.4, b: 0.1 } ];
+		const grass = new CsSdfGrassLayer( scene, new SdfNodes(), Options, palette );
+		const volume = Field();
+
+		grass.Scatter( volume );
+		const original = grass.Tiles.slice();
+		const disposed = original.map( ( tile ) => vi.spyOn( tile, "dispose" ) );
+
+		grass.Scatter( volume );
+		expect( grass.Tiles ).toEqual( original );
+		expect( disposed.every( ( spy ) => spy.mock.calls.length === 0 ) ).toBe( true );
+		// A local patch changes root heights without changing blade counts.
+		const nx = volume.Resolution[0];
+		const ny = volume.Resolution[1];
+		const changed = { ...volume, Data: volume.Data.slice() };
+
+		for ( let z = 0; z < 8; z++ ) {
+			for ( let y = 0; y < ny; y++ ) {
+				for ( let x = 0; x < 8; x++ ) {
+					const at = ( x + y * nx + z * nx * ny ) * 4;
+
+					changed.Data[at] = Math.max( 0, volume.Data[at]! - 8 );
+				}
+			}
+		}
+		grass.Scatter( changed );
+		expect( grass.Tiles.some( ( tile ) => original.includes( tile ) ) ).toBe( true );
+		expect( disposed.some( ( spy ) => spy.mock.calls.length > 0 ) ).toBe( true );
+		// A smaller empty patch removes some blades but retains the tile.
+		const fewer = { ...changed, Data: changed.Data.slice() };
+
+		for ( let z = 0; z < 4; z++ ) {
+			for ( let y = 0; y < ny; y++ ) {
+				for ( let x = 0; x < 4; x++ ) {
+					fewer.Data[( x + y * nx + z * nx * ny ) * 4] = 255;
+				}
+			}
+		}
+		const count = grass.Count;
+
+		grass.Scatter( fewer );
+		expect( grass.Count ).toBeLessThan( count );
+		const previous = grass.Tiles.slice();
+		const colors = previous[0]!.geometry.getAttribute( "grassColor" ).array.slice();
+
+		palette[0]!.r = 0.8;
+		grass.Scatter( fewer );
+		expect( grass.Tiles.every( ( tile ) => !previous.includes( tile ) ) ).toBe( true );
+		expect( grass.Tiles[0]!.geometry.getAttribute( "grassColor" ).array ).not.toEqual( colors );
+		grass.Field.RootColor[0] = 0.5;
+		grass.Scatter( fewer );
+		// Removing all ground also removes every retained tile.
+		grass.Scatter( { ...volume, Data: new Uint8Array( volume.Data.length ).fill( 255 ) } );
+		expect( grass.Tiles ).toEqual( [] );
+		expect( scene.children ).toEqual( [] );
+		grass.Dispose();
+	} );
+
+	it( "scatters once after every partition of a revision has been applied", () => {
+		const receiver = new CsSdfRenderReceiver( new CsScene() );
+		const volume = Field();
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false, Grass: Options } } );
+		receiver.Handle( { Type: "volume", Epoch: 1, Volume: volume } );
+		const grass = receiver.Grass!;
+		const scatter = vi.spyOn( grass, "Scatter" );
+		const slice = volume.Resolution[0] * volume.Resolution[1] * 4;
+		const parts = [ 0, 10, 20, 30 ].map( ( first ) => ( {
+			...volume, First: first, Data: volume.Data.slice( first * slice, ( first + 10 ) * slice ),
+		} ) );
+
+		expect( receiver.Handle( { Type: "volumes", Epoch: 1, Volumes: parts } ) ).toBe( true );
+		expect( scatter ).toHaveBeenCalledTimes( 1 );
+		expect( scatter.mock.calls[0]![0].Data ).toEqual( volume.Data );
+		expect( receiver.Handle( { Type: "volumes", Epoch: 1, Volumes: [] } ) ).toBe( false );
+		expect( receiver.Handle( { Type: "volumes", Epoch: 0, Volumes: parts } ) ).toBe( false );
+		expect( scatter ).toHaveBeenCalledTimes( 1 );
+		receiver.Handle( { Type: "begin", Epoch: 2, Settings: { Shadows: false, Grass: Options } } );
+		// A partial update before the initial whole grid is still ignored.
+		expect( receiver.Handle( { Type: "volumes", Epoch: 2, Volumes: parts } ) ).toBe( false );
+		expect( receiver.Grass ).toBeNull();
+		receiver.Dispose();
+	} );
 	it( "grows in tiles over the ground, each its own draw and bounds; thinned far away; pressed by spheres", () => {
 		const scene = new Scene();
 		const grass = new CsSdfGrassLayer( scene, new SdfNodes(), Options, [ { r: 0.2, g: 0.4, b: 0.1 } ] );

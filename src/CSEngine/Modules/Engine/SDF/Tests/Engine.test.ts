@@ -327,12 +327,15 @@ describe( "SdfWorkerHost", () => {
 			wired.client.Load( Scene );
 			await Settle();
 
-			const volumes = (): Array<Extract<
-				SdfToRender,
-				{ Type: "volume"; }
-			>> => wired.render.filter( ( message ) => (
-				message.Type === "volume"
-			) ) as Array<Extract<SdfToRender, { Type: "volume"; }>>;
+			const volumes = (): Array<{
+				Epoch: number; Volume: SdfVolumeData;
+			}> => (
+				wired.render.flatMap( ( message ) => message.Type === "volume"
+					? [ message ] : message.Type === "volumes"
+						? message.Volumes.map( ( Volume ) => (
+							{ Epoch: message.Epoch, Volume }
+						) ) : [] )
+			);
 			const first = volumes()[0]!;
 
 			const [ nx, ny, nz ] = first.Volume.Resolution;
@@ -399,7 +402,7 @@ describe( "SdfWorkerHost", () => {
 				.toHaveLength( 0 );
 			worker.FlushVolume();
 			wired.client.Tick( [ 1, 1, 1 ] );
-			expect( wired.render[0]!.Type ).toBe( "volume" );
+			expect( wired.render[0]!.Type ).toBe( "volumes" );
 			expect( wired.render[1]!.Type ).toBe( "chunks" );
 			// An edit outside the sampled box still advances the volume
 			// revision.
