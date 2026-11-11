@@ -458,6 +458,48 @@ describe( "SdfMeshChunks", () => {
 		expect( chunks.Next( 1 )[0]!.Key ).toBe( ChunkKey( 0, 0, 0 ) );
 	} );
 
+	it(
+		"selects the same nearest jobs for small and large budgets with stable "
+			+ "ties and busy keys",
+		() => {
+			const small = World().chunks,
+				full = World().chunks;
+			const busy = ( key: string ) => key === "0,0,0";
+
+			for ( const count of [ -1, 0, 0.5, NaN ] ) {
+				expect( small.Next( count ) ).toEqual( [] );
+			}
+			const expected = full.Next( 100, busy );
+
+			for ( let from = 0; from < expected.length; from += 4 ) {
+				expect( small.Next( 4, busy ) )
+					.toEqual( expected.slice( from, from + 4 ) );
+			}
+			expect( small.Next( 1 )[0]!.Key ).toBe( "0,0,0" );
+			expect( small.Next( 1 ) ).toEqual( [] );
+			small.Dispose();
+			full.Dispose();
+		},
+	);
+
+	it(
+		"ranks rebuilt chunks by distance without losing numeric precision",
+		() => {
+			for ( const budget of [ 1, 20 ] ) {
+				const { list, chunks } = World();
+
+				chunks.CenterOn( 1, 1, 1 );
+				chunks.Next( 100 );
+				list.Add(
+					{ Shape: SdfShape.Sphere, Params: [ 100, 0, 0, 0 ] },
+				);
+				chunks.Collect();
+				expect( chunks.Next( budget )[0]!.Key ).toBe( "0,0,0" );
+				chunks.Dispose();
+			}
+		},
+	);
+
 	it( "drops the chunks that leave the area", () => {
 		const { chunks } = World();
 

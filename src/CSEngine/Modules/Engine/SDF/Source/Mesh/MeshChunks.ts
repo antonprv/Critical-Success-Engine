@@ -61,6 +61,16 @@ interface AreaChunk {
 	readonly Level: number;
 }
 
+interface RankedJob extends ChunkJob {
+	Rank: number;
+	Distance: number;
+}
+
+function Earlier( rank: number, distance: number, other: RankedJob ): boolean {
+	return rank < other.Rank || ( rank === other.Rank
+		&& distance < other.Distance );
+}
+
 /** What one Update produced. */
 export interface MeshChunksUpdate {
 	/** New or rebuilt chunks: replace what was drawn for their keys. */
@@ -290,30 +300,54 @@ export class SdfMeshChunks implements SdfChunkSource {
 		count: number,
 		busy: ( key: string ) => boolean = () => false,
 	): ChunkJob[] {
-		const order = [ ...this._queue ]
-			.filter( ( key ) => !busy( key ) )
-			.map( ( key ) => {
-				const chunk = this._area.get( key )!;
+		const limit = Math.max( 0, Math.floor( count ) );
+		const order: RankedJob[] = [];
 
-				return {
-					Key: key,
-					Coord: chunk.Coord,
-					Level: chunk.Level,
-					Rank: ( this._given.has( key ) ? 1e30 : 0 )
-						+ this.CenterDistance( chunk ),
-				};
-			} )
-			.sort( ( a, b ) => a.Rank - b.Rank )
-			.slice( 0, FMath.Max( 0, count ) )
-			.map( ( job ) => (
-				{ Key: job.Key, Coord: job.Coord, Level: job.Level }
-			) );
+		if ( !( limit > 0 ) ) {
+			return [];
+		}
+		for ( const key of this._queue ) {
+			if ( busy( key ) ) {
+				continue;
+			}
+			const chunk = this._area.get( key )!;
+			const rank = this._given.has( key ) ? 1 : 0;
+			const distance = this.CenterDistance( chunk );
+			let at = order.length;
+
+			if ( limit <= 16 ) {
+				// Worker pools ask for a few slots: retain only their best
+				// jobs.
+				if ( at === limit
+					&& !Earlier( rank, distance, order[at - 1]! ) ) {
+					continue;
+				}
+				while ( at > 0 && Earlier( rank, distance, order[at - 1]! ) ) {
+					at--;
+				}
+			}
+			order.splice( at, 0, {
+				Key: key, Coord: chunk.Coord, Level: chunk.Level,
+				Rank: rank, Distance: distance,
+			} );
+			if ( limit <= 16 && order.length > limit ) {
+				order.pop();
+			}
+		}
+		if ( limit > 16 ) {
+			order.sort(
+				( a, b ) => a.Rank - b.Rank || a.Distance - b.Distance,
+			);
+			order.length = Math.min( order.length, limit );
+		}
 
 		for ( const job of order ) {
 			this._queue.delete( job.Key );
 			this._given.add( job.Key );
 		}
-		return order;
+		return order.map( ( job ) => (
+			{ Key: job.Key, Coord: job.Coord, Level: job.Level }
+		) );
 	}
 
 	/**
