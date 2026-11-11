@@ -4,6 +4,7 @@
 import { PhysicsWorld } from "../../Source/Workers/Physics/PhysicsWorld.ts";
 import { PhysicsWorld as ReferenceWorld } from "physics-world-reference";
 import { PhysicsWasmLoader } from "../../Source/Workers/Physics/PhysicsWasmLoader.ts";
+import { runMeshSweepScenario } from "../../../Modules/Physics/Bridge/Profiling/MeshSweeps.mjs";
 import { PhysBodyType, PhysObjectKind, PhysOpType, PhysQueryType, PhysShape,
 	PhysState } from "../../Source/Workers/Common/CommonEnums.ts";
 
@@ -31,6 +32,14 @@ async function Bridge() {
 
 	return { bridge, Counts: () => ( { ...calls } ), Failure: () => failure,
 		Reset: () => { calls = {}; failure = null; } };
+}
+
+export async function MeshSweeps() {
+	const probe = await Bridge();
+	const queries = runMeshSweepScenario( probe.bridge );
+
+	return { queries, calls: probe.Counts(),
+		scope: "closest mesh hit before/after broadphase updates; varying radius, distance and position" };
 }
 
 export async function Colliders() {

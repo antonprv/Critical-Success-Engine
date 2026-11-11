@@ -16,7 +16,7 @@ const engine = resolve( core, ".." );
 const vendor = join( engine, "Modules/Engine/CSRender/Vendor/three" );
 const out = resolve( process.argv.slice( 2 ).find( value => !value.startsWith( "--" ) ) ?? join( tmpdir(), "cse-workloads" ) );
 const only = process.argv.find( value => value.startsWith( "--only=" ) )?.slice( 7 ) ?? "all";
-if ( ![ "all", "gpu", "splats", "colliders", "physics", "volumes" ].includes( only ) ) throw new Error( `Unknown workload: ${ only }` );
+if ( ![ "all", "gpu", "splats", "colliders", "physics", "volumes", "mesh-sweeps" ].includes( only ) ) throw new Error( `Unknown workload: ${ only }` );
 const reference = process.argv.find( value => value.startsWith( "--reference=" ) )?.slice( 12 ) ?? "HEAD";
 const runtimeSources = {
 	"physics-wasm": process.argv.find( value => value.startsWith( "--physics-runtime=" ) )?.slice( 18 )
@@ -144,6 +144,12 @@ try {
 		const result = await page.evaluate( () => window.workload.VolumeUploads() );
 
 		results.push( { name: "sdf-volume-uploads", ...result } );
+		console.log( JSON.stringify( results.at( -1 ) ) );
+	}
+	if ( only === "all" || only === "physics" || only === "mesh-sweeps" ) {
+		const result = await page.evaluate( () => window.workload.MeshSweeps() );
+
+		results.push( { name: "closest-mesh-sweeps", ...result } );
 		console.log( JSON.stringify( results.at( -1 ) ) );
 	}
 	if ( only === "all" || only === "physics" ) {

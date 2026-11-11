@@ -210,6 +210,7 @@ window.workload = {
 	VolumeUploads: () => VolumeUploads( renderer, () => { counters = {}; }, () => ( { ...counters } ) ),
 	Bodies: ( ...args ) => NativeWorkload( "bodies", args ),
 	Colliders: () => NativeWorkload( "colliders" ),
+	MeshSweeps: () => NativeWorkload( "mesh-sweeps" ),
 	DrawLists( count, moving ) {
 		const root = new Scene();
 		const layer = new CsSdfMeshLayer( root, null );
