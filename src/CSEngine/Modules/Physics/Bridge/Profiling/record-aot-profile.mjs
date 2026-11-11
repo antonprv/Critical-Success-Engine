@@ -5,7 +5,7 @@
 // Runs scenario.mjs on the profiling build (-p:CseAotProfile=true) and writes the methods it executed.
 
 import fs from "node:fs";
-import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark, runDenseMeshScenario, runCapacityScenario } from "./scenario.mjs";
+import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark, runDenseMeshScenario, runCapacityScenario, runMeshSweepScenario } from "./scenario.mjs";
 
 const [bundle, output] = process.argv.slice(2);
 const P = await loadBridge(bundle, {
@@ -16,6 +16,7 @@ const P = await loadBridge(bundle, {
 });
 
 const { checks } = runFeatureScenario(P);
+runMeshSweepScenario(P);
 runDenseMeshScenario(P);
 runCapacityScenario(P);
 const failed = checks.filter(c => !c.ok);

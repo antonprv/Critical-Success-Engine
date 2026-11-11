@@ -63,6 +63,12 @@ early, boundary and final handles check that collision metadata survives
 buffer growth. Handle creation must use `CollidableProperty.Allocate` before
 writing new metadata; its indexers do not grow the underlying buffers.
 
+Another 54 sphere sweeps check that a raised mesh remains the closest surface
+when unrelated broadphase branches also contain the ground. They vary cast
+length, radius and position before and after a step. The compound overlap
+search receives displacement already integrated over the current time limit;
+its tree traversal must apply that displacement once, over a unit interval.
+
 ## Checking a build
 
 ```bash

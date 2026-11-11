@@ -12,6 +12,8 @@ const ALL = -1;
 const Q = [0, 0, 0, 1];
 const DT = 1 / 60;
 
+export { runMeshSweepScenario } from "./MeshSweeps.mjs";
+
 /** Grow both handle/property spaces beyond their initial allocations. */
 export function runCapacityScenario(P, count = 20000) {
 	for (const mode of ["static", "awake", "sleeping", "kinematic"]) {

@@ -341,7 +341,8 @@ namespace CSPhysics
 		}
 
 		/// <summary>
-		/// Computes the bounding box of a child shape A in the local space of some other collidable B with a sweep direction representing the net linear motion.
+		/// Computes the bounding box of a child shape A in the local space of some other collidable B.
+		/// The sweep output is the net linear displacement over dt, to be traversed over a unit interval.
 		/// </summary>
 		public static void GetLocalBoundingBoxForSweep(
 			TypedIndex shapeIndex,
@@ -406,7 +407,7 @@ namespace CSPhysics
 
 		/// <summary>
 		/// Computes the bounding box of shape A in the local space of some other collidable 
-		/// B with a sweep direction representing the net linear motion.
+		/// B. The sweep output is the net linear displacement over dt, to be traversed over a unit interval.
 		/// </summary>
 		public static void GetLocalBoundingBoxForSweep<TConvex>(
 			ref TConvex shape,

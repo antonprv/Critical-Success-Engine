@@ -30,11 +30,12 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 				ref var child = ref compoundA.GetChild( i );
 				BoundingBoxHelpers.GetLocalBoundingBoxForSweep(
 					child.ShapeIndex, shapes, child.AsPose(), orientationA, velocityA,
-					offsetB, orientationB, velocityB, maximumT, out var sweep, out var min, out var max );
+					offsetB, orientationB, velocityB, maximumT, out var displacement, out var min, out var max );
 				ref var childOverlaps = ref overlaps.GetOverlapsForChild( i );
 				childOverlaps.ChildIndex = i;
+				// The displacement already includes maximumT; traverse it once.
 				compoundB.FindLocalOverlaps<ChildOverlapsCollection>(
-					min, max, sweep, maximumT, pool, shapes, Unsafe.AsPointer( ref childOverlaps ) );
+					min, max, displacement, 1f, pool, shapes, Unsafe.AsPointer( ref childOverlaps ) );
 			}
 		}
 	}

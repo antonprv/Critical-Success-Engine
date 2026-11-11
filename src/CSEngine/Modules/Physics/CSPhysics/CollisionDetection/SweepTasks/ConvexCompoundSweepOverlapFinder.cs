@@ -27,11 +27,13 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 			BoundingBoxHelpers.GetLocalBoundingBoxForSweep(
 				ref shapeA, orientationA, velocityA, offsetB,
 				orientationB, velocityB, maximumT,
-				out var sweep, out var min, out var max );
+				out var displacement, out var min, out var max );
 
 			overlaps = default;
+			// The helper already integrated motion over maximumT. Applying that
+			// time again here would truncate searches after an earlier hit.
 			compoundB.FindLocalOverlaps<ChildOverlapsCollection>(
-				min, max, sweep, maximumT,
+				min, max, displacement, 1f,
 				pool, shapes, Unsafe.AsPointer( ref overlaps ) );
 		}
 	}
