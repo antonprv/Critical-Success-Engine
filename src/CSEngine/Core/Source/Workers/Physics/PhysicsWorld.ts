@@ -577,6 +577,86 @@ export class PhysicsWorld {
 		command: Extract<PhysicsCommand, { operation: PhysOpType.SdfChunk; }>,
 	): void {
 		const { positions, indices } = command;
+
+		if ( positions.length === 0 || indices.length === 0 ) {
+			this.RemoveSdfChunk( command.key );
+			return;
+		}
+		const chunk = this._sdfChunks.get( command.key );
+		const sameGeometry = chunk !== undefined
+			&& this.SameSdfGeometry( chunk, positions, indices );
+		const layer = command.layer | 0;
+		const mask = command.mask | 0;
+		const sameMetadata = chunk !== undefined && chunk.layer === layer
+			&& chunk.mask === mask && chunk.ownerId === command.ownerId;
+
+		if ( sameGeometry && sameMetadata ) {
+			return;
+		}
+		const shapeId = sameGeometry ? chunk.shapeId
+			: this.BuildSdfShape( positions, indices );
+
+		if ( shapeId === 0 ) {
+			this.RemoveSdfChunk( command.key );
+			return;
+		}
+		let staticId: number;
+
+		if ( chunk && sameMetadata ) {
+			staticId = chunk.staticId;
+			this._bridge.SetStaticShape( staticId, shapeId );
+		} else {
+			if ( chunk ) {
+				this._bridge.RemoveStatic( chunk.staticId );
+			}
+			staticId = this._bridge.AddStaticBody(
+				shapeId, 0, 0, 0, 0, 0, 0, 1,
+				layer, mask, command.ownerId, PhysObjectKind.Solid,
+			);
+		}
+		if ( chunk && !sameGeometry ) {
+			this._bridge.RemoveShape( chunk.shapeId );
+		}
+		this._sdfChunks.set( command.key, {
+			staticId, shapeId, layer, mask, ownerId: command.ownerId,
+			positionBits: sameGeometry ? chunk.positionBits : new Uint32Array(
+				new Uint32Array( positions.buffer, positions.byteOffset,
+					positions.length ),
+			),
+			indices: sameGeometry ? chunk.indices : indices.slice(),
+		} );
+		// Only an actual surface/filter change wakes bodies or pushes them out.
+		this._bridge.SurfaceChanged( staticId );
+	}
+
+	/** Exact bits: copied snapshots cannot alias reused command buffers. */
+	private SameSdfGeometry(
+		chunk: SdfChunkEntry, positions: Float32Array, indices: Uint16Array,
+	): boolean {
+		if ( chunk.positionBits.length !== positions.length
+			|| chunk.indices.length !== indices.length ) {
+			return false;
+		}
+		const bits = new Uint32Array( positions.buffer, positions.byteOffset,
+			positions.length );
+
+		for ( let i = 0; i < bits.length; i++ ) {
+			if ( bits[i] !== chunk.positionBits[i] ) {
+				return false;
+			}
+		}
+		for ( let i = 0; i < indices.length; i++ ) {
+			if ( indices[i] !== chunk.indices[i] ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private BuildSdfShape(
+		positions: Float32Array,
+		indices: Uint16Array,
+	): number {
 		// the chunk's bytes into the bridge's own memory, then the mesh
 		const view = this._bridge.ChunkBuffer(
 			positions.byteLength + indices.byteLength,
@@ -600,45 +680,9 @@ export class PhysicsWorld {
 			view.dispose();
 		}
 
-		const shapeId = this._bridge.AddIndexedMeshShape(
+		return this._bridge.AddIndexedMeshShape(
 			positions.byteLength,
 			indices.byteLength,
-		);
-		const chunk = this._sdfChunks.get( command.key );
-
-		if ( shapeId === 0 ) {
-			this.RemoveSdfChunk( command.key );
-			return;
-		}
-
-		if ( chunk ) {
-			this._bridge.SetStaticShape( chunk.staticId, shapeId );
-			this._bridge.RemoveShape( chunk.shapeId );
-			chunk.shapeId = shapeId;
-		} else {
-			this._sdfChunks.set( command.key, {
-				shapeId,
-				staticId: this._bridge.AddStaticBody(
-					shapeId,
-					0,
-					0,
-					0,
-					0,
-					0,
-					0,
-					1,
-					command.layer,
-					command.mask,
-					command.ownerId,
-					PhysObjectKind.Solid,
-				),
-			} );
-		}
-		// a surface that came back (a moving hole gone by) may be over bodies
-		// lying where it was open: under its triangles - they face outwards
-		// only - they would fall through; the physics pushes them up out of it
-		this._bridge.SurfaceChanged(
-			this._sdfChunks.get( command.key )!.staticId,
 		);
 	}
 
@@ -1434,6 +1478,11 @@ export class PhysicsWorld {
 interface SdfChunkEntry {
 	staticId: number;
 	shapeId: number;
+	layer: number;
+	mask: number;
+	ownerId: number;
+	positionBits: Uint32Array;
+	indices: Uint16Array;
 }
 
 /** A "chunks" message of the SDF worker and how many of its chunks wait. */

@@ -917,7 +917,7 @@ describe(
 			const Chunk = (
 				key: string,
 				triangles = 1,
-			): PhysicsCommand => ( {
+			): ChunkCommand => ( {
 				operation: PhysOpType.SdfChunk,
 				key,
 				positions: new Float32Array( [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] ),
@@ -951,6 +951,119 @@ describe(
 				);
 			} );
 
+			it(
+				"keeps identical collision geometry without waking bodies",
+				() => {
+					const { bridge, apply } = Setup();
+
+					for ( let i = 0; i < 1000; i++ ) {
+						apply( Chunk( "a" ) );
+					}
+					expect( bridge.ChunkBuffer ).toHaveBeenCalledTimes( 1 );
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 1 );
+					expect( bridge.SurfaceChanged ).toHaveBeenCalledTimes( 1 );
+					expect( bridge.SetStaticShape ).not.toHaveBeenCalled();
+				},
+			);
+
+			it(
+				"owns snapshots of offset views and detects reused buffer "
+					+ "changes",
+				() => {
+					const { bridge, apply } = Setup();
+					const positions = new Float32Array( 12 ).subarray( 3 );
+					const indices = new Uint16Array( 6 ).subarray( 3 );
+					const command = { ...Chunk( "a" ), positions, indices };
+
+					apply( command );
+					positions[0] = 1;
+					apply( command );
+					indices[0] = 1;
+					apply( command );
+					// Exact float bits distinguish signed zero as well.
+					positions[1] = -0;
+					apply( command );
+					apply(
+						{
+							...command,
+							positions: positions.slice(),
+							indices: indices.slice(),
+						},
+					);
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 4 );
+					expect( bridge.SetStaticShape ).toHaveBeenCalledTimes( 3 );
+					apply( { ...command, positions: new Float32Array( 12 ) } );
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 5 );
+				},
+			);
+
+			it(
+				"changes owner and filters without rebuilding identical "
+					+ "triangles",
+				() => {
+					const { bridge, apply } = Setup();
+
+					apply( Chunk( "a" ) );
+					apply( { ...Chunk( "a" ), mask: 0xffffffff } );
+					expect( bridge.AddStaticBody ).toHaveBeenCalledTimes( 1 );
+					apply( { ...Chunk( "a" ), ownerId: 19 } );
+					apply( { ...Chunk( "a" ), ownerId: 19, layer: 2 } );
+					apply(
+						{ ...Chunk( "a" ), ownerId: 19, layer: 2, mask: 4 },
+					);
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 1 );
+					expect( bridge.AddStaticBody ).toHaveBeenCalledTimes( 4 );
+					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 3 );
+					expect( bridge.RemoveShape ).not.toHaveBeenCalled();
+					expect( bridge.SurfaceChanged ).toHaveBeenCalledTimes( 4 );
+					apply( { ...Chunk( "a", 2 ), ownerId: 21 } );
+					expect( bridge.RemoveShape ).toHaveBeenCalledTimes( 1 );
+					expect( bridge.AddStaticBody ).toHaveBeenLastCalledWith(
+						expect.any( Number ), 0, 0, 0, 0, 0, 0, 1,
+						1, -1, 21, PhysObjectKind.Solid,
+					);
+				},
+			);
+
+			it(
+				"removes empty geometry without entering the native bridge",
+				() => {
+					const { bridge, apply } = Setup();
+
+					apply( Chunk( "a" ) );
+					apply( Chunk( "a", 0 ) );
+					apply(
+						{ ...Chunk( "b" ), positions: new Float32Array( 0 ) },
+					);
+					expect( bridge.ChunkBuffer ).toHaveBeenCalledTimes( 1 );
+					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 1 );
+					apply( Chunk( "a" ) );
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 2 );
+				},
+			);
+
+			it(
+				"does not cache failed native builds and retries their "
+					+ "geometry",
+				() => {
+					const { bridge, apply } = Setup();
+
+					apply( Chunk( "a" ) );
+					bridge.AddIndexedMeshShape!.mockReturnValueOnce( 0 );
+					apply( Chunk( "a", 2 ) );
+					apply( Chunk( "a", 2 ) );
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 3 );
+					expect( bridge.RemoveShape ).toHaveBeenCalledTimes( 1 );
+					expect( bridge.AddStaticBody ).toHaveBeenCalledTimes( 2 );
+				},
+			);
+
 			it( "swaps a rebuilt chunk in place and frees the old mesh", () => {
 				const { bridge, apply } = Setup();
 
@@ -960,7 +1073,7 @@ describe(
 				const first =
 					bridge.AddIndexedMeshShape!.mock.results[0]!.value;
 
-				apply( Chunk( "a" ) );
+				apply( Chunk( "a", 2 ) );
 
 				const second =
 					bridge.AddIndexedMeshShape!.mock.results[1]!.value;
@@ -1021,8 +1134,8 @@ describe(
 					)!.value;
 					expect( bridge.SurfaceChanged )
 						.toHaveBeenCalledWith( staticId );
-					// rebuilt in place: told again
-					apply( Floor() );
+					// changed triangle winding: rebuilt in place and told again
+					apply( Floor( true ) );
 					expect( bridge.SurfaceChanged ).toHaveBeenCalledTimes( 2 );
 					expect( bridge.SetLinearVelocity ).not.toHaveBeenCalled();
 				},
@@ -1145,9 +1258,12 @@ describe(
 					+ "which messages are all in",
 				() => {
 					const { bridge, world } = Setup();
+					let revision = 0;
 					const chunk = ( key: string ) => ( {
 						Key: key,
-						Positions: new Float32Array( 9 ),
+						Positions: new Float32Array(
+							[ ++revision, 0, 0, 1, 0, 0, 0, 0, 1 ],
+						),
 						Indices: new Uint16Array( 3 ),
 					} );
 					const send = (
@@ -1227,6 +1343,42 @@ describe(
 				expect( bridge.AddStaticBody ).toHaveBeenCalledTimes( 2 );
 				expect( bridge.SetStaticShape ).not.toHaveBeenCalled();
 			} );
+
+			it(
+				"acknowledges unchanged queued chunks and forgets reuse across "
+					+ "epochs",
+				() => {
+					const { bridge, world } = Setup();
+					const send = ( epoch: number ): void => world.HandleSdf( {
+						Type: "chunks", Epoch: epoch, Removed: [],
+						Built: [ { Key: "a", Positions: new Float32Array( 9 ),
+							Indices: new Uint16Array( 3 ) } ],
+					} );
+
+					world.HandleSdf(
+						{ Type: "begin", Epoch: 2, Layer: 1, Mask: -1 },
+					);
+					send( 2 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					send( 2 );
+					send( 2 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					world.ApplySdf( Infinity );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2 ] );
+					expect( world.SdfQueued ).toBe( 0 );
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 1 );
+					expect( bridge.SurfaceChanged ).toHaveBeenCalledTimes( 1 );
+					world.HandleSdf(
+						{ Type: "begin", Epoch: 3, Layer: 1, Mask: -1 },
+					);
+					send( 2 );
+					send( 3 );
+					expect( bridge.AddIndexedMeshShape )
+						.toHaveBeenCalledTimes( 2 );
+					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 1 );
+				},
+			);
 		} );
 	},
 );
