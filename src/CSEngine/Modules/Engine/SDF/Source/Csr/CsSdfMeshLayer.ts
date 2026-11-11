@@ -326,12 +326,10 @@ export class CsSdfMeshLayer {
 		}
 		this.Points?.Remove( chunk.Key );
 		if ( drawn && chunk.Mesh.Indices.length > 0 ) {
-			// rebuilt: the same mesh object, a new geometry in the batch
-			const geometry = this.Geometry( chunk );
+			// The batch copies these attributes; retain the source wrappers.
+			const geometry = this.Geometry( chunk, drawn.mesh.geometry );
 			const shadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
 
-			drawn.mesh.geometry.dispose();
-			drawn.mesh.geometry = geometry;
 			drawn.mesh.castShadow = shadow;
 			if ( shadow !== drawn.shadow ) {
 				this.Place( drawn, drawn.cut );
@@ -409,10 +407,11 @@ export class CsSdfMeshLayer {
 	}
 
 	/** The same material blends and baked occlusion for meshes and splats. */
-	private Colors( chunk: SdfChunk ): Float32Array {
+	private Colors( chunk: SdfChunk, reuse?: Float32Array ): Float32Array {
 		const data = chunk.Mesh;
 		const count = data.Ao.length;
-		const colors = new Float32Array( count * 3 );
+		const colors = reuse?.length === count * 3
+			? reuse : new Float32Array( count * 3 );
 		const palette = this._palette;
 
 		for ( let v = 0; v < count; v++ ) {
@@ -431,28 +430,50 @@ export class CsSdfMeshLayer {
 	}
 
 	/** A chunk's geometry: its vertices coloured by their materials. */
-	private Geometry( chunk: SdfChunk ): BufferGeometry {
+	private Geometry(
+		chunk: SdfChunk,
+		geometry = new BufferGeometry(),
+	): BufferGeometry {
 		const data = chunk.Mesh;
-		const geometry = new BufferGeometry();
+		const colors = geometry.getAttribute( "color" ) as
+			BufferAttribute | undefined;
 
-		geometry.setAttribute(
-			"position",
-			new BufferAttribute( data.Positions, 3 ),
-		);
-		geometry.setAttribute(
-			"normal",
-			new BufferAttribute( data.Normals, 3 ),
-		);
-		geometry.setAttribute(
-			"color",
-			new BufferAttribute( this.Colors( chunk ), 3 ),
-		);
+		this.Attribute( geometry, "position", data.Positions, 3 );
+		this.Attribute( geometry, "normal", data.Normals, 3 );
+		this.Attribute( geometry, "color", this.Colors(
+			chunk, colors?.array as Float32Array | undefined,
+		), 3 );
 		// (the chunks wind counter-clockwise seen from outside, as three.js's
 		// front faces do)
-		geometry.setIndex( new BufferAttribute( data.Indices, 1 ) );
+		const index = geometry.getIndex();
+
+		if ( index?.array.length === data.Indices.length ) {
+			index.array = data.Indices;
+			index.needsUpdate = true;
+		} else {
+			geometry.setIndex( new BufferAttribute( data.Indices, 1 ) );
+		}
 		geometry.computeBoundingSphere();
 		geometry.computeBoundingBox();
 		return geometry;
+	}
+
+	/** Rebind transferred arrays without another copy or stale item counts. */
+	private Attribute(
+		geometry: BufferGeometry,
+		name: string,
+		data: Float32Array,
+		size: number,
+	): void {
+		const attribute = geometry.getAttribute( name ) as
+			BufferAttribute | undefined;
+
+		if ( attribute?.array.length === data.length ) {
+			attribute.array = data;
+			attribute.needsUpdate = true;
+		} else {
+			geometry.setAttribute( name, new BufferAttribute( data, size ) );
+		}
 	}
 
 	private Drop( key: string ): void {

@@ -50,8 +50,7 @@ describe( "the mesh tier on CSRender", () => {
 		expect( Linear( 0.02 ) ).toBeCloseTo( 0.02 / 12.92 );
 		expect( [ mesh.castShadow, mesh.receiveShadow, layer.MeshOf( "far" )!.castShadow ] ).toEqual( [ true, true, false ] );
 		expect( scene.children ).toHaveLength( 2 );
-		// rebuilt: the same mesh (the renderer keeps its state for it), a new
-		// geometry, the old one freed
+		// Rebuilt: keep geometry and attributes; release them on removal.
 		const disposed = vi.fn();
 		const geometry = mesh.geometry;
 		const freed = vi.fn();
@@ -60,8 +59,8 @@ describe( "the mesh tier on CSRender", () => {
 		geometry.addEventListener( "dispose", freed );
 		layer.Apply( { Built: [ Chunk( "a", 2 ) ], Removed: [ "far", "missing" ], Remaining: 0 } );
 		expect( [ layer.Count, layer.MeshOf( "a" ) === mesh, scene.children.length ] ).toEqual( [ 1, true, 1 ] );
-		expect( [ mesh.geometry === geometry, mesh.castShadow ] ).toEqual( [ false, false ] );
-		expect( [ freed.mock.calls.length, disposed.mock.calls.length ] ).toEqual( [ 1, 0 ] );
+		expect( [ mesh.geometry === geometry, mesh.castShadow ] ).toEqual( [ true, false ] );
+		expect( [ freed.mock.calls.length, disposed.mock.calls.length ] ).toEqual( [ 0, 0 ] );
 		// (no level: the finest, in the shadows again)
 		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [], Remaining: 0 } );
 		expect( mesh.castShadow ).toBe( true );
@@ -69,8 +68,53 @@ describe( "the mesh tier on CSRender", () => {
 		// keeps for it (its GPU memory leaked on every rebuild before)
 		layer.Apply( { Built: [ Chunk( "a", 0, true ) ], Removed: [], Remaining: 0 } );
 		expect( [ layer.Count, disposed.mock.calls.length ] ).toEqual( [ 0, 1 ] );
+		expect( freed ).toHaveBeenCalledTimes( 1 );
 		layer.Clear();
 		expect( scene.children ).toEqual( [] );
+	} );
+
+	it( "rebinds equal-size arrays, reuses colors, and refreshes batch bounds on growth and shrink", () => {
+		const scene = new Scene(),
+			layer = new CsSdfMeshLayer( scene, null );
+		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [], Remaining: 0 } );
+		const geometry = layer.MeshOf( "a" )!.geometry;
+		const position = geometry.getAttribute( "position" ),
+			colors = geometry.getAttribute( "color" );
+		const index = geometry.index,
+			colorArray = colors.array;
+		const moved = Chunk( "a" );
+		moved.Mesh.Positions.fill( 12 );
+		moved.Mesh.Ao.fill( 0 );
+		layer.Apply( { Built: [ moved ], Removed: [], Remaining: 0 } );
+		expect( geometry.getAttribute( "position" ) ).toBe( position );
+		expect( position.array ).toBe( moved.Mesh.Positions );
+		expect( geometry.getAttribute( "color" ).array ).toBe( colorArray );
+		expect( Array.from( colorArray ) ).toEqual( Array( 9 ).fill( 0 ) );
+		expect( geometry.index ).toBe( index );
+		expect( index!.array ).toBe( moved.Mesh.Indices );
+		expect( geometry.boundingBox!.min.x ).toBe( 12 );
+		expect( geometry.boundingSphere!.center.x ).toBe( 12 );
+		const large = Chunk( "a" );
+		large.Mesh.Positions = new Float32Array( 12 ).fill( 20 );
+		large.Mesh.Normals = new Float32Array( 12 );
+		large.Mesh.Ao = new Float32Array( 4 );
+		large.Mesh.MaterialIds = new Uint16Array( 4 );
+		large.Mesh.MaterialIdsB = new Uint16Array( 4 );
+		large.Mesh.MaterialMix = new Uint8Array( 4 );
+		large.Mesh.Indices = new Uint16Array( [ 0, 1, 2, 1, 2, 3 ] );
+		layer.Apply( { Built: [ large ], Removed: [], Remaining: 0 } );
+		expect( layer.MeshOf( "a" )!.geometry ).toBe( geometry );
+		expect( geometry.getAttribute( "position" ).count ).toBe( 4 );
+		expect( geometry.getAttribute( "position" ) ).not.toBe( position );
+		expect( geometry.index!.count ).toBe( 6 );
+		layer.Apply( { Built: [ Chunk( "a" ) ], Removed: [], Remaining: 0 } );
+		expect( geometry.getAttribute( "position" ).count ).toBe( 3 );
+		expect( geometry.index!.count ).toBe( 3 );
+		expect( geometry.boundingBox!.max.x ).toBe( 1 );
+		const batch = scene.children[0] as BatchedMesh;
+		const range = batch.getGeometryRangeAt( batch.getGeometryIdAt( 0 ) )!;
+		expect( batch.geometry.getAttribute( "position" ).getX( range.vertexStart + 1 ) ).toBe( 1 );
+		layer.Dispose();
 	} );
 
 	it( "takes chunks from a source, with a palette of its own", () => {
