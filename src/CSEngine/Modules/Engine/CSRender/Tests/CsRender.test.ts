@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { Color, HalfFloatType, Mesh, MeshLambertMaterial, SRGBColorSpace, UnsignedByteType, Vector2, type RenderTarget } from "three/webgpu";
+import { BoxGeometry, Color, HalfFloatType, Mesh, MeshLambertMaterial, SRGBColorSpace, UnsignedByteType, Vector2, type RenderTarget } from "three/webgpu";
 import { submit } from "../Vendor/three/src/renderers/webgpu/utils/WebGPUCommands.js";
 import {
 	BackendChoiceOf,
@@ -400,6 +400,28 @@ describe( "the renderer", () => {
 } );
 
 describe( "the scene", () => {
+	it( "releases instance buffers when removing a pool with shared geometry", () => {
+		const scene = new CsScene();
+		const shared = new BoxGeometry( 1, 1, 1 );
+		const geometryDisposed = vi.fn();
+
+		shared.addEventListener( "dispose", geometryDisposed );
+		scene.SpawnInstances( 1, { Kind: "Geometry", Geometry: shared },
+			[ [ 0, 0, 0, 0, 0, 0, 1 ] ] );
+		const pool = scene.Scene.children.find( object => "instanceMatrix" in object ) as import( "three/webgpu" ).InstancedMesh;
+		const matrixDisposed = vi.fn();
+		const objectDisposed = vi.fn();
+
+		pool.instanceMatrix.addEventListener( "dispose", matrixDisposed );
+		pool.addEventListener( "dispose", objectDisposed );
+		scene.Remove( 1 );
+		scene.Remove( 1 );
+		expect( matrixDisposed ).toHaveBeenCalledTimes( 1 );
+		expect( objectDisposed ).toHaveBeenCalledTimes( 1 );
+		expect( geometryDisposed ).not.toHaveBeenCalled();
+		shared.dispose();
+	} );
+
 	it( "holds the engine's entities by id: shapes, poses, colours, visibility", () => {
 		const scene = new CsScene();
 		const lights = scene.Scene.children.length;
