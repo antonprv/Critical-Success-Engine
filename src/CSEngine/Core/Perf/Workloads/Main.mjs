@@ -191,7 +191,11 @@ async function NativeWorkload( kind, args = [] ) {
 					console.log( `[workload] ${ data.phase }` );
 					return;
 				}
-				data.error ? reject( new Error( data.error ) ) : resolve( data.result );
+				if ( data.error ) {
+					reject( new Error( data.error ) );
+				} else {
+					resolve( data.result );
+				}
 			};
 			worker.onerror = event => reject( new Error( event.message ) );
 			worker.postMessage( { kind, args } );
