@@ -34,6 +34,16 @@ type NodeLike = {
 	toReadOnly(): NodeLike;
 };
 
+interface StorageNode extends NodeLike {
+	value: StorageBufferAttribute;
+	bufferCount: number;
+	toReadOnly(): StorageNode;
+}
+
+interface TextureNode extends NodeLike {
+	value: DataTexture;
+}
+
 const T = Tsl as unknown as {
 	Fn: ( body: () => unknown ) => () => unknown;
 	instancedBufferAttribute: ( value: unknown, type: string ) => NodeLike;
@@ -43,7 +53,8 @@ const T = Tsl as unknown as {
 	normalGeometry: NodeLike;
 	positionGeometry: NodeLike;
 	sRGBTransferEOTF: ( color: unknown ) => unknown;
-	storage: ( value: unknown, type: string, count: number ) => NodeLike;
+	storage: ( value: unknown, type: string, count: number ) => StorageNode;
+	texture: ( value: DataTexture ) => TextureNode;
 	textureLoad: ( texture: unknown, index: unknown ) => NodeLike;
 	transformNormal: ( normal: unknown, matrix: unknown ) => unknown;
 	uniform: ( value: number ) => { value: number; };
@@ -94,6 +105,11 @@ export class GpuInstanceUpload {
 	private _attribute: StorageBufferAttribute | null = null;
 
 	private _texture: DataTexture | null = null;
+
+	/** Cached shaders retain these nodes when another pool grows the table. */
+	private _storage: StorageNode | null = null;
+
+	private _textureNode: TextureNode | null = null;
 
 	public constructor(
 		kind: GpuInstanceKind,
@@ -161,8 +177,8 @@ export class GpuInstanceUpload {
 
 	/**
 	 * Position, normal and colour come from the table at the draw list's
-	 * slot. The list is `0 .. count` until a cull compacts it. Rebuilt when
-	 * the GPU resource is replaced (`needsUpdate`).
+	 * slot. The list is `0 .. count` until a cull compacts it. Shared resource
+	 * nodes keep compiled bindings current when another pool grows the table.
 	 */
 	public Attach(
 		material: {
@@ -194,17 +210,14 @@ export class GpuInstanceUpload {
 		this._texture?.dispose();
 		this._texture = null;
 		this._attribute = null;
+		this._storage = null;
+		this._textureNode = null;
 	}
 
 	/** The current matrix: four vec4 columns at the slot. */
 	private Matrix( slot: NodeLike ): NodeLike {
 		if ( this.Kind === "storage" ) {
-			const attribute = this._attribute!;
-			const table = T.storage(
-				attribute,
-				"vec4",
-				attribute.count,
-			).toReadOnly();
+			const table = this._storage!;
 			const base = T.int( slot ).mul( GpuInstanceVec4s );
 
 			return T.mat4(
@@ -216,7 +229,7 @@ export class GpuInstanceUpload {
 		}
 		const y = T.int( slot );
 		const column = ( x: number ): NodeLike => T.textureLoad(
-			this._texture,
+			this._textureNode,
 			T.ivec2( x, y ),
 		);
 
@@ -226,19 +239,14 @@ export class GpuInstanceUpload {
 	/** RGB at floats 32..34, one vec4 past the two matrices. */
 	private Color( slot: NodeLike ): NodeLike {
 		if ( this.Kind === "storage" ) {
-			const attribute = this._attribute!;
-			const table = T.storage(
-				attribute,
-				"vec4",
-				attribute.count,
-			).toReadOnly();
+			const table = this._storage!;
 			const index = T.int( slot ).mul( GpuInstanceVec4s )
 				.add( 8 );
 
 			return table.element( index );
 		}
 		return T.textureLoad(
-			this._texture,
+			this._textureNode,
 			T.ivec2( 8, T.int( slot ) ),
 		);
 	}
@@ -254,6 +262,14 @@ export class GpuInstanceUpload {
 			const replaced = this._attribute !== null;
 
 			this._attribute = new StorageBufferAttribute( data, 4 );
+			if ( this._storage ) {
+				// Existing NodeStorageBuffer bindings read this value live.
+				this._storage.value = this._attribute;
+				this._storage.bufferCount = this._attribute.count;
+			} else {
+				this._storage = T.storage( this._attribute, "vec4",
+					this._attribute.count ).toReadOnly();
+			}
 			return replaced;
 		}
 		if ( this._texture?.image.data === data ) {
@@ -270,6 +286,12 @@ export class GpuInstanceUpload {
 			FloatType,
 		);
 		this._texture.needsUpdate = true;
+		if ( this._textureNode ) {
+			// textureLoad clones keep a reference to this shared base node.
+			this._textureNode.value = this._texture;
+		} else {
+			this._textureNode = T.texture( this._texture );
+		}
 		return replaced;
 	}
 }
