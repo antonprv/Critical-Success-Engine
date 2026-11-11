@@ -23,6 +23,7 @@ import type {
 } from "../Mesh/MeshChunks";
 import { AllEdits, type SdfNodes } from "./SdfTsl";
 import { CsSdfPointCloud, SplatSize } from "./CsSdfPoints";
+import { CsSdfDrawBatch } from "./CsSdfDrawBatch";
 
 /** A colour, sRGB as the engine gives colours (Babylon's Color3 is one). */
 export interface Rgb {
@@ -563,7 +564,7 @@ class SdfChunkBatch {
 		public readonly Material: MeshLambertNodeMaterial,
 		public readonly Shadow: boolean,
 	) {
-		this.Mesh = new BatchedMesh(
+		this.Mesh = new CsSdfDrawBatch(
 			this._instances,
 			this._vertices,
 			this._indices,
