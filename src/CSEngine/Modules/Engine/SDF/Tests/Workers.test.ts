@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeWorker } from "./FakeWorker";
+import { CopyVolumePart } from "../Source/Engine/SdfVolumeData";
 import {
 	CreateAabb,
 	DenseSdfGrid,
@@ -111,10 +112,9 @@ describe( "SdfMeshWorkers", () => {
 		workers[3]!.FlushVolume();
 		const result = pool.TakeVolume()!;
 		const joined = new Uint8Array( grid.Data.length );
-		const slice = grid.Resolution[0] * grid.Resolution[1] * 4;
 
 		for ( const volume of result.Volumes ) {
-			joined.set( volume.Data, ( volume.First ?? 0 ) * slice );
+			CopyVolumePart( joined, volume );
 		}
 		expect( result.Version ).toBe( world.Edits.Version );
 		expect( joined ).toEqual( grid.Data );
@@ -483,6 +483,8 @@ describe( "MeshWorkerHost", () => {
 		host.Handle( seed );
 		host.Handle( { ...seed, Data: grid.Data.slice() } );
 		expect( host.Handle( { Type: "volume" } ).Message.Volume ).toBeNull();
+		const joined = grid.Data.slice();
+
 		for ( const radius of [ 1, 30 ] ) {
 			edits.Add(
 				{ Shape: SdfShape.Sphere, Params: [ radius, 0, 0, 0 ] },
@@ -492,13 +494,14 @@ describe( "MeshWorkerHost", () => {
 
 			const reply = host.Handle( { Type: "volume" } );
 			const volume = reply.Message.Volume!;
-			const [ first, last ] = grid.Written;
-			const slice = 40 * 40 * 4;
 
-			expect( volume.Data ).toEqual(
-				grid.Data.slice( first * slice, ( last + 1 ) * slice ),
-			);
-			expect( volume.First ?? 0 ).toBe( first );
+			CopyVolumePart( joined, volume );
+			expect( joined ).toEqual( grid.Data );
+			if ( radius === 1 ) {
+				expect( volume.Region ).toBeDefined();
+				expect( volume.Data.length )
+					.toBeLessThan( grid.Data.length / 2 );
+			}
 			expect( volume.Resolution ).toEqual( grid.Resolution );
 			expect( volume.Min ).toEqual( grid.Min );
 			expect( volume.Spacing ).toBe( grid.Spacing );

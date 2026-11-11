@@ -148,13 +148,33 @@ export class MeshWorkerHost {
 					};
 				}
 
-				const slice = volume.Resolution[0] * volume.Resolution[1]
-					* TexelBytes;
-				const [ first, last ] = volume.Written;
-				const offset = volume.Slices[0];
-				const data = volume.Data.slice(
-					( first - offset ) * slice, ( last + 1 - offset ) * slice,
+				const box = volume.WrittenBox;
+				const x = box[0]!,
+					y = box[1]!,
+					z = box[2]!;
+				const x1 = box[3]!,
+					y1 = box[4]!,
+					z1 = box[5]!;
+				const width = x1 - x + 1;
+				const height = y1 - y + 1;
+				const depth = z1 - z + 1;
+				const [ nx, ny, nz ] = volume.Resolution;
+				const data = new Uint8Array(
+					width * height * depth * TexelBytes,
 				);
+				let to = 0;
+
+				for ( let k = z; k <= z1; k++ ) {
+					for ( let j = y; j <= y1; j++ ) {
+						const from = ( x + j * nx
+							+ ( k - volume.Slices[0] ) * nx * ny ) * TexelBytes;
+
+						data.set( volume.Data.subarray(
+							from, from + width * TexelBytes,
+						), to );
+						to += width * TexelBytes;
+					}
+				}
 
 				return {
 					Message: {
@@ -163,8 +183,18 @@ export class MeshWorkerHost {
 							Data: data, Resolution: volume.Resolution,
 							Min: volume.Min, Spacing: volume.Spacing,
 							Range: volume.Range,
-							...first > 0 || last < volume.Resolution[2] - 1
-								? { First: first } : {},
+							...width < nx || height < ny
+								? {
+									Region: [
+										x,
+										y,
+										z,
+										width,
+										height,
+										depth,
+									] as const,
+								}
+								: z > 0 || z1 < nz - 1 ? { First: z } : {},
 						},
 					},
 					Transfer: [ data.buffer ],

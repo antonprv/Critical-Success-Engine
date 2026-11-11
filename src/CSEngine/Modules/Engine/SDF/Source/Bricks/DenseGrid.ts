@@ -55,6 +55,9 @@ export class DenseSdfGrid {
 	 */
 	public readonly Written: [ number, number ] = [ 0, -1 ];
 
+	/** Inclusive XYZ texel bounds written by the last Refresh. */
+	public readonly WrittenBox = new Int32Array( [ 0, 0, 0, -1, -1, -1 ] );
+
 	private readonly _changes: EditWatcher;
 
 	/**
@@ -125,6 +128,10 @@ export class DenseSdfGrid {
 
 		this.Written[0] = this.Resolution[2];
 		this.Written[1] = -1;
+		for ( let axis = 0; axis < 3; axis++ ) {
+			this.WrittenBox[axis] = this.Resolution[axis]!;
+			this.WrittenBox[axis + 3] = -1;
+		}
 		const boxes = this._changes.Take();
 		// Bound comparison work for burst/editor batches; those keep the
 		// original sampling path instead of scanning a quadratic tail.
@@ -247,6 +254,14 @@ export class DenseSdfGrid {
 
 		this.Written[0] = FMath.Min( this.Written[0], first );
 		this.Written[1] = FMath.Max( this.Written[1], last );
+		const box = this.WrittenBox;
+
+		box[0] = FMath.Min( box[0]!, x0 );
+		box[1] = FMath.Min( box[1]!, y0 );
+		box[2] = FMath.Min( box[2]!, first );
+		box[3] = FMath.Max( box[3]!, x1 );
+		box[4] = FMath.Max( box[4]!, y1 );
+		box[5] = FMath.Max( box[5]!, last );
 		const [ nx, ny ] = this.Resolution;
 		const range = this.Range;
 		const field = this.Field;

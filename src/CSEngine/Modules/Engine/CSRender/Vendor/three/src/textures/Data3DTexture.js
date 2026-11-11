@@ -108,6 +108,8 @@ class Data3DTexture extends Texture {
 		// CSE: the slices (z) to send again, as DataArrayTexture's layers: an
 		// edit of the SDF world changes a few of a volume's slices, not all
 		this.layerUpdates = new Set();
+		// CSE: compact volume updates; null falls back to full dirty layers.
+		this.boxUpdates = [];
 
 	}
 
@@ -120,6 +122,7 @@ class Data3DTexture extends Texture {
 	addLayerUpdate( layerIndex ) {
 
 		this.layerUpdates.add( layerIndex );
+		this.boxUpdates = null;
 
 	}
 
@@ -129,6 +132,21 @@ class Data3DTexture extends Texture {
 	clearLayerUpdates() {
 
 		this.layerUpdates.clear();
+		if ( this.boxUpdates === null ) this.boxUpdates = [];
+		else this.boxUpdates.length = 0;
+
+	}
+
+	/** CSE: bounded XYZ updates; layer marks preserve the WebGL fallback. */
+	addBoxUpdate( x, y, z, width, height, depth ) {
+
+		for ( let k = z; k < z + depth; k ++ ) this.layerUpdates.add( k );
+		if ( this.boxUpdates !== null ) {
+
+			if ( this.boxUpdates.length < 64 ) this.boxUpdates.push( [ x, y, z, width, height, depth ] );
+			else this.boxUpdates = null;
+
+		}
 
 	}
 

@@ -15,7 +15,9 @@ import * as Tsl from "three/tsl";
 import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { RenderToSdf, SdfToRender } from "../Engine/SdfProtocol";
 import { MAX_DYNAMIC_EDITS } from "../Edits/SdfDynamicEdits";
-import type { SdfVolumeData } from "../Engine/SdfVolumeData";
+import {
+	CopyVolumePart, RegionOf, type SdfVolumeData,
+} from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
 import { CsSdfGrassLayer } from "./CsSdfGrassLayer";
 import {
@@ -588,20 +590,23 @@ export class CsSdfRenderReceiver {
 	/** A volume, or the slices of it that changed, into the whole one. */
 	private TakeVolume( part: SdfVolumeData ): boolean {
 		const [ nx, ny, nz ] = part.Resolution;
-		const first = part.First ?? 0;
-		const last = first + part.Data.length / ( nx * ny * 4 ) - 1;
+		const [ x, y, z, width, height, depth ] = RegionOf( part );
 		const volume = this._volume;
 
 		if ( volume
 			&& volume.Resolution.every(
 				( n, i ) => n === part.Resolution[i],
 			) ) {
-			volume.Data.set( part.Data, first * nx * ny * 4 );
-		} else if ( first !== 0 || last !== nz - 1 ) {
+			CopyVolumePart( volume.Data, part );
+		} else if ( x !== 0 || y !== 0 || z !== 0
+			|| width !== nx || height !== ny || depth !== nz ) {
 			// a part of a volume not had: wait for a whole one
 			return false;
 		} else {
-			this._volume = { ...part, Data: part.Data.slice(), First: 0 };
+			this._volume = {
+				Data: part.Data.slice(), Resolution: part.Resolution,
+				Min: part.Min, Spacing: part.Spacing, Range: part.Range,
+			};
 		}
 		const world = this._world;
 

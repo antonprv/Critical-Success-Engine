@@ -20,7 +20,7 @@ import {
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import { MAX_DYNAMIC_EDITS, SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
-import type { SdfVolumeData } from "../Engine/SdfVolumeData";
+import { RegionOf, type SdfVolumeData } from "../Engine/SdfVolumeData";
 
 // The SDF world's shader functions in TSL, CSRender's one shading language
 // (WGSL on WebGPU, GLSL on WebGL): the edit shapes and operations - the same
@@ -209,6 +209,8 @@ export const DecodeTexel = Fn( ( [ texel ]: N[] ) => {
 /** A 3D texture whose slices can be sent alone (CSRender's three.js). */
 interface Layered {
 	addLayerUpdate( slice: number ): void;
+	addBoxUpdate( x: number, y: number, z: number,
+		width: number, height: number, depth: number ): void;
 }
 
 /** The world's functions over the shading state (SdfNodes.Kit). */
@@ -729,7 +731,7 @@ export class SdfNodes {
 	public SetVolume( volume: SdfVolumeData ): void {
 		const [ nx, ny, nz ] = volume.Resolution;
 		const slice = nx * ny;
-		const first = volume.First ?? 0;
+		const [ x, y, z, width, height, depth ] = RegionOf( volume );
 		const same = this.HasVolume
 			&& this.Distance.image.width === nx
 			&& this.Distance.image.height === ny
@@ -747,20 +749,29 @@ export class SdfNodes {
 		const materials = this.Materials.image.data as Uint8Array;
 		const data = volume.Data;
 
-		for ( let t = 0, at = first * slice; t * 4 < data.length; t++, at++ ) {
-			distance[at] = data[t * 4]!;
-			materials[at * 4] = data[t * 4 + 1]!;
-			materials[at * 4 + 1] = data[t * 4 + 2]!;
-			materials[at * 4 + 2] = data[t * 4 + 3]!;
+		let t = 0;
+
+		for ( let k = 0; k < depth; k++ ) {
+			for ( let j = 0; j < height; j++ ) {
+				let at = x + ( y + j ) * nx + ( z + k ) * slice;
+
+				for ( let i = 0; i < width; i++, at++, t++ ) {
+					distance[at] = data[t * 4]!;
+					materials[at * 4] = data[t * 4 + 1]!;
+					materials[at * 4 + 1] = data[t * 4 + 2]!;
+					materials[at * 4 + 2] = data[t * 4 + 3]!;
+				}
+			}
 		}
 		// the same volume: only the slices that came sent again
-		if ( same ) {
-			const slices = data.length / ( slice * 4 );
-
-			for ( let z = first; z < first + slices; z++ ) {
-				( this.Distance as unknown as Layered ).addLayerUpdate( z );
-				( this.Materials as unknown as Layered ).addLayerUpdate( z );
-			}
+		if ( same && this.Distance.userData["cseSent"] === true
+			&& this.Materials.userData["cseSent"] === true ) {
+			( this.Distance as unknown as Layered ).addBoxUpdate(
+				x, y, z, width, height, depth,
+			);
+			( this.Materials as unknown as Layered ).addBoxUpdate(
+				x, y, z, width, height, depth,
+			);
 		}
 		this.Distance.needsUpdate = true;
 		this.Materials.needsUpdate = true;
@@ -880,6 +891,11 @@ function Volume3D(
 	texture.minFilter = texture.magFilter = filter;
 	texture.unpackAlignment = 1;
 	texture.needsUpdate = true;
+	// Partial updates are safe only after both initial textures were uploaded.
+	texture.userData["cseSent"] = false;
+	texture.onUpdate = () => {
+		texture.userData["cseSent"] = true;
+	};
 	return texture;
 }
 

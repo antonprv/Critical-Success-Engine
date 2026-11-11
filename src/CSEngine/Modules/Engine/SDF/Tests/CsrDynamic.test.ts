@@ -29,6 +29,79 @@ function Edits(): Float32Array {
 }
 
 describe( "the SDF world's shading state", () => {
+	it.each( [ "Mesh", "March" ] as const )( "applies compact regions to the full %s volume", ( Tier ) => {
+		const receiver = new CsSdfRenderReceiver( new CsScene(), { Tier } );
+		const volume = {
+			...Volume(), Resolution: [ 4, 4, 4 ] as [ number, number, number ],
+			Data: new Uint8Array( 4 * 4 * 4 * 4 ).fill( 255 ),
+		};
+
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		for ( const Region of [
+			[ 1, 0, 0, 3, 4, 4 ], [ 0, 1, 0, 4, 3, 4 ], [ 0, 0, 1, 4, 4, 3 ],
+			[ 0, 0, 0, 3, 4, 4 ], [ 0, 0, 0, 4, 3, 4 ], [ 0, 0, 0, 4, 4, 3 ],
+		] as const ) {
+			expect( receiver.Handle( {
+				Type: "volume", Epoch: 1,
+				Volume: { ...volume, Region, Data: new Uint8Array( Region[3] * Region[4] * Region[5] * 4 ) },
+			} ) ).toBe( false );
+		}
+		receiver.Handle( { Type: "volume", Epoch: 1, Volume: volume } );
+		const part = { ...volume, Region: [ 1, 1, 1, 2, 2, 2 ] as const, Data: new Uint8Array( 32 ).fill( 7 ) };
+
+		receiver.Handle( { Type: "volumes", Epoch: 1, Volumes: [ part ] } );
+		for ( let z = 0; z < 4; z++ ) {
+			for ( let y = 0; y < 4; y++ ) {
+				for ( let x = 0; x < 4; x++ ) {
+					const at = x + y * 4 + z * 16;
+					const expected = x >= 1 && x <= 2 && y >= 1 && y <= 2 && z >= 1 && z <= 2 ? 7 : 255;
+
+					expect( receiver.Volume!.Data[at * 4] ).toBe( expected );
+					expect( ( receiver.Nodes!.Distance.image.data as Uint8Array )[at] ).toBe( expected );
+				}
+			}
+		}
+		receiver.Dispose();
+	} );
+	it( "patches compact XYZ regions and initializes both textures first", () => {
+		const nodes = new SdfNodes();
+		const volume = {
+			...Volume(), Resolution: [ 4, 4, 4 ] as [ number, number, number ],
+			Data: new Uint8Array( 4 * 4 * 4 * 4 ).fill( 255 ),
+		};
+
+		nodes.SetVolume( volume );
+		const part = {
+			...volume, Region: [ 1, 1, 1, 2, 2, 2 ] as const,
+			Data: new Uint8Array( 2 * 2 * 2 * 4 ).fill( 7 ),
+		};
+
+		nodes.SetVolume( part );
+		const distance = nodes.Distance as unknown as {
+			layerUpdates: Set<number>; boxUpdates: number[][];
+		};
+
+		expect( distance.layerUpdates.size ).toBe( 0 );
+		nodes.Distance.onUpdate?.( nodes.Distance );
+		nodes.SetVolume( part ); // material texture still awaits its first upload
+		expect( distance.layerUpdates.size ).toBe( 0 );
+		nodes.Materials.onUpdate?.( nodes.Materials );
+		nodes.SetVolume( part );
+		expect( [ ...distance.layerUpdates ] ).toEqual( [ 1, 2 ] );
+		expect( distance.boxUpdates ).toEqual( [ [ 1, 1, 1, 2, 2, 2 ] ] );
+		for ( let z = 0; z < 4; z++ ) {
+			for ( let y = 0; y < 4; y++ ) {
+				for ( let x = 0; x < 4; x++ ) {
+					const at = x + y * 4 + z * 16;
+					const expected = x >= 1 && x <= 2 && y >= 1 && y <= 2 && z >= 1 && z <= 2 ? 7 : 255;
+
+					expect( ( nodes.Distance.image.data as Uint8Array )[at] ).toBe( expected );
+					expect( ( nodes.Materials.image.data as Uint8Array )[at * 4] ).toBe( expected );
+				}
+			}
+		}
+		nodes.Dispose();
+	} );
 	it( "takes the game's dynamic edits, a volume (slices into it), and lets the textures go", () => {
 		const nodes = new SdfNodes();
 
@@ -39,6 +112,8 @@ describe( "the SDF world's shading state", () => {
 		const first = nodes.Distance;
 
 		expect( [ nodes.HasVolume, nodes.Range.value, nodes.BoundsSize.value.x, nodes.BoundsMin.value.x ] ).toEqual( [ true, 2, 2, -1 ] );
+		nodes.Distance.onUpdate?.( nodes.Distance );
+		nodes.Materials.onUpdate?.( nodes.Materials );
 		// the slices of the same shape: into the textures it has
 		nodes.SetVolume( { ...Volume(), Data: new Uint8Array( 4 * 4 ).fill( 7 ), First: 1 } );
 		expect( nodes.Distance ).toBe( first );

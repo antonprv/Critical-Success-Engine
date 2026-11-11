@@ -689,6 +689,58 @@ class WebGPUTextureUtils {
 
 			}
 
+		} else if ( texture.isData3DTexture && texture.flipY === false ) {
+
+			// CSE: one write per compact box or contiguous dirty-layer span.
+			// The first upload initializes the whole texture, even when a
+			// partial update arrived before it was first used by a draw.
+			if ( textureData.version !== undefined && texture.boxUpdates?.length > 0 ) {
+
+				const boxes = [];
+				for ( const incoming of texture.boxUpdates ) {
+
+					const box = incoming.slice();
+					for ( let i = boxes.length - 1; i >= 0; i -- ) {
+
+						const old = boxes[ i ];
+						if ( old[ 0 ] === box[ 0 ] && old[ 1 ] === box[ 1 ] && old[ 3 ] === box[ 3 ] && old[ 4 ] === box[ 4 ] && old[ 2 ] <= box[ 2 ] + box[ 5 ] && box[ 2 ] <= old[ 2 ] + old[ 5 ] ) {
+
+							const end = Math.max( old[ 2 ] + old[ 5 ], box[ 2 ] + box[ 5 ] );
+							box[ 2 ] = Math.min( old[ 2 ], box[ 2 ] );
+							box[ 5 ] = end - box[ 2 ];
+							boxes.splice( i, 1 );
+
+						}
+
+					}
+					boxes.push( box );
+
+				}
+				for ( const box of boxes ) this._copyVolumeRegionToTexture( options.image, textureData.texture, textureDescriptorGPU, box );
+
+			} else if ( textureData.version !== undefined && texture.layerUpdates.size > 0 ) {
+
+				const layers = [ ...texture.layerUpdates ].sort( ( a, b ) => a - b );
+				let first = layers[ 0 ], last = first;
+				for ( let i = 1; i <= layers.length; i ++ ) {
+
+					if ( layers[ i ] === last + 1 ) last = layers[ i ];
+					else {
+
+						this._copyVolumeRegionToTexture( options.image, textureData.texture, textureDescriptorGPU, [ 0, 0, first, options.image.width, options.image.height, last - first + 1 ] );
+						first = last = layers[ i ];
+
+					}
+
+				}
+
+			} else {
+
+				this._copyVolumeRegionToTexture( options.image, textureData.texture, textureDescriptorGPU, [ 0, 0, 0, options.image.width, options.image.height, options.image.depth ] );
+
+			}
+			texture.clearLayerUpdates();
+
 		} else if ( texture.isArrayTexture || texture.isDataArrayTexture || texture.isData3DTexture ) {
 
 			if ( texture.layerUpdates && texture.layerUpdates.size > 0 ) {
@@ -1123,6 +1175,30 @@ class WebGPUTextureUtils {
 	 * @param {number} [depth=0] - The depth offset when copying array or 3D texture data.
 	 * @param {number} [mipLevel=0] - The mip level where the data should be copied to.
 	 */
+	/** CSE: upload an XYZ box directly from the full texture's CPU storage. */
+	_copyVolumeRegionToTexture( image, textureGPU, textureDescriptorGPU, box ) {
+
+		const device = this.backend.device;
+		const [ x, y, z, width, height, depth ] = box;
+		const bytes = this._getBytesPerTexel( textureDescriptorGPU.format );
+		_texelCopyTextureInfo.texture = textureGPU;
+		_texelCopyTextureInfo.origin.x = x;
+		_texelCopyTextureInfo.origin.y = y;
+		_texelCopyTextureInfo.origin.z = z;
+		_texelCopyBufferLayout.offset = ( x + y * image.width + z * image.width * image.height ) * bytes;
+		_texelCopyBufferLayout.bytesPerRow = image.width * bytes;
+		_texelCopyBufferLayout.rowsPerImage = image.height;
+		_extent3D.width = width;
+		_extent3D.height = height;
+		_extent3D.depthOrArrayLayers = depth;
+		flush( device );
+		device.queue.writeTexture( _texelCopyTextureInfo, image.data, _texelCopyBufferLayout, _extent3D );
+		_texelCopyTextureInfo.reset();
+		_texelCopyBufferLayout.reset();
+		_extent3D.reset();
+
+	}
+
 	_copyBufferToTexture( image, textureGPU, textureDescriptorGPU, originDepth, flipY, depth = 0, mipLevel = 0 ) {
 
 		// @TODO: Consider to use GPUCommandEncoder.copyBufferToTexture()
