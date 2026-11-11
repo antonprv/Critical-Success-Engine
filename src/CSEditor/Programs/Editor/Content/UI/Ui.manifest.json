@@ -1,0 +1,10 @@
+{
+  "FileVersion": 1,
+  "Documents": [
+    {
+      "Id": "EditorShell",
+      "Path": "EditorShell.ui.json",
+      "Script": ""
+    }
+  ]
+}

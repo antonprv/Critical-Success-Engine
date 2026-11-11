@@ -1,0 +1,81 @@
+{
+  "Format": 1,
+  "Name": "Editor",
+  "Script": "",
+  "Root": {
+    "Name": "Root",
+    "Type": "canvas",
+    "X": 0,
+    "Y": 0,
+    "Width": 1280,
+    "Height": 800,
+    "Props": { "Fill": "none" },
+    "Children": [
+      {
+        "Name": "Menu",
+        "Type": "menubar",
+        "X": 0,
+        "Y": 0,
+        "Width": 1280,
+        "Height": 28,
+        "Props": {},
+        "AnchorX": "stretch",
+        "Right": 0
+      },
+      {
+        "Name": "Workspace",
+        "Type": "split",
+        "X": 0,
+        "Y": 28,
+        "Width": 1280,
+        "Height": 748,
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "stretch",
+        "Bottom": 24,
+        "Props": { "Axis": "horizontal", "Weights": [0.22, 0.56, 0.22] },
+        "Children": [
+          {
+            "Name": "GraphWindow",
+            "Type": "window",
+            "X": 0,
+            "Y": 0,
+            "Width": 280,
+            "Height": 748,
+            "Props": { "Title": "Graph", "Closable": true, "Minimizable": false, "Maximizable": false }
+          },
+          {
+            "Name": "SceneWindow",
+            "Type": "window",
+            "X": 0,
+            "Y": 0,
+            "Width": 720,
+            "Height": 748,
+            "Props": { "Title": "Scene", "Closable": true, "Minimizable": false, "Maximizable": false }
+          },
+          {
+            "Name": "InspectorWindow",
+            "Type": "window",
+            "X": 0,
+            "Y": 0,
+            "Width": 280,
+            "Height": 748,
+            "Props": { "Title": "Inspector", "Closable": true, "Minimizable": false, "Maximizable": false }
+          }
+        ]
+      },
+      {
+        "Name": "Status",
+        "Type": "statusbar",
+        "X": 0,
+        "Y": 0,
+        "Width": 1280,
+        "Height": 24,
+        "Props": { "Panels": ["Ready"] },
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "end"
+      }
+    ]
+  }
+}

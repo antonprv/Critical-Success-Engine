@@ -1,0 +1,5 @@
+# Editor packages only. Engine packages stay in src/CSEngine and are not installed from here.
+packages:
+  - Programs/*
+  - Modules/*
+  - Plugins/*

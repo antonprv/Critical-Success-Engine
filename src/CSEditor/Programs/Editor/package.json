@@ -1,0 +1,17 @@
+{
+  "name": "@cse/editor-shell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The editor window: a Craft shell of docked panels, with no project loaded yet.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "test:e2e": "playwright test"
+  }
+}

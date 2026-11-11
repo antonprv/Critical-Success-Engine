@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "target": "ES2022",
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "ignoreDeprecations": "6.0",
+    "lib": ["dom", "dom.iterable", "ES2022"],
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@cse/program": ["../../../CSEngine/Modules/Engine/Program/Source/Index.ts"],
+      "@cse/ui": ["../../../CSEngine/Modules/Engine/UI/Source/index.ts"]
+    }
+  },
+  "include": [
+    "../../../CSEngine/Core/Source/Env.d.ts",
+    "Source/**/*.ts",
+    "App/**/*.ts",
+    "Tests/**/*.ts",
+    "E2E/**/*.ts"
+  ]
+}
