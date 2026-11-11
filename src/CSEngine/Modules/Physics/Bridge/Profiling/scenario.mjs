@@ -12,6 +12,28 @@ const ALL = -1;
 const Q = [0, 0, 0, 1];
 const DT = 1 / 60;
 
+/** Grow both handle/property spaces beyond their initial allocations. */
+export function runCapacityScenario(P, count = 20000) {
+	for (const mode of ["static", "awake", "sleeping", "kinematic"]) {
+		P.CreateWorld(0, 0, 0, 8, 1, false, 0.8, 2);
+		const shape = P.AddSphereShape(0.3);
+		for (let i = 0; i < count; i++) {
+			const pose = [shape, (i % 512) * 2, 0, Math.floor(i / 512) * 2, ...Q];
+			const id = mode === "static" ? P.AddStaticBody(...pose, ALL, ALL, i + 1, 0)
+				: mode === "kinematic" ? P.AddKinematicBody(...pose, ALL, ALL, i + 1, 0)
+				: P.AddDynamicBody(...pose, 1, ALL, ALL, i + 1, 0, false);
+			if (mode === "sleeping") P.SetAwakeState(id, false);
+		}
+		for (let i = 0; i < 3; i++) Step(P);
+		for (const i of [0, 4095, 8191, count - 1]) {
+			const hit = answer(P, () => P.SweepSphereCast((i % 512) * 2, 3, Math.floor(i / 512) * 2,
+				0, -1, 0, 5, 0.1, ALL, ALL, 0));
+			if (hit[0] !== 1 || hit[11] !== i + 1) throw new Error(`Capacity growth ${mode}: owner ${i + 1} not preserved`);
+		}
+		P.DestroyWorld();
+	}
+}
+
 /** A step as the engine runs it: the bodies that moved and the events come as views, copied out and disposed. */
 function Step(P) {
 	const view = P.Step(DT);

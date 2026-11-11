@@ -272,14 +272,9 @@ namespace Physics
 			{
 				_ownerBodies[ ownerId ] = new BodyHandle( collidable.BodyHandle.Value );
 			}
-			if ( collidable.Mobility == CollidableMobility.Static )
-			{
-				_properties[ collidable.StaticHandle ] = data;
-			}
-			else
-			{
-				_properties[ collidable.BodyHandle ] = data;
-			}
+			// A new handle may exceed the property buffers' initial capacity.
+			// The indexers require an existing slot; Allocate grows the buffer.
+			_properties.Allocate( collidable ) = data;
 			if ( kind == PhysicsObjectKind.Trigger )
 			{
 				_simulation.Sensors.Add( collidable );

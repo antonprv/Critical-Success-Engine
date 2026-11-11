@@ -57,6 +57,12 @@ The smoke test runs this case unconditionally, along with stepping after SDF
 chunk replacements. Mesh creation and replacement without subsequent steps do
 not cover collision callbacks on the changed surface.
 
+The recorder and smoke test also create 20,000 separated spheres in each of
+four modes: static, awake, sleeping and kinematic. Three steps and sweeps at
+early, boundary and final handles check that collision metadata survives
+buffer growth. Handle creation must use `CollidableProperty.Allocate` before
+writing new metadata; its indexers do not grow the underlying buffers.
+
 ## Checking a build
 
 ```bash

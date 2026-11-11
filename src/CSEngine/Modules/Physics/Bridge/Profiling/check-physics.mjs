@@ -6,12 +6,14 @@
 // chunk (sdf-digging)
 // Smoke test of a built PhysicsBridge (interpreted or AOT) plus an optional Step() benchmark.
 
-import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark, runDenseMeshScenario } from "./scenario.mjs";
+import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark, runDenseMeshScenario, runCapacityScenario } from "./scenario.mjs";
 
 const [bundle, benchBodies] = process.argv.slice(2);
 const P = await loadBridge(bundle);
 
 console.log(`ok   dense SDF mesh supports its sphere at y=${runDenseMeshScenario(P)}`);
+runCapacityScenario(P);
+console.log("ok   20000 static, awake, sleeping and kinematic spheres retain their collision data after growth");
 
 const { checks } = runFeatureScenario(P);
 for (const c of checks) console.log(`${c.ok ? "ok  " : "FAIL"} ${c.name} ${c.info}`);
