@@ -134,6 +134,27 @@ export async function Bodies( count, mode ) {
 
 		steps.push( { durationMs: performance.now() - from, bodyCount: step.bodyCount } );
 	}
+	const verifiedOwners = [];
+	const indices = new Set( [ 0, count - 1 ] );
+	for ( let boundary = 4096; boundary < count; boundary *= 2 ) {
+		indices.add( boundary - 1 );
+		indices.add( boundary );
+	}
+	for ( const index of indices ) {
+		world.ApplyCommands( [ { operation: PhysOpType.Query, queryId: index,
+			query: { type: PhysQueryType.SweepSphere,
+				origin: [ index % 512 * 2, 3, Math.floor( index / 512 ) * 2 ],
+				direction: [ 0, -1, 0 ], maxDistance: 5,
+				radius: 0.1, layer: 1, mask: -1 } } ], message => {
+			if ( message.state === PhysState.QueryResult ) {
+				if ( message.results[1] !== 1 || message.results[12] !== index + 1 ) {
+					throw new Error( `Collision metadata lost at body ${ index + 1 }` );
+				}
+				verifiedOwners.push( index + 1 );
+			}
+		} );
+	}
+	if ( verifiedOwners.length !== indices.size ) throw new Error( "Missing capacity-boundary queries" );
 	const calls = probe.Counts();
 	const wasmMemoryBytes = probe.bridge.QueryResult().buffer.byteLength;
 	const expected = type === PhysBodyType.Static ? calls.AddStaticBody
@@ -142,6 +163,6 @@ export async function Bodies( count, mode ) {
 	if ( expected !== count || world._entities.size !== count ) throw new Error( "Incomplete physics population" );
 
 	probe.bridge.DestroyWorld();
-	return { count, mode, calls, loadMs, steps, wasmMemoryBytes,
+	return { count, mode, calls, loadMs, steps, wasmMemoryBytes, verifiedOwners,
 		scope: "real WASM separated spheres; no dense-contact or render workload" };
 }

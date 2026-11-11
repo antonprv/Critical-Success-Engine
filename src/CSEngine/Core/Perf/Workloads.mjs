@@ -18,6 +18,12 @@ const out = resolve( process.argv.slice( 2 ).find( value => !value.startsWith( "
 const only = process.argv.find( value => value.startsWith( "--only=" ) )?.slice( 7 ) ?? "all";
 if ( ![ "all", "gpu", "splats", "colliders", "physics", "volumes" ].includes( only ) ) throw new Error( `Unknown workload: ${ only }` );
 const reference = process.argv.find( value => value.startsWith( "--reference=" ) )?.slice( 12 ) ?? "HEAD";
+const runtimeSources = {
+	"physics-wasm": process.argv.find( value => value.startsWith( "--physics-runtime=" ) )?.slice( 18 )
+		?? join( core, ".perf/PerfSuite/dist/physics-wasm" ),
+	"physics-wasm-nosimd": process.argv.find( value => value.startsWith( "--scalar-runtime=" ) )?.slice( 17 )
+		?? join( core, ".perf/PerfSuite/dist/physics-wasm-nosimd" ),
+};
 const referencePath = join( core, "Source/Workers/Physics/PhysicsWorld.reference.ts" ).replaceAll( "\\", "/" );
 const referenceSource = execFileSync( "git", [ "show", `${ reference }:src/CSEngine/Core/Source/Workers/Physics/PhysicsWorld.ts` ], { cwd: core, encoding: "utf8", windowsHide: true } );
 const referencePlugin = { name: "physics-reference", resolveId( id ) {
@@ -52,10 +58,15 @@ await build( config );
 const indexSha256 = createHash( "sha256" ).update(
 	readFileSync( join( core, ".perf/Workloads/dist/index.html" ) ),
 ).digest( "hex" );
-// Reuse the normal harness's current validated runtime, without publishing it.
+// Copy the selected published runtimes without publishing during measurement.
+const runtimeSha256 = {};
 for ( const name of [ "physics-wasm", "physics-wasm-nosimd" ] ) {
-	cpSync( join( core, ".perf/PerfSuite/dist", name ),
+	cpSync( runtimeSources[name],
 		join( core, ".perf/Workloads/dist", name ), { recursive: true } );
+	for ( const file of [ "dotnet.native.wasm.gz", "Physics.Integration.wasm.gz", "PhysicsBridge.wasm.gz" ] ) {
+		runtimeSha256[`${ name }/${ file }`] = createHash( "sha256" )
+			.update( readFileSync( join( runtimeSources[name], "_framework", file ) ) ).digest( "hex" );
+	}
 }
 const server = await preview( config );
 let browser;
@@ -164,8 +175,9 @@ try {
 	throw error;
 } finally {
 	writeFileSync( join( out, "results.json" ),
-		JSON.stringify( { method: { only, reference, indexSha256, cpuClock: null,
+		JSON.stringify( { method: { only, reference, indexSha256, runtimeSources, runtimeSha256, cpuClock: null,
 			timing: "Diagnostic only; fixed work counts, no clock-qualified timing comparison" }, results, errors }, null, 2 ) + "\n" );
 	await browser?.close();
 	await new Promise( resolveClose => server.httpServer.close( resolveClose ) );
 }
+if ( errors.length || results.some( result => result.failed || result.skipped ) ) process.exitCode = 1;
