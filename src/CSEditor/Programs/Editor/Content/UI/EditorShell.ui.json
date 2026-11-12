@@ -103,7 +103,22 @@
                         "Y": 0,
                         "Width": 256,
                         "Height": 560,
-                        "Props": { "Title": "Graph", "Closable": true, "Minimizable": false, "Maximizable": false }
+                        "Props": { "Title": "Graph", "Closable": true, "Minimizable": false, "Maximizable": false },
+                        "Children": [
+                          {
+                            "Name": "GraphList",
+                            "Type": "project:GraphList",
+                            "X": 0,
+                            "Y": 0,
+                            "Width": 256,
+                            "Height": 560,
+                            "AnchorX": "stretch",
+                            "Right": 0,
+                            "AnchorY": "stretch",
+                            "Bottom": 0,
+                            "Props": { "names": "[]", "selected": "" }
+                          }
+                        ]
                       },
                       {
                         "Name": "CenterSplit",
@@ -166,6 +181,19 @@
                             "Height": 160,
                             "Props": { "Title": "Content Browser", "Closable": true, "Minimizable": false, "Maximizable": false },
                             "Children": [
+                              {
+                                "Name": "BrowserList",
+                                "Type": "project:BrowserList",
+                                "X": 0,
+                                "Y": 0,
+                                "Width": 740,
+                                "Height": 120,
+                                "AnchorX": "stretch",
+                                "Right": 0,
+                                "AnchorY": "stretch",
+                                "Bottom": 28,
+                                "Props": { "mode": "content", "content": "[]", "source": "[]" }
+                              },
                               { "Name": "PageContent", "Type": "label", "X": 8, "Y": 8, "Width": 220, "Height": 16, "Props": { "Text": "Content" } },
                               { "Name": "PageSource", "Type": "label", "X": 8, "Y": 8, "Width": 220, "Height": 16, "Props": { "Text": "Source" } },
                               {
@@ -221,7 +249,22 @@
                         "Y": 0,
                         "Width": 280,
                         "Height": 560,
-                        "Props": { "Title": "Inspector", "Closable": true, "Minimizable": false, "Maximizable": false }
+                        "Props": { "Title": "Inspector", "Closable": true, "Minimizable": false, "Maximizable": false },
+                        "Children": [
+                          {
+                            "Name": "InspectorPane",
+                            "Type": "project:InspectorPane",
+                            "X": 0,
+                            "Y": 0,
+                            "Width": 280,
+                            "Height": 560,
+                            "AnchorX": "stretch",
+                            "Right": 0,
+                            "AnchorY": "stretch",
+                            "Bottom": 0,
+                            "Props": { "rows": "[]" }
+                          }
+                        ]
                       }
                     ]
                   }

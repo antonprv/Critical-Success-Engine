@@ -1,0 +1,34 @@
+<!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
+<script lang="ts">
+import { defineComponent, h } from "vue";
+
+/** Entity names in the graph. One click selects that entity. */
+const GraphList = defineComponent({
+	name: "GraphList",
+	inheritAttrs: false,
+	ui: { name: "Graph list", category: "Editor", size: [220, 320] },
+	props: {
+		names: { type: String, default: "[]", ui: "Names" },
+		selected: { type: String, default: "", ui: "Selected" },
+	},
+	emits: ["select"],
+	setup(props, { emit }) {
+		return () => {
+			const names = JSON.parse(props.names) as string[];
+			return h("div", { class: "editor-graph", "data-graph-list": "true" }, names.map((name) => h("button", {
+				type: "button",
+				class: ["editor-graph__item", name === props.selected ? "editor-graph__item--selected" : ""],
+				onClick: () => emit("select", name),
+			}, name)));
+		};
+	},
+});
+
+export default GraphList;
+</script>
+
+<style>
+.editor-graph { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; }
+.editor-graph__item { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 8px; cursor: default; }
+.editor-graph__item--selected { outline: 1px solid currentColor; }
+</style>

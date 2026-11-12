@@ -7,6 +7,7 @@ import {
 	type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 
 /** Every tool theme, in the shared order. The editor starts on Craft dark. */
 export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
@@ -52,6 +53,10 @@ interface CodeSurface {
 	Properties: Record<string, unknown>;
 }
 
+interface ProjectProp {
+	SetProp(key: string, value: string): void;
+}
+
 type PlayState = "stopped" | "running" | "paused";
 
 /**
@@ -63,6 +68,7 @@ export class EditorForm extends Form {
 	private _play: PlayState = "stopped";
 	private _console = false;
 	private _layout = "Default";
+	private _session = new EditorSession();
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
@@ -81,12 +87,16 @@ export class EditorForm extends Form {
 		this.On("BtnPlay", "click", () => this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("BtnStop", "click", () => this.Stop());
+		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
+		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
+		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.ShowBrowser("content");
 		this.ApplyWorkspaces();
 		this.ShowTab("scene");
 		const saved = this.Settings.Get("Editor.Layout", "Default");
 		if (typeof saved === "string" && saved !== "Default") this.ApplyLayout(saved);
 		this.SyncPlay();
+		this.ShowEntity();
 	}
 
 	private BuildMenu(theme: number): void {
@@ -229,8 +239,50 @@ export class EditorForm extends Form {
 			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
+		this.Widget<ProjectProp>("BrowserList").SetProp("mode", id);
 		this.Status(selected.Label);
 	}
+
+	/** Selects one entity and shows its Expose fields. */
+	public SelectEntity(name: string): void {
+		if (!this._session.Select(name)) return;
+		this.ShowEntity();
+		this.Status(name);
+	}
+
+	/** Edits one public field. The payload is JSON with Declared and Text. */
+	public EditField(payload: string): void {
+		let declared = "";
+		let text = "";
+		try {
+			const parsed = JSON.parse(payload) as { Declared?: unknown; Text?: unknown; };
+			declared = typeof parsed.Declared === "string" ? parsed.Declared : "";
+			text = typeof parsed.Text === "string" ? parsed.Text : "";
+		} catch {
+			this.Status("That field is not on this entity.");
+			return;
+		}
+		if (!declared) { this.Status("That field is not on this entity."); return; }
+		this.Status(this._session.Edit(declared, text));
+		this.ShowEntity();
+	}
+
+	/** A UI document opens the designer. Any other path is only reported. */
+	public OpenPath(path: string): void {
+		this.Status(path);
+		if (path.endsWith(".ui.json")) this.ShowWorkspace("design");
+	}
+
+	private ShowEntity(): void {
+		this.List().SetProp("names", JSON.stringify(this._session.Names()));
+		this.List().SetProp("selected", this._session.Selected);
+		this.Widget<ProjectProp>("InspectorPane").SetProp("rows", JSON.stringify(this._session.Rows()));
+		const browser = this.Widget<ProjectProp>("BrowserList");
+		browser.SetProp("content", JSON.stringify(SampleContent));
+		browser.SetProp("source", JSON.stringify(SampleSource));
+	}
+
+	private List(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }
 
 	/** The console tab lives under the scene, between Graph and Inspector. */
 	public ToggleConsole(): void {

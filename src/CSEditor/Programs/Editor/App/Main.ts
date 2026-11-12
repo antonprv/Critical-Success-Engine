@@ -5,6 +5,9 @@ import { ParseUiManifest } from "@cse/ui";
 import { StartProgram } from "@cse/program";
 import { main } from "../Source/Program";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
+import GraphList from "../UIComponents/GraphList.vue";
+import InspectorPane from "../UIComponents/InspectorPane.vue";
+import BrowserList from "../UIComponents/BrowserList.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
 import editorText from "../Content/UI/EditorShell.ui.json?raw";
 
@@ -14,7 +17,12 @@ void StartProgram(document.getElementById("program")!, {
 	Name: "Editor",
 	Manifest: manifest,
 	Documents: { "EditorShell.ui.json": editorText },
-	Components: { "CodeSurface.vue": { default: CodeSurface } },
+	Components: {
+		"CodeSurface.vue": { default: CodeSurface },
+		"GraphList.vue": { default: GraphList },
+		"InspectorPane.vue": { default: InspectorPane },
+		"BrowserList.vue": { default: BrowserList },
+	},
 	Main: main,
 }).then(() => {
 	document.documentElement.dataset["cseReady"] = "1";

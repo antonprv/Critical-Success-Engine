@@ -10,6 +10,9 @@ import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/prog
 import type { MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
 import { WinKit } from "@cse/ui";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
+import GraphList from "../UIComponents/GraphList.vue";
+import InspectorPane from "../UIComponents/InspectorPane.vue";
+import BrowserList from "../UIComponents/BrowserList.vue";
 import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
@@ -37,7 +40,12 @@ async function Open(backend: KeepingBackend) {
 	document.body.append(mount);
 	const app = await StartProgram(mount, {
 		Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: backend,
-		Components: { "CodeSurface.vue": { default: CodeSurface } },
+		Components: {
+			"CodeSurface.vue": { default: CodeSurface },
+			"GraphList.vue": { default: GraphList },
+			"InspectorPane.vue": { default: InspectorPane },
+			"BrowserList.vue": { default: BrowserList },
+		},
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
 	});
 	await flushPromises();
@@ -149,7 +157,24 @@ describe("editor shell", () => {
 		first.form.ShowTab("nope");
 		first.form.ShowBrowser("nope");
 		first.form.ShowWorkspace("nope");
-		expect(Status(first.doc)).toBe("Graph shown");
+		first.form.SelectEntity("missing");
+		first.form.EditField("not json");
+		first.form.EditField("{}");
+		expect(Status(first.doc)).toBe("That field is not on this entity.");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
+		expect(Status(first.doc)).toBe("Camera");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));
+		expect(Status(first.doc)).toBe("Fov set to 40");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "MeshRenderer.note", Text: "x" }));
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Lamp");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "MeshRenderer.note", Text: "x" }));
+		expect(Status(first.doc)).toContain("cannot be edited");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList").Events.Emit("open", "Content/Meshes/Lamp.mesh");
+		expect(Status(first.doc)).toBe("Content/Meshes/Lamp.mesh");
+		Click(first.doc, "ws-design");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList").Events.Emit("open", "Content/UI/Menu.ui.json");
+		expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
+		expect(Status(first.doc)).toBe("UI Designer");
 		await Application.Host.Settings.Flush();
 		first.unmount();
 

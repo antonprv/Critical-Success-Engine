@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
 import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
+import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
 
 const typescript = `
@@ -75,6 +76,29 @@ describe("component catalog", () => {
 			{ Kind: "csharp", Type: "Lamp", Props: {} },
 		]);
 		expect(AddComponent(entity, catalog, "Helper").Error).toContain("does not inherit");
+	});
+});
+
+describe("editor session", () => {
+	it("selects an entity, edits a public field, and refuses a private one", () => {
+		const session = new EditorSession();
+		expect(session.Names()).toEqual(["Lamp", "Camera"]);
+		expect(session.Select("missing")).toBe(false);
+		expect(session.Select("Camera")).toBe(true);
+		expect(session.Edit("FixedCamera.Fov", "40")).toBe("Fov set to 40");
+		expect(session.Edit("FixedCamera.Fov", "{")).toContain("needs a number");
+		expect(session.Edit("No.Field", "1")).toBe("That field is not on this entity.");
+		session.Select("Lamp");
+		expect(session.Edit("MeshRenderer.note", "x")).toContain("cannot be edited");
+		expect(session.Edit("MeshRenderer.Power", "true")).toContain("set to true");
+		expect(session.Edit("MeshRenderer.Power", "{\"a\":1}")).toContain("set to");
+		expect(session.Add("Helper")).toContain("does not inherit");
+		expect(session.Add("FixedCamera")).toBe("FixedCamera added");
+		expect(session.Write()).toContain("Lamp");
+		const empty = new EditorSession("Helper()");
+		expect(empty.Rows()).toEqual([]);
+		expect(empty.Add("MeshRenderer")).toBe("Select an entity first.");
+		expect(empty.Edit("MeshRenderer.Power", "1")).toBe("That field is not on this entity.");
 	});
 });
 
