@@ -81,6 +81,48 @@ describe( "the instance table on the GPU", () => {
 } );
 
 describe( "a pool writing the shared table", () => {
+	it.each( [ "storage", "texture" ] as const )( "keeps %s occupant history through growth, compaction and reuse", kind => {
+		const upload = new GpuInstanceUpload( kind, new GpuInstanceTable( 2 ) );
+		const pool = new CsInstances( new Scene(), new BoxGeometry(), new MeshLambertNodeMaterial(), 2, upload );
+		const slots = new Uint32Array( 4 );
+		const row = ( local: number ): number[] => {
+			pool.CopySlots( slots, 0 );
+			const base = slots[local]! * GpuInstanceFloats;
+
+			return [ upload.Table.Data[base + 12]!, upload.Table.Data[base + 28]! ];
+		};
+
+		pool.Add( 1, [ 1, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ] );
+		pool.Add( 2, [ 2, 0, 0, 0, 0, 0, 1 ], [ 0, 1, 0 ] );
+		pool.Flush();
+		upload.Table.AdvanceFrame();
+		pool.SetPose( 1, 20, 0, 0, 0, 0, 0, 1 );
+		pool.Flush();
+		pool.Add( 3, [ 3, 0, 0, 0, 0, 0, 1 ], [ 0, 0, 1 ] );
+		pool.Flush();
+		expect( row( 1 ) ).toEqual( [ 20, 2 ] );
+		upload.Table.AdvanceFrame();
+		upload.Publish();
+		pool.SetPose( 2, 33, 0, 0, 0, 0, 0, 1 );
+		pool.Flush();
+		pool.Remove( 0 ); // The third entity moves into the first slot.
+		pool.Flush();
+		expect( row( 0 ) ).toEqual( [ 33, 3 ] );
+		expect( row( 1 ) ).toEqual( [ 20, 20 ] );
+		pool.Add( 4, [ 40, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ] );
+		pool.Flush();
+		expect( row( 2 ) ).toEqual( [ 40, 40 ] );
+		pool.SetVisible( 0, false );
+		pool.Flush();
+		upload.Table.AdvanceFrame();
+		pool.SetPose( 0, 30, 0, 0, 0, 0, 0, 1 );
+		pool.SetVisible( 0, true );
+		pool.Flush();
+		expect( row( 0 ) ).toEqual( [ 30, 30 ] );
+		pool.Dispose();
+		upload.Dispose();
+	} );
+
 	it.each( [ "storage", "texture" ] as const )( "replaces the %s draw buffer after an early upload and preserves shadow selection", ( kind ) => {
 		const upload = new GpuInstanceUpload( kind );
 		const attach = vi.spyOn( upload, "Attach" );

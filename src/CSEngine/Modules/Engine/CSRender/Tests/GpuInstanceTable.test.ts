@@ -29,7 +29,7 @@ describe( "the GPU instance table", () => {
 		expect( table.Dirty() ).toBeNull();
 	} );
 
-	it( "moves the current matrix into the previous one on the next write", () => {
+	it( "retains the rendered matrix when the next write moves a slot", () => {
 		const table = new GpuInstanceTable( 1 );
 		const moved = Identity.slice();
 
@@ -44,6 +44,77 @@ describe( "the GPU instance table", () => {
 		expect( data[36] ).toBe( 3 );
 		expect( data[37] ).toBe( 2 );
 		expect( table.Dirty() ).toEqual( { Start: 0, Count: GpuInstanceFloats } );
+	} );
+
+	it( "does not advance history for a rounded identical matrix or colour-only write", () => {
+		const table = new GpuInstanceTable( 1 );
+		const matrix = Identity.slice();
+
+		matrix[12] = 0.1;
+		table.Write( 0, matrix, [ 1, 1, 1 ], 0, 1 );
+		table.Write( 0, matrix, [ 0, 1, 0 ], 2, 3 );
+		table.ClearDirty();
+		table.AdvanceFrame();
+		expect( table.Dirty() ).toBeNull();
+		expect( table.Data[28] ).toBe( Math.fround( 0.1 ) );
+	} );
+
+	it( "seeds reused slots and ignores removed slots awaiting a frame boundary", () => {
+		const table = new GpuInstanceTable( 1 );
+		const matrix = Identity.slice();
+
+		table.Write( 0, Identity, [ 1, 1, 1 ], 0, 1 );
+		matrix[12] = 7;
+		table.Write( 0, matrix, [ 1, 1, 1 ], 0, 1 );
+		table.Reset( 0 );
+		table.ClearDirty();
+		table.AdvanceFrame();
+		expect( table.Dirty() ).toBeNull();
+		table.Write( 0, matrix, [ 1, 1, 1 ], 0, 1 );
+		expect( table.Data[28] ).toBe( 7 );
+		matrix[12] = 8;
+		table.Write( 0, matrix, [ 1, 1, 1 ], 0, 1 );
+		table.Reset( 0 );
+		matrix[12] = 9;
+		table.Write( 0, matrix, [ 1, 1, 1 ], 0, 1 );
+		table.AdvanceFrame();
+		expect( table.Data[28] ).toBe( 9 );
+	} );
+
+	it( "retains moving and stationary histories when pool ranges relocate and grow", () => {
+		const table = new GpuInstanceTable( 2 );
+		const matrix = Identity.slice();
+
+		table.Write( 0, Identity, [ 1, 1, 1 ], 0, 1 );
+		table.Write( 1, Identity, [ 1, 1, 1 ], 0, 1 );
+		matrix[12] = 9;
+		table.Write( 0, matrix, [ 1, 1, 1 ], 0, 1 );
+		table.Relocate( 0, 4, 2 );
+		expect( table.Data[4 * GpuInstanceFloats + 28] ).toBe( 3 );
+		table.AdvanceFrame();
+		expect( table.Data[4 * GpuInstanceFloats + 28] ).toBe( 9 );
+		expect( table.Data[5 * GpuInstanceFloats + 28] ).toBe( 3 );
+	} );
+
+	it( "keeps the last rendered matrix through writes and settles after a draw", () => {
+		const table = new GpuInstanceTable( 1 );
+		const moved = Identity.slice();
+		const final = Identity.slice();
+
+		moved[12] = 9;
+		final[12] = 12;
+		table.Write( 0, Identity, [ 1, 1, 1 ], 0, 1 );
+		table.ClearDirty();
+		table.Write( 0, moved, [ 1, 1, 1 ], 0, 1 );
+		table.Write( 0, final, [ 0, 1, 0 ], 0, 1 );
+		expect( table.Data[28] ).toBe( 3 );
+		table.ClearDirty();
+		table.AdvanceFrame();
+		expect( table.Data[28] ).toBe( 12 );
+		expect( table.Dirty() ).toEqual( { Start: 0, Count: GpuInstanceFloats } );
+		table.ClearDirty();
+		table.AdvanceFrame();
+		expect( table.Dirty() ).toBeNull();
 	} );
 
 	it( "grows and reports one span across the slots that changed", () => {

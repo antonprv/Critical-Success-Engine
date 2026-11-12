@@ -206,6 +206,7 @@ export class CsInstances {
 		if ( slot === this._capacity ) {
 			this.Grow();
 		}
+		this._upload?.Table.Reset( this._base + slot );
 		this._ids.push( id );
 		this._visible.push( true );
 		this._colors.push( ...color );
@@ -257,6 +258,9 @@ export class CsInstances {
 
 	/** A hidden instance is drawn at no size (its pose is kept). */
 	public SetVisible( slot: number, visible: boolean ): void {
+		if ( visible && !this._visible[slot] ) {
+			this._upload?.Table.Reset( this._base + slot );
+		}
 		this._visible[slot] = visible;
 		if ( visible ) {
 			this.WriteMatrix( slot );
@@ -276,6 +280,9 @@ export class CsInstances {
 		if ( moved !== null ) {
 			const matrices = this._mesh.instanceMatrix.array;
 
+			this._upload?.Table.Relocate(
+				this._base + last, this._base + slot, 1,
+			);
 			this._ids[slot] = moved;
 			this._visible[slot] = this._visible[last]!;
 			this._poses.copyWithin(
@@ -291,6 +298,7 @@ export class CsInstances {
 			);
 		}
 		this._ids.pop();
+		this._upload?.Table.Reset( this._base + last );
 		this._visible.pop();
 		this._colors.length = last * 3;
 		this._mesh.count = this._ids.length;
@@ -472,6 +480,9 @@ export class CsInstances {
 		if ( this._upload && this._slotBase ) {
 			const claimed = this._upload.Claim( this._capacity );
 
+			this._upload.Table.Relocate(
+				this._base, claimed.Base, this._ids.length,
+			);
 			this._base = claimed.Base;
 			this._slotBase.value = claimed.Base;
 			if ( claimed.Replaced ) {

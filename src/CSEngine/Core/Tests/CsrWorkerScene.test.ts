@@ -52,6 +52,48 @@ const Init = ( more: Record<string, unknown> = {} ) => ( {
 } ) as Parameters<typeof CsrWorkerScene.Create>[0];
 
 describe( "the render worker's scene on CSRender", () => {
+	it( "advances shared matrix history after a successful draw, never during warm-up or failed draws", async () => {
+		const { three, Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const frames: Array<() => void> = [];
+		const scene = new CsrWorkerScene( ( made as unknown as { _renderer: never; } )._renderer, Init().canvas, run => frames.push( run ) );
+		const registry = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), true, false, scene.InstanceUpload );
+		const rows: number[][] = [];
+
+		vi.mocked( three.render ).mockImplementation( () => {
+			const data = scene.InstanceUpload!.Table.Data;
+
+			rows.push( [ data[12]!, data[28]! ] );
+		} );
+		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 1, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], 0 );
+		scene.RunRenderLoop( () => true );
+		frames.shift()!();
+		registry.ApplyTransformBatch( new Float64Array( [ 0, 5, 0, 0, 0, 0, 0, 1 ] ), 1 );
+		await scene.Warm();
+		registry.SetColor( 1, [ 0, 1, 0 ] );
+		await scene.Warm();
+		expect( scene.InstanceUpload!.Table.Data[28] ).toBe( 1 );
+		frames.shift()!();
+		expect( rows ).toEqual( [ [ 1, 1 ], [ 5, 1 ] ] );
+		const resource = scene.InstanceUpload!.Texture!;
+
+		resource.clearUpdateRanges();
+		frames.shift()!();
+		expect( rows.at( -1 ) ).toEqual( [ 5, 5 ] );
+		expect( resource.updateRanges ).toEqual( [ { start: 0, count: 1 } ] );
+		registry.ApplyTransformBatch( new Float64Array( [ 0, 9, 0, 0, 0, 0, 0, 1 ] ), 1 );
+		vi.mocked( three.render ).mockImplementationOnce( () => {
+			throw Error( "draw failed" );
+		} );
+		expect( () => frames.shift()!() ).toThrow( "draw failed" );
+		expect( scene.InstanceUpload!.Table.Data[28] ).toBe( 5 );
+		// Restarting the display scheduler retries the uncommitted draw.
+		scene.RunRenderLoop( () => true );
+		frames.shift()!();
+		expect( rows.at( -1 ) ).toEqual( [ 9, 5 ] );
+		registry.Clear();
+	} );
+
 	it( "warms actual scene objects after pending materials have been installed", async () => {
 		const { three, Make } = Three();
 		const scene = await CsrWorkerScene.Create( Init(), { Make } );

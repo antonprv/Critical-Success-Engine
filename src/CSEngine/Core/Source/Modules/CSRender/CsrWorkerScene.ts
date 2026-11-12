@@ -487,6 +487,9 @@ export class CsrWorkerScene implements WorkerScene {
 		}
 		this._times[0] = start;
 		this._renderer.Render( this.Csr );
+		// One scene draw includes every SDF/grass/shadow pass. Warm-up does
+		// not reach this boundary, and failed draws retain the last history.
+		this.InstanceUpload?.Table.AdvanceFrame();
 		this._after?.();
 		this.Perf.End( "render", start );
 		if ( this._gpu ) {
@@ -743,6 +746,8 @@ export class CsrRegistry implements WorkerRegistry {
 		// a kept callback: no iterator a frame)
 		_scene.BeforeRender.push( () => {
 			this._pools.forEach( FlushPool );
+			// A stopped instance still uploads its settled previous matrix.
+			this._upload?.Publish();
 			this._pools.forEach( this._cull );
 			// A frozen WebGPU render bundle stops drawing these pools after a
 			// few seconds (third-person and top-down, 2026-11-07). Record it

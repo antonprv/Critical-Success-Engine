@@ -12,14 +12,19 @@ export interface GpuInstanceDirty {
 
 /**
  * Every drawable in one array, indexed by its slot (Wicked's instance table).
- * A second write keeps the previous matrix for motion. Only the changed
- * span is uploaded. The draw path still uses per-pool matrices; this is the
- * table those uploads move into.
+ * Previous matrices belong to the last completed render frame. Writes and
+ * shader warm-up do not advance that history. Only changed spans upload.
  */
 export class GpuInstanceTable {
 	private _data: Float32Array;
 
 	private _written: Uint8Array;
+
+	private _pending: Uint8Array;
+
+	private _slots: Uint32Array;
+
+	private _count = 0;
 
 	private _lo = Number.POSITIVE_INFINITY;
 
@@ -28,6 +33,8 @@ export class GpuInstanceTable {
 	public constructor( capacity = 16 ) {
 		this._data = new Float32Array( capacity * GpuInstanceFloats );
 		this._written = new Uint8Array( capacity );
+		this._pending = new Uint8Array( capacity );
+		this._slots = new Uint32Array( capacity );
 	}
 
 	public get Capacity(): number {
@@ -50,11 +57,62 @@ export class GpuInstanceTable {
 		}
 		const data = new Float32Array( capacity * GpuInstanceFloats );
 		const written = new Uint8Array( capacity );
+		const pending = new Uint8Array( capacity );
+		const slots = new Uint32Array( capacity );
 
 		data.set( this._data );
 		written.set( this._written );
+		pending.set( this._pending );
+		slots.set( this._slots );
 		this._data = data;
 		this._written = written;
+		this._pending = pending;
+		this._slots = slots;
+	}
+
+	/** A new occupant must not inherit another entity's motion. */
+	public Reset( slot: number ): void {
+		this.Ensure( slot );
+		this._written[slot] = 0;
+	}
+
+	/** Moves disjoint pool ranges, retaining their frame history. */
+	public Relocate( source: number, target: number, count: number ): void {
+		this.Ensure( target + count - 1 );
+		this._data.copyWithin(
+			target * GpuInstanceFloats,
+			source * GpuInstanceFloats,
+			( source + count ) * GpuInstanceFloats,
+		);
+		this._written.copyWithin( target, source, source + count );
+		for ( let i = 0; i < count; i++ ) {
+			if ( this._pending[source + i] === 1 ) {
+				this.Track( target + i );
+			}
+			this._written[source + i] = 0;
+			this.Touch( target + i );
+		}
+	}
+
+	/**
+	 * After a successful scene draw, retain its matrices for the next frame.
+	 * Publish these changes at the next preparation, even if no pose changed.
+	 * All passes in one draw see the same pair; compilation never calls this.
+	 */
+	public AdvanceFrame(): void {
+		for ( let i = 0; i < this._count; i++ ) {
+			const slot = this._slots[i]!;
+
+			this._pending[slot] = 0;
+			if ( this._written[slot] !== 1 ) {
+				continue;
+			}
+			const base = slot * GpuInstanceFloats;
+
+			this._data.copyWithin( base + 16, base, base + 16 );
+			this.Touch( slot );
+		}
+		this._count = 0;
 	}
 
 	/**
@@ -73,10 +131,10 @@ export class GpuInstanceTable {
 		const data = this._data;
 		const first = this._written[slot] !== 1;
 
-		if ( !first ) {
-			data.copyWithin( base + 16, base, base + 16 );
-		}
 		for ( let i = 0; i < 16; i++ ) {
+			if ( !first && data[base + i] !== Math.fround( matrix[i]! ) ) {
+				this.Track( slot );
+			}
 			data[base + i] = matrix[i]!;
 		}
 		if ( first ) {
@@ -89,6 +147,17 @@ export class GpuInstanceTable {
 		data[base + 35] = 1;
 		data[base + 36] = materialId;
 		data[base + 37] = radius;
+		this.Touch( slot );
+	}
+
+	private Track( slot: number ): void {
+		if ( this._pending[slot] === 0 ) {
+			this._pending[slot] = 1;
+			this._slots[this._count++] = slot;
+		}
+	}
+
+	private Touch( slot: number ): void {
 		if ( slot < this._lo ) {
 			this._lo = slot;
 		}
