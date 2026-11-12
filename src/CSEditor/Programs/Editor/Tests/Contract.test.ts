@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
-import { ClassifyProject, SceneEntities } from "../ProjectServe";
+import { ClassifyProject, SceneEntities, SceneOutline } from "../ProjectServe";
 import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
@@ -109,6 +109,13 @@ describe("editor session", () => {
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Content).toEqual(["Content/A.mesh"]);
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Source).toEqual(["Source/A.ts"]);
 		expect(SceneEntities("Ent(\"Lift\", [])\nStaticBox(\"Floor\", [1])\nEnt(`Coin ${index}`, [])")).toEqual(["Lift", "Floor"]);
+		expect(SceneOutline("Ent(\"Lift\", [Comp(MeshRenderer, { a: 1 }), CSharp(\"StreakTracker\", { s: 3 })])")).toEqual([{
+			Name: "Lift",
+			Components: [
+				{ Kind: "comp", Type: "MeshRenderer" },
+				{ Kind: "csharp", Type: "StreakTracker" },
+			],
+		}]);
 	});
 });
 

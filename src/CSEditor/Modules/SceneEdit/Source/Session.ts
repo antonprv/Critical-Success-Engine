@@ -50,11 +50,15 @@ export class EditorSession {
 	public readonly Scene: TextScene;
 	public readonly Catalog: ComponentKind[];
 	public Selected = "";
+	private readonly _typescript: string;
+	private readonly _csharp: string;
 
 	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		const read = ReadScene(text);
 		this.Scene = read.Scene ?? { Entities: [] };
 		this.Catalog = ComponentCatalog(typescript, csharp);
+		this._typescript = typescript;
+		this._csharp = csharp;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 	}
 
@@ -75,8 +79,12 @@ export class EditorSession {
 		for (const component of entity.Components) {
 			const className = component.Type.split(".").pop() ?? component.Type;
 			const fields = component.Kind === "csharp"
-				? FieldsFromCSharp(ClassBody(SampleCSharp, className))
-				: FieldsFromTypeScript(ClassBody(SampleTypeScript, className));
+				? FieldsFromCSharp(ClassBody(this._csharp, className))
+				: FieldsFromTypeScript(ClassBody(this._typescript, className));
+			if (fields.Fields.length === 0) {
+				rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind });
+				continue;
+			}
 			for (const field of fields.Fields) {
 				const head = `${component.Type}.${field.Declared}`;
 				const value = component.Props[field.Declared];

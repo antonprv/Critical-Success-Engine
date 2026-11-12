@@ -9,7 +9,7 @@ import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ClassifyProject, SceneEntities } from "./ProjectServe.ts";
+import { ClassifyProject, SceneEntities, SceneOutline } from "./ProjectServe.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -46,7 +46,7 @@ function ProjectFiles() {
 			});
 			server.middlewares.use("/cse-scene.json", (_request, response) => {
 				response.setHeader("content-type", "application/json");
-				response.end(JSON.stringify({ Names: ReadSceneNames(ProjectRoot) }));
+				response.end(JSON.stringify(ReadSceneBundle(ProjectRoot)));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
@@ -79,17 +79,20 @@ function ReadProject(root) {
 	}
 }
 
-function ReadSceneNames(root) {
+function ReadSceneBundle(root) {
 	try {
 		const scene = join(root, "Source", "Scenes");
 		const names = [];
+		const entities = [];
 		for (const file of readdirSync(scene)) {
 			if (!file.endsWith(".ts")) continue;
-			names.push(...SceneEntities(readFileSync(join(scene, file), "utf8")));
+			const text = readFileSync(join(scene, file), "utf8");
+			names.push(...SceneEntities(text));
+			entities.push(...SceneOutline(text));
 		}
-		return names;
+		return { Names: names, Entities: entities };
 	} catch {
-		return [];
+		return { Names: [], Entities: [] };
 	}
 }
 

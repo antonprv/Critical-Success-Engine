@@ -187,6 +187,11 @@ describe("editor shell", () => {
 		first.form.UseScene(["Floor", "Player"]);
 		expect(Status(first.doc)).toBe("Floor");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toContain("Player");
+		first.form.UseOutline([]);
+		expect(Status(first.doc)).toBe("Floor");
+		first.form.UseOutline([{ Name: "Lift", Components: [{ Kind: "comp", Type: "MeshRenderer" }, { Kind: "csharp", Type: "StreakTracker" }] }]);
+		expect(Status(first.doc)).toBe("Lift");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"]).toContain("StreakTracker");
 		const realFetch = globalThis.fetch;
 		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");

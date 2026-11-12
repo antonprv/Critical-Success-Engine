@@ -301,6 +301,21 @@ export class EditorForm extends Form {
 		this.Status(this._session.Selected);
 	}
 
+	/** Replaces the graph with entities and the components written on them. */
+	public UseOutline(entities: readonly { Name: string; Components: readonly { Kind: "comp" | "csharp"; Type: string; }[]; }[]): void {
+		if (entities.length === 0) return;
+		const text = entities.map((entity) => {
+			const components = entity.Components.map((component) => {
+				const call = component.Kind === "csharp" ? "CSharp" : "Comp";
+				return `${call}(${JSON.stringify(component.Type)}, {})`;
+			}).join(", ");
+			return `Ent(${JSON.stringify(entity.Name)}, [${components}])`;
+		}).join("\n");
+		this._session = new EditorSession(text, "", "");
+		this.ShowEntity();
+		this.Status(this._session.Selected);
+	}
+
 	private ShowEntity(): void {
 		this.List().SetProp("names", JSON.stringify(this._session.Names()));
 		this.List().SetProp("selected", this._session.Selected);

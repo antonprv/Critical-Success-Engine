@@ -17,9 +17,84 @@ export function ClassifyProject(files: readonly string[], name: string): { Name:
 
 /** Names of Ent and StaticBox calls. A template string is not a fixed name. */
 export function SceneEntities(source: string): string[] {
-	const names: string[] = [];
-	for (const match of source.matchAll(/\b(?:Ent|StaticBox)\(\s*"((?:\\.|[^"\\])*)"/g)) {
-		names.push(JSON.parse(`"${match[1]}"`) as string);
+	return SceneOutline(source).map((entity) => entity.Name);
+}
+
+export interface SceneComponentRef { Kind: "comp" | "csharp"; Type: string; }
+export interface SceneEntityRef { Name: string; Components: SceneComponentRef[]; }
+
+/** Entities with the component calls written inside each Ent. StaticBox has none. */
+export function SceneOutline(source: string): SceneEntityRef[] {
+	const entities: SceneEntityRef[] = [];
+	for (const match of source.matchAll(/\b(Ent|StaticBox)\(\s*"((?:\\.|[^"\\])*)"/g)) {
+		const name = JSON.parse(`"${match[2]}"`) as string;
+		if (match[1] === "StaticBox") {
+			entities.push({ Name: name, Components: [] });
+			continue;
+		}
+		const open = source.indexOf("(", match.index ?? 0);
+		const body = CallBody(source, open);
+		entities.push({ Name: name, Components: body ? ComponentCalls(BracketList(body)) : [] });
 	}
-	return names;
+	return entities;
+}
+
+function CallBody(source: string, open: number): string | null {
+	let depth = 0;
+	for (let index = open; index < source.length; index++) {
+		if (source[index] === "(") depth++;
+		else if (source[index] === ")") {
+			depth--;
+			if (depth === 0) return source.slice(open + 1, index);
+		}
+	}
+	return null;
+}
+
+function BracketList(body: string): string {
+	const start = body.indexOf("[");
+	if (start < 0) return "";
+	let depth = 0;
+	let quote = "";
+	for (let index = start; index < body.length; index++) {
+		const char = body[index]!;
+		if (quote) {
+			if (char === "\\") { index++; continue; }
+			if (char === quote) quote = "";
+			continue;
+		}
+		if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
+		if (char === "[") depth++;
+		else if (char === "]") {
+			depth--;
+			if (depth === 0) return body.slice(start + 1, index);
+		}
+	}
+	return "";
+}
+
+function ComponentCalls(list: string): SceneComponentRef[] {
+	const found: SceneComponentRef[] = [];
+	let depth = 0;
+	let quote = "";
+	for (let index = 0; index < list.length; index++) {
+		const char = list[index]!;
+		if (quote) {
+			if (char === "\\") { index++; continue; }
+			if (char === quote) quote = "";
+			continue;
+		}
+		if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
+		if (depth === 0 && list.startsWith("Comp(", index)) {
+			const id = /^Comp\(\s*([A-Za-z_][A-Za-z0-9_]*)/.exec(list.slice(index));
+			if (id) found.push({ Kind: "comp", Type: id[1]! });
+		}
+		if (depth === 0 && list.startsWith("CSharp(", index)) {
+			const id = /^CSharp\(\s*"((?:\\.|[^"\\])*)"/.exec(list.slice(index));
+			if (id) found.push({ Kind: "csharp", Type: JSON.parse(`"${id[1]}"`) as string });
+		}
+		if (char === "(") depth++;
+		else if (char === ")") depth--;
+	}
+	return found;
 }
