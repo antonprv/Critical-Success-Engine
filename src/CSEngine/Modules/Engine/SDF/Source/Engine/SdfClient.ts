@@ -4,6 +4,7 @@
 import { EditList } from "../Edits/EditList";
 import {
 	SdfDynamicEdits,
+	SdfDynamicFlags,
 	MAX_DYNAMIC_EDITS,
 	type SdfDynamicEdit,
 	type SdfDynamicInit,
@@ -21,6 +22,7 @@ import type {
 	SdfSceneDescriptor,
 	ToSdfWorker,
 	SdfImpact,
+	SdfDynamicState,
 } from "./SdfProtocol";
 
 /**
@@ -202,12 +204,16 @@ export class SdfClient {
 		const transfer: Transferable[] = delta ? [ delta ] : [];
 
 		if ( dynamic ) {
-			transfer.push( dynamic.buffer );
+			transfer.push( dynamic.Data.buffer, dynamic.Ids.buffer );
 		}
 		const message: Extract<ToSdfWorker, { Type: "tick"; }> = {
-			Type: "tick", Delta: delta, Focus: focus, Dynamic: dynamic,
+			Type: "tick", Delta: delta, Focus: focus,
+			Dynamic: dynamic?.Data ?? null,
 		};
 
+		if ( dynamic ) {
+			message.DynamicState = dynamic;
+		}
 		if ( this._impacts.length ) {
 			message.Impacts = this._impacts;
 			this._impacts = [];
@@ -219,7 +225,7 @@ export class SdfClient {
 	 * The dynamic edits the physics feels, packed, when they changed since
 	 * the last tick (also when the last of them went: then none).
 	 */
-	private TakePhysics(): Float32Array | null {
+	private TakePhysics(): SdfDynamicState | null {
 		const dynamic = this.Dynamic;
 		const has = dynamic.HasPhysics;
 
@@ -230,7 +236,13 @@ export class SdfClient {
 		}
 		this._physicsVersion = dynamic.Version;
 		this._hadPhysics = has;
-		return dynamic.PackedPhysics();
+		return {
+			Version: dynamic.Version,
+			Ids: new Uint32Array( dynamic.Edits.filter(
+				( edit ) => ( edit.Flags & SdfDynamicFlags.Physics ) !== 0,
+			).map( ( edit ) => edit.Id ) ),
+			Data: dynamic.PackedPhysics(),
+		};
 	}
 
 	/** Where a ray meets the world (null: nowhere within tMax). */

@@ -212,6 +212,11 @@ function StepOnce( simulation: PhysicsWorld ): void {
 		};
 		const transfer: Transferable[] = [result.bodies, result.characters];
 
+		if ( result.sdfState !== undefined ) {
+			// Keep the world's sample arrays: postMessage clones this bounded
+			// state, unlike the recyclable body and character buffers.
+			message.sdfState = result.sdfState;
+		}
 		message.buffers = TakeReturning( transfer );
 
 		if ( result.overlaps ) {

@@ -1372,6 +1372,62 @@ describe(
 				},
 			);
 
+			it(
+				"publishes sampled SDF state only with a completed step",
+				() => {
+					const { bridge, world } = Setup();
+					world.HandleSdf(
+						{ Type: "begin", Epoch: 2, Layer: 1, Mask: -1 },
+					);
+					world.Step( 0.01 );
+					const sample = {
+						Version: 7, Ids: new Uint32Array( [ 17 ] ),
+						Data: new Float32Array( 20 ),
+					};
+
+					sample.Data[0] = 3;
+					world.HandleSdf( {
+						Type: "chunks", Epoch: 2, Atomic: true,
+						Built: [], Removed: [], DynamicState: sample,
+					} );
+					// A sender reusing its arrays cannot alter applied state.
+					sample.Data[0] = 99;
+					sample.Ids[0] = 88;
+					bridge.Step.mockImplementationOnce( () => {
+						throw new Error( "step failed" );
+					} );
+					expect( () => world.Step( 0.01 ) ).toThrow( "step failed" );
+					const state = world.Step( 0.01 ).sdfState!;
+
+					expect( state ).toMatchObject( { Epoch: 2, Version: 7 } );
+					expect( [ ...state.Ids ] ).toEqual( [ 17 ] );
+					expect( state.Data[0] ).toBe( 3 );
+					expect( world.Step( 0.01 ) ).not
+						.toHaveProperty( "sdfState" );
+					// A stale scene cannot publish a new sample.
+					world.HandleSdf( {
+						Type: "chunks", Epoch: 1, Atomic: true,
+						Built: [], Removed: [], DynamicState: sample,
+					} );
+					expect( world.Step( 0.01 ) ).not
+						.toHaveProperty( "sdfState" );
+					// Removal and world recreation invalidate the previous
+					// sample.
+					world.HandleSdf( {
+						Type: "chunks", Epoch: 2, Atomic: true,
+						Built: [], Removed: [],
+						DynamicState: {
+							Version: 8, Ids: new Uint32Array(),
+							Data: new Float32Array(),
+						},
+					} );
+					expect( world.Step( 0.01 ).sdfState!.Ids )
+						.toHaveLength( 0 );
+					world.CreateWorld( { gravity: [ 0, -20, 0 ] } );
+					expect( world.Step( 0.01 ).sdfState ).toBeNull();
+				},
+			);
+
 			it( "reads where the last step's time went", () => {
 				const { world } = Setup();
 

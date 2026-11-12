@@ -152,6 +152,8 @@ export type ToSdfWorker =
 		 * when they changed since the last tick; else null.
 		 */
 		Dynamic: Float32Array | null;
+		/** Identity and version of Dynamic; absent from legacy senders. */
+		DynamicState?: SdfDynamicState;
 		Impacts?: SdfImpact[];
 	}
 	| { Type: "query"; Id: number; Query: SdfQuery; };
@@ -202,6 +204,20 @@ export interface SdfPhysicsChunk {
 	Indices: Uint16Array;
 }
 
+/** The exact authored sample used by one dynamic collision remesh. */
+export interface SdfDynamicState {
+	Version: number;
+	/** Stable authored IDs, in the same order as the packed edits. */
+	Ids: Uint32Array;
+	/** DYNAMIC_EDIT_FLOATS floats per physical edit. */
+	Data: Float32Array;
+}
+
+/** A sample installed in this SDF scene's physics world. */
+export interface SdfAppliedState extends SdfDynamicState {
+	Epoch: number;
+}
+
 /** SDF worker -> physics worker. */
 export type SdfToPhysics =
 	/** A new scene: drop every chunk of the old one. */
@@ -213,6 +229,8 @@ export type SdfToPhysics =
 		Removed: string[];
 		/** A complete moving surface: apply every replacement between steps. */
 		Atomic?: boolean;
+		/** The immutable sample that produced this complete moving surface. */
+		DynamicState?: SdfDynamicState;
 	};
 
 /** Physics worker -> SDF worker. */

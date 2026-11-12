@@ -24,6 +24,7 @@ import type {
 	SdfQueryResult,
 	SdfSceneDescriptor,
 	SdfPhysicsChunk,
+	SdfDynamicState,
 	SdfToPhysics,
 	SdfToRender,
 	ToSdfWorker,
@@ -64,12 +65,18 @@ interface Loaded {
 	VolumeVersion: number;
 	/** The dynamic edits the physics feels (packed), as last told. */
 	Dynamic: Float32Array;
+	/** Retained with its data while a newer tick may replace the target. */
+	DynamicState: SdfDynamicState | undefined;
 	/** They changed since their chunks were last meshed for the physics. */
 	DynamicDirty: boolean;
 	/**
 	 * One remesh: new geometry and the old surface it replaces travel together.
 	 */
-	DynamicBatch: { Built: SdfPhysicsChunk[]; Removed: string[]; } | null;
+	DynamicBatch: {
+		Built: SdfPhysicsChunk[];
+		Removed: string[];
+		State: SdfDynamicState | undefined;
+	} | null;
 	/** Chunks the physics has with dynamic edits in them now. */
 	Touched: Set<string>;
 	/** When the physics' chunks were last asked for (ms). */
@@ -163,6 +170,7 @@ export class SdfWorkerHost {
 			return;
 		}
 		if ( this._loaded ) {
+			this._loaded.DynamicDirty = true;
 			this.SendPhysics(
 				this._loaded.Epoch,
 				[ ...this._meshes.values() ].map( PhysicsChunk ),
@@ -253,6 +261,7 @@ export class SdfWorkerHost {
 			Volume: null,
 			VolumeVersion: world.Edits.Version,
 			Dynamic: new Float32Array( 0 ),
+			DynamicState: undefined,
 			DynamicDirty: false,
 			DynamicBatch: null,
 			Touched: new Set(),
@@ -390,6 +399,7 @@ export class SdfWorkerHost {
 		}
 		if ( message.Dynamic ) {
 			loaded.Dynamic = message.Dynamic;
+			loaded.DynamicState = message.DynamicState;
 			loaded.DynamicDirty = true;
 		}
 
@@ -502,7 +512,9 @@ export class SdfWorkerHost {
 				return;
 			}
 			loaded.DynamicBatch = null;
-			this.SendPhysics( loaded.Epoch, batch.Built, batch.Removed, true );
+			this.SendPhysics(
+				loaded.Epoch, batch.Built, batch.Removed, true, batch.State,
+			);
 		}
 
 		const now = performance.now();
@@ -553,9 +565,14 @@ export class SdfWorkerHost {
 		loaded.Touched = new Set( jobs.keys() );
 		pool.MeshPhysics( [ ...jobs.values() ], loaded.Dynamic );
 		if ( jobs.size > 0 ) {
-			loaded.DynamicBatch = { Built: restored, Removed: removed };
-		} else if ( restored.length > 0 || removed.length > 0 ) {
-			this.SendPhysics( loaded.Epoch, restored, removed, true );
+			loaded.DynamicBatch = {
+				Built: restored, Removed: removed, State: loaded.DynamicState,
+			};
+		} else if ( restored.length > 0 || removed.length > 0
+			|| loaded.DynamicState ) {
+			this.SendPhysics(
+				loaded.Epoch, restored, removed, true, loaded.DynamicState,
+			);
 		}
 	}
 
@@ -564,6 +581,7 @@ export class SdfWorkerHost {
 		built: SdfPhysicsChunk[],
 		removed: string[],
 		moving = false,
+		state?: SdfDynamicState,
 	): void {
 		this._loaded?.Unacked.push( moving );
 		this._ports.ToPhysics( {
@@ -572,6 +590,7 @@ export class SdfWorkerHost {
 			Built: built,
 			Removed: removed,
 			Atomic: moving,
+			...state ? { DynamicState: state } : {},
 		}, built.flatMap( ( chunk ) => [
 			chunk.Positions.buffer,
 			chunk.Indices.buffer,

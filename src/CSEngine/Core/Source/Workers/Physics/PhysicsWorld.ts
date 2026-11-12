@@ -2,7 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
+import type {
+	SdfAppliedState, SdfPhysicsChunk, SdfToPhysics,
+} from "@cse/sdf";
 import { Logger } from "../../Logging/Logger";
 import { Quat } from "../../Engine/Math/Quat";
 import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
@@ -122,6 +124,8 @@ export interface PhysicsStepOutput {
 	characterCount: number;
 	characters: ArrayBuffer;
 	overlaps: Int32Array<ArrayBuffer> | null;
+	/** Present only when the installed SDF sample changed; null invalidates. */
+	sdfState?: SdfAppliedState | null;
 }
 
 /**
@@ -147,6 +151,10 @@ export class PhysicsWorld {
 
 	/** The SDF worker's scene, and its chunks' collision layer and mask. */
 	private _sdfEpoch = 0;
+
+	private _sdfState: SdfAppliedState | null = null;
+
+	private _sdfStateChanged = false;
 
 	private _sdfLayer = 1;
 
@@ -212,6 +220,8 @@ export class PhysicsWorld {
 		this._characters.clear();
 		this._shapeCache.clear();
 		this._sdfChunks.clear();
+		this._sdfState = null;
+		this._sdfStateChanged = true;
 		this.DropSdfQueue();
 		this.OnSdfReset?.();
 	}
@@ -225,6 +235,8 @@ export class PhysicsWorld {
 	 */
 	public HandleSdf( message: SdfToPhysics ): void {
 		if ( message.Type === "begin" ) {
+			this._sdfState = null;
+			this._sdfStateChanged = true;
 			this._sdfEpoch = message.Epoch;
 			this._sdfLayer = message.Layer;
 			this._sdfMask = message.Mask;
@@ -255,6 +267,15 @@ export class PhysicsWorld {
 			}
 		}
 		this._sdfMessages.push( entry );
+		if ( message.Atomic ) {
+			const state = message.DynamicState;
+
+			this._sdfState = state ? {
+				Epoch: message.Epoch, Version: state.Version,
+				Ids: state.Ids.slice(), Data: state.Data.slice(),
+			} : null;
+			this._sdfStateChanged = true;
+		}
 		this.ReleaseSdfMessages();
 	}
 
@@ -1282,7 +1303,7 @@ export class PhysicsWorld {
 		const { bodies, bodyCount } = this.PackBodies( flat );
 		const { characters, characterCount } = this.PackCharacters();
 
-		return {
+		const result: PhysicsStepOutput = {
 			step,
 			renderVersion: this._renderVersion,
 			bodyCount,
@@ -1291,6 +1312,12 @@ export class PhysicsWorld {
 			characters: characters.buffer,
 			overlaps: this.PackOverlaps(),
 		};
+
+		if ( this._sdfStateChanged ) {
+			result.sdfState = this._sdfState;
+			this._sdfStateChanged = false;
+		}
+		return result;
 	}
 
 	/**

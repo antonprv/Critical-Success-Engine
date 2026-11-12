@@ -207,6 +207,47 @@ describe( "SdfClient", () => {
 		expect( client.TakeDynamic() ).toHaveLength( 0 );
 	} );
 
+	it(
+		"transfers stable physical edit IDs without detaching authored data",
+		() => {
+			const posted: ToSdfWorker[] = [];
+			const client = new SdfClient( ( message, transfer ) => posted.push(
+				structuredClone( message, { transfer } ),
+			) );
+
+			client.Load( null );
+			client.AddDynamic( { Shape: SdfShape.Box } );
+			const removed = client.AddDynamic( {
+				Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics,
+			} );
+			const kept = client.AddDynamic( {
+				Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics,
+				Position: [ 4, 1, 2 ],
+			} );
+
+			client.RemoveDynamic( removed.Id );
+			client.Tick( [ 0, 0, 0 ] );
+			const tick = posted.at( -1 ) as Extract<
+				ToSdfWorker,
+				{ Type: "tick"; }
+			>;
+
+			expect( tick.DynamicState!.Version ).toBe( client.Dynamic.Version );
+			expect( [ ...tick.DynamicState!.Ids ] ).toEqual( [ kept.Id ] );
+			expect( tick.DynamicState!.Data ).toBe( tick.Dynamic );
+			expect( tick.Dynamic![0] ).toBe( 4 );
+			expect( client.Dynamic.Data.byteLength ).toBeGreaterThan( 0 );
+			client.UpdateDynamic( kept.Id, { Flags: SdfDynamicFlags.None } );
+			client.Tick( [ 0, 0, 0 ] );
+			const empty = posted.at( -1 ) as typeof tick;
+
+			expect( empty.DynamicState!.Ids ).toHaveLength( 0 );
+			expect( empty.DynamicState!.Data ).toHaveLength( 0 );
+			client.Tick( [ 0, 0, 0 ] );
+			expect( posted.at( -1 ) ).not.toHaveProperty( "DynamicState" );
+		},
+	);
+
 	it( "answers its questions when a new scene comes", async () => {
 		const posted: ToSdfWorker[] = [];
 		const client = new SdfClient( ( message ) => posted.push( message ) );
@@ -893,19 +934,21 @@ describe( "SdfWorkerHost", () => {
 				worker.Manual = true;
 			} );
 			wired.physics.length = 0;
-			wired.client.AddDynamic( {
+			const blob = wired.client.AddDynamic( {
 				Shape: SdfShape.Sphere,
 				Position: [ 0, 1, 0 ],
 				Params: [ 0.7, 0, 0, 0 ],
 				Flags: SdfDynamicFlags.Physics,
 			} );
 			wired.client.Tick( [ 1, 1, 1 ] );
+			const version = wired.client.Dynamic.Version;
 			const count = workers.reduce(
 				( n, worker ) => n + worker.Held.length,
 				0,
 			);
 
 			expect( count ).toBeGreaterThan( 1 );
+			wired.client.UpdateDynamic( blob.Id, { Position: [ 3, 1, 0 ] } );
 			workers.find( ( worker ) => worker.Held.length > 0 )!.Flush();
 			wired.client.Tick( [ 1, 1, 1 ] );
 			expect( wired.physics ).toEqual( [] );
@@ -918,7 +961,60 @@ describe( "SdfWorkerHost", () => {
 			expect( wired.physics ).toHaveLength( 1 );
 			expect( wired.physics[0] )
 				.toMatchObject( { Type: "chunks", Removed: [], Atomic: true } );
+			const state = ( wired.physics[0] as Extract<
+				SdfToPhysics, { Type: "chunks"; }
+			> ).DynamicState!;
+
+			expect( state.Version ).toBe( version );
+			expect( [ ...state.Ids ] ).toEqual( [ blob.Id ] );
+			expect( state.Data[0] ).toBe( 0 );
 			expect( Keys( wired.physics ).size ).toBe( count );
+		},
+	);
+
+	it(
+		"publishes samples even when collision mesh levels are disabled",
+		async () => {
+			const wired = Wire();
+
+			wired.client.Load( { ...Scene, PhysicsLevels: 0 } );
+			await Settle();
+			await Mesh( wired );
+			wired.physics.length = 0;
+			const start = performance.now() + 100;
+			const clock = vi.spyOn( performance, "now" )
+				.mockReturnValue( start );
+			const blob = wired.client.AddDynamic( {
+				Shape: SdfShape.Sphere, Position: [ 10000, 1, 10000 ],
+				Flags: SdfDynamicFlags.Physics,
+			} );
+
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.physics ).toHaveLength( 1 );
+			expect( wired.physics[0] ).toMatchObject( {
+				Type: "chunks", Atomic: true, Built: [], Removed: [],
+				DynamicState: { Ids: new Uint32Array( [ blob.Id ] ) },
+			} );
+			await Settle();
+			clock.mockReturnValue( start + 100 );
+			wired.client.RemoveDynamic( blob.Id );
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.physics.at( -1 ) ).toMatchObject( {
+				DynamicState: {
+					Ids: new Uint32Array(),
+					Data: new Float32Array(),
+				},
+			} );
+			await Settle();
+			const count = wired.physics.length;
+
+			clock.mockReturnValue( start + 200 );
+			await wired.host.HandleGameLogic( {
+				Type: "tick", Focus: [ 1, 1, 1 ], Delta: null,
+				Dynamic: new Float32Array(),
+			} );
+			// A legacy empty tick cannot reuse the last modern sample's IDs.
+			expect( wired.physics ).toHaveLength( count );
 		},
 	);
 

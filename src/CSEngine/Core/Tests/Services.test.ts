@@ -1139,6 +1139,31 @@ describe( "PhysicsService", () => {
 		},
 	);
 
+	it( "reports applied SDF samples at the completed physics step", () => {
+		const { service } = create();
+		const changes = vi.fn();
+		const sample = {
+			Epoch: 9, Version: 3, Ids: new Uint32Array( [ 17 ] ),
+			Data: new Float32Array( 20 ),
+		};
+		const step = {
+			state: PhysState.Step as const, step: 12,
+			bodyCount: 0, bodies: new ArrayBuffer( 0 ),
+			characterCount: 0, characters: new ArrayBuffer( 0 ),
+			overlaps: null,
+		};
+
+		service.OnSdfState = changes;
+		service.HandleMessage( { ...step, epoch: 4, sdfState: sample } );
+		expect( changes ).toHaveBeenCalledWith( 12, 4, sample );
+		service.HandleMessage( { ...step, step: 13 } );
+		expect( changes ).toHaveBeenCalledTimes( 1 );
+		service.HandleMessage( { ...step, sdfState: null } );
+		expect( changes ).toHaveBeenLastCalledWith( 12, 0, null );
+		service.OnSdfState = null;
+		service.HandleMessage( { ...step, sdfState: sample } );
+	} );
+
 	it( "a step without an OnStep listener is simply applied", () => {
 		const { service } = create();
 		service.SpawnBody(

@@ -10,6 +10,7 @@ import type {
 	PhysState,
 } from "../Common/CommonEnums";
 import type { FlatTransform } from "./TransformProtocol";
+import type { SdfAppliedState } from "@cse/sdf";
 
 type Tuple3 = [number, number, number];
 
@@ -250,6 +251,8 @@ export type PhysicsToGameLogicMessage =
 		 * A watermark of command order, not per-body or mesh readiness.
 		 */
 		renderVersion?: number;
+		/** The SDF sample installed before this step; null invalidates it. */
+		sdfState?: SdfAppliedState | null;
 		bodyCount: number;
 		/** BODY_STRIDE-wide float64 groups, see TransformProtocol. */
 		bodies: ArrayBuffer;

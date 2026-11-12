@@ -927,6 +927,8 @@ describe( "PhysicsWorker", () => {
 			return new Float64Array( [0.5, 1, 2, 3] );
 		}
 
+		public sdfState: unknown = undefined;
+
 		public Step(): unknown {
 			if ( this.stepError ) {
 				throw this.stepError;
@@ -934,6 +936,7 @@ describe( "PhysicsWorker", () => {
 			this.steps++;
 			return {
 				step: this.steps,
+				...this.sdfState !== undefined ? { sdfState: this.sdfState } : {},
 				renderVersion: 7,
 				bodyCount: 0,
 				bodies: new ArrayBuffer( 8 ),
@@ -1011,6 +1014,29 @@ describe( "PhysicsWorker", () => {
 			expect( render.sent.at( -1 ) ).toEqual( { Type: "failed" } );
 			fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
 		}
+	} );
+
+	it( "publishes applied SDF state with Step without transferring its arrays", async () => {
+		const port = await Start( () => Promise.resolve( {} ) );
+
+		init( port );
+		await flush();
+		const sample = { Epoch: 5, Version: 9,
+			Ids: new Uint32Array( [ 17 ] ), Data: new Float32Array( 20 ) };
+
+		World.instances[0]!.sdfState = sample;
+		const send = vi.spyOn( port, "postMessage" );
+
+		advance( 10 );
+		expect( steps( port ).at( -1 ) ).toMatchObject( { sdfState: sample } );
+		const transfer = ( send.mock.calls.at( -1 ) as unknown as
+			[ unknown, Transferable[] ] )[1];
+
+		expect( transfer ).not.toContain( sample.Ids.buffer );
+		expect( transfer ).not.toContain( sample.Data.buffer );
+		World.instances[0]!.sdfState = null;
+		advance( 10 );
+		expect( steps( port ).at( -1 ) ).toMatchObject( { sdfState: null } );
 	} );
 
 	it( "reports a loader failure to the direct snapshot receiver too", async () => {

@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Task, TaskCompletionSource } from "@cse/task";
+import type { SdfAppliedState } from "@cse/sdf";
 
 import {
 	PhysBodyType,
@@ -234,6 +235,11 @@ export class PhysicsService {
 		| null = null;
 
 	public OnReady: ( () => void ) | null = null;
+
+	/** Installed SDF state, reported at its first completed physics step. */
+	public OnSdfState: ( (
+		step: number, epoch: number, state: SdfAppliedState | null,
+	) => void ) | null = null;
 
 	/**
 	 * remote: the physics is in another process (the desktop's native one):
@@ -916,6 +922,11 @@ export class PhysicsService {
 			}
 		}
 
+		if ( message.sdfState !== undefined ) {
+			this.OnSdfState?.(
+				message.step, message.epoch ?? 0, message.sdfState,
+			);
+		}
 		this.OnStep?.( message.step, events, message.epoch ?? 0 );
 		// read: back to the physics for its next steps
 		if ( !this._remote ) {
