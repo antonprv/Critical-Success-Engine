@@ -241,6 +241,10 @@ describe("editor shell", () => {
 		globalThis.fetch = (async () => ({ ok: true, text: async () => "class Lamp : Component {}" })) as unknown as typeof fetch;
 		await first.form.OpenCode("Source/Lamp.cs");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["language"]).toBe("plaintext");
+		globalThis.fetch = (async () => ({ ok: true, text: async () => "contract CoinHunt {}" })) as unknown as typeof fetch;
+		await first.form.OpenPath("Source/Contracts/CoinHunt.contract");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["language"]).toBe("plaintext");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["path"]).toBe("Source/Contracts/CoinHunt.contract");
 		globalThis.fetch = (async () => ({ ok: true, text: async () => "{\"a\":1}" })) as unknown as typeof fetch;
 		await first.form.OpenPath("Content/Input/CoinHunt.input.json");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["language"]).toBe("json");

@@ -413,7 +413,7 @@ export class EditorForm extends Form {
 			await this.OpenDesign(path);
 			return;
 		}
-		if (/\.(ts|cs|json)$/i.test(path)) {
+		if (/\.(ts|cts|mts|cs|json|contract)$/i.test(path)) {
 			await this.OpenCode(path);
 			return;
 		}
@@ -468,7 +468,9 @@ export class EditorForm extends Form {
 				return;
 			}
 			const text = await response.text();
-			const language = path.endsWith(".json") ? "json" : path.endsWith(".cs") ? "plaintext" : "typescript";
+			const language = path.endsWith(".json") ? "json"
+				: path.endsWith(".ts") || path.endsWith(".cts") || path.endsWith(".mts") ? "typescript"
+					: "plaintext";
 			this.Code().SetProp("path", path);
 			this.Code().SetProp("text", text);
 			this.Code().SetProp("language", language);
