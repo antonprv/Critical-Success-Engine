@@ -17,6 +17,11 @@ export async function main(): Promise<void> {
 			if (body.Entities && body.Entities.length > 0) ActiveEditor.UseOutline(body.Entities);
 			else if (body.Names) ActiveEditor.UseScene(body.Names);
 		}
+		const types = await fetch("/cse-types.json");
+		if (types.ok && ActiveEditor) {
+			const library = await types.json() as { Types?: { Name: string; Language: "ts" | "csharp"; Text: string; }[]; };
+			if (library.Types) ActiveEditor.UseTypes(library.Types);
+		}
 	} catch {
 		// The fixture project stays on screen when no folder is served.
 	}

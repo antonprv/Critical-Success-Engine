@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
-import { ClassifyProject, SceneEntities, SceneOutline } from "../ProjectServe";
+import { ClassifyProject, SceneEntities, SceneOutline, TypeBodies } from "../ProjectServe";
 import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
@@ -116,6 +116,7 @@ describe("editor session", () => {
 				{ Kind: "csharp", Type: "StreakTracker" },
 			],
 		}]);
+		expect(TypeBodies("class Lamp : Component {\n  [Expose]\n  public int Power = 1;\n}\nclass Other {}", "csharp")[0]?.Name).toBe("Lamp");
 	});
 });
 

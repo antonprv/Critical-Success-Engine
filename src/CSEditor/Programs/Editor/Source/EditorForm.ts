@@ -316,6 +316,13 @@ export class EditorForm extends Form {
 		this.Status(this._session.Selected);
 	}
 
+	/** Attaches class source so the inspector can show that component's fields. */
+	public UseTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
+		if (entries.length === 0) return;
+		this._session.SetTypes(entries);
+		this.ShowEntity();
+	}
+
 	private ShowEntity(): void {
 		this.List().SetProp("names", JSON.stringify(this._session.Names()));
 		this.List().SetProp("selected", this._session.Selected);

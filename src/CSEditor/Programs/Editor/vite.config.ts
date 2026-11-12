@@ -9,7 +9,7 @@ import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ClassifyProject, SceneEntities, SceneOutline } from "./ProjectServe.ts";
+import { ClassifyProject, SceneEntities, SceneOutline, TypeBodies } from "./ProjectServe.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -34,6 +34,7 @@ export default defineConfig({
 });
 
 const ProjectRoot = "C:\\Users\\User\\CSE Projects\\CH";
+const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");
 
 /** Serves the open project's asset and source lists. Missing folder returns an empty project. */
 function ProjectFiles() {
@@ -47,6 +48,10 @@ function ProjectFiles() {
 			server.middlewares.use("/cse-scene.json", (_request, response) => {
 				response.setHeader("content-type", "application/json");
 				response.end(JSON.stringify(ReadSceneBundle(ProjectRoot)));
+			});
+			server.middlewares.use("/cse-types.json", (_request, response) => {
+				response.setHeader("content-type", "application/json");
+				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents) }));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
@@ -94,6 +99,30 @@ function ReadSceneBundle(root) {
 	} catch {
 		return { Names: [], Entities: [] };
 	}
+}
+
+function ReadTypeBodies(project, engine) {
+	const types = [];
+	const take = (dir, language) => {
+		const walk = (current) => {
+			let entries = [];
+			try { entries = readdirSync(current); }
+			catch { return; }
+			for (const name of entries) {
+				if (name === "node_modules" || name.startsWith(".")) continue;
+				const full = join(current, name);
+				if (statSync(full).isDirectory()) walk(full);
+				else if (name.endsWith(language === "csharp" ? ".cs" : ".ts")) {
+					types.push(...TypeBodies(readFileSync(full, "utf8"), language));
+				}
+			}
+		};
+		walk(dir);
+	};
+	take(join(project, "Source"), "ts");
+	take(join(project, "Source"), "csharp");
+	take(engine, "ts");
+	return types;
 }
 
 function ReadProjectFile(root, path) {

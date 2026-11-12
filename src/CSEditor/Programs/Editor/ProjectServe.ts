@@ -98,3 +98,17 @@ function ComponentCalls(list: string): SceneComponentRef[] {
 	}
 	return found;
 }
+
+export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; }
+
+/** One class body per class declaration, so the inspector can read its fields. */
+export function TypeBodies(source: string, language: "ts" | "csharp"): TypeBody[] {
+	const bodies: TypeBody[] = [];
+	for (const match of source.matchAll(/class\s+([A-Za-z_][A-Za-z0-9_]*)/g)) {
+		const name = match[1]!;
+		const start = match.index ?? 0;
+		const next = source.indexOf("class ", start + 6);
+		bodies.push({ Name: name, Language: language, Text: source.slice(start, next < 0 ? source.length : next) });
+	}
+	return bodies;
+}

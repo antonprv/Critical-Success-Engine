@@ -192,6 +192,16 @@ describe("editor shell", () => {
 		first.form.UseOutline([{ Name: "Lift", Components: [{ Kind: "comp", Type: "MeshRenderer" }, { Kind: "csharp", Type: "StreakTracker" }] }]);
 		expect(Status(first.doc)).toBe("Lift");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"]).toContain("StreakTracker");
+		first.form.UseTypes([]);
+		expect(Status(first.doc)).toBe("Lift");
+		first.form.UseTypes([{
+			Name: "StreakTracker",
+			Language: "csharp",
+			Text: "class StreakTracker : Component {\n  [Expose]\n  public int StreakSeconds = 3;\n  private int _streak;\n}",
+		}]);
+		const rows = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"];
+		expect(rows).toContain("StreakSeconds");
+		expect(rows).toContain("_streak");
 		const realFetch = globalThis.fetch;
 		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");

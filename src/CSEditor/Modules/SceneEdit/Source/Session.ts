@@ -52,6 +52,7 @@ export class EditorSession {
 	public Selected = "";
 	private readonly _typescript: string;
 	private readonly _csharp: string;
+	private readonly _types = new Map<string, { Language: "ts" | "csharp"; Text: string; }>();
 
 	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		const read = ReadScene(text);
@@ -60,6 +61,12 @@ export class EditorSession {
 		this._typescript = typescript;
 		this._csharp = csharp;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
+	}
+
+	/** Class texts used instead of the fixture sources when the project has that class. */
+	public SetTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
+		this._types.clear();
+		for (const entry of entries) this._types.set(entry.Name, entry);
 	}
 
 	public Names(): string[] {
@@ -78,9 +85,10 @@ export class EditorSession {
 		const rows: InspectorRow[] = [];
 		for (const component of entity.Components) {
 			const className = component.Type.split(".").pop() ?? component.Type;
-			const fields = component.Kind === "csharp"
-				? FieldsFromCSharp(ClassBody(this._csharp, className))
-				: FieldsFromTypeScript(ClassBody(this._typescript, className));
+			const known = this._types.get(className);
+			const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? this._csharp : this._typescript, className);
+			const language = known?.Language ?? component.Kind;
+			const fields = language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
 			if (fields.Fields.length === 0) {
 				rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind });
 				continue;
