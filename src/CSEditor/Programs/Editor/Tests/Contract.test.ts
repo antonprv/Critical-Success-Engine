@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
-import { ClassifyProject, SceneEntities, SceneOutline, TypeBodies } from "../ProjectServe";
+import { ClassifyProject, DocumentWidgets, SceneEntities, SceneOutline, TypeBodies } from "../ProjectServe";
 import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
@@ -123,6 +123,8 @@ describe("editor session", () => {
 		expect(SceneOutline("Ent(\"Lift\", [], { position: [2, 1.6, -9] })")[0]?.Position).toEqual([2, 1.6, -9]);
 		expect(SceneOutline("StaticBox(\"Floor\", [26, 1, 26], [0, -0.5, 0], [1, 1, 1])")[0]?.Position).toEqual([0, -0.5, 0]);
 		expect(SceneOutline("const CoinPositions: Vec3Tuple[] = [\n[-9, 1, 9], [9, 1, 9],\n];").map((entity) => entity.Name)).toEqual(["Coin 1", "Coin 2"]);
+		expect(DocumentWidgets("{\"Name\":\"Hud\",\"Root\":{\"Children\":[{\"Name\":\"Menu\"}]}}")).toEqual({ Title: "Hud", Widgets: ["Menu"] });
+		expect(DocumentWidgets("not json")).toBeNull();
 		expect(TypeBodies("class Lamp : Component {\n  [Expose]\n  public int Power = 1;\n}\nclass Other {}", "csharp")[0]?.Name).toBe("Lamp");
 	});
 });

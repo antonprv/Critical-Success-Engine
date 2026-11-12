@@ -15,6 +15,18 @@ export function ClassifyProject(files: readonly string[], name: string): { Name:
 	return { Name: name, Content: content, Source: source };
 }
 
+/** The document title and the names of the widgets directly inside its root. */
+export function DocumentWidgets(text: string): { Title: string; Widgets: string[]; } | null {
+	try {
+		const doc = JSON.parse(text) as { Name?: unknown; Root?: { Children?: { Name?: unknown; }[]; }; };
+		if (typeof doc.Name !== "string" || !doc.Name) return null;
+		const widgets = (doc.Root?.Children ?? []).flatMap((child) => typeof child.Name === "string" && child.Name ? [child.Name] : []);
+		return { Title: doc.Name, Widgets: widgets };
+	} catch {
+		return null;
+	}
+}
+
 /** Names of Ent and StaticBox calls. A template string is not a fixed name. */
 export function SceneEntities(source: string): string[] {
 	return SceneOutline(source).map((entity) => entity.Name);

@@ -8,6 +8,7 @@ import {
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
+import { DocumentWidgets } from "../ProjectServe";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
 export let ActiveEditor: EditorForm | null = null;
@@ -94,6 +95,7 @@ export class EditorForm extends Form {
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
+		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.ShowBrowser("content");
@@ -258,6 +260,28 @@ export class EditorForm extends Form {
 		this.Status(name);
 	}
 
+	/** Moves the named entity on the ground plane. The payload is JSON Name, X and Z. */
+	public MoveEntity(payload: string): void {
+		let name = "";
+		let x = Number.NaN;
+		let z = Number.NaN;
+		try {
+			const parsed = JSON.parse(payload) as { Name?: unknown; X?: unknown; Z?: unknown; };
+			name = typeof parsed.Name === "string" ? parsed.Name : "";
+			x = typeof parsed.X === "number" ? parsed.X : Number.NaN;
+			z = typeof parsed.Z === "number" ? parsed.Z : Number.NaN;
+		} catch {
+			this.Status("That position is not a number.");
+			return;
+		}
+		if (!name || !Number.isFinite(x) || !Number.isFinite(z)) {
+			this.Status("That position is not a number.");
+			return;
+		}
+		this.Status(this._session.Move(name, x, z));
+		this.ShowEntity();
+	}
+
 	/** Edits one public field. The payload is JSON with Declared and Text. */
 	public EditField(payload: string): void {
 		let declared = "";
@@ -284,11 +308,12 @@ export class EditorForm extends Form {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) return;
 			const text = await response.text();
-			const title = (JSON.parse(text) as { Name?: unknown; }).Name;
-			if (typeof title !== "string" || !title) return;
+			const document = DocumentWidgets(text);
+			if (!document) return;
 			this.Widget<ProjectProp>("DesignPreview").SetProp("path", path);
-			this.Widget<ProjectProp>("DesignPreview").SetProp("title", title);
-			this.Status(title);
+			this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
+			this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
+			this.Status(document.Title);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
 		}

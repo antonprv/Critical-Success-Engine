@@ -36,6 +36,24 @@ const SceneMap = defineComponent({
 				class: mark.Name === props.selected ? "editor-map__mark editor-map__mark--selected" : "editor-map__mark",
 				transform: `translate(${mark.X - minX} ${maxZ - mark.Z})`,
 				onClick: () => emit("select", mark.Name),
+				onPointerDown: (event: PointerEvent) => {
+					const svg = (event.currentTarget as Element).ownerSVGElement;
+					if (!svg) return;
+					const startX = event.clientX;
+					const startY = event.clientY;
+					const box = { minX, maxZ, width, height };
+					const finish = (up: PointerEvent) => {
+						svg.removeEventListener("pointerup", finish);
+						if (Math.hypot(up.clientX - startX, up.clientY - startY) < 4) return;
+						const rect = svg.getBoundingClientRect();
+						const px = rect.width === 0 ? 0 : (up.clientX - rect.left) / rect.width;
+						const py = rect.height === 0 ? 0 : (up.clientY - rect.top) / rect.height;
+						const x = Math.round((box.minX + px * box.width) * 10) / 10;
+						const z = Math.round((box.maxZ - py * box.height) * 10) / 10;
+						emit("move", JSON.stringify({ Name: mark.Name, X: x, Z: z }));
+					};
+					svg.addEventListener("pointerup", finish);
+				},
 			}, [
 				h("circle", { r: 0.35 }),
 				h("text", { y: -0.5, "text-anchor": "middle" }, mark.Name),

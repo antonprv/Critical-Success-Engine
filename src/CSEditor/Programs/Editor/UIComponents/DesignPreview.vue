@@ -10,11 +10,13 @@ const DesignPreview = defineComponent({
 	props: {
 		path: { type: String, default: "", ui: "Path" },
 		title: { type: String, default: "", ui: "Title" },
+		widgets: { type: String, default: "[]", ui: "Widgets" },
 	},
 	setup(props) {
 		return () => h("div", { class: "editor-design", "data-design-preview": "true" }, [
 			h("div", { class: "editor-design__title" }, props.title || "UI Designer"),
 			h("div", props.path),
+			...(JSON.parse(props.widgets) as string[]).map((name) => h("div", name)),
 		]);
 	},
 });

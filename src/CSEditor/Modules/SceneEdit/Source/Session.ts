@@ -69,6 +69,16 @@ export class EditorSession {
 		for (const entry of entries) this._types.set(entry.Name, entry);
 	}
 
+	/** Moves an entity in the ground plane. Y stays as it was. */
+	public Move(name: string, x: number, z: number): string {
+		const entity = this.Scene.Entities.find((entry) => entry.Name === name);
+		if (!entity?.Position) return "That entity has no position.";
+		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
+		entity.Position = [x, entity.Position[1], z];
+		this.Selected = name;
+		return `${name} moved`;
+	}
+
 	public Names(): string[] {
 		return this.Scene.Entities.map((entity) => entity.Name);
 	}
