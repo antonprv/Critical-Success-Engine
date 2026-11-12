@@ -467,18 +467,18 @@ describe( "physics body components", () => {
 				.toMatchObject(
 					{ entityId: e.Id, transform: [0, 2, 0, 0, 0, 0, 1] },
 				);
-			// drawn on the physics' timeline (the step it gets there), like
-			// the bodies it pushes
+			// The cached completed pose is drawn; the live target stays at Y=2.
 			expect( e.Transform.IsPhysicsDriven ).toBe( true );
-			// a later spin is what the mesh shows, not the recorded step
+			// A later script rotation must not run ahead of the collider.
 			e.Transform.Rotation.CopyFrom(
 				Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ),
 			);
 			const drawn = new Float64Array( 7 );
 
 			e.Transform.WriteInterpolated( 0, drawn, 0 );
-			expect( drawn[4] ).toBeCloseTo( Math.sin( Math.PI / 4 ) );
-			expect( drawn[6] ).toBeCloseTo( Math.cos( Math.PI / 4 ) );
+			expect( drawn[1] ).toBe( 1 );
+			expect( drawn[4] ).toBe( 0 );
+			expect( drawn[6] ).toBe( 1 );
 		},
 	);
 } );

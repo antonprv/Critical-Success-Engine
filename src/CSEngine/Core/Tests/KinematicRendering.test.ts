@@ -1,0 +1,74 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { MakeEngine, StepMessage } from "./engine";
+import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
+import {
+	KinematicBody,
+} from "../Source/Engine/Components/Physics/PhysicsBodies";
+import { Quat } from "../Source/Engine/Math/Quat";
+import { Vec3 } from "../Source/Engine/Math/Vec3";
+
+describe( "kinematic collision/render alignment", () => {
+	for ( const at of [10.5, 11] ) {
+		it(
+			`draws completed step ${ at } without changing the script target`,
+			() => {
+				const t = MakeEngine();
+				const entity = t.world.Spawn(
+					Ent( "Paddle", [Comp( KinematicBody )] ),
+				);
+
+				t.world.FlushLifecycle();
+				const body = entity.GetComponent( KinematicBody )!;
+
+				for ( const step of [10, 11] ) {
+					t.time.PhysicsStepCount = step;
+					t.physics.HandleMessage( StepMessage( [{
+						id: entity.Id, pos: [( step - 10 ) * 2, 0, 0],
+						quat: Quat.FromAxisAngle(
+							Vec3.Up(), ( step - 10 ) * 0.2,
+						).ToTuple(),
+					}] ) );
+					body.OnPhysicsSync();
+					entity.Transform.Position.Set( 20, 0, 0 );
+					entity.Transform.Rotation.CopyFrom(
+						Quat.FromAxisAngle( Vec3.Up(), 1 ),
+					);
+					body.OnPhysicsUpdate();
+				}
+				const pose = new Float64Array( 7 );
+
+				entity.Transform.WriteInterpolated( at, pose, 0 );
+				expect( pose[0] ).toBeCloseTo( ( at - 10 ) * 2 );
+				expect( pose[4] ).toBeCloseTo( Math.sin( ( at - 10 ) * 0.1 ) );
+				expect( entity.Transform.Position.X ).toBe( 20 );
+				expect( entity.Transform.Rotation.Y )
+					.toBeCloseTo( Math.sin( 0.5 ) );
+			},
+		);
+	}
+
+	it( "keeps the last completed pose when the body has been removed", () => {
+		const t = MakeEngine();
+		const entity = t.world.Spawn( Ent( "Lift", [Comp( KinematicBody )] ) );
+
+		t.world.FlushLifecycle();
+		const body = entity.GetComponent( KinematicBody )!;
+
+		t.time.PhysicsStepCount = 1;
+		t.physics.HandleMessage(
+			StepMessage( [{id: entity.Id, pos: [2, 0, 0]}] ),
+		);
+		body.OnPhysicsSync();
+		t.physics.RemoveBody( entity.Id );
+		entity.Transform.Position.X = 20;
+		body.OnPhysicsSync();
+		const pose = new Float64Array( 7 );
+
+		entity.Transform.WriteInterpolated( 2, pose, 0 );
+		expect( pose[0] ).toBe( 2 );
+		expect( entity.Transform.Position.X ).toBe( 20 );
+	} );
+} );

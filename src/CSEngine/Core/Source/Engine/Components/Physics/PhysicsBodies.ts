@@ -170,18 +170,26 @@ export class RigidBody extends PhysicsBody {
 export class KinematicBody extends PhysicsBody {
 	protected readonly BodyType = PhysBodyType.Kinematic;
 
+	public override OnPhysicsSync(): void {
+		const state = this.BodyState;
+
+		if ( state ) {
+			this.Transform.PushSimulatedPose(
+				state.Position, state.Rotation,
+				this.Engine.Time.PhysicsStepCount,
+			);
+		}
+	}
+
 	/**
 	 * Once a physics step: where the scripts have put it is where the body
-	 * should be a step later. The physics moves it there (pushing what it
-	 * meets), and it is drawn on the physics' timeline - the step it gets
-	 * there - like the bodies it pushes, not ahead of them.
+	 * should go next. Delivery and the target queue can delay that move;
+	 * OnPhysicsSync records when the simulation actually reached each pose.
 	 */
 	public override OnPhysicsUpdate(): void {
-		this.Transform.DrawScriptRotation = true;
 		this.Engine.Physics.SetKinematicTarget(
 			this.Entity.Id,
 			this.Transform.ToFlat(),
 		);
-		this.Transform.PushTargetPose( this.Engine.Time.PhysicsStepCount + 1 );
 	}
 }

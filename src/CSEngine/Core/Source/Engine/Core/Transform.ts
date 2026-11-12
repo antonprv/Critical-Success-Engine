@@ -143,6 +143,18 @@ export class Transform {
 	}
 
 	/**
+	 * A completed simulated pose for drawing a script-driven body. The live
+	 * Position/Rotation remain the script's next target, not feedback from
+	 * an older physics step.
+	 */
+	public PushSimulatedPose(
+		position: Vec3, rotation: Quat, step: number,
+	): void {
+		this.Remember( step, position, rotation );
+		this.IsPhysicsDriven = true;
+	}
+
+	/**
 	 * Snap both poses to the same value (spawn / teleport) so no interpolation
 	 * streak is drawn.
 	 */
