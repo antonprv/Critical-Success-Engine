@@ -14,6 +14,7 @@ import { SplatEdit, type SdfSplatInit } from "../Edits/SdfSplat";
 import type { SdfHit } from "../Field/SdfField";
 import type { StandingOptions, StandingPlace } from "../Field/Standing";
 import { FoldExcess } from "../World/SdfWorld";
+import { PackAppliedDynamic, SdfDynamicHistory } from "./SdfDynamicHistory";
 import type {
 	FromSdfWorker,
 	SdfDistanceResult,
@@ -23,6 +24,7 @@ import type {
 	ToSdfWorker,
 	SdfImpact,
 	SdfDynamicState,
+	SdfAppliedState,
 } from "./SdfProtocol";
 
 /**
@@ -67,6 +69,14 @@ export class SdfClient {
 
 	private _hadPhysics = false;
 
+	private readonly _history = new SdfDynamicHistory();
+
+	private _sampleTransport = false;
+
+	private _renderVersion = -1;
+
+	private _renderState: SdfAppliedState | null | undefined;
+
 	private _nextQuery = 1;
 
 	private _nextImpact = 1;
@@ -93,6 +103,9 @@ export class SdfClient {
 		this.Epoch++;
 		this.Edits = new EditList();
 		this.Dynamic.Clear();
+		this._history.Clear();
+		this._renderVersion = -1;
+		this._renderState = undefined;
 		this._held.length = 0;
 		this._impacts = [];
 		// a new scene's worker knows of none
@@ -191,6 +204,35 @@ export class SdfClient {
 	 */
 	public TakeDynamic(): Float32Array | null {
 		return this.Dynamic.TakeChanged() ? this.Dynamic.Packed() : null;
+	}
+
+	/** Retains a collider sample at its first completed raw physics step. */
+	public RecordPhysicsState(
+		step: number, epoch: number, state: SdfAppliedState | null,
+	): void {
+		if ( this._history.Record( step, epoch, state, this.Epoch ) ) {
+			this._sampleTransport = true;
+		}
+	}
+
+	/**
+	 * Physical edits follow installed state; visual-only edits stay authored.
+	 */
+	public TakeDynamicAt( epoch: number, step: number | null ): Float32Array
+		| null {
+		if ( !this._sampleTransport ) {
+			return this.TakeDynamic();
+		}
+		const state = this._history.At( epoch, step );
+
+		if ( this._renderVersion === this.Dynamic.Version
+			&& this._renderState === state ) {
+			return null;
+		}
+		this._renderVersion = this.Dynamic.Version;
+		this._renderState = state;
+		this.Dynamic.TakeChanged();
+		return PackAppliedDynamic( this.Dynamic, state );
 	}
 
 	/**

@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
+import { SdfDynamicFlags, SdfShape, type SdfAppliedState } from "@cse/sdf";
 
 import { CreateRegistry, Harness } from "./Harness";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
@@ -316,6 +317,58 @@ describe( "GameLogicRuntime", () => {
 			expect( last!.byteLength ).toBe( 4096 * 3 );
 		},
 	);
+
+	it( "uses the frame's physics clock for applied SDF state", async () => {
+		vi.spyOn( performance, "now" ).mockReturnValue( 1000 );
+		await harness.BootToScene();
+		const sdf = harness.runtime.Context.Sdf;
+
+		sdf.Load( null );
+		const sdfEpoch = ( harness.sdf.sent.at( -1 ) as {
+			Epoch: number;
+		} ).Epoch;
+		const body = sdf.AddDynamic( {
+			Shape: SdfShape.Sphere, Position: [ 20, 0, 0 ],
+			Flags: SdfDynamicFlags.Physics,
+		} );
+		const data = sdf.Dynamic.PackedPhysics();
+		const sample = (): SdfAppliedState => ( {
+			Epoch: sdfEpoch, Version: 1, Ids: new Uint32Array( [ body.Id ] ),
+			Data: data,
+		} );
+		const step = ( raw: number, state?: SdfAppliedState ): void => {
+			harness.physics.Receive( {
+				state: PhysState.Step, epoch: 7, step: raw,
+				bodyCount: 0, bodies: new ArrayBuffer( 0 ),
+				characterCount: 0, characters: new ArrayBuffer( 0 ),
+				overlaps: null, ...state ? { sdfState: state } : {},
+			} );
+		};
+		let frameId = 1;
+		const frame = ( at: number ): Float32Array => {
+			harness.runtime.Context.Time.RenderStep = at;
+			harness.render.Receive( {
+				type: RenderMsg.FrameRequest, frameId: frameId++,
+				physicsEpoch: 7,
+			} );
+			return ( harness.render.sent.at( -1 ) as {
+				sdfDynamic: Float32Array;
+			} )
+				.sdfDynamic;
+		};
+
+		data[0] = 1;
+		step( 100, sample() );
+		for ( const raw of [ 101, 102, 103 ] ) {
+			step( raw );
+		}
+		data[0] = 2;
+		step( 104, sample() );
+		expect( frame( 0 ) ).toHaveLength( 0 );
+		expect( frame( 2.5 )[0] ).toBe( 1 );
+		expect( frame( 5 )[0] ).toBe( 2 );
+		expect( body.Position[0] ).toBe( 20 );
+	} );
 
 	it(
 		"converts frame time after loading and rejects stale world clocks",

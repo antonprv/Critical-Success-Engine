@@ -142,6 +142,8 @@ export class GameLogicRuntime {
 
 	private readonly _physicsClock = new PhysicsStepClock();
 
+	private _sdfPhysicsEpoch = 0;
+
 	private readonly _registry: SceneRegistry;
 
 	private readonly _channels: ChannelHub;
@@ -283,6 +285,7 @@ export class GameLogicRuntime {
 		);
 		this._scenes.OnBeginScene = ( manifest ) => {
 			this._physicsClock.Reset();
+			this._sdfPhysicsEpoch = 0;
 			this._containers.BeginScene( manifest.installer );
 		};
 
@@ -293,6 +296,11 @@ export class GameLogicRuntime {
 			epoch,
 		);
 		this._physics.OnReady = () => this._physicsReadyResolve?.();
+		if ( SdfGameLogicPart && PhysicsPart ) {
+			this._physics.OnSdfState = ( step, epoch, state ) => (
+				this._sdf.ApplyPhysicsState( step, epoch, state )
+			);
+		}
 
 		this.WirePorts();
 	}
@@ -612,6 +620,7 @@ export class GameLogicRuntime {
 		}
 
 		this._time.PhysicsStepCount++;
+		this._sdfPhysicsEpoch = epoch;
 		this._physicsClock.Observe( epoch, step, this._time.PhysicsStepCount );
 		const dt = this._time.FixedDelta;
 
@@ -767,6 +776,7 @@ export class GameLogicRuntime {
 		const at = this._time.RenderStep;
 		const rawAt = physicsEpoch === undefined
 			? null : this._physicsClock.ToRaw( physicsEpoch, at );
+		const sdfAt = this._physicsClock.ToRaw( this._sdfPhysicsEpoch, at );
 		const pose = this._pose;
 		// room for every renderable and the camera: a buffer the renderer gave
 		// back, else a new one (none is made once the pool has them)
@@ -837,7 +847,7 @@ export class GameLogicRuntime {
 			count,
 			buffer,
 			camera,
-			this._sdf.TakeDynamic(),
+			this._sdf.TakeDynamic( this._sdfPhysicsEpoch, sdfAt ),
 			at,
 			rawAt === null ? undefined : physicsEpoch,
 			rawAt ?? undefined,

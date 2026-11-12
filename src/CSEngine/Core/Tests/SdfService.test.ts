@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SdfOp, SdfShape, type ToSdfWorker } from "@cse/sdf";
+import { SdfOp, SdfShape, SdfDynamicFlags, type ToSdfWorker } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
 
@@ -20,6 +20,28 @@ class FakePort {
 }
 
 describe( "SdfService", () => {
+	it( "selects installed state using the frame's raw physics time", () => {
+		const sdf = new SdfService( null );
+
+		sdf.Load( null );
+		const body = sdf.AddDynamic( {
+			Shape: SdfShape.Sphere, Position: [ 20, 0, 0 ],
+			Flags: SdfDynamicFlags.Physics,
+		} );
+		const data = sdf.Dynamic.PackedPhysics();
+
+		data[0] = 1;
+		sdf.ApplyPhysicsState( 0, 5, null );
+		sdf.ApplyPhysicsState( 10, 5, {
+			Epoch: 1, Version: 1, Ids: new Uint32Array( [ body.Id ] ),
+			Data: data,
+		} );
+		expect( sdf.TakeDynamic( 5 ) ).toHaveLength( 0 );
+		expect( sdf.TakeDynamic( 5, 9 ) ).toBeNull();
+		expect( sdf.TakeDynamic( 5, 10 )![0] ).toBe( 1 );
+		expect( body.Position[0] ).toBe( 20 );
+	} );
+
 	it( "sends the scene, the edits and the focus to the SDF worker", () => {
 		const port = new FakePort();
 		const sdf = new SdfService( port as unknown as MessagePort );

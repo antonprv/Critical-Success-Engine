@@ -16,6 +16,7 @@ import {
 	type SdfCurveInit,
 	type SdfSceneDescriptor,
 	type SdfSplatInit,
+	type SdfAppliedState,
 } from "@cse/sdf";
 import { Task } from "@cse/task";
 import type { Vec3Tuple } from "../Math/Vec3";
@@ -142,8 +143,20 @@ export class SdfService {
 	 * The dynamic edits for the renderer, packed, if they changed since the
 	 * last frame (else null).
 	 */
-	public TakeDynamic(): Float32Array | null {
-		return this._client.TakeDynamic();
+	public TakeDynamic(
+		epoch?: number, step?: number | null,
+	): Float32Array | null {
+		return epoch === undefined ? this._client.TakeDynamic()
+			: this._client.TakeDynamicAt( epoch, step ?? null );
+	}
+
+	/**
+	 * Installed collider state, before the running game's clock is advanced.
+	 */
+	public ApplyPhysicsState(
+		step: number, epoch: number, state: SdfAppliedState | null,
+	): void {
+		this._client.RecordPhysicsState( step, epoch, state );
 	}
 
 	/** Where a ray meets the world, null if nowhere within `tMax`. */
