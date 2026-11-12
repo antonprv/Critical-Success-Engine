@@ -231,7 +231,8 @@ describe( "a pool writing the shared table", () => {
 		expect( Array.from( data.subarray( 12, 16 ) ) ).toEqual( [ 1, 2, 3, 1 ] );
 		expect( Array.from( data.subarray( 28, 32 ) ) ).toEqual( [ 1, 2, 3, 1 ] );
 		expect( data[32] ).toBe( 1 );
-		expect( data[36] ).toBe( 0 );
+		expect( data[36] ).toBe( pool.MaterialIndex );
+		expect( upload.Materials.Get( pool.MaterialIndex ) ).toBe( material );
 		expect( data[37] ).toBeCloseTo( Math.sqrt( 0.75 ) );
 		expect( upload.Publish() ).toBeNull();
 		expect( material.positionNode ).toBeTruthy();

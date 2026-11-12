@@ -9,6 +9,7 @@ export * from "./Backend";
 export * from "./CsRenderer";
 export * from "./CsInstances";
 export * from "./GpuInstanceTable";
+export * from "./GpuMaterialRegistry";
 export * from "./GpuInstanceUpload";
 export * from "./InstanceCull";
 export * from "./DrawQueue";

@@ -81,6 +81,8 @@ export class CsInstances {
 
 	private _slotBase: { value: number; } | null = null;
 
+	private readonly _materialIndex: number = 0;
+
 	private readonly _radius: number;
 
 	private readonly _centreX: number;
@@ -148,6 +150,7 @@ export class CsInstances {
 				entitySlots ? 0 : _capacity, entitySlots,
 			);
 
+			this._materialIndex = _upload.TakeMaterial( _material, this );
 			this._base = claimed.Base;
 			this._slotBase = _upload.SlotBase( claimed.Base );
 			if ( "positionNode" in this._material ) {
@@ -176,6 +179,11 @@ export class CsInstances {
 	/** The engine's render slot is the GPU row, independent of this pool. */
 	public get EntitySlots(): boolean {
 		return this._tableSlots !== null;
+	}
+
+	/** Scene-local borrowed-material identity; zero without an upload. */
+	public get MaterialIndex(): number {
+		return this._materialIndex;
 	}
 
 	private TableSlot( slot: number ): number {
@@ -442,7 +450,7 @@ export class CsInstances {
 				this._colors[color + 1]!,
 				this._colors[color + 2]!,
 			],
-			0,
+			this._materialIndex,
 			this._radius,
 		);
 	}
@@ -466,6 +474,7 @@ export class CsInstances {
 	 * owner's).
 	 */
 	public Dispose(): void {
+		this._upload?.FreeMaterial( this );
 		if ( this._tableSlots ) {
 			for ( let i = 0; i < this._ids.length; i++ ) {
 				this._upload!.FreeEntitySlot( this._tableSlots[i]!, this );

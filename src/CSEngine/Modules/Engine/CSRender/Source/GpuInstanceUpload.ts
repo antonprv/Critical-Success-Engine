@@ -6,6 +6,7 @@ import {
 	FloatType,
 	RGBAFormat,
 	StorageBufferAttribute,
+	type Material,
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
 import type { CsBackend } from "./Backend";
@@ -14,6 +15,7 @@ import {
 	GpuInstanceTable,
 	type GpuInstanceDirty,
 } from "./GpuInstanceTable";
+import { GpuMaterialRegistry } from "./GpuMaterialRegistry";
 
 /** One slot is this many vec4s: 40 floats. */
 export const GpuInstanceVec4s = GpuInstanceFloats / 4;
@@ -100,6 +102,13 @@ export class GpuInstanceUpload {
 
 	public readonly Kind: GpuInstanceKind;
 
+	public readonly Materials: GpuMaterialRegistry;
+
+	private readonly _materialOwners = new Map<object, {
+		Index: number;
+		Token: object;
+	}>();
+
 	private _high = 0;
 
 	private _entitySlots = false;
@@ -120,9 +129,11 @@ export class GpuInstanceUpload {
 	public constructor(
 		kind: GpuInstanceKind,
 		table = new GpuInstanceTable(),
+		materials = new GpuMaterialRegistry(),
 	) {
 		this.Kind = kind;
 		this.Table = table;
+		this.Materials = materials;
 	}
 
 	/** The storage buffer, once the table has been claimed. */
@@ -163,8 +174,37 @@ export class GpuInstanceUpload {
 
 	/** An isolated table for callers without an engine render slot. */
 	public get Pooled(): GpuInstanceUpload {
-		this._pooled ??= new GpuInstanceUpload( this.Kind );
+		this._pooled ??= new GpuInstanceUpload(
+			this.Kind, undefined, this.Materials,
+		);
 		return this._pooled;
+	}
+
+	/** One cached material identity per pool, shared across scene tables. */
+	public TakeMaterial( material: Material, owner: object ): number {
+		const lease = this._materialOwners.get( owner );
+
+		if ( lease !== undefined ) {
+			if ( this.Materials.Get( lease.Index ) !== material ) {
+				throw new Error( "The pool already has another material." );
+			}
+			return lease.Index;
+		}
+		// Tables may share an owner object; their leases remain independent.
+		const token = {};
+		const index = this.Materials.Acquire( material, token );
+
+		this._materialOwners.set( owner, { Index: index, Token: token } );
+		return index;
+	}
+
+	public FreeMaterial( owner: object ): void {
+		const lease = this._materialOwners.get( owner );
+
+		if ( lease !== undefined ) {
+			this.Materials.Release( lease.Index, lease.Token );
+			this._materialOwners.delete( owner );
+		}
 	}
 
 	/**
@@ -267,6 +307,9 @@ export class GpuInstanceUpload {
 	public Dispose(): void {
 		this._pooled?.Dispose();
 		this._pooled = null;
+		for ( const owner of this._materialOwners.keys() ) {
+			this.FreeMaterial( owner );
+		}
 		this._owners.clear();
 		this._texture?.dispose();
 		this._texture = null;

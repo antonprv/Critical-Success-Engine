@@ -52,6 +52,35 @@ const Init = ( more: Record<string, unknown> = {} ) => ( {
 } ) as Parameters<typeof CsrWorkerScene.Create>[0];
 
 describe( "the render worker's scene on CSRender", () => {
+	it( "writes resolvable material indices for bound and compatibility pools and releases them on clear", async () => {
+		const { Make } = Three();
+		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
+		const upload = scene.InstanceUpload!;
+		const box = { shape: RendMesh.Box as const, size: [ 1, 1, 1 ] as [ number, number, number ] };
+
+		registry.Spawn( 1, box, [ 1, 0, 0, 0, 0, 0, 1 ], undefined, 23 );
+		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 7 );
+		registry.Spawn( 3, box, [ 3, 0, 0, 0, 0, 0, 1 ] );
+		scene.Csr.BeforeRender.forEach( before => before() );
+		const indices = [ upload.Table.Data[23 * 40 + 36]!, upload.Table.Data[7 * 40 + 36]!, upload.Pooled.Table.Data[36]! ];
+		const pools = scene.Csr.StaticBundle.children as InstancedMesh[];
+
+		expect( new Set( indices ).size ).toBe( 3 );
+		expect( indices.every( index => index > 0 && Number.isInteger( index ) ) ).toBe( true );
+		expect( upload.Materials.Count ).toBe( 3 );
+		for ( const index of indices ) {
+			expect( pools.some( pool => pool.material === upload.Materials.Get( index ) ) ).toBe( true );
+		}
+		registry.SetColor( 1, [ 0, 1, 0 ] );
+		registry.ApplyTransformBatch( new Float64Array( [ 23, 8, 0, 0, 0, 0, 0, 1 ] ), 1 );
+		scene.Csr.BeforeRender.forEach( before => before() );
+		expect( upload.Table.Data[23 * 40 + 36] ).toBe( indices[0] );
+		registry.Clear();
+		expect( upload.Materials.Count ).toBe( 0 );
+		expect( indices.map( index => upload.Materials.Get( index ) ) ).toEqual( [ null, null, null ] );
+		upload.Dispose();
+	} );
+
 	it( "addresses bound entities by render slot across pools and keeps legacy rows out of their batch", async () => {
 		const { Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
