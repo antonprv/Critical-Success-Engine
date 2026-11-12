@@ -181,8 +181,8 @@ describe( "sample scripts", () => {
 	} );
 
 	it(
-		"PlatformMover swings its entity back and forth along an axis, with "
-			+ "smooth physics-driven poses",
+		"PlatformMover authors movement targets without inventing completed "
+			+ "physics poses",
 		() => {
 			const t = MakeEngine();
 			const e = t.world.Spawn(
@@ -204,7 +204,8 @@ describe( "sample scripts", () => {
 			} // one second = a quarter period: the top of the swing
 			expect( e.Transform.Position.Y ).toBeCloseTo( 7, 1 );
 			expect( e.Transform.Position.X ).toBe( 1 );
-			expect( e.Transform.IsPhysicsDriven ).toBe( true );
+			expect( e.Transform.IsPhysicsDriven ).toBe( false );
+			expect( e.Transform.Interpolates ).toBe( false );
 			for ( let i = 0; i < 120; i++ ) {
 				t.step();
 			}

@@ -7,6 +7,7 @@ import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { CreateRegistry, Harness } from "./Harness";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { Quat } from "../Source/Engine/Math/Quat";
 import { TRANSFORM_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
 import { Component } from "../Source/Engine/Core/Component";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
@@ -532,6 +533,50 @@ describe( "GameLogicRuntime", () => {
 			await physics.ResetWorld( { gravity: [0, -20, 0] } );
 			frame();
 			expect( allowed( restoredVersion ) ).toBe( false );
+		},
+	);
+
+	it(
+		"honors an explicit rotation override on the physics position timeline",
+		async () => {
+			vi.spyOn( performance, "now" ).mockReturnValue( 1000 );
+			await harness.BootToScene();
+			const { World: world, Time: time } = harness.runtime.Context;
+			const transform = world.FindByName( "Ball" )!.Transform;
+
+			transform.PushPhysicsPose(
+				new Vec3( 10, 0, 0 ),
+				Quat.Identity(),
+				10,
+			);
+			transform.PushPhysicsPose(
+				new Vec3( 12, 0, 0 ),
+				Quat.Identity(),
+				11,
+			);
+			transform.DrawScriptRotation = true;
+			transform.Rotation.CopyFrom( Quat.FromAxisAngle( Vec3.Up(), 1 ) );
+			time.PhysicsStepCount = 11;
+			time.RenderStep = 10.5;
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: 1 },
+			);
+			const frame = harness.render.sent.at( -1 ) as {
+				entityCount: number; buffer: ArrayBuffer;
+			};
+			const values = new Float64Array( frame.buffer );
+			const poses = Array.from(
+				{ length: frame.entityCount },
+				( _, i ) => values.slice(
+					i * TRANSFORM_STRIDE,
+					( i + 1 ) * TRANSFORM_STRIDE,
+				),
+			);
+			const pose = poses.find( record => record[0] === transform.Slot )!;
+
+			expect( pose[1] ).toBeCloseTo( 11 );
+			expect( Array.from( pose.slice( 4 ) ) )
+				.toEqual( transform.Rotation.ToTuple() );
 		},
 	);
 

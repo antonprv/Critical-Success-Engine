@@ -9,8 +9,37 @@ import {
 } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { PlatformMover } from "../Source/Engine/Gameplay/Scripts";
+import { Door } from "../Source/Engine/Gameplay/Recipes";
 
 describe( "kinematic collision/render alignment", () => {
+	for ( const kind of ["platform", "door"] ) {
+		it( `keeps ${ kind } targets out of completed pose history`, () => {
+			const t = MakeEngine();
+
+			t.world.Spawn( Ent( "Player", [] ) );
+			const entity = t.world.Spawn( Ent( "Mover", [
+				kind === "platform" ? Comp( PlatformMover ) : Comp( Door ),
+				Comp( KinematicBody ),
+			] ) );
+
+			t.world.FlushLifecycle();
+			for ( const step of [10, 11] ) {
+				t.time.PhysicsStepCount = step;
+				t.physics.HandleMessage( StepMessage( [{
+					id: entity.Id, pos: [0, ( step - 10 ) * 0.25, 0],
+				}] ) );
+				t.world.RunPhysicsSync();
+				t.world.RunPhysicsUpdate( 0.25 );
+			}
+			const pose = new Float64Array( 7 );
+
+			entity.Transform.WriteInterpolated( 10.5, pose, 0 );
+			expect( pose[1] ).toBeCloseTo( 0.125 );
+			expect( entity.Transform.Position.Y ).toBeGreaterThan( 0.25 );
+		} );
+	}
+
 	for ( const at of [10.5, 11] ) {
 		it(
 			`draws completed step ${ at } without changing the script target`,

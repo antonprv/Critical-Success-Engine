@@ -114,11 +114,7 @@ export class PlatformMover extends Component {
 			Vec3.FromTuple( this.Axis ).Normalized()
 				.Mul( offset ),
 		);
-		this.Transform.PushPhysicsPose(
-			position,
-			this.Transform.Rotation,
-			this.Engine.Time.PhysicsStepCount,
-		);
+		this.Transform.Position.CopyFrom( position );
 	}
 }
 

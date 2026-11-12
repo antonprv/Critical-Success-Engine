@@ -68,11 +68,7 @@ export class Door extends Component {
 			-maxStep,
 			FMath.Min( maxStep, target - position.Y ),
 		);
-		this.Transform.PushPhysicsPose(
-			new Vec3( position.X, y, position.Z ),
-			this.Transform.Rotation,
-			this.Engine.Time.PhysicsStepCount,
-		);
+		position.Y = y;
 	}
 }
 
