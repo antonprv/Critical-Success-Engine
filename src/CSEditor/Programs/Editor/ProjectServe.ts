@@ -14,3 +14,12 @@ export function ClassifyProject(files: readonly string[], name: string): { Name:
 	source.sort();
 	return { Name: name, Content: content, Source: source };
 }
+
+/** Names of Ent and StaticBox calls. A template string is not a fixed name. */
+export function SceneEntities(source: string): string[] {
+	const names: string[] = [];
+	for (const match of source.matchAll(/\b(?:Ent|StaticBox)\(\s*"((?:\\.|[^"\\])*)"/g)) {
+		names.push(JSON.parse(`"${match[1]}"`) as string);
+	}
+	return names;
+}

@@ -273,10 +273,32 @@ export class EditorForm extends Form {
 		this.ShowEntity();
 	}
 
-	/** A UI document opens the designer. Any other path is only reported. */
-	public OpenPath(path: string): void {
+	/** A UI document opens the designer and, when the file can be read, its title. */
+	public async OpenPath(path: string): Promise<void> {
 		this.Status(path);
-		if (path.endsWith(".ui.json")) this.ShowWorkspace("design");
+		if (!path.endsWith(".ui.json")) return;
+		this.ShowWorkspace("design");
+		try {
+			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
+			if (!response.ok) return;
+			const text = await response.text();
+			const title = (JSON.parse(text) as { Name?: unknown; }).Name;
+			if (typeof title !== "string" || !title) return;
+			this.Widget<ProjectProp>("DesignPreview").SetProp("path", path);
+			this.Widget<ProjectProp>("DesignPreview").SetProp("title", title);
+			this.Status(title);
+		} catch {
+			// The designer tab still opens when the file cannot be fetched.
+		}
+	}
+
+	/** Replaces the fixture graph with named entities from a project scene. */
+	public UseScene(names: readonly string[]): void {
+		if (names.length === 0) return;
+		const text = names.map((name) => `Ent(${JSON.stringify(name)}, [])`).join("\n");
+		this._session = new EditorSession(text);
+		this.ShowEntity();
+		this.Status(this._session.Selected);
 	}
 
 	private ShowEntity(): void {

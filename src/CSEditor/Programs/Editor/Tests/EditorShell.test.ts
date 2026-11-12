@@ -13,6 +13,7 @@ import CodeSurface from "../UIComponents/CodeSurface.vue";
 import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import BrowserList from "../UIComponents/BrowserList.vue";
+import DesignPreview from "../UIComponents/DesignPreview.vue";
 import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
@@ -45,6 +46,7 @@ async function Open(backend: KeepingBackend) {
 			"GraphList.vue": { default: GraphList },
 			"InspectorPane.vue": { default: InspectorPane },
 			"BrowserList.vue": { default: BrowserList },
+			"DesignPreview.vue": { default: DesignPreview },
 		},
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
 	});
@@ -180,6 +182,22 @@ describe("editor shell", () => {
 		first.form.ShowProject("CH", ["Content/A.mesh"], ["Source/A.ts"]);
 		expect(Status(first.doc)).toBe("CH");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["content"]).toContain("Content/A.mesh");
+		first.form.UseScene([]);
+		expect(Status(first.doc)).toBe("CH");
+		first.form.UseScene(["Floor", "Player"]);
+		expect(Status(first.doc)).toBe("Floor");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toContain("Player");
+		const realFetch = globalThis.fetch;
+		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
+		await first.form.OpenPath("Content/UI/Menu.ui.json");
+		globalThis.fetch = (async () => ({ ok: true, text: async () => JSON.stringify({ Name: 1 }) })) as typeof fetch;
+		await first.form.OpenPath("Content/UI/Menu.ui.json");
+		globalThis.fetch = (async () => ({ ok: true, text: async () => JSON.stringify({ Name: "Hud" }) })) as typeof fetch;
+		await first.form.OpenPath("Content/UI/Hud.ui.json");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("DesignPreview").Properties["title"]).toBe("Hud");
+		globalThis.fetch = (async () => { throw new Error("offline"); }) as typeof fetch;
+		await first.form.OpenPath("Content/UI/Hud.ui.json");
+		globalThis.fetch = realFetch;
 		await Application.Host.Settings.Flush();
 		first.unmount();
 

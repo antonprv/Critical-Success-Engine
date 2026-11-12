@@ -11,6 +11,11 @@ export async function main(): Promise<void> {
 		if (!response.ok || !ActiveEditor) return;
 		const project = await response.json() as { Name?: string; Content?: string[]; Source?: string[]; };
 		if (project.Name) ActiveEditor.ShowProject(project.Name, project.Content ?? [], project.Source ?? []);
+		const scene = await fetch("/cse-scene.json");
+		if (scene.ok && ActiveEditor) {
+			const body = await scene.json() as { Names?: string[]; };
+			if (body.Names) ActiveEditor.UseScene(body.Names);
+		}
 	} catch {
 		// The fixture project stays on screen when no folder is served.
 	}

@@ -9,7 +9,7 @@ import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ClassifyProject } from "./ProjectServe.ts";
+import { ClassifyProject, SceneEntities } from "./ProjectServe.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -44,6 +44,17 @@ function ProjectFiles() {
 				response.setHeader("content-type", "application/json");
 				response.end(JSON.stringify(ReadProject(ProjectRoot)));
 			});
+			server.middlewares.use("/cse-scene.json", (_request, response) => {
+				response.setHeader("content-type", "application/json");
+				response.end(JSON.stringify({ Names: ReadSceneNames(ProjectRoot) }));
+			});
+			server.middlewares.use("/cse-text", (request, response) => {
+				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
+				const text = ReadProjectFile(ProjectRoot, path);
+				response.statusCode = text === null ? 404 : 200;
+				response.setHeader("content-type", "application/json; charset=utf-8");
+				response.end(text ?? "");
+			});
 		},
 	};
 }
@@ -66,4 +77,24 @@ function ReadProject(root) {
 	} catch {
 		return { Name: "", Content: [], Source: [] };
 	}
+}
+
+function ReadSceneNames(root) {
+	try {
+		const scene = join(root, "Source", "Scenes");
+		const names = [];
+		for (const file of readdirSync(scene)) {
+			if (!file.endsWith(".ts")) continue;
+			names.push(...SceneEntities(readFileSync(join(scene, file), "utf8")));
+		}
+		return names;
+	} catch {
+		return [];
+	}
+}
+
+function ReadProjectFile(root, path) {
+	if (!path || path.includes("..") || path.startsWith("/") || path.includes("\\")) return null;
+	try { return readFileSync(join(root, path), "utf8"); }
+	catch { return null; }
 }

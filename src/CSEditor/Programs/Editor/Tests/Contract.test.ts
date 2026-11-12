@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
-import { ClassifyProject } from "../ProjectServe";
+import { ClassifyProject, SceneEntities } from "../ProjectServe";
 import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
@@ -108,6 +108,7 @@ describe("editor session", () => {
 		expect(empty.Edit("MeshRenderer.Power", "1")).toBe("That field is not on this entity.");
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Content).toEqual(["Content/A.mesh"]);
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Source).toEqual(["Source/A.ts"]);
+		expect(SceneEntities("Ent(\"Lift\", [])\nStaticBox(\"Floor\", [1])\nEnt(`Coin ${index}`, [])")).toEqual(["Lift", "Floor"]);
 	});
 });
 

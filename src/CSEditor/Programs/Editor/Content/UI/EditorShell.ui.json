@@ -279,7 +279,20 @@
                 "Height": 560,
                 "Props": { "Title": "UI Designer", "Frameless": true, "Closable": false, "Minimizable": false, "Maximizable": false, "Resizable": false, "Visible": false },
                 "Children": [
-                  { "Name": "PageDesign", "Type": "label", "X": 8, "Y": 8, "Width": 240, "Height": 16, "Props": { "Text": "UI Designer" } }
+                  { "Name": "PageDesign", "Type": "label", "X": 8, "Y": 8, "Width": 240, "Height": 16, "Props": { "Text": "UI Designer" } },
+                  {
+                    "Name": "DesignPreview",
+                    "Type": "project:DesignPreview",
+                    "X": 0,
+                    "Y": 28,
+                    "Width": 1280,
+                    "Height": 520,
+                    "AnchorX": "stretch",
+                    "Right": 0,
+                    "AnchorY": "stretch",
+                    "Bottom": 0,
+                    "Props": { "path": "", "title": "" }
+                  }
                 ]
               },
               {

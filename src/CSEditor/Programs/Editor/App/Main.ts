@@ -8,6 +8,7 @@ import CodeSurface from "../UIComponents/CodeSurface.vue";
 import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import BrowserList from "../UIComponents/BrowserList.vue";
+import DesignPreview from "../UIComponents/DesignPreview.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
 import editorText from "../Content/UI/EditorShell.ui.json?raw";
 
@@ -22,6 +23,7 @@ void StartProgram(document.getElementById("program")!, {
 		"GraphList.vue": { default: GraphList },
 		"InspectorPane.vue": { default: InspectorPane },
 		"BrowserList.vue": { default: BrowserList },
+		"DesignPreview.vue": { default: DesignPreview },
 	},
 	Main: main,
 }).then(() => {
