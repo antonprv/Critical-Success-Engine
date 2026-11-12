@@ -1,0 +1,56 @@
+<!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
+<script lang="ts">
+import { defineComponent, h } from "vue";
+
+interface Mark { Name: string; X: number; Z: number; }
+
+/** Top view of entity positions. X grows right, Z grows up. This is not the render viewport. */
+const SceneMap = defineComponent({
+	name: "SceneMap",
+	inheritAttrs: false,
+	ui: { name: "Scene map", category: "Editor", size: [640, 360] },
+	props: {
+		marks: { type: String, default: "[]", ui: "Marks" },
+		selected: { type: String, default: "", ui: "Selected" },
+		active: { type: Boolean, default: true, ui: "Active" },
+	},
+	emits: ["select"],
+	setup(props, { emit }) {
+		return () => {
+			const marks = JSON.parse(props.marks) as Mark[];
+			if (!props.active) return h("div", { class: "editor-map", "data-scene-map": "true" });
+			if (marks.length === 0) return h("div", { class: "editor-map", "data-scene-map": "true" }, "No positions");
+			const xs = marks.map((mark) => mark.X);
+			const zs = marks.map((mark) => mark.Z);
+			const minX = Math.min(...xs) - 2;
+			const maxX = Math.max(...xs) + 2;
+			const minZ = Math.min(...zs) - 2;
+			const maxZ = Math.max(...zs) + 2;
+			const width = Math.max(1, maxX - minX);
+			const height = Math.max(1, maxZ - minZ);
+			return h("svg", {
+				class: "editor-map",
+				"data-scene-map": "true",
+				viewBox: `0 0 ${width} ${height}`,
+			}, marks.map((mark) => h("g", {
+				class: mark.Name === props.selected ? "editor-map__mark editor-map__mark--selected" : "editor-map__mark",
+				transform: `translate(${mark.X - minX} ${maxZ - mark.Z})`,
+				onClick: () => emit("select", mark.Name),
+			}, [
+				h("circle", { r: 0.35 }),
+				h("text", { y: -0.5, "text-anchor": "middle" }, mark.Name),
+			])));
+		};
+	},
+});
+
+export default SceneMap;
+</script>
+
+<style>
+.editor-map { width: 100%; height: 100%; color: inherit; background: transparent; }
+.editor-map__mark { cursor: default; }
+.editor-map__mark circle { fill: currentColor; }
+.editor-map__mark text { fill: currentColor; font-size: 0.7px; }
+.editor-map__mark--selected circle { stroke: currentColor; stroke-width: 0.12; }
+</style>

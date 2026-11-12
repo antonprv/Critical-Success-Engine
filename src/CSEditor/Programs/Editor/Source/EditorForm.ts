@@ -57,7 +57,7 @@ interface CodeSurface {
 }
 
 interface ProjectProp {
-	SetProp(key: string, value: string): void;
+	SetProp(key: string, value: string | boolean): void;
 }
 
 type PlayState = "stopped" | "running" | "paused";
@@ -93,6 +93,7 @@ export class EditorForm extends Form {
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
+		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.ShowBrowser("content");
@@ -164,6 +165,7 @@ export class EditorForm extends Form {
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
+		this.Widget<ProjectProp>("SceneMap").SetProp("active", id === "scene");
 		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
 		this.SyncPlay();
 	}
@@ -326,6 +328,8 @@ export class EditorForm extends Form {
 	private ShowEntity(): void {
 		this.List().SetProp("names", JSON.stringify(this._session.Names()));
 		this.List().SetProp("selected", this._session.Selected);
+		this.Widget<ProjectProp>("SceneMap").SetProp("marks", JSON.stringify(this._session.Marks()));
+		this.Widget<ProjectProp>("SceneMap").SetProp("selected", this._session.Selected);
 		this.Widget<ProjectProp>("InspectorPane").SetProp("rows", JSON.stringify(this._session.Rows()));
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));

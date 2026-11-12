@@ -73,6 +73,16 @@ export class EditorSession {
 		return this.Scene.Entities.map((entity) => entity.Name);
 	}
 
+	/** Top-view marks. X is east, Z is north. Entities without a position are omitted. */
+	public Marks(): { Name: string; X: number; Z: number; }[] {
+		const marks: { Name: string; X: number; Z: number; }[] = [];
+		for (const entity of this.Scene.Entities) {
+			if (!entity.Position) continue;
+			marks.push({ Name: entity.Name, X: entity.Position[0], Z: entity.Position[2] });
+		}
+		return marks;
+	}
+
 	public Select(name: string): boolean {
 		if (!this.Scene.Entities.some((entity) => entity.Name === name)) return false;
 		this.Selected = name;

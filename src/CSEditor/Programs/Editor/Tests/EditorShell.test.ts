@@ -14,6 +14,7 @@ import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import BrowserList from "../UIComponents/BrowserList.vue";
 import DesignPreview from "../UIComponents/DesignPreview.vue";
+import SceneMap from "../UIComponents/SceneMap.vue";
 import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
@@ -47,6 +48,7 @@ async function Open(backend: KeepingBackend) {
 			"InspectorPane.vue": { default: InspectorPane },
 			"BrowserList.vue": { default: BrowserList },
 			"DesignPreview.vue": { default: DesignPreview },
+			"SceneMap.vue": { default: SceneMap },
 		},
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
 	});
@@ -207,6 +209,9 @@ describe("editor shell", () => {
 		expect(rows).toContain("_streak");
 		expect(rows).toContain("Position.x");
 		expect(rows).toContain("1.6");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("Lift");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("SceneMap").Events.Emit("select", "Marker");
+		expect(Status(first.doc)).toBe("Marker");
 		const realFetch = globalThis.fetch;
 		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");
