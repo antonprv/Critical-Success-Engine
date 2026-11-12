@@ -571,6 +571,7 @@ export class SdfWorkerHost {
 			Epoch: epoch,
 			Built: built,
 			Removed: removed,
+			Atomic: moving,
 		}, built.flatMap( ( chunk ) => [
 			chunk.Positions.buffer,
 			chunk.Indices.buffer,

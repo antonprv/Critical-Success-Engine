@@ -917,7 +917,7 @@ describe( "SdfWorkerHost", () => {
 			wired.client.Tick( [ 1, 1, 1 ] );
 			expect( wired.physics ).toHaveLength( 1 );
 			expect( wired.physics[0] )
-				.toMatchObject( { Type: "chunks", Removed: [] } );
+				.toMatchObject( { Type: "chunks", Removed: [], Atomic: true } );
 			expect( Keys( wired.physics ).size ).toBe( count );
 		},
 	);
@@ -985,6 +985,7 @@ describe( "SdfWorkerHost", () => {
 			wired.client.RemoveDynamic( blob.Id );
 			wired.client.Tick( [ 1, 1, 1 ] );
 			expect( wired.physics ).toHaveLength( 1 );
+			expect( wired.physics[0] ).toMatchObject( { Atomic: true } );
 			expect( workers.every( ( worker ) => worker.Held.length === 0 ) )
 				.toBe( true );
 		},

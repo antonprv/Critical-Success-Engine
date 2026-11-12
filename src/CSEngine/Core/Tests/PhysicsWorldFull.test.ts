@@ -1319,6 +1319,59 @@ describe(
 				},
 			);
 
+			it(
+				"applies a complete moving SDF batch before another step",
+				() => {
+					const { bridge, world } = Setup();
+					const chunk = ( key: string, revision: number ) => ( {
+						Key: key,
+						Positions: new Float32Array(
+							[ revision, 0, 0, 1, 0, 0, 0, 0, 1 ],
+						),
+						Indices: new Uint16Array( 3 ),
+					} );
+
+					world.HandleSdf(
+						{ Type: "begin", Epoch: 2, Layer: 1, Mask: -1 },
+					);
+					world.HandleSdf( {
+						Type: "chunks", Epoch: 2, Removed: [],
+						Built: [
+							chunk( "a", 1 ),
+							chunk( "b", 1 ),
+							chunk( "left", 1 ),
+						],
+					} );
+					world.TakeSdfTaken();
+					// An older queued rebuild must never overwrite this
+					// complete state.
+					world.HandleSdf( {
+						Type: "chunks", Epoch: 2, Removed: [],
+						Built: [ chunk( "a", 2 ) ],
+					} );
+					const moving = {
+						Type: "chunks" as const, Epoch: 2, Atomic: true,
+						Removed: [ "left" ],
+						Built: [
+							chunk( "a", 3 ),
+							chunk( "b", 3 ),
+							chunk( "new", 3 ),
+						],
+					};
+
+					world.HandleSdf( moving );
+					// Message handling cannot interleave with Step on the
+					// worker thread.
+					expect( bridge.SetStaticShape ).toHaveBeenCalledTimes( 2 );
+					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 1 );
+					expect( bridge.AddStaticBody ).toHaveBeenCalledTimes( 4 );
+					expect( world.SdfQueued ).toBe( 0 );
+					expect( world.TakeSdfTaken() ).toEqual( [ 2, 2 ] );
+					world.ApplySdf( Infinity );
+					expect( bridge.SetStaticShape ).toHaveBeenCalledTimes( 2 );
+				},
+			);
+
 			it( "reads where the last step's time went", () => {
 				const { world } = Setup();
 

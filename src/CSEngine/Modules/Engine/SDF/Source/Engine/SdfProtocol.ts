@@ -211,6 +211,8 @@ export type SdfToPhysics =
 		Epoch: number;
 		Built: SdfPhysicsChunk[];
 		Removed: string[];
+		/** A complete moving surface: apply every replacement between steps. */
+		Atomic?: boolean;
 	};
 
 /** Physics worker -> SDF worker. */

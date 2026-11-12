@@ -220,7 +220,8 @@ export class PhysicsWorld {
 	 * A message from the SDF worker: a new scene drops the old one's chunks;
 	 * chunks of an older scene still on their way are ignored. New chunks and
 	 * removed ones go in at once (nothing falls where the ground is coming);
-	 * rebuilt ones wait for ApplySdf.
+	 * rebuilt ones wait for ApplySdf. A complete moving batch is applied in
+	 * this task instead: no simulation step can observe a partial surface.
 	 */
 	public HandleSdf( message: SdfToPhysics ): void {
 		if ( message.Type === "begin" ) {
@@ -246,7 +247,7 @@ export class PhysicsWorld {
 		}
 		for ( const chunk of message.Built ) {
 			this.Unqueue( chunk.Key );
-			if ( this._sdfChunks.has( chunk.Key ) ) {
+			if ( !message.Atomic && this._sdfChunks.has( chunk.Key ) ) {
 				this._sdfQueued.set( chunk.Key, { chunk, message: entry } );
 				entry.waiting++;
 			} else {
