@@ -1,0 +1,80 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
+import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
+
+const typescript = `
+class Lamp {
+  entity: Entity
+  static Count = 1
+  #secret = 1
+  public Awake() {}
+  @Expose
+  public Power = 1
+  @ExposeAs("Lamp color")
+  public Color = { r: 1 }
+  private note = "hidden"
+  public Untouched = 0
+  public Entity = 1
+}
+`;
+
+const csharp = `
+class Lamp : Component {
+  public void Awake() {}
+  [Expose]
+  public float Power = 1;
+  [ExposeAs("Lamp color")]
+  public string Color = "";
+  private string note = "";
+  public int Untouched = 0;
+}
+`;
+
+describe("expose fixtures", () => {
+	it("keeps editable public fields and view-only private fields", () => {
+		expect(FieldsFromTypeScript(typescript).Fields).toEqual([
+			{ Name: "Power", Declared: "Power", Editable: true },
+			{ Name: "Lamp color", Declared: "Color", Editable: true },
+			{ Name: "note", Declared: "note", Editable: false },
+		]);
+		expect(FieldsFromCSharp(csharp).Fields).toEqual([
+			{ Name: "Power", Declared: "Power", Editable: true },
+			{ Name: "Lamp color", Declared: "Color", Editable: true },
+			{ Name: "note", Declared: "note", Editable: false },
+		]);
+	});
+
+	it("copies nested values and stops on a cycle", () => {
+		expect(CopyValue({ Color: { r: 1 }, Tags: ["a"] }).Value).toEqual({ Color: { r: 1 }, Tags: ["a"] });
+		const loop: { Self?: unknown; } = {};
+		loop.Self = loop;
+		expect(CopyValue(loop).Problem).toEqual({ Field: "Self", Message: "This value refers to itself." });
+		expect(CopyValue(Symbol("x")).Problem?.Message).toBe("This value cannot be stored.");
+		const root: unknown[] = [];
+		root.push(root);
+		expect(CopyValue(root).Problem?.Field).toBe("[0]");
+	});
+});
+
+describe("scene fixture text", () => {
+	it("round-trips Ent, Comp and CSharp, and refuses an unknown call", () => {
+		const scene = {
+			Entities: [{
+				Name: "Lamp",
+				Position: [0, 1, 2] as [number, number, number],
+				Components: [
+					{ Kind: "comp" as const, Type: "MeshRenderer", Props: { Color: [1, 0, 0] } },
+					{ Kind: "csharp" as const, Type: "Game.Lamp", Props: { Power: 2 } },
+				],
+			}],
+		};
+		expect(ReadScene(WriteScene(scene)).Scene).toEqual(scene);
+		expect(ReadScene("Ent(\"Bare\", [])").Scene?.Entities[0]?.Name).toBe("Bare");
+		expect(ReadScene("Helper()").Error).toBe("No Ent call was found.");
+		expect(ReadScene("Ent(\"Lamp\", []) Other()").Error).toContain("does not rewrite");
+		expect(ReadScene("Ent(\"Lamp\"").Error).toBe("An Ent call is not closed.");
+	});
+});

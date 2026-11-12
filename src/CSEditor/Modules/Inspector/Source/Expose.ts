@@ -1,0 +1,121 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+/** One instance field the inspector may show. */
+export interface FieldContract {
+	Name: string;
+	Declared: string;
+	Editable: boolean;
+}
+
+export interface ContractProblem {
+	Field: string;
+	Message: string;
+}
+
+export interface FieldScan {
+	Fields: FieldContract[];
+	Problems: ContractProblem[];
+}
+
+const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
+
+/**
+ * Public fields marked Expose are editable. Private fields are visible and
+ * not editable. Hash fields, methods, statics and the runtime bookkeeping
+ * names stay out.
+ */
+export function FieldsFromTypeScript(source: string): FieldScan {
+	return Scan(source, (line) => {
+		const named = /@ExposeAs\(\s*["']([^"']+)["']\s*\)/.exec(line);
+		if (named) return { Kind: "alias", Name: named[1]! };
+		if (/@Expose\b/.test(line)) return { Kind: "expose" };
+		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:#)?([A-Za-z_][A-Za-z0-9_]*)\b([^;{]*)/.exec(line.trim());
+		if (!field) return line.trim().startsWith("@") ? { Kind: "other" } : { Kind: "none" };
+		const rest = field[4] ?? "";
+		return {
+			Kind: "field",
+			Access: field[1] as "public" | "private" | "protected",
+			Static: Boolean(field[2]),
+			Hash: line.includes("#"),
+			Name: field[3]!,
+			Call: rest.includes("("),
+		};
+	});
+}
+
+/** The C# twin of {@link FieldsFromTypeScript}, with [Expose] and [ExposeAs]. */
+export function FieldsFromCSharp(source: string): FieldScan {
+	return Scan(source, (line) => {
+		const named = /\[ExposeAs\(\s*"([^"]+)"\s*\)\]/.exec(line);
+		if (named) return { Kind: "alias", Name: named[1]! };
+		if (/\[Expose\]/.test(line)) return { Kind: "expose" };
+		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:[\w.]+\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(=|;|\()/.exec(line.trim());
+		if (!field) return line.trim().startsWith("[") ? { Kind: "other" } : { Kind: "none" };
+		return {
+			Kind: "field",
+			Access: field[1] as "public" | "private" | "protected",
+			Static: Boolean(field[2]),
+			Hash: false,
+			Name: field[3]!,
+			Call: field[4] === "(",
+		};
+	});
+}
+
+type Mark = { Kind: "alias"; Name: string; } | { Kind: "expose"; } | { Kind: "other"; } | { Kind: "none"; } | {
+	Kind: "field"; Access: "public" | "private" | "protected"; Static: boolean; Hash: boolean; Name: string; Call: boolean;
+};
+
+function Scan(source: string, read: (line: string) => Mark): FieldScan {
+	const fields: FieldContract[] = [];
+	let expose = false;
+	let alias = "";
+	for (const line of source.split(/\r?\n/)) {
+		const mark = read(line);
+		if (mark.Kind === "alias") { alias = mark.Name; expose = true; continue; }
+		if (mark.Kind === "expose") { expose = true; continue; }
+		if (mark.Kind !== "field") continue;
+		const keep = !mark.Static && !mark.Hash && !mark.Call && !Skip.has(mark.Name)
+			&& (mark.Access === "private" || (mark.Access === "public" && expose));
+		if (keep) fields.push({ Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public" });
+		expose = false;
+		alias = "";
+	}
+	return { Fields: fields, Problems: [] };
+}
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json; };
+
+/**
+ * Copies a JSON-like value. A cycle is a problem on that field and is not
+ * walked further. Objects, arrays and dictionaries nest without a depth cap.
+ */
+export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: ContractProblem; } {
+	const seen = new WeakSet<object>();
+	const walk = (current: unknown, at: string): { Value?: Json; Problem?: ContractProblem; } => {
+		if (current === null || typeof current === "boolean" || typeof current === "number" || typeof current === "string") {
+			return { Value: current };
+		}
+		if (typeof current !== "object") return { Problem: { Field: at, Message: "This value cannot be stored." } };
+		if (seen.has(current)) return { Problem: { Field: at || "(root)", Message: "This value refers to itself." } };
+		seen.add(current);
+		if (Array.isArray(current)) {
+			const copy: Json[] = [];
+			for (let index = 0; index < current.length; index++) {
+				const item = walk(current[index], `${at}[${index}]`);
+				if (item.Problem) return item;
+				copy.push(item.Value!);
+			}
+			return { Value: copy };
+		}
+		const copy: { [key: string]: Json; } = {};
+		for (const [key, item] of Object.entries(current)) {
+			const next = walk(item, at ? `${at}.${key}` : key);
+			if (next.Problem) return next;
+			copy[key] = next.Value!;
+		}
+		return { Value: copy };
+	};
+	return walk(value, path);
+}

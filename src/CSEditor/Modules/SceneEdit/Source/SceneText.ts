@@ -1,0 +1,146 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { Json } from "../../Inspector/Source/Expose";
+
+/** One component in a scene fixture. CSharp is the script form of Comp. */
+export interface TextComponent {
+	Kind: "comp" | "csharp";
+	Type: string;
+	Props: Record<string, Json>;
+}
+
+export interface TextEntity {
+	Name: string;
+	Position?: [number, number, number];
+	Components: TextComponent[];
+}
+
+export interface TextScene {
+	Entities: TextEntity[];
+}
+
+export interface SceneRead {
+	Scene?: TextScene;
+	Error?: string;
+}
+
+/**
+ * Reads a fixture written with Ent, Comp and CSharp. Anything else is an
+ * error and is not rewritten.
+ */
+export function ReadScene(text: string): SceneRead {
+	const entities: TextEntity[] = [];
+	const calls = text.matchAll(/\b(Ent|Comp|CSharp)\s*\(/g);
+	const tokens = [...calls];
+	if (tokens.length === 0) return { Error: "No Ent call was found." };
+	for (let index = 0; index < tokens.length; index++) {
+		const token = tokens[index]!;
+		if (token[1] !== "Ent") continue;
+		const body = Args(text, token.index + token[0].length - 1);
+		if (!body) return { Error: "An Ent call is not closed." };
+		const entity = ReadEnt(body);
+		if (typeof entity === "string") return { Error: entity };
+		entities.push(entity);
+	}
+	if (entities.length === 0) return { Error: "No Ent call was found." };
+	const unknown = WithoutEntities(text).replace(/[\s,;]/g, "");
+	if (/[A-Za-z_]/.test(unknown)) return { Error: "The scene text has a call this editor does not rewrite." };
+	return { Scene: { Entities: entities } };
+}
+
+function WithoutEntities(text: string): string {
+	let result = "";
+	let index = 0;
+	for (const token of text.matchAll(/\bEnt\s*\(/g)) {
+		result += text.slice(index, token.index);
+		const open = token.index + token[0].length - 1;
+		const close = CloseAt(text, open);
+		if (close < 0) return text;
+		index = close + 1;
+	}
+	return result + text.slice(index);
+}
+
+function CloseAt(text: string, open: number): number {
+	let depth = 0;
+	for (let index = open; index < text.length; index++) {
+		if (text[index] === "(") depth++;
+		else if (text[index] === ")") {
+			depth--;
+			if (depth === 0) return index;
+		}
+	}
+	return -1;
+}
+
+/** Writes the fixture back. Reading that text returns the same entities. */
+export function WriteScene(scene: TextScene): string {
+	return scene.Entities.map((entity) => {
+		const components = entity.Components.map((component) => {
+			const call = component.Kind === "csharp" ? "CSharp" : "Comp";
+			return `${call}(${JSON.stringify(component.Type)}, ${JSON.stringify(component.Props)})`;
+		}).join(", ");
+		const place = entity.Position ? `, { position: [${entity.Position.join(", ")}] }` : "";
+		return `Ent(${JSON.stringify(entity.Name)}, [${components}]${place})`;
+	}).join("\n");
+}
+
+function ReadEnt(body: string): TextEntity | string {
+	const name = ReadString(body, 0);
+	if (!name) return "An Ent call has no name.";
+	const list = body.slice(name.Next).match(/\[(.*)\]/s);
+	if (!list) return "An Ent call has no component list.";
+	const components: TextComponent[] = [];
+	for (const call of list[1]!.matchAll(/\b(Comp|CSharp)\s*\(/g)) {
+		const args = Args(list[1]!, call.index + call[0].length - 1);
+		if (!args) return "A component call is not closed.";
+		const type = ReadString(args, 0);
+		if (!type) return "A component call has no type.";
+		const props = ReadObject(args.slice(type.Next));
+		if (!props) return "A component call has no property object.";
+		components.push({ Kind: call[1] === "CSharp" ? "csharp" : "comp", Type: type.Value, Props: props });
+	}
+	const position = /position\s*:\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/.exec(body);
+	return {
+		Name: name.Value,
+		...(position ? { Position: [Number(position[1]), Number(position[2]), Number(position[3])] as [number, number, number] } : {}),
+		Components: components,
+	};
+}
+
+function Args(text: string, open: number): string | null {
+	let depth = 0;
+	for (let index = open; index < text.length; index++) {
+		const char = text[index];
+		if (char === "(") depth++;
+		else if (char === ")") {
+			depth--;
+			if (depth === 0) return text.slice(open + 1, index);
+		}
+	}
+	return null;
+}
+
+function ReadString(text: string, from: number): { Value: string; Next: number; } | null {
+	const match = /"((?:\\.|[^"\\])*)"/.exec(text.slice(from));
+	if (!match) return null;
+	return { Value: JSON.parse(match[0]) as string, Next: from + match.index + match[0].length };
+}
+
+function ReadObject(text: string): Record<string, Json> | null {
+	const start = text.indexOf("{");
+	if (start < 0) return null;
+	let depth = 0;
+	for (let index = start; index < text.length; index++) {
+		if (text[index] === "{") depth++;
+		else if (text[index] === "}") {
+			depth--;
+			if (depth === 0) {
+				try { return JSON.parse(text.slice(start, index + 1)) as Record<string, Json>; }
+				catch { return null; }
+			}
+		}
+	}
+	return null;
+}
