@@ -14,7 +14,7 @@ const SceneMap = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
 	},
-	emits: ["select"],
+	emits: ["select", "move"],
 	setup(props, { emit }) {
 		return () => {
 			const marks = JSON.parse(props.marks) as Mark[];
@@ -37,7 +37,7 @@ const SceneMap = defineComponent({
 				transform: `translate(${mark.X - minX} ${maxZ - mark.Z})`,
 				onClick: () => emit("select", mark.Name),
 				onPointerDown: (event: PointerEvent) => {
-					const svg = (event.currentTarget as Element).ownerSVGElement;
+					const svg = (event.currentTarget as SVGElement).ownerSVGElement;
 					if (!svg) return;
 					const startX = event.clientX;
 					const startY = event.clientY;

@@ -446,12 +446,17 @@ export class EditorForm extends Form {
 	}
 
 	private Layouts(): LayoutPreset[] {
-		const stored = this.Settings.Get("Editor.Layouts", []);
+		const stored = this.Settings.Get("Editor.Layouts", [] as JsonValue[]);
 		if (!Array.isArray(stored)) return [];
-		return stored.filter((entry): entry is LayoutPreset => this.IsPreset(entry));
+		const presets: LayoutPreset[] = [];
+		for (const entry of stored) {
+			if (!this.IsPreset(entry)) continue;
+			presets.push(entry as unknown as LayoutPreset);
+		}
+		return presets;
 	}
 
-	private IsPreset(value: JsonValue): value is LayoutPreset {
+	private IsPreset(value: JsonValue): boolean {
 		if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
 		const name = value["Name"];
 		const splits = value["Splits"];

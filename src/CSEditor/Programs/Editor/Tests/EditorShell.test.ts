@@ -249,19 +249,19 @@ describe("editor shell", () => {
 		first.form.Undo();
 		expect(Status(first.doc)).toBe("Lift undone");
 		const realFetch = globalThis.fetch;
-		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
+		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as unknown as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");
-		globalThis.fetch = (async () => ({ ok: true, text: async () => JSON.stringify({ Name: 1 }) })) as typeof fetch;
+		globalThis.fetch = (async () => ({ ok: true, text: async () => JSON.stringify({ Name: 1 }) })) as unknown as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");
 		globalThis.fetch = (async () => ({ ok: true, text: async () => JSON.stringify({
 			Format: 1, Name: "Hud", Script: "",
 			Root: { Name: "Root", Type: "canvas", X: 0, Y: 0, Width: 200, Height: 100, Props: {}, Children: [{ Name: "Menu", Type: "label", X: 0, Y: 0, Width: 40, Height: 16, Props: { Text: "Menu" } }, { Name: "" }] },
-		}) })) as typeof fetch;
+		}) })) as unknown as typeof fetch;
 		await first.form.OpenPath("Content/UI/Hud.ui.json");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("DesignPreview").Properties["title"]).toBe("Hud");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("DesignPreview").Properties["widgets"]).toContain("Menu");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("DesignPreview").Properties["layout"]).toContain("\"Name\":\"Hud\"");
-		globalThis.fetch = (async () => { throw new Error("offline"); }) as typeof fetch;
+		globalThis.fetch = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
 		await first.form.OpenPath("Content/UI/Hud.ui.json");
 		globalThis.fetch = realFetch;
 		await Application.Host.Settings.Flush();
