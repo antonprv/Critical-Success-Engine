@@ -20,7 +20,8 @@
     "types": ["vite/client", "node"],
     "paths": {
       "@cse/program": ["../../../CSEngine/Modules/Engine/Program/Source/Index.ts"],
-      "@cse/ui": ["../../../CSEngine/Modules/Engine/UI/Source/index.ts"]
+      "@cse/ui": ["../../../CSEngine/Modules/Engine/UI/Source/index.ts"],
+      "monaco-editor": ["../../../CSEngine/node_modules/monaco-editor/esm/vs/index.d.ts"]
     }
   },
   "include": [
@@ -28,6 +29,7 @@
     "Source/**/*.ts",
     "App/**/*.ts",
     "Tests/**/*.ts",
-    "E2E/**/*.ts"
+    "E2E/**/*.ts",
+    "../../../Modules/Code/Source/**/*.d.ts"
   ]
 }

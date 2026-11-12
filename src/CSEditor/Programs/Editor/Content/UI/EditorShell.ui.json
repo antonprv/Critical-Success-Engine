@@ -33,25 +33,87 @@
         "Right": 0,
         "AnchorY": "stretch",
         "Bottom": 24,
-        "Props": { "Axis": "horizontal", "Weights": [0.22, 0.56, 0.22] },
+        "Props": { "Axis": "horizontal", "Weights": [0.2, 0.58, 0.22] },
         "Children": [
           {
             "Name": "GraphWindow",
             "Type": "window",
             "X": 0,
             "Y": 0,
-            "Width": 280,
+            "Width": 256,
             "Height": 748,
             "Props": { "Title": "Graph", "Closable": true, "Minimizable": false, "Maximizable": false }
           },
           {
-            "Name": "SceneWindow",
-            "Type": "window",
+            "Name": "CenterSplit",
+            "Type": "split",
             "X": 0,
             "Y": 0,
-            "Width": 720,
+            "Width": 740,
             "Height": 748,
-            "Props": { "Title": "Scene", "Closable": true, "Minimizable": false, "Maximizable": false }
+            "Props": { "Axis": "vertical", "Weights": [0.78, 0.22] },
+            "Children": [
+              {
+                "Name": "WorkWindow",
+                "Type": "window",
+                "X": 0,
+                "Y": 0,
+                "Width": 740,
+                "Height": 580,
+                "Props": { "Title": "Scene", "Closable": true, "Minimizable": false, "Maximizable": false },
+                "Children": [
+                  {
+                    "Name": "TabBar",
+                    "Type": "bar",
+                    "X": 0,
+                    "Y": 0,
+                    "Width": 740,
+                    "Height": 28,
+                    "AnchorX": "stretch",
+                    "Right": 0,
+                    "Props": {},
+                    "Children": [
+                      { "Name": "BtnScene", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Scene", "Default": true } },
+                      { "Name": "BtnGame", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Game" } },
+                      { "Name": "BtnContent", "Type": "button", "X": 0, "Y": 0, "Width": 84, "Height": 24, "Props": { "Text": "Content" } },
+                      { "Name": "BtnSource", "Type": "button", "X": 0, "Y": 0, "Width": 76, "Height": 24, "Props": { "Text": "Source" } },
+                      { "Name": "BtnCode", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Code" } },
+                      { "Name": "BtnDesign", "Type": "button", "X": 0, "Y": 0, "Width": 110, "Height": 24, "Props": { "Text": "UI Designer" } }
+                    ]
+                  },
+                  { "Name": "PageScene", "Type": "label", "X": 8, "Y": 36, "Width": 200, "Height": 16, "Props": { "Text": "Scene" } },
+                  { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 200, "Height": 16, "Props": { "Text": "Game" } },
+                  { "Name": "PageContent", "Type": "label", "X": 8, "Y": 36, "Width": 200, "Height": 16, "Props": { "Text": "Content" } },
+                  { "Name": "PageSource", "Type": "label", "X": 8, "Y": 36, "Width": 200, "Height": 16, "Props": { "Text": "Source" } },
+                  { "Name": "PageDesign", "Type": "label", "X": 8, "Y": 36, "Width": 200, "Height": 16, "Props": { "Text": "UI Designer" } },
+                  {
+                    "Name": "CodeSurface",
+                    "Type": "project:CodeSurface",
+                    "X": 0,
+                    "Y": 28,
+                    "Width": 740,
+                    "Height": 540,
+                    "AnchorX": "stretch",
+                    "Right": 0,
+                    "AnchorY": "stretch",
+                    "Bottom": 0,
+                    "Props": { "active": false, "dark": true }
+                  }
+                ]
+              },
+              {
+                "Name": "ConsoleWindow",
+                "Type": "window",
+                "X": 0,
+                "Y": 0,
+                "Width": 740,
+                "Height": 160,
+                "Props": { "Title": "Console", "Closable": true, "Minimizable": false, "Maximizable": false },
+                "Children": [
+                  { "Name": "PageConsole", "Type": "label", "X": 8, "Y": 8, "Width": 200, "Height": 16, "Props": { "Text": "Console" } }
+                ]
+              }
+            ]
           },
           {
             "Name": "InspectorWindow",

@@ -31,4 +31,26 @@ test("the empty editor opens on Craft and can switch to Craft light", async ({ p
 	await expect(page.locator(".win-menu__item", { hasText: "Craft (dark)" })).toHaveAttribute("aria-checked", "false");
 	await page.keyboard.press("Escape");
 	await page.screenshot({ path: join(shots, "craft-light.png") });
+
+	await page.getByRole("button", { name: "Code", exact: true }).click();
+	await expect(page.locator(".monaco-editor")).toBeVisible({ timeout: 20_000 });
+	await page.getByRole("button", { name: "UI Designer", exact: true }).click();
+	await expect(page.locator(".monaco-editor")).toHaveCount(0);
+	await expect(page.getByText("UI Designer", { exact: true }).first()).toBeVisible();
+
+	for (const [label, file] of [
+		["Windows XP (Blue)", "xp-blue"],
+		["Tailwind (light)", "tailwind-light"],
+		["Tailwind (dark)", "tailwind-dark"],
+		["Bootstrap (light)", "bootstrap-light"],
+		["Bootstrap (dark)", "bootstrap-dark"],
+		["Babylon (light)", "babylon-light"],
+		["Babylon (dark)", "babylon-dark"],
+	] as const) {
+		await page.locator(".win-menubar__item", { hasText: "Theme" }).click();
+		await page.locator(".win-menu__item", { hasText: label }).click();
+		await expect(page.locator("[data-name='Status']")).toContainText(label);
+		await page.keyboard.press("Escape");
+		await page.screenshot({ path: join(shots, `${file}.png`) });
+	}
 });

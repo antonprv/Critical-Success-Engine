@@ -4,6 +4,7 @@
 import { ParseUiManifest } from "@cse/ui";
 import { StartProgram } from "@cse/program";
 import { main } from "../Source/Program";
+import CodeSurface from "../UIComponents/CodeSurface.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
 import editorText from "../Content/UI/EditorShell.ui.json?raw";
 
@@ -13,6 +14,7 @@ void StartProgram(document.getElementById("program")!, {
 	Name: "Editor",
 	Manifest: manifest,
 	Documents: { "EditorShell.ui.json": editorText },
+	Components: { "CodeSurface.vue": { default: CodeSurface } },
 	Main: main,
 }).then(() => {
 	document.documentElement.dataset["cseReady"] = "1";

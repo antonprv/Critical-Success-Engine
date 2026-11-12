@@ -9,7 +9,8 @@ import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/Setting
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
 import { WinKit } from "@cse/ui";
-import { CraftDark, EditorForm, Themes } from "../Source/EditorForm";
+import CodeSurface from "../UIComponents/CodeSurface.vue";
+import { CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
@@ -36,6 +37,7 @@ async function Open(backend: KeepingBackend) {
 	document.body.append(mount);
 	const app = await StartProgram(mount, {
 		Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: backend,
+		Components: { "CodeSurface.vue": { default: CodeSurface } },
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
 	});
 	await flushPromises();
@@ -57,13 +59,29 @@ describe("editor shell", () => {
 		expect(ProgramLook()).toMatchObject({ Kit: WinKit.Craft, Tailwind: { Dark: true } });
 		expect(first.doc.Controller<MenuController>("Menu").Find("open")!.Disabled).toBe(true);
 		expect(first.doc.Controller<MenuController>("Menu").Find("theme")!.Items!.find((item) => item.Checked)!.Label).toBe("Craft (dark)");
-		expect(Status(first.doc)).toBe("Ready");
+		expect(Status(first.doc)).toBe("Scene");
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
+
+		for (const tab of WorkTabs) {
+			first.doc.Controller<{ Events: { Emit(name: string): void; }; }>(tab.Button).Events.Emit("click");
+			expect(Status(first.doc)).toBe(tab.Label);
+			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe(tab.Label);
+		}
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnCode").Events.Emit("click");
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(true);
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnDesign").Events.Emit("click");
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
+		expect(first.doc.Controller<{ Visible: boolean; }>("PageDesign").Visible).toBe(true);
+		expect(first.doc.Controller<{ Visible: boolean; }>("PageScene").Visible).toBe(false);
 
 		const light = Themes.findIndex((theme) => theme.Label === "Craft (light)");
 		Click(first.doc, `theme-${light}`);
 		expect(ProgramLook().Tailwind?.Dark).toBe(false);
 		expect(kept["Editor.Theme"]).toBe("Craft (light)");
 		expect(Status(first.doc)).toBe("Craft (light)");
+		for (let index = 0; index < Themes.length; index++) Click(first.doc, `theme-${index}`);
+		expect(ProgramLook().Kit).toBe(Themes.at(-1)!.Theme.Kit);
 
 		Click(first.doc, "panel-GraphWindow");
 		expect(first.doc.Controller<WindowController>("GraphWindow").Visible).toBe(false);
@@ -75,12 +93,15 @@ describe("editor shell", () => {
 
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "theme-99", Label: "Missing" });
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "elsewhere", Label: "Elsewhere" });
+		first.form.ShowTab("nope");
 		expect(Status(first.doc)).toBe("Graph shown");
+		await Application.Host.Settings.Flush();
 		first.unmount();
 
+		const last = Themes.length - 1;
 		const second = await Open(new KeepingBackend(kept));
-		expect(ProgramLook().Tailwind?.Dark).toBe(false);
-		expect(second.doc.Controller<MenuController>("Menu").Find(`theme-${light}`)!.Checked).toBe(true);
+		expect(ProgramLook().Kit).toBe(Themes[last]!.Theme.Kit);
+		expect(second.doc.Controller<MenuController>("Menu").Find(`theme-${last}`)!.Checked).toBe(true);
 		second.unmount();
 	});
 });

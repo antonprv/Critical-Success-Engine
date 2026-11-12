@@ -1,9 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
+import { Form, ProgramLook, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
-	ToolThemeIndex, ToolThemes, type MenuController, type MenuItem, type StatusBarController, type WindowController,
+	ToolThemeIndex, ToolThemes,
+	type ButtonController, type LabelController, type MenuController, type MenuItem, type StatusBarController, type WindowController,
 } from "@cse/ui";
 
 /** Every tool theme, in the shared order. The editor starts on Craft dark. */
@@ -14,11 +15,26 @@ export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map(
 
 export const CraftDark = Themes.findIndex((theme) => theme.Label === "Craft (dark)");
 
-const Panels = ["GraphWindow", "SceneWindow", "InspectorWindow"] as const;
+/** Pages of the center pane. Code is the only one with Monaco. UI Designer has none. */
+export const WorkTabs = [
+	{ Id: "scene", Label: "Scene", Button: "BtnScene", Page: "PageScene" },
+	{ Id: "game", Label: "Game", Button: "BtnGame", Page: "PageGame" },
+	{ Id: "content", Label: "Content", Button: "BtnContent", Page: "PageContent" },
+	{ Id: "source", Label: "Source", Button: "BtnSource", Page: "PageSource" },
+	{ Id: "code", Label: "Code", Button: "BtnCode", Page: "" },
+	{ Id: "design", Label: "UI Designer", Button: "BtnDesign", Page: "PageDesign" },
+] as const;
+
+const Panels = ["GraphWindow", "WorkWindow", "InspectorWindow", "ConsoleWindow"] as const;
+
+interface CodeSurface {
+	SetProp(key: string, value: boolean): void;
+	Properties: Record<string, unknown>;
+}
 
 /**
- * The editor's empty shell: a menu, a status line, and three docked panels.
- * A project is not loaded here yet.
+ * The editor shell: docked graph, inspector and console, and the center pages
+ * Scene, Game, Content, Source, Code and UI Designer.
  */
 export class EditorForm extends Form {
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
@@ -29,7 +45,8 @@ export class EditorForm extends Form {
 		this.BuildMenu(theme);
 		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanel(name));
-		this.Status("Ready");
+		for (const tab of WorkTabs) this.On(tab.Button, "click", () => this.ShowTab(tab.Id));
+		this.ShowTab("scene");
 	}
 
 	private BuildMenu(theme: number): void {
@@ -61,7 +78,22 @@ export class EditorForm extends Form {
 		SetProgramTheme(chosen.Theme);
 		this.Settings.Set("Editor.Theme", chosen.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
+		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		this.Status(chosen.Label);
+	}
+
+	/** Shows one center page. Code mounts Monaco; UI Designer does not. */
+	public ShowTab(id: string): void {
+		const selected = WorkTabs.find((tab) => tab.Id === id);
+		if (!selected) return;
+		for (const tab of WorkTabs) {
+			if (tab.Page) this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
+			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
+		}
+		this.Code().SetProp("active", id === "code");
+		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
+		this.Status(selected.Label);
 	}
 
 	private TogglePanel(name: string): void {
@@ -77,6 +109,8 @@ export class EditorForm extends Form {
 		item.Checked = window.Visible;
 		this.Status(window.Visible ? `${window.Title} shown` : `${window.Title} hidden`);
 	}
+
+	private Code(): CodeSurface { return this.Widget<CodeSurface>("CodeSurface"); }
 
 	private Status(text: string): void {
 		this.Widget<StatusBarController>("Status").SetText(0, text);
