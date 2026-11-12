@@ -167,6 +167,30 @@ describe("inspector history", () => {
 		delete parked.Scene.Entities[0]!.Position;
 		expect(parked.Undo()).toBe("Nothing to undo.");
 	});
+
+	it("edits Position axes from the inspector and undoes the triple", () => {
+		const session = new EditorSession();
+		session.Select("Lamp");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Position/1")?.Editable).toBe(true);
+		expect(session.Edit("Transform.Position/1", "1")).toBe("Position.y set to 1");
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Edit("Transform.Position/1", "3.5")).toBe("Position.y set to 3.5");
+		expect(session.Edit("Transform.Position/0", "abc")).toContain("needs a number");
+		expect(session.Edit("Transform.Position/2", "-4")).toBe("Position.z set to -4");
+		expect(session.Marks().find((mark) => mark.Name === "Lamp")).toMatchObject({ X: 0, Z: -4 });
+		expect(session.Scene.Entities[0]?.Position).toEqual([0, 3.5, -4]);
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Scene.Entities[0]?.Position).toEqual([0, 3.5, 0]);
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Scene.Entities[0]?.Position).toEqual([0, 1, 0]);
+		expect(session.Redo()).toBe("Lamp redone");
+		expect(session.Scene.Entities[0]?.Position).toEqual([0, 3.5, 0]);
+		const cleared = new EditorSession();
+		cleared.Select("Lamp");
+		cleared.Edit("Transform.Position/0", "5");
+		delete cleared.Scene.Entities[0]!.Position;
+		expect(cleared.Undo()).toBe("Nothing to undo.");
+	});
 });
 
 describe("scene fixture text", () => {

@@ -190,6 +190,11 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Color.r set to 0");
 		Click(first.doc, "undo");
 		expect(Status(first.doc)).toBe("Color.r undone");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Position/0", Text: "5" }));
+		expect(Status(first.doc)).toBe("Position.x set to 5");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("\"X\":5");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Lamp undone");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList").Events.Emit("open", "Content/Meshes/Lamp.mesh");
 		expect(Status(first.doc)).toBe("Content/Meshes/Lamp.mesh");
 		const realFetch = globalThis.fetch;

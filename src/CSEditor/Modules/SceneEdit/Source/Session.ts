@@ -134,9 +134,9 @@ export class EditorSession {
 		const rows: InspectorRow[] = [];
 		if (entity.Position) {
 			rows.push(
-				{ Name: "Position.x", Declared: "Transform.Position/0", Editable: false, Text: String(entity.Position[0]) },
-				{ Name: "Position.y", Declared: "Transform.Position/1", Editable: false, Text: String(entity.Position[1]) },
-				{ Name: "Position.z", Declared: "Transform.Position/2", Editable: false, Text: String(entity.Position[2]) },
+				{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(entity.Position[0]) },
+				{ Name: "Position.y", Declared: "Transform.Position/1", Editable: true, Text: String(entity.Position[1]) },
+				{ Name: "Position.z", Declared: "Transform.Position/2", Editable: true, Text: String(entity.Position[2]) },
 			);
 		}
 		for (const component of entity.Components) {
@@ -176,11 +176,14 @@ export class EditorSession {
 		return rows;
 	}
 
-	/** Writes one public field. A private field or a bad number is refused. */
+	/** Writes one public field or a Position axis. A private field or a bad number is refused. */
 	public Edit(declared: string, text: string): string {
 		const row = this.Rows().find((entry) => entry.Declared === declared);
 		if (!row) return "That field is not on this entity.";
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
+		if (declared.startsWith("Transform.Position/")) {
+			return this.EditPosition(row.Name, declared, text);
+		}
 		const value = ParseText(text);
 		if (value === undefined) return `${row.Name} needs a number or text.`;
 		const slash = declared.indexOf("/");
@@ -206,6 +209,25 @@ export class EditorSession {
 		return `${row.Name} set to ${text}`;
 	}
 
+	/** Writes one Position axis and records undo for the full triple. */
+	private EditPosition(name: string, declared: string, text: string): string {
+		const entity = this.Entity();
+		if (!entity?.Position) return "That field is not on this entity.";
+		const axis = Number(declared.slice("Transform.Position/".length));
+		if (axis !== 0 && axis !== 1 && axis !== 2) return "That field is not on this entity.";
+		if (text === "" || !/^-?\d+(\.\d+)?$/.test(text)) return `${name} needs a number.`;
+		const value = Number(text);
+		if (!Number.isFinite(value)) return `${name} needs a number.`;
+		const before: [number, number, number] = [entity.Position[0], entity.Position[1], entity.Position[2]];
+		if (before[axis] === value) return `${name} set to ${text}`;
+		const after: [number, number, number] = [before[0], before[1], before[2]];
+		after[axis] = value;
+		entity.Position = after;
+		this._undo.push({ Kind: "position", Name: this.Selected, Before: before, After: after });
+		this._redo.length = 0;
+		return `${name} set to ${text}`;
+	}
+
 	public Add(name: string): string {
 		const entity = this.Entity();
 		if (!entity) return "Select an entity first.";
@@ -228,13 +250,16 @@ export class EditorSession {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
-	/** Puts a move or a field snapshot back. A missing entity or component is refused. */
+	/** Puts a move, position, field, or add snapshot back. A missing entity or component is refused. */
 	private Apply(step: HistoryStep, forward: boolean): boolean {
 		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
 		if (!entity) return false;
 		if (step.Kind === "move") {
 			if (!entity.Position) return false;
 			entity.Position = [forward ? step.NextX : step.X, entity.Position[1], forward ? step.NextZ : step.Z];
+		} else if (step.Kind === "position") {
+			if (!entity.Position) return false;
+			entity.Position = forward ? [...step.After] as [number, number, number] : [...step.Before] as [number, number, number];
 		} else if (step.Kind === "add") {
 			if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
 			else if (!RemoveAdded(entity, step.Component)) return false;
@@ -248,7 +273,7 @@ export class EditorSession {
 	}
 
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
-		if (step.Kind === "move") return `${step.Name} ${done}`;
+		if (step.Kind === "move" || step.Kind === "position") return `${step.Name} ${done}`;
 		if (step.Kind === "add") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
@@ -273,6 +298,11 @@ type HistoryStep = {
 	Z: number;
 	NextX: number;
 	NextZ: number;
+} | {
+	Kind: "position";
+	Name: string;
+	Before: [number, number, number];
+	After: [number, number, number];
 } | {
 	Kind: "add";
 	Name: string;
