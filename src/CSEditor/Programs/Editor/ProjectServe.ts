@@ -23,7 +23,7 @@ export function SceneEntities(source: string): string[] {
 /** A JSON value copied from a scene literal. Expressions such as function calls are left out. */
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json; };
 export interface SceneComponentRef { Kind: "comp" | "csharp"; Type: string; Props: Record<string, Json>; }
-export interface SceneEntityRef { Name: string; Components: SceneComponentRef[]; }
+export interface SceneEntityRef { Name: string; Components: SceneComponentRef[]; Position?: [number, number, number]; }
 
 /** Entities with the component calls written inside each Ent. StaticBox has none. */
 export function SceneOutline(source: string): SceneEntityRef[] {
@@ -31,13 +31,22 @@ export function SceneOutline(source: string): SceneEntityRef[] {
 	for (const match of source.matchAll(/\b(Ent|StaticBox)\(\s*"((?:\\.|[^"\\])*)"/g)) {
 		const name = JSON.parse(`"${match[2]}"`) as string;
 		if (match[1] === "StaticBox") {
-			entities.push({ Name: name, Components: [] });
+			const open = source.indexOf("(", match.index ?? 0);
+			const body = CallBody(source, open) ?? "";
+			const triples = NumberTriples(body);
+			entities.push({ Name: name, Components: [], ...(triples[1] ? { Position: triples[1] } : {}) });
 			continue;
 		}
 		const open = source.indexOf("(", match.index ?? 0);
 		const body = CallBody(source, open);
-		entities.push({ Name: name, Components: body ? ComponentCalls(BracketList(body)) : [] });
+		const position = body ? PositionOf(body) : null;
+		entities.push({
+			Name: name,
+			Components: body ? ComponentCalls(BracketList(body)) : [],
+			...(position ? { Position: position } : {}),
+		});
 	}
+	entities.push(...CoinEntities(source));
 	return entities;
 }
 
@@ -51,6 +60,42 @@ function CallBody(source: string, open: number): string | null {
 		}
 	}
 	return null;
+}
+
+function PositionOf(body: string): [number, number, number] | null {
+	const match = /position\s*:\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/.exec(body);
+	return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+}
+
+function NumberTriples(text: string): [number, number, number][] {
+	const triples: [number, number, number][] = [];
+	for (const match of text.matchAll(/\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/g)) {
+		triples.push([Number(match[1]), Number(match[2]), Number(match[3])]);
+	}
+	return triples;
+}
+
+function CoinEntities(source: string): SceneEntityRef[] {
+	const start = source.search(/const\s+CoinPositions\b/);
+	if (start < 0) return [];
+	const equals = source.indexOf("=", start);
+	const open = equals < 0 ? -1 : source.indexOf("[", equals);
+	if (open < 0) return [];
+	let depth = 0;
+	let end = -1;
+	for (let index = open; index < source.length; index++) {
+		if (source[index] === "[") depth++;
+		else if (source[index] === "]") {
+			depth--;
+			if (depth === 0) { end = index; break; }
+		}
+	}
+	if (end < 0) return [];
+	return NumberTriples(source.slice(open + 1, end)).map((position, index) => ({
+		Name: `Coin ${index + 1}`,
+		Components: [],
+		Position: position,
+	}));
 }
 
 function BracketList(body: string): string {

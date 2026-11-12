@@ -120,6 +120,9 @@ describe("editor session", () => {
 			Axis: [0, 1, 0],
 			Distance: 1.5,
 		});
+		expect(SceneOutline("Ent(\"Lift\", [], { position: [2, 1.6, -9] })")[0]?.Position).toEqual([2, 1.6, -9]);
+		expect(SceneOutline("StaticBox(\"Floor\", [26, 1, 26], [0, -0.5, 0], [1, 1, 1])")[0]?.Position).toEqual([0, -0.5, 0]);
+		expect(SceneOutline("const CoinPositions: Vec3Tuple[] = [\n[-9, 1, 9], [9, 1, 9],\n];").map((entity) => entity.Name)).toEqual(["Coin 1", "Coin 2"]);
 		expect(TypeBodies("class Lamp : Component {\n  [Expose]\n  public int Power = 1;\n}\nclass Other {}", "csharp")[0]?.Name).toBe("Lamp");
 	});
 });

@@ -302,14 +302,14 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the graph with entities and the components written on them. */
-	public UseOutline(entities: readonly { Name: string; Components: readonly { Kind: "comp" | "csharp"; Type: string; }[]; }[]): void {
+	public UseOutline(entities: readonly { Name: string; Position?: readonly [number, number, number]; Components: readonly { Kind: "comp" | "csharp"; Type: string; Props?: Record<string, unknown>; }[]; }[]): void {
 		if (entities.length === 0) return;
 		const text = entities.map((entity) => {
 			const components = entity.Components.map((component) => {
 				const call = component.Kind === "csharp" ? "CSharp" : "Comp";
 				return `${call}(${JSON.stringify(component.Type)}, ${JSON.stringify(component.Props ?? {})})`;
 			}).join(", ");
-			return `Ent(${JSON.stringify(entity.Name)}, [${components}])`;
+			return `Ent(${JSON.stringify(entity.Name)}, [${components}]${entity.Position ? `, { position: [${entity.Position.join(", ")}] }` : ""})`;
 		}).join("\n");
 		this._session = new EditorSession(text, "", "");
 		this.ShowEntity();

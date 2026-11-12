@@ -189,7 +189,10 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toContain("Player");
 		first.form.UseOutline([]);
 		expect(Status(first.doc)).toBe("Floor");
-		first.form.UseOutline([{ Name: "Lift", Components: [{ Kind: "comp", Type: "MeshRenderer" }, { Kind: "csharp", Type: "StreakTracker" }] }]);
+		first.form.UseOutline([
+			{ Name: "Lift", Position: [2, 1.6, -9], Components: [{ Kind: "comp", Type: "MeshRenderer" }, { Kind: "csharp", Type: "StreakTracker" }] },
+			{ Name: "Marker", Components: [] },
+		]);
 		expect(Status(first.doc)).toBe("Lift");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"]).toContain("StreakTracker");
 		first.form.UseTypes([]);
@@ -202,6 +205,8 @@ describe("editor shell", () => {
 		const rows = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"];
 		expect(rows).toContain("StreakSeconds");
 		expect(rows).toContain("_streak");
+		expect(rows).toContain("Position.x");
+		expect(rows).toContain("1.6");
 		const realFetch = globalThis.fetch;
 		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");

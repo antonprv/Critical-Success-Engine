@@ -83,6 +83,13 @@ export class EditorSession {
 		const entity = this.Entity();
 		if (!entity) return [];
 		const rows: InspectorRow[] = [];
+		if (entity.Position) {
+			rows.push(
+				{ Name: "Position.x", Declared: "Transform.Position/0", Editable: false, Text: String(entity.Position[0]) },
+				{ Name: "Position.y", Declared: "Transform.Position/1", Editable: false, Text: String(entity.Position[1]) },
+				{ Name: "Position.z", Declared: "Transform.Position/2", Editable: false, Text: String(entity.Position[2]) },
+			);
+		}
 		for (const component of entity.Components) {
 			const className = component.Type.split(".").pop() ?? component.Type;
 			const known = this._types.get(className);
