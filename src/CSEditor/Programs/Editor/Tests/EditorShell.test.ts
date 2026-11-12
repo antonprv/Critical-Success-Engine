@@ -75,6 +75,10 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<MenuController>("Menu").Find("open")!.Disabled).toBe(true);
 		expect(first.doc.Controller<MenuController>("Menu").Find("theme")!.Items!.find((item) => item.Checked)!.Label).toBe("Craft (dark)");
 		expect(Status(first.doc)).toBe("Scene");
+		first.form.Undo();
+		expect(Status(first.doc)).toBe("Nothing to undo.");
+		first.form.Redo();
+		expect(Status(first.doc)).toBe("Nothing to redo.");
 		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
 		expect(first.doc.Controller<{ Visible: boolean; }>("PageConsole").Visible).toBe(false);
@@ -223,6 +227,15 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("SceneMap").Events.Emit("move", JSON.stringify({ Name: "Lift", X: 3, Z: -4 }));
 		expect(Status(first.doc)).toBe("Lift moved");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("3");
+		first.form.MoveEntity(JSON.stringify({ Name: "Lift", X: 3, Z: -4 }));
+		expect(first.doc.Controller<MenuController>("Menu").Find("undo")!.Disabled).toBe(false);
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Lift undone");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("2");
+		Click(first.doc, "redo");
+		expect(Status(first.doc)).toBe("Lift redone");
+		first.form.Undo();
+		expect(Status(first.doc)).toBe("Lift undone");
 		const realFetch = globalThis.fetch;
 		globalThis.fetch = (async () => ({ ok: false, text: async () => "" })) as typeof fetch;
 		await first.form.OpenPath("Content/UI/Menu.ui.json");

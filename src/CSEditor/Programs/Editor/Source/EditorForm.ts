@@ -115,8 +115,8 @@ export class EditorForm extends Form {
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
 			] },
 			{ Id: "edit", Label: "&Edit", Items: [
-				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: true },
-				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: true },
+				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: !this._session.CanUndo() },
+				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: !this._session.CanRedo() },
 			] },
 			{ Id: "view", Label: "&View", Items: [
 				{ Id: "ws-design", Label: "UI Designer", Checkable: true, Checked: this.WorkspaceOn("design") },
@@ -141,6 +141,8 @@ export class EditorForm extends Form {
 
 	private OnMenu(item: MenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseTheme(Number(item.Id.slice("theme-".length)));
+		else if (item.Id === "undo") this.Undo();
+		else if (item.Id === "redo") this.Redo();
 		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
 		else if (item.Id === "layout-default") this.ApplyLayout("Default");
 		else if (item.Id === "layout-save") this.SaveLayout();
@@ -280,6 +282,24 @@ export class EditorForm extends Form {
 		}
 		this.Status(this._session.Move(name, x, z));
 		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	public Undo(): void {
+		this.Status(this._session.Undo());
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	public Redo(): void {
+		this.Status(this._session.Redo());
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	private SyncHistory(): void {
+		this.Menu.Find("undo")!.Disabled = !this._session.CanUndo();
+		this.Menu.Find("redo")!.Disabled = !this._session.CanRedo();
 	}
 
 	/** Edits one public field. The payload is JSON with Declared and Text. */
@@ -327,6 +347,7 @@ export class EditorForm extends Form {
 		this._session = new EditorSession(text);
 		this.ShowEntity();
 		this.Status(this._session.Selected);
+		this.SyncHistory();
 	}
 
 	/** Replaces the graph with entities and the components written on them. */
@@ -342,6 +363,7 @@ export class EditorForm extends Form {
 		this._session = new EditorSession(text, "", "");
 		this.ShowEntity();
 		this.Status(this._session.Selected);
+		this.SyncHistory();
 	}
 
 	/** Attaches class source so the inspector can show that component's fields. */

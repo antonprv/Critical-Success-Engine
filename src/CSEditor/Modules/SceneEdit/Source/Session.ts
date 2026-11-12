@@ -53,6 +53,8 @@ export class EditorSession {
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, { Language: "ts" | "csharp"; Text: string; }>();
+	private readonly _undo: { Name: string; X: number; Z: number; NextX: number; NextZ: number; }[] = [];
+	private readonly _redo: { Name: string; X: number; Z: number; NextX: number; NextZ: number; }[] = [];
 
 	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		const read = ReadScene(text);
@@ -74,9 +76,38 @@ export class EditorSession {
 		const entity = this.Scene.Entities.find((entry) => entry.Name === name);
 		if (!entity?.Position) return "That entity has no position.";
 		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
-		entity.Position = [x, entity.Position[1], z];
+		if (entity.Position[0] !== x || entity.Position[2] !== z) {
+			this._undo.push({ Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
+			this._redo.length = 0;
+			entity.Position = [x, entity.Position[1], z];
+		}
 		this.Selected = name;
 		return `${name} moved`;
+	}
+
+	public CanUndo(): boolean { return this._undo.length > 0; }
+	public CanRedo(): boolean { return this._redo.length > 0; }
+
+	public Undo(): string {
+		const step = this._undo.pop();
+		if (!step) return "Nothing to undo.";
+		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
+		if (!entity?.Position) return "Nothing to undo.";
+		entity.Position = [step.X, entity.Position[1], step.Z];
+		this._redo.push(step);
+		this.Selected = step.Name;
+		return `${step.Name} undone`;
+	}
+
+	public Redo(): string {
+		const step = this._redo.pop();
+		if (!step) return "Nothing to redo.";
+		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
+		if (!entity?.Position) return "Nothing to redo.";
+		entity.Position = [step.NextX, entity.Position[1], step.NextZ];
+		this._undo.push(step);
+		this.Selected = step.Name;
+		return `${step.Name} redone`;
 	}
 
 	public Names(): string[] {
