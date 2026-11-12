@@ -313,6 +313,7 @@ export class EditorForm extends Form {
 			this.Widget<ProjectProp>("DesignPreview").SetProp("path", path);
 			this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
 			this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
+			this.Widget<ProjectProp>("DesignPreview").SetProp("layout", text);
 			this.Status(document.Title);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
