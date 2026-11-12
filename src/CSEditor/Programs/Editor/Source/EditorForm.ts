@@ -75,6 +75,7 @@ export class EditorForm extends Form {
 	private _session = new EditorSession();
 	private _content = SampleContent;
 	private _source = SampleSource;
+	private _designPath = "";
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
@@ -105,6 +106,7 @@ export class EditorForm extends Form {
 		if (typeof saved === "string" && saved !== "Default") this.ApplyLayout(saved);
 		this.SyncPlay();
 		this.ShowEntity();
+		this.ApplyDesignQuery();
 		ActiveEditor = this;
 	}
 
@@ -113,6 +115,7 @@ export class EditorForm extends Form {
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
+				{ Id: "design-window", Label: "Designer &window", Disabled: this._designPath === "" },
 			] },
 			{ Id: "edit", Label: "&Edit", Items: [
 				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: !this._session.CanUndo() },
@@ -141,6 +144,7 @@ export class EditorForm extends Form {
 
 	private OnMenu(item: MenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseTheme(Number(item.Id.slice("theme-".length)));
+		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
 		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
@@ -335,10 +339,31 @@ export class EditorForm extends Form {
 			this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
 			this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
 			this.Widget<ProjectProp>("DesignPreview").SetProp("layout", text);
+			this._designPath = path;
+			this.Menu.Find("design-window")!.Disabled = false;
 			this.Status(document.Title);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
 		}
+	}
+
+	/** Opens the current UI document in another window. The same file is selected there. */
+	public OpenDesignerWindow(): void {
+		if (!this._designPath) {
+			this.Status("Open a UI document first.");
+			return;
+		}
+		const url = new URL(location.href);
+		url.searchParams.set("design", this._designPath);
+		const opened = window.open(url.toString(), "cse-designer");
+		this.Status(opened ? "Designer window opened" : "The designer window was blocked.");
+	}
+
+	/** A new window starts on the document named in `?design=`. */
+	public ApplyDesignQuery(search = location.search): Promise<void> | undefined {
+		const design = new URLSearchParams(search).get("design");
+		if (!design) return;
+		return this.OpenPath(design);
 	}
 
 	/** Replaces the fixture graph with named entities from a project scene. */
