@@ -4,8 +4,9 @@
 import { Form, ProgramLook, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	type ButtonController, type LabelController, type MenuController, type MenuItem, type StatusBarController, type WindowController,
+	type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type WindowController,
 } from "@cse/ui";
+import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 
 /** Every tool theme, in the shared order. The editor starts on Craft dark. */
 export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
@@ -15,41 +16,81 @@ export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map(
 
 export const CraftDark = Themes.findIndex((theme) => theme.Label === "Craft (dark)");
 
-/** Pages of the center pane. Code is the only one with Monaco. UI Designer has none. */
+/** Scene and Game stay in the Editor workspace. */
 export const WorkTabs = [
 	{ Id: "scene", Label: "Scene", Button: "BtnScene", Page: "PageScene" },
 	{ Id: "game", Label: "Game", Button: "BtnGame", Page: "PageGame" },
-	{ Id: "content", Label: "Content", Button: "BtnContent", Page: "PageContent" },
-	{ Id: "source", Label: "Source", Button: "BtnSource", Page: "PageSource" },
-	{ Id: "code", Label: "Code", Button: "BtnCode", Page: "" },
-	{ Id: "design", Label: "UI Designer", Button: "BtnDesign", Page: "PageDesign" },
 ] as const;
 
-const Panels = ["GraphWindow", "WorkWindow", "InspectorWindow", "ConsoleWindow"] as const;
+/** Editor, UI Designer and Code. The centered buttons hide when only Editor is on. */
+export const Workspaces = [
+	{ Id: "edit", Label: "Editor", Button: "BtnEditor", Window: "EditSpace", Setting: "" },
+	{ Id: "design", Label: "UI Designer", Button: "BtnDesign", Window: "DesignSpace", Setting: "Editor.Workspace.Design" },
+	{ Id: "code", Label: "Code", Button: "BtnCode", Window: "CodeSpace", Setting: "Editor.Workspace.Code" },
+] as const;
+
+/** Tabs along the bottom of the content browser. */
+export const BrowserTabs = [
+	{ Id: "content", Label: "Content", Button: "BtnContent", Page: "PageContent" },
+	{ Id: "source", Label: "Source", Button: "BtnSource", Page: "PageSource" },
+] as const;
+
+const Panels = ["GraphWindow", "ContentWindow", "WorkWindow", "InspectorWindow"] as const;
+const Splits = ["EditDock", "CenterSplit", "SpaceSplit"] as const;
+const Transport = ["BtnStop", "BtnPause", "BtnPlay"] as const;
+
+/** A saved arrangement of the dock. Default is the layout the document opens with. */
+export interface LayoutPreset {
+	Name: string;
+	Splits: Record<string, number[]>;
+	Hidden: string[];
+	Console: boolean;
+}
 
 interface CodeSurface {
 	SetProp(key: string, value: boolean): void;
 	Properties: Record<string, unknown>;
 }
 
+type PlayState = "stopped" | "running" | "paused";
+
 /**
- * The editor shell: docked graph, inspector and console, and the center pages
- * Scene, Game, Content, Source, Code and UI Designer.
+ * The editor shell. Workspace buttons sit in the center of the menu.
+ * The console dock is the bottom of the center column. Layouts can be saved.
  */
 export class EditorForm extends Form {
+	private _space = "edit";
+	private _play: PlayState = "stopped";
+	private _console = false;
+	private _layout = "Default";
+	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
 	public override OnConstruct(): void {
 		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[CraftDark]!.Label), CraftDark);
 		SetProgramTheme(Themes[theme]!.Theme);
+		this._default = this.Capture("Default");
+		this.Widget<LabelController>("PageConsole").SetVisible(false);
 		this.BuildMenu(theme);
 		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanel(name));
 		for (const tab of WorkTabs) this.On(tab.Button, "click", () => this.ShowTab(tab.Id));
+		for (const tab of BrowserTabs) this.On(tab.Button, "click", () => this.ShowBrowser(tab.Id));
+		for (const space of Workspaces) this.On(space.Button, "click", () => this.ShowWorkspace(space.Id));
+		this.On("BtnConsole", "click", () => this.ToggleConsole());
+		this.On("BtnPlay", "click", () => this.Play());
+		this.On("BtnPause", "click", () => this.Pause());
+		this.On("BtnStop", "click", () => this.Stop());
+		this.ShowBrowser("content");
+		this.ApplyWorkspaces();
 		this.ShowTab("scene");
+		const saved = this.Settings.Get("Editor.Layout", "Default");
+		if (typeof saved === "string" && saved !== "Default") this.ApplyLayout(saved);
+		this.SyncPlay();
 	}
 
 	private BuildMenu(theme: number): void {
+		const layouts = this.Layouts();
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
@@ -58,9 +99,21 @@ export class EditorForm extends Form {
 				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: true },
 				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: true },
 			] },
-			{ Id: "view", Label: "&View", Items: Panels.map((name) => ({
-				Id: `panel-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true, Checked: true,
-			})) },
+			{ Id: "view", Label: "&View", Items: [
+				{ Id: "ws-design", Label: "UI Designer", Checkable: true, Checked: this.WorkspaceOn("design") },
+				{ Id: "ws-code", Label: "Code", Checkable: true, Checked: this.WorkspaceOn("code") },
+				{ Id: "view-sep", Label: "", Separator: true },
+				{ Id: "layout-default", Label: "Default layout", Checkable: true, Checked: this._layout === "Default" },
+				...layouts.map((preset) => ({
+					Id: `layout-${preset.Name}`, Label: preset.Name, Checkable: true, Checked: preset.Name === this._layout,
+				})),
+				{ Id: "layout-save", Label: "Save layout" },
+				{ Id: "layout-sep", Label: "", Separator: true },
+				...Panels.map((name) => ({
+					Id: `panel-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true,
+					Checked: this.Widget<WindowController>(name).Visible,
+				})),
+			] },
 			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({
 				Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme,
 			})) },
@@ -69,6 +122,10 @@ export class EditorForm extends Form {
 
 	private OnMenu(item: MenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseTheme(Number(item.Id.slice("theme-".length)));
+		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
+		else if (item.Id === "layout-default") this.ApplyLayout("Default");
+		else if (item.Id === "layout-save") this.SaveLayout();
+		else if (item.Id.startsWith("layout-")) this.ApplyLayout(item.Id.slice("layout-".length));
 		else if (item.Id.startsWith("panel-")) this.TogglePanel(item.Id.slice("panel-".length));
 	}
 
@@ -82,18 +139,166 @@ export class EditorForm extends Form {
 		this.Status(chosen.Label);
 	}
 
-	/** Shows one center page. Code mounts Monaco; UI Designer does not. */
+	/** Shows Scene or Game. Play, Pause and Stop belong to Game. */
 	public ShowTab(id: string): void {
 		const selected = WorkTabs.find((tab) => tab.Id === id);
 		if (!selected) return;
 		for (const tab of WorkTabs) {
-			if (tab.Page) this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
+			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
+		}
+		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
+		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
+		this.SyncPlay();
+	}
+
+	/** Starts or resumes the game. Scene then watches it with a free camera. */
+	public Play(): void {
+		this._play = "running";
+		this.SyncPlay();
+	}
+
+	/** Holds the running game so Scene can move through the frozen world. */
+	public Pause(): void {
+		if (this._play !== "running") return;
+		this._play = "paused";
+		this.SyncPlay();
+	}
+
+	/** Leaves the game. Scene goes back to editing. */
+	public Stop(): void {
+		if (this._play === "stopped") return;
+		this._play = "stopped";
+		this.SyncPlay();
+	}
+
+	private SyncPlay(): void {
+		this.Widget<ButtonController>("BtnStop").SetEnabled(this._play !== "stopped");
+		this.Widget<ButtonController>("BtnPause").SetEnabled(this._play === "running");
+		const scene = this._play === "running"
+			? "Scene. The game is running: fly, move objects, and watch them in the Inspector."
+			: this._play === "paused"
+				? "Scene. The game is paused: fly, move objects, and watch them in the Inspector."
+				: "Scene";
+		this.Widget<LabelController>("PageScene").Label = scene;
+		const game = this._play === "running" ? "Game running" : this._play === "paused" ? "Game paused" : "Game";
+		this.Widget<LabelController>("PageGame").Label = game;
+		const tab = this.Widget<WindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
+		this.Status(tab === "game" ? game : this._play === "stopped" ? "Scene" : scene);
+	}
+
+	/** One workspace fills the shell. Monaco mounts only in Code. */
+	public ShowWorkspace(id: string): void {
+		const selected = Workspaces.find((space) => space.Id === id);
+		if (!selected || !this.WorkspaceOn(selected.Id)) return;
+		this._space = selected.Id;
+		for (const space of Workspaces) {
+			this.Widget<WindowController>(space.Window).SetVisible(space.Id === id);
+			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === id;
 		}
 		this.Code().SetProp("active", id === "code");
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
-		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
 		this.Status(selected.Label);
+	}
+
+	/** Hides the centered buttons while Editor is the only workspace left on. */
+	private ApplyWorkspaces(): void {
+		if (!this.WorkspaceOn(this._space)) this.ShowWorkspace("edit");
+		const several = Workspaces.filter((space) => this.WorkspaceOn(space.Id)).length > 1;
+		this.Widget<WindowController>("WorkspaceBar").SetVisible(several);
+		for (const space of Workspaces) this.Widget<ButtonController>(space.Button).IsDefault = space.Id === this._space;
+	}
+
+	private ToggleWorkspace(item: MenuItem): void {
+		const space = Workspaces.find((entry) => entry.Id === item.Id.slice("ws-".length));
+		if (!space?.Setting) return;
+		this.Settings.Set(space.Setting, item.Checked === true);
+		this.ApplyWorkspaces();
+	}
+
+	private WorkspaceOn(id: string): boolean {
+		const space = Workspaces.find((entry) => entry.Id === id);
+		return space !== undefined && (space.Setting === "" || this.Settings.Get(space.Setting, true) === true);
+	}
+
+	/** Shows Content or Source. Both stay at the bottom of the content browser. */
+	public ShowBrowser(id: string): void {
+		const selected = BrowserTabs.find((tab) => tab.Id === id);
+		if (!selected) return;
+		for (const tab of BrowserTabs) {
+			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
+			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
+		}
+		this.Status(selected.Label);
+	}
+
+	/** The console tab lives under the scene, between Graph and Inspector. */
+	public ToggleConsole(): void {
+		this._console = !this._console;
+		this.Widget<LabelController>("PageConsole").SetVisible(this._console);
+		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.64, 0.28, 0.08]);
+		this.Status(this._console ? "Console shown" : "Console hidden");
+	}
+
+	/** Stores the current dock under the next Layout name and checks it in View. */
+	public SaveLayout(): void {
+		const layouts = this.Layouts();
+		const preset = this.Capture(`Layout ${layouts.length + 1}`);
+		layouts.push(preset);
+		this.Settings.Set("Editor.Layouts", layouts as unknown as JsonValue);
+		this._layout = preset.Name;
+		this.Settings.Set("Editor.Layout", preset.Name);
+		this.BuildMenu(this.ThemeIndex());
+		this.Status(`${preset.Name} saved`);
+	}
+
+	/** Restores Default or a saved layout. An unknown name leaves the dock alone. */
+	public ApplyLayout(name: string): void {
+		const preset = name === "Default" ? this._default : this.Layouts().find((entry) => entry.Name === name);
+		if (!preset) return;
+		for (const split of Splits) {
+			const weights = preset.Splits[split];
+			if (weights) this.Widget<SplitController>(split).SetWeights(weights);
+		}
+		for (const panel of Panels) this.Widget<WindowController>(panel).SetVisible(!preset.Hidden.includes(panel));
+		this._console = preset.Console;
+		this.Widget<LabelController>("PageConsole").SetVisible(preset.Console);
+		this._layout = preset.Name;
+		this.Settings.Set("Editor.Layout", preset.Name);
+		this.BuildMenu(this.ThemeIndex());
+		for (const panel of Panels) this.Menu.Find(`panel-${panel}`)!.Checked = this.Widget<WindowController>(panel).Visible;
+		this.Status(`${preset.Name} applied`);
+	}
+
+	private Capture(name: string): LayoutPreset {
+		const splits: Record<string, number[]> = {};
+		for (const split of Splits) splits[split] = [...this.Widget<SplitController>(split).Weights];
+		return {
+			Name: name,
+			Splits: splits,
+			Hidden: Panels.filter((panel) => !this.Widget<WindowController>(panel).Visible),
+			Console: this._console,
+		};
+	}
+
+	private Layouts(): LayoutPreset[] {
+		const stored = this.Settings.Get("Editor.Layouts", []);
+		if (!Array.isArray(stored)) return [];
+		return stored.filter((entry): entry is LayoutPreset => this.IsPreset(entry));
+	}
+
+	private IsPreset(value: JsonValue): value is LayoutPreset {
+		if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+		const name = value["Name"];
+		const splits = value["Splits"];
+		const hidden = value["Hidden"];
+		const console = value["Console"];
+		return typeof name === "string" && typeof splits === "object" && splits !== null && !Array.isArray(splits)
+			&& Array.isArray(hidden) && typeof console === "boolean";
+	}
+
+	private ThemeIndex(): number {
+		return ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[CraftDark]!.Label), CraftDark);
 	}
 
 	private TogglePanel(name: string): void {

@@ -52,10 +52,13 @@ html, body { height: 100%; margin: 0; }
 .win-layout--design .win-layout__node--canvas { cursor: default; outline: 1px dashed rgba(0, 0, 0, 0.25); }
 .win-layout__node--selected, .win-layout--design .win-layout__node.win-layout__node--selected { outline: 1px dashed #0a64ff; outline-offset: 1px; z-index: 1; }
 .win-layout__handle { position: absolute; width: 7px; height: 7px; border: 1px solid var(--kit-panel, #fff); background: var(--kit-primary, #0a64ff); }
-.win-layout .win-menubar { min-height: 0; height: 100%; align-items: center; font-size: 13px; font-weight: 400; }
-.win-root .win-menubar__item, .win-root .win-menu, .win-root .win-menu__item { font-size: 13px; font-weight: 400; }
-.win-root .win-menu__item { min-height: 24px; }
-.win-root .win-menubar u, .win-root .win-menu u { text-decoration: none; }
+.win-layout .win-menubar { min-height: 0; height: 100%; align-items: center; }
+.win-root:not(.win-kit--classic) .win-layout .win-menubar,
+.win-root:not(.win-kit--classic) .win-menubar__item,
+.win-root:not(.win-kit--classic) .win-menu,
+.win-root:not(.win-kit--classic) .win-menu__item { font-size: 13px; font-weight: 400; }
+.win-root:not(.win-kit--classic) .win-menu__item { min-height: 24px; }
+.win-root:not(.win-kit--classic) .win-menubar u, .win-root:not(.win-kit--classic) .win-menu u { text-decoration: none; }
 .win-bar { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 8px; box-sizing: border-box; height: 100%; padding: 4px 8px; overflow: hidden; }
 .win-bar .win-layout__node--flow { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .win-bar .win-button, .win-bar .win-combobox, .win-bar .win-textbox { min-width: 0; max-width: 100%; }

@@ -10,7 +10,7 @@ import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/prog
 import type { MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
 import { WinKit } from "@cse/ui";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
-import { CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
+import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
@@ -54,30 +54,83 @@ describe("editor shell", () => {
 
 	it("opens on Craft dark, switches themes, and shows or hides a panel", async () => {
 		expect(CraftDark).toBeGreaterThanOrEqual(0);
-		const kept: Record<string, JsonValue> = {};
+		const kept: Record<string, JsonValue> = {
+			"Editor.Layouts": ["bad", { Name: "Kept", Splits: { CenterSplit: [0.5, 0.4, 0.1] }, Hidden: ["InspectorWindow"], Console: false }],
+			"Editor.Layout": "Kept",
+		};
 		const first = await Open(new KeepingBackend(kept));
 		expect(ProgramLook()).toMatchObject({ Kit: WinKit.Craft, Tailwind: { Dark: true } });
 		expect(first.doc.Controller<MenuController>("Menu").Find("open")!.Disabled).toBe(true);
 		expect(first.doc.Controller<MenuController>("Menu").Find("theme")!.Items!.find((item) => item.Checked)!.Label).toBe("Craft (dark)");
 		expect(Status(first.doc)).toBe("Scene");
+		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
+		expect(first.doc.Controller<{ Visible: boolean; }>("PageConsole").Visible).toBe(false);
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlay").Visible).toBe(false);
+		expect(first.doc.Controller<{ Visible: boolean; }>("PageContent").Visible).toBe(true);
+		expect(first.doc.Controller<{ Visible: boolean; }>("PageSource").Visible).toBe(false);
 		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
+
+		for (const tab of BrowserTabs) {
+			first.doc.Controller<{ Events: { Emit(name: string): void; }; }>(tab.Button).Events.Emit("click");
+			expect(Status(first.doc)).toBe(tab.Label);
+			expect(first.doc.Controller<{ Visible: boolean; }>(tab.Page).Visible).toBe(true);
+			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe("Scene");
+		}
 
 		for (const tab of WorkTabs) {
 			first.doc.Controller<{ Events: { Emit(name: string): void; }; }>(tab.Button).Events.Emit("click");
 			expect(Status(first.doc)).toBe(tab.Label);
 			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe(tab.Label);
 		}
-		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlay").Visible).toBe(true);
+		const press = (name: string) => first.doc.Controller<{ Events: { Emit(event: string): void; }; }>(name).Events.Emit("click");
+		press("BtnPause");
+		press("BtnStop");
+		press("BtnPlay");
+		expect(Status(first.doc)).toBe("Game running");
+		press("BtnPause");
+		expect(Status(first.doc)).toBe("Game paused");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnScene").Events.Emit("click");
+		expect(Status(first.doc)).toContain("game is paused");
+		press("BtnPlay");
+		press("BtnStop");
+		press("BtnStop");
+		expect(Status(first.doc)).toBe("Scene");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnEditor").Events.Emit("click");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnCode").Events.Emit("click");
+		expect(Status(first.doc)).toBe("Code");
 		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(true);
+		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(false);
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnDesign").Events.Emit("click");
 		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
-		expect(first.doc.Controller<{ Visible: boolean; }>("PageDesign").Visible).toBe(true);
-		expect(first.doc.Controller<{ Visible: boolean; }>("PageScene").Visible).toBe(false);
+		expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
+		Click(first.doc, "ws-code");
+		Click(first.doc, "ws-design");
+		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(false);
+		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+		first.form.ShowWorkspace("code");
+		expect(Status(first.doc)).toBe("Editor");
+		Click(first.doc, "ws-code");
+		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
+		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "ws-edit", Label: "Editor", Checked: false });
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnConsole").Events.Emit("click");
+		expect(first.doc.Controller<{ Visible: boolean; }>("PageConsole").Visible).toBe(true);
+		expect(Status(first.doc)).toBe("Console shown");
+		first.form.ToggleConsole();
+		expect(Status(first.doc)).toBe("Console hidden");
+		Click(first.doc, "layout-save");
+		expect(Status(first.doc)).toBe("Layout 2 saved");
+		Click(first.doc, "layout-default");
+		expect(Status(first.doc)).toBe("Default applied");
+		first.form.ApplyLayout("missing");
+		expect(Status(first.doc)).toBe("Default applied");
+		Click(first.doc, "layout-Layout 2");
 
 		const light = Themes.findIndex((theme) => theme.Label === "Craft (light)");
 		Click(first.doc, `theme-${light}`);
 		expect(ProgramLook().Tailwind?.Dark).toBe(false);
+		await Application.Host.Settings.Flush();
 		expect(kept["Editor.Theme"]).toBe("Craft (light)");
 		expect(Status(first.doc)).toBe("Craft (light)");
 		for (let index = 0; index < Themes.length; index++) Click(first.doc, `theme-${index}`);
@@ -94,6 +147,8 @@ describe("editor shell", () => {
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "theme-99", Label: "Missing" });
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "elsewhere", Label: "Elsewhere" });
 		first.form.ShowTab("nope");
+		first.form.ShowBrowser("nope");
+		first.form.ShowWorkspace("nope");
 		expect(Status(first.doc)).toBe("Graph shown");
 		await Application.Host.Settings.Flush();
 		first.unmount();
@@ -103,5 +158,8 @@ describe("editor shell", () => {
 		expect(ProgramLook().Kit).toBe(Themes[last]!.Theme.Kit);
 		expect(second.doc.Controller<MenuController>("Menu").Find(`theme-${last}`)!.Checked).toBe(true);
 		second.unmount();
+		const third = await Open(new KeepingBackend({ "Editor.Layouts": "nope" }));
+		expect(Status(third.doc)).toBe("Scene");
+		third.unmount();
 	});
 });

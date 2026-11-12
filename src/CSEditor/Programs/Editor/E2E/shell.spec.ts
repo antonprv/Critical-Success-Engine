@@ -17,6 +17,10 @@ test("the empty editor opens on Craft and can switch to Craft light", async ({ p
 	await expect(frame).toHaveClass(/win-kit--craft/);
 	await expect(frame).toHaveClass(/tw-dark/);
 	await expect(page.getByText("Graph", { exact: true }).first()).toBeVisible();
+	await expect(page.getByRole("button", { name: "Editor", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Content", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Source", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Console", exact: true })).toBeVisible();
 	await expect(page.getByText("Scene", { exact: true }).first()).toBeVisible();
 	await expect(page.getByText("Inspector", { exact: true }).first()).toBeVisible();
 	await page.screenshot({ path: join(shots, "craft-dark.png") });
