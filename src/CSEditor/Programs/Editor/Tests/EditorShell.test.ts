@@ -221,6 +221,11 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Position/0", Text: "5" }));
 		expect(Status(first.doc)).toBe("Position.x set to 5");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("\"X\":5");
+		Click(first.doc, "scene-text");
+		expect(Status(first.doc)).toBe("Scene text");
+		expect(first.doc.Controller<WindowController>("CodeSpace").Visible).toBe(true);
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["path"]).toBe("Scene");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("position: [5, 1, 0]");
 		Click(first.doc, "undo");
 		expect(Status(first.doc)).toBe("Lamp undone");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList").Events.Emit("open", "Content/Meshes/Lamp.mesh");

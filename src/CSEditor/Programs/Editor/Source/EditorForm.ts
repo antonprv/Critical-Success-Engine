@@ -123,6 +123,7 @@ export class EditorForm extends Form {
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
+				{ Id: "scene-text", Label: "Scene as &text" },
 				{ Id: "design-window", Label: "Designer &window", Disabled: this._designPath === "" },
 			] },
 			{ Id: "edit", Label: "&Edit", Items: [
@@ -158,6 +159,7 @@ export class EditorForm extends Form {
 
 	private OnMenu(item: MenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseTheme(Number(item.Id.slice("theme-".length)));
+		else if (item.Id === "scene-text") this.ShowSceneText();
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
@@ -436,6 +438,21 @@ export class EditorForm extends Form {
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
 		}
+	}
+
+	/** Shows the current scene fixture text in the Code workspace. */
+	public ShowSceneText(): void {
+		const text = this._session.Write();
+		this.Settings.Set("Editor.Workspace.Code", true);
+		this.BuildMenu(this.ThemeIndex());
+		this.ApplyWorkspaces();
+		this.ShowWorkspace("code");
+		this.Code().SetProp("path", "Scene");
+		this.Code().SetProp("text", text);
+		this.Code().SetProp("language", "typescript");
+		this.Code().SetProp("active", true);
+		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Status("Scene text");
 	}
 
 	/** Loads a Source file into Monaco on the Code workspace. */
