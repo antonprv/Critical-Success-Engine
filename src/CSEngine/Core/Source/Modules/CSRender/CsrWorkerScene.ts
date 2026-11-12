@@ -489,7 +489,7 @@ export class CsrWorkerScene implements WorkerScene {
 		this._renderer.Render( this.Csr );
 		// One scene draw includes every SDF/grass/shadow pass. Warm-up does
 		// not reach this boundary, and failed draws retain the last history.
-		this.InstanceUpload?.Table.AdvanceFrame();
+		this.InstanceUpload?.AdvanceFrame();
 		this._after?.();
 		this.Perf.End( "render", start );
 		if ( this._gpu ) {
@@ -719,6 +719,8 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private _drawnCount = 0;
 
+	private readonly _batchPools: CsInstances[] = [];
+
 	private readonly _submit = ( pool: CsInstances ): void => {
 		this._drawn[this._drawnCount] = pool;
 		this._queue.Push( 1, pool.DrawMesh, 0, 0, false );
@@ -768,7 +770,16 @@ export class CsrRegistry implements WorkerRegistry {
 				this._scene.Commands.Push( pool.Span!, pool.Mesh.count );
 			}
 			if ( this._batch ) {
-				this._batch.SetPools( this._drawn, this._drawnCount );
+				let count = 0;
+
+				for ( let i = 0; i < this._drawnCount; i++ ) {
+					const pool = this._drawn[i]!;
+
+					if ( pool.EntitySlots ) {
+						this._batchPools[count++] = pool;
+					}
+				}
+				this._batch.SetPools( this._batchPools, count );
 				this._batch.Prepare( this._scene.Camera );
 			}
 		} );
@@ -860,11 +871,19 @@ export class CsrRegistry implements WorkerRegistry {
 					this.SetEntry( id, { Own: true } );
 					return;
 				}
-				const pool = this.Pool( mesh );
+				const pool = this.Pool(
+					mesh,
+					slot >= 0 && this._upload !== null,
+				);
 
 				this.SetEntry( id, {
 					Pool: pool,
-					Slot: pool.Add( id, transform, color ?? DefaultColor ),
+					Slot: pool.Add(
+						id,
+						transform,
+						color ?? DefaultColor,
+						slot,
+					),
 				} );
 			}
 		}
@@ -1103,8 +1122,9 @@ export class CsrRegistry implements WorkerRegistry {
 	}
 
 	/** The pool of a primitive's shape and size (made on first use). */
-	private Pool( mesh: Primitive ): CsInstances {
-		const key = JSON.stringify( mesh );
+	private Pool( mesh: Primitive, entitySlots: boolean ): CsInstances {
+		const key =
+			`${ entitySlots ? "entity" : "pool" }:${ JSON.stringify( mesh ) }`;
 		let pool = this._pools.get( key );
 
 		if ( !pool ) {
@@ -1113,8 +1133,9 @@ export class CsrRegistry implements WorkerRegistry {
 				CsScene.Shaped( CsrRegistry.Shape( mesh ) ),
 				this._scene.Shaded( CsScene.Lit() ),
 				16,
-				this._upload,
+				entitySlots ? this._upload : this._upload?.Pooled ?? null,
 				this._scene.StaticBundle,
+				entitySlots,
 			);
 			pool.DrawMesh = this._pools.size;
 			pool.Adopt( this._scene.Arena );

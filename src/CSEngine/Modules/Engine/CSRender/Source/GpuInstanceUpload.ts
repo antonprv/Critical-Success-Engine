@@ -102,6 +102,12 @@ export class GpuInstanceUpload {
 
 	private _high = 0;
 
+	private _entitySlots = false;
+
+	private readonly _owners = new Map<number, object>();
+
+	private _pooled: GpuInstanceUpload | null = null;
+
 	private _attribute: StorageBufferAttribute | null = null;
 
 	private _texture: DataTexture | null = null;
@@ -132,8 +138,20 @@ export class GpuInstanceUpload {
 	/**
 	 * The next `count` slots. The table grows to hold them; a new array
 	 * replaces the GPU resource.
+	 * Entity addressing claims zero here and reserves individual rows instead.
 	 */
-	public Claim( count: number ): { Base: number; Replaced: boolean; } {
+	public Claim(
+		count: number,
+		entitySlots = false,
+	): { Base: number; Replaced: boolean; } {
+		if ( entitySlots ) {
+			if ( count !== 0 || this._high !== 0 ) {
+				throw new Error( "Entity slots cannot share pooled ranges." );
+			}
+			this._entitySlots = true;
+		} else if ( this._entitySlots && count > 0 ) {
+			throw new Error( "Pooled ranges cannot share entity slots." );
+		}
 		const base = this._high;
 
 		this._high += count;
@@ -143,11 +161,51 @@ export class GpuInstanceUpload {
 		return { Base: base, Replaced: this.Bind() };
 	}
 
+	/** An isolated table for callers without an engine render slot. */
+	public get Pooled(): GpuInstanceUpload {
+		this._pooled ??= new GpuInstanceUpload( this.Kind );
+		return this._pooled;
+	}
+
+	/**
+	 * Claims a stable render-slot row. Ownership changes only at spawn/remove.
+	 */
+	public TakeEntitySlot( slot: number, owner: object ): void {
+		if ( !Number.isInteger( slot ) || slot < 0 || slot >= 0xffffffff ) {
+			throw new RangeError(
+				"A render slot must be a nonnegative uint32.",
+			);
+		}
+		if ( this._owners.has( slot ) ) {
+			throw new Error( "The render slot already has an instance." );
+		}
+		this.Claim( 0, true );
+		this.Table.Reset( slot );
+		this._owners.set( slot, owner );
+	}
+
+	/** A stale pool must not release a newer occupant's row. */
+	public FreeEntitySlot( slot: number, owner: object ): void {
+		if ( this._owners.get( slot ) === owner ) {
+			this._owners.delete( slot );
+			this.Table.Reset( slot );
+		}
+	}
+
+	/**
+	 * All tables used by this scene retain the same completed-frame boundary.
+	 */
+	public AdvanceFrame(): void {
+		this.Table.AdvanceFrame();
+		this._pooled?.AdvanceFrame();
+	}
+
 	/**
 	 * Sends {@link GpuInstanceTable.Dirty} and clears it. Nothing to send
 	 * leaves the GPU resource alone.
 	 */
 	public Publish(): GpuInstanceUploadResult | null {
+		this._pooled?.Publish();
 		const dirty = this.Table.Dirty();
 
 		if ( !dirty ) {
@@ -207,6 +265,9 @@ export class GpuInstanceUpload {
 	}
 
 	public Dispose(): void {
+		this._pooled?.Dispose();
+		this._pooled = null;
+		this._owners.clear();
 		this._texture?.dispose();
 		this._texture = null;
 		this._attribute = null;

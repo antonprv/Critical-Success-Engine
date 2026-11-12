@@ -52,6 +52,69 @@ const Init = ( more: Record<string, unknown> = {} ) => ( {
 } ) as Parameters<typeof CsrWorkerScene.Create>[0];
 
 describe( "the render worker's scene on CSRender", () => {
+	it( "addresses bound entities by render slot across pools and keeps legacy rows out of their batch", async () => {
+		const { Make } = Three();
+		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
+		const upload = scene.InstanceUpload!;
+		const box = { shape: RendMesh.Box as const, size: [ 1, 1, 1 ] as [ number, number, number ] };
+		const prepare = () => scene.Csr.BeforeRender.forEach( before => before() );
+		const row = ( slot: number ) => [ upload.Table.Data[slot * 40 + 12], upload.Table.Data[slot * 40 + 28] ];
+
+		registry.UseBatch( true );
+		registry.Spawn( 1, box, [ 1, 0, 0, 0, 0, 0, 1 ], undefined, 40 );
+		registry.Spawn( 2, box, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 7 );
+		registry.Spawn( 3, box, [ 9, 0, 0, 0, 0, 0, 1 ] ); // No render slot: compatibility table.
+		registry.Spawn( 4, { shape: RendMesh.Sphere, diameter: 1 }, [ 4, 0, 0, 0, 0, 0, 1 ], undefined, 3 );
+		for ( let i = 0; i < 17; i++ ) {
+			registry.Spawn( 100 + i, box, [ i, 0, 0, 0, 0, 0, 1 ], undefined, 100 + i );
+		}
+		prepare();
+		expect( row( 40 ) ).toEqual( [ 1, 1 ] );
+		expect( row( 7 ) ).toEqual( [ 2, 2 ] );
+		expect( row( 3 ) ).toEqual( [ 4, 4 ] );
+		expect( upload.Pooled.Table.Data[12] ).toBe( 9 );
+		const pools = scene.Csr.StaticBundle.children as InstancedMesh[];
+
+		expect( pools.filter( p => ( p.userData as { cseCovered?: boolean; } ).cseCovered ).length ).toBe( 2 );
+		expect( pools.filter( p => !( p.userData as { cseCovered?: boolean; } ).cseCovered ).length ).toBe( 1 );
+		registry.Remove( 1 ); // Compacts the box pool, never moves the GPU rows.
+		registry.Spawn( 99, { shape: RendMesh.Sphere, diameter: 1 }, [ 42, 0, 0, 0, 0, 0, 1 ], undefined, 40 );
+		prepare();
+		expect( row( 40 ) ).toEqual( [ 42, 42 ] );
+		expect( row( 7 ) ).toEqual( [ 2, 2 ] );
+		registry.Remove( 1 );
+		expect( () => upload.TakeEntitySlot( 40, {} ) ).toThrow( /already/ );
+		registry.Clear();
+		expect( () => upload.TakeEntitySlot( 40, {} ) ).not.toThrow();
+		upload.Dispose();
+	} );
+
+	it( "settles an unslotted compatibility instance on the scene's completed frame boundary", async () => {
+		const { three, Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const frames: Array<() => void> = [];
+		const scene = new CsrWorkerScene( ( made as unknown as { _renderer: never; } )._renderer, Init().canvas, run => frames.push( run ) );
+		const registry = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), true, false, scene.InstanceUpload );
+		const rows: number[][] = [];
+
+		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 1, 0, 0, 0, 0, 0, 1 ] );
+		vi.mocked( three.render ).mockImplementation( () => {
+			const data = scene.InstanceUpload!.Pooled.Table.Data;
+
+			rows.push( [ data[12]!, data[28]! ] );
+		} );
+		scene.RunRenderLoop( () => true ); frames.shift()!();
+		registry.SetColor( 1, [ 0, 1, 0 ] );
+		// Legacy entity poses still use their ordinary registry entry.
+		const entry = ( registry as unknown as { _entries: Map<number, { Pool: { SetPose( ...args: number[] ): void; }; Slot: number; }>; } )._entries.get( 1 )!;
+
+		entry.Pool.SetPose( entry.Slot, 5, 0, 0, 0, 0, 0, 1 );
+		await scene.Warm(); frames.shift()!(); frames.shift()!();
+		expect( rows ).toEqual( [ [ 1, 1 ], [ 5, 1 ], [ 5, 5 ] ] );
+		expect( scene.InstanceUpload!.Pooled.Table.Dirty() ).toBeNull();
+		registry.Clear(); scene.InstanceUpload!.Dispose();
+	} );
+
 	it( "advances shared matrix history after a successful draw, never during warm-up or failed draws", async () => {
 		const { three, Make } = Three();
 		const made = await CsrWorkerScene.Create( Init(), { Make } );

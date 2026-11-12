@@ -75,6 +75,10 @@ export class CsInstances {
 
 	private _base = 0;
 
+	private _tableSlots: Uint32Array | null = null;
+
+	private _gpuOrder = new Uint32Array( 0 );
+
 	private _slotBase: { value: number; } | null = null;
 
 	private readonly _radius: number;
@@ -85,7 +89,7 @@ export class CsInstances {
 
 	private readonly _centreZ: number;
 
-	/** Draw order. The attribute shares `_order`. */
+	/** Local draw order; entity-addressed pools translate it to GPU row IDs. */
 	private _order = new Uint32Array( 0 );
 
 	private _kept = new Uint32Array( 0 );
@@ -121,6 +125,7 @@ export class CsInstances {
 		private _capacity = 16,
 		private readonly _upload: GpuInstanceUpload | null = null,
 		parent: Object3D | null = null,
+		entitySlots = false,
 	) {
 		this._parent = parent ?? _scene;
 		this._mesh = this.Make( _capacity );
@@ -135,7 +140,13 @@ export class CsInstances {
 		this._centreY = sphere?.center.y ?? 0;
 		this._centreZ = sphere?.center.z ?? 0;
 		if ( _upload ) {
-			const claimed = _upload.Claim( _capacity );
+			if ( entitySlots ) {
+				this._tableSlots = new Uint32Array( _capacity );
+				this._gpuOrder = new Uint32Array( _capacity );
+			}
+			const claimed = _upload.Claim(
+				entitySlots ? 0 : _capacity, entitySlots,
+			);
 
 			this._base = claimed.Base;
 			this._slotBase = _upload.SlotBase( claimed.Base );
@@ -143,7 +154,9 @@ export class CsInstances {
 				this._order = new Uint32Array( _capacity );
 				this._kept = new Uint32Array( _capacity );
 				this._seen = new Uint32Array( _capacity );
-				this._drawIds = new InstancedBufferAttribute( this._order, 1 );
+				this._drawIds = new InstancedBufferAttribute(
+					entitySlots ? this._gpuOrder : this._order, 1,
+				);
 				this._drawIds.setUsage( DynamicDrawUsage );
 				this.Hook( this._mesh );
 				this.AttachDraw();
@@ -158,6 +171,15 @@ export class CsInstances {
 
 	public get Count(): number {
 		return this._ids.length;
+	}
+
+	/** The engine's render slot is the GPU row, independent of this pool. */
+	public get EntitySlots(): boolean {
+		return this._tableSlots !== null;
+	}
+
+	private TableSlot( slot: number ): number {
+		return this._tableSlots?.[slot] ?? this._base + slot;
 	}
 
 	/** Matrices or a split cull list changed since the last settle. */
@@ -194,19 +216,32 @@ export class CsInstances {
 		for ( let i = 0; i < count; i++ ) {
 			const local = this._drawIds ? this._order[i]! : i;
 
-			target[offset + i] = this._base + local;
+			target[offset + i] = this.TableSlot( local );
 		}
 		return count;
 	}
 
 	/** An entity's instance; its slot. */
-	public Add( id: number, pose: readonly number[], color: Tuple3 ): number {
+	public Add(
+		id: number,
+		pose: readonly number[],
+		color: Tuple3,
+		renderSlot = -1,
+	): number {
 		const slot = this._ids.length;
 
+		if ( this._tableSlots ) {
+			this._upload!.TakeEntitySlot( renderSlot, this );
+		}
 		if ( slot === this._capacity ) {
 			this.Grow();
 		}
-		this._upload?.Table.Reset( this._base + slot );
+		if ( this._tableSlots ) {
+			this._tableSlots[slot] = renderSlot;
+			this._listed = -1;
+		} else {
+			this._upload?.Table.Reset( this._base + slot );
+		}
 		this._ids.push( id );
 		this._visible.push( true );
 		this._colors.push( ...color );
@@ -259,7 +294,7 @@ export class CsInstances {
 	/** A hidden instance is drawn at no size (its pose is kept). */
 	public SetVisible( slot: number, visible: boolean ): void {
 		if ( visible && !this._visible[slot] ) {
-			this._upload?.Table.Reset( this._base + slot );
+			this._upload?.Table.Reset( this.TableSlot( slot ) );
 		}
 		this._visible[slot] = visible;
 		if ( visible ) {
@@ -277,12 +312,20 @@ export class CsInstances {
 		const last = this._ids.length - 1;
 		const moved = slot === last ? null : this._ids[last]!;
 
+		if ( this._tableSlots ) {
+			this._upload!.FreeEntitySlot( this._tableSlots[slot]!, this );
+			this._listed = -1;
+		}
 		if ( moved !== null ) {
 			const matrices = this._mesh.instanceMatrix.array;
 
-			this._upload?.Table.Relocate(
-				this._base + last, this._base + slot, 1,
-			);
+			if ( this._tableSlots ) {
+				this._tableSlots[slot] = this._tableSlots[last]!;
+			} else {
+				this._upload?.Table.Relocate(
+					this._base + last, this._base + slot, 1,
+				);
+			}
 			this._ids[slot] = moved;
 			this._visible[slot] = this._visible[last]!;
 			this._poses.copyWithin(
@@ -298,7 +341,9 @@ export class CsInstances {
 			);
 		}
 		this._ids.pop();
-		this._upload?.Table.Reset( this._base + last );
+		if ( !this._tableSlots ) {
+			this._upload?.Table.Reset( this._base + last );
+		}
 		this._visible.pop();
 		this._colors.length = last * 3;
 		this._mesh.count = this._ids.length;
@@ -390,7 +435,7 @@ export class CsInstances {
 		const color = slot * 3;
 
 		upload!.Table.Write(
-			this._base + slot,
+			this.TableSlot( slot ),
 			matrix.subarray( at, at + 16 ),
 			[
 				this._colors[color]!,
@@ -421,6 +466,11 @@ export class CsInstances {
 	 * owner's).
 	 */
 	public Dispose(): void {
+		if ( this._tableSlots ) {
+			for ( let i = 0; i < this._ids.length; i++ ) {
+				this._upload!.FreeEntitySlot( this._tableSlots[i]!, this );
+			}
+		}
 		this._parent.remove( this._mesh );
 		this._mesh.dispose();
 		this._drawIds?.dispose();
@@ -478,15 +528,22 @@ export class CsInstances {
 		this._colorsDirty = true;
 		this._dirty = true;
 		if ( this._upload && this._slotBase ) {
-			const claimed = this._upload.Claim( this._capacity );
+			if ( this._tableSlots ) {
+				const slots = new Uint32Array( this._capacity );
 
-			this._upload.Table.Relocate(
-				this._base, claimed.Base, this._ids.length,
-			);
-			this._base = claimed.Base;
-			this._slotBase.value = claimed.Base;
-			if ( claimed.Replaced ) {
-				this._material.needsUpdate = true;
+				slots.set( this._tableSlots );
+				this._tableSlots = slots;
+			} else {
+				const claimed = this._upload.Claim( this._capacity );
+
+				this._upload.Table.Relocate(
+					this._base, claimed.Base, this._ids.length,
+				);
+				this._base = claimed.Base;
+				this._slotBase.value = claimed.Base;
+				if ( claimed.Replaced ) {
+					this._material.needsUpdate = true;
+				}
 			}
 			this.GrowLists();
 			this._tLo = 0;
@@ -597,7 +654,15 @@ export class CsInstances {
 		// A new array on that same attribute cannot resize its GPU allocation.
 		const previous = this._drawIds;
 
-		this._drawIds = new InstancedBufferAttribute( order, 1 );
+		if ( this._tableSlots ) {
+			const gpuOrder = new Uint32Array( this._capacity );
+
+			gpuOrder.set( this._gpuOrder );
+			this._gpuOrder = gpuOrder;
+		}
+		this._drawIds = new InstancedBufferAttribute(
+			this._tableSlots ? this._gpuOrder : order, 1,
+		);
 		this._drawIds.setUsage( DynamicDrawUsage );
 		this.AttachDraw();
 		this.Hook( this._mesh );
@@ -649,6 +714,11 @@ export class CsInstances {
 			return;
 		}
 		this._order.set( source.subarray( 0, count ) );
+		if ( this._tableSlots ) {
+			for ( let i = 0; i < count; i++ ) {
+				this._gpuOrder[i] = this._tableSlots[source[i]!]!;
+			}
+		}
 		draw.clearUpdateRanges();
 		if ( count > 0 ) {
 			draw.addUpdateRange( 0, count );
