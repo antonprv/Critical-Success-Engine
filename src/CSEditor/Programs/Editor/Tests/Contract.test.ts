@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
+import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
 
 const typescript = `
@@ -56,6 +57,24 @@ describe("expose fixtures", () => {
 		const root: unknown[] = [];
 		root.push(root);
 		expect(CopyValue(root).Problem?.Field).toBe("[0]");
+	});
+});
+
+describe("component catalog", () => {
+	it("adds a component subclass and refuses a class that is not one", () => {
+		const catalog = ComponentCatalog(
+			"class MeshRenderer extends Component {}\nclass Helper {}",
+			"class Lamp : Component {}",
+		);
+		expect(catalog).toEqual([
+			{ Name: "MeshRenderer", Language: "ts" },
+			{ Name: "Lamp", Language: "csharp" },
+		]);
+		const entity = { Name: "Prop", Components: [] };
+		expect(AddComponent(entity, catalog, "Lamp").Entity?.Components).toEqual([
+			{ Kind: "csharp", Type: "Lamp", Props: {} },
+		]);
+		expect(AddComponent(entity, catalog, "Helper").Error).toContain("does not inherit");
 	});
 });
 
