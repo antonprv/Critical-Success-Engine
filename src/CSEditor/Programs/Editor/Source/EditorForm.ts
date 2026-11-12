@@ -7,6 +7,8 @@ import {
 	type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
+import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { DocumentWidgets } from "../ProjectServe";
 
@@ -76,6 +78,8 @@ export class EditorForm extends Form {
 	private _content = SampleContent;
 	private _source = SampleSource;
 	private _designPath = "";
+	private _pluginTab: PluginTab | null = null;
+	private readonly _loadedPlugins = new Set<string>();
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
@@ -84,12 +88,12 @@ export class EditorForm extends Form {
 		SetProgramTheme(Themes[theme]!.Theme);
 		this._default = this.Capture("Default");
 		this.Widget<LabelController>("PageConsole").SetVisible(false);
-		this.BuildMenu(theme);
 		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanel(name));
 		for (const tab of WorkTabs) this.On(tab.Button, "click", () => this.ShowTab(tab.Id));
 		for (const tab of BrowserTabs) this.On(tab.Button, "click", () => this.ShowBrowser(tab.Id));
 		for (const space of Workspaces) this.On(space.Button, "click", () => this.ShowWorkspace(space.Id));
+		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
 		this.On("BtnPlay", "click", () => this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
@@ -102,6 +106,8 @@ export class EditorForm extends Form {
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.ShowBrowser("content");
+		this.LoadPlugins();
+		this.BuildMenu(theme);
 		this.ApplyWorkspaces();
 		this.ShowTab("scene");
 		const saved = this.Settings.Get("Editor.Layout", "Default");
@@ -126,6 +132,12 @@ export class EditorForm extends Form {
 			{ Id: "view", Label: "&View", Items: [
 				{ Id: "ws-design", Label: "UI Designer", Checkable: true, Checked: this.WorkspaceOn("design") },
 				{ Id: "ws-code", Label: "Code", Checkable: true, Checked: this.WorkspaceOn("code") },
+				...PluginCatalog.map((plugin) => ({
+					Id: `plugin-${plugin.Id}`,
+					Label: plugin.Label,
+					Checkable: true,
+					Checked: this.PluginOn(plugin.Id),
+				})),
 				{ Id: "view-sep", Label: "", Separator: true },
 				{ Id: "layout-default", Label: "Default layout", Checkable: true, Checked: this._layout === "Default" },
 				...layouts.map((preset) => ({
@@ -150,6 +162,7 @@ export class EditorForm extends Form {
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
 		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
+		else if (item.Id.startsWith("plugin-")) this.TogglePlugin(item);
 		else if (item.Id === "layout-default") this.ApplyLayout("Default");
 		else if (item.Id === "layout-save") this.SaveLayout();
 		else if (item.Id.startsWith("layout-")) this.ApplyLayout(item.Id.slice("layout-".length));
@@ -217,24 +230,34 @@ export class EditorForm extends Form {
 
 	/** One workspace fills the shell. Monaco mounts only in Code. */
 	public ShowWorkspace(id: string): void {
-		const selected = Workspaces.find((space) => space.Id === id);
-		if (!selected || !this.WorkspaceOn(selected.Id)) return;
-		this._space = selected.Id;
+		const plugin = this._pluginTab?.Id === id ? this._pluginTab : null;
+		const selected = plugin ? null : Workspaces.find((space) => space.Id === id);
+		if (!plugin && (!selected || !this.WorkspaceOn(selected.Id))) return;
+		this._space = id;
 		for (const space of Workspaces) {
 			this.Widget<WindowController>(space.Window).SetVisible(space.Id === id);
 			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === id;
 		}
+		const pluginOn = plugin !== null;
+		this.Widget<WindowController>("PluginSpace").SetVisible(pluginOn);
+		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
+		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
 		this.Code().SetProp("active", id === "code");
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
-		this.Status(selected.Label);
+		this.Status(plugin?.Label ?? selected!.Label);
 	}
 
 	/** Hides the centered buttons while Editor is the only workspace left on. */
 	private ApplyWorkspaces(): void {
-		if (!this.WorkspaceOn(this._space)) this.ShowWorkspace("edit");
-		const several = Workspaces.filter((space) => this.WorkspaceOn(space.Id)).length > 1;
+		const onPlugin = this._pluginTab !== null && this._space === this._pluginTab.Id;
+		const onFixed = Workspaces.some((space) => space.Id === this._space && this.WorkspaceOn(space.Id));
+		if (!onPlugin && !onFixed) this.ShowWorkspace("edit");
+		const several = Workspaces.filter((space) => this.WorkspaceOn(space.Id)).length + (this._pluginTab ? 1 : 0) > 1;
 		this.Widget<WindowController>("WorkspaceBar").SetVisible(several);
 		for (const space of Workspaces) this.Widget<ButtonController>(space.Button).IsDefault = space.Id === this._space;
+		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
+		this.Widget<ButtonController>("BtnPlugin").IsDefault = onPlugin;
+		if (this._pluginTab) this.Widget<ButtonController>("BtnPlugin").Label = this._pluginTab.Label;
 	}
 
 	private ToggleWorkspace(item: MenuItem): void {
@@ -247,6 +270,61 @@ export class EditorForm extends Form {
 	private WorkspaceOn(id: string): boolean {
 		const space = Workspaces.find((entry) => entry.Id === id);
 		return space !== undefined && (space.Setting === "" || this.Settings.Get(space.Setting, true) === true);
+	}
+
+	/** Loads enabled plugins from the catalog. Settings toggle them without editing this file. */
+	public LoadPlugins(): void {
+		const host = this.PluginHost();
+		for (const plugin of PluginCatalog) {
+			const on = this.PluginOn(plugin.Id);
+			const loaded = this._loadedPlugins.has(plugin.Id);
+			if (on && !loaded) {
+				plugin.main(host);
+				this._loadedPlugins.add(plugin.Id);
+			} else if (!on && loaded) {
+				plugin.close(host);
+				this._loadedPlugins.delete(plugin.Id);
+			}
+		}
+		this.ApplyWorkspaces();
+	}
+
+	public PluginOn(id: string): boolean {
+		const plugin = PluginCatalog.find((entry) => entry.Id === id);
+		if (!plugin) return false;
+		return this.Settings.Get(`Editor.Plugins.${id}`, plugin.EnabledByDefault) === true;
+	}
+
+	private TogglePlugin(item: MenuItem): void {
+		const id = item.Id.slice("plugin-".length);
+		if (!PluginCatalog.some((plugin) => plugin.Id === id)) return;
+		this.Settings.Set(`Editor.Plugins.${id}`, item.Checked === true);
+		this.LoadPlugins();
+		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[CraftDark]!.Label), CraftDark);
+		this.BuildMenu(theme);
+	}
+
+	/** Host surface passed to plugins. Tests call it to cover add/remove edges. */
+	public PluginHost(): EditorPluginHost {
+		return {
+			AddTab: (tab) => {
+				this._pluginTab = tab;
+				this.Widget<ProjectProp>("PluginSurface").SetProp("text", tab.Text);
+				this.Widget<ButtonController>("BtnPlugin").Label = tab.Label;
+				this.Widget<ButtonController>("BtnPlugin").SetVisible(true);
+				this.ApplyWorkspaces();
+			},
+			RemoveTab: (id) => {
+				if (this._pluginTab?.Id !== id) return;
+				if (this._space === id) this.ShowWorkspace("edit");
+				this._pluginTab = null;
+				this.Widget<ProjectProp>("PluginSurface").SetProp("text", "");
+				this.Widget<WindowController>("PluginSpace").SetVisible(false);
+				this.Widget<ButtonController>("BtnPlugin").SetVisible(false);
+				this.ApplyWorkspaces();
+			},
+			Status: (message) => this.Status(message),
+		};
 	}
 
 	/** Shows Content or Source. Both stay at the bottom of the content browser. */

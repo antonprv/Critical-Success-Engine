@@ -1,0 +1,25 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+/** One workspace tab a plugin may add to the shell. */
+export interface PluginTab {
+	Id: string;
+	Label: string;
+	Text: string;
+}
+
+/** The shell surface a plugin may call. */
+export interface EditorPluginHost {
+	AddTab(tab: PluginTab): void;
+	RemoveTab(id: string): void;
+	Status(message: string): void;
+}
+
+/** An editor-only plugin. Game builds do not load these modules yet. */
+export interface EditorPlugin {
+	Id: string;
+	Label: string;
+	EnabledByDefault: boolean;
+	main(host: EditorPluginHost): void;
+	close(host: EditorPluginHost): void;
+}

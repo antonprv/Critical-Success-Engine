@@ -14,6 +14,7 @@ import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import BrowserList from "../UIComponents/BrowserList.vue";
 import DesignPreview from "../UIComponents/DesignPreview.vue";
+import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
 import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
@@ -48,6 +49,7 @@ async function Open(backend: KeepingBackend) {
 			"InspectorPane.vue": { default: InspectorPane },
 			"BrowserList.vue": { default: BrowserList },
 			"DesignPreview.vue": { default: DesignPreview },
+			"PluginSurface.vue": { default: PluginSurface },
 			"SceneMap.vue": { default: SceneMap },
 		},
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
@@ -126,10 +128,36 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
 		Click(first.doc, "ws-code");
 		Click(first.doc, "ws-design");
+		expect(first.doc.Controller<{ Visible: boolean; Label: string; }>("BtnPlugin").Visible).toBe(true);
+		expect(first.doc.Controller<{ Visible: boolean; Label: string; }>("BtnPlugin").Label).toBe("Hello");
+		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnPlugin").Events.Emit("click");
+		expect(Status(first.doc)).toBe("Hello");
+		expect(first.doc.Controller<WindowController>("PluginSpace").Visible).toBe(true);
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("PluginSurface").Properties["text"]).toContain("sample editor plugin");
+		Click(first.doc, "plugin-Hello");
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(false);
 		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+		expect(Status(first.doc)).toContain("unloaded");
+		Click(first.doc, "plugin-Hello");
+		expect(Status(first.doc)).toContain("loaded");
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
+		first.form.LoadPlugins();
+		expect(first.form.PluginOn("Hello")).toBe(true);
+		expect(first.form.PluginOn("Nope")).toBe(false);
+		first.form.PluginHost().RemoveTab("other");
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnEditor").Events.Emit("click");
+		first.form.PluginHost().RemoveTab("hello");
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnPlugin").Events.Emit("click");
+		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "plugin-Nope", Label: "Nope", Checked: true });
+		Click(first.doc, "plugin-Hello");
+		Click(first.doc, "plugin-Hello");
+		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
 		first.form.ShowWorkspace("code");
-		expect(Status(first.doc)).toBe("Editor");
+		expect(Status(first.doc)).toContain("loaded");
 		Click(first.doc, "ws-code");
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "ws-edit", Label: "Editor", Checked: false });

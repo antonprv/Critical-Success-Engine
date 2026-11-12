@@ -27,7 +27,7 @@
         "Type": "window",
         "X": 0,
         "Y": 0,
-        "Width": 292,
+        "Width": 360,
         "Height": 28,
         "AnchorX": "center",
         "Props": { "Title": "Workspaces", "Frameless": true, "Closable": false, "Minimizable": false, "Maximizable": false, "Resizable": false },
@@ -37,7 +37,7 @@
             "Type": "bar",
             "X": 0,
             "Y": 0,
-            "Width": 292,
+            "Width": 360,
             "Height": 28,
             "AnchorX": "stretch",
             "Right": 0,
@@ -47,7 +47,8 @@
             "Children": [
               { "Name": "BtnEditor", "Type": "button", "X": 0, "Y": 0, "Width": 76, "Height": 24, "Props": { "Text": "Editor", "Default": true } },
               { "Name": "BtnDesign", "Type": "button", "X": 0, "Y": 0, "Width": 110, "Height": 24, "Props": { "Text": "UI Designer" } },
-              { "Name": "BtnCode", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Code" } }
+              { "Name": "BtnCode", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Code" } },
+              { "Name": "BtnPlugin", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Plugin", "Visible": false } }
             ]
           }
         ]
@@ -72,7 +73,7 @@
             "Y": 0,
             "Width": 1280,
             "Height": 560,
-            "Props": { "Axis": "horizontal", "Weights": [1, 1, 1] },
+            "Props": { "Axis": "horizontal", "Weights": [1, 1, 1, 1] },
             "Children": [
               {
                 "Name": "EditSpace",
@@ -329,6 +330,30 @@
                     "AnchorY": "stretch",
                     "Bottom": 0,
                     "Props": { "active": false, "dark": true }
+                  }
+                ]
+              },
+              {
+                "Name": "PluginSpace",
+                "Type": "window",
+                "X": 0,
+                "Y": 0,
+                "Width": 1280,
+                "Height": 560,
+                "Props": { "Title": "Plugin", "Frameless": true, "Closable": false, "Minimizable": false, "Maximizable": false, "Resizable": false, "Visible": false },
+                "Children": [
+                  {
+                    "Name": "PluginSurface",
+                    "Type": "project:PluginSurface",
+                    "X": 0,
+                    "Y": 0,
+                    "Width": 1280,
+                    "Height": 560,
+                    "AnchorX": "stretch",
+                    "Right": 0,
+                    "AnchorY": "stretch",
+                    "Bottom": 0,
+                    "Props": { "text": "" }
                   }
                 ]
               }

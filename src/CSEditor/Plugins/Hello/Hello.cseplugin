@@ -1,0 +1,18 @@
+{
+  "FileVersion": 1,
+  "Name": "Hello",
+  "FriendlyName": "Hello",
+  "Version": "1.0",
+  "Description": "Sample editor plugin that adds one Hello workspace tab.",
+  "Category": "Editor",
+  "EnabledByDefault": true,
+  "Modules": [
+    {
+      "Name": "Hello",
+      "Type": "Editor",
+      "LoadingPhase": "Default",
+      "Thread": "Main",
+      "Entry": "Source/HelloPlugin.ts"
+    }
+  ]
+}
