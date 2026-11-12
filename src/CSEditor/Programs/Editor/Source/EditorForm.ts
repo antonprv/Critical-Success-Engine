@@ -307,7 +307,7 @@ export class EditorForm extends Form {
 		const text = entities.map((entity) => {
 			const components = entity.Components.map((component) => {
 				const call = component.Kind === "csharp" ? "CSharp" : "Comp";
-				return `${call}(${JSON.stringify(component.Type)}, {})`;
+				return `${call}(${JSON.stringify(component.Type)}, ${JSON.stringify(component.Props ?? {})})`;
 			}).join(", ");
 			return `Ent(${JSON.stringify(entity.Name)}, [${components}])`;
 		}).join("\n");

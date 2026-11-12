@@ -20,7 +20,9 @@ export function SceneEntities(source: string): string[] {
 	return SceneOutline(source).map((entity) => entity.Name);
 }
 
-export interface SceneComponentRef { Kind: "comp" | "csharp"; Type: string; }
+/** A JSON value copied from a scene literal. Expressions such as function calls are left out. */
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json; };
+export interface SceneComponentRef { Kind: "comp" | "csharp"; Type: string; Props: Record<string, Json>; }
 export interface SceneEntityRef { Name: string; Components: SceneComponentRef[]; }
 
 /** Entities with the component calls written inside each Ent. StaticBox has none. */
@@ -87,16 +89,76 @@ function ComponentCalls(list: string): SceneComponentRef[] {
 		if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
 		if (depth === 0 && list.startsWith("Comp(", index)) {
 			const id = /^Comp\(\s*([A-Za-z_][A-Za-z0-9_]*)/.exec(list.slice(index));
-			if (id) found.push({ Kind: "comp", Type: id[1]! });
+			if (id) found.push({ Kind: "comp", Type: id[1]!, Props: LiteralProps(list.slice(index)) });
 		}
 		if (depth === 0 && list.startsWith("CSharp(", index)) {
 			const id = /^CSharp\(\s*"((?:\\.|[^"\\])*)"/.exec(list.slice(index));
-			if (id) found.push({ Kind: "csharp", Type: JSON.parse(`"${id[1]}"`) as string });
+			if (id) found.push({ Kind: "csharp", Type: JSON.parse(`"${id[1]}"`) as string, Props: LiteralProps(list.slice(index)) });
 		}
 		if (char === "(") depth++;
 		else if (char === ")") depth--;
 	}
 	return found;
+}
+
+function LiteralProps(call: string): Record<string, Json> {
+	const brace = call.indexOf("{");
+	if (brace < 0) return {};
+	const props: Record<string, Json> = {};
+	let index = brace + 1;
+	let depth = 1;
+	let quote = "";
+	let key = "";
+	let mark = index;
+	const take = (end: number): void => {
+		if (!key) return;
+		const literal = ReadLiteral(call.slice(mark, end).trim());
+		if (literal) props[key] = literal;
+		key = "";
+	};
+	while (index < call.length && depth > 0) {
+		const char = call[index]!;
+		if (quote) {
+			if (char === "\\") { index += 2; continue; }
+			if (char === quote) quote = "";
+			index++;
+			continue;
+		}
+		if (char === "\"" || char === "'" || char === "`") { quote = char; index++; continue; }
+		if (char === "{" || char === "[") depth++;
+		else if (char === "}" || char === "]") {
+			depth--;
+			if (depth === 0) take(index);
+		} else if (depth === 1 && char === ":") {
+			key = call.slice(mark, index).replace(/[{,\s]/g, "");
+			mark = index + 1;
+		} else if (depth === 1 && char === ",") {
+			take(index);
+			mark = index + 1;
+		}
+		index++;
+	}
+	return props;
+}
+
+function ReadLiteral(text: string): Json | null {
+	if (text === "true" || text === "false") return text === "true";
+	if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+	if (text.startsWith("\"") && text.endsWith("\"")) {
+		try { return JSON.parse(text) as string; }
+		catch { return null; }
+	}
+	if (text.startsWith("[") && text.endsWith("]")) {
+		const parts = text.slice(1, -1).split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+		const values: Json[] = [];
+		for (const part of parts) {
+			const value = ReadLiteral(part);
+			if (value === null) return null;
+			values.push(value);
+		}
+		return values;
+	}
+	return null;
 }
 
 export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; }

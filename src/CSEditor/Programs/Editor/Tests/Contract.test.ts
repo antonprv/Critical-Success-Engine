@@ -112,10 +112,14 @@ describe("editor session", () => {
 		expect(SceneOutline("Ent(\"Lift\", [Comp(MeshRenderer, { a: 1 }), CSharp(\"StreakTracker\", { s: 3 })])")).toEqual([{
 			Name: "Lift",
 			Components: [
-				{ Kind: "comp", Type: "MeshRenderer" },
-				{ Kind: "csharp", Type: "StreakTracker" },
+				{ Kind: "comp", Type: "MeshRenderer", Props: { a: 1 } },
+				{ Kind: "csharp", Type: "StreakTracker", Props: { s: 3 } },
 			],
 		}]);
+		expect(SceneOutline("Ent(\"Lift\", [Comp(PlatformMover, { Axis: [0, 1, 0], Distance: 1.5, Mesh: MeshForShape(LiftShape) })])")[0]?.Components[0]?.Props).toEqual({
+			Axis: [0, 1, 0],
+			Distance: 1.5,
+		});
 		expect(TypeBodies("class Lamp : Component {\n  [Expose]\n  public int Power = 1;\n}\nclass Other {}", "csharp")[0]?.Name).toBe("Lamp");
 	});
 });

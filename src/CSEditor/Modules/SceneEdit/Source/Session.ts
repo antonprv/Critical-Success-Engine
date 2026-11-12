@@ -91,9 +91,7 @@ export class EditorSession {
 			const fields = language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
 			if (fields.Fields.length === 0) {
 				rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind });
-				continue;
-			}
-			for (const field of fields.Fields) {
+			} else for (const field of fields.Fields) {
 				const head = `${component.Type}.${field.Declared}`;
 				const value = component.Props[field.Declared];
 				if (value !== null && typeof value === "object") {
@@ -111,6 +109,12 @@ export class EditorSession {
 					Editable: field.Editable,
 					Text: TextOf(value),
 				});
+			}
+			for (const [key, value] of Object.entries(component.Props)) {
+				const head = `${component.Type}.${key}`;
+				if (rows.some((row) => row.Declared === head || row.Declared.startsWith(`${head}/`))) continue;
+				if (value !== null && typeof value === "object") Flatten(rows, key, head, value, false);
+				else rows.push({ Name: key, Declared: head, Editable: false, Text: TextOf(value) });
 			}
 		}
 		return rows;
