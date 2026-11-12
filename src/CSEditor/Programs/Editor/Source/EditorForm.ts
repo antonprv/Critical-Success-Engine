@@ -98,6 +98,8 @@ export class EditorForm extends Form {
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
+		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
+		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.ShowBrowser("content");
 		this.ApplyWorkspaces();
@@ -392,6 +394,25 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
+	/** Adds a catalog component to the selected entity. */
+	public AddToSelection(name: string): void {
+		this.Status(this._session.Add(name));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** A script dropped on the graph adds its class when that class is a component. */
+	public DropScript(path: string): void {
+		const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+		const file = path.slice(cut + 1);
+		const stem = file.replace(/\.(ts|cs)$/i, "");
+		if (stem === file) {
+			this.Status("That file is not a component script.");
+			return;
+		}
+		this.AddToSelection(stem);
+	}
+
 	/** Attaches class source so the inspector can show that component's fields. */
 	public UseTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
 		if (entries.length === 0) return;
@@ -404,7 +425,9 @@ export class EditorForm extends Form {
 		this.List().SetProp("selected", this._session.Selected);
 		this.Widget<ProjectProp>("SceneMap").SetProp("marks", JSON.stringify(this._session.Marks()));
 		this.Widget<ProjectProp>("SceneMap").SetProp("selected", this._session.Selected);
-		this.Widget<ProjectProp>("InspectorPane").SetProp("rows", JSON.stringify(this._session.Rows()));
+		const inspector = this.Widget<ProjectProp>("InspectorPane");
+		inspector.SetProp("rows", JSON.stringify(this._session.Rows()));
+		inspector.SetProp("catalog", JSON.stringify(this._session.Catalog.map((kind) => kind.Name)));
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));

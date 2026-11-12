@@ -11,11 +11,19 @@ const GraphList = defineComponent({
 		names: { type: String, default: "[]", ui: "Names" },
 		selected: { type: String, default: "", ui: "Selected" },
 	},
-	emits: ["select"],
+	emits: ["select", "drop"],
 	setup(props, { emit }) {
 		return () => {
 			const names = JSON.parse(props.names) as string[];
-			return h("div", { class: "editor-graph", "data-graph-list": "true" }, names.map((name) => h("button", {
+			return h("div", {
+				class: "editor-graph",
+				"data-graph-list": "true",
+				onDragover: (event: DragEvent) => event.preventDefault(),
+				onDrop: (event: DragEvent) => {
+					event.preventDefault();
+					emit("drop", event.dataTransfer?.getData("text/plain") ?? "");
+				},
+			}, names.map((name) => h("button", {
 				type: "button",
 				class: ["editor-graph__item", name === props.selected ? "editor-graph__item--selected" : ""],
 				onClick: () => emit("select", name),

@@ -3,7 +3,7 @@
 
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { AddComponent, ComponentCatalog, type ComponentKind } from "./Components";
-import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
+import { ReadScene, WriteScene, type TextComponent, type TextEntity, type TextScene } from "./SceneText";
 
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
@@ -48,7 +48,7 @@ export interface InspectorRow {
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
 export class EditorSession {
 	public readonly Scene: TextScene;
-	public readonly Catalog: ComponentKind[];
+	public Catalog: ComponentKind[];
 	public Selected = "";
 	private readonly _typescript: string;
 	private readonly _csharp: string;
@@ -68,7 +68,13 @@ export class EditorSession {
 	/** Class texts used instead of the fixture sources when the project has that class. */
 	public SetTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
 		this._types.clear();
-		for (const entry of entries) this._types.set(entry.Name, entry);
+		const typescript: string[] = [];
+		const csharp: string[] = [];
+		for (const entry of entries) {
+			this._types.set(entry.Name, entry);
+			(entry.Language === "csharp" ? csharp : typescript).push(entry.Text);
+		}
+		if (entries.length > 0) this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"));
 	}
 
 	/** Moves an entity in the ground plane. Y stays as it was. */
@@ -205,8 +211,12 @@ export class EditorSession {
 		if (!entity) return "Select an entity first.";
 		const added = AddComponent(entity, this.Catalog, name);
 		if (!added.Entity || added.Error) return added.Error ?? "That component was not added.";
+		const component = added.Entity.Components[added.Entity.Components.length - 1];
+		if (!component) return "That component was not added.";
 		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
 		this.Scene.Entities[index] = added.Entity;
+		this._undo.push({ Kind: "add", Name: entity.Name, Component: component });
+		this._redo.length = 0;
 		return `${name} added`;
 	}
 
@@ -225,6 +235,9 @@ export class EditorSession {
 		if (step.Kind === "move") {
 			if (!entity.Position) return false;
 			entity.Position = [forward ? step.NextX : step.X, entity.Position[1], forward ? step.NextZ : step.Z];
+		} else if (step.Kind === "add") {
+			if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
+			else if (!RemoveAdded(entity, step.Component)) return false;
 		} else {
 			const component = entity.Components.find((entry) => entry.Type === step.Type);
 			if (!component) return false;
@@ -236,9 +249,21 @@ export class EditorSession {
 
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "move") return `${step.Name} ${done}`;
+		if (step.Kind === "add") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
 	}
+}
+
+function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
+	for (let index = entity.Components.length - 1; index >= 0; index--) {
+		const current = entity.Components[index];
+		if (current?.Type === component.Type && current.Kind === component.Kind) {
+			entity.Components.splice(index, 1);
+			return true;
+		}
+	}
+	return false;
 }
 
 type HistoryStep = {
@@ -248,6 +273,10 @@ type HistoryStep = {
 	Z: number;
 	NextX: number;
 	NextZ: number;
+} | {
+	Kind: "add";
+	Name: string;
+	Component: TextComponent;
 } | {
 	Kind: "field";
 	Name: string;

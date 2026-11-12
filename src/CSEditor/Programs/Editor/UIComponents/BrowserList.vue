@@ -19,6 +19,8 @@ const BrowserList = defineComponent({
 			return h("div", { class: "editor-browser", "data-browser-list": "true" }, paths.map((path) => h("button", {
 				type: "button",
 				class: "editor-browser__path",
+				draggable: true,
+				onDragstart: (event: DragEvent) => event.dataTransfer?.setData("text/plain", path),
 				onDblclick: () => emit("open", path),
 			}, path)));
 		};

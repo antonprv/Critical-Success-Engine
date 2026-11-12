@@ -97,6 +97,11 @@ describe("editor session", () => {
 		expect(session.Edit("MeshRenderer.Tags/0", "coin")).toBe("Tags[0] set to coin");
 		expect(session.Add("Helper")).toContain("does not inherit");
 		expect(session.Add("FixedCamera")).toBe("FixedCamera added");
+		const lamp = session.Scene.Entities.find((entity) => entity.Name === "Lamp");
+		expect(session.Undo()).toBe("FixedCamera undone");
+		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(false);
+		expect(session.Redo()).toBe("FixedCamera redone");
+		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(true);
 		expect(session.Write()).toContain("Lamp");
 		const loop: { Self?: unknown; } = {};
 		loop.Self = loop;

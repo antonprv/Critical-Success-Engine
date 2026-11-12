@@ -225,6 +225,17 @@ describe("editor shell", () => {
 		}]);
 		const rows = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"];
 		expect(rows).toContain("StreakSeconds");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["catalog"]).toContain("StreakTracker");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("add", "Nope");
+		expect(Status(first.doc)).toContain("does not inherit");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("drop", "Notes.txt");
+		expect(Status(first.doc)).toBe("That file is not a component script.");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("drop", "Source/Missing.cs");
+		expect(Status(first.doc)).toContain("does not inherit");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("drop", "Source/StreakTracker.ts");
+		expect(Status(first.doc)).toBe("StreakTracker added");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("StreakTracker undone");
 		expect(rows).toContain("_streak");
 		expect(rows).toContain("Position.x");
 		expect(rows).toContain("1.6");
