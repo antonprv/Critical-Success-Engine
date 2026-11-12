@@ -66,6 +66,10 @@ interface Loaded {
 	Dynamic: Float32Array;
 	/** They changed since their chunks were last meshed for the physics. */
 	DynamicDirty: boolean;
+	/**
+	 * One remesh: new geometry and the old surface it replaces travel together.
+	 */
+	DynamicBatch: { Built: SdfPhysicsChunk[]; Removed: string[]; } | null;
 	/** Chunks the physics has with dynamic edits in them now. */
 	Touched: Set<string>;
 	/** When the physics' chunks were last asked for (ms). */
@@ -250,6 +254,7 @@ export class SdfWorkerHost {
 			VolumeVersion: world.Edits.Version,
 			Dynamic: new Float32Array( 0 ),
 			DynamicDirty: false,
+			DynamicBatch: null,
 			Touched: new Set(),
 			DynamicAt: -Infinity,
 			CellSize: scene.CellSize ?? 0.25,
@@ -489,12 +494,15 @@ export class SdfWorkerHost {
 	 */
 	private MeshDynamic( loaded: Loaded ): void {
 		const pool = loaded.Pool;
-		const back = pool.TakePhysics()
-			.filter( ( chunk ) => loaded.Touched.has( chunk.Key ) )
-			.map( PhysicsChunk );
+		const batch = loaded.DynamicBatch;
 
-		if ( back.length > 0 ) {
-			this.SendPhysics( loaded.Epoch, back, [], true );
+		if ( batch ) {
+			batch.Built.push( ...pool.TakePhysics().map( PhysicsChunk ) );
+			if ( !pool.PhysicsIdle ) {
+				return;
+			}
+			loaded.DynamicBatch = null;
+			this.SendPhysics( loaded.Epoch, batch.Built, batch.Removed, true );
 		}
 
 		const now = performance.now();
@@ -542,11 +550,13 @@ export class SdfWorkerHost {
 				removed.push( key );
 			}
 		}
-		if ( restored.length > 0 || removed.length > 0 ) {
-			this.SendPhysics( loaded.Epoch, restored, removed, true );
-		}
 		loaded.Touched = new Set( jobs.keys() );
 		pool.MeshPhysics( [ ...jobs.values() ], loaded.Dynamic );
+		if ( jobs.size > 0 ) {
+			loaded.DynamicBatch = { Built: restored, Removed: removed };
+		} else if ( restored.length > 0 || removed.length > 0 ) {
+			this.SendPhysics( loaded.Epoch, restored, removed, true );
+		}
 	}
 
 	private SendPhysics(

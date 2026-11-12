@@ -844,6 +844,9 @@ describe( "SdfWorkerHost", () => {
 			await new Promise( ( resolve ) => setTimeout( resolve, 60 ) );
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
+			// The old surface travels with the completed far meshes.
+			wired.client.Tick( [ 1, 1, 1 ] );
+			await Settle();
 
 			const left = wired.physics.find(
 				( message ) => message.Type === "chunks",
@@ -868,6 +871,121 @@ describe( "SdfWorkerHost", () => {
 			}
 			expect( wired.physics.some( ( message ) => message.Type === "chunks"
 			&& message.Removed.some( ( key ) => /^1[45],/.test( key ) ) ) )
+				.toBe( true );
+		},
+	);
+
+	it(
+		"holds a dynamic collision batch until every mesh worker replies",
+		async () => {
+			const workers: FakeWorker[] = [];
+			const wired = Wire( undefined, undefined, true, () => {
+				const worker = new FakeWorker();
+
+				workers.push( worker );
+				return worker;
+			} );
+
+			wired.client.Load( Scene );
+			await Settle();
+			await Mesh( wired );
+			workers.forEach( ( worker ) => {
+				worker.Manual = true;
+			} );
+			wired.physics.length = 0;
+			wired.client.AddDynamic( {
+				Shape: SdfShape.Sphere,
+				Position: [ 0, 1, 0 ],
+				Params: [ 0.7, 0, 0, 0 ],
+				Flags: SdfDynamicFlags.Physics,
+			} );
+			wired.client.Tick( [ 1, 1, 1 ] );
+			const count = workers.reduce(
+				( n, worker ) => n + worker.Held.length,
+				0,
+			);
+
+			expect( count ).toBeGreaterThan( 1 );
+			workers.find( ( worker ) => worker.Held.length > 0 )!.Flush();
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.physics ).toEqual( [] );
+			for ( const worker of workers ) {
+				while ( worker.Held.length ) {
+					worker.Flush( worker.Held.length - 1 );
+				}
+			}
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.physics ).toHaveLength( 1 );
+			expect( wired.physics[0] )
+				.toMatchObject( { Type: "chunks", Removed: [] } );
+			expect( Keys( wired.physics ).size ).toBe( count );
+		},
+	);
+
+	it(
+		"restores left chunks in the same batch as the new dynamic meshes",
+		async () => {
+			const workers: FakeWorker[] = [];
+			const wired = Wire( undefined, undefined, true, () => {
+				const worker = new FakeWorker();
+
+				workers.push( worker );
+				return worker;
+			} );
+
+			wired.client.Load( Scene );
+			await Settle();
+			await Mesh( wired );
+			const start = performance.now() + 100;
+			const clock = vi.spyOn( performance, "now" )
+				.mockReturnValue( start );
+			const blob = wired.client.AddDynamic( {
+				Shape: SdfShape.Sphere,
+				Position: [ 0, 1, 0 ],
+				Params: [ 0.7, 0, 0, 0 ],
+				Flags: SdfDynamicFlags.Physics,
+			} );
+
+			wired.physics.length = 0;
+			wired.client.Tick( [ 1, 1, 1 ] );
+			await Settle();
+			wired.client.Tick( [ 1, 1, 1 ] );
+			await Settle();
+			const previous = Keys( wired.physics );
+
+			expect( previous.size ).toBeGreaterThan( 0 );
+			wired.physics.length = 0;
+			workers.forEach( ( worker ) => {
+				worker.Manual = true;
+			} );
+			clock.mockReturnValue( start + 100 );
+			wired.client.UpdateDynamic( blob.Id, { Position: [ 3, 1, 0 ] } );
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( workers.some( ( worker ) => worker.Held.length > 0 ) )
+				.toBe( true );
+			// Restoring the old surface early would temporarily erase the blob.
+			expect( wired.physics ).toEqual( [] );
+			for ( const worker of workers ) {
+				while ( worker.Held.length ) {
+					worker.Flush();
+				}
+			}
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.physics ).toHaveLength( 1 );
+			expect(
+				[ ...previous ].every(
+					( key ) => Keys( wired.physics ).has( key ),
+				),
+			)
+				.toBe( true );
+			await Settle();
+			// Removing the last edit has no mesh jobs: restore it immediately.
+			wired.physics.length = 0;
+			clock.mockReturnValue( start + 200 );
+			wired.client.RemoveDynamic( blob.Id );
+			wired.client.Tick( [ 1, 1, 1 ] );
+			expect( wired.physics ).toHaveLength( 1 );
+			expect( workers.every( ( worker ) => worker.Held.length === 0 ) )
 				.toBe( true );
 		},
 	);
