@@ -53,8 +53,8 @@ export class EditorSession {
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, { Language: "ts" | "csharp"; Text: string; }>();
-	private readonly _undo: { Name: string; X: number; Z: number; NextX: number; NextZ: number; }[] = [];
-	private readonly _redo: { Name: string; X: number; Z: number; NextX: number; NextZ: number; }[] = [];
+	private readonly _undo: HistoryStep[] = [];
+	private readonly _redo: HistoryStep[] = [];
 
 	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		const read = ReadScene(text);
@@ -77,7 +77,7 @@ export class EditorSession {
 		if (!entity?.Position) return "That entity has no position.";
 		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
 		if (entity.Position[0] !== x || entity.Position[2] !== z) {
-			this._undo.push({ Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
+			this._undo.push({ Kind: "move", Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
 			this._redo.length = 0;
 			entity.Position = [x, entity.Position[1], z];
 		}
@@ -90,24 +90,16 @@ export class EditorSession {
 
 	public Undo(): string {
 		const step = this._undo.pop();
-		if (!step) return "Nothing to undo.";
-		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
-		if (!entity?.Position) return "Nothing to undo.";
-		entity.Position = [step.X, entity.Position[1], step.Z];
+		if (!step || !this.Apply(step, false)) return "Nothing to undo.";
 		this._redo.push(step);
-		this.Selected = step.Name;
-		return `${step.Name} undone`;
+		return this.StepText(step, "undone");
 	}
 
 	public Redo(): string {
 		const step = this._redo.pop();
-		if (!step) return "Nothing to redo.";
-		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
-		if (!entity?.Position) return "Nothing to redo.";
-		entity.Position = [step.NextX, entity.Position[1], step.NextZ];
+		if (!step || !this.Apply(step, true)) return "Nothing to redo.";
 		this._undo.push(step);
-		this.Selected = step.Name;
-		return `${step.Name} redone`;
+		return this.StepText(step, "redone");
 	}
 
 	public Names(): string[] {
@@ -193,11 +185,17 @@ export class EditorSession {
 		const field = head.slice(dot + 1);
 		const component = this.Entity()?.Components.find((entry) => entry.Type === type);
 		if (!component) return "That field is not on this entity.";
-		if (rest.length === 0) component.Props[field] = value;
-		else {
+		if (rest.length > 0) {
 			const root = component.Props[field];
 			if (root === null || typeof root !== "object") return "That field is not on this entity.";
-			WriteAt(root, rest, value);
+		}
+		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		if (rest.length === 0) component.Props[field] = value;
+		else WriteAt(component.Props[field] as object, rest, value);
+		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		if (JSON.stringify(before) !== JSON.stringify(after)) {
+			this._undo.push({ Kind: "field", Name: this.Selected, Type: type, Declared: declared, Before: before, After: after });
+			this._redo.length = 0;
 		}
 		return `${row.Name} set to ${text}`;
 	}
@@ -219,7 +217,45 @@ export class EditorSession {
 	private Entity(): TextEntity | undefined {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
+
+	/** Puts a move or a field snapshot back. A missing entity or component is refused. */
+	private Apply(step: HistoryStep, forward: boolean): boolean {
+		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
+		if (!entity) return false;
+		if (step.Kind === "move") {
+			if (!entity.Position) return false;
+			entity.Position = [forward ? step.NextX : step.X, entity.Position[1], forward ? step.NextZ : step.Z];
+		} else {
+			const component = entity.Components.find((entry) => entry.Type === step.Type);
+			if (!component) return false;
+			component.Props = JSON.parse(JSON.stringify(forward ? step.After : step.Before)) as Record<string, Json>;
+		}
+		this.Selected = step.Name;
+		return true;
+	}
+
+	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
+		if (step.Kind === "move") return `${step.Name} ${done}`;
+		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
+		return `${name} ${done}`;
+	}
 }
+
+type HistoryStep = {
+	Kind: "move";
+	Name: string;
+	X: number;
+	Z: number;
+	NextX: number;
+	NextZ: number;
+} | {
+	Kind: "field";
+	Name: string;
+	Type: string;
+	Declared: string;
+	Before: Record<string, Json>;
+	After: Record<string, Json>;
+};
 
 function Flatten(rows: InspectorRow[], name: string, head: string, value: object, editable: boolean): void {
 	if (Array.isArray(value)) {

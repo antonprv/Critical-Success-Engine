@@ -129,6 +129,41 @@ describe("editor session", () => {
 	});
 });
 
+describe("inspector history", () => {
+	it("undoes a nested field and a later move in that order", () => {
+		const session = new EditorSession();
+		session.Select("Camera");
+		expect(session.Edit("FixedCamera.Fov", "60")).toBe("Fov set to 60");
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Edit("FixedCamera.Fov", "40")).toBe("Fov set to 40");
+		session.Select("Lamp");
+		expect(session.Edit("MeshRenderer.Color/r", "0")).toBe("Color.r set to 0");
+		expect(session.Move("Lamp", 2, 0)).toBe("Lamp moved");
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Marks().find((mark) => mark.Name === "Lamp")).toMatchObject({ X: 0, Z: 0 });
+		expect(session.Undo()).toBe("Color.r undone");
+		expect(session.Rows().find((row) => row.Declared === "MeshRenderer.Color/r")?.Text).toBe("1");
+		expect(session.Undo()).toBe("Fov undone");
+		expect(session.Rows().find((row) => row.Declared === "FixedCamera.Fov")?.Text).toBe("60");
+		expect(session.Redo()).toBe("Fov redone");
+		expect(session.Redo()).toBe("Color.r redone");
+		expect(session.Redo()).toBe("Lamp redone");
+		expect(session.Redo()).toBe("Nothing to redo.");
+		expect(session.Write()).toContain("40");
+		session.Scene.Entities.splice(0, session.Scene.Entities.length);
+		expect(session.Undo()).toBe("Nothing to undo.");
+		const dropped = new EditorSession();
+		dropped.Select("Camera");
+		dropped.Edit("FixedCamera.Fov", "40");
+		dropped.Scene.Entities[1]!.Components.splice(0, 1);
+		expect(dropped.Undo()).toBe("Nothing to undo.");
+		const parked = new EditorSession();
+		parked.Move("Lamp", 3, 1);
+		delete parked.Scene.Entities[0]!.Position;
+		expect(parked.Undo()).toBe("Nothing to undo.");
+	});
+});
+
 describe("scene fixture text", () => {
 	it("round-trips Ent, Comp and CSharp, and refuses an unknown call", () => {
 		const scene = {

@@ -317,6 +317,7 @@ export class EditorForm extends Form {
 		if (!declared) { this.Status("That field is not on this entity."); return; }
 		this.Status(this._session.Edit(declared, text));
 		this.ShowEntity();
+		this.SyncHistory();
 	}
 
 	/** A UI document opens the designer and, when the file can be read, its title. */
