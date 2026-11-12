@@ -53,7 +53,7 @@ export interface LayoutPreset {
 }
 
 interface CodeSurface {
-	SetProp(key: string, value: boolean): void;
+	SetProp(key: string, value: string | boolean): void;
 	Properties: Record<string, unknown>;
 }
 
@@ -326,10 +326,21 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	/** A UI document opens the designer and, when the file can be read, its title. */
+	/** A UI document opens the designer. A script opens the Code tab. */
 	public async OpenPath(path: string): Promise<void> {
 		this.Status(path);
-		if (!path.endsWith(".ui.json")) return;
+		if (path.endsWith(".ui.json")) {
+			await this.OpenDesign(path);
+			return;
+		}
+		if (/\.(ts|cs|json)$/i.test(path)) {
+			await this.OpenCode(path);
+			return;
+		}
+	}
+
+	/** Loads a UI document into the designer workspace. */
+	public async OpenDesign(path: string): Promise<void> {
 		this.ShowWorkspace("design");
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
@@ -346,6 +357,31 @@ export class EditorForm extends Form {
 			this.Status(document.Title);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
+		}
+	}
+
+	/** Loads a Source file into Monaco on the Code workspace. */
+	public async OpenCode(path: string): Promise<void> {
+		this.Settings.Set("Editor.Workspace.Code", true);
+		this.BuildMenu(this.ThemeIndex());
+		this.ApplyWorkspaces();
+		this.ShowWorkspace("code");
+		try {
+			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
+			if (!response.ok) {
+				this.Status("That file could not be opened.");
+				return;
+			}
+			const text = await response.text();
+			const language = path.endsWith(".json") ? "json" : path.endsWith(".cs") ? "plaintext" : "typescript";
+			this.Code().SetProp("path", path);
+			this.Code().SetProp("text", text);
+			this.Code().SetProp("language", language);
+			this.Code().SetProp("active", true);
+			this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+			this.Status(path);
+		} catch {
+			this.Status("That file could not be opened.");
 		}
 	}
 

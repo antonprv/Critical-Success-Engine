@@ -1,27 +1,27 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-declare module "monaco-editor/editor/editor.worker?worker" {
+declare module "*editor.worker.js?worker" {
 	const WorkerFactory: new () => Worker;
 	export default WorkerFactory;
 }
 
-declare module "monaco-editor/language/css/css.worker?worker" {
+declare module "*css.worker.js?worker" {
 	const WorkerFactory: new () => Worker;
 	export default WorkerFactory;
 }
 
-declare module "monaco-editor/language/html/html.worker?worker" {
+declare module "*html.worker.js?worker" {
 	const WorkerFactory: new () => Worker;
 	export default WorkerFactory;
 }
 
-declare module "monaco-editor/language/json/json.worker?worker" {
+declare module "*json.worker.js?worker" {
 	const WorkerFactory: new () => Worker;
 	export default WorkerFactory;
 }
 
-declare module "monaco-editor/language/typescript/ts.worker?worker" {
+declare module "*ts.worker.js?worker" {
 	const WorkerFactory: new () => Worker;
 	export default WorkerFactory;
 }

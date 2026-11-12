@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import * as monaco from "monaco-editor";
-import EditorWorker from "monaco-editor/editor/editor.worker?worker";
-import CssWorker from "monaco-editor/language/css/css.worker?worker";
-import HtmlWorker from "monaco-editor/language/html/html.worker?worker";
-import JsonWorker from "monaco-editor/language/json/json.worker?worker";
-import TypeScriptWorker from "monaco-editor/language/typescript/ts.worker?worker";
+import EditorWorker from "../../../../CSEngine/node_modules/monaco-editor/esm/vs/editor/editor.worker.js?worker";
+import CssWorker from "../../../../CSEngine/node_modules/monaco-editor/esm/vs/language/css/css.worker.js?worker";
+import HtmlWorker from "../../../../CSEngine/node_modules/monaco-editor/esm/vs/language/html/html.worker.js?worker";
+import JsonWorker from "../../../../CSEngine/node_modules/monaco-editor/esm/vs/language/json/json.worker.js?worker";
+import TypeScriptWorker from "../../../../CSEngine/node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js?worker";
 
 /**
  * Monaco for the editor shell. The designer's copy also loads the engine's generated type libs.
@@ -33,12 +33,18 @@ function Prepare(): void {
 	self.MonacoEnvironment = { getWorker: (_workerId: string, label: string) => new (Workers[label] ?? EditorWorker)() };
 }
 
-/** Puts an empty TypeScript buffer in `element`. The caller disposes it. */
-export function MountCode(element: HTMLElement, dark: boolean): { SetDark(dark: boolean): void; Dispose(): void; } {
+export interface CodeView {
+	SetDark(dark: boolean): void;
+	SetText(text: string, language: string): void;
+	Dispose(): void;
+}
+
+/** Puts a buffer in `element`. The caller disposes it. */
+export function MountCode(element: HTMLElement, dark: boolean, text = "", language = "typescript"): CodeView {
 	Prepare();
 	const editor = monaco.editor.create(element, {
-		value: "",
-		language: "typescript",
+		value: text,
+		language,
 		theme: dark ? "vs-dark" : "vs",
 		automaticLayout: true,
 		minimap: { enabled: false },
@@ -46,6 +52,11 @@ export function MountCode(element: HTMLElement, dark: boolean): { SetDark(dark: 
 	});
 	return {
 		SetDark: (next) => monaco.editor.setTheme(next ? "vs-dark" : "vs"),
+		SetText: (next, nextLanguage) => {
+			const model = editor.getModel();
+			if (model) monaco.editor.setModelLanguage(model, nextLanguage);
+			editor.setValue(next);
+		},
 		Dispose: () => editor.dispose(),
 	};
 }
