@@ -175,6 +175,11 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList").Events.Emit("open", "Content/UI/Menu.ui.json");
 		expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
 		expect(Status(first.doc)).toBe("UI Designer");
+		first.form.ShowProject("", [], []);
+		expect(Status(first.doc)).toBe("UI Designer");
+		first.form.ShowProject("CH", ["Content/A.mesh"], ["Source/A.ts"]);
+		expect(Status(first.doc)).toBe("CH");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["content"]).toContain("Content/A.mesh");
 		await Application.Host.Settings.Flush();
 		first.unmount();
 

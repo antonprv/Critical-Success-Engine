@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
+import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { AddComponent, ComponentCatalog, type ComponentKind } from "./Components";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
-	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
+	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Color":{"r":1,"g":0},"Tags":["lamp"]}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
 	`Ent("Camera", [Comp("FixedCamera", {"Fov":60})], { position: [0, 2, 4] })`,
 ].join("\n");
 
@@ -15,6 +15,10 @@ export const SampleTypeScript = `
 class MeshRenderer extends Component {
   @Expose
   public Power = 1
+  @Expose
+  public Color = { r: 1, g: 0 }
+  @Expose
+  public Tags = ["lamp"]
   private note = "mesh"
 }
 class FixedCamera extends Component {
@@ -74,11 +78,22 @@ export class EditorSession {
 				? FieldsFromCSharp(ClassBody(SampleCSharp, className))
 				: FieldsFromTypeScript(ClassBody(SampleTypeScript, className));
 			for (const field of fields.Fields) {
+				const head = `${component.Type}.${field.Declared}`;
+				const value = component.Props[field.Declared];
+				if (value !== null && typeof value === "object") {
+					const copied = CopyValue(value);
+					if (copied.Problem) {
+						rows.push({ Name: field.Name, Declared: head, Editable: false, Text: copied.Problem.Message });
+						continue;
+					}
+					Flatten(rows, field.Name, head, value, field.Editable);
+					continue;
+				}
 				rows.push({
 					Name: field.Name,
-					Declared: `${component.Type}.${field.Declared}`,
+					Declared: head,
 					Editable: field.Editable,
-					Text: TextOf(component.Props[field.Declared]),
+					Text: TextOf(value),
 				});
 			}
 		}
@@ -92,12 +107,20 @@ export class EditorSession {
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
 		const value = ParseText(text);
 		if (value === undefined) return `${row.Name} needs a number or text.`;
-		const dot = declared.lastIndexOf(".");
-		const type = declared.slice(0, dot);
-		const field = declared.slice(dot + 1);
+		const slash = declared.indexOf("/");
+		const head = slash < 0 ? declared : declared.slice(0, slash);
+		const rest = slash < 0 ? [] : declared.slice(slash + 1).split("/");
+		const dot = head.lastIndexOf(".");
+		const type = head.slice(0, dot);
+		const field = head.slice(dot + 1);
 		const component = this.Entity()?.Components.find((entry) => entry.Type === type);
 		if (!component) return "That field is not on this entity.";
-		component.Props[field] = value;
+		if (rest.length === 0) component.Props[field] = value;
+		else {
+			const root = component.Props[field];
+			if (root === null || typeof root !== "object") return "That field is not on this entity.";
+			WriteAt(root, rest, value);
+		}
 		return `${row.Name} set to ${text}`;
 	}
 
@@ -118,6 +141,33 @@ export class EditorSession {
 	private Entity(): TextEntity | undefined {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
+}
+
+function Flatten(rows: InspectorRow[], name: string, head: string, value: object, editable: boolean): void {
+	if (Array.isArray(value)) {
+		value.forEach((item, index) => {
+			const declared = `${head}/${index}`;
+			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
+			else rows.push({ Name: `${name}[${index}]`, Declared: declared, Editable: editable, Text: TextOf(item as Json) });
+		});
+		return;
+	}
+	for (const [key, item] of Object.entries(value)) {
+		const declared = `${head}/${key}`;
+		if (item !== null && typeof item === "object") Flatten(rows, `${name}.${key}`, declared, item, editable);
+		else rows.push({ Name: `${name}.${key}`, Declared: declared, Editable: editable, Text: TextOf(item as Json) });
+	}
+}
+
+function WriteAt(root: object, path: string[], value: Json): void {
+	let cursor: unknown = root;
+	for (let index = 0; index < path.length - 1; index++) {
+		const key = path[index]!;
+		cursor = Array.isArray(cursor) ? cursor[Number(key)] : (cursor as Record<string, unknown>)[key];
+	}
+	const last = path[path.length - 1]!;
+	if (Array.isArray(cursor)) cursor[Number(last)] = value;
+	else (cursor as Record<string, Json>)[last] = value;
 }
 
 function ClassBody(source: string, name: string): string {

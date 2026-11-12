@@ -9,6 +9,9 @@ import {
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 
+/** The shell that is on screen, so the page can hand it a project after startup. */
+export let ActiveEditor: EditorForm | null = null;
+
 /** Every tool theme, in the shared order. The editor starts on Craft dark. */
 export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
@@ -69,6 +72,8 @@ export class EditorForm extends Form {
 	private _console = false;
 	private _layout = "Default";
 	private _session = new EditorSession();
+	private _content = SampleContent;
+	private _source = SampleSource;
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
@@ -97,6 +102,7 @@ export class EditorForm extends Form {
 		if (typeof saved === "string" && saved !== "Default") this.ApplyLayout(saved);
 		this.SyncPlay();
 		this.ShowEntity();
+		ActiveEditor = this;
 	}
 
 	private BuildMenu(theme: number): void {
@@ -278,8 +284,17 @@ export class EditorForm extends Form {
 		this.List().SetProp("selected", this._session.Selected);
 		this.Widget<ProjectProp>("InspectorPane").SetProp("rows", JSON.stringify(this._session.Rows()));
 		const browser = this.Widget<ProjectProp>("BrowserList");
-		browser.SetProp("content", JSON.stringify(SampleContent));
-		browser.SetProp("source", JSON.stringify(SampleSource));
+		browser.SetProp("content", JSON.stringify(this._content));
+		browser.SetProp("source", JSON.stringify(this._source));
+	}
+
+	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
+	public ShowProject(name: string, content: readonly string[], source: readonly string[]): void {
+		if (!name) return;
+		this._content = [...content];
+		this._source = [...source];
+		this.ShowEntity();
+		this.Status(name);
 	}
 
 	private List(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }
