@@ -101,6 +101,7 @@ export class EditorForm extends Form {
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
+		this.On("SceneMap", "nudge", (payload) => this.Nudge(String(payload)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
@@ -375,6 +376,34 @@ export class EditorForm extends Form {
 			return;
 		}
 		this.Status(this._session.Move(name, x, z));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Moves the selected entity by one step. Left/right change X, up/down change Z. */
+	public Nudge(payload: string): void {
+		let axis = "";
+		let delta = Number.NaN;
+		try {
+			const parsed = JSON.parse(payload) as { Axis?: unknown; Delta?: unknown; };
+			axis = parsed.Axis === "x" || parsed.Axis === "z" ? parsed.Axis : "";
+			delta = typeof parsed.Delta === "number" ? parsed.Delta : Number.NaN;
+		} catch {
+			this.Status("That position is not a number.");
+			return;
+		}
+		if (!axis || !Number.isFinite(delta)) {
+			this.Status("That position is not a number.");
+			return;
+		}
+		const mark = this._session.Marks().find((entry) => entry.Name === this._session.Selected);
+		if (!mark) {
+			this.Status("That entity has no position.");
+			return;
+		}
+		const x = axis === "x" ? mark.X + delta : mark.X;
+		const z = axis === "z" ? mark.Z + delta : mark.Z;
+		this.Status(this._session.Move(this._session.Selected, x, z));
 		this.ShowEntity();
 		this.SyncHistory();
 	}
