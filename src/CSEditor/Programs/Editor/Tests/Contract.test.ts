@@ -239,6 +239,24 @@ describe("inspector history", () => {
 		expect(session.Delete()).toBe("Select an entity first.");
 		expect(session.Undo()).toBe("Camera undone");
 		expect(new EditorSession("Helper()").Delete()).toBe("Select an entity first.");
+		expect(new EditorSession("Helper()").Duplicate()).toBe("Select an entity first.");
+	});
+
+	it("duplicates the selected entity under the next free name", () => {
+		const session = new EditorSession();
+		session.Select("Lamp");
+		expect(session.Duplicate()).toBe("Lamp 2 duplicated");
+		expect(session.Selected).toBe("Lamp 2");
+		expect(session.Names()).toEqual(["Lamp", "Lamp 2", "Camera"]);
+		expect(session.Scene.Entities[1]?.Components.map((component) => component.Type)).toEqual(
+			session.Scene.Entities[0]?.Components.map((component) => component.Type),
+		);
+		expect(session.Duplicate()).toBe("Lamp 3 duplicated");
+		expect(session.Undo()).toBe("Lamp 3 undone");
+		expect(session.Names()).toEqual(["Lamp", "Lamp 2", "Camera"]);
+		expect(session.Redo()).toBe("Lamp 3 redone");
+		session.Scene.Entities.splice(2, 1);
+		expect(session.Undo()).toBe("Nothing to undo.");
 	});
 });
 

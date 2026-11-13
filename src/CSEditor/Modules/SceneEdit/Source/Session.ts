@@ -227,6 +227,24 @@ export class EditorSession {
 		return `${copy.Name} deleted`;
 	}
 
+	/** Copies the selected entity under the next free "Name N". */
+	public Duplicate(): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		copy.Name = NextCopyName(this.Scene.Entities.map((entry) => entry.Name), entity.Name);
+		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name) + 1;
+		this.Scene.Entities.splice(index, 0, copy);
+		this._undo.push({
+			Kind: "spawn",
+			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
+			Index: index,
+		});
+		this._redo.length = 0;
+		this.Selected = copy.Name;
+		return `${copy.Name} duplicated`;
+	}
+
 	/** Renames the selected entity. An empty or duplicate name is refused. */
 	public Rename(next: string): string {
 		const entity = this.Entity();
@@ -313,13 +331,17 @@ export class EditorSession {
 			this.Selected = next;
 			return true;
 		}
-		if (step.Kind === "delete") {
+		if (step.Kind === "delete" || step.Kind === "spawn") {
 			const copy = JSON.parse(JSON.stringify(step.Entity)) as TextEntity;
-			if (forward) {
+			const removing = step.Kind === "delete" ? forward : !forward;
+			if (removing) {
 				const index = this.Scene.Entities.findIndex((entry) => entry.Name === step.Entity.Name);
 				if (index < 0) return false;
 				this.Scene.Entities.splice(index, 1);
-				this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
+				const neighbor = step.Kind === "spawn"
+					? Math.max(0, index - 1)
+					: Math.min(index, this.Scene.Entities.length - 1);
+				this.Selected = this.Scene.Entities[neighbor]?.Name ?? "";
 			} else {
 				this.Scene.Entities.splice(Math.min(step.Index, this.Scene.Entities.length), 0, copy);
 				this.Selected = copy.Name;
@@ -357,12 +379,20 @@ export class EditorSession {
 
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
-		if (step.Kind === "delete") return `${step.Entity.Name} ${done}`;
+		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
 		if (step.Kind === "move" || step.Kind === "position") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
 	}
+}
+
+function NextCopyName(names: readonly string[], base: string): string {
+	const stem = base.replace(/ \d+$/, "");
+	const taken = new Set(names);
+	let number = 2;
+	while (taken.has(`${stem} ${number}`)) number += 1;
+	return `${stem} ${number}`;
 }
 
 function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
@@ -394,6 +424,10 @@ type HistoryStep = {
 	After: string;
 } | {
 	Kind: "delete";
+	Entity: TextEntity;
+	Index: number;
+} | {
+	Kind: "spawn";
 	Entity: TextEntity;
 	Index: number;
 } | {
