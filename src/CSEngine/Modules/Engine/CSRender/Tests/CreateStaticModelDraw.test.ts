@@ -3,11 +3,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshBasicNodeMaterial, MeshStandardMaterial, ObjectSpaceNormalMap, Scene, ShaderMaterial, Texture } from "three/webgpu";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshBasicNodeMaterial, MeshStandardMaterial, ObjectSpaceNormalMap, PerspectiveCamera, Scene, ShaderMaterial, Texture } from "three/webgpu";
 import { CreateStaticModelDraw } from "../Source/CreateStaticModelDraw";
 import { CsInstances } from "../Source/CsInstances";
 import { GpuInstanceUpload } from "../Source/GpuInstanceUpload";
 import { GpuInstanceFloats } from "../Source/GpuInstanceTable";
+import { GenerateGlsl, GenerateWgsl } from "../Source/Shaders";
 
 const pose = [ 1, 2, 3, 0, 0, 0, 1 ];
 const color: [number, number, number] = [ 1, 0.5, 0.25 ];
@@ -23,6 +24,19 @@ function fixture() {
 }
 
 describe( "owned static model draws", () => {
+	it.each( [ "storage", "texture" ] as const )( "transforms authored tangent directions with the %s entity row", kind => {
+		const f = fixture(),
+			scene = new Scene(),
+			upload = new GpuInstanceUpload( kind );
+		f.geometry.computeTangents();
+		const before = Array.from( f.geometry.getAttribute( "tangent" ).array );
+		f.mesh.material = new MeshStandardMaterial( { normalMap: new Texture() } );
+		const draw = CreateStaticModelDraw( f.model, scene, scene, upload, 7, 37, pose, color )!;
+		const shader = ( kind === "storage" ? GenerateWgsl : GenerateGlsl )( draw.Pool.Mesh, scene, new PerspectiveCamera() );
+		expect( shader.Vertex ).toMatch( /tangentLocal = .*\*.*vec4/ );
+		expect( Array.from( f.geometry.getAttribute( "tangent" ).array ) ).toEqual( before );
+		draw.Dispose(); upload.Dispose();
+	} );
 	it( "declines object-space normals without leaving geometry, a mesh, a lease or a row", () => {
 		const f = fixture(),
 			scene = new Scene(),

@@ -6,6 +6,7 @@ import {
 	FloatType,
 	RGBAFormat,
 	StorageBufferAttribute,
+	type BufferGeometry,
 	type Material,
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
@@ -34,6 +35,7 @@ type NodeLike = {
 	x: NodeLike;
 	y: NodeLike;
 	z: NodeLike;
+	xyz: NodeLike;
 	w: NodeLike;
 	add( other: unknown ): NodeLike;
 	assign( other: unknown ): NodeLike;
@@ -53,13 +55,16 @@ interface TextureNode extends NodeLike {
 }
 
 const T = Tsl as unknown as {
-	Fn: ( body: () => unknown ) => () => unknown;
+	Fn: ( body: ( builder: { geometry: BufferGeometry; } ) => unknown )
+	=> () => unknown;
 	instancedBufferAttribute: ( value: unknown, type: string ) => NodeLike;
 	int: ( value: unknown ) => NodeLike;
 	ivec2: ( x: unknown, y: unknown ) => NodeLike;
 	mat4: ( ...columns: unknown[] ) => NodeLike;
 	normalGeometry: NodeLike;
 	normalLocal: NodeLike;
+	tangentGeometry: NodeLike;
+	tangentLocal: NodeLike;
 	positionGeometry: NodeLike;
 	sRGBTransferEOTF: ( color: unknown ) => unknown;
 	storage: ( value: unknown, type: string, count: number ) => StorageNode;
@@ -68,6 +73,7 @@ const T = Tsl as unknown as {
 	transformNormal: ( normal: unknown, matrix: unknown ) => unknown;
 	uniform: ( value: number ) => { value: number; };
 	vec3: ( value: unknown ) => unknown;
+	vec4: ( ...values: unknown[] ) => NodeLike;
 };
 
 /**
@@ -318,12 +324,19 @@ export class GpuInstanceUpload {
 		// view space, so supply the normal before the stock normal/map
 		// pipeline. This also leaves caller-defined view-space normal nodes
 		// intact.
-		material.positionNode = T.Fn( () => {
+		material.positionNode = T.Fn( builder => {
 			const transform = matrix();
 
 			T.normalLocal.assign( T.transformNormal(
 				T.normalGeometry, transform,
 			) );
+			// Authored tangent frames must follow the same entity rotation.
+			// Geometry without tangents keeps the stock derivative frame.
+			if ( builder.geometry.hasAttribute( "tangent" ) ) {
+				T.tangentLocal.assign( transform.mul(
+					T.vec4( T.tangentGeometry.xyz, 0 ),
+				).xyz );
+			}
 			return transform.mul( T.positionGeometry );
 		} )();
 		material.colorNode = T.Fn( () => T.sRGBTransferEOTF(

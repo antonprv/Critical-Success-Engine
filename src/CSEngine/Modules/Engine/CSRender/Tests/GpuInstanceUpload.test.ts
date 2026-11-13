@@ -12,6 +12,7 @@ import {
 	PerspectiveCamera,
 	Scene,
 	Sphere,
+	Texture,
 	Vector3,
 	type InstancedBufferAttribute,
 } from "three/webgpu";
@@ -30,6 +31,22 @@ import { normalView } from "three/tsl";
 const Pose = [ 1, 2, 3, 0, 0, 0, 1 ];
 
 describe( "the instance table on the GPU", () => {
+	it.each( [ "storage", "texture" ] as const )( "keeps authored %s tangent frames on the table through pool growth", kind => {
+		const view = new CsScene(),
+			upload = new GpuInstanceUpload( kind ),
+			geometry = new BoxGeometry();
+		geometry.computeTangents();
+		const material = new MeshPhysicalNodeMaterial( { normalMap: new Texture() } );
+		const pool = new CsInstances( view.Scene, geometry, material, 1, upload );
+		pool.Add( 1, Pose, [ 1, 1, 1 ] ); pool.Flush();
+		const compile = () => kind === "storage" ? GenerateWgsl( pool.Mesh, view.Scene, view.Camera ) : GenerateGlsl( pool.Mesh, view.Scene, view.Camera );
+		expect( compile().Vertex ).toMatch( /tangentLocal = .*\*.*vec4/ );
+		const custom = normalView.negate(); material.normalNode = custom;
+		pool.Add( 2, Pose, [ 1, 1, 1 ] ); pool.Flush();
+		expect( compile().Vertex ).toMatch( /tangentLocal = .*\*.*vec4/ );
+		expect( material.normalNode ).toBe( custom );
+		pool.Dispose(); upload.Dispose(); geometry.dispose(); material.normalMap!.dispose(); material.dispose();
+	} );
 	it.each( [ "storage", "texture" ] as const )( "keeps %s normals in the vertex pipeline and retains custom view-space normals", kind => {
 		const view = new CsScene(),
 			upload = new GpuInstanceUpload( kind );
