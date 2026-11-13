@@ -213,6 +213,20 @@ export class EditorSession {
 		return `${row.Name} set to ${text}`;
 	}
 
+	/** Deletes the selected entity. Undo restores it at the same index. */
+	public Delete(): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
+		if (index < 0) return "Select an entity first.";
+		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		this.Scene.Entities.splice(index, 1);
+		this._undo.push({ Kind: "delete", Entity: copy, Index: index });
+		this._redo.length = 0;
+		this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
+		return `${copy.Name} deleted`;
+	}
+
 	/** Renames the selected entity. An empty or duplicate name is refused. */
 	public Rename(next: string): string {
 		const entity = this.Entity();
@@ -288,7 +302,7 @@ export class EditorSession {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
-	/** Puts a move, position, rename, field, or add snapshot back. A missing entity or component is refused. */
+	/** Puts a move, position, rename, delete, field, or add snapshot back. A missing entity or component is refused. */
 	private Apply(step: HistoryStep, forward: boolean): boolean {
 		if (step.Kind === "rename") {
 			const current = forward ? step.Before : step.After;
@@ -297,6 +311,19 @@ export class EditorSession {
 			if (!renamed) return false;
 			renamed.Name = next;
 			this.Selected = next;
+			return true;
+		}
+		if (step.Kind === "delete") {
+			const copy = JSON.parse(JSON.stringify(step.Entity)) as TextEntity;
+			if (forward) {
+				const index = this.Scene.Entities.findIndex((entry) => entry.Name === step.Entity.Name);
+				if (index < 0) return false;
+				this.Scene.Entities.splice(index, 1);
+				this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
+			} else {
+				this.Scene.Entities.splice(Math.min(step.Index, this.Scene.Entities.length), 0, copy);
+				this.Selected = copy.Name;
+			}
 			return true;
 		}
 		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
@@ -330,6 +357,7 @@ export class EditorSession {
 
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
+		if (step.Kind === "delete") return `${step.Entity.Name} ${done}`;
 		if (step.Kind === "move" || step.Kind === "position") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
@@ -364,6 +392,10 @@ type HistoryStep = {
 	Kind: "rename";
 	Before: string;
 	After: string;
+} | {
+	Kind: "delete";
+	Entity: TextEntity;
+	Index: number;
 } | {
 	Kind: "add";
 	Name: string;

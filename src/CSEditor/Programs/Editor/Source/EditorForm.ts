@@ -131,6 +131,7 @@ export class EditorForm extends Form {
 			{ Id: "edit", Label: "&Edit", Items: [
 				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: !this._session.CanUndo() },
 				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: !this._session.CanRedo() },
+				{ Id: "delete-entity", Label: "&Delete entity", Shortcut: "Delete", Disabled: this._session.Selected === "" },
 			] },
 			{ Id: "view", Label: "&View", Items: [
 				{ Id: "ws-design", Label: "UI Designer", Checkable: true, Checked: this.WorkspaceOn("design") },
@@ -165,6 +166,7 @@ export class EditorForm extends Form {
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
+		else if (item.Id === "delete-entity") this.DeleteEntity();
 		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
 		else if (item.Id.startsWith("plugin-")) this.TogglePlugin(item);
 		else if (item.Id === "layout-default") this.ApplyLayout("Default");
@@ -388,6 +390,7 @@ export class EditorForm extends Form {
 	private SyncHistory(): void {
 		this.Menu.Find("undo")!.Disabled = !this._session.CanUndo();
 		this.Menu.Find("redo")!.Disabled = !this._session.CanRedo();
+		this.Menu.Find("delete-entity")!.Disabled = this._session.Selected === "";
 	}
 
 	/** Edits one public field. The payload is JSON with Declared and Text. */
@@ -539,6 +542,13 @@ export class EditorForm extends Form {
 	/** Removes one component from the selected entity. */
 	public RemoveFromSelection(type: string): void {
 		this.Status(this._session.Remove(type));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Deletes the selected entity from the scene fixture. */
+	public DeleteEntity(): void {
+		this.Status(this._session.Delete());
 		this.ShowEntity();
 		this.SyncHistory();
 	}
