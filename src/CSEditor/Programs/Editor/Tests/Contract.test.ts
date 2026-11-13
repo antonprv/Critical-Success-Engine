@@ -273,9 +273,10 @@ describe("inspector history", () => {
 		const session = new EditorSession();
 		expect(session.Create()).toBe("Entity added");
 		expect(session.Selected).toBe("Entity");
-		expect(session.Scene.Entities.at(-1)?.Position).toEqual([0, 0, 0]);
+		expect(session.Scene.Entities.at(-1)?.Position).toEqual([2, 0, 0]);
 		expect(session.Scene.Entities.at(-1)?.Components).toEqual([]);
 		expect(session.Create()).toBe("Entity 2 added");
+		expect(session.Scene.Entities.at(-1)?.Position).toEqual([3, 0, 0]);
 		expect(session.Undo()).toBe("Entity 2 undone");
 		expect(session.Selected).toBe("Entity");
 		expect(session.Names()).not.toContain("Entity 2");
@@ -283,6 +284,7 @@ describe("inspector history", () => {
 		expect(session.Selected).toBe("Entity 2");
 		const bare = new EditorSession("Helper()");
 		expect(bare.Create()).toBe("Entity added");
+		expect(bare.Scene.Entities[0]?.Position).toEqual([0, 0, 0]);
 		expect(bare.Undo()).toBe("Entity undone");
 		expect(bare.Selected).toBe("");
 	});

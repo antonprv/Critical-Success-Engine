@@ -213,12 +213,13 @@ export class EditorSession {
 	/** Adds an empty entity named Entity, or Entity N when that name is taken. */
 	public Create(): string {
 		const name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), "Entity");
-		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [] };
 		const index = this.Scene.Entities.length;
+		const place: [number, number, number] = [index, 0, 0];
+		const entity: TextEntity = { Name: name, Position: place, Components: [] };
 		this.Scene.Entities.push(entity);
 		this._undo.push({
 			Kind: "spawn",
-			Entity: { Name: name, Position: [0, 0, 0], Components: [] },
+			Entity: { Name: name, Position: [place[0], place[1], place[2]], Components: [] },
 			Index: index,
 			Previous: this.Selected,
 		});
