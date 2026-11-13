@@ -106,6 +106,8 @@ export class EditorForm extends Form {
 		this.On("GraphList", "delete", () => this.DeleteEntity());
 		this.On("GraphList", "create", () => this.AddEntity());
 		this.On("SceneMap", "create", () => this.AddEntity());
+		this.On("GraphList", "duplicate", () => this.DuplicateEntity());
+		this.On("SceneMap", "duplicate", () => this.DuplicateEntity());
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
