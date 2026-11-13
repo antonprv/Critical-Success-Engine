@@ -131,6 +131,7 @@ export class EditorForm extends Form {
 			{ Id: "edit", Label: "&Edit", Items: [
 				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: !this._session.CanUndo() },
 				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: !this._session.CanRedo() },
+				{ Id: "add-entity", Label: "&Add entity" },
 				{ Id: "duplicate-entity", Label: "D&uplicate entity", Shortcut: "Ctrl+D", Disabled: this._session.Selected === "" },
 				{ Id: "delete-entity", Label: "&Delete entity", Shortcut: "Delete", Disabled: this._session.Selected === "" },
 			] },
@@ -167,6 +168,7 @@ export class EditorForm extends Form {
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
+		else if (item.Id === "add-entity") this.AddEntity();
 		else if (item.Id === "duplicate-entity") this.DuplicateEntity();
 		else if (item.Id === "delete-entity") this.DeleteEntity();
 		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
@@ -545,6 +547,13 @@ export class EditorForm extends Form {
 	/** Removes one component from the selected entity. */
 	public RemoveFromSelection(type: string): void {
 		this.Status(this._session.Remove(type));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Adds an empty entity and selects it. */
+	public AddEntity(): void {
+		this.Status(this._session.Create());
 		this.ShowEntity();
 		this.SyncHistory();
 	}

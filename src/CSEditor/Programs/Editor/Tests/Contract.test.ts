@@ -257,6 +257,29 @@ describe("inspector history", () => {
 		expect(session.Redo()).toBe("Lamp 3 redone");
 		session.Scene.Entities.splice(2, 1);
 		expect(session.Undo()).toBe("Nothing to undo.");
+		session.Select("Lamp");
+		session.Duplicate();
+		session.Scene.Entities.splice(0, 1);
+		expect(session.Undo()).toBe("Lamp 3 undone");
+		expect(session.Selected).toBe("Lamp 2");
+	});
+
+	it("adds an empty entity and undoes it", () => {
+		const session = new EditorSession();
+		expect(session.Create()).toBe("Entity added");
+		expect(session.Selected).toBe("Entity");
+		expect(session.Scene.Entities.at(-1)?.Position).toEqual([0, 0, 0]);
+		expect(session.Scene.Entities.at(-1)?.Components).toEqual([]);
+		expect(session.Create()).toBe("Entity 2 added");
+		expect(session.Undo()).toBe("Entity 2 undone");
+		expect(session.Selected).toBe("Entity");
+		expect(session.Names()).not.toContain("Entity 2");
+		expect(session.Redo()).toBe("Entity 2 redone");
+		expect(session.Selected).toBe("Entity 2");
+		const bare = new EditorSession("Helper()");
+		expect(bare.Create()).toBe("Entity added");
+		expect(bare.Undo()).toBe("Entity undone");
+		expect(bare.Selected).toBe("");
 	});
 });
 

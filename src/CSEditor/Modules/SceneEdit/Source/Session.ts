@@ -213,6 +213,23 @@ export class EditorSession {
 		return `${row.Name} set to ${text}`;
 	}
 
+	/** Adds an empty entity named Entity, or Entity N when that name is taken. */
+	public Create(): string {
+		const name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), "Entity");
+		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [] };
+		const index = this.Scene.Entities.length;
+		this.Scene.Entities.push(entity);
+		this._undo.push({
+			Kind: "spawn",
+			Entity: { Name: name, Position: [0, 0, 0], Components: [] },
+			Index: index,
+			Previous: this.Selected,
+		});
+		this._redo.length = 0;
+		this.Selected = name;
+		return `${name} added`;
+	}
+
 	/** Deletes the selected entity. Undo restores it at the same index. */
 	public Delete(): string {
 		const entity = this.Entity();
@@ -239,6 +256,7 @@ export class EditorSession {
 			Kind: "spawn",
 			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
 			Index: index,
+			Previous: entity.Name,
 		});
 		this._redo.length = 0;
 		this.Selected = copy.Name;
@@ -338,10 +356,13 @@ export class EditorSession {
 				const index = this.Scene.Entities.findIndex((entry) => entry.Name === step.Entity.Name);
 				if (index < 0) return false;
 				this.Scene.Entities.splice(index, 1);
-				const neighbor = step.Kind === "spawn"
-					? Math.max(0, index - 1)
-					: Math.min(index, this.Scene.Entities.length - 1);
-				this.Selected = this.Scene.Entities[neighbor]?.Name ?? "";
+				if (step.Kind === "spawn" && this.Scene.Entities.some((entry) => entry.Name === step.Previous)) {
+					this.Selected = step.Previous;
+				} else if (step.Kind === "spawn") {
+					this.Selected = this.Scene.Entities[Math.max(0, index - 1)]?.Name ?? "";
+				} else {
+					this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
+				}
 			} else {
 				this.Scene.Entities.splice(Math.min(step.Index, this.Scene.Entities.length), 0, copy);
 				this.Selected = copy.Name;
@@ -387,6 +408,11 @@ export class EditorSession {
 	}
 }
 
+function NextFreeName(names: readonly string[], base: string): string {
+	if (!names.includes(base)) return base;
+	return NextCopyName(names, base);
+}
+
 function NextCopyName(names: readonly string[], base: string): string {
 	const stem = base.replace(/ \d+$/, "");
 	const taken = new Set(names);
@@ -430,6 +456,7 @@ type HistoryStep = {
 	Kind: "spawn";
 	Entity: TextEntity;
 	Index: number;
+	Previous: string;
 } | {
 	Kind: "add";
 	Name: string;

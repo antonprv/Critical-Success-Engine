@@ -225,6 +225,11 @@ describe("editor shell", () => {
 		Click(first.doc, "undo");
 		expect(Status(first.doc)).toBe("Lamp undone");
 		expect(first.doc.Controller<MenuController>("Menu").Find("duplicate-entity")!.Disabled).toBe(false);
+		Click(first.doc, "add-entity");
+		expect(Status(first.doc)).toBe("Entity added");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["selected"]).toBe("Entity");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Entity undone");
 		Click(first.doc, "duplicate-entity");
 		expect(Status(first.doc)).toBe("Lamp 2 duplicated");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["selected"]).toBe("Lamp 2");
