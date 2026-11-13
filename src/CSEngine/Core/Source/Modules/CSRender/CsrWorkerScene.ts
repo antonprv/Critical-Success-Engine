@@ -3,6 +3,7 @@
 
 import {
 	BackendChoiceOf,
+	CreateStaticModelDraw,
 	CsInstances,
 	CsModels,
 	CsRenderer,
@@ -18,7 +19,7 @@ import {
 	type CsShape,
 } from "@cse/render";
 import { FMath } from "@cse/fastmath";
-import { DoubleSide } from "three/webgpu";
+import { DoubleSide, type Material } from "three/webgpu";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../../Engine/Diagnostics/Trace";
 import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
@@ -538,9 +539,9 @@ const FlushPool = ( pool: CsInstances ): void => pool.Flush();
 /**
  * The engine's entities in a CsScene:
  * primitives of one shape and size share one pool of instances (one draw
- * call for all). Bound triangle soups use private instance draws; the legacy
- * path and glTF models remain scene-owned (a model loaded once per address,
- * then copied; its spawn reported through
+ * call for all). Bound triangle soups and eligible static models use private
+ * instance draws. Other models remain scene-owned. Models are loaded once per
+ * address; their completed spawn is reported through
  * {@link OnGltfLoaded}).
  */
 export class CsrRegistry implements WorkerRegistry {
@@ -712,6 +713,9 @@ export class CsrRegistry implements WorkerRegistry {
 	/** Private triangle draws never enter the shared geometry arena/batch. */
 	private readonly _triangles = new Set<CsInstances>();
 
+	/** Owned model draws retain their own geometry and surface material. */
+	private readonly _modelDraws = new Set<CsInstances>();
+
 	private readonly _cull = ( pool: CsInstances ): void => {
 		pool.Cull( this._scene.Camera );
 	};
@@ -754,16 +758,19 @@ export class CsrRegistry implements WorkerRegistry {
 		_scene.BeforeRender.push( () => {
 			this._pools.forEach( FlushPool );
 			this._triangles.forEach( FlushPool );
+			this._modelDraws.forEach( FlushPool );
 			// A stopped instance still uploads its settled previous matrix.
 			this._upload?.Publish();
 			this._pools.forEach( this._cull );
 			this._triangles.forEach( this._cull );
+			this._modelDraws.forEach( this._cull );
 			// A frozen WebGPU render bundle stops drawing these pools after a
 			// few seconds (third-person and top-down, 2026-11-07). Record it
 			// again every frame until a replay keeps the same picture.
 			this._scene.StaticBundle.needsUpdate = true;
 			this._pools.forEach( this._settle );
 			this._triangles.forEach( this._settle );
+			this._modelDraws.forEach( this._settle );
 			this._queue.Clear();
 			this._drawnCount = 0;
 			this._pools.forEach( this._submit );
@@ -854,6 +861,7 @@ export class CsrRegistry implements WorkerRegistry {
 					id,
 					`${ mesh.rootUrl }${ mesh.sceneFilename }`,
 					transform,
+					slot,
 				);
 				return;
 			case RendMesh.Light: {
@@ -1109,6 +1117,7 @@ export class CsrRegistry implements WorkerRegistry {
 		id: number,
 		url: string,
 		transform: FlatTransform,
+		slot: number,
 	): void {
 		const loading = {
 			Loading: true as const,
@@ -1128,8 +1137,24 @@ export class CsrRegistry implements WorkerRegistry {
 				if ( this._entries.get( id ) !== loading ) {
 					return;
 				}
-				this._scene.SpawnModel( id, loaded, loading.Pose );
-				this.SetEntry( id, { Own: true } );
+				try {
+					if ( !this.SpawnStaticModel(
+						id,
+						loaded,
+						loading.Pose,
+						slot,
+					) ) {
+						this._scene.SpawnModel( id, loaded, loading.Pose );
+						this.SetEntry( id, { Own: true } );
+					}
+				} catch ( error ) {
+					this.Remove( id );
+					Logger.LogError(
+						`[CSRender] the model ${ url } could not `
+							+ `spawn: ${ String( error ) }`,
+					);
+					return;
+				}
 				this.OnGltfLoaded?.( id );
 			};
 
@@ -1144,6 +1169,48 @@ export class CsrRegistry implements WorkerRegistry {
 					+ `load: ${ error.message }`,
 			);
 		} );
+	}
+
+	/**
+	 * A supported model owns one stable-row draw; no arena or combined batch.
+	 */
+	private SpawnStaticModel(
+		id: number,
+		model: CsModel,
+		pose: FlatTransform,
+		slot: number,
+	): boolean {
+		if ( !this._pooled || !this._upload || slot < 0 ) {
+			return false;
+		}
+		const draw = CreateStaticModelDraw(
+			model, this._scene.Scene, this._scene.StaticBundle,
+			this._upload, id, slot, pose, [ 1, 1, 1 ],
+		);
+
+		if ( !draw ) {
+			return false;
+		}
+		const pool = draw.Pool;
+		const material = pool.Mesh.material as Material;
+		const release = (): void => {
+			this._modelDraws.delete( pool );
+			this._scene.ForgetMaterial( material );
+			draw.Dispose();
+		};
+
+		try {
+			this._scene.Shaded( material );
+			this._modelDraws.add( pool );
+			this.SetEntry(
+				id,
+				{ Pool: pool, Slot: draw.Slot, Release: release },
+			);
+		} catch ( error ) {
+			release();
+			throw error;
+		}
+		return true;
 	}
 
 	/** One owned triangle draw, addressed by the engine render slot. */

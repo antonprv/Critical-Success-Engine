@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RendererLike } from "@cse/render";
 import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
 import { Part } from "../Source/Modules/CSRender/RenderPart";
-import { BoxGeometry, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, type MeshLambertNodeMaterial } from "three/webgpu";
-import { CsScene, GenerateGlsl1, type CsModel, type CsModels } from "@cse/render";
+import { AnimationClip, BoxGeometry, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, ObjectSpaceNormalMap, Texture, type MeshLambertNodeMaterial } from "three/webgpu";
+import { CsScene, GenerateGlsl1, GpuInstanceFloats, GpuInstanceUpload, type CsModel, type CsModels } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -674,13 +674,13 @@ describe( "the game's entities in CSRender", () => {
 	const Pose: [ number, number, number, number, number, number, number ] = [ 0, 0, 0, 0, 0, 0, 1 ];
 
 	/** A registry on a scene of its own, its models loaded by the test. */
-	function Registry( directPhysics = false ) {
+	function Registry( directPhysics = false, upload: GpuInstanceUpload | null = null, pooled = true ) {
 		const scene = new CsScene();
 		const loads: { url: string; resolve: ( model: CsModel ) => void; reject: ( error: Error ) => void; }[] = [];
 		const Load = vi.fn( ( url: string ) => new Promise<CsModel>( ( resolve, reject ) => loads.push( { url, resolve, reject } ) ) );
 		const MakeModels = vi.fn( async () => ( { Load } as unknown as CsModels ) );
 
-		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels, true, directPhysics ) };
+		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels, pooled, directPhysics, upload ) };
 	}
 
 	/** Complete snapshots on the same bounded receiver used by RenderWorker. */
@@ -708,6 +708,129 @@ describe( "the game's entities in CSRender", () => {
 	const Bind = ( registry: CsrRegistry, slot = 0, id = 42, version = 7, epoch = 3, firstRaw = 70, firstLogical = 2, enabled = 1 ): void => {
 		registry.BindPhysicsPoses( new Float64Array( [slot, id, version, epoch, firstRaw, firstLogical, enabled] ), 1 );
 	};
+
+	it.each( [ "storage", "texture" ] as const )( "loads a static model into its %s row and releases owned resources on remove, reuse and clear", async kind => {
+		const upload = new GpuInstanceUpload( kind ),
+			{ scene, loads, registry, Load } = Registry( true, upload );
+		const geometry = new BoxGeometry(),
+			texture = new Texture(),
+			material = new MeshStandardMaterial( { color: 0x57a4de, map: texture } );
+		const root = new Group().add( new Mesh( geometry, material ) ),
+			model = { Root: root, Animations: [] };
+		const assetDisposals = [ geometry, material, texture ].map( asset => {
+			const fn = vi.fn(); asset.addEventListener( "dispose", fn ); return fn;
+		} );
+		const loaded = vi.fn(),
+			forget = vi.spyOn( scene, "ForgetMaterial" ); registry.OnGltfLoaded = loaded;
+		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "static.glb" };
+		registry.Spawn( 42, mesh, Pose, [ 1, 0, 0 ], 37 ); Bind( registry, 37 );
+		expect( registry.CanUsePhysicsPose( 37, 42, 7, 3, 2, 70 ) ).toBe( false );
+		registry.ApplyTransformBatch( new Float64Array( [37, 9, 8, 7, 0, 0, 0, 1] ), 1 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( model );
+		await vi.waitFor( () => expect( registry.Describe( 42 ) ).not.toBeNull() );
+		expect( scene.Has( 42 ) ).toBe( false );
+		expect( registry.Describe( 42 ) ).toMatchObject( { Position: [9, 8, 7], Color: [1, 1, 1], Batched: false } );
+		expect( registry.CanUsePhysicsPose( 37, 42, 7, 3, 2, 70 ) ).toBe( true );
+		const draw = scene.StaticBundle.children[0] as InstancedMesh;
+		const ownedGeometry = draw.geometry,
+			ownedMaterial = draw.material as MeshStandardMaterial;
+		const meshDisposed = vi.fn(),
+			geometryDisposed = vi.fn(),
+			materialDisposed = vi.fn();
+		draw.addEventListener( "dispose", meshDisposed ); ownedGeometry.addEventListener( "dispose", geometryDisposed ); ownedMaterial.addEventListener( "dispose", materialDisposed );
+		expect( ownedGeometry ).not.toBe( geometry ); expect( ownedMaterial ).not.toBe( material ); expect( ownedMaterial.map ).toBe( texture );
+		scene.BeforeRender.forEach( run => run() ); const at = 37 * GpuInstanceFloats;
+		expect( upload.Table.Data[at + 12] ).toBe( 9 ); expect( upload.Table.Data[at + 28] ).toBe( 9 );
+		expect( upload.Materials.Get( upload.Table.Data[at + 36]! ) ).toBe( ownedMaterial );
+		upload.AdvanceFrame(); registry.ApplyTransformBatch( new Float64Array( [37, 10, 8, 7, 0, 0, 0, 1] ), 1 );
+		scene.BeforeRender.forEach( run => run() );
+		expect( upload.Table.Data[at + 12] ).toBe( 10 ); expect( upload.Table.Data[at + 28] ).toBe( 9 );
+		registry.SetColor( 42, [ 0.5, 1, 0.75 ] ); registry.SetVisible( 42, false ); scene.BeforeRender.forEach( run => run() );
+		expect( draw.count ).toBe( 0 ); expect( registry.Describe( 42 )!.Visible ).toBe( false );
+		registry.SetVisible( 42, true ); scene.BeforeRender.forEach( run => run() );
+		expect( upload.Table.Data[at + 12] ).toBe( 10 ); expect( upload.Table.Data[at + 28] ).toBe( 10 ); // Showing again reseeds history.
+		registry.Remove( 42 ); registry.Remove( 42 );
+		expect( upload.Materials.Count ).toBe( 0 ); expect( scene.StaticBundle.children ).toHaveLength( 0 );
+		for ( const fn of [ meshDisposed, geometryDisposed, materialDisposed ] ) {
+			expect( fn ).toHaveBeenCalledTimes( 1 );
+		}
+		expect( forget ).toHaveBeenCalledTimes( 1 );
+		registry.Spawn( 99, mesh, Pose, undefined, 37 );
+		await vi.waitFor( () => expect( registry.Describe( 99 ) ).not.toBeNull() );
+		expect( Load ).toHaveBeenCalledTimes( 1 ); expect( loaded ).toHaveBeenCalledTimes( 2 );
+		registry.Clear(); registry.Clear(); expect( upload.Materials.Count ).toBe( 0 );
+		for ( const fn of assetDisposals ) {
+			expect( fn ).not.toHaveBeenCalled();
+		}
+		const owner = {}; upload.TakeEntitySlot( 37, owner ); upload.FreeEntitySlot( 37, owner ); upload.Dispose();
+	} );
+
+	it( "rechecks queued model identity before claiming a recycled row", async () => {
+		const upload = new GpuInstanceUpload( "storage" ),
+			{ scene, loads, registry } = Registry( false, upload );
+		const queued: ( () => void )[] = [],
+			loaded = vi.fn(); registry.Dispatch = run => queued.push( run ); registry.OnGltfLoaded = loaded;
+		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "queued.glb" },
+			model = { Root: new Mesh( new BoxGeometry(), new MeshStandardMaterial() ), Animations: [] };
+		registry.Spawn( 1, mesh, Pose, undefined, 3 ); await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( model );
+		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) );
+		registry.Spawn( 2, mesh, Pose, undefined, 3 ); registry.ApplyTransformBatch( new Float64Array( [3, 4, 5, 6, 0, 0, 0, 1] ), 1 );
+		await vi.waitFor( () => expect( queued ).toHaveLength( 2 ) );
+		queued.shift()!(); expect( upload.Materials.Count ).toBe( 0 ); queued.shift()!();
+		expect( registry.Describe( 1 ) ).toBeNull(); expect( registry.Describe( 2 )!.Position ).toEqual( [4, 5, 6] );
+		expect( loaded.mock.calls ).toEqual( [ [2] ] );
+		registry.Spawn( 4, { ...mesh, sceneFilename: "clear.glb" }, Pose, undefined, 4 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) ); loads[1]!.resolve( model );
+		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) ); registry.Clear(); queued.shift()!();
+		expect( scene.StaticBundle.children ).toHaveLength( 0 ); expect( upload.Materials.Count ).toBe( 0 ); expect( loaded ).toHaveBeenCalledTimes( 1 ); upload.Dispose();
+	} );
+
+	it.each( [ "no-upload", "unpooled", "no-slot", "animated", "multi-mesh", "object-normal" ] )( "keeps %s models on the scene-owned path", async mode => {
+		const upload = new GpuInstanceUpload( "texture" ),
+			{ scene, loads, registry } = Registry( false, mode === "no-upload" ? null : upload, mode !== "unpooled" );
+		const material = new MeshStandardMaterial(),
+			root = new Group().add( new Mesh( new BoxGeometry(), material ) );
+
+		if ( mode === "multi-mesh" ) {
+			root.add( new Mesh( new BoxGeometry(), material ) );
+		}
+		if ( mode === "object-normal" ) {
+			material.normalMap = new Texture(); material.normalMapType = ObjectSpaceNormalMap;
+		}
+		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "fallback.glb" }, Pose, undefined, mode === "no-slot" ? -1 : 3 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( { Root: root, Animations: mode === "animated" ? [ new AnimationClip() ] : [] } );
+		await vi.waitFor( () => expect( scene.Has( 1 ) ).toBe( true ) );
+		expect( registry.Describe( 1 ) ).toBeNull(); expect( upload.Materials.Count ).toBe( 0 ); registry.Clear(); upload.Dispose();
+	} );
+
+	it.each( [ "occupied-row", "shading" ] )( "cleans a failed static model spawn (%s) without a false ready event", async failure => {
+		const upload = new GpuInstanceUpload( "storage" ),
+			{ scene, loads, registry } = Registry( true, upload ),
+			owner = {};
+		const loaded = vi.fn(),
+			error = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined ); registry.OnGltfLoaded = loaded;
+		if ( failure === "occupied-row" ) {
+			upload.TakeEntitySlot( 7, owner );
+		}
+		else {
+			vi.spyOn( scene, "Shaded" ).mockImplementationOnce( () => {
+				throw new Error( "shading failure" );
+			} );
+		}
+		registry.Spawn( 42, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "failed.glb" }, Pose, undefined, 7 ); Bind( registry, 7 );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( { Root: new Mesh( new BoxGeometry(), new MeshStandardMaterial() ), Animations: [] } );
+		await vi.waitFor( () => expect( error ).toHaveBeenCalled() );
+		expect( error.mock.calls[0]![0] ).toContain( "could not spawn" ); expect( loaded ).not.toHaveBeenCalled();
+		expect( registry.Describe( 42 ) ).toBeNull(); expect( scene.StaticBundle.children ).toHaveLength( 0 ); expect( upload.Materials.Count ).toBe( 0 );
+		expect( registry.CanUsePhysicsPose( 7, 42, 7, 3, 2, 70 ) ).toBe( false );
+		if ( failure === "occupied-row" ) {
+			expect( () => upload.TakeEntitySlot( 7, {} ) ).toThrow( /already/ );
+		}
+		else {
+			upload.TakeEntitySlot( 7, owner );
+		}
+		upload.FreeEntitySlot( 7, owner ); registry.Clear(); upload.Dispose();
+	} );
 
 	it( "applies direct poses and restores the latest logic pose without another delta", () => {
 		const { registry } = Registry( true );
