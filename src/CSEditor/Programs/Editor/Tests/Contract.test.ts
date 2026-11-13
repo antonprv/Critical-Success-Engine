@@ -281,6 +281,20 @@ describe("inspector history", () => {
 		expect(bare.Undo()).toBe("Entity undone");
 		expect(bare.Selected).toBe("");
 	});
+
+	it("edits a boolean field", () => {
+		const session = new EditorSession(
+			`Ent("Lamp", [Comp("MeshRenderer", {"On":true,"Flags":[false]})])`,
+			"class MeshRenderer extends Component {\n  @Expose\n  public On = true\n  @Expose\n  public Flags = [false]\n}",
+			"",
+		);
+		expect(session.Rows().find((row) => row.Declared === "MeshRenderer.On")).toMatchObject({ Kind: "bool", Text: "true", Editable: true });
+		expect(session.Rows().find((row) => row.Declared === "MeshRenderer.Flags/0")).toMatchObject({ Kind: "bool", Text: "false" });
+		expect(session.Edit("MeshRenderer.On", "false")).toBe("On set to false");
+		expect(session.Scene.Entities[0]?.Components[0]?.Props["On"]).toBe(false);
+		expect(session.Undo()).toBe("On undone");
+		expect(session.Scene.Entities[0]?.Components[0]?.Props["On"]).toBe(true);
+	});
 });
 
 describe("scene fixture text", () => {

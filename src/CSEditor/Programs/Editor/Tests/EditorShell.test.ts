@@ -311,6 +311,27 @@ describe("editor shell", () => {
 		}]);
 		const rows = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"];
 		expect(rows).toContain("StreakSeconds");
+		first.form.UseOutline([
+			{
+				Name: "Lift",
+				Position: [2, 1.6, -9],
+				Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { On: true } }],
+			},
+			{ Name: "Marker", Components: [] },
+		]);
+		first.form.UseTypes([{
+			Name: "MeshRenderer",
+			Language: "ts",
+			Text: "class MeshRenderer extends Component {\n  @Expose\n  public On = true\n}",
+		}]);
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"]).toContain("\"Kind\":\"bool\"");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "MeshRenderer.On", Text: "false" }));
+		expect(Status(first.doc)).toBe("On set to false");
+		first.form.UseTypes([{
+			Name: "StreakTracker",
+			Language: "csharp",
+			Text: "class StreakTracker : Component {\n  [Expose]\n  public int StreakSeconds = 3;\n  private int _streak;\n}",
+		}]);
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["catalog"]).toContain("StreakTracker");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("add", "Nope");
 		expect(Status(first.doc)).toContain("does not inherit");

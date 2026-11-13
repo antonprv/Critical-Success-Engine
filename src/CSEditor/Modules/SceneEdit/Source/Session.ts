@@ -45,6 +45,8 @@ export interface InspectorRow {
 	Text: string;
 	/** Component header rows can be removed from the entity. */
 	Removable?: boolean;
+	/** A boolean value is a checkbox. */
+	Kind?: "bool";
 }
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
@@ -162,18 +164,13 @@ export class EditorSession {
 					Flatten(rows, field.Name, head, value, field.Editable);
 					continue;
 				}
-				rows.push({
-					Name: field.Name,
-					Declared: head,
-					Editable: field.Editable,
-					Text: TextOf(value),
-				});
+				rows.push(FieldRow(field.Name, head, field.Editable, value));
 			}
 			for (const [key, value] of Object.entries(component.Props)) {
 				const head = `${component.Type}.${key}`;
 				if (rows.some((row) => row.Declared === head || row.Declared.startsWith(`${head}/`))) continue;
 				if (value !== null && typeof value === "object") Flatten(rows, key, head, value, false);
-				else rows.push({ Name: key, Declared: head, Editable: false, Text: TextOf(value) });
+				else rows.push(FieldRow(key, head, false, value));
 			}
 		}
 		return rows;
@@ -480,14 +477,14 @@ function Flatten(rows: InspectorRow[], name: string, head: string, value: object
 		value.forEach((item, index) => {
 			const declared = `${head}/${index}`;
 			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
-			else rows.push({ Name: `${name}[${index}]`, Declared: declared, Editable: editable, Text: TextOf(item as Json) });
+			else rows.push(FieldRow(`${name}[${index}]`, declared, editable, item as Json));
 		});
 		return;
 	}
 	for (const [key, item] of Object.entries(value)) {
 		const declared = `${head}/${key}`;
 		if (item !== null && typeof item === "object") Flatten(rows, `${name}.${key}`, declared, item, editable);
-		else rows.push({ Name: `${name}.${key}`, Declared: declared, Editable: editable, Text: TextOf(item as Json) });
+		else rows.push(FieldRow(`${name}.${key}`, declared, editable, item as Json));
 	}
 }
 
@@ -507,6 +504,12 @@ function ClassBody(source: string, name: string): string {
 	if (start < 0) return "";
 	const next = source.indexOf("class ", start + 6);
 	return source.slice(start, next < 0 ? source.length : next);
+}
+
+function FieldRow(name: string, declared: string, editable: boolean, value: Json | undefined): InspectorRow {
+	const row: InspectorRow = { Name: name, Declared: declared, Editable: editable, Text: TextOf(value) };
+	if (typeof value === "boolean") row.Kind = "bool";
+	return row;
 }
 
 function TextOf(value: Json | undefined): string {

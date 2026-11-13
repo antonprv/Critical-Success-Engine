@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, h } from "vue";
 
-interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; }
+interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; Kind?: "bool"; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
@@ -21,7 +21,16 @@ const InspectorPane = defineComponent({
 			return h("div", { class: "editor-inspector", "data-inspector-pane": "true" }, [
 				...rows.map((row) => h("label", { class: "editor-inspector__row" }, [
 					h("span", row.Name),
-					row.Editable
+					row.Editable && row.Kind === "bool"
+						? h("input", {
+							type: "checkbox",
+							checked: row.Text === "true",
+							onChange: (event: Event) => emit("edit", JSON.stringify({
+								Declared: row.Declared,
+								Text: (event.target as HTMLInputElement).checked ? "true" : "false",
+							})),
+						})
+						: row.Editable
 						? h("input", {
 							value: row.Text,
 							onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
