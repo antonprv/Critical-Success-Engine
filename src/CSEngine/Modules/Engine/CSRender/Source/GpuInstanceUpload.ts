@@ -34,6 +34,7 @@ type NodeLike = {
 	x: NodeLike;
 	y: NodeLike;
 	z: NodeLike;
+	w: NodeLike;
 	add( other: unknown ): NodeLike;
 	mul( other: unknown ): NodeLike;
 	element( index: unknown ): NodeLike;
@@ -336,6 +337,8 @@ export class GpuInstanceUpload {
 			[ "roughnessNode", "roughnessMap", 0, "y" ],
 			[ "metalnessNode", "metalnessMap", 0, "z" ],
 			[ "emissiveNode", "emissiveMap", 1, "rgb" ],
+			[ "clearcoatNode", "clearcoatMap", 0, "w" ],
+			[ "clearcoatRoughnessNode", "clearcoatRoughnessMap", 1, "w" ],
 		] as const;
 
 		for ( const [ field, map, column, component ] of fields ) {

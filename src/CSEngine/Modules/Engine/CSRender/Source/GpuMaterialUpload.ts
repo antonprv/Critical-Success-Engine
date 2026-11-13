@@ -6,7 +6,7 @@ import { DataTexture, FloatType, RGBAFormat, StorageBufferAttribute,
 import * as Tsl from "three/tsl";
 import type { GpuMaterialRegistry } from "./GpuMaterialRegistry";
 
-/** opacity/roughness/metalness/padding, then linear emissive*intensity/RGB. */
+/** Surface scalars/clearcoat, then linear emissive RGB/coat roughness. */
 export const GpuMaterialFloats = 8;
 
 type Node = {
@@ -127,6 +127,8 @@ export class GpuMaterialUpload {
 		const m = material as Material & {
 			roughness?: number;
 			metalness?: number;
+			clearcoat?: number;
+			clearcoatRoughness?: number;
 			emissive?: { r: number; g: number; b: number; };
 			emissiveIntensity?: number;
 		};
@@ -135,11 +137,11 @@ export class GpuMaterialUpload {
 		this._row[0] = m.opacity;
 		this._row[1] = m.roughness ?? 1;
 		this._row[2] = m.metalness ?? 0;
-		this._row[3] = 0;
+		this._row[3] = m.clearcoat ?? 0;
 		this._row[4] = ( m.emissive?.r ?? 0 ) * intensity;
 		this._row[5] = ( m.emissive?.g ?? 0 ) * intensity;
 		this._row[6] = ( m.emissive?.b ?? 0 ) * intensity;
-		this._row[7] = 0;
+		this._row[7] = m.clearcoatRoughness ?? 0;
 		this._known.add( index );
 		this.Write( index );
 	};
