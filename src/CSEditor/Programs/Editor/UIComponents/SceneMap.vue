@@ -14,7 +14,7 @@ const SceneMap = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
 	},
-	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "paste"],
+	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste"],
 	setup(props, { emit }) {
 		const onDrop = (event: DragEvent) => {
 			event.preventDefault();
@@ -55,6 +55,11 @@ const SceneMap = defineComponent({
 			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
 				event.preventDefault();
 				emit("copy");
+				return;
+			}
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "x") {
+				event.preventDefault();
+				emit("cut");
 				return;
 			}
 			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {

@@ -283,7 +283,14 @@ describe("inspector history", () => {
 		expect(plain.Names()).toEqual(["Marker", "Marker 3", "Marker 2"]);
 		expect(plain.Undo()).toBe("Marker 3 undone");
 		expect(plain.Selected).toBe("Marker");
+		expect(plain.Cut()).toBe("Marker cut");
+		expect(plain.Names()).toEqual(["Marker 2"]);
+		expect(plain.Paste()).toBe("Marker 3 pasted");
+		expect(plain.Undo()).toBe("Marker 3 undone");
+		expect(plain.Undo()).toBe("Marker undone");
+		expect(plain.Names()).toEqual(["Marker", "Marker 2"]);
 		expect(new EditorSession("Helper()").Copy()).toBe("Select an entity first.");
+		expect(new EditorSession("Helper()").Cut()).toBe("Select an entity first.");
 		expect(new EditorSession("Helper()").Paste()).toBe("Copy an entity first.");
 	});
 

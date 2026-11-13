@@ -314,6 +314,18 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Lamp 2 pasted");
 		await chord(map, "z");
 		expect(Status(first.doc)).toBe("Lamp 2 undone");
+		Click(first.doc, "cut-entity");
+		expect(Status(first.doc)).toBe("Lamp cut");
+		await chord(graph, "z");
+		expect(Status(first.doc)).toBe("Lamp undone");
+		await chord(graph, "x");
+		expect(Status(first.doc)).toBe("Lamp cut");
+		await chord(graph, "z");
+		expect(Status(first.doc)).toBe("Lamp undone");
+		await chord(map, "x");
+		expect(Status(first.doc)).toBe("Lamp cut");
+		await chord(map, "z");
+		expect(Status(first.doc)).toBe("Lamp undone");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));

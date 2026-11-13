@@ -266,6 +266,16 @@ export class EditorSession {
 		return `${entity.Name} copied`;
 	}
 
+	/** Copies the selected entity and removes it. Undo puts the entity back; the clipboard stays. */
+	public Cut(): string {
+		const copied = this.Copy();
+		if (!this._clip) return copied;
+		const name = this._clip.Name;
+		const removed = this.Delete();
+		if (!removed.endsWith(" deleted")) return removed;
+		return `${name} cut`;
+	}
+
 	public CanPaste(): boolean {
 		return this._clip !== null;
 	}
