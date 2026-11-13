@@ -131,39 +131,49 @@ export class CsInstances {
 	) {
 		this._parent = parent ?? _scene;
 		this._mesh = this.Make( _capacity );
-		this._poses = new Float64Array( _capacity * PoseStride );
-		if ( _upload && !_geometry.boundingSphere ) {
-			_geometry.computeBoundingSphere();
-		}
-		const sphere = _geometry.boundingSphere;
-
-		this._radius = sphere?.radius ?? 0;
-		this._centreX = sphere?.center.x ?? 0;
-		this._centreY = sphere?.center.y ?? 0;
-		this._centreZ = sphere?.center.z ?? 0;
-		if ( _upload ) {
-			if ( entitySlots ) {
-				this._tableSlots = new Uint32Array( _capacity );
-				this._gpuOrder = new Uint32Array( _capacity );
+		try {
+			this._poses = new Float64Array( _capacity * PoseStride );
+			if ( _upload && !_geometry.boundingSphere ) {
+				_geometry.computeBoundingSphere();
 			}
-			const claimed = _upload.Claim(
-				entitySlots ? 0 : _capacity, entitySlots,
-			);
+			const sphere = _geometry.boundingSphere;
 
-			this._materialIndex = _upload.TakeMaterial( _material, this );
-			this._base = claimed.Base;
-			this._slotBase = _upload.SlotBase( claimed.Base );
-			if ( "positionNode" in this._material ) {
-				this._order = new Uint32Array( _capacity );
-				this._kept = new Uint32Array( _capacity );
-				this._seen = new Uint32Array( _capacity );
-				this._drawIds = new InstancedBufferAttribute(
-					entitySlots ? this._gpuOrder : this._order, 1,
+			this._radius = sphere?.radius ?? 0;
+			this._centreX = sphere?.center.x ?? 0;
+			this._centreY = sphere?.center.y ?? 0;
+			this._centreZ = sphere?.center.z ?? 0;
+			if ( _upload ) {
+				if ( entitySlots ) {
+					this._tableSlots = new Uint32Array( _capacity );
+					this._gpuOrder = new Uint32Array( _capacity );
+				}
+				const claimed = _upload.Claim(
+					entitySlots ? 0 : _capacity, entitySlots,
 				);
-				this._drawIds.setUsage( DynamicDrawUsage );
-				this.Hook( this._mesh );
-				this.AttachDraw();
+
+				this._materialIndex = _upload.TakeMaterial( _material, this );
+				this._base = claimed.Base;
+				this._slotBase = _upload.SlotBase( claimed.Base );
+				if ( "positionNode" in this._material ) {
+					this._order = new Uint32Array( _capacity );
+					this._kept = new Uint32Array( _capacity );
+					this._seen = new Uint32Array( _capacity );
+					this._drawIds = new InstancedBufferAttribute(
+						entitySlots ? this._gpuOrder : this._order, 1,
+					);
+					this._drawIds.setUsage( DynamicDrawUsage );
+					this.Hook( this._mesh );
+					this.AttachDraw();
+				}
 			}
+		} catch ( error ) {
+			// Construction may fail after taking a material lease or adding the
+			// mesh. No caller can dispose a constructor that did not return.
+			_upload?.FreeMaterial( this );
+			this._parent.remove( this._mesh );
+			this._mesh.dispose();
+			this._drawIds?.dispose();
+			throw error;
 		}
 	}
 
