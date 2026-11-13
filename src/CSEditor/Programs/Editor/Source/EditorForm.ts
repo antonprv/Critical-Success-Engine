@@ -114,6 +114,10 @@ export class EditorForm extends Form {
 		this.On("SceneMap", "redo", () => this.Redo());
 		this.On("GraphList", "order", (delta) => this.OrderSelection(String(delta)));
 		this.On("SceneMap", "order", (delta) => this.OrderSelection(String(delta)));
+		this.On("GraphList", "copy", () => this.CopyEntity());
+		this.On("SceneMap", "copy", () => this.CopyEntity());
+		this.On("GraphList", "paste", () => this.PasteEntity());
+		this.On("SceneMap", "paste", () => this.PasteEntity());
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
@@ -146,6 +150,8 @@ export class EditorForm extends Form {
 				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: !this._session.CanRedo() },
 				{ Id: "add-entity", Label: "&Add entity" },
 				{ Id: "duplicate-entity", Label: "D&uplicate entity", Shortcut: "Ctrl+D", Disabled: this._session.Selected === "" },
+				{ Id: "copy-entity", Label: "&Copy entity", Shortcut: "Ctrl+C", Disabled: this._session.Selected === "" },
+				{ Id: "paste-entity", Label: "&Paste entity", Shortcut: "Ctrl+V", Disabled: !this._session.CanPaste() },
 				{ Id: "delete-entity", Label: "&Delete entity", Shortcut: "Delete", Disabled: this._session.Selected === "" },
 			] },
 			{ Id: "view", Label: "&View", Items: [
@@ -183,6 +189,8 @@ export class EditorForm extends Form {
 		else if (item.Id === "redo") this.Redo();
 		else if (item.Id === "add-entity") this.AddEntity();
 		else if (item.Id === "duplicate-entity") this.DuplicateEntity();
+		else if (item.Id === "copy-entity") this.CopyEntity();
+		else if (item.Id === "paste-entity") this.PasteEntity();
 		else if (item.Id === "delete-entity") this.DeleteEntity();
 		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
 		else if (item.Id.startsWith("plugin-")) this.TogglePlugin(item);
@@ -447,6 +455,8 @@ export class EditorForm extends Form {
 		this.Menu.Find("undo")!.Disabled = !this._session.CanUndo();
 		this.Menu.Find("redo")!.Disabled = !this._session.CanRedo();
 		this.Menu.Find("duplicate-entity")!.Disabled = this._session.Selected === "";
+		this.Menu.Find("copy-entity")!.Disabled = this._session.Selected === "";
+		this.Menu.Find("paste-entity")!.Disabled = !this._session.CanPaste();
 		this.Menu.Find("delete-entity")!.Disabled = this._session.Selected === "";
 	}
 
@@ -613,6 +623,19 @@ export class EditorForm extends Form {
 	/** Copies the selected entity and selects the copy. */
 	public DuplicateEntity(): void {
 		this.Status(this._session.Duplicate());
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Puts the selected entity on the editor clipboard. */
+	public CopyEntity(): void {
+		this.Status(this._session.Copy());
+		this.SyncHistory();
+	}
+
+	/** Inserts the clipboard entity after the selection. */
+	public PasteEntity(): void {
+		this.Status(this._session.Paste());
 		this.ShowEntity();
 		this.SyncHistory();
 	}

@@ -277,6 +277,14 @@ describe("inspector history", () => {
 		plain.Select("Marker");
 		expect(plain.Duplicate()).toBe("Marker 2 duplicated");
 		expect(plain.Scene.Entities[1]?.Position).toBeUndefined();
+		expect(plain.Copy()).toBe("Marker 2 copied");
+		plain.Select("Marker");
+		expect(plain.Paste()).toBe("Marker 3 pasted");
+		expect(plain.Names()).toEqual(["Marker", "Marker 3", "Marker 2"]);
+		expect(plain.Undo()).toBe("Marker 3 undone");
+		expect(plain.Selected).toBe("Marker");
+		expect(new EditorSession("Helper()").Copy()).toBe("Select an entity first.");
+		expect(new EditorSession("Helper()").Paste()).toBe("Copy an entity first.");
 	});
 
 	it("adds an empty entity and undoes it", () => {

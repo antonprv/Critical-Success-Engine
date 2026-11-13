@@ -59,6 +59,7 @@ export class EditorSession {
 	private readonly _types = new Map<string, { Language: "ts" | "csharp"; Text: string; }>();
 	private readonly _undo: HistoryStep[] = [];
 	private readonly _redo: HistoryStep[] = [];
+	private _clip: TextEntity | null = null;
 
 	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		const read = ReadScene(text);
@@ -255,6 +256,39 @@ export class EditorSession {
 		this._undo.push({ Kind: "order", Name: entity.Name, From: index, To: next });
 		this._redo.length = 0;
 		return `${entity.Name} moved in the list`;
+	}
+
+	/** Remembers the selected entity for Paste. */
+	public Copy(): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		this._clip = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		return `${entity.Name} copied`;
+	}
+
+	public CanPaste(): boolean {
+		return this._clip !== null;
+	}
+
+	/** Inserts the copied entity after the selection, one unit further on X. */
+	public Paste(): string {
+		if (!this._clip) return "Copy an entity first.";
+		const copy = JSON.parse(JSON.stringify(this._clip)) as TextEntity;
+		copy.Name = NextCopyName(this.Scene.Entities.map((entry) => entry.Name), copy.Name);
+		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
+		const selected = this.Scene.Entities.findIndex((entry) => entry.Name === this.Selected);
+		const index = selected < 0 ? this.Scene.Entities.length : selected + 1;
+		const previous = this.Selected;
+		this.Scene.Entities.splice(index, 0, copy);
+		this._undo.push({
+			Kind: "spawn",
+			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
+			Index: index,
+			Previous: previous,
+		});
+		this._redo.length = 0;
+		this.Selected = copy.Name;
+		return `${copy.Name} pasted`;
 	}
 
 	/** Copies the selected entity under the next free "Name N". */
