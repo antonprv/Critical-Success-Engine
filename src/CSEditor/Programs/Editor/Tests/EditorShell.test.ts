@@ -289,6 +289,10 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Lamp undone");
 		await chord(graph, "ArrowUp");
 		expect(Status(first.doc)).toBe("Lamp stayed");
+		await chord(map, "ArrowDown");
+		expect(Status(first.doc)).toBe("Lamp moved in the list");
+		await chord(map, "z");
+		expect(Status(first.doc)).toBe("Lamp undone");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));

@@ -113,6 +113,7 @@ export class EditorForm extends Form {
 		this.On("GraphList", "redo", () => this.Redo());
 		this.On("SceneMap", "redo", () => this.Redo());
 		this.On("GraphList", "order", (delta) => this.OrderSelection(String(delta)));
+		this.On("SceneMap", "order", (delta) => this.OrderSelection(String(delta)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));

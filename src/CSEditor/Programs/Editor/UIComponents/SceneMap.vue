@@ -14,7 +14,7 @@ const SceneMap = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
 	},
-	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo"],
+	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo", "order"],
 	setup(props, { emit }) {
 		const onDrop = (event: DragEvent) => {
 			event.preventDefault();
@@ -47,6 +47,11 @@ const SceneMap = defineComponent({
 				emit("redo");
 				return;
 			}
+			if ((event.ctrlKey || event.metaKey) && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+				event.preventDefault();
+				emit("order", event.key === "ArrowUp" ? "-1" : "1");
+				return;
+			}
 			if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
 				let names: string[] = [];
 				try {
@@ -67,7 +72,7 @@ const SceneMap = defineComponent({
 			}
 			const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
 			const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
-			if (!horizontal && !vertical) return;
+			if (event.ctrlKey || event.metaKey || (!horizontal && !vertical)) return;
 			event.preventDefault();
 			const step = event.shiftKey ? 0.1 : 1;
 			const negative = event.key === "ArrowLeft" || event.key === "ArrowDown";
