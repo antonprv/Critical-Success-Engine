@@ -223,6 +223,18 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Lamp");
 		await key("Home");
 		expect(Status(first.doc)).toBe("Lamp");
+		await key("c");
+		expect(Status(first.doc)).toBe("Camera");
+		await key("c");
+		expect(Status(first.doc)).toBe("Camera");
+		await key("l");
+		expect(Status(first.doc)).toBe("Lamp");
+		await key("z");
+		expect(Status(first.doc)).toBe("Lamp");
+		await key("C");
+		expect(Status(first.doc)).toBe("Camera");
+		await key("l");
+		expect(Status(first.doc)).toBe("Lamp");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));

@@ -30,6 +30,18 @@ const GraphList = defineComponent({
 						emit("delete");
 						return;
 					}
+					if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
+						const letter = event.key.toLocaleLowerCase();
+						const start = names.indexOf(props.selected);
+						for (let offset = 1; offset <= names.length; offset++) {
+							const name = names[(Math.max(0, start) + offset) % names.length];
+							if (name?.toLocaleLowerCase().startsWith(letter) && name !== props.selected) {
+								event.preventDefault();
+								emit("select", name);
+								return;
+							}
+						}
+					}
 					if (event.key !== "ArrowUp" && event.key !== "ArrowDown" && event.key !== "Home" && event.key !== "End") return;
 					event.preventDefault();
 					if (event.key === "Home" || event.key === "End") {
@@ -37,10 +49,12 @@ const GraphList = defineComponent({
 						if (edge && edge !== props.selected) emit("select", edge);
 						return;
 					}
-					const index = names.indexOf(props.selected);
-					const step = event.key === "ArrowDown" ? 1 : -1;
-					const next = names[index + step] ?? (index < 0 ? names[0] : undefined);
-					if (next) emit("select", next);
+					if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+						const index = names.indexOf(props.selected);
+						const step = event.key === "ArrowDown" ? 1 : -1;
+						const next = names[index + step] ?? (index < 0 ? names[0] : undefined);
+						if (next) emit("select", next);
+					}
 				},
 			}, names.map((name) => h("button", {
 				type: "button",
