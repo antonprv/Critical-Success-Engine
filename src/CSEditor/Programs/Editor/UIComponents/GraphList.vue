@@ -30,8 +30,13 @@ const GraphList = defineComponent({
 						emit("delete");
 						return;
 					}
-					if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+					if (event.key !== "ArrowUp" && event.key !== "ArrowDown" && event.key !== "Home" && event.key !== "End") return;
 					event.preventDefault();
+					if (event.key === "Home" || event.key === "End") {
+						const edge = event.key === "Home" ? names[0] : names[names.length - 1];
+						if (edge && edge !== props.selected) emit("select", edge);
+						return;
+					}
 					const index = names.indexOf(props.selected);
 					const step = event.key === "ArrowDown" ? 1 : -1;
 					const next = names[index + step] ?? (index < 0 ? names[0] : undefined);
