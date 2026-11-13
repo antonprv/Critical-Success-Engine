@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, DoubleSide, Material, MeshBasicMaterial, MeshBasicNodeMaterial, MeshLambertMaterial, MeshLambertNodeMaterial, MeshPhongMaterial, MeshPhongNodeMaterial, MeshPhysicalMaterial, MeshPhysicalNodeMaterial, MeshStandardMaterial, MeshStandardNodeMaterial, Scene, ShaderMaterial, Texture } from "three/webgpu";
+import { BoxGeometry, DoubleSide, Material, MeshBasicMaterial, MeshBasicNodeMaterial, MeshLambertMaterial, MeshLambertNodeMaterial, MeshPhongMaterial, MeshPhongNodeMaterial, MeshPhysicalMaterial, MeshPhysicalNodeMaterial, MeshStandardMaterial, MeshStandardNodeMaterial, ObjectSpaceNormalMap, Scene, ShaderMaterial, Texture } from "three/webgpu";
 import { float } from "three/tsl";
 import { PrepareStaticModelMaterial, PreserveStaticModelSurface } from "../Source/PrepareStaticModelMaterial";
 import { CsInstances } from "../Source/CsInstances";
@@ -13,6 +13,18 @@ import { CsScene } from "../Source/CsScene";
 import { GenerateGlsl, GenerateWgsl } from "../Source/Shaders";
 
 describe( "static model draw materials", () => {
+	it.each( [ MeshStandardMaterial, MeshStandardNodeMaterial, MeshPhysicalMaterial, MeshPhysicalNodeMaterial ] )( "declines object-space normal textures for %s without cloning", Type => {
+		const source = new Type( { normalMap: new Texture(), normalMapType: ObjectSpaceNormalMap } );
+		const clone = vi.spyOn( source, "clone" );
+		expect( PrepareStaticModelMaterial( source ) ).toBeNull();
+		expect( clone ).not.toHaveBeenCalled();
+		expect( source.normalMapType ).toBe( ObjectSpaceNormalMap );
+		const texture = source.normalMap;
+		source.normalMap = null;
+		const prepared = PrepareStaticModelMaterial( source );
+		expect( prepared ).not.toBeNull(); prepared!.dispose();
+		source.dispose(); texture!.dispose();
+	} );
 	it( "converts every supported stock material and independently clones node materials", () => {
 		for ( const Type of [ MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshPhongNodeMaterial, MeshStandardNodeMaterial, MeshPhysicalNodeMaterial ] ) {
 			const source = new Type( { color: 0x57a4de, side: DoubleSide, opacity: 0.4, transparent: true, vertexColors: true } );

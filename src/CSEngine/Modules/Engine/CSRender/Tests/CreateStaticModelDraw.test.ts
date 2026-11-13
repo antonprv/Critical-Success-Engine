@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshBasicNodeMaterial, Scene, ShaderMaterial, Texture } from "three/webgpu";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshBasicNodeMaterial, MeshStandardMaterial, ObjectSpaceNormalMap, Scene, ShaderMaterial, Texture } from "three/webgpu";
 import { CreateStaticModelDraw } from "../Source/CreateStaticModelDraw";
 import { CsInstances } from "../Source/CsInstances";
 import { GpuInstanceUpload } from "../Source/GpuInstanceUpload";
@@ -23,6 +23,22 @@ function fixture() {
 }
 
 describe( "owned static model draws", () => {
+	it( "declines object-space normals without leaving geometry, a mesh, a lease or a row", () => {
+		const f = fixture(),
+			scene = new Scene(),
+			upload = new GpuInstanceUpload( "storage" );
+		const texture = new Texture(),
+			material = new MeshStandardMaterial( { normalMap: texture, normalMapType: ObjectSpaceNormalMap } );
+		f.mesh.material = material;
+		const sourceDisposed = vi.spyOn( material, "dispose" ),
+			textureDisposed = vi.spyOn( texture, "dispose" );
+		const geometryDisposed = vi.spyOn( BoxGeometry.prototype, "dispose" );
+		expect( CreateStaticModelDraw( f.model, scene, scene, upload, 1, 3, pose, color ) ).toBeNull();
+		expect( geometryDisposed ).toHaveBeenCalledTimes( 1 ); expect( sourceDisposed ).not.toHaveBeenCalled(); expect( textureDisposed ).not.toHaveBeenCalled();
+		expect( scene.children ).toHaveLength( 0 ); expect( upload.Materials.Count ).toBe( 0 );
+		const owner = {}; upload.TakeEntitySlot( 3, owner ); upload.FreeEntitySlot( 3, owner );
+		geometryDisposed.mockRestore(); sourceDisposed.mockRestore(); textureDisposed.mockRestore(); material.dispose(); texture.dispose(); upload.Dispose();
+	} );
 	it.each( [ "storage", "texture" ] as const )( "owns %s draw resources and releases its row exactly once", kind => {
 		const f = fixture(),
 			scene = new Scene(),

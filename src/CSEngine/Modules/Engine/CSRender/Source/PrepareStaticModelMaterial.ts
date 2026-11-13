@@ -13,6 +13,7 @@ import {
 	MeshPhysicalNodeMaterial,
 	MeshStandardMaterial,
 	MeshStandardNodeMaterial,
+	ObjectSpaceNormalMap,
 	StandardNodeLibrary,
 	type NodeMaterial,
 } from "three/webgpu";
@@ -29,8 +30,9 @@ const library = new StandardNodeLibrary();
 
 /**
  * Makes an owned node material for a static model draw. Textures stay borrowed;
- * mutable material values are cloned. Custom shaders and displacement remain on
- * the original model path because instance attachment replaces shader nodes.
+ * mutable material values are cloned. Custom shaders, displacement and object-
+ * space normal textures remain on the original model path. Baked geometry and
+ * table transforms cannot preserve the latter's object-space normal basis.
  */
 export function PrepareStaticModelMaterial(
 	source: Material,
@@ -40,6 +42,7 @@ export function PrepareStaticModelMaterial(
 
 	if ( !type
 		|| fields.displacementMap
+		|| ( fields.normalMap && fields.normalMapType === ObjectSpaceNormalMap )
 		|| source.onBeforeCompile !== type.prototype.onBeforeCompile
 		|| source.customProgramCacheKey
 			!== type.prototype.customProgramCacheKey
