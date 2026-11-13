@@ -284,7 +284,7 @@ export class EditorSession {
 	public Paste(): string {
 		if (!this._clip) return "Copy an entity first.";
 		const copy = JSON.parse(JSON.stringify(this._clip)) as TextEntity;
-		copy.Name = NextCopyName(this.Scene.Entities.map((entry) => entry.Name), copy.Name);
+		copy.Name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), copy.Name);
 		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
 		const selected = this.Scene.Entities.findIndex((entry) => entry.Name === this.Selected);
 		const index = selected < 0 ? this.Scene.Entities.length : selected + 1;
