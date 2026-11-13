@@ -263,6 +263,16 @@ describe("inspector history", () => {
 		session.Scene.Entities.splice(0, 1);
 		expect(session.Undo()).toBe("Lamp 3 undone");
 		expect(session.Selected).toBe("Lamp 2");
+		session.Select("Camera");
+		expect(session.Reorder(1)).toBe("Camera stayed");
+		expect(session.Reorder(-1)).toContain("moved in the list");
+		expect(session.Names()[0]).toBe("Camera");
+		expect(session.Undo()).toBe("Camera undone");
+		expect(session.Names()).toEqual(["Lamp 2", "Camera"]);
+		expect(session.Redo()).toBe("Camera redone");
+		session.Scene.Entities.splice(0, 1);
+		expect(session.Undo()).toBe("Nothing to undo.");
+		expect(new EditorSession("Helper()").Reorder(-1)).toBe("Select an entity first.");
 		const plain = new EditorSession("Ent(\"Marker\", [])");
 		plain.Select("Marker");
 		expect(plain.Duplicate()).toBe("Marker 2 duplicated");

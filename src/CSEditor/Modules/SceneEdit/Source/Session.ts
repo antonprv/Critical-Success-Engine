@@ -242,6 +242,21 @@ export class EditorSession {
 		return `${copy.Name} deleted`;
 	}
 
+	/** Moves the selected entity one place up or down in the graph. */
+	public Reorder(delta: -1 | 1): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
+		const next = index + delta;
+		if (index < 0 || next < 0 || next >= this.Scene.Entities.length) return `${entity.Name} stayed`;
+		const [moved] = this.Scene.Entities.splice(index, 1);
+		if (!moved) return `${entity.Name} stayed`;
+		this.Scene.Entities.splice(next, 0, moved);
+		this._undo.push({ Kind: "order", Name: entity.Name, From: index, To: next });
+		this._redo.length = 0;
+		return `${entity.Name} moved in the list`;
+	}
+
 	/** Copies the selected entity under the next free "Name N". */
 	public Duplicate(): string {
 		const entity = this.Entity();
@@ -348,6 +363,16 @@ export class EditorSession {
 			this.Selected = next;
 			return true;
 		}
+		if (step.Kind === "order") {
+			const from = forward ? step.From : step.To;
+			const to = forward ? step.To : step.From;
+			if (this.Scene.Entities[from]?.Name !== step.Name) return false;
+			const [moved] = this.Scene.Entities.splice(from, 1);
+			if (!moved) return false;
+			this.Scene.Entities.splice(to, 0, moved);
+			this.Selected = step.Name;
+			return true;
+		}
 		if (step.Kind === "delete" || step.Kind === "spawn") {
 			const copy = JSON.parse(JSON.stringify(step.Entity)) as TextEntity;
 			const removing = step.Kind === "delete" ? forward : !forward;
@@ -400,7 +425,7 @@ export class EditorSession {
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
-		if (step.Kind === "move" || step.Kind === "position") return `${step.Name} ${done}`;
+		if (step.Kind === "move" || step.Kind === "position" || step.Kind === "order") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
@@ -443,6 +468,11 @@ type HistoryStep = {
 	Name: string;
 	Before: [number, number, number];
 	After: [number, number, number];
+} | {
+	Kind: "order";
+	Name: string;
+	From: number;
+	To: number;
 } | {
 	Kind: "rename";
 	Before: string;

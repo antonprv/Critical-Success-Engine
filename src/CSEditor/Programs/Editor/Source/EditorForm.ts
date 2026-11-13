@@ -112,6 +112,7 @@ export class EditorForm extends Form {
 		this.On("SceneMap", "undo", () => this.Undo());
 		this.On("GraphList", "redo", () => this.Redo());
 		this.On("SceneMap", "redo", () => this.Redo());
+		this.On("GraphList", "order", (delta) => this.OrderSelection(String(delta)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
@@ -426,6 +427,17 @@ export class EditorForm extends Form {
 
 	public Redo(): void {
 		this.Status(this._session.Redo());
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Moves the selected entity one step in the graph. The payload is "-1" or "1". */
+	public OrderSelection(delta: string): void {
+		if (delta !== "-1" && delta !== "1") {
+			this.Status("That move is not a step.");
+			return;
+		}
+		this.Status(this._session.Reorder(delta === "-1" ? -1 : 1));
 		this.ShowEntity();
 		this.SyncHistory();
 	}

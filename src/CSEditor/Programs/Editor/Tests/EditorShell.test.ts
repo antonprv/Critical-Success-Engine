@@ -280,6 +280,15 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Lamp 2 duplicated");
 		await chord(map, "z");
 		expect(Status(first.doc)).toBe("Lamp 2 undone");
+		first.form.OrderSelection("0");
+		expect(Status(first.doc)).toBe("That move is not a step.");
+		await chord(graph, "ArrowDown");
+		expect(Status(first.doc)).toBe("Lamp moved in the list");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toContain("\"Camera\",\"Lamp\"");
+		await chord(graph, "z");
+		expect(Status(first.doc)).toBe("Lamp undone");
+		await chord(graph, "ArrowUp");
+		expect(Status(first.doc)).toBe("Lamp stayed");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));
