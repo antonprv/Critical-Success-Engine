@@ -133,7 +133,9 @@ export class EditorSession {
 	public Rows(): InspectorRow[] {
 		const entity = this.Entity();
 		if (!entity) return [];
-		const rows: InspectorRow[] = [];
+		const rows: InspectorRow[] = [
+			{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
+		];
 		if (entity.Position) {
 			rows.push(
 				{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(entity.Position[0]) },
@@ -182,6 +184,7 @@ export class EditorSession {
 		const row = this.Rows().find((entry) => entry.Declared === declared);
 		if (!row) return "That field is not on this entity.";
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
+		if (declared === "Entity.Name") return this.Rename(text);
 		if (declared.startsWith("Transform.Position/")) {
 			return this.EditPosition(row.Name, declared, text);
 		}
@@ -208,6 +211,22 @@ export class EditorSession {
 			this._redo.length = 0;
 		}
 		return `${row.Name} set to ${text}`;
+	}
+
+	/** Renames the selected entity. An empty or duplicate name is refused. */
+	public Rename(next: string): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		const name = next.trim();
+		if (!name) return "Name needs text.";
+		if (name === entity.Name) return `Name set to ${name}`;
+		if (this.Scene.Entities.some((entry) => entry.Name === name)) return "That name is already used.";
+		const before = entity.Name;
+		entity.Name = name;
+		this.Selected = name;
+		this._undo.push({ Kind: "rename", Before: before, After: name });
+		this._redo.length = 0;
+		return `Name set to ${name}`;
 	}
 
 	/** Writes one Position axis and records undo for the full triple. */
@@ -269,8 +288,17 @@ export class EditorSession {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
-	/** Puts a move, position, field, or add snapshot back. A missing entity or component is refused. */
+	/** Puts a move, position, rename, field, or add snapshot back. A missing entity or component is refused. */
 	private Apply(step: HistoryStep, forward: boolean): boolean {
+		if (step.Kind === "rename") {
+			const current = forward ? step.Before : step.After;
+			const next = forward ? step.After : step.Before;
+			const renamed = this.Scene.Entities.find((entry) => entry.Name === current);
+			if (!renamed) return false;
+			renamed.Name = next;
+			this.Selected = next;
+			return true;
+		}
 		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
 		if (!entity) return false;
 		if (step.Kind === "move") {
@@ -301,6 +329,7 @@ export class EditorSession {
 	}
 
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
+		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "move" || step.Kind === "position") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
@@ -331,6 +360,10 @@ type HistoryStep = {
 	Name: string;
 	Before: [number, number, number];
 	After: [number, number, number];
+} | {
+	Kind: "rename";
+	Before: string;
+	After: string;
 } | {
 	Kind: "add";
 	Name: string;

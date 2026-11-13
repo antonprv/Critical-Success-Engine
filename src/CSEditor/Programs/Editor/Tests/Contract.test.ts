@@ -200,6 +200,27 @@ describe("inspector history", () => {
 		delete cleared.Scene.Entities[0]!.Position;
 		expect(cleared.Undo()).toBe("Nothing to undo.");
 	});
+
+	it("renames the selected entity and undoes the name", () => {
+		const session = new EditorSession();
+		session.Select("Lamp");
+		expect(session.Edit("Entity.Name", "Lamp")).toBe("Name set to Lamp");
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Edit("Entity.Name", "   ")).toBe("Name needs text.");
+		expect(session.Edit("Entity.Name", "Camera")).toBe("That name is already used.");
+		expect(session.Edit("Entity.Name", "Torch")).toBe("Name set to Torch");
+		expect(session.Selected).toBe("Torch");
+		expect(session.Names()).toEqual(["Torch", "Camera"]);
+		expect(session.Write()).toContain("Torch");
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Selected).toBe("Lamp");
+		expect(session.Names()).toEqual(["Lamp", "Camera"]);
+		expect(session.Redo()).toBe("Torch redone");
+		expect(session.Selected).toBe("Torch");
+		session.Scene.Entities.splice(0, session.Scene.Entities.length);
+		expect(session.Undo()).toBe("Nothing to undo.");
+		expect(new EditorSession("Helper()").Rename("X")).toBe("Select an entity first.");
+	});
 });
 
 describe("scene fixture text", () => {
