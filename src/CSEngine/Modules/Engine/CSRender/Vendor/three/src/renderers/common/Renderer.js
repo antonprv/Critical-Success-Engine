@@ -1654,7 +1654,8 @@ class Renderer {
 	 */
 	_bundleNeedsUpdate( bundleGroup, renderBundleData ) {
 
-		return renderBundleData.bundleGPU === undefined || bundleGroup.version !== renderBundleData.version;
+		return bundleGroup.static === false || renderBundleData.incomplete === true
+			|| renderBundleData.bundleGPU === undefined || bundleGroup.version !== renderBundleData.version;
 
 	}
 
@@ -1681,6 +1682,8 @@ class Renderer {
 		if ( renderBundleNeedsUpdate ) {
 
 			this.backend.beginBundle( renderContext );
+			// CSE: a pending pipeline must not make an empty bundle permanent.
+			renderBundleData.incomplete = false;
 
 			this._currentRenderBundle = renderBundle;
 
@@ -3618,7 +3621,8 @@ class Renderer {
 
 		}
 
-		if ( object.isBundleGroup === true && this.backend.beginBundle !== undefined ) {
+		// CSE: compilation visits the objects, not a previously cached draw list.
+		if ( object.isBundleGroup === true && this.backend.beginBundle !== undefined && this._compilationPromises === null ) {
 
 			const baseRenderList = renderList;
 
@@ -4200,6 +4204,10 @@ class Renderer {
 			this.backend.draw( renderObject, this.info );
 
 			if ( refreshType !== RenderObjectRefreshType.NONE ) this._nodes.updateAfter( renderObject );
+
+		} else if ( this._currentRenderBundle !== null ) {
+
+			this.backend.get( this._currentRenderBundle ).incomplete = true;
 
 		}
 

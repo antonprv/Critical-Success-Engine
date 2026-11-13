@@ -45,8 +45,16 @@ import {
  * (CsScene.Passes).
  */
 interface PassRenderer {
-	setRenderTarget( target: RenderTarget | null ): void;
+	setRenderTarget( target: RenderTarget | null, cubeFace?: number,
+		mipmap?: number ): void;
 	getRenderTarget(): RenderTarget | null;
+	getActiveCubeFace?(): number;
+	getActiveMipmapLevel?(): number;
+	_precompilationState?: {
+		previousTarget: RenderTarget | null;
+		previousCubeFace: number;
+		previousMipmap: number;
+	} | null;
 	setClearColor( color: Color, alpha: number ): void;
 	getClearColor( target: Color ): Color;
 	getClearAlpha(): number;
@@ -511,6 +519,8 @@ export class CsRenderer {
 		camera.updateProjectionMatrix();
 		const renderer = this._three as unknown as PassRenderer;
 		const previous = renderer.getRenderTarget();
+		const cubeFace = renderer.getActiveCubeFace?.() ?? 0;
+		const mipmap = renderer.getActiveMipmapLevel?.() ?? 0;
 		let compiling: Promise<void>;
 
 		try {
@@ -523,8 +533,18 @@ export class CsRenderer {
 				camera,
 				context.Scene,
 			);
+			// Its first async work item can still hold the temporary target
+			// in its exit snapshot. Restore the caller's state there too, so
+			// a later compiler continuation cannot redirect live frames.
+			const state = renderer._precompilationState;
+
+			if ( state ) {
+				state.previousTarget = previous;
+				state.previousCubeFace = cubeFace;
+				state.previousMipmap = mipmap;
+			}
 		} finally {
-			renderer.setRenderTarget( previous );
+			renderer.setRenderTarget( previous, cubeFace, mipmap );
 		}
 		await compiling;
 	}

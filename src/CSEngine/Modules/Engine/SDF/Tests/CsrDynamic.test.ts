@@ -29,6 +29,19 @@ function Edits(): Float32Array {
 }
 
 describe( "the SDF world's shading state", () => {
+	it.each( [ true, false ] )( "records active world commands dynamically and restores a %s static policy", initial => {
+		const scene = new CsScene(); scene.StaticBundle.static = initial;
+		const receiver = new CsSdfRenderReceiver( scene );
+		const version = scene.StaticBundle.version;
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		expect( scene.StaticBundle.static ).toBe( false );
+		expect( scene.StaticBundle.version ).toBeGreaterThan( version );
+		receiver.Handle( { Type: "begin", Epoch: 2, Settings: null } );
+		expect( scene.StaticBundle.static ).toBe( initial );
+		receiver.Handle( { Type: "begin", Epoch: 3, Settings: { Shadows: true } } );
+		expect( scene.StaticBundle.static ).toBe( false );
+		receiver.Dispose(); expect( scene.StaticBundle.static ).toBe( initial );
+	} );
 	it.each( [ "Mesh", "March" ] as const )( "applies compact regions to the full %s volume", ( Tier ) => {
 		const receiver = new CsSdfRenderReceiver( new CsScene(), { Tier } );
 		const volume = {

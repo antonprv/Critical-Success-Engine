@@ -116,6 +116,9 @@ export class CsSdfRenderReceiver {
 
 	private _world: World | null = null;
 
+	/** Restore the caller's bundle policy when the SDF world is removed. */
+	private readonly _bundleWasStatic: boolean;
+
 	private _epoch = 0;
 
 	private readonly _spheres = new Float32Array( MaxOccluders * 4 );
@@ -144,6 +147,7 @@ export class CsSdfRenderReceiver {
 		private readonly _options: CsSdfReceiverOptions = {},
 	) {
 		this._layer = new CsSdfMeshLayer( _scene.Scene, null, _options );
+		this._bundleWasStatic = _scene.StaticBundle.static;
 	}
 
 	public get Layer(): CsSdfMeshLayer {
@@ -421,6 +425,11 @@ export class CsSdfRenderReceiver {
 
 	/** Drops the old scene; `shadows` null: the new one has no SDF world. */
 	private Reset( shadows: boolean | null ): void {
+		// Chunks, hulls, march and grass change draw ranges or visibility as
+		// this frame is prepared. Their command lists must be recorded again.
+		this._scene.StaticBundle.static = shadows === null
+			? this._bundleWasStatic : false;
+		this._scene.StaticBundle.needsUpdate = true;
 		this._releaseWarm?.();
 		this._releaseWarm = null;
 		const old = this._world;
