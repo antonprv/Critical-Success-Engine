@@ -235,6 +235,19 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Camera");
 		await key("l");
 		expect(Status(first.doc)).toBe("Lamp");
+		const map = document.querySelector("[data-scene-map]") as HTMLElement;
+		const mapKey = async (name: string) => {
+			map.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+			await flushPromises();
+		};
+		await mapKey("c");
+		expect(Status(first.doc)).toBe("Camera");
+		await mapKey("c");
+		expect(Status(first.doc)).toBe("Camera");
+		await mapKey("l");
+		expect(Status(first.doc)).toBe("Lamp");
+		await mapKey("z");
+		expect(Status(first.doc)).toBe("Lamp");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));

@@ -27,6 +27,24 @@ const SceneMap = defineComponent({
 				emit("delete");
 				return;
 			}
+			if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
+				let names: string[] = [];
+				try {
+					names = (JSON.parse(props.marks) as Mark[]).map((mark) => mark.Name);
+				} catch {
+					names = [];
+				}
+				const letter = event.key.toLocaleLowerCase();
+				const start = names.indexOf(props.selected);
+				for (let offset = 1; offset <= names.length; offset++) {
+					const name = names[(Math.max(0, start) + offset) % names.length];
+					if (name?.toLocaleLowerCase().startsWith(letter) && name !== props.selected) {
+						event.preventDefault();
+						emit("select", name);
+						return;
+					}
+				}
+			}
 			const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
 			const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
 			if (!horizontal && !vertical) return;
