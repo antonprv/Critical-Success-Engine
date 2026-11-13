@@ -14,7 +14,7 @@ const SceneMap = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
 	},
-	emits: ["select", "move", "drop", "nudge"],
+	emits: ["select", "move", "drop", "nudge", "delete"],
 	setup(props, { emit }) {
 		const onDrop = (event: DragEvent) => {
 			event.preventDefault();
@@ -22,6 +22,11 @@ const SceneMap = defineComponent({
 		};
 		const onDragover = (event: DragEvent) => event.preventDefault();
 		const onKeydown = (event: KeyboardEvent) => {
+			if (event.key === "Delete" || event.key === "Backspace") {
+				event.preventDefault();
+				emit("delete");
+				return;
+			}
 			const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
 			const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
 			if (!horizontal && !vertical) return;

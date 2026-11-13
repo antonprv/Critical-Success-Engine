@@ -11,7 +11,7 @@ const GraphList = defineComponent({
 		names: { type: String, default: "[]", ui: "Names" },
 		selected: { type: String, default: "", ui: "Selected" },
 	},
-	emits: ["select", "drop"],
+	emits: ["select", "drop", "delete"],
 	setup(props, { emit }) {
 		return () => {
 			const names = JSON.parse(props.names) as string[];
@@ -22,6 +22,12 @@ const GraphList = defineComponent({
 				onDrop: (event: DragEvent) => {
 					event.preventDefault();
 					emit("drop", event.dataTransfer?.getData("text/plain") ?? "");
+				},
+				tabindex: 0,
+				onKeydown: (event: KeyboardEvent) => {
+					if (event.key !== "Delete" && event.key !== "Backspace") return;
+					event.preventDefault();
+					emit("delete");
 				},
 			}, names.map((name) => h("button", {
 				type: "button",

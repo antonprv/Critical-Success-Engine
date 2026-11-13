@@ -236,6 +236,14 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("\"X\":1");
 		Click(first.doc, "undo");
 		expect(Status(first.doc)).toBe("Lamp 2 undone");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("GraphList").Events.Emit("delete");
+		expect(Status(first.doc)).toBe("Lamp deleted");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Lamp undone");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("SceneMap").Events.Emit("delete");
+		expect(Status(first.doc)).toBe("Lamp deleted");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Lamp undone");
 		expect(first.doc.Controller<MenuController>("Menu").Find("delete-entity")!.Disabled).toBe(false);
 		Click(first.doc, "delete-entity");
 		expect(Status(first.doc)).toBe("Lamp deleted");
