@@ -102,6 +102,14 @@ describe("editor session", () => {
 		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(false);
 		expect(session.Redo()).toBe("FixedCamera redone");
 		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(true);
+		expect(session.Rows().find((row) => row.Declared === "FixedCamera" && row.Removable)?.Text).toBe("comp");
+		expect(session.Remove("FixedCamera")).toBe("FixedCamera removed");
+		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(false);
+		expect(session.Undo()).toBe("FixedCamera undone");
+		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(true);
+		expect(session.Redo()).toBe("FixedCamera redone");
+		expect(lamp?.Components.some((component) => component.Type === "FixedCamera")).toBe(false);
+		expect(session.Remove("Missing")).toBe("That component is not on this entity.");
 		expect(session.Write()).toContain("Lamp");
 		const loop: { Self?: unknown; } = {};
 		loop.Self = loop;
@@ -110,6 +118,7 @@ describe("editor session", () => {
 		const empty = new EditorSession("Helper()");
 		expect(empty.Rows()).toEqual([]);
 		expect(empty.Add("MeshRenderer")).toBe("Select an entity first.");
+		expect(empty.Remove("MeshRenderer")).toBe("Select an entity first.");
 		expect(empty.Edit("MeshRenderer.Power", "1")).toBe("That field is not on this entity.");
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Content).toEqual(["Content/A.mesh"]);
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Source).toEqual(["Source/A.ts"]);

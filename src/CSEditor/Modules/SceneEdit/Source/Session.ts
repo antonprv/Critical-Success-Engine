@@ -43,6 +43,8 @@ export interface InspectorRow {
 	Declared: string;
 	Editable: boolean;
 	Text: string;
+	/** Component header rows can be removed from the entity. */
+	Removable?: boolean;
 }
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
@@ -140,14 +142,13 @@ export class EditorSession {
 			);
 		}
 		for (const component of entity.Components) {
+			rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
 			const className = component.Type.split(".").pop() ?? component.Type;
 			const known = this._types.get(className);
 			const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? this._csharp : this._typescript, className);
 			const language = known?.Language ?? component.Kind;
 			const fields = language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
-			if (fields.Fields.length === 0) {
-				rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind });
-			} else for (const field of fields.Fields) {
+			for (const field of fields.Fields) {
 				const head = `${component.Type}.${field.Declared}`;
 				const value = component.Props[field.Declared];
 				if (value !== null && typeof value === "object") {
@@ -242,6 +243,24 @@ export class EditorSession {
 		return `${name} added`;
 	}
 
+	/** Removes one component from the selected entity. Undo puts it back at the same index. */
+	public Remove(type: string): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		const index = entity.Components.findIndex((entry) => entry.Type === type);
+		if (index < 0) return "That component is not on this entity.";
+		const component = entity.Components[index]!;
+		entity.Components.splice(index, 1);
+		this._undo.push({
+			Kind: "remove",
+			Name: entity.Name,
+			Component: JSON.parse(JSON.stringify(component)) as TextComponent,
+			Index: index,
+		});
+		this._redo.length = 0;
+		return `${type} removed`;
+	}
+
 	public Write(): string {
 		return WriteScene(this.Scene);
 	}
@@ -263,6 +282,15 @@ export class EditorSession {
 		} else if (step.Kind === "add") {
 			if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
 			else if (!RemoveAdded(entity, step.Component)) return false;
+		} else if (step.Kind === "remove") {
+			const copy = JSON.parse(JSON.stringify(step.Component)) as TextComponent;
+			if (forward) {
+				if (entity.Components[step.Index]?.Type === step.Component.Type && entity.Components[step.Index]?.Kind === step.Component.Kind) {
+					entity.Components.splice(step.Index, 1);
+				} else if (!RemoveAdded(entity, step.Component)) return false;
+			} else {
+				entity.Components.splice(Math.min(step.Index, entity.Components.length), 0, copy);
+			}
 		} else {
 			const component = entity.Components.find((entry) => entry.Type === step.Type);
 			if (!component) return false;
@@ -274,7 +302,7 @@ export class EditorSession {
 
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "move" || step.Kind === "position") return `${step.Name} ${done}`;
-		if (step.Kind === "add") return `${step.Component.Type} ${done}`;
+		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
 	}
@@ -307,6 +335,11 @@ type HistoryStep = {
 	Kind: "add";
 	Name: string;
 	Component: TextComponent;
+} | {
+	Kind: "remove";
+	Name: string;
+	Component: TextComponent;
+	Index: number;
 } | {
 	Kind: "field";
 	Name: string;

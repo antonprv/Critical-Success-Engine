@@ -103,7 +103,9 @@ export class EditorForm extends Form {
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
+		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
+		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.ShowBrowser("content");
 		this.LoadPlugins();
@@ -534,7 +536,14 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	/** A script dropped on the graph adds its class when that class is a component. */
+	/** Removes one component from the selected entity. */
+	public RemoveFromSelection(type: string): void {
+		this.Status(this._session.Remove(type));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** A script dropped on the graph or scene map adds its class when that class is a component. */
 	public DropScript(path: string): void {
 		const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 		const file = path.slice(cut + 1);

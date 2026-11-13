@@ -2,9 +2,9 @@
 <script lang="ts">
 import { defineComponent, h } from "vue";
 
-interface Row { Name: string; Declared: string; Editable: boolean; Text: string; }
+interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; }
 
-/** Public Expose fields can be typed. Private fields are text only. */
+/** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
 	name: "InspectorPane",
 	inheritAttrs: false,
@@ -13,7 +13,7 @@ const InspectorPane = defineComponent({
 		rows: { type: String, default: "[]", ui: "Rows" },
 		catalog: { type: String, default: "[]", ui: "Catalog" },
 	},
-	emits: ["edit", "add"],
+	emits: ["edit", "add", "remove"],
 	setup(props, { emit }) {
 		return () => {
 			const rows = JSON.parse(props.rows) as Row[];
@@ -26,7 +26,13 @@ const InspectorPane = defineComponent({
 							value: row.Text,
 							onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
 						})
-						: h("span", row.Text),
+						: row.Removable
+							? h("button", {
+								type: "button",
+								class: "editor-inspector__remove",
+								onClick: () => emit("remove", row.Declared),
+							}, "Remove")
+							: h("span", row.Text),
 				])),
 				h("label", { class: "editor-inspector__add" }, [
 					"Add component",
@@ -52,6 +58,7 @@ export default InspectorPane;
 
 <style>
 .editor-inspector { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
-.editor-inspector__row, .editor-inspector__add { display: flex; justify-content: space-between; gap: 8px; }
+.editor-inspector__row, .editor-inspector__add { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .editor-inspector input, .editor-inspector select { width: 96px; color: inherit; background: transparent; border: 1px solid currentColor; }
+.editor-inspector__remove { appearance: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: default; padding: 2px 8px; }
 </style>

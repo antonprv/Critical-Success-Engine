@@ -299,6 +299,15 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("StreakTracker added");
 		Click(first.doc, "undo");
 		expect(Status(first.doc)).toBe("StreakTracker undone");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("SceneMap").Events.Emit("drop", "Source/StreakTracker.ts");
+		expect(Status(first.doc)).toBe("StreakTracker added");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("remove", "StreakTracker");
+		expect(Status(first.doc)).toBe("StreakTracker removed");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("StreakTracker undone");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"]).toContain("\"Removable\":true");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("remove", "Nope");
+		expect(Status(first.doc)).toBe("That component is not on this entity.");
 		expect(rows).toContain("_streak");
 		expect(rows).toContain("Position.x");
 		expect(rows).toContain("1.6");

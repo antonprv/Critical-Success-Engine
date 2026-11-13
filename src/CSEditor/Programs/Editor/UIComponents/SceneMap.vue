@@ -14,12 +14,21 @@ const SceneMap = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
 	},
-	emits: ["select", "move"],
+	emits: ["select", "move", "drop"],
 	setup(props, { emit }) {
+		const onDrop = (event: DragEvent) => {
+			event.preventDefault();
+			emit("drop", event.dataTransfer?.getData("text/plain") ?? "");
+		};
+		const onDragover = (event: DragEvent) => event.preventDefault();
 		return () => {
 			const marks = JSON.parse(props.marks) as Mark[];
-			if (!props.active) return h("div", { class: "editor-map", "data-scene-map": "true" });
-			if (marks.length === 0) return h("div", { class: "editor-map", "data-scene-map": "true" }, "No positions");
+			if (!props.active) {
+				return h("div", { class: "editor-map", "data-scene-map": "true", onDragover, onDrop });
+			}
+			if (marks.length === 0) {
+				return h("div", { class: "editor-map", "data-scene-map": "true", onDragover, onDrop }, "No positions");
+			}
 			const xs = marks.map((mark) => mark.X);
 			const zs = marks.map((mark) => mark.Z);
 			const minX = Math.min(...xs) - 2;
@@ -32,6 +41,8 @@ const SceneMap = defineComponent({
 				class: "editor-map",
 				"data-scene-map": "true",
 				viewBox: `0 0 ${width} ${height}`,
+				onDragover,
+				onDrop,
 			}, marks.map((mark) => h("g", {
 				class: mark.Name === props.selected ? "editor-map__mark editor-map__mark--selected" : "editor-map__mark",
 				transform: `translate(${mark.X - minX} ${maxZ - mark.Z})`,
