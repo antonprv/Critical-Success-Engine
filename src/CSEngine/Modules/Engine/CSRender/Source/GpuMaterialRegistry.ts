@@ -58,6 +58,15 @@ export class GpuMaterialRegistry {
 		}
 	}
 
+	/** Visit each active borrowed material once, regardless of lease count. */
+	public ForEach(
+		visit: ( material: Material, index: number ) => void,
+	): void {
+		for ( const [ index, record ] of this._records ) {
+			visit( record.Material, index );
+		}
+	}
+
 	/** The active borrowed material, or null for unknown/released indices. */
 	public Get( index: number ): Material | null {
 		return this._records.get( index )?.Material ?? null;

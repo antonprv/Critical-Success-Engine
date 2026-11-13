@@ -16,6 +16,7 @@ import {
 	type GpuInstanceDirty,
 } from "./GpuInstanceTable";
 import { GpuMaterialRegistry } from "./GpuMaterialRegistry";
+import { GpuMaterialUpload } from "./GpuMaterialUpload";
 
 /** One slot is this many vec4s: 40 floats. */
 export const GpuInstanceVec4s = GpuInstanceFloats / 4;
@@ -30,6 +31,9 @@ export interface GpuInstanceUploadResult {
 }
 
 type NodeLike = {
+	x: NodeLike;
+	y: NodeLike;
+	z: NodeLike;
 	add( other: unknown ): NodeLike;
 	mul( other: unknown ): NodeLike;
 	element( index: unknown ): NodeLike;
@@ -104,6 +108,15 @@ export class GpuInstanceUpload {
 
 	public readonly Materials: GpuMaterialRegistry;
 
+	public readonly MaterialUpload: GpuMaterialUpload;
+
+	private readonly _ownsMaterialUpload: boolean;
+
+	private readonly _surfaceNodes = new WeakMap<
+		object,
+		Map<string, unknown>
+	>();
+
 	private readonly _materialOwners = new Map<object, {
 		Index: number;
 		Token: object;
@@ -130,10 +143,14 @@ export class GpuInstanceUpload {
 		kind: GpuInstanceKind,
 		table = new GpuInstanceTable(),
 		materials = new GpuMaterialRegistry(),
+		materialUpload?: GpuMaterialUpload,
 	) {
 		this.Kind = kind;
 		this.Table = table;
 		this.Materials = materials;
+		this._ownsMaterialUpload = materialUpload === undefined;
+		this.MaterialUpload = materialUpload
+			?? new GpuMaterialUpload( kind, materials );
 	}
 
 	/** The storage buffer, once the table has been claimed. */
@@ -175,7 +192,7 @@ export class GpuInstanceUpload {
 	/** An isolated table for callers without an engine render slot. */
 	public get Pooled(): GpuInstanceUpload {
 		this._pooled ??= new GpuInstanceUpload(
-			this.Kind, undefined, this.Materials,
+			this.Kind, undefined, this.Materials, this.MaterialUpload,
 		);
 		return this._pooled;
 	}
@@ -245,6 +262,7 @@ export class GpuInstanceUpload {
 	 * leaves the GPU resource alone.
 	 */
 	public Publish(): GpuInstanceUploadResult | null {
+		this.MaterialUpload.Publish();
 		this._pooled?.Publish();
 		const dirty = this.Table.Dirty();
 
@@ -302,6 +320,43 @@ export class GpuInstanceUpload {
 		material.colorNode = T.Fn( () => T.sRGBTransferEOTF(
 			T.vec3( this.Color( slot() ) ),
 		) )();
+		this.AttachSurface( material, slot );
+	}
+
+	private AttachSurface( material: object, slot: () => NodeLike ): void {
+		const surface = material as Record<string, unknown>;
+		let previous = this._surfaceNodes.get( material );
+
+		if ( !previous ) {
+			previous = new Map();
+			this._surfaceNodes.set( material, previous );
+		}
+		const fields = [
+			[ "opacityNode", "alphaMap", 0, "x" ],
+			[ "roughnessNode", "roughnessMap", 0, "y" ],
+			[ "metalnessNode", "metalnessMap", 0, "z" ],
+			[ "emissiveNode", "emissiveMap", 1, "rgb" ],
+		] as const;
+
+		for ( const [ field, map, column, component ] of fields ) {
+			if ( !( field in surface ) || surface[map]
+				|| ( surface[field] != null
+					&& surface[field] !== previous.get( field ) ) ) {
+				continue;
+			}
+			const node = T.Fn( () => {
+				const id = this.MaterialId( slot() ).x;
+				const value = this.MaterialUpload.ReadNode(
+					id,
+					column,
+				) as NodeLike;
+
+				return component === "rgb" ? T.vec3( value ) : value[component];
+			} )();
+
+			surface[field] = node;
+			previous.set( field, node );
+		}
 	}
 
 	public Dispose(): void {
@@ -309,6 +364,9 @@ export class GpuInstanceUpload {
 		this._pooled = null;
 		for ( const owner of this._materialOwners.keys() ) {
 			this.FreeMaterial( owner );
+		}
+		if ( this._ownsMaterialUpload ) {
+			this.MaterialUpload.Dispose();
 		}
 		this._owners.clear();
 		this._texture?.dispose();
@@ -338,6 +396,17 @@ export class GpuInstanceUpload {
 		);
 
 		return T.mat4( column( 0 ), column( 1 ), column( 2 ), column( 3 ) );
+	}
+
+	/** The identity at float36, used to index shared material parameters. */
+	private MaterialId( slot: NodeLike ): NodeLike {
+		if ( this.Kind === "storage" ) {
+			return this._storage!.element(
+				T.int( slot ).mul( GpuInstanceVec4s )
+					.add( 9 ),
+			);
+		}
+		return T.textureLoad( this._textureNode, T.ivec2( 9, T.int( slot ) ) );
 	}
 
 	/** RGB at floats 32..34, one vec4 past the two matrices. */
