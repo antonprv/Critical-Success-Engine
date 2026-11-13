@@ -247,6 +247,7 @@ export class EditorSession {
 		if (!entity) return "Select an entity first.";
 		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
 		copy.Name = NextCopyName(this.Scene.Entities.map((entry) => entry.Name), entity.Name);
+		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
 		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name) + 1;
 		this.Scene.Entities.splice(index, 0, copy);
 		this._undo.push({

@@ -248,6 +248,7 @@ describe("inspector history", () => {
 		expect(session.Duplicate()).toBe("Lamp 2 duplicated");
 		expect(session.Selected).toBe("Lamp 2");
 		expect(session.Names()).toEqual(["Lamp", "Lamp 2", "Camera"]);
+		expect(session.Scene.Entities[1]?.Position).toEqual([1, 1, 0]);
 		expect(session.Scene.Entities[1]?.Components.map((component) => component.Type)).toEqual(
 			session.Scene.Entities[0]?.Components.map((component) => component.Type),
 		);
@@ -262,6 +263,10 @@ describe("inspector history", () => {
 		session.Scene.Entities.splice(0, 1);
 		expect(session.Undo()).toBe("Lamp 3 undone");
 		expect(session.Selected).toBe("Lamp 2");
+		const plain = new EditorSession("Ent(\"Marker\", [])");
+		plain.Select("Marker");
+		expect(plain.Duplicate()).toBe("Marker 2 duplicated");
+		expect(plain.Scene.Entities[1]?.Position).toBeUndefined();
 	});
 
 	it("adds an empty entity and undoes it", () => {
