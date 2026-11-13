@@ -11,7 +11,7 @@ const GraphList = defineComponent({
 		names: { type: String, default: "[]", ui: "Names" },
 		selected: { type: String, default: "", ui: "Selected" },
 	},
-	emits: ["select", "drop", "delete", "create", "duplicate"],
+	emits: ["select", "drop", "delete", "create", "duplicate", "undo", "redo"],
 	setup(props, { emit }) {
 		return () => {
 			const names = JSON.parse(props.names) as string[];
@@ -38,6 +38,16 @@ const GraphList = defineComponent({
 					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
 						event.preventDefault();
 						emit("duplicate");
+						return;
+					}
+					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+						event.preventDefault();
+						emit(event.shiftKey ? "redo" : "undo");
+						return;
+					}
+					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+						event.preventDefault();
+						emit("redo");
 						return;
 					}
 					if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
