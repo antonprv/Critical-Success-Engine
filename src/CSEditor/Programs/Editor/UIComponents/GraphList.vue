@@ -25,9 +25,17 @@ const GraphList = defineComponent({
 				},
 				tabindex: 0,
 				onKeydown: (event: KeyboardEvent) => {
-					if (event.key !== "Delete" && event.key !== "Backspace") return;
+					if (event.key === "Delete" || event.key === "Backspace") {
+						event.preventDefault();
+						emit("delete");
+						return;
+					}
+					if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
 					event.preventDefault();
-					emit("delete");
+					const index = names.indexOf(props.selected);
+					const step = event.key === "ArrowDown" ? 1 : -1;
+					const next = names[index + step] ?? (index < 0 ? names[0] : undefined);
+					if (next) emit("select", next);
 				},
 			}, names.map((name) => h("button", {
 				type: "button",

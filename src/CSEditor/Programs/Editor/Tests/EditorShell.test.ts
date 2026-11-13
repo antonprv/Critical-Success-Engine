@@ -200,6 +200,21 @@ describe("editor shell", () => {
 		first.form.EditField("not json");
 		first.form.EditField("{}");
 		expect(Status(first.doc)).toBe("That field is not on this entity.");
+		const graph = document.querySelector("[data-graph-list]") as HTMLElement;
+		const key = async (name: string) => {
+			graph.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+			await flushPromises();
+		};
+		await key("ArrowDown");
+		expect(Status(first.doc)).toBe("Camera");
+		await key("ArrowDown");
+		expect(Status(first.doc)).toBe("Camera");
+		await key("ArrowUp");
+		expect(Status(first.doc)).toBe("Lamp");
+		await key("ArrowUp");
+		expect(Status(first.doc)).toBe("Lamp");
+		await key("Enter");
+		expect(Status(first.doc)).toBe("Lamp");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));
