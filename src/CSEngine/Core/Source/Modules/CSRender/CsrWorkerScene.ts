@@ -18,6 +18,7 @@ import {
 	type CsShape,
 } from "@cse/render";
 import { FMath } from "@cse/fastmath";
+import { DoubleSide } from "three/webgpu";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../../Engine/Diagnostics/Trace";
 import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
@@ -524,7 +525,7 @@ type Primitive = Exclude<
  * spawn that came after it).
  */
 type Entry =
-	| { Pool: CsInstances; Slot: number; }
+	| { Pool: CsInstances; Slot: number; Release?: () => void; }
 	| { Own: true; }
 	| { Light: true; }
 	| { Loading: true; Pose: FlatTransform; };
@@ -537,8 +538,9 @@ const FlushPool = ( pool: CsInstances ): void => pool.Flush();
 /**
  * The engine's entities in a CsScene:
  * primitives of one shape and size share one pool of instances (one draw
- * call for all), triangle soups and glTF models are entities of their own (a
- * model loaded once per address, then copied; its spawn reported through
+ * call for all). Bound triangle soups use private instance draws; the legacy
+ * path and glTF models remain scene-owned (a model loaded once per address,
+ * then copied; its spawn reported through
  * {@link OnGltfLoaded}).
  */
 export class CsrRegistry implements WorkerRegistry {
@@ -707,6 +709,9 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private readonly _pools = new Map<string, CsInstances>();
 
+	/** Private triangle draws never enter the shared geometry arena/batch. */
+	private readonly _triangles = new Set<CsInstances>();
+
 	private readonly _cull = ( pool: CsInstances ): void => {
 		pool.Cull( this._scene.Camera );
 	};
@@ -748,14 +753,17 @@ export class CsrRegistry implements WorkerRegistry {
 		// a kept callback: no iterator a frame)
 		_scene.BeforeRender.push( () => {
 			this._pools.forEach( FlushPool );
+			this._triangles.forEach( FlushPool );
 			// A stopped instance still uploads its settled previous matrix.
 			this._upload?.Publish();
 			this._pools.forEach( this._cull );
+			this._triangles.forEach( this._cull );
 			// A frozen WebGPU render bundle stops drawing these pools after a
 			// few seconds (third-person and top-down, 2026-11-07). Record it
 			// again every frame until a replay keeps the same picture.
 			this._scene.StaticBundle.needsUpdate = true;
 			this._pools.forEach( this._settle );
+			this._triangles.forEach( this._settle );
 			this._queue.Clear();
 			this._drawnCount = 0;
 			this._pools.forEach( this._submit );
@@ -821,6 +829,16 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 		switch ( mesh.shape ) {
 			case RendMesh.Triangles:
+				if ( this._pooled && this._upload && slot >= 0 ) {
+					this.SpawnTriangle(
+						id,
+						mesh.vertices,
+						transform,
+						color,
+						slot,
+					);
+					return;
+				}
 				this._scene.Spawn(
 					id,
 					{ Kind: "Triangles", Vertices: mesh.vertices },
@@ -915,6 +933,7 @@ export class CsrRegistry implements WorkerRegistry {
 					Slot: number;
 				} ).Slot = entry.Slot;
 			}
+			entry.Release?.();
 		} else if ( "Own" in entry ) {
 			this._scene.Remove( id );
 		} else if ( "Light" in entry ) {
@@ -952,13 +971,19 @@ export class CsrRegistry implements WorkerRegistry {
 		const entry = this._entries.get( id );
 
 		if ( entry && "Pool" in entry ) {
-			return { ...entry.Pool.Describe( entry.Slot ), Batched: true };
+			return {
+				...entry.Pool.Describe( entry.Slot ),
+				Batched: !entry.Release,
+			};
 		}
 		return null;
 	}
 
 	public Clear(): void {
 		for ( const [ id, entry ] of this._entries ) {
+			if ( "Pool" in entry ) {
+				entry.Release?.();
+			}
 			if ( "Light" in entry ) {
 				this._scene.Lights.Remove( id );
 			}
@@ -1119,6 +1144,48 @@ export class CsrRegistry implements WorkerRegistry {
 					+ `load: ${ error.message }`,
 			);
 		} );
+	}
+
+	/** One owned triangle draw, addressed by the engine render slot. */
+	private SpawnTriangle(
+		id: number,
+		vertices: number[],
+		pose: FlatTransform,
+		color: Tuple3 | undefined,
+		slot: number,
+	): void {
+		const geometry = CsScene.Shaped(
+			{ Kind: "Triangles", Vertices: vertices },
+		);
+		const material = this._scene.Shaded( CsScene.Lit() );
+
+		if ( color !== undefined ) {
+			material.side = DoubleSide;
+		}
+		const pool = new CsInstances(
+			this._scene.Scene, geometry, material, 1, this._upload,
+			this._scene.StaticBundle, true,
+		);
+
+		const release = (): void => {
+			this._triangles.delete( pool );
+			pool.Dispose();
+			this._scene.ForgetMaterial( material );
+			geometry.dispose();
+			material.dispose();
+		};
+
+		try {
+			const local = pool.Add( id, pose, color ?? DefaultColor, slot );
+
+			this._triangles.add( pool );
+			this.SetEntry( id, { Pool: pool, Slot: local, Release: release } );
+		} catch ( error ) {
+			release();
+			this._slotOf.delete( id );
+			delete this._idBySlot[slot];
+			throw error;
+		}
 	}
 
 	/** The pool of a primitive's shape and size (made on first use). */

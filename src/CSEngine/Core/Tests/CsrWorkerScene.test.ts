@@ -52,6 +52,79 @@ const Init = ( more: Record<string, unknown> = {} ) => ( {
 } ) as Parameters<typeof CsrWorkerScene.Create>[0];
 
 describe( "the render worker's scene on CSRender", () => {
+	it( "cleans a rejected private triangle without releasing another upload owner's slot", async () => {
+		const { Make } = Three();
+		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
+		const upload = scene.InstanceUpload!,
+			owner = {};
+		const triangle = { shape: RendMesh.Triangles as const, vertices: [ -1, 0, 0, 1, 0, 0, 0, 1, 0 ] };
+		const forget = vi.spyOn( scene.Csr, "ForgetMaterial" );
+
+		upload.TakeEntitySlot( 11, owner );
+		expect( () => registry.Spawn( 1, triangle, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], 11 ) ).toThrow( /already/ );
+		expect( upload.Materials.Count ).toBe( 0 );
+		expect( scene.Csr.StaticBundle.children ).toHaveLength( 0 );
+		expect( forget ).toHaveBeenCalledOnce();
+		expect( registry.Describe( 1 ) ).toBeNull();
+		expect( () => upload.TakeEntitySlot( 11, {} ) ).toThrow( /already/ );
+		upload.FreeEntitySlot( 11, owner );
+		registry.Spawn( 1, triangle, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 11 );
+		scene.Csr.BeforeRender.forEach( f => f() );
+		expect( upload.Table.Data[11 * 40 + 12] ).toBe( 2 );
+		registry.Clear();
+		expect( upload.Materials.Count ).toBe( 0 );
+	} );
+
+	it( "keeps a triangle's GPU row and releases its private draw and resources exactly once", async () => {
+		const { Make } = Three();
+		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
+		const upload = scene.InstanceUpload!;
+		const triangle = { shape: RendMesh.Triangles as const, vertices: [ -1, 0, 0, 1, 0, 0, 0, 1, 0 ] };
+		const flush = () => scene.Csr.BeforeRender.forEach( f => f() );
+
+		registry.Spawn( 1, triangle, [ 3, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], 23 );
+		registry.Spawn( 2, triangle, [ -2, 0, 0, 0, 0, 0, 1 ], undefined, 7 );
+		flush();
+		expect( registry.Describe( 1 )?.Batched ).toBe( false );
+		expect( upload.Table.Data[23 * 40 + 12] ).toBe( 3 );
+		const meshes = scene.Csr.StaticBundle.children.filter( c => c instanceof InstancedMesh ) as InstancedMesh[];
+		const [ first, second ] = meshes;
+		const material = first!.material as MeshLambertNodeMaterial;
+		const materialId = upload.Table.Data[23 * 40 + 36]!;
+		const geometryDisposed = vi.spyOn( first!.geometry, "dispose" ),
+			materialDisposed = vi.spyOn( material, "dispose" );
+
+		expect( [ material.side, ( second!.material as MeshLambertNodeMaterial ).side ] ).toEqual( [ DoubleSide, FrontSide ] );
+		expect( upload.Materials.Get( materialId ) ).toBe( material );
+		expect( upload.Materials.Count ).toBe( 2 );
+		upload.AdvanceFrame();
+		registry.ApplyTransformBatch( new Float64Array( [ 23, 4, 0, 0, 0, 0, 0, 1 ] ), 1 );
+		registry.SetColor( 1, [ 0, 1, 0 ] ); flush();
+		expect( [ upload.Table.Data[23 * 40 + 12], upload.Table.Data[23 * 40 + 28], upload.Table.Data[23 * 40 + 33] ] ).toEqual( [ 4, 3, 1 ] );
+		registry.SetVisible( 1, false ); flush();
+		expect( first!.count ).toBe( 0 );
+		registry.SetVisible( 1, true ); flush();
+		expect( first!.count ).toBe( 1 );
+		registry.UseBatch( true ); flush();
+		expect( first!.userData["cseCovered"] ).not.toBe( true );
+		registry.Remove( 1 ); registry.Remove( 1 ); upload.Publish();
+		expect( geometryDisposed ).toHaveBeenCalledOnce(); expect( materialDisposed ).toHaveBeenCalledOnce();
+		expect( upload.Materials.Get( materialId ) ).toBeNull();
+		expect( scene.Csr.StaticBundle.children ).not.toContain( first );
+		registry.Spawn( 3, triangle, [ 8, 0, 0, 0, 0, 0, 1 ], [ 0, 0, 1 ], 23 );
+		registry.Remove( 1 ); flush();
+		expect( upload.Table.Data[23 * 40 + 12] ).toBe( 8 );
+		expect( upload.Table.Data[23 * 40 + 28] ).toBe( 8 );
+		registry.Clear(); registry.Clear();
+		expect( upload.Materials.Count ).toBe( 0 );
+		expect( geometryDisposed ).toHaveBeenCalledOnce(); expect( materialDisposed ).toHaveBeenCalledOnce();
+		const own = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), false, false, upload );
+
+		own.Spawn( 10, triangle, [ 0, 0, 0, 0, 0, 0, 1 ], undefined, 42 );
+		expect( own.Describe( 10 ) ).toBeNull(); expect( scene.Csr.Has( 10 ) ).toBe( true );
+		own.Clear();
+	} );
+
 	it( "writes resolvable material indices for bound and compatibility pools and releases them on clear", async () => {
 		const { Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
@@ -974,7 +1047,7 @@ describe( "the game's entities in CSRender", () => {
 		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "a.glb" }, Pose, undefined, 1 );
 		await vi.waitFor( () => expect( error ).toHaveBeenCalled() );
 		// an entity of the scene's own: compiled by the renderer
-		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, Pose, undefined, 2 );
+		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, Pose );
 		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalled() );
 		registry.Spawn( 3, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 3 );
 		scene.Csr.BeforeRender.forEach( ( before ) => before() );

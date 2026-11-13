@@ -390,6 +390,18 @@ export class CsScene {
 		}
 	}
 
+	/** Stop retaining a caller-owned material that is being discarded. */
+	public ForgetMaterial( material: Material ): void {
+		const shadings = this._shaded.get( material );
+
+		if ( shadings ) {
+			for ( const shading of shadings ) {
+				shading.Remove( material );
+			}
+			this._shaded.delete( material );
+		}
+	}
+
 	public SetClearColor( r: number, g: number, b: number ): void {
 		this.Scene.background = CsScene.Srgb( [ r, g, b ] );
 	}

@@ -21,6 +21,25 @@ function Marking() {
 const Pose = [ 0, 0, 0, 0, 0, 0, 1 ] as const;
 
 describe( "shadings of the scene's materials", () => {
+	it( "forgets discarded caller materials without disposing them or retaining shading references", () => {
+		const scene = new CsScene(),
+			mark = Marking();
+		const material = scene.Shaded( CsScene.Lit() ),
+			dispose = vi.spyOn( material, "dispose" );
+
+		scene.AddShading( mark.shading );
+		scene.ForgetMaterial( material ); scene.ForgetMaterial( material );
+		expect( mark.shaded.has( material ) ).toBe( false );
+		expect( mark.shading.Remove ).toHaveBeenCalledOnce();
+		expect( dispose ).not.toHaveBeenCalled();
+		const other = Marking();
+
+		scene.AddShading( other.shading );
+		expect( other.shaded.has( material ) ).toBe( false );
+		scene.Shaded( material );
+		expect( other.shaded.has( material ) ).toBe( true );
+	} );
+
 	it( "every entity's material, there or to come, of every kind; once each; taken off again", () => {
 		const scene = new CsScene();
 		const { shaded, shading } = Marking();
