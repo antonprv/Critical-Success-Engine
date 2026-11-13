@@ -27,11 +27,14 @@ const InspectorPane = defineComponent({
 							onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
 						})
 						: row.Removable
-							? h("button", {
-								type: "button",
-								class: "editor-inspector__remove",
-								onClick: () => emit("remove", row.Declared),
-							}, "Remove")
+							? h("span", { class: "editor-inspector__actions" }, [
+								h("span", row.Text),
+								h("button", {
+									type: "button",
+									class: "editor-inspector__remove",
+									onClick: () => emit("remove", row.Declared),
+								}, "Remove"),
+							])
 							: h("span", row.Text),
 				])),
 				h("label", { class: "editor-inspector__add" }, [
@@ -60,5 +63,6 @@ export default InspectorPane;
 .editor-inspector { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .editor-inspector__row, .editor-inspector__add { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .editor-inspector input, .editor-inspector select { width: 96px; color: inherit; background: transparent; border: 1px solid currentColor; }
+.editor-inspector__actions { display: flex; align-items: center; gap: 8px; }
 .editor-inspector__remove { appearance: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: default; padding: 2px 8px; }
 </style>
