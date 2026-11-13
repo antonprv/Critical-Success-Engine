@@ -8,6 +8,7 @@ import {
 	BufferGeometry,
 	MeshLambertMaterial,
 	MeshLambertNodeMaterial,
+	MeshPhysicalNodeMaterial,
 	PerspectiveCamera,
 	Scene,
 	Sphere,
@@ -24,10 +25,30 @@ import {
 	GpuInstanceUpload,
 	InstanceUploadKind,
 } from "../Source/Index";
+import { normalView } from "three/tsl";
 
 const Pose = [ 1, 2, 3, 0, 0, 0, 1 ];
 
 describe( "the instance table on the GPU", () => {
+	it.each( [ "storage", "texture" ] as const )( "keeps %s normals in the vertex pipeline and retains custom view-space normals", kind => {
+		const view = new CsScene(),
+			upload = new GpuInstanceUpload( kind );
+		const material = new MeshPhysicalNodeMaterial();
+		const pool = new CsInstances( view.Scene, new BoxGeometry(), material, 1, upload );
+		pool.Add( 1, Pose, [ 1, 1, 1 ] ); pool.Flush();
+		expect( material.normalNode ).toBeNull();
+		const compile = () => kind === "storage" ? GenerateWgsl( pool.Mesh, view.Scene, view.Camera ) : GenerateGlsl( pool.Mesh, view.Scene, view.Camera );
+		const shaders = compile();
+		expect( shaders.Vertex ).toMatch( /normalLocal\s*=/ );
+		expect( shaders.Vertex ).toMatch( /storage|texelFetch|textureLod/ );
+		const custom = normalView.negate();
+		const customMaterial = new MeshPhysicalNodeMaterial(); customMaterial.normalNode = custom;
+		const customPool = new CsInstances( view.Scene, new BoxGeometry(), customMaterial, 1, upload );
+		expect( customMaterial.normalNode ).toBe( custom );
+		pool.Add( 2, Pose, [ 1, 1, 1 ] ); pool.Flush(); // Reattachment after pool growth.
+		expect( material.normalNode ).toBeNull(); expect( compile().Vertex ).toMatch( /normalLocal\s*=/ );
+		customPool.Dispose(); pool.Dispose(); upload.Dispose();
+	} );
 	it( "picks a storage buffer on WebGPU and a data texture otherwise", () => {
 		expect( InstanceUploadKind( "WebGPU" ) ).toBe( "storage" );
 		expect( InstanceUploadKind( "WebGL2" ) ).toBe( "texture" );

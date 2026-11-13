@@ -36,6 +36,7 @@ type NodeLike = {
 	z: NodeLike;
 	w: NodeLike;
 	add( other: unknown ): NodeLike;
+	assign( other: unknown ): NodeLike;
 	mul( other: unknown ): NodeLike;
 	element( index: unknown ): NodeLike;
 	toReadOnly(): NodeLike;
@@ -58,6 +59,7 @@ const T = Tsl as unknown as {
 	ivec2: ( x: unknown, y: unknown ) => NodeLike;
 	mat4: ( ...columns: unknown[] ) => NodeLike;
 	normalGeometry: NodeLike;
+	normalLocal: NodeLike;
 	positionGeometry: NodeLike;
 	sRGBTransferEOTF: ( color: unknown ) => unknown;
 	storage: ( value: unknown, type: string, count: number ) => StorageNode;
@@ -312,12 +314,18 @@ export class GpuInstanceUpload {
 		);
 		const matrix = (): NodeLike => this.Matrix( slot() );
 
-		material.positionNode = T.Fn(
-			() => matrix().mul( T.positionGeometry ),
-		)();
-		material.normalNode = T.Fn(
-			() => T.transformNormal( T.normalGeometry, matrix() ),
-		)();
+		// These root draws use world-space table matrices. normalNode expects
+		// view space, so supply the normal before the stock normal/map
+		// pipeline. This also leaves caller-defined view-space normal nodes
+		// intact.
+		material.positionNode = T.Fn( () => {
+			const transform = matrix();
+
+			T.normalLocal.assign( T.transformNormal(
+				T.normalGeometry, transform,
+			) );
+			return transform.mul( T.positionGeometry );
+		} )();
 		material.colorNode = T.Fn( () => T.sRGBTransferEOTF(
 			T.vec3( this.Color( slot() ) ),
 		) )();

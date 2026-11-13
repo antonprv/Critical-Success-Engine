@@ -16,7 +16,7 @@ import {
 	StandardNodeLibrary,
 	type NodeMaterial,
 } from "three/webgpu";
-import { Fn, materialColor, normalLocal, vec3, vec4 } from "three/tsl";
+import { materialColor, vec3, vec4 } from "three/tsl";
 
 const supported: ( new () => Material )[] = [
 	MeshBasicMaterial, MeshBasicNodeMaterial,
@@ -54,19 +54,12 @@ export function PrepareStaticModelMaterial(
 /**
  * Call once after attaching this private, fixed-capacity instance draw. Keep
  * the model's base colour and map (including alpha), multiplied by the table's
- * linear instance tint. The table's normal is in world space: write it at the
- * vertex position stage, then use the stock view-space normal/map pipeline.
- * This private draw must remain at the scene root with an identity transform.
+ * linear instance tint. Instance attachment already supplies the table normal
+ * to the stock view-space normal/map pipeline. NodeMaterial applies vertex
+ * colours separately; this helper does not change position or normal nodes.
  */
 export function PreserveStaticModelSurface( material: NodeMaterial ): void {
 	const tint = material.colorNode as ReturnType<typeof vec3>;
-	const normal = material.normalNode as ReturnType<typeof vec3>;
-	const position = material.positionNode as ReturnType<typeof vec3>;
 
 	material.colorNode = materialColor.mul( vec4( tint, 1 ) );
-	material.positionNode = Fn( () => {
-		normalLocal.assign( normal );
-		return position;
-	} )();
-	material.normalNode = null;
 }
