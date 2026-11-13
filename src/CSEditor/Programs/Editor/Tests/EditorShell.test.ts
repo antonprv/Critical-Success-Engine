@@ -248,6 +248,14 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Lamp");
 		await mapKey("z");
 		expect(Status(first.doc)).toBe("Lamp");
+		await key("Insert");
+		expect(Status(first.doc)).toBe("Entity added");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Entity undone");
+		await mapKey("Insert");
+		expect(Status(first.doc)).toBe("Entity added");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Entity undone");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Camera");
 		expect(Status(first.doc)).toBe("Camera");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "FixedCamera.Fov", Text: "40" }));

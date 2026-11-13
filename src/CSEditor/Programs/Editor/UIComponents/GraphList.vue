@@ -11,7 +11,7 @@ const GraphList = defineComponent({
 		names: { type: String, default: "[]", ui: "Names" },
 		selected: { type: String, default: "", ui: "Selected" },
 	},
-	emits: ["select", "drop", "delete"],
+	emits: ["select", "drop", "delete", "create"],
 	setup(props, { emit }) {
 		return () => {
 			const names = JSON.parse(props.names) as string[];
@@ -28,6 +28,11 @@ const GraphList = defineComponent({
 					if (event.key === "Delete" || event.key === "Backspace") {
 						event.preventDefault();
 						emit("delete");
+						return;
+					}
+					if (event.key === "Insert") {
+						event.preventDefault();
+						emit("create");
 						return;
 					}
 					if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
