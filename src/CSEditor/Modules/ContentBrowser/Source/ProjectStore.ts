@@ -31,7 +31,7 @@ export function CreateNewFile(root: string, path: string, text: string): WriteRe
 	const relativePath = RelativePath(path);
 	if (!relativePath || relativePath.endsWith("/")) return Denied();
 	if (!relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
-	const placed = Place(root, relativePath);
+	const placed = Place(root, relativePath, "provider");
 	if (!placed) return Denied();
 	if (existsSync(placed.full)) return Conflict();
 	const parent = dirname(placed.full);
@@ -49,7 +49,7 @@ export function CreateNewFolder(root: string, path: string): WriteResult {
 	const relativePath = RelativePath(path.endsWith("/") ? path : `${path}/`);
 	if (!relativePath) return Denied();
 	if (relativePath !== "Source/" && relativePath !== "Content/" && !relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
-	const placed = Place(root, relativePath);
+	const placed = Place(root, relativePath, "provider");
 	if (!placed) return Denied();
 	if (existsSync(placed.full)) return Conflict();
 	const parent = dirname(placed.full);
@@ -72,7 +72,7 @@ export function ReadProjectText(root: string, path: string): string | null {
 
 /** A missing metadata file is an empty list. A damaged file is left on disk. */
 export function ReadFolderStore(root: string): FolderRead {
-	const placed = Place(root, Meta);
+	const placed = Place(root, Meta, "meta");
 	if (!placed) return { Error: "The folder list could not be read.", Code: "io" };
 	if (!existsSync(placed.full)) return { Store: { Next: 1, Folders: [] } };
 	let text = "";
@@ -89,11 +89,11 @@ export function ReadFolderStore(root: string): FolderRead {
 export function WriteFolderStore(root: string, store: unknown): WriteResult {
 	const checked = ValidateFolderStore(store);
 	if ("Error" in checked) return { Error: "The folder list is damaged.", Code: "denied" };
-	const placed = Place(root, Meta);
-	if (!placed) return { Error: "The folder colors could not be saved.", Code: "io" };
+	const placed = Place(root, Meta, "meta");
+	if (!placed) return { Error: "That path is not allowed.", Code: "denied" };
 	try {
-		mkdirSync(dirname(placed.full), { recursive: true });
-		if (!Place(root, ".editor")) return { Error: "The folder colors could not be saved.", Code: "denied" };
+		const editor = dirname(placed.full);
+		if (!existsSync(editor)) mkdirSync(editor);
 		writeFileSync(placed.full, JSON.stringify(checked), "utf8");
 	} catch {
 		return { Error: "The folder colors could not be saved.", Code: "io" };
@@ -143,7 +143,7 @@ function RelativePath(path: string): string | null {
 	return parts.join("/") + (folder ? "/" : "");
 }
 
-function Place(root: string, relativePath: string): { full: string; } | null {
+function Place(root: string, relativePath: string, purpose: "read" | "provider" | "meta" = "read"): { full: string; } | null {
 	let rootReal = "";
 	try { rootReal = realpathSync(root); }
 	catch { return null; }
@@ -157,7 +157,50 @@ function Place(root: string, relativePath: string): { full: string; } | null {
 	if (rest.startsWith("..") || isAbsolute(rest)) return null;
 	const joined = resolve(ancestorReal, rest);
 	if (!Within(rootReal, ancestorReal) || !Within(rootReal, joined)) return null;
+	if (purpose === "read") return { full: joined };
+	if (purpose === "meta") return MetaTarget(rootReal, joined);
+	if (!UnderProvider(rootReal, joined, relativePath)) return null;
 	return { full: joined };
+}
+
+/** A Source or Content junction into Library still sits inside the project. The write must stay in that provider. */
+function UnderProvider(rootReal: string, joined: string, relativePath: string): boolean {
+	const library = RealChild(rootReal, "Library");
+	if (library && Within(library, joined)) return false;
+	const source = RealChild(rootReal, "Source");
+	const content = RealChild(rootReal, "Content");
+	if ((source && Within(source, joined)) || (content && Within(content, joined))) return true;
+	const name = relativePath.endsWith("/") ? relativePath.slice(0, -1) : relativePath;
+	return (name === "Source" || name === "Content") && dirname(joined).toLowerCase() === rootReal.toLowerCase();
+}
+
+function MetaTarget(rootReal: string, joined: string): { full: string; } | null {
+	const editor = resolve(rootReal, ".editor");
+	if (existsSync(editor)) {
+		try {
+			if (realpathSync(editor).toLowerCase() !== editor.toLowerCase()) return null;
+		} catch {
+			return null;
+		}
+	}
+	const rel = relative(rootReal, joined).replaceAll("\\", "/");
+	if (rel.toLowerCase() !== ".editor/folders.json") return null;
+	if (existsSync(joined)) {
+		try {
+			const fileRel = relative(rootReal, realpathSync(joined)).replaceAll("\\", "/");
+			if (fileRel.toLowerCase() !== ".editor/folders.json") return null;
+		} catch {
+			return null;
+		}
+	}
+	return { full: joined };
+}
+
+function RealChild(rootReal: string, name: string): string | null {
+	const dir = resolve(rootReal, name);
+	if (!existsSync(dir)) return null;
+	try { return realpathSync(dir); }
+	catch { return null; }
 }
 
 function NearestExisting(full: string): string | null {

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -72,6 +72,7 @@ describe("content browser templates", () => {
 			expect("Error" in CreateNewFile(root, "Content/Nested/Hud.ui.json", "nope")).toBe(true);
 			expect(ReadProjectText(root, "Content/Nested/Hud.ui.json")).toContain("Hud");
 			expect(WriteFolderStore(root, folders.Snapshot())).toEqual({ Path: ".editor/folders.json" });
+			expect(WriteFolderStore(root, folders.Snapshot())).toEqual({ Path: ".editor/folders.json" });
 			const again = new FolderIndex();
 			const saved = ReadFolderStore(root);
 			expect("Store" in saved && again.Load(saved.Store)).toBe(true);
@@ -94,6 +95,18 @@ describe("project write boundary", () => {
 			symlinkSync(outside, join(root, "Source", "Escape"), "junction");
 			expect(CreateNewFile(root, "Source/Escape/pwned.txt", "x")).toMatchObject({ Code: "denied" });
 			expect(existsSync(join(outside, "pwned.txt"))).toBe(false);
+			mkdirSync(join(root, "Library"));
+			mkdirSync(join(root, "Library", "Shared"));
+			symlinkSync(join(root, "Library", "Shared"), join(root, "Source", "ToLib"), "junction");
+			symlinkSync(join(root, "Library", "Shared"), join(root, "Content", "ToLib"), "junction");
+			expect(CreateNewFile(root, "Source/ToLib/pwned.txt", "x")).toMatchObject({ Code: "denied" });
+			expect(CreateNewFolder(root, "Content/ToLib/Nested/")).toMatchObject({ Code: "denied" });
+			expect(existsSync(join(root, "Library", "Shared", "pwned.txt"))).toBe(false);
+			expect(existsSync(join(root, "Library", "Shared", "Nested"))).toBe(false);
+			symlinkSync(join(root, "Content"), join(root, ".editor"), "junction");
+			expect(WriteFolderStore(root, { Next: 2, Folders: [{ Id: "folder-1", Path: "Content/Ok/", Color: "Gold" }] })).toMatchObject({ Code: "denied" });
+			expect(existsSync(join(root, "Content", "folders.json"))).toBe(false);
+			rmdirSync(join(root, ".editor"));
 			expect(CreateNewFolder(root, "Library/Shared/")).toMatchObject({ Code: "denied" });
 			expect(CreateNewFile(root, "C:/Windows/note.txt", "x")).toMatchObject({ Code: "denied" });
 			expect(CreateNewFile(root, "/etc/passwd", "x")).toMatchObject({ Code: "denied" });
@@ -111,6 +124,7 @@ describe("project write boundary", () => {
 			expect(WriteFolderStore(root, { Next: 1.5, Folders: [] })).toMatchObject({ Code: "denied" });
 			expect(readFileSync(join(root, ".editor", "folders.json"), "utf8")).toBe("{");
 		} finally {
+			try { rmdirSync(join(root, ".editor")); } catch { /* a real directory is removed with the root */ }
 			rmSync(outside, { recursive: true, force: true });
 			rmSync(root, { recursive: true, force: true });
 		}
