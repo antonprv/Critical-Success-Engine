@@ -14,6 +14,7 @@ import {
 	type ResolvedRules,
 	type RulesConfiguration,
 	type RulesPlatform,
+	type RulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 
 /**
@@ -36,13 +37,18 @@ export interface ModuleRulesOf extends ResolvedRules {
 export function RulesTargetOf(
 	mode: string,
 	env: NodeJS.ProcessEnv = process.env,
+	buildTarget: RulesTarget = "Game",
 ): ModuleRulesTarget {
 	const platform: RulesPlatform = env["CSE_PLATFORM"] === "Desktop"
 		? "Desktop"
 		: "Web";
 	const configuration: RulesConfiguration = ConfigurationOf( mode );
 
-	return { Platform: platform, Configuration: configuration, Target: "Game" };
+	return {
+		Platform: platform,
+		Configuration: configuration,
+		Target: buildTarget,
+	};
 }
 
 /** Where a module's rules file is: next to its entry. */

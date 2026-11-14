@@ -97,6 +97,8 @@ export interface ResolvedProject {
 }
 
 export interface ProjectPluginOptions {
+	/** Explicit editor host; games remain the default in every mode. */
+	Target?: ModuleRulesTarget["Target"];
 	/** What CSE_PROJECT would say; read from the environment when absent. */
 	Request?: string;
 	/** The project registry; the user's when absent. */
@@ -211,6 +213,7 @@ function ModuleSource(
 	from: string,
 	thread?: string,
 	rules?: ModuleRulesOf,
+	target: ModuleRulesTarget = RulesTargetOf( "production" ),
 ): string {
 	const {
 		Entry, ...fields
@@ -229,11 +232,17 @@ function ModuleSource(
 	const here = thread === undefined
 		|| module.Thread === "Any"
 		|| module.Thread === thread;
-	const load = here
-		? `import(${ JSON.stringify( join( from, Entry ) ) })`
-		: `Promise.reject(new Error(${
-			JSON.stringify( `${ module.Name
-			} runs on the ${ module.Thread } thread` ) }))`;
+	const allowed = module.Type === "Runtime" || target.Target === "Editor"
+		|| ( module.Type === "Developer" && target.Configuration === "Dev" );
+	const load = !allowed
+		? `Promise.reject(new Error(${ JSON.stringify(
+			`${ module.Name } is excluded from this build`,
+		) }))`
+		: here
+			? `import(${ JSON.stringify( join( from, Entry ) ) })`
+			: `Promise.reject(new Error(${
+				JSON.stringify( `${ module.Name
+				} runs on the ${ module.Thread } thread` ) }))`;
 
 	return `${ Json( descriptor ).slice( 0, -2 ) },\n  Load: () `
 		+ `=> ${ load }\n}`;
@@ -311,6 +320,7 @@ function PluginsSource(
 							rules?.Plugins.get(
 								PluginKey( parsed.Name, m.Name ),
 							),
+							rules?.Target,
 						) )
 						.join( ", " )
 				}]\n}`,
@@ -416,6 +426,8 @@ export function EnabledPlugins(
  * plugins'.
  */
 export interface ProjectRulesOf {
+	/** Target used to prepare import-free excluded module descriptors. */
+	Target?: ModuleRulesTarget;
 	Engine: Map<string, ModuleRulesOf>;
 	Project: Map<string, ModuleRulesOf>;
 	/** By "Plugin/Module". */
@@ -439,6 +451,7 @@ export async function ProjectRules(
 	engine: readonly { Name: string; Entry: string; }[] = EngineModuleEntries,
 ): Promise<ProjectRulesOf> {
 	const rules: ProjectRulesOf = {
+		Target: target,
 		Engine: new Map(),
 		Project: new Map(),
 		Plugins: new Map(),
@@ -651,6 +664,7 @@ export function ProjectModuleSource(
 		Directory,
 		thread,
 		rules?.Project.get( m.Name ),
+		rules?.Target,
 	) );
 	const manifestFile = join( Directory, Project.Ui.Manifest );
 	const manifest = existsSync( manifestFile )
@@ -741,7 +755,7 @@ export function ProjectEngineModules(
 		const rules = await ProjectRules(
 			project,
 			options.PluginsDirectories ?? [],
-			RulesTargetOf( mode ),
+			RulesTargetOf( mode, process.env, options.Target ),
 		);
 
 		return rules.EnabledEngine;
@@ -781,7 +795,11 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 	// worker (and reject its modules). Dev serves modules lazily, and
 	// ModuleManager checks the thread before Load: no filtering needed.
 	let serving = false;
-	let target: ModuleRulesTarget = RulesTargetOf( "production" );
+	let target: ModuleRulesTarget = RulesTargetOf(
+		"production",
+		process.env,
+		options.Target,
+	);
 	const directories = options.PluginsDirectories ?? [];
 	/** The rules, read once per build (the flags and the virtual module). */
 	let read: Promise<ProjectRulesOf> | null = null;
@@ -793,7 +811,7 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		name: "cse-project",
 		configResolved: ( config ) => {
 			serving = config.command === "serve";
-			target = RulesTargetOf( config.mode );
+			target = RulesTargetOf( config.mode, process.env, options.Target );
 		},
 		// The project may live anywhere on disk: the dev server may read it
 		// (and the workspace, which listing turns off).

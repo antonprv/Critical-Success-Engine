@@ -152,7 +152,7 @@ describe( "the project's virtual module", () => {
 			expect( source )
 				.toContain(
 					"Load: () => "
-					+ `import(${ JSON.stringify( join( directory, "Source/Tools.ts" ) ) })`,
+					+ "Promise.reject(new Error(\"StarfallTools is excluded from this build\"))",
 				);
 			expect( source ).toContain( "\"Type\": \"Editor\"" );
 			expect( source ).toContain( "\"Thread\": \"GameLogic\"" );
