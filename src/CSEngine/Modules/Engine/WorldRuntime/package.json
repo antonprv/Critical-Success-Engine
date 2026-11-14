@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./Source/Index.ts"
+		".": "./Source/Index.ts",
+		"./entities": "./Source/EntityAdapter.ts"
 	}
 }

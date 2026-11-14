@@ -197,13 +197,18 @@ export class EntityWorld {
 		this._byId.set( entity.Id, entity );
 		this._ordered.push( entity );
 
-		for ( const definition of manifest.components ) {
-			const component = new definition.type();
+		try {
+			for ( const definition of manifest.components ) {
+				const component = new definition.type();
 
-			if ( definition.props ) {
-				Object.assign( component, definition.props );
+				if ( definition.props ) {
+					Object.assign( component, definition.props );
+				}
+				entity.AddComponent( component );
 			}
-			entity.AddComponent( component );
+		} catch ( error ) {
+			entity.Destroy();
+			throw error;
 		}
 		return entity;
 	}
