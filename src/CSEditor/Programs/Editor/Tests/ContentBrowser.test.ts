@@ -310,9 +310,11 @@ describe("content browser commands", () => {
 			Position: [0, 1, 0],
 			Size: [2, 2, 2],
 			Color: [1, 0, 0],
+			LocalId: "box",
 			Components: [],
 		}]);
-		expect(Status(doc)).toBe("Box");
+		form.ShowSceneText();
+		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("localEntityId: \"box\"");
 		failSave = true;
 		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Red" }));
 		expect(Status(doc)).toBe("The folder colors could not be saved.");

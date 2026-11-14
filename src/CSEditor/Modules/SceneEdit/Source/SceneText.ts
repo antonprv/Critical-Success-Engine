@@ -16,6 +16,8 @@ export interface TextEntity {
 	/** Recorded box extent. Missing means the viewport may only show a placeholder. */
 	Size?: [number, number, number];
 	Color?: [number, number, number];
+	/** Explicit scene-local id. Absent entities stay on the legacy path. */
+	LocalId?: string;
 	Components: TextComponent[];
 }
 
@@ -94,7 +96,20 @@ function Place(entity: TextEntity): string {
 	if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
 	if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
 	if (entity.Color) fields.push(`color: [${entity.Color.join(", ")}]`);
+	if (entity.LocalId) fields.push(`localEntityId: ${JSON.stringify(entity.LocalId)}`);
 	return fields.length === 0 ? "" : `, { ${fields.join(", ")} }`;
+}
+
+function LocalIdOf(body: string): string | null {
+	const match = /localEntityId\s*:\s*"((?:\\.|[^"\\])*)"/.exec(body);
+	if (!match) return null;
+	try {
+		const value = JSON.parse(`"${match[1]}"`) as string;
+		if (!value || value.trim() !== value) return null;
+		return value;
+	} catch {
+		return null;
+	}
 }
 
 function Triple(body: string, key: string): [number, number, number] | null {
@@ -120,11 +135,13 @@ function ReadEnt(body: string): TextEntity | string {
 	const position = Triple(body, "position");
 	const size = Triple(body, "size");
 	const color = Triple(body, "color");
+	const localId = LocalIdOf(body);
 	return {
 		Name: name.Value,
 		...(position ? { Position: position } : {}),
 		...(size ? { Size: size } : {}),
 		...(color ? { Color: color } : {}),
+		...(localId ? { LocalId: localId } : {}),
 		Components: components,
 	};
 }

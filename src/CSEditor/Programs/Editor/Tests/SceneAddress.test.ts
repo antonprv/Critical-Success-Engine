@@ -1,0 +1,55 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { SceneOutline } from "../ProjectServe";
+
+const Manifest = [
+	`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp", note: MeshForShape(Lamp) })`,
+	`Ent("Camera", [], { position: [0, 2, 4], localEntityId: "camera" })`,
+	`Ent("Legacy", [], { position: [1, 0, 0] })`,
+].join("\n");
+
+describe("explicit local entity ids", () => {
+	it("keeps the address through rename, reorder, save and reopen of two scene copies", () => {
+		const outlined = SceneOutline(Manifest);
+		expect(outlined.find((entity) => entity.Name === "Lamp")?.LocalId).toBe("lamp");
+		expect(outlined.find((entity) => entity.Name === "Legacy")?.LocalId).toBeUndefined();
+		expect(outlined.find((entity) => entity.Name === "Lamp")?.Components[0]?.Props["note"]).toBeUndefined();
+
+		const first = new EditorSession(Manifest);
+		const second = new EditorSession(Manifest);
+		expect(first.Select("Lamp")).toBe(true);
+		expect(first.Address()).toEqual({ LocalId: "lamp" });
+		expect(first.Rename("Torch")).toBe("Name set to Torch");
+		expect(first.Selected).toBe("Torch");
+		expect(first.Address()).toEqual({ LocalId: "lamp" });
+		expect(first.Reorder(1)).toContain("moved in the list");
+		expect(first.Scene.Entities.map((entity) => entity.Name)).toEqual(["Camera", "Torch", "Legacy"]);
+		expect(first.Scene.Entities.map((entity) => entity.LocalId)).toEqual(["camera", "lamp", undefined]);
+		expect(second.Scene.Entities.find((entity) => entity.LocalId === "lamp")?.Name).toBe("Lamp");
+		expect(second.Selected).toBe("Lamp");
+		expect(second.Address()).toEqual({ LocalId: "lamp" });
+
+		const saved = first.Write();
+		const reopened = new EditorSession(saved);
+		expect(reopened.SelectLocal("lamp")).toBe(true);
+		expect(reopened.Selected).toBe("Torch");
+		expect(reopened.Address()).toEqual({ LocalId: "lamp" });
+		expect(reopened.Scene.Entities.map((entity) => entity.LocalId)).toEqual(first.Scene.Entities.map((entity) => entity.LocalId));
+		expect(reopened.SelectLocal("missing")).toBe(false);
+
+		expect(reopened.Select("Legacy")).toBe(true);
+		expect(reopened.Address()).toBeNull();
+		expect(reopened.PlaceInWorld(" ")).toBe("That address needs an explicit id.");
+		expect(reopened.PlaceInWorld("lamp")).toBe("That address is already used.");
+		expect(reopened.PlaceInWorld("legacy")).toBe("legacy");
+		expect(reopened.Address()).toEqual({ LocalId: "legacy" });
+		expect(reopened.PlaceInWorld("other")).toBe("legacy");
+
+		expect(first.SelectLocal("lamp")).toBe(true);
+		expect(first.Duplicate()).toContain("duplicated");
+		expect(first.Address()).toBeNull();
+	});
+});

@@ -144,6 +144,34 @@ export class EditorSession {
 		return true;
 	}
 
+	/** The selected entity's explicit id. A legacy entity has none. */
+	public Address(): { LocalId: string; } | null {
+		const id = this.Entity()?.LocalId;
+		return id ? { LocalId: id } : null;
+	}
+
+	/** Selects by the saved local id, not by the visible name or list index. */
+	public SelectLocal(localId: string): boolean {
+		const entity = this.Scene.Entities.find((entry) => entry.LocalId === localId);
+		if (!entity) return false;
+		this.Selected = entity.Name;
+		return true;
+	}
+
+	/**
+	 * Assigns an explicit id when this entity is placed in a world.
+	 * An entity that already has one keeps it. This does not run on ordinary load.
+	 */
+	public PlaceInWorld(localId: string): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		if (entity.LocalId) return entity.LocalId;
+		if (!localId || localId.trim() !== localId) return "That address needs an explicit id.";
+		if (this.Scene.Entities.some((entry) => entry.LocalId === localId)) return "That address is already used.";
+		entity.LocalId = localId;
+		return localId;
+	}
+
 	public Rows(): InspectorRow[] {
 		const entity = this.Entity();
 		if (!entity) return [];
@@ -386,6 +414,7 @@ export class EditorSession {
 		if (!entity) return "Select an entity first.";
 		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
 		copy.Name = NextCopyName(this.Scene.Entities.map((entry) => entry.Name), entity.Name);
+		delete copy.LocalId;
 		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
 		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name) + 1;
 		this.Scene.Entities.splice(index, 0, copy);
