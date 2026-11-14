@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { SceneAssets, type OutlineEntity } from "./SceneAssets";
 import { SceneCopies } from "./SceneCopies";
 import type { EditorSession } from "./Session";
 
@@ -85,6 +86,19 @@ export class LevelSession {
 		const address = this.Address();
 		if (!address) return false;
 		return copies.Load(session, address.LocationId, address.InstanceId);
+	}
+
+	/** Lists every placement without opening it. A stored copy wins over the shared scene. */
+	public Outline(copies: SceneCopies, assets: SceneAssets): { InstanceId: string; SceneId: string; Source: "copy" | "asset" | "missing"; Entities: OutlineEntity[]; }[] | null {
+		const document = this.Document;
+		if (!document) return null;
+		return document.Instances.map((instance) => {
+			const copy = copies.Outline(document.Id, instance.Id);
+			if (copy) return { InstanceId: instance.Id, SceneId: instance.SceneId, Source: "copy" as const, Entities: copy };
+			const shared = assets.Outline(instance.SceneId);
+			if (!shared) return { InstanceId: instance.Id, SceneId: instance.SceneId, Source: "missing" as const, Entities: [] };
+			return { InstanceId: instance.Id, SceneId: instance.SceneId, Source: "asset" as const, Entities: shared };
+		});
 	}
 
 	private Store(read: DocumentRead<LevelDocument>): boolean {

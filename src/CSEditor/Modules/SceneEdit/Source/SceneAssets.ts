@@ -4,6 +4,12 @@
 import { ReadScene } from "./SceneText";
 import type { EditorSession } from "./Session";
 
+/** One entity row from a scene that is not open. */
+export interface OutlineEntity {
+	Name: string;
+	LocalId?: string;
+}
+
 /** Shared scene text, addressed by scene id. An instance copy is stored elsewhere. */
 export class SceneAssets {
 	private readonly _text = new Map<string, string>();
@@ -16,6 +22,18 @@ export class SceneAssets {
 
 	public Text(sceneId: string): string | null {
 		return this._text.get(sceneId) ?? null;
+	}
+
+	/** Names and explicit ids of a shared scene that is not open. */
+	public Outline(sceneId: string): OutlineEntity[] | null {
+		const text = this._text.get(sceneId);
+		if (text === undefined) return null;
+		const read = ReadScene(text);
+		if (!read.Scene) return null;
+		return read.Scene.Entities.map((entity) => ({
+			Name: entity.Name,
+			...(entity.LocalId ? { LocalId: entity.LocalId } : {}),
+		}));
 	}
 
 	/** Loads the shared scene and clears any instance placement on the session. */

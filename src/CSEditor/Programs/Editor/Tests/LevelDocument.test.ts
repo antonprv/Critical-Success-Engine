@@ -134,4 +134,50 @@ describe("versioned location documents", () => {
 		expect(assets.Put(sceneId, "nope")).toBe(false);
 		expect(assets.Text(sceneId)).toContain("Lantern");
 	});
+
+	it("lists placed copies and the shared scene without opening either", () => {
+		const level = new LevelSession();
+		expect(level.Outline(new SceneCopies(), new SceneAssets())).toBeNull();
+		expect(level.OpenLevel(JSON.stringify({
+			version: 1,
+			id: "town",
+			instances: [
+				{ id: "east", sceneId: "square", position: [0, 0, 0], rotation: [0, 0, 0, 1] },
+				{ id: "west", sceneId: "square", position: [1, 0, 0], rotation: [0, 0, 0, 1] },
+				{ id: "pit", sceneId: "cave", position: [0, 1, 0], rotation: [0, 0, 0, 1] },
+			],
+		}))).toBe(true);
+		const shared = `Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`;
+		const assets = new SceneAssets();
+		expect(assets.Put("square", shared)).toBe(true);
+		const copies = new SceneCopies();
+		const session = new EditorSession(shared);
+		expect(session.Rename("Temp")).toBe("Name set to Temp");
+		const listed = level.Outline(copies, assets);
+		expect(listed?.map((row) => row.Source)).toEqual(["asset", "asset", "missing"]);
+		expect(listed?.[0]?.Entities[0]?.Name).toBe("Lamp");
+		expect(session.Selected).toBe("Temp");
+		expect(session.CanUndo()).toBe(true);
+		expect(level.SelectedInstance).toBe("");
+
+		const placed = new EditorSession(shared);
+		expect(placed.Rename("Torch")).toBe("Name set to Torch");
+		expect(copies.Unload(placed, "town", "east")).toBe(true);
+		const overridden = level.Outline(copies, assets);
+		expect(overridden?.[0]).toMatchObject({ InstanceId: "east", Source: "copy" });
+		expect(overridden?.[0]?.Entities[0]).toEqual({ Name: "Torch", LocalId: "lamp" });
+		expect(overridden?.[1]?.Entities[0]?.Name).toBe("Lamp");
+		expect(overridden?.[2]?.Entities).toEqual([]);
+		expect(session.Selected).toBe("Temp");
+
+		const editor = new EditorSession(shared);
+		expect(assets.Open(editor, "square")).toBe(true);
+		expect(editor.Rename("Lantern")).toBe("Name set to Lantern");
+		expect(assets.Save(editor, "square")).toBe(true);
+		const after = level.Outline(copies, assets);
+		expect(after?.[0]?.Entities[0]?.Name).toBe("Torch");
+		expect(after?.[1]?.Entities[0]?.Name).toBe("Lantern");
+		expect(session.Selected).toBe("Temp");
+		expect(session.Placement()).toBeNull();
+	});
 });
