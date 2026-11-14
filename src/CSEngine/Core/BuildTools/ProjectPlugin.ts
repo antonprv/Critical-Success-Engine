@@ -202,6 +202,20 @@ export function ResolveProject(
 
 const Json = ( value: unknown ): string => JSON.stringify( value, null, 2 );
 
+/** Compare Vite's resolved file IDs, independently of slashes and queries. */
+const SourcePath = ( file: string ): string => (
+	resolve( file.split( /[?#]/ )[0]! ).toLowerCase()
+);
+
+const InsideSource = ( file: string, directory: string ): boolean => {
+	const path = SourcePath( file );
+	const root = SourcePath( directory );
+
+	const prefix = root.replace( /[\\/]$/, "" ) + sep;
+
+	return path === root || path.startsWith( prefix );
+};
+
 /** Whether a module can participate in this build target. */
 function ModuleAllowed(
 	module: ProjectModule,
@@ -596,7 +610,7 @@ export const ModuleSources: Readonly<Record<string, readonly string[]>> = {
 
 /** The optional engine module a file is code of, or null. */
 export function ModuleOfFile( file: string ): string | null {
-	const path = resolve( file.split( "?" )[0]! ).toLowerCase();
+	const path = SourcePath( file );
 
 	for ( const [ module, sources ] of Object.entries( ModuleSources ) ) {
 		for ( const source of sources ) {
@@ -807,7 +821,8 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		...( options.PluginsDirectories ?? [] ),
 	];
 	const inProject = ( file: string | undefined ): boolean => (
-		file !== undefined && roots.some( ( root ) => file.startsWith( root ) )
+		file !== undefined
+			&& roots.some( ( root ) => InsideSource( file, root ) )
 	);
 	// In `vite dev` worker.plugins is not used: workers go through the main
 	// pipeline, so a Thread-filtered source would also reach the GameLogic
@@ -820,6 +835,21 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		options.Target,
 	);
 	const directories = options.PluginsDirectories ?? [];
+	const installed = InstalledPluginsIn( directories );
+	const enabled = EnabledPlugins(
+		project.Project, installed.map( ( { Plugin } ) => Plugin ),
+	);
+	const entries = [
+		...project.Project.Modules.map( ( module ) => ( {
+			Module: module, File: join( project.Directory, module.Entry ),
+		} ) ),
+		...installed.flatMap( ( { Folder, Plugin } ) => Plugin.Modules.map(
+			( module ) => ( {
+				Module: module,
+				File: join( Folder, module.Entry ),
+			} ),
+		) ),
+	];
 	/** The rules, read once per build (the flags and the virtual module). */
 	let read: Promise<ProjectRulesOf> | null = null;
 	const Rules = (): Promise<ProjectRulesOf> => (
@@ -828,6 +858,7 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 
 	return {
 		name: "cse-project",
+		enforce: "pre",
 		configResolved: ( config ) => {
 			serving = config.command === "serve";
 			target = RulesTargetOf( config.mode, process.env, options.Target );
@@ -844,15 +875,14 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				|| id.startsWith( PartVirtualPrefix ) ) {
 				return `\0${ id }`;
 			}
-			// "@cse/core/...", "vue"... from the project's files: resolved as
-			// if imported by the engine, wherever the project is - and only
-			// from the engine modules the project's build has.
-			if ( inProject( importer )
-				&& !id.startsWith( "." )
-				&& !id.startsWith( "/" ) ) {
+			// Bare packages resolve from the engine. File imports keep their
+			// actual importer; both forms must pass the same build boundary.
+			if ( inProject( importer ) ) {
+				const bare = !id.startsWith( "." ) && !id.startsWith( "/" )
+					&& !/^[A-Za-z]:[\\/]/.test( id );
 				const resolved = await this.resolve(
 					id,
-					anchor,
+					bare ? anchor : importer,
 					{ skipSelf: true },
 				);
 				const module = resolved ? ModuleOfFile( resolved.id ) : null;
@@ -860,6 +890,30 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				if ( module
 					&& !( await Rules() ).EnabledEngine.includes( module ) ) {
 					this.error( ModuleImportMessage( importer!, id, module ) );
+				}
+				if ( resolved ) {
+					for ( const { Folder, Plugin } of installed ) {
+						if ( InsideSource( resolved.id, Folder )
+							&& !enabled.includes( Plugin ) ) {
+							this.error( `${ importer } imports "${ id }" from `
+								+ `disabled plugin "${ Plugin.Name }"; enable `
+								+ "it "
+								+ "in the project and rebuild" );
+						}
+					}
+					const excluded = entries.find( ( entry ) => (
+						SourcePath( entry.File ) === SourcePath( resolved.id )
+						&& !ModuleAllowed( entry.Module, target )
+					) );
+
+					if ( excluded ) {
+						this.error(
+							`${ importer } imports "${ id }": module `
+							+ `"${ excluded.Module.Name }" is excluded from `
+							+ `the ${ target.Target }/`
+							+ `${ target.Configuration } build`,
+						);
+					}
 				}
 				return resolved;
 			}

@@ -304,21 +304,28 @@ describe( "ProjectPlugin", () => {
 						],
 					],
 				);
-			// relative: left to Vite
+			// Files resolve from their actual importer, through the same guard.
 			expect(
 				await plugin.resolveId.call(
 					context,
 					"./Scenes/Level",
 					fromProject,
 				),
-			).toBeUndefined();
+			).toEqual( { id: "/engine/resolved.ts" } );
 			expect(
 				await plugin.resolveId.call(
 					context,
 					"/abs/file.ts",
 					fromProject,
 				),
-			).toBeUndefined();
+			).toEqual( { id: "/engine/resolved.ts" } );
+			expect( calls.slice( 1 ) ).toEqual( [
+				[ "./Scenes/Level", fromProject, { skipSelf: true } ],
+				[ "/abs/file.ts", fromProject, { skipSelf: true } ],
+			] );
+			await plugin.resolveId.call(
+				context, "@cse/core/modules", `${ directory }-copy/Source/x.ts`,
+			);
 			// the engine's own imports
 			expect(
 				await plugin.resolveId.call(
@@ -331,7 +338,7 @@ describe( "ProjectPlugin", () => {
 				await plugin.resolveId.call( context, "@cse/core/modules" ),
 			)
 				.toBeUndefined();
-			expect( calls ).toHaveLength( 1 );
+			expect( calls ).toHaveLength( 3 );
 		},
 	);
 

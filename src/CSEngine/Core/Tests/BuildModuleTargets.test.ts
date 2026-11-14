@@ -3,7 +3,7 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { build } from "vite";
 import {
@@ -89,6 +89,137 @@ describe( "build dependency boundaries", () => {
 		directory = mkdtempSync( join( tmpdir(), "cse-exclusion-" ) );
 	} );
 	afterEach( () => rmSync( directory, { recursive: true, force: true } ) );
+	const physics = EngineModuleEntries.find(
+		( entry ) => entry.Name === "Physics",
+	)!.Entry;
+	const FileId = ( path: string ): string => path.replaceAll( "\\", "/" );
+	const Bundle = async (
+		target: "Game" | "Editor" = "Game",
+		mode = "production",
+	) => build( {
+		configFile: false, root: directory, mode, logLevel: "silent",
+		plugins: [
+			ProjectPlugin( { Default: directory, Target: target,
+				PluginsDirectories: [ join( directory, "Plugins" ) ] } ),
+			{
+				name: "direct-import-fixtures",
+				resolveId: ( id ) => id === "@fixture/physics"
+					? FileId( physics )
+					: id === "@fixture/off"
+						? FileId( join( directory, "Plugins/Off/Source.ts" ) )
+						: undefined,
+				load: ( id ) => FileId( id ) === FileId( physics )
+					? "export const Marker = \"PHYSICS_IMPORT_PAYLOAD\";"
+					: undefined,
+			},
+		],
+		build: { write: false, minify: false,
+			lib: {
+				entry: join( directory, "Main.ts" ),
+				formats: [ "es" ],
+				fileName: "fixture",
+			} },
+	} );
+	const ProjectWith = ( plugins: object[] = [] ): void => Put(
+		"Test.cseproject",
+		JSON.stringify( {
+			Name: "Test", Modules: [ { Name: "Game", Entry: "Main.ts" } ],
+			Plugins: plugins,
+		} ),
+	);
+
+	for ( const style of [ "bare", "relative", "absolute" ] ) {
+		it(
+			`guards ${ style } engine imports and permits explicit enablement`,
+			async () => {
+				ProjectWith();
+				const path = style === "bare" ? "@fixture/physics"
+					: style === "relative"
+						? FileId( relative( directory, physics ) )
+						: FileId( physics );
+				Put(
+					"Main.ts",
+					`export { Marker } from ${ JSON.stringify( path ) };`,
+				);
+				await expect( Bundle() ).rejects
+					.toThrow( "build has not that module" );
+				Put(
+					"Game.Build.ts",
+					"export default { PrivateDependencies: [\"Physics\"] };",
+				);
+				expect( JSON.stringify( await Bundle() ) )
+					.toContain( "PHYSICS_IMPORT_PAYLOAD" );
+			},
+		);
+
+		it(
+			`guards ${ style } disabled plugin imports and permits explicit `
+				+ "enablement",
+			async () => {
+				ProjectWith( [ { Name: "Off", Enabled: false } ] );
+				Put( "Plugins/Off/Off.cseplugin", JSON.stringify( {
+					Name: "Off",
+					Modules: [ { Name: "OffModule", Entry: "Source.ts" } ],
+				} ) );
+				Put(
+					"Plugins/Off/Source.ts",
+					"export const Marker = \"PLUGIN_IMPORT_PAYLOAD\";",
+				);
+				const path = style === "bare" ? "@fixture/off"
+					: style === "relative" ? "./Plugins/Off/Source.ts"
+						: FileId( join( directory, "Plugins/Off/Source.ts" ) );
+				Put(
+					"Main.ts",
+					`export { Marker } from ${ JSON.stringify( path ) };`,
+				);
+				await expect( Bundle() ).rejects
+					.toThrow( "disabled plugin \"Off\"" );
+				ProjectWith( [ { Name: "Off", Enabled: true } ] );
+				expect( JSON.stringify( await Bundle() ) )
+					.toContain( "PLUGIN_IMPORT_PAYLOAD" );
+			},
+		);
+	}
+
+	for ( const type of [ "Editor", "Developer" ] ) {
+		it( `refuses a direct ${ type } entry in Game/Prod`, async () => {
+			Put( "Test.cseproject", JSON.stringify( {
+				Name: "Test", Modules: [ { Name: "Game", Entry: "Main.ts" },
+					{ Name: "Tools", Type: type, Entry: "Tools.ts" } ],
+			} ) );
+			Put( "Main.ts", "export { Marker } from \"./Tools.ts\";" );
+			Put( "Tools.ts", "export const Marker = \"TOOLS_PAYLOAD\";" );
+			await expect( Bundle() ).rejects
+				.toThrow( "excluded from the Game/Prod" );
+			expect( JSON.stringify( await Bundle( "Editor" ) ) )
+				.toContain( "TOOLS_PAYLOAD" );
+		} );
+	}
+
+	it( "checks imports originating inside enabled plugins too", async () => {
+		ProjectWith( [ { Name: "On", Enabled: true } ] );
+		Put( "Plugins/On/On.cseplugin", JSON.stringify( {
+			Name: "On", Modules: [ { Name: "OnModule", Entry: "Source.ts" } ],
+		} ) );
+		Put( "Plugins/Off/Off.cseplugin", JSON.stringify( {
+			Name: "Off", Modules: [ { Name: "OffModule", Entry: "Source.ts" } ],
+		} ) );
+		Put(
+			"Plugins/Off/Source.ts",
+			"export const Marker = \"TRANSITIVE_PAYLOAD\";",
+		);
+		Put(
+			"Plugins/On/Source.ts",
+			"export { Marker } from \"../Off/Source.ts\";",
+		);
+		Put( "Main.ts", "export { Marker } from \"./Plugins/On/Source.ts\";" );
+		await expect( Bundle() ).rejects.toThrow( "disabled plugin \"Off\"" );
+		ProjectWith(
+			[ { Name: "On", Enabled: true }, { Name: "Off", Enabled: true } ],
+		);
+		expect( JSON.stringify( await Bundle() ) )
+			.toContain( "TRANSITIVE_PAYLOAD" );
+	} );
 
 	it(
 		"excluded tools do not evaluate rules or enable their engine packages",
