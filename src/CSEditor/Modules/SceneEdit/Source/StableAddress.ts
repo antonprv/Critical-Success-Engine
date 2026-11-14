@@ -1,0 +1,40 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+/** A selection address that stays put when the list order or the visible name changes. */
+export interface EntityAddress {
+	LocationId: string;
+	InstanceId: string;
+	LocalId: string;
+}
+
+export interface AddressedEntity {
+	Address: EntityAddress;
+	Name: string;
+}
+
+export function SameAddress(left: EntityAddress, right: EntityAddress): boolean {
+	return left.LocationId === right.LocationId
+		&& left.InstanceId === right.InstanceId
+		&& left.LocalId === right.LocalId;
+}
+
+/** Renames one entity. Its address is copied unchanged. */
+export function RenameAddressed(entities: readonly AddressedEntity[], localId: string, name: string): AddressedEntity[] {
+	return entities.map((entity) => entity.Address.LocalId === localId
+		? { Address: { ...entity.Address }, Name: name }
+		: { Address: { ...entity.Address }, Name: entity.Name });
+}
+
+/** Moves one entity. Addresses stay on the same records. */
+export function ReorderAddressed(entities: readonly AddressedEntity[], localId: string, to: number): AddressedEntity[] {
+	const index = entities.findIndex((entity) => entity.Address.LocalId === localId);
+	if (index < 0 || to < 0 || to >= entities.length || index === to) {
+		return entities.map((entity) => ({ Address: { ...entity.Address }, Name: entity.Name }));
+	}
+	const next = entities.map((entity) => ({ Address: { ...entity.Address }, Name: entity.Name }));
+	const [moved] = next.splice(index, 1);
+	if (!moved) return next;
+	next.splice(to, 0, moved);
+	return next;
+}
