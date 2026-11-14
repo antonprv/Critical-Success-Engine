@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, h } from "vue";
 
-interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; Kind?: "bool"; }
+interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; Append?: boolean; Drop?: boolean; Kind?: "bool"; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
@@ -13,7 +13,7 @@ const InspectorPane = defineComponent({
 		rows: { type: String, default: "[]", ui: "Rows" },
 		catalog: { type: String, default: "[]", ui: "Catalog" },
 	},
-	emits: ["edit", "add", "remove"],
+	emits: ["edit", "add", "remove", "append", "drop"],
 	setup(props, { emit }) {
 		return () => {
 			const rows = JSON.parse(props.rows) as Row[];
@@ -31,11 +31,26 @@ const InspectorPane = defineComponent({
 							})),
 						})
 						: row.Editable
-						? h("input", {
-							value: row.Text,
-							onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
-						})
-						: row.Removable
+						? h("span", { class: "editor-inspector__actions" }, [
+							h("input", {
+								value: row.Text,
+								onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
+							}),
+							row.Drop
+								? h("button", {
+									type: "button",
+									class: "editor-inspector__remove",
+									onClick: () => emit("drop", row.Declared),
+								}, "Remove")
+								: null,
+						])
+						: row.Append
+							? h("button", {
+								type: "button",
+								class: "editor-inspector__remove",
+								onClick: () => emit("append", row.Declared),
+							}, "Add item")
+							: row.Removable
 							? h("span", { class: "editor-inspector__actions" }, [
 								h("span", row.Text),
 								h("button", {

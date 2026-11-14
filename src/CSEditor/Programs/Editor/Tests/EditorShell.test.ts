@@ -344,6 +344,12 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Color.r set to 0");
 		Click(first.doc, "undo");
 		expect(Status(first.doc)).toBe("Color.r undone");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("append", "MeshRenderer.Tags");
+		expect(Status(first.doc)).toBe("Tags extended");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("drop", "MeshRenderer.Tags/0");
+		expect(Status(first.doc)).toBe("Tags[0] removed");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Tags[0] undone");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Entity.Name", Text: "Torch" }));
 		expect(Status(first.doc)).toBe("Name set to Torch");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toContain("Torch");

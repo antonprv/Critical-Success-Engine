@@ -45,6 +45,10 @@ export interface InspectorRow {
 	Text: string;
 	/** Component header rows can be removed from the entity. */
 	Removable?: boolean;
+	/** An editable list can grow by one copied item. */
+	Append?: boolean;
+	/** One item of an editable list can be removed. */
+	Drop?: boolean;
 	/** A boolean value is a checkbox. */
 	Kind?: "bool";
 }
@@ -209,6 +213,74 @@ export class EditorSession {
 			this._redo.length = 0;
 		}
 		return `${row.Name} set to ${text}`;
+	}
+
+	/** Copies the last item of an editable list, or adds an empty text item. */
+	public Append(declared: string): string {
+		const found = this.ListAt(declared, false);
+		if (typeof found === "string") return found;
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
+		let next: Json = "";
+		if (found.List.length > 0) {
+			try { next = JSON.parse(JSON.stringify(found.List[found.List.length - 1])) as Json; }
+			catch { return `${found.Name} cannot be extended.`; }
+		}
+		found.List.push(next);
+		this.Remember(found.Component, found.Type, declared, before);
+		return `${found.Name} extended`;
+	}
+
+	/** Removes one item from an editable list. */
+	public DropItem(declared: string): string {
+		const found = this.ListAt(declared, true);
+		if (typeof found === "string") return found;
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
+		found.List.splice(found.Index, 1);
+		this.Remember(found.Component, found.Type, declared, before);
+		return `${found.Name} removed`;
+	}
+
+	/** Finds an editable list. Item paths end with a numeric index. */
+	private ListAt(declared: string, item: boolean): string | {
+		Name: string;
+		Type: string;
+		Component: TextComponent;
+		List: Json[];
+		Index: number;
+	} {
+		if (!this.Entity()) return "Select an entity first.";
+		const slash = declared.lastIndexOf("/");
+		const indexText = item ? declared.slice(slash + 1) : "";
+		const head = item ? declared.slice(0, slash) : declared;
+		if (item && (slash < 0 || !/^\d+$/.test(indexText))) return "That list is not on this entity.";
+		const row = this.Rows().find((entry) => entry.Declared === (item ? declared : head));
+		if (!row) return "That list is not on this entity.";
+		if (item && !row.Drop) return `${row.Name} is visible and cannot be edited.`;
+		if (!item && !row.Append) return `${row.Name} is visible and cannot be extended.`;
+		const dot = head.lastIndexOf(".");
+		if (dot < 0) return "That list is not on this entity.";
+		const type = head.slice(0, dot);
+		const fieldPath = head.slice(dot + 1).split("/");
+		const component = this.Entity()?.Components.find((entry) => entry.Type === type);
+		if (!component) return "That list is not on this entity.";
+		let cursor: unknown = component.Props[fieldPath[0]!];
+		for (let step = 1; step < fieldPath.length; step++) {
+			if (cursor === null || typeof cursor !== "object") return "That list is not on this entity.";
+			const key = fieldPath[step]!;
+			cursor = Array.isArray(cursor) ? cursor[Number(key)] : (cursor as Record<string, unknown>)[key];
+		}
+		if (!Array.isArray(cursor)) return "That list is not on this entity.";
+		const index = item ? Number(indexText) : -1;
+		if (item && (index < 0 || index >= cursor.length)) return "That list is not on this entity.";
+		return { Name: row.Name, Type: type, Component: component, List: cursor as Json[], Index: index };
+	}
+
+	/** Records one component snapshot when the list actually changed. */
+	private Remember(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
+		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		if (JSON.stringify(before) === JSON.stringify(after)) return;
+		this._undo.push({ Kind: "field", Name: this.Selected, Type: type, Declared: declared, Before: before, After: after });
+		this._redo.length = 0;
 	}
 
 	/** Adds an empty entity named Entity, or Entity N when that name is taken. */
@@ -550,10 +622,15 @@ type HistoryStep = {
 
 function Flatten(rows: InspectorRow[], name: string, head: string, value: object, editable: boolean): void {
 	if (Array.isArray(value)) {
+		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable });
 		value.forEach((item, index) => {
 			const declared = `${head}/${index}`;
 			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
-			else rows.push(FieldRow(`${name}[${index}]`, declared, editable, item as Json));
+			else {
+				const row = FieldRow(`${name}[${index}]`, declared, editable, item as Json);
+				if (editable) row.Drop = true;
+				rows.push(row);
+			}
 		});
 		return;
 	}

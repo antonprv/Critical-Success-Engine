@@ -95,6 +95,16 @@ describe("editor session", () => {
 		expect(session.Edit("MeshRenderer.Power", "{\"a\":1}")).toContain("set to");
 		expect(session.Edit("MeshRenderer.Color/r", "0")).toBe("Color.r set to 0");
 		expect(session.Edit("MeshRenderer.Tags/0", "coin")).toBe("Tags[0] set to coin");
+		expect(session.Rows().find((row) => row.Declared === "MeshRenderer.Tags")?.Append).toBe(true);
+		expect(session.Append("MeshRenderer.Tags")).toBe("Tags extended");
+		expect(session.Scene.Entities[0]?.Components[0]?.Props["Tags"]).toEqual(["coin", "coin"]);
+		expect(session.Append("Entity.Name")).toBe("Name is visible and cannot be extended.");
+		expect(session.DropItem("MeshRenderer.Tags/1")).toBe("Tags[1] removed");
+		expect(session.Scene.Entities[0]?.Components[0]?.Props["Tags"]).toEqual(["coin"]);
+		expect(session.Undo()).toBe("Tags[1] undone");
+		expect(session.Undo()).toBe("Tags undone");
+		expect(session.DropItem("MeshRenderer.note")).toBe("That list is not on this entity.");
+		expect(new EditorSession("Helper()").Append("MeshRenderer.Tags")).toBe("Select an entity first.");
 		expect(session.Add("Helper")).toContain("does not inherit");
 		expect(session.Add("FixedCamera")).toBe("FixedCamera added");
 		const lamp = session.Scene.Entities.find((entity) => entity.Name === "Lamp");

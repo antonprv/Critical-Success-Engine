@@ -123,6 +123,8 @@ export class EditorForm extends Form {
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
+		this.On("InspectorPane", "append", (declared) => this.AppendList(String(declared)));
+		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
@@ -614,6 +616,20 @@ export class EditorForm extends Form {
 	/** Removes one component from the selected entity. */
 	public RemoveFromSelection(type: string): void {
 		this.Status(this._session.Remove(type));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Adds one copied item to an editable list. */
+	public AppendList(declared: string): void {
+		this.Status(this._session.Append(declared));
+		this.ShowEntity();
+		this.SyncHistory();
+	}
+
+	/** Removes one item from an editable list. */
+	public DropListItem(declared: string): void {
+		this.Status(this._session.DropItem(declared));
 		this.ShowEntity();
 		this.SyncHistory();
 	}
