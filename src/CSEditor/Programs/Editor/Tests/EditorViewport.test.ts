@@ -119,6 +119,62 @@ describe("editor viewport", () => {
 		expect(disposed).toBe(1);
 	});
 
+	it("cancels the frame and disposes the view that finishes after leaving", async () => {
+		const frames: number[] = [];
+		const cancelled: number[] = [];
+		let nextFrame = 1;
+		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
+		let disposed = 0;
+		let cleared = 0;
+		const scene: ViewportScene = {
+			PoseCamera() {},
+			SetAspect() {},
+			Spawn() {},
+			SetPose() {},
+			Remove() {},
+			Clear() { cleared += 1; },
+		};
+		const first = await MountEditorViewport(canvas, Marks, {
+			Create: async () => ({ Resize() {}, Render() {}, Dispose() { disposed += 1; } }),
+			Scene: () => scene,
+		}, undefined, {
+			observe: () => ({ disconnect() {} }),
+			frame: () => {
+				const id = nextFrame;
+				nextFrame += 1;
+				frames.push(id);
+				return id;
+			},
+			cancelFrame: (id) => { cancelled.push(id); },
+			ratio: () => 1,
+		});
+		expect(frames).toEqual([1]);
+		first.Stop();
+		expect(cancelled).toEqual([1]);
+		expect(disposed).toBe(1);
+		expect(cleared).toBe(1);
+		const cancel = { cancelled: false };
+		let release: (renderer: ViewportRenderer) => void = () => {};
+		let lateDisposed = 0;
+		let lateFrames = 0;
+		const pending = MountEditorViewport(canvas, Marks, {
+			Create: () => new Promise((resolve) => { release = resolve; }),
+			Scene: () => { throw new Error("a cancelled open must not keep a scene"); },
+		}, cancel, {
+			frame: () => { lateFrames += 1; return 9; },
+			cancelFrame: () => { lateFrames -= 1; },
+			observe: () => ({ disconnect() {} }),
+		});
+		cancel.cancelled = true;
+		release({ Resize() {}, Render() {}, Dispose() { lateDisposed += 1; } });
+		const late = await pending;
+		expect(lateDisposed).toBe(1);
+		expect(lateFrames).toBe(0);
+		late.Stop();
+		expect(lateDisposed).toBe(1);
+		expect(disposed).toBe(1);
+	});
+
 	it("orbits, pans and zooms without dropping the turn on sync", async () => {
 		const rig = Harness();
 		const view = await rig.mount();
