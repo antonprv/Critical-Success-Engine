@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, onBeforeUnmount, onMounted, ref } from "vue";
+import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
 const ViewportHost = defineComponent({
@@ -9,35 +10,59 @@ const ViewportHost = defineComponent({
 	ui: { name: "Viewport", category: "Editor", size: [640, 360] },
 	props: {
 		active: { type: Boolean, default: true, ui: "Active" },
+		marks: { type: String, default: "[]", ui: "Marks" },
 	},
 	setup(props) {
 		const note = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
-		let stop: (() => void) | null = null;
-		onMounted(() => {
-			const node = canvas.value;
-			let gl: WebGL2RenderingContext | null = null;
-			try { gl = node?.getContext("webgl2") ?? null; }
-			catch { gl = null; }
-			if (!props.active || !node || !gl) {
-				note.value = "Viewport needs WebGL2.";
+		let generation = 0;
+		let cancel = { cancelled: false };
+		let view: EditorView | null = null;
+		const marks = (): ViewportMark[] => {
+			try { return JSON.parse(props.marks) as ViewportMark[]; }
+			catch { return []; }
+		};
+		const close = (): void => {
+			generation += 1;
+			cancel.cancelled = true;
+			view?.Stop();
+			view = null;
+		};
+		const open = (): void => {
+			close();
+			if (!props.active) {
+				note.value = "";
 				return;
 			}
+			const node = canvas.value;
+			if (!node) return;
+			const token = generation;
+			cancel = { cancelled: false };
+			const mine = cancel;
+			note.value = "";
 			void import("../../../Modules/SceneEdit/Source/EditorViewport").then(async ({ MountEditorViewport }) => {
 				try {
-					const view = await MountEditorViewport(node);
-					stop = () => view.Stop();
-					note.value = "";
+					const next = await MountEditorViewport(node, marks(), undefined, mine);
+					if (token !== generation || mine.cancelled) {
+						next.Stop();
+						return;
+					}
+					view = next;
+					view.Sync(marks());
 				} catch {
-					note.value = "Viewport did not start.";
+					if (token === generation) note.value = "Viewport did not start.";
 				}
 			}, () => {
-				note.value = "Viewport did not start.";
+				if (token === generation) note.value = "Viewport did not start.";
 			});
-		});
-		onBeforeUnmount(() => stop?.());
+		};
+		onMounted(() => open());
+		watch(() => props.active, () => open());
+		watch(() => props.marks, () => view?.Sync(marks()));
+		onBeforeUnmount(() => close());
 		return () => h("div", { class: "editor-viewport", "data-viewport-host": "true" }, [
-			h("canvas", { class: "editor-viewport__canvas", "data-editor-viewport": "true", ref: canvas }),
+			h("canvas", { class: "editor-viewport__canvas", "data-editor-viewport": "true", tabindex: 0, ref: canvas }),
+			props.active ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
 			note.value ? h("p", { class: "editor-viewport__note" }, note.value) : null,
 		]);
 	},
@@ -47,7 +72,8 @@ export default ViewportHost;
 </script>
 
 <style>
-.editor-viewport { position: relative; width: 100%; height: 160px; }
+.editor-viewport { position: relative; width: 100%; height: 220px; }
 .editor-viewport__canvas { width: 100%; height: 100%; display: block; }
+.editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; }
 .editor-viewport__note { position: absolute; left: 8px; bottom: 8px; margin: 0; }
 </style>

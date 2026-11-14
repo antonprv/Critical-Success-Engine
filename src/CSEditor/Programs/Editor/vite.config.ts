@@ -23,6 +23,11 @@ export default defineConfig({
 		alias: {
 			"@cse/program": resolve(Engine, "Modules/Engine/Program/Source/Index.ts"),
 			"@cse/ui": resolve(Engine, "Modules/Engine/UI/Source/index.ts"),
+			"@cse/csrender": resolve(Engine, "Modules/Engine/CSRender/Source"),
+			"three/webgpu": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src/Three.WebGPU.js"),
+			"three/src": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src"),
+			"three/tsl": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src/Three.TSL.js"),
+			"three/addons": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/examples/jsm"),
 			"monaco-editor": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.main.js"),
 			"monaco-editor/editor/editor.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),
 			"monaco-editor/editor/editor.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),

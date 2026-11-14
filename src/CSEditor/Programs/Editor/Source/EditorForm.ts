@@ -226,6 +226,7 @@ export class EditorForm extends Form {
 		}
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
 		this.Widget<ProjectProp>("SceneMap").SetProp("active", id === "scene");
+		this.Widget<ProjectProp>("ViewportHost").SetProp("active", id === "scene");
 		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
 		this.SyncPlay();
 	}
@@ -699,6 +700,7 @@ export class EditorForm extends Form {
 		this.List().SetProp("selected", this._session.Selected);
 		this.Widget<ProjectProp>("SceneMap").SetProp("marks", JSON.stringify(this._session.Marks()));
 		this.Widget<ProjectProp>("SceneMap").SetProp("selected", this._session.Selected);
+		this.Widget<ProjectProp>("ViewportHost").SetProp("marks", JSON.stringify(this._session.Marks()));
 		const inspector = this.Widget<ProjectProp>("InspectorPane");
 		inspector.SetProp("rows", JSON.stringify(this._session.Rows()));
 		inspector.SetProp("catalog", JSON.stringify(this._session.Catalog.map((kind) => kind.Name)));

@@ -20,7 +20,9 @@
     "types": ["vite/client", "node"],
     "paths": {
       "@cse/program": ["../../../CSEngine/Modules/Engine/Program/Source/Index.ts"],
-      "@cse/ui": ["../../../CSEngine/Modules/Engine/UI/Source/index.ts"],
+			"@cse/ui": ["../../../CSEngine/Modules/Engine/UI/Source/index.ts"],
+			"@cse/csrender/*": ["../../../CSEngine/Modules/Engine/CSRender/Source/*"],
+			"three/webgpu": ["../../../CSEngine/node_modules/@types/three/src/Three.WebGPU.d.ts"],
       "monaco-editor": ["../../../CSEngine/node_modules/monaco-editor/esm/vs/index.d.ts"]
     }
   },
