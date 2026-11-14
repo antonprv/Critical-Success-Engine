@@ -504,6 +504,35 @@ export class EditorSession {
 		return WriteScene(this.Scene);
 	}
 
+	/** A snapshot that unload can store and load can put back, including undo. */
+	public CaptureState(): string {
+		return JSON.stringify({
+			Text: this.Write(),
+			SelectedLocalId: this.Address()?.LocalId ?? null,
+			SelectedName: this.Selected,
+			Undo: this._undo,
+			Redo: this._redo,
+		});
+	}
+
+	/** Replaces the open scene, selection and undo. Unknown text is refused. */
+	public RestoreState(serialized: string): boolean {
+		let parsed: { Text?: unknown; SelectedLocalId?: unknown; SelectedName?: unknown; Undo?: unknown; Redo?: unknown; };
+		try { parsed = JSON.parse(serialized) as typeof parsed; }
+		catch { return false; }
+		if (typeof parsed.Text !== "string" || !Array.isArray(parsed.Undo) || !Array.isArray(parsed.Redo)) return false;
+		const read = ReadScene(parsed.Text);
+		if (!read.Scene) return false;
+		this.Scene.Entities.splice(0, this.Scene.Entities.length, ...read.Scene.Entities);
+		this._undo.splice(0, this._undo.length, ...(parsed.Undo as HistoryStep[]));
+		this._redo.splice(0, this._redo.length, ...(parsed.Redo as HistoryStep[]));
+		const localId = typeof parsed.SelectedLocalId === "string" ? parsed.SelectedLocalId : "";
+		if (localId && this.SelectLocal(localId)) return true;
+		if (typeof parsed.SelectedName === "string" && this.Select(parsed.SelectedName)) return true;
+		this.Selected = this.Scene.Entities[0]?.Name ?? "";
+		return true;
+	}
+
 	private Entity(): TextEntity | undefined {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}

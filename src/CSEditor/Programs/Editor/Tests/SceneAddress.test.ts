@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { SceneOutline } from "../ProjectServe";
 
 const Manifest = [
@@ -50,6 +51,30 @@ describe("explicit local entity ids", () => {
 		expect(reopened.PlaceInWorld("legacy")).toBe("legacy");
 		expect(reopened.Address()).toEqual({ LocalId: "legacy" });
 		expect(reopened.PlaceInWorld("other")).toBe("legacy");
+
+		const copies = new SceneCopies();
+		expect(copies.Unload(first, " ", "east")).toBe(false);
+		expect(copies.Unload(first, "town", "east")).toBe(true);
+		const other = new EditorSession(Manifest);
+		other.SelectLocal("camera");
+		other.Rename("Eye");
+		expect(copies.Unload(other, "town", "west")).toBe(true);
+		const live = first.Selected;
+		expect(copies.Load(first, "town", "missing")).toBe(false);
+		expect(first.Selected).toBe(live);
+		expect(copies.Load(first, "town", "east")).toBe(true);
+		expect(first.Selected).toBe("Torch");
+		expect(first.Address()).toEqual({ LocalId: "lamp" });
+		expect(first.Undo()).toContain("undone");
+		expect(first.Undo()).toBe("Lamp undone");
+		expect(first.Selected).toBe("Lamp");
+		expect(first.Address()).toEqual({ LocalId: "lamp" });
+		expect(copies.Load(first, "town", "west")).toBe(true);
+		expect(first.Selected).toBe("Eye");
+		expect(first.Address()).toEqual({ LocalId: "camera" });
+		expect(copies.Load(first, "town", "east")).toBe(true);
+		expect(first.Selected).toBe("Torch");
+		expect(first.Address()).toEqual({ LocalId: "lamp" });
 
 		expect(first.SelectLocal("lamp")).toBe(true);
 		expect(first.Duplicate()).toContain("duplicated");
