@@ -1,0 +1,92 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { LevelSession } from "../../../Modules/SceneEdit/Source/LevelDocument";
+import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
+import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+
+const Manifest = [
+	`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`,
+	`Ent("Camera", [], { position: [0, 2, 4], localEntityId: "camera" })`,
+].join("\n");
+
+function Level(extra = ""): string {
+	return JSON.stringify({
+		version: 1,
+		id: "town",
+		instances: [
+			{ id: "east", sceneId: "square", position: [1, 2, 3], rotation: [0, 0, 0, 1] },
+			{ id: "west", sceneId: "square", position: [0, 0, 0], rotation: [0, 0, 0, 1] },
+		],
+		...extra ? { note: extra } : {},
+	});
+}
+
+describe("versioned location documents", () => {
+	it("keeps a bad file from replacing the open location and binds a stored copy", () => {
+		const level = new LevelSession();
+		expect(level.OpenLevel("{")).toBe(false);
+		expect(level.Diagnostic).toBe(".cselevel: invalid JSON");
+		expect(level.Document).toBeNull();
+		expect(level.OpenLevel(Level())).toBe(true);
+		expect(level.Diagnostic).toBe("");
+		expect(level.Document?.Instances.map((instance) => instance.SceneId)).toEqual(["square", "square"]);
+		expect(level.OpenLevel(JSON.stringify({ version: 2, id: "town", instances: [] }))).toBe(false);
+		expect(level.Diagnostic).toBe(".cselevel.version: expected version 1");
+		expect(level.Document?.Id).toBe("town");
+		expect(level.OpenLevel(Level("kept"))).toBe(false);
+		expect(level.Diagnostic).toBe(".cselevel.note: unsupported source field");
+		expect(level.SelectInstance("missing")).toBe(false);
+		expect(level.Address()).toBeNull();
+		expect(level.SelectInstance("east")).toBe(true);
+		expect(level.Address()).toEqual({ LocationId: "town", InstanceId: "east" });
+
+		const session = new EditorSession(Manifest);
+		const copies = new SceneCopies();
+		session.Rename("Torch");
+		expect(copies.Unload(session, "town", "east")).toBe(true);
+		const live = new EditorSession(Manifest);
+		expect(level.OpenCopy(copies, live)).toBe(true);
+		expect(live.Selected).toBe("Torch");
+		expect(live.Address()).toEqual({ LocationId: "town", InstanceId: "east", LocalId: "lamp" });
+		expect(live.Write()).not.toContain("town");
+		expect(level.OpenCopy(copies, live)).toBe(true);
+		level.SelectedInstance = "";
+		expect(level.OpenCopy(copies, live)).toBe(false);
+		expect(live.Selected).toBe("Torch");
+
+		expect(level.OpenWorld(JSON.stringify({ version: 1, id: "town", instances: [] }))).toBe(false);
+		expect(level.Document?.Id).toBe("town");
+		expect(level.OpenWorld(JSON.stringify({
+			version: 1,
+			id: "overworld",
+			instances: [],
+			levelIds: ["town", "town"],
+		}))).toBe(false);
+		expect(level.Diagnostic).toContain("duplicate ID");
+		expect(level.OpenWorld(JSON.stringify({
+			version: 1,
+			id: "overworld",
+			instances: [{ id: "gate", sceneId: "square", position: [0, 0, 0], rotation: [0, 1, 0, 0] }],
+			levelIds: ["town", "cave"],
+		}))).toBe(true);
+		expect(level.LevelIds()).toEqual(["town", "cave"]);
+		expect(level.SelectedInstance).toBe("");
+		expect(level.OpenLevel(JSON.stringify({
+			version: 1,
+			id: "cave",
+			instances: [{ id: "pit", sceneId: "square", position: [0, 0, 0], rotation: [1, 0, 0, 0] }],
+		}))).toBe(true);
+		expect(level.LevelIds()).toEqual([]);
+		expect(level.OpenLevel(JSON.stringify({
+			version: 1,
+			id: "cave",
+			instances: [{ id: "pit", sceneId: "square", position: [0, 0, 0], rotation: [1, 0, 0, 0.2] }],
+		}))).toBe(false);
+		expect(level.Diagnostic).toContain("unit quaternion");
+		expect(level.Document?.Id).toBe("cave");
+		expect(level.OpenLevel(JSON.stringify({ version: 1, id: "  ", instances: [] }))).toBe(false);
+		expect(level.Diagnostic).toContain("nonempty ID");
+	});
+});
