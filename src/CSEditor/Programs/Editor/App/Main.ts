@@ -11,6 +11,7 @@ import BrowserList from "../UIComponents/BrowserList.vue";
 import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
+import ViewportHost from "../UIComponents/ViewportHost.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
 import editorText from "../Content/UI/EditorShell.ui.json?raw";
 
@@ -28,6 +29,7 @@ void StartProgram(document.getElementById("program")!, {
 		"DesignPreview.vue": { default: DesignPreview },
 		"PluginSurface.vue": { default: PluginSurface },
 		"SceneMap.vue": { default: SceneMap },
+		"ViewportHost.vue": { default: ViewportHost },
 	},
 	Main: main,
 }).then(() => {

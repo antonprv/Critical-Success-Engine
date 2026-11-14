@@ -16,6 +16,7 @@ import BrowserList from "../UIComponents/BrowserList.vue";
 import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
+import ViewportHost from "../UIComponents/ViewportHost.vue";
 import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
@@ -51,6 +52,7 @@ async function Open(backend: KeepingBackend) {
 			"DesignPreview.vue": { default: DesignPreview },
 			"PluginSurface.vue": { default: PluginSurface },
 			"SceneMap.vue": { default: SceneMap },
+			"ViewportHost.vue": { default: ViewportHost },
 		},
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
 	});

@@ -172,10 +172,21 @@
                               { "Name": "PageScene", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Scene" } },
                               { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Game" } },
                               {
+                                "Name": "ViewportHost",
+                                "Type": "project:ViewportHost",
+                                "X": 0,
+                                "Y": 56,
+                                "Width": 740,
+                                "Height": 160,
+                                "AnchorX": "stretch",
+                                "Right": 0,
+                                "Props": { "active": true }
+                              },
+                              {
                                 "Name": "SceneMap",
                                 "Type": "project:SceneMap",
                                 "X": 0,
-                                "Y": 56,
+                                "Y": 220,
                                 "Width": 740,
                                 "Height": 320,
                                 "AnchorX": "stretch",
