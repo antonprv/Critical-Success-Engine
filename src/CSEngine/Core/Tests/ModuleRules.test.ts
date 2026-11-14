@@ -434,6 +434,12 @@ describe( "a build's rules", () => {
 		const sources = resolve( physics, "../../.." );
 
 		expect( ModuleOfFile( physics ) ).toBe( "Physics" );
+		for ( const { Name, Entry } of EngineModuleEntries.slice( 1 ) ) {
+			expect( ModuleOfFile( Entry ) ).toBe( Name );
+		}
+		const nativePhysics = resolve( sources, "../../Modules/Physics/Native" );
+		expect( ModuleOfFile( join( nativePhysics, "Bridge.ts" ) ) ).toBe( "Physics" );
+		expect( ModuleOfFile( resolve( nativePhysics, "../../PhysicsTools/Bridge.ts" ) ) ).toBeNull();
 		expect( ModuleOfFile( `${ join( sources, "Engine", "Components", "Physics", "RigidBody.ts" ).toUpperCase() }?v=1` ) ).toBe( "Physics" );
 		expect( ModuleOfFile( join( sources, "Engine", "Services", "SdfService.ts" ) ) ).toBe( "Sdf" );
 		expect( ModuleOfFile( join( sources, "Engine", "Services", "PhysicsServiceX.ts" ) ) ).toBeNull();

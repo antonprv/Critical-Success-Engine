@@ -392,18 +392,54 @@ const CoreSources = resolve(
 	"../Source",
 );
 
-/**
- * The engine's modules: their names and entries (Source/Project.ts); each
- * one's rules file is next to its entry.
- */
+/** Legacy source paths that belong to an installed optional engine module. */
+const EnginePackageSources = Object.entries( {
+	Physics: [
+		"Engine/Components/Physics",
+		"Engine/Services/PhysicsService.ts",
+		"../../Modules/Physics",
+	],
+	Sdf: [
+		"Engine/Components/Sdf",
+		"Engine/Services/SdfService.ts",
+		"../../Modules/Engine/SDF",
+	],
+	CSharpScripting: [
+		"Engine/Components/CSharp.ts",
+		"../../Modules/Scripting",
+	],
+	Audio: ["Engine/Services/AudioService.ts"],
+	CSRender: ["../../Modules/Engine/CSRender"],
+} );
+
+const EnginePackages = EngineModuleNames.map( ( name ) => {
+	const directory = join( CoreSources, "Modules", name );
+
+	return {
+		Name: name,
+		Entry: name === CoreModuleName
+			? join( CoreSources, "Engine", "EngineModule.ts" )
+			: join( directory, `${ name }Module.ts` ),
+		Sources: name === CoreModuleName ? [] : [
+			directory,
+			...EnginePackageSources.filter( ( [ owner ] ) => owner === name )
+				.flatMap( ( [ , paths ] ) => paths.map(
+					( path ) => resolve( CoreSources, path ),
+				) ),
+		],
+	};
+} );
+
+/** Engine entry points with their adjacent build rules. */
 export const EngineModuleEntries: readonly {
 	Name: string; Entry: string;
-}[] = EngineModuleNames.map( ( name ) => ( {
-	Name: name,
-	Entry: name === CoreModuleName
-		? join( CoreSources, "Engine", "EngineModule.ts" )
-		: join( CoreSources, "Modules", name, `${ name }Module.ts` ),
-} ) );
+}[] = EnginePackages.map( ( { Name, Entry } ) => ( { Name, Entry } ) );
+
+/** Source ownership for the optional modules installed in the engine. */
+export const ModuleSources: Readonly<Record<string, readonly string[]>> =
+	Object.fromEntries( EnginePackages
+		.filter( ( { Name } ) => Name !== CoreModuleName )
+		.map( ( { Name, Sources } ) => [ Name, Sources ] ) );
 
 /**
  * The plugins a project has on: those on by default it doesn't switch off,
@@ -576,37 +612,6 @@ export async function ProjectRules(
 	}
 	return rules;
 }
-
-/**
- * Where each optional engine module's code is (besides its parts): what a
- * project's file may import only when its build has the module.
- */
-export const ModuleSources: Readonly<Record<string, readonly string[]>> = {
-	Physics: [
-		join( CoreSources, "Modules", "Physics" ),
-		join( CoreSources, "Engine", "Components", "Physics" ),
-		join( CoreSources, "Engine", "Services", "PhysicsService.ts" ),
-	],
-	Sdf: [
-		join( CoreSources, "Modules", "Sdf" ),
-		join( CoreSources, "Engine", "Components", "Sdf" ),
-		join( CoreSources, "Engine", "Services", "SdfService.ts" ),
-		resolve( CoreSources, "../../Modules/Engine/SDF" ),
-	],
-	CSharpScripting: [
-		join( CoreSources, "Modules", "CSharpScripting" ),
-		join( CoreSources, "Engine", "Components", "CSharp.ts" ),
-		resolve( CoreSources, "../../Modules/Scripting" ),
-	],
-	Audio: [
-		join( CoreSources, "Modules", "Audio" ),
-		join( CoreSources, "Engine", "Services", "AudioService.ts" ),
-	],
-	CSRender: [
-		join( CoreSources, "Modules", "CSRender" ),
-		resolve( CoreSources, "../../Modules/Engine/CSRender" ),
-	],
-};
 
 /** The optional engine module a file is code of, or null. */
 export function ModuleOfFile( file: string ): string | null {
