@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { LevelSession } from "../../../Modules/SceneEdit/Source/LevelDocument";
+import { SceneAssets } from "../../../Modules/SceneEdit/Source/SceneAssets";
 import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
@@ -88,5 +89,49 @@ describe("versioned location documents", () => {
 		expect(level.Document?.Id).toBe("cave");
 		expect(level.OpenLevel(JSON.stringify({ version: 1, id: "  ", instances: [] }))).toBe(false);
 		expect(level.Diagnostic).toContain("nonempty ID");
+	});
+
+	it("edits the shared scene without changing a placed copy", () => {
+		const level = new LevelSession();
+		expect(level.OpenLevel(Level())).toBe(true);
+		expect(level.SelectInstance("east")).toBe(true);
+		const sceneId = level.Document?.Instances.find((instance) => instance.Id === "east")?.SceneId ?? "";
+		const assets = new SceneAssets();
+		const shared = [
+			`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`,
+			`Ent("Camera", [], { position: [0, 2, 4], localEntityId: "camera" })`,
+		].join("\n");
+		expect(assets.Put(" square", shared)).toBe(false);
+		expect(assets.Put(sceneId, "nope")).toBe(false);
+		expect(assets.Put(sceneId, shared)).toBe(true);
+
+		const placed = new EditorSession(shared);
+		expect(placed.Rename("Torch")).toBe("Name set to Torch");
+		const copies = new SceneCopies();
+		expect(copies.Unload(placed, "town", "east")).toBe(true);
+		const session = new EditorSession(shared);
+		session.Rename("Temp");
+		expect(assets.Open(session, "missing")).toBe(false);
+		expect(session.Selected).toBe("Temp");
+		expect(session.CanUndo()).toBe(true);
+		expect(assets.Open(session, sceneId)).toBe(true);
+		expect(session.Selected).toBe("Lamp");
+		expect(session.Placement()).toBeNull();
+		expect(session.Address()).toEqual({ LocalId: "lamp" });
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Rename("Lantern")).toBe("Name set to Lantern");
+		expect(assets.Save(session, sceneId)).toBe(true);
+		expect(copies.Outline("town", "east")?.[0]?.Name).toBe("Torch");
+		expect(level.OpenCopy(copies, session)).toBe(true);
+		expect(session.Selected).toBe("Torch");
+		expect(session.Address()).toEqual({ LocationId: "town", InstanceId: "east", LocalId: "lamp" });
+		expect(assets.Save(session, sceneId)).toBe(false);
+		expect(assets.Text(sceneId)).toContain("Lantern");
+		expect(assets.Text(sceneId)).not.toContain("Torch");
+		expect(assets.Open(session, sceneId)).toBe(true);
+		expect(session.Selected).toBe("Lantern");
+		expect(session.Placement()).toBeNull();
+		expect(assets.Put(sceneId, "nope")).toBe(false);
+		expect(assets.Text(sceneId)).toContain("Lantern");
 	});
 });

@@ -529,6 +529,18 @@ export class EditorSession {
 		return WriteScene(this.Scene);
 	}
 
+	/** Opens shared scene text. A placed copy is left, and its undo is not kept here. */
+	public OpenText(text: string): boolean {
+		const read = ReadScene(text);
+		if (!read.Scene) return false;
+		this.Scene.Entities.splice(0, this.Scene.Entities.length, ...read.Scene.Entities);
+		this._undo.splice(0, this._undo.length);
+		this._redo.splice(0, this._redo.length);
+		this.ClearPlacement();
+		this.Selected = this.Scene.Entities[0]?.Name ?? "";
+		return true;
+	}
+
 	/** A snapshot that unload can store and load can put back, including undo. */
 	public CaptureState(): string {
 		return JSON.stringify({
