@@ -21,10 +21,20 @@ export interface ActiveWorldInstance<T> {
 export type WorldInstanceActivator<T> =
 	(context: WorldInstanceContext) => ActiveWorldInstance<T> | Promise<ActiveWorldInstance<T>>;
 
+export interface PreparedWorldResources {
+	/** Release only this generation's resources. Failed releases may be retried. */
+	release(): void | Promise<void>;
+}
+
+/** On rejection, the preparer owns cleanup of any partial allocations. */
+export type WorldInstancePreparer =
+	(context: WorldInstanceContext) => PreparedWorldResources | Promise<PreparedWorldResources>;
+
 interface InstanceState<T> {
 	readonly controller: AbortController;
 	readonly activation: Promise<ActiveWorldInstance<T>>;
 	active?: ActiveWorldInstance<T>;
+	resources?: PreparedWorldResources;
 	retiring: boolean;
 	retirement?: Promise<void>;
 }
@@ -33,15 +43,18 @@ interface InstanceState<T> {
 export class WorldRuntime<T> {
 	public readonly catalog: WorldCatalog;
 	private readonly _activate: WorldInstanceActivator<T>;
+	private readonly _prepare: WorldInstancePreparer | undefined;
 	private readonly _instances = new Map<string, InstanceState<T>>();
 	private _generation = 0;
 
 	public constructor(
 		catalog: WorldCatalog,
 		activate: WorldInstanceActivator<T>,
+		prepare?: WorldInstancePreparer,
 	) {
 		this.catalog = catalog;
 		this._activate = activate;
+		this._prepare = prepare;
 	}
 
 	public findEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
@@ -77,12 +90,19 @@ export class WorldRuntime<T> {
 		state.retiring = true;
 		// Install the shared retirement before notifying synchronous abort listeners.
 		state.retirement ??= state.activation
-			.then((active) => active.release(), () => undefined)
+			.then(() => this.Release(state), () => this.Release(state))
 			.then(() => { this._instances.delete(key); })
 			.finally(() => { delete state.retirement; });
 		const retirement = state.retirement;
 		state.controller.abort();
 		return retirement;
+	}
+
+	private async Release( state: InstanceState<T> ): Promise<void> {
+		await state.active?.release();
+		delete state.active;
+		await state.resources?.release();
+		delete state.resources;
 	}
 
 	private Start( key: string, locationId: string, instanceId: string ): InstanceState<T> {
@@ -99,16 +119,26 @@ export class WorldRuntime<T> {
 		const state: InstanceState<T> = {
 			controller,
 			retiring: false,
-			activation: Promise.resolve().then(() => {
+			activation: Promise.resolve().then(async () => {
+				controller.signal.throwIfAborted();
+				if (this._prepare) {
+					state.resources = await this._prepare(context);
+				}
 				controller.signal.throwIfAborted();
 				return this._activate(context);
 			}).then((active) => {
-				if (!state.retiring) {
-					state.active = active;
-				}
+				state.active = active;
 				return active;
-			}, (error: unknown) => {
+			}, async (error: unknown) => {
 				if (!state.retiring) {
+					state.retiring = true;
+					try {
+						await this.Release(state);
+					} catch (releaseError) {
+						throw new AggregateError([error, releaseError], "World instance preparation or activation cleanup failed");
+					}
+				}
+				if (!state.retirement && !state.resources) {
 					this._instances.delete(key);
 				}
 				throw error;

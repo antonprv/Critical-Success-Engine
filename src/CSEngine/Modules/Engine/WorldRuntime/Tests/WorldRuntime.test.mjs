@@ -85,3 +85,42 @@ test("retries activation failures and retains failed retirements until release s
 	assert.equal(await runtime.load(east), 3);
 	assert.equal(releases, 2);
 });
+
+test("waits for preparation and releases entities before resources", async () => {
+	const pending = Promise.withResolvers();
+	const events = [];
+	const runtime = new WorldRuntime(catalog, () => ({
+		value: "active",
+		release() { events.push("entities"); },
+	}), () => pending.promise);
+	const loading = runtime.load(east);
+	assert.equal(runtime.getActive(east), undefined);
+	pending.resolve({ release() { events.push("resources"); } });
+	assert.equal(await loading, "active");
+	await runtime.unload(east);
+	assert.deepEqual(events, ["entities", "resources"]);
+});
+
+test("cancellation releases late resources without calling activation", async () => {
+	const pending = Promise.withResolvers();
+	let released = 0;
+	const runtime = new WorldRuntime(catalog, () => assert.fail("activation after cancellation"),
+		() => pending.promise);
+	const rejected = assert.rejects(runtime.load(east), { name: "AbortError" });
+	await Promise.resolve();
+	const unloading = runtime.unload(east);
+	pending.resolve({ release() { released++; } });
+	await Promise.all([rejected, unloading]);
+	assert.equal(released, 1);
+});
+
+test("retains resources when activation and cleanup fail, then retries release", async () => {
+	let releases = 0;
+	const runtime = new WorldRuntime(catalog, () => { throw new Error("activation"); }, () => ({
+		release() { if (++releases === 1) throw new Error("cleanup"); },
+	}));
+	await assert.rejects(runtime.load(east), (error) =>
+		error instanceof AggregateError && error.errors.map(({ message }) => message).join() === "activation,cleanup");
+	await runtime.unload(east);
+	assert.equal(releases, 2);
+});
