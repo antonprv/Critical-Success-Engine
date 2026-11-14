@@ -744,6 +744,27 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private _loaders: Promise<CsModels> | null = null;
 
+	/** Load a shared model before spawning its draws. Failed loads may be retried. */
+	public PrepareModel( url: string ): Promise<CsModel> {
+		const existing = this._models.get( url );
+
+		if ( existing ) {
+			return existing;
+		}
+		this._loaders ??= this._makeModels().catch( ( error: unknown ) => {
+			this._loaders = null;
+			throw error;
+		} );
+		const model = this._loaders.then( ( loaders ) => loaders.Load( url ) )
+			.catch( ( error: unknown ) => {
+				this._models.delete( url );
+				throw error;
+			} );
+
+		this._models.set( url, model );
+		return model;
+	}
+
 	public constructor(
 		private readonly _scene: CsScene,
 		private readonly _makeModels: () => Promise<CsModels>,
@@ -1123,13 +1144,7 @@ export class CsrRegistry implements WorkerRegistry {
 			Loading: true as const,
 			Pose: [...transform] as FlatTransform,
 		};
-		let model = this._models.get( url );
-
-		if ( !model ) {
-			this._loaders ??= this._makeModels();
-			model = this._loaders.then( ( loaders ) => loaders.Load( url ) );
-			this._models.set( url, model );
-		}
+		const model = this.PrepareModel( url );
 		this.SetEntry( id, loading );
 		model.then( ( loaded ) => {
 			const apply = (): void => {

@@ -1107,6 +1107,40 @@ describe( "the game's entities in CSRender", () => {
 		expect( loaded ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( "prepares a model without drawing and shares it with later spawns", async () => {
+		const { scene, loads, registry } = Registry();
+		const prepared = registry.PrepareModel( "/prepared.glb" );
+		const duplicate = registry.PrepareModel( "/prepared.glb" );
+		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
+
+		expect( duplicate ).toBe( prepared );
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) );
+		expect( scene.Has( 71 ) ).toBe( false );
+		loads[0]!.resolve( model );
+		await expect( prepared ).resolves.toBe( model );
+		registry.Spawn( 71, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "prepared.glb" }, Pose );
+		await vi.waitFor( () => expect( scene.Has( 71 ) ).toBe( true ) );
+		expect( loads ).toHaveLength( 1 );
+		registry.Clear();
+	} );
+
+	it( "allows a failed prepared model to load again", async () => {
+		const { loads, registry } = Registry();
+		const first = registry.PrepareModel( "/retry.glb" );
+		const rejected = expect( first ).rejects.toThrow( "offline" );
+
+		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) );
+		loads[0]!.reject( new Error( "offline" ) );
+		await rejected;
+		const retry = registry.PrepareModel( "/retry.glb" );
+
+		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
+		const model = { Root: new Group(), Animations: [] };
+
+		loads[1]!.resolve( model );
+		await expect( retry ).resolves.toBe( model );
+	} );
+
 	it( "a delayed model starts at the newest fallback pose and binds only when ready", async () => {
 		const { scene, loads, registry } = Registry();
 		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
