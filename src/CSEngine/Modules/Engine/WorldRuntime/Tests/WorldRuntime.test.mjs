@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CreateWorldCatalog } from "../../WorldData/Source/Index.ts";
+import { WorldRuntime } from "../Source/Index.ts";
+
+const east = { locationId: "town", instanceId: "east" };
+const west = { locationId: "town", instanceId: "west" };
+const door = { ...east, localEntityId: "door" };
+const catalog = CreateWorldCatalog({
+	worlds: [],
+	levels: [{
+		version: 1, id: "town",
+		instances: [east, west].map(({ instanceId }, index) => ({
+			id: instanceId, sceneId: "house", position: [index, 0, 0], rotation: [0, 0, 0, 1],
+		})),
+	}],
+	scenes: [{ id: "house", localEntityIds: ["door"] }],
+});
+
+test("loads separate instances and keeps logical addresses available while dormant", async () => {
+	const released = [];
+	const runtime = new WorldRuntime(catalog, (context) => ({
+		value: { generation: context.generation, position: context.placement.position },
+		release() { released.push(context.instanceId); },
+	}));
+	assert.equal(runtime.findEntity(door)?.id, "east");
+	assert.equal(runtime.getActive(east), undefined);
+	const [first, duplicate, second] = await Promise.all([
+		runtime.load(east), runtime.load(east), runtime.load(west),
+	]);
+	assert.equal(first, duplicate);
+	assert.notEqual(first, second);
+	await Promise.all([runtime.unload(east), runtime.unload(east)]);
+	assert.deepEqual(released, ["east"]);
+	assert.equal(runtime.getActive(west), second);
+	assert.equal(runtime.getActive(east), undefined);
+	assert.equal(runtime.findEntity(door)?.id, "east");
+	assert.notEqual((await runtime.load(east)).generation, first.generation);
+	await assert.rejects(runtime.load({ ...east, instanceId: "missing" }), /Unknown world instance/);
+	await runtime.unload({ ...east, instanceId: "missing" });
+});
+
+test("releases late activation before reload and never exposes the cancelled generation", async () => {
+	const pending = Promise.withResolvers();
+	const started = Promise.withResolvers();
+	const releases = [];
+	const runtime = new WorldRuntime(catalog, (context) => {
+		if (context.generation === 1) {
+			started.resolve(context);
+			return pending.promise;
+		}
+		return { value: context.generation, release() {} };
+	});
+	const first = runtime.load(east);
+	const rejected = assert.rejects(first, { name: "AbortError" });
+	const context = await started.promise;
+	const retiring = runtime.unload(east);
+	const reloaded = runtime.load(east);
+	assert.equal(context.signal.aborted, true);
+	assert.equal(runtime.getActive(east), undefined);
+	pending.resolve({ value: 1, release() { releases.push(1); } });
+	await rejected;
+	await retiring;
+	assert.equal(await reloaded, 2);
+	assert.deepEqual(releases, [1]);
+	assert.equal(runtime.getActive(east), 2);
+});
+
+test("retries activation failures and retains failed retirements until release succeeds", async () => {
+	let attempts = 0;
+	let releases = 0;
+	const runtime = new WorldRuntime(catalog, () => {
+		if (++attempts === 1) throw new Error("activation failed");
+		return {
+			value: attempts,
+			release() {
+				if (++releases === 1) throw new Error("release failed");
+			},
+		};
+	});
+	await assert.rejects(runtime.load(east), /activation failed/);
+	assert.equal(await runtime.load(east), 2);
+	await assert.rejects(runtime.unload(east), /release failed/);
+	assert.equal(runtime.getActive(east), undefined);
+	assert.equal(await runtime.load(east), 3);
+	assert.equal(releases, 2);
+});

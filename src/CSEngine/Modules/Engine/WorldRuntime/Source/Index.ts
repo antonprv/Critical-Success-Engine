@@ -1,0 +1,124 @@
+import type { ScenePlacement, WorldCatalog, WorldEntityAddress } from "../../WorldData/Source/Index.ts";
+
+export interface WorldInstanceAddress {
+	readonly locationId: string;
+	readonly instanceId: string;
+}
+
+export interface WorldInstanceContext extends WorldInstanceAddress {
+	readonly placement: Readonly<ScenePlacement>;
+	readonly generation: number;
+	readonly signal: AbortSignal;
+}
+
+export interface ActiveWorldInstance<T> {
+	readonly value: T;
+	/** Release only this generation's resources. Must support retry on failure. */
+	release(): void | Promise<void>;
+}
+
+/** Activation owns cleanup of partial allocations if it rejects. */
+export type WorldInstanceActivator<T> =
+	(context: WorldInstanceContext) => ActiveWorldInstance<T> | Promise<ActiveWorldInstance<T>>;
+
+interface InstanceState<T> {
+	readonly controller: AbortController;
+	readonly activation: Promise<ActiveWorldInstance<T>>;
+	active?: ActiveWorldInstance<T>;
+	retiring: boolean;
+	retirement?: Promise<void>;
+}
+
+/** Owns live instances; authored addresses stay available in the catalog. */
+export class WorldRuntime<T> {
+	public readonly catalog: WorldCatalog;
+	private readonly _activate: WorldInstanceActivator<T>;
+	private readonly _instances = new Map<string, InstanceState<T>>();
+	private _generation = 0;
+
+	public constructor(
+		catalog: WorldCatalog,
+		activate: WorldInstanceActivator<T>,
+	) {
+		this.catalog = catalog;
+		this._activate = activate;
+	}
+
+	public findEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
+		return this.catalog.findEntity(address);
+	}
+
+	public getActive( address: WorldInstanceAddress ): T | undefined {
+		const state = this._instances.get(this.Key(address));
+		return state?.retiring ? undefined : state?.active?.value;
+	}
+
+	public async load( address: WorldInstanceAddress ): Promise<T> {
+		const { locationId, instanceId } = address;
+		const key = this.Key(address);
+		const existing = this._instances.get(key);
+		if (existing?.retiring) {
+			await this.unload({ locationId, instanceId });
+			return this.load({ locationId, instanceId });
+		}
+
+		const state = existing ?? this.Start(key, locationId, instanceId);
+		const active = await state.activation;
+		state.controller.signal.throwIfAborted();
+		return active.value;
+	}
+
+	public unload( address: WorldInstanceAddress ): Promise<void> {
+		const key = this.Key(address);
+		const state = this._instances.get(key);
+		if (!state) {
+			return Promise.resolve();
+		}
+		state.retiring = true;
+		// Install the shared retirement before notifying synchronous abort listeners.
+		state.retirement ??= state.activation
+			.then((active) => active.release(), () => undefined)
+			.then(() => { this._instances.delete(key); })
+			.finally(() => { delete state.retirement; });
+		const retirement = state.retirement;
+		state.controller.abort();
+		return retirement;
+	}
+
+	private Start( key: string, locationId: string, instanceId: string ): InstanceState<T> {
+		const placement = this.catalog.findPlacement(locationId, instanceId);
+		if (!placement) {
+			throw new Error(`Unknown world instance "${locationId}/${instanceId}"`);
+		}
+		const controller = new AbortController();
+		const context: WorldInstanceContext = Object.freeze({
+			locationId, instanceId, placement,
+			generation: ++this._generation,
+			signal: controller.signal,
+		});
+		const state: InstanceState<T> = {
+			controller,
+			retiring: false,
+			activation: Promise.resolve().then(() => {
+				controller.signal.throwIfAborted();
+				return this._activate(context);
+			}).then((active) => {
+				if (!state.retiring) {
+					state.active = active;
+				}
+				return active;
+			}, (error: unknown) => {
+				if (!state.retiring) {
+					this._instances.delete(key);
+				}
+				throw error;
+			}),
+		};
+		this._instances.set(key, state);
+		return state;
+	}
+
+	private Key( { locationId, instanceId }: WorldInstanceAddress ): string {
+		return JSON.stringify([locationId, instanceId]);
+	}
+}
