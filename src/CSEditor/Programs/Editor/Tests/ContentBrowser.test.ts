@@ -311,10 +311,12 @@ describe("content browser commands", () => {
 			Size: [2, 2, 2],
 			Color: [1, 0, 0],
 			LocalId: "box",
+			Pending: [{ Key: "note", Text: "MeshForShape(Lamp)" }],
 			Components: [],
 		}]);
 		form.ShowSceneText();
 		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("localEntityId: \"box\"");
+		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("note: MeshForShape(Lamp)");
 		failSave = true;
 		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Red" }));
 		expect(Status(doc)).toBe("The folder colors could not be saved.");

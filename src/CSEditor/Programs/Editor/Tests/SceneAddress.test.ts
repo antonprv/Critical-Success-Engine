@@ -16,9 +16,10 @@ describe("explicit local entity ids", () => {
 		const outlined = SceneOutline(Manifest);
 		expect(outlined.find((entity) => entity.Name === "Lamp")?.LocalId).toBe("lamp");
 		expect(outlined.find((entity) => entity.Name === "Legacy")?.LocalId).toBeUndefined();
-		expect(outlined.find((entity) => entity.Name === "Lamp")?.Components[0]?.Props["note"]).toBeUndefined();
+		expect(outlined.find((entity) => entity.Name === "Lamp")?.Pending).toEqual([{ Key: "note", Text: "MeshForShape(Lamp)" }]);
 
 		const first = new EditorSession(Manifest);
+		expect(first.KeptText()).toEqual(["Lamp.note was kept as text and was not evaluated."]);
 		const second = new EditorSession(Manifest);
 		expect(first.Select("Lamp")).toBe(true);
 		expect(first.Address()).toEqual({ LocalId: "lamp" });
@@ -33,7 +34,9 @@ describe("explicit local entity ids", () => {
 		expect(second.Address()).toEqual({ LocalId: "lamp" });
 
 		const saved = first.Write();
+		expect(saved).toContain("note: MeshForShape(Lamp)");
 		const reopened = new EditorSession(saved);
+		expect(reopened.KeptText()).toEqual(["Torch.note was kept as text and was not evaluated."]);
 		expect(reopened.SelectLocal("lamp")).toBe(true);
 		expect(reopened.Selected).toBe("Torch");
 		expect(reopened.Address()).toEqual({ LocalId: "lamp" });

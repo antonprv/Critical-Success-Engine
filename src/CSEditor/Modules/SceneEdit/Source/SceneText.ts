@@ -18,6 +18,8 @@ export interface TextEntity {
 	Color?: [number, number, number];
 	/** Explicit scene-local id. Absent entities stay on the legacy path. */
 	LocalId?: string;
+	/** Option text the limited reader did not evaluate. */
+	Pending?: { Key: string; Text: string; }[];
 	Components: TextComponent[];
 }
 
@@ -97,11 +99,127 @@ function Place(entity: TextEntity): string {
 	if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
 	if (entity.Color) fields.push(`color: [${entity.Color.join(", ")}]`);
 	if (entity.LocalId) fields.push(`localEntityId: ${JSON.stringify(entity.LocalId)}`);
+	for (const option of entity.Pending ?? []) fields.push(`${option.Key}: ${option.Text}`);
 	return fields.length === 0 ? "" : `, { ${fields.join(", ")} }`;
 }
 
-function LocalIdOf(body: string): string | null {
-	const match = /localEntityId\s*:\s*"((?:\\.|[^"\\])*)"/.exec(body);
+/** Options after the component list. Unknown values stay as source text. */
+export function ReadOptions(body: string): {
+	Position?: [number, number, number];
+	Size?: [number, number, number];
+	Color?: [number, number, number];
+	LocalId?: string;
+	Pending: { Key: string; Text: string; }[];
+} {
+	const pending: { Key: string; Text: string; }[] = [];
+	const result: {
+		Position?: [number, number, number];
+		Size?: [number, number, number];
+		Color?: [number, number, number];
+		LocalId?: string;
+		Pending: { Key: string; Text: string; }[];
+	} = { Pending: pending };
+	const object = OptionsObject(body);
+	if (!object) return result;
+	for (const option of TopLevelFields(object)) {
+		if (option.Key === "position" || option.Key === "size" || option.Key === "color") {
+			const values = /^\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*$/.exec(option.Text);
+			if (values) {
+				const tripleValue = [Number(values[1]), Number(values[2]), Number(values[3])] as [number, number, number];
+				if (option.Key === "position") result.Position = tripleValue;
+				else if (option.Key === "size") result.Size = tripleValue;
+				else result.Color = tripleValue;
+			} else pending.push(option);
+			continue;
+		}
+		if (option.Key === "localEntityId") {
+			const id = StringLiteral(option.Text);
+			if (id) result.LocalId = id;
+			else pending.push(option);
+			continue;
+		}
+		pending.push(option);
+	}
+	return result;
+}
+
+function OptionsObject(body: string): string | null {
+	let depth = 0;
+	let quote = "";
+	let listClosed = false;
+	for (let index = 0; index < body.length; index++) {
+		const char = body[index]!;
+		if (quote) {
+			if (char === "\\") { index++; continue; }
+			if (char === quote) quote = "";
+			continue;
+		}
+		if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
+		if (char === "[") depth++;
+		else if (char === "]") {
+			if (depth === 1) listClosed = true;
+			depth = Math.max(0, depth - 1);
+		} else if (listClosed && depth === 0 && char === "{") {
+			const close = CloseBrace(body, index);
+			return close < 0 ? null : body.slice(index, close + 1);
+		}
+	}
+	return null;
+}
+
+function CloseBrace(text: string, open: number): number {
+	let depth = 0;
+	let quote = "";
+	for (let index = open; index < text.length; index++) {
+		const char = text[index]!;
+		if (quote) {
+			if (char === "\\") { index++; continue; }
+			if (char === quote) quote = "";
+			continue;
+		}
+		if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
+		if (char === "{") depth++;
+		else if (char === "}") {
+			depth--;
+			if (depth === 0) return index;
+		}
+	}
+	return -1;
+}
+
+function TopLevelFields(object: string): { Key: string; Text: string; }[] {
+	const fields: { Key: string; Text: string; }[] = [];
+	let depth = 0;
+	let quote = "";
+	let key = "";
+	let mark = 1;
+	for (let index = 1; index < object.length; index++) {
+		const char = object[index]!;
+		if (quote) {
+			if (char === "\\") { index++; continue; }
+			if (char === quote) quote = "";
+			continue;
+		}
+		if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
+		if (char === "{" || char === "[" || char === "(") depth++;
+		else if (char === "}" || char === "]" || char === ")") {
+			if (depth === 0 && char === "}") {
+				if (key) fields.push({ Key: key, Text: object.slice(mark, index).trim() });
+			} else depth = Math.max(0, depth - 1);
+		} else if (depth === 0 && char === ":") {
+			key = object.slice(mark, index).replace(/[{,\s]/g, "");
+			mark = index + 1;
+		} else if (depth === 0 && char === ",") {
+			if (key) fields.push({ Key: key, Text: object.slice(mark, index).trim() });
+			key = "";
+			mark = index + 1;
+		}
+	}
+	return fields;
+}
+
+function StringLiteral(text: string): string | null {
+	const match = /^\s*"((?:\\.|[^"\\])*)"\s*$/.exec(text);
 	if (!match) return null;
 	try {
 		const value = JSON.parse(`"${match[1]}"`) as string;
@@ -110,11 +228,6 @@ function LocalIdOf(body: string): string | null {
 	} catch {
 		return null;
 	}
-}
-
-function Triple(body: string, key: string): [number, number, number] | null {
-	const match = new RegExp(`${key}\\s*:\\s*\\[\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\]`).exec(body);
-	return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
 }
 
 function ReadEnt(body: string): TextEntity | string {
@@ -132,16 +245,14 @@ function ReadEnt(body: string): TextEntity | string {
 		if (!props) return "A component call has no property object.";
 		components.push({ Kind: call[1] === "CSharp" ? "csharp" : "comp", Type: type.Value, Props: props });
 	}
-	const position = Triple(body, "position");
-	const size = Triple(body, "size");
-	const color = Triple(body, "color");
-	const localId = LocalIdOf(body);
+	const options = ReadOptions(body);
 	return {
 		Name: name.Value,
-		...(position ? { Position: position } : {}),
-		...(size ? { Size: size } : {}),
-		...(color ? { Color: color } : {}),
-		...(localId ? { LocalId: localId } : {}),
+		...(options.Position ? { Position: options.Position } : {}),
+		...(options.Size ? { Size: options.Size } : {}),
+		...(options.Color ? { Color: options.Color } : {}),
+		...(options.LocalId ? { LocalId: options.LocalId } : {}),
+		...(options.Pending.length > 0 ? { Pending: options.Pending } : {}),
 		Components: components,
 	};
 }

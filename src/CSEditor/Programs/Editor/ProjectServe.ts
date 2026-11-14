@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { ReadOptions } from "../../Modules/SceneEdit/Source/SceneText";
+
 /** Splits a project file list into assets and source. */
 export function ClassifyProject(files: readonly string[], name: string): { Name: string; Content: string[]; Source: string[]; } {
 	const content: string[] = [];
@@ -45,6 +47,7 @@ export interface SceneEntityRef {
 	Color?: [number, number, number];
 	/** Explicit localEntityId. An expression is not an id. */
 	LocalId?: string;
+	Pending?: { Key: string; Text: string; }[];
 }
 
 /** Entities with the component calls written inside each Ent. StaticBox has none. */
@@ -70,13 +73,15 @@ export function SceneOutline(source: string): SceneEntityRef[] {
 		}
 		const open = source.indexOf("(", match.index ?? 0);
 		const body = CallBody(source, open);
-		const position = body ? PositionOf(body) : null;
-		const localId = body ? LocalIdOf(body) : null;
+		const options = body ? ReadOptions(body) : null;
 		entities.push({
 			Name: name,
 			Components: body ? ComponentCalls(BracketList(body)) : [],
-			...(position ? { Position: position } : {}),
-			...(localId ? { LocalId: localId } : {}),
+			...(options?.Position ? { Position: options.Position } : {}),
+			...(options?.Size ? { Size: options.Size } : {}),
+			...(options?.Color ? { Color: options.Color } : {}),
+			...(options?.LocalId ? { LocalId: options.LocalId } : {}),
+			...(options && options.Pending.length > 0 ? { Pending: options.Pending } : {}),
 		});
 	}
 	entities.push(...CoinEntities(source));
@@ -93,23 +98,6 @@ function CallBody(source: string, open: number): string | null {
 		}
 	}
 	return null;
-}
-
-function PositionOf(body: string): [number, number, number] | null {
-	const match = /position\s*:\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/.exec(body);
-	return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
-}
-
-function LocalIdOf(body: string): string | null {
-	const match = /localEntityId\s*:\s*"((?:\\.|[^"\\])*)"/.exec(body);
-	if (!match) return null;
-	try {
-		const value = JSON.parse(`"${match[1]}"`) as string;
-		if (!value || value.trim() !== value) return null;
-		return value;
-	} catch {
-		return null;
-	}
 }
 
 function NumberTriples(text: string): [number, number, number][] {

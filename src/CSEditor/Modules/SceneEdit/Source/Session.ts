@@ -138,6 +138,10 @@ export class EditorSession {
 		return marks;
 	}
 
+	public KeptText(): string[] {
+		return this.Scene.Entities.flatMap((entity) => (entity.Pending ?? []).map((option) => `${entity.Name}.${option.Key} was kept as text and was not evaluated.`));
+	}
+
 	public Select(name: string): boolean {
 		if (!this.Scene.Entities.some((entity) => entity.Name === name)) return false;
 		this.Selected = name;
