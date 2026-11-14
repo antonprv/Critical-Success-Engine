@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, nextTick, ref } from "vue";
+import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/Factories";
 
 const Palette = ["Gold", "Blue", "Green", "Red"];
 const Stripe: Record<string, string> = { Gold: "#C4A35A", Blue: "#6A8CAF", Green: "#6A9A6A", Red: "#A86A6A" };
@@ -41,23 +42,10 @@ const BrowserList = defineComponent({
 			const paths = JSON.parse(props.mode === "source" ? props.source : props.content) as string[];
 			const colors = JSON.parse(props.colors) as { Path: string; Color: string; }[];
 			const target = folderOf(selected.value);
-			const sourceFolder = target.startsWith("Source/");
-			const items: { label: string; run: () => void; }[] = [
-				{ label: "New folder", run: () => create("folder") },
-			];
-			if (sourceFolder) {
-				items.push(
-					{ label: "New contract", run: () => create("contract") },
-					{ label: "New C# component", run: () => create("csharp-component") },
-					{ label: "New TS component", run: () => create("ts-component") },
-					{ label: "JS script", run: () => create("js-script") },
-				);
-			} else {
-				items.push(
-					{ label: "New UI document", run: () => create("ui-document") },
-					{ label: "New data asset", run: () => create("data-asset") },
-				);
-			}
+			const items = (target.startsWith("Source/") ? SourceMenu : ContentMenu).map(([kind, label]) => ({
+				label,
+				run: () => create(kind),
+			}));
 			items.push({ label: "Import", run: () => { emit("import", name.value); menu.value = null; } });
 			if (selected.value.endsWith("/")) {
 				for (const color of Palette) items.push({ label: color, run: () => { emit("color", JSON.stringify({ Path: selected.value, Color: color })); menu.value = null; } });

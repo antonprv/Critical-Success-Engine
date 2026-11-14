@@ -1,82 +1,205 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { FolderPalette } from "./Folders";
 
 export interface StoredFolders {
 	Next: number;
 	Folders: { Id: string; Path: string; Color: string; }[];
 }
 
+export type WriteCode = "denied" | "conflict" | "io";
+
+export type WriteResult = { Path: string; } | { Error: string; Code: WriteCode; };
+
+export type FolderRead = { Store: StoredFolders; } | { Error: string; Code: "damaged" | "io"; };
+
 const Meta = ".editor/folders.json";
 
 /** A project-relative path that cannot leave the project root. */
 export function InsideProject(root: string, path: string): string | null {
-	const normal = path.replaceAll("\\", "/");
-	if (!normal || normal.startsWith("/") || normal.includes("..")) return null;
-	const full = resolve(root, ...normal.split("/").filter((part) => part.length > 0));
-	const base = resolve(root);
-	if (full !== base && !full.startsWith(base + sep)) return null;
-	return full;
+	const relativePath = RelativePath(path);
+	if (!relativePath) return null;
+	const placed = Place(root, relativePath);
+	return placed ? placed.full : null;
 }
 
 /** Creates a file only when that path is free. An existing file is left unchanged. */
-export function CreateNewFile(root: string, path: string, text: string): { Path: string; } | { Error: string; } {
-	const full = InsideProject(root, path);
-	if (!full || path.endsWith("/")) return { Error: "That path is not allowed." };
-	if (existsSync(full)) return { Error: "That name is already in the project." };
-	const parent = dirname(full);
-	if (!existsSync(parent) || !statSync(parent).isDirectory()) return { Error: "Create the parent folder first." };
+export function CreateNewFile(root: string, path: string, text: string): WriteResult {
+	const relativePath = RelativePath(path);
+	if (!relativePath || relativePath.endsWith("/")) return Denied();
+	if (!relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
+	const placed = Place(root, relativePath);
+	if (!placed) return Denied();
+	if (existsSync(placed.full)) return Conflict();
+	const parent = dirname(placed.full);
+	if (!existsSync(parent) || !statSync(parent).isDirectory()) return { Error: "Create the parent folder first.", Code: "denied" };
 	try {
-		writeFileSync(full, text, { encoding: "utf8", flag: "wx" });
-	} catch {
-		return { Error: "That name is already in the project." };
+		writeFileSync(placed.full, text, { encoding: "utf8", flag: "wx" });
+	} catch (error) {
+		return IoOrConflict(error);
 	}
-	return { Path: path.replaceAll("\\", "/") };
+	return { Path: relativePath };
 }
 
-/** Creates one folder. A folder that already exists is left unchanged. */
-export function CreateNewFolder(root: string, path: string): { Path: string; } | { Error: string; } {
-	const normal = path.endsWith("/") ? path : `${path}/`;
-	const full = InsideProject(root, normal);
-	if (!full) return { Error: "That path is not allowed." };
-	if (existsSync(full)) return { Error: "That name is already in the project." };
-	const parent = dirname(full);
-	if (!existsSync(parent) || !statSync(parent).isDirectory()) return { Error: "Create the parent folder first." };
-	try { mkdirSync(full); }
-	catch { return { Error: "That name is already in the project." }; }
-	return { Path: normal.replaceAll("\\", "/") };
+/** Creates one folder under Source or Content. A folder that already exists is left unchanged. */
+export function CreateNewFolder(root: string, path: string): WriteResult {
+	const relativePath = RelativePath(path.endsWith("/") ? path : `${path}/`);
+	if (!relativePath) return Denied();
+	if (relativePath !== "Source/" && relativePath !== "Content/" && !relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
+	const placed = Place(root, relativePath);
+	if (!placed) return Denied();
+	if (existsSync(placed.full)) return Conflict();
+	const parent = dirname(placed.full);
+	if (!existsSync(parent) || !statSync(parent).isDirectory()) return { Error: "Create the parent folder first.", Code: "denied" };
+	try { mkdirSync(placed.full); }
+	catch (error) { return IoOrConflict(error); }
+	return { Path: relativePath };
 }
 
 export function ReadProjectText(root: string, path: string): string | null {
 	const full = InsideProject(root, path);
-	if (!full || !existsSync(full) || statSync(full).isDirectory()) return null;
-	try { return readFileSync(full, "utf8"); }
-	catch { return null; }
-}
-
-export function ReadFolderStore(root: string): StoredFolders {
-	const full = join(root, ".editor", "folders.json");
-	if (!existsSync(full)) return { Next: 1, Folders: [] };
+	if (!full || !existsSync(full)) return null;
 	try {
-		const parsed = JSON.parse(readFileSync(full, "utf8")) as StoredFolders;
-		if (!parsed || !Array.isArray(parsed.Folders) || typeof parsed.Next !== "number") return { Next: 1, Folders: [] };
-		return parsed;
+		if (statSync(full).isDirectory()) return null;
+		return readFileSync(full, "utf8");
 	} catch {
-		return { Next: 1, Folders: [] };
+		return null;
 	}
 }
 
-export function WriteFolderStore(root: string, store: StoredFolders): { Error: string; } | { Path: string; } {
-	const folder = join(root, ".editor");
+/** A missing metadata file is an empty list. A damaged file is left on disk. */
+export function ReadFolderStore(root: string): FolderRead {
+	const placed = Place(root, Meta);
+	if (!placed) return { Error: "The folder list could not be read.", Code: "io" };
+	if (!existsSync(placed.full)) return { Store: { Next: 1, Folders: [] } };
+	let text = "";
+	try { text = readFileSync(placed.full, "utf8"); }
+	catch { return { Error: "The folder list could not be read.", Code: "io" }; }
+	let parsed: unknown;
+	try { parsed = JSON.parse(text); }
+	catch { return { Error: "The folder list is damaged.", Code: "damaged" }; }
+	const store = ValidateFolderStore(parsed);
+	if ("Error" in store) return { Error: "The folder list is damaged.", Code: "damaged" };
+	return { Store: store };
+}
+
+export function WriteFolderStore(root: string, store: unknown): WriteResult {
+	const checked = ValidateFolderStore(store);
+	if ("Error" in checked) return { Error: "The folder list is damaged.", Code: "denied" };
+	const placed = Place(root, Meta);
+	if (!placed) return { Error: "The folder colors could not be saved.", Code: "io" };
 	try {
-		mkdirSync(folder, { recursive: true });
-		writeFileSync(join(folder, "folders.json"), JSON.stringify(store), "utf8");
+		mkdirSync(dirname(placed.full), { recursive: true });
+		if (!Place(root, ".editor")) return { Error: "The folder colors could not be saved.", Code: "denied" };
+		writeFileSync(placed.full, JSON.stringify(checked), "utf8");
 	} catch {
-		return { Error: "The folder colors could not be saved." };
+		return { Error: "The folder colors could not be saved.", Code: "io" };
 	}
 	return { Path: Meta };
+}
+
+/** Accepts a folder snapshot. Anything else is damaged and must not replace the file. */
+export function ValidateFolderStore(store: unknown): StoredFolders | { Error: string; } {
+	if (!store || typeof store !== "object") return { Error: "The folder list is damaged." };
+	const next = (store as { Next?: unknown; }).Next;
+	const folders = (store as { Folders?: unknown; }).Folders;
+	if (typeof next !== "number" || !Number.isInteger(next) || next < 1) return { Error: "The folder list is damaged." };
+	if (!Array.isArray(folders)) return { Error: "The folder list is damaged." };
+	const ids = new Set<string>();
+	const paths = new Set<string>();
+	const rows: StoredFolders["Folders"] = [];
+	for (const row of folders) {
+		if (!row || typeof row !== "object") return { Error: "The folder list is damaged." };
+		const id = (row as { Id?: unknown; }).Id;
+		const path = (row as { Path?: unknown; }).Path;
+		const color = (row as { Color?: unknown; }).Color;
+		if (typeof id !== "string" || !/^folder-\d+$/.test(id) || ids.has(id)) return { Error: "The folder list is damaged." };
+		const normal = typeof path === "string" ? RelativePath(path) : null;
+		if (!normal || !normal.endsWith("/") || (!normal.startsWith("Source/") && !normal.startsWith("Content/")) || paths.has(normal)) {
+			return { Error: "The folder list is damaged." };
+		}
+		if (typeof color !== "string" || (color !== "" && !FolderPalette.includes(color as (typeof FolderPalette)[number]))) {
+			return { Error: "The folder list is damaged." };
+		}
+		const number = Number(id.slice("folder-".length));
+		if (number >= next) return { Error: "The folder list is damaged." };
+		ids.add(id);
+		paths.add(normal);
+		rows.push({ Id: id, Path: normal, Color: color });
+	}
+	return { Next: next, Folders: rows };
+}
+
+function RelativePath(path: string): string | null {
+	if (typeof path !== "string") return null;
+	const normal = path.replaceAll("\\", "/");
+	if (!normal || normal.startsWith("/") || normal.startsWith("//") || /^[A-Za-z]:/.test(normal)) return null;
+	const folder = normal.endsWith("/");
+	const parts = normal.split("/").filter((part, index, all) => !(folder && index === all.length - 1 && part === ""));
+	if (parts.length === 0 || parts.some((part) => part === "" || part === "." || part === "..")) return null;
+	return parts.join("/") + (folder ? "/" : "");
+}
+
+function Place(root: string, relativePath: string): { full: string; } | null {
+	let rootReal = "";
+	try { rootReal = realpathSync(root); }
+	catch { return null; }
+	const full = resolve(rootReal, ...relativePath.split("/").filter((part) => part.length > 0));
+	const ancestor = NearestExisting(full);
+	if (!ancestor) return null;
+	let ancestorReal = "";
+	try { ancestorReal = realpathSync(ancestor); }
+	catch { return null; }
+	const rest = relative(ancestor, full);
+	if (rest.startsWith("..") || isAbsolute(rest)) return null;
+	const joined = resolve(ancestorReal, rest);
+	if (!Within(rootReal, ancestorReal) || !Within(rootReal, joined)) return null;
+	return { full: joined };
+}
+
+function NearestExisting(full: string): string | null {
+	let cursor = full;
+	while (!existsSync(cursor)) {
+		const parent = dirname(cursor);
+		if (parent === cursor) return null;
+		cursor = parent;
+	}
+	try {
+		if (lstatSync(cursor).isSymbolicLink() || isJunction(cursor)) return cursor;
+	} catch {
+		return null;
+	}
+	return cursor;
+}
+
+function isJunction(full: string): boolean {
+	try { return Boolean(lstatSync(full).isSymbolicLink()); }
+	catch { return false; }
+}
+
+function Within(rootReal: string, candidate: string): boolean {
+	const rootKey = rootReal.toLowerCase();
+	const candidateKey = candidate.toLowerCase();
+	const boundary = rootKey.endsWith(sep) ? rootKey : rootKey + sep;
+	return candidateKey === rootKey || candidateKey.startsWith(boundary);
+}
+
+function Denied(): WriteResult {
+	return { Error: "That path is not allowed.", Code: "denied" };
+}
+
+function Conflict(): WriteResult {
+	return { Error: "That name is already in the project.", Code: "conflict" };
+}
+
+function IoOrConflict(error: unknown): WriteResult {
+	const code = (error as { code?: string; }).code;
+	if (code === "EEXIST") return Conflict();
+	const name = code ? ` (${code})` : "";
+	return { Error: `The file could not be written${name}.`, Code: "io" };
 }
 
 export { Meta as FolderStorePath };

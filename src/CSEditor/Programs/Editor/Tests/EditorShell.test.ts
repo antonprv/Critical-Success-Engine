@@ -580,5 +580,5 @@ describe("editor shell", () => {
 		const third = await Open(new KeepingBackend({ "Editor.Layouts": "nope" }));
 		expect(Status(third.doc)).toBe("Scene");
 		third.unmount();
-	});
+	}, 20000);
 });

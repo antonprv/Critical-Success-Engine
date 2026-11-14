@@ -666,8 +666,12 @@ export class EditorForm extends Form {
 
 	/** Reads saved folder ids. A missing file leaves the index empty. */
 	public async LoadFolders(): Promise<void> {
-		const store = await LoadFolderStore();
-		this._folders.Load(store);
+		const read = await LoadFolderStore();
+		if ("Error" in read) {
+			this.Status(read.Error);
+			return;
+		}
+		this._folders.Load(read.Store);
 		this.ShowEntity();
 	}
 

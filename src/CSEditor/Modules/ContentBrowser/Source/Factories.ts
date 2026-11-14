@@ -22,6 +22,26 @@ export interface DraftFile {
 	Unsupported?: boolean;
 }
 
+export const SourceMenu: [FactoryKind, string][] = [
+	["folder", "New folder"],
+	["contract", "New contract"],
+	["csharp-script", "New C# script"],
+	["csharp-component", "New C# component"],
+	["ts-script", "New TS script"],
+	["ts-component", "New TS component"],
+	["js-script", "JS script"],
+	["js-component", "JS component"],
+	["cstables", "New CSTables"],
+	["data-asset", "New data asset"],
+];
+
+export const ContentMenu: [FactoryKind, string][] = [
+	["folder", "New folder"],
+	["cstables", "New CSTables"],
+	["data-asset", "New data asset"],
+	["ui-document", "New UI document"],
+];
+
 const SourceOnly = new Set<FactoryKind>([
 	"contract", "csharp-script", "csharp-component", "ts-script", "ts-component", "js-script", "js-component",
 ]);

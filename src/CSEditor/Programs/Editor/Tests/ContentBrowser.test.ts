@@ -1,12 +1,16 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { readFileSync as readText } from "node:fs";
-import { flushPromises } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import ts from "typescript";
+import { ParseLayout } from "@cse/ui";
+import { CompileContracts } from "../../../../CSEngine/Modules/Scripting/Source/Contracts/Index.ts";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
 import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
@@ -15,10 +19,10 @@ import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
 import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
+import BrowserList from "../UIComponents/BrowserList.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
-import BrowserList from "../UIComponents/BrowserList.vue";
 import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
@@ -69,13 +73,101 @@ describe("content browser templates", () => {
 			expect(ReadProjectText(root, "Content/Nested/Hud.ui.json")).toContain("Hud");
 			expect(WriteFolderStore(root, folders.Snapshot())).toEqual({ Path: ".editor/folders.json" });
 			const again = new FolderIndex();
-			expect(again.Load(ReadFolderStore(root))).toBe(true);
+			const saved = ReadFolderStore(root);
+			expect("Store" in saved && again.Load(saved.Store)).toBe(true);
 			expect(again.Color("Content/C/")).toBe("Gold");
 			expect(again.Rows().find((row) => row.Path === "Content/C/")?.Id).toBe("folder-1");
 			expect(readFileSync(join(root, "Content", "Nested", "Hud.ui.json"), "utf8")).toContain("Hud");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("project write boundary", () => {
+	it("rejects library, traversal, absolute paths and a junction, and keeps a damaged color list", () => {
+		const outside = mkdtempSync(join(tmpdir(), "cse-outside-"));
+		const root = mkdtempSync(join(tmpdir(), "cse-root-"));
+		try {
+			mkdirSync(join(root, "Source"));
+			mkdirSync(join(root, "Content"));
+			symlinkSync(outside, join(root, "Source", "Escape"), "junction");
+			expect(CreateNewFile(root, "Source/Escape/pwned.txt", "x")).toMatchObject({ Code: "denied" });
+			expect(existsSync(join(outside, "pwned.txt"))).toBe(false);
+			expect(CreateNewFolder(root, "Library/Shared/")).toMatchObject({ Code: "denied" });
+			expect(CreateNewFile(root, "C:/Windows/note.txt", "x")).toMatchObject({ Code: "denied" });
+			expect(CreateNewFile(root, "/etc/passwd", "x")).toMatchObject({ Code: "denied" });
+			expect(CreateNewFile(root, "Source/../outside.txt", "x")).toMatchObject({ Code: "denied" });
+			expect(CreateNewFile(root, "Source/A.txt", "one")).toMatchObject({ Path: "Source/A.txt" });
+			expect(CreateNewFile(root, "Source/A.txt", "two")).toMatchObject({ Code: "conflict" });
+			expect(readFileSync(join(root, "Source", "A.txt"), "utf8")).toBe("one");
+			const reserved = CreateNewFile(root, `Source/${"a".repeat(300)}.txt`, "x");
+			expect(reserved).toMatchObject({ Code: "io" });
+			expect("Error" in reserved && reserved.Error).not.toContain("already in the project");
+			mkdirSync(join(root, ".editor"));
+			writeFileSync(join(root, ".editor", "folders.json"), "{");
+			expect(ReadFolderStore(root)).toMatchObject({ Code: "damaged" });
+			expect(readFileSync(join(root, ".editor", "folders.json"), "utf8")).toBe("{");
+			expect(WriteFolderStore(root, { Next: 1.5, Folders: [] })).toMatchObject({ Code: "denied" });
+			expect(readFileSync(join(root, ".editor", "folders.json"), "utf8")).toBe("{");
+		} finally {
+			rmSync(outside, { recursive: true, force: true });
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	it("parses the generated contract, TypeScript, C# and UI document", () => {
+		const contract = CreateDraft("contract", "Round", "Source/");
+		expect("Text" in contract).toBe(true);
+		if (!("Text" in contract)) return;
+		expect(CompileContracts([{ Path: "Round.contract", Text: contract.Text }], { CSharp: true }).Diagnostics).toEqual([]);
+		const ui = CreateDraft("ui-document", "Hud", "Content/");
+		if (!("Text" in ui)) throw new Error("missing ui");
+		expect(ParseLayout(ui.Text).Name).toBe("Hud");
+		const script = CreateDraft("ts-component", "Watcher", "Source/");
+		if (!("Text" in script)) throw new Error("missing script");
+		const file = join(tmpdir(), "cse-watcher.ts");
+		writeFileSync(file, script.Text);
+		const core = join(import.meta.dirname, "../../../../CSEngine/Core");
+		const options: ts.CompilerOptions = {
+			strict: true,
+			target: ts.ScriptTarget.ES2022,
+			module: ts.ModuleKind.ESNext,
+			moduleResolution: ts.ModuleResolutionKind.Bundler,
+			baseUrl: core,
+			paths: { "@cse/core/Engine/*": ["Source/Engine/*"] },
+			skipLibCheck: true,
+			noEmit: true,
+		};
+		const program = ts.createProgram([file], options);
+		const own = ts.getPreEmitDiagnostics(program).filter((item) => item.file?.fileName.replaceAll("\\", "/").endsWith("cse-watcher.ts"));
+		expect(own.map((item) => ts.flattenDiagnosticMessageText(item.messageText, "\n"))).toEqual([]);
+		const dir = join(import.meta.dirname, "../../../../CSEngine/Modules/Scripting/CSharp");
+		const csharpFile = join(dir, "BrowserTemplateCheck.cs");
+		try {
+			const csharp = CreateDraft("csharp-component", "Watcher", "Source/");
+			if (!("Text" in csharp)) throw new Error("missing csharp");
+			writeFileSync(csharpFile, csharp.Text);
+			const project = join(dir, "CSEngine.Scripting.csproj");
+			const built = spawnSync("dotnet", ["build", project, "-m:1", "--disable-build-servers", "-v", "q", "--nologo"], { encoding: "utf8" });
+			expect(built.status, built.stdout + built.stderr).toBe(0);
+		} finally {
+			rmSync(csharpFile, { force: true });
+		}
+	}, 120000);
+
+	it("lists every source and content type from the menu", async () => {
+		const source = mount(BrowserList, { props: { mode: "source", source: "[]", content: "[]", colors: "[]" } });
+		await source.get("[data-browser-list]").trigger("keydown", { key: "F10", shiftKey: true });
+		const sourceLabels = source.findAll("[data-browser-menu] button").map((button) => button.text());
+		expect(sourceLabels).toEqual(expect.arrayContaining(["New folder", "New contract", "New C# script", "New C# component", "New TS script", "New TS component", "JS script", "JS component", "New CSTables", "New data asset", "Import"]));
+		source.unmount();
+		const content = mount(BrowserList, { props: { mode: "content", source: "[]", content: "[]", colors: "[]" } });
+		await content.get("[data-browser-list]").trigger("contextmenu");
+		const contentLabels = content.findAll("[data-browser-menu] button").map((button) => button.text());
+		expect(contentLabels).toEqual(expect.arrayContaining(["New folder", "New CSTables", "New data asset", "New UI document", "Import"]));
+		expect(contentLabels).not.toContain("New contract");
+		content.unmount();
 	});
 });
 

@@ -78,15 +78,23 @@ function ProjectFiles() {
 					const result = body.Folder === true
 						? CreateNewFolder(ProjectRoot, path)
 						: CreateNewFile(ProjectRoot, path, typeof body.Text === "string" ? body.Text : "");
-					response.statusCode = "Error" in result ? 409 : 200;
+					response.statusCode = "Code" in result
+						? result.Code === "conflict" ? 409 : result.Code === "denied" ? 403 : 500
+						: 200;
 					response.setHeader("content-type", "application/json");
 					response.end(JSON.stringify(result));
 				});
 			});
 			server.middlewares.use("/cse-folders", (request, response) => {
 				if (request.method === "GET") {
+					const read = ReadFolderStore(ProjectRoot);
 					response.setHeader("content-type", "application/json");
-					response.end(JSON.stringify(ReadFolderStore(ProjectRoot)));
+					if ("Error" in read) {
+						response.statusCode = read.Code === "damaged" ? 422 : 500;
+						response.end(JSON.stringify(read));
+						return;
+					}
+					response.end(JSON.stringify(read.Store));
 					return;
 				}
 				ReadJson(request, (body) => {
@@ -94,7 +102,9 @@ function ProjectFiles() {
 						Next: typeof body.Next === "number" ? body.Next : 1,
 						Folders: Array.isArray(body.Folders) ? body.Folders : [],
 					});
-					response.statusCode = "Error" in result ? 500 : 200;
+					response.statusCode = "Code" in result
+						? result.Code === "conflict" ? 409 : result.Code === "denied" ? 403 : 500
+						: 200;
 					response.setHeader("content-type", "application/json");
 					response.end(JSON.stringify(result));
 				});

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { StoredFolders } from "./ProjectStore";
+import type { FolderRead, StoredFolders } from "./ProjectStore";
 
 /** The browser asks the editor host to write. A failed response does not invent a file. */
 export async function SaveNewFile(path: string, text: string): Promise<{ Path: string; } | { Error: string; }> {
@@ -12,13 +12,16 @@ export async function SaveNewFolder(path: string): Promise<{ Path: string; } | {
 	return Post("/cse-create", { Path: path, Folder: true });
 }
 
-export async function LoadFolderStore(): Promise<StoredFolders> {
+export async function LoadFolderStore(): Promise<FolderRead> {
 	try {
 		const response = await fetch("/cse-folders");
-		if (!response.ok) return { Next: 1, Folders: [] };
-		return await response.json() as StoredFolders;
+		const parsed = await response.json() as { Error?: unknown; Next?: unknown; Folders?: unknown; };
+		if (!response.ok) {
+			return { Error: typeof parsed.Error === "string" ? parsed.Error : "The folder list could not be read.", Code: "io" };
+		}
+		return { Store: parsed as StoredFolders };
 	} catch {
-		return { Next: 1, Folders: [] };
+		return { Error: "The folder list could not be read.", Code: "io" };
 	}
 }
 
