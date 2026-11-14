@@ -1,0 +1,90 @@
+import type { LevelSource, ScenePlacement, WorldEntityAddress, WorldSource } from "./Index.ts";
+
+/** Stable IDs supplied by a scene's authoring metadata. */
+export interface SceneIndexEntry {
+	readonly id: string;
+	readonly localEntityIds: readonly string[];
+}
+
+export interface WorldCatalogInput {
+	readonly worlds: readonly WorldSource[];
+	readonly levels: readonly LevelSource[];
+	readonly scenes: readonly SceneIndexEntry[];
+}
+
+export interface WorldCatalog {
+	readonly version: 1;
+	findPlacement(locationId: string, instanceId: string): Readonly<ScenePlacement> | undefined;
+	findEntity(address: WorldEntityAddress): Readonly<ScenePlacement> | undefined;
+	levelsOf(worldId: string): readonly string[] | undefined;
+}
+
+function AddUnique<T>( index: Map<string, T>, id: string, value: T, scope: string ): void {
+	if (!id || id.trim() !== id) {
+		throw new Error(`${scope}: expected a nonempty ID without surrounding whitespace`);
+	}
+	if (index.has(id)) {
+		throw new Error(`${scope}: duplicate ID "${id}"`);
+	}
+	index.set(id, value);
+}
+
+function CopyPlacement( source: ScenePlacement ): Readonly<ScenePlacement> {
+	const position = Object.freeze([...source.position] as const);
+	const rotation = Object.freeze([...source.rotation] as const);
+	return Object.freeze({ id: source.id, sceneId: source.sceneId, position, rotation });
+}
+
+/** Resolve references using authored metadata, without loading scene factories. */
+export function CreateWorldCatalog( input: WorldCatalogInput ): WorldCatalog {
+	const scenes = new Map<string, ReadonlyMap<string, true>>();
+	for (const scene of input.scenes) {
+		const entities = new Map<string, true>();
+		for (const id of scene.localEntityIds) {
+			AddUnique(entities, id, true, `Scene "${scene.id}" entity index`);
+		}
+		AddUnique(scenes, scene.id, entities, "Scene index");
+	}
+
+	const locations = new Map<string, ReadonlyMap<string, Readonly<ScenePlacement>>>();
+	for (const location of [...input.worlds, ...input.levels]) {
+		const instances = new Map<string, Readonly<ScenePlacement>>();
+		for (const placement of location.instances) {
+			const scope = `Location "${location.id}" instance "${placement.id}"`;
+			if (!scenes.has(placement.sceneId)) {
+				throw new Error(`${scope}: unknown scene "${placement.sceneId}"`);
+			}
+			AddUnique(instances, placement.id, CopyPlacement(placement), scope);
+		}
+		AddUnique(locations, location.id, instances, "Location index");
+	}
+
+	const levelIds = new Set(input.levels.map(({ id }) => id));
+	const worldLevels = new Map<string, readonly string[]>();
+	for (const world of input.worlds) {
+		const references = new Map<string, true>();
+		for (const id of world.levelIds) {
+			if (!levelIds.has(id)) {
+				throw new Error(`World "${world.id}": unknown level "${id}"`);
+			}
+			AddUnique(references, id, true, `World "${world.id}" level index`);
+		}
+		worldLevels.set(world.id, Object.freeze([...world.levelIds]));
+	}
+
+	const findPlacement = (locationId: string, instanceId: string) =>
+		locations.get(locationId)?.get(instanceId);
+
+	return Object.freeze({
+		version: 1,
+		findPlacement,
+		findEntity(address: WorldEntityAddress) {
+			const placement = findPlacement(address.locationId, address.instanceId);
+			if (placement && scenes.get(placement.sceneId)?.has(address.localEntityId)) {
+				return placement;
+			}
+			return undefined;
+		},
+		levelsOf: (worldId: string) => worldLevels.get(worldId),
+	});
+}

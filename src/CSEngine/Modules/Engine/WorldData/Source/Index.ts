@@ -22,6 +22,8 @@ export interface WorldSource extends LevelSource {
 	levelIds: readonly string[];
 }
 
+export { CreateWorldCatalog, type SceneIndexEntry, type WorldCatalog, type WorldCatalogInput } from "./WorldCatalog.ts";
+
 function RecordAt( value: unknown, path: string ): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
 		throw new Error(`${path}: expected an object`);
