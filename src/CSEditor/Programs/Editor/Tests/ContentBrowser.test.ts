@@ -215,6 +215,7 @@ describe("content browser commands", () => {
 
 	it("lists an item only after the host writes it", async () => {
 		const writes: string[] = [];
+		let failSave = false;
 		vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
 			const href = String(url);
 			if (href === "/cse-create") {
@@ -223,8 +224,14 @@ describe("content browser commands", () => {
 				writes.push(body.Path ?? "");
 				return Response.json({ Path: body.Path });
 			}
-			if (href === "/cse-folders" && init?.method === "POST") return Response.json({ Path: ".editor/folders.json" });
-			if (href === "/cse-folders") return Response.json({ Next: 4, Folders: [{ Id: "folder-3", Path: "Content/Kept/", Color: "Blue" }] });
+			if (href === "/cse-folders" && init?.method === "POST") {
+				if (failSave) return Response.json({ Error: "The folder colors could not be saved." }, { status: 500 });
+				return Response.json({ Path: ".editor/folders.json" });
+			}
+			if (href === "/cse-folders") {
+				if (failSave) return Response.json({ Error: "The folder list could not be read." }, { status: 500 });
+				return Response.json({ Next: 4, Folders: [{ Id: "folder-3", Path: "Content/Kept/", Color: "Blue" }] });
+			}
 			if (href.startsWith("/cse-text")) return new Response("{\n  \"Format\": 1,\n  \"Name\": \"Hud\"\n}", { status: 200 });
 			return new Response("", { status: 404 });
 		});
@@ -249,6 +256,8 @@ describe("content browser commands", () => {
 		const doc = Application.Host.Manager.Get("EditorShell")!;
 		await form.CreateBrowserItem("{");
 		expect(Status(doc)).toBe("That item could not be created.");
+		await form.CreateBrowserItem(JSON.stringify({ Kind: 1, Name: 1 }));
+		expect(Status(doc)).toBe("Use a name that starts with a letter.");
 		expect(writes).toEqual([]);
 		await form.CreateBrowserItem(JSON.stringify({ Kind: "js-script", Name: "Watcher", Folder: "Source/" }));
 		expect(Status(doc)).toContain("not supported");
@@ -265,6 +274,8 @@ describe("content browser commands", () => {
 		expect(Status(doc)).toContain("TEX dialect is unknown");
 		await form.ColorFolder("{");
 		expect(Status(doc)).toBe("Select a folder first.");
+		await form.ColorFolder(JSON.stringify({ Path: 1, Color: 1 }));
+		expect(Status(doc)).toBe("Select a folder first.");
 		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/Hud.ui.json", Color: "Gold" }));
 		expect(Status(doc)).toBe("Color applies to a folder.");
 		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Gold" }));
@@ -276,6 +287,39 @@ describe("content browser commands", () => {
 		expect(Status(doc)).toBe("Color reset");
 		await form.LoadFolders();
 		expect(doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["colors"]).toContain("folder-3");
+		const browser = doc.Controller<{ Events: { Emit(name: string, value?: unknown): void; }; }>("BrowserList");
+		browser.Events.Emit("create", JSON.stringify({ Kind: "folder", Name: "FromMenu", Folder: "Content/" }));
+		browser.Events.Emit("import", "Hero.tex");
+		browser.Events.Emit("color", JSON.stringify({ Path: "Content/Nested/", Color: "Blue" }));
+		browser.Events.Emit("reset", "Content/Nested/");
+		await flushPromises();
+		form.ShowBrowser("content");
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Bare" }));
+		expect(Status(doc)).toBe("Content/Bare/");
+		form.ShowBrowser("source");
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "csharp-script", Name: "LampScript" }));
+		expect(Status(doc)).toBe("Source/LampScript.cs");
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "csharp-script", Name: "LampScript" }));
+		expect(Status(doc)).toBe("Source/LampScript.cs");
+		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Purple" }));
+		expect(Status(doc)).toBe("Choose a folder color.");
+		await form.ColorFolder(JSON.stringify({ Path: "Content/../Nope/", Color: "Gold" }));
+		expect(Status(doc)).toBe("That path is not allowed.");
+		form.UseOutline([{
+			Name: "Box",
+			Position: [0, 1, 0],
+			Size: [2, 2, 2],
+			Color: [1, 0, 0],
+			Components: [],
+		}]);
+		expect(Status(doc)).toBe("Box");
+		failSave = true;
+		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Red" }));
+		expect(Status(doc)).toBe("The folder colors could not be saved.");
+		await form.ResetFolderColor("Content/Nested/");
+		expect(Status(doc)).toBe("The folder colors could not be saved.");
+		await form.LoadFolders();
+		expect(Status(doc)).toBe("The folder list could not be read.");
 		app.unmount();
 	}, 20000);
 });

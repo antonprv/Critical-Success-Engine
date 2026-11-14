@@ -19,6 +19,10 @@ import { DocumentWidgets } from "../ProjectServe";
 /** The shell that is on screen, so the page can hand it a project after startup. */
 export let ActiveEditor: EditorForm | null = null;
 
+function RememberEditor(form: EditorForm): void {
+	ActiveEditor = form;
+}
+
 /** Every tool theme, in the shared order. The editor starts on Craft dark. */
 export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
@@ -148,7 +152,7 @@ export class EditorForm extends Form {
 		this.SyncPlay();
 		this.ShowEntity();
 		this.ApplyDesignQuery();
-		ActiveEditor = this;
+		RememberEditor(this);
 	}
 
 	private BuildMenu(theme: number): void {

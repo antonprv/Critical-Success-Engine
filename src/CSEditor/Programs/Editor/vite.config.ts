@@ -184,9 +184,3 @@ function ReadJson(request, done) {
 		catch { done({}); }
 	});
 }
-
-function ReadProjectFile(root, path) {
-	if (!path || path.includes("..") || path.startsWith("/") || path.includes("\\")) return null;
-	try { return readFileSync(join(root, path), "utf8"); }
-	catch { return null; }
-}

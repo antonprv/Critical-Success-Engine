@@ -11,13 +11,13 @@ const Marks: ViewportMark[] = [
 
 function Harness(width = 320, height = 180) {
 	const canvas = { clientWidth: width, clientHeight: height } as HTMLCanvasElement;
-	const spawned: { id: number; kind: string; pose: readonly number[]; color: readonly number[]; }[] = [];
+	const spawned: { id: number; kind: string; size: readonly number[] | number; pose: readonly number[]; color: readonly number[]; }[] = [];
 	const posed: { id: number; pose: readonly number[]; }[] = [];
 	const removed: number[] = [];
 	let cleared = 0;
 	let disposed = 0;
-	let resized: number[][] = [];
-	let aspects: number[] = [];
+	const resized: number[][] = [];
+	const aspects: number[] = [];
 	const seen = { camera: [] as readonly number[] };
 	let rendered = 0;
 	const scene: ViewportScene = {
@@ -179,7 +179,7 @@ describe("editor viewport", () => {
 		const rig = Harness();
 		const view = await rig.mount();
 		const framed = [...rig.seen.camera];
-		const span = (pose: readonly number[]): number => Math.hypot(pose[0] - 1, pose[1] - 2, pose[2] - 2);
+		const span = (pose: readonly number[]): number => Math.hypot((pose[0] ?? 0) - 1, (pose[1] ?? 0) - 2, (pose[2] ?? 0) - 2);
 		view.Orbit(0.4, 0);
 		expect(rig.seen.camera[0]).not.toBeCloseTo(framed[0] ?? 0);
 		const turned = [...rig.seen.camera];
