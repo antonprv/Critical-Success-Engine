@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Json } from "../../Inspector/Source/Expose";
+import { IsUnitQuaternion } from "./Orientation";
 
 /** One component in a scene fixture. CSharp is the script form of Comp. */
 export interface TextComponent {
@@ -13,6 +14,8 @@ export interface TextComponent {
 export interface TextEntity {
 	Name: string;
 	Position?: [number, number, number];
+	/** Quaternion x, y, z, w from Entity.Transform.Rotation. */
+	Rotation?: [number, number, number, number];
 	/** Recorded box extent. Missing means the viewport may only show a placeholder. */
 	Size?: [number, number, number];
 	Color?: [number, number, number];
@@ -96,6 +99,7 @@ export function WriteScene(scene: TextScene): string {
 function Place(entity: TextEntity): string {
 	const fields: string[] = [];
 	if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
+	if (entity.Rotation) fields.push(`rotation: [${entity.Rotation.join(", ")}]`);
 	if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
 	if (entity.Color) fields.push(`color: [${entity.Color.join(", ")}]`);
 	if (entity.LocalId) fields.push(`localEntityId: ${JSON.stringify(entity.LocalId)}`);
@@ -106,6 +110,7 @@ function Place(entity: TextEntity): string {
 /** Options after the component list. Unknown values stay as source text. */
 export function ReadOptions(body: string): {
 	Position?: [number, number, number];
+	Rotation?: [number, number, number, number];
 	Size?: [number, number, number];
 	Color?: [number, number, number];
 	LocalId?: string;
@@ -114,6 +119,7 @@ export function ReadOptions(body: string): {
 	const pending: { Key: string; Text: string; }[] = [];
 	const result: {
 		Position?: [number, number, number];
+		Rotation?: [number, number, number, number];
 		Size?: [number, number, number];
 		Color?: [number, number, number];
 		LocalId?: string;
@@ -136,6 +142,15 @@ export function ReadOptions(body: string): {
 			const id = StringLiteral(option.Text);
 			if (id) result.LocalId = id;
 			else pending.push(option);
+			continue;
+		}
+		if (option.Key === "rotation") {
+			const values = /^\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*$/.exec(option.Text);
+			if (values) {
+				const quaternion = [Number(values[1]), Number(values[2]), Number(values[3]), Number(values[4])];
+				if (IsUnitQuaternion(quaternion)) result.Rotation = [quaternion[0], quaternion[1], quaternion[2], quaternion[3]];
+				else pending.push(option);
+			} else pending.push(option);
 			continue;
 		}
 		pending.push(option);
@@ -249,6 +264,7 @@ function ReadEnt(body: string): TextEntity | string {
 	return {
 		Name: name.Value,
 		...(options.Position ? { Position: options.Position } : {}),
+		...(options.Rotation ? { Rotation: options.Rotation } : {}),
 		...(options.Size ? { Size: options.Size } : {}),
 		...(options.Color ? { Color: options.Color } : {}),
 		...(options.LocalId ? { LocalId: options.LocalId } : {}),

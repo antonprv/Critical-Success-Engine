@@ -1,0 +1,65 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
+import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { DegreesFromQuaternion, QuaternionFromDegrees } from "../../../Modules/SceneEdit/Source/Orientation";
+
+const Scene = [
+	`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`,
+	`Ent("Camera", [], { position: [0, 2, 4], rotation: [0, 0.707107, 0, 0.707107], localEntityId: "camera" })`,
+	`Ent("Legacy", [], { position: [1, 0, 0], rotation: [1, 0, 0, 0.2] })`,
+].join("\n");
+
+describe("transform section", () => {
+	it("keeps a quaternion through degrees, reset, undo and a second copy", () => {
+		const yaw = QuaternionFromDegrees([0, 90, 0]);
+		expect(DegreesFromQuaternion(yaw)[1]).toBe(90);
+		const session = new EditorSession(Scene);
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("0");
+		expect(session.Rows().find((row) => row.Kind === "reset")?.Name).toBe("Reset transform");
+		expect(session.Edit("Transform.Rotation/1", "90")).toBe("Rotation.y (°) set to 90");
+		expect(session.Write()).toContain(`rotation: [${yaw.join(", ")}]`);
+		expect(session.Write()).not.toContain("rotation: [0, 90, 0]");
+		const reopened = new EditorSession(session.Write());
+		reopened.Select("Lamp");
+		expect(reopened.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("90");
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("0");
+
+		session.Select("Camera");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("90");
+		session.Select("Legacy");
+		expect(session.KeptText().some((line) => line.includes("Legacy.rotation"))).toBe(true);
+		expect(session.Rows().some((row) => row.Declared.startsWith("Transform.Rotation/"))).toBe(false);
+
+		session.Select("Lamp");
+		session.Edit("Transform.Position/0", "3");
+		session.Edit("Transform.Rotation/0", "20");
+		expect(session.ResetTransform()).toBe("Transform reset");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Position/0")?.Text).toBe("0");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/0")?.Text).toBe("0");
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Position/0")?.Text).toBe("3");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/0")?.Text).toBe("20");
+		expect(session.ResetTransform()).toBe("Transform reset");
+		expect(session.ResetTransform()).toBe("Transform is already reset.");
+
+		const copies = new SceneCopies();
+		const east = new EditorSession(Scene);
+		east.Select("Lamp");
+		east.Edit("Transform.Rotation/2", "15");
+		expect(copies.Unload(east, "town", "east")).toBe(true);
+		const west = new EditorSession(Scene);
+		west.Select("Lamp");
+		west.Edit("Transform.Rotation/2", "40");
+		expect(copies.Unload(west, "town", "west")).toBe(true);
+		expect(copies.Load(east, "town", "east")).toBe(true);
+		expect(east.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("15");
+		expect(copies.Load(east, "town", "west")).toBe(true);
+		expect(east.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("40");
+		expect(copies.Load(east, "town", "east")).toBe(true);
+		expect(east.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("15");
+	});
+});

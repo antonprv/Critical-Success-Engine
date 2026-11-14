@@ -419,6 +419,16 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Position/0", Text: "5" }));
 		expect(Status(first.doc)).toBe("Position.x set to 5");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("\"X\":5");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Rotation/1", Text: "no" }));
+		expect(Status(first.doc)).toBe("Rotation.y (°) needs a number.");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Rotation/1", Text: "90" }));
+		expect(Status(first.doc)).toBe("Rotation.y (°) set to 90");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("InspectorPane").Events.Emit("reset");
+		expect(Status(first.doc)).toBe("Transform reset");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Lamp undone");
+		Click(first.doc, "undo");
+		expect(Status(first.doc)).toBe("Lamp undone");
 		Click(first.doc, "scene-text");
 		expect(Status(first.doc)).toBe("Scene text");
 		expect(first.doc.Controller<WindowController>("CodeSpace").Visible).toBe(true);

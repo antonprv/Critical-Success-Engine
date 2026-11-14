@@ -41,6 +41,8 @@ export interface SceneEntityRef {
 	Name: string;
 	Components: SceneComponentRef[];
 	Position?: [number, number, number];
+	/** Quaternion x, y, z, w. Absent when the call has no unit rotation. */
+	Rotation?: [number, number, number, number];
 	/** StaticBox extent. Absent when the call has no size triple. */
 	Size?: [number, number, number];
 	/** StaticBox color. Absent when the call has no color triple. */
@@ -78,6 +80,7 @@ export function SceneOutline(source: string): SceneEntityRef[] {
 			Name: name,
 			Components: body ? ComponentCalls(BracketList(body)) : [],
 			...(options?.Position ? { Position: options.Position } : {}),
+			...(options?.Rotation ? { Rotation: options.Rotation } : {}),
 			...(options?.Size ? { Size: options.Size } : {}),
 			...(options?.Color ? { Color: options.Color } : {}),
 			...(options?.LocalId ? { LocalId: options.LocalId } : {}),

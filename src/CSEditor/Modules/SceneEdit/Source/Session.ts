@@ -3,6 +3,7 @@
 
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { AddComponent, ComponentCatalog, type ComponentKind } from "./Components";
+import { DegreesFromQuaternion, FormatDegrees, IdentityRotation, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
 import { ReadScene, WriteScene, type TextComponent, type TextEntity, type TextScene } from "./SceneText";
 
 /** The fixture project the shell edits until a real .cseproject is opened. */
@@ -49,8 +50,8 @@ export interface InspectorRow {
 	Append?: boolean;
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
-	/** A boolean value is a checkbox. */
-	Kind?: "bool";
+	/** A boolean value is a checkbox. Reset is the transform action. */
+	Kind?: "bool" | "reset";
 }
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
@@ -207,13 +208,22 @@ export class EditorSession {
 		const rows: InspectorRow[] = [
 			{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
 		];
-		if (entity.Position) {
+		const position = entity.Position ?? [0, 0, 0];
+		const rotation = entity.Rotation ?? IdentityRotation;
+		const degrees = entity.Pending?.some((option) => option.Key === "rotation") ? null : DegreesFromQuaternion(rotation);
+		rows.push(
+			{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(position[0]) },
+			{ Name: "Position.y", Declared: "Transform.Position/1", Editable: true, Text: String(position[1]) },
+			{ Name: "Position.z", Declared: "Transform.Position/2", Editable: true, Text: String(position[2]) },
+		);
+		if (degrees) {
 			rows.push(
-				{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(entity.Position[0]) },
-				{ Name: "Position.y", Declared: "Transform.Position/1", Editable: true, Text: String(entity.Position[1]) },
-				{ Name: "Position.z", Declared: "Transform.Position/2", Editable: true, Text: String(entity.Position[2]) },
+				{ Name: "Rotation.x (°)", Declared: "Transform.Rotation/0", Editable: true, Text: FormatDegrees(degrees[0]) },
+				{ Name: "Rotation.y (°)", Declared: "Transform.Rotation/1", Editable: true, Text: FormatDegrees(degrees[1]) },
+				{ Name: "Rotation.z (°)", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
 			);
 		}
+		rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
 		for (const component of entity.Components) {
 			rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
 			const className = component.Type.split(".").pop() ?? component.Type;
@@ -253,6 +263,9 @@ export class EditorSession {
 		if (declared === "Entity.Name") return this.Rename(text);
 		if (declared.startsWith("Transform.Position/")) {
 			return this.EditPosition(row.Name, declared, text);
+		}
+		if (declared.startsWith("Transform.Rotation/")) {
+			return this.EditRotation(row.Name, declared, text);
 		}
 		const value = ParseText(text);
 		if (value === undefined) return `${row.Name} needs a number or text.`;
@@ -493,6 +506,55 @@ export class EditorSession {
 		return `${name} set to ${text}`;
 	}
 
+	/** Writes one Euler axis in degrees and stores the matching quaternion. */
+	private EditRotation(name: string, declared: string, text: string): string {
+		const entity = this.Entity();
+		if (!entity) return "That field is not on this entity.";
+		if (!entity.Rotation) entity.Rotation = [0, 0, 0, 1];
+		const axis = Number(declared.slice("Transform.Rotation/".length));
+		if (axis !== 0 && axis !== 1 && axis !== 2) return "That field is not on this entity.";
+		if (text === "" || !/^-?\d+(\.\d+)?$/.test(text)) return `${name} needs a number.`;
+		const value = Number(text);
+		if (!Number.isFinite(value)) return `${name} needs a number.`;
+		const before = [...entity.Rotation] as [number, number, number, number];
+		const degrees = [...DegreesFromQuaternion(before)] as [number, number, number];
+		if (Math.abs(degrees[axis] - value) < 0.0005) return `${name} set to ${text}`;
+		degrees[axis] = value;
+		const after = [...QuaternionFromDegrees(degrees)] as [number, number, number, number];
+		entity.Rotation = after;
+		this._undo.push({ Kind: "rotation", Name: this.Selected, Before: before, After: after });
+		this._redo.length = 0;
+		return `${name} set to ${text}`;
+	}
+
+	/** One undo returns the position and quaternion that were showing. */
+	public ResetTransform(): string {
+		const entity = this.Entity();
+		if (!entity) return "Select an entity first.";
+		if (!entity.Position) entity.Position = [0, 0, 0];
+		if (!entity.Rotation) entity.Rotation = [0, 0, 0, 1];
+		const beforePosition = [...entity.Position] as [number, number, number];
+		const beforeRotation = [...entity.Rotation] as [number, number, number, number];
+		const afterPosition: [number, number, number] = [0, 0, 0];
+		const afterRotation: QuatTuple = [...IdentityRotation];
+		if (sameTriple(beforePosition, afterPosition) && sameQuat(beforeRotation, afterRotation)) return "Transform is already reset.";
+		entity.Position = afterPosition;
+		entity.Rotation = [afterRotation[0], afterRotation[1], afterRotation[2], afterRotation[3]];
+		const pending = entity.Pending?.filter((option) => option.Key !== "rotation");
+		if (pending && pending.length > 0) entity.Pending = pending;
+		else delete entity.Pending;
+		this._undo.push({
+			Kind: "pose",
+			Name: entity.Name,
+			BeforePosition: beforePosition,
+			BeforeRotation: beforeRotation,
+			AfterPosition: afterPosition,
+			AfterRotation: [...afterRotation],
+		});
+		this._redo.length = 0;
+		return "Transform reset";
+	}
+
 	public Add(name: string): string {
 		const entity = this.Entity();
 		if (!entity) return "Select an entity first.";
@@ -623,6 +685,11 @@ export class EditorSession {
 		} else if (step.Kind === "position") {
 			if (!entity.Position) return false;
 			entity.Position = forward ? [...step.After] as [number, number, number] : [...step.Before] as [number, number, number];
+		} else if (step.Kind === "rotation") {
+			entity.Rotation = forward ? [...step.After] as [number, number, number, number] : [...step.Before] as [number, number, number, number];
+		} else if (step.Kind === "pose") {
+			entity.Position = forward ? [...step.AfterPosition] as [number, number, number] : [...step.BeforePosition] as [number, number, number];
+			entity.Rotation = forward ? [...step.AfterRotation] as [number, number, number, number] : [...step.BeforeRotation] as [number, number, number, number];
 		} else if (step.Kind === "add") {
 			if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
 			else if (!RemoveAdded(entity, step.Component)) return false;
@@ -647,11 +714,19 @@ export class EditorSession {
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
-		if (step.Kind === "move" || step.Kind === "position" || step.Kind === "order") return `${step.Name} ${done}`;
+		if (step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "order") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
 	}
+}
+
+function sameTriple(left: readonly number[], right: readonly number[]): boolean {
+	return left.every((value, index) => value === right[index]);
+}
+
+function sameQuat(left: readonly number[], right: readonly number[]): boolean {
+	return left.every((value, index) => Math.abs(value - (right[index] ?? 0)) < 1e-6);
 }
 
 function NextFreeName(names: readonly string[], base: string): string {
@@ -690,6 +765,18 @@ type HistoryStep = {
 	Name: string;
 	Before: [number, number, number];
 	After: [number, number, number];
+} | {
+	Kind: "rotation";
+	Name: string;
+	Before: [number, number, number, number];
+	After: [number, number, number, number];
+} | {
+	Kind: "pose";
+	Name: string;
+	BeforePosition: [number, number, number];
+	BeforeRotation: [number, number, number, number];
+	AfterPosition: [number, number, number];
+	AfterRotation: [number, number, number, number];
 } | {
 	Kind: "order";
 	Name: string;

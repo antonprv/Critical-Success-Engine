@@ -136,6 +136,11 @@ export class EditorForm extends Form {
 		this.On("GraphList", "paste", () => this.PasteEntity());
 		this.On("SceneMap", "paste", () => this.PasteEntity());
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
+		this.On("InspectorPane", "reset", () => {
+			this.Status(this._session.ResetTransform());
+			this.ShowEntity();
+			this.SyncHistory();
+		});
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
 		this.On("InspectorPane", "append", (declared) => this.AppendList(String(declared)));
@@ -751,7 +756,7 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the graph with entities and the components written on them. */
-	public UseOutline(entities: readonly { Name: string; Position?: readonly [number, number, number]; Size?: readonly [number, number, number]; Color?: readonly [number, number, number]; LocalId?: string; Pending?: readonly { Key: string; Text: string; }[]; Components: readonly { Kind: "comp" | "csharp"; Type: string; Props?: Record<string, unknown>; }[]; }[]): void {
+	public UseOutline(entities: readonly { Name: string; Position?: readonly [number, number, number]; Rotation?: readonly [number, number, number, number]; Size?: readonly [number, number, number]; Color?: readonly [number, number, number]; LocalId?: string; Pending?: readonly { Key: string; Text: string; }[]; Components: readonly { Kind: "comp" | "csharp"; Type: string; Props?: Record<string, unknown>; }[]; }[]): void {
 		if (entities.length === 0) return;
 		const text = entities.map((entity) => {
 			const components = entity.Components.map((component) => {
@@ -760,6 +765,7 @@ export class EditorForm extends Form {
 			}).join(", ");
 			const fields: string[] = [];
 			if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
+			if (entity.Rotation) fields.push(`rotation: [${entity.Rotation.join(", ")}]`);
 			if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
 			if (entity.Color) fields.push(`color: [${entity.Color.join(", ")}]`);
 			if (entity.LocalId) fields.push(`localEntityId: ${JSON.stringify(entity.LocalId)}`);

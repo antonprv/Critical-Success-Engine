@@ -312,6 +312,7 @@ describe("content browser commands", () => {
 		form.UseOutline([{
 			Name: "Box",
 			Position: [0, 1, 0],
+			Rotation: [0, 0.707107, 0, 0.707107],
 			Size: [2, 2, 2],
 			Color: [1, 0, 0],
 			LocalId: "box",
@@ -320,6 +321,7 @@ describe("content browser commands", () => {
 		}]);
 		form.ShowSceneText();
 		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("localEntityId: \"box\"");
+		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("rotation: [0, 0.707107, 0, 0.707107]");
 		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("note: MeshForShape(Lamp)");
 		failSave = true;
 		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Red" }));
