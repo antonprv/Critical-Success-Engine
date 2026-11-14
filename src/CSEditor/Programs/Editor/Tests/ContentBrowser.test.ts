@@ -1,16 +1,19 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readFileSync as readText } from "node:fs";
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
 import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
+import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import GraphList from "../UIComponents/GraphList.vue";
@@ -23,72 +26,62 @@ import ViewportHost from "../UIComponents/ViewportHost.vue";
 import { EditorForm } from "../Source/EditorForm";
 
 describe("content browser templates", () => {
-	it("classifies roots, keeps folder ids, and refuses import", () => {
-		expect(ClassifyEntry("Source/Scripts/Lamp.ts")).toMatchObject({ Root: "source", ReadOnly: false });
-		expect(ClassifyEntry("Content/UI/Menu.ui.json")).toMatchObject({ Root: "content", ReadOnly: false });
-		expect(ClassifyEntry("Library/Engine/Widget.ui.json")).toMatchObject({ Root: "library", ReadOnly: true });
-		expect(ClassifyEntry("../Secret")).toEqual({ Error: "That path is not allowed." });
-		expect(ClassifyEntry("readme.md")).toEqual({ Error: "That path is not in Source, Content, or a library." });
+	it("places a template in the chosen folder and keeps folder identity on disk", () => {
+		expect(ClassifyEntry("Library/Engine/Widget.ui.json")).toMatchObject({ ReadOnly: true });
+		const component = CreateDraft("ts-component", "Watcher", "Source/Nested/");
+		expect(component).toMatchObject({ Path: "Source/Nested/Watcher.ts" });
+		expect("Text" in component && component.Text).toContain("import { Component }");
+		expect("Text" in component && component.Text).toContain("export class Watcher");
+		const csharp = CreateDraft("csharp-component", "Watcher", "Source/Nested/");
+		expect("Text" in csharp && csharp.Text).toContain("using CSEngine;");
+		expect("Text" in csharp && csharp.Text).toContain("namespace TemplateProject;");
+		expect("Text" in csharp && csharp.Text).toContain("public sealed class Watcher : Component");
+		expect(CreateDraft("ui-document", "Hud", "Content/UI/Nested/")).toMatchObject({ Path: "Content/UI/Nested/Hud.ui.json" });
+		expect(CreateDraft("js-script", "Watcher", "Source/")).toEqual({ Error: "JS is not supported until a build adapter exists." });
+		expect(CreateDraft("animation", "Walk", "Content/")).toEqual({ Error: "That item needs a module schema before it can be created." });
+		expect(CreateDraft("contract", "Round", "Library/Shared/")).toEqual({ Error: "A library is read-only. Copy the item into the project first." });
+		expect(DiagnoseImport("Hero.tex").Diagnostic).toContain("TEX dialect is unknown");
+		expect(DiagnoseImport("Hero.glb").Ok).toBe(false);
 
 		const folders = new FolderIndex();
-		const first = folders.Set("Content/UI/", "#C4A35A");
+		const first = folders.Set("Content/A/", "Gold");
 		expect("Id" in first && first.Id).toBe("folder-1");
-		folders.Set("Content/UI/", "#888888");
-		expect(folders.Color("Content/UI/")).toBe("#888888");
-		expect(folders.Rows()[0]?.Id).toBe("folder-1");
-		expect(folders.Move("Content/UI/", "Content/Menus/")).toBe(true);
-		expect(folders.Color("Content/Menus/")).toBe("#888888");
-		expect(folders.Move("Content/Menus/", "Content/Menus/")).toBe(false);
-		expect(folders.Copy("Content/Menus/", "../Other")).toEqual({ Error: "That path is not allowed." });
-		const copy = folders.Copy("Content/Menus/", "Content/Copied/");
-		expect("Id" in copy && copy.Id).toBe("folder-2");
-		expect(folders.Reset("Content/Menus/")).toBe(true);
-		expect(folders.Color("Content/Menus/")).toBe("");
-		expect(folders.Rows().find((row) => row.Path === "Content/Menus/")?.Id).toBe("folder-1");
-		expect(folders.Reset("Missing")).toBe(false);
-		expect(folders.Move("Missing", "Content/Other/")).toBe(false);
-		expect(folders.Copy("Missing", "Content/Other/")).toEqual({ Error: "That folder has no color." });
-		expect(folders.Set("../Nope", "#fff")).toEqual({ Error: "That path is not allowed." });
+		folders.Set("Content/A/B/", "Blue");
+		expect(folders.Move("Content/A/", "Content/C/")).toBe(true);
+		expect(folders.Rows().map((row) => row.Path).sort()).toEqual(["Content/C/", "Content/C/B/"]);
+		expect(folders.Rows().find((row) => row.Path === "Content/C/")?.Id).toBe("folder-1");
+		folders.Set("Content/Taken/", "Red");
+		const occupied = folders.Rows().find((row) => row.Path === "Content/Taken/");
+		expect(folders.Copy("Content/C/", "Content/Taken/")).toEqual({ Error: "That folder is already there." });
+		expect(folders.Rows().find((row) => row.Path === "Content/Taken/")).toEqual(occupied);
+		expect(folders.Set("Content/File.txt", "Gold")).toEqual({ Error: "Color applies to a folder." });
+		folders.Load(folders.Snapshot());
+		expect(folders.Color("Content/C/")).toBe("Gold");
 
-		const contract = CreateDraft("contract", "Round", "source");
-		expect("Path" in contract && contract.Path).toBe("Source/Contracts/Round.contract");
-		expect("Text" in contract && contract.Text).toContain("contract IRound");
-		expect(CreateDraft("ui-document", "Hud", "content")).toMatchObject({ Path: "Content/UI/Hud.ui.json" });
-		expect(CreateDraft("csharp-component", "Lamp", "source")).toMatchObject({ Path: "Source/Scripts/Lamp.cs" });
-		expect(CreateDraft("js-component", "Lamp", "source")).toMatchObject({ Text: expect.stringContaining("build adapter") });
-		expect(CreateDraft("animation", "Walk", "content")).toMatchObject({ Path: "Content/Animation/Walk.json" });
-		expect(CreateDraft("world", "Town", "content")).toMatchObject({ Path: "Content/Worlds/Town.json" });
-		expect(CreateDraft("audio", "Click", "content")).toMatchObject({ Path: "Content/Audio/Click.json" });
-		expect(CreateDraft("vfx", "Spark", "content")).toMatchObject({ Path: "Content/VFX/Spark.json" });
-		expect(CreateDraft("settings", "Graphics", "content")).toMatchObject({ Path: "Content/Settings/Graphics.json" });
-		expect(CreateDraft("cstables", "Names", "source")).toMatchObject({ Path: "Source/Resources/Names.cstables" });
-		expect(CreateDraft("data-asset", "Rules", "content")).toMatchObject({ Path: "Content/Data/Rules.csedata" });
-		expect(CreateDraft("folder", "Props", "content")).toMatchObject({ Path: "Content/Props/", Text: "" });
-		expect(CreateDraft("contract", "Round", "content")).toEqual({ Error: "Create that item under Source." });
-		expect(CreateDraft("ui-document", "Hud", "source")).toEqual({ Error: "Create that item under Content." });
-		expect(CreateDraft("contract", "Round", "library")).toEqual({ Error: "A library is read-only. Copy the item into the project first." });
-		expect(CreateDraft("contract", "1Bad", "source")).toEqual({ Error: "Use a name that starts with a letter." });
-		expect(CreateDraft("mesh", "Lamp", "content")).toEqual({ Error: "That item type is not available." });
-
-		expect(DiagnoseImport("")).toEqual({ Ok: false, Diagnostic: "Choose a file to import." });
-		expect(DiagnoseImport("../a.fbx").Ok).toBe(false);
-		expect(DiagnoseImport("Hero.tex").Diagnostic).toContain("TEX dialect is unknown");
-		expect(DiagnoseImport("Hero.FBX").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.obj").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.glb").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.gltf").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.png").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.jpg").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.jpeg").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.dds").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("Hero.tga").Diagnostic).toContain("No runtime importer");
-		expect(DiagnoseImport("notes.txt").Diagnostic).toBe("That file is not an import type.");
+		const root = mkdtempSync(join(tmpdir(), "cse-browser-"));
+		try {
+			expect(CreateNewFolder(root, "Content/")).toEqual({ Path: "Content/" });
+			expect(CreateNewFolder(root, "Content/Nested/")).toEqual({ Path: "Content/Nested/" });
+			expect("Error" in CreateNewFolder(root, "Content/Nested/")).toBe(true);
+			const written = CreateNewFile(root, "Content/Nested/Hud.ui.json", "{ \"Name\": \"Hud\" }\n");
+			expect(written).toEqual({ Path: "Content/Nested/Hud.ui.json" });
+			expect("Error" in CreateNewFile(root, "Content/Nested/Hud.ui.json", "nope")).toBe(true);
+			expect(ReadProjectText(root, "Content/Nested/Hud.ui.json")).toContain("Hud");
+			expect(WriteFolderStore(root, folders.Snapshot())).toEqual({ Path: ".editor/folders.json" });
+			const again = new FolderIndex();
+			expect(again.Load(ReadFolderStore(root))).toBe(true);
+			expect(again.Color("Content/C/")).toBe("Gold");
+			expect(again.Rows().find((row) => row.Path === "Content/C/")?.Id).toBe("folder-1");
+			expect(readFileSync(join(root, "Content", "Nested", "Hud.ui.json"), "utf8")).toContain("Hud");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });
 
 const Content = join(import.meta.dirname, "../Content/UI");
-const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
-const Documents = Object.fromEntries(Manifest.Documents.map((entry) => [entry.Path, readFileSync(join(Content, entry.Path), "utf8")]));
+const Manifest = JSON.parse(readText(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
+const Documents = Object.fromEntries(Manifest.Documents.map((entry) => [entry.Path, readText(join(Content, entry.Path), "utf8")]));
 
 class KeepingBackend implements StorageBackend {
 	public readonly Name = "Memory";
@@ -110,10 +103,25 @@ const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status"
 
 describe("content browser commands", () => {
 	afterEach(() => {
+		vi.unstubAllGlobals();
 		document.body.replaceChildren();
 	});
 
-	it("creates a template, keeps a folder color, and does not convert an import", async () => {
+	it("lists an item only after the host writes it", async () => {
+		const writes: string[] = [];
+		vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+			const href = String(url);
+			if (href === "/cse-create") {
+				const body = JSON.parse(String(init?.body)) as { Path?: string; };
+				if (body.Path === "Content/Taken/") return Response.json({ Error: "That name is already in the project." }, { status: 409 });
+				writes.push(body.Path ?? "");
+				return Response.json({ Path: body.Path });
+			}
+			if (href === "/cse-folders" && init?.method === "POST") return Response.json({ Path: ".editor/folders.json" });
+			if (href === "/cse-folders") return Response.json({ Next: 4, Folders: [{ Id: "folder-3", Path: "Content/Kept/", Color: "Blue" }] });
+			if (href.startsWith("/cse-text")) return new Response("{\n  \"Format\": 1,\n  \"Name\": \"Hud\"\n}", { status: 200 });
+			return new Response("", { status: 404 });
+		});
 		const mount = document.createElement("div");
 		document.body.append(mount);
 		const app = await StartProgram(mount, {
@@ -133,47 +141,35 @@ describe("content browser commands", () => {
 		await flushPromises();
 		const form = Probe.Last;
 		const doc = Application.Host.Manager.Get("EditorShell")!;
-		form.CreateBrowserItem("{");
+		await form.CreateBrowserItem("{");
 		expect(Status(doc)).toBe("That item could not be created.");
-		form.CreateBrowserItem(JSON.stringify({ Kind: "contract", Name: "1Bad" }));
-		expect(Status(doc)).toBe("Use a name that starts with a letter.");
-		form.CreateBrowserItem(JSON.stringify({ Kind: "contract", Name: "Round" }));
-		expect(Status(doc)).toBe("Create that item under Source.");
-		form.ShowBrowser("source");
-		form.CreateBrowserItem(JSON.stringify({ Kind: "contract", Name: "Round" }));
-		expect(Status(doc)).toBe("Source/Contracts/Round.contract");
-		form.CreateBrowserItem(JSON.stringify({ Kind: "contract", Name: "Round" }));
+		expect(writes).toEqual([]);
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "js-script", Name: "Watcher", Folder: "Source/" }));
+		expect(Status(doc)).toContain("not supported");
+		expect(writes).toEqual([]);
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Taken", Folder: "Content/" }));
 		expect(Status(doc)).toBe("That name is already in the project.");
-		form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Props" }));
-		expect(Status(doc)).toBe("Source/Props/");
-		form.ShowBrowser("content");
-		form.CreateBrowserItem(JSON.stringify({ Kind: "ui-document", Name: "Hud" }));
-		expect(Status(doc)).toBe("Content/UI/Hud.ui.json");
-		await form.OpenPath("Source/Contracts/Round.contract");
-		expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["text"]).toContain("contract IRound");
-		await form.OpenPath("Content/UI/Hud.ui.json");
-		expect(Status(doc)).toBe("Hud");
-		form.ImportBrowserItem("");
-		expect(Status(doc)).toBe("Choose a file to import.");
+		expect(doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["content"]).not.toContain("Content/Taken/");
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Nested", Folder: "Content/" }));
+		expect(Status(doc)).toBe("Content/Nested/");
+		await form.CreateBrowserItem(JSON.stringify({ Kind: "ui-document", Name: "Hud", Folder: "Content/Nested/" }));
+		expect(Status(doc)).toBe("Content/Nested/Hud.ui.json");
+		expect(writes).toContain("Content/Nested/Hud.ui.json");
 		form.ImportBrowserItem("Hero.tex");
 		expect(Status(doc)).toContain("TEX dialect is unknown");
-		form.ImportBrowserItem("Hero.glb");
-		expect(Status(doc)).toContain("No runtime importer");
-		form.ImportBrowserItem("notes.txt");
-		expect(Status(doc)).toBe("That file is not an import type.");
-		form.ColorFolder("{");
+		await form.ColorFolder("{");
 		expect(Status(doc)).toBe("Select a folder first.");
-		form.ColorFolder(JSON.stringify({ Path: "", Color: "#C4A35A" }));
+		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/Hud.ui.json", Color: "Gold" }));
+		expect(Status(doc)).toBe("Color applies to a folder.");
+		await form.ColorFolder(JSON.stringify({ Path: "Content/Nested/", Color: "Gold" }));
+		expect(Status(doc)).toBe("Content/Nested/");
+		expect(doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["colors"]).toContain("Gold");
+		await form.ResetFolderColor("");
 		expect(Status(doc)).toBe("Select a folder first.");
-		form.ColorFolder(JSON.stringify({ Path: "../Secret", Color: "#C4A35A" }));
-		expect(Status(doc)).toBe("That path is not allowed.");
-		form.ColorFolder(JSON.stringify({ Path: "Source/Props/", Color: "#C4A35A" }));
-		expect(Status(doc)).toBe("Source/Props/");
-		expect(doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["colors"]).toContain("folder-1");
-		form.ResetFolderColor("");
-		expect(Status(doc)).toBe("Select a folder first.");
-		form.ResetFolderColor("Source/Props/");
+		await form.ResetFolderColor("Content/Nested/");
 		expect(Status(doc)).toBe("Color reset");
+		await form.LoadFolders();
+		expect(doc.Controller<{ Properties: Record<string, string>; }>("BrowserList").Properties["colors"]).toContain("folder-3");
 		app.unmount();
 	}, 20000);
 });

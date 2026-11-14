@@ -10,6 +10,7 @@ import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarB
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, SceneEntities, SceneOutline, TypeBodies } from "./ProjectServe.ts";
+import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -66,10 +67,37 @@ function ProjectFiles() {
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
-				const text = ReadProjectFile(ProjectRoot, path);
+				const text = ReadProjectText(ProjectRoot, path);
 				response.statusCode = text === null ? 404 : 200;
-				response.setHeader("content-type", "application/json; charset=utf-8");
+				response.setHeader("content-type", "text/plain; charset=utf-8");
 				response.end(text ?? "");
+			});
+			server.middlewares.use("/cse-create", (request, response) => {
+				ReadJson(request, (body) => {
+					const path = typeof body.Path === "string" ? body.Path : "";
+					const result = body.Folder === true
+						? CreateNewFolder(ProjectRoot, path)
+						: CreateNewFile(ProjectRoot, path, typeof body.Text === "string" ? body.Text : "");
+					response.statusCode = "Error" in result ? 409 : 200;
+					response.setHeader("content-type", "application/json");
+					response.end(JSON.stringify(result));
+				});
+			});
+			server.middlewares.use("/cse-folders", (request, response) => {
+				if (request.method === "GET") {
+					response.setHeader("content-type", "application/json");
+					response.end(JSON.stringify(ReadFolderStore(ProjectRoot)));
+					return;
+				}
+				ReadJson(request, (body) => {
+					const result = WriteFolderStore(ProjectRoot, {
+						Next: typeof body.Next === "number" ? body.Next : 1,
+						Folders: Array.isArray(body.Folders) ? body.Folders : [],
+					});
+					response.statusCode = "Error" in result ? 500 : 200;
+					response.setHeader("content-type", "application/json");
+					response.end(JSON.stringify(result));
+				});
 			});
 		},
 	};
@@ -82,8 +110,10 @@ function ReadProject(root) {
 			for (const name of readdirSync(dir)) {
 				if (name === "node_modules" || name.startsWith(".")) continue;
 				const full = join(dir, name);
-				if (statSync(full).isDirectory()) walk(full);
-				else files.push(relative(root, full).replaceAll("\\", "/"));
+				if (statSync(full).isDirectory()) {
+					walk(full);
+					files.push(`${relative(root, full).replaceAll("\\", "/")}/`);
+				} else files.push(relative(root, full).replaceAll("\\", "/"));
 			}
 		};
 		walk(root);
@@ -134,6 +164,15 @@ function ReadTypeBodies(project, engine) {
 	take(join(project, "Source"), "csharp");
 	take(engine, "ts");
 	return types;
+}
+
+function ReadJson(request, done) {
+	const chunks = [];
+	request.on("data", (chunk) => chunks.push(chunk));
+	request.on("end", () => {
+		try { done(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+		catch { done({}); }
+	});
 }
 
 function ReadProjectFile(root, path) {

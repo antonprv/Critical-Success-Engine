@@ -11,8 +11,9 @@ import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
-import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
+import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
+import { LoadFolderStore, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets } from "../ProjectServe";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
@@ -82,7 +83,6 @@ export class EditorForm extends Form {
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
-	private readonly _drafts = new Map<string, string>();
 	private _designPath = "";
 	private _pluginTab: PluginTab | null = null;
 	private readonly _loadedPlugins = new Set<string>();
@@ -513,11 +513,6 @@ export class EditorForm extends Form {
 	/** Loads a UI document into the designer workspace. */
 	public async OpenDesign(path: string): Promise<void> {
 		this.ShowWorkspace("design");
-		const draft = this._drafts.get(path);
-		if (draft !== undefined) {
-			this.ShowDesignText(path, draft);
-			return;
-		}
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) return;
@@ -561,11 +556,6 @@ export class EditorForm extends Form {
 		this.BuildMenu(this.ThemeIndex());
 		this.ApplyWorkspaces();
 		this.ShowWorkspace("code");
-		const draft = this._drafts.get(path);
-		if (draft !== undefined) {
-			this.ShowCodeText(path, draft);
-			return;
-		}
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) {
@@ -591,34 +581,41 @@ export class EditorForm extends Form {
 		this.Status(path);
 	}
 
-	/** Adds one template to the open browser list. A library cannot be written. */
-	public CreateBrowserItem(payload: string): void {
+	/** Writes one template into the selected folder. The list changes only after the file is on disk. */
+	public async CreateBrowserItem(payload: string): Promise<void> {
 		let kind = "";
 		let itemName = "";
+		let folder = "";
 		try {
-			const parsed = JSON.parse(payload) as { Kind?: unknown; Name?: unknown; };
+			const parsed = JSON.parse(payload) as { Kind?: unknown; Name?: unknown; Folder?: unknown; };
 			kind = typeof parsed.Kind === "string" ? parsed.Kind : "";
 			itemName = typeof parsed.Name === "string" ? parsed.Name : "";
+			folder = typeof parsed.Folder === "string" ? parsed.Folder : "";
 		} catch {
 			this.Status("That item could not be created.");
 			return;
 		}
-		const draft = CreateDraft(kind, itemName, this._browser);
+		if (!folder) folder = this._browser === "source" ? "Source/" : "Content/";
+		const draft = CreateDraft(kind, itemName, folder);
 		if ("Error" in draft) {
 			this.Status(draft.Error);
 			return;
 		}
-		const list = draft.Root === "source" ? this._source : this._content;
-		if (list.includes(draft.Path)) {
-			this.Status("That name is already in the project.");
+		const saved = draft.Path.endsWith("/")
+			? await SaveNewFolder(draft.Path)
+			: await SaveNewFile(draft.Path, draft.Text);
+		if ("Error" in saved) {
+			this.Status(saved.Error);
 			return;
 		}
-		if (draft.Root === "source") this._source = [...this._source, draft.Path];
-		else this._content = [...this._content, draft.Path];
-		this._drafts.set(draft.Path, draft.Text);
-		if (draft.Path.endsWith("/")) this._folders.Set(draft.Path, "");
+		const list = draft.Root === "source" ? this._source : this._content;
+		if (!list.includes(saved.Path)) {
+			if (draft.Root === "source") this._source = [...this._source, saved.Path];
+			else this._content = [...this._content, saved.Path];
+		}
+		if (saved.Path.endsWith("/")) this._folders.Set(saved.Path, "");
 		this.ShowEntity();
-		this.Status(draft.Path);
+		this.Status(saved.Path);
 	}
 
 	/** Reports why an import did not run. It never claims the file was converted. */
@@ -626,8 +623,8 @@ export class EditorForm extends Form {
 		this.Status(DiagnoseImport(name).Diagnostic);
 	}
 
-	/** Stores a folder color by stable id. */
-	public ColorFolder(payload: string): void {
+	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
+	public async ColorFolder(payload: string): Promise<void> {
 		let path = "";
 		let color = "";
 		try {
@@ -638,27 +635,51 @@ export class EditorForm extends Form {
 			this.Status("Select a folder first.");
 			return;
 		}
-		if (!path) {
-			this.Status("Select a folder first.");
+		if (!path.endsWith("/")) {
+			this.Status(path ? "Color applies to a folder." : "Select a folder first.");
 			return;
 		}
+		const before = this._folders.Snapshot();
 		const saved = this._folders.Set(path, color);
 		if ("Error" in saved) {
 			this.Status(saved.Error);
 			return;
 		}
+		const stored = await this.PersistFolders(before);
+		if (!stored) return;
 		this.ShowEntity();
 		this.Status(path);
 	}
 
-	/** Clears a folder color and keeps its id. */
-	public ResetFolderColor(path: string): void {
+	/** Clears a folder color, keeps its id, and writes the project metadata. */
+	public async ResetFolderColor(path: string): Promise<void> {
+		const before = this._folders.Snapshot();
 		if (!path || !this._folders.Reset(path)) {
 			this.Status("Select a folder first.");
 			return;
 		}
+		const stored = await this.PersistFolders(before);
+		if (!stored) return;
 		this.ShowEntity();
 		this.Status("Color reset");
+	}
+
+	/** Reads saved folder ids. A missing file leaves the index empty. */
+	public async LoadFolders(): Promise<void> {
+		const store = await LoadFolderStore();
+		this._folders.Load(store);
+		this.ShowEntity();
+	}
+
+	private async PersistFolders(before: FolderSnapshot): Promise<boolean> {
+		const stored = await SaveFolderStore(this._folders.Snapshot());
+		if ("Error" in stored) {
+			this._folders.Load(before);
+			this.ShowEntity();
+			this.Status(stored.Error);
+			return false;
+		}
+		return true;
 	}
 
 	/** Opens the current UI document in another window. The same file is selected there. */

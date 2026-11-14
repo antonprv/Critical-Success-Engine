@@ -22,6 +22,7 @@ export async function main(): Promise<void> {
 			const library = await types.json() as { Types?: { Name: string; Language: "ts" | "csharp"; Text: string; }[]; };
 			if (library.Types) ActiveEditor.UseTypes(library.Types);
 		}
+		if (ActiveEditor) await ActiveEditor.LoadFolders();
 	} catch {
 		// The fixture project stays on screen when no folder is served.
 	}
