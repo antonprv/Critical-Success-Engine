@@ -202,11 +202,18 @@ export function ResolveProject(
 
 const Json = ( value: unknown ): string => JSON.stringify( value, null, 2 );
 
+/** Whether a module can participate in this build target. */
+function ModuleAllowed(
+	module: ProjectModule,
+	target: ModuleRulesTarget,
+): boolean {
+	return module.Type === "Runtime" || target.Target === "Editor"
+		|| ( module.Type === "Developer" && target.Configuration === "Dev" );
+}
+
 /**
- * A module descriptor in source form: its fields (its dependencies from its
- * rules when given), and Load importing its Entry from `from`. A module of
- * another thread than the build's is not imported (that would bundle its code
- * here): its Load says where it runs.
+ * Descriptor metadata and a loader: incompatible/disabled modules and modules
+ * belonging to another thread reject without importing their entry.
  */
 function ModuleSource(
 	module: ProjectModule,
@@ -214,6 +221,7 @@ function ModuleSource(
 	thread?: string,
 	rules?: ModuleRulesOf,
 	target: ModuleRulesTarget = RulesTargetOf( "production" ),
+	enabled = true,
 ): string {
 	const {
 		Entry, ...fields
@@ -232,8 +240,7 @@ function ModuleSource(
 	const here = thread === undefined
 		|| module.Thread === "Any"
 		|| module.Thread === thread;
-	const allowed = module.Type === "Runtime" || target.Target === "Editor"
-		|| ( module.Type === "Developer" && target.Configuration === "Dev" );
+	const allowed = enabled && ModuleAllowed( module, target );
 	const load = !allowed
 		? `Promise.reject(new Error(${ JSON.stringify(
 			`${ module.Name } is excluded from this build`,
@@ -286,19 +293,23 @@ const PluginKey = ( plugin: string, module: string ): string => (
 );
 
 /**
- * Every installed plugin in the folders, by folder name: its descriptor, its
- * modules loading from its own folder.
+ * Every installed plugin's metadata, by folder name. Only enabled plugins have
+ * importable modules; excluded loaders reject without referencing entry files.
  */
 function PluginsSource(
 	directories: string[],
+	project: CseProject,
 	thread?: string,
 	rules?: ProjectRulesOf,
 ): string {
 	const plugins: string[] = [];
+	const installed = InstalledPluginsIn( directories );
+	const enabled = EnabledPlugins(
+		project,
+		installed.map( ( { Plugin } ) => Plugin ),
+	);
 
-	for ( const { Folder: path, Plugin: parsed } of InstalledPluginsIn(
-		directories,
-	) ) {
+	for ( const { Folder: path, Plugin: parsed } of installed ) {
 		const plugin = {
 			Name: parsed.Name,
 			FriendlyName: parsed.FriendlyName,
@@ -321,6 +332,7 @@ function PluginsSource(
 								PluginKey( parsed.Name, m.Name ),
 							),
 							rules?.Target,
+							enabled.includes( parsed ),
 						) )
 						.join( ", " )
 				}]\n}`,
@@ -440,9 +452,9 @@ export interface ProjectRulesOf {
 }
 
 /**
- * Reads the rules files of the engine's, the project's and the installed
- * plugins' modules for a build, and checks them: a dependency on a module that
- * isn't there or a cycle fails the build, naming them.
+ * Reads engine rules and target-compatible rules from the project and enabled
+ * plugins. Missing dependencies (including excluded modules) and cycles fail
+ * the build, naming them. Inactive rules files are not evaluated.
  */
 export async function ProjectRules(
 	{ Directory, Project }: ResolvedProject,
@@ -474,6 +486,9 @@ export async function ProjectRules(
 		nodes.push( { Name, Rules: read } );
 	}
 	for ( const module of Project.Modules ) {
+		if ( !ModuleAllowed( module, target ) ) {
+			continue;
+		}
 		const read = await ReadModuleRules(
 			module.Name,
 			join( Directory, module.Entry ),
@@ -495,7 +510,13 @@ export async function ProjectRules(
 	);
 
 	for ( const { Folder, Plugin } of installed ) {
+		if ( !enabled.includes( Plugin ) ) {
+			continue;
+		}
 		for ( const module of Plugin.Modules ) {
+			if ( !ModuleAllowed( module, target ) ) {
+				continue;
+			}
 			const read = await ReadModuleRules(
 				module.Name,
 				join( Folder, module.Entry ),
@@ -508,9 +529,7 @@ export async function ProjectRules(
 
 			rules.Plugins.set( PluginKey( Plugin.Name, module.Name ), read );
 			nodes.push( { Name: module.Name, Rules: read } );
-			if ( enabled.includes( Plugin ) ) {
-				roots.push( module.Name );
-			}
+			roots.push( module.Name );
 		}
 	}
 	const errors = CheckModuleGraph( nodes );
@@ -716,7 +735,7 @@ export function ProjectModuleSource(
 						) ),
 				)
 			};`,
-		PluginsSource( pluginsDirectories, thread, rules ),
+		PluginsSource( pluginsDirectories, Project, thread, rules ),
 		"export const EngineModuleRules "
 			+ `= ${ Json( EngineRulesOf( rules ) ) };`,
 		"export const EnabledEngineModules "

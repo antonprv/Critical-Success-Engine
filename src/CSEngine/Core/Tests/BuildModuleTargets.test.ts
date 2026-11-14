@@ -1,11 +1,16 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { ProjectPlugin, ProjectVirtualId } from "../BuildTools/ProjectPlugin";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { build } from "vite";
+import {
+	EngineModuleEntries, ProjectPlugin, ProjectRules, ProjectVirtualId,
+	ResolveProject,
+} from "../BuildTools/ProjectPlugin";
+import { RulesTargetOf } from "../BuildTools/ModuleRulesFiles";
 
 describe( "target-specific generated imports", () => {
 	for ( const mode of [ "development", "test", "production" ] ) {
@@ -68,4 +73,202 @@ describe( "target-specific generated imports", () => {
 			);
 		}
 	}
+} );
+
+describe( "build dependency boundaries", () => {
+	let directory = "";
+	const Put = ( path: string, text: string ): void => {
+		const file = join( directory, path );
+		mkdirSync( dirname( file ), { recursive: true } );
+		writeFileSync( file, text );
+	};
+	const Resolved = () => ResolveProject( directory, {
+		Default: directory, Registry: join( directory, "Registry.json" ),
+	} );
+	beforeEach( () => {
+		directory = mkdtempSync( join( tmpdir(), "cse-exclusion-" ) );
+	} );
+	afterEach( () => rmSync( directory, { recursive: true, force: true } ) );
+
+	it(
+		"excluded tools do not evaluate rules or enable their engine packages",
+		async () => {
+			Put( "Test.cseproject", JSON.stringify( {
+				Name: "Test", Modules: [
+					{ Name: "Game", Entry: "Game.ts" },
+					{ Name: "Tools", Type: "Editor", Entry: "Tools.ts" },
+					{ Name: "Debug", Type: "Developer", Entry: "Debug.ts",
+						Dependencies: [ "Physics" ] },
+				],
+			} ) );
+			Put(
+				"Tools.Build.ts",
+				"throw new Error('tools rules evaluated');",
+			);
+			const game = await ProjectRules(
+				Resolved(), [], RulesTargetOf( "production" ),
+			);
+			expect( game.EnabledEngine ).toEqual( [ "Engine", "CSRender" ] );
+			expect( game.Project.has( "Tools" ) ).toBe( false );
+			const dev = await ProjectRules(
+				Resolved(), [], RulesTargetOf( "development" ),
+			);
+			expect( dev.EnabledEngine ).toContain( "Physics" );
+			await expect( ProjectRules(
+				Resolved(), [], RulesTargetOf( "production", {}, "Editor" ),
+			) ).rejects.toThrow( "tools rules evaluated" );
+			Put(
+				"Tools.Build.ts",
+				"export default { PrivateDependencies: ['Audio'] };",
+			);
+			const editor = await ProjectRules(
+				Resolved(), [], RulesTargetOf( "production", {}, "Editor" ),
+			);
+			expect( editor.EnabledEngine ).toEqual(
+				[ "Engine", "Physics", "Audio", "CSRender" ],
+			);
+		},
+	);
+
+	it(
+		"disabled plugin rules stay unread; enabled transitive plugins "
+			+ "contribute roots",
+		async () => {
+			Put( "Test.cseproject", JSON.stringify( {
+				Name: "Test", Plugins: [
+					{ Name: "Off", Enabled: false },
+					{ Name: "On", Enabled: true },
+				],
+			} ) );
+			Put( "Plugins/Off/Off.cseplugin", JSON.stringify( {
+				Name: "Off", EnabledByDefault: true,
+				Modules: [ { Name: "OffModule", Entry: "Off.ts" } ],
+			} ) );
+			Put(
+				"Plugins/Off/OffModule.Build.ts",
+				"throw new Error('disabled rules');",
+			);
+			Put( "Plugins/On/On.cseplugin", JSON.stringify( {
+				Name: "On", Plugins: [ { Name: "Required", Enabled: true } ],
+				Modules: [ { Name: "OnModule", Entry: "On.ts",
+					Dependencies: [ "Audio" ] },
+				{ Name: "OnTools", Type: "Editor", Entry: "Tools.ts",
+					Dependencies: [ "Sdf" ] } ],
+			} ) );
+			Put( "Plugins/Required/Required.cseplugin", JSON.stringify( {
+				Name: "Required",
+				Modules: [ { Name: "Needed", Entry: "Needed.ts",
+					Dependencies: [ "Physics" ] } ],
+			} ) );
+			const rules = await ProjectRules(
+				Resolved(), [ join( directory, "Plugins" ) ],
+				RulesTargetOf( "production" ),
+			);
+			expect( rules.EnabledEngine ).toEqual(
+				[ "Engine", "Physics", "Audio", "CSRender" ],
+			);
+			expect( rules.Plugins.has( "Off/OffModule" ) ).toBe( false );
+			expect( rules.Plugins.has( "Required/Needed" ) ).toBe( true );
+			Put( "Test.cseproject", JSON.stringify( {
+				Name: "Test", Plugins: [ { Name: "Off", Enabled: false } ],
+				Modules: [ { Name: "Game", Entry: "Game.ts",
+					Dependencies: [ "OffModule" ] } ],
+			} ) );
+			await expect( ProjectRules(
+				Resolved(), [ join( directory, "Plugins" ) ],
+				RulesTargetOf( "production" ),
+			) ).rejects.toThrow( "Module \"Game\" depends on \"OffModule\"" );
+		},
+	);
+
+	it(
+		"an active dependency cannot revive a module excluded by target",
+		async () => {
+			Put( "Test.cseproject", JSON.stringify( {
+				Name: "Test", Modules: [
+					{
+						Name: "Game",
+						Entry: "Game.ts",
+						Dependencies: [ "Tools" ],
+					},
+					{ Name: "Tools", Type: "Editor", Entry: "Tools.ts" },
+				],
+			} ) );
+			await expect( ProjectRules(
+				Resolved(), [], RulesTargetOf( "production" ),
+			) ).rejects.toThrow( "Module \"Game\" depends on \"Tools\"" );
+		},
+	);
+
+	it(
+		"Vite bundles enabled entries with missing excluded entries and no "
+			+ "disabled payload",
+		async () => {
+			Put( "Test.cseproject", JSON.stringify( {
+				Name: "Test", Plugins: [ { Name: "Off", Enabled: false },
+					{ Name: "On", Enabled: true } ],
+				Modules: [
+					{ Name: "Tools", Type: "Editor", Entry: "Missing.ts" },
+				],
+			} ) );
+			Put( "Plugins/Off/Off.cseplugin", JSON.stringify( {
+				Name: "Off", EnabledByDefault: true,
+				Modules: [ { Name: "Disabled", Entry: "Off.ts" } ],
+			} ) );
+			Put(
+				"Plugins/Off/Off.ts",
+				"import \"./Missing.ts\"; export const value = "
+				+ "\"DISABLED_PLUGIN_PAYLOAD\";",
+			);
+			Put( "Plugins/On/On.cseplugin", JSON.stringify( {
+				Name: "On", Modules: [ { Name: "Enabled", Entry: "On.ts" } ],
+			} ) );
+			Put(
+				"Plugins/On/On.ts",
+				"export const value = \"ENABLED_PLUGIN_PAYLOAD\";",
+			);
+			Put( "Main.ts", `export * from "${ ProjectVirtualId }";` );
+			const result = await build( {
+				configFile: false, root: directory, logLevel: "silent",
+				plugins: [
+					ProjectPlugin(
+						{
+							Default: directory,
+							PluginsDirectories: [
+								join( directory, "Plugins" ),
+							],
+						},
+					),
+					{
+						name: "fixture-engine-entries",
+						resolveId: ( id ) => EngineModuleEntries.some(
+							( entry ) => entry.Entry === id,
+						) ? `\0fixture:${ id }` : undefined,
+						load: ( id ) => id.startsWith( "\0fixture:" )
+							? "export default {};" : undefined,
+					},
+				],
+				build: {
+					write: false,
+					minify: false,
+					lib: {
+						entry: join( directory, "Main.ts" ),
+						formats: [ "es" ],
+					},
+				},
+			} );
+			const builds = Array.isArray( result ) ? result : [ result ];
+			const code = builds.flatMap( ( output ) => {
+				if ( !( "output" in output ) ) {
+					throw new Error( "Expected an in-memory bundle" );
+				}
+				return output.output.map( ( item ) => (
+					item.type === "chunk" ? item.code : ""
+				) );
+			} ).join( "\n" );
+			expect( code ).toContain( "ENABLED_PLUGIN_PAYLOAD" );
+			expect( code ).not.toContain( "DISABLED_PLUGIN_PAYLOAD" );
+		// Deliberately a generated-module fixture, not a full game/WASM gate.
+		},
+	);
 } );

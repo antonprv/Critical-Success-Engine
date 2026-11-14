@@ -249,7 +249,7 @@ describe( "a build's rules", () => {
 			const plugins = join( sandbox, "Plugins" );
 
 			Write( join( plugins, "UI", "UI.cseplugin" ), JSON.stringify( {
-				Name: "UI",
+				Name: "UI", EnabledByDefault: true,
 				Modules: [ { Name: "UIGame", Entry: "Source/Game.ts", Rules: "Source/UIGame.Build.ts" }, { Name: "UIHost", Entry: "Source/Host.ts" } ],
 			} ) );
 			Write( join( plugins, "UI", "Source", "UIGame.Build.ts" ), "export default { PublicDependencies: [ \"Engine\" ] };" );
