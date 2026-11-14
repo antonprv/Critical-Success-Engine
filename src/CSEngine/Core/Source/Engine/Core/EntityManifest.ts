@@ -28,6 +28,8 @@ export interface ComponentManifest {
 
 export interface EntityManifest {
 	name: string;
+	/** Stable within the scene asset. Required when placed through WorldData. */
+	localEntityId?: string;
 	position?: Vec3Tuple;
 	/** Quaternion (x, y, z, w). */
 	rotation?: QuatTuple;

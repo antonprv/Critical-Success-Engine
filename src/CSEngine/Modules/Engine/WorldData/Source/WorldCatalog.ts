@@ -6,6 +6,15 @@ export interface SceneIndexEntry {
 	readonly localEntityIds: readonly string[];
 }
 
+/** The subset of SceneManifest needed to index authored entity identities. */
+export interface SceneIdentitySource {
+	readonly id: string;
+	readonly entities: readonly {
+		readonly name: string;
+		readonly localEntityId?: string;
+	}[];
+}
+
 export interface WorldCatalogInput {
 	readonly worlds: readonly WorldSource[];
 	readonly levels: readonly LevelSource[];
@@ -19,14 +28,33 @@ export interface WorldCatalog {
 	levelsOf(worldId: string): readonly string[] | undefined;
 }
 
-function AddUnique<T>( index: Map<string, T>, id: string, value: T, scope: string ): void {
-	if (!id || id.trim() !== id) {
+function CheckId( id: string | undefined, scope: string ): asserts id is string {
+	if (typeof id !== "string" || !id || id.trim() !== id) {
 		throw new Error(`${scope}: expected a nonempty ID without surrounding whitespace`);
 	}
+}
+
+function AddUnique<T>( index: Map<string, T>, id: string, value: T, scope: string ): void {
+	CheckId(id, scope);
 	if (index.has(id)) {
 		throw new Error(`${scope}: duplicate ID "${id}"`);
 	}
 	index.set(id, value);
+}
+
+/** Read authored IDs from a manifest without creating or inspecting components. */
+export function BuildSceneIndex( scene: SceneIdentitySource ): SceneIndexEntry {
+	CheckId(scene.id, "Scene index");
+	const ids = new Map<string, true>();
+	for (const { name, localEntityId } of scene.entities) {
+		const scope = `Scene "${scene.id}" entity "${name}" localEntityId`;
+		CheckId(localEntityId, scope);
+		AddUnique(ids, localEntityId, true, scope);
+	}
+	return Object.freeze({
+		id: scene.id,
+		localEntityIds: Object.freeze([...ids.keys()]),
+	});
 }
 
 function CopyPlacement( source: ScenePlacement ): Readonly<ScenePlacement> {
