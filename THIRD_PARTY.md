@@ -4,6 +4,7 @@ What the engine ships that others made, under which licence, and what was change
 
 | What | Where | Version | Licence | Changes |
 |---|---|---|---|---|
+| BabylonJS Editor and Editor Tools (local `Editor-5.5.2`) | `docs/babylon-editor-reference/source-index.json`, `api-signatures.md` | 5.5.2 | Apache-2.0, Julien Moreau-Mathis and contributors; license in `docs/babylon-editor-reference/upstream-license.md` | Static declaration excerpts and source index; implementation bodies and private/protected members omitted; source locations and grouping added. Documentation only. |
 | [Quasar](https://github.com/quasarframework/quasar) (UI framework, used as a dependency) | `node_modules/quasar` via `Modules/Engine/UI`, `Core` | 2.34.0 | MIT, © 2015-present Razvan Stoenescu | none: used as published; the engine imports its sources file by file and reads its API descriptions (`dist/api`) to build its catalog |
 | [Material Icons](https://github.com/google/material-design-icons) (icon font, from `@quasar/extras` 2.1.0) | `src/CSEngine/Modules/Engine/UI/Source/Quasar/Fonts/MaterialIcons` | `@quasar/extras` 2.1.0 | Apache-2.0 (text in `LICENSE` beside the font), © Google | the font file renamed; its CSS reduced to the font face and the `.material-icons` class |
 | [REA](https://github.com/morluto/rea) (`rea-agents`: the reverse engineering tools the build check runs) | `node_modules` via `Tools/ReverseCheck`; its source for reading in `rea` | 6.3.0 (the source: 6.8.0) | MIT, © 2026 morluto | none: run as published, not shipped |
