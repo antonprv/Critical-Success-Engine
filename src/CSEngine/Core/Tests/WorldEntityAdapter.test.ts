@@ -5,9 +5,38 @@ import { BuildSceneIndex, CreateWorldCatalog } from "../../Modules/Engine/WorldD
 import { CreateWorldEntityActivator } from "../../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts";
 import { WorldRuntime } from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
 import { MakeWorld } from "./helpers";
+import { Task, TaskCompletionSource } from "@cse/task";
+import { CreateWorldCollisionPreparer } from "@cse/world-runtime/collision";
+import { PhysBodyType, PhysShape } from "../Source/Workers/Common/CommonEnums";
 
 const East = { locationId: "town", instanceId: "east" };
 const West = { locationId: "town", instanceId: "west" };
+
+it( "waits for the collision acknowledgement and removes only its own bodies", async () => {
+	const { runtime: fixture } = Fixture( { id: "house", name: "House", description: "", entities: [] } );
+	const ready = new TaskCompletionSource();
+	const bodies = new Set( [999] );
+	const runtime = new WorldRuntime( fixture.catalog, () => ( { value: true, release() {} } ),
+		CreateWorldCollisionPreparer( {
+			Failed: false,
+			SpawnBody: ( { entityId } ) => { bodies.add( entityId ); },
+			RemoveBody: ( id ) => { bodies.delete( id ); },
+			Sync: () => bodies.has( 100 ) ? ready.Task : Task.CompletedTask,
+		}, () => [{
+			entityId: 100, bodyType: PhysBodyType.Static,
+			shape: { shape: PhysShape.Box, size: [1, 1, 1] },
+			transform: [0, 0, 0, 0, 0, 0, 1], layer: 1, mask: 1,
+		}] ),
+	);
+	const loading = runtime.load( East );
+	await Promise.resolve();
+	expect( bodies.has( 100 ) ).toBe( true );
+	expect( runtime.getActive( East ) ).toBeUndefined();
+	ready.TrySetResult();
+	await expect( loading ).resolves.toBe( true );
+	await runtime.unload( East );
+	expect( [ ...bodies ] ).toEqual( [999] );
+} );
 
 function Fixture( scene: SceneManifest ) {
 	const { world } = MakeWorld();

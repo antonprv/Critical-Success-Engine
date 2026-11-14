@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		".": "./Source/Index.ts",
-		"./entities": "./Source/EntityAdapter.ts"
+		"./entities": "./Source/EntityAdapter.ts",
+		"./collision": "./Source/PhysicsPreparation.ts"
 	}
 }

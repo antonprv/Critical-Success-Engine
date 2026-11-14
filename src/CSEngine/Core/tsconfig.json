@@ -6,6 +6,7 @@
 			"@cse/world-data": ["../Modules/Engine/WorldData/Source/Index.ts"],
 			"@cse/world-runtime": ["../Modules/Engine/WorldRuntime/Source/Index.ts"],
 			"@cse/world-runtime/entities": ["../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts"],
+			"@cse/world-runtime/collision": ["../Modules/Engine/WorldRuntime/Source/PhysicsPreparation.ts"],
 			"@cse/core/events": ["./Source/Engine/Core/EventHub.ts"],
 			"@cse/core/modules": ["./Source/Engine/Modules/ModuleManager.ts"],
 			"@cse/core/build": ["./Source/Engine/Modules/ModuleRules.ts"],
