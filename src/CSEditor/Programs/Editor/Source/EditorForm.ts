@@ -108,6 +108,11 @@ export class EditorForm extends Form {
 		this.On("BtnPlay", "click", () => this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("BtnStop", "click", () => this.Stop());
+		this.On("BtnMove", "click", () => this.SetTool("move"));
+		this.On("BtnRotate", "click", () => this.SetTool("rotate"));
+		this.On("BtnScale", "click", () => this.SetTool("scale"));
+		this.On("BtnWorld", "click", () => this.SetSpace("world"));
+		this.On("BtnLocal", "click", () => this.SetSpace("local"));
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
@@ -189,6 +194,7 @@ export class EditorForm extends Form {
 				})),
 				{ Id: "layout-save", Label: "Save layout" },
 				{ Id: "layout-sep", Label: "", Separator: true },
+				{ Id: "scene-map", Label: "Scene map", Checkable: true, Checked: false },
 				...Panels.map((name) => ({
 					Id: `panel-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true,
 					Checked: this.Widget<WindowController>(name).Visible,
@@ -217,6 +223,7 @@ export class EditorForm extends Form {
 		else if (item.Id === "layout-default") this.ApplyLayout("Default");
 		else if (item.Id === "layout-save") this.SaveLayout();
 		else if (item.Id.startsWith("layout-")) this.ApplyLayout(item.Id.slice("layout-".length));
+		else if (item.Id === "scene-map") this.Widget<ProjectProp>("SceneMap").SetProp("shown", item.Checked === true);
 		else if (item.Id.startsWith("panel-")) this.TogglePanel(item.Id.slice("panel-".length));
 	}
 
@@ -235,14 +242,36 @@ export class EditorForm extends Form {
 		const selected = WorkTabs.find((tab) => tab.Id === id);
 		if (!selected) return;
 		for (const tab of WorkTabs) {
-			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
+			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === "game" && tab.Id === id);
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
+		}
+		for (const name of ["BtnMove", "BtnRotate", "BtnScale", "BtnWorld", "BtnLocal"]) {
+			this.Widget<ButtonController>(name).SetVisible(id === "scene");
 		}
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
 		this.Widget<ProjectProp>("SceneMap").SetProp("active", id === "scene");
 		this.Widget<ProjectProp>("ViewportHost").SetProp("active", id === "scene");
 		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
 		this.SyncPlay();
+	}
+
+	/** Move, rotate or scale. The gizmo that draws this choice is still ahead. */
+	public SetTool(tool: string): void {
+		if (tool !== "move" && tool !== "rotate" && tool !== "scale") return;
+		this.Widget<ButtonController>("BtnMove").IsDefault = tool === "move";
+		this.Widget<ButtonController>("BtnRotate").IsDefault = tool === "rotate";
+		this.Widget<ButtonController>("BtnScale").IsDefault = tool === "scale";
+		this.Widget<ProjectProp>("ViewportHost").SetProp("tool", tool);
+		this.Status(tool === "move" ? "Move" : tool === "rotate" ? "Rotate" : "Scale");
+	}
+
+	/** World or local axes for the viewport tool. */
+	public SetSpace(space: string): void {
+		if (space !== "world" && space !== "local") return;
+		this.Widget<ButtonController>("BtnWorld").IsDefault = space === "world";
+		this.Widget<ButtonController>("BtnLocal").IsDefault = space === "local";
+		this.Widget<ProjectProp>("ViewportHost").SetProp("space", space);
+		this.Status(space === "world" ? "World" : "Local");
 	}
 
 	/** Starts or resumes the game. Scene then watches it with a free camera. */
@@ -296,6 +325,8 @@ export class EditorForm extends Form {
 		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
 		this.Code().SetProp("active", id === "code");
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
+		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
 		this.Status(plugin?.Label ?? selected!.Label);
 	}
 

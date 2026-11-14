@@ -13,6 +13,7 @@ const SceneMap = defineComponent({
 		marks: { type: String, default: "[]", ui: "Marks" },
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
+		shown: { type: Boolean, default: false, ui: "Shown" },
 	},
 	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste"],
 	setup(props, { emit }) {
@@ -94,6 +95,7 @@ const SceneMap = defineComponent({
 			emit("nudge", JSON.stringify({ Axis: horizontal ? "x" : "z", Delta: negative ? -step : step }));
 		};
 		return () => {
+			if (!props.shown) return h("div", { "data-scene-map": "true", tabindex: 0, style: { display: "none" }, onKeydown });
 			const marks = JSON.parse(props.marks) as Mark[];
 			if (!props.active) {
 				return h("div", { class: "editor-map", "data-scene-map": "true", tabindex: 0, onDragover, onDrop, onKeydown });

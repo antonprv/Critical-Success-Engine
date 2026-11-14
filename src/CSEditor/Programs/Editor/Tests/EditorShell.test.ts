@@ -9,7 +9,9 @@ import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/Setting
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
 import { WinKit } from "@cse/ui";
+import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
+import DesignerHost from "../UIComponents/DesignerHost.vue";
 import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import BrowserList from "../UIComponents/BrowserList.vue";
@@ -46,6 +48,8 @@ async function Open(backend: KeepingBackend) {
 		Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: backend,
 		Components: {
 			"CodeSurface.vue": { default: CodeSurface },
+			"CodeHost.vue": { default: CodeHost },
+			"DesignerHost.vue": { default: DesignerHost },
 			"GraphList.vue": { default: GraphList },
 			"InspectorPane.vue": { default: InspectorPane },
 			"BrowserList.vue": { default: BrowserList },
@@ -153,6 +157,34 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnEditor").Events.Emit("click");
 		first.form.PluginHost().RemoveTab("hello");
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnMove").Events.Emit("click");
+		expect(Status(first.doc)).toBe("Move");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnRotate").Events.Emit("click");
+		expect(Status(first.doc)).toBe("Rotate");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnScale").Events.Emit("click");
+		expect(Status(first.doc)).toBe("Scale");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnLocal").Events.Emit("click");
+		expect(Status(first.doc)).toBe("Local");
+		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnWorld").Events.Emit("click");
+		expect(Status(first.doc)).toBe("World");
+		first.form.SetTool("other");
+		expect(Status(first.doc)).toBe("World");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("ViewportHost").Properties["tool"]).toBe("scale");
+		first.form.SetTool("scale");
+		expect(Status(first.doc)).toBe("Scale");
+		first.form.SetTool("other");
+		expect(Status(first.doc)).toBe("Scale");
+		first.form.SetSpace("local");
+		expect(Status(first.doc)).toBe("Local");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("ViewportHost").Properties["space"]).toBe("local");
+		first.form.SetSpace("other");
+		expect(Status(first.doc)).toBe("Local");
+		first.form.SetTool("move");
+		first.form.SetSpace("world");
+		Click(first.doc, "scene-map");
+		expect(first.doc.Controller<{ Properties: Record<string, boolean>; }>("SceneMap").Properties["shown"]).toBe(true);
+		Click(first.doc, "scene-map");
+		expect(first.doc.Controller<{ Properties: Record<string, boolean>; }>("SceneMap").Properties["shown"]).toBe(false);
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnPlugin").Events.Emit("click");
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "plugin-Nope", Label: "Nope", Checked: true });
 		Click(first.doc, "plugin-Hello");

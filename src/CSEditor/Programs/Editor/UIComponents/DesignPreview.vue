@@ -29,10 +29,13 @@ const DesignPreview = defineComponent({
 		};
 		return () => {
 			const view = current();
-			return h("div", { class: "editor-design", "data-design-preview": "true" }, [
-				h("div", { class: "editor-design__title" }, props.title || "UI Designer"),
-				h("div", props.path),
-				...(JSON.parse(props.widgets) as string[]).map((name) => h("div", name)),
+			return h("div", {
+				class: "editor-design",
+				"data-design-preview": "true",
+				"data-path": props.path,
+				"data-title": props.title,
+				"data-widgets": props.widgets,
+			}, [
 				view ? h("div", { class: "editor-design__layout" }, [
 					h(WinLayoutView, { document: view, design: true, width: view.Layout.Root.Width, height: view.Layout.Root.Height }),
 				]) : null,

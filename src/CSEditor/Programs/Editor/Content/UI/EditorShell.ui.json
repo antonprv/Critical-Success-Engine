@@ -169,31 +169,47 @@
                                   { "Name": "BtnPlay", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Play" } }
                                 ]
                               },
-                              { "Name": "PageScene", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Scene" } },
+                              { "Name": "PageScene", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Scene", "Visible": false } },
+                              {
+                                "Name": "ToolBar",
+                                "Type": "bar",
+                                "X": 0,
+                                "Y": 32,
+                                "Width": 740,
+                                "Height": 28,
+                                "AnchorX": "stretch",
+                                "Right": 0,
+                                "Props": {},
+                                "Children": [
+                                  { "Name": "BtnMove", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Move", "Default": true } },
+                                  { "Name": "BtnRotate", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Rotate" } },
+                                  { "Name": "BtnScale", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Scale" } },
+                                  { "Name": "BtnWorld", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "World", "Default": true } },
+                                  { "Name": "BtnLocal", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Local" } }
+                                ]
+                              },
                               { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Game" } },
                               {
                                 "Name": "ViewportHost",
                                 "Type": "project:ViewportHost",
                                 "X": 0,
-                                "Y": 56,
+                                "Y": 64,
                                 "Width": 740,
-                                "Height": 160,
+                                "Height": 400,
                                 "AnchorX": "stretch",
                                 "Right": 0,
-                                "Props": { "active": true }
+                                "AnchorY": "stretch",
+                                "Bottom": 0,
+                                "Props": { "active": true, "tool": "move", "space": "world" }
                               },
                               {
                                 "Name": "SceneMap",
                                 "Type": "project:SceneMap",
                                 "X": 0,
-                                "Y": 220,
-                                "Width": 740,
-                                "Height": 320,
-                                "AnchorX": "stretch",
-                                "Right": 0,
-                                "AnchorY": "stretch",
-                                "Bottom": 0,
-                                "Props": { "marks": "[]", "selected": "", "active": true }
+                                "Y": 0,
+                                "Width": 1,
+                                "Height": 1,
+                                "Props": { "marks": "[]", "selected": "", "active": true, "shown": false }
                               }
                             ]
                           },
@@ -304,7 +320,7 @@
                 "Height": 560,
                 "Props": { "Title": "UI Designer", "Frameless": true, "Closable": false, "Minimizable": false, "Maximizable": false, "Resizable": false, "Visible": false },
                 "Children": [
-                  { "Name": "PageDesign", "Type": "label", "X": 8, "Y": 8, "Width": 240, "Height": 16, "Props": { "Text": "UI Designer" } },
+                  { "Name": "PageDesign", "Type": "label", "X": 8, "Y": 8, "Width": 240, "Height": 16, "Props": { "Text": "UI Designer", "Visible": false } },
                   {
                     "Name": "DesignPreview",
                     "Type": "project:DesignPreview",
@@ -371,6 +387,34 @@
             ]
           }
         ]
+      },
+      {
+        "Name": "DesignerHost",
+        "Type": "project:DesignerHost",
+        "X": 0,
+        "Y": 28,
+        "Width": 1280,
+        "Height": 720,
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "stretch",
+        "Bottom": 24,
+        "ClickThrough": true,
+        "Props": { "shown": false }
+      },
+      {
+        "Name": "CodeHost",
+        "Type": "project:CodeHost",
+        "X": 0,
+        "Y": 28,
+        "Width": 1280,
+        "Height": 720,
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "stretch",
+        "Bottom": 24,
+        "ClickThrough": true,
+        "Props": { "shown": false }
       },
       {
         "Name": "Status",

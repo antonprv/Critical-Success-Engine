@@ -86,7 +86,7 @@ export default InspectorPane;
 <style>
 .editor-inspector { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .editor-inspector__row, .editor-inspector__add { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.editor-inspector input, .editor-inspector select { width: 96px; color: inherit; background: transparent; border: 1px solid currentColor; }
+.editor-inspector input, .editor-inspector select { width: 96px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-inspector__actions { display: flex; align-items: center; gap: 8px; }
 .editor-inspector__remove { appearance: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: default; padding: 2px 8px; }
 </style>

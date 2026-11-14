@@ -20,7 +20,9 @@ import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDia
 import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
 import BrowserList from "../UIComponents/BrowserList.vue";
+import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
+import DesignerHost from "../UIComponents/DesignerHost.vue";
 import GraphList from "../UIComponents/GraphList.vue";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import DesignPreview from "../UIComponents/DesignPreview.vue";
@@ -173,12 +175,12 @@ describe("project write boundary", () => {
 	it("lists every source and content type from the menu", async () => {
 		const source = mount(BrowserList, { props: { mode: "source", source: "[]", content: "[]", colors: "[]" } });
 		await source.get("[data-browser-list]").trigger("keydown", { key: "F10", shiftKey: true });
-		const sourceLabels = source.findAll("[data-browser-menu] button").map((button) => button.text());
+		const sourceLabels = source.findAll("[data-browser-menu] [role='menuitem']").map((item) => item.text());
 		expect(sourceLabels).toEqual(expect.arrayContaining(["New folder", "New contract", "New C# script", "New C# component", "New TS script", "New TS component", "JS script", "JS component", "New CSTables", "New data asset", "Import"]));
 		source.unmount();
 		const content = mount(BrowserList, { props: { mode: "content", source: "[]", content: "[]", colors: "[]" } });
 		await content.get("[data-browser-list]").trigger("contextmenu");
-		const contentLabels = content.findAll("[data-browser-menu] button").map((button) => button.text());
+		const contentLabels = content.findAll("[data-browser-menu] [role='menuitem']").map((item) => item.text());
 		expect(contentLabels).toEqual(expect.arrayContaining(["New folder", "New CSTables", "New data asset", "New UI document", "Import"]));
 		expect(contentLabels).not.toContain("New contract");
 		content.unmount();
@@ -241,6 +243,8 @@ describe("content browser commands", () => {
 			Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: new KeepingBackend({}),
 			Components: {
 				"CodeSurface.vue": { default: CodeSurface },
+				"CodeHost.vue": { default: CodeHost },
+				"DesignerHost.vue": { default: DesignerHost },
 				"GraphList.vue": { default: GraphList },
 				"InspectorPane.vue": { default: InspectorPane },
 				"BrowserList.vue": { default: BrowserList },

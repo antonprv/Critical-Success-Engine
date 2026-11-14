@@ -11,6 +11,8 @@ const ViewportHost = defineComponent({
 	props: {
 		active: { type: Boolean, default: true, ui: "Active" },
 		marks: { type: String, default: "[]", ui: "Marks" },
+		tool: { type: String, default: "move", ui: "Tool" },
+		space: { type: String, default: "world", ui: "Space" },
 	},
 	setup(props) {
 		const note = ref("");
@@ -62,7 +64,15 @@ const ViewportHost = defineComponent({
 		onBeforeUnmount(() => close());
 		const proxy = marks().some((mark) => !mark.Size);
 		return () => h("div", { class: "editor-viewport", "data-viewport-host": "true" }, [
-			h("canvas", { class: "editor-viewport__canvas", "data-editor-viewport": "true", tabindex: 0, "aria-label": "Scene view", ref: canvas }),
+			h("canvas", {
+				class: "editor-viewport__canvas",
+				"data-editor-viewport": "true",
+				"data-tool": props.tool,
+				"data-space": props.space,
+				tabindex: 0,
+				"aria-label": "Scene view",
+				ref: canvas,
+			}),
 			props.active && proxy ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
 			note.value ? h("p", { class: "editor-viewport__note" }, note.value) : null,
 		]);
@@ -73,7 +83,7 @@ export default ViewportHost;
 </script>
 
 <style>
-.editor-viewport { position: relative; width: 100%; height: 220px; }
+.editor-viewport { position: relative; width: 100%; height: 100%; min-height: 0; }
 .editor-viewport__canvas { width: 100%; height: 100%; display: block; }
 .editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; }
 .editor-viewport__note { position: absolute; left: 8px; bottom: 8px; margin: 0; }

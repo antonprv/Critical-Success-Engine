@@ -32,6 +32,7 @@
     "App/**/*.ts",
     "Tests/**/*.ts",
     "E2E/**/*.ts",
+    "../../../CSEngine/Modules/Editor/UIDesigner/Source/Env.d.ts",
     "../../../Modules/Code/Source/**/*.d.ts"
   ]
 }

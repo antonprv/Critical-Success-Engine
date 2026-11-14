@@ -1,0 +1,16 @@
+[data-name="WorkspaceButtons"] .win-button {
+	min-width: 0;
+	min-height: 22px;
+	height: 22px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 2px;
+	background: transparent;
+	box-shadow: none;
+	font-weight: 400;
+}
+
+[data-name="WorkspaceButtons"] .win-button--default {
+	background: var(--select, var(--kit-primary));
+	color: var(--select-text, #fff);
+}

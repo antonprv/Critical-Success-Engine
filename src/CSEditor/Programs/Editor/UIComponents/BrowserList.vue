@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, nextTick, ref } from "vue";
+import { defineComponent, h, nextTick, ref, Teleport } from "vue";
 import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/Factories";
 
 const Palette = ["Gold", "Blue", "Green", "Red"];
@@ -32,7 +32,7 @@ const BrowserList = defineComponent({
 		const openMenu = (x: number, y: number, path: string): void => {
 			selected.value = path;
 			menu.value = { x, y };
-			void nextTick(() => document.querySelector<HTMLElement>("[data-browser-menu] button")?.focus());
+			void nextTick(() => document.querySelector<HTMLElement>("[data-browser-menu] [role='menuitem']")?.focus());
 		};
 		const create = (kind: string): void => {
 			emit("create", JSON.stringify({ Kind: kind, Name: name.value, Folder: folderOf(selected.value) }));
@@ -42,14 +42,19 @@ const BrowserList = defineComponent({
 			const paths = JSON.parse(props.mode === "source" ? props.source : props.content) as string[];
 			const colors = JSON.parse(props.colors) as { Path: string; Color: string; }[];
 			const target = folderOf(selected.value);
-			const items = (target.startsWith("Source/") ? SourceMenu : ContentMenu).map(([kind, label]) => ({
-				label,
-				run: () => create(kind),
-			}));
-			items.push({ label: "Import", run: () => { emit("import", name.value); menu.value = null; } });
+			const make = (label: string, run: () => void): { label: string; run: () => void; } => ({ label, run });
+			const groups: { title: string; items: { label: string; run: () => void; }[]; }[] = [
+				{ title: "New", items: (target.startsWith("Source/") ? SourceMenu : ContentMenu).map(([kind, label]) => make(label, () => create(kind))) },
+				{ title: "File", items: [make("Import", () => { emit("import", name.value); menu.value = null; })] },
+			];
 			if (selected.value.endsWith("/")) {
-				for (const color of Palette) items.push({ label: color, run: () => { emit("color", JSON.stringify({ Path: selected.value, Color: color })); menu.value = null; } });
-				items.push({ label: "Reset color", run: () => { emit("reset", selected.value); menu.value = null; } });
+				groups.push({
+					title: "Color",
+					items: [
+						...Palette.map((color) => make(color, () => { emit("color", JSON.stringify({ Path: selected.value, Color: color })); menu.value = null; })),
+						make("Reset color", () => { emit("reset", selected.value); menu.value = null; }),
+					],
+				});
 			}
 			const onKey = (event: KeyboardEvent): void => {
 				if (event.key === "Escape") { menu.value = null; return; }
@@ -64,6 +69,21 @@ const BrowserList = defineComponent({
 				const next = event.key === "ArrowDown" ? Math.min(paths.length - 1, index + 1) : Math.max(0, index - 1);
 				selected.value = paths[next] ?? "";
 			};
+			const menuNode = menu.value ? h("ul", {
+				class: "win-menu",
+				"data-browser-menu": "true",
+				role: "menu",
+				style: { position: "fixed", left: `${menu.value.x}px`, top: `${menu.value.y}px`, zIndex: "3000", maxHeight: "320px", overflowY: "auto" },
+			}, groups.flatMap((group) => [
+				h("li", { class: "win-menu__item win-menu__item--disabled", role: "presentation" }, group.title),
+				...group.items.map((item) => h("li", {
+					role: "menuitem",
+					tabindex: 0,
+					class: "win-menu__item",
+					onClick: item.run,
+				}, item.label)),
+			])) : null;
+			const root = document.querySelector(".win-root");
 			return h("div", {
 				class: "editor-browser",
 				"data-browser-list": "true",
@@ -71,7 +91,7 @@ const BrowserList = defineComponent({
 				onKeydown: onKey,
 				onContextmenu: (event: MouseEvent) => {
 					event.preventDefault();
-					openMenu(event.offsetX, event.offsetY, selected.value);
+					openMenu(event.clientX, event.clientY, selected.value);
 				},
 			}, [
 				h("label", { class: "editor-browser__action" }, [
@@ -82,7 +102,7 @@ const BrowserList = defineComponent({
 						onInput: (event: Event) => { name.value = (event.target as HTMLInputElement).value; },
 					}),
 				]),
-				h("button", { type: "button", class: "editor-browser__command", onClick: (event: MouseEvent) => openMenu(event.offsetX, event.offsetY, selected.value) }, "New"),
+				h("button", { type: "button", class: "editor-browser__command", onClick: (event: MouseEvent) => openMenu(event.clientX, event.clientY, selected.value) }, "New"),
 				...paths.map((path) => {
 					const color = colors.find((entry) => entry.Path === path)?.Color ?? "";
 					return h("button", {
@@ -94,23 +114,13 @@ const BrowserList = defineComponent({
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();
 							event.stopPropagation();
-							openMenu(event.offsetX, event.offsetY, path);
+							openMenu(event.clientX, event.clientY, path);
 						},
 						onDragstart: (event: DragEvent) => event.dataTransfer?.setData("text/plain", path),
 						onDblclick: () => emit("open", path),
 					}, path);
 				}),
-				menu.value ? h("div", {
-					class: "editor-browser__menu",
-					"data-browser-menu": "true",
-					role: "menu",
-					style: { left: `${menu.value.x}px`, top: `${menu.value.y}px` },
-				}, items.map((item) => h("button", {
-					type: "button",
-					role: "menuitem",
-					class: "editor-browser__command",
-					onClick: item.run,
-				}, item.label))) : null,
+				menuNode && root ? h(Teleport, { to: root }, [menuNode]) : menuNode,
 			]);
 		};
 	},
@@ -122,8 +132,7 @@ export default BrowserList;
 <style>
 .editor-browser { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 8px 36px; }
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.editor-browser__action input { width: 160px; color: inherit; background: transparent; border: 1px solid currentColor; }
+.editor-browser__action input { width: 160px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-browser__command, .editor-browser__path { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: default; padding: 2px 8px; }
 .editor-browser__path--selected { outline: 1px solid currentColor; }
-.editor-browser__menu { position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 4px; min-width: 160px; padding: 8px; background: Canvas; color: CanvasText; border: 1px solid currentColor; }
 </style>
