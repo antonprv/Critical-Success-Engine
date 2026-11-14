@@ -592,14 +592,19 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the graph with entities and the components written on them. */
-	public UseOutline(entities: readonly { Name: string; Position?: readonly [number, number, number]; Components: readonly { Kind: "comp" | "csharp"; Type: string; Props?: Record<string, unknown>; }[]; }[]): void {
+	public UseOutline(entities: readonly { Name: string; Position?: readonly [number, number, number]; Size?: readonly [number, number, number]; Color?: readonly [number, number, number]; Components: readonly { Kind: "comp" | "csharp"; Type: string; Props?: Record<string, unknown>; }[]; }[]): void {
 		if (entities.length === 0) return;
 		const text = entities.map((entity) => {
 			const components = entity.Components.map((component) => {
 				const call = component.Kind === "csharp" ? "CSharp" : "Comp";
 				return `${call}(${JSON.stringify(component.Type)}, ${JSON.stringify(component.Props ?? {})})`;
 			}).join(", ");
-			return `Ent(${JSON.stringify(entity.Name)}, [${components}]${entity.Position ? `, { position: [${entity.Position.join(", ")}] }` : ""})`;
+			const fields: string[] = [];
+			if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
+			if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
+			if (entity.Color) fields.push(`color: [${entity.Color.join(", ")}]`);
+			const place = fields.length === 0 ? "" : `, { ${fields.join(", ")} }`;
+			return `Ent(${JSON.stringify(entity.Name)}, [${components}]${place})`;
 		}).join("\n");
 		this._session = new EditorSession(text, "", "");
 		this.ShowEntity();

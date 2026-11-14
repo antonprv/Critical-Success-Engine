@@ -23,7 +23,15 @@ function Harness(width = 320, height = 180) {
 	const scene: ViewportScene = {
 		PoseCamera(pose) { seen.camera = pose; },
 		SetAspect(aspect) { aspects.push(aspect); },
-		Spawn(id, shape, pose, color) { spawned.push({ id, kind: shape.Kind, pose, color }); },
+	Spawn(id, shape, pose, color) {
+			spawned.push({
+				id,
+				kind: shape.Kind,
+				size: "Size" in shape ? [...shape.Size] : shape.Diameter,
+				pose,
+				color,
+			});
+		},
 		SetPose(id, pose) { posed.push({ id, pose }); },
 		Remove(id) { removed.push(id); },
 		Clear() { cleared += 1; },
@@ -83,6 +91,12 @@ describe("editor viewport", () => {
 		expect(rig.rendered).toBe(1);
 	});
 
+	it("spawns a recorded box instead of a parity placeholder", async () => {
+		const rig = Harness();
+		await rig.mount([{ Name: "Floor", X: 0, Y: -0.5, Z: 0, Size: [26, 1, 26], Color: [0.2, 0.3, 0.4] }]);
+		expect(rig.spawned[0]).toMatchObject({ kind: "Box", size: [26, 1, 26], color: [0.2, 0.3, 0.4] });
+	});
+
 	it("skips a hidden canvas and discards a cancelled open", async () => {
 		const hidden = Harness(0, 0);
 		const view = await hidden.mount([{ Name: "Only", X: 1, Y: 2, Z: 3 }]);
@@ -103,5 +117,58 @@ describe("editor viewport", () => {
 		expect(disposed).toBe(1);
 		late.Stop();
 		expect(disposed).toBe(1);
+	});
+
+	it("orbits, pans and zooms without dropping the turn on sync", async () => {
+		const rig = Harness();
+		const view = await rig.mount();
+		const framed = [...rig.seen.camera];
+		const span = (pose: readonly number[]): number => Math.hypot(pose[0] - 1, pose[1] - 2, pose[2] - 2);
+		view.Orbit(0.4, 0);
+		expect(rig.seen.camera[0]).not.toBeCloseTo(framed[0] ?? 0);
+		const turned = [...rig.seen.camera];
+		view.Sync(Marks);
+		expect(rig.seen.camera[0]).toBeCloseTo(turned[0] ?? 0);
+		view.Zoom(0.5);
+		expect(span(rig.seen.camera)).toBeLessThan(span(turned) * 0.6);
+		const zoomed = [...rig.seen.camera];
+		view.Pan(1, 0);
+		expect(rig.seen.camera[0]).not.toBeCloseTo(zoomed[0] ?? 0);
+		view.Stop();
+		const stopped = [...rig.seen.camera];
+		view.Orbit(1, 1);
+		expect(rig.seen.camera[0]).toBeCloseTo(stopped[0] ?? 0);
+	});
+
+	it("turns the camera from a drag and a key, then drops those listeners", async () => {
+		const handlers = new Map<string, (event: Event) => void>();
+		const canvas = {
+			clientWidth: 200,
+			clientHeight: 100,
+			addEventListener(type: string, fn: (event: Event) => void): void { handlers.set(type, fn); },
+			removeEventListener(type: string): void { handlers.delete(type); },
+			setPointerCapture(): void {},
+		} as unknown as HTMLCanvasElement;
+		const seen = { camera: [] as readonly number[] };
+		const view = await MountEditorViewport(canvas, Marks, {
+			Create: async () => ({ Resize() {}, Render() {}, Dispose() {} }),
+			Scene: () => ({
+				PoseCamera(pose) { seen.camera = pose; },
+				SetAspect() {},
+				Spawn() {},
+				SetPose() {},
+				Remove() {},
+				Clear() {},
+			}),
+		}, undefined, { observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {}, ratio: () => 1 });
+		const start = seen.camera[0] ?? 0;
+		handlers.get("pointerdown")?.(new PointerEvent("pointerdown", { button: 0, clientX: 0, clientY: 0 }));
+		handlers.get("pointermove")?.(new PointerEvent("pointermove", { clientX: 40, clientY: 0 }));
+		expect(seen.camera[0]).not.toBeCloseTo(start);
+		const dragged = seen.camera[0] ?? 0;
+		handlers.get("keydown")?.(new KeyboardEvent("keydown", { key: "+" }));
+		expect(seen.camera[0]).not.toBeCloseTo(dragged);
+		view.Stop();
+		expect(handlers.size).toBe(0);
 	});
 });

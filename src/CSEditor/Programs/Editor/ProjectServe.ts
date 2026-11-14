@@ -35,7 +35,15 @@ export function SceneEntities(source: string): string[] {
 /** A JSON value copied from a scene literal. Expressions such as function calls are left out. */
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json; };
 export interface SceneComponentRef { Kind: "comp" | "csharp"; Type: string; Props: Record<string, Json>; }
-export interface SceneEntityRef { Name: string; Components: SceneComponentRef[]; Position?: [number, number, number]; }
+export interface SceneEntityRef {
+	Name: string;
+	Components: SceneComponentRef[];
+	Position?: [number, number, number];
+	/** StaticBox extent. Absent when the call has no size triple. */
+	Size?: [number, number, number];
+	/** StaticBox color. Absent when the call has no color triple. */
+	Color?: [number, number, number];
+}
 
 /** Entities with the component calls written inside each Ent. StaticBox has none. */
 export function SceneOutline(source: string): SceneEntityRef[] {
@@ -46,7 +54,16 @@ export function SceneOutline(source: string): SceneEntityRef[] {
 			const open = source.indexOf("(", match.index ?? 0);
 			const body = CallBody(source, open) ?? "";
 			const triples = NumberTriples(body);
-			entities.push({ Name: name, Components: [], ...(triples[1] ? { Position: triples[1] } : {}) });
+			const size = triples[0];
+			const position = triples[1];
+			const color = triples[2];
+			entities.push({
+				Name: name,
+				Components: [],
+				...(size ? { Size: size } : {}),
+				...(position ? { Position: position } : {}),
+				...(color ? { Color: color } : {}),
+			});
 			continue;
 		}
 		const open = source.indexOf("(", match.index ?? 0);

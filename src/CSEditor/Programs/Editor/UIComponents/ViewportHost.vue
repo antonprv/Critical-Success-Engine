@@ -60,9 +60,10 @@ const ViewportHost = defineComponent({
 		watch(() => props.active, () => open());
 		watch(() => props.marks, () => view?.Sync(marks()));
 		onBeforeUnmount(() => close());
+		const proxy = marks().some((mark) => !mark.Size);
 		return () => h("div", { class: "editor-viewport", "data-viewport-host": "true" }, [
-			h("canvas", { class: "editor-viewport__canvas", "data-editor-viewport": "true", tabindex: 0, ref: canvas }),
-			props.active ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
+			h("canvas", { class: "editor-viewport__canvas", "data-editor-viewport": "true", tabindex: 0, "aria-label": "Scene view", ref: canvas }),
+			props.active && proxy ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
 			note.value ? h("p", { class: "editor-viewport__note" }, note.value) : null,
 		]);
 	},

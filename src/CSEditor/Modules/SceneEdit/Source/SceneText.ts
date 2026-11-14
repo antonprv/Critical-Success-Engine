@@ -13,6 +13,9 @@ export interface TextComponent {
 export interface TextEntity {
 	Name: string;
 	Position?: [number, number, number];
+	/** Recorded box extent. Missing means the viewport may only show a placeholder. */
+	Size?: [number, number, number];
+	Color?: [number, number, number];
 	Components: TextComponent[];
 }
 
@@ -81,9 +84,22 @@ export function WriteScene(scene: TextScene): string {
 			const call = component.Kind === "csharp" ? "CSharp" : "Comp";
 			return `${call}(${JSON.stringify(component.Type)}, ${JSON.stringify(component.Props)})`;
 		}).join(", ");
-		const place = entity.Position ? `, { position: [${entity.Position.join(", ")}] }` : "";
+		const place = Place(entity);
 		return `Ent(${JSON.stringify(entity.Name)}, [${components}]${place})`;
 	}).join("\n");
+}
+
+function Place(entity: TextEntity): string {
+	const fields: string[] = [];
+	if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
+	if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
+	if (entity.Color) fields.push(`color: [${entity.Color.join(", ")}]`);
+	return fields.length === 0 ? "" : `, { ${fields.join(", ")} }`;
+}
+
+function Triple(body: string, key: string): [number, number, number] | null {
+	const match = new RegExp(`${key}\\s*:\\s*\\[\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*\\]`).exec(body);
+	return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
 }
 
 function ReadEnt(body: string): TextEntity | string {
@@ -101,10 +117,14 @@ function ReadEnt(body: string): TextEntity | string {
 		if (!props) return "A component call has no property object.";
 		components.push({ Kind: call[1] === "CSharp" ? "csharp" : "comp", Type: type.Value, Props: props });
 	}
-	const position = /position\s*:\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/.exec(body);
+	const position = Triple(body, "position");
+	const size = Triple(body, "size");
+	const color = Triple(body, "color");
 	return {
 		Name: name.Value,
-		...(position ? { Position: [Number(position[1]), Number(position[2]), Number(position[3])] as [number, number, number] } : {}),
+		...(position ? { Position: position } : {}),
+		...(size ? { Size: size } : {}),
+		...(color ? { Color: color } : {}),
 		Components: components,
 	};
 }

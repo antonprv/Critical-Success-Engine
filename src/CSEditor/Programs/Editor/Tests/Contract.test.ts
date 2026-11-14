@@ -145,7 +145,11 @@ describe("editor session", () => {
 			Distance: 1.5,
 		});
 		expect(SceneOutline("Ent(\"Lift\", [], { position: [2, 1.6, -9] })")[0]?.Position).toEqual([2, 1.6, -9]);
-		expect(SceneOutline("StaticBox(\"Floor\", [26, 1, 26], [0, -0.5, 0], [1, 1, 1])")[0]?.Position).toEqual([0, -0.5, 0]);
+		expect(SceneOutline("StaticBox(\"Floor\", [26, 1, 26], [0, -0.5, 0], [1, 1, 1])")[0]).toMatchObject({
+			Position: [0, -0.5, 0],
+			Size: [26, 1, 26],
+			Color: [1, 1, 1],
+		});
 		expect(SceneOutline("const CoinPositions: Vec3Tuple[] = [\n[-9, 1, 9], [9, 1, 9],\n];").map((entity) => entity.Name)).toEqual(["Coin 1", "Coin 2"]);
 		expect(DocumentWidgets("{\"Name\":\"Hud\",\"Root\":{\"Children\":[{\"Name\":\"Menu\"}]}}")).toEqual({ Title: "Hud", Widgets: ["Menu"] });
 		expect(DocumentWidgets("not json")).toBeNull();
@@ -356,6 +360,9 @@ describe("scene fixture text", () => {
 		};
 		expect(ReadScene(WriteScene(scene)).Scene).toEqual(scene);
 		expect(ReadScene("Ent(\"Bare\", [])").Scene?.Entities[0]?.Name).toBe("Bare");
+		const sized = ReadScene("Ent(\"Floor\", [], { position: [0, -0.5, 0], size: [26, 1, 26], color: [1, 1, 1] })");
+		expect(sized.Scene?.Entities[0]).toMatchObject({ Size: [26, 1, 26], Color: [1, 1, 1] });
+		expect(new EditorSession(WriteScene(sized.Scene!)).Marks()[0]).toMatchObject({ Size: [26, 1, 26], Color: [1, 1, 1] });
 		expect(ReadScene("Helper()").Error).toBe("No Ent call was found.");
 		expect(ReadScene("Ent(\"Lamp\", []) Other()").Error).toContain("does not rewrite");
 		expect(ReadScene("Ent(\"Lamp\"").Error).toBe("An Ent call is not closed.");

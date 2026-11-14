@@ -9,6 +9,9 @@ export interface ViewportMark {
 	X: number;
 	Y: number;
 	Z: number;
+	/** Present only when the session recorded a box extent. */
+	Size?: [number, number, number];
+	Color?: [number, number, number];
 }
 
 export interface ViewportRenderer {
@@ -37,8 +40,22 @@ export interface ViewportCancel {
 
 export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
+	/** Yaw and pitch, in radians, around the session center. */
+	Orbit(yaw: number, pitch: number): void;
+	/** Moves the look target along the camera's right and up axes. */
+	Pan(right: number, up: number): void;
+	/** Multiplies the distance to the look target. */
+	Zoom(factor: number): void;
 	Stop(): void;
 }
+
+const IdleView: EditorView = {
+	Sync(): void {},
+	Orbit(): void {},
+	Pan(): void {},
+	Zoom(): void {},
+	Stop(): void {},
+};
 
 const Colors: [number, number, number][] = [
 	[0.86, 0.45, 0.12],
@@ -52,32 +69,61 @@ export function PoseAt(x: number, y: number, z: number): CsPose {
 	return [x, y, z, 0, 0, 0, 1];
 }
 
+interface CameraRig {
+	targetX: number;
+	targetY: number;
+	targetZ: number;
+	yaw: number;
+	pitch: number;
+	distance: number;
+}
+
 /** A camera looking at the entities, written through PoseCamera. */
 export function CameraPose(marks: readonly ViewportMark[]): CsPose {
-	const count = Math.max(1, marks.length);
-	let targetX = 0;
-	let targetY = 0;
-	let targetZ = 0;
-	for (const mark of marks) {
-		targetX += mark.X;
-		targetY += mark.Y;
-		targetZ += mark.Z;
-	}
-	targetX /= count;
-	targetY /= count;
-	targetZ /= count;
+	return PoseOf(Frame(marks));
+}
+
+function Frame(marks: readonly ViewportMark[]): CameraRig {
+	const center = Centroid(marks);
 	let radius = 2;
 	for (const mark of marks) {
-		radius = Math.max(radius, Math.hypot(mark.X - targetX, mark.Y - targetY, mark.Z - targetZ) + 1.5);
+		radius = Math.max(radius, Math.hypot(mark.X - center.x, mark.Y - center.y, mark.Z - center.z) + 1.5);
 	}
-	const distance = radius / Math.sin(Math.PI / 6);
 	const direction = Math.hypot(6, 5, 10);
-	const eyeX = targetX + (6 / direction) * distance;
-	const eyeY = targetY + (5 / direction) * distance;
-	const eyeZ = targetZ + (10 / direction) * distance;
-	const forwardX = targetX - eyeX;
-	const forwardY = targetY - eyeY;
-	const forwardZ = targetZ - eyeZ;
+	return {
+		targetX: center.x,
+		targetY: center.y,
+		targetZ: center.z,
+		yaw: Math.atan2(6 / direction, 10 / direction),
+		pitch: Math.asin(5 / direction),
+		distance: radius / Math.sin(Math.PI / 6),
+	};
+}
+
+function Centroid(marks: readonly ViewportMark[]): { x: number; y: number; z: number; } {
+	const count = Math.max(1, marks.length);
+	let x = 0;
+	let y = 0;
+	let z = 0;
+	for (const mark of marks) {
+		x += mark.X;
+		y += mark.Y;
+		z += mark.Z;
+	}
+	return { x: x / count, y: y / count, z: z / count };
+}
+
+function PoseOf(rig: CameraRig): CsPose {
+	const cp = Math.cos(rig.pitch);
+	const sp = Math.sin(rig.pitch);
+	const cy = Math.cos(rig.yaw);
+	const sy = Math.sin(rig.yaw);
+	const eyeX = rig.targetX + rig.distance * cp * sy;
+	const eyeY = rig.targetY + rig.distance * sp;
+	const eyeZ = rig.targetZ + rig.distance * cp * cy;
+	const forwardX = rig.targetX - eyeX;
+	const forwardY = rig.targetY - eyeY;
+	const forwardZ = rig.targetZ - eyeZ;
 	const length = Math.hypot(forwardX, forwardY, forwardZ) || 1;
 	const zx = -forwardX / length;
 	const zy = -forwardY / length;
@@ -157,16 +203,26 @@ export async function MountEditorViewport(
 	const renderer = await create(canvas);
 	if (cancel?.cancelled) {
 		renderer.Dispose();
-		return { Sync(): void {}, Stop(): void {} };
+		return IdleView;
 	}
 	const scene = await Promise.resolve(make());
 	const ids = new Map<string, number>();
 	let nextId = 1;
 	let handle = 0;
 	let stopped = false;
+	let held = false;
+	let rig = Frame(marks);
+	const aim = (current: readonly ViewportMark[]): void => {
+		if (!held) rig = Frame(current);
+		else {
+			const center = Centroid(current);
+			rig = { ...rig, targetX: center.x, targetY: center.y, targetZ: center.z };
+		}
+		scene.PoseCamera(PoseOf(rig), Math.PI / 3);
+	};
 	const pose = (mark: ViewportMark): CsPose => PoseAt(mark.X, mark.Y, mark.Z);
 	const place = (current: readonly ViewportMark[]): void => {
-		scene.PoseCamera(CameraPose(current), Math.PI / 3);
+		aim(current);
 		const seen = new Set<string>();
 		for (const [index, mark] of current.entries()) {
 			seen.add(mark.Name);
@@ -175,10 +231,12 @@ export async function MountEditorViewport(
 				id = nextId;
 				nextId += 1;
 				ids.set(mark.Name, id);
-				const color = Colors[index % Colors.length]!;
-				const shape = index % 2 === 0
-					? { Kind: "Box" as const, Size: [1, 1, 1] as [number, number, number] }
-					: { Kind: "Sphere" as const, Diameter: 1 };
+				const color = mark.Color ?? Colors[index % Colors.length]!;
+				const shape = mark.Size
+					? { Kind: "Box" as const, Size: mark.Size }
+					: index % 2 === 0
+						? { Kind: "Box" as const, Size: [1, 1, 1] as [number, number, number] }
+						: { Kind: "Sphere" as const, Diameter: 1 };
 				scene.Spawn(id, shape, pose(mark), color);
 			} else {
 				scene.SetPose(id, pose(mark));
@@ -205,6 +263,40 @@ export async function MountEditorViewport(
 		if (canvas.clientWidth >= 1 && canvas.clientHeight >= 1) renderer.Render(scene);
 		handle = (hooks?.frame ?? requestAnimationFrame)(draw);
 	};
+	const apply = (): void => {
+		if (!stopped) scene.PoseCamera(PoseOf(rig), Math.PI / 3);
+	};
+	const unlisten = listen(canvas, {
+		orbit(yaw: number, pitch: number): void {
+			held = true;
+			rig = { ...rig, yaw: rig.yaw + yaw, pitch: Math.min(1.2, Math.max(-1.2, rig.pitch + pitch)) };
+			apply();
+		},
+		pan(right: number, up: number): void {
+			held = true;
+			const cp = Math.cos(rig.pitch);
+			const sp = Math.sin(rig.pitch);
+			const cy = Math.cos(rig.yaw);
+			const sy = Math.sin(rig.yaw);
+			const rx = cy;
+			const rz = -sy;
+			const ux = -sp * sy;
+			const uy = cp;
+			const uz = -sp * cy;
+			rig = {
+				...rig,
+				targetX: rig.targetX + rx * right + ux * up,
+				targetY: rig.targetY + uy * up,
+				targetZ: rig.targetZ + rz * right + uz * up,
+			};
+			apply();
+		},
+		zoom(factor: number): void {
+			held = true;
+			rig = { ...rig, distance: Math.min(10000, Math.max(0.5, rig.distance * factor)) };
+			apply();
+		},
+	});
 	place(marks);
 	const observer = (hooks?.observe ?? observeElement)(canvas, resize);
 	resize();
@@ -213,15 +305,83 @@ export async function MountEditorViewport(
 		Sync(next: readonly ViewportMark[]): void {
 			if (!stopped) place(next);
 		},
+		Orbit(yaw: number, pitch: number): void {
+			if (!stopped) unlisten.orbit(yaw, pitch);
+		},
+		Pan(right: number, up: number): void {
+			if (!stopped) unlisten.pan(right, up);
+		},
+		Zoom(factor: number): void {
+			if (!stopped) unlisten.zoom(factor);
+		},
 		Stop(): void {
 			if (stopped) return;
 			stopped = true;
 			(hooks?.cancelFrame ?? cancelAnimationFrame)(handle);
 			observer.disconnect();
+			unlisten.disconnect();
 			scene.Clear();
 			renderer.Dispose();
 		},
 	};
+}
+
+function listen(
+	canvas: HTMLCanvasElement,
+	change: { orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; },
+): { disconnect(): void; orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; } {
+	const api = {
+		disconnect(): void {},
+		orbit: change.orbit,
+		pan: change.pan,
+		zoom: change.zoom,
+	};
+	if (typeof canvas.addEventListener !== "function") return api;
+	let drag: { x: number; y: number; mode: "orbit" | "pan"; } | null = null;
+	const down = (event: PointerEvent): void => {
+		canvas.setPointerCapture?.(event.pointerId);
+		drag = { x: event.clientX, y: event.clientY, mode: event.button === 0 && !event.shiftKey ? "orbit" : "pan" };
+	};
+	const move = (event: PointerEvent): void => {
+		if (!drag) return;
+		const dx = event.clientX - drag.x;
+		const dy = event.clientY - drag.y;
+		drag = { ...drag, x: event.clientX, y: event.clientY };
+		if (drag.mode === "orbit") change.orbit(dx * 0.005, dy * 0.005);
+		else change.pan(-dx * 0.01, dy * 0.01);
+	};
+	const up = (): void => { drag = null; };
+	const wheel = (event: WheelEvent): void => {
+		event.preventDefault();
+		change.zoom(event.deltaY > 0 ? 1.1 : 0.9);
+	};
+	const key = (event: KeyboardEvent): void => {
+		const panKey = event.shiftKey;
+		if (event.key === "ArrowLeft") { event.preventDefault(); panKey ? change.pan(-0.5, 0) : change.orbit(0.08, 0); }
+		else if (event.key === "ArrowRight") { event.preventDefault(); panKey ? change.pan(0.5, 0) : change.orbit(-0.08, 0); }
+		else if (event.key === "ArrowUp") { event.preventDefault(); panKey ? change.pan(0, 0.5) : change.orbit(0, -0.08); }
+		else if (event.key === "ArrowDown") { event.preventDefault(); panKey ? change.pan(0, -0.5) : change.orbit(0, 0.08); }
+		else if (event.key === "-" || event.key === "_") { event.preventDefault(); change.zoom(1.1); }
+		else if (event.key === "+" || event.key === "=") { event.preventDefault(); change.zoom(0.9); }
+	};
+	const menu = (event: Event): void => event.preventDefault();
+	canvas.addEventListener("pointerdown", down);
+	canvas.addEventListener("pointermove", move);
+	canvas.addEventListener("pointerup", up);
+	canvas.addEventListener("pointercancel", up);
+	canvas.addEventListener("wheel", wheel, { passive: false });
+	canvas.addEventListener("keydown", key);
+	canvas.addEventListener("contextmenu", menu);
+	api.disconnect = () => {
+		canvas.removeEventListener("pointerdown", down);
+		canvas.removeEventListener("pointermove", move);
+		canvas.removeEventListener("pointerup", up);
+		canvas.removeEventListener("pointercancel", up);
+		canvas.removeEventListener("wheel", wheel);
+		canvas.removeEventListener("keydown", key);
+		canvas.removeEventListener("contextmenu", menu);
+	};
+	return api;
 }
 
 function observeElement(canvas: HTMLCanvasElement, onResize: () => void): { disconnect(): void; } {
