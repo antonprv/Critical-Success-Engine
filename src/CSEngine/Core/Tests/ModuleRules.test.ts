@@ -278,7 +278,8 @@ describe( "a build's rules", () => {
 			expect( source ).toContain( "export const EnabledEngineModules = [\n  \"Engine\",\n  \"Physics\"," );
 			// no rules read: the descriptors as they are, the engine's empty
 			expect( ProjectModuleSource( resolved, [ plugins ] ) ).toContain( "\"PublicDependencies\": []" );
-			expect( EngineModuleEntries.map( ( module ) => module.Name ) ).toEqual( All );
+		expect( EngineModuleEntries.map( ( module ) => module.Name ) )
+			.toEqual( [ ...All, "WorldData", "WorldRuntime" ] );
 		},
 	);
 
@@ -323,6 +324,17 @@ describe( "a build's rules", () => {
 
 		expect( source ).toContain( `export const EngineModuleLoaders = {\n  "Engine": () => import(${ JSON.stringify( EngineModuleEntries[0]!.Entry ) }),\n  "CSRender": () => import(${ JSON.stringify( renderer.Entry ) })\n};` );
 		expect( source ).not.toContain( "PhysicsModule" );
+		expect( source ).not.toContain( "WorldRuntimeModule" );
+		Write( rules, 'export default { PrivateDependencies: ["WorldData"] };' );
+		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine )
+			.toEqual( [ "Engine", "CSRender", "WorldData" ] );
+		Write( rules, 'export default { PrivateDependencies: ["WorldRuntime"] };' );
+		const world = await ProjectRules( resolved, [], Web );
+
+		expect( world.EnabledEngine )
+			.toEqual( [ "Engine", "CSRender", "WorldData", "WorldRuntime" ] );
+		expect( ProjectModuleSource( resolved, [], undefined, world ) )
+			.toContain( "WorldRuntimeModule" );
 		// the SDF world: and the physics that feels it
 		Write( rules, "export default { PrivateDependencies: [ \"Sdf\" ] };" );
 		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine ).toEqual( [ "Engine", "Physics", "Sdf", "CSRender" ] );
@@ -357,7 +369,7 @@ describe( "a build's rules", () => {
 
 		expect( await Built( "development" ) ).toContain( "AudioModule" );
 		expect( await Built( "production" ) ).not.toContain( "AudioModule" );
-		for ( const { Name } of EngineModuleEntries.slice( 1 ) ) {
+		for ( const Name of EngineModuleNames.slice( 1 ) ) {
 			const module = ( await import( `../Source/Modules/${ Name }/${ Name }Module.ts` ) as {
 				default: new () => { SupportsDynamicReloading(): boolean; };
 			} ).default;

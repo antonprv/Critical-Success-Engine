@@ -75,6 +75,15 @@ export const ProjectOptions = {
  * templates, which import these.
  */
 export const EngineAliases = {
+	"@cse/world-runtime/entities": resolve(
+		RootDirectory, "../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts",
+	),
+	"@cse/world-runtime": resolve(
+		RootDirectory, "../Modules/Engine/WorldRuntime/Source/Index.ts",
+	),
+	"@cse/world-data": resolve(
+		RootDirectory, "../Modules/Engine/WorldData/Source/Index.ts",
+	),
 	"@cse/core/events": resolve(
 		RootDirectory,
 		"Source/Engine/Core/EventHub.ts",

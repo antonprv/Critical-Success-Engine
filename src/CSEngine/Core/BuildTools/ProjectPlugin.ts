@@ -392,6 +392,16 @@ const CoreSources = resolve(
 	"../Source",
 );
 
+const WorldPackages = ["WorldData", "WorldRuntime"].map( ( Name ) => {
+	const directory = resolve( CoreSources, "../../Modules/Engine", Name );
+
+	return {
+		Name,
+		Entry: join( directory, "Source", `${ Name }Module.ts` ),
+		Sources: [ directory ],
+	};
+} );
+
 /** Legacy source paths that belong to an installed optional engine module. */
 const EnginePackageSources = Object.entries( {
 	Physics: [
@@ -430,14 +440,16 @@ const EnginePackages = EngineModuleNames.map( ( name ) => {
 	};
 } );
 
+const InstalledEnginePackages = [ ...EnginePackages, ...WorldPackages ];
+
 /** Engine entry points with their adjacent build rules. */
 export const EngineModuleEntries: readonly {
 	Name: string; Entry: string;
-}[] = EnginePackages.map( ( { Name, Entry } ) => ( { Name, Entry } ) );
+}[] = InstalledEnginePackages.map( ( { Name, Entry } ) => ( { Name, Entry } ) );
 
 /** Source ownership for the optional modules installed in the engine. */
 export const ModuleSources: Readonly<Record<string, readonly string[]>> =
-	Object.fromEntries( EnginePackages
+	Object.fromEntries( InstalledEnginePackages
 		.filter( ( { Name } ) => Name !== CoreModuleName )
 		.map( ( { Name, Sources } ) => [ Name, Sources ] ) );
 
@@ -595,7 +607,7 @@ export async function ProjectRules(
 		nodes,
 	);
 
-	rules.EnabledEngine = EngineModuleNames.filter(
+	rules.EnabledEngine = EngineModuleEntries.map( ( { Name } ) => Name ).filter(
 		( name ) => reached.includes( name ),
 	);
 	// C# scripts are built only for a build that runs them
@@ -638,7 +650,7 @@ export function ModuleImportMessage(
 	return `${ importer } imports "${ id }", which is the engine's ${ module } `
 		+ "module's, and the project's build has not that module: add it to a "
 		+ `module's rules file (<Module>.Build.ts: PrivateDependencies: [ "${
-			module }" ], or "Engine" for every module)`;
+			module }" ])`;
 }
 
 /** The source of a part's virtual module for a build's engine modules. */
@@ -674,7 +686,7 @@ function EngineLoadersSource( enabled: readonly string[] ): string {
 function EngineRulesOf( rules?: ProjectRulesOf ): Record<string, {
 	PublicDependencies: string[]; PrivateDependencies: string[];
 }> {
-	return Object.fromEntries( EngineModuleNames.map( ( name ) => {
+	return Object.fromEntries( EngineModuleEntries.map( ( { Name: name } ) => {
 		const read = rules?.Engine.get( name );
 
 		return [ name, {
@@ -820,14 +832,20 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		},
 	);
 	const anchor = join( options.EngineRoot ?? process.cwd(), "index.html" );
+	const directories = options.PluginsDirectories ?? [];
+	const installed = InstalledPluginsIn( directories );
 	const roots = [
 		project.Directory,
 		...( options.ImportRoots ?? [] ),
 		...( options.PluginsDirectories ?? [] ),
 	];
-	const inProject = ( file: string | undefined ): boolean => (
+	const fromProjectOrPlugin = ( file: string | undefined ): boolean => (
 		file !== undefined
-			&& roots.some( ( root ) => InsideSource( file, root ) )
+			&& ( InsideSource( file, project.Directory )
+				|| ( options.ImportRoots ?? [] ).some(
+					( root ) => InsideSource( file, root ),
+				)
+				|| installed.some( ( { Folder } ) => InsideSource( file, Folder ) ) )
 	);
 	// In `vite dev` worker.plugins is not used: workers go through the main
 	// pipeline, so a Thread-filtered source would also reach the GameLogic
@@ -839,8 +857,6 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		process.env,
 		options.Target,
 	);
-	const directories = options.PluginsDirectories ?? [];
-	const installed = InstalledPluginsIn( directories );
 	const enabled = EnabledPlugins(
 		project.Project, installed.map( ( { Plugin } ) => Plugin ),
 	);
@@ -882,7 +898,7 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 			}
 			// Bare packages resolve from the engine. File imports keep their
 			// actual importer; both forms must pass the same build boundary.
-			if ( inProject( importer ) ) {
+			if ( fromProjectOrPlugin( importer ) ) {
 				const bare = !id.startsWith( "." ) && !id.startsWith( "/" )
 					&& !/^[A-Za-z]:[\\/]/.test( id );
 				const resolved = await this.resolve(

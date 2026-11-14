@@ -18,7 +18,7 @@
  *   } ) ) satisfies ModuleRules;
  *
  * Only types are imported: the build reads the file as it is, with no engine
- * code. "Engine" stands for every module of the engine.
+ * code. "Engine" stands for the original engine module set.
  */
 
 /** Where the game runs. */
@@ -71,9 +71,8 @@ export const RulesFileName = ( module: string ): string => (
 export const CoreModuleName = "Engine";
 
 /**
- * The engine's modules: the core, then what a project may leave out. The
- * dependency "Engine" (of a project's or a plugin's module) stands for all of
- * them; an engine module's own rules name them one by one.
+ * The original engine module set selected by the legacy "Engine" shorthand.
+ * Later opt-in packages are registered separately by the project build.
  */
 export const EngineModuleNames: readonly string[] = [
 	CoreModuleName,
