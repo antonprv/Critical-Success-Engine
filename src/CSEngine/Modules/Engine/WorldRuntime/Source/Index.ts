@@ -34,7 +34,7 @@ interface InstanceState<T> {
 	readonly controller: AbortController;
 	readonly activation: Promise<ActiveWorldInstance<T>>;
 	active?: ActiveWorldInstance<T>;
-	resources?: PreparedWorldResources;
+	readonly resources: PreparedWorldResources[];
 	retiring: boolean;
 	retirement?: Promise<void>;
 }
@@ -43,18 +43,18 @@ interface InstanceState<T> {
 export class WorldRuntime<T> {
 	public readonly catalog: WorldCatalog;
 	private readonly _activate: WorldInstanceActivator<T>;
-	private readonly _prepare: WorldInstancePreparer | undefined;
+	private readonly _preparers: readonly WorldInstancePreparer[];
 	private readonly _instances = new Map<string, InstanceState<T>>();
 	private _generation = 0;
 
 	public constructor(
 		catalog: WorldCatalog,
 		activate: WorldInstanceActivator<T>,
-		prepare?: WorldInstancePreparer,
+		prepare?: WorldInstancePreparer | readonly WorldInstancePreparer[],
 	) {
 		this.catalog = catalog;
 		this._activate = activate;
-		this._prepare = prepare;
+		this._preparers = typeof prepare === "function" ? [prepare] : [...(prepare ?? [])];
 	}
 
 	public findEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
@@ -101,8 +101,10 @@ export class WorldRuntime<T> {
 	private async Release( state: InstanceState<T> ): Promise<void> {
 		await state.active?.release();
 		delete state.active;
-		await state.resources?.release();
-		delete state.resources;
+		while (state.resources.length > 0) {
+			await state.resources.at(-1)!.release();
+			state.resources.pop();
+		}
 	}
 
 	private Start( key: string, locationId: string, instanceId: string ): InstanceState<T> {
@@ -118,11 +120,12 @@ export class WorldRuntime<T> {
 		});
 		const state: InstanceState<T> = {
 			controller,
+			resources: [],
 			retiring: false,
 			activation: Promise.resolve().then(async () => {
-				controller.signal.throwIfAborted();
-				if (this._prepare) {
-					state.resources = await this._prepare(context);
+				for (const prepare of this._preparers) {
+					controller.signal.throwIfAborted();
+					state.resources.push(await prepare(context));
 				}
 				controller.signal.throwIfAborted();
 				return this._activate(context);
@@ -138,7 +141,7 @@ export class WorldRuntime<T> {
 						throw new AggregateError([error, releaseError], "World instance preparation or activation cleanup failed");
 					}
 				}
-				if (!state.retirement && !state.resources) {
+				if (!state.retirement && state.resources.length === 0) {
 					this._instances.delete(key);
 				}
 				throw error;

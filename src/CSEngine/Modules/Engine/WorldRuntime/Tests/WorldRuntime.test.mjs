@@ -124,3 +124,58 @@ test("retains resources when activation and cleanup fail, then retries release",
 	await runtime.unload(east);
 	assert.equal(releases, 2);
 });
+
+test("prepares providers in order and rolls back completed providers on failure", async () => {
+	const events = [];
+	const runtime = new WorldRuntime(catalog, () => assert.fail("activated after failure"), [
+		() => {
+			events.push("prepare geometry");
+			return { release() { events.push("release geometry"); } };
+		},
+		() => {
+			events.push("prepare collision");
+			throw new Error("collision unavailable");
+		},
+		() => assert.fail("ran after failure"),
+	]);
+	await assert.rejects(runtime.load(east), /collision unavailable/);
+	assert.deepEqual(events, ["prepare geometry", "prepare collision", "release geometry"]);
+});
+
+test("releases providers in reverse and retries without repeating completed cleanup", async () => {
+	const events = [];
+	let attempts = 0;
+	const runtime = new WorldRuntime(catalog, () => ({
+		value: "active",
+		release() { events.push("entities"); },
+	}), [
+		() => ({ release() { events.push("geometry"); } }),
+		() => ({ release() {
+			events.push("collision");
+			if (++attempts === 1) throw new Error("busy");
+		} }),
+		() => ({ release() { events.push("navigation"); } }),
+	]);
+	await runtime.load(east);
+	await assert.rejects(runtime.unload(east), /busy/);
+	assert.deepEqual(events, ["entities", "navigation", "collision"]);
+	await runtime.unload(east);
+	assert.deepEqual(events, ["entities", "navigation", "collision", "collision", "geometry"]);
+});
+
+test("cancellation between providers skips the remainder and releases the pending result", async () => {
+	const pending = Promise.withResolvers();
+	const events = [];
+	const runtime = new WorldRuntime(catalog, () => assert.fail("activated after cancellation"), [
+		() => ({ release() { events.push("first"); } }),
+		() => pending.promise,
+		() => assert.fail("started provider after cancellation"),
+	]);
+	const rejected = assert.rejects(runtime.load(east), { name: "AbortError" });
+	await Promise.resolve();
+	await Promise.resolve();
+	const unloading = runtime.unload(east);
+	pending.resolve({ release() { events.push("second"); } });
+	await Promise.all([rejected, unloading]);
+	assert.deepEqual(events, ["second", "first"]);
+});
