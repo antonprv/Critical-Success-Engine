@@ -64,6 +64,8 @@ export class EditorSession {
 	private readonly _undo: HistoryStep[] = [];
 	private readonly _redo: HistoryStep[] = [];
 	private _clip: TextEntity | null = null;
+	private _locationId = "";
+	private _instanceId = "";
 
 	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		const read = ReadScene(text);
@@ -148,10 +150,33 @@ export class EditorSession {
 		return true;
 	}
 
-	/** The selected entity's explicit id. A legacy entity has none. */
-	public Address(): { LocalId: string; } | null {
+	/** The selected entity's explicit id. A placed copy also carries its location and instance. */
+	public Address(): { LocationId?: string; InstanceId?: string; LocalId: string; } | null {
 		const id = this.Entity()?.LocalId;
-		return id ? { LocalId: id } : null;
+		if (!id) return null;
+		if (!this._locationId) return { LocalId: id };
+		return { LocationId: this._locationId, InstanceId: this._instanceId, LocalId: id };
+	}
+
+	/** Which placed copy is open. This is not written into the scene text. */
+	public Placement(): { LocationId: string; InstanceId: string; } | null {
+		if (!this._locationId) return null;
+		return { LocationId: this._locationId, InstanceId: this._instanceId };
+	}
+
+	/** Opens this session as one placed copy. Blank or padded ids are refused. */
+	public BindPlacement(locationId: string, instanceId: string): boolean {
+		if (!locationId || locationId.trim() !== locationId) return false;
+		if (!instanceId || instanceId.trim() !== instanceId) return false;
+		this._locationId = locationId;
+		this._instanceId = instanceId;
+		return true;
+	}
+
+	/** Leaves the placed copy and edits the shared scene text. */
+	public ClearPlacement(): void {
+		this._locationId = "";
+		this._instanceId = "";
 	}
 
 	/** Selects by the saved local id, not by the visible name or list index. */

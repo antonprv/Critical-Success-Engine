@@ -20,7 +20,9 @@ export class SceneCopies {
 		const key = Key(locationId, instanceId);
 		const found = key ? this._copies.get(key) : undefined;
 		if (!found) return false;
-		return session.RestoreState(found.State);
+		if (!session.RestoreState(found.State)) return false;
+		session.BindPlacement(found.LocationId, found.InstanceId);
+		return true;
 	}
 
 	/** Names and explicit ids of a copy that is not loaded into the session. */
