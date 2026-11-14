@@ -10,6 +10,9 @@ import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
+import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
+import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
+import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
 import { DocumentWidgets } from "../ProjectServe";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
@@ -77,6 +80,9 @@ export class EditorForm extends Form {
 	private _session = new EditorSession();
 	private _content = SampleContent;
 	private _source = SampleSource;
+	private _browser: "content" | "source" = "content";
+	private readonly _folders = new FolderIndex();
+	private readonly _drafts = new Map<string, string>();
 	private _designPath = "";
 	private _pluginTab: PluginTab | null = null;
 	private readonly _loadedPlugins = new Set<string>();
@@ -128,6 +134,10 @@ export class EditorForm extends Form {
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
+		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
+		this.On("BrowserList", "import", (name) => this.ImportBrowserItem(String(name)));
+		this.On("BrowserList", "color", (payload) => this.ColorFolder(String(payload)));
+		this.On("BrowserList", "reset", (path) => this.ResetFolderColor(String(path)));
 		this.ShowBrowser("content");
 		this.LoadPlugins();
 		this.BuildMenu(theme);
@@ -374,6 +384,7 @@ export class EditorForm extends Form {
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
 		this.Widget<ProjectProp>("BrowserList").SetProp("mode", id);
+		this._browser = selected.Id;
 		this.Status(selected.Label);
 	}
 
@@ -493,7 +504,7 @@ export class EditorForm extends Form {
 			await this.OpenDesign(path);
 			return;
 		}
-		if (/\.(ts|cts|mts|cs|json|contract)$/i.test(path)) {
+		if (/\.(ts|cts|mts|cs|js|json|contract|cstables|csedata)$/i.test(path)) {
 			await this.OpenCode(path);
 			return;
 		}
@@ -502,22 +513,31 @@ export class EditorForm extends Form {
 	/** Loads a UI document into the designer workspace. */
 	public async OpenDesign(path: string): Promise<void> {
 		this.ShowWorkspace("design");
+		const draft = this._drafts.get(path);
+		if (draft !== undefined) {
+			this.ShowDesignText(path, draft);
+			return;
+		}
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) return;
 			const text = await response.text();
-			const document = DocumentWidgets(text);
-			if (!document) return;
-			this.Widget<ProjectProp>("DesignPreview").SetProp("path", path);
-			this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
-			this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
-			this.Widget<ProjectProp>("DesignPreview").SetProp("layout", text);
-			this._designPath = path;
-			this.Menu.Find("design-window")!.Disabled = false;
-			this.Status(document.Title);
+			this.ShowDesignText(path, text);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
 		}
+	}
+
+	private ShowDesignText(path: string, text: string): void {
+		const document = DocumentWidgets(text);
+		if (!document) return;
+		this.Widget<ProjectProp>("DesignPreview").SetProp("path", path);
+		this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
+		this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
+		this.Widget<ProjectProp>("DesignPreview").SetProp("layout", text);
+		this._designPath = path;
+		this.Menu.Find("design-window")!.Disabled = false;
+		this.Status(document.Title);
 	}
 
 	/** Shows the current scene fixture text in the Code workspace. */
@@ -541,6 +561,11 @@ export class EditorForm extends Form {
 		this.BuildMenu(this.ThemeIndex());
 		this.ApplyWorkspaces();
 		this.ShowWorkspace("code");
+		const draft = this._drafts.get(path);
+		if (draft !== undefined) {
+			this.ShowCodeText(path, draft);
+			return;
+		}
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) {
@@ -548,18 +573,92 @@ export class EditorForm extends Form {
 				return;
 			}
 			const text = await response.text();
-			const language = path.endsWith(".json") ? "json"
-				: path.endsWith(".ts") || path.endsWith(".cts") || path.endsWith(".mts") ? "typescript"
-					: "plaintext";
-			this.Code().SetProp("path", path);
-			this.Code().SetProp("text", text);
-			this.Code().SetProp("language", language);
-			this.Code().SetProp("active", true);
-			this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
-			this.Status(path);
+			this.ShowCodeText(path, text);
 		} catch {
 			this.Status("That file could not be opened.");
 		}
+	}
+
+	private ShowCodeText(path: string, text: string): void {
+		const language = path.endsWith(".json") ? "json"
+			: path.endsWith(".ts") || path.endsWith(".cts") || path.endsWith(".mts") ? "typescript"
+				: "plaintext";
+		this.Code().SetProp("path", path);
+		this.Code().SetProp("text", text);
+		this.Code().SetProp("language", language);
+		this.Code().SetProp("active", true);
+		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Status(path);
+	}
+
+	/** Adds one template to the open browser list. A library cannot be written. */
+	public CreateBrowserItem(payload: string): void {
+		let kind = "";
+		let itemName = "";
+		try {
+			const parsed = JSON.parse(payload) as { Kind?: unknown; Name?: unknown; };
+			kind = typeof parsed.Kind === "string" ? parsed.Kind : "";
+			itemName = typeof parsed.Name === "string" ? parsed.Name : "";
+		} catch {
+			this.Status("That item could not be created.");
+			return;
+		}
+		const draft = CreateDraft(kind, itemName, this._browser);
+		if ("Error" in draft) {
+			this.Status(draft.Error);
+			return;
+		}
+		const list = draft.Root === "source" ? this._source : this._content;
+		if (list.includes(draft.Path)) {
+			this.Status("That name is already in the project.");
+			return;
+		}
+		if (draft.Root === "source") this._source = [...this._source, draft.Path];
+		else this._content = [...this._content, draft.Path];
+		this._drafts.set(draft.Path, draft.Text);
+		if (draft.Path.endsWith("/")) this._folders.Set(draft.Path, "");
+		this.ShowEntity();
+		this.Status(draft.Path);
+	}
+
+	/** Reports why an import did not run. It never claims the file was converted. */
+	public ImportBrowserItem(name: string): void {
+		this.Status(DiagnoseImport(name).Diagnostic);
+	}
+
+	/** Stores a folder color by stable id. */
+	public ColorFolder(payload: string): void {
+		let path = "";
+		let color = "";
+		try {
+			const parsed = JSON.parse(payload) as { Path?: unknown; Color?: unknown; };
+			path = typeof parsed.Path === "string" ? parsed.Path : "";
+			color = typeof parsed.Color === "string" ? parsed.Color : "";
+		} catch {
+			this.Status("Select a folder first.");
+			return;
+		}
+		if (!path) {
+			this.Status("Select a folder first.");
+			return;
+		}
+		const saved = this._folders.Set(path, color);
+		if ("Error" in saved) {
+			this.Status(saved.Error);
+			return;
+		}
+		this.ShowEntity();
+		this.Status(path);
+	}
+
+	/** Clears a folder color and keeps its id. */
+	public ResetFolderColor(path: string): void {
+		if (!path || !this._folders.Reset(path)) {
+			this.Status("Select a folder first.");
+			return;
+		}
+		this.ShowEntity();
+		this.Status("Color reset");
 	}
 
 	/** Opens the current UI document in another window. The same file is selected there. */
@@ -712,6 +811,7 @@ export class EditorForm extends Form {
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));
+		browser.SetProp("colors", JSON.stringify(this._folders.Rows()));
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
