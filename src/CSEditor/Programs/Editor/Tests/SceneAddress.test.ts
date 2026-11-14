@@ -59,6 +59,13 @@ describe("explicit local entity ids", () => {
 		other.SelectLocal("camera");
 		other.Rename("Eye");
 		expect(copies.Unload(other, "town", "west")).toBe(true);
+		expect(copies.Outline("town", "east")?.map((entity) => entity.Name)).toEqual(["Camera", "Torch", "Legacy"]);
+		expect(copies.Outline("town", "east")?.map((entity) => entity.LocalId)).toEqual(["camera", "lamp", undefined]);
+		expect(copies.Outline("town", "nope")).toBeNull();
+		const duringOutline = first.Selected;
+		expect(copies.Outline("town", "east")?.[1]?.LocalId).toBe("lamp");
+		expect(first.Selected).toBe(duringOutline);
+		expect(first.CanUndo()).toBe(true);
 		const live = first.Selected;
 		expect(copies.Load(first, "town", "missing")).toBe(false);
 		expect(first.Selected).toBe(live);
