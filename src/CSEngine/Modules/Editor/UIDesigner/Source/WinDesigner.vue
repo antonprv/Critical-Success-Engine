@@ -1250,9 +1250,10 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button--pressed) { color: #172033; }
 .win-designer__toolbar :deep(.win-toolbar__button:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
 .win-designer-root.win-kit--classic .win-designer__toolbar { gap: 4px; padding: 0; min-height: 28px; background: transparent; }
-.win-designer-root.win-kit--classic .win-designer__toolbar :deep(.win-toolbar__button) { border-radius: 0; background: transparent; box-shadow: none; transition: none; }
-.win-designer-root.win-kit--classic .win-designer__toolbar :deep(.win-toolbar__button:hover:not(:disabled)) { border-color: var(--shadow); background: color-mix(in srgb, var(--face) 92%, var(--text)); }
-.win-designer-root.win-kit--classic .win-designer__toolbar :deep(.win-toolbar__button--pressed) { border-color: var(--shadow) !important; background: color-mix(in srgb, var(--face) 88%, var(--text)); }
+.win-designer-root.win-family--aero { --d-muted: #595959; }
+.win-designer-root.win-kit--classic:not(.win-family--aero) .win-designer__toolbar :deep(.win-toolbar__button) { border-radius: 0; background: transparent; box-shadow: none; transition: none; }
+.win-designer-root.win-kit--classic:not(.win-family--aero) .win-designer__toolbar :deep(.win-toolbar__button:hover:not(:disabled)) { border-color: var(--shadow); background: color-mix(in srgb, var(--face) 92%, var(--text)); }
+.win-designer-root.win-kit--classic:not(.win-family--aero) .win-designer__toolbar :deep(.win-toolbar__button--pressed) { border-color: var(--shadow) !important; background: color-mix(in srgb, var(--face) 88%, var(--text)); }
 @media (prefers-reduced-motion: reduce) {
 	.win-designer-root:not(.win-kit--classic) .win-designer__toolbar::before,
 	.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button) { transition: none; }

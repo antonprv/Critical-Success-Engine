@@ -189,10 +189,19 @@
 	--asset-selected-ink: var(--select-text);
 }
 .win-theme--xp-olive .editor-browser { --asset-selected-ink: var(--text); }
+.win-family--luna .editor-browser { --asset-hover: color-mix(in srgb, var(--select) 30%, var(--face)); }
 .win-family--aero .editor-browser {
-	--asset-hover: linear-gradient(#f4faff, #e5f3ff);
-	--asset-selected: linear-gradient(#e5f3ff, #c4e4fc);
+	--asset-hover: linear-gradient(#edf7ff, #cfe8fb);
+	--asset-selected: linear-gradient(#c5e4fb, #8fc5ef);
 	--asset-selected-ink: var(--text);
+}
+.win-root:is(.win-kit--tailwind, .win-kit--bootstrap) .editor-browser {
+	--asset-hover: rgb(0 0 0 / 8%);
+	--asset-selected: rgb(0 0 0 / 17%);
+}
+.win-root.tw-dark:is(.win-kit--tailwind, .win-kit--bootstrap) .editor-browser {
+	--asset-hover: rgb(255 255 255 / 9%);
+	--asset-selected: rgb(255 255 255 / 19%);
 }
 .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 4px; }
 .editor-browser :is(.editor-browser__path, .editor-browser__node):hover { background: var(--asset-hover); }
@@ -261,6 +270,67 @@
 	border-bottom-color: var(--face);
 	box-shadow: inset 0 2px #ffc83c;
 }
+.win-family--aero [data-name="BrowserBar"] .win-bar .win-button {
+	border-color: #898c95;
+	border-radius: 2px 2px 0 0;
+	background: linear-gradient(#f2f2f2, #dadada);
+}
+.win-family--aero [data-name="BrowserBar"] .win-bar .win-button--default {
+	border-bottom-color: var(--face);
+	background: var(--face);
+	box-shadow: none;
+}
+
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"], [data-name="ConsoleDock"]) > .win-window {
+	padding: 0;
+	border: 1px solid #898c95;
+	border-radius: 0;
+	background: var(--face);
+	box-shadow: none;
+	backdrop-filter: none;
+}
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"], [data-name="ConsoleDock"]) > .win-window > .win-window__body {
+	border: 0;
+}
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar {
+	height: 24px;
+	align-items: center;
+	padding-inline: 8px 4px;
+	border-bottom: 1px solid #adb8c7;
+	background: linear-gradient(#edf4fc, var(--glass-off));
+	color: var(--text);
+	text-shadow: none;
+}
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button--close {
+	align-self: center;
+	width: 20px;
+	border: 1px solid transparent;
+	border-radius: 2px;
+	background: transparent;
+}
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button--close:hover {
+	border-color: #a8bed5;
+	background: #e0efff;
+}
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button--close::before,
+.win-family--aero :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button--close::after {
+	background: var(--text);
+}
+.win-family--aero .editor-code-host {
+	--d-panel: var(--face);
+	--d-field: var(--window);
+	--d-line: #898c95;
+	--d-muted: #535353;
+}
+.win-family--aero .editor-code-host .win-code__tab { border-radius: 2px 2px 0 0; background: linear-gradient(#f2f2f2, #dadada); }
+.win-family--aero .editor-code-host .win-code__tab--active { background: var(--window); }
+.win-family--aero :is(.editor-graph, .editor-browser) input[type="search"] {
+	border: 1px solid #a5acb5;
+	border-radius: 0;
+	background: var(--window);
+	color: var(--text);
+}
+.win-family--aero .editor-browser__tree { border-inline-end-color: #adb8c7; }
 
 /* Editor docks sit inside the application frame in Luna. */
 .win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window {
