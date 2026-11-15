@@ -88,9 +88,10 @@ const InspectorPane = defineComponent({
 				if (filterBy.value === "Engine" && choice.Path) continue;
 				if ((filterBy.value === "Custom" || filterBy.value === "Source") && !choice.Path) continue;
 				if (!`${choice.Category} ${choice.Name} ${choice.Path ?? ""}`.toLowerCase().includes(filter)) continue;
-				const category = categories.get(choice.Category) ?? [];
+				const label = filterBy.value === "Source" ? choice.Path ?? choice.Category : choice.Category;
+				const category = categories.get(label) ?? [];
 				category.push(choice);
-				categories.set(choice.Category, category);
+				categories.set(label, category);
 			}
 			const renderRow = (row: Row): VNode => h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", row.Name),
@@ -245,7 +246,7 @@ const InspectorPane = defineComponent({
 						)) : null,
 						h("div", { class: "editor-inspector__component-list" }, categories.size ? [...categories].map(([category, choices]) =>
 							h("details", { key: category, open: true }, [h("summary", { class: "editor-inspector__category" }, category), ...choices.map((choice) =>
-								h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, filterBy.value === "Source" ? `${choice.Name} — ${choice.Path}` : choice.Name),
+								h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, choice.Name),
 							)]),
 						) : [h("p", "No components found.")]),
 					])]) : null,

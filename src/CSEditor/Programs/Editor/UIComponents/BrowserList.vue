@@ -6,6 +6,16 @@ import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/
 const Palette = ["Gold", "Blue", "Green", "Red"];
 const Stripe: Record<string, string> = { Gold: "#C4A35A", Blue: "#6A8CAF", Green: "#6A9A6A", Red: "#A86A6A" };
 
+function FolderIcon(compact: boolean, color?: string): VNode {
+	return h("svg", {
+		class: ["editor-browser__folder-icon", compact ? "editor-browser__folder-icon--small" : ""],
+		"aria-hidden": "true", viewBox: "0 0 24 20", style: { "--folder-tint": color },
+	}, [
+		h("path", { class: "editor-browser__folder-back", d: "M2 17V3h7l2 3h10v11z" }),
+		h("path", { class: "editor-browser__folder-front", d: "M2 17.5 4 8h18l-2 9.5z" }),
+	]);
+}
+
 /** Content and Source. New writes into the folder that was chosen. Import does not convert a file. */
 const BrowserList = defineComponent({
 	name: "BrowserList",
@@ -206,7 +216,7 @@ const BrowserList = defineComponent({
 								event.stopPropagation();
 								openMenu(event.clientX, event.clientY, path);
 							},
-						}, [h("span", { class: "editor-browser__folder-dot", "aria-hidden": "true", style: { "--folder-tint": Stripe[color] } }), filename(path)]),
+						}, [FolderIcon(true, Stripe[color]), filename(path)]),
 					]),
 					isExpanded && nested.length ? h("ul", nested.map(tree)) : null,
 				]);
@@ -272,7 +282,6 @@ const BrowserList = defineComponent({
 						title: path,
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
 						draggable: true,
-						style: { "--folder-tint": Stripe[color] },
 						onClick: () => { selected.value = path; },
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();
@@ -290,7 +299,10 @@ const BrowserList = defineComponent({
 							if (path.endsWith("/")) browse(path);
 							else emit("open", path);
 						},
-					}, [h("span", { class: ["editor-browser__icon", path.endsWith("/") ? "editor-browser__icon--folder" : ""], "aria-hidden": "true" }, path.endsWith("/") ? "" : path.endsWith(".ui.json") ? "UI" : path.split(".").at(-1)?.toUpperCase()), h("span", { class: "editor-browser__filename" }, path.replace(/\/$/, "").split("/").at(-1))]);
+					}, [
+						path.endsWith("/") ? FolderIcon(false, Stripe[color]) : h("span", { class: "editor-browser__icon", "aria-hidden": "true" }, path.endsWith(".ui.json") ? "UI" : path.split(".").at(-1)?.toUpperCase()),
+						h("span", { class: "editor-browser__filename" }, filename(path)),
+					]);
 				})),
 				]),
 			]),
@@ -316,7 +328,6 @@ export default BrowserList;
 .editor-browser__tree-spacer { flex: 0 0 24px; }
 .editor-browser__folder-row button { white-space: nowrap; }
 .editor-browser__folder-row [aria-current] { background: var(--bb-hover, var(--kit-field)); border-radius: 4px; }
-.editor-browser__folder-dot { display: inline-block; width: 12px; height: 8px; margin-inline-end: 8px; }
 .editor-browser__directory { display: flex; flex-direction: column; min-height: 0; }
 .editor-browser__location { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); overflow-wrap: anywhere; }
 .editor-browser__location button:disabled { opacity: .45; }
@@ -325,45 +336,29 @@ export default BrowserList;
 .editor-browser__rename [role="alert"] { flex-basis: 100%; }
 .editor-browser__tree, .editor-browser__items { user-select: none; }
 .editor-browser__items { grid-template-columns: repeat(auto-fill, minmax(76px, 84px)); gap: 4px; align-content: start; }
-.editor-browser__folder-dot { width: 16px; height: 10px; vertical-align: middle; }
 .editor-browser__path { min-width: 0; display: grid; justify-items: center; gap: 4px; border-radius: 4px; }
 .editor-browser__path:hover { background: var(--bb-hover, var(--cf-hover)); }
 .editor-browser__icon { display: grid; place-items: center; width: 48px; height: 40px; color: var(--kit-ink); border-radius: 4px; background: var(--kit-field); border: 1px solid var(--kit-line); font-size: 10px; }
-.editor-browser__icon--folder { height: 32px; margin-top: 8px; }
-.editor-browser__folder-dot, .editor-browser__icon--folder {
+.editor-browser__folder-icon {
 	--folder-fill: var(--folder-tint, color-mix(in srgb, var(--kit-primary, var(--accent)) 55%, var(--kit-panel, var(--face))));
-	--folder-edge: color-mix(in srgb, var(--folder-fill) 80%, var(--kit-ink, var(--text)));
-	position: relative;
-	box-sizing: border-box;
-	border: 1px solid var(--folder-edge);
-	border-radius: 4px;
-	background: var(--folder-fill);
+	--folder-edge: color-mix(in srgb, var(--folder-fill) 65%, var(--kit-ink, var(--text)));
+	width: 48px;
+	height: 40px;
+	stroke: var(--folder-edge);
+	stroke-width: 1;
+	stroke-linejoin: round;
 }
-.editor-browser__folder-dot::before, .editor-browser__icon--folder::before {
-	content: "";
-	position: absolute;
-	top: -3px;
-	left: -1px;
-	width: 42%;
-	height: 4px;
-	border: 1px solid var(--folder-edge);
-	border-bottom: 0;
-	border-radius: 3px 3px 0 0;
-	background: var(--folder-fill);
-}
-.editor-browser__icon--folder::before { top: -5px; height: 5px; }
-.win-kit--classic .editor-browser__folder-dot, .win-kit--classic .editor-browser__icon--folder {
+.editor-browser__folder-icon--small { width: 16px; height: 16px; margin-inline-end: 8px; vertical-align: middle; }
+.editor-browser__folder-front { fill: var(--folder-fill); }
+.editor-browser__folder-back { fill: color-mix(in srgb, var(--folder-fill) 68%, var(--folder-edge)); }
+.win-kit--classic .editor-browser__folder-icon {
 	--folder-fill: var(--folder-tint, #f5d570);
 	--folder-edge: color-mix(in srgb, var(--folder-fill) 62%, #3b3021);
-	border-radius: 0;
-	background: linear-gradient(165deg, color-mix(in srgb, var(--folder-fill) 65%, white) 0 19%, var(--folder-fill) 20% 78%, color-mix(in srgb, var(--folder-fill) 85%, var(--folder-edge)) 100%);
-	box-shadow: inset 1px 1px color-mix(in srgb, var(--folder-fill) 45%, white);
+	stroke-linejoin: miter;
 }
-.win-kit--classic :is(.editor-browser__folder-dot, .editor-browser__icon--folder)::before { border-radius: 0; }
-.win-family--luna .editor-browser__folder-dot, .win-family--luna .editor-browser__icon--folder {
+.win-family--luna .editor-browser__folder-icon {
 	--folder-fill: var(--folder-tint, color-mix(in srgb, #ffd267 76%, var(--face)));
-	border-radius: 2px;
-	background: linear-gradient(color-mix(in srgb, var(--folder-fill) 62%, white), var(--folder-fill));
+	stroke-linejoin: round;
 }
 .editor-browser__filename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

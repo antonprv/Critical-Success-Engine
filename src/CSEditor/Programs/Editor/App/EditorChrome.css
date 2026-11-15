@@ -123,6 +123,8 @@
 [data-name="ConsoleDock"] > .win-window,
 [data-name="ConsoleDock"] > .win-window > .win-window__body,
 [data-name="ConsoleBar"] > .win-bar { background: transparent; box-shadow: none; }
+.win-split__pane:has(> [data-name="ConsoleDock"] [data-name="PageConsole"][style*="display: none"]) { flex: 0 0 32px !important; }
+.win-splitter:has(+ .win-split__pane > [data-name="ConsoleDock"] [data-name="PageConsole"][style*="display: none"]) { display: none; }
 .win-kit--babylon :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) {
 	background: transparent;
 	border-radius: var(--bb-radius);

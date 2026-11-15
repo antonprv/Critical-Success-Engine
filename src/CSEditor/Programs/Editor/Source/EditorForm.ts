@@ -1052,7 +1052,7 @@ export class EditorForm extends Form {
 	public ToggleConsole(): void {
 		this._console = !this._console;
 		this.SetConsoleVisible(this._console);
-		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.55, 0.40, 0.05]);
+		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.58, 0.42, 0.05]);
 		this.Status(this._console ? "Console shown" : "Console hidden");
 	}
 
