@@ -243,6 +243,7 @@ export class EditorForm extends Form {
 		this.Settings.Set("Editor.Theme", chosen.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		this.Status(chosen.Label);
 	}
 
@@ -336,6 +337,7 @@ export class EditorForm extends Form {
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
+		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
 		if (save) save.Disabled = id !== "code";
 		this.Status(plugin?.Label ?? selected!.Label);

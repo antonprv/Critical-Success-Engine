@@ -11,6 +11,7 @@ export default defineComponent({
 	ui: { name: "Code host", category: "Editor", size: [640, 480] },
 	props: {
 		shown: { type: Boolean, default: false, ui: "Shown" },
+		dark: { type: Boolean, default: true, ui: "Dark" },
 		path: { type: String, default: "", ui: "Path" },
 		saveRequest: { type: String, default: "", ui: "Save request" },
 	},
@@ -55,7 +56,7 @@ export default defineComponent({
 				visibility: props.shown ? "visible" : "hidden",
 				pointerEvents: props.shown ? "auto" : "none",
 			},
-		}, [view.value && props.shown ? h(view.value, { session, onMessage: (message: string) => { failed.value = message; emit("message", message); } }) : null, failed.value ? h("p", { role: "status" }, failed.value) : null]);
+		}, [view.value && props.shown ? h(view.value, { session, dark: props.dark, onMessage: (message: string) => { failed.value = message; emit("message", message); } }) : null, failed.value ? h("p", { role: "status" }, failed.value) : null]);
 	},
 });
 </script>
