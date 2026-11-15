@@ -68,9 +68,8 @@ export class EditorSession {
 	private _locationId = "";
 	private _instanceId = "";
 
-	public constructor(text = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
-		const read = ReadScene(text);
-		this.Scene = read.Scene ?? { Entities: [] };
+	public constructor(text: string | TextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
+		this.Scene = typeof text === "string" ? ReadScene(text).Scene ?? { Entities: [] } : text;
 		this.Catalog = ComponentCatalog(typescript, csharp);
 		this._typescript = typescript;
 		this._csharp = csharp;

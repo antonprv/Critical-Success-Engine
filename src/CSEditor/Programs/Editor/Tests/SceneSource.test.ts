@@ -1,0 +1,90 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
+import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
+
+function Read(text: string): TextEntity[] {
+	const result = ReadSceneSource(text);
+	if ("Error" in result) throw new Error(result.Error);
+	return result.Entities;
+}
+
+describe("TypeScript scene source editing", () => {
+	const source = `import { Ent, Comp } from "@cse/core/manifest";
+// Ent("Comment", []) must not become an entity.
+const note = 'Ent("Text", [])';
+export const scene = { entities: [
+  Ent('Player', [Comp(MeshRenderer, { Mesh: MeshForShape(shape), Power: 1, Enabled: false, Empty: null })], {
+    position: [0, 1, 2], // keep the comment
+    localEntityId: "player-01", tags: MakeTags("(parent)")
+  }),
+  StaticBox("Floor", [12, 1, 12], [0, -0.5, 0], [0.4, 0.5, 0.6]),
+] };\n`;
+	it("changes only requested literals, preserving imports, IDs, comments and executable expressions", () => {
+		const entities = Read(source);
+		expect(entities.map((item) => item.Name)).toEqual(["Player", "Floor"]);
+		expect(entities[0]!.Components[0]!.Props).toEqual({ Power: 1, Enabled: false, Empty: null });
+		expect(PatchSceneSource(source, entities)).toEqual({ Text: source });
+		entities[0]!.Position = [3, 4, 5];
+		entities[0]!.Components[0]!.Props.Power = 2;
+		entities[1]!.Position = [6, -0.5, 7];
+		const changed = PatchSceneSource(source, entities);
+		expect(changed).toEqual({ Text: source.replace("position: [0, 1, 2]", "position: [3, 4, 5]").replace("Power: 1", "Power: 2").replace("[0, -0.5, 0]", "[6, -0.5, 7]") });
+		expect("Text" in changed && Read(changed.Text)).toEqual(entities);
+	});
+
+	it("adds literal transform options without rewriting trailing commas or comments", () => {
+		for (const text of ['export const s = Ent("A", []);', 'export const s = Ent("A", [], /* tail */);', 'Ent("A", [], { tags: GetTags(), /* tail */ })', 'Ent("A", [], {})']) {
+			const entities = Read(text);
+			entities[0]!.Position = [1, 2, 3];
+			entities[0]!.Rotation = [0, 0, 0, 1];
+			const result = PatchSceneSource(text, entities);
+			expect(result).toHaveProperty("Text");
+			if ("Text" in result) {
+				expect(Read(result.Text)[0]).toMatchObject({ Position: [1, 2, 3], Rotation: [0, 0, 0, 1] });
+				if (text.includes("/* tail */")) expect(result.Text).toContain("/* tail */");
+			}
+		}
+	});
+
+	it("round trips nested literal data and safely represents a __proto__ data property", () => {
+		const text = 'Ent("A", [Comp(Script, { Data: { list: [1, false, null, "x"] } }), CSharp("Game.B", {})])';
+		const entities = Read(text);
+		entities[0]!.Components[0]!.Props.Data = JSON.parse('{"__proto__":{"test":true},"list":[-2,true,null,"y"]}');
+		entities[0]!.Components[1]!.Props.Power = 3;
+		const result = PatchSceneSource(text, entities);
+		expect(result).toHaveProperty("Text");
+		if ("Text" in result) {
+			expect(result.Text).toContain('["__proto__"]');
+			expect(Read(result.Text)).toEqual(entities);
+		}
+	});
+
+	it("refuses unknown-expression replacement and unsupported structure instead of losing source", () => {
+		for (const text of ['Ent("A", [], Options())', 'Ent("A", [], { position: Position() })', 'Ent("A", [], { position: [0,0,0], position: [1,1,1] })', 'Ent("A", [], {...options})']) {
+			const entities = Read(text);
+			entities[0]!.Position = [4, 5, 6];
+			expect(PatchSceneSource(text, entities)).toHaveProperty("Error");
+		}
+		const entities = Read(source);
+		const cases = [[], [...entities].reverse(), [{ ...entities[0], Name: "Renamed" }, entities[1]], [{ ...entities[0], LocalId: "changed" }, entities[1]], null];
+		for (const current of cases) expect(PatchSceneSource(source, current)).toHaveProperty("Error");
+		entities[0]!.Components.push({ Kind: "comp", Type: "New", Props: {} });
+		expect(PatchSceneSource(source, entities)).toHaveProperty("Error");
+	});
+
+	it("rejects invalid source and invalid numeric values, and accepts an empty scene", () => {
+		expect(ReadSceneSource('Ent("A", []); Ent("A", []);')).toHaveProperty("Error");
+		expect(ReadSceneSource('const scene = Ent("A", [')).toHaveProperty("Error");
+		expect(ReadSceneSource('export const scene = { entities: [] };')).toEqual({ Entities: [] });
+		expect(PatchSceneSource('export const scene = { entities: [] };', [])).toHaveProperty("Text");
+		const entities = Read(source);
+		entities[0]!.Position = [NaN, 0, 0];
+		expect(PatchSceneSource(source, entities)).toHaveProperty("Error");
+		entities[0]!.Position = [0, 1, 2];
+		entities[0]!.Rotation = [0, 0, 0, 2];
+		expect(PatchSceneSource(source, entities)).toHaveProperty("Error");
+	});
+});

@@ -1,0 +1,201 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import ts from "typescript";
+import type { Json } from "../../Inspector/Source/Expose";
+import { IsUnitQuaternion } from "./Orientation";
+import type { TextComponent, TextEntity } from "./SceneText";
+
+interface Entry { Call: ts.CallExpression; Entity: TextEntity; Components: ts.CallExpression[]; }
+interface Change { Start: number; End: number; Text: string; }
+
+/** Static scene data for inspection. No project code is executed. */
+export function ReadSceneSource(text: string): { Entities: TextEntity[]; } | { Error: string; } {
+	try { return { Entities: Entries(text).map((entry) => entry.Entity) }; }
+	catch (error) { return { Error: (error as Error).message }; }
+}
+
+/** Patches editable literals in place, preserving the rest of the TypeScript source. */
+export function PatchSceneSource(text: string, current: unknown): { Text: string; } | { Error: string; } {
+	try {
+		const entries = Entries(text);
+		if (!Array.isArray(current) || current.length !== entries.length) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
+		const changes: Change[] = [];
+		for (const [index, entry] of entries.entries()) {
+			const next = current[index] as TextEntity;
+			const before = entry.Entity;
+			if (!next || next.Name !== before.Name || next.LocalId !== before.LocalId || !Array.isArray(next.Components)
+				|| next.Components.length !== before.Components.length || !Equal(next.Pending, before.Pending)) {
+				throw new Error("Save entity structure changes in Code until scene structure editing is connected.");
+			}
+			const fields: Record<string, Json> = {};
+			for (const [key, field, count] of [["Position", "position", 3], ["Rotation", "rotation", 4], ["Size", "size", 3], ["Color", "color", 3]] as const) {
+				const value = next[key];
+				if (Equal(value, before[key])) continue;
+				if (!Array.isArray(value) || value.length !== count || !value.every((n) => typeof n === "number" && Number.isFinite(n))) throw new Error("A transform or shape value is invalid.");
+				if (key === "Rotation" && !IsUnitQuaternion(value)) throw new Error("Rotation must be a unit quaternion.");
+				fields[field] = value;
+			}
+			if (entry.Call.expression.getText() === "StaticBox") {
+				for (const [key, value] of Object.entries(fields)) {
+					const slot = ({ size: 1, position: 2, color: 3 } as Record<string, number>)[key];
+					const node = slot === undefined ? undefined : entry.Call.arguments[slot];
+					if (!node || Literal(node) === undefined) throw new Error("That helper value is an expression. Edit it in Code.");
+					Replace(changes, node, Expression(value));
+				}
+			} else if (Object.keys(fields).length) PatchObject(changes, entry.Call, 2, fields);
+			for (const [componentIndex, component] of before.Components.entries()) {
+				const updated = next.Components[componentIndex];
+				if (!updated || updated.Kind !== component.Kind || updated.Type !== component.Type || !IsRecord(updated.Props)) throw new Error("Save component structure changes in Code until scene structure editing is connected.");
+				const props: Record<string, Json> = {};
+				for (const key of Object.keys(component.Props)) {
+					if (!Object.hasOwn(updated.Props, key)) throw new Error("Removing a field is not supported by this source editor.");
+				}
+				for (const [key, value] of Object.entries(updated.Props)) {
+					if (!Equal(value, component.Props[key])) { Expression(value); props[key] = value; }
+				}
+				if (Object.keys(props).length) PatchObject(changes, entry.Components[componentIndex]!, 1, props);
+			}
+		}
+		changes.sort((a, b) => b.Start - a.Start);
+		let result = text;
+		let boundary = text.length;
+		for (const change of changes) {
+			if (change.End > boundary) throw new Error("Overlapping scene expressions must be edited in Code.");
+			result = result.slice(0, change.Start) + change.Text + result.slice(change.End);
+			boundary = change.Start;
+		}
+		Entries(result);
+		return { Text: result };
+	} catch (error) { return { Error: (error as Error).message }; }
+}
+
+function Entries(text: string): Entry[] {
+	const diagnostics = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ESNext }, reportDiagnostics: true }).diagnostics ?? [];
+	if (diagnostics.some((item) => item.category === ts.DiagnosticCategory.Error)) throw new Error("The scene contains TypeScript syntax errors. Fix them in Code before editing the scene.");
+	const source = ts.createSourceFile("scene.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const entries: Entry[] = [];
+	const names = new Set<string>();
+	const visit = (node: ts.Node): void => {
+		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ["Ent", "StaticBox"].includes(node.expression.text)) {
+			const name = node.arguments[0];
+			if (name && ts.isStringLiteral(name)) {
+				if (names.has(name.text)) throw new Error("This scene has duplicate entity names. Use Code until selection by entity ID is connected.");
+				names.add(name.text);
+				const entry: Entry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [] };
+				if (node.expression.text === "StaticBox") {
+					for (const [key, slot] of [["Size", 1], ["Position", 2], ["Color", 3]] as const) {
+						const value = node.arguments[slot] && Literal(node.arguments[slot]!);
+						if (Triple(value)) entry.Entity[key] = value;
+					}
+				} else {
+					const list = node.arguments[1];
+					if (list && ts.isArrayLiteralExpression(list)) for (const item of list.elements) {
+						if (!ts.isCallExpression(item) || !ts.isIdentifier(item.expression)) continue;
+						const type = item.arguments[0];
+						const kind = item.expression.text;
+						if (!type || !(kind === "Comp" && ts.isIdentifier(type)) && !(kind === "CSharp" && ts.isStringLiteral(type))) continue;
+						const component: TextComponent = { Kind: kind === "Comp" ? "comp" : "csharp", Type: (type as ts.Identifier | ts.StringLiteral).text, Props: {} };
+						const props = item.arguments[1];
+						if (props && ts.isObjectLiteralExpression(props)) for (const prop of props.properties) {
+							if (!ts.isPropertyAssignment(prop)) continue;
+							const key = Key(prop.name);
+							const value = Literal(prop.initializer);
+							if (key !== undefined && value !== undefined) Object.defineProperty(component.Props, key, { value, enumerable: true, writable: true, configurable: true });
+						}
+						entry.Entity.Components.push(component);
+						entry.Components.push(item);
+					}
+					const options = node.arguments[2];
+					if (options && ts.isObjectLiteralExpression(options)) for (const prop of options.properties) {
+						if (!ts.isPropertyAssignment(prop)) continue;
+						const key = Key(prop.name);
+						if (!key) continue;
+						const value = Literal(prop.initializer);
+						if (key === "position" && Triple(value)) entry.Entity.Position = value;
+						else if (key === "rotation" && Array.isArray(value) && value.length === 4 && value.every((item) => typeof item === "number") && IsUnitQuaternion(value)) entry.Entity.Rotation = value as [number, number, number, number];
+						else if (key === "localEntityId" && typeof value === "string") entry.Entity.LocalId = value;
+						else (entry.Entity.Pending ??= []).push({ Key: key, Text: prop.initializer.getText(source) });
+					}
+				}
+				entries.push(entry);
+				return;
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return entries;
+}
+
+function PatchObject(changes: Change[], call: ts.CallExpression, slot: number, values: Record<string, Json>): void {
+	const object = call.arguments[slot];
+	if (object && !ts.isObjectLiteralExpression(object)) throw new Error("That value is an expression. Edit it in Code.");
+	if (object?.properties.some(ts.isSpreadAssignment)) throw new Error("That object uses a spread expression. Edit it in Code.");
+	const additions: string[] = [];
+	for (const [key, value] of Object.entries(values)) {
+		const matches = object?.properties.filter((prop) => prop.name && Key(prop.name) === key) ?? [];
+		if (matches.length > 1) throw new Error("That object has duplicate fields. Edit it in Code.");
+		const found = matches[0];
+		if (found) {
+			if (!ts.isPropertyAssignment(found) || Literal(found.initializer) === undefined) throw new Error("That field is an expression. Edit it in Code.");
+			Replace(changes, found.initializer, Expression(value));
+		} else additions.push(`${JSON.stringify(key)}: ${Expression(value)}`);
+	}
+	if (!additions.length) return;
+	if (object) {
+		const prefix = object.properties.length && !object.properties.hasTrailingComma ? ", " : " ";
+		changes.push({ Start: object.end - 1, End: object.end - 1, Text: `${prefix}${additions.join(", ")} ` });
+	} else {
+		if (call.arguments.length !== slot) throw new Error("That call cannot be edited safely. Edit it in Code.");
+		const last = call.arguments[slot - 1]!;
+		changes.push({ Start: last.end, End: last.end, Text: `, { ${additions.join(", ")} }` });
+	}
+}
+
+function Replace(changes: Change[], node: ts.Node, text: string): void {
+	changes.push({ Start: node.getStart(), End: node.end, Text: text });
+}
+function Key(node: ts.PropertyName): string | undefined {
+	if (ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNumericLiteral(node)) return node.text;
+	if (ts.isComputedPropertyName(node) && ts.isStringLiteral(node.expression)) return node.expression.text;
+	return undefined;
+}
+function Literal(node: ts.Expression): Json | undefined {
+	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+	if (ts.isNumericLiteral(node)) return Number.isFinite(Number(node.text)) ? Number(node.text) : undefined;
+	if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+	if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+	if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+	if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) return -Number(node.operand.text);
+	if (ts.isArrayLiteralExpression(node)) {
+		const values = node.elements.map((item) => ts.isSpreadElement(item) ? undefined : Literal(item));
+		return values.some((item) => item === undefined) ? undefined : values as Json[];
+	}
+	if (ts.isObjectLiteralExpression(node)) {
+		const values: Record<string, Json> = {};
+		for (const prop of node.properties) {
+			if (!ts.isPropertyAssignment(prop)) return undefined;
+			const key = Key(prop.name);
+			const value = Literal(prop.initializer);
+			if (key === undefined || value === undefined || Object.hasOwn(values, key)) return undefined;
+			Object.defineProperty(values, key, { value, enumerable: true, writable: true, configurable: true });
+		}
+		return values;
+	}
+	return undefined;
+}
+function Triple(value: Json | undefined): value is [number, number, number] {
+	return Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === "number" && Number.isFinite(n));
+}
+function IsRecord(value: unknown): value is Record<string, Json> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function Equal(a: unknown, b: unknown): boolean { return JSON.stringify(a) === JSON.stringify(b); }
+function Expression(value: Json): string {
+	if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+	if (typeof value === "number" && Number.isFinite(value)) return String(value);
+	if (Array.isArray(value)) return `[${value.map(Expression).join(", ")}]`;
+	if (IsRecord(value)) return `{ ${Object.entries(value).map(([key, item]) => `${key === "__proto__" ? `[${JSON.stringify(key)}]` : JSON.stringify(key)}: ${Expression(item)}`).join(", ")} }`;
+	throw new Error("That field is not a serializable value.");
+}

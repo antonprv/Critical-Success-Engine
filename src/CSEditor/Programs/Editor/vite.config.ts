@@ -10,7 +10,8 @@ import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarB
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ClassifyProject, SceneEntities, SceneOutline, TypeBodies } from "./ProjectServe.ts";
+import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
+import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
@@ -62,9 +63,24 @@ function ProjectFiles() {
 				response.setHeader("content-type", "application/json");
 				response.end(JSON.stringify(ReadProject(ProjectRoot)));
 			});
-			server.middlewares.use("/cse-scene.json", (_request, response) => {
+			server.middlewares.use("/cse-scene.json", (request, response) => {
 				response.setHeader("content-type", "application/json");
-				response.end(JSON.stringify(ReadSceneBundle(ProjectRoot)));
+				if (request.method === "POST") {
+					ReadJson(request, (body) => {
+						const result = typeof body.Path === "string" && typeof body.Expected === "string"
+							? SaveSceneDocument(ProjectRoot, body.Path, body.Expected, body.Entities)
+							: { Error: "Open a scene before saving.", Code: "denied" };
+						response.statusCode = "Code" in result ? result.Code === "conflict" ? 409 : result.Code === "denied" ? 403 : result.Code === "invalid" ? 422 : 500 : 200;
+						response.end(JSON.stringify(result));
+					});
+					return;
+				}
+				if (request.method !== "GET") { response.statusCode = 405; response.end(); return; }
+				const requested = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
+				const path = requested || ReadProject(ProjectRoot).Source.find((file) => file.startsWith("Source/Scenes/") && file.endsWith(".ts") && !file.endsWith(".d.ts")) || "";
+				const result = ReadSceneDocument(ProjectRoot, path);
+				response.statusCode = "Error" in result ? 422 : 200;
+				response.end(JSON.stringify(result));
 			});
 			server.middlewares.use("/cse-types.json", (_request, response) => {
 				response.setHeader("content-type", "application/json");
@@ -153,23 +169,6 @@ function ReadProject(root) {
 		return ClassifyProject(files, parsed.Name || "Project");
 	} catch {
 		return { Name: "", Content: [], Source: [] };
-	}
-}
-
-function ReadSceneBundle(root) {
-	try {
-		const scene = join(root, "Source", "Scenes");
-		const names = [];
-		const entities = [];
-		for (const file of readdirSync(scene)) {
-			if (!file.endsWith(".ts")) continue;
-			const text = readFileSync(join(scene, file), "utf8");
-			names.push(...SceneEntities(text));
-			entities.push(...SceneOutline(text));
-		}
-		return { Names: names, Entities: entities };
-	} catch {
-		return { Names: [], Entities: [] };
 	}
 }
 

@@ -4,7 +4,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
+import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
@@ -68,6 +70,82 @@ const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status"
 const Click = (doc: UiDocument, id: string) => doc.Controller<MenuController>("Menu").Invoke(id);
 
 describe("editor shell", () => {
+	it("saves the selected source scene, supports undo after save and protects unsaved changes when opening another file", async () => {
+		const sources: Record<string, string> = { "Source/Scenes/A.ts": 'Ent("A", [], { position: [0, 1, 0], localEntityId: "a", tags: Tags() })', "Source/Scenes/B.ts": 'export const scene = { entities: [] };' };
+		const read = (path: string): SceneFile => {
+			const text = sources[path]!;
+			const parsed = ReadSceneSource(text);
+			if ("Error" in parsed) throw new Error(parsed.Error);
+			return { Path: path, Text: text, Entities: parsed.Entities };
+		};
+		vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+			if (init?.method === "POST") {
+				const body = JSON.parse(init.body as string) as { Path: string; Expected: string; Entities: unknown; };
+				if (body.Expected !== sources[body.Path]) return Response.json({ Error: "The file changed on disk." }, { status: 409 });
+				const patch = PatchSceneSource(body.Expected, body.Entities);
+				if ("Error" in patch) return Response.json(patch, { status: 422 });
+				sources[body.Path] = patch.Text;
+				return Response.json({ Path: body.Path, Text: patch.Text });
+			}
+			const path = new URL(url, "http://localhost").searchParams.get("path")!;
+			return sources[path] ? Response.json(read(path)) : Response.json({ Error: "Missing scene" }, { status: 404 });
+		}));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			await first.form.SaveScene();
+			expect(Status(first.doc)).toBe("Open a scene before saving.");
+			first.form.UseTypes([{ Name: "TestComponent", Language: "ts", Text: "class TestComponent extends Component {}" }]);
+			await first.form.OpenPath("Source/Scenes/A.ts");
+			expect(Status(first.doc)).toBe("Opened Source/Scenes/A.ts");
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["catalog"]).toContain("TestComponent");
+			first.form.EditField(JSON.stringify({ Declared: "Transform.Position/0", Text: "3" }));
+			Click(first.doc, "save-code");
+			await flushPromises();
+			expect(sources["Source/Scenes/A.ts"]).toContain("position: [3, 1, 0]");
+			expect(sources["Source/Scenes/A.ts"]).toContain("tags: Tags()");
+			first.form.Undo();
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", ctrlKey: true, cancelable: true }));
+			await flushPromises();
+			expect(sources["Source/Scenes/A.ts"]).toContain("position: [0, 1, 0]");
+			await first.form.OpenScene("Source/Scenes/Missing.ts");
+			expect(Status(first.doc)).toBe("Missing scene");
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe('["A"]');
+			first.form.EditField(JSON.stringify({ Declared: "Transform.Position/0", Text: "4" }));
+			sources["Source/Scenes/A.ts"] += "\n// external";
+			await first.form.SaveScene();
+			expect(Status(first.doc)).toContain("changed on disk");
+			const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+			await first.form.OpenScene("Source/Scenes/B.ts");
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe('["A"]');
+			confirm.mockReturnValue(true);
+			await first.form.OpenScene("Source/Scenes/B.ts");
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe("[]");
+			first.form.ClearProject();
+			expect(Status(first.doc)).toBe("Open a project to begin.");
+			expect(first.doc.Controller<MenuController>("Menu").Find("save-code")!.Disabled).toBe(true);
+		} finally { first.form.OnDisposed(); first.unmount(); vi.restoreAllMocks(); vi.unstubAllGlobals(); }
+	});
+
+	it("ignores stale scene loads and late save messages after the active document changes", async () => {
+		const first = await Open(new KeepingBackend({}));
+		const file: SceneFile = { Path: "Source/Scenes/A.ts", Text: 'Ent("A", [])', Entities: [{ Name: "A", Components: [] }] };
+		let finish!: (response: Response) => void;
+		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
+		try {
+			const opening = first.form.OpenScene("Source/Scenes/A.ts");
+			first.form.ClearProject();
+			finish(Response.json(file));
+			await opening;
+			expect(Status(first.doc)).toBe("Open a project to begin.");
+			first.form.LoadSceneFile(file);
+			const saving = first.form.SaveScene();
+			first.form.ClearProject();
+			finish(Response.json({ Path: file.Path, Text: file.Text }));
+			await saving;
+			expect(Status(first.doc)).toBe("Open a project to begin.");
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
+		} finally { first.form.OnDisposed(); first.unmount(); vi.unstubAllGlobals(); }
+	});
 	afterEach(() => {
 		document.body.replaceChildren();
 	});
@@ -486,7 +564,8 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<MenuController>("Menu").Find("redo")!.Disabled).toBe(true);
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toContain("Player");
 		first.form.UseOutline([]);
-		expect(Status(first.doc)).toBe("Floor");
+		expect(Status(first.doc)).toBe("Scene is empty.");
+		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe("[]");
 		first.form.UseOutline([
 			{ Name: "Lift", Position: [2, 1.6, -9], Components: [{ Kind: "comp", Type: "MeshRenderer" }, { Kind: "csharp", Type: "StreakTracker" }] },
 			{ Name: "Marker", Components: [] },

@@ -15,6 +15,7 @@ import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowse
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
 import { LoadFolderStore, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets } from "../ProjectServe";
+import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
 export let ActiveEditor: EditorForm | null = null;
@@ -89,6 +90,10 @@ export class EditorForm extends Form {
 	private readonly _folders = new FolderIndex();
 	private _designPath = "";
 	private _saveRequest = 0;
+	private _sceneFile: SceneDocument | null = null;
+	private _openSceneRequest = 0;
+	private _types: { Name: string; Language: "ts" | "csharp"; Text: string; }[] = [];
+	private readonly _keys = new AbortController();
 	private _pluginTab: PluginTab | null = null;
 	private readonly _loadedPlugins = new Set<string>();
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
@@ -165,14 +170,21 @@ export class EditorForm extends Form {
 		this.ShowEntity();
 		this.ApplyDesignQuery();
 		RememberEditor(this);
+		window.addEventListener("keydown", (event) => {
+			if (ActiveEditor !== this || this._space !== "edit" || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
+			event.preventDefault();
+			void this.SaveScene();
+		}, { signal: this._keys.signal });
 	}
+
+	public override OnDisposed(): void { this._keys.abort(); }
 
 	private BuildMenu(theme: number): void {
 		const layouts = this.Layouts();
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
-				{ Id: "save-code", Label: "&Save", Shortcut: "Ctrl+S", Disabled: this._space !== "code" },
+				{ Id: "save-code", Label: "&Save", Shortcut: "Ctrl+S", Disabled: this._space !== "code" && !(this._space === "edit" && this._sceneFile) },
 				{ Id: "scene-text", Label: "Scene as &text" },
 				{ Id: "design-window", Label: "Designer &window", Disabled: this._designPath === "" },
 			] },
@@ -217,7 +229,10 @@ export class EditorForm extends Form {
 	private OnMenu(item: MenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseTheme(Number(item.Id.slice("theme-".length)));
 		else if (item.Id === "scene-text") this.ShowSceneText();
-		else if (item.Id === "save-code") this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
+		else if (item.Id === "save-code") {
+			if (this._space === "edit") void this.SaveScene();
+			else this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
+		}
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
@@ -339,7 +354,7 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
 		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
-		if (save) save.Disabled = id !== "code";
+		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneFile);
 		this.Status(plugin?.Label ?? selected!.Label);
 	}
 
@@ -548,6 +563,10 @@ export class EditorForm extends Form {
 	/** A UI document opens the designer. A script opens the Code tab. */
 	public async OpenPath(path: string): Promise<void> {
 		this.Status(path);
+		if (path.startsWith("Source/Scenes/") && path.endsWith(".ts") && !path.endsWith(".d.ts")) {
+			await this.OpenScene(path);
+			return;
+		}
 		if (path.endsWith(".ui.json")) {
 			await this.OpenDesign(path);
 			return;
@@ -769,7 +788,6 @@ export class EditorForm extends Form {
 
 	/** Replaces the graph with entities and the components written on them. */
 	public UseOutline(entities: readonly { Name: string; Position?: readonly [number, number, number]; Rotation?: readonly [number, number, number, number]; Size?: readonly [number, number, number]; Color?: readonly [number, number, number]; LocalId?: string; Pending?: readonly { Key: string; Text: string; }[]; Components: readonly { Kind: "comp" | "csharp"; Type: string; Props?: Record<string, unknown>; }[]; }[]): void {
-		if (entities.length === 0) return;
 		const text = entities.map((entity) => {
 			const components = entity.Components.map((component) => {
 				const call = component.Kind === "csharp" ? "CSharp" : "Comp";
@@ -786,9 +804,54 @@ export class EditorForm extends Form {
 			return `Ent(${JSON.stringify(entity.Name)}, [${components}]${place})`;
 		}).join("\n");
 		this._session = new EditorSession(text, "", "");
+		this._session.SetTypes(this._types);
 		this.ShowEntity();
-		this.Status(this._session.Selected);
+		this.Status(this._session.Selected || "Scene is empty.");
 		this.SyncHistory();
+	}
+
+	/** Opens an exact source document. An unsuccessful open leaves the active scene intact. */
+	public async OpenScene(path = ""): Promise<void> {
+		if (this._sceneFile?.Changed(this._session.Scene.Entities) && !window.confirm("This scene has unsaved changes. Discard them and open another scene?")) return;
+		const request = ++this._openSceneRequest;
+		this.Status("Opening scene...");
+		const result = await OpenSceneDocument(path);
+		if (request !== this._openSceneRequest) return;
+		if ("Error" in result) { this.Status(result.Error); return; }
+		this.LoadSceneFile(result);
+	}
+
+	public LoadSceneFile(file: SceneFile): void {
+		this._openSceneRequest++;
+		this._sceneFile = new SceneDocument(file);
+		this._session = new EditorSession({ Entities: structuredClone(file.Entities) }, "", "");
+		this._session.SetTypes(this._types);
+		this.ShowEntity();
+		this.SyncHistory();
+		this.Widget<WindowController>("WorkWindow").Title = file.Path.split("/").pop()!;
+		this.ShowWorkspace("edit");
+		this.Status(`Opened ${file.Path}`);
+	}
+
+	public async SaveScene(): Promise<void> {
+		if (!this._sceneFile) { this.Status("Open a scene before saving."); return; }
+		const file = this._sceneFile;
+		this.Status("Saving scene...");
+		const message = await file.Save(this._session.Scene.Entities);
+		if (this._sceneFile === file) this.Status(message);
+	}
+
+	/** Startup has no sample project fallback when the host is unavailable. */
+	public ClearProject(): void {
+		this._openSceneRequest++;
+		this._sceneFile = null;
+		this._types = [];
+		this._content = [];
+		this._source = [];
+		this.UseOutline([]);
+		this.Widget<WindowController>("WorkWindow").Title = "Scene";
+		this.ShowWorkspace("edit");
+		this.Status("Open a project to begin.");
 	}
 
 	/** Adds a catalog component to the selected entity. */
@@ -875,6 +938,7 @@ export class EditorForm extends Form {
 	/** Attaches class source so the inspector can show that component's fields. */
 	public UseTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
 		if (entries.length === 0) return;
+		this._types = [...entries];
 		this._session.SetTypes(entries);
 		this.ShowEntity();
 	}
