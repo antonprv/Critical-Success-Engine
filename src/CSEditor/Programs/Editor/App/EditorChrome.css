@@ -151,7 +151,36 @@
 	background: color-mix(in srgb, var(--kit-field) 72%, var(--kit-ink));
 }
 .win-kit--classic .editor-browser__tree { border-inline-end-color: var(--control-border, var(--shadow)); background: color-mix(in srgb, var(--face) 94%, var(--shadow)); }
-.win-kit--classic .editor-browser__path--selected { box-shadow: inset 0 0 0 1px var(--select); background: color-mix(in srgb, var(--select) 14%, var(--face)); }
+.editor-tree {
+	--tree-line: color-mix(in srgb, var(--kit-ink, var(--text)) 28%, transparent);
+}
+.editor-tree, .editor-tree ul { list-style: none; margin: 0; padding: 0; }
+.editor-tree ul { margin-inline-start: 8px; padding-inline-start: 12px; }
+.editor-tree li { position: relative; }
+.editor-tree ul > li::before, .editor-tree ul > li::after { content: ""; position: absolute; pointer-events: none; }
+.editor-tree ul > li::before { inset-block-start: 11px; inset-inline-start: -12px; width: 12px; border-top: 1px solid var(--tree-line); }
+.editor-tree ul > li::after { inset-block: 0; inset-inline-start: -12px; border-inline-start: 1px solid var(--tree-line); }
+.editor-tree ul > li:last-child::after { bottom: auto; height: 12px; }
+.editor-tree__row { display: flex; align-items: center; min-height: 22px; }
+.editor-tree__toggle, .editor-tree__spacer { flex: 0 0 16px; height: 20px; }
+.editor-tree__toggle { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.editor-tree__toggle::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); }
+.editor-tree__toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.editor-tree__file { flex: 0 0 9px; height: 12px; margin-inline: 3px 12px; border: 1px solid currentColor; border-radius: 1px 3px 1px 1px; opacity: .65; }
+.win-kit--classic .editor-tree ul > li::before { border-top-style: dotted; }
+.win-kit--classic .editor-tree ul > li::after { border-inline-start-style: dotted; }
+
+.editor-browser {
+	--asset-accent: var(--kit-primary, var(--select));
+	--asset-hover: color-mix(in srgb, var(--asset-accent) 14%, var(--kit-panel, var(--face)));
+	--asset-selected: color-mix(in srgb, var(--asset-accent) 30%, var(--kit-panel, var(--face)));
+}
+.editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 4px; }
+.editor-browser :is(.editor-browser__path, .editor-browser__node):hover { background: var(--asset-hover); }
+.editor-browser :is(.editor-browser__path, .editor-browser__node)[aria-pressed="true"] { background: var(--asset-selected); }
+.editor-browser :is(.editor-browser__path, .editor-browser__node):focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.win-family--classic .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 0; }
+.win-family--luna .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 2px; }
 .win-root:not(.win-kit--classic) :is([data-name="TabBar"], [data-name="ConsoleBar"], [data-name="ToolBar"]) .win-button:not(.win-button--default) {
 	background: var(--kit-panel);
 	color: var(--kit-ink);

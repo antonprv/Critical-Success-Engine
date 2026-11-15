@@ -32,8 +32,9 @@ const BrowserList = defineComponent({
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
-		const directory = ref("");
-		const expanded = ref(new Set<string>());
+		const root = (): string => props.mode === "source" ? "Source/" : "Content/";
+		const directory = ref(root());
+		const expanded = ref(new Set([root()]));
 		const search = ref("");
 		const menu = ref<{ x: number; y: number; } | null>(null);
 		const menuElement = ref<HTMLElement>();
@@ -74,7 +75,6 @@ const BrowserList = defineComponent({
 			else document.removeEventListener("pointerdown", outside, true);
 		});
 		onBeforeUnmount(() => document.removeEventListener("pointerdown", outside, true));
-		const root = (): string => props.mode === "source" ? "Source/" : "Content/";
 		const current = (): string => directory.value || root();
 		const browse = (path: string): void => {
 			directory.value = path;
@@ -196,27 +196,31 @@ const BrowserList = defineComponent({
 				}, item.label)),
 			])) : null;
 			const tree = (path: string): VNode => {
-				const nested = children(folders, path);
-				const isExpanded = expanded.value.has(path) || (path === root() && !directory.value);
+				const folder = path.endsWith("/");
+				const nested = folder ? [...children(folders, path), ...children(files, path)] : [];
+				const isExpanded = expanded.value.has(path);
 				const toggle = (): void => {
-					if (isExpanded) {
-						if (!directory.value) directory.value = root();
-						expanded.value.delete(path);
-					} else expanded.value.add(path);
+					if (isExpanded) expanded.value.delete(path);
+					else expanded.value.add(path);
 				};
 				const color = colors.find((entry) => entry.Path === path)?.Color ?? "";
 				return h("li", { key: path }, [
-					h("div", { class: "editor-browser__folder-row" }, [
-						nested.length ? h("button", { type: "button", class: "editor-browser__command", "aria-label": `${isExpanded ? "Collapse" : "Expand"} ${filename(path)}`, "aria-expanded": isExpanded, onClick: toggle }, isExpanded ? "▾" : "▸") : h("span", { class: "editor-browser__tree-spacer" }),
+					h("div", { class: "editor-tree__row editor-browser__folder-row" }, [
+						nested.length ? h("button", { type: "button", class: "editor-tree__toggle", "aria-label": `${isExpanded ? "Collapse" : "Expand"} ${filename(path)}`, "aria-expanded": isExpanded, onClick: toggle }) : h("span", { class: "editor-tree__spacer" }),
 						h("button", {
-							type: "button", class: "editor-browser__command", "data-browser-path": path, "aria-current": active === path ? "location" : undefined, title: path,
-							onClick: () => browse(path),
+							type: "button", class: "editor-browser__node", "data-browser-path": path, "aria-current": active === path ? "location" : undefined, title: path,
+							"aria-pressed": folder ? active === path : selected.value === path,
+							onClick: () => {
+								if (folder) browse(path);
+								else { browse(parent(path)); selected.value = path; }
+							},
+							onDblclick: () => { if (!folder) emit("open", path); },
 							onContextmenu: (event: MouseEvent) => {
 								event.preventDefault();
 								event.stopPropagation();
 								openMenu(event.clientX, event.clientY, path);
 							},
-						}, [FolderIcon(true, Stripe[color]), filename(path)]),
+						}, [folder ? FolderIcon(true, Stripe[color]) : h("span", { class: "editor-tree__file", "aria-hidden": "true" }), filename(path)]),
 					]),
 					isExpanded && nested.length ? h("ul", nested.map(tree)) : null,
 				]);
@@ -245,7 +249,7 @@ const BrowserList = defineComponent({
 				h("input", { type: "search", placeholder: "Search assets…", "aria-label": "Search assets", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }),
 				]),
 			h("div", { class: "editor-browser__body" }, [
-				h("nav", { class: "editor-browser__tree", "aria-label": "Asset folders", onKeydown: (event: KeyboardEvent) => { if (event.key.startsWith("Arrow")) event.stopPropagation(); } }, [h("ul", [tree(root())])]),
+				h("nav", { class: "editor-browser__tree", "aria-label": "Asset folders", onKeydown: (event: KeyboardEvent) => { if (event.key.startsWith("Arrow")) event.stopPropagation(); } }, [h("ul", { class: "editor-tree" }, [tree(root())])]),
 				h("div", { class: "editor-browser__directory" }, [
 				h("div", { class: "editor-browser__location" }, [
 					h("button", { type: "button", class: "editor-browser__command", "aria-label": "Parent folder", disabled: active === root(), onClick: () => browse(parent(active)) }, "↑"),
@@ -322,12 +326,7 @@ export default BrowserList;
 .editor-browser__items { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 8px; overflow: auto; }
 .editor-browser__body { display: grid; grid-template-columns: clamp(112px, 22%, 224px) minmax(0, 1fr); min-height: 0; flex: 1; }
 .editor-browser__tree { overflow: auto; border-inline-end: 1px solid var(--kit-line); padding: 4px; }
-.editor-browser__tree ul { list-style: none; margin: 0; padding: 0; }
-.editor-browser__tree ul ul { padding-inline-start: 12px; }
-.editor-browser__folder-row { display: flex; align-items: center; }
-.editor-browser__tree-spacer { flex: 0 0 24px; }
-.editor-browser__folder-row button { white-space: nowrap; }
-.editor-browser__folder-row [aria-current] { background: var(--bb-hover, var(--kit-field)); border-radius: 4px; }
+.editor-browser__node { display: flex; align-items: center; white-space: nowrap; }
 .editor-browser__directory { display: flex; flex-direction: column; min-height: 0; }
 .editor-browser__location { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); overflow-wrap: anywhere; }
 .editor-browser__location button:disabled { opacity: .45; }
@@ -337,7 +336,6 @@ export default BrowserList;
 .editor-browser__tree, .editor-browser__items { user-select: none; }
 .editor-browser__items { grid-template-columns: repeat(auto-fill, minmax(76px, 84px)); gap: 4px; align-content: start; }
 .editor-browser__path { min-width: 0; display: grid; justify-items: center; gap: 4px; border-radius: 4px; }
-.editor-browser__path:hover { background: var(--bb-hover, var(--cf-hover)); }
 .editor-browser__icon { display: grid; place-items: center; width: 48px; height: 40px; color: var(--kit-ink); border-radius: 4px; background: var(--kit-field); border: 1px solid var(--kit-line); font-size: 10px; }
 .editor-browser__folder-icon {
 	--folder-fill: var(--folder-tint, color-mix(in srgb, var(--kit-primary, var(--accent)) 55%, var(--kit-panel, var(--face))));
@@ -363,10 +361,5 @@ export default BrowserList;
 .editor-browser__filename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .editor-browser__action input { width: 160px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
-.editor-browser__command, .editor-browser__path { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: default; padding: 2px 8px; }
-.editor-browser__path--selected .editor-browser__filename {
-	background: var(--kit-primary, var(--select));
-	color: var(--kit-on-primary, var(--select-text, white));
-}
-.editor-browser__path:focus-visible { outline: 1px dotted currentColor; outline-offset: -1px; }
+.editor-browser__command, .editor-browser__path, .editor-browser__node { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: default; padding: 2px 8px; }
 </style>

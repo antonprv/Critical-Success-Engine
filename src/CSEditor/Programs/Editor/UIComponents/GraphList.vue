@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, ref, watch, type VNode } from "vue";
 import { UseSceneContextMenu } from "./SceneContextMenu";
 
 /** Entity names in the graph. One click selects that entity. */
@@ -18,6 +18,16 @@ const GraphList = defineComponent({
 	setup(props, { emit }) {
 		const search = ref("");
 		const dragging = ref(false);
+		const collapsed = ref(new Set<string>());
+		const rootOpen = ref(true);
+		const toggle = (name: string): void => {
+			if (collapsed.value.has(name)) collapsed.value.delete(name);
+			else collapsed.value.add(name);
+		};
+		watch(() => [props.selected, props.hierarchy], () => {
+			const parents = new Map((JSON.parse(props.hierarchy) as { Name: string; Parent?: string; }[]).map((node) => [node.Name, node.Parent]));
+			for (let parent = parents.get(props.selected); parent; parent = parents.get(parent)) collapsed.value.delete(parent);
+		});
 		const entityDrag = "application/x-cse-entity";
 		const move = (event: DragEvent, parent: string): boolean => {
 			const name = event.dataTransfer?.getData(entityDrag);
@@ -30,19 +40,47 @@ const GraphList = defineComponent({
 		};
 		const context = UseSceneContextMenu((command) => emit("sceneCommand", command));
 		return () => {
-			const nodes = JSON.parse(props.hierarchy) as { Name: string; Parent?: string; }[];
-			const flat: { Name: string; Depth: number; }[] = [];
-			const visit = (parent: string | undefined, depth: number): void => {
-				for (const node of nodes) {
-					if (node.Parent !== parent) continue;
-					flat.push({ Name: node.Name, Depth: depth });
-					visit(node.Name, depth + 1);
-				}
-			};
-			visit(undefined, 0);
-			const rows = (nodes.length ? flat : (JSON.parse(props.names) as string[]).map((Name) => ({ Name, Depth: 0 })))
-				.filter(({ Name }) => Name.toLowerCase().includes(search.value.toLowerCase()));
-			const names = rows.map(({ Name }) => Name);
+			const hierarchy = JSON.parse(props.hierarchy) as { Name: string; Parent?: string; }[];
+			const nodes = hierarchy.length ? hierarchy : (JSON.parse(props.names) as string[]).map((Name) => ({ Name, Parent: undefined }));
+			const children = new Map<string | undefined, string[]>();
+			for (const { Name, Parent } of nodes) {
+				const siblings = children.get(Parent) ?? [];
+				siblings.push(Name);
+				children.set(Parent, siblings);
+			}
+			const names: string[] = [];
+			const filter = search.value.trim().toLowerCase();
+			const matches = (name: string): boolean => name.toLowerCase().includes(filter) || (children.get(name) ?? []).some(matches);
+			const branch = (parent: string | undefined, depth: number): VNode => h("ul", (children.get(parent) ?? []).filter(matches).map((name) => {
+				names.push(name);
+				const expandable = Boolean(children.get(name)?.length);
+				const open = Boolean(filter) || !collapsed.value.has(name);
+				return h("li", { key: name }, [
+					h("div", { class: "editor-tree__row" }, [
+						expandable ? h("button", {
+							type: "button", class: "editor-tree__toggle", "aria-expanded": open, "aria-label": `${open ? "Collapse" : "Expand"} ${name}`,
+							onClick: () => toggle(name),
+						}) : h("span", { class: "editor-tree__spacer" }),
+						h("button", {
+							type: "button", draggable: true, "data-depth": depth, "aria-pressed": name === props.selected,
+							class: ["editor-graph__item", name === props.selected && "editor-graph__item--selected"],
+							onClick: () => emit("select", name),
+							onDragstart: (event: DragEvent) => {
+								event.dataTransfer?.setData(entityDrag, name);
+								dragging.value = true;
+							},
+							onDragend: () => { dragging.value = false; },
+							onDrop: (event: DragEvent) => { if (move(event, name)) collapsed.value.delete(name); },
+							onContextmenu: (event: MouseEvent) => {
+								emit("select", name);
+								context.Open(event, true, props.canPaste, depth > 0);
+							},
+						}, name),
+					]),
+					expandable && open ? branch(name, depth + 1) : null,
+				]);
+			}));
+			const tree = rootOpen.value || filter ? branch(undefined, 0) : null;
 			return h("div", {
 				class: "editor-graph",
 				"data-graph-list": "true",
@@ -130,26 +168,17 @@ const GraphList = defineComponent({
 						if (next) emit("select", next);
 					}
 				},
-			}, [h("input", { type: "search", placeholder: "Search…", "aria-label": "Search entities", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }), ...rows.map(({ Name: name, Depth: depth }) => h("button", {
-				key: name,
-				type: "button",
-				draggable: true,
-				"data-depth": depth,
-				style: { paddingInlineStart: `${8 + depth * 16}px` },
-				"aria-pressed": name === props.selected,
-				class: ["editor-graph__item", name === props.selected ? "editor-graph__item--selected" : ""],
-				onClick: () => emit("select", name),
-				onDragstart: (event: DragEvent) => {
-					event.dataTransfer?.setData(entityDrag, name);
-					dragging.value = true;
-				},
-				onDragend: () => { dragging.value = false; },
-				onDrop: (event: DragEvent) => { move(event, name); },
-				onContextmenu: (event: MouseEvent) => {
-					emit("select", name);
-					context.Open(event, true, props.canPaste, depth > 0);
-				},
-			}, name)), dragging.value ? h("div", { class: "editor-graph__root-drop" }, "Scene root") : null, context.Render()]);
+			}, [
+				h("input", { type: "search", placeholder: "Search…", "aria-label": "Search entities", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }),
+				h("ul", { class: "editor-tree", "aria-label": "Scene hierarchy" }, [h("li", [
+					h("div", { class: ["editor-tree__row", dragging.value && "editor-graph__root-drop"] }, [
+						h("button", { type: "button", class: "editor-tree__toggle", "aria-label": tree ? "Collapse Scene" : "Expand Scene", "aria-expanded": Boolean(tree), onClick: () => { rootOpen.value = !rootOpen.value; } }),
+						h("button", { type: "button", class: "editor-graph__item", onClick: () => emit("select", "") }, "Scene root"),
+					]),
+					tree,
+				])]),
+				context.Render(),
+			]);
 		};
 	},
 });
@@ -159,8 +188,8 @@ export default GraphList;
 
 <style>
 .editor-graph { display: flex; flex-direction: column; align-items: stretch; padding: 4px; min-height: 100%; box-sizing: border-box; }
-.editor-graph__root-drop { border: 1px dashed var(--kit-line, var(--shadow)); margin-top: 4px; padding: 4px 8px; }
+.editor-graph__root-drop { outline: 1px dashed var(--kit-primary, var(--select)); outline-offset: -1px; }
 .editor-graph input { color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; margin-bottom: 4px; font: inherit; }
-.editor-graph__item { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 8px; cursor: default; }
+.editor-graph__item { flex: 1; appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 8px; cursor: default; }
 .editor-graph__item--selected { background: var(--select, #4438ba); color: var(--select-text, white); }
 </style>
