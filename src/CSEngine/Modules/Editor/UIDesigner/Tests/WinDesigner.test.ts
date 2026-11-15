@@ -337,13 +337,13 @@ describe("WinDesigner: live editing", () => {
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		expect(wrapper.find(".win-designer__details").exists()).toBe(true);
 		await click("Nodes");
-		expect(wrapper.get('[data-view="nodes"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.get('[data-view="nodes"]').attributes("aria-pressed")).toBe("true");
 		expect(wrapper.get(".win-designer__nodes").classes()).toContain("win-designer__stretch");
 		expect(wrapper.get('[data-dock="hierarchy"]').text()).toContain("Components");
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		await click("Code");
 		expect(wrapper.find(".win-designer__details").exists()).toBe(false);
-		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.get('[data-view="canvas"]').attributes("aria-pressed")).toBe("true");
 		await click("Design");
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(true);
 		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
@@ -443,13 +443,13 @@ describe("WinDesigner: menus, files, keys", () => {
 		await wrapper.get('[data-view="nodes"]').trigger("click");
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Preview")!.trigger("click");
 		expect(designer.Mode).toBe(DesignerMode.Preview);
-		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.get('[data-view="canvas"]').attributes("aria-pressed")).toBe("true");
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Design")!.trigger("click");
 		expect(designer.Mode).toBe(DesignerMode.Design);
 		await wrapper.get('[data-view="nodes"]').trigger("click");
 		await menu(2, "Simulate");
 		expect(designer.Mode).toBe(DesignerMode.Simulate);
-		expect(wrapper.get('[data-view="canvas"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.get('[data-view="canvas"]').attributes("aria-pressed")).toBe("true");
 		expect(wrapper.find(".win-designer__transport").exists()).toBe(true);
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Simulate")!.trigger("click");
 		await menu(0, "New");
@@ -1183,7 +1183,7 @@ describe("WinDesigner: dock shell", () => {
 		await code.Refresh();
 		const { wrapper } = Mount({ code });
 		await layoutMenu(wrapper, "Code");
-		expect(wrapper.get('[data-view="code"]').classes()).toContain("win-tab--selected");
+		expect(wrapper.get('[data-view="code"]').attributes("aria-pressed")).toBe("true");
 		wrapper.unmount();
 	});
 

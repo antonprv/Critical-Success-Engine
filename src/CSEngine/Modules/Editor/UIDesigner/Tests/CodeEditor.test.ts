@@ -127,13 +127,21 @@ describe("WinCodeEditor", () => {
 
 	it("lists the files (indented by folder); a click opens one in a tab; changed tabs are marked; an error is told", async () => {
 		const { session, view } = await Mounted();
-		expect(view.findAll(".win-code__file").map((f) => [f.text(), f.attributes("style")])).toEqual([["Game.ts", "padding-left: 4px;"], ["Hud.ts", "padding-left: 14px;"]]);
-		expect(view.findAll(".win-code__folder").map((f) => f.text())).toEqual(["UI/"]); // its folder, as a heading before it
-		session.State.Files.push("Source/UI/Menu.ts");
+		expect(view.findAll(".win-code__folder").map((folder) => folder.text())).toEqual(["Source", "UI"]);
+		session.State.Files.push("Source/Layouts/Hud.ui.json", "Content/Input/Keys.json");
 		await nextTick();
-		expect(view.findAll(".win-code__folder").map((f) => f.text())).toEqual(["UI/"]); // once, however many files it has
+		expect(view.find('[title="Source/Layouts"]').exists()).toBe(false);
+		expect(view.find('[title="Content"]').exists()).toBe(false);
+		await view.get('[aria-label="Show hidden files"]').trigger("click");
+		expect(view.find('[title="Source/Layouts/Hud.ui.json"]').exists()).toBe(true);
+		expect(view.find('[title="Content/Input/Keys.json"]').exists()).toBe(true);
+		await view.get('[aria-label="Show hidden files"]').trigger("click");
+		await view.get('[aria-label="Collapse all"]').trigger("click");
+		expect(view.find(".win-code__file").exists()).toBe(false);
+		await view.get('[title="Source"]').trigger("click");
+		await view.get('[title="Source/UI"]').trigger("click");
 		expect(view.text()).toContain("Pick a file on the left");
-		await view.findAll(".win-code__file")[1]!.trigger("click");
+		await view.get('[title="Source/UI/Hud.ts"]').trigger("click");
 		await settle();
 		expect(view.findAll(".win-code__tab").map((t) => t.attributes("title"))).toEqual(["Source/UI/Hud.ts"]);
 		expect(view.get(".win-code__file--active").text()).toBe("Hud.ts");
@@ -142,7 +150,7 @@ describe("WinCodeEditor", () => {
 		expect(view.get(".win-code__tab").classes()).toContain("win-code__tab--changed");
 		session.State.Files.push("Source/Gone.ts");
 		await nextTick();
-		await view.findAll(".win-code__file").at(-1)!.trigger("click");
+		await view.get('[title="Source/Gone.ts"]').trigger("click");
 		await settle();
 		expect(view.emitted("message")![0]).toEqual(["Could not open Source/Gone.ts: There is no Source/Gone.ts"]);
 		view.unmount();
@@ -183,8 +191,8 @@ describe("the designer's Code tab", () => {
 		await settle();
 		expect(view.find(".win-code").exists()).toBe(true);
 		const panel = view.get('[data-dock="center"]'); await panel.get('[aria-label="Panel menu"]').trigger("click");
-		await panel.get('input[type="range"]').setValue("100"); await settle();
-		expect(fake.editor.updateOptions).toHaveBeenCalledWith({fontSize:22});
+		expect(panel.find('input[type="range"]').exists()).toBe(false);
+		expect(fake.editor.options.fontSize).toBe(16);
 		await session.Open("Source/Game.ts");
 		session.Edit("Source/Game.ts", "export const A = 3;\n");
 		const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
@@ -195,7 +203,7 @@ describe("the designer's Code tab", () => {
 		expect(view.text()).toContain("Saved Source/Game.ts");
 		session.State.Files.push("Source/Gone.ts");
 		await nextTick();
-		await view.findAll(".win-code__file").at(-1)!.trigger("click");
+		await view.get('[title="Source/Gone.ts"]').trigger("click");
 		await settle();
 		expect(view.text()).toContain("Could not open Source/Gone.ts"); // the code editor's messages, in the status bar
 		view.get(".win-designer").element.dispatchEvent(new KeyboardEvent("keydown", { code: "Delete", bubbles: true })); // the editor's keys, not the canvas's
@@ -235,7 +243,7 @@ describe("the designer's layout: where the code sits", () => {
 		expect(localStorage.getItem("cse.designer.code-place")).toBe("right");
 		(view.vm as unknown as { $: { props: { code: CodeSession; }; }; }).$.props.code.State.Files.push("Source/Gone.ts");
 		await settle();
-		await view.findAll(".win-designer__code-docked .win-code__file").at(-1)!.trigger("click");
+		await view.get('.win-designer__code-docked [title="Source/Gone.ts"]').trigger("click");
 		await settle();
 		expect(view.text()).toContain("Could not open Source/Gone.ts"); // the docked editor's messages reach the status bar too
 		await choose("code-bottom");

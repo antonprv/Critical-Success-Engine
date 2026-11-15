@@ -29,7 +29,7 @@ export class MonacoView {
 
 	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CodeSession, dark = false, fontSize = 13, windows = false) {
 		this._element = element; this._windows = windows; this._dark = dark;
-		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, scrollbar: Scrollbars(windows), minimap: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
+		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, scrollbar: Scrollbars(windows), minimap: { enabled: false }, stickyScroll: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
 		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.Show(), { immediate: true });
 		this.Loaded = this.LoadProject();
 	}

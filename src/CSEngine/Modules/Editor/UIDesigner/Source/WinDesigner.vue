@@ -111,8 +111,8 @@ function BuildShellTree(preset: ShellPreset, hasProject: boolean): DockItem {
 	const center = DockPanel("center", "Canvas");
 	const properties = DockPanel("properties", "Properties");
 	const leftStack = hasProject
-		? DockSplit("vertical", [palette, hierarchy, project], [1, 1, 1])
-		: DockSplit("vertical", [palette, hierarchy], [1, 1]);
+		? DockSplit("vertical", [palette, hierarchy, project], [1.2, 0.7, 1.1])
+		: DockSplit("vertical", [palette, hierarchy], [1.2, 0.8]);
 	if (preset === "design") return DockSplit("horizontal", [leftStack, center, properties], [1, 4, 1.2]);
 	if (preset === "nodes") {
 		const components = DockPanel("hierarchy", "Components");
@@ -934,14 +934,15 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 	<WinThemeProvider :theme="theme" :kit="kit" :tailwind="tailwind" class="win-designer-root">
 	<component :is="menuTarget ? 'div' : WinNativeFrame" :class="{ 'win-designer-embedded': menuTarget }" title="UI Designer">
 		<div class="win-designer" tabindex="0" @keydown="OnKeyDown">
+			<input ref="openInput" class="win-designer__open" type="file" accept=".json,application/json" hidden @change="OnOpen">
 			<div v-if="lift" class="win-designer__ghost" :style="{ left: `${lift.x}px`, top: `${lift.y}px`, width: `${lift.w}px`, height: `${lift.h}px` }" />
 			<div class="win-designer__chrome">
 				<Teleport v-if="menuTarget" :to="menuTarget">
 					<WinMenuBar :controller="menu" class="win-designer__menu editor-designer-menu" />
 				</Teleport>
 				<WinMenuBar v-else :controller="menu" class="win-designer__menu" />
-			<div class="win-designer__bar">
-				<WinToolbar :controller="toolbar" class="win-designer__toolbar" aria-label="Editor mode" :data-mode="designer.Mode" :style="{ '--mode-index': ['design', 'preview', 'simulate'].indexOf(designer.Mode) }" />
+			<div v-if="!embeddedTheme" class="win-designer__bar">
+
 				<div v-if="!embeddedTheme" class="win-designer__look">
 					<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
 					<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
@@ -951,7 +952,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 						<WinSwitch :controller="dark" />
 					</div>
 				</div>
-				<input ref="openInput" class="win-designer__open" type="file" accept=".json,application/json" hidden @change="OnOpen">
+
 			</div>
 			</div>
 
@@ -1005,9 +1006,10 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<template #center>
 				<div class="win-designer__center win-designer__stretch">
 				<div class="win-designer__tabs win-designer__views">
-					<button type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'canvas' }" data-view="canvas" @click="centerView = 'canvas'">Canvas</button>
-					<button type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'nodes' }" data-view="nodes" @click="centerView = 'nodes'">Nodes</button>
-					<button v-if="code && !codeBeside" type="button" class="win-tab" :class="{ 'win-tab--selected': centerView === 'code' }" data-view="code" @click="centerView = 'code'">Code</button>
+					<button type="button" class="win-button win-designer__view-button" :aria-pressed="centerView === 'canvas'" data-view="canvas" @click="centerView = 'canvas'">Canvas</button>
+					<button type="button" class="win-button win-designer__view-button" :aria-pressed="centerView === 'nodes'" data-view="nodes" @click="centerView = 'nodes'">Nodes</button>
+					<button v-if="code && !codeBeside" type="button" class="win-button win-designer__view-button" :aria-pressed="centerView === 'code'" data-view="code" @click="centerView = 'code'">Code</button>
+					<WinToolbar :controller="toolbar" class="win-designer__toolbar" aria-label="Editor mode" :data-mode="designer.Mode" :style="{ '--mode-index': ['design', 'preview', 'simulate'].indexOf(designer.Mode) }" />
 				</div>
 				<div class="win-designer__work" :class="`win-designer__work--code-${codeBeside ? codePlace : 'tab'}`">
 				<div class="win-designer__design">
@@ -1061,8 +1063,8 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<template #properties>
 				<div class="win-designer__details win-designer__stretch">
 					<div class="win-designer__tabs">
-						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'properties' }" data-tab="properties" @click="detailsTab = 'properties'">Properties</button>
-						<button type="button" class="win-tab" :class="{ 'win-tab--selected': detailsTab === 'skin' }" data-tab="skin" @click="detailsTab = 'skin'">Skin</button>
+						<button type="button" class="win-button win-designer__view-button" :aria-pressed="detailsTab === 'properties'" data-tab="properties" @click="detailsTab = 'properties'">Properties</button>
+						<button type="button" class="win-button win-designer__view-button" :aria-pressed="detailsTab === 'skin'" data-tab="skin" @click="detailsTab = 'skin'">Skin</button>
 					</div>
 					<template v-if="detailsTab === 'properties'">
 					<fieldset class="win-groupbox">
@@ -1237,18 +1239,18 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__menu { height: 28px; }
 .win-designer-embedded { height: 100%; min-height: 0; }
 .win-designer__bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 4px 8px; background: var(--d-panel); }
-.win-designer__toolbar { flex: 0 0 auto; flex-wrap: nowrap; }
-.win-designer__toolbar :deep(.win-toolbar__button) { min-height: 22px; padding: 0 8px; font-size: 12px; }
-.win-designer-root:not(.win-kit--classic) .win-designer__toolbar { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; min-height: 0; padding: 4px; border: 1px solid var(--kit-line, transparent); border-radius: 12px; background: color-mix(in srgb, var(--kit-ink, #111) 8%, var(--kit-panel, #fff)); }
+.win-designer__toolbar { flex: 0 0 auto; flex-wrap: nowrap; margin-inline-start: auto; }
+.win-designer__toolbar :deep(.win-toolbar__button) { min-height: 20px; padding: 0 8px; font-size: 12px; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; min-height: 0; padding: 0; border: 0; background: transparent; }
 .win-designer__toolbar[data-mode="design"] { --mode-color: #6cb8fb; }
 .win-designer__toolbar[data-mode="preview"] { --mode-color: #f6b18a; }
 .win-designer__toolbar[data-mode="simulate"] { --mode-color: #baa1f5; }
-.win-designer-root:not(.win-kit--classic) .win-designer__toolbar::before { content: ""; position: absolute; z-index: 0; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 8px; background: var(--mode-color); transform: translateX(calc(var(--mode-index) * 100%)); transition: transform 180ms ease, background-color 180ms ease; pointer-events: none; }
-.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button) { position: relative; z-index: 1; min-width: 80px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-weight: 600; transition: color 180ms ease; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar::before { content: ""; position: absolute; z-index: 0; inset: 0 auto 0 0; width: calc(100% / 3); border-radius: 8px; background: var(--mode-color); transform: translateX(calc(var(--mode-index) * 100%)); transition: transform 180ms ease, background-color 180ms ease; pointer-events: none; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button) { position: relative; z-index: 1; min-width: 0; height: 20px; border: 0; border-radius: 8px; background: transparent; color: inherit; transition: color 180ms ease; }
 .win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button:not(.win-toolbar__button--pressed):hover) { background: color-mix(in srgb, currentColor 8%, transparent); }
 .win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button--pressed) { color: #172033; }
 .win-designer__toolbar :deep(.win-toolbar__button:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
-.win-designer-root.win-kit--classic .win-designer__toolbar { gap: 4px; padding: 0; min-height: 28px; background: transparent; }
+.win-designer-root.win-kit--classic .win-designer__toolbar { gap: 4px; padding: 0; min-height: 20px; background: transparent; }
 .win-designer-root.win-family--aero { --d-muted: #595959; }
 .win-designer-root.win-kit--classic:not(.win-family--aero) .win-designer__toolbar :deep(.win-toolbar__button) { border-radius: 0; background: transparent; box-shadow: none; transition: none; }
 .win-designer-root.win-kit--classic:not(.win-family--aero) .win-designer__toolbar :deep(.win-toolbar__button:hover:not(:disabled)) { border-color: var(--shadow); background: color-mix(in srgb, var(--face) 92%, var(--text)); }
@@ -1264,9 +1266,11 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__body { position: relative; display: flex; flex: 1; min-height: 0; background: var(--d-surface); }
 .win-designer__dock { flex: 1 1 auto; align-self: stretch; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .win-designer__stretch { flex: 1 1 auto; min-width: 0; min-height: 0; }
-.win-designer__details { display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow: auto; background: var(--d-panel); }
+.win-designer__details { display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow: auto; background: var(--d-panel); font-size: 13px; }
+.win-designer__details .win-groupbox:has(> legend) { position: relative; margin-block-start: 20px; }
+.win-designer__details .win-groupbox > legend { position: absolute; inset-block-end: calc(100% + 4px); inset-inline-start: 0; padding: 0; }
 .win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
-.win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
+.win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; padding-inline-end: 8px; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }
 .win-designer__palette-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr)); gap: 4px; align-content: start; padding-bottom: 4px; }
 :deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-list { grid-template-columns: repeat(auto-fill, min(100%, var(--panel-tile))); }
@@ -1277,10 +1281,11 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__palette-group[open]::details-content { display: contents; }
 .win-designer__palette-item { min-width: 0; padding: 0 4px; font-size: inherit; cursor: grab; }
 .win-designer__palette-item > span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
-.win-designer__hierarchy { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+:deep(.win-dock__panel[data-view="list"]) .win-designer__palette-item { min-height: 22px; font-size: 12px; }
+.win-designer__hierarchy { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 4px; font-size: 13px; }
 .win-designer__hierarchy-tools { display: flex; gap: 2px; margin-bottom: 4px; }
-.win-designer__hierarchy-tools .win-button { min-width: 0; flex: 1; padding: 0; }
-.win-designer__tree { flex: 1; min-height: 60px; }
+.win-designer__hierarchy-tools .win-button { min-width: 24px; min-height: 22px; padding: 0 4px; }
+.win-designer__tree { flex: 1; min-height: 0; }
 .win-designer__tree-item { padding: 1px 4px; border-radius: 3px; cursor: default; white-space: nowrap; }
 .win-designer__tree-item--selected { background: var(--d-selected); color: var(--d-selected-ink); }
 /* A dot grid on the snap step (8 px), drawn in the text colour so it suits light and dark alike. */
@@ -1323,7 +1328,9 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__prop--boolean { grid-template-columns: 90px auto !important; justify-content: start; }
 .win-designer__hint { color: var(--d-muted); }
 .win-designer__center { display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; }
-.win-designer__views { padding: 4px 8px 0; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
+.win-designer__views { padding: 4px 8px; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
+.win-designer__view-button.win-button { min-width: 0; min-height: 20px; height: 20px; padding: 0 8px; font-size: 12px; }
+.win-designer__view-button.win-button[aria-pressed="true"] { background: var(--d-selected); color: var(--d-selected-ink); }
 .win-designer__center > .win-designer__canvas { flex: 1; }
 /* The design and, beside it on any side, the code: a splitter between. */
 .win-designer__work { display: flex; flex: 1; min-width: 0; min-height: 0; }
@@ -1343,7 +1350,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__transport--on { background: var(--accent, var(--d-selected)) !important; color: var(--d-selected-ink, #fff) !important; }
 .win-designer__screen { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 .win-designer__screen-label { font-size: 0.85em; color: var(--d-muted); }
-.win-designer__tabs { display: flex; gap: 2px; }
+.win-designer__tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .win-designer__code-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .win-designer__row { display: flex; gap: 4px; align-items: center; }
 .win-designer__row .win-textbox { width: 0; flex: 1; }
