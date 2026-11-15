@@ -152,21 +152,22 @@
 }
 .win-kit--classic .editor-browser__tree { border-inline-end-color: var(--control-border, var(--shadow)); background: color-mix(in srgb, var(--face) 94%, var(--shadow)); }
 .editor-tree {
+	--tree-indent: 10px;
 	--tree-line: color-mix(in srgb, var(--kit-ink, var(--text)) 28%, transparent);
 }
 .editor-tree, .editor-tree ul { list-style: none; margin: 0; padding: 0; }
-.editor-tree ul { margin-inline-start: 8px; padding-inline-start: 12px; }
+.editor-tree ul { padding-inline-start: var(--tree-indent); }
 .editor-tree li { position: relative; }
 .editor-tree ul > li::before, .editor-tree ul > li::after { content: ""; position: absolute; pointer-events: none; }
-.editor-tree ul > li::before { inset-block-start: 11px; inset-inline-start: -12px; width: 12px; border-top: 1px solid var(--tree-line); }
-.editor-tree ul > li::after { inset-block: 0; inset-inline-start: -12px; border-inline-start: 1px solid var(--tree-line); }
+.editor-tree ul > li::before { inset-block-start: 11px; inset-inline-start: -6px; width: 6px; border-top: 1px solid var(--tree-line); }
+.editor-tree ul > li::after { inset-block: 0; inset-inline-start: -6px; border-inline-start: 1px solid var(--tree-line); }
 .editor-tree ul > li:last-child::after { bottom: auto; height: 12px; }
 .editor-tree__row { display: flex; align-items: center; min-height: 22px; }
-.editor-tree__toggle, .editor-tree__spacer { flex: 0 0 16px; height: 20px; }
+.editor-tree__toggle, .editor-tree__spacer { flex: 0 0 12px; height: 20px; }
 .editor-tree__toggle { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .editor-tree__toggle::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); }
 .editor-tree__toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
-.editor-tree__file { flex: 0 0 9px; height: 12px; margin-inline: 3px 12px; border: 1px solid currentColor; border-radius: 1px 3px 1px 1px; opacity: .65; }
+.editor-tree__file { box-sizing: border-box; flex: 0 0 10px; height: 12px; margin-inline: 2px 6px; border: 1px solid currentColor; border-radius: 1px 3px 1px 1px; opacity: .65; }
 .win-kit--classic .editor-tree ul > li::before { border-top-style: dotted; }
 .win-kit--classic .editor-tree ul > li::after { border-inline-start-style: dotted; }
 

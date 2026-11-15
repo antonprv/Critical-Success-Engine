@@ -190,6 +190,6 @@ export default GraphList;
 .editor-graph { display: flex; flex-direction: column; align-items: stretch; padding: 4px; min-height: 100%; box-sizing: border-box; }
 .editor-graph__root-drop { outline: 1px dashed var(--kit-primary, var(--select)); outline-offset: -1px; }
 .editor-graph input { color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; margin-bottom: 4px; font: inherit; }
-.editor-graph__item { flex: 1; appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 8px; cursor: default; }
+.editor-graph__item { flex: 1; appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 4px; cursor: default; }
 .editor-graph__item--selected { background: var(--select, #4438ba); color: var(--select-text, white); }
 </style>

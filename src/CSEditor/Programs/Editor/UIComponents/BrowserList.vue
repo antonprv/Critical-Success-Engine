@@ -346,7 +346,7 @@ export default BrowserList;
 	stroke-width: 1;
 	stroke-linejoin: round;
 }
-.editor-browser__folder-icon--small { width: 16px; height: 16px; margin-inline-end: 8px; vertical-align: middle; }
+.editor-browser__folder-icon--small { width: 14px; height: 14px; margin-inline-end: 4px; vertical-align: middle; }
 .editor-browser__folder-front { fill: var(--folder-fill); }
 .editor-browser__folder-back { fill: color-mix(in srgb, var(--folder-fill) 68%, var(--folder-edge)); }
 .win-kit--classic .editor-browser__folder-icon {
@@ -362,4 +362,5 @@ export default BrowserList;
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .editor-browser__action input { width: 160px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-browser__command, .editor-browser__path, .editor-browser__node { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: default; padding: 2px 8px; }
+.editor-browser__node { padding-inline: 4px; }
 </style>
