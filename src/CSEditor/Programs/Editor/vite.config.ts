@@ -7,10 +7,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
+import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, SceneEntities, SceneOutline, TypeBodies } from "./ProjectServe.ts";
-import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
+import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -18,10 +19,14 @@ const Engine = resolve(Here, "../../../CSEngine");
 /** The shell's page. Modules come from the engine install in this worktree. */
 export default defineConfig({
 	root: resolve(Here, "App"),
-	plugins: [vue(), tailwindcss(), ProjectFiles()],
+	plugins: [vue(), tailwindcss(), EngineTypesPlugin(), ProjectFiles()],
 	define: QuasarDefines,
+	// Worker entry points must reach Vite's worker transform rather than prebundling.
+	optimizeDeps: { exclude: ["monaco-editor"] },
 	resolve: {
-		alias: {
+		alias: [
+			{ find: /^monaco-editor$/, replacement: resolve(Engine, "node_modules/monaco-editor/esm/vs/index.js") },
+			...Object.entries({
 			"@cse/program": resolve(Engine, "Modules/Engine/Program/Source/Index.ts"),
 			"@cse/ui": resolve(Engine, "Modules/Engine/UI/Source/index.ts"),
 			"@cse/csrender": resolve(Engine, "Modules/Engine/CSRender/Source"),
@@ -29,23 +34,23 @@ export default defineConfig({
 			"three/src": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src"),
 			"three/tsl": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src/Three.TSL.js"),
 			"three/addons": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/examples/jsm"),
-			"monaco-editor": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.main.js"),
 			"monaco-editor/editor/editor.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),
-			"monaco-editor/editor/editor.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),
+			"monaco-editor/editor/editor.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js") + "?worker",
 			"monaco-editor/language/css/css.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/css/css.worker.js"),
-			"monaco-editor/language/css/css.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/css/css.worker.js"),
+			"monaco-editor/language/css/css.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/css/css.worker.js") + "?worker",
 			"monaco-editor/language/html/html.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/html/html.worker.js"),
-			"monaco-editor/language/html/html.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/html/html.worker.js"),
+			"monaco-editor/language/html/html.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/html/html.worker.js") + "?worker",
 			"monaco-editor/language/json/json.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/json/json.worker.js"),
-			"monaco-editor/language/json/json.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/json/json.worker.js"),
+			"monaco-editor/language/json/json.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/json/json.worker.js") + "?worker",
 			"monaco-editor/language/typescript/ts.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js"),
-			"monaco-editor/language/typescript/ts.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js"),
-		},
+			"monaco-editor/language/typescript/ts.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js") + "?worker",
+			}).map(([find, replacement]) => ({ find, replacement })),
+		],
 	},
 	server: { host: "127.0.0.1", port: 5179, strictPort: true },
 });
 
-const ProjectRoot = "C:\\Users\\User\\CSE Projects\\CH";
+const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
 const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");
 
 /** Serves the open project's asset and source lists. Missing folder returns an empty project. */
@@ -66,6 +71,22 @@ function ProjectFiles() {
 				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents) }));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
+				if (request.method === "POST") {
+					ReadJson(request, (body) => {
+						const result = typeof body.Path === "string" && typeof body.Text === "string" && typeof body.Expected === "string"
+							? WriteProjectText(ProjectRoot, body.Path, body.Text, body.Expected)
+							: { Error: "Reopen the file before saving.", Code: "denied" };
+						response.statusCode = "Code" in result ? result.Code === "conflict" ? 409 : result.Code === "denied" ? 403 : 500 : 200;
+						response.setHeader("content-type", "application/json");
+						response.end(JSON.stringify(result));
+					});
+					return;
+				}
+				if (request.method !== "GET") {
+					response.statusCode = 405;
+					response.end();
+					return;
+				}
 				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
 				const text = ReadProjectText(ProjectRoot, path);
 				response.statusCode = text === null ? 404 : 200;

@@ -16,21 +16,23 @@ export default defineConfig({
 	plugins: [vue(), tailwindcss()],
 	define: QuasarDefines,
 	resolve: {
-		alias: {
+		alias: [
+			{ find: /^monaco-editor$/, replacement: resolve(Engine, "node_modules/monaco-editor/esm/vs/index.js") },
+			...Object.entries({
 			"@cse/program": resolve(Engine, "Modules/Engine/Program/Source/Index.ts"),
 			"@cse/ui": resolve(Engine, "Modules/Engine/UI/Source/index.ts"),
-			"monaco-editor": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.main.js"),
 			"monaco-editor/editor/editor.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),
-			"monaco-editor/editor/editor.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),
+			"monaco-editor/editor/editor.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js") + "?worker",
 			"monaco-editor/language/css/css.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/css/css.worker.js"),
-			"monaco-editor/language/css/css.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/css/css.worker.js"),
+			"monaco-editor/language/css/css.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/css/css.worker.js") + "?worker",
 			"monaco-editor/language/html/html.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/html/html.worker.js"),
-			"monaco-editor/language/html/html.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/html/html.worker.js"),
+			"monaco-editor/language/html/html.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/html/html.worker.js") + "?worker",
 			"monaco-editor/language/json/json.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/json/json.worker.js"),
-			"monaco-editor/language/json/json.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/json/json.worker.js"),
+			"monaco-editor/language/json/json.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/json/json.worker.js") + "?worker",
 			"monaco-editor/language/typescript/ts.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js"),
-			"monaco-editor/language/typescript/ts.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js"),
-		},
+			"monaco-editor/language/typescript/ts.worker?worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js") + "?worker",
+			}).map(([find, replacement]) => ({ find, replacement })),
+		],
 	},
 	test: {
 		include: ["Tests/**/*.test.ts"],

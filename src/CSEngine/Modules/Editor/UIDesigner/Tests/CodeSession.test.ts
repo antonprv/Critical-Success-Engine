@@ -47,6 +47,18 @@ describe("CodeSession: the code editor's files and tabs (whatever shows them)", 
 		expect(await session.Open("Source/Nope.ts")).toBe("Could not open Source/Nope.ts: There is no Source/Nope.ts");
 	});
 
+	it("passes the saved version to the host even after files are refreshed", async () => {
+		const { host, session } = Make();
+		const write = vi.spyOn(host, "Write");
+		await session.Open("Source/Game.ts");
+		session.Edit("Source/Game.ts", "editor change");
+		await host.Write("Source/Game.ts", "external change");
+		await session.Refresh();
+		await session.ReadAll();
+		await session.Save();
+		expect(write).toHaveBeenLastCalledWith("Source/Game.ts", "editor change", "export const Speed = 5;\n");
+	});
+
 	it("closing a tab makes its neighbour active; a changed one is kept unless closing is confirmed", async () => {
 		const { session } = Make();
 		await session.Open("Source/Game.ts");

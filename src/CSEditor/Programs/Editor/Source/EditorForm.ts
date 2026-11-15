@@ -88,6 +88,7 @@ export class EditorForm extends Form {
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
 	private _designPath = "";
+	private _saveRequest = 0;
 	private _pluginTab: PluginTab | null = null;
 	private readonly _loadedPlugins = new Set<string>();
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
@@ -105,6 +106,7 @@ export class EditorForm extends Form {
 		for (const space of Workspaces) this.On(space.Button, "click", () => this.ShowWorkspace(space.Id));
 		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
+		this.On("CodeHost", "message", (message) => this.Status(String(message)));
 		this.On("BtnPlay", "click", () => this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("BtnStop", "click", () => this.Stop());
@@ -170,6 +172,7 @@ export class EditorForm extends Form {
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
+				{ Id: "save-code", Label: "&Save", Shortcut: "Ctrl+S", Disabled: this._space !== "code" },
 				{ Id: "scene-text", Label: "Scene as &text" },
 				{ Id: "design-window", Label: "Designer &window", Disabled: this._designPath === "" },
 			] },
@@ -214,6 +217,7 @@ export class EditorForm extends Form {
 	private OnMenu(item: MenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseTheme(Number(item.Id.slice("theme-".length)));
 		else if (item.Id === "scene-text") this.ShowSceneText();
+		else if (item.Id === "save-code") this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
@@ -328,10 +332,12 @@ export class EditorForm extends Form {
 		this.Widget<WindowController>("PluginSpace").SetVisible(pluginOn);
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
 		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
-		this.Code().SetProp("active", id === "code");
+		this.Code().SetProp("active", false);
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
+		const save = this.Menu.Find("save-code");
+		if (save) save.Disabled = id !== "code";
 		this.Status(plugin?.Label ?? selected!.Label);
 	}
 
@@ -582,6 +588,8 @@ export class EditorForm extends Form {
 		this.BuildMenu(this.ThemeIndex());
 		this.ApplyWorkspaces();
 		this.ShowWorkspace("code");
+		this.Widget<ProjectProp>("CodeHost").SetProp("shown", false);
+		this.Menu.Find("save-code")!.Disabled = true;
 		this.Code().SetProp("path", "Scene");
 		this.Code().SetProp("text", text);
 		this.Code().SetProp("language", "typescript");
@@ -610,13 +618,15 @@ export class EditorForm extends Form {
 	}
 
 	private ShowCodeText(path: string, text: string): void {
+		this.Widget<ProjectProp>("CodeHost").SetProp("shown", true);
+		this.Widget<ProjectProp>("CodeHost").SetProp("path", path);
 		const language = path.endsWith(".json") ? "json"
 			: path.endsWith(".ts") || path.endsWith(".cts") || path.endsWith(".mts") ? "typescript"
 				: "plaintext";
 		this.Code().SetProp("path", path);
 		this.Code().SetProp("text", text);
 		this.Code().SetProp("language", language);
-		this.Code().SetProp("active", true);
+		this.Code().SetProp("active", false);
 		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
 		this.Status(path);
 	}

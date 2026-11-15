@@ -127,7 +127,13 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnEditor").Events.Emit("click");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnCode").Events.Emit("click");
 		expect(Status(first.doc)).toBe("Code");
-		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(true);
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeHost").Properties["shown"]).toBe(true);
+		expect(first.doc.Controller<MenuController>("Menu").Find("save-code")!.Disabled).toBe(false);
+		Click(first.doc, "save-code");
+		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeHost").Properties["saveRequest"]).toBe("1");
+		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost").Events.Emit("message", "Saved Source/Player.ts");
+		expect(Status(first.doc)).toBe("Saved Source/Player.ts");
 		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(false);
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnDesign").Events.Emit("click");
 		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);

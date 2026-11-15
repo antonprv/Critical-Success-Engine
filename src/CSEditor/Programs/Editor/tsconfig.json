@@ -19,6 +19,7 @@
     "lib": ["dom", "dom.iterable", "ES2022"],
     "types": ["vite/client", "node"],
     "paths": {
+			"@cse/core/*": ["../../../CSEngine/Core/Source/*"],
       "@cse/program": ["../../../CSEngine/Modules/Engine/Program/Source/Index.ts"],
 			"@cse/ui": ["../../../CSEngine/Modules/Engine/UI/Source/index.ts"],
 			"@cse/csrender/*": ["../../../CSEngine/Modules/Engine/CSRender/Source/*"],

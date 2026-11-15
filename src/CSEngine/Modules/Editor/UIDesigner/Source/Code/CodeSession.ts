@@ -9,7 +9,8 @@ export interface CodeHost {
 	/** Every code file, as paths from the project's folder ("Source/..."). */
 	Files(): Promise<string[]>;
 	Read(path: string): Promise<string>;
-	Write(path: string, text: string): Promise<void>;
+	/** Last saved text lets a persistent host reject conflicting external edits. */
+	Write(path: string, text: string, expected?: string): Promise<void>;
 }
 
 /** Files in memory: the designer in a plain browser (a preview), and tests. */
@@ -104,7 +105,7 @@ export class CodeSession {
 		if (!tab.Changed) return `${tab.Path} has no changes`;
 		const text = tab.Text;
 		try {
-			await this._host.Write(tab.Path, text);
+			await this._host.Write(tab.Path, text, tab.Saved);
 		} catch (error) {
 			return `Could not save ${tab.Path}: ${(error as Error).message}`;
 		}
