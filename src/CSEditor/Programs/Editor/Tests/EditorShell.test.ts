@@ -457,7 +457,7 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "MeshRenderer.note", Text: "x" }));
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("GraphList").Events.Emit("select", "Lamp");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "MeshRenderer.note", Text: "x" }));
-		expect(Status(first.doc)).toContain("cannot be edited");
+		expect(Status(first.doc)).toContain("not on this entity");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "MeshRenderer.Color/r", Text: "0" }));
 		expect(Status(first.doc)).toBe("Color.r set to 0");
 		Click(first.doc, "undo");
@@ -622,7 +622,7 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"]).toContain("\"Removable\":true");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("remove", "Nope");
 		expect(Status(first.doc)).toBe("That component is not on this entity.");
-		expect(rows).toContain("_streak");
+		expect(rows).not.toContain("_streak");
 		expect(rows).toContain("Position.x");
 		expect(rows).toContain("1.6");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("Lift");

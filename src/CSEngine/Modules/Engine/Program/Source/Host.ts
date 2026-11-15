@@ -19,6 +19,8 @@ export interface ProgramPage {
 	ComponentsQuasar?: boolean;
 	/** The program's name (the project's): its settings' database, the window's first title. */
 	Name: string;
+	/** Places native window controls over the right end of the program menu row. */
+	WindowControlsInMenu?: boolean;
 	Manifest: UiManifest;
 	/** The documents' text, by their path in the manifest. */
 	Documents: Readonly<Record<string, string>>;
@@ -72,7 +74,7 @@ export async function StartProgram(mount: Element, page: ProgramPage): Promise<A
 	const app = createApp({
 		render: () => {
 			return h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program" }, () =>
-				h(WinNativeFrame, { title: page.Name, always: true }, () => h(WinUiHost, { manager })),
+				h(WinNativeFrame, { title: page.Name, always: true, controlsInMenu: page.WindowControlsInMenu === true }, () => h(WinUiHost, { manager })),
 			);
 		},
 	});

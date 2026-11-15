@@ -21,9 +21,7 @@ export interface FieldScan {
 const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
 
 /**
- * Public fields marked Expose are editable. Private fields are visible and
- * not editable. Hash fields, methods, statics and the runtime bookkeeping
- * names stay out.
+ * Instance fields marked Expose are visible. Public exposed fields are editable.
  */
 export function FieldsFromTypeScript(source: string): FieldScan {
 	return Scan(source, (line) => {
@@ -71,13 +69,14 @@ function Scan(source: string, read: (line: string) => Mark): FieldScan {
 	const fields: FieldContract[] = [];
 	let expose = false;
 	let alias = "";
-	for (const line of source.split(/\r?\n/)) {
+	const declarations = source.replace(/(^[ \t]*(?:@Expose(?:As\([^\n]*?\))?|\[Expose(?:As\([^\n]*?\))?\]))[ \t]+(?=(?:public|private|protected)\b)/gm, "$1\n");
+	for (const line of declarations.split(/\r?\n/)) {
 		const mark = read(line);
 		if (mark.Kind === "alias") { alias = mark.Name; expose = true; continue; }
 		if (mark.Kind === "expose") { expose = true; continue; }
 		if (mark.Kind !== "field") continue;
 		const keep = !mark.Static && !mark.Hash && !mark.Call && !Skip.has(mark.Name)
-			&& (mark.Access === "private" || (mark.Access === "public" && expose));
+			&& expose;
 		if (keep) fields.push({ Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public" });
 		expose = false;
 		alias = "";

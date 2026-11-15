@@ -37,16 +37,14 @@ class Lamp : Component {
 `;
 
 describe("expose fixtures", () => {
-	it("keeps editable public fields and view-only private fields", () => {
+	it("keeps fields opted in through attributes", () => {
 		expect(FieldsFromTypeScript(typescript).Fields).toEqual([
 			{ Name: "Power", Declared: "Power", Editable: true },
 			{ Name: "Lamp color", Declared: "Color", Editable: true },
-			{ Name: "note", Declared: "note", Editable: false },
 		]);
 		expect(FieldsFromCSharp(csharp).Fields).toEqual([
 			{ Name: "Power", Declared: "Power", Editable: true },
 			{ Name: "Lamp color", Declared: "Color", Editable: true },
-			{ Name: "note", Declared: "note", Editable: false },
 		]);
 	});
 
@@ -90,7 +88,7 @@ describe("editor session", () => {
 		expect(session.Edit("FixedCamera.Fov", "{")).toContain("needs a number");
 		expect(session.Edit("No.Field", "1")).toBe("That field is not on this entity.");
 		session.Select("Lamp");
-		expect(session.Edit("MeshRenderer.note", "x")).toContain("cannot be edited");
+		expect(session.Edit("MeshRenderer.note", "x")).toContain("not on this entity");
 		expect(session.Edit("MeshRenderer.Power", "true")).toContain("set to true");
 		expect(session.Edit("MeshRenderer.Power", "{\"a\":1}")).toContain("set to");
 		expect(session.Edit("MeshRenderer.Color/r", "0")).toBe("Color.r set to 0");

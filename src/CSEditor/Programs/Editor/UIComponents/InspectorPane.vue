@@ -1,8 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, type VNode } from "vue";
+import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, useId, watch, type VNode } from "vue";
 
 interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; Append?: boolean; Drop?: boolean; Kind?: "bool" | "reset" | "component"; }
+interface ComponentChoice { Name: string; Category: string; Path?: string; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
@@ -15,9 +16,82 @@ const InspectorPane = defineComponent({
 	},
 	emits: ["edit", "add", "remove", "append", "drop", "reset"],
 	setup(props, { emit }) {
+		const adding = ref(false);
+		const modal = ref(false);
+		const filterBy = ref("All");
+		const context = ref<{ left: string; top: string; }>();
+		const contextMenu = ref<HTMLElement>();
+		const collapsed = ref(new Set<string>());
+		const addButton = ref<HTMLButtonElement>();
+		const popup = ref<HTMLElement>();
+		const query = ref("");
+		const sourcePath = ref("");
+		const position = ref<Record<string, string>>({});
+		const choicesId = useId();
+		const closeChoices = (restoreFocus = false): void => {
+			adding.value = false;
+			modal.value = false;
+			context.value = undefined;
+			document.removeEventListener("pointerdown", outside, true);
+			if (restoreFocus) addButton.value?.focus();
+		};
+		const outside = (event: PointerEvent): void => {
+			const target = event.target as Node;
+			if (!modal.value && !contextMenu.value?.contains(target) && !popup.value?.contains(target) && !addButton.value?.contains(target)) closeChoices();
+		};
+		const openChoices = (path = "", large = false): void => {
+			const bounds = addButton.value?.getBoundingClientRect();
+			if (!bounds) return;
+			const below = window.innerHeight - bounds.bottom - 8;
+			const above = bounds.top - 8;
+			const openAbove = below < 224 && above > below;
+			position.value = {
+				left: `${bounds.left}px`, width: `${bounds.width}px`,
+				[openAbove ? "bottom" : "top"]: `${(openAbove ? window.innerHeight - bounds.top : bounds.bottom) + 4}px`,
+				maxHeight: `${Math.min(320, openAbove ? above : below)}px`,
+			};
+			query.value = "";
+			sourcePath.value = path;
+			context.value = undefined;
+			modal.value = large;
+			filterBy.value = "All";
+			adding.value = true;
+			document.addEventListener("pointerdown", outside, true);
+			void nextTick(() => {
+				if (popup.value instanceof HTMLDialogElement) popup.value.showModal();
+				popup.value?.querySelector("input")?.focus();
+			});
+		};
+		const openContext = (event: MouseEvent | KeyboardEvent): void => {
+			event.preventDefault();
+			closeChoices();
+			const bounds = addButton.value?.getBoundingClientRect();
+			const x = event instanceof MouseEvent ? event.clientX : bounds?.left ?? 0;
+			const y = event instanceof MouseEvent ? event.clientY : bounds?.top ?? 0;
+			context.value = { left: `${Math.min(x, window.innerWidth - 176)}px`, top: `${Math.min(y, window.innerHeight - 80)}px` };
+			document.addEventListener("pointerdown", outside, true);
+			void nextTick(() => contextMenu.value?.querySelector("button")?.focus());
+		};
+		const pick = (name: string): void => {
+			closeChoices(true);
+			emit("add", name);
+		};
+		watch(() => props.rows, () => closeChoices());
+		onBeforeUnmount(() => closeChoices());
 		return () => {
 			const rows = JSON.parse(props.rows) as Row[];
-			const catalog = JSON.parse(props.catalog) as string[];
+			const catalog = JSON.parse(props.catalog) as ComponentChoice[];
+			const categories = new Map<string, ComponentChoice[]>();
+			const filter = query.value.trim().toLowerCase();
+			for (const choice of catalog) {
+				if (sourcePath.value && choice.Path !== sourcePath.value) continue;
+				if (filterBy.value === "Engine" && choice.Path) continue;
+				if ((filterBy.value === "Custom" || filterBy.value === "Source") && !choice.Path) continue;
+				if (!`${choice.Category} ${choice.Name} ${choice.Path ?? ""}`.toLowerCase().includes(filter)) continue;
+				const category = categories.get(choice.Category) ?? [];
+				category.push(choice);
+				categories.set(choice.Category, category);
+			}
 			const renderRow = (row: Row): VNode => h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", row.Name),
 					row.Kind === "reset"
@@ -86,27 +160,95 @@ const InspectorPane = defineComponent({
 						index += 2;
 					} else fields.push(renderRow(row));
 				}
-				return h("details", { key: group.key, class: "editor-inspector__group", open: true }, [
-					h("summary", group.title),
-					h("div", { class: "editor-inspector__fields" }, fields),
+				const open = !collapsed.value.has(group.key);
+				const fieldId = `${choicesId}-${encodeURIComponent(group.key)}`;
+				return h("section", { key: group.key, class: "editor-inspector__group" }, [
+					h("button", {
+						type: "button", class: "editor-inspector__heading",
+						"aria-expanded": open, "aria-controls": fieldId,
+						onClick: () => { if (open) collapsed.value.add(group.key); else collapsed.value.delete(group.key); },
+					}, [h("span", { class: "editor-inspector__chevron", "aria-hidden": "true" }), group.title]),
+					h("div", { id: fieldId, class: ["editor-inspector__disclosure", open && "editor-inspector__disclosure--open"], inert: !open }, [
+						h("div", { class: "editor-inspector__clip" }, [h("div", { class: "editor-inspector__fields" }, fields)]),
+					]),
 				]);
 			};
-			return h("div", { class: "editor-inspector", "data-inspector-pane": "true" }, [
+			return h("div", {
+				class: "editor-inspector", "data-inspector-pane": "true",
+				onContextmenu: (event: MouseEvent) => { if (rows.length) openContext(event); },
+				onKeydown: (event: KeyboardEvent) => {
+					if (rows.length && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) openContext(event);
+				},
+				onDragover: (event: DragEvent) => {
+					if (rows.length && event.dataTransfer?.types.includes("application/x-cse-source")) event.preventDefault();
+				},
+				onDrop: (event: DragEvent) => {
+					const path = event.dataTransfer?.getData("application/x-cse-source");
+					if (!path || !rows.length) return;
+					event.preventDefault();
+					const choices = catalog.filter((entry) => entry.Path === path);
+					if (choices.length === 1) pick(choices[0]!.Name);
+					else if (choices.length > 1) openChoices(path);
+				},
+			}, [
 				...identity.map(renderRow),
 				...groups.map(renderGroup),
-				h("label", { class: "editor-inspector__add" }, [
-					"Add component",
-					h("select", {
-						onChange: (event: Event) => {
-							const name = (event.target as HTMLSelectElement).value;
-							if (!name) return;
-							emit("add", name);
-							(event.target as HTMLSelectElement).value = "";
+				h("div", {
+					class: "editor-inspector__add",
+					onKeydown: (event: KeyboardEvent) => {
+						if (event.key !== "Escape" || !adding.value) return;
+						event.stopPropagation();
+						closeChoices(true);
+					},
+				}, [
+					h("button", {
+						ref: addButton, type: "button", class: "win-button editor-inspector__add-button",
+						disabled: !rows.length || !catalog.length,
+						"aria-expanded": adding.value, "aria-controls": choicesId,
+						onClick: () => { if (adding.value) closeChoices(true); else openChoices(); },
+					}, "AddComponent"),
+					context.value ? h(Teleport, { to: ".win-root" }, [h("div", {
+						ref: contextMenu, role: "menu", class: "win-menu editor-scene-menu", style: context.value,
+						onKeydown: (event: KeyboardEvent) => {
+							if (event.key === "Escape") { event.stopPropagation(); closeChoices(true); }
 						},
 					}, [
-						h("option", { value: "" }, ""),
-						...catalog.map((name) => h("option", { value: name }, name)),
-					]),
+						h("button", { type: "button", role: "menuitem", class: "win-menu__item", disabled: !catalog.length, onClick: () => openChoices("", true) }, "Add component…"),
+						h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); emit("reset"); } }, "Reset transform"),
+					])]) : null,
+					adding.value ? h(Teleport, { to: ".win-root" }, [h(modal.value ? "dialog" : "div", {
+						ref: popup, id: choicesId, class: ["win-menu editor-inspector__component-popup", modal.value && "editor-inspector__component-dialog"],
+						style: modal.value ? undefined : position.value, "aria-label": "Add component",
+						onCancel: (event: Event) => { event.preventDefault(); closeChoices(true); },
+						onKeydown: (event: KeyboardEvent) => {
+							if (event.key !== "Escape") return;
+							event.stopPropagation();
+							closeChoices(true);
+						},
+					}, [
+						modal.value ? h("div", { class: "editor-inspector__dialog-header" }, [
+							h("strong", "Add component"),
+							h("button", { type: "button", class: "win-button", onClick: () => closeChoices(true) }, "Close"),
+						]) : null,
+						h("input", {
+							type: "search", class: "win-textbox", "aria-label": "Search components", placeholder: "Search components…", value: query.value,
+							onInput: (event: Event) => { query.value = (event.target as HTMLInputElement).value; },
+							onKeydown: (event: KeyboardEvent) => {
+								if (event.key !== "Enter") return;
+								event.preventDefault();
+								const first = categories.values().next().value?.[0];
+								if (first) pick(first.Name);
+							},
+						}),
+						modal.value ? h("div", { class: "editor-inspector__dialog-filters", role: "group", "aria-label": "Component origin" }, ["All", "Custom", "Source", "Engine"].map((name) =>
+							h("button", { type: "button", class: "win-button", "aria-pressed": filterBy.value === name, onClick: () => { filterBy.value = name; } }, name),
+						)) : null,
+						h("div", { class: "editor-inspector__component-list" }, categories.size ? [...categories].map(([category, choices]) =>
+							h("details", { key: category, open: true }, [h("summary", { class: "editor-inspector__category" }, category), ...choices.map((choice) =>
+								h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, filterBy.value === "Source" ? `${choice.Name} — ${choice.Path}` : choice.Name),
+							)]),
+						) : [h("p", "No components found.")]),
+					])]) : null,
 				]),
 			]);
 		};
@@ -117,13 +259,35 @@ export default InspectorPane;
 </script>
 
 <style>
-.editor-inspector { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
-.editor-inspector__row, .editor-inspector__add { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.editor-inspector { display: flex; flex-direction: column; gap: 8px; min-height: 100%; box-sizing: border-box; padding: 8px; }
+.editor-inspector__row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.editor-inspector__add-button { width: 100%; }
+.editor-inspector__component-popup.win-menu { position: fixed; z-index: 3000; display: flex; flex-direction: column; gap: 4px; padding: 4px; box-sizing: border-box; }
+.editor-inspector__component-dialog.win-menu { inset: 0; margin: auto; width: min(640px, calc(100vw - 32px)); height: min(560px, calc(100vh - 32px)); max-width: none; padding: 16px; gap: 8px; color: var(--kit-ink, var(--text)); }
+.editor-inspector__component-dialog:not([open]) { visibility: hidden; }
+.editor-inspector__component-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.editor-inspector__dialog-header { display: flex; align-items: center; justify-content: space-between; }
+.editor-inspector__dialog-filters { display: flex; gap: 4px; flex-wrap: wrap; }
+.editor-inspector__dialog-filters [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -4px; }
+.editor-inspector__component-popup .win-textbox { width: 100%; box-sizing: border-box; }
+.editor-inspector__component-list { overflow: auto; }
+.editor-inspector__category { font-weight: 600; padding: 4px 8px; }
+.editor-inspector__component-list button { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }
+.editor-inspector__component-list button:hover, .editor-inspector__component-list button:focus-visible { background: var(--kit-field, var(--light)); }
 .editor-inspector input, .editor-inspector select { width: 96px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-inspector__actions { display: flex; align-items: center; gap: 8px; }
 .editor-inspector__remove { appearance: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: default; padding: 2px 8px; }
 .editor-inspector__group { min-width: 0; border-radius: 8px; padding: 8px; background: var(--kit-field); }
-.editor-inspector__group summary { cursor: pointer; padding: 8px; border-radius: 8px; background: var(--bb-hover, var(--kit-line)); font-weight: 600; }
+.editor-inspector__heading { display: flex; width: 100%; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border: 0; border-radius: 8px; color: inherit; background: var(--bb-hover, var(--kit-line)); font: inherit; font-weight: 600; text-align: start; }
+.editor-inspector__chevron { display: block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 180ms ease; }
+.editor-inspector__heading[aria-expanded="true"] .editor-inspector__chevron { transform: rotate(45deg); }
+.editor-inspector__disclosure { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 180ms ease; }
+.editor-inspector__disclosure--open { grid-template-rows: 1fr; }
+.editor-inspector__clip { min-height: 0; overflow: hidden; }
+.editor-inspector__disclosure--open .editor-inspector__clip { overflow: clip; overflow-clip-margin: 2px; }
+@media (prefers-reduced-motion: reduce) {
+	.editor-inspector__disclosure, .editor-inspector__chevron { transition: none; }
+}
 .editor-inspector__fields { display: grid; gap: 8px; padding: 8px 4px 0; }
 .editor-inspector__fields input:not([type="checkbox"]), .editor-inspector__fields select { border-radius: 8px; padding: 4px 8px; }
 .editor-inspector__vector { display: grid; grid-template-columns: minmax(64px, 1fr) repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; }

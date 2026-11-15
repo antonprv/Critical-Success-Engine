@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
-import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
+import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -123,6 +123,14 @@ function ProjectFiles() {
 					response.end(JSON.stringify(result));
 				});
 			});
+			server.middlewares.use("/cse-rename", (request, response) => {
+				ReadJson(request, (body) => {
+					const result = RenameProjectEntry(ProjectRoot, typeof body.Path === "string" ? body.Path : "", typeof body.Name === "string" ? body.Name : "");
+					response.statusCode = "Code" in result ? result.Code === "conflict" ? 409 : result.Code === "denied" ? 403 : 500 : 200;
+					response.setHeader("content-type", "application/json");
+					response.end(JSON.stringify(result));
+				});
+			});
 			server.middlewares.use("/cse-folders", (request, response) => {
 				if (request.method === "GET") {
 					const read = ReadFolderStore(ProjectRoot);
@@ -176,7 +184,7 @@ function ReadProject(root) {
 
 function ReadTypeBodies(project, engine) {
 	const types = [];
-	const take = (dir, language) => {
+	const take = (dir, language, isProject) => {
 		const walk = (current) => {
 			let entries = [];
 			try { entries = readdirSync(current); }
@@ -186,15 +194,19 @@ function ReadTypeBodies(project, engine) {
 				const full = join(current, name);
 				if (statSync(full).isDirectory()) walk(full);
 				else if (name.endsWith(language === "csharp" ? ".cs" : ".ts")) {
-					types.push(...TypeBodies(readFileSync(full, "utf8"), language));
+					const path = relative(isProject ? project : engine, full).replaceAll("\\", "/");
+					const category = isProject ? "Project" : path.includes("/") ? path.split("/")[0] : "Engine";
+					types.push(...TypeBodies(readFileSync(full, "utf8"), language).map((entry) => ({
+						...entry, Category: category, ...(isProject ? { Path: path } : {}),
+					})));
 				}
 			}
 		};
 		walk(dir);
 	};
-	take(join(project, "Source"), "ts");
-	take(join(project, "Source"), "csharp");
-	take(engine, "ts");
+	take(join(project, "Source"), "ts", true);
+	take(join(project, "Source"), "csharp", true);
+	take(engine, "ts", false);
 	return types;
 }
 

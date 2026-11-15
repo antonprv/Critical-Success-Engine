@@ -16,8 +16,9 @@ const BrowserList = defineComponent({
 		content: { type: String, default: "[]", ui: "Content" },
 		source: { type: String, default: "[]", ui: "Source" },
 		colors: { type: String, default: "[]", ui: "Colors" },
+		renameResult: { type: String, default: "" },
 	},
-	emits: ["open", "create", "import", "color", "reset"],
+	emits: ["open", "create", "import", "color", "reset", "rename"],
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
@@ -26,6 +27,35 @@ const BrowserList = defineComponent({
 		const search = ref("");
 		const menu = ref<{ x: number; y: number; } | null>(null);
 		const menuElement = ref<HTMLElement>();
+		const editing = ref<{ path: string; name: string; pending: boolean; error: string; }>();
+		const renameInput = ref<HTMLInputElement>();
+		const startRename = (path: string): void => {
+			if (!path || path === root()) return;
+			menu.value = null;
+			editing.value = { path, name: path.replace(/\/$/, "").split("/").at(-1) ?? "", pending: false, error: "" };
+			void nextTick(() => { renameInput.value?.focus(); renameInput.value?.select(); });
+		};
+		watch(() => props.renameResult, (raw) => {
+			if (!raw || !editing.value) return;
+			const result = JSON.parse(raw) as { From: string; Path?: string; Error?: string; };
+			if (result.From !== editing.value.path) return;
+			if (!result.Path) {
+				editing.value.pending = false;
+				editing.value.error = result.Error ?? "Rename failed.";
+				void nextTick(() => renameInput.value?.focus());
+				return;
+			}
+			if (directory.value.startsWith(result.From)) directory.value = result.Path + directory.value.slice(result.From.length);
+			if (result.Path.endsWith("/")) {
+				for (const path of [...expanded.value]) {
+					if (!path.startsWith(result.From)) continue;
+					expanded.value.delete(path);
+					expanded.value.add(result.Path + path.slice(result.From.length));
+				}
+			}
+			selected.value = result.Path;
+			editing.value = undefined;
+		});
 		const outside = (event: PointerEvent): void => {
 			if (!menuElement.value?.contains(event.target as Node)) menu.value = null;
 		};
@@ -47,6 +77,7 @@ const BrowserList = defineComponent({
 			browse(root());
 			search.value = "";
 			menu.value = null;
+			editing.value = undefined;
 		});
 		const folderOf = (path: string): string => {
 			if (!path) return current();
@@ -99,6 +130,7 @@ const BrowserList = defineComponent({
 				else emit("open", selected.value);
 				menu.value = null;
 			}));
+			if (selected.value && selected.value !== root()) groups[1]!.items.push(make("Rename", () => startRename(selected.value)));
 			if (selected.value.endsWith("/")) {
 				groups.push({
 					title: "Color",
@@ -109,6 +141,13 @@ const BrowserList = defineComponent({
 				});
 			}
 			const onKey = (event: KeyboardEvent): void => {
+				if (event.key === "F2") {
+					event.preventDefault();
+					event.stopPropagation();
+					const target = (event.target as Element | null)?.closest<HTMLElement>("[data-browser-path]");
+					startRename(target?.dataset["browserPath"] ?? selected.value);
+					return;
+				}
 				if (event.key === "Escape") { menu.value = null; return; }
 				if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
 					event.preventDefault();
@@ -160,7 +199,7 @@ const BrowserList = defineComponent({
 					h("div", { class: "editor-browser__folder-row" }, [
 						nested.length ? h("button", { type: "button", class: "editor-browser__command", "aria-label": `${isExpanded ? "Collapse" : "Expand"} ${filename(path)}`, "aria-expanded": isExpanded, onClick: toggle }, isExpanded ? "▾" : "▸") : h("span", { class: "editor-browser__tree-spacer" }),
 						h("button", {
-							type: "button", class: "editor-browser__command", "aria-current": active === path ? "location" : undefined, title: path,
+							type: "button", class: "editor-browser__command", "data-browser-path": path, "aria-current": active === path ? "location" : undefined, title: path,
 							onClick: () => browse(path),
 							onContextmenu: (event: MouseEvent) => {
 								event.preventDefault();
@@ -202,11 +241,33 @@ const BrowserList = defineComponent({
 					h("button", { type: "button", class: "editor-browser__command", "aria-label": "Parent folder", disabled: active === root(), onClick: () => browse(parent(active)) }, "↑"),
 					h("span", active),
 				]),
+				editing.value ? h("form", {
+					class: "editor-browser__rename",
+					onSubmit: (event: SubmitEvent) => {
+						event.preventDefault();
+						const draft = editing.value;
+						if (!draft || draft.pending || !draft.name) return;
+						draft.pending = true;
+						emit("rename", JSON.stringify({ Path: draft.path, Name: draft.name }));
+					},
+					onKeydown: (event: KeyboardEvent) => {
+						event.stopPropagation();
+						if (event.key === "Escape" && !editing.value?.pending) editing.value = undefined;
+					},
+				}, [
+					h("input", {
+						ref: renameInput, class: "win-textbox", "aria-label": "New name", value: editing.value.name, disabled: editing.value.pending,
+						onInput: (event: Event) => { if (editing.value) editing.value.name = (event.target as HTMLInputElement).value; },
+					}),
+					h("button", { type: "submit", class: "win-button", disabled: editing.value.pending }, "Rename"),
+					editing.value.error ? h("span", { role: "alert" }, editing.value.error) : null,
+				]) : null,
 				h("div", { class: "editor-browser__items" }, paths.map((path) => {
 					const color = colors.find((entry) => entry.Path === path)?.Color ?? "";
 					return h("button", {
 						type: "button",
 						"aria-label": path,
+						"data-browser-path": path,
 						"aria-pressed": path === selected.value,
 						title: path,
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
@@ -218,7 +279,10 @@ const BrowserList = defineComponent({
 							event.stopPropagation();
 							openMenu(event.clientX, event.clientY, path);
 						},
-						onDragstart: (event: DragEvent) => event.dataTransfer?.setData("text/plain", path),
+						onDragstart: (event: DragEvent) => {
+							event.dataTransfer?.setData("text/plain", path);
+							if (path.startsWith("Source/") && /\.(?:ts|cs)$/i.test(path)) event.dataTransfer?.setData("application/x-cse-source", path);
+						},
 						onDblclick: () => path.endsWith("/") ? browse(path) : emit("open", path),
 						onKeydown: (event: KeyboardEvent) => {
 							if (event.key !== "Enter") return;
@@ -256,6 +320,12 @@ export default BrowserList;
 .editor-browser__directory { display: flex; flex-direction: column; min-height: 0; }
 .editor-browser__location { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); overflow-wrap: anywhere; }
 .editor-browser__location button:disabled { opacity: .45; }
+.editor-browser__rename { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 4px 8px; }
+.editor-browser__rename input { flex: 1; min-width: 0; }
+.editor-browser__rename [role="alert"] { flex-basis: 100%; }
+.editor-browser__tree, .editor-browser__items { user-select: none; }
+.editor-browser__items { grid-template-columns: repeat(auto-fill, minmax(76px, 84px)); gap: 4px; align-content: start; }
+.editor-browser__folder-dot { width: 16px; height: 10px; vertical-align: middle; }
 .editor-browser__path { min-width: 0; display: grid; justify-items: center; gap: 4px; border-radius: 4px; }
 .editor-browser__path:hover { background: var(--bb-hover, var(--cf-hover)); }
 .editor-browser__icon { display: grid; place-items: center; width: 48px; height: 40px; color: var(--kit-ink); border-radius: 4px; background: var(--kit-field); border: 1px solid var(--kit-line); font-size: 10px; }

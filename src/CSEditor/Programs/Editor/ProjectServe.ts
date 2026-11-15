@@ -242,16 +242,14 @@ function ReadLiteral(text: string): Json | null {
 	return null;
 }
 
-export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; }
+export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; Path?: string; Category?: string; }
 
 /** One class body per class declaration, so the inspector can read its fields. */
 export function TypeBodies(source: string, language: "ts" | "csharp"): TypeBody[] {
-	const bodies: TypeBody[] = [];
-	for (const match of source.matchAll(/class\s+([A-Za-z_][A-Za-z0-9_]*)/g)) {
-		const name = match[1]!;
-		const start = match.index ?? 0;
-		const next = source.indexOf("class ", start + 6);
-		bodies.push({ Name: name, Language: language, Text: source.slice(start, next < 0 ? source.length : next) });
-	}
-	return bodies;
+	const declarations = [...source.matchAll(/^[ \t]*(?:(?:export|default|declare|public|internal|private|protected|sealed|partial|static)\s+)*(?:abstract\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)/gm)];
+	return declarations.map((entry, index) => ({
+		Name: entry[1]!,
+		Language: language,
+		Text: source.slice(entry.index, declarations[index + 1]?.index),
+	}));
 }

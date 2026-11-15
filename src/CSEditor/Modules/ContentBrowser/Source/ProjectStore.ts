@@ -71,6 +71,40 @@ export function ReadProjectText(root: string, path: string): string | null {
 	}
 }
 
+/** Renames a project entry in its current directory. */
+export function RenameProjectEntry(root: string, path: string, name: string): WriteResult {
+	const source = RelativePath(path);
+	if (!source || !/^(Content|Source)\/.+/.test(source)) return Denied();
+	if (!name || name.trim() !== name || name.startsWith(".") || /[<>:"/\\|?*\x00-\x1f]/.test(name)
+		|| name.endsWith(".") || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return Denied();
+	const folder = source.endsWith("/");
+	const target = source.slice(0, source.lastIndexOf("/", source.length - (folder ? 2 : 1)) + 1) + name + (folder ? "/" : "");
+	if (source === target) return { Path: source };
+	const from = Place(root, source, "provider");
+	const to = Place(root, target, "provider");
+	if (!from || !to) return Denied();
+	const destination = resolve(dirname(from.full), name);
+	try {
+		const original = lstatSync(resolve(root, source));
+		if (original.isSymbolicLink() || original.isDirectory() !== folder) return Denied();
+		const caseOnly = process.platform === "win32" && source.toLowerCase() === target.toLowerCase();
+		if (existsSync(destination) && !caseOnly) return Conflict();
+		const colors = folder ? ReadFolderStore(root) : undefined;
+		if (colors && "Error" in colors) return { Error: colors.Error, Code: "io" };
+		const moved = colors?.Store.Folders.filter((row) => row.Path.startsWith(source)) ?? [];
+		renameSync(from.full, destination);
+		if (colors && moved.length) {
+			for (const row of moved) row.Path = target + row.Path.slice(source.length);
+			const saved = WriteFolderStore(root, colors.Store);
+			if ("Error" in saved) {
+				renameSync(destination, from.full);
+				return saved;
+			}
+		}
+		return { Path: target };
+	} catch (error) { return IoOrConflict(error); }
+}
+
 /** Saves an existing project document only if its last read text still matches. */
 export function WriteProjectText(root: string, path: string, text: string, expected: string): WriteResult {
 	const relativePath = RelativePath(path);

@@ -2,6 +2,10 @@
 	display: none;
 }
 
+.win-native-frame--menu-controls:has(> .win-native-frame__title) [data-name="Menu"] > .win-menubar { -webkit-app-region: drag; }
+.win-native-frame--menu-controls [data-name="Menu"] :is(button, .win-menu),
+.win-native-frame--menu-controls [data-name="WorkspaceButtons"] button { -webkit-app-region: no-drag; }
+
 [data-name="WorkspaceBar"],
 [data-name="WorkspaceBar"] .win-window,
 [data-name="WorkspaceBar"] .win-window__body,
@@ -42,6 +46,10 @@
 .win-root:not(.win-kit--classic) [data-name="WorkspaceButtons"] .win-bar .win-button--default { color: #172033; background: var(--mode-color); }
 [data-name="WorkspaceButtons"] .win-layout__node--flow { width: auto !important; }
 [data-name="WorkspaceButtons"] .win-button { width: auto; }
+.win-root [data-name="WorkspaceBar"] .win-window__body { padding: 0; }
+[data-name="WorkspaceButtons"] .win-bar { align-items: center; align-content: stretch; flex-wrap: nowrap; overflow: visible; }
+[data-name="WorkspaceButtons"] .win-layout__node--flow { display: flex; flex: 0 0 auto; align-items: center; }
+[data-name="WorkspaceButtons"] .win-button { white-space: nowrap; }
 
 .win-root:not(.win-kit--classic) [data-name="WorkspaceButtons"] .win-bar[data-indicator] .win-button--default { background: transparent; }
 .win-root:not(.win-kit--classic) [data-name="WorkspaceButtons"] .win-bar[data-indicator]::before {
@@ -97,8 +105,8 @@
 [data-name="ToolBar"] > .win-bar { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 [data-name="ToolBar"] > .win-bar > .win-layout__node--flow { flex-shrink: 0; }
 [data-name="ToolBar"] > .win-bar > .win-layout__node--flow { width: 32px !important; }
-[data-name="ToolBar"] .win-button { min-width: 0; font-size: 0; padding: 0; }
-[data-name="ToolBar"] .win-button::before { content: ""; display: inline-block; vertical-align: middle; width: 16px; height: 16px; background: currentColor; mask: var(--tool-icon) center / contain no-repeat; }
+[data-name="ToolBar"] .win-button { position: relative; min-width: 0; font-size: 0; padding: 0; }
+[data-name="ToolBar"] .win-button::before { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; background: currentColor; mask: var(--tool-icon) center / contain no-repeat; }
 [data-name="BtnMove"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v18M3%2012h18M9%206l3-3%203%203M9%2018l3%203%203-3M6%209l-3%203%203%203m12-6%203%203-3%203%22%2F%3E%3C%2Fsvg%3E"); }
 [data-name="BtnRotate"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%208a8%208%200%201%200%201%208M20%203v5h-5%22%2F%3E%3C%2Fsvg%3E"); }
 [data-name="BtnScale"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M13%204h7v7M20%204l-9%209%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%227%22%2F%3E%3C%2Fsvg%3E"); }
@@ -112,6 +120,18 @@
 :is([data-name="TabBar"], [data-name="BrowserBar"], [data-name="ConsoleBar"]) > .win-bar {
 	background: color-mix(in srgb, var(--kit-panel, var(--face)) 88%, black);
 }
+[data-name="ConsoleDock"] > .win-window,
+[data-name="ConsoleDock"] > .win-window > .win-window__body,
+[data-name="ConsoleBar"] > .win-bar { background: transparent; box-shadow: none; }
+.win-kit--babylon :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) {
+	background: transparent;
+	border-radius: var(--bb-radius);
+	overflow: clip;
+}
+.win-kit--babylon [data-name="WorkWindow"] [data-name="TabBar"] { height: 32px !important; }
+.win-kit--babylon [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; background: #141922; }
+.win-kit--classic .editor-browser__tree { border-inline-end-color: var(--control-border, var(--shadow)); background: color-mix(in srgb, var(--face) 94%, var(--shadow)); }
+.win-kit--classic .editor-browser__path--selected { box-shadow: inset 0 0 0 1px var(--select); background: color-mix(in srgb, var(--select) 14%, var(--face)); }
 .win-root:not(.win-kit--classic) :is([data-name="TabBar"], [data-name="ConsoleBar"], [data-name="ToolBar"]) .win-button:not(.win-button--default) {
 	background: var(--kit-panel);
 	color: var(--kit-ink);
@@ -204,7 +224,7 @@
 }
 .win-root [data-name="PageConsole"] textarea.win-textbox[readonly] { height: 100%; resize: none; background: color-mix(in srgb, var(--kit-field, var(--face)) 88%, black); color: var(--kit-ink, var(--text)); }
 .win-kit--classic .editor-inspector__group { border: 1px solid var(--shadow); background: var(--face); border-radius: 0; }
-.win-kit--classic .editor-inspector__group summary { background: var(--light); border-radius: 0; }
+.win-kit--classic .editor-inspector__heading { background: var(--light); border-radius: 0; }
 .win-kit--classic .editor-inspector .editor-inspector__fields input:not([type="checkbox"]) { border-radius: 0; }
 .editor-inspector__row > .win-button { min-width: 0; min-height: 24px; padding: 0 8px; }
 .editor-scene-menu { position: fixed; z-index: 3000; display: grid; min-width: 144px; }

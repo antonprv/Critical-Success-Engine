@@ -6,7 +6,7 @@ import type { WindowChromeApi, WindowChromeState, WindowCommand } from "../../..
 import { UseKit } from "../Core/KitContext";
 
 declare global { interface Window { cseWindow?: WindowChromeApi; } }
-const props = withDefaults(defineProps<{ title: string; always?: boolean; canvas?: HTMLCanvasElement | null; }>(), { always: false });
+const props = withDefaults(defineProps<{ title: string; always?: boolean; canvas?: HTMLCanvasElement | null; controlsInMenu?: boolean; }>(), { always: false });
 const native = window.cseWindow;
 const kit = UseKit();
 const backdrop = ref(false);
@@ -52,9 +52,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<section v-if="native || always" class="win-window win-native-frame" :class="{ 'win-native-frame--game': canvas, 'win-native-frame--aero': backdrop, 'win-window--inactive': !active, 'win-native-frame--fullscreen': state.Fullscreen }">
-		<header v-if="!state.Fullscreen" class="win-window__titlebar win-native-frame__title" @dblclick="Command('maximize')">
-			<span class="win-window__title">{{ title }}</span>
+	<section v-if="native || always" class="win-window win-native-frame" :class="{ 'win-native-frame--game': canvas, 'win-native-frame--aero': backdrop, 'win-window--inactive': !active, 'win-native-frame--fullscreen': state.Fullscreen, 'win-native-frame--menu-controls': controlsInMenu }">
+		<header v-if="!state.Fullscreen && (!controlsInMenu || native)" class="win-window__titlebar win-native-frame__title" @dblclick="Command('maximize')">
+			<span v-if="!controlsInMenu" class="win-window__title">{{ title }}</span>
 			<template v-if="native">
 				<button type="button" class="win-window__button win-window__button--minimize" aria-label="Minimize" @dblclick.stop @click="Command('minimize')" />
 				<button type="button" class="win-window__button" :class="state.Maximized ? 'win-window__button--restore' : 'win-window__button--maximize'" :aria-label="state.Maximized ? 'Restore' : 'Maximize'" @dblclick.stop @click="Command('maximize')" />
@@ -73,6 +73,20 @@ onBeforeUnmount(() => {
 .win-native-frame--game canvas { pointer-events: auto; }
 .win-native-frame__title .win-window__button { -webkit-app-region: no-drag; }
 .win-native-frame > .win-window__body.win-native-frame__body { position: relative; padding: 0; gap: 0; overflow: hidden; }
+.win-root > .win-window.win-native-frame--menu-controls { padding: 0; border: 0; border-radius: 0; }
+.win-root > .win-window.win-native-frame--menu-controls > .win-native-frame__title {
+	position: absolute;
+	inset: 0 0 auto auto;
+	z-index: 2;
+	height: 28px;
+	width: max-content;
+	margin: 0;
+	padding: 0 4px;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
 .win-root > .win-window.win-native-frame.win-native-frame--fullscreen { padding: 0; border: 0; border-radius: 0; }
 .win-root > .win-native-frame.win-native-frame--fullscreen > .win-native-frame__body { border: 0; border-radius: 0; }
 /* Only the native glass frame exposes the OS backdrop; its client area stays opaque. */

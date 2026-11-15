@@ -3,6 +3,7 @@
 
 import { Application } from "@cse/program";
 import { EditorForm, ActiveEditor } from "./EditorForm";
+import type { TypeBody } from "../ProjectServe";
 
 export async function main(): Promise<void> {
 	await Application.Run(EditorForm, "EditorShell");
@@ -15,7 +16,7 @@ export async function main(): Promise<void> {
 		if (ActiveEditor) await ActiveEditor.OpenScene();
 		const types = await fetch("/cse-types.json");
 		if (types.ok && ActiveEditor) {
-			const library = await types.json() as { Types?: { Name: string; Language: "ts" | "csharp"; Text: string; }[]; };
+			const library = await types.json() as { Types?: TypeBody[]; };
 			if (library.Types) ActiveEditor.UseTypes(library.Types);
 		}
 		if (ActiveEditor) await ActiveEditor.LoadFolders();

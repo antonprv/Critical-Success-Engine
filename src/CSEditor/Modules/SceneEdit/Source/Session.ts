@@ -292,12 +292,6 @@ export class EditorSession {
 				}
 				rows.push(FieldRow(field.Name, head, field.Editable, value));
 			}
-			for (const [key, value] of Object.entries(component.Props)) {
-				const head = `${component.Type}.${key}`;
-				if (rows.some((row) => row.Declared === head || row.Declared.startsWith(`${head}/`))) continue;
-				if (value !== null && typeof value === "object") Flatten(rows, key, head, value, false);
-				else rows.push(FieldRow(key, head, false, value));
-			}
 		}
 		return rows;
 	}

@@ -13,8 +13,8 @@ import { EditorSession, SampleContent, SampleSource } from "../../../Modules/Sce
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { LoadFolderStore, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
-import { DocumentWidgets } from "../ProjectServe";
+import { LoadFolderStore, RenameEntry, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
@@ -94,11 +94,12 @@ export class EditorForm extends Form {
 	private readonly _folders = new FolderIndex();
 	private _designPath = "";
 	private _saveRequest = 0;
+	private _renameRequest = 0;
 	private _cameraRequest = 0;
 	private _snap = false;
 	private _sceneFile: SceneDocument | null = null;
 	private _openSceneRequest = 0;
-	private _types: { Name: string; Language: "ts" | "csharp"; Text: string; }[] = [];
+	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private _pluginTab: PluginTab | null = null;
 	private readonly _loadedPlugins = new Set<string>();
@@ -181,6 +182,7 @@ export class EditorForm extends Form {
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
+		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
 		this.On("BrowserList", "import", (name) => this.ImportBrowserItem(String(name)));
 		this.On("BrowserList", "color", (payload) => this.ColorFolder(String(payload)));
@@ -744,6 +746,24 @@ export class EditorForm extends Form {
 		this.Status(saved.Path);
 	}
 
+	public async RenameBrowserEntry(payload: string): Promise<void> {
+		const request = JSON.parse(payload) as { Path: string; Name: string; };
+		const browser = this.Widget<ProjectProp>("BrowserList");
+		const matches = (path: string): boolean => path === request.Path || (request.Path.endsWith("/") && path.startsWith(request.Path));
+		const openPaths = [this._sceneFile?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
+		const result = openPaths.some(matches) ? { Error: "Close the open document before renaming it." } : await RenameEntry(request.Path, request.Name);
+		if ("Path" in result) {
+			const renamed = (path: string): string => matches(path) ? result.Path + path.slice(request.Path.length) : path;
+			this._content = this._content.map(renamed);
+			this._source = this._source.map(renamed);
+			this._types = this._types.map((entry) => entry.Path ? { ...entry, Path: renamed(entry.Path) } : entry);
+			if (request.Path.endsWith("/")) this._folders.Move(request.Path, result.Path);
+			this.ShowEntity();
+		}
+		this.Status("Path" in result ? result.Path : result.Error);
+		browser.SetProp("renameResult", JSON.stringify({ From: request.Path, ...result, Revision: ++this._renameRequest }));
+	}
+
 	/** Reports why an import did not run. It never claims the file was converted. */
 	public ImportBrowserItem(name: string): void {
 		this.Status(DiagnoseImport(name).Diagnostic);
@@ -991,7 +1011,7 @@ export class EditorForm extends Form {
 	}
 
 	/** Attaches class source so the inspector can show that component's fields. */
-	public UseTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
+	public UseTypes(entries: readonly TypeBody[]): void {
 		if (entries.length === 0) return;
 		this._types = [...entries];
 		this._session.SetTypes(entries);
@@ -1007,7 +1027,10 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("ViewportHost").SetProp("selected", this._session.Selected);
 		const inspector = this.Widget<ProjectProp>("InspectorPane");
 		inspector.SetProp("rows", JSON.stringify(this._session.Rows()));
-		inspector.SetProp("catalog", JSON.stringify(this._session.Catalog.map((kind) => kind.Name)));
+		inspector.SetProp("catalog", JSON.stringify(this._session.Catalog.map((kind) => {
+			const source = this._types.find((entry) => entry.Name === kind.Name && entry.Language === kind.Language);
+			return { Name: kind.Name, Category: source?.Category ?? "Components", Path: source?.Path };
+		})));
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));

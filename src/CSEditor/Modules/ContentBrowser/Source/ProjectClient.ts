@@ -11,6 +11,9 @@ export async function SaveNewFile(path: string, text: string): Promise<{ Path: s
 export async function SaveNewFolder(path: string): Promise<{ Path: string; } | { Error: string; }> {
 	return Post("/cse-create", { Path: path, Folder: true });
 }
+export function RenameEntry(path: string, name: string): Promise<{ Path: string; } | { Error: string; }> {
+	return Post("/cse-rename", { Path: path, Name: name });
+}
 
 export async function LoadFolderStore(): Promise<FolderRead> {
 	try {

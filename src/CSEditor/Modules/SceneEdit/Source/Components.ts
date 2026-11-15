@@ -10,14 +10,22 @@ export interface ComponentKind {
 
 /** Classes that extend the engine component. A class that does not is absent. */
 export function ComponentCatalog(typescript: string, csharp: string): ComponentKind[] {
-	const kinds: ComponentKind[] = [];
-	for (const match of typescript.matchAll(/class\s+([A-Za-z_][A-Za-z0-9_]*)\s+extends\s+Component\b/g)) {
-		kinds.push({ Name: match[1]!, Language: "ts" });
-	}
-	for (const match of csharp.matchAll(/class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*Component\b/g)) {
-		kinds.push({ Name: match[1]!, Language: "csharp" });
-	}
-	return kinds;
+	const collect = (text: string, language: ComponentKind["Language"], declaration: RegExp): ComponentKind[] => {
+		const classes = [...text.matchAll(declaration)];
+		const known = new Set(["Component"]);
+		for (let previous = 0; previous !== known.size;) {
+			previous = known.size;
+			for (const entry of classes) {
+				if (known.has(entry[3]!)) known.add(entry[2]!);
+			}
+		}
+		return classes.filter((entry) => !entry[1] && known.has(entry[3]!))
+			.map((entry) => ({ Name: entry[2]!, Language: language }));
+	};
+	return [
+		...collect(typescript, "ts", /\b(abstract\s+)?class\s+(\w+)(?:<[^>]*>)?\s+extends\s+(\w+)\b/g),
+		...collect(csharp, "csharp", /\b(abstract\s+)?class\s+(\w+)(?:<[^>]*>)?\s*:\s*(\w+)\b/g),
+	];
 }
 
 export interface AddResult {

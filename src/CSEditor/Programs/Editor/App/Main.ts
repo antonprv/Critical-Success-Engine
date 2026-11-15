@@ -47,6 +47,7 @@ function TrackWorkspaceIndicator(): void {
 
 void StartProgram(document.getElementById("program")!, {
 	Name: "Editor",
+	WindowControlsInMenu: true,
 	Manifest: manifest,
 	Documents: { "EditorShell.ui.json": editorText },
 	Components: {
