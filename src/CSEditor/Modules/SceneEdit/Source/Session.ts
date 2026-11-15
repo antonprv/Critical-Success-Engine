@@ -53,7 +53,7 @@ export interface InspectorRow {
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	/** A boolean value is a checkbox. Reset is the transform action. */
-	Kind?: "bool" | "reset";
+	Kind?: "bool" | "reset" | "component";
 }
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
@@ -262,6 +262,15 @@ export class EditorSession {
 			}
 		}
 		rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
+		if (entity.Helper === "StaticBox") {
+			rows.push(
+				{ Name: "MeshRenderer", Declared: "StaticBox.MeshRenderer", Editable: false, Text: "", Kind: "component" },
+				{ Name: "Mesh", Declared: "StaticBox.Mesh", Editable: false, Text: "Box" },
+				{ Name: "Color", Declared: "StaticBox.Color", Editable: false, Text: entity.Color?.join(", ") ?? "Set in Code" },
+				{ Name: "StaticBody", Declared: "StaticBox.StaticBody", Editable: false, Text: "", Kind: "component" },
+				{ Name: "Shape", Declared: "StaticBox.Shape", Editable: false, Text: "Box" },
+			);
+		}
 		for (const component of entity.Components) {
 			rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
 			const className = component.Type.split(".").pop() ?? component.Type;

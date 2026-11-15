@@ -12,6 +12,8 @@ export interface TextComponent {
 }
 
 export interface TextEntity {
+	/** Scene helper that supplies runtime components outside the literal list. */
+	Helper?: "StaticBox";
 	Name: string;
 	Position?: [number, number, number];
 	/** Quaternion x, y, z, w from Entity.Transform.Rotation. */

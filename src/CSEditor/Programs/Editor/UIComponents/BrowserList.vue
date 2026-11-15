@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, nextTick, ref, Teleport } from "vue";
+import { defineComponent, h, nextTick, ref, Teleport, watch, type VNode } from "vue";
 import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/Factories";
 
 const Palette = ["Gold", "Blue", "Green", "Red"];
@@ -21,11 +21,26 @@ const BrowserList = defineComponent({
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
+		const directory = ref("");
+		const expanded = ref(new Set<string>());
 		const search = ref("");
 		const menu = ref<{ x: number; y: number; } | null>(null);
 		const root = (): string => props.mode === "source" ? "Source/" : "Content/";
+		const current = (): string => directory.value || root();
+		const browse = (path: string): void => {
+			directory.value = path;
+			selected.value = "";
+			for (let ancestor = path; ancestor; ancestor = ancestor.slice(0, ancestor.lastIndexOf("/", ancestor.length - 2) + 1)) {
+				expanded.value.add(ancestor);
+			}
+		};
+		watch(() => props.mode, () => {
+			browse(root());
+			search.value = "";
+			menu.value = null;
+		});
 		const folderOf = (path: string): string => {
-			if (!path) return root();
+			if (!path) return current();
 			if (path.endsWith("/")) return path;
 			const cut = path.lastIndexOf("/");
 			return cut < 0 ? root() : path.slice(0, cut + 1);
@@ -40,7 +55,23 @@ const BrowserList = defineComponent({
 			menu.value = null;
 		};
 		return () => {
-			const paths = JSON.parse(props.mode === "source" ? props.source : props.content) as string[];
+			const items = JSON.parse(props.mode === "source" ? props.source : props.content) as string[];
+			const folders = new Set([root()]);
+			const files = new Set<string>();
+			for (const path of items) {
+				if (!path.startsWith(root()) || path.split("/").some((segment) => segment.startsWith("."))) continue;
+				if (!path.endsWith("/")) files.add(path);
+				for (let index = path.indexOf("/", root().length); index >= 0; index = path.indexOf("/", index + 1)) {
+					folders.add(path.slice(0, index + 1));
+				}
+			}
+			const parent = (path: string): string => path.slice(0, path.lastIndexOf("/", path.length - (path.endsWith("/") ? 2 : 1)) + 1);
+			const filename = (path: string): string => path.slice(parent(path).length).replace(/\/$/, "");
+			const children = (paths: Iterable<string>, path: string): string[] =>
+				[...paths].filter((item) => parent(item) === path).sort((a, b) => filename(a).localeCompare(filename(b)));
+			const active = folders.has(current()) ? current() : root();
+			const paths = [...children(folders, active), ...children(files, active)]
+				.filter((path) => filename(path).toLowerCase().includes(search.value.toLowerCase()));
 			const colors = JSON.parse(props.colors) as { Path: string; Color: string; }[];
 			const target = folderOf(selected.value);
 			const make = (label: string, run: () => void): { label: string; run: () => void; } => ({ label, run });
@@ -84,7 +115,33 @@ const BrowserList = defineComponent({
 					onClick: item.run,
 				}, item.label)),
 			])) : null;
-			const root = document.querySelector(".win-root");
+			const tree = (path: string): VNode => {
+				const nested = children(folders, path);
+				const isExpanded = expanded.value.has(path) || (path === root() && !directory.value);
+				const toggle = (): void => {
+					if (isExpanded) {
+						if (!directory.value) directory.value = root();
+						expanded.value.delete(path);
+					} else expanded.value.add(path);
+				};
+				const color = colors.find((entry) => entry.Path === path)?.Color ?? "";
+				return h("li", { key: path }, [
+					h("div", { class: "editor-browser__folder-row" }, [
+						nested.length ? h("button", { type: "button", class: "editor-browser__command", "aria-label": `${isExpanded ? "Collapse" : "Expand"} ${filename(path)}`, "aria-expanded": isExpanded, onClick: toggle }, isExpanded ? "▾" : "▸") : h("span", { class: "editor-browser__tree-spacer" }),
+						h("button", {
+							type: "button", class: "editor-browser__command", "aria-current": active === path ? "location" : undefined, title: path,
+							onClick: () => browse(path),
+							onContextmenu: (event: MouseEvent) => {
+								event.preventDefault();
+								event.stopPropagation();
+								openMenu(event.clientX, event.clientY, path);
+							},
+						}, [h("span", { class: "editor-browser__folder-dot", "aria-hidden": "true", style: { backgroundColor: Stripe[color] } }), filename(path)]),
+					]),
+					isExpanded && nested.length ? h("ul", nested.map(tree)) : null,
+				]);
+			};
+			const overlay = document.querySelector(".win-root");
 			return h("div", {
 				class: "editor-browser",
 				"data-browser-list": "true",
@@ -107,7 +164,14 @@ const BrowserList = defineComponent({
 				h("button", { type: "button", class: "editor-browser__command", onClick: (event: MouseEvent) => openMenu(event.clientX, event.clientY, selected.value) }, "New"),
 				h("input", { type: "search", placeholder: "Search assets…", "aria-label": "Search assets", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }),
 				]),
-				h("div", { class: "editor-browser__items" }, paths.filter((path) => path.toLowerCase().includes(search.value.toLowerCase())).map((path) => {
+			h("div", { class: "editor-browser__body" }, [
+				h("nav", { class: "editor-browser__tree", "aria-label": "Asset folders", onKeydown: (event: KeyboardEvent) => { if (event.key.startsWith("Arrow")) event.stopPropagation(); } }, [h("ul", [tree(root())])]),
+				h("div", { class: "editor-browser__directory" }, [
+				h("div", { class: "editor-browser__location" }, [
+					h("button", { type: "button", class: "editor-browser__command", "aria-label": "Parent folder", disabled: active === root(), onClick: () => browse(parent(active)) }, "↑"),
+					h("span", active),
+				]),
+				h("div", { class: "editor-browser__items" }, paths.map((path) => {
 					const color = colors.find((entry) => entry.Path === path)?.Color ?? "";
 					return h("button", {
 						type: "button",
@@ -123,10 +187,18 @@ const BrowserList = defineComponent({
 							openMenu(event.clientX, event.clientY, path);
 						},
 						onDragstart: (event: DragEvent) => event.dataTransfer?.setData("text/plain", path),
-						onDblclick: () => emit("open", path),
+						onDblclick: () => path.endsWith("/") ? browse(path) : emit("open", path),
+						onKeydown: (event: KeyboardEvent) => {
+							if (event.key !== "Enter") return;
+							event.preventDefault();
+							if (path.endsWith("/")) browse(path);
+							else emit("open", path);
+						},
 					}, [h("span", { class: ["editor-browser__icon", path.endsWith("/") ? "editor-browser__icon--folder" : ""], "aria-hidden": "true" }, path.endsWith("/") ? "" : path.endsWith(".ui.json") ? "UI" : path.split(".").at(-1)?.toUpperCase()), h("span", { class: "editor-browser__filename" }, path.replace(/\/$/, "").split("/").at(-1))]);
 				})),
-				menuNode && root ? h(Teleport, { to: root }, [menuNode]) : menuNode,
+				]),
+			]),
+				menuNode && overlay ? h(Teleport, { to: overlay }, [menuNode]) : menuNode,
 			]);
 		};
 	},
@@ -140,6 +212,18 @@ export default BrowserList;
 .editor-browser__toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); }
 .editor-browser__toolbar input[type="search"] { margin-inline-start: auto; min-width: 0; max-width: 45%; color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; }
 .editor-browser__items { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 8px; overflow: auto; }
+.editor-browser__body { display: grid; grid-template-columns: clamp(112px, 22%, 224px) minmax(0, 1fr); min-height: 0; flex: 1; }
+.editor-browser__tree { overflow: auto; border-inline-end: 1px solid var(--kit-line); padding: 4px; }
+.editor-browser__tree ul { list-style: none; margin: 0; padding: 0; }
+.editor-browser__tree ul ul { padding-inline-start: 12px; }
+.editor-browser__folder-row { display: flex; align-items: center; }
+.editor-browser__tree-spacer { flex: 0 0 24px; }
+.editor-browser__folder-row button { white-space: nowrap; }
+.editor-browser__folder-row [aria-current] { background: var(--bb-hover, var(--kit-field)); border-radius: 4px; }
+.editor-browser__folder-dot { display: inline-block; width: 12px; height: 8px; margin-inline-end: 8px; border-radius: 2px; background: #ad8747; }
+.editor-browser__directory { display: flex; flex-direction: column; min-height: 0; }
+.editor-browser__location { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); overflow-wrap: anywhere; }
+.editor-browser__location button:disabled { opacity: .45; }
 .editor-browser__path { min-width: 0; display: grid; justify-items: center; gap: 4px; border-radius: 4px; }
 .editor-browser__path:hover { background: var(--bb-hover, var(--cf-hover)); }
 .editor-browser__icon { display: grid; place-items: center; width: 48px; height: 40px; color: var(--kit-ink); border-radius: 4px; background: var(--kit-field); border: 1px solid var(--kit-line); font-size: 10px; }

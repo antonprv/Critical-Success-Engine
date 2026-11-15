@@ -84,6 +84,7 @@ function Entries(text: string): Entry[] {
 				names.add(name.text);
 				const entry: Entry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [] };
 				if (node.expression.text === "StaticBox") {
+					entry.Entity.Helper = "StaticBox";
 					for (const [key, slot] of [["Size", 1], ["Position", 2], ["Color", 3]] as const) {
 						const value = node.arguments[slot] && Literal(node.arguments[slot]!);
 						if (Triple(value)) entry.Entity[key] = value;
