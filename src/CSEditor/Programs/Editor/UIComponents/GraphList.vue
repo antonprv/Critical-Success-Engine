@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, ref } from "vue";
+import { UseSceneContextMenu } from "./SceneContextMenu";
 
 /** Entity names in the graph. One click selects that entity. */
 const GraphList = defineComponent({
@@ -10,15 +11,18 @@ const GraphList = defineComponent({
 	props: {
 		names: { type: String, default: "[]", ui: "Names" },
 		selected: { type: String, default: "", ui: "Selected" },
+		canPaste: { type: Boolean, default: false },
 	},
-	emits: ["select", "drop", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste"],
+	emits: ["select", "drop", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste", "sceneCommand"],
 	setup(props, { emit }) {
 		const search = ref("");
+		const context = UseSceneContextMenu((command) => emit("sceneCommand", command));
 		return () => {
 			const names = (JSON.parse(props.names) as string[]).filter((name) => name.toLowerCase().includes(search.value.toLowerCase()));
 			return h("div", {
 				class: "editor-graph",
 				"data-graph-list": "true",
+				onContextmenu: (event: MouseEvent) => context.Open(event, false, props.canPaste),
 				onDragover: (event: DragEvent) => event.preventDefault(),
 				onDrop: (event: DragEvent) => {
 					event.preventDefault();
@@ -26,6 +30,10 @@ const GraphList = defineComponent({
 				},
 				tabindex: 0,
 				onKeydown: (event: KeyboardEvent) => {
+					if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+						context.Open(event, Boolean(props.selected), props.canPaste);
+						return;
+					}
 					if (event.key === "Delete" || event.key === "Backspace") {
 						event.preventDefault();
 						emit("delete");
@@ -102,7 +110,11 @@ const GraphList = defineComponent({
 				"aria-pressed": name === props.selected,
 				class: ["editor-graph__item", name === props.selected ? "editor-graph__item--selected" : ""],
 				onClick: () => emit("select", name),
-			}, name))]);
+				onContextmenu: (event: MouseEvent) => {
+					emit("select", name);
+					context.Open(event, true, props.canPaste);
+				},
+			}, name)), context.Render()]);
 		};
 	},
 });

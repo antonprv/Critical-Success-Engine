@@ -3,6 +3,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import type { GizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import { UseSceneContextMenu } from "./SceneContextMenu";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
 const ViewportHost = defineComponent({
@@ -17,12 +18,15 @@ const ViewportHost = defineComponent({
 		snap: { type: Boolean, default: false, ui: "Snap" },
 		selected: { type: String, default: "", ui: "Selected" },
 		cameraRequest: { type: String, default: "" },
+		canPaste: { type: Boolean, default: false },
 	},
-	emits: ["select", "transform", "undo", "redo"],
+	emits: ["select", "transform", "undo", "redo", "sceneCommand"],
 	setup(props, { emit }) {
 		const note = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
 		const overlay = ref<SVGSVGElement | null>(null);
+		const context = UseSceneContextMenu((command) => emit("sceneCommand", command));
+		let rightDown: { x: number; y: number; } | undefined;
 		let generation = 0;
 		let cancel = { cancelled: false };
 		let view: EditorView | null = null;
@@ -102,7 +106,21 @@ const ViewportHost = defineComponent({
 				tabindex: 0,
 				"aria-label": "Scene view",
 				ref: canvas,
+				onPointerdown: (event: PointerEvent) => {
+					if (event.button === 2) rightDown = { x: event.clientX, y: event.clientY };
+				},
+				onContextmenu: (event: MouseEvent) => {
+					event.preventDefault();
+					const start = rightDown;
+					rightDown = undefined;
+					if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 3) return;
+					context.Open(event, Boolean(view?.Pick?.(event)), props.canPaste);
+				},
 				onKeydown: (event: KeyboardEvent) => {
+					if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+						context.Open(event, Boolean(props.selected), props.canPaste);
+						return;
+					}
 					if (event.code === "KeyF" && !event.ctrlKey && !event.metaKey && !event.altKey) {
 						event.preventDefault();
 						frame(true);
@@ -116,6 +134,7 @@ const ViewportHost = defineComponent({
 				},
 			}),
 			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
+				context.Render(),
 				props.active && visible.some((mark) => !mark.Size) ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
 				note.value || limitation ? h("p", { class: "editor-viewport__note", role: "status" }, note.value || limitation) : null,
 			]);

@@ -64,6 +64,9 @@ void StartProgram(document.getElementById("program")!, {
 	Main: main,
 }).then(() => {
 	TrackWorkspaceIndicator();
+	for (const button of document.querySelectorAll<HTMLButtonElement>('[data-name="ToolBar"] .win-button')) {
+		button.title = button.textContent?.trim() ?? "";
+	}
 	document.documentElement.dataset["cseReady"] = "1";
 }, (error: Error) => {
 	console.error(`The editor did not start: ${error.stack ?? error.message}`);

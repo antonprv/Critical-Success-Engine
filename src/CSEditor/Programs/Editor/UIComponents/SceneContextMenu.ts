@@ -1,0 +1,64 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { h, nextTick, onBeforeUnmount, ref, Teleport } from "vue";
+
+export type SceneCommand = "create" | "focus" | "frame-all" | "duplicate" | "copy" | "cut" | "paste" | "delete";
+
+export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
+	const menu = ref<{ x: number; y: number; entity: boolean; paste: boolean; }>();
+	const popup = ref<HTMLElement>();
+	let trigger: HTMLElement | undefined;
+	const dismiss = (restore = false): void => {
+		if (!menu.value) return;
+		menu.value = undefined;
+		document.removeEventListener("pointerdown", outside, true);
+		if (restore) trigger?.focus();
+	};
+	const outside = (event: PointerEvent): void => {
+		if (!popup.value?.contains(event.target as Node)) dismiss();
+	};
+	onBeforeUnmount(() => dismiss());
+	return {
+		Open(event: MouseEvent | KeyboardEvent, entity: boolean, paste: boolean): void {
+			event.preventDefault();
+			event.stopPropagation();
+			trigger = event.target instanceof HTMLElement ? event.target : undefined;
+			const bounds = trigger?.getBoundingClientRect();
+			menu.value = {
+				x: event instanceof MouseEvent ? event.clientX : bounds?.left ?? 0,
+				y: event instanceof MouseEvent ? event.clientY : bounds?.bottom ?? 0,
+				entity, paste,
+			};
+			document.addEventListener("pointerdown", outside, true);
+			void nextTick(() => {
+				const node = popup.value;
+				if (!node || !menu.value) return;
+				node.style.left = `${Math.max(0, Math.min(menu.value.x, window.innerWidth - node.offsetWidth))}px`;
+				node.style.top = `${Math.max(0, Math.min(menu.value.y, window.innerHeight - node.offsetHeight))}px`;
+				node.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+			});
+		},
+		Render() {
+			const state = menu.value;
+			if (!state) return null;
+			const items: [SceneCommand, string, boolean?][] = state.entity
+				? [["focus", "Focus"], ["duplicate", "Clone"], ["copy", "Copy"], ["cut", "Cut"], ["paste", "Paste", !state.paste], ["delete", "Remove"]]
+				: [["create", "Add entity"], ["paste", "Paste", !state.paste], ["frame-all", "Frame All"]];
+			return h(Teleport, { to: ".win-root" }, [h("div", {
+				ref: popup, class: "win-menu editor-scene-menu", role: "menu", "aria-label": "Scene commands",
+				onKeydown: (event: KeyboardEvent) => {
+					if (event.key === "Escape") { event.stopPropagation(); dismiss(true); return; }
+					if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+					event.preventDefault();
+					const buttons = [...(popup.value?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+					const step = event.key === "ArrowDown" ? 1 : -1;
+					buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length]?.focus();
+				},
+			}, items.map(([command, label, disabled]) => h("button", {
+				type: "button", role: "menuitem", class: "win-menu__item", disabled,
+				onClick: () => { dismiss(true); run(command); },
+			}, label)))]);
+		},
+	};
+}

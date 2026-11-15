@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, nextTick, ref, Teleport, watch, type VNode } from "vue";
+import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, watch, type VNode } from "vue";
 import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/Factories";
 
 const Palette = ["Gold", "Blue", "Green", "Red"];
@@ -25,6 +25,15 @@ const BrowserList = defineComponent({
 		const expanded = ref(new Set<string>());
 		const search = ref("");
 		const menu = ref<{ x: number; y: number; } | null>(null);
+		const menuElement = ref<HTMLElement>();
+		const outside = (event: PointerEvent): void => {
+			if (!menuElement.value?.contains(event.target as Node)) menu.value = null;
+		};
+		watch(menu, (value) => {
+			if (value) document.addEventListener("pointerdown", outside, true);
+			else document.removeEventListener("pointerdown", outside, true);
+		});
+		onBeforeUnmount(() => document.removeEventListener("pointerdown", outside, true));
 		const root = (): string => props.mode === "source" ? "Source/" : "Content/";
 		const current = (): string => directory.value || root();
 		const browse = (path: string): void => {
@@ -48,7 +57,13 @@ const BrowserList = defineComponent({
 		const openMenu = (x: number, y: number, path: string): void => {
 			selected.value = path;
 			menu.value = { x, y };
-			void nextTick(() => document.querySelector<HTMLElement>("[data-browser-menu] [role='menuitem']")?.focus());
+			void nextTick(() => {
+				const node = menuElement.value;
+				if (!node || !menu.value) return;
+				node.style.left = `${Math.max(0, Math.min(x, window.innerWidth - node.offsetWidth))}px`;
+				node.style.top = `${Math.max(0, Math.min(y, window.innerHeight - node.offsetHeight))}px`;
+				node.querySelector<HTMLElement>("[role='menuitem']")?.focus();
+			});
 		};
 		const create = (kind: string): void => {
 			emit("create", JSON.stringify({ Kind: kind, Name: name.value, Folder: folderOf(selected.value) }));
@@ -79,6 +94,11 @@ const BrowserList = defineComponent({
 				{ title: "New", items: (target.startsWith("Source/") ? SourceMenu : ContentMenu).map(([kind, label]) => make(label, () => create(kind))) },
 				{ title: "File", items: [make("Import", () => { emit("import", name.value); menu.value = null; })] },
 			];
+			if (selected.value) groups[1]!.items.unshift(make("Open", () => {
+				if (selected.value.endsWith("/")) browse(selected.value);
+				else emit("open", selected.value);
+				menu.value = null;
+			}));
 			if (selected.value.endsWith("/")) {
 				groups.push({
 					title: "Color",
@@ -102,9 +122,15 @@ const BrowserList = defineComponent({
 				selected.value = paths[next] ?? "";
 			};
 			const menuNode = menu.value ? h("ul", {
+				ref: menuElement,
 				class: "win-menu",
 				"data-browser-menu": "true",
 				role: "menu",
+				onKeydown: (event: KeyboardEvent) => {
+					if (event.key !== "Escape") return;
+					event.stopPropagation();
+					menu.value = null;
+				},
 				style: { position: "fixed", left: `${menu.value.x}px`, top: `${menu.value.y}px`, zIndex: "3000", maxHeight: "320px", overflowY: "auto" },
 			}, groups.flatMap((group) => [
 				h("li", { class: "win-menu__item win-menu__item--disabled", role: "presentation" }, group.title),
@@ -113,6 +139,11 @@ const BrowserList = defineComponent({
 					tabindex: 0,
 					class: "win-menu__item",
 					onClick: item.run,
+					onKeydown: (event: KeyboardEvent) => {
+						if (event.key !== "Enter" && event.key !== " ") return;
+						event.preventDefault();
+						item.run();
+					},
 				}, item.label)),
 			])) : null;
 			const tree = (path: string): VNode => {

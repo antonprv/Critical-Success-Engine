@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, ref, shallowRef, watch, type Component } from "vue";
-import { DefaultBabylonTheme, ParseUiManifest, UseControl, WinKit, WinTheme } from "@cse/ui";
+import { ParseUiManifest, ToolThemes, UseControl } from "@cse/ui";
 import { DesignerController } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/DesignerController";
 import { ProjectSession, type DesignerApi } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Project";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
@@ -14,8 +14,10 @@ export default defineComponent({
 	props: {
 		shown: { type: Boolean, default: false, ui: "Shown" },
 		path: { type: String, default: "", ui: "Document path" },
+		themeIndex: { type: String, default: "0" },
 	},
-	setup(props) {
+	emits: ["theme"],
+	setup(props, { emit }) {
 		const view = shallowRef<Component | null>(null);
 		const project = shallowRef<ProjectSession>();
 		const designer = UseControl(new DesignerController());
@@ -84,7 +86,7 @@ export default defineComponent({
 				pointerEvents: props.shown ? "auto" : "none",
 			},
 		}, [
-			view.value && props.shown ? h(view.value, { controller: designer, project: project.value, menuTarget: '[data-name="Menu"]', browseProjectOnly: true, embeddedTheme: { Kit: WinKit.Babylon, Theme: WinTheme.XpBlue, Tailwind: DefaultBabylonTheme } }) : null,
+			view.value && props.shown ? h(view.value, { controller: designer, project: project.value, menuTarget: '[data-name="Menu"]', browseProjectOnly: true, embeddedTheme: ToolThemes[Number(props.themeIndex)], onEmbeddedThemeChange: (index: number) => emit("theme", String(index)) }) : null,
 			failed.value ? h("p", { role: "status" }, failed.value) : null,
 		]);
 	},

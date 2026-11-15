@@ -289,10 +289,11 @@
                                 "Right": 0,
                                 "Props": {},
                                 "Children": [
-                                  { "Name": "BtnConsole", "Type": "button", "X": 0, "Y": 0, "Width": 84, "Height": 24, "Props": { "Text": "Console" } }
+                                  { "Name": "BtnConsole", "Type": "button", "X": 0, "Y": 0, "Width": 84, "Height": 24, "Props": { "Text": "Console" } },
+                                  { "Name": "ClearConsole", "Type": "button", "X": 0, "Y": 0, "Width": 60, "Height": 24, "Props": { "Text": "Clear", "Visible": false } }
                                 ]
                               },
-                              { "Name": "PageConsole", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Console", "Visible": false } }
+                              { "Name": "PageConsole", "Type": "textbox", "X": 8, "Y": 32, "Width": 420, "Height": 100, "AnchorX": "stretch", "Right": 8, "AnchorY": "stretch", "Bottom": 8, "Props": { "ReadOnly": true, "Multiline": true, "Placeholder": "Editor activity", "Visible": false } }
                             ]
                           }
                         ]

@@ -49,6 +49,7 @@ import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
+const emit = defineEmits<{ embeddedThemeChange: [index: number]; }>();
 
 const WidgetMime = "application/x-win-widget";
 const registry = props.scripts ?? new UiScriptRegistry();
@@ -407,6 +408,10 @@ function SyncThemeChecks(): void {
 }
 
 function WearTheme(index: number): void {
+	if (props.embeddedTheme) {
+		emit("embeddedThemeChange", index);
+		return;
+	}
 	const preset = ToolThemes[index]!;
 	Wear({ Kit: preset.Kit, Theme: preset.Theme, Tailwind: { ...preset.Tailwind } });
 	Remember();
@@ -414,7 +419,7 @@ function WearTheme(index: number): void {
 }
 
 // A project opens in the theme its game uses, so its documents look as they will.
-watch(() => props.project?.State.Theme, (look) => { if (look) Wear(look); }, { immediate: true });
+watch(() => props.embeddedTheme ?? props.project?.State.Theme, (look) => { if (look) Wear(look); }, { immediate: true });
 
 async function UseThemeInGame(): Promise<void> {
 	message.value = await props.project!.SetTheme(Look());
@@ -938,7 +943,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<WinMenuBar v-else :controller="menu" class="win-designer__menu" />
 			<div class="win-designer__bar">
 				<WinToolbar :controller="toolbar" class="win-designer__toolbar" aria-label="Editor mode" :data-mode="designer.Mode" :style="{ '--mode-index': ['design', 'preview', 'simulate'].indexOf(designer.Mode) }" />
-				<div class="win-designer__look">
+				<div v-if="!embeddedTheme" class="win-designer__look">
 					<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
 					<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
 					<div v-else class="win-designer__tailwind">

@@ -21,7 +21,7 @@ const InspectorPane = defineComponent({
 			const renderRow = (row: Row): VNode => h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", row.Name),
 					row.Kind === "reset"
-						? h("button", { type: "button", onClick: () => emit("reset") }, "Reset")
+						? h("button", { type: "button", class: "win-button", onClick: () => emit("reset") }, "Reset")
 						: row.Editable && row.Kind === "bool"
 						? h("input", {
 							type: "checkbox",
@@ -33,7 +33,8 @@ const InspectorPane = defineComponent({
 						})
 						: row.Editable
 						? h("span", { class: "editor-inspector__actions" }, [
-							h("input", {
+						h("input", {
+							class: "win-textbox",
 								value: row.Text,
 								onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
 							}),

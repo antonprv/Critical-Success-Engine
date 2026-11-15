@@ -45,6 +45,7 @@ export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
 	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean): void;
 	Frame?(selectionOnly: boolean): void;
+	Pick?(event: MouseEvent): string;
 	/** Yaw and pitch, in radians, around the session center. */
 	Orbit(yaw: number, pitch: number): void;
 	/** Moves the look target along the camera's right and up axes. */
@@ -342,6 +343,7 @@ export async function MountEditorViewport(
 			selected = name;
 			gizmo?.Configure(name, mode, local, snap);
 		},
+		Pick(event): string { return stopped ? "" : gizmo?.Pick(event) ?? ""; },
 		Frame(selectionOnly): void {
 			if (stopped) return;
 			const targets = selectionOnly ? currentMarks.filter((mark) => mark.Name === selected) : currentMarks;

@@ -4,7 +4,7 @@
 import { Form, ProgramLook, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type WindowController,
+	WinKit, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
@@ -16,6 +16,7 @@ import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDia
 import { LoadFolderStore, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
@@ -84,6 +85,7 @@ export class EditorForm extends Form {
 	private _space = "edit";
 	private _play: PlayState = "stopped";
 	private _console = false;
+	private readonly _consoleLines: string[] = [];
 	private _layout = "Default";
 	private _session = new EditorSession();
 	private _content = SampleContent;
@@ -107,7 +109,13 @@ export class EditorForm extends Form {
 		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[BabylonDark]!.Label), BabylonDark);
 		SetProgramTheme(Themes[theme]!.Theme);
 		this._default = this.Capture("Default");
-		this.Widget<LabelController>("PageConsole").SetVisible(false);
+		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(theme));
+		this.SetConsoleVisible(false);
+		this.On("DesignerHost", "theme", (value) => this.ChooseTheme(Number(value)));
+		this.On("ClearConsole", "click", () => {
+			this._consoleLines.length = 0;
+			this.Widget<TextBoxController>("PageConsole").SetValue("");
+		});
 		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanel(name));
 		for (const tab of WorkTabs) this.On(tab.Button, "click", () => this.ShowTab(tab.Id));
@@ -138,6 +146,9 @@ export class EditorForm extends Form {
 		this.On("ViewportHost", "transform", (payload) => this.EditPreview(JSON.parse(String(payload)) as PreviewEdit));
 		this.On("ViewportHost", "undo", () => this.Undo());
 		this.On("ViewportHost", "redo", () => this.Redo());
+		for (const widget of ["GraphList", "ViewportHost"]) {
+			this.On(widget, "sceneCommand", (command) => this.RunSceneCommand(command as SceneCommand));
+		}
 		this.On("SceneMap", "nudge", (payload) => this.Nudge(String(payload)));
 		this.On("SceneMap", "delete", () => this.DeleteEntity());
 		this.On("GraphList", "delete", () => this.DeleteEntity());
@@ -270,10 +281,11 @@ export class EditorForm extends Form {
 		const chosen = Themes[index];
 		if (!chosen) return;
 		SetProgramTheme(chosen.Theme);
+		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(index));
 		this.Settings.Set("Editor.Theme", chosen.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
-		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
-		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Status(chosen.Label);
 	}
 
@@ -316,6 +328,19 @@ export class EditorForm extends Form {
 
 	private FramePreview(target: "selection" | "scene"): void {
 		this.Widget<ProjectProp>("ViewportHost").SetProp("cameraRequest", `${target}:${++this._cameraRequest}`);
+	}
+
+	private RunSceneCommand(command: SceneCommand): void {
+		switch (command) {
+			case "create": this.AddEntity(); break;
+			case "focus": this.FramePreview("selection"); break;
+			case "frame-all": this.FramePreview("scene"); break;
+			case "duplicate": this.DuplicateEntity(); break;
+			case "copy": this.CopyEntity(); break;
+			case "cut": this.CutEntity(); break;
+			case "paste": this.PasteEntity(); break;
+			case "delete": this.DeleteEntity(); break;
+		}
 	}
 
 	/** Starts or resumes the game. Scene then watches it with a free camera. */
@@ -368,10 +393,10 @@ export class EditorForm extends Form {
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
 		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
 		this.Code().SetProp("active", false);
-		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
-		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
 		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneFile);
 		this.Status(plugin?.Label ?? selected!.Label);
@@ -565,6 +590,9 @@ export class EditorForm extends Form {
 		this.Menu.Find("copy-entity")!.Disabled = this._session.Selected === "";
 		this.Menu.Find("cut-entity")!.Disabled = this._session.Selected === "";
 		this.Menu.Find("paste-entity")!.Disabled = !this._session.CanPaste();
+		for (const widget of ["GraphList", "ViewportHost"]) {
+			this.Widget<ProjectProp>(widget).SetProp("canPaste", this._session.CanPaste());
+		}
 		this.Menu.Find("delete-entity")!.Disabled = this._session.Selected === "";
 	}
 
@@ -642,7 +670,7 @@ export class EditorForm extends Form {
 		this.Code().SetProp("text", text);
 		this.Code().SetProp("language", "typescript");
 		this.Code().SetProp("active", true);
-		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Status("Scene text");
 	}
 
@@ -675,7 +703,7 @@ export class EditorForm extends Form {
 		this.Code().SetProp("text", text);
 		this.Code().SetProp("language", language);
 		this.Code().SetProp("active", false);
-		this.Code().SetProp("dark", ProgramLook().Tailwind?.Dark === true);
+		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Status(path);
 	}
 
@@ -1000,9 +1028,14 @@ export class EditorForm extends Form {
 	/** The console tab lives under the scene, between Graph and Inspector. */
 	public ToggleConsole(): void {
 		this._console = !this._console;
-		this.Widget<LabelController>("PageConsole").SetVisible(this._console);
+		this.SetConsoleVisible(this._console);
 		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.55, 0.40, 0.05]);
 		this.Status(this._console ? "Console shown" : "Console hidden");
+	}
+
+	private SetConsoleVisible(visible: boolean): void {
+		this.Widget<TextBoxController>("PageConsole").SetVisible(visible);
+		this.Widget<ButtonController>("ClearConsole").SetVisible(visible);
 	}
 
 	/** Stores the current dock under the next Layout name and checks it in View. */
@@ -1027,7 +1060,7 @@ export class EditorForm extends Form {
 		}
 		for (const panel of Panels) this.Widget<WindowController>(panel).SetVisible(!preset.Hidden.includes(panel));
 		this._console = preset.Console;
-		this.Widget<LabelController>("PageConsole").SetVisible(preset.Console);
+		this.SetConsoleVisible(preset.Console);
 		this._layout = preset.Name;
 		this.Settings.Set("Editor.Layout", preset.Name);
 		this.BuildMenu(this.ThemeIndex());
@@ -1089,5 +1122,9 @@ export class EditorForm extends Form {
 
 	private Status(text: string): void {
 		this.Widget<StatusBarController>("Status").SetText(0, text);
+		if (!text) return;
+		this._consoleLines.push(text);
+		if (this._consoleLines.length > 250) this._consoleLines.shift();
+		this.Widget<TextBoxController>("PageConsole").SetValue(this._consoleLines.join("\n"));
 	}
 }

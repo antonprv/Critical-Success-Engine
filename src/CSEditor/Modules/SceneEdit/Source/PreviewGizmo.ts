@@ -74,7 +74,7 @@ export class PreviewGizmo {
 		this.Cancel();
 	}
 
-	public Pick(event: PointerEvent): void {
+	public Pick(event: MouseEvent): string {
 		const point = this.Point(event);
 		const rect = this._canvas.getBoundingClientRect();
 		this._caster.setFromCamera(new Vector2(2 * point.x / rect.width - 1, 1 - 2 * point.y / rect.height), this._camera);
@@ -95,6 +95,7 @@ export class PreviewGizmo {
 			if (depth < distance) { distance = depth; picked = mark.Name; }
 		}
 		this._controls.Select(picked);
+		return picked;
 	}
 
 	public Begin(event: PointerEvent): boolean {
@@ -212,7 +213,7 @@ export class PreviewGizmo {
 		return new Vector2((1 + point.x) * rect.width / 2, (1 - point.y) * rect.height / 2);
 	}
 
-	private Point(event: PointerEvent): Vector2 {
+	private Point(event: MouseEvent): Vector2 {
 		const rect = this._canvas.getBoundingClientRect();
 		return new Vector2(event.clientX - rect.left, event.clientY - rect.top);
 	}
