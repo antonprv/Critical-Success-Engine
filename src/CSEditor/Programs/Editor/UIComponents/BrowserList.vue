@@ -167,7 +167,7 @@ const BrowserList = defineComponent({
 								event.stopPropagation();
 								openMenu(event.clientX, event.clientY, path);
 							},
-						}, [h("span", { class: "editor-browser__folder-dot", "aria-hidden": "true", style: { backgroundColor: Stripe[color] } }), filename(path)]),
+						}, [h("span", { class: "editor-browser__folder-dot", "aria-hidden": "true", style: { "--folder-tint": Stripe[color] } }), filename(path)]),
 					]),
 					isExpanded && nested.length ? h("ul", nested.map(tree)) : null,
 				]);
@@ -210,7 +210,7 @@ const BrowserList = defineComponent({
 						title: path,
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
 						draggable: true,
-						style: color && Stripe[color] ? { boxShadow: `inset 4px 0 0 ${Stripe[color]}` } : {},
+						style: color && Stripe[color] ? { "--folder-tint": Stripe[color], boxShadow: `inset 4px 0 0 ${Stripe[color]}` } : {},
 						onClick: () => { selected.value = path; },
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();
@@ -251,15 +251,47 @@ export default BrowserList;
 .editor-browser__tree-spacer { flex: 0 0 24px; }
 .editor-browser__folder-row button { white-space: nowrap; }
 .editor-browser__folder-row [aria-current] { background: var(--bb-hover, var(--kit-field)); border-radius: 4px; }
-.editor-browser__folder-dot { display: inline-block; width: 12px; height: 8px; margin-inline-end: 8px; border-radius: 2px; background: #ad8747; }
+.editor-browser__folder-dot { display: inline-block; width: 12px; height: 8px; margin-inline-end: 8px; }
 .editor-browser__directory { display: flex; flex-direction: column; min-height: 0; }
 .editor-browser__location { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); overflow-wrap: anywhere; }
 .editor-browser__location button:disabled { opacity: .45; }
 .editor-browser__path { min-width: 0; display: grid; justify-items: center; gap: 4px; border-radius: 4px; }
 .editor-browser__path:hover { background: var(--bb-hover, var(--cf-hover)); }
 .editor-browser__icon { display: grid; place-items: center; width: 48px; height: 40px; color: var(--kit-ink); border-radius: 4px; background: var(--kit-field); border: 1px solid var(--kit-line); font-size: 10px; }
-.editor-browser__icon--folder { height: 32px; margin-top: 8px; border: 0; background: #ad8747; position: relative; }
-.editor-browser__icon--folder::before { content: ""; position: absolute; top: -4px; left: 0; width: 20px; height: 8px; background: inherit; border-radius: 4px; }
+.editor-browser__icon--folder { height: 32px; margin-top: 8px; }
+.editor-browser__folder-dot, .editor-browser__icon--folder {
+	--folder-fill: var(--folder-tint, color-mix(in srgb, var(--kit-primary, var(--accent)) 55%, var(--kit-panel, var(--face))));
+	--folder-edge: color-mix(in srgb, var(--folder-fill) 80%, var(--kit-ink, var(--text)));
+	position: relative;
+	box-sizing: border-box;
+	border: 1px solid var(--folder-edge);
+	border-radius: 4px;
+	background: var(--folder-fill);
+}
+.editor-browser__folder-dot::before, .editor-browser__icon--folder::before {
+	content: "";
+	position: absolute;
+	top: -3px;
+	left: -1px;
+	width: 42%;
+	height: 4px;
+	border: 1px solid var(--folder-edge);
+	border-bottom: 0;
+	border-radius: 3px 3px 0 0;
+	background: var(--folder-fill);
+}
+.editor-browser__icon--folder::before { top: -5px; height: 5px; }
+.win-kit--classic .editor-browser__folder-dot, .win-kit--classic .editor-browser__icon--folder {
+	--folder-fill: var(--folder-tint, #f5d570);
+	--folder-edge: #8f7128;
+	border-radius: 0;
+}
+.win-kit--classic :is(.editor-browser__folder-dot, .editor-browser__icon--folder)::before { border-radius: 0; }
+.win-family--luna .editor-browser__folder-dot, .win-family--luna .editor-browser__icon--folder {
+	--folder-fill: var(--folder-tint, color-mix(in srgb, #ffd267 76%, var(--face)));
+	border-radius: 2px;
+	background: linear-gradient(color-mix(in srgb, var(--folder-fill) 62%, white), var(--folder-fill));
+}
 .editor-browser__filename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .editor-browser__action input { width: 160px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }

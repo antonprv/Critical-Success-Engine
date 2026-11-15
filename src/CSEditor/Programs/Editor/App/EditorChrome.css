@@ -93,8 +93,89 @@
 :is([data-name="TabBar"], [data-name="BrowserBar"], [data-name="ConsoleBar"]) > .win-bar {
 	background: color-mix(in srgb, var(--kit-panel, var(--face)) 88%, black);
 }
-.win-root:not(.win-kit--classic) :is([data-name="TabBar"], [data-name="BrowserBar"], [data-name="ConsoleBar"]) .win-button:not(.win-button--default, :hover) {
+.win-root:not(.win-kit--classic) :is([data-name="TabBar"], [data-name="ConsoleBar"], [data-name="ToolBar"]) .win-button:not(.win-button--default) {
 	background: var(--kit-panel);
+	color: var(--kit-ink);
+	border-color: var(--kit-line);
+}
+.win-root:not(.win-kit--classic) :is([data-name="TabBar"], [data-name="ConsoleBar"], [data-name="ToolBar"]) .win-button:not(.win-button--default):hover {
+	background: color-mix(in srgb, var(--kit-ink) 8%, var(--kit-panel));
+}
+[data-name="BrowserBar"] > .win-bar {
+	align-items: end;
+	padding: 0 8px;
+	gap: 4px;
+	border-bottom: 1px solid var(--kit-line, var(--shadow));
+	overflow: visible;
+}
+[data-name="BrowserBar"] .win-bar .win-button {
+	min-height: 0;
+	height: 24px;
+	padding: 0 8px;
+	border: 1px solid var(--kit-line, var(--shadow));
+	border-radius: 4px 4px 0 0;
+	background: color-mix(in srgb, var(--kit-panel, var(--face)) 94%, black);
+	color: var(--kit-ink, var(--text));
+	box-shadow: none;
+	font: inherit;
+}
+[data-name="BrowserBar"] .win-bar .win-button--default {
+	position: relative;
+	z-index: 1;
+	height: 25px;
+	margin-bottom: -1px;
+	border-bottom-color: var(--kit-panel, var(--face));
+	background: var(--kit-panel, var(--face));
+	box-shadow: inset 0 2px var(--kit-primary, var(--accent));
+}
+[data-name="BrowserBar"] .win-bar .win-button:focus-visible {
+	outline: 1px dotted currentColor;
+	outline-offset: -4px;
+}
+.win-family--luna [data-name="BrowserBar"] .win-bar .win-button {
+	border-color: var(--control-border, #919b9c);
+	background: linear-gradient(var(--light, #fff), var(--face));
+}
+.win-family--luna [data-name="BrowserBar"] .win-bar .win-button--default {
+	background: var(--face);
+	border-bottom-color: var(--face);
+	box-shadow: inset 0 2px #ffc83c;
+}
+
+/* Editor docks sit inside the application frame in Luna. */
+.win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window {
+	padding: 0;
+	border: 1px solid var(--control-border, #919b9c);
+	border-radius: 0;
+	background: var(--face);
+	box-shadow: none;
+}
+.win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar {
+	height: 20px;
+	margin: 0;
+	padding: 0 4px 0 8px;
+	border-bottom: 1px solid var(--control-border, #919b9c);
+	border-radius: 0;
+	background: linear-gradient(var(--light), var(--face));
+	color: var(--text);
+	font: inherit;
+	font-weight: 600;
+	text-shadow: none;
+}
+.win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button {
+	width: 16px;
+	height: 16px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text);
+}
+.win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button:hover {
+	border-color: var(--control-border, #919b9c);
+	background: var(--light);
+}
+.win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button--close::before,
+.win-family--luna :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar .win-window__button--close::after {
+	background: currentColor;
 }
 .win-root [data-name="PageConsole"] textarea.win-textbox[readonly] { height: 100%; resize: none; background: color-mix(in srgb, var(--kit-field, var(--face)) 88%, black); color: var(--kit-ink, var(--text)); }
 .win-kit--classic .editor-inspector__group { border: 1px solid var(--shadow); background: var(--face); border-radius: 0; }
