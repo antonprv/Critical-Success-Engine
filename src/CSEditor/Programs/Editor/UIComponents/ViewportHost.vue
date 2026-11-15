@@ -14,7 +14,9 @@ const ViewportHost = defineComponent({
 		marks: { type: String, default: "[]", ui: "Marks" },
 		tool: { type: String, default: "move", ui: "Tool" },
 		space: { type: String, default: "world", ui: "Space" },
+		snap: { type: Boolean, default: false, ui: "Snap" },
 		selected: { type: String, default: "", ui: "Selected" },
+		cameraRequest: { type: String, default: "" },
 	},
 	emits: ["select", "transform", "undo", "redo"],
 	setup(props, { emit }) {
@@ -24,13 +26,19 @@ const ViewportHost = defineComponent({
 		let generation = 0;
 		let cancel = { cancelled: false };
 		let view: EditorView | null = null;
+		let pendingFrame: boolean | undefined;
 		const marks = (): ViewportMark[] => {
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
 			catch { return []; }
 		};
-		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local");
+		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local", props.snap);
+		const frame = (selectionOnly: boolean): void => {
+			if (view) view.Frame?.(selectionOnly);
+			else if (props.active) pendingFrame = selectionOnly;
+		};
 		const close = (): void => {
 			generation += 1;
+			pendingFrame = undefined;
 			cancel.cancelled = true;
 			view?.Stop();
 			view = null;
@@ -62,6 +70,10 @@ const ViewportHost = defineComponent({
 					view = next;
 					view.Sync(marks());
 					configure();
+					if (pendingFrame !== undefined) {
+						frame(pendingFrame);
+						pendingFrame = undefined;
+					}
 				} catch {
 					if (token === generation) note.value = "Viewport did not start.";
 				}
@@ -72,7 +84,8 @@ const ViewportHost = defineComponent({
 		onMounted(() => open());
 		watch(() => props.active, () => open());
 		watch(() => props.marks, () => view?.Sync(marks()));
-		watch(() => [props.selected, props.tool, props.space], configure);
+		watch(() => [props.selected, props.tool, props.space, props.snap], configure);
+		watch(() => props.cameraRequest, (request) => frame(request.startsWith("selection:")));
 		onBeforeUnmount(() => close());
 		return () => {
 			const visible = marks();
@@ -90,6 +103,11 @@ const ViewportHost = defineComponent({
 				"aria-label": "Scene view",
 				ref: canvas,
 				onKeydown: (event: KeyboardEvent) => {
+					if (event.code === "KeyF" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+						event.preventDefault();
+						frame(true);
+						return;
+					}
 					if (!(event.ctrlKey || event.metaKey)) return;
 					if (event.code === "KeyZ" || event.code === "KeyY") {
 						event.preventDefault();

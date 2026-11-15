@@ -43,7 +43,8 @@ export interface ViewportCancel {
 
 export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
-	Configure?(name: string, mode: GizmoMode, local: boolean): void;
+	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean): void;
+	Frame?(selectionOnly: boolean): void;
 	/** Yaw and pitch, in radians, around the session center. */
 	Orbit(yaw: number, pitch: number): void;
 	/** Moves the look target along the camera's right and up axes. */
@@ -219,6 +220,7 @@ export async function MountEditorViewport(
 	let handle = 0;
 	let stopped = false;
 	let held = false;
+	let selected = "";
 	let rig = Frame(marks);
 	const aim = (current: readonly ViewportMark[]): void => {
 		if (!held) rig = Frame(current);
@@ -335,9 +337,28 @@ export async function MountEditorViewport(
 		Sync(next: readonly ViewportMark[]): void {
 			if (!stopped) place(next);
 		},
-		Configure(name, mode, local): void {
+		Configure(name, mode, local, snap): void {
 			if (stopped) return;
-			gizmo?.Configure(name, mode, local);
+			selected = name;
+			gizmo?.Configure(name, mode, local, snap);
+		},
+		Frame(selectionOnly): void {
+			if (stopped) return;
+			const targets = selectionOnly ? currentMarks.filter((mark) => mark.Name === selected) : currentMarks;
+			if (targets.length === 0) return;
+			const center = Centroid(targets);
+			let radius = 0.5;
+			for (const mark of targets) {
+				const extent = Math.hypot(...(mark.Size ?? [1, 1, 1])) / 2;
+				const offset = Math.hypot(mark.X - center.x, mark.Y - center.y, mark.Z - center.z);
+				radius = Math.max(radius, offset + extent);
+			}
+			const aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
+			const halfFov = Math.atan(Math.tan(Math.PI / 6) * Math.min(1, aspect));
+			held = true;
+			rig = { ...rig, targetX: center.x, targetY: center.y, targetZ: center.z, distance: 1.2 * radius / Math.sin(halfFov) };
+			gizmo?.Cancel();
+			apply();
 		},
 		Orbit(yaw: number, pitch: number): void {
 			if (!stopped) unlisten.orbit(yaw, pitch);

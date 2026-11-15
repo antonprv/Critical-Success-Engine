@@ -46,6 +46,7 @@ export class PreviewGizmo {
 	private _selected = "";
 	private _mode: GizmoMode = "move";
 	private _local = false;
+	private _snap = false;
 	private _drag: { mark: ViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: PreviewEdit } | undefined;
 
 	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: PreviewControls, private readonly _preview: (edit?: PreviewEdit) => void) {}
@@ -64,11 +65,12 @@ export class PreviewGizmo {
 		this.Cancel();
 	}
 
-	public Configure(name: string, mode: GizmoMode, local: boolean): void {
-		if (name === this._selected && mode === this._mode && local === this._local) return;
+	public Configure(name: string, mode: GizmoMode, local: boolean, snap = false): void {
+		if (name === this._selected && mode === this._mode && local === this._local && snap === this._snap) return;
 		this._selected = name;
 		this._mode = mode;
 		this._local = local;
+		this._snap = snap;
 		this.Cancel();
 	}
 
@@ -127,18 +129,30 @@ export class PreviewGizmo {
 		const drag = this._drag;
 		if (!drag) return;
 		const delta = this.Point(event).sub(drag.start).dot(drag.tangent) * drag.gain;
+		const step = this._mode === "move" ? 1 : this._mode === "rotate" ? Math.PI / 12 : drag.mark.Size![drag.axis]! * 0.25;
+		const movement = this._mode === "scale" ? 2 * delta : delta;
+		const amount = this._snap && step > 0 ? Math.sign(movement) * Math.round(Math.abs(movement) / step) * step : movement;
+		if (amount === 0) {
+			if (drag.edit) {
+				delete drag.edit;
+				this._preview();
+				this.Draw();
+			}
+			return;
+		}
 		if (this._mode === "move") {
-			const position = Position(drag.mark).addScaledVector(drag.direction, delta).toArray();
+			const position = Position(drag.mark).addScaledVector(drag.direction, amount).toArray();
 			for (let i = 0; i < 3; i++) {
 				if (Math.abs(drag.direction.getComponent(i)) > 1e-10) position[i] = Number(position[i]!.toFixed(6));
 			}
 			drag.edit = { Name: drag.mark.Name, Position: position };
 		} else if (this._mode === "rotate") {
-			const turn = new Quaternion().setFromAxisAngle(drag.direction, delta);
+			const turn = new Quaternion().setFromAxisAngle(drag.direction, amount);
 			drag.edit = { Name: drag.mark.Name, Rotation: turn.multiply(Orientation(drag.mark)).normalize().toArray() };
 		} else {
 			const size: Triple = [...drag.mark.Size!];
-			size[drag.axis] = Number(Math.max(0.1, size[drag.axis]! + 2 * delta).toFixed(6));
+			const original = size[drag.axis]!;
+			size[drag.axis] = Number(Math.max(Math.min(0.1, original), original + amount).toFixed(6));
 			drag.edit = { Name: drag.mark.Name, Size: size };
 		}
 		this._preview(drag.edit);

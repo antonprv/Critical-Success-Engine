@@ -92,6 +92,8 @@ export class EditorForm extends Form {
 	private readonly _folders = new FolderIndex();
 	private _designPath = "";
 	private _saveRequest = 0;
+	private _cameraRequest = 0;
+	private _snap = false;
 	private _sceneFile: SceneDocument | null = null;
 	private _openSceneRequest = 0;
 	private _types: { Name: string; Language: "ts" | "csharp"; Text: string; }[] = [];
@@ -122,6 +124,13 @@ export class EditorForm extends Form {
 		this.On("BtnScale", "click", () => this.SetTool("scale"));
 		this.On("BtnWorld", "click", () => this.SetSpace("world"));
 		this.On("BtnLocal", "click", () => this.SetSpace("local"));
+		this.On("BtnSnap", "click", () => {
+			this._snap = !this._snap;
+			this.Widget<ButtonController>("BtnSnap").IsDefault = this._snap;
+			this.Widget<ProjectProp>("ViewportHost").SetProp("snap", this._snap);
+		});
+		this.On("BtnFocus", "click", () => this.FramePreview("selection"));
+		this.On("BtnFrameAll", "click", () => this.FramePreview("scene"));
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
@@ -276,7 +285,7 @@ export class EditorForm extends Form {
 			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === "game" && tab.Id === id);
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
-		for (const name of ["BtnMove", "BtnRotate", "BtnScale", "BtnWorld", "BtnLocal"]) {
+		for (const name of ["BtnMove", "BtnRotate", "BtnScale", "BtnWorld", "BtnLocal", "BtnSnap", "BtnFocus", "BtnFrameAll"]) {
 			this.Widget<ButtonController>(name).SetVisible(id === "scene");
 		}
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
@@ -303,6 +312,10 @@ export class EditorForm extends Form {
 		this.Widget<ButtonController>("BtnLocal").IsDefault = space === "local";
 		this.Widget<ProjectProp>("ViewportHost").SetProp("space", space);
 		this.Status(space === "world" ? "World" : "Local");
+	}
+
+	private FramePreview(target: "selection" | "scene"): void {
+		this.Widget<ProjectProp>("ViewportHost").SetProp("cameraRequest", `${target}:${++this._cameraRequest}`);
 	}
 
 	/** Starts or resumes the game. Scene then watches it with a free camera. */

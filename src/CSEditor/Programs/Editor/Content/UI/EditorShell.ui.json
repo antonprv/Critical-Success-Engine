@@ -194,7 +194,10 @@
                                       { "Name": "BtnRotate", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Rotate" } },
                                       { "Name": "BtnScale", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Scale" } },
                                       { "Name": "BtnWorld", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "World", "Default": true } },
-                                      { "Name": "BtnLocal", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Local" } }
+                                      { "Name": "BtnLocal", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Local" } },
+                                      { "Name": "BtnSnap", "Type": "button", "X": 0, "Y": 0, "Width": 60, "Height": 24, "Props": { "Text": "Snap" } },
+                                      { "Name": "BtnFocus", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Focus" } },
+                                      { "Name": "BtnFrameAll", "Type": "button", "X": 0, "Y": 0, "Width": 88, "Height": 24, "Props": { "Text": "Frame All" } }
                                     ]
                                   },
                                   { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Game" } },

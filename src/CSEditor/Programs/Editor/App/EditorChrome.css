@@ -45,7 +45,10 @@
 .editor-designer-host .win-designer-root { height: 100%; }
 [data-name="DesignPreview"] { visibility: hidden; }
 
-@media (max-width: 960px) {
+[data-name="ToolBar"] > .win-bar { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+[data-name="ToolBar"] > .win-bar > .win-layout__node--flow { flex-shrink: 0; }
+
+@media (max-width: 1350px) {
 	[data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: 32px !important; }
 	[data-name="ViewportHost"] { top: 64px !important; }
 }
