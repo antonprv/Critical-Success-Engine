@@ -115,16 +115,39 @@ export class EditorSession {
 
 	/** One gesture contributes one undo entry, regardless of pointer updates. */
 	public EditPreview(edit: PreviewEdit): string {
+		return this.ApplyTransform(edit, false);
+	}
+
+	public ApplyInspectorTransform(fields: Readonly<Record<string, string>>): string {
+		const edit: PreviewEdit = { Name: this.Selected };
+		for (const axis of ["Position", "Rotation", "Size"] as const) {
+			const rows = this.Rows().filter((row) => row.Editable && row.Declared.startsWith(`Transform.${axis}/`));
+			if (rows.length !== 3 || !rows.some((row) => Object.hasOwn(fields, row.Declared))) continue;
+			const values: [number, number, number] = [0, 0, 0];
+			for (const [index, row] of rows.entries()) {
+				const text = (fields[row.Declared] ?? row.Text).trim();
+				const value = Number(text);
+				if (!text || !Number.isFinite(value)) return `${row.Name} needs a number.`;
+				if (axis === "Size" && value <= 0) return "Size must be greater than zero.";
+				values[index] = value;
+			}
+			if (axis === "Rotation") edit.Rotation = [...QuaternionFromDegrees(values)];
+			else edit[axis] = values;
+		}
+		return this.ApplyTransform(edit, true);
+	}
+
+	private ApplyTransform(edit: PreviewEdit, inspector: boolean): string {
 		const entity = this.Entity();
-		if (!entity?.Position || entity.Name !== edit.Name) return "Select an object in Preview.";
+		if (!entity || entity.Name !== edit.Name || (!inspector && !entity.Position)) return "Select an object in Preview.";
 		const before: PreviewEdit = { Name: entity.Name };
 		const after: PreviewEdit = { Name: entity.Name };
 		if (edit.Position && edit.Position.length === 3 && edit.Position.every(Number.isFinite)
-			&& !sameTriple(entity.Position, edit.Position)) {
-			before.Position = [...entity.Position];
+			&& !sameTriple(entity.Position ?? EmptyPosition, edit.Position)) {
+			if (entity.Position) before.Position = [...entity.Position];
 			after.Position = [...edit.Position];
 		}
-		if (edit.Rotation && IsUnitQuaternion(edit.Rotation) && !entity.Size
+		if (edit.Rotation && IsUnitQuaternion(edit.Rotation) && (inspector || !entity.Size)
 			&& !entity.Pending?.some((field) => field.Key === "rotation")
 			&& !sameQuat(entity.Rotation ?? IdentityRotation, edit.Rotation)) {
 			if (entity.Rotation) before.Rotation = [...entity.Rotation];
@@ -824,7 +847,10 @@ export class EditorSession {
 			entity.Rotation = forward ? [...step.AfterRotation] as [number, number, number, number] : [...step.BeforeRotation] as [number, number, number, number];
 		} else if (step.Kind === "preview") {
 			const edit = forward ? step.After : step.Before;
-			if (edit.Position) entity.Position = [...edit.Position];
+			if (step.After.Position) {
+				if (edit.Position) entity.Position = [...edit.Position];
+				else delete entity.Position;
+			}
 			if (edit.Size) entity.Size = [...edit.Size];
 			if (step.After.Rotation) {
 				if (edit.Rotation) entity.Rotation = [...edit.Rotation];

@@ -13,6 +13,29 @@ const Scene = [
 ].join("\n");
 
 describe("transform section", () => {
+	it("applies Inspector fields together and rejects invalid drafts without changing the scene", () => {
+		const session = new EditorSession(Scene);
+		const position = "Transform.Position/0";
+		const rotation = "Transform.Rotation/1";
+		expect(session.ApplyInspectorTransform({ [position]: "4", [rotation]: " " })).toBe("Rotation.y needs a number.");
+		expect(session.Marks()[0]?.X).toBe(0);
+		expect(session.CanUndo()).toBe(false);
+		expect(session.ApplyInspectorTransform({ [position]: "4", [rotation]: "90" })).toBe("Lamp transformed");
+		expect(session.Marks()[0]).toMatchObject({ X: 4, Rotation: QuaternionFromDegrees([0, 90, 0]) });
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Marks()[0]?.X).toBe(0);
+		expect(session.Marks()[0]).not.toHaveProperty("Rotation");
+		expect(session.CanUndo()).toBe(false);
+	});
+
+	it("restores an implicit position after undoing an Inspector change", () => {
+		const session = new EditorSession('Ent("Empty", [])');
+		expect(session.ApplyInspectorTransform({ "Transform.Position/0": "3" })).toBe("Empty transformed");
+		expect(session.Write()).toContain("position: [3, 0, 0]");
+		expect(session.Undo()).toBe("Empty undone");
+		expect(session.Write()).not.toContain("position:");
+	});
+
 	it("commits a viewport gesture as one undo step and restores absent rotation", () => {
 		const session = new EditorSession(Scene);
 		expect(session.EditPreview({ Name: "Camera", Position: [2, 3, 4] })).toBe("Select an object in Preview.");

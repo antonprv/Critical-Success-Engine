@@ -170,6 +170,11 @@ export class EditorForm extends Form {
 		this.On("GraphList", "paste", () => this.PasteEntity());
 		this.On("SceneMap", "paste", () => this.PasteEntity());
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
+		this.On("InspectorPane", "applyTransform", (payload) => {
+			this.Status(this._session.ApplyInspectorTransform(JSON.parse(String(payload)) as Record<string, string>));
+			this.ShowEntity();
+			this.SyncHistory();
+		});
 		this.On("InspectorPane", "reset", () => {
 			this.Status(this._session.ResetTransform());
 			this.ShowEntity();
@@ -177,6 +182,8 @@ export class EditorForm extends Form {
 		});
 		this.On("InspectorPane", "add", (name) => this.AddToSelection(String(name)));
 		this.On("InspectorPane", "remove", (type) => this.RemoveFromSelection(String(type)));
+		this.On("InspectorPane", "undo", () => this.Undo());
+		this.On("InspectorPane", "redo", () => this.Redo());
 		this.On("InspectorPane", "append", (declared) => this.AppendList(String(declared)));
 		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));

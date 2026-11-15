@@ -14,7 +14,7 @@ const InspectorPane = defineComponent({
 		rows: { type: String, default: "[]", ui: "Rows" },
 		catalog: { type: String, default: "[]", ui: "Catalog" },
 	},
-	emits: ["edit", "add", "remove", "append", "drop", "reset"],
+	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo"],
 	setup(props, { emit }) {
 		const adding = ref(false);
 		const modal = ref(false);
@@ -28,6 +28,14 @@ const InspectorPane = defineComponent({
 		const sourcePath = ref("");
 		const position = ref<Record<string, string>>({});
 		const choicesId = useId();
+		const transformDraft = ref<Record<string, string>>({});
+		const resetTransform = (): void => {
+			transformDraft.value = {};
+			emit("reset");
+		};
+		watch(() => JSON.stringify((JSON.parse(props.rows) as Row[]).filter(
+			(row) => row.Declared === "Entity.Name" || row.Declared.startsWith("Transform."),
+		)), () => { transformDraft.value = {}; });
 		const closeChoices = (restoreFocus = false): void => {
 			adding.value = false;
 			modal.value = false;
@@ -93,11 +101,19 @@ const InspectorPane = defineComponent({
 				category.push(choice);
 				categories.set(label, category);
 			}
-			const renderRow = (row: Row): VNode => h("label", { key: row.Declared, class: "editor-inspector__row" }, [
+			const renderRow = (row: Row): VNode => {
+				if (row.Kind === "reset") return h("div", { key: row.Declared, class: "editor-inspector__actions editor-inspector__transform-actions" }, [
+					h("button", { type: "button", class: "win-button", onClick: resetTransform }, "Reset"),
+					h("button", {
+						type: "button", class: "win-button",
+						disabled: !Object.keys(transformDraft.value).length,
+						onClick: () => emit("applyTransform", JSON.stringify(transformDraft.value)),
+					}, "Apply"),
+				]);
+				const transform = row.Declared.startsWith("Transform.");
+				return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", row.Name),
-					row.Kind === "reset"
-						? h("button", { type: "button", class: "win-button", onClick: () => emit("reset") }, "Reset")
-						: row.Editable && row.Kind === "bool"
+					row.Editable && row.Kind === "bool"
 						? h("input", {
 							type: "checkbox",
 							checked: row.Text === "true",
@@ -110,8 +126,13 @@ const InspectorPane = defineComponent({
 						? h("span", { class: "editor-inspector__actions" }, [
 						h("input", {
 							class: "win-textbox",
-								value: row.Text,
-								onChange: (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
+								value: transformDraft.value[row.Declared] ?? row.Text,
+								onInput: transform ? (event: Event) => {
+									const value = (event.target as HTMLInputElement).value;
+									if (value === row.Text) delete transformDraft.value[row.Declared];
+									else transformDraft.value[row.Declared] = value;
+								} : undefined,
+								onChange: transform ? undefined : (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
 							}),
 							row.Drop
 								? h("button", {
@@ -127,24 +148,18 @@ const InspectorPane = defineComponent({
 								class: "editor-inspector__remove",
 								onClick: () => emit("append", row.Declared),
 							}, "Add item")
-							: row.Removable
-							? h("span", { class: "editor-inspector__actions" }, [
-								h("span", row.Text),
-								h("button", {
-									type: "button",
-									class: "editor-inspector__remove",
-									onClick: () => emit("remove", row.Declared),
-								}, "Remove"),
-							])
 							: h("span", row.Text),
 				]);
-			const groups: { key: string; title: string; rows: Row[]; }[] = [];
+			};
+			const groups: { key: string; title: string; rows: Row[]; removable?: boolean; }[] = [];
 			const identity: Row[] = [];
 			for (const row of rows) {
 				if (row.Declared.startsWith("Entity.")) { identity.push(row); continue; }
-				if (row.Removable || row.Kind === "component") groups.push({ key: row.Declared, title: row.Name, rows: [] });
+				if (row.Removable || row.Kind === "component") {
+					groups.push({ key: row.Declared, title: row.Name, rows: [], removable: row.Removable === true });
+					continue;
+				}
 				else if (groups.length === 0) groups.push({ key: "entity-transform", title: "Transform", rows: [] });
-				if (row.Kind === "component") continue;
 				groups.at(-1)?.rows.push(row);
 			}
 			const renderGroup = (group: typeof groups[number]): VNode => {
@@ -164,14 +179,25 @@ const InspectorPane = defineComponent({
 				const open = !collapsed.value.has(group.key);
 				const fieldId = `${choicesId}-${encodeURIComponent(group.key)}`;
 				return h("section", { key: group.key, class: "editor-inspector__group" }, [
-					h("button", {
-						type: "button", class: "editor-inspector__heading",
-						"aria-expanded": open, "aria-controls": fieldId,
-						onClick: () => { if (open) collapsed.value.add(group.key); else collapsed.value.delete(group.key); },
-					}, [h("span", { class: "editor-inspector__chevron", "aria-hidden": "true" }), group.title]),
-					h("div", { id: fieldId, class: ["editor-inspector__disclosure", open && "editor-inspector__disclosure--open"], inert: !open }, [
-						h("div", { class: "editor-inspector__clip" }, [h("div", { class: "editor-inspector__fields" }, fields)]),
+					h("div", { class: "editor-inspector__header" }, [
+						h("button", {
+							type: "button", class: "editor-inspector__heading",
+							"aria-expanded": fields.length ? open : undefined, "aria-controls": fields.length ? fieldId : undefined,
+							disabled: !fields.length,
+							onClick: () => { if (open) collapsed.value.add(group.key); else collapsed.value.delete(group.key); },
+						}, [fields.length ? h("span", { class: "editor-inspector__chevron", "aria-hidden": "true" }) : null, group.title]),
+						group.removable ? h("button", {
+							type: "button", class: "editor-inspector__remove-component",
+							title: `Remove ${group.title}`, "aria-label": `Remove ${group.title}`,
+							onClick: () => {
+								addButton.value?.focus();
+								emit("remove", group.key);
+							},
+						}) : null,
 					]),
+					fields.length ? h("div", { id: fieldId, class: ["editor-inspector__disclosure", open && "editor-inspector__disclosure--open"], inert: !open }, [
+						h("div", { class: "editor-inspector__clip" }, [h("div", { class: "editor-inspector__fields" }, fields)]),
+					]) : null,
 				]);
 			};
 			return h("div", {
@@ -179,6 +205,11 @@ const InspectorPane = defineComponent({
 				onContextmenu: (event: MouseEvent) => { if (rows.length) openContext(event); },
 				onKeydown: (event: KeyboardEvent) => {
 					if (rows.length && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) openContext(event);
+					if (!(event.ctrlKey || event.metaKey) || event.altKey || !(event.target instanceof HTMLButtonElement)) return;
+					if (event.code !== "KeyZ" && event.code !== "KeyY") return;
+					event.preventDefault();
+					event.stopPropagation();
+					emit(event.code === "KeyY" || event.shiftKey ? "redo" : "undo");
 				},
 				onDragover: (event: DragEvent) => {
 					if (rows.length && event.dataTransfer?.types.includes("application/x-cse-source")) event.preventDefault();
@@ -215,7 +246,7 @@ const InspectorPane = defineComponent({
 						},
 					}, [
 						h("button", { type: "button", role: "menuitem", class: "win-menu__item", disabled: !catalog.length, onClick: () => openChoices("", true) }, "Add component…"),
-						h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); emit("reset"); } }, "Reset transform"),
+						h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); resetTransform(); } }, "Reset transform"),
 					])]) : null,
 					adding.value ? h(Teleport, { to: ".win-root" }, [h(modal.value ? "dialog" : "div", {
 						ref: popup, id: choicesId, class: ["win-menu editor-inspector__component-popup", modal.value && "editor-inspector__component-dialog"],
@@ -277,9 +308,18 @@ export default InspectorPane;
 .editor-inspector__component-list button:hover, .editor-inspector__component-list button:focus-visible { background: var(--kit-field, var(--light)); }
 .editor-inspector input, .editor-inspector select { width: 96px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-inspector__actions { display: flex; align-items: center; gap: 8px; }
+.editor-inspector__transform-actions { justify-content: flex-end; }
 .editor-inspector__remove { appearance: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: default; padding: 2px 8px; }
 .editor-inspector__group { min-width: 0; border-radius: 8px; padding: 8px; background: var(--kit-field); }
+.editor-inspector__header { position: relative; }
+.editor-inspector__header:has(.editor-inspector__remove-component) .editor-inspector__heading { padding-inline-end: 32px; }
 .editor-inspector__heading { display: flex; width: 100%; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border: 0; border-radius: 8px; color: inherit; background: var(--bb-hover, var(--kit-line)); font: inherit; font-weight: 600; text-align: start; }
+.editor-inspector__heading:disabled { cursor: default; }
+.editor-inspector__remove-component { position: absolute; inset-inline-end: 4px; inset-block: 0; margin-block: auto; width: 24px; height: 24px; border: 0; border-radius: inherit; background: transparent; color: inherit; cursor: pointer; }
+.editor-inspector__remove-component:is(:hover, :focus-visible) { background: var(--kit-panel, var(--face)); }
+.editor-inspector__remove-component::before,
+.editor-inspector__remove-component::after { content: ""; position: absolute; inset: 0; margin: auto; width: 11px; height: 1px; background: currentColor; transform: rotate(45deg); }
+.editor-inspector__remove-component::after { transform: rotate(-45deg); }
 .editor-inspector__chevron { display: block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 180ms ease; }
 .editor-inspector__heading[aria-expanded="true"] .editor-inspector__chevron { transform: rotate(45deg); }
 .editor-inspector__disclosure { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 180ms ease; }

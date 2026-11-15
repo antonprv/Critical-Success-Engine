@@ -179,15 +179,34 @@
 
 .editor-browser {
 	--asset-accent: var(--kit-primary, var(--select));
-	--asset-hover: color-mix(in srgb, var(--asset-accent) 14%, var(--kit-panel, var(--face)));
-	--asset-selected: color-mix(in srgb, var(--asset-accent) 30%, var(--kit-panel, var(--face)));
+	--asset-surface: var(--kit-panel, var(--face));
+	--asset-hover: color-mix(in srgb, var(--asset-accent) 13%, var(--asset-surface));
+	--asset-selected: color-mix(in srgb, var(--asset-accent) 27%, var(--asset-surface));
+	--asset-selected-ink: inherit;
+}
+.win-kit--classic .editor-browser {
+	--asset-selected: var(--select);
+	--asset-selected-ink: var(--select-text);
+}
+.win-theme--xp-olive .editor-browser { --asset-selected-ink: var(--text); }
+.win-family--aero .editor-browser {
+	--asset-hover: linear-gradient(#f4faff, #e5f3ff);
+	--asset-selected: linear-gradient(#e5f3ff, #c4e4fc);
+	--asset-selected-ink: var(--text);
 }
 .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 4px; }
 .editor-browser :is(.editor-browser__path, .editor-browser__node):hover { background: var(--asset-hover); }
-.editor-browser :is(.editor-browser__path, .editor-browser__node)[aria-pressed="true"] { background: var(--asset-selected); }
+.editor-browser :is(.editor-browser__path, .editor-browser__node)[aria-pressed="true"] { background: var(--asset-selected); color: var(--asset-selected-ink); }
 .editor-browser :is(.editor-browser__path, .editor-browser__node):focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
 .win-family--classic .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 0; }
-.win-family--luna .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 2px; }
+.win-kit--classic:not(.win-family--classic) .editor-browser :is(.editor-browser__path, .editor-browser__node) { border-radius: 2px; }
+@media (forced-colors: active) {
+	.editor-browser :is(.editor-browser__path, .editor-browser__node)[aria-pressed="true"] {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
+}
 .win-root:not(.win-kit--classic) :is([data-name="TabBar"], [data-name="ConsoleBar"], [data-name="ToolBar"]) .win-button:not(.win-button--default) {
 	background: var(--kit-panel);
 	color: var(--kit-ink);
@@ -282,7 +301,7 @@
 .win-kit--classic .editor-inspector__group { border: 1px solid var(--shadow); background: var(--face); border-radius: 0; }
 .win-kit--classic .editor-inspector__heading { background: var(--light); border-radius: 0; }
 .win-kit--classic .editor-inspector .editor-inspector__fields input:not([type="checkbox"]) { border-radius: 0; }
-.editor-inspector__row > .win-button { min-width: 0; min-height: 24px; padding: 0 8px; }
+.editor-inspector__transform-actions .win-button { min-width: 0; min-height: 24px; padding: 0 8px; }
 .editor-scene-menu { position: fixed; z-index: 3000; display: grid; min-width: 144px; }
 .editor-scene-menu button { text-align: start; font: inherit; color: inherit; background: transparent; border: 0; }
 .editor-scene-menu button:disabled { opacity: .55; }
