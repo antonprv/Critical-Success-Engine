@@ -207,10 +207,11 @@ const BrowserList = defineComponent({
 					return h("button", {
 						type: "button",
 						"aria-label": path,
+						"aria-pressed": path === selected.value,
 						title: path,
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
 						draggable: true,
-						style: color && Stripe[color] ? { "--folder-tint": Stripe[color], boxShadow: `inset 4px 0 0 ${Stripe[color]}` } : {},
+						style: { "--folder-tint": Stripe[color] },
 						onClick: () => { selected.value = path; },
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();
@@ -283,8 +284,10 @@ export default BrowserList;
 .editor-browser__icon--folder::before { top: -5px; height: 5px; }
 .win-kit--classic .editor-browser__folder-dot, .win-kit--classic .editor-browser__icon--folder {
 	--folder-fill: var(--folder-tint, #f5d570);
-	--folder-edge: #8f7128;
+	--folder-edge: color-mix(in srgb, var(--folder-fill) 62%, #3b3021);
 	border-radius: 0;
+	background: linear-gradient(165deg, color-mix(in srgb, var(--folder-fill) 65%, white) 0 19%, var(--folder-fill) 20% 78%, color-mix(in srgb, var(--folder-fill) 85%, var(--folder-edge)) 100%);
+	box-shadow: inset 1px 1px color-mix(in srgb, var(--folder-fill) 45%, white);
 }
 .win-kit--classic :is(.editor-browser__folder-dot, .editor-browser__icon--folder)::before { border-radius: 0; }
 .win-family--luna .editor-browser__folder-dot, .win-family--luna .editor-browser__icon--folder {
@@ -296,5 +299,9 @@ export default BrowserList;
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .editor-browser__action input { width: 160px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-browser__command, .editor-browser__path { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: default; padding: 2px 8px; }
-.editor-browser__path--selected { outline: 1px solid currentColor; }
+.editor-browser__path--selected .editor-browser__filename {
+	background: var(--kit-primary, var(--select));
+	color: var(--kit-on-primary, var(--select-text, white));
+}
+.editor-browser__path:focus-visible { outline: 1px dotted currentColor; outline-offset: -1px; }
 </style>
