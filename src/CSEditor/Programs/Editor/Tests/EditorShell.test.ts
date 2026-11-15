@@ -150,16 +150,16 @@ describe("editor shell", () => {
 		document.body.replaceChildren();
 	});
 
-	it("opens on Craft dark, switches themes, and shows or hides a panel", async () => {
+	it("opens on Babylon dark, switches themes, and shows or hides a panel", async () => {
 		expect(CraftDark).toBeGreaterThanOrEqual(0);
 		const kept: Record<string, JsonValue> = {
 			"Editor.Layouts": ["bad", { Name: "Kept", Splits: { CenterSplit: [0.5, 0.4, 0.1] }, Hidden: ["InspectorWindow"], Console: false }],
 			"Editor.Layout": "Kept",
 		};
 		const first = await Open(new KeepingBackend(kept));
-		expect(ProgramLook()).toMatchObject({ Kit: WinKit.Craft, Tailwind: { Dark: true } });
+		expect(ProgramLook()).toMatchObject({ Kit: WinKit.Babylon, Tailwind: { Dark: true } });
 		expect(first.doc.Controller<MenuController>("Menu").Find("open")!.Disabled).toBe(true);
-		expect(first.doc.Controller<MenuController>("Menu").Find("theme")!.Items!.find((item) => item.Checked)!.Label).toBe("Craft (dark)");
+		expect(first.doc.Controller<MenuController>("Menu").Find("theme")!.Items!.find((item) => item.Checked)!.Label).toBe("Babylon (dark)");
 		expect(Status(first.doc)).toBe("Scene");
 		expect(first.doc.Controller<MenuController>("Menu").Find("design-window")!.Disabled).toBe(true);
 		first.form.OpenDesignerWindow();
@@ -180,13 +180,13 @@ describe("editor shell", () => {
 			first.doc.Controller<{ Events: { Emit(name: string): void; }; }>(tab.Button).Events.Emit("click");
 			expect(Status(first.doc)).toBe(tab.Label);
 			expect(first.doc.Controller<{ Visible: boolean; }>(tab.Page).Visible).toBe(true);
-			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe("Scene");
+			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe("Preview");
 		}
 
 		for (const tab of WorkTabs) {
 			first.doc.Controller<{ Events: { Emit(name: string): void; }; }>(tab.Button).Events.Emit("click");
 			expect(Status(first.doc)).toBe(tab.Label);
-			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe(tab.Label);
+			expect(first.doc.Controller<WindowController>("WorkWindow").Title).toBe(tab.Id === "scene" ? "Preview" : tab.Label);
 		}
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlay").Visible).toBe(true);
 		const press = (name: string) => first.doc.Controller<{ Events: { Emit(event: string): void; }; }>(name).Events.Emit("click");

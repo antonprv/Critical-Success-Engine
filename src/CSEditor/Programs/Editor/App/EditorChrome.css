@@ -1,16 +1,51 @@
-[data-name="WorkspaceButtons"] .win-button {
-	min-width: 0;
-	min-height: 22px;
-	height: 22px;
-	padding: 0 8px;
-	border: 0;
-	border-radius: 2px;
-	background: transparent;
-	box-shadow: none;
-	font-weight: 400;
+.win-layout__node[data-name="Menu"]:has(> .editor-designer-menu) > .win-menubar:not(.editor-designer-menu) {
+	display: none;
 }
 
+[data-name="WorkspaceBar"],
+[data-name="WorkspaceBar"] .win-window,
+[data-name="WorkspaceBar"] .win-window__body,
+[data-name="WorkspaceButtons"] .win-bar {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	pointer-events: none;
+}
+
+[data-name="WorkspaceButtons"] .win-button,
 [data-name="WorkspaceButtons"] .win-button--default {
-	background: var(--select, var(--kit-primary));
-	color: var(--select-text, #fff);
+	min-width: 0;
+	min-height: 24px;
+	height: 24px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	box-shadow: none;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 400;
+	color: inherit;
+	pointer-events: auto;
+}
+
+[data-name="WorkspaceButtons"] .win-button:hover {
+	background: var(--bb-hover, var(--cf-hover, var(--bk-hover, rgba(127, 127, 127, .2))));
+}
+
+[data-name="WorkspaceButtons"] .win-bar { justify-content: center; align-content: center; gap: 0; padding: 0; }
+[data-name="WorkspaceButtons"] .win-layout__node--flow { width: auto !important; }
+[data-name="WorkspaceButtons"] .win-button { width: auto; }
+
+[data-name="PageContent"], [data-name="PageSource"] { display: none; }
+[data-name="ContentWindow"] [data-name="BrowserBar"] { inset: 0 0 auto !important; }
+[data-name="ContentWindow"] [data-name="BrowserList"] { top: 28px !important; bottom: 0 !important; overflow: hidden; }
+[data-name="GraphList"], [data-name="InspectorPane"] { overflow: auto; }
+[data-name="ViewportHost"] { background: #141922; }
+.editor-designer-host .win-designer-root { height: 100%; }
+[data-name="DesignPreview"] { visibility: hidden; }
+
+@media (max-width: 960px) {
+	[data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: 32px !important; }
+	[data-name="ViewportHost"] { top: 64px !important; }
 }

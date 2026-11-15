@@ -21,6 +21,7 @@ const BrowserList = defineComponent({
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
+		const search = ref("");
 		const menu = ref<{ x: number; y: number; } | null>(null);
 		const root = (): string => props.mode === "source" ? "Source/" : "Content/";
 		const folderOf = (path: string): string => {
@@ -94,6 +95,7 @@ const BrowserList = defineComponent({
 					openMenu(event.clientX, event.clientY, selected.value);
 				},
 			}, [
+				h("div", { class: "editor-browser__toolbar" }, [
 				h("label", { class: "editor-browser__action" }, [
 					"Name",
 					h("input", {
@@ -103,10 +105,14 @@ const BrowserList = defineComponent({
 					}),
 				]),
 				h("button", { type: "button", class: "editor-browser__command", onClick: (event: MouseEvent) => openMenu(event.clientX, event.clientY, selected.value) }, "New"),
-				...paths.map((path) => {
+				h("input", { type: "search", placeholder: "Search assets…", "aria-label": "Search assets", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }),
+				]),
+				h("div", { class: "editor-browser__items" }, paths.filter((path) => path.toLowerCase().includes(search.value.toLowerCase())).map((path) => {
 					const color = colors.find((entry) => entry.Path === path)?.Color ?? "";
 					return h("button", {
 						type: "button",
+						"aria-label": path,
+						title: path,
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
 						draggable: true,
 						style: color && Stripe[color] ? { boxShadow: `inset 4px 0 0 ${Stripe[color]}` } : {},
@@ -118,8 +124,8 @@ const BrowserList = defineComponent({
 						},
 						onDragstart: (event: DragEvent) => event.dataTransfer?.setData("text/plain", path),
 						onDblclick: () => emit("open", path),
-					}, path);
-				}),
+					}, [h("span", { class: ["editor-browser__icon", path.endsWith("/") ? "editor-browser__icon--folder" : ""], "aria-hidden": "true" }, path.endsWith("/") ? "" : path.endsWith(".ui.json") ? "UI" : path.split(".").at(-1)?.toUpperCase()), h("span", { class: "editor-browser__filename" }, path.replace(/\/$/, "").split("/").at(-1))]);
+				})),
 				menuNode && root ? h(Teleport, { to: root }, [menuNode]) : menuNode,
 			]);
 		};
@@ -130,7 +136,16 @@ export default BrowserList;
 </script>
 
 <style>
-.editor-browser { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 8px 36px; }
+.editor-browser { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.editor-browser__toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--kit-line); }
+.editor-browser__toolbar input[type="search"] { margin-inline-start: auto; min-width: 0; max-width: 45%; color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; }
+.editor-browser__items { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 8px; overflow: auto; }
+.editor-browser__path { min-width: 0; display: grid; justify-items: center; gap: 4px; border-radius: 4px; }
+.editor-browser__path:hover { background: var(--bb-hover, var(--cf-hover)); }
+.editor-browser__icon { display: grid; place-items: center; width: 48px; height: 40px; color: var(--kit-ink); border-radius: 4px; background: var(--kit-field); border: 1px solid var(--kit-line); font-size: 10px; }
+.editor-browser__icon--folder { height: 32px; margin-top: 8px; border: 0; background: #ad8747; position: relative; }
+.editor-browser__icon--folder::before { content: ""; position: absolute; top: -4px; left: 0; width: 20px; height: 8px; background: inherit; border-radius: 4px; }
+.editor-browser__filename { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-browser__action { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .editor-browser__action input { width: 160px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-browser__command, .editor-browser__path { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: default; padding: 2px 8px; }

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
+import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
@@ -166,7 +167,8 @@ function ReadProject(root) {
 		walk(root);
 		const descriptor = files.find((file) => file.endsWith(".cseproject"));
 		const parsed = descriptor ? JSON.parse(readFileSync(join(root, descriptor), "utf8")) : {};
-		return ClassifyProject(files, parsed.Name || "Project");
+		const project = descriptor ? ParseProject(JSON.stringify(parsed)) : undefined;
+		return { ...ClassifyProject(files, parsed.Name || "Project"), UiManifest: project?.Ui.Manifest };
 	} catch {
 		return { Name: "", Content: [], Source: [] };
 	}

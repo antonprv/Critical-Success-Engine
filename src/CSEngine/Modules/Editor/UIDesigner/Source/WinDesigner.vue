@@ -48,7 +48,7 @@ import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cs
 import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; }>();
+const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
 
 const WidgetMime = "application/x-win-widget";
 const registry = props.scripts ?? new UiScriptRegistry();
@@ -356,7 +356,7 @@ watchEffect(() => {
 });
 
 // The designer's look: the one it was left in last time (each change is remembered), or a project's when one opens.
-const initial = RememberedTheme("UIDesigner") ?? DefaultToolTheme;
+const initial = props.embeddedTheme ?? RememberedTheme("UIDesigner") ?? DefaultToolTheme;
 let wearing = false;
 const Remember = (): void => { if (!wearing) RememberTheme("UIDesigner", Look()); SyncThemeChecks(); };
 
@@ -928,11 +928,14 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
 <template>
 	<WinThemeProvider :theme="theme" :kit="kit" :tailwind="tailwind" class="win-designer-root">
-	<WinNativeFrame title="UI Designer">
+	<component :is="menuTarget ? 'div' : WinNativeFrame" :class="{ 'win-designer-embedded': menuTarget }" title="UI Designer">
 		<div class="win-designer" tabindex="0" @keydown="OnKeyDown">
 			<div v-if="lift" class="win-designer__ghost" :style="{ left: `${lift.x}px`, top: `${lift.y}px`, width: `${lift.w}px`, height: `${lift.h}px` }" />
 			<div class="win-designer__chrome">
-				<WinMenuBar :controller="menu" class="win-designer__menu" />
+				<Teleport v-if="menuTarget" :to="menuTarget">
+					<WinMenuBar :controller="menu" class="win-designer__menu editor-designer-menu" />
+				</Teleport>
+				<WinMenuBar v-else :controller="menu" class="win-designer__menu" />
 			<div class="win-designer__bar">
 				<WinToolbar :controller="toolbar" class="win-designer__toolbar" aria-label="Editor mode" :data-mode="designer.Mode" :style="{ '--mode-index': ['design', 'preview', 'simulate'].indexOf(designer.Mode) }" />
 				<div class="win-designer__look">
@@ -951,7 +954,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 			<div class="win-designer__body">
 				<WinDock edges class="win-designer__dock" :class="{ 'win-dock--hide-side': centerView === 'nodes' && !nodesSide }" :node="displayRoot" @move="OnDockMove" @close="OnDockClose" @edge="OnEdge" @open-edge="OnOpenEdge">
 				<template v-if="project" #project>
-					<WinProjectPanel :session="project" :designer="designer" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
+					<WinProjectPanel :session="project" :designer="designer" :browse-only="browseProjectOnly === true" @message="(text: string) => message = text" @use-theme="UseThemeInGame" />
 				</template>
 				<template #palette>
 					<fieldset class="win-groupbox win-designer__palette win-designer__stretch">
@@ -1204,7 +1207,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
 			<WinStatusBar :controller="status" class="win-designer__statusbar" />
 		</div>
-	</WinNativeFrame>
+	</component>
 	</WinThemeProvider>
 </template>
 
@@ -1228,6 +1231,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer input, .win-designer textarea { user-select: text; }
 .win-designer__chrome { position: relative; z-index: 50; display: flex; flex-direction: column; border-bottom: 1px solid var(--d-line); background: var(--d-panel); }
 .win-designer__menu { height: 28px; }
+.win-designer-embedded { height: 100%; min-height: 0; }
 .win-designer__bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 4px 8px; background: var(--d-panel); }
 .win-designer__toolbar { flex: 0 0 auto; flex-wrap: nowrap; }
 .win-designer__toolbar :deep(.win-toolbar__button) { min-height: 22px; padding: 0 8px; font-size: 12px; }

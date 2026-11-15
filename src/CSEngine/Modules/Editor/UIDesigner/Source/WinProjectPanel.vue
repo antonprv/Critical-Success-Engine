@@ -6,7 +6,7 @@ import type { UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 
-const props = defineProps<{ session: ProjectSession; designer: DesignerController; }>();
+const props = defineProps<{ session: ProjectSession; designer: DesignerController; browseOnly?: boolean; }>();
 const emit = defineEmits<{ message: [text: string]; "use-theme": []; }>();
 
 /** The theme the game draws its documents in: the project's, or the engine's. */
@@ -120,24 +120,24 @@ async function DropOnFolder(event: DragEvent, folder: string): Promise<void> {
 				:class="{ 'win-designer__document': !row.Folder, 'win-designer__document--current': !row.Folder && row.Path === session.State.Current, 'win-docs__folder': row.Folder }"
 				role="treeitem"
 				:style="{ paddingLeft: `${4 + row.Depth * 12}px` }"
-				:draggable="!row.Folder"
+				:draggable="!browseOnly && !row.Folder"
 				@click="row.Folder ? Toggle(row.Path) : Open(row.Path)"
 				@dragstart="DragDocument($event, row.Path)"
 				@dragover="row.Folder ? $event.preventDefault() : undefined"
 				@drop="row.Folder ? DropOnFolder($event, row.Path) : undefined"
 			>{{ row.Folder ? (openFolders.has(row.Path) ? "▾ " : "▸ ") : "" }}{{ row.Label }}</button>
 		</div>
-		<div class="win-designer__new-document">
+		<div v-if="!browseOnly" class="win-designer__new-document">
 			<input v-model="newId" class="win-textbox" placeholder="New document Id" aria-label="New document Id" @keydown.enter="Add">
 			<button type="button" class="win-button win-designer__add-document" @click="Add">Add</button>
 		</div>
-		<div class="win-designer__new-folder">
+		<div v-if="!browseOnly" class="win-designer__new-folder">
 			<input v-model="folderName" class="win-textbox" placeholder="New folder" aria-label="New folder" @keydown.enter="AddFolder">
 			<button type="button" class="win-button win-designer__add-folder" @click="AddFolder">Folder</button>
 		</div>
 		<div v-if="problem" class="win-designer__project-problem">{{ problem }}</div>
-		<div class="win-designer__project-theme">Theme in the game: {{ projectTheme }}</div>
-		<button type="button" class="win-button win-designer__use-theme" @click="emit('use-theme')">Apply theme</button>
+		<div v-if="!browseOnly" class="win-designer__project-theme">Theme in the game: {{ projectTheme }}</div>
+		<button v-if="!browseOnly" type="button" class="win-button win-designer__use-theme" @click="emit('use-theme')">Apply theme</button>
 	</fieldset>
 </template>
 
@@ -146,7 +146,7 @@ async function DropOnFolder(event: DragEvent, folder: string): Promise<void> {
 .win-designer__project > :not(.win-docs) { flex-shrink: 0; }
 .win-designer__project-theme { overflow-wrap: anywhere; }
 .win-docs { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-.win-docs__row { display: block; width: 100%; height: 20px; padding: 0 4px; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 20px; text-align: left; white-space: nowrap; cursor: pointer; }
+.win-docs__row { display: block; flex-shrink: 0; width: 100%; height: 20px; padding: 0 4px; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 20px; text-align: left; white-space: nowrap; cursor: pointer; }
 .win-docs__row:hover { background: color-mix(in srgb, var(--d-selected, #378ef0) 18%, transparent); }
 .win-docs__folder { font-weight: 600; }
 .win-designer__document--current { background: var(--d-selected, #378ef0); color: var(--d-selected-ink, #fff); }

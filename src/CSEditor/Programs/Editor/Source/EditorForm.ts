@@ -24,13 +24,14 @@ function RememberEditor(form: EditorForm): void {
 	ActiveEditor = form;
 }
 
-/** Every tool theme, in the shared order. The editor starts on Craft dark. */
+/** Every tool theme, in the shared order. */
 export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
 	Theme: { Kit: theme.Kit, Theme: theme.Theme, Tailwind: theme.Tailwind },
 }));
 
 export const CraftDark = Themes.findIndex((theme) => theme.Label === "Craft (dark)");
+const BabylonDark = Themes.findIndex((theme) => theme.Label === "Babylon (dark)");
 
 /** Scene and Game stay in the Editor workspace. */
 export const WorkTabs = [
@@ -52,7 +53,7 @@ export const BrowserTabs = [
 ] as const;
 
 const Panels = ["GraphWindow", "ContentWindow", "WorkWindow", "InspectorWindow"] as const;
-const Splits = ["EditDock", "CenterSplit", "SpaceSplit"] as const;
+const Splits = ["EditDock", "CenterSplit", "PreviewSplit", "SpaceSplit"] as const;
 const Transport = ["BtnStop", "BtnPause", "BtnPlay"] as const;
 
 /** A saved arrangement of the dock. Default is the layout the document opens with. */
@@ -100,7 +101,7 @@ export class EditorForm extends Form {
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
 	public override OnConstruct(): void {
-		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[CraftDark]!.Label), CraftDark);
+		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[BabylonDark]!.Label), BabylonDark);
 		SetProgramTheme(Themes[theme]!.Theme);
 		this._default = this.Capture("Default");
 		this.Widget<LabelController>("PageConsole").SetVisible(false);
@@ -276,7 +277,7 @@ export class EditorForm extends Form {
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
 		this.Widget<ProjectProp>("SceneMap").SetProp("active", id === "scene");
 		this.Widget<ProjectProp>("ViewportHost").SetProp("active", id === "scene");
-		this.Widget<WindowController>("WorkWindow").Title = selected.Label;
+		this.Widget<WindowController>("WorkWindow").Title = id === "scene" ? "Preview" : selected.Label;
 		this.SyncPlay();
 	}
 
@@ -411,7 +412,7 @@ export class EditorForm extends Form {
 		if (!PluginCatalog.some((plugin) => plugin.Id === id)) return;
 		this.Settings.Set(`Editor.Plugins.${id}`, item.Checked === true);
 		this.LoadPlugins();
-		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[CraftDark]!.Label), CraftDark);
+		const theme = this.ThemeIndex();
 		this.BuildMenu(theme);
 	}
 
@@ -597,6 +598,7 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
 		this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
 		this.Widget<ProjectProp>("DesignPreview").SetProp("layout", text);
+		this.Widget<ProjectProp>("DesignerHost").SetProp("path", path);
 		this._designPath = path;
 		this.Menu.Find("design-window")!.Disabled = false;
 		this.Status(document.Title);
@@ -828,7 +830,7 @@ export class EditorForm extends Form {
 		this._session.SetTypes(this._types);
 		this.ShowEntity();
 		this.SyncHistory();
-		this.Widget<WindowController>("WorkWindow").Title = file.Path.split("/").pop()!;
+		this.Widget<WindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
 		this.Status(`Opened ${file.Path}`);
 	}
@@ -849,7 +851,7 @@ export class EditorForm extends Form {
 		this._content = [];
 		this._source = [];
 		this.UseOutline([]);
-		this.Widget<WindowController>("WorkWindow").Title = "Scene";
+		this.Widget<WindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
 		this.Status("Open a project to begin.");
 	}
@@ -973,7 +975,7 @@ export class EditorForm extends Form {
 	public ToggleConsole(): void {
 		this._console = !this._console;
 		this.Widget<LabelController>("PageConsole").SetVisible(this._console);
-		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.64, 0.28, 0.08]);
+		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.55, 0.40, 0.05]);
 		this.Status(this._console ? "Console shown" : "Console hidden");
 	}
 
@@ -995,7 +997,7 @@ export class EditorForm extends Form {
 		if (!preset) return;
 		for (const split of Splits) {
 			const weights = preset.Splits[split];
-			if (weights) this.Widget<SplitController>(split).SetWeights(weights);
+			if (weights && weights.length === this._default.Splits[split]?.length) this.Widget<SplitController>(split).SetWeights(weights);
 		}
 		for (const panel of Panels) this.Widget<WindowController>(panel).SetVisible(!preset.Hidden.includes(panel));
 		this._console = preset.Console;
@@ -1040,7 +1042,7 @@ export class EditorForm extends Form {
 	}
 
 	private ThemeIndex(): number {
-		return ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[CraftDark]!.Label), CraftDark);
+		return ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[BabylonDark]!.Label), BabylonDark);
 	}
 
 	private TogglePanel(name: string): void {

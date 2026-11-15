@@ -49,11 +49,11 @@ export class ProjectSession {
 	private constructor(private readonly _api: DesignerApi) {}
 
 	/** Opens the project on its first document (none yet: a blank layout, saved once it has an Id). */
-	public static async Start(api: DesignerApi, file: string, designer: DesignerController): Promise<ProjectSession> {
+	public static async Start(api: DesignerApi, file: string, designer: DesignerController, documentId?: string): Promise<ProjectSession> {
 		const session = new ProjectSession(api);
 		const project = await api.Open(file);
 		Object.assign(session.State, { Name: project.Name, File: project.File, Documents: project.Documents, Folders: project.Folders ?? [], Theme: project.Theme ?? null });
-		const first = project.Documents[0];
+		const first = documentId ? project.Documents.find((entry) => entry.Id === documentId) : project.Documents[0];
 		if (first) {
 			const problem = await session.OpenDocument(first.Id, designer);
 			if (problem) throw new Error(problem);

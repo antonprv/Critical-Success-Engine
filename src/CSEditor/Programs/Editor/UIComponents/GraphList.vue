@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref } from "vue";
 
 /** Entity names in the graph. One click selects that entity. */
 const GraphList = defineComponent({
@@ -13,8 +13,9 @@ const GraphList = defineComponent({
 	},
 	emits: ["select", "drop", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste"],
 	setup(props, { emit }) {
+		const search = ref("");
 		return () => {
-			const names = JSON.parse(props.names) as string[];
+			const names = (JSON.parse(props.names) as string[]).filter((name) => name.toLowerCase().includes(search.value.toLowerCase()));
 			return h("div", {
 				class: "editor-graph",
 				"data-graph-list": "true",
@@ -96,11 +97,11 @@ const GraphList = defineComponent({
 						if (next) emit("select", next);
 					}
 				},
-			}, names.map((name) => h("button", {
+			}, [h("input", { type: "search", placeholder: "Search…", "aria-label": "Search entities", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }), ...names.map((name) => h("button", {
 				type: "button",
 				class: ["editor-graph__item", name === props.selected ? "editor-graph__item--selected" : ""],
 				onClick: () => emit("select", name),
-			}, name)));
+			}, name))]);
 		};
 	},
 });
@@ -109,7 +110,8 @@ export default GraphList;
 </script>
 
 <style>
-.editor-graph { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; }
+.editor-graph { display: flex; flex-direction: column; align-items: stretch; padding: 4px; }
+.editor-graph input { color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; margin-bottom: 4px; font: inherit; }
 .editor-graph__item { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 8px; cursor: default; }
-.editor-graph__item--selected { outline: 1px solid currentColor; }
+.editor-graph__item--selected { background: var(--select, #4438ba); color: var(--select-text, white); }
 </style>

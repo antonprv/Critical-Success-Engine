@@ -95,32 +95,8 @@
                     "Right": 0,
                     "AnchorY": "stretch",
                     "Bottom": 0,
-                    "Props": { "Axis": "horizontal", "Weights": [0.2, 0.58, 0.22] },
+                    "Props": { "Axis": "horizontal", "Weights": [0.75, 0.25] },
                     "Children": [
-                      {
-                        "Name": "GraphWindow",
-                        "Type": "window",
-                        "X": 0,
-                        "Y": 0,
-                        "Width": 256,
-                        "Height": 560,
-                        "Props": { "Title": "Graph", "Closable": true, "Minimizable": false, "Maximizable": false },
-                        "Children": [
-                          {
-                            "Name": "GraphList",
-                            "Type": "project:GraphList",
-                            "X": 0,
-                            "Y": 0,
-                            "Width": 256,
-                            "Height": 560,
-                            "AnchorX": "stretch",
-                            "Right": 0,
-                            "AnchorY": "stretch",
-                            "Bottom": 0,
-                            "Props": { "names": "[]", "selected": "" }
-                          }
-                        ]
-                      },
                       {
                         "Name": "CenterSplit",
                         "Type": "split",
@@ -128,88 +104,123 @@
                         "Y": 0,
                         "Width": 740,
                         "Height": 560,
-                        "Props": { "Axis": "vertical", "Weights": [0.64, 0.28, 0.08] },
+                        "Props": { "Axis": "vertical", "Weights": [0.55, 0.40, 0.05] },
                         "Children": [
                           {
-                            "Name": "WorkWindow",
-                            "Type": "window",
+                            "Name": "PreviewSplit",
+                            "Type": "split",
                             "X": 0,
                             "Y": 0,
-                            "Width": 740,
+                            "Width": 1000,
                             "Height": 400,
-                            "Props": { "Title": "Scene", "Closable": true, "Minimizable": false, "Maximizable": false },
+                            "Props": { "Axis": "horizontal", "Weights": [0.25, 0.75] },
                             "Children": [
                               {
-                                "Name": "TabBar",
-                                "Type": "bar",
+                                "Name": "GraphWindow",
+                                "Type": "window",
                                 "X": 0,
                                 "Y": 0,
-                                "Width": 740,
-                                "Height": 28,
-                                "AnchorX": "stretch",
-                                "Right": 0,
-                                "Props": {},
+                                "Width": 256,
+                                "Height": 560,
+                                "Props": { "Title": "Graph", "Closable": true, "Minimizable": false, "Maximizable": false },
                                 "Children": [
-                                  { "Name": "BtnScene", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Scene", "Default": true } },
-                                  { "Name": "BtnGame", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Game" } }
+                                  {
+                                    "Name": "GraphList",
+                                    "Type": "project:GraphList",
+                                    "X": 0,
+                                    "Y": 0,
+                                    "Width": 256,
+                                    "Height": 560,
+                                    "AnchorX": "stretch",
+                                    "Right": 0,
+                                    "AnchorY": "stretch",
+                                    "Bottom": 0,
+                                    "Props": { "names": "[]", "selected": "" }
+                                  }
                                 ]
                               },
                               {
-                                "Name": "GameTransport",
-                                "Type": "bar",
+                                "Name": "WorkWindow",
+                                "Type": "window",
                                 "X": 0,
                                 "Y": 0,
-                                "Width": 236,
-                                "Height": 28,
-                                "AnchorX": "end",
-                                "Props": { "Visible": false },
-                                "Children": [
-                                  { "Name": "BtnStop", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Stop", "Enabled": false } },
-                                  { "Name": "BtnPause", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Pause", "Enabled": false } },
-                                  { "Name": "BtnPlay", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Play" } }
-                                ]
-                              },
-                              { "Name": "PageScene", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Scene", "Visible": false } },
-                              {
-                                "Name": "ToolBar",
-                                "Type": "bar",
-                                "X": 0,
-                                "Y": 32,
-                                "Width": 740,
-                                "Height": 28,
-                                "AnchorX": "stretch",
-                                "Right": 0,
-                                "Props": {},
-                                "Children": [
-                                  { "Name": "BtnMove", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Move", "Default": true } },
-                                  { "Name": "BtnRotate", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Rotate" } },
-                                  { "Name": "BtnScale", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Scale" } },
-                                  { "Name": "BtnWorld", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "World", "Default": true } },
-                                  { "Name": "BtnLocal", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Local" } }
-                                ]
-                              },
-                              { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Game" } },
-                              {
-                                "Name": "ViewportHost",
-                                "Type": "project:ViewportHost",
-                                "X": 0,
-                                "Y": 64,
                                 "Width": 740,
                                 "Height": 400,
-                                "AnchorX": "stretch",
-                                "Right": 0,
-                                "AnchorY": "stretch",
-                                "Bottom": 0,
-                                "Props": { "active": true, "tool": "move", "space": "world" }
-                              },
-                              {
-                                "Name": "SceneMap",
-                                "Type": "project:SceneMap",
-                                "X": 0,
-                                "Y": 0,
-                                "Width": 1,
-                                "Height": 1,
-                                "Props": { "marks": "[]", "selected": "", "active": true, "shown": false }
+                                "Props": { "Title": "Scene", "Closable": true, "Minimizable": false, "Maximizable": false },
+                                "Children": [
+                                  {
+                                    "Name": "TabBar",
+                                    "Type": "bar",
+                                    "X": 0,
+                                    "Y": 0,
+                                    "Width": 740,
+                                    "Height": 28,
+                                    "AnchorX": "stretch",
+                                    "Right": 0,
+                                    "Props": {},
+                                    "Children": [
+                                      { "Name": "BtnScene", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Scene", "Default": true } },
+                                      { "Name": "BtnGame", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Game" } }
+                                    ]
+                                  },
+                                  {
+                                    "Name": "GameTransport",
+                                    "Type": "bar",
+                                    "X": 0,
+                                    "Y": 0,
+                                    "Width": 236,
+                                    "Height": 28,
+                                    "AnchorX": "end",
+                                    "Props": { "Visible": false },
+                                    "Children": [
+                                      { "Name": "BtnStop", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Stop", "Enabled": false } },
+                                      { "Name": "BtnPause", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Pause", "Enabled": false } },
+                                      { "Name": "BtnPlay", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Play" } }
+                                    ]
+                                  },
+                                  { "Name": "PageScene", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Scene", "Visible": false } },
+                                  {
+                                    "Name": "ToolBar",
+                                    "Type": "bar",
+                                    "X": 160,
+                                    "Y": 0,
+                                    "Width": 580,
+                                    "Height": 28,
+                                    "AnchorX": "stretch",
+                                    "Right": 0,
+                                    "Props": {},
+                                    "Children": [
+                                      { "Name": "BtnMove", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Move", "Default": true } },
+                                      { "Name": "BtnRotate", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "Rotate" } },
+                                      { "Name": "BtnScale", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Scale" } },
+                                      { "Name": "BtnWorld", "Type": "button", "X": 0, "Y": 0, "Width": 72, "Height": 24, "Props": { "Text": "World", "Default": true } },
+                                      { "Name": "BtnLocal", "Type": "button", "X": 0, "Y": 0, "Width": 64, "Height": 24, "Props": { "Text": "Local" } }
+                                    ]
+                                  },
+                                  { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Game" } },
+                                  {
+                                    "Name": "ViewportHost",
+                                    "Type": "project:ViewportHost",
+                                    "X": 0,
+                                    "Y": 32,
+                                    "Width": 740,
+                                    "Height": 400,
+                                    "AnchorX": "stretch",
+                                    "Right": 0,
+                                    "AnchorY": "stretch",
+                                    "Bottom": 0,
+                                    "Props": { "active": true, "tool": "move", "space": "world" }
+                                  },
+                                  {
+                                    "Name": "SceneMap",
+                                    "Type": "project:SceneMap",
+                                    "X": 0,
+                                    "Y": 0,
+                                    "Width": 1,
+                                    "Height": 1,
+                                    "Props": { "marks": "[]", "selected": "", "active": true, "shown": false }
+                                  }
+                                ]
                               }
                             ]
                           },
