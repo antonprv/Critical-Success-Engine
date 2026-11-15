@@ -32,6 +32,7 @@ const menuBody = computed(() => {
 const view = computed(() => ({ small: "list", medium: "tiles", large: "columns" })[preview.value as "small" | "medium" | "large"] ?? preview.value);
 const allViews = [{ Id: "list", Label: "List" }, { Id: "tiles", Label: "Tiles" }, { Id: "columns", Label: "Columns" }];
 const views = computed(() => allViews.filter((mode) => Array.isArray(props.node.Props["Views"]) && props.node.Props["Views"].includes(mode.Id)));
+const sizesTiles = computed(() => props.node.Name === "palette" && view.value === "tiles");
 const size = computed(() => Number(props.node.Props["Size"] ?? 50));
 const shown = computed(() => {
 	const children = props.node.Children;
@@ -173,7 +174,7 @@ function Raise(child: DockItem): void {
 			<button v-for="child in shown" :key="child.Name" type="button" class="win-tab" :data-dock-tab="child.Name" @click="Raise(child)">{{ child.Props["Title"] }}</button>
 		</div>
 	</div>
-	<section v-else class="win-dock__panel" :data-dock="node.Name" :data-preview="preview" :data-view="view" :style="{ fontSize: `${10 + size * 0.12}px`, '--panel-tile': `${64 + size * 1.28}px`, '--panel-row': `${20 + size * 0.2}px` }">
+	<section v-else class="win-dock__panel" :data-dock="node.Name" :data-preview="preview" :data-view="view" :style="sizesTiles ? { '--panel-tile': `${56 + size * 0.8}px` } : undefined">
 		<header class="win-dock__title" @pointerdown="OnTitle">
 			<span>{{ title }}</span>
 			<button type="button" class="win-window__button win-window__button--menu" aria-label="Panel menu" :aria-expanded="node.Props['Menu'] === true" @pointerdown.stop @click="node.Props['Menu'] = node.Props['Menu'] !== true">⋮</button>
@@ -190,7 +191,7 @@ function Raise(child: DockItem): void {
 					</svg>
 				</button>
 			</div>
-			<label class="win-window__size">Size
+			<label v-if="sizesTiles" class="win-window__size">Tile size
 				<input type="range" min="0" max="100" :value="size" @input="node.Props['Size'] = Number(($event.target as HTMLInputElement).value)">
 			</label>
 			<button type="button" class="win-window__edge" data-edge="left" @click="emit('edge', node.Name, 'left'); node.Props['Menu'] = false">Vertical tab</button>

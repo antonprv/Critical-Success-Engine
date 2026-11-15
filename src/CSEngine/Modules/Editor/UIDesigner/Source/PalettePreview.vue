@@ -49,6 +49,6 @@ onBeforeUnmount(() => { observer?.disconnect(); resize?.disconnect(); document.v
 	</span>
 </template>
 <style scoped>
-.palette-preview { display: block; width: 100%; height: min(96px, calc(var(--panel-tile, 128px) * 0.5)); overflow: hidden; pointer-events: none; }
+.palette-preview { display: block; width: 100%; height: calc(var(--panel-tile, 96px) * 0.5); overflow: hidden; pointer-events: none; }
 .palette-preview :deep(.win-layout) { transform-origin: top left; pointer-events: none; }
 </style>

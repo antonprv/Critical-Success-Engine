@@ -191,5 +191,6 @@ export default GraphList;
 .editor-graph__root-drop { outline: 1px dashed var(--kit-primary, var(--select)); outline-offset: -1px; }
 .editor-graph input { color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; margin-bottom: 4px; font: inherit; }
 .editor-graph__item { flex: 1; appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 4px; cursor: default; }
-.editor-graph__item--selected { background: var(--select, #4438ba); color: var(--select-text, white); }
+.editor-graph__item--selected { background: rgb(0 0 0 / 17%); }
+.tw-dark .editor-graph__item--selected { background: rgb(255 255 255 / 19%); }
 </style>

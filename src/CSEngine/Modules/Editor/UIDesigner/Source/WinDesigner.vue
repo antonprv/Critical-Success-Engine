@@ -174,7 +174,6 @@ function ReplaceDock(next: DockItem): void {
 	else delete dockRoot.Children;
 }
 const dockRoot = reactive<DockItem>(BuildShellTree(KeptShell(), props.project !== undefined));
-const codeFontSize = computed(() => 10 + Number(Locate(dockRoot, "center")?.node.Props["Size"] ?? 50) * 0.12);
 let dockMoveSerial = 100;
 function OnDockMove(source: string, target: string, zone: DockZone): void {
 	PlaceDock(dockRoot, source, target, zone, `Dock${++dockMoveSerial}`);
@@ -1013,7 +1012,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<div class="win-designer__work" :class="`win-designer__work--code-${codeBeside ? codePlace : 'tab'}`">
 				<div class="win-designer__design">
 				<div v-if="code && centerView === 'code'" class="win-designer__code-view">
-					<WinCodeEditor :session="code" :dark="dark.Checked" :font-size="codeFontSize" @message="(text: string) => message = text" />
+					<WinCodeEditor :session="code" :dark="dark.Checked" :font-size="16" @message="(text: string) => message = text" />
 				</div>
 				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
 					<WinNodeEditor :designer="designer" :widgets="widgets" />
@@ -1053,7 +1052,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<template v-if="codeBeside">
 					<WinSplitter :controller="codeSplitter" :horizontal="codeAcross" />
 					<div class="win-designer__code-docked" :style="codeAcross ? { height: `${codeSplitter.Size}px` } : { width: `${codeSplitter.Size}px` }">
-						<WinCodeEditor :session="code!" :dark="dark.Checked" :font-size="codeFontSize" @message="(text: string) => message = text" />
+						<WinCodeEditor :session="code!" :dark="dark.Checked" :font-size="16" @message="(text: string) => message = text" />
 					</div>
 				</template>
 				</div>
@@ -1269,14 +1268,15 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__palette { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; }
 .win-designer__palette-groups { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .win-designer__palette-group > summary { cursor: default; padding: 2px 0; font-weight: bold; }
-.win-designer__palette-list { display: grid; grid-template-columns: 1fr; gap: 4px; align-content: start; padding-bottom: 4px; }
-:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-list { flex: 1; min-height: 0; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(auto-fill, var(--panel-tile)); grid-auto-columns: var(--panel-tile); }
-:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-item { min-height: var(--panel-tile); display: flex; flex-direction: column; justify-content: center; gap: 8px; font-size: 12px; white-space: normal; }
-:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-groups, :deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-groups { display: flex; flex: 1; overflow-x: auto; overflow-y: hidden; gap: 16px; }
-:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-group, :deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-group { flex: 0 0 auto; display: flex; flex-direction: column; height: 100%; }
-:deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-group[open] .win-designer__palette-list { flex: 1; min-height: 0; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(auto-fill, var(--panel-row)); grid-auto-columns: max-content; }
+.win-designer__palette-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr)); gap: 4px; align-content: start; padding-bottom: 4px; }
+:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-list { grid-template-columns: repeat(auto-fill, min(100%, var(--panel-tile))); }
+:deep(.win-dock__panel[data-view="tiles"]) .win-designer__palette-item { aspect-ratio: 4 / 5; display: flex; flex-direction: column; justify-content: center; gap: 8px; white-space: normal; }
+:deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-groups { display: flex; flex: 1; overflow-x: auto; overflow-y: hidden; gap: 16px; }
+:deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-group { flex: 0 0 auto; display: flex; flex-direction: column; height: 100%; }
+:deep(.win-dock__panel[data-view="columns"]) .win-designer__palette-group[open] .win-designer__palette-list { flex: 1; min-height: 0; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(auto-fill, 28px); grid-auto-columns: max-content; }
 .win-designer__palette-group[open]::details-content { display: contents; }
 .win-designer__palette-item { min-width: 0; padding: 0 4px; font-size: inherit; cursor: grab; }
+.win-designer__palette-item > span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .win-designer__hierarchy { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .win-designer__hierarchy-tools { display: flex; gap: 2px; margin-bottom: 4px; }
 .win-designer__hierarchy-tools .win-button { min-width: 0; flex: 1; padding: 0; }

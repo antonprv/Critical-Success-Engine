@@ -937,7 +937,7 @@ describe("WinDesigner: dock shell", () => {
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 	});
 
-	it("the dock panel menu changes preview and size", async () => {
+	it("sizes Palette tiles without changing dock typography", async () => {
 		const { wrapper } = Mount();
 		const panel = wrapper.get('[data-dock="palette"]');
 		await panel.get(".win-window__button--menu").trigger("click");
@@ -948,9 +948,17 @@ describe("WinDesigner: dock shell", () => {
 			await panel.get(`.win-window__preview[data-preview="${kind}"]`).trigger("click");
 			expect(panel.attributes("data-preview")).toBe(kind);
 			await panel.get(".win-window__button--menu").trigger("click");
+			const slider = panel.find('.win-window__size input[type="range"]');
+			expect(slider.exists()).toBe(kind === "tiles");
+			if (kind === "tiles") {
+				await slider.setValue("80");
+				expect(panel.attributes("style")).toContain("--panel-tile: 120px");
+			}
+			expect(panel.attributes("style") ?? "").not.toContain("font-size");
 		}
-		await panel.get('.win-window__size input[type="range"]').setValue("80");
-		expect(Number(panel.attributes("style")?.match(/font-size:\s*([\d.]+)px/)?.[1])).toBeGreaterThan(12);
+		const hierarchy = wrapper.get('[data-dock="hierarchy"]');
+		await hierarchy.get(".win-window__button--menu").trigger("click");
+		expect(hierarchy.find(".win-window__size").exists()).toBe(false);
 	});
 
 	it("pins a panel to a vertical or horizontal tab and opens it from that tab", async () => {
@@ -1201,7 +1209,7 @@ describe("WinDock", () => {
 		expect(wrapper.findAll(".win-window__preview").map((button)=>button.attributes("aria-label"))).toEqual(["List","Columns"]);
 		node.Props["Views"]=["list"]; await nextTick(); expect(wrapper.find(".win-window__previews").exists()).toBe(false);
 		delete node.Props["Views"]; await nextTick(); expect(wrapper.find(".win-window__previews").exists()).toBe(false);
-		expect(wrapper.find('.win-window__size input').exists()).toBe(true); wrapper.unmount();
+		expect(wrapper.find('.win-window__size input').exists()).toBe(false); wrapper.unmount();
 	});
 	it("lets a root supply a different menu for each nested panel", async () => {
 		const panel:DockItem={Name:"custom",Type:"panel",Props:{Title:"Custom"}};
