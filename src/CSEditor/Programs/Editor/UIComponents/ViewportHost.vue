@@ -2,6 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import type { GizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
 const ViewportHost = defineComponent({
@@ -13,10 +14,13 @@ const ViewportHost = defineComponent({
 		marks: { type: String, default: "[]", ui: "Marks" },
 		tool: { type: String, default: "move", ui: "Tool" },
 		space: { type: String, default: "world", ui: "Space" },
+		selected: { type: String, default: "", ui: "Selected" },
 	},
-	setup(props) {
+	emits: ["select", "transform", "undo", "redo"],
+	setup(props, { emit }) {
 		const note = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
+		const overlay = ref<SVGSVGElement | null>(null);
 		let generation = 0;
 		let cancel = { cancelled: false };
 		let view: EditorView | null = null;
@@ -24,6 +28,7 @@ const ViewportHost = defineComponent({
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
 			catch { return []; }
 		};
+		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local");
 		const close = (): void => {
 			generation += 1;
 			cancel.cancelled = true;
@@ -37,20 +42,26 @@ const ViewportHost = defineComponent({
 				return;
 			}
 			const node = canvas.value;
-			if (!node) return;
+			const svg = overlay.value;
+			if (!node || !svg) return;
 			const token = generation;
 			cancel = { cancelled: false };
 			const mine = cancel;
 			note.value = "";
 			void import("../../../Modules/SceneEdit/Source/EditorViewport").then(async ({ MountEditorViewport }) => {
 				try {
-					const next = await MountEditorViewport(node, marks(), undefined, mine);
+					const next = await MountEditorViewport(node, marks(), undefined, mine, undefined, {
+						Overlay: svg,
+						Select: (name) => emit("select", name),
+						Commit: (edit) => emit("transform", JSON.stringify(edit)),
+					});
 					if (token !== generation || mine.cancelled) {
 						next.Stop();
 						return;
 					}
 					view = next;
 					view.Sync(marks());
+					configure();
 				} catch {
 					if (token === generation) note.value = "Viewport did not start.";
 				}
@@ -61,9 +72,15 @@ const ViewportHost = defineComponent({
 		onMounted(() => open());
 		watch(() => props.active, () => open());
 		watch(() => props.marks, () => view?.Sync(marks()));
+		watch(() => [props.selected, props.tool, props.space], configure);
 		onBeforeUnmount(() => close());
-		const proxy = marks().some((mark) => !mark.Size);
-		return () => h("div", { class: "editor-viewport", "data-viewport-host": "true" }, [
+		return () => {
+			const visible = marks();
+			const selected = visible.find((mark) => mark.Name === props.selected);
+			const limitation = selected && (props.tool === "scale" && !selected.Size
+				? "Scale is available for boxes with editable dimensions."
+				: props.tool === "rotate" && selected.CanRotate === false ? "This object’s rotation is fixed in its source." : "");
+			return h("div", { class: "editor-viewport", "data-viewport-host": "true" }, [
 			h("canvas", {
 				class: "editor-viewport__canvas",
 				"data-editor-viewport": "true",
@@ -72,10 +89,19 @@ const ViewportHost = defineComponent({
 				tabindex: 0,
 				"aria-label": "Scene view",
 				ref: canvas,
+				onKeydown: (event: KeyboardEvent) => {
+					if (!(event.ctrlKey || event.metaKey)) return;
+					if (event.code === "KeyZ" || event.code === "KeyY") {
+						event.preventDefault();
+						emit(event.code === "KeyY" || event.shiftKey ? "redo" : "undo");
+					}
+				},
 			}),
-			props.active && proxy ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
-			note.value ? h("p", { class: "editor-viewport__note" }, note.value) : null,
-		]);
+			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
+				props.active && visible.some((mark) => !mark.Size) ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
+				note.value || limitation ? h("p", { class: "editor-viewport__note", role: "status" }, note.value || limitation) : null,
+			]);
+		};
 	},
 });
 
@@ -85,6 +111,7 @@ export default ViewportHost;
 <style>
 .editor-viewport { position: relative; width: 100%; height: 100%; min-height: 0; }
 .editor-viewport__canvas { width: 100%; height: 100%; display: block; }
-.editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; }
+.editor-viewport__gizmo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; pointer-events: none; }
 .editor-viewport__note { position: absolute; left: 8px; bottom: 8px; margin: 0; }
 </style>

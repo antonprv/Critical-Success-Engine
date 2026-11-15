@@ -13,6 +13,20 @@ const Scene = [
 ].join("\n");
 
 describe("transform section", () => {
+	it("commits a viewport gesture as one undo step and restores absent rotation", () => {
+		const session = new EditorSession(Scene);
+		expect(session.EditPreview({ Name: "Camera", Position: [2, 3, 4] })).toBe("Select an object in Preview.");
+		const rotation = [...QuaternionFromDegrees([0, 90, 0])] as [number, number, number, number];
+		expect(session.EditPreview({ Name: "Lamp", Position: [4, 3, 2], Rotation: rotation })).toBe("Lamp transformed");
+		expect(session.Marks()[0]).toMatchObject({ X: 4, Y: 3, Z: 2, Rotation: rotation });
+		expect(session.Undo()).toBe("Lamp undone");
+		expect(session.Marks()[0]).toMatchObject({ X: 0, Y: 1, Z: 0 });
+		expect(session.Marks()[0]).not.toHaveProperty("Rotation");
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Redo()).toBe("Lamp redone");
+		expect(session.Marks()[0]?.Rotation).toEqual(rotation);
+	});
+
 	it("keeps a quaternion through degrees, reset, undo and a second copy", () => {
 		const yaw = QuaternionFromDegrees([0, 90, 0]);
 		expect(DegreesFromQuaternion(yaw)[1]).toBe(90);

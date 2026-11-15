@@ -99,6 +99,7 @@ const GraphList = defineComponent({
 				},
 			}, [h("input", { type: "search", placeholder: "Search…", "aria-label": "Search entities", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }), ...names.map((name) => h("button", {
 				type: "button",
+				"aria-pressed": name === props.selected,
 				class: ["editor-graph__item", name === props.selected ? "editor-graph__item--selected" : ""],
 				onClick: () => emit("select", name),
 			}, name))]);

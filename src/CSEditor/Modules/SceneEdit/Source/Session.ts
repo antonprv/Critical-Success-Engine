@@ -3,8 +3,10 @@
 
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { AddComponent, ComponentCatalog, type ComponentKind } from "./Components";
-import { DegreesFromQuaternion, FormatDegrees, IdentityRotation, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
+import { DegreesFromQuaternion, FormatDegrees, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
 import { ReadScene, WriteScene, type TextComponent, type TextEntity, type TextScene } from "./SceneText";
+import type { ViewportMark } from "./EditorViewport";
+import type { PreviewEdit } from "./PreviewGizmo";
 
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
@@ -102,6 +104,36 @@ export class EditorSession {
 		return `${name} moved`;
 	}
 
+	/** One gesture contributes one undo entry, regardless of pointer updates. */
+	public EditPreview(edit: PreviewEdit): string {
+		const entity = this.Entity();
+		if (!entity?.Position || entity.Name !== edit.Name) return "Select an object in Preview.";
+		const before: PreviewEdit = { Name: entity.Name };
+		const after: PreviewEdit = { Name: entity.Name };
+		if (edit.Position && edit.Position.length === 3 && edit.Position.every(Number.isFinite)
+			&& !sameTriple(entity.Position, edit.Position)) {
+			before.Position = [...entity.Position];
+			after.Position = [...edit.Position];
+		}
+		if (edit.Rotation && IsUnitQuaternion(edit.Rotation) && !entity.Size
+			&& !entity.Pending?.some((field) => field.Key === "rotation")
+			&& !sameQuat(entity.Rotation ?? IdentityRotation, edit.Rotation)) {
+			if (entity.Rotation) before.Rotation = [...entity.Rotation];
+			after.Rotation = [...edit.Rotation];
+		}
+		if (edit.Size && entity.Size && edit.Size.length === 3 && edit.Size.every((n) => Number.isFinite(n) && n > 0)
+			&& !sameTriple(entity.Size, edit.Size)) {
+			before.Size = [...entity.Size];
+			after.Size = [...edit.Size];
+		}
+		if (!after.Position && !after.Rotation && !after.Size) return "Transform unchanged.";
+		const step: HistoryStep = { Kind: "preview", Name: entity.Name, Before: before, After: after };
+		this.Apply(step, true);
+		this._undo.push(step);
+		this._redo.length = 0;
+		return `${entity.Name} transformed`;
+	}
+
 	public CanUndo(): boolean { return this._undo.length > 0; }
 	public CanRedo(): boolean { return this._redo.length > 0; }
 
@@ -124,8 +156,8 @@ export class EditorSession {
 	}
 
 	/** Top-view marks. X is east, Y is up, Z is north. Entities without a position are omitted. */
-	public Marks(): { Name: string; X: number; Y: number; Z: number; Size?: [number, number, number]; Color?: [number, number, number]; }[] {
-		const marks: { Name: string; X: number; Y: number; Z: number; Size?: [number, number, number]; Color?: [number, number, number]; }[] = [];
+	public Marks(): ViewportMark[] {
+		const marks: ViewportMark[] = [];
 		for (const entity of this.Scene.Entities) {
 			if (!entity.Position) continue;
 			marks.push({
@@ -135,6 +167,8 @@ export class EditorSession {
 				Z: entity.Position[2],
 				...(entity.Size ? { Size: entity.Size } : {}),
 				...(entity.Color ? { Color: entity.Color } : {}),
+				...(entity.Rotation ? { Rotation: entity.Rotation } : {}),
+				...(entity.Size || entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
 			});
 		}
 		return marks;
@@ -145,7 +179,7 @@ export class EditorSession {
 	}
 
 	public Select(name: string): boolean {
-		if (!this.Scene.Entities.some((entity) => entity.Name === name)) return false;
+		if (name && !this.Scene.Entities.some((entity) => entity.Name === name)) return false;
 		this.Selected = name;
 		return true;
 	}
@@ -222,6 +256,11 @@ export class EditorSession {
 				{ Name: "Rotation.z (°)", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
 			);
 		}
+		if (entity.Size) {
+			for (const [axis, label] of ["x", "y", "z"].entries()) {
+				rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(entity.Size[axis]) });
+			}
+		}
 		rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
 		for (const component of entity.Components) {
 			rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
@@ -262,6 +301,14 @@ export class EditorSession {
 		if (declared === "Entity.Name") return this.Rename(text);
 		if (declared.startsWith("Transform.Position/")) {
 			return this.EditPosition(row.Name, declared, text);
+		}
+		if (declared.startsWith("Transform.Size/")) {
+			const size = this.Entity()?.Size;
+			const value = Number(text);
+			if (!size || !text.trim() || !Number.isFinite(value) || value <= 0) return "Size must be greater than zero.";
+			const next: [number, number, number] = [...size];
+			next[Number(declared.at(-1))] = value;
+			return this.EditPreview({ Name: this.Selected, Size: next });
 		}
 		if (declared.startsWith("Transform.Rotation/")) {
 			return this.EditRotation(row.Name, declared, text);
@@ -689,6 +736,14 @@ export class EditorSession {
 		} else if (step.Kind === "pose") {
 			entity.Position = forward ? [...step.AfterPosition] as [number, number, number] : [...step.BeforePosition] as [number, number, number];
 			entity.Rotation = forward ? [...step.AfterRotation] as [number, number, number, number] : [...step.BeforeRotation] as [number, number, number, number];
+		} else if (step.Kind === "preview") {
+			const edit = forward ? step.After : step.Before;
+			if (edit.Position) entity.Position = [...edit.Position];
+			if (edit.Size) entity.Size = [...edit.Size];
+			if (step.After.Rotation) {
+				if (edit.Rotation) entity.Rotation = [...edit.Rotation];
+				else delete entity.Rotation;
+			}
 		} else if (step.Kind === "add") {
 			if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
 			else if (!RemoveAdded(entity, step.Component)) return false;
@@ -713,7 +768,7 @@ export class EditorSession {
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
-		if (step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "order") return `${step.Name} ${done}`;
+		if (step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
@@ -752,7 +807,7 @@ function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
 	return false;
 }
 
-type HistoryStep = {
+type HistoryStep = { Kind: "preview"; Name: string; Before: PreviewEdit; After: PreviewEdit; } | {
 	Kind: "move";
 	Name: string;
 	X: number;

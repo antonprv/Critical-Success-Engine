@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
+import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
 
 /** One entity the editor session already has a position for. */
 export interface ViewportMark {
@@ -12,6 +13,8 @@ export interface ViewportMark {
 	/** Present only when the session recorded a box extent. */
 	Size?: [number, number, number];
 	Color?: [number, number, number];
+	Rotation?: [number, number, number, number];
+	CanRotate?: boolean;
 }
 
 export interface ViewportRenderer {
@@ -40,6 +43,7 @@ export interface ViewportCancel {
 
 export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
+	Configure?(name: string, mode: GizmoMode, local: boolean): void;
 	/** Yaw and pitch, in radians, around the session center. */
 	Orbit(yaw: number, pitch: number): void;
 	/** Moves the look target along the camera's right and up axes. */
@@ -179,7 +183,9 @@ export async function MountEditorViewport(
 		cancelFrame?: (id: number) => void;
 		ratio?: () => number;
 	},
+	controls?: PreviewControls,
 ): Promise<EditorView> {
+	const Gizmo = controls ? (await import("./PreviewGizmo")).PreviewGizmo : undefined;
 	const create = deps?.Create ?? (async (node: HTMLCanvasElement): Promise<ViewportRenderer> => {
 		const { CsRenderer } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsRenderer");
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
@@ -207,6 +213,8 @@ export async function MountEditorViewport(
 	}
 	const scene = await Promise.resolve(make());
 	const ids = new Map<string, number>();
+	const sizes = new Map<string, string>();
+	let currentMarks = marks;
 	let nextId = 1;
 	let handle = 0;
 	let stopped = false;
@@ -220,18 +228,35 @@ export async function MountEditorViewport(
 		}
 		scene.PoseCamera(PoseOf(rig), Math.PI / 3);
 	};
-	const pose = (mark: ViewportMark): CsPose => PoseAt(mark.X, mark.Y, mark.Z);
+	const pose = (mark: ViewportMark): CsPose => [mark.X, mark.Y, mark.Z, ...(mark.Rotation ?? [0, 0, 0, 1] as const)];
+	const colorOf = (mark: ViewportMark, index: number): [number, number, number] =>
+		mark.Color ?? Colors[index % Colors.length]!;
+	function showEdit(edit?: PreviewEdit): void {
+		for (const [index, mark] of currentMarks.entries()) {
+			const id = ids.get(mark.Name);
+			if (id === undefined) continue;
+			const next = edit?.Name === mark.Name ? edit : undefined;
+			const size = next?.Size ?? mark.Size;
+			const nextPose: CsPose = [...(next?.Position ?? [mark.X, mark.Y, mark.Z]), ...(next?.Rotation ?? mark.Rotation ?? [0, 0, 0, 1])];
+			if (size && sizes.get(mark.Name) !== size.join(",")) {
+				scene.Spawn(id, { Kind: "Box", Size: size }, nextPose, colorOf(mark, index));
+				sizes.set(mark.Name, size.join(","));
+			} else scene.SetPose(id, nextPose);
+		}
+	}
+	const gizmo = controls && Gizmo ? new Gizmo(canvas, controls, showEdit) : undefined;
 	const place = (current: readonly ViewportMark[]): void => {
-		aim(current);
+		if (!gizmo || ids.size === 0 || current.length !== ids.size || current.some((mark) => !ids.has(mark.Name))) aim(current);
+		currentMarks = current;
 		const seen = new Set<string>();
 		for (const [index, mark] of current.entries()) {
 			seen.add(mark.Name);
 			let id = ids.get(mark.Name);
-			if (id === undefined) {
-				id = nextId;
-				nextId += 1;
+			if (id === undefined || sizes.get(mark.Name) !== (mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere"))) {
+				id ??= nextId++;
 				ids.set(mark.Name, id);
-				const color = mark.Color ?? Colors[index % Colors.length]!;
+				sizes.set(mark.Name, mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere"));
+				const color = colorOf(mark, index);
 				const shape = mark.Size
 					? { Kind: "Box" as const, Size: mark.Size }
 					: index % 2 === 0
@@ -245,9 +270,12 @@ export async function MountEditorViewport(
 		for (const [name, id] of [...ids]) {
 			if (!seen.has(name)) {
 				ids.delete(name);
+				sizes.delete(name);
 				scene.Remove(id);
 			}
 		}
+		gizmo?.Sync(current);
+		gizmo?.Camera(PoseOf(rig));
 	};
 	const resize = (): void => {
 		if (stopped) return;
@@ -257,6 +285,7 @@ export async function MountEditorViewport(
 		const ratio = hooks?.ratio?.() ?? (typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
 		renderer.Resize(width, height, ratio);
 		scene.SetAspect(width / height);
+		gizmo?.Camera(PoseOf(rig));
 	};
 	const draw = (): void => {
 		if (stopped) return;
@@ -265,6 +294,7 @@ export async function MountEditorViewport(
 	};
 	const apply = (): void => {
 		if (!stopped) scene.PoseCamera(PoseOf(rig), Math.PI / 3);
+		gizmo?.Camera(PoseOf(rig));
 	};
 	const unlisten = listen(canvas, {
 		orbit(yaw: number, pitch: number): void {
@@ -296,7 +326,7 @@ export async function MountEditorViewport(
 			rig = { ...rig, distance: Math.min(10000, Math.max(0.5, rig.distance * factor)) };
 			apply();
 		},
-	});
+	}, gizmo);
 	place(marks);
 	const observer = (hooks?.observe ?? observeElement)(canvas, resize);
 	resize();
@@ -304,6 +334,10 @@ export async function MountEditorViewport(
 	return {
 		Sync(next: readonly ViewportMark[]): void {
 			if (!stopped) place(next);
+		},
+		Configure(name, mode, local): void {
+			if (stopped) return;
+			gizmo?.Configure(name, mode, local);
 		},
 		Orbit(yaw: number, pitch: number): void {
 			if (!stopped) unlisten.orbit(yaw, pitch);
@@ -320,6 +354,7 @@ export async function MountEditorViewport(
 			(hooks?.cancelFrame ?? cancelAnimationFrame)(handle);
 			observer.disconnect();
 			unlisten.disconnect();
+			controls?.Overlay.replaceChildren();
 			scene.Clear();
 			renderer.Dispose();
 		},
@@ -329,6 +364,7 @@ export async function MountEditorViewport(
 function listen(
 	canvas: HTMLCanvasElement,
 	change: { orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; },
+	gizmo?: import("./PreviewGizmo").PreviewGizmo,
 ): { disconnect(): void; orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; } {
 	const api = {
 		disconnect(): void {},
@@ -337,25 +373,42 @@ function listen(
 		zoom: change.zoom,
 	};
 	if (typeof canvas.addEventListener !== "function") return api;
-	let drag: { x: number; y: number; mode: "orbit" | "pan"; } | null = null;
+	let drag: { x: number; y: number; mode: "orbit" | "pan" | "gizmo"; moved: boolean; pick: boolean; } | null = null;
 	const down = (event: PointerEvent): void => {
+		if (drag) return;
 		canvas.setPointerCapture?.(event.pointerId);
-		drag = { x: event.clientX, y: event.clientY, mode: event.button === 0 && !event.shiftKey ? "orbit" : "pan" };
+		const orbit = event.button === 0 && !event.shiftKey;
+		drag = { x: event.clientX, y: event.clientY, mode: gizmo?.Begin(event) ? "gizmo" : orbit ? "orbit" : "pan", moved: false, pick: orbit && !event.altKey };
 	};
 	const move = (event: PointerEvent): void => {
 		if (!drag) return;
 		const dx = event.clientX - drag.x;
 		const dy = event.clientY - drag.y;
-		drag = { ...drag, x: event.clientX, y: event.clientY };
-		if (drag.mode === "orbit") change.orbit(dx * 0.005, dy * 0.005);
+		if (gizmo && !drag.moved && Math.hypot(dx, dy) < 3) return;
+		drag = { ...drag, x: event.clientX, y: event.clientY, moved: true };
+		if (drag.mode === "gizmo") gizmo?.Drag(event);
+		else if (drag.mode === "orbit") change.orbit(dx * 0.005, dy * 0.005);
 		else change.pan(-dx * 0.01, dy * 0.01);
 	};
-	const up = (): void => { drag = null; };
+	const up = (event: PointerEvent): void => {
+		const finished = drag;
+		drag = null;
+		if (finished?.mode === "gizmo") gizmo?.End();
+		else if (finished?.pick && !finished.moved) gizmo?.Pick(event);
+	};
+	const abort = (): void => { drag = null; gizmo?.Cancel(); };
 	const wheel = (event: WheelEvent): void => {
 		event.preventDefault();
+		if (drag?.mode === "gizmo") return;
 		change.zoom(event.deltaY > 0 ? 1.1 : 0.9);
 	};
 	const key = (event: KeyboardEvent): void => {
+		if (event.key === "Escape" && drag) {
+			event.preventDefault();
+			event.stopPropagation();
+			abort();
+			return;
+		}
 		const panKey = event.shiftKey;
 		if (event.key === "ArrowLeft") { event.preventDefault(); panKey ? change.pan(-0.5, 0) : change.orbit(0.08, 0); }
 		else if (event.key === "ArrowRight") { event.preventDefault(); panKey ? change.pan(0.5, 0) : change.orbit(-0.08, 0); }
@@ -368,7 +421,8 @@ function listen(
 	canvas.addEventListener("pointerdown", down);
 	canvas.addEventListener("pointermove", move);
 	canvas.addEventListener("pointerup", up);
-	canvas.addEventListener("pointercancel", up);
+	canvas.addEventListener("pointercancel", abort);
+	canvas.addEventListener("lostpointercapture", abort);
 	canvas.addEventListener("wheel", wheel, { passive: false });
 	canvas.addEventListener("keydown", key);
 	canvas.addEventListener("contextmenu", menu);
@@ -376,7 +430,8 @@ function listen(
 		canvas.removeEventListener("pointerdown", down);
 		canvas.removeEventListener("pointermove", move);
 		canvas.removeEventListener("pointerup", up);
-		canvas.removeEventListener("pointercancel", up);
+		canvas.removeEventListener("pointercancel", abort);
+		canvas.removeEventListener("lostpointercapture", abort);
 		canvas.removeEventListener("wheel", wheel);
 		canvas.removeEventListener("keydown", key);
 		canvas.removeEventListener("contextmenu", menu);

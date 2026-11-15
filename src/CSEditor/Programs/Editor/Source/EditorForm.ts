@@ -15,6 +15,7 @@ import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowse
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
 import { LoadFolderStore, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets } from "../ProjectServe";
+import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
@@ -124,6 +125,10 @@ export class EditorForm extends Form {
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
+		this.On("ViewportHost", "select", (name) => this.SelectEntity(String(name)));
+		this.On("ViewportHost", "transform", (payload) => this.EditPreview(JSON.parse(String(payload)) as PreviewEdit));
+		this.On("ViewportHost", "undo", () => this.Undo());
+		this.On("ViewportHost", "redo", () => this.Redo());
 		this.On("SceneMap", "nudge", (payload) => this.Nudge(String(payload)));
 		this.On("SceneMap", "delete", () => this.DeleteEntity());
 		this.On("GraphList", "delete", () => this.DeleteEntity());
@@ -456,7 +461,14 @@ export class EditorForm extends Form {
 	public SelectEntity(name: string): void {
 		if (!this._session.Select(name)) return;
 		this.ShowEntity();
-		this.Status(name);
+		this.SyncHistory();
+		this.Status(name || "Selection cleared");
+	}
+
+	public EditPreview(edit: PreviewEdit): void {
+		this.Status(this._session.EditPreview(edit));
+		this.ShowEntity();
+		this.SyncHistory();
 	}
 
 	/** Moves the named entity on the ground plane. The payload is JSON Name, X and Z. */
@@ -951,6 +963,7 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("SceneMap").SetProp("marks", JSON.stringify(this._session.Marks()));
 		this.Widget<ProjectProp>("SceneMap").SetProp("selected", this._session.Selected);
 		this.Widget<ProjectProp>("ViewportHost").SetProp("marks", JSON.stringify(this._session.Marks()));
+		this.Widget<ProjectProp>("ViewportHost").SetProp("selected", this._session.Selected);
 		const inspector = this.Widget<ProjectProp>("InspectorPane");
 		inspector.SetProp("rows", JSON.stringify(this._session.Rows()));
 		inspector.SetProp("catalog", JSON.stringify(this._session.Catalog.map((kind) => kind.Name)));
