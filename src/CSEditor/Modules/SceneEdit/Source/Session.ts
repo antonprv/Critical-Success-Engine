@@ -7,6 +7,11 @@ import { DegreesFromQuaternion, FormatDegrees, IdentityRotation, IsUnitQuaternio
 import { ReadScene, WriteScene, type TextComponent, type TextEntity, type TextScene } from "./SceneText";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
+import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
+import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+
+interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
+const EmptyPosition: [number, number, number] = [0, 0, 0];
 
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
@@ -95,6 +100,10 @@ export class EditorSession {
 		const entity = this.Scene.Entities.find((entry) => entry.Name === name);
 		if (!entity?.Position) return "That entity has no position.";
 		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
+		if (entity.Parent) {
+			this.Selected = name;
+			return this.EditWorldPreview({ Name: name, Position: [x, this.WorldPose(entity).Position.Y, z] });
+		}
 		if (entity.Position[0] !== x || entity.Position[2] !== z) {
 			this._undo.push({ Kind: "move", Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
 			this._redo.length = 0;
@@ -155,19 +164,76 @@ export class EditorSession {
 		return this.Scene.Entities.map((entity) => entity.Name);
 	}
 
+	public Hierarchy(): { Name: string; Parent?: string; }[] {
+		return this.Scene.Entities.map(({ Name, Parent }) => Parent ? { Name, Parent } : { Name });
+	}
+
+	private WorldPose(entity?: TextEntity): { Position: Vec3; Rotation: Quat; } {
+		const position = Vec3.FromTuple(entity?.Position ?? EmptyPosition);
+		const rotation = Quat.FromTuple(entity?.Rotation ?? IdentityRotation);
+		if (!entity?.Parent) return { Position: position, Rotation: rotation };
+		const parent = this.WorldPose(this.Scene.Entities.find((entry) => entry.Name === entity.Parent));
+		return { Position: parent.Rotation.Rotate(position).Add(parent.Position), Rotation: parent.Rotation.Mul(rotation).Normalized() };
+	}
+
+	public Reparent(name: string, parentName: string): string {
+		const entity = this.Scene.Entities.find((row) => row.Name === name);
+		const parent = this.Scene.Entities.find((row) => row.Name === parentName);
+		if (!entity || (parentName && !parent)) return "Choose a parent in this scene.";
+		if ((entity.Parent ?? "") === parentName) return "Parent unchanged.";
+		if ([entity, parent].some((row) => row?.Pending?.some((field) => field.Key === "position" || field.Key === "rotation"))) {
+			return "Edit the computed transform in Code before changing its parent.";
+		}
+		for (let ancestor = parent; ancestor; ancestor = this.Scene.Entities.find((row) => row.Name === ancestor?.Parent)) {
+			if (ancestor === entity) return "An entity cannot be parented to itself or its descendants.";
+		}
+		const world = this.WorldPose(entity);
+		const basis = this.WorldPose(parent);
+		const inverse = basis.Rotation.Inverse();
+		const before: HierarchyPose = {
+			...(entity.Parent ? { Parent: entity.Parent } : {}),
+			...(entity.Position ? { Position: [...entity.Position] } : {}),
+			...(entity.Rotation ? { Rotation: [...entity.Rotation] } : {}),
+		};
+		const after: HierarchyPose = {
+			...(parent ? { Parent: parent.Name } : {}),
+			Position: inverse.Rotate(world.Position.Sub(basis.Position)).ToTuple(),
+			Rotation: inverse.Mul(world.Rotation).Normalized().ToTuple(),
+		};
+		const step: HistoryStep = { Kind: "parent", Name: name, Before: before, After: after };
+		this.Apply(step, true);
+		this._undo.push(step);
+		this._redo.length = 0;
+		return parent ? `${name} parented to ${parent.Name}` : `${name} moved to scene root`;
+	}
+
+	public EditWorldPreview(edit: PreviewEdit): string {
+		const entity = this.Scene.Entities.find((row) => row.Name === edit.Name);
+		if (!entity?.Parent) return this.EditPreview(edit);
+		const basis = this.WorldPose(this.Scene.Entities.find((row) => row.Name === entity.Parent));
+		const inverse = basis.Rotation.Inverse();
+		return this.EditPreview({
+			...edit,
+			...(edit.Position ? { Position: inverse.Rotate(Vec3.FromTuple(edit.Position).Sub(basis.Position)).ToTuple() } : {}),
+			...(edit.Rotation ? { Rotation: inverse.Mul(Quat.FromTuple(edit.Rotation)).Normalized().ToTuple() } : {}),
+		});
+	}
+
 	/** Top-view marks. X is east, Y is up, Z is north. Entities without a position are omitted. */
 	public Marks(): ViewportMark[] {
 		const marks: ViewportMark[] = [];
 		for (const entity of this.Scene.Entities) {
 			if (!entity.Position) continue;
+			const world = this.WorldPose(entity);
 			marks.push({
 				Name: entity.Name,
-				X: entity.Position[0],
-				Y: entity.Position[1],
-				Z: entity.Position[2],
+				...(entity.Parent ? { Parent: entity.Parent } : {}),
+				X: world.Position.X,
+				Y: world.Position.Y,
+				Z: world.Position.Z,
 				...(entity.Size ? { Size: entity.Size } : {}),
 				...(entity.Color ? { Color: entity.Color } : {}),
-				...(entity.Rotation ? { Rotation: entity.Rotation } : {}),
+				...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),
 				...(entity.Size || entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
 			});
 		}
@@ -251,9 +317,9 @@ export class EditorSession {
 		);
 		if (degrees) {
 			rows.push(
-				{ Name: "Rotation.x (°)", Declared: "Transform.Rotation/0", Editable: true, Text: FormatDegrees(degrees[0]) },
-				{ Name: "Rotation.y (°)", Declared: "Transform.Rotation/1", Editable: true, Text: FormatDegrees(degrees[1]) },
-				{ Name: "Rotation.z (°)", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
+				{ Name: "Rotation.x", Declared: "Transform.Rotation/0", Editable: true, Text: FormatDegrees(degrees[0]) },
+				{ Name: "Rotation.y", Declared: "Transform.Rotation/1", Editable: true, Text: FormatDegrees(degrees[1]) },
+				{ Name: "Rotation.z", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
 			);
 		}
 		if (entity.Size) {
@@ -431,6 +497,7 @@ export class EditorSession {
 	public Delete(): string {
 		const entity = this.Entity();
 		if (!entity) return "Select an entity first.";
+		if (this.Scene.Entities.some((row) => row.Parent === entity.Name)) return "Move the children before deleting their parent.";
 		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
 		if (index < 0) return "Select an entity first.";
 		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
@@ -461,6 +528,12 @@ export class EditorSession {
 		const entity = this.Entity();
 		if (!entity) return "Select an entity first.";
 		this._clip = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		if (entity.Parent) {
+			const pose = this.WorldPose(entity);
+			delete this._clip.Parent;
+			this._clip.Position = pose.Position.ToTuple();
+			this._clip.Rotation = pose.Rotation.ToTuple();
+		}
 		return `${entity.Name} copied`;
 	}
 
@@ -530,6 +603,7 @@ export class EditorSession {
 		if (this.Scene.Entities.some((entry) => entry.Name === name)) return "That name is already used.";
 		const before = entity.Name;
 		entity.Name = name;
+		for (const row of this.Scene.Entities) if (row.Parent === before) row.Parent = name;
 		this.Selected = name;
 		this._undo.push({ Kind: "rename", Before: before, After: name });
 		this._redo.length = 0;
@@ -693,6 +767,7 @@ export class EditorSession {
 			const renamed = this.Scene.Entities.find((entry) => entry.Name === current);
 			if (!renamed) return false;
 			renamed.Name = next;
+			for (const row of this.Scene.Entities) if (row.Parent === current) row.Parent = next;
 			this.Selected = next;
 			return true;
 		}
@@ -728,7 +803,15 @@ export class EditorSession {
 		}
 		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
 		if (!entity) return false;
-		if (step.Kind === "move") {
+		if (step.Kind === "parent") {
+			const pose = forward ? step.After : step.Before;
+			delete entity.Parent;
+			delete entity.Position;
+			delete entity.Rotation;
+			if (pose.Parent) entity.Parent = pose.Parent;
+			if (pose.Position) entity.Position = [...pose.Position];
+			if (pose.Rotation) entity.Rotation = [...pose.Rotation];
+		} else if (step.Kind === "move") {
 			if (!entity.Position) return false;
 			entity.Position = [forward ? step.NextX : step.X, entity.Position[1], forward ? step.NextZ : step.Z];
 		} else if (step.Kind === "position") {
@@ -771,7 +854,7 @@ export class EditorSession {
 	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
-		if (step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;
+		if (step.Kind === "parent" || step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
@@ -810,7 +893,7 @@ function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
 	return false;
 }
 
-type HistoryStep = { Kind: "preview"; Name: string; Before: PreviewEdit; After: PreviewEdit; } | {
+type HistoryStep = { Kind: "preview"; Name: string; Before: PreviewEdit; After: PreviewEdit; } | { Kind: "parent"; Name: string; Before: HierarchyPose; After: HierarchyPose; } | {
 	Kind: "move";
 	Name: string;
 	X: number;

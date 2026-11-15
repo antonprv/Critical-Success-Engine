@@ -155,7 +155,7 @@ const InspectorPane = defineComponent({
 					if (group.key === "entity-transform" && vector) {
 						const axes = group.rows.slice(index, index + 3);
 						fields.push(h("div", { key: row.Declared, class: "editor-inspector__vector" }, [
-							h("span", vector[1] === "Rotation" ? "Rotation (°)" : vector[1]),
+							h("span", vector[1]),
 							...axes.map(renderRow),
 						]));
 						index += 2;

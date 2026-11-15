@@ -15,6 +15,8 @@ export interface TextEntity {
 	/** Scene helper that supplies runtime components outside the literal list. */
 	Helper?: "StaticBox";
 	Name: string;
+	/** Parent in the editor session. Position and rotation are local when present. */
+	Parent?: string;
 	Position?: [number, number, number];
 	/** Quaternion x, y, z, w from Entity.Transform.Rotation. */
 	Rotation?: [number, number, number, number];

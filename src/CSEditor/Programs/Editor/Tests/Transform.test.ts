@@ -33,7 +33,7 @@ describe("transform section", () => {
 		const session = new EditorSession(Scene);
 		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("0");
 		expect(session.Rows().find((row) => row.Kind === "reset")?.Name).toBe("Reset transform");
-		expect(session.Edit("Transform.Rotation/1", "90")).toBe("Rotation.y (°) set to 90");
+		expect(session.Edit("Transform.Rotation/1", "90")).toBe("Rotation.y set to 90");
 		expect(session.Write()).toContain(`rotation: [${yaw.join(", ")}]`);
 		expect(session.Write()).not.toContain("rotation: [0, 90, 0]");
 		const reopened = new EditorSession(session.Write());

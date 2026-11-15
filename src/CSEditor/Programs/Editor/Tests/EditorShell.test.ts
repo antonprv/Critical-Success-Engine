@@ -504,9 +504,9 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Position.x set to 5");
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("SceneMap").Properties["marks"]).toContain("\"X\":5");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Rotation/1", Text: "no" }));
-		expect(Status(first.doc)).toBe("Rotation.y (°) needs a number.");
+		expect(Status(first.doc)).toBe("Rotation.y needs a number.");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("InspectorPane").Events.Emit("edit", JSON.stringify({ Declared: "Transform.Rotation/1", Text: "90" }));
-		expect(Status(first.doc)).toBe("Rotation.y (°) set to 90");
+		expect(Status(first.doc)).toBe("Rotation.y set to 90");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("InspectorPane").Events.Emit("reset");
 		expect(Status(first.doc)).toBe("Transform reset");
 		Click(first.doc, "undo");

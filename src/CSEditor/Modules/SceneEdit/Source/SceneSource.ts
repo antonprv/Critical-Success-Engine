@@ -24,6 +24,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 		for (const [index, entry] of entries.entries()) {
 			const next = current[index] as TextEntity;
 			const before = entry.Entity;
+			if (next?.Parent) throw new Error("Scene hierarchy is available in the editor session only.");
 			if (!next || next.Name !== before.Name || next.LocalId !== before.LocalId || !Array.isArray(next.Components)
 				|| next.Components.length !== before.Components.length || !Equal(next.Pending, before.Pending)) {
 				throw new Error("Save entity structure changes in Code until scene structure editing is connected.");

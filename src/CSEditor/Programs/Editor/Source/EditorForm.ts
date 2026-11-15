@@ -180,6 +180,10 @@ export class EditorForm extends Form {
 		this.On("InspectorPane", "append", (declared) => this.AppendList(String(declared)));
 		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
+		this.On("GraphList", "reparent", (payload) => {
+			const { Name, Parent } = JSON.parse(String(payload)) as { Name: string; Parent: string; };
+			this.ReparentEntity(Name, Parent);
+		});
 		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
@@ -342,7 +346,14 @@ export class EditorForm extends Form {
 			case "cut": this.CutEntity(); break;
 			case "paste": this.PasteEntity(); break;
 			case "delete": this.DeleteEntity(); break;
+			case "unparent": this.ReparentEntity(this._session.Selected, ""); break;
 		}
+	}
+
+	private ReparentEntity(name: string, parent: string): void {
+		this.Status(this._session.Reparent(name, parent));
+		this.ShowEntity();
+		this.SyncHistory();
 	}
 
 	/** Starts or resumes the game. Scene then watches it with a free camera. */
@@ -506,7 +517,7 @@ export class EditorForm extends Form {
 	}
 
 	public EditPreview(edit: PreviewEdit): void {
-		this.Status(this._session.EditPreview(edit));
+		this.Status(this._session.EditWorldPreview(edit));
 		this.ShowEntity();
 		this.SyncHistory();
 	}
@@ -1020,6 +1031,7 @@ export class EditorForm extends Form {
 
 	private ShowEntity(): void {
 		this.List().SetProp("names", JSON.stringify(this._session.Names()));
+		this.List().SetProp("hierarchy", JSON.stringify(this._session.Hierarchy()));
 		this.List().SetProp("selected", this._session.Selected);
 		this.Widget<ProjectProp>("SceneMap").SetProp("marks", JSON.stringify(this._session.Marks()));
 		this.Widget<ProjectProp>("SceneMap").SetProp("selected", this._session.Selected);

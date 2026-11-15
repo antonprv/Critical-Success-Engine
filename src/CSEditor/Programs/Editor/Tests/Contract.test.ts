@@ -79,6 +79,29 @@ describe("component catalog", () => {
 });
 
 describe("editor session", () => {
+	it("keeps world pose on reparent, inherits parent rotation, and supports undo", () => {
+		const session = new EditorSession({ Entities: [
+			{ Name: "Parent", Position: [5, 0, 0], Components: [] },
+			{ Name: "Child", Position: [7, 0, 0], Components: [] },
+		] });
+		const child = () => session.Marks().find((mark) => mark.Name === "Child")!;
+		expect(session.Reparent("Child", "Parent")).toBe("Child parented to Parent");
+		expect(child()).toMatchObject({ X: 7, Y: 0, Z: 0 });
+		expect(session.Reparent("Parent", "Child")).toContain("descendants");
+		session.Select("Parent");
+		session.Edit("Transform.Rotation/1", "90");
+		expect(child().X).toBeCloseTo(5);
+		expect(child().Z).toBeCloseTo(-2);
+		session.Undo();
+		expect(child().X).toBeCloseTo(7);
+		session.Undo();
+		expect(session.Hierarchy()[1]).toEqual({ Name: "Child" });
+		session.Redo();
+		expect(session.Hierarchy()[1]).toEqual({ Name: "Child", Parent: "Parent" });
+		expect(session.Reparent("Child", "")).toBe("Child moved to scene root");
+		expect(child().X).toBeCloseTo(7);
+	});
+
 	it("selects an entity, edits a public field, and refuses a private one", () => {
 		const session = new EditorSession();
 		expect(session.Names()).toEqual(["Lamp", "Camera"]);

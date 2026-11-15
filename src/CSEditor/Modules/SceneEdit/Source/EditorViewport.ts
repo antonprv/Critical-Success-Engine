@@ -3,10 +3,13 @@
 
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
+import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
+import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 
 /** One entity the editor session already has a position for. */
 export interface ViewportMark {
 	Name: string;
+	Parent?: string;
 	X: number;
 	Y: number;
 	Z: number;
@@ -235,12 +238,30 @@ export async function MountEditorViewport(
 	const colorOf = (mark: ViewportMark, index: number): [number, number, number] =>
 		mark.Color ?? Colors[index % Colors.length]!;
 	function showEdit(edit?: PreviewEdit): void {
+		const edited = edit && currentMarks.find((mark) => mark.Name === edit.Name);
+		const moved = new Set<string>();
+		if (edited && (edit.Position || edit.Rotation)) {
+			moved.add(edited.Name);
+			for (let before = 0; before !== moved.size;) {
+				before = moved.size;
+				for (const mark of currentMarks) if (mark.Parent && moved.has(mark.Parent)) moved.add(mark.Name);
+			}
+		}
+		const pivot = edited ? new Vec3(edited.X, edited.Y, edited.Z) : new Vec3();
+		const target = edit?.Position ? Vec3.FromTuple(edit.Position) : pivot;
+		const turn = edit?.Rotation
+			? Quat.FromTuple(edit.Rotation).Mul(Quat.FromTuple(edited?.Rotation ?? [0, 0, 0, 1]).Inverse())
+			: Quat.Identity();
 		for (const [index, mark] of currentMarks.entries()) {
 			const id = ids.get(mark.Name);
 			if (id === undefined) continue;
 			const next = edit?.Name === mark.Name ? edit : undefined;
 			const size = next?.Size ?? mark.Size;
-			const nextPose: CsPose = [...(next?.Position ?? [mark.X, mark.Y, mark.Z]), ...(next?.Rotation ?? mark.Rotation ?? [0, 0, 0, 1])];
+			const original = pose(mark);
+			const changed = moved.has(mark.Name);
+			const position = changed ? turn.Rotate(new Vec3(mark.X, mark.Y, mark.Z).Sub(pivot)).Add(target).ToTuple() : original.slice(0, 3);
+			const rotation = changed ? turn.Mul(Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1])).Normalized().ToTuple() : original.slice(3);
+			const nextPose: CsPose = [position[0]!, position[1]!, position[2]!, rotation[0]!, rotation[1]!, rotation[2]!, rotation[3]!];
 			if (size && sizes.get(mark.Name) !== size.join(",")) {
 				scene.Spawn(id, { Kind: "Box", Size: size }, nextPose, colorOf(mark, index));
 				sizes.set(mark.Name, size.join(","));
