@@ -20,6 +20,31 @@ import "./EditorChrome.css";
 
 const manifest = ParseUiManifest(manifestText);
 
+function TrackWorkspaceIndicator(): void {
+	const bar = document.querySelector<HTMLElement>('[data-name="WorkspaceButtons"] .win-bar');
+	if (!bar) return;
+	// The workspace labels have different widths, and the plugin button can be hidden.
+	const update = (): void => {
+		const active = bar.querySelector(".win-button--default");
+		for (const button of bar.querySelectorAll(".win-button")) {
+			button.setAttribute("aria-pressed", String(button === active));
+		}
+		if (!active || !bar.getClientRects().length) return;
+		const bounds = bar.getBoundingClientRect();
+		const button = active.getBoundingClientRect();
+		bar.style.setProperty("--workspace-left", `${button.left - bounds.left}px`);
+		bar.style.setProperty("--workspace-top", `${button.top - bounds.top}px`);
+		bar.style.setProperty("--workspace-width", `${button.width}px`);
+		bar.dataset["indicator"] = "";
+	};
+	const mutations = new MutationObserver(update);
+	mutations.observe(bar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+	const sizes = new ResizeObserver(update);
+	sizes.observe(bar);
+	for (const button of bar.querySelectorAll(".win-button")) sizes.observe(button);
+	update();
+}
+
 void StartProgram(document.getElementById("program")!, {
 	Name: "Editor",
 	Manifest: manifest,
@@ -38,6 +63,7 @@ void StartProgram(document.getElementById("program")!, {
 	},
 	Main: main,
 }).then(() => {
+	TrackWorkspaceIndicator();
 	document.documentElement.dataset["cseReady"] = "1";
 }, (error: Error) => {
 	console.error(`The editor did not start: ${error.stack ?? error.message}`);
