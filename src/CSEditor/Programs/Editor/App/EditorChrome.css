@@ -105,7 +105,7 @@
 [data-name="ToolBar"] > .win-bar { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 [data-name="ToolBar"] > .win-bar > .win-layout__node--flow { flex-shrink: 0; }
 [data-name="ToolBar"] > .win-bar > .win-layout__node--flow { width: 32px !important; }
-[data-name="ToolBar"] .win-button { position: relative; min-width: 0; font-size: 0; padding: 0; }
+[data-name="ToolBar"] .win-button { display: block; position: relative; min-width: 0; font-size: 0; padding: 0; }
 [data-name="ToolBar"] .win-button::before { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; background: currentColor; mask: var(--tool-icon) center / contain no-repeat; }
 [data-name="BtnMove"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v18M3%2012h18M9%206l3-3%203%203M9%2018l3%203%203-3M6%209l-3%203%203%203m12-6%203%203-3%203%22%2F%3E%3C%2Fsvg%3E"); }
 [data-name="BtnRotate"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%208a8%208%200%201%200%201%208M20%203v5h-5%22%2F%3E%3C%2Fsvg%3E"); }
@@ -130,10 +130,16 @@
 	border-radius: var(--bb-radius);
 	overflow: clip;
 }
-.win-kit--babylon [data-name="WorkWindow"] [data-name="TabBar"] { height: 32px !important; }
+.win-kit--babylon [data-name="WorkWindow"] :is([data-name="TabBar"], [data-name="ToolBar"], [data-name="GameTransport"]) { height: 32px !important; }
 .win-kit--babylon [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; background: #141922; }
 [data-name="WorkWindow"] > .win-window > .win-window__body { background: #141922; }
 [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; box-shadow: none; }
+[data-name="WorkWindow"] :is([data-name="TabBar"], [data-name="ToolBar"], [data-name="GameTransport"]) > .win-bar {
+	padding-block: 0;
+	border-block-width: 0;
+	align-items: center;
+	align-content: center;
+}
 .win-root:not(.win-kit--classic) .editor-inspector .editor-inspector__add-button:not(:disabled) {
 	background: color-mix(in srgb, var(--kit-panel) 89%, white);
 	box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
