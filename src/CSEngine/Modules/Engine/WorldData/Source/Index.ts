@@ -13,7 +13,8 @@ export interface ScenePlacement {
 }
 
 export interface LevelSource {
-	version: 1;
+	/** Version 1 uses legacy Y-up coordinates. Version 2 uses Blender Z-up coordinates. */
+	version: 1 | 2;
 	id: string;
 	instances: readonly ScenePlacement[];
 }
@@ -100,8 +101,8 @@ function ReadSource( text: string, path: string, fields: readonly string[] ): Re
 		throw new Error(`${path}: invalid JSON`, { cause });
 	}
 	const source = RecordAt(value, path);
-	if (source["version"] !== 1) {
-		throw new Error(`${path}.version: expected version 1`);
+	if (source["version"] !== 1 && source["version"] !== 2) {
+		throw new Error(`${path}.version: expected version 1 or 2`);
 	}
 	for (const key of Object.keys(source)) {
 		if (!fields.includes(key)) {
@@ -114,7 +115,7 @@ function ReadSource( text: string, path: string, fields: readonly string[] ): Re
 function ReadLocation( source: Record<string, unknown>, path: string ): LevelSource {
 	const itemsPath = `${path}.instances`;
 	return {
-		version: 1,
+		version: source["version"] as LevelSource["version"],
 		id: IdAt(source["id"], `${path}.id`),
 		instances: Unique(
 			ListAt(source["instances"], itemsPath).map(
@@ -128,12 +129,12 @@ function ReadLocation( source: Record<string, unknown>, path: string ): LevelSou
 
 const LocationFields = ["version", "id", "instances"];
 
-/** Decode a version 1 authoring level without invoking scene code. */
+/** Decode an authoring level without invoking scene code or converting its coordinates. */
 export function ReadLevelSource( text: string, path = ".cselevel" ): LevelSource {
 	return ReadLocation(ReadSource(text, path, LocationFields), path);
 }
 
-/** Decode a version 1 authoring world and its referenced locations. */
+/** Decode an authoring world and its referenced locations. */
 export function ReadWorldSource( text: string, path = ".cseworld" ): WorldSource {
 	const source = ReadSource(text, path, [...LocationFields, "levelIds"]);
 	const levelsPath = `${path}.levelIds`;

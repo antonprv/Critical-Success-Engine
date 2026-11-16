@@ -38,12 +38,12 @@ it( "waits for the collision acknowledgement and removes only its own bodies", a
 	expect( [ ...bodies ] ).toEqual( [999] );
 } );
 
-function Fixture( scene: SceneManifest ) {
+function Fixture( scene: SceneManifest, version: 1 | 2 = 1 ) {
 	const { world } = MakeWorld();
 	const catalog = CreateWorldCatalog( {
 		worlds: [],
 		levels: [{
-			version: 1, id: "town",
+			version, id: "town",
 			instances: [
 				{ id: "east", sceneId: scene.id, position: [10, 0, 0], rotation: [0, 0, 1, 0] },
 				{ id: "west", sceneId: scene.id, position: [-10, 0, 0], rotation: [0, 0, 0, 1] },
@@ -71,6 +71,19 @@ it( "places and retires only the entities in the selected instance", async () =>
 	expect( east.find( "door" ) ).toBeUndefined();
 	expect( world.Entities ).toEqual( [west.find( "door" )] );
 	expect( door.position ).toEqual( [2, 0, 0] );
+} );
+
+it( "activates a Blender-basis placement with the expected height and heading", async () => {
+	const door = Ent( "Door", [], { localEntityId: "door", position: [2, 3, 4] } );
+	const { runtime } = Fixture( {
+		id: "house", name: "House", description: "", entities: [door],
+	}, 2 );
+	const instance = await runtime.load( East );
+	const transform = instance.find( "door" )!.Transform;
+	// The authored half turn about Blender Z becomes a half turn about runtime Y.
+	expect( transform.Position.ToTuple() ).toEqual( [8, 3, -4] );
+	expect( transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
+	await runtime.unload( East );
 } );
 
 it( "rolls back the failed entity and its earlier siblings", async () => {

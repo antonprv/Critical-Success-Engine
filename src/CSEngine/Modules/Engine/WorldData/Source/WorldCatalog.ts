@@ -1,4 +1,5 @@
 import type { LevelSource, ScenePlacement, WorldEntityAddress, WorldSource } from "./Index.ts";
+import { BlenderToLegacyRotation, BlenderToLegacyVector } from "../../../../Core/Source/Engine/Math/WorldBasis.ts";
 
 /** Stable IDs supplied by a scene's authoring metadata. */
 export interface SceneIndexEntry {
@@ -23,6 +24,7 @@ export interface WorldCatalogInput {
 
 export interface WorldCatalog {
 	readonly version: 1;
+	/** Placements returned by the catalog are expressed in runtime coordinates. */
 	findPlacement(locationId: string, instanceId: string): Readonly<ScenePlacement> | undefined;
 	findEntity(address: WorldEntityAddress): Readonly<ScenePlacement> | undefined;
 	levelsOf(worldId: string): readonly string[] | undefined;
@@ -57,9 +59,9 @@ export function BuildSceneIndex( scene: SceneIdentitySource ): SceneIndexEntry {
 	});
 }
 
-function CopyPlacement( source: ScenePlacement ): Readonly<ScenePlacement> {
-	const position = Object.freeze([...source.position] as const);
-	const rotation = Object.freeze([...source.rotation] as const);
+function CopyPlacement( source: ScenePlacement, version: LevelSource["version"] ): Readonly<ScenePlacement> {
+	const position = Object.freeze(version === 2 ? BlenderToLegacyVector(source.position) : [...source.position] as const);
+	const rotation = Object.freeze(version === 2 ? BlenderToLegacyRotation(source.rotation) : [...source.rotation] as const);
 	return Object.freeze({ id: source.id, sceneId: source.sceneId, position, rotation });
 }
 
@@ -82,7 +84,7 @@ export function CreateWorldCatalog( input: WorldCatalogInput ): WorldCatalog {
 			if (!scenes.has(placement.sceneId)) {
 				throw new Error(`${scope}: unknown scene "${placement.sceneId}"`);
 			}
-			AddUnique(instances, placement.id, CopyPlacement(placement), scope);
+			AddUnique(instances, placement.id, CopyPlacement(placement, location.version), scope);
 		}
 		AddUnique(locations, location.id, instances, "Location index");
 	}

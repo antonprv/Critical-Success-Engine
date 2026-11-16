@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ReadLevelSource, ReadWorldSource } from "../Source/Index.ts";
+import { CreateWorldCatalog, ReadLevelSource, ReadWorldSource } from "../Source/Index.ts";
 
 const placement = {
 	id: "east-house",
@@ -22,7 +22,29 @@ test("reads versioned locations and preserves independent instance IDs", () => {
 test("reports malformed JSON and incompatible version with the source path", () => {
 	assert.throws(() => ReadLevelSource("{", "House.cselevel"), /House\.cselevel: invalid JSON/);
 	assert.throws(() => ReadLevelSource("[]"), /expected an object/);
-	assert.throws(() => ReadLevelSource('{"version":2}'), /version: expected version 1/);
+	assert.throws(() => ReadLevelSource('{"version":3}'), /version: expected version 1 or 2/);
+});
+
+test("loads mixed source versions and converts Blender placements only at the runtime catalog boundary", () => {
+	const quarterTurn = Math.SQRT1_2;
+	const blenderPlacement = { ...placement, rotation: [0, 0, quarterTurn, quarterTurn] };
+	const blender = ReadWorldSource(JSON.stringify({ ...world, version: 2, instances: [blenderPlacement] }));
+	const legacy = ReadLevelSource(JSON.stringify(level));
+	assert.deepEqual(blender.instances[0], blenderPlacement);
+	const catalog = CreateWorldCatalog({
+		worlds: [blender],
+		levels: [legacy],
+		scenes: [{ id: "house", localEntityIds: ["door"] }],
+	});
+	assert.deepEqual(catalog.findPlacement(legacy.id, placement.id), placement);
+	assert.deepEqual(catalog.findEntity({
+		locationId: blender.id,
+		instanceId: placement.id,
+		localEntityId: "door",
+	}), {
+		...placement, position: [1, 3, -2], rotation: [0, quarterTurn, 0, quarterTurn],
+	});
+	assert.deepEqual(blender.instances[0], blenderPlacement);
 });
 
 test("rejects ambiguous identifiers and unsupported transforms", () => {
