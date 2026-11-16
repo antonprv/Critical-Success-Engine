@@ -122,15 +122,19 @@ describe( "SdfService", () => {
 		expect( sdf.TakeDynamic() ).toBeNull();
 
 		const hole = sdf.AddDynamic( {
-			Shape: SdfShape.Sphere,
+			Shape: SdfShape.Box,
 			Op: SdfOp.SmoothSubtract,
+			Params: [1, 2, 3, 0],
 		} );
 
 		expect( sdf.UpdateDynamic( hole.Id, { Position: [ 1, 2, 3 ] } ) )
 			.toBe( true );
 		expect( sdf.Edits.Count ).toBe( 0 );
-		expect( [ ...sdf.TakeDynamic()!.slice( 0, 3 ) ] )
-			.toEqual( [ 1, 2, 3 ] );
+		const packed = sdf.TakeDynamic()!;
+		expect( Array.from( packed.slice( 0, 4 ) ) ).toEqual( [1, -3, 2, 1] );
+		expect( packed[4] ).toBeCloseTo( Math.SQRT1_2 );
+		expect( packed[7] ).toBeCloseTo( Math.SQRT1_2 );
+		expect( Array.from( packed.slice( 8, 12 ) ) ).toEqual( [1, 2, 3, 0] );
 		expect( sdf.TakeDynamic() ).toBeNull();
 		expect( sdf.RemoveDynamic( hole.Id ) ).toBe( true );
 		expect( sdf.RemoveDynamic( hole.Id ) ).toBe( false );

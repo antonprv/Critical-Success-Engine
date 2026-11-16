@@ -14,7 +14,7 @@ import {
 import * as Tsl from "three/tsl";
 import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { RenderToSdf, SdfToRender } from "../Engine/SdfProtocol";
-import { MAX_DYNAMIC_EDITS } from "../Edits/SdfDynamicEdits";
+import { MAX_DYNAMIC_EDITS, ReorientDynamicPoses } from "../Edits/SdfDynamicEdits";
 import {
 	CopyVolumePart, RegionOf, ReorientVolume, type SdfVolumeData,
 } from "../Engine/SdfVolumeData";
@@ -331,9 +331,13 @@ export class CsSdfRenderReceiver {
 	 * The game's dynamic edits (SdfDynamicEdits.Packed); false without an
 	 * SDF world to apply them to.
 	 */
-	public SetDynamic( packed: Float32Array ): boolean {
+	public SetDynamic( packed: Float32Array, basis?: "blender" ): boolean {
 		if ( !this._world ) {
 			return false;
+		}
+		if ( basis === "blender" ) {
+			packed = packed.slice();
+			ReorientDynamicPoses( packed, "legacy" );
 		}
 		this._world.Nodes.SetDynamic( packed );
 		return true;

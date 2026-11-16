@@ -3,6 +3,7 @@
 
 import {
 	CurveEdits,
+	ReorientDynamicPoses,
 	SdfClient,
 	type EditList,
 	type FromSdfWorker,
@@ -140,14 +141,18 @@ export class SdfService {
 	}
 
 	/**
-	 * The dynamic edits for the renderer, packed, if they changed since the
+	 * The dynamic edits for the renderer in Blender world axes, if they changed since the
 	 * last frame (else null).
 	 */
 	public TakeDynamic(
 		epoch?: number, step?: number | null,
 	): Float32Array | null {
-		return epoch === undefined ? this._client.TakeDynamic()
+		const packed = epoch === undefined ? this._client.TakeDynamic()
 			: this._client.TakeDynamicAt( epoch, step ?? null );
+		if ( packed ) {
+			ReorientDynamicPoses( packed, "blender" );
+		}
+		return packed;
 	}
 
 	/**

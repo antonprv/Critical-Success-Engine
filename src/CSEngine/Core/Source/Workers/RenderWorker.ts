@@ -377,7 +377,7 @@ function HandleGameLogicMessage(
 			// at once, not with the frame drawn: a newer frame may replace
 			// this one, and it carries the edits only if they changed again
 			if ( message.sdfDynamic ) {
-				sdfReceiver?.SetDynamic( message.sdfDynamic );
+				sdfReceiver?.SetDynamic( message.sdfDynamic, message.basis );
 			}
 			// its poses at once (a newer frame has only what changed again),
 			// the newest camera at the draw; the buffer goes back for reuse

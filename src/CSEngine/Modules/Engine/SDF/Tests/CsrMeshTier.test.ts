@@ -519,6 +519,18 @@ describe( "the receiver on CSRender", () => {
 		// before a frame: the lights into the march, the hulls, the cuts
 		csr.BeforeRender.forEach( ( before ) => before() );
 		expect( receiver.Proxies!.Count ).toBe( 0 );
+		const packed = Float32Array.of(
+			1, -3, 2, 1, 0.5, 0.5, 0.5, 0.5, 1, 2, 3, 0,
+			0, 1, 0, 0, 1, 1, 0, 0,
+		);
+		expect( receiver.SetDynamic( packed, "blender" ) ).toBe( true );
+		const pose = receiver.Nodes!.Dynamic.Data;
+		expect( Array.from( pose.slice( 0, 4 ) ) ).toEqual( [1, 2, 3, 1] );
+		expect( pose[4] ).toBeCloseTo( 0 );
+		expect( pose[5] ).toBeCloseTo( Math.SQRT1_2 );
+		expect( pose[6] ).toBeCloseTo( 0 );
+		expect( pose[7] ).toBeCloseTo( Math.SQRT1_2 );
+		expect( Array.from( pose.slice( 8, 12 ) ) ).toEqual( [1, 2, 3, 0] );
 		// a scene without an SDF world drops it all
 		receiver.Handle( { Type: "begin", Epoch: 3, Settings: null } );
 		expect( csr.Lights.Shadows ).toBe( false );

@@ -70,7 +70,8 @@ export type GameLogicToRenderMessage =
 		 */
 		/**
 		 * The SDF world's dynamic edits, packed (SdfDynamicEdits.Packed),
-		 * when they changed since the last frame; else null.
+		 * when they changed since the last frame; else null. The world poses
+		 * follow the frame basis and the shapes keep their local axes.
 		 */
 		sdfDynamic: Float32Array | null;
 	} & TransformBatchPayload )

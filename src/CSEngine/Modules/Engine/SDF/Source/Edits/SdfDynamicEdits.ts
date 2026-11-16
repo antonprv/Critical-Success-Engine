@@ -28,6 +28,28 @@ export const MAX_DYNAMIC_EDITS = 16;
  */
 export const DYNAMIC_EDIT_FLOATS = 20;
 
+/** Rotate packed world poses in place while keeping the shapes' local axes. */
+export function ReorientDynamicPoses(
+	packed: Float32Array, target: "blender" | "legacy",
+): void {
+	const cosine = Math.SQRT1_2;
+	const sine = target === "blender" ? cosine : -cosine;
+	for ( let at = 0; at + DYNAMIC_EDIT_FLOATS <= packed.length; at += DYNAMIC_EDIT_FLOATS ) {
+		const y = packed[at + 1]!;
+		const z = packed[at + 2]!;
+		packed[at + 1] = target === "blender" ? -z : z;
+		packed[at + 2] = target === "blender" ? y : -y;
+		const qx = packed[at + 4]!;
+		const qy = packed[at + 5]!;
+		const qz = packed[at + 6]!;
+		const qw = packed[at + 7]!;
+		packed[at + 4] = cosine * qx + sine * qw;
+		packed[at + 5] = cosine * qy - sine * qz;
+		packed[at + 6] = cosine * qz + sine * qy;
+		packed[at + 7] = cosine * qw - sine * qx;
+	}
+}
+
 /** What a dynamic edit does besides being drawn (bit set). */
 export const enum SdfDynamicFlags {
 	None = 0,
