@@ -271,7 +271,7 @@ export class PhysicsWorld {
 				this._sdfQueued.set( chunk.Key, { chunk, message: entry } );
 				entry.waiting++;
 			} else {
-				this.SetSdfChunk( this.SdfCommand( chunk ) );
+				this.SetSdfChunk( this.SdfCommand( chunk ), this._zUp );
 			}
 		}
 		this._sdfMessages.push( entry );
@@ -295,7 +295,7 @@ export class PhysicsWorld {
 		for ( const [key, queued] of this._sdfQueued ) {
 			this._sdfQueued.delete( key );
 			queued.message.waiting--;
-			this.SetSdfChunk( this.SdfCommand( queued.chunk ) );
+			this.SetSdfChunk( this.SdfCommand( queued.chunk ), this._zUp );
 			if ( performance.now() >= deadline ) {
 				break;
 			}
@@ -605,6 +605,8 @@ export class PhysicsWorld {
 	 */
 	private SetSdfChunk(
 		command: Extract<PhysicsCommand, { operation: PhysOpType.SdfChunk; }>,
+		// The SDF worker streams legacy geometry. Direct commands use world axes.
+		rotateFromLegacy = false,
 	): void {
 		const { positions, indices } = command;
 
@@ -618,7 +620,8 @@ export class PhysicsWorld {
 		const layer = command.layer | 0;
 		const mask = command.mask | 0;
 		const sameMetadata = chunk !== undefined && chunk.layer === layer
-			&& chunk.mask === mask && chunk.ownerId === command.ownerId;
+			&& chunk.mask === mask && chunk.ownerId === command.ownerId
+			&& chunk.rotateFromLegacy === rotateFromLegacy;
 
 		if ( sameGeometry && sameMetadata ) {
 			return;
@@ -640,7 +643,8 @@ export class PhysicsWorld {
 				this._bridge.RemoveStatic( chunk.staticId );
 			}
 			staticId = this._bridge.AddStaticBody(
-				shapeId, 0, 0, 0, 0, 0, 0, 1,
+				shapeId, 0, 0, 0,
+				rotateFromLegacy ? Math.SQRT1_2 : 0, 0, 0, rotateFromLegacy ? Math.SQRT1_2 : 1,
 				layer, mask, command.ownerId, PhysObjectKind.Solid,
 			);
 		}
@@ -648,7 +652,7 @@ export class PhysicsWorld {
 			this._bridge.RemoveShape( chunk.shapeId );
 		}
 		this._sdfChunks.set( command.key, {
-			staticId, shapeId, layer, mask, ownerId: command.ownerId,
+			staticId, shapeId, layer, mask, ownerId: command.ownerId, rotateFromLegacy,
 			positionBits: sameGeometry ? chunk.positionBits : new Uint32Array(
 				new Uint32Array( positions.buffer, positions.byteOffset,
 					positions.length ),
@@ -1523,6 +1527,7 @@ interface SdfChunkEntry {
 	layer: number;
 	mask: number;
 	ownerId: number;
+	rotateFromLegacy: boolean;
 	positionBits: Uint32Array;
 	indices: Uint16Array;
 }

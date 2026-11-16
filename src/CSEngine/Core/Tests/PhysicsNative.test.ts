@@ -8,6 +8,7 @@ import {
 	LoadNativePhysics, NativeBridge, type PhysicsNativeModule,
 } from "../Source/Workers/Physics/PhysicsNativeBridge";
 import { ReadView } from "../Source/Workers/Physics/PhysicsBridgeContract";
+import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
 
 /**
  * The native physics library, when it was published here (dotnet publish -c
@@ -93,9 +94,10 @@ describe( "the native physics (desktop)", () => {
 		() => {
 			const bridge = LoadNativePhysics( Library! );
 			const all = -1;
+			const world = new PhysicsWorld( bridge );
 			try {
 				expect( bridge.CreateWorldZUp ).toBeTypeOf( "function" );
-				bridge.CreateWorldZUp!( 0, 0, -10, 8, 1, false, 0.8, 2 );
+				world.CreateWorld( { gravity: [0, 0, -10], zUp: true } );
 				const ground = bridge.AddBoxShape( 200, 200, 2 );
 				bridge.AddStaticBody( ground, 0, 0, -1, 0, 0, 0, 1, all, all, 1, 0 );
 				const capsule = bridge.AddCapsuleShape( 0.4, 1 );
@@ -106,7 +108,22 @@ describe( "the native physics (desktop)", () => {
 				expect( landed[6] ).toBeCloseTo( 1 );
 				expect( landed[2] ).toBeCloseTo( 0.9, 1 );
 
-				bridge.CreateWorld( 0, -10, 0, 8, 1, false, 0.8, 2 );
+				world.HandleSdf( { Type: "begin", Epoch: 1, Layer: all, Mask: all } );
+				world.HandleSdf( {
+					Type: "chunks", Epoch: 1, Removed: [],
+					Built: [{
+						Key: "floor",
+						Positions: Float32Array.of( -2, 10, -2, 2, 10, -2, 2, 10, 2, -2, 10, 2 ),
+						Indices: Uint16Array.of( 0, 2, 1, 0, 3, 2 ),
+					}],
+				} );
+				bridge.SweepSphereCast( 0, 0, 20, 0, 0, -1, 30, 0.25, all, all, 0 );
+				const hit = bridge.QueryResult();
+				expect( hit[0] ).toBe( 1 );
+				expect( hit[9] ).toBeCloseTo( 1 );
+				expect( hit[10] ).toBeCloseTo( 9.75, 2 );
+
+				world.CreateWorld( { gravity: [0, -10, 0] } );
 				const legacyGround = bridge.AddBoxShape( 200, 2, 200 );
 				bridge.AddStaticBody( legacyGround, 0, -1, 0, 0, 0, 0, 1, all, all, 1, 0 );
 				const legacyCapsule = bridge.AddCapsuleShape( 0.4, 1 );
