@@ -20,6 +20,27 @@ namespace Physics.Tests
 
 		private static PhysicsTransform At( float x, float y, float z ) => PhysicsTransform.FromPosition( new Vector3( x, y, z ) );
 
+		[Fact]
+		public void BlenderMoverSweepsAnUprightCapsuleAndFindsTheZFloor()
+		{
+			using PhysicsWorld world = new PhysicsWorld( new PhysicsWorldSettings( new Vector3( 0, 0, -10 ) ) );
+			world.AddStatic( At( 0, 0, -1 ), world.AddBoxShape( new Vector3( 20, 20, 2 ) ), All, All, 1 );
+			Vector3 start = new Vector3( 0, 0, 2 );
+			Quaternion capsuleRotation = Quaternion.CreateFromAxisAngle( Vector3.UnitX, MathF.PI / 2 );
+			BodyHandle body = world.AddKinematicBody( new PhysicsTransform( start, capsuleRotation ),
+				world.AddCapsuleShape( Radius, Cylinder ), All, All, 9 );
+			CharacterMoveResult landed = world.MoveCharacter( body, start, new Vector3( 0, 0, -10 ), 0.2f,
+				Radius, Cylinder, All, All, CharacterMoveOptions.Default, zUp: true );
+			Assert.True( landed.IsOnFloor );
+			Assert.InRange( landed.Position.Z, Stand - 0.03f, Stand + 0.03f );
+			Assert.InRange( landed.FloorNormal.Z, 0.99f, 1f );
+			Assert.Equal( 1, landed.GroundOwnerId );
+			CharacterMoveResult walking = world.MoveCharacter( body, landed.Position, Vector3.UnitY, Dt,
+				Radius, Cylinder, All, All, CharacterMoveOptions.Default, zUp: true );
+			Assert.True( walking.IsOnFloor );
+			Assert.InRange( walking.Position.Y, Dt - 0.001f, Dt + 0.001f );
+		}
+
 		private static PhysicsWorld World()
 		{
 			PhysicsWorld world = new PhysicsWorld( new PhysicsWorldSettings( new Vector3( 0, -10, 0 ) ) );

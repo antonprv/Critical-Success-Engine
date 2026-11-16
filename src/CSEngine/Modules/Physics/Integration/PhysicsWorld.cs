@@ -749,6 +749,8 @@ namespace Physics
 		/// within <see cref="CharacterMoveOptions.FloorProbeDistance"/> below (down slopes and steps), and it pushes the
 		/// dynamic bodies it walks into. The character's own body (<paramref name="self"/>) is ignored. Does not read or
 		/// write the body's solver state; the caller owns the velocity and calls this once per tick.
+		/// Pass <paramref name="zUp"/> for a Blender-basis world. The solver's upright capsule, floor probe,
+		/// and returned normal use that world's vertical axis.
 		/// </summary>
 		public CharacterMoveResult MoveCharacter(
 			BodyHandle self,
@@ -759,19 +761,22 @@ namespace Physics
 			float cylinderLength,
 			uint layer,
 			uint mask,
-			CharacterMoveOptions options
+			CharacterMoveOptions options,
+			bool zUp = false
 		)
 		{
 			Capsule capsule = new Capsule( radius, cylinderLength );
+			Vector3 up = zUp ? Vector3.UnitZ : Vector3.UnitY;
+			Quaternion orientation = zUp ? Quaternion.CreateFromAxisAngle( Vector3.UnitX, MathF.PI / 2 ) : Quaternion.Identity;
 			// exact: the fast cosine is 1.0045 at 0°, and no flat floor would be one
 			float maxFloorDot = MathF.Cos( options.MaxFloorAngleDegrees * FMath.PI / 180f );
 			Vector3 target = position + velocity * dt;
 			int rounds = FMath.Max( 1, options.MaxSlideIterations + 1 );
 			for ( int round = 0; round < rounds; round++ )
 			{
-				_mover.CollidePlanes( capsule, position, layer, mask, self );
+				_mover.CollidePlanes( capsule, position, orientation, layer, mask, self );
 				Vector3 delta = CharacterMover.SolvePlanes( target - position, _mover.Planes, out _ );
-				delta *= _mover.Cast( capsule, position, delta, layer, mask, self );
+				delta *= _mover.Cast( capsule, position, orientation, delta, layer, mask, self );
 				position += delta;
 				if ( delta.LengthSquared() < 1e-6f )
 				{
@@ -780,16 +785,16 @@ namespace Physics
 			}
 
 			// where it ended: what it touches clips the velocity and tells the floor
-			_mover.CollidePlanes( capsule, position, layer, mask, self );
+			_mover.CollidePlanes( capsule, position, orientation, layer, mask, self );
 			CharacterMover.SolvePlanes( Vector3.Zero, _mover.Planes, out _ );
 			bool grounded = false;
-			Vector3 groundNormal = Vector3.UnitY;
+			Vector3 groundNormal = up;
 			int groundOwnerId = 0;
 			float floorGap = float.MaxValue;
 			foreach ( CollisionPlane plane in _mover.Planes )
 			{
 				// a floor it stands on or hovers just above (offset = -gap)
-				if ( plane.Normal.Y >= maxFloorDot && -plane.Offset <= options.FloorProbeDistance && -plane.Offset < floorGap )
+				if ( Vector3.Dot( plane.Normal, up ) >= maxFloorDot && -plane.Offset <= options.FloorProbeDistance && -plane.Offset < floorGap )
 				{
 					floorGap = -plane.Offset;
 					grounded = true;
@@ -798,10 +803,10 @@ namespace Physics
 				}
 			}
 			Vector3 finalVelocity = CharacterMover.ClipVector( velocity, _mover.Planes );
-			if ( grounded && velocity.Y <= 0 && floorGap > CharacterMover.Slop )
+			if ( grounded && Vector3.Dot( velocity, up ) <= 0 && floorGap > CharacterMover.Slop )
 			{
 				// walking down a slope or off a step: down onto the floor (Box3D's pogo spring, stiff)
-				position -= Vector3.UnitY * ( ( floorGap - CharacterMover.Slop ) / groundNormal.Y );
+				position -= up * ( ( floorGap - CharacterMover.Slop ) / Vector3.Dot( groundNormal, up ) );
 			}
 			if ( dt > 0 )
 			{

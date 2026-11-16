@@ -115,11 +115,10 @@ namespace Physics.Internal
 		/// b3World_CollideMover: the planes of everything the capsule at <paramref name="position"/> touches or is within
 		/// <see cref="Margin"/> of, that it collides with by its layers (not triggers, not itself).
 		/// </summary>
-		public unsafe void CollidePlanes( Capsule capsule, Vector3 position, uint layer, uint mask, CoreBodyHandle? self )
+		public unsafe void CollidePlanes( Capsule capsule, Vector3 position, Quaternion orientation, uint layer, uint mask, CoreBodyHandle? self )
 		{
 			PlaneCount = 0;
-			RigidPose pose = new RigidPose( position );
-			capsule.ComputeBounds( Quaternion.Identity, out Vector3 min, out Vector3 max );
+			capsule.ComputeBounds( orientation, out Vector3 min, out Vector3 max );
 			_found.Clear();
 			Collector collector = new Collector { Found = _found };
 			_simulation.BroadPhase.GetOverlaps( position + min - new Vector3( Margin ), position + max + new Vector3( Margin ), _pool, ref collector );
@@ -147,7 +146,7 @@ namespace Physics.Internal
 				_simulation.GetPoseAndShape( other, out RigidPose* otherPose, out TypedIndex otherShape );
 				_simulation.Shapes[ otherShape.Type ].GetShapeData( otherShape.Index, out void* otherData, out int otherSize );
 				batcher.Add( Capsule.TypeId, otherShape.Type, sizeof( Capsule ), otherSize, &capsule, otherData,
-					otherPose->Position - pose.Position, Quaternion.Identity, otherPose->Orientation, Margin, i );
+					otherPose->Position - position, orientation, otherPose->Orientation, Margin, i );
 			}
 			batcher.Flush();
 		}
@@ -157,7 +156,7 @@ namespace Physics.Internal
 		/// What it already touches or moves away from does not stop it (the planes took care of those), so the cast is a
 		/// hair thinner than the capsule.
 		/// </summary>
-		public float Cast( Capsule capsule, Vector3 position, Vector3 delta, uint layer, uint mask, CoreBodyHandle? self )
+		public float Cast( Capsule capsule, Vector3 position, Quaternion orientation, Vector3 delta, uint layer, uint mask, CoreBodyHandle? self )
 		{
 			if ( delta.LengthSquared() < 1e-12f )
 			{
@@ -165,7 +164,7 @@ namespace Physics.Internal
 			}
 			Capsule thin = new Capsule( FMath.Max( capsule.Radius - Slop, capsule.Radius * 0.5f ), capsule.Length );
 			CastHandler handler = new CastHandler( _callbacks, layer, mask, self, delta );
-			_simulation.Sweep( thin, new RigidPose( position ), new BodyVelocity { Linear = delta }, 1, _pool, ref handler );
+			_simulation.Sweep( thin, new RigidPose( position, orientation ), new BodyVelocity { Linear = delta }, 1, _pool, ref handler );
 			return handler.T;
 		}
 
