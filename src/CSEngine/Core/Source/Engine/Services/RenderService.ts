@@ -17,6 +17,7 @@ import {
 } from "../../Workers/Protocol/TransformProtocol";
 import { SyncTracker } from "../Core/SyncTracker";
 import type { Vec3Tuple } from "../Math/Vec3";
+import { WriteBlenderPose } from "../Math/WorldBasis";
 import type { PhysicsRenderBinding } from "./PhysicsService";
 
 const EmptyBindings = new Float64Array( 0 );
@@ -100,12 +101,15 @@ export class RenderService {
 		color?: Vec3Tuple,
 		slot?: number,
 	): void {
+		const pose: FlatTransform = [...transform];
+		WriteBlenderPose( transform, 0, pose, 0 );
 		this.Post( {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
 			mesh,
-			transform,
+			transform: pose,
+			basis: "blender",
 			...( color ? { color } : {} ),
 		} );
 	}
@@ -164,6 +168,7 @@ export class RenderService {
 		physicsEpoch?: number,
 		physicsRenderStep?: number,
 		loading = false,
+		basis?: "blender",
 	): void {
 		const transfer: Transferable[] = buffer.byteLength > 0 ? [buffer] : [];
 
@@ -172,6 +177,7 @@ export class RenderService {
 				new Float64Array( buffer ),
 				entityCount * TRANSFORM_STRIDE,
 				camera,
+				basis,
 			);
 		}
 
@@ -185,6 +191,7 @@ export class RenderService {
 			entityCount,
 			buffer,
 			sdfDynamic,
+			...( basis ? { basis } : {} ),
 		};
 
 		if ( loading ) {
@@ -215,11 +222,14 @@ function WriteCamera(
 	frame: Float64Array,
 	at: number,
 	camera: CameraPose | null,
+	basis?: "blender",
 ): void {
 	frame[at] = camera ? 1 : 0;
 	if ( camera ) {
-		for ( let k = 0; k < 7; k++ ) {
-			frame[at + 1 + k] = camera.transform[k]!;
+		if ( basis === "blender" ) {
+			WriteBlenderPose( camera.transform, 0, frame, at + 1 );
+		} else {
+			frame.set( camera.transform, at + 1 );
 		}
 		frame[at + 8] = camera.fov;
 	}

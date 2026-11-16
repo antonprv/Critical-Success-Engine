@@ -616,6 +616,7 @@ describe( "GameLogicRuntime", () => {
 			);
 			const frame = harness.render.sent.at( -1 ) as {
 				entityCount: number; buffer: ArrayBuffer;
+				basis: string;
 			};
 			const values = new Float64Array( frame.buffer );
 			const poses = Array.from(
@@ -628,8 +629,9 @@ describe( "GameLogicRuntime", () => {
 			const pose = poses.find( record => record[0] === transform.Slot )!;
 
 			expect( pose[1] ).toBeCloseTo( 11 );
+			expect( frame.basis ).toBe( "blender" );
 			expect( Array.from( pose.slice( 4 ) ) )
-				.toEqual( transform.Rotation.ToTuple() );
+				.toEqual( [0, 0, transform.Rotation.Y, transform.Rotation.W] );
 		},
 	);
 

@@ -45,12 +45,14 @@ export type GameLogicToRenderMessage =
 		slot?: number;
 		mesh: MeshDescriptor;
 		transform: FlatTransform;
+		basis?: "blender";
 		color?: Tuple3;
 	}
 	| { operation: RendOpType.RemoveEntity; entityId: number; }
 	| ( {
 		operation: RendOpType.Frame;
 		frameId: number;
+		basis?: "blender";
 		/** Loading service reply: retire lead without requiring a draw. */
 		loading?: boolean;
 		/** Physics-step time shared by this frame's poses and camera. */

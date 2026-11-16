@@ -6,7 +6,21 @@ import type { Vec3Tuple } from "./Vec3";
 
 /** Write a packed Blender pose to a legacy consumer. Supports in-place conversion. */
 export function WriteLegacyPose(
-	source: Float64Array, from: number, target: Float64Array, to: number,
+	source: ArrayLike<number>, from: number, target: Float64Array | number[], to: number,
+): void {
+	WritePoseInBasis( source, from, target, to, false );
+}
+
+/** Write a packed legacy pose to the Blender basis. Supports in-place conversion. */
+export function WriteBlenderPose(
+	source: ArrayLike<number>, from: number, target: Float64Array | number[], to: number,
+): void {
+	WritePoseInBasis( source, from, target, to, true );
+}
+
+function WritePoseInBasis(
+	source: ArrayLike<number>, from: number, target: Float64Array | number[], to: number,
+	toBlender: boolean,
 ): void {
 	const x = source[from]!;
 	const y = source[from + 1]!;
@@ -16,11 +30,11 @@ export function WriteLegacyPose(
 	const qz = source[from + 5]!;
 	const qw = source[from + 6]!;
 	target[to] = x;
-	target[to + 1] = z;
-	target[to + 2] = y === 0 ? 0 : -y;
+	target[to + 1] = toBlender && z !== 0 ? -z : z;
+	target[to + 2] = !toBlender && y !== 0 ? -y : y;
 	target[to + 3] = qx;
-	target[to + 4] = qz;
-	target[to + 5] = qy === 0 ? 0 : -qy;
+	target[to + 4] = toBlender && qz !== 0 ? -qz : qz;
+	target[to + 5] = !toBlender && qy !== 0 ? -qy : qy;
 	target[to + 6] = qw;
 }
 
