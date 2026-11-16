@@ -8,6 +8,7 @@ import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
 import { CsSdfPointCloud } from "../Source/Csr/CsSdfPoints";
 import { CsDefaultPalette, CsSdfMeshLayer, CsSdfRenderReceiver } from "../Source/Csr/Index";
 import type { SdfChunk, SdfChunkSource } from "../Source/Mesh/MeshChunks";
+import { ReorientVolume } from "../Source/Engine/SdfVolumeData";
 
 /** sRGB to linear, as three.js has it. */
 const Linear = ( c: number ) => ( c < 0.04045 ? c * 0.0773993808 : ( c * 0.9478672986 + 0.0521327014 ) ** 2.4 );
@@ -32,6 +33,37 @@ function Chunk( key: string, level?: number, empty = false ): SdfChunk {
 }
 
 describe( "the mesh tier on CSRender", () => {
+	it.each( ["Mesh", "March"] as const )( "integrates Blender chunks, volume and dynamic edits (%s)", ( Tier ) => {
+		const scene = new CsScene( { Basis: "blender" } );
+		const receiver = new CsSdfRenderReceiver( scene, { Basis: "blender", Tier } );
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		const legacy = Chunk( "legacy" );
+		receiver.Handle( { Type: "chunks", Epoch: 1, Built: [legacy], Removed: [] } );
+		const geometry = receiver.Layer.MeshOf( legacy.Key )!.geometry;
+		expect( geometry.getAttribute( "position" ).getY( 2 ) ).toBe( -1 );
+		expect( geometry.getAttribute( "normal" ).getZ( 0 ) ).toBe( 1 );
+		const volume = {
+			Data: new Uint8Array( 96 ).fill( 255 ), Resolution: [2, 3, 4] as const,
+			Min: [2, 4, 6] as const, Spacing: 1, Range: 2,
+		};
+		receiver.Handle( { Type: "volume", Epoch: 1, Volume: ReorientVolume( volume, "blender" ) } );
+		expect( receiver.Volume!.Basis ).toBe( "blender" );
+		expect( receiver.Volume!.Min ).toEqual( [2, -10, 4] );
+		const packed = Float32Array.of(
+			3, -8, 5, 1, Math.SQRT1_2, 0, 0, Math.SQRT1_2,
+			0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 1, 1, 0, 0,
+		);
+		receiver.SetDynamic( packed, "blender" );
+		scene.BeforeRender.forEach( before => before() );
+		if ( Tier === "March" ) {
+			expect( receiver.March!.Mesh.position.toArray() ).toEqual( [3, -8, 5.5] );
+		} else {
+			const sphere = receiver.Proxies!.Mesh.geometry.getAttribute( "proxySphere" );
+			expect( [sphere.getX( 0 ), sphere.getY( 0 ), sphere.getZ( 0 )] ).toEqual( [3, -8, 5] );
+		}
+		receiver.Dispose();
+	} );
+
 	it( "draws Blender wire positions and normals in the existing scene basis", () => {
 		const receiver = new CsSdfRenderReceiver( new CsScene() );
 		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );

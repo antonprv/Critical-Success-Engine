@@ -44,6 +44,8 @@ export interface CsSdfReceiverOptions extends Omit<
 	CsSdfMeshLayerOptions,
 	"Nodes"
 > {
+	/** World coordinates of the owning scene. */
+	Basis?: "blender";
 	/** Shadows where a scene asks for them (false: never). Default true. */
 	Shadows?: boolean;
 	/** The sun's shadow maps: cascades of them (1..4). Default 3. */
@@ -215,7 +217,10 @@ export class CsSdfRenderReceiver {
 				this._layer.PointLevel = message.Settings.PointLevel;
 			}
 			if ( this._world ) {
-				this._world.GrassOptions = message.Settings?.Grass ?? null;
+				const grass = message.Settings?.Grass;
+				this._world.GrassOptions = grass && this._options.Basis === "blender"
+					? { ...grass, Bounds: [grass.Bounds[0], -grass.Bounds[3], grass.Bounds[2], -grass.Bounds[1]] }
+					: grass ?? null;
 			}
 			return true;
 		}
@@ -259,7 +264,8 @@ export class CsSdfRenderReceiver {
 		}
 		this._layer.Apply( {
 			Built: message.Built.map( ( chunk ) => {
-				if ( chunk.Basis !== "blender" ) {
+				const blender = this._options.Basis === "blender";
+				if ( ( chunk.Basis === "blender" ) === blender ) {
 					return chunk;
 				}
 				const { Basis: _basis, Mesh, ...identity } = chunk;
@@ -267,8 +273,8 @@ export class CsSdfRenderReceiver {
 					...identity,
 					Mesh: {
 						...Mesh,
-						Positions: LegacyVectors( Mesh.Positions ),
-						Normals: LegacyVectors( Mesh.Normals ),
+						Positions: ReorientVectors( Mesh.Positions, blender ),
+						Normals: ReorientVectors( Mesh.Normals, blender ),
 					},
 				};
 			} ),
@@ -335,9 +341,9 @@ export class CsSdfRenderReceiver {
 		if ( !this._world ) {
 			return false;
 		}
-		if ( basis === "blender" ) {
+		if ( ( basis === "blender" ) !== ( this._options.Basis === "blender" ) ) {
 			packed = packed.slice();
-			ReorientDynamicPoses( packed, "legacy" );
+			ReorientDynamicPoses( packed, this._options.Basis ?? "legacy" );
 		}
 		this._world.Nodes.SetDynamic( packed );
 		return true;
@@ -490,7 +496,7 @@ export class CsSdfRenderReceiver {
 			this.ReleaseWaiters();
 			return;
 		}
-		const nodes = new SdfNodes();
+		const nodes = new SdfNodes( this._options.Basis );
 		const lighting = new SdfLighting();
 
 		lighting.SetPalette( this._options.Palette ?? CsDefaultPalette );
@@ -615,7 +621,7 @@ export class CsSdfRenderReceiver {
 
 	/** A volume, or the slices of it that changed, into the whole one. */
 	private TakeVolume( part: SdfVolumeData ): boolean {
-		part = ReorientVolume( part, "legacy" );
+		part = ReorientVolume( part, this._options.Basis ?? "legacy" );
 		const [ nx, ny, nz ] = part.Resolution;
 		const [ x, y, z, width, height, depth ] = RegionOf( part );
 		const volume = this._volume;
@@ -631,6 +637,7 @@ export class CsSdfRenderReceiver {
 			return false;
 		} else {
 			this._volume = {
+				...( part.Basis ? { Basis: part.Basis } : {} ),
 				Data: part.Data.slice(), Resolution: part.Resolution,
 				Min: part.Min, Spacing: part.Spacing, Range: part.Range,
 			};
@@ -662,12 +669,12 @@ export class CsSdfRenderReceiver {
  * vertex where the SDF world is near (two probes of the volume along the
  * normal, the dynamic edits on it), as the Babylon renderer darkens them.
  */
-function LegacyVectors( source: Float32Array ): Float32Array {
+function ReorientVectors( source: Float32Array, blender: boolean ): Float32Array {
 	const target = new Float32Array( source.length );
 	for ( let at = 0; at < source.length; at += 3 ) {
 		target[at] = source[at]!;
-		target[at + 1] = source[at + 2]!;
-		target[at + 2] = -source[at + 1]!;
+		target[at + 1] = blender ? -source[at + 2]! : source[at + 2]!;
+		target[at + 2] = blender ? source[at + 1]! : -source[at + 1]!;
 	}
 	return target;
 }
