@@ -1819,7 +1819,7 @@ describe( "RenderWorker", () => {
 		const sdfPort = new FakePort();
 		const gameLogicPort = await Init( { sdfPort, shadows: false } );
 
-		expect( options ).toEqual( [ { csr: true }, { Shadows: false, Occlusion: true, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } ] );
+		expect( options ).toEqual( [ { csr: true }, { Basis: "blender", Shadows: false, Occlusion: true, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } ] );
 		const impact = { Type: "impact", Epoch: 1, Token: 3 };
 
 		( options[1] as { OnImpact: ( m: unknown ) => void; } )
@@ -1859,7 +1859,7 @@ describe( "RenderWorker", () => {
 		expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 45 } );
 		// the page says nothing of shadows: on; no occlusion, as it asks
 		await Init( { sdfPort: new FakePort(), sdfOcclusion: false } );
-		expect( options[3] ).toEqual( { Shadows: true, Occlusion: false, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } );
+		expect( options[3] ).toEqual( { Basis: "blender", Shadows: true, Occlusion: false, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } );
 	} );
 
 	it( "draws no SDF world in a build without the Sdf module, even given a port", async () => {

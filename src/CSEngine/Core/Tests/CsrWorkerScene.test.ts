@@ -302,7 +302,7 @@ describe( "the render worker's scene on CSRender", () => {
 		} );
 		scene.SetClearColor( 1, 0, 0 );
 		scene.PoseCamera( { transform: [ 1, -3, 2, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
-		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
+		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, -3, 2 ] );
 		// a zero height: no division by it
 		scene.Resize( 10, 0, 1 );
 		expect( scene.Csr.Camera.aspect ).toBe( 10 );
@@ -868,17 +868,17 @@ describe( "the game's entities in CSRender", () => {
 		const { registry } = Registry( true, null, true, true );
 		const { window, Send } = Snapshots();
 		registry.Spawn( 42, Box, [1, 3, 2, 0, 0, 0, 1], undefined, 0 );
-		expect( registry.Describe( 42 )!.Position ).toEqual( [1, 2, -3] );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [1, 3, 2] );
 		Bind( registry );
 		Send( 70, [[0, 42, 7, 2, 4, 6, 0, 0, 0, 1]], 3, "blender" );
 		Send( 71, [[0, 42, 7, 4, 8, 10, 0, 0, 0, 1]], 3, "blender" );
 		window.Retain( 1 );
 		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
-		expect( registry.Describe( 42 )!.Position ).toEqual( [3, 8, -6] );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [3, 6, 8] );
 		registry.ApplyTransformBatch( Float64Array.of( 0, 9, 7, 5, 0, 0, 0, 1 ), 1 );
 		window.Release( 1 );
 		registry.ApplyPhysicsPoses( window, 2, 3, 3, 72 );
-		expect( registry.Describe( 42 )!.Position ).toEqual( [9, 5, -7] );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [9, 7, 5] );
 	} );
 
 	for ( const directPhysics of [false, true] ) {

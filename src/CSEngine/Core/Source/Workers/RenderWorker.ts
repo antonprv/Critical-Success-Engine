@@ -133,6 +133,7 @@ async function Csr(
 	if ( message.sdfPort && SdfRenderPart ) {
 		const { CsSdfRenderReceiver } = await SdfRenderPart.Csr();
 		const sdf = new CsSdfRenderReceiver( csr.Scene.Csr, {
+			Basis: "blender",
 			Shadows: message.shadows ?? true,
 			Occlusion: message.sdfOcclusion ?? true,
 			Compile: ( mesh ) => csr.Scene.Compile( mesh ),

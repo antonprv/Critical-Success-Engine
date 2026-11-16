@@ -21,7 +21,6 @@ import {
 import { FMath } from "@cse/fastmath";
 import { DoubleSide, type Material } from "three/webgpu";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
-import { WriteLegacyPose } from "../../Engine/Math/WorldBasis";
 import { Trace } from "../../Engine/Diagnostics/Trace";
 import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
 import type {
@@ -51,6 +50,19 @@ import type {
 type Tuple3 = [number, number, number];
 type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
 
+/** Keep legacy mesh-local geometry while its world pose uses Blender axes. */
+function WriteMeshPose( source: ArrayLike<number>, at: number, target: number[] | Float64Array, to: number ): void {
+	const x = source[at + 3]!, y = source[at + 4]!, z = source[at + 5]!, w = source[at + 6]!;
+	const s = Math.SQRT1_2;
+	target[to] = source[at]!;
+	target[to + 1] = source[at + 1]!;
+	target[to + 2] = source[at + 2]!;
+	target[to + 3] = ( x + w ) * s;
+	target[to + 4] = ( y + z ) * s;
+	target[to + 5] = ( z - y ) * s;
+	target[to + 6] = ( w - x ) * s;
+}
+
 /**
  * Uncapped: the canvas shown at most every this many ms. Frames between are
  * still drawn, into a target. Showing the canvas every frame waits on the
@@ -70,6 +82,7 @@ export class CsrWorkerScene implements WorkerScene {
 
 	/** The scene: a new entity is drawn plain until its shader is compiled. */
 	public readonly Csr: CsScene = new CsScene( {
+		Basis: "blender",
 		Compile: ( mesh ) => this._renderer.Compile( mesh, this.Csr ),
 	} );
 
@@ -97,8 +110,6 @@ export class CsrWorkerScene implements WorkerScene {
 	private _kick!: () => void;
 
 	private _channel: MessageChannel | null = null;
-
-	private readonly _cameraDrawPose: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
 
 	/**
 	 * The shared instance table for this scene's pools. WebGPU stores it;
@@ -189,9 +200,7 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 
 	public PoseCamera( pose: CameraPose ): void {
-		// CsScene's camera is shared with the Y-up SDF receiver and its draw passes.
-		WriteLegacyPose( pose.transform, 0, this._cameraDrawPose, 0 );
-		this.Csr.PoseCamera( this._cameraDrawPose, pose.fov );
+		this.Csr.PoseCamera( pose.transform, pose.fov );
 	}
 
 	/** r.VSync 0: t.MaxFPS, not the display. */
@@ -863,9 +872,9 @@ export class CsrRegistry implements WorkerRegistry {
 				this.SeedLogicPose( slot, transform, 0 );
 			}
 		}
-		if ( this._blenderPoses ) {
+		if ( this._blenderPoses && mesh.shape !== RendMesh.Light ) {
 			const drawPose: FlatTransform = [...transform];
-			WriteLegacyPose( transform, 0, drawPose, 0 );
+			WriteMeshPose( transform, 0, drawPose, 0 );
 			transform = drawPose;
 		}
 		switch ( mesh.shape ) {
@@ -1064,8 +1073,8 @@ export class CsrRegistry implements WorkerRegistry {
 				continue;
 			}
 			const id = this._idBySlot[slot]!;
-			if ( this._blenderPoses ) {
-				WriteLegacyPose( view, base + 1, view, base + 1 );
+			if ( this._blenderPoses && !( "Light" in entry ) ) {
+				WriteMeshPose( view, base + 1, view, base + 1 );
 			}
 
 			if ( "Pool" in entry ) {
@@ -1132,8 +1141,8 @@ export class CsrRegistry implements WorkerRegistry {
 	private SetPose( slot: number, view: Float64Array, at: number ): void {
 		const entry = this._bySlot[slot]!;
 		const id = this._idBySlot[slot]!;
-		if ( this._blenderPoses ) {
-			WriteLegacyPose( view, at, this._drawPose, 0 );
+		if ( this._blenderPoses && !( "Light" in entry ) ) {
+			WriteMeshPose( view, at, this._drawPose, 0 );
 			view = this._drawPose;
 			at = 0;
 		}
