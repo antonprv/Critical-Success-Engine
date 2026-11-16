@@ -53,7 +53,7 @@ export class PreviewGizmo {
 	private _snap = false;
 	private _snapOptions: SnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
 	private _pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean } | undefined;
-	private _free: { mark: ViewportMark; mode: TransformMode; start: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: PreviewEdit } | undefined;
+	private _free: { mark: ViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: PreviewEdit } | undefined;
 	private _drag: { mark: ViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: PreviewEdit } | undefined;
 
 	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: PreviewControls, private readonly _preview: (edit?: PreviewEdit) => void) {}
@@ -96,7 +96,8 @@ export class PreviewGizmo {
 			const rect = this._canvas.getBoundingClientRect();
 			const pointer = this._pointer ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 			this._pointer = pointer;
-			this._free = { mark, mode, start: new Vector2(pointer.x, pointer.y), axis: -1, plane: false, local: this._local, input: "", trackball: false };
+			const start = new Vector2(pointer.x, pointer.y);
+			this._free = { mark, mode, start, last: start.clone(), delta: new Vector2(), axis: -1, plane: false, local: this._local, input: "", trackball: false };
 			this._controls.Feedback?.(mode === "move" ? "Move" : mode === "rotate" ? "Rotate" : "Scale");
 			return true;
 		}
@@ -108,16 +109,19 @@ export class PreviewGizmo {
 			if (event.repeat || (mode === "scale" && !free.mark.Size) || (mode === "rotate" && free.mark.CanRotate === false)) return true;
 			free.trackball = mode === "rotate" && free.mode === "rotate" && !free.trackball;
 			free.mode = mode;
-			free.axis = -1;
 			free.input = "";
 		}
 		else if (key === "x" || key === "y" || key === "z") {
 			if (event.repeat) return true;
 			const axis = "xyz".indexOf(key);
 			if (free.axis === axis && free.plane === event.shiftKey) {
-				if (free.local) free.axis = -1;
+				if (free.local !== this._local) free.axis = -1;
 				free.local = !free.local;
-			} else { free.axis = axis; free.plane = event.shiftKey; }
+			} else {
+				free.axis = axis;
+				free.plane = event.shiftKey;
+			}
+			free.trackball = false;
 		} else if (/^[0-9.\-]$/.test(key)) free.input += key;
 		else if (key === "backspace") free.input = free.input.slice(0, -1);
 		else return false;
@@ -133,7 +137,10 @@ export class PreviewGizmo {
 		const start = Position(mark);
 		const orientation = Orientation(mark);
 		const sensitivity = pointer.precision ? 0.1 : 1;
-		const dx = (pointer.x - free.start.x) * sensitivity, dy = (pointer.y - free.start.y) * sensitivity;
+		free.delta.x += (pointer.x - free.last.x) * sensitivity;
+		free.delta.y += (pointer.y - free.last.y) * sensitivity;
+		free.last.set(pointer.x, pointer.y);
+		const { x: dx, y: dy } = free.delta;
 		const view = this._camera.quaternion;
 		const normal = new Vector3(0, 0, 1).applyQuaternion(view);
 		const basis = Directions.map((direction) => local ? direction.clone().applyQuaternion(orientation) : direction.clone());
@@ -205,7 +212,8 @@ export class PreviewGizmo {
 		this._preview(free.edit);
 		this.Draw(free.edit);
 		const label = mode === "move" ? "Move" : mode === "rotate" ? (free.trackball ? "Trackball rotation" : "Rotate") : "Scale";
-		this._controls.Feedback?.([label, axis >= 0 ? (plane ? ["YZ", "XZ", "XY"][axis] : "XYZ"[axis]) : "", free.input].filter(Boolean).join(" · "));
+		const constraint = axis < 0 ? "" : `${local ? "Local" : "World"} ${plane ? ["YZ", "XZ", "XY"][axis] : "XYZ"[axis]}`;
+		this._controls.Feedback?.([label, constraint, free.input].filter(Boolean).join(" · "));
 	}
 
 	public Pick(event: MouseEvent): string {
