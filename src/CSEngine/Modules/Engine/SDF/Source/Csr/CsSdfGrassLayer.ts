@@ -69,6 +69,7 @@ export class CsSdfGrassLayer {
 	private readonly _blade = BladeGeometry();
 
 	private readonly _time = uniform( 0 );
+	private readonly _blender = uniform( 0 );
 
 	private _sinceUpload = Infinity;
 
@@ -109,6 +110,12 @@ export class CsSdfGrassLayer {
 
 	/** Grows the grass over a volume (again when it changed). */
 	public Scatter( volume: SdfVolumeData ): void {
+		const blender = volume.Basis === "blender";
+		const changedBasis = this._blender.value !== Number( blender );
+		this._blender.value = Number( blender );
+		if ( changedBasis ) {
+			this.DropTiles();
+		}
 		const field = this.Field;
 		const count = field.Scatter( volume );
 		const style = [ ...field.RootColor,
@@ -124,7 +131,8 @@ export class CsSdfGrassLayer {
 
 		for ( let b = 0; b < count; b++ ) {
 			const at = b * GrassField.Stride;
-			const key = Math.floor( ( blades[at]! - x0 ) / TileSize ) + Math.floor( ( blades[at + 2]! - z0 ) / TileSize ) * 65536;
+			const horizontal = blades[at + ( blender ? 1 : 2 )]!;
+			const key = Math.floor( ( blades[at]! - x0 ) / TileSize ) + Math.floor( ( horizontal - z0 ) / TileSize ) * 65536;
 			const list = tiles.get( key ) ?? [];
 
 			list.push( b );
@@ -296,26 +304,30 @@ export class CsSdfGrassLayer {
 		const root = rootAttribute.xyz.toVar( "cseRoot" );
 		const height = rootAttribute.w.toVar( "cseHeight" );
 		const sideXZ = attribute( "grassSide", "vec2" );
-		const side = vec3( sideXZ.x, 0, sideXZ.y ).toVar( "cseSide" );
+		const blender = this._blender.greaterThan( 0.5 );
+		const side = blender.select( vec3( sideXZ.x, sideXZ.y, 0 ), vec3( sideXZ.x, 0, sideXZ.y ) ).toVar( "cseSide" );
+		const horizontal = blender.select( root.xy, root.xz ).toVar( "cseHorizontal" );
 		const tint = attribute( "grassColor", "vec4" );
 		const [ x0, z0, x1, z1 ] = field.Bounds;
 		const area = vec4( x0, z0, 1 / ( x1 - x0 ), 1 / ( z1 - z0 ) );
 		const wind = vec2( 0.8 * field.Wind, 0.6 * field.Wind );
 		const h = positionGeometry.y;
 		const bend = Fn( () => {
-			const pressed = texture( this.Texture, root.xz.sub( area.xy ).mul( area.zw ) ).toVar();
+			const pressed = texture( this.Texture, horizontal.sub( area.xy ).mul( area.zw ) ).toVar();
 			const push = pressed.rg.mul( 2 ).sub( 1 )
 				.mul( pressed.b );
 			const phase = tint.w.mul( 6.2831853 );
 			// pressed grass doesn't sway
 			const sway = wind.mul( float( 0.6 ).add( sin( this._time.mul( 1.7 ).add( phase )
-				.add( dot( root.xz, vec2( 0.31, 0.23 ) ) ) ).mul( 0.4 ) ) ).mul( float( 1 ).sub( pressed.b ) );
+				.add( dot( horizontal, vec2( 0.31, 0.23 ) ) ) ).mul( 0.4 ) ) ).mul( float( 1 ).sub( pressed.b ) );
 			const lean = push.mul( 1.45 ).add( sway );
 			const angle = min( length( lean ), 1.5 );
 			const dir = angle.greaterThan( 1e-4 ).select( lean.div( max( length( lean ), 1e-6 ) ), vec2( 0, 1 ) );
 
 			// a dynamic edit that took the ground away takes the blade too
-			const keep = nodes.VertexDynamicDistance( root, 0, AllEdits ).greaterThan( nodes.CarveThreshold )
+			// SdfNodes still samples the legacy field while the blades draw in world axes.
+			const fieldRoot = blender.select( vec3( root.x, root.z, root.y.negate() ), root );
+			const keep = nodes.VertexDynamicDistance( fieldRoot, 0, AllEdits ).greaterThan( nodes.CarveThreshold )
 				.select( 0, 1 );
 
 			return vec4( dir, angle, keep );
@@ -329,11 +341,16 @@ export class CsSdfGrassLayer {
 		const lateral = bent.select( float( 1 ).sub( cos( a ) )
 			.div( safe ), 0 );
 		const up = bent.select( sin( a ).div( safe ), h );
-		const offset = side.mul( positionGeometry.x ).add( vec3( dir.x, 0, dir.y ).mul( lateral )
-			.add( vec3( 0, up, 0 ) )
+		const bendDirection = blender.select( vec3( dir.x, dir.y, 0 ), vec3( dir.x, 0, dir.y ) );
+		const vertical = blender.select( vec3( 0, 0, up ), vec3( 0, up, 0 ) );
+		const offset = side.mul( positionGeometry.x ).add( bendDirection.mul( lateral )
+			.add( vertical )
 			.mul( height ) )
 			.mul( bend.w );
-		const tangent = vec3( dir.x.mul( sin( a ) ), cos( a ), dir.y.mul( sin( a ) ) );
+		const tangent = blender.select(
+			vec3( dir.x.mul( sin( a ) ), dir.y.mul( sin( a ) ), cos( a ) ),
+			vec3( dir.x.mul( sin( a ) ), cos( a ), dir.y.mul( sin( a ) ) ),
+		);
 		const normal = varying( normalize( cross( normalize( side ), tangent ) ) );
 
 

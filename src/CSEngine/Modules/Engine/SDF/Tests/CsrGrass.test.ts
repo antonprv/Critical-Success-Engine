@@ -4,10 +4,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { InstancedMesh, PerspectiveCamera, Scene } from "three/webgpu";
-import { CsScene, GenerateGlsl } from "@cse/render";
+import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
 import { CreateAabb, DenseSdfGrid, EditList, GroundPlane, SdfField } from "../Source/Index";
 import { CsSdfGrassLayer, CsSdfRenderReceiver, SdfNodes } from "../Source/Csr/Index";
 import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
+import { ReorientVolume } from "../Source/Engine/SdfVolumeData";
 
 /** Flat ground at 0, 20 m across: grass enough for a few tiles. */
 function Field(): SdfVolumeData {
@@ -22,6 +23,30 @@ function Field(): SdfVolumeData {
 const Options = { Bounds: [ -10, -10, 10, 10 ] as [ number, number, number, number ], Density: 2, TrampleTexels: 32, LodDistance: 5 };
 
 describe( "the SDF world's grass on CSRender", () => {
+	it( "draws Blender roots with XY tiles, Z height and matching trampling", () => {
+		const scene = new Scene();
+		const grass = new CsSdfGrassLayer( scene, new SdfNodes(), Options, [{ r: 0.2, g: 0.4, b: 0.1 }] );
+		grass.Scatter( Field() );
+		const oldTiles = grass.Tiles.slice();
+		grass.Scatter( ReorientVolume( Field(), "blender" ) );
+		expect( grass.Tiles.every( tile => !oldTiles.includes( tile ) ) ).toBe( true );
+		expect( grass.Tiles.length ).toBeGreaterThan( 4 );
+		const tile = grass.Tiles[0]!;
+		const roots = tile.geometry.getAttribute( "grassRoot" );
+		for ( let i = 0; i < roots.count; i++ ) {
+			expect( Math.abs( roots.getZ( i ) ) ).toBeLessThan( 0.1 );
+		}
+		const camera = new PerspectiveCamera();
+		camera.up.set( 0, 0, 1 );
+		camera.position.set( 0, -5, 2 );
+		grass.Update( 0.1, camera, visit => visit( 0, 0, 0.1, 1 ) );
+		expect( grass.Field.FlatAt( 0, 0 ) ).toBeGreaterThan( 0 );
+		expect( GenerateGlsl( tile, scene, camera ).Vertex ).toContain( "cseHorizontal" );
+		expect( GenerateWgsl( tile, scene, camera ).Vertex ).toContain( "cseHorizontal" );
+		grass.Dispose();
+		expect( scene.children ).toEqual( [] );
+	} );
+
 	it( "keeps exact unchanged tiles, replaces changed ones and removes empty ones", () => {
 		const scene = new Scene();
 		const palette = [ { r: 0.2, g: 0.4, b: 0.1 } ];
