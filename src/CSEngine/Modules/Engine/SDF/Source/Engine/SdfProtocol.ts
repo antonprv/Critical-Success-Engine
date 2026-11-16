@@ -200,6 +200,8 @@ export type SdfToRender =
 /** A chunk as the physics needs it: its triangles. */
 export interface SdfPhysicsChunk {
 	Key: string;
+	/** Omitted by legacy senders whose vertices use Y-up coordinates. */
+	Basis?: "blender";
 	Positions: Float32Array;
 	Indices: Uint16Array;
 }

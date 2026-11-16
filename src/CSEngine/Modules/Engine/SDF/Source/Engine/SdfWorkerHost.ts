@@ -637,15 +637,19 @@ function CopyChunk( chunk: SdfChunk ): SdfChunk {
 	};
 }
 
-function PhysicsChunk( chunk: SdfChunk ): {
-	Key: string;
-	Positions: Float32Array;
-	Indices: Uint16Array;
-} {
+function PhysicsChunk( chunk: SdfChunk ): SdfPhysicsChunk {
+	const source = chunk.Mesh.Positions;
+	const positions = new Float32Array( source.length );
+	for ( let at = 0; at < source.length; at += 3 ) {
+		positions[at] = source[at]!;
+		positions[at + 1] = -source[at + 2]!;
+		positions[at + 2] = source[at + 1]!;
+	}
 	// the skirts hang in the solid: nothing to collide with
 	return {
 		Key: chunk.Key,
-		Positions: chunk.Mesh.Positions.slice(),
+		Basis: "blender",
+		Positions: positions,
 		Indices: chunk.Mesh.Indices.slice( 0, chunk.Mesh.SkirtFrom ),
 	};
 }

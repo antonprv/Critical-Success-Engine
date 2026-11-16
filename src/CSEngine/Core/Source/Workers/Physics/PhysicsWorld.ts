@@ -305,7 +305,7 @@ export class PhysicsWorld {
 				this._sdfQueued.set( chunk.Key, { chunk, message: entry } );
 				entry.waiting++;
 			} else {
-				this.SetSdfChunk( this.SdfCommand( chunk ), this._zUp );
+				this.SetStreamedSdfChunk( chunk );
 			}
 		}
 		this._sdfMessages.push( entry );
@@ -329,7 +329,7 @@ export class PhysicsWorld {
 		for ( const [key, queued] of this._sdfQueued ) {
 			this._sdfQueued.delete( key );
 			queued.message.waiting--;
-			this.SetSdfChunk( this.SdfCommand( queued.chunk ), this._zUp );
+			this.SetStreamedSdfChunk( queued.chunk );
 			if ( performance.now() >= deadline ) {
 				break;
 			}
@@ -350,11 +350,9 @@ export class PhysicsWorld {
 		return this._sdfTaken.splice( 0 );
 	}
 
-	private SdfCommand( chunk: SdfPhysicsChunk ): Extract<
-		PhysicsCommand,
-		{ operation: PhysOpType.SdfChunk; }
-	> {
-		return {
+	private SetStreamedSdfChunk( chunk: SdfPhysicsChunk ): void {
+		const rotation = Number( this._zUp ) - Number( chunk.Basis === "blender" );
+		this.SetSdfChunk( {
 			operation: PhysOpType.SdfChunk,
 			key: chunk.Key,
 			positions: chunk.Positions,
@@ -362,7 +360,7 @@ export class PhysicsWorld {
 			layer: this._sdfLayer,
 			mask: this._sdfMask,
 			ownerId: 0,
-		};
+		}, rotation );
 	}
 
 	/** A newer build or a removal replaces a waiting one. */
@@ -657,7 +655,7 @@ export class PhysicsWorld {
 				this.CreateWorld( command.settings );
 				break;
 			case PhysOpType.SdfChunk:
-				this.SetSdfChunk( command, this._legacyGameCoordinates );
+				this.SetSdfChunk( command, Number( this._legacyGameCoordinates ) );
 				break;
 			case PhysOpType.RemoveSdfChunk:
 				this.RemoveSdfChunk( command.key );
@@ -671,8 +669,8 @@ export class PhysicsWorld {
 	 */
 	private SetSdfChunk(
 		command: Extract<PhysicsCommand, { operation: PhysOpType.SdfChunk; }>,
-		// The SDF worker streams legacy geometry. Direct commands use world axes.
-		rotateFromLegacy = false,
+		// Signed quarter turns about X from the geometry's basis to the solver.
+		rotation = 0,
 	): void {
 		const { positions, indices } = command;
 
@@ -687,7 +685,7 @@ export class PhysicsWorld {
 		const mask = command.mask | 0;
 		const sameMetadata = chunk !== undefined && chunk.layer === layer
 			&& chunk.mask === mask && chunk.ownerId === command.ownerId
-			&& chunk.rotateFromLegacy === rotateFromLegacy;
+			&& chunk.rotation === rotation;
 
 		if ( sameGeometry && sameMetadata ) {
 			return;
@@ -710,7 +708,7 @@ export class PhysicsWorld {
 			}
 			staticId = this._bridge.AddStaticBody(
 				shapeId, 0, 0, 0,
-				rotateFromLegacy ? Math.SQRT1_2 : 0, 0, 0, rotateFromLegacy ? Math.SQRT1_2 : 1,
+				rotation * Math.SQRT1_2, 0, 0, rotation ? Math.SQRT1_2 : 1,
 				layer, mask, command.ownerId, PhysObjectKind.Solid,
 			);
 		}
@@ -718,7 +716,7 @@ export class PhysicsWorld {
 			this._bridge.RemoveShape( chunk.shapeId );
 		}
 		this._sdfChunks.set( command.key, {
-			staticId, shapeId, layer, mask, ownerId: command.ownerId, rotateFromLegacy,
+			staticId, shapeId, layer, mask, ownerId: command.ownerId, rotation,
 			positionBits: sameGeometry ? chunk.positionBits : new Uint32Array(
 				new Uint32Array( positions.buffer, positions.byteOffset,
 					positions.length ),
@@ -1619,7 +1617,7 @@ interface SdfChunkEntry {
 	layer: number;
 	mask: number;
 	ownerId: number;
-	rotateFromLegacy: boolean;
+	rotation: number;
 	positionBits: Uint32Array;
 	indices: Uint16Array;
 }

@@ -1289,6 +1289,27 @@ describe(
 				},
 			);
 
+			it.each( [false, true] )( "installs and replaces streamed Blender colliders (Z-up=%s)", ( zUp ) => {
+				const { bridge, world } = Setup();
+				world.CreateWorld( { gravity: [0, 0, 0], zUp } );
+				world.HandleSdf( { Type: "begin", Epoch: 2, Layer: 8, Mask: 3 } );
+				const chunk = {
+					Key: "a", Basis: "blender" as const,
+					Positions: Float32Array.of( 1, 2, 3, 4, 2, 3, 1, 5, 3 ),
+					Indices: Uint16Array.of( 0, 1, 2 ),
+				};
+				world.HandleSdf( { Type: "chunks", Epoch: 2, Built: [chunk], Removed: [] } );
+				const expected = zUp ? [0, 0, 0, 1] : [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+				expect( bridge.AddStaticBody.mock.calls.at( -1 )?.slice( 4, 8 ) ).toEqual( expected );
+				world.HandleSdf( { Type: "chunks", Epoch: 2, Built: [
+					{ ...chunk, Positions: Float32Array.of( 1, 2, 4, 4, 2, 4, 1, 5, 4 ) },
+				], Removed: [] } );
+				expect( world.SdfQueued ).toBe( 1 );
+				world.ApplySdf( Infinity );
+				expect( bridge.AddStaticBody ).toHaveBeenCalledTimes( 1 );
+				expect( bridge.SetStaticShape ).toHaveBeenCalledTimes( 1 );
+			} );
+
 			it( "takes the SDF worker's chunks for the current scene", () => {
 				const { bridge, world } = Setup();
 				const chunk = ( key: string ) => ( {

@@ -712,11 +712,31 @@ describe( "SdfWorkerHost", () => {
 			await Mesh( wired );
 
 			const own = new Map<string, Float32Array>();
+			const blenderPositions = ( vertices: Float32Array ): Float32Array => {
+				const positions = new Float32Array( vertices.length );
+				for ( let at = 0; at < vertices.length; at += 3 ) {
+					positions.set( [vertices[at]!, -vertices[at + 2]!, vertices[at + 1]!], at );
+				}
+				return positions;
+			};
+			const rendered = new Map<string, Float32Array>();
+			for ( const message of wired.render ) {
+				if ( message.Type === "chunks" ) {
+					for ( const chunk of message.Built ) {
+						rendered.set( chunk.Key, chunk.Mesh.Positions );
+					}
+				}
+			}
 
 			for ( const message of wired.physics ) {
 				if ( message.Type === "chunks" ) {
 					message.Built.forEach(
-						( chunk ) => own.set( chunk.Key, chunk.Positions ),
+						( chunk ) => {
+							expect( chunk.Basis ).toBe( "blender" );
+							const vertices = rendered.get( chunk.Key )!;
+							expect( chunk.Positions ).toEqual( blenderPositions( vertices ) );
+							own.set( chunk.Key, chunk.Positions );
+						},
 					);
 				}
 			}
@@ -814,7 +834,7 @@ describe( "SdfWorkerHost", () => {
 				again.some(
 					( chunk ) => !Same(
 						chunk.Positions,
-						drawn.get( chunk.Key ),
+						blenderPositions( drawn.get( chunk.Key )! ),
 					),
 				),
 			)
