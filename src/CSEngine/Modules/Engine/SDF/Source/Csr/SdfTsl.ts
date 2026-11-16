@@ -19,8 +19,8 @@ import {
 	Vector4,
 } from "three/webgpu";
 import * as Tsl from "three/tsl";
-import { MAX_DYNAMIC_EDITS, SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
-import { RegionOf, type SdfVolumeData } from "../Engine/SdfVolumeData";
+import { MAX_DYNAMIC_EDITS, ReorientDynamicPoses, SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
+import { RegionOf, ReorientVolume, type SdfVolumeData } from "../Engine/SdfVolumeData";
 
 // The SDF world's shader functions in TSL, CSRender's one shading language
 // (WGSL on WebGPU, GLSL on WebGL): the edit shapes and operations - the same
@@ -230,6 +230,13 @@ interface Kit {
  * functions over them.
  */
 export class SdfNodes {
+	/** Shader call coordinates. Sampled field storage retains its source frame. */
+	public constructor( public readonly Basis?: "blender" ) {}
+
+	private FieldVector( vector: N ): N {
+		return this.Basis === "blender" ? vec3( vector.x, vector.z, vector.y.negate() ) : vector;
+	}
+
 	public readonly Dynamic = new SdfDynamicEdits();
 
 	/** Five vec4s an edit (SdfDynamicEdits' packing). */
@@ -582,37 +589,37 @@ export class SdfNodes {
 
 	/** The volume's distance at p (a formula's: no detail finer than `detail`, by default the spacing). */
 	public Volume( p: N, detail?: N ): N {
-		return this._laid.volume( p, detail ?? this.Spacing() );
+		return this._laid.volume( this.FieldVector( p ), detail ?? this.Spacing() );
 	}
 
 	/** The texel at p: its material pair, the second's share and the layer. */
 	public VolumeMaterial( p: N ): N {
-		return this._laid.volumeMaterial( p );
+		return this._laid.volumeMaterial( this.FieldVector( p ) );
 	}
 
 	/** The dynamic edits of mask on a distance d at p. */
 	public DynamicDistance( p: N, d: N | number, mask: N | number ): N {
-		return this._laid.dynamicDistance( p, float( d ), int( mask ) );
+		return this._laid.dynamicDistance( this.FieldVector( p ), float( d ), int( mask ) );
 	}
 
 	/** The world's distance at p: the volume with the dynamic edits of mask on it. */
 	public World( p: N, mask: N | number, detail?: N ): N {
-		return this._laid.world( p, int( mask ), detail ?? this.Spacing() );
+		return this._laid.world( this.FieldVector( p ), int( mask ), detail ?? this.Spacing() );
 	}
 
 	/** How much of the sky the occluder spheres leave a point with normal n. */
 	public OccluderLight( p: N, n: N ): N {
-		return this._occluderLight( p, n );
+		return this._occluderLight( this.FieldVector( p ), this.FieldVector( n ) );
 	}
 
 	/** How much light the world leaves a point with normal n (in a vertex shader). */
 	public VertexVolumeLight( p: N, n: N ): N {
-		return this._inline.volumeLight( p, n );
+		return this._inline.volumeLight( this.FieldVector( p ), this.FieldVector( n ) );
 	}
 
 	/** DynamicDistance in a vertex shader. */
 	public VertexDynamicDistance( p: N, d: N | number, mask: N | number ): N {
-		return this._inline.dynamicDistance( p, float( d ), int( mask ) );
+		return this._inline.dynamicDistance( this.FieldVector( p ), float( d ), int( mask ) );
 	}
 
 	/**
@@ -698,7 +705,7 @@ export class SdfNodes {
 			} ).setLayout( { name: `cseSdfEditColors${ this._editColors.size }`, type: "vec3", inputs: [ { name: "p", type: "vec3" }, { name: "mask", type: "int" }, { name: "start", type: "vec3" } ] } );
 			this._editColors.set( palette, Colors );
 		}
-		color.assign( Colors( p, int( mask ), color ) );
+		color.assign( Colors( this.FieldVector( p ), int( mask ), color ) );
 	}
 
 	/** The dynamic edits the renderer got (SdfDynamicEdits.Packed), into the uniforms. */
@@ -708,11 +715,21 @@ export class SdfNodes {
 
 		for ( let i = 0; i < count; i++ ) {
 			array[i]!.fromArray( spheres, i * 4 );
+			if ( this.Basis === "blender" ) {
+				const sphere = array[i]!;
+				const y = sphere.y;
+				sphere.y = sphere.z;
+				sphere.z = -y;
+			}
 		}
 		this.OccluderCount.value = count;
 	}
 
 	public SetDynamic( packed: Float32Array ): void {
+		if ( this.Basis === "blender" ) {
+			packed = packed.slice();
+			ReorientDynamicPoses( packed, "legacy" );
+		}
 		this.Dynamic.Load( packed );
 		const data = this.Dynamic.Data;
 
@@ -729,6 +746,7 @@ export class SdfNodes {
 	 * partial SdfVolumeData carries them.
 	 */
 	public SetVolume( volume: SdfVolumeData ): void {
+		volume = ReorientVolume( volume, "legacy" );
 		const [ nx, ny, nz ] = volume.Resolution;
 		const slice = nx * ny;
 		const [ x, y, z, width, height, depth ] = RegionOf( volume );

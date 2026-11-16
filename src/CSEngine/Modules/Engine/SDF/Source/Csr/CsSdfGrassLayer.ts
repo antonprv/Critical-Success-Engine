@@ -326,7 +326,8 @@ export class CsSdfGrassLayer {
 
 			// a dynamic edit that took the ground away takes the blade too
 			// SdfNodes still samples the legacy field while the blades draw in world axes.
-			const fieldRoot = blender.select( vec3( root.x, root.z, root.y.negate() ), root );
+			const fieldRoot = nodes.Basis === "blender" ? root
+				: blender.select( vec3( root.x, root.z, root.y.negate() ), root );
 			const keep = nodes.VertexDynamicDistance( fieldRoot, 0, AllEdits ).greaterThan( nodes.CarveThreshold )
 				.select( 0, 1 );
 

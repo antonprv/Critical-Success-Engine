@@ -7,7 +7,8 @@ import { BoxGeometry, InstancedMesh, Mesh, MeshLambertNodeMaterial, Scene } from
 import { CsScene, GenerateGlsl } from "@cse/render";
 import { CsSdfMeshLayer, CsSdfProxies, MaskOf, SdfLighting, SdfNodes } from "../Source/Csr/Index";
 import { CsSdfRenderReceiver } from "../Source/Csr/CsSdfRenderReceiver";
-import { SdfDynamicEdits } from "../Source/Edits/SdfDynamicEdits";
+import { ReorientDynamicPoses, SdfDynamicEdits } from "../Source/Edits/SdfDynamicEdits";
+import { ReorientVolume } from "../Source/Engine/SdfVolumeData";
 import { SdfOp, SdfShape } from "../Source/Edits/SdfEdit";
 
 /** A volume of 2 x 2 x 2 texels, all far from any surface (as a byte of 255 says). */
@@ -29,6 +30,29 @@ function Edits(): Float32Array {
 }
 
 describe( "the SDF world's shading state", () => {
+	it( "loads Blender world uniforms and volumes into the same sampled field", () => {
+		const native = new SdfNodes( "blender" );
+		const legacy = new SdfNodes();
+		const edits = Edits();
+		const wire = edits.slice();
+		ReorientDynamicPoses( wire, "blender" );
+		native.SetDynamic( wire );
+		legacy.SetDynamic( edits );
+		for ( let at = 0; at < edits.length; at++ ) {
+			expect( native.Dynamic.Data[at] ).toBeCloseTo( legacy.Dynamic.Data[at]!, 5 );
+		}
+		native.SetOccluders( Float32Array.of( 2, 3, 4, 5 ), 1 );
+		const sphere = native.Occluders.array[0] as { toArray(): number[]; };
+		expect( sphere.toArray() ).toEqual( [2, 4, -3, 5] );
+		const volume = Volume();
+		native.SetVolume( ReorientVolume( volume, "blender" ) );
+		legacy.SetVolume( volume );
+		expect( native.Distance.image.data ).toEqual( legacy.Distance.image.data );
+		expect( native.BoundsMin.value.toArray() ).toEqual( legacy.BoundsMin.value.toArray() );
+		native.Dispose();
+		legacy.Dispose();
+	} );
+
 	it.each( [ true, false ] )( "records active world commands dynamically and restores a %s static policy", initial => {
 		const scene = new CsScene(); scene.StaticBundle.static = initial;
 		const receiver = new CsSdfRenderReceiver( scene );

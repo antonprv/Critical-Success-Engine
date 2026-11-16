@@ -25,7 +25,7 @@ const Options = { Bounds: [ -10, -10, 10, 10 ] as [ number, number, number, numb
 describe( "the SDF world's grass on CSRender", () => {
 	it( "draws Blender roots with XY tiles, Z height and matching trampling", () => {
 		const scene = new Scene();
-		const grass = new CsSdfGrassLayer( scene, new SdfNodes(), Options, [{ r: 0.2, g: 0.4, b: 0.1 }] );
+		const grass = new CsSdfGrassLayer( scene, new SdfNodes( "blender" ), Options, [{ r: 0.2, g: 0.4, b: 0.1 }] );
 		grass.Scatter( Field() );
 		const oldTiles = grass.Tiles.slice();
 		grass.Scatter( ReorientVolume( Field(), "blender" ) );
