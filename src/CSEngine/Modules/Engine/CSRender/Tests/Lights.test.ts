@@ -3,13 +3,35 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { DirectionalLight, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PointLight, SpotLight, type Texture } from "three/webgpu";
+import { DirectionalLight, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PointLight, SpotLight, Vector3, type Texture } from "three/webgpu";
 import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import { CsRenderer, CsScene, type RendererLike } from "../Source/Index";
 
 const Unit = ( v: { x: number; y: number; z: number; } ) => [ v.x, v.y, v.z ].map( ( n ) => Math.round( n * 1000 ) / 1000 );
 
 describe( "the scene's light", () => {
+	it( "uses Blender camera forward, camera up and light directions in a Blender scene", () => {
+		const scene = new CsScene( { Basis: "blender" } );
+		scene.PoseCamera( [2, 3, 4, 0, 0, 0, 1], 1 );
+		expect( scene.Camera.position.toArray() ).toEqual( [2, 3, 4] );
+		const forward = scene.Camera.getWorldDirection( new Vector3() );
+		expect( forward.y ).toBeCloseTo( 1 );
+		expect( forward.z ).toBeCloseTo( 0 );
+		expect( scene.Camera.up.toArray() ).toEqual( [0, 0, 1] );
+		expect( scene.Lights.Sky.position.toArray() ).toEqual( [0, 0, 1] );
+		scene.Lights.SetSun( [0, 0, -1] );
+		expect( Unit( scene.Lights.Sun.position ) ).toEqual( [0, 0, 50] );
+		scene.Lights.Add( 10, { Kind: "Spot", Position: [0, 0, 0], Direction: [0, 1, 0] } );
+		scene.Lights.SetPose( 10, [2, 3, 4, 0, 0, 0, 1] );
+		const spot = scene.Scene.children.find( item => item instanceof SpotLight ) as SpotLight;
+		expect( spot.target.position.toArray() ).toEqual( [2, 4, 4] );
+		const s = Math.SQRT1_2;
+		scene.PoseCamera( [2, 3, 4, 0, 0, s, s], 1 );
+		scene.Camera.getWorldDirection( forward );
+		expect( forward.x ).toBeCloseTo( -1 );
+		expect( forward.y ).toBeCloseTo( 0 );
+	} );
+
 	it( "a sky light and a sun, as the Babylon renderer has them, set as asked", () => {
 		const { Lights, Scene } = new CsScene();
 

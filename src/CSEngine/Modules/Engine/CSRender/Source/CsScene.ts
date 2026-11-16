@@ -47,6 +47,8 @@ type Tuple3 = [number, number, number];
 
 /** No transform (never changed). */
 const Identity = new Matrix4();
+/** three.js cameras look down local -Z with local +Y up. */
+const BlenderCameraFrame = new Quaternion( Math.SQRT1_2, 0, 0, Math.SQRT1_2 );
 
 export type CsShape =
 	| { Kind: "Box"; Size: Tuple3; }
@@ -138,6 +140,8 @@ export interface CsPassDraw {
 export type CsEnvironment = "Room" | null;
 
 export interface CsSceneOptions {
+	/** Blender world axes are +X right, +Y forward and +Z up. */
+	Basis?: "blender";
 	/**
 	 * Compiles a mesh's material (the renderer's compileAsync: on WebGL2
 	 * with KHR_parallel_shader_compile, not blocking the frame). Given, a new
@@ -161,8 +165,9 @@ export type CsPose = readonly [
 /**
  * The scene CSRender draws: the engine's entities by id, a camera, the light
  * the Babylon renderer has (a sky light and a sun) and more (`Lights`: lights
- * by id, the sun's shadows; `SetEnvironment`). Right-handed, Y up,
- * forward -Z, as the engine and the physics are. Flat in, nothing of three.js
+ * by id, the sun's shadows; `SetEnvironment`). Right-handed. Basis selects
+ * Blender (+Z up, +Y forward) or the legacy (+Y up, -Z forward) world.
+ * Mesh-local geometry remains in its authored frame. Flat in, nothing of three.js
  * out: the engine gives ids, shapes and numbers.
  */
 export class CsScene {
@@ -173,7 +178,7 @@ export class CsScene {
 	/** Physical canvas pixels available during frame preparation. */
 	public ViewportHeight = 0;
 
-	public readonly Lights = new CsLights( this.Scene, this.Camera );
+	public readonly Lights: CsLights;
 
 	/**
 	 * Instance pools live here. WebGPU records the group as one render
@@ -234,10 +239,17 @@ export class CsScene {
 	private readonly _materials = new Map<number, NodeMaterial>();
 
 	public constructor( private readonly _options: CsSceneOptions = {} ) {
+		this.Lights = new CsLights( this.Scene, this.Camera, _options.Basis );
 		this.Scene.add( this.StaticBundle );
 		this.SetClearColor( 0.08, 0.1, 0.14 );
-		this.Camera.position.set( 0, 8, 13 );
-		this.Camera.lookAt( 0, 1, 0 );
+		if ( _options.Basis === "blender" ) {
+			this.Camera.up.set( 0, 0, 1 );
+			this.Camera.position.set( 0, -13, 8 );
+			this.Camera.lookAt( 0, 0, 1 );
+		} else {
+			this.Camera.position.set( 0, 8, 13 );
+			this.Camera.lookAt( 0, 1, 0 );
+		}
 	}
 
 	/** The environment asked for (the renderer makes its light). */
@@ -417,6 +429,9 @@ export class CsScene {
 	public PoseCamera( pose: CsPose, fov: number ): void {
 		this.Camera.position.set( pose[0], pose[1], pose[2] );
 		this.Camera.quaternion.set( pose[3], pose[4], pose[5], pose[6] );
+		if ( this._options.Basis === "blender" ) {
+			this.Camera.quaternion.multiply( BlenderCameraFrame );
+		}
 		this.Camera.fov = fov * 180 / Math.PI;
 		this.Camera.updateProjectionMatrix();
 		this.Lights.CameraChanged();

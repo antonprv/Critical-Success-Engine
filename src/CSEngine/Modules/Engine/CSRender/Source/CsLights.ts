@@ -92,8 +92,14 @@ export class CsLights {
 	public constructor(
 		private readonly _scene: Scene,
 		private readonly _camera: PerspectiveCamera,
+		private readonly _basis?: "blender",
 	) {
-		this.SetSun( [ -0.4, -1, -0.5 ] );
+		if ( _basis === "blender" ) {
+			this.Sky.position.set( 0, 0, 1 );
+			this.SetSun( [-0.4, 0.5, -1] );
+		} else {
+			this.SetSun( [-0.4, -1, -0.5] );
+		}
 		this._scene.add( this.Sky, this.Sun, this.Sun.target );
 	}
 
@@ -192,7 +198,7 @@ export class CsLights {
 
 	/**
 	 * A light where an entity is: a point light at its position, a spot
-	 * light there shining along its forward (local -Z).
+	 * light there shining along its forward (+Y in Blender, legacy -Z).
 	 */
 	/**
 	 * The pose at `at` of `pose` ([x, y, z, qx, qy, qz, qw]: read in place).
@@ -205,7 +211,7 @@ export class CsLights {
 		}
 		light.position.set( pose[at]!, pose[at + 1]!, pose[at + 2]! );
 		if ( light instanceof SpotLight ) {
-			_forward.set( 0, 0, -1 )
+			_forward.set( 0, this._basis === "blender" ? 1 : 0, this._basis === "blender" ? 0 : -1 )
 				.applyQuaternion(
 					_rotation.set(
 						pose[at + 3]!, pose[at + 4]!, pose[at + 5]!,
