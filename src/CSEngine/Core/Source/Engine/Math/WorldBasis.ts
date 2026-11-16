@@ -19,6 +19,16 @@ export function BlenderToLegacyRotation( [x, y, z, w]: Readonly<QuatTuple> ): Qu
 	return [...BlenderToLegacyVector( [x, y, z] ), w];
 }
 
+/** Express a runtime vector in the Blender authoring basis. */
+export function LegacyToBlenderVector( [x, y, z]: Readonly<Vec3Tuple> ): Vec3Tuple {
+	return [x, z === 0 ? 0 : -z, y];
+}
+
+/** Express a runtime rotation in the Blender authoring basis. */
+export function LegacyToBlenderRotation( [x, y, z, w]: Readonly<QuatTuple> ): QuatTuple {
+	return [...LegacyToBlenderVector( [x, y, z] ), w];
+}
+
 /** Extents and per-axis scales reorder without changing signs. */
 export function BlenderToLegacyExtents( [x, y, z]: Readonly<Vec3Tuple> ): Vec3Tuple {
 	return [x, z, y];

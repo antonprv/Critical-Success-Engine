@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
+import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 function Read(text: string): TextEntity[] {
 	const result = ReadSceneSource(text);
@@ -12,6 +13,23 @@ function Read(text: string): TextEntity[] {
 }
 
 describe("TypeScript scene source editing", () => {
+	it("edits a version 2 scene in Blender axes and saves its original coordinate format", () => {
+		const text = `export const scene = { coordinateVersion: 2, entities: [
+  StaticBox("Platform", [2, 4, 1], [3, 5, 7], [0.1, 0.2, 0.3]),
+] };`;
+		const entities = Read(text);
+		expect(entities[0]).toMatchObject({ Position: [3, 7, -5], Size: [2, 1, 4] });
+		expect(PatchSceneSource(text, entities)).toEqual({ Text: text });
+		const session = new EditorSession({ Entities: entities });
+		const field = (name: string) => session.Rows().find((row) => row.Name === name)?.Text;
+		expect(field("Position.y")).toBe("5");
+		expect(field("Position.z")).toBe("7");
+		expect(field("Size.z")).toBe("1");
+		expect(session.ApplyInspectorTransform({ "Transform.Position/2": "8", "Transform.Size/1": "6" })).toBe("Platform transformed");
+		expect(PatchSceneSource(text, session.Scene.Entities)).toEqual({
+			Text: text.replace("[2, 4, 1], [3, 5, 7]", "[2, 6, 1], [3, 5, 8]"),
+		});
+	});
 	const source = `import { Ent, Comp } from "@cse/core/manifest";
 // Ent("Comment", []) must not become an entity.
 const note = 'Ent("Text", [])';

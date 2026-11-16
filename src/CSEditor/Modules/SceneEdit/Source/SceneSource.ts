@@ -7,8 +7,12 @@ import { IsUnitQuaternion } from "./Orientation";
 import type { TextComponent, TextEntity } from "./SceneText";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import {
+	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
+	LegacyToBlenderRotation, LegacyToBlenderVector,
+} from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
-interface Entry { Call: ts.CallExpression; Entity: TextEntity; Components: ts.CallExpression[]; }
+interface Entry { Call: ts.CallExpression; Entity: TextEntity; Components: ts.CallExpression[]; Blender: boolean; }
 interface Change { Start: number; End: number; Text: string; }
 
 /** Static scene data for inspection. No project code is executed. */
@@ -37,7 +41,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 				if (Equal(value, before[key])) continue;
 				if (!Array.isArray(value) || value.length !== count || !value.every((n) => typeof n === "number" && Number.isFinite(n))) throw new Error("A transform or shape value is invalid.");
 				if (key === "Rotation" && !IsUnitQuaternion(value)) throw new Error("Rotation must be a unit quaternion.");
-				fields[field] = value;
+				fields[field] = entry.Blender ? SerializeBlenderField(key, next) : value;
 			}
 			if (entry.Call.expression.getText() === "StaticBox") {
 				for (const [key, value] of Object.entries(fields)) {
@@ -80,13 +84,22 @@ function Entries(text: string): Entry[] {
 	const source = ts.createSourceFile("scene.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 	const entries: Entry[] = [];
 	const names = new Set<string>();
-	const visit = (node: ts.Node): void => {
+	const visit = (node: ts.Node, blender: boolean): void => {
+		if (ts.isObjectLiteralExpression(node)) {
+			const manifest = node.properties.some((prop) => prop.name && Key(prop.name) === "entities");
+			const version = manifest ? node.properties.find((prop) => prop.name && Key(prop.name) === "coordinateVersion") : undefined;
+			if (version) {
+				const value = ts.isPropertyAssignment(version) && Literal(version.initializer);
+				if (value !== 1 && value !== 2) throw new Error("Scene coordinateVersion must be the literal 1 or 2.");
+				blender = value === 2;
+			}
+		}
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ["Ent", "StaticBox"].includes(node.expression.text)) {
 			const name = node.arguments[0];
 			if (name && ts.isStringLiteral(name)) {
 				if (names.has(name.text)) throw new Error("This scene has duplicate entity names. Use Code until selection by entity ID is connected.");
 				names.add(name.text);
-				const entry: Entry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [] };
+				const entry: Entry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [], Blender: blender };
 				if (node.expression.text === "StaticBox") {
 					entry.Entity.Helper = "StaticBox";
 					for (const [key, slot] of [["Size", 1], ["Position", 2], ["Color", 3]] as const) {
@@ -138,14 +151,29 @@ function Entries(text: string): Entry[] {
 						else (entry.Entity.Pending ??= []).push({ Key: key, Text: prop.initializer.getText(source) });
 					}
 				}
+				if (blender) {
+					const entity = entry.Entity;
+					if (entity.Position) entity.Position = BlenderToLegacyVector(entity.Position);
+					if (entity.Rotation) entity.Rotation = BlenderToLegacyRotation(entity.Rotation);
+					if (entity.Size) entity.Size = BlenderToLegacyExtents(entity.Size);
+				}
 				entries.push(entry);
 				return;
 			}
 		}
-		ts.forEachChild(node, visit);
+		ts.forEachChild(node, (child) => visit(child, blender));
 	};
-	visit(source);
+	visit(source, false);
 	return entries;
+}
+
+function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", entity: TextEntity): Json {
+	switch (key) {
+		case "Position": return LegacyToBlenderVector(entity.Position!);
+		case "Rotation": return LegacyToBlenderRotation(entity.Rotation!);
+		case "Size": return BlenderToLegacyExtents(entity.Size!);
+		case "Color": return entity.Color!;
+	}
 }
 
 function PatchObject(changes: Change[], call: ts.CallExpression, slot: number, values: Record<string, Json>): void {

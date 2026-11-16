@@ -16,8 +16,8 @@ describe("transform section", () => {
 	it("applies Inspector fields together and rejects invalid drafts without changing the scene", () => {
 		const session = new EditorSession(Scene);
 		const position = "Transform.Position/0";
-		const rotation = "Transform.Rotation/1";
-		expect(session.ApplyInspectorTransform({ [position]: "4", [rotation]: " " })).toBe("Rotation.y needs a number.");
+		const rotation = "Transform.Rotation/2";
+		expect(session.ApplyInspectorTransform({ [position]: "4", [rotation]: " " })).toBe("Rotation.z needs a number.");
 		expect(session.Marks()[0]?.X).toBe(0);
 		expect(session.CanUndo()).toBe(false);
 		expect(session.ApplyInspectorTransform({ [position]: "4", [rotation]: "90" })).toBe("Lamp transformed");
@@ -54,19 +54,19 @@ describe("transform section", () => {
 		const yaw = QuaternionFromDegrees([0, 90, 0]);
 		expect(DegreesFromQuaternion(yaw)[1]).toBe(90);
 		const session = new EditorSession(Scene);
-		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("0");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("0");
 		expect(session.Rows().find((row) => row.Kind === "reset")?.Name).toBe("Reset transform");
-		expect(session.Edit("Transform.Rotation/1", "90")).toBe("Rotation.y set to 90");
+		expect(session.Edit("Transform.Rotation/2", "90")).toBe("Rotation.z set to 90");
 		expect(session.Write()).toContain(`rotation: [${yaw.join(", ")}]`);
 		expect(session.Write()).not.toContain("rotation: [0, 90, 0]");
 		const reopened = new EditorSession(session.Write());
 		reopened.Select("Lamp");
-		expect(reopened.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("90");
+		expect(reopened.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("90");
 		expect(session.Undo()).toBe("Lamp undone");
-		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("0");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("0");
 
 		session.Select("Camera");
-		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/1")?.Text).toBe("90");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("90");
 		session.Select("Legacy");
 		expect(session.KeptText().some((line) => line.includes("Legacy.rotation"))).toBe(true);
 		expect(session.Rows().some((row) => row.Declared.startsWith("Transform.Rotation/"))).toBe(false);

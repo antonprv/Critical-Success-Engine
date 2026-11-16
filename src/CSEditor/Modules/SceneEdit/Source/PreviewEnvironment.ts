@@ -23,7 +23,7 @@ export class PreviewEnvironment {
 		this._layers = Spacing.map((step) => this.Layer(step));
 		this._axes = this.MakeLines(
 			[-1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1],
-			[1, .12, .15, .62, 1, .12, .15, .62, .25, .8, .18, .62, .25, .8, .18, .62, .14, .46, 1, .62, .14, .46, 1, .62],
+			[1, .12, .15, .62, 1, .12, .15, .62, .14, .46, 1, .62, .14, .46, 1, .62, .25, .8, .18, .62, .25, .8, .18, .62],
 		);
 		this._lines.add(...this._layers, this._axes);
 		this._lines.position.y = -0.001;

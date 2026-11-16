@@ -9,6 +9,10 @@ import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import {
+	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
+	LegacyToBlenderRotation, LegacyToBlenderVector,
+} from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
 interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
 const EmptyPosition: [number, number, number] = [0, 0, 0];
@@ -131,8 +135,9 @@ export class EditorSession {
 				if (axis === "Size" && value <= 0) return "Size must be greater than zero.";
 				values[index] = value;
 			}
-			if (axis === "Rotation") edit.Rotation = [...QuaternionFromDegrees(values)];
-			else edit[axis] = values;
+			if (axis === "Rotation") edit.Rotation = BlenderToLegacyRotation(QuaternionFromDegrees(values));
+			else if (axis === "Position") edit.Position = BlenderToLegacyVector(values);
+			else edit.Size = BlenderToLegacyExtents(values);
 		}
 		return this.ApplyTransform(edit, true);
 	}
@@ -330,8 +335,8 @@ export class EditorSession {
 		const rows: InspectorRow[] = [
 			{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
 		];
-		const position = entity.Position ?? [0, 0, 0];
-		const rotation = entity.Rotation ?? IdentityRotation;
+		const position = LegacyToBlenderVector(entity.Position ?? EmptyPosition);
+		const rotation = LegacyToBlenderRotation(entity.Rotation ?? IdentityRotation);
 		const degrees = entity.Pending?.some((option) => option.Key === "rotation") ? null : DegreesFromQuaternion(rotation);
 		rows.push(
 			{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(position[0]) },
@@ -346,8 +351,9 @@ export class EditorSession {
 			);
 		}
 		if (entity.Size) {
+			const size = BlenderToLegacyExtents(entity.Size);
 			for (const [axis, label] of ["x", "y", "z"].entries()) {
-				rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(entity.Size[axis]) });
+				rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(size[axis]) });
 			}
 		}
 		rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
@@ -398,9 +404,9 @@ export class EditorSession {
 			const size = this.Entity()?.Size;
 			const value = Number(text);
 			if (!size || !text.trim() || !Number.isFinite(value) || value <= 0) return "Size must be greater than zero.";
-			const next: [number, number, number] = [...size];
+			const next = BlenderToLegacyExtents(size);
 			next[Number(declared.at(-1))] = value;
-			return this.EditPreview({ Name: this.Selected, Size: next });
+			return this.EditPreview({ Name: this.Selected, Size: BlenderToLegacyExtents(next) });
 		}
 		if (declared.startsWith("Transform.Rotation/")) {
 			return this.EditRotation(row.Name, declared, text);
@@ -643,9 +649,10 @@ export class EditorSession {
 		const value = Number(text);
 		if (!Number.isFinite(value)) return `${name} needs a number.`;
 		const before: [number, number, number] = [entity.Position[0], entity.Position[1], entity.Position[2]];
-		if (before[axis] === value) return `${name} set to ${text}`;
-		const after: [number, number, number] = [before[0], before[1], before[2]];
-		after[axis] = value;
+		const blender = LegacyToBlenderVector(before);
+		if (blender[axis] === value) return `${name} set to ${text}`;
+		blender[axis] = value;
+		const after = BlenderToLegacyVector(blender);
 		entity.Position = after;
 		this._undo.push({ Kind: "position", Name: this.Selected, Before: before, After: after });
 		this._redo.length = 0;
@@ -663,10 +670,10 @@ export class EditorSession {
 		const value = Number(text);
 		if (!Number.isFinite(value)) return `${name} needs a number.`;
 		const before = [...entity.Rotation] as [number, number, number, number];
-		const degrees = [...DegreesFromQuaternion(before)] as [number, number, number];
+		const degrees = [...DegreesFromQuaternion(LegacyToBlenderRotation(before))] as [number, number, number];
 		if (Math.abs(degrees[axis] - value) < 0.0005) return `${name} set to ${text}`;
 		degrees[axis] = value;
-		const after = [...QuaternionFromDegrees(degrees)] as [number, number, number, number];
+		const after = BlenderToLegacyRotation(QuaternionFromDegrees(degrees));
 		entity.Rotation = after;
 		this._undo.push({ Kind: "rotation", Name: this.Selected, Before: before, After: after });
 		this._redo.length = 0;

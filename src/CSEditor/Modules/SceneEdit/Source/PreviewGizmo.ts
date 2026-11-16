@@ -20,7 +20,9 @@ export interface PreviewControls {
 }
 
 const Colors = ["#f05e63", "#76dc62", "#519dff"];
-const Directions = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+// Axis order is Blender X/Y/Z. The preview renderer still consumes legacy poses.
+const Directions = [new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 1, 0)];
+const ExtentAxes = [0, 2, 1] as const;
 const Position = (mark: ViewportMark): Vector3 => new Vector3(mark.X, mark.Y, mark.Z);
 const Orientation = (mark: ViewportMark): Quaternion => new Quaternion(...(mark.Rotation ?? [0, 0, 0, 1]));
 
@@ -200,10 +202,11 @@ export class PreviewGizmo {
 			const radius = initial.length();
 			const factor = Math.max(0.001, raw ?? round(1 + (current.length() - radius) / Math.max(24, radius), 0.1));
 			const factors = Directions.map((_direction, index) => axis < 0 || (index === axis) !== plane ? factor : 1);
+			const runtimeFactors = new Vector3(factors[0], factors[2], factors[1]);
 			const size = mark.Size!.map((length, index) => {
-				if (local || axis < 0) return length * factors[index]!;
-				const worldAxis = Directions[index]!.clone().applyQuaternion(orientation);
-				return length * worldAxis.multiply(new Vector3(...factors)).length();
+				if (local || axis < 0) return length * runtimeFactors.getComponent(index);
+				const worldAxis = new Vector3().setComponent(index, 1).applyQuaternion(orientation);
+				return length * worldAxis.multiply(runtimeFactors).length();
 			}) as Triple;
 			free.edit = { Name: mark.Name, Size: size };
 		}
@@ -270,7 +273,8 @@ export class PreviewGizmo {
 		const drag = this._drag;
 		if (!drag) return;
 		const delta = this.Point(event).sub(drag.start).dot(drag.tangent) * drag.gain;
-		const step = this._mode === "move" ? 1 : this._mode === "rotate" ? Math.PI / 12 : drag.mark.Size![drag.axis]! * 0.25;
+		const extentAxis = ExtentAxes[drag.axis]!;
+		const step = this._mode === "move" ? 1 : this._mode === "rotate" ? Math.PI / 12 : drag.mark.Size![extentAxis] * 0.25;
 		const movement = this._mode === "scale" ? 2 * delta : delta;
 		const amount = this._snap && step > 0 ? Math.sign(movement) * Math.round(Math.abs(movement) / step) * step : movement;
 		if (amount === 0) {
@@ -292,8 +296,8 @@ export class PreviewGizmo {
 			drag.edit = { Name: drag.mark.Name, Rotation: turn.multiply(Orientation(drag.mark)).normalize().toArray() };
 		} else {
 			const size: Triple = [...drag.mark.Size!];
-			const original = size[drag.axis]!;
-			size[drag.axis] = Number(Math.max(Math.min(0.1, original), original + amount).toFixed(6));
+			const original = size[extentAxis];
+			size[extentAxis] = Number(Math.max(Math.min(0.1, original), original + amount).toFixed(6));
 			drag.edit = { Name: drag.mark.Name, Size: size };
 		}
 		this._preview(drag.edit);
@@ -358,7 +362,7 @@ export class PreviewGizmo {
 		const radius = this.Radius(mark);
 		const points: Vector3[] = [origin, origin.clone().addScaledVector(axis, radius)];
 		if (this._mode === "rotate") {
-			const side = axis.clone().cross(Math.abs(axis.y) < 0.9 ? Directions[1]! : Directions[0]!).normalize();
+			const side = axis.clone().cross(Math.abs(axis.y) < 0.9 ? Directions[2]! : Directions[0]!).normalize();
 			const up = axis.clone().cross(side);
 			points.length = 0;
 			for (let i = 0; i <= 48; i++) {

@@ -89,7 +89,7 @@ describe("editor session", () => {
 		expect(child()).toMatchObject({ X: 7, Y: 0, Z: 0 });
 		expect(session.Reparent("Parent", "Child")).toContain("descendants");
 		session.Select("Parent");
-		session.Edit("Transform.Rotation/1", "90");
+		session.Edit("Transform.Rotation/2", "90");
 		expect(child().X).toBeCloseTo(5);
 		expect(child().Z).toBeCloseTo(-2);
 		session.Undo();
@@ -215,12 +215,12 @@ describe("inspector history", () => {
 	it("edits Position axes from the inspector and undoes the triple", () => {
 		const session = new EditorSession();
 		session.Select("Lamp");
-		expect(session.Rows().find((row) => row.Declared === "Transform.Position/1")?.Editable).toBe(true);
-		expect(session.Edit("Transform.Position/1", "1")).toBe("Position.y set to 1");
+		expect(session.Rows().find((row) => row.Declared === "Transform.Position/2")?.Editable).toBe(true);
+		expect(session.Edit("Transform.Position/2", "1")).toBe("Position.z set to 1");
 		expect(session.CanUndo()).toBe(false);
-		expect(session.Edit("Transform.Position/1", "3.5")).toBe("Position.y set to 3.5");
+		expect(session.Edit("Transform.Position/2", "3.5")).toBe("Position.z set to 3.5");
 		expect(session.Edit("Transform.Position/0", "abc")).toContain("needs a number");
-		expect(session.Edit("Transform.Position/2", "-4")).toBe("Position.z set to -4");
+		expect(session.Edit("Transform.Position/1", "4")).toBe("Position.y set to 4");
 		expect(session.Marks().find((mark) => mark.Name === "Lamp")).toMatchObject({ X: 0, Z: -4 });
 		expect(session.Scene.Entities[0]?.Position).toEqual([0, 3.5, -4]);
 		expect(session.Undo()).toBe("Lamp undone");
