@@ -76,12 +76,12 @@ it( "places and retires only the entities in the selected instance", async () =>
 it( "activates a Blender-basis placement with the expected height and heading", async () => {
 	const door = Ent( "Door", [], { localEntityId: "door", position: [2, 3, 4] } );
 	const { runtime } = Fixture( {
-		id: "house", name: "House", description: "", entities: [door],
+		id: "house", name: "House", description: "", coordinateVersion: 2, entities: [door],
 	}, 2 );
 	const instance = await runtime.load( East );
 	const transform = instance.find( "door" )!.Transform;
 	// The authored half turn about Blender Z becomes a half turn about runtime Y.
-	expect( transform.Position.ToTuple() ).toEqual( [8, 3, -4] );
+	expect( transform.Position.ToTuple() ).toEqual( [8, 4, 3] );
 	expect( transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
 	await runtime.unload( East );
 } );

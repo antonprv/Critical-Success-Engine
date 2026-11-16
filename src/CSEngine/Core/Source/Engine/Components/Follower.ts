@@ -5,6 +5,7 @@ import { Component } from "../Core/Component";
 import type { Entity } from "../Core/Entity";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { BlenderToLegacyVector } from "../Math/WorldBasis";
 
 /**
  * Keeps this entity glued to another one (there is no transform hierarchy):
@@ -14,6 +15,11 @@ import { Vec3, type Vec3Tuple } from "../Math/Vec3";
  * capsule.
  */
 export class Follower extends Component {
+	public static ToLegacySceneProps( props: Readonly<Record<string, unknown>> ): Record<string, unknown> {
+		const offset = props["Offset"] as Vec3Tuple | undefined;
+		return offset ? { ...props, Offset: BlenderToLegacyVector( offset ) } : { ...props };
+	}
+
 	public TargetName = "Player";
 
 	public Offset: Vec3Tuple = [0, 0, 0];

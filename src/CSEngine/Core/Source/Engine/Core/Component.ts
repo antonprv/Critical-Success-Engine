@@ -112,4 +112,7 @@ export abstract class Component {
 	public _started = false;
 }
 
-export type ComponentConstructor<T extends Component = Component> = new () => T;
+export type ComponentConstructor<T extends Component = Component> = ( new () => T ) & {
+	/** Convert authoring-space values supplied in a Blender-basis scene. */
+	ToLegacySceneProps?( props: Readonly<Record<string, unknown>> ): Record<string, unknown>;
+};

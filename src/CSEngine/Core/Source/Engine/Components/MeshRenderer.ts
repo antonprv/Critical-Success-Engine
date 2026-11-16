@@ -5,7 +5,9 @@ import type {
 	MeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { Component } from "../Core/Component";
+import { RendMesh } from "../../Workers/Common/CommonEnums";
 import type { Vec3Tuple } from "../Math/Vec3";
+import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../Math/WorldBasis";
 
 /**
  * Draws a mesh at the entity's transform. The mesh lives in the render worker;
@@ -13,6 +15,15 @@ import type { Vec3Tuple } from "../Math/Vec3";
  * streams the entity's (interpolated) pose to it every frame.
  */
 export class MeshRenderer extends Component {
+	public static ToLegacySceneProps( props: Readonly<Record<string, unknown>> ): Record<string, unknown> {
+		const mesh = props["Mesh"] as MeshDescriptor | null | undefined;
+		switch ( mesh?.shape ) {
+			case RendMesh.Box: return { ...props, Mesh: { ...mesh, size: BlenderToLegacyExtents( mesh.size ) } };
+			case RendMesh.Triangles: return { ...props, Mesh: { ...mesh, vertices: BlenderToLegacyPoints( mesh.vertices ) } };
+			default: return { ...props };
+		}
+	}
+
 	public Mesh: MeshDescriptor | null = null;
 
 	/** rgb 0..1 */

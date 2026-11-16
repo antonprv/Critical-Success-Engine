@@ -3,6 +3,7 @@ import type { SceneManifest } from "../../../../Core/Source/Engine/Core/EntityMa
 import type { EntityWorld } from "../../../../Core/Source/Engine/Core/EntityWorld.ts";
 import { Quat } from "../../../../Core/Source/Engine/Math/Quat.ts";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3.ts";
+import { ToRuntimeScene } from "../../../../Core/Source/Engine/Scenes/SceneCoordinates.ts";
 import { BuildSceneIndex } from "../../WorldData/Source/Index.ts";
 import type { WorldInstanceActivator } from "./Index.ts";
 
@@ -16,10 +17,11 @@ export function CreateWorldEntityActivator(
 	resolveScene: (sceneId: string) => SceneManifest | undefined,
 ): WorldInstanceActivator<WorldEntityInstance> {
 	return ({ placement, signal }) => {
-		const scene = resolveScene(placement.sceneId);
-		if (scene?.id !== placement.sceneId) {
+		const source = resolveScene(placement.sceneId);
+		if (source?.id !== placement.sceneId) {
 			throw new Error(`Scene "${placement.sceneId}" is unavailable`);
 		}
+		const scene = ToRuntimeScene(source);
 		const { localEntityIds } = BuildSceneIndex(scene);
 		const origin = Vec3.FromTuple(placement.position);
 		const orientation = Quat.FromTuple(placement.rotation).Normalized();

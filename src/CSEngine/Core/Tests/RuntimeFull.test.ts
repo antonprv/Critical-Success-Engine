@@ -4,7 +4,10 @@
 import { SentCommands } from "./SentCommands";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Component } from "../Source/Engine/Core/Component";
+import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
+import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
+import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import {
 	GameLogicRuntime,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
@@ -453,6 +456,29 @@ describe( "SceneManager - an SDF scene", () => {
 } );
 
 describe( "SceneManager - the corners", () => {
+	it( "loads a Blender scene with matching world gravity, visual box, and collider", async () => {
+		const entity = Ent( "Platform", [
+			Comp( MeshRenderer, { Mesh: Meshes.Box( 2, 4, 1 ) } ),
+			Comp( StaticBody, { Shape: Shapes.Box( 2, 4, 1 ) } ),
+		], { position: [3, 5, 7], rotation: [0, 0, 1, 0] } );
+		const source = {
+			...Scene( "blender", [entity] ),
+			coordinateVersion: 2 as const,
+			gravity: [0, 0, -12] as [number, number, number],
+		};
+		const harness = new Harness( new SceneRegistry().Register( source ) );
+		await harness.BootToScene();
+		const context = harness.runtime.Context;
+		expect( context.Physics.Gravity.ToTuple() ).toEqual( [0, -12, 0] );
+		const loaded = context.World.FindByName( "Platform" )!;
+		expect( loaded.Transform.Position.ToTuple() ).toEqual( [3, 7, -5] );
+		expect( loaded.Transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
+		expect( loaded.GetComponent( MeshRenderer )?.Mesh ).toEqual( Meshes.Box( 2, 1, 4 ) );
+		expect( loaded.GetComponent( StaticBody )?.Shape ).toEqual( Shapes.Box( 2, 1, 4 ) );
+		expect( source.gravity ).toEqual( [0, 0, -12] );
+		expect( entity.position ).toEqual( [3, 5, 7] );
+	} );
+
 	it( "keeps loading open after startup until the final scene shader acknowledgement", async () => {
 		const harness = new Harness(
 			new SceneRegistry().Register( Scene( "a" ) )

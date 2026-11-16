@@ -4,6 +4,7 @@
 import {
 	PhysBodyType,
 	PhysObjectKind,
+	PhysShape,
 } from "../../../Workers/Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
@@ -13,6 +14,7 @@ import { CollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
+import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../../Math/WorldBasis";
 import type { BodyState } from "../../Services/PhysicsService";
 
 /**
@@ -21,6 +23,21 @@ import type { BodyState } from "../../Services/PhysicsService";
  * the physics world under this entity's id.
  */
 export abstract class PhysicsBody extends Component {
+	public static ToLegacySceneProps( props: Readonly<Record<string, unknown>> ): Record<string, unknown> {
+		const shape = props["Shape"] as PhysicsShapeDescriptor | undefined;
+		switch ( shape?.shape ) {
+			case PhysShape.Box: return { ...props, Shape: { ...shape, size: BlenderToLegacyExtents( shape.size ) } };
+			case PhysShape.ConvexHull: return { ...props, Shape: { ...shape, points: BlenderToLegacyPoints( shape.points ) } };
+			case PhysShape.TriangleMesh:
+				return { ...props, Shape: {
+					...shape,
+					vertices: BlenderToLegacyPoints( shape.vertices ),
+					scale: BlenderToLegacyExtents( shape.scale ),
+				} };
+			default: return { ...props };
+		}
+	}
+
 	public Shape: PhysicsShapeDescriptor = Shapes.Box( 1, 1, 1 );
 
 	public Layer: number = CollisionLayer.World;

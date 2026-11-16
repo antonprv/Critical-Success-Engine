@@ -18,3 +18,23 @@ export function BlenderToLegacyRotation( [x, y, z, w]: Readonly<QuatTuple> ): Qu
 	// Under conjugation by a unit quaternion, the vector part rotates and w stays fixed.
 	return [...BlenderToLegacyVector( [x, y, z] ), w];
 }
+
+/** Extents and per-axis scales reorder without changing signs. */
+export function BlenderToLegacyExtents( [x, y, z]: Readonly<Vec3Tuple> ): Vec3Tuple {
+	return [x, z, y];
+}
+
+/** Rotate packed XYZ coordinates without changing triangle winding. */
+export function BlenderToLegacyPoints( points: readonly number[] ): number[] {
+	if ( points.length % 3 !== 0 ) {
+		throw new Error( "Expected packed XYZ coordinates." );
+	}
+	const converted = new Array<number>( points.length );
+	for ( let offset = 0; offset < points.length; offset += 3 ) {
+		const [x, y, z] = BlenderToLegacyVector( [points[offset]!, points[offset + 1]!, points[offset + 2]!] );
+		converted[offset] = x;
+		converted[offset + 1] = y;
+		converted[offset + 2] = z;
+	}
+	return converted;
+}

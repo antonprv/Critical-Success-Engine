@@ -9,6 +9,7 @@ import type { EngineContext } from "../Core/EngineContext";
 import type { SceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneRegistry } from "./SceneRegistry";
+import { ToRuntimeScene } from "./SceneCoordinates";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 /**
@@ -61,9 +62,9 @@ export class SceneManager {
 			return;
 		}
 
-		const manifest = this._registry.Get( sceneId );
+		const source = this._registry.Get( sceneId );
 
-		if ( !manifest ) {
+		if ( !source ) {
 			this._engine.Ui.LoadFailed(
 				sceneId,
 				`Unknown scene "${ sceneId }".`,
@@ -74,6 +75,7 @@ export class SceneManager {
 		this._loading = true;
 		Trace.Mark( "scene.load.begin" );
 		try {
+			const manifest = ToRuntimeScene( source );
 			await this.Unload( sceneId );
 			this.OnBeginScene?.( manifest );
 			await this.ResetSubsystems( sceneId, manifest );

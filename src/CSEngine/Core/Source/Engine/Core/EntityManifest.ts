@@ -48,6 +48,8 @@ export interface SceneManifest {
 	id: string;
 	name: string;
 	description: string;
+	/** Omitted or 1 is legacy Y-up. Version 2 authors scene data in Blender axes. */
+	coordinateVersion?: 1 | 2;
 	gravity?: Vec3Tuple;
 	/** Background colour, 0..1 rgb. */
 	clearColor?: Vec3Tuple;
