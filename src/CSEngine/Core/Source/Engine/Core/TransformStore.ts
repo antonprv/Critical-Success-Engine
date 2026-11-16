@@ -23,7 +23,7 @@ export class TransformStore implements PoseArrays {
 	/** Compact history slots only for transforms that receive physics poses. */
 	public readonly History = new PoseHistoryStore();
 
-	/** [x, y, z, qx, qy, qz, qw] a slot. */
+	/** [x, y, z, qx, qy, qz, qw] in Blender axes. */
 	public Poses = new Float64Array( 64 * PoseStride );
 
 	/** The pose a slot's renderable was last sent the renderer (NaN: none). */
@@ -129,11 +129,14 @@ export class StoredVec3 extends Vec3 {
 
 	declare private _at: number;
 
-	public constructor( arrays: PoseArrays, at: number ) {
+	public constructor( arrays: PoseArrays, at: number, legacy = false ) {
 		super();
 		this._arrays = arrays;
 		this._at = at;
+		this._legacy = legacy;
 	}
+
+	declare private _legacy: boolean;
 
 	/** Holds its own numbers from now on (its slot went to another entity). */
 	public Detach(): void {
@@ -144,6 +147,7 @@ export class StoredVec3 extends Vec3 {
 		own.Poses[2] = this.Z;
 		this._arrays = own;
 		this._at = 0;
+		this._legacy = false;
 	}
 }
 
@@ -153,11 +157,14 @@ export class StoredQuat extends Quat {
 
 	declare private _at: number;
 
-	public constructor( arrays: PoseArrays, at: number ) {
+	public constructor( arrays: PoseArrays, at: number, legacy = false ) {
 		super();
 		this._arrays = arrays;
 		this._at = at;
+		this._legacy = legacy;
 	}
+
+	declare private _legacy: boolean;
 
 	/** Holds its own numbers from now on (its slot went to another entity). */
 	public Detach(): void {
@@ -169,6 +176,7 @@ export class StoredQuat extends Quat {
 		own.Poses[3] = this.W;
 		this._arrays = own;
 		this._at = 0;
+		this._legacy = false;
 	}
 }
 
@@ -183,15 +191,23 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 	const numbers: PropertyDescriptorMap = {
 		_arrays: { value: Constructing, writable: true },
 		_at: { value: 0, writable: true },
+		_legacy: { value: false, writable: true },
 	};
+	type Storage = { _arrays: PoseArrays; _at: number; _legacy: boolean; };
 
 	names.forEach( ( name, k ) => {
 		numbers[name] = {
-			get( this: { _arrays: PoseArrays; _at: number; } ): number {
+			get( this: Storage ): number {
+				if ( this._legacy && k === 1 ) return this._arrays.Poses[this._at + 2]!;
+				if ( this._legacy && k === 2 ) {
+					const y = this._arrays.Poses[this._at + 1]!;
+					return y === 0 ? 0 : -y;
+				}
 				return this._arrays.Poses[this._at + k]!;
 			},
-			set( this: { _arrays: PoseArrays; _at: number; }, value: number ) {
-				this._arrays.Poses[this._at + k] = value;
+			set( this: Storage, value: number ) {
+				const component = this._legacy && ( k === 1 || k === 2 ) ? 3 - k : k;
+				this._arrays.Poses[this._at + component] = this._legacy && k === 2 && value !== 0 ? -value : value;
 			},
 			enumerable: true,
 		};

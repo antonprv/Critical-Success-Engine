@@ -50,7 +50,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			transform.Position.AddInPlace( new Vec3( 1, 1, 1 ) );
 			transform.Rotation.CopyFrom( new Quat( 0, 1, 0, 0 ) );
 			expect( [ ...store.Poses.subarray( at, at + 7 ) ] )
-				.toEqual( [ 2, 3, 4, 0, 1, 0, 0 ] );
+				.toEqual( [ 2, -4, 3, 0, 0, 1, 0 ] );
 			expect( transform.Position.ToTuple() ).toEqual( [ 2, 3, 4 ] );
 			expect( transform.Rotation.ToTuple() ).toEqual( [ 0, 1, 0, 0 ] );
 			// a vector made from it is a plain one
@@ -135,21 +135,24 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		"can return a dense transform from script rotation to its physics "
 			+ "timeline",
 		() => {
-			const transform = new Transform( new TransformStore() );
+			const store = new TransformStore();
+			const transform = new Transform( store );
 			const out = new Float64Array( 7 );
 
 			transform.PushPhysicsPose(
-				new Vec3( 2, 0, 0 ),
+				new Vec3( 2, 3, 4 ),
 				Quat.Identity(),
 				1,
 			);
+			store.History.WriteInterpolated( store.HistorySlots[transform.Slot]!, 1, out, 0 );
+			expect( [ ...out ] ).toEqual( [ 2, -4, 3, 0, 0, 0, 1 ] );
 			transform.Rotation.CopyFrom( new Quat( 0, 1, 0, 0 ) );
 			transform.DrawScriptRotation = true;
 			transform.WriteInterpolated( 1, out, 0 );
-			expect( [ ...out ] ).toEqual( [ 2, 0, 0, 0, 1, 0, 0 ] );
+			expect( [ ...out ] ).toEqual( [ 2, 3, 4, 0, 1, 0, 0 ] );
 			transform.DrawScriptRotation = false;
 			transform.WriteInterpolated( 1, out, 0 );
-			expect( [ ...out ] ).toEqual( [ 2, 0, 0, 0, 0, 0, 1 ] );
+			expect( [ ...out ] ).toEqual( [ 2, 3, 4, 0, 0, 0, 1 ] );
 			const standalone = new Transform();
 
 			standalone.DrawScriptRotation = false;

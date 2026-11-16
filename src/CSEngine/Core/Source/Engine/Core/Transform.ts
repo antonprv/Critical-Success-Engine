@@ -3,6 +3,7 @@
 
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
+import { WriteLegacyPose } from "../Math/WorldBasis";
 import { PoseHistoryStore } from "./PoseHistoryStore";
 import {
 	PoseStride,
@@ -39,10 +40,11 @@ export class Transform {
 	) {
 		if ( _store ) {
 			this._slot = _store.Take();
-			this.Position = new StoredVec3( _store, this._slot * PoseStride );
+			this.Position = new StoredVec3( _store, this._slot * PoseStride, true );
 			this.Rotation = new StoredQuat(
 				_store,
 				this._slot * PoseStride + 3,
+				true,
 			);
 		} else {
 			this.Position = new Vec3();
@@ -193,6 +195,7 @@ export class Transform {
 			this._history.WriteInterpolated(
 				this._historySlot, at, out, offset,
 			);
+			WriteLegacyPose( out, offset, out, offset );
 			this.WriteScriptRotation( out, offset );
 			return;
 		}
@@ -237,8 +240,8 @@ export class Transform {
 
 		this._history.Remember(
 			this._historySlot, step,
-			position.X, position.Y, position.Z,
-			rotation.X, rotation.Y, rotation.Z, rotation.W,
+			position.X, position.Z === 0 ? 0 : -position.Z, position.Y,
+			rotation.X, rotation.Z === 0 ? 0 : -rotation.Z, rotation.Y, rotation.W,
 		);
 	}
 

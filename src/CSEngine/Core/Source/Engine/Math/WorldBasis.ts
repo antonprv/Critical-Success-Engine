@@ -4,6 +4,26 @@
 import type { QuatTuple } from "./Quat";
 import type { Vec3Tuple } from "./Vec3";
 
+/** Write a packed Blender pose to a legacy consumer. Supports in-place conversion. */
+export function WriteLegacyPose(
+	source: Float64Array, from: number, target: Float64Array, to: number,
+): void {
+	const x = source[from]!;
+	const y = source[from + 1]!;
+	const z = source[from + 2]!;
+	const qx = source[from + 3]!;
+	const qy = source[from + 4]!;
+	const qz = source[from + 5]!;
+	const qw = source[from + 6]!;
+	target[to] = x;
+	target[to + 1] = z;
+	target[to + 2] = y === 0 ? 0 : -y;
+	target[to + 3] = qx;
+	target[to + 4] = qz;
+	target[to + 5] = qy === 0 ? 0 : -qy;
+	target[to + 6] = qw;
+}
+
 /**
  * Import a vector from Blender world axes (+X right, +Y forward, +Z up)
  * into the existing right-handed runtime (+X right, -Z forward, +Y up).

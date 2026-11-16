@@ -43,6 +43,7 @@ import {
 	TRANSFORM_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
 import { PoseStride } from "../Core/TransformStore";
+import { WriteLegacyPose } from "../Math/WorldBasis";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { WithTimeout } from "../Core/SyncTracker";
@@ -824,11 +825,9 @@ export class GameLogicRuntime {
 			// named by its slot: the renderer finds it by index
 			frame[base] = slot;
 			for ( let k = 0; k < PoseStride; k++ ) {
-				const value = source[s + k]!;
-
-				sent[a + k] = value;
-				frame[base + 1 + k] = value;
+				sent[a + k] = source[s + k]!;
 			}
+			WriteLegacyPose( source, s, frame, base + 1 );
 			count++;
 		}
 
