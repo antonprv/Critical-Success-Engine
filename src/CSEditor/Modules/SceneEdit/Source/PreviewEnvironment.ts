@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, SRGBColorSpace, type Scene } from "three/webgpu";
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LineBasicNodeMaterial, LineSegments, SRGBColorSpace, type Scene } from "three/webgpu";
+import { cameraPosition, materialOpacity, positionWorld, smoothstep, uniform } from "three/tsl";
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 
 const Spacing = [0.01, 0.1, 1, 10, 100, 1000];
@@ -11,8 +12,9 @@ const Radius = 32;
 export class PreviewEnvironment {
 	private readonly _original: Scene["background"];
 	private readonly _lines = new Group();
-	private readonly _layers: LineSegments[];
-	private readonly _axes: LineSegments;
+	private readonly _fadeDistance = uniform(1);
+	private readonly _layers: ReturnType<PreviewEnvironment["MakeLines"]>[];
+	private readonly _axes: ReturnType<PreviewEnvironment["MakeLines"]>;
 	private _texture?: CanvasTexture;
 	private _colors = "";
 
@@ -25,7 +27,7 @@ export class PreviewEnvironment {
 		);
 		this._lines.add(...this._layers, this._axes);
 		this._lines.position.y = -0.001;
-		(this._axes.material as LineBasicMaterial).opacity = 0.55;
+		this._axes.material.opacity = 0.55;
 		this._lines.visible = false;
 		_scene.add(this._lines);
 	}
@@ -48,9 +50,7 @@ export class PreviewEnvironment {
 			this._texture = new CanvasTexture(surface);
 			this._texture.colorSpace = SRGBColorSpace;
 			this._colors = colors.join(";");
-			this._lines.traverse((object) => {
-				if (object instanceof LineSegments && object !== this._axes) (object.material as LineBasicMaterial).color.copy(new Color(colors[2]));
-			});
+			for (const layer of this._layers) layer.material.color.set(colors[2]);
 		}
 		this._scene.background = this._texture ?? this._original;
 	}
@@ -59,6 +59,7 @@ export class PreviewEnvironment {
 		if (!this._lines.visible) return;
 		const [x, y, z] = pose;
 		const height = Math.max(0.002, Math.abs(y));
+		this._fadeDistance.value = Math.max(8, height * 24);
 		for (const [index, layer] of this._layers.entries()) {
 			const step = Spacing[index]!;
 			const density = step / height;
@@ -66,7 +67,7 @@ export class PreviewEnvironment {
 			if (!layer.visible) continue;
 			const coarse = step * 10;
 			layer.position.set(Math.round(x / coarse) * coarse, 0, Math.round(z / coarse) * coarse);
-			(layer.material as LineBasicMaterial).opacity = Math.min(0.24, (density - 0.014) * 2);
+			layer.material.opacity = Math.min(0.24, (density - 0.014) * 2) * Math.min(1, (20 - density) / 5);
 		}
 		this._axes.scale.setScalar(Math.min(480, Math.max(8, height * 16, Math.hypot(x, z) * 1.5)));
 	}
@@ -77,30 +78,31 @@ export class PreviewEnvironment {
 		this._scene.remove(this._lines);
 		for (const line of [...this._layers, this._axes]) {
 			line.geometry.dispose();
-			(line.material as LineBasicMaterial).dispose();
+			line.material.dispose();
 		}
 	}
 
-	private Layer(step: number): LineSegments {
+	private Layer(step: number): ReturnType<PreviewEnvironment["MakeLines"]> {
 		const position: number[] = [], colors: number[] = [];
 		for (let i = -Radius; i <= Radius; i++) {
 			if (i % 10 === 0 && step !== Spacing.at(-1)) continue;
-			for (let j = -Radius; j < Radius; j += 4) {
-				const a = j, b = j + 4;
-				position.push(i * step, 0, a * step, i * step, 0, b * step, a * step, 0, i * step, b * step, 0, i * step);
-				for (const end of [a, b, a, b]) {
-					const alpha = Math.max(0, 1 - Math.hypot(i, end) / Radius);
-					colors.push(1, 1, 1, alpha * alpha * (step >= 1 ? .5 : .30));
-				}
-			}
+			const at = i * step, end = Radius * step;
+			position.push(at, 0, -end, at, 0, end, -end, 0, at, end, 0, at);
+			for (let vertex = 0; vertex < 4; vertex++) colors.push(1, 1, 1, step >= 1 ? .5 : .30);
 		}
-		return this.MakeLines(position, colors);
+		const lines = this.MakeLines(position, colors);
+		const distance = positionWorld.distance(cameraPosition);
+		const fade = smoothstep(step * 6, step * 26, distance).oneMinus();
+		const horizon = smoothstep(this._fadeDistance.mul(0.25), this._fadeDistance, distance).oneMinus();
+		// The grid is camera-centered, with enough overlap for the fade to reach zero before any edge.
+		lines.material.opacityNode = materialOpacity.mul(fade).mul(horizon);
+		return lines;
 	}
 
-	private MakeLines(position: number[], colors: number[]): LineSegments {
+	private MakeLines(position: number[], colors: number[]): LineSegments<BufferGeometry, LineBasicNodeMaterial> {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
 		geometry.setAttribute("color", new Float32BufferAttribute(colors, 4));
-		return new LineSegments(geometry, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
+		return new LineSegments(geometry, new LineBasicNodeMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
 	}
 }

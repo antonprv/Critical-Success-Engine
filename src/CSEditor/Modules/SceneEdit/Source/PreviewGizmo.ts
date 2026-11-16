@@ -154,13 +154,11 @@ export class PreviewGizmo {
 		const enabled = this._snap !== Boolean(pointer.invertSnap) && (mode === "move" || (mode === "rotate" ? options.Rotate : options.Scale));
 		const round = (value: number, step: number): number => enabled && raw === undefined ? Math.round(value / step) * step : value;
 		if (mode === "move") {
-			const units = 2 * this._camera.position.distanceTo(start) * Math.tan(this._camera.fov * Math.PI / 360) / Math.max(1, this._canvas.clientHeight);
-			const delta = new Vector3(dx * units, -dy * units, 0).applyQuaternion(view);
-			if (axis >= 0) {
-				const along = delta.dot(direction);
-				if (plane) delta.addScaledVector(direction, -along);
-				else delta.copy(direction).multiplyScalar(along);
-			}
+			const depth = Math.max(this._camera.near, -start.clone().applyMatrix4(this._camera.matrixWorldInverse).z);
+			const units = 2 * depth * Math.tan(this._camera.fov * Math.PI / 360) / Math.max(1, this._canvas.clientHeight);
+			const motion = new Vector2(dx * units, -dy * units);
+			const delta = axis < 0 ? new Vector3(motion.x, motion.y, 0).applyQuaternion(view)
+				: this.ConstrainedMove(motion, plane ? basis.filter((_value, index) => index !== axis) : [direction]);
 			if (raw !== undefined) {
 				if (axis >= 0 && !plane) delta.copy(direction).multiplyScalar(raw);
 				else if (delta.lengthSq()) delta.normalize().multiplyScalar(raw);
@@ -327,6 +325,27 @@ export class PreviewGizmo {
 	private Axes(mark: ViewportMark): Vector3[] {
 		return Directions.map((direction) => this._local || this._mode === "scale"
 			? direction.clone().applyQuaternion(Orientation(mark)) : direction.clone());
+	}
+
+	private ConstrainedMove(motion: Vector2, axes: readonly Vector3[]): Vector3 {
+		const inverseView = this._camera.quaternion.clone().invert();
+		const screenAxes = axes.map((axis) => {
+			const projected = axis.clone().applyQuaternion(inverseView);
+			return new Vector2(projected.x, projected.y);
+		});
+		// Dampen the inverse projection so that nearly edge-on constraints stay stable.
+		const damping = 0.025;
+		const first = screenAxes[0]!;
+		const a = first.lengthSq() + damping;
+		const x = motion.dot(first);
+		const second = screenAxes[1];
+		if (!second) return axes[0]!.clone().multiplyScalar(x / a);
+		const b = first.dot(second);
+		const c = second.lengthSq() + damping;
+		const y = motion.dot(second);
+		const determinant = a * c - b * b;
+		return axes[0]!.clone().multiplyScalar((c * x - b * y) / determinant)
+			.addScaledVector(axes[1]!, (a * y - b * x) / determinant);
 	}
 
 	private Radius(mark: ViewportMark): number {
