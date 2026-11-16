@@ -8,7 +8,7 @@ import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** A field of splat grass, as a scene asks for it. */
 export interface SdfGrassOptions {
-	/** The area it covers: min x, min z, max x, max z. */
+	/** Horizontal bounds: XY for Blender volumes, XZ for legacy volumes. */
 	Bounds: [ number, number, number, number ];
 	/** Blades per square metre. Default 8. */
 	Density?: number;
@@ -46,6 +46,9 @@ export interface SdfGrassOptions {
 
 /** The surface found under a point: height, material pair, layer. */
 export interface GroundSample {
+	/** Surface height along the volume's up axis. */
+	Height: number;
+	/** Legacy alias for Height. */
 	Y: number;
 	Material: number;
 	MaterialB: number;
@@ -104,6 +107,7 @@ export class GrassField {
 	public readonly Ground: Float32Array;
 
 	private readonly _seed: number;
+	private _blender = false;
 
 	public constructor( options: SdfGrassOptions ) {
 		this.Bounds = [ ...options.Bounds ];
@@ -135,6 +139,7 @@ export class GrassField {
 	 * OnMaterials. Again after the volume changed (a pit dug: none in it).
 	 */
 	public Scatter( volume: SdfVolumeData ): number {
+		this._blender = volume.Basis === "blender";
 		const [ x0, z0, x1, z1 ] = this.Bounds;
 		const step = 1 / FMath.Sqrt( this.Density );
 		const nx = FMath.Max( 1, FMath.Floor( ( x1 - x0 ) / step ) );
@@ -157,8 +162,8 @@ export class GrassField {
 
 				blades.push(
 					x,
-					ground.Y,
-					z,
+					this._blender ? z : ground.Height,
+					this._blender ? ground.Height : z,
 					Hash( i, j, this._seed + 2 ) * Math.PI * 2,
 					0.7 + 0.6 * Hash( i, j, this._seed + 3 ),
 					Hash( i, j, this._seed + 4 ),
@@ -180,6 +185,11 @@ export class GrassField {
 	 * center, as flat as it sinks into them.
 	 */
 	public Press( x: number, y: number, z: number, radius: number ): void {
+		if ( this._blender ) {
+			const horizontal = y;
+			y = z;
+			z = horizontal;
+		}
 		const [ x0, z0, x1, z1 ] = this.Bounds;
 		const n = this.Texels;
 		const sx = ( x1 - x0 ) / n;
@@ -292,7 +302,7 @@ export class GrassField {
 
 				this.Ground[i + j * n] = ground
 					&& this.OnMaterials.has( ground.Material )
-					? ground.Y
+					? ground.Height
 					: NaN;
 			}
 		}
@@ -309,17 +319,23 @@ export function SurfaceAt(
 	x: number,
 	z: number,
 ): GroundSample | null {
-	const [ nx, ny, nz ] = volume.Resolution;
+	const nx = volume.Resolution[0];
+	const upAxis = volume.Basis === "blender" ? 2 : 1;
+	const horizontalAxis = upAxis === 2 ? 1 : 2;
+	const ny = volume.Resolution[upAxis];
+	const nz = volume.Resolution[horizontalAxis];
+	const upStride = upAxis === 2 ? nx * nz : nx;
+	const horizontalStride = upAxis === 2 ? nx : nx * ny;
 	const h = volume.Spacing;
 	const i = FMath.Floor( ( x - volume.Min[0] ) / h );
-	const k = FMath.Floor( ( z - volume.Min[2] ) / h );
+	const k = FMath.Floor( ( z - volume.Min[horizontalAxis] ) / h );
 
 	if ( i < 0 || k < 0 || i >= nx || k >= nz ) {
 		return null;
 	}
 
 	const Distance = ( j: number ): number => (
-		volume.Data[( i + j * nx + k * nx * ny ) * TexelBytes]! / 255 - 0.5
+		volume.Data[( i + j * upStride + k * horizontalStride ) * TexelBytes]! / 255 - 0.5
 	) * 2 * volume.Range;
 	let above = Distance( ny - 1 );
 
@@ -328,12 +344,13 @@ export function SurfaceAt(
 
 		if ( above > 0 && d <= 0 ) {
 			// texel j's center sits at min + (j + 0.5) h
-			const y = volume.Min[1] + ( j + 0.5 + d / ( d - above ) ) * h;
+			const y = volume.Min[upAxis] + ( j + 0.5 + d / ( d - above ) ) * h;
 			// the material of the texel just above the surface (where it shows)
-			const at = ( i + ( j + 1 ) * nx + k * nx * ny ) * TexelBytes;
+			const at = ( i + ( j + 1 ) * upStride + k * horizontalStride ) * TexelBytes;
 			const packed = volume.Data[at + 3]!;
 
 			return {
+				Height: y,
 				Y: y,
 				Material: volume.Data[at + 1]!,
 				MaterialB: volume.Data[at + 2]!,

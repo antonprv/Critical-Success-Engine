@@ -13,6 +13,7 @@ import {
 	SurfaceAt,
 } from "../Source/Index";
 import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
+import { ReorientVolume } from "../Source/Engine/SdfVolumeData";
 
 /** Flat ground at 0 over 8 x 8 m, a rock (material 7) on it at (2, 2). */
 function Ground(): DenseSdfGrid {
@@ -38,6 +39,27 @@ const Options = {
 };
 
 describe( "GrassField", () => {
+	it( "grows and tramples grass on the XY plane of a Blender volume", () => {
+		const legacy = Ground();
+		const volume = ReorientVolume( legacy, "blender" );
+		expect( SurfaceAt( volume, 2, -2 )!.Height ).toBeCloseTo(
+			SurfaceAt( legacy, 2, 2 )!.Height,
+		);
+		expect( SurfaceAt( volume, 2, -2 )!.Material ).toBe( 7 );
+		const field = new GrassField( Options );
+		expect( field.Scatter( volume ) ).toBeGreaterThan( 250 );
+		for ( let at = 0; at < field.Blades.length; at += GrassField.Stride ) {
+			expect( Math.abs( field.Blades[at + 2]! ) ).toBeLessThan( 0.1 );
+			expect( Math.abs( field.Blades[at]! - 2 ) < 0.7
+				&& Math.abs( field.Blades[at + 1]! + 2 ) < 0.7 ).toBe( false );
+		}
+		field.Press( -1, -1, 0.1, 0.6 );
+		expect( field.Trample.some( ( value, at ) => at % 3 === 2 && value > 0 ) ).toBe( true );
+		const trample = field.Trample.slice();
+		field.Press( -1, -1, 10, 0.6 );
+		expect( field.Trample ).toEqual( trample );
+	} );
+
 	it( "grows on the ground's materials, not on a rock", () => {
 		const grid = Ground();
 		const field = new GrassField( Options );
