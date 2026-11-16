@@ -103,6 +103,30 @@ function Pipeline( copied = false ) {
 }
 
 describe( "direct physics snapshot ownership", () => {
+	it( "samples Blender poses from legacy and native physics worlds in the same render basis", () => {
+		const { sender, window, Flush } = Pipeline();
+		const s = Math.SQRT1_2;
+		const legacy = Float64Array.of( 0, 42, 7, 1, 2, -3, 0, s, 0, s );
+		const blender = Float64Array.of( 0, 42, 7, 5, 9, 6, 0, 0, s, s );
+		expect( sender.SendPoses( 1, 1, legacy.buffer, "legacy" ) ).toBe( true );
+		expect( sender.SendPoses( 2, 1, blender.buffer, "blender" ) ).toBe( true );
+		Flush();
+		const lease = window.Retain( 1 )!;
+		const snapshot = window.Read( 1, 0 )!;
+		expect( snapshot.Basis ).toBe( "blender" );
+		expect( Array.from( new Float64Array( snapshot.Buffer, 0, PhysicsRenderPoseStride ) ) )
+			.toEqual( [0, 42, 7, 1, 3, 2, 0, 0, s, s] );
+		expect( legacy[5] ).toBe( -3 );
+
+		const out = new Float64Array( 7 );
+		expect( window.WritePose( 1, lease.Epoch, 1, 0, 42, 7, 1, out, 0 ) ).toBe( true );
+		expect( Array.from( out ) ).toEqual( [1, 2, -3, 0, s, 0, s] );
+		expect( window.WritePose( 1, lease.Epoch, 1.5, 0, 42, 7, 1, out, 0 ) ).toBe( true );
+		expect( Array.from( out.slice( 0, 3 ) ) ).toEqual( [3, 4, -6] );
+		expect( out[4] ).toBeCloseTo( s );
+		expect( out[6] ).toBeCloseTo( s );
+	} );
+
 	for ( const copied of [false, true] ) {
 		it(
 			"owns full render pose records without transferring the store "

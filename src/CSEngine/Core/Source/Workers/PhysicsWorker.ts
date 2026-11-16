@@ -188,6 +188,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 				result.step,
 				poses.Count,
 				poses.Data.buffer,
+				simulation.RenderPoseBasis,
 			);
 		}
 		perf.End( "physics", begin );

@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { WriteBlenderPose } from "../../Engine/Math/WorldBasis";
 import { BufferPool } from "../Common/BufferPool";
 import {
 	PhysicsSnapshotBufferLimit,
@@ -70,15 +71,17 @@ export class PhysicsSnapshotSender {
 
 	public SendPoses(
 		step: number, bodyCount: number, poses: ArrayBuffer,
+		sourceBasis?: "blender" | "legacy",
 	): boolean {
 		return this.SendBuffer(
-			step, bodyCount, poses, PhysicsRenderPoseStride, "render-poses",
+			step, bodyCount, poses, PhysicsRenderPoseStride, "render-poses", sourceBasis,
 		);
 	}
 
 	private SendBuffer(
 		step: number, bodyCount: number, bodies: ArrayBuffer, stride: number,
 		format?: "render-poses",
+		sourceBasis?: "blender" | "legacy",
 	): boolean {
 		for ( let i = 0; i < this._ids.length; i++ ) {
 			if ( this._ids[i] !== 0 ) {
@@ -88,14 +91,19 @@ export class PhysicsSnapshotSender {
 			const buffer = this._pool.Take( length * 8 );
 			const id = this._nextId++;
 
-			new Float64Array( buffer ).set(
-				new Float64Array( bodies, 0, length ),
-			);
+			const target = new Float64Array( buffer );
+			target.set( new Float64Array( bodies, 0, length ) );
+			if ( sourceBasis === "legacy" ) {
+				for ( let at = 3; at < length; at += stride ) {
+					WriteBlenderPose( target, at, target, at );
+				}
+			}
 			this._ids[i] = id;
 			this._port.postMessage( {
 				Type: "snapshot", Id: id, Epoch: this._epoch, Step: step,
 				BodyCount: bodyCount, Buffer: buffer, Copied: this._copied,
 				...( format ? { Format: format } : {} ),
+				...( sourceBasis ? { Basis: "blender" as const } : {} ),
 			} satisfies PhysicsToRenderMessage, [buffer] );
 			if ( this._copied ) {
 				this._pool.Return( buffer );

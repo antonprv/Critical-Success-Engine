@@ -267,10 +267,14 @@ export class PhysicsSnapshotWindow {
 		const last = Math.ceil( rawStep - lease.FirstStep );
 		const a = this._entries[lease.Indices[first]!]!;
 		const b = this._entries[lease.Indices[last]!]!;
+		const basis = a.Snapshot!.Basis;
+		if ( basis !== b.Snapshot!.Basis ) {
+			return null;
+		}
 
 		lease.Poses.Set(
 			a.Poses, b.Poses, epoch, logicalStep, rawStep,
-			a.Snapshot!.Step, b.Snapshot!.Step,
+			a.Snapshot!.Step, b.Snapshot!.Step, basis,
 		);
 		return lease.Poses;
 	}

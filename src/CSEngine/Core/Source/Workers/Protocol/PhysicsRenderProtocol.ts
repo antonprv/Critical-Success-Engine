@@ -23,6 +23,8 @@ export interface PhysicsRenderSnapshot {
 	Step: number;
 	BodyCount: number;
 	Format?: "render-poses";
+	/** Unmarked packets use the legacy render basis. */
+	Basis?: "blender";
 	Buffer: ArrayBuffer;
 	/** Native ports clone buffers; browser ports transfer them. */
 	Copied: boolean;

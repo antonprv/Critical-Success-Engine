@@ -849,6 +849,7 @@ describe( "PhysicsWorker", () => {
 			Count: 1,
 			Data: new Float64Array( [2, 42, 7, 1, 2, 3, 0, 0, 0, 1] ),
 		};
+		public readonly RenderPoseBasis = "legacy";
 
 		public sdf: unknown[] = [];
 
@@ -999,9 +1000,9 @@ describe( "PhysicsWorker", () => {
 
 			expect( snapshots ).toHaveLength( 16 );
 			expect( snapshots[0] ).toMatchObject( { Epoch: 1, Step: 1, Copied: copied,
-				Format: "render-poses", BodyCount: 1 } );
+				Format: "render-poses", Basis: "blender", BodyCount: 1 } );
 			expect( Array.from( new Float64Array( ( snapshots[0] as { Buffer: ArrayBuffer; } ).Buffer ).subarray( 0, 10 ) ) )
-				.toEqual( [2, 42, 7, 1, 2, 3, 0, 0, 0, 1] );
+				.toEqual( [2, 42, 7, 1, -3, 2, 0, 0, 0, 1] );
 			expect( steps( port ) ).toHaveLength( 25 );
 			expect( steps( port )[0] ).toMatchObject( { renderVersion: 7 } );
 			World.instances[0]!.CreateWorld( {} );

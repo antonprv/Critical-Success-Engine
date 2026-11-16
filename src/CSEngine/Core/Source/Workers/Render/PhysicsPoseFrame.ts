@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Quat } from "../../Engine/Math/Quat";
+import { WriteLegacyPose } from "../../Engine/Math/WorldBasis";
 import type { PhysicsPoseIndex } from "./PhysicsPoseIndex";
 
 /**
@@ -11,6 +12,8 @@ export class PhysicsPoseFrame {
 	private _a: PhysicsPoseIndex | null = null;
 
 	private _b: PhysicsPoseIndex | null = null;
+
+	private _blender = false;
 
 	/** epoch, logical time, raw time, first step, last step, alpha. */
 	private readonly _time = new Float64Array( 6 );
@@ -27,9 +30,11 @@ export class PhysicsPoseFrame {
 	public Set(
 		a: PhysicsPoseIndex, b: PhysicsPoseIndex, epoch: number,
 		logical: number, raw: number, first: number, last: number,
+		basis?: "blender",
 	): void {
 		this._a = a;
 		this._b = b;
+		this._blender = basis === "blender";
 		this._time[0] = epoch;
 		this._time[1] = logical;
 		this._time[2] = raw;
@@ -92,8 +97,12 @@ export class PhysicsPoseFrame {
 				&& a[from + 5] === b[to + 5] && a[from + 6] === b[to + 6]
 				&& a[from + 7] === b[to + 7] && a[from + 8] === b[to + 8]
 				&& a[from + 9] === b[to + 9] ) ) {
-			for ( let k = 0; k < 7; k++ ) {
-				out[offset + k] = a[from + 3 + k]!;
+			if ( this._blender ) {
+				WriteLegacyPose( a, from + 3, out, offset );
+			} else {
+				for ( let k = 0; k < 7; k++ ) {
+					out[offset + k] = a[from + 3 + k]!;
+				}
 			}
 			return true;
 		}
@@ -108,6 +117,9 @@ export class PhysicsPoseFrame {
 			this._rotations[k + 4] = b[to + 6 + k]!;
 		}
 		Quat.NlerpInto( this._rotations, 0, 4, alpha, out, offset + 3 );
+		if ( this._blender ) {
+			WriteLegacyPose( out, offset, out, offset );
+		}
 		return true;
 	}
 }

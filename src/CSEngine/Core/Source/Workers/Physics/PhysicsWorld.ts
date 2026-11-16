@@ -226,6 +226,11 @@ export class PhysicsWorld {
 	private _zUp = false;
 	private _legacyGameCoordinates = false;
 
+	/** The pose store follows the logical world, independently of the solver. */
+	public get RenderPoseBasis(): "blender" | "legacy" {
+		return this._zUp && !this._legacyGameCoordinates ? "blender" : "legacy";
+	}
+
 	public CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void {
 		let zUp = settings.zUp === true;
 		if ( zUp && !this._bridge.CreateWorldZUp && settings.legacyGameCoordinates ) {
