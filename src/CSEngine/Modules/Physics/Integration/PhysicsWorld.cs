@@ -49,6 +49,7 @@ namespace Physics
 		private readonly CharacterControllers _controllers;
 		private readonly SurfacePushOut _surfaces;
 		private readonly Vector3 _gravity;
+		private Vector3 WorldUp => _controllers.ZUp ? Vector3.UnitZ : Vector3.UnitY;
 
 		/// <summary>The body of each owner id (bodies only: what a character may stand on and be carried by).</summary>
 		private readonly Dictionary<int, BodyHandle> _ownerBodies = new Dictionary<int, BodyHandle>();
@@ -865,7 +866,7 @@ namespace Physics
 				);
 			}
 
-			return new ProjectileSweepResult( false, position + displacement, default, Vector3.UnitY, 0 );
+			return new ProjectileSweepResult( false, position + displacement, default, WorldUp, 0 );
 		}
 
 		#endregion
@@ -892,7 +893,7 @@ namespace Physics
 		{
 			if ( maxDistance <= 0f || direction.LengthSq() < 1e-12f )
 			{
-				return new ShapeCastResult( false, origin, default, Vector3.UnitY, 0f, 0 );
+				return new ShapeCastResult( false, origin, default, WorldUp, 0f, 0 );
 			}
 
 			Vector3 displacement = direction.FastNormalized() * maxDistance;
@@ -921,7 +922,7 @@ namespace Physics
 				false,
 				origin + displacement,
 				default,
-				Vector3.UnitY,
+				WorldUp,
 				maxDistance, 0
 			);
 		}

@@ -71,6 +71,8 @@ export interface CharacterMoverDescriptor {
 
 /** Mirrors Framework.Physics.PhysicsWorldSettings. */
 export interface PhysicsWorldSettingsDescriptor {
+	/** With Z up, all positions, velocities and normals use the Blender world basis. */
+	zUp?: boolean;
 	gravity: Tuple3;
 	velocityIterations?: number;
 	substeps?: number;

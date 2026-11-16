@@ -202,9 +202,16 @@ export class PhysicsWorld {
 
 	//#region World lifecycle
 
+	private _zUp = false;
+
 	public CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void {
 		const [gx, gy, gz] = settings.gravity;
-		this._bridge.CreateWorld(
+		const create = settings.zUp ? this._bridge.CreateWorldZUp : this._bridge.CreateWorld;
+		if ( !create ) {
+			throw new Error( "The physics WASM build does not support Z-up worlds." );
+		}
+		create.call(
+			this._bridge,
 			gx, gy, gz,
 			settings.velocityIterations ?? 8,
 			settings.substeps ?? 1,
@@ -212,6 +219,7 @@ export class PhysicsWorld {
 			settings.frictionCoefficient ?? 0.8,
 			settings.maximumRecoveryVelocity ?? 2,
 		);
+		this._zUp = settings.zUp === true;
 
 		this._entities.clear();
 		this._renderVersion = 0;
@@ -730,22 +738,23 @@ export class PhysicsWorld {
 			return;
 		}
 		const p = this.CentroidPose( body, pose, at );
+		const character = this._characters.get( entityId );
+		const upright = this._zUp && character !== undefined;
 
 		this.SetPoseAwake(
 			body,
 			p[0]!,
 			p[1]!,
 			p[2]!,
-			p[3]!,
-			p[4]!,
-			p[5]!,
-			p[6]!,
+			upright ? Math.SQRT1_2 : p[3]!,
+			upright ? 0 : p[4]!,
+			upright ? 0 : p[5]!,
+			upright ? Math.SQRT1_2 : p[6]!,
 		);
 		if ( body.renderIndex >= 0 ) {
 			this.RenderPoses!.WritePose( body.renderIndex, pose, at );
 		}
 
-		const character = this._characters.get( entityId );
 
 		if ( character ) {
 			character.position[0] = pose[at]!;
@@ -880,6 +889,10 @@ export class PhysicsWorld {
 		}
 
 		const shape = this.ResolveShape( command.shape, command.mass ?? 1 );
+		if ( this._zUp && command.bodyType === PhysBodyType.Kinematic && shape.capsule ) {
+			const [x, y, z] = command.transform;
+			command = { ...command, transform: [x, y, z, Math.SQRT1_2, 0, 0, Math.SQRT1_2] };
+		}
 		const handle = this.AddBridgeBody(
 			command,
 			shape.id,
@@ -996,7 +1009,7 @@ export class PhysicsWorld {
 			controlled: false,
 			pending: null,
 			isOnFloor: false,
-			floorNormal: [0, 1, 0],
+			floorNormal: this._zUp ? [0, 0, 1] : [0, 1, 0],
 			groundEntityId: 0,
 			velocity: [0, 0, 0],
 		} );
@@ -1491,7 +1504,8 @@ export class PhysicsWorld {
 			character.velocity = [r[8]!, r[9]!, r[10]!];
 
 			character.position = [r[0]!, r[1]!, r[2]!];
-			this.SetPoseAwake( body, r[0]!, r[1]!, r[2]!, 0, 0, 0, 1 );
+			const pitch = this._zUp ? Math.SQRT1_2 : 0;
+			this.SetPoseAwake( body, r[0]!, r[1]!, r[2]!, pitch, 0, 0, this._zUp ? pitch : 1 );
 			this._bridge.SetLinearVelocity(
 				body.handle,
 				...( dt > 0 ? character.velocity : ( [0, 0, 0] as Tuple3 ) ),

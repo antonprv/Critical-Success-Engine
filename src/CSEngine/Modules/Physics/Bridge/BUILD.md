@@ -37,6 +37,14 @@ generated from PDB method sequence points with C# source contents. The browser
 profiler records sampled managed calls as `C# ...` timers on the Physics thread.
 Use these Dev recordings to diagnose code paths; measure performance in Test/Prod.
 
+## World coordinates
+
+The worker can request Blender coordinates with `zUp: true` when creating
+or resetting a world. The WASM host then calls `CreateWorldZUp`. Supply
+gravity, poses, forces, query directions, and mesh vertices in that world
+basis. Snapshots and query results use the same basis. The regular
+`CreateWorld` export remains available for Y-up callers.
+
 ## AOT profile
 
 The Release publish is AOT-compiled from `Profiling/aot.profile`. Without it the AOT build crashes on the first

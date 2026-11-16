@@ -50,6 +50,7 @@ export interface PhysicsBridgeExports {
 		frictionCoefficient: number,
 		maximumRecoveryVelocity: number
 	): void;
+	CreateWorldZUp?: PhysicsBridgeExports["CreateWorld"];
 	DestroyWorld(): void;
 
 	//#endregion

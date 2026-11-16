@@ -34,6 +34,7 @@ function MakeBridge(): FakeBridge {
 
 	return {
 		CreateWorld: vi.fn(), DestroyWorld: vi.fn(),
+		CreateWorldZUp: vi.fn(),
 		AddBoxShape: vi.fn( next ), AddSphereShape: vi.fn( next ),
 		AddCapsuleShape: vi.fn( next ), AddCylinderShape: vi.fn( next ),
 		AddConvexHullShape: vi.fn( () => [next(), 0, 0, 0] ),
@@ -132,6 +133,27 @@ function Setup() {
 describe(
 	"PhysicsWorld (physics worker side) - everything the commands can do",
 	() => {
+		it( "uses Blender axes for character commands and the returned snapshot", () => {
+			const { world, bridge, apply, spawn } = Setup();
+			world.CreateWorld( { gravity: [0, 0, -20], zUp: true } );
+			expect( bridge.CreateWorldZUp ).toHaveBeenCalledWith( 0, 0, -20, 8, 1, false, 0.8, 2 );
+			const pitch = Math.SQRT1_2;
+			spawn( 10, PhysBodyType.Kinematic, Capsule, {
+				objectKind: PhysObjectKind.Character,
+				transform: [2, 3, 4, 0, 0, 0, 1],
+			} );
+			expect( bridge.AddKinematicBody.mock.calls[0]?.slice( 1, 8 ) )
+				.toEqual( [2, 3, 4, pitch, 0, 0, pitch] );
+			expect( Array.from( new Float64Array( world.Step( 0 ).characters ) ).slice( 2, 5 ) ).toEqual( [0, 0, 1] );
+
+			bridge.MoveCharacter.mockReturnValueOnce( [2, 4, 4, 1, 0, 0, 1, 8, 0, 6, 0] );
+			apply( { operation: PhysOpType.MoveCharacter, entityId: 10, velocity: [0, 6, 0], layer: 1, mask: -1 } );
+			const step = world.Step( 1 / 60 );
+			expect( bridge.MoveCharacter.mock.calls[0]?.slice( 1, 7 ) ).toEqual( [2, 3, 4, 0, 6, 0] );
+			expect( bridge.SetBodyPose.mock.calls.at( -1 )?.slice( 1 ) ).toEqual( [2, 4, 4, pitch, 0, 0, pitch] );
+			expect( Array.from( new Float64Array( step.characters ) ).slice( 0, 9 ) ).toEqual( [10, 1, 0, 0, 1, 8, 0, 6, 0] );
+		} );
+
 		it( "counts steps", () => {
 			const { world } = Setup();
 			expect( world.StepIndex ).toBe( 0 );

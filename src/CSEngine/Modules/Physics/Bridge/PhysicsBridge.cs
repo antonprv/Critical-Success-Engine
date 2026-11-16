@@ -83,6 +83,25 @@ namespace Physics.Wasm
 			double frictionCoefficient,
 			double maximumRecoveryVelocity
 		)
+			=> CreateWorldCore( gravityX, gravityY, gravityZ, velocityIterations, substeps, useMultithreading,
+				frictionCoefficient, maximumRecoveryVelocity, zUp: false );
+
+		/// <summary>Creates a world whose commands and snapshots use Blender coordinates.</summary>
+		[SupportedOSPlatform( "browser" )]
+		[JSExport]
+		public static void CreateWorldZUp(
+			double gravityX, double gravityY, double gravityZ,
+			int velocityIterations, int substeps, bool useMultithreading,
+			double frictionCoefficient, double maximumRecoveryVelocity
+		)
+			=> CreateWorldCore( gravityX, gravityY, gravityZ, velocityIterations, substeps, useMultithreading,
+				frictionCoefficient, maximumRecoveryVelocity, zUp: true );
+
+		private static void CreateWorldCore(
+			double gravityX, double gravityY, double gravityZ,
+			int velocityIterations, int substeps, bool useMultithreading,
+			double frictionCoefficient, double maximumRecoveryVelocity, bool zUp
+		)
 		{
 			_world?.Dispose();
 
@@ -95,7 +114,8 @@ namespace Physics.Wasm
 				useMultithreading: useMultithreading && !OperatingSystem.IsBrowser(),
 				frictionCoefficient: (float)frictionCoefficient,
 				maximumRecoveryVelocity: (float)maximumRecoveryVelocity,
-				threadCount: ThreadCount
+				threadCount: ThreadCount,
+				zUp: zUp
 			);
 
 			_world = new PhysicsWorld( settings );
