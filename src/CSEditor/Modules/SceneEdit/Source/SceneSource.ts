@@ -5,6 +5,8 @@ import ts from "typescript";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 import type { TextComponent, TextEntity } from "./SceneText";
+import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
+import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 
 interface Entry { Call: ts.CallExpression; Entity: TextEntity; Components: ts.CallExpression[]; }
 interface Change { Start: number; End: number; Text: string; }
@@ -39,6 +41,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 			}
 			if (entry.Call.expression.getText() === "StaticBox") {
 				for (const [key, value] of Object.entries(fields)) {
+					if (key === "rotation") { PatchObject(changes, entry.Call, 4, { rotation: value }); continue; }
 					const slot = ({ size: 1, position: 2, color: 3 } as Record<string, number>)[key];
 					const node = slot === undefined ? undefined : entry.Call.arguments[slot];
 					if (!node || Literal(node) === undefined) throw new Error("That helper value is an expression. Edit it in Code.");
@@ -89,6 +92,21 @@ function Entries(text: string): Entry[] {
 					for (const [key, slot] of [["Size", 1], ["Position", 2], ["Color", 3]] as const) {
 						const value = node.arguments[slot] && Literal(node.arguments[slot]!);
 						if (Triple(value)) entry.Entity[key] = value;
+					}
+					const options = node.arguments[4];
+					if (options) {
+						const values = Literal(options);
+						if (IsRecord(values)) {
+							const { rotation, rotationX, rotationY } = values;
+							if (Array.isArray(rotation) && rotation.every((item) => typeof item === "number") && IsUnitQuaternion(rotation)) {
+								entry.Entity.Rotation = [rotation[0], rotation[1], rotation[2], rotation[3]];
+							}
+							else if (rotation === undefined && (rotationX === undefined || typeof rotationX === "number") && (rotationY === undefined || typeof rotationY === "number")) {
+								if (rotationX !== undefined || rotationY !== undefined) {
+									entry.Entity.Rotation = Quat.FromAxisAngle(Vec3.Up(), rotationY ?? 0).Mul(Quat.FromAxisAngle(Vec3.Right(), rotationX ?? 0)).ToTuple();
+								}
+							} else entry.Entity.Pending = [{ Key: "rotation", Text: options.getText(source) }];
+						} else entry.Entity.Pending = [{ Key: "rotation", Text: options.getText(source) }];
 					}
 				} else {
 					const list = node.arguments[1];

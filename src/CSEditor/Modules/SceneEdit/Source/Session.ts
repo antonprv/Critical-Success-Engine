@@ -115,7 +115,7 @@ export class EditorSession {
 
 	/** One gesture contributes one undo entry, regardless of pointer updates. */
 	public EditPreview(edit: PreviewEdit): string {
-		return this.ApplyTransform(edit, false);
+		return this.ApplyTransform(edit);
 	}
 
 	public ApplyInspectorTransform(fields: Readonly<Record<string, string>>): string {
@@ -137,7 +137,7 @@ export class EditorSession {
 		return this.ApplyTransform(edit, true);
 	}
 
-	private ApplyTransform(edit: PreviewEdit, inspector: boolean): string {
+	private ApplyTransform(edit: PreviewEdit, inspector = false): string {
 		const entity = this.Entity();
 		if (!entity || entity.Name !== edit.Name || (!inspector && !entity.Position)) return "Select an object in Preview.";
 		const before: PreviewEdit = { Name: entity.Name };
@@ -147,7 +147,7 @@ export class EditorSession {
 			if (entity.Position) before.Position = [...entity.Position];
 			after.Position = [...edit.Position];
 		}
-		if (edit.Rotation && IsUnitQuaternion(edit.Rotation) && (inspector || !entity.Size)
+		if (edit.Rotation && IsUnitQuaternion(edit.Rotation)
 			&& !entity.Pending?.some((field) => field.Key === "rotation")
 			&& !sameQuat(entity.Rotation ?? IdentityRotation, edit.Rotation)) {
 			if (entity.Rotation) before.Rotation = [...entity.Rotation];
@@ -257,7 +257,7 @@ export class EditorSession {
 				...(entity.Size ? { Size: entity.Size } : {}),
 				...(entity.Color ? { Color: entity.Color } : {}),
 				...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),
-				...(entity.Size || entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
+				...(entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
 			});
 		}
 		return marks;

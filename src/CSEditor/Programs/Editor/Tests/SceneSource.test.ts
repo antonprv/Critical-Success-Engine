@@ -49,6 +49,25 @@ export const scene = { entities: [
 		}
 	});
 
+	it("round trips viewport rotation on static boxes with and without legacy options", () => {
+		const constructors = [
+			'StaticBox("Block", [3, 1, 4], [0, 0, 0], [1, 1, 1])',
+			'StaticBox("Block", [3, 1, 4], [0, 0, 0], [1, 1, 1], { rotationX: -1, /* keep */ })',
+		];
+		for (const text of constructors) {
+			const entities = Read(text);
+			if (text.includes("rotationX")) expect(entities[0]!.Rotation?.[0]).toBeCloseTo(Math.sin(-0.5));
+			entities[0]!.Rotation = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+			entities[0]!.Size = [3, 1, 8];
+			const result = PatchSceneSource(text, entities);
+			expect(result).toHaveProperty("Text");
+			if ("Text" in result) {
+				expect(Read(result.Text)).toEqual(entities);
+				if (text.includes("rotationX")) expect(result.Text).toContain("rotationX: -1, /* keep */");
+			}
+		}
+	});
+
 	it("round trips nested literal data and safely represents a __proto__ data property", () => {
 		const text = 'Ent("A", [Comp(Script, { Data: { list: [1, false, null, "x"] } }), CSharp("Game.B", {})])';
 		const entities = Read(text);

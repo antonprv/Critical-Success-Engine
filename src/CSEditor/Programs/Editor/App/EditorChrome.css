@@ -98,6 +98,8 @@
 [data-name="ContentWindow"] [data-name="BrowserList"] { top: 28px !important; bottom: 0 !important; overflow: hidden; }
 [data-name="GraphList"], [data-name="InspectorPane"] { overflow: auto; }
 [data-name="ViewportHost"] { background: #141922; }
+[data-name="WorkWindow"] { --preview-toolbar-height: 28px; }
+[data-name="WorkWindow"] [data-name="ViewportHost"] { top: var(--preview-toolbar-height) !important; }
 [data-name="ViewportHost"] .editor-viewport__proxy { color: #e9edf6; }
 .editor-designer-host .win-designer-root { height: 100%; }
 .win-root :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar,
@@ -156,7 +158,8 @@
 	border-radius: var(--bb-radius);
 	overflow: clip;
 }
-.win-kit--babylon [data-name="WorkWindow"] :is([data-name="TabBar"], [data-name="ToolBar"], [data-name="GameTransport"]) { height: 32px !important; }
+.win-kit--babylon [data-name="WorkWindow"] { --preview-toolbar-height: 32px; }
+.win-kit--babylon [data-name="WorkWindow"] :is([data-name="TabBar"], [data-name="ToolBar"], [data-name="GameTransport"]) { height: var(--preview-toolbar-height) !important; }
 .win-kit--babylon [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; background: #141922; }
 [data-name="WorkWindow"] > .win-window > .win-window__body { background: #141922; }
 [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; box-shadow: none; }
@@ -404,6 +407,6 @@
 .editor-scene-menu button:not(:disabled):is(:hover, :focus-visible) { background: var(--bb-hover, var(--kit-field, var(--light))); }
 
 @media (max-width: 960px) {
-	[data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: 32px !important; }
-	[data-name="ViewportHost"] { top: 64px !important; }
+	[data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: var(--preview-toolbar-height) !important; }
+	[data-name="WorkWindow"] [data-name="ViewportHost"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
 }

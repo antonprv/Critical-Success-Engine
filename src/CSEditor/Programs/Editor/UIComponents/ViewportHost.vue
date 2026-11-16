@@ -25,6 +25,7 @@ const ViewportHost = defineComponent({
 	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap"],
 	setup(props, { emit }) {
 		const note = ref("");
+		const transformHint = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
 		const overlay = ref<SVGSVGElement | null>(null);
 		const snapOptions = ref<SnapOptions>({ Target: "increment", Absolute: false, Rotate: false, Scale: false });
@@ -58,6 +59,7 @@ const ViewportHost = defineComponent({
 			generation += 1;
 			pendingFrame = undefined;
 			cancel.cancelled = true;
+			transformHint.value = "";
 			view?.Stop();
 			view = null;
 		};
@@ -80,6 +82,7 @@ const ViewportHost = defineComponent({
 						Overlay: svg,
 						Select: (name) => emit("select", name),
 						Commit: (edit) => emit("transform", JSON.stringify(edit)),
+						Feedback: (message) => { transformHint.value = message; },
 					});
 					if (token !== generation || mine.cancelled) {
 						next.Stop();
@@ -171,6 +174,7 @@ const ViewportHost = defineComponent({
 				},
 			}),
 			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
+				transformHint.value ? h("div", { class: "editor-viewport__transform-hint" }, transformHint.value) : null,
 				props.active && props.tool === "freeflow" ? h("details", { class: "editor-viewport__snap" }, [
 					h("summary", { title: "Shift+Tab toggles snapping" }, `Snapping ${props.snap ? "on" : "off"}`),
 					h("label", [h("input", { type: "checkbox", checked: props.snap, onChange: () => emit("toggleSnap") }), " Enable snapping"]),
@@ -200,6 +204,7 @@ export default ViewportHost;
 <style>
 .editor-viewport { position: relative; width: 100%; height: 100%; min-height: 0; }
 .editor-viewport__canvas { width: 100%; height: 100%; display: block; }
+.editor-viewport__canvas:focus { outline: none; }
 .editor-viewport__gizmo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; pointer-events: none; }
 .editor-viewport {
@@ -215,5 +220,6 @@ export default ViewportHost;
 .editor-viewport__snap { position: absolute; inset: 8px 8px auto auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
 .editor-viewport__snap summary { cursor: pointer; }
 .editor-viewport__snap label { display: block; margin-block-start: 4px; }
+.editor-viewport__transform-hint { position: absolute; inset: auto auto 8px 8px; padding: 4px 8px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); pointer-events: none; }
 .editor-viewport__note { position: absolute; left: 8px; bottom: 8px; margin: 0; }
 </style>

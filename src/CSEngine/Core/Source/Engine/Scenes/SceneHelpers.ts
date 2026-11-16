@@ -18,14 +18,14 @@ import type {
  */
 export function StaticBox(
 	name: string, size: Vec3Tuple, position: Vec3Tuple, color: Vec3Tuple,
-	options: { rotationX?: number; rotationY?: number; } = {},
+	options: { rotationX?: number; rotationY?: number; rotation?: [number, number, number, number]; } = {},
 ): EntityManifest {
 	const shape = Shapes.Box( ...size );
 
 	return Ent( name, [
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
 		Comp( StaticBody, { Shape: shape, Layer: CollisionLayer.World } ),
-	], { position, ...Rotation( options ) } );
+	], { position, ...(options.rotation ? { rotation: options.rotation } : Rotation( options )) } );
 }
 
 export function DynamicBox(

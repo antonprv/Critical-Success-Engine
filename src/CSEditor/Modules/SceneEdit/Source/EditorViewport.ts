@@ -509,7 +509,7 @@ function listen(
 		else if ((buttons & 3) === 3) change.pan(-dx * 0.015, dy * 0.015);
 		else if (drag.mode === "orbit") change.orbit(dx * 0.005, dy * 0.005);
 		else if (drag.mode === "dolly") change.zoom(Math.exp((dx + dy) * 0.008));
-		else if (drag.mode === "look") change.look(-dx * 0.005, -dy * 0.005);
+		else if (drag.mode === "look") change.look(-dx * 0.005, dy * 0.005);
 		else if (drag.mode === "forward") { change.look(-dx * 0.005, 0); change.fly(-dy * 0.08, 0, 0); }
 		else change.pan(-dx * 0.01, dy * 0.01);
 	};

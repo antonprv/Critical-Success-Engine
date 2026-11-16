@@ -16,6 +16,7 @@ export interface PreviewControls {
 	Overlay: SVGSVGElement;
 	Select(name: string): void;
 	Commit(edit: PreviewEdit): void;
+	Feedback?(message: string): void;
 }
 
 const Colors = ["#f05e63", "#76dc62", "#519dff"];
@@ -87,7 +88,7 @@ export class PreviewGizmo {
 
 	public FreeKey(event: KeyboardEvent): boolean {
 		if (this._mode !== "freeflow" || event.ctrlKey || event.metaKey || event.altKey) return false;
-		const key = event.key.toLowerCase();
+		const key = /^Key[A-Z]$/.test(event.code) ? event.code.at(-1)!.toLowerCase() : event.key.toLowerCase();
 		const mode = key === "g" ? "move" : key === "r" ? "rotate" : key === "s" ? "scale" : undefined;
 		if (!this._free && mode) {
 			const mark = this._marks.find((entry) => entry.Name === this._selected);
@@ -96,6 +97,7 @@ export class PreviewGizmo {
 			const pointer = this._pointer ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 			this._pointer = pointer;
 			this._free = { mark, mode, start: new Vector2(pointer.x, pointer.y), axis: -1, plane: false, local: this._local, input: "", trackball: false };
+			this._controls.Feedback?.(mode === "move" ? "Move" : mode === "rotate" ? "Rotate" : "Scale");
 			return true;
 		}
 		const free = this._free;
@@ -137,6 +139,10 @@ export class PreviewGizmo {
 		const basis = Directions.map((direction) => local ? direction.clone().applyQuaternion(orientation) : direction.clone());
 		const direction = basis[axis] ?? normal;
 		const raw = free.input && Number.isFinite(Number(free.input)) ? Number(free.input) : undefined;
+		const bounds = this._canvas.getBoundingClientRect();
+		const center = this.Project(start)?.add(new Vector2(bounds.left, bounds.top)) ?? free.start;
+		const initial = free.start.clone().sub(center);
+		const current = initial.clone().add(new Vector2(dx, dy));
 		const options = this._snapOptions;
 		const enabled = this._snap !== Boolean(pointer.invertSnap) && (mode === "move" || (mode === "rotate" ? options.Rotate : options.Scale));
 		const round = (value: number, step: number): number => enabled && raw === undefined ? Math.round(value / step) * step : value;
@@ -161,9 +167,8 @@ export class PreviewGizmo {
 					}
 					delta.copy(projected);
 				} else {
-					const rect = this._canvas.getBoundingClientRect();
-					const cursor = new Vector2(pointer.x - rect.left, pointer.y - rect.top);
-					const point = SnapPoint(options.Target, this._marks, mark, this._camera, cursor, Math.max(1, rect.width), Math.max(1, rect.height));
+					const cursor = new Vector2(pointer.x - bounds.left, pointer.y - bounds.top);
+					const point = SnapPoint(options.Target, this._marks, mark, this._camera, cursor, Math.max(1, bounds.width), Math.max(1, bounds.height));
 					if (point) {
 						delta.copy(point).sub(start);
 						if (axis >= 0) {
@@ -177,18 +182,30 @@ export class PreviewGizmo {
 			free.edit = { Name: mark.Name, Position: start.add(delta).toArray() };
 		} else if (mode === "rotate") {
 			const step = Math.PI / (pointer.precision ? 180 : 36);
-			const angle = raw === undefined ? round(dx * 0.01, step) : raw * Math.PI / 180;
+			const radialAngle = Math.atan2(initial.y * current.x - initial.x * current.y, initial.dot(current));
+			const angle = raw === undefined
+				? round(free.trackball || initial.lengthSq() < 64 ? dx * 0.01 : radialAngle * (direction.dot(normal) < 0 ? -1 : 1), step)
+				: raw * Math.PI / 180;
 			const turn = free.trackball && axis < 0 && raw === undefined
 				? new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0).applyQuaternion(view), angle)
 					.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0).applyQuaternion(view), round(dy * 0.01, step)))
 				: new Quaternion().setFromAxisAngle(direction, angle);
 			free.edit = { Name: mark.Name, Rotation: turn.multiply(orientation).normalize().toArray() };
 		} else {
-			const factor = Math.max(0.001, raw ?? round(1 + (dx - dy) * 0.01, 0.1));
-			free.edit = { Name: mark.Name, Size: mark.Size!.map((size, index) => ((axis < 0 || (index === axis) !== plane) ? size * factor : size)) as Triple };
+			const radius = initial.length();
+			const factor = Math.max(0.001, raw ?? round(1 + (current.length() - radius) / Math.max(24, radius), 0.1));
+			const factors = Directions.map((_direction, index) => axis < 0 || (index === axis) !== plane ? factor : 1);
+			const size = mark.Size!.map((length, index) => {
+				if (local || axis < 0) return length * factors[index]!;
+				const worldAxis = Directions[index]!.clone().applyQuaternion(orientation);
+				return length * worldAxis.multiply(new Vector3(...factors)).length();
+			}) as Triple;
+			free.edit = { Name: mark.Name, Size: size };
 		}
 		this._preview(free.edit);
 		this.Draw(free.edit);
+		const label = mode === "move" ? "Move" : mode === "rotate" ? (free.trackball ? "Trackball rotation" : "Rotate") : "Scale";
+		this._controls.Feedback?.([label, axis >= 0 ? (plane ? ["YZ", "XZ", "XY"][axis] : "XYZ"[axis]) : "", free.input].filter(Boolean).join(" · "));
 	}
 
 	public Pick(event: MouseEvent): string {
@@ -286,6 +303,7 @@ export class PreviewGizmo {
 	public Cancel(): void {
 		const editing = this._drag?.edit !== undefined || this._free?.edit !== undefined;
 		this._drag = undefined;
+		if (this._free) this._controls.Feedback?.("");
 		this._free = undefined;
 		if (editing) this._preview();
 		this.Draw();
