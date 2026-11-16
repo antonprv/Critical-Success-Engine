@@ -58,6 +58,8 @@ namespace Physics
 		public float Delta;
 		public bool IsOnFloor;
 		public Vector3 Gravity;
+		public bool ZUp;
+		public readonly Vector3 Up => ZUp ? Vector3.UnitZ : Vector3.UnitY;
 		public MovementProfile Profile;
 	}
 
@@ -196,10 +198,11 @@ namespace Physics
 		}
 
 		/// <summary>The horizontal velocity eased towards <paramref name="target"/> by <paramref name="t"/>.</summary>
-		public static void LerpHorizontal( ref Vector3 velocity, Vector3 target, float t )
+		public static Vector3 Horizontal( Vector3 vector, Vector3 up ) => vector - up * Vector3.Dot( vector, up );
+
+		public static void LerpHorizontal( ref Vector3 velocity, Vector3 target, Vector3 up, float t )
 		{
-			velocity.X += ( target.X - velocity.X ) * t;
-			velocity.Z += ( target.Z - velocity.Z ) * t;
+			velocity += Horizontal( target - velocity, up ) * t;
 		}
 	}
 
@@ -209,7 +212,7 @@ namespace Physics
 		{
 			if ( context.IsOnFloor )
 			{
-				velocity.Y = FMath.Max( velocity.Y, 0 );
+				velocity -= context.Up * FMath.Min( Vector3.Dot( velocity, context.Up ), 0 );
 				return;
 			}
 			velocity += context.Gravity * delta;
@@ -236,8 +239,8 @@ namespace Physics
 			_jumpBuffer -= delta;
 			if ( _jumpBuffer > 0 && _coyote > 0 )
 			{
-				float gravity = FMath.Max( 0.0001f, -context.Gravity.Y );
-				velocity.Y = MathF.Sqrt( 2 * gravity * context.Profile.JumpHeight );
+				float gravity = FMath.Max( 0.0001f, -Vector3.Dot( context.Gravity, context.Up ) );
+				velocity = Accelerate.Horizontal( velocity, context.Up ) + context.Up * MathF.Sqrt( 2 * gravity * context.Profile.JumpHeight );
 				_jumpBuffer = 0;
 				_coyote = 0;
 				context.JumpConsumed = true;
@@ -253,8 +256,7 @@ namespace Physics
 			{
 				return;
 			}
-			Vector3 change = context.WishDirection * context.Profile.MaxSpeed - velocity;
-			change.Y = 0;
+			Vector3 change = Accelerate.Horizontal( context.WishDirection * context.Profile.MaxSpeed - velocity, context.Up );
 			float length = change.Length();
 			if ( length < 0.001f )
 			{
@@ -275,8 +277,7 @@ namespace Physics
 			{
 				return;
 			}
-			velocity.X *= PassiveDamping;
-			velocity.Z *= PassiveDamping;
+			velocity += Accelerate.Horizontal( velocity, context.Up ) * ( PassiveDamping - 1 );
 		}
 	}
 
@@ -314,12 +315,13 @@ namespace Physics
 			Vector3 v = velocity;
 			if ( context.IsOnFloor )
 			{
-				v.Y = 0;
+				v = Accelerate.Horizontal( v, context.Up );
 			}
 			float speed = v.Length();
 			if ( speed < Doom3Constants.InchesToMeters )
 			{
-				velocity = MathF.Abs( velocity.Y ) < 1e-5f ? Vector3.Zero : new Vector3( 0, velocity.Y, 0 );
+				float vertical = Vector3.Dot( velocity, context.Up );
+				velocity = MathF.Abs( vertical ) < 1e-5f ? Vector3.Zero : context.Up * vertical;
 				return;
 			}
 			float drop;
@@ -348,7 +350,7 @@ namespace Physics
 				return;
 			}
 			float g = FMath.Max( context.Gravity.Length(), 0.0001f );
-			velocity.Y = MathF.Sqrt( 2 * MaxJumpHeightInches * Doom3Constants.InchesToMeters * g );
+			velocity = Accelerate.Horizontal( velocity, context.Up ) + context.Up * MathF.Sqrt( 2 * MaxJumpHeightInches * Doom3Constants.InchesToMeters * g );
 			context.JumpConsumed = true;
 		}
 	}
@@ -390,7 +392,7 @@ namespace Physics
 		{
 			if ( context.IsOnFloor )
 			{
-				Accelerate.LerpHorizontal( ref velocity, context.WishDirection * context.Profile.MaxSpeed, context.Profile.GroundAcceleration * delta );
+				Accelerate.LerpHorizontal( ref velocity, context.WishDirection * context.Profile.MaxSpeed, context.Up, context.Profile.GroundAcceleration * delta );
 			}
 		}
 	}
@@ -404,7 +406,7 @@ namespace Physics
 			{
 				return;
 			}
-			Accelerate.LerpHorizontal( ref velocity, context.WishDirection * context.Profile.AirMaxSpeed, context.Profile.AirControl * delta );
+			Accelerate.LerpHorizontal( ref velocity, context.WishDirection * context.Profile.AirMaxSpeed, context.Up, context.Profile.AirControl * delta );
 		}
 	}
 
@@ -416,14 +418,14 @@ namespace Physics
 			{
 				return;
 			}
-			float speed = MathF.Sqrt( velocity.X * velocity.X + velocity.Z * velocity.Z );
+			Vector3 horizontal = Accelerate.Horizontal( velocity, context.Up );
+			float speed = horizontal.Length();
 			if ( speed < 0.001f )
 			{
 				return;
 			}
 			float scale = FMath.Max( speed - speed * context.Profile.GroundFriction * delta, 0 ) / speed;
-			velocity.X *= scale;
-			velocity.Z *= scale;
+			velocity += horizontal * ( scale - 1 );
 		}
 	}
 
@@ -435,15 +437,14 @@ namespace Physics
 			{
 				return;
 			}
-			Vector3 wish = context.WishDirection;
-			float add = context.Profile.MaxSpeed - ( velocity.X * wish.X + velocity.Z * wish.Z );
+			Vector3 wish = Accelerate.Horizontal( context.WishDirection, context.Up );
+			float add = context.Profile.MaxSpeed - Vector3.Dot( velocity, wish );
 			if ( add <= 0 )
 			{
 				return;
 			}
 			float accel = FMath.Min( context.Profile.GroundAcceleration * delta, add );
-			velocity.X += wish.X * accel;
-			velocity.Z += wish.Z * accel;
+			velocity += wish * accel;
 		}
 	}
 
@@ -455,7 +456,7 @@ namespace Physics
 		{
 			if ( context.IsOnFloor && context.WishDirection.Length() <= 0.01f )
 			{
-				Accelerate.LerpHorizontal( ref velocity, Vector3.Zero, StopLerpSpeed * delta );
+				Accelerate.LerpHorizontal( ref velocity, Vector3.Zero, context.Up, StopLerpSpeed * delta );
 			}
 		}
 	}

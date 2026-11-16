@@ -85,6 +85,30 @@ namespace Physics.Tests
 		}
 
 		[Fact]
+		public void BlenderWorldControllerWalksJumpsAndLandsDuringThePhysicsStep()
+		{
+			using PhysicsWorld world = new PhysicsWorld( new PhysicsWorldSettings( new Vector3( 0, 0, -10 ), zUp: true ) );
+			world.AddStatic( At( 0, 0, -1 ), world.AddBoxShape( new Vector3( 200, 200, 2 ) ), All, All, 1 );
+			BodyHandle body = Character( world, new Vector3( 0, 0, Stand + 1 ) );
+			CharacterState state = Run( world, body, default, 60 );
+			Assert.True( state.IsOnFloor );
+			Assert.InRange( state.Position.Z, Stand - 0.01f, Stand + 0.02f );
+			Assert.InRange( state.FloorNormal.Z, 0.99f, 1f );
+			Vector3 capsuleUp = Vector3.Transform( Vector3.UnitY, world.GetBodyPose( body ).Orientation );
+			Assert.InRange( capsuleUp.Z, 0.99f, 1.01f );
+
+			state = Run( world, body, new CharacterIntent { Wish = Vector3.UnitY }, 90 );
+			Assert.True( state.IsOnFloor );
+			Assert.InRange( state.Velocity.Y, 6.9f, 7.1f );
+			state = Run( world, body, new CharacterIntent { Jump = true, Wish = Vector3.UnitY }, 12 );
+			Assert.False( state.IsOnFloor );
+			Assert.True( state.Position.Z > Stand + 0.2f );
+			state = Run( world, body, default, 120 );
+			Assert.True( state.IsOnFloor );
+			Assert.InRange( state.Position.Z, Stand - 0.01f, Stand + 0.02f );
+		}
+
+		[Fact]
 		public void ItLandsAndRunsAtThePresetsSpeed()
 		{
 			using PhysicsWorld world = World();

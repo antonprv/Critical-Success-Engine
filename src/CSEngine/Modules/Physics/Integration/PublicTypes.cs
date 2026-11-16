@@ -89,6 +89,7 @@ namespace Physics
 	public readonly struct PhysicsWorldSettings
 	{
 		public readonly Vector3 Gravity;
+		public readonly bool ZUp;
 		public readonly int VelocityIterations;
 		public readonly int Substeps;
 		public readonly bool UseMultithreading;
@@ -105,9 +106,11 @@ namespace Physics
 			bool useMultithreading = true,
 			float frictionCoefficient = 0.8f,
 			float maximumRecoveryVelocity = 2f,
-			int threadCount = 0 )
+			int threadCount = 0,
+			bool zUp = false )
 		{
 			Gravity = gravity;
+			ZUp = zUp;
 			VelocityIterations = velocityIterations;
 			Substeps = substeps;
 			UseMultithreading = useMultithreading;

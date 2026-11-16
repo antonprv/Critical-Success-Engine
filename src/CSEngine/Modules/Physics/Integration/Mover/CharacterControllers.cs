@@ -78,13 +78,26 @@ namespace Physics
 			public CharacterIntent Intent;
 			public Vector3 Position;
 			public bool IsOnFloor;
-			public Vector3 FloorNormal = Vector3.UnitY;
+			public Vector3 FloorNormal;
 			public int GroundOwnerId;
 			public bool WasNoclip;
 		}
 
 		private readonly Dictionary<int, Controller> _byBody = new Dictionary<int, Controller>();
 		private readonly List<Controller> _controllers = new List<Controller>();
+		public bool ZUp { get; }
+		private readonly Vector3 _up;
+		private readonly Quaternion _orientation;
+
+		public CharacterControllers( bool zUp )
+		{
+			ZUp = zUp;
+			_up = zUp ? Vector3.UnitZ : Vector3.UnitY;
+			_orientation = UprightRotation( zUp );
+		}
+
+		internal static Quaternion UprightRotation( bool zUp ) =>
+			zUp ? Quaternion.CreateFromAxisAngle( Vector3.UnitX, MathF.PI / 2 ) : Quaternion.Identity;
 
 		public int Count => _controllers.Count;
 
@@ -92,7 +105,7 @@ namespace Physics
 		{
 			if ( !_byBody.TryGetValue( body.Value, out Controller? controller ) )
 			{
-				controller = new Controller { Body = body, Position = position };
+				controller = new Controller { Body = body, Position = position, FloorNormal = _up };
 				_byBody[ body.Value ] = controller;
 				_controllers.Add( controller );
 			}
@@ -127,7 +140,7 @@ namespace Physics
 				{
 					controller.Motor.Velocity = intent.Velocity;
 					// going up: off the floor, or the gravity trait would cancel it at once
-					if ( intent.Velocity.Y > 0 )
+					if ( Vector3.Dot( intent.Velocity, _up ) > 0 )
 					{
 						controller.IsOnFloor = false;
 					}
@@ -212,7 +225,7 @@ namespace Physics
 					c.IsOnFloor = false;
 					c.GroundOwnerId = 0;
 					intent.Jump = false;
-					world.SetKinematicTarget( c.Body, PhysicsTransform.FromPosition( c.Position ) );
+					world.SetKinematicTarget( c.Body, new PhysicsTransform( c.Position, _orientation ) );
 					continue;
 				}
 
@@ -228,6 +241,7 @@ namespace Physics
 					JumpRequested = intent.Jump,
 					IsOnFloor = c.IsOnFloor,
 					Gravity = gravity,
+					ZUp = ZUp,
 					Profile = c.Setup.Profile,
 				};
 				c.Motor.Simulate( dt, ref context );
@@ -241,7 +255,7 @@ namespace Physics
 				c.IsOnFloor = result.IsOnFloor && !context.JumpConsumed;
 				c.FloorNormal = result.FloorNormal;
 				c.GroundOwnerId = c.IsOnFloor ? result.GroundOwnerId : 0;
-				world.SetKinematicTarget( c.Body, PhysicsTransform.FromPosition( c.Position ) );
+				world.SetKinematicTarget( c.Body, new PhysicsTransform( c.Position, _orientation ) );
 			}
 		}
 	}

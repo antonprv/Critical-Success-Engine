@@ -46,7 +46,7 @@ namespace Physics
 		private readonly ContactEvents _contacts = new ContactEvents();
 		private readonly KinematicTargets _kinematics = new KinematicTargets();
 		private readonly CharacterMover _mover;
-		private readonly CharacterControllers _controllers = new CharacterControllers();
+		private readonly CharacterControllers _controllers;
 		private readonly SurfacePushOut _surfaces;
 		private readonly Vector3 _gravity;
 
@@ -72,6 +72,7 @@ namespace Physics
 		{
 			_pool = new BufferPool();
 			_gravity = settings.Gravity;
+			_controllers = new CharacterControllers( settings.ZUp );
 			_properties = new CollidableProperty<CollidableUserData>( _pool );
 			if ( settings.UseMultithreading )
 			{
@@ -762,12 +763,13 @@ namespace Physics
 			uint layer,
 			uint mask,
 			CharacterMoveOptions options,
-			bool zUp = false
+			bool? zUp = null
 		)
 		{
 			Capsule capsule = new Capsule( radius, cylinderLength );
-			Vector3 up = zUp ? Vector3.UnitZ : Vector3.UnitY;
-			Quaternion orientation = zUp ? Quaternion.CreateFromAxisAngle( Vector3.UnitX, MathF.PI / 2 ) : Quaternion.Identity;
+			bool useZ = zUp ?? _controllers.ZUp;
+			Vector3 up = useZ ? Vector3.UnitZ : Vector3.UnitY;
+			Quaternion orientation = CharacterControllers.UprightRotation( useZ );
 			// exact: the fast cosine is 1.0045 at 0°, and no flat floor would be one
 			float maxFloorDot = MathF.Cos( options.MaxFloorAngleDegrees * FMath.PI / 180f );
 			Vector3 target = position + velocity * dt;
