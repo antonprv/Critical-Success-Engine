@@ -244,6 +244,7 @@ const displayRoot = computed(() => {
 	return tree;
 });
 const generatedCode = computed(() => GenerateGraphScript(designer.Layout));
+const showGeneratedCode = ref(false);
 
 const NodesSideKey = "cse.designer.nodesSide";
 const nodesSide = ref(true);
@@ -998,6 +999,8 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 								class="win-designer__tree-item"
 								:class="{ 'win-designer__tree-item--selected': entry.Node.Name === designer.SelectedName }"
 								:style="{ paddingLeft: `${4 + entry.Depth * 14}px` }"
+								:draggable="centerView === 'nodes'"
+								@dragstart="$event.dataTransfer?.setData('application/x-cse-ui-widget', entry.Node.Name)"
 								@click="designer.Select(entry.Node.Name)"
 							>{{ entry.Node.Name }}</li>
 						</ul>
@@ -1008,6 +1011,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<div class="win-designer__tabs win-designer__views">
 					<button type="button" class="win-button win-designer__view-button" :aria-pressed="centerView === 'canvas'" data-view="canvas" @click="centerView = 'canvas'">Canvas</button>
 					<button type="button" class="win-button win-designer__view-button" :aria-pressed="centerView === 'nodes'" data-view="nodes" @click="centerView = 'nodes'">Nodes</button>
+					<button v-if="centerView === 'nodes'" type="button" class="win-button win-designer__view-button" :aria-pressed="showGeneratedCode" @click="showGeneratedCode = !showGeneratedCode">Generated code</button>
 					<button v-if="code && !codeBeside" type="button" class="win-button win-designer__view-button" :aria-pressed="centerView === 'code'" data-view="code" @click="centerView = 'code'">Code</button>
 					<WinToolbar :controller="toolbar" class="win-designer__toolbar" aria-label="Editor mode" :data-mode="designer.Mode" :style="{ '--mode-index': ['design', 'preview', 'simulate'].indexOf(designer.Mode) }" />
 				</div>
@@ -1018,7 +1022,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				</div>
 				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
 					<WinNodeEditor :designer="designer" :widgets="widgets" />
-					<pre class="win-designer__code">{{ generatedCode }}</pre>
+					<pre v-if="showGeneratedCode" class="win-designer__code">{{ generatedCode }}</pre>
 				</div>
 				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas win-designer__stretch" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
 					<header class="win-designer__canvas-toolbar">
@@ -1248,7 +1252,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer-root:not(.win-kit--classic) .win-designer__toolbar::before { content: ""; position: absolute; z-index: 0; inset: 0 auto 0 0; width: calc(100% / 3); border-radius: 8px; background: var(--mode-color); transform: translateX(calc(var(--mode-index) * 100%)); transition: transform 180ms ease, background-color 180ms ease; pointer-events: none; }
 .win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button) { position: relative; z-index: 1; min-width: 0; height: 20px; border: 0; border-radius: 8px; background: transparent; color: inherit; transition: color 180ms ease; }
 .win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button:not(.win-toolbar__button--pressed):hover) { background: color-mix(in srgb, currentColor 8%, transparent); }
-.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button--pressed) { color: #172033; }
+.win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button--pressed), .win-designer-root:not(.win-kit--classic) .win-designer__toolbar :deep(.win-toolbar__button--pressed:hover) { background: transparent; color: #172033; }
 .win-designer__toolbar :deep(.win-toolbar__button:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
 .win-designer-root.win-kit--classic .win-designer__toolbar { gap: 4px; padding: 0; min-height: 20px; background: transparent; }
 .win-designer-root.win-family--aero { --d-muted: #595959; }
@@ -1340,7 +1344,8 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__design { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .win-designer__design > .win-designer__canvas { flex: 1; }
 .win-designer__code-docked { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; min-height: 0; border: 1px solid var(--d-line); background: var(--d-panel); }
-.win-designer__nodes { display: grid; grid-template-columns: 1fr minmax(260px, 38%); grid-template-rows: minmax(0, 1fr); }
+.win-designer__nodes { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.win-designer__nodes:has(.win-designer__code) { grid-template-columns: minmax(0, 1fr) minmax(260px, 38%); }
 .win-designer__nodes > * { min-height: 0; min-width: 0; }
 .win-designer__code { margin: 0; padding: 10px; overflow: auto; border-left: 1px solid var(--d-line); background: var(--d-field); color: var(--d-ink); font: 12px/1.5 "Cascadia Code", Consolas, "Lucida Console", monospace; white-space: pre; tab-size: 4; user-select: text; }
 .win-designer__geometry { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }

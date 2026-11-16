@@ -129,15 +129,25 @@ export class EditorForm extends Form {
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("BtnMove", "click", () => this.SetTool("move"));
+		this.On("BtnSelect", "click", () => this.SetTool("select"));
+		this.On("BtnFreeflow", "click", () => this.SetTool("freeflow"));
+		this.On("BtnBackground", "click", () => {
+			const button = this.Widget<ButtonController>("BtnBackground");
+			button.IsDefault = !button.IsDefault;
+			this.Widget<ProjectProp>("ViewportHost").SetProp("editorBackground", button.IsDefault);
+		});
 		this.On("BtnRotate", "click", () => this.SetTool("rotate"));
 		this.On("BtnScale", "click", () => this.SetTool("scale"));
 		this.On("BtnWorld", "click", () => this.SetSpace("world"));
 		this.On("BtnLocal", "click", () => this.SetSpace("local"));
-		this.On("BtnSnap", "click", () => {
+		const toggleSnap = (): void => {
 			this._snap = !this._snap;
 			this.Widget<ButtonController>("BtnSnap").IsDefault = this._snap;
 			this.Widget<ProjectProp>("ViewportHost").SetProp("snap", this._snap);
-		});
+		};
+		this.On("BtnSnap", "click", toggleSnap);
+		this.On("ViewportHost", "toggleSnap", toggleSnap);
+		this.On("ViewportHost", "tool", (tool) => this.SetTool(String(tool)));
 		this.On("BtnFocus", "click", () => this.FramePreview("selection"));
 		this.On("BtnFrameAll", "click", () => this.FramePreview("scene"));
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
@@ -310,7 +320,7 @@ export class EditorForm extends Form {
 			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === "game" && tab.Id === id);
 			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
-		for (const name of ["BtnMove", "BtnRotate", "BtnScale", "BtnWorld", "BtnLocal", "BtnSnap", "BtnFocus", "BtnFrameAll"]) {
+		for (const name of ["BtnSelect", "BtnMove", "BtnRotate", "BtnScale", "BtnWorld", "BtnLocal", "BtnSnap", "BtnFocus", "BtnFrameAll", "BtnFreeflow", "BtnBackground"]) {
 			this.Widget<ButtonController>(name).SetVisible(id === "scene");
 		}
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
@@ -322,12 +332,14 @@ export class EditorForm extends Form {
 
 	/** Move, rotate or scale. The gizmo that draws this choice is still ahead. */
 	public SetTool(tool: string): void {
-		if (tool !== "move" && tool !== "rotate" && tool !== "scale") return;
+		if (tool !== "select" && tool !== "move" && tool !== "rotate" && tool !== "scale" && tool !== "freeflow") return;
+		this.Widget<ButtonController>("BtnSelect").IsDefault = tool === "select";
+		this.Widget<ButtonController>("BtnFreeflow").IsDefault = tool === "freeflow";
 		this.Widget<ButtonController>("BtnMove").IsDefault = tool === "move";
 		this.Widget<ButtonController>("BtnRotate").IsDefault = tool === "rotate";
 		this.Widget<ButtonController>("BtnScale").IsDefault = tool === "scale";
 		this.Widget<ProjectProp>("ViewportHost").SetProp("tool", tool);
-		this.Status(tool === "move" ? "Move" : tool === "rotate" ? "Rotate" : "Scale");
+		this.Status(tool === "freeflow" ? "Freeflow" : tool[0]!.toUpperCase() + tool.slice(1));
 	}
 
 	/** World or local axes for the viewport tool. */

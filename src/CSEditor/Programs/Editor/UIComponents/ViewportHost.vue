@@ -3,6 +3,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import type { GizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
@@ -16,15 +17,18 @@ const ViewportHost = defineComponent({
 		tool: { type: String, default: "move", ui: "Tool" },
 		space: { type: String, default: "world", ui: "Space" },
 		snap: { type: Boolean, default: false, ui: "Snap" },
+		editorBackground: { type: Boolean, default: true, ui: "Editor background" },
 		selected: { type: String, default: "", ui: "Selected" },
 		cameraRequest: { type: String, default: "" },
 		canPaste: { type: Boolean, default: false },
 	},
-	emits: ["select", "transform", "undo", "redo", "sceneCommand"],
+	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap"],
 	setup(props, { emit }) {
 		const note = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
 		const overlay = ref<SVGSVGElement | null>(null);
+		const snapOptions = ref<SnapOptions>({ Target: "increment", Absolute: false, Rotate: false, Scale: false });
+		let theme: MutationObserver | undefined;
 		const context = UseSceneContextMenu((command) => emit("sceneCommand", command));
 		let rightDown: { x: number; y: number; } | undefined;
 		let generation = 0;
@@ -35,7 +39,17 @@ const ViewportHost = defineComponent({
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
 			catch { return []; }
 		};
-		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local", props.snap);
+		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local", props.snap, snapOptions.value);
+		const background = (): void => {
+			if (!view || !canvas.value) return;
+			if (!props.editorBackground) { view.Background?.(); return; }
+			const style = getComputedStyle(canvas.value);
+			view.Background?.([
+				style.getPropertyValue("--viewport-sky").trim() || "#17212e",
+				style.getPropertyValue("--viewport-ground").trim() || "#334155",
+				style.getPropertyValue("--viewport-grid").trim() || "#9caab8",
+			]);
+		};
 		const frame = (selectionOnly: boolean): void => {
 			if (view) view.Frame?.(selectionOnly);
 			else if (props.active) pendingFrame = selectionOnly;
@@ -74,6 +88,7 @@ const ViewportHost = defineComponent({
 					view = next;
 					view.Sync(marks());
 					configure();
+					background();
 					if (pendingFrame !== undefined) {
 						frame(pendingFrame);
 						pendingFrame = undefined;
@@ -85,12 +100,20 @@ const ViewportHost = defineComponent({
 				if (token === generation) note.value = "Viewport did not start.";
 			});
 		};
-		onMounted(() => open());
+		onMounted(() => {
+			open();
+			const root = canvas.value?.closest(".win-root");
+			if (root) {
+				theme = new MutationObserver(background);
+				theme.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+			}
+		});
 		watch(() => props.active, () => open());
 		watch(() => props.marks, () => view?.Sync(marks()));
-		watch(() => [props.selected, props.tool, props.space, props.snap], configure);
+		watch(() => [props.selected, props.tool, props.space, props.snap, snapOptions.value], configure);
+		watch(() => props.editorBackground, background);
 		watch(() => props.cameraRequest, (request) => frame(request.startsWith("selection:")));
-		onBeforeUnmount(() => close());
+		onBeforeUnmount(() => { theme?.disconnect(); close(); });
 		return () => {
 			const visible = marks();
 			const selected = visible.find((mark) => mark.Name === props.selected);
@@ -113,10 +136,24 @@ const ViewportHost = defineComponent({
 					event.preventDefault();
 					const start = rightDown;
 					rightDown = undefined;
+					if (event.altKey) return;
 					if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 3) return;
 					context.Open(event, Boolean(view?.Pick?.(event)), props.canPaste);
 				},
 				onKeydown: (event: KeyboardEvent) => {
+					if (!props.active || event.defaultPrevented) return;
+					if (event.shiftKey && event.code === "Tab") { event.preventDefault(); emit("toggleSnap"); return; }
+					if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+						const tools: Record<string, GizmoMode> = { Digit1: "select", Digit2: "move", Digit3: "rotate", Digit4: "scale", Digit5: "freeflow", KeyQ: "select", KeyW: "move", KeyE: "rotate", KeyR: "scale" };
+						const tool = tools[event.code];
+						if (tool && (props.tool !== "freeflow" || event.code.startsWith("Digit"))) {
+							event.preventDefault(); emit("tool", tool); return;
+						}
+						if (event.code === "Space" && props.tool !== "freeflow") {
+							emit("tool", props.tool === "move" ? "rotate" : props.tool === "rotate" ? "scale" : "move");
+							event.preventDefault(); return;
+						}
+					}
 					if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
 						context.Open(event, Boolean(props.selected), props.canPaste);
 						return;
@@ -134,6 +171,21 @@ const ViewportHost = defineComponent({
 				},
 			}),
 			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
+				props.active && props.tool === "freeflow" ? h("details", { class: "editor-viewport__snap" }, [
+					h("summary", { title: "Shift+Tab toggles snapping" }, `Snapping ${props.snap ? "on" : "off"}`),
+					h("label", [h("input", { type: "checkbox", checked: props.snap, onChange: () => emit("toggleSnap") }), " Enable snapping"]),
+					h("label", ["Snap target ", h("select", {
+						class: "win-textbox", value: snapOptions.value.Target,
+						onChange: (event: Event) => { snapOptions.value = { ...snapOptions.value, Target: (event.target as HTMLSelectElement).value as SnapTarget }; canvas.value?.focus(); },
+					}, SnapTargets.map(([value, label]) => h("option", { value }, label)))]),
+					...([["Absolute", "Absolute increment"], ["Rotate", "Affect rotation"], ["Scale", "Affect scale"]] as const)
+						.filter(([key]) => key !== "Absolute" || snapOptions.value.Target === "increment")
+						.map(([key, label]) => h("label", [
+							h("input", { type: "checkbox", checked: snapOptions.value[key],
+								onChange: (event: Event) => { snapOptions.value = { ...snapOptions.value, [key]: (event.target as HTMLInputElement).checked }; },
+							}), ` ${label}`,
+						])),
+				]) : null,
 				context.Render(),
 				props.active && visible.some((mark) => !mark.Size) ? h("p", { class: "editor-viewport__proxy" }, "Placeholder shapes") : null,
 				note.value || limitation ? h("p", { class: "editor-viewport__note", role: "status" }, note.value || limitation) : null,
@@ -150,5 +202,18 @@ export default ViewportHost;
 .editor-viewport__canvas { width: 100%; height: 100%; display: block; }
 .editor-viewport__gizmo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; pointer-events: none; }
+.editor-viewport {
+	--viewport-sky: color-mix(in srgb, var(--kit-surface, var(--face, #dbe4eb)) 80%, #9bbdde);
+	--viewport-ground: color-mix(in srgb, var(--kit-panel, var(--face, #e5e5e5)) 80%, #adb9c3);
+	--viewport-grid: #5f7185;
+}
+.tw-dark .editor-viewport {
+	--viewport-sky: color-mix(in srgb, var(--kit-surface, #25272e) 80%, #0d1424);
+	--viewport-ground: color-mix(in srgb, var(--kit-panel, #383d45) 78%, #536075);
+	--viewport-grid: #c0cbd4;
+}
+.editor-viewport__snap { position: absolute; inset: 8px 8px auto auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
+.editor-viewport__snap summary { cursor: pointer; }
+.editor-viewport__snap label { display: block; margin-block-start: 4px; }
 .editor-viewport__note { position: absolute; left: 8px; bottom: 8px; margin: 0; }
 </style>

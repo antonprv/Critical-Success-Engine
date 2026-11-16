@@ -4,10 +4,13 @@
 import { Box3, PerspectiveCamera, Quaternion, Ray, Raycaster, Sphere, Vector2, Vector3 } from "three/webgpu";
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { ViewportMark } from "./EditorViewport";
+import { SnapPoint } from "./PreviewSnap";
+import type { SnapOptions } from "./PreviewSnapOptions";
 
 type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
-export type GizmoMode = "move" | "rotate" | "scale";
+type TransformMode = "move" | "rotate" | "scale";
+export type GizmoMode = TransformMode | "select" | "freeflow";
 export interface PreviewEdit { Name: string; Position?: Triple; Rotation?: Rotation; Size?: Triple; }
 export interface PreviewControls {
 	Overlay: SVGSVGElement;
@@ -40,21 +43,25 @@ function Hull(points: Vector2[]): Vector2[] {
 
 /** Pointer rays and a screen-space overlay share the viewport's current pose and projection. */
 export class PreviewGizmo {
-	private readonly _camera = new PerspectiveCamera(60, 1, 0.05, 500);
+	private readonly _camera = new PerspectiveCamera(60, 1, 0.05, 15000);
 	private readonly _caster = new Raycaster();
 	private _marks: readonly ViewportMark[] = [];
 	private _selected = "";
 	private _mode: GizmoMode = "move";
 	private _local = false;
 	private _snap = false;
+	private _snapOptions: SnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
+	private _pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean } | undefined;
+	private _free: { mark: ViewportMark; mode: TransformMode; start: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: PreviewEdit } | undefined;
 	private _drag: { mark: ViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: PreviewEdit } | undefined;
 
 	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: PreviewControls, private readonly _preview: (edit?: PreviewEdit) => void) {}
 
-	public Camera(pose: CsPose): void {
+	public Camera(pose: CsPose, fov = Math.PI / 3): void {
 		this._camera.position.set(pose[0], pose[1], pose[2]);
 		this._camera.quaternion.set(pose[3], pose[4], pose[5], pose[6]);
 		this._camera.aspect = this._canvas.clientWidth / Math.max(1, this._canvas.clientHeight);
+		this._camera.fov = fov * 180 / Math.PI;
 		this._camera.updateProjectionMatrix();
 		this._camera.updateMatrixWorld();
 		this.Draw();
@@ -65,13 +72,123 @@ export class PreviewGizmo {
 		this.Cancel();
 	}
 
-	public Configure(name: string, mode: GizmoMode, local: boolean, snap = false): void {
-		if (name === this._selected && mode === this._mode && local === this._local && snap === this._snap) return;
+	public Configure(name: string, mode: GizmoMode, local: boolean, snap = false, options?: SnapOptions): void {
+		const changed = name !== this._selected || mode !== this._mode || local !== this._local;
 		this._selected = name;
 		this._mode = mode;
 		this._local = local;
 		this._snap = snap;
-		this.Cancel();
+		if (options) this._snapOptions = options;
+		if (changed) this.Cancel();
+		else if (this._free && this._pointer) this.FreePointer(this._pointer);
+	}
+
+	public get FreeActive(): boolean { return this._free !== undefined; }
+
+	public FreeKey(event: KeyboardEvent): boolean {
+		if (this._mode !== "freeflow" || event.ctrlKey || event.metaKey || event.altKey) return false;
+		const key = event.key.toLowerCase();
+		const mode = key === "g" ? "move" : key === "r" ? "rotate" : key === "s" ? "scale" : undefined;
+		if (!this._free && mode) {
+			const mark = this._marks.find((entry) => entry.Name === this._selected);
+			if (!mark || (mode === "scale" && !mark.Size) || (mode === "rotate" && mark.CanRotate === false)) return false;
+			const rect = this._canvas.getBoundingClientRect();
+			const pointer = this._pointer ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+			this._pointer = pointer;
+			this._free = { mark, mode, start: new Vector2(pointer.x, pointer.y), axis: -1, plane: false, local: this._local, input: "", trackball: false };
+			return true;
+		}
+		const free = this._free;
+		if (!free) return false;
+		if (key === "escape") this.Cancel();
+		else if (key === "enter") this.End();
+		else if (mode) {
+			if (event.repeat || (mode === "scale" && !free.mark.Size) || (mode === "rotate" && free.mark.CanRotate === false)) return true;
+			free.trackball = mode === "rotate" && free.mode === "rotate" && !free.trackball;
+			free.mode = mode;
+			free.axis = -1;
+			free.input = "";
+		}
+		else if (key === "x" || key === "y" || key === "z") {
+			if (event.repeat) return true;
+			const axis = "xyz".indexOf(key);
+			if (free.axis === axis && free.plane === event.shiftKey) {
+				if (free.local) free.axis = -1;
+				free.local = !free.local;
+			} else { free.axis = axis; free.plane = event.shiftKey; }
+		} else if (/^[0-9.\-]$/.test(key)) free.input += key;
+		else if (key === "backspace") free.input = free.input.slice(0, -1);
+		else return false;
+		if (this._free && this._pointer) this.FreePointer(this._pointer);
+		return true;
+	}
+
+	public FreePointer(pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean }): void {
+		this._pointer = pointer;
+		const free = this._free;
+		if (!free) return;
+		const { mark, axis, plane, local, mode } = free;
+		const start = Position(mark);
+		const orientation = Orientation(mark);
+		const sensitivity = pointer.precision ? 0.1 : 1;
+		const dx = (pointer.x - free.start.x) * sensitivity, dy = (pointer.y - free.start.y) * sensitivity;
+		const view = this._camera.quaternion;
+		const normal = new Vector3(0, 0, 1).applyQuaternion(view);
+		const basis = Directions.map((direction) => local ? direction.clone().applyQuaternion(orientation) : direction.clone());
+		const direction = basis[axis] ?? normal;
+		const raw = free.input && Number.isFinite(Number(free.input)) ? Number(free.input) : undefined;
+		const options = this._snapOptions;
+		const enabled = this._snap !== Boolean(pointer.invertSnap) && (mode === "move" || (mode === "rotate" ? options.Rotate : options.Scale));
+		const round = (value: number, step: number): number => enabled && raw === undefined ? Math.round(value / step) * step : value;
+		if (mode === "move") {
+			const units = 2 * this._camera.position.distanceTo(start) * Math.tan(this._camera.fov * Math.PI / 360) / Math.max(1, this._canvas.clientHeight);
+			const delta = new Vector3(dx * units, -dy * units, 0).applyQuaternion(view);
+			if (axis >= 0) {
+				const along = delta.dot(direction);
+				if (plane) delta.addScaledVector(direction, -along);
+				else delta.copy(direction).multiplyScalar(along);
+			}
+			if (raw !== undefined) {
+				if (axis >= 0 && !plane) delta.copy(direction).multiplyScalar(raw);
+				else if (delta.lengthSq()) delta.normalize().multiplyScalar(raw);
+			} else if (enabled) {
+				if (options.Target === "increment" || options.Target === "grid") {
+					const axes = axis < 0 ? basis : plane ? basis.filter((_value, index) => index !== axis) : [direction];
+					const projected = new Vector3();
+					for (const vector of axes) {
+						const base = options.Target === "grid" || options.Absolute ? start.dot(vector) : 0;
+						projected.addScaledVector(vector, round(base + delta.dot(vector), pointer.precision ? 0.1 : 1) - base);
+					}
+					delta.copy(projected);
+				} else {
+					const rect = this._canvas.getBoundingClientRect();
+					const cursor = new Vector2(pointer.x - rect.left, pointer.y - rect.top);
+					const point = SnapPoint(options.Target, this._marks, mark, this._camera, cursor, Math.max(1, rect.width), Math.max(1, rect.height));
+					if (point) {
+						delta.copy(point).sub(start);
+						if (axis >= 0) {
+							const along = delta.dot(direction);
+							if (plane) delta.addScaledVector(direction, -along);
+							else delta.copy(direction).multiplyScalar(along);
+						}
+					}
+				}
+			}
+			free.edit = { Name: mark.Name, Position: start.add(delta).toArray() };
+		} else if (mode === "rotate") {
+			const step = Math.PI / (pointer.precision ? 180 : 36);
+			const angle = raw === undefined ? round(dx * 0.01, step) : raw * Math.PI / 180;
+			const turn = free.trackball && axis < 0 && raw === undefined
+				? new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0).applyQuaternion(view), angle)
+					.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0).applyQuaternion(view), round(dy * 0.01, step)))
+				: new Quaternion().setFromAxisAngle(direction, angle);
+			free.edit = { Name: mark.Name, Rotation: turn.multiply(orientation).normalize().toArray() };
+		} else {
+			const factor = Math.max(0.001, raw ?? round(1 + (dx - dy) * 0.01, 0.1));
+			free.edit = { Name: mark.Name, Size: mark.Size!.map((size, index) => ((axis < 0 || (index === axis) !== plane) ? size * factor : size)) as Triple };
+		}
+		this._preview(free.edit);
+		this.Draw(free.edit);
 	}
 
 	public Pick(event: MouseEvent): string {
@@ -161,19 +278,21 @@ export class PreviewGizmo {
 	}
 
 	public End(): void {
-		const edit = this._drag?.edit;
+		const edit = this._free?.edit ?? this._drag?.edit;
 		this.Cancel();
 		if (edit) this._controls.Commit(edit);
 	}
 
 	public Cancel(): void {
-		const editing = this._drag?.edit !== undefined;
+		const editing = this._drag?.edit !== undefined || this._free?.edit !== undefined;
 		this._drag = undefined;
+		this._free = undefined;
 		if (editing) this._preview();
 		this.Draw();
 	}
 
 	private Eligible(mark: ViewportMark): boolean {
+		if (this._mode === "select" || this._mode === "freeflow") return false;
 		if (this._mode === "scale") return mark.Size !== undefined;
 		if (this._mode === "rotate") return mark.CanRotate !== false;
 		return true;

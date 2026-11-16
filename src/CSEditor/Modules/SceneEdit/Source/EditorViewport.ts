@@ -3,6 +3,7 @@
 
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
+import type { SnapOptions } from "./PreviewSnapOptions";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 
@@ -33,6 +34,9 @@ export interface ViewportScene {
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
+	EditorBackground?(colors?: readonly [string, string, string]): void;
+	UpdateGrid?(rig: CsPose): void;
+	DisposeGrid?(): void;
 }
 
 export interface ViewportDeps {
@@ -46,7 +50,8 @@ export interface ViewportCancel {
 
 export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
-	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean): void;
+	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean, options?: SnapOptions): void;
+	Background?(colors?: readonly [string, string, string]): void;
 	Frame?(selectionOnly: boolean): void;
 	Pick?(event: MouseEvent): string;
 	/** Yaw and pitch, in radians, around the session center. */
@@ -207,9 +212,19 @@ export async function MountEditorViewport(
 			},
 		};
 	});
-	const make = deps?.Scene ?? (async () => {
+	const make = deps?.Scene ?? (async (): Promise<ViewportScene> => {
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
-		return new CsScene();
+		const scene = new CsScene();
+		if (!controls) return scene;
+		scene.Camera.far = 15000;
+		scene.Camera.updateProjectionMatrix();
+		const { PreviewEnvironment } = await import("./PreviewEnvironment.ts");
+		const environment = new PreviewEnvironment(scene.Scene);
+		return Object.assign(scene, {
+			EditorBackground: (colors?: readonly [string, string, string]) => environment.Configure(colors),
+			UpdateGrid: (pose: CsPose) => environment.Update(pose),
+			DisposeGrid: () => environment.Dispose(),
+		});
 	});
 	const renderer = await create(canvas);
 	if (cancel?.cancelled) {
@@ -226,13 +241,14 @@ export async function MountEditorViewport(
 	let held = false;
 	let selected = "";
 	let rig = Frame(marks);
+	let fov = Math.PI / 3;
 	const aim = (current: readonly ViewportMark[]): void => {
 		if (!held) rig = Frame(current);
 		else {
 			const center = Centroid(current);
 			rig = { ...rig, targetX: center.x, targetY: center.y, targetZ: center.z };
 		}
-		scene.PoseCamera(PoseOf(rig), Math.PI / 3);
+		scene.PoseCamera(PoseOf(rig), fov);
 	};
 	const pose = (mark: ViewportMark): CsPose => [mark.X, mark.Y, mark.Z, ...(mark.Rotation ?? [0, 0, 0, 1] as const)];
 	const colorOf = (mark: ViewportMark, index: number): [number, number, number] =>
@@ -299,7 +315,7 @@ export async function MountEditorViewport(
 			}
 		}
 		gizmo?.Sync(current);
-		gizmo?.Camera(PoseOf(rig));
+		gizmo?.Camera(PoseOf(rig), fov);
 	};
 	const resize = (): void => {
 		if (stopped) return;
@@ -309,7 +325,7 @@ export async function MountEditorViewport(
 		const ratio = hooks?.ratio?.() ?? (typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
 		renderer.Resize(width, height, ratio);
 		scene.SetAspect(width / height);
-		gizmo?.Camera(PoseOf(rig));
+		gizmo?.Camera(PoseOf(rig), fov);
 	};
 	const draw = (): void => {
 		if (stopped) return;
@@ -317,8 +333,10 @@ export async function MountEditorViewport(
 		handle = (hooks?.frame ?? requestAnimationFrame)(draw);
 	};
 	const apply = (): void => {
-		if (!stopped) scene.PoseCamera(PoseOf(rig), Math.PI / 3);
-		gizmo?.Camera(PoseOf(rig));
+		const pose = PoseOf(rig);
+		if (!stopped) scene.PoseCamera(pose, fov);
+		scene.UpdateGrid?.(pose);
+		gizmo?.Camera(pose, fov);
 	};
 	const unlisten = listen(canvas, {
 		orbit(yaw: number, pitch: number): void {
@@ -350,6 +368,22 @@ export async function MountEditorViewport(
 			rig = { ...rig, distance: Math.min(10000, Math.max(0.5, rig.distance * factor)) };
 			apply();
 		},
+		fly(forward: number, right: number, up: number, localUp = 0): void {
+			held = true;
+			const rotation = Quat.FromTuple(PoseOf(rig).slice(3) as [number, number, number, number]);
+			const motion = rotation.Rotate(new Vec3(right, localUp, -forward));
+			rig = { ...rig, targetX: rig.targetX + motion.X, targetY: rig.targetY + motion.Y + up, targetZ: rig.targetZ + motion.Z };
+			apply();
+		},
+		look(yaw: number, pitch: number): void {
+			held = true;
+			const eye = PoseOf(rig);
+			rig = { ...rig, yaw: rig.yaw + yaw, pitch: Math.min(1.55, Math.max(-1.55, rig.pitch + pitch)) };
+			const offset = PoseOf(rig);
+			rig = { ...rig, targetX: rig.targetX + eye[0] - offset[0], targetY: rig.targetY + eye[1] - offset[1], targetZ: rig.targetZ + eye[2] - offset[2] };
+			apply();
+		},
+		fov(delta: number): void { fov = Math.max(0.25, Math.min(2.4, fov + delta)); apply(); },
 	}, gizmo);
 	place(marks);
 	const observer = (hooks?.observe ?? observeElement)(canvas, resize);
@@ -359,11 +393,12 @@ export async function MountEditorViewport(
 		Sync(next: readonly ViewportMark[]): void {
 			if (!stopped) place(next);
 		},
-		Configure(name, mode, local, snap): void {
+		Configure(name, mode, local, snap, options): void {
 			if (stopped) return;
 			selected = name;
-			gizmo?.Configure(name, mode, local, snap);
+			gizmo?.Configure(name, mode, local, snap, options);
 		},
+		Background(colors): void { scene.EditorBackground?.(colors); scene.UpdateGrid?.(PoseOf(rig)); },
 		Pick(event): string { return stopped ? "" : gizmo?.Pick(event) ?? ""; },
 		Frame(selectionOnly): void {
 			if (stopped) return;
@@ -399,6 +434,7 @@ export async function MountEditorViewport(
 			observer.disconnect();
 			unlisten.disconnect();
 			controls?.Overlay.replaceChildren();
+			scene.DisposeGrid?.();
 			scene.Clear();
 			renderer.Dispose();
 		},
@@ -407,7 +443,11 @@ export async function MountEditorViewport(
 
 function listen(
 	canvas: HTMLCanvasElement,
-	change: { orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; },
+	change: {
+		orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void;
+		fly(forward: number, right: number, up: number, localUp?: number): void;
+		look(yaw: number, pitch: number): void; fov(delta: number): void;
+	},
 	gizmo?: import("./PreviewGizmo").PreviewGizmo,
 ): { disconnect(): void; orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; } {
 	const api = {
@@ -417,36 +457,87 @@ function listen(
 		zoom: change.zoom,
 	};
 	if (typeof canvas.addEventListener !== "function") return api;
-	let drag: { x: number; y: number; mode: "orbit" | "pan" | "gizmo"; moved: boolean; pick: boolean; } | null = null;
+	let drag: { x: number; y: number; mode: "orbit" | "pan" | "gizmo" | "dolly" | "look" | "forward"; moved: boolean; pick: boolean; } | null = null;
+	let buttons = 0, speed = 8, flight = 0, previous = 0;
+	let suppressMenu = false;
+	const keys = new Set<string>();
+	const axes: Record<string, string> = {
+		KeyW: "w", ArrowUp: "w", Numpad8: "w", KeyS: "s", ArrowDown: "s", Numpad2: "s",
+		KeyA: "a", ArrowLeft: "a", Numpad4: "a", KeyD: "d", ArrowRight: "d", Numpad6: "d",
+		KeyE: "e", PageUp: "e", Numpad9: "e", KeyQ: "q", PageDown: "q", Numpad7: "q",
+		KeyR: "r", KeyF: "f", KeyZ: "z", Numpad1: "z", KeyC: "c", Numpad3: "c",
+	};
+	const tick = (time: number): void => {
+		flight = 0;
+		if (!(buttons & 2) || !keys.size) { previous = 0; return; }
+		const step = speed * (previous ? Math.min(0.05, (time - previous) / 1000) : 0);
+		previous = time;
+		const axis = (positive: string, negative: string): number => Number([...keys].some((code) => axes[code] === positive)) - Number([...keys].some((code) => axes[code] === negative));
+		const forward = axis("w", "s"), right = axis("d", "a"), up = axis("e", "q"), local = axis("r", "f");
+		if (step && (forward || right || up || local)) change.fly(forward * step, right * step, up * step, local * step);
+		const lens = axis("z", "c");
+		if (lens) change.fov(lens * step * 0.1);
+		flight = requestAnimationFrame(tick);
+	};
 	const down = (event: PointerEvent): void => {
+		buttons = event.buttons;
+		if (event.button === 2) suppressMenu = event.altKey;
+		if (gizmo?.FreeActive) {
+			if (event.button === 0) gizmo.End();
+			else if (event.button === 2) { suppressMenu = true; gizmo.Cancel(); }
+			event.preventDefault();
+			return;
+		}
 		if (drag) return;
 		canvas.setPointerCapture?.(event.pointerId);
 		const orbit = event.button === 0 && !event.shiftKey;
-		drag = { x: event.clientX, y: event.clientY, mode: gizmo?.Begin(event) ? "gizmo" : orbit ? "orbit" : "pan", moved: false, pick: orbit && !event.altKey };
+		const mode = !gizmo ? (orbit ? "orbit" : "pan")
+			: event.altKey ? (event.button === 0 ? "orbit" : event.button === 2 ? "dolly" : "pan")
+				: event.button === 2 ? "look" : event.button === 0 ? "forward" : "pan";
+		drag = { x: event.clientX, y: event.clientY, mode: gizmo?.Begin(event) ? "gizmo" : mode, moved: false, pick: event.button === 0 && !event.altKey };
 	};
 	const move = (event: PointerEvent): void => {
+		buttons = event.buttons;
+		gizmo?.FreePointer({ x: event.clientX, y: event.clientY, precision: event.shiftKey, invertSnap: event.ctrlKey });
 		if (!drag) return;
 		const dx = event.clientX - drag.x;
 		const dy = event.clientY - drag.y;
 		if (gizmo && !drag.moved && Math.hypot(dx, dy) < 3) return;
+		if (buttons & 2) suppressMenu = true;
 		drag = { ...drag, x: event.clientX, y: event.clientY, moved: true };
 		if (drag.mode === "gizmo") gizmo?.Drag(event);
+		else if ((buttons & 3) === 3) change.pan(-dx * 0.015, dy * 0.015);
 		else if (drag.mode === "orbit") change.orbit(dx * 0.005, dy * 0.005);
+		else if (drag.mode === "dolly") change.zoom(Math.exp((dx + dy) * 0.008));
+		else if (drag.mode === "look") change.look(-dx * 0.005, -dy * 0.005);
+		else if (drag.mode === "forward") { change.look(-dx * 0.005, 0); change.fly(-dy * 0.08, 0, 0); }
 		else change.pan(-dx * 0.01, dy * 0.01);
 	};
 	const up = (event: PointerEvent): void => {
+		buttons = event.buttons;
+		if (!(buttons & 2)) keys.clear();
 		const finished = drag;
 		drag = null;
 		if (finished?.mode === "gizmo") gizmo?.End();
 		else if (finished?.pick && !finished.moved) gizmo?.Pick(event);
 	};
-	const abort = (): void => { drag = null; gizmo?.Cancel(); };
+	const abort = (): void => { drag = null; buttons = 0; keys.clear(); gizmo?.Cancel(); };
 	const wheel = (event: WheelEvent): void => {
 		event.preventDefault();
-		if (drag?.mode === "gizmo") return;
-		change.zoom(event.deltaY > 0 ? 1.1 : 0.9);
+		if (drag?.mode === "gizmo" || gizmo?.FreeActive) return;
+		if (buttons & 2) speed = Math.max(0.25, Math.min(256, speed * (event.deltaY > 0 ? 0.8 : 1.25)));
+		else if (gizmo) change.fly(event.deltaY > 0 ? -speed * 0.3 : speed * 0.3, 0, 0);
+		else change.zoom(event.deltaY > 0 ? 1.1 : 0.9);
 	};
 	const key = (event: KeyboardEvent): void => {
+		if ((buttons & 2) && axes[event.code] && !event.ctrlKey && !event.metaKey && !event.altKey) {
+			suppressMenu = true;
+			keys.add(event.code);
+			if (!flight) flight = requestAnimationFrame(tick);
+			event.preventDefault(); event.stopImmediatePropagation();
+			return;
+		}
+		if (gizmo?.FreeKey(event)) { event.preventDefault(); event.stopImmediatePropagation(); return; }
 		if (event.key === "Escape" && drag) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -461,15 +552,21 @@ function listen(
 		else if (event.key === "-" || event.key === "_") { event.preventDefault(); change.zoom(1.1); }
 		else if (event.key === "+" || event.key === "=") { event.preventDefault(); change.zoom(0.9); }
 	};
-	const menu = (event: Event): void => event.preventDefault();
+	const keyUp = (event: KeyboardEvent): void => { keys.delete(event.code); };
+	const menu = (event: Event): void => {
+		event.preventDefault();
+		if (suppressMenu) { suppressMenu = false; event.stopImmediatePropagation(); }
+	};
 	canvas.addEventListener("pointerdown", down);
 	canvas.addEventListener("pointermove", move);
 	canvas.addEventListener("pointerup", up);
 	canvas.addEventListener("pointercancel", abort);
 	canvas.addEventListener("lostpointercapture", abort);
 	canvas.addEventListener("wheel", wheel, { passive: false });
-	canvas.addEventListener("keydown", key);
-	canvas.addEventListener("contextmenu", menu);
+	canvas.addEventListener("keydown", key, true);
+	canvas.addEventListener("keyup", keyUp);
+	canvas.addEventListener("blur", abort);
+	canvas.addEventListener("contextmenu", menu, true);
 	api.disconnect = () => {
 		canvas.removeEventListener("pointerdown", down);
 		canvas.removeEventListener("pointermove", move);
@@ -477,8 +574,11 @@ function listen(
 		canvas.removeEventListener("pointercancel", abort);
 		canvas.removeEventListener("lostpointercapture", abort);
 		canvas.removeEventListener("wheel", wheel);
-		canvas.removeEventListener("keydown", key);
-		canvas.removeEventListener("contextmenu", menu);
+		canvas.removeEventListener("keydown", key, true);
+		canvas.removeEventListener("keyup", keyUp);
+		canvas.removeEventListener("blur", abort);
+		canvas.removeEventListener("contextmenu", menu, true);
+		if (flight) cancelAnimationFrame(flight);
 	};
 	return api;
 }

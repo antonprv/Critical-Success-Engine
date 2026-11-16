@@ -130,7 +130,8 @@ const pending = ref<{ From: string; Pin: string | undefined; X: number; Y: numbe
 const selected = ref<string[]>([]);
 const opened = ref<string | null>(null);
 const query = ref("");
-const menu = ref<{ X: number; Y: number; } | null>(null);
+const menu = ref<{ X: number; Y: number; Node?: string; } | null>(null);
+const marquee = ref<{ left: number; top: number; width: number; height: number; }>();
 
 const MembersOf = (node: GraphNode): string[] => GroupMembers(node);
 const OutputsOf = (node: GraphNode): string[] => GroupOutputs(node);
@@ -148,6 +149,7 @@ interface Choice { Label: string; Add: () => void; }
 const choices = computed((): Choice[] => {
 	const at = menu.value!;
 	const text = query.value.trim().toLowerCase();
+	if (at.Node) return [{ Label: "Delete", Add: DeleteSelected }];
 	const list: Choice[] = [
 		{ Label: "Event", Add: () => props.designer.AddGraphNode(GraphNodeKind.Event, EventsOf(live.value[0]?.Name)[0]!, at.X, at.Y, { Widget: live.value.find((n) => n.Name === props.designer.SelectedName)?.Name ?? live.value[0]?.Name ?? "" }) },
 		{ Label: "When variable", Add: () => props.designer.AddGraphNode(GraphNodeKind.Event, VariableEvent, at.X, at.Y, { Variable: variables.value[0]?.Name ?? "", Compare: Compare.Any, Value: "" }) },
@@ -169,10 +171,62 @@ function AddActionAt(type: ActionType, x: number, y: number): void {
 }
 
 function OnCanvasMenu(event: MouseEvent): void {
-	if ((event.target as Element).closest?.(".win-nodes__node, .win-nodes__menu")) return;
+	if ((event.target as Element).closest?.(".win-nodes__menu")) return;
 	event.preventDefault();
-	menu.value = Local(event);
+	const id = (event.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node;
+	if (id && !selected.value.includes(id)) selected.value = [id];
+	menu.value = id ? { ...Local(event), Node: id } : Local(event);
 	query.value = "";
+}
+
+function DeleteSelected(): void {
+	const ids = selected.value.filter((id) => shown.value.some((node) => node.Id === id));
+	if (!ids.length) return;
+	props.designer.BeginGesture();
+	for (const id of ids) props.designer.DeleteGraphNode(id);
+	props.designer.EndGesture();
+	selected.value = [];
+	menu.value = null;
+}
+
+function OnKey(event: KeyboardEvent): void {
+	if (event.key === "Escape" && menu.value) { menu.value = null; event.stopPropagation(); return; }
+	if (event.key !== "Delete" || (event.target as Element).closest("input, select, textarea, [contenteditable]")) return;
+	event.preventDefault();
+	event.stopPropagation();
+	DeleteSelected();
+}
+
+function OnCanvasDown(event: PointerEvent): void {
+	if (event.button !== 0 || (event.target as Element).closest(".win-nodes__menu")) return;
+	menu.value = null;
+	if ((event.target as Element).closest(".win-nodes__node, button, input, select")) return;
+	canvas.value?.focus({ preventScroll: true });
+	const start = Local(event);
+	const previous = event.shiftKey ? selected.value : [];
+	selected.value = previous;
+	track((move) => {
+		const point = Local(move);
+		const left = Math.min(start.X, point.X), top = Math.min(start.Y, point.Y);
+		const right = Math.max(start.X, point.X), bottom = Math.max(start.Y, point.Y);
+		marquee.value = { left, top, width: right - left, height: bottom - top };
+		const hits = [...canvas.value!.querySelectorAll<HTMLElement>("[data-node]")]
+			.filter((el) => el.offsetLeft <= right && el.offsetLeft + el.offsetWidth >= left
+				&& el.offsetTop <= bottom && el.offsetTop + el.offsetHeight >= top)
+			.map((el) => el.dataset.node!);
+		selected.value = [...new Set([...previous, ...hits])];
+	}, () => { marquee.value = undefined; });
+}
+
+const WidgetDrag = "application/x-cse-ui-widget";
+function OnWidgetDrop(event: DragEvent): void {
+	const widget = live.value.find((entry) => entry.Name === event.dataTransfer?.getData(WidgetDrag));
+	if (!widget) return;
+	event.preventDefault();
+	const at = Local(event);
+	const node = props.designer.AddGraphNode(GraphNodeKind.Event, EventsOf(widget.Name)[0]!, at.X, at.Y, { Widget: widget.Name });
+	selected.value = [node.Id];
+	canvas.value?.focus({ preventScroll: true });
 }
 
 function Place(choice: Choice): void {
@@ -217,10 +271,21 @@ function OnPortIn(node: GraphNode): void {
 function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 	if (event.button !== 0) return;
 	event.preventDefault();
-	selected.value = event.shiftKey ? [...new Set([...selected.value, node.Id])] : [node.Id];
-	const start = { X: node.X, Y: node.Y, PointerX: event.clientX, PointerY: event.clientY };
-	props.designer.BeginGesture();
-	track((move) => props.designer.MoveGraphNode(node.Id, start.X + move.clientX - start.PointerX, start.Y + move.clientY - start.PointerY), () => props.designer.EndGesture());
+	canvas.value?.focus({ preventScroll: true });
+	if (event.shiftKey) {
+		selected.value = selected.value.includes(node.Id) ? selected.value.filter((id) => id !== node.Id) : [...selected.value, node.Id];
+		return;
+	}
+	if (!selected.value.includes(node.Id)) selected.value = [node.Id];
+	const start = Local(event);
+	const nodes = shown.value.filter((entry) => selected.value.includes(entry.Id)).map(({ Id, X, Y }) => ({ Id, X, Y }));
+	let moving = false;
+	track((move) => {
+		const point = Local(move);
+		if (!moving && Math.hypot(point.X - start.X, point.Y - start.Y) < 2) return;
+		if (!moving) { props.designer.BeginGesture(); moving = true; }
+		for (const entry of nodes) props.designer.MoveGraphNode(entry.Id, entry.X + point.X - start.X, entry.Y + point.Y - start.Y);
+	}, () => { if (moving) props.designer.EndGesture(); });
 }
 
 //#endregion
@@ -235,8 +300,9 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 				<option value="">+ Action...</option>
 				<option v-for="type in ActionTypes" :key="type" :value="type">{{ ActionInfos[type].Label }}</option>
 			</select>
+			<button type="button" class="win-button win-nodes__add-variable" data-add="variable" @click="designer.AddGraphVariable()">+ Variable</button>
 		</div>
-		<div class="win-nodes__variables">
+		<div v-if="variables.length" class="win-nodes__variables">
 			<div v-for="variable in variables" :key="variable.Name" class="win-nodes__variable">
 				<input class="win-textbox" data-variable="Name" :value="variable.Name" aria-label="Name" @change="OnVariableName(variable, $event)">
 				<select class="win-textbox" data-variable="Kind" :value="variable.Kind" aria-label="Kind" @change="designer.SetGraphVariable(variable.Name, { Kind: Value($event) as VariableKind })">
@@ -250,13 +316,15 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 				</select>
 				<button type="button" class="win-nodes__delete" data-variable="Delete" aria-label="Delete variable" @click="designer.DeleteGraphVariable(variable.Name)">×</button>
 			</div>
-			<button type="button" class="win-button" data-add="variable" @click="designer.AddGraphVariable()">+ Variable</button>
 		</div>
 		<div v-if="opened" class="win-nodes__crumb">
 			<button type="button" class="win-button" data-group="back" @click="opened = null">Back</button>
 			<span>{{ graph.Nodes.find((n) => n.Id === opened)?.Params["Title"] }}</span>
 		</div>
-		<div ref="canvas" class="win-nodes__canvas" @contextmenu="OnCanvasMenu">
+		<div ref="canvas" class="win-nodes__canvas" tabindex="0" aria-label="Node canvas"
+			@contextmenu="OnCanvasMenu" @pointerdown="OnCanvasDown" @keydown="OnKey"
+			@dragover="($event.dataTransfer?.types.includes(WidgetDrag)) && $event.preventDefault()" @drop="OnWidgetDrop">
+			<div v-if="marquee" class="win-nodes__marquee" :style="{ left: marquee.left + 'px', top: marquee.top + 'px', width: marquee.width + 'px', height: marquee.height + 'px' }" />
 			<svg class="win-nodes__links">
 				<path v-for="link in links" :key="`${link.Link.From}>${link.Link.To}`" :d="link.Path" />
 				<path v-if="pending" class="win-nodes__pending" :d="Curve(OutPort(graph.Nodes.find((n) => n.Id === pending!.From)!, pending.Pin), pending)" />
@@ -355,7 +423,7 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 				</div>
 			</div>
 			<div v-if="menu" class="win-nodes__menu" :style="{ left: `${menu.X}px`, top: `${menu.Y}px` }" @contextmenu.prevent>
-				<input v-model="query" class="win-textbox" data-field="NodeSearch" placeholder="Search nodes" @keydown.esc="menu = null">
+				<input v-if="!menu.Node" v-model="query" class="win-textbox" data-field="NodeSearch" placeholder="Search nodes" @keydown.esc="menu = null">
 				<button v-for="choice in choices" :key="choice.Label" type="button" class="win-button" data-node-choice @click="Place(choice)">{{ choice.Label }}</button>
 			</div>
 		</div>
@@ -364,8 +432,10 @@ function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
 
 <style scoped>
 .win-nodes { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.win-nodes__toolbar { display: flex; gap: 8px; padding: 6px; border-bottom: 1px solid var(--d-line); }
-.win-nodes__toolbar .win-textbox { width: auto; }
+.win-nodes__toolbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-bottom: 1px solid var(--d-line); }
+.win-nodes__toolbar :is(.win-button, .win-textbox) { width: auto; min-width: 0; min-height: 22px; padding: 0 8px; font-size: 12px; }
+.win-nodes__add-variable { margin-inline-start: auto; }
+.win-nodes__marquee { position: absolute; z-index: 5; pointer-events: none; border: 1px solid var(--kit-primary, var(--accent)); background: color-mix(in srgb, var(--kit-primary, var(--accent)) 18%, transparent); }
 .win-nodes__variables { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-bottom: 1px solid var(--d-line); font-size: 12px; }
 .win-nodes__variable { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border: 1px solid var(--d-line); border-radius: 6px; background: var(--d-panel); }
 .win-nodes__variable .win-textbox { width: 88px; }
