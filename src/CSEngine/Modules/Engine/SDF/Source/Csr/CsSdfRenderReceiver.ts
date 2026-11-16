@@ -258,7 +258,20 @@ export class CsSdfRenderReceiver {
 			return changed;
 		}
 		this._layer.Apply( {
-			Built: message.Built,
+			Built: message.Built.map( ( chunk ) => {
+				if ( chunk.Basis !== "blender" ) {
+					return chunk;
+				}
+				const { Basis: _basis, Mesh, ...identity } = chunk;
+				return {
+					...identity,
+					Mesh: {
+						...Mesh,
+						Positions: LegacyVectors( Mesh.Positions ),
+						Normals: LegacyVectors( Mesh.Normals ),
+					},
+				};
+			} ),
 			Removed: message.Removed,
 			Remaining: 0,
 		} );
@@ -644,6 +657,16 @@ export class CsSdfRenderReceiver {
  * vertex where the SDF world is near (two probes of the volume along the
  * normal, the dynamic edits on it), as the Babylon renderer darkens them.
  */
+function LegacyVectors( source: Float32Array ): Float32Array {
+	const target = new Float32Array( source.length );
+	for ( let at = 0; at < source.length; at += 3 ) {
+		target[at] = source[at]!;
+		target[at + 1] = source[at + 2]!;
+		target[at + 2] = -source[at + 1]!;
+	}
+	return target;
+}
+
 function Occlusion( nodes: SdfNodes ): CsShading {
 	const visible = varying(
 		nodes.VertexVolumeLight( positionWorld, normalWorld ),

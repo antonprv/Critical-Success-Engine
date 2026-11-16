@@ -189,13 +189,19 @@ export type SdfToRender =
 	| {
 		Type: "chunks";
 		Epoch: number;
-		Built: SdfChunk[];
+		Built: SdfRenderChunk[];
 		Removed: string[];
 	}
 	/** The world sampled into a volume (again after edits changed it). */
 	| { Type: "volume"; Epoch: number; Volume: SdfVolumeData; }
 	/** All changed partitions of one field revision, applied in one task. */
 	| { Type: "volumes"; Epoch: number; Volumes: SdfVolumeData[]; };
+
+/** The basis tag describes vertex positions and normals. Keys and Coord
+ * still identify the mesher's spatial grid. */
+export interface SdfRenderChunk extends SdfChunk {
+	Basis?: "blender";
+}
 
 /** A chunk as the physics needs it: its triangles. */
 export interface SdfPhysicsChunk {

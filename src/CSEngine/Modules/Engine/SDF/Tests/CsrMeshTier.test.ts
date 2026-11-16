@@ -32,6 +32,21 @@ function Chunk( key: string, level?: number, empty = false ): SdfChunk {
 }
 
 describe( "the mesh tier on CSRender", () => {
+	it( "draws Blender wire positions and normals in the existing scene basis", () => {
+		const receiver = new CsSdfRenderReceiver( new CsScene() );
+		receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false } } );
+		const chunk = Chunk( "axes" );
+		chunk.Mesh.Positions.set( [1, 2, 3, 4, 2, 3, 1, 5, 3] );
+		chunk.Mesh.Normals.set( [0, 0, 1, 0, 0, 1, 0, 0, 1] );
+		receiver.Handle( { Type: "chunks", Epoch: 1, Built: [{ ...chunk, Basis: "blender" }], Removed: [] } );
+		const geometry = receiver.Layer.MeshOf( chunk.Key )!.geometry;
+		expect( Array.from( geometry.getAttribute( "position" ).array ) ).toEqual( [1, 3, -2, 4, 3, -2, 1, 3, -5] );
+		expect( geometry.getAttribute( "normal" ).getY( 0 ) ).toBe( 1 );
+		expect( geometry.getAttribute( "normal" ).getZ( 0 ) ).toBeCloseTo( 0 );
+		expect( Array.from( geometry.index!.array ) ).toEqual( [0, 1, 2] );
+		expect( chunk.Mesh.Positions[1] ).toBe( 2 );
+	} );
+
 	it( "a mesh per chunk: coloured by material and occlusion, in the sun's shadows near", () => {
 		const scene = new Scene();
 		const layer = new CsSdfMeshLayer( scene, null );

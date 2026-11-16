@@ -22,6 +22,7 @@ import type {
 	RenderToSdf,
 	SdfQuery,
 	SdfQueryResult,
+	SdfRenderChunk,
 	SdfSceneDescriptor,
 	SdfPhysicsChunk,
 	SdfDynamicState,
@@ -620,14 +621,15 @@ export class SdfWorkerHost {
 }
 
 /** A chunk with its own copies of the buffers (to hand over). */
-function CopyChunk( chunk: SdfChunk ): SdfChunk {
+function CopyChunk( chunk: SdfChunk ): SdfRenderChunk {
 	const mesh = chunk.Mesh;
 
 	return {
 		...chunk,
+		Basis: "blender",
 		Mesh: {
-			Positions: mesh.Positions.slice(),
-			Normals: mesh.Normals.slice(),
+			Positions: CopyBlenderVectors( mesh.Positions ),
+			Normals: CopyBlenderVectors( mesh.Normals ),
 			Ao: mesh.Ao.slice(),
 			MaterialIds: mesh.MaterialIds.slice(),
 			MaterialIdsB: mesh.MaterialIdsB.slice(),
@@ -637,19 +639,22 @@ function CopyChunk( chunk: SdfChunk ): SdfChunk {
 	};
 }
 
-function PhysicsChunk( chunk: SdfChunk ): SdfPhysicsChunk {
-	const source = chunk.Mesh.Positions;
-	const positions = new Float32Array( source.length );
+function CopyBlenderVectors( source: Float32Array ): Float32Array {
+	const target = new Float32Array( source.length );
 	for ( let at = 0; at < source.length; at += 3 ) {
-		positions[at] = source[at]!;
-		positions[at + 1] = -source[at + 2]!;
-		positions[at + 2] = source[at + 1]!;
+		target[at] = source[at]!;
+		target[at + 1] = -source[at + 2]!;
+		target[at + 2] = source[at + 1]!;
 	}
+	return target;
+}
+
+function PhysicsChunk( chunk: SdfChunk ): SdfPhysicsChunk {
 	// the skirts hang in the solid: nothing to collide with
 	return {
 		Key: chunk.Key,
 		Basis: "blender",
-		Positions: positions,
+		Positions: CopyBlenderVectors( chunk.Mesh.Positions ),
 		Indices: chunk.Mesh.Indices.slice( 0, chunk.Mesh.SkirtFrom ),
 	};
 }
