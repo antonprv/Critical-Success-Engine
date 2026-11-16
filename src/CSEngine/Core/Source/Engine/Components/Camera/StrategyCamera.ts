@@ -213,7 +213,7 @@ export class StrategyCamera extends CameraComponent {
 		if ( this.Following ) {
 			this.FollowTarget( at );
 		}
-		const rotation = Quat.FromYawPitch(
+		const rotation = Quat.FromLegacyYawPitch(
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
@@ -245,7 +245,7 @@ export class StrategyCamera extends CameraComponent {
 
 	/** The view's right and forward along the ground (yaw only). */
 	private GroundAxes(): [Vec3, Vec3] {
-		const yaw = Quat.FromYawPitch( this.Yaw * DegToRad, 0 );
+		const yaw = Quat.FromLegacyYawPitch( this.Yaw * DegToRad, 0 );
 
 		return [
 			yaw.Rotate( new Vec3( 1, 0, 0 ) ),

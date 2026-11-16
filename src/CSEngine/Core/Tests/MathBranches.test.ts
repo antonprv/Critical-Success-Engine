@@ -35,11 +35,11 @@ describe( "MathUtils", () => {
 } );
 
 describe( "Vec3", () => {
-	it( "has the usual constants (right-handed, Y up, forward = -Z)", () => {
+	it( "preserves version-1 direction constants", () => {
 		expect( Vec3.Zero().ToTuple() ).toEqual( [0, 0, 0] );
 		expect( Vec3.One().ToTuple() ).toEqual( [1, 1, 1] );
-		expect( Vec3.Up().ToTuple() ).toEqual( [0, 1, 0] );
-		expect( Vec3.Forward().ToTuple() ).toEqual( [0, 0, -1] );
+		expect( Vec3.LegacyUp().ToTuple() ).toEqual( [0, 1, 0] );
+		expect( Vec3.LegacyForward().ToTuple() ).toEqual( [0, 0, -1] );
 		expect( Vec3.Right().ToTuple() ).toEqual( [1, 0, 0] );
 	} );
 
@@ -84,7 +84,7 @@ describe( "Vec3", () => {
 
 	it( "dot, cross, length", () => {
 		expect( new Vec3( 1, 2, 3 ).Dot( new Vec3( 4, 5, 6 ) ) ).toBe( 32 );
-		expect( Vec3.Right().Cross( Vec3.Up() )
+		expect( Vec3.Right().Cross( Vec3.LegacyUp() )
 			.ToTuple() ).toEqual( [0, 0, 1] );
 		expect( new Vec3( 3, 4, 0 ).Length() ).toBe( 5 );
 		expect( new Vec3( 3, 4, 0 ).LengthSq() ).toBe( 25 );
@@ -113,7 +113,7 @@ describe( "Vec3", () => {
 } );
 
 describe( "Quat", () => {
-	const forwardOf = ( q: Quat ): Vec3 => q.Rotate( Vec3.Forward() );
+	const forwardOf = ( q: Quat ): Vec3 => q.Rotate( Vec3.LegacyForward() );
 
 	it(
 		"converts to and from tuples, clones, sets, copies; identity does "
@@ -138,7 +138,7 @@ describe( "Quat", () => {
 			+ "(-X)",
 		() => {
 			close(
-				forwardOf( Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ) ),
+				forwardOf( Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ) ),
 				new Vec3( -1, 0, 0 ),
 			);
 		},
@@ -146,11 +146,11 @@ describe( "Quat", () => {
 
 	it( "FromYawPitch: pitch looks up, yaw turns left", () => {
 		close(
-			forwardOf( Quat.FromYawPitch( 0, Math.PI / 2 ) ),
+			forwardOf( Quat.FromLegacyYawPitch( 0, Math.PI / 2 ) ),
 			new Vec3( 0, 1, 0 ),
 		);
 		close(
-			forwardOf( Quat.FromYawPitch( Math.PI / 2, 0 ) ),
+			forwardOf( Quat.FromLegacyYawPitch( Math.PI / 2, 0 ) ),
 			new Vec3( -1, 0, 0 ),
 		);
 	} );
@@ -158,11 +158,11 @@ describe( "Quat", () => {
 	it(
 		"Mul applies the right-hand rotation first; Inverse undoes a rotation",
 		() => {
-			const yaw = Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 );
+			const yaw = Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 );
 			const pitch = Quat.FromAxisAngle( Vec3.Right(), Math.PI / 2 );
 			close(
-				yaw.Mul( pitch ).Rotate( Vec3.Forward() ),
-				yaw.Rotate( pitch.Rotate( Vec3.Forward() ) ),
+				yaw.Mul( pitch ).Rotate( Vec3.LegacyForward() ),
+				yaw.Rotate( pitch.Rotate( Vec3.LegacyForward() ) ),
 			);
 			close(
 				yaw.Inverse().Rotate( yaw.Rotate( new Vec3( 1, 2, 3 ) ) ),
@@ -214,7 +214,7 @@ describe( "Quat", () => {
 
 			for ( const [name, from, to, up] of cases ) {
 				it( `${ name }: forward points at the target`, () => {
-					const q = Quat.LookAt(
+					const q = Quat.LegacyLookAt(
 						Vec3.FromTuple( from ),
 						Vec3.FromTuple( to ),
 						Vec3.FromTuple( up ),
@@ -230,7 +230,7 @@ describe( "Quat", () => {
 			it( "defaults the up hint to +Y", () => {
 				close(
 					forwardOf(
-						Quat.LookAt(
+						Quat.LegacyLookAt(
 							new Vec3( 0, 0, 0 ),
 							new Vec3( 0, 0, -5 ),
 						),
@@ -241,7 +241,7 @@ describe( "Quat", () => {
 
 			it( "returns identity when from == to", () => {
 				expect(
-					Quat.LookAt( new Vec3( 1, 1, 1 ), new Vec3( 1, 1, 1 ) )
+					Quat.LegacyLookAt( new Vec3( 1, 1, 1 ), new Vec3( 1, 1, 1 ) )
 						.ToTuple(),
 				).toEqual( [0, 0, 0, 1] );
 			} );
@@ -250,7 +250,7 @@ describe( "Quat", () => {
 				"copes with looking straight up (up hint parallel to the view "
 				+ "direction)",
 				() => {
-					const q = Quat.LookAt(
+					const q = Quat.LegacyLookAt(
 						new Vec3( 0, 0, 0 ),
 						new Vec3( 0, 5, 0 ),
 					);
@@ -261,13 +261,13 @@ describe( "Quat", () => {
 	);
 
 	describe( "Slerp", () => {
-		const a = Quat.FromAxisAngle( Vec3.Up(), 0 );
-		const b = Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 );
+		const a = Quat.FromAxisAngle( Vec3.LegacyUp(), 0 );
+		const b = Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 );
 
 		it( "interpolates halfway on the short arc", () => {
 			close(
 				forwardOf( Quat.Slerp( a, b, 0.5 ) ),
-				forwardOf( Quat.FromAxisAngle( Vec3.Up(), Math.PI / 4 ) ),
+				forwardOf( Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 4 ) ),
 			);
 		} );
 
@@ -283,7 +283,7 @@ describe( "Quat", () => {
 				const negated = new Quat( -b.X, -b.Y, -b.Z, -b.W );
 				close(
 					forwardOf( Quat.Slerp( a, negated, 0.5 ) ),
-					forwardOf( Quat.FromAxisAngle( Vec3.Up(), Math.PI / 4 ) ),
+					forwardOf( Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 4 ) ),
 				);
 			},
 		);
@@ -291,12 +291,12 @@ describe( "Quat", () => {
 		it(
 			"falls back to a normalised lerp for nearly identical quaternions",
 			() => {
-				const c = Quat.FromAxisAngle( Vec3.Up(), 0.0001 );
+				const c = Quat.FromAxisAngle( Vec3.LegacyUp(), 0.0001 );
 				const r = Quat.Slerp( a, c, 0.5 );
 				expect( Math.hypot( ...r.ToTuple() ) ).toBeCloseTo( 1, 9 );
 				close(
 					forwardOf( r ),
-					forwardOf( Quat.FromAxisAngle( Vec3.Up(), 0.00005 ) ),
+					forwardOf( Quat.FromAxisAngle( Vec3.LegacyUp(), 0.00005 ) ),
 					7,
 				);
 			},

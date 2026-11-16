@@ -49,7 +49,7 @@ export class RangeFinder extends Component {
 		} // one question at a time
 		this._inFlight = true;
 
-		const forward = this.Transform.Rotation.Rotate( Vec3.Forward() );
+		const forward = this.Transform.Rotation.Rotate( Vec3.LegacyForward() );
 
 		void this.Engine.Physics
 			.SweepSphere(

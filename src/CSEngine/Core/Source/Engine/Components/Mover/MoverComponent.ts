@@ -372,7 +372,7 @@ export class MoverComponent extends CharacterBody {
 			-this._inputDirection.X,
 			-this._inputDirection.Z,
 		);
-		const target = Quat.FromAxisAngle( Vec3.Up(), targetAngle );
+		const target = Quat.FromAxisAngle( Vec3.LegacyUp(), targetAngle );
 		const smooth = Quat.Slerp(
 			this._facing,
 			target,

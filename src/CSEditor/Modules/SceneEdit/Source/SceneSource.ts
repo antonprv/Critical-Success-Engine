@@ -116,7 +116,7 @@ function Entries(text: string): Entry[] {
 							}
 							else if (rotation === undefined && (rotationX === undefined || typeof rotationX === "number") && (rotationY === undefined || typeof rotationY === "number")) {
 								if (rotationX !== undefined || rotationY !== undefined) {
-									entry.Entity.Rotation = Quat.FromAxisAngle(Vec3.Up(), rotationY ?? 0).Mul(Quat.FromAxisAngle(Vec3.Right(), rotationX ?? 0)).ToTuple();
+									entry.Entity.Rotation = Quat.FromAxisAngle(Vec3.LegacyUp(), rotationY ?? 0).Mul(Quat.FromAxisAngle(Vec3.Right(), rotationX ?? 0)).ToTuple();
 								}
 							} else entry.Entity.Pending = [{ Key: "rotation", Text: options.getText(source) }];
 						} else entry.Entity.Pending = [{ Key: "rotation", Text: options.getText(source) }];

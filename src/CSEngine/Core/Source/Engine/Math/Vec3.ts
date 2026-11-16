@@ -12,8 +12,8 @@ export type Vec3Tuple = [number, number, number];
 export const KindaSmallNumber = 0.001;
 
 /**
- * Mutable 3D vector, named like System.Numerics / Godot. Right-handed, Y-up,
- * forward = -Z.
+ * Mutable 3D vector, named like System.Numerics / Godot. Right-handed Blender
+ * world axes: +X right, +Y forward, +Z up.
  */
 export class Vec3 {
 	public X: number;
@@ -37,10 +37,20 @@ export class Vec3 {
 	}
 
 	public static Up(): Vec3 {
-		return new Vec3( 0, 1, 0 );
+		return new Vec3( 0, 0, 1 );
 	}
 
 	public static Forward(): Vec3 {
+		return new Vec3( 0, 1, 0 );
+	}
+
+	/** Version-1 game/asset coordinates only; prefer Up for world code. */
+	public static LegacyUp(): Vec3 {
+		return new Vec3( 0, 1, 0 );
+	}
+
+	/** Version-1 game/asset coordinates only; prefer Forward for world code. */
+	public static LegacyForward(): Vec3 {
 		return new Vec3( 0, 0, -1 );
 	}
 

@@ -217,7 +217,7 @@ describe( "SimpleTriggerArea", () => {
 		// along world Z.
 		const { probe, moveTo } = Arena(
 			{ Shape: Shapes.Box( 4, 2, 2 ) },
-			Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ).ToTuple(),
+			Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ).ToTuple(),
 		);
 		moveTo( 1.5, 0, 0 );
 		expect( probe.IsInside ).toBe( false );

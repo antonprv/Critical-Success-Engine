@@ -148,7 +148,7 @@ export class CameraComponent extends Component implements ICameraSource {
 			this._pivot,
 		);
 		const back = this._rotation
-			.SetYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad )
+			.SetLegacyYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad )
 			.RotateInto( 0, 0, 1, this._back );
 
 		this.Engine.Physics.SweepSphereInto(
@@ -181,7 +181,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	private readonly _back = new Vec3();
 
 	private Rotation(): Quat {
-		return Quat.FromYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
+		return Quat.FromLegacyYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
 	}
 
 	/** The point the camera turns around (the target's eyes), into `out`. */
@@ -202,7 +202,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	 * service copies it into its message) - nothing made.
 	 */
 	public GetPose( at: number ): CameraPose {
-		const rotation = this._rotation.SetYawPitch(
+		const rotation = this._rotation.SetLegacyYawPitch(
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
@@ -274,7 +274,7 @@ export class FixedCamera extends Component implements ICameraSource {
 			&& last.fov === this.FovDegrees * DegToRad ) {
 			return last;
 		}
-		const rotation = Quat.LookAt( p, Vec3.FromTuple( look ) );
+		const rotation = Quat.LegacyLookAt( p, Vec3.FromTuple( look ) );
 		this._from = [p.X, p.Y, p.Z, look[0], look[1], look[2]];
 		this._pose = {
 			transform: [

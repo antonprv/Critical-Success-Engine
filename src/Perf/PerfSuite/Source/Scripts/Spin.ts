@@ -18,7 +18,7 @@ export class Spin extends Component {
 	public override Update( dt: number ): void {
 		this._angle += this.Speed * dt;
 		this.Entity.Transform.Rotation.CopyFrom(
-			Quat.FromAxisAngle( Vec3.Up(), this._angle ),
+			Quat.FromAxisAngle( Vec3.LegacyUp(), this._angle ),
 		);
 	}
 }

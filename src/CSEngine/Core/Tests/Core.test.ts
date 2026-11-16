@@ -102,7 +102,7 @@ describe( "Transform", () => {
 			t.PushPhysicsPose( new Vec3( 0, 0, 0 ), Quat.Identity() );
 			t.PushPhysicsPose(
 				new Vec3( 10, 0, 0 ),
-				Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ),
+				Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
 			);
 			expect( t.IsPhysicsDriven ).toBe( true );
 

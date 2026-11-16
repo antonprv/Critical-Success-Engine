@@ -608,7 +608,7 @@ describe( "GameLogicRuntime", () => {
 				11,
 			);
 			transform.DrawScriptRotation = true;
-			transform.Rotation.CopyFrom( Quat.FromAxisAngle( Vec3.Up(), 1 ) );
+			transform.Rotation.CopyFrom( Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ) );
 			time.PhysicsStepCount = 11;
 			time.RenderStep = 10.5;
 			harness.render.Receive(

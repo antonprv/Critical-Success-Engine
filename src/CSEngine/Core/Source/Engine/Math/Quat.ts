@@ -72,16 +72,42 @@ export class Quat {
 		return this.Set( x * s, y * s, z * s, FMath.FastCos( half ) );
 	}
 
-	/**
-	 * Yaw about +Y first, then pitch about the (yawed) X axis - the usual FPS
-	 * camera order. Angles in radians.
-	 */
+	/** Yaw about +Z, then pitch about the yawed +X axis; radians. */
 	public static FromYawPitch( yaw: number, pitch: number ): Quat {
 		return new Quat().SetYawPitch( yaw, pitch );
 	}
 
-	/** This rotation becomes FromYawPitch( yaw, pitch ), in place. */
+	/** Blender world orientation: identity faces +Y with +Z up. */
 	public SetYawPitch( yaw: number, pitch: number ): this {
+		const sy = FMath.FastSin( yaw * 0.5 );
+		const cy = FMath.FastCos( yaw * 0.5 );
+		const sp = FMath.FastSin( pitch * 0.5 );
+		const cp = FMath.FastCos( pitch * 0.5 );
+
+		return this.Set( cy * sp, sy * sp, sy * cp, cy * cp );
+	}
+
+	/** Aim local +Y at the target, using +Z as the default up hint. */
+	public static LookAt( from: Vec3, to: Vec3, up: Vec3 = Vec3.Up() ): Quat {
+		const legacy = Quat.LegacyLookAt(
+			new Vec3( from.X, from.Z, -from.Y ),
+			new Vec3( to.X, to.Z, -to.Y ),
+			new Vec3( up.X, up.Z, -up.Y ),
+		);
+
+		return new Quat( legacy.X, -legacy.Z, legacy.Y, legacy.W );
+	}
+
+	/**
+	 * Version-1 compatibility: yaw about +Y then pitch about the yawed X axis.
+	 * Angles in radians; native world callers use FromYawPitch.
+	 */
+	public static FromLegacyYawPitch( yaw: number, pitch: number ): Quat {
+		return new Quat().SetLegacyYawPitch( yaw, pitch );
+	}
+
+	/** This rotation becomes FromLegacyYawPitch( yaw, pitch ), in place. */
+	public SetLegacyYawPitch( yaw: number, pitch: number ): this {
 		const sy = FMath.FastSin( yaw * 0.5 );
 		const cy = FMath.FastCos( yaw * 0.5 );
 		const sp = FMath.FastSin( pitch * 0.5 );
@@ -93,10 +119,9 @@ export class Quat {
 
 	/**
 	 * Orientation whose forward (-Z) axis points from `from` towards `to`, with
-	 * +Y as the up hint. Used by scenes to aim a camera without hand-computing
-	 * quaternions.
+	 * +Y as the up hint. Version-1 compatibility; native callers use LookAt.
 	 */
-	public static LookAt(
+	public static LegacyLookAt(
 		from: Vec3,
 		to: Vec3,
 		up: Vec3 = new Vec3( 0, 1, 0 ),

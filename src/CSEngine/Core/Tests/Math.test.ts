@@ -41,11 +41,11 @@ describe( "MathUtils", () => {
 } );
 
 describe( "Vec3", () => {
-	it( "has the usual constants (right-handed, Y up, forward -Z)", () => {
+	it( "preserves version-1 direction constants", () => {
 		expectVec( Vec3.Zero(), [0, 0, 0] );
 		expectVec( Vec3.One(), [1, 1, 1] );
-		expectVec( Vec3.Up(), [0, 1, 0] );
-		expectVec( Vec3.Forward(), [0, 0, -1] );
+		expectVec( Vec3.LegacyUp(), [0, 1, 0] );
+		expectVec( Vec3.LegacyForward(), [0, 0, -1] );
 		expectVec( Vec3.Right(), [1, 0, 0] );
 	} );
 
@@ -78,7 +78,7 @@ describe( "Vec3", () => {
 
 	it( "dot, cross, lengths, distance", () => {
 		expect( new Vec3( 1, 2, 3 ).Dot( new Vec3( 4, -5, 6 ) ) ).toBe( 12 );
-		expectVec( Vec3.Right().Cross( Vec3.Up() ), [0, 0, 1] );
+		expectVec( Vec3.Right().Cross( Vec3.LegacyUp() ), [0, 0, 1] );
 		expect( new Vec3( 3, 4, 0 ).Length() ).toBe( 5 );
 		expect( new Vec3( 3, 4, 0 ).LengthSq() ).toBe( 25 );
 		expect( new Vec3( 1, 1, 1 ).DistanceTo( new Vec3( 1, 1, 4 ) ) )
@@ -116,7 +116,7 @@ describe( "Vec3", () => {
 } );
 
 describe( "Quat", () => {
-	const forward = Vec3.Forward();
+	const forward = Vec3.LegacyForward();
 
 	it(
 		"in place, nothing made: an axis turn, yaw then pitch, a turn added "
@@ -125,12 +125,12 @@ describe( "Quat", () => {
 		() => {
 			const yaw = Quat.FromAxisAngle( new Vec3( 0, 1, 0 ), 0.7 );
 			const pitch = Quat.FromAxisAngle( new Vec3( 1, 0, 0 ), -0.3 );
-			const both = new Quat().SetYawPitch( 0.7, -0.3 );
+			const both = new Quat().SetLegacyYawPitch( 0.7, -0.3 );
 			const expected = yaw.Mul( pitch );
 
 			for ( const k of [ "X", "Y", "Z", "W" ] as const ) {
 				expect( both[k] ).toBeCloseTo( expected[k], 6 );
-				expect( Quat.FromYawPitch( 0.7, -0.3 )[k] )
+				expect( Quat.FromLegacyYawPitch( 0.7, -0.3 )[k] )
 					.toBeCloseTo( expected[k], 6 );
 			}
 			// a zero axis: no turn about anything
@@ -196,7 +196,7 @@ describe( "Quat", () => {
 			+ "left (-X)",
 		() => {
 			expectVec(
-				Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ).Rotate( forward ),
+				Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ).Rotate( forward ),
 				[-1, 0, 0],
 			);
 			// axis is normalised
@@ -210,17 +210,17 @@ describe( "Quat", () => {
 
 	it( "builds yaw/pitch like an FPS camera: positive pitch looks up", () => {
 		expectVec(
-			Quat.FromYawPitch( 0, Math.PI / 2 ).Rotate( forward ),
+			Quat.FromLegacyYawPitch( 0, Math.PI / 2 ).Rotate( forward ),
 			[0, 1, 0],
 		);
 		expectVec(
-			Quat.FromYawPitch( Math.PI / 2, 0 ).Rotate( forward ),
+			Quat.FromLegacyYawPitch( Math.PI / 2, 0 ).Rotate( forward ),
 			[-1, 0, 0],
 		);
 	} );
 
 	it( "multiplies (the right operand is applied first) and inverts", () => {
-		const yaw = Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 );
+		const yaw = Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 );
 		const pitch = Quat.FromAxisAngle( Vec3.Right(), Math.PI / 2 );
 		expectVec(
 			yaw.Mul( pitch ).Rotate( forward ),
@@ -258,7 +258,7 @@ describe( "Quat", () => {
 
 			for ( const d of directions ) {
 				const target = new Vec3( ...d );
-				const q = Quat.LookAt(
+				const q = Quat.LegacyLookAt(
 					new Vec3( 1, 2, 3 ),
 					new Vec3( 1, 2, 3 ).Add( target ),
 				);
@@ -271,13 +271,13 @@ describe( "Quat", () => {
 
 	it( "handles degenerate look-at requests", () => {
 		// same point
-		expect( Quat.LookAt( Vec3.One(), Vec3.One() ).ToTuple() )
+		expect( Quat.LegacyLookAt( Vec3.One(), Vec3.One() ).ToTuple() )
 			.toEqual( [0, 0, 0, 1] );
 		// parallel to the up hint
-		const straightUp = Quat.LookAt( Vec3.Zero(), new Vec3( 0, 5, 0 ) );
+		const straightUp = Quat.LegacyLookAt( Vec3.Zero(), new Vec3( 0, 5, 0 ) );
 		expectVec( straightUp.Rotate( forward ), [0, 1, 0], 4 );
 		// custom up hint
-		const custom = Quat.LookAt(
+		const custom = Quat.LegacyLookAt(
 			Vec3.Zero(),
 			new Vec3( 0, 0, -5 ),
 			new Vec3( 1, 0, 0 ),
@@ -287,7 +287,7 @@ describe( "Quat", () => {
 
 	it( "slerps along the short way", () => {
 		const a = Quat.Identity();
-		const b = Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 );
+		const b = Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 );
 
 		expectVec(
 			Quat.Slerp( a, b, 0.5 ).Rotate( forward ),
@@ -308,7 +308,7 @@ describe( "Quat", () => {
 
 		// Nearly identical orientations take the lerp path (no division by
 		// sin(~0)).
-		const almost = Quat.FromAxisAngle( Vec3.Up(), 0.001 );
+		const almost = Quat.FromAxisAngle( Vec3.LegacyUp(), 0.001 );
 		const mid = Quat.Slerp( a, almost, 0.5 );
 		expect( mid.W ).toBeCloseTo( 1, 6 );
 		expect( Number.isFinite( mid.Y ) ).toBe( true );

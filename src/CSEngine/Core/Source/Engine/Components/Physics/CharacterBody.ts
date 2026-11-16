@@ -44,7 +44,7 @@ export class CharacterBody extends PhysicsBody {
 
 	public IsOnFloor = false;
 
-	public readonly FloorNormal = Vec3.Up();
+	public readonly FloorNormal = Vec3.LegacyUp();
 
 	/** Entity standing under the character (0 / undefined = none). */
 	public GroundEntityId = 0;

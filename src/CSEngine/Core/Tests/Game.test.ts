@@ -221,7 +221,7 @@ describe( "sample scripts", () => {
 		t.world.FlushLifecycle();
 		t.frame( 0.5 );
 		// a quarter... half a turn per second: 90 degrees in 0.5 s
-		expect( e.Transform.Rotation.Rotate( Vec3.Forward() ).X )
+		expect( e.Transform.Rotation.Rotate( Vec3.LegacyForward() ).X )
 			.toBeCloseTo( -1 );
 	} );
 
@@ -1026,7 +1026,7 @@ describe( "scene helpers", () => {
 				{ rotationY: 0.5 },
 			);
 			// composed rotations agree to the last bit or so, not exactly
-			Quat.FromAxisAngle( Vec3.Up(), 0.5 ).ToTuple()
+			Quat.FromAxisAngle( Vec3.LegacyUp(), 0.5 ).ToTuple()
 				.forEach(
 					( v, i ) => expect( yawed.rotation![i] )
 						.toBeCloseTo( v, 12 ),

@@ -43,7 +43,7 @@ describe( "SdfBody", () => {
 		// moved and turned: the edit too, every frame
 		entity.Transform.Position.Set( 3, 0.5, 2 );
 		entity.Transform.Rotation.CopyFrom(
-			Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ),
+			Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
 		);
 		t.frame();
 		expect( sdf.Dynamic.Edits[0]!.Position ).toEqual( [ 3, 0.5, 2 ] );

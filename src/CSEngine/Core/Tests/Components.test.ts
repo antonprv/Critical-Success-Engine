@@ -105,7 +105,7 @@ describe( "Light", () => {
 					range: 3,
 				},
 				color: [ 1, 1, 1 ],
-				transform: [ 1, 2, 3, 0, 0, 0, 1 ],
+				transform: [ 1, -3, 2, 0, 0, 0, 1 ],
 			} );
 			expect( t.ports.render.sent[1] ).toMatchObject( {
 				entityId: spot.Id,
@@ -149,7 +149,7 @@ describe( "MeshRenderer", () => {
 						operation: RendOpType.SpawnEntity,
 						entityId: e.Id,
 						color: [1, 0, 0],
-						transform: [1, 2, 3, 0, 0, 0, 1],
+						transform: [1, -3, 2, 0, 0, 0, 1],
 					},
 				);
 			expect( t.world.Renderables.has( e.Id ) ).toBe( true );
@@ -224,7 +224,7 @@ describe( "Follower", () => {
 			+ "target's pose",
 		() => {
 			const t = MakeEngine();
-			const turn = Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 );
+			const turn = Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 );
 			t.world.Spawn(
 				Ent(
 					"Player",
@@ -273,7 +273,7 @@ describe( "Follower", () => {
 					[],
 					{
 						position: [0, 0, 0],
-						rotation: Quat.FromAxisAngle( Vec3.Up(), 1 ).ToTuple(),
+						rotation: Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ).ToTuple(),
 					},
 				),
 			);
@@ -426,7 +426,7 @@ describe( "physics body components", () => {
 			body.Teleport( new Vec3( 9, 9, 9 ) );
 			body.Teleport(
 				new Vec3( 8, 8, 8 ),
-				Quat.FromAxisAngle( Vec3.Up(), 1 ),
+				Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
 			);
 
 			const sent = t.commands();
@@ -471,7 +471,7 @@ describe( "physics body components", () => {
 			expect( e.Transform.IsPhysicsDriven ).toBe( true );
 			// A later script rotation must not run ahead of the collider.
 			e.Transform.Rotation.CopyFrom(
-				Quat.FromAxisAngle( Vec3.Up(), Math.PI / 2 ),
+				Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
 			);
 			const drawn = new Float64Array( 7 );
 
@@ -571,7 +571,7 @@ describe( "CharacterBody", () => {
 					.slice( 0, 3 ),
 			).toEqual( [5, 6, 7] );
 
-			body.Face( Quat.FromAxisAngle( Vec3.Up(), 1 ) );
+			body.Face( Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ) );
 			expect( e.Transform.Rotation.Y ).toBeCloseTo( Math.sin( 0.5 ) );
 		},
 	);
@@ -877,7 +877,7 @@ describe( "MoverComponent", () => {
 		for ( let i = 0; i < 90; i++ ) {
 			stand();
 		}
-		const facing = player.Transform.Rotation.Rotate( Vec3.Forward() );
+		const facing = player.Transform.Rotation.Rotate( Vec3.LegacyForward() );
 		expect( facing.X ).toBeGreaterThan( 0.95 );
 
 		t.release( "KeyD" );
@@ -1240,7 +1240,7 @@ describe( "CameraComponent", () => {
 					pose.transform[5],
 					pose.transform[6],
 				],
-			).Rotate( Vec3.Forward() ).Z,
+			).Rotate( Vec3.LegacyForward() ).Z,
 		).toBeCloseTo( -1 );
 	} );
 

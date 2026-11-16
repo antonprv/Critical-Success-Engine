@@ -665,7 +665,7 @@ export class PhysicsService {
 	public RegisterCharacter( entityId: number ): CharacterState {
 		const state: CharacterState = {
 			IsOnFloor: false,
-			FloorNormal: Vec3.Up(),
+			FloorNormal: Vec3.LegacyUp(),
 			GroundEntityId: 0,
 			Velocity: new Vec3(),
 		};

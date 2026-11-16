@@ -66,7 +66,7 @@ function Rotation( options: { rotationX?: number; rotationY?: number; } ): {
 		return {};
 	}
 	const x = Quat.FromAxisAngle( Vec3.Right(), options.rotationX ?? 0 );
-	const y = Quat.FromAxisAngle( Vec3.Up(), options.rotationY ?? 0 );
+	const y = Quat.FromAxisAngle( Vec3.LegacyUp(), options.rotationY ?? 0 );
 
 	return { rotation: y.Mul( x ).ToTuple() };
 }

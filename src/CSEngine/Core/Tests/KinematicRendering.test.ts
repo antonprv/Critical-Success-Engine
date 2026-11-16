@@ -57,13 +57,13 @@ describe( "kinematic collision/render alignment", () => {
 					t.physics.HandleMessage( StepMessage( [{
 						id: entity.Id, pos: [( step - 10 ) * 2, 0, 0],
 						quat: Quat.FromAxisAngle(
-							Vec3.Up(), ( step - 10 ) * 0.2,
+							Vec3.LegacyUp(), ( step - 10 ) * 0.2,
 						).ToTuple(),
 					}] ) );
 					body.OnPhysicsSync();
 					entity.Transform.Position.Set( 20, 0, 0 );
 					entity.Transform.Rotation.CopyFrom(
-						Quat.FromAxisAngle( Vec3.Up(), 1 ),
+						Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
 					);
 					body.OnPhysicsUpdate();
 				}
