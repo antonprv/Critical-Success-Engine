@@ -89,6 +89,39 @@ describe( "the native physics (desktop)", () => {
 	);
 
 	it.skipIf( !Library )(
+		"runs a Blender world through the real native bridge and can reset to Y-up",
+		() => {
+			const bridge = LoadNativePhysics( Library! );
+			const all = -1;
+			try {
+				expect( bridge.CreateWorldZUp ).toBeTypeOf( "function" );
+				bridge.CreateWorldZUp!( 0, 0, -10, 8, 1, false, 0.8, 2 );
+				const ground = bridge.AddBoxShape( 200, 200, 2 );
+				bridge.AddStaticBody( ground, 0, 0, -1, 0, 0, 0, 1, all, all, 1, 0 );
+				const capsule = bridge.AddCapsuleShape( 0.4, 1 );
+				const pitch = Math.SQRT1_2;
+				const character = bridge.AddKinematicBody( capsule, 0, 0, 2, pitch, 0, 0, pitch, all, all, 9, 1 );
+				const landed = bridge.MoveCharacter( character, 0, 0, 2, 0, 0, -10, 0.2, 0.4, 1, all, all, 4, 0.02, 45, 0.1 );
+				expect( landed[3] ).toBe( 1 );
+				expect( landed[6] ).toBeCloseTo( 1 );
+				expect( landed[2] ).toBeCloseTo( 0.9, 1 );
+
+				bridge.CreateWorld( 0, -10, 0, 8, 1, false, 0.8, 2 );
+				const legacyGround = bridge.AddBoxShape( 200, 2, 200 );
+				bridge.AddStaticBody( legacyGround, 0, -1, 0, 0, 0, 0, 1, all, all, 1, 0 );
+				const legacyCapsule = bridge.AddCapsuleShape( 0.4, 1 );
+				const legacyCharacter = bridge.AddKinematicBody( legacyCapsule, 0, 2, 0, 0, 0, 0, 1, all, all, 9, 1 );
+				const legacyLanded = bridge.MoveCharacter( legacyCharacter, 0, 2, 0, 0, -10, 0, 0.2, 0.4, 1, all, all, 4, 0.02, 45, 0.1 );
+				expect( legacyLanded[3] ).toBe( 1 );
+				expect( legacyLanded[5] ).toBeCloseTo( 1 );
+				expect( legacyLanded[1] ).toBeCloseTo( 0.9, 1 );
+			} finally {
+				bridge.DestroyWorld();
+			}
+		},
+	);
+
+	it.skipIf( !Library )(
 		"the real library: a box falls and rests on the ground, a sphere cast "
 			+ "hits an SDF chunk's triangles, a failing call is an Error",
 		() => {

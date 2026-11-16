@@ -61,6 +61,7 @@ namespace Physics.Wasm
 			_throwError = (delegate* unmanaged< nint, byte*, byte*, int >)Host( "napi_throw_error" );
 
 			Export( env, exports, "CreateWorld", &CreateWorld );
+			Export( env, exports, "CreateWorldZUp", &CreateWorldZUp );
 			Export( env, exports, "DestroyWorld", &DestroyWorld );
 			Export( env, exports, "AddBoxShape", &AddBoxShape );
 			Export( env, exports, "AddSphereShape", &AddSphereShape );
@@ -152,11 +153,26 @@ namespace Physics.Wasm
 		[UnmanagedCallersOnly]
 		private static nint CreateWorld( nint env, nint info ) => Run( env, info, &CreateWorld );
 
-		private static nint CreateWorld( ref Args a )
+		private static nint CreateWorld( ref Args a ) => CreateWorld( ref a, zUp: false );
+
+		[UnmanagedCallersOnly]
+		private static nint CreateWorldZUp( nint env, nint info ) => Run( env, info, &CreateWorldZUp );
+
+		private static nint CreateWorldZUp( ref Args a ) => CreateWorld( ref a, zUp: true );
+
+		private static nint CreateWorld( ref Args a, bool zUp )
 		{
 			// on the desktop the world steps on several threads (the browser's can't): CSE_PHYSICS_THREADS, or the default
 			PhysicsBridge.ThreadCount = int.TryParse( Environment.GetEnvironmentVariable( "CSE_PHYSICS_THREADS" ), out int threads ) ? threads : DefaultThreads;
-			PhysicsBridge.CreateWorld( a.D( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), PhysicsBridge.ThreadCount != 1, a.D( 6 ), a.D( 7 ) );
+			bool multithreading = PhysicsBridge.ThreadCount != 1;
+			if ( zUp )
+			{
+				PhysicsBridge.CreateWorldZUp( a.D( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), multithreading, a.D( 6 ), a.D( 7 ) );
+			}
+			else
+			{
+				PhysicsBridge.CreateWorld( a.D( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), multithreading, a.D( 6 ), a.D( 7 ) );
+			}
 			return a.Undefined();
 		}
 
