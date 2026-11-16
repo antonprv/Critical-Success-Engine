@@ -25,6 +25,7 @@ export const Part = {
 			scene.Instancing,
 			!!args[0].physicsPort && !!args[0].applyPhysicsPoses,
 			scene.InstanceUpload,
+			true,
 		);
 
 		registry.UseBatch( scene.WantsBatch() );

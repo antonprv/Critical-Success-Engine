@@ -253,6 +253,7 @@ export class PhysicsSnapshotWindow {
 	 */
 	public PreparePoses(
 		frameId: number, epoch: number, logicalStep: number, rawStep: number,
+		outputBlender = false,
 	): PhysicsPoseFrame | null {
 		const lease = this.Find( frameId );
 
@@ -274,7 +275,7 @@ export class PhysicsSnapshotWindow {
 
 		lease.Poses.Set(
 			a.Poses, b.Poses, epoch, logicalStep, rawStep,
-			a.Snapshot!.Step, b.Snapshot!.Step, basis,
+			a.Snapshot!.Step, b.Snapshot!.Step, basis, outputBlender,
 		);
 		return lease.Poses;
 	}

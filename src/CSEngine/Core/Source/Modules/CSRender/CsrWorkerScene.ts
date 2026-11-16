@@ -21,6 +21,7 @@ import {
 import { FMath } from "@cse/fastmath";
 import { DoubleSide, type Material } from "three/webgpu";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
+import { WriteLegacyPose } from "../../Engine/Math/WorldBasis";
 import { Trace } from "../../Engine/Diagnostics/Trace";
 import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
 import type {
@@ -96,6 +97,8 @@ export class CsrWorkerScene implements WorkerScene {
 	private _kick!: () => void;
 
 	private _channel: MessageChannel | null = null;
+
+	private readonly _cameraDrawPose: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
 
 	/**
 	 * The shared instance table for this scene's pools. WebGPU stores it;
@@ -186,7 +189,9 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 
 	public PoseCamera( pose: CameraPose ): void {
-		this.Csr.PoseCamera( pose.transform, pose.fov );
+		// CsScene's camera is shared with the Y-up SDF receiver and its draw passes.
+		WriteLegacyPose( pose.transform, 0, this._cameraDrawPose, 0 );
+		this.Csr.PoseCamera( this._cameraDrawPose, pose.fov );
 	}
 
 	/** r.VSync 0: t.MaxFPS, not the display. */
@@ -569,6 +574,7 @@ export class CsrRegistry implements WorkerRegistry {
 	private _direct = new Uint8Array( 0 );
 
 	private readonly _sampledPose = new Float64Array( 7 );
+	private readonly _drawPose = new Float64Array( 7 );
 
 	private _directCount = 0;
 
@@ -626,7 +632,7 @@ export class CsrRegistry implements WorkerRegistry {
 		const slots = bindings.Slots;
 		const records = bindings.Records;
 		const poses = snapshots.PreparePoses(
-			frameId, epoch, logicalStep, rawStep,
+			frameId, epoch, logicalStep, rawStep, this._blenderPoses,
 		);
 		let applied = 0;
 
@@ -772,6 +778,8 @@ export class CsrRegistry implements WorkerRegistry {
 		private readonly _pooled = true,
 		private readonly _directPhysics = false,
 		private readonly _upload: GpuInstanceUpload | null = null,
+		/** Worker input uses Blender poses. Direct legacy callers can omit this. */
+		private readonly _blenderPoses = false,
 	) {
 		// what changed in the pools goes to the GPU once, before a frame,
 		// then the camera drops slots that are wholly outside (forEach with
@@ -854,6 +862,11 @@ export class CsrRegistry implements WorkerRegistry {
 			if ( mesh.shape !== RendMesh.Light ) {
 				this.SeedLogicPose( slot, transform, 0 );
 			}
+		}
+		if ( this._blenderPoses ) {
+			const drawPose: FlatTransform = [...transform];
+			WriteLegacyPose( transform, 0, drawPose, 0 );
+			transform = drawPose;
 		}
 		switch ( mesh.shape ) {
 			case RendMesh.Triangles:
@@ -1051,6 +1064,9 @@ export class CsrRegistry implements WorkerRegistry {
 				continue;
 			}
 			const id = this._idBySlot[slot]!;
+			if ( this._blenderPoses ) {
+				WriteLegacyPose( view, base + 1, view, base + 1 );
+			}
 
 			if ( "Pool" in entry ) {
 				entry.Pool.SetPose(
@@ -1099,7 +1115,7 @@ export class CsrRegistry implements WorkerRegistry {
 			if ( this._direct[slot] !== 1 ) {
 				// Keep the ordinary pooled frame path in place. Passing seven
 				// doubles through another helper can prevent its hot inlining.
-				if ( "Pool" in entry ) {
+				if ( "Pool" in entry && !this._blenderPoses ) {
 					entry.Pool.SetPose(
 						entry.Slot,
 						view[base + 1]!, view[base + 2]!, view[base + 3]!,
@@ -1116,6 +1132,11 @@ export class CsrRegistry implements WorkerRegistry {
 	private SetPose( slot: number, view: Float64Array, at: number ): void {
 		const entry = this._bySlot[slot]!;
 		const id = this._idBySlot[slot]!;
+		if ( this._blenderPoses ) {
+			WriteLegacyPose( view, at, this._drawPose, 0 );
+			view = this._drawPose;
+			at = 0;
+		}
 
 		if ( "Pool" in entry ) {
 			entry.Pool.SetPose(

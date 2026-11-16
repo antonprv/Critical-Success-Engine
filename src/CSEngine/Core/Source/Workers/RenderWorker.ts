@@ -14,7 +14,7 @@ import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../Engine/Diagnostics/Trace";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
-import { WriteLegacyPose } from "../Engine/Math/WorldBasis";
+import { WriteBlenderPose } from "../Engine/Math/WorldBasis";
 import type {
 	CameraPose,
 	GameLogicToRenderMessage,
@@ -82,8 +82,8 @@ function ReadCamera(
 	if ( frame.length < at + CAMERA_STRIDE || frame[at] !== 1 ) {
 		return null;
 	}
-	if ( basis === "blender" ) {
-		WriteLegacyPose( frame, at + 1, frameCamera.transform, 0 );
+	if ( basis !== "blender" ) {
+		WriteBlenderPose( frame, at + 1, frameCamera.transform, 0 );
 	} else {
 		for ( let k = 0; k < 7; k++ ) {
 			frameCamera.transform[k] = frame[at + 1 + k]!;
@@ -331,8 +331,8 @@ function HandleGameLogicMessage(
 
 	switch ( message.operation ) {
 		case RendOp.SpawnEntity:
-			if ( message.basis === "blender" ) {
-				WriteLegacyPose( message.transform, 0, message.transform, 0 );
+			if ( message.basis !== "blender" ) {
+				WriteBlenderPose( message.transform, 0, message.transform, 0 );
 			}
 			registry.Spawn(
 				message.entityId,
@@ -386,10 +386,10 @@ function HandleGameLogicMessage(
 				const frame = new Float64Array( message.buffer );
 
 				if ( message.entityCount > 0 ) {
-					if ( message.basis === "blender" ) {
+					if ( message.basis !== "blender" ) {
 						for ( let i = 0; i < message.entityCount; i++ ) {
 							const at = i * TRANSFORM_STRIDE + 1;
-							WriteLegacyPose( frame, at, frame, at );
+							WriteBlenderPose( frame, at, frame, at );
 						}
 					}
 					registry.ApplyTransformBatch( frame, message.entityCount );

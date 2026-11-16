@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Quat } from "../../Engine/Math/Quat";
-import { WriteLegacyPose } from "../../Engine/Math/WorldBasis";
+import { WriteBlenderPose, WriteLegacyPose } from "../../Engine/Math/WorldBasis";
 import type { PhysicsPoseIndex } from "./PhysicsPoseIndex";
 
 /**
@@ -14,6 +14,7 @@ export class PhysicsPoseFrame {
 	private _b: PhysicsPoseIndex | null = null;
 
 	private _blender = false;
+	private _outputBlender = false;
 
 	/** epoch, logical time, raw time, first step, last step, alpha. */
 	private readonly _time = new Float64Array( 6 );
@@ -31,10 +32,12 @@ export class PhysicsPoseFrame {
 		a: PhysicsPoseIndex, b: PhysicsPoseIndex, epoch: number,
 		logical: number, raw: number, first: number, last: number,
 		basis?: "blender",
+		outputBlender = false,
 	): void {
 		this._a = a;
 		this._b = b;
 		this._blender = basis === "blender";
+		this._outputBlender = outputBlender;
 		this._time[0] = epoch;
 		this._time[1] = logical;
 		this._time[2] = raw;
@@ -97,13 +100,10 @@ export class PhysicsPoseFrame {
 				&& a[from + 5] === b[to + 5] && a[from + 6] === b[to + 6]
 				&& a[from + 7] === b[to + 7] && a[from + 8] === b[to + 8]
 				&& a[from + 9] === b[to + 9] ) ) {
-			if ( this._blender ) {
-				WriteLegacyPose( a, from + 3, out, offset );
-			} else {
-				for ( let k = 0; k < 7; k++ ) {
-					out[offset + k] = a[from + 3 + k]!;
-				}
+			for ( let k = 0; k < 7; k++ ) {
+				out[offset + k] = a[from + 3 + k]!;
 			}
+			this.ConvertPose( out, offset );
 			return true;
 		}
 		const alpha = time[5]!;
@@ -117,9 +117,14 @@ export class PhysicsPoseFrame {
 			this._rotations[k + 4] = b[to + 6 + k]!;
 		}
 		Quat.NlerpInto( this._rotations, 0, 4, alpha, out, offset + 3 );
-		if ( this._blender ) {
-			WriteLegacyPose( out, offset, out, offset );
-		}
+		this.ConvertPose( out, offset );
 		return true;
+	}
+
+	private ConvertPose( out: Float64Array, offset: number ): void {
+		if ( this._blender !== this._outputBlender ) {
+			const convert = this._outputBlender ? WriteBlenderPose : WriteLegacyPose;
+			convert( out, offset, out, offset );
+		}
 	}
 }

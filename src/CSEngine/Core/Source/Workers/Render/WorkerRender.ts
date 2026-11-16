@@ -20,6 +20,7 @@ export interface WorkerScene {
 	readonly GpuInfo: Record<string, unknown>;
 	Resize( width: number, height: number, devicePixelRatio: number ): void;
 	SetClearColor( r: number, g: number, b: number ): void;
+	/** Camera pose in Blender world axes. */
 	PoseCamera( pose: CameraPose ): void;
 	/** r.VSync 0: t.MaxFPS, not the display. */
 	Uncap(): void;
@@ -75,6 +76,6 @@ export interface WorkerRegistry {
 	SetVisible( entityId: number, visible: boolean ): void;
 	SetColor( entityId: number, color: Tuple3 ): void;
 	Clear(): void;
-	/** A frame's poses (TRANSFORM_STRIDE doubles each, by slot), in place. */
+	/** Blender-world poses (TRANSFORM_STRIDE doubles each, by slot), in place. */
 	ApplyTransformBatch( frame: Float64Array, entityCount: number ): void;
 }

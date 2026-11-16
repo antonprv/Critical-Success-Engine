@@ -301,7 +301,7 @@ describe( "the render worker's scene on CSRender", () => {
 			rhiMaxPending: 1, rhiSubmitMs: 0.5,
 		} );
 		scene.SetClearColor( 1, 0, 0 );
-		scene.PoseCamera( { transform: [ 1, 2, 3, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
+		scene.PoseCamera( { transform: [ 1, -3, 2, 0, 0, 0, 1 ], fov: Math.PI / 3 } );
 		expect( scene.Csr.Camera.position.toArray() ).toEqual( [ 1, 2, 3 ] );
 		// a zero height: no division by it
 		scene.Resize( 10, 0, 1 );
@@ -674,13 +674,13 @@ describe( "the game's entities in CSRender", () => {
 	const Pose: [ number, number, number, number, number, number, number ] = [ 0, 0, 0, 0, 0, 0, 1 ];
 
 	/** A registry on a scene of its own, its models loaded by the test. */
-	function Registry( directPhysics = false, upload: GpuInstanceUpload | null = null, pooled = true ) {
+	function Registry( directPhysics = false, upload: GpuInstanceUpload | null = null, pooled = true, blenderPoses = false ) {
 		const scene = new CsScene();
 		const loads: { url: string; resolve: ( model: CsModel ) => void; reject: ( error: Error ) => void; }[] = [];
 		const Load = vi.fn( ( url: string ) => new Promise<CsModel>( ( resolve, reject ) => loads.push( { url, resolve, reject } ) ) );
 		const MakeModels = vi.fn( async () => ( { Load } as unknown as CsModels ) );
 
-		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels, pooled, directPhysics, upload ) };
+		return { scene, loads, Load, MakeModels, registry: new CsrRegistry( scene, MakeModels, pooled, directPhysics, upload, blenderPoses ) };
 	}
 
 	/** Complete snapshots on the same bounded receiver used by RenderWorker. */
@@ -690,10 +690,11 @@ describe( "the game's entities in CSRender", () => {
 			postMessage: vi.fn(),
 		};
 		const window = new PhysicsSnapshotWindow( port as unknown as MessagePort );
-		const Send = ( step: number, records: number[][], epoch = 3 ): void => {
+		const Send = ( step: number, records: number[][], epoch = 3, basis?: "blender" ): void => {
 			port.onmessage!( { data: {
 				Type: "snapshot", Id: step + 1, Epoch: epoch, Step: step,
 				Format: "render-poses", BodyCount: records.length,
+				...( basis ? { Basis: basis } : {} ),
 				Buffer: new Float64Array( records.flat() ).buffer, Copied: false,
 			} } );
 		};
@@ -861,6 +862,23 @@ describe( "the game's entities in CSRender", () => {
 		expect( registry.Describe( 42 )!.Position[0] ).toBe( 2.5 );
 		registry.Clear();
 		expect( registry.PhysicsPoseResources["PhysicsPoses.active"] ).toBe( 0 );
+	} );
+
+	it( "keeps Blender logic fallback poses when a direct physics lease ends", () => {
+		const { registry } = Registry( true, null, true, true );
+		const { window, Send } = Snapshots();
+		registry.Spawn( 42, Box, [1, 3, 2, 0, 0, 0, 1], undefined, 0 );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [1, 2, -3] );
+		Bind( registry );
+		Send( 70, [[0, 42, 7, 2, 4, 6, 0, 0, 0, 1]], 3, "blender" );
+		Send( 71, [[0, 42, 7, 4, 8, 10, 0, 0, 0, 1]], 3, "blender" );
+		window.Retain( 1 );
+		registry.ApplyPhysicsPoses( window, 1, 3, 2.5, 70.5 );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [3, 8, -6] );
+		registry.ApplyTransformBatch( Float64Array.of( 0, 9, 7, 5, 0, 0, 0, 1 ), 1 );
+		window.Release( 1 );
+		registry.ApplyPhysicsPoses( window, 2, 3, 3, 72 );
+		expect( registry.Describe( 42 )!.Position ).toEqual( [9, 5, -7] );
 	} );
 
 	for ( const directPhysics of [false, true] ) {

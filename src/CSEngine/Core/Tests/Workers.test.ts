@@ -1706,8 +1706,8 @@ describe( "RenderWorker", () => {
 		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1, basis: "blender" } );
 		scene.loop!();
 		const poses = registry.ApplyTransformBatch.mock.calls[0]![0] as Float64Array;
-		expect( Array.from( poses.slice( 0, 8 ) ) ).toEqual( [5, 1, 2, 3, 0, q, 0, q] );
-		expect( scene.PoseCamera ).toHaveBeenCalledWith( { transform: [4, 5, 6, 0, q, 0, q], fov: 0.8 } );
+		expect( Array.from( poses.slice( 0, 8 ) ) ).toEqual( [5, 1, -3, 2, 0, 0, q, q] );
+		expect( scene.PoseCamera ).toHaveBeenCalledWith( { transform: [4, -6, 5, 0, 0, q, q], fov: 0.8 } );
 		expect( ( port.sent as { type: RenderMsg; }[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest ) ).toHaveLength( 3 );
 		// no camera in this scene
 		const without = Float64Array.of( 5, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ).buffer;
@@ -1731,7 +1731,7 @@ describe( "RenderWorker", () => {
 		port.Receive( { operation: RendOpType.RemoveEntity, entityId: 1 } );
 		port.Receive( { operation: RendOpType.SetEnvironment, clearColor: [ 0.1, 0.2, 0.3 ] } );
 		port.Receive( { operation: RendOpType.Sync, token: 9 } );
-		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [1, 2, 3, 0, 0, 0, 1], [ 1, 0, 0 ], undefined );
+		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [1, -3, 2, 0, 0, 0, 1], [ 1, 0, 0 ], undefined );
 		expect( registry.SetVisible ).toHaveBeenCalledWith( 1, false );
 		expect( registry.SetColor ).toHaveBeenCalledWith( 1, [ 0, 1, 0 ] );
 		expect( registry.Remove ).toHaveBeenCalledWith( 1 );
