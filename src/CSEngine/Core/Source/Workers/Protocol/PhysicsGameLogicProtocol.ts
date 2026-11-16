@@ -73,6 +73,8 @@ export interface CharacterMoverDescriptor {
 export interface PhysicsWorldSettingsDescriptor {
 	/** With Z up, all positions, velocities and normals use the Blender world basis. */
 	zUp?: boolean;
+	/** Transitional game/renderer ports still exchange Y-up data with a Z-up solver. */
+	legacyGameCoordinates?: boolean;
 	gravity: Tuple3;
 	velocityIterations?: number;
 	substeps?: number;

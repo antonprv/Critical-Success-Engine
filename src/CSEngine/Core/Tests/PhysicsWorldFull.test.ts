@@ -98,9 +98,9 @@ const Capsule: PhysicsShapeDescriptor = {
 	cylinderLength: 1,
 };
 
-function Setup() {
+function Setup( renderPoses = false ) {
 	const bridge = MakeBridge();
-	const world = new PhysicsWorld( bridge as unknown as PhysicsBridgeExports );
+	const world = new PhysicsWorld( bridge as unknown as PhysicsBridgeExports, renderPoses );
 	world.CreateWorld( { gravity: [0, -20, 0] } );
 	const replies: PhysicsToGameLogicMessage[] = [];
 	const apply = ( ...commands: PhysicsCommand[] ): void => (
@@ -160,6 +160,59 @@ describe(
 			world.Step( 1 / 60 );
 			world.Step( 1 / 60 );
 			expect( world.StepIndex ).toBe( 2 );
+		} );
+
+		it( "resets with the legacy export if a cached bridge cannot create the preferred world", () => {
+			const warn = vi.spyOn( console, "warn" ).mockImplementation( () => undefined );
+			try {
+				const bridge = MakeBridge();
+				const { CreateWorldZUp: _missing, ...legacy } = bridge;
+				const world = new PhysicsWorld( legacy as unknown as PhysicsBridgeExports );
+				world.CreateWorld( { gravity: [0, -10, 0], zUp: true, legacyGameCoordinates: true } );
+				expect( bridge.CreateWorld ).toHaveBeenCalledWith( 0, -10, 0, 8, 1, false, 0.8, 2 );
+			} finally {
+				warn.mockRestore();
+			}
+		} );
+
+		it( "rotates all three game axes into the solver and restores poses for both consumers", () => {
+			const { world, bridge, apply, spawn, replies } = Setup( true );
+			apply( {
+				operation: PhysOpType.ResetWorld,
+				settings: { gravity: [1, -20, -2], zUp: true, legacyGameCoordinates: true },
+			} );
+			expect( bridge.CreateWorldZUp ).toHaveBeenCalledWith( 1, 2, -20, 8, 1, false, 0.8, 2 );
+			const s = Math.SQRT1_2;
+			spawn( 21, PhysBodyType.Dynamic, Box, {
+				transform: [2, 3, -4, 0, s, 0, s], renderSlot: 2, renderVersion: 1,
+			} );
+			const nativeSpawn = bridge.AddDynamicBody.mock.calls[0]!;
+			expect( nativeSpawn.slice( 1, 4 ) ).toEqual( [2, 4, 3] );
+			for ( const component of nativeSpawn.slice( 4, 8 ) ) expect( component ).toBeCloseTo( 0.5 );
+			const handle = bridge.AddDynamicBody.mock.results[0]!.value;
+			apply(
+				{ operation: PhysOpType.SetLinearVelocity, entityId: 21, velocity: [5, 6, -7] },
+				{ operation: PhysOpType.ApplyImpulse, entityId: 21, impulse: [1, 2, -3], offset: [4, 5, -6] },
+				{ operation: PhysOpType.Query, queryId: 1, query: {
+					type: PhysQueryType.SweepSphere, origin: [2, 3, -4], direction: [0, 0, -1],
+					maxDistance: 10, radius: 0.25, layer: 1, mask: -1,
+				} },
+			);
+			expect( bridge.SetLinearVelocity ).toHaveBeenCalledWith( handle, 5, 7, 6 );
+			expect( bridge.ApplyImpulse ).toHaveBeenCalledWith( handle, 1, 3, 2, 4, 6, 5 );
+			expect( bridge.SweepSphereCast.mock.calls[0]?.slice( 0, 6 ) ).toEqual( [2, 4, 3, 0, 1, 0] );
+			const answer = replies.at( -1 );
+			if ( answer?.state !== PhysState.QueryResult ) throw new Error( "Expected the sphere sweep result." );
+			expect( Array.from( answer.results.slice( 2, 11 ) ) ).toEqual( [1, 3, -2, 4, 6, -5, 0, 0, -1] );
+
+			bridge.Step.mockReturnValueOnce( BridgeView( Float64Array.of(
+				handle, 2, 4, 3, 0.5, 0.5, 0.5, 0.5, 5, 7, 6, 8, 10, 9,
+			) ) );
+			const snapshot = new Float64Array( world.Step( 1 / 60 ).bodies );
+			expect( Array.from( snapshot.slice( 0, 4 ) ) ).toEqual( [21, 2, 3, -4] );
+			expect( snapshot[5] ).toBeCloseTo( s );
+			expect( Array.from( snapshot.slice( 8, 14 ) ) ).toEqual( [5, 6, -7, 8, 9, -10] );
+			expect( Array.from( world.RenderPoses!.Data.slice( 3, 6 ) ) ).toEqual( [2, 3, -4] );
 		} );
 
 		it(

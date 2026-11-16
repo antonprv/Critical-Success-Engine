@@ -142,7 +142,7 @@ export class SceneManager {
 
 		const resets = Task.WhenAll( [
 			this._engine.Physics.ResetWorld(
-				{ gravity: manifest.gravity ?? [...DefaultGravity] },
+				{ gravity: manifest.gravity ?? [...DefaultGravity], zUp: true, legacyGameCoordinates: true },
 			),
 			this._engine.Render.Sync(),
 		] ).then( () => undefined );

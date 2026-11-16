@@ -43,7 +43,11 @@ The worker can request Blender coordinates with `zUp: true` when creating
 or resetting a world. The WASM host then calls `CreateWorldZUp`. Supply
 gravity, poses, forces, query directions, and mesh vertices in that world
 basis. Snapshots and query results use the same basis. The regular
-`CreateWorld` export remains available for Y-up callers.
+`CreateWorld` export remains available for Y-up callers. Scene loading
+uses `zUp: true` with `legacyGameCoordinates: true` while the game and
+renderer still use Y-up. The worker converts commands on entry and
+returns poses and query results in the caller's basis. Cached bridges
+without the Z-up export use Y-up in this compatibility mode.
 
 ## AOT profile
 

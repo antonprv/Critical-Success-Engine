@@ -710,6 +710,7 @@ describe( "GameLogicRuntime", () => {
 			// thing physics hears is the reset - nothing from the old scene can
 			// reach the new world.
 			expect( commands[0]?.operation ).toBe( PhysOpType.ResetWorld );
+			expect( commands[0] ).toMatchObject( { settings: { zUp: true, legacyGameCoordinates: true } } );
 			expect(
 				commands.some( ( c ) => c.operation === PhysOpType.RemoveBody ),
 			).toBe( false );

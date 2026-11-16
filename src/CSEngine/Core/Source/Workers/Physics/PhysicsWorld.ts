@@ -8,6 +8,7 @@ import type {
 import { Logger } from "../../Logging/Logger";
 import { Quat } from "../../Engine/Math/Quat";
 import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
+import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
 import {
 	PhysBodyType,
 	PhysObjectKind,
@@ -38,6 +39,26 @@ import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 
 type Tuple3 = [number, number, number];
+
+/** Rotate one vector in place. A world-basis swap is a quarter turn about X. */
+function RotateBasis( data: Float64Array | FlatTransform, at: number, toBlender: boolean ): void {
+	const y = data[at + 1]!;
+	const z = data[at + 2]!;
+	data[at + 1] = toBlender && z !== 0 ? -z : z;
+	data[at + 2] = !toBlender && y !== 0 ? -y : y;
+}
+
+/** Keep the collider's local frame and rotate its pose into the destination world. */
+function RotateColliderPose( data: Float64Array | FlatTransform, at: number, toBlender: boolean ): void {
+	RotateBasis( data, at, toBlender );
+	const sin = toBlender ? Math.SQRT1_2 : -Math.SQRT1_2;
+	const cos = Math.SQRT1_2;
+	const x = data[at + 3]!, y = data[at + 4]!, z = data[at + 5]!, w = data[at + 6]!;
+	data[at + 3] = cos * x + sin * w;
+	data[at + 4] = cos * y - sin * z;
+	data[at + 5] = cos * z + sin * y;
+	data[at + 6] = cos * w - sin * x;
+}
 
 /** Snapshot buffers kept for reuse: a few steps can be in flight at once. */
 const SnapshotPoolSize = 6;
@@ -203,10 +224,17 @@ export class PhysicsWorld {
 	//#region World lifecycle
 
 	private _zUp = false;
+	private _legacyGameCoordinates = false;
 
 	public CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void {
-		const [gx, gy, gz] = settings.gravity;
-		const create = settings.zUp ? this._bridge.CreateWorldZUp : this._bridge.CreateWorld;
+		let zUp = settings.zUp === true;
+		if ( zUp && !this._bridge.CreateWorldZUp && settings.legacyGameCoordinates ) {
+			Logger.LogWarning( "[PhysicsWorld] Bridge has no Z-up export. Using Y-up for this session." );
+			zUp = false;
+		}
+		const legacyGameCoordinates = zUp && settings.legacyGameCoordinates === true;
+		const [gx, gy, gz] = legacyGameCoordinates ? LegacyToBlenderVector( settings.gravity ) : settings.gravity;
+		const create = zUp ? this._bridge.CreateWorldZUp : this._bridge.CreateWorld;
 		if ( !create ) {
 			throw new Error( "The physics WASM build does not support Z-up worlds." );
 		}
@@ -219,7 +247,8 @@ export class PhysicsWorld {
 			settings.frictionCoefficient ?? 0.8,
 			settings.maximumRecoveryVelocity ?? 2,
 		);
-		this._zUp = settings.zUp === true;
+		this._zUp = zUp;
+		this._legacyGameCoordinates = legacyGameCoordinates;
 
 		this._entities.clear();
 		this._renderVersion = 0;
@@ -402,6 +431,7 @@ export class PhysicsWorld {
 				if ( size === 1 ) {
 					this.ApplyObject( objects![object++]! );
 				} else {
+					if ( this._legacyGameCoordinates ) this.RotateCommand( operation, data, i + 1 );
 					this.ApplyCommand( operation, data, i + 1, reply );
 				}
 			} catch ( error ) {
@@ -413,6 +443,37 @@ export class PhysicsWorld {
 			i += size;
 		}
 		this.SendAnswers( reply );
+	}
+
+	/** Buffers belong to the worker until returned to the writer for reuse. */
+	private RotateCommand( operation: PhysOpType, data: Float64Array, at: number ): void {
+		switch ( operation ) {
+			case PhysOpType.SetPose:
+			case PhysOpType.SetKinematicTarget:
+				RotateColliderPose( data, at + 1, true );
+				break;
+			case PhysOpType.ApplyImpulse:
+				RotateBasis( data, at + 4, true );
+				RotateBasis( data, at + 1, true );
+				break;
+			case PhysOpType.SetLinearVelocity:
+			case PhysOpType.SetAngularVelocity:
+			case PhysOpType.MoveCharacter:
+				RotateBasis( data, at + 1, true );
+				break;
+			case PhysOpType.CharacterIntent:
+				RotateBasis( data, at + 1, true );
+				RotateBasis( data, at + 8, true );
+				break;
+			case PhysOpType.Query: {
+				const type = data[at + 1];
+				if ( type === PhysQueryType.AwakeState ) break;
+				const origin = at + ( type === PhysQueryType.SweepProjectile ? 3 : 2 );
+				RotateBasis( data, origin, true );
+				RotateBasis( data, origin + 3, true );
+				break;
+			}
+		}
 	}
 
 	/** The answers to the queries so far, in one message. */
@@ -591,7 +652,7 @@ export class PhysicsWorld {
 				this.CreateWorld( command.settings );
 				break;
 			case PhysOpType.SdfChunk:
-				this.SetSdfChunk( command );
+				this.SetSdfChunk( command, this._legacyGameCoordinates );
 				break;
 			case PhysOpType.RemoveSdfChunk:
 				this.RemoveSdfChunk( command.key );
@@ -756,9 +817,17 @@ export class PhysicsWorld {
 			upright ? Math.SQRT1_2 : p[6]!,
 		);
 		if ( body.renderIndex >= 0 ) {
-			this.RenderPoses!.WritePose( body.renderIndex, pose, at );
+			if ( this._legacyGameCoordinates ) {
+				const renderPose: FlatTransform = [
+					pose[at]!, pose[at + 1]!, pose[at + 2]!, pose[at + 3]!,
+					pose[at + 4]!, pose[at + 5]!, pose[at + 6]!,
+				];
+				RotateColliderPose( renderPose, 0, false );
+				this.RenderPoses!.WritePose( body.renderIndex, renderPose, 0 );
+			} else {
+				this.RenderPoses!.WritePose( body.renderIndex, pose, at );
+			}
 		}
-
 
 		if ( character ) {
 			character.position[0] = pose[at]!;
@@ -893,6 +962,12 @@ export class PhysicsWorld {
 		}
 
 		const shape = this.ResolveShape( command.shape, command.mass ?? 1 );
+		const renderTransform = command.transform;
+		if ( this._legacyGameCoordinates ) {
+			const transform: FlatTransform = [...command.transform];
+			RotateColliderPose( transform, 0, true );
+			command = { ...command, transform };
+		}
 		if ( this._zUp && command.bodyType === PhysBodyType.Kinematic && shape.capsule ) {
 			const [x, y, z] = command.transform;
 			command = { ...command, transform: [x, y, z, Math.SQRT1_2, 0, 0, Math.SQRT1_2] };
@@ -921,7 +996,7 @@ export class PhysicsWorld {
 			&& command.renderVersion > 0 ) {
 			entry.renderIndex = this.RenderPoses.Add(
 				command.renderSlot, command.entityId, command.renderVersion,
-				command.transform,
+				renderTransform,
 			);
 		}
 		this._entities.set( command.entityId, entry );
@@ -1245,7 +1320,7 @@ export class PhysicsWorld {
 					answers[answer + 2] = d[q + 1]!;
 					answers[answer + 3] = d[q + 2]!;
 					answers[answer + 4] = d[q + 3]!;
-					answers[answer + 9] = 1;
+					answers[answer + ( this._zUp ? 10 : 9 )] = 1;
 					break;
 				}
 				this._bridge.SweepProjectile(
@@ -1271,6 +1346,9 @@ export class PhysicsWorld {
 					: 0;
 				break;
 			}
+		}
+		if ( this._legacyGameCoordinates && d[at + 1] !== PhysQueryType.AwakeState ) {
+			for ( const offset of [2, 5, 8] ) RotateBasis( answers, answer + offset, false );
 		}
 	}
 
@@ -1386,6 +1464,11 @@ export class PhysicsWorld {
 			} else {
 				PhysicsWorld.EntityOrigin( entry, bodies, base );
 			}
+			if ( this._legacyGameCoordinates ) {
+				RotateColliderPose( bodies, base + 1, false );
+				RotateBasis( bodies, base + 8, false );
+				RotateBasis( bodies, base + 11, false );
+			}
 			if ( entry.renderIndex >= 0 ) {
 				this.RenderPoses!.WritePose(
 					entry.renderIndex,
@@ -1447,6 +1530,10 @@ export class PhysicsWorld {
 			characters.set( c.floorNormal, base + 2 );
 			characters[base + 5] = c.groundEntityId;
 			characters.set( c.velocity, base + 6 );
+			if ( this._legacyGameCoordinates ) {
+				RotateBasis( characters, base + 2, false );
+				RotateBasis( characters, base + 6, false );
+			}
 			characterCount++;
 		}
 		return { characters, characterCount };

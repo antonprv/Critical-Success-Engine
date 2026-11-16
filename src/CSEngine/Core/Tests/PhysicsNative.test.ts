@@ -9,6 +9,7 @@ import {
 } from "../Source/Workers/Physics/PhysicsNativeBridge";
 import { ReadView } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
+import { PhysBodyType, PhysObjectKind, PhysOpType, PhysShape } from "../Source/Workers/Common/CommonEnums";
 
 /**
  * The native physics library, when it was published here (dotnet publish -c
@@ -86,6 +87,47 @@ describe( "the native physics (desktop)", () => {
 				),
 			)
 				.toThrow();
+		},
+	);
+
+	it.skipIf( !Library )(
+		"steps legacy game commands in a Blender solver and publishes the same pose to the game and renderer",
+		() => {
+			const bridge = LoadNativePhysics( Library! );
+			const world = new PhysicsWorld( bridge, true );
+			try {
+				world.ApplyCommands( [
+					{ operation: PhysOpType.ResetWorld, settings: {
+						gravity: [0, -10, 0], zUp: true, legacyGameCoordinates: true,
+					} },
+					{ operation: PhysOpType.SpawnBody, entityId: 1, bodyType: PhysBodyType.Static,
+						shape: { shape: PhysShape.Box, size: [20, 1, 20] },
+						transform: [0, -0.5, 0, 0, 0, 0, 1], layer: 1, mask: -1, objectKind: PhysObjectKind.Solid,
+					},
+					{ operation: PhysOpType.SpawnBody, entityId: 2, bodyType: PhysBodyType.Dynamic,
+						shape: { shape: PhysShape.Box, size: [1, 1, 1] },
+						transform: [2, 3, -4, 0, 0, 0, 1], layer: 1, mask: -1, objectKind: PhysObjectKind.Solid,
+						renderSlot: 5, renderVersion: 1,
+					},
+				], () => undefined );
+				const airborne = world.Step( 1 / 60 );
+				expect( Array.from( new Float64Array( airborne.bodies ).slice( 1, 4 ) ) )
+					.toEqual( Array.from( world.RenderPoses!.Data.slice( 3, 6 ) ) );
+				for ( let i = 0; i < 180; i++ ) world.Step( 1 / 60 );
+				expect( bridge.GetBodyPose( 1 )[0] ).toBeCloseTo( 2, 2 );
+				expect( bridge.GetBodyPose( 1 )[1] ).toBeCloseTo( 4, 2 );
+				expect( bridge.GetBodyPose( 1 )[2] ).toBeCloseTo( 0.5, 2 );
+				expect( world.RenderPoses!.Data[4] ).toBeCloseTo( 0.5, 2 );
+				expect( world.RenderPoses!.Data[5] ).toBeCloseTo( -4, 2 );
+
+				world.ApplyCommands( [
+					{ operation: PhysOpType.ResetWorld, settings: { gravity: [0, -10, 0] } },
+				], () => undefined );
+				expect( world.RenderPoses!.Count ).toBe( 0 );
+				expect( world.Step( 1 / 60 ).bodyCount ).toBe( 0 );
+			} finally {
+				bridge.DestroyWorld();
+			}
 		},
 	);
 
