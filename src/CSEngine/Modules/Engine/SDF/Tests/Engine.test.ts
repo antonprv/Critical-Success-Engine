@@ -24,7 +24,7 @@ import {
 
 	type ToSdfWorker,
 } from "../Source/Index";
-import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
+import { CopyVolumePart, type SdfVolumeData } from "../Source/Engine/SdfVolumeData";
 import { FakeWorker } from "./FakeWorker";
 
 const Bake: SdfBakeSource = {
@@ -405,16 +405,12 @@ describe( "SdfWorkerHost", () => {
 			wired.client.Tick( [ 0, 0, 0 ] );
 			expect( volumes() ).toHaveLength( 2 );
 
-			// only the slices the edit changed (here all of them: it reaches
-			// past the box), from the first of them
 			const second = volumes()[1]!.Volume;
-			const slice = nx * ny * 4;
-			const from = ( second.First ?? 0 ) * slice;
-
-			expect( second.Data.length % slice ).toBe( 0 );
-			expect( second.Data ).not.toEqual(
-				first.Volume.Data.slice( from, from + second.Data.length ),
-			);
+			expect( first.Volume.Basis ).toBe( "blender" );
+			expect( second.Basis ).toBe( "blender" );
+			const updated = first.Volume.Data.slice();
+			CopyVolumePart( updated, second );
+			expect( updated ).not.toEqual( first.Volume.Data );
 		},
 	);
 

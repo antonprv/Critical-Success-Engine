@@ -16,7 +16,7 @@ import type { CsPassDraw, CsScene, CsShading } from "@cse/render";
 import type { RenderToSdf, SdfToRender } from "../Engine/SdfProtocol";
 import { MAX_DYNAMIC_EDITS } from "../Edits/SdfDynamicEdits";
 import {
-	CopyVolumePart, RegionOf, type SdfVolumeData,
+	CopyVolumePart, RegionOf, ReorientVolume, type SdfVolumeData,
 } from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
 import { CsSdfGrassLayer } from "./CsSdfGrassLayer";
@@ -611,6 +611,7 @@ export class CsSdfRenderReceiver {
 
 	/** A volume, or the slices of it that changed, into the whole one. */
 	private TakeVolume( part: SdfVolumeData ): boolean {
+		part = ReorientVolume( part, "legacy" );
 		const [ nx, ny, nz ] = part.Resolution;
 		const [ x, y, z, width, height, depth ] = RegionOf( part );
 		const volume = this._volume;

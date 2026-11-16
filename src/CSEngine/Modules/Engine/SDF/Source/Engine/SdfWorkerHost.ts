@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
+import { ReorientVolume } from "./SdfVolumeData";
 import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { DenseSdfGrid } from "../Bricks/DenseGrid";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
@@ -335,19 +336,19 @@ export class SdfWorkerHost {
 		epoch: number,
 		volume: DenseSdfGrid,
 	): void {
-		const data = volume.Data.slice();
+		const part = ReorientVolume( {
+			Data: volume.Data,
+			Resolution: volume.Resolution,
+			Min: volume.Min,
+			Spacing: volume.Spacing,
+			Range: volume.Range,
+		}, "blender" );
 
 		this._ports.ToRender( {
 			Type: "volume",
 			Epoch: epoch,
-			Volume: {
-				Data: data,
-				Resolution: volume.Resolution,
-				Min: volume.Min,
-				Spacing: volume.Spacing,
-				Range: volume.Range,
-			},
-		}, [ data.buffer ] );
+			Volume: part,
+		}, [ part.Data.buffer as ArrayBuffer ] );
 	}
 
 	private async Base( scene: SdfSceneDescriptor ): Promise<SdfFoldBase> {
@@ -416,9 +417,10 @@ export class SdfWorkerHost {
 		if ( volume ) {
 			loaded.VolumeVersion = volume.Version;
 			if ( volume.Volumes.length > 0 ) {
+				const parts = volume.Volumes.map( ( part ) => ReorientVolume( part, "blender" ) );
 				this._ports.ToRender( {
-					Type: "volumes", Epoch: epoch, Volumes: volume.Volumes,
-				}, volume.Volumes.map( ( part ) => (
+					Type: "volumes", Epoch: epoch, Volumes: parts,
+				}, parts.map( ( part ) => (
 					part.Data.buffer as ArrayBuffer
 				) ) );
 			}

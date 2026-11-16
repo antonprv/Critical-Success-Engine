@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	CopyVolumePart, RegionOf, type SdfVolumeData, type VolumeRegion,
+	CopyVolumePart, RegionOf, ReorientVolume, type SdfVolumeData, type VolumeRegion,
 } from "../Source/Engine/SdfVolumeData";
 
 const Grid = (): SdfVolumeData => ( {
@@ -12,6 +12,24 @@ const Grid = (): SdfVolumeData => ( {
 } );
 
 describe( "compact sampled volume regions", () => {
+	it( "rotates asymmetric grids and compact edits about the same texel centres", () => {
+		const source: SdfVolumeData = { ...Grid(), Min: [2, 4, -9] };
+		const rotated = ReorientVolume( source, "blender" );
+		expect( rotated ).toMatchObject( { Basis: "blender", Resolution: [5, 3, 4], Min: [2, 6, 4] } );
+		// Legacy (2,1,0) is Blender (2,2,1) within the rotated grid.
+		expect( rotated.Data.slice( 108, 112 ) ).toEqual( source.Data.slice( 28, 32 ) );
+		const edit: SdfVolumeData = {
+			...source, Region: [1, 0, 1, 2, 3, 1], Data: new Uint8Array( 24 ).fill( 255 ),
+		};
+		const rotatedEdit = ReorientVolume( edit, "blender" );
+		expect( RegionOf( rotatedEdit ) ).toEqual( [1, 1, 0, 2, 1, 3] );
+		CopyVolumePart( rotated.Data, rotatedEdit );
+		CopyVolumePart( source.Data, edit );
+		const restored = ReorientVolume( rotated, "legacy" );
+		expect( restored.Min ).toEqual( source.Min );
+		expect( restored.Data ).toEqual( source.Data );
+	} );
+
 	it( "normalizes whole grids and legacy slices", () => {
 		const grid = Grid();
 

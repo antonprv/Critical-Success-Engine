@@ -3,6 +3,8 @@
 
 /** A sampled volume as it travels: what DenseSdfGrid holds. */
 export interface SdfVolumeData {
+	/** Untagged volumes use the legacy Y-up grid. */
+	Basis?: "blender";
 	/**
 	 * Per texel (x fastest): distance, material, second material, mix and layer
 	 * (DenseGrid's TexelBytes).
@@ -27,6 +29,41 @@ export interface SdfVolumeData {
 export type VolumeRegion = Readonly<[
 	number, number, number, number, number, number,
 ]>;
+
+/** Rotate the grid and any compact update together, preserving texel centres. */
+export function ReorientVolume(
+	volume: SdfVolumeData, basis: "blender" | "legacy",
+): SdfVolumeData {
+	const toBlender = basis === "blender";
+	if ( toBlender === ( volume.Basis === "blender" ) ) {
+		return volume;
+	}
+	const [ nx, ny, nz ] = volume.Resolution;
+	const [ minX, minY, minZ ] = volume.Min;
+	const [ x, y, z, width, height, depth ] = RegionOf( volume );
+	const { Spacing, Range } = volume;
+	const rowBytes = width * 4;
+	const data = new Uint8Array( volume.Data.length );
+
+	for ( let k = 0; k < depth; k++ ) {
+		for ( let j = 0; j < height; j++ ) {
+			const from = ( k * height + j ) * rowBytes;
+			const row = toBlender ? j * depth + depth - 1 - k
+				: ( height - 1 - j ) * depth + k;
+			data.set( volume.Data.subarray( from, from + rowBytes ), row * rowBytes );
+		}
+	}
+	return {
+		...( toBlender ? { Basis: "blender" as const } : {} ),
+		Data: data,
+		Resolution: [nx, nz, ny],
+		Min: toBlender ? [minX, -( minZ + nz * Spacing ), minY]
+			: [minX, minZ, -( minY + ny * Spacing )],
+		Spacing, Range,
+		Region: toBlender ? [x, nz - z - depth, y, width, depth, height]
+			: [x, z, ny - y - height, width, depth, height],
+	};
+}
 
 /**
  * Normalize the legacy slice layout and compact boxes, checking byte bounds.
