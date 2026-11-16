@@ -237,6 +237,25 @@ export class SdfNodes {
 		return this.Basis === "blender" ? vec3( vector.x, vector.z, vector.y.negate() ) : vector;
 	}
 
+	/** Shader bounds in the same world axes as World and Volume queries. */
+	public get WorldMin(): N {
+		return this.Basis === "blender"
+			? vec3( this.BoundsMin.x, this.BoundsMin.z.add( this.BoundsSize.z ).negate(), this.BoundsMin.y )
+			: this.BoundsMin;
+	}
+
+	public get WorldSize(): N {
+		return this.Basis === "blender" ? this.BoundsSize.xzy : this.BoundsSize;
+	}
+
+	/** Convert a field-space edit's reach into a world-space culling box. */
+	public WorldBounds( bounds: Aabb | null ): Aabb | null {
+		if ( !bounds || this.Basis !== "blender" ) {
+			return bounds;
+		}
+		return Float64Array.of( bounds[0]!, -bounds[5]!, bounds[1]!, bounds[3]!, -bounds[2]!, bounds[4]! );
+	}
+
 	public readonly Dynamic = new SdfDynamicEdits();
 
 	/** Five vec4s an edit (SdfDynamicEdits' packing). */

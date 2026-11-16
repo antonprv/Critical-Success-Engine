@@ -116,8 +116,8 @@ function Span( nodes: SdfNodes, ro: N, rd: N, sphere: N ): { start: N; far: N; o
 	const b = dot( oc, rd );
 	const disc = b.mul( b ).sub( dot( oc, oc ).sub( sphere.w.mul( sphere.w ) ) );
 	const inverse = vec3( 1 ).div( rd );
-	const t0 = nodes.BoundsMin.sub( ro ).mul( inverse );
-	const t1 = nodes.BoundsMin.add( nodes.BoundsSize ).sub( ro )
+	const t0 = nodes.WorldMin.sub( ro ).mul( inverse );
+	const t1 = nodes.WorldMin.add( nodes.WorldSize ).sub( ro )
 		.mul( inverse );
 	const low = min( t0, t1 );
 	const high = max( t0, t1 );
@@ -571,7 +571,7 @@ export class CsSdfProxies {
 		this._version = version;
 		this._hadVolume = hasVolume;
 		const edits = hasVolume ? this._nodes.Dynamic.Edits : [];
-		const reaches = edits.map( ( edit ) => SdfDynamicEdits.Reach( edit ) );
+		const reaches = edits.map( ( edit ) => this._nodes.WorldBounds( SdfDynamicEdits.Reach( edit ) ) );
 		let count = 0;
 
 		reaches.forEach( ( reach ) => {

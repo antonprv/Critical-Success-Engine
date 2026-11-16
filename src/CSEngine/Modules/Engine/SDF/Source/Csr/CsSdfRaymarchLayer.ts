@@ -217,6 +217,11 @@ export class CsSdfRaymarchLayer {
 		this.Mesh.visible = nodes.HasVolume;
 		this.Mesh.scale.copy( size );
 		this.Mesh.position.copy( min ).addScaledVector( size, 0.5 );
+		if ( nodes.Basis === "blender" ) {
+			const { y, z } = this.Mesh.position;
+			this.Mesh.position.set( this.Mesh.position.x, -z, y );
+			this.Mesh.scale.set( size.x, size.z, size.y );
+		}
 		this.Mesh.updateMatrixWorld();
 		this._sphere.value.set(
 			this.Mesh.position.x,

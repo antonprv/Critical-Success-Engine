@@ -213,7 +213,7 @@ export class CsSdfMeshLayer {
 		this._cutStructure = this._structure;
 		const reaches = this._nodes!.Dynamic.Edits
 			.filter( ( edit ) => IsCarving( edit.Op ) || IsGlobal( edit.Op ) )
-			.map( ( edit ) => SdfDynamicEdits.Reach( edit, 0.05 ) );
+			.map( ( edit ) => this._nodes!.WorldBounds( SdfDynamicEdits.Reach( edit, 0.05 ) ) );
 
 		for ( const drawn of this._drawn.values() ) {
 			const { min, max } = drawn.mesh.geometry.boundingBox!;

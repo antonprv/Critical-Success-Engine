@@ -4,8 +4,10 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { Mesh, type Scene } from "three/webgpu";
-import { CsScene, GenerateGlsl } from "@cse/render";
-import { CsSdfRaymarchLayer, CsSdfRenderReceiver, SdfLighting, SdfNodes } from "../Source/Csr/Index";
+import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
+import { CsSdfProxies, CsSdfRaymarchLayer, CsSdfRenderReceiver, SdfLighting, SdfNodes } from "../Source/Csr/Index";
+import { SdfDynamicEdits, ReorientDynamicPoses } from "../Source/Edits/SdfDynamicEdits";
+import { SdfShape } from "../Source/Edits/SdfEdit";
 
 /** A volume of 2 x 2 x 2 texels over (-1..1)^3, far from any surface. */
 const Volume = () => ( {
@@ -17,6 +19,32 @@ const Volume = () => ( {
 } );
 
 describe( "tier B on CSRender", () => {
+	it( "clips Blender rays to the rotated volume and places hulls in the same world", () => {
+		const scene = new CsScene( { Basis: "blender" } );
+		const nodes = new SdfNodes( "blender" );
+		nodes.SetVolume( { ...Volume(), Min: [2, 4, 6], Resolution: [2, 3, 4], Data: new Uint8Array( 96 ).fill( 255 ) } );
+		const layer = new CsSdfRaymarchLayer( scene.Scene, nodes, new SdfLighting() );
+		layer.Update();
+		expect( layer.Mesh.position.toArray() ).toEqual( [3, -8, 5.5] );
+		expect( layer.Mesh.scale.toArray() ).toEqual( [2, 4, 3] );
+		expect( Array.from( nodes.WorldBounds( Float64Array.of( 2, 4, 6, 4, 7, 10 ) )! ) )
+			.toEqual( [2, -10, 4, 4, -6, 7] );
+		const edits = new SdfDynamicEdits();
+		edits.Add( { Shape: SdfShape.Sphere, Position: [3, 5, 8] } );
+		const packed = edits.Packed();
+		ReorientDynamicPoses( packed, "blender" );
+		nodes.SetDynamic( packed );
+		const proxies = new CsSdfProxies( scene.Scene, nodes, new SdfLighting() );
+		proxies.Update();
+		const sphere = proxies.Mesh.geometry.getAttribute( "proxySphere" );
+		expect( [sphere.getX( 0 ), sphere.getY( 0 ), sphere.getZ( 0 )] ).toEqual( [3, -8, 5] );
+		expect( GenerateGlsl( layer.Mesh, scene.Scene, scene.Camera ).Fragment ).toContain( "cseSdf" );
+		expect( GenerateWgsl( layer.Mesh, scene.Scene, scene.Camera ).Fragment ).toContain( "cseSdf" );
+		proxies.Dispose();
+		layer.Dispose();
+		nodes.Dispose();
+	} );
+
 	it( "a box round the volume, shown once there is one; drawn instead of the hulls; gone with the scene", () => {
 		const scene = new CsScene();
 		const receiver = new CsSdfRenderReceiver( scene, { Tier: "March" } );
