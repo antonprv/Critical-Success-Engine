@@ -39,9 +39,9 @@ export class MeshRenderer extends Component {
 		this.Engine.Render.Spawn(
 			this.Entity.Id,
 			this.Mesh,
-			this.Transform.ToFlat(),
+			this.LegacyTransform.ToFlat(),
 			this.Color,
-			this.Transform.Slot,
+			this.LegacyTransform.Slot,
 		);
 		if ( !this.Visible ) {
 			this.Engine.Render.SetVisible( this.Entity.Id, false );

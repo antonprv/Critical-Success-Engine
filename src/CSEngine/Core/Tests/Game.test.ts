@@ -202,14 +202,14 @@ describe( "sample scripts", () => {
 			for ( let i = 0; i < 60; i++ ) {
 				t.step();
 			} // one second = a quarter period: the top of the swing
-			expect( e.Transform.Position.Y ).toBeCloseTo( 7, 1 );
-			expect( e.Transform.Position.X ).toBe( 1 );
-			expect( e.Transform.IsPhysicsDriven ).toBe( false );
-			expect( e.Transform.Interpolates ).toBe( false );
+			expect( e.LegacyTransform.Position.Y ).toBeCloseTo( 7, 1 );
+			expect( e.LegacyTransform.Position.X ).toBe( 1 );
+			expect( e.LegacyTransform.IsPhysicsDriven ).toBe( false );
+			expect( e.LegacyTransform.Interpolates ).toBe( false );
 			for ( let i = 0; i < 120; i++ ) {
 				t.step();
 			}
-			expect( e.Transform.Position.Y ).toBeCloseTo( 3, 1 );
+			expect( e.LegacyTransform.Position.Y ).toBeCloseTo( 3, 1 );
 		},
 	);
 
@@ -221,7 +221,7 @@ describe( "sample scripts", () => {
 		t.world.FlushLifecycle();
 		t.frame( 0.5 );
 		// a quarter... half a turn per second: 90 degrees in 0.5 s
-		expect( e.Transform.Rotation.Rotate( Vec3.LegacyForward() ).X )
+		expect( e.LegacyTransform.Rotation.Rotate( Vec3.LegacyForward() ).X )
 			.toBeCloseTo( -1 );
 	} );
 
@@ -254,7 +254,7 @@ describe( "sample scripts", () => {
 				expect( projectile.Velocity.Length() ).toBeCloseTo( 30 );
 				expect( projectile.ApplyGravity ).toBe( true );
 				// spawned a little in front of the camera
-				expect( bullet.Transform.Position.Z ).toBeCloseTo( -1.2 );
+				expect( bullet.LegacyTransform.Position.Z ).toBeCloseTo( -1.2 );
 			},
 		);
 
@@ -553,7 +553,7 @@ describe( "Coin Hunt scripts", () => {
 
 			// the simulation reports the player far below the arena
 			t.step( [{ id: player.Id, pos: [3, -20, 3] }] );
-			expect( player.Transform.Position.ToTuple() )
+			expect( player.LegacyTransform.Position.ToTuple() )
 				.toEqual( [0, 1.2, 8] );
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 
@@ -585,25 +585,25 @@ describe( "recipes", () => {
 			);
 			t.world.FlushLifecycle();
 			t.step();
-			expect( door.Transform.Position.Y ).toBe( 2 ); // no player yet
+			expect( door.LegacyTransform.Position.Y ).toBe( 2 ); // no player yet
 
 			const player = t.world.Spawn(
 				Ent( "Player", [], { position: [0, 3, 20] } ),
 			);
 			t.world.FlushLifecycle();
 			t.step();
-			expect( door.Transform.Position.Y ).toBe( 2 );
+			expect( door.LegacyTransform.Position.Y ).toBe( 2 );
 
-			player.Transform.Position.Set( 0, 3, 1 );
+			player.LegacyTransform.Position.Set( 0, 3, 1 );
 			for ( let i = 0; i < 4; i++ ) {
 				t.step();
 			}
-			expect( door.Transform.Position.Y ).toBeCloseTo( 5 );
-			player.Transform.Position.Set( 0, 3, 30 );
+			expect( door.LegacyTransform.Position.Y ).toBeCloseTo( 5 );
+			player.LegacyTransform.Position.Set( 0, 3, 30 );
 			for ( let i = 0; i < 4; i++ ) {
 				t.step();
 			}
-			expect( door.Transform.Position.Y ).toBeCloseTo( 2 );
+			expect( door.LegacyTransform.Position.Y ).toBeCloseTo( 2 );
 		},
 	);
 
@@ -656,10 +656,10 @@ describe( "recipes", () => {
 		t.world.FlushLifecycle();
 
 		t.step( [{ id: player.Id, pos: [10, 0, 0] }] );
-		expect( player.Transform.Position.X ).toBe( 10 );
+		expect( player.LegacyTransform.Position.X ).toBe( 10 );
 		// the simulation moves the player next to the spikes
 		t.step( [{ id: player.Id, pos: [1, 0, 0] }] );
-		expect( player.Transform.Position.ToTuple() ).toEqual( [0, 1.2, 8] );
+		expect( player.LegacyTransform.Position.ToTuple() ).toEqual( [0, 1.2, 8] );
 		expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
 			.toBe( "Ouch!" );
 	} );
@@ -771,7 +771,7 @@ describe( "guide examples", () => {
 		t.world.FlushLifecycle();
 		t.time.Elapsed = Math.PI / 2;
 		t.frame();
-		expect( e.Transform.Position.Y ).toBeCloseTo( 4 );
+		expect( e.LegacyTransform.Position.Y ).toBeCloseTo( 4 );
 	} );
 
 	it( "Lifetime destroys its entity after the given time", () => {

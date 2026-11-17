@@ -257,8 +257,8 @@ describe( "C# components in the game logic runtime", () => {
 			};
 			Frame( harness );
 
-			expect( cart.Transform.Position.ToTuple() ).toEqual( [5, 6, 7] );
-			expect( cart.Transform.Rotation.Y ).toBe( 1 );
+			expect( cart.LegacyTransform.Position.ToTuple() ).toEqual( [5, 6, 7] );
+			expect( cart.LegacyTransform.Rotation.Y ).toBe( 1 );
 			expect(
 				harness.UiMessages( UiMsg.Toast ).map( ( t ) => t["message"] ),
 			)
@@ -422,7 +422,7 @@ describe( "C# components in the game logic runtime", () => {
 		Frame( harness );
 		host.Next = { Transforms: [wall.Id, 1, 1, 1, 0, 0, 0, 1] };
 		Frame( harness, 2 );
-		expect( wall.Transform.Position.X ).toBe( 0 );
+		expect( wall.LegacyTransform.Position.X ).toBe( 0 );
 		expect( TransformStride ).toBe( 8 );
 	} );
 } );

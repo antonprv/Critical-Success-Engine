@@ -34,9 +34,9 @@ describe( "kinematic collision/render alignment", () => {
 			}
 			const pose = new Float64Array( 7 );
 
-			entity.Transform.WriteInterpolated( 10.5, pose, 0 );
+			entity.LegacyTransform.WriteInterpolated( 10.5, pose, 0 );
 			expect( pose[1] ).toBeCloseTo( 0.125 );
-			expect( entity.Transform.Position.Y ).toBeGreaterThan( 0.25 );
+			expect( entity.LegacyTransform.Position.Y ).toBeGreaterThan( 0.25 );
 		} );
 	}
 
@@ -61,19 +61,19 @@ describe( "kinematic collision/render alignment", () => {
 						).ToTuple(),
 					}] ) );
 					body.OnPhysicsSync();
-					entity.Transform.Position.Set( 20, 0, 0 );
-					entity.Transform.Rotation.CopyFrom(
+					entity.LegacyTransform.Position.Set( 20, 0, 0 );
+					entity.LegacyTransform.Rotation.CopyFrom(
 						Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
 					);
 					body.OnPhysicsUpdate();
 				}
 				const pose = new Float64Array( 7 );
 
-				entity.Transform.WriteInterpolated( at, pose, 0 );
+				entity.LegacyTransform.WriteInterpolated( at, pose, 0 );
 				expect( pose[0] ).toBeCloseTo( ( at - 10 ) * 2 );
 				expect( pose[4] ).toBeCloseTo( Math.sin( ( at - 10 ) * 0.1 ) );
-				expect( entity.Transform.Position.X ).toBe( 20 );
-				expect( entity.Transform.Rotation.Y )
+				expect( entity.LegacyTransform.Position.X ).toBe( 20 );
+				expect( entity.LegacyTransform.Rotation.Y )
 					.toBeCloseTo( Math.sin( 0.5 ) );
 			},
 		);
@@ -92,12 +92,12 @@ describe( "kinematic collision/render alignment", () => {
 		);
 		body.OnPhysicsSync();
 		t.physics.RemoveBody( entity.Id );
-		entity.Transform.Position.X = 20;
+		entity.LegacyTransform.Position.X = 20;
 		body.OnPhysicsSync();
 		const pose = new Float64Array( 7 );
 
-		entity.Transform.WriteInterpolated( 2, pose, 0 );
+		entity.LegacyTransform.WriteInterpolated( 2, pose, 0 );
 		expect( pose[0] ).toBe( 2 );
-		expect( entity.Transform.Position.X ).toBe( 20 );
+		expect( entity.LegacyTransform.Position.X ).toBe( 20 );
 	} );
 } );

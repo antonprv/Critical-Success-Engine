@@ -215,8 +215,8 @@ describe( "EntityWorld", () => {
 				),
 			);
 
-			expect( entity.Transform.Position.ToTuple() ).toEqual( [1, 2, 3] );
-			expect( entity.Transform.Rotation.ToTuple() )
+			expect( entity.LegacyTransform.Position.ToTuple() ).toEqual( [1, 2, 3] );
+			expect( entity.LegacyTransform.Rotation.ToTuple() )
 				.toEqual( [0, 1, 0, 0] );
 			expect( [...entity.Tags] ).toEqual( ["x", "y"] );
 			expect( entity.Components.map( ( c ) => ( c as Probe ).Name ) )
@@ -506,7 +506,7 @@ describe( "EntityWorld", () => {
 			expect( () => entity.RequireComponent( Other ) )
 				.toThrow( /has no Other/ );
 			expect( entity.Engine.World ).toBe( world );
-			expect( entity.Components[0]!.Transform ).toBe( entity.Transform );
+			expect( entity.Components[0]!.LegacyTransform ).toBe( entity.LegacyTransform );
 			expect( entity.Components[0]!.Engine ).toBe( entity.Engine );
 		},
 	);

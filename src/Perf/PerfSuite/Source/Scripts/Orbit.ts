@@ -20,7 +20,7 @@ export class Orbit extends Component {
 
 	public override Update( dt: number ): void {
 		this.Phase += this.Speed * dt;
-		this.Entity.Transform.Position.Set(
+		this.Entity.LegacyTransform.Position.Set(
 			this.Center[0] + Math.cos( this.Phase ) * this.Radius,
 			this.Center[1],
 			this.Center[2] + Math.sin( this.Phase ) * this.Radius,

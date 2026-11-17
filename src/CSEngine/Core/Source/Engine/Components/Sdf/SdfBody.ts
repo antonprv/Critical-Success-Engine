@@ -47,8 +47,8 @@ export class SdfBody extends Component {
 			return;
 		}
 		this.Engine.Sdf.UpdateDynamic( this._edit, {
-			Position: this.Transform.Position.ToTuple(),
-			Rotation: this.Transform.Rotation.ToTuple(),
+			Position: this.LegacyTransform.Position.ToTuple(),
+			Rotation: this.LegacyTransform.Rotation.ToTuple(),
 		} );
 	}
 
@@ -67,8 +67,8 @@ export class SdfBody extends Component {
 		this._edit = this.Engine.Sdf.AddDynamic( {
 			Shape: this.Shape,
 			Op: this.Op,
-			Position: this.Transform.Position.ToTuple(),
-			Rotation: this.Transform.Rotation.ToTuple(),
+			Position: this.LegacyTransform.Position.ToTuple(),
+			Rotation: this.LegacyTransform.Rotation.ToTuple(),
 			Params: [ ...this.Params ],
 			SmoothK: this.SmoothK,
 			MaterialId: this.MaterialId,

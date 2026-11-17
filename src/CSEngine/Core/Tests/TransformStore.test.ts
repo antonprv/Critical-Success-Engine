@@ -99,7 +99,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 
 			own.Release();
 			expect( [ own.Slot, own.Position instanceof StoredVec3 ] )
-				.toEqual( [ -1, false ] );
+				.toEqual( [ -1, true ] );
 		},
 	);
 
@@ -188,7 +188,7 @@ describe( "EntityWorld - the renderables in a row", () => {
 
 			expect( t.world.RenderCount ).toBe( 69 );
 			expect( t.world.RenderList[0] ).toBe( last );
-			expect( t.world.RenderSlots[0] ).toBe( last.Transform.Slot );
+			expect( t.world.RenderSlots[0] ).toBe( last.LegacyTransform.Slot );
 			// the last one itself goes: nothing to move
 			t.world.RemoveRenderable( t.world.RenderList[68]!.Id );
 			t.world.RemoveRenderable( 123456 ); // not one: nothing

@@ -239,9 +239,9 @@ describe( "Follower", () => {
 			t.frame();
 
 			// Forward (-Z) of a player turned 90 degrees about Y is -X.
-			expect( f.Transform.Position.X ).toBeCloseTo( 9 );
-			expect( f.Transform.Position.Z ).toBeCloseTo( 0 );
-			expect( f.Transform.Rotation.ToTuple()[1] ).toBeCloseTo( turn.Y );
+			expect( f.LegacyTransform.Position.X ).toBeCloseTo( 9 );
+			expect( f.LegacyTransform.Position.Z ).toBeCloseTo( 0 );
+			expect( f.LegacyTransform.Rotation.ToTuple()[1] ).toBeCloseTo( turn.Y );
 		},
 	);
 
@@ -265,7 +265,7 @@ describe( "Follower", () => {
 			t.world.FlushLifecycle();
 			t.frame();
 			// no target yet: untouched
-			expect( f.Transform.Position.ToTuple() ).toEqual( [5, 5, 5] );
+			expect( f.LegacyTransform.Position.ToTuple() ).toEqual( [5, 5, 5] );
 
 			t.world.Spawn(
 				Ent(
@@ -279,8 +279,8 @@ describe( "Follower", () => {
 			);
 			t.world.FlushLifecycle();
 			t.frame();
-			expect( f.Transform.Position.ToTuple() ).toEqual( [1, 0, 0] );
-			expect( f.Transform.Rotation.ToTuple() ).toEqual( [0, 0, 0, 1] );
+			expect( f.LegacyTransform.Position.ToTuple() ).toEqual( [1, 0, 0] );
+			expect( f.LegacyTransform.Rotation.ToTuple() ).toEqual( [0, 0, 0, 1] );
 		},
 	);
 } );
@@ -354,10 +354,10 @@ describe( "physics body components", () => {
 						bodyType: PhysBodyType.Dynamic,
 						mass: 3,
 						continuousDetection: true,
-						renderSlot: e.Transform.Slot,
+						renderSlot: e.LegacyTransform.Slot,
 					},
 				);
-			expect( e.Transform.IsPhysicsDriven ).toBe( true );
+			expect( e.LegacyTransform.IsPhysicsDriven ).toBe( true );
 
 			const body = e.GetComponent( RigidBody )!;
 			// spawn state, no step yet
@@ -374,8 +374,8 @@ describe( "physics body components", () => {
 					},
 				],
 			);
-			expect( e.Transform.Position.ToTuple() ).toEqual( [1, 2, 3] );
-			expect( e.Transform.PreviousPosition.ToTuple() )
+			expect( e.LegacyTransform.Position.ToTuple() ).toEqual( [1, 2, 3] );
+			expect( e.LegacyTransform.PreviousPosition.ToTuple() )
 				.toEqual( [0, 5, 0] );
 			expect( body.LinearVelocity.ToTuple() ).toEqual( [4, 5, 6] );
 			expect( body.AngularVelocity.ToTuple() ).toEqual( [7, 8, 9] );
@@ -461,21 +461,21 @@ describe( "physics body components", () => {
 			expect( find( t.commands(), PhysOpType.SpawnBody )[0] )
 				.toMatchObject( { bodyType: PhysBodyType.Kinematic } );
 
-			e.Transform.Position.Y = 2;
+			e.LegacyTransform.Position.Y = 2;
 			t.step();
 			expect( find( t.commands(), PhysOpType.SetKinematicTarget )[0] )
 				.toMatchObject(
 					{ entityId: e.Id, transform: [0, 2, 0, 0, 0, 0, 1] },
 				);
 			// The cached completed pose is drawn; the live target stays at Y=2.
-			expect( e.Transform.IsPhysicsDriven ).toBe( true );
+			expect( e.LegacyTransform.IsPhysicsDriven ).toBe( true );
 			// A later script rotation must not run ahead of the collider.
-			e.Transform.Rotation.CopyFrom(
+			e.LegacyTransform.Rotation.CopyFrom(
 				Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
 			);
 			const drawn = new Float64Array( 7 );
 
-			e.Transform.WriteInterpolated( 0, drawn, 0 );
+			e.LegacyTransform.WriteInterpolated( 0, drawn, 0 );
 			expect( drawn[1] ).toBe( 1 );
 			expect( drawn[4] ).toBe( 0 );
 			expect( drawn[6] ).toBe( 1 );
@@ -565,14 +565,14 @@ describe( "CharacterBody", () => {
 			body.Velocity.Set( 0, -30, 0 );
 			body.Teleport( new Vec3( 5, 6, 7 ) );
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
-			expect( e.Transform.Position.ToTuple() ).toEqual( [5, 6, 7] );
+			expect( e.LegacyTransform.Position.ToTuple() ).toEqual( [5, 6, 7] );
 			expect(
 				find( t.commands(), PhysOpType.SetPose )[0]!.transform
 					.slice( 0, 3 ),
 			).toEqual( [5, 6, 7] );
 
 			body.Face( Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ) );
-			expect( e.Transform.Rotation.Y ).toBeCloseTo( Math.sin( 0.5 ) );
+			expect( e.LegacyTransform.Rotation.Y ).toBeCloseTo( Math.sin( 0.5 ) );
 		},
 	);
 
@@ -619,7 +619,7 @@ describe( "MoverComponent", () => {
 			velocity: [number, number, number] = [0, 0, 0],
 			ground = 0,
 		): void => t.step(
-			[{ id: player.Id, pos: player.Transform.Position.ToTuple() }],
+			[{ id: player.Id, pos: player.LegacyTransform.Position.ToTuple() }],
 			[{ id: player.Id, onFloor: true, velocity, ground }],
 		);
 		const lastMove = () => find( t.commands(), PhysOpType.MoveCharacter )
@@ -877,17 +877,17 @@ describe( "MoverComponent", () => {
 		for ( let i = 0; i < 90; i++ ) {
 			stand();
 		}
-		const facing = player.Transform.Rotation.Rotate( Vec3.LegacyForward() );
+		const facing = player.LegacyTransform.Rotation.Rotate( Vec3.LegacyForward() );
 		expect( facing.X ).toBeGreaterThan( 0.95 );
 
 		t.release( "KeyD" );
-		const before = player.Transform.Rotation.ToTuple();
+		const before = player.LegacyTransform.Rotation.ToTuple();
 
 		for ( let i = 0; i < 20; i++ ) {
 			stand();
 		}
 		// no input: no turning
-		expect( player.Transform.Rotation.ToTuple() ).toEqual( before );
+		expect( player.LegacyTransform.Rotation.ToTuple() ).toEqual( before );
 	} );
 
 	describe( "noclip", () => {
@@ -1257,7 +1257,7 @@ describe( "CameraComponent", () => {
 			expect( camera.GetPose( 0 ) ).toBe( first );
 
 			// each thing it is made of, changed in turn, makes a new pose
-			const p = e.Transform.Position;
+			const p = e.LegacyTransform.Position;
 			const changes: ( () => void )[] = [
 				() => {
 					p.X = 1;
@@ -1397,7 +1397,7 @@ describe( "Projectile", () => {
 			t.step();
 			await answer( { hit: false, position: [0, 0, -0.8] } );
 
-			expect( bullet.Transform.Position.Z ).toBeCloseTo( -0.8 );
+			expect( bullet.LegacyTransform.Position.Z ).toBeCloseTo( -0.8 );
 			expect( find( t.commands(), PhysOpType.SetPose )[0]!.transform[2] )
 				.toBeCloseTo( -0.8 );
 		},
@@ -1537,7 +1537,7 @@ describe( "component base class", () => {
 			c.OnPhysicsSync();
 		} ).not.toThrow();
 		expect( c.Enabled ).toBe( true );
-		expect( c.Transform ).toBe( e.Transform );
+		expect( c.LegacyTransform ).toBe( e.LegacyTransform );
 		expect( c.Engine ).toBe( t.engine );
 		void vi;
 	} );

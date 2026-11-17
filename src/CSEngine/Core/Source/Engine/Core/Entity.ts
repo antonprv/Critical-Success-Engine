@@ -18,6 +18,12 @@ export class Entity {
 
 	public readonly Transform: Transform;
 
+	/**
+	 * Temporary adapter for components and scenes that still use version-1
+	 * axes.
+	 */
+	public readonly LegacyTransform: Transform;
+
 	public readonly Engine: EngineContext;
 
 	private _active = true;
@@ -31,12 +37,13 @@ export class Entity {
 		id: number,
 		name: string,
 		engine: EngineContext,
-		transform: Transform = new Transform( null, "legacy" ),
+		transform: Transform = new Transform(),
 	) {
 		this.Id = id;
 		this.Name = name;
 		this.Engine = engine;
-		this.Transform = transform;
+		this.Transform = transform.InBasis( "blender" );
+		this.LegacyTransform = transform.InBasis( "legacy" );
 	}
 
 	/**

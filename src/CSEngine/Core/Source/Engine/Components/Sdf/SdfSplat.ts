@@ -64,7 +64,7 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		this._blob = this.Engine.Sdf.AddDynamic( {
 			Shape: SdfShape.Ellipsoid,
 			Op: SdfOp.SmoothUnion,
-			Position: this.Transform.Position.ToTuple(),
+			Position: this.LegacyTransform.Position.ToTuple(),
 			Params: [ this.Radius, this.Radius, this.Radius, 0 ],
 			SmoothK: this.Radius * 0.6,
 			MaterialId: this.MaterialId,
@@ -92,7 +92,7 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 			: [ 0, 0, 0, 1 ] as [ number, number, number, number ];
 
 		this.Engine.Sdf.UpdateDynamic( this._blob, {
-			Position: this.Transform.Position.ToTuple(),
+			Position: this.LegacyTransform.Position.ToTuple(),
 			Rotation: rotation,
 			Params: [ across, along, across, 0 ],
 		} );

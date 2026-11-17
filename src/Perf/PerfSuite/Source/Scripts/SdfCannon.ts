@@ -67,7 +67,7 @@ export class SdfCannon extends Component {
 			-Math.cos( yaw ) * this.Speed,
 		);
 
-		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
+		this._pool!.Acquire( this.LegacyTransform.Position.Clone(), ( ball ) => {
 			ball.RequireComponent( Launch ).Velocity = velocity;
 		} );
 	}

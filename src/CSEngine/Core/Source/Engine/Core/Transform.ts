@@ -13,8 +13,21 @@ import {
 } from "./TransformStore";
 
 /**
-	 * World-space transform in Blender axes (+X right, +Y forward, +Z up).
-	 * Physics-driven entities keep the
+ * Shared state for coordinate views of one pose; histories always use Blender.
+ */
+interface TransformState {
+	Slot: number;
+	Arrays: { Poses: Float64Array; };
+	Previous: { Poses: Float64Array; };
+	History: PoseHistoryStore | null;
+	HistorySlot: number;
+	PhysicsDriven: boolean;
+	Views: Transform[];
+}
+
+/**
+ * World-space transform in Blender axes (+X right, +Y forward, +Z up).
+ * Physics-driven entities keep the
  * last few steps' poses, each with its step, and `WriteInterpolated` draws
  * the pose at a step time between them: steps that come late or several at
  * once (the physics worker catches up in bursts) don't show on screen.
@@ -27,10 +40,10 @@ export class Transform {
 
 	/** Its numbers' place in the world's store (-1: none, its own numbers). */
 	public get Slot(): number {
-		return this._slot;
+		return this._state.Slot;
 	}
 
-	private _slot = -1;
+	private readonly _state: TransformState;
 
 	/**
 	 * store: the world's - the pose lives in its dense arrays (a slot taken
@@ -39,21 +52,40 @@ export class Transform {
 	public constructor(
 		private readonly _store: TransformStore | null = null,
 		public readonly Basis: "blender" | "legacy" = "blender",
+		/** @internal Shared only by InBasis; not a second pose allocation. */
+		shared?: TransformState,
 	) {
-		if ( _store ) {
-			this._slot = _store.Take();
-			this.Position = new StoredVec3(
-				_store, this._slot * PoseStride, Basis === "legacy",
-			);
-			this.Rotation = new StoredQuat(
-				_store,
-				this._slot * PoseStride + 3,
-				Basis === "legacy",
-			);
-		} else {
-			this.Position = new Vec3();
-			this.Rotation = Quat.Identity();
-		}
+		const slot = shared ? shared.Slot : _store?.Take() ?? -1;
+		const identity = (): { Poses: Float64Array; } => ( {
+			Poses: Float64Array.of( 0, 0, 0, 0, 0, 0, 1 ),
+		} );
+
+		this._state = shared ?? {
+			Slot: slot, Arrays: _store ?? identity(), Previous: identity(),
+			History: null, HistorySlot: -1, PhysicsDriven: false, Views: [],
+		};
+		const at = slot >= 0 ? slot * PoseStride : 0;
+		const legacy = Basis === "legacy";
+
+		this.Position = new StoredVec3( this._state.Arrays, at, legacy );
+		this.Rotation = new StoredQuat( this._state.Arrays, at + 3, legacy );
+		this.PreviousPosition = new StoredVec3(
+			this._state.Previous,
+			0,
+			legacy,
+		);
+		this.PreviousRotation = new StoredQuat(
+			this._state.Previous,
+			3,
+			legacy,
+		);
+		this._state.Views.push( this );
+	}
+
+	/** A cached coordinate view of the same pose, history and lifetime. */
+	public InBasis( basis: "blender" | "legacy" ): Transform {
+		return this._state.Views.find( ( view ) => view.Basis === basis )
+			?? new Transform( this._store, basis, this._state );
 	}
 
 	/**
@@ -61,40 +93,48 @@ export class Transform {
 	 * (and writable) as its own numbers.
 	 */
 	public Release(): void {
-		if ( this._slot < 0 ) {
+		if ( this._state.Slot < 0 ) {
 			return;
 		}
-		( this.Position as StoredVec3 ).Detach();
-		( this.Rotation as StoredQuat ).Detach();
-		if ( this._history ) {
-			const shared = this._history;
-			const slot = this._historySlot;
+		const at = this._state.Slot * PoseStride;
 
-			this._history = shared.Clone( slot );
-			this._historySlot = 0;
+		this._state.Arrays = {
+			Poses: this._state.Arrays.Poses.slice( at, at + PoseStride ),
+		};
+		for ( const view of this._state.Views ) {
+			( view.Position as StoredVec3 ).Rebind( this._state.Arrays, 0 );
+			( view.Rotation as StoredQuat ).Rebind( this._state.Arrays, 3 );
+		}
+		if ( this._state.History ) {
+			const shared = this._state.History;
+			const slot = this._state.HistorySlot;
+
+			this._state.History = shared.Clone( slot );
+			this._state.HistorySlot = 0;
 			shared.Release( slot );
 		}
-		this._store!.Release( this._slot );
-		this._slot = -1;
+		this._store!.Release( this._state.Slot );
+		this._state.Slot = -1;
 	}
 
-	public PreviousPosition = new Vec3();
+	public readonly PreviousPosition: Vec3;
 
-	public PreviousRotation = Quat.Identity();
+	public readonly PreviousRotation: Quat;
 
 	/**
 	 * True once something (a physics body component) feeds this transform with
 	 * PushPhysicsPose.
 	 */
 	public get IsPhysicsDriven(): boolean {
-		return this._isPhysicsDriven;
+		return this._state.PhysicsDriven;
 	}
 
 	public set IsPhysicsDriven( driven: boolean ) {
-		this._isPhysicsDriven = driven;
-		if ( this._slot >= 0 ) {
+		this._state.PhysicsDriven = driven;
+		if ( this._state.Slot >= 0 ) {
 			this._store!.SetInterpolated(
-				this._slot, driven && this._history !== null ? 1 : 0,
+				this._state.Slot,
+				driven && this._state.History !== null ? 1 : 0,
 			);
 		}
 	}
@@ -105,17 +145,11 @@ export class Transform {
 	 * and the mesh must show the same turn.
 	 */
 	public set DrawScriptRotation( enabled: boolean ) {
-		if ( this._slot >= 0 ) {
-			this._store!.ScriptRotation[this._slot] = enabled ? 1 : 0;
+		if ( this._state.Slot >= 0 ) {
+			this._store!.ScriptRotation[this._state.Slot] = enabled ? 1 : 0;
 		}
 	}
 
-	private _isPhysicsDriven = false;
-
-	/** Shared dense histories, taken lazily on the first physics pose. */
-	private _history: PoseHistoryStore | null = null;
-
-	private _historySlot = -1;
 
 	/**
 	 * The pose of a physics step (TimeInfo.PhysicsStepCount; by default the
@@ -129,7 +163,7 @@ export class Transform {
 		this.PreviousPosition.CopyFrom( this.Position );
 		this.PreviousRotation.CopyFrom( this.Rotation );
 		// steps without a pose (it slept): it stood where it was until now
-		if ( this._history && step - this.LastStep() > 1 ) {
+		if ( this._state.History && step - this.LastStep() > 1 ) {
 			this.Remember( step - 1, this.Position, this.Rotation );
 		}
 		this.Position.CopyFrom( position );
@@ -172,17 +206,17 @@ export class Transform {
 			this.PreviousRotation.CopyFrom( rotation );
 		}
 		// drawn where it is now, whatever the step
-		if ( this._history ) {
+		if ( this._state.History ) {
 			const step = this.LastStep();
 
-			this._history.Clear( this._historySlot );
+			this._state.History.Clear( this._state.HistorySlot );
 			this.Remember( step, this.Position, this.Rotation );
 		}
 	}
 
 	/** Drawn from the physics poses kept (else: as it is). */
 	public get Interpolates(): boolean {
-		return this.IsPhysicsDriven && this._history !== null;
+		return this.IsPhysicsDriven && this._state.History !== null;
 	}
 
 	/**
@@ -195,9 +229,9 @@ export class Transform {
 		out: Float64Array,
 		offset: number,
 	): void {
-		if ( this.IsPhysicsDriven && this._history ) {
-			this._history.WriteInterpolated(
-				this._historySlot, at, out, offset,
+		if ( this.IsPhysicsDriven && this._state.History ) {
+			this._state.History.WriteInterpolated(
+				this._state.HistorySlot, at, out, offset,
 			);
 			if ( this.Basis === "legacy" ) {
 				WriteLegacyPose( out, offset, out, offset );
@@ -216,7 +250,8 @@ export class Transform {
 
 	/** Overlay the live script rotation when this body asked for it. */
 	private WriteScriptRotation( out: Float64Array, offset: number ): void {
-		if ( this._slot < 0 || this._store!.ScriptRotation[this._slot] !== 1 ) {
+		if ( this._state.Slot < 0
+			|| this._store!.ScriptRotation[this._state.Slot] !== 1 ) {
 			return;
 		}
 		out[offset + 3] = this.Rotation.X;
@@ -227,7 +262,7 @@ export class Transform {
 
 	/** The step of the newest pose kept (-1: none). */
 	private LastStep(): number {
-		return this._history?.LastStep( this._historySlot ) ?? -1;
+		return this._state.History?.LastStep( this._state.HistorySlot ) ?? -1;
 	}
 
 	/**
@@ -235,25 +270,26 @@ export class Transform {
 	 * drops its oldest.
 	 */
 	private Remember( step: number, position: Vec3, rotation: Quat ): void {
-		if ( !this._history ) {
-			this._history = this._slot >= 0
+		if ( !this._state.History ) {
+			this._state.History = this._state.Slot >= 0
 				? this._store!.History : new PoseHistoryStore();
-			this._historySlot = this._history.Take();
-			if ( this._slot >= 0 ) {
-				this._store!.HistorySlots[this._slot] = this._historySlot;
+			this._state.HistorySlot = this._state.History.Take();
+			if ( this._state.Slot >= 0 ) {
+				this._store!.HistorySlots[this._state.Slot] =
+					this._state.HistorySlot;
 			}
 		}
 
 		if ( this.Basis === "legacy" ) {
-			this._history.Remember(
-				this._historySlot, step,
+			this._state.History.Remember(
+				this._state.HistorySlot, step,
 				position.X, position.Z === 0 ? 0 : -position.Z, position.Y,
 				rotation.X, rotation.Z === 0 ? 0 : -rotation.Z, rotation.Y,
 				rotation.W,
 			);
 		} else {
-			this._history.Remember(
-				this._historySlot, step,
+			this._state.History.Remember(
+				this._state.HistorySlot, step,
 				position.X, position.Y, position.Z,
 				rotation.X, rotation.Y, rotation.Z, rotation.W,
 			);

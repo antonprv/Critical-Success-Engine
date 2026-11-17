@@ -4,6 +4,11 @@ import { TransformStore } from "../Source/Engine/Core/TransformStore";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { WriteBlenderPose } from "../Source/Engine/Math/WorldBasis";
+import { Component } from "../Source/Engine/Core/Component";
+import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
+import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
+import { MakeEngine } from "./engine";
+import { Meshes } from "../Source/Engine/Core/Shapes";
 
 function Read( transform: Transform, at: number ): number[] {
 	const out = new Float64Array( 9 ).fill( 99 );
@@ -22,6 +27,107 @@ function Close( actual: readonly number[], expected: readonly number[] ): void {
 }
 
 describe( "Blender Transform", () => {
+	it(
+		"shares one slot, previous pose and interpolation state between cached "
+			+ "basis views",
+		() => {
+			const store = new TransformStore();
+			const native = new Transform( store );
+			const legacy = native.InBasis( "legacy" );
+
+			expect( store.Used ).toBe( 1 );
+			expect( legacy.InBasis( "blender" ) ).toBe( native );
+			expect( native.InBasis( "legacy" ) ).toBe( legacy );
+			legacy.PushPhysicsPose( new Vec3( 2, 3, -4 ), Quat.Identity(), 1 );
+			native.PushPhysicsPose( new Vec3( 6, 8, 7 ), Quat.Identity(), 2 );
+			Close( native.PreviousPosition.ToTuple(), [2, 4, 3] );
+			Close( legacy.PreviousPosition.ToTuple(), [2, 3, -4] );
+			Close( Read( native, 1.5 ), [4, 6, 5, 0, 0, 0, 1] );
+			Close( Read( legacy, 1.5 ), [4, 5, -6, 0, 0, 0, 1] );
+			expect( native.IsPhysicsDriven ).toBe( true );
+			expect( store.History.Capacity ).toBe( 1 );
+			legacy.IsPhysicsDriven = false;
+			expect( native.IsPhysicsDriven ).toBe( false );
+			legacy.IsPhysicsDriven = true;
+			legacy.DrawScriptRotation = true;
+			native.Rotation.CopyFrom( Quat.FromYawPitch( 0.4, 0.2 ) );
+			Close( Read( native, 1.5 ).slice( 3 ), native.Rotation.ToTuple() );
+			Close( Read( legacy, 1.5 ).slice( 3 ), legacy.Rotation.ToTuple() );
+		},
+	);
+
+	it(
+		"keeps basis views linked after release and isolates a reused slot",
+		() => {
+			const store = new TransformStore();
+			const native = new Transform( store );
+			const legacy = native.InBasis( "legacy" );
+
+			legacy.PushPhysicsPose( new Vec3( 1, 2, -3 ), Quat.Identity(), 1 );
+			const slot = native.Slot;
+
+			legacy.Release();
+			native.Release();
+			expect( native.Slot ).toBe( -1 );
+			expect( legacy.Slot ).toBe( -1 );
+			const next = new Transform( store );
+
+			expect( next.Slot ).toBe( slot );
+			next.Teleport( new Vec3( 100, 200, 300 ) );
+			native.Teleport( new Vec3( 4, 6, 5 ) );
+			Close( legacy.Position.ToTuple(), [4, 5, -6] );
+			Close( Read( legacy, 1 ), [4, 5, -6, 0, 0, 0, 1] );
+			legacy.Position.Z = -9;
+			Close( native.Position.ToTuple(), [4, 9, 5] );
+			Close( next.Position.ToTuple(), [100, 200, 300] );
+		},
+	);
+
+	it(
+		"can create a second basis view after a standalone or dense pose was "
+			+ "released",
+		() => {
+			for ( const store of [null, new TransformStore()] ) {
+				const native = new Transform( store );
+
+				native.Teleport( new Vec3( 4, 6, 5 ) );
+				native.Release();
+				const legacy = native.InBasis( "legacy" );
+
+				Close( legacy.Position.ToTuple(), [4, 5, -6] );
+				legacy.Position.Y = 8;
+				Close( native.Position.ToTuple(), [4, 6, 8] );
+			}
+		},
+	);
+
+	it(
+		"exposes native Entity and Component transforms while keeping old "
+			+ "scenes and rendering aligned",
+		() => {
+			class NativeMove extends Component {
+				public override Awake(): void {
+					this.Transform.Position.AddInPlace( Vec3.Forward() );
+				}
+			}
+			const engine = MakeEngine();
+			const entity = engine.world.Spawn( Ent( "Native", [
+				Comp( NativeMove ),
+				Comp( MeshRenderer, { Mesh: Meshes.Box( 1, 1, 1 ) } ),
+			], { position: [1, 2, 3] } ) );
+
+			expect( entity.Transform.Basis ).toBe( "blender" );
+			Close( entity.Transform.Position.ToTuple(), [1, -3, 2] );
+			engine.world.FlushLifecycle();
+			Close( entity.Transform.Position.ToTuple(), [1, -2, 2] );
+			Close( entity.LegacyTransform.Position.ToTuple(), [1, 2, 2] );
+			expect( entity.GetComponent( NativeMove )!.Transform )
+				.toBe( entity.Transform );
+			expect( engine.ports.render.sent[0] ).toMatchObject( {
+				transform: [1, -2, 2, 0, 0, 0, 1],
+			} );
+		},
+	);
 	for ( const dense of [false, true] ) {
 		const mode = dense ? "dense" : "standalone";
 

@@ -187,9 +187,9 @@ export class CameraComponent extends Component implements ICameraSource {
 	/** The point the camera turns around (the target's eyes), into `out`. */
 	private WritePivot( at: number, out: Vec3 ): Vec3 {
 		if ( !this._target ) {
-			return out.CopyFrom( this.Transform.Position );
+			return out.CopyFrom( this.LegacyTransform.Position );
 		}
-		this._target.Transform.WriteInterpolated( at, this._scratch, 0 );
+		this._target.LegacyTransform.WriteInterpolated( at, this._scratch, 0 );
 		return out.Set(
 			this._scratch[0]!,
 			this._scratch[1]! + this.EyeHeight,
@@ -206,7 +206,7 @@ export class CameraComponent extends Component implements ICameraSource {
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
-		const position = this.WritePivot( at, this.Transform.Position );
+		const position = this.WritePivot( at, this.LegacyTransform.Position );
 
 		if ( this.ThirdPerson ) {
 			this.TakeSweep();
@@ -214,7 +214,7 @@ export class CameraComponent extends Component implements ICameraSource {
 				rotation.RotateInto( 0, 0, this._armLength, this._arm ),
 			);
 		}
-		this.Transform.Rotation.CopyFrom( rotation );
+		this.LegacyTransform.Rotation.CopyFrom( rotation );
 		const pose = this._pose;
 		const transform = pose.transform;
 
@@ -262,7 +262,7 @@ export class FixedCamera extends Component implements ICameraSource {
 	}
 
 	public GetPose( _at: number ): CameraPose {
-		const p = this.Transform.Position;
+		const p = this.LegacyTransform.Position;
 		const look = this.LookAt;
 		const last = this._pose;
 

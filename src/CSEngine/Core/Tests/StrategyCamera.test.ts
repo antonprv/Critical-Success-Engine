@@ -129,7 +129,7 @@ describe(
 				expect( moved.Y ).toBe( 1 );
 				expect( [view.Yaw, view.Pitch] ).toEqual( [yaw, pitch] );
 				expect( view.Following ).toBe( false );
-				t.world.FindByName( "Player" )!.Transform.Position
+				t.world.FindByName( "Player" )!.LegacyTransform.Position
 					.Set( 0, 1, 0 );
 				t.frame();
 				// it stays where the player put it

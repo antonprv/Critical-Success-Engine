@@ -65,7 +65,7 @@ export class SdfWorm extends Component {
 	private _time = 0;
 
 	public override Start(): void {
-		this._start = this.Transform.Position.ToTuple();
+		this._start = this.LegacyTransform.Position.ToTuple();
 		this._head = [ ...this._start ];
 		this._last = [ ...this._start ];
 		this._lastRadius = this.RadiusAt( 0 );

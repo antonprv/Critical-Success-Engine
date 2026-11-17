@@ -299,11 +299,11 @@ describe( "GameLogicRuntime", () => {
 			const one = [
 				...harness.runtime.Context.World.Renderables.values(),
 			][0]!;
-			one.Transform.Teleport( new Vec3( 3, 4, 5 ) );
+			one.LegacyTransform.Teleport( new Vec3( 3, 4, 5 ) );
 			// the renderer gave the first buffer back: it is used again
 			// (a buffer too small for every renderable is not)
 			expect( frame( 3, [ new ArrayBuffer( 8 ), first ] ) )
-				.toEqual( { count: 1, slots: [one.Transform.Slot] } );
+				.toEqual( { count: 1, slots: [one.LegacyTransform.Slot] } );
 			expect( last ).toBe( first );
 			expect( frame( 4 ).count ).toBe( 0 );
 			// back again, and more than the pool keeps: the larger ones stay
@@ -312,7 +312,7 @@ describe( "GameLogicRuntime", () => {
 				( _, i ) => new ArrayBuffer( 4096 * ( i + 1 ) ),
 			);
 
-			one.Transform.Teleport( new Vec3( 1, 1, 1 ) );
+			one.LegacyTransform.Teleport( new Vec3( 1, 1, 1 ) );
 			frame( 5, many );
 			expect( last!.byteLength ).toBe( 4096 * 3 );
 		},
@@ -468,7 +468,7 @@ describe( "GameLogicRuntime", () => {
 			send( 71, false );
 			// Never confirmed ahead of sync.
 			expect( observed ).toEqual( [-1] );
-			expect( ball.Transform.Position.X ).toBe( 20 );
+			expect( ball.LegacyTransform.Position.X ).toBe( 20 );
 			expect( binding ).toMatchObject( { Epoch: 3,
 				FirstRawStep: 71, FirstLogicalStep: 1 } );
 		},
@@ -529,7 +529,7 @@ describe( "GameLogicRuntime", () => {
 				} );
 			};
 			const allowed = ( version: number ): boolean => receiver.CanSample(
-				ball.Transform.Slot,
+				ball.LegacyTransform.Slot,
 				ball.Id,
 				version,
 				3,
@@ -546,10 +546,10 @@ describe( "GameLogicRuntime", () => {
 			expect( allowed( firstVersion ) ).toBe( true );
 			// No unchanged bindings per frame.
 			expect( frame() ).not.toHaveProperty( "physicsBindings" );
-			ball.Transform.IsPhysicsDriven = false;
+			ball.LegacyTransform.IsPhysicsDriven = false;
 			frame();
 			expect( allowed( firstVersion ) ).toBe( false );
-			ball.Transform.IsPhysicsDriven = true;
+			ball.LegacyTransform.IsPhysicsDriven = true;
 			frame();
 			expect( allowed( firstVersion ) ).toBe( true );
 
@@ -595,7 +595,7 @@ describe( "GameLogicRuntime", () => {
 			vi.spyOn( performance, "now" ).mockReturnValue( 1000 );
 			await harness.BootToScene();
 			const { World: world, Time: time } = harness.runtime.Context;
-			const transform = world.FindByName( "Ball" )!.Transform;
+			const transform = world.FindByName( "Ball" )!.LegacyTransform;
 
 			transform.PushPhysicsPose(
 				new Vec3( 10, 0, 0 ),
@@ -639,7 +639,7 @@ describe( "GameLogicRuntime", () => {
 		await harness.BootToScene();
 		const world = harness.runtime.Context.World;
 		const entity = [ ...world.Renderables.values() ][0]!;
-		const transform = entity.Transform;
+		const transform = entity.LegacyTransform;
 		const time = harness.runtime.Context.Time;
 
 		transform.PushPhysicsPose(
@@ -990,7 +990,7 @@ describe( "GameLogicRuntime", () => {
 							&& c.entityId === playerEntity.Id,
 						),
 				).toBe( true );
-				expect( playerEntity.Transform.Position.Y ).toBeCloseTo( 1.2 );
+				expect( playerEntity.LegacyTransform.Position.Y ).toBeCloseTo( 1.2 );
 				// The physics carries on from zero velocity, not from the -40
 				// m/s fall (the teleport cleared it, and the intent says so).
 				const move = harness.AllPhysicsCommands()

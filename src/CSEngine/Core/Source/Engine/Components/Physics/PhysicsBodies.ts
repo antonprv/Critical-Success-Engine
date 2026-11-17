@@ -72,12 +72,12 @@ export abstract class PhysicsBody extends Component {
 			entityId: this.Entity.Id,
 			bodyType: this.BodyType,
 			shape: this.Shape,
-			transform: this.Transform.ToFlat(),
+			transform: this.LegacyTransform.ToFlat(),
 			layer: this.Layer,
 			mask: this.Mask,
 			objectKind: this.ObjectKind,
 			...( this.BodyType === PhysBodyType.Dynamic
-				? { renderSlot: this.Transform.Slot } : {} ),
+				? { renderSlot: this.LegacyTransform.Slot } : {} ),
 			...this.GetSpawnExtras(),
 		} );
 	}
@@ -123,16 +123,16 @@ export class RigidBody extends PhysicsBody {
 
 	protected override CreateBody(): void {
 		super.CreateBody();
-		this.Transform.IsPhysicsDriven = true;
-		this.Transform.PreviousPosition.CopyFrom( this.Transform.Position );
-		this.Transform.PreviousRotation.CopyFrom( this.Transform.Rotation );
+		this.LegacyTransform.IsPhysicsDriven = true;
+		this.LegacyTransform.PreviousPosition.CopyFrom( this.LegacyTransform.Position );
+		this.LegacyTransform.PreviousRotation.CopyFrom( this.LegacyTransform.Rotation );
 	}
 
 	public override OnPhysicsSync(): void {
 		const state = this.BodyState;
 
 		if ( state ) {
-			this.Transform.PushPhysicsPose(
+			this.LegacyTransform.PushPhysicsPose(
 				state.Position,
 				state.Rotation,
 				this.Engine.Time.PhysicsStepCount,
@@ -163,17 +163,17 @@ export class RigidBody extends PhysicsBody {
 	 */
 	public ApplyImpulse( impulse: Vec3, worldPoint?: Vec3 ): void {
 		const offset = worldPoint
-			? worldPoint.Sub( this.Transform.Position )
+			? worldPoint.Sub( this.LegacyTransform.Position )
 			: new Vec3();
 		this.Engine.Physics.ApplyImpulse( this.Entity.Id, impulse, offset );
 	}
 
 	public Teleport(
 		position: Vec3,
-		rotation: Quat = this.Transform.Rotation,
+		rotation: Quat = this.LegacyTransform.Rotation,
 	): void {
-		this.Transform.Teleport( position, rotation );
-		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
+		this.LegacyTransform.Teleport( position, rotation );
+		this.Engine.Physics.SetPose( this.Entity.Id, this.LegacyTransform.ToFlat() );
 	}
 }
 
@@ -191,7 +191,7 @@ export class KinematicBody extends PhysicsBody {
 		const state = this.BodyState;
 
 		if ( state ) {
-			this.Transform.PushSimulatedPose(
+			this.LegacyTransform.PushSimulatedPose(
 				state.Position, state.Rotation,
 				this.Engine.Time.PhysicsStepCount,
 			);
@@ -206,7 +206,7 @@ export class KinematicBody extends PhysicsBody {
 	public override OnPhysicsUpdate(): void {
 		this.Engine.Physics.SetKinematicTarget(
 			this.Entity.Id,
-			this.Transform.ToFlat(),
+			this.LegacyTransform.ToFlat(),
 		);
 	}
 }

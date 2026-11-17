@@ -36,7 +36,7 @@ export class DistanceHud extends Component {
 		if ( !player ) {
 			return;
 		}
-		const { X, Z } = player.Transform.Position;
+		const { X, Z } = player.LegacyTransform.Position;
 
 		if ( this._last ) {
 			this.Walked += FMath.Length2( X - this._last.X, Z - this._last.Z );

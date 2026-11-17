@@ -92,7 +92,7 @@ describe( "recipes (guide 08)", () => {
 		};
 		const doorY = (): number => harness.runtime.Context.World.FindByName(
 			"Door",
-		)!.Transform.Position.Y;
+		)!.LegacyTransform.Position.Y;
 
 		it(
 			"the door stays closed while the player is far and rises when they "

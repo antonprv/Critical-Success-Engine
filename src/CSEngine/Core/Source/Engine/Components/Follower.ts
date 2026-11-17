@@ -40,7 +40,7 @@ export class Follower extends Component {
 			return;
 		}
 
-		this._target.Transform.WriteInterpolated(
+		this._target.LegacyTransform.WriteInterpolated(
 			this.Engine.Time.RenderStep,
 			this._scratch,
 			0,
@@ -54,11 +54,11 @@ export class Follower extends Component {
 			this.Offset[0], this.Offset[1], this.Offset[2], this._offset,
 		);
 
-		this.Transform.Position.Set(
+		this.LegacyTransform.Position.Set(
 			s[0]! + offset.X,
 			s[1]! + offset.Y,
 			s[2]! + offset.Z,
 		);
-		this.Transform.Rotation.CopyFrom( rotation );
+		this.LegacyTransform.Rotation.CopyFrom( rotation );
 	}
 }

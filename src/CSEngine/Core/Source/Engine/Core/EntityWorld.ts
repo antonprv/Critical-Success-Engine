@@ -116,7 +116,7 @@ export class EntityWorld {
 			this.RenderSlots = slots;
 		}
 		this._renderAt.set( entity.Id, this._renderCount );
-		this.RenderSlots[this._renderCount] = entity.Transform.Slot;
+		this.RenderSlots[this._renderCount] = entity.LegacyTransform.Slot;
 		this.RenderList[this._renderCount++] = entity;
 	}
 
@@ -178,15 +178,15 @@ export class EntityWorld {
 			this._nextEntityId++,
 			manifest.name,
 			this._engine,
-			new Transform( this.Poses, "legacy" ),
+			new Transform( this.Poses ),
 		);
 
 		if ( manifest.position ) {
-			entity.Transform.Teleport( Vec3.FromTuple( manifest.position ) );
+			entity.LegacyTransform.Teleport( Vec3.FromTuple( manifest.position ) );
 		}
 		if ( manifest.rotation ) {
-			entity.Transform.Teleport(
-				entity.Transform.Position,
+			entity.LegacyTransform.Teleport(
+				entity.LegacyTransform.Position,
 				Quat.FromTuple( manifest.rotation ),
 			);
 		}
@@ -315,7 +315,7 @@ export class EntityWorld {
 		}
 		this._byId.delete( entity.Id );
 		this.RemoveRenderable( entity.Id );
-		entity.Transform.Release();
+		entity.LegacyTransform.Release();
 	}
 
 	//#endregion

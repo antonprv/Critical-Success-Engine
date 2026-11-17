@@ -380,7 +380,7 @@ export class MoverComponent extends CharacterBody {
 		);
 
 		this._facing.CopyFrom( smooth );
-		this.Transform.Rotation.CopyFrom( smooth );
+		this.LegacyTransform.Rotation.CopyFrom( smooth );
 	}
 
 	//#endregion

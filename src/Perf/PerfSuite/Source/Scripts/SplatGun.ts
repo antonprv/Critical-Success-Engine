@@ -75,7 +75,7 @@ export class SplatGun extends Component {
 		const pitch = this.Pitch + ( ( n * 5 ) % 7 ) * 0.03 * this.Spread;
 		const own = !this.Carve && n % 2 === 1;
 
-		this._pool!.Acquire( this.Transform.Position.Clone(), ( entity ) => {
+		this._pool!.Acquire( this.LegacyTransform.Position.Clone(), ( entity ) => {
 			entity.RequireComponent( Projectile ).Velocity.Set(
 				Math.sin( yaw ) * this.Speed,
 				Math.sin( pitch ) * this.Speed,

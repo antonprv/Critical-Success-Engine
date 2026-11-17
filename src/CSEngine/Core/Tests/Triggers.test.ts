@@ -83,7 +83,7 @@ describe( "TriggerArea", () => {
 					.find( ( c ) => c.operation === PhysOpType.SpawnBody ),
 			).toMatchObject( { bodyType: PhysBodyType.Kinematic } );
 
-			zone.Transform.Position.Set( 4, 5, 6 );
+			zone.LegacyTransform.Position.Set( 4, 5, 6 );
 			t.step();
 			expect(
 				t.commands()
@@ -171,7 +171,7 @@ function Arena(
 	t.world.FlushLifecycle();
 	const probe = area.GetComponent( Probe )!;
 	const moveTo = ( x: number, y: number, z: number ): void => {
-		target.Transform.Position.Set( x, y, z );
+		target.LegacyTransform.Position.Set( x, y, z );
 		t.world.RunPhysicsUpdate( 1 / 60 );
 	};
 
@@ -345,9 +345,9 @@ describe( "SimpleTriggerArea", () => {
 		);
 		t.world.FlushLifecycle();
 		t.world.RunPhysicsUpdate( 1 / 60 );
-		target.Transform.Position.Set( 0, 0, 0 );
+		target.LegacyTransform.Position.Set( 0, 0, 0 );
 		t.world.RunPhysicsUpdate( 1 / 60 );
-		target.Transform.Position.Set( 5, 0, 0 );
+		target.LegacyTransform.Position.Set( 5, 0, 0 );
 		expect( () => t.world.RunPhysicsUpdate( 1 / 60 ) ).not.toThrow();
 	} );
 

@@ -286,7 +286,7 @@ export class FallRespawn extends Component {
 	public SpawnPoint: Vec3Tuple = [0, 1.2, 8];
 
 	public override OnPhysicsUpdate(): void {
-		if ( this.Transform.Position.Y >= this.KillY ) {
+		if ( this.LegacyTransform.Position.Y >= this.KillY ) {
 			return;
 		}
 		this.Entity.RequireComponent( CharacterBody )

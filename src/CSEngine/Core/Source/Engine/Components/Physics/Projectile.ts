@@ -117,7 +117,7 @@ export class Projectile extends PhysicsBody {
 		void this.Engine.Physics
 			.SweepProjectile(
 				this.Entity.Id,
-				this.Transform.Position,
+				this.LegacyTransform.Position,
 				this.Velocity,
 				sweepDt,
 				this.Radius,
@@ -133,10 +133,10 @@ export class Projectile extends PhysicsBody {
 					return;
 				}
 
-				this.Transform.Teleport( Vec3.FromTuple( result.position ) );
+				this.LegacyTransform.Teleport( Vec3.FromTuple( result.position ) );
 				this.Engine.Physics.SetPose(
 					this.Entity.Id,
-					this.Transform.ToFlat(),
+					this.LegacyTransform.ToFlat(),
 				);
 
 				if ( !result.hit ) {

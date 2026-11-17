@@ -105,7 +105,7 @@ describe( "SdfSplat", () => {
 
 		// flying along -Z at 10 m/s: longer that way, thinner across
 		entity.GetComponent( Projectile )!.Velocity.Set( 0, 0, -10 );
-		entity.Transform.Position.Set( 0, 1, -2 );
+		entity.LegacyTransform.Position.Set( 0, 1, -2 );
 		t.frame();
 
 		const [ across, along ] = sdf.Dynamic.Edits[0]!.Params;

@@ -88,17 +88,17 @@ export class CharacterBody extends PhysicsBody {
 	protected override CreateBody(): void {
 		super.CreateBody();
 		this.Engine.Physics.RegisterCharacter( this.Entity.Id );
-		this.Transform.IsPhysicsDriven = true;
-		this.Transform.PreviousPosition.CopyFrom( this.Transform.Position );
+		this.LegacyTransform.IsPhysicsDriven = true;
+		this.LegacyTransform.PreviousPosition.CopyFrom( this.LegacyTransform.Position );
 	}
 
 	public override OnPhysicsSync(): void {
 		const body = this.BodyState;
 
 		if ( body ) {
-			this.Transform.PushPhysicsPose(
+			this.LegacyTransform.PushPhysicsPose(
 				body.Position,
-				this.Transform.Rotation,
+				this.LegacyTransform.Rotation,
 				this.Engine.Time.PhysicsStepCount,
 			);
 		}
@@ -157,11 +157,11 @@ export class CharacterBody extends PhysicsBody {
 	 */
 	public Teleport( position: Vec3 ): void {
 		this.Velocity.Set( 0, 0, 0 );
-		this.Transform.Teleport( position );
-		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
+		this.LegacyTransform.Teleport( position );
+		this.Engine.Physics.SetPose( this.Entity.Id, this.LegacyTransform.ToFlat() );
 	}
 
 	public Face( rotation: Quat ): void {
-		this.Transform.Rotation.CopyFrom( rotation );
+		this.LegacyTransform.Rotation.CopyFrom( rotation );
 	}
 }

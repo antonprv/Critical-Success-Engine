@@ -44,9 +44,9 @@ describe( "Third Person template: the distance HUD", () => {
 				.toEqual(
 					[{ op: "show", id: "ThirdPersonHud" }, distance( 0 )],
 				);
-			player!.Transform.Position.Set( 3, 1, 4 ); // 5 m away
+			player!.LegacyTransform.Position.Set( 3, 1, 4 ); // 5 m away
 			t.frame();
-			player!.Transform.Position.Set( 3, 6, 4 ); // up: not walking
+			player!.LegacyTransform.Position.Set( 3, 6, 4 ); // up: not walking
 			t.frame();
 			expect( UiCommands.at( -1 ) ).toEqual( distance( 5 ) );
 			expect( UiCommands ).toHaveLength( 3 );

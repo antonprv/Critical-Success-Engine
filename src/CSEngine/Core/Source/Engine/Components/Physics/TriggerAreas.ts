@@ -52,7 +52,7 @@ export class TriggerArea extends PhysicsBody {
 		if ( this.BuildAsStatic ) {
 			return;
 		}
-		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
+		this.Engine.Physics.SetPose( this.Entity.Id, this.LegacyTransform.ToFlat() );
 	}
 
 	public override OnTriggerEnter( other: Entity ): void {
@@ -109,12 +109,12 @@ export class SimpleTriggerArea extends Component {
 			return;
 		}
 
-		const inverse = this.Transform.Rotation.Inverse();
+		const inverse = this.LegacyTransform.Rotation.Inverse();
 		const toLocal = ( world: Vec3 ): Vec3 => inverse.Rotate(
-			world.Sub( this.Transform.Position ),
+			world.Sub( this.LegacyTransform.Position ),
 		);
 
-		const current = this._target.Transform.Position;
+		const current = this._target.LegacyTransform.Position;
 		const currentLocal = toLocal( current );
 
 		// First tick: nothing to sweep from yet, just take the initial sample.

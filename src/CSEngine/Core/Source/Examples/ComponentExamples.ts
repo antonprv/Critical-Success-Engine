@@ -32,11 +32,11 @@ export class Hover extends Component {
 	private _baseY = 0;
 
 	public override Start(): void {
-		this._baseY = this.Transform.Position.Y;
+		this._baseY = this.LegacyTransform.Position.Y;
 	}
 
 	public override Update( _dt: number ): void {
-		this.Transform.Position.Y = this._baseY + FMath.FastSin(
+		this.LegacyTransform.Position.Y = this._baseY + FMath.FastSin(
 			this.Engine.Time.Elapsed * this.Speed,
 		) * this.Amplitude;
 	}
@@ -119,7 +119,7 @@ export class BallGun extends Component {
 			{ MaxSize: this.MaxBalls },
 		);
 		this._balls.Acquire(
-			camera.Transform.Position.Add( direction.Mul( 1.5 ) ),
+			camera.LegacyTransform.Position.Add( direction.Mul( 1.5 ) ),
 			( ball ) => {
 				ball.RequireComponent( InitialVelocity ).Velocity =
 					direction.Mul( this.Speed ).ToTuple();
@@ -188,7 +188,7 @@ export class Greeter extends Component {
 		}
 		this.Engine.Ui.Toast(
 			`${ this.Entity.Name } sees ${ target.Name } `
-				+ `at ${ target.Transform.Position.ToString() }`,
+				+ `at ${ target.LegacyTransform.Position.ToString() }`,
 		);
 	}
 }

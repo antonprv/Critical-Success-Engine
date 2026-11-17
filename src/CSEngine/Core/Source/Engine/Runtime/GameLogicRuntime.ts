@@ -526,7 +526,7 @@ export class GameLogicRuntime {
 				if ( !entity || entity.IsDestroyed ) {
 					return false;
 				}
-				const { Position: p, Rotation: q } = entity.Transform;
+				const { Position: p, Rotation: q } = entity.LegacyTransform;
 				out[offset] = p.X;
 				out[offset + 1] = p.Y;
 				out[offset + 2] = p.Z;
@@ -537,7 +537,7 @@ export class GameLogicRuntime {
 				return true;
 			},
 			WriteTransform: ( id, pose, offset ) => {
-				const transform = world.Get( id )?.Transform;
+				const transform = world.Get( id )?.LegacyTransform;
 
 				if ( !transform ) {
 					return;

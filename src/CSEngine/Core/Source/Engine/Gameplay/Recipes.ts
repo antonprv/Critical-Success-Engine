@@ -48,7 +48,7 @@ export class Door extends Component {
 	private _player: Entity | undefined;
 
 	public override Start(): void {
-		this._closedY = this.Transform.Position.Y;
+		this._closedY = this.LegacyTransform.Position.Y;
 	}
 
 	public override OnPhysicsUpdate( dt: number ): void {
@@ -57,9 +57,9 @@ export class Door extends Component {
 			return;
 		}
 
-		const position = this.Transform.Position;
+		const position = this.LegacyTransform.Position;
 		const near = position.DistanceTo(
-			this._player.Transform.Position,
+			this._player.LegacyTransform.Position,
 		) < this.TriggerDistance;
 		const target = this._closedY + ( near ? this.OpenHeight : 0 );
 
@@ -104,7 +104,7 @@ export class CrateSpawner extends Component {
 			this.CrateSize,
 			this.CrateSize,
 		);
-		const origin = this.Transform.Position;
+		const origin = this.LegacyTransform.Position;
 		const jitter = ( Math.random() - 0.5 ) * 0.5;
 
 		this._crates.push( this.Engine.World.Spawn( Ent( "Crate", [
@@ -138,8 +138,8 @@ export class Hazard extends Component {
 			return;
 		}
 
-		if ( this.Transform.Position.DistanceTo(
-			player.Transform.Position,
+		if ( this.LegacyTransform.Position.DistanceTo(
+			player.LegacyTransform.Position,
 		) >= this.Radius ) {
 			return;
 		}

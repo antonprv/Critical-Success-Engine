@@ -26,7 +26,7 @@ export class Bumper extends Component {
 			return;
 		}
 
-		const away = other.Transform.Position.Sub( this.Transform.Position );
+		const away = other.LegacyTransform.Position.Sub( this.LegacyTransform.Position );
 		away.Y = 0.3; // a little lift
 		body.ApplyImpulse( away.Normalized().Mul( this.Strength ) );
 	}
@@ -49,11 +49,11 @@ export class RangeFinder extends Component {
 		} // one question at a time
 		this._inFlight = true;
 
-		const forward = this.Transform.Rotation.Rotate( Vec3.LegacyForward() );
+		const forward = this.LegacyTransform.Rotation.Rotate( Vec3.LegacyForward() );
 
 		void this.Engine.Physics
 			.SweepSphere(
-				this.Transform.Position, forward, this.MaxDistance, 0.05,
+				this.LegacyTransform.Position, forward, this.MaxDistance, 0.05,
 				CollisionLayer.All, CollisionLayer.World | CollisionLayer.Prop,
 				this.Entity.Id,
 			)

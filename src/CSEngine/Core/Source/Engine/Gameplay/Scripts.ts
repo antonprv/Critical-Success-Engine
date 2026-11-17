@@ -102,7 +102,7 @@ export class PlatformMover extends Component {
 	private _time = 0;
 
 	public override Start(): void {
-		this._origin = this.Transform.Position.Clone();
+		this._origin = this.LegacyTransform.Position.Clone();
 	}
 
 	public override OnPhysicsUpdate( dt: number ): void {
@@ -114,7 +114,7 @@ export class PlatformMover extends Component {
 			Vec3.FromTuple( this.Axis ).Normalized()
 				.Mul( offset ),
 		);
-		this.Transform.Position.CopyFrom( position );
+		this.LegacyTransform.Position.CopyFrom( position );
 	}
 }
 
@@ -154,7 +154,7 @@ export class Shooter extends Component {
 		);
 		this.ShotsFired++;
 		this._bullets.Acquire(
-			camera.Transform.Position.Add( forward.Mul( 1.2 ) ),
+			camera.LegacyTransform.Position.Add( forward.Mul( 1.2 ) ),
 			( bullet ) => {
 				bullet.RequireComponent( Projectile ).Velocity
 					.CopyFrom( forward.Mul( this.Speed ) );
@@ -221,7 +221,7 @@ export class Spinner extends Component {
 	private readonly _turn = new Quat();
 
 	public override Update( dt: number ): void {
-		this.Transform.Rotation.Premultiply(
+		this.LegacyTransform.Rotation.Premultiply(
 			this._turn.SetAxisAngle( 0, 1, 0, this.RadiansPerSecond * dt ),
 		);
 	}

@@ -64,9 +64,9 @@ it( "places and retires only the entities in the selected instance", async () =>
 	} );
 	const east = await runtime.load( East );
 	const west = await runtime.load( West );
-	expect( east.find( "door" )?.Transform.Position.ToTuple() ).toEqual( [8, 0, 0] );
-	expect( east.find( "door" )?.Transform.Rotation.ToTuple() ).toEqual( [0, 0, 1, 0] );
-	expect( west.find( "door" )?.Transform.Position.ToTuple() ).toEqual( [-8, 0, 0] );
+	expect( east.find( "door" )?.LegacyTransform.Position.ToTuple() ).toEqual( [8, 0, 0] );
+	expect( east.find( "door" )?.LegacyTransform.Rotation.ToTuple() ).toEqual( [0, 0, 1, 0] );
+	expect( west.find( "door" )?.LegacyTransform.Position.ToTuple() ).toEqual( [-8, 0, 0] );
 	await runtime.unload( East );
 	expect( east.find( "door" ) ).toBeUndefined();
 	expect( world.Entities ).toEqual( [west.find( "door" )] );
@@ -79,10 +79,14 @@ it( "activates a Blender-basis placement with the expected height and heading", 
 		id: "house", name: "House", description: "", coordinateVersion: 2, entities: [door],
 	}, 2 );
 	const instance = await runtime.load( East );
-	const transform = instance.find( "door" )!.Transform;
+	const transform = instance.find( "door" )!.LegacyTransform;
 	// The authored half turn about Blender Z becomes a half turn about runtime Y.
 	expect( transform.Position.ToTuple() ).toEqual( [8, 4, 3] );
 	expect( transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
+	const native = instance.find( "door" )!.Transform;
+
+	expect( native.Position.ToTuple() ).toEqual( [8, -3, 4] );
+	expect( native.Rotation.ToTuple() ).toEqual( [0, 0, 1, 0] );
 	await runtime.unload( East );
 } );
 

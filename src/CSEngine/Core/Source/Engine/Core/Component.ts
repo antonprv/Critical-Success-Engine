@@ -37,6 +37,13 @@ export abstract class Component {
 		return this.Entity.Transform;
 	}
 
+	/**
+	 * Temporary version-1 coordinate view; new component code uses Transform.
+	 */
+	public get LegacyTransform(): Transform {
+		return this.Entity.LegacyTransform;
+	}
+
 	public Awake(): void {
 		/* hook */
 	}
@@ -112,7 +119,12 @@ export abstract class Component {
 	public _started = false;
 }
 
-export type ComponentConstructor<T extends Component = Component> = ( new () => T ) & {
+export type ComponentConstructor<
+	T extends Component = Component,
+> = ( new () => T ) & {
 	/** Convert authoring-space values supplied in a Blender-basis scene. */
-	ToLegacySceneProps?( props: Readonly<Record<string, unknown>> ): Record<string, unknown>;
+	ToLegacySceneProps?( props: Readonly<Record<string, unknown>> ): Record<
+		string,
+		unknown
+	>;
 };

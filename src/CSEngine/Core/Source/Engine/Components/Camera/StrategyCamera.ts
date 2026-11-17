@@ -99,7 +99,7 @@ export class StrategyCamera extends CameraComponent {
 				Default: this.EdgeScroll,
 			},
 		);
-		this.Focus.CopyFrom( this.Transform.Position );
+		this.Focus.CopyFrom( this.LegacyTransform.Position );
 		this.UpdatePitch();
 	}
 
@@ -199,7 +199,7 @@ export class StrategyCamera extends CameraComponent {
 		if ( !target ) {
 			return;
 		}
-		target.Transform.WriteInterpolated( at, this._followScratch, 0 );
+		target.LegacyTransform.WriteInterpolated( at, this._followScratch, 0 );
 		this.Focus.Set(
 			this._followScratch[0]!,
 			this._followScratch[1]!,
@@ -221,8 +221,8 @@ export class StrategyCamera extends CameraComponent {
 		const position = pivot.Add(
 			rotation.Rotate( new Vec3( 0, 0, this.Zoom ) ),
 		);
-		this.Transform.Position.CopyFrom( position );
-		this.Transform.Rotation.CopyFrom( rotation );
+		this.LegacyTransform.Position.CopyFrom( position );
+		this.LegacyTransform.Rotation.CopyFrom( rotation );
 		return {
 			transform: [
 				position.X,

@@ -73,7 +73,7 @@ export class EntityPool {
 			return this.Create( position, prepare );
 		}
 
-		entity.Transform.Teleport( position );
+		entity.LegacyTransform.Teleport( position );
 		prepare?.( entity );
 		this._active.push( entity );
 		entity.Active = true;

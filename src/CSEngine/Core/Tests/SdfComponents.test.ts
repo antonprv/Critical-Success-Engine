@@ -41,8 +41,8 @@ describe( "SdfBody", () => {
 		} );
 
 		// moved and turned: the edit too, every frame
-		entity.Transform.Position.Set( 3, 0.5, 2 );
-		entity.Transform.Rotation.CopyFrom(
+		entity.LegacyTransform.Position.Set( 3, 0.5, 2 );
+		entity.LegacyTransform.Rotation.CopyFrom(
 			Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
 		);
 		t.frame();

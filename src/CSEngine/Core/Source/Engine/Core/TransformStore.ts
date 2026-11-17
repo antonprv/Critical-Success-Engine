@@ -138,6 +138,14 @@ export class StoredVec3 extends Vec3 {
 
 	declare private _legacy: boolean;
 
+	/**
+	 * Rebind a shared coordinate view after its entity releases a dense slot.
+	 */
+	public Rebind( arrays: PoseArrays, at: number ): void {
+		this._arrays = arrays;
+		this._at = at;
+	}
+
 	/** Holds its own numbers from now on (its slot went to another entity). */
 	public Detach(): void {
 		const own = OwnPose();
@@ -165,6 +173,14 @@ export class StoredQuat extends Quat {
 	}
 
 	declare private _legacy: boolean;
+
+	/**
+	 * Rebind a shared coordinate view after its entity releases a dense slot.
+	 */
+	public Rebind( arrays: PoseArrays, at: number ): void {
+		this._arrays = arrays;
+		this._at = at;
+	}
 
 	/** Holds its own numbers from now on (its slot went to another entity). */
 	public Detach(): void {
@@ -198,16 +214,24 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 	names.forEach( ( name, k ) => {
 		numbers[name] = {
 			get( this: Storage ): number {
-				if ( this._legacy && k === 1 ) return this._arrays.Poses[this._at + 2]!;
+				if ( this._legacy
+					&& k === 1 ) {
+					return this._arrays.Poses[this._at + 2]!;
+				}
 				if ( this._legacy && k === 2 ) {
 					const y = this._arrays.Poses[this._at + 1]!;
+
 					return y === 0 ? 0 : -y;
 				}
 				return this._arrays.Poses[this._at + k]!;
 			},
 			set( this: Storage, value: number ) {
-				const component = this._legacy && ( k === 1 || k === 2 ) ? 3 - k : k;
-				this._arrays.Poses[this._at + component] = this._legacy && k === 2 && value !== 0 ? -value : value;
+				const component = this._legacy && ( k === 1 || k === 2 )
+					? 3 - k
+					: k;
+				this._arrays.Poses[this._at + component] = this._legacy
+					&& k === 2
+					&& value !== 0 ? -value : value;
 			},
 			enumerable: true,
 		};

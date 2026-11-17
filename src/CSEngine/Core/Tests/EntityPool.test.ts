@@ -189,7 +189,7 @@ describe( "entity activation", () => {
 			ball.Active = false;
 			expect( operations( t ) ).toEqual( [PhysOpType.RemoveBody] );
 
-			ball.Transform.Teleport( new Vec3( 7, 8, 9 ) );
+			ball.LegacyTransform.Teleport( new Vec3( 7, 8, 9 ) );
 			ball.Active = true;
 			const spawn = t.commands()
 				.find( ( c ) => c.operation === PhysOpType.SpawnBody ) as {
@@ -197,7 +197,7 @@ describe( "entity activation", () => {
 			};
 			expect( spawn.transform.slice( 0, 3 ) ).toEqual( [7, 8, 9] );
 			// no interpolation streak from the old spot
-			expect( ball.Transform.PreviousPosition.ToTuple() )
+			expect( ball.LegacyTransform.PreviousPosition.ToTuple() )
 				.toEqual( [7, 8, 9] );
 		},
 	);
@@ -244,7 +244,7 @@ describe( "EntityPool", () => {
 			const pool = new EntityPool( t.world, Bullet, { MaxSize: 4 } );
 
 			const first = pool.Acquire( new Vec3( 1, 2, 3 ) );
-			expect( first.Transform.Position.ToTuple() ).toEqual( [1, 2, 3] );
+			expect( first.LegacyTransform.Position.ToTuple() ).toEqual( [1, 2, 3] );
 			expect( first.GetComponent( PooledEntity )?.Pool ).toBe( pool );
 			expect( [pool.ActiveCount, pool.AvailableCount, pool.TotalCount] )
 				.toEqual( [1, 0, 1] );
@@ -258,7 +258,7 @@ describe( "EntityPool", () => {
 			const again = pool.Acquire( new Vec3( 4, 5, 6 ) );
 			expect( again ).toBe( first );
 			expect( again.Active ).toBe( true );
-			expect( again.Transform.Position.ToTuple() ).toEqual( [4, 5, 6] );
+			expect( again.LegacyTransform.Position.ToTuple() ).toEqual( [4, 5, 6] );
 			expect( again.RequireComponent( Probe ).log )
 				.toEqual( ["disable", "enable"] );
 			expect( pool.TotalCount ).toBe( 1 );
@@ -306,7 +306,7 @@ describe( "EntityPool", () => {
 
 		const c = pool.Acquire( new Vec3( 9, 9, 9 ) );
 		expect( c ).toBe( a );
-		expect( c.Transform.Position.ToTuple() ).toEqual( [9, 9, 9] );
+		expect( c.LegacyTransform.Position.ToTuple() ).toEqual( [9, 9, 9] );
 		expect( [pool.ActiveCount, pool.TotalCount] ).toEqual( [2, 2] );
 		expect( pool.Acquire( new Vec3() ) ).toBe( b );
 	} );
@@ -457,7 +457,7 @@ describe( "projectiles from a pool", () => {
 			shoot();                      // same entity, new life
 			await answer( true );           // the old answer arrives now
 			expect( bullet.Active ).toBe( true );
-			expect( bullet.Transform.Position.ToTuple() ).toEqual( [0, 1, 0] );
+			expect( bullet.LegacyTransform.Position.ToTuple() ).toEqual( [0, 1, 0] );
 		},
 	);
 } );
