@@ -52,7 +52,7 @@ export class TriggerArea extends PhysicsBody {
 		if ( this.BuildAsStatic ) {
 			return;
 		}
-		this.Engine.Physics.SetLegacyPose( this.Entity.Id, this.LegacyTransform.ToFlat() );
+		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
 	}
 
 	public override OnTriggerEnter( other: Entity ): void {

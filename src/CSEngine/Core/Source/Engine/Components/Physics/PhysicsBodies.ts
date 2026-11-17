@@ -4,7 +4,6 @@
 import {
 	PhysBodyType,
 	PhysObjectKind,
-	PhysShape,
 } from "../../../Workers/Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
@@ -14,10 +13,7 @@ import { CollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
-import {
-	BlenderToLegacyExtents,
-	BlenderToLegacyPoints,
-} from "../../Math/WorldBasis";
+import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
 import type { BodyState } from "../../Services/PhysicsService";
 
 /**
@@ -26,31 +22,14 @@ import type { BodyState } from "../../Services/PhysicsService";
  * the physics world under this entity's id.
  */
 export abstract class PhysicsBody extends Component {
-	public static ToLegacySceneProps(
+	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
 		const shape = props["Shape"] as PhysicsShapeDescriptor | undefined;
 
-		switch ( shape?.shape ) {
-			case PhysShape.Box: return {
-				...props,
-				Shape: { ...shape, size: BlenderToLegacyExtents( shape.size ) },
-			};
-			case PhysShape.ConvexHull: return {
-				...props,
-				Shape: {
-					...shape,
-					points: BlenderToLegacyPoints( shape.points ),
-				},
-			};
-			case PhysShape.TriangleMesh:
-				return { ...props, Shape: {
-					...shape,
-					vertices: BlenderToLegacyPoints( shape.vertices ),
-					scale: BlenderToLegacyExtents( shape.scale ),
-				} };
-			default: return { ...props };
-		}
+		return shape
+			? { ...props, Shape: NativePhysicsShape( shape ) }
+			: { ...props };
 	}
 
 	public Shape: PhysicsShapeDescriptor = Shapes.Box( 1, 1, 1 );
@@ -83,16 +62,16 @@ export abstract class PhysicsBody extends Component {
 	}
 
 	protected CreateBody(): void {
-		this.Engine.Physics.SpawnLegacyBody( {
+		this.Engine.Physics.SpawnBody( {
 			entityId: this.Entity.Id,
 			bodyType: this.BodyType,
 			shape: this.Shape,
-			transform: this.LegacyTransform.ToFlat(),
+			transform: this.Transform.ToFlat(),
 			layer: this.Layer,
 			mask: this.Mask,
 			objectKind: this.ObjectKind,
 			...( this.BodyType === PhysBodyType.Dynamic
-				? { renderSlot: this.LegacyTransform.Slot } : {} ),
+				? { renderSlot: this.Transform.Slot } : {} ),
 			...this.GetSpawnExtras(),
 		} );
 	}
@@ -138,12 +117,12 @@ export class RigidBody extends PhysicsBody {
 
 	protected override CreateBody(): void {
 		super.CreateBody();
-		this.LegacyTransform.IsPhysicsDriven = true;
-		this.LegacyTransform.PreviousPosition.CopyFrom(
-			this.LegacyTransform.Position,
+		this.Transform.IsPhysicsDriven = true;
+		this.Transform.PreviousPosition.CopyFrom(
+			this.Transform.Position,
 		);
-		this.LegacyTransform.PreviousRotation.CopyFrom(
-			this.LegacyTransform.Rotation,
+		this.Transform.PreviousRotation.CopyFrom(
+			this.Transform.Rotation,
 		);
 	}
 

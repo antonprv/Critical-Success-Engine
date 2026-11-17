@@ -73,7 +73,7 @@ describe( "Versioned scene placement", () => {
 				LegacyToBlenderRotation( rotation ),
 			);
 			expect( ready.entities[0]!.components[0]!.props!["Shape"] )
-				.toEqual( Shapes.Box( 2, 3, 5 ) );
+				.toEqual( Shapes.Box( 2, 5, 3 ) );
 			expect( ReadSceneGravity( source ) ).toEqual( [1, -3, 2] );
 			expect( ToRuntimeScene( ready ) ).toEqual( ready );
 			expect( JSON.stringify( source ) ).toBe( before );
@@ -81,7 +81,7 @@ describe( "Versioned scene placement", () => {
 	);
 
 	it(
-		"adapts legacy component shapes once while keeping version-2 poses "
+		"keeps version-2 component shapes and poses "
 			+ "native",
 		() => {
 			const source = Scene(
@@ -100,7 +100,7 @@ describe( "Versioned scene placement", () => {
 			const ready = ToRuntimeScene( source );
 			expect( ready.entities[0]!.position ).toEqual( [7, 11, 13] );
 			expect( ready.entities[0]!.components[0]!.props!["Shape"] )
-				.toEqual( Shapes.Box( 2, 5, 3 ) );
+				.toEqual( Shapes.Box( 2, 3, 5 ) );
 			expect( ToRuntimeScene( ready ) ).toEqual( ready );
 			expect( ReadSceneGravity( ready ) ).toEqual( [1, 2, -3] );
 			expect( JSON.stringify( source ) ).toBe( before );
@@ -328,7 +328,7 @@ describe( "Versioned component properties", () => {
 	);
 
 	it(
-		"preserves unported properties, converts legacy adapters once and "
+		"preserves unported properties and native adapters and "
 			+ "validates before allocation",
 		() => {
 			class Custom extends Component {
@@ -342,8 +342,8 @@ describe( "Versioned component properties", () => {
 				Comp( StaticBody, { Shape: Shapes.Box( 2, 3, 5 ) } ),
 				2,
 			);
-			expect( legacy.coordinateVersion ).toBe( 1 );
-			expect( legacy.props!["Shape"] ).toEqual( Shapes.Box( 2, 5, 3 ) );
+			expect( legacy.coordinateVersion ).toBe( 2 );
+			expect( legacy.props!["Shape"] ).toEqual( Shapes.Box( 2, 3, 5 ) );
 			expect( PrepareComponentCoordinates( legacy, 2 ) )
 				.toEqual( legacy );
 			const { world } = MakeWorld();
