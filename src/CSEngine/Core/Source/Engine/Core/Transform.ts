@@ -13,7 +13,8 @@ import {
 } from "./TransformStore";
 
 /**
- * World-space transform (no hierarchy yet). Physics-driven entities keep the
+	 * World-space transform in Blender axes (+X right, +Y forward, +Z up).
+	 * Physics-driven entities keep the
  * last few steps' poses, each with its step, and `WriteInterpolated` draws
  * the pose at a step time between them: steps that come late or several at
  * once (the physics worker catches up in bursts) don't show on screen.
@@ -37,14 +38,17 @@ export class Transform {
 	 */
 	public constructor(
 		private readonly _store: TransformStore | null = null,
+		public readonly Basis: "blender" | "legacy" = "blender",
 	) {
 		if ( _store ) {
 			this._slot = _store.Take();
-			this.Position = new StoredVec3( _store, this._slot * PoseStride, true );
+			this.Position = new StoredVec3(
+				_store, this._slot * PoseStride, Basis === "legacy",
+			);
 			this.Rotation = new StoredQuat(
 				_store,
 				this._slot * PoseStride + 3,
-				true,
+				Basis === "legacy",
 			);
 		} else {
 			this.Position = new Vec3();
@@ -195,7 +199,9 @@ export class Transform {
 			this._history.WriteInterpolated(
 				this._historySlot, at, out, offset,
 			);
-			WriteLegacyPose( out, offset, out, offset );
+			if ( this.Basis === "legacy" ) {
+				WriteLegacyPose( out, offset, out, offset );
+			}
 			this.WriteScriptRotation( out, offset );
 			return;
 		}
@@ -238,11 +244,20 @@ export class Transform {
 			}
 		}
 
-		this._history.Remember(
-			this._historySlot, step,
-			position.X, position.Z === 0 ? 0 : -position.Z, position.Y,
-			rotation.X, rotation.Z === 0 ? 0 : -rotation.Z, rotation.Y, rotation.W,
-		);
+		if ( this.Basis === "legacy" ) {
+			this._history.Remember(
+				this._historySlot, step,
+				position.X, position.Z === 0 ? 0 : -position.Z, position.Y,
+				rotation.X, rotation.Z === 0 ? 0 : -rotation.Z, rotation.Y,
+				rotation.W,
+			);
+		} else {
+			this._history.Remember(
+				this._historySlot, step,
+				position.X, position.Y, position.Z,
+				rotation.X, rotation.Y, rotation.Z, rotation.W,
+			);
+		}
 	}
 
 	public ToFlat(): [number, number, number, number, number, number, number] {

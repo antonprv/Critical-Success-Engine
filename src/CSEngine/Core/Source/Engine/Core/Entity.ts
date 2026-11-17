@@ -31,7 +31,7 @@ export class Entity {
 		id: number,
 		name: string,
 		engine: EngineContext,
-		transform: Transform = new Transform(),
+		transform: Transform = new Transform( null, "legacy" ),
 	) {
 		this.Id = id;
 		this.Name = name;

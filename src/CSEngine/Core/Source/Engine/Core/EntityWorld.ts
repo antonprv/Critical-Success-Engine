@@ -178,7 +178,7 @@ export class EntityWorld {
 			this._nextEntityId++,
 			manifest.name,
 			this._engine,
-			new Transform( this.Poses ),
+			new Transform( this.Poses, "legacy" ),
 		);
 
 		if ( manifest.position ) {
