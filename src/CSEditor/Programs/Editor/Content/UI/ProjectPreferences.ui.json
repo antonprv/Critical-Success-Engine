@@ -7,8 +7,8 @@
     "Type": "canvas",
     "X": 0,
     "Y": 0,
-    "Width": 1120,
-    "Height": 800,
+    "Width": 840,
+    "Height": 640,
     "Props": {
       "Fill": "none"
     },
@@ -18,8 +18,8 @@
         "Type": "window",
         "X": 0,
         "Y": 0,
-        "Width": 1120,
-        "Height": 800,
+        "Width": 840,
+        "Height": 640,
         "Props": {
           "Title": "Project Preferences",
           "Closable": true,
@@ -32,34 +32,34 @@
           {
             "Name": "ProjectTabs",
             "Type": "project:PreferencesTabs",
-            "X": 16,
-            "Y": 8,
-            "Width": 1088,
-            "Height": 40,
+            "X": 8,
+            "Y": 4,
+            "Width": 824,
+            "Height": 32,
             "AnchorX": "stretch",
-            "Right": 16,
+            "Right": 8,
             "Props": {}
           },
           {
             "Name": "Filter",
             "Type": "textbox",
-            "X": 16,
-            "Y": 56,
-            "Width": 888,
-            "Height": 32,
+            "X": 8,
+            "Y": 40,
+            "Width": 824,
+            "Height": 24,
             "Props": {
               "Text": "",
-              "Placeholder": "Filter settings\u2026"
+              "Placeholder": "Filter settings…"
             },
             "AnchorX": "stretch",
-            "Right": 16
+            "Right": 8
           },
           {
             "Name": "Categories",
             "Type": "listbox",
-            "X": 16,
-            "Y": 104,
-            "Width": 216,
+            "X": 8,
+            "Y": 72,
+            "Width": 160,
             "Height": 552,
             "Props": {
               "Items": [
@@ -68,14 +68,14 @@
               "Header": "Rendering"
             },
             "AnchorY": "stretch",
-            "Bottom": 80
+            "Bottom": 64
           },
           {
             "Name": "GraphicsPage",
             "Type": "window",
-            "X": 248,
-            "Y": 104,
-            "Width": 856,
+            "X": 176,
+            "Y": 72,
+            "Width": 656,
             "Height": 552,
             "Props": {
               "Title": "GraphicsPage",
@@ -90,7 +90,7 @@
               {
                 "Name": "GraphicsTitle",
                 "Type": "label",
-                "X": 16,
+                "X": 8,
                 "Y": 8,
                 "Width": 216,
                 "Height": 24,
@@ -103,7 +103,7 @@
               {
                 "Name": "GraphicsHint",
                 "Type": "label",
-                "X": 32,
+                "X": 8,
                 "Y": 40,
                 "Width": 520,
                 "Height": 24,
@@ -116,8 +116,8 @@
               {
                 "Name": "AntialiasLabel",
                 "Type": "label",
-                "X": 32,
-                "Y": 96,
+                "X": 8,
+                "Y": 80,
                 "Width": 216,
                 "Height": 24,
                 "Props": {
@@ -129,10 +129,10 @@
               {
                 "Name": "Antialias",
                 "Type": "combobox",
-                "X": 264,
-                "Y": 96,
-                "Width": 320,
-                "Height": 32,
+                "X": 152,
+                "Y": 80,
+                "Width": 488,
+                "Height": 24,
                 "Props": {
                   "Options": [
                     "FXAA",
@@ -146,10 +146,10 @@
               {
                 "Name": "Shadows",
                 "Type": "checkbox",
-                "X": 32,
-                "Y": 152,
+                "X": 8,
+                "Y": 120,
                 "Width": 500,
-                "Height": 32,
+                "Height": 24,
                 "Props": {
                   "Text": "SDF shadows",
                   "Checked": true
@@ -158,10 +158,10 @@
               {
                 "Name": "Occlusion",
                 "Type": "checkbox",
-                "X": 32,
-                "Y": 200,
+                "X": 8,
+                "Y": 152,
                 "Width": 500,
-                "Height": 32,
+                "Height": 24,
                 "Props": {
                   "Text": "SDF ambient occlusion",
                   "Checked": true
@@ -170,8 +170,8 @@
               {
                 "Name": "GraphicsRestart",
                 "Type": "label",
-                "X": 32,
-                "Y": 264,
+                "X": 8,
+                "Y": 200,
                 "Width": 540,
                 "Height": 24,
                 "Props": {
@@ -182,19 +182,19 @@
               }
             ],
             "AnchorX": "stretch",
-            "Right": 16,
+            "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 80
+            "Bottom": 64
           },
           {
             "Name": "InputPage",
             "Type": "window",
-            "X": 16,
-            "Y": 56,
-            "Width": 1088,
+            "X": 8,
+            "Y": 40,
+            "Width": 824,
             "Height": 652,
             "AnchorX": "stretch",
-            "Right": 16,
+            "Right": 8,
             "AnchorY": "stretch",
             "Bottom": 80,
             "Props": {
@@ -227,12 +227,12 @@
           {
             "Name": "PluginsPage",
             "Type": "window",
-            "X": 16,
-            "Y": 56,
-            "Width": 1088,
+            "X": 8,
+            "Y": 40,
+            "Width": 824,
             "Height": 652,
             "AnchorX": "stretch",
-            "Right": 16,
+            "Right": 8,
             "AnchorY": "stretch",
             "Bottom": 80,
             "Props": {
@@ -265,9 +265,9 @@
           {
             "Name": "Feedback",
             "Type": "label",
-            "X": 16,
-            "Y": 16,
-            "Width": 660,
+            "X": 8,
+            "Y": 40,
+            "Width": 824,
             "Height": 24,
             "Props": {
               "Text": "",
@@ -275,16 +275,16 @@
               "Bold": false
             },
             "AnchorX": "stretch",
-            "Right": 264,
+            "Right": 8,
             "AnchorY": "end"
           },
           {
             "Name": "SavePreferences",
             "Type": "button",
-            "X": 136,
-            "Y": 16,
-            "Width": 104,
-            "Height": 32,
+            "X": 88,
+            "Y": 8,
+            "Width": 72,
+            "Height": 24,
             "Props": {
               "Text": "Save",
               "Default": true
@@ -295,10 +295,10 @@
           {
             "Name": "ClosePreferences",
             "Type": "button",
-            "X": 16,
-            "Y": 16,
-            "Width": 112,
-            "Height": 32,
+            "X": 8,
+            "Y": 8,
+            "Width": 72,
+            "Height": 24,
             "Props": {
               "Text": "Close"
             },

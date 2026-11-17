@@ -8,4 +8,4 @@ const button = UseControl(new ButtonController({ Label: props.label, Enabled: pr
 watch(() => props.label, (label) => { button.Label = label; });
 watch(() => props.enabled, (enabled) => button.SetEnabled(enabled));
 </script>
-<template><WinButton :controller="button" @click="emit('click')" /></template>
+<template><WinButton :controller="button" @click="emit('click')"><slot>{{ label }}</slot></WinButton></template>

@@ -34,8 +34,8 @@ export class Preferences {
 
 	public constructor(owner: UiDocument, private readonly _kind: "Editor" | "Project", private readonly _host: PreferencesHost) {
 		const layout = ParseLayout(_kind === "Editor" ? editorText : projectText, owner.Widgets);
-		layout.Root.Width = Math.min(_kind === "Project" ? 1120 : 936, window.innerWidth - 32);
-		layout.Root.Height = Math.min(_kind === "Project" ? 800 : 760, window.innerHeight - 32);
+		layout.Root.Width = Math.min(_kind === "Project" ? 840 : 680, window.innerWidth - 32);
+		layout.Root.Height = Math.min(_kind === "Project" ? 640 : 440, window.innerHeight - 32);
 		const dialogs = owner.Dialogs!;
 		void dialogs.ShowDialog(layout, { Widgets: owner.Widgets });
 		this.Document = dialogs.Open.at(-1)!.Document!;

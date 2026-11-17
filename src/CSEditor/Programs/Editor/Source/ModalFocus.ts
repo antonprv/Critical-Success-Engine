@@ -10,7 +10,7 @@ export function FocusModal(dialog: UiDocument, name: string, save?: () => void):
 	const events = new AbortController();
 	const top = (): boolean => dialog.Dialogs?.Open.at(-1)?.Document?.Id === dialog.Id;
 	const root = (): HTMLElement | null => document.querySelector(`[data-name="${name}"]`);
-	const controls = (): HTMLElement[] => [...root()?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]') ?? []].filter((element) => element.getClientRects().length > 0);
+	const controls = (): HTMLElement[] => [...root()?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary, [tabindex="0"]') ?? []].filter((element) => element.getClientRects().length > 0);
 	void nextTick(() => {
 		const element = root();
 		element?.setAttribute("role", "dialog"); element?.setAttribute("aria-modal", "true"); element?.setAttribute("aria-label", dialog.Layout.Name);

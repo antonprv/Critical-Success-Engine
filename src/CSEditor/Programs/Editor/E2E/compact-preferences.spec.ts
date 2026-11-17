@@ -1,0 +1,96 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { expect, test } from "@playwright/test";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+test("compact Craft preferences save device and axis bindings and support header actions", async ({ page }) => {
+	test.skip(!process.env["CSE_EDITOR_PROJECT"], "Use a disposable preferences project.");
+	test.setTimeout(120_000);
+	const shots = process.env["CSE_EVIDENCE_DIR"] ?? join(tmpdir(), "cse-compact-preferences");
+	mkdirSync(shots, { recursive: true });
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.message));
+	const screenshot = async (name: string) => {
+		await expect(page.locator('[class*="-enter-active"], [class*="-leave-active"]')).toHaveCount(0);
+		await page.screenshot({ path: join(shots, name), animations: "disabled" });
+	};
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
+	const menu = async (top: string, entry: string) => {
+		await page.locator('[data-name="Menu"] .win-menubar__item').filter({ hasText: top }).click();
+		await page.locator(".win-menu__item").filter({ hasText: entry }).click();
+	};
+	await menu("Theme", "Craft (dark)");
+	await menu("Edit", "Editor Preferences");
+	const prefs = page.locator('[data-name="PreferencesRoot"]');
+	expect((await prefs.boundingBox())!.width).toBeLessThanOrEqual(680);
+	expect((await prefs.boundingBox())!.height).toBeLessThanOrEqual(440);
+	await screenshot("editor-craft.png");
+	await prefs.getByText("Tool Palette", { exact: true }).click();
+	await screenshot("editor-palette-craft.png");
+	await prefs.locator('[data-name="ClosePreferences"] button').click();
+	await menu("Edit", "Project Preferences");
+	await expect(prefs.getByText(/Plugin switches apply immediately/)).toBeVisible();
+	await screenshot("project-general-craft.png");
+	await prefs.getByRole("tab", { name: "Input", exact: true }).click();
+	const input = prefs.locator(".input-maps-panel");
+	const jump = input.locator('[data-map="OnFoot"] [data-action="Jump"]');
+	await expect(jump.getByRole("textbox", { name: "Action name", exact: true })).toHaveCount(0);
+	const choose = async (label: string, option: string) => {
+		await jump.getByRole("combobox", { name: label, exact: true }).click();
+		await page.getByRole("option", { name: option, exact: true }).click();
+	};
+	await choose("Device Jump Keyboard 1", "Mouse");
+	await choose("Binding Jump Keyboard 1", "X axis · right (+)");
+	await choose("Binding Jump Gamepad 1", "Left Stick Right");
+	await jump.getByRole("button", { name: "Add binding", exact: true }).click();
+	await choose("Device Jump Additional 1", "Mouse");
+	await choose("Binding Jump Additional 1", "Y axis · up (−)");
+	await jump.getByRole("button", { name: "Add binding", exact: true }).click();
+	await choose("Device Jump Additional 2", "Joystick");
+	await choose("Binding Jump Additional 2", "Right Stick Down");
+	await jump.getByRole("button", { name: "Remove binding Jump Additional 2", exact: true }).click();
+	await input.getByRole("button", { name: "Undo", exact: true }).click();
+	await expect(jump.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true })).toHaveText(/Right Stick Down/);
+	await jump.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true }).press("Home");
+	await expect(jump.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true })).toHaveText("A");
+	await jump.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true }).press("End");
+	await prefs.locator('[data-name="SavePreferences"] button').click();
+	await expect(prefs.getByText("Preferences saved.", { exact: true })).toBeVisible();
+	const saved = JSON.parse(readFileSync(join(process.env["CSE_EDITOR_PROJECT"]!, "Content/Input/Game.input.json"), "utf8"));
+	expect(saved.ActionMaps[0].Actions[0].Default).toMatchObject({ Keyboard: ["Mouse:X+", ""], Gamepad: "Pad:LeftStickRight", Additional: ["Mouse:Y-", "Pad:RightStickDown"] });
+	await screenshot("project-input-craft.png");
+	await jump.getByRole("combobox", { name: "Binding Jump Keyboard 1", exact: true }).click();
+	await screenshot("mouse-axes-craft.png");
+	await page.keyboard.press("Escape");
+	await jump.getByRole("combobox", { name: "Binding Jump Gamepad 1", exact: true }).click();
+	await page.getByRole("option", { name: "Right Stick Down", exact: true }).scrollIntoViewIfNeeded();
+	await screenshot("joystick-axes-craft.png");
+	await page.keyboard.press("Escape");
+	await jump.locator("summary").press("Space");
+	await expect(jump).not.toHaveAttribute("open", "");
+	await jump.getByRole("button", { name: "Rename Jump", exact: true }).click();
+	await expect(jump.getByRole("textbox", { name: "Action name", exact: true })).toBeVisible();
+	await jump.getByRole("textbox", { name: "Action name", exact: true }).fill("Leap");
+	const leap = input.locator('[data-action="Leap"]');
+	await expect(leap.locator("summary")).toContainText("Leap");
+	await leap.getByRole("button", { name: "Remove action Leap", exact: true }).click();
+	await expect(input.locator('[data-action="Leap"]')).toHaveCount(0);
+	await input.getByRole("button", { name: "Undo", exact: true }).click();
+	await expect(input.locator('[data-action="Leap"]')).toBeVisible();
+	await input.getByRole("button", { name: "Undo", exact: true }).click();
+	await prefs.locator('[data-name="SavePreferences"] button').click();
+	await prefs.locator('[data-name="ClosePreferences"] button').click();
+	await menu("Edit", "Project Preferences");
+	await expect(prefs.getByText(/Plugin switches apply immediately/)).toBeVisible();
+	await prefs.getByRole("tab", { name: "Input", exact: true }).click();
+	await expect(prefs.getByRole("combobox", { name: "Binding Jump Keyboard 1", exact: true })).toHaveText(/X axis · right/);
+	await expect(prefs.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true })).toHaveText(/Right Stick Down/);
+	await prefs.getByRole("tab", { name: "Plugins", exact: true }).click();
+	await screenshot("project-plugins-craft.png");
+	expect(errors).toEqual([]);
+});

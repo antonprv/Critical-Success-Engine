@@ -34,7 +34,7 @@ async function Open(wrapper: VueWrapper): Promise<void> {
 }
 
 let mounted: VueWrapper[] = [];
-const Mount = (props: { controller: ReturnType<typeof Controller>; embedded?: boolean; }, parent: HTMLElement = document.body) => {
+const Mount = (props: { controller: ReturnType<typeof Controller>; embedded?: boolean; popupClass?: string; maxPopupHeight?: number; }, parent: HTMLElement = document.body) => {
 	const wrapper = mount(WinComboBox, { props, attachTo: parent });
 	mounted.push(wrapper);
 	return wrapper;
@@ -52,6 +52,16 @@ afterEach(() => {
 });
 
 describe("WinComboBox that is not embedded in its window", () => {
+	it.each([[768, 288], [160, 96]])("constrains a compact popup to both its requested height and viewport %i", async (height, expected) => {
+		vi.spyOn(window, "innerHeight", "get").mockReturnValue(height);
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(288);
+		const wrapper = Mount({ controller: Controller(), embedded: false, popupClass: "compact-options", maxPopupHeight: 288 });
+		Rect(wrapper.get("[role=combobox]").element, { left: 20, top: 100, width: 140, height: 24 });
+		await Open(wrapper);
+		expect(List().style.maxHeight).toBe(`${expected}px`);
+		expect(List().classList).toContain("compact-options");
+	});
+
 	it("keeps its list in a host at the end of the theme root, with the layout's skin classes, fixed under the box", async () => {
 		const { themeRoot, layout } = ThemeRoot();
 		const wrapper = Mount({ controller: Controller(), embedded: false }, layout);

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ParseInputManifest, PadAxes, PadButtons, type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
+import { ParseInputManifest, MouseAxes, PadAxes, PadButtons, type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
 export { GraphicsPath, DefaultGraphics, ParseGraphicsPreferences as CheckGraphics, type GraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
@@ -43,7 +43,7 @@ export function CheckInput(text: string): InputManifest {
 	const manifest = ParseInputManifest(text);
 	if (!manifest.Name.trim() || manifest.ActionMaps.some((map) => !map.Name.trim() || map.Actions.some((action) => !action.Name.trim()))) throw new Error("Give each input file, map and action a name.");
 	for (const map of manifest.ActionMaps) for (const action of map.Actions) {
-		if ([...action.Default.Keyboard, action.Default.Gamepad, ...(action.Default.Additional ?? [])].filter((code) => ![...PadButtons, ...PadAxes].includes(code)).some((key) => key !== "" && !/^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|F([1-9]|1\d|2[0-4])|Mouse[0-4]|Space|Enter|Tab|Escape|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Meta(Left|Right)|CapsLock|NumLock|ScrollLock|Pause|PrintScreen|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Intl\w+)$/.test(key))) throw new Error("Enter a key code such as KeyW, Space or Mouse0, or use Record key.");
+		if ([...action.Default.Keyboard, action.Default.Gamepad, ...(action.Default.Additional ?? [])].filter((code) => ![...MouseAxes, ...PadButtons, ...PadAxes].includes(code)).some((key) => key !== "" && !/^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|F([1-9]|1\d|2[0-4])|Mouse[0-4]|Space|Enter|Tab|Escape|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Meta(Left|Right)|CapsLock|NumLock|ScrollLock|Pause|PrintScreen|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Intl\w+)$/.test(key))) throw new Error("Enter a key code such as KeyW or Space, or select a mouse or joystick control.");
 	}
 	return manifest;
 }

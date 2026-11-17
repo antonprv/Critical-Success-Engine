@@ -7,6 +7,7 @@ import { InputEvtType } from "../../Workers/Common/CommonEnums";
 import type { InputEvent } from "../../Workers/Protocol/GameLogicProtocol";
 import {
 	InputSystem,
+	MouseAxes,
 	PadAxes,
 	PadButtons,
 	type InputMap,
@@ -50,6 +51,8 @@ export class InputService {
 
 	/** Gamepad buttons and stick directions, 0..1. */
 	private readonly _pad = new Map<string, number>();
+
+	private readonly _mouseAxes = new Map<string, number>();
 
 	/**
 	 * Actions pressed from the screen (the touch scheme), 0..1, by action name.
@@ -108,6 +111,8 @@ export class InputService {
 				if ( this._capture ) {
 					this._lookDx += event.dx;
 					this._lookDy += event.dy;
+					this.MouseAxis( 0, event.dx );
+					this.MouseAxis( 2, event.dy );
 				}
 				// A locked pointer has no position: the last one known stays.
 				if ( event.x !== undefined && event.y !== undefined ) {
@@ -123,6 +128,7 @@ export class InputService {
 			case InputEvtType.Wheel:
 				if ( this._capture ) {
 					this._wheel += event.dy;
+					this.MouseAxis( 4, event.dy );
 				}
 				break;
 			case InputEvtType.ReleaseAll:
@@ -160,6 +166,24 @@ export class InputService {
 		}
 	}
 
+	/**
+	 * Directional frame pulses, independent of consuming camera/wheel deltas.
+	 */
+	private MouseAxis( index: number, delta: number ): void {
+		if ( !Number.isFinite( delta ) || delta === 0 ) {
+			return;
+		}
+		const code = MouseAxes[index + ( delta > 0 ? 1 : 0 )]!;
+		this._mouseAxes.set(
+			code,
+			Math.min(
+				1,
+				( this._mouseAxes.get( code ) ?? 0 ) + Math.abs( delta ),
+			),
+		);
+		this.Press( code );
+	}
+
 	private Press( code: string ): void {
 		if ( !this._capture ) {
 			return;
@@ -181,6 +205,7 @@ export class InputService {
 		this._lookDy = 0;
 		this._wheel = 0;
 		this._pad.clear();
+		this._mouseAxes.clear();
 	}
 
 	public IsKeyDown( code: string ): boolean {
@@ -266,7 +291,7 @@ export class InputService {
 		let value = this._touch.get( name ) ?? 0;
 
 		for ( const code of this.Map.Codes( name ) ) {
-			const pressed = this._pad.get( code )
+			const pressed = this._mouseAxes.get( code ) ?? this._pad.get( code )
 				?? ( this._down.has( code ) ? 1 : 0 );
 
 			if ( pressed > value ) {
@@ -376,6 +401,12 @@ export class InputService {
 
 	/** Called by the runtime at the end of each rendered frame. */
 	public EndFrame(): void {
+		if ( this._mouseAxes.size > 0 ) {
+			for ( const code of this._mouseAxes.keys() ) {
+				this._down.delete( code );
+			}
+			this._mouseAxes.clear();
+		}
 		Empty( this._justPressedFrame );
 		Empty( this._touchJustFrame );
 	}

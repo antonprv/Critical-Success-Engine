@@ -36,6 +36,12 @@ export const PadAxes: readonly string[] = [
 	"Pad:RightStickDown",
 ];
 
+/** Relative mouse directions, including the wheel. Values are frame pulses. */
+export const MouseAxes: readonly string[] = [
+	"Mouse:X-", "Mouse:X+", "Mouse:Y-", "Mouse:Y+", "Mouse:Wheel-",
+	"Mouse:Wheel+",
+];
+
 export interface ActionBinding {
 	/** Main and spare key or mouse button; "" binds nothing. */
 	Keyboard: [string, string];

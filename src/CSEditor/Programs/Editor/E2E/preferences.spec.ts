@@ -65,7 +65,7 @@ test("preferences persist, hidden tools launch, and project files survive confli
 
 	await preferences.getByRole("tab", { name: "Input", exact: true }).click();
 	const input = preferences.locator(".input-maps-panel");
-	await expect(input.getByRole("combobox")).toHaveCount(0);
+	await expect(input.getByRole("combobox").first()).toBeVisible();
 	await expect(input.locator('[data-map="OnFoot"]')).toBeVisible();
 	await expect(input.locator('[data-map="Vehicle"]')).toBeVisible();
 	const jump = input.locator('[data-map="OnFoot"] [data-action="Jump"]');

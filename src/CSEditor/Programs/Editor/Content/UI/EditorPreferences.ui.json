@@ -7,8 +7,8 @@
     "Type": "canvas",
     "X": 0,
     "Y": 0,
-    "Width": 936,
-    "Height": 720,
+    "Width": 680,
+    "Height": 440,
     "Props": {
       "Fill": "none"
     },
@@ -18,8 +18,8 @@
         "Type": "window",
         "X": 0,
         "Y": 0,
-        "Width": 936,
-        "Height": 720,
+        "Width": 680,
+        "Height": 440,
         "Props": {
           "Title": "Editor Preferences",
           "Closable": true,
@@ -32,23 +32,23 @@
           {
             "Name": "Filter",
             "Type": "textbox",
-            "X": 16,
+            "X": 8,
             "Y": 8,
-            "Width": 888,
-            "Height": 32,
+            "Width": 664,
+            "Height": 24,
             "Props": {
               "Text": "",
-              "Placeholder": "Filter settings\u2026"
+              "Placeholder": "Filter settings…"
             },
             "AnchorX": "stretch",
-            "Right": 16
+            "Right": 8
           },
           {
             "Name": "Categories",
             "Type": "listbox",
-            "X": 16,
-            "Y": 56,
-            "Width": 184,
+            "X": 8,
+            "Y": 40,
+            "Width": 160,
             "Height": 552,
             "Props": {
               "Items": [
@@ -57,14 +57,14 @@
               "Header": "Settings"
             },
             "AnchorY": "stretch",
-            "Bottom": 80
+            "Bottom": 64
           },
           {
             "Name": "EditorPage",
             "Type": "window",
-            "X": 216,
-            "Y": 56,
-            "Width": 688,
+            "X": 176,
+            "Y": 40,
+            "Width": 496,
             "Height": 552,
             "Props": {
               "Title": "EditorPage",
@@ -79,7 +79,7 @@
               {
                 "Name": "AppearanceTitle",
                 "Type": "label",
-                "X": 16,
+                "X": 8,
                 "Y": 8,
                 "Width": 216,
                 "Height": 24,
@@ -92,8 +92,8 @@
               {
                 "Name": "FontLabel",
                 "Type": "label",
-                "X": 32,
-                "Y": 48,
+                "X": 8,
+                "Y": 40,
                 "Width": 216,
                 "Height": 24,
                 "Props": {
@@ -105,10 +105,10 @@
               {
                 "Name": "FontSize",
                 "Type": "spinner",
-                "X": 264,
-                "Y": 48,
-                "Width": 320,
-                "Height": 32,
+                "X": 152,
+                "Y": 40,
+                "Width": 328,
+                "Height": 24,
                 "Props": {
                   "Min": 11,
                   "Max": 24,
@@ -120,16 +120,16 @@
               }
             ],
             "AnchorX": "stretch",
-            "Right": 16,
+            "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 80
+            "Bottom": 64
           },
           {
             "Name": "Feedback",
             "Type": "label",
-            "X": 16,
-            "Y": 16,
-            "Width": 660,
+            "X": 8,
+            "Y": 40,
+            "Width": 664,
             "Height": 24,
             "Props": {
               "Text": "",
@@ -137,15 +137,15 @@
               "Bold": false
             },
             "AnchorX": "stretch",
-            "Right": 264,
+            "Right": 8,
             "AnchorY": "end"
           },
           {
             "Name": "PalettePage",
             "Type": "window",
-            "X": 216,
-            "Y": 56,
-            "Width": 688,
+            "X": 176,
+            "Y": 40,
+            "Width": 496,
             "Height": 552,
             "Props": {
               "Title": "EditorPage",
@@ -160,7 +160,7 @@
               {
                 "Name": "PaletteTitle",
                 "Type": "label",
-                "X": 16,
+                "X": 8,
                 "Y": 8,
                 "Width": 216,
                 "Height": 24,
@@ -173,9 +173,9 @@
               {
                 "Name": "PaletteHint",
                 "Type": "label",
-                "X": 32,
+                "X": 8,
                 "Y": 40,
-                "Width": 500,
+                "Width": 472,
                 "Height": 24,
                 "Props": {
                   "Text": "Show tools in the top bar.",
@@ -186,10 +186,10 @@
               {
                 "Name": "PaletteDesign",
                 "Type": "checkbox",
-                "X": 32,
-                "Y": 88,
+                "X": 8,
+                "Y": 72,
                 "Width": 360,
-                "Height": 32,
+                "Height": 24,
                 "Props": {
                   "Text": "UI Designer",
                   "Checked": true
@@ -198,10 +198,10 @@
               {
                 "Name": "PaletteCode",
                 "Type": "checkbox",
-                "X": 32,
-                "Y": 128,
+                "X": 8,
+                "Y": 104,
                 "Width": 360,
-                "Height": 32,
+                "Height": 24,
                 "Props": {
                   "Text": "Code",
                   "Checked": true
@@ -210,10 +210,10 @@
               {
                 "Name": "PaletteHello",
                 "Type": "checkbox",
-                "X": 32,
-                "Y": 168,
+                "X": 8,
+                "Y": 136,
                 "Width": 360,
-                "Height": 32,
+                "Height": 24,
                 "Props": {
                   "Text": "Hello",
                   "Checked": false
@@ -222,9 +222,9 @@
               {
                 "Name": "LaunchHint",
                 "Type": "label",
-                "X": 32,
-                "Y": 224,
-                "Width": 520,
+                "X": 8,
+                "Y": 176,
+                "Width": 472,
                 "Height": 24,
                 "Props": {
                   "Text": "All tools remain available from Tools.",
@@ -234,17 +234,17 @@
               }
             ],
             "AnchorX": "stretch",
-            "Right": 16,
+            "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 80
+            "Bottom": 64
           },
           {
             "Name": "SavePreferences",
             "Type": "button",
-            "X": 136,
-            "Y": 16,
-            "Width": 104,
-            "Height": 32,
+            "X": 88,
+            "Y": 8,
+            "Width": 72,
+            "Height": 24,
             "Props": {
               "Text": "Save",
               "Default": true
@@ -255,10 +255,10 @@
           {
             "Name": "ClosePreferences",
             "Type": "button",
-            "X": 16,
-            "Y": 16,
-            "Width": 112,
-            "Height": 32,
+            "X": 8,
+            "Y": 8,
+            "Width": 72,
+            "Height": 24,
             "Props": {
               "Text": "Close"
             },

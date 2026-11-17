@@ -6,7 +6,7 @@ import { PlacePopup, PopupZIndex, type PopupPlacement } from "../Core/PopupPlace
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 /** `embedded`: the list stays inside the window and is clipped by it; off, it floats above everything and can leave the window (WinForms). */
-const props = withDefaults(defineProps<{ controller: ComboBoxController<T>; embedded?: boolean; }>(), { embedded: true });
+const props = withDefaults(defineProps<{ controller: ComboBoxController<T>; embedded?: boolean; popupClass?: string; maxPopupHeight?: number; }>(), { embedded: true, popupClass: "", maxPopupHeight: Infinity });
 const emit = defineEmits<{ change: [index: number, value: T]; "open-change": [open: boolean]; }>();
 
 const c = UseControl(props.controller);
@@ -99,7 +99,7 @@ onUnmounted(() => {
 const floatingStyle = computed<CSSProperties | undefined>(() => {
 	const at = placement.value;
 	if (!floating.value || !at) return undefined;
-	return { position: "fixed", left: `${at.Left}px`, top: `${at.Top}px`, right: "auto", margin: "0", minWidth: `${at.MinWidth}px`, maxHeight: `${at.MaxHeight}px`, overflowY: "auto", zIndex: PopupZIndex, pointerEvents: "auto" };
+	return { position: "fixed", left: `${at.Left}px`, top: `${at.Top}px`, right: "auto", margin: "0", minWidth: `${at.MinWidth}px`, maxHeight: `${Math.min(at.MaxHeight, props.maxPopupHeight)}px`, overflowY: "auto", zIndex: PopupZIndex, pointerEvents: "auto" };
 });
 //#endregion
 </script>
@@ -119,7 +119,7 @@ const floatingStyle = computed<CSSProperties | undefined>(() => {
 		<span class="win-combobox__arrow" />
 		<Teleport :to="host ?? 'body'" :disabled="!floating">
 		<Transition name="win-flyout">
-		<ul v-if="c.Open" ref="list" role="listbox" class="win-combobox__list" :class="{ 'win-combobox__list--floating': floating }" :style="floatingStyle" @mousedown.prevent>
+		<ul v-if="c.Open" ref="list" role="listbox" class="win-combobox__list" :class="[popupClass, { 'win-combobox__list--floating': floating }]" :style="floatingStyle" @mousedown.prevent>
 			<li
 				v-for="(option, index) in c.Options"
 				:key="index"

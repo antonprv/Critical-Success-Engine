@@ -1,22 +1,34 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { computed, defineComponent, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
+import { computed, defineComponent, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import { PadAxes, PadButtons, type ActionDefinition } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import { InputMapsModel, type BindingRow, type InputDraft } from "../Source/InputMapsModel";
 import PreferenceText from "./PreferenceText.vue";
 import PreferenceButton from "./PreferenceButton.vue";
 import PreferenceToggle from "./PreferenceToggle.vue";
+import PreferenceCombo from "./PreferenceCombo.vue";
+import { BindingDevice, BindingOptions, Devices } from "../Source/InputBindingOptions";
 
 export default defineComponent({
 	name: "InputMapsPanel", inheritAttrs: false,
 	ui: { name: "Input maps", category: "Editor", size: [900, 600] },
-	components: { PreferenceText, PreferenceButton, PreferenceToggle },
+	components: { PreferenceText, PreferenceButton, PreferenceToggle, PreferenceCombo },
 	props: { value: { type: String, default: "[]", ui: "Input documents" }, ready: { type: Boolean, default: false }, errors: { type: String, default: "" } },
 	emits: ["change", "message"],
 	setup(props, { emit }) {
 		const model = shallowRef(reactive(new InputMapsModel([])));
 		const filter = ref(""); const eventFilter = ref("");
-		const message = ref("");
+		const renaming = ref("");
+		const rename = (action: ActionDefinition): void => {
+			renaming.value = renaming.value === key(action) ? "" : key(action);
+			if (renaming.value) {
+				void nextTick(() => {
+					const field = document.querySelector<HTMLInputElement>(`[data-action="${CSS.escape(action.Name)}"] input[aria-label="Action name"]`);
+					const details = field?.closest("details"); if (details) details.open = true;
+					field?.focus(); field?.select();
+				});
+			}
+		};
 		let recording: { action: ActionDefinition; row: BindingRow; } | null = null;
 		let frame = 0;
 		const keys = new WeakMap<object, string>(); let nextKey = 0;
@@ -31,7 +43,7 @@ export default defineComponent({
 			(match(`${file.Path} ${map.Name}`, filter.value) || match(`${action.Name} ${action.Label} ${action.Category}`, filter.value))
 			&& match(model.value.Rows(action.Default).map((row) => row.Code).join(" "), eventFilter.value),
 		) })).filter(({ map, actions }) => actions.length > 0 || (!eventFilter.value && match(`${file.Path} ${map.Name}`, filter.value))) })).filter(({ maps }) => maps.length > 0));
-		const say = (text: string): void => { message.value = text; emit("message", text); };
+		const say = (text: string): void => { emit("message", text); };
 		const capture = (code: string): void => {
 			if (!recording) return;
 			model.value.SetBinding(recording.action, recording.row, code); cancel(); notify(); say(`Recorded ${code}.`);
@@ -65,7 +77,7 @@ export default defineComponent({
 		window.addEventListener("pointerdown", (event) => { if (recording) { event.preventDefault(); event.stopImmediatePropagation(); capture(`Mouse${event.button}`); } }, { capture: true, signal: controller.signal });
 		window.addEventListener("blur", () => { if (recording) { cancel(); say("Recording cancelled."); } }, { signal: controller.signal });
 		onBeforeUnmount(() => { cancel(); controller.abort(); });
-		return { model, filter, eventFilter, visible, message, key, notify, edit, act, record };
+		return { model, filter, eventFilter, visible, key, notify, edit, act, record, renaming, rename, BindingDevice, BindingOptions, Devices };
 	},
 });
 </script>
@@ -99,29 +111,31 @@ export default defineComponent({
 						</div>
 						<p v-if="!group.map.Actions.length">No actions in this map. Use Add action.</p>
 						<details v-for="action in group.actions" :key="key(action)" open class="input-maps-panel__action" :data-action="action.Name">
-							<summary>{{ action.Label || action.Name || 'Unnamed action' }}</summary>
-							<div class="input-maps-panel__action-fields">
-								<label>Name<PreferenceText :value="action.Name" label="Action name" @change="edit(() => action.Name = $event)" /></label>
+							<summary><span>{{ action.Label || action.Name || 'Unnamed action' }}</span><span class="input-maps-panel__header-actions" @click.stop @keydown.stop>
+								<PreferenceButton label="Rename action" class="input-maps-panel__icon" :aria-label="`Rename ${action.Name}`" :title="`Rename ${action.Name}`" @click="rename(action)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m16 3 5 5-12 12H4v-5L16 3Zm-10 13v2h2L18 8l-2-2L6 16Z" fill="currentColor" /></svg></PreferenceButton>
+								<PreferenceButton label="×" class="input-maps-panel__icon" :aria-label="`Remove action ${action.Name}`" :title="`Remove ${action.Name}`" @click="act(() => model.RemoveAction(group.map, action))" />
+							</span></summary>
+							<div v-if="renaming === key(action)" class="input-maps-panel__action-fields">
+								<label>Name<PreferenceText :value="action.Name" label="Action name" @change="edit(() => { if (action.Label === action.Name) action.Label = $event; action.Name = $event; })" /></label>
 								<label>Label<PreferenceText :value="action.Label" label="Action label" @change="edit(() => action.Label = $event)" /></label>
 								<label>Category<PreferenceText :value="action.Category" label="Action category" @change="edit(() => action.Category = $event)" /></label>
 							</div>
 							<div v-for="row in model.Rows(action.Default)" :key="`${row.Kind}-${row.Index}`" class="input-maps-panel__binding">
-								<span>{{ row.Code.startsWith('Pad:') || row.Kind === 'Gamepad' ? 'Gamepad' : 'Key / mouse' }}</span>
-								<PreferenceText :value="row.Code" :label="`Binding ${action.Name} ${row.Kind} ${row.Index + 1}`" placeholder="KeyW, Mouse0, Pad:A…" @change="act(() => model.SetBinding(action, row, $event))" />
+								<PreferenceCombo :value="BindingDevice(row.Code)" :options="Devices" :label="`Device ${action.Name} ${row.Kind} ${row.Index + 1}`" @change="act(() => model.SetBinding(action, row, $event === 'Mouse' ? 'Mouse0' : $event === 'Joystick' ? 'Pad:A' : 'Space'))" />
+								<PreferenceText v-if="BindingDevice(row.Code) === 'Keyboard'" :value="row.Code" :label="`Binding ${action.Name} ${row.Kind} ${row.Index + 1}`" placeholder="Press Record or enter a key…" @change="act(() => model.SetBinding(action, row, $event))" />
+								<PreferenceCombo v-else :value="row.Code" :options="BindingOptions(BindingDevice(row.Code))" :label="`Binding ${action.Name} ${row.Kind} ${row.Index + 1}`" @change="act(() => model.SetBinding(action, row, $event))" />
 								<PreferenceButton label="Record" :aria-label="`Record ${action.Name} ${row.Kind} ${row.Index + 1}`" @click="record(action, row)" />
-								<PreferenceButton label="Remove" :aria-label="`Remove binding ${action.Name} ${row.Kind} ${row.Index + 1}`" @click="act(() => model.RemoveBinding(action, row))" />
+								<PreferenceButton label="×" class="input-maps-panel__icon" :aria-label="`Remove binding ${action.Name} ${row.Kind} ${row.Index + 1}`" title="Remove binding" @click="act(() => model.RemoveBinding(action, row))" />
 							</div>
 							<div class="input-maps-panel__action-bar">
 								<PreferenceButton label="Add binding" @click="act(() => { model.AddBinding(action); })" />
-								<PreferenceButton label="Remove action" @click="act(() => model.RemoveAction(group.map, action))" />
-								<label>Touch<PreferenceText :value="action.Touch ?? ''" label="Touch control" placeholder="Automatic" @change="edit(() => { if ($event) action.Touch = $event as NonNullable<typeof action.Touch>; else delete action.Touch; })" /></label>
+								<label v-if="renaming === key(action)">Touch<PreferenceCombo :value="action.Touch ?? ''" :options="['', 'MoveStick', 'LookStick', 'Button', 'None'].map((Value) => ({ Value, Label: Value || 'Automatic' }))" label="Touch control" @change="edit(() => { if ($event) action.Touch = $event as NonNullable<typeof action.Touch>; else delete action.Touch; })" /></label>
 							</div>
 						</details>
 					</details>
 				</template>
 			</section>
 		</div>
-		<div class="input-maps-panel__status" role="status">{{ message || 'Changes apply when saved. Record accepts keyboard, mouse and gamepad input.' }}</div>
 	</div>
 </template>
 
@@ -129,22 +143,27 @@ export default defineComponent({
 .input-maps-panel { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .input-maps-panel__filters { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) auto auto; gap: 8px; }
 .input-maps-panel__list { flex: 1; min-height: 0; overflow: auto; padding-right: 8px; }
-.input-maps-panel__file { margin-bottom: 24px; }
+.input-maps-panel__file { margin-bottom: 16px; }
 .input-maps-panel :is(label, .input-maps-panel__name) { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.input-maps-panel__name { margin: 8px 0 16px; }
+.input-maps-panel__name { margin: 8px 0; }
 .input-maps-panel__name input { max-width: 360px; }
 .input-maps-panel__file-bar, .input-maps-panel__action-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .input-maps-panel__file-bar strong { flex: 1; overflow-wrap: anywhere; }
 .input-maps-panel details { border-bottom: 1px solid var(--kit-line, var(--bb-line, var(--shadow))); padding-bottom: 8px; margin-bottom: 8px; }
-.input-maps-panel summary { padding: 8px; cursor: pointer; background: var(--bb-bar, var(--kit-surface, var(--face))); font-weight: 600; }
+.input-maps-panel summary { padding: 4px 8px; cursor: pointer; background: var(--bb-bar, var(--kit-surface, var(--face))); font-weight: 600; }
+.input-maps-panel__action > summary { display: list-item; position: relative; min-height: 24px; padding-right: 64px; }
+.input-maps-panel__header-actions { position: absolute; right: 4px; top: 0; display: flex; gap: 4px; }
+.input-maps-panel .win-button { min-width: 0; min-height: 24px; height: 24px; padding: 0 8px; }
+.input-maps-panel .input-maps-panel__icon { width: 24px; padding: 0; display: inline-flex; justify-content: center; align-items: center; }
+.input-maps-panel :is(.win-combobox, .win-textbox) { min-width: 0; min-height: 24px; height: 24px; box-sizing: border-box; }
+.input-maps-panel .win-combobox__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .input-maps-panel__map-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px; }
-.input-maps-panel__map-bar > label { flex: 1; min-width: 240px; white-space: nowrap; }
-.input-maps-panel__action { margin: 8px 8px 8px 24px; }
-.input-maps-panel__action-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 8px; }
+.input-maps-panel__map-bar > label { flex: 1; min-width: 160px; white-space: nowrap; }
+.input-maps-panel__action { margin: 4px 0 4px 16px; }
+.input-maps-panel__action-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px; }
 .input-maps-panel__action-fields label { flex-direction: column; align-items: stretch; }
-.input-maps-panel__binding { display: grid; grid-template-columns: 120px minmax(120px, 1fr) auto auto; gap: 8px; align-items: center; margin: 8px 8px 8px 24px; }
+.input-maps-panel__binding { display: grid; grid-template-columns: 120px minmax(120px, 1fr) 64px 24px; gap: 8px; align-items: center; margin: 4px 8px 4px 16px; }
 .input-maps-panel__action-bar { margin: 8px; }
 .input-maps-panel__action-bar label { margin-left: auto; }
-.input-maps-panel__status { min-height: 24px; }
 .input-maps-panel p { margin: 8px; }
 </style>
