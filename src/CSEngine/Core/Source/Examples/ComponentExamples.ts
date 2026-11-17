@@ -15,6 +15,7 @@ import { CameraComponent } from "../Engine/Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Engine/Components/MeshRenderer";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
 import { Vec3, type Vec3Tuple } from "../Engine/Math/Vec3";
+import { LegacyToBlenderVector } from "../Engine/Math/WorldBasis";
 import type { InputService } from "../Engine/Services/InputService";
 import type { UiService } from "../Engine/Services/UiService";
 // >>
@@ -71,6 +72,16 @@ export class Lifetime extends Component {
  * each time the entity is reused.
  */
 export class InitialVelocity extends Component {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const velocity = props["Velocity"] as Vec3Tuple | undefined;
+
+		return velocity
+			? { ...props, Velocity: LegacyToBlenderVector( velocity ) }
+			: { ...props };
+	}
+
 	public Velocity: Vec3Tuple = [0, 0, 0];
 
 	public override Start(): void {
@@ -83,7 +94,7 @@ export class InitialVelocity extends Component {
 
 	private Launch(): void {
 		this.Entity.RequireComponent( RigidBody )
-			.SetLegacyLinearVelocity( Vec3.FromTuple( this.Velocity ) );
+			.SetLinearVelocity( Vec3.FromTuple( this.Velocity ) );
 	}
 }
 // >>
@@ -113,7 +124,7 @@ export class BallGun extends Component {
 		}
 
 		const forward = camera.GetForwardDirection();
-		// Pool placement and InitialVelocity still use version 1.
+		// Only pool placement still uses version 1.
 		const direction = new Vec3( forward.X, forward.Z, -forward.Y );
 		this._balls ??= new EntityPool(
 			this.Engine.World,
@@ -124,7 +135,7 @@ export class BallGun extends Component {
 			camera.LegacyTransform.Position.Add( direction.Mul( 1.5 ) ),
 			( ball ) => {
 				ball.RequireComponent( InitialVelocity ).Velocity =
-					direction.Mul( this.Speed ).ToTuple();
+					forward.Mul( this.Speed ).ToTuple();
 			},
 		);
 	}

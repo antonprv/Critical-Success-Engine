@@ -23,6 +23,8 @@ export type ComponentProps<T> = Partial<{
  */
 export interface ComponentManifest {
 	type: ComponentConstructor;
+	/** Property axes only; inherited from the scene, never the entity pose. */
+	coordinateVersion?: 1 | 2;
 	props?: Record<string, unknown>;
 }
 
@@ -90,8 +92,11 @@ export interface SceneManifest {
 export function Comp<T extends Component>(
 	type: ComponentConstructor<T>,
 	props?: ComponentProps<T>,
+	options: Pick<ComponentManifest, "coordinateVersion"> = {},
 ): ComponentManifest {
-	return props ? { type, props: props as Record<string, unknown> } : { type };
+	return props
+		? { type, props: props as Record<string, unknown>, ...options }
+		: { type, ...options };
 }
 
 /**

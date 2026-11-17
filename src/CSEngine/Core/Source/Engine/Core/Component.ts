@@ -122,6 +122,11 @@ export abstract class Component {
 export type ComponentConstructor<
 	T extends Component = Component,
 > = ( new () => T ) & {
+	/** Convert version-1 authored properties to this component's native API. */
+	ToNativeSceneProps?( props: Readonly<Record<string, unknown>> ): Record<
+		string,
+		unknown
+	>;
 	/** Convert authoring-space values supplied in a Blender-basis scene. */
 	ToLegacySceneProps?( props: Readonly<Record<string, unknown>> ): Record<
 		string,

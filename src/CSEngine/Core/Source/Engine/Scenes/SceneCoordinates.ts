@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { SceneManifest } from "../Core/EntityManifest";
+import { PrepareComponentCoordinates } from "../Core/ComponentCoordinates";
 import {
 	BlenderToLegacyVector, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../Math/WorldBasis";
@@ -62,16 +63,12 @@ export function ToRuntimeScene( scene: SceneManifest ): SceneManifest {
 				...( entity.rotation && { rotation: poseVersion === 2
 					? [...entity.rotation] as [number, number, number, number]
 					: LegacyToBlenderRotation( entity.rotation ) } ),
-				components: entity.components.map( ( component ) => {
-					const { type, props } = component;
-
-					return version === 2 && props && type.ToLegacySceneProps
-						? {
-							...component,
-							props: type.ToLegacySceneProps( props ),
-						}
-						: component;
-				} ),
+				components: entity.components.map(
+					component => PrepareComponentCoordinates(
+						component,
+						version,
+					),
+				),
 			};
 		} ),
 	};

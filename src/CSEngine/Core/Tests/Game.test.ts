@@ -88,6 +88,68 @@ const settle = async (): Promise<void> => {
 	await Promise.resolve(); await Promise.resolve();
 };
 
+describe( "native component spawn fields", () => {
+	it(
+		"respawns by Z and uses native points for fall and proximity hazards",
+		() => {
+			const t = MakeEngine();
+			const player = t.world.Spawn( Ent( "Player", [
+				Comp( CharacterBody ),
+				Comp(
+					FallRespawn,
+					{ KillZ: -9, SpawnPoint: [2, 3, 5] },
+					{ coordinateVersion: 2 },
+				),
+			], { coordinateVersion: 2, position: [7, -100, 2] } ) );
+			const hazard = t.world.Spawn( Ent( "Hazard", [
+				Comp(
+					Hazard,
+					{ Radius: 2, SpawnPoint: [11, 13, 17] },
+					{ coordinateVersion: 2 },
+				),
+			], { coordinateVersion: 2, position: [2, 3, 5] } ) );
+			t.world.FlushLifecycle();
+			const fall = player.RequireComponent( FallRespawn );
+			fall.OnPhysicsUpdate();
+			expect( player.Transform.Position.ToTuple() )
+				.toEqual( [7, -100, 2] );
+			player.Transform.Teleport( new Vec3( 7, 20, -10 ) );
+			player.RequireComponent( CharacterBody ).Velocity.Set( 1, 2, -40 );
+			fall.OnPhysicsUpdate();
+			expect( player.Transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
+			expect(
+				player.RequireComponent( CharacterBody ).Velocity.ToTuple(),
+			)
+				.toEqual( [0, 0, 0] );
+			hazard.RequireComponent( Hazard ).OnPhysicsUpdate();
+			expect( player.Transform.Position.ToTuple() )
+				.toEqual( [11, 13, 17] );
+			fall.KillY = -12;
+			expect( fall.KillZ ).toBe( -12 );
+		},
+	);
+
+	it( "queues native initial velocity on first use and reuse", () => {
+		const t = MakeEngine();
+		const ball = t.world.Spawn( Ent( "Ball", [
+			Comp( RigidBody, { Shape: Shapes.Sphere( 1 ) } ),
+			Comp(
+				InitialVelocity,
+				{ Velocity: [2, 3, 5] },
+				{ coordinateVersion: 2 },
+			),
+		] ) );
+		t.world.FlushLifecycle();
+		expect( find( t.commands(), PhysOpType.SetLinearVelocity )[0] )
+			.toMatchObject( { velocity: [2, 5, -3] } );
+		ball.Active = false;
+		ball.RequireComponent( InitialVelocity ).Velocity = [7, 11, 13];
+		ball.Active = true;
+		expect( find( t.commands(), PhysOpType.SetLinearVelocity ).at( -1 ) )
+			.toMatchObject( { velocity: [7, 13, -11] } );
+	} );
+} );
+
 describe( "sample scripts", () => {
 	it( "JumpOnSpace kicks its rigid body up on Space only", () => {
 		const t = MakeEngine();
@@ -586,7 +648,8 @@ describe( "recipes", () => {
 			);
 			t.world.FlushLifecycle();
 			t.step();
-			expect( door.LegacyTransform.Position.Y ).toBe( 2 ); // no player yet
+			// no player yet
+			expect( door.LegacyTransform.Position.Y ).toBe( 2 );
 
 			const player = t.world.Spawn(
 				Ent( "Player", [], { position: [0, 3, 20] } ),
@@ -660,7 +723,8 @@ describe( "recipes", () => {
 		expect( player.LegacyTransform.Position.X ).toBe( 10 );
 		// the simulation moves the player next to the spikes
 		t.step( [{ id: player.Id, pos: [1, 0, 0] }] );
-		expect( player.LegacyTransform.Position.ToTuple() ).toEqual( [0, 1.2, 8] );
+		expect( player.LegacyTransform.Position.ToTuple() )
+			.toEqual( [0, 1.2, 8] );
 		expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
 			.toBe( "Ouch!" );
 	} );

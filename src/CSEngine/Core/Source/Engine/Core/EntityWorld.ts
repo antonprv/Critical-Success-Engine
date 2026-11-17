@@ -7,6 +7,7 @@ import { Vec3 } from "../Math/Vec3";
 import type { InputService } from "../Services/InputService";
 import type { UiService } from "../Services/UiService";
 import { Component } from "./Component";
+import { PrepareComponentCoordinates } from "./ComponentCoordinates";
 import type { EngineContext } from "./EngineContext";
 import { Entity } from "./Entity";
 import type { EntityManifest } from "./EntityManifest";
@@ -182,6 +183,9 @@ export class EntityWorld {
 					+ "version.",
 			);
 		}
+		const components = manifest.components.map(
+			definition => PrepareComponentCoordinates( definition ),
+		);
 		const entity = new Entity(
 			this._nextEntityId++,
 			manifest.name,
@@ -208,7 +212,7 @@ export class EntityWorld {
 		this._ordered.push( entity );
 
 		try {
-			for ( const definition of manifest.components ) {
+			for ( const definition of components ) {
 				const component = new definition.type();
 
 				if ( definition.props ) {

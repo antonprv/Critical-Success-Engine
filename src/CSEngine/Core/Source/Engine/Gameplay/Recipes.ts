@@ -26,6 +26,7 @@ import { CharacterBody } from "../Components/Physics/CharacterBody";
 import { RigidBody } from "../Components/Physics/PhysicsBodies";
 import { TriggerArea } from "../Components/Physics/TriggerAreas";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
 
 /**
@@ -125,11 +126,21 @@ export class CrateSpawner extends Component {
  * (move this entity with PlatformMover for a patrol).
  */
 export class Hazard extends Component {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const point = props["SpawnPoint"] as Vec3Tuple | undefined;
+
+		return point
+			? { ...props, SpawnPoint: LegacyToBlenderVector( point ) }
+			: { ...props };
+	}
+
 	public PlayerName = "Player";
 
 	public Radius = 1.2;
 
-	public SpawnPoint: Vec3Tuple = [0, 1.2, 8];
+	public SpawnPoint: Vec3Tuple = [0, -8, 1.2];
 
 	public override OnPhysicsUpdate(): void {
 		const player = this.Engine.World.FindByName( this.PlayerName );
@@ -138,14 +149,14 @@ export class Hazard extends Component {
 			return;
 		}
 
-		if ( this.LegacyTransform.Position.DistanceTo(
-			player.LegacyTransform.Position,
+		if ( this.Transform.Position.DistanceTo(
+			player.Transform.Position,
 		) >= this.Radius ) {
 			return;
 		}
 
 		player.GetComponent( CharacterBody )
-			?.TeleportLegacy( Vec3.FromTuple( this.SpawnPoint ) );
+			?.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
 		this.Engine.Ui.Toast( "Ouch!" );
 	}
 }

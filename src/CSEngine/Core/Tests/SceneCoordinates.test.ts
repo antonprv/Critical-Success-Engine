@@ -7,6 +7,15 @@ import {
 	Ent,
 	type SceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
+import { Component } from "../Source/Engine/Core/Component";
+import {
+	PrepareComponentCoordinates,
+} from "../Source/Engine/Core/ComponentCoordinates";
+import { Hazard } from "../Source/Engine/Gameplay/Recipes";
+import { InitialVelocity } from "../Source/Examples/ComponentExamples";
+import {
+	FallRespawn,
+} from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import { Quat } from "../Source/Engine/Math/Quat";
@@ -225,6 +234,127 @@ describe( "Versioned scene placement", () => {
 			await runtime.unload(
 				{ locationId: "level", instanceId: "instance" },
 			);
+			expect( world.Count ).toBe( 0 );
+		},
+	);
+} );
+
+
+describe( "Versioned component properties", () => {
+	it(
+		"converts old respawn/velocity fields once, without changing the "
+			+ "source",
+		() => {
+			const source = Scene( { entities: [Ent( "Actor", [
+				Comp( Hazard, { SpawnPoint: [2, 3, 5] } ),
+				Comp( FallRespawn, { SpawnPoint: [7, 11, 13], KillY: -9 } ),
+				Comp( InitialVelocity, { Velocity: [17, 19, 23] } ),
+			], { coordinateVersion: 2 } )] } );
+			const before = JSON.stringify( source );
+			const ready = ToRuntimeScene( source );
+			const components = ready.entities[0]!.components;
+
+			expect( components.map( c => c.coordinateVersion ) )
+				.toEqual( [2, 2, 2] );
+			expect( components.map( c => c.props ) ).toEqual( [
+				{ SpawnPoint: [2, -5, 3] },
+				{ SpawnPoint: [7, -13, 11], KillY: -9 },
+				{ Velocity: [17, -23, 19] },
+			] );
+			expect( ToRuntimeScene( ready ) ).toEqual( ready );
+			const { world } = MakeWorld();
+			const actor = world.Spawn( ready.entities[0]! );
+			expect( actor.RequireComponent( Hazard ).SpawnPoint )
+				.toEqual( [2, -5, 3] );
+			expect( actor.RequireComponent( FallRespawn ).KillZ ).toBe( -9 );
+			expect( actor.RequireComponent( InitialVelocity ).Velocity )
+				.toEqual( [17, -23, 19] );
+			expect( JSON.stringify( source ) ).toBe( before );
+		},
+	);
+
+	it(
+		"inherits scene properties independently of pose and supports explicit "
+			+ "overrides",
+		() => {
+			const source = Scene(
+				{ coordinateVersion: 2, entities: [Ent( "Actor", [
+					Comp( Hazard, { SpawnPoint: [2, 3, 5] } ),
+					Comp(
+						InitialVelocity,
+						{ Velocity: [7, 11, 13] },
+						{ coordinateVersion: 1 },
+					),
+				], { coordinateVersion: 1, position: [17, 19, 23] } )] },
+			);
+			const ready = ToRuntimeScene( source );
+			expect( ready.entities[0]!.position ).toEqual( [17, -23, 19] );
+			expect( ready.entities[0]!.components.map( c => c.props ) )
+				.toEqual( [
+					{ SpawnPoint: [2, 3, 5] }, { Velocity: [7, -13, 11] },
+				] );
+			expect( ToRuntimeScene( ready ) ).toEqual( ready );
+		},
+	);
+
+	it(
+		"preserves property markers across JSON and direct native/legacy "
+			+ "spawns",
+		() => {
+			const { world } = MakeWorld();
+
+			for ( const coordinateVersion of [1, 2] as const ) {
+				const props = JSON.parse(
+					JSON.stringify(
+						{ coordinateVersion, props: { SpawnPoint: [2, 3, 5] } },
+					),
+				);
+				const component = { type: Hazard, ...props };
+				const actor = world.Spawn(
+					Ent( "Actor", [component], { coordinateVersion: 2 } ),
+				);
+				expect( actor.RequireComponent( Hazard ).SpawnPoint ).toEqual(
+					coordinateVersion === 1 ? [2, -5, 3] : [2, 3, 5],
+				);
+			}
+			const defaults = world.Spawn(
+				Ent( "Defaults", [Comp( Hazard ), Comp( FallRespawn )] ),
+			);
+			expect( defaults.RequireComponent( Hazard ).SpawnPoint )
+				.toEqual( [0, -8, 1.2] );
+			expect( defaults.RequireComponent( FallRespawn ).SpawnPoint )
+				.toEqual( [0, -8, 1.2] );
+		},
+	);
+
+	it(
+		"preserves unported properties, converts legacy adapters once and "
+			+ "validates before allocation",
+		() => {
+			class Custom extends Component {
+			}
+			const custom = PrepareComponentCoordinates(
+				{ type: Custom, props: { Offset: [2, 3, 5] } },
+				2,
+			);
+			expect( PrepareComponentCoordinates( custom ) ).toEqual( custom );
+			const legacy = PrepareComponentCoordinates(
+				Comp( StaticBody, { Shape: Shapes.Box( 2, 3, 5 ) } ),
+				2,
+			);
+			expect( legacy.coordinateVersion ).toBe( 1 );
+			expect( legacy.props!["Shape"] ).toEqual( Shapes.Box( 2, 5, 3 ) );
+			expect( PrepareComponentCoordinates( legacy, 2 ) )
+				.toEqual( legacy );
+			const { world } = MakeWorld();
+			expect(
+				() => world.Spawn(
+					Ent(
+						"Bad",
+						[{ type: Hazard, coordinateVersion: 9 } as never],
+					),
+				),
+			).toThrow( "unsupported coordinate version" );
 			expect( world.Count ).toBe( 0 );
 		},
 	);

@@ -15,6 +15,7 @@ import {
 	CharacterBody,
 } from "@cse/core/Engine/Components/Physics/CharacterBody";
 import { TriggerArea } from "@cse/core/Engine/Components/Physics/TriggerAreas";
+import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
 import { Vec3, type Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import {
 	IDataAssets, IDataStream, IScenes, ISettingsSubsystem, IUiSubsystem, IWorld,
@@ -281,15 +282,35 @@ export class Coin extends TriggerArea {
  * mover starts its tick from the cleared velocity.
  */
 export class FallRespawn extends Component {
-	public KillY = -8;
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const point = props["SpawnPoint"] as Vec3Tuple | undefined;
 
-	public SpawnPoint: Vec3Tuple = [0, 1.2, 8];
+		return {
+			...props,
+			...( point && { SpawnPoint: LegacyToBlenderVector( point ) } ),
+		};
+	}
+
+	public KillZ = -8;
+
+	/** Compatibility alias for old height thresholds. */
+	public get KillY(): number {
+		return this.KillZ;
+	}
+
+	public set KillY( value: number ) {
+		this.KillZ = value;
+	}
+
+	public SpawnPoint: Vec3Tuple = [0, -8, 1.2];
 
 	public override OnPhysicsUpdate(): void {
-		if ( this.LegacyTransform.Position.Y >= this.KillY ) {
+		if ( this.Transform.Position.Z >= this.KillZ ) {
 			return;
 		}
 		this.Entity.RequireComponent( CharacterBody )
-			.TeleportLegacy( Vec3.FromTuple( this.SpawnPoint ) );
+			.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
 	}
 }
