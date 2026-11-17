@@ -145,7 +145,7 @@ export class Hazard extends Component {
 		}
 
 		player.GetComponent( CharacterBody )
-			?.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
+			?.TeleportLegacy( Vec3.FromTuple( this.SpawnPoint ) );
 		this.Engine.Ui.Toast( "Ouch!" );
 	}
 }
@@ -176,8 +176,8 @@ export class DoubleJumpTrait extends MovementTrait {
 		}
 
 		this._airJumpsLeft--;
-		velocity.Y = FMath.Sqrt(
-			2 * FMath.Max( 0.0001, -ctx.Gravity.Y ) * ctx.Profile.JumpHeight,
+		velocity.Z = FMath.Sqrt(
+			2 * FMath.Max( 0.0001, -ctx.Gravity.Z ) * ctx.Profile.JumpHeight,
 		);
 		ctx.JumpConsumed = true;
 	}
@@ -213,7 +213,7 @@ export class LaunchPad extends TriggerArea {
 		const mover = body.GetComponent( MoverComponent );
 
 		if ( mover ) {
-			mover.Velocity.Y = this.Speed;
+			mover.Velocity.Z = this.Speed;
 		}
 	}
 }

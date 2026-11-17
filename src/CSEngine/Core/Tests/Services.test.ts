@@ -948,6 +948,29 @@ describe( "PhysicsService", () => {
 		},
 	);
 
+	it( "converts native character intent and optional velocity", () => {
+		const { service, commands } = create();
+		const directions = [
+			[1, 0, 0], [-1, 0, 0], [0, 1, 0],
+			[0, -1, 0], [0, 0, 1], [0, 0, -1],
+		] as const;
+
+		for ( const direction of directions ) {
+			const v = Vec3.FromTuple( direction );
+			service.SetCharacterIntent( 9, v, true, true, 10, v );
+			service.Flush();
+			const intent = commands().at( -1 )!;
+			const wire = [v.X, v.Z, v.Y === 0 ? 0 : -v.Y];
+			expect( intent ).toMatchObject( {
+				operation: PhysOpType.CharacterIntent,
+				wish: wire, velocity: wire, jump: true, noclip: true,
+			} );
+		}
+		service.SetCharacterIntent( 9, new Vec3(), false, false, 10 );
+		service.Flush();
+		expect( commands().at( -1 ) ).not.toHaveProperty( "velocity" );
+	} );
+
 	it( "converts character velocity commands from all native axes", () => {
 		const { service, commands } = create();
 		const directions = [

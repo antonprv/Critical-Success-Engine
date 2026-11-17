@@ -158,7 +158,7 @@ describe( "recipes (guide 08)", () => {
 		): MovementContext => ( {
 			WishDirection: new Vec3(), JumpRequested: false,
 			JumpConsumed: false, Delta: 1 / 60,
-			IsOnFloor: false, Gravity: new Vec3( 0, -20, 0 ),
+			IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
 			Profile: new MProfile(), ...over,
 		} );
 
@@ -180,17 +180,17 @@ describe( "recipes (guide 08)", () => {
 					velocity,
 					1 / 60,
 				);
-				expect( velocity.Y ).toBe( 0 ); // no request, no jump
+				expect( velocity.Z ).toBe( 0 ); // no request, no jump
 
 				const first = context( { JumpRequested: true } );
 				trait.Process( first, velocity, 1 / 60 );
-				expect( velocity.Y ).toBeGreaterThan( 5 );
+				expect( velocity.Z ).toBeGreaterThan( 5 );
 				expect( first.JumpConsumed ).toBe( true );
 
-				velocity.Y = -3;
+				velocity.Z = -3;
 				const second = context( { JumpRequested: true } );
 				trait.Process( second, velocity, 1 / 60 );
-				expect( velocity.Y ).toBe( -3 ); // used up
+				expect( velocity.Z ).toBe( -3 ); // used up
 				expect( second.JumpConsumed ).toBe( false );
 
 				// landed again
@@ -204,7 +204,7 @@ describe( "recipes (guide 08)", () => {
 					velocity,
 					1 / 60,
 				);
-				expect( velocity.Y ).toBeGreaterThan( 5 );
+				expect( velocity.Z ).toBeGreaterThan( 5 );
 			},
 		);
 
@@ -219,13 +219,13 @@ describe( "recipes (guide 08)", () => {
 					1 / 60,
 				);
 
-				const velocity = new Vec3( 0, 8, 0 );
+				const velocity = new Vec3( 0, 0, 8 );
 				trait.Process(
 					context( { JumpRequested: true, JumpConsumed: true } ),
 					velocity,
 					1 / 60,
 				);
-				expect( velocity.Y ).toBe( 8 );
+				expect( velocity.Z ).toBe( 8 );
 			},
 		);
 

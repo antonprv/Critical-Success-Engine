@@ -41,14 +41,14 @@ export class GravityTrait extends MovementTrait {
 		delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {
-			if ( velocity.Y < 0 ) {
-				velocity.Y = 0;
+			if ( velocity.Z < 0 ) {
+				velocity.Z = 0;
 			}
 			return;
 		}
 		velocity.X += ctx.Gravity.X * delta;
-		velocity.Y += ctx.Gravity.Y * delta;
 		velocity.Z += ctx.Gravity.Z * delta;
+		velocity.Y += ctx.Gravity.Y * delta;
 	}
 }
 
@@ -82,8 +82,8 @@ export class JumpTrait extends MovementTrait {
 		this._jumpBuffer -= delta;
 
 		if ( this._jumpBuffer > 0 && this._coyote > 0 ) {
-			const gravity = FMath.Max( 0.0001, -ctx.Gravity.Y );
-			velocity.Y = FMath.Sqrt( 2 * gravity * ctx.Profile.JumpHeight );
+			const gravity = FMath.Max( 0.0001, -ctx.Gravity.Z );
+			velocity.Z = FMath.Sqrt( 2 * gravity * ctx.Profile.JumpHeight );
 			this._jumpBuffer = 0;
 			this._coyote = 0;
 			ctx.JumpConsumed = true;
@@ -113,7 +113,7 @@ export class GroundAccelerationTrait extends MovementTrait {
 
 		const wishVel = wishDir.Mul( ctx.Profile.MaxSpeed );
 		const deltaVel = wishVel.Sub( velocity );
-		deltaVel.Y = 0;
+		deltaVel.Z = 0;
 
 		const deltaVelLen = deltaVel.Length();
 
@@ -151,7 +151,7 @@ export class NoFrictionTrait extends MovementTrait {
 		}
 
 		velocity.X *= this.PassiveDamping;
-		velocity.Z *= this.PassiveDamping;
+		velocity.Y *= this.PassiveDamping;
 	}
 }
 
@@ -220,17 +220,17 @@ export class Doom3FrictionTrait extends MovementTrait {
 		const vel = velocity.Clone();
 
 		if ( ctx.IsOnFloor ) {
-			vel.Y = 0;
+			vel.Z = 0;
 		}
 
 		const speed = vel.Length();
 
 		if ( speed < 1.0 * Doom3Constants.InchesToMeters ) {
-			if ( FMath.Abs( velocity.Y ) < 1e-5 ) {
+			if ( FMath.Abs( velocity.Z ) < 1e-5 ) {
 				velocity.Set( 0, 0, 0 );
 			}
 			else {
-				velocity.Set( 0, velocity.Y, 0 );
+				velocity.Set( 0, 0, velocity.Z );
 			}
 			return;
 		}
@@ -274,7 +274,7 @@ export class Doom3JumpTrait extends MovementTrait {
 
 		const g = FMath.Max( ctx.Gravity.Length(), 0.0001 );
 		const h = this.MaxJumpHeightInches * Doom3Constants.InchesToMeters;
-		velocity.Y = FMath.Sqrt( 2 * h * g );
+		velocity.Z = FMath.Sqrt( 2 * h * g );
 		ctx.JumpConsumed = true;
 	}
 }
@@ -352,13 +352,13 @@ export class HybridGroundTrait extends MovementTrait {
 		}
 
 		const target = ctx.WishDirection.Mul( ctx.Profile.MaxSpeed );
-		const horizontal = new Vec3( velocity.X, 0, velocity.Z ).Lerp(
+		const horizontal = new Vec3( velocity.X, velocity.Y, 0 ).Lerp(
 			target,
 			ctx.Profile.GroundAcceleration * delta,
 		);
 
 		velocity.X = horizontal.X;
-		velocity.Z = horizontal.Z;
+		velocity.Y = horizontal.Y;
 	}
 }
 
@@ -383,13 +383,13 @@ export abstract class LerpAirControlTrait extends MovementTrait {
 		}
 
 		const target = wishDir.Mul( ctx.Profile.AirMaxSpeed );
-		const horizontal = new Vec3( velocity.X, 0, velocity.Z ).Lerp(
+		const horizontal = new Vec3( velocity.X, velocity.Y, 0 ).Lerp(
 			target,
 			ctx.Profile.AirControl * delta,
 		);
 
 		velocity.X = horizontal.X;
-		velocity.Z = horizontal.Z;
+		velocity.Y = horizontal.Y;
 	}
 }
 
@@ -410,7 +410,7 @@ export class GroundFrictionTrait extends MovementTrait {
 			return;
 		}
 
-		const speed = new Vec3( velocity.X, 0, velocity.Z ).Length();
+		const speed = new Vec3( velocity.X, velocity.Y, 0 ).Length();
 
 		if ( speed < 0.001 ) {
 			return;
@@ -421,7 +421,7 @@ export class GroundFrictionTrait extends MovementTrait {
 		const scale = newSpeed / speed;
 
 		velocity.X *= scale;
-		velocity.Z *= scale;
+		velocity.Y *= scale;
 	}
 }
 
@@ -441,7 +441,7 @@ export class RealisticGroundAccelTrait extends MovementTrait {
 			return;
 		}
 
-		const horizontal = new Vec3( velocity.X, 0, velocity.Z );
+		const horizontal = new Vec3( velocity.X, velocity.Y, 0 );
 		const currentSpeed = horizontal.Dot( wishDir );
 		const addSpeed = ctx.Profile.MaxSpeed - currentSpeed;
 
@@ -456,7 +456,7 @@ export class RealisticGroundAccelTrait extends MovementTrait {
 		}
 
 		velocity.X += wishDir.X * accel;
-		velocity.Z += wishDir.Z * accel;
+		velocity.Y += wishDir.Y * accel;
 	}
 }
 
@@ -475,12 +475,12 @@ export class SmoothStopTrait extends MovementTrait {
 			return;
 		}
 
-		const horizontal = new Vec3( velocity.X, 0, velocity.Z ).Lerp(
+		const horizontal = new Vec3( velocity.X, velocity.Y, 0 ).Lerp(
 			new Vec3(),
 			this.StopLerpSpeed * delta,
 		);
 		velocity.X = horizontal.X;
-		velocity.Z = horizontal.Z;
+		velocity.Y = horizontal.Y;
 	}
 }
 

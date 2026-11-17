@@ -206,9 +206,9 @@ export class MoverComponent extends CharacterBody {
 		// the lines are written again only when what they show changed (to a
 		// tenth): a string a frame each is garbage for nothing
 		const speed = FMath.Round(
-			FMath.Length2( this.Velocity.X, this.Velocity.Z ) * 10,
+			FMath.Length2( this.Velocity.X, this.Velocity.Y ) * 10,
 		);
-		const vertical = FMath.Round( this.Velocity.Y * 10 );
+		const vertical = FMath.Round( this.Velocity.Z * 10 );
 		const ground = this.IsOnFloor ? this.GroundEntityId : -1;
 		const hud = this._hud;
 
@@ -269,7 +269,7 @@ export class MoverComponent extends CharacterBody {
 			this._savedLayer = this.Layer;
 			this.Layer = CollisionLayer.None;
 			// Kill vertical momentum so the player doesn't float away.
-			this.Velocity.Y = 0;
+			this.Velocity.Z = 0;
 		} else {
 			this.Layer = this._savedLayer;
 			// Zero velocity so the player doesn't shoot off after landing.
@@ -296,6 +296,11 @@ export class MoverComponent extends CharacterBody {
 
 	//#region Input -> wish direction
 
+	/** Camera directions remain version 1 until the camera API migrates. */
+	private CameraDirection( direction: Vec3 ): Vec3 {
+		return new Vec3( direction.X, -direction.Z, direction.Y );
+	}
+
 	private HandleInput(): void {
 		const input = this.Engine.Input;
 		const [ix, iy] = input.GetInputVector();
@@ -307,41 +312,45 @@ export class MoverComponent extends CharacterBody {
 			if ( camera ) {
 				// Both are unit vectors already: the camera only has yaw and
 				// pitch (no roll, no scale).
-				const forward = camera.GetForwardDirection();
-				const right = camera.GetRightDirection();
+				const forward = this.CameraDirection(
+					camera.GetForwardDirection(),
+				);
+				const right = this.CameraDirection(
+					camera.GetRightDirection(),
+				);
 				this._inputDirection.CopyFrom(
 					right.Mul( ix ).Add( forward.Mul( -iy ) ),
 				);
 			} else {
-				// no camera: fly in world XZ only (forward is -Z, and W gives a
+				// no camera: fly in world XY only (forward is +Y, and W gives a
 				// negative y)
-				this._inputDirection.Set( ix, 0, iy );
+				this._inputDirection.Set( ix, -iy, 0 );
 			}
 			return;
 		}
 
 		if ( !camera ) {
-			// no camera: world axes, forward = -Z
-			this._inputDirection.Set( ix, 0, iy );
+			// no camera: world axes, forward = +Y
+			this._inputDirection.Set( ix, -iy, 0 );
 			return;
 		}
 
 		// Normal: project the camera axes onto the horizontal plane. Looking
 		// straight up or down leaves nothing of "forward" on the ground: then
 		// W/S do nothing.
-		const cf = camera.GetForwardDirection();
-		cf.Y = 0;
+		const cf = this.CameraDirection( camera.GetForwardDirection() );
+		cf.Z = 0;
 		if ( !cf.IsNearlyZero() ) {
 			cf.NormalizeInPlace();
 		}
 
 		// The right axis is horizontal and unit length whatever the pitch (yaw
 		// and pitch only, no roll).
-		const cr = camera.GetRightDirection();
-		cr.Y = 0;
+		const cr = this.CameraDirection( camera.GetRightDirection() );
+		cr.Z = 0;
 
 		this._inputDirection.CopyFrom( cr.Mul( ix ).Add( cf.Mul( -iy ) ) );
-		this._inputDirection.Y = 0;
+		this._inputDirection.Z = 0;
 	}
 
 	private SimulateMovement( dt: number ): void {
@@ -370,9 +379,9 @@ export class MoverComponent extends CharacterBody {
 		// local input.
 		const targetAngle = FMath.FastAtan2(
 			-this._inputDirection.X,
-			-this._inputDirection.Z,
+			this._inputDirection.Y,
 		);
-		const target = Quat.FromAxisAngle( Vec3.LegacyUp(), targetAngle );
+		const target = Quat.FromAxisAngle( Vec3.Up(), targetAngle );
 		const smooth = Quat.Slerp(
 			this._facing,
 			target,
@@ -380,7 +389,7 @@ export class MoverComponent extends CharacterBody {
 		);
 
 		this._facing.CopyFrom( smooth );
-		this.LegacyTransform.Rotation.CopyFrom( smooth );
+		this.Transform.Rotation.CopyFrom( smooth );
 	}
 
 	//#endregion

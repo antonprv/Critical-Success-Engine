@@ -606,6 +606,7 @@ export class PhysicsService {
 	 * What a character handed to the physics wants this frame; a jump is held
 	 * until a step uses it. `velocity`: a script set the character's velocity
 	 * (the physics carries on from it).
+	 * Wish and optional velocity use Blender world coordinates.
 	 */
 	public SetCharacterIntent(
 		entityId: number,
@@ -619,11 +620,12 @@ export class PhysicsService {
 
 		if ( velocity ) {
 			v[0] = velocity.X;
-			v[1] = velocity.Y;
-			v[2] = velocity.Z;
+			v[1] = velocity.Z;
+			v[2] = velocity.Y === 0 ? 0 : -velocity.Y;
 		}
 		this._writer.CharacterIntent(
-			entityId, wish.X, wish.Y, wish.Z, jump, noclip, noclipSpeed,
+			entityId, wish.X, wish.Z, wish.Y === 0 ? 0 : -wish.Y,
+			jump, noclip, noclipSpeed,
 			velocity ? v : null,
 		);
 	}

@@ -509,7 +509,7 @@ describe( "CharacterBody", () => {
 					},
 				);
 			expect( spawn.shape ).toEqual( Shapes.Capsule( 0.4, 1.8 ) );
-			expect( body.Gravity.ToTuple() ).toEqual( [0, -20, 0] );
+			expect( body.Gravity.ToTuple() ).toEqual( [0, 0, -20] );
 
 			// Before any move: snapshots move the body but the floor/velocity
 			// results are ignored.
@@ -546,8 +546,8 @@ describe( "CharacterBody", () => {
 			);
 			expect( body.IsOnFloor ).toBe( true );
 			expect( body.GroundEntityId ).toBe( 5 );
-			expect( body.Velocity.ToTuple() ).toEqual( [1, 2, 3] );
-			expect( body.FloorNormal.ToTuple() ).toEqual( [0, 0.9, 0.1] );
+			expect( body.Velocity.ToTuple() ).toEqual( [1, -3, 2] );
+			expect( body.FloorNormal.ToTuple() ).toEqual( [0, -0.1, 0.9] );
 		},
 	);
 
@@ -565,14 +565,14 @@ describe( "CharacterBody", () => {
 			body.Velocity.Set( 0, -30, 0 );
 			body.Teleport( new Vec3( 5, 6, 7 ) );
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
-			expect( e.LegacyTransform.Position.ToTuple() ).toEqual( [5, 6, 7] );
+			expect( e.Transform.Position.ToTuple() ).toEqual( [5, 6, 7] );
 			expect(
 				find( t.commands(), PhysOpType.SetPose )[0]!.transform
 					.slice( 0, 3 ),
-			).toEqual( [5, 6, 7] );
+			).toEqual( [5, 7, -6] );
 
-			body.Face( Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ) );
-			expect( e.LegacyTransform.Rotation.Y ).toBeCloseTo( Math.sin( 0.5 ) );
+			body.Face( Quat.FromAxisAngle( Vec3.Up(), 1 ) );
+			expect( e.Transform.Rotation.Z ).toBeCloseTo( Math.sin( 0.5 ) );
 		},
 	);
 
@@ -720,11 +720,11 @@ describe( "MoverComponent", () => {
 	);
 
 	it(
-		"W runs the player forward (-Z, camera-relative), D to the right, S "
+		"W runs the player forward (+Y, camera-relative), D to the right, S "
 			+ "back, A left",
 		() => {
 			const t = MakeEngine();
-			const { stand, lastMove } = Level( t );
+			const { mover, stand, lastMove } = Level( t );
 
 			for ( const [key, axis, sign] of [
 				["KeyW", 2, -1],
@@ -738,6 +738,10 @@ describe( "MoverComponent", () => {
 				stand();
 				const velocity = lastMove().velocity;
 				expect( Math.sign( velocity[axis] ) ).toBe( sign );
+				const nativeAxis = axis === 2 ? 1 : 0;
+				const nativeSign = axis === 2 ? -sign : sign;
+				expect( Math.sign( mover.Velocity.ToTuple()[nativeAxis]! ) )
+					.toBe( nativeSign );
 				t.release( key );
 				for ( let i = 0; i < 60; i++ ) {
 					stand();

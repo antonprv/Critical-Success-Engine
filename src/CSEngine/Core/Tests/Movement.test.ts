@@ -19,12 +19,12 @@ function Context( over: Partial<MovementContext> = {} ): MovementContext {
 	return {
 		WishDirection: new Vec3(), JumpRequested: false, JumpConsumed: false,
 		Delta: dt,
-		IsOnFloor: false, Gravity: new Vec3( 0, -20, 0 ),
+		IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
 		Profile: new MProfile(), ...over,
 	};
 }
 
-const wish = ( x: number, z: number ): Vec3 => new Vec3( x, 0, z );
+const wish = ( x: number, y: number ): Vec3 => new Vec3( x, y, 0 );
 
 describe( "GravityTrait", () => {
 	const trait = new T.GravityTrait();
@@ -32,17 +32,17 @@ describe( "GravityTrait", () => {
 	it( "pulls down in the air", () => {
 		const v = new Vec3( 1, 0, 0 );
 		trait.Process( Context(), v, 0.5 );
-		expect( v.ToTuple() ).toEqual( [1, -10, 0] );
+		expect( v.ToTuple() ).toEqual( [1, 0, -10] );
 	} );
 
 	it( "on the floor it only cancels downward speed", () => {
-		const falling = new Vec3( 0, -5, 0 );
+		const falling = new Vec3( 0, 0, -5 );
 		trait.Process( Context( { IsOnFloor: true } ), falling, dt );
-		expect( falling.Y ).toBe( 0 );
+		expect( falling.Z ).toBe( 0 );
 
-		const rising = new Vec3( 0, 5, 0 );
+		const rising = new Vec3( 0, 0, 5 );
 		trait.Process( Context( { IsOnFloor: true } ), rising, dt );
-		expect( rising.Y ).toBe( 5 );
+		expect( rising.Z ).toBe( 5 );
 	} );
 } );
 
@@ -53,7 +53,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 		const v = new Vec3();
 		trait.PreProcess( ctx );
 		trait.Process( ctx, v, dt );
-		expect( v.Y )
+		expect( v.Z )
 			.toBeCloseTo( Math.sqrt( 2 * 20 * ctx.Profile.JumpHeight ) );
 		expect( ctx.JumpConsumed ).toBe( true );
 	} );
@@ -64,7 +64,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 		const v = new Vec3();
 		trait.PreProcess( ctx );
 		trait.Process( ctx, v, dt );
-		expect( v.Y ).toBe( 0 );
+		expect( v.Z ).toBe( 0 );
 		expect( ctx.JumpConsumed ).toBe( false );
 	} );
 
@@ -80,7 +80,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 			const early = Context( { JumpRequested: true } );
 			trait.PreProcess( early );
 			trait.Process( early, v, dt );
-			expect( v.Y ).toBeGreaterThan( 0 );
+			expect( v.Z ).toBeGreaterThan( 0 );
 
 			const late = new T.JumpTrait();
 			late.PreProcess( Context( { IsOnFloor: true } ) );
@@ -91,7 +91,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 			const w = new Vec3();
 			late.PreProcess( ctx );
 			late.Process( ctx, w, dt );
-			expect( w.Y ).toBe( 0 );
+			expect( w.Z ).toBe( 0 );
 		},
 	);
 
@@ -102,12 +102,12 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 		const press = Context( { JumpRequested: true } );
 		trait.PreProcess( press );
 		trait.Process( press, v, dt );
-		expect( v.Y ).toBe( 0 ); // still in the air, nothing yet
+		expect( v.Z ).toBe( 0 ); // still in the air, nothing yet
 
 		const land = Context( { IsOnFloor: true } );
 		trait.PreProcess( land );
 		trait.Process( land, v, dt );
-		expect( v.Y ).toBeGreaterThan( 0 );
+		expect( v.Z ).toBeGreaterThan( 0 );
 	} );
 } );
 
@@ -154,9 +154,9 @@ describe( "Quake traits", () => {
 
 	it( "NoFrictionTrait damps only on the floor without input", () => {
 		const trait = new T.NoFrictionTrait();
-		const v = new Vec3( 10, 3, 10 );
+		const v = new Vec3( 10, 10, 3 );
 		trait.Process( Context( { IsOnFloor: true } ), v, dt );
-		expect( v.ToTuple() ).toEqual( [9.8, 3, 9.8] );
+		expect( v.ToTuple() ).toEqual( [9.8, 9.8, 3] );
 
 		const air = new Vec3( 10, 0, 0 );
 		trait.Process( Context(), air, dt );
@@ -259,9 +259,9 @@ describe( "Doom 3 traits", () => {
 
 			// on the floor the vertical part is ignored for the speed check,
 			// but kept
-			const fallingSlowly = new Vec3( 0.01, -3, 0 );
+			const fallingSlowly = new Vec3( 0.01, 0, -3 );
 			trait.Process( Context( { IsOnFloor: true } ), fallingSlowly, dt );
-			expect( fallingSlowly.ToTuple() ).toEqual( [0, -3, 0] );
+			expect( fallingSlowly.ToTuple() ).toEqual( [0, 0, -3] );
 
 			const slide = new Vec3( 5, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), slide, dt );
@@ -300,7 +300,7 @@ describe( "Doom 3 traits", () => {
 			const ctx = Context( { IsOnFloor: true, JumpRequested: true } );
 			const v = new Vec3();
 			trait.Process( ctx, v, dt );
-			expect( v.Y )
+			expect( v.Z )
 				.toBeCloseTo(
 					Math.sqrt( 2 * 48 * Doom3Constants.InchesToMeters * 20 ),
 				);
@@ -313,7 +313,7 @@ describe( "Doom 3 traits", () => {
 				const c = Context( over );
 				const w = new Vec3();
 				trait.Process( c, w, dt );
-				expect( w.Y ).toBe( 0 );
+				expect( w.Z ).toBe( 0 );
 				expect( c.JumpConsumed ).toBe( false );
 			}
 		},
@@ -330,23 +330,23 @@ describe( "Doom 3 traits", () => {
 				v,
 				dt,
 			);
-			expect( v.Z ).toBeCloseTo( Doom3Constants.PM_ACCELERATE * dt * 7 );
+			expect( v.Y ).toBeCloseTo( Doom3Constants.PM_ACCELERATE * dt * 7 );
 
-			const clamped = new Vec3( 0, 0, 6.99 );
+			const clamped = new Vec3( 0, 6.99, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 0, 1 ) } ),
 				clamped,
 				1,
 			);
-			expect( clamped.Z ).toBeCloseTo( 7 );
+			expect( clamped.Y ).toBeCloseTo( 7 );
 
-			const full = new Vec3( 0, 0, 8 );
+			const full = new Vec3( 0, 8, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 0, 1 ) } ),
 				full,
 				dt,
 			);
-			expect( full.Z ).toBe( 8 );
+			expect( full.Y ).toBe( 8 );
 
 			for ( const over of [
 				{ WishDirection: wish( 0, 1 ) },
@@ -354,7 +354,7 @@ describe( "Doom 3 traits", () => {
 			] ) {
 				const w = new Vec3();
 				trait.Process( Context( over ), w, dt );
-				expect( w.Z ).toBe( 0 );
+				expect( w.Y ).toBe( 0 );
 			}
 		},
 	);
@@ -398,14 +398,14 @@ describe( "Hybrid traits", () => {
 			+ "(floor only)",
 		() => {
 			const trait = new T.HybridGroundTrait();
-			const v = new Vec3( 0, 4, 0 );
+			const v = new Vec3( 0, 0, 4 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				v,
 				dt,
 			);
 			expect( v.X ).toBeCloseTo( 7 * 20 * dt );
-			expect( v.Y ).toBe( 4 );
+			expect( v.Z ).toBe( 4 );
 
 			const air = new Vec3();
 			trait.Process(
@@ -421,7 +421,7 @@ describe( "Hybrid traits", () => {
 		const trait = new T.HybridAirControlTrait();
 		const v = new Vec3();
 		trait.Process( Context( { WishDirection: wish( 0, -1 ) } ), v, dt );
-		expect( v.Z ).toBeCloseTo( -5 * 3 * dt );
+		expect( v.Y ).toBeCloseTo( -5 * 3 * dt );
 
 		for ( const over of [
 			{ IsOnFloor: true, WishDirection: wish( 0, -1 ) },
@@ -429,7 +429,7 @@ describe( "Hybrid traits", () => {
 		] ) {
 			const w = new Vec3();
 			trait.Process( Context( over ), w, dt );
-			expect( w.Z ).toBe( 0 );
+			expect( w.Y ).toBe( 0 );
 		}
 	} );
 } );
@@ -440,10 +440,10 @@ describe( "Realistic traits", () => {
 			+ "and the air",
 		() => {
 			const trait = new T.GroundFrictionTrait();
-			const v = new Vec3( 6, 2, 0 );
+			const v = new Vec3( 6, 0, 2 );
 			trait.Process( Context( { IsOnFloor: true } ), v, dt );
 			expect( v.X ).toBeCloseTo( 6 * ( 1 - 12 * dt ) );
-			expect( v.Y ).toBe( 2 );
+			expect( v.Z ).toBe( 2 );
 
 			const crawl = new Vec3( 0.0005, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), crawl, dt );
@@ -502,10 +502,10 @@ describe( "Realistic traits", () => {
 	it( "SmoothStopTrait eases to a stop on the floor without input", () => {
 		const trait = new T.SmoothStopTrait();
 		expect( trait.StopLerpSpeed ).toBe( 10 );
-		const v = new Vec3( 6, 1, 0 );
+		const v = new Vec3( 6, 0, 1 );
 		trait.Process( Context( { IsOnFloor: true } ), v, dt );
 		expect( v.X ).toBeCloseTo( 6 * ( 1 - 10 * dt ) );
-		expect( v.Y ).toBe( 1 );
+		expect( v.Z ).toBe( 1 );
 
 		for ( const over of [
 			{ IsOnFloor: true, WishDirection: wish( 1, 0 ) },
@@ -591,7 +591,7 @@ describe( "MovementMotor", () => {
 
 		motor.SetTraits( [new T.GravityTrait()] );
 		motor.Simulate( 1, Context() );
-		expect( motor.Velocity.Y ).toBe( -20 );
+		expect( motor.Velocity.Z ).toBe( -20 );
 	} );
 } );
 
@@ -756,7 +756,7 @@ describe( "movement presets", () => {
 					},
 				),
 			);
-			expect( motor.Velocity.Y ).toBeGreaterThan( 5 );
+			expect( motor.Velocity.Z ).toBeGreaterThan( 5 );
 
 			onFloor = false;
 			for ( let i = 0; i < 120; i++ ) {
@@ -765,7 +765,7 @@ describe( "movement presets", () => {
 					Context( { IsOnFloor: false, Profile: profile } ),
 				);
 			}
-			expect( motor.Velocity.Y ).toBeLessThan( -10 );
+			expect( motor.Velocity.Z ).toBeLessThan( -10 );
 		},
 	);
 } );

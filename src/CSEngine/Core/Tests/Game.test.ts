@@ -690,9 +690,9 @@ describe( "recipes", () => {
 		t.world.FlushLifecycle();
 
 		pad.GetComponent( LaunchPad )!.OnTriggerEnter( crate );
-		expect( player.GetComponent( MoverComponent )!.Velocity.Y ).toBe( 0 );
+		expect( player.GetComponent( MoverComponent )!.Velocity.Z ).toBe( 0 );
 		pad.GetComponent( LaunchPad )!.OnTriggerEnter( player );
-		expect( player.GetComponent( MoverComponent )!.Velocity.Y ).toBe( 12 );
+		expect( player.GetComponent( MoverComponent )!.Velocity.Z ).toBe( 12 );
 	} );
 
 	it( "Sprint scales the profile's top speed while Shift is held", () => {
@@ -727,14 +727,14 @@ describe( "recipes", () => {
 			): MovementContext => ( {
 				WishDirection: new Vec3(), JumpRequested: false,
 				JumpConsumed: false, Delta: 1 / 60,
-				IsOnFloor: false, Gravity: new Vec3( 0, -20, 0 ),
+				IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
 				Profile: new MProfile(), ...over,
 			} );
 			const v = new Vec3();
 
 			// airborne from the start: no budget yet
 			trait.Process( ctx( { JumpRequested: true } ), v, 1 / 60 );
-			expect( v.Y ).toBe( 0 );
+			expect( v.Z ).toBe( 0 );
 
 			trait.Process( ctx( { IsOnFloor: true } ), v, 1 / 60 );
 			trait.Process(
@@ -742,18 +742,18 @@ describe( "recipes", () => {
 				v,
 				1 / 60,
 			);
-			expect( v.Y ).toBe( 0 );
+			expect( v.Z ).toBe( 0 );
 			trait.Process( ctx( {} ), v, 1 / 60 ); // no request
-			expect( v.Y ).toBe( 0 );
+			expect( v.Z ).toBe( 0 );
 
 			const jump = ctx( { JumpRequested: true } );
 			trait.Process( jump, v, 1 / 60 );
-			expect( v.Y ).toBeGreaterThan( 5 );
+			expect( v.Z ).toBeGreaterThan( 5 );
 			expect( jump.JumpConsumed ).toBe( true );
-			v.Y = 0;
+			v.Z = 0;
 			// used up
 			trait.Process( ctx( { JumpRequested: true } ), v, 1 / 60 );
-			expect( v.Y ).toBe( 0 );
+			expect( v.Z ).toBe( 0 );
 		},
 	);
 } );

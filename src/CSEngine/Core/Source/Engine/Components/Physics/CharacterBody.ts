@@ -44,7 +44,7 @@ export class CharacterBody extends PhysicsBody {
 
 	public IsOnFloor = false;
 
-	public readonly FloorNormal = Vec3.LegacyUp();
+	public readonly FloorNormal = Vec3.Up();
 
 	/** Entity standing under the character (0 / undefined = none). */
 	public GroundEntityId = 0;
@@ -67,9 +67,9 @@ export class CharacterBody extends PhysicsBody {
 		this.Mask = CollisionLayer.All;
 	}
 
-	/** Version-1 gravity for the character movement API awaiting migration. */
+	/** World gravity in Blender coordinates. */
 	public get Gravity(): Vec3 {
-		return this.Engine.Physics.LegacyGravity;
+		return this.Engine.Physics.Gravity;
 	}
 
 	/**
@@ -88,9 +88,9 @@ export class CharacterBody extends PhysicsBody {
 	protected override CreateBody(): void {
 		super.CreateBody();
 		this.Engine.Physics.RegisterCharacter( this.Entity.Id );
-		this.LegacyTransform.IsPhysicsDriven = true;
-		this.LegacyTransform.PreviousPosition.CopyFrom(
-			this.LegacyTransform.Position,
+		this.Transform.IsPhysicsDriven = true;
+		this.Transform.PreviousPosition.CopyFrom(
+			this.Transform.Position,
 		);
 	}
 
@@ -105,7 +105,7 @@ export class CharacterBody extends PhysicsBody {
 			);
 		}
 
-		const state = this.Engine.Physics.GetLegacyCharacterState(
+		const state = this.Engine.Physics.GetCharacterState(
 			this.Entity.Id,
 		);
 
@@ -130,7 +130,7 @@ export class CharacterBody extends PhysicsBody {
 	 * comment.)
 	 */
 	public MoveAndSlide( _dt: number ): void {
-		this.Engine.Physics.MoveLegacyCharacter(
+		this.Engine.Physics.MoveCharacter(
 			this.Entity.Id,
 			this.Velocity,
 			this.Layer,
@@ -161,6 +161,13 @@ export class CharacterBody extends PhysicsBody {
 	 */
 	public Teleport( position: Vec3 ): void {
 		this.Velocity.Set( 0, 0, 0 );
+		this.Transform.Teleport( position );
+		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
+	}
+
+	/** Version-1 scene fields awaiting migration; new callers use Teleport. */
+	public TeleportLegacy( position: Vec3 ): void {
+		this.Velocity.Set( 0, 0, 0 );
 		this.LegacyTransform.Teleport( position );
 		this.Engine.Physics.SetLegacyPose(
 			this.Entity.Id,
@@ -169,6 +176,6 @@ export class CharacterBody extends PhysicsBody {
 	}
 
 	public Face( rotation: Quat ): void {
-		this.LegacyTransform.Rotation.CopyFrom( rotation );
+		this.Transform.Rotation.CopyFrom( rotation );
 	}
 }

@@ -290,6 +290,6 @@ export class FallRespawn extends Component {
 			return;
 		}
 		this.Entity.RequireComponent( CharacterBody )
-			.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
+			.TeleportLegacy( Vec3.FromTuple( this.SpawnPoint ) );
 	}
 }

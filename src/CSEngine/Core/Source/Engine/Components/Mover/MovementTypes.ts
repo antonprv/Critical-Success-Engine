@@ -83,6 +83,7 @@ export class MProfile implements IMovementProfile {
 /**
  * Per-tick input to the motor (a C# struct in the original; here a plain
  * mutable object passed by reference).
+ * WishDirection, Gravity and motor velocity use Blender XYZ (Z up, +Y forward).
  */
 export interface MovementContext {
 	WishDirection: Vec3;
