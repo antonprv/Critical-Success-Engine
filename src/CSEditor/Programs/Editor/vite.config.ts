@@ -176,7 +176,7 @@ function ReadProject(root) {
 		const descriptor = files.find((file) => file.endsWith(".cseproject"));
 		const parsed = descriptor ? JSON.parse(readFileSync(join(root, descriptor), "utf8")) : {};
 		const project = descriptor ? ParseProject(JSON.stringify(parsed)) : undefined;
-		return { ...ClassifyProject(files, parsed.Name || "Project"), UiManifest: project?.Ui.Manifest };
+		return { ...ClassifyProject(files, parsed.Name || "Project"), UiManifest: project?.Ui.Manifest, InputPaths: project?.Input.Manifests.map((entry) => entry.Path) };
 	} catch {
 		return { Name: "", Content: [], Source: [] };
 	}

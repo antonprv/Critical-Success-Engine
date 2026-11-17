@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, ref, shallowRef, watch, type Component } from "vue";
-import { ParseUiManifest, ToolThemes, UseControl } from "@cse/ui";
+import { ParseUiManifest, ToolThemes, UseControl, type MenuItem } from "@cse/ui";
 import { DesignerController } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/DesignerController";
 import { ProjectSession, type DesignerApi } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Project";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
@@ -12,15 +12,18 @@ export default defineComponent({
 	inheritAttrs: false,
 	ui: { name: "Designer host", category: "Editor", size: [640, 480] },
 	props: {
+		shellMenus: { type: String, default: "[]" },
+		menuTarget: { type: String, default: '[data-name="Menu"]' },
 		shown: { type: Boolean, default: false, ui: "Shown" },
 		path: { type: String, default: "", ui: "Document path" },
 		themeIndex: { type: String, default: "0" },
 	},
-	emits: ["theme"],
+	emits: ["theme", "command", "dirty"],
 	setup(props, { emit }) {
 		const view = shallowRef<Component | null>(null);
 		const project = shallowRef<ProjectSession>();
 		const designer = UseControl(new DesignerController());
+		watch(() => designer.Dirty, (dirty) => emit("dirty", dirty));
 		const failed = ref("");
 		let opening: Promise<void> | undefined;
 		let pending = Promise.resolve();
@@ -74,7 +77,7 @@ export default defineComponent({
 				}
 				view.value ??= (await import("../../../../CSEngine/Modules/Editor/UIDesigner/Source/WinDesigner.vue")).default;
 			}).catch((error: Error) => { failed.value = error.message; });
-		});
+		}, { immediate: true });
 		return () => h("div", {
 			class: "editor-designer-host",
 			"data-designer-host": "true",
@@ -86,7 +89,7 @@ export default defineComponent({
 				pointerEvents: props.shown ? "auto" : "none",
 			},
 		}, [
-			view.value && props.shown ? h(view.value, { controller: designer, project: project.value, menuTarget: '[data-name="Menu"]', browseProjectOnly: true, embeddedTheme: ToolThemes[Number(props.themeIndex)], onEmbeddedThemeChange: (index: number) => emit("theme", String(index)) }) : null,
+			view.value && props.shown ? h(view.value, { controller: designer, project: project.value, menuTarget: props.menuTarget, menuExtensions: JSON.parse(props.shellMenus) as MenuItem[], onMenuCommand: (id: string) => emit("command", id), browseProjectOnly: true, embeddedTheme: ToolThemes[Number(props.themeIndex)], onEmbeddedThemeChange: (index: number) => emit("theme", String(index)) }) : null,
 			failed.value ? h("p", { role: "status" }, failed.value) : null,
 		]);
 	},

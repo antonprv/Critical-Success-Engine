@@ -62,6 +62,7 @@ declare module "virtual:cse/project" {
 	import type { CseProject } from "./Engine/Projects/ProjectDescriptor";
 	import type { PluginDescriptor } from "./Engine/Modules/Plugins";
 	export const Project: CseProject;
+	export const Graphics: import("./Engine/Projects/GraphicsPreferences").GraphicsPreferences;
 	/** The project's modules; Load fetches each one's code on demand. */
 	export const ProjectModules: ModuleDescriptor[];
 	export const UiComponents: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>;

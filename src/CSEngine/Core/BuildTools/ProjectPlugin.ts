@@ -14,6 +14,11 @@ import {
 } from "vite";
 import { ParseInputManifest } from "../Source/Engine/Input/InputActions.ts";
 import {
+	DefaultGraphics,
+	GraphicsPath,
+	ParseGraphicsPreferences,
+} from "../Source/Engine/Projects/GraphicsPreferences.ts";
+import {
 	ParsePlugin,
 	ParseProject,
 	type CsePlugin,
@@ -607,9 +612,10 @@ export async function ProjectRules(
 		nodes,
 	);
 
-	rules.EnabledEngine = EngineModuleEntries.map( ( { Name } ) => Name ).filter(
-		( name ) => reached.includes( name ),
-	);
+	rules.EnabledEngine = EngineModuleEntries.map( ( { Name } ) => Name )
+		.filter(
+			( name ) => reached.includes( name ),
+		);
 	// C# scripts are built only for a build that runs them
 	const csharp = CSharpProjectIn( Directory );
 
@@ -742,8 +748,15 @@ export function ProjectModuleSource(
 		),
 	);
 
+	const graphicsFile = join( Directory, GraphicsPath );
+	const graphics = existsSync( graphicsFile )
+		? ParseGraphicsPreferences( readFileSync( graphicsFile, "utf8" ) )
+		: DefaultGraphics;
+
 	return [
 		`export const Project = ${ Json( Project ) };`,
+		"export const Graphics "
+			+ `= ${ Json( graphics ) };`,
 		"export const UiComponents "
 			+ `= ${ thread === undefined || thread === "Main" ? ProjectComponentImports( Directory ) : "{}" };`,
 		`export const ProjectModules = [${ modules.join( ", " ) }];`,
@@ -845,7 +858,9 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				|| ( options.ImportRoots ?? [] ).some(
 					( root ) => InsideSource( file, root ),
 				)
-				|| installed.some( ( { Folder } ) => InsideSource( file, Folder ) ) )
+				|| installed.some(
+					( { Folder } ) => InsideSource( file, Folder ),
+				) )
 	);
 	// In `vite dev` worker.plugins is not used: workers go through the main
 	// pipeline, so a Thread-filtered source would also reach the GameLogic

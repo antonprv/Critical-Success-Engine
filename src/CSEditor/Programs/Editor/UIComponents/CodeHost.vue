@@ -10,14 +10,16 @@ export default defineComponent({
 	inheritAttrs: false,
 	ui: { name: "Code host", category: "Editor", size: [640, 480] },
 	props: {
+		fontSize: { type: String, default: "14" },
 		shown: { type: Boolean, default: false, ui: "Shown" },
 		dark: { type: Boolean, default: true, ui: "Dark" },
 		path: { type: String, default: "", ui: "Path" },
 		saveRequest: { type: String, default: "", ui: "Save request" },
 	},
-	emits: ["message"],
+	emits: ["message", "dirty"],
 	setup(props, { emit }) {
 		const session = new CodeSession(new ProjectCodeHost());
+		watch(() => session.State.Tabs.some((tab) => tab.Changed), (dirty) => emit("dirty", dirty));
 		const failed = ref("");
 		const save = async (): Promise<void> => {
 			if (!props.shown) return;
@@ -56,7 +58,7 @@ export default defineComponent({
 				visibility: props.shown ? "visible" : "hidden",
 				pointerEvents: props.shown ? "auto" : "none",
 			},
-		}, [view.value && props.shown ? h(view.value, { session, dark: props.dark, onMessage: (message: string) => { failed.value = message; emit("message", message); } }) : null, failed.value ? h("p", { role: "status" }, failed.value) : null]);
+		}, [view.value && props.shown ? h(view.value, { session, dark: props.dark, fontSize: Number(props.fontSize), onMessage: (message: string) => { failed.value = message; emit("message", message); } }) : null, failed.value ? h("p", { role: "status" }, failed.value) : null]);
 	},
 });
 </script>

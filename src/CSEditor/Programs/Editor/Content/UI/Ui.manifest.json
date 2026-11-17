@@ -5,6 +5,21 @@
       "Id": "EditorShell",
       "Path": "EditorShell.ui.json",
       "Script": ""
+    },
+    {
+      "Id": "EditorPreferences",
+      "Path": "EditorPreferences.ui.json",
+      "Script": ""
+    },
+    {
+      "Id": "ProjectPreferences",
+      "Path": "ProjectPreferences.ui.json",
+      "Script": ""
+    },
+    {
+      "Id": "ToolWindow",
+      "Path": "ToolWindow.ui.json",
+      "Script": ""
     }
   ]
 }

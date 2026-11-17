@@ -9,8 +9,8 @@ import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/So
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
-import type { MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
-import { WinKit } from "@cse/ui";
+import type { CheckBoxController, MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
+import { MessageBoxResult, WinKit } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import DesignerHost from "../UIComponents/DesignerHost.vue";
@@ -69,7 +69,40 @@ async function Open(backend: KeepingBackend) {
 const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
 const Click = (doc: UiDocument, id: string) => doc.Controller<MenuController>("Menu").Invoke(id);
 
+async function TogglePalette(form: EditorForm, id: string): Promise<void> {
+	const preferences = form.OpenPreferences("Editor");
+	preferences.Document.Controller<CheckBoxController>(`Palette${id}`).Toggle();
+	await preferences.Save();
+	preferences.Document.Close();
+}
+
 describe("editor shell", () => {
+	it("keeps tools available outside the palette and protects unsaved modal edits", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const menu = first.doc.Controller<MenuController>("Menu");
+			expect(menu.Items.map((item) => item.Id)).toEqual(["file", "edit", "view", "tools", "theme"]);
+			expect(menu.Find("ws-code")).toBeUndefined();
+			const preferences = first.form.OpenPreferences("Editor");
+			preferences.Document.Controller<CheckBoxController>("PaletteCode").Checked = false;
+			expect(await preferences.Save()).toBe(true);
+			preferences.Document.Close();
+			expect(first.doc.Controller<{ Visible: boolean; }>("BtnCode").Visible).toBe(false);
+			Click(first.doc, "tool-code");
+			const tool = first.doc.Dialogs!.Open.at(-1)!.Document!;
+			expect(tool.Layout.Root.Children![0]!.Props["Title"]).toBe("Code");
+			tool.Controller<{ Events: { Emit(name: string, value: boolean): void; }; }>("DetachedCode").Events.Emit("dirty", true);
+			expect(tool.Close()).toBe(false);
+			first.doc.Dialogs!.Open.at(-1)!.MessageBox!.Choose(MessageBoxResult.No);
+			await flushPromises();
+			expect(tool.Closed).toBe(false);
+			tool.Close();
+			first.doc.Dialogs!.Open.at(-1)!.MessageBox!.Choose(MessageBoxResult.Yes);
+			await flushPromises();
+			expect(tool.Closed).toBe(true);
+			expect(first.doc.Controller<{ Visible: boolean; }>("BtnCode").Visible).toBe(false);
+		} finally { first.unmount(); }
+	});
 	it("saves the selected source scene, supports undo after save and protects unsaved changes when opening another file", async () => {
 		const sources: Record<string, string> = { "Source/Scenes/A.ts": 'Ent("A", [], { position: [0, 1, 0], localEntityId: "a", tags: Tags() })', "Source/Scenes/B.ts": 'export const scene = { entities: [] };' };
 		const read = (path: string): SceneFile => {
@@ -216,8 +249,8 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnDesign").Events.Emit("click");
 		expect(first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeSurface").Properties["active"]).toBe(false);
 		expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
-		Click(first.doc, "ws-code");
-		Click(first.doc, "ws-design");
+		await TogglePalette(first.form, "Code");
+		await TogglePalette(first.form, "Design");
 		expect(first.doc.Controller<{ Visible: boolean; Label: string; }>("BtnPlugin").Visible).toBe(true);
 		expect(first.doc.Controller<{ Visible: boolean; Label: string; }>("BtnPlugin").Label).toBe("Hello");
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
@@ -225,12 +258,12 @@ describe("editor shell", () => {
 		expect(Status(first.doc)).toBe("Hello");
 		expect(first.doc.Controller<WindowController>("PluginSpace").Visible).toBe(true);
 		expect(first.doc.Controller<{ Properties: Record<string, string>; }>("PluginSurface").Properties["text"]).toContain("sample editor plugin");
-		Click(first.doc, "plugin-Hello");
+		await TogglePalette(first.form, "Hello");
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(false);
 		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
 		expect(Status(first.doc)).toContain("unloaded");
-		Click(first.doc, "plugin-Hello");
+		await TogglePalette(first.form, "Hello");
 		expect(Status(first.doc)).toContain("loaded");
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
 		first.form.LoadPlugins();
@@ -271,12 +304,12 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<{ Properties: Record<string, boolean>; }>("SceneMap").Properties["shown"]).toBe(false);
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnPlugin").Events.Emit("click");
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "plugin-Nope", Label: "Nope", Checked: true });
-		Click(first.doc, "plugin-Hello");
-		Click(first.doc, "plugin-Hello");
+		await TogglePalette(first.form, "Hello");
+		await TogglePalette(first.form, "Hello");
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
 		first.form.ShowWorkspace("code");
 		expect(Status(first.doc)).toContain("loaded");
-		Click(first.doc, "ws-code");
+		await TogglePalette(first.form, "Code");
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "ws-edit", Label: "Editor", Checked: false });
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnConsole").Events.Emit("click");
@@ -547,7 +580,7 @@ describe("editor shell", () => {
 		await first.form.OpenCode("Source/Offline.ts");
 		expect(Status(first.doc)).toBe("That file could not be opened.");
 		globalThis.fetch = realFetch;
-		Click(first.doc, "ws-design");
+		await TogglePalette(first.form, "Design");
 		first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList").Events.Emit("open", "Content/UI/Menu.ui.json");
 		expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
 		expect(Status(first.doc)).toBe("UI Designer");

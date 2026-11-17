@@ -3,6 +3,8 @@
 
 import { defineConfig } from "@playwright/test";
 
+const port = Number(process.env["CSE_EDITOR_TEST_PORT"] ?? 5179);
+
 export default defineConfig({
 	testDir: "E2E",
 	testMatch: "**/*.spec.ts",
@@ -12,10 +14,10 @@ export default defineConfig({
 	expect: { timeout: 15_000 },
 	reporter: [["list"]],
 	outputDir: "test-results",
-	use: { baseURL: "http://127.0.0.1:5179" },
+	use: { baseURL: `http://127.0.0.1:${port}` },
 	webServer: {
-		command: "vite --host 127.0.0.1 --port 5179 --strictPort",
-		url: "http://127.0.0.1:5179",
+		command: `vite --host 127.0.0.1 --port ${port} --strictPort`,
+		url: `http://127.0.0.1:${port}`,
 		reuseExistingServer: false,
 		timeout: 60_000,
 	},

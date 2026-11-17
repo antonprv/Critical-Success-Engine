@@ -4,7 +4,7 @@
 import { Form, ProgramLook, SetProgramTheme, type ProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	WinKit, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
+	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
@@ -18,6 +18,10 @@ import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+
+import { Preferences } from "./Preferences";
+import { FocusModal } from "./ModalFocus";
+import toolWindowText from "../Content/UI/ToolWindow.ui.json?raw";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
 export let ActiveEditor: EditorForm | null = null;
@@ -83,6 +87,8 @@ type PlayState = "stopped" | "running" | "paused";
  */
 export class EditorForm extends Form {
 	private _space = "edit";
+	private _toolDocument: UiDocument | null = null;
+	private _codePath = "";
 	private _play: PlayState = "stopped";
 	private _console = false;
 	private readonly _consoleLines: string[] = [];
@@ -109,10 +115,12 @@ export class EditorForm extends Form {
 	public override OnConstruct(): void {
 		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[BabylonDark]!.Label), BabylonDark);
 		SetProgramTheme(Themes[theme]!.Theme);
+		this.ApplyFontSize();
 		this._default = this.Capture("Default");
 		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(theme));
 		this.SetConsoleVisible(false);
 		this.On("DesignerHost", "theme", (value) => this.ChooseTheme(Number(value)));
+		this.On("DesignerHost", "command", (id) => { const item = this.Menu.Find(String(id)); if (item) this.OnMenu(item); });
 		this.On("ClearConsole", "click", () => {
 			this._consoleLines.length = 0;
 			this.Widget<TextBoxController>("PageConsole").SetValue("");
@@ -220,7 +228,7 @@ export class EditorForm extends Form {
 		this.ApplyDesignQuery();
 		RememberEditor(this);
 		window.addEventListener("keydown", (event) => {
-			if (ActiveEditor !== this || this._space !== "edit" || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
+			if (ActiveEditor !== this || this.Document.Dialogs?.Open.length || this._space !== "edit" || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
 			event.preventDefault();
 			void this.SaveScene();
 		}, { signal: this._keys.signal });
@@ -246,17 +254,11 @@ export class EditorForm extends Form {
 				{ Id: "cut-entity", Label: "Cu&t entity", Shortcut: "Ctrl+X", Disabled: this._session.Selected === "" },
 				{ Id: "paste-entity", Label: "&Paste entity", Shortcut: "Ctrl+V", Disabled: !this._session.CanPaste() },
 				{ Id: "delete-entity", Label: "&Delete entity", Shortcut: "Delete", Disabled: this._session.Selected === "" },
+				{ Id: "preferences-sep", Label: "", Separator: true },
+				{ Id: "editor-preferences", Label: "Editor &Preferences..." },
+				{ Id: "project-preferences", Label: "Project Preferences..." },
 			] },
 			{ Id: "view", Label: "&View", Items: [
-				{ Id: "ws-design", Label: "UI Designer", Checkable: true, Checked: this.WorkspaceOn("design") },
-				{ Id: "ws-code", Label: "Code", Checkable: true, Checked: this.WorkspaceOn("code") },
-				...PluginCatalog.map((plugin) => ({
-					Id: `plugin-${plugin.Id}`,
-					Label: plugin.Label,
-					Checkable: true,
-					Checked: this.PluginOn(plugin.Id),
-				})),
-				{ Id: "view-sep", Label: "", Separator: true },
 				{ Id: "layout-default", Label: "Default layout", Checkable: true, Checked: this._layout === "Default" },
 				...layouts.map((preset) => ({
 					Id: `layout-${preset.Name}`, Label: preset.Name, Checkable: true, Checked: preset.Name === this._layout,
@@ -269,10 +271,19 @@ export class EditorForm extends Form {
 					Checked: this.Widget<WindowController>(name).Visible,
 				})),
 			] },
+			{ Id: "tools", Label: "&Tools", Items: [
+				{ Id: "tool-design", Label: "&UI Designer..." },
+				{ Id: "tool-code", Label: "&Code..." },
+				...PluginCatalog.map((plugin) => ({ Id: `tool-plugin-${plugin.Id}`, Label: `${plugin.Label}...` })),
+			] },
 			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({
 				Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme,
 			})) },
 		);
+		this.Widget<ProjectProp>("DesignerHost").SetProp("shellMenus", JSON.stringify([
+			{ Id: "edit", Label: "&Edit", Items: this.Menu.Find("edit")!.Items!.filter((item) => item.Id.includes("preferences")) },
+			this.Menu.Find("tools"),
+		]));
 	}
 
 	private OnMenu(item: MenuItem): void {
@@ -291,8 +302,8 @@ export class EditorForm extends Form {
 		else if (item.Id === "cut-entity") this.CutEntity();
 		else if (item.Id === "paste-entity") this.PasteEntity();
 		else if (item.Id === "delete-entity") this.DeleteEntity();
-		else if (item.Id.startsWith("ws-")) this.ToggleWorkspace(item);
-		else if (item.Id.startsWith("plugin-")) this.TogglePlugin(item);
+		else if (item.Id === "editor-preferences" || item.Id === "project-preferences") this.OpenPreferences(item.Id === "editor-preferences" ? "Editor" : "Project");
+		else if (item.Id.startsWith("tool-")) this.OpenTool(item.Id.slice(5));
 		else if (item.Id === "layout-default") this.ApplyLayout("Default");
 		else if (item.Id === "layout-save") this.SaveLayout();
 		else if (item.Id.startsWith("layout-")) this.ApplyLayout(item.Id.slice("layout-".length));
@@ -414,7 +425,8 @@ export class EditorForm extends Form {
 	public ShowWorkspace(id: string): void {
 		const plugin = this._pluginTab?.Id === id ? this._pluginTab : null;
 		const selected = plugin ? null : Workspaces.find((space) => space.Id === id);
-		if (!plugin && (!selected || !this.WorkspaceOn(selected.Id))) return;
+		if (!plugin && !selected) return;
+		if (selected && !this.WorkspaceOn(id)) { this.OpenTool(id); return; }
 		this._space = id;
 		for (const space of Workspaces) {
 			this.Widget<WindowController>(space.Window).SetVisible(space.Id === id);
@@ -441,22 +453,96 @@ export class EditorForm extends Form {
 		if (!onPlugin && !onFixed) this.ShowWorkspace("edit");
 		const several = Workspaces.filter((space) => this.WorkspaceOn(space.Id)).length + (this._pluginTab ? 1 : 0) > 1;
 		this.Widget<WindowController>("WorkspaceBar").SetVisible(several);
-		for (const space of Workspaces) this.Widget<ButtonController>(space.Button).IsDefault = space.Id === this._space;
+		for (const space of Workspaces) {
+			this.Widget<ButtonController>(space.Button).SetVisible(this.WorkspaceOn(space.Id));
+			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === this._space;
+		}
 		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = onPlugin;
 		if (this._pluginTab) this.Widget<ButtonController>("BtnPlugin").Label = this._pluginTab.Label;
 	}
 
-	private ToggleWorkspace(item: MenuItem): void {
-		const space = Workspaces.find((entry) => entry.Id === item.Id.slice("ws-".length));
-		if (!space?.Setting) return;
-		this.Settings.Set(space.Setting, item.Checked === true);
-		this.ApplyWorkspaces();
-	}
-
 	private WorkspaceOn(id: string): boolean {
 		const space = Workspaces.find((entry) => entry.Id === id);
 		return space !== undefined && (space.Setting === "" || this.Settings.Get(space.Setting, true) === true);
+	}
+
+	public OpenPreferences(kind: "Editor" | "Project"): Preferences {
+		return new Preferences(this.Document, kind, {
+			FontSize: Number(this.Settings.Get("Editor.FontSize", 14)),
+			Palette: [
+				{ Id: "Design", Label: "UI Designer", On: this.WorkspaceOn("design") },
+				{ Id: "Code", Label: "Code", On: this.WorkspaceOn("code") },
+				...PluginCatalog.map((plugin) => ({ Id: plugin.Id, Label: plugin.Label, On: this.PluginOn(plugin.Id) })),
+			],
+			SaveEditor: async (font, palette) => {
+				this.Settings.Set("Editor.FontSize", font);
+				this.Settings.Set("Editor.Workspace.Design", palette["Design"] === true);
+				this.Settings.Set("Editor.Workspace.Code", palette["Code"] === true);
+				for (const plugin of PluginCatalog) this.Settings.Set(`Editor.Plugins.${plugin.Id}`, palette[plugin.Id] === true);
+				this.ApplyFontSize(); this.LoadPlugins(); this.ApplyWorkspaces();
+				await this.Settings.Flush();
+			},
+		});
+	}
+
+	private ApplyFontSize(): void {
+		const size = Math.max(11, Math.min(24, Number(this.Settings.Get("Editor.FontSize", 14)) || 14));
+		document.documentElement.style.setProperty("--editor-font-size", `${size}px`);
+		this.Widget<ProjectProp>("CodeHost").SetProp("fontSize", String(size));
+	}
+
+	/** Palette visibility never determines whether a tool can be launched. */
+	public OpenTool(id: string): void {
+		if (id === "design" || id === "code") {
+			if (this.WorkspaceOn(id)) { this.ShowWorkspace(id); return; }
+			const design = id === "design";
+			this.OpenToolDialog(design ? "UI Designer" : "Code", design ? "DetachedDesigner" : "DetachedCode", design ? "project:DesignerHost" : "project:CodeHost", {
+				shown: true, path: design ? this._designPath : this._codePath, themeIndex: String(this.ThemeIndex()), fontSize: String(this.Settings.Get("Editor.FontSize", 14)), dark: ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true,
+				...design ? { menuTarget: "" } : {},
+			});
+			return;
+		}
+		const plugin = PluginCatalog.find((entry) => entry.Id === id.replace(/^plugin-/, ""));
+		if (!plugin) return;
+		if (this.PluginOn(plugin.Id) && this._pluginTab) { this.ShowWorkspace(this._pluginTab.Id); return; }
+		let tab: PluginTab | null = null;
+		const host: EditorPluginHost = { AddTab: (value) => { tab = value; }, RemoveTab: () => undefined, Status: (text) => this.Status(text) };
+		plugin.main(host);
+		if (tab) {
+			this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: (tab as PluginTab).Text });
+			this._toolDocument?.Events.On("closed", () => plugin.close(host));
+		} else plugin.close(host);
+	}
+
+	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>): void {
+		if (this._toolDocument && !this._toolDocument.Closed) return;
+		const width = Math.max(320, Math.min(1120, window.innerWidth - 32));
+		const height = Math.max(240, Math.min(800, window.innerHeight - 32));
+		const layout = JSON.parse(toolWindowText);
+		layout.Name = title;
+		layout.Root.Width = width; layout.Root.Height = height;
+		const frame = layout.Root.Children[0];
+		frame.Props.Title = title;
+		const content = frame.Children[0];
+		content.Name = name; content.Type = type; content.Props = props;
+
+		void this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets)).then(() => { this._toolDocument = null; });
+		this._toolDocument = this.Document.Dialogs!.Open.at(-1)!.Document!;
+		// Host-only properties intentionally stay out of the designer's public schema.
+		for (const [key, value] of Object.entries(props)) this._toolDocument.Controller<ProjectProp>(name).SetProp(key, value);
+		const tool = this._toolDocument;
+		let dirty = false;
+		tool.On(name, "dirty", (value) => { dirty = value === true; });
+		tool.Events.On("closing", (event) => {
+			if (!dirty) return;
+			event.Cancel();
+			void this.MessageBox("Discard unsaved changes and close this tool?", title, MessageBoxButtons.YesNo).then((result) => {
+				if (result === MessageBoxResult.Yes) { dirty = false; tool.Close(); }
+			});
+		});
+		this._toolDocument.Controller<ButtonController>("CloseTool").Focus();
+		FocusModal(this._toolDocument, "ToolRoot");
 	}
 
 	/** Loads enabled plugins from the catalog. Settings toggle them without editing this file. */
@@ -480,15 +566,6 @@ export class EditorForm extends Form {
 		const plugin = PluginCatalog.find((entry) => entry.Id === id);
 		if (!plugin) return false;
 		return this.Settings.Get(`Editor.Plugins.${id}`, plugin.EnabledByDefault) === true;
-	}
-
-	private TogglePlugin(item: MenuItem): void {
-		const id = item.Id.slice("plugin-".length);
-		if (!PluginCatalog.some((plugin) => plugin.Id === id)) return;
-		this.Settings.Set(`Editor.Plugins.${id}`, item.Checked === true);
-		this.LoadPlugins();
-		const theme = this.ThemeIndex();
-		this.BuildMenu(theme);
 	}
 
 	/** Host surface passed to plugins. Tests call it to cover add/remove edges. */
@@ -665,7 +742,9 @@ export class EditorForm extends Form {
 
 	/** Loads a UI document into the designer workspace. */
 	public async OpenDesign(path: string): Promise<void> {
-		this.ShowWorkspace("design");
+		this._designPath = path;
+		this.OpenTool("design");
+		if (!this.WorkspaceOn("design")) return;
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) return;
@@ -692,10 +771,8 @@ export class EditorForm extends Form {
 	/** Shows the current scene fixture text in the Code workspace. */
 	public ShowSceneText(): void {
 		const text = this._session.Write();
-		this.Settings.Set("Editor.Workspace.Code", true);
-		this.BuildMenu(this.ThemeIndex());
-		this.ApplyWorkspaces();
-		this.ShowWorkspace("code");
+		if (!this.WorkspaceOn("code")) { this.OpenToolDialog("Scene text", "CodeSurface", "project:CodeSurface", { path: "Scene", text, language: "typescript", active: true, dark: true }); return; }
+		this.OpenTool("code");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", false);
 		this.Menu.Find("save-code")!.Disabled = true;
 		this.Code().SetProp("path", "Scene");
@@ -708,10 +785,9 @@ export class EditorForm extends Form {
 
 	/** Loads a Source file into Monaco on the Code workspace. */
 	public async OpenCode(path: string): Promise<void> {
-		this.Settings.Set("Editor.Workspace.Code", true);
-		this.BuildMenu(this.ThemeIndex());
-		this.ApplyWorkspaces();
-		this.ShowWorkspace("code");
+		this._codePath = path;
+		this.OpenTool("code");
+		if (!this.WorkspaceOn("code")) return;
 		try {
 			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
 			if (!response.ok) {

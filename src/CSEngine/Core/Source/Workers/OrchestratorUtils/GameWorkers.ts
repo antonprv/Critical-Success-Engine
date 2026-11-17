@@ -4,6 +4,7 @@
 import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
 import { Part as PhysicsPagePart } from "virtual:cse/part/PhysicsPage";
 import { DesktopPhysics } from "./DesktopPhysics";
+import { Graphics } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
@@ -191,9 +192,17 @@ export class GameWorkers {
 			uncapped: new URLSearchParams( location.search ).has( "uncapped" ),
 			// ?shadows=off, ?sdfao=off: the SDF scenes' shadows, occlusion
 			shadows: new URLSearchParams( location.search ).get( "shadows" )
-				!== "off",
+				=== null
+				? Graphics.Shadows
+				: new URLSearchParams( location.search ).get(
+					"shadows",
+				) !== "off",
 			sdfOcclusion: new URLSearchParams( location.search ).get( "sdfao" )
-				!== "off",
+				=== null
+				? Graphics.SdfOcclusion
+				: new URLSearchParams( location.search ).get(
+					"sdfao",
+				) !== "off",
 			// ?gpu=: CSRender's backend; ?gl1ext=none: on WebGL1, no
 			// extensions (the fallbacks)
 			gpu: new URLSearchParams( location.search ).get( "gpu" ),
@@ -201,7 +210,8 @@ export class GameWorkers {
 				=== "none",
 			// ?aa=msaa / ?aa=off: multisampled edges, or none
 			antialias: Antialias(
-				new URLSearchParams( location.search ).get( "aa" ),
+				new URLSearchParams( location.search ).get( "aa" )
+					?? Graphics.Antialias,
 			),
 		};
 		this.RenderWorker.postMessage(

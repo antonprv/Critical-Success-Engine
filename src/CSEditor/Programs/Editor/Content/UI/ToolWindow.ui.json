@@ -1,0 +1,67 @@
+{
+  "Format": 1,
+  "Name": "Tool window",
+  "Script": "",
+  "Root": {
+    "Name": "ToolRoot",
+    "Type": "canvas",
+    "X": 0,
+    "Y": 0,
+    "Width": 1120,
+    "Height": 800,
+    "Props": {},
+    "Children": [
+      {
+        "Name": "ToolWindow",
+        "Type": "window",
+        "X": 0,
+        "Y": 0,
+        "Width": 1120,
+        "Height": 800,
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "stretch",
+        "Bottom": 0,
+        "Props": {
+          "Title": "Tool",
+          "Closable": true,
+          "Minimizable": false,
+          "Maximizable": false,
+          "Resizable": false,
+          "CancelButton": "CloseTool"
+        },
+        "Children": [
+          {
+            "Name": "ToolHost",
+            "Type": "project:CodeHost",
+            "X": 0,
+            "Y": 0,
+            "Width": 1120,
+            "Height": 720,
+            "AnchorX": "stretch",
+            "Right": 0,
+            "AnchorY": "stretch",
+            "Bottom": 48,
+            "Props": {
+              "shown": true
+            }
+          },
+          {
+            "Name": "CloseTool",
+            "Type": "button",
+            "X": 16,
+            "Y": 16,
+            "Width": 112,
+            "Height": 32,
+            "AnchorX": "end",
+            "AnchorY": "end",
+            "Props": {
+              "Text": "Close",
+              "DialogResult": "Cancel"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -2,6 +2,23 @@
 	display: none;
 }
 
+/* Preferences use the same themed controls and spacing as the shell. */
+.win-root { font-size: var(--editor-font-size, 14px); }
+.win-root :is(.win-window__body, .win-menubar, .win-menu__item, .win-window__titlebar, .win-statusbar, .win-listview, .win-textbox, .win-combobox, .win-spinner, .win-checkbox, .win-button) { font-size: var(--editor-font-size, 14px); }
+.win-root [data-name="WorkspaceButtons"] .win-bar .win-button { font-size: var(--editor-font-size, 14px); }
+[data-name="PreferencesWindow"] > .win-window { box-shadow: 0 16px 32px #0006; }
+[data-name="PreferencesWindow"] .win-window__body { padding: 0; }
+[data-name="PreferencesWindow"] [data-name="Categories"] { border-right: 1px solid var(--kit-line, var(--bb-line, var(--shadow))); }
+[data-name="PreferencesWindow"] :is([data-name="EditorPage"], [data-name="PalettePage"], [data-name="GraphicsPage"], [data-name="InputPage"]) .win-window__body { overflow: auto; }
+[data-name="InputPage"] .win-window__body > .win-layout__container { min-height: 704px; }
+[data-name="PreferencesWindow"] .win-layout__label { font-size: var(--editor-font-size, 14px) !important; }
+.win-root .win-listview__cell { font-size: var(--editor-font-size, 14px); }
+[data-name="PreferencesWindow"] .win-spinner { width: 100%; }
+[data-name="PreferencesWindow"] .win-spinner__edit { flex: 1; min-width: 0; }
+[data-name="PreferencesWindow"] [data-name="Feedback"] { white-space: normal; overflow: auto; }
+.cse-program .win-dialog-host__modal { pointer-events: auto; }
+.win-dialog-host__modal:has([data-name="PreferencesRoot"], [data-name="ToolRoot"]) { background: #0006; }
+
 .win-native-frame--menu-controls:has(> .win-native-frame__title) [data-name="Menu"] > .win-menubar { -webkit-app-region: drag; }
 .win-native-frame--menu-controls [data-name="Menu"] :is(button, .win-menu),
 .win-native-frame--menu-controls [data-name="WorkspaceButtons"] button { -webkit-app-region: no-drag; }

@@ -16,6 +16,9 @@ import SceneMap from "../UIComponents/SceneMap.vue";
 import ViewportHost from "../UIComponents/ViewportHost.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
 import editorText from "../Content/UI/EditorShell.ui.json?raw";
+import editorPreferencesText from "../Content/UI/EditorPreferences.ui.json?raw";
+import projectPreferencesText from "../Content/UI/ProjectPreferences.ui.json?raw";
+import toolWindowText from "../Content/UI/ToolWindow.ui.json?raw";
 import "./EditorChrome.css";
 
 const manifest = ParseUiManifest(manifestText);
@@ -49,7 +52,7 @@ void StartProgram(document.getElementById("program")!, {
 	Name: "Editor",
 	WindowControlsInMenu: true,
 	Manifest: manifest,
-	Documents: { "EditorShell.ui.json": editorText },
+	Documents: { "EditorShell.ui.json": editorText, "EditorPreferences.ui.json": editorPreferencesText, "ProjectPreferences.ui.json": projectPreferencesText, "ToolWindow.ui.json": toolWindowText },
 	Components: {
 		"CodeSurface.vue": { default: CodeSurface },
 		"CodeHost.vue": { default: CodeHost },

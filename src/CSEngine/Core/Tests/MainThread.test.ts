@@ -1226,6 +1226,27 @@ describe( "GameWorkers and Orchestrator", () => {
 		return canvas;
 	}
 
+	it( "uses project graphics defaults and explicit query overrides for the shared render initialization", async () => {
+		const { Graphics } = await import( "virtual:cse/project" );
+		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const before = { ...Graphics };
+
+		try {
+			Object.assign( Graphics, { Antialias: "off", Shadows: false, SdfOcclusion: false } );
+			const workers = new GameWorkers( Canvas(), true );
+			expect( ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message )
+				.toMatchObject( { antialias: "off", shadows: false, sdfOcclusion: false } );
+			workers.Dispose();
+			history.replaceState( null, "", "/?aa=fxaa&shadows=on&sdfao=on" );
+			const overridden = new GameWorkers( Canvas(), true );
+			expect( ( overridden.RenderWorker as unknown as FakeWorker ).sent[0]!.message )
+				.toMatchObject( { antialias: "fxaa", shadows: true, sdfOcclusion: true } );
+			overridden.Dispose();
+		} finally {
+			Object.assign( Graphics, before ); history.replaceState( null, "", "/" );
+		}
+	} );
+
 	it(
 		"starts the six workers as ES modules and connects them with message "
 			+ "channels",

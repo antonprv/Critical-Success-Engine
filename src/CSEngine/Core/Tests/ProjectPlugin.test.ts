@@ -125,6 +125,17 @@ describe(
 );
 
 describe( "the project's virtual module", () => {
+	it( "exports validated project graphics and preserves defaults for existing projects", () => {
+		const directory = MakeProject( "Graphics" );
+		const project = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+		expect( ProjectModuleSource( project, [] ) ).toContain( "\"Antialias\": \"fxaa\"" );
+		Write( join( directory, "Content/Graphics.json" ), JSON.stringify( { FileVersion: 1, Antialias: "off", Shadows: false, SdfOcclusion: false } ) );
+		const source = ProjectModuleSource( project, [] );
+		expect( source ).toContain( "\"Antialias\": \"off\"" );
+		expect( source ).toContain( "\"SdfOcclusion\": false" );
+		Write( join( directory, "Content/Graphics.json" ), "{\"FileVersion\":2}" );
+		expect( () => ProjectModuleSource( project, [] ) ).toThrow( "damaged" );
+	} );
 	it( "loads project Vue components only into the page, never into worker bundles", () => {
 		const directory = MakeProject( "Components" ); Write( join( directory,"UIComponents/Local.vue" ),"<template><span/></template>" );
 		const project = ResolveProject( directory,{Registry:join( sandbox,"r.json" ),Default:""} );

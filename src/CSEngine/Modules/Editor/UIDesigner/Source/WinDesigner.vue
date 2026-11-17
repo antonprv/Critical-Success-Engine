@@ -11,7 +11,7 @@ import { IsClickThrough } from "@cse/ui";
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
 import { CheckBoxController, CheckState } from "@cse/ui";
 import { ComboBoxController } from "@cse/ui";
-import { MenuController } from "@cse/ui";
+import { MenuController, type MenuItem } from "@cse/ui";
 import { SplitterController } from "@cse/ui";
 import { StatusBarController } from "@cse/ui";
 import { ToolbarController } from "@cse/ui";
@@ -48,8 +48,8 @@ import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cs
 import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
-const emit = defineEmits<{ embeddedThemeChange: [index: number]; }>();
+const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
+const emit = defineEmits<{ embeddedThemeChange: [index: number]; menuCommand: [id: string]; }>();
 
 const WidgetMime = "application/x-win-widget";
 const registry = props.scripts ?? new UiScriptRegistry();
@@ -284,6 +284,24 @@ const menu = UseControl(new MenuController({ Items: [
 	] },
 	{ Id: "theme", Label: "&Theme", Items: ToolThemes.map((preset, index) => ({ Id: `theme-${index}`, Label: preset.Label, Checkable: true, Checked: false })) },
 ] }));
+const extensionIds = new Set<string>();
+watch(() => props.menuExtensions, (extensions) => {
+	for (let i = menu.Items.length - 1; i >= 0; i--) {
+		const top = menu.Items[i]!;
+		if (extensionIds.has(top.Id)) menu.Items.splice(i, 1);
+		else if (top.Items) top.Items = top.Items.filter((item) => !extensionIds.has(item.Id));
+	}
+	extensionIds.clear();
+	for (const extension of extensions ?? []) {
+		const top = menu.Find(extension.Id);
+		if (top?.Items) {
+			for (const item of extension.Items ?? []) { top.Items.push({ ...item }); extensionIds.add(item.Id); }
+		} else {
+			menu.Items.splice(menu.Items.findIndex((item) => item.Id === "theme"), 0, { ...extension });
+			extensionIds.add(extension.Id);
+		}
+	}
+}, { immediate: true, deep: true });
 menu.Events.On("invoke", (item) => {
 	if (item.Id === "side-panels") {
 		nodesSide.value = item.Checked === true;
@@ -295,7 +313,8 @@ menu.Events.On("invoke", (item) => {
 	} else if (item.Id.startsWith("code-")) PlaceCode(item.Id.slice("code-".length) as CodePlace);
 	else if (item.Id.startsWith("layout-")) SetShell(item.Id.slice("layout-".length) as ShellPreset);
 	else if (item.Id.startsWith("theme-")) WearTheme(Number(item.Id.slice("theme-".length)));
-	else Commands[item.Id]!();
+	else if (Commands[item.Id]) Commands[item.Id]!();
+	else emit("menuCommand", item.Id);
 });
 
 /** Puts the code editor somewhere else (and remembers it). */

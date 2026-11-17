@@ -1,0 +1,276 @@
+{
+  "Format": 1,
+  "Name": "Editor Preferences",
+  "Script": "",
+  "Root": {
+    "Name": "PreferencesRoot",
+    "Type": "canvas",
+    "X": 0,
+    "Y": 0,
+    "Width": 936,
+    "Height": 720,
+    "Props": {
+      "Fill": "none"
+    },
+    "Children": [
+      {
+        "Name": "PreferencesWindow",
+        "Type": "window",
+        "X": 0,
+        "Y": 0,
+        "Width": 936,
+        "Height": 720,
+        "Props": {
+          "Title": "Editor Preferences",
+          "Closable": true,
+          "Minimizable": false,
+          "Maximizable": false,
+          "Resizable": false,
+          "CancelButton": "ClosePreferences"
+        },
+        "Children": [
+          {
+            "Name": "Filter",
+            "Type": "textbox",
+            "X": 16,
+            "Y": 8,
+            "Width": 888,
+            "Height": 32,
+            "Props": {
+              "Text": "",
+              "Placeholder": "Filter settings\u2026"
+            },
+            "AnchorX": "stretch",
+            "Right": 16
+          },
+          {
+            "Name": "Categories",
+            "Type": "listbox",
+            "X": 16,
+            "Y": 56,
+            "Width": 184,
+            "Height": 552,
+            "Props": {
+              "Items": [
+                "Interface"
+              ],
+              "Header": "Settings"
+            },
+            "AnchorY": "stretch",
+            "Bottom": 80
+          },
+          {
+            "Name": "EditorPage",
+            "Type": "window",
+            "X": 216,
+            "Y": 56,
+            "Width": 688,
+            "Height": 552,
+            "Props": {
+              "Title": "EditorPage",
+              "Frameless": true,
+              "Closable": false,
+              "Minimizable": false,
+              "Maximizable": false,
+              "Resizable": false,
+              "Visible": true
+            },
+            "Children": [
+              {
+                "Name": "AppearanceTitle",
+                "Type": "label",
+                "X": 16,
+                "Y": 8,
+                "Width": 216,
+                "Height": 24,
+                "Props": {
+                  "Text": "Appearance",
+                  "FontSize": 14,
+                  "Bold": true
+                }
+              },
+              {
+                "Name": "FontLabel",
+                "Type": "label",
+                "X": 32,
+                "Y": 48,
+                "Width": 216,
+                "Height": 24,
+                "Props": {
+                  "Text": "Font size",
+                  "FontSize": 14,
+                  "Bold": false
+                }
+              },
+              {
+                "Name": "FontSize",
+                "Type": "spinner",
+                "X": 264,
+                "Y": 48,
+                "Width": 320,
+                "Height": 32,
+                "Props": {
+                  "Min": 11,
+                  "Max": 24,
+                  "Step": 1,
+                  "Value": 14
+                },
+                "AnchorX": "stretch",
+                "Right": 16
+              }
+            ],
+            "AnchorX": "stretch",
+            "Right": 16,
+            "AnchorY": "stretch",
+            "Bottom": 80
+          },
+          {
+            "Name": "Feedback",
+            "Type": "label",
+            "X": 16,
+            "Y": 16,
+            "Width": 660,
+            "Height": 24,
+            "Props": {
+              "Text": "",
+              "FontSize": 14,
+              "Bold": false
+            },
+            "AnchorX": "stretch",
+            "Right": 264,
+            "AnchorY": "end"
+          },
+          {
+            "Name": "PalettePage",
+            "Type": "window",
+            "X": 216,
+            "Y": 56,
+            "Width": 688,
+            "Height": 552,
+            "Props": {
+              "Title": "EditorPage",
+              "Frameless": true,
+              "Closable": false,
+              "Minimizable": false,
+              "Maximizable": false,
+              "Resizable": false,
+              "Visible": false
+            },
+            "Children": [
+              {
+                "Name": "PaletteTitle",
+                "Type": "label",
+                "X": 16,
+                "Y": 8,
+                "Width": 216,
+                "Height": 24,
+                "Props": {
+                  "Text": "Tool Palette",
+                  "FontSize": 14,
+                  "Bold": true
+                }
+              },
+              {
+                "Name": "PaletteHint",
+                "Type": "label",
+                "X": 32,
+                "Y": 40,
+                "Width": 500,
+                "Height": 24,
+                "Props": {
+                  "Text": "Show tools in the top bar.",
+                  "FontSize": 14,
+                  "Bold": false
+                }
+              },
+              {
+                "Name": "PaletteDesign",
+                "Type": "checkbox",
+                "X": 32,
+                "Y": 88,
+                "Width": 360,
+                "Height": 32,
+                "Props": {
+                  "Text": "UI Designer",
+                  "Checked": true
+                }
+              },
+              {
+                "Name": "PaletteCode",
+                "Type": "checkbox",
+                "X": 32,
+                "Y": 128,
+                "Width": 360,
+                "Height": 32,
+                "Props": {
+                  "Text": "Code",
+                  "Checked": true
+                }
+              },
+              {
+                "Name": "PaletteHello",
+                "Type": "checkbox",
+                "X": 32,
+                "Y": 168,
+                "Width": 360,
+                "Height": 32,
+                "Props": {
+                  "Text": "Hello",
+                  "Checked": false
+                }
+              },
+              {
+                "Name": "LaunchHint",
+                "Type": "label",
+                "X": 32,
+                "Y": 224,
+                "Width": 520,
+                "Height": 24,
+                "Props": {
+                  "Text": "All tools remain available from Tools.",
+                  "FontSize": 14,
+                  "Bold": false
+                }
+              }
+            ],
+            "AnchorX": "stretch",
+            "Right": 16,
+            "AnchorY": "stretch",
+            "Bottom": 80
+          },
+          {
+            "Name": "SavePreferences",
+            "Type": "button",
+            "X": 136,
+            "Y": 16,
+            "Width": 104,
+            "Height": 32,
+            "Props": {
+              "Text": "Save",
+              "Default": true
+            },
+            "AnchorX": "end",
+            "AnchorY": "end"
+          },
+          {
+            "Name": "ClosePreferences",
+            "Type": "button",
+            "X": 16,
+            "Y": 16,
+            "Width": 112,
+            "Height": 32,
+            "Props": {
+              "Text": "Close"
+            },
+            "AnchorX": "end",
+            "AnchorY": "end"
+          }
+        ],
+        "AnchorX": "stretch",
+        "Right": 0,
+        "AnchorY": "stretch",
+        "Bottom": 0
+      }
+    ]
+  }
+}
