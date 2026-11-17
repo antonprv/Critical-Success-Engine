@@ -71,7 +71,13 @@ export const BallPitScene: SceneManifest = {
 
 		Ent(
 			"Camera",
-			[Comp( FixedCamera, { LookAt: [0, 0, 1], FovDegrees: 60 } )],
+			[
+				Comp(
+					FixedCamera,
+					{ LookAt: [0, 0, 1], FovDegrees: 60 },
+					{ coordinateVersion: 2 },
+				),
+			],
 			{ position: [0, 9, 12] },
 		),
 		Ent(

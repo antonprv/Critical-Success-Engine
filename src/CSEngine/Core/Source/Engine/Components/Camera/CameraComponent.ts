@@ -10,7 +10,8 @@ import { CollisionLayer } from "../../Core/CollisionLayer";
 import type { Entity } from "../../Core/Entity";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
-import { Vec3 } from "../../Math/Vec3";
+import { Vec3, type Vec3Tuple } from "../../Math/Vec3";
+import { LegacyToBlenderVector } from "../../Math/WorldBasis";
 import type { InputService } from "../../Services/InputService";
 import { SweepHit } from "../../Services/PhysicsService";
 import type { ICameraSource } from "../../Services/RenderService";
@@ -255,6 +256,16 @@ export class CameraComponent extends Component implements ICameraSource {
  * `LookAt`.
  */
 export class FixedCamera extends Component implements ICameraSource {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const target = props["LookAt"] as Vec3Tuple | undefined;
+
+		return target
+			? { ...props, LookAt: LegacyToBlenderVector( target ) }
+			: { ...props };
+	}
+
 	/** Native Blender world target (+X right, +Y forward, +Z up). */
 	public LookAt: [number, number, number] = [0, 0, 0];
 

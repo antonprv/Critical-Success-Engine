@@ -49,7 +49,7 @@ const Camera = ( position: Vec3Tuple, lookAt: Vec3Tuple ): EntityManifest => (
 		"Camera",
 		[Comp( FixedCamera, {
 			LookAt: LegacyToBlenderVector( lookAt ), FovDegrees: 60,
-		} )],
+		}, { coordinateVersion: 2 } )],
 		{ position },
 	)
 );

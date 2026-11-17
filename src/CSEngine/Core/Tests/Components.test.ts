@@ -1231,7 +1231,13 @@ describe( "CameraComponent", () => {
 		const e = t.world.Spawn(
 			Ent(
 				"Camera",
-				[Comp( FixedCamera, { LookAt: [0, 10, 0], FovDegrees: 45 } )],
+				[
+					Comp(
+						FixedCamera,
+						{ LookAt: [0, 10, 0], FovDegrees: 45 },
+						{ coordinateVersion: 2 },
+					),
+				],
 				{ position: [0, 0, 0] },
 			),
 		);
@@ -1258,7 +1264,16 @@ describe( "CameraComponent", () => {
 		() => {
 			const t = MakeEngine();
 			const e = t.world.Spawn(
-				Ent( "Camera", [Comp( FixedCamera, { LookAt: [0, 10, 0] } )] ),
+				Ent(
+					"Camera",
+					[
+						Comp(
+							FixedCamera,
+							{ LookAt: [0, 10, 0] },
+							{ coordinateVersion: 2 },
+						),
+					],
+				),
 			);
 			t.world.FlushLifecycle();
 			const camera = e.GetComponent( FixedCamera )!;

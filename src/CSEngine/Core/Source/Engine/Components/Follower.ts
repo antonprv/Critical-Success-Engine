@@ -5,7 +5,7 @@ import { Component } from "../Core/Component";
 import type { Entity } from "../Core/Entity";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
-import { BlenderToLegacyVector } from "../Math/WorldBasis";
+import { LegacyToBlenderVector } from "../Math/WorldBasis";
 
 /**
  * Keeps this entity glued to another one (there is no transform hierarchy):
@@ -15,9 +15,14 @@ import { BlenderToLegacyVector } from "../Math/WorldBasis";
  * capsule.
  */
 export class Follower extends Component {
-	public static ToLegacySceneProps( props: Readonly<Record<string, unknown>> ): Record<string, unknown> {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
 		const offset = props["Offset"] as Vec3Tuple | undefined;
-		return offset ? { ...props, Offset: BlenderToLegacyVector( offset ) } : { ...props };
+
+		return offset
+			? { ...props, Offset: LegacyToBlenderVector( offset ) }
+			: { ...props };
 	}
 
 	public TargetName = "Player";
@@ -40,7 +45,7 @@ export class Follower extends Component {
 			return;
 		}
 
-		this._target.LegacyTransform.WriteInterpolated(
+		this._target.Transform.WriteInterpolated(
 			this.Engine.Time.RenderStep,
 			this._scratch,
 			0,
@@ -54,11 +59,11 @@ export class Follower extends Component {
 			this.Offset[0], this.Offset[1], this.Offset[2], this._offset,
 		);
 
-		this.LegacyTransform.Position.Set(
+		this.Transform.Position.Set(
 			s[0]! + offset.X,
 			s[1]! + offset.Y,
 			s[2]! + offset.Z,
 		);
-		this.LegacyTransform.Rotation.CopyFrom( rotation );
+		this.Transform.Rotation.CopyFrom( rotation );
 	}
 }
