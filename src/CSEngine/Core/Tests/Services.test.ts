@@ -948,6 +948,66 @@ describe( "PhysicsService", () => {
 		},
 	);
 
+	it( "converts character velocity commands from all native axes", () => {
+		const { service, commands } = create();
+		const directions = [
+			[1, 0, 0], [-1, 0, 0], [0, 1, 0],
+			[0, -1, 0], [0, 0, 1], [0, 0, -1],
+		] as const;
+
+		for ( const [id, v] of directions.entries() ) {
+			service.MoveCharacter( id, new Vec3( ...v ), 2, 4,
+				{ skinWidth: 0.1 } );
+		}
+		service.Flush();
+		for ( const [id, v] of directions.entries() ) {
+			expect( commands()[id] ).toMatchObject( {
+				operation: PhysOpType.MoveCharacter, entityId: id,
+				velocity: [v[0], v[2], v[1] === 0 ? 0 : -v[1]],
+				layer: 2, mask: 4, options: { skinWidth: 0.1 },
+			} );
+		}
+	} );
+
+	it( "shares character snapshot views without reusing removed state", () => {
+		const { service } = create();
+		const state = service.RegisterCharacter( 20 );
+		const legacy = service.GetLegacyCharacterState( 20 )!;
+		expect( state.FloorNormal.ToTuple() ).toEqual( [0, 0, 1] );
+		expect( legacy.FloorNormal.ToTuple() ).toEqual( [0, 1, 0] );
+		const directions = [
+			[1, 0, 0], [-1, 0, 0], [0, 1, 0],
+			[0, -1, 0], [0, 0, 1], [0, 0, -1],
+		] as const;
+
+		for ( const [step, v] of directions.entries() ) {
+			const characters = Float64Array.of(
+				20, step % 2, v[0], v[1], v[2], 42, v[0], v[1], v[2],
+			);
+			service.HandleMessage( {
+				state: PhysState.Step, step, bodyCount: 0,
+				bodies: new ArrayBuffer( 0 ), characterCount: 1,
+				characters: characters.buffer, overlaps: null,
+			} );
+			expect( service.GetCharacterState( 20 ) ).toBe( state );
+			expect( service.GetLegacyCharacterState( 20 ) ).toBe( legacy );
+			expect( state.Velocity.ToTuple() )
+				.toEqual( [v[0], v[2] === 0 ? 0 : -v[2], v[1]] );
+			expect( state.FloorNormal.ToTuple() )
+				.toEqual( state.Velocity.ToTuple() );
+			expect( legacy.Velocity.ToTuple() ).toEqual( [...v] );
+			expect( state.IsOnFloor ).toBe( legacy.IsOnFloor );
+			expect( state.GroundEntityId ).toBe( 42 );
+		}
+		service.RemoveBody( 20 );
+		expect( service.GetLegacyCharacterState( 20 ) ).toBeUndefined();
+		const replacement = service.RegisterCharacter( 20 );
+		expect( replacement ).not.toBe( state );
+		legacy.Velocity.Set( 1, 2, 3 );
+		expect( state.Velocity.ToTuple() ).toEqual( [1, -3, 2] );
+		expect( replacement.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
+	} );
+
 	it( "translates every body command", () => {
 		const { service, commands } = create();
 		const characterState = service.RegisterCharacter( 5 );
@@ -962,8 +1022,8 @@ describe( "PhysicsService", () => {
 		service.ApplyLegacyImpulse( 1, new Vec3( 0, 1, 0 ) );
 		service.ApplyLegacyImpulse( 1, new Vec3( 0, 1, 0 ), new Vec3( 1, 0, 0 ) );
 		service.SetAwake( 1, true );
-		service.MoveCharacter( 1, new Vec3( 0, 0, -1 ), 2, -1 );
-		service.MoveCharacter(
+		service.MoveLegacyCharacter( 1, new Vec3( 0, 0, -1 ), 2, -1 );
+		service.MoveLegacyCharacter(
 			1,
 			new Vec3( 0, 0, -1 ),
 			2,
@@ -1137,7 +1197,7 @@ describe( "PhysicsService", () => {
 			expect( state.AngularVelocity.ToTuple() ).toEqual( [4, 5, 6] );
 			expect( character )
 				.toMatchObject( { IsOnFloor: true, GroundEntityId: 33 } );
-			expect( character.Velocity.ToTuple() ).toEqual( [4, 5, 6] );
+			expect( character.Velocity.ToTuple() ).toEqual( [4, -6, 5] );
 			expect( steps )
 				.toEqual(
 					[

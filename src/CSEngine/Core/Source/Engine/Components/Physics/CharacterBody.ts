@@ -105,7 +105,9 @@ export class CharacterBody extends PhysicsBody {
 			);
 		}
 
-		const state = this.Engine.Physics.GetCharacterState( this.Entity.Id );
+		const state = this.Engine.Physics.GetLegacyCharacterState(
+			this.Entity.Id,
+		);
 
 		if ( state && this._moveSent ) {
 			this._hasResult = true;
@@ -128,7 +130,7 @@ export class CharacterBody extends PhysicsBody {
 	 * comment.)
 	 */
 	public MoveAndSlide( _dt: number ): void {
-		this.Engine.Physics.MoveCharacter(
+		this.Engine.Physics.MoveLegacyCharacter(
 			this.Entity.Id,
 			this.Velocity,
 			this.Layer,

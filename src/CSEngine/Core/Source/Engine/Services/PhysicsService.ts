@@ -52,7 +52,7 @@ export interface BodyState {
 	readonly AngularVelocity: Vec3;
 }
 
-/** Result of the most recent MoveCharacter for a character body. */
+/** Latest character result in Blender world coordinates. */
 export interface CharacterState {
 	IsOnFloor: boolean;
 	readonly FloorNormal: Vec3;
@@ -60,6 +60,10 @@ export interface CharacterState {
 	GroundEntityId: number;
 	/** Plane-clipped velocity after sliding. */
 	readonly Velocity: Vec3;
+}
+
+interface TrackedCharacterState extends CharacterState {
+	readonly Legacy: CharacterState;
 }
 
 export interface SpawnBodyArgs {
@@ -168,7 +172,7 @@ export class PhysicsService {
 
 	private _snapshotRenderVersion = 0;
 
-	private readonly _characters = new Map<number, CharacterState>();
+	private readonly _characters = new Map<number, TrackedCharacterState>();
 
 	private readonly _queries = new Map<number, PendingQuery>();
 
@@ -566,6 +570,20 @@ export class PhysicsService {
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
 		this._writer.MoveCharacter(
+			entityId, velocity.X, velocity.Z,
+			velocity.Y === 0 ? 0 : -velocity.Y, layer, mask, options,
+		);
+	}
+
+	/** Version-1 velocity for character motors awaiting migration. */
+	public MoveLegacyCharacter(
+		entityId: number,
+		velocity: Vec3,
+		layer: number,
+		mask: number,
+		options?: CharacterMoveOptionsDescriptor,
+	): void {
+		this._writer.MoveCharacter(
 			entityId, velocity.X, velocity.Y, velocity.Z, layer, mask, options,
 		);
 	}
@@ -717,6 +735,13 @@ export class PhysicsService {
 		return this._characters.get( entityId );
 	}
 
+	/** Version-1 view of the same cached character result. */
+	public GetLegacyCharacterState(
+		entityId: number,
+	): CharacterState | undefined {
+		return this._characters.get( entityId )?.Legacy;
+	}
+
 	public GetKind( entityId: number ): PhysObjectKind | undefined {
 		return this._kinds.get( entityId );
 	}
@@ -726,14 +751,32 @@ export class PhysicsService {
 	 * CharacterBody.
 	 */
 	public RegisterCharacter( entityId: number ): CharacterState {
+		const arrays = { Poses: new Float64Array( [0, 0, 1, 0, 0, 0] ) };
 		const state: CharacterState = {
 			IsOnFloor: false,
-			FloorNormal: Vec3.LegacyUp(),
+			FloorNormal: new StoredVec3( arrays, 0 ),
 			GroundEntityId: 0,
-			Velocity: new Vec3(),
+			Velocity: new StoredVec3( arrays, 3 ),
 		};
-		this._characters.set( entityId, state );
-		return state;
+		const legacy: CharacterState = {
+			get IsOnFloor() {
+				return state.IsOnFloor;
+			},
+			set IsOnFloor( value ) {
+				state.IsOnFloor = value;
+			},
+			get GroundEntityId() {
+				return state.GroundEntityId;
+			},
+			set GroundEntityId( value ) {
+				state.GroundEntityId = value;
+			},
+			FloorNormal: new StoredVec3( arrays, 0, true ),
+			Velocity: new StoredVec3( arrays, 3, true ),
+		};
+		const tracked = Object.assign( state, { Legacy: legacy } );
+		this._characters.set( entityId, tracked );
+		return tracked;
 	}
 
 	//#endregion
@@ -950,7 +993,7 @@ export class PhysicsService {
 
 		for ( let i = 0; i < message.characterCount; i++ ) {
 			const c = i * CHARACTER_STRIDE;
-			const state = this._characters.get( characters[c]! );
+			const state = this._characters.get( characters[c]! )?.Legacy;
 
 			if ( !state ) {
 				continue;
