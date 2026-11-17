@@ -112,7 +112,9 @@ export class BallGun extends Component {
 			return;
 		}
 
-		const direction = camera.GetForwardDirection();
+		const forward = camera.GetForwardDirection();
+		// Pool placement and InitialVelocity still use version 1.
+		const direction = new Vec3( forward.X, forward.Z, -forward.Y );
 		this._balls ??= new EntityPool(
 			this.Engine.World,
 			BallGun.Ball,

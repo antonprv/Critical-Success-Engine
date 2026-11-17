@@ -39,8 +39,8 @@ export class Flyover extends Component {
 		if ( camera ) {
 			camera.LookAt = [
 				Math.cos( ahead ) * this.Radius,
+				-Math.sin( ahead ) * this.Radius,
 				0,
-				Math.sin( ahead ) * this.Radius,
 			];
 		}
 	}

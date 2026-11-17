@@ -32,6 +32,8 @@ export type MeshDescriptor =
 	};
 
 export interface CameraPose {
+	/** Untagged custom sources retain the version-1 Y-up contract. */
+	basis?: "blender";
 	transform: FlatTransform;
 	/** Vertical field of view in radians. */
 	fov: number;

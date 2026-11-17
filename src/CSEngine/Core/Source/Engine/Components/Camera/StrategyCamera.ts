@@ -79,7 +79,7 @@ export class StrategyCamera extends CameraComponent {
 	/** How fast RotateLeft/RotateRight turn the view (degrees per second). */
 	public RotateSpeed = 90;
 
-	/** The point on the ground the camera looks at. */
+	/** The point on the ground the camera looks at, in Blender world axes. */
 	public readonly Focus = new Vec3();
 
 	/**
@@ -99,7 +99,7 @@ export class StrategyCamera extends CameraComponent {
 				Default: this.EdgeScroll,
 			},
 		);
-		this.Focus.CopyFrom( this.LegacyTransform.Position );
+		this.Focus.CopyFrom( this.Transform.Position );
 		this.UpdatePitch();
 	}
 
@@ -199,7 +199,7 @@ export class StrategyCamera extends CameraComponent {
 		if ( !target ) {
 			return;
 		}
-		target.LegacyTransform.WriteInterpolated( at, this._followScratch, 0 );
+		target.Transform.WriteInterpolated( at, this._followScratch, 0 );
 		this.Focus.Set(
 			this._followScratch[0]!,
 			this._followScratch[1]!,
@@ -213,17 +213,18 @@ export class StrategyCamera extends CameraComponent {
 		if ( this.Following ) {
 			this.FollowTarget( at );
 		}
-		const rotation = Quat.FromLegacyYawPitch(
+		const rotation = Quat.FromYawPitch(
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
-		const pivot = this.Focus.Add( new Vec3( 0, this.EyeHeight, 0 ) );
+		const pivot = this.Focus.Add( new Vec3( 0, 0, this.EyeHeight ) );
 		const position = pivot.Add(
-			rotation.Rotate( new Vec3( 0, 0, this.Zoom ) ),
+			rotation.Rotate( new Vec3( 0, -this.Zoom, 0 ) ),
 		);
-		this.LegacyTransform.Position.CopyFrom( position );
-		this.LegacyTransform.Rotation.CopyFrom( rotation );
+		this.Transform.Position.CopyFrom( position );
+		this.Transform.Rotation.CopyFrom( rotation );
 		return {
+			basis: "blender",
 			transform: [
 				position.X,
 				position.Y,
@@ -245,11 +246,11 @@ export class StrategyCamera extends CameraComponent {
 
 	/** The view's right and forward along the ground (yaw only). */
 	private GroundAxes(): [Vec3, Vec3] {
-		const yaw = Quat.FromLegacyYawPitch( this.Yaw * DegToRad, 0 );
+		const yaw = Quat.FromYawPitch( this.Yaw * DegToRad, 0 );
 
 		return [
 			yaw.Rotate( new Vec3( 1, 0, 0 ) ),
-			yaw.Rotate( new Vec3( 0, 0, -1 ) ),
+			yaw.Rotate( Vec3.Forward() ),
 		];
 	}
 

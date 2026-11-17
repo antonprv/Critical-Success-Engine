@@ -54,7 +54,7 @@ export const BouncingBallScene: SceneManifest = {
 
 		Ent(
 			"Camera",
-			[Comp( FixedCamera, { LookAt: [0, 1, 0], FovDegrees: 60 } )],
+			[Comp( FixedCamera, { LookAt: [0, 0, 1], FovDegrees: 60 } )],
 			{ position: [0, 8.5, 13] },
 		),
 

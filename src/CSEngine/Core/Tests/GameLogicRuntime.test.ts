@@ -200,6 +200,54 @@ describe( "GameLogicRuntime", () => {
 			.toBe( 1 );
 	} );
 
+	it(
+		"sends a native camera to render and a legacy copy to SDF",
+		async () => {
+			await harness.BootToScene();
+			const context = harness.runtime.Context;
+			const rotation = Quat.FromYawPitch( 0.7, -0.4 );
+			const pose = {
+				basis: "blender" as const,
+				transform: [2, 3, 5, ...rotation.ToTuple()] as [
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+					number,
+				],
+				fov: 1,
+			};
+			const before = [...pose.transform];
+			context.Render.MainCamera = { GetPose: () => pose };
+			const tick = vi.spyOn( context.Sdf, "Tick" );
+			harness.ClearSent();
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: 9 },
+			);
+			const frame = harness.render.sent[0] as {
+				buffer: ArrayBuffer;
+				entityCount: number;
+			};
+			const values = [...new Float64Array( frame.buffer )]
+				.slice(
+					frame.entityCount * TRANSFORM_STRIDE + 1,
+					frame.entityCount * TRANSFORM_STRIDE + 8,
+				);
+			values.forEach(
+				( v, i ) => expect( v ).toBeCloseTo( pose.transform[i]!, 6 ),
+			);
+			const sdfPose = Array.from( tick.mock.calls[0]![0] );
+			const q = rotation.ToTuple();
+			const expected = [2, 5, -3, q[0], q[2], -q[1], q[3]];
+			sdfPose.forEach(
+				( v, i ) => expect( v ).toBeCloseTo( expected[i]!, 6 ),
+			);
+			expect( pose.transform ).toEqual( before );
+		},
+	);
+
 	it( "traces logic and identifies loading replies", async () => {
 		Trace.Start();
 		await harness.BootToScene();
@@ -608,7 +656,9 @@ describe( "GameLogicRuntime", () => {
 				11,
 			);
 			transform.DrawScriptRotation = true;
-			transform.Rotation.CopyFrom( Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ) );
+			transform.Rotation.CopyFrom(
+				Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
+			);
 			time.PhysicsStepCount = 11;
 			time.RenderStep = 10.5;
 			harness.render.Receive(
@@ -712,7 +762,10 @@ describe( "GameLogicRuntime", () => {
 			// thing physics hears is the reset - nothing from the old scene can
 			// reach the new world.
 			expect( commands[0]?.operation ).toBe( PhysOpType.ResetWorld );
-			expect( commands[0] ).toMatchObject( { settings: { zUp: true, legacyGameCoordinates: true } } );
+			expect( commands[0] )
+				.toMatchObject(
+					{ settings: { zUp: true, legacyGameCoordinates: true } },
+				);
 			expect(
 				commands.some( ( c ) => c.operation === PhysOpType.RemoveBody ),
 			).toBe( false );
@@ -990,7 +1043,8 @@ describe( "GameLogicRuntime", () => {
 							&& c.entityId === playerEntity.Id,
 						),
 				).toBe( true );
-				expect( playerEntity.LegacyTransform.Position.Y ).toBeCloseTo( 1.2 );
+				expect( playerEntity.LegacyTransform.Position.Y )
+					.toBeCloseTo( 1.2 );
 				// The physics carries on from zero velocity, not from the -40
 				// m/s fall (the teleport cleared it, and the intent says so).
 				const move = harness.AllPhysicsCommands()

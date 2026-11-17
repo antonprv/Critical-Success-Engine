@@ -18,7 +18,8 @@ import type { ICameraSource } from "../../Services/RenderService";
 /**
  * Mouse-look camera following a target: first person, or third person on a
  * spring arm that a sphere sweep pulls in front of walls. Yaw/pitch in degrees;
- * the mover steers by `GetForwardDirection` / `GetRightDirection`.
+ * the mover steers by `GetForwardDirection` / `GetRightDirection`. Public
+ * poses/directions use Blender axes: +Y forward, +Z up.
  */
 export class CameraComponent extends Component implements ICameraSource {
 	public TargetName = "Player";
@@ -65,7 +66,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	private _armLength = 0;
 
 	/** The arm's sweep: asked again once answered. */
-	private readonly _sweep = new SweepHit( "legacy" );
+	private readonly _sweep = new SweepHit();
 
 	/** The sweep was asked: its answer is the arm's length once in. */
 	private _swept = false;
@@ -148,8 +149,8 @@ export class CameraComponent extends Component implements ICameraSource {
 			this._pivot,
 		);
 		const back = this._rotation
-			.SetLegacyYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad )
-			.RotateInto( 0, 0, 1, this._back );
+			.SetYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad )
+			.RotateInto( 0, -1, 0, this._back );
 
 		this.Engine.Physics.SweepSphereInto(
 			sweep,
@@ -181,19 +182,19 @@ export class CameraComponent extends Component implements ICameraSource {
 	private readonly _back = new Vec3();
 
 	private Rotation(): Quat {
-		return Quat.FromLegacyYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
+		return Quat.FromYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
 	}
 
 	/** The point the camera turns around (the target's eyes), into `out`. */
 	private WritePivot( at: number, out: Vec3 ): Vec3 {
 		if ( !this._target ) {
-			return out.CopyFrom( this.LegacyTransform.Position );
+			return out.CopyFrom( this.Transform.Position );
 		}
-		this._target.LegacyTransform.WriteInterpolated( at, this._scratch, 0 );
+		this._target.Transform.WriteInterpolated( at, this._scratch, 0 );
 		return out.Set(
 			this._scratch[0]!,
-			this._scratch[1]! + this.EyeHeight,
-			this._scratch[2]!,
+			this._scratch[1]!,
+			this._scratch[2]! + this.EyeHeight,
 		);
 	}
 
@@ -202,19 +203,19 @@ export class CameraComponent extends Component implements ICameraSource {
 	 * service copies it into its message) - nothing made.
 	 */
 	public GetPose( at: number ): CameraPose {
-		const rotation = this._rotation.SetLegacyYawPitch(
+		const rotation = this._rotation.SetYawPitch(
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
-		const position = this.WritePivot( at, this.LegacyTransform.Position );
+		const position = this.WritePivot( at, this.Transform.Position );
 
 		if ( this.ThirdPerson ) {
 			this.TakeSweep();
 			position.AddInPlace(
-				rotation.RotateInto( 0, 0, this._armLength, this._arm ),
+				rotation.RotateInto( 0, -this._armLength, 0, this._arm ),
 			);
 		}
-		this.LegacyTransform.Rotation.CopyFrom( rotation );
+		this.Transform.Rotation.CopyFrom( rotation );
 		const pose = this._pose;
 		const transform = pose.transform;
 
@@ -230,6 +231,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	}
 
 	private readonly _pose: CameraPose = {
+		basis: "blender",
 		transform: [ 0, 0, 0, 0, 0, 0, 1 ],
 		fov: 0,
 	};
@@ -240,7 +242,7 @@ export class CameraComponent extends Component implements ICameraSource {
 
 	/** Where the camera looks (world space, unit length, includes pitch). */
 	public GetForwardDirection(): Vec3 {
-		return this.Rotation().Rotate( new Vec3( 0, 0, -1 ) );
+		return this.Rotation().Rotate( Vec3.Forward() );
 	}
 
 	public GetRightDirection(): Vec3 {
@@ -253,6 +255,7 @@ export class CameraComponent extends Component implements ICameraSource {
  * `LookAt`.
  */
 export class FixedCamera extends Component implements ICameraSource {
+	/** Native Blender world target (+X right, +Y forward, +Z up). */
 	public LookAt: [number, number, number] = [0, 0, 0];
 
 	public FovDegrees = 60;
@@ -262,7 +265,7 @@ export class FixedCamera extends Component implements ICameraSource {
 	}
 
 	public GetPose( _at: number ): CameraPose {
-		const p = this.LegacyTransform.Position;
+		const p = this.Transform.Position;
 		const look = this.LookAt;
 		const last = this._pose;
 
@@ -274,9 +277,10 @@ export class FixedCamera extends Component implements ICameraSource {
 			&& last.fov === this.FovDegrees * DegToRad ) {
 			return last;
 		}
-		const rotation = Quat.LegacyLookAt( p, Vec3.FromTuple( look ) );
+		const rotation = Quat.LookAt( p, Vec3.FromTuple( look ) );
 		this._from = [p.X, p.Y, p.Z, look[0], look[1], look[2]];
 		this._pose = {
+			basis: "blender",
 			transform: [
 				p.X,
 				p.Y,

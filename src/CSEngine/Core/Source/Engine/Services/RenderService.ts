@@ -17,7 +17,7 @@ import {
 } from "../../Workers/Protocol/TransformProtocol";
 import { SyncTracker } from "../Core/SyncTracker";
 import type { Vec3Tuple } from "../Math/Vec3";
-import { WriteBlenderPose } from "../Math/WorldBasis";
+import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
 import type { PhysicsRenderBinding } from "./PhysicsService";
 
 const EmptyBindings = new Float64Array( 0 );
@@ -27,6 +27,7 @@ const EmptyBindings = new Float64Array( 0 );
  * (TimeInfo.RenderStep; implemented by CameraComponent).
  */
 export interface ICameraSource {
+	/** Native poses set basis="blender"; untagged custom poses remain Y-up. */
 	GetPose( at: number ): CameraPose;
 }
 
@@ -226,8 +227,10 @@ function WriteCamera(
 ): void {
 	frame[at] = camera ? 1 : 0;
 	if ( camera ) {
-		if ( basis === "blender" ) {
+		if ( basis === "blender" && camera.basis !== "blender" ) {
 			WriteBlenderPose( camera.transform, 0, frame, at + 1 );
+		} else if ( basis !== "blender" && camera.basis === "blender" ) {
+			WriteLegacyPose( camera.transform, 0, frame, at + 1 );
 		} else {
 			frame.set( camera.transform, at + 1 );
 		}

@@ -27,6 +27,7 @@ import {
 	StaticBox,
 	WedgeTriangles,
 } from "@cse/core/Engine/Scenes/SceneHelpers";
+import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
 import type { Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { InvertedMandelbrot, SdfOp, SdfShape } from "@cse/sdf";
 import { InteropLoad } from "../Scripts/Interop";
@@ -46,7 +47,9 @@ import { Shuttle } from "../Scripts/Shuttle";
 const Camera = ( position: Vec3Tuple, lookAt: Vec3Tuple ): EntityManifest => (
 	Ent(
 		"Camera",
-		[Comp( FixedCamera, { LookAt: lookAt, FovDegrees: 60 } )],
+		[Comp( FixedCamera, {
+			LookAt: LegacyToBlenderVector( lookAt ), FovDegrees: 60,
+		} )],
 		{ position },
 	)
 );

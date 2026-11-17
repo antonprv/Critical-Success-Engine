@@ -59,16 +59,16 @@ describe(
 				).toBe( view );
 				expect( t.engine.Render.MainCamera ).toBe( view );
 				t.frame();
-				expect( xyz( view.Focus ) ).toEqual( [4, 1, 2] );
+				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
 				const pose = view.GetPose( 1 ).transform;
 				const back = view.GetForwardDirection().Mul( -10 );
 				expect(
 					[pose[0], pose[1], pose[2]].every(
-						( v, i ) => near( v, [4, 1, 2][i]! + xyz( back )[i]! ),
+						( v, i ) => near( v, [4, -2, 1][i]! + xyz( back )[i]! ),
 					),
 				).toBe( true );
 				// above the player, looking down
-				expect( pose[1] ).toBeGreaterThan( 1 );
+				expect( pose[2] ).toBeGreaterThan( 1 );
 			},
 		);
 
@@ -116,7 +116,7 @@ describe(
 				// without the button: nothing
 				send( { kind: InputEvtType.PointerMove, dx: 50, dy: 0 } );
 				t.frame();
-				expect( xyz( view.Focus ) ).toEqual( [4, 1, 2] );
+				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
 				send( { kind: InputEvtType.PointerDown, button: 1 } );
 				// drag right and down: the world follows the hand
 				send( { kind: InputEvtType.PointerMove, dx: 100, dy: 50 } );
@@ -124,9 +124,9 @@ describe(
 				const moved = view.Focus;
 				// the view goes left
 				expect( near( moved.X, 4 - 100 * 0.01 * 10 ) ).toBe( true );
-				// and forward (up the screen is -Z at yaw 0)
-				expect( near( moved.Z, 2 - 50 * 0.01 * 10 ) ).toBe( true );
-				expect( moved.Y ).toBe( 1 );
+				// and forward (up the screen is +Y at yaw 0)
+				expect( near( moved.Y, -2 + 50 * 0.01 * 10 ) ).toBe( true );
+				expect( moved.Z ).toBe( 1 );
 				expect( [view.Yaw, view.Pitch] ).toEqual( [yaw, pitch] );
 				expect( view.Following ).toBe( false );
 				t.world.FindByName( "Player" )!.LegacyTransform.Position
@@ -164,7 +164,7 @@ describe(
 				send( { kind: InputEvtType.KeyUp, code: "KeyE" } );
 				expect( view.Yaw ).toBeLessThan( turned );
 				expect( view.Following ).toBe( true );
-				expect( xyz( view.Focus ) ).toEqual( [4, 1, 2] );
+				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
 			},
 		);
 
@@ -177,7 +177,7 @@ describe(
 			send( { kind: InputEvtType.KeyDown, code: "Home" } );
 			t.frame();
 			expect( [view.Following, xyz( view.Focus )] )
-				.toEqual( [true, [4, 1, 2]] );
+				.toEqual( [true, [4, -2, 1]] );
 			send( { kind: InputEvtType.KeyUp, code: "Home" } );
 			send( { kind: InputEvtType.PointerDown, button: 1 } );
 			send( { kind: InputEvtType.PointerMove, dx: 100, dy: 0 } );
@@ -204,7 +204,7 @@ describe(
 					},
 				);
 				t.frame();
-				expect( xyz( view.Focus ) ).toEqual( [4, 1, 2] ); // off
+				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] ); // off
 				// the player switches it on in the settings
 				t.engine.Settings.Set( "EdgeScroll", true );
 				// the camera declared it
@@ -229,8 +229,9 @@ describe(
 				);
 				t.frame();
 				// top edge: forward
-				expect( [view.Focus.X, view.Focus.Z < 2] ).toEqual( [x, true] );
-				const z = view.Focus.Z;
+				expect( [view.Focus.X, view.Focus.Y > -2] )
+					.toEqual( [x, true] );
+				const y = view.Focus.Y;
 				send(
 					{
 						kind: InputEvtType.PointerMove,
@@ -242,7 +243,7 @@ describe(
 				);
 				t.frame();
 				// bottom left: left and back
-				expect( [view.Focus.X < x, view.Focus.Z > z] )
+				expect( [view.Focus.X < x, view.Focus.Y < y] )
 					.toEqual( [true, true] );
 				send(
 					{
@@ -274,7 +275,7 @@ describe(
 			).GetComponent( StrategyCamera )!;
 			t.world.FlushLifecycle();
 			t.frame();
-			expect( xyz( view.Focus ) ).toEqual( [1, 2, 3] );
+			expect( xyz( view.Focus ) ).toEqual( [1, -3, 2] );
 			expect( view.GetPose( 0 ).fov ).toBeGreaterThan( 0 );
 		} );
 	},
@@ -298,9 +299,9 @@ describe( "StrategyCamera with a gamepad", () => {
 			expect( view.Focus.X ).toBeGreaterThan( 4 );
 			expect( view.Following ).toBe( false );
 			send( pad( [], [0, 0, 0, -1] ) ); // right stick up: forward
-			const z = view.Focus.Z;
+			const y = view.Focus.Y;
 			t.frame();
-			expect( view.Focus.Z ).toBeLessThan( z );
+			expect( view.Focus.Y ).toBeGreaterThan( y );
 			const buttons = Array( 17 ).fill( 0 );
 			buttons[12] = 1; // d-pad up: zoom in
 			send( pad( buttons, [0, 0, 0, 0] ) );

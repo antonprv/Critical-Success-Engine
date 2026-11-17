@@ -241,7 +241,8 @@ describe( "Follower", () => {
 			// Forward (-Z) of a player turned 90 degrees about Y is -X.
 			expect( f.LegacyTransform.Position.X ).toBeCloseTo( 9 );
 			expect( f.LegacyTransform.Position.Z ).toBeCloseTo( 0 );
-			expect( f.LegacyTransform.Rotation.ToTuple()[1] ).toBeCloseTo( turn.Y );
+			expect( f.LegacyTransform.Rotation.ToTuple()[1] )
+				.toBeCloseTo( turn.Y );
 		},
 	);
 
@@ -273,14 +274,16 @@ describe( "Follower", () => {
 					[],
 					{
 						position: [0, 0, 0],
-						rotation: Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ).ToTuple(),
+						rotation: Quat.FromAxisAngle( Vec3.LegacyUp(), 1 )
+							.ToTuple(),
 					},
 				),
 			);
 			t.world.FlushLifecycle();
 			t.frame();
 			expect( f.LegacyTransform.Position.ToTuple() ).toEqual( [1, 0, 0] );
-			expect( f.LegacyTransform.Rotation.ToTuple() ).toEqual( [0, 0, 0, 1] );
+			expect( f.LegacyTransform.Rotation.ToTuple() )
+				.toEqual( [0, 0, 0, 1] );
 		},
 	);
 } );
@@ -881,7 +884,9 @@ describe( "MoverComponent", () => {
 		for ( let i = 0; i < 90; i++ ) {
 			stand();
 		}
-		const facing = player.LegacyTransform.Rotation.Rotate( Vec3.LegacyForward() );
+		const facing = player.LegacyTransform.Rotation.Rotate(
+			Vec3.LegacyForward(),
+		);
 		expect( facing.X ).toBeGreaterThan( 0.95 );
 
 		t.release( "KeyD" );
@@ -1096,14 +1101,14 @@ describe( "CameraComponent", () => {
 			const { component } = Rig( { EyeHeight: 0.6, FovDegrees: 90 } );
 			component.Yaw = 90;
 			const pose = component.GetPose( 1 );
-			expect( pose.transform.slice( 0, 3 ) ).toEqual( [0, 1.6, 0] );
+			expect( pose.transform.slice( 0, 3 ) ).toEqual( [0, 0, 1.6] );
 			expect( pose.fov ).toBeCloseTo( Math.PI / 2 );
 
 			const forward = component.GetForwardDirection();
 			// yaw +90 degrees turns the view to -X
 			expect( forward.X ).toBeCloseTo( -1 );
-			// facing -X, your right hand points to -Z
-			expect( component.GetRightDirection().Z ).toBeCloseTo( -1 );
+			// facing -X, your right hand points to +Y
+			expect( component.GetRightDirection().Y ).toBeCloseTo( 1 );
 		},
 	);
 
@@ -1115,7 +1120,7 @@ describe( "CameraComponent", () => {
 		component.Update( 1 / 60 ); // third person but no target: no query
 		// own position, the full arm length behind it
 		expect( component.GetPose( 0 ).transform.slice( 0, 3 ) )
-			.toEqual( [7, 7, 11] );
+			.toEqual( [7, -11, 7] );
 	} );
 
 	describe( "third person spring arm", () => {
@@ -1156,9 +1161,9 @@ describe( "CameraComponent", () => {
 					} ),
 				);
 				await settle();
-				// eye at z = 0, the arm 1.5 - margin 0.05 behind it (yaw 0: +Z)
-				expect( component.GetPose( 0 ).transform[2] )
-					.toBeCloseTo( 1.45 );
+				// eye at y = 0, the arm 1.5 - margin 0.05 behind it (yaw 0: -Y)
+				expect( component.GetPose( 0 ).transform[1] )
+					.toBeCloseTo( -1.45 );
 			},
 		);
 
@@ -1180,7 +1185,7 @@ describe( "CameraComponent", () => {
 				} ),
 			);
 			await settle();
-			expect( component.GetPose( 0 ).transform[2] ).toBeCloseTo( 4 );
+			expect( component.GetPose( 0 ).transform[1] ).toBeCloseTo( -4 );
 		} );
 
 		it(
@@ -1205,7 +1210,7 @@ describe( "CameraComponent", () => {
 					} ),
 				);
 				await settle();
-				expect( component.GetPose( 0 ).transform[2] ).toBeCloseTo( 0 );
+				expect( component.GetPose( 0 ).transform[1] ).toBeCloseTo( 0 );
 			},
 		);
 
@@ -1216,7 +1221,7 @@ describe( "CameraComponent", () => {
 				component.ThirdPerson = false;
 				t.frame();
 				expect( component.GetPose( 0 ).transform.slice( 0, 3 ) )
-					.toEqual( [0, 2.6, 0] );
+					.toEqual( [0, 0, 2.6] );
 			},
 		);
 	} );
@@ -1226,7 +1231,7 @@ describe( "CameraComponent", () => {
 		const e = t.world.Spawn(
 			Ent(
 				"Camera",
-				[Comp( FixedCamera, { LookAt: [0, 0, -10], FovDegrees: 45 } )],
+				[Comp( FixedCamera, { LookAt: [0, 10, 0], FovDegrees: 45 } )],
 				{ position: [0, 0, 0] },
 			),
 		);
@@ -1244,8 +1249,8 @@ describe( "CameraComponent", () => {
 					pose.transform[5],
 					pose.transform[6],
 				],
-			).Rotate( Vec3.LegacyForward() ).Z,
-		).toBeCloseTo( -1 );
+			).Rotate( Vec3.Forward() ).Y,
+		).toBeCloseTo( 1 );
 	} );
 
 	it(
@@ -1253,7 +1258,7 @@ describe( "CameraComponent", () => {
 		() => {
 			const t = MakeEngine();
 			const e = t.world.Spawn(
-				Ent( "Camera", [Comp( FixedCamera, { LookAt: [0, 0, -10] } )] ),
+				Ent( "Camera", [Comp( FixedCamera, { LookAt: [0, 10, 0] } )] ),
 			);
 			t.world.FlushLifecycle();
 			const camera = e.GetComponent( FixedCamera )!;
@@ -1261,7 +1266,7 @@ describe( "CameraComponent", () => {
 			expect( camera.GetPose( 0 ) ).toBe( first );
 
 			// each thing it is made of, changed in turn, makes a new pose
-			const p = e.LegacyTransform.Position;
+			const p = e.Transform.Position;
 			const changes: ( () => void )[] = [
 				() => {
 					p.X = 1;

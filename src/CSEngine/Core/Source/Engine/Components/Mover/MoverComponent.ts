@@ -296,11 +296,6 @@ export class MoverComponent extends CharacterBody {
 
 	//#region Input -> wish direction
 
-	/** Camera directions remain version 1 until the camera API migrates. */
-	private CameraDirection( direction: Vec3 ): Vec3 {
-		return new Vec3( direction.X, -direction.Z, direction.Y );
-	}
-
 	private HandleInput(): void {
 		const input = this.Engine.Input;
 		const [ix, iy] = input.GetInputVector();
@@ -312,12 +307,8 @@ export class MoverComponent extends CharacterBody {
 			if ( camera ) {
 				// Both are unit vectors already: the camera only has yaw and
 				// pitch (no roll, no scale).
-				const forward = this.CameraDirection(
-					camera.GetForwardDirection(),
-				);
-				const right = this.CameraDirection(
-					camera.GetRightDirection(),
-				);
+				const forward = camera.GetForwardDirection();
+				const right = camera.GetRightDirection();
 				this._inputDirection.CopyFrom(
 					right.Mul( ix ).Add( forward.Mul( -iy ) ),
 				);
@@ -338,7 +329,7 @@ export class MoverComponent extends CharacterBody {
 		// Normal: project the camera axes onto the horizontal plane. Looking
 		// straight up or down leaves nothing of "forward" on the ground: then
 		// W/S do nothing.
-		const cf = this.CameraDirection( camera.GetForwardDirection() );
+		const cf = camera.GetForwardDirection();
 		cf.Z = 0;
 		if ( !cf.IsNearlyZero() ) {
 			cf.NormalizeInPlace();
@@ -346,7 +337,7 @@ export class MoverComponent extends CharacterBody {
 
 		// The right axis is horizontal and unit length whatever the pitch (yaw
 		// and pitch only, no roll).
-		const cr = this.CameraDirection( camera.GetRightDirection() );
+		const cr = camera.GetRightDirection();
 		cr.Z = 0;
 
 		this._inputDirection.CopyFrom( cr.Mul( ix ).Add( cf.Mul( -iy ) ) );
