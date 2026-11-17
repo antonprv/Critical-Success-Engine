@@ -83,7 +83,7 @@ export class InitialVelocity extends Component {
 
 	private Launch(): void {
 		this.Entity.RequireComponent( RigidBody )
-			.SetLinearVelocity( Vec3.FromTuple( this.Velocity ) );
+			.SetLegacyLinearVelocity( Vec3.FromTuple( this.Velocity ) );
 	}
 }
 // >>

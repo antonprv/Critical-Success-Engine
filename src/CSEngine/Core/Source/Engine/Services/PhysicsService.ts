@@ -35,11 +35,15 @@ import {
 import { SyncTracker } from "../Core/SyncTracker";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { StoredQuat, StoredVec3 } from "../Core/TransformStore";
+import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 /**
  * Latest simulation state of a dynamic/kinematic body, refreshed every physics
- * step. Objects are reused - copy what you keep.
+ * step, in Blender world axes (+X right, +Y forward, +Z up).
+ * Objects are reused - copy what you keep. GetLegacyBodyState provides the
+ * explicitly named version-1 view for code still awaiting migration.
  */
 export interface BodyState {
 	readonly Position: Vec3;
@@ -89,6 +93,7 @@ interface RenderBindingState extends PhysicsRenderBinding {
 }
 
 interface TrackedBodyState extends BodyState {
+	readonly Legacy: BodyState;
 	readonly Binding: RenderBindingState | undefined;
 }
 
@@ -331,21 +336,18 @@ export class PhysicsService {
 		}
 
 		if ( args.bodyType !== PhysBodyType.Static ) {
+			const arrays = { Poses: new Float64Array( 13 ) };
+
+			WriteBlenderPose( args.transform, 0, arrays.Poses, 0 );
+			const view = ( legacy: boolean ): BodyState => ( {
+				Position: new StoredVec3( arrays, 0, legacy ),
+				Rotation: new StoredQuat( arrays, 3, legacy ),
+				LinearVelocity: new StoredVec3( arrays, 7, legacy ),
+				AngularVelocity: new StoredVec3( arrays, 10, legacy ),
+			} );
+
 			this._bodies.set( args.entityId, {
-				Binding: binding,
-				Position: Vec3.FromTuple(
-					[args.transform[0], args.transform[1], args.transform[2]],
-				),
-				Rotation: Quat.FromTuple(
-					[
-						args.transform[3],
-						args.transform[4],
-						args.transform[5],
-						args.transform[6],
-					],
-				),
-				LinearVelocity: new Vec3(),
-				AngularVelocity: new Vec3(),
+				...view( false ), Binding: binding, Legacy: view( true ),
 			} );
 		}
 
@@ -377,8 +379,25 @@ export class PhysicsService {
 		this._writer.RemoveBody( entityId );
 	}
 
-	/** Teleport (dynamic/kinematic). */
+	private readonly _poseScratch: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
+
+	/** Teleport a body using a Blender world pose. */
 	public SetPose( entityId: number, transform: FlatTransform ): void {
+		WriteLegacyPose( transform, 0, this._poseScratch, 0 );
+		this.SetLegacyPose( entityId, this._poseScratch );
+	}
+
+	/** A kinematic target in Blender world coordinates. */
+	public SetKinematicTarget(
+		entityId: number,
+		transform: FlatTransform,
+	): void {
+		WriteLegacyPose( transform, 0, this._poseScratch, 0 );
+		this.SetLegacyKinematicTarget( entityId, this._poseScratch );
+	}
+
+	/** Teleport (dynamic/kinematic). */
+	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
 		this._writer.Pose( PhysOpType.SetPose, entityId, transform );
 		const binding = this._renderBindings.get( entityId );
 
@@ -455,21 +474,54 @@ export class PhysicsService {
 	 * For script-driven kinematic bodies: derives velocity from the movement
 	 * since last tick so riders get carried.
 	 */
-	public SetKinematicTarget(
+	public SetLegacyKinematicTarget(
 		entityId: number,
 		transform: FlatTransform,
 	): void {
 		this._writer.Pose( PhysOpType.SetKinematicTarget, entityId, transform );
 	}
 
+	/** Blender world-space velocity (+X right, +Y forward, +Z up). */
 	public SetLinearVelocity( entityId: number, velocity: Vec3 ): void {
+		this._writer.Velocity(
+			PhysOpType.SetLinearVelocity, entityId,
+			velocity.X, velocity.Z, velocity.Y === 0 ? 0 : -velocity.Y,
+		);
+	}
+
+	/** Angular velocity about the Blender world axes, in radians per second. */
+	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
+		this._writer.Velocity(
+			PhysOpType.SetAngularVelocity, entityId,
+			velocity.X, velocity.Z, velocity.Y === 0 ? 0 : -velocity.Y,
+		);
+	}
+
+	/**
+	 * Impulse and world-space offset from the body's centre, in Blender axes.
+	 */
+	public ApplyImpulse(
+		entityId: number, impulse: Vec3, worldOffsetFromCenterOfMass?: Vec3,
+	): void {
+		const offset = worldOffsetFromCenterOfMass;
+		const y = offset?.Y ?? 0;
+
+		this._writer.ApplyImpulse(
+			entityId, impulse.X, impulse.Z, impulse.Y === 0 ? 0 : -impulse.Y,
+			offset?.X ?? 0, offset?.Z ?? 0, y === 0 ? 0 : -y,
+		);
+	}
+
+	/** Version-1 compatibility; new callers use SetLinearVelocity. */
+	public SetLegacyLinearVelocity( entityId: number, velocity: Vec3 ): void {
 		this._writer.Velocity(
 			PhysOpType.SetLinearVelocity, entityId, velocity.X, velocity.Y,
 			velocity.Z,
 		);
 	}
 
-	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
+	/** Version-1 compatibility; new callers use SetAngularVelocity. */
+	public SetLegacyAngularVelocity( entityId: number, velocity: Vec3 ): void {
 		this._writer.Velocity(
 			PhysOpType.SetAngularVelocity, entityId, velocity.X, velocity.Y,
 			velocity.Z,
@@ -477,10 +529,10 @@ export class PhysicsService {
 	}
 
 	/**
-	 * `worldOffsetFromCenterOfMass` is where the impulse is applied, relative
-	 * to the body's centre.
+	 * Version-1 compatibility. `worldOffsetFromCenterOfMass` is where the
+	 * impulse is applied, relative to the body's centre.
 	 */
-	public ApplyImpulse(
+	public ApplyLegacyImpulse(
 		entityId: number,
 		impulse: Vec3,
 		worldOffsetFromCenterOfMass?: Vec3,
@@ -646,8 +698,14 @@ export class PhysicsService {
 
 	//#region State
 
+	/** Latest body pose and velocities in Blender world coordinates. */
 	public GetBodyState( entityId: number ): BodyState | undefined {
 		return this._bodies.get( entityId );
+	}
+
+	/** Version-1 coordinate view of the same cached body state. */
+	public GetLegacyBodyState( entityId: number ): BodyState | undefined {
+		return this._bodies.get( entityId )?.Legacy;
 	}
 
 	public GetCharacterState( entityId: number ): CharacterState | undefined {
@@ -860,23 +918,23 @@ export class PhysicsService {
 				binding.PoseVersion = this._snapshotRenderVersion;
 			}
 
-			state.Position.Set(
+			state.Legacy.Position.Set(
 				bodies[b + 1]!,
 				bodies[b + 2]!,
 				bodies[b + 3]!,
 			);
-			state.Rotation.Set(
+			state.Legacy.Rotation.Set(
 				bodies[b + 4]!,
 				bodies[b + 5]!,
 				bodies[b + 6]!,
 				bodies[b + 7]!,
 			);
-			state.LinearVelocity.Set(
+			state.Legacy.LinearVelocity.Set(
 				bodies[b + 8]!,
 				bodies[b + 9]!,
 				bodies[b + 10]!,
 			);
-			state.AngularVelocity.Set(
+			state.Legacy.AngularVelocity.Set(
 				bodies[b + 11]!,
 				bodies[b + 12]!,
 				bodies[b + 13]!,

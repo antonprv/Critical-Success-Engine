@@ -14,7 +14,10 @@ import { CollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
-import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../../Math/WorldBasis";
+import {
+	BlenderToLegacyExtents,
+	BlenderToLegacyPoints,
+} from "../../Math/WorldBasis";
 import type { BodyState } from "../../Services/PhysicsService";
 
 /**
@@ -23,11 +26,23 @@ import type { BodyState } from "../../Services/PhysicsService";
  * the physics world under this entity's id.
  */
 export abstract class PhysicsBody extends Component {
-	public static ToLegacySceneProps( props: Readonly<Record<string, unknown>> ): Record<string, unknown> {
+	public static ToLegacySceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
 		const shape = props["Shape"] as PhysicsShapeDescriptor | undefined;
+
 		switch ( shape?.shape ) {
-			case PhysShape.Box: return { ...props, Shape: { ...shape, size: BlenderToLegacyExtents( shape.size ) } };
-			case PhysShape.ConvexHull: return { ...props, Shape: { ...shape, points: BlenderToLegacyPoints( shape.points ) } };
+			case PhysShape.Box: return {
+				...props,
+				Shape: { ...shape, size: BlenderToLegacyExtents( shape.size ) },
+			};
+			case PhysShape.ConvexHull: return {
+				...props,
+				Shape: {
+					...shape,
+					points: BlenderToLegacyPoints( shape.points ),
+				},
+			};
 			case PhysShape.TriangleMesh:
 				return { ...props, Shape: {
 					...shape,
@@ -124,15 +139,19 @@ export class RigidBody extends PhysicsBody {
 	protected override CreateBody(): void {
 		super.CreateBody();
 		this.LegacyTransform.IsPhysicsDriven = true;
-		this.LegacyTransform.PreviousPosition.CopyFrom( this.LegacyTransform.Position );
-		this.LegacyTransform.PreviousRotation.CopyFrom( this.LegacyTransform.Rotation );
+		this.LegacyTransform.PreviousPosition.CopyFrom(
+			this.LegacyTransform.Position,
+		);
+		this.LegacyTransform.PreviousRotation.CopyFrom(
+			this.LegacyTransform.Rotation,
+		);
 	}
 
 	public override OnPhysicsSync(): void {
 		const state = this.BodyState;
 
 		if ( state ) {
-			this.LegacyTransform.PushPhysicsPose(
+			this.Transform.PushPhysicsPose(
 				state.Position,
 				state.Rotation,
 				this.Engine.Time.PhysicsStepCount,
@@ -163,17 +182,64 @@ export class RigidBody extends PhysicsBody {
 	 */
 	public ApplyImpulse( impulse: Vec3, worldPoint?: Vec3 ): void {
 		const offset = worldPoint
-			? worldPoint.Sub( this.LegacyTransform.Position )
+			? worldPoint.Sub( this.Transform.Position )
 			: new Vec3();
 		this.Engine.Physics.ApplyImpulse( this.Entity.Id, impulse, offset );
 	}
 
+	/** Version-1 compatibility for scripts not yet migrated to Blender axes. */
+	public SetLegacyLinearVelocity( velocity: Vec3 ): void {
+		this.Engine.Physics.SetLegacyLinearVelocity( this.Entity.Id, velocity );
+	}
+
+	public SetLegacyAngularVelocity( velocity: Vec3 ): void {
+		this.Engine.Physics.SetLegacyAngularVelocity(
+			this.Entity.Id,
+			velocity,
+		);
+	}
+
+	public ApplyLegacyImpulse( impulse: Vec3, worldPoint?: Vec3 ): void {
+		const offset = worldPoint
+			? worldPoint.Sub( this.LegacyTransform.Position ) : new Vec3();
+
+		this.Engine.Physics.ApplyLegacyImpulse(
+			this.Entity.Id,
+			impulse,
+			offset,
+		);
+	}
+
+	public get LegacyLinearVelocity(): Vec3 {
+		return this.Engine.Physics.GetLegacyBodyState(
+			this.Entity.Id,
+		)?.LinearVelocity ?? new Vec3();
+	}
+
+	public get LegacyAngularVelocity(): Vec3 {
+		return this.Engine.Physics.GetLegacyBodyState(
+			this.Entity.Id,
+		)?.AngularVelocity ?? new Vec3();
+	}
+
 	public Teleport(
+		position: Vec3,
+		rotation: Quat = this.Transform.Rotation,
+	): void {
+		this.Transform.Teleport( position, rotation );
+		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
+	}
+
+	/** Version-1 compatibility; new callers use Teleport in Blender axes. */
+	public TeleportLegacy(
 		position: Vec3,
 		rotation: Quat = this.LegacyTransform.Rotation,
 	): void {
 		this.LegacyTransform.Teleport( position, rotation );
-		this.Engine.Physics.SetPose( this.Entity.Id, this.LegacyTransform.ToFlat() );
+		this.Engine.Physics.SetLegacyPose(
+			this.Entity.Id,
+			this.LegacyTransform.ToFlat(),
+		);
 	}
 }
 
@@ -191,7 +257,7 @@ export class KinematicBody extends PhysicsBody {
 		const state = this.BodyState;
 
 		if ( state ) {
-			this.LegacyTransform.PushSimulatedPose(
+			this.Transform.PushSimulatedPose(
 				state.Position, state.Rotation,
 				this.Engine.Time.PhysicsStepCount,
 			);
@@ -206,7 +272,7 @@ export class KinematicBody extends PhysicsBody {
 	public override OnPhysicsUpdate(): void {
 		this.Engine.Physics.SetKinematicTarget(
 			this.Entity.Id,
-			this.LegacyTransform.ToFlat(),
+			this.Transform.ToFlat(),
 		);
 	}
 }

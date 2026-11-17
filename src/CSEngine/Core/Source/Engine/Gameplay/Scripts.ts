@@ -32,7 +32,7 @@ export class JumpOnSpace extends Component {
 	public override OnInputUpdate( input: InputService ): void {
 		if ( input.ActionJustPressed( "Jump" ) ) {
 			this.Entity.RequireComponent( RigidBody )
-				.ApplyImpulse( new Vec3( 0, this.Impulse, 0 ) );
+				.ApplyLegacyImpulse( new Vec3( 0, this.Impulse, 0 ) );
 		}
 	}
 }
@@ -205,7 +205,7 @@ export class BulletHit extends Component implements IProjectileHitListener {
 
 		const direction = this.Entity.RequireComponent( Projectile ).Velocity
 			.Normalized();
-		body.ApplyImpulse( direction.Mul( this.PushStrength ), point );
+		body.ApplyLegacyImpulse( direction.Mul( this.PushStrength ), point );
 	}
 }
 

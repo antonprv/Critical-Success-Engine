@@ -316,7 +316,7 @@ describe( "physics body components", () => {
 						mask: CollisionLayer.Prop,
 					},
 				);
-			expect( t.physics.GetBodyState( e.Id ) ).toBeUndefined();
+			expect( t.physics.GetLegacyBodyState( e.Id ) ).toBeUndefined();
 			e.GetComponent( StaticBody )!.OnPhysicsSync(); // nothing to sync
 
 			e.Destroy();
@@ -361,7 +361,7 @@ describe( "physics body components", () => {
 
 			const body = e.GetComponent( RigidBody )!;
 			// spawn state, no step yet
-			expect( body.LinearVelocity.ToTuple() ).toEqual( [0, 0, 0] );
+			expect( body.LegacyLinearVelocity.ToTuple() ).toEqual( [0, 0, 0] );
 
 			t.step(
 				[
@@ -377,8 +377,8 @@ describe( "physics body components", () => {
 			expect( e.LegacyTransform.Position.ToTuple() ).toEqual( [1, 2, 3] );
 			expect( e.LegacyTransform.PreviousPosition.ToTuple() )
 				.toEqual( [0, 5, 0] );
-			expect( body.LinearVelocity.ToTuple() ).toEqual( [4, 5, 6] );
-			expect( body.AngularVelocity.ToTuple() ).toEqual( [7, 8, 9] );
+			expect( body.LegacyLinearVelocity.ToTuple() ).toEqual( [4, 5, 6] );
+			expect( body.LegacyAngularVelocity.ToTuple() ).toEqual( [7, 8, 9] );
 		},
 	);
 
@@ -397,8 +397,8 @@ describe( "physics body components", () => {
 			// forget the state, as after a world reset
 			t.physics.RemoveBody( e.Id );
 			const body = e.GetComponent( RigidBody )!;
-			expect( body.LinearVelocity.ToTuple() ).toEqual( [0, 0, 0] );
-			expect( body.AngularVelocity.ToTuple() ).toEqual( [0, 0, 0] );
+			expect( body.LegacyLinearVelocity.ToTuple() ).toEqual( [0, 0, 0] );
+			expect( body.LegacyAngularVelocity.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( () => body.OnPhysicsSync() ).not.toThrow();
 		},
 	);
@@ -419,12 +419,12 @@ describe( "physics body components", () => {
 			t.commands();
 			const body = e.GetComponent( RigidBody )!;
 
-			body.SetLinearVelocity( new Vec3( 1, 2, 3 ) );
-			body.SetAngularVelocity( new Vec3( 4, 5, 6 ) );
-			body.ApplyImpulse( new Vec3( 0, 7, 0 ) );
-			body.ApplyImpulse( new Vec3( 0, 7, 0 ), new Vec3( 2, 1, 1 ) );
-			body.Teleport( new Vec3( 9, 9, 9 ) );
-			body.Teleport(
+			body.SetLegacyLinearVelocity( new Vec3( 1, 2, 3 ) );
+			body.SetLegacyAngularVelocity( new Vec3( 4, 5, 6 ) );
+			body.ApplyLegacyImpulse( new Vec3( 0, 7, 0 ) );
+			body.ApplyLegacyImpulse( new Vec3( 0, 7, 0 ), new Vec3( 2, 1, 1 ) );
+			body.TeleportLegacy( new Vec3( 9, 9, 9 ) );
+			body.TeleportLegacy(
 				new Vec3( 8, 8, 8 ),
 				Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
 			);

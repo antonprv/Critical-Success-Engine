@@ -685,13 +685,13 @@ describe( "PhysicsService", () => {
 			expect( service.GetRenderBinding( 9 ) )
 				.toMatchObject( { Slot: 0, Version: 1, Epoch: 0,
 					FirstRawStep: -1, FirstLogicalStep: -1 } );
-			service.SetPose( 9, transform );
+			service.SetLegacyPose( 9, transform );
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 2 );
 			service.SpawnBody( args );
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 3 );
 			service.RemoveBody( 9 );
 			expect( service.GetRenderBinding( 9 ) ).toBeUndefined();
-			service.SetPose( 9, transform );
+			service.SetLegacyPose( 9, transform );
 			service.SpawnBody( { ...args, entityId: 10, renderSlot: -1 } );
 			service.SpawnBody(
 				{ ...args, entityId: 11, bodyType: PhysBodyType.Kinematic },
@@ -777,12 +777,12 @@ describe( "PhysicsService", () => {
 				service.ConfirmRenderStep( 7 );
 				expect( binding ).toMatchObject( { Epoch: 1,
 					FirstRawStep: 15, FirstLogicalStep: 7 } );
-				expect( service.GetBodyState( 9 )!.Position.X ).toBe( 14 );
+				expect( service.GetLegacyBodyState( 9 )!.Position.X ).toBe( 14 );
 				step( 16, 1 );
 				service.ConfirmRenderStep( 8 );
 				expect( binding.FirstRawStep ).toBe( 15 );
 
-				service.SetPose( 9, transform );
+				service.SetLegacyPose( 9, transform );
 				expect( binding ).toMatchObject( { Version: 2, Epoch: 0,
 					FirstRawStep: -1, FirstLogicalStep: -1 } );
 				step( 17, 1 ); // Old ordinary Step racing the teleport command.
@@ -801,7 +801,7 @@ describe( "PhysicsService", () => {
 				expect( binding ).toMatchObject( { Epoch: 1,
 					FirstRawStep: 19, FirstLogicalStep: 11 } );
 
-				service.SetPose( 9, transform );
+				service.SetLegacyPose( 9, transform );
 				step( 20, 3 );
 				// Cached pose belongs to another world.
 				step( 21, 3, 2, false );
@@ -812,7 +812,7 @@ describe( "PhysicsService", () => {
 				expect( binding ).toMatchObject( { Epoch: 2,
 					FirstRawStep: 22, FirstLogicalStep: 13 } );
 
-				service.SetPose( 9, transform );
+				service.SetLegacyPose( 9, transform );
 				step( 23, 4, 2 );
 				service.RemoveBody( 9 );
 				service.ConfirmRenderStep( 14 );
@@ -911,14 +911,14 @@ describe( "PhysicsService", () => {
 			expect( service.GetKind( 1 ) ).toBe( PhysObjectKind.Solid );
 			expect( service.GetKind( 3 ) ).toBe( PhysObjectKind.Trigger );
 			// statics have no state
-			expect( service.GetBodyState( 1 ) ).toBeUndefined();
-			expect( service.GetBodyState( 2 )?.Position.ToTuple() )
+			expect( service.GetLegacyBodyState( 1 ) ).toBeUndefined();
+			expect( service.GetLegacyBodyState( 2 )?.Position.ToTuple() )
 				.toEqual( [1, 2, 3] );
-			expect( service.GetBodyState( 2 )?.Rotation.ToTuple() )
+			expect( service.GetLegacyBodyState( 2 )?.Rotation.ToTuple() )
 				.toEqual( [0, 0, 0, 1] );
 
 			service.RemoveBody( 2 );
-			expect( service.GetBodyState( 2 ) ).toBeUndefined();
+			expect( service.GetLegacyBodyState( 2 ) ).toBeUndefined();
 			expect( service.GetKind( 2 ) ).toBeUndefined();
 		},
 	);
@@ -930,12 +930,12 @@ describe( "PhysicsService", () => {
 		expect( service.GetCharacterState( 5 ) ).toBe( characterState );
 
 		service.RemoveBody( 5 );
-		service.SetPose( 1, transform );
-		service.SetKinematicTarget( 1, transform );
-		service.SetLinearVelocity( 1, new Vec3( 1, 2, 3 ) );
-		service.SetAngularVelocity( 1, new Vec3( 4, 5, 6 ) );
-		service.ApplyImpulse( 1, new Vec3( 0, 1, 0 ) );
-		service.ApplyImpulse( 1, new Vec3( 0, 1, 0 ), new Vec3( 1, 0, 0 ) );
+		service.SetLegacyPose( 1, transform );
+		service.SetLegacyKinematicTarget( 1, transform );
+		service.SetLegacyLinearVelocity( 1, new Vec3( 1, 2, 3 ) );
+		service.SetLegacyAngularVelocity( 1, new Vec3( 4, 5, 6 ) );
+		service.ApplyLegacyImpulse( 1, new Vec3( 0, 1, 0 ) );
+		service.ApplyLegacyImpulse( 1, new Vec3( 0, 1, 0 ), new Vec3( 1, 0, 0 ) );
 		service.SetAwake( 1, true );
 		service.MoveCharacter( 1, new Vec3( 0, 0, -1 ), 2, -1 );
 		service.MoveCharacter(
@@ -1106,7 +1106,7 @@ describe( "PhysicsService", () => {
 				overlaps: new Int32Array( [1, 2, 1, 3, 4, 0] ),
 			} );
 
-			const state = service.GetBodyState( 10 )!;
+			const state = service.GetLegacyBodyState( 10 )!;
 			expect( state.Position.ToTuple() ).toEqual( [7, 8, 9] );
 			expect( state.LinearVelocity.ToTuple() ).toEqual( [1, 2, 3] );
 			expect( state.AngularVelocity.ToTuple() ).toEqual( [4, 5, 6] );
@@ -1191,7 +1191,7 @@ describe( "PhysicsService", () => {
 				overlaps: new Int32Array( [1, 2, 1] ),
 			},
 		);
-		expect( service.GetBodyState( 10 )!.Position.ToTuple() )
+		expect( service.GetLegacyBodyState( 10 )!.Position.ToTuple() )
 			.toEqual( [1, 1, 1] );
 	} );
 
@@ -1227,7 +1227,7 @@ describe( "PhysicsService", () => {
 					done = true;
 				} );
 			expect( service.Gravity.ToTuple() ).toEqual( [0, -9.8, 0] );
-			expect( service.GetBodyState( 10 ) ).toBeUndefined();
+			expect( service.GetLegacyBodyState( 10 ) ).toBeUndefined();
 			expect( service.GetCharacterState( 20 ) ).toBeUndefined();
 			// the stale spawn/query are gone
 			expect( commands().map( ( c ) => c.operation ) )
@@ -1257,7 +1257,7 @@ describe( "PhysicsService", () => {
 				},
 			);
 			// the old world's snapshot was ignored
-			expect( service.GetBodyState( 10 )!.Position.ToTuple() )
+			expect( service.GetLegacyBodyState( 10 )!.Position.ToTuple() )
 				.toEqual( [1, 2, 3] );
 
 			await Promise.resolve();
@@ -1287,7 +1287,7 @@ describe( "PhysicsService", () => {
 				},
 			);
 			// snapshots flow again
-			expect( service.GetBodyState( 10 )!.Position.ToTuple() )
+			expect( service.GetLegacyBodyState( 10 )!.Position.ToTuple() )
 				.toEqual( [6, 6, 6] );
 		},
 	);
@@ -1356,8 +1356,8 @@ describe( "PhysicsService", () => {
 				mask: -1,
 			},
 		);
-		expect( service.GetBodyState( 1 )!.Rotation )
-			.toEqual( new Quat( 0, 1, 0, 0 ) );
+		expect( service.GetLegacyBodyState( 1 )!.Rotation.ToTuple() )
+			.toEqual( [0, 1, 0, 0] );
 	} );
 } );
 

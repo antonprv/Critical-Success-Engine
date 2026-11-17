@@ -126,6 +126,6 @@ export class Launch extends Component {
 	private Go(): void {
 		this._age = 0;
 		this.Entity.RequireComponent( RigidBody )
-			.SetLinearVelocity( this.Velocity );
+			.SetLegacyLinearVelocity( this.Velocity );
 	}
 }

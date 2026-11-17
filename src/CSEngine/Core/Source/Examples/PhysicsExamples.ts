@@ -28,7 +28,7 @@ export class Bumper extends Component {
 
 		const away = other.LegacyTransform.Position.Sub( this.LegacyTransform.Position );
 		away.Y = 0.3; // a little lift
-		body.ApplyImpulse( away.Normalized().Mul( this.Strength ) );
+		body.ApplyLegacyImpulse( away.Normalized().Mul( this.Strength ) );
 	}
 }
 // >>

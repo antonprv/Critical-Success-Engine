@@ -134,7 +134,7 @@ export class Projectile extends PhysicsBody {
 				}
 
 				this.LegacyTransform.Teleport( Vec3.FromTuple( result.position ) );
-				this.Engine.Physics.SetPose(
+				this.Engine.Physics.SetLegacyPose(
 					this.Entity.Id,
 					this.LegacyTransform.ToFlat(),
 				);
