@@ -115,7 +115,7 @@ export class Projectile extends PhysicsBody {
 		this._pendingDt = 0;
 
 		void this.Engine.Physics
-			.SweepProjectile(
+			.SweepLegacyProjectile(
 				this.Entity.Id,
 				this.LegacyTransform.Position,
 				this.Velocity,

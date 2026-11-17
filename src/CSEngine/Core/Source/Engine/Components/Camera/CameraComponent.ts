@@ -65,7 +65,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	private _armLength = 0;
 
 	/** The arm's sweep: asked again once answered. */
-	private readonly _sweep = new SweepHit();
+	private readonly _sweep = new SweepHit( "legacy" );
 
 	/** The sweep was asked: its answer is the arm's length once in. */
 	private _swept = false;

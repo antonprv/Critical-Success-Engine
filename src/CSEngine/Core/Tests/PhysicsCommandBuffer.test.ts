@@ -282,7 +282,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 				operation: PhysOpType.Query,
 				query: {
 					type: PhysQueryType.SweepSphere,
-					origin: [0, 1, 0],
+					origin: [0, 0, -1],
 					excludeEntityId: 9,
 				},
 			} );
@@ -301,9 +301,9 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			} ) );
 			expect( hit.Pending ).toBe( false );
 			expect( hit.Hit ).toBe( true );
-			expect( hit.Position.ToTuple() ).toEqual( [0, 1, 2] );
-			expect( hit.Point.ToTuple() ).toEqual( [0, 1, 2.2] );
-			expect( hit.Normal.ToTuple() ).toEqual( [0, 0, -1] );
+			expect( hit.Position.ToTuple() ).toEqual( [0, -2, 1] );
+			expect( hit.Point.ToTuple() ).toEqual( [0, -2.2, 1] );
+			expect( hit.Normal.ToTuple() ).toEqual( [0, 1, 0] );
 			expect( hit.Distance ).toBe( 2 );
 			expect( hit.HitEntityId ).toBe( 5 );
 

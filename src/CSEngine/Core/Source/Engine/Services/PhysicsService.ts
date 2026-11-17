@@ -104,8 +104,15 @@ interface TrackedBodyState extends BodyState {
 /**
  * A sphere sweep's answer (SweepSphereInto), written into the same object every
  * time: nothing is made per ask. `Pending` until the answer is in.
+ * Basis selects both input and output coordinates; new code uses Blender.
  */
 export class SweepHit {
+	public constructor(
+		public readonly Basis: "blender" | "legacy" = "blender",
+	) {
+		this.Normal = Basis === "blender" ? Vec3.Up() : Vec3.LegacyUp();
+	}
+
 	public Pending = false;
 
 	public Hit = false;
@@ -115,7 +122,7 @@ export class SweepHit {
 
 	public readonly Point = new Vec3();
 
-	public readonly Normal = new Vec3( 0, 1, 0 );
+	public readonly Normal: Vec3;
 
 	public Distance = 0;
 
@@ -126,6 +133,7 @@ export class SweepHit {
 /** A query asked through a task: its type says how to read the answer. */
 interface PendingQuery {
 	type: PhysQueryType;
+	legacy: boolean;
 	source: TaskCompletionSource<PhysicsQueryResult>;
 }
 
@@ -639,17 +647,18 @@ export class PhysicsService {
 	/** A query id, its answer awaited through a task. */
 	private Ask<T extends PhysicsQueryResult>(
 		type: PhysQueryType,
+		legacy = false,
 	): [number, Task<T>] {
 		const queryId = this._nextQueryId++;
 		const source = new TaskCompletionSource<PhysicsQueryResult>();
 
-		this._queries.set( queryId, { type, source } );
+		this._queries.set( queryId, { type, source, legacy } );
 		return [queryId, source.Task as unknown as Task<T>];
 	}
 
 	/**
 	 * Sweeps a sphere from `origin` along `direction` (need not be normalised)
-	 * - camera booms, ground probes...
+	 * in Blender world coordinates, returning Blender position/point/normal.
 	 */
 	public SweepSphere(
 		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
@@ -660,8 +669,9 @@ export class PhysicsService {
 		);
 
 		this._writer.SweepSphere(
-			queryId, origin.X, origin.Y, origin.Z, direction.X, direction.Y,
-			direction.Z, maxDistance, radius, layer, mask, excludeEntityId,
+			queryId, origin.X, origin.Z, origin.Y === 0 ? 0 : -origin.Y,
+			direction.X, direction.Z, direction.Y === 0 ? 0 : -direction.Y,
+			maxDistance, radius, layer, mask, excludeEntityId,
 		);
 		return task;
 	}
@@ -669,6 +679,7 @@ export class PhysicsService {
 	/**
 	 * SweepSphere answered into `into` (no task, nothing made per ask): it is
 	 * Pending until the answer is in, then holds it until the next ask.
+	 * Inputs and results use into.Basis (Blender unless explicitly legacy).
 	 */
 	public SweepSphereInto(
 		into: SweepHit,
@@ -685,26 +696,57 @@ export class PhysicsService {
 		into.Pending = true;
 		this._sweepIds[this._sweepCount] = queryId;
 		this._sweepHits[this._sweepCount++] = into;
+		const legacy = into.Basis === "legacy";
+
 		this._writer.SweepSphere(
-			queryId, origin.X, origin.Y, origin.Z, direction.X, direction.Y,
-			direction.Z, maxDistance, radius, layer, mask, excludeEntityId,
+			queryId, origin.X, legacy ? origin.Y : origin.Z,
+			legacy ? origin.Z : origin.Y === 0 ? 0 : -origin.Y,
+			direction.X, legacy ? direction.Y : direction.Z,
+			legacy ? direction.Z : direction.Y === 0 ? 0 : -direction.Y,
+			maxDistance, radius, layer, mask, excludeEntityId,
 		);
 	}
 
 	/**
 	 * Moves a sphere by velocity * dt as a sweep: reports the first thing it
 	 * touches, never tunnels. Moves nothing itself.
+	 * Inputs and position/point/normal results use Blender world coordinates.
 	 */
 	public SweepProjectile(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
 	): Task<ProjectileSweepResult> {
+		return this.ProjectileQuery(
+			entityId, position, velocity, dt, radius, layer, mask, false,
+		);
+	}
+
+	/** Version-1 projectile consumers awaiting their component migration. */
+	public SweepLegacyProjectile(
+		entityId: number, position: Vec3, velocity: Vec3, dt: number,
+		radius: number, layer: number, mask: number,
+	): Task<ProjectileSweepResult> {
+		return this.ProjectileQuery(
+			entityId, position, velocity, dt, radius, layer, mask, true,
+		);
+	}
+
+	private ProjectileQuery(
+		entityId: number, position: Vec3, velocity: Vec3, dt: number,
+		radius: number, layer: number, mask: number, legacy: boolean,
+	): Task<ProjectileSweepResult> {
 		const [queryId, task] = this.Ask<ProjectileSweepResult>(
-			PhysQueryType.SweepProjectile,
+			PhysQueryType.SweepProjectile, legacy,
 		);
 
 		this._writer.SweepProjectile(
-			queryId, entityId, position.ToTuple(), velocity.ToTuple(), dt,
+			queryId, entityId,
+			legacy
+				? position.ToTuple()
+				: PhysicsService.LegacyVector( position ),
+			legacy
+				? velocity.ToTuple()
+				: PhysicsService.LegacyVector( velocity ), dt,
 			radius, layer, mask,
 		);
 		return task;
@@ -904,9 +946,16 @@ export class PhysicsService {
 
 			if ( into ) {
 				into.Hit = r[a + 1] === 1;
-				into.Position.Set( r[a + 2]!, r[a + 3]!, r[a + 4]! );
-				into.Point.Set( r[a + 5]!, r[a + 6]!, r[a + 7]! );
-				into.Normal.Set( r[a + 8]!, r[a + 9]!, r[a + 10]! );
+				const legacy = into.Basis === "legacy";
+
+				PhysicsService.ReadVectorInto(
+					into.Position,
+					r,
+					a + 2,
+					legacy,
+				);
+				PhysicsService.ReadVectorInto( into.Point, r, a + 5, legacy );
+				PhysicsService.ReadVectorInto( into.Normal, r, a + 8, legacy );
 				into.Distance = r[a + 11]!;
 				into.HitEntityId = r[a + 12]!;
 				into.Pending = false;
@@ -919,30 +968,51 @@ export class PhysicsService {
 			}
 			this._queries.delete( queryId );
 			query.source.TrySetResult(
-				PhysicsService.ReadAnswer( query.type, r, a ),
+				PhysicsService.ReadAnswer( query.type, r, a, query.legacy ),
 			);
 		}
+	}
+
+	private static ReadVectorInto(
+		into: Vec3, r: Float64Array, at: number, legacy: boolean,
+	): void {
+		into.Set(
+			r[at]!, legacy ? r[at + 1]! : r[at + 2] === 0 ? 0 : -r[at + 2]!,
+			legacy ? r[at + 2]! : r[at + 1]!,
+		);
 	}
 
 	private static ReadAnswer(
 		type: PhysQueryType,
 		r: Float64Array,
 		a: number,
+		legacy: boolean,
 	): PhysicsQueryResult {
 		if ( type === PhysQueryType.AwakeState ) {
 			return { awake: r[a + 1] === 1 };
 		}
 		const hit = {
 			hit: r[a + 1] === 1,
-			position: [r[a + 2]!, r[a + 3]!, r[a + 4]!] as Vec3Tuple,
-			point: [r[a + 5]!, r[a + 6]!, r[a + 7]!] as Vec3Tuple,
-			normal: [r[a + 8]!, r[a + 9]!, r[a + 10]!] as Vec3Tuple,
+			position: PhysicsService.ReadVector( r, a + 2, legacy ),
+			point: PhysicsService.ReadVector( r, a + 5, legacy ),
+			normal: PhysicsService.ReadVector( r, a + 8, legacy ),
 			hitEntityId: r[a + 12]!,
 		};
 
 		return type === PhysQueryType.SweepSphere
 			? { ...hit, distance: r[a + 11]! }
 			: hit;
+	}
+
+	private static ReadVector(
+		r: Float64Array, at: number, legacy: boolean,
+	): Vec3Tuple {
+		return legacy ? [r[at]!, r[at + 1]!, r[at + 2]!]
+			: [r[at]!, r[at + 2] === 0 ? 0 : -r[at + 2]!, r[at + 1]!];
+	}
+
+	private static LegacyVector( v: Vec3 ): Vec3Tuple {
+		return [v.X, v.Z, v.Y === 0 ? 0 : -v.Y];
 	}
 
 	private ApplySnapshot(
