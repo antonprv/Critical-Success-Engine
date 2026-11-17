@@ -1,0 +1,231 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { describe, expect, it } from "vitest";
+import {
+	Comp,
+	Ent,
+	type SceneManifest,
+} from "../Source/Engine/Core/EntityManifest";
+import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
+import { Shapes } from "../Source/Engine/Core/Shapes";
+import { Quat } from "../Source/Engine/Math/Quat";
+import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { LegacyToBlenderRotation } from "../Source/Engine/Math/WorldBasis";
+import {
+	ReadSceneGravity,
+	ToRuntimeScene,
+} from "../Source/Engine/Scenes/SceneCoordinates";
+import {
+	BuildSceneIndex,
+	CreateWorldCatalog,
+} from "../../Modules/Engine/WorldData/Source/Index.ts";
+import {
+	WorldRuntime,
+} from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
+import {
+	CreateWorldEntityActivator,
+} from "../../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts";
+import { MakeWorld } from "./helpers";
+
+const Scene = ( props: Partial<SceneManifest> = {} ): SceneManifest => ( {
+	id: "scene", name: "Scene", description: "", entities: [], ...props,
+} );
+
+function Close( actual: readonly number[], expected: readonly number[] ): void {
+	actual.forEach( ( v, i ) => expect( v ).toBeCloseTo( expected[i]!, 6 ) );
+}
+
+describe( "Versioned scene placement", () => {
+	it(
+		"prepares native poses while preserving old fields, references and "
+			+ "authored source",
+		() => {
+			const rotation = Quat.FromLegacyYawPitch( 0.7, 0.3 ).ToTuple();
+			const source = Scene( { gravity: [1, 2, 3], entities: [
+				Ent(
+					"Body",
+					[Comp( StaticBody, { Shape: Shapes.Box( 2, 3, 5 ) } )],
+					{
+						position: [7, 11, 13], rotation, localEntityId: "body",
+						tags: ["floor"],
+					},
+				),
+			] } );
+			const before = JSON.stringify( source );
+			const ready = ToRuntimeScene( source );
+			expect( ready.entities[0] ).toMatchObject( {
+				coordinateVersion: 2, position: [7, -13, 11],
+				localEntityId: "body",
+				tags: ["floor"],
+			} );
+			Close(
+				ready.entities[0]!.rotation!,
+				LegacyToBlenderRotation( rotation ),
+			);
+			expect( ready.entities[0]!.components[0]!.props!["Shape"] )
+				.toEqual( Shapes.Box( 2, 3, 5 ) );
+			expect( ReadSceneGravity( source ) ).toEqual( [1, -3, 2] );
+			expect( ToRuntimeScene( ready ) ).toEqual( ready );
+			expect( JSON.stringify( source ) ).toBe( before );
+		},
+	);
+
+	it(
+		"adapts legacy component shapes once while keeping version-2 poses "
+			+ "native",
+		() => {
+			const source = Scene(
+				{ coordinateVersion: 2, gravity: [1, 2, -3], entities: [
+					Ent(
+						"Body",
+						[Comp( StaticBody, { Shape: Shapes.Box( 2, 3, 5 ) } )],
+						{
+							position: [7, 11, 13],
+							rotation: Quat.FromYawPitch( 0.7, 0.3 ).ToTuple(),
+						},
+					),
+				] },
+			);
+			const before = JSON.stringify( source );
+			const ready = ToRuntimeScene( source );
+			expect( ready.entities[0]!.position ).toEqual( [7, 11, 13] );
+			expect( ready.entities[0]!.components[0]!.props!["Shape"] )
+				.toEqual( Shapes.Box( 2, 5, 3 ) );
+			expect( ToRuntimeScene( ready ) ).toEqual( ready );
+			expect( ReadSceneGravity( ready ) ).toEqual( [1, 2, -3] );
+			expect( JSON.stringify( source ) ).toBe( before );
+		},
+	);
+
+	it(
+		"supports pose-only overrides and stable JSON round-trips of data "
+			+ "fields",
+		() => {
+			const source = Scene(
+				{ coordinateVersion: 2, gravity: [1, 2, 3], entities: [
+					Ent(
+						"Old pose",
+						[],
+						{ coordinateVersion: 1, position: [2, 3, 5] },
+					),
+					Ent( "New pose", [], { position: [7, 11, 13] } ),
+				] },
+			);
+			const ready = ToRuntimeScene( source );
+			const reopened = JSON.parse(
+				JSON.stringify( ready ),
+			) as SceneManifest;
+			expect( ToRuntimeScene( reopened ) ).toEqual( ready );
+			expect( reopened.entities.map( e => e.position ) )
+				.toEqual( [[2, -5, 3], [7, 11, 13]] );
+			expect( ReadSceneGravity( reopened ) ).toEqual( [1, 2, 3] );
+		},
+	);
+
+	it(
+		"spawns explicit native poses and keeps untagged direct callers legacy",
+		() => {
+			const { world } = MakeWorld();
+			const a = world.Spawn(
+				Ent( "Legacy", [], { position: [2, 3, 5] } ),
+			);
+			const b = world.Spawn(
+				Ent(
+					"Native",
+					[],
+					{ coordinateVersion: 2, position: [2, 3, 5] },
+				),
+			);
+			expect( a.Transform.Position.ToTuple() ).toEqual( [2, -5, 3] );
+			expect( b.Transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
+			const count = world.Count;
+			expect(
+				() => world.Spawn(
+					{ ...Ent( "Bad", [] ), coordinateVersion: 9 } as never,
+				),
+			).toThrow( "Entity \"Bad\"" );
+			expect( world.Count ).toBe( count );
+		},
+	);
+
+	it(
+		"uses native default gravity in both scene versions and rejects "
+			+ "unknown versions",
+		() => {
+			for ( const coordinateVersion of [undefined, 1, 2] as const ) {
+				expect( ReadSceneGravity( Scene( coordinateVersion === undefined
+					? {} : { coordinateVersion } ) ) )
+					.toEqual( [0, 0, -20] );
+			}
+			expect(
+				() => ToRuntimeScene(
+					Scene( { coordinateVersion: 9 } as never ),
+				),
+			).toThrow( "unsupported coordinate version" );
+			expect(
+				() => ToRuntimeScene(
+					Scene(
+						{
+							entities: [
+								{
+									...Ent( "Bad", [] ),
+									coordinateVersion: 9,
+								} as never,
+							],
+						},
+					),
+				),
+			).toThrow( "Entity \"Bad\"" );
+		},
+	);
+
+	it(
+		"composes legacy catalog placements with native prepared entity poses",
+		async () => {
+			const { world } = MakeWorld();
+			const localPosition = new Vec3( 2, 3, 5 );
+			const localRotation = Quat.FromYawPitch( 0.3, -0.2 );
+			const parentPosition = new Vec3( 7, 11, 13 );
+			const parentRotation = Quat.FromYawPitch( 0.7, 0.4 );
+			const scene = Scene(
+				{ coordinateVersion: 2, entities: [Ent( "Door", [], {
+					position: localPosition.ToTuple(),
+					rotation: localRotation.ToTuple(), localEntityId: "door",
+				} )] },
+			);
+			const catalog = CreateWorldCatalog(
+				{ worlds: [], scenes: [BuildSceneIndex( scene )], levels: [{
+					version: 2, id: "level",
+					instances: [{
+						id: "instance",
+						sceneId: scene.id,
+						position: parentPosition.ToTuple(),
+						rotation: parentRotation.ToTuple(),
+					}],
+				}] },
+			);
+			const runtime = new WorldRuntime(
+				catalog,
+				CreateWorldEntityActivator( world, () => scene ),
+			);
+			const active = await runtime.load(
+				{ locationId: "level", instanceId: "instance" },
+			);
+			const entity = active.find( "door" )!;
+			Close(
+				entity.Transform.Position.ToTuple(),
+				parentRotation.Rotate( localPosition ).Add( parentPosition )
+					.ToTuple(),
+			);
+			Close(
+				entity.Transform.Rotation.ToTuple(),
+				parentRotation.Mul( localRotation ).ToTuple(),
+			);
+			await runtime.unload(
+				{ locationId: "level", instanceId: "instance" },
+			);
+			expect( world.Count ).toBe( 0 );
+		},
+	);
+} );

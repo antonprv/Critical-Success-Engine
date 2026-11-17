@@ -174,6 +174,14 @@ export class EntityWorld {
 	 * FlushLifecycle.
 	 */
 	public Spawn( manifest: EntityManifest ): Entity {
+		const version = manifest.coordinateVersion ?? 1;
+
+		if ( version !== 1 && version !== 2 ) {
+			throw new Error(
+				`Entity "${ manifest.name }" has an unsupported coordinate `
+					+ "version.",
+			);
+		}
 		const entity = new Entity(
 			this._nextEntityId++,
 			manifest.name,
@@ -181,12 +189,14 @@ export class EntityWorld {
 			new Transform( this.Poses ),
 		);
 
+		const pose = version === 2 ? entity.Transform : entity.LegacyTransform;
+
 		if ( manifest.position ) {
-			entity.LegacyTransform.Teleport( Vec3.FromTuple( manifest.position ) );
+			pose.Teleport( Vec3.FromTuple( manifest.position ) );
 		}
 		if ( manifest.rotation ) {
-			entity.LegacyTransform.Teleport(
-				entity.LegacyTransform.Position,
+			pose.Teleport(
+				pose.Position,
 				Quat.FromTuple( manifest.rotation ),
 			);
 		}

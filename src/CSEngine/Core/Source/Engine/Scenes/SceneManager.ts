@@ -9,8 +9,8 @@ import type { EngineContext } from "../Core/EngineContext";
 import type { SceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneRegistry } from "./SceneRegistry";
-import { ToRuntimeScene } from "./SceneCoordinates";
-import { DefaultGravity } from "../../Workers/Common/EngineConstants";
+import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
+import type { Vec3Tuple } from "../Math/Vec3";
 
 /**
  * Loads one scene at a time. Unloading cannot race: destroy every entity, have
@@ -76,9 +76,10 @@ export class SceneManager {
 		Trace.Mark( "scene.load.begin" );
 		try {
 			const manifest = ToRuntimeScene( source );
+			const gravity = ReadSceneGravity( source );
 			await this.Unload( sceneId );
 			this.OnBeginScene?.( manifest );
-			await this.ResetSubsystems( sceneId, manifest );
+			await this.ResetSubsystems( sceneId, manifest, gravity );
 			// The project's input manifest this scene plays with (a project of
 			// several games switches here); else the default.
 			const input = manifest.input ?? this._engine.Input.System.Default;
@@ -125,6 +126,7 @@ export class SceneManager {
 	private async ResetSubsystems(
 		sceneId: string,
 		manifest: SceneManifest,
+		gravity: Vec3Tuple,
 	): Promise<void> {
 		this._engine.Ui.LoadProgress(
 			sceneId,
@@ -141,9 +143,7 @@ export class SceneManager {
 		);
 
 		const resets = Task.WhenAll( [
-			this._engine.Physics.ResetLegacyWorld(
-				{ gravity: manifest.gravity ?? [...DefaultGravity], zUp: true, legacyGameCoordinates: true },
-			),
+			this._engine.Physics.ResetWorld( { gravity } ),
 			this._engine.Render.Sync(),
 		] ).then( () => undefined );
 
@@ -184,7 +184,9 @@ export class SceneManager {
 			// meshes. Bound an unresponsive worker separately from the initial
 			// progress notice (five minutes in total).
 			if ( !( await WithTimeout( ready, 270_000 ) ) ) {
-				throw new Error( "The SDF world did not become ready in time." );
+				throw new Error(
+					"The SDF world did not become ready in time.",
+				);
 			}
 		}
 		if ( this._engine.Sdf.LoadError !== null ) {
@@ -237,7 +239,10 @@ export class SceneManager {
 		this._engine.World.FlushLifecycle();
 		this._engine.Physics.Flush();
 		this._engine.Ui.LoadProgress( sceneId, "Compiling shaders…", 0.98 );
-		if ( !( await WithTimeout( this._engine.Render.Sync( true ), 30_000 ) ) ) {
+		if ( !( await WithTimeout(
+			this._engine.Render.Sync( true ),
+			30_000,
+		) ) ) {
 			Logger.LogWarning(
 				"[SceneManager] the scene shaders did not compile in time; "
 					+ `continuing "${ sceneId }" anyway.`,

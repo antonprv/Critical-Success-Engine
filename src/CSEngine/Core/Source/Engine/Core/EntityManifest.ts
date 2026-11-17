@@ -28,7 +28,14 @@ export interface ComponentManifest {
 
 export interface EntityManifest {
 	name: string;
-	/** Stable within the scene asset. Required when placed through WorldData. */
+	/**
+	 * Pose only: omitted/1 is legacy Y-up; 2 is Blender. Inherited on scene
+	 * load.
+	 */
+	coordinateVersion?: 1 | 2;
+	/**
+	 * Stable within the scene asset. Required when placed through WorldData.
+	 */
 	localEntityId?: string;
 	position?: Vec3Tuple;
 	/** Quaternion (x, y, z, w). */
@@ -48,7 +55,10 @@ export interface SceneManifest {
 	id: string;
 	name: string;
 	description: string;
-	/** Omitted or 1 is legacy Y-up. Version 2 authors scene data in Blender axes. */
+	/**
+	 * Omitted or 1 is legacy Y-up. Version 2 authors scene data in Blender
+	 * axes.
+	 */
 	coordinateVersion?: 1 | 2;
 	gravity?: Vec3Tuple;
 	/** Background colour, 0..1 rgb. */

@@ -2,30 +2,77 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { SceneManifest } from "../Core/EntityManifest";
-import { BlenderToLegacyRotation, BlenderToLegacyVector } from "../Math/WorldBasis";
+import {
+	BlenderToLegacyVector, LegacyToBlenderRotation, LegacyToBlenderVector,
+} from "../Math/WorldBasis";
+import type { Vec3Tuple } from "../Math/Vec3";
+import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
-/** Normalize authored scene data before legacy runtime systems read it. */
+function SceneVersion( scene: SceneManifest ): 1 | 2 {
+	const version = scene.coordinateVersion ?? 1;
+
+	if ( version !== 1 && version !== 2 ) {
+		throw new Error(
+			`Scene "${ scene.id }" has an unsupported coordinate version.`,
+		);
+	}
+	return version;
+}
+
+/** Authored world gravity for the native PhysicsService.ResetWorld boundary. */
+export function ReadSceneGravity( scene: SceneManifest ): Vec3Tuple {
+	const version = SceneVersion( scene );
+
+	if ( !scene.gravity ) {
+		return LegacyToBlenderVector( DefaultGravity );
+	}
+	return version === 2
+		? [...scene.gravity]
+		: LegacyToBlenderVector( scene.gravity );
+}
+
+/**
+ * Native entity poses; legacy scene-level data/property adapters remain
+ * explicit.
+ */
 export function ToRuntimeScene( scene: SceneManifest ): SceneManifest {
-	if ( scene.coordinateVersion === undefined || scene.coordinateVersion === 1 ) {
-		return scene;
-	}
-	if ( scene.coordinateVersion !== 2 ) {
-		throw new Error( `Scene "${ scene.id }" has an unsupported coordinate version.` );
-	}
+	const version = SceneVersion( scene );
+
 	return {
 		...scene,
 		coordinateVersion: 1,
-		...( scene.gravity && { gravity: BlenderToLegacyVector( scene.gravity ) } ),
-		entities: scene.entities.map( ( entity ) => ( {
-			...entity,
-			...( entity.position && { position: BlenderToLegacyVector( entity.position ) } ),
-			...( entity.rotation && { rotation: BlenderToLegacyRotation( entity.rotation ) } ),
-			components: entity.components.map( ( component ) => {
-				const { type, props } = component;
-				return props && type.ToLegacySceneProps
-					? { type, props: type.ToLegacySceneProps( props ) }
-					: component;
-			} ),
-		} ) ),
+		...( version === 2
+			&& scene.gravity
+			&& { gravity: BlenderToLegacyVector( scene.gravity ) } ),
+		entities: scene.entities.map( ( entity ) => {
+			const poseVersion = entity.coordinateVersion ?? version;
+
+			if ( poseVersion !== 1 && poseVersion !== 2 ) {
+				throw new Error(
+					`Entity "${ entity.name }" has an unsupported coordinate `
+						+ "version.",
+				);
+			}
+			return {
+				...entity,
+				coordinateVersion: 2 as const,
+				...( entity.position && { position: poseVersion === 2
+					? [...entity.position] as Vec3Tuple
+					: LegacyToBlenderVector( entity.position ) } ),
+				...( entity.rotation && { rotation: poseVersion === 2
+					? [...entity.rotation] as [number, number, number, number]
+					: LegacyToBlenderRotation( entity.rotation ) } ),
+				components: entity.components.map( ( component ) => {
+					const { type, props } = component;
+
+					return version === 2 && props && type.ToLegacySceneProps
+						? {
+							...component,
+							props: type.ToLegacySceneProps( props ),
+						}
+						: component;
+				} ),
+			};
+		} ),
 	};
 }

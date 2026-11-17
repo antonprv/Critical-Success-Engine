@@ -1,58 +1,85 @@
 import type { Entity } from "../../../../Core/Source/Engine/Core/Entity.ts";
-import type { SceneManifest } from "../../../../Core/Source/Engine/Core/EntityManifest.ts";
-import type { EntityWorld } from "../../../../Core/Source/Engine/Core/EntityWorld.ts";
+import type {
+	SceneManifest,
+} from "../../../../Core/Source/Engine/Core/EntityManifest.ts";
+import type {
+	EntityWorld,
+} from "../../../../Core/Source/Engine/Core/EntityWorld.ts";
 import { Quat } from "../../../../Core/Source/Engine/Math/Quat.ts";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3.ts";
-import { ToRuntimeScene } from "../../../../Core/Source/Engine/Scenes/SceneCoordinates.ts";
+import {
+	LegacyToBlenderVector,
+	LegacyToBlenderRotation,
+} from "../../../../Core/Source/Engine/Math/WorldBasis.ts";
+import {
+	ToRuntimeScene,
+} from "../../../../Core/Source/Engine/Scenes/SceneCoordinates.ts";
 import { BuildSceneIndex } from "../../WorldData/Source/Index.ts";
 import type { WorldInstanceActivator } from "./Index.ts";
 
 export interface WorldEntityInstance {
-	find(localEntityId: string): Entity | undefined;
+	find( localEntityId: string ): Entity | undefined;
 }
 
-/** Spawn authored entities in an existing ECS world at a game-logic boundary. */
+/**
+ * Spawn authored entities in an existing ECS world at a game-logic boundary.
+ */
 export function CreateWorldEntityActivator(
 	world: EntityWorld,
-	resolveScene: (sceneId: string) => SceneManifest | undefined,
+	resolveScene: ( sceneId: string ) => SceneManifest | undefined,
 ): WorldInstanceActivator<WorldEntityInstance> {
-	return ({ placement, signal }) => {
-		const source = resolveScene(placement.sceneId);
-		if (source?.id !== placement.sceneId) {
-			throw new Error(`Scene "${placement.sceneId}" is unavailable`);
+	return ( { placement, signal } ) => {
+		const source = resolveScene( placement.sceneId );
+
+		if ( source?.id !== placement.sceneId ) {
+			throw new Error( `Scene "${ placement.sceneId }" is unavailable` );
 		}
-		const scene = ToRuntimeScene(source);
-		const { localEntityIds } = BuildSceneIndex(scene);
-		const origin = Vec3.FromTuple(placement.position);
-		const orientation = Quat.FromTuple(placement.rotation).Normalized();
+		const scene = ToRuntimeScene( source );
+		const { localEntityIds } = BuildSceneIndex( scene );
+		// The catalog retains version-1 placements; entities are prepared
+		// natively.
+		const origin = Vec3.FromTuple(
+			LegacyToBlenderVector( placement.position ),
+		);
+		const orientation = Quat.FromTuple(
+			LegacyToBlenderRotation( placement.rotation ),
+		).Normalized();
 		const entities = new Map<string, Entity>();
 		const release = () => {
-			for (const entity of entities.values()) {
+			for ( const entity of entities.values() ) {
 				entity.Destroy();
 			}
 			world.FlushDestroyed();
 			entities.clear();
 		};
+
 		try {
-			for (const [index, entity] of scene.entities.entries()) {
+			for ( const [index, entity] of scene.entities.entries() ) {
 				signal.throwIfAborted();
-				const localPosition = Vec3.FromTuple(entity.position ?? [0, 0, 0]);
-				const localRotation = Quat.FromTuple(entity.rotation ?? [0, 0, 0, 1]);
-				const position = orientation.Rotate(localPosition).Add(origin);
-				const rotation = orientation.Mul(localRotation);
-				entities.set(localEntityIds[index]!, world.Spawn({
-					...entity, position: position.ToTuple(), rotation: rotation.ToTuple(),
-				}));
+				const localPosition = Vec3.FromTuple(
+					entity.position ?? [0, 0, 0],
+				);
+				const localRotation = Quat.FromTuple(
+					entity.rotation ?? [0, 0, 0, 1],
+				);
+				const position = orientation.Rotate( localPosition )
+					.Add( origin );
+				const rotation = orientation.Mul( localRotation );
+				entities.set( localEntityIds[index]!, world.Spawn( {
+					...entity, position: position.ToTuple(),
+					rotation: rotation.ToTuple(),
+				} ) );
 			}
 			signal.throwIfAborted();
-		} catch (error) {
+		} catch ( error ) {
 			release();
 			throw error;
 		}
 		return {
 			value: {
-				find(localEntityId) {
-					const entity = entities.get(localEntityId);
+				find( localEntityId ) {
+					const entity = entities.get( localEntityId );
+
 					return entity?.IsDestroyed ? undefined : entity;
 				},
 			},
