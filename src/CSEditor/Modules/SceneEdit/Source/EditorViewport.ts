@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { FlyCursorCapture } from "./FlyCursorCapture";
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
 import type { SnapOptions } from "./PreviewSnapOptions";
@@ -489,20 +490,23 @@ function listen(
 			return;
 		}
 		if (drag) return;
-		canvas.setPointerCapture?.(event.pointerId);
+
 		const orbit = event.button === 0 && !event.shiftKey;
 		const mode = !gizmo ? (orbit ? "orbit" : "pan")
 			: event.altKey ? (event.button === 0 ? "orbit" : event.button === 2 ? "dolly" : "pan")
 				: event.button === 2 ? "look" : event.button === 0 ? "forward" : "pan";
 		drag = { x: event.clientX, y: event.clientY, mode: gizmo?.Begin(event) ? "gizmo" : mode, moved: false, pick: event.button === 0 && !event.altKey };
+		if (drag.mode === "look") cursor.Begin();
+		else canvas.setPointerCapture?.(event.pointerId);
 	};
 	const move = (event: PointerEvent): void => {
 		buttons = event.buttons;
 		gizmo?.FreePointer({ x: event.clientX, y: event.clientY, precision: event.shiftKey, invertSnap: event.ctrlKey });
 		if (!drag) return;
-		const dx = event.clientX - drag.x;
-		const dy = event.clientY - drag.y;
-		if (gizmo && !drag.moved && Math.hypot(dx, dy) < 3) return;
+		const dx = cursor.Locked ? event.movementX : event.clientX - drag.x;
+		const dy = cursor.Locked ? event.movementY : event.clientY - drag.y;
+		if (gizmo && !drag.moved && !cursor.Locked && Math.hypot(dx, dy) < 3) return;
+		if (!dx && !dy) return;
 		if (buttons & 2) suppressMenu = true;
 		drag = { ...drag, x: event.clientX, y: event.clientY, moved: true };
 		if (drag.mode === "gizmo") gizmo?.Drag(event);
@@ -513,15 +517,19 @@ function listen(
 		else if (drag.mode === "forward") { change.look(-dx * 0.005, 0); change.fly(-dy * 0.08, 0, 0); }
 		else change.pan(-dx * 0.01, dy * 0.01);
 	};
-	const up = (event: PointerEvent): void => {
+	const up = (event: MouseEvent): void => {
 		buttons = event.buttons;
-		if (!(buttons & 2)) keys.clear();
+		if (!(buttons & 2)) { keys.clear(); cursor.End(); }
 		const finished = drag;
 		drag = null;
 		if (finished?.mode === "gizmo") gizmo?.End();
 		else if (finished?.pick && !finished.moved) gizmo?.Pick(event);
 	};
-	const abort = (): void => { drag = null; buttons = 0; keys.clear(); gizmo?.Cancel(); };
+	// Pointer Events only emit pointerup when the final mouse button is released.
+	const rightUp = (event: MouseEvent): void => { if (event.button === 2) up(event); };
+	const abort = (): void => { drag = null; buttons = 0; keys.clear(); previous = 0; if (flight) cancelAnimationFrame(flight); flight = 0; cursor.End(); gizmo?.Cancel(); };
+	const cursor = new FlyCursorCapture(canvas, abort);
+	const visibility = (): void => { if (canvas.ownerDocument?.hidden) abort(); };
 	const wheel = (event: WheelEvent): void => {
 		event.preventDefault();
 		if (drag?.mode === "gizmo" || gizmo?.FreeActive) return;
@@ -545,10 +553,10 @@ function listen(
 			return;
 		}
 		const panKey = event.shiftKey;
-		if (event.key === "ArrowLeft") { event.preventDefault(); panKey ? change.pan(-0.5, 0) : change.orbit(0.08, 0); }
-		else if (event.key === "ArrowRight") { event.preventDefault(); panKey ? change.pan(0.5, 0) : change.orbit(-0.08, 0); }
-		else if (event.key === "ArrowUp") { event.preventDefault(); panKey ? change.pan(0, 0.5) : change.orbit(0, -0.08); }
-		else if (event.key === "ArrowDown") { event.preventDefault(); panKey ? change.pan(0, -0.5) : change.orbit(0, 0.08); }
+		if (event.key === "ArrowLeft") { event.preventDefault(); if (panKey) change.pan(-0.5, 0); else change.orbit(0.08, 0); }
+		else if (event.key === "ArrowRight") { event.preventDefault(); if (panKey) change.pan(0.5, 0); else change.orbit(-0.08, 0); }
+		else if (event.key === "ArrowUp") { event.preventDefault(); if (panKey) change.pan(0, 0.5); else change.orbit(0, -0.08); }
+		else if (event.key === "ArrowDown") { event.preventDefault(); if (panKey) change.pan(0, -0.5); else change.orbit(0, 0.08); }
 		else if (event.key === "-" || event.key === "_") { event.preventDefault(); change.zoom(1.1); }
 		else if (event.key === "+" || event.key === "=") { event.preventDefault(); change.zoom(0.9); }
 	};
@@ -560,23 +568,30 @@ function listen(
 	canvas.addEventListener("pointerdown", down);
 	canvas.addEventListener("pointermove", move);
 	canvas.addEventListener("pointerup", up);
+	canvas.addEventListener("mouseup", rightUp);
 	canvas.addEventListener("pointercancel", abort);
 	canvas.addEventListener("lostpointercapture", abort);
 	canvas.addEventListener("wheel", wheel, { passive: false });
 	canvas.addEventListener("keydown", key, true);
 	canvas.addEventListener("keyup", keyUp);
 	canvas.addEventListener("blur", abort);
+	canvas.ownerDocument?.defaultView?.addEventListener("blur", abort);
+	canvas.ownerDocument?.addEventListener("visibilitychange", visibility);
 	canvas.addEventListener("contextmenu", menu, true);
 	api.disconnect = () => {
 		canvas.removeEventListener("pointerdown", down);
 		canvas.removeEventListener("pointermove", move);
 		canvas.removeEventListener("pointerup", up);
+		canvas.removeEventListener("mouseup", rightUp);
 		canvas.removeEventListener("pointercancel", abort);
 		canvas.removeEventListener("lostpointercapture", abort);
 		canvas.removeEventListener("wheel", wheel);
 		canvas.removeEventListener("keydown", key, true);
 		canvas.removeEventListener("keyup", keyUp);
 		canvas.removeEventListener("blur", abort);
+		canvas.ownerDocument?.defaultView?.removeEventListener("blur", abort);
+		canvas.ownerDocument?.removeEventListener("visibilitychange", visibility);
+		abort(); cursor.Dispose();
 		canvas.removeEventListener("contextmenu", menu, true);
 		if (flight) cancelAnimationFrame(flight);
 	};
