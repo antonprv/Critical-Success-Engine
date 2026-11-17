@@ -469,7 +469,7 @@ describe( "SceneManager - the corners", () => {
 		const harness = new Harness( new SceneRegistry().Register( source ) );
 		await harness.BootToScene();
 		const context = harness.runtime.Context;
-		expect( context.Physics.Gravity.ToTuple() ).toEqual( [0, -12, 0] );
+		expect( context.Physics.Gravity.ToTuple() ).toEqual( [0, 0, -12] );
 		const loaded = context.World.FindByName( "Platform" )!;
 		expect( loaded.LegacyTransform.Position.ToTuple() ).toEqual( [3, 7, -5] );
 		expect( loaded.LegacyTransform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );

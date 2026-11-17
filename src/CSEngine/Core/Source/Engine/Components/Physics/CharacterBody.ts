@@ -67,9 +67,9 @@ export class CharacterBody extends PhysicsBody {
 		this.Mask = CollisionLayer.All;
 	}
 
-	/** Gravity of the loaded world (Godot: IPhysicsWorld.Gravity). */
+	/** Version-1 gravity for the character movement API awaiting migration. */
 	public get Gravity(): Vec3 {
-		return this.Engine.Physics.Gravity;
+		return this.Engine.Physics.LegacyGravity;
 	}
 
 	/**

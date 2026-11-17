@@ -587,6 +587,31 @@ describe( "PhysicsService", () => {
 		return { port, service, commands };
 	};
 
+	it( "keeps gravity coordinate views across world resets", async () => {
+		const { service } = create();
+		const native = service.Gravity;
+		const legacy = service.LegacyGravity;
+
+		expect( native.ToTuple() ).toEqual( [0, 0, -20] );
+		expect( legacy.ToTuple() ).toEqual( [0, -20, 0] );
+		// Failed transport still replaces the world state without a sync wait.
+		service.HandleMessage( {
+			state: PhysState.Failed, message: "offline",
+		} );
+		await service.ResetWorld( { gravity: [1, 2, 3] } );
+		expect( service.Gravity ).toBe( native );
+		expect( service.LegacyGravity ).toBe( legacy );
+		expect( native.ToTuple() ).toEqual( [1, -3, 2] );
+		expect( legacy.ToTuple() ).toEqual( [1, 2, 3] );
+		native.Set( -4, -5, -6 );
+		expect( legacy.ToTuple() ).toEqual( [-4, -6, 5] );
+		legacy.Set( 7, 8, 9 );
+		expect( native.ToTuple() ).toEqual( [7, -9, 8] );
+		await service.ResetWorld( { gravity: [0, 0, 0] } );
+		expect( native.ToTuple() ).toEqual( [0, 0, 0] );
+		expect( legacy.ToTuple() ).toEqual( [0, 0, 0] );
+	} );
+
 	it(
 		"an old removal preserves the current interpolation binding of a slot",
 		() => {
@@ -1226,7 +1251,7 @@ describe( "PhysicsService", () => {
 				.then( () => {
 					done = true;
 				} );
-			expect( service.Gravity.ToTuple() ).toEqual( [0, -9.8, 0] );
+			expect( service.Gravity.ToTuple() ).toEqual( [0, 0, -9.8] );
 			expect( service.GetLegacyBodyState( 10 ) ).toBeUndefined();
 			expect( service.GetCharacterState( 20 ) ).toBeUndefined();
 			// the stale spawn/query are gone
@@ -1336,7 +1361,7 @@ describe( "PhysicsService", () => {
 		await service.ResetWorld( { gravity: [0, -1, 0] } );
 		await service.Sync();
 		expect( port.sent ).toEqual( [] );
-		expect( service.Gravity.ToTuple() ).toEqual( [0, -1, 0] );
+		expect( service.Gravity.ToTuple() ).toEqual( [0, 0, -1] );
 
 		const noListener = create().service;
 		// OnReady unset: still fine

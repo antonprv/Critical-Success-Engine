@@ -208,11 +208,15 @@ export class PhysicsService {
 
 	private _awaitingReset = false;
 
-	/**
-	 * Gravity of the currently loaded world (what the character motor needs -
-	 * the Godot IPhysicsWorld.Gravity).
-	 */
-	public readonly Gravity = new Vec3( ...DefaultGravity );
+	private readonly _gravity = { Poses: new Float64Array( 3 ) };
+
+	/** Gravity of the loaded world in Blender coordinates (m/s²). */
+	public readonly Gravity: Vec3 = new StoredVec3( this._gravity, 0 );
+
+	/** Version-1 view retained for character motors awaiting migration. */
+	public readonly LegacyGravity: Vec3 = new StoredVec3(
+		this._gravity, 0, true,
+	);
 
 	/** True once PhysicsWorker reported its wasm module is up. */
 	public Ready = false;
@@ -252,6 +256,7 @@ export class PhysicsService {
 	 * would only be copied).
 	 */
 	public constructor( port: MessagePort, private readonly _remote = false ) {
+		this.LegacyGravity.Set( ...DefaultGravity );
 		this._port = port;
 	}
 
@@ -764,7 +769,7 @@ export class PhysicsService {
 			this._sweepHits[i] = null;
 		}
 		this._sweepCount = 0;
-		this.Gravity.Set( ...settings.gravity );
+		this.LegacyGravity.Set( ...settings.gravity );
 		if ( this.Failed ) {
 			return;
 		} // nobody to reset (and nobody to acknowledge)
