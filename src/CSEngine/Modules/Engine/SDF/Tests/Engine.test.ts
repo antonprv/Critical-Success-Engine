@@ -24,7 +24,10 @@ import {
 
 	type ToSdfWorker,
 } from "../Source/Index";
-import { CopyVolumePart, type SdfVolumeData } from "../Source/Engine/SdfVolumeData";
+import {
+	CopyVolumePart,
+	type SdfVolumeData,
+} from "../Source/Engine/SdfVolumeData";
 import { FakeWorker } from "./FakeWorker";
 
 const Bake: SdfBakeSource = {
@@ -302,6 +305,35 @@ describe( "SdfClient", () => {
 } );
 
 describe( "SdfWorkerHost", () => {
+	it( "finishes initial meshing without game or render ticks", async () => {
+		const wired = Wire( undefined, { Workers: 1, PoolMs: 0 } );
+		wired.client.Load( Scene );
+		await vi.waitFor( () => expect( wired.client.Meshed ).toBe( true ), {
+			timeout: 2000, interval: 5,
+		} );
+		expect( Keys( wired.render ).size ).toBe( 27 );
+		expect( Keys( wired.physics ) ).toEqual( Keys( wired.render ) );
+		wired.client.Add( {
+			Shape: SdfShape.Sphere, Position: [1, 1, 1], Params: [0.5, 0, 0, 0],
+		} );
+		wired.client.Tick( [1, 1, 1] );
+		const version = wired.host.World!.Edits.Version;
+		await vi.waitFor(
+			() => expect(
+				wired.render.some(
+					( m ) => m.Type === "chunks"
+						&& m.Built.some( ( c ) => c.Version === version ),
+				),
+			).toBe( true ),
+		);
+		expect( wired.host.World!.Edits.Count ).toBe( 1 );
+		expect( wired.host.World!.Edits.Version ).toBe( version );
+		// Pending work from the old epoch must not survive unload.
+		wired.client.Load( null );
+		const after = wired.render.length;
+		await Settle();
+		expect( wired.render.length ).toBe( after );
+	} );
 	it(
 		"loads a scene and sends its chunks to the render and physics workers",
 		async () => {
@@ -500,9 +532,14 @@ describe( "SdfWorkerHost", () => {
 
 		wired.client.Load( { ...Scene, VolumeTexels: 0, Shadows: false } );
 		await Settle();
-		expect( wired.render ).toEqual(
-			[ { Type: "begin", Epoch: 1, Settings: { Shadows: false } } ],
+		expect( wired.render[0] ).toEqual(
+			{ Type: "begin", Epoch: 1, Settings: { Shadows: false } },
 		);
+		expect(
+			wired.render.some(
+				( m ) => m.Type === "volume" || m.Type === "volumes",
+			),
+		).toBe( false );
 	} );
 
 	it(
@@ -709,6 +746,7 @@ describe( "SdfWorkerHost", () => {
 
 			const own = new Map<string, Float32Array>();
 			const rendered = new Map<string, Float32Array>();
+
 			for ( const message of wired.render ) {
 				if ( message.Type === "chunks" ) {
 					for ( const chunk of message.Built ) {
@@ -863,7 +901,17 @@ describe( "SdfWorkerHost", () => {
 				Flags: SdfDynamicFlags.Physics,
 			} );
 
-			// the physics hasn't taken what it was sent: nothing new for it
+			// Complete the first dynamic batch without acknowledging it.
+			wired.client.Tick( [ 1, 1, 1 ] );
+			await vi.waitFor(
+				() => expect(
+					wired.physics.some(
+						( m ) => m.Type === "chunks" && m.Atomic,
+					),
+				).toBe( true ),
+			);
+			wired.client.UpdateDynamic( blob.Id, { Position: [ 1.1, 1, 1 ] } );
+			// No second dynamic batch before the first is installed.
 			wired.physics.length = 0;
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
@@ -1174,7 +1222,7 @@ describe( "SdfWorkerHost", () => {
 		wired.client.AddDynamic( {
 			Shape: SdfShape.Sphere,
 			Op: SdfOp.Subtract,
-			Position: [ 7, 0, 7 ],
+			Position: [ 5, 0, 5 ],
 			Params: [ 0.5, 0, 0, 0 ],
 			Flags: SdfDynamicFlags.Physics,
 		} );

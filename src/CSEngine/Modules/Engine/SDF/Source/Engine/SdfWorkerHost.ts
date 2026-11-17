@@ -114,6 +114,26 @@ const DynamicPhysicsHz = 20;
 export class SdfWorkerHost {
 	private _loaded: Loaded | null = null;
 
+	private _pump: ReturnType<typeof setTimeout> | null = null;
+
+	private _focus: [number, number, number] = [0, 0, 0];
+
+	/** Continue bounded work without waiting for another rendered frame. */
+	private SchedulePump( epoch: number ): void {
+		if ( this._pump !== null || this._loaded?.Epoch !== epoch ) {
+			return;
+		}
+		this._pump = setTimeout( () => {
+			this._pump = null;
+			if ( this._loaded?.Epoch === epoch ) {
+				this.Tick( {
+					Type: "tick", Focus: this._focus,
+					Delta: null, Dynamic: null,
+				} );
+			}
+		}, this._options.PoolMs ?? 4 );
+	}
+
 	/** The scene being loaded (its base still being fetched or baked). */
 	private _epoch = 0;
 
@@ -168,6 +188,7 @@ export class SdfWorkerHost {
 		if ( message.Type === "taken" ) {
 			if ( this._loaded?.Epoch === message.Epoch ) {
 				this._loaded.Unacked.shift();
+				this.SchedulePump( message.Epoch );
 			}
 			return;
 		}
@@ -191,6 +212,10 @@ export class SdfWorkerHost {
 		epoch: number,
 		scene: SdfSceneDescriptor | null,
 	): Promise<void> {
+		if ( this._pump !== null ) {
+			clearTimeout( this._pump );
+			this._pump = null;
+		}
 		this._epoch = epoch;
 		this._waiting = [];
 		this._loading = scene !== null;
@@ -283,6 +308,8 @@ export class SdfWorkerHost {
 			: null;
 		const start = place?.Position ?? scene.Start ?? [ 0, 0, 0 ];
 
+		this._focus = [ ...start ];
+		this._loaded.Pool.OnReady = () => this.SchedulePump( epoch );
 		this._loaded.Pool.CenterOn( ...start );
 		this._loaded.Volume = this.SampleVolume( world, scene, start );
 		this._ports.ToGameLogic( {
@@ -295,6 +322,7 @@ export class SdfWorkerHost {
 			this.Tick( tick );
 		}
 		this._loading = false;
+		this.SchedulePump( epoch );
 	}
 
 	/**
@@ -384,6 +412,7 @@ export class SdfWorkerHost {
 	private Tick( message: Extract<ToSdfWorker, { Type: "tick"; }> ): void {
 		const loaded = this._loaded!;
 		const { World: world, Pool: pool, Epoch: epoch } = loaded;
+		this._focus = message.Focus;
 
 		if ( message.Delta ) {
 			world.Edits.ApplyDelta( message.Delta );
@@ -408,6 +437,7 @@ export class SdfWorkerHost {
 		const now = performance.now();
 
 		if ( now - loaded.PoolAt < ( this._options.PoolMs ?? 4 ) ) {
+			this.SchedulePump( epoch );
 			return; // the next one takes this one's edits along
 		}
 		loaded.PoolAt = now;
@@ -417,7 +447,9 @@ export class SdfWorkerHost {
 		if ( volume ) {
 			loaded.VolumeVersion = volume.Version;
 			if ( volume.Volumes.length > 0 ) {
-				const parts = volume.Volumes.map( ( part ) => ReorientVolume( part, "blender" ) );
+				const parts = volume.Volumes.map(
+					( part ) => ReorientVolume( part, "blender" ),
+				);
 				this._ports.ToRender( {
 					Type: "volumes", Epoch: epoch, Volumes: parts,
 				}, parts.map( ( part ) => (
@@ -643,6 +675,7 @@ function CopyChunk( chunk: SdfChunk ): SdfRenderChunk {
 
 function CopyBlenderVectors( source: Float32Array ): Float32Array {
 	const target = new Float32Array( source.length );
+
 	for ( let at = 0; at < source.length; at += 3 ) {
 		target[at] = source[at]!;
 		target[at + 1] = -source[at + 2]!;

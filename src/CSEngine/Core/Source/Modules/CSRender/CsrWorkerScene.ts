@@ -52,7 +52,10 @@ type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
 
 /** Keep legacy mesh-local geometry while its world pose uses Blender axes. */
 function WriteMeshPose( source: ArrayLike<number>, at: number, target: number[] | Float64Array, to: number ): void {
-	const x = source[at + 3]!, y = source[at + 4]!, z = source[at + 5]!, w = source[at + 6]!;
+	const x = source[at + 3]!;
+	const y = source[at + 4]!;
+	const z = source[at + 5]!;
+	const w = source[at + 6]!;
 	const s = Math.SQRT1_2;
 	target[to] = source[at]!;
 	target[to + 1] = source[at + 1]!;
@@ -313,6 +316,15 @@ export class CsrWorkerScene implements WorkerScene {
 
 	private readonly _posted: Array<() => void> = [];
 
+	private _loading = false;
+
+	public SetLoading( loading: boolean ): void {
+		if ( this._loading !== loading ) {
+			this._loading = loading;
+			this.Wake();
+		}
+	}
+
 	/** Queues work onto the frame loop and wakes it. */
 	public Post( task: () => void ): void {
 		this._posted.push( task );
@@ -494,6 +506,9 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 
 	private Draw(): void {
+		if ( this._loading ) {
+			return;
+		}
 		this._dirty = false;
 		const start = this.Perf.Begin();
 
@@ -583,6 +598,7 @@ export class CsrRegistry implements WorkerRegistry {
 	private _direct = new Uint8Array( 0 );
 
 	private readonly _sampledPose = new Float64Array( 7 );
+
 	private readonly _drawPose = new Float64Array( 7 );
 
 	private _directCount = 0;
@@ -1073,6 +1089,7 @@ export class CsrRegistry implements WorkerRegistry {
 				continue;
 			}
 			const id = this._idBySlot[slot]!;
+
 			if ( this._blenderPoses && !( "Light" in entry ) ) {
 				WriteMeshPose( view, base + 1, view, base + 1 );
 			}
@@ -1141,6 +1158,7 @@ export class CsrRegistry implements WorkerRegistry {
 	private SetPose( slot: number, view: Float64Array, at: number ): void {
 		const entry = this._bySlot[slot]!;
 		const id = this._idBySlot[slot]!;
+
 		if ( this._blenderPoses && !( "Light" in entry ) ) {
 			WriteMeshPose( view, at, this._drawPose, 0 );
 			view = this._drawPose;

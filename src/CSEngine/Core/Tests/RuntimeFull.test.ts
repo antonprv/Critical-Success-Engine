@@ -363,17 +363,21 @@ describe( "SceneManager - an SDF scene", () => {
 		},
 	);
 
-	it( "carries on with a warning when its world fails to load", async () => {
+	it( "does not spawn entities when its SDF world fails to load", async () => {
 		const log = SilenceConsole();
 		const harness = new Harness(
-			new SceneRegistry().Register( SdfScene() ),
+			new SceneRegistry().Register( SdfScene( [Ent( "A", [] )] ) ),
 		);
 
 		await harness.BootToScene();
 		harness.sdf.Receive( { Type: "loaded", Epoch: 1, Error: "HTTP 404" } );
 		await harness.Pump();
-		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBe( "sdf" );
-		expect( log.warn.mock.calls.some(
+		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
+		expect( harness.runtime.Context.World.FindByName( "A" ) )
+			.toBeUndefined();
+		expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+			.toMatchObject( { message: "The SDF world failed to load: HTTP 404" } );
+		expect( log.error.mock.calls.some(
 			( c ) => String( c[0] ).includes( "HTTP 404" ),
 		) ).toBe( true );
 	} );
@@ -391,10 +395,41 @@ describe( "SceneManager - an SDF scene", () => {
 		expect( runtime.Context.Sdf.Loaded ).toBe( false );
 	} );
 
-	it( "doesn't wait for the meshing forever", async () => {
+	it( "keeps a slow SDF load pending until collisions are ready", async () => {
+		vi.useFakeTimers();
+		const harness = new Harness(
+			new SceneRegistry().Register( SdfScene( [Ent( "A", [] )] ) ),
+		);
+		const boot = harness.runtime.Boot();
+		harness.render.Receive( { type: RenderMsg.Ready } );
+		harness.physics.Receive( { state: PhysState.Ready } );
+		for ( let i = 0; i < 10; i++ ) {
+			await vi.advanceTimersByTimeAsync( 0 );
+			harness.AckSyncs();
+		}
+		await vi.advanceTimersByTimeAsync( 31_000 );
+		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
+		expect( harness.runtime.Context.World.FindByName( "A" ) )
+			.toBeUndefined();
+		expect( messages( harness.ui, UiMsg.LoadFinished ) ).toHaveLength( 0 );
+		expect( messages( harness.ui, UiMsg.LoadProgress ).at( -1 ) )
+			.toMatchObject( { label: "Still building the SDF world…" } );
+		harness.sdf.Receive( { Type: "loaded", Epoch: 1, Error: null } );
+		harness.sdf.Receive( { Type: "meshed", Epoch: 1 } );
+		for ( let i = 0; i < 10; i++ ) {
+			await vi.advanceTimersByTimeAsync( 0 );
+			harness.AckSyncs();
+		}
+		await boot;
+		expect( harness.runtime.Context.World.FindByName( "A" )?.Name )
+			.toBe( "A" );
+		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBe( "sdf" );
+	} );
+
+	it( "fails safely when the SDF worker never becomes ready", async () => {
 		vi.useFakeTimers();
 
-		const log = SilenceConsole();
+		SilenceConsole();
 		const harness = new Harness(
 			new SceneRegistry().Register( SdfScene() ),
 		);
@@ -406,25 +441,24 @@ describe( "SceneManager - an SDF scene", () => {
 			await vi.advanceTimersByTimeAsync( 0 );
 			harness.AckSyncs();
 		}
-		await vi.advanceTimersByTimeAsync( 30_000 );
+		await vi.advanceTimersByTimeAsync( 300_000 );
 		await vi.advanceTimersByTimeAsync( 1_000 );
-		// After the meshing deadline the renderer still acknowledges shader
-		// warm-up.
+		// No entity or shader-startup stage is reached after this failure.
 		harness.AckSyncs();
 		await vi.advanceTimersByTimeAsync( 1_000 );
 		harness.AckSyncs();
 		await boot;
-		expect( log.warn.mock.calls.some(
-			( c ) => String( c[0] ).includes( "was not meshed in time" ),
-		) ).toBe( true );
-		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBe( "sdf" );
+		expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+			.toMatchObject( { message: "The SDF world did not become ready in time." } );
+		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
+		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
 	} );
 
 	it(
-		"continues with a warning if SDF shader warm-up never acknowledges",
+		"fails without spawning if SDF view preparation never acknowledges",
 		async () => {
 			vi.useFakeTimers();
-			const log = SilenceConsole();
+			SilenceConsole();
 			const harness = new Harness(
 				new SceneRegistry().Register( SdfScene() ),
 			);
@@ -438,19 +472,14 @@ describe( "SceneManager - an SDF scene", () => {
 			}
 			harness.sdf.Receive( { Type: "loaded", Epoch: 1, Error: null } );
 			harness.sdf.Receive( { Type: "meshed", Epoch: 1 } );
-			await vi.advanceTimersByTimeAsync( 30_000 );
+			await vi.advanceTimersByTimeAsync( 300_000 );
 			await vi.advanceTimersByTimeAsync( 1_000 );
 			// The final barrier has the same deadline after startup.
 			await vi.advanceTimersByTimeAsync( 30_000 );
 			await boot;
-			expect(
-				log.warn.mock.calls.some(
-					( call ) => String( call[0] )
-						.includes( "shaders did not compile in time" ),
-				),
-			).toBe( true );
-			expect( harness.runtime.Context.Scenes.CurrentSceneId )
-				.toBe( "sdf" );
+			expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+				.toMatchObject( { message: "The SDF view did not become ready in time." } );
+			expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
 		},
 	);
 } );

@@ -365,6 +365,7 @@ function HandleGameLogicMessage(
 			pendingCamera = null;
 			break;
 		case RendOp.Frame:
+			renderScene.SetLoading?.( message.loading === true );
 			receivedFrameId = message.frameId;
 			renderStep = message.renderStep;
 			FrameReceived( message.frameId );

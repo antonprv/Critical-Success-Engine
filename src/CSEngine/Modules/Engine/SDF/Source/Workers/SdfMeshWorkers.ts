@@ -57,6 +57,9 @@ interface VolumeUpdate {
  * The pool owns the world's delta stream (EditList.TakeDelta).
  */
 export class SdfMeshWorkers implements SdfChunkSource {
+	/** A reply has freed capacity or made completed work available. */
+	public OnReady: ( () => void ) | null = null;
+
 	private readonly _chunks: SdfMeshChunks;
 
 	private readonly _workers: WorkerSlot[] = [];
@@ -330,6 +333,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	}
 
 	public Dispose(): void {
+		this.OnReady = null;
 		this._baked?.Stop();
 		for ( const slot of this._workers ) {
 			slot.Port.onmessage = null;
@@ -340,6 +344,11 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	}
 
 	private Receive( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
+		this.TakeReply( slot, message );
+		this.OnReady?.();
+	}
+
+	private TakeReply( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
 		slot.Busy--;
 		if ( message.Type === "volume" ) {
 			if ( message.Volume ) {

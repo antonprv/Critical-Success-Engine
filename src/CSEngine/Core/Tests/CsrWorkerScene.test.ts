@@ -350,6 +350,32 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( ran ).toEqual( [ 1, 2, 3 ] );
 	} );
 
+	it( "prepares queued work and shaders while loading without drawing the world", async () => {
+		vi.useFakeTimers();
+		const { three, Make } = Three();
+		const made = await CsrWorkerScene.Create( Init(), { Make } );
+		const frames: Array<() => void> = [];
+		const scene = new CsrWorkerScene( ( made as unknown as { _renderer: never; } )._renderer, Init().canvas, ( run ) => frames.push( run ) );
+		const ran: number[] = [];
+		const before = vi.fn( () => true );
+		scene.SetLoading( true );
+		scene.SetLoading( true );
+		scene.RunRenderLoop( before );
+		for ( let i = 0; i < 7; i++ ) {
+			scene.Post( () => ran.push( i ) );
+		}
+		frames.shift()!();
+		vi.advanceTimersByTime( 4 );
+		expect( ran ).toEqual( [0, 1, 2, 3, 4, 5, 6] );
+		expect( before ).toHaveBeenCalled();
+		expect( three.render ).not.toHaveBeenCalled();
+		await scene.Compile( new Mesh() );
+		expect( three.compileAsync ).toHaveBeenCalledOnce();
+		scene.SetLoading( false );
+		frames.shift()!();
+		expect( three.render ).toHaveBeenCalledOnce();
+	} );
+
 	it( "drains posted chunks between display frames without an uncapped channel or extra draws", async () => {
 		vi.useFakeTimers();
 		const { three, Make } = Three();

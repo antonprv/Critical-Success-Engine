@@ -40,6 +40,8 @@ export interface WorkerScene {
 	 * a few at a time so one message cannot hold the frame.
 	 */
 	Post( task: () => void ): void;
+	/** Loading prepares queued work without drawing the world. */
+	SetLoading?( loading: boolean ): void;
 	/** Runs up to `budget` posted tasks. True when some remain. */
 	Drain( budget: number ): boolean;
 	/** Compiles a mesh's shaders for this scene, without drawing it. */

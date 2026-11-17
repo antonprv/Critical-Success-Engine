@@ -849,6 +849,7 @@ describe( "PhysicsWorker", () => {
 			Count: 1,
 			Data: new Float64Array( [2, 42, 7, 1, 2, 3, 0, 0, 0, 1] ),
 		};
+
 		public readonly RenderPoseBasis = "legacy";
 
 		public sdf: unknown[] = [];
@@ -1410,6 +1411,7 @@ describe( "RenderWorker", () => {
 			GpuInfo: { renderer: "CSRender (WebGL2)" } as Record<string, unknown>,
 			Uncap: vi.fn(), Wake: vi.fn(), SetFrameLimit: vi.fn(), MeasureGpu: vi.fn(),
 			Post: vi.fn( ( task: () => void ) => task() ),
+			SetLoading: vi.fn(),
 			Compile: vi.fn( async () => undefined ),
 			Warm: vi.fn( async (): Promise<void> => undefined ),
 			Resources: { "Gpu.textures": 2 },
@@ -1456,6 +1458,17 @@ describe( "RenderWorker", () => {
 		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
 		return gameLogicPort;
 	}
+
+	it( "passes loading state to the renderer and resumes normal frames", async () => {
+		const { scene } = await Start();
+		const port = await Init();
+		port.Receive( { operation: RendOpType.Frame, frameId: 1,
+			entityCount: 0, buffer: new ArrayBuffer( 0 ), loading: true } );
+		expect( scene.SetLoading ).toHaveBeenLastCalledWith( true );
+		port.Receive( { operation: RendOpType.Frame, frameId: 2,
+			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		expect( scene.SetLoading ).toHaveBeenLastCalledWith( false );
+	} );
 
 	it( "samples after logic deltas, before lease release, including zero-delta fallback frames", async () => {
 		const { scene, registry } = await Start();

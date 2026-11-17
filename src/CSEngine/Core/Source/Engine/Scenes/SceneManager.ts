@@ -174,16 +174,22 @@ export class SceneManager {
 			"Building the SDF world…",
 			0.25,
 		);
-		if ( !( await WithTimeout( this._engine.Sdf.WhenMeshed(), 30_000 ) ) ) {
-			Logger.LogWarning(
-				"[SceneManager] the SDF world was not meshed in time; "
-					+ `continuing "${ sceneId }" anyway.`,
+		const ready = this._engine.Sdf.WhenMeshed();
+
+		if ( !( await WithTimeout( ready, 30_000 ) ) ) {
+			this._engine.Ui.LoadProgress(
+				sceneId, "Still building the SDF world…", 0.25,
 			);
+			// A slow stream must not release bodies onto incomplete collision
+			// meshes. Bound an unresponsive worker separately from the initial
+			// progress notice (five minutes in total).
+			if ( !( await WithTimeout( ready, 270_000 ) ) ) {
+				throw new Error( "The SDF world did not become ready in time." );
+			}
 		}
 		if ( this._engine.Sdf.LoadError !== null ) {
-			Logger.LogWarning(
-				`[SceneManager] "${ sceneId }": the SDF world failed to load: `
-					+ this._engine.Sdf.LoadError,
+			throw new Error(
+				"The SDF world failed to load: " + this._engine.Sdf.LoadError,
 			);
 		}
 		this._engine.Ui.LoadProgress(
@@ -191,11 +197,15 @@ export class SceneManager {
 			"Compiling shaders…",
 			0.28,
 		);
-		if ( !( await WithTimeout( this._engine.Render.Sync( true ), 30_000 ) ) ) {
-			Logger.LogWarning(
-				"[SceneManager] the SDF shaders did not compile in time; "
-					+ `continuing "${ sceneId }" anyway.`,
+		const renderReady = this._engine.Render.Sync( true );
+
+		if ( !( await WithTimeout( renderReady, 30_000 ) ) ) {
+			this._engine.Ui.LoadProgress(
+				sceneId, "Still preparing the SDF view…", 0.28,
 			);
+			if ( !( await WithTimeout( renderReady, 270_000 ) ) ) {
+				throw new Error( "The SDF view did not become ready in time." );
+			}
 		}
 	}
 
