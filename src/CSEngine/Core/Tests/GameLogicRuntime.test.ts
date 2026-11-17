@@ -631,7 +631,7 @@ describe( "GameLogicRuntime", () => {
 			);
 			frame();
 			expect( allowed( restoredVersion ) ).toBe( false );
-			await physics.ResetWorld( { gravity: [0, -20, 0] } );
+			await physics.ResetLegacyWorld( { gravity: [0, -20, 0] } );
 			frame();
 			expect( allowed( restoredVersion ) ).toBe( false );
 		},

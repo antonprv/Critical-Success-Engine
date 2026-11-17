@@ -598,7 +598,7 @@ describe( "PhysicsService", () => {
 		service.HandleMessage( {
 			state: PhysState.Failed, message: "offline",
 		} );
-		await service.ResetWorld( { gravity: [1, 2, 3] } );
+		await service.ResetLegacyWorld( { gravity: [1, 2, 3] } );
 		expect( service.Gravity ).toBe( native );
 		expect( service.LegacyGravity ).toBe( legacy );
 		expect( native.ToTuple() ).toEqual( [1, -3, 2] );
@@ -607,7 +607,7 @@ describe( "PhysicsService", () => {
 		expect( legacy.ToTuple() ).toEqual( [-4, -6, 5] );
 		legacy.Set( 7, 8, 9 );
 		expect( native.ToTuple() ).toEqual( [7, -9, 8] );
-		await service.ResetWorld( { gravity: [0, 0, 0] } );
+		await service.ResetLegacyWorld( { gravity: [0, 0, 0] } );
 		expect( native.ToTuple() ).toEqual( [0, 0, 0] );
 		expect( legacy.ToTuple() ).toEqual( [0, 0, 0] );
 	} );
@@ -620,7 +620,7 @@ describe( "PhysicsService", () => {
 
 			service.OnRenderBinding = changed;
 			for ( const entityId of [9, 10] ) {
-				service.SpawnBody(
+				service.SpawnLegacyBody(
 					{
 						entityId,
 						bodyType: PhysBodyType.Dynamic,
@@ -706,19 +706,19 @@ describe( "PhysicsService", () => {
 				transform, layer: 1, mask: -1, renderSlot: 0,
 			};
 
-			service.SpawnBody( args );
+			service.SpawnLegacyBody( args );
 			expect( service.GetRenderBinding( 9 ) )
 				.toMatchObject( { Slot: 0, Version: 1, Epoch: 0,
 					FirstRawStep: -1, FirstLogicalStep: -1 } );
 			service.SetLegacyPose( 9, transform );
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 2 );
-			service.SpawnBody( args );
+			service.SpawnLegacyBody( args );
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 3 );
 			service.RemoveBody( 9 );
 			expect( service.GetRenderBinding( 9 ) ).toBeUndefined();
 			service.SetLegacyPose( 9, transform );
-			service.SpawnBody( { ...args, entityId: 10, renderSlot: -1 } );
-			service.SpawnBody(
+			service.SpawnLegacyBody( { ...args, entityId: 10, renderSlot: -1 } );
+			service.SpawnLegacyBody(
 				{ ...args, entityId: 11, bodyType: PhysBodyType.Kinematic },
 			);
 			expect( service.GetRenderBinding( 10 ) ).toBeUndefined();
@@ -739,11 +739,11 @@ describe( "PhysicsService", () => {
 				{ operation: PhysOpType.SpawnBody, renderVersion: 3 },
 				{ operation: PhysOpType.RemoveBody },
 			] );
-			service.SpawnBody( args );
+			service.SpawnLegacyBody( args );
 			service.Failed = true;
-			await service.ResetWorld( { gravity: [0, -20, 0] } );
+			await service.ResetLegacyWorld( { gravity: [0, -20, 0] } );
 			expect( service.GetRenderBinding( 9 ) ).toBeUndefined();
-			service.SpawnBody( args );
+			service.SpawnLegacyBody( args );
 			expect( service.GetRenderBinding( 9 )!.Version ).toBe( 5 );
 		},
 	);
@@ -757,7 +757,7 @@ describe( "PhysicsService", () => {
 					asPort( new FakePort() ),
 					remote,
 				);
-				const spawn = (): void => service.SpawnBody( {
+				const spawn = (): void => service.SpawnLegacyBody( {
 					entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
 					transform, layer: 1, mask: -1, renderSlot: 0,
 				} );
@@ -855,7 +855,7 @@ describe( "PhysicsService", () => {
 	it( "discards pending pose evidence when the world resets", async () => {
 		const { service } = create();
 
-		service.SpawnBody( {
+		service.SpawnLegacyBody( {
 			entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
 			transform, layer: 1, mask: -1, renderSlot: 0,
 		} );
@@ -870,7 +870,7 @@ describe( "PhysicsService", () => {
 		const previous = service.GetRenderBinding( 9 )!;
 
 		service.Failed = true;
-		await service.ResetWorld( { gravity: [0, -20, 0] } );
+		await service.ResetLegacyWorld( { gravity: [0, -20, 0] } );
 		service.Failed = false;
 		service.ConfirmRenderStep( 1 );
 		expect( previous.FirstRawStep ).toBe( -1 );
@@ -882,7 +882,7 @@ describe( "PhysicsService", () => {
 			+ "and state",
 		() => {
 			const { service, commands } = create();
-			service.SpawnBody(
+			service.SpawnLegacyBody(
 				{
 					entityId: 1,
 					bodyType: PhysBodyType.Static,
@@ -892,14 +892,14 @@ describe( "PhysicsService", () => {
 					mask: -1,
 				},
 			);
-			service.SpawnBody( {
+			service.SpawnLegacyBody( {
 				entityId: 2, bodyType: PhysBodyType.Dynamic, shape: box,
 				transform,
 				layer: 16, mask: -1,
 				objectKind: PhysObjectKind.Solid, mass: 3,
 				continuousDetection: true,
 			} );
-			service.SpawnBody(
+			service.SpawnLegacyBody(
 				{
 					entityId: 3,
 					bodyType: PhysBodyType.Kinematic,
@@ -1179,7 +1179,7 @@ describe( "PhysicsService", () => {
 			+ "transitions",
 		() => {
 			const { service } = create();
-			service.SpawnBody(
+			service.SpawnLegacyBody(
 				{
 					entityId: 10,
 					bodyType: PhysBodyType.Dynamic,
@@ -1276,7 +1276,7 @@ describe( "PhysicsService", () => {
 
 	it( "a step without an OnStep listener is simply applied", () => {
 		const { service } = create();
-		service.SpawnBody(
+		service.SpawnLegacyBody(
 			{
 				entityId: 10,
 				bodyType: PhysBodyType.Dynamic,
@@ -1308,7 +1308,7 @@ describe( "PhysicsService", () => {
 			+ "until acknowledged, and resolves on the ack",
 		async () => {
 			const { service, port, commands } = create();
-			service.SpawnBody(
+			service.SpawnLegacyBody(
 				{
 					entityId: 10,
 					bodyType: PhysBodyType.Dynamic,
@@ -1330,7 +1330,7 @@ describe( "PhysicsService", () => {
 			);
 
 			let done = false;
-			const reset = service.ResetWorld( { gravity: [0, -9.8, 0] } )
+			const reset = service.ResetLegacyWorld( { gravity: [0, -9.8, 0] } )
 				.then( () => {
 					done = true;
 				} );
@@ -1343,7 +1343,7 @@ describe( "PhysicsService", () => {
 
 			const stale = new Float64Array( BODY_STRIDE );
 			stale.set( [10, 5, 5, 5, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] );
-			service.SpawnBody(
+			service.SpawnLegacyBody(
 				{
 					entityId: 10,
 					bodyType: PhysBodyType.Dynamic,
@@ -1441,7 +1441,7 @@ describe( "PhysicsService", () => {
 
 		service.SetAwake( 1, true );
 		service.Flush();
-		await service.ResetWorld( { gravity: [0, -1, 0] } );
+		await service.ResetLegacyWorld( { gravity: [0, -1, 0] } );
 		await service.Sync();
 		expect( port.sent ).toEqual( [] );
 		expect( service.Gravity.ToTuple() ).toEqual( [0, 0, -1] );
@@ -1454,7 +1454,7 @@ describe( "PhysicsService", () => {
 
 	it( "Quat tuples survive the round trip into body state", () => {
 		const { service } = create();
-		service.SpawnBody(
+		service.SpawnLegacyBody(
 			{
 				entityId: 1,
 				bodyType: PhysBodyType.Dynamic,

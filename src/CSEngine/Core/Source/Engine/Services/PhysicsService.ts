@@ -36,7 +36,12 @@ import { SyncTracker } from "../Core/SyncTracker";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
 import { StoredQuat, StoredVec3 } from "../Core/TransformStore";
-import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
+import {
+	BlenderToLegacyVector,
+	WriteBlenderPose,
+	WriteLegacyPose,
+} from "../Math/WorldBasis";
+import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 /**
@@ -66,6 +71,7 @@ interface TrackedCharacterState extends CharacterState {
 	readonly Legacy: CharacterState;
 }
 
+/** Native Blender pose and shape; capsule/cylinder axis is local Z. */
 export interface SpawnBodyArgs {
 	entityId: number;
 	bodyType: PhysBodyType;
@@ -331,6 +337,14 @@ export class PhysicsService {
 	private readonly _returningAnswers: ArrayBuffer[] = [];
 
 	public SpawnBody( args: SpawnBodyArgs ): void {
+		const transform: FlatTransform = [...args.transform];
+		WriteLegacyPose( args.transform, 0, transform, 0 );
+		this.SpawnLegacyBody( { ...args, transform,
+			shape: LegacyPhysicsShape( args.shape ) } );
+	}
+
+	/** Explicit version-1 pose and shape adapter for old scene components. */
+	public SpawnLegacyBody( args: SpawnBodyArgs ): void {
 		const kind = args.objectKind ?? PhysObjectKind.Solid;
 		this._kinds.set( args.entityId, kind );
 		this.RemoveRenderBinding( args.entityId );
@@ -832,7 +846,19 @@ export class PhysicsService {
 	 * PhysicsWorker has done so; snapshots that were already in flight from the
 	 * old world are ignored until then.
 	 */
-	public async ResetWorld(
+	public ResetWorld(
+		settings: Omit<
+			PhysicsWorldSettingsDescriptor,
+			"zUp" | "legacyGameCoordinates"
+		>,
+	): Promise<void> {
+		return this.ResetLegacyWorld( { ...settings,
+			gravity: BlenderToLegacyVector( settings.gravity ),
+			zUp: true, legacyGameCoordinates: true } );
+	}
+
+	/** Explicit version-1 settings boundary for existing scene manifests. */
+	public async ResetLegacyWorld(
 		settings: PhysicsWorldSettingsDescriptor,
 	): Promise<void> {
 		this._writer.Clear();

@@ -333,7 +333,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			const hit = new SweepHit();
 
 			sweep( service, hit );
-			void service.ResetWorld( { gravity: [0, -10, 0] } );
+			void service.ResetLegacyWorld( { gravity: [0, -10, 0] } );
 			expect( hit.Pending ).toBe( false );
 			expect( hit.Hit ).toBe( false );
 

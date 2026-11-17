@@ -1,9 +1,20 @@
 import { expect, it } from "vitest";
 import { Component } from "../Source/Engine/Core/Component";
-import { Comp, Ent, type SceneManifest } from "../Source/Engine/Core/EntityManifest";
-import { BuildSceneIndex, CreateWorldCatalog } from "../../Modules/Engine/WorldData/Source/Index.ts";
-import { CreateWorldEntityActivator } from "../../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts";
-import { WorldRuntime } from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
+import {
+	Comp,
+	Ent,
+	type SceneManifest,
+} from "../Source/Engine/Core/EntityManifest";
+import {
+	BuildSceneIndex,
+	CreateWorldCatalog,
+} from "../../Modules/Engine/WorldData/Source/Index.ts";
+import {
+	CreateWorldEntityActivator,
+} from "../../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts";
+import {
+	WorldRuntime,
+} from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
 import { MakeWorld } from "./helpers";
 import { Task, TaskCompletionSource } from "@cse/task";
 import { CreateWorldCollisionPreparer } from "@cse/world-runtime/collision";
@@ -12,31 +23,46 @@ import { PhysBodyType, PhysShape } from "../Source/Workers/Common/CommonEnums";
 const East = { locationId: "town", instanceId: "east" };
 const West = { locationId: "town", instanceId: "west" };
 
-it( "waits for the collision acknowledgement and removes only its own bodies", async () => {
-	const { runtime: fixture } = Fixture( { id: "house", name: "House", description: "", entities: [] } );
-	const ready = new TaskCompletionSource();
-	const bodies = new Set( [999] );
-	const runtime = new WorldRuntime( fixture.catalog, () => ( { value: true, release() {} } ),
-		CreateWorldCollisionPreparer( {
-			Failed: false,
-			SpawnBody: ( { entityId } ) => { bodies.add( entityId ); },
-			RemoveBody: ( id ) => { bodies.delete( id ); },
-			Sync: () => bodies.has( 100 ) ? ready.Task : Task.CompletedTask,
-		}, () => [{
-			entityId: 100, bodyType: PhysBodyType.Static,
-			shape: { shape: PhysShape.Box, size: [1, 1, 1] },
-			transform: [0, 0, 0, 0, 0, 0, 1], layer: 1, mask: 1,
-		}] ),
-	);
-	const loading = runtime.load( East );
-	await Promise.resolve();
-	expect( bodies.has( 100 ) ).toBe( true );
-	expect( runtime.getActive( East ) ).toBeUndefined();
-	ready.TrySetResult();
-	await expect( loading ).resolves.toBe( true );
-	await runtime.unload( East );
-	expect( [ ...bodies ] ).toEqual( [999] );
-} );
+it(
+	"waits for the collision acknowledgement and removes only its own bodies",
+	async () => {
+		const { runtime: fixture } = Fixture(
+			{ id: "house", name: "House", description: "", entities: [] },
+		);
+		const ready = new TaskCompletionSource();
+		const bodies = new Set( [999] );
+		const runtime = new WorldRuntime(
+			fixture.catalog,
+			() => ( { value: true, release() {
+			} } ),
+			CreateWorldCollisionPreparer( {
+				Failed: false,
+				SpawnLegacyBody: ( body ) => {
+					expect( body.transform ).toEqual( [2, 3, 5, 0, 0, 0, 1] );
+					expect( body.shape )
+						.toEqual( { shape: PhysShape.Box, size: [7, 11, 13] } );
+					bodies.add( body.entityId );
+				},
+				RemoveBody: ( id ) => {
+					bodies.delete( id );
+				},
+				Sync: () => bodies.has( 100 ) ? ready.Task : Task.CompletedTask,
+			}, () => [{
+				entityId: 100, bodyType: PhysBodyType.Static,
+				shape: { shape: PhysShape.Box, size: [7, 11, 13] },
+				transform: [2, 3, 5, 0, 0, 0, 1], layer: 1, mask: 1,
+			}] ),
+		);
+		const loading = runtime.load( East );
+		await Promise.resolve();
+		expect( bodies.has( 100 ) ).toBe( true );
+		expect( runtime.getActive( East ) ).toBeUndefined();
+		ready.TrySetResult();
+		await expect( loading ).resolves.toBe( true );
+		await runtime.unload( East );
+		expect( [ ...bodies ] ).toEqual( [999] );
+	},
+);
 
 function Fixture( scene: SceneManifest, version: 1 | 2 = 1 ) {
 	const { world } = MakeWorld();
@@ -45,8 +71,18 @@ function Fixture( scene: SceneManifest, version: 1 | 2 = 1 ) {
 		levels: [{
 			version, id: "town",
 			instances: [
-				{ id: "east", sceneId: scene.id, position: [10, 0, 0], rotation: [0, 0, 1, 0] },
-				{ id: "west", sceneId: scene.id, position: [-10, 0, 0], rotation: [0, 0, 0, 1] },
+				{
+					id: "east",
+					sceneId: scene.id,
+					position: [10, 0, 0],
+					rotation: [0, 0, 1, 0],
+				},
+				{
+					id: "west",
+					sceneId: scene.id,
+					position: [-10, 0, 0],
+					rotation: [0, 0, 0, 1],
+				},
 			],
 		}],
 		scenes: [BuildSceneIndex( scene )],
@@ -54,41 +90,61 @@ function Fixture( scene: SceneManifest, version: 1 | 2 = 1 ) {
 	const runtime = new WorldRuntime( catalog, CreateWorldEntityActivator(
 		world, ( id ) => id === scene.id ? scene : undefined,
 	) );
+
 	return { runtime, world };
 }
 
-it( "places and retires only the entities in the selected instance", async () => {
-	const door = Ent( "Door", [], { localEntityId: "door", position: [2, 0, 0] } );
-	const { runtime, world } = Fixture( {
-		id: "house", name: "House", description: "", entities: [door],
-	} );
-	const east = await runtime.load( East );
-	const west = await runtime.load( West );
-	expect( east.find( "door" )?.LegacyTransform.Position.ToTuple() ).toEqual( [8, 0, 0] );
-	expect( east.find( "door" )?.LegacyTransform.Rotation.ToTuple() ).toEqual( [0, 0, 1, 0] );
-	expect( west.find( "door" )?.LegacyTransform.Position.ToTuple() ).toEqual( [-8, 0, 0] );
-	await runtime.unload( East );
-	expect( east.find( "door" ) ).toBeUndefined();
-	expect( world.Entities ).toEqual( [west.find( "door" )] );
-	expect( door.position ).toEqual( [2, 0, 0] );
-} );
+it(
+	"places and retires only the entities in the selected instance",
+	async () => {
+		const door = Ent(
+			"Door",
+			[],
+			{ localEntityId: "door", position: [2, 0, 0] },
+		);
+		const { runtime, world } = Fixture( {
+			id: "house", name: "House", description: "", entities: [door],
+		} );
+		const east = await runtime.load( East );
+		const west = await runtime.load( West );
+		expect( east.find( "door" )?.LegacyTransform.Position.ToTuple() )
+			.toEqual( [8, 0, 0] );
+		expect( east.find( "door" )?.LegacyTransform.Rotation.ToTuple() )
+			.toEqual( [0, 0, 1, 0] );
+		expect( west.find( "door" )?.LegacyTransform.Position.ToTuple() )
+			.toEqual( [-8, 0, 0] );
+		await runtime.unload( East );
+		expect( east.find( "door" ) ).toBeUndefined();
+		expect( world.Entities ).toEqual( [west.find( "door" )] );
+		expect( door.position ).toEqual( [2, 0, 0] );
+	},
+);
 
-it( "activates a Blender-basis placement with the expected height and heading", async () => {
-	const door = Ent( "Door", [], { localEntityId: "door", position: [2, 3, 4] } );
-	const { runtime } = Fixture( {
-		id: "house", name: "House", description: "", coordinateVersion: 2, entities: [door],
-	}, 2 );
-	const instance = await runtime.load( East );
-	const transform = instance.find( "door" )!.LegacyTransform;
-	// The authored half turn about Blender Z becomes a half turn about runtime Y.
-	expect( transform.Position.ToTuple() ).toEqual( [8, 4, 3] );
-	expect( transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
-	const native = instance.find( "door" )!.Transform;
+it(
+	"activates a Blender-basis placement with the expected height and heading",
+	async () => {
+		const door = Ent(
+			"Door",
+			[],
+			{ localEntityId: "door", position: [2, 3, 4] },
+		);
+		const { runtime } = Fixture( {
+			id: "house", name: "House", description: "", coordinateVersion: 2,
+			entities: [door],
+		}, 2 );
+		const instance = await runtime.load( East );
+		const transform = instance.find( "door" )!.LegacyTransform;
+		// The authored half turn about Blender Z becomes a half turn about
+		// runtime Y.
+		expect( transform.Position.ToTuple() ).toEqual( [8, 4, 3] );
+		expect( transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
+		const native = instance.find( "door" )!.Transform;
 
-	expect( native.Position.ToTuple() ).toEqual( [8, -3, 4] );
-	expect( native.Rotation.ToTuple() ).toEqual( [0, 0, 1, 0] );
-	await runtime.unload( East );
-} );
+		expect( native.Position.ToTuple() ).toEqual( [8, -3, 4] );
+		expect( native.Rotation.ToTuple() ).toEqual( [0, 0, 1, 0] );
+		await runtime.unload( East );
+	},
+);
 
 it( "rolls back the failed entity and its earlier siblings", async () => {
 	class Failing extends Component {

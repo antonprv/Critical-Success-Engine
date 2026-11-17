@@ -24,6 +24,7 @@ export function MissingPhysics(): PhysicsService {
 		OnReady: null,
 		Flush: () => undefined,
 		ResetWorld: async () => undefined,
+		ResetLegacyWorld: async () => undefined,
 		Sync: () => Task.CompletedTask,
 		GetKind: () => undefined,
 		HandleMessage: () => undefined,

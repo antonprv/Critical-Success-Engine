@@ -83,7 +83,7 @@ export abstract class PhysicsBody extends Component {
 	}
 
 	protected CreateBody(): void {
-		this.Engine.Physics.SpawnBody( {
+		this.Engine.Physics.SpawnLegacyBody( {
 			entityId: this.Entity.Id,
 			bodyType: this.BodyType,
 			shape: this.Shape,
