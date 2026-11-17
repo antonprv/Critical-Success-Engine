@@ -156,8 +156,12 @@ export class Shooter extends Component {
 		this._bullets.Acquire(
 			camera.LegacyTransform.Position.Add( forward.Mul( 1.2 ) ),
 			( bullet ) => {
-				bullet.RequireComponent( Projectile ).Velocity
-					.CopyFrom( forward.Mul( this.Speed ) );
+				// Camera directions are still version 1; projectile velocity is
+				// native.
+				bullet.RequireComponent( Projectile ).Velocity.Set(
+					forward.X * this.Speed, -forward.Z * this.Speed,
+					forward.Y * this.Speed,
+				);
 			},
 		);
 	}
@@ -205,7 +209,7 @@ export class BulletHit extends Component implements IProjectileHitListener {
 
 		const direction = this.Entity.RequireComponent( Projectile ).Velocity
 			.Normalized();
-		body.ApplyLegacyImpulse( direction.Mul( this.PushStrength ), point );
+		body.ApplyImpulse( direction.Mul( this.PushStrength ), point );
 	}
 }
 

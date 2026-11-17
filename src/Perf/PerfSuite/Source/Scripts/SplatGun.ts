@@ -14,7 +14,7 @@ import { Vec3 } from "@cse/core/Engine/Math/Vec3";
 import { ALL_LAYERS } from "@cse/sdf";
 
 /**
- * Throws SDF splats at whatever is in front of it (-Z), fanned out a little,
+ * Throws SDF splats forward (+Y), fanned out a little,
  * from a pool: each a projectile and a splat - a blob of the world while it
  * flies, an edit stuck where it lands. Every other one is on a layer of its
  * own (it sticks without merging), the rest merge with what they hit.
@@ -78,8 +78,8 @@ export class SplatGun extends Component {
 		this._pool!.Acquire( this.LegacyTransform.Position.Clone(), ( entity ) => {
 			entity.RequireComponent( Projectile ).Velocity.Set(
 				Math.sin( yaw ) * this.Speed,
+				Math.cos( yaw ) * this.Speed,
 				Math.sin( pitch ) * this.Speed,
-				-Math.cos( yaw ) * this.Speed,
 			);
 
 			const splat = entity.RequireComponent( SdfSplat );

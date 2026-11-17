@@ -380,7 +380,7 @@ describe( "projectiles from a pool", () => {
 			const bullet = pool.Acquire(
 				new Vec3( 0, 1, 0 ),
 				( e ) => e.RequireComponent( Projectile ).Velocity
-					.Set( 0, 0, -50 ),
+					.Set( 0, 50, 0 ),
 			);
 			t.world.FlushLifecycle();
 			return bullet;
@@ -436,7 +436,7 @@ describe( "projectiles from a pool", () => {
 			const again = shoot();
 			expect( again ).toBe( bullet );
 			expect( again.RequireComponent( Projectile ).Velocity.ToTuple() )
-				.toEqual( [0, 0, -50] );
+				.toEqual( [0, 50, 0] );
 			t.commands();
 			t.step();
 			// not stuck "resolved" or "in flight"

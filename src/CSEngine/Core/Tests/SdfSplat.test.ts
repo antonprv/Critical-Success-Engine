@@ -43,8 +43,8 @@ describe( "SdfSplat", () => {
 		const { sdf, splat } = Thrown();
 
 		splat.OnDisable();
-		splat.OnProjectileHit( new Vec3( 0, 1, -1 ),
-			new Vec3( 0, 0, 1 ), undefined );
+		splat.OnProjectileHit( new Vec3( 0, 1, 1 ),
+			new Vec3( 0, -1, 0 ), undefined );
 		expect( sdf.Dynamic.Count ).toBe( 0 );
 		expect( sdf.Edits.Count ).toBe( 1 );
 	} );
@@ -61,8 +61,8 @@ describe( "SdfSplat", () => {
 			sdf.Load( { Base: { Url: "world.sdf" } } );
 			splat.OnDisable();
 			splat.OnEnable();
-			splat.OnProjectileHit( new Vec3( 0, 1, -1 ),
-				new Vec3( 0, 0, 1 ), undefined );
+			splat.OnProjectileHit( new Vec3( 0, 1, 1 ),
+				new Vec3( 0, -1, 0 ), undefined );
 			splat.OnDisable();
 			splat.OnDestroy();
 			expect( sdf.Dynamic.Count ).toBe( 1 );
@@ -103,8 +103,8 @@ describe( "SdfSplat", () => {
 		expect( sdf.Dynamic.Edits[0]!.Params[1] ).toBeCloseTo( 0.3, 6 );
 		expect( sdf.Dynamic.Edits[0]!.Rotation ).toEqual( [ 0, 0, 0, 1 ] );
 
-		// flying along -Z at 10 m/s: longer that way, thinner across
-		entity.GetComponent( Projectile )!.Velocity.Set( 0, 0, -10 );
+		// flying along native +Y (legacy -Z) at 10 m/s: longer that way, thinner across
+		entity.GetComponent( Projectile )!.Velocity.Set( 0, 10, 0 );
 		entity.LegacyTransform.Position.Set( 0, 1, -2 );
 		t.frame();
 
@@ -120,7 +120,7 @@ describe( "SdfSplat", () => {
 	it( "sticks where it hits and stops being a blob", async () => {
 		const { t, sdf, entity } = Thrown();
 
-		entity.GetComponent( Projectile )!.Velocity.Set( 0, 0, -10 );
+		entity.GetComponent( Projectile )!.Velocity.Set( 0, 10, 0 );
 		t.step();
 		physicsSweep( t )
 			.forEach( ( query ) => t.physics.HandleMessage( Answer( {
@@ -193,7 +193,7 @@ describe( "SdfSplat carving", () => {
 		const { t, sdf, entity } = Thrown();
 
 		entity.GetComponent( SdfSplat )!.Carve = true;
-		entity.GetComponent( Projectile )!.Velocity.Set( 0, 0, -10 );
+		entity.GetComponent( Projectile )!.Velocity.Set( 0, 10, 0 );
 		t.step();
 		physicsSweep( t )
 			.forEach( ( query ) => t.physics.HandleMessage( Answer( {

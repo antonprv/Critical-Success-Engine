@@ -252,6 +252,7 @@ describe( "sample scripts", () => {
 				expect( bullet ).toBeDefined();
 				const projectile = bullet.GetComponent( Projectile )!;
 				expect( projectile.Velocity.Length() ).toBeCloseTo( 30 );
+				expect( projectile.Velocity.Y ).toBeCloseTo( 30 );
 				expect( projectile.ApplyGravity ).toBe( true );
 				// spawned a little in front of the camera
 				expect( bullet.LegacyTransform.Position.Z ).toBeCloseTo( -1.2 );
@@ -291,26 +292,26 @@ describe( "sample scripts", () => {
 					),
 				);
 				t.world.FlushLifecycle();
-				bullet.GetComponent( Projectile )!.Velocity.Set( 0, 0, -20 );
+				bullet.GetComponent( Projectile )!.Velocity.Set( 0, 20, 0 );
 				t.commands();
 
 				const hit = bullet.GetComponent( BulletHit )!;
 				hit.OnProjectileHit(
-					new Vec3( 0, 0, 1 ),
-					new Vec3( 0, 0, 1 ),
+					new Vec3( 0, -1, 0 ),
+					new Vec3( 0, -1, 0 ),
 					wall,
 				);
 				hit.OnProjectileHit(
-					new Vec3( 0, 0, 1 ),
-					new Vec3( 0, 0, 1 ),
+					new Vec3( 0, -1, 0 ),
+					new Vec3( 0, -1, 0 ),
 					undefined,
 				);
 				expect( find( t.commands(), PhysOpType.ApplyImpulse ) )
 					.toEqual( [] );
 
 				hit.OnProjectileHit(
-					new Vec3( 0, 0, 1 ),
-					new Vec3( 0, 0, 1 ),
+					new Vec3( 0, -1, 0 ),
+					new Vec3( 0, -1, 0 ),
 					crate,
 				);
 				expect( find( t.commands(), PhysOpType.ApplyImpulse )[0] )

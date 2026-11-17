@@ -1335,7 +1335,7 @@ describe( "Projectile", () => {
 		);
 		t.world.FlushLifecycle();
 		const projectile = bullet.GetComponent( Projectile )!;
-		projectile.Velocity.Set( 0, 0, -50 );
+		projectile.Velocity.Set( 0, 50, 0 );
 		const answer = async (
 			result: Partial<
 				{
@@ -1466,8 +1466,8 @@ describe( "Projectile", () => {
 				.toEqual(
 					[
 						{
-							point: [0, 0, -2.1],
-							normal: [0, 0, 1],
+							point: [0, 2.1, 0],
+							normal: [0, -1, 0],
 							entity: "Wall",
 						},
 					],
@@ -1503,7 +1503,7 @@ describe( "Projectile", () => {
 	it( "falls under gravity when asked to", () => {
 		const { t, projectile } = Shot( { ApplyGravity: true, Gravity: -10 } );
 		t.step();
-		expect( projectile.Velocity.Y ).toBeCloseTo( -10 / 60 );
+		expect( projectile.Velocity.Z ).toBeCloseTo( -10 / 60 );
 	} );
 
 	it( "expires after MaxLifetimeSeconds", () => {

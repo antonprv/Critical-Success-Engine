@@ -9,7 +9,7 @@ import {
 } from "@cse/sdf";
 import { Component } from "../../Core/Component";
 import type { Entity } from "../../Core/Entity";
-import type { Vec3 } from "../../Math/Vec3";
+import { Vec3 } from "../../Math/Vec3";
 import {
 	Projectile,
 	type IProjectileHitListener,
@@ -86,8 +86,8 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		const rotation = speed > 1e-6
 			? RotationFromY(
 				velocity.X / speed,
-				velocity.Y / speed,
 				velocity.Z / speed,
+				velocity.Y === 0 ? 0 : -velocity.Y / speed,
 			)
 			: [ 0, 0, 0, 1 ] as [ number, number, number, number ];
 
@@ -103,6 +103,10 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		normal: Vec3,
 		_hit: Entity | undefined,
 	): void {
+		// SDF authoring descriptors remain version 1. Convert at this boundary,
+		// without mutating the native callback vectors seen by other listeners.
+		point = new Vec3( point.X, point.Z, point.Y === 0 ? 0 : -point.Y );
+		normal = new Vec3( normal.X, normal.Z, normal.Y === 0 ? 0 : -normal.Y );
 		const edit = this.Engine.Sdf.Splat( {
 			Position: point.ToTuple(),
 			Normal: normal.ToTuple(),

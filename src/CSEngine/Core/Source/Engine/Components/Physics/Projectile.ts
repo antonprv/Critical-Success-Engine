@@ -10,6 +10,7 @@ import { CollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Despawn } from "../../Core/EntityPool";
 import { Vec3 } from "../../Math/Vec3";
+import { LegacyToBlenderVector } from "../../Math/WorldBasis";
 import { PhysicsBody } from "./PhysicsBodies";
 import { DefaultGravity } from "../../../Workers/Common/EngineConstants";
 
@@ -37,6 +38,7 @@ function IsHitListener(
  * it sweeps a sphere along `Velocity * dt` instead of using the solver, so it
  * can't tunnel. Time spent waiting for a sweep result is added to the next
  * sweep.
+ * Velocity and hit callback vectors use Blender world axes (+Y forward, Z up).
  */
 export class Projectile extends PhysicsBody {
 	public Radius = 0.05;
@@ -47,7 +49,10 @@ export class Projectile extends PhysicsBody {
 
 	public ApplyGravity = false;
 
-	public Gravity = DefaultGravity[1];
+	/**
+	 * Signed acceleration along native Z; default world settings are version 1.
+	 */
+	public Gravity = LegacyToBlenderVector( DefaultGravity )[2];
 
 	public readonly Velocity = new Vec3();
 
@@ -97,7 +102,7 @@ export class Projectile extends PhysicsBody {
 		this._lifetime += dt;
 		this._pendingDt += dt;
 		if ( this.ApplyGravity ) {
-			this.Velocity.Y += this.Gravity * dt;
+			this.Velocity.Z += this.Gravity * dt;
 		}
 
 		if ( this._lifetime >= this.MaxLifetimeSeconds ) {
@@ -115,9 +120,9 @@ export class Projectile extends PhysicsBody {
 		this._pendingDt = 0;
 
 		void this.Engine.Physics
-			.SweepLegacyProjectile(
+			.SweepProjectile(
 				this.Entity.Id,
-				this.LegacyTransform.Position,
+				this.Transform.Position,
 				this.Velocity,
 				sweepDt,
 				this.Radius,
@@ -133,10 +138,10 @@ export class Projectile extends PhysicsBody {
 					return;
 				}
 
-				this.LegacyTransform.Teleport( Vec3.FromTuple( result.position ) );
-				this.Engine.Physics.SetLegacyPose(
+				this.Transform.Teleport( Vec3.FromTuple( result.position ) );
+				this.Engine.Physics.SetPose(
 					this.Entity.Id,
-					this.LegacyTransform.ToFlat(),
+					this.Transform.ToFlat(),
 				);
 
 				if ( !result.hit ) {
