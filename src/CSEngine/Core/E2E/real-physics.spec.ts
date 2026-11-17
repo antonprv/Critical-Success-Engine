@@ -14,6 +14,9 @@ test(
 		// served as the desktop shell serves it: cross-origin isolated
 		expect( await page.evaluate( () => crossOriginIsolated ) ).toBe( true );
 		await game.play();
+		// A missing scripts-wasm bundle must fail acceptance even when the
+		// TypeScript mover and native physics continue to run.
+		await game.expectHud( /^Ball height: -?\d+\.\d m$/, 45_000 );
 		await game.switchScene( "Character test room" );
 
 		await game.expectHud( /^Floor: Floor$/, 45_000 );
