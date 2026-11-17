@@ -124,15 +124,13 @@ export class BallGun extends Component {
 		}
 
 		const forward = camera.GetForwardDirection();
-		// Only pool placement still uses version 1.
-		const direction = new Vec3( forward.X, forward.Z, -forward.Y );
 		this._balls ??= new EntityPool(
 			this.Engine.World,
 			BallGun.Ball,
 			{ MaxSize: this.MaxBalls },
 		);
 		this._balls.Acquire(
-			camera.LegacyTransform.Position.Add( direction.Mul( 1.5 ) ),
+			camera.Transform.Position.Add( forward.Mul( 1.5 ) ),
 			( ball ) => {
 				ball.RequireComponent( InitialVelocity ).Velocity =
 					forward.Mul( this.Speed ).ToTuple();

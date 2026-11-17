@@ -1,7 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Vec3 } from "../Math/Vec3";
+import { Vec3 } from "../Math/Vec3";
+import {
+	LegacyToBlenderRotation,
+	LegacyToBlenderVector,
+} from "../Math/WorldBasis";
 import { Component } from "./Component";
 import type { Entity } from "./Entity";
 import type { EntityManifest } from "./EntityManifest";
@@ -56,9 +60,9 @@ export class EntityPool {
 	}
 
 	/**
-	 * An entity at `position`: a released one, a new one, or (at MaxSize) the
-	 * oldest active one. `prepare` runs before the entity wakes up or is
-	 * switched back on - set per-use state there (velocity, color...).
+	 * An entity at native Blender `position`: a released one, a new one, or (at
+	 * MaxSize) the oldest active one. `prepare` runs before the entity wakes up
+	 * or is switched back on - set per-use state there (velocity, color...).
 	 */
 	public Acquire(
 		position: Vec3,
@@ -73,11 +77,25 @@ export class EntityPool {
 			return this.Create( position, prepare );
 		}
 
-		entity.LegacyTransform.Teleport( position );
+		entity.Transform.Teleport( position );
 		prepare?.( entity );
 		this._active.push( entity );
 		entity.Active = true;
 		return entity;
+	}
+
+	/**
+	 * Explicit version-1 placement adapter; prepare still uses native live
+	 * APIs.
+	 */
+	public AcquireLegacy(
+		position: Vec3,
+		prepare?: ( entity: Entity ) => void,
+	): Entity {
+		return this.Acquire(
+			Vec3.FromTuple( LegacyToBlenderVector( position.ToTuple() ) ),
+			prepare,
+		);
 	}
 
 	public Release( entity: Entity ): void {
@@ -97,8 +115,19 @@ export class EntityPool {
 		prepare?: ( entity: Entity ) => void,
 	): Entity {
 		const manifest = this._build();
+		const version = manifest.coordinateVersion ?? 1;
+
+		if ( version !== 1 && version !== 2 ) {
+			throw new Error(
+				`Entity "${ manifest.name }" has an unsupported coordinate `
+					+ "version.",
+			);
+		}
 		const entity = this._world.Spawn(
-			{ ...manifest, position: position.ToTuple() },
+			{ ...manifest, coordinateVersion: 2, position: position.ToTuple(),
+				...( manifest.rotation && { rotation: version === 1
+					? LegacyToBlenderRotation( manifest.rotation )
+					: manifest.rotation } ) },
 		);
 		entity.AddComponent( new PooledEntity() ).Pool = this;
 		prepare?.( entity );

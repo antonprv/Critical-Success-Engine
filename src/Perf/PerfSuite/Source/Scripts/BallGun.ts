@@ -54,7 +54,7 @@ export class BallGun extends Component {
 		const side = Math.sin( this.Fired++ * 1.7 ) * 2;
 		const velocity = new Vec3( side, 0.5, -this.Speed );
 
-		this._pool!.Acquire( this.LegacyTransform.Position.Clone(), ( ball ) => {
+		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
 			ball.RequireComponent( Launch ).Velocity = velocity;
 		} );
 	}

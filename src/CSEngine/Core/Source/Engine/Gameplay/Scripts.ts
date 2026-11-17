@@ -154,10 +154,8 @@ export class Shooter extends Component {
 		);
 		this.ShotsFired++;
 		this._bullets.Acquire(
-			new Vec3( forward.X, forward.Z, -forward.Y ).Mul( 1.2 )
-				.Add( camera.LegacyTransform.Position ),
+			forward.Mul( 1.2 ).Add( camera.Transform.Position ),
 			( bullet ) => {
-				// Pool placement remains version 1; velocity is native.
 				bullet.RequireComponent( Projectile ).Velocity.Set(
 					forward.X * this.Speed, forward.Y * this.Speed,
 					forward.Z * this.Speed,

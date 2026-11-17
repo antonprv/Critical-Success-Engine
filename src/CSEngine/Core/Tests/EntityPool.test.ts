@@ -244,7 +244,7 @@ describe( "EntityPool", () => {
 			const pool = new EntityPool( t.world, Bullet, { MaxSize: 4 } );
 
 			const first = pool.Acquire( new Vec3( 1, 2, 3 ) );
-			expect( first.LegacyTransform.Position.ToTuple() ).toEqual( [1, 2, 3] );
+			expect( first.Transform.Position.ToTuple() ).toEqual( [1, 2, 3] );
 			expect( first.GetComponent( PooledEntity )?.Pool ).toBe( pool );
 			expect( [pool.ActiveCount, pool.AvailableCount, pool.TotalCount] )
 				.toEqual( [1, 0, 1] );
@@ -258,7 +258,7 @@ describe( "EntityPool", () => {
 			const again = pool.Acquire( new Vec3( 4, 5, 6 ) );
 			expect( again ).toBe( first );
 			expect( again.Active ).toBe( true );
-			expect( again.LegacyTransform.Position.ToTuple() ).toEqual( [4, 5, 6] );
+			expect( again.Transform.Position.ToTuple() ).toEqual( [4, 5, 6] );
 			expect( again.RequireComponent( Probe ).log )
 				.toEqual( ["disable", "enable"] );
 			expect( pool.TotalCount ).toBe( 1 );
@@ -306,7 +306,7 @@ describe( "EntityPool", () => {
 
 		const c = pool.Acquire( new Vec3( 9, 9, 9 ) );
 		expect( c ).toBe( a );
-		expect( c.LegacyTransform.Position.ToTuple() ).toEqual( [9, 9, 9] );
+		expect( c.Transform.Position.ToTuple() ).toEqual( [9, 9, 9] );
 		expect( [pool.ActiveCount, pool.TotalCount] ).toEqual( [2, 2] );
 		expect( pool.Acquire( new Vec3() ) ).toBe( b );
 	} );
@@ -378,7 +378,7 @@ describe( "projectiles from a pool", () => {
 		);
 		const shoot = () => {
 			const bullet = pool.Acquire(
-				new Vec3( 0, 1, 0 ),
+				new Vec3( 0, 0, 1 ),
 				( e ) => e.RequireComponent( Projectile ).Velocity
 					.Set( 0, 50, 0 ),
 			);

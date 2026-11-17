@@ -10,7 +10,6 @@ import {
 import { EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Projectile } from "@cse/core/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "@cse/core/Engine/Components/Sdf/SdfSplat";
-import { Vec3 } from "@cse/core/Engine/Math/Vec3";
 import { ALL_LAYERS } from "@cse/sdf";
 
 /**
@@ -75,7 +74,7 @@ export class SplatGun extends Component {
 		const pitch = this.Pitch + ( ( n * 5 ) % 7 ) * 0.03 * this.Spread;
 		const own = !this.Carve && n % 2 === 1;
 
-		this._pool!.Acquire( this.LegacyTransform.Position.Clone(), ( entity ) => {
+		this._pool!.Acquire( this.Transform.Position.Clone(), ( entity ) => {
 			entity.RequireComponent( Projectile ).Velocity.Set(
 				Math.sin( yaw ) * this.Speed,
 				Math.cos( yaw ) * this.Speed,
