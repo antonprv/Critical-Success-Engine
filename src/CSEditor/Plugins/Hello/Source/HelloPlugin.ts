@@ -5,11 +5,13 @@ import type { EditorPlugin, EditorPluginHost } from "../../../Modules/Shell/Sour
 
 const TabId = "hello";
 
-/** Sample plugin: one Hello tab. Toggle Editor.Plugins.Hello without editing the shell. */
+/** Sample plugin: a live project plugin with an independent palette shortcut. */
 export const HelloPlugin: EditorPlugin = {
 	Id: "Hello",
 	Label: "Hello",
 	EnabledByDefault: true,
+	Version: "1.0.0",
+	Author: "Anton Piruev",
 	main(host: EditorPluginHost): void {
 		host.AddTab({
 			Id: TabId,

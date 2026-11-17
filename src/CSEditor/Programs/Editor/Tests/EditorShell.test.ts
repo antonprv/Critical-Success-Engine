@@ -21,6 +21,9 @@ import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
 import ViewportHost from "../UIComponents/ViewportHost.vue";
+import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
+import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 
 const Content = join(import.meta.dirname, "../Content/UI");
@@ -59,6 +62,9 @@ async function Open(backend: KeepingBackend) {
 			"PluginSurface.vue": { default: PluginSurface },
 			"SceneMap.vue": { default: SceneMap },
 			"ViewportHost.vue": { default: ViewportHost },
+			"PreferencesTabs.vue": { default: PreferencesTabs },
+			"InputMapsPanel.vue": { default: InputMapsPanel },
+			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
 		},
 		Main: async () => { await Application.Run(Probe, "EditorShell"); },
 	});
@@ -77,6 +83,43 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("toggles project plugins live independently from palette pins and retains state after a write conflict", async () => {
+		let stored: string | undefined;
+		let conflict = false;
+		vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+			if (!init) return new Response(stored);
+			const body = JSON.parse(init.body as string) as { Path: string; Text: string; Expected?: string; };
+			if (conflict || (url === "/cse-text" && body.Expected !== stored)) return Response.json({ Error: "The file changed on disk." }, { status: 409 });
+			stored = body.Text; return Response.json({ Path: body.Path });
+		}));
+		const first = await Open(new KeepingBackend({ "Editor.ToolPalette.Hello": false }));
+		try {
+			await first.form.LoadProjectPlugins([]);
+			first.form.SelectEntity("Lamp");
+			const graph = first.doc.Controller("GraphList");
+			expect(first.form.PluginOn("Hello")).toBe(true);
+			expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
+			Click(first.doc, "tool-plugin-Hello");
+			const detached = first.doc.Dialogs!.Open.at(-1)!.Document!;
+			expect(detached.Closed).toBe(false);
+			await first.form.SetPluginEnabled("Hello", false);
+			await flushPromises();
+			expect(detached.Closed).toBe(true);
+			expect(first.form.PluginOn("Hello")).toBe(false);
+			expect(JSON.parse(stored!).Enabled.Hello).toBe(false);
+			await first.form.SetPluginEnabled("Hello", true);
+			await first.form.SetPluginEnabled("Hello", true);
+			expect(first.form.PluginOn("Hello")).toBe(true);
+			expect(first.doc.Controller("GraphList")).toBe(graph);
+			expect(first.form.PluginPinned("Hello")).toBe(false);
+			expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
+			conflict = true;
+			await expect(first.form.SetPluginEnabled("Hello", false)).rejects.toThrow("changed on disk");
+			expect(first.form.PluginOn("Hello")).toBe(true);
+			expect(JSON.parse(stored!).Enabled.Hello).toBe(true);
+		} finally { first.unmount(); }
+	});
+
 	it("keeps tools available outside the palette and protects unsaved modal edits", async () => {
 		const first = await Open(new KeepingBackend({}));
 		try {
@@ -262,9 +305,9 @@ describe("editor shell", () => {
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(false);
 		expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
-		expect(Status(first.doc)).toContain("unloaded");
+		expect(first.form.PluginOn("Hello")).toBe(true);
 		await TogglePalette(first.form, "Hello");
-		expect(Status(first.doc)).toContain("loaded");
+		expect(first.form.PluginOn("Hello")).toBe(true);
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
 		first.form.LoadPlugins();
 		expect(first.form.PluginOn("Hello")).toBe(true);
@@ -274,6 +317,7 @@ describe("editor shell", () => {
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnEditor").Events.Emit("click");
 		first.form.PluginHost().RemoveTab("hello");
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(false);
+		first.form.PluginHost("Hello").AddTab({ Id: "hello", Label: "Hello", Text: "Hello from the sample editor plugin." });
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnMove").Events.Emit("click");
 		expect(Status(first.doc)).toBe("Move");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnRotate").Events.Emit("click");
@@ -308,7 +352,7 @@ describe("editor shell", () => {
 		await TogglePalette(first.form, "Hello");
 		expect(first.doc.Controller<{ Visible: boolean; }>("BtnPlugin").Visible).toBe(true);
 		first.form.ShowWorkspace("code");
-		expect(Status(first.doc)).toContain("loaded");
+		expect(first.form.PluginOn("Hello")).toBe(true);
 		await TogglePalette(first.form, "Code");
 		expect(first.doc.Controller<WindowController>("WorkspaceBar").Visible).toBe(true);
 		first.doc.Controller<MenuController>("Menu").Events.Emit("invoke", { Id: "ws-edit", Label: "Editor", Checked: false });

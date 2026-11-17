@@ -40,6 +40,8 @@ export interface ActionBinding {
 	/** Main and spare key or mouse button; "" binds nothing. */
 	Keyboard: [string, string];
 	Gamepad: string;
+	/** Extra keyboard, mouse or gamepad codes authored in the input map. */
+	Additional?: string[];
 }
 
 /** Which on-screen control presses an action in the touch scheme. */
@@ -126,6 +128,14 @@ function ReadAction( raw: unknown, map: string ): ActionDefinition {
 		);
 	}
 	const touch = raw["Touch"];
+	const additional = binding["Additional"];
+
+	if ( additional !== undefined && ( !Array.isArray( additional )
+		|| !additional.every( ( code ) => typeof code === "string" ) ) ) {
+		throw new ManifestError(
+			`"${ name }" in "${ map }" has invalid additional bindings`,
+		);
+	}
 
 	if ( touch !== undefined && !TouchKinds.includes( touch as TouchKind ) ) {
 		throw new ManifestError(
@@ -139,6 +149,9 @@ function ReadAction( raw: unknown, map: string ): ActionDefinition {
 		Default: {
 			Keyboard: [Text( keys[0], "" ), Text( keys[1], "" )],
 			Gamepad: Text( binding["Gamepad"], "" ),
+			...( additional === undefined
+				? {}
+				: { Additional: [...additional as string[]] } ),
 		},
 		...( touch === undefined ? {} : { Touch: touch as TouchKind } ),
 	};
@@ -226,6 +239,9 @@ export function ParseInputManifest( text: string ): InputManifest {
 const Copy = ( binding: ActionBinding ): ActionBinding => ( {
 	Keyboard: [binding.Keyboard[0], binding.Keyboard[1]],
 	Gamepad: binding.Gamepad,
+	...( binding.Additional === undefined
+		? {}
+		: { Additional: [...binding.Additional] } ),
 } );
 
 /** An action bound to nothing. */
@@ -261,7 +277,11 @@ export class InputMap {
 		if ( !codes ) {
 			const binding = this._bindings.get( name );
 			codes = binding
-				? [...binding.Keyboard, binding.Gamepad].filter(
+				? [
+					...binding.Keyboard,
+					binding.Gamepad,
+					...( binding.Additional ?? [] ),
+				].filter(
 					( code ) => code !== "",
 				)
 				: NoCodes;
@@ -319,8 +339,13 @@ export class InputMap {
 				&& binding.Keyboard.every(
 					( code ) => typeof code === "string",
 				) && typeof binding.Gamepad === "string";
+			const additionalValid = binding?.Additional === undefined
+				|| ( Array.isArray( binding.Additional )
+					&& binding.Additional.every(
+						( code ) => typeof code === "string",
+					) );
 
-			if ( valid ) {
+			if ( valid && additionalValid ) {
 				this._bindings.set( name, Copy( binding ) );
 				this._codes.delete( name );
 			}

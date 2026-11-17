@@ -13,6 +13,7 @@ export async function main(): Promise<void> {
 		if (!response.ok || !ActiveEditor) return;
 		const project = await response.json() as { Name?: string; Content?: string[]; Source?: string[]; };
 		if (project.Name) ActiveEditor.ShowProject(project.Name, project.Content ?? [], project.Source ?? []);
+		if (ActiveEditor) await ActiveEditor.LoadProjectPlugins(project.Content ?? []);
 		if (ActiveEditor) await ActiveEditor.OpenScene();
 		const types = await fetch("/cse-types.json");
 		if (types.ok && ActiveEditor) {

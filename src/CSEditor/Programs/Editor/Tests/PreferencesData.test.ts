@@ -4,7 +4,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { CheckInput, InputFile } from "../Source/PreferencesData";
 import { ParseGraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
-import { ParseLayout } from "@cse/ui";
+import { ParseLayout, ProjectWidgets } from "@cse/ui";
+import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
+import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import editorPreferences from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectPreferences from "../Content/UI/ProjectPreferences.ui.json?raw";
 
@@ -12,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("loads both preference documents through the shared designer parser", () => {
 	expect(ParseLayout(editorPreferences).Name).toBe("Editor Preferences");
-	expect(ParseLayout(projectPreferences).Name).toBe("Project Preferences");
+	expect(ParseLayout(projectPreferences, ProjectWidgets({ "PreferencesTabs.vue": { default: PreferencesTabs }, "InputMapsPanel.vue": { default: InputMapsPanel }, "ProjectPluginsPanel.vue": { default: ProjectPluginsPanel } })).Name).toBe("Project Preferences");
 });
 
 it("preserves unknown input fields and the original text until an action is edited", async () => {

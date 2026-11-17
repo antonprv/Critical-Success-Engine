@@ -7,8 +7,8 @@
     "Type": "canvas",
     "X": 0,
     "Y": 0,
-    "Width": 936,
-    "Height": 720,
+    "Width": 1120,
+    "Height": 800,
     "Props": {
       "Fill": "none"
     },
@@ -18,8 +18,8 @@
         "Type": "window",
         "X": 0,
         "Y": 0,
-        "Width": 936,
-        "Height": 720,
+        "Width": 1120,
+        "Height": 800,
         "Props": {
           "Title": "Project Preferences",
           "Closable": true,
@@ -30,10 +30,21 @@
         },
         "Children": [
           {
+            "Name": "ProjectTabs",
+            "Type": "project:PreferencesTabs",
+            "X": 16,
+            "Y": 8,
+            "Width": 1088,
+            "Height": 40,
+            "AnchorX": "stretch",
+            "Right": 16,
+            "Props": {}
+          },
+          {
             "Name": "Filter",
             "Type": "textbox",
             "X": 16,
-            "Y": 8,
+            "Y": 56,
             "Width": 888,
             "Height": 32,
             "Props": {
@@ -47,15 +58,14 @@
             "Name": "Categories",
             "Type": "listbox",
             "X": 16,
-            "Y": 56,
-            "Width": 184,
+            "Y": 104,
+            "Width": 216,
             "Height": 552,
             "Props": {
               "Items": [
-                "Graphics",
-                "Input"
+                "Graphics"
               ],
-              "Header": "Settings"
+              "Header": "Rendering"
             },
             "AnchorY": "stretch",
             "Bottom": 80
@@ -63,9 +73,9 @@
           {
             "Name": "GraphicsPage",
             "Type": "window",
-            "X": 216,
-            "Y": 56,
-            "Width": 688,
+            "X": 248,
+            "Y": 104,
+            "Width": 856,
             "Height": 552,
             "Props": {
               "Title": "GraphicsPage",
@@ -179,10 +189,14 @@
           {
             "Name": "InputPage",
             "Type": "window",
-            "X": 216,
+            "X": 16,
             "Y": 56,
-            "Width": 688,
-            "Height": 552,
+            "Width": 1088,
+            "Height": 652,
+            "AnchorX": "stretch",
+            "Right": 16,
+            "AnchorY": "stretch",
+            "Bottom": 80,
             "Props": {
               "Title": "InputPage",
               "Frameless": true,
@@ -194,424 +208,59 @@
             },
             "Children": [
               {
-                "Name": "InputTitle",
-                "Type": "label",
-                "X": 16,
-                "Y": 8,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Input",
-                  "FontSize": 14,
-                  "Bold": true
-                }
-              },
-              {
-                "Name": "ManifestLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 40,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Input file",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Manifest",
-                "Type": "combobox",
-                "X": 264,
-                "Y": 40,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Options": [],
-                  "Selected": -1
-                },
+                "Name": "InputMaps",
+                "Type": "project:InputMapsPanel",
+                "X": 0,
+                "Y": 0,
+                "Width": 1088,
+                "Height": 600,
                 "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "MapLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 80,
-                "Width": 216,
-                "Height": 24,
+                "Right": 0,
+                "AnchorY": "stretch",
+                "Bottom": 0,
                 "Props": {
-                  "Text": "Action map",
-                  "FontSize": 14,
-                  "Bold": false
+                  "value": "[]"
                 }
-              },
-              {
-                "Name": "Map",
-                "Type": "combobox",
-                "X": 264,
-                "Y": 80,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Options": [],
-                  "Selected": -1
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "ActionSelectorLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 120,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Action",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Action",
-                "Type": "combobox",
-                "X": 264,
-                "Y": 120,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Options": [],
-                  "Selected": -1
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "ActionNameLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 240,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Name",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "ActionName",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 240,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": ""
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "ActionLabelLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 280,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Label",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "ActionLabel",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 280,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": ""
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "CategoryLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 320,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Category",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Category",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 320,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": ""
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "PrimaryLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 360,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Primary key / mouse",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Primary",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 360,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": "",
-                  "Placeholder": "KeyW, Space, Mouse0\u2026"
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "SecondaryLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 400,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Secondary key / mouse",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Secondary",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 400,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": ""
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "GamepadLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 440,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Gamepad",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Gamepad",
-                "Type": "combobox",
-                "X": 264,
-                "Y": 440,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Options": [],
-                  "Selected": -1
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "TouchLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 480,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Touch control",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "Touch",
-                "Type": "combobox",
-                "X": 264,
-                "Y": 480,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Options": [
-                    "Automatic",
-                    "MoveStick",
-                    "LookStick",
-                    "Button",
-                    "None"
-                  ],
-                  "Selected": 0
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "AddMap",
-                "Type": "button",
-                "X": 32,
-                "Y": 528,
-                "Width": 120,
-                "Height": 32,
-                "Props": {
-                  "Text": "Add map"
-                }
-              },
-              {
-                "Name": "RemoveMap",
-                "Type": "button",
-                "X": 160,
-                "Y": 528,
-                "Width": 120,
-                "Height": 32,
-                "Props": {
-                  "Text": "Remove map"
-                }
-              },
-              {
-                "Name": "DefaultMap",
-                "Type": "button",
-                "X": 288,
-                "Y": 528,
-                "Width": 144,
-                "Height": 32,
-                "Props": {
-                  "Text": "Set default"
-                }
-              },
-              {
-                "Name": "AddAction",
-                "Type": "button",
-                "X": 32,
-                "Y": 568,
-                "Width": 120,
-                "Height": 32,
-                "Props": {
-                  "Text": "Add action"
-                }
-              },
-              {
-                "Name": "RemoveAction",
-                "Type": "button",
-                "X": 160,
-                "Y": 568,
-                "Width": 120,
-                "Height": 32,
-                "Props": {
-                  "Text": "Remove action"
-                }
-              },
-              {
-                "Name": "RecordPrimary",
-                "Type": "button",
-                "X": 288,
-                "Y": 568,
-                "Width": 144,
-                "Height": 32,
-                "Props": {
-                  "Text": "Record key"
-                }
-              },
-              {
-                "Name": "InputHint",
-                "Type": "label",
-                "X": 32,
-                "Y": 616,
-                "Width": 560,
-                "Height": 24,
-                "Props": {
-                  "Text": "Record key: press a key or mouse button. Escape cancels.",
-                  "FontSize": 14,
-                  "Bold": false
-                }
-              },
-              {
-                "Name": "InputNameLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 160,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Input name",
-                  "FontSize": 14
-                }
-              },
-              {
-                "Name": "InputName",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 160,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": ""
-                },
-                "AnchorX": "stretch",
-                "Right": 16
-              },
-              {
-                "Name": "MapNameLabel",
-                "Type": "label",
-                "X": 32,
-                "Y": 200,
-                "Width": 216,
-                "Height": 24,
-                "Props": {
-                  "Text": "Map name",
-                  "FontSize": 14
-                }
-              },
-              {
-                "Name": "MapName",
-                "Type": "textbox",
-                "X": 264,
-                "Y": 200,
-                "Width": 320,
-                "Height": 32,
-                "Props": {
-                  "Text": ""
-                },
-                "AnchorX": "stretch",
-                "Right": 16
               }
-            ],
+            ]
+          },
+          {
+            "Name": "PluginsPage",
+            "Type": "window",
+            "X": 16,
+            "Y": 56,
+            "Width": 1088,
+            "Height": 652,
             "AnchorX": "stretch",
             "Right": 16,
             "AnchorY": "stretch",
-            "Bottom": 80
+            "Bottom": 80,
+            "Props": {
+              "Title": "PluginsPage",
+              "Frameless": true,
+              "Closable": false,
+              "Minimizable": false,
+              "Maximizable": false,
+              "Resizable": false,
+              "Visible": false
+            },
+            "Children": [
+              {
+                "Name": "ProjectPlugins",
+                "Type": "project:ProjectPluginsPanel",
+                "X": 0,
+                "Y": 0,
+                "Width": 1088,
+                "Height": 600,
+                "AnchorX": "stretch",
+                "Right": 0,
+                "AnchorY": "stretch",
+                "Bottom": 0,
+                "Props": {
+                  "value": "[]"
+                }
+              }
+            ]
           },
           {
             "Name": "Feedback",

@@ -14,6 +14,9 @@ import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
 import ViewportHost from "../UIComponents/ViewportHost.vue";
+import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
+import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
 import editorText from "../Content/UI/EditorShell.ui.json?raw";
 import editorPreferencesText from "../Content/UI/EditorPreferences.ui.json?raw";
@@ -64,6 +67,9 @@ void StartProgram(document.getElementById("program")!, {
 		"PluginSurface.vue": { default: PluginSurface },
 		"SceneMap.vue": { default: SceneMap },
 		"ViewportHost.vue": { default: ViewportHost },
+		"PreferencesTabs.vue": { default: PreferencesTabs },
+		"InputMapsPanel.vue": { default: InputMapsPanel },
+		"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
 	},
 	Main: main,
 }).then(() => {

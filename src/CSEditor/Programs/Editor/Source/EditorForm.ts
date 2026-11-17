@@ -20,6 +20,7 @@ import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 
 import { Preferences } from "./Preferences";
+import { EditorPluginsPath, PluginSettingsFile, type PluginPreference } from "./ProjectPlugins";
 import { FocusModal } from "./ModalFocus";
 import toolWindowText from "../Content/UI/ToolWindow.ui.json?raw";
 
@@ -88,6 +89,7 @@ type PlayState = "stopped" | "running" | "paused";
 export class EditorForm extends Form {
 	private _space = "edit";
 	private _toolDocument: UiDocument | null = null;
+	private _toolPluginId = "";
 	private _codePath = "";
 	private _play: PlayState = "stopped";
 	private _console = false;
@@ -108,6 +110,9 @@ export class EditorForm extends Form {
 	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private _pluginTab: PluginTab | null = null;
+	private _pluginTabOwner = "";
+	private _projectPlugins = PluginSettingsFile();
+	private _pluginSettingsLoaded = false;
 	private readonly _loadedPlugins = new Set<string>();
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
@@ -234,7 +239,7 @@ export class EditorForm extends Form {
 		}, { signal: this._keys.signal });
 	}
 
-	public override OnDisposed(): void { this._keys.abort(); }
+	public override OnDisposed(): void { this._keys.abort(); for (const plugin of PluginCatalog) if (this._loadedPlugins.has(plugin.Id)) plugin.close(this.PluginHost(plugin.Id)); this._loadedPlugins.clear(); }
 
 	private BuildMenu(theme: number): void {
 		const layouts = this.Layouts();
@@ -274,7 +279,7 @@ export class EditorForm extends Form {
 			{ Id: "tools", Label: "&Tools", Items: [
 				{ Id: "tool-design", Label: "&UI Designer..." },
 				{ Id: "tool-code", Label: "&Code..." },
-				...PluginCatalog.map((plugin) => ({ Id: `tool-plugin-${plugin.Id}`, Label: `${plugin.Label}...` })),
+				...PluginCatalog.map((plugin) => ({ Id: `tool-plugin-${plugin.Id}`, Label: `${plugin.Label}...`, Disabled: !this.PluginOn(plugin.Id) })),
 			] },
 			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({
 				Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme,
@@ -435,7 +440,7 @@ export class EditorForm extends Form {
 		const pluginOn = plugin !== null;
 		this.Widget<WindowController>("PluginSpace").SetVisible(pluginOn);
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
-		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
+		this.Widget<ButtonController>("BtnPlugin").SetVisible(this.PluginTabPinned());
 		this.Code().SetProp("active", false);
 		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
@@ -448,16 +453,16 @@ export class EditorForm extends Form {
 
 	/** Hides the centered buttons while Editor is the only workspace left on. */
 	private ApplyWorkspaces(): void {
-		const onPlugin = this._pluginTab !== null && this._space === this._pluginTab.Id;
+		const onPlugin = this.PluginTabPinned() && this._space === this._pluginTab!.Id;
 		const onFixed = Workspaces.some((space) => space.Id === this._space && this.WorkspaceOn(space.Id));
 		if (!onPlugin && !onFixed) this.ShowWorkspace("edit");
-		const several = Workspaces.filter((space) => this.WorkspaceOn(space.Id)).length + (this._pluginTab ? 1 : 0) > 1;
+		const several = Workspaces.filter((space) => this.WorkspaceOn(space.Id)).length + (this.PluginTabPinned() ? 1 : 0) > 1;
 		this.Widget<WindowController>("WorkspaceBar").SetVisible(several);
 		for (const space of Workspaces) {
 			this.Widget<ButtonController>(space.Button).SetVisible(this.WorkspaceOn(space.Id));
 			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === this._space;
 		}
-		this.Widget<ButtonController>("BtnPlugin").SetVisible(this._pluginTab !== null);
+		this.Widget<ButtonController>("BtnPlugin").SetVisible(this.PluginTabPinned());
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = onPlugin;
 		if (this._pluginTab) this.Widget<ButtonController>("BtnPlugin").Label = this._pluginTab.Label;
 	}
@@ -473,14 +478,17 @@ export class EditorForm extends Form {
 			Palette: [
 				{ Id: "Design", Label: "UI Designer", On: this.WorkspaceOn("design") },
 				{ Id: "Code", Label: "Code", On: this.WorkspaceOn("code") },
-				...PluginCatalog.map((plugin) => ({ Id: plugin.Id, Label: plugin.Label, On: this.PluginOn(plugin.Id) })),
+				...PluginCatalog.map((plugin) => ({ Id: plugin.Id, Label: plugin.Label, On: this.PluginPinned(plugin.Id) })),
 			],
+			LoadPlugins: (content) => this.LoadProjectPlugins(content),
+			Plugins: () => this.PluginPreferences(),
+			TogglePlugin: (id, enabled) => this.SetPluginEnabled(id, enabled),
 			SaveEditor: async (font, palette) => {
 				this.Settings.Set("Editor.FontSize", font);
 				this.Settings.Set("Editor.Workspace.Design", palette["Design"] === true);
 				this.Settings.Set("Editor.Workspace.Code", palette["Code"] === true);
-				for (const plugin of PluginCatalog) this.Settings.Set(`Editor.Plugins.${plugin.Id}`, palette[plugin.Id] === true);
-				this.ApplyFontSize(); this.LoadPlugins(); this.ApplyWorkspaces();
+				for (const plugin of PluginCatalog) this.Settings.Set(`Editor.ToolPalette.${plugin.Id}`, palette[plugin.Id] === true);
+				this.ApplyFontSize(); this.ApplyWorkspaces();
 				await this.Settings.Flush();
 			},
 		});
@@ -505,7 +513,12 @@ export class EditorForm extends Form {
 		}
 		const plugin = PluginCatalog.find((entry) => entry.Id === id.replace(/^plugin-/, ""));
 		if (!plugin) return;
-		if (this.PluginOn(plugin.Id) && this._pluginTab) { this.ShowWorkspace(this._pluginTab.Id); return; }
+		if (!this.PluginOn(plugin.Id)) { this.Status(`Enable ${plugin.Label} in Project Preferences.`); return; }
+		if (this._pluginTab) {
+			if (this.PluginPinned(plugin.Id)) this.ShowWorkspace(this._pluginTab.Id);
+			else { this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: this._pluginTab.Text }); this._toolPluginId = plugin.Id; }
+			return;
+		}
 		let tab: PluginTab | null = null;
 		const host: EditorPluginHost = { AddTab: (value) => { tab = value; }, RemoveTab: () => undefined, Status: (text) => this.Status(text) };
 		plugin.main(host);
@@ -527,7 +540,7 @@ export class EditorForm extends Form {
 		const content = frame.Children[0];
 		content.Name = name; content.Type = type; content.Props = props;
 
-		void this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets)).then(() => { this._toolDocument = null; });
+		void this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets)).then(() => { this._toolDocument = null; this._toolPluginId = ""; });
 		this._toolDocument = this.Document.Dialogs!.Open.at(-1)!.Document!;
 		// Host-only properties intentionally stay out of the designer's public schema.
 		for (const [key, value] of Object.entries(props)) this._toolDocument.Controller<ProjectProp>(name).SetProp(key, value);
@@ -547,14 +560,15 @@ export class EditorForm extends Form {
 
 	/** Loads enabled plugins from the catalog. Settings toggle them without editing this file. */
 	public LoadPlugins(): void {
-		const host = this.PluginHost();
 		for (const plugin of PluginCatalog) {
+			const host = this.PluginHost(plugin.Id);
 			const on = this.PluginOn(plugin.Id);
 			const loaded = this._loadedPlugins.has(plugin.Id);
 			if (on && !loaded) {
 				plugin.main(host);
 				this._loadedPlugins.add(plugin.Id);
 			} else if (!on && loaded) {
+				if (this._toolPluginId === plugin.Id) this._toolDocument?.Close();
 				plugin.close(host);
 				this._loadedPlugins.delete(plugin.Id);
 			}
@@ -565,14 +579,48 @@ export class EditorForm extends Form {
 	public PluginOn(id: string): boolean {
 		const plugin = PluginCatalog.find((entry) => entry.Id === id);
 		if (!plugin) return false;
-		return this.Settings.Get(`Editor.Plugins.${id}`, plugin.EnabledByDefault) === true;
+		return this._projectPlugins.Value.Enabled[id] ?? plugin.EnabledByDefault;
+	}
+
+	public PluginPinned(id: string): boolean {
+		const plugin = PluginCatalog.find((entry) => entry.Id === id);
+		return this.Settings.Get(`Editor.ToolPalette.${id}`, this.Settings.Get(`Editor.Plugins.${id}`, plugin?.EnabledByDefault ?? true)) === true;
+	}
+	private PluginTabPinned(): boolean { return this._pluginTab !== null && this.PluginPinned(this._pluginTabOwner); }
+
+	public PluginPreferences(): PluginPreference[] {
+		return PluginCatalog.map((plugin) => ({ Id: plugin.Id, Label: plugin.Label, Version: plugin.Version ?? "", Author: plugin.Author ?? "", Enabled: this.PluginOn(plugin.Id) }));
+	}
+
+	public async LoadProjectPlugins(content: readonly string[]): Promise<void> {
+		const settings = PluginSettingsFile();
+		if (content.includes(EditorPluginsPath)) await settings.Load();
+		this._projectPlugins = settings;
+		this._pluginSettingsLoaded = true;
+		this.LoadPlugins(); this.BuildMenu(this.ThemeIndex());
+	}
+
+	public async SetPluginEnabled(id: string, enabled: boolean): Promise<void> {
+		if (!this._pluginSettingsLoaded) throw new Error("Open a project before changing its plugins.");
+		if (!PluginCatalog.some((plugin) => plugin.Id === id) || typeof enabled !== "boolean") throw new Error("That editor plugin is not installed.");
+		if (this.PluginOn(id) === enabled) return;
+		const previous = this._projectPlugins.Value.Enabled[id];
+		this._projectPlugins.Value.Enabled[id] = enabled;
+		try { await this._projectPlugins.Save(); }
+		catch (error) {
+			if (previous === undefined) delete this._projectPlugins.Value.Enabled[id];
+			else this._projectPlugins.Value.Enabled[id] = previous;
+			throw error;
+		}
+		this.LoadPlugins(); this.BuildMenu(this.ThemeIndex());
 	}
 
 	/** Host surface passed to plugins. Tests call it to cover add/remove edges. */
-	public PluginHost(): EditorPluginHost {
+	public PluginHost(owner = ""): EditorPluginHost {
 		return {
 			AddTab: (tab) => {
 				this._pluginTab = tab;
+				this._pluginTabOwner = owner;
 				this.Widget<ProjectProp>("PluginSurface").SetProp("text", tab.Text);
 				this.Widget<ButtonController>("BtnPlugin").Label = tab.Label;
 				this.Widget<ButtonController>("BtnPlugin").SetVisible(true);

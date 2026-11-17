@@ -8,9 +8,11 @@
 .win-root [data-name="WorkspaceButtons"] .win-bar .win-button { font-size: var(--editor-font-size, 14px); }
 [data-name="PreferencesWindow"] > .win-window { box-shadow: 0 16px 32px #0006; }
 [data-name="PreferencesWindow"] .win-window__body { padding: 0; }
+[data-name="PreferencesWindow"] .win-layout__node--window { pointer-events: none; }
+[data-name="PreferencesWindow"] .win-layout__node--window > .win-window { pointer-events: auto; }
 [data-name="PreferencesWindow"] [data-name="Categories"] { border-right: 1px solid var(--kit-line, var(--bb-line, var(--shadow))); }
 [data-name="PreferencesWindow"] :is([data-name="EditorPage"], [data-name="PalettePage"], [data-name="GraphicsPage"], [data-name="InputPage"]) .win-window__body { overflow: auto; }
-[data-name="InputPage"] .win-window__body > .win-layout__container { min-height: 704px; }
+[data-name="PreferencesWindow"] :is([data-name="InputPage"], [data-name="PluginsPage"]) .win-window__body { overflow: hidden; }
 [data-name="PreferencesWindow"] .win-layout__label { font-size: var(--editor-font-size, 14px) !important; }
 .win-root .win-listview__cell { font-size: var(--editor-font-size, 14px); }
 [data-name="PreferencesWindow"] .win-spinner { width: 100%; }

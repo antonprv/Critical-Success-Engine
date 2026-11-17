@@ -20,6 +20,8 @@ export interface EditorPlugin {
 	Id: string;
 	Label: string;
 	EnabledByDefault: boolean;
+	Version?: string;
+	Author?: string;
 	main(host: EditorPluginHost): void;
 	close(host: EditorPluginHost): void;
 }
