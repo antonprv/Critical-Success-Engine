@@ -502,7 +502,7 @@ describe( "SceneManager - the corners", () => {
 		const loaded = context.World.FindByName( "Platform" )!;
 		expect( loaded.LegacyTransform.Position.ToTuple() ).toEqual( [3, 7, -5] );
 		expect( loaded.LegacyTransform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
-		expect( loaded.GetComponent( MeshRenderer )?.Mesh ).toEqual( Meshes.Box( 2, 1, 4 ) );
+		expect( loaded.GetComponent( MeshRenderer )?.Mesh ).toEqual( Meshes.Box( 2, 4, 1 ) );
 		expect( loaded.GetComponent( StaticBody )?.Shape ).toEqual( Shapes.Box( 2, 4, 1 ) );
 		expect( source.gravity ).toEqual( [0, 0, -12] );
 		expect( entity.position ).toEqual( [3, 5, 7] );

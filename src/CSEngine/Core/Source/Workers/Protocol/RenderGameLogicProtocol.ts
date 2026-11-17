@@ -45,6 +45,7 @@ export type GameLogicToRenderMessage =
 		entityId: number;
 		/** Its pose slot: what a frame names it by (Transform.Slot). */
 		slot?: number;
+		/** Internal geometry remains version 1; basis marks only the pose. */
 		mesh: MeshDescriptor;
 		transform: FlatTransform;
 		basis?: "blender";

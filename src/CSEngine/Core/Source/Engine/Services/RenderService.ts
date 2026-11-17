@@ -18,6 +18,7 @@ import {
 import { SyncTracker } from "../Core/SyncTracker";
 import type { Vec3Tuple } from "../Math/Vec3";
 import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
+import { LegacyRenderMesh } from "./RenderMeshBasis";
 import type { PhysicsRenderBinding } from "./PhysicsService";
 
 const EmptyBindings = new Float64Array( 0 );
@@ -95,7 +96,28 @@ export class RenderService {
 		this._port.postMessage( message, transfer );
 	}
 
+	/** Native Blender pose and geometry; capsule/cylinder local Z. */
 	public Spawn(
+		entityId: number,
+		mesh: MeshDescriptor,
+		transform: FlatTransform,
+		color?: Vec3Tuple,
+		slot?: number,
+	): void {
+		const pose: FlatTransform = [...transform];
+		this.Post( {
+			operation: RendOpType.SpawnEntity,
+			entityId,
+			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
+			mesh: LegacyRenderMesh( mesh ),
+			transform: pose,
+			basis: "blender",
+			...( color ? { color } : {} ),
+		} );
+	}
+
+	/** Explicit version-1 pose and geometry adapter. */
+	public SpawnLegacy(
 		entityId: number,
 		mesh: MeshDescriptor,
 		transform: FlatTransform,

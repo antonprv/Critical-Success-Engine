@@ -13,18 +13,18 @@ import type {
 type Tuple3 = [number, number, number];
 
 /**
- * Collision shape builders - dimension conventions match the Godot shapes the
- * Start project was built around.
+ * Collision shape builders. Native values use Blender XYZ and local Z for
+ * capsule/cylinder height. Scene property versions also preserve old authoring.
  */
 export const Shapes = {
 	/** Full extents (like Godot's BoxShape3D.Size). */
 	Box: (
-		width: number,
-		height: number,
-		depth: number,
+		xExtent: number,
+		yExtent: number,
+		zExtent: number,
 	): PhysicsShapeDescriptor => ( {
 		shape: PhysShape.Box,
-		size: [width, height, depth],
+		size: [xExtent, yExtent, zExtent],
 	} ),
 
 	Sphere: ( radius: number ): PhysicsShapeDescriptor => ( {
@@ -65,11 +65,15 @@ export const Shapes = {
 	} ),
 };
 
-/** Visual mesh builders. */
+/** Visual mesh builders in the same authored basis as their physics shapes. */
 export const Meshes = {
-	Box: ( width: number, height: number, depth: number ): MeshDescriptor => ( {
+	Box: (
+		xExtent: number,
+		yExtent: number,
+		zExtent: number,
+	): MeshDescriptor => ( {
 		shape: RendMesh.Box,
-		size: [width, height, depth],
+		size: [xExtent, yExtent, zExtent],
 	} ),
 	Sphere: ( radius: number ): MeshDescriptor => ( {
 		shape: RendMesh.Sphere,
@@ -92,8 +96,8 @@ export const Meshes = {
 };
 
 /**
- * Visual counterpart of a physics shape (same dimensions), so a scene never has
- * to repeat numbers twice.
+ * Visual counterpart in the input shape's coordinate basis, so a scene never
+ * has to repeat numbers twice.
  */
 export function MeshForShape( shape: PhysicsShapeDescriptor ): MeshDescriptor
 	| null {

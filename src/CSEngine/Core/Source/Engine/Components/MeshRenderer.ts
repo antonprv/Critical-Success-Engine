@@ -5,9 +5,8 @@ import type {
 	MeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { Component } from "../Core/Component";
-import { RendMesh } from "../../Workers/Common/CommonEnums";
 import type { Vec3Tuple } from "../Math/Vec3";
-import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../Math/WorldBasis";
+import { NativeRenderMesh } from "../Services/RenderMeshBasis";
 
 /**
  * Draws a mesh at the entity's transform. The mesh lives in the render worker;
@@ -15,13 +14,14 @@ import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../Math/WorldBasi
  * streams the entity's (interpolated) pose to it every frame.
  */
 export class MeshRenderer extends Component {
-	public static ToLegacySceneProps( props: Readonly<Record<string, unknown>> ): Record<string, unknown> {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
 		const mesh = props["Mesh"] as MeshDescriptor | null | undefined;
-		switch ( mesh?.shape ) {
-			case RendMesh.Box: return { ...props, Mesh: { ...mesh, size: BlenderToLegacyExtents( mesh.size ) } };
-			case RendMesh.Triangles: return { ...props, Mesh: { ...mesh, vertices: BlenderToLegacyPoints( mesh.vertices ) } };
-			default: return { ...props };
-		}
+
+		return mesh
+			? { ...props, Mesh: NativeRenderMesh( mesh ) }
+			: { ...props };
 	}
 
 	public Mesh: MeshDescriptor | null = null;
@@ -39,9 +39,9 @@ export class MeshRenderer extends Component {
 		this.Engine.Render.Spawn(
 			this.Entity.Id,
 			this.Mesh,
-			this.LegacyTransform.ToFlat(),
+			this.Transform.ToFlat(),
 			this.Color,
-			this.LegacyTransform.Slot,
+			this.Transform.Slot,
 		);
 		if ( !this.Visible ) {
 			this.Engine.Render.SetVisible( this.Entity.Id, false );
