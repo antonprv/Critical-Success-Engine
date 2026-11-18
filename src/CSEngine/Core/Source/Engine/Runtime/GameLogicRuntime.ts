@@ -42,7 +42,6 @@ import {
 	CAMERA_STRIDE,
 	TRANSFORM_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
-import { WriteLegacyPose } from "../Math/WorldBasis";
 import { PoseStride } from "../Core/TransformStore";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
@@ -835,11 +834,9 @@ export class GameLogicRuntime {
 		const camera = this._render.MainCamera?.GetPose( at ) ?? null;
 
 		// the SDF worker meshes around the camera
-		if ( camera?.basis === "blender" ) {
-			WriteLegacyPose( camera.transform, 0, this._sdfCameraPose, 0 );
-		}
-		this._sdf.Tick( camera?.basis === "blender"
-			? this._sdfCameraPose : camera?.transform ?? NoCameraPose );
+		this._sdf.Tick(
+			camera?.transform ?? NoCameraPose, camera?.basis ?? "legacy",
+		);
 		// nothing moved: the camera alone, in a small buffer (the large one
 		// stays for a frame that moves things)
 		if ( count === 0 ) {
@@ -862,9 +859,6 @@ export class GameLogicRuntime {
 
 	/** PostFrame's scratch: one pose. */
 	private readonly _pose = new Float64Array( 7 );
-
-	/** Explicit version-1 boundary for SDF authoring/streaming. */
-	private readonly _sdfCameraPose = new Float64Array( 7 );
 
 	/**
 	 * A frame buffer back: the camera-only ones to their own pool (a large

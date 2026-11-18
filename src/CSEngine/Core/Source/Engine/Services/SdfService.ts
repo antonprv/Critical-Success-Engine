@@ -24,6 +24,7 @@ import type { Vec3Tuple } from "../Math/Vec3";
 import {
 	BlenderToLegacyVector,
 	LegacyToBlenderVector,
+	WriteBlenderPose,
 } from "../Math/WorldBasis";
 
 /**
@@ -237,28 +238,40 @@ export class SdfService {
 	/**
 	 * Once per frame: the edits made since, and where to mesh - the camera,
 	 * or the point the scene's FocusAhead in front of it (the camera looks
-	 * along -Z).
+	 * along local +Y in Blender axes). Pass "legacy" for an older camera pose.
 	 */
-	public Tick( pose: ArrayLike<number> ): void {
+	public Tick(
+		pose: ArrayLike<number>,
+		basis: "blender" | "legacy" = "blender",
+	): void {
 		// a scene without an SDF world: nothing to tell its worker
 		if ( !this._world ) {
 			return;
 		}
-		// (0, 0, -ahead) turned by the camera's rotation, in place
+		if ( basis === "legacy" ) {
+			WriteBlenderPose( pose, 0, this._nativeCamera, 0 );
+			pose = this._nativeCamera;
+		}
+		// Rotate the local +Y offset and send the resulting point in worker
+		// axes.
 		const qx = pose[3]!,
 			qy = pose[4]!,
 			qz = pose[5]!,
 			qw = pose[6]!;
-		const vz = -this._focusAhead;
-		const tx = 2 * ( qy * vz ),
-			ty = 2 * ( -qx * vz );
+		const vy = this._focusAhead;
+		const tx = -2 * qz * vy,
+			tz = 2 * qx * vy;
 		const focus = this._focus;
 
-		focus[0] = pose[0]! + qw * tx - qz * ty;
-		focus[1] = pose[1]! + qw * ty + qz * tx;
-		focus[2] = pose[2]! + vz + ( qx * ty - qy * tx );
+		focus[0] = pose[0]! + ( qw * tx + qy * tz );
+		focus[1] = pose[2]! + ( qw * tz - qy * tx );
+		const y = pose[1]! + vy + ( qz * tx - qx * tz );
+
+		focus[2] = y === 0 ? 0 : -y;
 		this._client.Tick( focus );
 	}
+
+	private readonly _nativeCamera = new Float64Array( 7 );
 
 	// the camera's focus, written again each frame (the tick copies it)
 	private readonly _focus: [ number, number, number ] = [ 0, 0, 0 ];

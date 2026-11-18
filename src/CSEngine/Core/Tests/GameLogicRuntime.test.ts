@@ -201,7 +201,7 @@ describe( "GameLogicRuntime", () => {
 	} );
 
 	it(
-		"sends a native camera to render and a legacy copy to SDF",
+		"forwards the camera pose and its basis to SDF",
 		async () => {
 			await harness.BootToScene();
 			const context = harness.runtime.Context;
@@ -238,13 +238,17 @@ describe( "GameLogicRuntime", () => {
 			values.forEach(
 				( v, i ) => expect( v ).toBeCloseTo( pose.transform[i]!, 6 ),
 			);
-			const sdfPose = Array.from( tick.mock.calls[0]![0] );
-			const q = rotation.ToTuple();
-			const expected = [2, 5, -3, q[0], q[2], -q[1], q[3]];
-			sdfPose.forEach(
-				( v, i ) => expect( v ).toBeCloseTo( expected[i]!, 6 ),
-			);
+			expect( tick )
+				.toHaveBeenLastCalledWith( pose.transform, "blender" );
 			expect( pose.transform ).toEqual( before );
+			const legacy = { transform: pose.transform, fov: pose.fov };
+
+			context.Render.MainCamera = { GetPose: () => legacy };
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: 10 },
+			);
+			expect( tick )
+				.toHaveBeenLastCalledWith( legacy.transform, "legacy" );
 		},
 	);
 

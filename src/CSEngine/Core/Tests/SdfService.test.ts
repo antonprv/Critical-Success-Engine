@@ -58,7 +58,7 @@ describe( "SdfService", () => {
 		// one recent edit kept: the older folded
 		expect( sdf.Edits.Count ).toBe( 1 );
 		expect( sdf.Remove( hole.Id ) ).toBe( false );
-		sdf.Tick( [ 4, 5, 6, 0, 0, 0, 1 ] );
+		sdf.Tick( [ 4, -6, 5, 0, 0, 0, 1 ] );
 		expect( port.sent[1] )
 			.toMatchObject( { Type: "tick", Focus: [ 4, 5, 6 ] } );
 
@@ -180,13 +180,25 @@ describe( "SdfService", () => {
 
 		sdf.Load( { Base: { Url: "a.sdf" }, FocusAhead: 10 } );
 		// turned 90 degrees to the left: looking along -X
-		sdf.Tick( [ 1, 2, 3, 0, Math.SQRT1_2, 0, Math.SQRT1_2 ] );
+		sdf.Tick( [ 1, -3, 2, 0, 0, Math.SQRT1_2, Math.SQRT1_2 ] );
 
 		const focus = ( port.sent[1] as { Focus: number[]; } ).Focus;
 
 		expect( focus[0] ).toBeCloseTo( -9, 9 );
 		expect( focus[1] ).toBeCloseTo( 2, 9 );
 		expect( focus[2] ).toBeCloseTo( 3, 9 );
+	} );
+
+	it( "streams the same pitched focus for native and legacy cameras", () => {
+		const port = new FakePort();
+		const sdf = new SdfService( port as unknown as MessagePort );
+
+		sdf.Load( { Base: { Url: "a.sdf" }, FocusAhead: 10 } );
+		sdf.Tick( [1, -3, 2, 0.5, 0.5, 0.5, 0.5] );
+		sdf.Tick( [1, 2, 3, 0.5, 0.5, -0.5, 0.5], "legacy" );
+		for ( const tick of port.sent.slice( 1 ) ) {
+			expect( tick ).toMatchObject( { Type: "tick", Focus: [1, 12, 3] } );
+		}
 	} );
 
 	it( "keeps the dynamic edits for the renderer, not the SDF worker", () => {
