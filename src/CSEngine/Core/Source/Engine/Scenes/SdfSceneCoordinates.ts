@@ -33,7 +33,7 @@ function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: Bounds ): Bounds {
 	];
 }
 
-function LegacyEdit( edit: SdfEditInit ): SdfEditInit {
+export function ToWorkerEdit( edit: SdfEditInit ): SdfEditInit {
 	return {
 		...edit,
 		...( edit.Position
@@ -50,7 +50,7 @@ function LegacyBase( base: Base ): Base {
 		return { Bake: {
 			...base.Bake,
 			Bounds: LegacyBounds( base.Bake.Bounds ),
-			Edits: base.Bake.Edits.map( LegacyEdit ),
+			Edits: base.Bake.Edits.map( ToWorkerEdit ),
 		} };
 	}
 	if ( "Analytic" in base ) {

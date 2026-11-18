@@ -21,11 +21,14 @@ import {
 import { Task } from "@cse/task";
 import type { Vec3Tuple } from "../Math/Vec3";
 import {
+	ReorientSdfParams,
+	ToWorkerEdit,
 	ToWorkerSdfScene,
 	type SdfSceneSource,
 } from "../Scenes/SdfSceneCoordinates";
 import {
 	BlenderToLegacyVector,
+	LegacyToBlenderRotation,
 	LegacyToBlenderVector,
 	WriteBlenderPose,
 } from "../Math/WorldBasis";
@@ -84,6 +87,43 @@ export class SdfService {
 	/** Adds an edit (its id is set already). */
 	public Add( init: SdfEditInit ): SdfEdit {
 		return this._client.Add( init );
+	}
+
+	/** Add a permanent Blender-space edit and return its ID. */
+	public AddNative( init: SdfEditInit ): number {
+		return this._client.Add( ToWorkerEdit( init ) ).Id;
+	}
+
+	/** A detached Blender-space snapshot while the edit is still retained. */
+	public GetNative( id: number ): SdfEdit | undefined {
+		const edit = this.Edits.Get( id );
+
+		return edit && {
+			...edit,
+			Position: LegacyToBlenderVector( edit.Position ),
+			Rotation: LegacyToBlenderRotation( edit.Rotation ),
+			Params: ReorientSdfParams( edit.Shape, edit.Params ),
+		};
+	}
+
+	/**
+	 * Apply a partial change in Blender axes, retaining omitted native sizes.
+	 */
+	public UpdateNative(
+		id: number, changes: Partial<Omit<SdfEdit, "Id">>,
+	): boolean {
+		const edit = this.Edits.Get( id );
+
+		if ( !edit ) {
+			return false;
+		}
+		const shape = changes.Shape ?? edit.Shape;
+		const params = changes.Params ?? ( shape !== edit.Shape
+			? ReorientSdfParams( edit.Shape, edit.Params ) : undefined );
+
+		return this._client.Update( id, ToWorkerEdit( {
+			...changes, Shape: shape, ...( params && { Params: params } ),
+		} ) );
 	}
 
 	/** Changes an edit; false if it is gone (removed or folded). */

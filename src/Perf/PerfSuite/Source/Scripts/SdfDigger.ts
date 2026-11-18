@@ -90,11 +90,11 @@ export class SdfDigger extends Component {
 			( ( 0.5 + this._dug * step ) % 1 ) * 24 - 12
 		);
 
-		this.Engine.Sdf.Add( {
+		this.Engine.Sdf.AddNative( {
 			Shape: SdfShape.Sphere,
 			Op: SdfOp.Subtract,
 			// 1 / g and 1 / g^2, g the plastic number
-			Position: [ spot( 0.7548776662 ), 0, spot( 0.5698402910 ) ],
+			Position: [ spot( 0.7548776662 ), -spot( 0.5698402910 ), 0 ],
 			Params: [ 0.9, 0, 0, 0 ],
 			MaterialId: 5,
 		} );

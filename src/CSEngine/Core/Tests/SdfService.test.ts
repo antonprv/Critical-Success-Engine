@@ -23,6 +23,51 @@ class FakePort {
 }
 
 describe( "SdfService", () => {
+	it( "adds and updates asymmetric edits in native axes", () => {
+		const sdf = new SdfService( null );
+		const id = sdf.AddNative( {
+			Shape: SdfShape.Box, Position: [2, -5, 3],
+			Rotation: [.5, -.5, .5, .5], Params: [1, 2, 3, .25],
+		} );
+
+		expect( sdf.Edits.Get( id ) ).toMatchObject( {
+			Position: [2, 3, 5], Rotation: [.5, .5, .5, .5],
+			Params: [1, 3, 2, .25],
+		} );
+		const read = sdf.GetNative( id )!;
+
+		expect( read.Position ).toEqual( [2, -5, 3] );
+		expect( read.Rotation ).toEqual( [.5, -.5, .5, .5] );
+		read.Params[1] = 90;
+		read.Position[0] = 90;
+		expect( sdf.UpdateNative( id, { Shape: SdfShape.RoundCone } ) )
+			.toBe( true );
+		expect( sdf.Edits.Get( id )!.Params ).toEqual( [1, 2, 3, .25] );
+		expect( sdf.UpdateNative( id, {
+			Shape: SdfShape.Ellipsoid, Params: [4, 5, 6, 0], Order: 8,
+		} ) ).toBe( true );
+		expect( sdf.Edits.Get( id ) ).toMatchObject( {
+			Position: [2, 3, 5], Params: [4, 6, 5, 0], Order: 8,
+		} );
+		expect( sdf.Remove( id ) ).toBe( true );
+		expect( sdf.GetNative( id ) ).toBeUndefined();
+		expect( sdf.UpdateNative( id, {} ) ).toBe( false );
+	} );
+
+	it( "expires native edit IDs when the oldest edit folds", () => {
+		const sdf = new SdfService( null );
+
+		sdf.Load( { Base: { Url: "level.sdf" }, MaxEdits: 1 } );
+		const id = sdf.AddNative( { Shape: SdfShape.Sphere } );
+		const next = sdf.AddNative( { Shape: SdfShape.Box } );
+
+		expect( sdf.GetNative( id ) ).toBeUndefined();
+		expect( sdf.UpdateNative( id, { MaterialId: 4 } ) ).toBe( false );
+		expect( sdf.UpdateNative( next, { Position: [1, 2, 3] } ) )
+			.toBe( true );
+		expect( sdf.GetNative( next )!.Position ).toEqual( [1, 2, 3] );
+	} );
+
 	it( "loads a Blender bake and streams around its authored start", () => {
 		const port = new FakePort();
 		const sdf = new SdfService( port as unknown as MessagePort );
