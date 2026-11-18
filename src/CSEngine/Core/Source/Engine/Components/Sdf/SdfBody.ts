@@ -7,6 +7,21 @@ import {
 	SdfShape,
 } from "@cse/sdf";
 import { Component } from "../../Core/Component";
+import {
+	BlenderToLegacyRotation,
+	BlenderToLegacyVector,
+} from "../../Math/WorldBasis";
+
+type ShapeParams = [number, number, number, number];
+
+/**
+ * Local axis sizes change basis; scalar shape parameters retain their order.
+ */
+function ReorientParams( shape: SdfShape, params: ShapeParams ): ShapeParams {
+	return shape === SdfShape.Box || shape === SdfShape.RoundBox
+		|| shape === SdfShape.Ellipsoid
+		? [params[0], params[2], params[1], params[3]] : [...params];
+}
 
 /**
  * An entity drawn as a shape of the SDF world: a dynamic edit that follows
@@ -16,9 +31,26 @@ import { Component } from "../../Core/Component";
  * the entity a body of the same size for the physics.
  */
 export class SdfBody extends Component {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const params = props["Params"] as ShapeParams | undefined;
+
+		return params ? {
+			...props,
+			Params: ReorientParams(
+				( props["Shape"] as SdfShape | undefined ) ?? SdfShape.RoundBox,
+				params,
+			),
+		} : { ...props };
+	}
+
 	public Shape = SdfShape.RoundBox;
 
-	/** The shape's sizes, as an edit's Params. */
+	/**
+	 * Native local XYZ extents/radii for boxes and ellipsoids. Axial shapes
+	 * use local Z; their scalar Params retain SdfShape's parameter order.
+	 */
 	public Params: [ number, number, number, number ] = [ 0.5, 0.5, 0.5, 0.08 ];
 
 	public Op = SdfOp.SmoothUnion;
@@ -47,8 +79,12 @@ export class SdfBody extends Component {
 			return;
 		}
 		this.Engine.Sdf.UpdateDynamic( this._edit, {
-			Position: this.LegacyTransform.Position.ToTuple(),
-			Rotation: this.LegacyTransform.Rotation.ToTuple(),
+			Position: BlenderToLegacyVector(
+				this.Transform.Position.ToTuple(),
+			),
+			Rotation: BlenderToLegacyRotation(
+				this.Transform.Rotation.ToTuple(),
+			),
 		} );
 	}
 
@@ -67,9 +103,13 @@ export class SdfBody extends Component {
 		this._edit = this.Engine.Sdf.AddDynamic( {
 			Shape: this.Shape,
 			Op: this.Op,
-			Position: this.LegacyTransform.Position.ToTuple(),
-			Rotation: this.LegacyTransform.Rotation.ToTuple(),
-			Params: [ ...this.Params ],
+			Position: BlenderToLegacyVector(
+				this.Transform.Position.ToTuple(),
+			),
+			Rotation: BlenderToLegacyRotation(
+				this.Transform.Rotation.ToTuple(),
+			),
+			Params: ReorientParams( this.Shape, this.Params ),
 			SmoothK: this.SmoothK,
 			MaterialId: this.MaterialId,
 			Layer: this.Layer,
