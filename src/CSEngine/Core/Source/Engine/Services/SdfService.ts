@@ -21,6 +21,10 @@ import {
 } from "@cse/sdf";
 import { Task } from "@cse/task";
 import type { Vec3Tuple } from "../Math/Vec3";
+import {
+	BlenderToLegacyVector,
+	LegacyToBlenderVector,
+} from "../Math/WorldBasis";
 
 /**
  * The scene's SDF world, as scripts see it (`this.Engine.Sdf`): edits made in
@@ -141,14 +145,15 @@ export class SdfService {
 	}
 
 	/**
-	 * The dynamic edits for the renderer in Blender world axes, if they changed since the
-	 * last frame (else null).
+	 * The dynamic edits for the renderer in Blender world axes, if they changed
+	 * since the last frame (else null).
 	 */
 	public TakeDynamic(
 		epoch?: number, step?: number | null,
 	): Float32Array | null {
 		const packed = epoch === undefined ? this._client.TakeDynamic()
 			: this._client.TakeDynamicAt( epoch, step ?? null );
+
 		if ( packed ) {
 			ReorientDynamicPoses( packed, "blender" );
 		}
@@ -164,8 +169,23 @@ export class SdfService {
 		this._client.RecordPhysicsState( step, epoch, state );
 	}
 
-	/** Where a ray meets the world, null if nowhere within `tMax`. */
+	/** Blender world ray and hit vectors; null if nowhere within `tMax`. */
 	public Raycast(
+		origin: Vec3Tuple,
+		dir: Vec3Tuple,
+		tMax = 1000,
+	): Task<SdfHit | null> {
+		return this.RaycastLegacy(
+			BlenderToLegacyVector( origin ), BlenderToLegacyVector( dir ), tMax,
+		).then( ( hit ) => hit === null ? null : {
+			...hit,
+			Position: LegacyToBlenderVector( hit.Position ),
+			Normal: LegacyToBlenderVector( hit.Normal ),
+		} );
+	}
+
+	/** Explicit version-1 descriptor-space query and result. */
+	public RaycastLegacy(
 		origin: Vec3Tuple,
 		dir: Vec3Tuple,
 		tMax = 1000,
@@ -175,8 +195,13 @@ export class SdfService {
 			: Task.FromResult<SdfHit | null>( null );
 	}
 
-	/** The world's distance and material at a point. */
+	/** The world's distance and material at a Blender world point. */
 	public Distance( point: Vec3Tuple ): Task<SdfDistanceResult | null> {
+		return this.DistanceLegacy( BlenderToLegacyVector( point ) );
+	}
+
+	/** Explicit version-1 descriptor-space distance query. */
+	public DistanceLegacy( point: Vec3Tuple ): Task<SdfDistanceResult | null> {
 		return this._port
 			? Task.From( this._client.Distance( point ) )
 			: Task.FromResult<SdfDistanceResult | null>( null );

@@ -75,7 +75,7 @@ describe( "SdfService", () => {
 		port.Receive( { Type: "loaded", Epoch: 1, Error: null } );
 		expect( sdf.Loaded ).toBe( true );
 
-		const hit = sdf.Raycast( [ 0, 5, 0 ], [ 0, -1, 0 ] );
+		const hit = sdf.Raycast( [ 0, 0, 5 ], [ 0, 0, -1 ] );
 		const distance = sdf.Distance( [ 0, 0, 0 ] );
 		const [ , ray, point ] = port.sent as Array<
 			Extract<ToSdfWorker, { Type: "query"; }>
@@ -98,6 +98,81 @@ describe( "SdfService", () => {
 		expect( await hit ).toBeNull();
 		expect( await distance ).toEqual( { Distance: 2, MaterialId: 1 } );
 	} );
+
+	it(
+		"converts native query vectors and hits without changing caller or "
+			+ "worker data",
+		async () => {
+			const port = new FakePort();
+			const sdf = new SdfService( port as unknown as MessagePort );
+			const origin: [number, number, number] = [1, -3, 7];
+			const direction: [number, number, number] = [2, 4, -6];
+			const hit = sdf.Raycast( origin, direction, 12 );
+			const distance = sdf.Distance( origin );
+			const [ray, point] = port.sent as Array<
+				Extract<ToSdfWorker, { Type: "query"; }>
+			>;
+
+			expect( ray!.Query ).toEqual( {
+				Kind: "raycast", Origin: [1, 7, 3], Dir: [2, -6, -4], TMax: 12,
+			} );
+			expect( point!.Query )
+				.toEqual( { Kind: "distance", Point: [1, 7, 3] } );
+			const result = Object.freeze( {
+				T: 3.5, Position: Object.freeze( [8, 9, 10] ),
+				Normal: Object.freeze( [0.2, 0.4, -0.6] ), MaterialId: 6,
+			} );
+
+			// Independent replies can arrive in reverse query order.
+			port.Receive(
+				{
+					Type: "result",
+					Id: point!.Id,
+					Result: { Distance: -2, MaterialId: 3 },
+				},
+			);
+			port.Receive( { Type: "result", Id: ray!.Id, Result: result } );
+			expect( await hit ).toEqual( {
+				T: 3.5, Position: [8, -10, 9], Normal: [0.2, 0.6, 0.4],
+				MaterialId: 6,
+			} );
+			expect( await distance ).toEqual( { Distance: -2, MaterialId: 3 } );
+			expect( origin ).toEqual( [1, -3, 7] );
+			expect( direction ).toEqual( [2, 4, -6] );
+			expect( result.Position ).toEqual( [8, 9, 10] );
+			expect( result.Normal ).toEqual( [0.2, 0.4, -0.6] );
+		},
+	);
+
+	it(
+		"retains explicit legacy queries for version-1 descriptor callers",
+		async () => {
+			const port = new FakePort();
+			const sdf = new SdfService( port as unknown as MessagePort );
+			const hit = sdf.RaycastLegacy( [1, 2, 3], [0, -2, 0], 8 );
+			const distance = sdf.DistanceLegacy( [4, 5, 6] );
+			const [ray, point] = port.sent as Array<
+				Extract<ToSdfWorker, { Type: "query"; }>
+			>;
+
+			expect( ray!.Query ).toEqual( {
+				Kind: "raycast", Origin: [1, 2, 3], Dir: [0, -2, 0], TMax: 8,
+			} );
+			expect( point!.Query )
+				.toEqual( { Kind: "distance", Point: [4, 5, 6] } );
+			const result = {
+				T: 2,
+				Position: [1, -2, 3],
+				Normal: [0, 1, 0],
+				MaterialId: 4,
+			};
+
+			port.Receive( { Type: "result", Id: ray!.Id, Result: result } );
+			port.Receive( { Type: "result", Id: point!.Id, Result: null } );
+			expect( await hit ).toBe( result );
+			expect( await distance ).toBeNull();
+		},
+	);
 
 	it( "meshes ahead of the camera as far as the scene says", () => {
 		const port = new FakePort();
@@ -158,6 +233,7 @@ describe( "SdfService", () => {
 		sdf.Load( null );
 		sdf.Add( { Shape: SdfShape.Sphere } );
 		sdf.Tick( [ 0, 0, 0, 0, 0, 0, 1 ] );
+		expect( sdf.Raycast( [0, 0, 2], [0, 0, -1] ).IsCompleted ).toBe( true );
 		expect( await sdf.Raycast( [ 0, 0, 0 ], [ 1, 0, 0 ], 5 ) ).toBeNull();
 		expect( await sdf.Distance( [ 0, 0, 0 ] ) ).toBeNull();
 	} );
