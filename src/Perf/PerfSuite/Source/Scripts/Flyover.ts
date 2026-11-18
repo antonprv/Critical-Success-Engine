@@ -31,10 +31,10 @@ export class Flyover extends Component {
 		const camera = this.Entity.GetComponent( FixedCamera );
 		const ahead = this._angle + this.Lead;
 
-		this.LegacyTransform.Position.Set(
+		this.Transform.Position.Set(
 			Math.cos( this._angle ) * this.Radius,
+			-Math.sin( this._angle ) * this.Radius,
 			this.Height,
-			Math.sin( this._angle ) * this.Radius,
 		);
 		if ( camera ) {
 			camera.LookAt = [

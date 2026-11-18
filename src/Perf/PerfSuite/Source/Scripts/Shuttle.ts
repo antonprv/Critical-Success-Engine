@@ -21,12 +21,12 @@ export class Shuttle extends Component {
 	private _direction = 1;
 
 	public override Update( dt: number ): void {
-		this._start ??= this.LegacyTransform.Position.X;
+		this._start ??= this.Transform.Position.X;
 		this._offset += this._direction * this.Speed * dt;
 		if ( Math.abs( this._offset ) > this.Reach ) {
 			this._offset = Math.sign( this._offset ) * this.Reach;
 			this._direction = -this._direction;
 		}
-		this.LegacyTransform.Position.X = this._start + this._offset;
+		this.Transform.Position.X = this._start + this._offset;
 	}
 }

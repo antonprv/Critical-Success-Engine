@@ -17,7 +17,7 @@ import { Launch } from "./SdfCannon";
 
 /**
  * Fires small fast balls (plain rigid bodies, the engine's default collision
- * detection) along -Z at whatever stands in front of it: a thin wall that a
+ * detection) along +Y at whatever stands in front of it: a thin wall that a
  * ball must not pass through, however fast it flies.
  */
 export class BallGun extends Component {
@@ -52,7 +52,7 @@ export class BallGun extends Component {
 	private Fire(): void {
 		// a little sideways each shot, so they don't follow one another's path
 		const side = Math.sin( this.Fired++ * 1.7 ) * 2;
-		const velocity = new Vec3( side, 0.5, -this.Speed );
+		const velocity = new Vec3( side, this.Speed, 0.5 );
 
 		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
 			ball.RequireComponent( Launch ).Velocity = velocity;

@@ -12,13 +12,14 @@ import { Despawn, EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Shapes } from "@cse/core/Engine/Core/Shapes";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
+import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
 import { Vec3 } from "@cse/core/Engine/Math/Vec3";
 import { SdfOp, SdfShape } from "@cse/sdf";
 
 /**
  * Fires balls of the SDF world (rigid bodies drawn as SDF spheres, on a
  * layer of their own: they don't melt into what they hit) at whatever is in
- * front of it (-Z), sweeping side to side; each lives `Life` seconds and
+ * front of it (+Y), sweeping side to side; each lives `Life` seconds and
  * goes back to the pool.
  */
 export class SdfCannon extends Component {
@@ -63,8 +64,8 @@ export class SdfCannon extends Component {
 		const yaw = Math.sin( this.Fired++ * 0.9 ) * this.Sweep;
 		const velocity = new Vec3(
 			Math.sin( yaw ) * this.Speed,
+			Math.cos( yaw ) * this.Speed,
 			this.Lift,
-			-Math.cos( yaw ) * this.Speed,
 		);
 
 		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
@@ -102,7 +103,36 @@ export class SdfCannon extends Component {
  * sends it back after `Life` seconds.
  */
 export class Launch extends Component {
-	public Velocity = new Vec3();
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const velocity = props["Velocity"] as Vec3 | undefined;
+
+		return velocity
+			? {
+				...props,
+				Velocity: Vec3.FromTuple(
+					LegacyToBlenderVector(
+						[velocity.X, velocity.Y, velocity.Z],
+					),
+				),
+			}
+			: { ...props };
+	}
+
+	private readonly _velocity = new Vec3();
+
+	/**
+	 * Native Blender velocity; assignments copy data, preserving the live
+	 * vector.
+	 */
+	public get Velocity(): Vec3 {
+		return this._velocity;
+	}
+
+	public set Velocity( value: Vec3 ) {
+		this._velocity.CopyFrom( value );
+	}
 
 	public Life = 4;
 
@@ -126,6 +156,6 @@ export class Launch extends Component {
 	private Go(): void {
 		this._age = 0;
 		this.Entity.RequireComponent( RigidBody )
-			.SetLegacyLinearVelocity( this.Velocity );
+			.SetLinearVelocity( this.Velocity );
 	}
 }

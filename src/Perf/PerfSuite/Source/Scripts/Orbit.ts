@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
+import type { Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { Component } from "@cse/core/Engine/Core/Component";
 
 /**
@@ -8,6 +10,16 @@ import { Component } from "@cse/core/Engine/Core/Component";
  * `Center` (the lights of the Forward+ scene, each on its own circle).
  */
 export class Orbit extends Component {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const center = props["Center"] as Vec3Tuple | undefined;
+
+		return center
+			? { ...props, Center: LegacyToBlenderVector( center ) }
+			: { ...props };
+	}
+
 	public Center: [ number, number, number ] = [ 0, 0, 0 ];
 
 	public Radius = 5;
@@ -20,10 +32,10 @@ export class Orbit extends Component {
 
 	public override Update( dt: number ): void {
 		this.Phase += this.Speed * dt;
-		this.Entity.LegacyTransform.Position.Set(
+		this.Transform.Position.Set(
 			this.Center[0] + Math.cos( this.Phase ) * this.Radius,
-			this.Center[1],
-			this.Center[2] + Math.sin( this.Phase ) * this.Radius,
+			this.Center[1] - Math.sin( this.Phase ) * this.Radius,
+			this.Center[2],
 		);
 	}
 }
