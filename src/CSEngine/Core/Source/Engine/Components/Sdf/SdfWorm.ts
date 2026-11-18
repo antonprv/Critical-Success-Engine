@@ -3,6 +3,7 @@
 
 import { ALL_LAYERS, SdfOp, SegmentEdit } from "@cse/sdf";
 import { Component } from "../../Core/Component";
+import { BlenderToLegacyVector } from "../../Math/WorldBasis";
 
 /**
  * A curve of the SDF world that grows: its head wanders from where the
@@ -65,7 +66,7 @@ export class SdfWorm extends Component {
 	private _time = 0;
 
 	public override Start(): void {
-		this._start = this.LegacyTransform.Position.ToTuple();
+		this._start = this.Transform.Position.ToTuple();
 		this._head = [ ...this._start ];
 		this._last = [ ...this._start ];
 		this._lastRadius = this.RadiusAt( 0 );
@@ -79,9 +80,9 @@ export class SdfWorm extends Component {
 
 		// wandering: the turn rate drifts; outside the area, back to the middle
 		const dx = this._start[0] - this._head[0];
-		const dz = this._start[2] - this._head[2];
-		const outside = Math.max( Math.abs( dx ), Math.abs( dz ) ) > this.Area;
-		const home = Math.atan2( dz, dx );
+		const dy = this._start[1] - this._head[1];
+		const outside = Math.max( Math.abs( dx ), Math.abs( dy ) ) > this.Area;
+		const home = Math.atan2( dy, dx );
 		const drift = Math.sin( this._time * 0.7 ) * 0.6 + Math.sin(
 			this._time * 1.9 + 1,
 		) * 0.4;
@@ -91,16 +92,17 @@ export class SdfWorm extends Component {
 			Math.sin( home - this._heading ),
 			Math.cos( home - this._heading ),
 		);
-		const turn = outside ? off * 2 : drift;
+		// Native XY heading reverses the old XZ turn sign, preserving the path.
+		const turn = outside ? off * 2 : -drift;
 
 		this._heading += Math.max( -1, Math.min( 1, turn ) ) * this.Turn * dt;
 
 		const step = this.Speed * dt;
 
 		this._head[0] += Math.cos( this._heading ) * step;
-		this._head[2] += Math.sin( this._heading ) * step;
+		this._head[1] += Math.sin( this._heading ) * step;
 		this.Length += step;
-		this._head[1] = this._start[1] + Math.sin(
+		this._head[2] = this._start[2] + Math.sin(
 			this.Length * 0.6,
 		) * this.Rise;
 
@@ -117,13 +119,16 @@ export class SdfWorm extends Component {
 		const radius = this.RadiusAt( this.Length );
 
 		this.Engine.Sdf.Add(
-			SegmentEdit( this._last, this._head, this._lastRadius, radius, {
-				Op: this.Op,
-				SmoothK: this.SmoothK,
-				MaterialId: this.MaterialId,
-				Layer: this.Layer,
-				Mask: this.Mask,
-			} ),
+			SegmentEdit(
+				BlenderToLegacyVector( this._last ),
+				BlenderToLegacyVector( this._head ),
+				this._lastRadius, radius, {
+					Op: this.Op,
+					SmoothK: this.SmoothK,
+					MaterialId: this.MaterialId,
+					Layer: this.Layer,
+					Mask: this.Mask,
+				} ),
 		);
 		this.Pieces++;
 		this._last = [ ...this._head ];

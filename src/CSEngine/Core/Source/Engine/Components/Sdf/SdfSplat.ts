@@ -10,6 +10,7 @@ import {
 import { Component } from "../../Core/Component";
 import type { Entity } from "../../Core/Entity";
 import { Vec3 } from "../../Math/Vec3";
+import { BlenderToLegacyVector } from "../../Math/WorldBasis";
 import {
 	Projectile,
 	type IProjectileHitListener,
@@ -64,7 +65,9 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		this._blob = this.Engine.Sdf.AddDynamic( {
 			Shape: SdfShape.Ellipsoid,
 			Op: SdfOp.SmoothUnion,
-			Position: this.LegacyTransform.Position.ToTuple(),
+			Position: BlenderToLegacyVector(
+				this.Transform.Position.ToTuple(),
+			),
 			Params: [ this.Radius, this.Radius, this.Radius, 0 ],
 			SmoothK: this.Radius * 0.6,
 			MaterialId: this.MaterialId,
@@ -83,16 +86,18 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		// longer along its flight, thinner across (its volume kept)
 		const along = this.Radius * ( 1 + speed * this.Stretch );
 		const across = this.Radius * Math.sqrt( this.Radius / along );
+		// Only the service descriptor uses legacy local +Y for the long axis.
+		const [vx, vy, vz] = BlenderToLegacyVector( velocity.ToTuple() );
 		const rotation = speed > 1e-6
 			? RotationFromY(
-				velocity.X / speed,
-				velocity.Z / speed,
-				velocity.Y === 0 ? 0 : -velocity.Y / speed,
+				vx / speed, vy / speed, vz / speed,
 			)
 			: [ 0, 0, 0, 1 ] as [ number, number, number, number ];
 
 		this.Engine.Sdf.UpdateDynamic( this._blob, {
-			Position: this.LegacyTransform.Position.ToTuple(),
+			Position: BlenderToLegacyVector(
+				this.Transform.Position.ToTuple(),
+			),
 			Rotation: rotation,
 			Params: [ across, along, across, 0 ],
 		} );
@@ -105,11 +110,9 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 	): void {
 		// SDF authoring descriptors remain version 1. Convert at this boundary,
 		// without mutating the native callback vectors seen by other listeners.
-		point = new Vec3( point.X, point.Z, point.Y === 0 ? 0 : -point.Y );
-		normal = new Vec3( normal.X, normal.Z, normal.Y === 0 ? 0 : -normal.Y );
 		const edit = this.Engine.Sdf.Splat( {
-			Position: point.ToTuple(),
-			Normal: normal.ToTuple(),
+			Position: BlenderToLegacyVector( point.ToTuple() ),
+			Normal: BlenderToLegacyVector( normal.ToTuple() ),
 			Radius: this.Radius,
 			Flatness: this.Flatness,
 			MaterialId: this.MaterialId,
@@ -120,11 +123,11 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 
 		if ( this._blob !== 0 ) {
 			this.Engine.Sdf.UpdateDynamic( this._blob, {
-				Position: [
+				Position: BlenderToLegacyVector( [
 					point.X + normal.X * this.Radius * 0.5,
 					point.Y + normal.Y * this.Radius * 0.5,
 					point.Z + normal.Z * this.Radius * 0.5,
-				],
+				] ),
 				Params: [ this.Radius, this.Radius, this.Radius, 0 ],
 			} );
 			if ( this.Engine.Sdf.HoldImpact( this._blob, edit ) ) {
