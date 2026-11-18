@@ -15,12 +15,15 @@ import {
 	type SdfEditInit,
 	type SdfHit,
 	type SdfCurveInit,
-	type SdfSceneDescriptor,
 	type SdfSplatInit,
 	type SdfAppliedState,
 } from "@cse/sdf";
 import { Task } from "@cse/task";
 import type { Vec3Tuple } from "../Math/Vec3";
+import {
+	ToWorkerSdfScene,
+	type SdfSceneSource,
+} from "../Scenes/SdfSceneCoordinates";
 import {
 	BlenderToLegacyVector,
 	LegacyToBlenderVector,
@@ -209,7 +212,9 @@ export class SdfService {
 	}
 
 	/** A scene loads: its SDF world (null: none). The edits start empty. */
-	public Load( scene: SdfSceneDescriptor | null ): void {
+	public Load( source: SdfSceneSource | null ): void {
+		const scene = source === null ? null : ToWorkerSdfScene( source );
+
 		this._world = scene !== null;
 		this._focusAhead = scene?.FocusAhead ?? 0;
 		this._start = scene?.Start ?? [ 0, 0, 0 ];

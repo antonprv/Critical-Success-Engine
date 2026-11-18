@@ -11,17 +11,7 @@ import {
 	BlenderToLegacyRotation,
 	BlenderToLegacyVector,
 } from "../../Math/WorldBasis";
-
-type ShapeParams = [number, number, number, number];
-
-/**
- * Local axis sizes change basis; scalar shape parameters retain their order.
- */
-function ReorientParams( shape: SdfShape, params: ShapeParams ): ShapeParams {
-	return shape === SdfShape.Box || shape === SdfShape.RoundBox
-		|| shape === SdfShape.Ellipsoid
-		? [params[0], params[2], params[1], params[3]] : [...params];
-}
+import { ReorientSdfParams } from "../../Scenes/SdfSceneCoordinates";
 
 /**
  * An entity drawn as a shape of the SDF world: a dynamic edit that follows
@@ -34,11 +24,11 @@ export class SdfBody extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const params = props["Params"] as ShapeParams | undefined;
+		const params = props["Params"] as SdfBody["Params"] | undefined;
 
 		return params ? {
 			...props,
-			Params: ReorientParams(
+			Params: ReorientSdfParams(
 				( props["Shape"] as SdfShape | undefined ) ?? SdfShape.RoundBox,
 				params,
 			),
@@ -109,7 +99,7 @@ export class SdfBody extends Component {
 			Rotation: BlenderToLegacyRotation(
 				this.Transform.Rotation.ToTuple(),
 			),
-			Params: ReorientParams( this.Shape, this.Params ),
+			Params: ReorientSdfParams( this.Shape, this.Params ),
 			SmoothK: this.SmoothK,
 			MaterialId: this.MaterialId,
 			Layer: this.Layer,

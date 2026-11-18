@@ -1,0 +1,112 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { SdfShape, type SdfEditInit, type SdfSceneDescriptor } from "@cse/sdf";
+import {
+	BlenderToLegacyRotation, BlenderToLegacyVector,
+} from "../Math/WorldBasis";
+
+/** A scene's SDF authoring basis is independent of its entity poses. */
+export type SdfSceneSource = SdfSceneDescriptor & {
+	/** 1 (default): Y up. 2: Blender, Z up. */
+	coordinateVersion?: 1 | 2;
+};
+
+type ShapeParams = NonNullable<SdfEditInit["Params"]>;
+
+/** Local axis sizes swap Y/Z. Scalar shape parameters keep their order. */
+export function ReorientSdfParams(
+	shape: SdfShape, params: ShapeParams,
+): ShapeParams {
+	return shape === SdfShape.Box || shape === SdfShape.RoundBox
+		|| shape === SdfShape.Ellipsoid
+		? [params[0], params[2], params[1], params[3]] : [...params];
+}
+
+type Bounds = NonNullable<SdfSceneDescriptor["VolumeBounds"]>;
+type Base = SdfSceneDescriptor["Base"];
+
+function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: Bounds ): Bounds {
+	return [
+		...BlenderToLegacyVector( [minX, maxY, minZ] ),
+		...BlenderToLegacyVector( [maxX, minY, maxZ] ),
+	];
+}
+
+function LegacyEdit( edit: SdfEditInit ): SdfEditInit {
+	return {
+		...edit,
+		...( edit.Position
+			&& { Position: BlenderToLegacyVector( edit.Position ) } ),
+		...( edit.Rotation
+			&& { Rotation: BlenderToLegacyRotation( edit.Rotation ) } ),
+		...( edit.Params
+			&& { Params: ReorientSdfParams( edit.Shape, edit.Params ) } ),
+	};
+}
+
+function LegacyBase( base: Base ): Base {
+	if ( "Bake" in base ) {
+		return { Bake: {
+			...base.Bake,
+			Bounds: LegacyBounds( base.Bake.Bounds ),
+			Edits: base.Bake.Edits.map( LegacyEdit ),
+		} };
+	}
+	if ( "Analytic" in base ) {
+		const analytic = base.Analytic;
+
+		if ( analytic.Kind === "Mandelbulb" && analytic.Options?.Center ) {
+			return { ...base, Analytic: { ...analytic, Options: {
+				...analytic.Options,
+				Center: BlenderToLegacyVector( analytic.Options.Center ),
+			} } };
+		}
+		const frame = analytic.Kind === "Formula"
+			? analytic.Options.Frame
+			: undefined;
+
+		if ( analytic.Kind === "Formula" && frame?.Center ) {
+			return { ...base, Analytic: { ...analytic, Options: {
+				...analytic.Options,
+				Frame: {
+					...frame,
+					Center: BlenderToLegacyVector( frame.Center ),
+				},
+			} } };
+		}
+	}
+	return base;
+}
+
+/** Prepare version-1 data for the SDF client without editing the source. */
+export function ToWorkerSdfScene( {
+	coordinateVersion = 1, ...scene
+}: SdfSceneSource ): SdfSceneDescriptor {
+	if ( coordinateVersion === 1 ) {
+		return scene;
+	}
+	if ( coordinateVersion !== 2 ) {
+		throw new Error( "Unsupported SDF scene coordinate version." );
+	}
+	const { Start, VolumeBounds, Grass } = scene;
+	const result: SdfSceneDescriptor = {
+		...scene,
+		Base: LegacyBase( scene.Base ),
+	};
+
+	if ( Start ) {
+		result.Start = BlenderToLegacyVector( Start );
+	}
+	if ( VolumeBounds ) {
+		result.VolumeBounds = LegacyBounds( VolumeBounds );
+	}
+	if ( Grass ) {
+		const [minX, minY, maxX, maxY] = Grass.Bounds;
+		const [, , minZ] = BlenderToLegacyVector( [0, maxY, 0] );
+		const [, , maxZ] = BlenderToLegacyVector( [0, minY, 0] );
+
+		result.Grass = { ...Grass, Bounds: [minX, minZ, maxX, maxZ] };
+	}
+	return result;
+}

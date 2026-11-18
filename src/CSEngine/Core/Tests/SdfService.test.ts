@@ -4,6 +4,9 @@
 import { SdfOp, SdfShape, SdfDynamicFlags, type ToSdfWorker } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
+import type {
+	SdfSceneSource,
+} from "../Source/Engine/Scenes/SdfSceneCoordinates";
 
 class FakePort {
 	public readonly sent: ToSdfWorker[] = [];
@@ -20,6 +23,111 @@ class FakePort {
 }
 
 describe( "SdfService", () => {
+	it( "loads a Blender bake and streams around its authored start", () => {
+		const port = new FakePort();
+		const sdf = new SdfService( port as unknown as MessagePort );
+		const source: SdfSceneSource = {
+			coordinateVersion: 2,
+			Start: [2, -5, 3],
+			VolumeBounds: [-2, -7, -3, 4, 6, 8],
+			Grass: { Bounds: [-1, -4, 8, 3], OnMaterials: [2], Seed: 19 },
+			StartOnSurface: { Height: 2 },
+			Base: { Bake: {
+				Bounds: [-1, -5, -2, 6, 7, 4],
+				Spacing: 0.1,
+				Ground: 0.25,
+				Edits: [
+					{
+						Shape: SdfShape.Box, Position: [1, -2, 3],
+						Rotation: [0.5, -0.5, 0.5, 0.5], Params: [4, 5, 6, 0],
+						MaterialId: 2,
+					},
+					{ Shape: SdfShape.RoundCone, Params: [1, 2, 3, 0] },
+				],
+			} },
+		};
+		const before = structuredClone( source );
+
+		sdf.Load( source );
+		sdf.TickLoading();
+		expect( port.sent[0] ).toEqual( {
+			Type: "load", Epoch: 1, Scene: {
+				Start: [2, 3, 5], VolumeBounds: [-2, -3, -6, 4, 8, 7],
+				Grass: { Bounds: [-1, -3, 8, 4], OnMaterials: [2], Seed: 19 },
+				StartOnSurface: { Height: 2 },
+				Base: { Bake: {
+					Bounds: [-1, -2, -7, 6, 4, 5],
+					Spacing: 0.1,
+					Ground: 0.25,
+					Edits: [
+						{
+							Shape: SdfShape.Box, Position: [1, 3, 2],
+							Rotation: [0.5, 0.5, 0.5, 0.5],
+							Params: [4, 6, 5, 0],
+							MaterialId: 2,
+						},
+						{ Shape: SdfShape.RoundCone, Params: [1, 2, 3, 0] },
+					],
+				} },
+			},
+		} );
+		expect( port.sent[1] )
+			.toMatchObject( { Type: "tick", Focus: [2, 3, 5] } );
+		expect( source ).toEqual( before );
+	} );
+
+	it(
+		"converts analytic centers on load and leaves local formula data "
+			+ "intact",
+		() => {
+			const port = new FakePort();
+			const sdf = new SdfService( port as unknown as MessagePort );
+			const julia = [0.2, -0.3, 0.5] as const;
+			const params = { offset: [2, 3, 4] };
+
+			sdf.Load( { coordinateVersion: 2, Base: { Analytic: {
+				Kind: "Mandelbulb",
+				Options: { Center: [1, -2, 3], Julia: julia },
+			} } } );
+			sdf.Load( { coordinateVersion: 2, Base: { Analytic: {
+				Kind: "Formula", Options: {
+					Source: "formula", Frame: { Center: [-1, 3, 2] },
+					Params: params,
+				},
+			} } } );
+			expect( port.sent[0] ).toMatchObject( { Scene: { Base: { Analytic: {
+				Options: { Center: [1, 3, 2], Julia: julia },
+			} } } } );
+			expect( port.sent[1] ).toMatchObject( { Scene: { Base: { Analytic: {
+				Options: {
+					Source: "formula",
+					Frame: { Center: [-1, 2, -3] },
+					Params: params,
+				},
+			} } } } );
+		},
+	);
+
+	it(
+		"keeps baked asset URLs and accepts legacy coordinates by default",
+		() => {
+			const port = new FakePort();
+			const sdf = new SdfService( port as unknown as MessagePort );
+			const base = { Url: "level.sdf" };
+
+			sdf.Load( { Base: base, Start: [1, 2, 3] } );
+			sdf.Load( { Base: base, Start: [1, 2, 3], coordinateVersion: 2 } );
+			expect( port.sent[0] )
+				.toMatchObject( { Scene: { Base: base, Start: [1, 2, 3] } } );
+			expect( port.sent[1] )
+				.toMatchObject( { Scene: { Base: base, Start: [1, 3, -2] } } );
+			expect( () => sdf.Load( {
+				Base: base, coordinateVersion: 3 as 2,
+			} ) ).toThrow( "Unsupported SDF scene coordinate version." );
+			expect( port.sent ).toHaveLength( 2 );
+		},
+	);
+
 	it( "selects installed state using the frame's raw physics time", () => {
 		const sdf = new SdfService( null );
 
