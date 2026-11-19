@@ -32,6 +32,7 @@ export interface ViewportRenderer {
 	Render(scene: ViewportScene): void;
 	Dispose(): void;
 	LoadModel?(url: string): Promise<CsModel>;
+	ModelBounds?(model: CsModel): { Center: [number, number, number]; Size: [number, number, number]; } | null;
 }
 
 export interface ViewportScene {
@@ -109,7 +110,7 @@ function Frame(marks: readonly ViewportMark[]): CameraRig {
 	const center = Centroid(marks);
 	let radius = 2;
 	for (const mark of marks) {
-		radius = Math.max(radius, Math.hypot(mark.X - center.x, mark.Y - center.y, mark.Z - center.z) + 1.5);
+		radius = Math.max(radius, Math.hypot(mark.X - center.x, mark.Y - center.y, mark.Z - center.z) + (mark.Size ? Math.hypot(...mark.Size) / 2 : 1.5));
 	}
 	const direction = Math.hypot(6, 5, 10);
 	return {
@@ -207,8 +208,17 @@ export async function MountEditorViewport(
 	const create = deps?.Create ?? (async (node: HTMLCanvasElement): Promise<ViewportRenderer> => {
 		const { CsRenderer } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsRenderer");
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
+		const { Box3, Vector3 } = await import("three/webgpu");
 		const renderer = await CsRenderer.Create(node);
 		return {
+			ModelBounds(model: CsModel) {
+				model.Root.updateMatrixWorld(true);
+				const box = new Box3().setFromObject(model.Root);
+				if (box.isEmpty()) return null;
+				const center = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
+				if (![center.x, center.y, center.z, size.x, size.y, size.z].every(Number.isFinite)) return null;
+				return { Center: [center.x, center.y, center.z], Size: [size.x, size.y, size.z] };
+			},
 			async LoadModel(url: string): Promise<CsModel> {
 				const { CsModels } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels");
 				const loader = await CsModels.Create(renderer);
@@ -247,22 +257,35 @@ export async function MountEditorViewport(
 	const scene = await Promise.resolve(make());
 	const ids = new Map<string, number>();
 	const sizes = new Map<string, string>();
+	const modelBounds = new Map<number, { Center: [number, number, number]; Size: [number, number, number]; }>();
 	let currentMarks = marks;
 	let nextId = 1;
 	let handle = 0;
 	let stopped = false;
 	const modelLoads = new ViewportModelLoads<CsModel, CsPose>(
 		(url) => renderer.LoadModel ? renderer.LoadModel(url) : Promise.reject(new Error("Model loading is unavailable.")),
-		(id, model, modelPose) => scene.SpawnModel?.(id, model, modelPose),
-		(id) => scene.Remove(id), DisposeEditorModel,
+		(id, model, modelPose) => {
+			scene.SpawnModel?.(id, model, modelPose);
+			const bounds = renderer.ModelBounds?.(model);
+			if (bounds) modelBounds.set(id, bounds);
+			if (!held) { rig = Frame(framingMarks(currentMarks)); apply(); }
+		},
+		(id) => { modelBounds.delete(id); scene.Remove(id); }, DisposeEditorModel,
 		() => controls?.Feedback?.("The model could not be loaded."),
 	);
 	let held = false;
 	let selected = "";
 	let rig = Frame(marks);
 	let fov = Math.PI / 3;
+	const framingMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
+		const id = ids.get(mark.Name);
+		const bounds = id === undefined ? undefined : modelBounds.get(id);
+		if (!bounds) return mark;
+		const center = Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1]).Rotate(Vec3.FromTuple(bounds.Center));
+		return { ...mark, X: mark.X + center.X, Y: mark.Y + center.Y, Z: mark.Z + center.Z, Size: bounds.Size };
+	});
 	const aim = (current: readonly ViewportMark[]): void => {
-		if (!held) rig = Frame(current);
+		if (!held) rig = Frame(framingMarks(current));
 		else {
 			const center = Centroid(current);
 			rig = { ...rig, targetX: center.x, targetY: center.y, targetZ: center.z };
@@ -316,6 +339,7 @@ export async function MountEditorViewport(
 			if (id === undefined || sizes.get(mark.Name) !== shapeKey) {
 				id ??= nextId++;
 				modelLoads.Remove(id);
+				modelBounds.delete(id);
 				ids.set(mark.Name, id);
 				sizes.set(mark.Name, shapeKey);
 				const color = colorOf(mark, index);
@@ -426,7 +450,7 @@ export async function MountEditorViewport(
 		Pick(event): string { return stopped ? "" : gizmo?.Pick(event) ?? ""; },
 		Frame(selectionOnly): void {
 			if (stopped) return;
-			const targets = selectionOnly ? currentMarks.filter((mark) => mark.Name === selected) : currentMarks;
+			const targets = framingMarks(selectionOnly ? currentMarks.filter((mark) => mark.Name === selected) : currentMarks);
 			if (targets.length === 0) return;
 			const center = Centroid(targets);
 			let radius = 0.5;
