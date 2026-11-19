@@ -21,7 +21,7 @@ public sealed class BallWatcher : Component
 
 	public override void OnUIUpdate( float dt )
 	{
-		float height = Transform.Position.Y;
+		float height = Transform.Position.Z;
 		_highest = FMath.Max( _highest, height );
 		Engine.Ui.SetHud( HudKey, $"Ball height: {height:0.0} m" );
 	}

@@ -55,6 +55,8 @@ interface Answer {
  * test queued.
  */
 class FakeHost implements ScriptBackend {
+	public CoordinateVersion?: 1 | 2;
+
 	public readonly Names = ["Mover", "Game.Mover"];
 
 	public readonly Batches: Batch[] = [];
@@ -149,6 +151,24 @@ afterEach( () => {
 } );
 
 describe( "C# components in the game logic runtime", () => {
+	it( "reads and writes Blender poses for a version-2 assembly", async () => {
+		const host = new FakeHost();
+		host.CoordinateVersion = 2;
+		const harness = await Boot( async () => host );
+		Frame( harness );
+		const entity = harness.runtime.Context.World.FindByName( "Cart" )!;
+		const poses = host.Commands.find(
+			c => c[0] === Command.Transforms,
+		)![1] as Float64Array;
+
+		expect( [...poses.slice( 1, 4 )] ).toEqual( [1, -3, 2] );
+		host.Next = { Transforms: [entity.Id, 4, -6, 9, .5, -.5, .5, .5] };
+		Frame( harness );
+		expect( entity.Transform.Position.ToTuple() ).toEqual( [4, -6, 9] );
+		expect( entity.Transform.Rotation.ToTuple() )
+			.toEqual( [.5, -.5, .5, .5] );
+	} );
+
 	it(
 		"the perf probe times each frame, each physics step and each call into "
 			+ "C#",
@@ -257,7 +277,8 @@ describe( "C# components in the game logic runtime", () => {
 			};
 			Frame( harness );
 
-			expect( cart.LegacyTransform.Position.ToTuple() ).toEqual( [5, 6, 7] );
+			expect( cart.LegacyTransform.Position.ToTuple() )
+				.toEqual( [5, 6, 7] );
 			expect( cart.LegacyTransform.Rotation.Y ).toBe( 1 );
 			expect(
 				harness.UiMessages( UiMsg.Toast ).map( ( t ) => t["message"] ),

@@ -18,6 +18,11 @@ namespace CSEngine.Browser
 	public static partial class ScriptExports
 	{
 		private static ScriptHost? _host;
+		private static int _coordinateVersion;
+
+		/// <summary>The transform axes declared by the game's assembly.</summary>
+		[JSExport]
+		public static int CoordinateVersion() => _coordinateVersion;
 
 		/// <summary>Starts the host with the components of <paramref name="assemblyName"/>; returns their names (comma-separated).</summary>
 		[JSExport]
@@ -28,7 +33,21 @@ namespace CSEngine.Browser
 			_host.Bridge.SendSlot = depth => CallTypeScriptSlot( depth, _host.Bridge.Slots.Outgoing( depth ).Version );
 			_host.Bridge.SendFast = CallTypeScriptFast;
 			_host.Bridge.TakeTypeScriptError = TakeTypeScriptError;
-			_host.Registry.Register( Assembly.Load( assemblyName ) );
+			Assembly assembly = Assembly.Load( assemblyName );
+			_coordinateVersion = 1;
+			foreach ( AssemblyMetadataAttribute item in assembly.GetCustomAttributes<AssemblyMetadataAttribute>() )
+			{
+				if ( item.Key == "CSEngine.CoordinateVersion" )
+				{
+					_coordinateVersion = item.Value switch
+					{
+						"1" => 1,
+						"2" => 2,
+						_ => throw new InvalidOperationException( $"Unsupported script coordinate version: {item.Value}" ),
+					};
+				}
+			}
+			_host.Registry.Register( assembly );
 			return string.Join( ",", _host.Registry.Names );
 		}
 

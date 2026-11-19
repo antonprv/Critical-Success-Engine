@@ -4,6 +4,7 @@
 	<Import Project="../../Modules/Scripting/Sdk/CSEngine.Game.targets" />
 
 	<ItemGroup>
+		<AssemblyMetadata Include="CSEngine.CoordinateVersion" Value="2" />
 		<Compile Include="../../../Templates/*/Source/**/*.cs" LinkBase="Templates" />
 	</ItemGroup>
 

@@ -58,9 +58,9 @@ namespace CSEngine.Scripting.Tests
 				.Lifecycle( 1, Lifecycle.Awake )
 				.Lifecycle( 1, Lifecycle.Start ) ) ) );
 
-			ScriptResults results = Run( host, new CommandWriter().Transforms( (5, new Vector3( 0, 4.25f, 0 ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
+			ScriptResults results = Run( host, new CommandWriter().Transforms( (5, new Vector3( 0, 0, 4.25f ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
 			Assert.Equal( "Ball height: 4.3 m", results.Hud[ "h" ] );
-			Run( host, new CommandWriter().Transforms( (5, new Vector3( 0, 1, 0 ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
+			Run( host, new CommandWriter().Transforms( (5, new Vector3( 0, 0, 1 ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
 			ts.Receive( Run( host, new CommandWriter()
 				.Event( 1, OverlapEvent.CollisionEnter, 9, "Wall" )
 				.Event( 1, OverlapEvent.CollisionEnter, 8, "Ground" )
@@ -95,13 +95,13 @@ namespace CSEngine.Scripting.Tests
 			// TypeScript's subscription reaches C# with the commands
 			Run( host, ts.Send( new CommandWriter() )
 				.Create( 1, 5, "Player", "WalkMilestones", new Dictionary<string, object?> { [ "MilestoneMeters" ] = 10L } )
-				.Transforms( (5, new Vector3( 0, 1, 0 ), Quaternion.Identity) )
+				.Transforms( (5, new Vector3( 0, 0, 1 ), Quaternion.Identity) )
 				.Lifecycle( 1, Lifecycle.Start ) );
 			List<string> toasts = new();
 			for ( int step = 1; step <= 25; step++ )
 			{
-				// a metre a step along X, bouncing up and down: only X and Z count
-				ScriptResults results = Run( host, new CommandWriter().Transforms( (5, new Vector3( step, step % 2 * 3, 0 ), Quaternion.Identity) ).Hook( Hook.PhysicsUpdate, 0.02f ) );
+				// a metre a step along X, bouncing up and down: only X and Y count
+				ScriptResults results = Run( host, new CommandWriter().Transforms( (5, new Vector3( 0, step, step % 2 * 3 ), Quaternion.Identity) ).Hook( Hook.PhysicsUpdate, 0.02f ) );
 				ts.Receive( results );
 				toasts.AddRange( results.Toasts );
 			}

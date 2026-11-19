@@ -92,6 +92,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 		}, 60_000 );
 
 		it( "finds the game's components", () => {
+			expect( backend.CoordinateVersion ).toBe( 2 );
 			expect( backend.Names )
 				.toEqual(
 					expect.arrayContaining(
@@ -138,8 +139,8 @@ describe.skipIf( !existsSync( Bundle ) )(
 						Move: [0, 0],
 					},
 				} );
-				// rotated half a turn around Y
-				expect( world.Poses.get( 7 )![4] ).toBeCloseTo( 1 );
+				// rotated half a turn around Z
+				expect( world.Poses.get( 7 )![5] ).toBeCloseTo( 1 );
 
 				scripts.Event( mover, OverlapEvent.TriggerEnter, 9, "Gate" );
 				scripts.SetEnabled( mover, false );

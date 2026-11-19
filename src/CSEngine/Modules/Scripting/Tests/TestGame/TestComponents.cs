@@ -26,7 +26,7 @@ public sealed class Mover : Component
 	{
 		if ( input.ActionJustPressed( "Jump" ) )
 		{
-			Transform.Rotation = Quaternion.CreateFromAxisAngle( Vector3.UnitY, input.ActionValue( "Turn" ) );
+			Transform.Rotation = Quaternion.CreateFromAxisAngle( Vector3.UnitZ, input.ActionValue( "Turn" ) );
 		}
 	}
 

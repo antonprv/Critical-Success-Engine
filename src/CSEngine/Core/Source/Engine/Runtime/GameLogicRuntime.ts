@@ -473,10 +473,12 @@ export class GameLogicRuntime {
 					"Running C# components",
 				) );
 			}
+			const backend = await load();
+
 			this._scripts = new CSharpPart.Runtime(
-				await load(),
+				backend,
 				this.Context.Stream,
-				this.ScriptWorld(),
+				this.ScriptWorld( backend.CoordinateVersion ?? 1 ),
 			);
 			this._scripts.Bridge.Resolver = ( contract, entity ) => this
 				.ImplementationFor( contract, entity );
@@ -515,9 +517,10 @@ export class GameLogicRuntime {
 	}
 
 	/** What the C# components reach of this world. */
-	private ScriptWorld(): ScriptHostWorld {
+	private ScriptWorld( version: 1 | 2 ): ScriptHostWorld {
 		const world = this._world;
 		const ui = this._ui;
+		const basis = version === 2 ? "Transform" : "LegacyTransform";
 
 		return {
 			ReadTransform: ( id, out, offset ) => {
@@ -526,7 +529,7 @@ export class GameLogicRuntime {
 				if ( !entity || entity.IsDestroyed ) {
 					return false;
 				}
-				const { Position: p, Rotation: q } = entity.LegacyTransform;
+				const { Position: p, Rotation: q } = entity[basis];
 				out[offset] = p.X;
 				out[offset + 1] = p.Y;
 				out[offset + 2] = p.Z;
@@ -537,7 +540,7 @@ export class GameLogicRuntime {
 				return true;
 			},
 			WriteTransform: ( id, pose, offset ) => {
-				const transform = world.Get( id )?.LegacyTransform;
+				const transform = world.Get( id )?.[basis];
 
 				if ( !transform ) {
 					return;

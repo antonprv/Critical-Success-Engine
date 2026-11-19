@@ -24,7 +24,7 @@ public sealed class WalkMilestones : Component
 	{
 		Vector3 position = Transform.Position;
 		// along the ground only, as the HUD counts: a jump is not walking
-		_walked += new Vector2( position.X - _last.X, position.Z - _last.Z ).Length();
+		_walked += new Vector2( position.X - _last.X, position.Y - _last.Y ).Length();
 		_last = position;
 		if ( _walked < ( _milestones + 1 ) * MilestoneMeters )
 		{

@@ -14,6 +14,8 @@ import type { SlotAreas, SlotWriter } from "@cse/datastream";
 
 /** The .NET side: the game's C# components behind one call per phase. */
 export interface ScriptBackend {
+	/** Assembly transform basis. Absent or 1 uses legacy Y up. */
+	readonly CoordinateVersion?: 1 | 2;
 	/** The C# component classes it found (simple and full names). */
 	readonly Names: string[];
 	/**

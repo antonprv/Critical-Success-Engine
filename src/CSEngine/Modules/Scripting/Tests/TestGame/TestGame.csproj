@@ -3,4 +3,8 @@
 	<!-- A game's scripts for the TypeScript tests (../Integration.test.ts): built with the engine's game SDK, loaded in Node. -->
 	<Import Project="../../Sdk/CSEngine.Game.targets" />
 
+	<ItemGroup>
+		<AssemblyMetadata Include="CSEngine.CoordinateVersion" Value="2" />
+	</ItemGroup>
+
 </Project>
