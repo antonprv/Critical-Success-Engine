@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h } from "vue";
+import { defineComponent, h, type ComponentPublicInstance } from "vue";
 
 interface Mark { Name: string; X: number; Z: number; }
 
@@ -17,6 +17,7 @@ const SceneMap = defineComponent({
 	},
 	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste"],
 	setup(props, { emit }) {
+		const pointerHandlers = new WeakMap<Element, EventListener>();
 		const onDrop = (event: DragEvent) => {
 			event.preventDefault();
 			emit("drop", event.dataTransfer?.getData("text/plain") ?? "");
@@ -122,24 +123,38 @@ const SceneMap = defineComponent({
 			}, marks.map((mark) => h("g", {
 				class: mark.Name === props.selected ? "editor-map__mark editor-map__mark--selected" : "editor-map__mark",
 				transform: `translate(${mark.X - minX} ${mark.Z - minZ})`,
-				onClick: () => emit("select", mark.Name),
-				onPointerDown: (event: PointerEvent) => {
-					const svg = (event.currentTarget as SVGElement).ownerSVGElement;
-					if (!svg) return;
-					const startX = event.clientX;
-					const startY = event.clientY;
-					const box = { minX, minZ, width, height };
-					const finish = (up: PointerEvent) => {
-						svg.removeEventListener("pointerup", finish);
-						if (Math.hypot(up.clientX - startX, up.clientY - startY) < 4) return;
-						const rect = svg.getBoundingClientRect();
-						const px = rect.width === 0 ? 0 : (up.clientX - rect.left) / rect.width;
-						const py = rect.height === 0 ? 0 : (up.clientY - rect.top) / rect.height;
-						const x = Math.round((box.minX + px * box.width) * 10) / 10;
-						const y = Math.round((-(box.minZ + py * box.height)) * 10) / 10;
-						emit("move", JSON.stringify({ Name: mark.Name, X: x, Y: y }));
+				ref: (element: Element | ComponentPublicInstance | null) => {
+					if (!(element instanceof SVGElement)) return;
+					const previous = pointerHandlers.get(element);
+					if (previous) element.removeEventListener("pointerdown", previous);
+					const down: EventListener = (raw) => {
+						const event = raw as PointerEvent;
+						const svg = (event.currentTarget as SVGElement).ownerSVGElement;
+						if (!svg || event.button !== 0) return;
+						const startX = event.clientX;
+						const startY = event.clientY;
+						svg.setPointerCapture(event.pointerId);
+						const cleanup = () => {
+							svg.removeEventListener("pointerup", finish);
+							svg.removeEventListener("pointercancel", cancel);
+						};
+						const cancel = (up: PointerEvent) => { if (up.pointerId === event.pointerId) cleanup(); };
+						const finish = (up: PointerEvent) => {
+							if (up.pointerId !== event.pointerId) return;
+							cleanup();
+							if (Math.hypot(up.clientX - startX, up.clientY - startY) < 4) { emit("select", mark.Name); return; }
+							const matrix = svg.getScreenCTM();
+							if (!matrix) return;
+							const point = new DOMPoint(up.clientX, up.clientY).matrixTransform(matrix.inverse());
+							const x = Math.round((minX + point.x) * 10) / 10;
+							const y = Math.round((-(minZ + point.y)) * 10) / 10;
+							emit("move", JSON.stringify({ Name: mark.Name, X: x, Y: y }));
+						};
+						svg.addEventListener("pointerup", finish);
+						svg.addEventListener("pointercancel", cancel);
 					};
-					svg.addEventListener("pointerup", finish);
+					pointerHandlers.set(element, down);
+					element.addEventListener("pointerdown", down);
 				},
 			}, [
 				h("circle", { r: 0.35 }),
