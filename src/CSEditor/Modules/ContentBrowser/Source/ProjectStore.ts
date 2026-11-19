@@ -85,6 +85,22 @@ export function ReadContentAsset(root: string, path: string): Buffer | null {
 	} catch { return null; }
 }
 
+/** Creates one Content asset without replacing an existing file. */
+export function CreateContentAsset(root: string, path: string, bytes: Uint8Array): WriteResult {
+	const relativePath = RelativePath(path);
+	if (!relativePath?.startsWith("Content/") || relativePath.endsWith("/")) return Denied();
+	try {
+		const rootReal = realpathSync(root);
+		const contentPath = resolve(rootReal, "Content");
+		const content = realpathSync(contentPath);
+		const placed = Place(rootReal, relativePath, "provider");
+		if (content.toLowerCase() !== contentPath.toLowerCase() || !placed || !Within(content, placed.full)) return Denied();
+		if (!statSync(dirname(placed.full)).isDirectory()) return Denied();
+		writeFileSync(placed.full, bytes, { flag: "wx" });
+		return { Path: relativePath };
+	} catch (error) { return IoOrConflict(error); }
+}
+
 /** Renames a project entry in its current directory. */
 export function RenameProjectEntry(root: string, path: string, name: string): WriteResult {
 	const source = RelativePath(path);

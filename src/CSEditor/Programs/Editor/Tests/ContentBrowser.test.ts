@@ -17,7 +17,7 @@ import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
+import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
 import BrowserList from "../UIComponents/BrowserList.vue";
 import CodeHost from "../UIComponents/CodeHost.vue";
@@ -42,6 +42,13 @@ it("reads binary assets only inside the real Content directory", () => {
 		symlinkSync(join(root, "Source"), join(root, "Content", "SourceLink"), "junction");
 		symlinkSync(outside, join(root, "Content", "Escape"), "junction");
 		expect(ReadContentAsset(root, "Content/mesh.bin")).toEqual(Buffer.from([0, 255, 12]));
+		expect(CreateContentAsset(root, "Content/new.glb", new Uint8Array([0, 255, 42]))).toEqual({ Path: "Content/new.glb" });
+		expect(ReadContentAsset(root, "Content/new.glb")).toEqual(Buffer.from([0, 255, 42]));
+		expect(CreateContentAsset(root, "Content/new.glb", new Uint8Array([9]))).toMatchObject({ Code: "conflict" });
+		expect(ReadContentAsset(root, "Content/new.glb")).toEqual(Buffer.from([0, 255, 42]));
+		for (const path of ["Source/new.glb", "Content/../Source/new.glb", "Content/SourceLink/new.glb", "Content/Escape/new.glb"]) {
+			expect(CreateContentAsset(root, path, new Uint8Array([9]))).toMatchObject({ Code: "denied" });
+		}
 		for (const path of ["Source/secret.bin", "Content/../Source/secret.bin", "Content/SourceLink/secret.bin", "Content/Escape/secret.bin", "Content/missing.bin", "Content/"]) {
 			expect(ReadContentAsset(root, path)).toBeNull();
 		}
@@ -50,6 +57,7 @@ it("reads binary assets only inside the real Content directory", () => {
 		writeFileSync(join(redirected, "Source", "secret.bin"), Buffer.from([7]));
 		symlinkSync(join(redirected, "Source"), join(redirected, "Content"), "junction");
 		expect(ReadContentAsset(redirected, "Content/secret.bin")).toBeNull();
+		expect(CreateContentAsset(redirected, "Content/new.glb", new Uint8Array([9]))).toMatchObject({ Code: "denied" });
 	} finally { rmSync(root, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }); }
 });
 
