@@ -87,7 +87,12 @@ function Entries(text: string): Entry[] {
 	const visit = (node: ts.Node, blender: boolean): void => {
 		if (ts.isObjectLiteralExpression(node)) {
 			const manifest = node.properties.some((prop) => prop.name && Key(prop.name) === "entities");
-			const version = manifest ? node.properties.find((prop) => prop.name && Key(prop.name) === "coordinateVersion") : undefined;
+			if (manifest && node.properties.some((prop) => ts.isSpreadAssignment(prop) || prop.name && Key(prop.name) === undefined)) {
+				throw new Error("Scene properties may hide coordinateVersion. Edit them in Code.");
+			}
+			const versions = manifest ? node.properties.filter((prop) => prop.name && Key(prop.name) === "coordinateVersion") : [];
+			if (versions.length > 1) throw new Error("Scene coordinateVersion must occur only once.");
+			const version = versions[0];
 			if (version) {
 				const value = ts.isPropertyAssignment(version) && Literal(version.initializer);
 				if (value !== 1 && value !== 2) throw new Error("Scene coordinateVersion must be the literal 1 or 2.");
@@ -99,7 +104,7 @@ function Entries(text: string): Entry[] {
 			if (name && ts.isStringLiteral(name)) {
 				if (node.expression.text === "Ent") {
 					const options = node.arguments[2];
-					if (options && (!ts.isObjectLiteralExpression(options) || options.properties.some(ts.isSpreadAssignment))) {
+					if (options && (!ts.isObjectLiteralExpression(options) || options.properties.some((prop) => ts.isSpreadAssignment(prop) || prop.name && Key(prop.name) === undefined))) {
 						throw new Error("Entity options may hide coordinateVersion. Edit them in Code.");
 					}
 					if (options && ts.isObjectLiteralExpression(options)) {

@@ -35,6 +35,17 @@ describe("TypeScript scene source editing", () => {
 		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: 1, coordinateVersion: 2 })')).toHaveProperty("Error");
 		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: 2, ...options })')).toHaveProperty("Error");
 		expect(ReadSceneSource('Ent("A", [], { ...options, coordinateVersion: 2 })')).toHaveProperty("Error");
+		expect(ReadSceneSource('Ent("A", [], { [key]: 2 })')).toHaveProperty("Error");
+	});
+
+	it("refuses scene versions hidden by expressions or ambiguous properties", () => {
+		for (const text of [
+			'const scene = { ...base, entities: [Ent("A", [])] };',
+			'const scene = { coordinateVersion: 2, ...base, entities: [Ent("A", [])] };',
+			'const scene = { [key]: 2, entities: [Ent("A", [])] };',
+			'const scene = { coordinateVersion: Version, entities: [Ent("A", [])] };',
+			'const scene = { coordinateVersion: 1, coordinateVersion: 2, entities: [Ent("A", [])] };',
+		]) expect(ReadSceneSource(text)).toHaveProperty("Error");
 	});
 
 	it("edits a version 2 scene in Blender axes and saves its original coordinate format", () => {
