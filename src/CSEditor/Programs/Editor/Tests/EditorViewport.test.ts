@@ -1,7 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
+import { DisposeEditorModel, EditorModelUrl } from "../../../Modules/SceneEdit/Source/EditorModel";
 import { MountEditorViewport, type ViewportMark, type ViewportRenderer, type ViewportScene } from "../../../Modules/SceneEdit/Source/EditorViewport";
 
 const Marks: ViewportMark[] = [
@@ -67,6 +69,40 @@ function Harness(width = 320, height = 180) {
 }
 
 describe("editor viewport", () => {
+	it("restricts model references to project Content", () => {
+		expect(EditorModelUrl("Content/Models/", "my mesh.gltf")).toBe("/cse-assets/Models/my%20mesh.gltf");
+		for (const [root, file] of [["/", "file.glb"], ["Content/../Source/", "a.glb"], ["Content/", "a%2fb.gltf"], ["https://example/", "a.glb"]]) {
+			expect(EditorModelUrl(root!, file!)).toBeNull();
+		}
+	});
+
+	it("releases shared imported geometry, materials and textures once", () => {
+		const texture = { isTexture: true, dispose: vi.fn() };
+		const material = { map: texture, dispose: vi.fn() };
+		const geometry = { dispose: vi.fn() };
+		const mesh = { isMesh: true, geometry, material };
+		const model = { Root: { traverse(visitor: (node: unknown) => void) { visitor(mesh); visitor(mesh); } }, Animations: [] } as unknown as CsModel;
+		DisposeEditorModel(model);
+		expect([geometry.dispose, material.dispose, texture.dispose].map((fn) => fn.mock.calls.length)).toEqual([1, 1, 1]);
+	});
+
+	it("applies the latest pose to a loaded model and discards a removed load", async () => {
+		const pending: ((value: CsModel) => void)[] = [];
+		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose: vi.fn(), Remove: vi.fn(), Clear() {}, SpawnModel: vi.fn() };
+		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)) };
+		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
+		const model = { Root: { traverse() {} }, Animations: [] } as unknown as CsModel;
+		const first: ViewportMark = { Name: "Model", X: 1, Y: 2, Z: 3, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
+		const view = await MountEditorViewport(canvas, [first], { Create: async () => renderer, Scene: () => scene }, undefined,
+			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} });
+		view.Sync([{ ...first, X: 8 }]);
+		pending[0]!(model); await Promise.resolve();
+		expect(scene.SpawnModel).toHaveBeenCalledWith(1, model, [8, 2, 3, 0, 0, 0, 1]);
+		view.Sync([{ ...first, Model: { RootUrl: "Content/", Filename: "b.gltf" } }]);
+		view.Sync([]); pending[1]!(model); await Promise.resolve();
+		expect(scene.SpawnModel).toHaveBeenCalledTimes(1);
+		view.Stop();
+	});
 	it("spawns session entities, resizes, and stops once", async () => {
 		const rig = Harness();
 		const view = await rig.mount();

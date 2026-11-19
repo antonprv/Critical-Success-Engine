@@ -3,6 +3,9 @@
 
 import { FlyCursorCapture } from "./FlyCursorCapture";
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
+import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
+import { DisposeEditorModel, EditorModelUrl } from "./EditorModel";
+import { ViewportModelLoads } from "./ViewportModelLoads";
 import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
 import type { SnapOptions } from "./PreviewSnapOptions";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
@@ -28,6 +31,7 @@ export interface ViewportRenderer {
 	Resize(width: number, height: number, ratio: number): void;
 	Render(scene: ViewportScene): void;
 	Dispose(): void;
+	LoadModel?(url: string): Promise<CsModel>;
 }
 
 export interface ViewportScene {
@@ -37,6 +41,7 @@ export interface ViewportScene {
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
+	SpawnModel?(id: number, model: CsModel, pose: CsPose): void;
 	EditorBackground?(colors?: readonly [string, string, string]): void;
 	UpdateGrid?(rig: CsPose): void;
 	DisposeGrid?(): void;
@@ -204,6 +209,11 @@ export async function MountEditorViewport(
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
 		const renderer = await CsRenderer.Create(node);
 		return {
+			async LoadModel(url: string): Promise<CsModel> {
+				const { CsModels } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels");
+				const loader = await CsModels.Create(renderer);
+				try { return await loader.Load(url); } finally { loader.Dispose(); }
+			},
 			Resize(width: number, height: number, ratio: number): void {
 				renderer.Resize(width, height, ratio);
 			},
@@ -241,6 +251,12 @@ export async function MountEditorViewport(
 	let nextId = 1;
 	let handle = 0;
 	let stopped = false;
+	const modelLoads = new ViewportModelLoads<CsModel, CsPose>(
+		(url) => renderer.LoadModel ? renderer.LoadModel(url) : Promise.reject(new Error("Model loading is unavailable.")),
+		(id, model, modelPose) => scene.SpawnModel?.(id, model, modelPose),
+		(id) => scene.Remove(id), DisposeEditorModel,
+		() => controls?.Feedback?.("The model could not be loaded."),
+	);
 	let held = false;
 	let selected = "";
 	let rig = Frame(marks);
@@ -295,10 +311,13 @@ export async function MountEditorViewport(
 		for (const [index, mark] of current.entries()) {
 			seen.add(mark.Name);
 			let id = ids.get(mark.Name);
-			if (id === undefined || sizes.get(mark.Name) !== (mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere"))) {
+			const modelUrl = mark.Model ? EditorModelUrl(mark.Model.RootUrl, mark.Model.Filename) : null;
+			const shapeKey = modelUrl ? `model:${modelUrl}` : mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere");
+			if (id === undefined || sizes.get(mark.Name) !== shapeKey) {
 				id ??= nextId++;
+				modelLoads.Remove(id);
 				ids.set(mark.Name, id);
-				sizes.set(mark.Name, mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere"));
+				sizes.set(mark.Name, shapeKey);
 				const color = colorOf(mark, index);
 				const shape = mark.Size
 					? { Kind: "Box" as const, Size: mark.Size }
@@ -309,9 +328,11 @@ export async function MountEditorViewport(
 			} else {
 				scene.SetPose(id, pose(mark));
 			}
+			if (modelUrl && renderer.LoadModel && scene.SpawnModel) modelLoads.Update(id, modelUrl, pose(mark));
 		}
 		for (const [name, id] of [...ids]) {
 			if (!seen.has(name)) {
+				modelLoads.Remove(id);
 				ids.delete(name);
 				sizes.delete(name);
 				scene.Remove(id);
@@ -433,6 +454,7 @@ export async function MountEditorViewport(
 		Stop(): void {
 			if (stopped) return;
 			stopped = true;
+			modelLoads.Dispose();
 			(hooks?.cancelFrame ?? cancelAnimationFrame)(handle);
 			observer.disconnect();
 			unlisten.disconnect();
