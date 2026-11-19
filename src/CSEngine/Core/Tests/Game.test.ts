@@ -275,7 +275,7 @@ describe( "sample scripts", () => {
 		},
 	);
 
-	it( "Spinner turns its entity around Y", () => {
+	it( "Spinner turns its entity around Blender Z", () => {
 		const t = MakeEngine();
 		const e = t.world.Spawn(
 			Ent( "Coin", [Comp( Spinner, { RadiansPerSecond: Math.PI } )] ),
@@ -283,7 +283,7 @@ describe( "sample scripts", () => {
 		t.world.FlushLifecycle();
 		t.frame( 0.5 );
 		// a quarter... half a turn per second: 90 degrees in 0.5 s
-		expect( e.LegacyTransform.Rotation.Rotate( Vec3.LegacyForward() ).X )
+		expect( e.Transform.Rotation.Rotate( Vec3.Forward() ).X )
 			.toBeCloseTo( -1 );
 	} );
 
@@ -948,7 +948,7 @@ describe( "guide examples", () => {
 		t.world.Spawn( Ent( "Greeter 2", [Comp( Greeter )] ) );
 		t.world.FlushLifecycle();
 		expect( t.uiMessages( UiMsg.Toast )[1]!["message"] )
-			.toBe( "Greeter 2 sees Player at (1.00, 2.00, 3.00)" );
+			.toBe( "Greeter 2 sees Player at (1.00, -3.00, 2.00)" );
 	} );
 
 	it( "Health shows a bar and cannot go below zero", () => {
@@ -1019,7 +1019,8 @@ describe( "guide examples", () => {
 			expect( queries ).toHaveLength( 1 );
 			expect( queries[0]!.query )
 				.toMatchObject(
-					{ type: PhysQueryType.SweepSphere, maxDistance: 20 },
+					{ type: PhysQueryType.SweepSphere, maxDistance: 20,
+						origin: [0, 1, 0], direction: [0, 0, -1] },
 				);
 
 			t.physics.HandleMessage(

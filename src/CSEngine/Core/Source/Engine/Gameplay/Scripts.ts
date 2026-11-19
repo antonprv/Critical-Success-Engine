@@ -22,6 +22,7 @@ import { RigidBody } from "../Components/Physics/PhysicsBodies";
 import { TriggerArea } from "../Components/Physics/TriggerAreas";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
 import type { UiService } from "../Services/UiService";
 
@@ -91,7 +92,17 @@ export class TriggerZone extends TriggerArea {
  * simulation.
  */
 export class PlatformMover extends Component {
-	public Axis: Vec3Tuple = [0, 1, 0];
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		const axis = props["Axis"] as Vec3Tuple | undefined;
+
+		return axis
+			? { ...props, Axis: LegacyToBlenderVector( axis ) }
+			: { ...props };
+	}
+
+	public Axis: Vec3Tuple = [0, 0, 1];
 
 	public Distance = 2;
 
@@ -102,7 +113,7 @@ export class PlatformMover extends Component {
 	private _time = 0;
 
 	public override Start(): void {
-		this._origin = this.LegacyTransform.Position.Clone();
+		this._origin = this.Transform.Position.Clone();
 	}
 
 	public override OnPhysicsUpdate( dt: number ): void {
@@ -114,7 +125,7 @@ export class PlatformMover extends Component {
 			Vec3.FromTuple( this.Axis ).Normalized()
 				.Mul( offset ),
 		);
-		this.LegacyTransform.Position.CopyFrom( position );
+		this.Transform.Position.CopyFrom( position );
 	}
 }
 
@@ -212,7 +223,7 @@ export class BulletHit extends Component implements IProjectileHitListener {
 }
 
 /**
- * Spins an entity around Y (script-driven transform, no physics) - the simplest
+ * Spins an entity around Z (script-driven transform, no physics) - the simplest
  * possible Update example.
  */
 export class Spinner extends Component {
@@ -223,8 +234,8 @@ export class Spinner extends Component {
 	private readonly _turn = new Quat();
 
 	public override Update( dt: number ): void {
-		this.LegacyTransform.Rotation.Premultiply(
-			this._turn.SetAxisAngle( 0, 1, 0, this.RadiansPerSecond * dt ),
+		this.Transform.Rotation.Premultiply(
+			this._turn.SetAxisAngle( 0, 0, 1, this.RadiansPerSecond * dt ),
 		);
 	}
 }

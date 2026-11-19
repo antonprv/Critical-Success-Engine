@@ -26,7 +26,7 @@ export class DistanceHud extends Component {
 
 	private _showing = false;
 
-	private _last: { X: number; Z: number; } | null = null;
+	private _last: { X: number; Y: number; } | null = null;
 
 	private _shown = -1;
 
@@ -36,12 +36,12 @@ export class DistanceHud extends Component {
 		if ( !player ) {
 			return;
 		}
-		const { X, Z } = player.LegacyTransform.Position;
+		const { X, Y } = player.Transform.Position;
 
 		if ( this._last ) {
-			this.Walked += FMath.Length2( X - this._last.X, Z - this._last.Z );
+			this.Walked += FMath.Length2( X - this._last.X, Y - this._last.Y );
 		}
-		this._last = { X, Z };
+		this._last = { X, Y };
 	}
 
 	public override OnUIUpdate(): void {

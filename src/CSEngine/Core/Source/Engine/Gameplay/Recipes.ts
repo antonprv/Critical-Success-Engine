@@ -44,12 +44,12 @@ export class Door extends Component {
 
 	public Speed = 3;
 
-	private _closedY = 0;
+	private _closedZ = 0;
 
 	private _player: Entity | undefined;
 
 	public override Start(): void {
-		this._closedY = this.LegacyTransform.Position.Y;
+		this._closedZ = this.Transform.Position.Z;
 	}
 
 	public override OnPhysicsUpdate( dt: number ): void {
@@ -58,18 +58,18 @@ export class Door extends Component {
 			return;
 		}
 
-		const position = this.LegacyTransform.Position;
+		const position = this.Transform.Position;
 		const near = position.DistanceTo(
-			this._player.LegacyTransform.Position,
+			this._player.Transform.Position,
 		) < this.TriggerDistance;
-		const target = this._closedY + ( near ? this.OpenHeight : 0 );
+		const target = this._closedZ + ( near ? this.OpenHeight : 0 );
 
 		const maxStep = this.Speed * dt;
-		const y = position.Y + FMath.Max(
+		const z = position.Z + FMath.Max(
 			-maxStep,
-			FMath.Min( maxStep, target - position.Y ),
+			FMath.Min( maxStep, target - position.Z ),
 		);
-		position.Y = y;
+		position.Z = z;
 	}
 }
 
@@ -105,19 +105,26 @@ export class CrateSpawner extends Component {
 			this.CrateSize,
 			this.CrateSize,
 		);
-		const origin = this.LegacyTransform.Position;
+		const origin = this.Transform.Position;
 		const jitter = ( Math.random() - 0.5 ) * 0.5;
 
-		this._crates.push( this.Engine.World.Spawn( Ent( "Crate", [
-			Comp(
-				MeshRenderer,
-				{ Mesh: MeshForShape( shape ), Color: [0.75, 0.55, 0.3] },
-			),
-			Comp(
-				RigidBody,
-				{ Shape: shape, Mass: 1, Layer: CollisionLayer.Prop },
-			),
-		], { position: [origin.X + jitter, origin.Y, origin.Z + jitter] } ) ) );
+		this._crates.push( this.Engine.World.Spawn( Ent(
+			"Crate",
+			[
+				Comp(
+					MeshRenderer,
+					{ Mesh: MeshForShape( shape ), Color: [0.75, 0.55, 0.3] },
+				),
+				Comp(
+					RigidBody,
+					{ Shape: shape, Mass: 1, Layer: CollisionLayer.Prop },
+				),
+			],
+			{
+				coordinateVersion: 2,
+				position: [origin.X + jitter, origin.Y - jitter, origin.Z],
+			},
+		) ) );
 	}
 }
 

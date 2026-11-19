@@ -87,6 +87,12 @@ export class TriggerArea extends PhysicsBody {
  * radius.
  */
 export class SimpleTriggerArea extends Component {
+	public static ToNativeSceneProps(
+		props: Readonly<Record<string, unknown>>,
+	): Record<string, unknown> {
+		return PhysicsBody.ToNativeSceneProps( props );
+	}
+
 	public Shape: PhysicsShapeDescriptor = Shapes.Box( 2, 2, 2 );
 
 	public TargetName = "Player";
@@ -109,12 +115,12 @@ export class SimpleTriggerArea extends Component {
 			return;
 		}
 
-		const inverse = this.LegacyTransform.Rotation.Inverse();
+		const inverse = this.Transform.Rotation.Inverse();
 		const toLocal = ( world: Vec3 ): Vec3 => inverse.Rotate(
-			world.Sub( this.LegacyTransform.Position ),
+			world.Sub( this.Transform.Position ),
 		);
 
-		const current = this._target.LegacyTransform.Position;
+		const current = this._target.Transform.Position;
 		const currentLocal = toLocal( current );
 
 		// First tick: nothing to sweep from yet, just take the initial sample.
@@ -174,8 +180,8 @@ export class SimpleTriggerArea extends Component {
 				const halfSegment = shape.cylinderLength * 0.5;
 				const closest = new Vec3(
 					0,
-					Clamp( local.Y, -halfSegment, halfSegment ),
 					0,
+					Clamp( local.Z, -halfSegment, halfSegment ),
 				);
 
 				return local.Sub( closest )
@@ -212,8 +218,8 @@ export class SimpleTriggerArea extends Component {
 				);
 			case PhysShape.Capsule:
 				return SimpleTriggerArea.SegmentSegmentDistanceSquared(
-					from, to, new Vec3( 0, -shape.cylinderLength * 0.5, 0 ),
-					new Vec3( 0, shape.cylinderLength * 0.5, 0 ),
+					from, to, new Vec3( 0, 0, -shape.cylinderLength * 0.5 ),
+					new Vec3( 0, 0, shape.cylinderLength * 0.5 ),
 				) <= shape.radius * shape.radius;
 			default:
 				return false;

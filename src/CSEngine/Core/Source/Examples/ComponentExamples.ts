@@ -30,14 +30,14 @@ export class Hover extends Component {
 
 	public Speed = 2;
 
-	private _baseY = 0;
+	private _baseZ = 0;
 
 	public override Start(): void {
-		this._baseY = this.LegacyTransform.Position.Y;
+		this._baseZ = this.Transform.Position.Z;
 	}
 
 	public override Update( _dt: number ): void {
-		this.LegacyTransform.Position.Y = this._baseY + FMath.FastSin(
+		this.Transform.Position.Z = this._baseZ + FMath.FastSin(
 			this.Engine.Time.Elapsed * this.Speed,
 		) * this.Amplitude;
 	}
@@ -199,7 +199,7 @@ export class Greeter extends Component {
 		}
 		this.Engine.Ui.Toast(
 			`${ this.Entity.Name } sees ${ target.Name } `
-				+ `at ${ target.LegacyTransform.Position.ToString() }`,
+				+ `at ${ target.Transform.Position.ToString() }`,
 		);
 	}
 }
