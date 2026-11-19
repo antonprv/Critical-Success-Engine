@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
-import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
+import { CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -60,6 +60,19 @@ function ProjectFiles() {
 	return {
 		name: "cse-project-files",
 		configureServer(server) {
+			server.middlewares.use("/cse-assets", (request, response) => {
+				if (request.method !== "GET" && request.method !== "HEAD") { response.statusCode = 405; response.end(); return; }
+				let path = "";
+				try { path = decodeURIComponent(new URL(request.url ?? "", "http://127.0.0.1").pathname).replace(/^\//, ""); }
+				catch { response.statusCode = 400; response.end(); return; }
+				const asset = ReadContentAsset(ProjectRoot, `Content/${path}`);
+				if (!asset) { response.statusCode = 404; response.end(); return; }
+				const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
+				const types = { ".gltf": "model/gltf+json", ".glb": "model/gltf-binary", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ktx2": "image/ktx2" };
+				response.setHeader("content-type", types[extension] ?? "application/octet-stream");
+				response.setHeader("x-content-type-options", "nosniff");
+				response.end(request.method === "HEAD" ? undefined : asset);
+			});
 			server.middlewares.use("/cse-project.json", (_request, response) => {
 				response.setHeader("content-type", "application/json");
 				response.end(JSON.stringify(ReadProject(ProjectRoot)));

@@ -71,6 +71,20 @@ export function ReadProjectText(root: string, path: string): string | null {
 	}
 }
 
+/** Reads a Content asset without following a link outside the Content provider. */
+export function ReadContentAsset(root: string, path: string): Buffer | null {
+	const relativePath = RelativePath(path);
+	if (!relativePath?.startsWith("Content/") || relativePath.endsWith("/")) return null;
+	try {
+		const rootReal = realpathSync(root);
+		const contentPath = resolve(rootReal, "Content");
+		const content = realpathSync(contentPath);
+		const placed = Place(rootReal, relativePath);
+		if (content.toLowerCase() !== contentPath.toLowerCase() || !placed || !Within(content, placed.full) || !statSync(placed.full).isFile()) return null;
+		return readFileSync(placed.full);
+	} catch { return null; }
+}
+
 /** Renames a project entry in its current directory. */
 export function RenameProjectEntry(root: string, path: string, name: string): WriteResult {
 	const source = RelativePath(path);

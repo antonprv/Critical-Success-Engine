@@ -17,7 +17,7 @@ import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { CreateNewFile, CreateNewFolder, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
+import { CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
 import BrowserList from "../UIComponents/BrowserList.vue";
 import CodeHost from "../UIComponents/CodeHost.vue";
@@ -30,6 +30,28 @@ import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
 import ViewportHost from "../UIComponents/ViewportHost.vue";
 import { EditorForm } from "../Source/EditorForm";
+
+it("reads binary assets only inside the real Content directory", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-assets-"));
+	const outside = mkdtempSync(join(tmpdir(), "cse-outside-"));
+	try {
+		mkdirSync(join(root, "Content")); mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Content", "mesh.bin"), Buffer.from([0, 255, 12]));
+		writeFileSync(join(root, "Source", "secret.bin"), Buffer.from([9]));
+		writeFileSync(join(outside, "secret.bin"), Buffer.from([8]));
+		symlinkSync(join(root, "Source"), join(root, "Content", "SourceLink"), "junction");
+		symlinkSync(outside, join(root, "Content", "Escape"), "junction");
+		expect(ReadContentAsset(root, "Content/mesh.bin")).toEqual(Buffer.from([0, 255, 12]));
+		for (const path of ["Source/secret.bin", "Content/../Source/secret.bin", "Content/SourceLink/secret.bin", "Content/Escape/secret.bin", "Content/missing.bin", "Content/"]) {
+			expect(ReadContentAsset(root, path)).toBeNull();
+		}
+		const redirected = join(root, "Redirected");
+		mkdirSync(redirected); mkdirSync(join(redirected, "Source"));
+		writeFileSync(join(redirected, "Source", "secret.bin"), Buffer.from([7]));
+		symlinkSync(join(redirected, "Source"), join(redirected, "Content"), "junction");
+		expect(ReadContentAsset(redirected, "Content/secret.bin")).toBeNull();
+	} finally { rmSync(root, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }); }
+});
 
 describe("content browser templates", () => {
 	it("places a template in the chosen folder and keeps folder identity on disk", () => {
