@@ -13,6 +13,28 @@ function Read(text: string): TextEntity[] {
 }
 
 describe("TypeScript scene source editing", () => {
+	it("honors each entity pose version when opening and saving mixed-basis scenes", () => {
+		for (const [sceneVersion, entityVersion] of [[1, 2], [2, 1]] as const) {
+			const text = `export const scene = { coordinateVersion: ${sceneVersion}, entities: [
+  Ent("Mixed", [], { coordinateVersion: ${entityVersion}, position: [2, 3, 5], rotation: [0, 0, 0, 1] }),
+] };`;
+			const entities = Read(text);
+			expect(entities[0]!.Position).toEqual(entityVersion === 2 ? [2, 5, -3] : [2, 3, 5]);
+			expect(PatchSceneSource(text, entities)).toEqual({ Text: text });
+			const session = new EditorSession({ Entities: entities });
+			expect(session.ApplyInspectorTransform({ "Transform.Position/1": "9" })).toBe("Mixed transformed");
+			const saved = PatchSceneSource(text, session.Scene.Entities);
+			expect(saved).toHaveProperty("Text");
+			if ("Text" in saved) {
+				expect(saved.Text).toContain(`coordinateVersion: ${entityVersion}`);
+				expect(saved.Text).toContain(entityVersion === 2 ? "position: [2, 9, 5]" : "position: [2, 3, -9]");
+				expect(Read(saved.Text)).toEqual(session.Scene.Entities);
+			}
+		}
+		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: Version, position: [1, 2, 3] })')).toHaveProperty("Error");
+		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: 1, coordinateVersion: 2 })')).toHaveProperty("Error");
+	});
+
 	it("edits a version 2 scene in Blender axes and saves its original coordinate format", () => {
 		const text = `export const scene = { coordinateVersion: 2, entities: [
   StaticBox("Platform", [2, 4, 1], [3, 5, 7], [0.1, 0.2, 0.3]),

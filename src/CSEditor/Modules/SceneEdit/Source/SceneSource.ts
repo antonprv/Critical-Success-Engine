@@ -97,6 +97,19 @@ function Entries(text: string): Entry[] {
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ["Ent", "StaticBox"].includes(node.expression.text)) {
 			const name = node.arguments[0];
 			if (name && ts.isStringLiteral(name)) {
+				if (node.expression.text === "Ent") {
+					const options = node.arguments[2];
+					if (options && ts.isObjectLiteralExpression(options)) {
+						const versions = options.properties.filter((prop) => prop.name && Key(prop.name) === "coordinateVersion");
+						if (versions.length > 1) throw new Error("Entity coordinateVersion must occur only once.");
+						if (versions.length) {
+							const version = versions[0]!;
+							const value = ts.isPropertyAssignment(version) && Literal(version.initializer);
+							if (value !== 1 && value !== 2) throw new Error("Entity coordinateVersion must be the literal 1 or 2.");
+							blender = value === 2;
+						}
+					}
+				}
 				if (names.has(name.text)) throw new Error("This scene has duplicate entity names. Use Code until selection by entity ID is connected.");
 				names.add(name.text);
 				const entry: Entry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [], Blender: blender };
