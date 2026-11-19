@@ -23,6 +23,8 @@ export interface ViewportMark {
 	Color?: [number, number, number];
 	/** Literal glTF reference from the entity's mesh component, if present. */
 	Model?: { RootUrl: string; Filename: string; };
+	/** Local bounds used for model selection; independent of editable box dimensions. */
+	ModelBounds?: { Center: [number, number, number]; Size: [number, number, number]; };
 	Rotation?: [number, number, number, number];
 	CanRotate?: boolean;
 }
@@ -268,6 +270,7 @@ export async function MountEditorViewport(
 			scene.SpawnModel?.(id, model, modelPose);
 			const bounds = renderer.ModelBounds?.(model);
 			if (bounds) modelBounds.set(id, bounds);
+			gizmo?.Sync(interactionMarks(currentMarks));
 			if (!held) { rig = Frame(framingMarks(currentMarks)); apply(); }
 		},
 		(id) => { modelBounds.delete(id); scene.Remove(id); }, DisposeEditorModel,
@@ -277,6 +280,11 @@ export async function MountEditorViewport(
 	let selected = "";
 	let rig = Frame(marks);
 	let fov = Math.PI / 3;
+	const interactionMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
+		const id = ids.get(mark.Name);
+		const bounds = id === undefined ? undefined : modelBounds.get(id);
+		return bounds ? { ...mark, ModelBounds: bounds } : mark;
+	});
 	const framingMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
 		const id = ids.get(mark.Name);
 		const bounds = id === undefined ? undefined : modelBounds.get(id);
@@ -362,7 +370,7 @@ export async function MountEditorViewport(
 				scene.Remove(id);
 			}
 		}
-		gizmo?.Sync(current);
+		gizmo?.Sync(interactionMarks(current));
 		gizmo?.Camera(PoseOf(rig), fov);
 	};
 	const resize = (): void => {

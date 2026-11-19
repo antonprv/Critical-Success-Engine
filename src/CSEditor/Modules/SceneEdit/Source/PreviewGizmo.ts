@@ -228,10 +228,11 @@ export class PreviewGizmo {
 			const inverse = Orientation(mark).invert();
 			const local = new Ray(ray.origin.clone().sub(Position(mark)).applyQuaternion(inverse), ray.direction.clone().applyQuaternion(inverse));
 			const hit = new Vector3();
-			const size = mark.Size ?? (index % 2 === 0 ? [1, 1, 1] : undefined);
+			const size = mark.ModelBounds?.Size ?? mark.Size ?? (index % 2 === 0 ? [1, 1, 1] : undefined);
 			const half = size ? new Vector3(...size).multiplyScalar(0.5) : undefined;
+			const center = new Vector3(...(mark.ModelBounds?.Center ?? [0, 0, 0]));
 			const intersection = half
-				? local.intersectBox(new Box3(half.clone().negate(), half), hit)
+				? local.intersectBox(new Box3(center.clone().sub(half), center.clone().add(half)), hit)
 				: local.intersectSphere(new Sphere(new Vector3(), 0.5), hit);
 			if (!intersection) continue;
 			const depth = hit.distanceTo(local.origin);
@@ -441,12 +442,12 @@ export class PreviewGizmo {
 
 	private Bounds(mark: ViewportMark, index: number): Vector2[] {
 		const origin = Position(mark);
-		const size = mark.Size ?? (index % 2 === 0 ? [1, 1, 1] : undefined);
+		const size = mark.ModelBounds?.Size ?? mark.Size ?? (index % 2 === 0 ? [1, 1, 1] : undefined);
 		const points: Vector3[] = [];
 		if (size) {
 			const rotation = Orientation(mark);
 			for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
-				points.push(new Vector3(x * size[0]!, y * size[1]!, z * size[2]!).applyQuaternion(rotation).add(origin));
+				points.push(new Vector3(x * size[0]!, y * size[1]!, z * size[2]!).add(new Vector3(...(mark.ModelBounds?.Center ?? [0, 0, 0]))).applyQuaternion(rotation).add(origin));
 			}
 		} else {
 			for (let step = 0; step < 24; step++) {
