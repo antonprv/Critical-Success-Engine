@@ -40,7 +40,7 @@ export class SdfDigger extends Component {
 		for ( let i = 0; i < this.Holes; i++ ) {
 			const blob = i % 2 === 1;
 
-			this._holes.push( this.Engine.Sdf.AddDynamic( {
+			this._holes.push( this.Engine.Sdf.AddDynamicNative( {
 				Shape: SdfShape.Sphere,
 				Op: blob ? SdfOp.SmoothUnion : SdfOp.SmoothSubtract,
 				Params: [ blob ? 0.8 : 1.5, 0, 0, 0 ],
@@ -49,7 +49,7 @@ export class SdfDigger extends Component {
 				Flags: this.Physics
 					? SdfDynamicFlags.Physics
 					: SdfDynamicFlags.None,
-			} ).Id );
+			} ) );
 		}
 	}
 
@@ -60,11 +60,11 @@ export class SdfDigger extends Component {
 			const angle = this._angle + i * Math.PI * 2 / this._holes.length;
 			const radius = this.Radius * ( 0.5 + ( i % 3 ) * 0.25 );
 
-			this.Engine.Sdf.UpdateDynamic( this._holes[i]!, {
+			this.Engine.Sdf.UpdateDynamicNative( this._holes[i]!, {
 				Position: [
 					Math.cos( angle ) * radius,
+					-Math.sin( angle ) * radius,
 					0.3,
-					Math.sin( angle ) * radius,
 				],
 			} );
 		}

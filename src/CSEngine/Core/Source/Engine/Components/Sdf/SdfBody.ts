@@ -7,10 +7,6 @@ import {
 	SdfShape,
 } from "@cse/sdf";
 import { Component } from "../../Core/Component";
-import {
-	BlenderToLegacyRotation,
-	BlenderToLegacyVector,
-} from "../../Math/WorldBasis";
 import { ReorientSdfParams } from "../../Scenes/SdfSceneCoordinates";
 
 /**
@@ -68,13 +64,9 @@ export class SdfBody extends Component {
 		if ( this._edit === 0 ) {
 			return;
 		}
-		this.Engine.Sdf.UpdateDynamic( this._edit, {
-			Position: BlenderToLegacyVector(
-				this.Transform.Position.ToTuple(),
-			),
-			Rotation: BlenderToLegacyRotation(
-				this.Transform.Rotation.ToTuple(),
-			),
+		this.Engine.Sdf.UpdateDynamicNative( this._edit, {
+			Position: this.Transform.Position.ToTuple(),
+			Rotation: this.Transform.Rotation.ToTuple(),
 		} );
 	}
 
@@ -90,21 +82,17 @@ export class SdfBody extends Component {
 		if ( this._edit !== 0 ) {
 			return;
 		}
-		this._edit = this.Engine.Sdf.AddDynamic( {
+		this._edit = this.Engine.Sdf.AddDynamicNative( {
 			Shape: this.Shape,
 			Op: this.Op,
-			Position: BlenderToLegacyVector(
-				this.Transform.Position.ToTuple(),
-			),
-			Rotation: BlenderToLegacyRotation(
-				this.Transform.Rotation.ToTuple(),
-			),
-			Params: ReorientSdfParams( this.Shape, this.Params ),
+			Position: this.Transform.Position.ToTuple(),
+			Rotation: this.Transform.Rotation.ToTuple(),
+			Params: this.Params,
 			SmoothK: this.SmoothK,
 			MaterialId: this.MaterialId,
 			Layer: this.Layer,
 			Mask: this.Mask,
-		} ).Id;
+		} );
 	}
 
 	private Hide(): void {

@@ -54,6 +54,43 @@ describe( "SdfService", () => {
 		expect( sdf.UpdateNative( id, {} ) ).toBe( false );
 	} );
 
+	it(
+		"keeps dynamic snapshots detached and preserves sizes on shape changes",
+		() => {
+			const sdf = new SdfService( null );
+			const id = sdf.AddDynamicNative( {
+				Shape: SdfShape.Box, Position: [2, -3, 4], Params: [1, 2, 3, 0],
+				Flags: SdfDynamicFlags.Physics,
+			} );
+			const snapshot = sdf.GetDynamicNative( id )!;
+
+			snapshot.Params[1] = 99;
+			expect( sdf.Dynamic.Get( id )!.Params ).toEqual( [1, 3, 2, 0] );
+			expect(
+				sdf.UpdateDynamicNative( id, { Shape: SdfShape.RoundCone } ),
+			)
+				.toBe( true );
+			expect( sdf.GetDynamicNative( id ) ).toMatchObject( {
+				Position: [2, -3, 4], Params: [1, 2, 3, 0],
+				Flags: SdfDynamicFlags.Physics,
+			} );
+			sdf.RemoveDynamic( id );
+			expect( sdf.GetDynamicNative( id ) ).toBeUndefined();
+			expect( sdf.UpdateDynamicNative( id, {} ) ).toBe( false );
+		},
+	);
+
+	it( "returns curve pieces in order at their Blender midpoints", () => {
+		const sdf = new SdfService( null );
+		const ids = sdf.AddCurveNative( {
+			Points: [[1, 2, 3], [3, 4, 7], [5, -2, 9]], Radii: [.1, .2],
+			Segments: 1,
+		} );
+
+		expect( ids.map( id => sdf.GetNative( id )!.Position ) )
+			.toEqual( [[2, 3, 5], [4, 1, 8]] );
+	} );
+
 	it( "expires native edit IDs when the oldest edit folds", () => {
 		const sdf = new SdfService( null );
 

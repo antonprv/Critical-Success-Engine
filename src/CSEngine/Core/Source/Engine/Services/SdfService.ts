@@ -3,6 +3,7 @@
 
 import {
 	CurveEdits,
+	SegmentEdit,
 	ReorientDynamicPoses,
 	SdfClient,
 	type EditList,
@@ -32,6 +33,30 @@ import {
 	LegacyToBlenderVector,
 	WriteBlenderPose,
 } from "../Math/WorldBasis";
+
+type EditGeometry = Pick<SdfEdit, "Shape" | "Params" | "Position" | "Rotation">;
+
+function WorkerChanges<T extends Partial<EditGeometry>>(
+	edit: EditGeometry, changes: T,
+) {
+	const shape = changes.Shape ?? edit.Shape;
+	const params = changes.Params ?? ( shape !== edit.Shape
+		? ReorientSdfParams( edit.Shape, edit.Params ) : undefined );
+
+	return ToWorkerEdit( {
+		...changes, Shape: shape, ...( params && { Params: params } ),
+	} );
+}
+
+function NativeSnapshot<T extends EditGeometry>( edit: T | undefined ): T
+	| undefined {
+	return edit && {
+		...edit,
+		Position: LegacyToBlenderVector( edit.Position ),
+		Rotation: LegacyToBlenderRotation( edit.Rotation ),
+		Params: ReorientSdfParams( edit.Shape, edit.Params ),
+	};
+}
 
 /**
  * The scene's SDF world, as scripts see it (`this.Engine.Sdf`): edits made in
@@ -96,14 +121,7 @@ export class SdfService {
 
 	/** A detached Blender-space snapshot while the edit is still retained. */
 	public GetNative( id: number ): SdfEdit | undefined {
-		const edit = this.Edits.Get( id );
-
-		return edit && {
-			...edit,
-			Position: LegacyToBlenderVector( edit.Position ),
-			Rotation: LegacyToBlenderRotation( edit.Rotation ),
-			Params: ReorientSdfParams( edit.Shape, edit.Params ),
-		};
+		return NativeSnapshot( this.Edits.Get( id ) );
 	}
 
 	/**
@@ -117,13 +135,7 @@ export class SdfService {
 		if ( !edit ) {
 			return false;
 		}
-		const shape = changes.Shape ?? edit.Shape;
-		const params = changes.Params ?? ( shape !== edit.Shape
-			? ReorientSdfParams( edit.Shape, edit.Params ) : undefined );
-
-		return this._client.Update( id, ToWorkerEdit( {
-			...changes, Shape: shape, ...( params && { Params: params } ),
-		} ) );
+		return this._client.Update( id, WorkerChanges( edit, changes ) );
 	}
 
 	/** Changes an edit; false if it is gone (removed or folded). */
@@ -148,6 +160,21 @@ export class SdfService {
 		return this._client.Splat( splat );
 	}
 
+	/** Place a splat using a Blender world hit and return its permanent ID. */
+	public SplatNative( splat: SdfSplatInit ): number {
+		return this.Splat( {
+			...splat, Position: BlenderToLegacyVector( splat.Position ),
+			...( splat.Normal
+				&& { Normal: BlenderToLegacyVector( splat.Normal ) } ),
+		} ).Id;
+	}
+
+	public HoldImpactById( blob: number, id: number ): boolean {
+		const edit = this.Edits.Get( id );
+
+		return !!edit && this.HoldImpact( blob, edit );
+	}
+
 	/** Keeps a detached projectile visual until the render queue applies it. */
 	public HoldImpact( blob: number, edit: SdfEdit ): boolean {
 		return this._port !== null && this._client.HoldImpact( blob, edit );
@@ -162,6 +189,22 @@ export class SdfService {
 		return CurveEdits( curve ).map( ( edit ) => this.Add( edit ) );
 	}
 
+	public AddCurveNative( curve: SdfCurveInit ): number[] {
+		return this.AddCurve( {
+			...curve, Points: curve.Points.map( BlenderToLegacyVector ),
+		} ).map( edit => edit.Id );
+	}
+
+	public AddSegmentNative(
+		a: Vec3Tuple, b: Vec3Tuple, ra: number, rb: number,
+		options: Omit<SdfCurveInit, "Points" | "Radii"> = {},
+	): number {
+		return this.Add( SegmentEdit(
+			BlenderToLegacyVector( a ), BlenderToLegacyVector( b ), ra, rb,
+			options,
+		) ).Id;
+	}
+
 	/**
 	 * Adds a dynamic edit: something that moves or comes and goes every
 	 * frame (a hole following a tunnel gun, a pulsing crater). It is never
@@ -174,6 +217,25 @@ export class SdfService {
 	 */
 	public AddDynamic( init: SdfDynamicInit ): SdfDynamicEdit {
 		return this._client.AddDynamic( init );
+	}
+
+	public AddDynamicNative( init: SdfDynamicInit ): number {
+		return this._client.AddDynamic( ToWorkerEdit( init ) ).Id;
+	}
+
+	public GetDynamicNative( id: number ): SdfDynamicEdit | undefined {
+		return NativeSnapshot( this.Dynamic.Get( id ) );
+	}
+
+	public UpdateDynamicNative(
+		id: number, changes: Partial<Omit<SdfDynamicEdit, "Id">>,
+	): boolean {
+		const edit = this.Dynamic.Get( id );
+
+		if ( !edit ) {
+			return false;
+		}
+		return this._client.UpdateDynamic( id, WorkerChanges( edit, changes ) );
 	}
 
 	/** Changes a dynamic edit; false if it is gone. */

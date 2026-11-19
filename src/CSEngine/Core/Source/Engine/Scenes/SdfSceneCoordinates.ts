@@ -33,7 +33,12 @@ function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: Bounds ): Bounds {
 	];
 }
 
-export function ToWorkerEdit( edit: SdfEditInit ): SdfEditInit {
+type SpatialInit = Pick<
+	SdfEditInit,
+	"Shape" | "Position" | "Rotation" | "Params"
+>;
+
+export function ToWorkerEdit<T extends SpatialInit>( edit: T ): T {
 	return {
 		...edit,
 		...( edit.Position

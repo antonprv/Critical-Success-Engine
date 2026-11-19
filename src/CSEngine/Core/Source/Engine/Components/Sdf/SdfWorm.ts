@@ -1,9 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ALL_LAYERS, SdfOp, SegmentEdit } from "@cse/sdf";
+import { ALL_LAYERS, SdfOp } from "@cse/sdf";
 import { Component } from "../../Core/Component";
-import { BlenderToLegacyVector } from "../../Math/WorldBasis";
 
 /**
  * A curve of the SDF world that grows: its head wanders from where the
@@ -118,17 +117,14 @@ export class SdfWorm extends Component {
 
 		const radius = this.RadiusAt( this.Length );
 
-		this.Engine.Sdf.Add(
-			SegmentEdit(
-				BlenderToLegacyVector( this._last ),
-				BlenderToLegacyVector( this._head ),
-				this._lastRadius, radius, {
-					Op: this.Op,
-					SmoothK: this.SmoothK,
-					MaterialId: this.MaterialId,
-					Layer: this.Layer,
-					Mask: this.Mask,
-				} ),
+		this.Engine.Sdf.AddSegmentNative(
+			this._last, this._head, this._lastRadius, radius, {
+				Op: this.Op,
+				SmoothK: this.SmoothK,
+				MaterialId: this.MaterialId,
+				Layer: this.Layer,
+				Mask: this.Mask,
+			},
 		);
 		this.Pieces++;
 		this._last = [ ...this._head ];
