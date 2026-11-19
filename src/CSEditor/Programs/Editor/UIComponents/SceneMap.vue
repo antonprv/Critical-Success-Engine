@@ -4,7 +4,7 @@ import { defineComponent, h } from "vue";
 
 interface Mark { Name: string; X: number; Z: number; }
 
-/** Top view of entity positions. X grows right, Z grows up. This is not the render viewport. */
+/** Top view of entity positions. Blender X grows right, Y grows up. This is not the render viewport. */
 const SceneMap = defineComponent({
 	name: "SceneMap",
 	inheritAttrs: false,
@@ -92,7 +92,7 @@ const SceneMap = defineComponent({
 			event.preventDefault();
 			const step = event.shiftKey ? 0.1 : 1;
 			const negative = event.key === "ArrowLeft" || event.key === "ArrowDown";
-			emit("nudge", JSON.stringify({ Axis: horizontal ? "x" : "z", Delta: negative ? -step : step }));
+			emit("nudge", JSON.stringify({ Axis: horizontal ? "x" : "y", Delta: negative ? -step : step }));
 		};
 		return () => {
 			if (!props.shown) return h("div", { "data-scene-map": "true", tabindex: 0, style: { display: "none" }, onKeydown });
@@ -121,14 +121,14 @@ const SceneMap = defineComponent({
 				onKeydown,
 			}, marks.map((mark) => h("g", {
 				class: mark.Name === props.selected ? "editor-map__mark editor-map__mark--selected" : "editor-map__mark",
-				transform: `translate(${mark.X - minX} ${maxZ - mark.Z})`,
+				transform: `translate(${mark.X - minX} ${mark.Z - minZ})`,
 				onClick: () => emit("select", mark.Name),
 				onPointerDown: (event: PointerEvent) => {
 					const svg = (event.currentTarget as SVGElement).ownerSVGElement;
 					if (!svg) return;
 					const startX = event.clientX;
 					const startY = event.clientY;
-					const box = { minX, maxZ, width, height };
+					const box = { minX, minZ, width, height };
 					const finish = (up: PointerEvent) => {
 						svg.removeEventListener("pointerup", finish);
 						if (Math.hypot(up.clientX - startX, up.clientY - startY) < 4) return;
@@ -136,8 +136,8 @@ const SceneMap = defineComponent({
 						const px = rect.width === 0 ? 0 : (up.clientX - rect.left) / rect.width;
 						const py = rect.height === 0 ? 0 : (up.clientY - rect.top) / rect.height;
 						const x = Math.round((box.minX + px * box.width) * 10) / 10;
-						const z = Math.round((box.maxZ - py * box.height) * 10) / 10;
-						emit("move", JSON.stringify({ Name: mark.Name, X: x, Z: z }));
+						const y = Math.round((-(box.minZ + py * box.height)) * 10) / 10;
+						emit("move", JSON.stringify({ Name: mark.Name, X: x, Y: y }));
 					};
 					svg.addEventListener("pointerup", finish);
 				},

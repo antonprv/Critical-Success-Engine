@@ -666,36 +666,36 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	/** Moves the named entity on the ground plane. The payload is JSON Name, X and Z. */
+	/** Moves the named entity on the Blender XY ground plane. */
 	public MoveEntity(payload: string): void {
 		let name = "";
 		let x = Number.NaN;
-		let z = Number.NaN;
+		let y = Number.NaN;
 		try {
-			const parsed = JSON.parse(payload) as { Name?: unknown; X?: unknown; Z?: unknown; };
+			const parsed = JSON.parse(payload) as { Name?: unknown; X?: unknown; Y?: unknown; };
 			name = typeof parsed.Name === "string" ? parsed.Name : "";
 			x = typeof parsed.X === "number" ? parsed.X : Number.NaN;
-			z = typeof parsed.Z === "number" ? parsed.Z : Number.NaN;
+			y = typeof parsed.Y === "number" ? parsed.Y : Number.NaN;
 		} catch {
 			this.Status("That position is not a number.");
 			return;
 		}
-		if (!name || !Number.isFinite(x) || !Number.isFinite(z)) {
+		if (!name || !Number.isFinite(x) || !Number.isFinite(y)) {
 			this.Status("That position is not a number.");
 			return;
 		}
-		this.Status(this._session.Move(name, x, z));
+		this.Status(this._session.Move(name, x, -y));
 		this.ShowEntity();
 		this.SyncHistory();
 	}
 
-	/** Moves the selected entity by one step. Left/right change X, up/down change Z. */
+	/** Moves the selected entity by one step along Blender X or Y. */
 	public Nudge(payload: string): void {
 		let axis = "";
 		let delta = Number.NaN;
 		try {
 			const parsed = JSON.parse(payload) as { Axis?: unknown; Delta?: unknown; };
-			axis = parsed.Axis === "x" || parsed.Axis === "z" ? parsed.Axis : "";
+			axis = parsed.Axis === "x" || parsed.Axis === "y" ? parsed.Axis : "";
 			delta = typeof parsed.Delta === "number" ? parsed.Delta : Number.NaN;
 		} catch {
 			this.Status("That position is not a number.");
@@ -711,7 +711,7 @@ export class EditorForm extends Form {
 			return;
 		}
 		const x = axis === "x" ? mark.X + delta : mark.X;
-		const z = axis === "z" ? mark.Z + delta : mark.Z;
+		const z = axis === "y" ? mark.Z - delta : mark.Z;
 		this.Status(this._session.Move(this._session.Selected, x, z));
 		this.ShowEntity();
 		this.SyncHistory();
