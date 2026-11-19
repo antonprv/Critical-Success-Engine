@@ -4,8 +4,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
-	AnimationClip, BatchedMesh, BoxGeometry, BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, Mesh,
-	MeshStandardNodeMaterial, Texture, VectorKeyframeTrack, type CompressedTexture,
+	AnimationClip, BatchedMesh, Bone, BoxGeometry, BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, Mesh,
+	MeshStandardNodeMaterial, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3, VectorKeyframeTrack, type CompressedTexture,
 } from "three/webgpu";
 import { CsModels, CsRenderer, CsScene, type CsModel, type Loaders, type RendererLike } from "../Source/Index";
 import { CpuMorph } from "../Source/WebGL1/CpuMorph";
@@ -66,6 +66,46 @@ describe( "the loaders", () => {
 } );
 
 describe( "models in the scene", () => {
+	it( "keeps skeleton poses independent under rotated model placements", () => {
+		const geometry = new BufferGeometry();
+
+		geometry.setAttribute( "position", new Float32BufferAttribute( [ 0, 1, 0 ], 3 ) );
+		geometry.setAttribute( "skinIndex", new Uint16BufferAttribute( [ 0, 0, 0, 0 ], 4 ) );
+		geometry.setAttribute( "skinWeight", new Float32BufferAttribute( [ 1, 0, 0, 0 ], 4 ) );
+		const bone = new Bone();
+
+		bone.name = "Joint";
+		const mesh = new SkinnedMesh( geometry, new MeshStandardNodeMaterial() );
+
+		mesh.add( bone );
+		mesh.bind( new Skeleton( [ bone ] ) );
+		const root = new Group();
+
+		root.add( mesh );
+		const model: CsModel = { Root: root, Animations: [ new AnimationClip( "Move", 1, [ new VectorKeyframeTrack( "Joint.position", [ 0, 1 ], [ 0, 0, 0, 1, 2, 3 ] ) ] ) ] };
+		const scene = new CsScene();
+		const half = Math.SQRT1_2;
+
+		scene.SpawnModel( 1, model, [ 2, 3, 4, 0, 0, half, half ] );
+		const first = scene.Scene.children.at( -1 )!;
+
+		scene.SpawnModel( 2, model, [ -2, 3, 4, 0, 0, half, half ] );
+		const second = scene.Scene.children.at( -1 )!;
+		const vertex = ( entity: typeof first ): number[] => {
+			entity.updateMatrixWorld( true );
+			const skin = entity.children[0] as SkinnedMesh;
+
+			return skin.localToWorld( skin.getVertexPosition( 0, new Vector3() ) ).toArray();
+		};
+
+		scene.Animate( 1, "Move", 0.75 );
+		scene.Animate( 2, "Move", 0.25 );
+		expect( vertex( first ) ).toEqual( [ expect.closeTo( -0.5 ), expect.closeTo( 3.75 ), expect.closeTo( 6.25 ) ] );
+		expect( vertex( second ) ).toEqual( [ expect.closeTo( -3.5 ), expect.closeTo( 3.25 ), expect.closeTo( 4.75 ) ] );
+		scene.Animate( 1, "Move", 0.5 );
+		expect( vertex( second ) ).toEqual( [ expect.closeTo( -3.5 ), expect.closeTo( 3.25 ), expect.closeTo( 4.75 ) ] );
+	} );
+
 	it( "a copy of their own: posed, animated, morphed, in the sun's shadows", () => {
 		const scene = new CsScene();
 		const model = Model();
