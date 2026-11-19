@@ -50,7 +50,7 @@ function Crates(): EntityManifest[] {
 		for ( let column = 0; column < 3 - row; column++ ) {
 			crates.push( DynamicBox(
 				`Crate ${ ++index }`, [0.8, 0.8, 0.8],
-				[-5 + column * 0.9 + row * 0.45, 0.4 + row * 0.8, 2],
+				[-5 + column * 0.9 + row * 0.45, -2, 0.4 + row * 0.8],
 				[0.75, 0.55, 0.3],
 			) );
 		}
@@ -59,25 +59,15 @@ function Crates(): EntityManifest[] {
 }
 
 const PyramidPoints = [
-	-0.6,
-	0,
-	-0.6,
-	0.6,
-	0,
-	-0.6,
-	0.6,
-	0,
-	0.6,
-	-0.6,
-	0,
-	0.6,
-	0,
-	1,
-	0,
+	-0.6, 0.6, 0,
+	0.6, 0.6, 0,
+	0.6, -0.6, 0,
+	-0.6, -0.6, 0,
+	0, 0, 1,
 ];
 const PyramidShape = Shapes.ConvexHull( PyramidPoints );
-const WedgeShape = Shapes.TriangleMesh( WedgeTriangles() );
-const PlatformShape = Shapes.Box( 4, 0.4, 4 );
+const WedgeShape = Shapes.TriangleMesh( WedgeTriangles( 2 ) );
+const PlatformShape = Shapes.Box( 4, 4, 0.4 );
 const PlayerShape = Shapes.Capsule( 0.5, 2 );
 
 /**
@@ -93,36 +83,37 @@ export const CharacterTestScene: SceneManifest = {
 		"Capsule character in a room: ramp, hop walls, moving platforms, "
 			+ "crates, trigger, projectiles. WASD/Space/mouse, N noclip, 1-5 "
 			+ "movement modes, V camera, click to shoot.",
-	gravity: [0, -20, 0],
+	coordinateVersion: 2,
+	gravity: [0, 0, -20],
 	clearColor: [0.5, 0.6, 0.72],
 	// Its controls: the project's input manifest "FirstPerson"
 	// (Content/Input/FirstPerson.input.json).
 	input: "FirstPerson",
 	entities: [
 		//#region Room
-		StaticBox( "Floor", [26, 1, 26], [0, -0.5, 0], [0.5, 0.52, 0.5] ),
-		StaticBox( "Wall North", [26, 6, 1], [0, 3, -12.5], Wall ),
-		StaticBox( "Wall South", [26, 6, 1], [0, 3, 12.5], Wall ),
-		StaticBox( "Wall West", [1, 6, 24], [-12.5, 3, 0], Wall ),
-		StaticBox( "Wall East", [1, 6, 24], [12.5, 3, 0], Wall ),
+		StaticBox( "Floor", [26, 26, 1], [0, 0, -0.5], [0.5, 0.52, 0.5] ),
+		StaticBox( "Wall North", [26, 1, 6], [0, 12.5, 3], Wall ),
+		StaticBox( "Wall South", [26, 1, 6], [0, -12.5, 3], Wall ),
+		StaticBox( "Wall West", [1, 24, 6], [-12.5, 0, 3], Wall ),
+		StaticBox( "Wall East", [1, 24, 6], [12.5, 0, 3], Wall ),
 		//#endregion
 
 		//#region Terrain
-		// Ramp (20 degrees, rising towards -Z) leading to a raised deck.
+		// Ramp (20 degrees, rising towards +Y) leading to a raised deck.
 		StaticBox(
 			"Ramp",
-			[4, 0.4, 8],
-			[-6, 1.2, -3],
+			[4, 8, 0.4],
+			[-6, 3, 1.2],
 			Grey,
 			{ rotationX: ( 20 * FMath.PI ) / 180 },
 		),
-		StaticBox( "Deck", [4, 0.4, 4], [-6, 2.55, -8.8], Grey ),
+		StaticBox( "Deck", [4, 4, 0.4], [-6, 8.8, 2.55], Grey ),
 		// Two hop walls: a 1 m and a 1.5 m block to jump onto.
-		StaticBox( "Hop Block 1m", [3, 1, 3], [6, 0.5, 4], [0.6, 0.45, 0.45] ),
+		StaticBox( "Hop Block 1m", [3, 3, 1], [6, -4, 0.5], [0.6, 0.45, 0.45] ),
 		StaticBox(
 			"Hop Block 1.5m",
-			[3, 1.5, 3],
-			[6, 0.75, 8],
+			[3, 3, 1.5],
+			[6, -8, 0.75],
 			[0.6, 0.5, 0.4],
 		),
 
@@ -136,7 +127,7 @@ export const CharacterTestScene: SceneManifest = {
 				StaticBody,
 				{ Shape: WedgeShape, Layer: CollisionLayer.World },
 			),
-		], { position: [-10, 0, 7] } ),
+		], { position: [-10, -7, 0] } ),
 		//#endregion
 
 		//#region Moving platforms
@@ -150,13 +141,13 @@ export const CharacterTestScene: SceneManifest = {
 			),
 			Comp(
 				PlatformMover,
-				{ Axis: [0, 1, 0], Distance: 1.5, PeriodSeconds: 5 },
+				{ Axis: [0, 0, 1], Distance: 1.5, PeriodSeconds: 5 },
 			),
 			Comp(
 				KinematicBody,
 				{ Shape: PlatformShape, Layer: CollisionLayer.World },
 			),
-		], { position: [5, 1.6, -6] } ),
+		], { position: [5, 6, 1.6] } ),
 
 		Ent( "Shuttle", [
 			Comp(
@@ -174,7 +165,7 @@ export const CharacterTestScene: SceneManifest = {
 				KinematicBody,
 				{ Shape: PlatformShape, Layer: CollisionLayer.World },
 			),
-		], { position: [0, 0.2, -8] } ),
+		], { position: [0, 8, 0.2] } ),
 		//#endregion
 
 		//#region Dynamic props
@@ -182,7 +173,7 @@ export const CharacterTestScene: SceneManifest = {
 		DynamicShape(
 			"Pyramid",
 			PyramidShape,
-			[-2, 3, -2],
+			[-2, 2, 3],
 			[0.8, 0.35, 0.6],
 			2,
 		),
@@ -199,19 +190,19 @@ export const CharacterTestScene: SceneManifest = {
 					Layer: CollisionLayer.Prop,
 				},
 			),
-		], { position: [2, 4, 3] } ),
+		], { position: [2, -3, 4] } ),
 		//#endregion
 
 		//#region Trigger
 		Ent( "Trigger Pad", [
 			Comp(
 				MeshRenderer,
-				{ Mesh: Meshes.Box( 3, 0.05, 3 ), Color: [0.2, 0.6, 0.9] },
+				{ Mesh: Meshes.Box( 3, 3, 0.05 ), Color: [0.2, 0.6, 0.9] },
 			),
-			Comp( TriggerZone, { Shape: Shapes.Box( 3, 2, 3 ) } ),
+			Comp( TriggerZone, { Shape: Shapes.Box( 3, 3, 2 ) } ),
 			// written in C#: Source/Scripts/TriggerTally.cs
 			CSharp( "TriggerTally", { HudKey: "pad.tally" } ),
-		], { position: [-6, 0.03, 8] } ),
+		], { position: [-6, -8, 0.03] } ),
 		//#endregion
 
 		//#region Player
@@ -222,14 +213,14 @@ export const CharacterTestScene: SceneManifest = {
 			),
 			Comp( MoverComponent, { CameraName: "Camera" } ),
 			Comp( Shooter ),
-		], { position: [0, 1.2, 8], tags: ["player"] } ),
+		], { position: [0, -8, 1.2], tags: ["player"] } ),
 
 		Ent( "Forward Marker", [
 			Comp(
 				MeshRenderer,
-				{ Mesh: Meshes.Box( 0.2, 0.2, 1 ), Color: [0.9, 0.3, 0.25] },
+				{ Mesh: Meshes.Box( 0.2, 1, 0.2 ), Color: [0.9, 0.3, 0.25] },
 			),
-			Comp( Follower, { TargetName: "Player", Offset: [0, 0, -0.5] } ),
+			Comp( Follower, { TargetName: "Player", Offset: [0, 0.5, 0] } ),
 		] ),
 
 		Ent(

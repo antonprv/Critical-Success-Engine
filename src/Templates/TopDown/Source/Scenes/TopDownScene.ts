@@ -26,14 +26,14 @@ const PlayerShape = Shapes.Capsule( 0.5, 2 );
 
 /** A pad in each corner of the arena. */
 function Pads(): EntityManifest[] {
-	return [[-10, -10], [10, -10], [-10, 10], [10, 10]].map(
-		( [x, z], i ) => Ent( `Pad ${ i + 1 }`, [
+	return [[-10, 10], [10, 10], [-10, -10], [10, -10]].map(
+		( [x, y], i ) => Ent( `Pad ${ i + 1 }`, [
 			Comp(
 				MeshRenderer,
-				{ Mesh: Meshes.Box( 3, 0.05, 3 ), Color: [0.2, 0.55, 0.9] },
+				{ Mesh: Meshes.Box( 3, 3, 0.05 ), Color: [0.2, 0.55, 0.9] },
 			),
-			Comp( VisitPad, { Shape: Shapes.Box( 3, 2, 3 ) } ),
-		], { position: [x!, 0.03, z!], tags: ["pad"] } ),
+			Comp( VisitPad, { Shape: Shapes.Box( 3, 3, 2 ) } ),
+		], { position: [x!, y!, 0.03], tags: ["pad"] } ),
 	);
 }
 
@@ -47,19 +47,20 @@ export const TopDownScene: SceneManifest = {
 	// The cursor stays visible: the view is moved with the mouse, not turned by
 	// it. Esc opens the menu.
 	cursor: "free",
-	gravity: [0, -20, 0],
+	coordinateVersion: 2,
+	gravity: [0, 0, -20],
 	clearColor: [0.2, 0.22, 0.26],
 	// Its controls: the project's input manifest "TopDown"
 	// (Content/Input/TopDown.input.json).
 	input: "TopDown",
 	entities: [
-		StaticBox( "Floor", [28, 1, 28], [0, -0.5, 0], [0.42, 0.46, 0.4] ),
-		StaticBox( "Wall North", [28, 2, 1], [0, 1, -13.5], Wall ),
-		StaticBox( "Wall South", [28, 2, 1], [0, 1, 13.5], Wall ),
-		StaticBox( "Wall West", [1, 2, 26], [-13.5, 1, 0], Wall ),
-		StaticBox( "Wall East", [1, 2, 26], [13.5, 1, 0], Wall ),
-		StaticBox( "Block 1", [3, 1.5, 3], [0, 0.75, -6], Wall ),
-		StaticBox( "Block 2", [3, 1.5, 3], [0, 0.75, 6], Wall ),
+		StaticBox( "Floor", [28, 28, 1], [0, 0, -0.5], [0.42, 0.46, 0.4] ),
+		StaticBox( "Wall North", [28, 1, 2], [0, 13.5, 1], Wall ),
+		StaticBox( "Wall South", [28, 1, 2], [0, -13.5, 1], Wall ),
+		StaticBox( "Wall West", [1, 26, 2], [-13.5, 0, 1], Wall ),
+		StaticBox( "Wall East", [1, 26, 2], [13.5, 0, 1], Wall ),
+		StaticBox( "Block 1", [3, 3, 1.5], [0, 6, 0.75], Wall ),
+		StaticBox( "Block 2", [3, 3, 1.5], [0, -6, 0.75], Wall ),
 		...Pads(),
 		Ent( "Player", [
 			Comp(
@@ -67,7 +68,7 @@ export const TopDownScene: SceneManifest = {
 				{ Mesh: MeshForShape( PlayerShape ), Color: [0.95, 0.85, 0.3] },
 			),
 			Comp( MoverComponent, { CameraName: "Camera" } ),
-		], { position: [0, 1.2, 0], tags: ["player"] } ),
+		], { position: [0, 0, 1.2], tags: ["player"] } ),
 		// Looks down at the player; middle-drag moves the view, Q/E turn it,
 		// the wheel zooms, Home (or walking) brings it back. Its zoom, pitch
 		// and edge scrolling come from the TopDownCamera data asset

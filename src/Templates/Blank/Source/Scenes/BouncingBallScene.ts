@@ -30,13 +30,14 @@ export const BouncingBallScene: SceneManifest = {
 	description:
 		"A ball over a ground slab. Space kicks it upwards - the original "
 			+ "pipeline smoke test.",
-	gravity: [0, -20, 0],
+	coordinateVersion: 2,
+	gravity: [0, 0, -20],
 	clearColor: [0.06, 0.08, 0.12],
 	// Its controls: the project's input manifest "Blank"
 	// (Content/Input/Blank.input.json).
 	input: "Blank",
 	entities: [
-		StaticBox( "Ground", [10, 1, 10], [0, -0.5, 0], [0.35, 0.4, 0.45] ),
+		StaticBox( "Ground", [10, 10, 1], [0, 0, -0.5], [0.35, 0.4, 0.45] ),
 
 		Ent( "Ball", [
 			Comp(
@@ -50,7 +51,7 @@ export const BouncingBallScene: SceneManifest = {
 			Comp( JumpOnSpace, { Impulse: 6 } ),
 			// written in C#: Source/Scripts/BallWatcher.cs
 			CSharp( "BallWatcher", { HudKey: "ball.height" } ),
-		], { position: [0, 5, 0] } ),
+		], { position: [0, 0, 5] } ),
 
 		Ent(
 			"Camera",
@@ -58,10 +59,9 @@ export const BouncingBallScene: SceneManifest = {
 				Comp(
 					FixedCamera,
 					{ LookAt: [0, 0, 1], FovDegrees: 60 },
-					{ coordinateVersion: 2 },
 				),
 			],
-			{ position: [0, 8.5, 13] },
+			{ position: [0, -13, 8.5] },
 		),
 
 		Ent(

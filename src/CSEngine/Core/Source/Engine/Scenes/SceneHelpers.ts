@@ -6,6 +6,7 @@ import { Comp, Ent, type EntityManifest } from "../Core/EntityManifest";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
 import { RigidBody, StaticBody } from "../Components/Physics/PhysicsBodies";
+import { LegacyToBlenderPoints } from "../Math/WorldBasis";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
 import type {
@@ -75,7 +76,7 @@ function Rotation( options: { rotationX?: number; rotationY?: number; } ): {
  * Flat triangle soup of a wedge (a ramp-shaped prism): 4 wide (x), 4 deep (z),
  * 1.5 tall at the z=0 edge, 0 at z=4. Faces point outward.
  */
-export function WedgeTriangles(): number[] {
+export function WedgeTriangles( coordinateVersion: 1 | 2 = 1 ): number[] {
 	const A: Vec3Tuple = [0, 0, 0],
 		B: Vec3Tuple = [4, 0, 0],
 		C: Vec3Tuple = [4, 0, 4],
@@ -93,5 +94,7 @@ export function WedgeTriangles(): number[] {
 	// Every face above is listed counter-clockwise seen from outside
 	// (Tests/Game.test.ts checks it), which is what both the renderer's
 	// back-face culling and the physics mesh expect.
-	return faces.flatMap( ( face ) => face.flat() );
+	const vertices = faces.flatMap( ( face ) => face.flat() );
+
+	return coordinateVersion === 2 ? LegacyToBlenderPoints( vertices ) : vertices;
 }

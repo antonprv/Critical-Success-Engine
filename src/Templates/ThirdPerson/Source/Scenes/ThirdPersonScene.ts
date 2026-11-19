@@ -28,15 +28,15 @@ const PlayerShape = Shapes.Capsule( 0.5, 2 );
 /** A walled arena with steps and a deck to climb. */
 function Arena(): EntityManifest[] {
 	return [
-		StaticBox( "Floor", [30, 1, 30], [0, -0.5, 0], [0.48, 0.55, 0.45] ),
-		StaticBox( "Wall North", [30, 4, 1], [0, 2, -14.5], Wall ),
-		StaticBox( "Wall South", [30, 4, 1], [0, 2, 14.5], Wall ),
-		StaticBox( "Wall West", [1, 4, 28], [-14.5, 2, 0], Wall ),
-		StaticBox( "Wall East", [1, 4, 28], [14.5, 2, 0], Wall ),
-		StaticBox( "Step 1", [3, 0.4, 3], [6, 0.2, -4], Grey ),
-		StaticBox( "Step 2", [3, 0.8, 3], [6, 0.4, -7], Grey ),
-		StaticBox( "Deck", [6, 1.2, 4], [6, 0.6, -11], [0.6, 0.5, 0.35] ),
-		StaticBox( "Pillar", [1.5, 3, 1.5], [-5, 1.5, -5], Wall ),
+		StaticBox( "Floor", [30, 30, 1], [0, 0, -0.5], [0.48, 0.55, 0.45] ),
+		StaticBox( "Wall North", [30, 1, 4], [0, 14.5, 2], Wall ),
+		StaticBox( "Wall South", [30, 1, 4], [0, -14.5, 2], Wall ),
+		StaticBox( "Wall West", [1, 28, 4], [-14.5, 0, 2], Wall ),
+		StaticBox( "Wall East", [1, 28, 4], [14.5, 0, 2], Wall ),
+		StaticBox( "Step 1", [3, 3, 0.4], [6, 4, 0.2], Grey ),
+		StaticBox( "Step 2", [3, 3, 0.8], [6, 7, 0.4], Grey ),
+		StaticBox( "Deck", [6, 4, 1.2], [6, 11, 0.6], [0.6, 0.5, 0.35] ),
+		StaticBox( "Pillar", [1.5, 1.5, 3], [-5, 5, 1.5], Wall ),
 	];
 }
 
@@ -46,7 +46,8 @@ export const ThirdPersonScene: SceneManifest = {
 	description:
 		"A character seen from behind: the camera arm shortens against walls. "
 			+ "WASD/Space/mouse, V first person.",
-	gravity: [0, -20, 0],
+	coordinateVersion: 2,
+	gravity: [0, 0, -20],
 	clearColor: [0.55, 0.68, 0.82],
 	// Its controls: the project's input manifest "ThirdPerson"
 	// (Content/Input/ThirdPerson.input.json).
@@ -61,7 +62,7 @@ export const ThirdPersonScene: SceneManifest = {
 			Comp( MoverComponent, { CameraName: "Camera" } ),
 			// written in C#: Source/Scripts/WalkMilestones.cs
 			CSharp( "WalkMilestones", { MilestoneMeters: 25 } ),
-		], { position: [0, 1.2, 6], tags: ["player"] } ),
+		], { position: [0, -6, 1.2], tags: ["player"] } ),
 		Ent(
 			"Camera",
 			[
