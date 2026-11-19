@@ -33,6 +33,8 @@ describe("TypeScript scene source editing", () => {
 		}
 		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: Version, position: [1, 2, 3] })')).toHaveProperty("Error");
 		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: 1, coordinateVersion: 2 })')).toHaveProperty("Error");
+		expect(ReadSceneSource('Ent("A", [], { coordinateVersion: 2, ...options })')).toHaveProperty("Error");
+		expect(ReadSceneSource('Ent("A", [], { ...options, coordinateVersion: 2 })')).toHaveProperty("Error");
 	});
 
 	it("edits a version 2 scene in Blender axes and saves its original coordinate format", () => {
@@ -122,7 +124,8 @@ export const scene = { entities: [
 	});
 
 	it("refuses unknown-expression replacement and unsupported structure instead of losing source", () => {
-		for (const text of ['Ent("A", [], Options())', 'Ent("A", [], { position: Position() })', 'Ent("A", [], { position: [0,0,0], position: [1,1,1] })', 'Ent("A", [], {...options})']) {
+		for (const text of ['Ent("A", [], Options())', 'Ent("A", [], {...options})']) expect(ReadSceneSource(text)).toHaveProperty("Error");
+		for (const text of ['Ent("A", [], { position: Position() })', 'Ent("A", [], { position: [0,0,0], position: [1,1,1] })']) {
 			const entities = Read(text);
 			entities[0]!.Position = [4, 5, 6];
 			expect(PatchSceneSource(text, entities)).toHaveProperty("Error");

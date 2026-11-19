@@ -99,6 +99,9 @@ function Entries(text: string): Entry[] {
 			if (name && ts.isStringLiteral(name)) {
 				if (node.expression.text === "Ent") {
 					const options = node.arguments[2];
+					if (options && (!ts.isObjectLiteralExpression(options) || options.properties.some(ts.isSpreadAssignment))) {
+						throw new Error("Entity options may hide coordinateVersion. Edit them in Code.");
+					}
 					if (options && ts.isObjectLiteralExpression(options)) {
 						const versions = options.properties.filter((prop) => prop.name && Key(prop.name) === "coordinateVersion");
 						if (versions.length > 1) throw new Error("Entity coordinateVersion must occur only once.");
