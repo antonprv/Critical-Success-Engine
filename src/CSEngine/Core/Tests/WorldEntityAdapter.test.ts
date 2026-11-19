@@ -17,7 +17,10 @@ import {
 } from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
 import { MakeWorld } from "./helpers";
 import { Task, TaskCompletionSource } from "@cse/task";
-import { CreateWorldCollisionPreparer } from "@cse/world-runtime/collision";
+import {
+	CreateNativeWorldCollisionPreparer,
+	CreateWorldCollisionPreparer,
+} from "@cse/world-runtime/collision";
 import { PhysBodyType, PhysShape } from "../Source/Workers/Common/CommonEnums";
 
 const East = { locationId: "town", instanceId: "east" };
@@ -61,6 +64,49 @@ it(
 		await expect( loading ).resolves.toBe( true );
 		await runtime.unload( East );
 		expect( [ ...bodies ] ).toEqual( [999] );
+	},
+);
+
+it(
+	"prepares native static collision from a Blender catalog and releases it",
+	async () => {
+		const spawned: number[] = [];
+		const removed: number[] = [];
+		const catalog = CreateWorldCatalog( {
+			coordinateVersion: 2, worlds: [],
+			levels: [{ version: 1, id: "town", instances: [{
+				id: "east", sceneId: "room", position: [2, 3, 5],
+				rotation: [0, 0, 0, 1],
+			}] }],
+			scenes: [{ id: "room", localEntityIds: [] }],
+		} );
+		const prepare = CreateNativeWorldCollisionPreparer( {
+			Failed: false,
+			SpawnBody: body => {
+				expect( body.transform ).toEqual( [2, -5, 3, 0, 0, 0, 1] );
+				expect( body.shape ).toMatchObject( { size: [1, 2, 3] } );
+				spawned.push( body.entityId );
+			},
+			RemoveBody: id => {
+				removed.push( id );
+			},
+			Sync: () => Task.CompletedTask,
+		}, ( { placement } ) => [{
+			entityId: 7, bodyType: PhysBodyType.Static, layer: 1, mask: 1,
+			shape: { shape: PhysShape.Box, size: [1, 2, 3] },
+			transform: [...placement.position, ...placement.rotation],
+		}] );
+		const runtime = new WorldRuntime(
+			catalog,
+			() => ( { value: 1, release() {
+			} } ),
+			prepare,
+		);
+
+		await runtime.load( East );
+		await runtime.unload( East );
+		expect( spawned ).toEqual( [7] );
+		expect( removed ).toEqual( [7] );
 	},
 );
 

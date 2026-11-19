@@ -1,5 +1,7 @@
 import type { LevelSource, ScenePlacement, WorldEntityAddress, WorldSource } from "./Index.ts";
-import { BlenderToLegacyRotation, BlenderToLegacyVector } from "../../../../Core/Source/Engine/Math/WorldBasis.ts";
+import {
+	BlenderToLegacyRotation, BlenderToLegacyVector, LegacyToBlenderRotation, LegacyToBlenderVector,
+} from "../../../../Core/Source/Engine/Math/WorldBasis.ts";
 
 /** Stable IDs supplied by a scene's authoring metadata. */
 export interface SceneIndexEntry {
@@ -17,12 +19,15 @@ export interface SceneIdentitySource {
 }
 
 export interface WorldCatalogInput {
+	/** Coordinate basis returned by lookups (1 by default for existing clients). */
+	readonly coordinateVersion?: 1 | 2;
 	readonly worlds: readonly WorldSource[];
 	readonly levels: readonly LevelSource[];
 	readonly scenes: readonly SceneIndexEntry[];
 }
 
 export interface WorldCatalog {
+	readonly coordinateVersion?: 1 | 2;
 	readonly version: 1;
 	/** Placements returned by the catalog are expressed in runtime coordinates. */
 	findPlacement(locationId: string, instanceId: string): Readonly<ScenePlacement> | undefined;
@@ -59,14 +64,27 @@ export function BuildSceneIndex( scene: SceneIdentitySource ): SceneIndexEntry {
 	});
 }
 
-function CopyPlacement( source: ScenePlacement, version: LevelSource["version"] ): Readonly<ScenePlacement> {
-	const position = Object.freeze(version === 2 ? BlenderToLegacyVector(source.position) : [...source.position] as const);
-	const rotation = Object.freeze(version === 2 ? BlenderToLegacyRotation(source.rotation) : [...source.rotation] as const);
-	return Object.freeze({ id: source.id, sceneId: source.sceneId, position, rotation });
+function CopyPlacement(
+	source: ScenePlacement, version: LevelSource["version"], target: 1 | 2,
+): Readonly<ScenePlacement> {
+	let position: ScenePlacement["position"] = [...source.position];
+	let rotation: ScenePlacement["rotation"] = [...source.rotation];
+	if (version !== target) {
+		position = target === 2 ? LegacyToBlenderVector(position) : BlenderToLegacyVector(position);
+		rotation = target === 2 ? LegacyToBlenderRotation(rotation) : BlenderToLegacyRotation(rotation);
+	}
+	return Object.freeze({
+		id: source.id, sceneId: source.sceneId,
+		position: Object.freeze(position), rotation: Object.freeze(rotation),
+	});
 }
 
 /** Resolve references using authored metadata, without loading scene factories. */
 export function CreateWorldCatalog( input: WorldCatalogInput ): WorldCatalog {
+	const coordinateVersion = input.coordinateVersion ?? 1;
+	if (coordinateVersion !== 1 && coordinateVersion !== 2) {
+		throw new Error("Unsupported world catalog coordinate version");
+	}
 	const scenes = new Map<string, ReadonlyMap<string, true>>();
 	for (const scene of input.scenes) {
 		const entities = new Map<string, true>();
@@ -84,7 +102,7 @@ export function CreateWorldCatalog( input: WorldCatalogInput ): WorldCatalog {
 			if (!scenes.has(placement.sceneId)) {
 				throw new Error(`${scope}: unknown scene "${placement.sceneId}"`);
 			}
-			AddUnique(instances, placement.id, CopyPlacement(placement, location.version), scope);
+			AddUnique(instances, placement.id, CopyPlacement(placement, location.version, coordinateVersion), scope);
 		}
 		AddUnique(locations, location.id, instances, "Location index");
 	}
@@ -107,6 +125,7 @@ export function CreateWorldCatalog( input: WorldCatalogInput ): WorldCatalog {
 
 	return Object.freeze({
 		version: 1,
+		coordinateVersion,
 		findPlacement,
 		findEntity(address: WorldEntityAddress) {
 			const placement = findPlacement(address.locationId, address.instanceId);

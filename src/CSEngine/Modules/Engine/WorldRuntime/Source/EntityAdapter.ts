@@ -28,7 +28,7 @@ export function CreateWorldEntityActivator(
 	world: EntityWorld,
 	resolveScene: ( sceneId: string ) => SceneManifest | undefined,
 ): WorldInstanceActivator<WorldEntityInstance> {
-	return ( { placement, signal } ) => {
+	return ( { placement, signal, coordinateVersion } ) => {
 		const source = resolveScene( placement.sceneId );
 
 		if ( source?.id !== placement.sceneId ) {
@@ -36,13 +36,13 @@ export function CreateWorldEntityActivator(
 		}
 		const scene = ToRuntimeScene( source );
 		const { localEntityIds } = BuildSceneIndex( scene );
-		// The catalog retains version-1 placements; entities are prepared
-		// natively.
 		const origin = Vec3.FromTuple(
-			LegacyToBlenderVector( placement.position ),
+			coordinateVersion === 2 ? placement.position
+				: LegacyToBlenderVector( placement.position ),
 		);
 		const orientation = Quat.FromTuple(
-			LegacyToBlenderRotation( placement.rotation ),
+			coordinateVersion === 2 ? placement.rotation
+				: LegacyToBlenderRotation( placement.rotation ),
 		).Normalized();
 		const entities = new Map<string, Entity>();
 		const release = () => {

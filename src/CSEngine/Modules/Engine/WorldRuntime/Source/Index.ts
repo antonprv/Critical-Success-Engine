@@ -6,6 +6,8 @@ export interface WorldInstanceAddress {
 }
 
 export interface WorldInstanceContext extends WorldInstanceAddress {
+	/** Basis of placement.position and placement.rotation. */
+	readonly coordinateVersion?: 1 | 2;
 	readonly placement: Readonly<ScenePlacement>;
 	readonly generation: number;
 	readonly signal: AbortSignal;
@@ -114,7 +116,7 @@ export class WorldRuntime<T> {
 		}
 		const controller = new AbortController();
 		const context: WorldInstanceContext = Object.freeze({
-			locationId, instanceId, placement,
+			locationId, instanceId, placement, coordinateVersion: this.catalog.coordinateVersion ?? 1,
 			generation: ++this._generation,
 			signal: controller.signal,
 		});

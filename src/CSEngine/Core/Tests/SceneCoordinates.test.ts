@@ -189,9 +189,10 @@ describe( "Versioned scene placement", () => {
 		},
 	);
 
-	it(
-		"composes legacy catalog placements with native prepared entity poses",
-		async () => {
+	it.each( [1, 2] as const )(
+		"composes catalog placement version %i with native prepared entity "
+			+ "poses",
+		async ( coordinateVersion ) => {
 			const { world } = MakeWorld();
 			const localPosition = new Vec3( 2, 3, 5 );
 			const localRotation = Quat.FromYawPitch( 0.3, -0.2 );
@@ -204,15 +205,20 @@ describe( "Versioned scene placement", () => {
 				} )] },
 			);
 			const catalog = CreateWorldCatalog(
-				{ worlds: [], scenes: [BuildSceneIndex( scene )], levels: [{
-					version: 2, id: "level",
-					instances: [{
-						id: "instance",
-						sceneId: scene.id,
-						position: parentPosition.ToTuple(),
-						rotation: parentRotation.ToTuple(),
+				{
+					coordinateVersion,
+					worlds: [],
+					scenes: [BuildSceneIndex( scene )],
+					levels: [{
+						version: 2, id: "level",
+						instances: [{
+							id: "instance",
+							sceneId: scene.id,
+							position: parentPosition.ToTuple(),
+							rotation: parentRotation.ToTuple(),
+						}],
 					}],
-				}] },
+				},
 			);
 			const runtime = new WorldRuntime(
 				catalog,

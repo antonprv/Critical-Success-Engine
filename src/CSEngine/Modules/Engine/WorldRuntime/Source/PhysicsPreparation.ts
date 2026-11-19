@@ -12,18 +12,27 @@ import type { WorldInstanceContext, WorldInstancePreparer } from "./Index.ts";
 
 type StaticBody = SpawnBodyArgs & { bodyType: PhysBodyType.Static };
 
-/**
- * Prepare collision that must exist before ECS activation. The resolver
- * supplies version-1 world-space bodies with IDs reserved for that instance
- * generation. Catalog placements retain that basis until their own schema
- * migration.
- */
+type CollisionService = Pick<PhysicsService, "Failed" | "RemoveBody" | "Sync">;
+type BodyResolver = ( context: WorldInstanceContext ) => readonly StaticBody[];
+
+/** Prepare version-1 world-space collision for existing resolvers. */
 export function CreateWorldCollisionPreparer(
-	physics: Pick<
-		PhysicsService,
-		"Failed" | "SpawnLegacyBody" | "RemoveBody" | "Sync"
-	>,
-	resolveBodies: ( context: WorldInstanceContext ) => readonly StaticBody[],
+	physics: CollisionService & Pick<PhysicsService, "SpawnLegacyBody">,
+	resolveBodies: BodyResolver,
+): WorldInstancePreparer {
+	return CollisionPreparer( physics, resolveBodies, body => physics.SpawnLegacyBody( body ) );
+}
+
+/** Prepare static collision whose resolved poses and shapes use Blender axes. */
+export function CreateNativeWorldCollisionPreparer(
+	physics: CollisionService & Pick<PhysicsService, "SpawnBody">,
+	resolveBodies: BodyResolver,
+): WorldInstancePreparer {
+	return CollisionPreparer( physics, resolveBodies, body => physics.SpawnBody( body ) );
+}
+
+function CollisionPreparer(
+	physics: CollisionService, resolveBodies: BodyResolver, spawn: ( body: StaticBody ) => void,
 ): WorldInstancePreparer {
 	const sync = async () => {
 		if ( !await WithTimeout( physics.Sync(), 10_000 ) ) {
@@ -67,7 +76,7 @@ export function CreateWorldCollisionPreparer(
 			for ( const body of bodies ) {
 				context.signal.throwIfAborted();
 				owned.push( body.entityId );
-				physics.SpawnLegacyBody( body );
+				spawn( body );
 			}
 			await sync();
 			if ( physics.Failed ) {

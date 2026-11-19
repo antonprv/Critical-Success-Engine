@@ -47,6 +47,16 @@ test("loads mixed source versions and converts Blender placements only at the ru
 	assert.deepEqual(blender.instances[0], blenderPlacement);
 });
 
+test("publishes native placements for both file versions without modifying the sources", () => {
+	const input = { coordinateVersion: 2, worlds: [{ ...world, version: 2 }], levels: [level],
+		scenes: [{ id: placement.sceneId, localEntityIds: ["door"] }] };
+	const catalog = CreateWorldCatalog(input);
+	assert.deepEqual(catalog.findPlacement(world.id, placement.id), placement);
+	assert.deepEqual(catalog.findPlacement(level.id, placement.id).position, [1, -3, 2]);
+	assert.deepEqual(level.instances[0].position, [1, 2, 3]);
+	assert.throws(() => CreateWorldCatalog({ ...input, coordinateVersion: 3 }), /coordinate version/);
+});
+
 test("rejects ambiguous identifiers and unsupported transforms", () => {
 	for (const [instance, message] of [
 		[{ ...placement, id: " " }, /instances\[0\]\.id/],
