@@ -18,6 +18,8 @@ export interface ViewportMark {
 	/** Present only when the session recorded a box extent. */
 	Size?: [number, number, number];
 	Color?: [number, number, number];
+	/** Literal glTF reference from the entity's mesh component, if present. */
+	Model?: { RootUrl: string; Filename: string; };
 	Rotation?: [number, number, number, number];
 	CanRotate?: boolean;
 }

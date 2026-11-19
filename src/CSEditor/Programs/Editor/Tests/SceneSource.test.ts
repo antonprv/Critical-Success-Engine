@@ -13,6 +13,21 @@ function Read(text: string): TextEntity[] {
 }
 
 describe("TypeScript scene source editing", () => {
+	it("retains a literal glTF mesh reference through scene loading and editing", () => {
+		const text = `export const scene = { coordinateVersion: 2, entities: [
+  Ent("Model", [Comp(MeshRenderer, { Mesh: { shape: 5, rootUrl: "Content/Models/", sceneFilename: "asymmetric.gltf" } })], { position: [2, 3, 4] }),
+] };`;
+		const session = new EditorSession({ Entities: Read(text) });
+		expect(session.Marks()[0]).toMatchObject({ Model: { RootUrl: "Content/Models/", Filename: "asymmetric.gltf" } });
+		expect(session.ApplyInspectorTransform({ "Transform.Position/1": "7" })).toBe("Model transformed");
+		const saved = PatchSceneSource(text, session.Scene.Entities);
+		expect(saved).toHaveProperty("Text");
+		if ("Text" in saved) {
+			const reopened = new EditorSession({ Entities: Read(saved.Text) });
+			expect(reopened.Marks()[0]).toMatchObject({ Model: { RootUrl: "Content/Models/", Filename: "asymmetric.gltf" }, X: 2, Y: 4, Z: -7 });
+		}
+	});
+
 	it("honors each entity pose version when opening and saving mixed-basis scenes", () => {
 		for (const [sceneVersion, entityVersion] of [[1, 2], [2, 1]] as const) {
 			const text = `export const scene = { coordinateVersion: ${sceneVersion}, entities: [

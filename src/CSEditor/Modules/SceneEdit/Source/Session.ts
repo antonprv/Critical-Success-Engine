@@ -9,6 +9,7 @@ import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
 	LegacyToBlenderRotation, LegacyToBlenderVector,
@@ -253,6 +254,8 @@ export class EditorSession {
 		for (const entity of this.Scene.Entities) {
 			if (!entity.Position) continue;
 			const world = this.WorldPose(entity);
+			const model = entity.Components.find((component) => component.Type === "MeshRenderer")?.Props.Mesh;
+			const mesh = model && typeof model === "object" && !Array.isArray(model) ? model : undefined;
 			marks.push({
 				Name: entity.Name,
 				...(entity.Parent ? { Parent: entity.Parent } : {}),
@@ -261,6 +264,8 @@ export class EditorSession {
 				Z: world.Position.Z,
 				...(entity.Size ? { Size: entity.Size } : {}),
 				...(entity.Color ? { Color: entity.Color } : {}),
+				...(mesh && mesh.shape === RendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
+					? { Model: { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } } : {}),
 				...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),
 				...(entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
 			});
