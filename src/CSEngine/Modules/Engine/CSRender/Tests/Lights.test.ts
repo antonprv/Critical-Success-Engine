@@ -21,7 +21,7 @@ describe( "the scene's light", () => {
 		expect( scene.Lights.Sky.position.toArray() ).toEqual( [0, 0, 1] );
 		scene.Lights.SetSun( [0, 0, -1] );
 		expect( Unit( scene.Lights.Sun.position ) ).toEqual( [0, 0, 50] );
-		scene.Lights.Add( 10, { Kind: "Spot", Position: [0, 0, 0], Direction: [0, 1, 0] } );
+		scene.Lights.Add( 10, { Kind: "Spot", Position: [0, 0, 0], Direction: [0, 1, 0], Angle: 0.5 } );
 		scene.Lights.SetPose( 10, [2, 3, 4, 0, 0, 0, 1] );
 		const spot = scene.Scene.children.find( item => item instanceof SpotLight ) as SpotLight;
 		expect( spot.target.position.toArray() ).toEqual( [2, 4, 4] );
