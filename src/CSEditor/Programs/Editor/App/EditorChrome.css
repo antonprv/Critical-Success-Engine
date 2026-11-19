@@ -119,6 +119,14 @@
 [data-name="ViewportHost"] { background: #141922; }
 [data-name="WorkWindow"] { --preview-toolbar-height: 28px; }
 [data-name="WorkWindow"] [data-name="ViewportHost"] { top: var(--preview-toolbar-height) !important; }
+[data-name="WorkWindow"] [data-name="SceneMap"]:has(.editor-map) {
+	left: 0 !important;
+	top: var(--preview-toolbar-height) !important;
+	width: 100% !important;
+	height: calc(100% - var(--preview-toolbar-height)) !important;
+	z-index: 2;
+	background: var(--kit-panel, #27313e);
+}
 [data-name="ViewportHost"] .editor-viewport__proxy { color: #e9edf6; }
 .editor-designer-host .win-designer-root { height: 100%; }
 .win-root :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar,
