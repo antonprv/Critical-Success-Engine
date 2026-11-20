@@ -69,6 +69,9 @@
 [data-name="WorkspaceButtons"] .win-bar { align-items: center; align-content: stretch; flex-wrap: nowrap; overflow: visible; }
 [data-name="WorkspaceButtons"] .win-layout__node--flow { display: flex; flex: 0 0 auto; align-items: center; }
 [data-name="WorkspaceButtons"] .win-button { white-space: nowrap; }
+@media (max-width: 800px) {
+	[data-name="WorkspaceBar"] { left: auto !important; right: 8px !important; width: 320px !important; }
+}
 
 .win-root:not(.win-kit--classic) [data-name="WorkspaceButtons"] .win-bar[data-indicator] .win-button--default { background: transparent; }
 .win-root:not(.win-kit--classic) [data-name="WorkspaceButtons"] .win-bar[data-indicator]::before {
