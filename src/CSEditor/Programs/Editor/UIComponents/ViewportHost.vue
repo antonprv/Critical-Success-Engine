@@ -285,7 +285,7 @@ export default ViewportHost;
 .editor-viewport__snap { position: absolute; inset: 8px 8px auto auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
 .editor-viewport__snap summary { cursor: pointer; }
 .editor-viewport__snap label { display: block; margin-block-start: 4px; }
-.editor-viewport__animation { position: absolute; inset: auto 8px 8px auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
+.editor-viewport__animation { position: absolute; inset: auto 8px 8px auto; z-index: 2; box-sizing: border-box; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
 .editor-viewport__animation label { display: block; margin-block-start: 4px; }
 .editor-viewport__animation :is(summary, button, select, input):focus-visible { outline: 2px solid var(--kit-ink, var(--text, #000)); outline-offset: 2px; }
 .editor-viewport__transform-hint { position: absolute; inset: auto auto 8px 8px; padding: 4px 8px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); pointer-events: none; }
