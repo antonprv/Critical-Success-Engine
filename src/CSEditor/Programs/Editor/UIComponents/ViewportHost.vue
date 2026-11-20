@@ -256,7 +256,7 @@ const ViewportHost = defineComponent({
 						])),
 				]) : null,
 				context.Render(),
-				props.active && visible.some((mark) => !mark.Size) ? h("p", { class: "editor-viewport__proxy" }, "Some selection outlines use placeholder shapes.") : null,
+				props.active && visible.some((mark) => !mark.Size) ? h("p", { class: "editor-viewport__proxy" }, "Some selection outlines are approximate.") : null,
 				note.value || limitation ? h("p", { class: "editor-viewport__note", role: "status" }, note.value || limitation) : null,
 			]);
 		};
