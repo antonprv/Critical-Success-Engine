@@ -17,6 +17,8 @@ import {
 	FallRespawn,
 } from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
+import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
+import { RendMesh, PhysShape } from "../Source/Workers/Common/CommonEnums";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
@@ -46,6 +48,27 @@ function Close( actual: readonly number[], expected: readonly number[] ): void {
 }
 
 describe( "Versioned scene placement", () => {
+	it( "preserves explicit native mesh and collider in a legacy scene", () => {
+		const mesh = { shape: RendMesh.Triangles as const,
+			vertices: [0, 0, 0, -4, 0, -2, 0, 6, -4] };
+		const shape = { shape: PhysShape.TriangleMesh as const,
+			vertices: [0, 0, 0, 2, 0, 1, 0, 2, 2],
+			scale: [-2, 3, -2] as [number, number, number] };
+		const source = Scene( { coordinateVersion: 1, entities: [Ent(
+			"Mixed", [Comp(
+				MeshRenderer, { Mesh: mesh }, { coordinateVersion: 2 },
+			),
+			Comp( StaticBody, { Shape: shape }, { coordinateVersion: 2 } )],
+			{ coordinateVersion: 2, position: [1, 0, 2] },
+		)] } );
+		const before = JSON.stringify( source );
+		const ready = ToRuntimeScene( source );
+		expect( ready.entities[0] ).toMatchObject( { position: [1, 0, 2],
+			components: [{ coordinateVersion: 2, props: { Mesh: mesh } },
+				{ coordinateVersion: 2, props: { Shape: shape } }] } );
+		expect( ToRuntimeScene( ready ) ).toEqual( ready );
+		expect( JSON.stringify( source ) ).toBe( before );
+	} );
 	it(
 		"prepares native poses while preserving old fields, references and "
 			+ "authored source",
