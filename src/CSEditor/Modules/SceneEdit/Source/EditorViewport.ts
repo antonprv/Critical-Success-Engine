@@ -278,10 +278,10 @@ export async function MountEditorViewport(
 		(id, model, modelPose) => {
 			scene.SpawnModel?.(id, model, modelPose);
 			modelClips.set(id, model.Animations.map(({ name, duration }) => ({ name, duration })));
-			controls?.AnimationsChanged?.();
 			const bounds = renderer.ModelBounds?.(model);
 			if (bounds) modelBounds.set(id, bounds);
 			gizmo?.Sync(interactionMarks(currentMarks));
+			controls?.AnimationsChanged?.();
 			if (!held) { rig = Frame(framingMarks(currentMarks)); apply(); }
 		},
 		(id) => { modelBounds.delete(id); modelClips.delete(id); scene.Remove(id); controls?.AnimationsChanged?.(); }, DisposeEditorModel,

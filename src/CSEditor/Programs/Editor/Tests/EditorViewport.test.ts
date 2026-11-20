@@ -69,6 +69,31 @@ function Harness(width = 320, height = 180) {
 }
 
 describe("editor viewport", () => {
+	it("keeps restored animated bounds when a model finishes loading", async () => {
+		let resolveModel!: (model: CsModel) => void;
+		const canvas = document.createElement("canvas");
+		Object.defineProperties(canvas, { clientWidth: { value: 320 }, clientHeight: { value: 180 } });
+		canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 180, right: 320, bottom: 180, x: 0, y: 0, toJSON() {} });
+		const overlay = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel() {}, Animate() {},
+			LocalBounds: () => ({ Center: [3, 0, 0], Size: [1, 1, 1] }) };
+		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => { resolveModel = resolve; }),
+			ModelBounds: () => ({ Center: [0, 0, 0], Size: [1, 1, 1] }) };
+		const mark: ViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
+		let restoredOutline = "";
+		const view = await MountEditorViewport(canvas, [mark], { Create: async () => renderer, Scene: () => scene }, undefined,
+			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} },
+			{ Overlay: overlay, Select() {}, Commit() {}, AnimationsChanged() {
+				if (view.PoseAnimation?.("A", "Travel", 0.5)) restoredOutline = overlay.innerHTML;
+			} });
+		view.Configure?.("A", "select", false);
+		view.Orbit(0.1, 0);
+		resolveModel({ Root: { traverse() {} }, Animations: [{ name: "Travel", duration: 1 }] } as unknown as CsModel);
+		await Promise.resolve();
+		expect(restoredOutline).toContain("data-preview-selection");
+		expect(overlay.innerHTML).toBe(restoredOutline);
+		view.Stop();
+	});
 	it("previews loaded animation clips only on their own live model", async () => {
 		const pending: ((model: CsModel) => void)[] = [];
 		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel: vi.fn(), Animate: vi.fn() };
