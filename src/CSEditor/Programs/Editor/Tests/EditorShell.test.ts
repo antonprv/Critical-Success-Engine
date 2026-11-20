@@ -269,14 +269,9 @@ describe("editor shell", () => {
 		press("BtnPause");
 		press("BtnStop");
 		press("BtnPlay");
-		expect(Status(first.doc)).toBe("Game running");
-		press("BtnPause");
-		expect(Status(first.doc)).toBe("Game paused");
+		expect(Status(first.doc)).toBe("Game preview is not available yet.");
+		expect(first.doc.Controller<{ Label: string; }>("PageGame").Label).toBe("Game preview is not available yet.");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnScene").Events.Emit("click");
-		expect(Status(first.doc)).toContain("game is paused");
-		press("BtnPlay");
-		press("BtnStop");
-		press("BtnStop");
 		expect(Status(first.doc)).toBe("Scene");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnEditor").Events.Emit("click");
 		first.doc.Controller<{ Events: { Emit(name: string): void; }; }>("BtnCode").Events.Emit("click");

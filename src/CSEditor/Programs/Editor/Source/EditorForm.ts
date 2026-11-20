@@ -393,10 +393,9 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	/** Starts or resumes the game. Scene then watches it with a free camera. */
+	/** The game preview is unavailable until a runtime is connected. */
 	public Play(): void {
-		this._play = "running";
-		this.SyncPlay();
+		this.Status("Game preview is not available yet.");
 	}
 
 	/** Holds the running game so Scene can move through the frozen world. */
@@ -414,6 +413,7 @@ export class EditorForm extends Form {
 	}
 
 	private SyncPlay(): void {
+		this.Widget<ButtonController>("BtnPlay").SetEnabled(false);
 		this.Widget<ButtonController>("BtnStop").SetEnabled(this._play !== "stopped");
 		this.Widget<ButtonController>("BtnPause").SetEnabled(this._play === "running");
 		const scene = this._play === "running"
@@ -423,7 +423,7 @@ export class EditorForm extends Form {
 				: "Scene";
 		this.Widget<LabelController>("PageScene").Label = scene;
 		const game = this._play === "running" ? "Game running" : this._play === "paused" ? "Game paused" : "Game";
-		this.Widget<LabelController>("PageGame").Label = game;
+		this.Widget<LabelController>("PageGame").Label = "Game preview is not available yet.";
 		const tab = this.Widget<WindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
 		this.Status(tab === "game" ? game : this._play === "stopped" ? "Scene" : scene);
 	}

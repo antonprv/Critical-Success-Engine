@@ -36,6 +36,7 @@ test("a resized viewport exposes its tools and game controls", async ({ page }) 
 	await expect(canvas).toBeHidden();
 	const play = page.locator('[data-name="BtnPlay"] button');
 	await expect(play).toBeVisible();
+	await expect(play).toBeDisabled();
 	const playBox = await play.boundingBox();
 	if (!playBox) throw new Error("The game controls are not visible.");
 	const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
@@ -55,6 +56,7 @@ test("compact window keeps scene and game controls reachable", async ({ page }) 
 	await page.locator('[data-name="BtnGame"] button').click();
 	const play = page.locator('[data-name="BtnPlay"] button');
 	await expect(play).toBeVisible();
+	await expect(play).toBeDisabled();
 	const box = await play.boundingBox();
 	if (!box) throw new Error("The game controls are not visible.");
 	const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
@@ -76,7 +78,7 @@ test("scene map and viewport are hidden while the game tab is active", async ({ 
 	await expect(page.locator(".editor-map")).toHaveCount(0);
 	await expect(page.locator("canvas[data-editor-viewport]")).toBeHidden();
 	await expect(page.locator('[data-name="ViewportHost"]')).toBeHidden();
-	await expect(page.locator('[data-name="PageGame"] .win-layout__label')).toBeVisible();
+	await expect(page.locator('[data-name="PageGame"] .win-layout__label')).toHaveText("Game preview is not available yet.");
 	await page.locator('[data-name="BtnScene"] button').click();
 	await expect(page.locator(".editor-map")).toBeVisible();
 });
