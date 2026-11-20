@@ -35,6 +35,46 @@ const ViewportHost = defineComponent({
 		let generation = 0;
 		let cancel = { cancelled: false };
 		let view: EditorView | null = null;
+		const clips = ref<readonly string[]>([]);
+		const clip = ref("");
+		const time = ref(0);
+		const duration = ref(0);
+		const playing = ref(false);
+		let animationFrame = 0;
+		let previousTime = 0;
+		const pause = (): void => {
+			playing.value = false;
+			if (animationFrame) cancelAnimationFrame(animationFrame);
+			animationFrame = 0;
+			previousTime = 0;
+		};
+		const refreshClips = (force = false): void => {
+			const next = view?.AnimationClips?.(props.selected) ?? [];
+			const nextDuration = view?.AnimationDuration?.(props.selected, clip.value) ?? 0;
+			if (!force && next.length === clips.value.length && next.every((name, index) => name === clips.value[index]) && nextDuration === duration.value) return;
+			pause();
+			clips.value = next;
+			clip.value = clips.value[0] ?? "";
+			duration.value = view?.AnimationDuration?.(props.selected, clip.value) ?? 0;
+			time.value = 0;
+		};
+		const preview = (): void => { view?.PoseAnimation?.(props.selected, clip.value, time.value); };
+		const tick = (now: number): void => {
+			if (!playing.value) return;
+			if (previousTime && duration.value > 0) {
+				time.value = (time.value + (now - previousTime) / 1000) % duration.value;
+				preview();
+			}
+			previousTime = now;
+			animationFrame = requestAnimationFrame(tick);
+		};
+		const play = (): void => {
+			if (playing.value) { pause(); return; }
+			if (!clip.value || duration.value <= 0) return;
+			playing.value = true;
+			previousTime = 0;
+			animationFrame = requestAnimationFrame(tick);
+		};
 		let pendingFrame: boolean | undefined;
 		const marks = (): ViewportMark[] => {
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
@@ -56,12 +96,14 @@ const ViewportHost = defineComponent({
 			else if (props.active) pendingFrame = selectionOnly;
 		};
 		const close = (): void => {
+			pause();
 			generation += 1;
 			pendingFrame = undefined;
 			cancel.cancelled = true;
 			transformHint.value = "";
 			view?.Stop();
 			view = null;
+			clips.value = [];
 		};
 		const open = (): void => {
 			close();
@@ -83,6 +125,7 @@ const ViewportHost = defineComponent({
 						Select: (name) => emit("select", name),
 						Commit: (edit) => emit("transform", JSON.stringify(edit)),
 						Feedback: (message) => { transformHint.value = message; },
+						AnimationsChanged: () => refreshClips(),
 					});
 					if (token !== generation || mine.cancelled) {
 						next.Stop();
@@ -90,6 +133,7 @@ const ViewportHost = defineComponent({
 					}
 					view = next;
 					view.Sync(marks());
+					refreshClips();
 					configure();
 					background();
 					if (pendingFrame !== undefined) {
@@ -113,6 +157,7 @@ const ViewportHost = defineComponent({
 		});
 		watch(() => props.active, () => open());
 		watch(() => props.marks, () => view?.Sync(marks()));
+		watch(() => props.selected, () => refreshClips(true));
 		watch(() => [props.selected, props.tool, props.space, props.snap, snapOptions.value], configure);
 		watch(() => props.editorBackground, background);
 		watch(() => props.cameraRequest, (request) => frame(request.startsWith("selection:")));
@@ -174,6 +219,16 @@ const ViewportHost = defineComponent({
 				},
 			}),
 			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
+				props.active && clips.value.length ? h("details", { class: "editor-viewport__animation" }, [
+					h("summary", "Animation"),
+					h("label", ["Clip ", h("select", { class: "win-textbox", "aria-label": "Animation clip", value: clip.value,
+						onChange: (event: Event) => { pause(); clip.value = (event.target as HTMLSelectElement).value; time.value = 0; duration.value = view?.AnimationDuration?.(props.selected, clip.value) ?? 0; preview(); },
+					}, clips.value.map((name) => h("option", { value: name }, name)))]),
+					h("label", ["Time ", h("input", { type: "range", "aria-label": "Animation time", min: 0, max: duration.value, step: 0.01, value: time.value, disabled: duration.value <= 0,
+						onInput: (event: Event) => { pause(); time.value = Number((event.target as HTMLInputElement).value); preview(); },
+					}), ` ${time.value.toFixed(2)} / ${duration.value.toFixed(2)} s`]),
+					h("button", { type: "button", class: "win-button", disabled: duration.value <= 0, onClick: play }, playing.value ? "Pause" : "Play"),
+				]) : null,
 				transformHint.value ? h("div", { class: "editor-viewport__transform-hint" }, transformHint.value) : null,
 				props.active && props.tool === "freeflow" ? h("details", { class: "editor-viewport__snap" }, [
 					h("summary", { title: "Shift+Tab toggles snapping" }, `Snapping ${props.snap ? "on" : "off"}`),
@@ -220,6 +275,8 @@ export default ViewportHost;
 .editor-viewport__snap { position: absolute; inset: 8px 8px auto auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
 .editor-viewport__snap summary { cursor: pointer; }
 .editor-viewport__snap label { display: block; margin-block-start: 4px; }
+.editor-viewport__animation { position: absolute; inset: auto 8px 8px auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
+.editor-viewport__animation label { display: block; margin-block-start: 4px; }
 .editor-viewport__transform-hint { position: absolute; inset: auto auto 8px 8px; padding: 4px 8px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); pointer-events: none; }
 .editor-viewport__note { position: absolute; left: 8px; bottom: 8px; margin: 0; }
 </style>
