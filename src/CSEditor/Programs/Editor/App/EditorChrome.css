@@ -127,7 +127,7 @@
 	z-index: 2;
 	background: var(--kit-panel, #27313e);
 }
-[data-name="ViewportHost"] .editor-viewport__proxy { color: #e9edf6; }
+[data-name="ViewportHost"] .editor-viewport__proxy { color: var(--kit-ink, var(--text, #000)); }
 .editor-designer-host .win-designer-root { height: 100%; }
 .win-root :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar,
 .editor-designer-host .win-dock__panel > .win-dock__title {
