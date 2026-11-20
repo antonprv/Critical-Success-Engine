@@ -31,6 +31,18 @@ describe("TypeScript scene source editing", () => {
 		const ambiguous = Read('export const scene = { entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] } }, { ...options })], { position: [0,0,0] })] };');
 		expect(new EditorSession({ Entities: ambiguous }).Marks()[0]?.Triangles).toBeUndefined();
 	});
+	it("updates triangle selection bounds from the current vertices", () => {
+		const text = `export const scene = { coordinateVersion: 2, entities: [
+			Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [0,0,0,-4,0,-2,0,6,-4] } })], { position: [1,0,2] })
+		] };`;
+		const entities = Read(text);
+		const session = new EditorSession({ Entities: entities });
+		expect(session.Marks()[0]?.ModelBounds).toEqual({ Center: [-2, -2, -3], Size: [4, 4, 6] });
+		const mesh = entities[0]!.Components[0]!.Props.Mesh as { vertices: number[] };
+		mesh.vertices[3] = -8;
+		expect(session.Marks()[0]?.ModelBounds).toEqual({ Center: [-4, -2, -3], Size: [8, 4, 6] });
+	});
+
 	it("places an imported model and restores it through undo and redo", () => {
 		const session = new EditorSession({ Entities: [] });
 		expect(session.PlaceModel("Source/not.glb")).toBe("Choose a model in Content.");

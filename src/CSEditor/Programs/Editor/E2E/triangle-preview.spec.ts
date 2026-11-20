@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { PNG } from "pngjs";
 
 test("saves, reopens and selects a rotated triangle mesh", async ({ page }) => {
@@ -58,4 +59,9 @@ export const scene = { id: "axes", name: "Axes", coordinateVersion: 2, entities:
 	await page.mouse.click(box.x + target.x * box.width / target.width, box.y + target.y * box.height / target.height);
 	await expect(entity).toHaveAttribute("aria-pressed", "true");
 	await expect(page.locator("[data-preview-selection]")).toBeVisible();
+	await canvas.focus();
+	await page.keyboard.press("f");
+	await expect.poll(async () => (await centroid()).count, { timeout: 10_000 }).toBeGreaterThan(30);
+	await expect(page.locator("[data-preview-selection]")).toBeVisible();
+	await page.screenshot({ path: join(tmpdir(), "cse-triangle-frame-e2e.png") });
 });
