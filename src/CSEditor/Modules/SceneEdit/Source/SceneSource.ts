@@ -4,6 +4,7 @@
 import ts from "typescript";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
+import { EditorModelUrl } from "./EditorModel";
 import type { TextComponent, TextEntity } from "./SceneText";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
@@ -25,7 +26,7 @@ export function ReadSceneSource(text: string): { Entities: TextEntity[]; } | { E
 export function PatchSceneSource(text: string, current: unknown): { Text: string; } | { Error: string; } {
 	try {
 		const entries = Entries(text);
-		if (!Array.isArray(current) || current.length !== entries.length) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
+		if (!Array.isArray(current) || (current.length !== entries.length && current.length !== entries.length + 1)) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
 		const changes: Change[] = [];
 		for (const [index, entry] of entries.entries()) {
 			const next = current[index] as TextEntity;
@@ -73,9 +74,48 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 			result = result.slice(0, change.Start) + change.Text + result.slice(change.End);
 			boundary = change.Start;
 		}
+		if (current.length > entries.length) result = AppendModel(result, current[entries.length]);
 		Entries(result);
 		return { Text: result };
 	} catch (error) { return { Error: (error as Error).message }; }
+}
+
+/** Appends only a literal model to a single unambiguous scene with existing engine imports. */
+function AppendModel(text: string, value: unknown): string {
+	const entity = value as TextEntity;
+	if (!entity || typeof entity.Name !== "string" || !entity.Name.trim() || entity.Parent || entity.LocalId || entity.Pending || entity.Size || entity.Color || entity.Rotation
+		|| !Triple(entity.Position) || !Array.isArray(entity.Components) || entity.Components.length !== 1) throw new Error("That model cannot be added safely. Edit the scene in Code.");
+	const component = entity.Components[0];
+	const mesh = component?.Props.Mesh;
+	if (component?.Kind !== "comp" || component.Type !== "MeshRenderer" || Object.keys(component.Props).length !== 1 || !IsRecord(mesh)
+		|| mesh.shape !== 5 || typeof mesh.rootUrl !== "string" || typeof mesh.sceneFilename !== "string" || Object.keys(mesh).length !== 3
+		|| /[\\/]/.test(mesh.sceneFilename) || !EditorModelUrl(mesh.rootUrl, mesh.sceneFilename)) throw new Error("That model reference is not supported. Edit the scene in Code.");
+	const source = ts.createSourceFile("scene.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const imports = new Map<string, Set<string>>();
+	for (const statement of source.statements) {
+		if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || statement.importClause?.isTypeOnly) continue;
+		const bindings = statement.importClause?.namedBindings;
+		if (!bindings || !ts.isNamedImports(bindings)) continue;
+		imports.set(statement.moduleSpecifier.text, new Set(bindings.elements.filter((item) => !item.isTypeOnly && !item.propertyName).map((item) => item.name.text)));
+	}
+	const core = imports.get("@cse/core/Engine/Core/EntityManifest");
+	const render = imports.get("@cse/core/Engine/Components/MeshRenderer");
+	if (!core?.has("Ent") || !core.has("Comp") || !render?.has("MeshRenderer")) throw new Error("Import Ent, Comp and MeshRenderer in Code before adding a model.");
+	const arrays: ts.ArrayLiteralExpression[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isObjectLiteralExpression(node)) for (const prop of node.properties) {
+			if (ts.isPropertyAssignment(prop) && Key(prop.name) === "entities" && ts.isArrayLiteralExpression(prop.initializer)) arrays.push(prop.initializer);
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	const array = arrays[0];
+	if (arrays.length !== 1 || !array || array.elements.some((item) => !ts.isCallExpression(item) || !ts.isIdentifier(item.expression) || !["Ent", "StaticBox"].includes(item.expression.text))
+		|| array.elements.length !== Entries(text).length) throw new Error("That scene structure cannot be edited safely. Use Code.");
+	const position = LegacyToBlenderVector(entity.Position);
+	const model = `Ent(${JSON.stringify(entity.Name)}, [Comp(MeshRenderer, { Mesh: ${Expression(mesh)} })], { coordinateVersion: 2, position: ${Expression(position)} })`;
+	const prefix = array.elements.length && !array.elements.hasTrailingComma ? "," : "";
+	return text.slice(0, array.end - 1) + `${prefix}\n  ${model},\n` + text.slice(array.end - 1);
 }
 
 function Entries(text: string): Entry[] {
@@ -169,6 +209,7 @@ function Entries(text: string): Entry[] {
 						if (key === "position" && Triple(value)) entry.Entity.Position = value;
 						else if (key === "rotation" && Array.isArray(value) && value.length === 4 && value.every((item) => typeof item === "number") && IsUnitQuaternion(value)) entry.Entity.Rotation = value as [number, number, number, number];
 						else if (key === "localEntityId" && typeof value === "string") entry.Entity.LocalId = value;
+						else if (key === "coordinateVersion") continue;
 						else (entry.Entity.Pending ??= []).push({ Key: key, Text: prop.initializer.getText(source) });
 					}
 				}

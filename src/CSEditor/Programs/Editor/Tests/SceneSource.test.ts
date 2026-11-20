@@ -13,6 +13,26 @@ function Read(text: string): TextEntity[] {
 }
 
 describe("TypeScript scene source editing", () => {
+	it("appends a literal model without rewriting a legacy scene", () => {
+		const text = `import { Ent, Comp } from "@cse/core/Engine/Core/EntityManifest";
+import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
+export const scene = { entities: [
+  Ent("Existing", [], { position: [1, 2, 3] }), // keep
+] };`;
+		const entities = Read(text);
+		entities.push({ Name: "Model", Position: [2, 4, -3], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: 5, rootUrl: "Content/Models/", sceneFilename: "model.gltf" } } }] });
+		const saved = PatchSceneSource(text, entities);
+		expect(saved).toHaveProperty("Text");
+		if ("Text" in saved) {
+			expect(saved.Text).toContain('Ent("Existing", [], { position: [1, 2, 3] }), // keep');
+			expect(saved.Text).toContain("coordinateVersion: 2, position: [2, 3, 4]");
+			expect(Read(saved.Text)).toEqual(entities);
+			expect(PatchSceneSource(saved.Text, entities)).toEqual({ Text: saved.Text });
+		}
+		const noImports = 'export const scene = { entities: [] };';
+		expect(PatchSceneSource(noImports, [entities[1]])).toHaveProperty("Error");
+	});
+
 	it("retains a literal glTF mesh reference through scene loading and editing", () => {
 		const text = `export const scene = { coordinateVersion: 2, entities: [
   Ent("Model", [Comp(MeshRenderer, { Mesh: { shape: 5, rootUrl: "Content/Models/", sceneFilename: "asymmetric.gltf" } })], { position: [2, 3, 4] }),
