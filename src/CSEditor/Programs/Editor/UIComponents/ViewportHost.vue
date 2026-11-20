@@ -40,6 +40,7 @@ const ViewportHost = defineComponent({
 		const time = ref(0);
 		const duration = ref(0);
 		const playing = ref(false);
+		const poses = new Map<string, { clip: string; time: number; }>();
 		let animationFrame = 0;
 		let previousTime = 0;
 		const pause = (): void => {
@@ -54,15 +55,19 @@ const ViewportHost = defineComponent({
 			if (!force && next.length === clips.value.length && next.every((name, index) => name === clips.value[index]) && nextDuration === duration.value) return;
 			pause();
 			clips.value = next;
-			clip.value = clips.value[0] ?? "";
+			const saved = poses.get(poseKey());
+			clip.value = saved && clips.value.includes(saved.clip) ? saved.clip : clips.value[0] ?? "";
 			duration.value = view?.AnimationDuration?.(props.selected, clip.value) ?? 0;
-			time.value = 0;
+			time.value = saved?.clip === clip.value ? Math.min(saved.time, duration.value) : 0;
+			if (clip.value && saved) view?.PoseAnimation?.(props.selected, clip.value, time.value);
 		};
 		const preview = (): void => { view?.PoseAnimation?.(props.selected, clip.value, time.value); };
+		const remember = (): void => { poses.set(poseKey(), { clip: clip.value, time: time.value }); };
 		const tick = (now: number): void => {
 			if (!playing.value) return;
 			if (previousTime && duration.value > 0) {
 				time.value = (time.value + (now - previousTime) / 1000) % duration.value;
+				remember();
 				preview();
 			}
 			previousTime = now;
@@ -79,6 +84,10 @@ const ViewportHost = defineComponent({
 		const marks = (): ViewportMark[] => {
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
 			catch { return []; }
+		};
+		const poseKey = (): string => {
+			const model = marks().find((mark) => mark.Name === props.selected)?.Model;
+			return JSON.stringify([props.selected, model?.RootUrl, model?.Filename]);
 		};
 		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local", props.snap, snapOptions.value);
 		const background = (): void => {
@@ -97,6 +106,7 @@ const ViewportHost = defineComponent({
 		};
 		const close = (): void => {
 			pause();
+			poses.clear();
 			generation += 1;
 			pendingFrame = undefined;
 			cancel.cancelled = true;
@@ -222,10 +232,10 @@ const ViewportHost = defineComponent({
 				props.active && clips.value.length ? h("details", { class: "editor-viewport__animation" }, [
 					h("summary", "Animation"),
 					h("label", ["Clip ", h("select", { class: "win-textbox", "aria-label": "Animation clip", value: clip.value,
-						onChange: (event: Event) => { pause(); clip.value = (event.target as HTMLSelectElement).value; time.value = 0; duration.value = view?.AnimationDuration?.(props.selected, clip.value) ?? 0; preview(); },
+						onChange: (event: Event) => { pause(); clip.value = (event.target as HTMLSelectElement).value; time.value = 0; duration.value = view?.AnimationDuration?.(props.selected, clip.value) ?? 0; remember(); preview(); },
 					}, clips.value.map((name) => h("option", { value: name }, name)))]),
 					h("label", ["Time ", h("input", { type: "range", "aria-label": "Animation time", min: 0, max: duration.value, step: 0.01, value: time.value, disabled: duration.value <= 0,
-						onInput: (event: Event) => { pause(); time.value = Number((event.target as HTMLInputElement).value); preview(); },
+						onInput: (event: Event) => { pause(); time.value = Number((event.target as HTMLInputElement).value); remember(); preview(); },
 					}), ` ${time.value.toFixed(2)} / ${duration.value.toFixed(2)} s`]),
 					h("button", { type: "button", class: "win-button", disabled: duration.value <= 0, onClick: play }, playing.value ? "Pause" : "Play"),
 				]) : null,
