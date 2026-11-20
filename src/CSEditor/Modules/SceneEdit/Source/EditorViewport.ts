@@ -355,7 +355,7 @@ export async function MountEditorViewport(
 			seen.add(mark.Name);
 			let id = ids.get(mark.Name);
 			const modelUrl = mark.Model ? EditorModelUrl(mark.Model.RootUrl, mark.Model.Filename) : null;
-			const shapeKey = modelUrl ? `model:${modelUrl}` : mark.Triangles ? `triangles:${mark.Triangles.join(",")}` : mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere");
+			const shapeKey = modelUrl ? `model:${modelUrl}` : mark.Triangles ? `triangles:${mark.Triangles.join(",")}:${mark.Color?.join(",") ?? "default"}` : mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere");
 			if (id === undefined || sizes.get(mark.Name) !== shapeKey) {
 				id ??= nextId++;
 				modelLoads.Remove(id);

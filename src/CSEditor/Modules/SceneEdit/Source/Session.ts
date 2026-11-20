@@ -16,6 +16,11 @@ import {
 	LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
+function verticesColor(value: unknown): [number, number, number] | undefined {
+	return Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === "number" && Number.isFinite(n))
+		? [value[0], value[1], value[2]] : undefined;
+}
+
 interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
 const EmptyPosition: [number, number, number] = [0, 0, 0];
 
@@ -260,6 +265,7 @@ export class EditorSession {
 			const mesh = model && typeof model === "object" && !Array.isArray(model) ? model : undefined;
 			const raw = mesh?.shape === RendMesh.Triangles && Array.isArray(mesh.vertices) ? mesh.vertices : undefined;
 			const valid = raw && raw.length >= 9 && raw.length % 9 === 0 && raw.every((n) => typeof n === "number" && Number.isFinite(n));
+			const triangleColor = verticesColor(renderer?.Props.Color);
 			const vertices = valid && renderer?.PreviewBasis ? (renderer.PreviewBasis === 2 ? BlenderToLegacyPoints(raw as number[]) : [...raw as number[]]) : undefined;
 			const bounds = vertices ? (() => {
 				const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
@@ -275,7 +281,7 @@ export class EditorSession {
 				...(entity.Size ? { Size: entity.Size } : {}),
 				...(vertices ? { Triangles: vertices } : {}),
 				...(bounds ? { ModelBounds: bounds } : {}),
-				...(entity.Color ? { Color: entity.Color } : {}),
+				...(entity.Color ? { Color: entity.Color } : vertices && triangleColor ? { Color: triangleColor } : {}),
 				...(mesh && mesh.shape === RendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
 					? { Model: { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } } : {}),
 				...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),

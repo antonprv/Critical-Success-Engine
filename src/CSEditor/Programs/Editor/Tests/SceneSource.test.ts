@@ -20,9 +20,9 @@ describe("TypeScript scene source editing", () => {
 			[1, 1, ", { coordinateVersion: 2 }", [1, 3, -2, 4, 6, -5, 7, 9, -8]],
 			[2, 2, ", { coordinateVersion: 1 }", [1, 2, 3, 4, 5, 6, 7, 8, 9]],
 		] as const) {
-			const source = `export const scene = { coordinateVersion: ${sceneVersion}, entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] } }${componentOption})], { coordinateVersion: ${entityVersion}, position: [0,0,0] })] };`;
+			const source = `export const scene = { coordinateVersion: ${sceneVersion}, entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] }, Color: [1,0,1] }${componentOption})], { coordinateVersion: ${entityVersion}, position: [0,0,0] })] };`;
 			const entities = Read(source);
-			expect(new EditorSession({ Entities: entities }).Marks()[0]?.Triangles).toEqual(expected);
+			expect(new EditorSession({ Entities: entities }).Marks()[0]).toMatchObject({ Triangles: expected, Color: [1, 0, 1] });
 			expect(PatchSceneSource(source, entities)).toEqual({ Text: source });
 			const mesh = entities[0]!.Components[0]!.Props.Mesh as { vertices: number[] };
 			mesh.vertices[0] = 42;

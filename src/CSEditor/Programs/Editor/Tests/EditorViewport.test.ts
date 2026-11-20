@@ -196,6 +196,8 @@ describe("editor viewport", () => {
 		expect(rig.spawned[0]).toMatchObject({ kind: "Triangles", size: vertices });
 		view.Sync([{ ...mark, Triangles: [0, 0, 0, 4, 0, 0, 0, 3, 0] }]);
 		expect(rig.spawned.at(-1)).toMatchObject({ kind: "Triangles", size: [0, 0, 0, 4, 0, 0, 0, 3, 0] });
+		view.Sync([{ ...mark, Color: [1, 0, 1] }]);
+		expect(rig.spawned.at(-1)).toMatchObject({ kind: "Triangles", color: [1, 0, 1] });
 		view.Stop();
 	});
 
