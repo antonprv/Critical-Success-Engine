@@ -19,9 +19,10 @@ test("preserves mixed coordinate versions and independent animation preview time
 	const scenePath = join(root, "Source", "Scenes", "Axes.ts");
 	writeFileSync(scenePath, `import { Ent, Comp } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
+import { StaticBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 export const scene = { id: "axes", name: "Axes", coordinateVersion: 2, entities: [
   Ent("Native", [Comp(MeshRenderer, { Mesh: { shape: 5, rootUrl: "Content/", sceneFilename: "animated.gltf" } })], { coordinateVersion: 2, position: [0, 2, 0] }),
-  Ent("Legacy", [Comp(MeshRenderer, { Mesh: { shape: 5, rootUrl: "Content/", sceneFilename: "animated.gltf" } })], { coordinateVersion: 1, position: [2, 0, -2] }),
+  Ent("Legacy", [Comp(MeshRenderer, { Mesh: { shape: 5, rootUrl: "Content/", sceneFilename: "animated.gltf" } }), Comp(StaticBody, { Shape: { shape: 5, vertices: [0, 0, 0, 2, 0, 1, 0, 2, 2], scale: [-2, 3, -2] } })], { coordinateVersion: 1, position: [2, 0, -2] }),
 ] };
 `, { flag: "wx" });
 
@@ -75,6 +76,7 @@ export const scene = { id: "axes", name: "Axes", coordinateVersion: 2, entities:
 	await page.keyboard.press("Control+s");
 	await expect.poll(() => readFileSync(scenePath, "utf8")).toContain("position: [2, 0, -3]");
 	const legacyLine = readFileSync(scenePath, "utf8").split("\n").find((line) => line.includes('Ent("Legacy"'));
+	expect(legacyLine).toContain("scale: [-2, 3, -2]");
 	const rotation = legacyLine?.match(/["']?rotation["']?:\s*\[([^\]]+)\]/)?.[1]?.split(",").map(Number);
 	expect(rotation).toHaveLength(4);
 	expect(rotation![0]).toBeCloseTo(0);
@@ -86,6 +88,7 @@ export const scene = { id: "axes", name: "Axes", coordinateVersion: 2, entities:
 	await legacy.click();
 	await expect(page.getByLabel("Position.y")).toHaveValue("3");
 	await expect(page.getByLabel("Rotation.z")).toHaveValue("90");
+	await expect.poll(() => readFileSync(scenePath, "utf8")).toContain("scale: [-2, 3, -2]");
 	await expect(summary).toBeVisible({ timeout: 30_000 });
 	await page.screenshot({ path: join(tmpdir(), "cse-coordinate-animation-e2e.png") });
 });
