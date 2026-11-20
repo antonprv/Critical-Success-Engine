@@ -19,6 +19,7 @@ describe("model import validation", () => {
 		expect(ValidateModelImport("model.gltf", encode({ asset: { version: "1.0" } }))).toContain("2.0");
 		expect(ValidateModelImport("model.gltf", new Uint8Array([255]))).toContain("invalid");
 		expect(ValidateModelImport("../model.gltf", encode({}))).toContain("Choose");
+		for (const name of [".gltf", "NUL.glb", "a%20b.gltf", "a#b.glb"]) expect(ValidateModelImport(name, encode({}))).toContain("supported name");
 	});
 	it("checks GLB header and embedded JSON", () => {
 		const json = encode({ asset: { version: "2.0" } });

@@ -28,7 +28,7 @@ const BrowserList = defineComponent({
 		colors: { type: String, default: "[]", ui: "Colors" },
 		renameResult: { type: String, default: "" },
 	},
-	emits: ["open", "create", "import", "place", "color", "reset", "rename"],
+	emits: ["open", "create", "import", "importFolder", "place", "color", "reset", "rename"],
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
@@ -41,6 +41,7 @@ const BrowserList = defineComponent({
 		const editing = ref<{ path: string; name: string; pending: boolean; error: string; }>();
 		const renameInput = ref<HTMLInputElement>();
 		const importInput = ref<HTMLInputElement>();
+		const importFolderInput = ref<HTMLInputElement>();
 		let importFolder = "Content/";
 		const startRename = (path: string): void => {
 			if (!path || path === root()) return;
@@ -141,6 +142,9 @@ const BrowserList = defineComponent({
 					menu.value = null;
 				})] },
 			];
+			if (target.startsWith("Content/")) groups[1]!.items.push(make("Import model folder…", () => {
+				importFolder = target; importFolderInput.value?.click(); menu.value = null;
+			}));
 			if (selected.value) groups[1]!.items.unshift(make("Open", () => {
 				if (selected.value.endsWith("/")) browse(selected.value);
 				else emit("open", selected.value);
@@ -249,6 +253,13 @@ const BrowserList = defineComponent({
 					onChange: (event: Event) => {
 						const input = event.target as HTMLInputElement, file = input.files?.[0];
 						if (file) emit("import", { Folder: importFolder, File: file });
+						input.value = "";
+					},
+				}),
+				h("input", { ref: importFolderInput, type: "file", webkitdirectory: "", multiple: true, style: { display: "none" },
+					onChange: (event: Event) => {
+						const input = event.target as HTMLInputElement, files = Array.from(input.files ?? []);
+						if (files.length) emit("importFolder", { Folder: importFolder, Files: files });
 						input.value = "";
 					},
 				}),

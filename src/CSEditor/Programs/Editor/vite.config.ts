@@ -15,6 +15,7 @@ import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 import { ValidateModelImport } from "../../Modules/ContentBrowser/Source/ModelImport.ts";
+import { ImportModelBundle } from "../../Modules/ContentBrowser/Source/ModelBundle.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -61,6 +62,29 @@ function ProjectFiles() {
 	return {
 		name: "cse-project-files",
 		configureServer(server) {
+			server.middlewares.use("/cse-import-bundle", (request, response) => {
+				response.setHeader("content-type", "application/json");
+				if (request.method !== "POST") { response.statusCode = 405; response.end(); return; }
+				const chunks: Buffer[] = []; let size = 0;
+				request.on("data", (chunk: Buffer) => { size += chunk.length; if (size <= 90 * 1024 * 1024) chunks.push(chunk); });
+				request.on("end", () => {
+					if (size > 90 * 1024 * 1024) { response.statusCode = 413; response.end(JSON.stringify({ Error: "The files are too large." })); return; }
+					try {
+						const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+						if (typeof body.Folder !== "string" || typeof body.Model !== "string" || !Array.isArray(body.Files) || body.Files.length > 512) throw new Error("invalid");
+						let total = 0;
+						const files = body.Files.map((entry) => {
+							if (!entry || typeof entry.Path !== "string" || typeof entry.Data !== "string") throw new Error("invalid");
+							const bytes = Buffer.from(entry.Data, "base64");
+							if (bytes.toString("base64") !== entry.Data || (total += bytes.length) > 64 * 1024 * 1024) throw new Error("invalid");
+							return { Path: entry.Path, Bytes: bytes };
+						});
+						const result = ImportModelBundle(ProjectRoot, body.Folder, body.Model, files);
+						response.statusCode = "Error" in result ? result.Code === "conflict" ? 409 : result.Code === "denied" ? 422 : 500 : 200;
+						response.end(JSON.stringify(result));
+					} catch { response.statusCode = 400; response.end(JSON.stringify({ Error: "The model files could not be read." })); }
+				});
+			});
 			server.middlewares.use("/cse-import", (request, response) => {
 				response.setHeader("content-type", "application/json");
 				if (request.method !== "POST") { response.statusCode = 405; response.end(JSON.stringify({ Error: "Choose a model to import." })); return; }

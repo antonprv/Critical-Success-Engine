@@ -3,7 +3,8 @@
 
 /** Inspects a glTF or GLB and lists safe project-relative dependencies. */
 export function InspectModelImport(name: string, bytes: Uint8Array): { Dependencies: string[] } | { Error: string } {
-	if (!/^[^\\/]+\.(gltf|glb)$/i.test(name)) return { Error: "Choose a glTF or GLB file." };
+	if (!/^[^\\/%?#:<>"|*\x00-\x1f]+\.(gltf|glb)$/i.test(name) || !name.replace(/\.(gltf|glb)$/i, "").trim()
+		|| /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name)) return { Error: "Choose a glTF or GLB file with a supported name." };
 	let json: string;
 	try {
 		if (/\.glb$/i.test(name)) {

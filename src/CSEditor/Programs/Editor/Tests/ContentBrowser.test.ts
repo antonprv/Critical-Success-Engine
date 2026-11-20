@@ -76,6 +76,19 @@ describe("content browser templates", () => {
 		browser.unmount();
 	});
 
+	it("passes a selected model folder to the import action", async () => {
+		const browser = mount(BrowserList, { props: { mode: "content", content: "[]", source: "[]", colors: "[]" } });
+		await browser.get("[data-browser-list]").trigger("keydown", { key: "F10", shiftKey: true });
+		const item = browser.findAll("[data-browser-menu] [role='menuitem']").find((entry) => entry.text() === "Import model folder…");
+		expect(item).toBeDefined(); await item!.trigger("click");
+		const file = new File(["{}"], "model.gltf");
+		const input = browser.get("input[webkitdirectory]");
+		Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
+		await input.trigger("change");
+		expect(browser.emitted("importFolder")?.[0]?.[0]).toEqual({ Folder: "Content/", Files: [file] });
+		browser.unmount();
+	});
+
 	it("places a template in the chosen folder and keeps folder identity on disk", () => {
 		expect(ClassifyEntry("Library/Engine/Widget.ui.json")).toMatchObject({ ReadOnly: true });
 		const component = CreateDraft("ts-component", "Watcher", "Source/Nested/");

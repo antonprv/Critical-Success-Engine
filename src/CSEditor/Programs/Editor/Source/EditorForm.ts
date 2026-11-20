@@ -13,7 +13,7 @@ import { EditorSession, SampleContent, SampleSource } from "../../../Modules/Sce
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { ImportModel, LoadFolderStore, RenameEntry, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { ImportModel, ImportModelFolder, LoadFolderStore, RenameEntry, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
@@ -219,6 +219,7 @@ export class EditorForm extends Form {
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
 		this.On("BrowserList", "import", (payload) => void this.ImportBrowserItem(payload));
+		this.On("BrowserList", "importFolder", (payload) => void this.ImportModelFolder(payload));
 		this.On("BrowserList", "place", (path) => this.PlaceModel(String(path)));
 		this.On("BrowserList", "color", (payload) => this.ColorFolder(String(payload)));
 		this.On("BrowserList", "reset", (path) => this.ResetFolderColor(String(path)));
@@ -941,6 +942,19 @@ export class EditorForm extends Form {
 		this.Status(this._session.PlaceModel(path));
 		this.ShowEntity();
 		this.SyncHistory();
+	}
+
+	public async ImportModelFolder(payload: unknown): Promise<void> {
+		const request = payload as { Folder?: unknown; Files?: unknown } | null;
+		if (typeof request?.Folder !== "string" || !request.Folder.startsWith("Content/") || !request.Folder.endsWith("/") || !Array.isArray(request.Files) || !request.Files.every((file) => file instanceof File)) {
+			this.Status("Choose a Content folder and a model folder."); return;
+		}
+		this.Status("Importing model…");
+		const result = await ImportModelFolder(request.Folder, request.Files);
+		if ("Error" in result) { this.Status(result.Error); return; }
+		for (const path of result.Files) if (!this._content.includes(path)) this._content.push(path);
+		this.ShowEntity();
+		this.Status(`Imported ${result.Path}`);
 	}
 
 	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
