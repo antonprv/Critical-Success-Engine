@@ -11,7 +11,7 @@ import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
+import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 import { ValidateModelImport } from "../../Modules/ContentBrowser/Source/ModelImport.ts";
@@ -226,7 +226,7 @@ function ReadProject(root) {
 			}
 		};
 		walk(root);
-		const descriptor = files.find((file) => file.endsWith(".cseproject"));
+		const descriptor = ProjectDescriptorPath(files);
 		const parsed = descriptor ? JSON.parse(readFileSync(join(root, descriptor), "utf8")) : {};
 		const project = descriptor ? ParseProject(JSON.stringify(parsed)) : undefined;
 		return { ...ClassifyProject(files, parsed.Name || "Project"), UiManifest: project?.Ui.Manifest, InputPaths: project?.Input.Manifests.map((entry) => entry.Path) };

@@ -3,6 +3,12 @@
 
 import { ReadOptions } from "../../Modules/SceneEdit/Source/SceneText";
 
+/** Selects a project only when exactly one descriptor is in the project root. */
+export function ProjectDescriptorPath(files: readonly string[]): string | null {
+	const candidates = files.filter((file) => !file.includes("/") && !file.includes("\\") && file.endsWith(".cseproject"));
+	return candidates.length === 1 ? candidates[0]! : null;
+}
+
 /** Splits a project file list into assets and source. */
 export function ClassifyProject(files: readonly string[], name: string): { Name: string; Content: string[]; Source: string[]; } {
 	const content: string[] = [];
