@@ -64,6 +64,8 @@ export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
 	/** Loaded clip names for an entity; empty while its model is unavailable. */
 	AnimationClips?(name: string): readonly string[];
+	/** Duration in seconds for a loaded clip, or null if it is unavailable. */
+	AnimationDuration?(name: string, clip: string): number | null;
 	/** Preview a loaded clip at a time in seconds. */
 	PoseAnimation?(name: string, clip: string, time: number): boolean;
 	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean, options?: SnapOptions): void;
@@ -265,7 +267,7 @@ export async function MountEditorViewport(
 	const ids = new Map<string, number>();
 	const sizes = new Map<string, string>();
 	const modelBounds = new Map<number, { Center: [number, number, number]; Size: [number, number, number]; }>();
-	const modelClips = new Map<number, readonly string[]>();
+	const modelClips = new Map<number, readonly { name: string; duration: number; }[]>();
 	let currentMarks = marks;
 	let nextId = 1;
 	let handle = 0;
@@ -274,13 +276,14 @@ export async function MountEditorViewport(
 		(url) => renderer.LoadModel ? renderer.LoadModel(url) : Promise.reject(new Error("Model loading is unavailable.")),
 		(id, model, modelPose) => {
 			scene.SpawnModel?.(id, model, modelPose);
-			modelClips.set(id, model.Animations.map((clip) => clip.name));
+			modelClips.set(id, model.Animations.map(({ name, duration }) => ({ name, duration })));
+			controls?.AnimationsChanged?.();
 			const bounds = renderer.ModelBounds?.(model);
 			if (bounds) modelBounds.set(id, bounds);
 			gizmo?.Sync(interactionMarks(currentMarks));
 			if (!held) { rig = Frame(framingMarks(currentMarks)); apply(); }
 		},
-		(id) => { modelBounds.delete(id); modelClips.delete(id); scene.Remove(id); }, DisposeEditorModel,
+		(id) => { modelBounds.delete(id); modelClips.delete(id); scene.Remove(id); controls?.AnimationsChanged?.(); }, DisposeEditorModel,
 		() => controls?.Feedback?.("The model could not be loaded."),
 	);
 	let held = false;
@@ -459,11 +462,15 @@ export async function MountEditorViewport(
 		},
 		AnimationClips(name): readonly string[] {
 			const id = ids.get(name);
-			return stopped || id === undefined ? [] : [...(modelClips.get(id) ?? [])];
+			return stopped || id === undefined ? [] : (modelClips.get(id) ?? []).map((clip) => clip.name);
+		},
+		AnimationDuration(name, clip): number | null {
+			const id = ids.get(name);
+			return stopped || id === undefined ? null : modelClips.get(id)?.find((item) => item.name === clip)?.duration ?? null;
 		},
 		PoseAnimation(name, clip, time): boolean {
 			const id = ids.get(name);
-			if (stopped || id === undefined || !scene.Animate || !Number.isFinite(time) || time < 0 || !modelClips.get(id)?.includes(clip)) return false;
+			if (stopped || id === undefined || !scene.Animate || !Number.isFinite(time) || time < 0 || !modelClips.get(id)?.some((item) => item.name === clip)) return false;
 			scene.Animate(id, clip, time);
 			return true;
 		},

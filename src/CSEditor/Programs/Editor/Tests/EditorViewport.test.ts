@@ -73,21 +73,30 @@ describe("editor viewport", () => {
 		const pending: ((model: CsModel) => void)[] = [];
 		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel: vi.fn(), Animate: vi.fn() };
 		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)) };
-		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
-		const model = { Root: { traverse() {} }, Animations: [{ name: "Travel" }] } as unknown as CsModel;
+		const canvas = document.createElement("canvas");
+		Object.defineProperties(canvas, { clientWidth: { value: 320 }, clientHeight: { value: 180 } });
+		const changed = vi.fn();
+		const model = { Root: { traverse() {} }, Animations: [{ name: "Travel", duration: 2 }] } as unknown as CsModel;
 		const mark: ViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
 		const view = await MountEditorViewport(canvas, [mark, { ...mark, Name: "B" }], { Create: async () => renderer, Scene: () => scene }, undefined,
-			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} });
+			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} },
+			{ Overlay: document.createElementNS("http://www.w3.org/2000/svg", "svg"), Select() {}, Commit() {}, AnimationsChanged: changed });
 		expect(view.PoseAnimation?.("A", "Travel", 0.25)).toBe(false);
 		pending[0]!(model); await Promise.resolve();
+		expect(changed).toHaveBeenCalledTimes(1);
 		expect(view.AnimationClips?.("A")).toEqual(["Travel"]);
+		expect(view.AnimationDuration?.("A", "Travel")).toBe(2);
+		expect(view.AnimationDuration?.("B", "Travel")).toBeNull();
+		expect(view.AnimationDuration?.("A", "Missing")).toBeNull();
 		expect(view.PoseAnimation?.("A", "Travel", 0.25)).toBe(true);
 		expect(scene.Animate).toHaveBeenCalledWith(1, "Travel", 0.25);
 		expect(view.PoseAnimation?.("B", "Travel", 0.5)).toBe(false);
 		expect(view.PoseAnimation?.("A", "Missing", 0)).toBe(false);
 		expect(view.PoseAnimation?.("A", "Travel", NaN)).toBe(false);
 		view.Sync([{ ...mark, Model: { RootUrl: "Content/", Filename: "b.gltf" } }]);
+		expect(changed).toHaveBeenCalledTimes(2);
 		expect(view.AnimationClips?.("A")).toEqual([]);
+		expect(view.AnimationDuration?.("A", "Travel")).toBeNull();
 		expect(view.PoseAnimation?.("A", "Travel", 0.5)).toBe(false);
 		view.Stop();
 		pending[1]!(model); pending[2]!(model); await Promise.resolve();

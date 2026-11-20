@@ -17,6 +17,7 @@ export interface PreviewControls {
 	Select(name: string): void;
 	Commit(edit: PreviewEdit): void;
 	Feedback?(message: string): void;
+	AnimationsChanged?(): void;
 }
 
 const Colors = ["#f05e63", "#76dc62", "#519dff"];
