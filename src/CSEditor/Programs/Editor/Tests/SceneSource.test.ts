@@ -43,6 +43,21 @@ describe("TypeScript scene source editing", () => {
 		expect(session.Marks()[0]?.ModelBounds).toEqual({ Center: [-4, -2, -3], Size: [8, 4, 6] });
 	});
 
+	it("preserves mixed triangle component coordinates when editing and reopening a scene", () => {
+		const source = `export const scene = { coordinateVersion: 1, entities: [
+  Ent("Mixed", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [0,0,0,-4,0,-2,0,6,-4] } }, { coordinateVersion: 2 })], { coordinateVersion: 2, position: [0,0,2] })
+] };`;
+		const session = new EditorSession({ Entities: Read(source) });
+		expect(session.ApplyInspectorTransform({ "Transform.Position/0": "1" })).toBe("Mixed transformed");
+		const saved = PatchSceneSource(source, session.Scene.Entities);
+		if (!("Text" in saved)) throw new Error(saved.Error);
+		expect(saved.Text).toContain("coordinateVersion: 1");
+		expect(saved.Text).toContain("coordinateVersion: 2");
+		const reopened = new EditorSession({ Entities: Read(saved.Text) });
+		expect(reopened.Marks()[0]).toMatchObject({ X: 1, Y: 2, Z: 0, Triangles: [0,0,0,-4,-2,0,0,-4,-6] });
+		expect(PatchSceneSource(saved.Text, reopened.Scene.Entities)).toEqual({ Text: saved.Text });
+	});
+
 	it("places an imported model and restores it through undo and redo", () => {
 		const session = new EditorSession({ Entities: [] });
 		expect(session.PlaceModel("Source/not.glb")).toBe("Choose a model in Content.");
