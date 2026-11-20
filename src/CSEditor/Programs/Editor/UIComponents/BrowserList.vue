@@ -16,7 +16,7 @@ function FolderIcon(compact: boolean, color?: string): VNode {
 	]);
 }
 
-/** Content and Source. New writes into the folder that was chosen. Import does not convert a file. */
+/** Content and Source. New and imported files use the selected folder. */
 const BrowserList = defineComponent({
 	name: "BrowserList",
 	inheritAttrs: false,
@@ -40,6 +40,8 @@ const BrowserList = defineComponent({
 		const menuElement = ref<HTMLElement>();
 		const editing = ref<{ path: string; name: string; pending: boolean; error: string; }>();
 		const renameInput = ref<HTMLInputElement>();
+		const importInput = ref<HTMLInputElement>();
+		let importFolder = "Content/";
 		const startRename = (path: string): void => {
 			if (!path || path === root()) return;
 			menu.value = null;
@@ -133,7 +135,11 @@ const BrowserList = defineComponent({
 			const make = (label: string, run: () => void): { label: string; run: () => void; } => ({ label, run });
 			const groups: { title: string; items: { label: string; run: () => void; }[]; }[] = [
 				{ title: "New", items: (target.startsWith("Source/") ? SourceMenu : ContentMenu).map(([kind, label]) => make(label, () => create(kind))) },
-				{ title: "File", items: [make("Import", () => { emit("import", name.value); menu.value = null; })] },
+				{ title: "File", items: [make("Import", () => {
+					if (!target.startsWith("Content/")) emit("import", name.value);
+					else { importFolder = target; importInput.value?.click(); }
+					menu.value = null;
+				})] },
 			];
 			if (selected.value) groups[1]!.items.unshift(make("Open", () => {
 				if (selected.value.endsWith("/")) browse(selected.value);
@@ -236,6 +242,13 @@ const BrowserList = defineComponent({
 					openMenu(event.clientX, event.clientY, selected.value);
 				},
 			}, [
+				h("input", { ref: importInput, type: "file", accept: ".gltf,.glb", style: { display: "none" },
+					onChange: (event: Event) => {
+						const input = event.target as HTMLInputElement, file = input.files?.[0];
+						if (file) emit("import", { Folder: importFolder, File: file });
+						input.value = "";
+					},
+				}),
 				h("div", { class: "editor-browser__toolbar" }, [
 				h("label", { class: "editor-browser__action" }, [
 					"Name",

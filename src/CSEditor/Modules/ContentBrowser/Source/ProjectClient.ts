@@ -15,6 +15,15 @@ export function RenameEntry(path: string, name: string): Promise<{ Path: string;
 	return Post("/cse-rename", { Path: path, Name: name });
 }
 
+export async function ImportModel(path: string, file: File): Promise<{ Path: string; } | { Error: string; }> {
+	try {
+		const response = await fetch(`/cse-import?path=${encodeURIComponent(path)}`, { method: "POST", body: file });
+		const result = await response.json() as { Path?: unknown; Error?: unknown; };
+		return response.ok && typeof result.Path === "string" ? { Path: result.Path }
+			: { Error: typeof result.Error === "string" ? result.Error : "The model could not be imported." };
+	} catch { return { Error: "The model could not be imported." }; }
+}
+
 export async function LoadFolderStore(): Promise<FolderRead> {
 	try {
 		const response = await fetch("/cse-folders");

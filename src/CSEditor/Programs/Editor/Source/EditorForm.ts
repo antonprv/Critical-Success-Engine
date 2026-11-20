@@ -13,7 +13,7 @@ import { EditorSession, SampleContent, SampleSource } from "../../../Modules/Sce
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { LoadFolderStore, RenameEntry, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { ImportModel, LoadFolderStore, RenameEntry, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
@@ -218,7 +218,7 @@ export class EditorForm extends Form {
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
-		this.On("BrowserList", "import", (name) => this.ImportBrowserItem(String(name)));
+		this.On("BrowserList", "import", (payload) => void this.ImportBrowserItem(payload));
 		this.On("BrowserList", "color", (payload) => this.ColorFolder(String(payload)));
 		this.On("BrowserList", "reset", (path) => this.ResetFolderColor(String(path)));
 		this.ShowBrowser("content");
@@ -918,9 +918,20 @@ export class EditorForm extends Form {
 		browser.SetProp("renameResult", JSON.stringify({ From: request.Path, ...result, Revision: ++this._renameRequest }));
 	}
 
-	/** Reports why an import did not run. It never claims the file was converted. */
-	public ImportBrowserItem(name: string): void {
-		this.Status(DiagnoseImport(name).Diagnostic);
+	/** Preserves a selected self-contained model in the chosen Content folder. */
+	public async ImportBrowserItem(payload: unknown): Promise<void> {
+		if (typeof payload === "string") { this.Status(DiagnoseImport(payload).Diagnostic); return; }
+		const request = payload as { Folder?: unknown; File?: unknown } | null;
+		if (typeof request?.Folder !== "string" || !(request.File instanceof File) || !request.Folder.startsWith("Content/") || !request.Folder.endsWith("/")) {
+			this.Status("Choose a Content folder and a model."); return;
+		}
+		const path = request.Folder + request.File.name;
+		this.Status("Importing model…");
+		const result = await ImportModel(path, request.File);
+		if ("Error" in result) { this.Status(result.Error); return; }
+		if (!this._content.includes(result.Path)) this._content.push(result.Path);
+		this.ShowEntity();
+		this.Status(`Imported ${result.Path}`);
 	}
 
 	/** Stores a folder color and writes the project metadata. A file cannot take a color. */

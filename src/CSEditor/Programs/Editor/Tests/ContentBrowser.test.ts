@@ -62,6 +62,20 @@ it("reads binary assets only inside the real Content directory", () => {
 });
 
 describe("content browser templates", () => {
+	it("passes the chosen model and current Content folder to import", async () => {
+		const browser = mount(BrowserList, { props: { mode: "content", content: "[]", source: "[]", colors: "[]" } });
+		await browser.get("[data-browser-list]").trigger("keydown", { key: "F10", shiftKey: true });
+		const importItem = browser.findAll("[data-browser-menu] [role='menuitem']").find((item) => item.text() === "Import");
+		expect(importItem).toBeDefined();
+		await importItem!.trigger("click");
+		const file = new File(["{}"], "model.gltf", { type: "model/gltf+json" });
+		const input = browser.get("input[type=file]");
+		Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
+		await input.trigger("change");
+		expect(browser.emitted("import")?.[0]?.[0]).toEqual({ Folder: "Content/", File: file });
+		browser.unmount();
+	});
+
 	it("places a template in the chosen folder and keeps folder identity on disk", () => {
 		expect(ClassifyEntry("Library/Engine/Widget.ui.json")).toMatchObject({ ReadOnly: true });
 		const component = CreateDraft("ts-component", "Watcher", "Source/Nested/");

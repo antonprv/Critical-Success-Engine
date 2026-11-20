@@ -13,7 +13,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
-import { CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
+import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
+import { ValidateModelImport } from "../../Modules/ContentBrowser/Source/ModelImport.ts";
 
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
@@ -60,6 +61,21 @@ function ProjectFiles() {
 	return {
 		name: "cse-project-files",
 		configureServer(server) {
+			server.middlewares.use("/cse-import", (request, response) => {
+				response.setHeader("content-type", "application/json");
+				if (request.method !== "POST") { response.statusCode = 405; response.end(JSON.stringify({ Error: "Choose a model to import." })); return; }
+				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
+				const chunks: Buffer[] = []; let length = 0;
+				request.on("data", (chunk: Buffer) => { length += chunk.length; if (length <= 64 * 1024 * 1024) chunks.push(chunk); });
+				request.on("end", () => {
+					if (length > 64 * 1024 * 1024) { response.statusCode = 413; response.end(JSON.stringify({ Error: "The file is too large." })); return; }
+					const bytes = Buffer.concat(chunks), error = ValidateModelImport(path.split("/").at(-1) ?? "", bytes);
+					if (error) { response.statusCode = 422; response.end(JSON.stringify({ Error: error })); return; }
+					const result = CreateContentAsset(ProjectRoot, path, bytes);
+					response.statusCode = "Error" in result ? result.Code === "conflict" ? 409 : result.Code === "denied" ? 403 : 500 : 200;
+					response.end(JSON.stringify(result));
+				});
+			});
 			server.middlewares.use("/cse-assets", (request, response) => {
 				if (request.method !== "GET" && request.method !== "HEAD") { response.statusCode = 405; response.end(); return; }
 				let path = "";
