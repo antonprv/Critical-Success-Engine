@@ -65,6 +65,13 @@ export const scene = { id: "axes", name: "Axes", coordinateVersion: 2, entities:
 	await page.getByLabel("Position.y").fill("3");
 	await page.getByLabel("Rotation.z").fill("90");
 	await page.getByRole("button", { name: "Apply", exact: true }).click();
+	await canvas.focus();
+	await page.keyboard.press("Control+z");
+	await expect(page.getByLabel("Position.y")).toHaveValue("2");
+	await expect(page.getByLabel("Rotation.z")).toHaveValue("0");
+	await page.keyboard.press("Control+y");
+	await expect(page.getByLabel("Position.y")).toHaveValue("3");
+	await expect(page.getByLabel("Rotation.z")).toHaveValue("90");
 	await page.keyboard.press("Control+s");
 	await expect.poll(() => readFileSync(scenePath, "utf8")).toContain("position: [2, 0, -3]");
 	const legacyLine = readFileSync(scenePath, "utf8").split("\n").find((line) => line.includes('Ent("Legacy"'));
