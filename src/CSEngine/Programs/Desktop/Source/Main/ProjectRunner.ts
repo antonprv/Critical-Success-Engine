@@ -375,7 +375,8 @@ export function WriteElectronShell(directory: string, projectName: string, optio
 /** Runs and builds projects for the project browser, with the Core's Vite (CSE_PROJECT names the project, CSE_OUT_DIR where the site goes). */
 export class ProjectRunner {
 	private readonly _spawn: typeof spawn;
-	private readonly _dev = new Map<string, { Process: ChildProcess; Url: string; }>();
+	private readonly _dev = new Map<string, { Process: ChildProcess; Url: string; Ready: Promise<string>; }>();
+	private readonly _starting = new Map<string, Promise<string>>();
 	private readonly _hosted = new Map<string, { Url: string; Server: Server; }>();
 
 	/** This machine's desktop platform: a desktop build of it runs here. */
@@ -521,26 +522,47 @@ export class ProjectRunner {
 
 	private async StartDev(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }): Promise<string> {
 		const running = this._dev.get(file);
-		if (running && running.Process.exitCode === null) return running.Url;
+		if (running && running.Process.exitCode === null) return running.Ready;
+		const pending = this._starting.get(file);
+		if (pending) return pending;
+		const start = this.LaunchDev(file, cwd, command, env);
+		this._starting.set(file, start);
+		try { return await start; }
+		finally { if (this._starting.get(file) === start) this._starting.delete(file); }
+	}
+
+	private async LaunchDev(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
 		const port = await FreePort();
 		const url = `http://127.0.0.1:${port}/`;
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
 			cwd, env: { ...process.env, ...env }, stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
-		this._dev.set(file, { Process: child, Url: url });
+		const ready = this.WaitForDev(file, child, url);
+		this._dev.set(file, { Process: child, Url: url, Ready: ready });
+		return ready;
+	}
+
+	private async WaitForDev(file: string, child: ChildProcess, url: string): Promise<string> {
 		let failure: string | null = null;
 		child.once("error", (error) => { failure = error.message; });
-		child.once("exit", (code) => { failure ??= `the dev server exited with code ${code}`; this._dev.delete(file); });
+		child.once("exit", (code) => {
+			failure ??= `the dev server exited with code ${code}`;
+			if (this._dev.get(file)?.Process === child) this._dev.delete(file);
+		});
 		const attempts = this._options.DevPollAttempts ?? 120;
 		const interval = this._options.DevPollMs ?? 500;
 		for (let attempt = 0; attempt < attempts; attempt++) {
-			if (failure !== null) throw new Error(`The dev server did not start: ${failure}`);
+			if (failure !== null) {
+				if (this._dev.get(file)?.Process === child) this._dev.delete(file);
+				throw new Error(`The dev server did not start: ${failure}`);
+			}
 			if (await Responds(url)) return url;
 			const waited = new TaskCompletionSource();
 			setTimeout(() => waited.TrySetResult(), interval);
 			await waited.Task;
 		}
 		StopDevProcess(child);
+		if (this._dev.get(file)?.Process === child) this._dev.delete(file);
 		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds`);
 	}
 

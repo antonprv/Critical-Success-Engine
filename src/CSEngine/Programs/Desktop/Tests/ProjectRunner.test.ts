@@ -190,6 +190,22 @@ describe( "ProjectRunner: what can run", () => {
 } );
 
 describe( "ProjectRunner: running", () => {
+	it( "concurrent dev runs share startup and wait until the server answers", async () => {
+		const open = vi.fn();
+		const { Spawn, calls } = Spawner();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		const file = Project();
+		const first = runner.Run( file, "dev" );
+		const second = runner.Run( file, "dev" );
+		await vi.waitFor( () => expect( calls ).toHaveLength( 1 ) );
+		expect( open ).not.toHaveBeenCalled();
+		ServeOnPort( calls[0]!.args );
+		await Promise.all( [first, second] );
+		expect( calls ).toHaveLength( 1 );
+		expect( open ).toHaveBeenCalledTimes( 2 );
+		expect( open.mock.calls[0]![0] ).toBe( open.mock.calls[1]![0] );
+		runner.Dispose();
+	} );
 	it( "a Web build is hosted once and opened in the browser; a missing build says to build first", async () => {
 		const open = vi.fn();
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
