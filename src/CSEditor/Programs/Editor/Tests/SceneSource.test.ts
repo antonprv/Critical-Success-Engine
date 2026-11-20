@@ -13,6 +13,17 @@ function Read(text: string): TextEntity[] {
 }
 
 describe("TypeScript scene source editing", () => {
+	it("places an imported model and restores it through undo and redo", () => {
+		const session = new EditorSession({ Entities: [] });
+		expect(session.PlaceModel("Source/not.glb")).toBe("Choose a model in Content.");
+		expect(session.PlaceModel("Content/Models/model.gltf")).toBe("model added");
+		expect(session.Marks()[0]).toMatchObject({ X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/Models/", Filename: "model.gltf" } });
+		expect(session.Undo()).toBe("model undone");
+		expect(session.Scene.Entities).toHaveLength(0);
+		expect(session.Redo()).toBe("model redone");
+		expect(session.Marks()[0]?.Model?.Filename).toBe("model.gltf");
+	});
+
 	it("appends a literal model without rewriting a legacy scene", () => {
 		const text = `import { Ent, Comp } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";

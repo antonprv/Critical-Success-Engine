@@ -28,7 +28,7 @@ const BrowserList = defineComponent({
 		colors: { type: String, default: "[]", ui: "Colors" },
 		renameResult: { type: String, default: "" },
 	},
-	emits: ["open", "create", "import", "color", "reset", "rename"],
+	emits: ["open", "create", "import", "place", "color", "reset", "rename"],
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
@@ -146,6 +146,9 @@ const BrowserList = defineComponent({
 				else emit("open", selected.value);
 				menu.value = null;
 			}));
+			if (selected.value.startsWith("Content/") && /\.(gltf|glb)$/i.test(selected.value)) {
+				groups[1]!.items.push(make("Add to scene", () => { emit("place", selected.value); menu.value = null; }));
+			}
 			if (selected.value && selected.value !== root()) groups[1]!.items.push(make("Rename", () => startRename(selected.value)));
 			if (selected.value.endsWith("/")) {
 				groups.push({

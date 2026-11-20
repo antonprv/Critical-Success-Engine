@@ -10,6 +10,7 @@ import type { PreviewEdit } from "./PreviewGizmo";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
+import { EditorModelUrl } from "./EditorModel";
 import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
 	LegacyToBlenderRotation, LegacyToBlenderVector,
@@ -522,6 +523,22 @@ export class EditorSession {
 			Index: index,
 			Previous: this.Selected,
 		});
+		this._redo.length = 0;
+		this.Selected = name;
+		return `${name} added`;
+	}
+
+	/** Adds a project model at the origin and records one undo step. */
+	public PlaceModel(path: string): string {
+		const slash = path.lastIndexOf("/");
+		const root = path.slice(0, slash + 1), filename = path.slice(slash + 1);
+		const stem = filename.replace(/\.(gltf|glb)$/i, "");
+		if (!stem.trim() || !EditorModelUrl(root, filename)) return "Choose a model in Content.";
+		const name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), stem);
+		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: RendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
+		const index = this.Scene.Entities.length;
+		this.Scene.Entities.push(entity);
+		this._undo.push({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as TextEntity, Index: index, Previous: this.Selected });
 		this._redo.length = 0;
 		this.Selected = name;
 		return `${name} added`;

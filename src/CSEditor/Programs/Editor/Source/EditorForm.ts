@@ -219,6 +219,7 @@ export class EditorForm extends Form {
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
 		this.On("BrowserList", "import", (payload) => void this.ImportBrowserItem(payload));
+		this.On("BrowserList", "place", (path) => this.PlaceModel(String(path)));
 		this.On("BrowserList", "color", (payload) => this.ColorFolder(String(payload)));
 		this.On("BrowserList", "reset", (path) => this.ResetFolderColor(String(path)));
 		this.ShowBrowser("content");
@@ -932,6 +933,14 @@ export class EditorForm extends Form {
 		if (!this._content.includes(result.Path)) this._content.push(result.Path);
 		this.ShowEntity();
 		this.Status(`Imported ${result.Path}`);
+	}
+
+	public PlaceModel(path: string): void {
+		if (!this._sceneFile) { this.Status("Open a scene before adding a model."); return; }
+		if (!this._content.includes(path)) { this.Status("Choose a model in Content."); return; }
+		this.Status(this._session.PlaceModel(path));
+		this.ShowEntity();
+		this.SyncHistory();
 	}
 
 	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
