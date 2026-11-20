@@ -433,6 +433,16 @@ export class ProjectRunner {
 		await this._options.Open(hosted.Url);
 	}
 
+	/** Prepares the game dev server for an embedded host without opening a browser. */
+	public async PrepareGamePreview(file: string): Promise<string> {
+		if (this._disposed) throw new Error("The project runner is closed");
+		if (IsProgram(file)) throw new Error("A program cannot be used as a game preview");
+		if (!existsSync(file)) throw new Error("The project file does not exist");
+		const url = await this.StartDev(file);
+		if (this._disposed) throw new Error("The project runner is closed");
+		return url;
+	}
+
 	/**
 	 * Builds the project into Binaries/<platform>/<configuration>. Web: the site there. Windows, Linux: the site in
 	 * Data/ there (hardened or not, as the configuration says), the Electron shell packaged beside it into one

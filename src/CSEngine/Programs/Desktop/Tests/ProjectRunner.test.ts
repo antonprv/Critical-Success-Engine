@@ -190,6 +190,20 @@ describe( "ProjectRunner: what can run", () => {
 } );
 
 describe( "ProjectRunner: running", () => {
+	it( "prepares a game preview without opening a browser and shares its server", async () => {
+		const open = vi.fn();
+		const { Spawn, calls } = Spawner( ( call ) => ServeOnPort( call.args ) );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		const file = Project();
+		const [first, second] = await Promise.all( [runner.PrepareGamePreview( file ), runner.PrepareGamePreview( file )] );
+		expect( first ).toBe( second );
+		expect( calls ).toHaveLength( 1 );
+		expect( open ).not.toHaveBeenCalled();
+		expect( ( await Fetch( first, "/" ) ).body ).toBe( "dev" );
+		await expect( runner.PrepareGamePreview( join( sandbox, "missing.cseproject" ) ) ).rejects.toThrow( "does not exist" );
+		runner.Dispose();
+		await expect( runner.PrepareGamePreview( file ) ).rejects.toThrow( "runner is closed" );
+	} );
 	it( "does not open a server that exits while the readiness request is in flight", async () => {
 		const open = vi.fn();
 		const { Spawn } = Spawner( ( call, child ) => {
