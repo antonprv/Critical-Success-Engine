@@ -46,6 +46,7 @@ export interface ViewportScene {
 	Clear(): void;
 	SpawnModel?(id: number, model: CsModel, pose: CsPose): void;
 	Animate?(id: number, clip: string, time: number, loop?: boolean): void;
+	LocalBounds?(id: number): { Center: [number, number, number]; Size: [number, number, number]; } | null;
 	EditorBackground?(colors?: readonly [string, string, string]): void;
 	UpdateGrid?(rig: CsPose): void;
 	DisposeGrid?(): void;
@@ -472,6 +473,8 @@ export async function MountEditorViewport(
 			const id = ids.get(name);
 			if (stopped || id === undefined || !scene.Animate || !Number.isFinite(time) || time < 0 || !modelClips.get(id)?.some((item) => item.name === clip)) return false;
 			scene.Animate(id, clip, time, false);
+			const bounds = scene.LocalBounds?.(id);
+			if (bounds) { modelBounds.set(id, bounds); gizmo?.Sync(interactionMarks(currentMarks)); }
 			return true;
 		},
 		Configure(name, mode, local, snap, options): void {

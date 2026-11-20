@@ -100,6 +100,8 @@ describe( "models in the scene", () => {
 
 		scene.Animate( 1, "Move", 0.75 );
 		scene.Animate( 2, "Move", 0.25 );
+		expect( scene.LocalBounds( 1 )?.Center ).toEqual( [ expect.closeTo( 0.75 ), expect.closeTo( 2.5 ), expect.closeTo( 2.25 ) ] );
+		expect( scene.LocalBounds( 2 )?.Center ).toEqual( [ expect.closeTo( 0.25 ), expect.closeTo( 1.5 ), expect.closeTo( 0.75 ) ] );
 		expect( vertex( first ) ).toEqual( [ expect.closeTo( -0.5 ), expect.closeTo( 3.75 ), expect.closeTo( 6.25 ) ] );
 		expect( vertex( second ) ).toEqual( [ expect.closeTo( -3.5 ), expect.closeTo( 3.25 ), expect.closeTo( 4.75 ) ] );
 		scene.Animate( 1, "Move", 0.5 );
