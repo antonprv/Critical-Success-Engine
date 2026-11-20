@@ -69,6 +69,31 @@ function Harness(width = 320, height = 180) {
 }
 
 describe("editor viewport", () => {
+	it("previews loaded animation clips only on their own live model", async () => {
+		const pending: ((model: CsModel) => void)[] = [];
+		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel: vi.fn(), Animate: vi.fn() };
+		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)) };
+		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
+		const model = { Root: { traverse() {} }, Animations: [{ name: "Travel" }] } as unknown as CsModel;
+		const mark: ViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
+		const view = await MountEditorViewport(canvas, [mark, { ...mark, Name: "B" }], { Create: async () => renderer, Scene: () => scene }, undefined,
+			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} });
+		expect(view.PoseAnimation?.("A", "Travel", 0.25)).toBe(false);
+		pending[0]!(model); await Promise.resolve();
+		expect(view.AnimationClips?.("A")).toEqual(["Travel"]);
+		expect(view.PoseAnimation?.("A", "Travel", 0.25)).toBe(true);
+		expect(scene.Animate).toHaveBeenCalledWith(1, "Travel", 0.25);
+		expect(view.PoseAnimation?.("B", "Travel", 0.5)).toBe(false);
+		expect(view.PoseAnimation?.("A", "Missing", 0)).toBe(false);
+		expect(view.PoseAnimation?.("A", "Travel", NaN)).toBe(false);
+		view.Sync([{ ...mark, Model: { RootUrl: "Content/", Filename: "b.gltf" } }]);
+		expect(view.AnimationClips?.("A")).toEqual([]);
+		expect(view.PoseAnimation?.("A", "Travel", 0.5)).toBe(false);
+		view.Stop();
+		pending[1]!(model); pending[2]!(model); await Promise.resolve();
+		expect(view.AnimationClips?.("A")).toEqual([]);
+		expect(scene.Animate).toHaveBeenCalledTimes(1);
+	});
 	it("restricts model references to project Content", () => {
 		expect(EditorModelUrl("Content/Models/", "my mesh.gltf")).toBe("/cse-assets/Models/my%20mesh.gltf");
 		for (const [root, file] of [["/", "file.glb"], ["Content/../Source/", "a.glb"], ["Content/", "a%2fb.gltf"], ["https://example/", "a.glb"]]) {

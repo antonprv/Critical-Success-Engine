@@ -45,6 +45,7 @@ export interface ViewportScene {
 	Remove(id: number): void;
 	Clear(): void;
 	SpawnModel?(id: number, model: CsModel, pose: CsPose): void;
+	Animate?(id: number, clip: string, time: number): void;
 	EditorBackground?(colors?: readonly [string, string, string]): void;
 	UpdateGrid?(rig: CsPose): void;
 	DisposeGrid?(): void;
@@ -61,6 +62,10 @@ export interface ViewportCancel {
 
 export interface EditorView {
 	Sync(marks: readonly ViewportMark[]): void;
+	/** Loaded clip names for an entity; empty while its model is unavailable. */
+	AnimationClips?(name: string): readonly string[];
+	/** Preview a loaded clip at a time in seconds. */
+	PoseAnimation?(name: string, clip: string, time: number): boolean;
 	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean, options?: SnapOptions): void;
 	Background?(colors?: readonly [string, string, string]): void;
 	Frame?(selectionOnly: boolean): void;
@@ -260,6 +265,7 @@ export async function MountEditorViewport(
 	const ids = new Map<string, number>();
 	const sizes = new Map<string, string>();
 	const modelBounds = new Map<number, { Center: [number, number, number]; Size: [number, number, number]; }>();
+	const modelClips = new Map<number, readonly string[]>();
 	let currentMarks = marks;
 	let nextId = 1;
 	let handle = 0;
@@ -268,12 +274,13 @@ export async function MountEditorViewport(
 		(url) => renderer.LoadModel ? renderer.LoadModel(url) : Promise.reject(new Error("Model loading is unavailable.")),
 		(id, model, modelPose) => {
 			scene.SpawnModel?.(id, model, modelPose);
+			modelClips.set(id, model.Animations.map((clip) => clip.name));
 			const bounds = renderer.ModelBounds?.(model);
 			if (bounds) modelBounds.set(id, bounds);
 			gizmo?.Sync(interactionMarks(currentMarks));
 			if (!held) { rig = Frame(framingMarks(currentMarks)); apply(); }
 		},
-		(id) => { modelBounds.delete(id); scene.Remove(id); }, DisposeEditorModel,
+		(id) => { modelBounds.delete(id); modelClips.delete(id); scene.Remove(id); }, DisposeEditorModel,
 		() => controls?.Feedback?.("The model could not be loaded."),
 	);
 	let held = false;
@@ -348,6 +355,7 @@ export async function MountEditorViewport(
 				id ??= nextId++;
 				modelLoads.Remove(id);
 				modelBounds.delete(id);
+				modelClips.delete(id);
 				ids.set(mark.Name, id);
 				sizes.set(mark.Name, shapeKey);
 				const color = colorOf(mark, index);
@@ -448,6 +456,16 @@ export async function MountEditorViewport(
 	return {
 		Sync(next: readonly ViewportMark[]): void {
 			if (!stopped) place(next);
+		},
+		AnimationClips(name): readonly string[] {
+			const id = ids.get(name);
+			return stopped || id === undefined ? [] : [...(modelClips.get(id) ?? [])];
+		},
+		PoseAnimation(name, clip, time): boolean {
+			const id = ids.get(name);
+			if (stopped || id === undefined || !scene.Animate || !Number.isFinite(time) || time < 0 || !modelClips.get(id)?.includes(clip)) return false;
+			scene.Animate(id, clip, time);
+			return true;
 		},
 		Configure(name, mode, local, snap, options): void {
 			if (stopped) return;
