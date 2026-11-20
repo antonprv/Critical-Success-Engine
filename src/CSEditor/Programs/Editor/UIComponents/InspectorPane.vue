@@ -101,7 +101,7 @@ const InspectorPane = defineComponent({
 				category.push(choice);
 				categories.set(label, category);
 			}
-			const renderRow = (row: Row): VNode => {
+			const renderRow = (row: Row, shortAxis = false): VNode => {
 				if (row.Kind === "reset") return h("div", { key: row.Declared, class: "editor-inspector__actions editor-inspector__transform-actions" }, [
 					h("button", { type: "button", class: "win-button", onClick: resetTransform }, "Reset"),
 					h("button", {
@@ -112,7 +112,7 @@ const InspectorPane = defineComponent({
 				]);
 				const transform = row.Declared.startsWith("Transform.");
 				return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
-					h("span", row.Name),
+					h("span", shortAxis ? row.Name.split(".").at(-1)?.toUpperCase() : row.Name),
 					row.Editable && row.Kind === "bool"
 						? h("input", {
 							type: "checkbox",
@@ -126,6 +126,7 @@ const InspectorPane = defineComponent({
 						? h("span", { class: "editor-inspector__actions" }, [
 						h("input", {
 							class: "win-textbox",
+								"aria-label": shortAxis ? row.Name : undefined,
 								value: transformDraft.value[row.Declared] ?? row.Text,
 								onInput: transform ? (event: Event) => {
 									const value = (event.target as HTMLInputElement).value;
@@ -171,7 +172,7 @@ const InspectorPane = defineComponent({
 						const axes = group.rows.slice(index, index + 3);
 						fields.push(h("div", { key: row.Declared, class: "editor-inspector__vector" }, [
 							h("span", vector[1]),
-							...axes.map(renderRow),
+							...axes.map((axis) => renderRow(axis, true)),
 						]));
 						index += 2;
 					} else fields.push(renderRow(row));
@@ -223,7 +224,7 @@ const InspectorPane = defineComponent({
 					else if (choices.length > 1) openChoices(path);
 				},
 			}, [
-				...identity.map(renderRow),
+				...identity.map((row) => renderRow(row)),
 				...groups.map(renderGroup),
 				h("div", {
 					class: "editor-inspector__add",
@@ -291,7 +292,7 @@ export default InspectorPane;
 </script>
 
 <style>
-.editor-inspector { display: flex; flex-direction: column; gap: 8px; min-height: 100%; box-sizing: border-box; padding: 8px; }
+.editor-inspector { display: flex; flex-direction: column; gap: 8px; min-height: 100%; box-sizing: border-box; padding: 8px; container-type: inline-size; }
 .editor-inspector__row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .editor-inspector__add-button { width: 100%; }
 .editor-inspector__component-popup.win-menu { position: fixed; z-index: 3000; display: flex; flex-direction: column; gap: 4px; padding: 4px; box-sizing: border-box; }
@@ -334,4 +335,9 @@ export default InspectorPane;
 .editor-inspector__vector { display: grid; grid-template-columns: minmax(64px, 1fr) repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; }
 .editor-inspector__vector .editor-inspector__row > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .editor-inspector__vector .editor-inspector__actions, .editor-inspector__vector input { min-width: 0; width: 100%; box-sizing: border-box; }
+@container (max-width: 240px) {
+	.editor-inspector__vector { grid-template-columns: minmax(0, 1fr); }
+	.editor-inspector__vector .editor-inspector__row { display: grid; grid-template-columns: 16px minmax(0, 1fr); }
+	.editor-inspector__vector .editor-inspector__row > span:first-child { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
 </style>
