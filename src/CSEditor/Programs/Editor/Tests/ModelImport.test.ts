@@ -2,10 +2,17 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { ValidateModelImport } from "../../../Modules/ContentBrowser/Source/ModelImport";
+import { InspectModelImport, ValidateModelImport } from "../../../Modules/ContentBrowser/Source/ModelImport";
 
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 describe("model import validation", () => {
+	it("collects distinct relative buffer and texture dependencies safely", () => {
+		const document = (uri: string) => encode({ asset: { version: "2.0" }, buffers: [{ uri: "model.bin" }], images: [{ uri }, { uri }] });
+		expect(InspectModelImport("model.gltf", document("textures/base%20color.png"))).toEqual({ Dependencies: ["model.bin", "textures/base color.png"] });
+		for (const uri of ["../outside.png", "%2e%2e/outside.png", "/absolute.png", "https://example/a.png", "a\\b.png", "x%252e.png", "bad%ZZ"]) {
+			expect(InspectModelImport("model.gltf", document(uri))).toHaveProperty("Error");
+		}
+	});
 	it("accepts embedded glTF and rejects missing, external or malformed data", () => {
 		expect(ValidateModelImport("model.gltf", encode({ asset: { version: "2.0" }, buffers: [{ uri: "data:application/octet-stream;base64,AA==" }] }))).toBeNull();
 		expect(ValidateModelImport("model.gltf", encode({ asset: { version: "2.0" }, images: [{ uri: "texture.png" }] }))).toContain("self-contained");
@@ -23,5 +30,10 @@ describe("model import validation", () => {
 		expect(ValidateModelImport("model.glb", bytes)).toBeNull();
 		view.setUint32(8, bytes.length + 1, true);
 		expect(ValidateModelImport("model.glb", bytes)).toContain("invalid");
+		const withImage = encode({ asset: { version: "2.0" }, images: [{ uri: "textures/a.png" }] });
+		const length = Math.ceil(withImage.length / 4) * 4, external = new Uint8Array(20 + length), header = new DataView(external.buffer);
+		header.setUint32(0, 0x46546c67, true); header.setUint32(4, 2, true); header.setUint32(8, external.length, true);
+		header.setUint32(12, length, true); header.setUint32(16, 0x4e4f534a, true); external.fill(0x20, 20); external.set(withImage, 20);
+		expect(InspectModelImport("model.glb", external)).toEqual({ Dependencies: ["textures/a.png"] });
 	});
 });
