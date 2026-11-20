@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld("cse", {
 		OpenInDesigner: (file: string) => Call(ProjectChannels.OpenInDesigner, file),
 		RunModes: (file: string) => Call(ProjectChannels.RunModes, file),
 		Run: (file: string, mode: string) => Call(ProjectChannels.Run, file, mode),
+		PrepareGamePreview: (file: string) => Call<string>(ProjectChannels.PrepareGamePreview, file),
 		Build: (file: string, platform: string, configuration: string) => Call(ProjectChannels.Build, file, platform, configuration),
 	},
 	designer: {

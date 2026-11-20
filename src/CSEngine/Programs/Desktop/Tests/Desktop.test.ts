@@ -79,17 +79,20 @@ describe("the project browser's IPC", () => {
 	}
 
 	it("running and building go to the runner; without one they say they are not available", async () => {
-		const runner = { Availability: vi.fn(() => ({ dev: true })), Run: vi.fn(async () => undefined), Build: vi.fn(async () => ({ Directory: "/out" })) };
+		const runner = { Availability: vi.fn(() => ({ dev: true })), Run: vi.fn(async () => undefined), PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/"), Build: vi.fn(async () => ({ Directory: "/out" })) };
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
 		const shell = { PickFolder: vi.fn(async () => null), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined) };
 		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, runner as never);
 		expect(await handlers.get(ProjectChannels.RunModes)!(null, "/m.cseproject")).toEqual({ ok: true, value: { dev: true } });
 		expect(await handlers.get(ProjectChannels.Run)!(null, "/m.cseproject", "dev")).toEqual({ ok: true, value: undefined });
+		expect(await handlers.get(ProjectChannels.PrepareGamePreview)!(null, "/m.cseproject")).toEqual({ ok: true, value: "http://127.0.0.1:1234/" });
+		expect(runner.PrepareGamePreview).toHaveBeenCalledWith("/m.cseproject");
 		expect(await handlers.get(ProjectChannels.Build)!(null, "/m.cseproject", "Web", "Prod")).toEqual({ ok: true, value: { Directory: "/out" } });
 		expect(runner.Run).toHaveBeenCalledWith("/m.cseproject", "dev");
 		expect(runner.Build).toHaveBeenCalledWith("/m.cseproject", "Web", "Prod");
 		const { call } = Wire();
 		expect(await call(ProjectChannels.Run, "/m.cseproject", "dev")).toEqual({ ok: false, error: "Running and building projects is not available here" });
+		expect(await call(ProjectChannels.PrepareGamePreview, "/m.cseproject")).toEqual({ ok: false, error: "Running and building projects is not available here" });
 	});
 
 	it("answers every channel with its value, and a failure with its message", async () => {
@@ -119,7 +122,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "RunModes", "Run", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "RunModes", "Run", "PrepareGamePreview", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {

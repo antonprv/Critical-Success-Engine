@@ -31,6 +31,7 @@ export const ProjectChannels = {
 	OpenInDesigner: "projects:open-in-designer",
 	RunModes: "projects:run-modes",
 	Run: "projects:run",
+	PrepareGamePreview: "projects:prepare-game-preview",
 	Build: "projects:build",
 } as const;
 
@@ -88,6 +89,7 @@ export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: Projec
 	const Runner = (): ProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));
 	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: RunMode) => Answer(() => Runner().Run(file, mode)));
+	ipc.handle(ProjectChannels.PrepareGamePreview, (_event, file: string) => Answer(() => Runner().PrepareGamePreview(file)));
 	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: BuildPlatform, configuration: BuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
 }
 
