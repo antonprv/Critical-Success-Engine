@@ -1,0 +1,64 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { expect, test } from "@playwright/test";
+
+test("a resized viewport exposes its tools and game controls", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
+	const sash = page.locator('[data-name="PreviewSplit"] > .win-split > .win-splitter');
+	const sashBox = await sash.boundingBox();
+	if (!sashBox) throw new Error("Preview splitter is not visible.");
+	await page.mouse.move(sashBox.x + sashBox.width / 2, sashBox.y + sashBox.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(sashBox.x + 450, sashBox.y + sashBox.height / 2, { steps: 8 });
+	await page.mouse.up();
+	await expect.poll(async () => (await page.locator('[data-name="WorkWindow"]').boundingBox())?.width ?? Infinity).toBeLessThan(300);
+	const toolbar = page.locator('[data-name="ToolBar"] > .win-bar');
+	const canvas = page.locator("canvas[data-editor-viewport]");
+	const barBox = await toolbar.boundingBox();
+	const canvasBox = await canvas.boundingBox();
+	const background = page.locator('[data-name="BtnBackground"] button');
+	const buttonBox = await background.boundingBox();
+	if (!barBox || !canvasBox || !buttonBox) throw new Error("The viewport toolbar is not visible.");
+	expect(barBox.y + barBox.height).toBeLessThanOrEqual(canvasBox.y + 1);
+	expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
+	await expect(background).toHaveClass(/win-button--default/);
+	await background.click();
+	await expect(background).not.toHaveClass(/win-button--default/);
+	await page.locator('[data-name="BtnSelect"] button').focus();
+	for (let index = 0; index < 10; index++) await page.keyboard.press("Tab");
+	await expect(background).toBeFocused();
+	await page.keyboard.press("Space");
+	await expect(background).toHaveClass(/win-button--default/);
+	await page.getByRole("button", { name: "Game", exact: true }).click();
+	const play = page.locator('[data-name="BtnPlay"] button');
+	await expect(play).toBeVisible();
+	const playBox = await play.boundingBox();
+	if (!playBox) throw new Error("The game controls are not visible.");
+	const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
+		{ x: playBox.x + playBox.width / 2, y: playBox.y + playBox.height / 2 });
+	expect(hit).toContain("Play");
+	await page.getByRole("button", { name: "Scene", exact: true }).click();
+	await expect(canvas).toBeVisible();
+});
+
+test("compact window keeps scene and game controls reachable", async ({ page }) => {
+	await page.setViewportSize({ width: 640, height: 480 });
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
+	const select = page.locator('[data-name="BtnSelect"] button');
+	await select.click();
+	await expect(select).toHaveClass(/win-button--default/);
+	await page.getByRole("button", { name: "Game", exact: true }).click();
+	const play = page.locator('[data-name="BtnPlay"] button');
+	await expect(play).toBeVisible();
+	const box = await play.boundingBox();
+	if (!box) throw new Error("The game controls are not visible.");
+	const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
+		{ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+	expect(hit).toContain("Play");
+	await page.getByRole("button", { name: "Scene", exact: true }).click();
+	await expect(select).toBeVisible();
+});

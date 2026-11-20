@@ -165,6 +165,7 @@
 	[data-name="ToolBar"] > .win-bar > .win-layout__node--flow { width: 28px !important; }
 }
 [data-name="ToolBar"] .win-button { display: block; position: relative; min-width: 0; font-size: 0; padding: 0; }
+[data-name="WorkWindow"]:has([data-name="BtnGame"] .win-button--default) [data-name="ToolBar"] { pointer-events: none; }
 [data-name="ToolBar"] .win-button::before { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; background: currentColor; mask: var(--tool-icon) center / contain no-repeat; }
 [data-name="BtnSelect"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27m5%203%2014%2012-7%201-4%205z%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E"); }
 [data-name="BtnFreeflow"] { --tool-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M4%2019c4%200%206-4%206-8s2-6%205-6h5m-4-4%204%204-4%204%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E"); }
@@ -196,6 +197,7 @@
 .win-kit--babylon [data-name="WorkWindow"] :is([data-name="TabBar"], [data-name="ToolBar"], [data-name="GameTransport"]) { height: var(--preview-toolbar-height) !important; }
 .win-kit--babylon [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; background: #141922; }
 [data-name="WorkWindow"] > .win-window > .win-window__body { background: #141922; }
+[data-name="WorkWindow"] > .win-window > .win-window__body { container-type: inline-size; }
 [data-name="WorkWindow"] [data-name="TabBar"] > .win-bar { border-bottom: 0; box-shadow: none; }
 [data-name="WorkWindow"] :is([data-name="TabBar"], [data-name="ToolBar"], [data-name="GameTransport"]) > .win-bar {
 	padding-block: 0;
@@ -203,6 +205,8 @@
 	align-items: center;
 	align-content: center;
 }
+[data-name="WorkWindow"]:has([data-name="BtnScene"] .win-button--default) [data-name="GameTransport"] { pointer-events: none; }
+[data-name="PageGame"] { pointer-events: none; }
 .win-root:not(.win-kit--classic) .editor-inspector .editor-inspector__add-button:not(:disabled) {
 	background: color-mix(in srgb, var(--kit-panel) 89%, white);
 	box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
@@ -442,5 +446,26 @@
 
 @media (max-width: 960px) {
 	[data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: var(--preview-toolbar-height) !important; }
+	[data-name="WorkWindow"] [data-name="GameTransport"] { left: 0 !important; right: 0 !important; top: var(--preview-toolbar-height) !important; width: auto !important; }
+	[data-name="WorkWindow"] [data-name="PageGame"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
 	[data-name="WorkWindow"] [data-name="ViewportHost"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
+}
+
+@media (min-width: 961px) {
+	@container (max-width: 568px) {
+		.win-root [data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: var(--preview-toolbar-height) !important; height: calc(2 * var(--preview-toolbar-height)) !important; }
+		[data-name="WorkWindow"] [data-name="GameTransport"] { left: 0 !important; right: 0 !important; top: var(--preview-toolbar-height) !important; width: auto !important; }
+		[data-name="WorkWindow"] [data-name="PageGame"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
+		[data-name="ToolBar"] > .win-bar { flex-wrap: wrap; align-content: flex-start !important; overflow-x: hidden; overflow-y: auto; }
+		[data-name="WorkWindow"] [data-name="ViewportHost"] { top: calc(3 * var(--preview-toolbar-height)) !important; }
+		[data-name="WorkWindow"] [data-name="SceneMap"]:has(.editor-map) { top: calc(3 * var(--preview-toolbar-height)) !important; height: calc(100% - 3 * var(--preview-toolbar-height)) !important; }
+	}
+}
+@media (max-width: 960px) {
+	@container (max-width: 352px) {
+		.win-root [data-name="WorkWindow"] [data-name="ToolBar"] { height: calc(2 * var(--preview-toolbar-height)) !important; }
+		[data-name="ToolBar"] > .win-bar { flex-wrap: wrap; align-content: flex-start !important; overflow-x: hidden; overflow-y: auto; }
+		[data-name="WorkWindow"] [data-name="ViewportHost"] { top: calc(3 * var(--preview-toolbar-height)) !important; }
+		[data-name="WorkWindow"] [data-name="SceneMap"]:has(.editor-map) { top: calc(3 * var(--preview-toolbar-height)) !important; height: calc(100% - 3 * var(--preview-toolbar-height)) !important; }
+	}
 }
