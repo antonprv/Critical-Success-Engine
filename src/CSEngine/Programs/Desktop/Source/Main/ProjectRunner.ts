@@ -568,7 +568,12 @@ export class ProjectRunner {
 				if (this._dev.get(file)?.Process === child) this._dev.delete(file);
 				throw new Error(`The dev server did not start: ${failure}`);
 			}
-			if (await Responds(url)) return url;
+			const responds = await Responds(url);
+			if (failure !== null || this._disposed) {
+				if (this._dev.get(file)?.Process === child) this._dev.delete(file);
+				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}`);
+			}
+			if (responds) return url;
 			const waited = new TaskCompletionSource();
 			setTimeout(() => waited.TrySetResult(), interval);
 			await waited.Task;

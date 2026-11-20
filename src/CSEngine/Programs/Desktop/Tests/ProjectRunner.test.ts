@@ -190,6 +190,21 @@ describe( "ProjectRunner: what can run", () => {
 } );
 
 describe( "ProjectRunner: running", () => {
+	it( "does not open a server that exits while the readiness request is in flight", async () => {
+		const open = vi.fn();
+		const { Spawn } = Spawner( ( call, child ) => {
+			const server = createServer( ( _request, response ) => {
+				child.Exit( 1 );
+				response.end( "dev" );
+			} );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		await expect( runner.Run( Project(), "dev" ) ).rejects.toThrow( "the dev server exited" );
+		expect( open ).not.toHaveBeenCalled();
+		runner.Dispose();
+	} );
 	it( "does not spawn or open a dev server after disposal during port selection", async () => {
 		const open = vi.fn();
 		const { Spawn, calls } = Spawner();
