@@ -378,6 +378,7 @@ export class ProjectRunner {
 	private readonly _dev = new Map<string, { Process: ChildProcess; Url: string; Ready: Promise<string>; }>();
 	private readonly _starting = new Map<string, Promise<string>>();
 	private readonly _hosted = new Map<string, { Url: string; Server: Server; }>();
+	private _disposed = false;
 
 	/** This machine's desktop platform: a desktop build of it runs here. */
 	private readonly _system: DesktopPlatform | null;
@@ -408,9 +409,14 @@ export class ProjectRunner {
 
 	/** dev: the dev server starts (once per project) and the page opens in the browser. Web: the build is hosted and opened in the browser. Desktop: its executable runs. */
 	public async Run(file: string, mode: RunMode): Promise<void> {
+		if (this._disposed) throw new Error("The project runner is closed");
 		if (mode === "dev") {
 			if (IsProgram(file)) await this.StartProgramDev(file);
-			else await this._options.Open(await this.StartDev(file));
+			else {
+				const url = await this.StartDev(file);
+				if (this._disposed) throw new Error("The project runner is closed");
+				await this._options.Open(url);
+			}
 			return;
 		}
 		const { Platform, Configuration } = BuildModes[mode];
@@ -488,6 +494,7 @@ export class ProjectRunner {
 	}
 
 	public Dispose(): void {
+		this._disposed = true;
 		for (const { Process } of this._dev.values()) StopDevProcess(Process);
 		for (const { Server } of this._hosted.values()) Server.close();
 		this._dev.clear();
@@ -512,7 +519,11 @@ export class ProjectRunner {
 		const shell = join(dirname(file), "Intermediate", "Shell", "DevShell");
 		const env = { CSE_PROJECT: file, CSE_OUT_DIR: shell, CSE_CONFIGURATION: "Dev" };
 		const url = await this.StartDev(file, this.ProgramDirectory, ["exec", "vite", ...ProgramConfig], env);
-		for (const pass of [["--mode", "main"], ["--mode", "preload"]]) await this.Exec(["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
+		for (const pass of [["--mode", "main"], ["--mode", "preload"]]) {
+			if (this._disposed) throw new Error("The project runner is closed");
+			await this.Exec(["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
+		}
+		if (this._disposed) throw new Error("The project runner is closed");
 		const name = basename(file, ".cseproject");
 		writeFileSync(join(shell, "package.json"), `${JSON.stringify({ name: name.toLowerCase(), productName: name, version: "1.0.0", main: "main.cjs" }, null, 2)}\n`);
 		const child = this._spawn(this._options.ElectronPath ?? process.execPath, [shell], { cwd: shell, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, CSE_PROGRAM_URL: url }, stdio: "ignore", detached: true });
@@ -533,6 +544,7 @@ export class ProjectRunner {
 
 	private async LaunchDev(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
 		const port = await FreePort();
+		if (this._disposed) throw new Error("The project runner is closed");
 		const url = `http://127.0.0.1:${port}/`;
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
 			cwd, env: { ...process.env, ...env }, stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",

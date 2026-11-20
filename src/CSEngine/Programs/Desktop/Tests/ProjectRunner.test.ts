@@ -190,6 +190,29 @@ describe( "ProjectRunner: what can run", () => {
 } );
 
 describe( "ProjectRunner: running", () => {
+	it( "does not spawn or open a dev server after disposal during port selection", async () => {
+		const open = vi.fn();
+		const { Spawn, calls } = Spawner();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn } );
+		const run = runner.Run( Project(), "dev" );
+		runner.Dispose();
+		await expect( run ).rejects.toThrow( "The project runner is closed" );
+		expect( calls ).toHaveLength( 0 );
+		expect( open ).not.toHaveBeenCalled();
+		await expect( runner.Run( Project(), "dev" ) ).rejects.toThrow( "The project runner is closed" );
+	} );
+
+	it( "stops an unready server and does not open it when disposed", async () => {
+		const open = vi.fn();
+		const { Spawn, calls, children } = Spawner();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		const run = runner.Run( Project(), "dev" );
+		await vi.waitFor( () => expect( calls ).toHaveLength( 1 ) );
+		runner.Dispose();
+		await expect( run ).rejects.toThrow( "The dev server did not start" );
+		expect( children[0]!.kill ).toHaveBeenCalled();
+		expect( open ).not.toHaveBeenCalled();
+	} );
 	it( "concurrent dev runs share startup and wait until the server answers", async () => {
 		const open = vi.fn();
 		const { Spawn, calls } = Spawner();
