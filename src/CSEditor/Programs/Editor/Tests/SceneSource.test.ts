@@ -41,7 +41,14 @@ export const scene = { entities: [
 			expect(PatchSceneSource(saved.Text, entities)).toEqual({ Text: saved.Text });
 		}
 		const noImports = 'export const scene = { entities: [] };';
-		expect(PatchSceneSource(noImports, [entities[1]])).toHaveProperty("Error");
+		const imported = PatchSceneSource(noImports, [entities[1], { ...entities[1]!, Name: "Second", Rotation: [0, 0, 0, 1] }]);
+		expect(imported).toHaveProperty("Text");
+		if ("Text" in imported) {
+			expect(imported.Text).toContain('import { Ent, Comp } from "@cse/core/Engine/Core/EntityManifest";');
+			expect(imported.Text).toContain('import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";');
+			expect(Read(imported.Text)).toEqual([entities[1], { ...entities[1]!, Name: "Second", Rotation: [0, 0, 0, 1] }]);
+		}
+		expect(PatchSceneSource('const MeshRenderer = 1; export const scene = { entities: [] };', [entities[1]])).toHaveProperty("Error");
 	});
 
 	it("retains a literal glTF mesh reference through scene loading and editing", () => {

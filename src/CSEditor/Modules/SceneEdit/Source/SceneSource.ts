@@ -26,7 +26,7 @@ export function ReadSceneSource(text: string): { Entities: TextEntity[]; } | { E
 export function PatchSceneSource(text: string, current: unknown): { Text: string; } | { Error: string; } {
 	try {
 		const entries = Entries(text);
-		if (!Array.isArray(current) || (current.length !== entries.length && current.length !== entries.length + 1)) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
+		if (!Array.isArray(current) || current.length < entries.length) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
 		const changes: Change[] = [];
 		for (const [index, entry] of entries.entries()) {
 			const next = current[index] as TextEntity;
@@ -74,16 +74,17 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 			result = result.slice(0, change.Start) + change.Text + result.slice(change.End);
 			boundary = change.Start;
 		}
-		if (current.length > entries.length) result = AppendModel(result, current[entries.length]);
+		for (const entity of current.slice(entries.length)) result = AppendModel(result, entity);
 		Entries(result);
 		return { Text: result };
 	} catch (error) { return { Error: (error as Error).message }; }
 }
 
-/** Appends only a literal model to a single unambiguous scene with existing engine imports. */
+/** Appends a literal model to one unambiguous scene. */
 function AppendModel(text: string, value: unknown): string {
 	const entity = value as TextEntity;
-	if (!entity || typeof entity.Name !== "string" || !entity.Name.trim() || entity.Parent || entity.LocalId || entity.Pending || entity.Size || entity.Color || entity.Rotation
+	if (!entity || typeof entity.Name !== "string" || !entity.Name.trim() || entity.Parent || entity.LocalId || entity.Pending || entity.Size || entity.Color
+		|| (entity.Rotation && !IsUnitQuaternion(entity.Rotation))
 		|| !Triple(entity.Position) || !Array.isArray(entity.Components) || entity.Components.length !== 1) throw new Error("That model cannot be added safely. Edit the scene in Code.");
 	const component = entity.Components[0];
 	const mesh = component?.Props.Mesh;
@@ -96,11 +97,19 @@ function AppendModel(text: string, value: unknown): string {
 		if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || statement.importClause?.isTypeOnly) continue;
 		const bindings = statement.importClause?.namedBindings;
 		if (!bindings || !ts.isNamedImports(bindings)) continue;
-		imports.set(statement.moduleSpecifier.text, new Set(bindings.elements.filter((item) => !item.isTypeOnly && !item.propertyName).map((item) => item.name.text)));
+		const names = imports.get(statement.moduleSpecifier.text) ?? new Set<string>();
+		for (const item of bindings.elements) if (!item.isTypeOnly && !item.propertyName) names.add(item.name.text);
+		imports.set(statement.moduleSpecifier.text, names);
 	}
 	const core = imports.get("@cse/core/Engine/Core/EntityManifest");
 	const render = imports.get("@cse/core/Engine/Components/MeshRenderer");
-	if (!core?.has("Ent") || !core.has("Comp") || !render?.has("MeshRenderer")) throw new Error("Import Ent, Comp and MeshRenderer in Code before adding a model.");
+	const missingCore = ["Ent", "Comp"].filter((name) => !core?.has(name));
+	const missingRender = render?.has("MeshRenderer") ? [] : ["MeshRenderer"];
+	const missing = new Set([...missingCore, ...missingRender]);
+	const used = new Set<string>();
+	const collect = (node: ts.Node): void => { if (ts.isIdentifier(node) && missing.has(node.text)) used.add(node.text); ts.forEachChild(node, collect); };
+	collect(source);
+	if (used.size) throw new Error("A required model import conflicts with an existing name. Edit the scene in Code.");
 	const arrays: ts.ArrayLiteralExpression[] = [];
 	const visit = (node: ts.Node): void => {
 		if (ts.isObjectLiteralExpression(node)) for (const prop of node.properties) {
@@ -113,9 +122,18 @@ function AppendModel(text: string, value: unknown): string {
 	if (arrays.length !== 1 || !array || array.elements.some((item) => !ts.isCallExpression(item) || !ts.isIdentifier(item.expression) || !["Ent", "StaticBox"].includes(item.expression.text))
 		|| array.elements.length !== Entries(text).length) throw new Error("That scene structure cannot be edited safely. Use Code.");
 	const position = LegacyToBlenderVector(entity.Position);
-	const model = `Ent(${JSON.stringify(entity.Name)}, [Comp(MeshRenderer, { Mesh: ${Expression(mesh)} })], { coordinateVersion: 2, position: ${Expression(position)} })`;
+	const rotation = entity.Rotation ? `, rotation: ${Expression(LegacyToBlenderRotation(entity.Rotation))}` : "";
+	const model = `Ent(${JSON.stringify(entity.Name)}, [Comp(MeshRenderer, { Mesh: ${Expression(mesh)} })], { coordinateVersion: 2, position: ${Expression(position)}${rotation} })`;
 	const prefix = array.elements.length && !array.elements.hasTrailingComma ? "," : "";
-	return text.slice(0, array.end - 1) + `${prefix}\n  ${model},\n` + text.slice(array.end - 1);
+	let result = text.slice(0, array.end - 1) + `${prefix}\n  ${model},\n` + text.slice(array.end - 1);
+	if (missing.size) {
+		const additions = [missingCore.length ? `import { ${missingCore.join(", ")} } from "@cse/core/Engine/Core/EntityManifest";` : "",
+			missingRender.length ? 'import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";' : ""].filter(Boolean).join("\n");
+		const lastImport = source.statements.filter(ts.isImportDeclaration).at(-1);
+		const insertion = lastImport ? lastImport.end : source.statements[0]?.getStart(source) ?? 0;
+		result = result.slice(0, insertion) + (lastImport ? "\n" : "") + additions + "\n" + result.slice(insertion);
+	}
+	return result;
 }
 
 function Entries(text: string): Entry[] {
