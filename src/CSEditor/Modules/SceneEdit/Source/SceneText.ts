@@ -9,6 +9,8 @@ export interface TextComponent {
 	Kind: "comp" | "csharp";
 	Type: string;
 	Props: Record<string, Json>;
+	/** Effective authored component basis; absent if unknown. */
+	PreviewBasis?: 1 | 2;
 }
 
 export interface TextEntity {

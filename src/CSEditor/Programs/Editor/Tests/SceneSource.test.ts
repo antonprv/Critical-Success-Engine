@@ -13,6 +13,24 @@ function Read(text: string): TextEntity[] {
 }
 
 describe("TypeScript scene source editing", () => {
+	it("uses component and scene basis for triangle preview independently of entity pose", () => {
+		for (const [sceneVersion, entityVersion, componentOption, expected] of [
+			[2, 1, "", [1, 3, -2, 4, 6, -5, 7, 9, -8]],
+			[1, 2, "", [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+			[1, 1, ", { coordinateVersion: 2 }", [1, 3, -2, 4, 6, -5, 7, 9, -8]],
+			[2, 2, ", { coordinateVersion: 1 }", [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+		] as const) {
+			const source = `export const scene = { coordinateVersion: ${sceneVersion}, entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] } }${componentOption})], { coordinateVersion: ${entityVersion}, position: [0,0,0] })] };`;
+			const entities = Read(source);
+			expect(new EditorSession({ Entities: entities }).Marks()[0]?.Triangles).toEqual(expected);
+			expect(PatchSceneSource(source, entities)).toEqual({ Text: source });
+			const mesh = entities[0]!.Components[0]!.Props.Mesh as { vertices: number[] };
+			mesh.vertices[0] = 42;
+			expect(new EditorSession({ Entities: entities }).Marks()[0]?.Triangles?.[0]).toBe(42);
+		}
+		const ambiguous = Read('export const scene = { entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] } }, { ...options })], { position: [0,0,0] })] };');
+		expect(new EditorSession({ Entities: ambiguous }).Marks()[0]?.Triangles).toBeUndefined();
+	});
 	it("places an imported model and restores it through undo and redo", () => {
 		const session = new EditorSession({ Entities: [] });
 		expect(session.PlaceModel("Source/not.glb")).toBe("Choose a model in Content.");

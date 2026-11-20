@@ -12,7 +12,7 @@ import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { EditorModelUrl } from "./EditorModel";
 import {
-	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
+	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector, BlenderToLegacyPoints,
 	LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
@@ -255,8 +255,17 @@ export class EditorSession {
 		for (const entity of this.Scene.Entities) {
 			if (!entity.Position) continue;
 			const world = this.WorldPose(entity);
-			const model = entity.Components.find((component) => component.Type === "MeshRenderer")?.Props.Mesh;
+			const renderer = entity.Components.find((component) => component.Type === "MeshRenderer");
+			const model = renderer?.Props.Mesh;
 			const mesh = model && typeof model === "object" && !Array.isArray(model) ? model : undefined;
+			const raw = mesh?.shape === RendMesh.Triangles && Array.isArray(mesh.vertices) ? mesh.vertices : undefined;
+			const valid = raw && raw.length >= 9 && raw.length % 9 === 0 && raw.every((n) => typeof n === "number" && Number.isFinite(n));
+			const vertices = valid && renderer?.PreviewBasis ? (renderer.PreviewBasis === 2 ? BlenderToLegacyPoints(raw as number[]) : [...raw as number[]]) : undefined;
+			const bounds = vertices ? (() => {
+				const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+				vertices.forEach((value, index) => { const axis = index % 3; min[axis] = Math.min(min[axis]!, value); max[axis] = Math.max(max[axis]!, value); });
+				return { Center: min.map((value, axis) => (value + max[axis]!) / 2) as [number, number, number], Size: min.map((value, axis) => Math.max(0.01, max[axis]! - value)) as [number, number, number] };
+			})() : undefined;
 			marks.push({
 				Name: entity.Name,
 				...(entity.Parent ? { Parent: entity.Parent } : {}),
@@ -264,6 +273,8 @@ export class EditorSession {
 				Y: world.Position.Y,
 				Z: world.Position.Z,
 				...(entity.Size ? { Size: entity.Size } : {}),
+				...(vertices ? { Triangles: vertices } : {}),
+				...(bounds ? { ModelBounds: bounds } : {}),
 				...(entity.Color ? { Color: entity.Color } : {}),
 				...(mesh && mesh.shape === RendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
 					? { Model: { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } } : {}),

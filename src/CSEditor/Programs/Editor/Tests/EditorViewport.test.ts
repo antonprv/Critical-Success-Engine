@@ -29,7 +29,7 @@ function Harness(width = 320, height = 180) {
 			spawned.push({
 				id,
 				kind: shape.Kind,
-				size: "Size" in shape ? [...shape.Size] : shape.Diameter,
+				size: "Size" in shape ? [...shape.Size] : "Diameter" in shape ? shape.Diameter : [...shape.Vertices],
 				pose,
 				color,
 			});
@@ -186,6 +186,17 @@ describe("editor viewport", () => {
 		expect(rig.disconnected).toBe(1);
 		rig.run();
 		expect(rig.rendered).toBe(1);
+	});
+
+	it("renders and updates literal triangle geometry", async () => {
+		const rig = Harness();
+		const vertices = [0, 0, 0, 2, 0, 0, 0, 3, 0];
+		const mark: ViewportMark = { Name: "Triangle", X: 0, Y: 0, Z: 0, Triangles: vertices };
+		const view = await rig.mount([mark]);
+		expect(rig.spawned[0]).toMatchObject({ kind: "Triangles", size: vertices });
+		view.Sync([{ ...mark, Triangles: [0, 0, 0, 4, 0, 0, 0, 3, 0] }]);
+		expect(rig.spawned.at(-1)).toMatchObject({ kind: "Triangles", size: [0, 0, 0, 4, 0, 0, 0, 3, 0] });
+		view.Stop();
 	});
 
 	it("spawns a recorded box instead of a parity placeholder", async () => {

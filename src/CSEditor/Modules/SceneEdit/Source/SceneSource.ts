@@ -158,6 +158,7 @@ function Entries(text: string): Entry[] {
 			}
 		}
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ["Ent", "StaticBox"].includes(node.expression.text)) {
+			const componentBlender = blender;
 			const name = node.arguments[0];
 			if (name && ts.isStringLiteral(name)) {
 				if (node.expression.text === "Ent") {
@@ -214,6 +215,24 @@ function Entries(text: string): Entry[] {
 							const key = Key(prop.name);
 							const value = Literal(prop.initializer);
 							if (key !== undefined && value !== undefined) Object.defineProperty(component.Props, key, { value, enumerable: true, writable: true, configurable: true });
+						}
+						if (component.Type === "MeshRenderer") {
+							const options = item.arguments[2];
+							let basis: boolean | undefined = componentBlender;
+							if (options) {
+								if (!ts.isObjectLiteralExpression(options) || options.properties.some((p) => ts.isSpreadAssignment(p) || p.name && Key(p.name) === undefined)) basis = undefined;
+								else {
+									const versions = options.properties.filter((p) => p.name && Key(p.name) === "coordinateVersion");
+									if (versions.length > 1) basis = undefined;
+									else if (versions.length) {
+										const version = versions[0]!;
+										const value = ts.isPropertyAssignment(version) && Literal(version.initializer);
+										basis = value === 1 ? false : value === 2 ? true : undefined;
+									}
+								}
+							}
+							const previewMesh = component.Props.Mesh;
+							if (basis !== undefined && previewMesh && typeof previewMesh === "object" && !Array.isArray(previewMesh) && previewMesh.shape === 4) component.PreviewBasis = basis ? 2 : 1;
 						}
 						entry.Entity.Components.push(component);
 						entry.Components.push(item);

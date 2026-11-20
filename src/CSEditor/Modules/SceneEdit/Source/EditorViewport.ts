@@ -20,6 +20,7 @@ export interface ViewportMark {
 	Z: number;
 	/** Present only when the session recorded a box extent. */
 	Size?: [number, number, number];
+	Triangles?: number[];
 	Color?: [number, number, number];
 	/** Literal glTF reference from the entity's mesh component, if present. */
 	Model?: { RootUrl: string; Filename: string; };
@@ -40,7 +41,7 @@ export interface ViewportRenderer {
 export interface ViewportScene {
 	PoseCamera(pose: CsPose, fov: number): void;
 	SetAspect(aspect: number): void;
-	Spawn(id: number, shape: { Kind: "Box"; Size: [number, number, number]; } | { Kind: "Sphere"; Diameter: number; }, pose: CsPose, color: [number, number, number]): void;
+	Spawn(id: number, shape: { Kind: "Box"; Size: [number, number, number]; } | { Kind: "Sphere"; Diameter: number; } | { Kind: "Triangles"; Vertices: readonly number[]; }, pose: CsPose, color: [number, number, number], shading?: "Lambert", surface?: { DoubleSided?: boolean }): void;
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
@@ -298,7 +299,7 @@ export async function MountEditorViewport(
 	});
 	const framingMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
 		const id = ids.get(mark.Name);
-		const bounds = id === undefined ? undefined : modelBounds.get(id);
+		const bounds = (id === undefined ? undefined : modelBounds.get(id)) ?? mark.ModelBounds;
 		if (!bounds) return mark;
 		const center = Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1]).Rotate(Vec3.FromTuple(bounds.Center));
 		return { ...mark, X: mark.X + center.X, Y: mark.Y + center.Y, Z: mark.Z + center.Z, Size: bounds.Size };
@@ -354,7 +355,7 @@ export async function MountEditorViewport(
 			seen.add(mark.Name);
 			let id = ids.get(mark.Name);
 			const modelUrl = mark.Model ? EditorModelUrl(mark.Model.RootUrl, mark.Model.Filename) : null;
-			const shapeKey = modelUrl ? `model:${modelUrl}` : mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere");
+			const shapeKey = modelUrl ? `model:${modelUrl}` : mark.Triangles ? `triangles:${mark.Triangles.join(",")}` : mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere");
 			if (id === undefined || sizes.get(mark.Name) !== shapeKey) {
 				id ??= nextId++;
 				modelLoads.Remove(id);
@@ -363,12 +364,15 @@ export async function MountEditorViewport(
 				ids.set(mark.Name, id);
 				sizes.set(mark.Name, shapeKey);
 				const color = colorOf(mark, index);
-				const shape = mark.Size
+				const shape = mark.Triangles
+					? { Kind: "Triangles" as const, Vertices: mark.Triangles }
+					: mark.Size
 					? { Kind: "Box" as const, Size: mark.Size }
 					: index % 2 === 0
 						? { Kind: "Box" as const, Size: [1, 1, 1] as [number, number, number] }
 						: { Kind: "Sphere" as const, Diameter: 1 };
-				scene.Spawn(id, shape, pose(mark), color);
+				if (shape.Kind === "Triangles") scene.Spawn(id, shape, pose(mark), color, "Lambert", { DoubleSided: true });
+				else scene.Spawn(id, shape, pose(mark), color);
 			} else {
 				scene.SetPose(id, pose(mark));
 			}
