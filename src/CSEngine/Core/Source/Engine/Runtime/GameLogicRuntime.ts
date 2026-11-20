@@ -75,6 +75,8 @@ export type ScriptsLoader = () => Promise<ScriptBackend>;
 
 export interface GameLogicPorts {
 	render: MessagePort;
+	/** URL of the game page directory for relative assets. */
+	assetBase?: string;
 	/** The physics worker (a build with the Physics module). */
 	physics?: MessagePort;
 	/**
@@ -207,7 +209,7 @@ export class GameLogicRuntime {
 		this._sdf = SdfGameLogicPart
 			? new SdfGameLogicPart.Service( ports.sdf ?? null )
 			: MissingSdf();
-		this._render = new RenderService( ports.render );
+		this._render = new RenderService( ports.render, ports.assetBase );
 		this._input = new InputService();
 		// the project's actions and bindings (the engine has none of its own)
 		this._input.System.Install( input );

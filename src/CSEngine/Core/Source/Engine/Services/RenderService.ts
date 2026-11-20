@@ -3,7 +3,7 @@
 
 import type { Task } from "@cse/task";
 
-import { RendOpType } from "../../Workers/Common/CommonEnums";
+import { RendMesh, RendOpType } from "../../Workers/Common/CommonEnums";
 import {
 	PhysicsBindingStride,
 	type CameraPose,
@@ -85,8 +85,14 @@ export class RenderService {
 	 */
 	public MainCamera: ICameraSource | null = null;
 
-	public constructor( port: MessagePort ) {
+	public constructor( port: MessagePort, private readonly _assetBase?: string ) {
 		this._port = port;
+	}
+
+	private AssetMesh( mesh: MeshDescriptor ): MeshDescriptor {
+		return this._assetBase && mesh.shape === RendMesh.Gltf
+			? { ...mesh, rootUrl: new URL( mesh.rootUrl, this._assetBase ).href }
+			: mesh;
 	}
 
 	private Post(
@@ -109,7 +115,7 @@ export class RenderService {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
-			mesh: LegacyRenderMesh( mesh ),
+			mesh: this.AssetMesh( LegacyRenderMesh( mesh ) ),
 			transform: pose,
 			basis: "blender",
 			...( color ? { color } : {} ),
@@ -130,7 +136,7 @@ export class RenderService {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
-			mesh,
+			mesh: this.AssetMesh( mesh ),
 			transform: pose,
 			basis: "blender",
 			...( color ? { color } : {} ),

@@ -317,6 +317,33 @@ describe( "AudioService", () => {
 } );
 
 describe( "RenderService", () => {
+	it( "resolves model roots against the game page", () => {
+		const messages: GameLogicToRenderMessage[] = [];
+		const port = {
+			postMessage: ( message: GameLogicToRenderMessage ) => {
+				messages.push( message );
+			},
+		};
+		const render = new RenderService(
+			port as unknown as MessagePort, "https://example.test/game/",
+		);
+		const mesh = {
+			shape: RendMesh.Gltf as const,
+			rootUrl: "Content/Models/", sceneFilename: "model.gltf",
+		};
+		const pose: [number, number, number, number, number, number, number] =
+			[0, 0, 0, 0, 0, 0, 1];
+		render.Spawn( 1, mesh, pose );
+		render.SpawnLegacy( 2, mesh, pose );
+		for ( const message of messages ) {
+			expect( message ).toMatchObject( { mesh: {
+				rootUrl: "https://example.test/game/Content/Models/",
+				sceneFilename: "model.gltf",
+			} } );
+		}
+		expect( mesh.rootUrl ).toBe( "Content/Models/" );
+	} );
+
 	for ( const copied of [false, true] ) {
 		it(
 			"batches binding changes with frames and recycles buffers "

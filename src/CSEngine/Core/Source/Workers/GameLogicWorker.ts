@@ -116,6 +116,7 @@ self.addEventListener(
 				runtime = new GameLogicRuntime(
 					{
 						render: message.renderPort,
+						...message.baseUrl ? { assetBase: message.baseUrl } : {},
 						...message.physicsPort
 							? {
 								physics: message.physicsPort,
