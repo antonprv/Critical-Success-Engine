@@ -178,7 +178,7 @@ const ViewportHost = defineComponent({
 			const limitation = selected && (props.tool === "scale" && !selected.Size
 				? "Scale is available for boxes with editable dimensions."
 				: props.tool === "rotate" && selected.CanRotate === false ? "This object’s rotation is fixed in its source." : "");
-			return h("div", { class: "editor-viewport", "data-viewport-host": "true" }, [
+			return h("div", { class: "editor-viewport", "data-viewport-host": "true", style: { display: props.active ? undefined : "none" } }, [
 			h("canvas", {
 				class: "editor-viewport__canvas",
 				"data-editor-viewport": "true",

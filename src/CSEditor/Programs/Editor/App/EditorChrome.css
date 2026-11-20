@@ -120,6 +120,7 @@
 [data-name="ContentWindow"] [data-name="BrowserList"] { top: 28px !important; bottom: 0 !important; overflow: hidden; }
 [data-name="GraphList"], [data-name="InspectorPane"] { overflow: auto; }
 [data-name="ViewportHost"] { background: #141922; }
+[data-name="WorkWindow"]:has([data-name="BtnGame"] .win-button--default) [data-name="ViewportHost"] { visibility: hidden; pointer-events: none; }
 [data-name="WorkWindow"] { --preview-toolbar-height: 28px; }
 [data-name="WorkWindow"] [data-name="ViewportHost"] { top: var(--preview-toolbar-height) !important; }
 [data-name="WorkWindow"] [data-name="SceneMap"]:has(.editor-map) {
@@ -128,7 +129,7 @@
 	width: 100% !important;
 	height: calc(100% - var(--preview-toolbar-height)) !important;
 	z-index: 2;
-	background: var(--kit-panel, #27313e);
+	background: var(--kit-panel, var(--face, #27313e));
 }
 [data-name="ViewportHost"] .editor-viewport__proxy { color: var(--kit-ink, var(--text, #000)); }
 .editor-designer-host .win-designer-root { height: 100%; }
@@ -207,6 +208,7 @@
 }
 [data-name="WorkWindow"]:has([data-name="BtnScene"] .win-button--default) [data-name="GameTransport"] { pointer-events: none; }
 [data-name="PageGame"] { pointer-events: none; }
+[data-name="PageGame"] .win-layout__label { color: #e9edf6; }
 .win-root:not(.win-kit--classic) .editor-inspector .editor-inspector__add-button:not(:disabled) {
 	background: color-mix(in srgb, var(--kit-panel) 89%, white);
 	box-shadow: 0 2px 6px rgb(0 0 0 / 22%);

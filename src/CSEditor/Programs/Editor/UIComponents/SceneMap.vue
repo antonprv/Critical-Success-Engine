@@ -96,11 +96,8 @@ const SceneMap = defineComponent({
 			emit("nudge", JSON.stringify({ Axis: horizontal ? "x" : "y", Delta: negative ? -step : step }));
 		};
 		return () => {
-			if (!props.shown) return h("div", { "data-scene-map": "true", tabindex: 0, style: { display: "none" }, onKeydown });
+			if (!props.shown || !props.active) return h("div", { "data-scene-map": "true", tabindex: 0, style: { display: "none" }, onKeydown });
 			const marks = JSON.parse(props.marks) as Mark[];
-			if (!props.active) {
-				return h("div", { class: "editor-map", "data-scene-map": "true", tabindex: 0, onDragover, onDrop, onKeydown });
-			}
 			if (marks.length === 0) {
 				return h("div", { class: "editor-map", "data-scene-map": "true", tabindex: 0, onDragover, onDrop, onKeydown }, "No positions");
 			}
@@ -168,7 +165,7 @@ export default SceneMap;
 </script>
 
 <style>
-.editor-map { width: 100%; height: 100%; color: inherit; background: transparent; }
+.editor-map { width: 100%; height: 100%; color: var(--kit-ink, var(--text, #e9edf6)); background: transparent; }
 .editor-map__mark { cursor: default; }
 .editor-map__mark circle { fill: currentColor; }
 .editor-map__mark text { fill: currentColor; font-size: 0.7px; }

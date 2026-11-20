@@ -33,6 +33,7 @@ test("a resized viewport exposes its tools and game controls", async ({ page }) 
 	await page.keyboard.press("Space");
 	await expect(background).toHaveClass(/win-button--default/);
 	await page.getByRole("button", { name: "Game", exact: true }).click();
+	await expect(canvas).toBeHidden();
 	const play = page.locator('[data-name="BtnPlay"] button');
 	await expect(play).toBeVisible();
 	const playBox = await play.boundingBox();
@@ -61,4 +62,21 @@ test("compact window keeps scene and game controls reachable", async ({ page }) 
 	expect(hit).toContain("Play");
 	await page.getByRole("button", { name: "Scene", exact: true }).click();
 	await expect(select).toBeVisible();
+});
+
+test("scene map and viewport are hidden while the game tab is active", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
+	await page.locator(".win-menubar__item", { hasText: "View" }).click();
+	await page.locator(".win-menu__item", { hasText: "Scene map" }).click();
+	await expect(page.locator(".editor-map")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Game", exact: true }).click();
+	await expect(page.locator(".editor-map")).toHaveCount(0);
+	await expect(page.locator("canvas[data-editor-viewport]")).toBeHidden();
+	await expect(page.locator('[data-name="ViewportHost"]')).toBeHidden();
+	await expect(page.locator('[data-name="PageGame"] .win-layout__label')).toBeVisible();
+	await page.getByRole("button", { name: "Scene", exact: true }).click();
+	await expect(page.locator(".editor-map")).toBeVisible();
 });
