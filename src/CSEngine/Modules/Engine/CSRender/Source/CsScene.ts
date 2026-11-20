@@ -15,6 +15,8 @@ import {
 	FrontSide,
 	InstancedMesh,
 	LOD,
+	LoopOnce,
+	LoopRepeat,
 	Matrix4,
 	Mesh,
 	MeshBasicNodeMaterial,
@@ -534,7 +536,7 @@ export class CsScene {
 	}
 
 	/** A model entity's animation, at a time in it (seconds). */
-	public Animate( id: number, clip: string, time: number ): void {
+	public Animate( id: number, clip: string, time: number, loop = true ): void {
 		const animation = this._animations.get( id );
 		const found = animation?.Clips.find( ( c ) => c.name === clip );
 
@@ -542,7 +544,12 @@ export class CsScene {
 			return;
 		}
 		animation.Mixer.stopAllAction();
-		animation.Mixer.clipAction( found ).play();
+		const action = animation.Mixer.clipAction( found );
+
+		action.reset();
+		action.setLoop( loop ? LoopRepeat : LoopOnce, loop ? Infinity : 1 );
+		action.clampWhenFinished = !loop;
+		action.play();
 		animation.Mixer.setTime( time );
 	}
 

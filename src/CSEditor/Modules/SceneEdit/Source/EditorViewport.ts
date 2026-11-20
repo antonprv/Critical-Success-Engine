@@ -45,7 +45,7 @@ export interface ViewportScene {
 	Remove(id: number): void;
 	Clear(): void;
 	SpawnModel?(id: number, model: CsModel, pose: CsPose): void;
-	Animate?(id: number, clip: string, time: number): void;
+	Animate?(id: number, clip: string, time: number, loop?: boolean): void;
 	EditorBackground?(colors?: readonly [string, string, string]): void;
 	UpdateGrid?(rig: CsPose): void;
 	DisposeGrid?(): void;
@@ -471,7 +471,7 @@ export async function MountEditorViewport(
 		PoseAnimation(name, clip, time): boolean {
 			const id = ids.get(name);
 			if (stopped || id === undefined || !scene.Animate || !Number.isFinite(time) || time < 0 || !modelClips.get(id)?.some((item) => item.name === clip)) return false;
-			scene.Animate(id, clip, time);
+			scene.Animate(id, clip, time, false);
 			return true;
 		},
 		Configure(name, mode, local, snap, options): void {

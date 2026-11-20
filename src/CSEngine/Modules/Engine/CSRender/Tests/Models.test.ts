@@ -118,6 +118,12 @@ describe( "models in the scene", () => {
 		expect( [ root.position.toArray(), root.scale.x, box.castShadow, root.castShadow, scene.Ready( 1 ) ] ).toEqual( [ [ 1, 2, 3 ], 2, true, false, true ] );
 		scene.Animate( 1, "Move", 0.5 );
 		expect( box.position.x ).toBeCloseTo( 1 );
+		scene.Animate( 1, "Move", 1, false );
+		expect( box.position.x ).toBeCloseTo( 2 );
+		scene.Animate( 1, "Move", 0.25, false );
+		expect( box.position.x ).toBeCloseTo( 0.5 );
+		scene.Animate( 1, "Move", 1 );
+		expect( box.position.x ).toBeCloseTo( 0 );
 		scene.Animate( 1, "Jump", 0.5 );
 		scene.Animate( 99, "Move", 0.5 );
 		scene.SetMorph( 1, "Grow", 0.75 );

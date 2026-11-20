@@ -89,7 +89,7 @@ describe("editor viewport", () => {
 		expect(view.AnimationDuration?.("B", "Travel")).toBeNull();
 		expect(view.AnimationDuration?.("A", "Missing")).toBeNull();
 		expect(view.PoseAnimation?.("A", "Travel", 0.25)).toBe(true);
-		expect(scene.Animate).toHaveBeenCalledWith(1, "Travel", 0.25);
+		expect(scene.Animate).toHaveBeenCalledWith(1, "Travel", 0.25, false);
 		expect(view.PoseAnimation?.("B", "Travel", 0.5)).toBe(false);
 		expect(view.PoseAnimation?.("A", "Missing", 0)).toBe(false);
 		expect(view.PoseAnimation?.("A", "Travel", NaN)).toBe(false);
