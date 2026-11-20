@@ -87,6 +87,8 @@ describe("the project browser's IPC", () => {
 		expect(await handlers.get(ProjectChannels.Run)!(null, "/m.cseproject", "dev")).toEqual({ ok: true, value: undefined });
 		expect(await handlers.get(ProjectChannels.PrepareGamePreview)!(null, "/m.cseproject")).toEqual({ ok: true, value: "http://127.0.0.1:1234/" });
 		expect(runner.PrepareGamePreview).toHaveBeenCalledWith("/m.cseproject");
+		runner.PrepareGamePreview.mockRejectedValueOnce(new Error("preview failed"));
+		expect(await handlers.get(ProjectChannels.PrepareGamePreview)!(null, "/m.cseproject")).toEqual({ ok: false, error: "preview failed" });
 		expect(await handlers.get(ProjectChannels.Build)!(null, "/m.cseproject", "Web", "Prod")).toEqual({ ok: true, value: { Directory: "/out" } });
 		expect(runner.Run).toHaveBeenCalledWith("/m.cseproject", "dev");
 		expect(runner.Build).toHaveBeenCalledWith("/m.cseproject", "Web", "Prod");
