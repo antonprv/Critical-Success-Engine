@@ -51,6 +51,14 @@ class FakeWorker {
 
 	public onmessage: ( ( event: { data: unknown; } ) => void ) | null = null;
 
+	public addEventListener(): void {
+		// This stand-in does not emit worker messages in these tests.
+	}
+
+	public removeEventListener(): void {
+		// The stand-in has no listeners to remove.
+	}
+
 	public terminated = false;
 
 	public constructor(

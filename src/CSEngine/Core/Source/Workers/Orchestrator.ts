@@ -58,6 +58,15 @@ export class Orchestrator {
 	/** The developer console's bridge, once its chunk is in (null: none). */
 	public readonly Console: Promise<DevConsoleBridge> | null;
 
+	/** Stop frame updates and physics; audio and SDF work are independent. */
+	public PauseFrames(): Promise<void> {
+		return this._workers.FramePause.Pause();
+	}
+
+	public ResumeFrames(): void {
+		this._workers.FramePause.Resume();
+	}
+
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
 	public Dispose(): void {
 		this._workers.Dispose();
