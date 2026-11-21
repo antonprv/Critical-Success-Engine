@@ -188,6 +188,7 @@ describe( "GameLogicRuntime", () => {
 				{ type: RenderMsg.FrameRequest, frameId: 1 },
 			);
 			const time = harness.runtime.Context.Time;
+			const tickSdf = vi.spyOn( harness.runtime.Context.Sdf, "Tick" );
 			const elapsed = time.Elapsed;
 			const count = time.FrameCount;
 			expect( updates ).toBe( 1 );
@@ -203,6 +204,7 @@ describe( "GameLogicRuntime", () => {
 			expect( time.Elapsed ).toBe( elapsed );
 			expect( time.FrameCount ).toBe( count );
 			expect( time.Delta ).toBe( 0 );
+			expect( tickSdf ).not.toHaveBeenCalled();
 			expect( harness.render.sent ).toContainEqual(
 				expect.objectContaining( {
 					operation: RendOpType.Frame, frameId: 2,
@@ -216,6 +218,7 @@ describe( "GameLogicRuntime", () => {
 				{ type: RenderMsg.FrameRequest, frameId: 3 },
 			);
 			expect( updates ).toBe( 2 );
+			expect( tickSdf ).toHaveBeenCalledTimes( 1 );
 			expect( time.Delta ).toBe( 0 );
 			expect( time.Elapsed ).toBe( elapsed );
 		} finally {

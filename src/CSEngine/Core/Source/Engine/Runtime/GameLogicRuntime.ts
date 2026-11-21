@@ -889,10 +889,12 @@ export class GameLogicRuntime {
 
 		const camera = this._render.MainCamera?.GetPose( at ) ?? null;
 
-		// the SDF worker meshes around the camera
-		this._sdf.Tick(
-			camera?.transform ?? NoCameraPose, camera?.basis ?? "legacy",
-		);
+		// Request camera-driven SDF meshing only while the game advances.
+		if ( !this._frameUpdatesPaused ) {
+			this._sdf.Tick(
+				camera?.transform ?? NoCameraPose, camera?.basis ?? "legacy",
+			);
+		}
 		// nothing moved: the camera alone, in a small buffer (the large one
 		// stays for a frame that moves things)
 		if ( count === 0 ) {
