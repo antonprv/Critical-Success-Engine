@@ -323,7 +323,10 @@ describe( "SdfWorkerHost", () => {
 		await vi.waitFor(
 			() => expect( worker.Held.length ).toBeGreaterThan( 0 ),
 		);
-		wired.client.SetPaused( true );
+		const ready = vi.fn();
+
+		wired.client.SetPaused( true, { Token: 42, Ready: ready } );
+		await vi.waitFor( () => expect( ready ).toHaveBeenCalledTimes( 1 ) );
 		const renderCount = wired.render.length;
 		const physicsCount = wired.physics.length;
 

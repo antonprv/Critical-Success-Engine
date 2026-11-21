@@ -375,18 +375,24 @@ export class GameLogicRuntime {
 		}
 		this._awaitPhysicsPause = null;
 		this._lastPhysicsPause = null;
-		this.SetFramePaused( true );
-		this.OnFramePauseReady?.( token );
+		this.SetFramePaused( true, {
+			Token: token, Ready: () => this.OnFramePauseReady?.( token ),
+		} );
 	}
 
-	private SetFramePaused( paused: boolean ): void {
-		if ( this._frameUpdatesPaused === paused ) {
+	private SetFramePaused(
+		paused: boolean,
+		request?: { Token: number; Ready: () => void; },
+	): void {
+		if ( this._frameUpdatesPaused === paused && !request ) {
 			return;
 		}
-		this._frameUpdatesPaused = paused;
-		this._input.SetFramePaused( paused );
-		this._sdf.SetFramePaused( paused );
-		this._lastFrameMs = null;
+		if ( this._frameUpdatesPaused !== paused ) {
+			this._frameUpdatesPaused = paused;
+			this._input.SetFramePaused( paused );
+			this._lastFrameMs = null;
+		}
+		this._sdf.SetFramePaused( paused, request );
 	}
 
 	public HandleInput( event: InputEvent ): void {

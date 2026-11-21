@@ -98,8 +98,19 @@ export class SdfClient {
 	) {
 	}
 
-	public SetPaused( paused: boolean ): void {
-		this._post( { Type: "set-paused", Paused: paused }, [] );
+	private _pauseRequest: { Token: number; Ready: () => void; } | undefined;
+
+	public SetPaused(
+		paused: boolean,
+		request?: { Token: number; Ready: () => void; },
+	): void {
+		this._pauseRequest = request;
+		const message: ToSdfWorker = { Type: "set-paused", Paused: paused };
+
+		if ( request ) {
+			message.Token = request.Token;
+		}
+		this._post( message, [] );
 	}
 
 	/** Shows a scene's SDF world (null: none). */
@@ -341,6 +352,15 @@ export class SdfClient {
 
 	/** A message from the SDF worker. */
 	public Handle( message: FromSdfWorker ): void {
+		if ( message.Type === "pause-ready" ) {
+			const request = this._pauseRequest;
+
+			if ( request?.Token === message.Token ) {
+				this._pauseRequest = undefined;
+				request.Ready();
+			}
+			return;
+		}
 		if ( message.Type === "impact" ) {
 			if ( message.Epoch === this.Epoch ) {
 				const held = this._held.find(

@@ -175,6 +175,11 @@ export class SdfWorkerHost {
 				} else if ( this._loaded ) {
 					this.SchedulePump( this._loaded.Epoch );
 				}
+				if ( message.Token !== undefined ) {
+					this._ports.ToGameLogic( {
+						Type: "pause-ready", Token: message.Token,
+					} );
+				}
 				break;
 			case "tick":
 				if ( this._loaded?.Epoch === this._epoch ) {

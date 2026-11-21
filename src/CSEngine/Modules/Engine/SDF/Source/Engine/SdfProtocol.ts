@@ -141,7 +141,7 @@ export type SdfQueryResult =
 export type ToSdfWorker =
 	/** A new scene (null: none); the edits start empty. */
 	| { Type: "load"; Epoch: number; Scene: SdfSceneDescriptor | null; }
-	| { Type: "set-paused"; Paused: boolean; }
+	| { Type: "set-paused"; Paused: boolean; Token?: number; }
 	/** Once per game frame: the edits since the last one, and the focus. */
 	| {
 		Type: "tick";
@@ -161,6 +161,7 @@ export type ToSdfWorker =
 
 /** SDF worker -> GameLogic. */
 export type FromSdfWorker =
+	| { Type: "pause-ready"; Token: number; }
 	| { Type: "impact"; Epoch: number; Token: number; }
 	| {
 		Type: "loaded";

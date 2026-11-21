@@ -80,6 +80,10 @@ describe( "GameLogicRuntime", () => {
 		harness.physics.Receive( { state: PhysState.Paused, token: 1 } );
 		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 3 } );
 		expect( time.FrameCount ).toBe( before + 1 );
+		expect( ready ).toEqual( [] );
+		harness.sdf.Receive( { Type: "pause-ready", Token: 9 } );
+		expect( ready ).toEqual( [] );
+		harness.sdf.Receive( { Type: "pause-ready", Token: 1 } );
 		expect( ready ).toEqual( [1] );
 
 		harness.runtime.HandleMainMessage( {
@@ -90,6 +94,8 @@ describe( "GameLogicRuntime", () => {
 		harness.runtime.HandleMainMessage( {
 			type: GameLogicMsg.AwaitPhysicsPause, token: 2,
 		} );
+		expect( ready ).toEqual( [1] );
+		harness.sdf.Receive( { Type: "pause-ready", Token: 2 } );
 		expect( ready ).toEqual( [1, 2] );
 		harness.runtime.HandleMainMessage( {
 			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
@@ -103,6 +109,19 @@ describe( "GameLogicRuntime", () => {
 		harness.physics.Receive( { state: PhysState.Paused, token: 3 } );
 		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 4 } );
 		expect( time.FrameCount ).toBe( before + 2 );
+		expect( ready ).toEqual( [1, 2] );
+
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.AwaitPhysicsPause, token: 4,
+		} );
+		harness.physics.Receive( { state: PhysState.Paused, token: 4 } );
+		expect( harness.sdf.sent.at( -1 ) ).toEqual( {
+			Type: "set-paused", Paused: true, Token: 4,
+		} );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+		} );
+		harness.sdf.Receive( { Type: "pause-ready", Token: 4 } );
 		expect( ready ).toEqual( [1, 2] );
 	} );
 
@@ -208,7 +227,7 @@ describe( "GameLogicRuntime", () => {
 			expect( time.FrameCount ).toBe( count );
 			expect( time.Delta ).toBe( 0 );
 			expect( tickSdf ).not.toHaveBeenCalled();
-			expect( pauseSdf.mock.calls ).toEqual( [[true]] );
+			expect( pauseSdf.mock.calls ).toEqual( [[true, undefined]] );
 			expect( harness.render.sent ).toContainEqual(
 				expect.objectContaining( {
 					operation: RendOpType.Frame, frameId: 2,
@@ -223,7 +242,9 @@ describe( "GameLogicRuntime", () => {
 			);
 			expect( updates ).toBe( 2 );
 			expect( tickSdf ).toHaveBeenCalledTimes( 1 );
-			expect( pauseSdf.mock.calls ).toEqual( [[true], [false]] );
+			expect( pauseSdf.mock.calls ).toEqual(
+				[[true, undefined], [false, undefined]],
+			);
 			expect( time.Delta ).toBe( 0 );
 			expect( time.Elapsed ).toBe( elapsed );
 		} finally {

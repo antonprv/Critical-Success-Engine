@@ -87,8 +87,15 @@ export class SdfService {
 		}
 	}
 
-	public SetFramePaused( paused: boolean ): void {
-		this._client.SetPaused( paused );
+	public SetFramePaused(
+		paused: boolean,
+		request?: { Token: number; Ready: () => void; },
+	): void {
+		if ( this._port ) {
+			this._client.SetPaused( paused, request );
+		} else {
+			request?.Ready();
+		}
 	}
 
 	/** The recent edits (the scene's own are baked into its base). */
