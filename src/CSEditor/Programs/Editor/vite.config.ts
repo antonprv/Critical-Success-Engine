@@ -51,7 +51,10 @@ export default defineConfig({
 			}).map(([find, replacement]) => ({ find, replacement })),
 		],
 	},
-	server: { host: "127.0.0.1", port: 5179, strictPort: true },
+	server: {
+		host: "127.0.0.1", port: 5179, strictPort: true,
+		headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "credentialless" },
+	},
 });
 
 const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
