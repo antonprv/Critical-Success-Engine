@@ -205,6 +205,11 @@
                                   },
                                   { "Name": "PageGame", "Type": "label", "X": 8, "Y": 36, "Width": 420, "Height": 16, "Props": { "Text": "Game" } },
                                   {
+                                    "Name": "GameHost", "Type": "project:GameHost", "X": 0, "Y": 32,
+                                    "Width": 740, "Height": 400, "AnchorX": "stretch", "Right": 0,
+                                    "AnchorY": "stretch", "Bottom": 0, "Props": { "url": "", "active": false }
+                                  },
+                                  {
                                     "Name": "ViewportHost",
                                     "Type": "project:ViewportHost",
                                     "X": 0,

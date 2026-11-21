@@ -29,6 +29,7 @@ import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
 import ViewportHost from "../UIComponents/ViewportHost.vue";
+import GameHost from "../UIComponents/GameHost.vue";
 import { EditorForm } from "../Source/EditorForm";
 
 it("reads binary assets only inside the real Content directory", () => {
@@ -309,6 +310,7 @@ describe("content browser commands", () => {
 				"PluginSurface.vue": { default: PluginSurface },
 				"SceneMap.vue": { default: SceneMap },
 				"ViewportHost.vue": { default: ViewportHost },
+				"GameHost.vue": { default: GameHost },
 			},
 			Main: async () => { await Application.Run(Probe, "EditorShell"); },
 		});

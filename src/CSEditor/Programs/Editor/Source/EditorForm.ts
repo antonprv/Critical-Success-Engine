@@ -346,6 +346,7 @@ export class EditorForm extends Form {
 		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
 		this.Widget<ProjectProp>("SceneMap").SetProp("active", id === "scene");
 		this.Widget<ProjectProp>("ViewportHost").SetProp("active", id === "scene");
+		this.Widget<ProjectProp>("GameHost").SetProp("active", id === "game");
 		this.Widget<WindowController>("WorkWindow").Title = id === "scene" ? "Preview" : selected.Label;
 		this.SyncPlay();
 	}
@@ -1108,6 +1109,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectFile = null;
 		this._projectVersion++;
 		this._openSceneRequest++;

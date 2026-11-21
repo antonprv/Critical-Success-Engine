@@ -21,6 +21,7 @@ import DesignPreview from "../UIComponents/DesignPreview.vue";
 import PluginSurface from "../UIComponents/PluginSurface.vue";
 import SceneMap from "../UIComponents/SceneMap.vue";
 import ViewportHost from "../UIComponents/ViewportHost.vue";
+import GameHost from "../UIComponents/GameHost.vue";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
@@ -62,6 +63,7 @@ async function Open(backend: KeepingBackend) {
 			"PluginSurface.vue": { default: PluginSurface },
 			"SceneMap.vue": { default: SceneMap },
 			"ViewportHost.vue": { default: ViewportHost },
+			"GameHost.vue": { default: GameHost },
 			"PreferencesTabs.vue": { default: PreferencesTabs },
 			"InputMapsPanel.vue": { default: InputMapsPanel },
 			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
