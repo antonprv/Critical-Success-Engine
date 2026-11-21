@@ -28,6 +28,7 @@ export function MissingSdf(): SdfService {
 		WhenMeshed: () => Task.CompletedTask,
 		TickLoading: () => undefined,
 		Tick: () => undefined,
+		SetFramePaused: () => undefined,
 		TakeDynamic: () => null,
 	} );
 }

@@ -116,11 +116,14 @@ export class SdfWorkerHost {
 
 	private _pump: ReturnType<typeof setTimeout> | null = null;
 
+	private _paused = false;
+
 	private _focus: [number, number, number] = [0, 0, 0];
 
 	/** Continue bounded work without waiting for another rendered frame. */
 	private SchedulePump( epoch: number ): void {
-		if ( this._pump !== null || this._loaded?.Epoch !== epoch ) {
+		if ( this._pump !== null || this._loaded?.Epoch !== epoch
+			|| ( this._paused && this._loaded.Meshed ) ) {
 			return;
 		}
 		this._pump = setTimeout( () => {
@@ -165,6 +168,14 @@ export class SdfWorkerHost {
 			case "load":
 				await this.Load( message.Epoch, message.Scene );
 				break;
+			case "set-paused":
+				this._paused = message.Paused;
+				if ( this._paused && this._loaded?.Meshed ) {
+					this.CancelPump();
+				} else if ( this._loaded ) {
+					this.SchedulePump( this._loaded.Epoch );
+				}
+				break;
 			case "tick":
 				if ( this._loaded?.Epoch === this._epoch ) {
 					this.Tick( message );
@@ -208,14 +219,18 @@ export class SdfWorkerHost {
 		}
 	}
 
-	private async Load(
-		epoch: number,
-		scene: SdfSceneDescriptor | null,
-	): Promise<void> {
+	private CancelPump(): void {
 		if ( this._pump !== null ) {
 			clearTimeout( this._pump );
 			this._pump = null;
 		}
+	}
+
+	private async Load(
+		epoch: number,
+		scene: SdfSceneDescriptor | null,
+	): Promise<void> {
+		this.CancelPump();
 		this._epoch = epoch;
 		this._waiting = [];
 		this._loading = scene !== null;
@@ -434,6 +449,10 @@ export class SdfWorkerHost {
 			loaded.DynamicDirty = true;
 		}
 
+		// Let initial terrain and colliders finish so scene loads can settle.
+		if ( this._paused && loaded.Meshed ) {
+			return;
+		}
 		const now = performance.now();
 
 		if ( now - loaded.PoolAt < ( this._options.PoolMs ?? 4 ) ) {

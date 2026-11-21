@@ -87,6 +87,10 @@ export class SdfService {
 		}
 	}
 
+	public SetFramePaused( paused: boolean ): void {
+		this._client.SetPaused( paused );
+	}
+
 	/** The recent edits (the scene's own are baked into its base). */
 	public get Edits(): EditList {
 		return this._client.Edits;

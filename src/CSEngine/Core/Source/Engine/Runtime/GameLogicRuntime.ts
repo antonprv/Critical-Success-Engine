@@ -358,11 +358,7 @@ export class GameLogicRuntime {
 		else if ( message.type === GameLogicMsg.SetFrameUpdatesPaused ) {
 			this._awaitPhysicsPause = null;
 			this._lastPhysicsPause = null;
-			if ( this._frameUpdatesPaused !== message.paused ) {
-				this._frameUpdatesPaused = message.paused;
-				this._input.SetFramePaused( message.paused );
-				this._lastFrameMs = null;
-			}
+			this.SetFramePaused( message.paused );
 		}
 		else if ( message.type === GameLogicMsg.AwaitPhysicsPause ) {
 			this._awaitPhysicsPause = message.token;
@@ -379,10 +375,18 @@ export class GameLogicRuntime {
 		}
 		this._awaitPhysicsPause = null;
 		this._lastPhysicsPause = null;
-		this._frameUpdatesPaused = true;
-		this._input.SetFramePaused( true );
-		this._lastFrameMs = null;
+		this.SetFramePaused( true );
 		this.OnFramePauseReady?.( token );
+	}
+
+	private SetFramePaused( paused: boolean ): void {
+		if ( this._frameUpdatesPaused === paused ) {
+			return;
+		}
+		this._frameUpdatesPaused = paused;
+		this._input.SetFramePaused( paused );
+		this._sdf.SetFramePaused( paused );
+		this._lastFrameMs = null;
 	}
 
 	public HandleInput( event: InputEvent ): void {

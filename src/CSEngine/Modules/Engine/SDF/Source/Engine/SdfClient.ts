@@ -98,6 +98,10 @@ export class SdfClient {
 	) {
 	}
 
+	public SetPaused( paused: boolean ): void {
+		this._post( { Type: "set-paused", Paused: paused }, [] );
+	}
+
 	/** Shows a scene's SDF world (null: none). */
 	public Load( scene: SdfSceneDescriptor | null ): void {
 		this.Epoch++;

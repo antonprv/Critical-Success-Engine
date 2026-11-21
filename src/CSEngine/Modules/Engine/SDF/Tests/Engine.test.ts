@@ -305,6 +305,51 @@ describe( "SdfClient", () => {
 } );
 
 describe( "SdfWorkerHost", () => {
+	it( "holds in-flight mesh replies until resume", async () => {
+		const worker = new FakeWorker();
+		const wired = Wire(
+			undefined, { Workers: 1, PoolMs: 4 }, true, () => worker,
+		);
+
+		wired.client.SetPaused( true );
+		wired.client.Load( Scene );
+		await vi.waitFor( () => expect( wired.client.Meshed ).toBe( true ) );
+		wired.client.SetPaused( false );
+		worker.Manual = true;
+		wired.client.Add( {
+			Shape: SdfShape.Sphere, Position: [1, 1, 1], Params: [0.5, 0, 0, 0],
+		} );
+		wired.client.Tick( [1, 1, 1] );
+		await vi.waitFor(
+			() => expect( worker.Held.length ).toBeGreaterThan( 0 ),
+		);
+		wired.client.SetPaused( true );
+		const renderCount = wired.render.length;
+		const physicsCount = wired.physics.length;
+
+		worker.Manual = false;
+		while ( worker.Held.length ) {
+			worker.Flush();
+		}
+		while ( worker.Volumes.length ) {
+			worker.FlushVolume();
+		}
+		await Settle();
+		expect( wired.render ).toHaveLength( renderCount );
+		expect( wired.physics ).toHaveLength( physicsCount );
+		const version = wired.host.World!.Edits.Version;
+
+		wired.client.SetPaused( false );
+		await vi.waitFor( () => expect(
+			wired.render.slice( renderCount ).some(
+				( m ) => m.Type === "chunks"
+					&& m.Built.some( ( chunk ) => chunk.Version === version ),
+			),
+		).toBe( true ) );
+		expect( wired.host.World!.Edits.Count ).toBe( 1 );
+		wired.client.Load( null );
+	} );
+
 	it( "finishes initial meshing without game or render ticks", async () => {
 		const wired = Wire( undefined, { Workers: 1, PoolMs: 0 } );
 		wired.client.Load( Scene );
