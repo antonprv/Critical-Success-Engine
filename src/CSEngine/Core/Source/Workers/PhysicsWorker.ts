@@ -394,7 +394,7 @@ self.addEventListener(
 
 		if ( message.type === PhysicsMsg.Init ) {
 			InitializeWorld( message );
-		} else {
+		} else if ( message.type === PhysicsMsg.SetRunning ) {
 			SetRunning( message.running );
 			if ( !message.running && message.pauseToken !== undefined
 				&& gameLogicPort !== null ) {

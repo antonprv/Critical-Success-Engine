@@ -1224,6 +1224,21 @@ describe( "PhysicsWorker", () => {
 		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
 	} );
 
+	it( "ignores unrelated messages while the physics bridge is loading", async () => {
+		let finishLoading!: ( bridge: unknown ) => void;
+		const port = await Start( () => new Promise( ( resolve ) => {
+			finishLoading = resolve;
+		} ) );
+
+		init( port );
+		fakeSelf.Send( { Op: "diagnostics" } );
+		finishLoading( {} );
+		await flush();
+		advance( 30 );
+		expect( steps( port ).length ).toBeGreaterThan( 0 );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+	} );
+
 	it( "acknowledges a stop after earlier steps and emits no later steps", async () => {
 		const port = await Start( () => Promise.resolve( {} ) );
 		init( port );
