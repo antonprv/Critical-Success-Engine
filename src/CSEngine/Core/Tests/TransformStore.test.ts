@@ -163,6 +163,22 @@ describe( "TransformStore - the poses in dense arrays", () => {
 } );
 
 describe( "EntityWorld - the renderables in a row", () => {
+	it( "keeps scene-local and session ids distinct", () => {
+		const t = MakeEngine();
+		const first = t.world.Spawn( {
+			name: "One", localEntityId: "actor", components: [],
+		} );
+		const second = t.world.Spawn( {
+			name: "Two", localEntityId: "actor", components: [],
+		} );
+		const unnamed = t.world.Spawn( { name: "Three", components: [] } );
+		expect( first.LocalEntityId ).toBe( "actor" );
+		expect( second.LocalEntityId ).toBe( "actor" );
+		expect( second.Id ).not.toBe( first.Id );
+		expect( unnamed.LocalEntityId ).toBeUndefined();
+		t.world.DestroyAll();
+	} );
+
 	it(
 		"keeps their slots dense: a removed one takes the last one's "
 			+ "place; grows",

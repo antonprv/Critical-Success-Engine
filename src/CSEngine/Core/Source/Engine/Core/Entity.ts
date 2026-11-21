@@ -12,6 +12,9 @@ import { Transform } from "./Transform";
 export class Entity {
 	public readonly Id: number;
 
+	/** Identifier within the source scene, when the manifest supplies one. */
+	public readonly LocalEntityId: string | undefined;
+
 	public Name: string;
 
 	public readonly Tags = new Set<string>();
@@ -38,8 +41,10 @@ export class Entity {
 		name: string,
 		engine: EngineContext,
 		transform: Transform = new Transform(),
+		localEntityId?: string,
 	) {
 		this.Id = id;
+		this.LocalEntityId = localEntityId;
 		this.Name = name;
 		this.Engine = engine;
 		this.Transform = transform.InBasis( "blender" );

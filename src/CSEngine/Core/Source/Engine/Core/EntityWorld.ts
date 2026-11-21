@@ -191,6 +191,7 @@ export class EntityWorld {
 			manifest.name,
 			this._engine,
 			new Transform( this.Poses ),
+			manifest.localEntityId,
 		);
 
 		const pose = version === 2 ? entity.Transform : entity.LegacyTransform;
