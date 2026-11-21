@@ -92,6 +92,8 @@ export class EditorForm extends Form {
 	private _toolPluginId = "";
 	private _codePath = "";
 	private _play: PlayState = "stopped";
+	private _projectFile: string | null = null;
+	private _projectVersion = 0;
 	private _console = false;
 	private readonly _consoleLines: string[] = [];
 	private _layout = "Default";
@@ -1106,6 +1108,8 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._projectFile = null;
+		this._projectVersion++;
 		this._openSceneRequest++;
 		this._sceneFile = null;
 		this._types = [];
@@ -1227,12 +1231,26 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
-	public ShowProject(name: string, content: readonly string[], source: readonly string[]): void {
+	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string): void {
 		if (!name) return;
+		this._projectVersion++;
+		this._projectFile = typeof projectFile === "string" && projectFile.length > 0 ? projectFile : null;
 		this._content = [...content];
 		this._source = [...source];
 		this.ShowEntity();
 		this.Status(name);
+	}
+
+	/** Requests the game server for the current project from the desktop host. */
+	public async PrepareGamePreview(): Promise<string> {
+		const file = this._projectFile;
+		const version = this._projectVersion;
+		if (!file) throw new Error("Open a project before starting the game.");
+		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: (file: string) => Promise<string>; }; }; }).cse;
+		if (!host?.projects?.PrepareGamePreview) throw new Error("Game preview is not available in this host.");
+		const url = await host.projects.PrepareGamePreview(file);
+		if (this._projectVersion !== version) throw new Error("The project changed while the game was starting.");
+		return url;
 	}
 
 	private List(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }

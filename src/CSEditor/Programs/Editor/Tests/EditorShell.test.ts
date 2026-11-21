@@ -83,6 +83,31 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("prepares the current project's game through the desktop host and rejects stale results", async () => {
+		const prepare = vi.fn(async (_file: string) => "http://127.0.0.1:1234/");
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			await expect(first.form.PrepareGamePreview()).rejects.toThrow("Open a project");
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			await expect(first.form.PrepareGamePreview()).resolves.toBe("http://127.0.0.1:1234/");
+			expect(prepare).toHaveBeenCalledWith("C:/Moon/Moon.cseproject");
+			prepare.mockRejectedValueOnce(new Error("server failed"));
+			await expect(first.form.PrepareGamePreview()).rejects.toThrow("server failed");
+			let finish!: (url: string) => void;
+			prepare.mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve; }));
+			const pending = first.form.PrepareGamePreview();
+			first.form.ClearProject();
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			finish("http://127.0.0.1:1234/");
+			await expect(pending).rejects.toThrow("project changed");
+			first.form.ClearProject();
+			await expect(first.form.PrepareGamePreview()).rejects.toThrow("Open a project");
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			vi.stubGlobal("cse", undefined);
+			await expect(first.form.PrepareGamePreview()).rejects.toThrow("not available in this host");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
 	it("toggles project plugins live independently from palette pins and retains state after a write conflict", async () => {
 		let stored: string | undefined;
 		let conflict = false;
