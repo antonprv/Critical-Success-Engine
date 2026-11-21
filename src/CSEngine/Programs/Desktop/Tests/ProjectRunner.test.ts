@@ -201,6 +201,13 @@ describe( "ProjectRunner: running", () => {
 		expect( open ).not.toHaveBeenCalled();
 		expect( ( await Fetch( first, "/" ) ).body ).toBe( "dev" );
 		await expect( runner.PrepareGamePreview( join( sandbox, "missing.cseproject" ) ) ).rejects.toThrow( "does not exist" );
+		const folder = join( sandbox, "Folder.cseproject" );
+		mkdirSync( folder );
+		await expect( runner.PrepareGamePreview( folder ) ).rejects.toThrow( "not a file" );
+		const other = join( sandbox, "Other.json" );
+		writeFileSync( other, "{}" );
+		await expect( runner.PrepareGamePreview( other ) ).rejects.toThrow( "Select a .cseproject file" );
+		expect( calls ).toHaveLength( 1 );
 		runner.Dispose();
 		await expect( runner.PrepareGamePreview( file ) ).rejects.toThrow( "runner is closed" );
 	} );

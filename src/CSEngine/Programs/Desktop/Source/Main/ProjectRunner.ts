@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, get, type Server } from "node:http";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
@@ -436,8 +436,9 @@ export class ProjectRunner {
 	/** Prepares the game dev server for an embedded host without opening a browser. */
 	public async PrepareGamePreview(file: string): Promise<string> {
 		if (this._disposed) throw new Error("The project runner is closed");
+		if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error("The project file does not exist or is not a file");
+		if (extname(file) !== ".cseproject") throw new Error("Select a .cseproject file to preview the game");
 		if (IsProgram(file)) throw new Error("A program cannot be used as a game preview");
-		if (!existsSync(file)) throw new Error("The project file does not exist");
 		const url = await this.StartDev(file);
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
