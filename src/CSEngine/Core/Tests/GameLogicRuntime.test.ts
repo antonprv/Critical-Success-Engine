@@ -141,6 +141,31 @@ describe( "GameLogicRuntime", () => {
 		},
 	);
 
+	it( "does not queue touch actions during frame pause", async () => {
+		await harness.BootToScene();
+		const input = harness.runtime.Context.Input;
+
+		input.CapturePlayerInput = true;
+		input.SetTouch( "Jump", 1 );
+		expect( input.ActionValue( "Jump" ) ).toBe( 1 );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.AwaitPhysicsPause, token: 15,
+		} );
+		harness.physics.Receive( { state: PhysState.Paused, token: 15 } );
+		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
+		input.SetTouch( "Jump", 1 );
+		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
+		expect( input.ActionJustPressed( "Jump" ) ).toBe( false );
+		expect( input.ActionJustPressedPhysics( "Jump" ) ).toBe( false );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+		} );
+		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
+		input.SetTouch( "Jump", 1 );
+		expect( input.ActionValue( "Jump" ) ).toBe( 1 );
+		expect( input.ActionJustPressed( "Jump" ) ).toBe( true );
+	} );
+
 	it( "suspends frame updates while answering render requests", async () => {
 		let updates = 0;
 		class Probe extends Component {

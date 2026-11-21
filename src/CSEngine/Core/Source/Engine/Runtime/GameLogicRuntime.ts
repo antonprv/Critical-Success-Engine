@@ -23,7 +23,6 @@ import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import {
 	GameLogicMsg,
-	InputEvtType,
 	PhysObjectKind,
 	RenderMsg,
 	UiMsg,
@@ -361,7 +360,7 @@ export class GameLogicRuntime {
 			this._lastPhysicsPause = null;
 			if ( this._frameUpdatesPaused !== message.paused ) {
 				this._frameUpdatesPaused = message.paused;
-				this._input.Handle( { kind: InputEvtType.ReleaseAll } );
+				this._input.SetFramePaused( message.paused );
 				this._lastFrameMs = null;
 			}
 		}
@@ -381,7 +380,7 @@ export class GameLogicRuntime {
 		this._awaitPhysicsPause = null;
 		this._lastPhysicsPause = null;
 		this._frameUpdatesPaused = true;
-		this._input.Handle( { kind: InputEvtType.ReleaseAll } );
+		this._input.SetFramePaused( true );
 		this._lastFrameMs = null;
 		this.OnFramePauseReady?.( token );
 	}

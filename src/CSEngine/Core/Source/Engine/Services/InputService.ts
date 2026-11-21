@@ -49,6 +49,8 @@ export class InputService {
 
 	private _capture = false;
 
+	private _framePaused = false;
+
 	/** Gamepad buttons and stick directions, 0..1. */
 	private readonly _pad = new Map<string, number>();
 
@@ -89,6 +91,14 @@ export class InputService {
 		}
 		this._capture = value;
 		if ( !value ) {
+			this.ReleaseAll();
+		}
+	}
+
+	/** Suspend gameplay input without changing the UI capture setting. */
+	public SetFramePaused( paused: boolean ): void {
+		if ( this._framePaused !== paused ) {
+			this._framePaused = paused;
 			this.ReleaseAll();
 		}
 	}
@@ -198,6 +208,8 @@ export class InputService {
 	private ReleaseAll(): void {
 		this._touch.clear();
 		this._touchDown.clear();
+		this._touchJustFrame.clear();
+		this._touchJustPhysics.clear();
 		this._down.clear();
 		this._justPressedFrame.clear();
 		this._justPressedPhysics.clear();
@@ -263,7 +275,7 @@ export class InputService {
 	 * half way - with the keys and the gamepad.
 	 */
 	public SetTouch( name: string, value: number ): void {
-		if ( !this._capture ) {
+		if ( !this._capture || this._framePaused ) {
 			return;
 		}
 		this._touch.set( name, value );
