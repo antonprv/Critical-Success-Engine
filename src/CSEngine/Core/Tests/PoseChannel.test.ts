@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+// @vitest-environment-options {"url": "http://127.0.0.1:4173/"}
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { mount } from "@vue/test-utils";
+import { expect, it, vi } from "vitest";
+import { Ent } from "../Source/Engine/Core/EntityManifest";
+import type { ScenePoseSnapshot } from
+	"../Source/Engine/Scenes/SceneManager";
+import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
+import { Orchestrator } from "../Source/Workers/Orchestrator";
+import type { MainToGameLogicMessage } from
+	"../Source/Workers/Protocol/GameLogicProtocol";
+import { LinkEditorPreview } from
+	"../Source/Workers/OrchestratorUtils/EditorPreview";
+import { MatchLivePoses } from
+	"../../../CSEditor/Modules/SceneEdit/Source/LivePoses";
+import GameHost from
+	"../../../CSEditor/Programs/Editor/UIComponents/GameHost.vue";
+import { Harness } from "./Harness";
+
+const GameOrigin = "http://127.0.0.1:4321";
+
+/**
+ * jsdom delivers postMessage but leaves origin and source empty.
+ * A browser sets the sender. The payloads stay real.
+ */
+function Deliver(
+	target: EventTarget, data: unknown, origin: string, source: Window,
+): void {
+	target.dispatchEvent( new MessageEvent( "message", {
+		data, origin, source,
+	} ) );
+}
+
+it( "returns a worker snapshot through the preview iframe", async () => {
+	const harness = new Harness( new SceneRegistry().Register( {
+		id: "axes",
+		name: "axes",
+		description: "",
+		entities: [
+			Ent( "Lamp", [], { position: [2, 3, -4] } ),
+			Ent( "Box", [], { localEntityId: "box" } ),
+		],
+	} ) );
+
+	await harness.BootToScene();
+	const host = Object.create( Orchestrator.prototype ) as {
+		_workers: {
+			GameLogicWorker: {
+				postMessage( message: MainToGameLogicMessage ): void;
+			};
+		};
+		CaptureAuthoredPoses(): Promise<ScenePoseSnapshot | null>;
+	};
+
+	host._workers = {
+		GameLogicWorker: {
+			postMessage( message ) {
+				harness.runtime.HandleMainMessage( message );
+			},
+		},
+	};
+	const view = mount( GameHost, {
+		attachTo: document.body,
+		props: { url: `${ GameOrigin }/` },
+	} );
+
+	try {
+		const frame = view.get( "iframe" ).element as HTMLIFrameElement;
+		const child = frame.contentWindow!;
+		const parent = child.parent as Window;
+
+		expect( child.location.search ).toContain( "cseEditorOrigin=" );
+		expect( window.location.origin )
+			.toBe( "http://127.0.0.1:4173" );
+		// jsdom's iframe parent is not the editor window object. The browser
+		// fills origin and source; the reply is delivered to the editor.
+		vi.spyOn( child, "postMessage" ).mockImplementation( ( data ) => {
+			Deliver( child, data, window.location.origin, parent );
+		} );
+		vi.spyOn( parent, "postMessage" ).mockImplementation( ( data ) => {
+			Deliver( window, data, GameOrigin, child );
+		} );
+		LinkEditorPreview( {
+			PauseFrames: () => Promise.resolve(),
+			ResumeFrames: () => undefined,
+			CaptureAuthoredPoses: () => host.CaptureAuthoredPoses(),
+		}, child );
+		expect( view.emitted( "previewReady" ) ).toHaveLength( 1 );
+		await view.setProps( { poseRequest: { id: 4 } } );
+		await vi.waitFor( () => {
+			expect( view.emitted( "previewPoses" ) ).toHaveLength( 1 );
+		} );
+		const first = view.emitted( "previewPoses" )![0]![0] as {
+			id: number; snapshot: ScenePoseSnapshot;
+		};
+		const saved = [
+			{ Name: "Lamp" }, { Name: "Box", LocalId: "box" },
+		];
+
+		expect( first.id ).toBe( 4 );
+		expect( first.snapshot.sceneId ).toBe( "axes" );
+		expect( first.snapshot.entities[0]?.pose )
+			.toEqual( [2, 4, 3, 0, 0, 0, 1] );
+		expect( first.snapshot.entities[1] ).toMatchObject( {
+			sourceIndex: 1, localEntityId: "box",
+			pose: [0, 0, 0, 0, 0, 0, 1],
+		} );
+		expect( MatchLivePoses( first.snapshot, "axes", saved ) )
+			.toEqual( [
+				{
+					Name: "Lamp", Position: [2, 3, -4],
+					Rotation: [0, 0, 0, 1],
+				},
+				{
+					Name: "Box", Position: [0, 0, 0],
+					Rotation: [0, 0, 0, 1],
+				},
+			] );
+		harness.runtime.Context.World.FindByName( "Lamp" )!.Destroy();
+		await view.setProps( { poseRequest: { id: 5 } } );
+		await vi.waitFor( () => {
+			expect( view.emitted( "previewPoses" ) ).toHaveLength( 2 );
+		} );
+		const second = view.emitted( "previewPoses" )![1]![0] as {
+			id: number; snapshot: ScenePoseSnapshot;
+		};
+
+		expect( second.id ).toBe( 5 );
+		expect( second.snapshot.entities ).toEqual( [{
+			sourceIndex: 1, localEntityId: "box",
+			pose: [0, 0, 0, 0, 0, 0, 1],
+		}] );
+		expect( MatchLivePoses( second.snapshot, "axes", saved )
+			?.map( ( pose ) => pose.Name ) ).toEqual( ["Box"] );
+	} finally {
+		view.unmount();
+	}
+} );
