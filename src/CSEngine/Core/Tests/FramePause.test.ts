@@ -168,3 +168,24 @@ it( "tries to resume physics if sending to logic fails", async () => {
 		vi.useRealTimers();
 	}
 } );
+
+
+it( "attempts physics resume even when logic resume fails", async () => {
+	const logic = new FakeWorker();
+	const physics = new FakeWorker();
+	const control = new FramePause(
+		logic as unknown as Worker, physics as unknown as Worker,
+	);
+	const paused = control.Pause();
+
+	logic.Reply( 1 );
+	await paused;
+	vi.spyOn( logic, "postMessage" ).mockImplementation( () => {
+		throw new Error( "logic unavailable" );
+	} );
+	expect( () => control.Resume() ).toThrow( "logic unavailable" );
+	expect( physics.messages.at( -1 ) ).toEqual( {
+		type: PhysicsMsg.SetRunning, running: true,
+	} );
+	control.Dispose();
+} );

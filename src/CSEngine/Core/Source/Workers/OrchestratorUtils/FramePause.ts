@@ -103,12 +103,30 @@ export class FramePause {
 			clearTimeout( pending.timer );
 		}
 		pending?.reject( new Error( "The pause was cancelled" ) );
-		this._logic.postMessage(
-			{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
-		);
-		this._physics?.postMessage(
-			{ type: PhysicsMsg.SetRunning, running: true },
-		);
+		let error: unknown;
+		let failed = false;
+
+		try {
+			this._logic.postMessage(
+				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
+			);
+		} catch ( cause ) {
+			error = cause;
+			failed = true;
+		}
+		try {
+			this._physics?.postMessage(
+				{ type: PhysicsMsg.SetRunning, running: true },
+			);
+		} catch ( cause ) {
+			if ( !failed ) {
+				error = cause;
+			}
+			failed = true;
+		}
+		if ( failed ) {
+			throw error;
+		}
 	}
 
 	private TryResumeWorkers(): void {
