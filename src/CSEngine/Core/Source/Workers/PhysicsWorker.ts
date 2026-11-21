@@ -22,6 +22,8 @@ let renderSnapshots: PhysicsSnapshotSender | null = null;
 let physicsEpoch = 0;
 let gameLogicPort: MessagePort | null = null;
 let running = false;
+/** Desired loop state, including commands received while the bridge loads. */
+let requestedRunning = true;
 let fixedTimestepMs = 1000 / 60;
 
 // Commands that arrive before the wasm module has finished booting (GameLogic
@@ -235,6 +237,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 }
 
 function SetRunning( next: boolean ): void {
+	requestedRunning = next;
 	running = next;
 	if ( loopHandle !== null ) {
 		clearInterval( loopHandle );
@@ -279,6 +282,7 @@ function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
 function InitializeWorld(
 	message: MainToPhysicsMessage & { type: PhysicsMsg.Init; },
 ): void {
+	requestedRunning = true;
 	gameLogicPort = message.gameLogicPort;
 	physicsEpoch = 0;
 	renderSnapshots = message.renderPort
@@ -349,7 +353,7 @@ function InitializeWorld(
 				HandleGameLogicMessage( queuedMessage );
 			}
 
-			SetRunning( true );
+			SetRunning( requestedRunning );
 		} )
 		.catch( ( error ) => {
 			clearTimeout( watchdog );

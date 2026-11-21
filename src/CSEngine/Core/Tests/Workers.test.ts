@@ -1200,6 +1200,24 @@ describe( "PhysicsWorker", () => {
 		},
 	);
 
+	it( "keeps a stop requested while physics is loading until resumed", async () => {
+		let finishLoading!: ( bridge: unknown ) => void;
+		const port = await Start( () => new Promise( ( resolve ) => {
+			finishLoading = resolve;
+		} ) );
+		init( port );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		finishLoading( {} );
+		await flush();
+		expect( ( port.sent as { state: PhysState; }[] ).some( ( message ) => message.state === PhysState.Ready ) ).toBe( true );
+		advance( 100 );
+		expect( steps( port ) ).toHaveLength( 0 );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
+		advance( 30 );
+		expect( steps( port ).length ).toBeGreaterThan( 0 );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+	} );
+
 	it( "a step that throws is logged and stops the simulation", async () => {
 		const log = SilenceConsole();
 		const port = await Start( () => Promise.resolve( {} ) );
