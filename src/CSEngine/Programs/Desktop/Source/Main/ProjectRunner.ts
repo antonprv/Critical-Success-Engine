@@ -559,8 +559,10 @@ export class ProjectRunner {
 		const port = await FreePort();
 		if (this._disposed) throw new Error("The project runner is closed");
 		const url = `http://127.0.0.1:${port}/`;
+		// The editor can already be using this install. Starting a server must not replace its dependencies.
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
-			cwd, env: { ...process.env, ...env }, stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
+			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
+			stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
 		const ready = this.WaitForDev(file, child, url);
 		this._dev.set(file, { Process: child, Url: url, Ready: ready });

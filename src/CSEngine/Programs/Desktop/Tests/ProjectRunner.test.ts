@@ -199,6 +199,7 @@ describe( "ProjectRunner: running", () => {
 		const [first, second] = await Promise.all( [runner.PrepareGamePreview( file ), runner.PrepareGamePreview( file )] );
 		expect( first ).toBe( second );
 		expect( calls ).toHaveLength( 1 );
+		expect( calls[0]!.options.env ).toMatchObject( { PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" } );
 		expect( open ).not.toHaveBeenCalled();
 		expect( ( await Fetch( first, "/" ) ).body ).toBe( "dev" );
 		await expect( runner.PrepareGamePreview( join( sandbox, "missing.cseproject" ) ) ).rejects.toThrow( "does not exist" );
