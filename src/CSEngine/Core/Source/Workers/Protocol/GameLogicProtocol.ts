@@ -54,3 +54,8 @@ export type MainToGameLogicMessage =
 	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
 	/** Use a new token each time; wait for its physics stop before freezing. */
 	| { type: GameLogicMsg.AwaitPhysicsPause; token: number; };
+
+/** Sent once the physics barrier and frame stop have completed. */
+export type GameLogicToMainMessage = {
+	type: "frame-pause-ready"; token: number;
+};

@@ -168,6 +168,7 @@ describe( "GameLogicWorker", () => {
 			};
 			scripts: ( () => Promise<unknown> ) | null;
 			handled: unknown[];
+			OnFramePauseReady: ( token: number ) => void;
 		}[] = [];
 		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
 			GameLogicRuntime: class {
@@ -233,6 +234,10 @@ describe( "GameLogicWorker", () => {
 			instances[0]!.Context.Input.CapturePlayerInput = true;
 			expect( perf.Info() ).toEqual( {
 				readinessVersion: 1, sceneId: "level", loading: false, playing: true,
+			} );
+			instances[0]!.OnFramePauseReady( 17 );
+			expect( fakeSelf.posted.at( -1 )?.message ).toEqual( {
+				type: "frame-pause-ready", token: 17,
 			} );
 		},
 	);

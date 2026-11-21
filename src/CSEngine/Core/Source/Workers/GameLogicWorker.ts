@@ -19,8 +19,11 @@ import { ScriptsWasmUrl } from "./Common/ScriptsWasmUrl";
 import {
 	EngineModules, GameProject, HasCSharpScripts, InstalledPlugins,
 } from "../Project";
-import type { MainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
+import type {
+	GameLogicToMainMessage, MainToGameLogicMessage,
+} from "./Protocol/GameLogicProtocol";
 import { GameLogicMsg } from "./Common/CommonEnums";
+import { WorkerScope } from "./Common/WorkerScope";
 
 /**
  * Thin shell: starts this thread's modules (the engine, then the project with
@@ -144,6 +147,12 @@ self.addEventListener(
 					engine.Installers,
 				);
 				runtime.StartScene = message.startScene ?? null;
+				runtime.OnFramePauseReady = ( token ) => {
+					const reply: GameLogicToMainMessage = {
+						type: "frame-pause-ready", token,
+					};
+					WorkerScope().postMessage( reply );
+				};
 				const context = runtime.Context;
 
 				ExposePerf( "GameLogic", runtime.Perf, () => ( {
