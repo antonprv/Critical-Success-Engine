@@ -527,8 +527,8 @@ export class EditorForm extends Form {
 			? MatchLivePoses(parsed, sceneId, order)
 			: null;
 		if (!matched) { this.ClearLiveOverlay(); return; }
-		this._liveOverlay = matched.length > 0;
-		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", JSON.stringify(matched));
+		this._liveOverlay = true;
+		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", JSON.stringify({ hideMissing: true, poses: matched }));
 	}
 
 	private ClearLiveOverlay(): void {

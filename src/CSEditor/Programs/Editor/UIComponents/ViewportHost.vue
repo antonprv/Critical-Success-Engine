@@ -87,13 +87,21 @@ const ViewportHost = defineComponent({
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
 			catch { return []; }
 		};
-		const live = (): LiveViewportPose[] | null => {
+		const live = (): { poses: LiveViewportPose[] | null; hideMissing: boolean } => {
 			try {
 				const value = JSON.parse(props.livePoses) as unknown;
-				return Array.isArray(value) ? value as LiveViewportPose[] : null;
-			} catch { return null; }
+				if (Array.isArray(value)) return { poses: value as LiveViewportPose[], hideMissing: false };
+				if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
+					const body = value as { poses: LiveViewportPose[]; hideMissing?: unknown };
+					return { poses: body.poses, hideMissing: body.hideMissing === true };
+				}
+			} catch { /* An unreadable overlay leaves the authored marks in place. */ }
+			return { poses: null, hideMissing: false };
 		};
-		const shown = (): ViewportMark[] => ApplyLiveMarks(marks(), live());
+		const shown = (): ViewportMark[] => {
+			const overlay = live();
+			return ApplyLiveMarks(marks(), overlay.poses, overlay.hideMissing);
+		};
 		const poseKey = (): string => {
 			const model = marks().find((mark) => mark.Name === props.selected)?.Model;
 			return JSON.stringify([props.selected, model?.RootUrl, model?.Filename]);

@@ -67,5 +67,12 @@ describe("live pose snapshots", () => {
 		expect(marks[1]?.X).toBe(4);
 		expect(ApplyLiveMarks(marks, [])).toEqual(marks);
 		expect(ApplyLiveMarks(marks, null)).toEqual(marks);
+		const hidden = ApplyLiveMarks(marks, [
+			{ Name: "Box", Position: [8, 9, 10], Rotation: [0, 0, 0, 1] },
+		], true);
+		expect(hidden.map((mark) => mark.Name)).toEqual(["Box"]);
+		expect(hidden[0]).toMatchObject({ X: 8, Y: 9, Z: 10, Parent: "Lamp" });
+		expect(ApplyLiveMarks(marks, [], true)).toEqual([]);
+		expect(marks).toHaveLength(2);
 	});
 });

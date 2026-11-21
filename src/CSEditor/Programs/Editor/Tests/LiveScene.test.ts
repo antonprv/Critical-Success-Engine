@@ -105,7 +105,7 @@ describe("live scene poses", () => {
 			host.Events.Emit("previewReady");
 			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
 			const request = () => host.Properties["poseRequest"] as { id: number } | null;
-			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { Name: string; Position: number[]; }[];
+			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { hideMissing?: boolean; poses?: { Name: string; Position: number[]; }[]; };
 			const firstId = request()!.id;
 			const good = {
 				sceneId: "axes",
@@ -115,14 +115,14 @@ describe("live scene poses", () => {
 				],
 			};
 			pose(firstId, good);
-			expect(live()).toEqual([
+			expect(live()).toEqual({ hideMissing: true, poses: [
 				{ Name: "Lamp", Position: [2, 3, -4], Rotation: [0, 0, 0, 1] },
 				{ Name: "Box", Position: [0, 1, 0], Rotation: [0, 0, 0, 1] },
-			]);
+			] });
 			await wait(200);
 			const held = request()!.id;
 			pose(held, null);
-			expect(live()[0]?.Position).toEqual([2, 3, -4]);
+			expect(live().poses?.[0]?.Position).toEqual([2, 3, -4]);
 			await wait(200);
 			pose(request()!.id, { ...good, sceneId: "other" });
 			expect(live()).toEqual([]);
@@ -137,9 +137,14 @@ describe("live scene poses", () => {
 				sceneId: "axes",
 				entities: [{ sourceIndex: 1, pose: [5, 6, 7, 0, 0, 0, 1] }],
 			});
-			expect(live()).toEqual([{ Name: "Box", Position: [5, 7, -6], Rotation: [0, 0, 0, 1] }]);
+			expect(live()).toEqual({ hideMissing: true, poses: [{ Name: "Box", Position: [5, 7, -6], Rotation: [0, 0, 0, 1] }] });
 			const before = viewport.Properties["marks"];
 			viewport.Events.Emit("transform", JSON.stringify({ Name: "Box", Position: [9, 9, 9] }));
+			expect(viewport.Properties["marks"]).toBe(before);
+			await wait(200);
+			pose(request()!.id, { sceneId: "axes", entities: [] });
+			expect(live()).toEqual({ hideMissing: true, poses: [] });
+			viewport.Events.Emit("transform", JSON.stringify({ Name: "Lamp", Position: [9, 9, 9] }));
 			expect(viewport.Properties["marks"]).toBe(before);
 			first.form.Stop();
 			expect(live()).toEqual([]);

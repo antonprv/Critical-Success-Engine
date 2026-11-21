@@ -75,11 +75,19 @@ export function ReadLiveSnapshot(value: unknown): LivePoseSnapshot | null {
 	return snapshot as LivePoseSnapshot;
 }
 
-/** Overlay verified poses on viewport marks. An empty list leaves the marks unchanged. */
-export function ApplyLiveMarks(marks: readonly ViewportMark[], poses: readonly LiveViewportPose[] | null): ViewportMark[] {
-	if (!poses || poses.length === 0) return [...marks];
+/**
+ * Overlay verified poses on viewport marks.
+ * An empty list leaves the marks unchanged.
+ * hideMissing drops marks the verified snapshot did not include. The saved scene stays intact.
+ */
+export function ApplyLiveMarks(
+	marks: readonly ViewportMark[],
+	poses: readonly LiveViewportPose[] | null,
+	hideMissing = false,
+): ViewportMark[] {
+	if (!poses || (poses.length === 0 && !hideMissing)) return [...marks];
 	const byName = new Map(poses.map((pose) => [pose.Name, pose]));
-	return marks.map((mark) => {
+	const shown = marks.map((mark) => {
 		const pose = byName.get(mark.Name);
 		if (!pose) return { ...mark };
 		return {
@@ -90,4 +98,5 @@ export function ApplyLiveMarks(marks: readonly ViewportMark[], poses: readonly L
 			Rotation: [pose.Rotation[0], pose.Rotation[1], pose.Rotation[2], pose.Rotation[3]],
 		};
 	});
+	return hideMissing ? shown.filter((mark) => byName.has(mark.Name)) : shown;
 }
