@@ -4,6 +4,8 @@
 import { GameLogicMsg, PhysicsMsg } from "../Common/CommonEnums";
 import type { GameLogicToMainMessage } from "../Protocol/GameLogicProtocol";
 
+const PauseTimeoutMs = 10000;
+
 /**
  * Coordinates frame updates and physics; this does not pause audio or SDF work.
  */
@@ -11,7 +13,8 @@ export class FramePause {
 	private _nextToken = 0;
 
 	private _pending: { token: number; promise: Promise<void>;
-		resolve: () => void; reject: ( error: Error ) => void; } | null = null;
+		resolve: () => void; reject: ( error: Error ) => void;
+		timer: ReturnType<typeof setTimeout>; } | null = null;
 
 	private _paused = false;
 
@@ -27,6 +30,7 @@ export class FramePause {
 			|| event.data.token !== pending.token ) {
 			return;
 		}
+		clearTimeout( pending.timer );
 		this._pending = null;
 		this._paused = true;
 		pending.resolve();
@@ -58,7 +62,16 @@ export class FramePause {
 			resolve = done; reject = fail;
 		} );
 
-		this._pending = { token, promise, resolve, reject };
+		const timer = setTimeout( () => {
+			if ( this._pending?.token !== token ) {
+				return;
+			}
+			this._pending = null;
+			this.TryResumeWorkers();
+			reject( new Error( "The pause timed out" ) );
+		}, PauseTimeoutMs );
+
+		this._pending = { token, promise, resolve, reject, timer };
 		try {
 			this._logic.postMessage(
 				{ type: GameLogicMsg.AwaitPhysicsPause, token },
@@ -67,17 +80,9 @@ export class FramePause {
 				type: PhysicsMsg.SetRunning, running: false, pauseToken: token,
 			} );
 		} catch ( error ) {
+			clearTimeout( timer );
 			this._pending = null;
-			try {
-				this._logic.postMessage(
-					{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
-				);
-				this._physics?.postMessage(
-					{ type: PhysicsMsg.SetRunning, running: true },
-				);
-			} catch {
-				/* A closed worker cannot be resumed. */
-			}
+			this.TryResumeWorkers();
 			reject(
 				error instanceof Error ? error : new Error( String( error ) ),
 			);
@@ -94,6 +99,9 @@ export class FramePause {
 
 		this._pending = null;
 		this._paused = false;
+		if ( pending ) {
+			clearTimeout( pending.timer );
+		}
 		pending?.reject( new Error( "The pause was cancelled" ) );
 		this._logic.postMessage(
 			{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
@@ -103,12 +111,32 @@ export class FramePause {
 		);
 	}
 
+	private TryResumeWorkers(): void {
+		try {
+			this._logic.postMessage(
+				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
+			);
+		} catch {
+			/* A closed worker cannot be resumed. */
+		}
+		try {
+			this._physics?.postMessage(
+				{ type: PhysicsMsg.SetRunning, running: true },
+			);
+		} catch {
+			/* A closed worker cannot be resumed. */
+		}
+	}
+
 	public Dispose(): void {
 		if ( this._disposed ) {
 			return;
 		}
 		this._disposed = true;
 		this._logic.removeEventListener( "message", this._message );
+		if ( this._pending ) {
+			clearTimeout( this._pending.timer );
+		}
 		this._pending?.reject( new Error( "The game is closed" ) );
 		this._pending = null;
 	}

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { GameLogicMsg, PhysicsMsg } from "../Source/Workers/Common/CommonEnums";
 import { FramePause } from "../Source/Workers/OrchestratorUtils/FramePause";
 
@@ -83,3 +83,88 @@ it(
 		await expect( control.Pause() ).rejects.toThrow( "closed" );
 	},
 );
+
+
+it(
+	"times out, resumes both workers and ignores a late acknowledgement",
+	async () => {
+		vi.useFakeTimers();
+		try {
+			const logic = new FakeWorker();
+			const physics = new FakeWorker();
+			const control = new FramePause(
+				logic as unknown as Worker, physics as unknown as Worker,
+			);
+			const first = control.Pause();
+			const rejected = expect( first ).rejects.toThrow( "timed out" );
+
+			await vi.advanceTimersByTimeAsync( 10000 );
+			await rejected;
+			expect( logic.messages.at( -1 ) ).toEqual( {
+				type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			} );
+			expect( physics.messages.at( -1 ) ).toEqual( {
+				type: PhysicsMsg.SetRunning, running: true,
+			} );
+			const second = control.Pause();
+			let resolved = false;
+
+			void second.then( () => {
+				resolved = true;
+			} );
+			logic.Reply( 1 );
+			await Promise.resolve();
+			expect( resolved ).toBe( false );
+			logic.Reply( 2 );
+			await second;
+			control.Dispose();
+			expect( vi.getTimerCount() ).toBe( 0 );
+		} finally {
+			vi.useRealTimers();
+		}
+	},
+);
+
+
+it( "clears the pending timer when cancelled or disposed", async () => {
+	vi.useFakeTimers();
+	try {
+		const logic = new FakeWorker();
+		const control = new FramePause( logic as unknown as Worker, null );
+		const cancelled = expect( control.Pause() ).rejects
+			.toThrow( "cancelled" );
+
+		control.Resume();
+		await cancelled;
+		expect( vi.getTimerCount() ).toBe( 0 );
+		const closed = expect( control.Pause() ).rejects.toThrow( "closed" );
+
+		control.Dispose();
+		await closed;
+		expect( vi.getTimerCount() ).toBe( 0 );
+	} finally {
+		vi.useRealTimers();
+	}
+} );
+
+it( "tries to resume physics if sending to logic fails", async () => {
+	vi.useFakeTimers();
+	try {
+		const logic = new FakeWorker();
+		const physics = new FakeWorker();
+		const control = new FramePause(
+			logic as unknown as Worker, physics as unknown as Worker,
+		);
+		vi.spyOn( logic, "postMessage" ).mockImplementation( () => {
+			throw new Error( "logic unavailable" );
+		} );
+		await expect( control.Pause() ).rejects.toThrow( "logic unavailable" );
+		expect( physics.messages ).toEqual( [ {
+			type: PhysicsMsg.SetRunning, running: true,
+		} ] );
+		expect( vi.getTimerCount() ).toBe( 0 );
+		control.Dispose();
+	} finally {
+		vi.useRealTimers();
+	}
+} );
