@@ -15,6 +15,7 @@ import { LinkPageUi } from "./Engine/Core/PageUi";
 import { GameTitle } from "./Ui/Branding";
 import { UiStore } from "./Ui/UiStore";
 import { Logger } from "./Logging/Logger";
+import { LinkEditorPreview } from "./Workers/OrchestratorUtils/EditorPreview";
 
 // Main-thread only - flushes buffered logs to Tools/LogServer.mjs on a timer
 // and on tab close (no-op off localhost). See Logger.ts.
@@ -81,13 +82,14 @@ async function Boot(): Promise<void> {
 	// Orchestrator's own module graph is tiny; the real network+parse cost
 	// happens inside the workers.
 	const { Orchestrator } = await import( "./Workers/Orchestrator" );
-	new Orchestrator(
+	const orchestrator = new Orchestrator(
 		canvas,
 		__DEV__,
 		store,
 		modules.GetModuleChecked<EngineModule>( "Engine" ).Channels,
 		__CSE_CONSOLE__,
 	);
+	LinkEditorPreview( orchestrator );
 
 	// From here on the loading screen is driven by UiWorker (scene loading
 	// progress), not by this file.

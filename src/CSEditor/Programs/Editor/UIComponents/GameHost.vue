@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h } from "vue";
+import { defineComponent, h, onBeforeUnmount, ref, watch } from "vue";
 
 /** Owns one isolated game document until its address is cleared. */
 export default defineComponent({
@@ -10,13 +10,52 @@ export default defineComponent({
 	props: {
 		url: { type: String, default: "" },
 		active: { type: Boolean, default: false },
+		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
 	},
-	setup(props) {
+	emits: ["previewReady", "previewResult"],
+	setup(props, { emit }) {
+		const frame = ref<HTMLIFrameElement | null>(null);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+
+		function Address(): URL | null {
+			try {
+				const url = new URL(props.url);
+				return url.protocol === "http:" && url.hostname === "127.0.0.1"
+					&& !url.username && !url.password ? url : null;
+			} catch { return null; }
+		}
+
+		function Receive(event: MessageEvent): void {
+			if (!frame.value || event.source !== frame.value.contentWindow
+				|| event.origin !== Address()?.origin) return;
+			const result = event.data;
+			if (result?.type === "cse-editor-preview-ready") emit("previewReady");
+			if (result?.type === "cse-editor-preview-result"
+				&& props.pauseRequest && result.id === props.pauseRequest.id && typeof result.ok === "boolean") {
+				clearTimeout(timer);
+				emit("previewResult", result);
+			}
+		}
+
+		window.addEventListener("message", Receive);
+		onBeforeUnmount(() => {
+			clearTimeout(timer);
+			window.removeEventListener("message", Receive);
+		});
+		watch(() => props.pauseRequest, (request) => {
+			clearTimeout(timer);
+			const origin = Address()?.origin;
+			const target = frame.value?.contentWindow;
+			if (!request || !origin || !target) return;
+			timer = setTimeout(() => emit("previewResult", { id: request.id, ok: false }), 12000);
+			target.postMessage({ type: "cse-editor-preview-request", ...request }, origin);
+		}, { flush: "post" });
 		return () => {
-			let address: URL;
-			try { address = new URL(props.url); } catch { return null; }
-			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) return null;
+			const address = Address();
+			if (!address) return null;
+			address.searchParams.set("cseEditorOrigin", window.location.origin);
 			return h("iframe", {
+				ref: frame,
 				title: "Game preview",
 				src: address.href,
 				allow: "cross-origin-isolated; fullscreen; gamepad",

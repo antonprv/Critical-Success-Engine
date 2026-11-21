@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import GameHost from "../UIComponents/GameHost.vue";
 
 it("keeps one isolated game while hidden and destroys it when cleared", async () => {
@@ -21,4 +21,33 @@ it("keeps one isolated game while hidden and destroys it when cleared", async ()
 	await view.setProps({ url: "https://example.com/" });
 	expect(view.find("iframe").exists()).toBe(false);
 	view.unmount();
+});
+
+it("sends pause requests and accepts replies only from the preview", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const view = mount(GameHost, {
+		attachTo: document.body, props: { url: origin },
+	});
+	try {
+		const child = view.get("iframe").element.contentWindow!;
+		const post = vi.spyOn(child, "postMessage");
+		const ready = { type: "cse-editor-preview-ready" };
+		const reply = { type: "cse-editor-preview-result", id: 7, ok: true };
+		const receive = (data: unknown, source: Window, sender: string) => {
+			window.dispatchEvent(new MessageEvent("message", { data, source, origin: sender }));
+		};
+		receive(ready, child, "http://127.0.0.1:4322");
+		expect(view.emitted("previewReady")).toBeUndefined();
+		receive(ready, child, origin);
+		expect(view.emitted("previewReady")).toHaveLength(1);
+		await view.setProps({ pauseRequest: { id: 7, paused: true } });
+		expect(post).toHaveBeenCalledWith(
+			{ type: "cse-editor-preview-request", id: 7, paused: true }, origin,
+		);
+		receive(reply, window, origin);
+		receive({ ...reply, id: 6 }, child, origin);
+		expect(view.emitted("previewResult")).toBeUndefined();
+		receive(reply, child, origin);
+		expect(view.emitted("previewResult")).toEqual([[reply]]);
+	} finally { view.unmount(); }
 });

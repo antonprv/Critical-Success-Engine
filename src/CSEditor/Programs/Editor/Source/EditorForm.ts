@@ -77,10 +77,11 @@ interface CodeSurface {
 }
 
 interface ProjectProp {
-	SetProp(key: string, value: string | boolean): void;
+	SetProp(key: string, value: string | boolean | PreviewPauseRequest | null): void;
 }
 
 type PlayState = "stopped" | "starting" | "open";
+type PreviewPauseRequest = { id: number; paused: boolean };
 
 /**
  * The editor shell. Workspace buttons sit in the center of the menu.
@@ -93,6 +94,9 @@ export class EditorForm extends Form {
 	private _codePath = "";
 	private _play: PlayState = "stopped";
 	private _playRequest = 0;
+	private _previewPaused: boolean | null = null;
+	private _pauseId = 0;
+	private _pauseRequest: PreviewPauseRequest | null = null;
 	private _projectFile: string | null = null;
 	private _projectVersion = 0;
 	private _console = false;
@@ -143,6 +147,13 @@ export class EditorForm extends Form {
 		this.On("CodeHost", "message", (message) => this.Status(String(message)));
 		this.On("BtnPlay", "click", () => void this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
+		this.On("GameHost", "previewReady", () => {
+			if (this._play !== "open") return;
+			this._previewPaused = false;
+			this.ClearPauseRequest();
+			this.SyncPlay();
+		});
+		this.On("GameHost", "previewResult", (result) => this.FinishPause(result as { id: number; ok: boolean }));
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("BtnMove", "click", () => this.SetTool("move"));
 		this.On("BtnSelect", "click", () => this.SetTool("select"));
@@ -424,14 +435,36 @@ export class EditorForm extends Form {
 		}
 	}
 
-	/** Simulation pause is not connected yet. */
 	public Pause(): void {
-		this.Status("Pausing the game is not available yet.");
+		if (this._play !== "open" || this._previewPaused === null || this._pauseRequest) return;
+		const request = { id: ++this._pauseId, paused: !this._previewPaused };
+		this._pauseRequest = request;
+		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", request);
+		this.SyncPlay();
+		this.Status(request.paused ? "Pausing game..." : "Resuming game...");
+	}
+
+	private FinishPause(result: { id: number; ok: boolean }): void {
+		const request = this._pauseRequest;
+		if (this._play !== "open" || !request || result.id !== request.id) return;
+		this.ClearPauseRequest();
+		this._previewPaused = result.ok ? request.paused : null;
+		this.SyncPlay();
+		this.Status(result.ok
+			? request.paused ? "Game paused." : "Game resumed."
+			: "Could not confirm the game state. Stop and reopen the preview.");
+	}
+
+	private ClearPauseRequest(): void {
+		this._pauseRequest = null;
+		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", null);
 	}
 
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
 		this._playRequest++;
+		this._previewPaused = null;
+		this.ClearPauseRequest();
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._play = "stopped";
 		this.SyncPlay();
@@ -441,7 +474,9 @@ export class EditorForm extends Form {
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
 		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._play === "stopped" && this._projectFile !== null && typeof host?.projects?.PrepareGamePreview === "function");
 		this.Widget<ButtonController>("BtnStop").SetEnabled(this._play !== "stopped");
-		this.Widget<ButtonController>("BtnPause").SetEnabled(false);
+		const pause = this.Widget<ButtonController>("BtnPause");
+		pause.Label = this._previewPaused ? "Resume" : "Pause";
+		pause.SetEnabled(this._play === "open" && this._previewPaused !== null && !this._pauseRequest);
 		this.Widget<LabelController>("PageScene").Label = "Scene";
 		const tab = this.Widget<WindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
 		const label = this._play === "starting" ? "Starting game preview..." : "Game preview is not available yet.";
@@ -1129,6 +1164,8 @@ export class EditorForm extends Form {
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
 		this._playRequest++;
+		this._previewPaused = null;
+		this.ClearPauseRequest();
 		this._play = "stopped";
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectFile = null;
