@@ -49,4 +49,6 @@ export type MainToGameLogicMessage =
 		/** The SDF worker (SdfClient's messages), if there is one. */
 		sdfPort?: MessagePort;
 	}
-	| { type: GameLogicMsg.Input; event: InputEvent; };
+	| { type: GameLogicMsg.Input; event: InputEvent; }
+	/** Controls frame-driven hooks only; physics must be stopped separately. */
+	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; };

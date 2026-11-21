@@ -30,6 +30,7 @@ import {
 import {
 	PhysOpType,
 	PhysState,
+	GameLogicMsg,
 	RenderMsg,
 	RendOpType,
 	UiMsg,
@@ -42,6 +43,63 @@ describe( "GameLogicRuntime", () => {
 
 	beforeEach( () => {
 		harness = new Harness( CreateRegistry() );
+	} );
+
+	it( "suspends frame updates while answering render requests", async () => {
+		let updates = 0;
+		class Probe extends Component {
+			public override Update(): void {
+				updates++;
+			}
+		}
+		const registry = new SceneRegistry().Register( {
+			id: "probe", name: "Probe", description: "",
+			entities: [Ent( "Probe", [Comp( Probe )] )],
+		} );
+		harness = new Harness( registry );
+		await harness.BootToScene();
+		let now = 1000;
+		const clock = vi.spyOn( performance, "now" )
+			.mockImplementation( () => now );
+
+		try {
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: 1 },
+			);
+			const time = harness.runtime.Context.Time;
+			const elapsed = time.Elapsed;
+			const count = time.FrameCount;
+			expect( updates ).toBe( 1 );
+			harness.runtime.HandleMainMessage(
+				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: true },
+			);
+			harness.ClearSent();
+			now += 5000;
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: 2 },
+			);
+			expect( updates ).toBe( 1 );
+			expect( time.Elapsed ).toBe( elapsed );
+			expect( time.FrameCount ).toBe( count );
+			expect( time.Delta ).toBe( 0 );
+			expect( harness.render.sent ).toContainEqual(
+				expect.objectContaining( {
+					operation: RendOpType.Frame, frameId: 2,
+				} ),
+			);
+			harness.runtime.HandleMainMessage(
+				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
+			);
+			now += 5000;
+			harness.render.Receive(
+				{ type: RenderMsg.FrameRequest, frameId: 3 },
+			);
+			expect( updates ).toBe( 2 );
+			expect( time.Delta ).toBe( 0 );
+			expect( time.Elapsed ).toBe( elapsed );
+		} finally {
+			clock.mockRestore();
+		}
 	} );
 
 	it(

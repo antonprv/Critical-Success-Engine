@@ -158,6 +158,8 @@ export class GameLogicRuntime {
 
 	private _lastFrameMs: number | null = null;
 
+	private _frameUpdatesPaused = false;
+
 	private _bootStarted = false;
 
 	private readonly _loadScripts: ScriptsLoader | null;
@@ -341,6 +343,12 @@ export class GameLogicRuntime {
 	public HandleMainMessage( message: MainToGameLogicMessage ): void {
 		if ( message.type === GameLogicMsg.Input ) {
 			this.HandleInput( message.event );
+		}
+		else if ( message.type === GameLogicMsg.SetFrameUpdatesPaused ) {
+			if ( this._frameUpdatesPaused !== message.paused ) {
+				this._frameUpdatesPaused = message.paused;
+				this._lastFrameMs = null;
+			}
 		}
 	}
 
@@ -702,6 +710,14 @@ export class GameLogicRuntime {
 				undefined, undefined, true,
 			);
 			this._lastFrameMs = now;
+			return;
+		}
+
+		if ( this._frameUpdatesPaused ) {
+			this._time.Delta = 0;
+			this._lastFrameMs = now;
+			this.PostFrame( frameId, physicsEpoch );
+			this._input.EndFrame();
 			return;
 		}
 

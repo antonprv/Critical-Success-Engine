@@ -215,6 +215,7 @@ export const enum SdfMsg {
 export const enum GameLogicMsg {
 	Init = 0,
 	Input,
+	SetFrameUpdatesPaused,
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */
