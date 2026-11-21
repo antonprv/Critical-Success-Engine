@@ -85,6 +85,34 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("starts and stops one game preview, including cancellation during startup", async () => {
+		let finish!: (url: string) => void;
+		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			first.form.ShowTab("game");
+			const host = first.doc.Controller<{ Properties: Record<string, unknown>; }>("GameHost");
+			const play = first.form.Play();
+			expect(first.doc.Controller<{ Enabled: boolean; }>("BtnStop").Enabled).toBe(true);
+			first.form.Stop();
+			finish("http://127.0.0.1:1234/");
+			await play;
+			expect(host.Properties["url"]).toBe("");
+			const next = first.form.Play();
+			finish("http://127.0.0.1:1234/");
+			await next;
+			expect(host.Properties["url"]).toBe("http://127.0.0.1:1234/");
+			expect(first.doc.Controller<{ Enabled: boolean; }>("BtnPause").Enabled).toBe(false);
+			first.form.Stop();
+			expect(host.Properties["url"]).toBe("");
+			prepare.mockResolvedValueOnce("https://example.com/");
+			await first.form.Play();
+			expect(host.Properties["url"]).toBe("");
+			expect(Status(first.doc)).toContain("invalid address");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
 	it("prepares the current project's game through the desktop host and rejects stale results", async () => {
 		const prepare = vi.fn(async (_file: string) => "http://127.0.0.1:1234/");
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });

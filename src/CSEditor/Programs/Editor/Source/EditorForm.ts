@@ -80,7 +80,7 @@ interface ProjectProp {
 	SetProp(key: string, value: string | boolean): void;
 }
 
-type PlayState = "stopped" | "running" | "paused";
+type PlayState = "stopped" | "starting" | "open";
 
 /**
  * The editor shell. Workspace buttons sit in the center of the menu.
@@ -92,6 +92,7 @@ export class EditorForm extends Form {
 	private _toolPluginId = "";
 	private _codePath = "";
 	private _play: PlayState = "stopped";
+	private _playRequest = 0;
 	private _projectFile: string | null = null;
 	private _projectVersion = 0;
 	private _console = false;
@@ -140,7 +141,7 @@ export class EditorForm extends Form {
 		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
 		this.On("CodeHost", "message", (message) => this.Status(String(message)));
-		this.On("BtnPlay", "click", () => this.Play());
+		this.On("BtnPlay", "click", () => void this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("BtnMove", "click", () => this.SetTool("move"));
@@ -396,39 +397,57 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	/** The game preview is unavailable until a runtime is connected. */
-	public Play(): void {
-		this.Status("Game preview is not available yet.");
+	/** Opens an isolated copy of the current game. */
+	public async Play(): Promise<void> {
+		if (this._play !== "stopped") return;
+		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
+		if (!this._projectFile || typeof host?.projects?.PrepareGamePreview !== "function") {
+			this.Status("Game preview is not available yet.");
+			return;
+		}
+		const request = ++this._playRequest;
+		this._play = "starting";
+		this.SyncPlay();
+		try {
+			const url = await this.PrepareGamePreview();
+			if (request !== this._playRequest) return;
+			const address = new URL(url);
+			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) throw new Error("The game server returned an invalid address.");
+			this.Widget<ProjectProp>("GameHost").SetProp("url", address.href);
+			this._play = "open";
+			this.SyncPlay();
+		} catch (error) {
+			if (request !== this._playRequest) return;
+			this._play = "stopped";
+			this.SyncPlay();
+			this.Status(`Could not open game preview: ${(error as Error).message}`);
+		}
 	}
 
-	/** Holds the running game so Scene can move through the frozen world. */
+	/** Simulation pause is not connected yet. */
 	public Pause(): void {
-		if (this._play !== "running") return;
-		this._play = "paused";
-		this.SyncPlay();
+		this.Status("Pausing the game is not available yet.");
 	}
 
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
-		if (this._play === "stopped") return;
+		this._playRequest++;
+		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._play = "stopped";
 		this.SyncPlay();
 	}
 
 	private SyncPlay(): void {
-		this.Widget<ButtonController>("BtnPlay").SetEnabled(false);
+		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
+		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._play === "stopped" && this._projectFile !== null && typeof host?.projects?.PrepareGamePreview === "function");
 		this.Widget<ButtonController>("BtnStop").SetEnabled(this._play !== "stopped");
-		this.Widget<ButtonController>("BtnPause").SetEnabled(this._play === "running");
-		const scene = this._play === "running"
-			? "Scene. The game is running: fly, move objects, and watch them in the Inspector."
-			: this._play === "paused"
-				? "Scene. The game is paused: fly, move objects, and watch them in the Inspector."
-				: "Scene";
-		this.Widget<LabelController>("PageScene").Label = scene;
-		const game = this._play === "running" ? "Game running" : this._play === "paused" ? "Game paused" : "Game";
-		this.Widget<LabelController>("PageGame").Label = "Game preview is not available yet.";
+		this.Widget<ButtonController>("BtnPause").SetEnabled(false);
+		this.Widget<LabelController>("PageScene").Label = "Scene";
 		const tab = this.Widget<WindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
-		this.Status(tab === "game" ? game : this._play === "stopped" ? "Scene" : scene);
+		const label = this._play === "starting" ? "Starting game preview..." : "Game preview is not available yet.";
+		this.Widget<LabelController>("PageGame").Label = label;
+		this.Widget<LabelController>("PageGame").SetVisible(tab === "game" && this._play !== "open");
+		this.Status(tab === "game" ? this._play === "starting" ? label : "Game" : "Scene");
 	}
 
 	/** One workspace fills the shell. Monaco mounts only in Code. */
@@ -1109,6 +1128,8 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._playRequest++;
+		this._play = "stopped";
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectFile = null;
 		this._projectVersion++;
@@ -1117,6 +1138,7 @@ export class EditorForm extends Form {
 		this._types = [];
 		this._content = [];
 		this._source = [];
+		this.SyncPlay();
 		this.UseOutline([]);
 		this.Widget<WindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
@@ -1235,8 +1257,10 @@ export class EditorForm extends Form {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string): void {
 		if (!name) return;
+		this.Stop();
 		this._projectVersion++;
 		this._projectFile = typeof projectFile === "string" && projectFile.length > 0 ? projectFile : null;
+		this.SyncPlay();
 		this._content = [...content];
 		this._source = [...source];
 		this.ShowEntity();
