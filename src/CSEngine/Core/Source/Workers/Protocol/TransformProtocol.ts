@@ -15,7 +15,7 @@ export type FlatTransform = [
 /**
  * Float64 slots per entity in a render transform batch (GameLogic -> Render).
  */
-// [entityId, posX, posY, posZ, quatX, quatY, quatZ, quatW]
+// [renderSlot, posX, posY, posZ, quatX, quatY, quatZ, quatW]
 export const TRANSFORM_STRIDE = 8;
 
 /**
