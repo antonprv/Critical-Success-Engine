@@ -160,6 +160,13 @@ export class GameLogicRuntime {
 
 	private _frameUpdatesPaused = false;
 
+	private _awaitPhysicsPause: number | null = null;
+
+	private _lastPhysicsPause: number | null = null;
+
+	/** The requested frame stop has passed the physics message queue. */
+	public OnFramePauseReady: ( ( token: number ) => void ) | null = null;
+
 	private _bootStarted = false;
 
 	private readonly _loadScripts: ScriptsLoader | null;
@@ -300,6 +307,10 @@ export class GameLogicRuntime {
 			epoch,
 		);
 		this._physics.OnReady = () => this._physicsReadyResolve?.();
+		this._physics.OnPaused = ( token ) => {
+			this._lastPhysicsPause = token;
+			this.TryFinishPause();
+		};
 		if ( SdfGameLogicPart && PhysicsPart ) {
 			this._physics.OnSdfState = ( step, epoch, state ) => (
 				this._sdf.ApplyPhysicsState( step, epoch, state )
@@ -345,11 +356,31 @@ export class GameLogicRuntime {
 			this.HandleInput( message.event );
 		}
 		else if ( message.type === GameLogicMsg.SetFrameUpdatesPaused ) {
+			this._awaitPhysicsPause = null;
+			this._lastPhysicsPause = null;
 			if ( this._frameUpdatesPaused !== message.paused ) {
 				this._frameUpdatesPaused = message.paused;
 				this._lastFrameMs = null;
 			}
 		}
+		else if ( message.type === GameLogicMsg.AwaitPhysicsPause ) {
+			this._awaitPhysicsPause = message.token;
+			this.TryFinishPause();
+		}
+	}
+
+	private TryFinishPause(): void {
+		const token = this._awaitPhysicsPause;
+
+		if ( token === null || ( this._ports.physics
+			&& this._lastPhysicsPause !== token ) ) {
+			return;
+		}
+		this._awaitPhysicsPause = null;
+		this._lastPhysicsPause = null;
+		this._frameUpdatesPaused = true;
+		this._lastFrameMs = null;
+		this.OnFramePauseReady?.( token );
 	}
 
 	public HandleInput( event: InputEvent ): void {

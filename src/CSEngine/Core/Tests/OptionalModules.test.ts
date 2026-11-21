@@ -4,6 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakePort } from "./Harness";
+import { GameLogicMsg } from "../Source/Workers/Common/CommonEnums";
 
 // The engine without one of its optional modules (ModuleRules.ts): each part
 // of a module comes from virtual:cse/part/<Id>, null in a build without it.
@@ -62,6 +63,13 @@ describe( "the game logic without the Physics module", () => {
 		);
 
 		expect( runtime.Context.Physics.Ready ).toBe( true );
+		const ready: number[] = [];
+
+		runtime.OnFramePauseReady = ( token ) => {
+			ready.push( token );
+		};
+		runtime.HandleMainMessage( { type: GameLogicMsg.AwaitPhysicsPause, token: 5 } );
+		expect( ready ).toEqual( [5] );
 	} );
 } );
 

@@ -51,4 +51,6 @@ export type MainToGameLogicMessage =
 	}
 	| { type: GameLogicMsg.Input; event: InputEvent; }
 	/** Controls frame-driven hooks only; physics must be stopped separately. */
-	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; };
+	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
+	/** Use a new token each time; wait for its physics stop before freezing. */
+	| { type: GameLogicMsg.AwaitPhysicsPause; token: number; };

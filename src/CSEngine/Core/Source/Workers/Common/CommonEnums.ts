@@ -218,6 +218,7 @@ export const enum GameLogicMsg {
 	Init = 0,
 	Input,
 	SetFrameUpdatesPaused,
+	AwaitPhysicsPause,
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */

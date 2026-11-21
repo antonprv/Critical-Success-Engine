@@ -56,6 +56,55 @@ describe( "GameLogicRuntime", () => {
 		expect( received ).toEqual( [42] );
 	} );
 
+	it( "freezes frames after the matching physics pause barrier", async () => {
+		await harness.BootToScene();
+		const ready: number[] = [];
+		const time = harness.runtime.Context.Time;
+
+		harness.runtime.OnFramePauseReady = ( token ) => {
+			ready.push( token );
+		};
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.AwaitPhysicsPause, token: 1,
+		} );
+		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 1 } );
+		const before = time.FrameCount;
+		const physicsBefore = time.PhysicsStepCount;
+
+		harness.Step( [] );
+		expect( time.PhysicsStepCount ).toBe( physicsBefore + 1 );
+		harness.physics.Receive( { state: PhysState.Paused, token: 9 } );
+		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 2 } );
+		expect( time.FrameCount ).toBe( before + 1 );
+		harness.physics.Receive( { state: PhysState.Paused, token: 1 } );
+		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 3 } );
+		expect( time.FrameCount ).toBe( before + 1 );
+		expect( ready ).toEqual( [1] );
+
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+		} );
+		// The acknowledgement may arrive before the request on another port.
+		harness.physics.Receive( { state: PhysState.Paused, token: 2 } );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.AwaitPhysicsPause, token: 2,
+		} );
+		expect( ready ).toEqual( [1, 2] );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+		} );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.AwaitPhysicsPause, token: 3,
+		} );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+		} );
+		harness.physics.Receive( { state: PhysState.Paused, token: 3 } );
+		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 4 } );
+		expect( time.FrameCount ).toBe( before + 2 );
+		expect( ready ).toEqual( [1, 2] );
+	} );
+
 	it( "suspends frame updates while answering render requests", async () => {
 		let updates = 0;
 		class Probe extends Component {
