@@ -8,8 +8,11 @@ import { LinkEditorPreview } from
 it( "confirms pause after the barrier to the hosting editor", async () => {
 	const origin = "http://127.0.0.1:4321";
 	const parent = { postMessage: vi.fn() };
+	const document = Object.assign( new EventTarget(), {
+		pointerLockElement: {} as object | null, exitPointerLock: vi.fn(),
+	} );
 	const page = Object.assign( new EventTarget(), {
-		parent, location: { search: "?cseEditorOrigin=" + origin },
+		parent, document, location: { search: "?cseEditorOrigin=" + origin },
 	} );
 	let finish!: () => void;
 	const game = {
@@ -40,6 +43,11 @@ it( "confirms pause after the barrier to the hosting editor", async () => {
 	expect( game.PauseFrames ).toHaveBeenCalledOnce();
 	expect( parent.postMessage ).not.toHaveBeenCalled();
 	finish();
+	await Promise.resolve();
+	expect( document.exitPointerLock ).toHaveBeenCalledOnce();
+	expect( parent.postMessage ).not.toHaveBeenCalled();
+	document.pointerLockElement = null;
+	document.dispatchEvent( new Event( "pointerlockchange" ) );
 	await Promise.resolve();
 	expect( parent.postMessage ).toHaveBeenCalledWith(
 		{ type: "cse-editor-preview-result", id: 5, ok: true }, origin,

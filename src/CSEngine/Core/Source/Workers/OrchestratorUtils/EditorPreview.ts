@@ -3,6 +3,25 @@
 
 import type { Orchestrator } from "../Orchestrator";
 
+/** Return the mouse to the editor before enabling its transport controls. */
+function ReleasePreviewPointer( document: Document ): Promise<void> {
+	if ( !document.pointerLockElement ) {
+		return Promise.resolve();
+	}
+	return new Promise( ( resolve ) => {
+		const unlocked = () => {
+			if ( !document.pointerLockElement ) {
+				document.removeEventListener( "pointerlockchange", unlocked );
+				resolve();
+			}
+		};
+
+		document.addEventListener( "pointerlockchange", unlocked );
+		document.exitPointerLock();
+		unlocked();
+	} );
+}
+
 /** Accept transport commands from the editor hosting this preview. */
 export function LinkEditorPreview(
 	game: Pick<Orchestrator, "PauseFrames" | "ResumeFrames">,
@@ -36,6 +55,7 @@ export function LinkEditorPreview(
 			try {
 				if ( message.paused ) {
 					await game.PauseFrames();
+					await ReleasePreviewPointer( page.document );
 				} else {
 					game.ResumeFrames();
 				}
