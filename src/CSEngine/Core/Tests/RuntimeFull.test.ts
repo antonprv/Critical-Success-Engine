@@ -485,6 +485,43 @@ describe( "SceneManager - an SDF scene", () => {
 } );
 
 describe( "SceneManager - the corners", () => {
+	it( "captures only surviving authored poses in Blender axes", async () => {
+		const harness = new Harness( new SceneRegistry()
+			.Register( Scene( "a", [
+				Ent( "First", [], { position: [2, 3, -4] } ),
+				Ent( "Second", [], { localEntityId: "actor" } ),
+			] ) )
+			.Register( Scene( "b" ) ) );
+		const { Scenes, World } = harness.runtime.Context;
+		expect( Scenes.CaptureAuthoredPoses() ).toBeNull();
+		await harness.BootToScene();
+		const first = Scenes.CaptureAuthoredPoses();
+		expect( first ).toEqual( {
+			sceneId: "a",
+			entities: [
+				{ sourceIndex: 0, pose: [2, 4, 3, 0, 0, 0, 1] },
+				{ sourceIndex: 1, localEntityId: "actor",
+					pose: [0, 0, 0, 0, 0, 0, 1] },
+			],
+		} );
+		World.FindByName( "First" )!.Destroy();
+		World.Spawn( Ent( "First", [], { localEntityId: "actor" } ) );
+		World.FindByName( "Second" )!.Transform.Position.Set( 6, 7, 8 );
+		expect( Scenes.CaptureAuthoredPoses()?.entities ).toEqual( [
+			{ sourceIndex: 1, localEntityId: "actor",
+				pose: [6, 7, 8, 0, 0, 0, 1] },
+		] );
+		expect( first?.entities[1]?.pose ).toEqual( [0, 0, 0, 0, 0, 0, 1] );
+
+		const loading = Scenes.Load( "b" );
+		expect( Scenes.CaptureAuthoredPoses() ).toBeNull();
+		await harness.Pump();
+		await loading;
+		expect( Scenes.CaptureAuthoredPoses() ).toEqual( {
+			sceneId: "b", entities: [],
+		} );
+	} );
+
 	it( "loads a Blender scene with matching world gravity, visual box, and collider", async () => {
 		const entity = Ent( "Platform", [
 			Comp( MeshRenderer, { Mesh: Meshes.Box( 2, 4, 1 ) } ),

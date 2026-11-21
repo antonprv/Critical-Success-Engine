@@ -11,6 +11,16 @@ import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneRegistry } from "./SceneRegistry";
 import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
 import type { Vec3Tuple } from "../Math/Vec3";
+import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
+
+export interface ScenePoseSnapshot {
+	sceneId: string;
+	entities: {
+		sourceIndex: number;
+		localEntityId: string | undefined;
+		pose: FlatTransform;
+	}[];
+}
 
 /**
  * Loads one scene at a time. Unloading cannot race: destroy every entity, have
@@ -26,6 +36,8 @@ export class SceneManager {
 	private _currentId: string | null = null;
 
 	private _loading = false;
+
+	private _authoredEntityIds: number[] | null = null;
 
 	public constructor( registry: SceneRegistry ) {
 		this._registry = registry;
@@ -55,6 +67,33 @@ export class SceneManager {
 
 	public get IsLoading(): boolean {
 		return this._loading;
+	}
+
+	/** Detached Blender poses in loaded manifest order. */
+	public CaptureAuthoredPoses(): ScenePoseSnapshot | null {
+		const ids = this._authoredEntityIds;
+
+		if ( this._loading || this._currentId === null || !ids ) {
+			return null;
+		}
+		const snapshot: ScenePoseSnapshot = {
+			sceneId: this._currentId, entities: [],
+		};
+
+		for ( const [sourceIndex, id] of ids.entries() ) {
+			const entity = this._engine.World.Get( id );
+
+			if ( !entity || entity.IsDestroyed ) {
+				continue;
+			}
+			const pose = entity.Transform;
+			snapshot.entities.push( {
+				sourceIndex,
+				localEntityId: entity.LocalEntityId,
+				pose: [...pose.Position.ToTuple(), ...pose.Rotation.ToTuple()],
+			} );
+		}
+		return snapshot;
 	}
 
 	public async Load( sceneId: string ): Promise<void> {
@@ -88,8 +127,9 @@ export class SceneManager {
 				this._engine.Input.System.UseManifest( input );
 			}
 			await this.WaitForSdf( sceneId, manifest );
-			await this.SpawnEntities( sceneId, manifest );
+			const ids = await this.SpawnEntities( sceneId, manifest );
 			await this.StartScripts( sceneId, manifest );
+			this._authoredEntityIds = ids;
 		} catch ( error ) {
 			Logger.LogException(
 				error,
@@ -107,6 +147,7 @@ export class SceneManager {
 	}
 
 	private async Unload( sceneId: string ): Promise<void> {
+		this._authoredEntityIds = null;
 		this._engine.Ui.LoadProgress(
 			sceneId,
 			`Unloading ${ this._currentId ?? "previous scene" }…`,
@@ -214,11 +255,12 @@ export class SceneManager {
 	private async SpawnEntities(
 		sceneId: string,
 		manifest: SceneManifest,
-	): Promise<void> {
+	): Promise<number[]> {
 		const total = manifest.entities.length;
+		const ids: number[] = [];
 
 		for ( let i = 0; i < total; i++ ) {
-			this._engine.World.Spawn( manifest.entities[i]! );
+			ids.push( this._engine.World.Spawn( manifest.entities[i]! ).Id );
 			if ( i % 8 === 7 ) {
 				this._engine.Ui.LoadProgress(
 					sceneId,
@@ -228,6 +270,7 @@ export class SceneManager {
 				await Yield();
 			}
 		}
+		return ids;
 	}
 
 	private async StartScripts(
