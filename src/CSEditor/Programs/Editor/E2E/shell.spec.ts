@@ -14,6 +14,9 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 	await page.goto("/");
 	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
 	const frame = page.locator(".cse-program");
+	const shellMenu = page.locator("[data-name='Menu']");
+	const themeButton = shellMenu.getByRole("button", { name: "Theme", exact: true });
+	const themeMenu = shellMenu.getByRole("menu");
 	await expect(frame).toHaveClass(/win-kit--babylon/);
 	await expect(frame).toHaveClass(/tw-dark/);
 	await expect(page.getByText("Graph", { exact: true }).first()).toBeVisible();
@@ -25,15 +28,17 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 	await expect(page.getByText("Inspector", { exact: true }).first()).toBeVisible();
 	await page.screenshot({ path: join(shots, "babylon-dark.png") });
 
-	await page.locator(".win-menubar__item", { hasText: "Theme" }).click();
-	await page.locator(".win-menu__item", { hasText: "Craft (light)" }).click();
+	await themeButton.click();
+	await themeMenu.getByRole("menuitemcheckbox", { exact: true, name: "Craft (light)" }).click();
 	await expect(frame).toHaveClass(/win-kit--craft/);
 	await expect(frame).not.toHaveClass(/tw-dark/);
 	await page.keyboard.press("Escape");
-	await page.locator(".win-menubar__item", { hasText: "Theme" }).click();
-	await expect(page.locator(".win-menu__item", { hasText: "Craft (light)" })).toHaveAttribute("aria-checked", "true");
-	await expect(page.locator(".win-menu__item", { hasText: "Craft (dark)" })).toHaveAttribute("aria-checked", "false");
+	await expect(themeMenu).toBeHidden();
+	await themeButton.click();
+	await expect(themeMenu.getByRole("menuitemcheckbox", { exact: true, name: "Craft (light)" })).toHaveAttribute("aria-checked", "true");
+	await expect(themeMenu.getByRole("menuitemcheckbox", { exact: true, name: "Craft (dark)" })).toHaveAttribute("aria-checked", "false");
 	await page.keyboard.press("Escape");
+	await expect(themeMenu).toBeHidden();
 	await page.screenshot({ path: join(shots, "craft-light.png") });
 
 	await page.getByRole("button", { name: "Code", exact: true }).click();
@@ -42,6 +47,7 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 	await page.getByRole("button", { name: "UI Designer", exact: true }).click();
 	await expect(page.locator(".monaco-editor")).toHaveCount(0);
 	await expect(page.getByText("UI Designer", { exact: true }).first()).toBeVisible();
+	await page.getByRole("button", { name: "Editor", exact: true }).click();
 
 	for (const [label, file] of [
 		["Windows XP (Blue)", "xp-blue"],
@@ -52,10 +58,11 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 		["Babylon (light)", "babylon-light"],
 		["Babylon (dark)", "babylon-dark"],
 	] as const) {
-		await page.locator(".win-menubar__item", { hasText: "Theme" }).click();
-		await page.locator(".win-menu__item", { hasText: label }).click();
+		await themeButton.click();
+		await themeMenu.getByRole("menuitemcheckbox", { exact: true, name: label }).click();
 		await expect(page.locator("[data-name='Status']")).toContainText(label);
 		await page.keyboard.press("Escape");
+		await expect(themeMenu).toBeHidden();
 		await page.screenshot({ path: join(shots, `${file}.png`) });
 	}
 });
