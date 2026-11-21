@@ -11,11 +11,13 @@ export default defineComponent({
 		url: { type: String, default: "" },
 		active: { type: Boolean, default: false },
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
+		poseRequest: { type: Object as () => { id: number } | null, default: null },
 	},
-	emits: ["previewReady", "previewResult"],
+	emits: ["previewReady", "previewResult", "previewPoses"],
 	setup(props, { emit }) {
 		const frame = ref<HTMLIFrameElement | null>(null);
 		let timer: ReturnType<typeof setTimeout> | undefined;
+		let poseTimer: ReturnType<typeof setTimeout> | undefined;
 
 		function Address(): URL | null {
 			try {
@@ -35,11 +37,18 @@ export default defineComponent({
 				clearTimeout(timer);
 				emit("previewResult", result);
 			}
+			if (result?.type === "cse-editor-preview-poses"
+				&& props.poseRequest && result.id === props.poseRequest.id
+				&& (result.snapshot === null || (typeof result.snapshot === "object" && !Array.isArray(result.snapshot)))) {
+				clearTimeout(poseTimer);
+				emit("previewPoses", { id: result.id, snapshot: result.snapshot });
+			}
 		}
 
 		window.addEventListener("message", Receive);
 		onBeforeUnmount(() => {
 			clearTimeout(timer);
+			clearTimeout(poseTimer);
 			window.removeEventListener("message", Receive);
 		});
 		watch(() => props.pauseRequest, (request) => {
@@ -49,6 +58,14 @@ export default defineComponent({
 			if (!request || !origin || !target) return;
 			timer = setTimeout(() => emit("previewResult", { id: request.id, ok: false }), 12000);
 			target.postMessage({ type: "cse-editor-preview-request", ...request }, origin);
+		}, { flush: "post" });
+		watch(() => props.poseRequest, (request) => {
+			clearTimeout(poseTimer);
+			const origin = Address()?.origin;
+			const target = frame.value?.contentWindow;
+			if (!request || !origin || !target) return;
+			poseTimer = setTimeout(() => emit("previewPoses", { id: request.id, snapshot: null }), 4000);
+			target.postMessage({ type: "cse-editor-preview-pose-request", id: request.id }, origin);
 		}, { flush: "post" });
 		return () => {
 			const address = Address();

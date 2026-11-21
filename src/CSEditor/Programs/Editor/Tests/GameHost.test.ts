@@ -49,5 +49,13 @@ it("sends pause requests and accepts replies only from the preview", async () =>
 		expect(view.emitted("previewResult")).toBeUndefined();
 		receive(reply, child, origin);
 		expect(view.emitted("previewResult")).toEqual([[reply]]);
+		const snapshot = { sceneId: "axes", entities: [] };
+		await view.setProps({ poseRequest: { id: 3 } });
+		expect(post).toHaveBeenCalledWith({ type: "cse-editor-preview-pose-request", id: 3 }, origin);
+		receive({ type: "cse-editor-preview-poses", id: 3, snapshot }, window, origin);
+		receive({ type: "cse-editor-preview-poses", id: 4, snapshot }, child, origin);
+		expect(view.emitted("previewPoses")).toBeUndefined();
+		receive({ type: "cse-editor-preview-poses", id: 3, snapshot }, child, origin);
+		expect(view.emitted("previewPoses")).toEqual([[{ id: 3, snapshot }]]);
 	} finally { view.unmount(); }
 });

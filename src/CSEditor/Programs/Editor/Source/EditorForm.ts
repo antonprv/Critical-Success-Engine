@@ -18,6 +18,8 @@ import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 
 import { Preferences } from "./Preferences";
 import { EditorPluginsPath, PluginSettingsFile, type PluginPreference } from "./ProjectPlugins";
@@ -77,11 +79,12 @@ interface CodeSurface {
 }
 
 interface ProjectProp {
-	SetProp(key: string, value: string | boolean | PreviewPauseRequest | null): void;
+	SetProp(key: string, value: string | boolean | PreviewPauseRequest | PreviewPoseRequest | null): void;
 }
 
 type PlayState = "stopped" | "starting" | "open";
 type PreviewPauseRequest = { id: number; paused: boolean };
+type PreviewPoseRequest = { id: number };
 
 /**
  * The editor shell. Workspace buttons sit in the center of the menu.
@@ -97,6 +100,12 @@ export class EditorForm extends Form {
 	private _previewPaused: boolean | null = null;
 	private _pauseId = 0;
 	private _pauseRequest: PreviewPauseRequest | null = null;
+	private _poseId = 0;
+	private _poseRequest: PreviewPoseRequest | null = null;
+	private _poseTimer: ReturnType<typeof setTimeout> | undefined;
+	private _liveSceneId: string | null = null;
+	private _liveOrder: LiveSceneEntity[] | null = null;
+	private _liveOverlay = false;
 	private _projectFile: string | null = null;
 	private _projectVersion = 0;
 	private _console = false;
@@ -152,8 +161,11 @@ export class EditorForm extends Form {
 			this._previewPaused = false;
 			this.ClearPauseRequest();
 			this.SyncPlay();
+			this.RememberLiveScene();
+			this.RequestLivePoses(true);
 		});
 		this.On("GameHost", "previewResult", (result) => this.FinishPause(result as { id: number; ok: boolean }));
+		this.On("GameHost", "previewPoses", (result) => this.FinishLivePoses(result as { id: number; snapshot: unknown }));
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("BtnMove", "click", () => this.SetTool("move"));
 		this.On("BtnSelect", "click", () => this.SetTool("select"));
@@ -181,7 +193,10 @@ export class EditorForm extends Form {
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
 		this.On("ViewportHost", "select", (name) => this.SelectEntity(String(name)));
-		this.On("ViewportHost", "transform", (payload) => this.EditPreview(JSON.parse(String(payload)) as PreviewEdit));
+		this.On("ViewportHost", "transform", (payload) => {
+			if (this._liveOverlay) return;
+			this.EditPreview(JSON.parse(String(payload)) as PreviewEdit);
+		});
 		this.On("ViewportHost", "undo", () => this.Undo());
 		this.On("ViewportHost", "redo", () => this.Redo());
 		for (const widget of ["GraphList", "ViewportHost"]) {
@@ -460,11 +475,84 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", null);
 	}
 
+	/** The open scene file's id and entity order, captured once for this preview. */
+	private RememberLiveScene(): void {
+		if (this._liveOrder) return;
+		const file = this._sceneFile;
+		if (!file) return;
+		const sceneId = ReadManifestId(file.Text);
+		const read = ReadSceneSource(file.Text);
+		if (!sceneId || "Error" in read) return;
+		this._liveSceneId = sceneId;
+		this._liveOrder = read.Entities.map((entity) => ({
+			Name: entity.Name,
+			...(entity.LocalId ? { LocalId: entity.LocalId } : {}),
+		}));
+	}
+
+	/** Asks the running game for the next authored pose snapshot. */
+	private RequestLivePoses(immediate = false): void {
+		if (this._play !== "open" || this._poseRequest || this._poseTimer) return;
+		const send = (): void => {
+			this._poseTimer = undefined;
+			if (this._play !== "open" || this._poseRequest) return;
+			const request = { id: ++this._poseId };
+			this._poseRequest = request;
+			this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", request);
+		};
+		if (immediate) { send(); return; }
+		this._poseTimer = setTimeout(send, 50);
+	}
+
+	private FinishLivePoses(result: { id: number; snapshot: unknown }): void {
+		if (this._play !== "open" || !this._poseRequest || result.id !== this._poseRequest.id) return;
+		this._poseRequest = null;
+		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
+		this.AcceptLivePoses(result.snapshot);
+		this.RequestLivePoses();
+	}
+
+	/**
+	 * Applies a snapshot only when it is the current scene in the saved order.
+	 * A missing reply keeps the last verified overlay. A mismatch removes it.
+	 */
+	private AcceptLivePoses(snapshot: unknown): void {
+		if (snapshot === null) return;
+		this.RememberLiveScene();
+		const currentId = this._sceneFile ? ReadManifestId(this._sceneFile.Text) : null;
+		const parsed = ReadLiveSnapshot(snapshot);
+		const order = this._liveOrder;
+		const sceneId = this._liveSceneId;
+		const matched = parsed && sceneId && order && currentId === sceneId
+			? MatchLivePoses(parsed, sceneId, order)
+			: null;
+		if (!matched) { this.ClearLiveOverlay(); return; }
+		this._liveOverlay = matched.length > 0;
+		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", JSON.stringify(matched));
+	}
+
+	private ClearLiveOverlay(): void {
+		this._liveOverlay = false;
+		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", "[]");
+	}
+
+	private ClearLiveScene(): void {
+		if (this._poseTimer) clearTimeout(this._poseTimer);
+		this._poseTimer = undefined;
+		this._poseId++;
+		this._poseRequest = null;
+		this._liveSceneId = null;
+		this._liveOrder = null;
+		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
+		this.ClearLiveOverlay();
+	}
+
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
 		this._playRequest++;
 		this._previewPaused = null;
 		this.ClearPauseRequest();
+		this.ClearLiveScene();
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._play = "stopped";
 		this.SyncPlay();
@@ -1166,6 +1254,7 @@ export class EditorForm extends Form {
 		this._playRequest++;
 		this._previewPaused = null;
 		this.ClearPauseRequest();
+		this.ClearLiveScene();
 		this._play = "stopped";
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectFile = null;

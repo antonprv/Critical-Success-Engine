@@ -5,6 +5,7 @@ import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source
 import type { GizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
+import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
 const ViewportHost = defineComponent({
@@ -21,6 +22,7 @@ const ViewportHost = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		cameraRequest: { type: String, default: "" },
 		canPaste: { type: Boolean, default: false },
+		livePoses: { type: String, default: "[]" },
 	},
 	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap"],
 	setup(props, { emit }) {
@@ -85,6 +87,13 @@ const ViewportHost = defineComponent({
 			try { return JSON.parse(props.marks) as ViewportMark[]; }
 			catch { return []; }
 		};
+		const live = (): LiveViewportPose[] | null => {
+			try {
+				const value = JSON.parse(props.livePoses) as unknown;
+				return Array.isArray(value) ? value as LiveViewportPose[] : null;
+			} catch { return null; }
+		};
+		const shown = (): ViewportMark[] => ApplyLiveMarks(marks(), live());
 		const poseKey = (): string => {
 			const model = marks().find((mark) => mark.Name === props.selected)?.Model;
 			return JSON.stringify([props.selected, model?.RootUrl, model?.Filename]);
@@ -142,7 +151,7 @@ const ViewportHost = defineComponent({
 						return;
 					}
 					view = next;
-					view.Sync(marks());
+					view.Sync(shown());
 					refreshClips();
 					configure();
 					background();
@@ -166,7 +175,8 @@ const ViewportHost = defineComponent({
 			}
 		});
 		watch(() => props.active, () => open());
-		watch(() => props.marks, () => view?.Sync(marks()));
+		watch(() => props.marks, () => view?.Sync(shown()));
+		watch(() => props.livePoses, () => view?.Sync(shown()));
 		watch(() => props.selected, () => refreshClips(true));
 		watch(() => [props.selected, props.tool, props.space, props.snap, snapOptions.value], configure);
 		watch(() => props.editorBackground, background);

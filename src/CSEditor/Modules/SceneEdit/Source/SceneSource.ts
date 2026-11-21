@@ -22,6 +22,35 @@ export function ReadSceneSource(text: string): { Entities: TextEntity[]; } | { E
 	catch (error) { return { Error: (error as Error).message }; }
 }
 
+/**
+ * The string id of the single scene manifest.
+ * Missing, repeated, or non-literal ids cannot be checked against a live game.
+ */
+export function ReadManifestId(text: string): string | null {
+	const source = ts.createSourceFile("scene.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const ids: (string | null)[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isObjectLiteralExpression(node)) {
+			let hasEntities = false;
+			let id: string | null = null;
+			let idCount = 0;
+			for (const prop of node.properties) {
+				if (!ts.isPropertyAssignment(prop) || !prop.name) continue;
+				const key = Key(prop.name);
+				if (key === "entities" && ts.isArrayLiteralExpression(prop.initializer)) hasEntities = true;
+				if (key === "id") {
+					idCount++;
+					id = ts.isStringLiteral(prop.initializer) || ts.isNoSubstitutionTemplateLiteral(prop.initializer) ? prop.initializer.text : null;
+				}
+			}
+			if (hasEntities) ids.push(idCount === 1 ? id : null);
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return ids.length === 1 ? ids[0] ?? null : null;
+}
+
 /** Patches editable literals in place, preserving the rest of the TypeScript source. */
 export function PatchSceneSource(text: string, current: unknown): { Text: string; } | { Error: string; } {
 	try {
