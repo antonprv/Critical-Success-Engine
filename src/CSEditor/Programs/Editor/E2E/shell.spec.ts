@@ -18,8 +18,8 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 	await expect(frame).toHaveClass(/tw-dark/);
 	await expect(page.getByText("Graph", { exact: true }).first()).toBeVisible();
 	await expect(page.getByRole("button", { name: "Editor", exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Content", exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Source", exact: true })).toBeVisible();
+	await expect(page.locator("[data-name='BtnContent']").getByRole("button", { name: "Content", exact: true })).toBeVisible();
+	await expect(page.locator("[data-name='BtnSource']").getByRole("button", { name: "Source", exact: true })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Console", exact: true })).toBeVisible();
 	await expect(page.getByText("Scene", { exact: true }).first()).toBeVisible();
 	await expect(page.getByText("Inspector", { exact: true }).first()).toBeVisible();
@@ -37,6 +37,7 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 	await page.screenshot({ path: join(shots, "craft-light.png") });
 
 	await page.getByRole("button", { name: "Code", exact: true }).click();
+	await page.getByRole("navigation", { name: "Code files" }).getByRole("button", { name: /\.ts$/ }).first().click();
 	await expect(page.locator(".monaco-editor")).toBeVisible({ timeout: 20_000 });
 	await page.getByRole("button", { name: "UI Designer", exact: true }).click();
 	await expect(page.locator(".monaco-editor")).toHaveCount(0);
