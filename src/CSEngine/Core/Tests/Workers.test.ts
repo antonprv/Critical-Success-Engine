@@ -1206,7 +1206,8 @@ describe( "PhysicsWorker", () => {
 			finishLoading = resolve;
 		} ) );
 		init( port );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false, pauseToken: 7 } );
+		expect( port.sent.at( -1 ) ).toEqual( { state: PhysState.Paused, token: 7 } );
 		finishLoading( {} );
 		await flush();
 		expect( ( port.sent as { state: PhysState; }[] ).some( ( message ) => message.state === PhysState.Ready ) ).toBe( true );
@@ -1215,6 +1216,24 @@ describe( "PhysicsWorker", () => {
 		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
 		advance( 30 );
 		expect( steps( port ).length ).toBeGreaterThan( 0 );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+	} );
+
+	it( "acknowledges a stop after earlier steps and emits no later steps", async () => {
+		const port = await Start( () => Promise.resolve( {} ) );
+		init( port );
+		await flush();
+		advance( 30 );
+		const before = steps( port ).length;
+
+		expect( before ).toBeGreaterThan( 0 );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false, pauseToken: 42 } );
+		expect( port.sent.at( -1 ) ).toEqual( { state: PhysState.Paused, token: 42 } );
+		advance( 100 );
+		expect( steps( port ) ).toHaveLength( before );
+		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
+		advance( 20 );
+		expect( steps( port ).length ).toBeGreaterThan( before );
 		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
 	} );
 

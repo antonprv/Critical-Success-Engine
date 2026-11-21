@@ -45,6 +45,17 @@ describe( "GameLogicRuntime", () => {
 		harness = new Harness( CreateRegistry() );
 	} );
 
+	it( "forwards a physics pause acknowledgement", async () => {
+		await harness.BootToScene();
+		const received: number[] = [];
+
+		harness.runtime.Context.Physics.OnPaused = ( token ) => {
+			received.push( token );
+		};
+		harness.physics.Receive( { state: PhysState.Paused, token: 42 } );
+		expect( received ).toEqual( [42] );
+	} );
+
 	it( "suspends frame updates while answering render requests", async () => {
 		let updates = 0;
 		class Probe extends Component {

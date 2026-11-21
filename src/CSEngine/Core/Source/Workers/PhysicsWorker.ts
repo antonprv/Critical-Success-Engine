@@ -396,6 +396,10 @@ self.addEventListener(
 			InitializeWorld( message );
 		} else {
 			SetRunning( message.running );
+			if ( !message.running && message.pauseToken !== undefined
+				&& gameLogicPort !== null ) {
+				Post( { state: PhysState.Paused, token: message.pauseToken } );
+			}
 		}
 	},
 );

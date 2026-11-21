@@ -282,4 +282,5 @@ export type PhysicsToGameLogicMessage =
 		buffers?: ArrayBuffer[] | null;
 	}
 	| { state: PhysState.SyncAck; token: number; }
+	| { state: PhysState.Paused; token: number; }
 	| { state: PhysState.Failed; message: string; };

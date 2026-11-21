@@ -86,6 +86,8 @@ export const enum PhysState {
 	 * session.
 	 */
 	Failed,
+	/** Physics loop stopped after all preceding step messages. */
+	Paused,
 }
 
 export const enum RendMesh {

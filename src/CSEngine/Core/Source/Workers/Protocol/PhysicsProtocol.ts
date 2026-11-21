@@ -18,4 +18,5 @@ export type MainToPhysicsMessage =
 		settings: PhysicsWorldSettingsDescriptor;
 		fixedTimestepMs: number;
 	}
-	| { type: PhysicsMsg.SetRunning; running: boolean; };
+	/** After Init, a stop token is acknowledged on the game-logic port. */
+	| { type: PhysicsMsg.SetRunning; running: boolean; pauseToken?: number; };

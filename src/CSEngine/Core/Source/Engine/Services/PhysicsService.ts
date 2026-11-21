@@ -263,6 +263,9 @@ export class PhysicsService {
 
 	public OnReady: ( () => void ) | null = null;
 
+	/** The physics stop reached the game-logic message queue. */
+	public OnPaused: ( ( token: number ) => void ) | null = null;
+
 	/** Installed SDF state, reported at its first completed physics step. */
 	public OnSdfState: ( (
 		step: number, epoch: number, state: SdfAppliedState | null,
@@ -935,6 +938,10 @@ export class PhysicsService {
 
 			case PhysState.SyncAck:
 				this._sync.Acknowledge( message.token );
+				break;
+
+			case PhysState.Paused:
+				this.OnPaused?.( message.token );
 				break;
 
 			case PhysState.QueryResult:
