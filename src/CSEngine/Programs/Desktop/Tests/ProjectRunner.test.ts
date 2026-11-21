@@ -195,6 +195,7 @@ describe( "ProjectRunner: running", () => {
 		const { Spawn, calls } = Spawner( ( call ) => ServeOnPort( call.args ) );
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
 		const file = Project();
+		writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
 		const [first, second] = await Promise.all( [runner.PrepareGamePreview( file ), runner.PrepareGamePreview( file )] );
 		expect( first ).toBe( second );
 		expect( calls ).toHaveLength( 1 );
@@ -207,6 +208,15 @@ describe( "ProjectRunner: running", () => {
 		const other = join( sandbox, "Other.json" );
 		writeFileSync( other, "{}" );
 		await expect( runner.PrepareGamePreview( other ) ).rejects.toThrow( "Select a .cseproject file" );
+		expect( calls ).toHaveLength( 1 );
+		for ( const [content, error] of [
+			["{", "not JSON"],
+			[JSON.stringify( { Name: "Moon", FileVersion: 999 } ), "newer than this engine"],
+			[JSON.stringify( { Name: "Moon", Kind: "Program" } ), "program cannot be used"],
+		] ) {
+			writeFileSync( file, content! );
+			await expect( runner.PrepareGamePreview( file ) ).rejects.toThrow( error! );
+		}
 		expect( calls ).toHaveLength( 1 );
 		runner.Dispose();
 		await expect( runner.PrepareGamePreview( file ) ).rejects.toThrow( "runner is closed" );

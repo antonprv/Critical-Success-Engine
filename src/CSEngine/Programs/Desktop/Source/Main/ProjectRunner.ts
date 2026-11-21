@@ -8,6 +8,7 @@ import { createServer, get, type Server } from "node:http";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { Task, TaskCompletionSource } from "@cse/task";
+import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { PackageApp, PackageInWsl, type PackageOptions } from "./Packager";
 import { StopDevProcess } from "./Processes";
 
@@ -438,7 +439,8 @@ export class ProjectRunner {
 		if (this._disposed) throw new Error("The project runner is closed");
 		if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error("The project file does not exist or is not a file");
 		if (extname(file) !== ".cseproject") throw new Error("Select a .cseproject file to preview the game");
-		if (IsProgram(file)) throw new Error("A program cannot be used as a game preview");
+		const project = ParseProject(readFileSync(file, "utf8"));
+		if (project.Kind === ProjectKind.Program) throw new Error("A program cannot be used as a game preview");
 		const url = await this.StartDev(file);
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
