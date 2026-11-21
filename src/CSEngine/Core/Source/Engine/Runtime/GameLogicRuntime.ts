@@ -364,6 +364,15 @@ export class GameLogicRuntime {
 			this._awaitPhysicsPause = message.token;
 			this.TryFinishPause();
 		}
+		else if ( message.type === GameLogicMsg.CaptureAuthoredPoses ) {
+			try {
+				const snapshot = this._scenes.CaptureAuthoredPoses();
+
+				message.reply.postMessage( snapshot );
+			} finally {
+				message.reply.close();
+			}
+		}
 	}
 
 	private TryFinishPause(): void {

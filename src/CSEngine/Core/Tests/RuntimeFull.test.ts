@@ -513,8 +513,22 @@ describe( "SceneManager - the corners", () => {
 		] );
 		expect( first?.entities[1]?.pose ).toEqual( [0, 0, 0, 0, 0, 0, 1] );
 
+		const reply = { postMessage: vi.fn(), close: vi.fn() };
+		const request = {
+			type: GameLogicMsg.CaptureAuthoredPoses,
+			reply: reply as unknown as MessagePort,
+		} as const;
+
+		harness.runtime.HandleMainMessage( request );
+		expect( reply.postMessage ).toHaveBeenLastCalledWith(
+			Scenes.CaptureAuthoredPoses(),
+		);
+		expect( reply.close ).toHaveBeenCalledOnce();
 		const loading = Scenes.Load( "b" );
+
 		expect( Scenes.CaptureAuthoredPoses() ).toBeNull();
+		harness.runtime.HandleMainMessage( request );
+		expect( reply.postMessage ).toHaveBeenLastCalledWith( null );
 		await harness.Pump();
 		await loading;
 		expect( Scenes.CaptureAuthoredPoses() ).toEqual( {

@@ -2,11 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ChannelHub } from "../Engine/Core/Channels";
+import type { ScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
 import type { UiStore } from "../Ui/UiStore";
 import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { GameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
+import { GameLogicMsg } from "./Common/CommonEnums";
+import type { MainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
 
 /**
  * Composition root of the five workers. Holds no game state: gameplay belongs
@@ -65,6 +68,33 @@ export class Orchestrator {
 
 	public ResumeFrames(): void {
 		this._workers.FramePause.Resume();
+	}
+
+	public CaptureAuthoredPoses(): Promise<ScenePoseSnapshot | null> {
+		const { port1, port2 } = new MessageChannel();
+
+		return new Promise( ( resolve ) => {
+			const finish = ( snapshot: ScenePoseSnapshot | null ) => {
+				clearTimeout( timer );
+				port1.close();
+				resolve( snapshot );
+			};
+			const timer = setTimeout( () => finish( null ), 2000 );
+			const request: MainToGameLogicMessage = {
+				type: GameLogicMsg.CaptureAuthoredPoses, reply: port2,
+			};
+
+			port1.onmessage = ( event: MessageEvent<ScenePoseSnapshot> ) => {
+				finish( event.data );
+			};
+			port1.onmessageerror = () => finish( null );
+			try {
+				this._workers.GameLogicWorker.postMessage( request, [port2] );
+			} catch {
+				port2.close();
+				finish( null );
+			}
+		} );
 	}
 
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */

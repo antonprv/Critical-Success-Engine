@@ -24,7 +24,8 @@ function ReleasePreviewPointer( document: Document ): Promise<void> {
 
 /** Accept transport commands from the editor hosting this preview. */
 export function LinkEditorPreview(
-	game: Pick<Orchestrator, "PauseFrames" | "ResumeFrames">,
+	game: Pick<Orchestrator, "PauseFrames" | "ResumeFrames"
+		| "CaptureAuthoredPoses">,
 	page: Window = window,
 ): void {
 	const parent = page.parent;
@@ -36,6 +37,7 @@ export function LinkEditorPreview(
 		return;
 	}
 	let pending = false;
+	let capturing = false;
 
 	page.addEventListener( "message", async ( event ) => {
 		if ( event.source !== parent || event.origin !== origin ) {
@@ -43,6 +45,24 @@ export function LinkEditorPreview(
 		}
 		const message = event.data;
 
+		if ( message?.type === "cse-editor-preview-pose-request"
+			&& Number.isSafeInteger( message.id ) ) {
+			if ( !capturing ) {
+				capturing = true;
+				try {
+					const snapshot = await game.CaptureAuthoredPoses();
+
+					parent.postMessage( {
+						type: "cse-editor-preview-poses",
+						id: message.id,
+						snapshot,
+					}, origin );
+				} finally {
+					capturing = false;
+				}
+			}
+			return;
+		}
 		if ( message?.type !== "cse-editor-preview-request"
 			|| !Number.isSafeInteger( message.id )
 			|| typeof message.paused !== "boolean" ) {

@@ -53,7 +53,8 @@ export type MainToGameLogicMessage =
 	/** Controls frame-driven hooks only; physics must be stopped separately. */
 	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
 	/** Use a new token each time; wait for its physics stop before freezing. */
-	| { type: GameLogicMsg.AwaitPhysicsPause; token: number; };
+	| { type: GameLogicMsg.AwaitPhysicsPause; token: number; }
+	| { type: GameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; };
 
 /** Sent once the physics barrier and frame stop have completed. */
 export type GameLogicToMainMessage = {

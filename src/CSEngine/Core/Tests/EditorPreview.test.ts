@@ -20,6 +20,7 @@ it( "confirms pause after the barrier to the hosting editor", async () => {
 			finish = resolve;
 		} ) ),
 		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn().mockResolvedValue( null ),
 	};
 
 	LinkEditorPreview( game, page as unknown as Window );
@@ -54,4 +55,17 @@ it( "confirms pause after the barrier to the hosting editor", async () => {
 	);
 	send( origin, false );
 	expect( game.ResumeFrames ).toHaveBeenCalledOnce();
+
+	const request = new MessageEvent( "message", {
+		origin, data: { type: "cse-editor-preview-pose-request", id: 8 },
+	} );
+
+	Object.defineProperty( request, "source", { value: parent } );
+	page.dispatchEvent( request );
+	page.dispatchEvent( request );
+	await Promise.resolve();
+	expect( game.CaptureAuthoredPoses ).toHaveBeenCalledOnce();
+	expect( parent.postMessage ).toHaveBeenCalledWith(
+		{ type: "cse-editor-preview-poses", id: 8, snapshot: null }, origin,
+	);
 } );
