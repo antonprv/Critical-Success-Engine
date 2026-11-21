@@ -7,7 +7,7 @@ import type { GameLogicToMainMessage } from "../Protocol/GameLogicProtocol";
 const PauseTimeoutMs = 10000;
 
 /**
- * Coordinates frame updates and physics; this does not pause audio or SDF work.
+ * Coordinates frame updates and physics and reports committed pause changes.
  */
 export class FramePause {
 	private _nextToken = 0;
@@ -33,12 +33,14 @@ export class FramePause {
 		clearTimeout( pending.timer );
 		this._pending = null;
 		this._paused = true;
+		this._onPaused?.( true );
 		pending.resolve();
 	};
 
 	public constructor(
 		private readonly _logic: Worker,
 		private readonly _physics: Worker | null,
+		private readonly _onPaused?: ( paused: boolean ) => void,
 	) {
 		_logic.addEventListener( "message", this._message );
 	}
@@ -98,6 +100,8 @@ export class FramePause {
 		const pending = this._pending;
 
 		this._pending = null;
+		const wasPaused = this._paused;
+
 		this._paused = false;
 		if ( pending ) {
 			clearTimeout( pending.timer );
@@ -123,6 +127,9 @@ export class FramePause {
 				error = cause;
 			}
 			failed = true;
+		}
+		if ( wasPaused ) {
+			this._onPaused?.( false );
 		}
 		if ( failed ) {
 			throw error;

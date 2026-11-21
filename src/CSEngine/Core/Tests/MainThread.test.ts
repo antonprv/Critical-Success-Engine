@@ -94,6 +94,8 @@ class FakeAudioContext {
 
 	public resumed = 0;
 
+	public suspend = vi.fn( () => Promise.resolve() );
+
 	public decodeAudioData = vi.fn(
 		( data: ArrayBuffer ) => Promise.resolve(
 			{ decodedFrom: data.byteLength },
@@ -1096,6 +1098,40 @@ describe( "AudioPlayer", () => {
 
 		return { player, context: FakeAudioContext.last, send };
 	}
+
+	it( "suspends audio and drops sounds spanning a frame pause", async () => {
+		const { player, context, send } = Make();
+		const message = {
+			action: SoundAction.PlaySound,
+			soundId: "boom",
+			sound: { kind: SoundType.Encoded, data: new ArrayBuffer( 16 ) },
+		};
+
+		player.Resume();
+		send( message );
+		player.SetFramePaused( true );
+		send( message );
+		player.Resume();
+		expect( context.suspend ).toHaveBeenCalledTimes( 1 );
+		expect( context.decodeAudioData ).toHaveBeenCalledTimes( 1 );
+		expect( context.resumed ).toBe( 1 );
+		player.SetFramePaused( false );
+		await Promise.resolve();
+		expect( context.resumed ).toBe( 2 );
+		expect( context.started ).toHaveLength( 0 );
+		send( message );
+		expect( context.started ).toHaveLength( 1 );
+	} );
+
+	it( "keeps audio locked if the game pauses before a gesture", () => {
+		const { player, context } = Make();
+
+		player.SetFramePaused( true );
+		player.SetFramePaused( false );
+		expect( context.resumed ).toBe( 0 );
+		player.Resume();
+		expect( context.resumed ).toBe( 1 );
+	} );
 
 	it(
 		"Resume resumes the audio context (browsers start it suspended)",

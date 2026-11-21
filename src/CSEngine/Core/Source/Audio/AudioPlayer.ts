@@ -15,6 +15,12 @@ export class AudioPlayer {
 
 	private readonly _decodedCache = new Map<string, AudioBuffer>();
 
+	private _paused = false;
+
+	private _unlocked = false;
+
+	private _pauseEpoch = 0;
+
 	public constructor( audioWorker: Worker ) {
 		this._context = new AudioContext();
 		audioWorker.onmessage = ( event: MessageEvent<AudioToMainMessage> ) => (
@@ -27,11 +33,33 @@ export class AudioPlayer {
 	 * start a suspended AudioContext otherwise.
 	 */
 	public Resume(): void {
-		void this._context.resume();
+		this._unlocked = true;
+		if ( !this._paused ) {
+			this.UpdateContext( this._context.resume() );
+		}
+	}
+
+	public SetFramePaused( paused: boolean ): void {
+		if ( this._paused === paused ) {
+			return;
+		}
+		this._paused = paused;
+		if ( paused ) {
+			this._pauseEpoch++;
+			this.UpdateContext( this._context.suspend() );
+		} else if ( this._unlocked ) {
+			this.UpdateContext( this._context.resume() );
+		}
+	}
+
+	private UpdateContext( transition: Promise<void> ): void {
+		void transition.catch( ( error ) => Logger.LogException(
+			error, "[AudioPlayer] failed to change playback state",
+		) );
 	}
 
 	private OnMessage( message: AudioToMainMessage ): void {
-		if ( message.action !== SoundAction.PlaySound ) {
+		if ( this._paused || message.action !== SoundAction.PlaySound ) {
 			return;
 		}
 
@@ -80,11 +108,15 @@ export class AudioPlayer {
 			return;
 		}
 
+		const pauseEpoch = this._pauseEpoch;
+
 		this._context
 			.decodeAudioData( data )
 			.then( ( decoded ) => {
 				this._decodedCache.set( soundId, decoded );
-				this.Start( decoded, position );
+				if ( pauseEpoch === this._pauseEpoch ) {
+					this.Start( decoded, position );
+				}
 			} )
 			.catch(
 				( error ) => Logger.LogException(

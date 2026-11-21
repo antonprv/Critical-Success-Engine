@@ -60,7 +60,7 @@ export class GameWorkers {
 
 	public readonly GameLogicWorker: Worker;
 
-	/** Frame/physics coordination; audio and SDF work are not paused here. */
+	/** Frame, physics and audio pause coordination. */
 	public readonly FramePause: FramePause;
 
 	/** The sounds; null in a build without the Audio module. */
@@ -100,11 +100,12 @@ export class GameWorkers {
 			new URL( "../GameLogicWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		this.FramePause = new FramePause(
-			this.GameLogicWorker, this.PhysicsWorker,
-		);
 		const audio = AudioPagePart?.Spawn() ?? null;
 
+		this.FramePause = new FramePause(
+			this.GameLogicWorker, this.PhysicsWorker,
+			( paused ) => audio?.Player.SetFramePaused( paused ),
+		);
 		this.AudioWorker = audio?.Worker ?? null;
 		this.UiWorker = new Worker(
 			new URL( "../UiWorker.ts", import.meta.url ),

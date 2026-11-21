@@ -24,9 +24,11 @@ it(
 	async () => {
 		const logic = new FakeWorker();
 		const physics = new FakeWorker();
+		const onPaused = vi.fn();
 		const control = new FramePause(
 			logic as unknown as Worker,
 			physics as unknown as Worker,
+			onPaused,
 		);
 		const first = control.Pause();
 
@@ -50,10 +52,13 @@ it(
 		logic.Reply( 1 );
 		await Promise.resolve();
 		expect( resolved ).toBe( false );
+		expect( onPaused ).not.toHaveBeenCalled();
 		logic.Reply( 2 );
 		await second;
 		expect( resolved ).toBe( true );
+		expect( onPaused.mock.calls ).toEqual( [[true]] );
 		control.Resume();
+		expect( onPaused.mock.calls ).toEqual( [[true], [false]] );
 		expect( logic.messages.at( -1 ) ).toEqual( {
 			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );

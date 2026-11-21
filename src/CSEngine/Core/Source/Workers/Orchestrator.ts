@@ -58,7 +58,7 @@ export class Orchestrator {
 	/** The developer console's bridge, once its chunk is in (null: none). */
 	public readonly Console: Promise<DevConsoleBridge> | null;
 
-	/** Stop frame updates and physics; audio and SDF work are independent. */
+	/** Stop frames and physics, then suspend audio on confirmation. */
 	public PauseFrames(): Promise<void> {
 		return this._workers.FramePause.Pause();
 	}
