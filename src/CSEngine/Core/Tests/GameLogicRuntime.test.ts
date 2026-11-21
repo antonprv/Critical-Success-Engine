@@ -31,6 +31,7 @@ import {
 	PhysOpType,
 	PhysState,
 	GameLogicMsg,
+	InputEvtType,
 	RenderMsg,
 	RendOpType,
 	UiMsg,
@@ -104,6 +105,41 @@ describe( "GameLogicRuntime", () => {
 		expect( time.FrameCount ).toBe( before + 2 );
 		expect( ready ).toEqual( [1, 2] );
 	} );
+
+	it(
+		"clears and ignores main-thread input while frame updates are paused",
+		async () => {
+			await harness.BootToScene();
+			const input = harness.runtime.Context.Input;
+
+			input.CapturePlayerInput = true;
+			harness.runtime.HandleInput(
+				{ kind: InputEvtType.KeyDown, code: "KeyW" },
+			);
+			expect( input.IsKeyDown( "KeyW" ) ).toBe( true );
+			harness.runtime.HandleMainMessage( {
+				type: GameLogicMsg.AwaitPhysicsPause, token: 14,
+			} );
+			harness.physics.Receive( { state: PhysState.Paused, token: 14 } );
+			expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
+			harness.runtime.HandleInput(
+				{ kind: InputEvtType.KeyDown, code: "KeyA" },
+			);
+			harness.runtime.HandleInput(
+				{ kind: InputEvtType.KeyUp, code: "KeyW" },
+			);
+			expect( input.IsKeyDown( "KeyA" ) ).toBe( false );
+			harness.runtime.HandleMainMessage( {
+				type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			} );
+			expect( input.CapturePlayerInput ).toBe( true );
+			expect( input.IsKeyDown( "KeyA" ) ).toBe( false );
+			harness.runtime.HandleInput(
+				{ kind: InputEvtType.KeyDown, code: "KeyA" },
+			);
+			expect( input.IsKeyDown( "KeyA" ) ).toBe( true );
+		},
+	);
 
 	it( "suspends frame updates while answering render requests", async () => {
 		let updates = 0;
