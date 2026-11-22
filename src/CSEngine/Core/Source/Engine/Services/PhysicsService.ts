@@ -42,6 +42,11 @@ import {
 	WriteLegacyPose,
 } from "../Math/WorldBasis";
 import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
+import {
+	PhysicsRenderBindings,
+	type PhysicsRenderBinding,
+	type RenderBindingRecord,
+} from "./PhysicsRenderBindings";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 /**
@@ -85,26 +90,9 @@ export interface SpawnBodyArgs {
 	renderSlot?: number;
 }
 
-/** Changes on spawn and teleport, even when an entity or slot is reused. */
-export interface PhysicsRenderBinding {
-	readonly Slot: number;
-	Version: number;
-	/** Zero until a matching pose is consumed by an accepted logic step. */
-	Epoch: number;
-	/** -1 until confirmed; loading steps do not establish this boundary. */
-	FirstRawStep: number;
-	FirstLogicalStep: number;
-}
-
-interface RenderBindingState extends PhysicsRenderBinding {
-	EntityId: number;
-	PoseEpoch: number;
-	PoseVersion: number;
-}
-
 interface TrackedBodyState extends BodyState {
 	readonly Legacy: BodyState;
-	readonly Binding: RenderBindingState | undefined;
+	readonly Binding: RenderBindingRecord | undefined;
 }
 
 /**
@@ -164,10 +152,6 @@ export class PhysicsService {
 
 	private readonly _bodies = new Map<number, TrackedBodyState>();
 
-	private readonly _renderBindings = new Map<number, RenderBindingState>();
-
-	private readonly _renderBySlot: ( RenderBindingState | undefined )[] = [];
-
 	/**
 	 * Body lifecycle and confirmation, consumed by the runtime's render link.
 	 */
@@ -176,15 +160,11 @@ export class PhysicsService {
 		active: boolean,
 	) => void ) | null = null;
 
-	private readonly _pendingRenderBindings = new Set<RenderBindingState>();
-
-	private _nextRenderVersion = 1;
-
-	private _snapshotEpoch = 0;
-
-	private _snapshotStep = -1;
-
-	private _snapshotRenderVersion = 0;
+	private readonly _bindings = new PhysicsRenderBindings(
+		( entityId, binding, active ) => {
+			this.OnRenderBinding?.( entityId, binding, active );
+		},
+	);
 
 	private readonly _characters = new Map<number, TrackedCharacterState>();
 
@@ -350,24 +330,9 @@ export class PhysicsService {
 	public SpawnLegacyBody( args: SpawnBodyArgs ): void {
 		const kind = args.objectKind ?? PhysObjectKind.Solid;
 		this._kinds.set( args.entityId, kind );
-		this.RemoveRenderBinding( args.entityId );
-		const binding: RenderBindingState | undefined
-			= args.bodyType === PhysBodyType.Dynamic
-			&& args.renderSlot !== undefined && args.renderSlot >= 0
-				? {
-					EntityId: args.entityId,
-					Slot: args.renderSlot, Version: this._nextRenderVersion++,
-					Epoch: 0, FirstRawStep: -1, FirstLogicalStep: -1,
-					PoseEpoch: 0, PoseVersion: 0,
-				}
-				: undefined;
-
-		if ( binding ) {
-			this._renderBindings.set( args.entityId, binding );
-			this._pendingRenderBindings.add( binding );
-			this._renderBySlot[binding.Slot] = binding;
-			this.OnRenderBinding?.( args.entityId, binding, true );
-		}
+		const binding = this._bindings.Assign(
+			args.entityId, args.bodyType, args.renderSlot,
+		);
 
 		if ( args.bodyType !== PhysBodyType.Static ) {
 			const arrays = { Poses: new Float64Array( 13 ) };
@@ -406,7 +371,7 @@ export class PhysicsService {
 	}
 
 	public RemoveBody( entityId: number ): void {
-		this.RemoveRenderBinding( entityId );
+		this._bindings.Remove( entityId );
 		this._kinds.delete( entityId );
 		this._bodies.delete( entityId );
 		this._characters.delete( entityId );
@@ -433,16 +398,9 @@ export class PhysicsService {
 	/** Teleport (dynamic/kinematic). */
 	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
 		this._writer.Pose( PhysOpType.SetPose, entityId, transform );
-		const binding = this._renderBindings.get( entityId );
+		const binding = this._bindings.Rebind( entityId );
 
 		if ( binding ) {
-			binding.Version = this._nextRenderVersion++;
-			binding.Epoch = 0;
-			binding.FirstRawStep = -1;
-			binding.FirstLogicalStep = -1;
-			binding.PoseEpoch = 0;
-			binding.PoseVersion = 0;
-			this._pendingRenderBindings.add( binding );
 			this.Enqueue( {
 				operation: PhysOpType.BindRenderPose, entityId,
 				renderSlot: binding.Slot, renderVersion: binding.Version,
@@ -454,29 +412,12 @@ export class PhysicsService {
 	public GetRenderBinding(
 		entityId: number,
 	): Readonly<PhysicsRenderBinding> | undefined {
-		return this._renderBindings.get( entityId );
-	}
-
-	private RemoveRenderBinding( entityId: number ): void {
-		const binding = this._renderBindings.get( entityId );
-
-		if ( binding ) {
-			this.OnRenderBinding?.( entityId, binding, false );
-			if ( this._renderBySlot[binding.Slot] === binding ) {
-				this._renderBySlot[binding.Slot] = undefined;
-			}
-			this._pendingRenderBindings.delete( binding );
-			this._renderBindings.delete( entityId );
-		}
+		return this._bindings.Get( entityId );
 	}
 
 	/** A Transform switched between physics interpolation and script poses. */
 	public NotifyRenderInterpolation( slot: number ): void {
-		const binding = this._renderBySlot[slot];
-
-		if ( binding ) {
-			this.OnRenderBinding?.( binding.EntityId, binding, true );
-		}
+		this._bindings.NotifySlot( slot );
 	}
 
 	/**
@@ -487,21 +428,7 @@ export class PhysicsService {
 	 * This boundary does not yet authorize a mesh or a direct pose interval.
 	 */
 	public ConfirmRenderStep( logicalStep: number ): void {
-		if ( this._pendingRenderBindings.size === 0 || this.Failed
-			|| this._snapshotEpoch <= 0 ) {
-			return;
-		}
-		for ( const binding of this._pendingRenderBindings ) {
-			if ( binding.PoseEpoch === this._snapshotEpoch
-				&& binding.PoseVersion >= binding.Version
-				&& this._snapshotRenderVersion >= binding.Version ) {
-				binding.Epoch = this._snapshotEpoch;
-				binding.FirstRawStep = this._snapshotStep;
-				binding.FirstLogicalStep = logicalStep;
-				this._pendingRenderBindings.delete( binding );
-				this.OnRenderBinding?.( binding.EntityId, binding, true );
-			}
-		}
+		this._bindings.Confirm( logicalStep, this.Failed );
 	}
 
 	/**
@@ -867,15 +794,7 @@ export class PhysicsService {
 		this._writer.Clear();
 		this._kinds.clear();
 		this._bodies.clear();
-		for ( const binding of this._renderBindings.values() ) {
-			this.OnRenderBinding?.( binding.EntityId, binding, false );
-		}
-		this._renderBindings.clear();
-		this._renderBySlot.length = 0;
-		this._pendingRenderBindings.clear();
-		this._snapshotEpoch = 0;
-		this._snapshotStep = -1;
-		this._snapshotRenderVersion = 0;
+		this._bindings.Clear();
 		this._characters.clear();
 		this._queries.clear();
 		// the old world's sweeps get no answer: none hit
@@ -929,9 +848,7 @@ export class PhysicsService {
 			case PhysState.Failed:
 				this.Failed = true;
 				this.FailureMessage = message.message;
-				for ( const binding of this._renderBindings.values() ) {
-					this.OnRenderBinding?.( binding.EntityId, binding, false );
-				}
+				this._bindings.Deactivate();
 				// boot must not wait for a "ready" that will never come
 				this.OnReady?.();
 				break;
@@ -1051,9 +968,9 @@ export class PhysicsService {
 	private ApplySnapshot(
 		message: Extract<PhysicsToGameLogicMessage, { state: PhysState.Step; }>,
 	): void {
-		this._snapshotEpoch = message.epoch ?? 0;
-		this._snapshotStep = message.step;
-		this._snapshotRenderVersion = message.renderVersion ?? 0;
+		this._bindings.ObserveSnapshot(
+			message.epoch ?? 0, message.step, message.renderVersion ?? 0,
+		);
 		const bodies = new Float64Array( message.bodies );
 
 		for ( let i = 0; i < message.bodyCount; i++ ) {
@@ -1066,9 +983,8 @@ export class PhysicsService {
 
 			const binding = state.Binding;
 
-			if ( binding && binding.FirstRawStep < 0 ) {
-				binding.PoseEpoch = this._snapshotEpoch;
-				binding.PoseVersion = this._snapshotRenderVersion;
+			if ( binding ) {
+				this._bindings.NotePose( binding );
 			}
 
 			state.Legacy.Position.Set(
@@ -1148,4 +1064,4 @@ export class PhysicsService {
 	//#endregion
 }
 
-export type { Vec3Tuple };
+export type { PhysicsRenderBinding, Vec3Tuple };
