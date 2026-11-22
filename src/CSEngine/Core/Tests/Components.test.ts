@@ -37,6 +37,7 @@ import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { BlenderToLegacyVector } from "../Source/Engine/Math/WorldBasis";
 import {
 	InputEvtType,
 	PhysBodyType,
@@ -761,6 +762,54 @@ describe( "MoverComponent", () => {
 		stand();
 		expect( lastMove().velocity[2] ).toBeLessThan( 0 );
 	} );
+
+	it(
+		"without a camera, WASD walks Blender ground axes and faces that way",
+		() => {
+			const t = MakeEngine();
+			const { player, mover, stand, lastMove } = Level( t, {}, false );
+			// Vec3.Forward / Right are the oracle. The wire is their legacy
+			// image (BlenderToLegacyVector), not a second steering formula.
+			const forward = Vec3.Forward();
+			const cases: ReadonlyArray<readonly [string, Vec3]> = [
+				["KeyW", forward],
+				["KeyS", new Vec3( 0, -1, 0 )],
+				["KeyD", Vec3.Right()],
+				["KeyA", new Vec3( -1, 0, 0 )],
+			];
+
+			for ( const [key, wish] of cases ) {
+				t.press( key );
+				for ( let i = 0; i < 30; i++ ) {
+					stand();
+				}
+
+				const velocity = mover.Velocity;
+				expect( velocity.Z ).toBeCloseTo( 0, 5 );
+				const horizontal = new Vec3( velocity.X, velocity.Y, 0 );
+				expect( horizontal.Length() ).toBeGreaterThan( 1 );
+				expect( horizontal.Normalized().Dot( wish ) )
+					.toBeGreaterThan( 0.9 );
+
+				const wire = lastMove().velocity;
+				const legacy = BlenderToLegacyVector( velocity.ToTuple() );
+				expect( wire[0] ).toBeCloseTo( legacy[0]!, 5 );
+				expect( wire[1] ).toBeCloseTo( legacy[1]!, 5 );
+				expect( wire[2] ).toBeCloseTo( legacy[2]!, 5 );
+
+				const facing = player.Transform.Rotation.Rotate( forward );
+				const faced = new Vec3( facing.X, facing.Y, 0 );
+				expect( facing.Z ).toBeCloseTo( 0, 5 );
+				expect( faced.Normalized().Dot( wish ) )
+					.toBeGreaterThan( 0.9 );
+
+				t.release( key );
+				for ( let i = 0; i < 60; i++ ) {
+					stand();
+				}
+			}
+		},
+	);
 
 	it(
 		"feeds the plane-clipped velocity from the last move back into the "
