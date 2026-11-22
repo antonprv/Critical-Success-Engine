@@ -10,6 +10,8 @@ import type { Vec3Tuple } from "../Math/Vec3";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 function SceneVersion( scene: SceneManifest ): 1 | 2 {
+	// Omitted scene documents stay version 1. Direct spawns use
+	// DefaultCoordinateVersion instead.
 	const version = scene.coordinateVersion ?? 1;
 
 	if ( version !== 1 && version !== 2 ) {

@@ -256,7 +256,7 @@ describe( "sample scripts", () => {
 							{ Axis: [0, 2, 0], Distance: 2, PeriodSeconds: 4 },
 						),
 					],
-					{ position: [1, 5, 1] },
+					{ coordinateVersion: 1, position: [1, 5, 1] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -297,7 +297,7 @@ describe( "sample scripts", () => {
 					Ent(
 						"Camera",
 						[Comp( CameraComponent, { TargetName: "Nobody" } )],
-						{ position: [0, 2, 0] },
+						{ coordinateVersion: 1, position: [0, 2, 0] },
 					),
 				);
 				t.world.Spawn(
@@ -402,7 +402,11 @@ describe( "Coin Hunt scripts", () => {
 					Comp( CharacterBody ),
 					Comp( FallRespawn, { KillY: -8, SpawnPoint: [0, 1.2, 8] } ),
 				],
-				{ position: [0, 1.2, 8], tags: ["player"] },
+				{
+					coordinateVersion: 1,
+					position: [0, 1.2, 8],
+					tags: ["player"],
+				},
 			),
 		);
 		const coin = t.world.Spawn(
@@ -643,7 +647,7 @@ describe( "recipes", () => {
 							{ TriggerDistance: 4, OpenHeight: 3, Speed: 60 },
 						),
 					],
-					{ position: [0, 2, 0] },
+					{ coordinateVersion: 1, position: [0, 2, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -652,7 +656,11 @@ describe( "recipes", () => {
 			expect( door.LegacyTransform.Position.Y ).toBe( 2 );
 
 			const player = t.world.Spawn(
-				Ent( "Player", [], { position: [0, 3, 20] } ),
+				Ent(
+					"Player",
+					[],
+					{ coordinateVersion: 1, position: [0, 3, 20] },
+				),
 			);
 			t.world.FlushLifecycle();
 			t.step();
@@ -685,7 +693,7 @@ describe( "recipes", () => {
 							{ IntervalSeconds: 1, MaxCrates: 2 },
 						),
 					],
-					{ position: [0, 8, 0] },
+					{ coordinateVersion: 1, position: [0, 8, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -710,12 +718,16 @@ describe( "recipes", () => {
 			Ent(
 				"Spikes",
 				[Comp( Hazard, { Radius: 2, SpawnPoint: [0, 1.2, 8] } )],
-				{ position: [0, 0, 0] },
+				{ coordinateVersion: 1, position: [0, 0, 0] },
 			),
 		);
 		t.step(); // no player: fine
 		const player = t.world.Spawn(
-			Ent( "Player", [Comp( CharacterBody )], { position: [10, 0, 0] } ),
+			Ent(
+				"Player",
+				[Comp( CharacterBody )],
+				{ coordinateVersion: 1, position: [10, 0, 0] },
+			),
 		);
 		t.world.FlushLifecycle();
 
@@ -735,9 +747,19 @@ describe( "recipes", () => {
 		() => {
 			const t = MakeEngine();
 			t.world.Spawn(
-				Ent( "Spikes", [Comp( Hazard )], { position: [0, 0, 0] } ),
+				Ent(
+					"Spikes",
+					[Comp( Hazard )],
+					{ coordinateVersion: 1, position: [0, 0, 0] },
+				),
 			);
-			t.world.Spawn( Ent( "Player", [], { position: [0, 0, 0] } ) );
+			t.world.Spawn(
+				Ent(
+					"Player",
+					[],
+					{ coordinateVersion: 1, position: [0, 0, 0] },
+				),
+			);
 			t.world.FlushLifecycle();
 			expect( () => t.step() ).not.toThrow();
 		},
@@ -830,7 +852,7 @@ describe( "guide examples", () => {
 			Ent(
 				"Crystal",
 				[Comp( Hover, { Amplitude: 1, Speed: 1 } )],
-				{ position: [0, 3, 0] },
+				{ coordinateVersion: 1, position: [0, 3, 0] },
 			),
 		);
 		t.world.FlushLifecycle();
@@ -890,7 +912,7 @@ describe( "guide examples", () => {
 				Ent(
 					"Camera",
 					[Comp( CameraComponent, { TargetName: "Nobody" } )],
-					{ position: [0, 1, 0] },
+					{ coordinateVersion: 1, position: [0, 1, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -944,7 +966,9 @@ describe( "guide examples", () => {
 		expect( t.uiMessages( UiMsg.Toast )[0]!["message"] )
 			.toBe( "Greeter: nobody called \"Nobody\" here" );
 
-		t.world.Spawn( Ent( "Player", [], { position: [1, 2, 3] } ) );
+		t.world.Spawn(
+			Ent( "Player", [], { coordinateVersion: 1, position: [1, 2, 3] } ),
+		);
 		t.world.Spawn( Ent( "Greeter 2", [Comp( Greeter )] ) );
 		t.world.FlushLifecycle();
 		expect( t.uiMessages( UiMsg.Toast )[1]!["message"] )
@@ -978,14 +1002,14 @@ describe( "guide examples", () => {
 			Ent(
 				"Bumper",
 				[Comp( Bumper, { Strength: 4 } )],
-				{ position: [0, 0, 0] },
+				{ coordinateVersion: 1, position: [0, 0, 0] },
 			),
 		);
 		const ball = t.world.Spawn(
 			Ent(
 				"Ball",
 				[Comp( RigidBody, { Shape: Shapes.Sphere( 0.5 ) } )],
-				{ position: [3, 0, 0] },
+				{ coordinateVersion: 1, position: [3, 0, 0] },
 			),
 		);
 		const wall = t.world.Spawn( Ent( "Wall", [] ) );
@@ -1009,7 +1033,7 @@ describe( "guide examples", () => {
 				Ent(
 					"Finder",
 					[Comp( RangeFinder, { MaxDistance: 20 } )],
-					{ position: [0, 1, 0] },
+					{ coordinateVersion: 1, position: [0, 1, 0] },
 				),
 			);
 			t.world.FlushLifecycle();

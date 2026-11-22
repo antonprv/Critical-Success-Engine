@@ -114,7 +114,7 @@ describe( "Blender Transform", () => {
 			const entity = engine.world.Spawn( Ent( "Native", [
 				Comp( NativeMove ),
 				Comp( MeshRenderer, { Mesh: Meshes.Box( 1, 1, 1 ) } ),
-			], { position: [1, 2, 3] } ) );
+			], { coordinateVersion: 1, position: [1, 2, 3] } ) );
 
 			expect( entity.Transform.Basis ).toBe( "blender" );
 			Close( entity.Transform.Position.ToTuple(), [1, -3, 2] );

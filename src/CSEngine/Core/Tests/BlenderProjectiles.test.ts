@@ -46,7 +46,7 @@ describe( "Blender projectile consumers", () => {
 				const entity = t.world.Spawn( Ent( "Shot", [
 					Comp( Projectile, { DestroyOnHit: false } ),
 					Comp( Recorder ),
-				], { position: [2, 5, 3] } ) );
+				], { coordinateVersion: 1, position: [2, 5, 3] } ) );
 				t.world.FlushLifecycle();
 				const projectile = entity.RequireComponent( Projectile );
 
@@ -88,7 +88,7 @@ describe( "Blender projectile consumers", () => {
 			const t = MakeEngine();
 			const crate = t.world.Spawn( Ent( "Crate", [
 				Comp( RigidBody, { Shape: Shapes.Box( 1, 1, 1 ) } ),
-			], { position: [2, 5, -3] } ) );
+			], { coordinateVersion: 1, position: [2, 5, -3] } ) );
 			const shot = t.world.Spawn( Ent( "Shot", [
 				Comp( Projectile ), Comp( BulletHit, { PushStrength: 10 } ),
 			] ) );

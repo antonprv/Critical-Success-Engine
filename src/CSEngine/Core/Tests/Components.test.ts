@@ -75,7 +75,7 @@ describe( "Light", () => {
 				Ent(
 					"Lamp",
 					[ Comp( Light, { Intensity: 4, Range: 3 } ) ],
-					{ position: [ 1, 2, 3 ] },
+					{ coordinateVersion: 1, position: [ 1, 2, 3 ] },
 				),
 			);
 			const spot = t.world.Spawn(
@@ -139,7 +139,7 @@ describe( "MeshRenderer", () => {
 							{ Mesh: Meshes.Sphere( 1 ), Color: [1, 0, 0] },
 						),
 					],
-					{ position: [1, 2, 3] },
+					{ coordinateVersion: 1, position: [1, 2, 3] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -230,7 +230,11 @@ describe( "Follower", () => {
 				Ent(
 					"Player",
 					[],
-					{ position: [10, 0, 0], rotation: turn.ToTuple() },
+					{
+						coordinateVersion: 1,
+						position: [10, 0, 0],
+						rotation: turn.ToTuple(),
+					},
 				),
 			);
 			const f = t.world.Spawn(
@@ -261,7 +265,7 @@ describe( "Follower", () => {
 							{ FollowRotation: false, Offset: [1, 0, 0] },
 						),
 					],
-					{ position: [5, 5, 5] },
+					{ coordinateVersion: 1, position: [5, 5, 5] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -274,6 +278,7 @@ describe( "Follower", () => {
 					"Player",
 					[],
 					{
+						coordinateVersion: 1,
 						position: [0, 0, 0],
 						rotation: Quat.FromAxisAngle( Vec3.LegacyUp(), 1 )
 							.ToTuple(),
@@ -348,7 +353,7 @@ describe( "physics body components", () => {
 							},
 						),
 					],
-					{ position: [0, 5, 0] },
+					{ coordinateVersion: 1, position: [0, 5, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -416,7 +421,7 @@ describe( "physics body components", () => {
 				Ent(
 					"Ball",
 					[Comp( RigidBody, { Shape: Shapes.Sphere( 0.5 ) } )],
-					{ position: [1, 1, 1] },
+					{ coordinateVersion: 1, position: [1, 1, 1] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -458,7 +463,7 @@ describe( "physics body components", () => {
 				Ent(
 					"Lift",
 					[Comp( KinematicBody, { Shape: Shapes.Box( 4, 0.4, 4 ) } )],
-					{ position: [0, 1, 0] },
+					{ coordinateVersion: 1, position: [0, 1, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -497,7 +502,7 @@ describe( "CharacterBody", () => {
 				Ent(
 					"Hero",
 					[Comp( CharacterBody, { Radius: 0.4, Height: 1.8 } )],
-					{ position: [0, 1, 0] },
+					{ coordinateVersion: 1, position: [0, 1, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -560,7 +565,11 @@ describe( "CharacterBody", () => {
 		() => {
 			const t = MakeEngine();
 			const e = t.world.Spawn(
-				Ent( "Hero", [Comp( CharacterBody )], { position: [0, 1, 0] } ),
+				Ent(
+					"Hero",
+					[Comp( CharacterBody )],
+					{ coordinateVersion: 1, position: [0, 1, 0] },
+				),
 			);
 			t.world.FlushLifecycle();
 			t.commands();
@@ -613,7 +622,11 @@ describe( "MoverComponent", () => {
 				// the traits in TypeScript (MoveAndSlide): their maths is
 				// tested here; the physics' own run of them - in the C# tests
 				[Comp( MoverComponent, { MoveInPhysics: false, ...props } )],
-				{ position: [0, 1.2, 0], tags: ["player"] },
+				{
+					coordinateVersion: 1,
+					position: [0, 1.2, 0],
+					tags: ["player"],
+				},
 			),
 		);
 		t.world.FlushLifecycle();
@@ -1074,13 +1087,19 @@ describe( "CameraComponent", () => {
 	) {
 		const t = MakeEngine();
 		const player = withPlayer
-			? t.world.Spawn( Ent( "Player", [], { position: [0, 1, 0] } ) )
+			? t.world.Spawn(
+				Ent(
+					"Player",
+					[],
+					{ coordinateVersion: 1, position: [0, 1, 0] },
+				),
+			)
 			: null;
 		const camera = t.world.Spawn(
 			Ent(
 				"Camera",
 				[Comp( CameraComponent, props )],
-				{ position: [7, 7, 7] },
+				{ coordinateVersion: 1, position: [7, 7, 7] },
 			),
 		);
 		t.world.FlushLifecycle();
@@ -1287,7 +1306,7 @@ describe( "CameraComponent", () => {
 						{ coordinateVersion: 2 },
 					),
 				],
-				{ position: [0, 0, 0] },
+				{ coordinateVersion: 1, position: [0, 0, 0] },
 			),
 		);
 		t.world.FlushLifecycle();
@@ -1399,7 +1418,7 @@ describe( "Projectile", () => {
 					Comp( Projectile, { Radius: 0.1, ...props } ),
 					Comp( HitRecorder ),
 				],
-				{ position: [0, 0, 0] },
+				{ coordinateVersion: 1, position: [0, 0, 0] },
 			),
 		);
 		t.world.FlushLifecycle();

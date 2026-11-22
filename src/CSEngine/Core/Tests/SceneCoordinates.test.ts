@@ -27,6 +27,7 @@ import {
 	ReadSceneGravity,
 	ToRuntimeScene,
 } from "../Source/Engine/Scenes/SceneCoordinates";
+import { EntityPool } from "../Source/Engine/Core/EntityPool";
 import {
 	BuildSceneIndex,
 	CreateWorldCatalog,
@@ -156,21 +157,61 @@ describe( "Versioned scene placement", () => {
 	);
 
 	it(
-		"spawns explicit native poses and keeps untagged direct callers legacy",
+		"spawns omitted poses in Blender axes and keeps explicit version 1 "
+			+ "legacy",
 		() => {
 			const { world } = MakeWorld();
-			const a = world.Spawn(
-				Ent( "Legacy", [], { position: [2, 3, 5] } ),
+			const omitted = world.Spawn(
+				Ent( "Omitted", [], { position: [2, 3, 5] } ),
 			);
-			const b = world.Spawn(
+			const legacy = world.Spawn(
+				Ent(
+					"Legacy",
+					[],
+					{ coordinateVersion: 1, position: [2, 3, 5] },
+				),
+			);
+			const native = world.Spawn(
 				Ent(
 					"Native",
 					[],
 					{ coordinateVersion: 2, position: [2, 3, 5] },
 				),
 			);
-			expect( a.Transform.Position.ToTuple() ).toEqual( [2, -5, 3] );
-			expect( b.Transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
+			expect( omitted.Transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
+			expect( legacy.Transform.Position.ToTuple() ).toEqual( [2, -5, 3] );
+			expect( native.Transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
+			const forward = world.Spawn(
+				Ent( "Forward", [], { position: [0, 1, 0] } ),
+			);
+			const up = world.Spawn(
+				Ent(
+					"Up",
+					[],
+					{ coordinateVersion: 1, position: [0, 1, 0] },
+				),
+			);
+			expect( forward.Transform.Position.ToTuple() ).toEqual( [0, 1, 0] );
+			expect( forward.LegacyTransform.Position.ToTuple() )
+				.toEqual( [0, 0, -1] );
+			expect( up.Transform.Position.ToTuple() ).toEqual( [0, 0, 1] );
+			expect( up.LegacyTransform.Position.ToTuple() )
+				.toEqual( [0, 1, 0] );
+			const pool = new EntityPool(
+				world,
+				() => Ent( "Spin", [], { rotation: [0, 1, 0, 0] } ),
+			);
+			const spun = pool.Acquire( new Vec3( 0, 0, 0 ) );
+			expect( spun.Transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
+			const oldPool = new EntityPool(
+				world,
+				() => Ent( "OldSpin", [], {
+					coordinateVersion: 1, rotation: [0, 1, 0, 0],
+				} ),
+			);
+			const oldSpin = oldPool.Acquire( new Vec3( 0, 0, 0 ) );
+			expect( oldSpin.Transform.Rotation.ToTuple() )
+				.toEqual( [0, 0, 1, 0] );
 			const count = world.Count;
 			expect(
 				() => world.Spawn(

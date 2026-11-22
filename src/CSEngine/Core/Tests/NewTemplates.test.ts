@@ -20,7 +20,13 @@ describe( "Third Person template: the distance HUD", () => {
 		UiCommands.length = 0;
 		const t = MakeEngine();
 		const player = withPlayer
-			? t.world.Spawn( Ent( "Player", [], { position: [0, 1, 0] } ) )
+			? t.world.Spawn(
+				Ent(
+					"Player",
+					[],
+					{ coordinateVersion: 1, position: [0, 1, 0] },
+				),
+			)
 			: null;
 		const hud = t.world.Spawn( Ent( "Hud", [Comp( DistanceHud )] ) )
 			.GetComponent( DistanceHud )!;

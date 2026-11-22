@@ -46,7 +46,7 @@ describe( "TriggerArea", () => {
 				Ent(
 					"Zone",
 					[Comp( Zone, { Shape: Shapes.Box( 2, 2, 2 ) } )],
-					{ position: [1, 2, 3] },
+					{ coordinateVersion: 1, position: [1, 2, 3] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -74,7 +74,7 @@ describe( "TriggerArea", () => {
 				Ent(
 					"Zone",
 					[Comp( Zone, { BuildAsStatic: false } )],
-					{ position: [0, 0, 0] },
+					{ coordinateVersion: 1, position: [0, 0, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -159,13 +159,17 @@ function Arena(
 ) {
 	const t = MakeEngine();
 	const target = t.world.Spawn(
-		Ent( "Player", [], { position: [100, 0, 0] } ),
+		Ent( "Player", [], { coordinateVersion: 1, position: [100, 0, 0] } ),
 	);
 	const area = t.world.Spawn(
 		Ent(
 			"Area",
 			[Comp( Probe, shape )],
-			{ position: [0, 0, 0], ...( rotation ? { rotation } : {} ) },
+			{
+				coordinateVersion: 1,
+				position: [0, 0, 0],
+				...( rotation ? { rotation } : {} ),
+			},
 		),
 	);
 	t.world.FlushLifecycle();
@@ -206,7 +210,9 @@ describe( "SimpleTriggerArea", () => {
 		t.world.FlushLifecycle();
 		expect( () => t.world.RunPhysicsUpdate( 1 / 60 ) ).not.toThrow();
 
-		t.world.Spawn( Ent( "Player", [], { position: [0, 0, 0] } ) );
+		t.world.Spawn(
+			Ent( "Player", [], { coordinateVersion: 1, position: [0, 0, 0] } ),
+		);
 		t.world.FlushLifecycle();
 		t.world.RunPhysicsUpdate( 1 / 60 );
 		expect( area.GetComponent( Probe )!.IsInside ).toBe( true );
@@ -335,7 +341,7 @@ describe( "SimpleTriggerArea", () => {
 	it( "the default OnBodyEnter/OnBodyExit do nothing", () => {
 		const t = MakeEngine();
 		const target = t.world.Spawn(
-			Ent( "Player", [], { position: [5, 0, 0] } ),
+			Ent( "Player", [], { coordinateVersion: 1, position: [5, 0, 0] } ),
 		);
 		t.world.Spawn(
 			Ent(

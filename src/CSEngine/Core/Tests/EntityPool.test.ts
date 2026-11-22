@@ -180,7 +180,7 @@ describe( "entity activation", () => {
 				Ent(
 					"Ball",
 					[Comp( RigidBody, { Shape: Shapes.Sphere( 1 ) } )],
-					{ position: [0, 5, 0] },
+					{ coordinateVersion: 1, position: [0, 5, 0] },
 				),
 			);
 			t.world.FlushLifecycle();
@@ -213,7 +213,7 @@ describe( "a character switched off and on", () => {
 
 			const t = MakeEngine();
 			const hero = t.world.Spawn(
-				Ent( "Hero", [Comp( CharacterBody )], { position: [0, 1, 0] } ),
+				Ent( "Hero", [Comp( CharacterBody )], { coordinateVersion: 1, position: [0, 1, 0] } ),
 			);
 
 			t.world.FlushLifecycle();
@@ -472,7 +472,7 @@ describe( "sample shooters use pools", () => {
 			Ent(
 				"Camera",
 				[Comp( CameraComponent, { TargetName: "Nobody" } )],
-				{ position: [0, 2, 0] },
+				{ coordinateVersion: 1, position: [0, 2, 0] },
 			),
 		);
 		t.world.Spawn(

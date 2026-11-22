@@ -15,7 +15,7 @@ function Fixture() {
 	const engine = MakeEngine();
 	const entity = engine.world.Spawn( Ent( "Body", [
 		Comp( RigidBody, { Shape: Shapes.Sphere( 0.5 ) } ),
-	], { position: [2, 3, -4] } ) );
+	], { coordinateVersion: 1, position: [2, 3, -4] } ) );
 
 	engine.world.FlushLifecycle();
 	engine.commands();

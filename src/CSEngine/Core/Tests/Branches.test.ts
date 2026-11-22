@@ -52,7 +52,7 @@ describe( "a camera looking straight up or down", () => {
 			Ent(
 				"Player",
 				[Comp( MoverComponent, { MoveInPhysics: false } )],
-				{ position: [0, 1.2, 0] },
+				{ coordinateVersion: 1, position: [0, 1.2, 0] },
 			),
 		);
 		t.world.FlushLifecycle();

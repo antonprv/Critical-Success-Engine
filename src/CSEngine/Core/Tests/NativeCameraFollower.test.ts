@@ -123,7 +123,7 @@ describe( "Native fixed camera and follower properties", () => {
 							{ coordinateVersion: 2 },
 						),
 					],
-					{ position: [7, 11, 13] },
+					{ coordinateVersion: 1, position: [7, 11, 13] },
 				),
 			);
 			const camera = actor.RequireComponent( FixedCamera );

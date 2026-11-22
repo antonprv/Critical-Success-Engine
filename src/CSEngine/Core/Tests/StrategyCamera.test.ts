@@ -15,7 +15,7 @@ import { MakeEngine } from "./engine";
 function Rig( props: Parameters<typeof Comp<StrategyCamera>>[1] = {} ) {
 	const t = MakeEngine();
 	const player = t.world.Spawn(
-		Ent( "Player", [], { position: [4, 1, 2] } ),
+		Ent( "Player", [], { coordinateVersion: 1, position: [4, 1, 2] } ),
 	);
 	const camera = t.world.Spawn(
 		Ent(
@@ -270,7 +270,7 @@ describe(
 				Ent(
 					"Camera",
 					[Comp( StrategyCamera, { TargetName: "Nobody" } )],
-					{ position: [1, 2, 3] },
+					{ coordinateVersion: 1, position: [1, 2, 3] },
 				),
 			).GetComponent( StrategyCamera )!;
 			t.world.FlushLifecycle();

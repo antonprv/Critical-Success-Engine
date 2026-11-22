@@ -31,7 +31,7 @@ describe(
 				Ent(
 					"Camera",
 					[Comp( CameraComponent, { TargetName: "Nobody" } )],
-					{ position: [0, 2, 0] },
+					{ coordinateVersion: 1, position: [0, 2, 0] },
 				),
 			);
 			if ( withShooter ) {

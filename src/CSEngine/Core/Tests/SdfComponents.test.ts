@@ -26,7 +26,7 @@ describe( "SdfBody", () => {
 		const { t, sdf } = WithSdf();
 		const entity = t.world.Spawn( Ent( "Cube", [
 			Comp( SdfBody, { MaterialId: 4, Layer: 2, Mask: 3 } ),
-		], { position: [ 1, 0.5, 2 ] } ) );
+		], { coordinateVersion: 1, position: [ 1, 0.5, 2 ] } ) );
 
 		t.world.FlushLifecycle();
 		expect( sdf.Dynamic.Count ).toBe( 1 );
@@ -73,7 +73,7 @@ describe( "SdfWorm", () => {
 		const { t, sdf } = WithSdf();
 		const entity = t.world.Spawn( Ent( "Worm", [
 			Comp( SdfWorm, { Speed: 2, Piece: 0.5, Area: 2, MaterialId: 3 } ),
-		], { position: [ 0, 0.2, 0 ] } ) );
+		], { coordinateVersion: 1, position: [ 0, 0.2, 0 ] } ) );
 
 		t.world.FlushLifecycle();
 		for ( let i = 0; i < 300; i++ ) {

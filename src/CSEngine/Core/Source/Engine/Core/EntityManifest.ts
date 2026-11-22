@@ -28,11 +28,19 @@ export interface ComponentManifest {
 	props?: Record<string, unknown>;
 }
 
+/**
+ * Pose basis for a direct World.Spawn or EntityPool builder that omits
+ * coordinateVersion. Scene files, catalogs and SDF documents that omit the
+ * field stay on version 1.
+ */
+export const DefaultCoordinateVersion = 2 as const;
+
 export interface EntityManifest {
 	name: string;
 	/**
-	 * Pose only: omitted/1 is legacy Y-up; 2 is Blender. Inherited on scene
-	 * load.
+	 * Pose only. Omitted on a scene entity inherits the scene version.
+	 * Omitted on a direct spawn or pool builder is
+	 * {@link DefaultCoordinateVersion}. Explicit 1 is legacy Y-up.
 	 */
 	coordinateVersion?: 1 | 2;
 	/**

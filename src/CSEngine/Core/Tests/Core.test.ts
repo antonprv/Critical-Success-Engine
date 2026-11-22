@@ -209,13 +209,15 @@ describe( "EntityWorld", () => {
 						Comp( Probe, { Name: "b" } ),
 					],
 					{
+						coordinateVersion: 1,
 						position: [1, 2, 3], rotation: [0, 1, 0, 0],
 						tags: ["x", "y"],
 					},
 				),
 			);
 
-			expect( entity.LegacyTransform.Position.ToTuple() ).toEqual( [1, 2, 3] );
+			expect( entity.LegacyTransform.Position.ToTuple() )
+				.toEqual( [1, 2, 3] );
 			expect( entity.LegacyTransform.Rotation.ToTuple() )
 				.toEqual( [0, 1, 0, 0] );
 			expect( [...entity.Tags] ).toEqual( ["x", "y"] );

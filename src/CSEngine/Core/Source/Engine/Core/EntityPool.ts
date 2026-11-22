@@ -8,7 +8,10 @@ import {
 } from "../Math/WorldBasis";
 import { Component } from "./Component";
 import type { Entity } from "./Entity";
-import type { EntityManifest } from "./EntityManifest";
+import {
+	DefaultCoordinateVersion,
+	type EntityManifest,
+} from "./EntityManifest";
 import type { EntityWorld } from "./EntityWorld";
 
 export interface EntityPoolOptions {
@@ -115,7 +118,8 @@ export class EntityPool {
 		prepare?: ( entity: Entity ) => void,
 	): Entity {
 		const manifest = this._build();
-		const version = manifest.coordinateVersion ?? 1;
+		const version = manifest.coordinateVersion
+			?? DefaultCoordinateVersion;
 
 		if ( version !== 1 && version !== 2 ) {
 			throw new Error(

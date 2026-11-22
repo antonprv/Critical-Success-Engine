@@ -32,7 +32,7 @@ function Thrown( port: MessagePort | null = null ) {
 	const entity = t.world.Spawn( Ent( "Splat", [
 		Comp( Projectile, { Radius: 0.1 } ),
 		Comp( SdfSplat, { Radius: 0.3, MaterialId: 2, Layer: 2, Mask: 2 } ),
-	], { position: [ 0, 1, 0 ] } ) );
+	], { coordinateVersion: 1, position: [ 0, 1, 0 ] } ) );
 
 	t.world.FlushLifecycle();
 	return { t, sdf, entity, splat: entity.GetComponent( SdfSplat )! };
