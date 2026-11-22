@@ -6,6 +6,7 @@ import type {
 	GameLogicToAudioMessage,
 } from "../../Workers/Protocol/GameLogicAudioProtocol";
 import type { Vec3 } from "../Math/Vec3";
+import { BlenderToLegacyVector } from "../Math/WorldBasis";
 
 export class AudioService {
 	private readonly _port: MessagePort;
@@ -14,12 +15,17 @@ export class AudioService {
 		this._port = port;
 	}
 
+	/**
+	 * `position` is a Blender world point (`Transform.Position`). The panner
+	 * uses the legacy frame (+Y up, -Z forward), matching the Web Audio
+	 * listener. The tuple is converted once, here.
+	 */
 	public PlaySound( soundId: string, position?: Vec3 ): void {
 		const message: GameLogicToAudioMessage = position
 			? {
 				action: SoundAction.PlaySound,
 				soundId,
-				position: position.ToTuple(),
+				position: BlenderToLegacyVector( position.ToTuple() ),
 			}
 			: { action: SoundAction.PlaySound, soundId };
 		this._port.postMessage( message );

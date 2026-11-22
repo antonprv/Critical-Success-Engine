@@ -309,7 +309,8 @@ describe( "AudioService", () => {
 				{
 					action: SoundAction.PlaySound,
 					soundId: "coin",
-					position: [1, 2, 3],
+					// Blender (1, 2, 3) is legacy (1, 3, -2) on the panner.
+					position: [1, 3, -2],
 				},
 			] );
 		},
