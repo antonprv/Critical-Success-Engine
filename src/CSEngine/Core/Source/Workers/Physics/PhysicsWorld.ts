@@ -1,7 +1,6 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { FMath } from "@cse/fastmath";
 import type {
 	SdfAppliedState, SdfPhysicsChunk, SdfToPhysics,
 } from "@cse/sdf";
@@ -23,11 +22,7 @@ import type {
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import {
-	BODY_STRIDE,
-	CHARACTER_STRIDE,
-	type FlatTransform,
-} from "../Protocol/TransformProtocol";
+import { type FlatTransform } from "../Protocol/TransformProtocol";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import {
@@ -39,6 +34,7 @@ import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
+import { PhysicsStepRows } from "./PhysicsStepRows";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
 type Tuple3 = [number, number, number];
@@ -163,6 +159,8 @@ export class PhysicsWorld {
 	private readonly _queryAnswers = new PhysicsAnswerBuffer();
 
 	private readonly _snapshots = new PhysicsStepSnapshots();
+
+	private readonly _rows = new PhysicsStepRows( this._snapshots );
 
 	private _stepIndex = 0;
 
@@ -1153,8 +1151,17 @@ export class PhysicsWorld {
 		const flat = ReadView( this._bridge.Step( dt ) );
 		this.ReadControlledCharacters();
 		const step = this._stepIndex++;
-		const { bodies, bodyCount } = this.PackBodies( flat );
-		const { characters, characterCount } = this.PackCharacters();
+		const { bodies, bodyCount } = this._rows.PackBodies(
+			flat,
+			this._bodyIdToEntity,
+			this._characters,
+			this._legacyGameCoordinates,
+			this.RenderPoses,
+		);
+		const { characters, characterCount } = this._rows.PackCharacters(
+			this._characters,
+			this._legacyGameCoordinates,
+		);
 
 		const result: PhysicsStepOutput = {
 			step,
@@ -1188,111 +1195,6 @@ export class PhysicsWorld {
 	 */
 	public ReturnBuffers( buffers: ArrayBuffer[] ): void {
 		this._snapshots.Return( buffers );
-	}
-
-	private PackBodies( flat: ArrayLike<number> ): {
-		bodies: Float64Array<ArrayBuffer>;
-		bodyCount: number;
-	} {
-		const length = FMath.Floor( flat.length / BODY_STRIDE ) * BODY_STRIDE;
-		const bodies = this._snapshots.TakeDoubles( length );
-		let bodyCount = 0;
-
-		for ( let i = 0; i + BODY_STRIDE - 1 < flat.length; i += BODY_STRIDE ) {
-			const entry = this._bodyIdToEntity.get( flat[i]! );
-
-			if ( !entry ) {
-				continue;
-			} // never forward a dangling id
-
-			const base = bodyCount * BODY_STRIDE;
-			bodies[base] = entry.entityId;
-			for ( let k = 1; k < BODY_STRIDE; k++ ) {
-				bodies[base + k] = flat[i + k]!;
-			}
-
-			// Characters report their own authoritative position (see
-			// CharacterEntry.position), not the integrated pose.
-			const character = this._characters.get( entry.entityId );
-
-			if ( character ) {
-				bodies.set( character.position, base + 1 );
-			} else {
-				PhysicsWorld.EntityOrigin( entry, bodies, base );
-			}
-			if ( this._legacyGameCoordinates ) {
-				RotateColliderPose( bodies, base + 1, false );
-				RotateBasis( bodies, base + 8, false );
-				RotateBasis( bodies, base + 11, false );
-			}
-			if ( entry.renderIndex >= 0 ) {
-				this.RenderPoses!.WritePose(
-					entry.renderIndex,
-					bodies,
-					base + 1,
-				);
-			}
-			bodyCount++;
-		}
-		return { bodies, bodyCount };
-	}
-
-	/**
-	 * Undoes the hull centroid shift in place (at `base`: id, position,
-	 * orientation), so the entity's origin stays where its source shape was.
-	 */
-	private static EntityOrigin(
-		entry: BodyEntry,
-		pose: Float64Array,
-		base: number,
-	): void {
-		const [ ox, oy, oz ] = entry.centroidOffset;
-
-		if ( ox === 0 && oy === 0 && oz === 0 ) {
-			return;
-		}
-		const x = pose[base + 4]!;
-		const y = pose[base + 5]!;
-		const z = pose[base + 6]!;
-		const w = pose[base + 7]!;
-		// the offset rotated by the orientation (v + 2w(q x v) + 2q x (q x v))
-		const tx = 2 * ( y * oz - z * oy );
-		const ty = 2 * ( z * ox - x * oz );
-		const tz = 2 * ( x * oy - y * ox );
-
-		const px = pose[base + 1]!;
-		const py = pose[base + 2]!;
-		const pz = pose[base + 3]!;
-
-		pose[base + 1] = px - ( ox + w * tx + ( y * tz - z * ty ) );
-		pose[base + 2] = py - ( oy + w * ty + ( z * tx - x * tz ) );
-		pose[base + 3] = pz - ( oz + w * tz + ( x * ty - y * tx ) );
-	}
-
-	private PackCharacters(): {
-		characters: Float64Array<ArrayBuffer>;
-		characterCount: number;
-	} {
-		const characters = this._snapshots.TakeDoubles(
-			this._characters.size * CHARACTER_STRIDE,
-		);
-		let characterCount = 0;
-
-		for ( const [entityId, c] of this._characters ) {
-			const base = characterCount * CHARACTER_STRIDE;
-
-			characters[base] = entityId;
-			characters[base + 1] = c.isOnFloor ? 1 : 0;
-			characters.set( c.floorNormal, base + 2 );
-			characters[base + 5] = c.groundEntityId;
-			characters.set( c.velocity, base + 6 );
-			if ( this._legacyGameCoordinates ) {
-				RotateBasis( characters, base + 2, false );
-				RotateBasis( characters, base + 6, false );
-			}
-			characterCount++;
-		}
-		return { characters, characterCount };
 	}
 
 	private PackOverlaps(): Int32Array<ArrayBuffer> | null {

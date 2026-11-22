@@ -8,7 +8,7 @@ const SnapshotPoolSize = 6;
 
 /**
  * Pooled buffers for one physics step's body and character rows.
- * PhysicsWorld still decides what to pack and how to rotate it.
+ * PhysicsStepRows fills them. PhysicsWorld still chooses the step.
  */
 export class PhysicsStepSnapshots {
 	private readonly _pool = new BufferPool( SnapshotPoolSize, 1024 );
