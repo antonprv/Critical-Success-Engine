@@ -216,6 +216,121 @@ describe(
 		} );
 
 		it(
+			"rotates every legacy command field and keeps a zero component "
+				+ "at zero",
+			() => {
+				const { world, bridge, apply, spawn } = Setup( true );
+				const profile = {
+					GroundAcceleration: 1, MaxSpeed: 1, GroundFriction: 1,
+					AirAcceleration: 1, AirMaxSpeed: 1, AirControl: 1,
+					JumpHeight: 1, JumpBufferTime: 1, CoyoteTime: 1,
+				};
+
+				bridge.SetCharacterController = vi.fn();
+				bridge.SetCharacterIntent = vi.fn();
+				bridge.GetCharacterStates = vi.fn( () => BridgeView(
+					new Float64Array( 0 ),
+				) );
+				apply( {
+					operation: PhysOpType.ResetWorld,
+					settings: {
+						gravity: [0, -10, 0], zUp: true,
+						legacyGameCoordinates: true,
+					},
+				} );
+				spawn( 21, PhysBodyType.Dynamic, Box, {
+					transform: [1, 2, 0, 0, 0, 0, 1],
+				} );
+				spawn( 30, PhysBodyType.Kinematic, Capsule, {
+					transform: [0, 1, 0, 0, 0, 0, 1],
+					objectKind: PhysObjectKind.Character,
+				} );
+				const dynamic = bridge.AddDynamicBody.mock.results[0]!.value;
+				const character = bridge.AddKinematicBody
+					.mock.results[0]!.value;
+				const upright = Math.SQRT1_2;
+
+				expect( bridge.AddDynamicBody.mock.calls[0]?.slice( 1, 4 ) )
+					.toEqual( [1, 0, 2] );
+				apply( {
+					operation: PhysOpType.MoveCharacter, entityId: 30,
+					velocity: [0, 0, 3], layer: 1, mask: -1,
+				} );
+				world.Step( 1 / 60 );
+				expect( bridge.MoveCharacter.mock.calls[0]?.slice( 1, 7 ) )
+					.toEqual( [0, 0, 1, 0, -3, 0] );
+
+				apply(
+					{
+						operation: PhysOpType.SetPose, entityId: 21,
+						transform: [4, 0, 0, 0, 0, 0, 1],
+					},
+					{
+						operation: PhysOpType.SetKinematicTarget, entityId: 30,
+						transform: [0, 5, 0, 0, 0, 0, 1],
+					},
+					{
+						operation: PhysOpType.SetAngularVelocity, entityId: 21,
+						velocity: [1, 0, -2],
+					},
+					{
+						operation: PhysOpType.SetCharacterMover, entityId: 30,
+						mover: {
+							preset: 1, profile, doom3JumpHeightInches: 90,
+							layer: 1, mask: 1,
+						},
+					},
+					{
+						operation: PhysOpType.CharacterIntent, entityId: 30,
+						wish: [1, 0, 0], jump: false, noclip: false,
+						noclipSpeed: 4, velocity: [0, 0, 2],
+					},
+					{
+						operation: PhysOpType.Query, queryId: 7, query: {
+							type: PhysQueryType.AwakeState, entityId: 21,
+						},
+					},
+					{
+						operation: PhysOpType.Query, queryId: 8, query: {
+							type: PhysQueryType.SweepProjectile, entityId: 21,
+							position: [0, 0, 2], velocity: [0, 1, 0], dt: 0.1,
+							radius: 0.2, layer: 1, mask: -1,
+						},
+					},
+					{
+						operation: PhysOpType.SetAwake, entityId: 21,
+						awake: true,
+					},
+				);
+				expect( bridge.SetBodyPose ).toHaveBeenCalledWith(
+					dynamic, 4, 0, 0, upright, 0, 0, upright,
+				);
+				expect( bridge.SetKinematicTarget ).toHaveBeenCalledWith(
+					character, 0, 0, 5, upright, 0, 0, upright,
+				);
+				expect( bridge.SetAngularVelocity ).toHaveBeenCalledWith(
+					dynamic, 1, 2, 0,
+				);
+				expect( bridge.SetCharacterIntent ).toHaveBeenCalledWith(
+					character, 1, 0, 0, false, false, 4, true, 0, -2, 0,
+				);
+				expect( bridge.SweepProjectile.mock.calls[0]?.slice( 0, 7 ) )
+					.toEqual( [dynamic, 0, -2, 0, 0, 0, 1] );
+				bridge.Step.mockReturnValueOnce( BridgeView( Float64Array.of(
+					dynamic, 9, 0, 4, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0,
+				) ) );
+				const snapshot = new Float64Array(
+					world.Step( 1 / 60 ).bodies,
+				);
+
+				expect( Array.from( snapshot.slice( 1, 4 ) ) )
+					.toEqual( [9, 4, 0] );
+				expect( Array.from( snapshot.slice( 8, 14 ) ) )
+					.toEqual( [0, 1, 0, 0, 0, 0] );
+			},
+		);
+
+		it(
 			"a command that throws is logged and the rest of the batch still "
 				+ "runs",
 			() => {

@@ -36,29 +36,14 @@ import {
 } from "../Protocol/PhysicsCommandBuffer";
 import { BufferPool } from "../Common/BufferPool";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import {
+	RotateBasis,
+	RotateColliderPose,
+	RotateLegacyCommand,
+} from "./PhysicsBasis";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 
 type Tuple3 = [number, number, number];
-
-/** Rotate one vector in place. A world-basis swap is a quarter turn about X. */
-function RotateBasis( data: Float64Array | FlatTransform, at: number, toBlender: boolean ): void {
-	const y = data[at + 1]!;
-	const z = data[at + 2]!;
-	data[at + 1] = toBlender && z !== 0 ? -z : z;
-	data[at + 2] = !toBlender && y !== 0 ? -y : y;
-}
-
-/** Keep the collider's local frame and rotate its pose into the destination world. */
-function RotateColliderPose( data: Float64Array | FlatTransform, at: number, toBlender: boolean ): void {
-	RotateBasis( data, at, toBlender );
-	const sin = toBlender ? Math.SQRT1_2 : -Math.SQRT1_2;
-	const cos = Math.SQRT1_2;
-	const x = data[at + 3]!, y = data[at + 4]!, z = data[at + 5]!, w = data[at + 6]!;
-	data[at + 3] = cos * x + sin * w;
-	data[at + 4] = cos * y - sin * z;
-	data[at + 5] = cos * z + sin * y;
-	data[at + 6] = cos * w - sin * x;
-}
 
 /** Snapshot buffers kept for reuse: a few steps can be in flight at once. */
 const SnapshotPoolSize = 6;
@@ -434,7 +419,9 @@ export class PhysicsWorld {
 				if ( size === 1 ) {
 					this.ApplyObject( objects![object++]! );
 				} else {
-					if ( this._legacyGameCoordinates ) this.RotateCommand( operation, data, i + 1 );
+					if ( this._legacyGameCoordinates ) {
+						RotateLegacyCommand( operation, data, i + 1 );
+					}
 					this.ApplyCommand( operation, data, i + 1, reply );
 				}
 			} catch ( error ) {
@@ -446,37 +433,6 @@ export class PhysicsWorld {
 			i += size;
 		}
 		this.SendAnswers( reply );
-	}
-
-	/** Buffers belong to the worker until returned to the writer for reuse. */
-	private RotateCommand( operation: PhysOpType, data: Float64Array, at: number ): void {
-		switch ( operation ) {
-			case PhysOpType.SetPose:
-			case PhysOpType.SetKinematicTarget:
-				RotateColliderPose( data, at + 1, true );
-				break;
-			case PhysOpType.ApplyImpulse:
-				RotateBasis( data, at + 4, true );
-				RotateBasis( data, at + 1, true );
-				break;
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
-			case PhysOpType.MoveCharacter:
-				RotateBasis( data, at + 1, true );
-				break;
-			case PhysOpType.CharacterIntent:
-				RotateBasis( data, at + 1, true );
-				RotateBasis( data, at + 8, true );
-				break;
-			case PhysOpType.Query: {
-				const type = data[at + 1];
-				if ( type === PhysQueryType.AwakeState ) break;
-				const origin = at + ( type === PhysQueryType.SweepProjectile ? 3 : 2 );
-				RotateBasis( data, origin, true );
-				RotateBasis( data, origin + 3, true );
-				break;
-			}
-		}
 	}
 
 	/** The answers to the queries so far, in one message. */
