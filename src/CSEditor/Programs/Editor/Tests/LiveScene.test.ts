@@ -93,6 +93,12 @@ function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function ListedNames(): string[] {
+	return [...document.querySelectorAll("[data-graph-list] .editor-graph__item")]
+		.map((node) => node.textContent ?? "")
+		.filter((name) => name !== "Scene root");
+}
+
 describe("live scene poses", () => {
 	afterEach(() => vi.unstubAllGlobals());
 
@@ -106,6 +112,7 @@ describe("live scene poses", () => {
 			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");
 			const viewport = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("ViewportHost");
 			const map = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("SceneMap");
+			const graph = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("GraphList");
 			host.Events.Emit("previewReady");
 			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
 			const request = () => host.Properties["poseRequest"] as { id: number } | null;
@@ -125,6 +132,9 @@ describe("live scene poses", () => {
 				{ Name: "Box", Position: [0, 1, 0], Rotation: [0, 0, 0, 1] },
 			] });
 			sameMap();
+			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			await flushPromises();
+			expect(ListedNames()).toEqual(["Lamp", "Box"]);
 			const heldMarks = viewport.Properties["marks"];
 			map.Events.Emit("move", JSON.stringify({ Name: "Lamp", X: 9, Y: 9 }));
 			map.Events.Emit("nudge", JSON.stringify({ Axis: "x", Delta: 1 }));
@@ -151,6 +161,15 @@ describe("live scene poses", () => {
 				entities: [{ sourceIndex: 1, pose: [5, 6, 7, 0, 0, 0, 1] }],
 			});
 			expect(live()).toEqual({ hideMissing: true, poses: [{ Name: "Box", Position: [5, 7, -6], Rotation: [0, 0, 0, 1] }] });
+			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			expect(JSON.parse(graph.Properties["names"] ?? "[]")).toEqual(["Lamp", "Box"]);
+			await flushPromises();
+			expect(ListedNames()).toEqual(["Box"]);
+			const namesHeld = graph.Properties["names"];
+			const hierarchyHeld = graph.Properties["hierarchy"];
+			graph.Events.Emit("reparent", JSON.stringify({ Name: "Box", Parent: "Lamp" }));
+			expect(graph.Properties["names"]).toBe(namesHeld);
+			expect(graph.Properties["hierarchy"]).toBe(hierarchyHeld);
 			const before = viewport.Properties["marks"];
 			viewport.Events.Emit("transform", JSON.stringify({ Name: "Box", Position: [9, 9, 9] }));
 			expect(viewport.Properties["marks"]).toBe(before);
@@ -162,6 +181,9 @@ describe("live scene poses", () => {
 			first.form.Stop();
 			expect(live()).toEqual([]);
 			expect(map.Properties["livePoses"]).toBe("[]");
+			expect(graph.Properties["livePoses"]).toBe("[]");
+			await flushPromises();
+			expect(ListedNames()).toEqual(["Lamp", "Box"]);
 			expect(request()).toBeNull();
 		} finally { first.unmount(); }
 	});
@@ -182,6 +204,9 @@ describe("live scene poses", () => {
 			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");
 			const viewport = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("ViewportHost");
 			const map = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("SceneMap");
+			const graph = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("GraphList");
+			const savedNames = graph.Properties["names"];
+			const savedHierarchy = graph.Properties["hierarchy"];
 			host.Events.Emit("previewReady");
 			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
 			const request = () => host.Properties["poseRequest"] as { id: number } | null;
@@ -205,6 +230,12 @@ describe("live scene poses", () => {
 				{ Name: "Hints", Position: [0, 0, 0], Rotation: [0, 0, 0, 1] },
 			] });
 			expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			await flushPromises();
+			expect(ListedNames()).toEqual(["Ground", "Ball", "Camera", "Hints"]);
+			graph.Events.Emit("reparent", JSON.stringify({ Name: "Ball", Parent: "Ground" }));
+			expect(graph.Properties["names"]).toBe(savedNames);
+			expect(graph.Properties["hierarchy"]).toBe(savedHierarchy);
 			expect(marks()).toBe(saved);
 			expect(map.Properties["marks"]).toBe(saved);
 			expect(file.Text).toBe(text);
@@ -238,6 +269,8 @@ describe("live scene poses", () => {
 			expect(later[2]?.Position).toEqual([0, 8.5, 13]);
 			expect(later[3]?.Position).toEqual([0, 0, 0]);
 			expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			expect(graph.Properties["names"]).toBe(savedNames);
+			expect(graph.Properties["hierarchy"]).toBe(savedHierarchy);
 			const mapShown = ApplyLiveMarks(JSON.parse(map.Properties["marks"] ?? "[]") as ViewportMark[], later, true);
 			expect(mapShown.map((mark) => ({ Name: mark.Name, X: mark.X, Z: mark.Z }))).toEqual([
 				{ Name: "Ground", X: 0, Z: 0 },
@@ -249,6 +282,11 @@ describe("live scene poses", () => {
 			first.form.Stop();
 			expect(live()).toEqual([]);
 			expect(map.Properties["livePoses"]).toBe("[]");
+			expect(graph.Properties["livePoses"]).toBe("[]");
+			expect(graph.Properties["names"]).toBe(savedNames);
+			expect(graph.Properties["hierarchy"]).toBe(savedHierarchy);
+			await flushPromises();
+			expect(ListedNames()).toEqual(["Ground", "Ball", "Camera", "Hints"]);
 		} finally { first.unmount(); }
 	});
 });

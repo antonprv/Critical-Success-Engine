@@ -2,6 +2,34 @@
 <script lang="ts">
 import { defineComponent, h, ref, watch, type VNode } from "vue";
 import { UseSceneContextMenu } from "./SceneContextMenu";
+import type { LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+
+interface GraphNode { Name: string; Parent?: string; }
+
+/** Keeps saved names. A verified list hides entities it omits and lifts a child whose parent is hidden. */
+function ShownNodes(nodes: readonly GraphNode[], liveText: string): GraphNode[] {
+	let poses: LiveViewportPose[] | null = null;
+	let hideMissing = false;
+	try {
+		const value = JSON.parse(liveText) as unknown;
+		if (Array.isArray(value)) poses = value as LiveViewportPose[];
+		else if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
+			const body = value as { poses: LiveViewportPose[]; hideMissing?: unknown };
+			poses = body.poses;
+			hideMissing = body.hideMissing === true;
+		}
+	} catch { /* An unreadable overlay leaves the saved names in place. */ }
+	if (!poses || (poses.length === 0 && !hideMissing)) return [...nodes];
+	const named = new Set(poses.map((pose) => pose.Name));
+	const kept = hideMissing ? nodes.filter((node) => named.has(node.Name)) : [...nodes];
+	const present = new Set(kept.map((node) => node.Name));
+	const parentOf = new Map(nodes.map((node) => [node.Name, node.Parent]));
+	return kept.map((node) => {
+		let parent = node.Parent;
+		while (parent && !present.has(parent)) parent = parentOf.get(parent);
+		return parent ? { Name: node.Name, Parent: parent } : { Name: node.Name };
+	});
+}
 
 /** Entity names in the graph. One click selects that entity. */
 const GraphList = defineComponent({
@@ -13,6 +41,7 @@ const GraphList = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		canPaste: { type: Boolean, default: false },
 		hierarchy: { type: String, default: "[]" },
+		livePoses: { type: String, default: "[]" },
 	},
 	emits: ["select", "drop", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste", "sceneCommand", "reparent"],
 	setup(props, { emit }) {
@@ -20,12 +49,16 @@ const GraphList = defineComponent({
 		const dragging = ref(false);
 		const collapsed = ref(new Set<string>());
 		const rootOpen = ref(true);
+		const savedNodes = (): GraphNode[] => {
+			const hierarchy = JSON.parse(props.hierarchy) as GraphNode[];
+			return hierarchy.length ? hierarchy : (JSON.parse(props.names) as string[]).map((Name) => ({ Name }));
+		};
 		const toggle = (name: string): void => {
 			if (collapsed.value.has(name)) collapsed.value.delete(name);
 			else collapsed.value.add(name);
 		};
-		watch(() => [props.selected, props.hierarchy], () => {
-			const parents = new Map((JSON.parse(props.hierarchy) as { Name: string; Parent?: string; }[]).map((node) => [node.Name, node.Parent]));
+		watch(() => [props.selected, props.hierarchy, props.livePoses], () => {
+			const parents = new Map(ShownNodes(savedNodes(), props.livePoses).map((node) => [node.Name, node.Parent]));
 			for (let parent = parents.get(props.selected); parent; parent = parents.get(parent)) collapsed.value.delete(parent);
 		});
 		const entityDrag = "application/x-cse-entity";
@@ -40,8 +73,7 @@ const GraphList = defineComponent({
 		};
 		const context = UseSceneContextMenu((command) => emit("sceneCommand", command));
 		return () => {
-			const hierarchy = JSON.parse(props.hierarchy) as { Name: string; Parent?: string; }[];
-			const nodes = hierarchy.length ? hierarchy : (JSON.parse(props.names) as string[]).map((Name) => ({ Name, Parent: undefined }));
+			const nodes = ShownNodes(savedNodes(), props.livePoses);
 			const children = new Map<string | undefined, string[]>();
 			for (const { Name, Parent } of nodes) {
 				const siblings = children.get(Parent) ?? [];

@@ -246,6 +246,7 @@ export class EditorForm extends Form {
 		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("GraphList", "reparent", (payload) => {
+			if (this._liveOverlay) return;
 			const { Name, Parent } = JSON.parse(String(payload)) as { Name: string; Parent: string; };
 			this.ReparentEntity(Name, Parent);
 		});
@@ -537,10 +538,11 @@ export class EditorForm extends Form {
 		this.SetLivePoses(JSON.stringify({ hideMissing: true, poses: matched }));
 	}
 
-	/** Shows one verified pose list on the viewport and the scene map. */
+	/** Shows one verified pose list on the viewport, the scene map, and the hierarchy. */
 	private SetLivePoses(value: string): void {
 		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", value);
 		this.Widget<ProjectProp>("SceneMap").SetProp("livePoses", value);
+		this.Widget<ProjectProp>("GraphList").SetProp("livePoses", value);
 	}
 
 	private ClearLiveOverlay(): void {
