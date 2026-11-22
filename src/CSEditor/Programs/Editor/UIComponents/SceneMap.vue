@@ -1,8 +1,8 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, type ComponentPublicInstance } from "vue";
-
-interface Mark { Name: string; X: number; Z: number; }
+import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 
 /** Top view of entity positions. Blender X grows right, Y grows up. This is not the render viewport. */
 const SceneMap = defineComponent({
@@ -11,6 +11,7 @@ const SceneMap = defineComponent({
 	ui: { name: "Scene map", category: "Editor", size: [640, 360] },
 	props: {
 		marks: { type: String, default: "[]", ui: "Marks" },
+		livePoses: { type: String, default: "[]" },
 		selected: { type: String, default: "", ui: "Selected" },
 		active: { type: Boolean, default: true, ui: "Active" },
 		shown: { type: Boolean, default: false, ui: "Shown" },
@@ -18,6 +19,22 @@ const SceneMap = defineComponent({
 	emits: ["select", "move", "drop", "nudge", "delete", "create", "duplicate", "undo", "redo", "order", "copy", "cut", "paste"],
 	setup(props, { emit }) {
 		const pointerHandlers = new WeakMap<Element, EventListener>();
+		/** Verified poses move the top view. The saved marks string stays unchanged. */
+		const shownMarks = (): ViewportMark[] => {
+			const saved = JSON.parse(props.marks) as ViewportMark[];
+			let poses: LiveViewportPose[] | null = null;
+			let hideMissing = false;
+			try {
+				const value = JSON.parse(props.livePoses) as unknown;
+				if (Array.isArray(value)) poses = value as LiveViewportPose[];
+				else if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
+					const body = value as { poses: LiveViewportPose[]; hideMissing?: unknown };
+					poses = body.poses;
+					hideMissing = body.hideMissing === true;
+				}
+			} catch { /* An unreadable overlay leaves the authored marks in place. */ }
+			return ApplyLiveMarks(saved, poses, hideMissing);
+		};
 		const onDrop = (event: DragEvent) => {
 			event.preventDefault();
 			emit("drop", event.dataTransfer?.getData("text/plain") ?? "");
@@ -72,7 +89,7 @@ const SceneMap = defineComponent({
 			if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
 				let names: string[] = [];
 				try {
-					names = (JSON.parse(props.marks) as Mark[]).map((mark) => mark.Name);
+					names = shownMarks().map((mark) => mark.Name);
 				} catch {
 					names = [];
 				}
@@ -97,7 +114,7 @@ const SceneMap = defineComponent({
 		};
 		return () => {
 			if (!props.shown || !props.active) return h("div", { "data-scene-map": "true", tabindex: 0, style: { display: "none" }, onKeydown });
-			const marks = JSON.parse(props.marks) as Mark[];
+			const marks = shownMarks();
 			if (marks.length === 0) {
 				return h("div", { class: "editor-map", "data-scene-map": "true", tabindex: 0, onDragover, onDrop, onKeydown }, "No positions");
 			}

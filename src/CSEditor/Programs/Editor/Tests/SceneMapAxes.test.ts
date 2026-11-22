@@ -20,6 +20,28 @@ it("shows positive Blender Y above the origin and nudges along XY", async () => 
 	]);
 });
 
+it("draws a live pose on X and Z and hides a mark the snapshot omits", () => {
+	const marks = JSON.stringify([
+		{ Name: "Ground", X: 0, Z: 0 },
+		{ Name: "Ball", X: 0, Z: 0 },
+		{ Name: "Lamp", X: 4, Z: 0 },
+	]);
+	const map = mount(SceneMap, { props: { shown: true, marks, livePoses: JSON.stringify({
+		hideMissing: true,
+		poses: [
+			{ Name: "Ground", Position: [0, -0.5, 0], Rotation: [0, 0, 0, 1] },
+			{ Name: "Ball", Position: [0, 0.49945348501205444, -2], Rotation: [0, 0, 0, 1] },
+		],
+	}) } });
+	expect(map.props("marks")).toBe(marks);
+	expect(map.findAll("g").map((mark) => mark.text())).toEqual(["Ground", "Ball"]);
+	expect(map.findAll("g").map((mark) => mark.attributes("transform"))).toEqual([
+		"translate(2 4)",
+		"translate(2 2)",
+	]);
+	map.unmount();
+});
+
 it("moves a mark using SVG coordinates and ignores cancelled gestures", () => {
 	const map = mount(SceneMap, { props: { shown: true, marks: JSON.stringify([{ Name: "Box", X: 0, Z: 0 }]) } });
 	const svg = map.find("svg").element;

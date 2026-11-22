@@ -191,7 +191,10 @@ export class EditorForm extends Form {
 		this.On("BtnFrameAll", "click", () => this.FramePreview("scene"));
 		this.On("GraphList", "select", (name) => this.SelectEntity(String(name)));
 		this.On("SceneMap", "select", (name) => this.SelectEntity(String(name)));
-		this.On("SceneMap", "move", (payload) => this.MoveEntity(String(payload)));
+		this.On("SceneMap", "move", (payload) => {
+			if (this._liveOverlay) return;
+			this.MoveEntity(String(payload));
+		});
 		this.On("ViewportHost", "select", (name) => this.SelectEntity(String(name)));
 		this.On("ViewportHost", "transform", (payload) => {
 			if (this._liveOverlay) return;
@@ -202,7 +205,10 @@ export class EditorForm extends Form {
 		for (const widget of ["GraphList", "ViewportHost"]) {
 			this.On(widget, "sceneCommand", (command) => this.RunSceneCommand(command as SceneCommand));
 		}
-		this.On("SceneMap", "nudge", (payload) => this.Nudge(String(payload)));
+		this.On("SceneMap", "nudge", (payload) => {
+			if (this._liveOverlay) return;
+			this.Nudge(String(payload));
+		});
 		this.On("SceneMap", "delete", () => this.DeleteEntity());
 		this.On("GraphList", "delete", () => this.DeleteEntity());
 		this.On("GraphList", "create", () => this.AddEntity());
@@ -528,12 +534,18 @@ export class EditorForm extends Form {
 			: null;
 		if (!matched) { this.ClearLiveOverlay(); return; }
 		this._liveOverlay = true;
-		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", JSON.stringify({ hideMissing: true, poses: matched }));
+		this.SetLivePoses(JSON.stringify({ hideMissing: true, poses: matched }));
+	}
+
+	/** Shows one verified pose list on the viewport and the scene map. */
+	private SetLivePoses(value: string): void {
+		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", value);
+		this.Widget<ProjectProp>("SceneMap").SetProp("livePoses", value);
 	}
 
 	private ClearLiveOverlay(): void {
 		this._liveOverlay = false;
-		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", "[]");
+		this.SetLivePoses("[]");
 	}
 
 	private ClearLiveScene(): void {

@@ -105,10 +105,12 @@ describe("live scene poses", () => {
 			await first.form.Play();
 			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");
 			const viewport = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("ViewportHost");
+			const map = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("SceneMap");
 			host.Events.Emit("previewReady");
 			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
 			const request = () => host.Properties["poseRequest"] as { id: number } | null;
 			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { hideMissing?: boolean; poses?: { Name: string; Position: number[]; }[]; };
+			const sameMap = () => expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
 			const firstId = request()!.id;
 			const good = {
 				sceneId: "axes",
@@ -122,13 +124,21 @@ describe("live scene poses", () => {
 				{ Name: "Lamp", Position: [2, 3, -4], Rotation: [0, 0, 0, 1] },
 				{ Name: "Box", Position: [0, 1, 0], Rotation: [0, 0, 0, 1] },
 			] });
+			sameMap();
+			const heldMarks = viewport.Properties["marks"];
+			map.Events.Emit("move", JSON.stringify({ Name: "Lamp", X: 9, Y: 9 }));
+			map.Events.Emit("nudge", JSON.stringify({ Axis: "x", Delta: 1 }));
+			expect(viewport.Properties["marks"]).toBe(heldMarks);
+			expect(map.Properties["marks"]).toBe(heldMarks);
 			await wait(200);
 			const held = request()!.id;
 			pose(held, null);
 			expect(live().poses?.[0]?.Position).toEqual([2, 3, -4]);
+			sameMap();
 			await wait(200);
 			pose(request()!.id, { ...good, sceneId: "other" });
 			expect(live()).toEqual([]);
+			expect(map.Properties["livePoses"]).toBe("[]");
 			await wait(200);
 			pose(request()!.id, {
 				sceneId: "axes",
@@ -151,6 +161,7 @@ describe("live scene poses", () => {
 			expect(viewport.Properties["marks"]).toBe(before);
 			first.form.Stop();
 			expect(live()).toEqual([]);
+			expect(map.Properties["livePoses"]).toBe("[]");
 			expect(request()).toBeNull();
 		} finally { first.unmount(); }
 	});
@@ -170,42 +181,51 @@ describe("live scene poses", () => {
 			await first.form.Play();
 			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");
 			const viewport = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("ViewportHost");
+			const map = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("SceneMap");
 			host.Events.Emit("previewReady");
 			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
 			const request = () => host.Properties["poseRequest"] as { id: number } | null;
 			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { hideMissing?: boolean; poses?: { Name: string; Position: number[]; Rotation: number[]; }[]; };
 			const marks = () => viewport.Properties["marks"] ?? "";
 			const saved = marks();
+			expect(map.Properties["marks"]).toBe(saved);
 			pose(request()!.id, {
 				sceneId: "bouncing-ball",
 				entities: [
 					{ sourceIndex: 0, pose: [0, 0, -0.5, 0, 0, 0, 1] },
-					{ sourceIndex: 1, pose: [0, 0, 3.964862823486328, 0, 0, 0, 0.999999982885729] },
+					{ sourceIndex: 1, pose: [0, 0, 4.727687358856201, 0, 0, 0, 0.999999982885729] },
 					{ sourceIndex: 2, pose: [0, -13, 8.5, 0, 0, 0, 1] },
 					{ sourceIndex: 3, pose: [0, 0, 0, 0, 0, 0, 1] },
 				],
 			});
 			expect(live()).toEqual({ hideMissing: true, poses: [
 				{ Name: "Ground", Position: [0, -0.5, 0], Rotation: [0, 0, 0, 1] },
-				{ Name: "Ball", Position: [0, 3.964862823486328, 0], Rotation: [0, 0, 0, 0.999999982885729] },
+				{ Name: "Ball", Position: [0, 4.727687358856201, 0], Rotation: [0, 0, 0, 0.999999982885729] },
 				{ Name: "Camera", Position: [0, 8.5, 13], Rotation: [0, 0, 0, 1] },
 				{ Name: "Hints", Position: [0, 0, 0], Rotation: [0, 0, 0, 1] },
 			] });
+			expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
 			expect(marks()).toBe(saved);
+			expect(map.Properties["marks"]).toBe(saved);
+			expect(file.Text).toBe(text);
 			const shown = ApplyLiveMarks(JSON.parse(saved) as ViewportMark[], live().poses ?? [], true);
 			expect(shown.map((mark) => ({ Name: mark.Name, X: mark.X, Y: mark.Y, Z: mark.Z, Rotation: mark.Rotation }))).toEqual([
 				{ Name: "Ground", X: 0, Y: -0.5, Z: 0, Rotation: [0, 0, 0, 1] },
-				{ Name: "Ball", X: 0, Y: 3.964862823486328, Z: 0, Rotation: [0, 0, 0, 0.999999982885729] },
+				{ Name: "Ball", X: 0, Y: 4.727687358856201, Z: 0, Rotation: [0, 0, 0, 0.999999982885729] },
 				{ Name: "Camera", X: 0, Y: 8.5, Z: 13, Rotation: [0, 0, 0, 1] },
 			]);
 			viewport.Events.Emit("transform", JSON.stringify({ Name: "Ball", Position: [9, 9, 9] }));
+			map.Events.Emit("move", JSON.stringify({ Name: "Ball", X: 9, Y: 9 }));
+			map.Events.Emit("nudge", JSON.stringify({ Axis: "y", Delta: 1 }));
 			expect(marks()).toBe(saved);
+			expect(map.Properties["marks"]).toBe(saved);
+			expect(file.Text).toBe(text);
 			await wait(200);
 			pose(request()!.id, {
 				sceneId: "bouncing-ball",
 				entities: [
 					{ sourceIndex: 0, pose: [0, 0, -0.5, 0, 0, 0, 1] },
-					{ sourceIndex: 1, pose: [0, 2.1108701275807107e-7, 0.49945348501205444, 0, 0, 0, 1.000000067179426] },
+					{ sourceIndex: 1, pose: [0, 1.3936157472471677e-7, 0.49945348501205444, 0, 0, 0, 1.000000067179426] },
 					{ sourceIndex: 2, pose: [0, -13, 8.5, 0, 0, 0, 1] },
 					{ sourceIndex: 3, pose: [0, 0, 0, 0, 0, 0, 1] },
 				],
@@ -213,13 +233,22 @@ describe("live scene poses", () => {
 			const later = live().poses ?? [];
 			expect(later.map((row) => row.Name)).toEqual(["Ground", "Ball", "Camera", "Hints"]);
 			expect(later[0]?.Position).toEqual([0, -0.5, 0]);
-			expect(later[1]?.Position).toEqual([0, 0.49945348501205444, -2.1108701275807107e-7]);
+			expect(later[1]?.Position).toEqual([0, 0.49945348501205444, -1.3936157472471677e-7]);
 			expect(later[1]?.Rotation).toEqual([0, 0, 0, 1.000000067179426]);
 			expect(later[2]?.Position).toEqual([0, 8.5, 13]);
 			expect(later[3]?.Position).toEqual([0, 0, 0]);
+			expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			const mapShown = ApplyLiveMarks(JSON.parse(map.Properties["marks"] ?? "[]") as ViewportMark[], later, true);
+			expect(mapShown.map((mark) => ({ Name: mark.Name, X: mark.X, Z: mark.Z }))).toEqual([
+				{ Name: "Ground", X: 0, Z: 0 },
+				{ Name: "Ball", X: 0, Z: -1.3936157472471677e-7 },
+				{ Name: "Camera", X: 0, Z: 13 },
+			]);
 			expect(marks()).toBe(saved);
+			expect(file.Text).toBe(text);
 			first.form.Stop();
 			expect(live()).toEqual([]);
+			expect(map.Properties["livePoses"]).toBe("[]");
 		} finally { first.unmount(); }
 	});
 });
