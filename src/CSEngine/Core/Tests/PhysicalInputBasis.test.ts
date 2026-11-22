@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+// @vitest-environment-options {"url": "http://test.invalid/"}
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { expect, it } from "vitest";
+import { InputService } from "../Source/Engine/Services/InputService";
+import {
+	GameLogicMsg,
+	InputEvtType,
+} from "../Source/Workers/Common/CommonEnums";
+import {
+	DomInputBridge,
+} from "../Source/Workers/OrchestratorUtils/DomInputBridge";
+import type {
+	GameWorkers,
+} from "../Source/Workers/OrchestratorUtils/GameWorkers";
+import type {
+	InputEvent,
+} from "../Source/Workers/Protocol/GameLogicProtocol";
+import { TestProjectInput } from "./InputFixture";
+
+it(
+	"uses the physical key and the stick, not the typed character",
+	() => {
+		const sent: unknown[] = [];
+		const workers = {
+			GameLogicWorker: {
+				postMessage: ( message: unknown ): void => {
+					sent.push( message );
+				},
+			},
+		};
+		const canvas = document.createElement( "canvas" );
+
+		new DomInputBridge(
+			workers as unknown as GameWorkers,
+			canvas,
+		);
+		// key "z" is the character. code is the physical W position.
+		window.dispatchEvent( new KeyboardEvent( "keydown", {
+			code: "KeyW",
+			key: "z",
+		} ) );
+		const message = sent.at( -1 ) as {
+			type: GameLogicMsg;
+			event: InputEvent;
+		};
+
+		expect( message ).toEqual( {
+			type: GameLogicMsg.Input,
+			event: { kind: InputEvtType.KeyDown, code: "KeyW" },
+		} );
+
+		const input = new InputService();
+
+		input.System.Install( TestProjectInput );
+		input.CapturePlayerInput = true;
+		input.Handle( message.event );
+		// Same vector the mover treats as Blender forward (+Y).
+		expect( input.GetInputVector() ).toEqual( [0, -1] );
+		input.Handle( { kind: InputEvtType.KeyUp, code: "KeyW" } );
+
+		const pad = ( axes: number[] ): void => {
+			input.Handle( {
+				kind: InputEvtType.Gamepad,
+				buttons: [],
+				axes,
+			} );
+		};
+
+		// Browser stick Y is negative when the stick is pushed up.
+		pad( [0, -1, 0, 0] );
+		expect( input.GetInputVector() ).toEqual( [0, -1] );
+		pad( [0, 1, 0, 0] );
+		expect( input.GetInputVector() ).toEqual( [0, 1] );
+		pad( [-1, 0, 0, 0] );
+		expect( input.GetInputVector() ).toEqual( [-1, 0] );
+		pad( [1, 0, 0, 0] );
+		expect( input.GetInputVector() ).toEqual( [1, 0] );
+		// The right stick looks. It does not walk.
+		pad( [0, 0, 0, -1] );
+		expect( input.GetInputVector() ).toEqual( [0, 0] );
+	},
+);
