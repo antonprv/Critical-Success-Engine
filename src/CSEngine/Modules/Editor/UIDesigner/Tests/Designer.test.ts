@@ -506,6 +506,20 @@ describe("DesignerController: graph edges", () => {
 		expect(designer.Layout.Graph).toBeUndefined();
 		expect(designer.CanUndo).toBe(false);
 	});
+
+	it("changes a node's type and removes a param when the value is undefined, both undoable", async () => {
+		const { GraphNodeKind } = await import("@cse/ui");
+		const designer = new DesignerController();
+		const event = designer.AddGraphNode(GraphNodeKind.Event, "click", 0, 0, { Widget: "Button1" });
+		designer.SetGraphNodeType(event.Id, "change");
+		expect(event.Type).toBe("change");
+		designer.SetGraphParam(event.Id, "Widget", undefined);
+		expect(event.Params).not.toHaveProperty("Widget");
+		designer.Undo();
+		expect(designer.Layout.Graph!.Nodes[0]).toMatchObject({ Type: "change", Params: { Widget: "Button1" } });
+		designer.Undo();
+		expect(designer.Layout.Graph!.Nodes[0]!.Type).toBe("click");
+	});
 });
 
 describe("DesignerController: graph variables", () => {

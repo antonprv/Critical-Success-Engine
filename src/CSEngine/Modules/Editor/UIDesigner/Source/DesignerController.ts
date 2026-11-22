@@ -6,12 +6,10 @@ import { EventHub } from "@cse/ui";
 import { EmptySkin, PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
 import type { KeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
-import { Coerce, GraphNodeKind, GroupMembers, VariableKind, type GraphLink, type GraphNode, type GraphParam, type GraphValue, type GraphVariable, type UiGraph } from "@cse/ui";
-
-/** The params of graph nodes that name a widget. */
-const WidgetParams = ["Widget", "Check"];
+import { VariableKind, type GraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type GraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
 import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/ui";
+import { DesignerGraph } from "./DesignerGraph";
 export const enum DesignerMode {
 	Design = "design",
 	Preview = "preview",
@@ -69,6 +67,7 @@ export class DesignerController {
 	private _redo: string[] = [];
 	private _gesture = false;
 	private _editPending = false;
+	private _graphEdits?: DesignerGraph;
 
 	/** `widgets`: the widget types this designer offers and understands (built-ins plus your own). */
 	public constructor(layout?: UiLayout, public readonly Widgets: WidgetRegistry = BuiltInWidgets) {
@@ -248,195 +247,83 @@ export class DesignerController {
 
 	//#region node graph
 
-	private get Graph(): UiGraph {
-		return this._layout.Graph ??= { Nodes: [], Links: [] };
-	}
-
-	private GraphNode(id: string): GraphNode | undefined {
-		return this._layout.Graph?.Nodes.find((node) => node.Id === id);
+	/** Built on first use, so the callbacks see the same receiver a reactive proxy uses. */
+	private GraphEdits(): DesignerGraph {
+		return this._graphEdits ??= new DesignerGraph(
+			() => (this._layout.Graph ??= { Nodes: [], Links: [] }),
+			() => this._layout.Graph,
+			(change) => this.Mutate(change),
+			(value) => this.SnapValue(value),
+		);
 	}
 
 	/** Adds an event or action node to the layout's graph, at a free id. */
 	public AddGraphNode(kind: GraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): GraphNode {
-		const used = new Set(this._layout.Graph?.Nodes.map((node) => node.Id));
-		let n = 1;
-		while (used.has(`n${n}`)) n++;
-		const node: GraphNode = { Id: `n${n}`, Kind: kind, Type: type, X: this.SnapValue(x), Y: this.SnapValue(y), Params: { ...params } };
-		this.Mutate(() => this.Graph.Nodes.push(node));
-		return node;
+		return this.GraphEdits().AddGraphNode(kind, type, x, y, params);
 	}
 
 	public MoveGraphNode(id: string, x: number, y: number): void {
-		const node = this.GraphNode(id);
-		if (!node) return;
-		this.Mutate(() => {
-			node.X = this.SnapValue(x);
-			node.Y = this.SnapValue(y);
-		});
+		this.GraphEdits().MoveGraphNode(id, x, y);
 	}
 
 	/** Sets a node's param; undefined removes it. */
 	public SetGraphParam(id: string, key: string, value: GraphParam | undefined): void {
-		const node = this.GraphNode(id);
-		if (!node) return;
-		this.Mutate(() => {
-			if (value === undefined) delete node.Params[key];
-			else node.Params[key] = value;
-		});
+		this.GraphEdits().SetGraphParam(id, key, value);
 	}
 
 	/** The event an event node listens to, or the action an action node performs. */
 	public SetGraphNodeType(id: string, type: string): void {
-		const node = this.GraphNode(id);
-		if (!node) return;
-		this.Mutate(() => { node.Type = type; });
+		this.GraphEdits().SetGraphNodeType(id, type);
 	}
 
 	/** Links a node to the one that follows it. `pin` is the output of a group. Never into an event, onto itself, or twice. */
 	public Connect(from: string, to: string, pin?: string): boolean {
-		const source = this.GraphNode(from);
-		const target = this.GraphNode(to);
-		if (!source || !target || target.Kind === GraphNodeKind.Event || from === to) return false;
-		if (this.Graph.Links.some((link) => link.From === from && link.To === to && (link.Pin ?? "") === (pin ?? ""))) return false;
-		this.Mutate(() => {
-			const link: GraphLink = { From: from, To: to };
-			if (pin) link.Pin = pin;
-			this.Graph.Links.push(link);
-		});
-		return true;
+		return this.GraphEdits().Connect(from, to, pin);
 	}
 
 	/** An empty group, with its Then output, at a point on the graph. */
 	public CreateGroup(x: number, y: number): GraphNode {
-		let group!: GraphNode;
-		this.Mutate(() => {
-			group = { Id: this.NextGraphId(), Kind: GraphNodeKind.Group, Type: "group", X: this.SnapValue(x), Y: this.SnapValue(y), Params: { Title: "Group", Members: "", Outputs: "Then" } };
-			this.Graph.Nodes.push(group, { Id: this.NextGraphId(), Kind: GraphNodeKind.Output, Type: "Then", X: this.SnapValue(x + 240), Y: this.SnapValue(y), Params: { Group: group.Id } });
-		});
-		return group;
+		return this.GraphEdits().CreateGroup(x, y);
 	}
 
 	/** Collapses the given nodes into one group with a Then output. Links that crossed the boundary leave that output or enter the group. */
 	public GroupNodes(ids: readonly string[], x: number, y: number): GraphNode | null {
-		const chosen = ids.map((id) => this.GraphNode(id)).filter((node): node is GraphNode => node !== undefined && node.Kind !== GraphNodeKind.Group && node.Kind !== GraphNodeKind.Output);
-		if (chosen.length === 0) return null;
-		const set = new Set(chosen.map((node) => node.Id));
-		let group!: GraphNode;
-		this.Mutate(() => {
-			group = { Id: this.NextGraphId(), Kind: GraphNodeKind.Group, Type: "group", X: this.SnapValue(x), Y: this.SnapValue(y), Params: { Title: "Group", Members: chosen.map((node) => node.Id).join(","), Outputs: "Then" } };
-			const output: GraphNode = { Id: this.NextGraphId(), Kind: GraphNodeKind.Output, Type: "Then", X: this.SnapValue(x + 240), Y: this.SnapValue(y), Params: { Group: group.Id } };
-			this.Graph.Nodes.push(group, output);
-			for (const link of [...this.Graph.Links]) {
-				const fromIn = set.has(link.From);
-				const toIn = set.has(link.To);
-				if (fromIn && !toIn) {
-					this.Graph.Links.push({ From: link.From, To: output.Id });
-					link.From = group.Id;
-					link.Pin = "Then";
-				} else if (!fromIn && toIn) link.To = group.Id;
-			}
-		});
-		return group;
+		return this.GraphEdits().GroupNodes(ids, x, y);
 	}
 
 	/** Adds a named output to a group, and the output node inside it. */
 	public AddGroupOutput(id: string): GraphNode | null {
-		const group = this.GraphNode(id);
-		if (!group || group.Kind !== GraphNodeKind.Group) return null;
-		const names = (group.Params["Outputs"] as string).split(",").map((name) => name.trim()).filter((name) => name !== "");
-		let index = names.length + 1;
-		let name = `Out ${index}`;
-		while (names.includes(name)) name = `Out ${++index}`;
-		let output!: GraphNode;
-		this.Mutate(() => {
-			group.Params["Outputs"] = [...names, name].join(",");
-			output = { Id: this.NextGraphId(), Kind: GraphNodeKind.Output, Type: name, X: this.SnapValue(group.X + 240), Y: this.SnapValue(group.Y + names.length * 40), Params: { Group: group.Id } };
-			this.Graph.Nodes.push(output);
-		});
-		return output;
-	}
-
-	private NextGraphId(): string {
-		const used = new Set(this._layout.Graph?.Nodes.map((node) => node.Id));
-		let n = 1;
-		while (used.has(`n${n}`)) n++;
-		return `n${n}`;
+		return this.GraphEdits().AddGroupOutput(id);
 	}
 
 	public Disconnect(from: string, to: string): void {
-		const links = this._layout.Graph?.Links ?? [];
-		const index = links.findIndex((link) => link.From === from && link.To === to);
-		if (index < 0) return;
-		this.Mutate(() => links.splice(index, 1));
+		this.GraphEdits().Disconnect(from, to);
 	}
 
 	/** Removes a node and every link to or from it. */
 	public DeleteGraphNode(id: string): void {
-		if (!this.GraphNode(id)) return;
-		this.Mutate(() => {
-			const graph = this.Graph;
-			const node = graph.Nodes.find((item) => item.Id === id)!;
-			const drop = new Set<string>([id]);
-			if (node.Kind === GraphNodeKind.Group) for (const output of graph.Nodes) if (output.Kind === GraphNodeKind.Output && output.Params["Group"] === id) drop.add(output.Id);
-			graph.Nodes = graph.Nodes.filter((item) => !drop.has(item.Id));
-			for (const group of graph.Nodes) {
-				if (group.Kind !== GraphNodeKind.Group) continue;
-				const members = GroupMembers(group).filter((member) => member !== id);
-				group.Params["Members"] = members.join(",");
-			}
-			graph.Links = graph.Links.filter((link) => !drop.has(link.From) && !drop.has(link.To));
-		});
+		this.GraphEdits().DeleteGraphNode(id);
 	}
 
 	//#region graph variables
 
-	private Variable(name: string): GraphVariable | undefined {
-		return this._layout.Graph?.Variables?.find((variable) => variable.Name === name);
-	}
-
 	/** Adds a variable at a free name (Variable1, Variable2...), starting at its kind's empty value. */
 	public AddGraphVariable(kind: VariableKind = VariableKind.Number): GraphVariable {
-		let n = 1;
-		while (this.Variable(`Variable${n}`)) n++;
-		const variable: GraphVariable = { Name: `Variable${n}`, Kind: kind, Default: Coerce(kind, "") };
-		this.Mutate(() => (this.Graph.Variables ??= []).push(variable));
-		return variable;
+		return this.GraphEdits().AddGraphVariable(kind);
 	}
 
 	/** Changes a variable's kind (its default is read as the new kind), default, or the widget it follows (empty: none). */
 	public SetGraphVariable(name: string, change: { Kind?: VariableKind; Default?: GraphValue; Widget?: string; }): void {
-		const variable = this.Variable(name);
-		if (!variable) return;
-		this.Mutate(() => {
-			if (change.Kind !== undefined) variable.Kind = change.Kind;
-			variable.Default = Coerce(variable.Kind, change.Default ?? variable.Default);
-			if (change.Widget === "") delete variable.Widget;
-			else if (change.Widget !== undefined) variable.Widget = change.Widget;
-		});
+		this.GraphEdits().SetGraphVariable(name, change);
 	}
 
 	/** Renames a variable, and every use of it in the graph: variable params and {Name} in texts. */
 	public RenameGraphVariable(name: string, newName: string): boolean {
-		const variable = this.Variable(name);
-		if (!variable || !Identifier.test(newName) || (newName !== name && this.Variable(newName))) return false;
-		const mention = new RegExp(`\\{${name}\\}`, "g");
-		this.Mutate(() => {
-			variable.Name = newName;
-			for (const node of this.Graph.Nodes) {
-				for (const [key, value] of Object.entries(node.Params)) {
-					if (key === "Variable" && value === name) node.Params[key] = newName;
-					else if (typeof value === "string") node.Params[key] = value.replace(mention, `{${newName}}`);
-				}
-			}
-		});
-		return true;
+		return this.GraphEdits().RenameGraphVariable(name, newName);
 	}
 
 	public DeleteGraphVariable(name: string): void {
-		const variables = this._layout.Graph?.Variables ?? [];
-		const index = variables.findIndex((variable) => variable.Name === name);
-		if (index < 0) return;
-		this.Mutate(() => variables.splice(index, 1));
+		this.GraphEdits().DeleteGraphVariable(name);
 	}
 
 	//#endregion
@@ -486,11 +373,8 @@ export class DesignerController {
 		if (!node || !Identifier.test(newName) || (newName !== name && this.Find(newName))) return false;
 		this.Mutate(() => {
 			node.Name = newName;
-			// The graph refers to widgets by name (its widget params, the widgets variables follow): keep it pointing at this one.
-			for (const graphNode of this._layout.Graph?.Nodes ?? []) {
-				for (const key of WidgetParams) if (graphNode.Params[key] === name) graphNode.Params[key] = newName;
-			}
-			for (const variable of this._layout.Graph?.Variables ?? []) if (variable.Widget === name) variable.Widget = newName;
+			// The graph refers to widgets by name: keep those references on this widget.
+			this.GraphEdits().RenameWidget(name, newName);
 		});
 		if (this._selected === name) this._selected = newName;
 		return true;
