@@ -1,0 +1,176 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { PhysShape } from "../Common/CommonEnums";
+import type {
+	PhysicsShapeDescriptor,
+} from "../Protocol/PhysicsGameLogicProtocol";
+import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
+
+type Tuple3 = [number, number, number];
+
+type ShapeSource = Pick<PhysicsBridgeExports,
+	"AddBoxShape" | "AddSphereShape" | "AddCapsuleShape"
+	| "AddCylinderShape" | "AddConvexHullShape" | "AddTriangleMeshShape">;
+
+/** A bridge shape and the facts PhysicsWorld needs to place a body. */
+export interface PhysicsShapeRecord {
+	id: number;
+	/**
+	 * Convex hulls only: CSPhysics re-centres the hull; this is that offset
+	 * in the source points' local space.
+	 */
+	centroidOffset: Tuple3;
+	capsule?: { radius: number; cylinderLength: number; };
+	/** How far the shape reaches from its center. */
+	reach: number;
+}
+
+/**
+ * One bridge shape per distinct primitive. Hulls and triangle meshes stay
+ * uncached, because each call is its own mesh. PhysicsWorld still places
+ * the body.
+ */
+export class PhysicsShapeCache {
+	private readonly _source: ShapeSource;
+
+	private readonly _entries = new Map<string, PhysicsShapeRecord>();
+
+	public constructor( source: ShapeSource ) {
+		this._source = source;
+	}
+
+	/** A new world: the bridge's old shape ids are gone. */
+	public Clear(): void {
+		this._entries.clear();
+	}
+
+	public Resolve(
+		shape: PhysicsShapeDescriptor,
+		mass: number,
+	): PhysicsShapeRecord {
+		const key = PhysicsShapeCache.Key( shape );
+
+		if ( key !== null ) {
+			const cached = this._entries.get( key );
+
+			if ( cached ) {
+				return cached;
+			}
+		}
+
+		let entry: PhysicsShapeRecord;
+
+		switch ( shape.shape ) {
+			case PhysShape.Box:
+				entry = {
+					id: this._source.AddBoxShape( ...shape.size ),
+					centroidOffset: [0, 0, 0],
+					reach: Math.hypot( ...shape.size ) / 2,
+				};
+				break;
+			case PhysShape.Sphere:
+				entry = {
+					id: this._source.AddSphereShape( shape.radius ),
+					centroidOffset: [0, 0, 0],
+					reach: shape.radius,
+				};
+				break;
+			case PhysShape.Capsule:
+				entry = {
+					id: this._source.AddCapsuleShape(
+						shape.radius,
+						shape.cylinderLength,
+					),
+					centroidOffset: [0, 0, 0],
+					reach: shape.radius + shape.cylinderLength / 2,
+					capsule: {
+						radius: shape.radius,
+						cylinderLength: shape.cylinderLength,
+					},
+				};
+				break;
+			case PhysShape.Cylinder:
+				entry = {
+					id: this._source.AddCylinderShape(
+						shape.radius,
+						shape.height,
+					),
+					centroidOffset: [0, 0, 0],
+					reach: Math.hypot( shape.radius, shape.height / 2 ),
+				};
+				break;
+			case PhysShape.ConvexHull: {
+				const result = this._source.AddConvexHullShape(
+					shape.points,
+					mass,
+				);
+
+				entry = {
+					id: result[0]!,
+					centroidOffset: [result[1]!, result[2]!, result[3]!],
+					reach: HullReach(
+						shape.points,
+						result[1]!,
+						result[2]!,
+						result[3]!,
+					),
+				};
+				break;
+			}
+			case PhysShape.TriangleMesh:
+				entry = {
+					id: this._source.AddTriangleMeshShape(
+						shape.vertices,
+						...shape.scale,
+					),
+					centroidOffset: [0, 0, 0],
+					reach: 0,
+				};
+				break;
+		}
+		if ( key !== null ) {
+			this._entries.set( key, entry );
+		}
+		return entry;
+	}
+
+	/** Null for a hull or mesh: caching one would only keep its points. */
+	private static Key( shape: PhysicsShapeDescriptor ): string | null {
+		switch ( shape.shape ) {
+			case PhysShape.Box:
+				return `box:${ shape.size.join( "," ) }`;
+			case PhysShape.Sphere:
+				return `sphere:${ shape.radius }`;
+			case PhysShape.Capsule:
+				return `capsule:${ shape.radius }:${ shape.cylinderLength }`;
+			case PhysShape.Cylinder:
+				return `cylinder:${ shape.radius }:${ shape.height }`;
+			case PhysShape.ConvexHull:
+			case PhysShape.TriangleMesh:
+				return null;
+		}
+	}
+}
+
+/** How far a hull's points reach from its centroid. */
+function HullReach(
+	points: number[],
+	cx: number,
+	cy: number,
+	cz: number,
+): number {
+	let reach = 0;
+
+	for ( let i = 0; i + 2 < points.length; i += 3 ) {
+		reach = Math.max(
+			reach,
+			Math.hypot(
+				points[i]! - cx,
+				points[i + 1]! - cy,
+				points[i + 2]! - cz,
+			),
+		);
+	}
+	return reach;
+}

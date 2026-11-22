@@ -366,6 +366,20 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			);
 		}
 		expect( bridge.Calls( "AddBoxShape" ) ).toHaveLength( 1 );
+		world.CreateWorld( { gravity: [0, -20, 0] } );
+		apply(
+			{
+				operation: PhysOpType.SpawnBody,
+				entityId: 3,
+				bodyType: PhysBodyType.Static,
+				shape: box,
+				transform: ZeroTransform,
+				layer: 1,
+				mask: -1,
+				objectKind: PhysObjectKind.Solid,
+			},
+		);
+		expect( bridge.Calls( "AddBoxShape" ) ).toHaveLength( 2 );
 	} );
 
 	it(

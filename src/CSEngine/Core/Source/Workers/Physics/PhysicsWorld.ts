@@ -14,14 +14,12 @@ import {
 	PhysObjectKind,
 	PhysOpType,
 	PhysQueryType,
-	PhysShape,
 	PhysState,
 } from "../Common/CommonEnums";
 import type {
 	CharacterMoveOptionsDescriptor,
 	CharacterMoverDescriptor,
 	PhysicsCommand,
-	PhysicsShapeDescriptor,
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
@@ -43,6 +41,7 @@ import {
 } from "./PhysicsBasis";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
+import { PhysicsShapeCache } from "./PhysicsShapeCache";
 
 type Tuple3 = [number, number, number];
 
@@ -59,18 +58,6 @@ const DefaultCharacterOptions: Required<CharacterMoveOptionsDescriptor> = {
 	maxFloorAngleDegrees: 46,
 	floorProbeDistance: 0.08,
 };
-
-interface ShapeEntry {
-	id: number;
-	/**
-	 * Convex hulls only: CSPhysics re-centres the hull; this is that offset in
-	 * the source points' local space.
-	 */
-	centroidOffset: Tuple3;
-	capsule?: { radius: number; cylinderLength: number; };
-	/** How far the shape reaches from its center (a sphere around it). */
-	reach: number;
-}
 
 type SpawnCommand = Extract<
 	PhysicsCommand,
@@ -176,7 +163,7 @@ export class PhysicsWorld {
 	/** Rebuilt chunks and the messages that are waiting on them. */
 	private readonly _sdfQueue = new PhysicsSdfQueue();
 
-	private readonly _shapeCache = new Map<string, ShapeEntry>();
+	private readonly _shapes: PhysicsShapeCache;
 
 	private _stepIndex = 0;
 
@@ -186,6 +173,7 @@ export class PhysicsWorld {
 
 	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
+		this._shapes = new PhysicsShapeCache( bridge );
 		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;
 	}
 
@@ -232,7 +220,7 @@ export class PhysicsWorld {
 		this.RenderPoses?.Clear();
 		this._bodyIdToEntity.clear();
 		this._characters.clear();
-		this._shapeCache.clear();
+		this._shapes.Clear();
 		this._sdfChunks.clear();
 		this._sdfState = null;
 		this._sdfStateChanged = true;
@@ -872,7 +860,7 @@ export class PhysicsWorld {
 			this.RemoveBody( command.entityId );
 		}
 
-		const shape = this.ResolveShape( command.shape, command.mass ?? 1 );
+		const shape = this._shapes.Resolve( command.shape, command.mass ?? 1 );
 		const renderTransform = command.transform;
 		if ( this._legacyGameCoordinates ) {
 			const transform: FlatTransform = [...command.transform];
@@ -1079,117 +1067,6 @@ export class PhysicsWorld {
 	): void {
 		this._bridge.SetAwakeState( body.handle, true );
 		this._bridge.SetBodyPose( body.handle, px, py, pz, qx, qy, qz, qw );
-	}
-
-	//#endregion
-
-	//#region Shapes
-
-	private ResolveShape(
-		shape: PhysicsShapeDescriptor,
-		mass: number,
-	): ShapeEntry {
-		// Primitive shapes are cheap and immutable: one cached entry per
-		// distinct descriptor. Hulls/meshes are effectively unique per call, so
-		// caching them would only cost memory.
-		const key = PhysicsWorld.ShapeKey( shape );
-
-		if ( key !== null ) {
-			const cached = this._shapeCache.get( key );
-
-			if ( cached ) {
-				return cached;
-			}
-		}
-
-		let entry: ShapeEntry;
-
-		switch ( shape.shape ) {
-			case PhysShape.Box:
-				entry = {
-					id: this._bridge.AddBoxShape( ...shape.size ),
-					centroidOffset: [0, 0, 0],
-					reach: Math.hypot( ...shape.size ) / 2,
-				};
-				break;
-			case PhysShape.Sphere:
-				entry = {
-					id: this._bridge.AddSphereShape( shape.radius ),
-					centroidOffset: [0, 0, 0],
-					reach: shape.radius,
-				};
-				break;
-			case PhysShape.Capsule:
-				entry = {
-					id: this._bridge.AddCapsuleShape(
-						shape.radius,
-						shape.cylinderLength,
-					),
-					centroidOffset: [0, 0, 0],
-					reach: shape.radius + shape.cylinderLength / 2,
-					capsule: {
-						radius: shape.radius,
-						cylinderLength: shape.cylinderLength,
-					},
-				};
-				break;
-			case PhysShape.Cylinder:
-				entry = {
-					id: this._bridge.AddCylinderShape(
-						shape.radius,
-						shape.height,
-					),
-					centroidOffset: [0, 0, 0],
-					reach: Math.hypot( shape.radius, shape.height / 2 ),
-				};
-				break;
-			case PhysShape.ConvexHull: {
-				const result = this._bridge.AddConvexHullShape(
-					shape.points,
-					mass,
-				);
-				entry = {
-					id: result[0]!,
-					centroidOffset: [result[1]!, result[2]!, result[3]!],
-					reach: HullReach(
-						shape.points,
-						result[1]!,
-						result[2]!,
-						result[3]!,
-					),
-				};
-				break;
-			}
-			case PhysShape.TriangleMesh:
-				entry = {
-					id: this._bridge.AddTriangleMeshShape(
-						shape.vertices,
-						...shape.scale,
-					),
-					centroidOffset: [0, 0, 0],
-					reach: 0,
-				};
-				break;
-		}
-
-		if ( key !== null ) {
-			this._shapeCache.set( key, entry );
-		}
-		return entry;
-	}
-
-	private static ShapeKey( shape: PhysicsShapeDescriptor ): string | null {
-		switch ( shape.shape ) {
-			case PhysShape.Box: return `box:${ shape.size.join( "," ) }`;
-			case PhysShape.Sphere: return `sphere:${ shape.radius }`;
-			case PhysShape.Capsule:
-				return `capsule:${ shape.radius }:${ shape.cylinderLength }`;
-			case PhysShape.Cylinder:
-				return `cylinder:${ shape.radius }:${ shape.height }`;
-			case PhysShape.ConvexHull:
-			case PhysShape.TriangleMesh:
-				return null;
-		}
 	}
 
 	//#endregion
@@ -1530,24 +1407,3 @@ interface SdfChunkEntry {
 	indices: Uint16Array;
 }
 
-/** How far a hull's points reach from its centroid. */
-function HullReach(
-	points: number[],
-	cx: number,
-	cy: number,
-	cz: number,
-): number {
-	let reach = 0;
-
-	for ( let i = 0; i + 2 < points.length; i += 3 ) {
-		reach = Math.max(
-			reach,
-			Math.hypot(
-				points[i]! - cx,
-				points[i + 1]! - cy,
-				points[i + 2]! - cz,
-			),
-		);
-	}
-	return reach;
-}
