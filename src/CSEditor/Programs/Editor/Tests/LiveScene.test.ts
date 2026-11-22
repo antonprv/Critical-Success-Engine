@@ -23,7 +23,10 @@ import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { EditorForm } from "../Source/EditorForm";
+import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import { ApplyLiveMarks } from "../../../Modules/SceneEdit/Source/LivePoses";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 
 const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
@@ -149,6 +152,74 @@ describe("live scene poses", () => {
 			first.form.Stop();
 			expect(live()).toEqual([]);
 			expect(request()).toBeNull();
+		} finally { first.unmount(); }
+	});
+
+	it("overlays the packaged bouncing-ball snapshot while that scene file is open", async () => {
+		const text = readFileSync(join(import.meta.dirname, "../../../../Templates/Blank/Source/Scenes/BouncingBallScene.ts"), "utf8");
+		const read = ReadSceneSource(text);
+		if ("Error" in read) throw new Error(read.Error);
+		expect(ReadManifestId(text)).toBe("bouncing-ball");
+		expect(read.Entities.map((entity) => entity.Name)).toEqual(["Ground", "Ball", "Camera", "Hints"]);
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
+		const first = await Open();
+		try {
+			first.form.ShowProject("Blank", [], [], "C:/Blank/Blank.cseproject");
+			const file: SceneFile = { Path: "Source/Scenes/BouncingBallScene.ts", Text: text, Entities: read.Entities };
+			first.form.LoadSceneFile(file);
+			await first.form.Play();
+			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");
+			const viewport = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value?: unknown): void; }; }>("ViewportHost");
+			host.Events.Emit("previewReady");
+			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
+			const request = () => host.Properties["poseRequest"] as { id: number } | null;
+			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { hideMissing?: boolean; poses?: { Name: string; Position: number[]; Rotation: number[]; }[]; };
+			const marks = () => viewport.Properties["marks"] ?? "";
+			const saved = marks();
+			pose(request()!.id, {
+				sceneId: "bouncing-ball",
+				entities: [
+					{ sourceIndex: 0, pose: [0, 0, -0.5, 0, 0, 0, 1] },
+					{ sourceIndex: 1, pose: [0, 0, 3.964862823486328, 0, 0, 0, 0.999999982885729] },
+					{ sourceIndex: 2, pose: [0, -13, 8.5, 0, 0, 0, 1] },
+					{ sourceIndex: 3, pose: [0, 0, 0, 0, 0, 0, 1] },
+				],
+			});
+			expect(live()).toEqual({ hideMissing: true, poses: [
+				{ Name: "Ground", Position: [0, -0.5, 0], Rotation: [0, 0, 0, 1] },
+				{ Name: "Ball", Position: [0, 3.964862823486328, 0], Rotation: [0, 0, 0, 0.999999982885729] },
+				{ Name: "Camera", Position: [0, 8.5, 13], Rotation: [0, 0, 0, 1] },
+				{ Name: "Hints", Position: [0, 0, 0], Rotation: [0, 0, 0, 1] },
+			] });
+			expect(marks()).toBe(saved);
+			const shown = ApplyLiveMarks(JSON.parse(saved) as ViewportMark[], live().poses ?? [], true);
+			expect(shown.map((mark) => ({ Name: mark.Name, X: mark.X, Y: mark.Y, Z: mark.Z, Rotation: mark.Rotation }))).toEqual([
+				{ Name: "Ground", X: 0, Y: -0.5, Z: 0, Rotation: [0, 0, 0, 1] },
+				{ Name: "Ball", X: 0, Y: 3.964862823486328, Z: 0, Rotation: [0, 0, 0, 0.999999982885729] },
+				{ Name: "Camera", X: 0, Y: 8.5, Z: 13, Rotation: [0, 0, 0, 1] },
+			]);
+			viewport.Events.Emit("transform", JSON.stringify({ Name: "Ball", Position: [9, 9, 9] }));
+			expect(marks()).toBe(saved);
+			await wait(200);
+			pose(request()!.id, {
+				sceneId: "bouncing-ball",
+				entities: [
+					{ sourceIndex: 0, pose: [0, 0, -0.5, 0, 0, 0, 1] },
+					{ sourceIndex: 1, pose: [0, 2.1108701275807107e-7, 0.49945348501205444, 0, 0, 0, 1.000000067179426] },
+					{ sourceIndex: 2, pose: [0, -13, 8.5, 0, 0, 0, 1] },
+					{ sourceIndex: 3, pose: [0, 0, 0, 0, 0, 0, 1] },
+				],
+			});
+			const later = live().poses ?? [];
+			expect(later.map((row) => row.Name)).toEqual(["Ground", "Ball", "Camera", "Hints"]);
+			expect(later[0]?.Position).toEqual([0, -0.5, 0]);
+			expect(later[1]?.Position).toEqual([0, 0.49945348501205444, -2.1108701275807107e-7]);
+			expect(later[1]?.Rotation).toEqual([0, 0, 0, 1.000000067179426]);
+			expect(later[2]?.Position).toEqual([0, 8.5, 13]);
+			expect(later[3]?.Position).toEqual([0, 0, 0]);
+			expect(marks()).toBe(saved);
+			first.form.Stop();
+			expect(live()).toEqual([]);
 		} finally { first.unmount(); }
 	});
 });
