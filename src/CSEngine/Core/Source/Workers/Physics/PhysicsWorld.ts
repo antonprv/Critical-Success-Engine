@@ -28,10 +28,7 @@ import {
 	CHARACTER_STRIDE,
 	type FlatTransform,
 } from "../Protocol/TransformProtocol";
-import {
-	PhysicsCommandWriter,
-	QUERY_RESULT_STRIDE,
-} from "../Protocol/PhysicsCommandBuffer";
+import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import { BufferPool } from "../Common/BufferPool";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import {
@@ -39,6 +36,7 @@ import {
 	RotateColliderPose,
 	RotateLegacyCommand,
 } from "./PhysicsBasis";
+import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
@@ -164,6 +162,8 @@ export class PhysicsWorld {
 	private readonly _sdfQueue = new PhysicsSdfQueue();
 
 	private readonly _shapes: PhysicsShapeCache;
+
+	private readonly _queryAnswers = new PhysicsAnswerBuffer();
 
 	private _stepIndex = 0;
 
@@ -350,7 +350,7 @@ export class PhysicsWorld {
 		let object = 0;
 		let i = 0;
 
-		this._answerCount = 0;
+		this._queryAnswers.Reset();
 		while ( i < length ) {
 			const operation = data[i] as PhysOpType;
 			const size = PhysicsWorld.CommandSize( operation, data, i );
@@ -379,22 +379,17 @@ export class PhysicsWorld {
 	private SendAnswers(
 		reply: ( message: PhysicsToGameLogicMessage ) => void,
 	): void {
-		const count = this._answerCount;
+		const taken = this._queryAnswers.Take();
 
-		if ( count === 0 ) {
+		if ( !taken ) {
 			return;
 		}
-		const results = new Float64Array(
-			this._answerPool.Take( count * QUERY_RESULT_STRIDE * 8 ),
-		);
-
-		for ( let k = 0; k < count * QUERY_RESULT_STRIDE; k++ ) {
-			results[k] = this._answers[k]!;
-		}
-		this._answerCount = 0;
-		reply(
-			{ state: PhysState.QueryResult, count, results, buffers: null },
-		);
+		reply( {
+			state: PhysState.QueryResult,
+			count: taken.count,
+			results: taken.results,
+			buffers: null,
+		} );
 	}
 
 	/**
@@ -1078,8 +1073,8 @@ export class PhysicsWorld {
 	 * answered into the batch's answers (QUERY_RESULT_STRIDE doubles each).
 	 */
 	private RunQuery( d: Float64Array, at: number ): void {
-		const answer = this.NextAnswer( d[at]! );
-		const answers = this._answers;
+		const answer = this._queryAnswers.Begin( d[at]! );
+		const answers = this._queryAnswers.Data;
 		const q = at + 2;
 
 		switch ( d[at + 1] as PhysQueryType ) {
@@ -1140,33 +1135,9 @@ export class PhysicsWorld {
 		}
 	}
 
-	/** Room for one more answer, zeroed, with its query id; its start. */
-	private NextAnswer( queryId: number ): number {
-		const at = this._answerCount * QUERY_RESULT_STRIDE;
-
-		if ( at + QUERY_RESULT_STRIDE > this._answers.length ) {
-			const grown = new Float64Array( this._answers.length * 2 );
-
-			grown.set( this._answers );
-			this._answers = grown;
-		}
-		this._answers.fill( 0, at, at + QUERY_RESULT_STRIDE );
-		this._answers[at] = queryId;
-		this._answerCount++;
-		return at;
-	}
-
-	/** The answers of the batch being applied (sent at its end). */
-	private _answers = new Float64Array( 16 * QUERY_RESULT_STRIDE );
-
-	private _answerCount = 0;
-
-	/** Answer buffers the game logic read and gave back. */
-	private readonly _answerPool = new BufferPool( 8, 1024 );
-
 	/** Answer buffers back from the game logic, for the next ones. */
 	public ReturnAnswerBuffers( buffers: readonly ArrayBuffer[] ): void {
-		this._answerPool.ReturnAll( buffers );
+		this._queryAnswers.Return( buffers );
 	}
 
 	//#endregion
