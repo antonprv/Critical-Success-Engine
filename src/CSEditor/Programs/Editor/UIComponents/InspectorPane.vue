@@ -239,7 +239,7 @@ const InspectorPane = defineComponent({
 						disabled: !rows.length || !catalog.length,
 						"aria-expanded": adding.value, "aria-controls": choicesId,
 						onClick: () => { if (adding.value) closeChoices(true); else openChoices(); },
-					}, "AddComponent"),
+					}, "Add component…"),
 					context.value ? h(Teleport, { to: ".win-root" }, [h("div", {
 						ref: contextMenu, role: "menu", class: "win-menu editor-scene-menu", style: context.value,
 						onKeydown: (event: KeyboardEvent) => {
