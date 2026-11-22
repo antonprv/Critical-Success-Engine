@@ -29,7 +29,6 @@ import {
 	type FlatTransform,
 } from "../Protocol/TransformProtocol";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
-import { BufferPool } from "../Common/BufferPool";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import {
 	RotateBasis,
@@ -40,11 +39,9 @@ import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
+import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
 type Tuple3 = [number, number, number];
-
-/** Snapshot buffers kept for reuse: a few steps can be in flight at once. */
-const SnapshotPoolSize = 6;
 
 /**
  * Defaults identical to Framework.Physics.CharacterMoveOptions /
@@ -164,6 +161,8 @@ export class PhysicsWorld {
 	private readonly _shapes: PhysicsShapeCache;
 
 	private readonly _queryAnswers = new PhysicsAnswerBuffer();
+
+	private readonly _snapshots = new PhysicsStepSnapshots();
 
 	private _stepIndex = 0;
 
@@ -1188,17 +1187,15 @@ export class PhysicsWorld {
 	 * pool has them.
 	 */
 	public ReturnBuffers( buffers: ArrayBuffer[] ): void {
-		this._pool.ReturnAll( buffers );
+		this._snapshots.Return( buffers );
 	}
-
-	private readonly _pool = new BufferPool( SnapshotPoolSize, 1024 );
 
 	private PackBodies( flat: ArrayLike<number> ): {
 		bodies: Float64Array<ArrayBuffer>;
 		bodyCount: number;
 	} {
 		const length = FMath.Floor( flat.length / BODY_STRIDE ) * BODY_STRIDE;
-		const bodies = new Float64Array( this._pool.Take( length * 8 ) );
+		const bodies = this._snapshots.TakeDoubles( length );
 		let bodyCount = 0;
 
 		for ( let i = 0; i + BODY_STRIDE - 1 < flat.length; i += BODY_STRIDE ) {
@@ -1276,9 +1273,9 @@ export class PhysicsWorld {
 		characters: Float64Array<ArrayBuffer>;
 		characterCount: number;
 	} {
-		const characters = new Float64Array( this._pool.Take(
-			this._characters.size * CHARACTER_STRIDE * 8,
-		) );
+		const characters = this._snapshots.TakeDoubles(
+			this._characters.size * CHARACTER_STRIDE,
+		);
 		let characterCount = 0;
 
 		for ( const [entityId, c] of this._characters ) {
