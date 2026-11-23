@@ -12,7 +12,7 @@ import { CreateNode, DefaultTailwindTheme, GraphNodeKind, NewLayout, RememberedT
 import { UiScript, UiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import WinDock from "../Source/WinDock.vue";
-import { BuildPlayerDocument } from "../Source/UiPlayer";
+import { BuildPlayerDocument, BuildPlayerLaunch } from "../Source/UiPlayer";
 import { WinLayoutView } from "@cse/ui";
 import type { DockItem } from "@cse/ui";
 import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
@@ -634,6 +634,16 @@ describe("WinDesigner: play", () => {
 		player.Dispose();
 		playerView.unmount();
 		wrapper.unmount();
+	});
+
+	it("rounds the stage bounds when there is no fitted player canvas", () => {
+		const stage = document.createElement("div");
+		vi.spyOn(stage, "getBoundingClientRect").mockReturnValue(new DOMRect(10.6, 20.4, 400.8, 250.2));
+		const payload = { layout: "layout", theme: null, run: 2, viewport: { width: 800, height: 600 } };
+		expect(BuildPlayerLaunch(stage, null, payload)).toEqual({
+			...payload,
+			bounds: { x: 11, y: 20, width: 401, height: 250 },
+		});
 	});
 
 	it("Play toggles pressed state and calls the desktop player host with a serialized layout", async () => {

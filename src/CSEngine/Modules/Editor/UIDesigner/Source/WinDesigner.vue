@@ -46,7 +46,7 @@ import WinDesignerGraph from "./WinDesignerGraph.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
 import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
-import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
+import { BuildPlayerLaunch, type PlayerHostApi, type PlayerLaunch } from "./UiPlayer";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
@@ -391,17 +391,14 @@ function PlayerHost(): PlayerHostApi | undefined {
 }
 
 function PlayerPayload(): PlayerLaunch {
-	const frame = canvasStage.value!.querySelector(".win-designer__fit");
-	const fitted = frame?.getBoundingClientRect();
-	const rect = fitted && fitted.width > 0 ? fitted : canvasStage.value!.getBoundingClientRect();
-	return {
+	const stage = canvasStage.value!;
+	return BuildPlayerLaunch(stage, stage.querySelector(".win-designer__fit"), {
 		layout: designer.Export(),
-		...(props.componentBundle ? { components: props.componentBundle } : {}),
+		components: props.componentBundle,
 		theme: Look(),
 		run: playerRun,
 		viewport: { width: screenSize.value[0], height: screenSize.value[1] },
-		bounds: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
-	};
+	});
 }
 
 const playerFrame = ref<HTMLIFrameElement>();

@@ -35,6 +35,20 @@ export interface PlayerLaunch {
 	viewport?: { width: number; height: number; };
 }
 
+/** Fits either player host to the rendered canvas and preserves the logical viewport. */
+export function BuildPlayerLaunch(
+	stage: Element, frame: Element | null,
+	{ components, ...payload }: Omit<PlayerLaunch, "bounds" | "components"> & { components?: ComponentBundle | undefined },
+): PlayerLaunch {
+	const fitted = frame?.getBoundingClientRect();
+	const rect = fitted && fitted.width > 0 ? fitted : stage.getBoundingClientRect();
+	return {
+		...payload,
+		...(components ? { components } : {}),
+		bounds: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+	};
+}
+
 /** Desktop preload: open and close the player WebContentsView (no-op in a plain browser). */
 export interface PlayerHostApi {
 	OpenPlayer(payload: PlayerLaunch): Promise<void>;
