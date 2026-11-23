@@ -11,6 +11,7 @@ import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
+import { ApplyHistoryStep, type HierarchyPose, type HistoryStep } from "./SceneHistory";
 import { EditorModelUrl } from "./EditorModel";
 import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector, BlenderToLegacyPoints,
@@ -22,7 +23,6 @@ function verticesColor(value: unknown): [number, number, number] | undefined {
 		? [value[0], value[1], value[2]] : undefined;
 }
 
-interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
 const EmptyPosition: [number, number, number] = [0, 0, 0];
 
 /** The fixture project the shell edits until a real .cseproject is opened. */
@@ -759,98 +759,10 @@ export class EditorSession {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
-	/** Puts a move, position, rename, delete, field, or add snapshot back. A missing entity or component is refused. */
 	private Apply(step: HistoryStep, forward: boolean): boolean {
-		if (step.Kind === "rename") {
-			const current = forward ? step.Before : step.After;
-			const next = forward ? step.After : step.Before;
-			const renamed = this.Scene.Entities.find((entry) => entry.Name === current);
-			if (!renamed) return false;
-			renamed.Name = next;
-			for (const row of this.Scene.Entities) if (row.Parent === current) row.Parent = next;
-			this.Selected = next;
-			return true;
-		}
-		if (step.Kind === "order") {
-			const from = forward ? step.From : step.To;
-			const to = forward ? step.To : step.From;
-			if (this.Scene.Entities[from]?.Name !== step.Name) return false;
-			const [moved] = this.Scene.Entities.splice(from, 1);
-			if (!moved) return false;
-			this.Scene.Entities.splice(to, 0, moved);
-			this.Selected = step.Name;
-			return true;
-		}
-		if (step.Kind === "delete" || step.Kind === "spawn") {
-			const copy = JSON.parse(JSON.stringify(step.Entity)) as TextEntity;
-			const removing = step.Kind === "delete" ? forward : !forward;
-			if (removing) {
-				const index = this.Scene.Entities.findIndex((entry) => entry.Name === step.Entity.Name);
-				if (index < 0) return false;
-				this.Scene.Entities.splice(index, 1);
-				if (step.Kind === "spawn" && this.Scene.Entities.some((entry) => entry.Name === step.Previous)) {
-					this.Selected = step.Previous;
-				} else if (step.Kind === "spawn") {
-					this.Selected = this.Scene.Entities[Math.max(0, index - 1)]?.Name ?? "";
-				} else {
-					this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
-				}
-			} else {
-				this.Scene.Entities.splice(Math.min(step.Index, this.Scene.Entities.length), 0, copy);
-				this.Selected = copy.Name;
-			}
-			return true;
-		}
-		const entity = this.Scene.Entities.find((entry) => entry.Name === step.Name);
-		if (!entity) return false;
-		if (step.Kind === "parent") {
-			const pose = forward ? step.After : step.Before;
-			delete entity.Parent;
-			delete entity.Position;
-			delete entity.Rotation;
-			if (pose.Parent) entity.Parent = pose.Parent;
-			if (pose.Position) entity.Position = [...pose.Position];
-			if (pose.Rotation) entity.Rotation = [...pose.Rotation];
-		} else if (step.Kind === "move") {
-			if (!entity.Position) return false;
-			entity.Position = [forward ? step.NextX : step.X, entity.Position[1], forward ? step.NextZ : step.Z];
-		} else if (step.Kind === "position") {
-			if (!entity.Position) return false;
-			entity.Position = forward ? [...step.After] as [number, number, number] : [...step.Before] as [number, number, number];
-		} else if (step.Kind === "rotation") {
-			entity.Rotation = forward ? [...step.After] as [number, number, number, number] : [...step.Before] as [number, number, number, number];
-		} else if (step.Kind === "pose") {
-			entity.Position = forward ? [...step.AfterPosition] as [number, number, number] : [...step.BeforePosition] as [number, number, number];
-			entity.Rotation = forward ? [...step.AfterRotation] as [number, number, number, number] : [...step.BeforeRotation] as [number, number, number, number];
-		} else if (step.Kind === "preview") {
-			const edit = forward ? step.After : step.Before;
-			if (step.After.Position) {
-				if (edit.Position) entity.Position = [...edit.Position];
-				else delete entity.Position;
-			}
-			if (edit.Size) entity.Size = [...edit.Size];
-			if (step.After.Rotation) {
-				if (edit.Rotation) entity.Rotation = [...edit.Rotation];
-				else delete entity.Rotation;
-			}
-		} else if (step.Kind === "add") {
-			if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
-			else if (!RemoveAdded(entity, step.Component)) return false;
-		} else if (step.Kind === "remove") {
-			const copy = JSON.parse(JSON.stringify(step.Component)) as TextComponent;
-			if (forward) {
-				if (entity.Components[step.Index]?.Type === step.Component.Type && entity.Components[step.Index]?.Kind === step.Component.Kind) {
-					entity.Components.splice(step.Index, 1);
-				} else if (!RemoveAdded(entity, step.Component)) return false;
-			} else {
-				entity.Components.splice(Math.min(step.Index, entity.Components.length), 0, copy);
-			}
-		} else {
-			const component = entity.Components.find((entry) => entry.Type === step.Type);
-			if (!component) return false;
-			component.Props = JSON.parse(JSON.stringify(forward ? step.After : step.Before)) as Record<string, Json>;
-		}
-		this.Selected = step.Name;
+		const selected = ApplyHistoryStep(this.Scene.Entities, step, forward);
+		if (selected === undefined) return false;
+		this.Selected = selected;
 		return true;
 	}
 
@@ -884,77 +796,6 @@ function NextCopyName(names: readonly string[], base: string): string {
 	while (taken.has(`${stem} ${number}`)) number += 1;
 	return `${stem} ${number}`;
 }
-
-function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
-	for (let index = entity.Components.length - 1; index >= 0; index--) {
-		const current = entity.Components[index];
-		if (current?.Type === component.Type && current.Kind === component.Kind) {
-			entity.Components.splice(index, 1);
-			return true;
-		}
-	}
-	return false;
-}
-
-type HistoryStep = { Kind: "preview"; Name: string; Before: PreviewEdit; After: PreviewEdit; } | { Kind: "parent"; Name: string; Before: HierarchyPose; After: HierarchyPose; } | {
-	Kind: "move";
-	Name: string;
-	X: number;
-	Z: number;
-	NextX: number;
-	NextZ: number;
-} | {
-	Kind: "position";
-	Name: string;
-	Before: [number, number, number];
-	After: [number, number, number];
-} | {
-	Kind: "rotation";
-	Name: string;
-	Before: [number, number, number, number];
-	After: [number, number, number, number];
-} | {
-	Kind: "pose";
-	Name: string;
-	BeforePosition: [number, number, number];
-	BeforeRotation: [number, number, number, number];
-	AfterPosition: [number, number, number];
-	AfterRotation: [number, number, number, number];
-} | {
-	Kind: "order";
-	Name: string;
-	From: number;
-	To: number;
-} | {
-	Kind: "rename";
-	Before: string;
-	After: string;
-} | {
-	Kind: "delete";
-	Entity: TextEntity;
-	Index: number;
-} | {
-	Kind: "spawn";
-	Entity: TextEntity;
-	Index: number;
-	Previous: string;
-} | {
-	Kind: "add";
-	Name: string;
-	Component: TextComponent;
-} | {
-	Kind: "remove";
-	Name: string;
-	Component: TextComponent;
-	Index: number;
-} | {
-	Kind: "field";
-	Name: string;
-	Type: string;
-	Declared: string;
-	Before: Record<string, Json>;
-	After: Record<string, Json>;
-};
 
 function WriteAt(root: object, path: string[], value: Json): void {
 	let cursor: unknown = root;
