@@ -3,6 +3,7 @@
 	"compilerOptions": {
 		// Projects (and the templates) import the engine by its package name; here that is these sources.
 		"paths": {
+			"@cse/world-partition": ["../Modules/Engine/WorldPartition/Source/Index.ts"],
 			"@cse/nav-air": ["../Modules/Engine/NavAir/Source/Index.ts"],
 			"@cse/navigation": ["../Modules/Engine/Navigation/Source/Index.ts"],
 			"@cse/ai-execution": ["../Modules/Engine/AIExecution/Source/Index.ts"],

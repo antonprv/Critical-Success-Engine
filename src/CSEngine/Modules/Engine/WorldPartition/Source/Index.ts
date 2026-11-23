@@ -1,0 +1,93 @@
+import type {
+	WorldInstanceAddress, WorldRuntime,
+} from "../../WorldRuntime/Source/Index.ts";
+
+export interface PartitionCell {
+	readonly Id: string;
+	readonly Instances: readonly WorldInstanceAddress[];
+}
+
+export interface CellDemand {
+	readonly Id: string;
+	readonly Priority: number;
+}
+
+/** Reconciles demand from the current set of sources against a cell budget. */
+export class WorldPartition {
+	private readonly cells = new Map<string, readonly WorldInstanceAddress[]>();
+	private readonly resident = new Map<string, WorldInstanceAddress[]>();
+	private readonly retiring = new Set<string>();
+	private tail: Promise<void> = Promise.resolve();
+
+	public constructor(
+		private readonly runtime: Pick<WorldRuntime<unknown>, "load" | "unload">,
+		cells: readonly PartitionCell[],
+		private readonly budget: number,
+	) {
+		if ( !Number.isSafeInteger( budget ) || budget < 0 ) {
+			throw new RangeError( "Invalid resident cell budget" );
+		}
+		const addresses = new Set<string>();
+
+		for ( const cell of cells ) {
+			if ( this.cells.has( cell.Id ) ) {
+				throw new Error( `Duplicate partition cell "${ cell.Id }"` );
+			}
+			const instances = cell.Instances.map( ( address ) => {
+				const key = JSON.stringify( [address.locationId, address.instanceId] );
+
+				if ( addresses.has( key ) ) {
+					throw new Error( `Instance belongs to multiple cells: ${ key }` );
+				}
+				addresses.add( key );
+
+				return Object.freeze( { ...address } );
+			} );
+			this.cells.set( cell.Id, instances );
+		}
+	}
+
+	/** A demand snapshot includes all sources. Larger priorities win. */
+	public async Update( demand: readonly CellDemand[] ): Promise<void> {
+		const priorities = new Map<string, number>();
+
+		for ( const { Id, Priority } of demand ) {
+			if ( !this.cells.has( Id ) || !Number.isFinite( Priority ) ) {
+				throw new Error( `Invalid demand for partition cell "${ Id }"` );
+			}
+			const previous = priorities.get( Id ) ?? -Infinity;
+			priorities.set( Id, Math.max( Priority, previous ) );
+		}
+		const wanted = new Set( [...priorities]
+			.sort( ( [a, first], [b, second] ) => (
+				second - first || Number( a > b ) - Number( a < b )
+			) )
+			.slice( 0, this.budget ).map( ( [id] ) => id ) );
+		const result = this.tail.then( () => this.Reconcile( wanted ) );
+		this.tail = result.catch( () => undefined );
+		await result;
+	}
+
+	private async Reconcile( wanted: ReadonlySet<string> ): Promise<void> {
+		for ( const [id, instances] of this.resident ) {
+			if ( wanted.has( id ) && !this.retiring.has( id ) ) {
+				continue;
+			}
+			this.retiring.add( id );
+			while ( instances.length > 0 ) {
+				await this.runtime.unload( instances.at( -1 )! );
+				instances.pop();
+			}
+			this.resident.delete( id );
+			this.retiring.delete( id );
+		}
+		for ( const id of wanted ) {
+			const instances = this.resident.get( id ) ?? [];
+			this.resident.set( id, instances );
+			for ( const address of this.cells.get( id )!.slice( instances.length ) ) {
+				await this.runtime.load( address );
+				instances.push( address );
+			}
+		}
+	}
+}
