@@ -25,8 +25,7 @@ import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
-import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
-import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
+import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { Preferences } from "./Preferences";
 import { EditorLivePoseRequests, type PreviewPoseRequest } from "./EditorLivePoseRequests";
@@ -92,8 +91,7 @@ export class EditorForm extends Form {
 	private readonly _previewRun = new EditorPreviewRun();
 	private readonly _previewPause = new EditorPreviewPause();
 	private readonly _poseRequests = new EditorLivePoseRequests(() => this._previewRun.State === "open");
-	private _liveSceneId: string | null = null;
-	private _liveOrder: LiveSceneEntity[] | null = null;
+	private readonly _liveScene = new EditorLivePoseScene();
 	private _liveOverlay = false;
 	private readonly _projectPreview = new EditorProjectPreview();
 	private _console = false;
@@ -148,7 +146,7 @@ export class EditorForm extends Form {
 			this._previewPause.Reset(false);
 			this.ClearPauseProp();
 			this.SyncPlay();
-			this.RememberLiveScene();
+			this._liveScene.Remember(this._sceneFile?.Text);
 			this.RequestLivePoses(true);
 		});
 		this.On("GameHost", "previewResult", (result) => this.FinishPause(result as { id: number; ok: boolean }));
@@ -467,21 +465,6 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", null);
 	}
 
-	/** The open scene file's id and entity order, captured once for this preview. */
-	private RememberLiveScene(): void {
-		if (this._liveOrder) return;
-		const file = this._sceneFile;
-		if (!file) return;
-		const sceneId = ReadManifestId(file.Text);
-		const read = ReadSceneSource(file.Text);
-		if (!sceneId || "Error" in read) return;
-		this._liveSceneId = sceneId;
-		this._liveOrder = read.Entities.map((entity) => ({
-			Name: entity.Name,
-			...(entity.LocalId ? { LocalId: entity.LocalId } : {}),
-		}));
-	}
-
 	/** Asks the running game for the next authored pose snapshot. */
 	private RequestLivePoses(immediate = false): void {
 		this._poseRequests.Request(immediate, (request) => this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", request));
@@ -499,15 +482,8 @@ export class EditorForm extends Form {
 	 * A missing reply keeps the last verified overlay. A mismatch removes it.
 	 */
 	private AcceptLivePoses(snapshot: unknown): void {
-		if (snapshot === null) return;
-		this.RememberLiveScene();
-		const currentId = this._sceneFile ? ReadManifestId(this._sceneFile.Text) : null;
-		const parsed = ReadLiveSnapshot(snapshot);
-		const order = this._liveOrder;
-		const sceneId = this._liveSceneId;
-		const matched = parsed && sceneId && order && currentId === sceneId
-			? MatchLivePoses(parsed, sceneId, order)
-			: null;
+		const matched = this._liveScene.Match(snapshot, this._sceneFile?.Text);
+		if (matched === undefined) return;
 		if (!matched) { this.ClearLiveOverlay(); return; }
 		this._liveOverlay = true;
 		this.SetLivePoses(JSON.stringify({ hideMissing: true, poses: matched }));
@@ -527,8 +503,7 @@ export class EditorForm extends Form {
 
 	private ClearLiveScene(): void {
 		this._poseRequests.Reset();
-		this._liveSceneId = null;
-		this._liveOrder = null;
+		this._liveScene.Reset();
 		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
 		this.ClearLiveOverlay();
 	}
