@@ -7,6 +7,7 @@ import { BuildViewportMarks } from "./ViewportMarks";
 import { NextFreeName, SceneClipboard } from "./SceneClipboard";
 import { SceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
+import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
 import { SceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
@@ -341,27 +342,19 @@ export class EditorSession {
 
 	/** A snapshot that unload can store and load can put back, including undo. */
 	public CaptureState(): string {
-		return JSON.stringify({
-			Text: this.Write(),
-			SelectedLocalId: this.Address()?.LocalId ?? null,
-			SelectedName: this.Selected,
-			...this._history.Snapshot(),
-		});
+		return WriteSessionSnapshot(
+			this.Write(), this.Address()?.LocalId ?? null, this.Selected, this._history.Snapshot(),
+		);
 	}
 
 	/** Replaces the open scene, selection and undo. Unknown text is refused. */
 	public RestoreState(serialized: string): boolean {
-		let parsed: { Text?: unknown; SelectedLocalId?: unknown; SelectedName?: unknown; Undo?: unknown; Redo?: unknown; };
-		try { parsed = JSON.parse(serialized) as typeof parsed; }
-		catch { return false; }
-		if (typeof parsed.Text !== "string" || !Array.isArray(parsed.Undo) || !Array.isArray(parsed.Redo)) return false;
-		const read = ReadScene(parsed.Text);
-		if (!read.Scene) return false;
-		this.Scene.Entities.splice(0, this.Scene.Entities.length, ...read.Scene.Entities);
-		this._history.Restore(parsed.Undo as HistoryStep[], parsed.Redo as HistoryStep[]);
-		const localId = typeof parsed.SelectedLocalId === "string" ? parsed.SelectedLocalId : "";
-		if (localId && this.SelectLocal(localId)) return true;
-		if (typeof parsed.SelectedName === "string" && this.Select(parsed.SelectedName)) return true;
+		const snapshot = ReadSessionSnapshot(serialized);
+		if (!snapshot) return false;
+		this.Scene.Entities.splice(0, this.Scene.Entities.length, ...snapshot.Scene.Entities);
+		this._history.Restore(snapshot.Undo, snapshot.Redo);
+		if (snapshot.SelectedLocalId && this.SelectLocal(snapshot.SelectedLocalId)) return true;
+		if (snapshot.SelectedName !== undefined && this.Select(snapshot.SelectedName)) return true;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 		return true;
 	}

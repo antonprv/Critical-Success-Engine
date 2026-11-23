@@ -76,3 +76,28 @@ it("restores the redo stack and clears it when a new edit is recorded", () => {
 	expect(reopened.Redo()).toBe("Nothing to redo.");
 	expect(reopened.Names()).toEqual(["Third"]);
 });
+
+it("refuses invalid snapshots without replacing the active scene or history", () => {
+	const session = new EditorSession('Ent("First", [])');
+	session.Rename("Renamed");
+	const before = session.CaptureState();
+	for (const invalid of [
+		"{", "null", "1", "{}",
+		JSON.stringify({ Text: session.Write(), Undo: null, Redo: [] }),
+		JSON.stringify({ Text: session.Write(), Undo: [], Redo: null }),
+		JSON.stringify({ Text: "unrecognized syntax", Undo: [], Redo: [] }),
+	]) {
+		expect(session.RestoreState(invalid)).toBe(false);
+		expect(session.CaptureState()).toBe(before);
+	}
+	expect(session.Undo()).toBe("First undone");
+});
+
+it("restores snapshots without selection metadata and prefers a saved local id", () => {
+	const session = new EditorSession();
+	const data = { Text: 'Ent("First", [])\nEnt("Second", [], { localEntityId: "second" })', Undo: [], Redo: [] };
+	expect(session.RestoreState(JSON.stringify(data))).toBe(true);
+	expect(session.Selected).toBe("First");
+	expect(session.RestoreState(JSON.stringify({ ...data, SelectedLocalId: "second", SelectedName: "First" }))).toBe(true);
+	expect(session.Selected).toBe("Second");
+});
