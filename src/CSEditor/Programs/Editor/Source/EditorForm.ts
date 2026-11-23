@@ -9,6 +9,7 @@ import {
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
+import { BuildEditorMenu } from "./EditorMenu";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
 import { OpenDetachedPlugin } from "./EditorDetachedPlugin";
@@ -272,49 +273,24 @@ export class EditorForm extends Form {
 	public override OnDisposed(): void { this._keys.abort(); this._pluginLifecycle.Dispose(); }
 
 	private BuildMenu(theme: number): void {
-		const layouts = this.Layouts();
-		this.Menu.Items.splice(0, this.Menu.Items.length,
-			{ Id: "file", Label: "&File", Items: [
-				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
-				{ Id: "save-code", Label: "&Save", Shortcut: "Ctrl+S", Disabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current) },
-				{ Id: "scene-text", Label: "Scene as &text" },
-				{ Id: "design-window", Label: "Designer &window", Disabled: this._designPath === "" },
-			] },
-			{ Id: "edit", Label: "&Edit", Items: [
-				{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z", Disabled: !this._session.CanUndo() },
-				{ Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y", Disabled: !this._session.CanRedo() },
-				{ Id: "add-entity", Label: "&Add entity" },
-				{ Id: "duplicate-entity", Label: "D&uplicate entity", Shortcut: "Ctrl+D", Disabled: this._session.Selected === "" },
-				{ Id: "copy-entity", Label: "&Copy entity", Shortcut: "Ctrl+C", Disabled: this._session.Selected === "" },
-				{ Id: "cut-entity", Label: "Cu&t entity", Shortcut: "Ctrl+X", Disabled: this._session.Selected === "" },
-				{ Id: "paste-entity", Label: "&Paste entity", Shortcut: "Ctrl+V", Disabled: !this._session.CanPaste() },
-				{ Id: "delete-entity", Label: "&Delete entity", Shortcut: "Delete", Disabled: this._session.Selected === "" },
-				{ Id: "preferences-sep", Label: "", Separator: true },
-				{ Id: "editor-preferences", Label: "Editor &Preferences..." },
-				{ Id: "project-preferences", Label: "Project Preferences..." },
-			] },
-			{ Id: "view", Label: "&View", Items: [
-				{ Id: "layout-default", Label: "Default layout", Checkable: true, Checked: this._layout === "Default" },
-				...layouts.map((preset) => ({
-					Id: `layout-${preset.Name}`, Label: preset.Name, Checkable: true, Checked: preset.Name === this._layout,
-				})),
-				{ Id: "layout-save", Label: "Save layout" },
-				{ Id: "layout-sep", Label: "", Separator: true },
-				{ Id: "scene-map", Label: "Scene map", Checkable: true, Checked: false },
-				...Panels.map((name) => ({
-					Id: `panel-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true,
-					Checked: this.Widget<WindowController>(name).Visible,
-				})),
-			] },
-			{ Id: "tools", Label: "&Tools", Items: [
-				{ Id: "tool-design", Label: "&UI Designer..." },
-				{ Id: "tool-code", Label: "&Code..." },
-				...PluginCatalog.map((plugin) => ({ Id: `tool-plugin-${plugin.Id}`, Label: `${plugin.Label}...`, Disabled: !this.PluginOn(plugin.Id) })),
-			] },
-			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({
-				Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme,
-			})) },
-		);
+		const items = BuildEditorMenu({
+			SaveDisabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current),
+			DesignerDisabled: this._designPath === "",
+			HasSelection: this._session.Selected !== "",
+			CanUndo: this._session.CanUndo(),
+			CanRedo: this._session.CanRedo(),
+			CanPaste: this._session.CanPaste(),
+			Layout: this._layout,
+			Layouts: this.Layouts(),
+			Panels: Panels.map((Id) => {
+				const panel = this.Widget<WindowController>(Id);
+				return { Id, Label: panel.Title, Visible: panel.Visible };
+			}),
+			Plugins: PluginCatalog.map((plugin) => ({ ...plugin, Enabled: this.PluginOn(plugin.Id) })),
+			Themes,
+			Theme: theme,
+		});
+		this.Menu.Items.splice(0, this.Menu.Items.length, ...items);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shellMenus", JSON.stringify([
 			{ Id: "edit", Label: "&Edit", Items: this.Menu.Find("edit")!.Items!.filter((item) => item.Id.includes("preferences")) },
 			this.Menu.Find("tools"),
