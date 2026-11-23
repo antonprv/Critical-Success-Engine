@@ -45,16 +45,13 @@ import {
 import type { SweepHit } from "./PhysicsQueryAnswers";
 import { PhysicsCommandTransport } from "./PhysicsCommandTransport";
 import { PhysicsPendingQueries } from "./PhysicsPendingQueries";
+import { ReadPhysicsOverlaps, type OverlapEventData } from "./PhysicsOverlapEvents";
+export type { OverlapEventData } from "./PhysicsOverlapEvents";
 
 export { SweepHit } from "./PhysicsQueryAnswers";
 export type { BodyState, CharacterState } from "./PhysicsEntityStates";
 export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
 
-export interface OverlapEventData {
-	entityA: number;
-	entityB: number;
-	entered: boolean;
-}
 
 /**
  * GameLogic's side of physics: method calls become one batched command message
@@ -642,20 +639,7 @@ export class PhysicsService {
 			this._bindings,
 		);
 
-		const events: OverlapEventData[] = [];
-		const overlaps = message.overlaps;
-
-		if ( overlaps ) {
-			for ( let i = 0; i + 2 < overlaps.length; i += 3 ) {
-				events.push(
-					{
-						entityA: overlaps[i]!,
-						entityB: overlaps[i + 1]!,
-						entered: overlaps[i + 2] === 1,
-					},
-				);
-			}
-		}
+		const events = ReadPhysicsOverlaps( message.overlaps );
 
 		if ( message.sdfState !== undefined ) {
 			this.OnSdfState?.(
