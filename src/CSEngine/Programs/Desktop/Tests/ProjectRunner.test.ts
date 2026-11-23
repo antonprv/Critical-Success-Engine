@@ -581,4 +581,29 @@ describe( "programs (S6-14)", () => {
 		fresh.children[3]!.emit( "error", new Error( "no electron" ) );
 		plain.Dispose();
 	} );
+
+	it.each( [ "main", "preload" ] )( "does not launch Electron when disposed during %s compilation", async ( disposeAfter ) => {
+		const builder = Spawner( ( call, child ) => {
+			if ( !call.args.includes( "build" ) ) {
+				ServeOnPort( call.args );
+				return;
+			}
+			queueMicrotask( () => {
+				if ( call.args.at( -1 ) === disposeAfter ) runner.Dispose();
+				child.Exit( 0 );
+			} );
+		} );
+		const runner = new ProjectRunner( {
+			CoreDirectory: "/core", Open: vi.fn(), Spawn: builder.Spawn, DevPollMs: 5,
+		} );
+
+		try {
+			await expect( runner.Run( Program(), "dev" ) )
+				.rejects.toThrow( "The project runner is closed" );
+			expect( builder.calls.slice( 1 ).map( ( call ) => call.args.at( -1 ) ) )
+				.toEqual( disposeAfter === "main" ? [ "main" ] : [ "main", "preload" ] );
+		} finally {
+			runner.Dispose();
+		}
+	} );
 } );

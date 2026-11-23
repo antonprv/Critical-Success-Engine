@@ -2,16 +2,16 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { spawn } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import type { Server } from "node:http";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { type PackageOptions } from "./Packager";
 import { ProjectDevServers } from "./ProjectDevServers";
 import { ServeDirectory } from "./ProjectStaticServer";
 
-import { RunBuildCommand } from "./ProjectBuildCommand";
-import { ProgramConfig, ProjectBuilder } from "./ProjectBuilder";
+import { StartProgramDev } from "./ProjectProgramDev";
+import { ProjectBuilder } from "./ProjectBuilder";
 
 import {
 	BuildDirectory, BuildModes, DesktopPlatformOf, ExecutableName,
@@ -80,7 +80,10 @@ export class ProjectRunner {
 	public async Run(file: string, mode: RunMode): Promise<void> {
 		if (this._disposed) throw new Error("The project runner is closed");
 		if (mode === "dev") {
-			if (IsProgram(file)) await this.StartProgramDev(file);
+			if (IsProgram(file)) await StartProgramDev(
+				file, this.ProgramDirectory, this._options.ElectronPath,
+				this._devServers, this._spawn, () => this._disposed,
+			);
 			else {
 				const url = await this._devServers.Start(file);
 				if (this._disposed) throw new Error("The project runner is closed");
@@ -127,25 +130,5 @@ export class ProjectRunner {
 
 	private get ProgramDirectory(): string {
 		return this._options.ProgramDirectory ?? join(this._options.CoreDirectory, "../Modules/Engine/Program");
-	}
-
-	/**
-	 * A program in development: its page from @cse/program's dev server (hot reload), in a window of its own Electron
-	 * shell (main and preload built into Intermediate/Shell/DevShell), which loads the server's page (CSE_PROGRAM_URL).
-	 */
-	private async StartProgramDev(file: string): Promise<void> {
-		const shell = join(dirname(file), "Intermediate", "Shell", "DevShell");
-		const env = { CSE_PROJECT: file, CSE_OUT_DIR: shell, CSE_CONFIGURATION: "Dev" };
-		const url = await this._devServers.Start(file, this.ProgramDirectory, ["exec", "vite", ...ProgramConfig], env);
-		for (const pass of [["--mode", "main"], ["--mode", "preload"]]) {
-			if (this._disposed) throw new Error("The project runner is closed");
-			await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
-		}
-		if (this._disposed) throw new Error("The project runner is closed");
-		const name = basename(file, ".cseproject");
-		writeFileSync(join(shell, "package.json"), `${JSON.stringify({ name: name.toLowerCase(), productName: name, version: "1.0.0", main: "main.cjs" }, null, 2)}\n`);
-		const child = this._spawn(this._options.ElectronPath ?? process.execPath, [shell], { cwd: shell, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, CSE_PROGRAM_URL: url }, stdio: "ignore", detached: true });
-		child.once("error", () => undefined);
-		child.unref();
 	}
 }
