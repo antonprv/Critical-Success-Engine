@@ -12,7 +12,6 @@ import {
 	type CsShape,
 } from "@cse/render";
 import { DoubleSide, type Material } from "three/webgpu";
-import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
 import type {
 	PhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
@@ -20,9 +19,6 @@ import { Logger } from "../../Logging/Logger";
 import { RendMesh } from "../../Workers/Common/CommonEnums";
 import type {
 	MeshDescriptor,
-} from "../../Workers/Protocol/RenderGameLogicProtocol";
-import {
-	PhysicsBindingStride,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import {
 	TRANSFORM_STRIDE,
@@ -33,6 +29,7 @@ import type {
 } from "../../Workers/Render/WorkerRender";
 
 import { CsrModelCache } from "./CsrModelCache";
+import { CsrPhysicsPoses } from "./CsrPhysicsPoses";
 import { CsrPoolFrame } from "./CsrPoolFrame";
 
 type Tuple3 = [number, number, number];
@@ -101,97 +98,21 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private readonly _slotOf = new Map<number, number>();
 
-	private readonly _physicsBindings = new PhysicsPoseBindings();
-
-	private _logicPoses = new Float64Array( 0 );
-
-	private _direct = new Uint8Array( 0 );
-
-	private readonly _sampledPose = new Float64Array( 7 );
-
 	private readonly _drawPose = new Float64Array( 7 );
 
-	private _directCount = 0;
-
-	private _applied = 0;
-
-	private _restored = 0;
+	private readonly _physicsPoses: CsrPhysicsPoses;
 
 	public BindPhysicsPoses( records: Float64Array, count: number ): void {
-		for ( let i = 0; i < count; i++ ) {
-			this.RestoreLogicPose( records[i * PhysicsBindingStride]! );
-		}
-		this._physicsBindings.Update( records, count );
+		this._physicsPoses.BindPhysicsPoses( records, count );
 	}
 
-	/** Only the diagnostic direct channel retains a separate fallback pose. */
-	private SeedLogicPose(
-		slot: number, pose: ArrayLike<number>, offset: number,
-	): void {
-		if ( !this._directPhysics ) {
-			return;
-		}
-		if ( slot >= this._direct.length ) {
-			const capacity = Math.max( slot + 1, this._direct.length * 2, 64 );
-			const poses = new Float64Array( capacity * 7 );
-			const direct = new Uint8Array( capacity );
-
-			poses.set( this._logicPoses );
-			direct.set( this._direct );
-			this._logicPoses = poses;
-			this._direct = direct;
-		}
-		for ( let k = 0; k < 7; k++ ) {
-			this._logicPoses[slot * 7 + k] = pose[offset + k]!;
-		}
-	}
-
-	private RestoreLogicPose( slot: number ): void {
-		if ( this._direct[slot] === 1 ) {
-			this.SetPose( slot, this._logicPoses, slot * 7 );
-			this._direct[slot] = 0;
-			this._directCount--;
-			this._restored++;
-		}
-	}
-
-	/** Called after fallback deltas and before releasing this frame's lease. */
 	public ApplyPhysicsPoses(
 		snapshots: PhysicsSnapshotWindow, frameId: number, epoch: number,
 		logicalStep: number, rawStep: number,
 	): void {
-		if ( !this._directPhysics ) {
-			return;
-		}
-		const bindings = this._physicsBindings;
-		const slots = bindings.Slots;
-		const records = bindings.Records;
-		const poses = snapshots.PreparePoses(
-			frameId, epoch, logicalStep, rawStep, this._blenderPoses,
+		this._physicsPoses.ApplyPhysicsPoses(
+			snapshots, frameId, epoch, logicalStep, rawStep,
 		);
-		let applied = 0;
-
-		for ( let i = 0; i < bindings.Count; i++ ) {
-			const slot = slots[i]!;
-			const id = this._idBySlot[slot]!;
-
-			if ( poses
-				&& this.HasPhysicsMesh( slot, id )
-				&& poses.WriteBoundPose(
-					slot, id, records, slot * ( PhysicsBindingStride - 1 ),
-					this._sampledPose, 0,
-				) ) {
-				this.SetPose( slot, this._sampledPose, 0 );
-				if ( this._direct[slot] === 0 ) {
-					this._direct[slot] = 1;
-					this._directCount++;
-				}
-				applied++;
-			} else {
-				this.RestoreLogicPose( slot );
-			}
-		}
-		this._applied += applied;
 	}
 
 	private HasPhysicsMesh( slot: number, id: number | undefined ): boolean {
@@ -201,42 +122,17 @@ export class CsrRegistry implements WorkerRegistry {
 			&& !( "Loading" in entry ) && !( "Light" in entry );
 	}
 
-	/**
-	 * Neither a loading model nor a recycled slot can receive a direct pose.
-	 */
 	public CanUsePhysicsPose(
 		slot: number, id: number, version: number, epoch: number,
 		logicalStep: number, rawStep: number,
 	): boolean {
-		return this.HasPhysicsMesh( slot, id )
-			&& this._physicsBindings.CanSample(
-				slot, id, version, epoch, logicalStep, rawStep,
-			);
+		return this._physicsPoses.CanUsePhysicsPose(
+			slot, id, version, epoch, logicalStep, rawStep,
+		);
 	}
 
-	/** Diagnostic query only, never a per-frame scan. */
 	public get PhysicsPoseResources(): Record<string, number> {
-		let confirmed = 0;
-		let ready = 0;
-
-		for ( let slot = 0; slot < this._bySlot.length; slot++ ) {
-			if ( this._physicsBindings.IsConfirmed( slot ) ) {
-				confirmed++;
-				if ( this.HasPhysicsMesh(
-					slot,
-					this._physicsBindings.EntityId( slot ),
-				) ) {
-					ready++;
-				}
-			}
-		}
-		return {
-			"PhysicsBindings.confirmed": confirmed,
-			"PhysicsBindings.ready": ready,
-			"PhysicsPoses.active": this._directCount,
-			"PhysicsPoses.applied": this._applied,
-			"PhysicsPoses.restored": this._restored,
-		};
+		return this._physicsPoses.PhysicsPoseResources;
 	}
 
 	/** An entity's entry, by id and by its slot. */
@@ -275,6 +171,11 @@ export class CsrRegistry implements WorkerRegistry {
 		/** Worker input uses Blender poses. Direct legacy callers can omit this. */
 		private readonly _blenderPoses = false,
 	) {
+		this._physicsPoses = new CsrPhysicsPoses(
+			_directPhysics, _blenderPoses, this._idBySlot,
+			( slot, id ) => this.HasPhysicsMesh( slot, id ),
+			( slot, pose, offset ) => this.SetPose( slot, pose, offset ),
+		);
 		this._modelCache = new CsrModelCache( makeModels );
 		this._poolFrame = new CsrPoolFrame(
 			_scene, _upload, this._pools, this._triangles, this._modelDraws,
@@ -302,7 +203,7 @@ export class CsrRegistry implements WorkerRegistry {
 			this._slotOf.set( id, slot );
 			this._idBySlot[slot] = id;
 			if ( mesh.shape !== RendMesh.Light ) {
-				this.SeedLogicPose( slot, transform, 0 );
+				this._physicsPoses.SeedLogicPose( slot, transform, 0 );
 			}
 		}
 		if ( this._blenderPoses && mesh.shape !== RendMesh.Light ) {
@@ -404,10 +305,7 @@ export class CsrRegistry implements WorkerRegistry {
 			this._slotOf.delete( id );
 			this._bySlot[slot] = undefined;
 			delete this._idBySlot[slot];
-			if ( this._direct[slot] === 1 ) {
-				this._direct[slot] = 0;
-				this._directCount--;
-			}
+			this._physicsPoses.RemoveSlot( slot );
 		}
 		if ( "Pool" in entry ) {
 			const moved = entry.Pool.Remove( entry.Slot );
@@ -481,9 +379,7 @@ export class CsrRegistry implements WorkerRegistry {
 		this._bySlot.length = 0;
 		this._idBySlot.length = 0;
 		this._slotOf.clear();
-		this._physicsBindings.Clear();
-		this._direct.fill( 0 );
-		this._directCount = 0;
+		this._physicsPoses.Clear();
 	}
 
 	/**
@@ -546,16 +442,9 @@ export class CsrRegistry implements WorkerRegistry {
 				continue;
 			}
 			if ( !( "Light" in entry ) ) {
-				// Spawn sized the store. Keep this read monomorphic: the cold
-				// seed also accepts JS arrays, this path reads only
-				// Float64Array.
-				const at = slot * 7;
-
-				for ( let k = 0; k < 7; k++ ) {
-					this._logicPoses[at + k] = view[base + 1 + k]!;
-				}
+				this._physicsPoses.RememberFallback( slot, view, base + 1 );
 			}
-			if ( this._direct[slot] !== 1 ) {
+			if ( !this._physicsPoses.HasDirect( slot ) ) {
 				// Keep the ordinary pooled frame path in place. Passing seven
 				// doubles through another helper can prevent its hot inlining.
 				if ( "Pool" in entry && !this._blenderPoses ) {
