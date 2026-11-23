@@ -1,13 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BatchBuffers, Crossings, DataStream } from "@cse/datastream";
-import { PlayerLoop } from "@cse/task";
+import { BatchBuffers, DataStream } from "@cse/datastream";
 import type { Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
-import { Trace } from "../Diagnostics/Trace";
-import { FMath } from "@cse/fastmath";
 import {
 	Hook, type InputSnapshot, type PhaseInfo,
 	type ScriptRuntime,
@@ -57,8 +54,9 @@ import { Part as AudioGameLogicPart } from "virtual:cse/part/AudioGameLogic";
 import {
 	MissingModule,
 } from "../Modules/MissingModule";
-import { EmptyFrame, RenderService } from "../Services/RenderService";
+import { RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
+import { GameFrameLoop } from "./GameFrameLoop";
 import { GameFramePause } from "./GameFramePause";
 import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
 import { GameRenderFrames } from "./GameRenderFrames";
@@ -85,9 +83,6 @@ export interface GameLogicPorts {
 	/** The SDF worker; none: scenes have no SDF world. */
 	sdf?: MessagePort;
 }
-
-/** How far behind the newest physics step frames are drawn (steps). */
-const RenderLagSteps = 1.5;
 
 /**
  * Owns the entities and runs their hooks on two clocks: frame requests from the
@@ -132,7 +127,7 @@ export class GameLogicRuntime {
 
 	private readonly _channels: ChannelHub;
 
-	private _lastFrameMs: number | null = null;
+	private readonly _frameLoop: GameFrameLoop;
 
 	private readonly _framePause: GameFramePause;
 
@@ -287,9 +282,7 @@ export class GameLogicRuntime {
 		this._physics.OnReady = () => this._startup.PhysicsReady();
 		this._framePause = new GameFramePause(
 			!!ports.physics, this._input, this._sdf,
-			() => {
-				this._lastFrameMs = null;
-			},
+			() => this._frameLoop.ResetClock(),
 			( token ) => this.OnFramePauseReady?.( token ),
 		);
 		this._physics.OnPaused = ( token ) => this._framePause.PhysicsPaused(
@@ -303,6 +296,10 @@ export class GameLogicRuntime {
 
 		this._renderFrames = new GameRenderFrames(
 			this._world, this._render, this._sdf,
+		);
+		this._frameLoop = new GameFrameLoop(
+			this.Context, this.Perf, this._framePause, this._physicsSteps,
+			this._renderFrames, ( hook, dt ) => this.RunScripts( hook, dt ),
 		);
 		this.WirePorts();
 	}
@@ -379,7 +376,9 @@ export class GameLogicRuntime {
 				for ( const buffer of message.buffers ?? [] ) {
 					this._renderFrames.ReturnFrameBuffer( buffer );
 				}
-				this.OnFrameRequest( message.frameId, message.physicsEpoch );
+				this._frameLoop.OnFrameRequest(
+					message.frameId, message.physicsEpoch,
+				);
 				break;
 			case RenderMsg.SyncAck:
 				this._render.AcknowledgeSync( message.token );
@@ -447,136 +446,6 @@ export class GameLogicRuntime {
 
 		this._physicsSteps.Run( step, overlaps, epoch );
 		this.Perf.End( "step", begin );
-	}
-
-	//#endregion
-
-	//#region Render clock
-
-	private OnFrameRequest( frameId: number, physicsEpoch?: number ): void {
-		const begin = this.Perf.Begin();
-
-		if ( Trace.Recording ) {
-			Trace.Counter( "frame.logic", frameId, begin );
-			Trace.Counter(
-				"frame.loading", this._scenes.IsLoading ? 1 : 0, begin,
-			);
-		}
-
-		try {
-			this.RunFrame( frameId, physicsEpoch );
-		} catch ( error ) {
-			// Every request MUST be answered: the render worker stops asking
-			// once two are outstanding, so a single exception here would
-			// otherwise freeze the picture for good. Scripts are already
-			// guarded individually (EntityWorld.Run); this catches engine-level
-			// failures (e.g. a camera that throws in GetPose).
-			Logger.LogException( error, "[GameLogicRuntime] frame failed:" );
-			this._render.PostFrame( frameId, 0, EmptyFrame, null );
-		}
-		this.Perf.End( "logic", begin );
-	}
-
-	private RunFrame( frameId: number, physicsEpoch?: number ): void {
-		const now = performance.now();
-
-		if ( this._scenes.IsLoading ) {
-			// The world is being rebuilt: keep the render worker's request
-			// accounting balanced with an empty frame. The SDF worker meshes
-			// the new scene's start meanwhile (the scene waits for it).
-			this._sdf.TickLoading();
-			this._render.PostFrame(
-				frameId, 0, EmptyFrame, null, null, 0,
-				undefined, undefined, true,
-			);
-			this._lastFrameMs = now;
-			return;
-		}
-
-		if ( this._framePause.Paused ) {
-			this._time.Delta = 0;
-			this._lastFrameMs = now;
-			this.PostFrame( frameId, physicsEpoch );
-			this._input.EndFrame();
-			return;
-		}
-
-		const dt = this._lastFrameMs === null
-			? 0
-			: FMath.Min( 0.1, ( now - this._lastFrameMs ) / 1000 );
-		this._lastFrameMs = now;
-
-		this._time.Delta = dt;
-		this._time.Elapsed += dt;
-		this._time.FrameCount++;
-		// frame waits (Task.NextFrame, Task.Delay in game time) complete here
-		PlayerLoop.Default.Tick( dt );
-		this._time.RenderStep = this.RenderStepAt( dt );
-
-		this._world.FlushLifecycle();
-		this._world.RunInputUpdate( this._input, dt );
-		this.RunScripts( Hook.InputUpdate, dt );
-		this._world.RunUpdate( dt );
-		this.RunScripts( Hook.Update, dt );
-		this._world.RunUiUpdate( this._ui, dt );
-		this.RunScripts( Hook.UIUpdate, dt );
-		this.Context.Stream.Flush();
-		this._world.FlushDestroyed();
-
-		this._ui.Flush( now );
-		this._physics.Flush();
-
-		this.PostFrame( frameId, physicsEpoch );
-		this._input.EndFrame();
-		this.CountCrossings();
-	}
-
-	/**
-	 * What crossed the thread's boundaries since the last frame (C# calls
-	 * and hook runs, stream batches): samples for the perf stand.
-	 */
-	private CountCrossings(): void {
-		this.Perf.Add( "crossings", Crossings.Count - this._crossed[0]! );
-		this.Perf.Add( "crossingBytes", Crossings.Bytes - this._crossed[1]! );
-		this._crossed[0] = Crossings.Count;
-		this._crossed[1] = Crossings.Bytes;
-	}
-
-	/** The crossings' count and bytes at the last frame. */
-	private readonly _crossed = new Float64Array( 2 );
-
-	/**
-	 * The step time to draw at: a step and a half behind the newest step
-	 * (frames between two steps have both; a step late or two at once - the
-	 * physics worker catches up in bursts - don't show). It only goes
-	 * forward: faster while behind that lag, slower while ahead (a physics
-	 * that can't keep up), at once only when far behind (a stall, the first
-	 * frames).
-	 */
-	private RenderStepAt( dt: number ): number {
-		const latest = this._time.PhysicsStepCount;
-		const at = this._time.RenderStep;
-		const behind = latest - RenderLagSteps - at;
-
-		if ( behind > 8 ) {
-			return latest - RenderLagSteps;
-		}
-
-		const rate = FMath.Clamp( 1 + behind * 0.5, 0.1, 3 );
-
-		return FMath.Min( at + dt / this._time.FixedDelta * rate, latest );
-	}
-
-	private PostFrame( frameId: number, physicsEpoch?: number ): void {
-		const at = this._time.RenderStep;
-		const rawAt = physicsEpoch === undefined
-			? null : this._physicsSteps.ToRaw( physicsEpoch, at );
-		const sdfAt = this._physicsSteps.ToRaw( this._physicsSteps.SdfEpoch, at );
-
-		this._renderFrames.PostFrame(
-			frameId, at, physicsEpoch, rawAt, this._physicsSteps.SdfEpoch, sdfAt,
-			this._framePause.Paused,
-		);
 	}
 
 	//#endregion
