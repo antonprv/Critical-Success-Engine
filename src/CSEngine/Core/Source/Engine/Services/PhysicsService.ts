@@ -44,6 +44,7 @@ import {
 
 import type { SweepHit } from "./PhysicsQueryAnswers";
 import { PhysicsCommandTransport } from "./PhysicsCommandTransport";
+import { PhysicsCharacterCommands } from "./PhysicsCharacterCommands";
 import { PhysicsPendingQueries } from "./PhysicsPendingQueries";
 import { WriteProjectileSweep, WriteSphereSweep } from "./PhysicsSweepCommands";
 import { ReadPhysicsOverlaps, type OverlapEventData } from "./PhysicsOverlapEvents";
@@ -61,6 +62,7 @@ export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
  */
 export class PhysicsService {
 	private readonly _transport: PhysicsCommandTransport;
+	private readonly _characterCommands: PhysicsCharacterCommands;
 
 	private readonly _states = new PhysicsEntityStates();
 
@@ -137,6 +139,7 @@ export class PhysicsService {
 	public constructor( port: MessagePort, remote = false ) {
 		this.LegacyGravity.Set( ...DefaultGravity );
 		this._transport = new PhysicsCommandTransport( port, remote );
+		this._characterCommands = new PhysicsCharacterCommands( this._transport.Writer );
 	}
 
 	//#region Commands
@@ -315,10 +318,7 @@ export class PhysicsService {
 		mask: number,
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
-		this._transport.Writer.MoveCharacter(
-			entityId, velocity.X, velocity.Z,
-			velocity.Y === 0 ? 0 : -velocity.Y, layer, mask, options,
-		);
+		this._characterCommands.Move( entityId, velocity, layer, mask, false, options );
 	}
 
 	/** Version-1 velocity for character motors awaiting migration. */
@@ -329,9 +329,7 @@ export class PhysicsService {
 		mask: number,
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
-		this._transport.Writer.MoveCharacter(
-			entityId, velocity.X, velocity.Y, velocity.Z, layer, mask, options,
-		);
+		this._characterCommands.Move( entityId, velocity, layer, mask, true, options );
 	}
 
 	/**
@@ -362,21 +360,8 @@ export class PhysicsService {
 		noclipSpeed: number,
 		velocity?: Vec3,
 	): void {
-		const v = this._intentVelocity;
-
-		if ( velocity ) {
-			v[0] = velocity.X;
-			v[1] = velocity.Z;
-			v[2] = velocity.Y === 0 ? 0 : -velocity.Y;
-		}
-		this._transport.Writer.CharacterIntent(
-			entityId, wish.X, wish.Z, wish.Y === 0 ? 0 : -wish.Y,
-			jump, noclip, noclipSpeed,
-			velocity ? v : null,
-		);
+		this._characterCommands.Intent( entityId, wish, jump, noclip, noclipSpeed, velocity );
 	}
-
-	private readonly _intentVelocity = new Float64Array( 3 );
 
 	//#endregion
 
