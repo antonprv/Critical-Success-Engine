@@ -10,6 +10,7 @@ import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { BuildEditorMenu } from "./EditorMenu";
+import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
 import { OpenDetachedPlugin } from "./EditorDetachedPlugin";
@@ -1225,11 +1226,9 @@ export class EditorForm extends Form {
 	public ApplyLayout(name: string): void {
 		const preset = name === "Default" ? this._default : this.Layouts().find((entry) => entry.Name === name);
 		if (!preset) return;
-		for (const split of Splits) {
-			const weights = preset.Splits[split];
-			if (weights && weights.length === this._default.Splits[split]?.length) this.Widget<SplitController>(split).SetWeights(weights);
-		}
-		for (const panel of Panels) this.Widget<WindowController>(panel).SetVisible(!preset.Hidden.includes(panel));
+		const dock = PlanDockLayout(preset, this._default, Splits, Panels);
+		for (const { Id, Weights } of dock.Splits) this.Widget<SplitController>(Id).SetWeights(Weights);
+		for (const { Id, Visible } of dock.Panels) this.Widget<WindowController>(Id).SetVisible(Visible);
 		this._console = preset.Console;
 		this.SetConsoleVisible(preset.Console);
 		this._layout = preset.Name;
@@ -1240,14 +1239,12 @@ export class EditorForm extends Form {
 	}
 
 	private Capture(name: string): LayoutPreset {
-		const splits: Record<string, number[]> = {};
-		for (const split of Splits) splits[split] = [...this.Widget<SplitController>(split).Weights];
-		return {
-			Name: name,
-			Splits: splits,
-			Hidden: Panels.filter((panel) => !this.Widget<WindowController>(panel).Visible),
-			Console: this._console,
-		};
+		return CaptureDockLayout(
+			name,
+			Splits.map((Id) => ({ Id, Weights: this.Widget<SplitController>(Id).Weights })),
+			Panels.map((Id) => ({ Id, Visible: this.Widget<WindowController>(Id).Visible })),
+			this._console,
+		);
 	}
 
 	private Layouts(): LayoutPreset[] {
