@@ -14,7 +14,7 @@ import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
-import { ApplyHistoryStep, type HierarchyPose, type HistoryStep } from "./SceneHistory";
+import { ApplyHistoryStep, SceneHistory, type HierarchyPose, type HistoryStep } from "./SceneHistory";
 import { EditorModelUrl } from "./EditorModel";
 import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
@@ -66,8 +66,7 @@ export class EditorSession {
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, InspectorSource>();
-	private readonly _undo: HistoryStep[] = [];
-	private readonly _redo: HistoryStep[] = [];
+	private readonly _history = new SceneHistory((step, forward) => this.Apply(step, forward));
 	private _clip: TextEntity | null = null;
 	private readonly _placement = new ScenePlacement();
 
@@ -101,8 +100,7 @@ export class EditorSession {
 			return this.EditWorldPreview({ Name: name, Position: [x, SceneWorldPose(this.Scene.Entities, entity).Position.Y, z] });
 		}
 		if (entity.Position[0] !== x || entity.Position[2] !== z) {
-			this._undo.push({ Kind: "move", Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
-			this._redo.length = 0;
+			this._history.Record({ Kind: "move", Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
 			entity.Position = [x, entity.Position[1], z];
 		}
 		this.Selected = name;
@@ -158,25 +156,22 @@ export class EditorSession {
 		if (!after.Position && !after.Rotation && !after.Size) return "Transform unchanged.";
 		const step: HistoryStep = { Kind: "preview", Name: entity.Name, Before: before, After: after };
 		this.Apply(step, true);
-		this._undo.push(step);
-		this._redo.length = 0;
+		this._history.Record(step);
 		return `${entity.Name} transformed`;
 	}
 
-	public CanUndo(): boolean { return this._undo.length > 0; }
-	public CanRedo(): boolean { return this._redo.length > 0; }
+	public CanUndo(): boolean { return this._history.CanUndo(); }
+	public CanRedo(): boolean { return this._history.CanRedo(); }
 
 	public Undo(): string {
-		const step = this._undo.pop();
-		if (!step || !this.Apply(step, false)) return "Nothing to undo.";
-		this._redo.push(step);
+		const step = this._history.Undo();
+		if (!step) return "Nothing to undo.";
 		return this.StepText(step, "undone");
 	}
 
 	public Redo(): string {
-		const step = this._redo.pop();
-		if (!step || !this.Apply(step, true)) return "Nothing to redo.";
-		this._undo.push(step);
+		const step = this._history.Redo();
+		if (!step) return "Nothing to redo.";
 		return this.StepText(step, "redone");
 	}
 
@@ -214,8 +209,7 @@ export class EditorSession {
 		};
 		const step: HistoryStep = { Kind: "parent", Name: name, Before: before, After: after };
 		this.Apply(step, true);
-		this._undo.push(step);
-		this._redo.length = 0;
+		this._history.Record(step);
 		return parent ? `${name} parented to ${parent.Name}` : `${name} moved to scene root`;
 	}
 
@@ -317,8 +311,7 @@ export class EditorSession {
 		else WriteAt(component.Props[field] as object, rest, value);
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
 		if (JSON.stringify(before) !== JSON.stringify(after)) {
-			this._undo.push({ Kind: "field", Name: this.Selected, Type: type, Declared: declared, Before: before, After: after });
-			this._redo.length = 0;
+			this._history.Record({ Kind: "field", Name: this.Selected, Type: type, Declared: declared, Before: before, After: after });
 		}
 		return `${row.Name} set to ${text}`;
 	}
@@ -387,8 +380,7 @@ export class EditorSession {
 	private Remember(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
 		if (JSON.stringify(before) === JSON.stringify(after)) return;
-		this._undo.push({ Kind: "field", Name: this.Selected, Type: type, Declared: declared, Before: before, After: after });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "field", Name: this.Selected, Type: type, Declared: declared, Before: before, After: after });
 	}
 
 	/** Adds an empty entity named Entity, or Entity N when that name is taken. */
@@ -398,13 +390,12 @@ export class EditorSession {
 		const place: [number, number, number] = [index, 0, 0];
 		const entity: TextEntity = { Name: name, Position: place, Components: [] };
 		this.Scene.Entities.push(entity);
-		this._undo.push({
+		this._history.Record({
 			Kind: "spawn",
 			Entity: { Name: name, Position: [place[0], place[1], place[2]], Components: [] },
 			Index: index,
 			Previous: this.Selected,
 		});
-		this._redo.length = 0;
 		this.Selected = name;
 		return `${name} added`;
 	}
@@ -419,8 +410,7 @@ export class EditorSession {
 		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: RendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
 		const index = this.Scene.Entities.length;
 		this.Scene.Entities.push(entity);
-		this._undo.push({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as TextEntity, Index: index, Previous: this.Selected });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as TextEntity, Index: index, Previous: this.Selected });
 		this.Selected = name;
 		return `${name} added`;
 	}
@@ -434,8 +424,7 @@ export class EditorSession {
 		if (index < 0) return "Select an entity first.";
 		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
 		this.Scene.Entities.splice(index, 1);
-		this._undo.push({ Kind: "delete", Entity: copy, Index: index });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "delete", Entity: copy, Index: index });
 		this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
 		return `${copy.Name} deleted`;
 	}
@@ -450,8 +439,7 @@ export class EditorSession {
 		const [moved] = this.Scene.Entities.splice(index, 1);
 		if (!moved) return `${entity.Name} stayed`;
 		this.Scene.Entities.splice(next, 0, moved);
-		this._undo.push({ Kind: "order", Name: entity.Name, From: index, To: next });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "order", Name: entity.Name, From: index, To: next });
 		return `${entity.Name} moved in the list`;
 	}
 
@@ -493,13 +481,12 @@ export class EditorSession {
 		const index = selected < 0 ? this.Scene.Entities.length : selected + 1;
 		const previous = this.Selected;
 		this.Scene.Entities.splice(index, 0, copy);
-		this._undo.push({
+		this._history.Record({
 			Kind: "spawn",
 			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
 			Index: index,
 			Previous: previous,
 		});
-		this._redo.length = 0;
 		this.Selected = copy.Name;
 		return `${copy.Name} pasted`;
 	}
@@ -514,13 +501,12 @@ export class EditorSession {
 		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
 		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name) + 1;
 		this.Scene.Entities.splice(index, 0, copy);
-		this._undo.push({
+		this._history.Record({
 			Kind: "spawn",
 			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
 			Index: index,
 			Previous: entity.Name,
 		});
-		this._redo.length = 0;
 		this.Selected = copy.Name;
 		return `${copy.Name} duplicated`;
 	}
@@ -537,8 +523,7 @@ export class EditorSession {
 		entity.Name = name;
 		for (const row of this.Scene.Entities) if (row.Parent === before) row.Parent = name;
 		this.Selected = name;
-		this._undo.push({ Kind: "rename", Before: before, After: name });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "rename", Before: before, After: name });
 		return `Name set to ${name}`;
 	}
 
@@ -557,8 +542,7 @@ export class EditorSession {
 		blender[axis] = value;
 		const after = BlenderToLegacyVector(blender);
 		entity.Position = after;
-		this._undo.push({ Kind: "position", Name: this.Selected, Before: before, After: after });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "position", Name: this.Selected, Before: before, After: after });
 		return `${name} set to ${text}`;
 	}
 
@@ -578,8 +562,7 @@ export class EditorSession {
 		degrees[axis] = value;
 		const after = BlenderToLegacyRotation(QuaternionFromDegrees(degrees));
 		entity.Rotation = after;
-		this._undo.push({ Kind: "rotation", Name: this.Selected, Before: before, After: after });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "rotation", Name: this.Selected, Before: before, After: after });
 		return `${name} set to ${text}`;
 	}
 
@@ -599,7 +582,7 @@ export class EditorSession {
 		const pending = entity.Pending?.filter((option) => option.Key !== "rotation");
 		if (pending && pending.length > 0) entity.Pending = pending;
 		else delete entity.Pending;
-		this._undo.push({
+		this._history.Record({
 			Kind: "pose",
 			Name: entity.Name,
 			BeforePosition: beforePosition,
@@ -607,7 +590,6 @@ export class EditorSession {
 			AfterPosition: afterPosition,
 			AfterRotation: [...afterRotation],
 		});
-		this._redo.length = 0;
 		return "Transform reset";
 	}
 
@@ -620,8 +602,7 @@ export class EditorSession {
 		if (!component) return "That component was not added.";
 		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
 		this.Scene.Entities[index] = added.Entity;
-		this._undo.push({ Kind: "add", Name: entity.Name, Component: component });
-		this._redo.length = 0;
+		this._history.Record({ Kind: "add", Name: entity.Name, Component: component });
 		return `${name} added`;
 	}
 
@@ -633,13 +614,12 @@ export class EditorSession {
 		if (index < 0) return "That component is not on this entity.";
 		const component = entity.Components[index]!;
 		entity.Components.splice(index, 1);
-		this._undo.push({
+		this._history.Record({
 			Kind: "remove",
 			Name: entity.Name,
 			Component: JSON.parse(JSON.stringify(component)) as TextComponent,
 			Index: index,
 		});
-		this._redo.length = 0;
 		return `${type} removed`;
 	}
 
@@ -652,8 +632,7 @@ export class EditorSession {
 		const read = ReadScene(text);
 		if (!read.Scene) return false;
 		this.Scene.Entities.splice(0, this.Scene.Entities.length, ...read.Scene.Entities);
-		this._undo.splice(0, this._undo.length);
-		this._redo.splice(0, this._redo.length);
+		this._history.Restore([], []);
 		this.ClearPlacement();
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 		return true;
@@ -665,8 +644,7 @@ export class EditorSession {
 			Text: this.Write(),
 			SelectedLocalId: this.Address()?.LocalId ?? null,
 			SelectedName: this.Selected,
-			Undo: this._undo,
-			Redo: this._redo,
+			...this._history.Snapshot(),
 		});
 	}
 
@@ -679,8 +657,7 @@ export class EditorSession {
 		const read = ReadScene(parsed.Text);
 		if (!read.Scene) return false;
 		this.Scene.Entities.splice(0, this.Scene.Entities.length, ...read.Scene.Entities);
-		this._undo.splice(0, this._undo.length, ...(parsed.Undo as HistoryStep[]));
-		this._redo.splice(0, this._redo.length, ...(parsed.Redo as HistoryStep[]));
+		this._history.Restore(parsed.Undo as HistoryStep[], parsed.Redo as HistoryStep[]);
 		const localId = typeof parsed.SelectedLocalId === "string" ? parsed.SelectedLocalId : "";
 		if (localId && this.SelectLocal(localId)) return true;
 		if (typeof parsed.SelectedName === "string" && this.Select(parsed.SelectedName)) return true;

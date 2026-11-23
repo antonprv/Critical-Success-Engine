@@ -60,3 +60,19 @@ it("applies component removal after a reorder and refuses stale history", () => 
 	expect(ApplyHistoryStep(scene, { Kind: "add", Name: "Lamp", Component: component }, false)).toBeUndefined();
 	expect(entity.Components).toEqual([other]);
 });
+
+it("restores the redo stack and clears it when a new edit is recorded", () => {
+	const original = new EditorSession('Ent("First", [])');
+	original.Rename("Second");
+	original.Undo();
+
+	const reopened = new EditorSession();
+	expect(reopened.RestoreState(original.CaptureState())).toBe(true);
+	expect(reopened.CanRedo()).toBe(true);
+	expect(reopened.Redo()).toBe("Second redone");
+	expect(reopened.Undo()).toBe("First undone");
+	reopened.Rename("Third");
+	expect(reopened.CanRedo()).toBe(false);
+	expect(reopened.Redo()).toBe("Nothing to redo.");
+	expect(reopened.Names()).toEqual(["Third"]);
+});

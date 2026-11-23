@@ -165,3 +165,42 @@ export function ApplyHistoryStep(entities: TextEntity[], step: HistoryStep, forw
 	}
 	return step.Name;
 }
+
+/** Keeps the undo and redo journal for the open scene. */
+export class SceneHistory {
+	private _undo: HistoryStep[] = [];
+	private _redo: HistoryStep[] = [];
+
+	public constructor(private readonly _apply: (step: HistoryStep, forward: boolean) => boolean) {}
+
+	public Record(step: HistoryStep): void {
+		this._undo.push(step);
+		this._redo.length = 0;
+	}
+
+	public CanUndo(): boolean { return this._undo.length > 0; }
+	public CanRedo(): boolean { return this._redo.length > 0; }
+
+	public Undo(): HistoryStep | undefined {
+		const step = this._undo.pop();
+		if (!step || !this._apply(step, false)) return undefined;
+		this._redo.push(step);
+		return step;
+	}
+
+	public Redo(): HistoryStep | undefined {
+		const step = this._redo.pop();
+		if (!step || !this._apply(step, true)) return undefined;
+		this._undo.push(step);
+		return step;
+	}
+
+	public Snapshot(): { Undo: readonly HistoryStep[]; Redo: readonly HistoryStep[] } {
+		return { Undo: this._undo, Redo: this._redo };
+	}
+
+	public Restore(undo: readonly HistoryStep[], redo: readonly HistoryStep[]): void {
+		this._undo = [...undo];
+		this._redo = [...redo];
+	}
+}
