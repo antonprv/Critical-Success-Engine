@@ -28,7 +28,7 @@ import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Sour
 import { Preferences } from "./Preferences";
 import { EditorPluginsPath, PluginSettingsFile, type PluginPreference } from "./ProjectPlugins";
 import { FocusModal } from "./ModalFocus";
-import toolWindowText from "../Content/UI/ToolWindow.ui.json?raw";
+import { BuildToolWindowLayout } from "./EditorToolWindowLayout";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
 export let ActiveEditor: EditorForm | null = null;
@@ -679,15 +679,7 @@ export class EditorForm extends Form {
 
 	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>): void {
 		if (this._toolDocument && !this._toolDocument.Closed) return;
-		const width = Math.max(320, Math.min(1120, window.innerWidth - 32));
-		const height = Math.max(240, Math.min(800, window.innerHeight - 32));
-		const layout = JSON.parse(toolWindowText);
-		layout.Name = title;
-		layout.Root.Width = width; layout.Root.Height = height;
-		const frame = layout.Root.Children[0];
-		frame.Props.Title = title;
-		const content = frame.Children[0];
-		content.Name = name; content.Type = type; content.Props = props;
+		const layout = BuildToolWindowLayout(title, name, type, props, window.innerWidth, window.innerHeight);
 
 		void this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets)).then(() => { this._toolDocument = null; this._toolPluginId = ""; });
 		this._toolDocument = this.Document.Dialogs!.Open.at(-1)!.Document!;
