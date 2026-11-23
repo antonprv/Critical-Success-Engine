@@ -128,6 +128,24 @@ describe( "build dependency boundaries", () => {
 		} ),
 	);
 
+	it( "requires Navigation selection for provider queries", async () => {
+		ProjectWith();
+		const navigation = EngineModuleEntries.find(
+			( entry ) => entry.Name === "Navigation",
+		)!;
+		const moduleId = JSON.stringify(
+			FileId( join( dirname( navigation.Entry ), "Index.ts" ) ),
+		);
+		Put( "Main.ts", `export { NavigationQuery } from ${ moduleId };` );
+		await expect( Bundle() ).rejects.toThrow(
+			"which is the engine's Navigation module's",
+		);
+		Put( "Game.Build.ts",
+			"export default { PrivateDependencies: [\"Navigation\"] };" );
+		expect( JSON.stringify( await Bundle() ) )
+			.toContain( "NavigationQuery" );
+	} );
+
 	it( "requires AIFacts for direct imports from its package", async () => {
 		ProjectWith();
 		const facts = EngineModuleEntries.find(

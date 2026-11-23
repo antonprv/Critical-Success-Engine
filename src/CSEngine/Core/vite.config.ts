@@ -75,6 +75,9 @@ export const ProjectOptions = {
  * templates, which import these.
  */
 export const EngineAliases = {
+	"@cse/navigation": resolve(
+		RootDirectory, "../Modules/Engine/Navigation/Source/Index.ts",
+	),
 	"@cse/ai-execution": resolve(
 		RootDirectory, "../Modules/Engine/AIExecution/Source/Index.ts",
 	),
