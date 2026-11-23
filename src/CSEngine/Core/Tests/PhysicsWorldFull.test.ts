@@ -733,7 +733,7 @@ describe(
 					+ "own "
 				+ "position",
 				() => {
-					const { bridge, apply, spawn, replies } = Setup();
+					const { world, bridge, apply, spawn, replies } = Setup();
 					spawn(
 						1,
 						PhysBodyType.Kinematic,
@@ -765,6 +765,14 @@ describe(
 					// a miss where it is, the normal up
 					expect( missed ).toEqual(
 						[99, [0, 1, 2, 3, 0, 0, 0, 0, 1, 0, 0, 0]],
+					);
+
+					world.CreateWorld( { gravity: [0, 0, -10], zUp: true } );
+					replies.length = 0;
+					apply( sweep( 99 ) );
+					expect( bridge.SweepProjectile ).toHaveBeenCalledTimes( 1 );
+					expect( Answers( replies ) ).toEqual(
+						[[99, [0, 1, 2, 3, 0, 0, 0, 0, 0, 1, 0, 0]]],
 					);
 				},
 			);

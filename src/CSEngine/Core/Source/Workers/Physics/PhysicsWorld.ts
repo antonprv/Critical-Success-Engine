@@ -24,12 +24,11 @@ import { type FlatTransform } from "../Protocol/TransformProtocol";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import {
-	RotateBasis,
 	RotateColliderPose,
 	RotateLegacyCommand,
 } from "./PhysicsBasis";
 import { PhysicsCharacters } from "./PhysicsCharacters";
-import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
+import { PhysicsQueries } from "./PhysicsQueries";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
@@ -112,7 +111,7 @@ export class PhysicsWorld {
 
 	private readonly _shapes: PhysicsShapeCache;
 
-	private readonly _queryAnswers = new PhysicsAnswerBuffer();
+	private readonly _queries: PhysicsQueries;
 
 	private readonly _snapshots = new PhysicsStepSnapshots();
 
@@ -126,6 +125,9 @@ export class PhysicsWorld {
 
 	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
+		this._queries = new PhysicsQueries(
+			bridge, ( entityId ) => this.GetMovable( entityId )?.handle,
+		);
 		this._characters = new PhysicsCharacters(
 			bridge, this._entities, this._bodyIdToEntity,
 			( body, x, y, z, qx, qy, qz, qw ) => this.SetPoseAwake(
@@ -309,7 +311,7 @@ export class PhysicsWorld {
 		let object = 0;
 		let i = 0;
 
-		this._queryAnswers.Reset();
+		this._queries.Reset();
 		while ( i < length ) {
 			const operation = data[i] as PhysOpType;
 			const size = PhysicsWorld.CommandSize( operation, data, i );
@@ -331,24 +333,7 @@ export class PhysicsWorld {
 			}
 			i += size;
 		}
-		this.SendAnswers( reply );
-	}
-
-	/** The answers to the queries so far, in one message. */
-	private SendAnswers(
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
-	): void {
-		const taken = this._queryAnswers.Take();
-
-		if ( !taken ) {
-			return;
-		}
-		reply( {
-			state: PhysState.QueryResult,
-			count: taken.count,
-			results: taken.results,
-			buffers: null,
-		} );
+		this._queries.SendAnswers( reply );
 	}
 
 	/**
@@ -455,11 +440,13 @@ export class PhysicsWorld {
 				this._characters.SetIntent( d, at );
 				break;
 			case PhysOpType.Query:
-				this.RunQuery( d, at );
+				this._queries.RunQuery(
+					d, at, this._zUp, this._legacyGameCoordinates,
+				);
 				break;
 			case PhysOpType.Sync:
 				// the queries before it are answered before it
-				this.SendAnswers( reply );
+				this._queries.SendAnswers( reply );
 				reply( { state: PhysState.SyncAck, token: d[at]! } );
 				break;
 		}
@@ -890,81 +877,10 @@ export class PhysicsWorld {
 
 	//#endregion
 
-	//#region Queries
-
-	/**
-	 * A query of a batch (its fields at `at`: id, type, then the type's),
-	 * answered into the batch's answers (QUERY_RESULT_STRIDE doubles each).
-	 */
-	private RunQuery( d: Float64Array, at: number ): void {
-		const answer = this._queryAnswers.Begin( d[at]! );
-		const answers = this._queryAnswers.Data;
-		const q = at + 2;
-
-		switch ( d[at + 1] as PhysQueryType ) {
-			case PhysQueryType.SweepSphere: {
-				const exclude = Number.isNaN( d[q + 10] )
-					? 0
-					: this.GetMovable( d[q + 10]! )?.handle ?? 0;
-				this._bridge.SweepSphereCast(
-					d[q]!, d[q + 1]!, d[q + 2]!, d[q + 3]!, d[q + 4]!,
-					d[q + 5]!,
-					d[q + 6]!, d[q + 7]!, d[q + 8]! | 0, d[q + 9]! | 0, exclude,
-				);
-				const r = this._bridge.QueryResult();
-
-				// [hit, position, point, normal, distance, hitEntityId]
-				for ( let k = 0; k < 12; k++ ) {
-					answers[answer + 1 + k] = r[k]!;
-				}
-				break;
-			}
-			case PhysQueryType.SweepProjectile: {
-				const self = this.GetMovable( d[q]! );
-
-				if ( !self ) {
-					// no hit: where it is, the normal up
-					answers[answer + 2] = d[q + 1]!;
-					answers[answer + 3] = d[q + 2]!;
-					answers[answer + 4] = d[q + 3]!;
-					answers[answer + ( this._zUp ? 10 : 9 )] = 1;
-					break;
-				}
-				this._bridge.SweepProjectile(
-					self.handle, d[q + 1]!, d[q + 2]!, d[q + 3]!, d[q + 4]!,
-					d[q + 5]!, d[q + 6]!, d[q + 7]!, d[q + 8]!, d[q + 9]! | 0,
-					d[q + 10]! | 0,
-				);
-				const r = this._bridge.QueryResult();
-
-				// [hit, position, point, normal, hitEntityId]
-				for ( let k = 0; k < 10; k++ ) {
-					answers[answer + 1 + k] = r[k]!;
-				}
-				answers[answer + 12] = r[10]!;
-				break;
-			}
-			case PhysQueryType.AwakeState: {
-				const body = this.GetMovable( d[q]! );
-
-				answers[answer + 1] = body
-					&& this._bridge.GetAwakeState( body.handle )
-					? 1
-					: 0;
-				break;
-			}
-		}
-		if ( this._legacyGameCoordinates && d[at + 1] !== PhysQueryType.AwakeState ) {
-			for ( const offset of [2, 5, 8] ) RotateBasis( answers, answer + offset, false );
-		}
-	}
-
 	/** Answer buffers back from the game logic, for the next ones. */
 	public ReturnAnswerBuffers( buffers: readonly ArrayBuffer[] ): void {
-		this._queryAnswers.Return( buffers );
+		this._queries.ReturnAnswerBuffers( buffers );
 	}
-
-	//#endregion
 
 	//#region Stepping
 
