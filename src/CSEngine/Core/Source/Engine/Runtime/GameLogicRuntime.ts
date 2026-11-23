@@ -23,7 +23,6 @@ import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import {
 	GameLogicMsg,
-	PhysObjectKind,
 	RenderMsg,
 	UiMsg,
 } from "../../Workers/Common/CommonEnums";
@@ -43,7 +42,6 @@ import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { WithTimeout } from "../Core/SyncTracker";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
-import { PhysicsStepClock } from "../Core/PhysicsStepClock";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
@@ -65,6 +63,7 @@ import { UiService } from "../Services/UiService";
 import { GameFramePause } from "./GameFramePause";
 import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
 import { GameRenderFrames } from "./GameRenderFrames";
+import { GamePhysicsSteps } from "./GamePhysicsSteps";
 
 export type { ScriptsLoader } from "./GameScripts";
 
@@ -127,9 +126,7 @@ export class GameLogicRuntime {
 
 	private readonly _scenes: SceneManager;
 
-	private readonly _physicsClock = new PhysicsStepClock();
-
-	private _sdfPhysicsEpoch = 0;
+	private readonly _physicsSteps: GamePhysicsSteps;
 
 	private readonly _registry: SceneRegistry;
 
@@ -275,9 +272,13 @@ export class GameLogicRuntime {
 			installers,
 			modules,
 		);
+		this._physicsSteps = new GamePhysicsSteps(
+			this._time, this._world, this._physics, this._input,
+			() => this._scenes.IsLoading,
+			( dt ) => this.RunScripts( Hook.PhysicsUpdate, dt ),
+		);
 		this._scenes.OnBeginScene = ( manifest ) => {
-			this._physicsClock.Reset();
-			this._sdfPhysicsEpoch = 0;
+			this._physicsSteps.Reset();
 			this._containers.BeginScene( manifest.installer );
 		};
 
@@ -521,54 +522,8 @@ export class GameLogicRuntime {
 	): void {
 		const begin = this.Perf.Begin();
 
-		this.RunPhysicsStep( step, overlaps, epoch );
+		this._physicsSteps.Run( step, overlaps, epoch );
 		this.Perf.End( "step", begin );
-	}
-
-	private RunPhysicsStep(
-		step: number,
-		overlaps: OverlapEventData[],
-		epoch: number,
-	): void {
-		if ( this._scenes.IsLoading ) {
-			return;
-		}
-
-		this._time.PhysicsStepCount++;
-		this._sdfPhysicsEpoch = epoch;
-		this._physicsClock.Observe( epoch, step, this._time.PhysicsStepCount );
-		const dt = this._time.FixedDelta;
-
-		this._world.FlushLifecycle();
-		this._world.RunPhysicsSync();
-		this._physics.ConfirmRenderStep( this._time.PhysicsStepCount );
-
-		for ( const event of overlaps ) {
-			this.DispatchOverlap( event );
-		}
-
-		this._world.FlushLifecycle();
-		this._world.RunPhysicsUpdate( dt );
-		this.RunScripts( Hook.PhysicsUpdate, dt );
-		this._input.EndPhysicsStep();
-
-		this._world.FlushDestroyed();
-		this._physics.Flush();
-	}
-
-	private DispatchOverlap( event: OverlapEventData ): void {
-		const a = this._world.Get( event.entityA );
-		const b = this._world.Get( event.entityB );
-
-		if ( !a || !b || a === b ) {
-			return;
-		}
-
-		const isTrigger = this._physics.GetKind(
-			a.Id,
-		) === PhysObjectKind.Trigger
-			|| this._physics.GetKind( b.Id ) === PhysObjectKind.Trigger;
-		this._world.DispatchOverlap( a, b, event.entered, isTrigger );
 	}
 
 	//#endregion
@@ -692,11 +647,11 @@ export class GameLogicRuntime {
 	private PostFrame( frameId: number, physicsEpoch?: number ): void {
 		const at = this._time.RenderStep;
 		const rawAt = physicsEpoch === undefined
-			? null : this._physicsClock.ToRaw( physicsEpoch, at );
-		const sdfAt = this._physicsClock.ToRaw( this._sdfPhysicsEpoch, at );
+			? null : this._physicsSteps.ToRaw( physicsEpoch, at );
+		const sdfAt = this._physicsSteps.ToRaw( this._physicsSteps.SdfEpoch, at );
 
 		this._renderFrames.PostFrame(
-			frameId, at, physicsEpoch, rawAt, this._sdfPhysicsEpoch, sdfAt,
+			frameId, at, physicsEpoch, rawAt, this._physicsSteps.SdfEpoch, sdfAt,
 			this._framePause.Paused,
 		);
 	}

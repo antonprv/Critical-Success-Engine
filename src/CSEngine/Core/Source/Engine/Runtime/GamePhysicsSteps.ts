@@ -1,0 +1,85 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { PhysObjectKind } from "../../Workers/Common/CommonEnums";
+import type { TimeInfo } from "../Core/EngineContext";
+import type { EntityWorld } from "../Core/EntityWorld";
+import { PhysicsStepClock } from "../Core/PhysicsStepClock";
+import type { InputService } from "../Services/InputService";
+import type { OverlapEventData, PhysicsService } from "../Services/PhysicsService";
+
+/** Applies a completed physics step to the game world in lifecycle order. */
+export class GamePhysicsSteps {
+	private readonly _physicsClock = new PhysicsStepClock();
+
+	private _sdfPhysicsEpoch = 0;
+
+	public constructor(
+		private readonly _time: TimeInfo,
+		private readonly _world: EntityWorld,
+		private readonly _physics: PhysicsService,
+		private readonly _input: InputService,
+		private readonly _isLoading: () => boolean,
+		private readonly _runScripts: ( dt: number ) => void,
+	) {
+	}
+
+	public get SdfEpoch(): number {
+		return this._sdfPhysicsEpoch;
+	}
+
+	public Reset(): void {
+		this._physicsClock.Reset();
+		this._sdfPhysicsEpoch = 0;
+	}
+
+	public ToRaw( epoch: number, step: number ): number | null {
+		return this._physicsClock.ToRaw( epoch, step );
+	}
+
+	public Run(
+		step: number,
+		overlaps: OverlapEventData[],
+		epoch: number,
+	): void {
+		if ( this._isLoading() ) {
+			return;
+		}
+
+		this._time.PhysicsStepCount++;
+		this._sdfPhysicsEpoch = epoch;
+		this._physicsClock.Observe( epoch, step, this._time.PhysicsStepCount );
+		const dt = this._time.FixedDelta;
+
+		this._world.FlushLifecycle();
+		this._world.RunPhysicsSync();
+		this._physics.ConfirmRenderStep( this._time.PhysicsStepCount );
+
+		for ( const event of overlaps ) {
+			this.DispatchOverlap( event );
+		}
+
+		this._world.FlushLifecycle();
+		this._world.RunPhysicsUpdate( dt );
+		this._runScripts( dt );
+		this._input.EndPhysicsStep();
+
+		this._world.FlushDestroyed();
+		this._physics.Flush();
+	}
+
+	private DispatchOverlap( event: OverlapEventData ): void {
+		const a = this._world.Get( event.entityA );
+		const b = this._world.Get( event.entityB );
+
+		if ( !a || !b || a === b ) {
+			return;
+		}
+
+		const isTrigger = this._physics.GetKind(
+			a.Id,
+		) === PhysObjectKind.Trigger
+			|| this._physics.GetKind( b.Id ) === PhysObjectKind.Trigger;
+		this._world.DispatchOverlap( a, b, event.entered, isTrigger );
+	}
+}
