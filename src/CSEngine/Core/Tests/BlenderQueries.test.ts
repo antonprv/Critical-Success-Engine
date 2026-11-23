@@ -31,6 +31,49 @@ const create = () => {
 };
 
 describe( "Blender physics queries", () => {
+	it( "ignores old-world replies after reusing the sweep", async () => {
+		const { service, commands } = create();
+		const hit = new SweepHit();
+		const sweep = (): number => {
+			service.SweepSphereInto(
+				hit, new Vec3(), new Vec3( 1, 0, 0 ), 5, 1, 1, 1,
+			);
+			service.Flush();
+			const command = commands().at( -1 );
+
+			if ( command?.operation !== PhysOpType.Query ) {
+				throw new Error( "Expected query" );
+			}
+			return command.queryId;
+		};
+		const oldId = sweep();
+		const reset = service.ResetLegacyWorld( { gravity: [0, -9.8, 0] } );
+		const sync = commands().at( -1 );
+
+		expect( hit.Pending ).toBe( false );
+		expect( hit.Hit ).toBe( false );
+		if ( sync?.operation !== PhysOpType.Sync ) {
+			throw new Error( "Expected reset sync" );
+		}
+		service.HandleMessage( {
+			state: PhysState.SyncAck, token: sync.token,
+		} );
+		await reset;
+		const newId = sweep();
+
+		expect( newId ).toBeGreaterThan( oldId );
+		service.HandleMessage( Answer( {
+			queryId: oldId, result: { hit: true, hitEntityId: 31 },
+		} ) );
+		expect( hit.Pending ).toBe( true );
+		expect( hit.Hit ).toBe( false );
+		service.HandleMessage( Answer( {
+			queryId: newId, result: { hit: true, hitEntityId: 42 },
+		} ) );
+		expect( hit.Pending ).toBe( false );
+		expect( hit.HitEntityId ).toBe( 42 );
+	} );
+
 	it( "converts task sweep inputs and all signed normal axes", async () => {
 		const { service, commands } = create();
 
