@@ -20,7 +20,6 @@ import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import {
 	GameLogicMsg,
-	RenderMsg,
 	UiMsg,
 } from "../../Workers/Common/CommonEnums";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
@@ -28,9 +27,6 @@ import type {
 	InputEvent,
 	MainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
-import type {
-	RenderToGameLogicMessage,
-} from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { EntityWorld } from "../Core/EntityWorld";
@@ -53,6 +49,7 @@ import {
 } from "../Modules/MissingModule";
 import { RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
+import { DispatchGameRenderMessage } from "./GameRenderMessages";
 import { WireGameLogicPorts } from "./GameLogicPortWiring";
 import { GameFrameLoop } from "./GameFrameLoop";
 import { GameFramePause } from "./GameFramePause";
@@ -314,7 +311,10 @@ export class GameLogicRuntime {
 
 	private WirePorts(): void {
 		WireGameLogicPorts( this._ports, this._channels, {
-			Render: ( message ) => this.OnRenderMessage( message ),
+			Render: ( message ) => DispatchGameRenderMessage(
+				message, this._startup, this._render, this._renderFrames,
+				this._frameLoop,
+			),
 			Physics: ( message ) => this._physics.HandleMessage( message ),
 			Ui: ( message ) => this.OnUiMessage( message ),
 		} );
@@ -345,32 +345,6 @@ export class GameLogicRuntime {
 	public HandleInput( event: InputEvent ): void {
 		if ( !this._framePause.Paused ) {
 			this._input.Handle( event );
-		}
-	}
-
-	private OnRenderMessage( message: RenderToGameLogicMessage ): void {
-		switch ( message.type ) {
-			case RenderMsg.Ready:
-				this._startup.RenderReady();
-				break;
-			case RenderMsg.FrameRequest:
-				if ( message.physicsBindingBuffers ) {
-					this._render.ReturnPhysicsBindingBuffers(
-						message.physicsBindingBuffers,
-					);
-				}
-				for ( const buffer of message.buffers ?? [] ) {
-					this._renderFrames.ReturnFrameBuffer( buffer );
-				}
-				this._frameLoop.OnFrameRequest(
-					message.frameId, message.physicsEpoch,
-				);
-				break;
-			case RenderMsg.SyncAck:
-				this._render.AcknowledgeSync( message.token );
-				break;
-			case RenderMsg.AssetLoaded:
-				break;
 		}
 	}
 
