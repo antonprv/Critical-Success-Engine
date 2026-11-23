@@ -410,7 +410,9 @@ describe( "the render worker's scene on CSRender", () => {
 
 		vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
 		scene.Uncap();
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		const loop = ( scene as unknown as {
+			_scheduler: { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		} )._scheduler;
 
 		loop._kick = vi.fn();
 		const before = vi.fn( () => false );
@@ -562,7 +564,9 @@ describe( "the render worker's scene on CSRender", () => {
 		const busy = vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
 		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
 		const before = vi.fn( () => true );
-		const loop = scene as unknown as { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		const loop = ( scene as unknown as {
+			_scheduler: { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+		} )._scheduler;
 
 		scene.Uncap();
 		loop._kick = vi.fn();
