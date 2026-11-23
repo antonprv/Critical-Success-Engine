@@ -101,3 +101,28 @@ it("restores snapshots without selection metadata and prefers a saved local id",
 	expect(session.RestoreState(JSON.stringify({ ...data, SelectedLocalId: "second", SelectedName: "First" }))).toBe(true);
 	expect(session.Selected).toBe("Second");
 });
+
+it("protects parents from deletion and replays their children's parent links on rename", () => {
+	const session = new EditorSession({ Entities: [
+		{ Name: "Parent", Components: [] },
+		{ Name: "Child", Parent: "Parent", Components: [] },
+	] });
+	expect(session.Delete()).toBe("Move the children before deleting their parent.");
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Rename("Renamed")).toBe("Name set to Renamed");
+	expect(session.Hierarchy()[1]).toEqual({ Name: "Child", Parent: "Renamed" });
+	expect(session.Undo()).toBe("Parent undone");
+	expect(session.Hierarchy()[1]).toEqual({ Name: "Child", Parent: "Parent" });
+	expect(session.Redo()).toBe("Renamed redone");
+	expect(session.Hierarchy()[1]).toEqual({ Name: "Child", Parent: "Renamed" });
+});
+
+it("uses a free name for a placed model and restores the previous selection on undo", () => {
+	const session = new EditorSession('Ent("model", [])');
+	expect(session.PlaceModel("Content/Models/model.gltf")).toBe("model 2 added");
+	expect(session.Names()).toEqual(["model", "model 2"]);
+	expect(session.Undo()).toBe("model 2 undone");
+	expect(session.Selected).toBe("model");
+	expect(session.Redo()).toBe("model 2 redone");
+	expect(session.Selected).toBe("model 2");
+});

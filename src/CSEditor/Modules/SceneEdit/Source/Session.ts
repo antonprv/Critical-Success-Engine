@@ -4,17 +4,16 @@
 import { ComponentCatalog, type ComponentKind } from "./Components";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
-import { NextFreeName, SceneClipboard } from "./SceneClipboard";
+import { SceneClipboard } from "./SceneClipboard";
 import { SceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
 import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
 import { SceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
-import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
 import { ApplyHistoryStep, SceneHistory, type HistoryStep } from "./SceneHistory";
-import { EditorModelUrl } from "./EditorModel";
+import { SceneEntityEdits } from "./SceneEntityEdits";
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
 	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Color":{"r":1,"g":0},"Tags":["lamp"]}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
@@ -62,6 +61,7 @@ export class EditorSession {
 	private readonly _clipboard: SceneClipboard;
 	private readonly _placement = new ScenePlacement();
 	private readonly _components: SceneComponentEdits;
+	private readonly _entities: SceneEntityEdits;
 	private readonly _transforms: SceneTransformEdits;
 
 	public constructor(text: string | TextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
@@ -80,6 +80,9 @@ export class EditorSession {
 		this._transforms = new SceneTransformEdits(
 			this.Scene, this._history, () => this.Entity(), () => this.Rows(),
 			(name) => { this.Selected = name; }, (step) => this.Apply(step, true),
+		);
+		this._entities = new SceneEntityEdits(
+			this.Scene, this._history, () => this.Selected, (name) => { this.Selected = name; },
 		);
 	}
 
@@ -211,64 +214,20 @@ export class EditorSession {
 		return this._components.DropItem(declared);
 	}
 
-	/** Adds an empty entity named Entity, or Entity N when that name is taken. */
 	public Create(): string {
-		const name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), "Entity");
-		const index = this.Scene.Entities.length;
-		const place: [number, number, number] = [index, 0, 0];
-		const entity: TextEntity = { Name: name, Position: place, Components: [] };
-		this.Scene.Entities.push(entity);
-		this._history.Record({
-			Kind: "spawn",
-			Entity: { Name: name, Position: [place[0], place[1], place[2]], Components: [] },
-			Index: index,
-			Previous: this.Selected,
-		});
-		this.Selected = name;
-		return `${name} added`;
+		return this._entities.Create();
 	}
 
-	/** Adds a project model at the origin and records one undo step. */
 	public PlaceModel(path: string): string {
-		const slash = path.lastIndexOf("/");
-		const root = path.slice(0, slash + 1), filename = path.slice(slash + 1);
-		const stem = filename.replace(/\.(gltf|glb)$/i, "");
-		if (!stem.trim() || !EditorModelUrl(root, filename)) return "Choose a model in Content.";
-		const name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), stem);
-		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: RendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
-		const index = this.Scene.Entities.length;
-		this.Scene.Entities.push(entity);
-		this._history.Record({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as TextEntity, Index: index, Previous: this.Selected });
-		this.Selected = name;
-		return `${name} added`;
+		return this._entities.PlaceModel(path);
 	}
 
-	/** Deletes the selected entity. Undo restores it at the same index. */
 	public Delete(): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		if (this.Scene.Entities.some((row) => row.Parent === entity.Name)) return "Move the children before deleting their parent.";
-		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
-		if (index < 0) return "Select an entity first.";
-		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
-		this.Scene.Entities.splice(index, 1);
-		this._history.Record({ Kind: "delete", Entity: copy, Index: index });
-		this.Selected = this.Scene.Entities[Math.min(index, this.Scene.Entities.length - 1)]?.Name ?? "";
-		return `${copy.Name} deleted`;
+		return this._entities.Delete();
 	}
 
-	/** Moves the selected entity one place up or down in the graph. */
 	public Reorder(delta: -1 | 1): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name);
-		const next = index + delta;
-		if (index < 0 || next < 0 || next >= this.Scene.Entities.length) return `${entity.Name} stayed`;
-		const [moved] = this.Scene.Entities.splice(index, 1);
-		if (!moved) return `${entity.Name} stayed`;
-		this.Scene.Entities.splice(next, 0, moved);
-		this._history.Record({ Kind: "order", Name: entity.Name, From: index, To: next });
-		return `${entity.Name} moved in the list`;
+		return this._entities.Reorder(delta);
 	}
 
 	public Copy(): string {
@@ -297,20 +256,8 @@ export class EditorSession {
 		return this._clipboard.Duplicate();
 	}
 
-	/** Renames the selected entity. An empty or duplicate name is refused. */
 	public Rename(next: string): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		const name = next.trim();
-		if (!name) return "Name needs text.";
-		if (name === entity.Name) return `Name set to ${name}`;
-		if (this.Scene.Entities.some((entry) => entry.Name === name)) return "That name is already used.";
-		const before = entity.Name;
-		entity.Name = name;
-		for (const row of this.Scene.Entities) if (row.Parent === before) row.Parent = name;
-		this.Selected = name;
-		this._history.Record({ Kind: "rename", Before: before, After: name });
-		return `Name set to ${name}`;
+		return this._entities.Rename(next);
 	}
 
 	public ResetTransform(): string {
