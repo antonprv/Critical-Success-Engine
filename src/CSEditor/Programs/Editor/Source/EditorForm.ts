@@ -27,6 +27,7 @@ import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Sour
 
 import { Preferences } from "./Preferences";
 import { EditorPluginsPath, PluginSettingsFile, type PluginPreference } from "./ProjectPlugins";
+import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
 import { BuildToolWindowLayout } from "./EditorToolWindowLayout";
 
@@ -685,16 +686,9 @@ export class EditorForm extends Form {
 		this._toolDocument = this.Document.Dialogs!.Open.at(-1)!.Document!;
 		// Host-only properties intentionally stay out of the designer's public schema.
 		for (const [key, value] of Object.entries(props)) this._toolDocument.Controller<ProjectProp>(name).SetProp(key, value);
-		const tool = this._toolDocument;
-		let dirty = false;
-		tool.On(name, "dirty", (value) => { dirty = value === true; });
-		tool.Events.On("closing", (event) => {
-			if (!dirty) return;
-			event.Cancel();
-			void this.MessageBox("Discard unsaved changes and close this tool?", title, MessageBoxButtons.YesNo).then((result) => {
-				if (result === MessageBoxResult.Yes) { dirty = false; tool.Close(); }
-			});
-		});
+		GuardToolWindowClose(this._toolDocument, name, async () =>
+			await this.MessageBox("Discard unsaved changes and close this tool?", title, MessageBoxButtons.YesNo) === MessageBoxResult.Yes,
+		);
 		this._toolDocument.Controller<ButtonController>("CloseTool").Focus();
 		FocusModal(this._toolDocument, "ToolRoot");
 	}
