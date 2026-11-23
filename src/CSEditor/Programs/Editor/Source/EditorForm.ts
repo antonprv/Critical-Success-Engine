@@ -18,9 +18,10 @@ import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
-import { FolderIndex, type FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
+import { EditorFolderColors } from "./EditorFolderColors";
+import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { ImportModel, ImportModelFolder, LoadFolderStore, RenameEntry, SaveFolderStore, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { ImportModel, ImportModelFolder, RenameEntry, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
@@ -103,6 +104,9 @@ export class EditorForm extends Form {
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
+	private readonly _folderColors = new EditorFolderColors(
+		this._folders, (text) => this.Status(text), () => this.ShowEntity(),
+	);
 	private _designPath = "";
 	private _saveRequest = 0;
 	private _renameRequest = 0;
@@ -1017,67 +1021,16 @@ export class EditorForm extends Form {
 		this.Status(`Imported ${result.Path}`);
 	}
 
-	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
-	public async ColorFolder(payload: string): Promise<void> {
-		let path = "";
-		let color = "";
-		try {
-			const parsed = JSON.parse(payload) as { Path?: unknown; Color?: unknown; };
-			path = typeof parsed.Path === "string" ? parsed.Path : "";
-			color = typeof parsed.Color === "string" ? parsed.Color : "";
-		} catch {
-			this.Status("Select a folder first.");
-			return;
-		}
-		if (!path.endsWith("/")) {
-			this.Status(path ? "Color applies to a folder." : "Select a folder first.");
-			return;
-		}
-		const before = this._folders.Snapshot();
-		const saved = this._folders.Set(path, color);
-		if ("Error" in saved) {
-			this.Status(saved.Error);
-			return;
-		}
-		const stored = await this.PersistFolders(before);
-		if (!stored) return;
-		this.ShowEntity();
-		this.Status(path);
+	public ColorFolder(payload: string): Promise<void> {
+		return this._folderColors.ColorFolder(payload);
 	}
 
-	/** Clears a folder color, keeps its id, and writes the project metadata. */
-	public async ResetFolderColor(path: string): Promise<void> {
-		const before = this._folders.Snapshot();
-		if (!path || !this._folders.Reset(path)) {
-			this.Status("Select a folder first.");
-			return;
-		}
-		const stored = await this.PersistFolders(before);
-		if (!stored) return;
-		this.ShowEntity();
-		this.Status("Color reset");
+	public ResetFolderColor(path: string): Promise<void> {
+		return this._folderColors.ResetFolderColor(path);
 	}
 
-	/** Reads saved folder ids. A missing file leaves the index empty. */
-	public async LoadFolders(): Promise<void> {
-		const read = await LoadFolderStore();
-		if ("Error" in read) {
-			this.Status(read.Error);
-			return;
-		}
-		this._folders.Load(read.Store);
-		this.ShowEntity();
-	}
-
-	private async PersistFolders(before: FolderSnapshot): Promise<boolean> {
-		const stored = await SaveFolderStore(this._folders.Snapshot());
-		if ("Error" in stored) {
-			this._folders.Load(before);
-			this.ShowEntity();
-			this.Status(stored.Error);
-			return false;
-		}
-		return true;
+	public LoadFolders(): Promise<void> {
+		return this._folderColors.LoadFolders();
 	}
 
 	/** Opens the current UI document in another window. The same file is selected there. */
