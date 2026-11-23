@@ -20,7 +20,6 @@ import {
 } from "../Source/Engine/Projects/GraphicsPreferences.ts";
 import {
 	ParsePlugin,
-	ParseProject,
 	type CsePlugin,
 	type CseProject,
 	type ProjectModule,
@@ -35,9 +34,14 @@ import {
 import {
 	ReadModuleRules, RulesTargetOf, type ModuleRulesOf,
 } from "./ModuleRulesFiles.ts";
+import { RegistryPath } from "./Projects.ts";
 import {
-	FindProject, RegistryPath,
-} from "./Projects.ts";
+	CSharpProjectIn, ResolveProject, type ResolvedProject,
+} from "./ProjectResolution.ts";
+
+export {
+	CSharpProjectIn, ResolveProject, type ResolvedProject,
+} from "./ProjectResolution.ts";
 
 /**
  * Brings the project the engine is built for into the build, as
@@ -95,12 +99,6 @@ export const EngineParts: readonly {
 	},
 ];
 
-export interface ResolvedProject {
-	File: string;
-	Directory: string;
-	Project: CseProject;
-}
-
 export interface ProjectPluginOptions {
 	/** Explicit editor host; games remain the default in every mode. */
 	Target?: ModuleRulesTarget["Target"];
@@ -130,79 +128,6 @@ export interface ProjectPluginOptions {
 	 * modules are described but not bundled.
 	 */
 	Thread?: string;
-}
-
-/** The single .cseproject of a folder. */
-function DescriptorIn( directory: string ): string {
-	const files = readdirSync( directory )
-		.filter( ( f ) => f.endsWith( ".cseproject" ) )
-		.sort();
-
-	if ( files.length === 0 ) {
-		throw new Error( `${ directory } has no .cseproject` );
-	}
-	if ( files.length > 1 ) {
-		throw new Error(
-			`${ directory } has more than one `
-				+ `.cseproject: ${ files.join( ", " ) }`,
-		);
-	}
-	return join( directory, files[0]! );
-}
-
-/**
- * The project's C# scripts: the .csproj at its root (a name), or null when it
- * has none.
- */
-export function CSharpProjectIn( directory: string ): string | null {
-	const files = readdirSync( directory )
-		.filter( ( f ) => f.endsWith( ".csproj" ) )
-		.sort();
-
-	if ( files.length > 1 ) {
-		throw new Error(
-			`${ directory } has more than one .csproj: ${ files.join( ", " ) }`,
-		);
-	}
-	return files[0] ?? null;
-}
-
-/**
- * Finds the project to build: a .cseproject, a folder holding one, a registered
- * project's name, or the default.
- */
-export function ResolveProject(
-	request: string | undefined,
-	options: {
-		Registry: string; Default: string;
-	},
-): ResolvedProject {
-	const asked = request || options.Default;
-	const path = resolve( asked );
-	let file: string;
-
-	if ( existsSync( path ) && statSync( path ).isDirectory() ) {
-		file = DescriptorIn( path );
-	}
-	else if ( existsSync( path ) ) {
-		file = path;
-	}
-	else {
-		const registered = FindProject( options.Registry, asked );
-
-		if ( !registered ) {
-			throw new Error(
-				`No project "${ asked }": not a .cseproject, not a project `
-					+ `folder, and not registered in ${ options.Registry }`,
-			);
-		}
-		file = registered.File;
-	}
-	return {
-		File: file,
-		Directory: dirname( file ),
-		Project: ParseProject( readFileSync( file, "utf8" ) ),
-	};
 }
 
 const Json = ( value: unknown ): string => JSON.stringify( value, null, 2 );
