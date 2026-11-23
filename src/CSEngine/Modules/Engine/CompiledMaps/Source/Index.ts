@@ -1,4 +1,5 @@
 import { Decode } from "@cse/datastream";
+import { ReadSectorBounds, type SectorBounds } from "./SectorBounds.ts";
 
 export { CreateCompiledLevelMeshRenderer } from "./GeometryMesh.ts";
 
@@ -8,6 +9,7 @@ export interface CompiledLevelGeometry {
 	readonly Indices: Uint32Array;
 	readonly Visibility?: ReadonlyMap<string, readonly string[]>;
 	readonly TriangleSectors?: readonly (string | null)[];
+	readonly SectorBounds?: ReadonlyMap<string, SectorBounds>;
 }
 
 function ReadVisibility( value: unknown ): ReadonlyMap<string, readonly string[]> {
@@ -46,7 +48,10 @@ export function ReadCompiledLevelGeometry(
 	if ( typeof decoded !== "object" || decoded === null ) {
 		throw new TypeError( "Compiled level must contain a record" );
 	}
-	const { version, levelId, positions, indices, visibility, triangleSectors } =
+	const {
+		version, levelId, positions, indices, visibility, triangleSectors,
+		sectorBounds,
+	} =
 		decoded as Record<string, unknown>;
 
 	if ( version !== 1 ) {
@@ -84,6 +89,9 @@ export function ReadCompiledLevelGeometry(
 		Positions: Float32Array.from( positions ),
 		Indices: Uint32Array.from( indices ),
 		...(groups === undefined ? {} : { Visibility: groups }),
+		...(sectorBounds === undefined ? {} : {
+			SectorBounds: ReadSectorBounds( sectorBounds, groups ?? new Map() ),
+		}),
 		...(triangleSectors === undefined ? {}
 			: { TriangleSectors: Object.freeze( triangleSectors ) }),
 	};

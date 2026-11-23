@@ -1,6 +1,7 @@
 import { Encode } from "@cse/datastream";
 import { IsConvexFace } from "./ConvexFace.ts";
 import { CompileVisibility } from "./Visibility.ts";
+import { ReadSectorBounds } from "../../../Engine/CompiledMaps/Source/SectorBounds.ts";
 
 function RecordOf( value: unknown ): Record<string, unknown> {
 	if ( typeof value !== "object" || value === null || Array.isArray( value ) ) {
@@ -12,7 +13,7 @@ function RecordOf( value: unknown ): Record<string, unknown> {
 /** Compiles Blender-basis triangle and convex polygon faces from .csemap v1. */
 export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	signal?.throwIfAborted();
-	const { version, levelId, faces, sectors, portals } =
+	const { version, levelId, faces, sectors, portals, sectorBounds } =
 		RecordOf( JSON.parse( text ) );
 
 	if ( version !== 1 || typeof levelId !== "string" || !levelId.trim()
@@ -25,6 +26,9 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	const visibility = sectors === undefined && portals === undefined
 		? undefined : CompileVisibility( sectors, portals );
 	const knownSectors = new Set( visibility?.flat() );
+	const bounds = sectorBounds === undefined ? undefined
+		: Object.fromEntries( [...ReadSectorBounds( sectorBounds, knownSectors )]
+			.sort( ( [a], [b] ) => a < b ? -1 : Number( a > b ) ) );
 	const triangleSectors: (string | null)[] = [];
 
 	for ( const face of faces ) {
@@ -61,6 +65,7 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	return Encode( {
 		version: 1, levelId, positions, indices,
 		...(visibility === undefined ? {} : { visibility }),
+		...(bounds === undefined ? {} : { sectorBounds: bounds }),
 		...(triangleSectors.some( sector => sector !== null )
 			? { triangleSectors } : {}),
 	} );

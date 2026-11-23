@@ -16,6 +16,10 @@ it( "selects connected and unassigned faces for a known view sector", () => {
 	const vertices = ( offset: number ) => face.vertices.map( n => n + offset );
 	const bytes = CompileMap( JSON.stringify( {
 		...source, sectors: ["entry", "hall", "sealed"], portals: [["entry", "hall"]],
+		sectorBounds: {
+			entry: { min: [0, 0, 0], max: [2, 2, 2] },
+			sealed: { min: [2, 0, 0], max: [4, 2, 2] },
+		},
 		faces: [
 			{ id: "connected", sector: "hall", vertices: vertices( 0 ) },
 			{ id: "isolated", sector: "sealed", vertices: vertices( 2 ) },
@@ -23,6 +27,12 @@ it( "selects connected and unassigned faces for a known view sector", () => {
 		],
 	} ) );
 	const map = ReadCompiledLevelGeometry( bytes, bytes.length );
+	expect( CreateCompiledLevelMeshRenderer( map, undefined, [1, 1, 1] ) )
+		.toHaveProperty( "props.Mesh.vertices", [...vertices( 0 ), ...vertices( 4 )] );
+	expect( CreateCompiledLevelMeshRenderer( map, undefined, [2, 1, 1] ) )
+		.toHaveProperty( "props.Mesh.vertices", [
+			...vertices( 0 ), ...vertices( 2 ), ...vertices( 4 ),
+		] );
 	expect( CreateCompiledLevelMeshRenderer( map, undefined, "entry" ) )
 		.toHaveProperty( "props.Mesh.vertices", [...vertices( 0 ), ...vertices( 4 )] );
 	expect( CreateCompiledLevelMeshRenderer( map, undefined, "unknown" ) )
