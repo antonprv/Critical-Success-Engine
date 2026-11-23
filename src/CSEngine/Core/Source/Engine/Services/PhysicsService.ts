@@ -45,6 +45,7 @@ import {
 import type { SweepHit } from "./PhysicsQueryAnswers";
 import { PhysicsCommandTransport } from "./PhysicsCommandTransport";
 import { PhysicsPendingQueries } from "./PhysicsPendingQueries";
+import { WriteProjectileSweep, WriteSphereSweep } from "./PhysicsSweepCommands";
 import { ReadPhysicsOverlaps, type OverlapEventData } from "./PhysicsOverlapEvents";
 export type { OverlapEventData } from "./PhysicsOverlapEvents";
 
@@ -393,10 +394,8 @@ export class PhysicsService {
 			PhysQueryType.SweepSphere,
 		);
 
-		this._transport.Writer.SweepSphere(
-			queryId, origin.X, origin.Z, origin.Y === 0 ? 0 : -origin.Y,
-			direction.X, direction.Z, direction.Y === 0 ? 0 : -direction.Y,
-			maxDistance, radius, layer, mask, excludeEntityId,
+		WriteSphereSweep(
+			this._transport.Writer, queryId, origin, direction, maxDistance, radius, layer, mask, false, excludeEntityId,
 		);
 		return task;
 	}
@@ -417,14 +416,9 @@ export class PhysicsService {
 			return;
 		}
 		const queryId = this._pendingQueries.BeginSweep( into );
-		const legacy = into.Basis === "legacy";
 
-		this._transport.Writer.SweepSphere(
-			queryId, origin.X, legacy ? origin.Y : origin.Z,
-			legacy ? origin.Z : origin.Y === 0 ? 0 : -origin.Y,
-			direction.X, legacy ? direction.Y : direction.Z,
-			legacy ? direction.Z : direction.Y === 0 ? 0 : -direction.Y,
-			maxDistance, radius, layer, mask, excludeEntityId,
+		WriteSphereSweep(
+			this._transport.Writer, queryId, origin, direction, maxDistance, radius, layer, mask, into.Basis === "legacy", excludeEntityId,
 		);
 	}
 
@@ -460,15 +454,8 @@ export class PhysicsService {
 			PhysQueryType.SweepProjectile, legacy,
 		);
 
-		this._transport.Writer.SweepProjectile(
-			queryId, entityId,
-			legacy
-				? position.ToTuple()
-				: PhysicsService.LegacyVector( position ),
-			legacy
-				? velocity.ToTuple()
-				: PhysicsService.LegacyVector( velocity ), dt,
-			radius, layer, mask,
+		WriteProjectileSweep(
+			this._transport.Writer, queryId, entityId, position, velocity, dt, radius, layer, mask, legacy,
 		);
 		return task;
 	}
@@ -621,10 +608,6 @@ export class PhysicsService {
 				this.ApplySnapshot( message );
 				break;
 		}
-	}
-
-	private static LegacyVector( v: Vec3 ): Vec3Tuple {
-		return [v.X, v.Z, v.Y === 0 ? 0 : -v.Y];
 	}
 
 	private ApplySnapshot(
