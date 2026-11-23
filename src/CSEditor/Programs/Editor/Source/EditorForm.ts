@@ -11,6 +11,7 @@ import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
+import { EditorPluginTab } from "./EditorPluginTab";
 import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
@@ -116,8 +117,8 @@ export class EditorForm extends Form {
 	private _openSceneRequest = 0;
 	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
-	private _pluginTab: PluginTab | null = null;
-	private _pluginTabOwner = "";
+	private readonly _pluginTabs = new EditorPluginTab();
+	private get _pluginTab(): PluginTab | null { return this._pluginTabs.Current; }
 	private readonly _projectPlugins = new ProjectPluginState(PluginCatalog);
 	private readonly _pluginLifecycle = new EditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
@@ -709,7 +710,7 @@ export class EditorForm extends Form {
 		const plugin = PluginCatalog.find((entry) => entry.Id === id);
 		return this.Settings.Get(`Editor.ToolPalette.${id}`, this.Settings.Get(`Editor.Plugins.${id}`, plugin?.EnabledByDefault ?? true)) === true;
 	}
-	private PluginTabPinned(): boolean { return this._pluginTab !== null && this.PluginPinned(this._pluginTabOwner); }
+	private PluginTabPinned(): boolean { return this._pluginTabs.IsPinned((owner) => this.PluginPinned(owner)); }
 
 	public PluginPreferences(): PluginPreference[] {
 		return PluginCatalog.map((plugin) => ({ Id: plugin.Id, Label: plugin.Label, Version: plugin.Version ?? "", Author: plugin.Author ?? "", Enabled: this.PluginOn(plugin.Id) }));
@@ -729,17 +730,16 @@ export class EditorForm extends Form {
 	public PluginHost(owner = ""): EditorPluginHost {
 		return {
 			AddTab: (tab) => {
-				this._pluginTab = tab;
-				this._pluginTabOwner = owner;
+				this._pluginTabs.Set(tab, owner);
 				this.Widget<ProjectProp>("PluginSurface").SetProp("text", tab.Text);
 				this.Widget<ButtonController>("BtnPlugin").Label = tab.Label;
 				this.Widget<ButtonController>("BtnPlugin").SetVisible(true);
 				this.ApplyWorkspaces();
 			},
 			RemoveTab: (id) => {
-				if (this._pluginTab?.Id !== id) return;
+				if (!this._pluginTabs.Matches(id)) return;
 				if (this._space === id) this.ShowWorkspace("edit");
-				this._pluginTab = null;
+				this._pluginTabs.Clear();
 				this.Widget<ProjectProp>("PluginSurface").SetProp("text", "");
 				this.Widget<WindowController>("PluginSpace").SetVisible(false);
 				this.Widget<ButtonController>("BtnPlugin").SetVisible(false);
