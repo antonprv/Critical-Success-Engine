@@ -5,7 +5,6 @@ import { Task, TaskCompletionSource } from "@cse/task";
 import type { SdfAppliedState } from "@cse/sdf";
 
 import {
-	PhysBodyType,
 	PhysObjectKind,
 	PhysOpType,
 	PhysQueryType,
@@ -23,8 +22,6 @@ import type {
 	ShapeCastResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import {
-	BODY_STRIDE,
-	CHARACTER_STRIDE,
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import {
@@ -32,12 +29,10 @@ import {
 	QUERY_RESULT_STRIDE,
 } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import { SyncTracker } from "../Core/SyncTracker";
-import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
-import { StoredQuat, StoredVec3 } from "../Core/TransformStore";
+import { StoredVec3 } from "../Core/TransformStore";
 import {
 	BlenderToLegacyVector,
-	WriteBlenderPose,
 	WriteLegacyPose,
 } from "../Math/WorldBasis";
 import {
@@ -46,43 +41,15 @@ import {
 import {
 	PhysicsRenderBindings,
 	type PhysicsRenderBinding,
-	type RenderBindingRecord,
 } from "./PhysicsRenderBindings";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
+import {
+	PhysicsEntityStates, type BodyState, type CharacterState,
+} from "./PhysicsEntityStates";
+
+export type { BodyState, CharacterState } from "./PhysicsEntityStates";
 export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
-
-/**
- * Latest simulation state of a dynamic/kinematic body, refreshed every physics
- * step, in Blender world axes (+X right, +Y forward, +Z up).
- * Objects are reused - copy what you keep. GetLegacyBodyState provides the
- * explicitly named version-1 view for code still awaiting migration.
- */
-export interface BodyState {
-	readonly Position: Vec3;
-	readonly Rotation: Quat;
-	readonly LinearVelocity: Vec3;
-	readonly AngularVelocity: Vec3;
-}
-
-/** Latest character result in Blender world coordinates. */
-export interface CharacterState {
-	IsOnFloor: boolean;
-	readonly FloorNormal: Vec3;
-	/** Entity id of whatever the character stood on (0 = nothing). */
-	GroundEntityId: number;
-	/** Plane-clipped velocity after sliding. */
-	readonly Velocity: Vec3;
-}
-
-interface TrackedCharacterState extends CharacterState {
-	readonly Legacy: CharacterState;
-}
-
-interface TrackedBodyState extends BodyState {
-	readonly Legacy: BodyState;
-	readonly Binding: RenderBindingRecord | undefined;
-}
 
 /**
  * A sphere sweep's answer (SweepSphereInto), written into the same object every
@@ -137,9 +104,7 @@ export class PhysicsService {
 	/** The commands of the frame (one message at Flush). */
 	private readonly _writer = new PhysicsCommandWriter();
 
-	private readonly _kinds = new Map<number, PhysObjectKind>();
-
-	private readonly _bodies = new Map<number, TrackedBodyState>();
+	private readonly _states = new PhysicsEntityStates();
 
 	/**
 	 * Body lifecycle and confirmation, consumed by the runtime's render link.
@@ -154,8 +119,6 @@ export class PhysicsService {
 			this.OnRenderBinding?.( entityId, binding, active );
 		},
 	);
-
-	private readonly _characters = new Map<number, TrackedCharacterState>();
 
 	private readonly _queries = new Map<number, PendingQuery>();
 
@@ -315,35 +278,17 @@ export class PhysicsService {
 	/** Explicit version-1 pose and shape adapter for old scene components. */
 	public SpawnLegacyBody( args: SpawnBodyArgs ): void {
 		const kind = args.objectKind ?? PhysObjectKind.Solid;
-		this._kinds.set( args.entityId, kind );
+		this._states.SetKind( args.entityId, kind );
 		const binding = this._bindings.Assign(
 			args.entityId, args.bodyType, args.renderSlot,
 		);
-
-		if ( args.bodyType !== PhysBodyType.Static ) {
-			const arrays = { Poses: new Float64Array( 13 ) };
-
-			WriteBlenderPose( args.transform, 0, arrays.Poses, 0 );
-			const view = ( legacy: boolean ): BodyState => ( {
-				Position: new StoredVec3( arrays, 0, legacy ),
-				Rotation: new StoredQuat( arrays, 3, legacy ),
-				LinearVelocity: new StoredVec3( arrays, 7, legacy ),
-				AngularVelocity: new StoredVec3( arrays, 10, legacy ),
-			} );
-
-			this._bodies.set( args.entityId, {
-				...view( false ), Binding: binding, Legacy: view( true ),
-			} );
-		}
-
+		this._states.TrackBody( args, binding );
 		this.Enqueue( SpawnBodyCommand( args, kind, binding ) );
 	}
 
 	public RemoveBody( entityId: number ): void {
 		this._bindings.Remove( entityId );
-		this._kinds.delete( entityId );
-		this._bodies.delete( entityId );
-		this._characters.delete( entityId );
+		this._states.Remove( entityId );
 		this._writer.RemoveBody( entityId );
 	}
 
@@ -680,27 +625,27 @@ export class PhysicsService {
 
 	/** Latest body pose and velocities in Blender world coordinates. */
 	public GetBodyState( entityId: number ): BodyState | undefined {
-		return this._bodies.get( entityId );
+		return this._states.GetBodyState( entityId );
 	}
 
 	/** Version-1 coordinate view of the same cached body state. */
 	public GetLegacyBodyState( entityId: number ): BodyState | undefined {
-		return this._bodies.get( entityId )?.Legacy;
+		return this._states.GetLegacyBodyState( entityId );
 	}
 
 	public GetCharacterState( entityId: number ): CharacterState | undefined {
-		return this._characters.get( entityId );
+		return this._states.GetCharacterState( entityId );
 	}
 
 	/** Version-1 view of the same cached character result. */
 	public GetLegacyCharacterState(
 		entityId: number,
 	): CharacterState | undefined {
-		return this._characters.get( entityId )?.Legacy;
+		return this._states.GetLegacyCharacterState( entityId );
 	}
 
 	public GetKind( entityId: number ): PhysObjectKind | undefined {
-		return this._kinds.get( entityId );
+		return this._states.GetKind( entityId );
 	}
 
 	/**
@@ -708,32 +653,7 @@ export class PhysicsService {
 	 * CharacterBody.
 	 */
 	public RegisterCharacter( entityId: number ): CharacterState {
-		const arrays = { Poses: new Float64Array( [0, 0, 1, 0, 0, 0] ) };
-		const state: CharacterState = {
-			IsOnFloor: false,
-			FloorNormal: new StoredVec3( arrays, 0 ),
-			GroundEntityId: 0,
-			Velocity: new StoredVec3( arrays, 3 ),
-		};
-		const legacy: CharacterState = {
-			get IsOnFloor() {
-				return state.IsOnFloor;
-			},
-			set IsOnFloor( value ) {
-				state.IsOnFloor = value;
-			},
-			get GroundEntityId() {
-				return state.GroundEntityId;
-			},
-			set GroundEntityId( value ) {
-				state.GroundEntityId = value;
-			},
-			FloorNormal: new StoredVec3( arrays, 0, true ),
-			Velocity: new StoredVec3( arrays, 3, true ),
-		};
-		const tracked = Object.assign( state, { Legacy: legacy } );
-		this._characters.set( entityId, tracked );
-		return tracked;
+		return this._states.RegisterCharacter( entityId );
 	}
 
 	//#endregion
@@ -761,10 +681,8 @@ export class PhysicsService {
 		settings: PhysicsWorldSettingsDescriptor,
 	): Promise<void> {
 		this._writer.Clear();
-		this._kinds.clear();
-		this._bodies.clear();
+		this._states.Clear();
 		this._bindings.Clear();
-		this._characters.clear();
 		this._queries.clear();
 		// the old world's sweeps get no answer: none hit
 		for ( let i = 0; i < this._sweepCount; i++ ) {
@@ -940,68 +858,11 @@ export class PhysicsService {
 		this._bindings.ObserveSnapshot(
 			message.epoch ?? 0, message.step, message.renderVersion ?? 0,
 		);
-		const bodies = new Float64Array( message.bodies );
-
-		for ( let i = 0; i < message.bodyCount; i++ ) {
-			const b = i * BODY_STRIDE;
-			const state = this._bodies.get( bodies[b]! );
-
-			if ( !state ) {
-				continue;
-			} // removed on our side while this snapshot was in flight
-
-			const binding = state.Binding;
-
-			if ( binding ) {
-				this._bindings.NotePose( binding );
-			}
-
-			state.Legacy.Position.Set(
-				bodies[b + 1]!,
-				bodies[b + 2]!,
-				bodies[b + 3]!,
-			);
-			state.Legacy.Rotation.Set(
-				bodies[b + 4]!,
-				bodies[b + 5]!,
-				bodies[b + 6]!,
-				bodies[b + 7]!,
-			);
-			state.Legacy.LinearVelocity.Set(
-				bodies[b + 8]!,
-				bodies[b + 9]!,
-				bodies[b + 10]!,
-			);
-			state.Legacy.AngularVelocity.Set(
-				bodies[b + 11]!,
-				bodies[b + 12]!,
-				bodies[b + 13]!,
-			);
-		}
-
-		const characters = new Float64Array( message.characters );
-
-		for ( let i = 0; i < message.characterCount; i++ ) {
-			const c = i * CHARACTER_STRIDE;
-			const state = this._characters.get( characters[c]! )?.Legacy;
-
-			if ( !state ) {
-				continue;
-			}
-
-			state.IsOnFloor = characters[c + 1] === 1;
-			state.FloorNormal.Set(
-				characters[c + 2]!,
-				characters[c + 3]!,
-				characters[c + 4]!,
-			);
-			state.GroundEntityId = characters[c + 5]!;
-			state.Velocity.Set(
-				characters[c + 6]!,
-				characters[c + 7]!,
-				characters[c + 8]!,
-			);
-		}
+		this._states.Apply(
+			message.bodies, message.bodyCount,
+			message.characters, message.characterCount,
+			this._bindings,
+		);
 
 		const events: OverlapEventData[] = [];
 		const overlaps = message.overlaps;
