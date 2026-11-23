@@ -19,7 +19,7 @@ export interface PhysicsRowBody {
 	renderIndex: number;
 }
 
-/** Character facts a snapshot row needs. Motion stays on PhysicsWorld. */
+/** Character facts a snapshot row needs. */
 export interface PhysicsRowCharacter {
 	position: ArrayLike<number>;
 	isOnFloor: boolean;
@@ -29,8 +29,8 @@ export interface PhysicsRowCharacter {
 }
 
 /**
- * Body and character rows for one physics step. PhysicsWorld still steps,
- * moves characters, and decides when these rows are packed.
+ * Body and character rows for one physics step. PhysicsWorld decides when
+ * these rows are packed.
  */
 export class PhysicsStepRows {
 	public constructor(

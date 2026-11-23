@@ -16,8 +16,6 @@ import {
 	PhysState,
 } from "../Common/CommonEnums";
 import type {
-	CharacterMoveOptionsDescriptor,
-	CharacterMoverDescriptor,
 	PhysicsCommand,
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
@@ -30,6 +28,7 @@ import {
 	RotateColliderPose,
 	RotateLegacyCommand,
 } from "./PhysicsBasis";
+import { PhysicsCharacters } from "./PhysicsCharacters";
 import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
@@ -38,17 +37,6 @@ import { PhysicsStepRows } from "./PhysicsStepRows";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
 type Tuple3 = [number, number, number];
-
-/**
- * Defaults identical to Framework.Physics.CharacterMoveOptions /
- * PhysicsWorldSettings in C#.
- */
-const DefaultCharacterOptions: Required<CharacterMoveOptionsDescriptor> = {
-	maxSlideIterations: 4,
-	skinWidth: 0.015,
-	maxFloorAngleDegrees: 46,
-	floorProbeDistance: 0.08,
-};
 
 type SpawnCommand = Extract<
 	PhysicsCommand,
@@ -67,38 +55,6 @@ interface BodyEntry {
 	centroidOffset: Tuple3;
 	/** How far its shape reaches from its center. */
 	reach: number;
-}
-
-interface CharacterEntry {
-	entity: BodyEntry;
-	/**
-	 * The character's authoritative position. Deliberately NOT read back from
-	 * the CSPhysics body: after Step() the kinematic body has been integrated
-	 * by its own velocity (pose + v*dt), so reading it would move the character
-	 * twice per tick. (The Godot original keeps the position on the node and
-	 * only ever *writes* the body pose, for the same reason.)
-	 */
-	position: Tuple3;
-	radius: number;
-	cylinderLength: number;
-	/**
-	 * Moved by the physics itself inside its step (SetCharacterMover): no
-	 * MoveCharacter here, its state is read back after each step.
-	 */
-	controlled: boolean;
-	pending: {
-		velocity: Tuple3;
-		layer: number;
-		mask: number;
-		options: Required<CharacterMoveOptionsDescriptor>;
-	} | null;
-
-	// Results of the most recent MoveCharacter, reported every step until the
-	// next one replaces them.
-	isOnFloor: boolean;
-	floorNormal: Tuple3;
-	groundEntityId: number;
-	velocity: Tuple3;
 }
 
 export interface PhysicsStepOutput {
@@ -126,7 +82,7 @@ export class PhysicsWorld {
 
 	private readonly _bodyIdToEntity = new Map<number, BodyEntry>();
 
-	private readonly _characters = new Map<number, CharacterEntry>();
+	private readonly _characters: PhysicsCharacters<BodyEntry>;
 
 	/**
 	 * The world was recreated (a scene load): called so the SDF worker sends
@@ -170,6 +126,12 @@ export class PhysicsWorld {
 
 	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
+		this._characters = new PhysicsCharacters(
+			bridge, this._entities, this._bodyIdToEntity,
+			( body, x, y, z, qx, qy, qz, qw ) => this.SetPoseAwake(
+				body, x, y, z, qx, qy, qz, qw,
+			),
+		);
 		this._shapes = new PhysicsShapeCache( bridge );
 		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;
 	}
@@ -216,7 +178,7 @@ export class PhysicsWorld {
 		this._renderVersion = 0;
 		this.RenderPoses?.Clear();
 		this._bodyIdToEntity.clear();
-		this._characters.clear();
+		this._characters.Clear();
 		this._shapes.Clear();
 		this._sdfChunks.clear();
 		this._sdfState = null;
@@ -487,21 +449,11 @@ export class PhysicsWorld {
 				break;
 			}
 			case PhysOpType.MoveCharacter:
-				this.QueueCharacterMove( d, at );
+				this._characters.QueueCharacterMove( d, at );
 				break;
-			case PhysOpType.CharacterIntent: {
-				const character = this._characters.get( d[at]! );
-
-				if ( character?.controlled ) {
-					this._bridge.SetCharacterIntent(
-						character.entity.handle, d[at + 1]!, d[at + 2]!,
-						d[at + 3]!,
-						d[at + 4] === 1, d[at + 5] === 1, d[at + 6]!,
-						d[at + 7] === 1, d[at + 8]!, d[at + 9]!, d[at + 10]!,
-					);
-				}
+			case PhysOpType.CharacterIntent:
+				this._characters.SetIntent( d, at );
 				break;
-			}
 			case PhysOpType.Query:
 				this.RunQuery( d, at );
 				break;
@@ -537,7 +489,9 @@ export class PhysicsWorld {
 				break;
 			}
 			case PhysOpType.SetCharacterMover:
-				this.SetCharacterMover( command.entityId, command.mover );
+				this._characters.SetCharacterMover(
+					command.entityId, command.mover,
+				);
 				break;
 			case PhysOpType.ResetWorld:
 				this.CreateWorld( command.settings );
@@ -694,7 +648,7 @@ export class PhysicsWorld {
 			return;
 		}
 		const p = this.CentroidPose( body, pose, at );
-		const character = this._characters.get( entityId );
+		const character = this._characters.Entries.get( entityId );
 		const upright = this._zUp && character !== undefined;
 
 		this.SetPoseAwake(
@@ -725,116 +679,6 @@ export class PhysicsWorld {
 			character.position[1] = pose[at + 1]!;
 			character.position[2] = pose[at + 2]!;
 		}
-	}
-
-	/**
-	 * Hands a character to the physics (its traits and mover run inside the
-	 * step) or takes it back (null).
-	 */
-	private SetCharacterMover(
-		entityId: number,
-		mover: CharacterMoverDescriptor | null,
-	): void {
-		const character = this._characters.get( entityId );
-
-		if ( !character ) {
-			return;
-		}
-		const handle = character.entity.handle;
-
-		if ( !mover ) {
-			this._bridge.RemoveCharacterController( handle );
-			character.controlled = false;
-			return;
-		}
-		const o = { ...DefaultCharacterOptions, ...mover.options };
-		const p = mover.profile;
-		this._bridge.SetCharacterController(
-			handle, character.radius, character.cylinderLength,
-			mover.layer | 0, mover.mask | 0,
-			o.maxSlideIterations, o.skinWidth, o.maxFloorAngleDegrees,
-			o.floorProbeDistance, mover.preset,
-			p.GroundAcceleration, p.MaxSpeed, p.GroundFriction,
-			p.AirAcceleration, p.AirMaxSpeed, p.AirControl,
-			p.JumpHeight, p.JumpBufferTime, p.CoyoteTime,
-			mover.doom3JumpHeightInches,
-		);
-		character.controlled = true;
-		character.pending = null;
-	}
-
-	/** The state of the characters the physics moved this step. */
-	private ReadControlledCharacters(): void {
-		if ( !this.HasControlledCharacters() ) {
-			return;
-		}
-		const states = ReadView( this._bridge.GetCharacterStates() );
-
-		for ( let i = 0; i + 11 < states.length; i += 12 ) {
-			const entry = this._bodyIdToEntity.get( states[i]! );
-			const character = entry && this._characters.get( entry.entityId );
-
-			if ( !character ) {
-				continue;
-			}
-			character.position = [
-				states[i + 1]!,
-				states[i + 2]!,
-				states[i + 3]!,
-			];
-			character.velocity = [
-				states[i + 4]!,
-				states[i + 5]!,
-				states[i + 6]!,
-			];
-			character.isOnFloor = states[i + 7] === 1;
-			character.floorNormal = [
-				states[i + 8]!, states[i + 9]!, states[i + 10]!,
-			];
-			character.groundEntityId = states[i + 11]!;
-		}
-	}
-
-	private HasControlledCharacters(): boolean {
-		for ( const character of this._characters.values() ) {
-			if ( character.controlled ) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * A MoveCharacter of a batch (its fields at `at`: entity, velocity, layer,
-	 * mask, the options - NaN: the default).
-	 */
-	private QueueCharacterMove( d: Float64Array, at: number ): void {
-		const character = this._characters.get( d[at]! );
-
-		if ( !character ) {
-			return;
-		}
-		const option = ( k: number, fallback: number ): number => (
-			Number.isNaN( d[at + 6 + k] ) ? fallback : d[at + 6 + k]!
-		);
-
-		character.pending = {
-			velocity: [d[at + 1]!, d[at + 2]!, d[at + 3]!],
-			layer: d[at + 4]!,
-			mask: d[at + 5]!,
-			options: {
-				maxSlideIterations: option(
-					0, DefaultCharacterOptions.maxSlideIterations,
-				),
-				skinWidth: option( 1, DefaultCharacterOptions.skinWidth ),
-				maxFloorAngleDegrees: option(
-					2, DefaultCharacterOptions.maxFloorAngleDegrees,
-				),
-				floorProbeDistance: option(
-					3, DefaultCharacterOptions.floorProbeDistance,
-				),
-			},
-		};
 	}
 
 	/**
@@ -895,7 +739,9 @@ export class PhysicsWorld {
 			this._bodyIdToEntity.set( handle, entry );
 		}
 		if ( command.bodyType === PhysBodyType.Kinematic && shape.capsule ) {
-			this.RegisterCharacter( entry, command.transform, shape.capsule );
+			this._characters.RegisterCharacter(
+				entry, command.transform, shape.capsule, this._zUp,
+			);
 		}
 	}
 
@@ -966,25 +812,6 @@ export class PhysicsWorld {
 		}
 	}
 
-	private RegisterCharacter(
-		entry: BodyEntry,
-		transform: FlatTransform,
-		capsule: { radius: number; cylinderLength: number; },
-	): void {
-		this._characters.set( entry.entityId, {
-			entity: entry,
-			position: [transform[0], transform[1], transform[2]],
-			radius: capsule.radius,
-			cylinderLength: capsule.cylinderLength,
-			controlled: false,
-			pending: null,
-			isOnFloor: false,
-			floorNormal: this._zUp ? [0, 0, 1] : [0, 1, 0],
-			groundEntityId: 0,
-			velocity: [0, 0, 0],
-		} );
-	}
-
 	private RemoveBody( entityId: number ): void {
 		const body = this._entities.get( entityId );
 
@@ -1006,7 +833,7 @@ export class PhysicsWorld {
 			this._bodyIdToEntity.delete( body.handle );
 		}
 		this._entities.delete( entityId );
-		this._characters.delete( entityId );
+		this._characters.Remove( entityId );
 	}
 
 	/**
@@ -1146,20 +973,20 @@ export class PhysicsWorld {
 	 * the caller to post.
 	 */
 	public Step( dt: number ): PhysicsStepOutput {
-		this.MoveCharacters( dt );
+		this._characters.MoveCharacters( dt, this._zUp );
 
 		const flat = ReadView( this._bridge.Step( dt ) );
-		this.ReadControlledCharacters();
+		this._characters.ReadControlledCharacters();
 		const step = this._stepIndex++;
 		const { bodies, bodyCount } = this._rows.PackBodies(
 			flat,
 			this._bodyIdToEntity,
-			this._characters,
+			this._characters.Entries,
 			this._legacyGameCoordinates,
 			this.RenderPoses,
 		);
 		const { characters, characterCount } = this._rows.PackCharacters(
-			this._characters,
+			this._characters.Entries,
 			this._legacyGameCoordinates,
 		);
 
@@ -1204,64 +1031,6 @@ export class PhysicsWorld {
 		return events.length > 0 ? events : null;
 	}
 
-	/**
-	 * Engine-side half of Godot CharacterBody3D wrapper.MoveAndSlide: carry
-	 * along whatever we stood on last tick, run the collide-and-slide sweep,
-	 * write the resulting pose + velocity back to the kinematic body so dynamic
-	 * bodies still see and get pushed by the character.
-	 */
-	private MoveCharacters( dt: number ): void {
-		for ( const character of this._characters.values() ) {
-			const command = character.pending;
-
-			if ( !command || character.controlled ) {
-				continue;
-			}
-			character.pending = null;
-
-			const body = character.entity;
-			let [px, py, pz] = character.position;
-
-			// Carry: MoveCharacter is a pure sweep query against wherever
-			// things are *right now* - it has no notion of "the floor moved
-			// since last tick, bring me with it". So if we were standing on
-			// something that can move, ride along with its velocity before
-			// sweeping this tick's own input velocity.
-			if ( character.isOnFloor && character.groundEntityId !== 0 ) {
-				const ground = this._entities.get( character.groundEntityId );
-
-				if ( ground && ground.bodyType !== PhysBodyType.Static ) {
-					const v = this._bridge.GetLinearVelocity( ground.handle );
-					px += v[0]! * dt;
-					py += v[1]! * dt;
-					pz += v[2]! * dt;
-				}
-			}
-
-			const o = command.options;
-			const r = this._bridge.MoveCharacter(
-				body.handle, px, py, pz, ...command.velocity, dt,
-				character.radius, character.cylinderLength,
-				command.layer | 0, command.mask | 0,
-				o.maxSlideIterations, o.skinWidth, o.maxFloorAngleDegrees,
-				o.floorProbeDistance,
-			);
-
-			character.isOnFloor = r[3] === 1;
-			character.floorNormal = [r[4]!, r[5]!, r[6]!];
-			character.groundEntityId = r[7]!;
-			character.velocity = [r[8]!, r[9]!, r[10]!];
-
-			character.position = [r[0]!, r[1]!, r[2]!];
-			const pitch = this._zUp ? Math.SQRT1_2 : 0;
-			this.SetPoseAwake( body, r[0]!, r[1]!, r[2]!, pitch, 0, 0, this._zUp ? pitch : 1 );
-			this._bridge.SetLinearVelocity(
-				body.handle,
-				...( dt > 0 ? character.velocity : ( [0, 0, 0] as Tuple3 ) ),
-			);
-		}
-	}
-
 	//#endregion
 }
 
@@ -1276,4 +1045,3 @@ interface SdfChunkEntry {
 	positionBits: Uint32Array;
 	indices: Uint16Array;
 }
-
