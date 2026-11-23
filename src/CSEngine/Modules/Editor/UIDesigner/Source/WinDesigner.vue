@@ -15,7 +15,6 @@ import { MenuController, type MenuItem } from "@cse/ui";
 import { SplitterController } from "@cse/ui";
 import { StatusBarController } from "@cse/ui";
 import { ToolbarController } from "@cse/ui";
-import { UsePointerTracking } from "@cse/ui";
 import { AllKits, KitLabels } from "@cse/ui";
 import { DefaultTailwindTheme, DefaultToolTheme, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals, ToolThemes, WinKit, type TailwindTheme, type ToolTheme } from "@cse/ui";
 import { AllThemes, WinTheme } from "@cse/ui";
@@ -30,7 +29,7 @@ import { WinToolbar } from "@cse/ui";
 import { ParseSkin, PartInfo, SkinPart, SkinParts, SkinState, type Box4, type PartStyle, type SkinSprite } from "@cse/ui";
 import { SkinPresets } from "@cse/ui";
 import { AnchorMode } from "@cse/ui";
-import { DesignerController, DesignerMode, type DragHandle } from "./DesignerController";
+import { DesignerController, DesignerMode } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
 import { PropKind, SerializeLayout, type LayoutNode, type PropDefinition, type UiLayout } from "@cse/ui";
@@ -49,6 +48,7 @@ import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cs
 import { BuildPlayerLaunch, type PlayerHostApi, type PlayerLaunch } from "./UiPlayer";
 import { UsePlayerPlayback } from "./PlayerPlayback";
 import { CanvasDrop, WidgetMime } from "./DesignerCanvasDrop";
+import { UseCanvasGesture } from "./DesignerCanvasGesture";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
@@ -135,7 +135,6 @@ function OnOpenEdge(name: string): void {
 const codeBeside = computed(() => props.code !== undefined && codePlace.value !== "tab");
 const codeAcross = computed(() => codePlace.value === "top" || codePlace.value === "bottom");
 const codeSplitter = computed(() => (codePlace.value === "right" || codePlace.value === "bottom" ? codeFar : codeNear));
-const track = UsePointerTracking();
 const openInput = ref<HTMLInputElement>();
 
 //#region commands, menu, toolbar, status bar
@@ -474,38 +473,6 @@ function OnDrop(event: DragEvent): void {
 	if (drop) designer.Add(drop.Type, drop.Options);
 }
 
-/** Press: select. Drag: move, or resize from a handle. The whole drag is one undo step. */
-function OnCanvasPointerDown(event: PointerEvent): void {
-	if (designer.Mode !== DesignerMode.Design || event.button !== 0) return;
-	const target = event.target as Element;
-	// A sash belongs to the split, not to the widget drag.
-	if (target.closest(".win-splitter") !== null) return;
-	const element = target.closest<HTMLElement>("[data-name]");
-	if (!element) return;
-	const name = element.dataset["name"]!;
-	event.preventDefault(); // the canvas is edited, not selected as text or dragged as images
-	designer.Select(name);
-	if (name === designer.Layout.Root.Name) return;
-
-	// The widget as the drag found it; DragTo applies the pointer's movement to it according to its anchors.
-	const start = { ...designer.Find(name)! };
-	const pointer = { X: event.clientX, Y: event.clientY };
-	const handle = (target.closest<HTMLElement>("[data-handle]")?.dataset["handle"] ?? "move") as DragHandle;
-	const box = element.getBoundingClientRect();
-	element.classList.add("win-designer__lifting");
-	lift.value = { x: event.clientX, y: event.clientY, w: box.width, h: box.height };
-	designer.BeginGesture();
-	track((move) => {
-		lift.value = { x: move.clientX, y: move.clientY, w: box.width, h: box.height };
-		designer.DragTo(name, start, (move.clientX - pointer.X) / fit.value, (move.clientY - pointer.Y) / fit.value, handle);
-	}, () => {
-		designer.EndGesture();
-		element.classList.remove("win-designer__lifting");
-		element.classList.add("win-designer__settling");
-		lift.value = null;
-	});
-}
-
 //#endregion
 
 //#region hierarchy and details
@@ -589,7 +556,7 @@ function OnGeometry(field: GeometryField, event: Event): void {
 	else designer.ResizeTo(node.Name, geometry.Width, geometry.Height);
 }
 
-const lift = ref<{ x: number; y: number; w: number; h: number; } | null>(null);
+const { lift, OnCanvasPointerDown } = UseCanvasGesture(designer, () => fit.value);
 const canvas = ref<HTMLElement>();
 /** The visible canvas viewport (toolbar excluded): fit is derived from this box, not from the scaled frame. */
 const canvasStage = ref<HTMLElement>();
