@@ -1,10 +1,28 @@
-import { LevelTransitions } from "@cse/level-transitions";
+import { LevelTransitions, PreparePlayerSceneTransition } from "@cse/level-transitions";
 import { expect, it, vi } from "vitest";
 
 const link = {
 	Id: "next", From: { LocationId: "hall", AnchorId: "exit" },
 	To: { LocationId: "yard", AnchorId: "entry" },
 };
+
+it( "checks the current scene and reports a failed destination load", async () => {
+	const scenes = {
+		CurrentSceneId: "hall", IsLoading: false,
+		TryLoad: vi.fn().mockResolvedValueOnce( false ).mockResolvedValueOnce( true ),
+	};
+	const prepare = PreparePlayerSceneTransition( scenes, e => e.LocationId );
+	const transition = new LevelTransitions( [link] );
+	const signal = new AbortController().signal;
+	await expect( transition.Traverse( "player", "next", prepare, signal ) )
+		.rejects.toThrow( 'Could not load destination scene "yard"' );
+	await transition.Traverse( "player", "next", prepare, signal );
+	expect( scenes.TryLoad ).toHaveBeenLastCalledWith( "yard" );
+	scenes.CurrentSceneId = "yard";
+	await expect( transition.Traverse( "player", "next", prepare, signal ) )
+		.rejects.toThrow( "Source scene changed" );
+	expect( scenes.TryLoad ).toHaveBeenCalledTimes( 2 );
+} );
 
 it( "prepares the destination before committing and rejects overlap", async () => {
 	const transitions = new LevelTransitions( [link] );

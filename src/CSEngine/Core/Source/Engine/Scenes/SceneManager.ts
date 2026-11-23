@@ -97,8 +97,13 @@ export class SceneManager {
 	}
 
 	public async Load( sceneId: string ): Promise<void> {
+		await this.TryLoad( sceneId );
+	}
+
+	/** Reports whether the scene completed loading, including startup scripts. */
+	public async TryLoad( sceneId: string ): Promise<boolean> {
 		if ( this._loading ) {
-			return;
+			return false;
 		}
 
 		const source = this._registry.Get( sceneId );
@@ -108,7 +113,7 @@ export class SceneManager {
 				sceneId,
 				`Unknown scene "${ sceneId }".`,
 			);
-			return;
+			return false;
 		}
 
 		this._loading = true;
@@ -130,6 +135,7 @@ export class SceneManager {
 			const ids = await this.SpawnEntities( sceneId, manifest );
 			await this.StartScripts( sceneId, manifest );
 			this._authoredEntityIds = ids;
+			return true;
 		} catch ( error ) {
 			Logger.LogException(
 				error,
@@ -139,6 +145,7 @@ export class SceneManager {
 				sceneId,
 				error instanceof Error ? error.message : String( error ),
 			);
+			return false;
 		} finally {
 			this._loading = false;
 			// Completion includes failure, not only successful readiness.

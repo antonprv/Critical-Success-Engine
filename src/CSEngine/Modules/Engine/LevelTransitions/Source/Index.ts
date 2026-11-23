@@ -1,3 +1,5 @@
+export { PreparePlayerSceneTransition } from "./SceneTransition.ts";
+
 export interface TransitionEndpoint {
 	readonly LocationId: string;
 	readonly AnchorId: string;
