@@ -1,10 +1,38 @@
 import { ReadCompiledLevelGeometry } from "@cse/compiled-maps";
 import { expect, it } from "vitest";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CompileMap } from
 	"../../Modules/Editor/MapCompiler/Source/CompileMap";
+import { CompileMapFile } from
+	"../../Modules/Editor/MapCompiler/Source/CompileMapFile";
 
 const face = { id: "wall", vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
 const source = { version: 1, levelId: "hall", faces: [face] };
+
+it( "publishes a level file and preserves it after a failed rebuild", async () => {
+	const directory = await mkdtemp( join( tmpdir(), "cse-map-compile-" ) );
+	const input = join( directory, "source map.csemap" );
+	const output = join( directory, "compiled level.cselevelbin" );
+
+	try {
+		await writeFile( input, JSON.stringify( source ) );
+		await CompileMapFile( input, output );
+		const published = await readFile( output );
+		expect( ReadCompiledLevelGeometry( published, 1024 ).LevelId )
+			.toBe( "hall" );
+
+		await writeFile( input, "{ invalid" );
+		await expect( CompileMapFile( input, output ) ).rejects
+			.toBeInstanceOf( SyntaxError );
+		expect( await readFile( output ) ).toEqual( published );
+		expect( ( await readdir( directory ) ).sort() )
+			.toEqual( ["compiled level.cselevelbin", "source map.csemap"] );
+	} finally {
+		await rm( directory, { recursive: true, force: true } );
+	}
+} );
 
 it( "compiles a source map deterministically for the existing level reader", () => {
 	const text = JSON.stringify( source );
