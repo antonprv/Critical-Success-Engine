@@ -6,9 +6,7 @@ import {
 	CsInstances,
 	type CsModels,
 	CsScene,
-	DrawQueue,
 	type GpuInstanceUpload,
-	PipelineBatch,
 	type CsInstanceInfo,
 	type CsModel,
 	type CsShape,
@@ -35,6 +33,7 @@ import type {
 } from "../../Workers/Render/WorkerRender";
 
 import { CsrModelCache } from "./CsrModelCache";
+import { CsrPoolFrame } from "./CsrPoolFrame";
 
 type Tuple3 = [number, number, number];
 
@@ -75,9 +74,6 @@ type Entry =
 	| { Loading: true; Pose: FlatTransform; };
 
 const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
-
-/** What changed in a pool, to the GPU. */
-const FlushPool = ( pool: CsInstances ): void => pool.Flush();
 
 /**
  * The engine's entities in a CsScene:
@@ -261,29 +257,7 @@ export class CsrRegistry implements WorkerRegistry {
 	/** Owned model draws retain their own geometry and surface material. */
 	private readonly _modelDraws = new Set<CsInstances>();
 
-	private readonly _cull = ( pool: CsInstances ): void => {
-		pool.Cull( this._scene.Camera );
-	};
-
-	private readonly _queue = new DrawQueue();
-
-	private _batch: PipelineBatch | null = null;
-
-	private readonly _drawn: CsInstances[] = [];
-
-	private _drawnCount = 0;
-
-	private readonly _batchPools: CsInstances[] = [];
-
-	private readonly _submit = ( pool: CsInstances ): void => {
-		this._drawn[this._drawnCount] = pool;
-		this._queue.Push( 1, pool.DrawMesh, 0, 0, false );
-		this._drawnCount++;
-	};
-
-	private readonly _settle = ( pool: CsInstances ): void => {
-		pool.Settle();
-	};
+	private readonly _poolFrame: CsrPoolFrame;
 
 	private readonly _modelCache: CsrModelCache;
 
@@ -302,66 +276,13 @@ export class CsrRegistry implements WorkerRegistry {
 		private readonly _blenderPoses = false,
 	) {
 		this._modelCache = new CsrModelCache( makeModels );
-		// what changed in the pools goes to the GPU once, before a frame,
-		// then the camera drops slots that are wholly outside (forEach with
-		// a kept callback: no iterator a frame)
-		_scene.BeforeRender.push( () => {
-			this._pools.forEach( FlushPool );
-			this._triangles.forEach( FlushPool );
-			this._modelDraws.forEach( FlushPool );
-			// A stopped instance still uploads its settled previous matrix.
-			this._upload?.Publish();
-			this._pools.forEach( this._cull );
-			this._triangles.forEach( this._cull );
-			this._modelDraws.forEach( this._cull );
-			// A frozen WebGPU render bundle stops drawing these pools after a
-			// few seconds (third-person and top-down, 2026-11-07). Record it
-			// again every frame until a replay keeps the same picture.
-			this._scene.StaticBundle.needsUpdate = true;
-			this._pools.forEach( this._settle );
-			this._triangles.forEach( this._settle );
-			this._modelDraws.forEach( this._settle );
-			this._queue.Clear();
-			this._drawnCount = 0;
-			this._pools.forEach( this._submit );
-			this._queue.Sort();
-			const order = this._queue.Order;
-
-			this._scene.Commands.Clear();
-			for ( let i = 0; i < this._queue.Count; i++ ) {
-				const pool = this._drawn[order[i]!]!;
-
-				pool.Mesh.renderOrder = i;
-				this._scene.Commands.Push( pool.Span!, pool.Mesh.count );
-			}
-			if ( this._batch ) {
-				let count = 0;
-
-				for ( let i = 0; i < this._drawnCount; i++ ) {
-					const pool = this._drawn[i]!;
-
-					if ( pool.EntitySlots ) {
-						this._batchPools[count++] = pool;
-					}
-				}
-				this._batch.SetPools( this._batchPools, count );
-				this._batch.Prepare( this._scene.Camera );
-			}
-		} );
+		this._poolFrame = new CsrPoolFrame(
+			_scene, _upload, this._pools, this._triangles, this._modelDraws,
+		);
 	}
 
-	/** Draw every pooled mesh in one WebGPU submit. No upload: ignored. */
 	public UseBatch( enabled: boolean ): void {
-		if ( !enabled || this._batch || !this._upload ) {
-			return;
-		}
-		this._batch = new PipelineBatch(
-			this._scene.Scene,
-			this._upload,
-			this._scene.Arena,
-			this._scene.Commands,
-			this._scene.Shaded( CsScene.Lit() ),
-		);
+		this._poolFrame.UseBatch( enabled );
 	}
 
 	public Spawn(
