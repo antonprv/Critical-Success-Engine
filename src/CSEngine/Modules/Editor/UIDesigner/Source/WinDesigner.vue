@@ -47,6 +47,7 @@ import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
 import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
 import { BuildPlayerLaunch, type PlayerHostApi, type PlayerLaunch } from "./UiPlayer";
+import { UsePlayerPlayback } from "./PlayerPlayback";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
@@ -285,8 +286,7 @@ toolbar.Events.On("click", (id) => {
 	Commands[id]!();
 });
 
-const playback = ref<"stopped" | "paused" | "playing">("stopped");
-let playerRun = 0;
+const { playback, Run, SyncPlayer, HaltPlayback, PausePlayback, Play } = UsePlayerPlayback(PlayerHost, PlayerPayload, SendPlayerFrame);
 
 const status = UseControl(new StatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
 watchEffect(() => {
@@ -396,7 +396,7 @@ function PlayerPayload(): PlayerLaunch {
 		layout: designer.Export(),
 		components: props.componentBundle,
 		theme: Look(),
-		run: playerRun,
+		run: Run(),
 		viewport: { width: screenSize.value[0], height: screenSize.value[1] },
 	});
 }
@@ -408,33 +408,9 @@ function SendPlayerFrame(): void {
 	playerFrame.value?.contentWindow?.postMessage({ type: "cse-player", payload: PlayerPayload() }, "*");
 }
 
-async function SyncPlayer(): Promise<void> {
-	if (playback.value !== "playing") return;
-	const host = PlayerHost();
-	if (!host) {
-		SendPlayerFrame();
-		return;
-	}
-	await host.OpenPlayer(PlayerPayload());
-}
-
-function HaltPlayback(): void {
-	const live = playback.value === "playing";
-	playback.value = "stopped";
-	if (live) void PlayerHost()?.ClosePlayer();
-}
-
 function StartPlayback(): void {
 	ShowCanvas();
-	playerRun += 1;
-	playback.value = "playing";
-	void SyncPlayer();
-}
-
-function PausePlayback(): void {
-	const live = playback.value === "playing";
-	playback.value = "paused";
-	if (live) void PlayerHost()?.ClosePlayer();
+	Play();
 }
 
 const offMode = designer.Events.On("mode-change", (mode) => {
