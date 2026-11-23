@@ -5,6 +5,8 @@ import type { Json } from "../../Inspector/Source/Expose";
 import { AddComponent, ComponentCatalog, type ComponentKind } from "./Components";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
 import { ReadScene, WriteScene, type TextComponent, type TextEntity, type TextScene } from "./SceneText";
+import { BuildViewportMarks } from "./ViewportMarks";
+import { SceneWorldPose } from "./SceneWorldPose";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
@@ -14,14 +16,9 @@ import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./I
 import { ApplyHistoryStep, type HierarchyPose, type HistoryStep } from "./SceneHistory";
 import { EditorModelUrl } from "./EditorModel";
 import {
-	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector, BlenderToLegacyPoints,
+	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
 	LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
-
-function verticesColor(value: unknown): [number, number, number] | undefined {
-	return Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === "number" && Number.isFinite(n))
-		? [value[0], value[1], value[2]] : undefined;
-}
 
 const EmptyPosition: [number, number, number] = [0, 0, 0];
 
@@ -101,7 +98,7 @@ export class EditorSession {
 		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
 		if (entity.Parent) {
 			this.Selected = name;
-			return this.EditWorldPreview({ Name: name, Position: [x, this.WorldPose(entity).Position.Y, z] });
+			return this.EditWorldPreview({ Name: name, Position: [x, SceneWorldPose(this.Scene.Entities, entity).Position.Y, z] });
 		}
 		if (entity.Position[0] !== x || entity.Position[2] !== z) {
 			this._undo.push({ Kind: "move", Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
@@ -191,14 +188,6 @@ export class EditorSession {
 		return this.Scene.Entities.map(({ Name, Parent }) => Parent ? { Name, Parent } : { Name });
 	}
 
-	private WorldPose(entity?: TextEntity): { Position: Vec3; Rotation: Quat; } {
-		const position = Vec3.FromTuple(entity?.Position ?? EmptyPosition);
-		const rotation = Quat.FromTuple(entity?.Rotation ?? IdentityRotation);
-		if (!entity?.Parent) return { Position: position, Rotation: rotation };
-		const parent = this.WorldPose(this.Scene.Entities.find((entry) => entry.Name === entity.Parent));
-		return { Position: parent.Rotation.Rotate(position).Add(parent.Position), Rotation: parent.Rotation.Mul(rotation).Normalized() };
-	}
-
 	public Reparent(name: string, parentName: string): string {
 		const entity = this.Scene.Entities.find((row) => row.Name === name);
 		const parent = this.Scene.Entities.find((row) => row.Name === parentName);
@@ -210,8 +199,8 @@ export class EditorSession {
 		for (let ancestor = parent; ancestor; ancestor = this.Scene.Entities.find((row) => row.Name === ancestor?.Parent)) {
 			if (ancestor === entity) return "An entity cannot be parented to itself or its descendants.";
 		}
-		const world = this.WorldPose(entity);
-		const basis = this.WorldPose(parent);
+		const world = SceneWorldPose(this.Scene.Entities, entity);
+		const basis = SceneWorldPose(this.Scene.Entities, parent);
 		const inverse = basis.Rotation.Inverse();
 		const before: HierarchyPose = {
 			...(entity.Parent ? { Parent: entity.Parent } : {}),
@@ -233,7 +222,7 @@ export class EditorSession {
 	public EditWorldPreview(edit: PreviewEdit): string {
 		const entity = this.Scene.Entities.find((row) => row.Name === edit.Name);
 		if (!entity?.Parent) return this.EditPreview(edit);
-		const basis = this.WorldPose(this.Scene.Entities.find((row) => row.Name === entity.Parent));
+		const basis = SceneWorldPose(this.Scene.Entities, this.Scene.Entities.find((row) => row.Name === entity.Parent));
 		const inverse = basis.Rotation.Inverse();
 		return this.EditPreview({
 			...edit,
@@ -242,41 +231,8 @@ export class EditorSession {
 		});
 	}
 
-	/** Top-view marks. X is east, Y is up, Z is north. Entities without a position are omitted. */
 	public Marks(): ViewportMark[] {
-		const marks: ViewportMark[] = [];
-		for (const entity of this.Scene.Entities) {
-			if (!entity.Position) continue;
-			const world = this.WorldPose(entity);
-			const renderer = entity.Components.find((component) => component.Type === "MeshRenderer");
-			const model = renderer?.Props.Mesh;
-			const mesh = model && typeof model === "object" && !Array.isArray(model) ? model : undefined;
-			const raw = mesh?.shape === RendMesh.Triangles && Array.isArray(mesh.vertices) ? mesh.vertices : undefined;
-			const valid = raw && raw.length >= 9 && raw.length % 9 === 0 && raw.every((n) => typeof n === "number" && Number.isFinite(n));
-			const triangleColor = verticesColor(renderer?.Props.Color);
-			const vertices = valid && renderer?.PreviewBasis ? (renderer.PreviewBasis === 2 ? BlenderToLegacyPoints(raw as number[]) : [...raw as number[]]) : undefined;
-			const bounds = vertices ? (() => {
-				const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-				vertices.forEach((value, index) => { const axis = index % 3; min[axis] = Math.min(min[axis]!, value); max[axis] = Math.max(max[axis]!, value); });
-				return { Center: min.map((value, axis) => (value + max[axis]!) / 2) as [number, number, number], Size: min.map((value, axis) => Math.max(0.01, max[axis]! - value)) as [number, number, number] };
-			})() : undefined;
-			marks.push({
-				Name: entity.Name,
-				...(entity.Parent ? { Parent: entity.Parent } : {}),
-				X: world.Position.X,
-				Y: world.Position.Y,
-				Z: world.Position.Z,
-				...(entity.Size ? { Size: entity.Size } : {}),
-				...(vertices ? { Triangles: vertices } : {}),
-				...(bounds ? { ModelBounds: bounds } : {}),
-				...(entity.Color ? { Color: entity.Color } : vertices && triangleColor ? { Color: triangleColor } : {}),
-				...(mesh && mesh.shape === RendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
-					? { Model: { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } } : {}),
-				...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),
-				...(entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
-			});
-		}
-		return marks;
+		return BuildViewportMarks(this.Scene.Entities);
 	}
 
 	public KeptText(): string[] {
@@ -528,7 +484,7 @@ export class EditorSession {
 		if (!entity) return "Select an entity first.";
 		this._clip = JSON.parse(JSON.stringify(entity)) as TextEntity;
 		if (entity.Parent) {
-			const pose = this.WorldPose(entity);
+			const pose = SceneWorldPose(this.Scene.Entities, entity);
 			delete this._clip.Parent;
 			this._clip.Position = pose.Position.ToTuple();
 			this._clip.Rotation = pose.Rotation.ToTuple();
