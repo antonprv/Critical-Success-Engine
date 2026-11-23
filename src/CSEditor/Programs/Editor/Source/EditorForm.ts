@@ -11,6 +11,7 @@ import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
+import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
@@ -118,7 +119,7 @@ export class EditorForm extends Form {
 	private _pluginTab: PluginTab | null = null;
 	private _pluginTabOwner = "";
 	private readonly _projectPlugins = new ProjectPluginState(PluginCatalog);
-	private readonly _loadedPlugins = new Set<string>();
+	private readonly _pluginLifecycle = new EditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
@@ -266,7 +267,7 @@ export class EditorForm extends Form {
 		}, { signal: this._keys.signal });
 	}
 
-	public override OnDisposed(): void { this._keys.abort(); for (const plugin of PluginCatalog) if (this._loadedPlugins.has(plugin.Id)) plugin.close(this.PluginHost(plugin.Id)); this._loadedPlugins.clear(); }
+	public override OnDisposed(): void { this._keys.abort(); this._pluginLifecycle.Dispose(); }
 
 	private BuildMenu(theme: number): void {
 		const layouts = this.Layouts();
@@ -694,19 +695,9 @@ export class EditorForm extends Form {
 
 	/** Loads enabled plugins from the catalog. Settings toggle them without editing this file. */
 	public LoadPlugins(): void {
-		for (const plugin of PluginCatalog) {
-			const host = this.PluginHost(plugin.Id);
-			const on = this.PluginOn(plugin.Id);
-			const loaded = this._loadedPlugins.has(plugin.Id);
-			if (on && !loaded) {
-				plugin.main(host);
-				this._loadedPlugins.add(plugin.Id);
-			} else if (!on && loaded) {
-				if (this._toolPluginId === plugin.Id) this._toolDocument?.Close();
-				plugin.close(host);
-				this._loadedPlugins.delete(plugin.Id);
-			}
-		}
+		this._pluginLifecycle.Sync((id) => this.PluginOn(id), (id) => {
+			if (this._toolPluginId === id) this._toolDocument?.Close();
+		});
 		this.ApplyWorkspaces();
 	}
 
