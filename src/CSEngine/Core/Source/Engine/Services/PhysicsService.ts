@@ -17,7 +17,6 @@ import type {
 	GameLogicToPhysicsMessage,
 	PhysicsCommand,
 	PhysicsQueryResult,
-	PhysicsShapeDescriptor,
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 	ProjectileSweepResult,
@@ -41,13 +40,17 @@ import {
 	WriteBlenderPose,
 	WriteLegacyPose,
 } from "../Math/WorldBasis";
-import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
+import {
+	LegacyBodyArgs, SpawnBodyCommand, type SpawnBodyArgs,
+} from "./PhysicsBodyCommands";
 import {
 	PhysicsRenderBindings,
 	type PhysicsRenderBinding,
 	type RenderBindingRecord,
 } from "./PhysicsRenderBindings";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
+
+export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
 
 /**
  * Latest simulation state of a dynamic/kinematic body, refreshed every physics
@@ -74,20 +77,6 @@ export interface CharacterState {
 
 interface TrackedCharacterState extends CharacterState {
 	readonly Legacy: CharacterState;
-}
-
-/** Native Blender pose and shape; capsule/cylinder axis is local Z. */
-export interface SpawnBodyArgs {
-	entityId: number;
-	bodyType: PhysBodyType;
-	shape: PhysicsShapeDescriptor;
-	transform: FlatTransform;
-	layer: number;
-	mask: number;
-	objectKind?: PhysObjectKind;
-	mass?: number;
-	continuousDetection?: boolean;
-	renderSlot?: number;
 }
 
 interface TrackedBodyState extends BodyState {
@@ -320,10 +309,7 @@ export class PhysicsService {
 	private readonly _returningAnswers: ArrayBuffer[] = [];
 
 	public SpawnBody( args: SpawnBodyArgs ): void {
-		const transform: FlatTransform = [...args.transform];
-		WriteLegacyPose( args.transform, 0, transform, 0 );
-		this.SpawnLegacyBody( { ...args, transform,
-			shape: LegacyPhysicsShape( args.shape ) } );
+		this.SpawnLegacyBody( LegacyBodyArgs( args ) );
 	}
 
 	/** Explicit version-1 pose and shape adapter for old scene components. */
@@ -350,24 +336,7 @@ export class PhysicsService {
 			} );
 		}
 
-		const command: PhysicsCommand = {
-			operation: PhysOpType.SpawnBody,
-			entityId: args.entityId,
-			bodyType: args.bodyType,
-			shape: args.shape,
-			transform: args.transform,
-			layer: args.layer,
-			mask: args.mask,
-			objectKind: kind,
-			...( binding ? {
-				renderSlot: binding.Slot, renderVersion: binding.Version,
-			} : {} ),
-			...( args.mass !== undefined ? { mass: args.mass } : {} ),
-			...( args.continuousDetection !== undefined
-				? { continuousDetection: args.continuousDetection }
-				: {} ),
-		};
-		this.Enqueue( command );
+		this.Enqueue( SpawnBodyCommand( args, kind, binding ) );
 	}
 
 	public RemoveBody( entityId: number ): void {
