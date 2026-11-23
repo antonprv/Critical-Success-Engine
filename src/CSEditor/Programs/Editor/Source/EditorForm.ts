@@ -29,6 +29,7 @@ import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../..
 import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 
 import { Preferences } from "./Preferences";
+import { EditorLivePoseRequests, type PreviewPoseRequest } from "./EditorLivePoseRequests";
 import { EditorPreviewRun } from "./EditorPreviewRun";
 import { EditorPreviewPause, type PreviewPauseRequest } from "./EditorPreviewPause";
 import { EditorProjectPreview } from "./EditorProjectPreview";
@@ -78,7 +79,6 @@ interface ProjectProp {
 	SetProp(key: string, value: string | boolean | PreviewPauseRequest | PreviewPoseRequest | null): void;
 }
 
-type PreviewPoseRequest = { id: number };
 
 /**
  * The editor shell. Workspace buttons sit in the center of the menu.
@@ -91,9 +91,7 @@ export class EditorForm extends Form {
 	private _codePath = "";
 	private readonly _previewRun = new EditorPreviewRun();
 	private readonly _previewPause = new EditorPreviewPause();
-	private _poseId = 0;
-	private _poseRequest: PreviewPoseRequest | null = null;
-	private _poseTimer: ReturnType<typeof setTimeout> | undefined;
+	private readonly _poseRequests = new EditorLivePoseRequests(() => this._previewRun.State === "open");
 	private _liveSceneId: string | null = null;
 	private _liveOrder: LiveSceneEntity[] | null = null;
 	private _liveOverlay = false;
@@ -486,21 +484,11 @@ export class EditorForm extends Form {
 
 	/** Asks the running game for the next authored pose snapshot. */
 	private RequestLivePoses(immediate = false): void {
-		if (this._previewRun.State !== "open" || this._poseRequest || this._poseTimer) return;
-		const send = (): void => {
-			this._poseTimer = undefined;
-			if (this._previewRun.State !== "open" || this._poseRequest) return;
-			const request = { id: ++this._poseId };
-			this._poseRequest = request;
-			this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", request);
-		};
-		if (immediate) { send(); return; }
-		this._poseTimer = setTimeout(send, 50);
+		this._poseRequests.Request(immediate, (request) => this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", request));
 	}
 
 	private FinishLivePoses(result: { id: number; snapshot: unknown }): void {
-		if (this._previewRun.State !== "open" || !this._poseRequest || result.id !== this._poseRequest.id) return;
-		this._poseRequest = null;
+		if (!this._poseRequests.Accept(result.id)) return;
 		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
 		this.AcceptLivePoses(result.snapshot);
 		this.RequestLivePoses();
@@ -538,10 +526,7 @@ export class EditorForm extends Form {
 	}
 
 	private ClearLiveScene(): void {
-		if (this._poseTimer) clearTimeout(this._poseTimer);
-		this._poseTimer = undefined;
-		this._poseId++;
-		this._poseRequest = null;
+		this._poseRequests.Reset();
 		this._liveSceneId = null;
 		this._liveOrder = null;
 		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
