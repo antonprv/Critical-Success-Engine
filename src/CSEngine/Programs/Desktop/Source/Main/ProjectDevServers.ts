@@ -1,0 +1,111 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { ChildProcess, spawn } from "node:child_process";
+import { get } from "node:http";
+import { createServer as createSocketServer, type AddressInfo } from "node:net";
+import { TaskCompletionSource, type Task } from "@cse/task";
+import { StopDevProcess } from "./Processes";
+
+/** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
+export const Pnpm = "pnpm";
+
+interface DevServerOptions {
+	CoreDirectory: string;
+	DevPollAttempts?: number;
+	DevPollMs?: number;
+}
+
+/** Owns one Vite dev process per project and waits for it to serve HTTP. */
+export class ProjectDevServers {
+	private readonly _dev = new Map<string, { Process: ChildProcess; Ready: Promise<string>; }>();
+	private readonly _starting = new Map<string, Promise<string>>();
+	private _disposed = false;
+
+	public constructor(
+		private readonly _options: DevServerOptions,
+		private readonly _spawn: typeof spawn,
+	) {}
+
+	public Dispose(): void {
+		this._disposed = true;
+		for (const { Process } of this._dev.values()) StopDevProcess(Process);
+		this._dev.clear();
+	}
+
+	public async Start(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }): Promise<string> {
+		const running = this._dev.get(file);
+		if (running && running.Process.exitCode === null) return running.Ready;
+		const pending = this._starting.get(file);
+		if (pending) return pending;
+		const start = this.LaunchDev(file, cwd, command, env);
+		this._starting.set(file, start);
+		try { return await start; }
+		finally { this._starting.delete(file); }
+	}
+
+	private async LaunchDev(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
+		const port = await FreePort();
+		if (this._disposed) throw new Error("The project runner is closed");
+		const url = `http://127.0.0.1:${port}/`;
+		// The editor can already be using this install. Starting a server must not replace its dependencies.
+		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
+			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
+			stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
+		});
+		const ready = this.WaitForDev(file, child, url);
+		this._dev.set(file, { Process: child, Ready: ready });
+		return ready;
+	}
+
+	private async WaitForDev(file: string, child: ChildProcess, url: string): Promise<string> {
+		let failure: string | null = null;
+		const forget = (): void => {
+			if (this._dev.get(file)?.Process === child) this._dev.delete(file);
+		};
+		child.once("error", (error) => { failure = error.message; });
+		child.once("exit", (code) => {
+			failure ??= `the dev server exited with code ${code}`;
+			forget();
+		});
+		const attempts = this._options.DevPollAttempts ?? 120;
+		const interval = this._options.DevPollMs ?? 500;
+		for (let attempt = 0; attempt < attempts; attempt++) {
+			if (failure !== null) {
+				forget();
+				throw new Error(`The dev server did not start: ${failure}`);
+			}
+			const responds = await Responds(url);
+			if (failure !== null || this._disposed) {
+				forget();
+				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}`);
+			}
+			if (responds) return url;
+			const waited = new TaskCompletionSource();
+			setTimeout(() => waited.TrySetResult(), interval);
+			await waited.Task;
+		}
+		StopDevProcess(child);
+		forget();
+		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds`);
+	}
+}
+
+function FreePort(): Task<number> {
+	const found = new TaskCompletionSource<number>();
+	const probe = createSocketServer();
+	probe.once("error", found.TrySetError.bind(found));
+	probe.listen(0, "127.0.0.1", () => {
+		const { port } = probe.address() as AddressInfo;
+		probe.close(() => found.TrySetResult(port));
+	});
+	return found.Task;
+}
+
+function Responds(url: string): Task<boolean> {
+	const answered = new TaskCompletionSource<boolean>();
+	const request = get(url, (response) => { response.resume(); answered.TrySetResult(response.statusCode! < 500); }); // a client response always has its status
+	request.once("error", () => answered.TrySetResult(false));
+	request.setTimeout(1000, () => { request.destroy(); answered.TrySetResult(false); });
+	return answered.Task;
+}

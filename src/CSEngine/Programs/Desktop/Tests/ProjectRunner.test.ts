@@ -249,6 +249,39 @@ describe( "ProjectRunner: running", () => {
 		await expect( runner.Run( Project(), "dev" ) ).rejects.toThrow( "The project runner is closed" );
 	} );
 
+	it( "ignores a readiness response after a stop request without an exit event", async () => {
+		const open = vi.fn();
+		const { Spawn, children } = Spawner( ( call, child ) => {
+			child.kill.mockReturnValue( true );
+			const server = createServer( ( _request, response ) => {
+				runner.Dispose();
+				response.end( "dev" );
+			} );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		await expect( runner.Run( Project(), "dev" ) ).rejects.toThrow( "The dev server did not start: the project runner is closed" );
+		expect( children[0]!.kill ).toHaveBeenCalledTimes( 1 );
+		expect( open ).not.toHaveBeenCalled();
+	} );
+
+	it( "reports an exit between readiness polls", async () => {
+		const open = vi.fn();
+		const { Spawn } = Spawner( ( call, child ) => {
+			const server = createServer( ( _request, response ) => {
+				response.writeHead( 503 ).end();
+				setTimeout( () => child.Exit( 3 ), 20 );
+			} );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 150 } );
+		await expect( runner.Run( Project(), "dev" ) ).rejects.toThrow( "the dev server exited with code 3" );
+		expect( open ).not.toHaveBeenCalled();
+		runner.Dispose();
+	} );
+
 	it( "stops an unready server and does not open it when disposed", async () => {
 		const open = vi.fn();
 		const { Spawn, calls, children } = Spawner();

@@ -1,15 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { get, type Server } from "node:http";
-import { createServer as createSocketServer, type AddressInfo } from "node:net";
+import type { Server } from "node:http";
 import { basename, dirname, extname, join } from "node:path";
 import { Task, TaskCompletionSource } from "@cse/task";
 import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { PackageApp, PackageInWsl, type PackageOptions } from "./Packager";
-import { StopDevProcess } from "./Processes";
+import { Pnpm, ProjectDevServers } from "./ProjectDevServers";
 import { ServeDirectory } from "./ProjectStaticServer";
 
 import { WriteElectronShell } from "./ProjectElectronShell";
@@ -17,6 +16,7 @@ import { WriteElectronShell } from "./ProjectElectronShell";
 export {
 	WriteElectronShell, type ShellOptions, type ShellProfiler,
 } from "./ProjectElectronShell";
+export { Pnpm } from "./ProjectDevServers";
 export { IsolationHeaders, ServeDirectory } from "./ProjectStaticServer";
 
 /** Dev: as developed (readable); Test: hardened, with the developer console; Prod: hardened, without it. */
@@ -89,14 +89,10 @@ export function IsProgram(file: string): boolean {
 const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
 
 const HasBuild = (directory: string): boolean => existsSync(join(directory, "index.html"));
-/** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
-export const Pnpm = "pnpm";
-
 /** Runs and builds projects for the project browser, with the Core's Vite (CSE_PROJECT names the project, CSE_OUT_DIR where the site goes). */
 export class ProjectRunner {
 	private readonly _spawn: typeof spawn;
-	private readonly _dev = new Map<string, { Process: ChildProcess; Url: string; Ready: Promise<string>; }>();
-	private readonly _starting = new Map<string, Promise<string>>();
+	private readonly _devServers: ProjectDevServers;
 	private readonly _hosted = new Map<string, { Url: string; Server: Server; }>();
 	private _disposed = false;
 
@@ -105,6 +101,7 @@ export class ProjectRunner {
 
 	public constructor(private readonly _options: ProjectRunnerOptions) {
 		this._spawn = _options.Spawn ?? spawn;
+		this._devServers = new ProjectDevServers(_options, this._spawn);
 		this._system = DesktopPlatformOf(_options.Platform ?? process.platform);
 	}
 
@@ -133,7 +130,7 @@ export class ProjectRunner {
 		if (mode === "dev") {
 			if (IsProgram(file)) await this.StartProgramDev(file);
 			else {
-				const url = await this.StartDev(file);
+				const url = await this._devServers.Start(file);
 				if (this._disposed) throw new Error("The project runner is closed");
 				await this._options.Open(url);
 			}
@@ -160,7 +157,7 @@ export class ProjectRunner {
 		if (extname(file) !== ".cseproject") throw new Error("Select a .cseproject file to preview the game");
 		const project = ParseProject(readFileSync(file, "utf8"));
 		if (project.Kind === ProjectKind.Program) throw new Error("A program cannot be used as a game preview");
-		const url = await this.StartDev(file);
+		const url = await this._devServers.Start(file);
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
 	}
@@ -227,9 +224,8 @@ export class ProjectRunner {
 
 	public Dispose(): void {
 		this._disposed = true;
-		for (const { Process } of this._dev.values()) StopDevProcess(Process);
+		this._devServers.Dispose();
 		for (const { Server } of this._hosted.values()) Server.close();
-		this._dev.clear();
 		this._hosted.clear();
 	}
 
@@ -250,7 +246,7 @@ export class ProjectRunner {
 	private async StartProgramDev(file: string): Promise<void> {
 		const shell = join(dirname(file), "Intermediate", "Shell", "DevShell");
 		const env = { CSE_PROJECT: file, CSE_OUT_DIR: shell, CSE_CONFIGURATION: "Dev" };
-		const url = await this.StartDev(file, this.ProgramDirectory, ["exec", "vite", ...ProgramConfig], env);
+		const url = await this._devServers.Start(file, this.ProgramDirectory, ["exec", "vite", ...ProgramConfig], env);
 		for (const pass of [["--mode", "main"], ["--mode", "preload"]]) {
 			if (this._disposed) throw new Error("The project runner is closed");
 			await this.Exec(["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
@@ -261,60 +257,6 @@ export class ProjectRunner {
 		const child = this._spawn(this._options.ElectronPath ?? process.execPath, [shell], { cwd: shell, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, CSE_PROGRAM_URL: url }, stdio: "ignore", detached: true });
 		child.once("error", () => undefined);
 		child.unref();
-	}
-
-	private async StartDev(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }): Promise<string> {
-		const running = this._dev.get(file);
-		if (running && running.Process.exitCode === null) return running.Ready;
-		const pending = this._starting.get(file);
-		if (pending) return pending;
-		const start = this.LaunchDev(file, cwd, command, env);
-		this._starting.set(file, start);
-		try { return await start; }
-		finally { if (this._starting.get(file) === start) this._starting.delete(file); }
-	}
-
-	private async LaunchDev(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
-		const port = await FreePort();
-		if (this._disposed) throw new Error("The project runner is closed");
-		const url = `http://127.0.0.1:${port}/`;
-		// The editor can already be using this install. Starting a server must not replace its dependencies.
-		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
-			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
-			stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
-		});
-		const ready = this.WaitForDev(file, child, url);
-		this._dev.set(file, { Process: child, Url: url, Ready: ready });
-		return ready;
-	}
-
-	private async WaitForDev(file: string, child: ChildProcess, url: string): Promise<string> {
-		let failure: string | null = null;
-		child.once("error", (error) => { failure = error.message; });
-		child.once("exit", (code) => {
-			failure ??= `the dev server exited with code ${code}`;
-			if (this._dev.get(file)?.Process === child) this._dev.delete(file);
-		});
-		const attempts = this._options.DevPollAttempts ?? 120;
-		const interval = this._options.DevPollMs ?? 500;
-		for (let attempt = 0; attempt < attempts; attempt++) {
-			if (failure !== null) {
-				if (this._dev.get(file)?.Process === child) this._dev.delete(file);
-				throw new Error(`The dev server did not start: ${failure}`);
-			}
-			const responds = await Responds(url);
-			if (failure !== null || this._disposed) {
-				if (this._dev.get(file)?.Process === child) this._dev.delete(file);
-				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}`);
-			}
-			if (responds) return url;
-			const waited = new TaskCompletionSource();
-			setTimeout(() => waited.TrySetResult(), interval);
-			await waited.Task;
-		}
-		StopDevProcess(child);
-		if (this._dev.get(file)?.Process === child) this._dev.delete(file);
-		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds`);
 	}
 
 	/** Runs `pnpm <args>` in the Core (or `cwd`); fails with the end of its output. */
@@ -333,23 +275,4 @@ export class ProjectRunner {
 		}
 		return exited.Task;
 	}
-}
-
-function FreePort(): Task<number> {
-	const found = new TaskCompletionSource<number>();
-	const probe = createSocketServer();
-	probe.once("error", found.TrySetError.bind(found));
-	probe.listen(0, "127.0.0.1", () => {
-		const { port } = probe.address() as AddressInfo;
-		probe.close(() => found.TrySetResult(port));
-	});
-	return found.Task;
-}
-
-function Responds(url: string): Task<boolean> {
-	const answered = new TaskCompletionSource<boolean>();
-	const request = get(url, (response) => { response.resume(); answered.TrySetResult(response.statusCode! < 500); }); // a client response always has its status
-	request.once("error", () => answered.TrySetResult(false));
-	request.setTimeout(1000, () => { request.destroy(); answered.TrySetResult(false); });
-	return answered.Task;
 }
