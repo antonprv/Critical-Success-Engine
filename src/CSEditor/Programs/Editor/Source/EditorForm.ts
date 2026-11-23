@@ -29,6 +29,7 @@ import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../..
 import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 
 import { Preferences } from "./Preferences";
+import { EditorProjectPreview } from "./EditorProjectPreview";
 import { ProjectPluginState, type PluginPreference } from "./ProjectPlugins";
 import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
@@ -99,8 +100,7 @@ export class EditorForm extends Form {
 	private _liveSceneId: string | null = null;
 	private _liveOrder: LiveSceneEntity[] | null = null;
 	private _liveOverlay = false;
-	private _projectFile: string | null = null;
-	private _projectVersion = 0;
+	private readonly _projectPreview = new EditorProjectPreview();
 	private _console = false;
 	private readonly _consoleLines: string[] = [];
 	private _layout = "Default";
@@ -426,7 +426,7 @@ export class EditorForm extends Form {
 	public async Play(): Promise<void> {
 		if (this._play !== "stopped") return;
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
-		if (!this._projectFile || typeof host?.projects?.PrepareGamePreview !== "function") {
+		if (!this._projectPreview.File || typeof host?.projects?.PrepareGamePreview !== "function") {
 			this.Status("Game preview is not available yet.");
 			return;
 		}
@@ -566,7 +566,7 @@ export class EditorForm extends Form {
 
 	private SyncPlay(): void {
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
-		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._play === "stopped" && this._projectFile !== null && typeof host?.projects?.PrepareGamePreview === "function");
+		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._play === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
 		this.Widget<ButtonController>("BtnStop").SetEnabled(this._play !== "stopped");
 		const pause = this.Widget<ButtonController>("BtnPause");
 		pause.Label = this._previewPaused ? "Resume" : "Pause";
@@ -1218,8 +1218,7 @@ export class EditorForm extends Form {
 		this.ClearLiveScene();
 		this._play = "stopped";
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
-		this._projectFile = null;
-		this._projectVersion++;
+		this._projectPreview.SetProject();
 		this._openSceneRequest++;
 		this._sceneFile = null;
 		this._types = [];
@@ -1345,8 +1344,7 @@ export class EditorForm extends Form {
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string): void {
 		if (!name) return;
 		this.Stop();
-		this._projectVersion++;
-		this._projectFile = typeof projectFile === "string" && projectFile.length > 0 ? projectFile : null;
+		this._projectPreview.SetProject(projectFile);
 		this.SyncPlay();
 		this._content = [...content];
 		this._source = [...source];
@@ -1356,14 +1354,8 @@ export class EditorForm extends Form {
 
 	/** Requests the game server for the current project from the desktop host. */
 	public async PrepareGamePreview(): Promise<string> {
-		const file = this._projectFile;
-		const version = this._projectVersion;
-		if (!file) throw new Error("Open a project before starting the game.");
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: (file: string) => Promise<string>; }; }; }).cse;
-		if (!host?.projects?.PrepareGamePreview) throw new Error("Game preview is not available in this host.");
-		const url = await host.projects.PrepareGamePreview(file);
-		if (this._projectVersion !== version) throw new Error("The project changed while the game was starting.");
-		return url;
+		return this._projectPreview.Prepare(host?.projects);
 	}
 
 	private List(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }
