@@ -10,12 +10,6 @@ import { fileURLToPath } from "node:url";
 import {
 	searchForWorkspaceRoot, type Plugin,
 } from "vite";
-import { ParseInputManifest } from "../Source/Engine/Input/InputActions.ts";
-import {
-	DefaultGraphics,
-	GraphicsPath,
-	ParseGraphicsPreferences,
-} from "../Source/Engine/Projects/GraphicsPreferences.ts";
 import {
 	type CsePlugin,
 	type CseProject,
@@ -35,6 +29,7 @@ import {
 	InstalledPluginsIn, type InstalledPlugin,
 } from "./InstalledPlugins.ts";
 import { DataUrl, ProjectDataHooks } from "./ProjectDataAssets.ts";
+import { InputManifestsOf, ProjectGraphics } from "./ProjectSettings.ts";
 import { RegistryPath } from "./Projects.ts";
 import {
 	CSharpProjectIn, ResolveProject, type ResolvedProject,
@@ -251,32 +246,6 @@ function PluginsSource(
 		);
 	}
 	return `export const InstalledPlugins = [${ plugins.join( ", " ) }];`;
-}
-
-/**
- * The project's input manifests, read now: a broken one fails the build, naming
- * it and its file.
- */
-function InputManifestsOf( directory: string, project: CseProject ): Record<
-	string,
-	unknown
-> {
-	return Object.fromEntries(
-		project.Input.Manifests.map( ( {
-			Id, Path,
-		} ) => {
-			const file = join( directory, Path );
-
-			try {
-				return [Id, ParseInputManifest( readFileSync( file, "utf8" ) )];
-			} catch ( error ) {
-				throw new Error(
-					`Input manifest "${ Id }" `
-					+ `(${ file }): ${ ( error as Error ).message }`,
-				);
-			}
-		} ),
-	);
 }
 
 const CoreSources = resolve(
@@ -635,10 +604,7 @@ export function ProjectModuleSource(
 		),
 	);
 
-	const graphicsFile = join( Directory, GraphicsPath );
-	const graphics = existsSync( graphicsFile )
-		? ParseGraphicsPreferences( readFileSync( graphicsFile, "utf8" ) )
-		: DefaultGraphics;
+	const graphics = ProjectGraphics( Directory );
 
 	return [
 		`export const Project = ${ Json( Project ) };`,
