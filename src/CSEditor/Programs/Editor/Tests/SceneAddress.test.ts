@@ -101,4 +101,18 @@ describe("explicit local entity ids", () => {
 		expect(first.Address()).toBeNull();
 		expect(first.Placement()).toEqual({ LocationId: "town", InstanceId: "east" });
 	});
+
+	it("keeps the current address when a replacement placement is invalid", () => {
+		const session = new EditorSession(Manifest);
+		expect(session.BindPlacement("town", "east")).toBe(true);
+		expect(session.BindPlacement("", "west")).toBe(false);
+		expect(session.BindPlacement("town", "")).toBe(false);
+		expect(session.BindPlacement("town", " west")).toBe(false);
+		expect(session.Address()).toEqual({ LocationId: "town", InstanceId: "east", LocalId: "lamp" });
+
+		session.Select("");
+		expect(session.PlaceInWorld("new")).toBe("Select an entity first.");
+		session.Select("Legacy");
+		expect(session.PlaceInWorld("")).toBe("That address needs an explicit id.");
+	});
 });

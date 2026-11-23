@@ -6,6 +6,7 @@ import { AddComponent, ComponentCatalog, type ComponentKind } from "./Components
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
 import { ReadScene, WriteScene, type TextComponent, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
+import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
 import { SceneWorldPose } from "./SceneWorldPose";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
@@ -68,8 +69,7 @@ export class EditorSession {
 	private readonly _undo: HistoryStep[] = [];
 	private readonly _redo: HistoryStep[] = [];
 	private _clip: TextEntity | null = null;
-	private _locationId = "";
-	private _instanceId = "";
+	private readonly _placement = new ScenePlacement();
 
 	public constructor(text: string | TextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		this.Scene = typeof text === "string" ? ReadScene(text).Scene ?? { Entities: [] } : text;
@@ -245,33 +245,20 @@ export class EditorSession {
 		return true;
 	}
 
-	/** The selected entity's explicit id. A placed copy also carries its location and instance. */
 	public Address(): { LocationId?: string; InstanceId?: string; LocalId: string; } | null {
-		const id = this.Entity()?.LocalId;
-		if (!id) return null;
-		if (!this._locationId) return { LocalId: id };
-		return { LocationId: this._locationId, InstanceId: this._instanceId, LocalId: id };
+		return this._placement.Address(this.Entity()?.LocalId);
 	}
 
-	/** Which placed copy is open. This is not written into the scene text. */
 	public Placement(): { LocationId: string; InstanceId: string; } | null {
-		if (!this._locationId) return null;
-		return { LocationId: this._locationId, InstanceId: this._instanceId };
+		return this._placement.Placement();
 	}
 
-	/** Opens this session as one placed copy. Blank or padded ids are refused. */
 	public BindPlacement(locationId: string, instanceId: string): boolean {
-		if (!locationId || locationId.trim() !== locationId) return false;
-		if (!instanceId || instanceId.trim() !== instanceId) return false;
-		this._locationId = locationId;
-		this._instanceId = instanceId;
-		return true;
+		return this._placement.BindPlacement(locationId, instanceId);
 	}
 
-	/** Leaves the placed copy and edits the shared scene text. */
 	public ClearPlacement(): void {
-		this._locationId = "";
-		this._instanceId = "";
+		this._placement.ClearPlacement();
 	}
 
 	/** Selects by the saved local id, not by the visible name or list index. */
@@ -282,18 +269,8 @@ export class EditorSession {
 		return true;
 	}
 
-	/**
-	 * Assigns an explicit id when this entity is placed in a world.
-	 * An entity that already has one keeps it. This does not run on ordinary load.
-	 */
 	public PlaceInWorld(localId: string): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		if (entity.LocalId) return entity.LocalId;
-		if (!localId || localId.trim() !== localId) return "That address needs an explicit id.";
-		if (this.Scene.Entities.some((entry) => entry.LocalId === localId)) return "That address is already used.";
-		entity.LocalId = localId;
-		return localId;
+		return AssignLocalId(this.Scene.Entities, this.Entity(), localId);
 	}
 
 	public Rows(): InspectorRow[] {
