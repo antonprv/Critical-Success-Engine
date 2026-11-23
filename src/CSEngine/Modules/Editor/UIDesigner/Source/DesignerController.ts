@@ -8,9 +8,10 @@ import type { KeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type GraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type GraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
-import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/ui";
+import { BuiltInWidgets, type WidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
+import { PlanClearProp, PlanSetDirective, PlanSetProp, PlanSetSlot } from "./DesignerWidgetProperties";
 import { DesignerHistory } from "./DesignerHistory";
 import { DesignerGraph } from "./DesignerGraph";
 import { ApplyWidgetDrag, type DragHandle } from "./DesignerDragGeometry";
@@ -343,12 +344,9 @@ export class DesignerController {
 
 	/** Sets a prop: one of the widget's own, of the right kind; on an open widget (Quasar's) any prop, as JSON. */
 	public SetProp(name: string, key: string, value: PropValue): boolean {
-		const node = this.Find(name);
-		const widget = node ? this.Widgets.Get(node.Type)! : undefined;
-		const definition = widget?.Props.find((prop) => prop.Key === key);
-		const valid = definition ? IsValidProp(definition, value) : widget?.OpenProps === true && key !== "" && IsJson(value);
-		if (!node || !valid) return false;
-		this.Mutate(() => { node.Props[key] = value; });
+		const edit = PlanSetProp(this.Find(name), this.Widgets, key, value);
+		if (!edit) return false;
+		this.Mutate(edit);
 		return true;
 	}
 
@@ -382,9 +380,9 @@ export class DesignerController {
 
 	/** Takes a prop out of an open widget (Quasar's): the component's own default applies again. */
 	public ClearProp(name: string, key: string): boolean {
-		const node = this.Find(name);
-		if (!node || !this.Widgets.Get(node.Type)!.OpenProps || !(key in node.Props)) return false;
-		this.Mutate(() => { delete node.Props[key]; });
+		const edit = PlanClearProp(this.Find(name), this.Widgets, key);
+		if (!edit) return false;
+		this.Mutate(edit);
 		return true;
 	}
 
@@ -400,30 +398,17 @@ export class DesignerController {
 
 	/** The slot of its parent a widget goes into; null or "default": the default one. */
 	public SetSlot(name: string, slot: string | null): boolean {
-		const node = this.Find(name);
-		const parent = this.ParentOf(name);
-		const slots = parent ? this.Widgets.Get(parent.Type)!.Slots : undefined;
-		if (!node || !slots || (slot !== null && !slots.includes(slot) && !slots.some((pattern) => SlotPattern(pattern).test(slot)))) return false;
-		this.Mutate(() => {
-			if (slot === null || slot === "default") delete node.Slot;
-			else node.Slot = slot;
-		});
+		const edit = PlanSetSlot(this.Find(name), this.ParentOf(name), this.Widgets, slot);
+		if (!edit) return false;
+		this.Mutate(edit);
 		return true;
 	}
 
 	/** Puts a directive on a widget ("ripple", "touch-swipe:mouse.left") with its value; undefined takes it off. */
 	public SetDirective(name: string, key: string, value: PropValue | undefined): boolean {
-		const node = this.Find(name);
-		if (!node || !/^[a-z][a-z-]*(:[\w-]+)?(\.[\w-]+)*$/.test(key) || (value !== undefined && !IsJson(value))) return false;
-		this.Mutate(() => {
-			const directives = { ...node.Directives };
-			// one entry per directive: another argument or modifiers replace the old ones
-			const base = key.split(/[:.]/)[0]!;
-			for (const old of Object.keys(directives)) if (old.split(/[:.]/)[0] === base) delete directives[old];
-			if (value !== undefined) directives[key] = value;
-			if (Object.keys(directives).length) node.Directives = directives;
-			else delete node.Directives;
-		});
+		const edit = PlanSetDirective(this.Find(name), key, value);
+		if (!edit) return false;
+		this.Mutate(edit);
 		return true;
 	}
 
@@ -561,9 +546,4 @@ export class DesignerController {
 	}
 
 	//#endregion
-}
-
-/** A slot name Quasar gives as a pattern ("body-cell-[name]"): any name in its place matches. */
-function SlotPattern(pattern: string): RegExp {
-	return new RegExp(`^${pattern.replace(/[.*+?^${}()|\\]/g, "\\$&").replace(/\\?\[[^\]]+\\?\]/g, "[\\w-]+")}$`);
 }
