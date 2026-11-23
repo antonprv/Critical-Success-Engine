@@ -30,7 +30,8 @@ import {
 	WriteLegacyPose,
 } from "../Math/WorldBasis";
 import {
-	LegacyBodyArgs, SpawnBodyCommand, type SpawnBodyArgs,
+	LegacyBodyArgs, SpawnBodyCommand, WriteBodyImpulse, WriteBodyVelocity,
+	type SpawnBodyArgs,
 } from "./PhysicsBodyCommands";
 import {
 	PhysicsRenderBindings,
@@ -62,6 +63,7 @@ export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
  */
 export class PhysicsService {
 	private readonly _transport: PhysicsCommandTransport;
+
 	private readonly _characterCommands: PhysicsCharacterCommands;
 
 	private readonly _states = new PhysicsEntityStates();
@@ -241,17 +243,17 @@ export class PhysicsService {
 
 	/** Blender world-space velocity (+X right, +Y forward, +Z up). */
 	public SetLinearVelocity( entityId: number, velocity: Vec3 ): void {
-		this._transport.Writer.Velocity(
-			PhysOpType.SetLinearVelocity, entityId,
-			velocity.X, velocity.Z, velocity.Y === 0 ? 0 : -velocity.Y,
+		WriteBodyVelocity(
+			this._transport.Writer, PhysOpType.SetLinearVelocity,
+			entityId, velocity, false,
 		);
 	}
 
 	/** Angular velocity about the Blender world axes, in radians per second. */
 	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
-		this._transport.Writer.Velocity(
-			PhysOpType.SetAngularVelocity, entityId,
-			velocity.X, velocity.Z, velocity.Y === 0 ? 0 : -velocity.Y,
+		WriteBodyVelocity(
+			this._transport.Writer, PhysOpType.SetAngularVelocity,
+			entityId, velocity, false,
 		);
 	}
 
@@ -261,28 +263,24 @@ export class PhysicsService {
 	public ApplyImpulse(
 		entityId: number, impulse: Vec3, worldOffsetFromCenterOfMass?: Vec3,
 	): void {
-		const offset = worldOffsetFromCenterOfMass;
-		const y = offset?.Y ?? 0;
-
-		this._transport.Writer.ApplyImpulse(
-			entityId, impulse.X, impulse.Z, impulse.Y === 0 ? 0 : -impulse.Y,
-			offset?.X ?? 0, offset?.Z ?? 0, y === 0 ? 0 : -y,
+		WriteBodyImpulse(
+			this._transport.Writer, entityId, impulse, false, worldOffsetFromCenterOfMass,
 		);
 	}
 
 	/** Version-1 compatibility; new callers use SetLinearVelocity. */
 	public SetLegacyLinearVelocity( entityId: number, velocity: Vec3 ): void {
-		this._transport.Writer.Velocity(
-			PhysOpType.SetLinearVelocity, entityId, velocity.X, velocity.Y,
-			velocity.Z,
+		WriteBodyVelocity(
+			this._transport.Writer, PhysOpType.SetLinearVelocity,
+			entityId, velocity, true,
 		);
 	}
 
 	/** Version-1 compatibility; new callers use SetAngularVelocity. */
 	public SetLegacyAngularVelocity( entityId: number, velocity: Vec3 ): void {
-		this._transport.Writer.Velocity(
-			PhysOpType.SetAngularVelocity, entityId, velocity.X, velocity.Y,
-			velocity.Z,
+		WriteBodyVelocity(
+			this._transport.Writer, PhysOpType.SetAngularVelocity,
+			entityId, velocity, true,
 		);
 	}
 
@@ -295,11 +293,8 @@ export class PhysicsService {
 		impulse: Vec3,
 		worldOffsetFromCenterOfMass?: Vec3,
 	): void {
-		const offset = worldOffsetFromCenterOfMass;
-
-		this._transport.Writer.ApplyImpulse(
-			entityId, impulse.X, impulse.Y, impulse.Z, offset?.X ?? 0,
-			offset?.Y ?? 0, offset?.Z ?? 0,
+		WriteBodyImpulse(
+			this._transport.Writer, entityId, impulse, true, worldOffsetFromCenterOfMass,
 		);
 	}
 

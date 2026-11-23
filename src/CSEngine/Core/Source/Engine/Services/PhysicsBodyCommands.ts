@@ -8,6 +8,8 @@ import type {
 	PhysicsCommand, PhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
+import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
+import type { Vec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
 import type { PhysicsRenderBinding } from "./PhysicsRenderBindings";
 import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
@@ -57,4 +59,30 @@ export function SpawnBodyCommand(
 			? { continuousDetection: args.continuousDetection }
 			: {} ),
 	};
+}
+
+/** Write linear or angular velocity in the worker's legacy basis. */
+export function WriteBodyVelocity(
+	writer: PhysicsCommandWriter,
+	operation: PhysOpType.SetLinearVelocity | PhysOpType.SetAngularVelocity,
+	entityId: number, velocity: Vec3, legacy: boolean,
+): void {
+	writer.Velocity(
+		operation, entityId, velocity.X, legacy ? velocity.Y : velocity.Z,
+		legacy ? velocity.Z : velocity.Y === 0 ? 0 : -velocity.Y,
+	);
+}
+
+export function WriteBodyImpulse(
+	writer: PhysicsCommandWriter, entityId: number, impulse: Vec3,
+	legacy: boolean, offset?: Vec3,
+): void {
+	const y = offset?.Y ?? 0;
+	const z = offset?.Z ?? 0;
+
+	writer.ApplyImpulse(
+		entityId, impulse.X, legacy ? impulse.Y : impulse.Z,
+		legacy ? impulse.Z : impulse.Y === 0 ? 0 : -impulse.Y,
+		offset?.X ?? 0, legacy ? y : z, legacy ? z : y === 0 ? 0 : -y,
+	);
 }
