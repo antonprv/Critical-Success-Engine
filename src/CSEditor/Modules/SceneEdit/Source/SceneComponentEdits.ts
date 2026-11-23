@@ -1,0 +1,161 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { Json } from "../../Inspector/Source/Expose";
+import { AddComponent, type ComponentKind } from "./Components";
+import type { InspectorRow } from "./InspectorRows";
+import type { SceneHistory } from "./SceneHistory";
+import type { TextComponent, TextEntity, TextScene } from "./SceneText";
+
+/** Applies component edits from the inspector and records their history. */
+export class SceneComponentEdits {
+	public constructor(
+		private readonly _scene: TextScene,
+		private readonly _selected: () => TextEntity | undefined,
+		private readonly _rows: () => InspectorRow[],
+		private readonly _history: SceneHistory,
+	) {}
+
+	public Edit(declared: string, text: string, label: string): string {
+		const value = ParseText(text);
+		if (value === undefined) return `${label} needs a number or text.`;
+		const slash = declared.indexOf("/");
+		const head = slash < 0 ? declared : declared.slice(0, slash);
+		const rest = slash < 0 ? [] : declared.slice(slash + 1).split("/");
+		const dot = head.lastIndexOf(".");
+		const type = head.slice(0, dot);
+		const field = head.slice(dot + 1);
+		const component = this._selected()?.Components.find((entry) => entry.Type === type);
+		if (!component) return "That field is not on this entity.";
+		if (rest.length > 0) {
+			const root = component.Props[field];
+			if (root === null || typeof root !== "object") return "That field is not on this entity.";
+		}
+		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		if (rest.length === 0) component.Props[field] = value;
+		else WriteAt(component.Props[field] as object, rest, value);
+		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		if (JSON.stringify(before) !== JSON.stringify(after)) {
+			this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
+		}
+		return `${label} set to ${text}`;
+	}
+
+	/** Copies the last item of an editable list, or adds an empty text item. */
+	public Append(declared: string): string {
+		const found = this.ListAt(declared, false);
+		if (typeof found === "string") return found;
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
+		let next: Json = "";
+		if (found.List.length > 0) {
+			try { next = JSON.parse(JSON.stringify(found.List[found.List.length - 1])) as Json; }
+			catch { return `${found.Name} cannot be extended.`; }
+		}
+		found.List.push(next);
+		this.Remember(found.Component, found.Type, declared, before);
+		return `${found.Name} extended`;
+	}
+
+	/** Removes one item from an editable list. */
+	public DropItem(declared: string): string {
+		const found = this.ListAt(declared, true);
+		if (typeof found === "string") return found;
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
+		found.List.splice(found.Index, 1);
+		this.Remember(found.Component, found.Type, declared, before);
+		return `${found.Name} removed`;
+	}
+
+	/** Finds an editable list. Item paths end with a numeric index. */
+	private ListAt(declared: string, item: boolean): string | {
+		Name: string;
+		Type: string;
+		Component: TextComponent;
+		List: Json[];
+		Index: number;
+	} {
+		if (!this._selected()) return "Select an entity first.";
+		const slash = declared.lastIndexOf("/");
+		const indexText = item ? declared.slice(slash + 1) : "";
+		const head = item ? declared.slice(0, slash) : declared;
+		if (item && (slash < 0 || !/^\d+$/.test(indexText))) return "That list is not on this entity.";
+		const row = this._rows().find((entry) => entry.Declared === (item ? declared : head));
+		if (!row) return "That list is not on this entity.";
+		if (item && !row.Drop) return `${row.Name} is visible and cannot be edited.`;
+		if (!item && !row.Append) return `${row.Name} is visible and cannot be extended.`;
+		const dot = head.lastIndexOf(".");
+		if (dot < 0) return "That list is not on this entity.";
+		const type = head.slice(0, dot);
+		const fieldPath = head.slice(dot + 1).split("/");
+		const component = this._selected()?.Components.find((entry) => entry.Type === type);
+		if (!component) return "That list is not on this entity.";
+		let cursor: unknown = component.Props[fieldPath[0]!];
+		for (let step = 1; step < fieldPath.length; step++) {
+			if (cursor === null || typeof cursor !== "object") return "That list is not on this entity.";
+			const key = fieldPath[step]!;
+			cursor = Array.isArray(cursor) ? cursor[Number(key)] : (cursor as Record<string, unknown>)[key];
+		}
+		if (!Array.isArray(cursor)) return "That list is not on this entity.";
+		const index = item ? Number(indexText) : -1;
+		if (item && (index < 0 || index >= cursor.length)) return "That list is not on this entity.";
+		return { Name: row.Name, Type: type, Component: component, List: cursor as Json[], Index: index };
+	}
+
+	/** Records one component snapshot when the list actually changed. */
+	private Remember(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
+		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		if (JSON.stringify(before) === JSON.stringify(after)) return;
+		this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
+	}
+
+	public Add(name: string, catalog: ComponentKind[]): string {
+		const entity = this._selected();
+		if (!entity) return "Select an entity first.";
+		const added = AddComponent(entity, catalog, name);
+		if (!added.Entity || added.Error) return added.Error ?? "That component was not added.";
+		const component = added.Entity.Components[added.Entity.Components.length - 1];
+		if (!component) return "That component was not added.";
+		const index = this._scene.Entities.findIndex((entry) => entry.Name === entity.Name);
+		this._scene.Entities[index] = added.Entity;
+		this._history.Record({ Kind: "add", Name: entity.Name, Component: component });
+		return `${name} added`;
+	}
+
+	/** Removes one component from the selected entity. Undo puts it back at the same index. */
+	public Remove(type: string): string {
+		const entity = this._selected();
+		if (!entity) return "Select an entity first.";
+		const index = entity.Components.findIndex((entry) => entry.Type === type);
+		if (index < 0) return "That component is not on this entity.";
+		const component = entity.Components[index]!;
+		entity.Components.splice(index, 1);
+		this._history.Record({
+			Kind: "remove",
+			Name: entity.Name,
+			Component: JSON.parse(JSON.stringify(component)) as TextComponent,
+			Index: index,
+		});
+		return `${type} removed`;
+	}
+}
+
+function WriteAt(root: object, path: string[], value: Json): void {
+	let cursor: unknown = root;
+	for (let index = 0; index < path.length - 1; index++) {
+		const key = path[index]!;
+		cursor = Array.isArray(cursor) ? cursor[Number(key)] : (cursor as Record<string, unknown>)[key];
+	}
+	const last = path[path.length - 1]!;
+	if (Array.isArray(cursor)) cursor[Number(last)] = value;
+	else (cursor as Record<string, Json>)[last] = value;
+}
+
+function ParseText(text: string): Json | undefined {
+	if (text === "true" || text === "false") return text === "true";
+	if (text !== "" && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+	if (text.startsWith("{") || text.startsWith("[")) {
+		try { return JSON.parse(text) as Json; }
+		catch { return undefined; }
+	}
+	return text;
+}
