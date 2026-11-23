@@ -24,7 +24,8 @@ import { ImportModel, ImportModelFolder, LoadFolderStore, RenameEntry, SaveFolde
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
-import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { EditorSceneDocuments } from "./EditorSceneDocuments";
+import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { Preferences } from "./Preferences";
@@ -107,8 +108,7 @@ export class EditorForm extends Form {
 	private _renameRequest = 0;
 	private _cameraRequest = 0;
 	private _snap = false;
-	private _sceneFile: SceneDocument | null = null;
-	private _openSceneRequest = 0;
+	private readonly _sceneDocuments = new EditorSceneDocuments();
 	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new EditorPluginTab();
@@ -146,7 +146,7 @@ export class EditorForm extends Form {
 			this._previewPause.Reset(false);
 			this.ClearPauseProp();
 			this.SyncPlay();
-			this._liveScene.Remember(this._sceneFile?.Text);
+			this._liveScene.Remember(this._sceneDocuments.Current?.Text);
 			this.RequestLivePoses(true);
 		});
 		this.On("GameHost", "previewResult", (result) => this.FinishPause(result as { id: number; ok: boolean }));
@@ -269,7 +269,7 @@ export class EditorForm extends Form {
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
 				{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
-				{ Id: "save-code", Label: "&Save", Shortcut: "Ctrl+S", Disabled: this._space !== "code" && !(this._space === "edit" && this._sceneFile) },
+				{ Id: "save-code", Label: "&Save", Shortcut: "Ctrl+S", Disabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current) },
 				{ Id: "scene-text", Label: "Scene as &text" },
 				{ Id: "design-window", Label: "Designer &window", Disabled: this._designPath === "" },
 			] },
@@ -482,7 +482,7 @@ export class EditorForm extends Form {
 	 * A missing reply keeps the last verified overlay. A mismatch removes it.
 	 */
 	private AcceptLivePoses(snapshot: unknown): void {
-		const matched = this._liveScene.Match(snapshot, this._sceneFile?.Text);
+		const matched = this._liveScene.Match(snapshot, this._sceneDocuments.Current?.Text);
 		if (matched === undefined) return;
 		if (!matched) { this.ClearLiveOverlay(); return; }
 		this._liveOverlay = true;
@@ -554,7 +554,7 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
 		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
-		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneFile);
+		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneDocuments.Current);
 		this.Status(plugin?.Label ?? selected!.Label);
 	}
 
@@ -966,7 +966,7 @@ export class EditorForm extends Form {
 		const request = JSON.parse(payload) as { Path: string; Name: string; };
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		const matches = (path: string): boolean => path === request.Path || (request.Path.endsWith("/") && path.startsWith(request.Path));
-		const openPaths = [this._sceneFile?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
+		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
 		const result = openPaths.some(matches) ? { Error: "Close the open document before renaming it." } : await RenameEntry(request.Path, request.Name);
 		if ("Path" in result) {
 			const renamed = (path: string): string => matches(path) ? result.Path + path.slice(request.Path.length) : path;
@@ -997,7 +997,7 @@ export class EditorForm extends Form {
 	}
 
 	public PlaceModel(path: string): void {
-		if (!this._sceneFile) { this.Status("Open a scene before adding a model."); return; }
+		if (!this._sceneDocuments.Current) { this.Status("Open a scene before adding a model."); return; }
 		if (!this._content.includes(path)) { this.Status("Choose a model in Content."); return; }
 		this.Status(this._session.PlaceModel(path));
 		this.ShowEntity();
@@ -1135,18 +1135,15 @@ export class EditorForm extends Form {
 
 	/** Opens an exact source document. An unsuccessful open leaves the active scene intact. */
 	public async OpenScene(path = ""): Promise<void> {
-		if (this._sceneFile?.Changed(this._session.Scene.Entities) && !window.confirm("This scene has unsaved changes. Discard them and open another scene?")) return;
-		const request = ++this._openSceneRequest;
-		this.Status("Opening scene...");
-		const result = await OpenSceneDocument(path);
-		if (request !== this._openSceneRequest) return;
-		if ("Error" in result) { this.Status(result.Error); return; }
-		this.LoadSceneFile(result);
+		if (this._sceneDocuments.Current?.Changed(this._session.Scene.Entities) && !window.confirm("This scene has unsaved changes. Discard them and open another scene?")) return;
+		await this._sceneDocuments.Open(path, () => this.Status("Opening scene..."), (result) => {
+			if ("Error" in result) this.Status(result.Error);
+			else this.LoadSceneFile(result);
+		});
 	}
 
 	public LoadSceneFile(file: SceneFile): void {
-		this._openSceneRequest++;
-		this._sceneFile = new SceneDocument(file);
+		this._sceneDocuments.Switch(file);
 		this._session = new EditorSession({ Entities: structuredClone(file.Entities) }, "", "");
 		this._session.SetTypes(this._types);
 		this.ShowEntity();
@@ -1157,11 +1154,11 @@ export class EditorForm extends Form {
 	}
 
 	public async SaveScene(): Promise<void> {
-		if (!this._sceneFile) { this.Status("Open a scene before saving."); return; }
-		const file = this._sceneFile;
+		if (!this._sceneDocuments.Current) { this.Status("Open a scene before saving."); return; }
+		const file = this._sceneDocuments.Current;
 		this.Status("Saving scene...");
 		const message = await file.Save(this._session.Scene.Entities);
-		if (this._sceneFile === file) this.Status(message);
+		if (this._sceneDocuments.Current === file) this.Status(message);
 	}
 
 	/** Startup has no sample project fallback when the host is unavailable. */
@@ -1172,8 +1169,7 @@ export class EditorForm extends Form {
 		this.ClearLiveScene();
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
-		this._openSceneRequest++;
-		this._sceneFile = null;
+		this._sceneDocuments.Switch();
 		this._types = [];
 		this._content = [];
 		this._source = [];
