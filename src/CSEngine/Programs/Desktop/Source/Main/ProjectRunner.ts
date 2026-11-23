@@ -5,12 +5,12 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { basename, dirname, extname, join } from "node:path";
-import { Task, TaskCompletionSource } from "@cse/task";
 import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { PackageApp, PackageInWsl, type PackageOptions } from "./Packager";
-import { Pnpm, ProjectDevServers } from "./ProjectDevServers";
+import { ProjectDevServers } from "./ProjectDevServers";
 import { ServeDirectory } from "./ProjectStaticServer";
 
+import { RunBuildCommand } from "./ProjectBuildCommand";
 import { WriteElectronShell } from "./ProjectElectronShell";
 
 export {
@@ -218,7 +218,7 @@ export class ProjectRunner {
 	/** The engine's site with the Core's Vite into a folder (its modes: development, test - hardened, with the console - and production). */
 	private async BuildSite(file: string, directory: string, configuration: BuildConfiguration, platform: "Web" | "Desktop"): Promise<void> {
 		const modeArguments = configuration === "Dev" ? ["--mode", "development"] : configuration === "Test" ? ["--mode", "test"] : [];
-		await this.Exec(["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform });
+		await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform }, this._options.CoreDirectory);
 		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
 	}
 
@@ -236,7 +236,7 @@ export class ProjectRunner {
 	/** A program's three passes (the page, main, preload) into the folder, with @cse/program's Vite. */
 	private async BuildProgram(file: string, directory: string, configuration: BuildConfiguration): Promise<void> {
 		const env = { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_CONFIGURATION: configuration };
-		for (const pass of [[], ["--mode", "main"], ["--mode", "preload"]]) await this.Exec(["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
+		for (const pass of [[], ["--mode", "main"], ["--mode", "preload"]]) await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
 	}
 
 	/**
@@ -249,7 +249,7 @@ export class ProjectRunner {
 		const url = await this._devServers.Start(file, this.ProgramDirectory, ["exec", "vite", ...ProgramConfig], env);
 		for (const pass of [["--mode", "main"], ["--mode", "preload"]]) {
 			if (this._disposed) throw new Error("The project runner is closed");
-			await this.Exec(["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
+			await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...ProgramConfig, ...pass], env, this.ProgramDirectory);
 		}
 		if (this._disposed) throw new Error("The project runner is closed");
 		const name = basename(file, ".cseproject");
@@ -257,22 +257,5 @@ export class ProjectRunner {
 		const child = this._spawn(this._options.ElectronPath ?? process.execPath, [shell], { cwd: shell, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, CSE_PROGRAM_URL: url }, stdio: "ignore", detached: true });
 		child.once("error", () => undefined);
 		child.unref();
-	}
-
-	/** Runs `pnpm <args>` in the Core (or `cwd`); fails with the end of its output. */
-	private Exec(args: string[], env: Record<string, string>, cwd = this._options.CoreDirectory): Task {
-		const exited = new TaskCompletionSource();
-		const done = (): boolean => exited.TrySetResult();
-		const fail = (error: Error): boolean => exited.TrySetError(error);
-		{
-			const child = this._spawn(Pnpm, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32" });
-			let tail = "";
-			const keep = (chunk: Buffer): void => { tail = (tail + chunk.toString()).slice(-2000); };
-			child.stdout?.on("data", keep);
-			child.stderr?.on("data", keep);
-			child.once("error", (error) => fail(new Error(`Could not start pnpm: ${error.message}`)));
-			child.once("exit", (code) => (code === 0 ? done() : fail(new Error(`The build failed (exit code ${code}):\n${tail.trim()}`))));
-		}
-		return exited.Task;
 	}
 }
