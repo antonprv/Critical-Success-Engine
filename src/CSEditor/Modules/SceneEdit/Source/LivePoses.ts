@@ -87,7 +87,7 @@ export function ApplyLiveMarks(
 ): ViewportMark[] {
 	if (!poses || (poses.length === 0 && !hideMissing)) return [...marks];
 	const byName = new Map(poses.map((pose) => [pose.Name, pose]));
-	const shown = marks.map((mark) => {
+	const shown = marks.map<ViewportMark>((mark) => {
 		const pose = byName.get(mark.Name);
 		if (!pose) return { ...mark };
 		return {
