@@ -2,8 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ConsoleManager, ConsoleOutput } from "./ConsoleManager";
-import { FormatBytes, Stats } from "./ConsoleStats";
+import { Stats } from "./ConsoleStats";
 import type { ConsoleTrace } from "./ConsoleTrace";
+import { RegisterMemoryCommands } from "./ConsoleMemoryCommands";
 import type { DevConsoleHost } from "./DevConsole";
 
 export function RegisterConsoleCommands(
@@ -54,30 +55,7 @@ export function RegisterConsoleCommands(
 			output, "fpschart",
 		),
 	} );
-	manager.AddCommand( {
-		Name: "MemReport",
-		Help:
-			"Prints every thread's memory (JS heap, WASM, GPU objects, "
-				+ "counts).",
-		Execute: ( _, output ) => void MemReport( host, output ),
-	} );
-	manager.AddCommand( {
-		Name: "obj",
-		Help: "obj gc: collects garbage now (where the host can).",
-		Arguments: [{ Name: "gc", Help: "Collect garbage." }],
-		Execute: ( args, output ) => {
-			if ( ( args[0] ?? "" ).toLowerCase() !== "gc" ) {
-				output.Log( "Usage: obj gc" );
-				return;
-			}
-			void CollectGarbage( host, output );
-		},
-	} );
-	manager.AddCommand( {
-		Name: "gc.CollectGarbage",
-		Help: "Collects garbage now (where the host can).",
-		Execute: ( _, output ) => void CollectGarbage( host, output ),
-	} );
+	RegisterMemoryCommands( manager, host );
 	manager.AddCommand( {
 		Name: "help",
 		Help: "Lists every console command and variable.",
@@ -136,28 +114,4 @@ export function RegisterConsoleCommands(
 		Help: "Definition of a hitchy frame (in ms).",
 		Value: ( 1000 / 60 ).toFixed( 2 ),
 	} );
-}
-
-async function MemReport( host: DevConsoleHost, output: ConsoleOutput ): Promise<void> {
-	output.Log( "MemReport: begin" );
-	for ( const { Thread, Gauges } of await host.Hub.Memory() ) {
-		output.Log( `[${ Thread }]` );
-		for ( const [name, value] of Object.entries( Gauges ) ) {
-			output.Log(
-				" "
-					+ ` ${ name }: ${ name.startsWith( "Memory." ) ? FormatBytes( value ) : value }`,
-			);
-		}
-	}
-	output.Log( "MemReport: end" );
-}
-
-async function CollectGarbage( host: DevConsoleHost, output: ConsoleOutput ): Promise<void> {
-	const collected = await host.CollectGarbage?.() ?? false;
-
-	output.Log(
-		collected
-			? "Collecting garbage: done."
-			: "Collecting garbage: this browser does not let a page ask for it.",
-	);
 }
