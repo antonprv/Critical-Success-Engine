@@ -28,7 +28,8 @@ import { EditorFolderColors } from "./EditorFolderColors";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { EditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
-import { DocumentWidgets, type TypeBody } from "../ProjectServe";
+import type { TypeBody } from "../ProjectServe";
+import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
@@ -852,16 +853,14 @@ export class EditorForm extends Form {
 	}
 
 	private ShowDesignText(path: string, text: string): void {
-		const document = DocumentWidgets(text);
-		if (!document) return;
-		this.Widget<ProjectProp>("DesignPreview").SetProp("path", path);
-		this.Widget<ProjectProp>("DesignPreview").SetProp("title", document.Title);
-		this.Widget<ProjectProp>("DesignPreview").SetProp("widgets", JSON.stringify(document.Widgets));
-		this.Widget<ProjectProp>("DesignPreview").SetProp("layout", text);
+		const props = BuildDesignerPreview(path, text);
+		if (!props) return;
+		const preview = this.Widget<ProjectProp>("DesignPreview");
+		for (const [key, value] of Object.entries(props)) preview.SetProp(key, value);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("path", path);
 		this._designPath = path;
 		this.Menu.Find("design-window")!.Disabled = false;
-		this.Status(document.Title);
+		this.Status(props.title);
 	}
 
 	/** Shows the current scene fixture text in the Code workspace. */
