@@ -1,0 +1,36 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { Task } from "@cse/task";
+import { SyncTracker } from "../Core/SyncTracker";
+
+/** Tracks worker acknowledgments and gates snapshots during world resets. */
+export class PhysicsWorldSync {
+	private readonly _tracker = new SyncTracker();
+
+	private _resets = 0;
+
+	public constructor( private readonly _send: ( token: number ) => void ) {
+	}
+
+	public get AwaitingReset(): boolean {
+		return this._resets > 0;
+	}
+
+	public Begin(): Task {
+		return this._tracker.Begin( this._send );
+	}
+
+	public async BeginReset(): Promise<void> {
+		this._resets++;
+		try {
+			await this.Begin();
+		} finally {
+			this._resets--;
+		}
+	}
+
+	public Acknowledge( token: number ): void {
+		this._tracker.Acknowledge( token );
+	}
+}

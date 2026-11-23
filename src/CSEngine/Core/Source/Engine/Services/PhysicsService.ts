@@ -22,7 +22,7 @@ import type {
 import {
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
-import { SyncTracker } from "../Core/SyncTracker";
+import { PhysicsWorldSync } from "./PhysicsWorldSync";
 import type { Vec3, Vec3Tuple } from "../Math/Vec3";
 import { StoredVec3 } from "../Core/TransformStore";
 import {
@@ -83,9 +83,7 @@ export class PhysicsService {
 
 	private readonly _pendingQueries = new PhysicsPendingQueries();
 
-	private readonly _sync = new SyncTracker();
-
-	private _awaitingReset = false;
+	private readonly _sync: PhysicsWorldSync;
 
 	private readonly _gravity = { Poses: new Float64Array( 3 ) };
 
@@ -140,6 +138,9 @@ export class PhysicsService {
 	public constructor( port: MessagePort, remote = false ) {
 		this.LegacyGravity.Set( ...DefaultGravity );
 		this._transport = new PhysicsCommandTransport( port, remote );
+		this._sync = new PhysicsWorldSync(
+			( token ) => this._transport.Writer.Sync( token ),
+		);
 		this._bodyPoses = new PhysicsBodyPoseCommands( this._transport.Writer );
 		this._characterCommands = new PhysicsCharacterCommands( this._transport.Writer );
 	}
@@ -523,15 +524,10 @@ export class PhysicsService {
 		if ( this.Failed ) {
 			return;
 		} // nobody to reset (and nobody to acknowledge)
-		this._awaitingReset = true;
-
 		this.Enqueue( { operation: PhysOpType.ResetWorld, settings } );
-		const acknowledged = this._sync.Begin(
-			( token ) => this._transport.Writer.Sync( token ),
-		);
+		const acknowledged = this._sync.BeginReset();
 		this.Flush();
 		await acknowledged;
-		this._awaitingReset = false;
 	}
 
 	/**
@@ -542,9 +538,7 @@ export class PhysicsService {
 		if ( this.Failed ) {
 			return Task.CompletedTask;
 		}
-		const acknowledged = this._sync.Begin(
-			( token ) => this._transport.Writer.Sync( token ),
-		);
+		const acknowledged = this._sync.Begin();
 		this.Flush();
 		return acknowledged;
 	}
@@ -587,7 +581,7 @@ export class PhysicsService {
 			case PhysState.Step:
 				this._transport.ReturnCommands( message.buffers );
 				// Snapshots racing past a world reset belong to the old world.
-				if ( this._awaitingReset ) {
+				if ( this._sync.AwaitingReset ) {
 					break;
 				}
 				this.ApplySnapshot( message );
