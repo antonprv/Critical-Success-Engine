@@ -3,13 +3,14 @@
 
 import { FMath } from "@cse/fastmath";
 import { EventHub } from "@cse/ui";
-import { EmptySkin, PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
+import { PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
 import type { KeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type GraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type GraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
 import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/ui";
 import { DesignerGraph } from "./DesignerGraph";
+import { ClearSkinStyle, ReplaceSkin, WriteSkinStyle } from "./DesignerSkinEdits";
 export const enum DesignerMode {
 	Design = "design",
 	Preview = "preview",
@@ -504,38 +505,19 @@ export class DesignerController {
 
 	/** Replaces the layout's skin with a copy of the given one (a preset stays untouched), or removes it. */
 	public SetSkin(skin: Skin | null): void {
-		this.Mutate(() => {
-			if (skin) this._layout.Skin = JSON.parse(JSON.stringify(skin)) as Skin;
-			else delete this._layout.Skin;
-		});
+		this.Mutate(() => ReplaceSkin(this._layout, skin));
 	}
 
 	/** Sets (or, with undefined, removes) one field of a part's style in one state; false for states the part doesn't have. */
 	public SetSkinStyle<K extends keyof PartStyle>(part: SkinPart, state: SkinState, field: K, value: PartStyle[K] | undefined): boolean {
 		if (!PartInfo[part].States[state]) return false;
-		this.Mutate(() => {
-			const skin = this._layout.Skin ??= EmptySkin();
-			const style = (skin.Parts[part] ??= {})[state] ??= {};
-			if (value === undefined) delete style[field];
-			else style[field] = value;
-			this.PruneSkin(part, state);
-		});
+		this.Mutate(() => WriteSkinStyle(this._layout, part, state, field, value));
 		return true;
 	}
 
 	public ClearSkinState(part: SkinPart, state: SkinState): void {
 		if (!this._layout.Skin?.Parts[part]?.[state]) return;
-		this.Mutate(() => {
-			delete this._layout.Skin!.Parts[part]![state];
-			this.PruneSkin(part, state);
-		});
-	}
-
-	/** Empty states and parts are dropped, so the skin file only holds what was really styled. */
-	private PruneSkin(part: SkinPart, state: SkinState): void {
-		const parts = this._layout.Skin!.Parts;
-		if (parts[part]![state] && Object.keys(parts[part]![state]!).length === 0) delete parts[part]![state];
-		if (Object.keys(parts[part]!).length === 0) delete parts[part];
+		this.Mutate(() => ClearSkinStyle(this._layout.Skin!, part, state));
 	}
 
 	//#endregion

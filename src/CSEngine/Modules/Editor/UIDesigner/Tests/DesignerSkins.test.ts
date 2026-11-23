@@ -22,6 +22,10 @@ describe("skins in the designer", () => {
 		designer.Undo();
 		expect(designer.Layout.Skin!.Parts.button!.hover!.Sprite).toBeDefined();
 
+		designer.SetSkinStyle(SkinPart.Button, SkinState.Normal, "Background", "#000");
+		designer.ClearSkinState(SkinPart.Button, SkinState.Hover);
+		expect(designer.Layout.Skin!.Parts.button).toEqual({ normal: { Background: "#000" } });
+
 		designer.SetSkin(SkinPresets[1]!);
 		expect(designer.Layout.Skin!.Id).toBe("grimoire");
 		expect(designer.Layout.Skin).not.toBe(SkinPresets[1]); // a copy: editing never changes the preset
