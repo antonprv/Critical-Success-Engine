@@ -1,0 +1,8 @@
+{
+	"name": "@cse/compiled-maps",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": { ".": "./Source/Index.ts" },
+	"dependencies": { "@cse/datastream": "workspace:*" }
+}

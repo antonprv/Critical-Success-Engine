@@ -536,6 +536,9 @@ export class MessagePackReader {
 	}
 
 	private Array( count: number ): unknown[] {
+		if ( count > this._bytes.length - this.Offset ) {
+			throw new RangeError( "MessagePack array exceeds remaining bytes" );
+		}
 		const array = new Array<unknown>( count );
 
 		for ( let i = 0; i < count; i++ ) {

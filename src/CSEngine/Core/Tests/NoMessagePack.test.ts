@@ -49,6 +49,8 @@ const Allowed = new Set( [
 	"Core/Source/Engine/Storage/SettingsStorage.ts",
 	// the profiler's files: a release build writes them binary
 	"Core/Source/Engine/Diagnostics/CseTrace.ts",
+	// prepared map geometry read from .cselevelbin files
+	"Modules/Engine/CompiledMaps/Source/Index.ts",
 ] );
 
 // an import of the codec from @cse/datastream

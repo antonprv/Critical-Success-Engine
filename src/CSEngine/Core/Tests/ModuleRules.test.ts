@@ -281,7 +281,7 @@ describe( "a build's rules", () => {
 			expect( EngineModuleEntries.map( ( module ) => module.Name ) )
 				.toEqual( [
 					...All, "WorldData", "WorldRuntime", "AIFacts", "AIExecution",
-					"Navigation", "NavAir", "WorldPartition",
+					"Navigation", "NavAir", "WorldPartition", "CompiledMaps",
 				] );
 		},
 	);

@@ -75,6 +75,9 @@ export const ProjectOptions = {
  * templates, which import these.
  */
 export const EngineAliases = {
+	"@cse/compiled-maps": resolve(
+		RootDirectory, "../Modules/Engine/CompiledMaps/Source/Index.ts",
+	),
 	"@cse/world-partition": resolve(
 		RootDirectory, "../Modules/Engine/WorldPartition/Source/Index.ts",
 	),
