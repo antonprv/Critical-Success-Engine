@@ -16,6 +16,7 @@ import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
 import { OpenDetachedPlugin } from "./EditorDetachedPlugin";
+import { ResolveToolRoute } from "./EditorToolRoute";
 import { EditorPluginTab } from "./EditorPluginTab";
 import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
@@ -587,27 +588,33 @@ export class EditorForm extends Form {
 
 	/** Palette visibility never determines whether a tool can be launched. */
 	public OpenTool(id: string): void {
-		if (id === "design" || id === "code") {
-			if (this.WorkspaceOn(id)) { this.ShowWorkspace(id); return; }
-			const design = id === "design";
-			this.OpenToolDialog(design ? "UI Designer" : "Code", design ? "DetachedDesigner" : "DetachedCode", design ? "project:DesignerHost" : "project:CodeHost", {
-				shown: true, path: design ? this._designPath : this._codePath, themeIndex: String(this.ThemeIndex()), fontSize: String(this.Settings.Get("Editor.FontSize", 14)), dark: ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true,
-				...design ? { menuTarget: "" } : {},
-			});
-			return;
+		const route = ResolveToolRoute(
+			id, PluginCatalog, this._pluginTab,
+			(key) => this.WorkspaceOn(key), (key) => this.PluginOn(key), (key) => this.PluginPinned(key),
+		);
+		if (!route) return;
+		switch (route.Kind) {
+			case "workspace": this.ShowWorkspace(route.Id); return;
+			case "built-in": {
+				const design = route.Id === "design";
+				const { Title, Name, Type } = route.Window;
+				this.OpenToolDialog(Title, Name, Type, {
+					shown: true, path: design ? this._designPath : this._codePath, themeIndex: String(this.ThemeIndex()), fontSize: String(this.Settings.Get("Editor.FontSize", 14)), dark: ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true,
+					...design ? { menuTarget: "" } : {},
+				});
+				return;
+			}
+			case "disabled": this.Status(`Enable ${route.Label} in Project Preferences.`); return;
+			case "plugin-tab":
+				this.OpenToolDialog(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: route.Text });
+				this._toolPluginId = route.Plugin.Id;
+				return;
+			case "plugin":
+				OpenDetachedPlugin(route.Plugin, (text) => {
+					this.OpenToolDialog(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text });
+					return this._toolDocument;
+				}, (text) => this.Status(text));
 		}
-		const plugin = PluginCatalog.find((entry) => entry.Id === id.replace(/^plugin-/, ""));
-		if (!plugin) return;
-		if (!this.PluginOn(plugin.Id)) { this.Status(`Enable ${plugin.Label} in Project Preferences.`); return; }
-		if (this._pluginTab) {
-			if (this.PluginPinned(plugin.Id)) this.ShowWorkspace(this._pluginTab.Id);
-			else { this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: this._pluginTab.Text }); this._toolPluginId = plugin.Id; }
-			return;
-		}
-		OpenDetachedPlugin(plugin, (text) => {
-			this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text });
-			return this._toolDocument;
-		}, (text) => this.Status(text));
 	}
 
 	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>): void {
