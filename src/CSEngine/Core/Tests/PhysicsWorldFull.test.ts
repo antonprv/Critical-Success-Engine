@@ -175,6 +175,29 @@ describe(
 			}
 		} );
 
+		it( "uses the new coordinate basis after a reset in the batch", () => {
+			const { bridge, apply } = Setup();
+			const sweep: PhysicsCommand = {
+				operation: PhysOpType.Query, queryId: 1,
+				query: {
+					type: PhysQueryType.SweepSphere, origin: [2, 3, -4],
+					direction: [0, 0, -1], maxDistance: 10, radius: 0.25,
+					layer: 1, mask: -1,
+				},
+			};
+
+			apply( sweep, {
+				operation: PhysOpType.ResetWorld,
+				settings: {
+					gravity: [0, -10, 0], zUp: true,
+					legacyGameCoordinates: true,
+				},
+			}, sweep );
+			expect( bridge.SweepSphereCast.mock.calls.map(
+				( call ) => call.slice( 0, 6 ),
+			) ).toEqual( [[2, 3, -4, 0, 0, -1], [2, 4, 3, 0, 1, 0]] );
+		} );
+
 		it( "teleports a rendered body in both coordinate bases", () => {
 			const { world, bridge, apply, spawn } = Setup( true );
 

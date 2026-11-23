@@ -1,0 +1,210 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { Logger } from "../../Logging/Logger";
+import { PhysOpType, PhysQueryType, PhysState } from "../Common/CommonEnums";
+import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
+import type {
+	PhysicsCommand,
+	PhysicsToGameLogicMessage,
+	PhysicsWorldSettingsDescriptor,
+} from "../Protocol/PhysicsGameLogicProtocol";
+import { RotateLegacyCommand } from "./PhysicsBasis";
+import type { BodyEntry, PhysicsBodies } from "./PhysicsBodies";
+import type { PhysicsCharacters } from "./PhysicsCharacters";
+import type { PhysicsQueries } from "./PhysicsQueries";
+
+interface WorldCommands {
+	IsZUp(): boolean;
+	UsesLegacyCoordinates(): boolean;
+	CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void;
+	SetSdfChunk(
+		command: Extract<PhysicsCommand, { operation: PhysOpType.SdfChunk; }>,
+		rotation: number,
+	): void;
+	RemoveSdfChunk( key: string ): void;
+	AdvanceRenderVersion( version: number ): void;
+}
+
+/** Walks command batches and routes commands in wire order. */
+export class PhysicsCommandDispatcher {
+	public constructor(
+		private readonly _bodies: PhysicsBodies,
+		private readonly _characters: PhysicsCharacters<BodyEntry>,
+		private readonly _queries: PhysicsQueries,
+		private readonly _world: WorldCommands,
+	) {
+	}
+
+	/**
+	 * Commands as objects (tests, tools): written into a batch and applied as
+	 * the game logic's are.
+	 */
+	public ApplyCommands(
+		commands: PhysicsCommand[],
+		reply: ( message: PhysicsToGameLogicMessage ) => void,
+	): void {
+		const writer = new PhysicsCommandWriter();
+
+		for ( const command of commands ) {
+			writer.Write( command );
+		}
+		this.ApplyBatch( writer.Data, writer.Length, writer.Objects, reply );
+	}
+
+	/**
+	 * A frame's commands (`length` doubles of `data`, the PhysicsCommandBuffer
+	 * layout; `objects` - the rare ones it names), read in place. `reply`
+	 * receives what travels back at once: the sync acks, and the answers to
+	 * the queries (one message for all of them, at the end).
+	 */
+	public ApplyBatch(
+		data: Float64Array,
+		length: number,
+		objects: readonly PhysicsCommand[] | null,
+		reply: ( message: PhysicsToGameLogicMessage ) => void,
+	): void {
+		let object = 0;
+		let i = 0;
+
+		this._queries.Reset();
+		while ( i < length ) {
+			const operation = data[i] as PhysOpType;
+			const size = PhysicsCommandDispatcher.CommandSize(
+				operation, data, i,
+			);
+
+			try {
+				if ( size === 1 ) {
+					this.ApplyObject( objects![object++]! );
+				} else {
+					if ( this._world.UsesLegacyCoordinates() ) {
+						RotateLegacyCommand( operation, data, i + 1 );
+					}
+					this.ApplyCommand( operation, data, i + 1, reply );
+				}
+			} catch ( error ) {
+				Logger.LogException(
+					error,
+					`[PhysicsWorld] command ${ String( operation ) } failed:`,
+				);
+			}
+			i += size;
+		}
+		this._queries.SendAnswers( reply );
+	}
+
+	/**
+	 * Doubles a command takes (with its opcode); 1 - a rare one, the next of
+	 * the batch's objects.
+	 */
+	private static CommandSize(
+		operation: PhysOpType,
+		data: Float64Array,
+		at: number,
+	): number {
+		switch ( operation ) {
+			case PhysOpType.RemoveBody:
+			case PhysOpType.Sync:
+				return 2;
+			case PhysOpType.SetPose:
+			case PhysOpType.SetKinematicTarget:
+				return 9;
+			case PhysOpType.SetLinearVelocity:
+			case PhysOpType.SetAngularVelocity:
+				return 5;
+			case PhysOpType.ApplyImpulse:
+				return 8;
+			case PhysOpType.SetAwake:
+				return 3;
+			case PhysOpType.MoveCharacter:
+				return 11;
+			case PhysOpType.CharacterIntent:
+				return 12;
+			case PhysOpType.Query:
+				return data[at + 2] === PhysQueryType.AwakeState ? 4 : 14;
+			default:
+				return 1;
+		}
+	}
+
+	/** One command of a batch; its fields start at `at` (after the opcode). */
+	private ApplyCommand(
+		operation: PhysOpType,
+		d: Float64Array,
+		at: number,
+		reply: ( message: PhysicsToGameLogicMessage ) => void,
+	): void {
+		switch ( operation ) {
+			case PhysOpType.RemoveBody:
+				this._bodies.RemoveBody( d[at]!, this._characters );
+				break;
+			case PhysOpType.SetPose:
+				this._bodies.Teleport(
+					d[at]!, d, at + 1, this._characters,
+					this._world.IsZUp(), this._world.UsesLegacyCoordinates(),
+				);
+				break;
+			case PhysOpType.SetKinematicTarget:
+			case PhysOpType.SetLinearVelocity:
+			case PhysOpType.SetAngularVelocity:
+			case PhysOpType.ApplyImpulse:
+			case PhysOpType.SetAwake:
+				this._bodies.ApplyMotion( operation, d, at );
+				break;
+			case PhysOpType.MoveCharacter:
+				this._characters.QueueCharacterMove( d, at );
+				break;
+			case PhysOpType.CharacterIntent:
+				this._characters.SetIntent( d, at );
+				break;
+			case PhysOpType.Query:
+				this._queries.RunQuery(
+					d, at,
+					this._world.IsZUp(), this._world.UsesLegacyCoordinates(),
+				);
+				break;
+			case PhysOpType.Sync:
+				// the queries before it are answered before it
+				this._queries.SendAnswers( reply );
+				reply( { state: PhysState.SyncAck, token: d[at]! } );
+				break;
+		}
+	}
+
+	/** A rare command, as it came. */
+	private ApplyObject( command: PhysicsCommand ): void {
+		switch ( command.operation ) {
+			case PhysOpType.SpawnBody:
+				this._bodies.SpawnBody(
+					command, this._characters,
+					this._world.IsZUp(), this._world.UsesLegacyCoordinates(),
+				);
+				this._world.AdvanceRenderVersion( command.renderVersion ?? 0 );
+				break;
+			case PhysOpType.BindRenderPose: {
+				this._bodies.BindRenderPose(
+					command.entityId, command.renderSlot, command.renderVersion,
+				);
+				this._world.AdvanceRenderVersion( command.renderVersion );
+				break;
+			}
+			case PhysOpType.SetCharacterMover:
+				this._characters.SetCharacterMover(
+					command.entityId, command.mover,
+				);
+				break;
+			case PhysOpType.ResetWorld:
+				this._world.CreateWorld( command.settings );
+				break;
+			case PhysOpType.SdfChunk:
+				this._world.SetSdfChunk(
+					command, Number( this._world.UsesLegacyCoordinates() ),
+				);
+				break;
+			case PhysOpType.RemoveSdfChunk:
+				this._world.RemoveSdfChunk( command.key );
+				break;
+		}
+	}
+}

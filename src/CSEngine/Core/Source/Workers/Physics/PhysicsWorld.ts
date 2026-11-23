@@ -9,21 +9,16 @@ import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
 import {
 	PhysObjectKind,
 	PhysOpType,
-	PhysQueryType,
-	PhysState,
 } from "../Common/CommonEnums";
 import type {
 	PhysicsCommand,
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
-import {
-	RotateLegacyCommand,
-} from "./PhysicsBasis";
 import { PhysicsBodies, type BodyEntry } from "./PhysicsBodies";
 import { PhysicsCharacters } from "./PhysicsCharacters";
+import { PhysicsCommandDispatcher } from "./PhysicsCommandDispatcher";
 import { PhysicsQueries } from "./PhysicsQueries";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
@@ -83,6 +78,8 @@ export class PhysicsWorld {
 
 	private readonly _queries: PhysicsQueries;
 
+	private readonly _commands: PhysicsCommandDispatcher;
+
 	private readonly _snapshots = new PhysicsStepSnapshots();
 
 	private readonly _rows = new PhysicsStepRows( this._snapshots );
@@ -105,6 +102,20 @@ export class PhysicsWorld {
 			( body, x, y, z, qx, qy, qz, qw ) => this._bodies.SetPoseAwake(
 				body, x, y, z, qx, qy, qz, qw,
 			),
+		);
+		this._commands = new PhysicsCommandDispatcher(
+			this._bodies, this._characters, this._queries,
+			{
+				IsZUp: () => this._zUp,
+				UsesLegacyCoordinates: () => this._legacyGameCoordinates,
+				CreateWorld: ( settings ) => this.CreateWorld( settings ),
+				SetSdfChunk: ( command, rotation ) =>
+					this.SetSdfChunk( command, rotation ),
+				RemoveSdfChunk: ( key ) => this.RemoveSdfChunk( key ),
+				AdvanceRenderVersion: ( version ) => {
+					this._renderVersion = Math.max( this._renderVersion, version );
+				},
+			},
 		);
 	}
 
@@ -247,175 +258,23 @@ export class PhysicsWorld {
 
 	//#region Commands
 
-	/**
-	 * Commands as objects (tests, tools): written into a batch and applied as
-	 * the game logic's are.
-	 */
 	public ApplyCommands(
 		commands: PhysicsCommand[],
 		reply: ( message: PhysicsToGameLogicMessage ) => void,
 	): void {
-		const writer = new PhysicsCommandWriter();
-
-		for ( const command of commands ) {
-			writer.Write( command );
-		}
-		this.ApplyBatch( writer.Data, writer.Length, writer.Objects, reply );
+		this._commands.ApplyCommands( commands, reply );
 	}
 
-	/**
-	 * A frame's commands (`length` doubles of `data`, the PhysicsCommandBuffer
-	 * layout; `objects` - the rare ones it names), read in place. `reply`
-	 * receives what travels back at once: the sync acks, and the answers to
-	 * the queries (one message for all of them, at the end).
-	 */
 	public ApplyBatch(
 		data: Float64Array,
 		length: number,
 		objects: readonly PhysicsCommand[] | null,
 		reply: ( message: PhysicsToGameLogicMessage ) => void,
 	): void {
-		let object = 0;
-		let i = 0;
-
-		this._queries.Reset();
-		while ( i < length ) {
-			const operation = data[i] as PhysOpType;
-			const size = PhysicsWorld.CommandSize( operation, data, i );
-
-			try {
-				if ( size === 1 ) {
-					this.ApplyObject( objects![object++]! );
-				} else {
-					if ( this._legacyGameCoordinates ) {
-						RotateLegacyCommand( operation, data, i + 1 );
-					}
-					this.ApplyCommand( operation, data, i + 1, reply );
-				}
-			} catch ( error ) {
-				Logger.LogException(
-					error,
-					`[PhysicsWorld] command ${ String( operation ) } failed:`,
-				);
-			}
-			i += size;
-		}
-		this._queries.SendAnswers( reply );
+		this._commands.ApplyBatch( data, length, objects, reply );
 	}
 
-	/**
-	 * Doubles a command takes (with its opcode); 1 - a rare one, the next of
-	 * the batch's objects.
-	 */
-	private static CommandSize(
-		operation: PhysOpType,
-		data: Float64Array,
-		at: number,
-	): number {
-		switch ( operation ) {
-			case PhysOpType.RemoveBody:
-			case PhysOpType.Sync:
-				return 2;
-			case PhysOpType.SetPose:
-			case PhysOpType.SetKinematicTarget:
-				return 9;
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
-				return 5;
-			case PhysOpType.ApplyImpulse:
-				return 8;
-			case PhysOpType.SetAwake:
-				return 3;
-			case PhysOpType.MoveCharacter:
-				return 11;
-			case PhysOpType.CharacterIntent:
-				return 12;
-			case PhysOpType.Query:
-				return data[at + 2] === PhysQueryType.AwakeState ? 4 : 14;
-			default:
-				return 1;
-		}
-	}
-
-	/** One command of a batch; its fields start at `at` (after the opcode). */
-	private ApplyCommand(
-		operation: PhysOpType,
-		d: Float64Array,
-		at: number,
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
-	): void {
-		switch ( operation ) {
-			case PhysOpType.RemoveBody:
-				this._bodies.RemoveBody( d[at]!, this._characters );
-				break;
-			case PhysOpType.SetPose:
-				this._bodies.Teleport(
-					d[at]!, d, at + 1, this._characters,
-					this._zUp, this._legacyGameCoordinates,
-				);
-				break;
-			case PhysOpType.SetKinematicTarget:
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
-			case PhysOpType.ApplyImpulse:
-			case PhysOpType.SetAwake:
-				this._bodies.ApplyMotion( operation, d, at );
-				break;
-			case PhysOpType.MoveCharacter:
-				this._characters.QueueCharacterMove( d, at );
-				break;
-			case PhysOpType.CharacterIntent:
-				this._characters.SetIntent( d, at );
-				break;
-			case PhysOpType.Query:
-				this._queries.RunQuery(
-					d, at, this._zUp, this._legacyGameCoordinates,
-				);
-				break;
-			case PhysOpType.Sync:
-				// the queries before it are answered before it
-				this._queries.SendAnswers( reply );
-				reply( { state: PhysState.SyncAck, token: d[at]! } );
-				break;
-		}
-	}
-
-	/** A rare command, as it came. */
-	private ApplyObject( command: PhysicsCommand ): void {
-		switch ( command.operation ) {
-			case PhysOpType.SpawnBody:
-				this._bodies.SpawnBody(
-					command, this._characters, this._zUp, this._legacyGameCoordinates,
-				);
-				this._renderVersion = Math.max(
-					this._renderVersion, command.renderVersion ?? 0,
-				);
-				break;
-			case PhysOpType.BindRenderPose: {
-				this._bodies.BindRenderPose(
-					command.entityId, command.renderSlot, command.renderVersion,
-				);
-				this._renderVersion = Math.max(
-					this._renderVersion, command.renderVersion,
-				);
-				break;
-			}
-			case PhysOpType.SetCharacterMover:
-				this._characters.SetCharacterMover(
-					command.entityId, command.mover,
-				);
-				break;
-			case PhysOpType.ResetWorld:
-				this.CreateWorld( command.settings );
-				break;
-			case PhysOpType.SdfChunk:
-				this.SetSdfChunk( command, Number( this._legacyGameCoordinates ) );
-				break;
-			case PhysOpType.RemoveSdfChunk:
-				this.RemoveSdfChunk( command.key );
-				break;
-		}
-	}
+	//#endregion
 
 	/**
 	 * Adds an SDF chunk, or swaps a rebuilt one in place (the static keeps
