@@ -128,6 +128,41 @@ describe( "build dependency boundaries", () => {
 		} ),
 	);
 
+	it( "requires WorldRuntime and resolves WorldData", async () => {
+		ProjectWith();
+		const runtime = EngineModuleEntries.find(
+			( entry ) => entry.Name === "WorldRuntime",
+		)!;
+		const runtimeSource = FileId(
+			join( dirname( runtime.Entry ), "Index.ts" ),
+		);
+		Put( "Main.ts", `export { WorldRuntime } from ${ JSON.stringify(
+			runtimeSource,
+		) };` );
+		await expect( Bundle() ).rejects.toThrow(
+			"which is the engine's WorldRuntime module's",
+		);
+
+		Put(
+			"Game.Build.ts",
+			"export default { PrivateDependencies: [\"WorldRuntime\"] };",
+		);
+		const rules = await ProjectRules(
+			Resolved(), [], RulesTargetOf( "production" ),
+		);
+		expect( rules.EnabledEngine ).toEqual( [
+			"Engine", "CSRender", "WorldData", "WorldRuntime",
+		] );
+		const built = await Bundle();
+		const outputs = Array.isArray( built ) ? built : [ built ];
+		const modules = outputs.flatMap( ( output ) => (
+			"output" in output ? output.output.flatMap( ( item ) => (
+				item.type === "chunk" ? item.moduleIds.map( FileId ) : []
+			) ) : []
+		) );
+		expect( modules ).toContain( runtimeSource );
+	} );
+
 	for ( const style of [ "bare", "relative", "absolute" ] ) {
 		it(
 			`guards ${ style } engine imports and permits explicit enablement`,
