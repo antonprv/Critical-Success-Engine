@@ -2,9 +2,7 @@ import { ProjectComponentImports } from "./ProjectComponentFiles.ts";
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import {
-	existsSync, readdirSync, readFileSync, statSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
 	dirname, join, resolve, sep,
 } from "node:path";
@@ -19,7 +17,6 @@ import {
 	ParseGraphicsPreferences,
 } from "../Source/Engine/Projects/GraphicsPreferences.ts";
 import {
-	ParsePlugin,
 	type CsePlugin,
 	type CseProject,
 	type ProjectModule,
@@ -34,6 +31,7 @@ import {
 import {
 	ReadModuleRules, RulesTargetOf, type ModuleRulesOf,
 } from "./ModuleRulesFiles.ts";
+import { InstalledPluginsIn, type InstalledPlugin } from "./InstalledPlugins.ts";
 import { RegistryPath } from "./Projects.ts";
 import {
 	CSharpProjectIn, ResolveProject, type ResolvedProject,
@@ -199,38 +197,6 @@ function ModuleSource(
 		+ `=> ${ load }\n}`;
 }
 
-/** An installed plugin: its folder and its descriptor. */
-interface InstalledPlugin {
-	Folder: string;
-	Plugin: CsePlugin;
-}
-
-/**
- * Every installed plugin in the folders (each subfolder with a .cseplugin), by
- * folder name.
- */
-function InstalledPluginsIn( directories: string[] ): InstalledPlugin[] {
-	const found: InstalledPlugin[] = [];
-
-	for ( const directory of directories.filter( ( d ) => existsSync( d ) ) ) {
-		for ( const folder of readdirSync( directory ).sort() ) {
-			const path = join( directory, folder );
-			const file = statSync( path ).isDirectory() ? readdirSync( path )
-				.find( ( f ) => f.endsWith( ".cseplugin" ) ) : undefined;
-
-			if ( file ) {
-				found.push( {
-					Folder: path,
-					Plugin: ParsePlugin(
-						readFileSync( join( path, file ), "utf8" ),
-					),
-				} );
-			}
-		}
-	}
-	return found;
-}
-
 /** Where the rules of a plugin's module are kept in ProjectRulesOf. */
 const PluginKey = ( plugin: string, module: string ): string => (
 	`${ plugin }/${ module }`
@@ -241,13 +207,12 @@ const PluginKey = ( plugin: string, module: string ): string => (
  * importable modules; excluded loaders reject without referencing entry files.
  */
 function PluginsSource(
-	directories: string[],
+	installed: readonly InstalledPlugin[],
 	project: CseProject,
 	thread?: string,
 	rules?: ProjectRulesOf,
 ): string {
 	const plugins: string[] = [];
-	const installed = InstalledPluginsIn( directories );
 	const enabled = EnabledPlugins(
 		project,
 		installed.map( ( { Plugin } ) => Plugin ),
@@ -704,7 +669,9 @@ export function ProjectModuleSource(
 						) ),
 				)
 			};`,
-		PluginsSource( pluginsDirectories, Project, thread, rules ),
+		PluginsSource(
+			InstalledPluginsIn( pluginsDirectories ), Project, thread, rules,
+		),
 		"export const EngineModuleRules "
 			+ `= ${ Json( EngineRulesOf( rules ) ) };`,
 		"export const EnabledEngineModules "
