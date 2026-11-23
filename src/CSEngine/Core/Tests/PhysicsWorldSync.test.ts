@@ -4,9 +4,9 @@
 import { expect, it } from "vitest";
 import { PhysicsWorldSync } from "../Source/Engine/Services/PhysicsWorldSync";
 
-it( "gates snapshots until both overlapping resets are acknowledged", async () => {
+it( "gates snapshots until both resets are acknowledged", async () => {
 	const sent: number[] = [];
-	const sync = new PhysicsWorldSync( ( token ) => { sent.push( token ); } );
+	const sync = new PhysicsWorldSync( ( token ) => sent.push( token ) );
 	const first = sync.BeginReset();
 	const second = sync.BeginReset();
 
