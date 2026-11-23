@@ -17,7 +17,9 @@ export interface InstalledPlugin {
  * Every installed plugin in the folders (each subfolder with a .cseplugin), by
  * folder name.
  */
-export function InstalledPluginsIn( directories: readonly string[] ): InstalledPlugin[] {
+export function InstalledPluginsIn(
+	directories: readonly string[],
+): InstalledPlugin[] {
 	const found: InstalledPlugin[] = [];
 
 	for ( const directory of directories.filter( ( d ) => existsSync( d ) ) ) {

@@ -31,7 +31,10 @@ import {
 import {
 	ReadModuleRules, RulesTargetOf, type ModuleRulesOf,
 } from "./ModuleRulesFiles.ts";
-import { InstalledPluginsIn, type InstalledPlugin } from "./InstalledPlugins.ts";
+import {
+	InstalledPluginsIn, type InstalledPlugin,
+} from "./InstalledPlugins.ts";
+import { DataUrl, ProjectDataHooks } from "./ProjectDataAssets.ts";
 import { RegistryPath } from "./Projects.ts";
 import {
 	CSharpProjectIn, ResolveProject, type ResolvedProject,
@@ -249,12 +252,6 @@ function PluginsSource(
 	}
 	return `export const InstalledPlugins = [${ plugins.join( ", " ) }];`;
 }
-
-/**
- * Where a data asset sits next to the game (and where the dev server serves
- * it).
- */
-const DataUrl = ( id: string ): string => `data/${ id }.csedata`;
 
 /**
  * The project's input manifests, read now: a broken one fails the build, naming
@@ -864,50 +861,6 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				await Rules(),
 			);
 		},
-		// Data assets are copied next to the game as they are (not into the
-		// code): editable without a rebuild.
-		generateBundle() {
-			for ( const {
-				Id, Path,
-			} of project.Project.Data ) {
-				const file = join( project.Directory, Path );
-				const source = readFileSync( file, "utf8" );
-
-				try {
-					JSON.parse( source );
-				} catch {
-					throw new Error(
-						`Data asset "${ Id }" (${ file }) is not JSON`,
-					);
-				}
-				this.emitFile(
-					{
-						type: "asset", fileName: DataUrl( Id ), source,
-					},
-				);
-			}
-		},
-		// In development, read from the project at every request: an edit shows
-		// on reload.
-		configureServer( server ) {
-			server.middlewares.use( ( request, response, next ) => {
-				const path = ( request.url ?? "" ).split( "?" )[0]!;
-				const asset = project.Project.Data.find(
-					( { Id } ) => path === `/${ DataUrl( Id ) }`,
-				);
-
-				if ( !asset ) {
-					next();
-					return;
-				}
-				response.setHeader( "Content-Type", "application/json" );
-				response.end(
-					readFileSync(
-						join( project.Directory, asset.Path ),
-						"utf8",
-					),
-				);
-			} );
-		},
+		...ProjectDataHooks( project ),
 	};
 }
