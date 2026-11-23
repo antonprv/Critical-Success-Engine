@@ -34,6 +34,8 @@ import type {
 	WorkerRegistry,
 } from "../../Workers/Render/WorkerRender";
 
+import { CsrModelCache } from "./CsrModelCache";
+
 type Tuple3 = [number, number, number];
 
 /** Keep legacy mesh-local geometry while its world pose uses Blender axes. */
@@ -283,34 +285,15 @@ export class CsrRegistry implements WorkerRegistry {
 		pool.Settle();
 	};
 
-	private readonly _models = new Map<string, Promise<CsModel>>();
+	private readonly _modelCache: CsrModelCache;
 
-	private _loaders: Promise<CsModels> | null = null;
-
-	/** Load a shared model before spawning its draws. Failed loads may be retried. */
 	public PrepareModel( url: string ): Promise<CsModel> {
-		const existing = this._models.get( url );
-
-		if ( existing ) {
-			return existing;
-		}
-		this._loaders ??= this._makeModels().catch( ( error: unknown ) => {
-			this._loaders = null;
-			throw error;
-		} );
-		const model = this._loaders.then( ( loaders ) => loaders.Load( url ) )
-			.catch( ( error: unknown ) => {
-				this._models.delete( url );
-				throw error;
-			} );
-
-		this._models.set( url, model );
-		return model;
+		return this._modelCache.Load( url );
 	}
 
 	public constructor(
 		private readonly _scene: CsScene,
-		private readonly _makeModels: () => Promise<CsModels>,
+		makeModels: () => Promise<CsModels>,
 		/** Pools of instances; without instancing, a mesh per primitive. */
 		private readonly _pooled = true,
 		private readonly _directPhysics = false,
@@ -318,6 +301,7 @@ export class CsrRegistry implements WorkerRegistry {
 		/** Worker input uses Blender poses. Direct legacy callers can omit this. */
 		private readonly _blenderPoses = false,
 	) {
+		this._modelCache = new CsrModelCache( makeModels );
 		// what changed in the pools goes to the GPU once, before a frame,
 		// then the camera drops slots that are wholly outside (forEach with
 		// a kept callback: no iterator a frame)
