@@ -75,6 +75,9 @@ export const ProjectOptions = {
  * templates, which import these.
  */
 export const EngineAliases = {
+	"@cse/level-transitions": resolve(
+		RootDirectory, "../Modules/Engine/LevelTransitions/Source/Index.ts",
+	),
 	"@cse/compiled-maps": resolve(
 		RootDirectory, "../Modules/Engine/CompiledMaps/Source/Index.ts",
 	),

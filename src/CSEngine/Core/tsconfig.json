@@ -3,6 +3,7 @@
 	"compilerOptions": {
 		// Projects (and the templates) import the engine by its package name; here that is these sources.
 		"paths": {
+			"@cse/level-transitions": ["../Modules/Engine/LevelTransitions/Source/Index.ts"],
 			"@cse/compiled-maps": ["../Modules/Engine/CompiledMaps/Source/Index.ts"],
 			"@cse/world-partition": ["../Modules/Engine/WorldPartition/Source/Index.ts"],
 			"@cse/nav-air": ["../Modules/Engine/NavAir/Source/Index.ts"],
