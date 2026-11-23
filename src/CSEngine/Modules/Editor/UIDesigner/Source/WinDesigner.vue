@@ -9,15 +9,11 @@ import type { CodeSession } from "./Code/CodeSession";
 import WinCodeEditor from "./Code/WinCodeEditor.vue";
 import { IsClickThrough } from "@cse/ui";
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
-import { CheckBoxController, CheckState } from "@cse/ui";
-import { ComboBoxController } from "@cse/ui";
 import { MenuController, type MenuItem } from "@cse/ui";
 import { SplitterController } from "@cse/ui";
 import { StatusBarController } from "@cse/ui";
 import { ToolbarController } from "@cse/ui";
-import { AllKits, KitLabels } from "@cse/ui";
-import { DefaultTailwindTheme, DefaultToolTheme, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals, ToolThemes, WinKit, type TailwindTheme, type ToolTheme } from "@cse/ui";
-import { AllThemes, WinTheme } from "@cse/ui";
+import { ToolThemes, WinKit, type ToolTheme } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { WinComboBox } from "@cse/ui";
 import { WinMenuBar } from "@cse/ui";
@@ -49,6 +45,7 @@ import { BuildPlayerLaunch, type PlayerHostApi, type PlayerLaunch } from "./UiPl
 import { UsePlayerPlayback } from "./PlayerPlayback";
 import { CanvasDrop, WidgetMime } from "./DesignerCanvasDrop";
 import { UseCanvasGesture } from "./DesignerCanvasGesture";
+import { UseDesignerTheme } from "./DesignerTheme";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
@@ -294,56 +291,7 @@ watchEffect(() => {
 	status.SetText(2, designer.Dirty ? "Modified" : "");
 });
 
-// The designer's look: the one it was left in last time (each change is remembered), or a project's when one opens.
-const initial = props.embeddedTheme ?? RememberedTheme("UIDesigner") ?? DefaultToolTheme;
-let wearing = false;
-const Remember = (): void => { if (!wearing) RememberTheme("UIDesigner", Look()); SyncThemeChecks(); };
-
-const theme = ref(initial.Theme);
-const themes = UseControl(new ComboBoxController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), SelectedIndex: AllThemes.findIndex((t) => t.Id === initial.Theme) }));
-themes.Events.On("change", (_index, value) => { theme.value = value; Remember(); });
-
-// The kit the designer (and the layout on its canvas) is drawn with.
-const kit = ref(initial.Kit);
-const kitValues = AllKits;
-const kits = UseControl(new ComboBoxController({ Options: AllKits.map((value) => ({ Value: value, Label: KitLabels[value] })), SelectedIndex: kitValues.indexOf(initial.Kit) }));
-kits.Events.On("change", (_index, value) => { kit.value = value; Remember(); });
-const tailwind = reactive<TailwindTheme>({ ...DefaultTailwindTheme, ...initial.Tailwind });
-function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral"): ComboBoxController<string> {
-	const combo = UseControl(new ComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
-	combo.Events.On("change", (_index, value) => { tailwind[field] = value; Remember(); });
-	return combo;
-}
-const accents = TailwindChoice(TailwindAccents, "Accent");
-const neutrals = TailwindChoice(TailwindNeutrals, "Neutral");
-const dark = UseControl(new CheckBoxController({ Label: "Dark mode", State: tailwind.Dark ? CheckState.Checked : CheckState.Unchecked }));
-dark.Events.On("change", () => { tailwind.Dark = dark.Checked; Remember(); });
-
-function Look(): ToolTheme {
-	return { Kit: kit.value, Theme: theme.value, Tailwind: { ...tailwind } };
-}
-
-/** Puts on a look (a project's), without remembering it as the designer's own. */
-function Wear(look: ToolTheme): void {
-	wearing = true;
-	themes.Choose(AllThemes.findIndex((t) => t.Id === look.Theme));
-	kits.Choose(kitValues.indexOf(look.Kit));
-	accents.Choose(TailwindAccents.indexOf(look.Tailwind.Accent));
-	neutrals.Choose(TailwindNeutrals.indexOf(look.Tailwind.Neutral));
-	dark.Checked = look.Tailwind.Dark;
-	Object.assign(tailwind, look.Tailwind);
-	theme.value = look.Theme;
-	kit.value = look.Kit;
-	wearing = false;
-	SyncThemeChecks();
-}
-
-/** The shared theme list, the same one the other tools use. A custom accent simply leaves them all unchecked. */
-function SyncThemeChecks(): void {
-	const items = menu.Items.find((top) => top.Id === "theme")!.Items!;
-	const match = ToolThemes.findIndex((preset) => preset.Kit === kit.value && preset.Theme === theme.value && preset.Tailwind.Accent === tailwind.Accent && preset.Tailwind.Neutral === tailwind.Neutral && preset.Tailwind.Dark === tailwind.Dark);
-	for (const item of items) item.Checked = item.Id === `theme-${match}`;
-}
+const { theme, themes, kit, kits, tailwind, accents, neutrals, dark, Look, Wear, Remember } = UseDesignerTheme(menu, props.embeddedTheme);
 
 function WearTheme(index: number): void {
 	if (props.embeddedTheme) {
