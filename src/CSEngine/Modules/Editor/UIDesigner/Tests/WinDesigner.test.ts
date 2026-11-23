@@ -607,6 +607,10 @@ describe("WinDesigner: preview", () => {
 		await pointer(wrapper.get('.win-designer__canvas [data-name="Button1"]'), "pointerdown", { button: 0 });
 		expect(designer.SelectedName).toBeNull(); // the canvas doesn't edit while previewing
 
+		wrapper.getComponent(WinLayoutView).props("document").Close();
+		await nextTick();
+		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(["Button1.click", "closed: Cancel"]);
+
 		designer.SetMode(DesignerMode.Design);
 		await nextTick();
 		expect(wrapper.find(".win-layout--design").exists()).toBe(true);

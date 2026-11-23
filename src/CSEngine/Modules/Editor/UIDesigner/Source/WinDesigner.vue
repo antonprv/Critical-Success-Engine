@@ -31,7 +31,7 @@ import WinProjectPanel from "./WinProjectPanel.vue";
 import { PropKind, SerializeLayout, type LayoutNode, type PropDefinition, type UiLayout } from "@cse/ui";
 import { UiDocument } from "@cse/ui";
 import { UiScriptRegistry } from "@cse/ui";
-import { DialogService } from "@cse/ui";
+import { UseDesignerPreview } from "./DesignerPreview";
 import { BuiltInWidgets, GroupOf, PaletteOrder, ToolkitGroup, type WidgetRegistry } from "@cse/ui";
 import { WinDialogHost } from "@cse/ui";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
@@ -326,10 +326,7 @@ function OpenDesign(): UiDocument {
 }
 const designDocument = shallowRef(OpenDesign());
 const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); });
-const preview = shallowRef<UiDocument | null>(null);
-/** Dialogs and message boxes the previewed script opens appear over the canvas. */
-const previewDialogs = new DialogService();
-const log = ref<string[]>([]);
+const { preview, previewDialogs, log, UpdatePreview, DisposePreview } = UseDesignerPreview(() => designer.Layout, registry, widgets);
 
 function PlayerHost(): PlayerHostApi | undefined {
 	const host = window.cse?.designer;
@@ -363,24 +360,13 @@ function StartPlayback(): void {
 const offMode = designer.Events.On("mode-change", (mode) => {
 	for (const button of toolbar.Buttons) button.Pressed = button.Id === mode;
 	HaltPlayback();
-	if (mode !== DesignerMode.Preview) {
-		preview.value?.Dispose();
-		preview.value = null;
-		log.value = [];
-		return;
-	}
-	preview.value?.Dispose();
-	const document = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Scripts: registry, Widgets: widgets, Dialogs: previewDialogs });
-	log.value = document.MissingScript ? [`Script "${document.MissingScript}" is not registered: previewing without it`] : [];
-	document.Events.On("widget-event", (name, event) => log.value.push(`${name}.${event}`));
-	document.Events.On("closed", (result) => log.value.push(`closed: ${result}`));
-	preview.value = document;
+	UpdatePreview(mode === DesignerMode.Preview);
 });
 onUnmounted(() => {
 	offMode();
 	offDesign();
 	HaltPlayback();
-	preview.value?.Dispose();
+	DisposePreview();
 	window.removeEventListener("resize", ReadCanvas);
 	canvasObserver?.disconnect();
 });
