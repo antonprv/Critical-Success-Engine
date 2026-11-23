@@ -1,0 +1,53 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { GameLogicMsg, UiMsg } from "../../Workers/Common/CommonEnums";
+import type { InputEvent, MainToGameLogicMessage } from "../../Workers/Protocol/GameLogicProtocol";
+import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
+import type { ChannelHub } from "../Core/Channels";
+import type { SceneManager } from "../Scenes/SceneManager";
+import type { InputService } from "../Services/InputService";
+import type { GameFramePause } from "./GameFramePause";
+
+export function DispatchMainMessage(
+	message: MainToGameLogicMessage, input: ( event: InputEvent ) => void,
+	pause: Pick<GameFramePause, "SetPaused" | "AwaitPhysics">,
+	scenes: Pick<SceneManager, "CaptureAuthoredPoses">,
+): void {
+	if ( message.type === GameLogicMsg.Input ) {
+		input( message.event );
+	}
+	else if ( message.type === GameLogicMsg.SetFrameUpdatesPaused ) {
+		pause.SetPaused( message.paused );
+	}
+	else if ( message.type === GameLogicMsg.AwaitPhysicsPause ) {
+		pause.AwaitPhysics( message.token );
+	}
+	else if ( message.type === GameLogicMsg.CaptureAuthoredPoses ) {
+		try {
+			const snapshot = scenes.CaptureAuthoredPoses();
+
+			message.reply.postMessage( snapshot );
+		} finally {
+			message.reply.close();
+		}
+	}
+}
+
+export function DispatchUiMessage(
+	message: UiToGameLogicMessage, channels: Pick<ChannelHub, "Receive">,
+	scenes: Pick<SceneManager, "Load">,
+	input: Pick<InputService, "CapturePlayerInput">,
+): void {
+	switch ( message.type ) {
+		case UiMsg.Channel:
+			channels.Receive( message.batch );
+			break;
+		case UiMsg.LoadScene:
+			void scenes.Load( message.sceneId );
+			break;
+		case UiMsg.SetCapture:
+			input.CapturePlayerInput = message.enabled;
+			break;
+	}
+}

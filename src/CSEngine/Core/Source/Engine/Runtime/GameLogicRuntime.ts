@@ -18,16 +18,11 @@ import type { ProjectInput } from "../Input/InputActions";
 import { ChannelHub } from "../Core/Channels";
 import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
-import {
-	GameLogicMsg,
-	UiMsg,
-} from "../../Workers/Common/CommonEnums";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
 import type {
 	InputEvent,
 	MainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
-import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
@@ -50,6 +45,7 @@ import {
 import { RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
 import { DispatchGameRenderMessage } from "./GameRenderMessages";
+import { DispatchMainMessage, DispatchUiMessage } from "./GameLogicMessages";
 import { WireGameLogicPorts } from "./GameLogicPortWiring";
 import { GameFrameLoop } from "./GameFrameLoop";
 import { GameFramePause } from "./GameFramePause";
@@ -316,30 +312,18 @@ export class GameLogicRuntime {
 				this._frameLoop,
 			),
 			Physics: ( message ) => this._physics.HandleMessage( message ),
-			Ui: ( message ) => this.OnUiMessage( message ),
+			Ui: ( message ) => DispatchUiMessage(
+				message, this._channels, this._scenes, this._input,
+			),
 		} );
 	}
 
 	/** Entry for messages from the main thread (input events). */
 	public HandleMainMessage( message: MainToGameLogicMessage ): void {
-		if ( message.type === GameLogicMsg.Input ) {
-			this.HandleInput( message.event );
-		}
-		else if ( message.type === GameLogicMsg.SetFrameUpdatesPaused ) {
-			this._framePause.SetPaused( message.paused );
-		}
-		else if ( message.type === GameLogicMsg.AwaitPhysicsPause ) {
-			this._framePause.AwaitPhysics( message.token );
-		}
-		else if ( message.type === GameLogicMsg.CaptureAuthoredPoses ) {
-			try {
-				const snapshot = this._scenes.CaptureAuthoredPoses();
-
-				message.reply.postMessage( snapshot );
-			} finally {
-				message.reply.close();
-			}
-		}
+		DispatchMainMessage(
+			message, ( event ) => this.HandleInput( event ),
+			this._framePause, this._scenes,
+		);
 	}
 
 	public HandleInput( event: InputEvent ): void {
@@ -348,19 +332,6 @@ export class GameLogicRuntime {
 		}
 	}
 
-	private OnUiMessage( message: UiToGameLogicMessage ): void {
-		switch ( message.type ) {
-			case UiMsg.Channel:
-				this._channels.Receive( message.batch );
-				break;
-			case UiMsg.LoadScene:
-				void this._scenes.Load( message.sceneId );
-				break;
-			case UiMsg.SetCapture:
-				this._input.CapturePlayerInput = message.enabled;
-				break;
-		}
-	}
 
 	//#endregion
 
