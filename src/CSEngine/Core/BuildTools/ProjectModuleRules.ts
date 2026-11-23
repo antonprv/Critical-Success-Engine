@@ -19,7 +19,8 @@ export const CoreSources = resolve(
 	"../Source",
 );
 
-const WorldPackages = ["WorldData", "WorldRuntime"].map( ( Name ) => {
+const RuntimePackageNames = ["WorldData", "WorldRuntime", "AIFacts"];
+const RuntimePackages = RuntimePackageNames.map( ( Name ) => {
 	const directory = resolve( CoreSources, "../../Modules/Engine", Name );
 
 	return {
@@ -67,7 +68,7 @@ const EnginePackages = EngineModuleNames.map( ( name ) => {
 	};
 } );
 
-const InstalledEnginePackages = [ ...EnginePackages, ...WorldPackages ];
+const InstalledEnginePackages = [ ...EnginePackages, ...RuntimePackages ];
 
 /** Engine entry points with their adjacent build rules. */
 export const EngineModuleEntries: readonly {

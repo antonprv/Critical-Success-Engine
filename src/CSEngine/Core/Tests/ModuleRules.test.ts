@@ -278,8 +278,8 @@ describe( "a build's rules", () => {
 			expect( source ).toContain( "export const EnabledEngineModules = [\n  \"Engine\",\n  \"Physics\"," );
 			// no rules read: the descriptors as they are, the engine's empty
 			expect( ProjectModuleSource( resolved, [ plugins ] ) ).toContain( "\"PublicDependencies\": []" );
-		expect( EngineModuleEntries.map( ( module ) => module.Name ) )
-			.toEqual( [ ...All, "WorldData", "WorldRuntime" ] );
+			expect( EngineModuleEntries.map( ( module ) => module.Name ) )
+				.toEqual( [ ...All, "WorldData", "WorldRuntime", "AIFacts" ] );
 		},
 	);
 
@@ -325,10 +325,12 @@ describe( "a build's rules", () => {
 		expect( source ).toContain( `export const EngineModuleLoaders = {\n  "Engine": () => import(${ JSON.stringify( EngineModuleEntries[0]!.Entry ) }),\n  "CSRender": () => import(${ JSON.stringify( renderer.Entry ) })\n};` );
 		expect( source ).not.toContain( "PhysicsModule" );
 		expect( source ).not.toContain( "WorldRuntimeModule" );
-		Write( rules, 'export default { PrivateDependencies: ["WorldData"] };' );
+		Write( rules, "export default { PrivateDependencies: [\"WorldData\"] };" );
 		expect( ( await ProjectRules( resolved, [], Web ) ).EnabledEngine )
 			.toEqual( [ "Engine", "CSRender", "WorldData" ] );
-		Write( rules, 'export default { PrivateDependencies: ["WorldRuntime"] };' );
+		Write(
+			rules, "export default { PrivateDependencies: [\"WorldRuntime\"] };",
+		);
 		const world = await ProjectRules( resolved, [], Web );
 
 		expect( world.EnabledEngine )

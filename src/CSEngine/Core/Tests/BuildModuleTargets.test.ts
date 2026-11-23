@@ -128,6 +128,22 @@ describe( "build dependency boundaries", () => {
 		} ),
 	);
 
+	it( "requires AIFacts for direct imports from its package", async () => {
+		ProjectWith();
+		const facts = EngineModuleEntries.find(
+			( entry ) => entry.Name === "AIFacts",
+		)!;
+		const source = FileId( join( dirname( facts.Entry ), "Index.ts" ) );
+		const moduleId = JSON.stringify( source );
+		Put( "Main.ts", `export { AgentFacts } from ${ moduleId };` );
+		await expect( Bundle() ).rejects.toThrow(
+			"which is the engine's AIFacts module's",
+		);
+		Put( "Game.Build.ts",
+			"export default { PrivateDependencies: [\"AIFacts\"] };" );
+		expect( JSON.stringify( await Bundle() ) ).toContain( "AgentFacts" );
+	} );
+
 	it( "requires WorldRuntime and resolves WorldData", async () => {
 		ProjectWith();
 		const runtime = EngineModuleEntries.find(

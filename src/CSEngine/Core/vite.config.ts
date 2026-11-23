@@ -75,6 +75,9 @@ export const ProjectOptions = {
  * templates, which import these.
  */
 export const EngineAliases = {
+	"@cse/ai-facts": resolve(
+		RootDirectory, "../Modules/Engine/AIFacts/Source/Index.ts",
+	),
 	"@cse/world-runtime/collision": resolve(
 		RootDirectory, "../Modules/Engine/WorldRuntime/Source/PhysicsPreparation.ts",
 	),

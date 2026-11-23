@@ -3,6 +3,7 @@
 	"compilerOptions": {
 		// Projects (and the templates) import the engine by its package name; here that is these sources.
 		"paths": {
+			"@cse/ai-facts": ["../Modules/Engine/AIFacts/Source/Index.ts"],
 			"@cse/world-data": ["../Modules/Engine/WorldData/Source/Index.ts"],
 			"@cse/world-runtime": ["../Modules/Engine/WorldRuntime/Source/Index.ts"],
 			"@cse/world-runtime/entities": ["../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts"],
