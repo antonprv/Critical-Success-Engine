@@ -13,6 +13,7 @@ import { UiScript, UiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import WinDock from "../Source/WinDock.vue";
 import { BuildPlayerDocument, BuildPlayerLaunch } from "../Source/UiPlayer";
+import { CanvasDrop } from "../Source/DesignerCanvasDrop";
 import { WinLayoutView } from "@cse/ui";
 import type { DockItem } from "@cse/ui";
 import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
@@ -112,6 +113,13 @@ describe("WinDesigner: building", () => {
 		await Drop(window1, "", 340, 260); // not a widget drag
 		await Drop(wrapper.get(".win-designer__canvas").element, "label", 1, 1); // on the canvas area, outside any container
 		expect(designer.Hierarchy).toHaveLength(4);
+	});
+
+	it("places palette drops into a slotted widget without canvas coordinates", () => {
+		const widget = document.createElement("div");
+		widget.dataset["name"] = "Card";
+		const event = { target: widget, dataTransfer: { getData: () => "label" } } as unknown as DragEvent;
+		expect(CanvasDrop(event, 0.5, (name) => name === "Card")).toEqual({ Type: "label", Options: { Parent: "Card" } });
 	});
 
 	it("on the canvas: a press selects, dragging moves (one undo step), the handles resize", async () => {

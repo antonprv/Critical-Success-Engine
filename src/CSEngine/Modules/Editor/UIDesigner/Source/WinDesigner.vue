@@ -48,12 +48,12 @@ import WinDock from "./WinDock.vue";
 import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
 import { BuildPlayerLaunch, type PlayerHostApi, type PlayerLaunch } from "./UiPlayer";
 import { UsePlayerPlayback } from "./PlayerPlayback";
+import { CanvasDrop, WidgetMime } from "./DesignerCanvasDrop";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
 const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: ComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
 const emit = defineEmits<{ embeddedThemeChange: [index: number]; menuCommand: [id: string]; }>();
 
-const WidgetMime = "application/x-win-widget";
 const registry = props.scripts ?? new UiScriptRegistry();
 const widgets = props.widgets ?? BuiltInWidgets;
 const designer = UseControl(props.controller ?? new DesignerController(props.layout, widgets));
@@ -469,23 +469,9 @@ function OnDragStart(event: DragEvent, type: string): void {
 	event.dataTransfer!.effectAllowed = "copy";
 }
 
-/**
- * A palette item dropped on the canvas goes where it was released: into the widget under the pointer if that is a
- * container, else next to it. (In design mode only widget wrappers take pointer events, so the drop lands on one.)
- */
 function OnDrop(event: DragEvent): void {
-	const type = event.dataTransfer!.getData(WidgetMime);
-	const widget = (event.target as Element).closest<HTMLElement>("[data-name]");
-	if (!type || !widget) return;
-	// A widget with slots (Quasar's) takes it into its default slot, where its own layout places it.
-	if (widgets.Get(designer.Find(widget.dataset["name"]!)!.Type)!.Slots) {
-		designer.Add(type, { Parent: widget.dataset["name"]! });
-		return;
-	}
-	const own = widget.querySelector<HTMLElement>(`[data-container="${widget.dataset["name"]}"]`);
-	const container = own ?? widget.parentElement!.closest<HTMLElement>("[data-container]")!;
-	const rect = container.getBoundingClientRect();
-	designer.Add(type, { Parent: container.dataset["container"]!, X: (event.clientX - rect.left) / fit.value, Y: (event.clientY - rect.top) / fit.value });
+	const drop = CanvasDrop(event, fit.value, (name) => Boolean(widgets.Get(designer.Find(name)!.Type)!.Slots));
+	if (drop) designer.Add(drop.Type, drop.Options);
 }
 
 /** Press: select. Drag: move, or resize from a handle. The whole drag is one undo step. */
