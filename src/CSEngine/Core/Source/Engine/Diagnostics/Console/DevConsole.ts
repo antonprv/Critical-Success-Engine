@@ -1,12 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DiagnosticsHub, ThreadStats } from "../DiagnosticsHub";
-import { FpsBuckets, SummarizeFrames } from "../FrameStats";
-import { TraceKind, TraceStride, type ThreadTrace } from "../Trace";
+import type { ThreadStats } from "../DiagnosticsHub";
+import { ConsoleTrace, type ConsoleTraceHost } from "./ConsoleTrace";
 import {
 	ConsoleManager, type ConsoleCompletion, type ConsoleOutput,
 } from "./ConsoleManager";
+
+export { FrameIntervals, type TraceCapture } from "./ConsoleTrace";
 
 /**
  * Unreal's console states: closed; one input line at the bottom; the log over
@@ -65,24 +66,7 @@ export interface StatPanel {
 	Graph?: { Name: string; Color: string; Values: number[]; }[];
 }
 
-/** What a finished recording becomes (CseTrace writes it to a file). */
-export interface TraceCapture {
-	/** Epoch milliseconds. */
-	Started: number;
-	Ended: number;
-	Threads: ThreadTrace[];
-	Bookmarks: { At: number; Name: string; }[];
-}
-
-export interface DevConsoleHost {
-	Hub: DiagnosticsHub;
-	/** Saves a recording; says where it went. */
-	SaveTrace( capture: TraceCapture, name: string ): Promise<string>;
-	/**
-	 * A recording started (the host starts what it records itself: DevTools'
-	 * collections).
-	 */
-	OnTraceStart?(): void;
+export interface DevConsoleHost extends ConsoleTraceHost {
 	/**
 	 * obj gc: a full collection where the host can ask for one (the desktop's
 	 * DevTools link).
@@ -91,8 +75,6 @@ export interface DevConsoleHost {
 	/** The history between runs. */
 	LoadHistory?(): string[];
 	SaveHistory?( lines: readonly string[] ): void;
-	/** Epoch milliseconds. */
-	Clock?(): number;
 }
 
 /** The stats `stat <name>` toggles, with their help (Unreal's names). */
@@ -142,26 +124,6 @@ export function FormatBytes( bytes: number ): string {
 }
 
 /**
- * A frame's intervals from a recording: every Frame event of the thread that
- * draws.
- */
-export function FrameIntervals( threads: readonly ThreadTrace[] ): number[] {
-	const render = threads.find( ( thread ) => thread.Thread === "Render" )
-		?? threads[0];
-	const intervals: number[] = [];
-
-	if ( !render ) {
-		return intervals;
-	}
-	for ( let i = 0; i < render.Events.length; i += TraceStride ) {
-		if ( render.Events[i] === TraceKind.Frame ) {
-			intervals.push( render.Events[i + 3]! );
-		}
-	}
-	return intervals;
-}
-
-/**
  * The developer console of a dev build (`~`), Unreal's: its states, its log,
  * its commands (stat overlays, the profiler's recording, frame limits, memory)
  * and the stat overlays they show. The page's UI draws it (the UI plugin's
@@ -178,11 +140,7 @@ export class DevConsole {
 
 	private readonly _listeners = new Set<() => void>();
 
-	private _trace: {
-		Started: number;
-		Bookmarks: TraceCapture["Bookmarks"];
-		Purpose: "trace" | "fpschart";
-	} | null = null;
+	private readonly _recording: ConsoleTrace;
 
 	private readonly _graph = new Map<string, number[]>();
 
@@ -193,6 +151,7 @@ export class DevConsole {
 	};
 
 	public constructor( private readonly _host: DevConsoleHost ) {
+		this._recording = new ConsoleTrace( _host, () => this.Changed() );
 		this.AddCommands();
 		this.Manager.LoadHistory( _host.LoadHistory?.() ?? [] );
 	}
@@ -211,7 +170,7 @@ export class DevConsole {
 	}
 
 	public get Recording(): boolean {
-		return this._trace !== null;
+		return this._recording.Recording;
 	}
 
 	/** Called when anything it shows changed (mode, log, stats). */
@@ -591,10 +550,10 @@ export class DevConsole {
 				this._shown.clear();
 				break;
 			case "startfile":
-				this.StartTrace( output, "trace" );
+				this._recording.Start( output, "trace" );
 				return;
 			case "stopfile":
-				void this.StopTrace( output );
+				void this._recording.Stop( output );
 				return;
 			case "detailed":
 				for ( const stat of ["fps", "unit", "unitmax"] ) {
@@ -617,113 +576,6 @@ export class DevConsole {
 		this.Changed();
 	}
 
-	private StartTrace(
-		output: ConsoleOutput,
-		purpose: "trace" | "fpschart",
-	): void {
-		if ( this._trace ) {
-			output.Log( "Trace is already recording." );
-			return;
-		}
-		this._trace = {
-			Started: this.Clock(),
-			Bookmarks: [],
-			Purpose: purpose,
-		};
-		this._host.Hub.StartTrace();
-		this._host.OnTraceStart?.();
-		output.Log( purpose === "trace"
-			? `Trace started (${ this._host.Hub.Threads } threads).`
-			: "Started FPS chart." );
-		this.Changed();
-	}
-
-	private async StopTrace(
-		output: ConsoleOutput,
-		purpose: "trace" | "fpschart" = "trace",
-	): Promise<void> {
-		const trace = this._trace;
-
-		if ( !trace || trace.Purpose !== purpose ) {
-			output.Log(
-				purpose === "trace"
-					? "Trace is not recording."
-					: "FPS chart is not recording.",
-			);
-			return;
-		}
-		this._trace = null;
-		this.Changed();
-		const threads = await this._host.Hub.StopTrace();
-		const capture: TraceCapture = {
-			Started: trace.Started, Ended: this.Clock(), Threads: threads,
-			Bookmarks: trace.Bookmarks,
-		};
-
-		if ( purpose === "fpschart" ) {
-			this.DumpFpsChart( capture, output );
-			return;
-		}
-		const name =
-			`Trace-${ new Date( trace.Started ).toISOString()
-				.replace( /[:.]/gu, "-" ) }`;
-
-		try {
-			const where = await this._host.SaveTrace( capture, name );
-
-			output.Log(
-				`Trace stopped: ${ threads.length } `
-					+ `threads, ${ ( ( capture.Ended - capture.Started ) / 1000 ).toFixed( 1 ) } s. Saved to ${ where }`,
-			);
-		}
-		catch ( error ) {
-			output.Log(
-				"Trace stopped, but could not be "
-					+ `saved: ${ ( error as Error ).message }`,
-			);
-		}
-	}
-
-	/**
-	 * Unreal's stopfpschart dump: the frame rate, its lows, the time in each
-	 * band, the hitches.
-	 */
-	private DumpFpsChart( capture: TraceCapture, output: ConsoleOutput ): void {
-		const intervals = FrameIntervals( capture.Threads );
-		const summary = SummarizeFrames( intervals );
-
-		output.Log( "--- Begin : FPS chart dump" );
-		output.Log(
-			`Time: ${ ( summary.DurationMs / 1000 ).toFixed( 2 ) } s  `
-				+ `Frames: ${ summary.Frames }`,
-		);
-		output.Log(
-			`Average FPS: ${ summary.AverageFps.toFixed( 1 ) }  `
-				+ `(${ summary.AverageMs.toFixed( 2 ) } ms)`,
-		);
-		output.Log(
-			`1% low: ${ summary.Low1Fps.toFixed( 1 ) } FPS  0.1% `
-				+ `low: ${ summary.Low01Fps.toFixed( 1 ) } FPS  `
-				+ `Longest: ${ summary.LongestMs.toFixed( 2 ) } ms`,
-		);
-		for ( const bucket of FpsBuckets( intervals ) ) {
-			const range = bucket.ToFps === Infinity
-				? `${ bucket.FromFps } - inf`
-				: `${ bucket.FromFps } - ${ bucket.ToFps }`;
-
-			output.Log(
-				`Bucket: ${ range }  Count: ${ bucket.Frames }  `
-					+ `Time: ${ bucket.TimePercent.toFixed( 2 ) } %`,
-			);
-		}
-		output.Log( `Total hitch count:  ${ summary.Hitches }` );
-		output.Log( "--- End" );
-	}
-
-	private Clock(): number {
-		return this._host.Clock?.() ?? Date.now();
-	}
-
 	private AddCommands(): void {
 		const manager = this.Manager;
 
@@ -736,42 +588,38 @@ export class DevConsole {
 		manager.AddCommand( {
 			Name: "Trace.Start",
 			Help: "Starts recording a trace of every thread for the profiler.",
-			Execute: ( _, output ) => this.StartTrace( output, "trace" ),
+			Execute: ( _, output ) => this._recording.Start( output, "trace" ),
 		} );
 		manager.AddCommand( {
 			Name: "Trace.Stop",
 			Help: "Stops the trace and saves it (.csetrace) for the profiler.",
-			Execute: ( _, output ) => void this.StopTrace( output ),
+			Execute: ( _, output ) => void this._recording.Stop( output ),
 		} );
 		manager.AddCommand( {
 			Name: "Trace.Status",
 			Help: "Says whether a trace is recording.",
-			Execute: ( _, output ) => output.Log( this._trace
-				? `Trace recording for ${ ( ( this.Clock() - this._trace.Started ) / 1000 ).toFixed( 1 ) } s.`
-				: "Trace is not recording." ),
+			Execute: ( _, output ) => this._recording.Status( output ),
 		} );
 		manager.AddCommand( {
 			Name: "Trace.Bookmark",
 			Help: "Marks this moment in the trace: Trace.Bookmark <name>.",
-			Execute: ( args, output ) => {
-				if ( !this._trace ) {
-					output.Log( "Trace is not recording." );
-					return;
-				}
-				this._trace.Bookmarks.push(
-					{ At: this.Clock(), Name: args.join( " " ) || "Bookmark" },
-				);
-			},
+			Execute: ( args, output ) => this._recording.Bookmark(
+				args, output,
+			),
 		} );
 		manager.AddCommand( {
 			Name: "StartFPSChart",
 			Help: "Starts gathering frame times for an FPS chart.",
-			Execute: ( _, output ) => this.StartTrace( output, "fpschart" ),
+			Execute: ( _, output ) => this._recording.Start(
+				output, "fpschart",
+			),
 		} );
 		manager.AddCommand( {
 			Name: "StopFPSChart",
 			Help: "Stops the FPS chart and prints it.",
-			Execute: ( _, output ) => void this.StopTrace( output, "fpschart" ),
+			Execute: ( _, output ) => void this._recording.Stop(
+				output, "fpschart",
+			),
 		} );
 		manager.AddCommand( {
 			Name: "MemReport",
