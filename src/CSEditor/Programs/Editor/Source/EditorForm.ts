@@ -7,6 +7,8 @@ import {
 	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
+export type { LayoutPreset } from "./EditorLayoutPresets";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
@@ -64,14 +66,6 @@ export const BrowserTabs = [
 const Panels = ["GraphWindow", "ContentWindow", "WorkWindow", "InspectorWindow"] as const;
 const Splits = ["EditDock", "CenterSplit", "PreviewSplit", "SpaceSplit"] as const;
 const Transport = ["BtnStop", "BtnPause", "BtnPlay"] as const;
-
-/** A saved arrangement of the dock. Default is the layout the document opens with. */
-export interface LayoutPreset {
-	Name: string;
-	Splits: Record<string, number[]>;
-	Hidden: string[];
-	Console: boolean;
-}
 
 interface CodeSurface {
 	SetProp(key: string, value: string | boolean): void;
@@ -1476,24 +1470,7 @@ export class EditorForm extends Form {
 	}
 
 	private Layouts(): LayoutPreset[] {
-		const stored = this.Settings.Get("Editor.Layouts", [] as JsonValue[]);
-		if (!Array.isArray(stored)) return [];
-		const presets: LayoutPreset[] = [];
-		for (const entry of stored) {
-			if (!this.IsPreset(entry)) continue;
-			presets.push(entry as unknown as LayoutPreset);
-		}
-		return presets;
-	}
-
-	private IsPreset(value: JsonValue): boolean {
-		if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-		const name = value["Name"];
-		const splits = value["Splits"];
-		const hidden = value["Hidden"];
-		const console = value["Console"];
-		return typeof name === "string" && typeof splits === "object" && splits !== null && !Array.isArray(splits)
-			&& Array.isArray(hidden) && typeof console === "boolean";
+		return ReadLayoutPresets(this.Settings.Get("Editor.Layouts", [] as JsonValue[]));
 	}
 
 	private ThemeIndex(): number {
