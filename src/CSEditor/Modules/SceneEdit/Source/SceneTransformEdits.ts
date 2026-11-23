@@ -105,7 +105,7 @@ export class SceneTransformEdits {
 		if ([entity, parent].some((row) => row?.Pending?.some((field) => field.Key === "position" || field.Key === "rotation"))) {
 			return "Edit the computed transform in Code before changing its parent.";
 		}
-		for (let ancestor = parent; ancestor; ancestor = this._scene.Entities.find((row) => row.Name === ancestor?.Parent)) {
+		for (let ancestor = parent; ancestor; ancestor = this._scene.Entities.find((row) => row.Name === ancestor.Parent)) {
 			if (ancestor === entity) return "An entity cannot be parented to itself or its descendants.";
 		}
 		const world = SceneWorldPose(this._scene.Entities, entity);
@@ -206,12 +206,13 @@ export class SceneTransformEdits {
 	}
 
 	public EditSize(declared: string, text: string): string {
-		const size = this._entity()?.Size;
+		const entity = this._entity();
+		const size = entity?.Size;
 		const value = Number(text);
 		if (!size || !text.trim() || !Number.isFinite(value) || value <= 0) return "Size must be greater than zero.";
 		const next = BlenderToLegacyExtents(size);
 		next[Number(declared.at(-1))] = value;
-		return this.EditPreview({ Name: this._entity()?.Name ?? "", Size: BlenderToLegacyExtents(next) });
+		return this.EditPreview({ Name: entity.Name, Size: BlenderToLegacyExtents(next) });
 	}
 }
 
@@ -220,5 +221,5 @@ function sameTriple(left: readonly number[], right: readonly number[]): boolean 
 }
 
 function sameQuat(left: readonly number[], right: readonly number[]): boolean {
-	return left.every((value, index) => Math.abs(value - (right[index] ?? 0)) < 1e-6);
+	return left.every((value, index) => Math.abs(value - right[index]!) < 1e-6);
 }

@@ -3,6 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
+import { SceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
+import { SceneTransformEdits } from "../../../Modules/SceneEdit/Source/SceneTransformEdits";
+import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { DegreesFromQuaternion, QuaternionFromDegrees } from "../../../Modules/SceneEdit/Source/Orientation";
 
@@ -152,4 +155,74 @@ it("keeps computed transforms and restores an authored rotation", () => {
 	expect(session.EditPreview({ Name: "Authored", Rotation: rotation })).toBe("Authored transformed");
 	expect(session.Undo()).toBe("Authored undone");
 	expect(session.Scene.Entities[1]?.Rotation).toEqual([0, 0, 0, 1]);
+});
+
+it("validates moves and keeps no-op or rejected drafts out of history", () => {
+	const session = new EditorSession(Scene);
+	expect(session.Move("Missing", 0, 0)).toBe("That entity has no position.");
+	expect(session.Move("Lamp", NaN, 0)).toBe("That position is not a number.");
+	expect(session.Move("Lamp", 0, Infinity)).toBe("That position is not a number.");
+	expect(session.Move("Lamp", 0, 0)).toBe("Lamp moved");
+	expect(session.Edit("Transform.Position/0", "0")).toBe("Position.x set to 0");
+	expect(session.Edit("Transform.Rotation/0", "0")).toBe("Rotation.x set to 0");
+	expect(session.EditWorldPreview({ Name: "Lamp", Position: [0, 1, 0] })).toBe("Transform unchanged.");
+	expect(session.Reparent("Missing", "")).toBe("Choose a parent in this scene.");
+	expect(session.CanUndo()).toBe(false);
+	session.Select("");
+	expect(session.ResetTransform()).toBe("Select an entity first.");
+	expect(session.ApplyInspectorTransform({})).toBe("Select an object in Preview.");
+});
+
+it("preserves other source expressions when resetting a computed rotation", () => {
+	const session = new EditorSession({ Entities: [{
+		Name: "Box", Components: [], Rotation: QuaternionFromDegrees([0, 90, 0]),
+		Pending: [{ Key: "rotation", Text: "rotation()" }, { Key: "scale", Text: "size()" }],
+	}] });
+	expect(session.ResetTransform()).toBe("Transform reset");
+	expect(session.Scene.Entities[0]?.Pending).toEqual([{ Key: "scale", Text: "size()" }]);
+	expect(session.EditPreview({ Name: "Box", Rotation: [1, 0, 0, 0] })).toBe("Box transformed");
+});
+
+it("rejects stale direct inspector coordinates and non-finite numeric input", () => {
+	let selected: TextEntity | undefined;
+	const history = new SceneHistory(() => true);
+	const edits = new SceneTransformEdits({ Entities: [] }, history, () => selected, () => [], () => {}, () => {});
+	expect(edits.EditPosition("Position", "Transform.Position/0", "1")).toContain("not on");
+	expect(edits.EditRotation("Rotation", "Transform.Rotation/0", "1")).toContain("not on");
+	expect(edits.EditSize("Transform.Size/0", "1")).toContain("greater than zero");
+
+	selected = { Name: "Box", Position: [0, 0, 0], Size: [1, 1, 1], Components: [] };
+	const huge = "9".repeat(400);
+	for (const [prefix, edit] of [
+		["Position", edits.EditPosition.bind(edits)],
+		["Rotation", edits.EditRotation.bind(edits)],
+	] as const) {
+		expect(edit(prefix, `Transform.${prefix}/3`, "1")).toContain("not on");
+		for (const text of ["", "bad", huge]) {
+			expect(edit(prefix, `Transform.${prefix}/0`, text)).toContain("needs a number");
+		}
+	}
+	for (const text of [" ", "Infinity"]) {
+		expect(edits.EditSize("Transform.Size/0", text)).toContain("greater than zero");
+	}
+	expect(history.CanUndo()).toBe(false);
+});
+
+it("replays rotation-only child edits and restores implicit local coordinates", () => {
+	const session = new EditorSession({ Entities: [
+		{ Name: "Parent", Position: [5, 0, 0], Components: [] },
+		{ Name: "Child", Parent: "Parent", Components: [] },
+	] });
+	session.Select("Child");
+	expect(session.Reparent("Child", "")).toBe("Child moved to scene root");
+	expect(session.Undo()).toBe("Child undone");
+	expect(session.Scene.Entities[1]).not.toHaveProperty("Position");
+	expect(session.Redo()).toBe("Child redone");
+	expect(session.Reparent("Child", "Parent")).toBe("Child parented to Parent");
+	const rotation = QuaternionFromDegrees([0, 90, 0]);
+	expect(session.EditWorldPreview({ Name: "Child", Rotation: rotation })).toBe("Child transformed");
+
+	session.Select("Parent");
+	expect(session.ResetTransform()).toBe("Transform reset");
+	expect(session.Scene.Entities[0]?.Rotation).toEqual([0, 0, 0, 1]);
 });
