@@ -3,12 +3,11 @@
 
 import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
-import type { Server } from "node:http";
 import { basename, extname, join } from "node:path";
 import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { type PackageOptions } from "./Packager";
 import { ProjectDevServers } from "./ProjectDevServers";
-import { ServeDirectory } from "./ProjectStaticServer";
+import { ProjectStaticServers } from "./ProjectStaticServer";
 
 import { StartProgramDev } from "./ProjectProgramDev";
 import { ProjectBuilder } from "./ProjectBuilder";
@@ -59,7 +58,7 @@ export class ProjectRunner {
 	private readonly _spawn: typeof spawn;
 	private readonly _builder: ProjectBuilder;
 	private readonly _devServers: ProjectDevServers;
-	private readonly _hosted = new Map<string, { Url: string; Server: Server; }>();
+	private readonly _hosted = new ProjectStaticServers();
 	private _disposed = false;
 
 	/** This machine's desktop platform: a desktop build of it runs here. */
@@ -100,9 +99,9 @@ export class ProjectRunner {
 			child.unref();
 			return;
 		}
-		let hosted = this._hosted.get(directory);
-		if (!hosted) this._hosted.set(directory, hosted = await ServeDirectory(directory));
-		await this._options.Open(hosted.Url);
+		const url = await this._hosted.Start(directory);
+		if (this._disposed) throw new Error("The project runner is closed");
+		await this._options.Open(url);
 	}
 
 	/** Prepares the game dev server for an embedded host without opening a browser. */
@@ -124,8 +123,7 @@ export class ProjectRunner {
 	public Dispose(): void {
 		this._disposed = true;
 		this._devServers.Dispose();
-		for (const { Server } of this._hosted.values()) Server.close();
-		this._hosted.clear();
+		this._hosted.Dispose();
 	}
 
 	private get ProgramDirectory(): string {

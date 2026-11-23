@@ -4,7 +4,7 @@
 import type { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, request, type Server } from "node:http";
+import { createServer, request, Server } from "node:http";
 import { createServer as createSocketServer, type Server as SocketServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -314,12 +314,55 @@ describe( "ProjectRunner: running", () => {
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
 		const file = Project( "Web/Dev" );
 		await expect( runner.Run( file, "web:prod" ) ).rejects.toThrow( "There is no Web Prod build to run here in" );
-		await runner.Run( file, "web:dev" );
-		await runner.Run( file, "web:dev" );
+		await Promise.all( [runner.Run( file, "web:dev" ), runner.Run( file, "web:dev" )] );
 		expect( open ).toHaveBeenCalledTimes( 2 );
 		expect( open.mock.calls[0]![0] ).toBe( open.mock.calls[1]![0] );
 		expect( ( await Fetch( open.mock.calls[0]![0] as string, "/" ) ).body ).toBe( "<p>moon</p>" );
 		runner.Dispose();
+	} );
+
+	it( "does not open a static build when disposed during server startup", async () => {
+		const close = vi.spyOn( Server.prototype, "close" );
+		const open = vi.fn();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
+		const pending = runner.Run( Project( "Web/Dev" ), "web:dev" );
+		runner.Dispose();
+		await expect( pending ).rejects.toThrow( "The project runner is closed" );
+		expect( open ).not.toHaveBeenCalled();
+		expect( close ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( "can retry a Web build after its static server fails to listen", async () => {
+		vi.spyOn( Server.prototype, "listen" ).mockImplementationOnce( function ( this: Server ) {
+			queueMicrotask( () => this.emit( "error", new Error( "listen failed" ) ) );
+			return this;
+		} );
+		const open = vi.fn();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
+		const file = Project( "Web/Dev" );
+		try {
+			await expect( runner.Run( file, "web:dev" ) ).rejects.toThrow( "listen failed" );
+			expect( open ).not.toHaveBeenCalled();
+			await runner.Run( file, "web:dev" );
+			expect( open ).toHaveBeenCalledTimes( 1 );
+		} finally {
+			runner.Dispose();
+		}
+	} );
+
+	it( "settles a failed static server startup after disposal", async () => {
+		let rejectStartup!: () => void;
+		vi.spyOn( Server.prototype, "listen" ).mockImplementationOnce( function ( this: Server ) {
+			rejectStartup = () => { this.emit( "error", new Error( "listen failed" ) ); };
+			return this;
+		} );
+		const open = vi.fn();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
+		const pending = runner.Run( Project( "Web/Dev" ), "web:dev" );
+		runner.Dispose();
+		rejectStartup();
+		await expect( pending ).rejects.toThrow( "listen failed" );
+		expect( open ).not.toHaveBeenCalled();
 	} );
 
 	it( "a desktop build's executable runs, left to run on its own", async () => {

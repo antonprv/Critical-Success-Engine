@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, resolve, sep } from "node:path";
-import { TaskCompletionSource } from "@cse/task";
 
 export const MimeTypes: Record<string, string> = {
 	".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -40,8 +39,36 @@ export async function ServeDirectory(root: string): Promise<{ Url: string; Serve
 			}
 		})();
 	});
-	const listening = new TaskCompletionSource();
-	server.listen(0, "127.0.0.1", () => listening.TrySetResult());
-	await listening.Task;
+	await new Promise<void>((resolveListening, reject) => {
+		server.once("error", reject);
+		server.listen(0, "127.0.0.1", () => {
+			server.off("error", reject);
+			resolveListening();
+		});
+	});
 	return { Url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, Server: server };
+}
+
+/** Owns in-flight and listening servers for the lifetime of a project runner. */
+export class ProjectStaticServers {
+	private readonly _servers = new Map<string, Promise<Awaited<ReturnType<typeof ServeDirectory>>>>();
+
+	public async Start(directory: string): Promise<string> {
+		let pending = this._servers.get(directory);
+		if (!pending) {
+			pending = ServeDirectory(directory).catch((error: unknown) => {
+				this._servers.delete(directory);
+				throw error;
+			});
+			this._servers.set(directory, pending);
+		}
+		return (await pending).Url;
+	}
+
+	public Dispose(): void {
+		for (const pending of this._servers.values()) {
+			void pending.then(({ Server: server }) => server.close(), () => undefined);
+		}
+		this._servers.clear();
+	}
 }
