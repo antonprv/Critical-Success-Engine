@@ -9,6 +9,7 @@ import {
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
+import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
 import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
@@ -898,14 +899,9 @@ export class EditorForm extends Form {
 	private ShowCodeText(path: string, text: string): void {
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", true);
 		this.Widget<ProjectProp>("CodeHost").SetProp("path", path);
-		const language = path.endsWith(".json") ? "json"
-			: path.endsWith(".ts") || path.endsWith(".cts") || path.endsWith(".mts") ? "typescript"
-				: "plaintext";
-		this.Code().SetProp("path", path);
-		this.Code().SetProp("text", text);
-		this.Code().SetProp("language", language);
-		this.Code().SetProp("active", false);
-		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		const props = BuildCodeSurfaceProps(path, text, ProgramLook());
+		const code = this.Code();
+		for (const [key, value] of Object.entries(props)) code.SetProp(key, value);
 		this.Status(path);
 	}
 
