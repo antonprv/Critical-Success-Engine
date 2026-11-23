@@ -279,7 +279,9 @@ describe( "a build's rules", () => {
 			// no rules read: the descriptors as they are, the engine's empty
 			expect( ProjectModuleSource( resolved, [ plugins ] ) ).toContain( "\"PublicDependencies\": []" );
 			expect( EngineModuleEntries.map( ( module ) => module.Name ) )
-				.toEqual( [ ...All, "WorldData", "WorldRuntime", "AIFacts" ] );
+				.toEqual( [
+					...All, "WorldData", "WorldRuntime", "AIFacts", "AIExecution",
+				] );
 		},
 	);
 

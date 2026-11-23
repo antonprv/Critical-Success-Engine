@@ -1,0 +1,33 @@
+import type { FactSnapshot } from "../../AIFacts/Source/Index.ts";
+
+export interface ActionContext {
+	readonly ActorId: string;
+	readonly GoalRevision: number;
+	readonly Facts: FactSnapshot;
+	readonly Signal: AbortSignal;
+}
+
+/** Providers observe cancellation at safe points and own their cleanup. */
+export type ActionProvider = ( context: ActionContext ) => void | Promise<void>;
+
+/** Resolves project actions by stable ID for scripts and planners. */
+export class ActionRegistry {
+	private readonly providers = new Map<string, ActionProvider>();
+
+	public Register( id: string, provider: ActionProvider ): void {
+		if ( id.trim().length === 0 || this.providers.has( id ) ) {
+			throw new Error( `Invalid or duplicate action ID "${ id }"` );
+		}
+		this.providers.set( id, provider );
+	}
+
+	public async Execute( id: string, context: ActionContext ): Promise<void> {
+		context.Signal.throwIfAborted();
+		const provider = this.providers.get( id );
+
+		if ( provider === undefined ) {
+			throw new Error( `Unknown action "${ id }"` );
+		}
+		await provider( context );
+	}
+}

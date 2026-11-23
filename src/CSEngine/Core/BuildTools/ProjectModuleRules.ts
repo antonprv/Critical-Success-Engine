@@ -19,7 +19,9 @@ export const CoreSources = resolve(
 	"../Source",
 );
 
-const RuntimePackageNames = ["WorldData", "WorldRuntime", "AIFacts"];
+const RuntimePackageNames = [
+	"WorldData", "WorldRuntime", "AIFacts", "AIExecution",
+];
 const RuntimePackages = RuntimePackageNames.map( ( Name ) => {
 	const directory = resolve( CoreSources, "../../Modules/Engine", Name );
 
