@@ -128,6 +128,17 @@ describe( "build dependency boundaries", () => {
 		} ),
 	);
 
+	it( "admits MapCompiler imports only in an Editor target", async () => {
+		ProjectWith();
+		const compiler = FileId( join(
+			import.meta.dirname,
+			"../../Modules/Editor/MapCompiler/Source/CompileMap.ts",
+		) );
+		Put( "Main.ts", `export { CompileMap } from ${ JSON.stringify( compiler ) };` );
+		await expect( Bundle() ).rejects.toThrow( "editor-only MapCompiler" );
+		expect( JSON.stringify( await Bundle( "Editor" ) ) ).toContain( "CompileMap" );
+	} );
+
 	it( "requires Navigation selection for provider queries", async () => {
 		ProjectWith();
 		const navigation = EngineModuleEntries.find(

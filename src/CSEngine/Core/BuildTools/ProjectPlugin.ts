@@ -14,7 +14,7 @@ import { RulesTargetOf } from "./ModuleRulesFiles.ts";
 import { InstalledPluginsIn } from "./InstalledPlugins.ts";
 import { ProjectDataHooks } from "./ProjectDataAssets.ts";
 import {
-	EnabledPlugins, ModuleAllowed, ModuleSources, ProjectRules,
+	CoreSources, EnabledPlugins, ModuleAllowed, ModuleSources, ProjectRules,
 	type ProjectRulesOf,
 } from "./ProjectModuleRules.ts";
 import { PartSource, ProjectModuleSource } from "./ProjectVirtualSource.ts";
@@ -22,6 +22,10 @@ import { RegistryPath } from "./Projects.ts";
 import {
 	ResolveProject,
 } from "./ProjectResolution.ts";
+
+const MapCompilerDirectory = resolve(
+	CoreSources, "../../Modules/Editor/MapCompiler",
+);
 
 export {
 	EngineParts, PartSource, ProjectModuleSource,
@@ -258,6 +262,10 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 					this.error( ModuleImportMessage( importer!, id, module ) );
 				}
 				if ( resolved ) {
+					if ( target.Target === "Game"
+						&& InsideSource( resolved.id, MapCompilerDirectory ) ) {
+						this.error( `${ importer } imports "${ id }" from the editor-only MapCompiler` );
+					}
 					for ( const { Folder, Plugin } of installed ) {
 						if ( InsideSource( resolved.id, Folder )
 							&& !enabled.includes( Plugin ) ) {

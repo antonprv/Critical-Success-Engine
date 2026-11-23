@@ -51,6 +51,8 @@ const Allowed = new Set( [
 	"Core/Source/Engine/Diagnostics/CseTrace.ts",
 	// prepared map geometry read from .cselevelbin files
 	"Modules/Engine/CompiledMaps/Source/Index.ts",
+	// compiler writes prepared map geometry to .cselevelbin files
+	"Modules/Editor/MapCompiler/Source/CompileMap.ts",
 ] );
 
 // an import of the codec from @cse/datastream
