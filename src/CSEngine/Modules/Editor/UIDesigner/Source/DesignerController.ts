@@ -10,6 +10,7 @@ import { VariableKind, type GraphNode, type GraphNodeKind, type GraphParam, type
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
 import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
+import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
 import { DesignerGraph } from "./DesignerGraph";
 import { ApplyWidgetDrag, type DragHandle } from "./DesignerDragGeometry";
 export type { DragHandle } from "./DesignerDragGeometry";
@@ -173,14 +174,9 @@ export class DesignerController {
 
 	/** Moves a widget into another container (not into itself or its own children). */
 	public Reparent(name: string, target: string): boolean {
-		const node = this.Find(name);
-		const parent = this.ParentOf(name);
-		const container = this.Find(target);
-		if (!node || !parent || !container?.Children || this.Contains(node, target)) return false;
-		this.Mutate(() => {
-			parent.Children!.splice(parent.Children!.indexOf(node), 1);
-			container.Children!.push(node);
-		});
+		const move = PlanWidgetMove(this.Find(name), this.ParentOf(name), this.Find(target));
+		if (!move) return false;
+		this.Mutate(move);
 		return true;
 	}
 
@@ -534,13 +530,8 @@ export class DesignerController {
 	}
 
 	private Reorder(name: string, delta: 1 | -1): void {
-		const parent = this.ParentOf(name);
-		if (!parent) return;
-		const children = parent.Children!;
-		const index = children.findIndex((child) => child.Name === name);
-		const target = index + delta;
-		if (target < 0 || target >= children.length) return;
-		this.Mutate(() => children.splice(target, 0, ...children.splice(index, 1)));
+		const reorder = PlanWidgetReorder(this.ParentOf(name), name, delta);
+		if (reorder) this.Mutate(reorder);
 	}
 
 	private ContainerFor(requested: string | undefined): LayoutNode {
@@ -552,10 +543,6 @@ export class DesignerController {
 	}
 
 	/** "Group box" -> "GroupBox": the start of generated widget names. */
-	private Contains(node: LayoutNode, name: string): boolean {
-		return node.Name === name || (node.Children ?? []).some((child) => this.Contains(child, name));
-	}
-
 	private UsedNames(): Set<string> {
 		return new Set(this.Hierarchy.map((entry) => entry.Node.Name));
 	}
