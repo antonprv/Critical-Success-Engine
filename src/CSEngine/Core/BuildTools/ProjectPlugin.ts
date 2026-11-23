@@ -2,7 +2,6 @@ import { ProjectComponentImports } from "./ProjectComponentFiles.ts";
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, readFileSync } from "node:fs";
 import {
 	dirname, join, resolve, sep,
 } from "node:path";
@@ -30,6 +29,7 @@ import {
 } from "./InstalledPlugins.ts";
 import { DataUrl, ProjectDataHooks } from "./ProjectDataAssets.ts";
 import { InputManifestsOf, ProjectGraphics } from "./ProjectSettings.ts";
+import { ProjectUiSource } from "./ProjectUiSource.ts";
 import { RegistryPath } from "./Projects.ts";
 import {
 	CSharpProjectIn, ResolveProject, type ResolvedProject,
@@ -578,31 +578,7 @@ export function ProjectModuleSource(
 		rules?.Project.get( m.Name ),
 		rules?.Target,
 	) );
-	const manifestFile = join( Directory, Project.Ui.Manifest );
-	const manifest = existsSync( manifestFile )
-		? ( JSON.parse( readFileSync( manifestFile, "utf8" ) ) as {
-			Documents?: {
-				Id: string; Path: string; Script?: string;
-			}[];
-		} )
-		: {};
-	const documents = ( manifest.Documents
-		?? [] ).map(
-		( d ) => ( {
-			Id: d.Id, Path: d.Path, Script: d.Script ?? "",
-		} ),
-	);
-	const loaders = documents.map(
-		( d ) => (
-			`  ${
-				JSON.stringify( d.Path )
-			}: () => import(${
-				JSON.stringify( `${ join( dirname( manifestFile ), d.Path )
-
-				}?raw` )
-			})`
-		),
-	);
+	const ui = ProjectUiSource( Directory, Project.Ui.Manifest );
 
 	const graphics = ProjectGraphics( Directory );
 
@@ -613,10 +589,7 @@ export function ProjectModuleSource(
 		"export const UiComponents "
 			+ `= ${ thread === undefined || thread === "Main" ? ProjectComponentImports( Directory ) : "{}" };`,
 		`export const ProjectModules = [${ modules.join( ", " ) }];`,
-		"export const UiManifest "
-			+ `= ${ Json( {
-				FileVersion: 1, Documents: documents,
-			} ) };`,
+		ui.Manifest,
 		"export const InputManifests "
 			+ `= ${ Json( InputManifestsOf( Directory, Project ) ) };`,
 		"export const DefaultInputManifest "
@@ -640,13 +613,7 @@ export function ProjectModuleSource(
 		"export const EnabledEngineModules "
 			+ `= ${ Json( rules?.EnabledEngine ?? EngineModuleNames ) };`,
 		EngineLoadersSource( rules?.EnabledEngine ?? EngineModuleNames ),
-		`const UiDocuments = {\n${ loaders.join( ",\n" ) }\n};`,
-		"export function LoadUiDocument(path) {",
-		"  const load = UiDocuments[path];",
-		"  if (!load) return Promise.reject(new Error(`The project has no UI "
-			+ "document file \"${path}\"`));",
-		"  return load().then((module) => module.default);",
-		"}",
+		...ui.Loaders,
 		"",
 	].join( "\n" );
 }
