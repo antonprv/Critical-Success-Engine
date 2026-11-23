@@ -43,8 +43,8 @@ describe("transform section", () => {
 		const session = new EditorSession(Scene);
 		expect(session.EditPreview({ Name: "Camera", Position: [2, 3, 4] })).toBe("Select an object in Preview.");
 		const rotation = [...QuaternionFromDegrees([0, 90, 0])] as [number, number, number, number];
-		expect(session.EditPreview({ Name: "Lamp", Position: [4, 3, 2], Rotation: rotation })).toBe("Lamp transformed");
-		expect(session.Marks()[0]).toMatchObject({ X: 4, Y: 3, Z: 2, Rotation: rotation });
+		expect(session.EditPreview({ Name: "Lamp", Position: [4, 3, 2], Rotation: [...rotation] })).toBe("Lamp transformed");
+		expect(session.Marks()[0]).toMatchObject({ X: 4, Y: 3, Z: 2, Rotation: [...rotation] });
 		expect(session.Undo()).toBe("Lamp undone");
 		expect(session.Marks()[0]).toMatchObject({ X: 0, Y: 1, Z: 0 });
 		expect(session.Marks()[0]).not.toHaveProperty("Rotation");
@@ -107,7 +107,7 @@ describe("transform section", () => {
 it("converts a world-space child edit to local pose and undoes it", () => {
 	const quarterTurn = QuaternionFromDegrees([0, 90, 0]);
 	const session = new EditorSession({ Entities: [
-		{ Name: "Parent", Position: [5, 0, 0], Rotation: quarterTurn, Components: [] },
+		{ Name: "Parent", Position: [5, 0, 0], Rotation: [...quarterTurn], Components: [] },
 		{ Name: "Child", Parent: "Parent", Position: [2, 0, 0], Components: [] },
 	] });
 	const child = () => session.Marks().find((mark) => mark.Name === "Child")!;
@@ -149,10 +149,10 @@ it("keeps computed transforms and restores an authored rotation", () => {
 	] });
 	const rotation = QuaternionFromDegrees([0, 90, 0]);
 	expect(session.Reparent("Computed", "Authored")).toContain("computed transform");
-	expect(session.EditPreview({ Name: "Computed", Rotation: rotation })).toBe("Transform unchanged.");
+	expect(session.EditPreview({ Name: "Computed", Rotation: [...rotation] })).toBe("Transform unchanged.");
 	expect(session.CanUndo()).toBe(false);
 	session.Select("Authored");
-	expect(session.EditPreview({ Name: "Authored", Rotation: rotation })).toBe("Authored transformed");
+	expect(session.EditPreview({ Name: "Authored", Rotation: [...rotation] })).toBe("Authored transformed");
 	expect(session.Undo()).toBe("Authored undone");
 	expect(session.Scene.Entities[1]?.Rotation).toEqual([0, 0, 0, 1]);
 });
@@ -175,7 +175,7 @@ it("validates moves and keeps no-op or rejected drafts out of history", () => {
 
 it("preserves other source expressions when resetting a computed rotation", () => {
 	const session = new EditorSession({ Entities: [{
-		Name: "Box", Components: [], Rotation: QuaternionFromDegrees([0, 90, 0]),
+		Name: "Box", Components: [], Rotation: [...QuaternionFromDegrees([0, 90, 0])],
 		Pending: [{ Key: "rotation", Text: "rotation()" }, { Key: "scale", Text: "size()" }],
 	}] });
 	expect(session.ResetTransform()).toBe("Transform reset");
@@ -220,7 +220,7 @@ it("replays rotation-only child edits and restores implicit local coordinates", 
 	expect(session.Redo()).toBe("Child redone");
 	expect(session.Reparent("Child", "Parent")).toBe("Child parented to Parent");
 	const rotation = QuaternionFromDegrees([0, 90, 0]);
-	expect(session.EditWorldPreview({ Name: "Child", Rotation: rotation })).toBe("Child transformed");
+	expect(session.EditWorldPreview({ Name: "Child", Rotation: [...rotation] })).toBe("Child transformed");
 
 	session.Select("Parent");
 	expect(session.ResetTransform()).toBe("Transform reset");
