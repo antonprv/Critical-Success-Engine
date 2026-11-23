@@ -487,7 +487,10 @@ describe( "the render worker's scene on CSRender", () => {
 		}
 		Draw( 260 );
 		reads.at( -1 )!( [] );
-		await vi.waitFor( () => expect( ( scene as unknown as { _gpuStarts: Map<number, number>; } )._gpuStarts.size ).toBe( 0 ) );
+		const { _gpuTiming } = scene as unknown as {
+			_gpuTiming: { _gpuStarts: Map<number, number>; };
+		};
+		await vi.waitFor( () => expect( _gpuTiming._gpuStarts.size ).toBe( 0 ) );
 		scene.MeasureGpu( false );
 		const asked = renderer.GpuFrames.mock.calls.length;
 

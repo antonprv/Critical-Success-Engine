@@ -20,6 +20,7 @@ import {
 } from "@cse/render";
 import { FMath } from "@cse/fastmath";
 import { DoubleSide, type Material } from "three/webgpu";
+import { CsrGpuTiming } from "./CsrGpuTiming";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../../Engine/Diagnostics/Trace";
 import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
@@ -120,6 +121,8 @@ export class CsrWorkerScene implements WorkerScene {
 	 */
 	public InstanceUpload: GpuInstanceUpload | null;
 
+	private readonly _gpuTiming: CsrGpuTiming;
+
 	public constructor(
 		private readonly _renderer: CsRenderer,
 		private readonly _canvas: OffscreenCanvas,
@@ -129,6 +132,7 @@ export class CsrWorkerScene implements WorkerScene {
 	) {
 		// the frame's parts as spans within "render" (the profiler nests them)
 		_renderer.Timer = this.Perf;
+		this._gpuTiming = new CsrGpuTiming( _renderer );
 		this.InstanceUpload = _renderer.Backend === "WebGL1" ? null
 			: new GpuInstanceUpload( InstanceUploadKind( _renderer.Backend ) );
 	}
@@ -257,46 +261,8 @@ export class CsrWorkerScene implements WorkerScene {
 		this.Uncap();
 	}
 
-	/** r.GpuTime: whether the GPU's frame times go into the trace. */
-	private _gpu = false;
-
-	/** When each frame measured on the GPU began here, by three.js's number. */
-	private readonly _gpuStarts = new Map<number, number>();
-
-	private _resolving = false;
-
 	public MeasureGpu( on: boolean ): void {
-		this._gpu = this._renderer.MeasureGpu( on );
-		this._gpuStarts.clear();
-	}
-
-	/**
-	 * Every 16 frames, the GPU's times of those drawn so far, each a "gpu"
-	 * span from its frame's start (one read at a time; a frame whose time
-	 * never comes is dropped).
-	 */
-	private GpuSpans( start: number ): void {
-		this._gpuStarts.set( this._renderer.Frame, start );
-		if ( this._gpuStarts.size < 16 || this._resolving ) {
-			return;
-		}
-		this._resolving = true;
-		void this._renderer.GpuFrames().then( ( frames ) => {
-			for ( const [ frame, ms ] of frames ) {
-				const at = this._gpuStarts.get( frame );
-
-				if ( at !== undefined ) {
-					Trace.Span( "gpu", at, at + ms );
-					this._gpuStarts.delete( frame );
-				}
-			}
-			if ( this._gpuStarts.size > 256 ) {
-				this._gpuStarts.clear();
-			}
-		} )
-			.finally( () => {
-				this._resolving = false;
-			} );
+		this._gpuTiming.SetEnabled( on );
 	}
 
 	/** t.MaxFPS: the shortest frame (0: none). */
@@ -523,9 +489,7 @@ export class CsrWorkerScene implements WorkerScene {
 		this.InstanceUpload?.AdvanceFrame();
 		this._after?.();
 		this.Perf.End( "render", start );
-		if ( this._gpu ) {
-			this.GpuSpans( start );
-		}
+		this._gpuTiming.RecordFrame( start );
 		if ( this._fresh ) {
 			if ( this._times[1]! > 0 ) {
 				this.Perf.Add( "fresh", start - this._times[1]! );
