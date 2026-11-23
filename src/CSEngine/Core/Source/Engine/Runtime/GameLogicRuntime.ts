@@ -6,7 +6,7 @@ import type { Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
 import {
-	Hook, type InputSnapshot, type PhaseInfo,
+	Hook,
 	type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
@@ -49,6 +49,7 @@ import { DispatchMainMessage, DispatchUiMessage } from "./GameLogicMessages";
 import { WireGameLogicPorts } from "./GameLogicPortWiring";
 import { GameFrameLoop } from "./GameFrameLoop";
 import { GameFramePause } from "./GameFramePause";
+import { CreateGameScriptHooks } from "./GameScriptHooks";
 import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
 import { GameRenderFrames } from "./GameRenderFrames";
 import { GamePhysicsSteps } from "./GamePhysicsSteps";
@@ -130,6 +131,11 @@ export class GameLogicRuntime {
 
 	// The context's Scripts: set once the C# runtime is up.
 	private _scripts: ScriptRuntime | null = null;
+
+	private readonly RunScripts = CreateGameScriptHooks(
+		() => this._scripts, () => this._time, () => this._input.Snapshot(),
+		() => this.Perf,
+	);
 
 	/**
 	 * The scene to start in (the page's `?scene=` - tests and the perf harness
@@ -340,31 +346,6 @@ export class GameLogicRuntime {
 	public Boot(): Promise<void> {
 		return this._startup.Boot( this.StartScene );
 	}
-
-	/** Runs a hook on the C# components, after the TypeScript ones. */
-	private RunScripts( hook: Hook, dt: number ): void {
-		if ( !this._scripts ) {
-			return;
-		}
-		const begin = this.Perf.Begin();
-		// one object for every phase of every frame; the input is taken only
-		// if there are C# components to give it to
-		const phase = this._phase;
-
-		phase.Elapsed = this._time.Elapsed;
-		phase.FrameCount = this._time.FrameCount;
-		phase.PhysicsStepCount = this._time.PhysicsStepCount;
-		phase.Input = hook === Hook.InputUpdate ? this._takeInput : undefined;
-		this._scripts.RunHook( hook, dt, phase );
-		this.Perf.End( "csharp", begin );
-	}
-
-	/** RunScripts' phase, reused. */
-	private readonly _phase: PhaseInfo = {
-		Elapsed: 0, FrameCount: 0, PhysicsStepCount: 0,
-	};
-
-	private readonly _takeInput = (): InputSnapshot => this._input.Snapshot();
 
 	//#endregion
 
