@@ -1,0 +1,44 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { expect, it } from "vitest";
+import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+
+it("projects the current project class instead of the fixture class and uses those rows for edits", () => {
+	const session = new EditorSession('Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Lights":[{"On":true}]})])');
+	expect(session.Rows().some((row) => row.Declared === "MeshRenderer.Power")).toBe(true);
+	session.SetTypes([{
+		Name: "MeshRenderer",
+		Language: "ts",
+		Text: "class MeshRenderer extends Component {\n  @Expose\n  public Lights = [{ On: true }];\n}",
+	}]);
+	const declared = "MeshRenderer.Lights/0/On";
+	expect(session.Rows().find((row) => row.Declared === declared)).toMatchObject({
+		Name: "Lights[0].On", Text: "true", Editable: true, Kind: "bool",
+	});
+	expect(session.Edit("MeshRenderer.Power", "2")).toBe("That field is not on this entity.");
+	expect(session.Edit(declared, "false")).toBe("Lights[0].On set to false");
+	expect(session.Rows().find((row) => row.Declared === declared)?.Text).toBe("false");
+	session.SetTypes([]);
+	expect(session.Rows().some((row) => row.Declared === "MeshRenderer.Power")).toBe(true);
+});
+
+it("projects read-only nested values and built-in fields without offering unsupported edits", () => {
+	const session = new EditorSession({
+		Entities: [{
+			Name: "Box",
+			Helper: "StaticBox",
+			Components: [
+				{ Kind: "comp", Type: "Game.Settings", Props: { Data: { Nested: { Items: [true] } } } },
+				{ Kind: "comp", Type: "Missing", Props: { Power: 1 } },
+			],
+		}],
+	}, "class Settings extends Component {\n  @Expose\n  private Data = {};\n}");
+	const rows = session.Rows();
+	expect(rows.find((row) => row.Declared === "StaticBox.Color")?.Text).toBe("Set in Code");
+	expect(rows.find((row) => row.Declared === "Game.Settings.Data/Nested/Items")?.Append).toBe(false);
+	const item = rows.find((row) => row.Declared === "Game.Settings.Data/Nested/Items/0");
+	expect(item).toMatchObject({ Editable: false, Kind: "bool", Text: "true" });
+	expect(item?.Drop).toBeUndefined();
+	expect(rows.some((row) => row.Declared === "Missing.Power")).toBe(false);
+});

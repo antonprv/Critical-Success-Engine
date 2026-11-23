@@ -1,0 +1,133 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
+import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
+import type { TextEntity } from "./SceneText";
+import {
+	BlenderToLegacyExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
+} from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
+
+export interface InspectorRow {
+	Name: string;
+	Declared: string;
+	Editable: boolean;
+	Text: string;
+	/** Component header rows can be removed from the entity. */
+	Removable?: boolean;
+	/** An editable list can grow by one copied item. */
+	Append?: boolean;
+	/** One item of an editable list can be removed. */
+	Drop?: boolean;
+	/** A boolean value is a checkbox. Reset is the transform action. */
+	Kind?: "bool" | "reset" | "component";
+}
+
+export interface InspectorSource {
+	Language: "ts" | "csharp";
+	Text: string;
+}
+
+/** Projects the selected entity and its exposed component fields into inspector rows. */
+export function BuildInspectorRows(
+	entity: TextEntity,
+	types: ReadonlyMap<string, InspectorSource>,
+	typescript: string,
+	csharp: string,
+): InspectorRow[] {
+	const rows: InspectorRow[] = [
+		{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
+	];
+	const position = LegacyToBlenderVector(entity.Position ?? [0, 0, 0]);
+	const rotation = LegacyToBlenderRotation(entity.Rotation ?? IdentityRotation);
+	const degrees = entity.Pending?.some((option) => option.Key === "rotation") ? null : DegreesFromQuaternion(rotation);
+	rows.push(
+		{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(position[0]) },
+		{ Name: "Position.y", Declared: "Transform.Position/1", Editable: true, Text: String(position[1]) },
+		{ Name: "Position.z", Declared: "Transform.Position/2", Editable: true, Text: String(position[2]) },
+	);
+	if (degrees) {
+		rows.push(
+			{ Name: "Rotation.x", Declared: "Transform.Rotation/0", Editable: true, Text: FormatDegrees(degrees[0]) },
+			{ Name: "Rotation.y", Declared: "Transform.Rotation/1", Editable: true, Text: FormatDegrees(degrees[1]) },
+			{ Name: "Rotation.z", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
+		);
+	}
+	if (entity.Size) {
+		const size = BlenderToLegacyExtents(entity.Size);
+		for (const [axis, label] of ["x", "y", "z"].entries()) {
+			rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(size[axis]) });
+		}
+	}
+	rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
+	if (entity.Helper === "StaticBox") {
+		rows.push(
+			{ Name: "MeshRenderer", Declared: "StaticBox.MeshRenderer", Editable: false, Text: "", Kind: "component" },
+			{ Name: "Mesh", Declared: "StaticBox.Mesh", Editable: false, Text: "Box" },
+			{ Name: "Color", Declared: "StaticBox.Color", Editable: false, Text: entity.Color?.join(", ") ?? "Set in Code" },
+			{ Name: "StaticBody", Declared: "StaticBox.StaticBody", Editable: false, Text: "", Kind: "component" },
+			{ Name: "Shape", Declared: "StaticBox.Shape", Editable: false, Text: "Box" },
+		);
+	}
+	for (const component of entity.Components) {
+		rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
+		const className = component.Type.slice(component.Type.lastIndexOf(".") + 1);
+		const known = types.get(className);
+		const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? csharp : typescript, className);
+		const language = known?.Language ?? component.Kind;
+		const fields = language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
+		for (const field of fields.Fields) {
+			const head = `${component.Type}.${field.Declared}`;
+			const value = component.Props[field.Declared];
+			if (value !== null && typeof value === "object") {
+				const copied = CopyValue(value);
+				if (copied.Problem) {
+					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: copied.Problem.Message });
+					continue;
+				}
+				Flatten(rows, field.Name, head, value, field.Editable);
+				continue;
+			}
+			rows.push(FieldRow(field.Name, head, field.Editable, value));
+		}
+	}
+	return rows;
+}
+
+function Flatten(rows: InspectorRow[], name: string, head: string, value: object, editable: boolean): void {
+	if (Array.isArray(value)) {
+		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable });
+		value.forEach((item, index) => {
+			const declared = `${head}/${index}`;
+			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
+			else {
+				const row = FieldRow(`${name}[${index}]`, declared, editable, item as Json);
+				if (editable) row.Drop = true;
+				rows.push(row);
+			}
+		});
+		return;
+	}
+	for (const [key, item] of Object.entries(value)) {
+		const declared = `${head}/${key}`;
+		if (item !== null && typeof item === "object") Flatten(rows, `${name}.${key}`, declared, item, editable);
+		else rows.push(FieldRow(`${name}.${key}`, declared, editable, item as Json));
+	}
+}
+
+function ClassBody(source: string, name: string): string {
+	const start = source.indexOf(`class ${name}`);
+	if (start < 0) return "";
+	const next = source.indexOf("class ", start + 6);
+	return source.slice(start, next < 0 ? source.length : next);
+}
+
+function FieldRow(name: string, declared: string, editable: boolean, value: Json | undefined): InspectorRow {
+	const row: InspectorRow = { Name: name, Declared: declared, Editable: editable, Text: TextOf(value) };
+	if (typeof value === "boolean") row.Kind = "bool";
+	return row;
+}
+
+function TextOf(value: Json | undefined): string {
+	return value === undefined ? "" : String(value);
+}
