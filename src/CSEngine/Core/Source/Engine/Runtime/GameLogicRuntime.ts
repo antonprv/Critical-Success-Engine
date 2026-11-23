@@ -3,14 +3,14 @@
 
 import { BatchBuffers, Crossings, DataStream } from "@cse/datastream";
 import { PlayerLoop, TaskCompletionSource } from "@cse/task";
-import type { Contract, Installer } from "@cse/di";
+import type { Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
 import { Trace } from "../Diagnostics/Trace";
 import { FMath } from "@cse/fastmath";
 import {
-	Hook, ImplementsContract, LogLevel, type InputSnapshot, type PhaseInfo,
-	type ScriptBackend, type ScriptHostWorld, type ScriptRuntime,
+	Hook, type InputSnapshot, type PhaseInfo,
+	type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { InputBindings } from "../Input/InputBindings";
@@ -64,14 +64,13 @@ import { Part as SdfGameLogicPart } from "virtual:cse/part/SdfGameLogic";
 import { Part as AudioGameLogicPart } from "virtual:cse/part/AudioGameLogic";
 import {
 	MissingModule,
-	MissingModuleMessage,
 } from "../Modules/MissingModule";
 import { EmptyFrame, RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
+import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
 import { BufferPool } from "../../Workers/Common/BufferPool";
 
-/** Boots the .NET runtime of the project's C# scripts (when it has some). */
-export type ScriptsLoader = () => Promise<ScriptBackend>;
+export type { ScriptsLoader } from "./GameScripts";
 
 export interface GameLogicPorts {
 	render: MessagePort;
@@ -512,7 +511,11 @@ export class GameLogicRuntime {
 				"Starting C# scripts (loading .NET runtime)…",
 				0.4,
 			);
-			await this.StartScripts( this._loadScripts );
+			await StartGameScripts(
+				this._loadScripts, this.Context, ( scripts ) => {
+					this._scripts = scripts;
+				},
+			);
 		}
 
 		await this._scenes.Load( first.id );
@@ -523,120 +526,6 @@ export class GameLogicRuntime {
 					+ "(see the log).",
 			);
 		}
-	}
-
-	/**
-	 * Boots the project's C# scripts. Non-fatal: without them the C#
-	 * components report themselves and the rest of the game runs.
-	 */
-	private async StartScripts( load: ScriptsLoader ): Promise<void> {
-		try {
-			if ( !CSharpPart ) {
-				throw new Error( MissingModuleMessage(
-					"CSharpScripting",
-					"Running C# components",
-				) );
-			}
-			const backend = await load();
-
-			this._scripts = new CSharpPart.Runtime(
-				backend,
-				this.Context.Stream,
-				this.ScriptWorld( backend.CoordinateVersion ?? 1 ),
-			);
-			this._scripts.Bridge.Resolver = ( contract, entity ) => this
-				.ImplementationFor( contract, entity );
-			Logger.LogInfo(
-				`[GameLogicRuntime] C# components: ${
-					this._scripts.Names.filter( ( n ) => !n.includes( "." ) )
-						.join( ", " ) || "none"
-				}`,
-			);
-		} catch ( error ) {
-			Logger.LogException(
-				error,
-				"[GameLogicRuntime] the C# scripts failed to load:",
-			);
-			this._ui.Toast(
-				"C# scripts failed to load - their components don't run "
-					+ "(see the log).",
-			);
-		}
-	}
-
-	/**
-	 * What answers C#'s call of a contract: a component of the entity marked
-	 * @Implements( contract ), else the current container's binding.
-	 */
-	private ImplementationFor(
-		contract: Contract<unknown>,
-		entity: number,
-	): object | null {
-		for ( const component of this._world.Get( entity )?.Components ?? [] ) {
-			if ( ImplementsContract( component, contract ) ) {
-				return component;
-			}
-		}
-		return this._containers.Current.TryResolve( contract ) as object | null;
-	}
-
-	/** What the C# components reach of this world. */
-	private ScriptWorld( version: 1 | 2 ): ScriptHostWorld {
-		const world = this._world;
-		const ui = this._ui;
-		const basis = version === 2 ? "Transform" : "LegacyTransform";
-
-		return {
-			ReadTransform: ( id, out, offset ) => {
-				const entity = world.Get( id );
-
-				if ( !entity || entity.IsDestroyed ) {
-					return false;
-				}
-				const { Position: p, Rotation: q } = entity[basis];
-				out[offset] = p.X;
-				out[offset + 1] = p.Y;
-				out[offset + 2] = p.Z;
-				out[offset + 3] = q.X;
-				out[offset + 4] = q.Y;
-				out[offset + 5] = q.Z;
-				out[offset + 6] = q.W;
-				return true;
-			},
-			WriteTransform: ( id, pose, offset ) => {
-				const transform = world.Get( id )?.[basis];
-
-				if ( !transform ) {
-					return;
-				}
-				transform.Position.X = pose[offset]!;
-				transform.Position.Y = pose[offset + 1]!;
-				transform.Position.Z = pose[offset + 2]!;
-				transform.Rotation.X = pose[offset + 3]!;
-				transform.Rotation.Y = pose[offset + 4]!;
-				transform.Rotation.Z = pose[offset + 5]!;
-				transform.Rotation.W = pose[offset + 6]!;
-			},
-			DestroyEntity: ( id ) => world.Get( id )?.Destroy(),
-			Toast: ( text ) => ui.Toast( text ),
-			SetHud: ( key, text ) => ui.SetHud( key, text ),
-			Log: ( level, text ) => {
-				const message = `[C#] ${ text }`;
-
-				if ( level === LogLevel.Error ) {
-					Logger.LogError( message );
-				}
-				else if ( level === LogLevel.Warning ) {
-					Logger.LogWarning( message );
-				}
-				else {
-					Logger.LogInfo( message );
-				}
-			},
-			ComponentFailed: ( component, message ) => Logger.LogError(
-				`[C#] ${ component }: ${ message }`,
-			),
-		};
 	}
 
 	/** Runs a hook on the C# components, after the TypeScript ones. */

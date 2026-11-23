@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Contract } from "@cse/di";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import {
 	type SlotAreas, type StreamBatch,
 } from "@cse/datastream";
 import {
-	Command, Hook, Lifecycle, LogLevel, OverlapEvent, ReadCommands,
+	Command, Hook, Implements, Lifecycle, LogLevel, OverlapEvent, ReadCommands,
 	TransformStride, WriteResults, type ScriptBackend,
 } from "@cse/scripting";
 import { CreateRegistry, Harness } from "./Harness";
@@ -151,6 +152,29 @@ afterEach( () => {
 } );
 
 describe( "C# components in the game logic runtime", () => {
+	it( "resolves C# contracts from an entity before the current container", async () => {
+		const service = Contract<object>( "ScriptTestService" );
+
+		@Implements( service )
+		class ServiceComponent extends Component {
+		}
+
+		const { runtime } = await Boot( async () => new FakeHost() );
+		const { World, Container, Scripts } = runtime.Context;
+		const cart = World.FindByName( "Cart" )!;
+		const wall = World.FindByName( "Wall" )!;
+		const component = cart.AddComponent( new ServiceComponent() );
+		const fallback = {};
+		const resolve = vi.spyOn( Container!, "TryResolve" )
+			.mockReturnValue( fallback );
+
+		expect( Scripts!.Bridge.Resolver( service, cart.Id ) ).toBe( component );
+		expect( resolve ).not.toHaveBeenCalled();
+		expect( Scripts!.Bridge.Resolver( service, wall.Id ) ).toBe( fallback );
+		expect( Scripts!.Bridge.Resolver( service, -1 ) ).toBe( fallback );
+		expect( resolve ).toHaveBeenCalledWith( service );
+	} );
+
 	it( "reads and writes Blender poses for a version-2 assembly", async () => {
 		const host = new FakeHost();
 		host.CoordinateVersion = 2;
