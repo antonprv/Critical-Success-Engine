@@ -9,6 +9,7 @@ import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type GraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type GraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
 import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/ui";
+import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { DesignerGraph } from "./DesignerGraph";
 import { ApplyWidgetDrag, type DragHandle } from "./DesignerDragGeometry";
 export type { DragHandle } from "./DesignerDragGeometry";
@@ -138,7 +139,7 @@ export class DesignerController {
 	/** Adds a widget and selects it. It goes into the given container, else the selected container, else next to the selected widget, else onto the canvas. */
 	public Add(type: string, options: AddOptions = {}): LayoutNode {
 		const parent = this.ContainerFor(options.Parent);
-		const node = CreateNode(type, this.UniqueName(this.NamePrefix(type), this.UsedNames()), this.SnapValue(options.X ?? 16), this.SnapValue(options.Y ?? 16), this.Widgets);
+		const node = CreateNode(type, AllocateWidgetName(type, this.Widgets, this.UsedNames()), this.SnapValue(options.X ?? 16), this.SnapValue(options.Y ?? 16), this.Widgets);
 		this.Mutate(() => parent.Children!.push(node));
 		this.Select(node.Name);
 		return node;
@@ -156,15 +157,7 @@ export class DesignerController {
 		const parent = name === null ? null : this.ParentOf(name);
 		if (!parent) return null;
 
-		const copy = JSON.parse(JSON.stringify(this.Find(name!))) as LayoutNode;
-		const used = this.UsedNames();
-		const rename = (node: LayoutNode): void => {
-			node.Name = this.UniqueName(this.NamePrefix(node.Type), used);
-			node.Children?.forEach(rename);
-		};
-		rename(copy);
-		copy.X += this.Grid;
-		copy.Y += this.Grid;
+		const copy = DuplicateWidget(this.Find(name!)!, this.Widgets, this.UsedNames(), this.Grid);
 		this.Mutate(() => parent.Children!.splice(parent.Children!.findIndex((child) => child.Name === name) + 1, 0, copy));
 		this.Select(copy.Name);
 		return copy;
@@ -559,23 +552,12 @@ export class DesignerController {
 	}
 
 	/** "Group box" -> "GroupBox": the start of generated widget names. */
-	private NamePrefix(type: string): string {
-		return this.Widgets.Get(type)!.Label.split(" ").map((word) => word[0]!.toUpperCase() + word.slice(1)).join("");
-	}
-
 	private Contains(node: LayoutNode, name: string): boolean {
 		return node.Name === name || (node.Children ?? []).some((child) => this.Contains(child, name));
 	}
 
 	private UsedNames(): Set<string> {
 		return new Set(this.Hierarchy.map((entry) => entry.Node.Name));
-	}
-
-	private UniqueName(prefix: string, used: Set<string>): string {
-		let n = 1;
-		while (used.has(`${prefix}${n}`)) n++;
-		used.add(`${prefix}${n}`);
-		return `${prefix}${n}`;
 	}
 
 	private SnapValue(value: number): number {
