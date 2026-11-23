@@ -1,5 +1,7 @@
 import { Decode } from "@cse/datastream";
 
+export { CreateCompiledLevelMeshRenderer } from "./GeometryMesh.ts";
+
 export interface CompiledLevelGeometry {
 	readonly LevelId: string;
 	readonly Positions: Float32Array;

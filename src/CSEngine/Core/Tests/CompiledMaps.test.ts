@@ -1,4 +1,6 @@
-import { ReadCompiledLevelGeometry } from "@cse/compiled-maps";
+import {
+	CreateCompiledLevelMeshRenderer, ReadCompiledLevelGeometry,
+} from "@cse/compiled-maps";
 import { Encode } from "@cse/datastream";
 import { expect, it } from "vitest";
 
@@ -30,4 +32,18 @@ it( "rejects unsupported versions and invalid geometry", () => {
 	const truncated = new Uint8Array( [0xdd, 0xff, 0xff, 0xff, 0xff] );
 	expect( () => ReadCompiledLevelGeometry( truncated, 1024 ) )
 		.toThrow( "remaining bytes" );
+} );
+
+it( "expands triangle indices in order without changing the authored basis", () => {
+	const bytes = Encode( {
+		...geometry, positions: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+		indices: [2, 0, 1],
+	} );
+	const mesh = CreateCompiledLevelMeshRenderer(
+		ReadCompiledLevelGeometry( bytes, bytes.length ),
+	);
+	expect( mesh.coordinateVersion ).toBe( 2 );
+	expect( mesh ).toHaveProperty(
+		"props.Mesh.vertices", [6, 7, 8, 0, 1, 2, 3, 4, 5],
+	);
 } );
