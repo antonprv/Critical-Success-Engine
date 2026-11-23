@@ -100,3 +100,56 @@ describe("transform section", () => {
 		expect(east.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("15");
 	});
 });
+
+it("converts a world-space child edit to local pose and undoes it", () => {
+	const quarterTurn = QuaternionFromDegrees([0, 90, 0]);
+	const session = new EditorSession({ Entities: [
+		{ Name: "Parent", Position: [5, 0, 0], Rotation: quarterTurn, Components: [] },
+		{ Name: "Child", Parent: "Parent", Position: [2, 0, 0], Components: [] },
+	] });
+	const child = () => session.Marks().find((mark) => mark.Name === "Child")!;
+	session.Select("Child");
+	expect(session.Reparent("Child", "Missing")).toBe("Choose a parent in this scene.");
+	expect(session.Reparent("Child", "Parent")).toBe("Parent unchanged.");
+	expect(session.EditWorldPreview({
+		Name: "Child", Position: [5, 2, -4], Rotation: [0, 0, 0, 1],
+	})).toBe("Child transformed");
+	expect(child().X).toBeCloseTo(5);
+	expect(child().Y).toBeCloseTo(2);
+	expect(child().Z).toBeCloseTo(-4);
+	expect(Math.abs(child().Rotation![3])).toBeCloseTo(1);
+	expect(session.Undo()).toBe("Child undone");
+	expect(child().Z).toBeCloseTo(-2);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Move("Child", 5, -3)).toBe("Child transformed");
+	expect(child().Z).toBeCloseTo(-3);
+});
+
+it("rejects an invalid size and records a valid inspector size edit", () => {
+	const session = new EditorSession({ Entities: [
+		{ Name: "Platform", Position: [0, 0, 0], Size: [2, 1, 4], Components: [] },
+	] });
+	const field = "Transform.Size/1";
+	expect(session.Edit(field, "0")).toBe("Size must be greater than zero.");
+	expect(session.ApplyInspectorTransform({ [field]: "-1" })).toBe("Size must be greater than zero.");
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Edit(field, "6")).toBe("Platform transformed");
+	expect(session.Scene.Entities[0]?.Size).toEqual([2, 1, 6]);
+	expect(session.Undo()).toBe("Platform undone");
+	expect(session.Scene.Entities[0]?.Size).toEqual([2, 1, 4]);
+});
+
+it("keeps computed transforms and restores an authored rotation", () => {
+	const session = new EditorSession({ Entities: [
+		{ Name: "Computed", Position: [1, 0, 0], Pending: [{ Key: "rotation", Text: "rotation()" }], Components: [] },
+		{ Name: "Authored", Position: [0, 0, 0], Rotation: [0, 0, 0, 1], Components: [] },
+	] });
+	const rotation = QuaternionFromDegrees([0, 90, 0]);
+	expect(session.Reparent("Computed", "Authored")).toContain("computed transform");
+	expect(session.EditPreview({ Name: "Computed", Rotation: rotation })).toBe("Transform unchanged.");
+	expect(session.CanUndo()).toBe(false);
+	session.Select("Authored");
+	expect(session.EditPreview({ Name: "Authored", Rotation: rotation })).toBe("Authored transformed");
+	expect(session.Undo()).toBe("Authored undone");
+	expect(session.Scene.Entities[1]?.Rotation).toEqual([0, 0, 0, 1]);
+});

@@ -2,28 +2,18 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ComponentCatalog, type ComponentKind } from "./Components";
-import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { NextFreeName, SceneClipboard } from "./SceneClipboard";
 import { SceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
-import { SceneWorldPose } from "./SceneWorldPose";
+import { SceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
-import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
-import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
-import { ApplyHistoryStep, SceneHistory, type HierarchyPose, type HistoryStep } from "./SceneHistory";
+import { ApplyHistoryStep, SceneHistory, type HistoryStep } from "./SceneHistory";
 import { EditorModelUrl } from "./EditorModel";
-import {
-	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
-	LegacyToBlenderRotation, LegacyToBlenderVector,
-} from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
-
-const EmptyPosition: [number, number, number] = [0, 0, 0];
-
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
 	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Color":{"r":1,"g":0},"Tags":["lamp"]}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
@@ -71,6 +61,7 @@ export class EditorSession {
 	private readonly _clipboard: SceneClipboard;
 	private readonly _placement = new ScenePlacement();
 	private readonly _components: SceneComponentEdits;
+	private readonly _transforms: SceneTransformEdits;
 
 	public constructor(text: string | TextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		this.Scene = typeof text === "string" ? ReadScene(text).Scene ?? { Entities: [] } : text;
@@ -84,6 +75,10 @@ export class EditorSession {
 		this._clipboard = new SceneClipboard(
 			this.Scene, this._history, () => this.Entity(),
 		() => this.Selected, (name) => { this.Selected = name; },
+		);
+		this._transforms = new SceneTransformEdits(
+			this.Scene, this._history, () => this.Entity(), () => this.Rows(),
+			(name) => { this.Selected = name; }, (step) => this.Apply(step, true),
 		);
 	}
 
@@ -99,74 +94,16 @@ export class EditorSession {
 		if (entries.length > 0) this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"));
 	}
 
-	/** Moves an entity in the ground plane. Y stays as it was. */
 	public Move(name: string, x: number, z: number): string {
-		const entity = this.Scene.Entities.find((entry) => entry.Name === name);
-		if (!entity?.Position) return "That entity has no position.";
-		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
-		if (entity.Parent) {
-			this.Selected = name;
-			return this.EditWorldPreview({ Name: name, Position: [x, SceneWorldPose(this.Scene.Entities, entity).Position.Y, z] });
-		}
-		if (entity.Position[0] !== x || entity.Position[2] !== z) {
-			this._history.Record({ Kind: "move", Name: name, X: entity.Position[0], Z: entity.Position[2], NextX: x, NextZ: z });
-			entity.Position = [x, entity.Position[1], z];
-		}
-		this.Selected = name;
-		return `${name} moved`;
+		return this._transforms.Move(name, x, z);
 	}
 
-	/** One gesture contributes one undo entry, regardless of pointer updates. */
 	public EditPreview(edit: PreviewEdit): string {
-		return this.ApplyTransform(edit);
+		return this._transforms.EditPreview(edit);
 	}
 
 	public ApplyInspectorTransform(fields: Readonly<Record<string, string>>): string {
-		const edit: PreviewEdit = { Name: this.Selected };
-		for (const axis of ["Position", "Rotation", "Size"] as const) {
-			const rows = this.Rows().filter((row) => row.Editable && row.Declared.startsWith(`Transform.${axis}/`));
-			if (rows.length !== 3 || !rows.some((row) => Object.hasOwn(fields, row.Declared))) continue;
-			const values: [number, number, number] = [0, 0, 0];
-			for (const [index, row] of rows.entries()) {
-				const text = (fields[row.Declared] ?? row.Text).trim();
-				const value = Number(text);
-				if (!text || !Number.isFinite(value)) return `${row.Name} needs a number.`;
-				if (axis === "Size" && value <= 0) return "Size must be greater than zero.";
-				values[index] = value;
-			}
-			if (axis === "Rotation") edit.Rotation = BlenderToLegacyRotation(QuaternionFromDegrees(values));
-			else if (axis === "Position") edit.Position = BlenderToLegacyVector(values);
-			else edit.Size = BlenderToLegacyExtents(values);
-		}
-		return this.ApplyTransform(edit, true);
-	}
-
-	private ApplyTransform(edit: PreviewEdit, inspector = false): string {
-		const entity = this.Entity();
-		if (!entity || entity.Name !== edit.Name || (!inspector && !entity.Position)) return "Select an object in Preview.";
-		const before: PreviewEdit = { Name: entity.Name };
-		const after: PreviewEdit = { Name: entity.Name };
-		if (edit.Position && edit.Position.length === 3 && edit.Position.every(Number.isFinite)
-			&& !sameTriple(entity.Position ?? EmptyPosition, edit.Position)) {
-			if (entity.Position) before.Position = [...entity.Position];
-			after.Position = [...edit.Position];
-		}
-		if (edit.Rotation && IsUnitQuaternion(edit.Rotation)
-			&& !entity.Pending?.some((field) => field.Key === "rotation")
-			&& !sameQuat(entity.Rotation ?? IdentityRotation, edit.Rotation)) {
-			if (entity.Rotation) before.Rotation = [...entity.Rotation];
-			after.Rotation = [...edit.Rotation];
-		}
-		if (edit.Size && entity.Size && edit.Size.length === 3 && edit.Size.every((n) => Number.isFinite(n) && n > 0)
-			&& !sameTriple(entity.Size, edit.Size)) {
-			before.Size = [...entity.Size];
-			after.Size = [...edit.Size];
-		}
-		if (!after.Position && !after.Rotation && !after.Size) return "Transform unchanged.";
-		const step: HistoryStep = { Kind: "preview", Name: entity.Name, Before: before, After: after };
-		this.Apply(step, true);
-		this._history.Record(step);
-		return `${entity.Name} transformed`;
+		return this._transforms.ApplyInspectorTransform(fields);
 	}
 
 	public CanUndo(): boolean { return this._history.CanUndo(); }
@@ -193,45 +130,11 @@ export class EditorSession {
 	}
 
 	public Reparent(name: string, parentName: string): string {
-		const entity = this.Scene.Entities.find((row) => row.Name === name);
-		const parent = this.Scene.Entities.find((row) => row.Name === parentName);
-		if (!entity || (parentName && !parent)) return "Choose a parent in this scene.";
-		if ((entity.Parent ?? "") === parentName) return "Parent unchanged.";
-		if ([entity, parent].some((row) => row?.Pending?.some((field) => field.Key === "position" || field.Key === "rotation"))) {
-			return "Edit the computed transform in Code before changing its parent.";
-		}
-		for (let ancestor = parent; ancestor; ancestor = this.Scene.Entities.find((row) => row.Name === ancestor?.Parent)) {
-			if (ancestor === entity) return "An entity cannot be parented to itself or its descendants.";
-		}
-		const world = SceneWorldPose(this.Scene.Entities, entity);
-		const basis = SceneWorldPose(this.Scene.Entities, parent);
-		const inverse = basis.Rotation.Inverse();
-		const before: HierarchyPose = {
-			...(entity.Parent ? { Parent: entity.Parent } : {}),
-			...(entity.Position ? { Position: [...entity.Position] } : {}),
-			...(entity.Rotation ? { Rotation: [...entity.Rotation] } : {}),
-		};
-		const after: HierarchyPose = {
-			...(parent ? { Parent: parent.Name } : {}),
-			Position: inverse.Rotate(world.Position.Sub(basis.Position)).ToTuple(),
-			Rotation: inverse.Mul(world.Rotation).Normalized().ToTuple(),
-		};
-		const step: HistoryStep = { Kind: "parent", Name: name, Before: before, After: after };
-		this.Apply(step, true);
-		this._history.Record(step);
-		return parent ? `${name} parented to ${parent.Name}` : `${name} moved to scene root`;
+		return this._transforms.Reparent(name, parentName);
 	}
 
 	public EditWorldPreview(edit: PreviewEdit): string {
-		const entity = this.Scene.Entities.find((row) => row.Name === edit.Name);
-		if (!entity?.Parent) return this.EditPreview(edit);
-		const basis = SceneWorldPose(this.Scene.Entities, this.Scene.Entities.find((row) => row.Name === entity.Parent));
-		const inverse = basis.Rotation.Inverse();
-		return this.EditPreview({
-			...edit,
-			...(edit.Position ? { Position: inverse.Rotate(Vec3.FromTuple(edit.Position).Sub(basis.Position)).ToTuple() } : {}),
-			...(edit.Rotation ? { Rotation: inverse.Mul(Quat.FromTuple(edit.Rotation)).Normalized().ToTuple() } : {}),
-		});
+		return this._transforms.EditWorldPreview(edit);
 	}
 
 	public Marks(): ViewportMark[] {
@@ -288,18 +191,13 @@ export class EditorSession {
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
 		if (declared === "Entity.Name") return this.Rename(text);
 		if (declared.startsWith("Transform.Position/")) {
-			return this.EditPosition(row.Name, declared, text);
+			return this._transforms.EditPosition(row.Name, declared, text);
 		}
 		if (declared.startsWith("Transform.Size/")) {
-			const size = this.Entity()?.Size;
-			const value = Number(text);
-			if (!size || !text.trim() || !Number.isFinite(value) || value <= 0) return "Size must be greater than zero.";
-			const next = BlenderToLegacyExtents(size);
-			next[Number(declared.at(-1))] = value;
-			return this.EditPreview({ Name: this.Selected, Size: BlenderToLegacyExtents(next) });
+			return this._transforms.EditSize(declared, text);
 		}
 		if (declared.startsWith("Transform.Rotation/")) {
-			return this.EditRotation(row.Name, declared, text);
+			return this._transforms.EditRotation(row.Name, declared, text);
 		}
 		return this._components.Edit(declared, text, row.Name);
 	}
@@ -414,70 +312,8 @@ export class EditorSession {
 		return `Name set to ${name}`;
 	}
 
-	/** Writes one Position axis and records undo for the full triple. */
-	private EditPosition(name: string, declared: string, text: string): string {
-		const entity = this.Entity();
-		if (!entity?.Position) return "That field is not on this entity.";
-		const axis = Number(declared.slice("Transform.Position/".length));
-		if (axis !== 0 && axis !== 1 && axis !== 2) return "That field is not on this entity.";
-		if (text === "" || !/^-?\d+(\.\d+)?$/.test(text)) return `${name} needs a number.`;
-		const value = Number(text);
-		if (!Number.isFinite(value)) return `${name} needs a number.`;
-		const before: [number, number, number] = [entity.Position[0], entity.Position[1], entity.Position[2]];
-		const blender = LegacyToBlenderVector(before);
-		if (blender[axis] === value) return `${name} set to ${text}`;
-		blender[axis] = value;
-		const after = BlenderToLegacyVector(blender);
-		entity.Position = after;
-		this._history.Record({ Kind: "position", Name: this.Selected, Before: before, After: after });
-		return `${name} set to ${text}`;
-	}
-
-	/** Writes one Euler axis in degrees and stores the matching quaternion. */
-	private EditRotation(name: string, declared: string, text: string): string {
-		const entity = this.Entity();
-		if (!entity) return "That field is not on this entity.";
-		if (!entity.Rotation) entity.Rotation = [0, 0, 0, 1];
-		const axis = Number(declared.slice("Transform.Rotation/".length));
-		if (axis !== 0 && axis !== 1 && axis !== 2) return "That field is not on this entity.";
-		if (text === "" || !/^-?\d+(\.\d+)?$/.test(text)) return `${name} needs a number.`;
-		const value = Number(text);
-		if (!Number.isFinite(value)) return `${name} needs a number.`;
-		const before = [...entity.Rotation] as [number, number, number, number];
-		const degrees = [...DegreesFromQuaternion(LegacyToBlenderRotation(before))] as [number, number, number];
-		if (Math.abs(degrees[axis] - value) < 0.0005) return `${name} set to ${text}`;
-		degrees[axis] = value;
-		const after = BlenderToLegacyRotation(QuaternionFromDegrees(degrees));
-		entity.Rotation = after;
-		this._history.Record({ Kind: "rotation", Name: this.Selected, Before: before, After: after });
-		return `${name} set to ${text}`;
-	}
-
-	/** One undo returns the position and quaternion that were showing. */
 	public ResetTransform(): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		if (!entity.Position) entity.Position = [0, 0, 0];
-		if (!entity.Rotation) entity.Rotation = [0, 0, 0, 1];
-		const beforePosition = [...entity.Position] as [number, number, number];
-		const beforeRotation = [...entity.Rotation] as [number, number, number, number];
-		const afterPosition: [number, number, number] = [0, 0, 0];
-		const afterRotation: QuatTuple = [...IdentityRotation];
-		if (sameTriple(beforePosition, afterPosition) && sameQuat(beforeRotation, afterRotation)) return "Transform is already reset.";
-		entity.Position = afterPosition;
-		entity.Rotation = [afterRotation[0], afterRotation[1], afterRotation[2], afterRotation[3]];
-		const pending = entity.Pending?.filter((option) => option.Key !== "rotation");
-		if (pending && pending.length > 0) entity.Pending = pending;
-		else delete entity.Pending;
-		this._history.Record({
-			Kind: "pose",
-			Name: entity.Name,
-			BeforePosition: beforePosition,
-			BeforeRotation: beforeRotation,
-			AfterPosition: afterPosition,
-			AfterRotation: [...afterRotation],
-		});
-		return "Transform reset";
+		return this._transforms.ResetTransform();
 	}
 
 	public Add(name: string): string {
@@ -549,12 +385,4 @@ export class EditorSession {
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
 	}
-}
-
-function sameTriple(left: readonly number[], right: readonly number[]): boolean {
-	return left.every((value, index) => value === right[index]);
-}
-
-function sameQuat(left: readonly number[], right: readonly number[]): boolean {
-	return left.every((value, index) => Math.abs(value - (right[index] ?? 0)) < 1e-6);
 }
