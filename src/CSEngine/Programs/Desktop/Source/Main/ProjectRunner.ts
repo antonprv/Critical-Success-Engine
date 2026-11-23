@@ -13,31 +13,24 @@ import { ServeDirectory } from "./ProjectStaticServer";
 import { RunBuildCommand } from "./ProjectBuildCommand";
 import { WriteElectronShell } from "./ProjectElectronShell";
 
+import {
+	BuildDirectory, BuildModes, DesktopPlatformOf, ExecutableName, HasBuild,
+	IsProgram, ProjectRunAvailability, ShellDirectory, SiteDirectory,
+	type BuildConfiguration, type BuildPlatform, type DesktopPlatform,
+	type RunAvailability, type RunMode,
+} from "./ProjectBuildLayout";
+
+export {
+	BuildDirectory, DesktopPlatformOf, ExecutableName, IsProgram, ShellDirectory, SiteDirectory,
+	type BuildConfiguration, type BuildPlatform, type DesktopPlatform,
+	type RunAvailability, type RunMode,
+} from "./ProjectBuildLayout";
+
 export {
 	WriteElectronShell, type ShellOptions, type ShellProfiler,
 } from "./ProjectElectronShell";
 export { Pnpm } from "./ProjectDevServers";
 export { IsolationHeaders, ServeDirectory } from "./ProjectStaticServer";
-
-/** Dev: as developed (readable); Test: hardened, with the developer console; Prod: hardened, without it. */
-export type BuildConfiguration = "Dev" | "Test" | "Prod";
-/**
- * Web: the static site (for a browser). Windows, Linux: the desktop game - one executable (an .exe, an AppImage) with
- * its site beside it in Data/, and Logs/ but in a Prod build.
- */
-export type BuildPlatform = "Web" | "Windows" | "Linux";
-/** The systems a desktop build is made for. */
-export type DesktopPlatform = Exclude<BuildPlatform, "Web">;
-/** How the project browser runs a project: the dev server in a browser, or a finished build of a platform and configuration. */
-export type RunMode = "dev" | `${"web" | "windows" | "linux"}:${"dev" | "test" | "prod"}`;
-export type RunAvailability = Record<RunMode, boolean>;
-
-const Configurations: readonly BuildConfiguration[] = ["Dev", "Test", "Prod"];
-const Platforms: readonly BuildPlatform[] = ["Web", "Windows", "Linux"];
-/** Each build mode's platform and configuration ("windows:test": Windows, Test). */
-const BuildModes = Object.fromEntries(Platforms.flatMap((platform) => Configurations.map((configuration) => [
-	`${platform.toLowerCase()}:${configuration.toLowerCase()}`, { Platform: platform, Configuration: configuration },
-]))) as Record<Exclude<RunMode, "dev">, { Platform: BuildPlatform; Configuration: BuildConfiguration; }>;
 
 export interface ProjectRunnerOptions {
 	/** The engine's Vite project (src/CSEngine/Core): it builds the project named by CSE_PROJECT. */
@@ -61,34 +54,9 @@ export interface ProjectRunnerOptions {
 	DevPollAttempts?: number;
 }
 
-/** A project's finished build: Binaries/<Web|Windows|Linux>/<Dev|Test|Prod> next to the .cseproject, so platforms never overwrite each other. */
-export const BuildDirectory = (file: string, platform: BuildPlatform, configuration: BuildConfiguration): string => join(dirname(file), "Binaries", platform, configuration);
-/** Where a build's site goes: the Web build's folder itself, a desktop build's Data/ beside its executable. */
-export const SiteDirectory = (file: string, platform: BuildPlatform, configuration: BuildConfiguration): string => {
-	const directory = BuildDirectory(file, platform, configuration);
-	return platform === "Web" ? directory : join(directory, "Data");
-};
-/** What is packaged into a desktop build's executable (the Electron shell; a program's whole build): Intermediate/, not shipped. */
-export const ShellDirectory = (file: string, platform: DesktopPlatform, configuration: BuildConfiguration): string => join(dirname(file), "Intermediate", "Shell", platform, configuration);
-/** A desktop build's executable: <Name>.exe on Windows, <Name>.AppImage on Linux. */
-export const ExecutableName = (name: string, platform: DesktopPlatform): string => `${name}${platform === "Windows" ? ".exe" : ".AppImage"}`;
-/** The desktop platform of a system (null: none - macOS is not one, for now). */
-export function DesktopPlatformOf(system: NodeJS.Platform): DesktopPlatform | null {
-	return system === "win32" ? "Windows" : system === "linux" ? "Linux" : null;
-}
-/** Whether a .cseproject is a program (S6-14: no engine, desktop only), built by @cse/program rather than the Core. */
-export function IsProgram(file: string): boolean {
-	try {
-		return (JSON.parse(readFileSync(file, "utf8")) as { Kind?: unknown; }).Kind === "Program";
-	} catch {
-		return false;
-	}
-}
-
 /** The program build's Vite config, from @cse/program's folder (three passes: the page, main, preload). */
 const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
 
-const HasBuild = (directory: string): boolean => existsSync(join(directory, "index.html"));
 /** Runs and builds projects for the project browser, with the Core's Vite (CSE_PROJECT names the project, CSE_OUT_DIR where the site goes). */
 export class ProjectRunner {
 	private readonly _spawn: typeof spawn;
@@ -105,23 +73,8 @@ export class ProjectRunner {
 		this._system = DesktopPlatformOf(_options.Platform ?? process.platform);
 	}
 
-	/**
-	 * Dev is always possible; a build mode only when its build is there: a Web one's site; a desktop one's executable
-	 * (and its Data/), and only on its own system (a Linux build made on Windows runs on Linux).
-	 */
 	public Availability(file: string): RunAvailability {
-		const program = IsProgram(file);
-		const name = basename(file, ".cseproject");
-		const system = this._system;
-		const built = (mode: Exclude<RunMode, "dev">): boolean => {
-			const { Platform, Configuration } = BuildModes[mode];
-			if (Platform === "Web") return !program && HasBuild(BuildDirectory(file, Platform, Configuration));
-			return Platform === system && existsSync(join(BuildDirectory(file, Platform, Configuration), ExecutableName(name, Platform)))
-				&& (program || HasBuild(SiteDirectory(file, Platform, Configuration)));
-		};
-		return Object.fromEntries([
-			["dev", existsSync(file)], ...(Object.keys(BuildModes) as Exclude<RunMode, "dev">[]).map((mode) => [mode, built(mode)]),
-		]) as RunAvailability;
+		return ProjectRunAvailability(file, this._system);
 	}
 
 	/** dev: the dev server starts (once per project) and the page opens in the browser. Web: the build is hosted and opened in the browser. Desktop: its executable runs. */
