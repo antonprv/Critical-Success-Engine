@@ -5,11 +5,8 @@ import type {
 	SdfAppliedState, SdfPhysicsChunk, SdfToPhysics,
 } from "@cse/sdf";
 import { Logger } from "../../Logging/Logger";
-import { Quat } from "../../Engine/Math/Quat";
-import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
 import {
-	PhysBodyType,
 	PhysObjectKind,
 	PhysOpType,
 	PhysQueryType,
@@ -20,41 +17,18 @@ import type {
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import { type FlatTransform } from "../Protocol/TransformProtocol";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import {
-	RotateColliderPose,
 	RotateLegacyCommand,
 } from "./PhysicsBasis";
+import { PhysicsBodies, type BodyEntry } from "./PhysicsBodies";
 import { PhysicsCharacters } from "./PhysicsCharacters";
 import { PhysicsQueries } from "./PhysicsQueries";
 import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
-import { PhysicsShapeCache } from "./PhysicsShapeCache";
 import { PhysicsStepRows } from "./PhysicsStepRows";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
-
-type Tuple3 = [number, number, number];
-
-type SpawnCommand = Extract<
-	PhysicsCommand,
-	{ operation: PhysOpType.SpawnBody; }
->;
-
-interface BodyEntry {
-	renderIndex: number;
-	entityId: number;
-	/**
-	 * Bridge body id (dynamic/kinematic) or static id (static) - see
-	 * `bodyType`.
-	 */
-	handle: number;
-	bodyType: PhysBodyType;
-	centroidOffset: Tuple3;
-	/** How far its shape reaches from its center. */
-	reach: number;
-}
 
 export interface PhysicsStepOutput {
 	step: number;
@@ -77,9 +51,7 @@ export interface PhysicsStepOutput {
 export class PhysicsWorld {
 	private readonly _bridge: PhysicsBridgeExports;
 
-	private readonly _entities = new Map<number, BodyEntry>();
-
-	private readonly _bodyIdToEntity = new Map<number, BodyEntry>();
+	private readonly _bodies: PhysicsBodies;
 
 	private readonly _characters: PhysicsCharacters<BodyEntry>;
 
@@ -109,8 +81,6 @@ export class PhysicsWorld {
 	/** Rebuilt chunks and the messages that are waiting on them. */
 	private readonly _sdfQueue = new PhysicsSdfQueue();
 
-	private readonly _shapes: PhysicsShapeCache;
-
 	private readonly _queries: PhysicsQueries;
 
 	private readonly _snapshots = new PhysicsStepSnapshots();
@@ -125,17 +95,17 @@ export class PhysicsWorld {
 
 	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
+		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;
+		this._bodies = new PhysicsBodies( bridge, this.RenderPoses );
 		this._queries = new PhysicsQueries(
-			bridge, ( entityId ) => this.GetMovable( entityId )?.handle,
+			bridge, ( entityId ) => this._bodies.GetMovable( entityId )?.handle,
 		);
 		this._characters = new PhysicsCharacters(
-			bridge, this._entities, this._bodyIdToEntity,
-			( body, x, y, z, qx, qy, qz, qw ) => this.SetPoseAwake(
+			bridge, this._bodies.Entities, this._bodies.ByHandle,
+			( body, x, y, z, qx, qy, qz, qw ) => this._bodies.SetPoseAwake(
 				body, x, y, z, qx, qy, qz, qw,
 			),
 		);
-		this._shapes = new PhysicsShapeCache( bridge );
-		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;
 	}
 
 	public get StepIndex(): number {
@@ -176,12 +146,9 @@ export class PhysicsWorld {
 		this._zUp = zUp;
 		this._legacyGameCoordinates = legacyGameCoordinates;
 
-		this._entities.clear();
 		this._renderVersion = 0;
-		this.RenderPoses?.Clear();
-		this._bodyIdToEntity.clear();
+		this._bodies.Clear();
 		this._characters.Clear();
-		this._shapes.Clear();
 		this._sdfChunks.clear();
 		this._sdfState = null;
 		this._sdfStateChanged = true;
@@ -379,60 +346,21 @@ export class PhysicsWorld {
 	): void {
 		switch ( operation ) {
 			case PhysOpType.RemoveBody:
-				this.RemoveBody( d[at]! );
+				this._bodies.RemoveBody( d[at]!, this._characters );
 				break;
 			case PhysOpType.SetPose:
-				this.Teleport( d[at]!, d, at + 1 );
+				this._bodies.Teleport(
+					d[at]!, d, at + 1, this._characters,
+					this._zUp, this._legacyGameCoordinates,
+				);
 				break;
-			case PhysOpType.SetKinematicTarget: {
-				const body = this.GetMovable( d[at]! );
-
-				// the physics queues it and moves the body there, a step
-				// each, with the velocity that takes it there
-				if ( body ) {
-					const p = this.CentroidPose( body, d, at + 1 );
-
-					this._bridge.SetKinematicTarget(
-						body.handle, p[0]!, p[1]!, p[2]!, p[3]!, p[4]!, p[5]!,
-						p[6]!,
-					);
-				}
-				break;
-			}
+			case PhysOpType.SetKinematicTarget:
 			case PhysOpType.SetLinearVelocity:
 			case PhysOpType.SetAngularVelocity:
-			case PhysOpType.ApplyImpulse: {
-				const body = this.GetMovable( d[at]! );
-
-				if ( !body ) {
-					break;
-				}
-				// CSPhysics ignores velocity writes while a body sleeps
-				this._bridge.SetAwakeState( body.handle, true );
-				if ( operation === PhysOpType.SetLinearVelocity ) {
-					this._bridge.SetLinearVelocity(
-						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
-					);
-				} else if ( operation === PhysOpType.SetAngularVelocity ) {
-					this._bridge.SetAngularVelocity(
-						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
-					);
-				} else {
-					this._bridge.ApplyImpulse(
-						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
-						d[at + 4]!, d[at + 5]!, d[at + 6]!,
-					);
-				}
+			case PhysOpType.ApplyImpulse:
+			case PhysOpType.SetAwake:
+				this._bodies.ApplyMotion( operation, d, at );
 				break;
-			}
-			case PhysOpType.SetAwake: {
-				const body = this.GetMovable( d[at]! );
-
-				if ( body ) {
-					this._bridge.SetAwakeState( body.handle, d[at + 1] === 1 );
-				}
-				break;
-			}
 			case PhysOpType.MoveCharacter:
 				this._characters.QueueCharacterMove( d, at );
 				break;
@@ -456,20 +384,17 @@ export class PhysicsWorld {
 	private ApplyObject( command: PhysicsCommand ): void {
 		switch ( command.operation ) {
 			case PhysOpType.SpawnBody:
-				this.SpawnBody( command );
+				this._bodies.SpawnBody(
+					command, this._characters, this._zUp, this._legacyGameCoordinates,
+				);
 				this._renderVersion = Math.max(
 					this._renderVersion, command.renderVersion ?? 0,
 				);
 				break;
 			case PhysOpType.BindRenderPose: {
-				const body = this._entities.get( command.entityId );
-
-				if ( body && body.renderIndex >= 0 ) {
-					this.RenderPoses!.Bind(
-						body.renderIndex, command.renderSlot,
-						command.renderVersion,
-					);
-				}
+				this._bodies.BindRenderPose(
+					command.entityId, command.renderSlot, command.renderVersion,
+				);
 				this._renderVersion = Math.max(
 					this._renderVersion, command.renderVersion,
 				);
@@ -623,258 +548,6 @@ export class PhysicsWorld {
 		}
 	}
 
-	/** The pose: [x, y, z, qx, qy, qz, qw] at `at` of `pose`. */
-	private Teleport(
-		entityId: number,
-		pose: ArrayLike<number>,
-		at: number,
-	): void {
-		const body = this.GetMovable( entityId );
-
-		if ( !body ) {
-			return;
-		}
-		const p = this.CentroidPose( body, pose, at );
-		const character = this._characters.Entries.get( entityId );
-		const upright = this._zUp && character !== undefined;
-
-		this.SetPoseAwake(
-			body,
-			p[0]!,
-			p[1]!,
-			p[2]!,
-			upright ? Math.SQRT1_2 : p[3]!,
-			upright ? 0 : p[4]!,
-			upright ? 0 : p[5]!,
-			upright ? Math.SQRT1_2 : p[6]!,
-		);
-		if ( body.renderIndex >= 0 ) {
-			if ( this._legacyGameCoordinates ) {
-				const renderPose: FlatTransform = [
-					pose[at]!, pose[at + 1]!, pose[at + 2]!, pose[at + 3]!,
-					pose[at + 4]!, pose[at + 5]!, pose[at + 6]!,
-				];
-				RotateColliderPose( renderPose, 0, false );
-				this.RenderPoses!.WritePose( body.renderIndex, renderPose, 0 );
-			} else {
-				this.RenderPoses!.WritePose( body.renderIndex, pose, at );
-			}
-		}
-
-		if ( character ) {
-			character.position[0] = pose[at]!;
-			character.position[1] = pose[at + 1]!;
-			character.position[2] = pose[at + 2]!;
-		}
-	}
-
-	/**
-	 * Dynamic or kinematic body for an entity, or undefined (statics have no
-	 * body id to poke).
-	 */
-	private GetMovable( entityId: number ): BodyEntry | undefined {
-		const body = this._entities.get( entityId );
-
-		return body && body.bodyType !== PhysBodyType.Static ? body : undefined;
-	}
-
-	private SpawnBody( command: SpawnCommand ): void {
-		if ( this._entities.has( command.entityId ) ) {
-			this.RemoveBody( command.entityId );
-		}
-
-		const shape = this._shapes.Resolve( command.shape, command.mass ?? 1 );
-		const renderTransform = command.transform;
-		if ( this._legacyGameCoordinates ) {
-			const transform: FlatTransform = [...command.transform];
-			RotateColliderPose( transform, 0, true );
-			command = { ...command, transform };
-		}
-		if ( this._zUp && command.bodyType === PhysBodyType.Kinematic && shape.capsule ) {
-			const [x, y, z] = command.transform;
-			command = { ...command, transform: [x, y, z, Math.SQRT1_2, 0, 0, Math.SQRT1_2] };
-		}
-		const handle = this.AddBridgeBody(
-			command,
-			shape.id,
-			PhysicsWorld.CentroidPosition(
-				command.transform,
-				shape.centroidOffset,
-			),
-		);
-
-		const entry: BodyEntry = {
-			renderIndex: -1,
-			entityId: command.entityId,
-			handle,
-			bodyType: command.bodyType,
-			centroidOffset: shape.centroidOffset,
-			reach: shape.reach,
-		};
-
-		if ( this.RenderPoses && command.bodyType === PhysBodyType.Dynamic
-			&& command.renderSlot !== undefined && command.renderSlot >= 0
-			&& command.renderVersion !== undefined
-			&& command.renderVersion > 0 ) {
-			entry.renderIndex = this.RenderPoses.Add(
-				command.renderSlot, command.entityId, command.renderVersion,
-				renderTransform,
-			);
-		}
-		this._entities.set( command.entityId, entry );
-		if ( command.bodyType !== PhysBodyType.Static ) {
-			this._bodyIdToEntity.set( handle, entry );
-		}
-		if ( command.bodyType === PhysBodyType.Kinematic && shape.capsule ) {
-			this._characters.RegisterCharacter(
-				entry, command.transform, shape.capsule, this._zUp,
-			);
-		}
-	}
-
-	/**
-	 * A hull's pose is that of its centroid: the source origin shifted by the
-	 * (rotated) centroid offset.
-	 */
-	private static CentroidPosition(
-		transform: FlatTransform,
-		offset: Vec3Tuple,
-	): Vec3Tuple {
-		const [px, py, pz, qx, qy, qz, qw] = transform;
-		const shift = Quat.FromTuple( [qx, qy, qz, qw] )
-			.Rotate( Vec3.FromTuple( offset ) );
-
-		return [px + shift.X, py + shift.Y, pz + shift.Z];
-	}
-
-	private AddBridgeBody(
-		command: SpawnCommand,
-		shapeId: number,
-		[x, y, z]: Vec3Tuple,
-	): number {
-		const [, , , qx, qy, qz, qw] = command.transform;
-		// layer/mask are C# `int`: the JS<->.NET marshaller asserts on anything
-		// outside int32, so 0xffffffff (4294967295) must be passed as -1 (`|
-		// 0`).
-		const layer = command.layer | 0;
-		const mask = command.mask | 0;
-
-		switch ( command.bodyType ) {
-			case PhysBodyType.Dynamic:
-				return this._bridge.AddDynamicBody(
-					shapeId, x, y, z, qx, qy, qz, qw, command.mass ?? 1,
-					layer, mask, command.entityId, command.objectKind,
-					command.continuousDetection ?? false,
-				);
-			case PhysBodyType.Kinematic:
-				return this._bridge.AddKinematicBody(
-					shapeId,
-					x,
-					y,
-					z,
-					qx,
-					qy,
-					qz,
-					qw,
-					layer,
-					mask,
-					command.entityId,
-					command.objectKind,
-				);
-			case PhysBodyType.Static:
-				return this._bridge.AddStaticBody(
-					shapeId,
-					x,
-					y,
-					z,
-					qx,
-					qy,
-					qz,
-					qw,
-					layer,
-					mask,
-					command.entityId,
-					command.objectKind,
-				);
-		}
-	}
-
-	private RemoveBody( entityId: number ): void {
-		const body = this._entities.get( entityId );
-
-		if ( !body ) {
-			return;
-		}
-
-		if ( body.renderIndex >= 0 ) {
-			const moved = this.RenderPoses!.Remove( body.renderIndex );
-
-			if ( moved >= 0 ) {
-				this._entities.get( moved )!.renderIndex = body.renderIndex;
-			}
-		}
-		if ( body.bodyType === PhysBodyType.Static ) {
-			this._bridge.RemoveStatic( body.handle );
-		} else {
-			this._bridge.RemoveBody( body.handle );
-			this._bodyIdToEntity.delete( body.handle );
-		}
-		this._entities.delete( entityId );
-		this._characters.Remove( entityId );
-	}
-
-	/**
-	 * An entity's pose ([x, y, z, qx, qy, qz, qw] at `at` of `pose`) as its
-	 * body's - the body sits at the shape's centroid - in a scratch array.
-	 */
-	private CentroidPose(
-		body: BodyEntry,
-		pose: ArrayLike<number>,
-		at: number,
-	): Float64Array {
-		const out = this._centroidPose;
-		const [vx, vy, vz] = body.centroidOffset;
-		const qx = pose[at + 3]!;
-		const qy = pose[at + 4]!;
-		const qz = pose[at + 5]!;
-		const qw = pose[at + 6]!;
-		// the offset turned by the rotation: v + w t + q x t, t = 2 q x v
-		const tx = 2 * ( qy * vz - qz * vy );
-		const ty = 2 * ( qz * vx - qx * vz );
-		const tz = 2 * ( qx * vy - qy * vx );
-
-		out[0] = pose[at]! + vx + qw * tx + ( qy * tz - qz * ty );
-		out[1] = pose[at + 1]! + vy + qw * ty + ( qz * tx - qx * tz );
-		out[2] = pose[at + 2]! + vz + qw * tz + ( qx * ty - qy * tx );
-		out[3] = qx;
-		out[4] = qy;
-		out[5] = qz;
-		out[6] = qw;
-		return out;
-	}
-
-	private readonly _centroidPose = new Float64Array( 7 );
-
-	/**
-	 * CSPhysics recomputes broad-phase bounds only for awake bodies: a pose
-	 * written into a sleeping one moves it without finding new overlaps (a
-	 * character that stood still and then walked through a coin never touched
-	 * it).
-	 */
-	private SetPoseAwake(
-		body: BodyEntry,
-		px: number,
-		py: number,
-		pz: number,
-		qx: number,
-		qy: number,
-		qz: number,
-		qw: number,
-	): void {
-		this._bridge.SetAwakeState( body.handle, true );
-		this._bridge.SetBodyPose( body.handle, px, py, pz, qx, qy, qz, qw );
-	}
-
 	//#endregion
 
 	/** Answer buffers back from the game logic, for the next ones. */
@@ -896,7 +569,7 @@ export class PhysicsWorld {
 		const step = this._stepIndex++;
 		const { bodies, bodyCount } = this._rows.PackBodies(
 			flat,
-			this._bodyIdToEntity,
+			this._bodies.ByHandle,
 			this._characters.Entries,
 			this._legacyGameCoordinates,
 			this.RenderPoses,

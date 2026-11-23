@@ -175,6 +175,27 @@ describe(
 			}
 		} );
 
+		it( "teleports a rendered body in both coordinate bases", () => {
+			const { world, bridge, apply, spawn } = Setup( true );
+
+			for ( const legacyGameCoordinates of [false, true] ) {
+				world.CreateWorld( {
+					gravity: [0, -20, 0], zUp: true, legacyGameCoordinates,
+				} );
+				spawn( 21, PhysBodyType.Dynamic, Box, {
+					renderSlot: 2, renderVersion: 1,
+				} );
+				apply( {
+					operation: PhysOpType.SetPose, entityId: 21,
+					transform: [2, 3, -4, 0, 0, 0, 1],
+				} );
+				expect( bridge.SetBodyPose.mock.calls.at( -1 )?.slice( 1, 4 ) )
+					.toEqual( legacyGameCoordinates ? [2, 4, 3] : [2, 3, -4] );
+				expect( Array.from( world.RenderPoses!.Data.slice( 3, 6 ) ) )
+					.toEqual( [2, 3, -4] );
+			}
+		} );
+
 		it( "rotates all three game axes into the solver and restores poses for both consumers", () => {
 			const { world, bridge, apply, spawn, replies } = Setup( true );
 			apply( {
@@ -327,6 +348,14 @@ describe(
 					.toEqual( [9, 4, 0] );
 				expect( Array.from( snapshot.slice( 8, 14 ) ) )
 					.toEqual( [0, 1, 0, 0, 0, 0] );
+
+				apply( {
+					operation: PhysOpType.SetPose, entityId: 30,
+					transform: [0, 5, 0, 0, upright, 0, upright],
+				} );
+				expect( bridge.SetBodyPose ).toHaveBeenLastCalledWith(
+					character, 0, 0, 5, upright, 0, 0, upright,
+				);
 			},
 		);
 
