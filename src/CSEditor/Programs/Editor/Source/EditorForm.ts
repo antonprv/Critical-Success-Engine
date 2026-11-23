@@ -11,6 +11,7 @@ import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
+import { OpenDetachedPlugin } from "./EditorDetachedPlugin";
 import { EditorPluginTab } from "./EditorPluginTab";
 import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
@@ -670,13 +671,10 @@ export class EditorForm extends Form {
 			else { this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: this._pluginTab.Text }); this._toolPluginId = plugin.Id; }
 			return;
 		}
-		let tab: PluginTab | null = null;
-		const host: EditorPluginHost = { AddTab: (value) => { tab = value; }, RemoveTab: () => undefined, Status: (text) => this.Status(text) };
-		plugin.main(host);
-		if (tab) {
-			this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: (tab as PluginTab).Text });
-			this._toolDocument?.Events.On("closed", () => plugin.close(host));
-		} else plugin.close(host);
+		OpenDetachedPlugin(plugin, (text) => {
+			this.OpenToolDialog(plugin.Label, "DetachedPlugin", "project:PluginSurface", { text });
+			return this._toolDocument;
+		}, (text) => this.Status(text));
 	}
 
 	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>): void {

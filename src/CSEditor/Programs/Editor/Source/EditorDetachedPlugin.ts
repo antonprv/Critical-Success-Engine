@@ -1,0 +1,25 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { UiDocument } from "@cse/ui";
+import type { EditorPlugin, EditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
+
+/** Runs a plugin with a host that supplies content for a detached tool window. */
+export function OpenDetachedPlugin(
+	plugin: EditorPlugin,
+	open: (text: string) => UiDocument | null,
+	status: (text: string) => void,
+): void {
+	let content: string | undefined;
+	const host: EditorPluginHost = {
+		AddTab: (tab) => { content = tab.Text; },
+		RemoveTab: () => undefined,
+		Status: status,
+	};
+	plugin.main(host);
+	if (content === undefined) {
+		plugin.close(host);
+		return;
+	}
+	open(content)?.Events.On("closed", () => plugin.close(host));
+}
