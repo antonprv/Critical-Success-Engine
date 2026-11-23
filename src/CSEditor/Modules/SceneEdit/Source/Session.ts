@@ -5,6 +5,7 @@ import { ComponentCatalog, type ComponentKind } from "./Components";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
+import { NextFreeName, SceneClipboard } from "./SceneClipboard";
 import { SceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
 import { SceneWorldPose } from "./SceneWorldPose";
@@ -67,7 +68,7 @@ export class EditorSession {
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, InspectorSource>();
 	private readonly _history = new SceneHistory((step, forward) => this.Apply(step, forward));
-	private _clip: TextEntity | null = null;
+	private readonly _clipboard: SceneClipboard;
 	private readonly _placement = new ScenePlacement();
 	private readonly _components: SceneComponentEdits;
 
@@ -79,6 +80,10 @@ export class EditorSession {
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 		this._components = new SceneComponentEdits(
 			this.Scene, () => this.Entity(), () => this.Rows(), this._history,
+		);
+		this._clipboard = new SceneClipboard(
+			this.Scene, this._history, () => this.Entity(),
+		() => this.Selected, (name) => { this.Selected = name; },
 		);
 	}
 
@@ -367,72 +372,30 @@ export class EditorSession {
 		return `${entity.Name} moved in the list`;
 	}
 
-	/** Remembers the selected entity for Paste. */
 	public Copy(): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		this._clip = JSON.parse(JSON.stringify(entity)) as TextEntity;
-		if (entity.Parent) {
-			const pose = SceneWorldPose(this.Scene.Entities, entity);
-			delete this._clip.Parent;
-			this._clip.Position = pose.Position.ToTuple();
-			this._clip.Rotation = pose.Rotation.ToTuple();
-		}
-		return `${entity.Name} copied`;
+		return this._clipboard.Copy();
 	}
 
 	/** Copies the selected entity and removes it. Undo puts the entity back; the clipboard stays. */
 	public Cut(): string {
 		const copied = this.Copy();
-		if (!this._clip) return copied;
-		const name = this._clip.Name;
+		const name = this._clipboard.Name;
+		if (name === undefined) return copied;
 		const removed = this.Delete();
 		if (!removed.endsWith(" deleted")) return removed;
 		return `${name} cut`;
 	}
 
 	public CanPaste(): boolean {
-		return this._clip !== null;
+		return this._clipboard.CanPaste();
 	}
 
-	/** Inserts the copied entity after the selection, one unit further on X. */
 	public Paste(): string {
-		if (!this._clip) return "Copy an entity first.";
-		const copy = JSON.parse(JSON.stringify(this._clip)) as TextEntity;
-		copy.Name = NextFreeName(this.Scene.Entities.map((entry) => entry.Name), copy.Name);
-		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
-		const selected = this.Scene.Entities.findIndex((entry) => entry.Name === this.Selected);
-		const index = selected < 0 ? this.Scene.Entities.length : selected + 1;
-		const previous = this.Selected;
-		this.Scene.Entities.splice(index, 0, copy);
-		this._history.Record({
-			Kind: "spawn",
-			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
-			Index: index,
-			Previous: previous,
-		});
-		this.Selected = copy.Name;
-		return `${copy.Name} pasted`;
+		return this._clipboard.Paste();
 	}
 
-	/** Copies the selected entity under the next free "Name N". */
 	public Duplicate(): string {
-		const entity = this.Entity();
-		if (!entity) return "Select an entity first.";
-		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
-		copy.Name = NextCopyName(this.Scene.Entities.map((entry) => entry.Name), entity.Name);
-		delete copy.LocalId;
-		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
-		const index = this.Scene.Entities.findIndex((entry) => entry.Name === entity.Name) + 1;
-		this.Scene.Entities.splice(index, 0, copy);
-		this._history.Record({
-			Kind: "spawn",
-			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
-			Index: index,
-			Previous: entity.Name,
-		});
-		this.Selected = copy.Name;
-		return `${copy.Name} duplicated`;
+		return this._clipboard.Duplicate();
 	}
 
 	/** Renames the selected entity. An empty or duplicate name is refused. */
@@ -594,17 +557,4 @@ function sameTriple(left: readonly number[], right: readonly number[]): boolean 
 
 function sameQuat(left: readonly number[], right: readonly number[]): boolean {
 	return left.every((value, index) => Math.abs(value - (right[index] ?? 0)) < 1e-6);
-}
-
-function NextFreeName(names: readonly string[], base: string): string {
-	if (!names.includes(base)) return base;
-	return NextCopyName(names, base);
-}
-
-function NextCopyName(names: readonly string[], base: string): string {
-	const stem = base.replace(/ \d+$/, "");
-	const taken = new Set(names);
-	let number = 2;
-	while (taken.has(`${stem} ${number}`)) number += 1;
-	return `${stem} ${number}`;
 }
