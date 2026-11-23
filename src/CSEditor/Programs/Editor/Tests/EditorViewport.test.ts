@@ -2,6 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
+// Load the real gizmo and its renderer imports before the timed viewport assertions.
+import "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
 import { DisposeEditorModel, EditorModelUrl } from "../../../Modules/SceneEdit/Source/EditorModel";
 import { MountEditorViewport, type ViewportMark, type ViewportRenderer, type ViewportScene } from "../../../Modules/SceneEdit/Source/EditorViewport";
