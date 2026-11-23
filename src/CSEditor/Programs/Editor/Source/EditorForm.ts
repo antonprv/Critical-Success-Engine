@@ -21,7 +21,7 @@ import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { EditorFolderColors } from "./EditorFolderColors";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { EditorModelImports } from "./EditorModelImports";
-import { RenameEntry } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
@@ -949,11 +949,10 @@ export class EditorForm extends Form {
 	public async RenameBrowserEntry(payload: string): Promise<void> {
 		const request = JSON.parse(payload) as { Path: string; Name: string; };
 		const browser = this.Widget<ProjectProp>("BrowserList");
-		const matches = (path: string): boolean => path === request.Path || (request.Path.endsWith("/") && path.startsWith(request.Path));
 		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
-		const result = openPaths.some(matches) ? { Error: "Close the open document before renaming it." } : await RenameEntry(request.Path, request.Name);
+		const result = await RenameEditorBrowserEntry(request, openPaths);
 		if ("Path" in result) {
-			const renamed = (path: string): string => matches(path) ? result.Path + path.slice(request.Path.length) : path;
+			const renamed = result.Remap;
 			this._content = this._content.map(renamed);
 			this._source = this._source.map(renamed);
 			this._types = this._types.map((entry) => entry.Path ? { ...entry, Path: renamed(entry.Path) } : entry);
@@ -961,7 +960,7 @@ export class EditorForm extends Form {
 			this.ShowEntity();
 		}
 		this.Status("Path" in result ? result.Path : result.Error);
-		browser.SetProp("renameResult", JSON.stringify({ From: request.Path, ...result, Revision: ++this._renameRequest }));
+		browser.SetProp("renameResult", JSON.stringify({ From: request.Path, ...("Path" in result ? { Path: result.Path } : result), Revision: ++this._renameRequest }));
 	}
 
 	public ImportBrowserItem(payload: unknown): Promise<void> {
