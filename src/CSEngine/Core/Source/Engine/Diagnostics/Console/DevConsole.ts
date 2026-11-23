@@ -2,8 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ConsoleColors, ConsoleStats, FormatBytes, Stats, type StatPanel,
+	ConsoleColors, ConsoleStats, type StatPanel,
 } from "./ConsoleStats";
+import { RegisterConsoleCommands } from "./ConsoleCommands";
 import { ConsoleTrace, type ConsoleTraceHost } from "./ConsoleTrace";
 import {
 	ConsoleManager, type ConsoleCompletion, type ConsoleOutput,
@@ -64,7 +65,10 @@ export class DevConsole {
 	public constructor( private readonly _host: DevConsoleHost ) {
 		this._stats = new ConsoleStats( _host, this.Manager );
 		this._recording = new ConsoleTrace( _host, () => this.Changed() );
-		this.AddCommands();
+		RegisterConsoleCommands(
+			this.Manager, _host, this._recording,
+			( args, output ) => this.Stat( args, output ),
+		);
 		this.Manager.LoadHistory( _host.LoadHistory?.() ?? [] );
 	}
 
@@ -164,158 +168,5 @@ export class DevConsole {
 		} else {
 			output.Log( `Unknown stat: ${ args[0] ?? "" }` );
 		}
-	}
-
-	private AddCommands(): void {
-		const manager = this.Manager;
-
-		manager.AddCommand( {
-			Name: "stat",
-			Help: "Toggles a stat overlay: stat fps, stat unit, stat none...",
-			Arguments: Stats,
-			Execute: ( args, output ) => this.Stat( args, output ),
-		} );
-		manager.AddCommand( {
-			Name: "Trace.Start",
-			Help: "Starts recording a trace of every thread for the profiler.",
-			Execute: ( _, output ) => this._recording.Start( output, "trace" ),
-		} );
-		manager.AddCommand( {
-			Name: "Trace.Stop",
-			Help: "Stops the trace and saves it (.csetrace) for the profiler.",
-			Execute: ( _, output ) => void this._recording.Stop( output ),
-		} );
-		manager.AddCommand( {
-			Name: "Trace.Status",
-			Help: "Says whether a trace is recording.",
-			Execute: ( _, output ) => this._recording.Status( output ),
-		} );
-		manager.AddCommand( {
-			Name: "Trace.Bookmark",
-			Help: "Marks this moment in the trace: Trace.Bookmark <name>.",
-			Execute: ( args, output ) => this._recording.Bookmark(
-				args, output,
-			),
-		} );
-		manager.AddCommand( {
-			Name: "StartFPSChart",
-			Help: "Starts gathering frame times for an FPS chart.",
-			Execute: ( _, output ) => this._recording.Start(
-				output, "fpschart",
-			),
-		} );
-		manager.AddCommand( {
-			Name: "StopFPSChart",
-			Help: "Stops the FPS chart and prints it.",
-			Execute: ( _, output ) => void this._recording.Stop(
-				output, "fpschart",
-			),
-		} );
-		manager.AddCommand( {
-			Name: "MemReport",
-			Help:
-				"Prints every thread's memory (JS heap, WASM, GPU objects, "
-					+ "counts).",
-			Execute: ( _, output ) => void this.MemReport( output ),
-		} );
-		manager.AddCommand( {
-			Name: "obj",
-			Help: "obj gc: collects garbage now (where the host can).",
-			Arguments: [{ Name: "gc", Help: "Collect garbage." }],
-			Execute: ( args, output ) => {
-				if ( ( args[0] ?? "" ).toLowerCase() !== "gc" ) {
-					output.Log( "Usage: obj gc" );
-					return;
-				}
-				void this.CollectGarbage( output );
-			},
-		} );
-		manager.AddCommand( {
-			Name: "gc.CollectGarbage",
-			Help: "Collects garbage now (where the host can).",
-			Execute: ( _, output ) => void this.CollectGarbage( output ),
-		} );
-		manager.AddCommand( {
-			Name: "help",
-			Help: "Lists every console command and variable.",
-			Execute: ( _, output ) => {
-				for ( const line of manager.Describe() ) {
-					output.Log( line );
-				}
-			},
-		} );
-		const send = ( value: string, name: string ) => this._host.Hub.Set(
-			name,
-			value,
-		);
-
-		manager.AddVariable( {
-			Name: "t.MaxFPS",
-			Help: "Caps the frame rate (0: no cap).",
-			Value: "0",
-			Changed: ( value ) => send( value, "t.MaxFPS" ),
-		} );
-		manager.AddVariable( {
-			Name: "r.GpuTime",
-			Help:
-				"1: the GPU's time of each frame is measured (timestamp "
-					+ "queries, WebGPU) and recorded as a \"gpu\" span while "
-					+ "the profiler records.",
-			Value: "0",
-			Changed: ( value ) => send( value, "r.GpuTime" ),
-		} );
-		manager.AddVariable( {
-			Name: "r.VSync",
-			Help:
-				"0: frames as fast as the GPU takes them; 1: at the display's "
-					+ "rate.",
-			Value: "1",
-			Changed: ( value ) => send( value, "r.VSync" ),
-		} );
-		manager.AddVariable( {
-			Name: "t.TargetFrameTimeThreshold",
-			Help:
-				"The target frame time (in ms); values below this will be "
-					+ "drawn in green, values above will be yellow or red "
-					+ "depending on the severity.",
-			Value: ( 1000 / 600 ).toFixed( 2 ),
-		} );
-		manager.AddVariable( {
-			Name: "t.UnacceptableFrameTimeThreshold",
-			Help:
-				"The frame time theshold for what is considered completely "
-					+ "unacceptable (in ms); values above this will be drawn "
-					+ "as red.",
-			Value: ( 1000 / 144 ).toFixed( 2 ),
-		} );
-		manager.AddVariable( {
-			Name: "t.HitchFrameTimeThreshold",
-			Help: "Definition of a hitchy frame (in ms).",
-			Value: ( 1000 / 60 ).toFixed( 2 ),
-		} );
-	}
-
-	private async MemReport( output: ConsoleOutput ): Promise<void> {
-		output.Log( "MemReport: begin" );
-		for ( const { Thread, Gauges } of await this._host.Hub.Memory() ) {
-			output.Log( `[${ Thread }]` );
-			for ( const [name, value] of Object.entries( Gauges ) ) {
-				output.Log(
-					" "
-						+ ` ${ name }: ${ name.startsWith( "Memory." ) ? FormatBytes( value ) : value }`,
-				);
-			}
-		}
-		output.Log( "MemReport: end" );
-	}
-
-	private async CollectGarbage( output: ConsoleOutput ): Promise<void> {
-		const collected = await this._host.CollectGarbage?.() ?? false;
-
-		output.Log(
-			collected
-				? "Collecting garbage: done."
-				: "Collecting garbage: this browser does not let a page ask for it.",
-		);
 	}
 }
