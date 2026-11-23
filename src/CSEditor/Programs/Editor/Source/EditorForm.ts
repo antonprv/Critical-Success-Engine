@@ -17,11 +17,11 @@ import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
-import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
+import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { EditorFolderColors } from "./EditorFolderColors";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { EditorModelImports } from "./EditorModelImports";
-import { RenameEntry, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { RenameEntry } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
@@ -934,34 +934,11 @@ export class EditorForm extends Form {
 
 	/** Writes one template into the selected folder. The list changes only after the file is on disk. */
 	public async CreateBrowserItem(payload: string): Promise<void> {
-		let kind = "";
-		let itemName = "";
-		let folder = "";
-		try {
-			const parsed = JSON.parse(payload) as { Kind?: unknown; Name?: unknown; Folder?: unknown; };
-			kind = typeof parsed.Kind === "string" ? parsed.Kind : "";
-			itemName = typeof parsed.Name === "string" ? parsed.Name : "";
-			folder = typeof parsed.Folder === "string" ? parsed.Folder : "";
-		} catch {
-			this.Status("That item could not be created.");
-			return;
-		}
-		if (!folder) folder = this._browser === "source" ? "Source/" : "Content/";
-		const draft = CreateDraft(kind, itemName, folder);
-		if ("Error" in draft) {
-			this.Status(draft.Error);
-			return;
-		}
-		const saved = draft.Path.endsWith("/")
-			? await SaveNewFolder(draft.Path)
-			: await SaveNewFile(draft.Path, draft.Text);
-		if ("Error" in saved) {
-			this.Status(saved.Error);
-			return;
-		}
-		const list = draft.Root === "source" ? this._source : this._content;
+		const saved = await CreateEditorBrowserItem(payload, this._browser);
+		if ("Error" in saved) { this.Status(saved.Error); return; }
+		const list = saved.Root === "source" ? this._source : this._content;
 		if (!list.includes(saved.Path)) {
-			if (draft.Root === "source") this._source = [...this._source, saved.Path];
+			if (saved.Root === "source") this._source = [...this._source, saved.Path];
 			else this._content = [...this._content, saved.Path];
 		}
 		if (saved.Path.endsWith("/")) this._folders.Set(saved.Path, "");
