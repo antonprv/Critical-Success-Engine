@@ -28,10 +28,9 @@ export function ComponentCatalog(typescript: string, csharp: string): ComponentK
 	];
 }
 
-export interface AddResult {
-	Entity?: TextEntity;
-	Error?: string;
-}
+export type AddResult =
+	| { Entity: TextEntity; Error?: never }
+	| { Entity?: never; Error: string };
 
 /** Adds a catalog component to an entity. A name that is not in the catalog is refused. */
 export function AddComponent(entity: TextEntity, catalog: readonly ComponentKind[], name: string): AddResult {

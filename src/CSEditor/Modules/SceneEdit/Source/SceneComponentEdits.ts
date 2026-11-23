@@ -101,10 +101,9 @@ export class SceneComponentEdits {
 		return { Name: row.Name, Type: type, Component: component, List: cursor as Json[], Index: index };
 	}
 
-	/** Records one component snapshot when the list actually changed. */
+	/** Records a list mutation after it succeeds. */
 	private Remember(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
-		if (JSON.stringify(before) === JSON.stringify(after)) return;
 		this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
 	}
 
@@ -112,9 +111,9 @@ export class SceneComponentEdits {
 		const entity = this._selected();
 		if (!entity) return "Select an entity first.";
 		const added = AddComponent(entity, catalog, name);
-		if (!added.Entity || added.Error) return added.Error ?? "That component was not added.";
-		const component = added.Entity.Components[added.Entity.Components.length - 1];
-		if (!component) return "That component was not added.";
+		if (!added.Entity) return added.Error;
+		// AddComponent appends the new component to the returned entity.
+		const component = added.Entity.Components[added.Entity.Components.length - 1]!;
 		const index = this._scene.Entities.findIndex((entry) => entry.Name === entity.Name);
 		this._scene.Entities[index] = added.Entity;
 		this._history.Record({ Kind: "add", Name: entity.Name, Component: component });
