@@ -1,0 +1,111 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { TaskCompletionSource } from "@cse/task";
+import { Logger } from "../../Logging/Logger";
+import { WithTimeout } from "../Core/SyncTracker";
+import type { SceneManager } from "../Scenes/SceneManager";
+import type { SceneRegistry } from "../Scenes/SceneRegistry";
+import type { PhysicsService } from "../Services/PhysicsService";
+import type { UiService } from "../Services/UiService";
+
+/** Coordinates readiness and the initial scene load. */
+export class GameStartup {
+	private _bootStarted = false;
+
+	private _renderReady = false;
+
+	private _renderReadyResolve: ( () => void ) | null = null;
+
+	private _physicsReadyResolve: ( () => void ) | null = null;
+
+	public constructor(
+		private readonly _registry: SceneRegistry,
+		private readonly _ui: UiService,
+		private readonly _physics: PhysicsService,
+		private readonly _scenes: SceneManager,
+		private readonly _startScripts: ( () => Promise<void> ) | null,
+	) {
+	}
+
+	public RenderReady(): void {
+		this._renderReady = true;
+		this._renderReadyResolve?.();
+	}
+
+	public PhysicsReady(): void {
+		this._physicsReadyResolve?.();
+	}
+
+	/**
+	 * Publishes the scene list, waits for the renderer and physics, then loads
+	 * the first scene.
+	 */
+	public async Boot( startScene: string | null ): Promise<void> {
+		if ( this._bootStarted ) {
+			return;
+		}
+		this._bootStarted = true;
+
+		const first = ( startScene
+			? this._registry.Get( startScene )
+			: undefined ) ?? this._registry.First;
+		this._ui.PublishScenes(
+			this._registry.All.map(
+				( s ) => ( {
+					id: s.id,
+					name: s.name,
+					description: s.description,
+				} ),
+			),
+		);
+		if ( !first ) {
+			this._ui.LoadFailed( "", "No scenes are registered." );
+			return;
+		}
+
+		this._ui.LoadProgress( first.id, "Starting renderer…", 0.1 );
+		if ( !this._renderReady ) {
+			const ready = new TaskCompletionSource();
+			this._renderReadyResolve = () => ready.TrySetResult();
+			await ready.Task;
+		}
+
+		this._ui.LoadProgress(
+			first.id,
+			"Starting physics (loading .NET runtime)…",
+			0.25,
+		);
+		if ( !this._physics.Ready && !this._physics.Failed ) {
+			const ready = new TaskCompletionSource();
+			this._physicsReadyResolve = () => ready.TrySetResult();
+
+			if ( !( await WithTimeout( ready.Task, 30_000 ) ) ) {
+				// Non-fatal on purpose: the scene still loads (without a
+				// simulation) so rendering/UI can be iterated on.
+				Logger.LogError(
+					"[GameLogicRuntime] physics did not come up within 30 s - "
+						+ "continuing without it.",
+				);
+			}
+		}
+
+		if ( this._startScripts ) {
+			this._ui.LoadProgress(
+				first.id,
+				"Starting C# scripts (loading .NET runtime)…",
+				0.4,
+			);
+			await this._startScripts();
+		}
+
+		await this._scenes.Load( first.id );
+
+		if ( this._physics.Failed ) {
+			this._ui.Toast(
+				"Physics failed to load - the scene runs without a simulation "
+					+ "(see the log).",
+			);
+		}
+	}
+}

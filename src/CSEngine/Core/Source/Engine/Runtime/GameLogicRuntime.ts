@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { BatchBuffers, Crossings, DataStream } from "@cse/datastream";
-import { PlayerLoop, TaskCompletionSource } from "@cse/task";
+import { PlayerLoop } from "@cse/task";
 import type { Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
@@ -39,7 +39,6 @@ import type {
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { EngineContext, TimeInfo } from "../Core/EngineContext";
-import { WithTimeout } from "../Core/SyncTracker";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
@@ -64,6 +63,7 @@ import { GameFramePause } from "./GameFramePause";
 import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
 import { GameRenderFrames } from "./GameRenderFrames";
 import { GamePhysicsSteps } from "./GamePhysicsSteps";
+import { GameStartup } from "./GameStartup";
 
 export type { ScriptsLoader } from "./GameScripts";
 
@@ -128,15 +128,9 @@ export class GameLogicRuntime {
 
 	private readonly _physicsSteps: GamePhysicsSteps;
 
-	private readonly _registry: SceneRegistry;
+	private readonly _startup: GameStartup;
 
 	private readonly _channels: ChannelHub;
-
-	private _renderReady = false;
-
-	private _renderReadyResolve: ( () => void ) | null = null;
-
-	private _physicsReadyResolve: ( () => void ) | null = null;
 
 	private _lastFrameMs: number | null = null;
 
@@ -144,10 +138,6 @@ export class GameLogicRuntime {
 
 	/** The requested frame stop has passed the physics message queue. */
 	public OnFramePauseReady: ( ( token: number ) => void ) | null = null;
-
-	private _bootStarted = false;
-
-	private readonly _loadScripts: ScriptsLoader | null;
 
 	// The DI containers (the context's Container is the current one).
 	private _containers!: EngineContainers;
@@ -178,8 +168,6 @@ export class GameLogicRuntime {
 		installers: readonly Installer<EngineContext>[] = [],
 	) {
 		this._ports = ports;
-		this._loadScripts = scripts;
-		this._registry = registry;
 		this._channels = channels;
 
 		this._time = {
@@ -288,7 +276,15 @@ export class GameLogicRuntime {
 			overlaps,
 			epoch,
 		);
-		this._physics.OnReady = () => this._physicsReadyResolve?.();
+		this._startup = new GameStartup(
+			registry, this._ui, this._physics, this._scenes,
+			scripts && ( () => StartGameScripts(
+				scripts, this.Context, ( runtime ) => {
+					this._scripts = runtime;
+				},
+			) ),
+		);
+		this._physics.OnReady = () => this._startup.PhysicsReady();
 		this._framePause = new GameFramePause(
 			!!ports.physics, this._input, this._sdf,
 			() => {
@@ -372,8 +368,7 @@ export class GameLogicRuntime {
 	private OnRenderMessage( message: RenderToGameLogicMessage ): void {
 		switch ( message.type ) {
 			case RenderMsg.Ready:
-				this._renderReady = true;
-				this._renderReadyResolve?.();
+				this._startup.RenderReady();
 				break;
 			case RenderMsg.FrameRequest:
 				if ( message.physicsBindingBuffers ) {
@@ -412,80 +407,8 @@ export class GameLogicRuntime {
 
 	//#region Boot
 
-	/**
-	 * Publishes the scene list, waits for the renderer and physics, then loads
-	 * the first scene.
-	 */
-	public async Boot(): Promise<void> {
-		if ( this._bootStarted ) {
-			return;
-		}
-		this._bootStarted = true;
-
-		const first = ( this.StartScene
-			? this._registry.Get( this.StartScene )
-			: undefined ) ?? this._registry.First;
-		this._ui.PublishScenes(
-			this._registry.All.map(
-				( s ) => ( {
-					id: s.id,
-					name: s.name,
-					description: s.description,
-				} ),
-			),
-		);
-		if ( !first ) {
-			this._ui.LoadFailed( "", "No scenes are registered." );
-			return;
-		}
-
-		this._ui.LoadProgress( first.id, "Starting renderer…", 0.1 );
-		if ( !this._renderReady ) {
-			const ready = new TaskCompletionSource();
-			this._renderReadyResolve = () => ready.TrySetResult();
-			await ready.Task;
-		}
-
-		this._ui.LoadProgress(
-			first.id,
-			"Starting physics (loading .NET runtime)…",
-			0.25,
-		);
-		if ( !this._physics.Ready && !this._physics.Failed ) {
-			const ready = new TaskCompletionSource();
-			this._physicsReadyResolve = () => ready.TrySetResult();
-
-			if ( !( await WithTimeout( ready.Task, 30_000 ) ) ) {
-				// Non-fatal on purpose: the scene still loads (without a
-				// simulation) so rendering/UI can be iterated on.
-				Logger.LogError(
-					"[GameLogicRuntime] physics did not come up within 30 s - "
-						+ "continuing without it.",
-				);
-			}
-		}
-
-		if ( this._loadScripts ) {
-			this._ui.LoadProgress(
-				first.id,
-				"Starting C# scripts (loading .NET runtime)…",
-				0.4,
-			);
-			await StartGameScripts(
-				this._loadScripts, this.Context, ( scripts ) => {
-					this._scripts = scripts;
-				},
-			);
-		}
-
-		await this._scenes.Load( first.id );
-
-		if ( this._physics.Failed ) {
-			this._ui.Toast(
-				"Physics failed to load - the scene runs without a simulation "
-					+ "(see the log).",
-			);
-		}
+	public Boot(): Promise<void> {
+		return this._startup.Boot( this.StartScene );
 	}
 
 	/** Runs a hook on the C# components, after the TypeScript ones. */
