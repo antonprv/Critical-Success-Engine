@@ -11,6 +11,29 @@ import { CompileMapFile } from
 const face = { id: "wall", vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
 const source = { version: 1, levelId: "hall", faces: [face] };
 
+it( "triangulates convex faces in either authored winding", () => {
+	for ( const winding of [1, -1] ) {
+		const vertices = [0, 0, 0, 1, 0, 0, 1, winding, 0, 0, winding, 0];
+		const bytes = CompileMap( JSON.stringify( {
+			...source, faces: [{ id: "floor", vertices }],
+		} ) );
+		const geometry = ReadCompiledLevelGeometry( bytes, bytes.length );
+		expect( [...geometry.Positions] ).toEqual( vertices );
+		expect( [...geometry.Indices] ).toEqual( [0, 1, 2, 0, 2, 3] );
+	}
+} );
+
+it( "rejects crossed, concave and nonplanar polygons by face ID", () => {
+	for ( const vertices of [
+		[0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0],
+		[0, 0, 0, 2, 0, 0, 0.5, 0.5, 0, 0, 2, 0],
+		[0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1],
+	] ) {
+		const text = JSON.stringify( { ...source, faces: [{ id: "bad", vertices }] } );
+		expect( () => CompileMap( text ) ).toThrow( 'Map face "bad"' );
+	}
+} );
+
 it( "publishes a level file and preserves it after a failed rebuild", async () => {
 	const directory = await mkdtemp( join( tmpdir(), "cse-map-compile-" ) );
 	const input = join( directory, "source map.csemap" );

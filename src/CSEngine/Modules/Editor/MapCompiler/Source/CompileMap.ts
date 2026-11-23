@@ -1,4 +1,5 @@
 import { Encode } from "@cse/datastream";
+import { IsConvexFace } from "./ConvexFace.ts";
 
 function RecordOf( value: unknown ): Record<string, unknown> {
 	if ( typeof value !== "object" || value === null || Array.isArray( value ) ) {
@@ -7,7 +8,7 @@ function RecordOf( value: unknown ): Record<string, unknown> {
 	return value as Record<string, unknown>;
 }
 
-/** Compiles the version 1 subset of .csemap with Blender-basis triangle faces. */
+/** Compiles Blender-basis triangle and convex polygon faces from .csemap v1. */
 export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	signal?.throwIfAborted();
 	const { version, levelId, faces } = RecordOf( JSON.parse( text ) );
@@ -26,16 +27,25 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		if ( typeof id !== "string" || !id.trim() || ids.has( id ) ) {
 			throw new TypeError( `Invalid or duplicate map face ID "${ String( id ) }"` );
 		}
-		if ( !Array.isArray( vertices ) || vertices.length !== 9
+		if ( !Array.isArray( vertices ) || vertices.length < 9
+			|| vertices.length % 3 !== 0
 			|| !vertices.every( ( n: unknown ) => (
 				typeof n === "number" && Number.isFinite( Math.fround( n ) )
 			) ) ) {
-			throw new TypeError( `Map face "${ id }" requires three finite vertices` );
+			throw new TypeError( `Map face "${ id }" requires finite vertex triples` );
+		}
+		const rounded = vertices.map( Math.fround );
+		if ( rounded.length > 9 && !IsConvexFace( rounded ) ) {
+			throw new TypeError( `Map face "${ id }" must be planar and strictly convex` );
 		}
 		ids.add( id );
 		const first = positions.length / 3;
-		positions.push( ...vertices.map( Math.fround ) );
-		indices.push( first, first + 1, first + 2 );
+		for ( const coordinate of rounded ) {
+			positions.push( coordinate );
+		}
+		for ( let i = 1; i < rounded.length / 3 - 1; i++ ) {
+			indices.push( first, first + i, first + i + 1 );
+		}
 	}
 	return Encode( { version: 1, levelId, positions, indices } );
 }
