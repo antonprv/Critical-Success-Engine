@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BatchBuffers, DataStream } from "@cse/datastream";
+import { DataStream } from "@cse/datastream";
 import type { Installer } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
@@ -29,9 +29,6 @@ import type {
 	MainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
 import type {
-	PhysicsToGameLogicMessage,
-} from "../../Workers/Protocol/PhysicsGameLogicProtocol";
-import type {
 	RenderToGameLogicMessage,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
@@ -56,6 +53,7 @@ import {
 } from "../Modules/MissingModule";
 import { RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
+import { WireGameLogicPorts } from "./GameLogicPortWiring";
 import { GameFrameLoop } from "./GameFrameLoop";
 import { GameFramePause } from "./GameFramePause";
 import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
@@ -315,23 +313,11 @@ export class GameLogicRuntime {
 	//#region Wiring
 
 	private WirePorts(): void {
-		this._ports.render.onmessage = (
-			e: MessageEvent<RenderToGameLogicMessage>,
-		) => this.OnRenderMessage( e.data );
-		if ( this._ports.physics ) {
-			this._ports.physics.onmessage = (
-				e: MessageEvent<PhysicsToGameLogicMessage>,
-			) => this._physics.HandleMessage( e.data );
-		}
-		this._ports.ui.onmessage = (
-			e: MessageEvent<UiToGameLogicMessage>,
-		) => this.OnUiMessage( e.data );
-		this._channels.ConnectBatched(
-			( batch ) => this._ports.ui.postMessage(
-				{ type: UiMsg.Channel, batch },
-				BatchBuffers( batch ),
-			),
-		);
+		WireGameLogicPorts( this._ports, this._channels, {
+			Render: ( message ) => this.OnRenderMessage( message ),
+			Physics: ( message ) => this._physics.HandleMessage( message ),
+			Ui: ( message ) => this.OnUiMessage( message ),
+		} );
 	}
 
 	/** Entry for messages from the main thread (input events). */
