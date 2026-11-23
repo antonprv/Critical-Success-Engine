@@ -10,6 +10,7 @@ import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
+import { BuildSceneWidgetProps } from "./EditorSceneWidgetProps";
 import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
@@ -1154,19 +1155,14 @@ export class EditorForm extends Form {
 	}
 
 	private ShowEntity(): void {
-		this.List().SetProp("names", JSON.stringify(this._session.Names()));
-		this.List().SetProp("hierarchy", JSON.stringify(this._session.Hierarchy()));
-		this.List().SetProp("selected", this._session.Selected);
-		this.Widget<ProjectProp>("SceneMap").SetProp("marks", JSON.stringify(this._session.Marks()));
-		this.Widget<ProjectProp>("SceneMap").SetProp("selected", this._session.Selected);
-		this.Widget<ProjectProp>("ViewportHost").SetProp("marks", JSON.stringify(this._session.Marks()));
-		this.Widget<ProjectProp>("ViewportHost").SetProp("selected", this._session.Selected);
-		const inspector = this.Widget<ProjectProp>("InspectorPane");
-		inspector.SetProp("rows", JSON.stringify(this._session.Rows()));
-		inspector.SetProp("catalog", JSON.stringify(this._session.Catalog.map((kind) => {
-			const source = this._types.find((entry) => entry.Name === kind.Name && entry.Language === kind.Language);
-			return { Name: kind.Name, Category: source?.Category ?? "Components", Path: source?.Path };
-		})));
+		const { graph, preview, inspector } = BuildSceneWidgetProps(this._session, this._types);
+		for (const [key, value] of Object.entries(graph)) this.List().SetProp(key, value);
+		for (const name of ["SceneMap", "ViewportHost"]) {
+			const widget = this.Widget<ProjectProp>(name);
+			for (const [key, value] of Object.entries(preview)) widget.SetProp(key, value);
+		}
+		const pane = this.Widget<ProjectProp>("InspectorPane");
+		for (const [key, value] of Object.entries(inspector)) pane.SetProp(key, value);
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));

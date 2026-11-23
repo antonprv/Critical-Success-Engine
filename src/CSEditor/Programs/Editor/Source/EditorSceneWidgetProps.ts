@@ -1,0 +1,27 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import type { TypeBody } from "../ProjectServe";
+
+export function BuildSceneWidgetProps(
+	session: Pick<EditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "Catalog">,
+	types: readonly TypeBody[],
+) {
+	const selected = session.Selected;
+	return {
+		graph: {
+			names: JSON.stringify(session.Names()),
+			hierarchy: JSON.stringify(session.Hierarchy()),
+			selected,
+		},
+		preview: { marks: JSON.stringify(session.Marks()), selected },
+		inspector: {
+			rows: JSON.stringify(session.Rows()),
+			catalog: JSON.stringify(session.Catalog.map((kind) => {
+				const source = types.find((entry) => entry.Name === kind.Name && entry.Language === kind.Language);
+				return { Name: kind.Name, Category: source?.Category ?? "Components", Path: source?.Path };
+			})),
+		},
+	};
+}
