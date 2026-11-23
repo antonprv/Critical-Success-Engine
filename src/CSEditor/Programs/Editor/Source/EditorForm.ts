@@ -7,6 +7,8 @@ import {
 	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
+export { Workspaces } from "./EditorWorkspaces";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
@@ -48,13 +50,6 @@ const BabylonDark = Themes.findIndex((theme) => theme.Label === "Babylon (dark)"
 export const WorkTabs = [
 	{ Id: "scene", Label: "Scene", Button: "BtnScene", Page: "PageScene" },
 	{ Id: "game", Label: "Game", Button: "BtnGame", Page: "PageGame" },
-] as const;
-
-/** Editor, UI Designer and Code. The centered buttons hide when only Editor is on. */
-export const Workspaces = [
-	{ Id: "edit", Label: "Editor", Button: "BtnEditor", Window: "EditSpace", Setting: "" },
-	{ Id: "design", Label: "UI Designer", Button: "BtnDesign", Window: "DesignSpace", Setting: "Editor.Workspace.Design" },
-	{ Id: "code", Label: "Code", Button: "BtnCode", Window: "CodeSpace", Setting: "Editor.Workspace.Code" },
 ] as const;
 
 /** Tabs along the bottom of the content browser. */
@@ -623,8 +618,7 @@ export class EditorForm extends Form {
 	}
 
 	private WorkspaceOn(id: string): boolean {
-		const space = Workspaces.find((entry) => entry.Id === id);
-		return space !== undefined && (space.Setting === "" || this.Settings.Get(space.Setting, true) === true);
+		return WorkspaceEnabled(id, (key) => this.Settings.Get(key, true) === true);
 	}
 
 	public OpenPreferences(kind: "Editor" | "Project"): Preferences {
