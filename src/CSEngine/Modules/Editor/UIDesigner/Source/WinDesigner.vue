@@ -41,6 +41,7 @@ import { BuiltInWidgets, GroupOf, PaletteOrder, ToolkitGroup, type WidgetRegistr
 import { WinDialogHost } from "@cse/ui";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { WinLayoutView } from "@cse/ui";
+import { CreateDesignerDock, type ShellPreset } from "./DesignerDock";
 import WinDesignerGraph from "./WinDesignerGraph.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
@@ -79,7 +80,6 @@ const codePlace = ref<CodePlace>(KeptCodePlace());
 const codeNear = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400 }));
 const codeFar = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
 /** Saved arrangements of the side panels. Chosen from the View menu. */
-type ShellPreset = "design" | "code" | "nodes" | "minimal" | "wide" | "float";
 const ShellPresets: { Id: ShellPreset; Label: string; }[] = [
 	{ Id: "design", Label: "Design" }, { Id: "code", Label: "Code" }, { Id: "nodes", Label: "Nodes" },
 	{ Id: "minimal", Label: "Minimal" }, { Id: "wide", Label: "Wide" }, { Id: "float", Label: "Floating" },
@@ -95,77 +95,6 @@ function KeptShell(): ShellPreset {
 }
 const shell = ref<ShellPreset>(KeptShell());
 
-let buildSerial = 0;
-function DockPanel(name: string, title: string, extra: Record<string, unknown> = {}): DockItem {
-	return { Name: name, Type: "panel", Props: { Title: title, Views: name === "palette" ? ["list", "tiles", "columns"] : [], ...extra } };
-}
-function DockSplit(axis: "horizontal" | "vertical", children: DockItem[], weights: number[]): DockItem {
-	buildSerial += 1;
-	return { Name: `Dock${buildSerial}`, Type: "split", Props: { Axis: axis, Weights: weights }, Children: children };
-}
-function BuildShellTree(preset: ShellPreset, hasProject: boolean): DockItem {
-	buildSerial = 0;
-	const palette = DockPanel("palette", "Palette");
-	const hierarchy = DockPanel("hierarchy", "Hierarchy");
-	const project = DockPanel("project", "Project");
-	const center = DockPanel("center", "Canvas");
-	const properties = DockPanel("properties", "Properties");
-	const leftStack = hasProject
-		? DockSplit("vertical", [palette, hierarchy, project], [1.2, 0.7, 1.1])
-		: DockSplit("vertical", [palette, hierarchy], [1.2, 0.8]);
-	if (preset === "design") return DockSplit("horizontal", [leftStack, center, properties], [1, 4, 1.2]);
-	if (preset === "nodes") {
-		const components = DockPanel("hierarchy", "Components");
-		const documents = DockPanel("project", "Documents");
-		const side = hasProject ? DockSplit("vertical", [components, documents], [1, 1]) : components;
-		return DockSplit("horizontal", [side, center, properties], [1, 4, 1.2]);
-	}
-	if (preset === "wide") return DockSplit("horizontal", [center, properties], [4, 1.2]);
-	if (preset === "code" || preset === "minimal") return center;
-	const floatPanels: DockItem[] = [
-		{ ...palette, Props: { ...palette.Props, X: 12, Y: 12, Z: 3 } },
-		{ ...hierarchy, Props: { ...hierarchy.Props, X: 260, Y: 12, Z: 2 } },
-		...(hasProject ? [{ ...project, Props: { ...project.Props, X: 248, Y: 12, Z: 1 } }] : []),
-		{ ...center, Props: { ...center.Props, X: 12, Y: 200, Z: 1 } },
-		{ ...properties, Props: { ...properties.Props, X: 520, Y: 12, Z: 2 } },
-	];
-	return { Name: "DockFloat", Type: "float", Props: {}, Children: floatPanels };
-}
-function CloneDock(node: DockItem): DockItem {
-	const props = node.Type === "panel" ? node.Props : { ...node.Props };
-	if (Array.isArray(node.Props["Weights"])) props["Weights"] = [...(node.Props["Weights"] as number[])];
-	const clone: DockItem = { Name: node.Name, Type: node.Type, Props: props };
-	if (node.Children) clone.Children = node.Children.map(CloneDock);
-	return clone;
-}
-function PrunePanels(node: DockItem, remove: Set<string>): DockItem | null {
-	if (node.Type === "panel") return remove.has(node.Name) ? null : node;
-	const original = node.Children ?? [];
-	const kept: { child: DockItem; index: number; }[] = [];
-	for (let index = 0; index < original.length; index++) {
-		const pruned = PrunePanels(original[index]!, remove);
-		if (pruned !== null) kept.push({ child: pruned, index });
-	}
-	if (kept.length === 0) return null;
-	if (node.Type === "float") return { ...node, Children: kept.map((entry) => entry.child) };
-	if (kept.length === 1) return kept[0]!.child;
-	const allWeights = Array.isArray(node.Props["Weights"]) ? (node.Props["Weights"] as number[]) : [];
-	const weights = kept.map((entry) => allWeights[entry.index] ?? 1);
-	return { ...node, Props: { ...node.Props, Weights: weights }, Children: kept.map((entry) => entry.child) };
-}
-function HasPanel(node: DockItem, name: string): boolean {
-	if (node.Name === name) return true;
-	return (node.Children ?? []).some((child) => HasPanel(child, name));
-}
-
-/** Nodes keeps the document's components and the project's documents beside the graph. */
-function AttachNodesSides(tree: DockItem): DockItem {
-	const components = DockPanel("hierarchy", "Components");
-	const documents = DockPanel("project", "Documents");
-	const side = props.project !== undefined ? DockSplit("vertical", [components, documents], [1, 1]) : components;
-	return DockSplit("horizontal", [side, tree], [1, 4]);
-}
-
 function ReplaceDock(next: DockItem): void {
 	dockRoot.Name = next.Name;
 	dockRoot.Type = next.Type;
@@ -173,6 +102,7 @@ function ReplaceDock(next: DockItem): void {
 	if (next.Children) dockRoot.Children = next.Children;
 	else delete dockRoot.Children;
 }
+const { BuildShellTree, DisplayDockTree } = CreateDesignerDock();
 const dockRoot = reactive<DockItem>(BuildShellTree(KeptShell(), props.project !== undefined));
 let dockMoveSerial = 100;
 function OnDockMove(source: string, target: string, zone: DockZone): void {
@@ -231,18 +161,9 @@ function Save(): void {
 
 /** The centre shows the canvas or the node graph (with its generated code). */
 const centerView = ref<"canvas" | "nodes" | "code">("canvas");
-const displayRoot = computed(() => {
-	const onCanvas = designer.Mode === DesignerMode.Design && centerView.value === "canvas";
-	const detailsHidden = centerView.value === "code";
-	if (onCanvas && !detailsHidden) return dockRoot;
-	let tree = CloneDock(dockRoot);
-	if (centerView.value === "nodes" && designer.Mode === DesignerMode.Design) {
-		tree = PrunePanels(tree, new Set(["palette"]))!;
-		if (!HasPanel(tree, "hierarchy")) tree = AttachNodesSides(tree);
-	} else tree = PrunePanels(tree, new Set(["palette", "hierarchy", "project"])) ?? tree;
-	if (detailsHidden) tree = PrunePanels(tree, new Set(["properties"])) ?? tree;
-	return tree;
-});
+const displayRoot = computed(() => DisplayDockTree(
+	dockRoot, centerView.value, designer.Mode === DesignerMode.Design, props.project !== undefined,
+));
 const showGeneratedCode = ref(false);
 
 const NodesSideKey = "cse.designer.nodesSide";
