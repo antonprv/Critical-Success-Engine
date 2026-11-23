@@ -22,9 +22,13 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	const positions: number[] = [];
 	const indices: number[] = [];
 	const ids = new Set<string>();
+	const visibility = sectors === undefined && portals === undefined
+		? undefined : CompileVisibility( sectors, portals );
+	const knownSectors = new Set( visibility?.flat() );
+	const triangleSectors: (string | null)[] = [];
 
 	for ( const face of faces ) {
-		const { id, vertices } = RecordOf( face );
+		const { id, vertices, sector } = RecordOf( face );
 
 		if ( typeof id !== "string" || !id.trim() || ids.has( id ) ) {
 			throw new TypeError( `Invalid or duplicate map face ID "${ String( id ) }"` );
@@ -40,6 +44,10 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		if ( rounded.length > 9 && !IsConvexFace( rounded ) ) {
 			throw new TypeError( `Map face "${ id }" must be planar and strictly convex` );
 		}
+		if ( sector !== undefined
+			&& (typeof sector !== "string" || !knownSectors.has( sector )) ) {
+			throw new TypeError( `Map face "${ id }" references an unknown sector` );
+		}
 		ids.add( id );
 		const first = positions.length / 3;
 		for ( const coordinate of rounded ) {
@@ -47,12 +55,13 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		}
 		for ( let i = 1; i < rounded.length / 3 - 1; i++ ) {
 			indices.push( first, first + i, first + i + 1 );
+			triangleSectors.push( sector ?? null );
 		}
 	}
-	const visibility = sectors === undefined && portals === undefined
-		? undefined : CompileVisibility( sectors, portals );
 	return Encode( {
 		version: 1, levelId, positions, indices,
 		...(visibility === undefined ? {} : { visibility }),
+		...(triangleSectors.some( sector => sector !== null )
+			? { triangleSectors } : {}),
 	} );
 }

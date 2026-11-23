@@ -6,13 +6,20 @@ import type { CompiledLevelGeometry } from "./Index.ts";
 
 /** Expands validated geometry and explicitly preserves its Blender basis. */
 export function CreateCompiledLevelMeshRenderer(
-	geometry: CompiledLevelGeometry, color?: Vec3Tuple,
+	geometry: CompiledLevelGeometry, color?: Vec3Tuple, viewSector?: string,
 ): ComponentManifest {
-	const { Positions, Indices } = geometry;
+	const { Positions, Indices, TriangleSectors } = geometry;
+	const group = viewSector === undefined
+		? undefined : geometry.Visibility?.get( viewSector );
+	const visible = group === undefined ? undefined : new Set( group );
 	const vertices: number[] = [];
 
-	for ( const index of Indices ) {
-		const offset = index * 3;
+	for ( let i = 0; i < Indices.length; i++ ) {
+		const sector = TriangleSectors?.[Math.floor( i / 3 )];
+		if ( sector != null && visible !== undefined && !visible.has( sector ) ) {
+			continue;
+		}
+		const offset = Indices[i]! * 3;
 		vertices.push(
 			Positions[offset]!, Positions[offset + 1]!, Positions[offset + 2]!,
 		);

@@ -1,4 +1,5 @@
 import { ReadCompiledLevelGeometry } from "@cse/compiled-maps";
+import { CreateCompiledLevelMeshRenderer } from "@cse/compiled-maps";
 import { expect, it } from "vitest";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,6 +11,25 @@ import { CompileMapFile } from
 
 const face = { id: "wall", vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
 const source = { version: 1, levelId: "hall", faces: [face] };
+
+it( "selects connected and unassigned faces for a known view sector", () => {
+	const vertices = ( offset: number ) => face.vertices.map( n => n + offset );
+	const bytes = CompileMap( JSON.stringify( {
+		...source, sectors: ["entry", "hall", "sealed"], portals: [["entry", "hall"]],
+		faces: [
+			{ id: "connected", sector: "hall", vertices: vertices( 0 ) },
+			{ id: "isolated", sector: "sealed", vertices: vertices( 2 ) },
+			{ id: "shared", vertices: vertices( 4 ) },
+		],
+	} ) );
+	const map = ReadCompiledLevelGeometry( bytes, bytes.length );
+	expect( CreateCompiledLevelMeshRenderer( map, undefined, "entry" ) )
+		.toHaveProperty( "props.Mesh.vertices", [...vertices( 0 ), ...vertices( 4 )] );
+	expect( CreateCompiledLevelMeshRenderer( map, undefined, "unknown" ) )
+		.toHaveProperty( "props.Mesh.vertices", [
+			...vertices( 0 ), ...vertices( 2 ), ...vertices( 4 ),
+		] );
+} );
 
 it( "compiles connected portal sectors and retains isolated sectors", () => {
 	const sectors = ["hall", "entry", "exit", "sealed"];

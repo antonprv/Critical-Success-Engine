@@ -7,6 +7,7 @@ export interface CompiledLevelGeometry {
 	readonly Positions: Float32Array;
 	readonly Indices: Uint32Array;
 	readonly Visibility?: ReadonlyMap<string, readonly string[]>;
+	readonly TriangleSectors?: readonly (string | null)[];
 }
 
 function ReadVisibility( value: unknown ): ReadonlyMap<string, readonly string[]> {
@@ -45,7 +46,7 @@ export function ReadCompiledLevelGeometry(
 	if ( typeof decoded !== "object" || decoded === null ) {
 		throw new TypeError( "Compiled level must contain a record" );
 	}
-	const { version, levelId, positions, indices, visibility } =
+	const { version, levelId, positions, indices, visibility, triangleSectors } =
 		decoded as Record<string, unknown>;
 
 	if ( version !== 1 ) {
@@ -69,10 +70,21 @@ export function ReadCompiledLevelGeometry(
 		) ) ) {
 		throw new TypeError( "Invalid compiled level triangle indices" );
 	}
+	const groups = visibility === undefined ? undefined : ReadVisibility( visibility );
+	if ( triangleSectors !== undefined && (
+		!Array.isArray( triangleSectors ) || triangleSectors.length !== indices.length / 3
+		|| !triangleSectors.every( ( sector: unknown ) => (
+			sector === null || (typeof sector === "string" && groups?.has( sector ))
+		) )
+	) ) {
+		throw new TypeError( "Invalid compiled level triangle sectors" );
+	}
 	return {
 		LevelId: levelId,
 		Positions: Float32Array.from( positions ),
 		Indices: Uint32Array.from( indices ),
-		...(visibility === undefined ? {} : { Visibility: ReadVisibility( visibility ) }),
+		...(groups === undefined ? {} : { Visibility: groups }),
+		...(triangleSectors === undefined ? {}
+			: { TriangleSectors: Object.freeze( triangleSectors ) }),
 	};
 }
