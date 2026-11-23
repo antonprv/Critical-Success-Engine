@@ -9,6 +9,7 @@ import {
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
+import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
 export { WorkTabs } from "./EditorWorkTabs";
@@ -842,9 +843,8 @@ export class EditorForm extends Form {
 		this.OpenTool("design");
 		if (!this.WorkspaceOn("design")) return;
 		try {
-			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
-			if (!response.ok) return;
-			const text = await response.text();
+			const text = await ReadEditorText(path);
+			if (text === undefined) return;
 			this.ShowDesignText(path, text);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
@@ -885,12 +885,11 @@ export class EditorForm extends Form {
 		this.OpenTool("code");
 		if (!this.WorkspaceOn("code")) return;
 		try {
-			const response = await fetch(`/cse-text?path=${encodeURIComponent(path)}`);
-			if (!response.ok) {
+			const text = await ReadEditorText(path);
+			if (text === undefined) {
 				this.Status("That file could not be opened.");
 				return;
 			}
-			const text = await response.text();
 			this.ShowCodeText(path, text);
 		} catch {
 			this.Status("That file could not be opened.");
