@@ -11,6 +11,7 @@ import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type 
 import { BuiltInWidgets, IsJson, IsValidProp, type WidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
+import { DesignerHistory } from "./DesignerHistory";
 import { DesignerGraph } from "./DesignerGraph";
 import { ApplyWidgetDrag, type DragHandle } from "./DesignerDragGeometry";
 export type { DragHandle } from "./DesignerDragGeometry";
@@ -41,7 +42,6 @@ export type DesignerEvents = {
 	"mode-change": [mode: DesignerMode];
 };
 
-const MaxUndo = 100;
 const NudgeDirections: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -56,10 +56,7 @@ export class DesignerController {
 	private _selected: string | null = null;
 	private _mode = DesignerMode.Design;
 	private _dirty = false;
-	private _undo: string[] = [];
-	private _redo: string[] = [];
-	private _gesture = false;
-	private _editPending = false;
+	private readonly _history = new DesignerHistory();
 	private _graphEdits?: DesignerGraph;
 
 	/** `widgets`: the widget types this designer offers and understands (built-ins plus your own). */
@@ -73,8 +70,8 @@ export class DesignerController {
 	public get Mode(): DesignerMode { return this._mode; }
 	/** Changed since the last New, Load, Import or Export. */
 	public get Dirty(): boolean { return this._dirty; }
-	public get CanUndo(): boolean { return this._undo.length > 0; }
-	public get CanRedo(): boolean { return this._redo.length > 0; }
+	public get CanUndo(): boolean { return this._history.CanUndo; }
+	public get CanRedo(): boolean { return this._history.CanRedo; }
 
 	/** Every widget, depth first: what the hierarchy panel shows. */
 	public get Hierarchy(): HierarchyEntry[] {
@@ -104,8 +101,7 @@ export class DesignerController {
 	/** Starts editing a copy of the layout, with no selection and no history. */
 	public Load(layout: UiLayout): void {
 		this._layout = JSON.parse(SerializeLayout(layout)) as UiLayout;
-		this._undo = [];
-		this._redo = [];
+		this._history.Clear();
 		this._dirty = false;
 		this._selected = null;
 		this.Events.Emit("selection-change", null);
@@ -312,22 +308,20 @@ export class DesignerController {
 
 	/** Starts a mouse drag: one undo step for the whole drag, however many moves it makes. */
 	public BeginGesture(): void {
-		this.Record();
-		this._gesture = true;
+		this._history.BeginGesture(this._layout);
 	}
 
 	public EndGesture(): void {
-		this._gesture = false;
+		this._history.EndGesture();
 	}
 
 	/** Starts editing a field: its changes, however many, become one undo step, recorded at the first real change. */
 	public BeginEdit(): void {
-		this._editPending = true;
+		this._history.BeginEdit();
 	}
 
 	public EndEdit(): void {
-		this._editPending = false;
-		this._gesture = false;
+		this._history.EndEdit();
 	}
 
 	//#endregion
@@ -491,11 +485,11 @@ export class DesignerController {
 	//#region history, mode, keys
 
 	public Undo(): void {
-		this.Travel(this._undo, this._redo);
+		this.Restore(this._history.Undo(this._layout));
 	}
 
 	public Redo(): void {
-		this.Travel(this._redo, this._undo);
+		this.Restore(this._history.Redo(this._layout));
 	}
 
 	public SetMode(mode: DesignerMode): void {
@@ -552,27 +546,14 @@ export class DesignerController {
 	}
 
 	private Mutate(change: () => void): void {
-		this.Record();
+		this._history.Record(this._layout);
 		change();
 		this._dirty = true;
 		this.Events.Emit("change");
 	}
 
-	private Record(): void {
-		if (this._gesture) return;
-		if (this._editPending) {
-			this._editPending = false;
-			this._gesture = true;
-		}
-		this._undo.push(SerializeLayout(this._layout));
-		if (this._undo.length > MaxUndo) this._undo.shift();
-		this._redo = [];
-	}
-
-	private Travel(from: string[], to: string[]): void {
-		const snapshot = from.pop();
+	private Restore(snapshot: string | undefined): void {
 		if (snapshot === undefined) return;
-		to.push(SerializeLayout(this._layout));
 		this._layout = JSON.parse(snapshot) as UiLayout;
 		this._dirty = true;
 		if (this._selected !== null && !this.Find(this._selected)) this.Select(null);
