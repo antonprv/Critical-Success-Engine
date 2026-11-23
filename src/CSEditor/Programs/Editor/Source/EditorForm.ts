@@ -20,8 +20,8 @@ import { EditorSession, SampleContent, SampleSource } from "../../../Modules/Sce
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { EditorFolderColors } from "./EditorFolderColors";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
-import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { ImportModel, ImportModelFolder, RenameEntry, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
+import { EditorModelImports } from "./EditorModelImports";
+import { RenameEntry, SaveNewFile, SaveNewFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 import { DocumentWidgets, type TypeBody } from "../ProjectServe";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
@@ -104,6 +104,9 @@ export class EditorForm extends Form {
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
+	private readonly _modelImports = new EditorModelImports(
+		() => this._content, (text) => this.Status(text), () => this.ShowEntity(),
+	);
 	private readonly _folderColors = new EditorFolderColors(
 		this._folders, (text) => this.Status(text), () => this.ShowEntity(),
 	);
@@ -984,20 +987,8 @@ export class EditorForm extends Form {
 		browser.SetProp("renameResult", JSON.stringify({ From: request.Path, ...result, Revision: ++this._renameRequest }));
 	}
 
-	/** Preserves a selected self-contained model in the chosen Content folder. */
-	public async ImportBrowserItem(payload: unknown): Promise<void> {
-		if (typeof payload === "string") { this.Status(DiagnoseImport(payload).Diagnostic); return; }
-		const request = payload as { Folder?: unknown; File?: unknown } | null;
-		if (typeof request?.Folder !== "string" || !(request.File instanceof File) || !request.Folder.startsWith("Content/") || !request.Folder.endsWith("/")) {
-			this.Status("Choose a Content folder and a model."); return;
-		}
-		const path = request.Folder + request.File.name;
-		this.Status("Importing model…");
-		const result = await ImportModel(path, request.File);
-		if ("Error" in result) { this.Status(result.Error); return; }
-		if (!this._content.includes(result.Path)) this._content.push(result.Path);
-		this.ShowEntity();
-		this.Status(`Imported ${result.Path}`);
+	public ImportBrowserItem(payload: unknown): Promise<void> {
+		return this._modelImports.ImportBrowserItem(payload);
 	}
 
 	public PlaceModel(path: string): void {
@@ -1008,17 +999,8 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	public async ImportModelFolder(payload: unknown): Promise<void> {
-		const request = payload as { Folder?: unknown; Files?: unknown } | null;
-		if (typeof request?.Folder !== "string" || !request.Folder.startsWith("Content/") || !request.Folder.endsWith("/") || !Array.isArray(request.Files) || !request.Files.every((file) => file instanceof File)) {
-			this.Status("Choose a Content folder and a model folder."); return;
-		}
-		this.Status("Importing model…");
-		const result = await ImportModelFolder(request.Folder, request.Files);
-		if ("Error" in result) { this.Status(result.Error); return; }
-		for (const path of result.Files) if (!this._content.includes(path)) this._content.push(path);
-		this.ShowEntity();
-		this.Status(`Imported ${result.Path}`);
+	public ImportModelFolder(payload: unknown): Promise<void> {
+		return this._modelImports.ImportModelFolder(payload);
 	}
 
 	public ColorFolder(payload: string): Promise<void> {
