@@ -27,10 +27,9 @@ import type { Vec3, Vec3Tuple } from "../Math/Vec3";
 import { StoredVec3 } from "../Core/TransformStore";
 import {
 	BlenderToLegacyVector,
-	WriteLegacyPose,
 } from "../Math/WorldBasis";
 import {
-	LegacyBodyArgs, SpawnBodyCommand, WriteBodyImpulse, WriteBodyVelocity,
+	LegacyBodyArgs, PhysicsBodyPoseCommands, SpawnBodyCommand, WriteBodyImpulse, WriteBodyVelocity,
 	type SpawnBodyArgs,
 } from "./PhysicsBodyCommands";
 import {
@@ -141,6 +140,7 @@ export class PhysicsService {
 	public constructor( port: MessagePort, remote = false ) {
 		this.LegacyGravity.Set( ...DefaultGravity );
 		this._transport = new PhysicsCommandTransport( port, remote );
+		this._bodyPoses = new PhysicsBodyPoseCommands( this._transport.Writer );
 		this._characterCommands = new PhysicsCharacterCommands( this._transport.Writer );
 	}
 
@@ -175,12 +175,12 @@ export class PhysicsService {
 		this._transport.Writer.RemoveBody( entityId );
 	}
 
-	private readonly _poseScratch: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
+	private readonly _bodyPoses: PhysicsBodyPoseCommands;
 
 	/** Teleport a body using a Blender world pose. */
 	public SetPose( entityId: number, transform: FlatTransform ): void {
-		WriteLegacyPose( transform, 0, this._poseScratch, 0 );
-		this.SetLegacyPose( entityId, this._poseScratch );
+		this._bodyPoses.Write( PhysOpType.SetPose, entityId, transform, false );
+		this.RebindTeleportedBody( entityId );
 	}
 
 	/** A kinematic target in Blender world coordinates. */
@@ -188,13 +188,18 @@ export class PhysicsService {
 		entityId: number,
 		transform: FlatTransform,
 	): void {
-		WriteLegacyPose( transform, 0, this._poseScratch, 0 );
-		this.SetLegacyKinematicTarget( entityId, this._poseScratch );
+		this._bodyPoses.Write(
+			PhysOpType.SetKinematicTarget, entityId, transform, false,
+		);
 	}
 
 	/** Teleport (dynamic/kinematic). */
 	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
-		this._transport.Writer.Pose( PhysOpType.SetPose, entityId, transform );
+		this._bodyPoses.Write( PhysOpType.SetPose, entityId, transform, true );
+		this.RebindTeleportedBody( entityId );
+	}
+
+	private RebindTeleportedBody( entityId: number ): void {
 		const binding = this._bindings.Rebind( entityId );
 
 		if ( binding ) {
@@ -236,8 +241,8 @@ export class PhysicsService {
 		entityId: number,
 		transform: FlatTransform,
 	): void {
-		this._transport.Writer.Pose(
-			PhysOpType.SetKinematicTarget, entityId, transform,
+		this._bodyPoses.Write(
+			PhysOpType.SetKinematicTarget, entityId, transform, true,
 		);
 	}
 

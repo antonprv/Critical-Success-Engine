@@ -86,3 +86,22 @@ export function WriteBodyImpulse(
 		offset?.X ?? 0, legacy ? y : z, legacy ? z : y === 0 ? 0 : -y,
 	);
 }
+
+/** Encodes body poses with a reusable conversion buffer for Blender input. */
+export class PhysicsBodyPoseCommands {
+	private readonly _scratch: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
+
+	public constructor( private readonly _writer: PhysicsCommandWriter ) {
+	}
+
+	public Write(
+		operation: PhysOpType.SetPose | PhysOpType.SetKinematicTarget,
+		entityId: number, transform: FlatTransform, legacy: boolean,
+	): void {
+		if ( !legacy ) {
+			WriteLegacyPose( transform, 0, this._scratch, 0 );
+			transform = this._scratch;
+		}
+		this._writer.Pose( operation, entityId, transform );
+	}
+}
