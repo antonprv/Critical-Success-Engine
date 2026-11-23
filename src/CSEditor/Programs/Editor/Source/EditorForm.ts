@@ -29,6 +29,7 @@ import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../..
 import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 
 import { Preferences } from "./Preferences";
+import { EditorPreviewRun } from "./EditorPreviewRun";
 import { EditorPreviewPause, type PreviewPauseRequest } from "./EditorPreviewPause";
 import { EditorProjectPreview } from "./EditorProjectPreview";
 import { ProjectPluginState, type PluginPreference } from "./ProjectPlugins";
@@ -77,7 +78,6 @@ interface ProjectProp {
 	SetProp(key: string, value: string | boolean | PreviewPauseRequest | PreviewPoseRequest | null): void;
 }
 
-type PlayState = "stopped" | "starting" | "open";
 type PreviewPoseRequest = { id: number };
 
 /**
@@ -89,8 +89,7 @@ export class EditorForm extends Form {
 	private _toolDocument: UiDocument | null = null;
 	private _toolPluginId = "";
 	private _codePath = "";
-	private _play: PlayState = "stopped";
-	private _playRequest = 0;
+	private readonly _previewRun = new EditorPreviewRun();
 	private readonly _previewPause = new EditorPreviewPause();
 	private _poseId = 0;
 	private _poseRequest: PreviewPoseRequest | null = null;
@@ -147,7 +146,7 @@ export class EditorForm extends Form {
 		this.On("BtnPlay", "click", () => void this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("GameHost", "previewReady", () => {
-			if (this._play !== "open") return;
+			if (this._previewRun.State !== "open") return;
 			this._previewPause.Reset(false);
 			this.ClearPauseProp();
 			this.SyncPlay();
@@ -422,33 +421,32 @@ export class EditorForm extends Form {
 
 	/** Opens an isolated copy of the current game. */
 	public async Play(): Promise<void> {
-		if (this._play !== "stopped") return;
+		if (this._previewRun.State !== "stopped") return;
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
 		if (!this._projectPreview.File || typeof host?.projects?.PrepareGamePreview !== "function") {
 			this.Status("Game preview is not available yet.");
 			return;
 		}
-		const request = ++this._playRequest;
-		this._play = "starting";
+		const request = this._previewRun.Start();
 		this.SyncPlay();
 		try {
 			const url = await this.PrepareGamePreview();
-			if (request !== this._playRequest) return;
+			if (!this._previewRun.IsCurrent(request)) return;
 			const address = new URL(url);
 			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) throw new Error("The game server returned an invalid address.");
 			this.Widget<ProjectProp>("GameHost").SetProp("url", address.href);
-			this._play = "open";
+			this._previewRun.Open();
 			this.SyncPlay();
 		} catch (error) {
-			if (request !== this._playRequest) return;
-			this._play = "stopped";
+			if (!this._previewRun.IsCurrent(request)) return;
+			this._previewRun.Stop();
 			this.SyncPlay();
 			this.Status(`Could not open game preview: ${(error as Error).message}`);
 		}
 	}
 
 	public Pause(): void {
-		if (this._play !== "open") return;
+		if (this._previewRun.State !== "open") return;
 		const request = this._previewPause.Begin();
 		if (!request) return;
 		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", request);
@@ -457,7 +455,7 @@ export class EditorForm extends Form {
 	}
 
 	private FinishPause(result: { id: number; ok: boolean }): void {
-		if (this._play !== "open") return;
+		if (this._previewRun.State !== "open") return;
 		const request = this._previewPause.Finish(result);
 		if (!request) return;
 		this.ClearPauseProp();
@@ -488,10 +486,10 @@ export class EditorForm extends Form {
 
 	/** Asks the running game for the next authored pose snapshot. */
 	private RequestLivePoses(immediate = false): void {
-		if (this._play !== "open" || this._poseRequest || this._poseTimer) return;
+		if (this._previewRun.State !== "open" || this._poseRequest || this._poseTimer) return;
 		const send = (): void => {
 			this._poseTimer = undefined;
-			if (this._play !== "open" || this._poseRequest) return;
+			if (this._previewRun.State !== "open" || this._poseRequest) return;
 			const request = { id: ++this._poseId };
 			this._poseRequest = request;
 			this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", request);
@@ -501,7 +499,7 @@ export class EditorForm extends Form {
 	}
 
 	private FinishLivePoses(result: { id: number; snapshot: unknown }): void {
-		if (this._play !== "open" || !this._poseRequest || result.id !== this._poseRequest.id) return;
+		if (this._previewRun.State !== "open" || !this._poseRequest || result.id !== this._poseRequest.id) return;
 		this._poseRequest = null;
 		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
 		this.AcceptLivePoses(result.snapshot);
@@ -552,28 +550,27 @@ export class EditorForm extends Form {
 
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
-		this._playRequest++;
+		this._previewRun.Stop();
 		this._previewPause.Reset(null);
 		this.ClearPauseProp();
 		this.ClearLiveScene();
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
-		this._play = "stopped";
 		this.SyncPlay();
 	}
 
 	private SyncPlay(): void {
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
-		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._play === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
-		this.Widget<ButtonController>("BtnStop").SetEnabled(this._play !== "stopped");
+		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._previewRun.State === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
+		this.Widget<ButtonController>("BtnStop").SetEnabled(this._previewRun.State !== "stopped");
 		const pause = this.Widget<ButtonController>("BtnPause");
 		pause.Label = this._previewPause.Paused ? "Resume" : "Pause";
-		pause.SetEnabled(this._play === "open" && this._previewPause.CanRequest);
+		pause.SetEnabled(this._previewRun.State === "open" && this._previewPause.CanRequest);
 		this.Widget<LabelController>("PageScene").Label = "Scene";
 		const tab = this.Widget<WindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
-		const label = this._play === "starting" ? "Starting game preview..." : "Game preview is not available yet.";
+		const label = this._previewRun.State === "starting" ? "Starting game preview..." : "Game preview is not available yet.";
 		this.Widget<LabelController>("PageGame").Label = label;
-		this.Widget<LabelController>("PageGame").SetVisible(tab === "game" && this._play !== "open");
-		this.Status(tab === "game" ? this._play === "starting" ? label : "Game" : "Scene");
+		this.Widget<LabelController>("PageGame").SetVisible(tab === "game" && this._previewRun.State !== "open");
+		this.Status(tab === "game" ? this._previewRun.State === "starting" ? label : "Game" : "Scene");
 	}
 
 	/** One workspace fills the shell. Monaco mounts only in Code. */
@@ -1209,11 +1206,10 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
-		this._playRequest++;
+		this._previewRun.Stop();
 		this._previewPause.Reset(null);
 		this.ClearPauseProp();
 		this.ClearLiveScene();
-		this._play = "stopped";
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
 		this._openSceneRequest++;
