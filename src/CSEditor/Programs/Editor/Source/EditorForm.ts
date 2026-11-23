@@ -10,6 +10,8 @@ import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { BuildEditorMenu } from "./EditorMenu";
+import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
+export { WorkTabs } from "./EditorWorkTabs";
 import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
 import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
@@ -58,10 +60,6 @@ export const CraftDark = Themes.findIndex((theme) => theme.Label === "Craft (dar
 const BabylonDark = Themes.findIndex((theme) => theme.Label === "Babylon (dark)");
 
 /** Scene and Game stay in the Editor workspace. */
-export const WorkTabs = [
-	{ Id: "scene", Label: "Scene", Button: "BtnScene", Page: "PageScene" },
-	{ Id: "game", Label: "Game", Button: "BtnGame", Page: "PageGame" },
-] as const;
 
 /** Tabs along the bottom of the content browser. */
 export const BrowserTabs = [
@@ -71,7 +69,6 @@ export const BrowserTabs = [
 
 const Panels = ["GraphWindow", "ContentWindow", "WorkWindow", "InspectorWindow"] as const;
 const Splits = ["EditDock", "CenterSplit", "PreviewSplit", "SpaceSplit"] as const;
-const Transport = ["BtnStop", "BtnPause", "BtnPlay"] as const;
 
 interface CodeSurface {
 	SetProp(key: string, value: string | boolean): void;
@@ -337,20 +334,18 @@ export class EditorForm extends Form {
 
 	/** Shows Scene or Game. Play, Pause and Stop belong to Game. */
 	public ShowTab(id: string): void {
-		const selected = WorkTabs.find((tab) => tab.Id === id);
-		if (!selected) return;
-		for (const tab of WorkTabs) {
-			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === "game" && tab.Id === id);
-			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
+		const state = WorkTabState(id);
+		if (!state) return;
+		for (const tab of state.Tabs) {
+			this.Widget<LabelController>(tab.Page).SetVisible(tab.PageVisible);
+			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Selected;
 		}
-		for (const name of ["BtnSelect", "BtnMove", "BtnRotate", "BtnScale", "BtnWorld", "BtnLocal", "BtnSnap", "BtnFocus", "BtnFrameAll", "BtnFreeflow", "BtnBackground"]) {
-			this.Widget<ButtonController>(name).SetVisible(id === "scene");
-		}
-		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(id === "game");
-		this.Widget<ProjectProp>("SceneMap").SetProp("active", id === "scene");
-		this.Widget<ProjectProp>("ViewportHost").SetProp("active", id === "scene");
-		this.Widget<ProjectProp>("GameHost").SetProp("active", id === "game");
-		this.Widget<WindowController>("WorkWindow").Title = id === "scene" ? "Preview" : selected.Label;
+		for (const name of SceneTools) this.Widget<ButtonController>(name).SetVisible(state.Scene);
+		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(state.Game);
+		this.Widget<ProjectProp>("SceneMap").SetProp("active", state.Scene);
+		this.Widget<ProjectProp>("ViewportHost").SetProp("active", state.Scene);
+		this.Widget<ProjectProp>("GameHost").SetProp("active", state.Game);
+		this.Widget<WindowController>("WorkWindow").Title = state.Title;
 		this.SyncPlay();
 	}
 
