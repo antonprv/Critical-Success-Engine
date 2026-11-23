@@ -29,7 +29,7 @@ import {
 	QUERY_RESULT_STRIDE,
 } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import { SyncTracker } from "../Core/SyncTracker";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import type { Vec3, Vec3Tuple } from "../Math/Vec3";
 import { StoredVec3 } from "../Core/TransformStore";
 import {
 	BlenderToLegacyVector,
@@ -48,39 +48,14 @@ import {
 	PhysicsEntityStates, type BodyState, type CharacterState,
 } from "./PhysicsEntityStates";
 
+import {
+	ReadPhysicsQueryAnswer, ReadSweepHit, type SweepHit,
+} from "./PhysicsQueryAnswers";
+
+export { SweepHit } from "./PhysicsQueryAnswers";
 export type { BodyState, CharacterState } from "./PhysicsEntityStates";
 export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
 
-/**
- * A sphere sweep's answer (SweepSphereInto), written into the same object every
- * time: nothing is made per ask. `Pending` until the answer is in.
- * Basis selects both input and output coordinates; new code uses Blender.
- */
-export class SweepHit {
-	public constructor(
-		public readonly Basis: "blender" | "legacy" = "blender",
-	) {
-		this.Normal = Basis === "blender" ? Vec3.Up() : Vec3.LegacyUp();
-	}
-
-	public Pending = false;
-
-	public Hit = false;
-
-	/** Where the sphere's centre stops (the end of the sweep without a hit). */
-	public readonly Position = new Vec3();
-
-	public readonly Point = new Vec3();
-
-	public readonly Normal: Vec3;
-
-	public Distance = 0;
-
-	/** Entity id of what was hit (0 = nothing, or the SDF world's surface). */
-	public HitEntityId = 0;
-}
-
-/** A query asked through a task: its type says how to read the answer. */
 interface PendingQuery {
 	type: PhysQueryType;
 	legacy: boolean;
@@ -782,20 +757,7 @@ export class PhysicsService {
 			const into = this.TakeSweep( queryId );
 
 			if ( into ) {
-				into.Hit = r[a + 1] === 1;
-				const legacy = into.Basis === "legacy";
-
-				PhysicsService.ReadVectorInto(
-					into.Position,
-					r,
-					a + 2,
-					legacy,
-				);
-				PhysicsService.ReadVectorInto( into.Point, r, a + 5, legacy );
-				PhysicsService.ReadVectorInto( into.Normal, r, a + 8, legacy );
-				into.Distance = r[a + 11]!;
-				into.HitEntityId = r[a + 12]!;
-				into.Pending = false;
+				ReadSweepHit( into, r, a );
 				continue;
 			}
 			const query = this._queries.get( queryId );
@@ -805,47 +767,9 @@ export class PhysicsService {
 			}
 			this._queries.delete( queryId );
 			query.source.TrySetResult(
-				PhysicsService.ReadAnswer( query.type, r, a, query.legacy ),
+				ReadPhysicsQueryAnswer( query.type, r, a, query.legacy ),
 			);
 		}
-	}
-
-	private static ReadVectorInto(
-		into: Vec3, r: Float64Array, at: number, legacy: boolean,
-	): void {
-		into.Set(
-			r[at]!, legacy ? r[at + 1]! : r[at + 2] === 0 ? 0 : -r[at + 2]!,
-			legacy ? r[at + 2]! : r[at + 1]!,
-		);
-	}
-
-	private static ReadAnswer(
-		type: PhysQueryType,
-		r: Float64Array,
-		a: number,
-		legacy: boolean,
-	): PhysicsQueryResult {
-		if ( type === PhysQueryType.AwakeState ) {
-			return { awake: r[a + 1] === 1 };
-		}
-		const hit = {
-			hit: r[a + 1] === 1,
-			position: PhysicsService.ReadVector( r, a + 2, legacy ),
-			point: PhysicsService.ReadVector( r, a + 5, legacy ),
-			normal: PhysicsService.ReadVector( r, a + 8, legacy ),
-			hitEntityId: r[a + 12]!,
-		};
-
-		return type === PhysQueryType.SweepSphere
-			? { ...hit, distance: r[a + 11]! }
-			: hit;
-	}
-
-	private static ReadVector(
-		r: Float64Array, at: number, legacy: boolean,
-	): Vec3Tuple {
-		return legacy ? [r[at]!, r[at + 1]!, r[at + 2]!]
-			: [r[at]!, r[at + 2] === 0 ? 0 : -r[at + 2]!, r[at + 1]!];
 	}
 
 	private static LegacyVector( v: Vec3 ): Vec3Tuple {
