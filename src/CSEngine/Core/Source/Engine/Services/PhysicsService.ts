@@ -13,7 +13,6 @@ import {
 import type {
 	CharacterMoveOptionsDescriptor,
 	CharacterMoverDescriptor,
-	GameLogicToPhysicsMessage,
 	PhysicsCommand,
 	PhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
@@ -23,9 +22,6 @@ import type {
 import {
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
-import {
-	PhysicsCommandWriter,
-} from "../../Workers/Protocol/PhysicsCommandBuffer";
 import { SyncTracker } from "../Core/SyncTracker";
 import type { Vec3, Vec3Tuple } from "../Math/Vec3";
 import { StoredVec3 } from "../Core/TransformStore";
@@ -47,6 +43,7 @@ import {
 } from "./PhysicsEntityStates";
 
 import type { SweepHit } from "./PhysicsQueryAnswers";
+import { PhysicsCommandTransport } from "./PhysicsCommandTransport";
 import { PhysicsPendingQueries } from "./PhysicsPendingQueries";
 
 export { SweepHit } from "./PhysicsQueryAnswers";
@@ -65,10 +62,7 @@ export interface OverlapEventData {
  * is addressed by entity id; queries return promises.
  */
 export class PhysicsService {
-	private readonly _port: MessagePort;
-
-	/** The commands of the frame (one message at Flush). */
-	private readonly _writer = new PhysicsCommandWriter();
+	private readonly _transport: PhysicsCommandTransport;
 
 	private readonly _states = new PhysicsEntityStates();
 
@@ -142,68 +136,20 @@ export class PhysicsService {
 	 * nothing is transferred to it, and snapshot buffers don't go back (they
 	 * would only be copied).
 	 */
-	public constructor( port: MessagePort, private readonly _remote = false ) {
+	public constructor( port: MessagePort, remote = false ) {
 		this.LegacyGravity.Set( ...DefaultGravity );
-		this._port = port;
+		this._transport = new PhysicsCommandTransport( port, remote );
 	}
 
 	//#region Commands
 
 	private Enqueue( command: PhysicsCommand ): void {
-		this._writer.Object( command );
+		this._transport.Writer.Object( command );
 	}
 
-	/**
-	 * Sends everything queued since the last flush as one message, with the
-	 * buffers read since (back to the physics for its next steps). The runtime
-	 * calls this at the end of each tick/frame.
-	 */
 	public Flush(): void {
-		const writer = this._writer;
-
-		if ( this.Failed ) {
-			writer.Clear();
-			this._returning.length = 0;
-			this._returningAnswers.length = 0;
-			return;
-		}
-		if ( writer.Empty && this._returning.length === 0
-			&& this._returningAnswers.length === 0 ) {
-			return;
-		}
-		const transfer: Transferable[] = [];
-		const message: GameLogicToPhysicsMessage = {
-			commands: writer.Data,
-			length: writer.Length,
-			objects: writer.Objects,
-			recycle: !this._remote,
-		};
-
-		if ( this._returning.length > 0 ) {
-			message.buffers = this._returning.splice( 0 );
-			transfer.push( ...message.buffers );
-		}
-		if ( this._returningAnswers.length > 0 ) {
-			message.answers = this._returningAnswers.splice( 0 );
-			transfer.push( ...message.answers );
-		}
-		if ( this._remote ) {
-			// another process: a copy of what was written, the buffer stays
-			message.commands = writer.Data.slice( 0, writer.Length );
-			this._port.postMessage( message, transfer );
-			writer.Clear();
-		} else {
-			transfer.push( writer.Data.buffer );
-			this._port.postMessage( message, transfer );
-			writer.Detach();
-		}
+		this._transport.Flush( this.Failed );
 	}
-
-	/** Snapshot buffers read, going back with the next flush. */
-	private readonly _returning: ArrayBuffer[] = [];
-
-	/** Query answer buffers read, going back with the next flush. */
-	private readonly _returningAnswers: ArrayBuffer[] = [];
 
 	public SpawnBody( args: SpawnBodyArgs ): void {
 		this.SpawnLegacyBody( LegacyBodyArgs( args ) );
@@ -223,7 +169,7 @@ export class PhysicsService {
 	public RemoveBody( entityId: number ): void {
 		this._bindings.Remove( entityId );
 		this._states.Remove( entityId );
-		this._writer.RemoveBody( entityId );
+		this._transport.Writer.RemoveBody( entityId );
 	}
 
 	private readonly _poseScratch: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
@@ -245,7 +191,7 @@ export class PhysicsService {
 
 	/** Teleport (dynamic/kinematic). */
 	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
-		this._writer.Pose( PhysOpType.SetPose, entityId, transform );
+		this._transport.Writer.Pose( PhysOpType.SetPose, entityId, transform );
 		const binding = this._bindings.Rebind( entityId );
 
 		if ( binding ) {
@@ -287,12 +233,14 @@ export class PhysicsService {
 		entityId: number,
 		transform: FlatTransform,
 	): void {
-		this._writer.Pose( PhysOpType.SetKinematicTarget, entityId, transform );
+		this._transport.Writer.Pose(
+			PhysOpType.SetKinematicTarget, entityId, transform,
+		);
 	}
 
 	/** Blender world-space velocity (+X right, +Y forward, +Z up). */
 	public SetLinearVelocity( entityId: number, velocity: Vec3 ): void {
-		this._writer.Velocity(
+		this._transport.Writer.Velocity(
 			PhysOpType.SetLinearVelocity, entityId,
 			velocity.X, velocity.Z, velocity.Y === 0 ? 0 : -velocity.Y,
 		);
@@ -300,7 +248,7 @@ export class PhysicsService {
 
 	/** Angular velocity about the Blender world axes, in radians per second. */
 	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
-		this._writer.Velocity(
+		this._transport.Writer.Velocity(
 			PhysOpType.SetAngularVelocity, entityId,
 			velocity.X, velocity.Z, velocity.Y === 0 ? 0 : -velocity.Y,
 		);
@@ -315,7 +263,7 @@ export class PhysicsService {
 		const offset = worldOffsetFromCenterOfMass;
 		const y = offset?.Y ?? 0;
 
-		this._writer.ApplyImpulse(
+		this._transport.Writer.ApplyImpulse(
 			entityId, impulse.X, impulse.Z, impulse.Y === 0 ? 0 : -impulse.Y,
 			offset?.X ?? 0, offset?.Z ?? 0, y === 0 ? 0 : -y,
 		);
@@ -323,7 +271,7 @@ export class PhysicsService {
 
 	/** Version-1 compatibility; new callers use SetLinearVelocity. */
 	public SetLegacyLinearVelocity( entityId: number, velocity: Vec3 ): void {
-		this._writer.Velocity(
+		this._transport.Writer.Velocity(
 			PhysOpType.SetLinearVelocity, entityId, velocity.X, velocity.Y,
 			velocity.Z,
 		);
@@ -331,7 +279,7 @@ export class PhysicsService {
 
 	/** Version-1 compatibility; new callers use SetAngularVelocity. */
 	public SetLegacyAngularVelocity( entityId: number, velocity: Vec3 ): void {
-		this._writer.Velocity(
+		this._transport.Writer.Velocity(
 			PhysOpType.SetAngularVelocity, entityId, velocity.X, velocity.Y,
 			velocity.Z,
 		);
@@ -348,14 +296,14 @@ export class PhysicsService {
 	): void {
 		const offset = worldOffsetFromCenterOfMass;
 
-		this._writer.ApplyImpulse(
+		this._transport.Writer.ApplyImpulse(
 			entityId, impulse.X, impulse.Y, impulse.Z, offset?.X ?? 0,
 			offset?.Y ?? 0, offset?.Z ?? 0,
 		);
 	}
 
 	public SetAwake( entityId: number, awake: boolean ): void {
-		this._writer.SetAwake( entityId, awake );
+		this._transport.Writer.SetAwake( entityId, awake );
 	}
 
 	/**
@@ -369,7 +317,7 @@ export class PhysicsService {
 		mask: number,
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
-		this._writer.MoveCharacter(
+		this._transport.Writer.MoveCharacter(
 			entityId, velocity.X, velocity.Z,
 			velocity.Y === 0 ? 0 : -velocity.Y, layer, mask, options,
 		);
@@ -383,7 +331,7 @@ export class PhysicsService {
 		mask: number,
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
-		this._writer.MoveCharacter(
+		this._transport.Writer.MoveCharacter(
 			entityId, velocity.X, velocity.Y, velocity.Z, layer, mask, options,
 		);
 	}
@@ -423,7 +371,7 @@ export class PhysicsService {
 			v[1] = velocity.Z;
 			v[2] = velocity.Y === 0 ? 0 : -velocity.Y;
 		}
-		this._writer.CharacterIntent(
+		this._transport.Writer.CharacterIntent(
 			entityId, wish.X, wish.Z, wish.Y === 0 ? 0 : -wish.Y,
 			jump, noclip, noclipSpeed,
 			velocity ? v : null,
@@ -448,7 +396,7 @@ export class PhysicsService {
 			PhysQueryType.SweepSphere,
 		);
 
-		this._writer.SweepSphere(
+		this._transport.Writer.SweepSphere(
 			queryId, origin.X, origin.Z, origin.Y === 0 ? 0 : -origin.Y,
 			direction.X, direction.Z, direction.Y === 0 ? 0 : -direction.Y,
 			maxDistance, radius, layer, mask, excludeEntityId,
@@ -474,7 +422,7 @@ export class PhysicsService {
 		const queryId = this._pendingQueries.BeginSweep( into );
 		const legacy = into.Basis === "legacy";
 
-		this._writer.SweepSphere(
+		this._transport.Writer.SweepSphere(
 			queryId, origin.X, legacy ? origin.Y : origin.Z,
 			legacy ? origin.Z : origin.Y === 0 ? 0 : -origin.Y,
 			direction.X, legacy ? direction.Y : direction.Z,
@@ -515,7 +463,7 @@ export class PhysicsService {
 			PhysQueryType.SweepProjectile, legacy,
 		);
 
-		this._writer.SweepProjectile(
+		this._transport.Writer.SweepProjectile(
 			queryId, entityId,
 			legacy
 				? position.ToTuple()
@@ -533,7 +481,7 @@ export class PhysicsService {
 			PhysQueryType.AwakeState,
 		);
 
-		this._writer.AwakeState( queryId, entityId );
+		this._transport.Writer.AwakeState( queryId, entityId );
 		return task.then( ( result ) => result.awake );
 	}
 
@@ -598,7 +546,7 @@ export class PhysicsService {
 	public async ResetLegacyWorld(
 		settings: PhysicsWorldSettingsDescriptor,
 	): Promise<void> {
-		this._writer.Clear();
+		this._transport.Writer.Clear();
 		this._states.Clear();
 		this._bindings.Clear();
 		this._pendingQueries.Reset();
@@ -610,7 +558,7 @@ export class PhysicsService {
 
 		this.Enqueue( { operation: PhysOpType.ResetWorld, settings } );
 		const acknowledged = this._sync.Begin(
-			( token ) => this._writer.Sync( token ),
+			( token ) => this._transport.Writer.Sync( token ),
 		);
 		this.Flush();
 		await acknowledged;
@@ -626,7 +574,7 @@ export class PhysicsService {
 			return Task.CompletedTask;
 		}
 		const acknowledged = this._sync.Begin(
-			( token ) => this._writer.Sync( token ),
+			( token ) => this._transport.Writer.Sync( token ),
 		);
 		this.Flush();
 		return acknowledged;
@@ -660,30 +608,21 @@ export class PhysicsService {
 				break;
 
 			case PhysState.QueryResult:
-				this.ReturnCommandBuffers( message.buffers );
+				this._transport.ReturnCommands( message.buffers );
 				this._pendingQueries.ApplyAnswers(
 					message.results, message.count,
 				);
-				if ( !this._remote ) {
-					this._returningAnswers.push( message.results.buffer );
-				}
+				this._transport.ReturnAnswer( message.results.buffer );
 				break;
 
 			case PhysState.Step:
-				this.ReturnCommandBuffers( message.buffers );
+				this._transport.ReturnCommands( message.buffers );
 				// Snapshots racing past a world reset belong to the old world.
 				if ( this._awaitingReset ) {
 					break;
 				}
 				this.ApplySnapshot( message );
 				break;
-		}
-	}
-
-	/** Command buffers the physics has read: the writer's again. */
-	private ReturnCommandBuffers( buffers?: ArrayBuffer[] | null ): void {
-		if ( buffers ) {
-			this._writer.Pool.ReturnAll( buffers );
 		}
 	}
 
@@ -725,9 +664,7 @@ export class PhysicsService {
 		}
 		this.OnStep?.( message.step, events, message.epoch ?? 0 );
 		// read: back to the physics for its next steps
-		if ( !this._remote ) {
-			this._returning.push( message.bodies, message.characters );
-		}
+		this._transport.ReturnSnapshot( message.bodies, message.characters );
 	}
 
 	//#endregion
