@@ -1,7 +1,9 @@
 import { Decode } from "@cse/datastream";
 import { ReadSectorBounds, type SectorBounds } from "./SectorBounds.ts";
 
-export { CreateCompiledLevelMeshRenderer } from "./GeometryMesh.ts";
+export {
+	CameraSectorMeshRenderer, CreateCompiledLevelMeshRenderer,
+} from "./GeometryMesh.ts";
 
 export interface CompiledLevelGeometry {
 	readonly LevelId: string;

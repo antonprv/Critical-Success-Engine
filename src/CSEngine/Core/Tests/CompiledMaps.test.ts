@@ -1,13 +1,46 @@
 import {
-	CreateCompiledLevelMeshRenderer, ReadCompiledLevelGeometry,
+	CameraSectorMeshRenderer, CreateCompiledLevelMeshRenderer,
+	ReadCompiledLevelGeometry,
 } from "@cse/compiled-maps";
 import { Encode } from "@cse/datastream";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 const geometry = {
 	version: 1, levelId: "hall",
 	positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2],
 };
+
+it( "replaces a map mesh as the active camera crosses sector bounds", () => {
+	const bytes = Encode( {
+		...geometry, indices: [0, 1, 2, 0, 1, 2],
+		visibility: [["room"], ["sealed"]], triangleSectors: ["room", "sealed"],
+		sectorBounds: { room: { min: [-1, -1, -1], max: [1, 1, 1] } },
+	} );
+	const renderer = new CameraSectorMeshRenderer();
+	renderer.Geometry = ReadCompiledLevelGeometry( bytes, bytes.length );
+	const pose = { basis: "blender", transform: [0, 0, 0] };
+	const render = {
+		MainCamera: { GetPose: () => pose }, Spawn: vi.fn(), Remove: vi.fn(),
+	};
+	renderer.Entity = {
+		Id: 12, Transform: { ToFlat: () => [], Slot: 0 },
+		Engine: {
+			Render: render, Time: { RenderStep: 0 },
+			World: { AddRenderable: vi.fn() },
+		},
+	} as unknown as typeof renderer.Entity;
+	renderer.Awake();
+	expect( renderer.Mesh ).toHaveProperty( "vertices", geometry.positions );
+	renderer.Update();
+	expect( render.Spawn ).toHaveBeenCalledTimes( 1 );
+	pose.transform[0] = 1;
+	renderer.Update();
+	expect( render.Remove ).toHaveBeenCalledExactlyOnceWith( 12 );
+	expect( render.Spawn ).toHaveBeenCalledTimes( 2 );
+	expect( renderer.Mesh ).toHaveProperty(
+		"vertices", [...geometry.positions, ...geometry.positions],
+	);
+} );
 
 it( "reads prepared triangles from a compiled level file", () => {
 	const bytes = Encode( geometry );
