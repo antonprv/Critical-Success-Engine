@@ -1,5 +1,6 @@
 import { Encode } from "@cse/datastream";
 import { IsConvexFace } from "./ConvexFace.ts";
+import { CompileVisibility } from "./Visibility.ts";
 
 function RecordOf( value: unknown ): Record<string, unknown> {
 	if ( typeof value !== "object" || value === null || Array.isArray( value ) ) {
@@ -11,7 +12,8 @@ function RecordOf( value: unknown ): Record<string, unknown> {
 /** Compiles Blender-basis triangle and convex polygon faces from .csemap v1. */
 export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	signal?.throwIfAborted();
-	const { version, levelId, faces } = RecordOf( JSON.parse( text ) );
+	const { version, levelId, faces, sectors, portals } =
+		RecordOf( JSON.parse( text ) );
 
 	if ( version !== 1 || typeof levelId !== "string" || !levelId.trim()
 		|| !Array.isArray( faces ) ) {
@@ -47,5 +49,10 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 			indices.push( first, first + i, first + i + 1 );
 		}
 	}
-	return Encode( { version: 1, levelId, positions, indices } );
+	const visibility = sectors === undefined && portals === undefined
+		? undefined : CompileVisibility( sectors, portals );
+	return Encode( {
+		version: 1, levelId, positions, indices,
+		...(visibility === undefined ? {} : { visibility }),
+	} );
 }

@@ -11,6 +11,22 @@ import { CompileMapFile } from
 const face = { id: "wall", vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
 const source = { version: 1, levelId: "hall", faces: [face] };
 
+it( "compiles connected portal sectors and retains isolated sectors", () => {
+	const sectors = ["hall", "entry", "exit", "sealed"];
+	const portals = [["entry", "hall"], ["hall", "exit"]];
+	const compile = ( values: string[], links: string[][] ) => CompileMap(
+		JSON.stringify( { ...source, sectors: values, portals: links } ),
+	);
+	const bytes = compile( sectors, portals );
+	expect( compile( [...sectors].reverse(), [...portals].reverse() ) )
+		.toEqual( bytes );
+	const { Visibility } = ReadCompiledLevelGeometry( bytes, bytes.length );
+	expect( Visibility?.get( "entry" ) ).toEqual( ["entry", "exit", "hall"] );
+	expect( Visibility?.get( "sealed" ) ).toEqual( ["sealed"] );
+	expect( () => compile( sectors, [["hall", "unknown"]] ) )
+		.toThrow( "known sectors" );
+} );
+
 it( "triangulates convex faces in either authored winding", () => {
 	for ( const winding of [1, -1] ) {
 		const vertices = [0, 0, 0, 1, 0, 0, 1, winding, 0, 0, winding, 0];

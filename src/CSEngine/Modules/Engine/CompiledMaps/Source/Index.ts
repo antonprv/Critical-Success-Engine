@@ -6,6 +6,30 @@ export interface CompiledLevelGeometry {
 	readonly LevelId: string;
 	readonly Positions: Float32Array;
 	readonly Indices: Uint32Array;
+	readonly Visibility?: ReadonlyMap<string, readonly string[]>;
+}
+
+function ReadVisibility( value: unknown ): ReadonlyMap<string, readonly string[]> {
+	if ( !Array.isArray( value ) ) {
+		throw new TypeError( "Invalid compiled level visibility" );
+	}
+	const visibility = new Map<string, readonly string[]>();
+	for ( const group of value ) {
+		if ( !Array.isArray( group ) || group.length === 0
+			|| !group.every( ( target: unknown ) => (
+				typeof target === "string" && target.trim() !== ""
+			) ) ) {
+			throw new TypeError( "Invalid compiled level visibility group" );
+		}
+		const visible = Object.freeze( [...group] );
+		for ( const id of visible ) {
+			if ( visibility.has( id ) ) {
+				throw new TypeError( `Duplicate visibility sector "${ id }"` );
+			}
+			visibility.set( id, visible );
+		}
+	}
+	return visibility;
 }
 
 /** Reads the version 1 geometry section of a .cselevelbin file. */
@@ -21,7 +45,8 @@ export function ReadCompiledLevelGeometry(
 	if ( typeof decoded !== "object" || decoded === null ) {
 		throw new TypeError( "Compiled level must contain a record" );
 	}
-	const { version, levelId, positions, indices } = decoded as Record<string, unknown>;
+	const { version, levelId, positions, indices, visibility } =
+		decoded as Record<string, unknown>;
 
 	if ( version !== 1 ) {
 		throw new Error( "Unsupported compiled level version" );
@@ -48,5 +73,6 @@ export function ReadCompiledLevelGeometry(
 		LevelId: levelId,
 		Positions: Float32Array.from( positions ),
 		Indices: Uint32Array.from( indices ),
+		...(visibility === undefined ? {} : { Visibility: ReadVisibility( visibility ) }),
 	};
 }
