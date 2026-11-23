@@ -26,7 +26,7 @@ import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../..
 import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 
 import { Preferences } from "./Preferences";
-import { EditorPluginsPath, PluginSettingsFile, type PluginPreference } from "./ProjectPlugins";
+import { ProjectPluginState, type PluginPreference } from "./ProjectPlugins";
 import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
 import { BuildToolWindowLayout } from "./EditorToolWindowLayout";
@@ -117,8 +117,7 @@ export class EditorForm extends Form {
 	private readonly _keys = new AbortController();
 	private _pluginTab: PluginTab | null = null;
 	private _pluginTabOwner = "";
-	private _projectPlugins = PluginSettingsFile();
-	private _pluginSettingsLoaded = false;
+	private readonly _projectPlugins = new ProjectPluginState(PluginCatalog);
 	private readonly _loadedPlugins = new Set<string>();
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
@@ -712,9 +711,7 @@ export class EditorForm extends Form {
 	}
 
 	public PluginOn(id: string): boolean {
-		const plugin = PluginCatalog.find((entry) => entry.Id === id);
-		if (!plugin) return false;
-		return this._projectPlugins.Value.Enabled[id] ?? plugin.EnabledByDefault;
+		return this._projectPlugins.IsEnabled(id);
 	}
 
 	public PluginPinned(id: string): boolean {
@@ -728,25 +725,12 @@ export class EditorForm extends Form {
 	}
 
 	public async LoadProjectPlugins(content: readonly string[]): Promise<void> {
-		const settings = PluginSettingsFile();
-		if (content.includes(EditorPluginsPath)) await settings.Load();
-		this._projectPlugins = settings;
-		this._pluginSettingsLoaded = true;
+		await this._projectPlugins.Load(content);
 		this.LoadPlugins(); this.BuildMenu(this.ThemeIndex());
 	}
 
 	public async SetPluginEnabled(id: string, enabled: boolean): Promise<void> {
-		if (!this._pluginSettingsLoaded) throw new Error("Open a project before changing its plugins.");
-		if (!PluginCatalog.some((plugin) => plugin.Id === id) || typeof enabled !== "boolean") throw new Error("That editor plugin is not installed.");
-		if (this.PluginOn(id) === enabled) return;
-		const previous = this._projectPlugins.Value.Enabled[id];
-		this._projectPlugins.Value.Enabled[id] = enabled;
-		try { await this._projectPlugins.Save(); }
-		catch (error) {
-			if (previous === undefined) delete this._projectPlugins.Value.Enabled[id];
-			else this._projectPlugins.Value.Enabled[id] = previous;
-			throw error;
-		}
+		if (!await this._projectPlugins.SetEnabled(id, enabled)) return;
 		this.LoadPlugins(); this.BuildMenu(this.ThemeIndex());
 	}
 

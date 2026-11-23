@@ -12,3 +12,42 @@ export function PluginSettingsFile(): PreferenceFile<ProjectPluginSettings> {
 		if (!value || value.FileVersion !== 1 || !value.Enabled || typeof value.Enabled !== "object" || Array.isArray(value.Enabled) || !Object.values(value.Enabled).every((enabled) => typeof enabled === "boolean")) throw new Error("The editor plugin settings are damaged. Repair Content/EditorPlugins.json before changing plugins.");
 	});
 }
+
+/** Owns the enabled flags stored with the current project. */
+export class ProjectPluginState {
+	private _settings = PluginSettingsFile();
+	private _loaded = false;
+
+	public constructor(private readonly _catalog: readonly { Id: string; EnabledByDefault: boolean }[]) {}
+
+	public IsEnabled(id: string): boolean {
+		const plugin = this._catalog.find((entry) => entry.Id === id);
+		if (!plugin) return false;
+		return this._settings.Value.Enabled[id] ?? plugin.EnabledByDefault;
+	}
+
+	public async Load(content: readonly string[]): Promise<void> {
+		const settings = PluginSettingsFile();
+		if (content.includes(EditorPluginsPath)) await settings.Load();
+		this._settings = settings;
+		this._loaded = true;
+	}
+
+	public async SetEnabled(id: string, enabled: boolean): Promise<boolean> {
+		if (!this._loaded) throw new Error("Open a project before changing its plugins.");
+		if (!this._catalog.some((plugin) => plugin.Id === id) || typeof enabled !== "boolean") {
+			throw new Error("That editor plugin is not installed.");
+		}
+		if (this.IsEnabled(id) === enabled) return false;
+		const flags = this._settings.Value.Enabled;
+		const previous = flags[id];
+		flags[id] = enabled;
+		try { await this._settings.Save(); }
+		catch (error) {
+			if (previous === undefined) delete flags[id];
+			else flags[id] = previous;
+			throw error;
+		}
+		return true;
+	}
+}
