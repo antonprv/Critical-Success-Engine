@@ -41,7 +41,7 @@ import { BuiltInWidgets, GroupOf, PaletteOrder, ToolkitGroup, type WidgetRegistr
 import { WinDialogHost } from "@cse/ui";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { WinLayoutView } from "@cse/ui";
-import WinNodeEditor from "./WinNodeEditor.vue";
+import WinDesignerGraph from "./WinDesignerGraph.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
 import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
@@ -243,7 +243,6 @@ const displayRoot = computed(() => {
 	if (detailsHidden) tree = PrunePanels(tree, new Set(["properties"])) ?? tree;
 	return tree;
 });
-const generatedCode = computed(() => GenerateGraphScript(designer.Layout));
 const showGeneratedCode = ref(false);
 
 const NodesSideKey = "cse.designer.nodesSide";
@@ -1039,10 +1038,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<div v-if="code && centerView === 'code'" class="win-designer__code-view">
 					<WinCodeEditor :session="code" :dark="dark.Checked" :font-size="16" @message="(text: string) => message = text" />
 				</div>
-				<div v-if="centerView === 'nodes'" class="win-designer__nodes win-designer__stretch">
-					<WinNodeEditor :designer="designer" :widgets="widgets" />
-					<pre v-if="showGeneratedCode" class="win-designer__code">{{ generatedCode }}</pre>
-				</div>
+				<WinDesignerGraph v-if="centerView === 'nodes'" class="win-designer__stretch" :designer="designer" :widgets="widgets" :show-generated-code="showGeneratedCode" />
 				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas win-designer__stretch" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
 					<header class="win-designer__canvas-toolbar">
 						<div v-if="designer.Mode === DesignerMode.Simulate" class="win-designer__transport">
@@ -1363,10 +1359,6 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 .win-designer__design { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .win-designer__design > .win-designer__canvas { flex: 1; }
 .win-designer__code-docked { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; min-height: 0; border: 1px solid var(--d-line); background: var(--d-panel); }
-.win-designer__nodes { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.win-designer__nodes:has(.win-designer__code) { grid-template-columns: minmax(0, 1fr) minmax(260px, 38%); }
-.win-designer__nodes > * { min-height: 0; min-width: 0; }
-.win-designer__code { margin: 0; padding: 10px; overflow: auto; border-left: 1px solid var(--d-line); background: var(--d-field); color: var(--d-ink); font: 12px/1.5 "Cascadia Code", Consolas, "Lucida Console", monospace; white-space: pre; tab-size: 4; user-select: text; }
 .win-designer__geometry { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 4px; margin: 3px 0; }
 .win-designer__canvas-toolbar { position: relative; display: flex; flex: 0 0 auto; justify-content: flex-end; align-items: center; min-height: 32px; margin-bottom: 8px; }
 .win-designer__transport { position: absolute; left: 50%; top: 0; display: flex; gap: 4px; transform: translateX(-50%); }

@@ -239,7 +239,7 @@ test.describe("UI designer: anchors and screen sizes", () => {
 });
 
 test.describe("UI designer: node scripting", () => {
-	test("an event and an action linked with the mouse generate code and run in Preview", async ({ page }) => {
+	test("an event and an action linked with the mouse generate code and run in Preview", async ({ page }, testInfo) => {
 		await page.setViewportSize({ width: 1400, height: 800 });
 		await page.goto("/");
 		await page.locator(".win-designer__tree-item", { hasText: "CancelButton" }).click();
@@ -257,8 +257,9 @@ test.describe("UI designer: node scripting", () => {
 		await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 6 });
 		await page.mouse.up();
 		await expect(page.locator(".win-nodes__links path")).toHaveCount(1);
+		await page.getByRole("button", { name: "Generated code" }).click();
 		await expect(page.locator(".win-designer__code")).toContainText('this.SetText("Status", "From nodes");');
-		await page.screenshot({ path: "/tmp/shots/nodes.png", timeout: 60_000 });
+		await page.screenshot({ path: testInfo.outputPath("nodes.png"), timeout: 60_000 });
 
 		await page.locator('[data-view="canvas"]').click();
 		await toolbarButton(page, "Preview").click();

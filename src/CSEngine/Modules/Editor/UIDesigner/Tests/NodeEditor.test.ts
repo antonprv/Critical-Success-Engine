@@ -240,6 +240,8 @@ describe("WinNodeEditor", () => {
 		expect(wrapper.find(".win-nodes__menu").exists()).toBe(false);
 		nodes(wrapper)[0]!.get(".win-nodes__header").element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
 		await nextTick();
+		expect(wrapper.get(".win-nodes__menu").text()).toContain("Delete");
+		await wrapper.get(".win-nodes__canvas").trigger("keydown", { key: "Escape" });
 		expect(wrapper.find(".win-nodes__menu").exists()).toBe(false);
 
 		canvas.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 80 }));
@@ -329,11 +331,18 @@ describe("node scripting in the designer", () => {
 		await wrapper.get('[data-view="nodes"]').trigger("click");
 		expect(wrapper.find(".win-nodes").exists()).toBe(true);
 		expect(wrapper.get(".win-designer__canvas").isVisible()).toBe(false); // kept (hidden), so anchors can still measure it
+		expect(wrapper.find(".win-designer__code").exists()).toBe(false);
+		const generatedCode = wrapper.findAll("button").find((button) => button.text() === "Generated code")!;
+		await generatedCode.trigger("click");
 		await wrapper.get('[data-add="event"]').trigger("click");
 		expect(wrapper.get(".win-designer__code").text()).toContain('this.On("Button1", "click", () => {');
 		await wrapper.get('[data-view="canvas"]').trigger("click");
 		expect(wrapper.get(".win-designer__canvas").isVisible()).toBe(true);
 		expect(wrapper.find(".win-nodes").exists()).toBe(false);
+		await wrapper.get('[data-view="nodes"]').trigger("click");
+		expect(wrapper.get(".win-designer__code").text()).toContain('this.On("Button1", "click", () => {');
+		await wrapper.findAll("button").find((button) => button.text() === "Generated code")!.trigger("click");
+		expect(wrapper.find(".win-designer__code").exists()).toBe(false);
 	});
 
 	it("Save downloads the layout and, when it has a graph, the generated code", async () => {
