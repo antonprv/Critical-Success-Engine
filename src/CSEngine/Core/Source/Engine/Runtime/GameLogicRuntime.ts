@@ -67,6 +67,7 @@ import {
 } from "../Modules/MissingModule";
 import { EmptyFrame, RenderService } from "../Services/RenderService";
 import { UiService } from "../Services/UiService";
+import { GameFramePause } from "./GameFramePause";
 import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
 import { BufferPool } from "../../Workers/Common/BufferPool";
 
@@ -157,11 +158,7 @@ export class GameLogicRuntime {
 
 	private _lastFrameMs: number | null = null;
 
-	private _frameUpdatesPaused = false;
-
-	private _awaitPhysicsPause: number | null = null;
-
-	private _lastPhysicsPause: number | null = null;
+	private readonly _framePause: GameFramePause;
 
 	/** The requested frame stop has passed the physics message queue. */
 	public OnFramePauseReady: ( ( token: number ) => void ) | null = null;
@@ -306,10 +303,16 @@ export class GameLogicRuntime {
 			epoch,
 		);
 		this._physics.OnReady = () => this._physicsReadyResolve?.();
-		this._physics.OnPaused = ( token ) => {
-			this._lastPhysicsPause = token;
-			this.TryFinishPause();
-		};
+		this._framePause = new GameFramePause(
+			!!ports.physics, this._input, this._sdf,
+			() => {
+				this._lastFrameMs = null;
+			},
+			( token ) => this.OnFramePauseReady?.( token ),
+		);
+		this._physics.OnPaused = ( token ) => this._framePause.PhysicsPaused(
+			token,
+		);
 		if ( SdfGameLogicPart && PhysicsPart ) {
 			this._physics.OnSdfState = ( step, epoch, state ) => (
 				this._sdf.ApplyPhysicsState( step, epoch, state )
@@ -355,13 +358,10 @@ export class GameLogicRuntime {
 			this.HandleInput( message.event );
 		}
 		else if ( message.type === GameLogicMsg.SetFrameUpdatesPaused ) {
-			this._awaitPhysicsPause = null;
-			this._lastPhysicsPause = null;
-			this.SetFramePaused( message.paused );
+			this._framePause.SetPaused( message.paused );
 		}
 		else if ( message.type === GameLogicMsg.AwaitPhysicsPause ) {
-			this._awaitPhysicsPause = message.token;
-			this.TryFinishPause();
+			this._framePause.AwaitPhysics( message.token );
 		}
 		else if ( message.type === GameLogicMsg.CaptureAuthoredPoses ) {
 			try {
@@ -374,37 +374,8 @@ export class GameLogicRuntime {
 		}
 	}
 
-	private TryFinishPause(): void {
-		const token = this._awaitPhysicsPause;
-
-		if ( token === null || ( this._ports.physics
-			&& this._lastPhysicsPause !== token ) ) {
-			return;
-		}
-		this._awaitPhysicsPause = null;
-		this._lastPhysicsPause = null;
-		this.SetFramePaused( true, {
-			Token: token, Ready: () => this.OnFramePauseReady?.( token ),
-		} );
-	}
-
-	private SetFramePaused(
-		paused: boolean,
-		request?: { Token: number; Ready: () => void; },
-	): void {
-		if ( this._frameUpdatesPaused === paused && !request ) {
-			return;
-		}
-		if ( this._frameUpdatesPaused !== paused ) {
-			this._frameUpdatesPaused = paused;
-			this._input.SetFramePaused( paused );
-			this._lastFrameMs = null;
-		}
-		this._sdf.SetFramePaused( paused, request );
-	}
-
 	public HandleInput( event: InputEvent ): void {
-		if ( !this._frameUpdatesPaused ) {
+		if ( !this._framePause.Paused ) {
 			this._input.Handle( event );
 		}
 	}
@@ -656,7 +627,7 @@ export class GameLogicRuntime {
 			return;
 		}
 
-		if ( this._frameUpdatesPaused ) {
+		if ( this._framePause.Paused ) {
 			this._time.Delta = 0;
 			this._lastFrameMs = now;
 			this.PostFrame( frameId, physicsEpoch );
@@ -798,7 +769,7 @@ export class GameLogicRuntime {
 		const camera = this._render.MainCamera?.GetPose( at ) ?? null;
 
 		// Request camera-driven SDF meshing only while the game advances.
-		if ( !this._frameUpdatesPaused ) {
+		if ( !this._framePause.Paused ) {
 			this._sdf.Tick(
 				camera?.transform ?? NoCameraPose, camera?.basis ?? "legacy",
 			);

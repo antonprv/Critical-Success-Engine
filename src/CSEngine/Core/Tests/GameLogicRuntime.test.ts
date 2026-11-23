@@ -57,6 +57,25 @@ describe( "GameLogicRuntime", () => {
 		expect( received ).toEqual( [42] );
 	} );
 
+	it( "acknowledges a new pause token while already paused", async () => {
+		await harness.BootToScene();
+		const ready = vi.fn();
+		const input = vi.spyOn( harness.runtime.Context.Input, "SetFramePaused" );
+
+		harness.runtime.OnFramePauseReady = ready;
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.SetFrameUpdatesPaused, paused: true,
+		} );
+		harness.runtime.HandleMainMessage( {
+			type: GameLogicMsg.AwaitPhysicsPause, token: 11,
+		} );
+		harness.physics.Receive( { state: PhysState.Paused, token: 11 } );
+		expect( input ).toHaveBeenCalledTimes( 1 );
+		expect( ready ).not.toHaveBeenCalled();
+		harness.sdf.Receive( { Type: "pause-ready", Token: 11 } );
+		expect( ready ).toHaveBeenCalledExactlyOnceWith( 11 );
+	} );
+
 	it( "freezes frames after the matching physics pause barrier", async () => {
 		await harness.BootToScene();
 		const ready: number[] = [];
