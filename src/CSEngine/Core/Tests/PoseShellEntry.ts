@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { MessageChannel, threadId, type MessagePort } from
+import { MessageChannel, threadId, type MessagePort as NodeMessagePort } from
 	"node:worker_threads";
 import {
 	GameLogicMsg,
@@ -18,7 +18,7 @@ import { SentCommands } from "./SentCommands";
  * The real GameLogicWorker shell on this thread. It builds the runtime
  * from Init and forwards CaptureAuthoredPoses to HandleMainMessage.
  */
-export async function start( port: MessagePort ): Promise<void> {
+export async function start( port: NodeMessagePort ): Promise<void> {
 	const listeners: Array<( event: { data: unknown; } ) => void > = [];
 	const listenerTypes: string[] = [];
 	const scope = {
@@ -142,7 +142,7 @@ function ask(
 		} );
 		dispatch( listeners, {
 			type: GameLogicMsg.CaptureAuthoredPoses,
-			reply: channel.port2,
+			reply: channel.port2 as unknown as MessagePort,
 		} );
 	} );
 }

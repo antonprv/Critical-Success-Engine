@@ -4,6 +4,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
+import type { DefineComponent } from "vue";
 import { expect, it, vi } from "vitest";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import type { ScenePoseSnapshot } from
@@ -14,7 +15,7 @@ import type { MainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
 import { LinkEditorPreview } from
 	"../Source/Workers/OrchestratorUtils/EditorPreview";
-import { MatchLivePoses } from
+import { MatchLivePoses, ReadLiveSnapshot } from
 	"../../../CSEditor/Modules/SceneEdit/Source/LivePoses";
 import GameHost from
 	"../../../CSEditor/Programs/Editor/UIComponents/GameHost.vue";
@@ -62,7 +63,10 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			},
 		},
 	};
-	const view = mount( GameHost, {
+	const Host = GameHost as unknown as DefineComponent<{
+		url: string; poseRequest?: { id: number; };
+	}>;
+	const view = mount( Host, {
 		attachTo: document.body,
 		props: { url: `${ GameOrigin }/` },
 	} );
@@ -108,7 +112,8 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			sourceIndex: 1, localEntityId: "box",
 			pose: [0, 0, 0, 0, 0, 0, 1],
 		} );
-		expect( MatchLivePoses( first.snapshot, "axes", saved ) )
+		const firstSnapshot = ReadLiveSnapshot( first.snapshot );
+		expect( MatchLivePoses( firstSnapshot, "axes", saved ) )
 			.toEqual( [
 				{
 					Name: "Lamp", Position: [2, 3, -4],
@@ -133,7 +138,8 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			sourceIndex: 1, localEntityId: "box",
 			pose: [0, 0, 0, 0, 0, 0, 1],
 		}] );
-		expect( MatchLivePoses( second.snapshot, "axes", saved )
+		const secondSnapshot = ReadLiveSnapshot( second.snapshot );
+		expect( MatchLivePoses( secondSnapshot, "axes", saved )
 			?.map( ( pose ) => pose.Name ) ).toEqual( ["Box"] );
 	} finally {
 		view.unmount();
