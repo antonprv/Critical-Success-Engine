@@ -15,29 +15,30 @@ export async function IsArrivalClear(
 		new URL( "./ArrivalClearanceWorker.ts", import.meta.url ),
 		{ type: "module" },
 	);
-	const result = Promise.withResolvers<boolean>();
-	const abort = () => result.reject( signal?.reason );
-	const timeout = setTimeout( () => {
-		result.reject( new Error( "Arrival physics query timed out" ) );
-	}, 30_000 );
-
+	let abort: (() => void) | undefined;
+	let timeout: ReturnType<typeof setTimeout> | undefined;
 	try {
-		signal?.addEventListener( "abort", abort, { once: true } );
-		worker.addEventListener( "error", event => {
-			result.reject( new Error( event.message || "Arrival worker failed" ) );
+		return await new Promise<boolean>( ( resolve, reject ) => {
+			abort = () => reject( signal?.reason );
+			timeout = setTimeout( () => {
+				reject( new Error( "Arrival physics query timed out" ) );
+			}, 30_000 );
+			signal?.addEventListener( "abort", abort, { once: true } );
+			worker.addEventListener( "error", event => {
+				reject( new Error( event.message || "Arrival worker failed" ) );
+			} );
+			worker.addEventListener( "messageerror", () => {
+				reject( new Error( "Unreadable arrival worker response" ) );
+			} );
+			worker.addEventListener( "message", ( { data } ) => {
+				if ( typeof data?.clear === "boolean" ) resolve( data.clear );
+				else reject( new Error( data?.error ?? "Invalid arrival response" ) );
+			} );
+			worker.postMessage( { type: "arrival-sweep", sweep } );
 		} );
-		worker.addEventListener( "messageerror", () => {
-			result.reject( new Error( "Unreadable arrival worker response" ) );
-		} );
-		worker.addEventListener( "message", ( { data } ) => {
-			if ( typeof data?.clear === "boolean" ) result.resolve( data.clear );
-			else result.reject( new Error( data?.error ?? "Invalid arrival response" ) );
-		} );
-		worker.postMessage( { type: "arrival-sweep", sweep } );
-		return await result.promise;
 	} finally {
 		clearTimeout( timeout );
-		signal?.removeEventListener( "abort", abort );
+		if ( abort ) signal?.removeEventListener( "abort", abort );
 		worker.terminate();
 	}
 }
