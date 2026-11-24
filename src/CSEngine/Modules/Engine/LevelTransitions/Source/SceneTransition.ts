@@ -7,7 +7,7 @@ import type { PrepareTransition, TransitionEndpoint } from "./Index.ts";
 
 export interface PlayerSceneState<T> {
 	/** Capture detached state while the source scene is still loaded. */
-	Capture( actorId: string, source: TransitionEndpoint ): T;
+	Capture( actorId: string, source: TransitionEndpoint ): T | Promise<T>;
 	/** Apply saved state to the actor at the destination anchor. */
 	Restore( actorId: string, destination: TransitionEndpoint, state: T ): void;
 }
@@ -20,7 +20,7 @@ export function PrepareAnchoredPlayerSceneTransition(
 	canArrive?: (
 		actorId: string, destination: TransitionEndpoint,
 		position: readonly [number, number, number],
-	) => boolean,
+	) => boolean | Promise<boolean>,
 ): PrepareTransition {
 	const reservations = new Set<string>();
 	const findAnchor = ( endpoint: TransitionEndpoint ) => {
@@ -46,15 +46,15 @@ export function PrepareAnchoredPlayerSceneTransition(
 		const prepared = PreparePlayerSceneTransition(
 			scenes, endpoint => endpoint.LocationId,
 			{
-				Capture: id => {
+				Capture: async id => {
 					if ( reservations.has( key ) ) {
 						throw new Error( `Arrival reserved for transition "${ link.Id }"` );
 					}
-					if ( canArrive && !canArrive( id, link.To, arrival.position.ToTuple() ) ) {
-						throw new Error( `Arrival blocked for transition "${ link.Id }"` );
-					}
 					reservations.add( key );
 					reserved = true;
+					if ( canArrive && !await canArrive( id, link.To, arrival.position.ToTuple() ) ) {
+						throw new Error( `Arrival blocked for transition "${ link.Id }"` );
+					}
 					return arrival.position;
 				},
 				Restore: ( id, _endpoint, position ) => {
@@ -113,18 +113,19 @@ export function PreparePlayerSceneTransition<T>(
 				if ( canDepart && !canDepart( actorId, link.From ) ) {
 					throw new Error( `Departure rejected for transition "${ link.Id }"` );
 				}
-				const restore = state && (() => {
-					const snapshot = state.Capture( actorId, link.From );
-					return () => state.Restore( actorId, link.To, snapshot );
-				})();
+				const captured = state && { state, value: await state.Capture( actorId, link.From ) };
+				signal.throwIfAborted();
+				if ( scenes.IsLoading || scenes.CurrentSceneId !== source ) {
+					throw new Error( `Source scene changed for transition "${ link.Id }"` );
+				}
 				if ( !(await scenes.TryLoad( destination )) ) {
 					throw new Error( `Could not load destination scene "${ destination }"` );
 				}
-				if ( restore ) {
+				if ( captured ) {
 					if ( scenes.IsLoading || scenes.CurrentSceneId !== destination ) {
 						throw new Error( `Destination scene changed for transition "${ link.Id }"` );
 					}
-					restore();
+					captured.state.Restore( actorId, link.To, captured.value );
 				}
 			},
 		};

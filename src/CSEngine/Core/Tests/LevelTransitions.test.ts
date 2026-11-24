@@ -12,6 +12,9 @@ const link = {
 
 it( "holds an arrival reservation until loading settles and releases on failure", async () => {
 	const load = Promise.withResolvers<boolean>();
+	const clearance = Promise.withResolvers<boolean>();
+	const canArrive = vi.fn().mockReturnValueOnce( clearance.promise )
+		.mockResolvedValue( true );
 	const player = { Position: new Vec3(), Teleport: vi.fn() };
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,
@@ -27,11 +30,16 @@ it( "holds an arrival reservation until loading settles and releases on failure"
 			anchors: [{ id: "exit", position: [0, 0, 0], radius: 1 }] },
 		{ id: "yard", version: 2, instances: [],
 			anchors: [{ id: "entry", position: [2, 0, 0], radius: 1 }] },
-	], () => player );
+	], () => player, canArrive );
 	const transitions = new LevelTransitions( [link] );
 	const signal = new AbortController().signal;
 	const first = transitions.Traverse( "first", "next", prepare, signal );
 
+	await expect( transitions.Traverse( "second", "next", prepare, signal ) )
+		.rejects.toThrow( "Arrival reserved" );
+	expect( scenes.TryLoad ).not.toHaveBeenCalled();
+	clearance.resolve( true );
+	await vi.waitFor( () => expect( scenes.TryLoad ).toHaveBeenCalledOnce() );
 	await expect( transitions.Traverse( "second", "next", prepare, signal ) )
 		.rejects.toThrow( "Arrival reserved" );
 	expect( scenes.TryLoad ).toHaveBeenCalledTimes( 1 );
