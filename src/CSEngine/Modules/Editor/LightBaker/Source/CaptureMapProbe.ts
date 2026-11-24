@@ -1,12 +1,15 @@
 import {
-	BufferAttribute, BufferGeometry, Mesh, MeshBasicNodeMaterial, Scene,
+	BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicNodeMaterial, Scene,
 } from "three/webgpu";
-import type { Color, Vector3 } from "three/webgpu";
+import type { Vector3 } from "three/webgpu";
 import { cameraPosition, normalWorldGeometry, positionWorld, vec4 } from "three/tsl";
 import type { CompiledLevelGeometry } from "../../../Engine/CompiledMaps/Source/Index.ts";
 import {
 	CaptureProbeFace, type ProbeFaceRenderer,
 } from "../../../Engine/CSRender/Source/CaptureProbeFace.ts";
+
+/** Linear RGB shared by the map or resolved in compiled triangle order. */
+type MapAlbedo = Color | readonly Color[];
 
 type ProbeFace = Parameters<typeof CaptureProbeFace>[3];
 type MapGeometry = Pick<CompiledLevelGeometry, "Positions" | "Indices">;
@@ -28,7 +31,7 @@ const CubeFaces = [0, 1, 2, 3, 4, 5] as const;
 
 /** Captures one face of a static map in Blender world coordinates. */
 export async function CaptureMapProbeFace(
-	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: Color,
+	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: MapAlbedo,
 	probe: MapProbe & { readonly face: ProbeFace; }, signal?: AbortSignal,
 ): Promise<MapProbeFace> {
 	const [face] = await CaptureMapProbeFaces( renderer, map, albedo, probe, [probe.face], signal );
@@ -37,17 +40,20 @@ export async function CaptureMapProbeFace(
 
 /** Captures +X, -X, +Y, -Y, +Z, -Z in projection order. */
 export function CaptureMapProbeCube(
-	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: Color,
+	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: MapAlbedo,
 	probe: MapProbe, signal?: AbortSignal,
 ): Promise<readonly MapProbeFace[]> {
 	return CaptureMapProbeFaces( renderer, map, albedo, probe, CubeFaces, signal );
 }
 
 async function CaptureMapProbeFaces(
-	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: Color,
+	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: MapAlbedo,
 	probe: MapProbe, faces: readonly ProbeFace[], signal?: AbortSignal,
 ): Promise<MapProbeFace[]> {
 	signal?.throwIfAborted();
+	if ( !(albedo instanceof Color) && albedo.length * 3 !== map.Indices.length ) {
+		throw new RangeError( "Expected one albedo per compiled triangle" );
+	}
 	const indexed = new BufferGeometry();
 	indexed.setAttribute( "position", new BufferAttribute( map.Positions, 3 ) );
 	indexed.setIndex( new BufferAttribute( map.Indices, 1 ) );
@@ -55,7 +61,20 @@ async function CaptureMapProbeFaces(
 	indexed.dispose();
 	geometry.computeVertexNormals();
 
-	const surface = new MeshBasicNodeMaterial( { color: albedo, toneMapped: false } );
+	const surface = new MeshBasicNodeMaterial( { toneMapped: false } );
+	if ( albedo instanceof Color ) {
+		surface.color.copy( albedo );
+	} else {
+		const colors = new Float32Array( map.Indices.length * 3 );
+		for ( const [triangle, color] of albedo.entries() ) {
+			const offset = triangle * 9;
+			color.toArray( colors, offset );
+			color.toArray( colors, offset + 3 );
+			color.toArray( colors, offset + 6 );
+		}
+		geometry.setAttribute( "color", new BufferAttribute( colors, 3 ) );
+		surface.vertexColors = true;
+	}
 	const data = new MeshBasicNodeMaterial( { toneMapped: false } );
 	data.fragmentNode = vec4(
 		normalWorldGeometry.mul( 0.5 ).add( 0.5 ),
