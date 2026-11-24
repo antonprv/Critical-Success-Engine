@@ -5,6 +5,54 @@ import {
 } from "../Source/CaptureProbeFace.ts";
 
 it(
+	"validates captures and preserves top-down row order for a side face",
+	async () => {
+		const scene = new Scene(),
+			position = new Vector3( 1, 2, 3 );
+		const rows = Uint8Array.from( { length: 16 }, ( _, i ) => i );
+		const render = vi.fn<ProbeFaceRenderer["render"]>();
+		const read = vi.fn<ProbeFaceRenderer["readRenderTargetPixelsAsync"]>()
+			.mockResolvedValueOnce( rows )
+			.mockResolvedValueOnce( new Uint8Array( 12 ) );
+		const renderer: ProbeFaceRenderer = {
+			autoClear: false, getRenderTarget: () => null,
+			getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+			getClearColor: color => color, getClearAlpha: () => 1,
+			setClearColor: vi.fn(), setRenderTarget: vi.fn(),
+			render, readRenderTargetPixelsAsync: read,
+		};
+		await expect(
+			CaptureProbeFace( renderer, scene, position, 0, 0, 0.1, 10, false ),
+		)
+			.rejects.toThrow( "Invalid probe capture size or clip range" );
+		expect( render ).not.toHaveBeenCalled();
+		const output = await CaptureProbeFace(
+			renderer,
+			scene,
+			position,
+			0,
+			2,
+			0.1,
+			10,
+			false,
+		);
+		expect( [...output] )
+			.toEqual( [4, 5, 6, 7, 0, 1, 2, 3, 12, 13, 14, 15, 8, 9, 10, 11] );
+		const camera = render.mock.calls[0]![1];
+		expect( camera.up.toArray() ).toEqual( [0, 1, 0] );
+		expect(
+			camera.getWorldDirection( new Vector3() )
+				.distanceTo( new Vector3( 1, 0, 0 ) ),
+		).toBeLessThan( 1e-6 );
+		await expect(
+			CaptureProbeFace( renderer, scene, position, 3, 2, 0.1, 10, false ),
+		)
+			.rejects.toThrow( "Expected tightly packed RGBA8 probe readback" );
+		expect( render.mock.calls[1]![1].up.toArray() ).toEqual( [0, 0, 1] );
+	},
+);
+
+it(
 	"normalizes raster orientation and restores the active target before "
 		+ "readback resolves",
 	async () => {

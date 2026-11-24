@@ -42,4 +42,12 @@ it( "responds to normal direction and clamps negative ringing", () => {
 	).toBe( 0 );
 	expect( () => SampleProbeIrradiance( coefficients, new Vector3(), target ) )
 		.toThrow( RangeError );
+	expect(
+		() => SampleProbeIrradiance(
+			[1, 2, 3],
+			new Vector3( 1, 0, 0 ),
+			target,
+		),
+	)
+		.toThrow( "Expected L1 or L2 probe coefficients" );
 } );

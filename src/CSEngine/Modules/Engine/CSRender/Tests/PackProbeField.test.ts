@@ -2,6 +2,33 @@ import { DataUtils, HalfFloatType, NearestFilter } from "three/webgpu";
 import { expect, it } from "vitest";
 import { PackProbeField } from "../Source/PackProbeField.ts";
 
+it(
+	"validates range and band and preserves zero with a subnormal range",
+	() => {
+		const field = {
+			size: [1, 1, 1],
+			band: 2,
+			probes: [new Float64Array( 27 )],
+		} as const;
+		expect( () => PackProbeField( field, 9, 0 ) )
+			.toThrow( "range must be finite and positive" );
+		expect( () => PackProbeField( { ...field, band: 1 }, 9 ) )
+			.toThrow( "Probe band does not match" );
+		const atlas = PackProbeField( field, 9, Number.MIN_VALUE );
+
+		try {
+			expect( atlas.image.width ).toBe( 9 );
+			expect( Array.from( atlas.image.data! ) )
+				.toEqual(
+					Array.from( { length: 9 }, () => [128, 128, 128, 1] )
+						.flat(),
+				);
+		} finally {
+			atlas.dispose();
+		}
+	},
+);
+
 it( "packs signed coefficients and validity across slices", () => {
 	const probe = Float64Array.from( { length: 12 }, ( _, i ) => i - 2 );
 	const field = {

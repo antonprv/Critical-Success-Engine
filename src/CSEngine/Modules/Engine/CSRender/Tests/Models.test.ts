@@ -12,6 +12,25 @@ import { CpuMorph } from "../Source/WebGL1/CpuMorph";
 
 const Pose = [ 0, 0, 0, 0, 0, 0, 1 ] as const;
 
+it( "reports unavailable bounds and keeps authored lightmap UVs on triangles", () => {
+	const scene = new CsScene();
+
+	try {
+		expect( scene.LocalBounds( 1 ) ).toBeNull();
+		scene.SpawnModel( 1, { Root: new Group(), Animations: [] }, Pose );
+		expect( scene.LocalBounds( 1 ) ).toBeNull();
+		const uvs = [0, 0, 1, 0, 0, 1];
+		scene.Spawn( 2, { Kind: "Triangles", Vertices: [0, 0, 0, 2, 0, 0, 0, 4, 0], LightmapUvs: uvs }, Pose );
+		const mesh = scene.Scene.children.find( ( child ): child is Mesh => child instanceof Mesh );
+		expect( [...mesh!.geometry.getAttribute( "uv1" ).array] ).toEqual( uvs );
+		expect( scene.LocalBounds( 2 ) ).toEqual( { Center: [1, 2, 0], Size: [2, 4, 0] } );
+		scene.SetPose( 2, [Number.NaN, 0, 0, 0, 0, 0, 1] );
+		expect( scene.LocalBounds( 2 ) ).toBeNull();
+	} finally {
+		scene.Clear();
+	}
+} );
+
 /** A model: a box that moves in its animation, and has a morph target. */
 function Model(): CsModel {
 	const geometry = new BoxGeometry();
