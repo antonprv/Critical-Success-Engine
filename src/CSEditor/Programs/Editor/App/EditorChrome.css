@@ -206,7 +206,7 @@
 	align-items: center;
 	align-content: center;
 }
-[data-name="WorkWindow"]:has([data-name="BtnScene"] .win-button--default) [data-name="GameTransport"] { pointer-events: none; }
+[data-name="WorkWindow"]:has([data-name="BtnScene"] .win-button--default) :is([data-name="GameTransport"], [data-name="GameHost"]) { pointer-events: none; }
 [data-name="PageGame"] { pointer-events: none; }
 [data-name="PageGame"] .win-layout__label { color: #e9edf6; }
 .win-root:not(.win-kit--classic) .editor-inspector .editor-inspector__add-button:not(:disabled) {
@@ -454,7 +454,7 @@
 @media (max-width: 960px) {
 	[data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: var(--preview-toolbar-height) !important; }
 	[data-name="WorkWindow"] [data-name="GameTransport"] { left: 0 !important; right: 0 !important; top: var(--preview-toolbar-height) !important; width: auto !important; }
-	[data-name="WorkWindow"] [data-name="PageGame"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
+	[data-name="WorkWindow"] :is([data-name="PageGame"], [data-name="GameHost"]) { top: calc(2 * var(--preview-toolbar-height)) !important; }
 	[data-name="WorkWindow"] [data-name="ViewportHost"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
 }
 
@@ -462,7 +462,7 @@
 	@container (max-width: 568px) {
 		.win-root [data-name="WorkWindow"] [data-name="ToolBar"] { left: 0 !important; top: var(--preview-toolbar-height) !important; height: calc(2 * var(--preview-toolbar-height)) !important; }
 		[data-name="WorkWindow"] [data-name="GameTransport"] { left: 0 !important; right: 0 !important; top: var(--preview-toolbar-height) !important; width: auto !important; }
-		[data-name="WorkWindow"] [data-name="PageGame"] { top: calc(2 * var(--preview-toolbar-height)) !important; }
+		[data-name="WorkWindow"] :is([data-name="PageGame"], [data-name="GameHost"]) { top: calc(2 * var(--preview-toolbar-height)) !important; }
 		[data-name="ToolBar"] > .win-bar { flex-wrap: wrap; align-content: flex-start !important; overflow-x: hidden; overflow-y: auto; }
 		[data-name="WorkWindow"] [data-name="ViewportHost"] { top: calc(3 * var(--preview-toolbar-height)) !important; }
 		[data-name="WorkWindow"] [data-name="SceneMap"]:has(.editor-map) { top: calc(3 * var(--preview-toolbar-height)) !important; height: calc(100% - 3 * var(--preview-toolbar-height)) !important; }
