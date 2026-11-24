@@ -51,7 +51,7 @@ ipcMain.handle("cse:window-command", (event, command) => {
 });
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
-const { appendFileSync, existsSync, mkdirSync } = require("node:fs");
+const { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } = require("node:fs");
 const { dirname, extname, join, resolve, sep } = require("node:path");
 const Mime = ${JSON.stringify(MimeTypes)};
 // cross-origin isolated: the game's workers may share memory (SharedArrayBuffer)
@@ -63,7 +63,7 @@ const home = process.env.PORTABLE_EXECUTABLE_DIR || (process.env.APPIMAGE ? dirn
 const root = [join(home, "Data"), shell].find((folder) => existsSync(join(folder, "index.html"))) || shell;
 const argument = (name) => { const at = process.argv.indexOf(name); return at < 0 ? null : (process.argv[at + 1] ?? ""); };
 if (argument("--cse-profile")) app.setPath("userData", resolve(argument("--cse-profile")));
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 // (--cse-profile: the smoke test's own folder for them)
 const logs = argument("--cse-profile") ? join(app.getPath("userData"), "logs") : settings.cseLogs ? join(home, "Logs") : null;
 const log = (line) => { if (!logs) return; try { mkdirSync(logs, { recursive: true }); appendFileSync(join(logs, "main.log"), new Date().toISOString() + " " + line + "\\n"); } catch { /* no log */ } };
@@ -146,7 +146,24 @@ const server = createServer((request, response) => {
 		} catch { response.writeHead(404).end(); }
 	})();
 });
-server.listen(0, "127.0.0.1", () => {
+// IndexedDB belongs to the full origin, including the port. Bind the same
+// port on every launch of this profile and fail if another process owns it.
+const originFile = join(app.getPath("userData"), "game-port");
+let savedPort;
+try { savedPort = readFileSync(originFile, "utf8").trim(); }
+catch (error) { if (error.code !== "ENOENT") throw error; }
+const port = savedPort === undefined ? 0 : Number(savedPort);
+if (savedPort !== undefined && (!/^[0-9]+$/.test(savedPort) || port < 1 || port > 65535)) {
+	throw new Error("Invalid saved game port");
+}
+server.on("error", (error) => { log("game origin unavailable: " + error.message); app.exit(1); });
+server.listen(port, "127.0.0.1", () => {
+	if (savedPort === undefined) {
+		mkdirSync(dirname(originFile), { recursive: true });
+		const temporary = originFile + ".tmp";
+		writeFileSync(temporary, String(server.address().port));
+		renameSync(temporary, originFile);
+	}
 	app.whenReady().then(() => {
 		Menu.setApplicationMenu(null);
 		main = new BrowserWindow({ width: 1280, height: 720, frame: false, autoHideMenuBar: true,
