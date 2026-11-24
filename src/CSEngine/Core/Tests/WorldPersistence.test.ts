@@ -12,6 +12,28 @@ import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
 
+it( "migrates a legacy piece and preserves loaded state on incompatible versions", async () => {
+	const storage = new StorageSubsystem(
+		new IndexedDbBackend( "world-save-migration", indexedDB, true ),
+	);
+	const records = storage.Scope( "game-saves" );
+	await records.Write( "old", [2, "Old", 1, [["progress", 3], ["other", false]]] );
+	await records.Write( "future", [3, "Future", 2, [["progress", 4, 3]]] );
+	const save = new SaveSubsystem( storage );
+	const migrate = vi.fn( ( value ) => ({ level: value }) );
+	save.Register( "progress", () => ({ level: 4 }), { version: 2, migrate } );
+	await expect( save.Load( "old" ) ).resolves.toBe( true );
+	expect( migrate ).toHaveBeenCalledWith( 3, 1 );
+	expect( save.Read( "progress" ) ).toEqual( { level: 3 } );
+	expect( save.Read( "other" ) ).toBe( false );
+	await expect( save.Load( "future" ) ).rejects.toThrow( "Unsupported version 3" );
+	expect( save.Read( "progress" ) ).toEqual( { level: 3 } );
+	await save.Save( "current" );
+	await save.Load( "current" );
+	expect( save.Read( "progress" ) ).toEqual( { level: 4 } );
+	expect( migrate ).toHaveBeenCalledTimes( 1 );
+} );
+
 it( "lists old and new saves, resumes the latest and deletes it", async () => {
 	const storage = new StorageSubsystem(
 		new IndexedDbBackend( "world-save-catalog", indexedDB, true ),

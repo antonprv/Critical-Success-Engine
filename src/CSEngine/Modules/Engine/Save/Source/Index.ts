@@ -5,7 +5,13 @@ import type {
 import type { StorageSubsystem } from "../../Storage/Source/Index.ts";
 
 type Capture = () => JsonValue | Promise<JsonValue>;
-const Version = 2;
+const Version = 3;
+
+export interface SavePieceOptions {
+	readonly version: number;
+	/** Converts a stored value directly from its version to this version. */
+	readonly migrate?: ( value: JsonValue, fromVersion: number ) => JsonValue;
+}
 
 export interface SaveSummary {
 	readonly id: string;
@@ -22,7 +28,7 @@ function ParseSave( id: string, file: JsonValue ) {
 	let rows: JsonValue;
 	if ( file[0] === 1 && file.length === 2 ) {
 		rows = file[1];
-	} else if ( file[0] === Version && file.length === 4
+	} else if ( ( file[0] === 2 || file[0] === Version ) && file.length === 4
 		&& typeof file[1] === "string" && typeof file[2] === "number"
 		&& Number.isSafeInteger( file[2] ) && file[2] >= 0 ) {
 		[, name, savedAt, rows] = file;
@@ -32,14 +38,18 @@ function ParseSave( id: string, file: JsonValue ) {
 	if ( !Array.isArray( rows ) ) {
 		throw new Error( "Invalid save pieces" );
 	}
-	const pieces = new Map<string, JsonValue>();
+	const pieces = new Map<string, { value: JsonValue; version: number; }>();
 	for ( const piece of rows ) {
-		if ( !Array.isArray( piece ) || piece.length !== 2
+		if ( !Array.isArray( piece ) || piece.length !== ( file[0] === Version ? 3 : 2 )
 			|| typeof piece[0] !== "string" || !piece[0].trim()
 			|| pieces.has( piece[0] ) ) {
 			throw new Error( "Invalid save piece" );
 		}
-		pieces.set( piece[0], piece[1] );
+		const version = piece.length === 3 ? piece[2] : 1;
+		if ( typeof version !== "number" || !Number.isSafeInteger( version ) || version < 1 ) {
+			throw new Error( "Invalid save piece version" );
+		}
+		pieces.set( piece[0], { value: piece[1], version } );
 	}
 	return { summary: { id, name, savedAt } satisfies SaveSummary, pieces };
 }
@@ -47,18 +57,25 @@ function ParseSave( id: string, file: JsonValue ) {
 /** Collects registered pieces and persists each save with one storage write. */
 export class SaveSubsystem {
 	private readonly storage: Required<StorageBackend>;
-	private readonly captures = new Map<string, Capture>();
+	private readonly captures = new Map<string, SavePieceOptions & { capture: Capture; }>();
 	private loaded = new Map<string, JsonValue>();
 
 	public constructor( storage: StorageSubsystem ) {
 		this.storage = storage.Scope( "game-saves" );
 	}
 
-	public Register( key: string, capture: Capture ): () => void {
+	public Register(
+		key: string,
+		capture: Capture,
+		{ version, migrate }: SavePieceOptions = { version: 1 },
+	): () => void {
 		if ( !key.trim() || this.captures.has( key ) ) {
 			throw new Error( `Invalid or duplicate save piece key: ${ key }` );
 		}
-		const registered = () => capture();
+		if ( !Number.isSafeInteger( version ) || version < 1 ) {
+			throw new Error( `Invalid version for save piece: ${ key }` );
+		}
+		const registered = { capture, version, migrate };
 		this.captures.set( key, registered );
 		return () => {
 			if ( this.captures.get( key ) === registered ) {
@@ -69,8 +86,8 @@ export class SaveSubsystem {
 
 	public async Save( id: string, name = id ): Promise<void> {
 		const pieces = await Promise.all(
-			Array.from( this.captures, async ( [key, capture] ) => (
-				[key, structuredClone( await capture() )] as JsonValue[]
+			Array.from( this.captures, async ( [key, { capture, version }] ) => (
+				[key, structuredClone( await capture() ), version] as JsonValue[]
 			) ),
 		);
 		await this.storage.Write( id, [Version, name, Date.now(), pieces] );
@@ -100,7 +117,19 @@ export class SaveSubsystem {
 		if ( file === undefined ) {
 			return false;
 		}
-		this.loaded = ParseSave( id, file ).pieces;
+		const loaded = new Map<string, JsonValue>();
+		for ( const [key, { value, version }] of ParseSave( id, file ).pieces ) {
+			const registration = this.captures.get( key );
+			if ( !registration || registration.version === version ) {
+				loaded.set( key, value );
+				continue;
+			}
+			if ( version > registration.version || !registration.migrate ) {
+				throw new Error( `Unsupported version ${ version } for save piece: ${ key }` );
+			}
+			loaded.set( key, structuredClone( registration.migrate( value, version ) ) );
+		}
+		this.loaded = loaded;
 		return true;
 	}
 
