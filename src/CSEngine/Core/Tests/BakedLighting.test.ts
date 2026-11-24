@@ -1,5 +1,5 @@
 import { IsCurrentLighting, ReadBakedLightingManifest } from "@cse/baked-lighting";
-import { LoadBakedLightingTextures } from "@cse/baked-lighting";
+import { DecodeBakedLightingTextures, LoadBakedLightingTextures } from "@cse/baked-lighting";
 import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 
@@ -35,6 +35,19 @@ it( "fetches relative payloads and rejects corrupted bytes before returning", as
 		expect( fetchTexture ).toHaveBeenCalledWith(
 			new URL( "hall/probes.ktx2", url ), undefined,
 		);
+		const texture = { dispose: vi.fn() };
+		const controller = new AbortController();
+		const loader = {
+			parse( input: ArrayBuffer, ready: ( value: typeof texture ) => void ) {
+				expect( new Uint8Array( input ) ).toEqual( bytes );
+				controller.abort();
+				ready( texture );
+			},
+		};
+		await expect( DecodeBakedLightingTextures(
+			loader, manifest, source, url, controller.signal,
+		) ).rejects.toHaveProperty( "name", "AbortError" );
+		expect( texture.dispose ).toHaveBeenCalledTimes( 1 );
 		bytes[12] = 2;
 		await expect( LoadBakedLightingTextures( manifest, source, url ) )
 			.rejects.toThrow( "hash mismatch" );
