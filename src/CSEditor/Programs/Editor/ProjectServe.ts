@@ -248,7 +248,7 @@ function ReadLiteral(text: string): Json | null {
 	return null;
 }
 
-export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; Path?: string; Category?: string; }
+export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; Path?: string; Category?: string; Selectable?: boolean; }
 
 /** One class body per class declaration, so the inspector can read its fields. */
 export function TypeBodies(source: string, language: "ts" | "csharp"): TypeBody[] {

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
-import { ProjectEngineModules } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
+import { ModuleOfFile, ProjectEngineModules } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -61,6 +61,20 @@ export default defineConfig({
 
 const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
 const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");
+
+async function ReadProjectEngineModules(file: string | undefined, report: (message: string) => void): Promise<readonly string[]> {
+	if (file) {
+		try {
+			return await ProjectEngineModules({
+				Request: file, Default: "", Target: "Game",
+				PluginsDirectories: [resolve(Engine, "Modules/Engine")],
+			}, "development")();
+		} catch (error) {
+			report(String(error));
+		}
+	}
+	return [];
+}
 
 /** Serves the open project's asset and source lists. Missing folder returns an empty project. */
 function ProjectFiles() {
@@ -122,17 +136,7 @@ function ProjectFiles() {
 			server.middlewares.use("/cse-project.json", async (_request, response) => {
 				response.setHeader("content-type", "application/json");
 				const project = ReadProject(ProjectRoot);
-				let EngineModules: readonly string[] = [];
-				if (project.ProjectFile) {
-					try {
-						EngineModules = await ProjectEngineModules({
-							Request: project.ProjectFile, Default: "", Target: "Game",
-							PluginsDirectories: [resolve(Engine, "Modules/Engine")],
-						}, "development")();
-					} catch (error) {
-						server.config.logger.error(String(error));
-					}
-				}
+				const EngineModules = await ReadProjectEngineModules(project.ProjectFile, (message) => server.config.logger.error(message));
 				response.end(JSON.stringify({ ...project, EngineModules }));
 			});
 			server.middlewares.use("/cse-scene.json", (request, response) => {
@@ -154,9 +158,15 @@ function ProjectFiles() {
 				response.statusCode = "Error" in result ? 422 : 200;
 				response.end(JSON.stringify(result));
 			});
-			server.middlewares.use("/cse-types.json", (_request, response) => {
+			server.middlewares.use("/cse-types.json", async (_request, response) => {
 				response.setHeader("content-type", "application/json");
-				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents) }));
+				let descriptor: string | null = null;
+				try {
+					descriptor = ProjectDescriptorPath(readdirSync(ProjectRoot), process.env["CSE_EDITOR_DESCRIPTOR"]);
+				} catch { /* No open project directory. */ }
+				const modules = await ReadProjectEngineModules(descriptor ? resolve(ProjectRoot, descriptor) : undefined,
+					(message) => server.config.logger.error(message));
+				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents, modules) }));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				if (request.method === "POST") {
@@ -253,7 +263,7 @@ function ReadProject(root) {
 	}
 }
 
-function ReadTypeBodies(project, engine) {
+function ReadTypeBodies(project, engine, modules: readonly string[]) {
 	const types = [];
 	const take = (dir, language, isProject) => {
 		const walk = (current) => {
@@ -267,8 +277,10 @@ function ReadTypeBodies(project, engine) {
 				else if (name.endsWith(language === "csharp" ? ".cs" : ".ts")) {
 					const path = relative(isProject ? project : engine, full).replaceAll("\\", "/");
 					const category = isProject ? "Project" : path.includes("/") ? path.split("/")[0] : "Engine";
+					const owner = language === "csharp" ? "CSharpScripting" : isProject ? null : ModuleOfFile(full);
 					types.push(...TypeBodies(readFileSync(full, "utf8"), language).map((entry) => ({
 						...entry, Category: category, ...(isProject ? { Path: path } : {}),
+						...(owner && !modules.includes(owner) ? { Selectable: false } : {}),
 					})));
 				}
 			}

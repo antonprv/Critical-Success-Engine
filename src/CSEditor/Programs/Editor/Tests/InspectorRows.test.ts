@@ -42,3 +42,18 @@ it("projects read-only nested values and built-in fields without offering unsupp
 	expect(item?.Drop).toBeUndefined();
 	expect(rows.some((row) => row.Declared === "Missing.Power")).toBe(false);
 });
+
+it("keeps existing fields readable while excluding unavailable components from new additions", () => {
+	const session = new EditorSession('Ent("Lamp", [Comp("RigidBody", {"Mass":2})])');
+	const core = { Name: "Follower", Language: "ts" as const, Text: "class Follower extends Component {}" };
+	const physics = {
+		Name: "RigidBody", Language: "ts" as const,
+		Text: "class RigidBody extends Component {\n  @Expose\n  public Mass = 1;\n}",
+	};
+	session.SetTypes([core, { ...physics, Selectable: false }]);
+	expect(session.Catalog.map((entry) => entry.Name)).toEqual(["Follower"]);
+	expect(session.Rows().find((row) => row.Declared === "RigidBody.Mass")?.Text).toBe("2");
+	expect(session.Add("RigidBody")).toContain("was not added");
+	session.SetTypes([core, physics]);
+	expect(session.Catalog.map((entry) => entry.Name)).toEqual(["Follower", "RigidBody"]);
+});

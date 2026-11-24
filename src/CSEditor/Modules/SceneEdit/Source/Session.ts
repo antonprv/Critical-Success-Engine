@@ -87,15 +87,20 @@ export class EditorSession {
 	}
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
-	public SetTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; }[]): void {
+	public SetTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; Selectable?: boolean; }[]): void {
 		this._types.clear();
 		const typescript: string[] = [];
 		const csharp: string[] = [];
+		const selectable = new Set<string>();
 		for (const entry of entries) {
 			this._types.set(entry.Name, entry);
 			(entry.Language === "csharp" ? csharp : typescript).push(entry.Text);
+			if (entry.Selectable !== false) selectable.add(`${entry.Language}:${entry.Name}`);
 		}
-		if (entries.length > 0) this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"));
+		if (entries.length > 0) {
+			this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"))
+				.filter(({ Name, Language }) => selectable.has(`${Language}:${Name}`));
+		}
 	}
 
 	public Move(name: string, x: number, z: number): string {
