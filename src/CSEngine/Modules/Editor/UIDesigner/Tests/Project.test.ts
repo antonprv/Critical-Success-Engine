@@ -39,6 +39,21 @@ function MemoryProject() {
 }
 
 describe("ProjectSession: the designer on a project's UI documents", () => {
+	it("opens the document requested by the editor without falling back to the first", async () => {
+		const { api, files } = MemoryProject();
+		await api.Save("/p.cseproject", { Id: "PauseMenu", Layout: SerializeLayout(NewLayout("Pause")) });
+		const read = vi.spyOn(api, "Read");
+		const designer = new DesignerController();
+		const session = await ProjectSession.Start(api, "/p.cseproject", designer, "PauseMenu");
+		expect(session.State.Current).toBe("PauseMenu");
+		expect(designer.Layout.Name).toBe("Pause");
+		expect(read).toHaveBeenCalledExactlyOnceWith("/p.cseproject", "PauseMenu");
+		read.mockClear();
+		files.delete("PauseMenu");
+		await expect(ProjectSession.Start(api, "/p.cseproject", designer, "PauseMenu")).rejects.toThrow('The project has no UI document "PauseMenu"');
+		expect(read).toHaveBeenCalledExactlyOnceWith("/p.cseproject", "PauseMenu");
+	});
+
 	it("opens the project and its first document; opens another; says when one can't be read", async () => {
 		const { api, files } = MemoryProject();
 		const designer = new DesignerController();
@@ -178,6 +193,9 @@ describe("the project panel", () => {
 		await view.get(".win-docs__folder").trigger("click");
 		await nextTick();
 		expect(view.findAll(".win-designer__document").map((item) => item.text())).toEqual(["PauseMenu", "CoinHuntHud"]);
+		await view.get('[title="Menus"]').trigger("click");
+		expect(view.find('[title="Menus/PauseMenu.ui.json"]').exists()).toBe(false);
+		await view.get('[title="Menus"]').trigger("click");
 		await view.get(".win-designer__document").trigger("dragstart");
 		const event = new Event("drop", { bubbles: true });
 		Object.defineProperty(event, "dataTransfer", { value: { getData: () => "" } });
@@ -204,6 +222,18 @@ describe("the project panel", () => {
 		view.get(".win-docs__folder").element.dispatchEvent(stuck);
 		await settle();
 		expect(view.emitted("message")!.at(-1)).toEqual(["stuck"]);
+		const nested = view.get('[title="Menus/Dialogs"]');
+		nested.element.dispatchEvent(moved);
+		await settle();
+		expect(session.State.Documents.find((entry) => entry.Id === "CoinHuntHud")?.Path).toBe("Menus/Dialogs/CoinHuntHud.ui.json");
+		await view.setProps({ browseOnly: true });
+		expect(view.find(".win-designer__add-document").exists()).toBe(false);
+		expect(view.find(".win-designer__add-folder").exists()).toBe(false);
+		expect(view.find(".win-designer__use-theme").exists()).toBe(false);
+		view.get('[title="Menus"]').element.dispatchEvent(moved);
+		await settle();
+		expect(session.State.Documents.find((entry) => entry.Id === "CoinHuntHud")?.Path).toBe("Menus/Dialogs/CoinHuntHud.ui.json");
+		view.unmount();
 	});
 });
 

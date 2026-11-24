@@ -136,6 +136,10 @@ describe("WinCodeEditor", () => {
 		expect(view.find('[title="Source/Layouts/Hud.ui.json"]').exists()).toBe(true);
 		expect(view.find('[title="Content/Input/Keys.json"]').exists()).toBe(true);
 		await view.get('[aria-label="Show hidden files"]').trigger("click");
+		await view.get('[title="Source"]').trigger("click");
+		expect(view.find('[title="Source/UI/Hud.ts"]').exists()).toBe(false);
+		await view.get('[title="Source"]').trigger("click");
+		expect(view.find('[title="Source/UI/Hud.ts"]').exists()).toBe(true);
 		await view.get('[aria-label="Collapse all"]').trigger("click");
 		expect(view.find(".win-code__file").exists()).toBe(false);
 		await view.get('[title="Source"]').trigger("click");
