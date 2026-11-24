@@ -16,7 +16,7 @@ export type MeshDescriptor =
 	// total height incl. caps, like Godot's CapsuleMesh
 	| { shape: RendMesh.Capsule; radius: number; height: number; }
 	| { shape: RendMesh.Cylinder; diameter: number; height: number; }
-	| { shape: RendMesh.Triangles; vertices: number[]; }
+	| { shape: RendMesh.Triangles; vertices: number[]; lightmapUvs?: number[]; }
 	| { shape: RendMesh.Gltf; rootUrl: string; sceneFilename: string; }
 	/**
 	 * A light at the entity, its colour the entity's (a spot shines along the

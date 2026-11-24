@@ -65,7 +65,7 @@ export type CsShape =
 	/**
 	 * A triangle soup: x, y, z per vertex, three vertices a triangle (flat).
 	 */
-	| { Kind: "Triangles"; Vertices: readonly number[]; };
+	| { Kind: "Triangles"; Vertices: readonly number[]; LightmapUvs?: readonly number[]; };
 
 /** One of a batch's entities: its shape, pose and colour. */
 export interface CsBatchItem {
@@ -941,6 +941,11 @@ export class CsScene {
 					new Float32BufferAttribute( shape.Vertices, 3 ),
 				);
 				geometry.computeVertexNormals();
+				if ( shape.LightmapUvs !== undefined ) {
+					geometry.setAttribute(
+						"uv1", new Float32BufferAttribute( shape.LightmapUvs, 2 ),
+					);
+				}
 				return geometry;
 			}
 			case "Box":

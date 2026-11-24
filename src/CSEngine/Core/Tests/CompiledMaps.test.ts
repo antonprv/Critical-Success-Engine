@@ -4,11 +4,28 @@ import {
 } from "@cse/compiled-maps";
 import { Encode } from "@cse/datastream";
 import { expect, it, vi } from "vitest";
+import { CsScene } from "@cse/render";
 
 const geometry = {
 	version: 1, levelId: "hall",
 	positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2],
 };
+
+it( "preserves indexed lightmap UVs through triangle mesh projection", () => {
+	const bytes = Encode( {
+		...geometry, indices: [2, 0, 1], lightmapUvs: [0, 0, 1, 0, 0, 1],
+	} );
+	const mesh = CreateCompiledLevelMeshRenderer(
+		ReadCompiledLevelGeometry( bytes, bytes.length ),
+	).props.Mesh;
+	expect( mesh ).toHaveProperty( "lightmapUvs", [0, 1, 0, 0, 1, 0] );
+	const shaped = CsScene.Shaped( {
+		Kind: "Triangles", Vertices: geometry.positions,
+		LightmapUvs: [0, 1, 0, 0, 1, 0],
+	} );
+	expect( [...shaped.getAttribute( "uv1" ).array] ).toEqual( [0, 1, 0, 0, 1, 0] );
+	shaped.dispose();
+} );
 
 it( "replaces a map mesh as the active camera crosses sector bounds", () => {
 	const bytes = Encode( {

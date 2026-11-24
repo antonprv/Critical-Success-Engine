@@ -18,6 +18,8 @@ export function CreateCompiledLevelMeshRenderer(
 		? undefined : geometry.Visibility?.get( viewSector );
 	const visible = group === undefined ? undefined : new Set( group );
 	const vertices: number[] = [];
+	const uvs = geometry.LightmapUvs;
+	const lightmapUvs: number[] | undefined = uvs && [];
 
 	for ( let i = 0; i < Indices.length; i++ ) {
 		const sector = TriangleSectors?.[Math.floor( i / 3 )];
@@ -25,6 +27,10 @@ export function CreateCompiledLevelMeshRenderer(
 			continue;
 		}
 		const offset = Indices[i]! * 3;
+		if ( uvs && lightmapUvs ) {
+			const at = Indices[i]! * 2;
+			lightmapUvs.push( uvs[at]!, uvs[at + 1]! );
+		}
 		vertices.push(
 			Positions[offset]!, Positions[offset + 1]!, Positions[offset + 2]!,
 		);
@@ -32,7 +38,10 @@ export function CreateCompiledLevelMeshRenderer(
 	return {
 		type: MeshRenderer,
 		coordinateVersion: 2,
-		props: { Mesh: Meshes.Triangles( vertices ), ...(color && { Color: color }) },
+		props: {
+			Mesh: Meshes.Triangles( vertices, lightmapUvs ),
+			...(color && { Color: color }),
+		},
 	} satisfies ComponentManifest;
 }
 

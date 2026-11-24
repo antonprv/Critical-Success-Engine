@@ -212,11 +212,16 @@ export class CsrRegistry implements WorkerRegistry {
 			transform = drawPose;
 		}
 		switch ( mesh.shape ) {
-			case RendMesh.Triangles:
+			case RendMesh.Triangles: {
+				const shape = {
+					Kind: "Triangles" as const, Vertices: mesh.vertices,
+					...(mesh.lightmapUvs === undefined ? {}
+						: { LightmapUvs: mesh.lightmapUvs }),
+				};
 				if ( this._pooled && this._upload && slot >= 0 ) {
 					this.SpawnTriangle(
 						id,
-						mesh.vertices,
+						shape,
 						transform,
 						color,
 						slot,
@@ -225,7 +230,7 @@ export class CsrRegistry implements WorkerRegistry {
 				}
 				this._scene.Spawn(
 					id,
-					{ Kind: "Triangles", Vertices: mesh.vertices },
+					shape,
 					transform,
 					color ?? DefaultColor,
 					"Lambert",
@@ -233,6 +238,7 @@ export class CsrRegistry implements WorkerRegistry {
 				);
 				this.SetEntry( id, { Own: true } );
 				return;
+			}
 			case RendMesh.Gltf:
 				this.SpawnModel(
 					id,
@@ -585,14 +591,12 @@ export class CsrRegistry implements WorkerRegistry {
 	/** One owned triangle draw, addressed by the engine render slot. */
 	private SpawnTriangle(
 		id: number,
-		vertices: number[],
+		shape: Parameters<typeof CsScene.Shaped>[0],
 		pose: FlatTransform,
 		color: Tuple3 | undefined,
 		slot: number,
 	): void {
-		const geometry = CsScene.Shaped(
-			{ Kind: "Triangles", Vertices: vertices },
-		);
+		const geometry = CsScene.Shaped( shape );
 		const material = this._scene.Shaded( CsScene.Lit() );
 
 		if ( color !== undefined ) {

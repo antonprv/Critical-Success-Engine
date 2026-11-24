@@ -8,6 +8,7 @@ export {
 export interface CompiledLevelGeometry {
 	readonly LevelId: string;
 	readonly Positions: Float32Array;
+	readonly LightmapUvs?: Float32Array;
 	readonly Indices: Uint32Array;
 	readonly Visibility?: ReadonlyMap<string, readonly string[]>;
 	readonly TriangleSectors?: readonly (string | null)[];
@@ -52,7 +53,7 @@ export function ReadCompiledLevelGeometry(
 	}
 	const {
 		version, levelId, positions, indices, visibility, triangleSectors,
-		sectorBounds,
+		sectorBounds, lightmapUvs,
 	} =
 		decoded as Record<string, unknown>;
 
@@ -69,6 +70,14 @@ export function ReadCompiledLevelGeometry(
 		throw new TypeError( "Invalid compiled level positions" );
 	}
 	const vertexCount = positions.length / 3;
+	if ( lightmapUvs !== undefined && (
+		!Array.isArray( lightmapUvs ) || lightmapUvs.length !== vertexCount * 2
+		|| !lightmapUvs.every( ( uv: unknown ) => (
+			typeof uv === "number" && uv >= 0 && uv <= 1
+		) )
+	) ) {
+		throw new TypeError( "Invalid compiled level lightmap UVs" );
+	}
 
 	if ( !Array.isArray( indices ) || indices.length % 3 !== 0
 		|| !indices.every( ( value: unknown ) => (
@@ -89,6 +98,8 @@ export function ReadCompiledLevelGeometry(
 	return {
 		LevelId: levelId,
 		Positions: Float32Array.from( positions ),
+		...(lightmapUvs === undefined ? {}
+			: { LightmapUvs: Float32Array.from( lightmapUvs ) }),
 		Indices: Uint32Array.from( indices ),
 		...(groups === undefined ? {} : { Visibility: groups }),
 		...(sectorBounds === undefined ? {} : {
