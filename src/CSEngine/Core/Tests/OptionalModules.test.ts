@@ -29,6 +29,12 @@ describe( "the game logic without the Physics module", () => {
 		expect( [ physics.Ready, physics.Failed, physics.GetKind( 1 ) ] ).toEqual( [ true, false, undefined ] );
 		physics.HandleMessage( {} as never );
 		await physics.Sync();
+		const gravity = physics.Gravity.Clone();
+		const pending = harness.physics.sent.length;
+		await physics.ResetWorld( { gravity: [ 1, 2, 3 ] } );
+		await physics.ResetLegacyWorld( { gravity: [ 3, 2, 1 ] } );
+		expect( physics.Gravity ).toEqual( gravity );
+		expect( harness.physics.sent.length ).toBe( pending );
 		harness.runtime.SetFixedDelta( 1 / 30 );
 		expect( physics.FixedDelta ).toBe( 1 / 30 );
 		expect( () => physics.RemoveBody( 1 ) ).toThrow( "RemoveBody is part of the engine's Physics module" );
@@ -142,6 +148,11 @@ describe( "the game logic without the Sdf module", () => {
 		sdf.Load( null );
 		sdf.TickLoading();
 		sdf.Tick( [ 0, 0, 0, 0, 0, 0, 1 ] );
+		const ready = vi.fn();
+		sdf.SetFramePaused( true, { Token: 8, Ready: ready } );
+		expect( ready ).toHaveBeenCalledOnce();
+		sdf.SetFramePaused( false );
+		expect( ready ).toHaveBeenCalledOnce();
 		expect( [ sdf.Loaded, sdf.LoadError, sdf.TakeDynamic() ] ).toEqual( [ true, null, null ] );
 		expect( () => sdf.Load( { Edits: [] } as never ) ).toThrow( "The scene's SDF world is part of the engine's Sdf module" );
 		expect( () => sdf.Add( {} as never ) ).toThrow( "Add is part of the engine's Sdf module, which this project's build has not" );
