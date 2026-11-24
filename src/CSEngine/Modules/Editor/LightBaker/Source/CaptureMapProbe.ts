@@ -1,8 +1,8 @@
 import {
-	BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicNodeMaterial, Scene,
+	BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicNodeMaterial, Scene,
 } from "three/webgpu";
 import type { Vector3 } from "three/webgpu";
-import { cameraPosition, normalWorldGeometry, positionWorld, vec4 } from "three/tsl";
+import { cameraPosition, frontFacing, normalWorldGeometry, output, positionWorld, vec4 } from "three/tsl";
 import type { CompiledLevelGeometry } from "../../../Engine/CompiledMaps/Source/Index.ts";
 import {
 	CaptureProbeFace, type ProbeFaceRenderer,
@@ -97,7 +97,7 @@ async function CaptureMapProbeFaces(
 	indexed.dispose();
 	geometry.computeVertexNormals();
 
-	const surface = new MeshBasicNodeMaterial( { toneMapped: false } );
+	const surface = new MeshBasicNodeMaterial( { toneMapped: false, side: DoubleSide } );
 	if ( albedo instanceof Color ) {
 		surface.color.copy( albedo );
 	} else {
@@ -111,7 +111,8 @@ async function CaptureMapProbeFaces(
 		geometry.setAttribute( "color", new BufferAttribute( colors, 3 ) );
 		surface.vertexColors = true;
 	}
-	const data = new MeshBasicNodeMaterial( { toneMapped: false } );
+	surface.outputNode = vec4( output.rgb, frontFacing.select( 1, 0.5 ) );
+	const data = new MeshBasicNodeMaterial( { toneMapped: false, side: DoubleSide } );
 	data.fragmentNode = vec4(
 		normalWorldGeometry.mul( 0.5 ).add( 0.5 ),
 		positionWorld.distance( cameraPosition ).div( probe.far ).clamp(),
@@ -123,7 +124,7 @@ async function CaptureMapProbeFaces(
 	try {
 		const result: MapProbeFace[] = [];
 		for ( const face of faces ) {
-			// Albedo alpha is coverage. The second pass stores normals in RGB and
+			// Albedo alpha marks empty (0), back (128) and front (255) texels. The second pass stores normals in RGB and
 			// radial distance divided by far in alpha, in the same texel order.
 			mesh.material = surface;
 			const color = await CaptureProbeFace(

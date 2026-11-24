@@ -29,7 +29,7 @@ export async function SolveMapProbeGrid(
 		|| spacing.toArray().some( value => !Number.isFinite( value ) || value <= 0 ) ) {
 		throw new RangeError( "Invalid map probe grid" );
 	}
-	const probes: Float64Array[] = [];
+	const probes: (Float64Array | undefined)[] = [];
 	const colors = new Map<string, Awaited<ReturnType<CaptureArgs[4]>>>();
 	for ( let z = 0; z < depth; z++ ) {
 		for ( let y = 0; y < height; y++ ) {
@@ -43,7 +43,17 @@ export async function SolveMapProbeGrid(
 						return colors.get( material );
 					}, signal,
 				);
-				probes.push( RelightProbeCube(
+				let backfaces = 0;
+				for ( const { albedo } of faces ) {
+					for ( let alpha = 3; alpha < albedo.length; alpha += 4 ) {
+						if ( albedo[alpha] !== 0 && albedo[alpha] !== 255 ) {
+							backfaces++;
+							albedo[alpha] = 0;
+						}
+					}
+				}
+				// A majority of rays ending at backfaces indicates an enclosed probe.
+				probes.push( backfaces > 3 * capture.size ** 2 ? undefined : RelightProbeCube(
 					capture.size, faces, light.towardLight, light.irradiance, grid.band,
 				) );
 			}
