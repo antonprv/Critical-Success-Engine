@@ -12,11 +12,18 @@ export interface ScenePlacement {
 	rotation: readonly [number, number, number, number];
 }
 
+export interface TransitionAnchorSource {
+	readonly id: string;
+	readonly position: readonly [number, number, number];
+	readonly radius: number;
+}
+
 export interface LevelSource {
 	/** Version 1 uses legacy Y-up coordinates. Version 2 uses Blender Z-up coordinates. */
 	version: 1 | 2;
 	id: string;
 	instances: readonly ScenePlacement[];
+	anchors?: readonly TransitionAnchorSource[];
 }
 
 export interface WorldSource extends LevelSource {
@@ -112,11 +119,34 @@ function ReadSource( text: string, path: string, fields: readonly string[] ): Re
 	return source;
 }
 
+function ParseAnchor( value: unknown, path: string ): TransitionAnchorSource {
+	const record = RecordAt(value, path);
+	for (const key of Object.keys(record)) {
+		if (!["id", "position", "radius"].includes(key)) {
+			throw new Error(`${path}.${key}: unsupported anchor field`);
+		}
+	}
+	const radius = record["radius"];
+	if (typeof radius !== "number" || !Number.isFinite(radius) || radius <= 0) {
+		throw new Error(`${path}.radius: expected a positive finite number`);
+	}
+	const [x, y, z] = NumbersAt(record["position"], 3, `${path}.position`);
+	return { id: IdAt(record["id"], `${path}.id`), position: [x!, y!, z!], radius };
+}
+
 function ReadLocation( source: Record<string, unknown>, path: string ): LevelSource {
 	const itemsPath = `${path}.instances`;
+	const anchorsPath = `${path}.anchors`;
+	const anchors = "anchors" in source ? Unique(
+		ListAt(source["anchors"], anchorsPath).map(
+			(item, index) => ParseAnchor(item, `${anchorsPath}[${index}]`),
+		),
+		(item) => item.id, anchorsPath,
+	) : undefined;
 	return {
 		version: source["version"] as LevelSource["version"],
 		id: IdAt(source["id"], `${path}.id`),
+		...(anchors && { anchors }),
 		instances: Unique(
 			ListAt(source["instances"], itemsPath).map(
 				(item, index) => ParsePlacement(item, `${itemsPath}[${index}]`),
@@ -127,7 +157,7 @@ function ReadLocation( source: Record<string, unknown>, path: string ): LevelSou
 	};
 }
 
-const LocationFields = ["version", "id", "instances"];
+const LocationFields = ["version", "id", "instances", "anchors"];
 
 /** Decode an authoring level without invoking scene code or converting its coordinates. */
 export function ReadLevelSource( text: string, path = ".cselevel" ): LevelSource {

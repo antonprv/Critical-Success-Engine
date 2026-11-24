@@ -12,6 +12,15 @@ const level = { version: 1, id: "interior", instances: [placement] };
 const second = { ...placement, id: "west-house", position: [-1, 2, 3] };
 const world = { ...level, id: "valley", instances: [placement, second], levelIds: ["interior"] };
 
+test("reads optional authored anchors and diagnoses invalid zones", () => {
+	const anchor = { id: "exit", position: [2, 3, 4], radius: 0.5 };
+	const read = anchors => ReadLevelSource(JSON.stringify({ ...level, anchors }));
+	assert.deepEqual(read([anchor]).anchors, [anchor]);
+	assert.throws(() => read([anchor, anchor]), /anchors: duplicate ID "exit"/);
+	assert.throws(() => read([{ ...anchor, radius: 0 }]), /anchors\[0\]\.radius/);
+	assert.throws(() => read([{ ...anchor, position: [2, 3] }]), /anchors\[0\]\.position/);
+});
+
 test("reads versioned locations and preserves independent instance IDs", () => {
 	assert.deepEqual(ReadLevelSource(JSON.stringify(level)), level);
 	assert.deepEqual(ReadWorldSource(JSON.stringify(world)), world);
