@@ -53,6 +53,7 @@ export class CsrWorkerScene implements WorkerScene {
 	} );
 
 	private readonly _scheduler: CsrFrameScheduler;
+	private _models?: Promise<CsModels>;
 
 	/**
 	 * The shared instance table for this scene's pools. WebGPU stores it;
@@ -135,7 +136,10 @@ export class CsrWorkerScene implements WorkerScene {
 	 * The model loaders on this renderer (three.js's: a chunk of their own).
 	 */
 	public Models(): Promise<CsModels> {
-		return CsModels.Create( this._renderer );
+		return this._models ??= CsModels.Create( this._renderer ).catch( error => {
+			delete this._models;
+			throw error;
+		} );
 	}
 
 	public Resize( width: number, height: number, ratio: number ): void {

@@ -7,7 +7,7 @@ import type { RendererLike } from "@cse/render";
 import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
 import { Part } from "../Source/Modules/CSRender/RenderPart";
 import { AnimationClip, BoxGeometry, DataTexture, Vector3, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, ObjectSpaceNormalMap, Texture, type MeshLambertNodeMaterial } from "three/webgpu";
-import { CsScene, GenerateGlsl1, GpuInstanceFloats, GpuInstanceUpload, type CsModel, type CsModels } from "@cse/render";
+import { CsModels, CsScene, GenerateGlsl1, GpuInstanceFloats, GpuInstanceUpload, type CsModel } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -16,6 +16,26 @@ import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsR
 afterEach( () => {
 	Trace.Stop();
 	vi.useRealTimers();
+} );
+
+it( "shares the renderer's loader initialization and retries a failure", async () => {
+	const { Make } = Three();
+	const scene = await CsrWorkerScene.Create( Init(), { Make } );
+	const models = {} as CsModels;
+	const create = vi.spyOn( CsModels, "Create" )
+		.mockRejectedValueOnce( new Error( "loader initialization failed" ) )
+		.mockResolvedValueOnce( models );
+
+	try {
+		const first = scene.Models();
+		expect( scene.Models() ).toBe( first );
+		await expect( first ).rejects.toThrow( "loader initialization failed" );
+		await expect( scene.Models() ).resolves.toBe( models );
+		await expect( scene.Models() ).resolves.toBe( models );
+		expect( create ).toHaveBeenCalledTimes( 2 );
+	} finally {
+		create.mockRestore();
+	}
 } );
 
 it( "disposes a lightmap that finishes after its mesh is removed", async () => {
