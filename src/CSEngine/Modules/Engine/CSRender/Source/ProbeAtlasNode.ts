@@ -50,3 +50,30 @@ export function InterpolateProbeAtlasNode(
 	const active = inside.and( total.greaterThan( 0 ) );
 	return active.select( sum.div( total.greaterThan( 0 ).select( total, 1 ) ), vec3( 0 ) );
 }
+
+
+/** Evaluates cosine-convolved SH at a probe-cell position and a unit world normal. */
+export function ProbeFieldIrradianceNode(
+	atlas: DataTexture, size: readonly [number, number, number], band: 1 | 2,
+	position: Node<"vec3">, normal: Node<"vec3">, signedRange?: number,
+) {
+	const { x, y, z } = normal;
+	const weights: Node<"float">[] = [
+		float( 0.886227 ), y.mul( 1.023328 ), z.mul( 1.023328 ), x.mul( 1.023328 ),
+	];
+	if ( band === 2 ) {
+		weights.push(
+			x.mul( y ).mul( 0.858086 ),
+			y.mul( z ).mul( 0.858086 ),
+			z.mul( z ).mul( 0.743125 ).sub( 0.247708 ),
+			x.mul( z ).mul( 0.858086 ),
+			x.mul( x ).sub( y.mul( y ) ).mul( 0.429043 ),
+		);
+	}
+	let irradiance: Node<"vec3"> = vec3( 0 );
+	for ( const [index, weight] of weights.entries() ) {
+		const coefficient = InterpolateProbeAtlasNode( atlas, size, band, position, index, signedRange );
+		irradiance = irradiance.add( coefficient.mul( weight ) );
+	}
+	return irradiance.max( vec3( 0 ) );
+}
