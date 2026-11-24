@@ -20,6 +20,11 @@ export class ContinuousProbeBake {
 		this.Reconcile();
 	}
 
+	public Reset(): void {
+		this.active?.request.abort();
+		this.dirty.clear();
+	}
+
 	public Invalidate( path: string ): void {
 		this.dirty.add( path );
 		if ( this.active?.path === path ) this.active.request.abort();

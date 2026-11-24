@@ -153,7 +153,6 @@ export class EditorForm extends Form {
 		this.On("CodeHost", "saved", (path) => {
 			if (typeof path === "string" && this.IsProbeBakeDocument(path)) this._continuousBake.Invalidate(path);
 		});
-		this._continuousBake.SetContinuous(this._continuousLighting);
 		void this.LoadLightingPreference();
 		this.On("CodeHost", "message", (message) => this.Status(String(message)));
 		this.On("BtnPlay", "click", () => void this.Play());
@@ -293,6 +292,7 @@ export class EditorForm extends Form {
 
 	private BuildMenu(theme: number): void {
 		const items = BuildEditorMenu({
+			LightingAvailable: this._lightingAvailable,
 			SaveDisabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current),
 			BakeDisabled: !this.IsProbeBakeDocument(this._codePath) || !!this._probeBake || this._backgroundBake,
 			ContinuousLighting: this._continuousLighting,
@@ -939,7 +939,17 @@ export class EditorForm extends Form {
 	}, (_path, error) => this.Status(error instanceof Error ? error.message : "Lighting bake failed."));
 
 	private IsProbeBakeDocument(path: string): boolean {
-		return path.toLowerCase().endsWith(".csebake");
+		return this._lightingAvailable && path.toLowerCase().endsWith(".csebake");
+	}
+
+	private _lightingAvailable = false;
+
+	private SetLightingAvailable(available: boolean): void {
+		this._lightingAvailable = available;
+		this._probeBake?.abort();
+		this._continuousBake.Reset();
+		this._continuousBake.SetContinuous(available && this._continuousLighting);
+		this.BuildMenu(this.ThemeIndex());
 	}
 
 	private SyncContinuousBake(): void {
@@ -961,7 +971,7 @@ export class EditorForm extends Form {
 			const continuous = await host.Read();
 			if (this._lightingPreferenceChanged) return;
 			this._continuousLighting = continuous;
-			this._continuousBake.SetContinuous(continuous);
+			this._continuousBake.SetContinuous(this._lightingAvailable && continuous);
 			this.BuildMenu(this.ThemeIndex());
 		} catch {
 			this.Status("Could not read the lighting bake preference.");
@@ -969,6 +979,7 @@ export class EditorForm extends Form {
 	}
 
 	private ToggleContinuousLighting(): void {
+		if (!this._lightingAvailable) return;
 		this._lightingPreferenceChanged = true;
 		this._continuousLighting = !this._continuousLighting;
 		const host = this.LightingPreferenceHost();
@@ -1151,6 +1162,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this.SetLightingAvailable(false);
 		this._previewRun.Stop();
 		this._previewPause.Reset(null);
 		this.ClearPauseProp();
@@ -1273,9 +1285,10 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
-	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string): void {
+	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, engineModules: readonly string[] = []): void {
 		if (!name) return;
 		this.Stop();
+		this.SetLightingAvailable(engineModules.includes("BakedLighting"));
 		this._projectPreview.SetProject(projectFile);
 		this.SyncPlay();
 		this._content = [...content];

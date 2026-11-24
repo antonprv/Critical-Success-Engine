@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
+import { ProjectEngineModules } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -118,9 +119,21 @@ function ProjectFiles() {
 				response.setHeader("x-content-type-options", "nosniff");
 				response.end(request.method === "HEAD" ? undefined : asset);
 			});
-			server.middlewares.use("/cse-project.json", (_request, response) => {
+			server.middlewares.use("/cse-project.json", async (_request, response) => {
 				response.setHeader("content-type", "application/json");
-				response.end(JSON.stringify(ReadProject(ProjectRoot)));
+				const project = ReadProject(ProjectRoot);
+				let EngineModules: readonly string[] = [];
+				if (project.ProjectFile) {
+					try {
+						EngineModules = await ProjectEngineModules({
+							Request: project.ProjectFile, Default: "", Target: "Game",
+							PluginsDirectories: [resolve(Engine, "Modules/Engine")],
+						}, "development")();
+					} catch (error) {
+						server.config.logger.error(String(error));
+					}
+				}
+				response.end(JSON.stringify({ ...project, EngineModules }));
 			});
 			server.middlewares.use("/cse-scene.json", (request, response) => {
 				response.setHeader("content-type", "application/json");

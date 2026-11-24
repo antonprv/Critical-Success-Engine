@@ -4,7 +4,7 @@ import { BuildEditorMenu } from "../Source/EditorMenu.ts";
 
 it( "makes Bake and Cancel mutually exclusive for a saved bake document", () => {
 	const state = {
-		SaveDisabled: false, DesignerDisabled: true, HasSelection: false,
+		SaveDisabled: false, LightingAvailable: true, DesignerDisabled: true, HasSelection: false,
 		CanUndo: false, CanRedo: false, CanPaste: false, Layout: "Default",
 		Layouts: [], Panels: [], Plugins: [], Themes: [], Theme: 0,
 	};
@@ -15,4 +15,6 @@ it( "makes Bake and Cancel mutually exclusive for a saved bake document", () => 
 	expect( disabled( true, false ) ).toEqual( [true, true] );
 	expect( disabled( false, false ) ).toEqual( [false, true] );
 	expect( disabled( true, true ) ).toEqual( [true, false] );
+	const withoutLighting = BuildEditorMenu( { ...state, LightingAvailable: false } )[0]!.Items!;
+	expect( withoutLighting.filter( item => item.Id.endsWith( "lighting" ) ) ).toEqual( [] );
 } );
