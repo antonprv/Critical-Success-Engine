@@ -6,6 +6,25 @@ const link = {
 	To: { LocationId: "yard", AnchorId: "entry" },
 };
 
+it( "rechecks departure at commit before capturing state or loading", async () => {
+	const scenes = {
+		CurrentSceneId: "hall", IsLoading: false,
+		TryLoad: vi.fn().mockResolvedValue( true ),
+	};
+	const state = { Capture: vi.fn(), Restore: vi.fn() };
+	const canDepart = vi.fn().mockReturnValue( true );
+	const prepare = PreparePlayerSceneTransition(
+		scenes, endpoint => endpoint.LocationId, state, canDepart,
+	);
+	const prepared = await prepare( "player", link, new AbortController().signal );
+
+	canDepart.mockReturnValue( false );
+	await expect( prepared.Commit() ).rejects.toThrow( "Departure rejected" );
+	expect( canDepart ).toHaveBeenCalledExactlyOnceWith( "player", link.From );
+	expect( state.Capture ).not.toHaveBeenCalled();
+	expect( scenes.TryLoad ).not.toHaveBeenCalled();
+} );
+
 it( "captures player state before loading and restores it only on success", async () => {
 	const steps: string[] = [];
 	const scenes = {

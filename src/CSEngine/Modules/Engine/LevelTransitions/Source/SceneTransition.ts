@@ -13,6 +13,7 @@ export function PreparePlayerSceneTransition<T>(
 	scenes: Pick<SceneManager, "CurrentSceneId" | "IsLoading" | "TryLoad">,
 	sceneFor: ( endpoint: TransitionEndpoint ) => string | undefined,
 	state?: PlayerSceneState<T>,
+	canDepart?: ( actorId: string, source: TransitionEndpoint ) => boolean,
 ): PrepareTransition {
 	return ( actorId, link, signal ) => {
 		signal.throwIfAborted();
@@ -26,6 +27,9 @@ export function PreparePlayerSceneTransition<T>(
 			async Commit() {
 				if ( scenes.IsLoading || scenes.CurrentSceneId !== source ) {
 					throw new Error( `Source scene changed for transition "${ link.Id }"` );
+				}
+				if ( canDepart && !canDepart( actorId, link.From ) ) {
+					throw new Error( `Departure rejected for transition "${ link.Id }"` );
 				}
 				const restore = state && (() => {
 					const snapshot = state.Capture( actorId, link.From );
