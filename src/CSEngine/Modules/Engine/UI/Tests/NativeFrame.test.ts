@@ -19,6 +19,25 @@ describe("the themed native frame", () => {
 		await preview.get("header").trigger("dblclick");
 		preview.unmount();
 	});
+	it("keeps only native window buttons beside the menu", async () => {
+		const props = { title: "Workspace", always: true, controlsInMenu: true };
+		const preview = mount(WinNativeFrame, { props, slots: { default: "Client area" } });
+		expect(preview.find("header").exists()).toBe(false);
+		expect(preview.get(".win-native-frame__body").text()).toBe("Client area");
+		preview.unmount();
+
+		const Command = vi.fn(async () => ({ Maximized: false, Fullscreen: false }));
+		vi.stubGlobal("cseWindow", { Command });
+		const frame = mount(WinNativeFrame, { props });
+		try {
+			const header = frame.get("header");
+			expect(header.find(".win-window__title").exists()).toBe(false);
+			await header.get('[aria-label="Close"]').trigger("click");
+			expect(Command).toHaveBeenCalledWith("close");
+		} finally {
+			frame.unmount();
+		}
+	});
 	it("uses native actions, refreshes external state changes and removes its listeners", async () => {
 		let maximized = false, fullscreen = false;
 		const Command = vi.fn(async (command: string) => {

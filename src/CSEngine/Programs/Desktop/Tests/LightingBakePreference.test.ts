@@ -1,7 +1,7 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { LightingBakePreference } from "../Source/Main/LightingBakePreference";
 import { LightingBakeChannels, RegisterLightingBakeIpc } from "../Source/Main/Ipc";
 
@@ -46,5 +46,38 @@ it("reads and writes the same profile through fresh IPC registrations", async ()
 		expect(await reopened.get(LightingBakeChannels.Read)!(null)).toEqual({ ok: true, value: true });
 	} finally {
 		rmSync(profile, { recursive: true, force: true });
+	}
+});
+
+it("reports a profile read failure instead of treating it as a missing preference", () => {
+	const profile = mkdtempSync(join(tmpdir(), "cse-lighting-invalid-profile-"));
+	try {
+		mkdirSync(join(profile, "editor-lighting-bake-mode"));
+		expect(() => new LightingBakePreference(profile).Read()).toThrow();
+	} finally {
+		rmSync(profile, { recursive: true, force: true });
+	}
+});
+
+it("forwards the preload's lighting preference to the main process", async () => {
+	const invoke = vi.fn(async (channel: string) => ({
+		ok: true, value: channel === LightingBakeChannels.Read ? true : undefined,
+	}));
+	const exposeInMainWorld = vi.fn();
+	vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld }, ipcRenderer: { invoke } }));
+	try {
+		await import("../Source/Preload/Preload");
+		expect(exposeInMainWorld).toHaveBeenCalledWith("cse", expect.objectContaining({
+			lightingBake: { Read: expect.any(Function), Write: expect.any(Function) },
+		}));
+		const cse = exposeInMainWorld.mock.calls.find(([key]) => key === "cse");
+		const { lightingBake } = cse![1] as {
+			lightingBake: { Read(): Promise<boolean>; Write(continuous: boolean): Promise<void>; };
+		};
+		await expect(lightingBake.Read()).resolves.toBe(true);
+		await expect(lightingBake.Write(false)).resolves.toBeUndefined();
+		expect(invoke.mock.calls).toEqual([[LightingBakeChannels.Read], [LightingBakeChannels.Write, false]]);
+	} finally {
+		vi.doUnmock("electron");
 	}
 });

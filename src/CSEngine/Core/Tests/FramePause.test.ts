@@ -194,3 +194,124 @@ it( "attempts physics resume even when logic resume fails", async () => {
 	} );
 	control.Dispose();
 } );
+
+it( "keeps committed pauses and closed controls idempotent", async () => {
+	const logic = new FakeWorker();
+	const physics = new FakeWorker();
+	const onPaused = vi.fn();
+	const control = new FramePause(
+		logic as unknown as Worker,
+		physics as unknown as Worker,
+		onPaused,
+	);
+	const removeListener = vi.spyOn( logic, "removeEventListener" );
+	control.Resume();
+	expect( logic.messages ).toEqual( [] );
+	const paused = control.Pause();
+	logic.Reply( 1 );
+	await paused;
+	await control.Pause();
+	expect( logic.messages )
+		.toEqual( [{ type: GameLogicMsg.AwaitPhysicsPause, token: 1 }] );
+	expect( onPaused ).toHaveBeenCalledExactlyOnceWith( true );
+	control.Dispose();
+	control.Dispose();
+	control.Resume();
+	expect( removeListener ).toHaveBeenCalledOnce();
+	expect( physics.messages )
+		.toEqual(
+			[{ type: PhysicsMsg.SetRunning, running: false, pauseToken: 1 }],
+		);
+} );
+
+it(
+	"preserves the first resume failure while attempting both transports",
+	async () => {
+		const logic = new FakeWorker();
+		const physics = new FakeWorker();
+		const control = new FramePause(
+			logic as unknown as Worker,
+			physics as unknown as Worker,
+		);
+		const sendLogic = vi.spyOn( logic, "postMessage" );
+		const sendPhysics = vi.spyOn( physics, "postMessage" );
+
+		try {
+			sendPhysics.mockImplementationOnce(
+				() => {
+					throw "transport unavailable";
+				},
+			);
+			await expect( control.Pause() ).rejects
+				.toThrow( "transport unavailable" );
+			for ( const token of [2, 3] ) {
+				const paused = control.Pause();
+				logic.Reply( token );
+				await paused;
+				if ( token === 3 ) {
+					sendLogic.mockImplementationOnce(
+						() => {
+							throw new Error( "logic unavailable" );
+						},
+					);
+				}
+				sendPhysics.mockImplementationOnce(
+					() => {
+						throw new Error( "physics unavailable" );
+					},
+				);
+				expect( () => control.Resume() )
+					.toThrow(
+						token === 2
+							? "physics unavailable"
+							: "logic unavailable",
+					);
+				expect( sendLogic )
+					.toHaveBeenLastCalledWith(
+						{
+							type: GameLogicMsg.SetFrameUpdatesPaused,
+							paused: false,
+						},
+					);
+				expect( sendPhysics )
+					.toHaveBeenLastCalledWith(
+						{ type: PhysicsMsg.SetRunning, running: true },
+					);
+			}
+		} finally {
+			control.Dispose();
+		}
+	},
+);
+
+it(
+	"ignores a retired timeout even while a newer pause is pending",
+	async () => {
+		vi.useFakeTimers();
+		const timers = vi.spyOn( globalThis, "setTimeout" );
+		const logic = new FakeWorker();
+		const control = new FramePause( logic as unknown as Worker, null );
+
+		try {
+			const first = control.Pause();
+			const timeout = timers.mock.lastCall?.[0];
+			expect( typeof timeout ).toBe( "function" );
+			control.Resume();
+			await expect( first ).rejects.toThrow( "cancelled" );
+			const second = control.Pause();
+			const messages = logic.messages.slice();
+
+			if ( typeof timeout === "function" ) {
+				timeout();
+			}
+			expect( logic.messages ).toEqual( messages );
+			logic.Reply( 2 );
+			await second;
+			expect( vi.getTimerCount() ).toBe( 0 );
+		} finally {
+			control.Dispose();
+			timers.mockRestore();
+			vi.useRealTimers();
+		}
+	},
+);
