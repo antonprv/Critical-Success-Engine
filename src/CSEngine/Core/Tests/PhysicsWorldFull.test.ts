@@ -22,6 +22,9 @@ import type {
 	PhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { BODY_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
+import {
+	PhysicsCommandWriter,
+} from "../Source/Workers/Protocol/PhysicsCommandBuffer";
 import { SilenceConsole } from "./helpers";
 
 type Fn = ReturnType<typeof vi.fn>;
@@ -133,6 +136,45 @@ function Setup( renderPoses = false ) {
 describe(
 	"PhysicsWorld (physics worker side) - everything the commands can do",
 	() => {
+		it( "publishes the logical basis after batched world resets", () => {
+			const { bridge, world } = Setup( true );
+			expect( world.RenderPoseBasis ).toBe( "legacy" );
+			const reply = vi.fn();
+			const batch = new PhysicsCommandWriter();
+
+			batch.Write( { operation: PhysOpType.ResetWorld, settings: {
+				gravity: [0, 0, -20], zUp: true,
+			} } );
+			batch.Sync( 5 );
+			world.ApplyBatch( batch.Data, batch.Length, batch.Objects, reply );
+			expect( world.RenderPoseBasis ).toBe( "blender" );
+			expect( reply ).toHaveBeenCalledWith(
+				{ state: PhysState.SyncAck, token: 5 },
+			);
+
+			world.CreateWorld( {
+				gravity: [0, -10, 0], zUp: true, legacyGameCoordinates: true,
+			} );
+			expect( world.RenderPoseBasis ).toBe( "legacy" );
+			expect( bridge.CreateWorldZUp ).toHaveBeenLastCalledWith(
+				0, 0, -10, 8, 1, false, 0.8, 2,
+			);
+		} );
+
+		it( "rejects native Z-up when the bridge has no Z-up export", () => {
+			const bridge = MakeBridge() as unknown as PhysicsBridgeExports;
+			delete bridge.CreateWorldZUp;
+			const world = new PhysicsWorld( bridge );
+
+			expect( () => world.CreateWorld( {
+				gravity: [0, 0, -10], zUp: true,
+			} ) ).toThrow(
+				"The physics WASM build does not support Z-up worlds.",
+			);
+			expect( bridge.CreateWorld ).not.toHaveBeenCalled();
+			expect( world.RenderPoseBasis ).toBe( "legacy" );
+		} );
+
 		it( "uses Blender axes for character commands and the returned snapshot", () => {
 			const { world, bridge, apply, spawn } = Setup();
 			world.CreateWorld( { gravity: [0, 0, -20], zUp: true } );
