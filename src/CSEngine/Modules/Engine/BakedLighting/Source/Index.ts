@@ -74,3 +74,4 @@ export function IsCurrentLighting(
 }
 export { LoadBakedLightingTextures } from "./LoadTextures.ts";
 export { DecodeBakedLightingTextures } from "./DecodeTextures.ts";
+export { ApplyBakedSurfaceLightmap } from "./SurfaceLightmap.ts";
