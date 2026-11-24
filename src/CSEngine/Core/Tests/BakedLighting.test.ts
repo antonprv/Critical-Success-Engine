@@ -3,6 +3,8 @@ import { DecodeBakedLightingTextures, LoadBakedLightingTextures } from "@cse/bak
 import { createHash } from "node:crypto";
 import { ApplyCompiledMapLightmap } from "@cse/baked-lighting";
 import { expect, it, vi } from "vitest";
+import { Part } from "../../Modules/Engine/BakedLighting/Source/RenderPart";
+import type { CsModels } from "@cse/render";
 
 it( "requires secondary UVs before binding a compiled map lightmap", () => {
 	const texture = { channel: 0 };
@@ -29,6 +31,35 @@ const source = {
 	},
 	textures: [{ path: "hall/probes.ktx2", hash }],
 } as const;
+
+it( "loads only the requested surface and selects the second UV channel", async () => {
+	const bytes = Uint8Array.of(
+		0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 13, 10, 26, 10,
+	);
+	const digest = createHash( "sha256" ).update( bytes ).digest( "hex" );
+	const request = vi.fn()
+		.mockResolvedValueOnce( new Response( JSON.stringify( {
+			...source, textures: [...source.textures, { path: "chosen.ktx2", hash: digest }],
+		} ) ) )
+		.mockResolvedValueOnce( new Response( bytes ) );
+	const texture = { channel: 0 };
+	const models = { Ktx2Decoder: {
+		parse: (_: ArrayBuffer, ready: ( value: typeof texture ) => void) => ready( texture ),
+	} } as unknown as CsModels;
+	vi.stubGlobal( "fetch", request );
+	try {
+		const url = new URL( "https://game.example/maps/level.cselight" );
+		expect( await Part.LoadSurface(
+			models, url, source, "chosen.ktx2", new AbortController().signal,
+		) ).toBe( texture );
+		expect( texture.channel ).toBe( 1 );
+		expect( request.mock.calls.map( ([url]) => String( url ) ) ).toEqual( [
+			url.href, new URL( "chosen.ktx2", url ).href,
+		] );
+	} finally {
+		vi.unstubAllGlobals();
+	}
+} );
 
 it( "fetches relative payloads and rejects corrupted bytes before returning", async () => {
 	const bytes = Uint8Array.of(

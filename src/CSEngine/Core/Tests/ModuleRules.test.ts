@@ -388,9 +388,14 @@ describe( "a build's rules", () => {
 		expect( PartSource( "SdfRender", [ "Engine", "Physics", "Sdf" ] ) )
 			.toMatch( /^export \{ Part \} from ".*RenderPart\.ts";\n$/ );
 		expect( PartSource( "SdfRender", [ "Engine" ] ) ).toBe( "export const Part = null;\n" );
+		expect( PartSource( "BakedLightingRender", ["Engine", "CSRender"] ) )
+			.toBe( "export const Part = null;\n" );
+		expect( PartSource( "BakedLightingRender", ["BakedLighting"] ) )
+			.toContain( "BakedLighting" );
 		expect( () => PartSource( "Nothing", [] ) ).toThrow( "No engine part \"Nothing\"" );
 		for ( const part of EngineParts ) {
-			expect( EngineModuleNames ).toContain( part.Module );
+			expect( EngineModuleEntries.some( entry => entry.Name === part.Module ) )
+				.toBe( true );
 		}
 		const directory = Project( [ { Name: "Starfall", Entry: "Source/StarfallModule.ts" } ] );
 

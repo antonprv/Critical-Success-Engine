@@ -39,6 +39,10 @@ export const EngineParts: readonly {
 	{ Id: "SdfWorker", Module: "Sdf", Entry: "Modules/Sdf/WorkerPart.ts" },
 	{ Id: "SdfRender", Module: "Sdf", Entry: "Modules/Sdf/RenderPart.ts" },
 	{
+		Id: "BakedLightingRender", Module: "BakedLighting",
+		Entry: "../../Modules/Engine/BakedLighting/Source/RenderPart.ts",
+	},
+	{
 		Id: "SdfGameLogic",
 		Module: "Sdf",
 		Entry: "Modules/Sdf/GameLogicPart.ts",
