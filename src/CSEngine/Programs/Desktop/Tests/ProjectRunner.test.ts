@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectDevServers } from "../Source/Main/ProjectDevServers";
 import { BuildDirectory, DesktopPlatformOf, IsProgram, Pnpm, ProjectRunner, ServeDirectory, SiteDirectory, WriteElectronShell } from "../Source/Main/ProjectRunner";
 
 let sandbox = "";
@@ -174,7 +175,9 @@ describe( "hosting a built site", () => {
 		bridge.get( "cseDesktop" )!.OnExitRequested(
 			() => new Promise<void>( resolve => { finish = resolve; } ),
 		);
-		const acknowledge = ipc.listeners( "cse:exit-request" )[0]( {}, 42 );
+		const [onExitRequest] = ipc.listeners( "cse:exit-request" );
+		expect( onExitRequest ).toBeDefined();
+		const acknowledge = onExitRequest!( {}, 42 );
 		expect( send.mock.calls ).toEqual( [["cse:exit-ready"]] );
 		finish();
 		await acknowledge;
@@ -318,6 +321,28 @@ describe( "ProjectRunner: running", () => {
 		expect( children[0]!.kill ).toHaveBeenCalled();
 		expect( open ).not.toHaveBeenCalled();
 	} );
+
+	it.each( ["dev", "preview"] as const )( "discards a ready %s URL after disposal", async mode => {
+		let ready!: ( url: string ) => void;
+		const start = vi.spyOn( ProjectDevServers.prototype, "Start" )
+			.mockReturnValueOnce( new Promise<string>( resolve => { ready = resolve; } ) );
+		const open = vi.fn();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open } );
+		try {
+			const file = Project();
+			writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
+			const pending = mode === "dev" ? runner.Run( file, mode ) : runner.PrepareGamePreview( file );
+			runner.Dispose();
+			ready( "http://127.0.0.1:5179" );
+			await expect( pending ).rejects.toThrow( "The project runner is closed" );
+			expect( start ).toHaveBeenCalledWith( file );
+			expect( open ).not.toHaveBeenCalled();
+		} finally {
+			runner.Dispose();
+			start.mockRestore();
+		}
+	} );
+
 	it( "concurrent dev runs share startup and wait until the server answers", async () => {
 		const open = vi.fn();
 		const { Spawn, calls } = Spawner();
