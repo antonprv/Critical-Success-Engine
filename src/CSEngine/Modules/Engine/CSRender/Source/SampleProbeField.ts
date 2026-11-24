@@ -1,7 +1,7 @@
 import type { Vector3 } from "three/webgpu";
 import { SampleProbeIrradiance } from "./SampleProbeIrradiance.ts";
 
-interface ProbeField {
+export interface ProbeField {
 	readonly size: readonly [number, number, number];
 	readonly band: 1 | 2;
 	/** X varies fastest. An absent entry denotes an invalid probe. */
