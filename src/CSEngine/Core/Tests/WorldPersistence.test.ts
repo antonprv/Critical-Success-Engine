@@ -12,6 +12,27 @@ import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
 
+it( "allows a failed final checkpoint to be retried without restarting autosave", async () => {
+	const backend = new IndexedDbBackend( "world-exit-retry", indexedDB, true );
+	const storage = new StorageSubsystem( backend );
+	const save = new SaveSubsystem( storage );
+	let progress = 6;
+	save.Register( "progress", () => progress );
+	await save.Save( "auto" );
+	progress = 7;
+	const write = vi.spyOn( backend, "Write" );
+	write.mockRejectedValueOnce( new Error( "Storage unavailable" ) );
+	const stop = save.StartAutosave( "auto", 60_000, vi.fn() );
+	await expect( stop( true ) ).rejects.toThrow( "Storage unavailable" );
+	expect( await save.Load( "auto" ) ).toBe( true );
+	expect( save.Read( "progress" ) ).toBe( 6 );
+	await expect( stop( true ) ).resolves.toBeUndefined();
+	await expect( stop( true ) ).resolves.toBeUndefined();
+	expect( write ).toHaveBeenCalledTimes( 2 );
+	expect( await save.Load( "auto" ) ).toBe( true );
+	expect( save.Read( "progress" ) ).toBe( 7 );
+} );
+
 it( "commits one final autosave after an in-flight write", async () => {
 	vi.useFakeTimers();
 	try {

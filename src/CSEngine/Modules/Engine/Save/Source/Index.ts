@@ -148,7 +148,10 @@ export class SaveSubsystem {
 			active = false;
 			clearTimeout( timer );
 			if ( saveOnExit ) {
-				finalSave ??= pending.then( () => save.Save( id ) );
+				finalSave ??= pending.then( () => save.Save( id ) ).catch( error => {
+					finalSave = undefined;
+					throw error;
+				} );
 			}
 			return finalSave ?? pending;
 		};
