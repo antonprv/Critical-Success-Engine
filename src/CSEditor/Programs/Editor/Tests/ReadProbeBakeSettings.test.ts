@@ -19,6 +19,12 @@ it( "keeps authored quality and capture settings and rejects invalid maps and gr
 	expect( () => read( { far: 0.1 } ) ).toThrow( TypeError );
 	expect( () => read( { captureSize: null } ) ).toThrow( TypeError );
 	expect( () => read( { quality: "constructor" } ) ).toThrow( TypeError );
+	expect( () => read( { extent: [2, 4, 6] } ) ).toThrow( /cannot be combined/ );
+	for ( const [quality, count] of [["Preview", 2], ["Test", 3], ["Production", 4]] as const ) {
+		const grid = read( { quality, size: undefined, spacing: undefined, extent: [2, 4, 6] } ).grid;
+		expect( grid.size ).toEqual( [count, count, count] );
+		expect( grid.spacing.map( n => n * (count - 1) ) ).toEqual( [2, 4, 6] );
+	}
 	for ( const [quality, size] of [["Preview", 8], ["Test", 16], ["Production", 32]] ) {
 		expect( read( { quality, captureSize: undefined } ).capture.size ).toBe( size );
 		expect( read( { quality, captureSize: 12 } ).capture.size ).toBe( 12 );

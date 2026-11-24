@@ -1,9 +1,9 @@
 type Triple = [number, number, number];
 
-const CaptureSizeV1 = {
-	Preview: 8,
-	Test: 16,
-	Production: 32,
+const PresetsV1 = {
+	Preview: { captureSize: 8, gridSize: 2 },
+	Test: { captureSize: 16, gridSize: 3 },
+	Production: { captureSize: 32, gridSize: 4 },
 } as const;
 
 function TripleOf( value: unknown, valid: ( component: number ) => boolean ): Triple {
@@ -43,7 +43,7 @@ export function ReadProbeBakeSettings( text: string ) {
 		|| !value.map.endsWith( ".cselevelbin" ) || value.map.split( "/" )
 			.some( ( part: string ) => !part || part === "." || part === ".." || part.includes( "\\" ) )
 		|| typeof value.quality !== "string"
-		|| !Object.hasOwn( CaptureSizeV1, value.quality )
+		|| !Object.hasOwn( PresetsV1, value.quality )
 		|| (value.band !== 1 && value.band !== 2)
 		|| (value.captureSize !== undefined
 			&& (!Number.isSafeInteger( value.captureSize ) || value.captureSize < 1))
@@ -52,12 +52,22 @@ export function ReadProbeBakeSettings( text: string ) {
 		|| !Number.isFinite( value.signedRange ) || value.signedRange <= 0 ) {
 		throw new TypeError( "Invalid probe bake settings" );
 	}
-	const size = TripleOf( value.size, n => Number.isSafeInteger( n ) && n > 0 );
+	const quality = value.quality as keyof typeof PresetsV1;
+	const preset = PresetsV1[quality];
+	if ( value.extent !== undefined && (value.size !== undefined || value.spacing !== undefined) ) {
+		throw new TypeError( "Probe bake extent cannot be combined with size or spacing" );
+	}
+	const positive = ( n: number ) => Number.isFinite( n ) && n > 0;
+	const extent = value.extent === undefined ? undefined : TripleOf( value.extent, positive );
+	const count = preset.gridSize;
+	const size: Triple = extent ? [count, count, count]
+		: TripleOf( value.size, n => Number.isSafeInteger( n ) && n > 0 );
 	const origin = TripleOf( value.origin, Number.isFinite );
-	const spacing = TripleOf( value.spacing, n => Number.isFinite( n ) && n > 0 );
-	const quality = value.quality as keyof typeof CaptureSizeV1;
+	const spacing = TripleOf(
+		extent ? extent.map( n => n / (count - 1) ) : value.spacing, positive,
+	);
 	const captureSize = value.captureSize === undefined
-		? CaptureSizeV1[quality] : value.captureSize as number;
+		? preset.captureSize : value.captureSize as number;
 	return {
 		map: value.map as string, quality,
 		grid: { size, origin, spacing, band: value.band as 1 | 2 },
