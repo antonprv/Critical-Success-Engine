@@ -11,6 +11,7 @@ export interface BakedProbeField {
 	readonly spacing: readonly [number, number, number];
 	readonly band: 1 | 2;
 	readonly signedRange: number;
+	readonly depth?: { readonly path: string; readonly far: number; };
 }
 
 export interface BakedLightingManifest {
@@ -47,13 +48,20 @@ function ProbeTriple( value: unknown, valid: ( n: number ) => boolean ) {
 }
 
 function ReadProbeField( value: unknown, paths: ReadonlySet<string> ): BakedProbeField {
-	const { path, size, origin, spacing, band, signedRange } = RecordOf( value );
+	const { path, size, origin, spacing, band, signedRange, depth } = RecordOf( value );
 	if ( typeof path !== "string" || !paths.has( path ) || (band !== 1 && band !== 2)
 		|| typeof signedRange !== "number" || !Number.isFinite( signedRange ) || signedRange <= 0 ) {
 		throw new TypeError( "Invalid baked probe field atlas" );
 	}
+	const visibility = depth === undefined ? undefined : RecordOf( depth );
+	if ( visibility && (band !== 2 || typeof visibility.path !== "string"
+		|| visibility.path === path || !paths.has( visibility.path )
+		|| typeof visibility.far !== "number" || !Number.isFinite( visibility.far ) || visibility.far <= 0) ) {
+		throw new TypeError( "Invalid baked probe depth atlas" );
+	}
 	return Object.freeze( {
 		path, band, signedRange,
+		...(visibility && { depth: Object.freeze( { path: visibility.path as string, far: visibility.far as number } ) }),
 		size: ProbeTriple( size, n => Number.isSafeInteger( n ) && n > 0 ),
 		origin: ProbeTriple( origin, Number.isFinite ),
 		spacing: ProbeTriple( spacing, n => Number.isFinite( n ) && n > 0 ),

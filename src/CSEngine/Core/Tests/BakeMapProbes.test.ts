@@ -31,11 +31,11 @@ it( "publishes the captured grid and preserves it if a subsequent capture aborts
 				solver: "raster-1", coverage: 1, quality: "Preview",
 				hashes: { geometry: hash, materials: hash, lights: hash, uv: hash, settings: hash },
 			},
-			grid: { size: [1, 1, 1], band: 1, origin: new Vector3(), spacing: new Vector3( 1, 1, 1 ) },
+			grid: { size: [1, 1, 1], band: 2, origin: new Vector3(), spacing: new Vector3( 1, 1, 1 ) },
 			capture: { size: 1, near: 0.1, far: 4, bottomUp: false },
 			fallback: new Color(), resolveAlbedo: async () => undefined,
 			light: { towardLight: [1, 0, 0], irradiance: [1, 1, 1] },
-			signedRange: 4, maxTextureSize: 4,
+			signedRange: 4, maxTextureSize: 9,
 		} satisfies Parameters<typeof BakeMapProbes>[2];
 		const levelPath = join( dir, "map.cselevelbin" );
 		const bytes = CompileMap( JSON.stringify( { version: 1, levelId: "room",
@@ -48,7 +48,10 @@ it( "publishes the captured grid and preserves it if a subsequent capture aborts
 		const result = await BakeMapProbeFile( renderer, levelPath, bytes.length, options );
 		expect( read ).toHaveBeenCalledTimes( 12 );
 		expect( result.probeField?.size ).toEqual( [1, 1, 1] );
-		expect( (await readFile( join( dir, result.probeField!.path ) )).readUInt32LE( 20 ) ).toBe( 4 );
+		expect( (await readFile( join( dir, result.probeField!.path ) )).readUInt32LE( 20 ) ).toBe( 9 );
+		expect( result.probeField?.depth?.far ).toBe( 4 );
+		const depth = await readFile( join( dir, result.probeField!.depth!.path ) );
+		expect( [depth.readUInt32LE( 20 ), depth.readUInt32LE( 24 )] ).toEqual( [8, 8] );
 		const original = await readFile( options.path, "utf8" );
 		read.mockImplementationOnce( async () => {
 			controller.abort();

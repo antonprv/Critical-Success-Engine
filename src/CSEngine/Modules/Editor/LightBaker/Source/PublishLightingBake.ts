@@ -22,7 +22,10 @@ async function PublishFile( path: string, bytes: Uint8Array | string, signal?: A
 export async function PublishLightingBake(
 	manifestPath: string,
 	inputs: Pick<BakedLightingManifest, "solver" | "quality" | "hashes" | "coverage"> & {
-		probeField?: Omit<BakedProbeField, "path"> & { textureIndex: number; };
+		probeField?: Omit<BakedProbeField, "path" | "depth"> & {
+			textureIndex: number;
+			depth?: { textureIndex: number; far: number; };
+		};
 	},
 	encodedTextures: readonly Uint8Array[],
 	signal?: AbortSignal,
@@ -44,7 +47,7 @@ export async function PublishLightingBake(
 	const { probeField, ...metadata } = inputs;
 	let field: BakedProbeField | undefined;
 	if ( probeField ) {
-		const { textureIndex, ...grid } = probeField;
+		const { textureIndex, depth: visibility, ...grid } = probeField;
 		const atlas = Number.isInteger( textureIndex ) ? payloads[textureIndex] : undefined;
 		const [width, height, depth] = grid.size;
 		// KTX2 header stores VkFormat, pixel width and pixel height at these offsets.
@@ -53,7 +56,16 @@ export async function PublishLightingBake(
 			|| atlas.bytes.readUInt32LE( 24 ) !== height * depth ) {
 			throw new TypeError( "Expected an RGBA8 probe atlas matching the grid dimensions" );
 		}
-		field = { ...grid, path: atlas.path };
+		const depthAtlas = visibility && Number.isInteger( visibility.textureIndex )
+			? payloads[visibility.textureIndex] : undefined;
+		if ( visibility && (!depthAtlas || depthAtlas.bytes.readUInt32LE( 12 ) !== 37
+			|| depthAtlas.bytes.readUInt32LE( 20 ) !== width * 8
+			|| depthAtlas.bytes.readUInt32LE( 24 ) !== height * depth * 8) ) {
+			throw new TypeError( "Expected an RGBA8 depth atlas matching the grid dimensions" );
+		}
+		field = { ...grid, path: atlas.path, ...(visibility && depthAtlas && {
+			depth: { path: depthAtlas.path, far: visibility.far },
+		}) };
 	}
 	const text = JSON.stringify( { ...metadata, version: 1, complete: true, textures, probeField: field } );
 	const manifest = ReadBakedLightingManifest( text );

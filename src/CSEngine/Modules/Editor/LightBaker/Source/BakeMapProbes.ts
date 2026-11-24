@@ -28,5 +28,7 @@ export async function BakeMapProbes(
 	);
 	return PublishProbeBake( options.path, options.metadata, field, {
 		origin: origin.toArray(), spacing: spacing.toArray(), signedRange: options.signedRange,
-	}, options.maxTextureSize, signal );
+	}, options.maxTextureSize, signal, field.depthMoments && {
+		moments: field.depthMoments, far: capture.far,
+	} );
 }
