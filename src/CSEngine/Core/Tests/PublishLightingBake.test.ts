@@ -53,6 +53,19 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 			path, inputs, [bytes], AbortSignal.abort(),
 		) ).rejects.toHaveProperty( "name", "AbortError" );
 		expect( await readFile( path, "utf8" ) ).toBe( manifest );
+		const probeField = {
+			textureIndex: 0, size: [1, 1, 1], band: 1,
+			origin: [0, 0, 0], spacing: [1, 1, 1], signedRange: 2,
+		} as const;
+		await expect( PublishLightingBake( path, { ...inputs, probeField }, [bytes] ) )
+			.rejects.toThrow( "grid dimensions" );
+		expect( await readFile( path, "utf8" ) ).toBe( manifest );
+		const atlas = EncodeLightingTexture( 4, 1, new Uint8Array( 16 ) );
+		const published = await PublishLightingBake( path, { ...inputs, probeField }, [atlas] );
+		expect( ReadBakedLightingManifest( await readFile( path, "utf8" ) ).probeField )
+			.toEqual( published.probeField );
+		expect( published.probeField?.path ).toBe( published.textures[0]?.path );
+		expect( await readFile( join( directory, published.probeField!.path ) ) ).toEqual( Buffer.from( atlas ) );
 		const replacement = await PublishLightingBake( path, {
 			...inputs, quality: "Production",
 		}, [bytes] );

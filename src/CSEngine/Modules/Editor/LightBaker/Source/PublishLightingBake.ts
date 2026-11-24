@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import {
-	ReadBakedLightingManifest, type BakedLightingManifest,
+	ReadBakedLightingManifest, type BakedLightingManifest, type BakedProbeField,
 } from "../../../Engine/BakedLighting/Source/Index.ts";
 
 const Ktx2Identifier = Buffer.from( "ab4b5458203230bb0d0a1a0a", "hex" );
@@ -21,7 +21,9 @@ async function PublishFile( path: string, bytes: Uint8Array | string, signal?: A
 /** Publishes encoded output from a completed bake. The manifest is the commit point. */
 export async function PublishLightingBake(
 	manifestPath: string,
-	inputs: Pick<BakedLightingManifest, "solver" | "quality" | "hashes" | "coverage">,
+	inputs: Pick<BakedLightingManifest, "solver" | "quality" | "hashes" | "coverage"> & {
+		probeField?: Omit<BakedProbeField, "path"> & { textureIndex: number; };
+	},
 	encodedTextures: readonly Uint8Array[],
 	signal?: AbortSignal,
 ): Promise<BakedLightingManifest> {
@@ -39,7 +41,21 @@ export async function PublishLightingBake(
 		return { path, hash, bytes };
 	} );
 	const textures = payloads.map( ( { path, hash } ) => ( { path, hash } ) );
-	const text = JSON.stringify( { ...inputs, version: 1, complete: true, textures } );
+	const { probeField, ...metadata } = inputs;
+	let field: BakedProbeField | undefined;
+	if ( probeField ) {
+		const { textureIndex, ...grid } = probeField;
+		const atlas = Number.isInteger( textureIndex ) ? payloads[textureIndex] : undefined;
+		const [width, height, depth] = grid.size;
+		// KTX2 header stores VkFormat, pixel width and pixel height at these offsets.
+		if ( !atlas || atlas.bytes.readUInt32LE( 12 ) !== 37
+			|| atlas.bytes.readUInt32LE( 20 ) !== width * (grid.band === 1 ? 4 : 9)
+			|| atlas.bytes.readUInt32LE( 24 ) !== height * depth ) {
+			throw new TypeError( "Expected an RGBA8 probe atlas matching the grid dimensions" );
+		}
+		field = { ...grid, path: atlas.path };
+	}
+	const text = JSON.stringify( { ...metadata, version: 1, complete: true, textures, probeField: field } );
 	const manifest = ReadBakedLightingManifest( text );
 	const directory = dirname( manifestPath );
 	await mkdir( directory, { recursive: true } );
