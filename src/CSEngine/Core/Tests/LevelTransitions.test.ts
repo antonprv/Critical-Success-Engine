@@ -6,6 +6,37 @@ const link = {
 	To: { LocationId: "yard", AnchorId: "entry" },
 };
 
+it( "captures player state before loading and restores it only on success", async () => {
+	const steps: string[] = [];
+	const scenes = {
+		CurrentSceneId: "hall", IsLoading: false,
+		TryLoad: vi.fn( async ( id: string ) => {
+			steps.push( "load" );
+			scenes.CurrentSceneId = id;
+			return true;
+		} ).mockResolvedValueOnce( false ),
+	};
+	const state = {
+		Capture: vi.fn( () => {
+			steps.push( "capture" );
+			return { health: 73 };
+		} ),
+		Restore: vi.fn( () => steps.push( "restore" ) ),
+	};
+	const prepare = PreparePlayerSceneTransition( scenes, e => e.LocationId, state );
+	const transitions = new LevelTransitions( [link] );
+	const signal = new AbortController().signal;
+	await expect( transitions.Traverse( "player", "next", prepare, signal ) )
+		.rejects.toThrow( "Could not load" );
+	expect( state.Restore ).not.toHaveBeenCalled();
+	await transitions.Traverse( "player", "next", prepare, signal );
+	expect( state.Capture ).toHaveBeenLastCalledWith( "player", link.From );
+	expect( state.Restore ).toHaveBeenCalledExactlyOnceWith(
+		"player", link.To, { health: 73 },
+	);
+	expect( steps ).toEqual( ["capture", "capture", "load", "restore"] );
+} );
+
 it( "checks the current scene and reports a failed destination load", async () => {
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,

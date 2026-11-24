@@ -1,4 +1,4 @@
-export { PreparePlayerSceneTransition } from "./SceneTransition.ts";
+export { PreparePlayerSceneTransition, type PlayerSceneState } from "./SceneTransition.ts";
 
 export interface TransitionEndpoint {
 	readonly LocationId: string;
