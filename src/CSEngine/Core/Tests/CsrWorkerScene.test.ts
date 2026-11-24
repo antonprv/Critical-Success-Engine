@@ -38,7 +38,7 @@ it( "shares the renderer's loader initialization and retries a failure", async (
 	}
 } );
 
-it( "disposes a lightmap that finishes after its mesh is removed", async () => {
+it( "owns lightmaps through mesh removal, late completion and load failure", async () => {
 	const { Make } = Three();
 	const scene = await CsrWorkerScene.Create( Init(), { Make } );
 	let resolveTexture!: ( texture: Texture ) => void;
@@ -52,20 +52,52 @@ it( "disposes a lightmap that finishes after its mesh is removed", async () => {
 	const registry = new CsrRegistry(
 		scene.Csr, async () => ( {} as CsModels ), false, false, null, true, load,
 	);
-	registry.Spawn( 1, {
-		shape: RendMesh.Triangles, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+	const mesh = {
+		shape: RendMesh.Triangles as const, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
 		lightmapUvs: [0, 0, 1, 0, 0, 1],
 		lightmap: {
 			manifestUrl: "/hall.cselight", path: "hall.ktx2",
-			expected: { solver: "fixture", quality: "Test",
+			expected: { solver: "fixture", quality: "Test" as const,
 				hashes: { geometry: "", materials: "", lights: "", uv: "", settings: "" } },
 		},
-	}, [0, 0, 0, 0, 0, 0, 1] );
+	};
+	const pose: Parameters<CsrRegistry["Spawn"]>[2] = [0, 0, 0, 0, 0, 0, 1];
+	registry.Spawn( 1, mesh, pose );
 	registry.Remove( 1 );
 	expect( load.mock.calls[0]?.[1].aborted ).toBe( true );
 	resolveTexture( texture );
 	await pending;
 	expect( disposed ).toHaveBeenCalledOnce();
+
+	const activeTexture = new Texture();
+	const disposeActive = vi.spyOn( activeTexture, "dispose" );
+	load.mockResolvedValueOnce( activeTexture );
+	registry.Spawn( 2, mesh, pose );
+	await scene.Csr.Compiled;
+	const surface = scene.Csr.Scene.children.find( child => child instanceof Mesh ) as Mesh;
+	expect( surface.material ).toHaveProperty( "lightMap", activeTexture );
+	expect( disposeActive ).not.toHaveBeenCalled();
+	registry.Remove( 2 );
+	expect( disposeActive ).toHaveBeenCalledOnce();
+
+	const error = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
+
+	try {
+		load.mockRejectedValueOnce( new Error( "Lightmap unavailable" ) );
+		registry.Spawn( 3, mesh, pose );
+		await vi.waitFor( () => expect( error ).toHaveBeenCalledExactlyOnceWith(
+			"[BakedLighting] Error: Lightmap unavailable",
+		) );
+		expect( scene.Csr.Has( 3 ) ).toBe( true );
+		load.mockRejectedValueOnce( new Error( "Cancelled lightmap" ) );
+		registry.Spawn( 4, mesh, pose );
+		registry.Remove( 4 );
+		await new Promise( resolve => setTimeout( resolve, 0 ) );
+		expect( error ).toHaveBeenCalledOnce();
+	} finally {
+		registry.Clear();
+		error.mockRestore();
+	}
 } );
 
 /** three.js's renderer stood in for, on a WebGL2 context whose fences the test signals. */
