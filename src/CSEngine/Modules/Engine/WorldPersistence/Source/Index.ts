@@ -6,6 +6,9 @@ import type { WorldEntityAddress } from "../../WorldData/Source/Index.ts";
 import type {
 	WorldEntityPositionReader,
 } from "../../WorldRuntime/Source/EntityAdapter.ts";
+import type {
+	StorageBackend,
+} from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
 export interface WorldPositionDelta extends WorldEntityAddress {
 	readonly position: readonly [number, number, number];
@@ -117,4 +120,38 @@ export function ReadWorldPositionSave(
 	const positions = ReadPositions( file[2], migrateAddress );
 
 	return address => positions.get( AddressKey( address ) );
+}
+
+/** Persists a world-position snapshot through the project's storage backend. */
+export class WorldPositionStore {
+	public constructor(
+		private readonly backend: Pick<StorageBackend, "Load" | "Write">,
+		private readonly key: string,
+	) {}
+
+	public async Save( deltas: readonly WorldPositionDelta[] ): Promise<void> {
+		await this.backend.Write(
+			this.key, Array.from( WriteWorldPositionSave( deltas ) ),
+		);
+	}
+
+	public async Load(
+		migrateAddress?: WorldPositionAddressMigration,
+	): Promise<WorldEntityPositionReader> {
+		const entries = await this.backend.Load();
+		if ( !Object.hasOwn( entries, this.key ) ) {
+			return () => undefined;
+		}
+		const bytes = entries[this.key];
+
+		if ( !Array.isArray( bytes ) || !bytes.every( ( byte ) => (
+			typeof byte === "number" && Number.isInteger( byte )
+			&& byte >= 0 && byte <= 255
+		) ) ) {
+			throw new Error( "Invalid stored world position save" );
+		}
+		return ReadWorldPositionSave(
+			Uint8Array.from( bytes as number[] ), migrateAddress,
+		);
+	}
 }

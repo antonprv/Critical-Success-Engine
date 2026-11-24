@@ -1,11 +1,37 @@
 import {
 	ReadWorldPositionSave,
+	WorldPositionStore,
 	WriteWorldPositionSave,
 } from "@cse/world-persistence";
 import { expect, it } from "vitest";
 import { Encode } from "../../Modules/Common/DataStream/Source/MessagePack.ts";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
+
+it( "loads an existing snapshot through storage and rejects malformed bytes", async () => {
+	let bytes = Array.from( WriteWorldPositionSave( [
+		{ ...door, position: [1, 2, 3] },
+	] ) );
+	let stored = false;
+	const store = new WorldPositionStore( {
+		Load: async (): Promise<Record<string, number[]>> => (
+			stored ? { slot: bytes } : {}
+		),
+		Write: async ( key, value ) => {
+			expect( key ).toBe( "slot" );
+			bytes = value as number[];
+			stored = true;
+		},
+	}, "slot" );
+	expect( ( await store.Load() )( door ) ).toBeUndefined();
+	stored = true;
+	const gate = { ...door, localEntityId: "gate" };
+	expect( ( await store.Load( () => gate ) )( gate ) ).toEqual( [1, 2, 3] );
+	await store.Save( [{ ...door, position: [4, 5, 6] }] );
+	expect( ( await store.Load() )( door ) ).toEqual( [4, 5, 6] );
+	bytes = [256];
+	await expect( store.Load() ).rejects.toThrow( "Invalid stored world position save" );
+} );
 
 it( "migrates renamed addresses and drops removed entities", () => {
 	const west = { ...door, instanceId: "west" };
