@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	join, resolve, sep,
+	join, relative, resolve, sep,
 } from "node:path";
 import {
 	searchForWorkspaceRoot, type Plugin,
@@ -23,7 +23,10 @@ import {
 	ResolveProject,
 } from "./ProjectResolution.ts";
 
-const EngineEditorDirectory = resolve( CoreSources, "../../Modules/Editor" );
+const EditorDirectories = [
+	resolve( CoreSources, "../../Modules/Editor" ),
+	resolve( CoreSources, "../../../CSEditor" ),
+];
 
 export {
 	EngineParts, PartSource, ProjectModuleSource,
@@ -260,11 +263,23 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 					this.error( ModuleImportMessage( importer!, id, module ) );
 				}
 				if ( resolved ) {
-					if ( target.Target === "Game"
-						&& InsideSource( resolved.id, EngineEditorDirectory ) ) {
-						const [tool] = resolve( resolved.id.split( /[?#]/ )[0]! )
-							.slice( EngineEditorDirectory.length + 1 ).split( sep );
-						this.error( `${ importer } imports "${ id }" from the editor-only ${ tool || "module directory" }` );
+					const editorDirectory = target.Target === "Game"
+						? EditorDirectories.find(
+							( root ) => InsideSource( resolved.id, root ),
+						)
+						: undefined;
+
+					if ( editorDirectory ) {
+						const file = resolved.id.split( /[?#]/ )[0]!;
+						const path = relative( editorDirectory, file );
+						const [tool, moduleName] = path.split( sep );
+						const name = tool === "Modules" || tool === "Programs"
+							? moduleName : tool;
+						this.error(
+							`${ importer } imports "${ id }"`
+							+ " from the editor-only "
+							+ ( name || "module directory" ),
+						);
 					}
 					for ( const { Folder, Plugin } of installed ) {
 						if ( InsideSource( resolved.id, Folder )

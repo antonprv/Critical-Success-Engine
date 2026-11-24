@@ -32,20 +32,23 @@ function Write( path: string, text: string ): void {
 	writeFileSync( path, text );
 }
 
-it.each( ["development", "test", "production"] )(
-	"applies the editor import boundary in a real Vite %s build",
-	async ( mode ) => {
+it.each(
+	["development", "test", "production"].flatMap( ( mode ) => [
+		[mode, "UIDesigner", "../Modules/Editor/UIDesigner/Source/WinProjectPanel.vue"],
+		[mode, "ContentBrowser", "../../CSEditor/Modules/ContentBrowser/Source/Folders.ts"],
+	] ),
+)(
+	"applies the editor import boundary in a real Vite %s build for %s",
+	async ( mode, tool, source ) => {
 		const project = join( sandbox, "Boundary" );
 		const entry = join( project, "Game.ts" );
 		const engine = resolve( import.meta.dirname, ".." );
-		const panel = resolve(
-			engine, "../Modules/Editor/UIDesigner/Source/WinProjectPanel.vue",
-		).replaceAll( "\\", "/" );
+		const editorFile = resolve( engine, source ).replaceAll( "\\", "/" );
 		Write( join( project, "Boundary.cseproject" ), JSON.stringify( {
 			FileVersion: 1, Name: "Boundary",
 			Modules: [{ Name: "Game", Primary: true, Entry: "Game.ts" }],
 		} ) );
-		Write( entry, `export { default } from ${ JSON.stringify( panel + "?raw" ) };` );
+		Write( entry, `export { default } from ${ JSON.stringify( editorFile + "?raw" ) };` );
 		const bundle = ( Target: "Game" | "Editor" ) => build( {
 			configFile: false, root: project, mode, logLevel: "silent",
 			plugins: [ProjectPlugin( {
@@ -54,7 +57,7 @@ it.each( ["development", "test", "production"] )(
 			} )],
 			build: { write: false, lib: { entry, formats: ["es"], fileName: "panel" } },
 		} );
-		await expect( bundle( "Game" ) ).rejects.toThrow( "editor-only UIDesigner" );
+		await expect( bundle( "Game" ) ).rejects.toThrow( `editor-only ${ tool }` );
 		await expect( bundle( "Editor" ) ).resolves.toBeDefined();
 	},
 );
@@ -383,7 +386,9 @@ describe( "ProjectPlugin", () => {
 			await expect( plugin.resolveId.call(
 				{
 					resolve: async () => ( { id: lightBaker } ),
-					error: ( message: string ) => { throw new Error( message ); },
+					error: ( message: string ) => {
+						throw new Error( message );
+					},
 				},
 				lightBaker,
 				fromProject,
@@ -394,7 +399,9 @@ describe( "ProjectPlugin", () => {
 			await expect( plugin.resolveId.call(
 				{
 					resolve: async () => ( { id: `${ designer }?raw` } ),
-					error: ( message: string ) => { throw new Error( message ); },
+					error: ( message: string ) => {
+						throw new Error( message );
+					},
 				},
 				"@cse/ui-designer",
 				fromProject,
