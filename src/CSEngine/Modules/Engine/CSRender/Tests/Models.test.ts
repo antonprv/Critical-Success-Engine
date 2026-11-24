@@ -34,13 +34,14 @@ describe( "the loaders", () => {
 		const loaders = {
 			Gltf: { loadAsync: vi.fn( async () => ( { scene, animations: [] } ) ) },
 			Draco: { loadAsync: vi.fn( async () => new BufferGeometry() ), dispose: vi.fn() },
-			Ktx2: { loadAsync: vi.fn( async () => new Texture() as unknown as CompressedTexture ), dispose: vi.fn() },
+			Ktx2: { loadAsync: vi.fn( async () => new Texture() as unknown as CompressedTexture ), parse: vi.fn(), dispose: vi.fn() },
 		} satisfies Loaders;
 		const models = await CsModels.Create( {} as CsRenderer, { Decoders: "/" }, () => loaders );
 
 		expect( await models.Load( "a.glb" ) ).toEqual( { Root: scene, Animations: [] } );
 		expect( await models.Geometry( "b.drc" ) ).toBeInstanceOf( BufferGeometry );
 		expect( await models.Texture( "c.ktx2" ) ).toBeInstanceOf( Texture );
+		expect( models.Ktx2Decoder ).toBe( loaders.Ktx2 );
 		expect( [ loaders.Gltf.loadAsync.mock.calls[0], loaders.Draco.loadAsync.mock.calls[0], loaders.Ktx2.loadAsync.mock.calls[0] ] ).toEqual( [ [ "a.glb" ], [ "b.drc" ], [ "c.ktx2" ] ] );
 		models.Dispose();
 		expect( [ loaders.Draco.dispose, loaders.Ktx2.dispose ].map( ( f ) => f.mock.calls.length ) ).toEqual( [ 1, 1 ] );

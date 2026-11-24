@@ -40,6 +40,10 @@ export interface Loaders {
 	};
 	Ktx2: {
 		loadAsync( url: string ): Promise<CompressedTexture>;
+		parse(
+			bytes: ArrayBuffer, ready: ( texture: CompressedTexture ) => void,
+			failed: ( error: unknown ) => void,
+		): void;
 		dispose(): void;
 	};
 }
@@ -82,6 +86,11 @@ export class CsModels {
 	/** A KTX2 texture (Basis Universal or a GPU format). */
 	public Texture( url: string ): Promise<CompressedTexture> {
 		return this._loaders.Ktx2.loadAsync( url );
+	}
+
+	/** Parses verified bytes with the same backend configuration as glTF. */
+	public get Ktx2Decoder(): Pick<Loaders["Ktx2"], "parse"> {
+		return this._loaders.Ktx2;
 	}
 
 	/** Lets the decoders' workers go. */
