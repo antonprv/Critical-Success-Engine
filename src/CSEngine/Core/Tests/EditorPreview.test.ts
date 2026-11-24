@@ -69,3 +69,52 @@ it( "confirms pause after the barrier to the hosting editor", async () => {
 		{ type: "cse-editor-preview-poses", id: 8, snapshot: null }, origin,
 	);
 } );
+
+it( "rejects overlapping transport and can retry a failed pause", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const parent = { postMessage: vi.fn() };
+	const document = { pointerLockElement: null, exitPointerLock: vi.fn() };
+	const location = { search: "?cseEditorOrigin=https://example.invalid" };
+	const page = Object.assign( new EventTarget(), {
+		parent, document, location,
+	} );
+	let failPause!: ( error: Error ) => void;
+	const firstPause = new Promise<void>( ( _resolve, reject ) => {
+		failPause = reject;
+	} );
+	const game = {
+		PauseFrames: vi.fn().mockReturnValueOnce( firstPause )
+			.mockResolvedValue( undefined ),
+		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn(),
+	};
+	LinkEditorPreview( game, page as unknown as Window );
+	expect( parent.postMessage ).not.toHaveBeenCalled();
+	location.search = "?cseEditorOrigin=" + origin;
+	LinkEditorPreview( game, page as unknown as Window );
+
+	const sendPause = ( id: number, paused: boolean | string = true ) => {
+		const event = new MessageEvent( "message", {
+			origin, data: { type: "cse-editor-preview-request", id, paused },
+		} );
+		Object.defineProperty( event, "source", { value: parent } );
+		page.dispatchEvent( event );
+	};
+	const expectReply = ( id: number, ok: boolean ) => {
+		expect( parent.postMessage ).toHaveBeenCalledWith(
+			{ type: "cse-editor-preview-result", id, ok }, origin,
+		);
+	};
+
+	sendPause( 0, "true" );
+	expect( game.PauseFrames ).not.toHaveBeenCalled();
+	sendPause( 1 );
+	sendPause( 2 );
+	expectReply( 2, false );
+	expect( game.PauseFrames ).toHaveBeenCalledOnce();
+	failPause( new Error( "pause failed" ) );
+	await vi.waitFor( () => expectReply( 1, false ) );
+	sendPause( 3 );
+	await vi.waitFor( () => expectReply( 3, true ) );
+	expect( document.exitPointerLock ).not.toHaveBeenCalled();
+} );
