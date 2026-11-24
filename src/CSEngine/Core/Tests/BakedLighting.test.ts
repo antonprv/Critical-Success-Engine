@@ -1,7 +1,25 @@
 import { IsCurrentLighting, ReadBakedLightingManifest } from "@cse/baked-lighting";
 import { DecodeBakedLightingTextures, LoadBakedLightingTextures } from "@cse/baked-lighting";
 import { createHash } from "node:crypto";
+import { ApplyCompiledMapLightmap } from "@cse/baked-lighting";
 import { expect, it, vi } from "vitest";
+
+it( "requires secondary UVs before binding a compiled map lightmap", () => {
+	const texture = { channel: 0 };
+	const textures = new Map( [["atlas.ktx2", texture]] );
+	const material = { lightMap: null as typeof texture | null,
+		lightMapIntensity: 0, needsUpdate: false };
+	expect( () => ApplyCompiledMapLightmap(
+		{ hasAttribute: () => false }, material, textures, "atlas.ktx2",
+	) ).toThrow( "uv1" );
+	expect( material.lightMap ).toBeNull();
+	ApplyCompiledMapLightmap(
+		{ hasAttribute: name => name === "uv1" }, material, textures, "atlas.ktx2",
+	);
+	expect( material.lightMap ).toBe( texture );
+	expect( texture.channel ).toBe( 1 );
+	expect( material.needsUpdate ).toBe( true );
+} );
 
 const hash = "a".repeat( 64 );
 const source = {

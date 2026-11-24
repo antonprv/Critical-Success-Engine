@@ -16,3 +16,19 @@ export function ApplyBakedSurfaceLightmap<T>(
 	material.lightMapIntensity = intensity;
 	material.needsUpdate = true;
 }
+
+/** Bind a surface lightmap to geometry carrying the compiled map UV channel. */
+export function ApplyCompiledMapLightmap<T extends { channel: number; }>(
+	geometry: { hasAttribute( name: string ): boolean; },
+	material: { lightMap: T | null; lightMapIntensity: number; needsUpdate: boolean; },
+	textures: ReadonlyMap<string, T>,
+	path: string,
+	intensity = 1,
+): void {
+	if ( !geometry.hasAttribute( "uv1" ) ) {
+		throw new Error( "Compiled map lightmap requires uv1" );
+	}
+	ApplyBakedSurfaceLightmap( material, textures, path, intensity );
+	// Decoded lightmaps are dedicated to the secondary UV channel.
+	material.lightMap!.channel = 1;
+}
