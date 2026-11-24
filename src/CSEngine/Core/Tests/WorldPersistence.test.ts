@@ -42,10 +42,21 @@ it( "lists old and new saves, resumes the latest and deletes it", async () => {
 	expect( await save.LoadLatest() ).toBe( false );
 	await storage.Scope( "game-saves" ).Write( "old", [1, [["progress", 1]]] );
 	save.Register( "progress", () => 2 );
-	await save.Save( "new", "Town checkpoint" );
+	const preview = "data:image/png;base64,AAAA";
+	await save.Save( "new", "Город", async () => preview );
+	await expect( save.Save( "new", "Broken", () => {
+		throw new Error( "Frame capture failed" );
+	} ) ).rejects.toThrow( "Frame capture failed" );
+	const record = await storage.Scope( "game-saves" ).Read( "new" );
 	expect( await save.List() ).toEqual( [
-		{ id: "new", name: "Town checkpoint", savedAt: expect.any( Number ) },
-		{ id: "old", name: "old", savedAt: null },
+		{
+			id: "new", name: "Город", savedAt: expect.any( Number ), preview,
+			sizeBytes: new TextEncoder().encode( JSON.stringify( record ) ).length,
+		},
+		{
+			id: "old", name: "old", savedAt: null, preview: null,
+			sizeBytes: '[1,[["progress",1]]]'.length,
+		},
 	] );
 	expect( await save.LoadLatest() ).toBe( true );
 	expect( save.Read( "progress" ) ).toBe( 2 );

@@ -5,7 +5,7 @@ import type {
 import type { StorageSubsystem } from "../../Storage/Source/Index.ts";
 
 type Capture = () => JsonValue | Promise<JsonValue>;
-const Version = 3;
+const Version = 4;
 
 export interface SavePieceOptions {
 	readonly version: number;
@@ -17,6 +17,9 @@ export interface SaveSummary {
 	readonly id: string;
 	readonly name: string;
 	readonly savedAt: number | null;
+	readonly preview: string | null;
+	/** UTF-8 size of the serialized JSON record before backend encoding. */
+	readonly sizeBytes: number;
 }
 
 function ParseSave( id: string, file: JsonValue ) {
@@ -25,13 +28,19 @@ function ParseSave( id: string, file: JsonValue ) {
 	}
 	let name = id;
 	let savedAt: number | null = null;
+	let preview: string | null = null;
 	let rows: JsonValue;
 	if ( file[0] === 1 && file.length === 2 ) {
 		rows = file[1];
-	} else if ( ( file[0] === 2 || file[0] === Version ) && file.length === 4
+	} else if ( ( ( file[0] === 2 || file[0] === 3 ) && file.length === 4
+		|| file[0] === Version && file.length === 5
+		&& ( file[4] === null || typeof file[4] === "string" ) )
 		&& typeof file[1] === "string" && typeof file[2] === "number"
 		&& Number.isSafeInteger( file[2] ) && file[2] >= 0 ) {
 		[, name, savedAt, rows] = file;
+		if ( file[0] === Version && typeof file[4] === "string" ) {
+			preview = file[4];
+		}
 	} else {
 		throw new Error( "Unsupported save record" );
 	}
@@ -39,8 +48,9 @@ function ParseSave( id: string, file: JsonValue ) {
 		throw new Error( "Invalid save pieces" );
 	}
 	const pieces = new Map<string, { value: JsonValue; version: number; }>();
+	const pieceLength = file[0] === 3 || file[0] === Version ? 3 : 2;
 	for ( const piece of rows ) {
-		if ( !Array.isArray( piece ) || piece.length !== ( file[0] === Version ? 3 : 2 )
+		if ( !Array.isArray( piece ) || piece.length !== pieceLength
 			|| typeof piece[0] !== "string" || !piece[0].trim()
 			|| pieces.has( piece[0] ) ) {
 			throw new Error( "Invalid save piece" );
@@ -51,7 +61,7 @@ function ParseSave( id: string, file: JsonValue ) {
 		}
 		pieces.set( piece[0], { value: piece[1], version } );
 	}
-	return { summary: { id, name, savedAt } satisfies SaveSummary, pieces };
+	return { summary: { id, name, savedAt, preview }, pieces };
 }
 
 /** Collects registered pieces and persists each save with one storage write. */
@@ -84,19 +94,28 @@ export class SaveSubsystem {
 		};
 	}
 
-	public async Save( id: string, name = id ): Promise<void> {
+	public async Save(
+		id: string,
+		name = id,
+		/** Captures a frame as an image data URL. */
+		capturePreview?: () => string | Promise<string>,
+	): Promise<void> {
 		const pieces = await Promise.all(
 			Array.from( this.captures, async ( [key, { capture, version }] ) => (
 				[key, structuredClone( await capture() ), version] as JsonValue[]
 			) ),
 		);
-		await this.storage.Write( id, [Version, name, Date.now(), pieces] );
+		const preview = capturePreview ? await capturePreview() : null;
+		await this.storage.Write( id, [Version, name, Date.now(), pieces, preview] );
 	}
 
 	public async List(): Promise<SaveSummary[]> {
 		const entries = await this.storage.Load();
 		return Object.entries( entries )
-			.map( ( [id, file] ) => ParseSave( id, file ).summary )
+			.map( ( [id, file] ) => ( {
+				...ParseSave( id, file ).summary,
+				sizeBytes: new TextEncoder().encode( JSON.stringify( file ) ).length,
+			} ) )
 			.sort( ( a, b ) => ( b.savedAt ?? -1 ) - ( a.savedAt ?? -1 )
 				|| a.id.localeCompare( b.id ) );
 	}
