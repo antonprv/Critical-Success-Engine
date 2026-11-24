@@ -50,6 +50,7 @@ export function CreateCompiledLevelMeshRenderer(
 /** Attach at the world origin. Bounds and vertices use world Blender axes. */
 export class CameraSectorMeshRenderer extends MeshRenderer {
 	public Geometry!: CompiledLevelGeometry;
+	public Lightmap?: SurfaceLightmap;
 	private sector: string | undefined;
 
 	private ViewSector(): string | undefined {
@@ -77,7 +78,7 @@ export class CameraSectorMeshRenderer extends MeshRenderer {
 
 	private SpawnSector( sector: string | undefined ): void {
 		this.Mesh = CreateCompiledLevelMeshRenderer(
-			this.Geometry, undefined, sector,
+			this.Geometry, undefined, sector, this.Lightmap,
 		).props.Mesh;
 		super.Awake();
 		this.sector = sector;

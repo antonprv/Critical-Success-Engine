@@ -29,12 +29,24 @@ it( "preserves indexed lightmap UVs through triangle mesh projection", () => {
 
 it( "replaces a map mesh as the active camera crosses sector bounds", () => {
 	const bytes = Encode( {
-		...geometry, indices: [0, 1, 2, 0, 1, 2],
+		...geometry, indices: [0, 1, 2, 2, 1, 0],
+		lightmapUvs: [0, 0, 1, 0, 0, 1],
 		visibility: [["room"], ["sealed"]], triangleSectors: ["room", "sealed"],
 		sectorBounds: { room: { min: [-1, -1, -1], max: [1, 1, 1] } },
 	} );
 	const renderer = new CameraSectorMeshRenderer();
 	renderer.Geometry = ReadCompiledLevelGeometry( bytes, bytes.length );
+	const hash = "1".repeat( 64 );
+	renderer.Lightmap = {
+		manifestUrl: "/hall.cselight", path: "hall.ktx2",
+		expected: {
+			solver: "raster", quality: "Preview",
+			hashes: {
+				geometry: hash, materials: hash, lights: hash, uv: hash,
+				settings: hash,
+			},
+		},
+	};
 	const pose = { basis: "blender", transform: [0, 0, 0] };
 	const render = {
 		MainCamera: { GetPose: () => pose }, Spawn: vi.fn(), Remove: vi.fn(),
@@ -48,6 +60,8 @@ it( "replaces a map mesh as the active camera crosses sector bounds", () => {
 	} as unknown as typeof renderer.Entity;
 	renderer.Awake();
 	expect( renderer.Mesh ).toHaveProperty( "vertices", geometry.positions );
+	expect( renderer.Mesh ).toHaveProperty( "lightmapUvs", [0, 0, 1, 0, 0, 1] );
+	expect( renderer.Mesh ).toHaveProperty( "lightmap", renderer.Lightmap );
 	renderer.Update();
 	expect( render.Spawn ).toHaveBeenCalledTimes( 1 );
 	pose.transform[0] = 1;
@@ -55,8 +69,12 @@ it( "replaces a map mesh as the active camera crosses sector bounds", () => {
 	expect( render.Remove ).toHaveBeenCalledExactlyOnceWith( 12 );
 	expect( render.Spawn ).toHaveBeenCalledTimes( 2 );
 	expect( renderer.Mesh ).toHaveProperty(
-		"vertices", [...geometry.positions, ...geometry.positions],
+		"vertices", [...geometry.positions, 0, 1, 0, 1, 0, 0, 0, 0, 0],
 	);
+	expect( renderer.Mesh ).toHaveProperty(
+		"lightmapUvs", [0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0],
+	);
+	expect( renderer.Mesh ).toHaveProperty( "lightmap", renderer.Lightmap );
 } );
 
 it( "reads prepared triangles from a compiled level file", () => {
