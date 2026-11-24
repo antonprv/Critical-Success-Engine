@@ -118,9 +118,9 @@ it( "rejects an oversized stream and completes a disconnected request without pu
 		disconnected.on( "error", () => {} );
 		disconnected.write( "{" );
 		await received;
-		expect( handled ).toBeDefined();
 		disconnected.destroy();
-		await handled.promise;
+		if ( !handled ) throw new Error( "Middleware did not receive the request" );
+		await handled;
 	} finally {
 		await new Promise<void>( resolve => server.close( () => resolve() ) );
 	}
