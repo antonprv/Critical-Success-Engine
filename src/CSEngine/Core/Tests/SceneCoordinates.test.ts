@@ -12,6 +12,7 @@ import {
 	PrepareComponentCoordinates,
 } from "../Source/Engine/Core/ComponentCoordinates";
 import { Hazard } from "../Source/Engine/Gameplay/Recipes";
+import { PlatformMover } from "../Source/Engine/Gameplay/Scripts";
 import { InitialVelocity } from "../Source/Examples/ComponentExamples";
 import {
 	FallRespawn,
@@ -388,12 +389,19 @@ describe( "Versioned component properties", () => {
 				);
 			}
 			const defaults = world.Spawn(
-				Ent( "Defaults", [Comp( Hazard ), Comp( FallRespawn )] ),
+				Ent( "Defaults", [
+					Comp( Hazard, { Enabled: true } ),
+					Comp( FallRespawn ),
+					Comp( PlatformMover, { Distance: 3 } ),
+				] ),
 			);
 			expect( defaults.RequireComponent( Hazard ).SpawnPoint )
 				.toEqual( [0, -8, 1.2] );
 			expect( defaults.RequireComponent( FallRespawn ).SpawnPoint )
 				.toEqual( [0, -8, 1.2] );
+			const mover = defaults.RequireComponent( PlatformMover );
+			expect( mover.Axis ).toEqual( [0, 0, 1] );
+			expect( mover.Distance ).toBe( 3 );
 		},
 	);
 

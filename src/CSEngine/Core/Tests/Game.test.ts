@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Answer } from "./SentCommands";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Cross } from "@cse/datastream";
 import {
 	CameraComponent,
@@ -174,17 +174,35 @@ describe( "sample scripts", () => {
 			.toMatchObject( { impulse: [0, 9, 0] } );
 	} );
 
-	it( "HudText puts its lines on the HUD", () => {
-		const t = MakeEngine();
-		t.world.Spawn(
-			Ent( "Hints", [Comp( HudText, { Lines: ["one", "two"] } )] ),
-		);
-		t.world.FlushLifecycle();
-		t.frame();
-		t.engine.Ui.Flush( 1000 );
-		expect( ( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines )
-			.toEqual( ["one", "two"] );
-	} );
+	it(
+		"HudText publishes its lines once and only rewrites changed lines",
+		() => {
+			const t = MakeEngine();
+			const hint = t.world.Spawn(
+				Ent( "Hints", [Comp( HudText, { Lines: ["one", "two"] } )] ),
+			);
+			t.world.FlushLifecycle();
+			t.frame();
+			t.engine.Ui.Flush( 1000 );
+			expect(
+				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,
+			)
+				.toEqual( ["one", "two"] );
+			const writes = vi.spyOn( t.engine.Ui, "SetHud" );
+
+			try {
+				t.frame();
+				expect( writes ).not.toHaveBeenCalled();
+				hint.RequireComponent( HudText ).Lines[1] = "updated";
+				t.frame();
+				expect( writes ).toHaveBeenCalledExactlyOnceWith(
+					`hint.${ hint.Id }.1`, "updated",
+				);
+			} finally {
+				writes.mockRestore();
+			}
+		},
+	);
 
 	it(
 		"TriggerZone recolours its mesh and toasts while somebody stands "
