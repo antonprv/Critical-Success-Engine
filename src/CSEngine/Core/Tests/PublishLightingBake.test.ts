@@ -3,6 +3,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { DataTexture, LinearSRGBColorSpace } from "three/webgpu";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { EncodeLightingTexture } from "../../Modules/Editor/LightBaker/Source/EncodeLightingTexture.ts";
 import { ReadBakedLightingManifest } from "@cse/baked-lighting";
 import { PublishLightingBake } from "../../Modules/Editor/LightBaker/Source/PublishLightingBake.ts";
 
@@ -10,9 +13,8 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 	const directory = await mkdtemp( join( tmpdir(), "cse-lighting-" ) );
 	try {
 		const path = join( directory, "hall.cselight" );
-		const bytes = await readFile( new URL(
-			"../../Modules/Engine/CSRender/Demo/Assets/2d_uastc.ktx2", import.meta.url,
-		) );
+		const pixels = Uint8Array.of( 9, 27, 81, 255, 81, 27, 9, 128 );
+		const bytes = Buffer.from( EncodeLightingTexture( 2, 1, pixels ) );
 		const hash = "a".repeat( 64 );
 		const inputs = {
 			quality: "Preview", solver: "raster-1", coverage: 1,
@@ -23,7 +25,24 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 		expect( ReadBakedLightingManifest( manifest ) ).toEqual( bake );
 		const [texture] = bake.textures;
 		expect( texture!.hash ).toBe( createHash( "sha256" ).update( bytes ).digest( "hex" ) );
-		expect( await readFile( join( directory, texture!.path ) ) ).toEqual( bytes );
+		const payload = await readFile( join( directory, texture!.path ) );
+		expect( payload ).toEqual( bytes );
+		const loader = new KTX2Loader().detectSupport( {
+			isWebGPURenderer: true, hasFeature: () => false,
+		} as never );
+		try {
+			const decoded = await new Promise<DataTexture>( ( resolve, reject ) => {
+				loader.parse( Uint8Array.from( payload ).buffer, value => {
+					if ( value instanceof DataTexture ) resolve( value );
+					else reject( new Error( "Expected an uncompressed texture" ) );
+				}, reject );
+			} );
+			expect( decoded.image ).toMatchObject( { width: 2, height: 1, data: pixels } );
+			expect( decoded.colorSpace ).toBe( LinearSRGBColorSpace );
+			decoded.dispose();
+		} finally {
+			loader.dispose();
+		}
 		await expect( PublishLightingBake(
 			path, { ...inputs, coverage: 0.5 }, [bytes],
 		) ).rejects.toThrow( "full coverage" );
@@ -42,4 +61,10 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 	} finally {
 		await rm( directory, { recursive: true, force: true } );
 	}
+} );
+
+it( "rejects invalid raster dimensions and byte count", () => {
+	const pixels = Uint8Array.of( 1, 2, 3, 4 );
+	expect( () => EncodeLightingTexture( 0, 1, pixels ) ).toThrow( RangeError );
+	expect( () => EncodeLightingTexture( 2, 1, pixels ) ).toThrow( RangeError );
 } );
