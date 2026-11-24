@@ -1113,6 +1113,13 @@ describe( "scene helpers", () => {
 				.toEqual( ["MeshRenderer", "StaticBody"] );
 			expect( plain.rotation ).toBeUndefined();
 
+			const rotation = Quat.FromAxisAngle( Vec3.Right(), 0.25 ).ToTuple();
+			const explicit = StaticBox(
+				"Wall", [1, 2, 3], [0, 0, 0], [1, 1, 1],
+				{ rotation, rotationX: 0.5, rotationY: 1 },
+			);
+			expect( explicit.rotation ).toEqual( rotation );
+
 			const tilted = StaticBox(
 				"Ramp",
 				[1, 1, 1],

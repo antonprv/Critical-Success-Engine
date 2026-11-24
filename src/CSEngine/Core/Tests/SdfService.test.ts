@@ -187,6 +187,13 @@ describe( "SdfService", () => {
 					Params: params,
 				},
 			} } } } );
+			const implicitCenter = { Analytic: {
+				Kind: "Mandelbulb" as const, Options: { Julia: julia },
+			} };
+			sdf.Load( { coordinateVersion: 2, Base: implicitCenter } );
+			expect( port.sent[2] ).toMatchObject( {
+				Scene: { Base: implicitCenter },
+			} );
 		},
 	);
 
