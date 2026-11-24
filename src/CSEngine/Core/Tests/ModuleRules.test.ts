@@ -323,6 +323,25 @@ describe( "a build's rules", () => {
 		);
 	} );
 
+	it( "rejects a game dependency on a project editor module", async () => {
+		const directory = Project( [
+			{ Name: "Starfall", Primary: true, Entry: "Source/StarfallModule.ts" },
+			{ Name: "CampaignTools", Type: "Editor", Entry: "Source/CampaignTools.ts" },
+		] );
+		Write(
+			join( directory, "Source", "Starfall.Build.ts" ),
+			"export default { PrivateDependencies: [\"CampaignTools\"] };",
+		);
+		const resolved = ResolveProject( directory, {
+			Registry: join( sandbox, "r.json" ), Default: "",
+		} );
+		await expect( ProjectRules( resolved, [], Web ) ).rejects.toThrow(
+			"Module \"Starfall\" depends on \"CampaignTools\"",
+		);
+		await expect( ProjectRules( resolved, [], { ...Web, Target: "Editor" } ) )
+			.resolves.toHaveProperty( "Project" );
+	} );
+
 	it( "come with every game template, renamed with the new project", async () => {
 		const templates = resolve( import.meta.dirname, "../../../Templates" );
 		const games = ListTemplates( templates ).filter( ( template ) => template.Genre !== "Application" );
