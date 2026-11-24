@@ -101,6 +101,11 @@ export class ModuleInterface {
 		/* hook */
 	}
 
+	/** Complete asynchronous work before an orderly program exit. */
+	public async PrepareForExit(): Promise<void> {
+		/* hook */
+	}
+
 	public PostLoadCallback(): void {
 		/* hook */
 	}
@@ -372,6 +377,12 @@ export class ModuleManager {
 		}
 		this.Shutdown( name, module );
 		return true;
+	}
+
+	public async PrepareForExit(): Promise<void> {
+		for ( const name of [...this._loadOrder].reverse() ) {
+			await this._loaded.get( name )?.PrepareForExit();
+		}
 	}
 
 	/** Program exit: every loaded module, in reverse load order. */

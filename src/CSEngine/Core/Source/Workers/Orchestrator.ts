@@ -97,7 +97,45 @@ export class Orchestrator {
 		} );
 	}
 
-	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
+	private _exit: Promise<void> | undefined;
+
+	/** Await this before an application-controlled exit or navigation. */
+	public Shutdown(): Promise<void> {
+		return this._exit ??= this.RequestExit().then( () => this.Dispose() )
+			.catch( error => {
+				this._exit = undefined;
+				throw error;
+			} );
+	}
+
+	private RequestExit(): Promise<void> {
+		const { port1, port2 } = new MessageChannel();
+		return new Promise( ( resolve, reject ) => {
+			const finish = ( error: string | null ) => {
+				clearTimeout( timer );
+				port1.close();
+				if ( error !== null ) {
+					reject( new Error( error ) );
+				} else {
+					resolve();
+				}
+			};
+			const timer = setTimeout( () => finish( "Game exit timed out" ), 10_000 );
+			port1.onmessage = ( event: MessageEvent<string | null> ) => finish( event.data );
+			port1.onmessageerror = () => finish( "Invalid game exit reply" );
+			try {
+				const request: MainToGameLogicMessage = {
+					type: GameLogicMsg.PrepareForExit, reply: port2,
+				};
+				this._workers.GameLogicWorker.postMessage( request, [port2] );
+			} catch ( error ) {
+				port2.close();
+				finish( String( error ) );
+			}
+		} );
+	}
+
+	/** Immediately release the workers during teardown. */
 	public Dispose(): void {
 		this._workers.Dispose();
 	}

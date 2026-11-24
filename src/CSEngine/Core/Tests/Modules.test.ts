@@ -371,10 +371,20 @@ describe( "ModuleManager (FModuleManager)", () => {
 			expect( manager.UnloadModule( "Core" ) ).toBe( false );
 			await manager.LoadModuleChecked( "Game" );
 			log.length = 0;
+			manager.GetModuleChecked( "Game" ).PrepareForExit = async () => {
+				await Promise.resolve();
+				log.push( "prepare Game" );
+			};
+			manager.GetModuleChecked( "Core" ).PrepareForExit = async () => {
+				log.push( "prepare Core" );
+			};
+			await manager.PrepareForExit();
 			manager.ShutdownAll();
 			expect( log )
 				.toEqual(
 					[
+						"prepare Game",
+						"prepare Core",
 						"unloading Game",
 						"stop Game",
 						"unloading Core",

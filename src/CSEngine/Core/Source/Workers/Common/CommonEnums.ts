@@ -220,6 +220,7 @@ export const enum GameLogicMsg {
 	SetFrameUpdatesPaused,
 	AwaitPhysicsPause,
 	CaptureAuthoredPoses,
+	PrepareForExit,
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */

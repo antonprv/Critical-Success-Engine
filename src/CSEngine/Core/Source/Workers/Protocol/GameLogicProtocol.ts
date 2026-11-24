@@ -54,7 +54,8 @@ export type MainToGameLogicMessage =
 	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
 	/** Use a new token each time; wait for its physics stop before freezing. */
 	| { type: GameLogicMsg.AwaitPhysicsPause; token: number; }
-	| { type: GameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; };
+	| { type: GameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; }
+	| { type: GameLogicMsg.PrepareForExit; reply: MessagePort; };
 
 /** Sent once the physics barrier and frame stop have completed. */
 export type GameLogicToMainMessage = {

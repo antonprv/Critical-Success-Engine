@@ -36,6 +36,7 @@ import { WorkerScope } from "./Common/WorkerScope";
 Logger.SetupAutoFlush();
 
 const modules = ModuleManager.Get();
+let exitPreparation: Promise<void> | undefined;
 
 for ( const module of EngineModules ) {
 	modules.Register( module );
@@ -75,6 +76,7 @@ const diagnostics = AttachDiagnostics( "GameLogic" );
  * delivered in order once the runtime exists.
  */
 let waiting: MainToGameLogicMessage[] | null = null;
+let boot: Promise<void> | undefined;
 
 // IMPORTANT: addEventListener, NOT `self.onmessage = ...`: dotnet.js (the
 // project's C# scripts load in this worker) takes a worker that already has an
@@ -87,7 +89,7 @@ self.addEventListener(
 
 		if ( message.type === GameLogicMsg.Init ) {
 			waiting = [];
-			void started.then( async ( engine ) => {
+			boot = Promise.resolve( started ).then( async ( engine ) => {
 			// The project's data assets sit next to the page: fetch them all
 			// before the game starts. One that can't be read is logged by name
 			// (and names itself again when the game asks for it).
@@ -166,13 +168,22 @@ self.addEventListener(
 					runtime.HandleMainMessage( queued );
 				}
 				return runtime.Boot();
-			} )
-				.catch(
+			} );
+			void boot.catch(
 					( error ) => Logger.LogException(
 						error,
 						"[GameLogicWorker] boot failed:",
 					),
 				);
+		} else if ( message.type === GameLogicMsg.PrepareForExit ) {
+			exitPreparation ??= ( boot ?? Promise.reject( new Error( "Game has not started" ) ) )
+				.then( () => modules.PrepareForExit() ).finally( () => {
+				exitPreparation = undefined;
+			} );
+			void exitPreparation.then(
+				() => message.reply.postMessage( null ),
+				error => message.reply.postMessage( String( error ) ),
+			).finally( () => message.reply.close() );
 		} else if ( runtime ) {
 			runtime.HandleMainMessage( message );
 		} else {
