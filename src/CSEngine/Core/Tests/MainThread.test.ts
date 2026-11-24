@@ -51,7 +51,7 @@ class FakeWorker {
 
 	public onmessage: ( ( event: { data: unknown; } ) => void ) | null = null;
 
-	public addEventListener(): void {
+	public addEventListener( _type: string, _listener: EventListener ): void {
 		// This stand-in does not emit worker messages in these tests.
 	}
 
@@ -1437,6 +1437,33 @@ describe( "GameWorkers and Orchestrator", () => {
 				.toBe( true );
 		},
 	);
+
+	it( "pauses audio only after the game worker acknowledges the pause", async () => {
+		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const listeners = vi.spyOn( FakeWorker.prototype, "addEventListener" );
+		const workers = new GameWorkers( Canvas(), false );
+
+		try {
+			const index = listeners.mock.contexts.indexOf( workers.GameLogicWorker );
+			expect( index ).toBeGreaterThanOrEqual( 0 );
+			const [type, receive] = listeners.mock.calls[index]!;
+			expect( type ).toBe( "message" );
+			const audio = FakeAudioContext.last;
+			workers.AudioPlayer!.Resume();
+			const pause = workers.FramePause.Pause();
+			expect( audio.suspend ).not.toHaveBeenCalled();
+			const logic = workers.GameLogicWorker as unknown as FakeWorker;
+			const { token } = logic.sent.at( -1 )!.message as { token: number; };
+			receive( new MessageEvent( "message", { data: { type: "frame-pause-ready", token } } ) );
+			await pause;
+			expect( audio.suspend ).toHaveBeenCalledOnce();
+			workers.FramePause.Resume();
+			expect( audio.resumed ).toBe( 2 );
+		} finally {
+			workers.Dispose();
+			listeners.mockRestore();
+		}
+	} );
 
 	for ( const mode of ["1", "apply"] ) {
 		it( `opts into direct physics snapshots in mode ${ mode }`, async () => {
