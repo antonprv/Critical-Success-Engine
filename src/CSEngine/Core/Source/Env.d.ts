@@ -32,6 +32,9 @@ declare module "virtual:cse/part/SdfWorker" {
 declare module "virtual:cse/part/SdfRender" {
 	export const Part: typeof import( "./Modules/Sdf/RenderPart" ).Part | null;
 }
+declare module "virtual:cse/part/BakedLightingRender" {
+	export const Part: typeof import( "../../Modules/Engine/BakedLighting/Source/RenderPart" ).Part | null;
+}
 declare module "virtual:cse/part/CSharpGameLogic" {
 	export const Part:
 		| typeof import( "./Modules/CSharpScripting/GameLogicPart" ).Part

@@ -11,14 +11,14 @@ import {
 	type CsModel,
 	type CsShape,
 } from "@cse/render";
-import { DoubleSide, type Material } from "three/webgpu";
+import { DoubleSide, type Material, type Texture } from "three/webgpu";
 import type {
 	PhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
 import { Logger } from "../../Logging/Logger";
 import { RendMesh } from "../../Workers/Common/CommonEnums";
 import type {
-	MeshDescriptor,
+	MeshDescriptor, SurfaceLightmap,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import {
 	TRANSFORM_STRIDE,
@@ -170,6 +170,9 @@ export class CsrRegistry implements WorkerRegistry {
 		private readonly _upload: GpuInstanceUpload | null = null,
 		/** Worker input uses Blender poses. Direct legacy callers can omit this. */
 		private readonly _blenderPoses = false,
+		private readonly _loadLightmap?: (
+			source: SurfaceLightmap, signal: AbortSignal,
+		) => Promise<Texture>,
 	) {
 		this._physicsPoses = new CsrPhysicsPoses(
 			_directPhysics, _blenderPoses, this._idBySlot,
@@ -213,6 +216,8 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 		switch ( mesh.shape ) {
 			case RendMesh.Triangles: {
+				const bind = mesh.lightmapUvs && mesh.lightmap
+					? this.BindLightmap( mesh.lightmap ) : undefined;
 				const shape = {
 					Kind: "Triangles" as const, Vertices: mesh.vertices,
 					...(mesh.lightmapUvs === undefined ? {}
@@ -225,6 +230,7 @@ export class CsrRegistry implements WorkerRegistry {
 						transform,
 						color,
 						slot,
+						bind,
 					);
 					return;
 				}
@@ -235,6 +241,7 @@ export class CsrRegistry implements WorkerRegistry {
 					color ?? DefaultColor,
 					"Lambert",
 					{ DoubleSided: color !== undefined },
+					bind,
 				);
 				this.SetEntry( id, { Own: true } );
 				return;
@@ -595,6 +602,7 @@ export class CsrRegistry implements WorkerRegistry {
 		pose: FlatTransform,
 		color: Tuple3 | undefined,
 		slot: number,
+		bind?: ( material: ReturnType<typeof CsScene.Lit> ) => void,
 	): void {
 		const geometry = CsScene.Shaped( shape );
 		const material = this._scene.Shaded( CsScene.Lit() );
@@ -620,12 +628,39 @@ export class CsrRegistry implements WorkerRegistry {
 
 			this._triangles.add( pool );
 			this.SetEntry( id, { Pool: pool, Slot: local, Release: release } );
+			bind?.( material );
 		} catch ( error ) {
 			release();
 			this._slotOf.delete( id );
 			delete this._idBySlot[slot];
 			throw error;
 		}
+	}
+
+	private BindLightmap( source: SurfaceLightmap ) {
+		const load = this._loadLightmap;
+		return load && ( ( material: Material & { lightMap?: Texture | null; } ) => {
+			const controller = new AbortController();
+			let owned: Texture | undefined;
+			material.addEventListener( "dispose", () => {
+				controller.abort();
+				owned?.dispose();
+				owned = undefined;
+			} );
+			void load( source, controller.signal ).then( texture => {
+				if ( controller.signal.aborted ) {
+					texture.dispose();
+					return;
+				}
+				owned = texture;
+				material.lightMap = texture;
+				material.needsUpdate = true;
+			} ).catch( ( error: unknown ) => {
+				if ( !controller.signal.aborted ) {
+					Logger.LogError( `[BakedLighting] ${ String( error ) }` );
+				}
+			} );
+		} );
 	}
 
 	/** The pool of a primitive's shape and size (made on first use). */

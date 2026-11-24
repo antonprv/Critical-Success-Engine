@@ -89,10 +89,14 @@ export const Meshes = {
 		diameter: radius * 2,
 		height,
 	} ),
-	Triangles: ( vertices: number[], lightmapUvs?: number[] ): MeshDescriptor => ( {
+	Triangles: (
+		vertices: number[], lightmapUvs?: number[],
+		lightmap?: Extract<MeshDescriptor, { shape: RendMesh.Triangles; }>["lightmap"],
+	): MeshDescriptor => ( {
 		shape: RendMesh.Triangles,
 		vertices,
 		...(lightmapUvs === undefined ? {} : { lightmapUvs }),
+		...(lightmap === undefined ? {} : { lightmap }),
 	} ),
 };
 

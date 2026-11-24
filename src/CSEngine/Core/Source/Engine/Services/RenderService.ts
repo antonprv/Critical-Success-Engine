@@ -90,6 +90,11 @@ export class RenderService {
 	}
 
 	private AssetMesh( mesh: MeshDescriptor ): MeshDescriptor {
+		if ( this._assetBase && mesh.shape === RendMesh.Triangles && mesh.lightmap ) {
+			return { ...mesh, lightmap: { ...mesh.lightmap,
+				manifestUrl: new URL( mesh.lightmap.manifestUrl, this._assetBase ).href,
+			} };
+		}
 		return this._assetBase && mesh.shape === RendMesh.Gltf
 			? { ...mesh, rootUrl: new URL( mesh.rootUrl, this._assetBase ).href }
 			: mesh;

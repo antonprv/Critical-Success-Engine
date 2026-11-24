@@ -449,6 +449,7 @@ export class CsScene {
 		color: Tuple3 = [ 0.8, 0.8, 0.8 ],
 		shading: CsMaterial = "Lambert",
 		surface: CsSurface = {},
+		onMaterial?: ( material: NodeMaterial ) => void,
 	): void {
 		this.Remove( id );
 		const geometry = CsScene.Geometry( shape );
@@ -464,6 +465,7 @@ export class CsScene {
 
 		this.Add( id, mesh, [ ...CsScene.Owned( shape, geometry ), material ] );
 		this._materials.set( id, material );
+		onMaterial?.( material );
 		this.SetPose( id, pose );
 		if ( compile ) {
 			this.CompileFor( id, mesh, material, compile );

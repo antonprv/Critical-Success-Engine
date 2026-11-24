@@ -18,6 +18,33 @@ afterEach( () => {
 	vi.useRealTimers();
 } );
 
+it( "disposes a lightmap that finishes after its mesh is removed", async () => {
+	const { Make } = Three();
+	const scene = await CsrWorkerScene.Create( Init(), { Make } );
+	const pending = Promise.withResolvers<Texture>();
+	const load = vi.fn( (_source: unknown, _signal: AbortSignal) => pending.promise );
+	const texture = new Texture();
+	const disposed = vi.fn();
+	texture.addEventListener( "dispose", disposed );
+	const registry = new CsrRegistry(
+		scene.Csr, async () => ({} as CsModels), false, false, null, true, load,
+	);
+	registry.Spawn( 1, {
+		shape: RendMesh.Triangles, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+		lightmapUvs: [0, 0, 1, 0, 0, 1],
+		lightmap: {
+			manifestUrl: "/hall.cselight", path: "hall.ktx2",
+			expected: { solver: "fixture", quality: "Test",
+				hashes: { geometry: "", materials: "", lights: "", uv: "", settings: "" } },
+		},
+	}, [0, 0, 0, 0, 0, 0, 1] );
+	registry.Remove( 1 );
+	expect( load.mock.calls[0]?.[1].aborted ).toBe( true );
+	pending.resolve( texture );
+	await pending.promise;
+	expect( disposed ).toHaveBeenCalledOnce();
+} );
+
 /** three.js's renderer stood in for, on a WebGL2 context whose fences the test signals. */
 function Three() {
 	const busy = { frames: 0 };

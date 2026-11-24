@@ -9,6 +9,12 @@ type Tuple3 = [number, number, number];
 /** slot, entity id, version, epoch, first raw/logical step, enabled. */
 export const PhysicsBindingStride = 7;
 
+export interface SurfaceLightmap {
+	manifestUrl: string;
+	path: string;
+	expected: Parameters<typeof import("../../../../Modules/Engine/BakedLighting/Source/RenderPart").Part.LoadSurface>[2];
+}
+
 export type MeshDescriptor =
 	| { shape: RendMesh.Sphere; diameter: number; }
 	// full extents, same convention as PhysicsShapeDescriptor
@@ -16,7 +22,8 @@ export type MeshDescriptor =
 	// total height incl. caps, like Godot's CapsuleMesh
 	| { shape: RendMesh.Capsule; radius: number; height: number; }
 	| { shape: RendMesh.Cylinder; diameter: number; height: number; }
-	| { shape: RendMesh.Triangles; vertices: number[]; lightmapUvs?: number[]; }
+	| { shape: RendMesh.Triangles; vertices: number[]; lightmapUvs?: number[];
+		lightmap?: SurfaceLightmap; }
 	| { shape: RendMesh.Gltf; rootUrl: string; sceneFilename: string; }
 	/**
 	 * A light at the entity, its colour the entity's (a spot shines along the

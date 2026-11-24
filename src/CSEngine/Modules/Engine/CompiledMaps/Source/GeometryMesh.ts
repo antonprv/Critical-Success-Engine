@@ -5,11 +5,13 @@ import type { Vec3Tuple } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { CompiledLevelGeometry } from "./Index.ts";
 import { FindViewSector } from "./SectorBounds.ts";
+import type { SurfaceLightmap } from "../../../../Core/Source/Workers/Protocol/RenderGameLogicProtocol";
 
 /** Expands validated geometry and explicitly preserves its Blender basis. */
 export function CreateCompiledLevelMeshRenderer(
 	geometry: CompiledLevelGeometry, color?: Vec3Tuple,
 	view?: string | readonly [number, number, number],
+	lightmap?: SurfaceLightmap,
 ) {
 	const { Positions, Indices, TriangleSectors } = geometry;
 	const viewSector = typeof view === "string" || view === undefined
@@ -39,7 +41,7 @@ export function CreateCompiledLevelMeshRenderer(
 		type: MeshRenderer,
 		coordinateVersion: 2,
 		props: {
-			Mesh: Meshes.Triangles( vertices, lightmapUvs ),
+			Mesh: Meshes.Triangles( vertices, lightmapUvs, lightmap ),
 			...(color && { Color: color }),
 		},
 	} satisfies ComponentManifest;
