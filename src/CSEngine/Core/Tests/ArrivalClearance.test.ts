@@ -1,0 +1,67 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { IsArrivalClear, type ArrivalSweep } from "../Source/Modules/Physics/ArrivalClearance";
+
+const sweep: ArrivalSweep = {
+	vertices: [], origin: [0, 0, 1], direction: [0, 0, -1],
+	distance: 1, radius: 0.1,
+};
+
+class QueryWorker extends EventTarget {
+	public readonly postMessage = vi.fn();
+	public readonly terminate = vi.fn();
+}
+
+function StubWorker() {
+	const worker = new QueryWorker();
+	const create = vi.fn( class {
+		public constructor() {
+			return worker;
+		}
+	} );
+	vi.stubGlobal( "Worker", create );
+	return { worker, create };
+}
+
+afterEach( () => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+} );
+
+it( "skips worker startup for an already cancelled request", async () => {
+	const { create } = StubWorker();
+	const reason = new Error( "cancelled before start" );
+	await expect( IsArrivalClear( sweep, AbortSignal.abort( reason ) ) )
+		.rejects.toBe( reason );
+	expect( create ).not.toHaveBeenCalled();
+} );
+
+it( "terminates the worker on cancellation in flight", async () => {
+	const { worker } = StubWorker();
+	const controller = new AbortController();
+	const result = IsArrivalClear( sweep, controller.signal );
+	const reason = new Error( "cancelled" );
+	controller.abort( reason );
+
+	await expect( result ).rejects.toBe( reason );
+	expect( worker.terminate ).toHaveBeenCalledOnce();
+} );
+
+it( "terminates an unresponsive worker on timeout", async () => {
+	vi.useFakeTimers();
+	const { worker } = StubWorker();
+	const result = IsArrivalClear( sweep );
+	const rejection = expect( result ).rejects.toThrow( "timed out" );
+	await vi.advanceTimersByTimeAsync( 30_000 );
+
+	await rejection;
+	expect( worker.terminate ).toHaveBeenCalledOnce();
+} );
+
+it( "rejects an invalid worker response and terminates the worker", async () => {
+	const { worker } = StubWorker();
+	const result = IsArrivalClear( sweep );
+	worker.dispatchEvent( new MessageEvent( "message", { data: null } ) );
+
+	await expect( result ).rejects.toThrow( "Invalid arrival response" );
+	expect( worker.terminate ).toHaveBeenCalledOnce();
+} );

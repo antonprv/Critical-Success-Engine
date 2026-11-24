@@ -76,7 +76,9 @@ it( "places the newly loaded player at the authored destination anchor", async (
 	source.Position.X = 2;
 	await expect( transitions.Traverse( "player", "next", prepare, signal ) )
 		.rejects.toThrow( "Arrival blocked" );
-	expect( canArrive ).toHaveBeenCalledExactlyOnceWith( "player", link.To, [3, -5, 4] );
+	expect( canArrive ).toHaveBeenCalledExactlyOnceWith(
+		"player", link.To, [3, -5, 4], signal,
+	);
 	expect( scenes.TryLoad ).not.toHaveBeenCalled();
 	await transitions.Traverse( "player", "next", prepare, signal );
 	expect( source.Teleport ).not.toHaveBeenCalled();

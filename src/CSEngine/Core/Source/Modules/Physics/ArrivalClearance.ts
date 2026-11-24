@@ -30,8 +30,8 @@ export async function IsArrivalClear(
 			result.reject( new Error( "Unreadable arrival worker response" ) );
 		} );
 		worker.addEventListener( "message", ( { data } ) => {
-			if ( typeof data.clear === "boolean" ) result.resolve( data.clear );
-			else result.reject( new Error( data.error ?? "Invalid arrival response" ) );
+			if ( typeof data?.clear === "boolean" ) result.resolve( data.clear );
+			else result.reject( new Error( data?.error ?? "Invalid arrival response" ) );
 		} );
 		worker.postMessage( { type: "arrival-sweep", sweep } );
 		return await result.promise;

@@ -20,6 +20,7 @@ export function PrepareAnchoredPlayerSceneTransition(
 	canArrive?: (
 		actorId: string, destination: TransitionEndpoint,
 		position: readonly [number, number, number],
+		signal: AbortSignal,
 	) => boolean | Promise<boolean>,
 ): PrepareTransition {
 	const reservations = new Set<string>();
@@ -52,7 +53,9 @@ export function PrepareAnchoredPlayerSceneTransition(
 					}
 					reservations.add( key );
 					reserved = true;
-					if ( canArrive && !await canArrive( id, link.To, arrival.position.ToTuple() ) ) {
+					if ( canArrive && !await canArrive(
+						id, link.To, arrival.position.ToTuple(), signal,
+					) ) {
 						throw new Error( `Arrival blocked for transition "${ link.Id }"` );
 					}
 					return arrival.position;
