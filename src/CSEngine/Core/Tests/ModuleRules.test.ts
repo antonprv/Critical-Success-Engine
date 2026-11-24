@@ -301,6 +301,28 @@ describe( "a build's rules", () => {
 		expect( [...rules.EnabledEngine].sort() ).toEqual( ["Engine", "CSRender", ...expected].sort() );
 	} );
 
+	it( "rejects missing and cyclic dependencies declared in game rule files", async () => {
+		const directory = Project( [
+			{ Name: "Starfall", Primary: true, Entry: "Source/StarfallModule.ts" },
+			{ Name: "Campaign", Entry: "Source/CampaignModule.ts" },
+		] );
+		const game = join( directory, "Source", "Starfall.Build.ts" );
+		const campaign = join( directory, "Source", "Campaign.Build.ts" );
+		Write( game, "export default { PrivateDependencies: [\"Unavailable\"] };" );
+		Write( campaign, "export default {};" );
+		const resolved = ResolveProject( directory, {
+			Registry: join( sandbox, "r.json" ), Default: "",
+		} );
+		await expect( ProjectRules( resolved, [], Web ) ).rejects.toThrow(
+			"Module \"Starfall\" depends on \"Unavailable\"",
+		);
+		Write( game, "export default { PrivateDependencies: [\"Campaign\"] };" );
+		Write( campaign, "export default { PublicDependencies: [\"Starfall\"] };" );
+		await expect( ProjectRules( resolved, [], Web ) ).rejects.toThrow(
+			"Circular module dependency: Starfall -> Campaign -> Starfall",
+		);
+	} );
+
 	it( "come with every game template, renamed with the new project", async () => {
 		const templates = resolve( import.meta.dirname, "../../../Templates" );
 		const games = ListTemplates( templates ).filter( ( template ) => template.Genre !== "Application" );
