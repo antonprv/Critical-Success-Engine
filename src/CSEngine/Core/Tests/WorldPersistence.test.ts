@@ -12,6 +12,37 @@ import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
 
+it( "commits one final autosave after an in-flight write", async () => {
+	vi.useFakeTimers();
+	try {
+		let finishWrite!: () => void;
+		const backend = new IndexedDbBackend( "world-exit-save", indexedDB, true );
+		const write = vi.spyOn( backend, "Write" ).mockImplementationOnce(
+			() => new Promise<void>( resolve => { finishWrite = resolve; } ),
+		);
+		const storage = new StorageSubsystem( backend );
+		const save = new SaveSubsystem( storage );
+		let progress = 1;
+		save.Register( "progress", () => progress );
+		const stop = save.StartAutosave( "auto", 100, vi.fn() );
+		await vi.advanceTimersByTimeAsync( 100 );
+		progress = 2;
+		const exit = stop( true );
+		expect( stop( true ) ).toBe( exit );
+		await vi.advanceTimersByTimeAsync( 500 );
+		expect( write ).toHaveBeenCalledTimes( 1 );
+		vi.useRealTimers();
+		finishWrite();
+		await exit;
+		expect( write ).toHaveBeenCalledTimes( 2 );
+		const restored = new SaveSubsystem( storage );
+		expect( await restored.Load( "auto" ) ).toBe( true );
+		expect( restored.Read( "progress" ) ).toBe( 2 );
+	} finally {
+		vi.useRealTimers();
+	}
+} );
+
 it( "retries autosave after failure, waits for writes and stops scheduling", async () => {
 	vi.useFakeTimers();
 	try {

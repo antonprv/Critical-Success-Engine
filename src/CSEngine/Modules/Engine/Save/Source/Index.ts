@@ -109,19 +109,28 @@ export class SaveSubsystem {
 		await this.storage.Write( id, [Version, name, Date.now(), pieces, preview] );
 	}
 
-	/** Schedules the next capture after the previous attempt has finished. */
+	/**
+	 * Schedules captures sequentially. An orderly exit can call and await
+	 * the returned function with true to commit a final checkpoint.
+	 */
 	public StartAutosave(
 		id: string,
 		intervalMs: number,
 		onError: ( error: unknown ) => void,
-	): () => void {
+	): ( saveOnExit?: boolean ) => Promise<void> {
 		if ( !Number.isSafeInteger( intervalMs ) || intervalMs < 1
 			|| intervalMs > 2_147_483_647 ) {
 			throw new RangeError( "Invalid autosave interval" );
 		}
 		let active = true;
-		let timer = setTimeout( Run, intervalMs );
+		let pending = Promise.resolve();
+		let finalSave: Promise<void> | undefined;
+		let timer = setTimeout( Tick, intervalMs );
 		const save = this;
+
+		function Tick(): void {
+			pending = Run();
+		}
 
 		async function Run(): Promise<void> {
 			try {
@@ -130,14 +139,18 @@ export class SaveSubsystem {
 				onError( error );
 			} finally {
 				if ( active ) {
-					timer = setTimeout( Run, intervalMs );
+					timer = setTimeout( Tick, intervalMs );
 				}
 			}
 		}
 
-		return () => {
+		return ( saveOnExit = false ) => {
 			active = false;
 			clearTimeout( timer );
+			if ( saveOnExit ) {
+				finalSave ??= pending.then( () => save.Save( id ) );
+			}
+			return finalSave ?? pending;
 		};
 	}
 
