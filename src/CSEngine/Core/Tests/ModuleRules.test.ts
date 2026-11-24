@@ -283,6 +283,7 @@ describe( "a build's rules", () => {
 					...All, "WorldData", "WorldRuntime", "AIFacts", "AIExecution",
 					"Navigation", "NavAir", "WorldPartition", "CompiledMaps",
 					"LevelTransitions", "BakedLighting", "WorldPersistence", "MapPhysics", "Storage",
+					"Save",
 				] );
 		},
 	);
@@ -290,6 +291,7 @@ describe( "a build's rules", () => {
 	it.each( [
 		["legacy", [], []],
 		["storage", ["Storage"], ["Storage"]],
+		["save", ["Save"], ["Storage", "Save"]],
 		["linear", ["MapPhysics", "BakedLighting"], ["Physics", "CompiledMaps", "WorldData", "WorldRuntime", "LevelTransitions", "BakedLighting", "MapPhysics"]],
 		["open-world", ["WorldPartition", "WorldPersistence", "Physics", "Navigation", "AIExecution"], ["Physics", "WorldData", "WorldRuntime", "WorldPartition", "WorldPersistence", "Navigation", "AIFacts", "AIExecution"]],
 		["air-only", ["NavAir"], ["Navigation", "NavAir"]],

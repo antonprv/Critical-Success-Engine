@@ -96,6 +96,9 @@ export const EngineAliases = {
 	"@cse/storage": resolve(
 		RootDirectory, "../Modules/Engine/Storage/Source/Index.ts",
 	),
+	"@cse/save": resolve(
+		RootDirectory, "../Modules/Engine/Save/Source/Index.ts",
+	),
 	"@cse/nav-air": resolve(
 		RootDirectory, "../Modules/Engine/NavAir/Source/Index.ts",
 	),

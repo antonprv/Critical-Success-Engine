@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { SaveSubsystem } from "@cse/save";
 import { StorageSubsystem } from "@cse/storage";
 import {
 	ReadWorldPositionSave,
@@ -10,6 +11,30 @@ import { Encode } from "../../Modules/Common/DataStream/Source/MessagePack.ts";
 import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
+
+it( "restores a world piece and keeps a committed save after capture fails", async () => {
+	const open = () => new SaveSubsystem( new StorageSubsystem(
+		new IndexedDbBackend( "world-save-record", indexedDB, true ),
+	) );
+	const save = open();
+	save.Register( "positions", async () => Array.from( WriteWorldPositionSave(
+		[{ ...door, position: [1, 2, 3] }],
+	) ) );
+	save.Register( "player", () => ({ level: 2 }) );
+	await save.Save( "first" );
+	save.Register( "broken", () => { throw new Error( "capture failed" ); } );
+	await expect( save.Save( "first" ) ).rejects.toThrow( "capture failed" );
+
+	const restored = open();
+	expect( restored.Read( "positions" ) ).toBeUndefined();
+	expect( await restored.Load( "first" ) ).toBe( true );
+	const positions = restored.Read( "positions" ) as number[];
+	expect( ReadWorldPositionSave( Uint8Array.from( positions ) )( door ) )
+		.toEqual( [1, 2, 3] );
+	expect( restored.Read( "player" ) ).toEqual( { level: 2 } );
+	expect( await restored.Load( "missing" ) ).toBe( false );
+	expect( restored.Read( "positions" ) ).toEqual( positions );
+} );
 
 it( "isolates world snapshots from other namespaces and legacy entries", async () => {
 	const backend = new IndexedDbBackend( "scoped-world-position", indexedDB, true );

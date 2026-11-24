@@ -23,6 +23,7 @@ const RuntimePackageNames = [
 	"WorldData", "WorldRuntime", "AIFacts", "AIExecution", "Navigation",
 	"NavAir", "WorldPartition", "CompiledMaps",
 	"LevelTransitions", "BakedLighting", "WorldPersistence", "MapPhysics", "Storage",
+	"Save",
 ];
 const RuntimePackages = RuntimePackageNames.map( ( Name ) => {
 	const directory = resolve( CoreSources, "../../Modules/Engine", Name );
