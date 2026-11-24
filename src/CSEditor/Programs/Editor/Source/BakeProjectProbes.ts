@@ -32,12 +32,14 @@ export async function SubmitProjectProbeBake(
 
 /** Runs the explicit editor bake operation with its selected map and settings. */
 export async function BakeProjectProbes(
-	renderer: RenderArgs[0], map: RenderArgs[1], mapPath: string,
+	renderer: RenderArgs[0], mapPath: string, maximumBytes: number,
 	options: RenderArgs[2], metadata: Metadata, signal?: AbortSignal,
 ): Promise<BakedLightingManifest> {
 	const { RenderMapProbeBake } = await import(
 		"../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts"
 	);
+	const { ReadProjectBakeMap } = await import( "./ReadProjectBakeMap.ts" );
+	const map = await ReadProjectBakeMap( mapPath, maximumBytes, signal );
 	const assets = await RenderMapProbeBake( renderer, map, options, signal );
 	return SubmitProjectProbeBake( mapPath, metadata, assets, signal );
 }
