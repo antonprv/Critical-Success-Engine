@@ -154,6 +154,7 @@ export class EditorForm extends Form {
 			if (typeof path === "string" && this.IsProbeBakeDocument(path)) this._continuousBake.Invalidate(path);
 		});
 		this._continuousBake.SetContinuous(this._continuousLighting);
+		void this.LoadLightingPreference();
 		this.On("CodeHost", "message", (message) => this.Status(String(message)));
 		this.On("BtnPlay", "click", () => void this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
@@ -283,6 +284,7 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		this._lightingPreferenceChanged = true;
 		this._continuousBake.SetContinuous(false);
 		this._probeBake?.abort();
 		this._keys.abort();
@@ -922,7 +924,7 @@ export class EditorForm extends Form {
 	private _probeBake?: AbortController;
 	private _backgroundBake = false;
 	private _viewportBusy = false;
-	private _continuousLighting = globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
+	private _continuousLighting = !this.LightingPreferenceHost() && globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
 	private readonly _continuousBake = new ContinuousProbeBake(async (path, signal) => {
 		this._backgroundBake = true;
 		this.BuildMenu(this.ThemeIndex());
@@ -944,9 +946,34 @@ export class EditorForm extends Form {
 		this._continuousBake.SetBusy(this._viewportBusy || !!this._probeBake || this._previewRun.State !== "stopped");
 	}
 
+	private _lightingPreferenceChanged = false;
+
+	private LightingPreferenceHost() {
+		return (globalThis as typeof globalThis & { cse?: {
+			lightingBake?: { Read(): Promise<boolean>; Write(continuous: boolean): Promise<void>; };
+		}; }).cse?.lightingBake;
+	}
+
+	private async LoadLightingPreference(): Promise<void> {
+		const host = this.LightingPreferenceHost();
+		if (!host) return;
+		try {
+			const continuous = await host.Read();
+			if (this._lightingPreferenceChanged) return;
+			this._continuousLighting = continuous;
+			this._continuousBake.SetContinuous(continuous);
+			this.BuildMenu(this.ThemeIndex());
+		} catch {
+			this.Status("Could not read the lighting bake preference.");
+		}
+	}
+
 	private ToggleContinuousLighting(): void {
+		this._lightingPreferenceChanged = true;
 		this._continuousLighting = !this._continuousLighting;
-		globalThis.localStorage?.setItem("cse-editor-continuous-lighting", String(this._continuousLighting));
+		const host = this.LightingPreferenceHost();
+		if (host) void host.Write(this._continuousLighting).catch(() => this.Status("Could not save the lighting bake preference."));
+		else globalThis.localStorage?.setItem("cse-editor-continuous-lighting", String(this._continuousLighting));
 		this._continuousBake.SetContinuous(this._continuousLighting);
 		this.BuildMenu(this.ThemeIndex());
 		this.Status(this._continuousLighting ? "Continuous lighting bake enabled." : "Manual lighting bake enabled.");

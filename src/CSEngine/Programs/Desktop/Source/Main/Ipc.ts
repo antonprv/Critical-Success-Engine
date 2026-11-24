@@ -43,6 +43,19 @@ async function Answer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>> {
 	}
 }
 
+export const LightingBakeChannels = {
+	Read: "editor:read-lighting-bake-mode",
+	Write: "editor:write-lighting-bake-mode",
+} as const;
+
+export function RegisterLightingBakeIpc(
+	ipc: Pick<IpcMain, "handle">,
+	preference: import("./LightingBakePreference").LightingBakePreference,
+): void {
+	ipc.handle(LightingBakeChannels.Read, () => Answer(() => preference.Read()));
+	ipc.handle(LightingBakeChannels.Write, (_event, continuous: boolean) => Answer(() => preference.Write(continuous)));
+}
+
 export const DesignerChannels = {
 	Components: "designer:components",
 	Open: "designer:open",

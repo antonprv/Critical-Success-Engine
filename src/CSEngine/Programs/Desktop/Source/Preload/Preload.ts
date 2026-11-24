@@ -5,7 +5,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import { ExposeWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/WindowChrome";
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
-import { DesignerChannels, ProjectChannels, SolutionChannels, type IpcResult } from "../Main/Ipc";
+import { DesignerChannels, LightingBakeChannels, ProjectChannels, SolutionChannels, type IpcResult } from "../Main/Ipc";
 
 /** Calls the main process; a failure comes back as an Error with the main process's own message. */
 async function Call<T>(channel: string, ...args: unknown[]): Promise<T> {
@@ -35,6 +35,10 @@ function Watch(project: string, changed: () => void): () => void {
 
 /** The pages see only this (window.cse), never Node or Electron: context isolation. */
 contextBridge.exposeInMainWorld("cse", {
+	lightingBake: {
+		Read: () => Call<boolean>(LightingBakeChannels.Read),
+		Write: (continuous: boolean) => Call<void>(LightingBakeChannels.Write, continuous),
+	},
 	projects: {
 		List: () => Call(ProjectChannels.List),
 		Templates: () => Call(ProjectChannels.Templates),

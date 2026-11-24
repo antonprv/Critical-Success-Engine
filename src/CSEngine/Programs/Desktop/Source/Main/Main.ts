@@ -10,7 +10,8 @@ import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { DesignerService } from "./DesignerService";
 import { CoreDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
-import { RegisterDesignerIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
+import { LightingBakePreference } from "./LightingBakePreference";
+import { RegisterDesignerIpc, RegisterLightingBakeIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
 import { ProjectRunner } from "./ProjectRunner";
 import { ProjectsService } from "./ProjectsService";
 import { SolutionService } from "./SolutionService";
@@ -150,6 +151,7 @@ export function StartDesktop(): void {
 		runner.Dispose();
 		solution.Dispose();
 	});
+	RegisterLightingBakeIpc(ipcMain, new LightingBakePreference(app.getPath("userData")));
 	RegisterProjectIpc(ipcMain, service, {
 		PickFolder: async () => {
 			const result = await dialog.showOpenDialog(browser!, { properties: ["openDirectory", "createDirectory"] });
