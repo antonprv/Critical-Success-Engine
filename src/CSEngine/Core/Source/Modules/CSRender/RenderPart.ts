@@ -21,6 +21,12 @@ export const Part = {
 		const csr = await import( "./CsrWorkerScene" );
 		const scene = await csr.CsrWorkerScene.Create( ...args );
 		const lighting = BakedLighting;
+		if ( lighting ) {
+			scene.LoadProbeLighting = async ( source, signal ) => lighting.LoadProbeField(
+				await scene.Models(), new URL( source.manifestUrl, self.location.href ),
+				source.expected, signal,
+			);
+		}
 
 		const registry = new csr.CsrRegistry(
 			scene.Csr,

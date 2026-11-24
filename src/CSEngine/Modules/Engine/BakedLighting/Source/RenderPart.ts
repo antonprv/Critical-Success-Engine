@@ -1,4 +1,4 @@
-import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector3 } from "three/webgpu";
+import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector3, type Texture } from "three/webgpu";
 import type { CsModels } from "../../CSRender/Source/CsModels";
 import {
 	DecodeBakedLightingTextures, ReadBakedLightingManifest,
@@ -47,7 +47,7 @@ export const Part = {
 				textures: manifest.textures.filter( texture => texture.path === field.path ),
 			}, expected, manifestUrl, signal,
 		);
-		const atlas = textures.get( field.path )!;
+		const atlas = textures.get( field.path )! as Texture;
 		const [width, height, depth] = field.size;
 		if ( !(atlas instanceof DataTexture) || atlas.type !== UnsignedByteType
 			|| atlas.format !== RGBAFormat || atlas.image.width !== width * (field.band === 1 ? 4 : 9)

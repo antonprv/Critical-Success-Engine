@@ -16,6 +16,7 @@ import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type { RenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
 	CameraPose,
+	ProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type {
 	MainToRenderMessage,
@@ -131,6 +132,41 @@ export class CsrWorkerScene implements WorkerScene {
 		this._renderer.Resize( width, height, ratio );
 		this.Csr.SetAspect( width / FMath.Max( 1, height ) );
 		this.Wake();
+	}
+
+	public LoadProbeLighting?: (
+		source: ProbeLightingSource, signal: AbortSignal,
+	) => Promise<NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>>;
+	private _probeRequest?: AbortController;
+	private _probeAtlas?: NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>["atlas"];
+
+	public SetProbeLighting( source?: ProbeLightingSource ): void {
+		this._probeRequest?.abort();
+		delete this._probeRequest;
+		this.Csr.SetProbeLighting( undefined );
+		this._probeAtlas?.dispose();
+		delete this._probeAtlas;
+		if ( !source || !this.LoadProbeLighting ) return;
+
+		const request = new AbortController();
+		this._probeRequest = request;
+		void this.LoadProbeLighting( source, request.signal ).then( probes => {
+			if ( request.signal.aborted ) {
+				probes.atlas.dispose();
+				return;
+			}
+			try {
+				this.Csr.SetProbeLighting( probes );
+				this._probeAtlas = probes.atlas;
+				this.Wake();
+			} catch ( error ) {
+				this.Csr.SetProbeLighting( undefined );
+				probes.atlas.dispose();
+				throw error;
+			}
+		} ).catch( error => {
+			if ( !request.signal.aborted ) console.warn( "Baked probe field failed to load", error );
+		} );
 	}
 
 	public SetClearColor( r: number, g: number, b: number ): void {

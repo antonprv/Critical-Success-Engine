@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RendererLike } from "@cse/render";
 import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
 import { Part } from "../Source/Modules/CSRender/RenderPart";
-import { AnimationClip, BoxGeometry, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, ObjectSpaceNormalMap, Texture, type MeshLambertNodeMaterial } from "three/webgpu";
+import { AnimationClip, BoxGeometry, DataTexture, Vector3, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, ObjectSpaceNormalMap, Texture, type MeshLambertNodeMaterial } from "three/webgpu";
 import { CsScene, GenerateGlsl1, GpuInstanceFloats, GpuInstanceUpload, type CsModel, type CsModels } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
@@ -1440,4 +1440,33 @@ describe( "the game's entities in CSRender", () => {
 		registry.Remove( 1 );
 		expect( scene.Has( 1 ) ).toBe( false );
 	} );
+} );
+
+
+it( "releases probe atlases on scene clear and discards late loads", async () => {
+	const scene = new CsrWorkerScene( { Backend: "WebGL1", Timer: null } as never, Init().canvas, () => undefined );
+	const bind = vi.spyOn( scene.Csr, "SetProbeLighting" );
+	const source = {
+		manifestUrl: "/room.cselight",
+		expected: { solver: "raster", quality: "Preview" as const,
+			hashes: { geometry: "", materials: "", lights: "", uv: "", settings: "" } },
+	};
+	const field = { size: [1, 1, 1] as const, band: 1 as const, origin: new Vector3(), spacing: new Vector3( 1, 1, 1 ) };
+	const atlas = new DataTexture();
+	const dispose = vi.spyOn( atlas, "dispose" );
+	scene.LoadProbeLighting = async () => ( { atlas, field } );
+	scene.SetProbeLighting( source );
+	await Promise.resolve();
+	expect( bind ).toHaveBeenLastCalledWith( { atlas, field } );
+	scene.SetProbeLighting();
+	expect( dispose ).toHaveBeenCalledOnce();
+
+	const late = new DataTexture();
+	const disposeLate = vi.spyOn( late, "dispose" );
+	scene.LoadProbeLighting = async () => ( { atlas: late, field } );
+	scene.SetProbeLighting( source );
+	scene.SetProbeLighting();
+	await Promise.resolve();
+	expect( disposeLate ).toHaveBeenCalledOnce();
+	expect( bind ).toHaveBeenLastCalledWith( undefined );
 } );

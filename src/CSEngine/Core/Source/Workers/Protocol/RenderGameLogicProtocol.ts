@@ -9,6 +9,8 @@ type Tuple3 = [number, number, number];
 /** slot, entity id, version, epoch, first raw/logical step, enabled. */
 export const PhysicsBindingStride = 7;
 
+export interface ProbeLightingSource extends Omit<SurfaceLightmap, "path"> {}
+
 export interface SurfaceLightmap {
 	manifestUrl: string;
 	path: string;
@@ -88,7 +90,7 @@ export type GameLogicToRenderMessage =
 	| { operation: RendOpType.ClearScene; }
 	| { operation: RendOpType.SetVisible; entityId: number; visible: boolean; }
 	| { operation: RendOpType.SetColor; entityId: number; color: Tuple3; }
-	| { operation: RendOpType.SetEnvironment; clearColor: Tuple3; }
+	| { operation: RendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: ProbeLightingSource; }
 	| { operation: RendOpType.Sync; token: number; shaders?: boolean; };
 
 export type RenderToGameLogicMessage =

@@ -9,6 +9,7 @@ import {
 	type CameraPose,
 	type GameLogicToRenderMessage,
 	type MeshDescriptor,
+	type ProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { BufferPool } from "../../Workers/Common/BufferPool";
 import {
@@ -160,8 +161,8 @@ export class RenderService {
 		this.Post( { operation: RendOpType.SetColor, entityId, color } );
 	}
 
-	public SetEnvironment( clearColor: Vec3Tuple ): void {
-		this.Post( { operation: RendOpType.SetEnvironment, clearColor } );
+	public SetEnvironment( clearColor: Vec3Tuple, probeLighting?: ProbeLightingSource ): void {
+		this.Post( { operation: RendOpType.SetEnvironment, clearColor, ...(probeLighting && { probeLighting }) } );
 	}
 
 	public ClearScene(): void {

@@ -187,7 +187,7 @@ export class SceneManager {
 		// epoch: render and physics drop the old scene's)
 		this._engine.Sdf.Load( manifest.sdf ?? null );
 		this._engine.Render.SetEnvironment(
-			manifest.clearColor ?? [0.08, 0.1, 0.14],
+			manifest.clearColor ?? [0.08, 0.1, 0.14], manifest.probeLighting,
 		);
 
 		const resets = Task.WhenAll( [

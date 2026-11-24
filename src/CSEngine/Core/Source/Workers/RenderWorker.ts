@@ -354,8 +354,10 @@ function HandleGameLogicMessage(
 			break;
 		case RendOp.SetEnvironment:
 			renderScene.SetClearColor( ...message.clearColor );
+			renderScene.SetProbeLighting?.( message.probeLighting );
 			break;
 		case RendOp.ClearScene:
+			renderScene.SetProbeLighting?.();
 			snapshots?.Clear();
 			registry.Clear();
 			renderStep = 0;
