@@ -1,5 +1,6 @@
 import {
 	CameraSectorMeshRenderer, CreateCompiledLevelMeshRenderer,
+	ExpandCompiledLevelTriangles,
 	ReadCompiledLevelGeometry,
 } from "@cse/compiled-maps";
 import { Encode } from "@cse/datastream";
@@ -36,6 +37,9 @@ it( "replaces a map mesh as the active camera crosses sector bounds", () => {
 	} );
 	const renderer = new CameraSectorMeshRenderer();
 	renderer.Geometry = ReadCompiledLevelGeometry( bytes, bytes.length );
+	expect( ExpandCompiledLevelTriangles( renderer.Geometry ) ).toEqual(
+		[...geometry.positions, 0, 1, 0, 1, 0, 0, 0, 0, 0],
+	);
 	const hash = "1".repeat( 64 );
 	renderer.Lightmap = {
 		manifestUrl: "/hall.cselight", path: "hall.ktx2",
