@@ -77,6 +77,12 @@ describe(
 );
 
 describe( "MessagePack: beyond the vectors", () => {
+	it( "rejects a truncated array and accepts the completed value", () => {
+		expect( () => Decode( Bytes( "92c0" ) ) )
+			.toThrow( "MessagePack array exceeds remaining bytes" );
+		expect( Decode( Bytes( "92c0c3" ) ) ).toEqual( [null, true] );
+	} );
+
 	it( "64-bit integers past 2^53 are bigints both ways", () => {
 		expect( Hex( Encode( 2n ** 63n ) ) ).toBe( "cf8000000000000000" );
 		expect( Hex( Encode( -( 2n ** 63n ) ) ) ).toBe( "d38000000000000000" );
