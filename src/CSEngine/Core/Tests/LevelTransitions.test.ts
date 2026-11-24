@@ -10,9 +10,15 @@ const link = {
 	To: { LocationId: "yard", AnchorId: "entry" },
 };
 
+function Deferred<T>() {
+	let release!: ( value: T ) => void;
+	const promise = new Promise<T>( resolve => { release = resolve; } );
+	return { promise, resolve: release };
+}
+
 it( "holds an arrival reservation until loading settles and releases on failure", async () => {
-	const load = Promise.withResolvers<boolean>();
-	const clearance = Promise.withResolvers<boolean>();
+	const load = Deferred<boolean>();
+	const clearance = Deferred<boolean>();
 	const canArrive = vi.fn().mockReturnValueOnce( clearance.promise )
 		.mockResolvedValue( true );
 	const player = { Position: new Vec3(), Teleport: vi.fn() };
@@ -156,7 +162,7 @@ it( "checks the current scene and reports a failed destination load", async () =
 it( "prepares the destination before committing and rejects overlap", async () => {
 	const transitions = new LevelTransitions( [link] );
 	const prepared = { Commit: vi.fn(), Cancel: vi.fn() };
-	const gate = Promise.withResolvers<typeof prepared>();
+	const gate = Deferred<typeof prepared>();
 	const prepare = vi.fn( () => gate.promise );
 	const signal = new AbortController().signal;
 	const traversal = transitions.Traverse( "actor", "next", prepare, signal );
