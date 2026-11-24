@@ -350,6 +350,17 @@ describe( "ProjectPlugin", () => {
 			)
 				.toBeUndefined();
 			expect( calls ).toHaveLength( 3 );
+			const lightBaker = resolve(
+				import.meta.dirname, "../../Modules/Editor/LightBaker/Source/CaptureMapProbe.ts",
+			);
+			await expect( plugin.resolveId.call(
+				{
+					resolve: async () => ( { id: lightBaker } ),
+					error: ( message: string ) => { throw new Error( message ); },
+				},
+				lightBaker,
+				fromProject,
+			) ).rejects.toThrow( "from the editor-only LightBaker" );
 		},
 	);
 
