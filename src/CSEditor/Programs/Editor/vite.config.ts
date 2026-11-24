@@ -62,18 +62,25 @@ export default defineConfig({
 const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
 const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");
 
-async function ReadProjectEngineModules(file: string | undefined, report: (message: string) => void): Promise<readonly string[]> {
+async function ReadProjectEngineModules(file: string | undefined): Promise<{
+	EngineModules: readonly string[];
+	ModuleRulesError?: string;
+}> {
 	if (file) {
 		try {
-			return await ProjectEngineModules({
+			const EngineModules = await ProjectEngineModules({
 				Request: file, Default: "", Target: "Game",
 				PluginsDirectories: [resolve(Engine, "Modules/Engine")],
 			}, "development")();
+			return { EngineModules };
 		} catch (error) {
-			report(String(error));
+			return {
+				EngineModules: [],
+				ModuleRulesError: error instanceof Error ? error.message : String(error),
+			};
 		}
 	}
-	return [];
+	return { EngineModules: [] };
 }
 
 /** Serves the open project's asset and source lists. Missing folder returns an empty project. */
@@ -136,8 +143,9 @@ function ProjectFiles() {
 			server.middlewares.use("/cse-project.json", async (_request, response) => {
 				response.setHeader("content-type", "application/json");
 				const project = ReadProject(ProjectRoot);
-				const EngineModules = await ReadProjectEngineModules(project.ProjectFile, (message) => server.config.logger.error(message));
-				response.end(JSON.stringify({ ...project, EngineModules }));
+				const rules = await ReadProjectEngineModules(project.ProjectFile);
+				if (rules.ModuleRulesError) server.config.logger.error(rules.ModuleRulesError);
+				response.end(JSON.stringify({ ...project, ...rules }));
 			});
 			server.middlewares.use("/cse-scene.json", (request, response) => {
 				response.setHeader("content-type", "application/json");
@@ -164,9 +172,8 @@ function ProjectFiles() {
 				try {
 					descriptor = ProjectDescriptorPath(readdirSync(ProjectRoot), process.env["CSE_EDITOR_DESCRIPTOR"]);
 				} catch { /* No open project directory. */ }
-				const modules = await ReadProjectEngineModules(descriptor ? resolve(ProjectRoot, descriptor) : undefined,
-					(message) => server.config.logger.error(message));
-				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents, modules) }));
+				const rules = await ReadProjectEngineModules(descriptor ? resolve(ProjectRoot, descriptor) : undefined);
+				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents, rules.EngineModules) }));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				if (request.method === "POST") {

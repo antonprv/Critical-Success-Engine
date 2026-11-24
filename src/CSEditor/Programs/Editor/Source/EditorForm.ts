@@ -1311,6 +1311,10 @@ export class EditorForm extends Form {
 		this.SetConsoleVisible(this._console);
 		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.58, 0.42, 0.05]);
 		this.Status(this._console ? "Console shown" : "Console hidden");
+		if (this._console) requestAnimationFrame(() => {
+			const output = document.querySelector<HTMLTextAreaElement>('[data-name="PageConsole"] textarea, textarea[data-name="PageConsole"]');
+			if (this._console && output) output.scrollTop = output.scrollHeight;
+		});
 	}
 
 	private SetConsoleVisible(visible: boolean): void {
@@ -1381,6 +1385,16 @@ export class EditorForm extends Form {
 
 	private Status(text: string): void {
 		this.Widget<StatusBarController>("Status").SetText(0, text);
+		this.AppendConsole(text);
+	}
+
+	/** Keeps the build diagnostics available after later editor status updates. */
+	public ReportModuleRulesError(details: string): void {
+		this.Status("Check the module rules. Open Console for details.");
+		this.AppendConsole(details);
+	}
+
+	private AppendConsole(text: string): void {
 		if (!text) return;
 		this._consoleLines.push(text);
 		if (this._consoleLines.length > 250) this._consoleLines.shift();

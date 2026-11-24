@@ -14,6 +14,7 @@ export async function main(): Promise<void> {
 		const project = await response.json() as {
 			Name?: string; Content?: string[]; Source?: string[]; ProjectFile?: string;
 			EngineModules?: string[];
+			ModuleRulesError?: string;
 		};
 		if (project.Name) ActiveEditor.ShowProject(
 			project.Name, project.Content ?? [], project.Source ?? [],
@@ -27,6 +28,7 @@ export async function main(): Promise<void> {
 			if (library.Types) ActiveEditor.UseTypes(library.Types);
 		}
 		if (ActiveEditor) await ActiveEditor.LoadFolders();
+		if (project.ModuleRulesError) ActiveEditor?.ReportModuleRulesError(project.ModuleRulesError);
 	} catch {
 		ActiveEditor?.ClearProject();
 	}
