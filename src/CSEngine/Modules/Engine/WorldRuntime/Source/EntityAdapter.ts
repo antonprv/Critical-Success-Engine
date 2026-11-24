@@ -14,12 +14,20 @@ import {
 import {
 	ToRuntimeScene,
 } from "../../../../Core/Source/Engine/Scenes/SceneCoordinates.ts";
-import { BuildSceneIndex } from "../../WorldData/Source/Index.ts";
+import {
+	BuildSceneIndex,
+	type WorldEntityAddress,
+} from "../../WorldData/Source/Index.ts";
 import type { WorldInstanceActivator } from "./Index.ts";
 
 export interface WorldEntityInstance {
 	find( localEntityId: string ): Entity | undefined;
 }
+
+/** Reads saved scene-local positions in the Blender basis. */
+export type WorldEntityPositionReader = (
+	address: Readonly<WorldEntityAddress>,
+) => readonly [number, number, number] | undefined;
 
 /**
  * Spawn authored entities in an existing ECS world at a game-logic boundary.
@@ -27,8 +35,9 @@ export interface WorldEntityInstance {
 export function CreateWorldEntityActivator(
 	world: EntityWorld,
 	resolveScene: ( sceneId: string ) => SceneManifest | undefined,
+	readPosition?: WorldEntityPositionReader,
 ): WorldInstanceActivator<WorldEntityInstance> {
-	return ( { placement, signal, coordinateVersion } ) => {
+	return ( { locationId, instanceId, placement, signal, coordinateVersion } ) => {
 		const source = resolveScene( placement.sceneId );
 
 		if ( source?.id !== placement.sceneId ) {
@@ -56,8 +65,16 @@ export function CreateWorldEntityActivator(
 		try {
 			for ( const [index, entity] of scene.entities.entries() ) {
 				signal.throwIfAborted();
+				const localEntityId = localEntityIds[index]!;
+				const saved = readPosition?.( {
+					locationId, instanceId, localEntityId,
+				} );
+
+				if ( saved && !saved.every( Number.isFinite ) ) {
+					throw new RangeError( `Invalid saved position for "${ localEntityId }"` );
+				}
 				const localPosition = Vec3.FromTuple(
-					entity.position ?? [0, 0, 0],
+					saved ?? entity.position ?? [0, 0, 0],
 				);
 				const localRotation = Quat.FromTuple(
 					entity.rotation ?? [0, 0, 0, 1],
@@ -65,7 +82,7 @@ export function CreateWorldEntityActivator(
 				const position = orientation.Rotate( localPosition )
 					.Add( origin );
 				const rotation = orientation.Mul( localRotation );
-				entities.set( localEntityIds[index]!, world.Spawn( {
+				entities.set( localEntityId, world.Spawn( {
 					...entity, position: position.ToTuple(),
 					rotation: rotation.ToTuple(),
 				} ) );
