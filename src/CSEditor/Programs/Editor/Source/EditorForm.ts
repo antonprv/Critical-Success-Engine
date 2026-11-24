@@ -1326,7 +1326,7 @@ export class EditorForm extends Form {
 		if (this._console) this.ScrollConsoleToLatest();
 	}
 
-	private _moduleSummary?: ProjectModuleSummary;
+	private _moduleSummary: ProjectModuleSummary | undefined;
 	private _moduleRuleFiles: readonly string[] = [];
 	private _moduleRefreshId = 0;
 
