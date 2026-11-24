@@ -282,13 +282,14 @@ describe( "a build's rules", () => {
 				.toEqual( [
 					...All, "WorldData", "WorldRuntime", "AIFacts", "AIExecution",
 					"Navigation", "NavAir", "WorldPartition", "CompiledMaps",
-					"LevelTransitions", "BakedLighting", "WorldPersistence", "MapPhysics",
+					"LevelTransitions", "BakedLighting", "WorldPersistence", "MapPhysics", "Storage",
 				] );
 		},
 	);
 
 	it.each( [
 		["legacy", [], []],
+		["storage", ["Storage"], ["Storage"]],
 		["linear", ["MapPhysics", "BakedLighting"], ["Physics", "CompiledMaps", "WorldData", "WorldRuntime", "LevelTransitions", "BakedLighting", "MapPhysics"]],
 		["open-world", ["WorldPartition", "WorldPersistence", "Physics", "Navigation", "AIExecution"], ["Physics", "WorldData", "WorldRuntime", "WorldPartition", "WorldPersistence", "Navigation", "AIFacts", "AIExecution"]],
 		["air-only", ["NavAir"], ["Navigation", "NavAir"]],

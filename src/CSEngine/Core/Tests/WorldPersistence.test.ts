@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { StorageSubsystem } from "@cse/storage";
 import {
 	ReadWorldPositionSave,
 	WorldPositionStore,
@@ -9,6 +10,23 @@ import { Encode } from "../../Modules/Common/DataStream/Source/MessagePack.ts";
 import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
+
+it( "isolates world snapshots from other namespaces and legacy entries", async () => {
+	const backend = new IndexedDbBackend( "scoped-world-position", indexedDB, true );
+	const storage = new StorageSubsystem( backend );
+	const world = storage.Scope( "world" );
+	const other = storage.Scope( "world:other" );
+	const store = new WorldPositionStore( world, "town" );
+	await backend.Write( "town", "legacy" );
+	await other.Write( "town", null );
+	await store.Save( [{ ...door, position: [1, 2, 3] }] );
+	expect( Object.keys( await world.Load() ) ).toEqual( ["town"] );
+	expect( ( await store.Load() )( door ) ).toEqual( [1, 2, 3] );
+	await world.Remove( "town" );
+	expect( ( await store.Load() )( door ) ).toBeUndefined();
+	expect( await other.Read( "town" ) ).toBeNull();
+	expect( await backend.Read( "town" ) ).toBe( "legacy" );
+} );
 
 it( "reads only the requested world snapshot from IndexedDB", async () => {
 	const backend = new IndexedDbBackend( "world-position-test", indexedDB, true );

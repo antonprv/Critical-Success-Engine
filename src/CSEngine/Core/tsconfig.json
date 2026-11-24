@@ -9,6 +9,7 @@
 			"@cse/map-physics": ["../Modules/Engine/MapPhysics/Source/Index.ts"],
 			"@cse/world-partition": ["../Modules/Engine/WorldPartition/Source/Index.ts"],
 			"@cse/world-persistence": ["../Modules/Engine/WorldPersistence/Source/Index.ts"],
+			"@cse/storage": ["../Modules/Engine/Storage/Source/Index.ts"],
 			"@cse/nav-air": ["../Modules/Engine/NavAir/Source/Index.ts"],
 			"@cse/navigation": ["../Modules/Engine/Navigation/Source/Index.ts"],
 			"@cse/ai-execution": ["../Modules/Engine/AIExecution/Source/Index.ts"],
