@@ -18,6 +18,34 @@ import { RendMesh } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 describe( "TransformStore - the poses in dense arrays", () => {
+	it.each( [false, true] )( "detaches pose views (legacy=%s)", legacy => {
+		const store = new TransformStore();
+		const transform = new Transform( store );
+		const at = transform.Slot * PoseStride;
+		const position = new StoredVec3( store, at, legacy );
+		const rotation = new StoredQuat( store, at + 3, legacy );
+		const q = Math.SQRT1_2;
+		transform.Position.Set( 2, 3, 5 );
+		transform.Rotation.Set( 0, 0, q, q );
+
+		position.Detach();
+		rotation.Detach();
+
+		expect( position.ToTuple() ).toEqual( legacy ? [2, 5, -3] : [2, 3, 5] );
+		expect( rotation.ToTuple() )
+			.toEqual( legacy ? [0, q, 0, q] : [0, 0, q, q] );
+		position.Set( 7, 11, 13 );
+		rotation.Set( 1, 0, 0, 0 );
+		expect( transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
+		expect( transform.Rotation.ToTuple() ).toEqual( [0, 0, q, q] );
+		transform.Release();
+		const replacement = new Transform( store );
+		expect( replacement.Slot * PoseStride ).toBe( at );
+		replacement.Position.Set( 17, 19, 23 );
+		expect( position.ToTuple() ).toEqual( [7, 11, 13] );
+		expect( rotation.ToTuple() ).toEqual( [1, 0, 0, 0] );
+	} );
+
 	it( "notifies only interpolation transitions, including release", () => {
 		const store = new TransformStore();
 		const transform = new Transform( store );
