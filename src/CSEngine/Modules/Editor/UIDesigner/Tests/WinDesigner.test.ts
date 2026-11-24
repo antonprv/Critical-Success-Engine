@@ -428,6 +428,47 @@ describe("WinDesigner: live editing", () => {
 });
 
 describe("WinDesigner: menus, files, keys", () => {
+	it("hands embedded menu commands and themes to the host and removes replaced extensions", async () => {
+		const target = document.createElement("div");
+		target.id = "designer-host-menu";
+		document.body.append(target);
+		const look: ToolTheme = { Kit: WinKit.Classic, Theme: WinTheme.XpBlue, Tailwind: DefaultTailwindTheme };
+		const { wrapper } = Mount({
+			menuTarget: "#designer-host-menu", embeddedTheme: look,
+			menuExtensions: [
+				{ Id: "file", Label: "File", Items: [{ Id: "host-open", Label: "Open host project" }] },
+				{ Id: "tools", Label: "Tools", Items: [{ Id: "host-tool", Label: "Host tool" }] },
+				{ Id: "host-help", Label: "Host help" },
+			],
+		});
+		const click = async (selector: string, label: string) => {
+			const item = [...target.querySelectorAll<HTMLElement>(selector)].find(element => element.textContent?.trim() === label);
+			expect(item).toBeDefined();
+			item!.click();
+			await nextTick();
+		};
+		try {
+			expect(wrapper.find(".win-designer__look").exists()).toBe(false);
+			await click(".win-menubar__item", "Tools");
+			await click(".win-menu__item", "Host tool");
+			await click(".win-menubar__item", "File");
+			await click(".win-menu__item", "Open host project");
+			expect(wrapper.emitted("menuCommand")).toEqual([["host-tool"], ["host-open"]]);
+			await click(".win-menubar__item", "Theme");
+			await click(".win-menu__item", "Windows 98");
+			expect(wrapper.emitted("embeddedThemeChange")).toEqual([[expect.any(Number)]]);
+			await wrapper.setProps({ menuExtensions: [{ Id: "file", Label: "File" }] });
+			expect(target.textContent).not.toContain("Tools");
+			expect(target.textContent).not.toContain("Host help");
+			await click(".win-menubar__item", "File");
+			expect(target.textContent).not.toContain("Open host project");
+			expect(target.textContent).toContain("Save");
+		} finally {
+			wrapper.unmount();
+			target.remove();
+		}
+	});
+
 	it("menu and toolbar commands: new, undo, redo, duplicate, delete, design and preview", async () => {
 		const { wrapper, designer } = Mount();
 		const menu = async (top: number, item: string) => {

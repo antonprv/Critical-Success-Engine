@@ -86,6 +86,86 @@ describe("WinNodeEditor: variables", () => {
 });
 
 describe("WinNodeEditor", () => {
+	it("selects a marquee, toggles nodes, and deletes the selection as one undo step", async () => {
+		const { wrapper, designer } = Mount();
+		try {
+			const first = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Show, 40, 40, { Widget: "" });
+			const second = designer.AddGraphNode(GraphNodeKind.Action, ActionType.Hide, 100, 90, { Widget: "" });
+			const outside = designer.AddGraphNode(GraphNodeKind.Action, ActionType.GoBack, 500, 500, {});
+			await nextTick();
+			for (const node of [first, second, outside]) {
+				Object.defineProperties(wrapper.get(`[data-node="${node.Id}"]`).element, {
+					offsetLeft: { value: node.X }, offsetTop: { value: node.Y },
+					offsetWidth: { value: 40 }, offsetHeight: { value: 40 },
+				});
+			}
+			const canvas = wrapper.get(".win-nodes__canvas");
+			const selected = () => canvas.findAll(".win-nodes__node--selected").map(node => node.attributes("data-node"));
+			await canvas.trigger("keydown", { key: "Delete" });
+			expect(designer.Layout.Graph!.Nodes).toHaveLength(3);
+			await pointer(canvas.element, "pointerdown", { clientX: 200, clientY: 200 });
+			await pointer(window, "pointermove", { clientX: 20, clientY: 20 });
+			expect(canvas.find(".win-nodes__marquee").exists()).toBe(true);
+			expect(selected()).toEqual([first.Id, second.Id]);
+			await pointer(window, "pointerup");
+			expect(canvas.find(".win-nodes__marquee").exists()).toBe(false);
+			const header = canvas.get(`[data-node="${first.Id}"] .win-nodes__header`);
+			await pointer(header.element, "pointerdown", { shiftKey: true });
+			expect(selected()).toEqual([second.Id]);
+			await pointer(canvas.element, "pointerdown", { clientX: 20, clientY: 20, shiftKey: true });
+			await pointer(window, "pointermove", { clientX: 85, clientY: 85 });
+			await pointer(window, "pointerup");
+			expect(selected()).toEqual([first.Id, second.Id]);
+			await pointer(header.element, "pointerdown", { shiftKey: true });
+			expect(selected()).toEqual([second.Id]);
+			await pointer(header.element, "pointerdown", { shiftKey: true });
+			await pointer(header.element, "pointerdown");
+			await pointer(window, "pointermove", { clientX: 1 });
+			await pointer(window, "pointerup");
+			expect(first.X).toBe(40);
+			expect(selected()).toEqual([first.Id, second.Id]);
+			await header.trigger("dblclick");
+			expect(canvas.find('[data-group="back"]').exists()).toBe(false);
+			await canvas.get("[data-param]").trigger("keydown", { key: "Delete" });
+			expect(designer.Layout.Graph!.Nodes).toHaveLength(3);
+			await canvas.trigger("keydown", { key: "Delete" });
+			expect(designer.Layout.Graph!.Nodes.map(node => node.Id)).toEqual([outside.Id]);
+			designer.Undo();
+			expect(designer.Layout.Graph!.Nodes.map(node => node.Id)).toEqual([first.Id, second.Id, outside.Id]);
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
+	it("creates the widget event at a valid drop and ignores an unknown widget", async () => {
+		const { wrapper, designer } = Mount();
+		try {
+			const widget = designer.Add(WidgetType.Button);
+			await nextTick();
+			const canvas = wrapper.get(".win-nodes__canvas").element;
+			const send = (type: string, name: string) => {
+				const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 48, clientY: 64 });
+				Object.defineProperty(event, "dataTransfer", { value: {
+					types: ["application/x-cse-ui-widget"],
+					getData: (format: string) => format === "application/x-cse-ui-widget" ? name : "",
+				} });
+				canvas.dispatchEvent(event);
+				return event.defaultPrevented;
+			};
+			expect(send("dragover", widget.Name)).toBe(true);
+			expect(send("drop", "Missing")).toBe(false);
+			expect(designer.Layout.Graph?.Nodes ?? []).toEqual([]);
+			expect(send("drop", widget.Name)).toBe(true);
+			await nextTick();
+			expect(designer.Layout.Graph!.Nodes).toMatchObject([
+				{ Kind: GraphNodeKind.Event, Type: "click", X: 48, Y: 64, Params: { Widget: widget.Name } },
+			]);
+			expect(document.activeElement).toBe(canvas);
+		} finally {
+			wrapper.unmount();
+		}
+	});
+
 	it("+ Event adds an event for the selected widget (else the first one with behaviour); + Action adds the chosen action", async () => {
 		const { wrapper, designer } = Mount();
 		designer.Add(WidgetType.Image);
@@ -334,7 +414,20 @@ describe("node scripting in the designer", () => {
 		expect(wrapper.find(".win-designer__code").exists()).toBe(false);
 		const generatedCode = wrapper.findAll("button").find((button) => button.text() === "Generated code")!;
 		await generatedCode.trigger("click");
+		const item = wrapper.findAll(".win-designer__tree-item").find(entry => entry.text() === "Button1");
+		expect(item?.attributes("draggable")).toBe("true");
+		const payload = new Map<string, string>();
+		const drag = new Event("dragstart", { bubbles: true });
+		Object.defineProperty(drag, "dataTransfer", { value: { setData: payload.set.bind(payload) } });
+		item!.element.dispatchEvent(drag);
+		expect(payload.get("application/x-cse-ui-widget")).toBe("Button1");
+		const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 48, clientY: 64 });
+		Object.defineProperty(drop, "dataTransfer", { value: { getData: payload.get.bind(payload) } });
+		wrapper.get(".win-nodes__canvas").element.dispatchEvent(drop);
+		await nextTick();
+		expect(designer.Layout.Graph!.Nodes).toHaveLength(1);
 		await wrapper.get('[data-add="event"]').trigger("click");
+		expect(designer.Layout.Graph!.Nodes).toHaveLength(2);
 		expect(wrapper.get(".win-designer__code").text()).toContain('this.On("Button1", "click", () => {');
 		await wrapper.get('[data-view="canvas"]').trigger("click");
 		expect(wrapper.get(".win-designer__canvas").isVisible()).toBe(true);

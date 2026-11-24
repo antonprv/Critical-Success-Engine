@@ -206,7 +206,8 @@ watch(() => props.menuExtensions, (extensions) => {
 	for (let i = menu.Items.length - 1; i >= 0; i--) {
 		const top = menu.Items[i]!;
 		if (extensionIds.has(top.Id)) menu.Items.splice(i, 1);
-		else if (top.Items) top.Items = top.Items.filter((item) => !extensionIds.has(item.Id));
+		// The designer's top-level entries are submenus. Standalone host entries are removed above.
+		else top.Items = top.Items!.filter((item) => !extensionIds.has(item.Id));
 	}
 	extensionIds.clear();
 	for (const extension of extensions ?? []) {
