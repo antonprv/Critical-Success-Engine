@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { searchForWorkspaceRoot, type Plugin, type UserConfig } from "vite";
+import { build, searchForWorkspaceRoot, type Plugin, type UserConfig } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	ProjectModuleSource,
@@ -31,6 +31,33 @@ function Write( path: string, text: string ): void {
 	mkdirSync( resolve( path, ".." ), { recursive: true } );
 	writeFileSync( path, text );
 }
+
+it.each( ["development", "test", "production"] )(
+	"applies the editor import boundary in a real Vite %s build",
+	async ( mode ) => {
+		const project = join( sandbox, "Boundary" );
+		const entry = join( project, "Game.ts" );
+		const engine = resolve( import.meta.dirname, ".." );
+		const panel = resolve(
+			engine, "../Modules/Editor/UIDesigner/Source/WinProjectPanel.vue",
+		).replaceAll( "\\", "/" );
+		Write( join( project, "Boundary.cseproject" ), JSON.stringify( {
+			FileVersion: 1, Name: "Boundary",
+			Modules: [{ Name: "Game", Primary: true, Entry: "Game.ts" }],
+		} ) );
+		Write( entry, `export { default } from ${ JSON.stringify( panel + "?raw" ) };` );
+		const bundle = ( Target: "Game" | "Editor" ) => build( {
+			configFile: false, root: project, mode, logLevel: "silent",
+			plugins: [ProjectPlugin( {
+				Request: project, Registry: join( sandbox, "registry.json" ),
+				Default: "", EngineRoot: engine, Target,
+			} )],
+			build: { write: false, lib: { entry, formats: ["es"], fileName: "panel" } },
+		} );
+		await expect( bundle( "Game" ) ).rejects.toThrow( "editor-only UIDesigner" );
+		await expect( bundle( "Editor" ) ).resolves.toBeDefined();
+	},
+);
 
 function MakeProject( name: string, withUi = true ): string {
 	const directory = join( sandbox, name );
