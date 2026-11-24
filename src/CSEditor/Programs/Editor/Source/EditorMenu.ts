@@ -71,6 +71,7 @@ export function BuildEditorMenu(
 		] },
 		{ Id: "tools", Label: "&Tools", Items: [
 			{ Id: "project-modules", Label: "Project &modules...", Disabled: !state.ModulesAvailable },
+			{ Id: "select-modules", Label: "&Select modules...", Disabled: !state.ModulesAvailable },
 			{ Id: "tool-design", Label: "&UI Designer..." },
 			{ Id: "tool-code", Label: "&Code..." },
 			...state.Plugins.map((plugin) => ({ Id: `tool-plugin-${plugin.Id}`, Label: `${plugin.Label}...`, Disabled: !plugin.Enabled })),

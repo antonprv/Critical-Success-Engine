@@ -22,7 +22,9 @@ function OnKeyDown(event: KeyboardEvent): void {
 
 <template>
 	<label class="win-checkbox" :class="{ 'win-checkbox--disabled': !c.Enabled }" @click.prevent="c.Toggle()">
-		<span role="checkbox" class="win-checkbox__box" :aria-checked="ariaChecked" :tabindex="c.Enabled ? 0 : -1" @keydown="OnKeyDown" />
+		<span role="checkbox" class="win-checkbox__box" :aria-label="c.Label || undefined"
+			:aria-checked="ariaChecked" :aria-disabled="!c.Enabled"
+			:tabindex="c.Enabled ? 0 : -1" @keydown="OnKeyDown" />
 		<span class="win-checkbox__label">{{ c.Label }}</span>
 	</label>
 </template>

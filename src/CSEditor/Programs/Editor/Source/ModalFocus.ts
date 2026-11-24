@@ -13,7 +13,8 @@ export function FocusModal(dialog: UiDocument, name: string, save?: () => void):
 	const controls = (): HTMLElement[] => [...root()?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary, [tabindex="0"]') ?? []].filter((element) => element.getClientRects().length > 0);
 	void nextTick(() => {
 		const element = root();
-		element?.setAttribute("role", "dialog"); element?.setAttribute("aria-modal", "true"); element?.setAttribute("aria-label", dialog.Layout.Name);
+		const modal = element?.querySelector('[role="dialog"]') ?? element;
+		modal?.setAttribute("role", "dialog"); modal?.setAttribute("aria-modal", "true"); modal?.setAttribute("aria-label", dialog.Layout.Name);
 		controls()[0]?.focus();
 	});
 	window.addEventListener("keydown", (event) => {

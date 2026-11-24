@@ -11,6 +11,7 @@ import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes
 import { ModuleOfFile, ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { RulesFileOf, RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
 import { SummarizeProjectModules, type EditorProjectModules } from "./Source/ProjectModuleSummary.ts";
+import { ReadProjectModuleSelection, WriteProjectModuleSelection } from "./Source/ProjectModuleSelectionHost.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -90,6 +91,20 @@ function ProjectFiles() {
 		name: "cse-project-files",
 		configureServer(server) {
 			server.middlewares.use("/cse-probe-bake", ProbeBakeMiddleware(ProjectRoot));
+			server.middlewares.use("/cse-module-selection", async (request, response) => {
+				response.setHeader("content-type", "application/json");
+				const file = ReadProject(ProjectRoot).ProjectFile;
+				const plugins = [resolve(Engine, "Modules/Engine")];
+				const reply = (result) => {
+					response.statusCode = "Error" in result ? result.Code === "conflict" ? 409 : 422 : 200;
+					response.end(JSON.stringify(result));
+				};
+				if (request.method === "GET") reply(await ReadProjectModuleSelection(file, plugins));
+				else if (request.method === "POST") ReadJson(request, async (body) => {
+					reply(await WriteProjectModuleSelection(file, plugins, body && typeof body === "object" ? body : {}));
+				});
+				else { response.statusCode = 405; response.end(); }
+			});
 			server.middlewares.use("/cse-import-bundle", (request, response) => {
 				response.setHeader("content-type", "application/json");
 				if (request.method !== "POST") { response.statusCode = 405; response.end(); return; }

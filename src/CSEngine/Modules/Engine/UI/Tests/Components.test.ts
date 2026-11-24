@@ -102,6 +102,8 @@ describe("WinCheckBox", () => {
 		const controller = UseControl(new CheckBoxController({ Label: "Hidden files", ThreeState: true }));
 		const wrapper = mount(WinCheckBox, { props: { controller } });
 		const box = wrapper.get("[role=checkbox]");
+		expect(box.attributes("aria-label")).toBe("Hidden files");
+		expect(box.attributes("aria-disabled")).toBe("false");
 		expect(box.attributes("aria-checked")).toBe("false");
 		expect(wrapper.text()).toContain("Hidden files");
 		await wrapper.get(".win-checkbox").trigger("click");
@@ -117,6 +119,7 @@ describe("WinCheckBox", () => {
 		await nextTick();
 		expect(wrapper.get(".win-checkbox").classes()).toContain("win-checkbox--disabled");
 		expect(box.attributes("tabindex")).toBe("-1");
+		expect(box.attributes("aria-disabled")).toBe("true");
 		expect(mount(WinCheckBox).text()).toBe("");
 	});
 });

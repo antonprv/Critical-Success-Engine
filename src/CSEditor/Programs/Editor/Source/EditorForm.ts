@@ -334,6 +334,7 @@ export class EditorForm extends Form {
 		else if (item.Id === "continuous-lighting") this.ToggleContinuousLighting();
 		else if (item.Id === "cancel-lighting") this._probeBake?.abort();
 		else if (item.Id === "project-modules") this.ShowProjectModules();
+		else if (item.Id === "select-modules") this.SelectProjectModules();
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
@@ -649,9 +650,9 @@ export class EditorForm extends Form {
 		}
 	}
 
-	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>): void {
+	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>, width = window.innerWidth): void {
 		if (this._toolDocument && !this._toolDocument.Closed) return;
-		const layout = BuildToolWindowLayout(title, name, type, props, window.innerWidth, window.innerHeight);
+		const layout = BuildToolWindowLayout(title, name, type, props, Math.min(width, window.innerWidth), window.innerHeight);
 
 		void this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets)).then(() => { this._toolDocument = null; this._toolPluginId = ""; });
 		this._toolDocument = this.Document.Dialogs!.Open.at(-1)!.Document!;
@@ -1362,6 +1363,17 @@ export class EditorForm extends Form {
 			`Transitive and plugin dependencies: ${summary.Indirect.join(", ") || "None"}`,
 		].join("\n"));
 		this.ScrollConsoleToLatest();
+	}
+
+	private SelectProjectModules(): void {
+		if (!this._moduleSummary || (this._toolDocument && !this._toolDocument.Closed)) return;
+		const name = "RuntimeModules";
+		this.OpenToolDialog("Select modules", name, "project:ModuleSelectionPanel", {}, 656);
+		const tool = this._toolDocument!;
+		let busy = false;
+		tool.On(name, "busy", (value) => { busy = value === true; });
+		tool.On(name, "saved", () => { void this.RefreshProjectModules(); });
+		tool.Events.On("closing", (event) => { if (busy) event.Cancel(); });
 	}
 
 	private ScrollConsoleToLatest(): void {
