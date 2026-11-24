@@ -20,8 +20,10 @@ it( "publishes a probe bake received over HTTP and rejects malformed textures", 
 		const metadata = {
 			solver: "test", coverage: 1, quality: "Preview" as const,
 			hashes: { geometry: hash, materials: hash, lights: hash, uv: hash, settings: hash },
-			probeField: { textureIndex: 0, size: [1, 1, 1], origin: [0, 0, 0],
-				spacing: [1, 1, 1], band: 1, signedRange: 2 } as const,
+			probeField: {
+				textureIndex: 0, size: [1, 1, 1], origin: [0, 0, 0],
+				spacing: [1, 1, 1], band: 1, signedRange: 2,
+			} satisfies Parameters<typeof SubmitProjectProbeBake>[2]["probeField"],
 		};
 		const post = ( encoded: string ) => fetch( url, {
 			method: "POST", headers: { "content-type": "application/json" },

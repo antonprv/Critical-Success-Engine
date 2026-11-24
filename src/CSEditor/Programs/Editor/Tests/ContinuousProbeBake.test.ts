@@ -1,8 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { ContinuousProbeBake } from "../Source/ContinuousProbeBake.ts";
 
+function PendingBake(): { promise: Promise<void>; reject: (error: Error) => void; } {
+	let reject!: (error: Error) => void;
+	const promise = new Promise<void>((_resolve, fail) => { reject = fail; });
+	return { promise, reject };
+}
+
 it( "queues in Manual and drains cancelled work before starting a replacement", async () => {
-	const first = Promise.withResolvers<void>();
+	const first = PendingBake();
 	const bake = vi.fn<( path: string, signal: AbortSignal ) => Promise<void>>()
 		.mockReturnValueOnce( first.promise ).mockResolvedValue( undefined );
 	const failed = vi.fn();
@@ -26,7 +32,7 @@ it( "queues in Manual and drains cancelled work before starting a replacement", 
 } );
 
 it( "discards pending documents and cancels the active bake on project change", async () => {
-	const active = Promise.withResolvers<void>();
+	const active = PendingBake();
 	const bake = vi.fn<( path: string, signal: AbortSignal ) => Promise<void>>()
 		.mockReturnValueOnce( active.promise ).mockResolvedValue( undefined );
 	const failed = vi.fn();
