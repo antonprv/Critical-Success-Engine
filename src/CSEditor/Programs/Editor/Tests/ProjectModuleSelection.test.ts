@@ -14,8 +14,23 @@ it("changes only selected private dependencies and preserves other authored rule
 
 it("leaves conditional, computed and commented dependency rules for Code", () => {
 	for (const text of [
+		'const rules = {};',
+		'export = { PrivateDependencies: ["Physics"] };',
 		'export default () => ({ PrivateDependencies: ["Physics"] });',
 		'export default { ...base, PrivateDependencies: ["Physics"] };',
+		'export default { ["PrivateDependencies"]: ["Physics"] };',
+		'export default { PrivateDependencies: Physics };',
+		'export default { PrivateDependencies: [Physics] };',
+		'export default { PrivateDependencies: [], PrivateDependencies: ["Physics"] };',
 		'export default { PrivateDependencies: [/* required by tests */ "Physics"] };',
-	]) expect(ReadModuleSelection(text)).toBeUndefined();
+	]) {
+		expect(ReadModuleSelection(text)).toBeUndefined();
+		expect(UpdateModuleSelection(text, ["NavAir"], ["NavAir"])).toBeUndefined();
+	}
+});
+
+it("edits a literal wrapped in an assertion and preserves single-line source", () => {
+	const text = "export default ({ 'PublicDependencies': ['NavAir'] } as ModuleRules);";
+	expect(UpdateModuleSelection(text, ["Physics"], ["Physics"]))
+		.toBe('export default ({ PrivateDependencies: ["Physics"], \'PublicDependencies\': [\'NavAir\'] } as ModuleRules);');
 });
