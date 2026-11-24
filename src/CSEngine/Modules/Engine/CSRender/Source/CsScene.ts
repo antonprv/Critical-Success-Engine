@@ -250,6 +250,7 @@ export class CsScene {
 		this.Lights = new CsLights( this.Scene, this.Camera, _options.Basis );
 		this.Scene.add( this.StaticBundle );
 		this.SetClearColor( 0.08, 0.1, 0.14 );
+		this.SetProbeLighting( _options.ProbeLighting );
 		if ( _options.Basis === "blender" ) {
 			this.Camera.up.set( 0, 0, 1 );
 			this.Camera.position.set( 0, -13, 8 );
@@ -370,6 +371,34 @@ export class CsScene {
 		}
 	}
 
+	private _probeShading?: CsShading;
+
+	/** Replaces the scene's probe field. The caller owns both atlases. */
+	public SetProbeLighting( probes: CsSceneOptions["ProbeLighting"] ): void {
+		if ( this._probeShading ) {
+			this.RemoveShading( this._probeShading );
+			delete this._probeShading;
+		}
+		if ( !probes ) return;
+		const previous = new WeakMap<ThreeNodeMaterial, ThreeNodeMaterial["contextNode"]>();
+		const shading: CsShading = {
+			Apply( material ) {
+				if ( material instanceof ThreeNodeMaterial && material.lights ) {
+					previous.set( material, material.contextNode );
+					BindProbeField( material, probes.atlas, probes.field );
+				}
+			},
+			Remove( material ) {
+				if ( material instanceof ThreeNodeMaterial && previous.has( material ) ) {
+					material.contextNode = previous.get( material ) ?? null;
+					previous.delete( material );
+				}
+			},
+		};
+		this._probeShading = shading;
+		this.AddShading( shading );
+	}
+
 	/** Takes a shading off every material it shades. */
 	public RemoveShading( shading: CsShading ): void {
 		const index = this._shadings.indexOf( shading );
@@ -393,10 +422,6 @@ export class CsScene {
 	public Shaded<T extends Material>( material: T ): T {
 		if ( !this._shaded.has( material ) ) {
 			this._shaded.set( material, new Set() );
-			const probes = this._options.ProbeLighting;
-			if ( probes && material instanceof ThreeNodeMaterial && material.lights ) {
-				BindProbeField( material, probes.atlas, probes.field );
-			}
 		}
 		for ( const shading of this._shadings ) {
 			this.Shade( material, shading );
