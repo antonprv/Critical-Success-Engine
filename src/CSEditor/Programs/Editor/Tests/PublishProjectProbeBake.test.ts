@@ -10,13 +10,24 @@ it( "publishes beside a Content map and rejects paths outside Content", async ()
 	const root = await mkdtemp( join( tmpdir(), "cse-project-probes-" ) );
 	try {
 		const hash = "a".repeat( 64 );
-		const metadata = {
+		const withoutField = {
 			solver: "test", coverage: 1, quality: "Preview",
 			hashes: { geometry: hash, materials: hash, lights: hash, uv: hash, settings: hash },
+		} as const;
+		const metadata = {
+			...withoutField,
 			probeField: { textureIndex: 0, size: [1, 1, 1], origin: [0, 0, 0],
 				spacing: [1, 1, 1], band: 1, signedRange: 2 },
 		} as const;
 		const textures = [EncodeLightingTexture( 4, 1, new Uint8Array( 16 ) )];
+		for ( const [map, options] of [
+			["Other/hall.cselevelbin", metadata],
+			["Content/hall.cselevel", metadata],
+			["Content/hall.cselevelbin", withoutField],
+		] as const ) {
+			await expect( PublishProjectProbeBake( root, map, options, textures ) )
+				.rejects.toThrow( "Expected a compiled Content map and a probe bake" );
+		}
 		await expect( PublishProjectProbeBake( root, "Content/../map.cselevelbin", metadata, textures ) )
 			.rejects.toThrow( "Content directory" );
 		const result = await PublishProjectProbeBake( root, "Content/hall.cselevelbin", metadata, textures );
