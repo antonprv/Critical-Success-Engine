@@ -72,3 +72,4 @@ export function IsCurrentLighting(
 		&& bake.quality === expected.quality
 		&& LightingInputs.every( key => bake.hashes[key] === expected.hashes[key] );
 }
+export { LoadBakedLightingTextures } from "./LoadTextures.ts";

@@ -1,5 +1,7 @@
 import { IsCurrentLighting, ReadBakedLightingManifest } from "@cse/baked-lighting";
-import { expect, it } from "vitest";
+import { LoadBakedLightingTextures } from "@cse/baked-lighting";
+import { createHash } from "node:crypto";
+import { expect, it, vi } from "vitest";
 
 const hash = "a".repeat( 64 );
 const source = {
@@ -9,6 +11,37 @@ const source = {
 	},
 	textures: [{ path: "hall/probes.ktx2", hash }],
 } as const;
+
+it( "fetches relative payloads and rejects corrupted bytes before returning", async () => {
+	const bytes = Uint8Array.of(
+		0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 13, 10, 26, 10, 1,
+	);
+	const manifest = ReadBakedLightingManifest( JSON.stringify( {
+		...source, textures: [{
+			path: "hall/probes.ktx2",
+			hash: createHash( "sha256" ).update( bytes ).digest( "hex" ),
+		}],
+	} ) );
+	const fetchTexture = vi.fn( () => new Response( bytes ) );
+	vi.stubGlobal( "fetch", fetchTexture );
+	const url = new URL( "https://game.example/maps/bake.cselight" );
+	try {
+		await expect( LoadBakedLightingTextures( manifest, {
+			...source, quality: "Test",
+		}, url ) ).rejects.toThrow( "stale" );
+		expect( fetchTexture ).not.toHaveBeenCalled();
+		const loaded = await LoadBakedLightingTextures( manifest, source, url );
+		expect( new Uint8Array( loaded.get( "hall/probes.ktx2" )! ) ).toEqual( bytes );
+		expect( fetchTexture ).toHaveBeenCalledWith(
+			new URL( "hall/probes.ktx2", url ), undefined,
+		);
+		bytes[12] = 2;
+		await expect( LoadBakedLightingTextures( manifest, source, url ) )
+			.rejects.toThrow( "hash mismatch" );
+	} finally {
+		vi.unstubAllGlobals();
+	}
+} );
 
 it( "rejects stale inputs and mismatched quality", () => {
 	const bake = ReadBakedLightingManifest( JSON.stringify( source ) );
