@@ -3,6 +3,8 @@ import { RelightProbeCube } from "../../../Engine/CSRender/Source/RelightProbeFa
 import type { ProbeField } from "../../../Engine/CSRender/Source/SampleProbeField.ts";
 import { CaptureMaterialMapProbeCube } from "./CaptureMapProbe.ts";
 
+import { ProbeDepthMoments } from "./ProbeDepthMoments.ts";
+
 type CaptureArgs = Parameters<typeof CaptureMaterialMapProbeCube>;
 type LightArgs = Parameters<typeof RelightProbeCube>;
 
@@ -19,7 +21,7 @@ export async function SolveMapProbeGrid(
 	fallback: CaptureArgs[3], resolveAlbedo: CaptureArgs[4],
 	light: { towardLight: LightArgs[2]; irradiance: LightArgs[3]; },
 	signal?: AbortSignal,
-): Promise<ProbeField> {
+): Promise<ProbeField & { depthMoments?: readonly (Float32Array | undefined)[]; }> {
 	signal?.throwIfAborted();
 	const [width, height, depth] = grid.size;
 	const origin = grid.origin.clone(), spacing = grid.spacing.clone();
@@ -30,6 +32,7 @@ export async function SolveMapProbeGrid(
 		throw new RangeError( "Invalid map probe grid" );
 	}
 	const probes: (Float64Array | undefined)[] = [];
+	const depthMoments: (Float32Array | undefined)[] | undefined = grid.band === 2 ? [] : undefined;
 	const colors = new Map<string, Awaited<ReturnType<CaptureArgs[4]>>>();
 	for ( let z = 0; z < depth; z++ ) {
 		for ( let y = 0; y < height; y++ ) {
@@ -43,6 +46,7 @@ export async function SolveMapProbeGrid(
 						return colors.get( material );
 					}, signal,
 				);
+				const moments = depthMoments && ProbeDepthMoments( capture.size, faces );
 				let backfaces = 0;
 				for ( const { albedo } of faces ) {
 					for ( let alpha = 3; alpha < albedo.length; alpha += 4 ) {
@@ -53,11 +57,13 @@ export async function SolveMapProbeGrid(
 					}
 				}
 				// A majority of rays ending at backfaces indicates an enclosed probe.
-				probes.push( backfaces > 3 * capture.size ** 2 ? undefined : RelightProbeCube(
+				const enclosed = backfaces > 3 * capture.size ** 2;
+				depthMoments?.push( enclosed ? undefined : moments );
+				probes.push( enclosed ? undefined : RelightProbeCube(
 					capture.size, faces, light.towardLight, light.irradiance, grid.band,
 				) );
 			}
 		}
 	}
-	return { size: [width, height, depth], band: grid.band, probes };
+	return { size: [width, height, depth], band: grid.band, probes, ...(depthMoments && { depthMoments }) };
 }
