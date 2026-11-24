@@ -21,6 +21,8 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		throw new TypeError( "Invalid map version, level ID, or face list" );
 	}
 	const positions: number[] = [];
+	const lightmapUvs: number[] = [];
+	let hasLightmapUvs: boolean | undefined;
 	const indices: number[] = [];
 	const ids = new Set<string>();
 	const visibility = sectors === undefined && portals === undefined
@@ -32,7 +34,7 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	const triangleSectors: (string | null)[] = [];
 
 	for ( const face of faces ) {
-		const { id, vertices, sector } = RecordOf( face );
+		const { id, vertices, sector, lightmapUvs: faceUvs } = RecordOf( face );
 
 		if ( typeof id !== "string" || !id.trim() || ids.has( id ) ) {
 			throw new TypeError( `Invalid or duplicate map face ID "${ String( id ) }"` );
@@ -54,6 +56,21 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		}
 		ids.add( id );
 		const first = positions.length / 3;
+		hasLightmapUvs ??= faceUvs !== undefined;
+		if ( hasLightmapUvs !== (faceUvs !== undefined) ) {
+			throw new TypeError( `Inconsistent lightmap UVs on map face "${ id }"` );
+		}
+		if ( faceUvs !== undefined ) {
+			if ( !Array.isArray( faceUvs ) || faceUvs.length !== rounded.length / 3 * 2
+				|| !faceUvs.every( ( uv: unknown ) => (
+					typeof uv === "number" && uv >= 0 && uv <= 1
+				) ) ) {
+				throw new TypeError( `Invalid lightmap UVs on map face "${ id }"` );
+			}
+			for ( const uv of faceUvs ) {
+				lightmapUvs.push( Math.fround( uv ) );
+			}
+		}
 		for ( const coordinate of rounded ) {
 			positions.push( coordinate );
 		}
@@ -64,6 +81,7 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	}
 	return Encode( {
 		version: 1, levelId, positions, indices,
+		...(hasLightmapUvs ? { lightmapUvs } : {}),
 		...(visibility === undefined ? {} : { visibility }),
 		...(bounds === undefined ? {} : { sectorBounds: bounds }),
 		...(triangleSectors.some( sector => sector !== null )

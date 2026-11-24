@@ -12,6 +12,23 @@ import { CompileMapFile } from
 const face = { id: "wall", vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
 const source = { version: 1, levelId: "hall", faces: [face] };
 
+it( "preserves authored lightmap UVs through polygon triangulation", () => {
+	const quad = {
+		id: "floor", vertices: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+		lightmapUvs: [0, 0, 1, 0, 1, 1, 0, 1],
+	};
+	const compile = ( faces: unknown[] ) => CompileMap(
+		JSON.stringify( { ...source, faces } ),
+	);
+	const bytes = compile( [quad] );
+	const geometry = ReadCompiledLevelGeometry( bytes, bytes.length );
+	expect( CreateCompiledLevelMeshRenderer( geometry ).props.Mesh )
+		.toHaveProperty( "lightmapUvs", [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1] );
+	expect( () => compile( [quad, face] ) ).toThrow( 'face "wall"' );
+	expect( () => compile( [{ ...quad, lightmapUvs: [0, 1] }] ) )
+		.toThrow( 'face "floor"' );
+} );
+
 it( "selects connected and unassigned faces for a known view sector", () => {
 	const vertices = ( offset: number ) => face.vertices.map( n => n + offset );
 	const bytes = CompileMap( JSON.stringify( {
