@@ -1497,3 +1497,51 @@ it( "releases probe atlases on scene clear and discards late loads", async () =>
 	expect( disposeLate ).toHaveBeenCalledOnce();
 	expect( bind ).toHaveBeenLastCalledWith( undefined );
 } );
+
+it( "releases rejected probe atlases and ignores failure after cancellation", async () => {
+	const scene = new CsrWorkerScene( { Backend: "WebGL1", Timer: null } as never, Init().canvas, () => undefined );
+	const registry = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), false );
+	registry.Spawn( 1, { shape: RendMesh.Box, size: [1, 1, 1] }, [0, 0, 0, 0, 0, 0, 1] );
+	const source = {
+		manifestUrl: "/room.cselight",
+		expected: { solver: "raster", quality: "Preview" as const,
+			hashes: { geometry: "", materials: "", lights: "", uv: "", settings: "" } },
+	};
+	const atlas = new DataTexture();
+	const depth = new DataTexture();
+	const dispose = vi.spyOn( atlas, "dispose" );
+	const disposeDepth = vi.spyOn( depth, "dispose" );
+	const warn = vi.spyOn( console, "warn" ).mockImplementation( () => undefined );
+
+	try {
+		scene.LoadProbeLighting = async () => ( {
+			atlas,
+			field: {
+				size: [1, 1, 1], band: 1, origin: new Vector3(), spacing: new Vector3( 0, 1, 1 ),
+				visibility: { atlas: depth, far: 8 },
+			},
+		} );
+		scene.SetProbeLighting( source );
+		await vi.waitFor( () => expect( warn ).toHaveBeenCalledExactlyOnceWith(
+			"Baked probe field failed to load", new RangeError( "Probe spacing must be finite and positive" ),
+		) );
+		expect( dispose ).toHaveBeenCalledOnce();
+		expect( disposeDepth ).toHaveBeenCalledOnce();
+		scene.SetProbeLighting();
+		expect( dispose ).toHaveBeenCalledOnce();
+
+		scene.LoadProbeLighting = ( _, signal ) => new Promise(
+			( _, reject ) => signal.addEventListener( "abort", () => {
+				reject( new Error( "Cancelled load" ) );
+			}, { once: true } ),
+		);
+		scene.SetProbeLighting( source );
+		scene.SetProbeLighting();
+		await new Promise( resolve => setTimeout( resolve, 0 ) );
+		expect( warn ).toHaveBeenCalledOnce();
+	} finally {
+		scene.SetProbeLighting();
+		registry.Clear();
+		warn.mockRestore();
+	}
+} );
