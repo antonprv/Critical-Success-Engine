@@ -283,6 +283,31 @@ describe( "the project's virtual module", () => {
 } );
 
 describe( "ProjectPlugin", () => {
+	it( "classifies editor asset URLs at the Game transform boundary", () => {
+		const directory = MakeProject( "Starfall" );
+		const entry = join( directory, "Source", "StarfallModule.ts" );
+		const plugin = ProjectPlugin( {
+			Request: directory, Registry: join( sandbox, "r.json" ), Default: "", Target: "Game",
+		} );
+		const transform = plugin.transform as (
+			this: { error: ( message: string ) => never; }, code: string, id: string,
+		) => void;
+		const error = vi.fn( ( message: string ): never => {
+			throw new Error( message );
+		} );
+		const run = ( code: string ) => transform.call( { error }, code, entry );
+		const editor = resolve( import.meta.dirname, "../../Modules/Editor" );
+		const path = relative( dirname( entry ), editor ).replaceAll( "\\", "/" );
+
+		expect( () => run( `export default new URL(${ JSON.stringify( path ) }, import.meta.url);` ) )
+			.toThrow( "the editor-only module directory" );
+		error.mockClear();
+		run( "export default new URL('./local.txt', import.meta.url);" );
+		run( "export default new URL('https://example.test/file.txt', import.meta.url);" );
+		run( "export default new URL(assetName, import.meta.url);" );
+		expect( error ).not.toHaveBeenCalled();
+	} );
+
 	it(
 		"serves the virtual module and lets Vite read the project's folder",
 		async () => {
