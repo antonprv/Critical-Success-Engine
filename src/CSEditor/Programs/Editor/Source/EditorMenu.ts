@@ -10,6 +10,8 @@ const DefaultShortcuts = {
 
 interface MenuState {
 	SaveDisabled: boolean;
+	BakeDisabled?: boolean;
+	BakeRunning?: boolean;
 	DesignerDisabled: boolean;
 	HasSelection: boolean;
 	CanUndo: boolean;
@@ -30,6 +32,8 @@ export function BuildEditorMenu(
 		{ Id: "file", Label: "&File", Items: [
 			{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },
 			{ Id: "save-code", Label: "&Save", Shortcut: chord("save"), Disabled: state.SaveDisabled },
+			{ Id: "bake-lighting", Label: "Bake &lighting", Disabled: state.BakeDisabled ?? true },
+			{ Id: "cancel-lighting", Label: "Cancel lighting bake", Disabled: !state.BakeRunning },
 			{ Id: "scene-text", Label: "Scene as &text" },
 			{ Id: "design-window", Label: "Designer &window", Disabled: state.DesignerDisabled },
 		] },

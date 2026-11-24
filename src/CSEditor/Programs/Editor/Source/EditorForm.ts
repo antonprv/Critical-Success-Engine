@@ -278,6 +278,8 @@ export class EditorForm extends Form {
 	private BuildMenu(theme: number): void {
 		const items = BuildEditorMenu({
 			SaveDisabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current),
+			BakeDisabled: !this._codePath.toLowerCase().endsWith(".csebake") || !!this._probeBake,
+			BakeRunning: !!this._probeBake,
 			DesignerDisabled: this._designPath === "",
 			HasSelection: this._session.Selected !== "",
 			CanUndo: this._session.CanUndo(),
@@ -307,6 +309,8 @@ export class EditorForm extends Form {
 			if (this._space === "edit") void this.SaveScene();
 			else this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
 		}
+		else if (item.Id === "bake-lighting") void this.BakeLighting();
+		else if (item.Id === "cancel-lighting") this._probeBake?.abort();
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
@@ -834,7 +838,7 @@ export class EditorForm extends Form {
 			await this.OpenDesign(path);
 			return;
 		}
-		if (/\.(ts|cts|mts|cs|js|json|contract|cstables|csedata)$/i.test(path)) {
+		if (/\.(ts|cts|mts|cs|js|json|contract|cstables|csedata|csebake)$/i.test(path)) {
 			await this.OpenCode(path);
 			return;
 		}
@@ -883,6 +887,7 @@ export class EditorForm extends Form {
 	/** Loads a Source file into Monaco on the Code workspace. */
 	public async OpenCode(path: string): Promise<void> {
 		this._codePath = path;
+		this.BuildMenu(this.ThemeIndex());
 		this.OpenTool("code");
 		if (!this.WorkspaceOn("code")) return;
 		try {
@@ -894,6 +899,27 @@ export class EditorForm extends Form {
 			this.ShowCodeText(path, text);
 		} catch {
 			this.Status("That file could not be opened.");
+		}
+	}
+
+	private _probeBake?: AbortController;
+
+	private async BakeLighting(): Promise<void> {
+		if (this._probeBake || !this._codePath.toLowerCase().endsWith(".csebake")) return;
+		const path = this._codePath;
+		const request = new AbortController();
+		this._probeBake = request;
+		this.BuildMenu(this.ThemeIndex());
+		this.Status("Baking lighting from saved settings...");
+		try {
+			const { RunEditorProbeBake } = await import("./RunEditorProbeBake.ts");
+			await RunEditorProbeBake(path, request.signal);
+			this.Status("Lighting baked.");
+		} catch (error) {
+			this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
+		} finally {
+			delete this._probeBake;
+			this.BuildMenu(this.ThemeIndex());
 		}
 	}
 
