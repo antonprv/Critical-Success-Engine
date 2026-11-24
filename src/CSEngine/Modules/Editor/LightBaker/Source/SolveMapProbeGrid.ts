@@ -21,6 +21,7 @@ export async function SolveMapProbeGrid(
 	fallback: CaptureArgs[3], resolveAlbedo: CaptureArgs[4],
 	light: { towardLight: LightArgs[2]; irradiance: LightArgs[3]; },
 	signal?: AbortSignal,
+	yieldBetweenProbes?: () => Promise<void>,
 ): Promise<ProbeField & { depthMoments?: readonly (Float32Array | undefined)[]; }> {
 	signal?.throwIfAborted();
 	const [width, height, depth] = grid.size;
@@ -37,6 +38,8 @@ export async function SolveMapProbeGrid(
 	for ( let z = 0; z < depth; z++ ) {
 		for ( let y = 0; y < height; y++ ) {
 			for ( let x = 0; x < width; x++ ) {
+				if ( yieldBetweenProbes && probes.length > 0 ) await yieldBetweenProbes();
+				signal?.throwIfAborted();
 				const position = new Vector3( x, y, z ).multiply( spacing ).add( origin );
 				const faces = await CaptureMaterialMapProbeCube(
 					renderer, map, { ...capture, position }, fallback, async ( material, abort ) => {

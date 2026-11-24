@@ -11,6 +11,7 @@ export interface MapProbeBakeOptions {
 	light: SolveArgs[6];
 	signedRange: number;
 	maxTextureSize: number;
+	yieldBetweenProbes?: () => Promise<void>;
 }
 
 /** Captures and encodes probe assets without requiring filesystem access. */
@@ -23,6 +24,7 @@ export async function RenderMapProbeBake(
 	const spacing = grid.spacing.clone();
 	const field = await SolveMapProbeGrid(
 		renderer, map, { ...grid, origin, spacing }, capture, fallback, resolveAlbedo, light, signal,
+		options.yieldBetweenProbes,
 	);
 	signal?.throwIfAborted();
 	const textures = EncodeProbeBake( field, signedRange, maxTextureSize, field.depthMoments );
