@@ -46,6 +46,42 @@ export function CaptureMapProbeCube(
 	return CaptureMapProbeFaces( renderer, map, albedo, probe, CubeFaces, signal );
 }
 
+/** Resolves each referenced material once before capturing the probe cube. */
+export async function CaptureMaterialMapProbeCube(
+	renderer: ProbeFaceRenderer,
+	map: MapGeometry & Pick<CompiledLevelGeometry, "TriangleMaterials">,
+	probe: MapProbe,
+	fallback: Color,
+	resolveAlbedo: ( material: string, signal?: AbortSignal ) => Promise<Color | undefined>,
+	signal?: AbortSignal,
+): Promise<readonly MapProbeFace[]> {
+	signal?.throwIfAborted();
+	if ( !map.TriangleMaterials ) {
+		return CaptureMapProbeCube( renderer, map, fallback, probe, signal );
+	}
+
+	const resolved = new Map<string, Color>();
+	const albedo: Color[] = [];
+	for ( const material of map.TriangleMaterials ) {
+		if ( material === null ) {
+			albedo.push( fallback );
+			continue;
+		}
+		let color = resolved.get( material );
+		if ( !color ) {
+			color = await resolveAlbedo( material, signal );
+			signal?.throwIfAborted();
+			if ( !color ) {
+				throw new Error( `Missing map material "${ material }"` );
+			}
+			color = color.clone();
+			resolved.set( material, color );
+		}
+		albedo.push( color );
+	}
+	return CaptureMapProbeCube( renderer, map, albedo, probe, signal );
+}
+
 async function CaptureMapProbeFaces(
 	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: MapAlbedo,
 	probe: MapProbe, faces: readonly ProbeFace[], signal?: AbortSignal,
