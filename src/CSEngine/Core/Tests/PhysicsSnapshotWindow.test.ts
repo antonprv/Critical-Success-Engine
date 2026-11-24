@@ -103,6 +103,27 @@ function Pipeline( copied = false ) {
 }
 
 describe( "direct physics snapshot ownership", () => {
+	it( "rejects interpolation between snapshots with different bases", () => {
+		const { sender, window, Flush } = Pipeline();
+		const pose = Float64Array.of( 0, 42, 7, 1, 2, 3, 0, 0, 0, 1 );
+		expect( sender.SendPoses( 1, 1, pose.buffer ) ).toBe( true );
+		expect( sender.SendPoses( 2, 1, pose.buffer, "blender" ) ).toBe( true );
+		Flush();
+		const lease = window.Retain( 7 )!;
+
+		try {
+			expect( window.CheckTime( 7, lease.Epoch, 1.5 ) ).toBe( true );
+			expect( window.PreparePoses( 7, lease.Epoch, 1, 1 ) )
+				.not.toBeNull();
+			expect( window.PreparePoses( 7, lease.Epoch, 1, 1.5 ) ).toBeNull();
+			expect( window.PreparePoses( 7, lease.Epoch, 2, 2 ) )
+				.not.toBeNull();
+		} finally {
+			window.Release( 7 );
+			Flush();
+		}
+	} );
+
 	it( "samples Blender poses from legacy and native physics worlds in the same render basis", () => {
 		const { sender, window, Flush } = Pipeline();
 		const s = Math.SQRT1_2;

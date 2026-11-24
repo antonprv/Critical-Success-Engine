@@ -393,6 +393,7 @@ describe( "Versioned component properties", () => {
 					Comp( Hazard, { Enabled: true } ),
 					Comp( FallRespawn ),
 					Comp( PlatformMover, { Distance: 3 } ),
+					Comp( InitialVelocity, { Enabled: false } ),
 				] ),
 			);
 			expect( defaults.RequireComponent( Hazard ).SpawnPoint )
@@ -402,6 +403,9 @@ describe( "Versioned component properties", () => {
 			const mover = defaults.RequireComponent( PlatformMover );
 			expect( mover.Axis ).toEqual( [0, 0, 1] );
 			expect( mover.Distance ).toBe( 3 );
+			const velocity = defaults.RequireComponent( InitialVelocity );
+			expect( velocity.Velocity ).toEqual( [0, 0, 0] );
+			expect( velocity.Enabled ).toBe( false );
 		},
 	);
 
