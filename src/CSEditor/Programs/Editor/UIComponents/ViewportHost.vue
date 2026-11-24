@@ -24,8 +24,29 @@ const ViewportHost = defineComponent({
 		canPaste: { type: Boolean, default: false },
 		livePoses: { type: String, default: "[]" },
 	},
-	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap"],
+	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap", "interaction"],
 	setup(props, { emit }) {
+		const pointers = new Set<number>();
+		const keys = new Set<string>();
+		let wheelIdle: ReturnType<typeof setTimeout> | undefined;
+		let interacting = false;
+		const syncInteraction = (): void => {
+			const busy = props.active && (pointers.size > 0 || keys.size > 0 || wheelIdle !== undefined);
+			if (busy === interacting) return;
+			interacting = busy;
+			emit("interaction", busy);
+		};
+		const resetInteraction = (): void => {
+			pointers.clear();
+			keys.clear();
+			clearTimeout(wheelIdle);
+			wheelIdle = undefined;
+			syncInteraction();
+		};
+		const endPointer = (event: PointerEvent): void => {
+			pointers.delete(event.pointerId);
+			syncInteraction();
+		};
 		const note = ref("");
 		const transformHint = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
@@ -182,14 +203,14 @@ const ViewportHost = defineComponent({
 				theme.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
 			}
 		});
-		watch(() => props.active, () => open());
+		watch(() => props.active, (active) => { if (!active) resetInteraction(); void open(); });
 		watch(() => props.marks, () => view?.Sync(shown()));
 		watch(() => props.livePoses, () => view?.Sync(shown()));
 		watch(() => props.selected, () => refreshClips(true));
 		watch(() => [props.selected, props.tool, props.space, props.snap, snapOptions.value], configure);
 		watch(() => props.editorBackground, background);
 		watch(() => props.cameraRequest, (request) => frame(request.startsWith("selection:")));
-		onBeforeUnmount(() => { theme?.disconnect(); close(); });
+		onBeforeUnmount(() => { resetInteraction(); theme?.disconnect(); close(); });
 		return () => {
 			const visible = marks();
 			const selected = visible.find((mark) => mark.Name === props.selected);
@@ -200,6 +221,18 @@ const ViewportHost = defineComponent({
 			h("canvas", {
 				class: "editor-viewport__canvas",
 				"data-editor-viewport": "true",
+				onPointerdownCapture: (event: PointerEvent) => { pointers.add(event.pointerId); syncInteraction(); },
+				onPointerupCapture: endPointer,
+				onPointercancelCapture: endPointer,
+				onLostpointercapture: endPointer,
+				onKeydownCapture: (event: KeyboardEvent) => { keys.add(event.code); syncInteraction(); },
+				onKeyupCapture: (event: KeyboardEvent) => { keys.delete(event.code); syncInteraction(); },
+				onBlur: resetInteraction,
+				onWheelCapture: () => {
+					clearTimeout(wheelIdle);
+					wheelIdle = setTimeout(() => { wheelIdle = undefined; syncInteraction(); }, 200);
+					syncInteraction();
+				},
 				"data-tool": props.tool,
 				"data-space": props.space,
 				tabindex: 0,

@@ -196,6 +196,10 @@ export class EditorForm extends Form {
 			if (this._liveOverlay) return;
 			this.MoveEntity(String(payload));
 		});
+		this.On("ViewportHost", "interaction", (busy) => {
+			this._viewportBusy = busy === true;
+			this.SyncContinuousBake();
+		});
 		this.On("ViewportHost", "select", (name) => this.SelectEntity(String(name)));
 		this.On("ViewportHost", "transform", (payload) => {
 			if (this._liveOverlay) return;
@@ -917,6 +921,7 @@ export class EditorForm extends Form {
 
 	private _probeBake?: AbortController;
 	private _backgroundBake = false;
+	private _viewportBusy = false;
 	private _continuousLighting = globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
 	private readonly _continuousBake = new ContinuousProbeBake(async (path, signal) => {
 		this._backgroundBake = true;
@@ -936,7 +941,7 @@ export class EditorForm extends Form {
 	}
 
 	private SyncContinuousBake(): void {
-		this._continuousBake.SetBusy(!!this._probeBake || this._previewRun.State !== "stopped");
+		this._continuousBake.SetBusy(this._viewportBusy || !!this._probeBake || this._previewRun.State !== "stopped");
 	}
 
 	private ToggleContinuousLighting(): void {
