@@ -1,0 +1,89 @@
+import {
+	Decode,
+	Encode,
+} from "../../../Common/DataStream/Source/MessagePack.ts";
+import type { WorldEntityAddress } from "../../WorldData/Source/Index.ts";
+import type {
+	WorldEntityPositionReader,
+} from "../../WorldRuntime/Source/EntityAdapter.ts";
+
+export interface WorldPositionDelta extends WorldEntityAddress {
+	readonly position: readonly [number, number, number];
+}
+
+const Kind = "cse-world-positions";
+const Version = 1;
+
+function AddressKey(
+	{ locationId, instanceId, localEntityId }: WorldEntityAddress,
+) {
+	return JSON.stringify( [locationId, instanceId, localEntityId] );
+}
+
+function IsId( value: unknown ): value is string {
+	return typeof value === "string"
+		&& value.length > 0
+		&& value.trim() === value;
+}
+
+function ReadPositions( rows: readonly unknown[] ) {
+	const positions = new Map<string, WorldPositionDelta["position"]>();
+
+	for ( const row of rows ) {
+		if ( !Array.isArray( row ) || row.length !== 4 ) {
+			throw new Error( "Invalid world position row" );
+		}
+		const [locationId, instanceId, localEntityId, position] = row;
+
+		if ( !IsId( locationId ) || !IsId( instanceId )
+		|| !IsId( localEntityId )
+			|| !Array.isArray( position ) || position.length !== 3
+			|| ![position[0], position[1], position[2]].every(
+				Number.isFinite,
+			) ) {
+			throw new Error( "Invalid world position row" );
+		}
+		const key = AddressKey( { locationId, instanceId, localEntityId } );
+
+		if ( positions.has( key ) ) {
+			throw new Error( `Duplicate world position address ${ key }` );
+		}
+		positions.set(
+			key,
+			Object.freeze( [position[0], position[1], position[2]] ),
+		);
+	}
+
+	return positions;
+}
+
+/** Encode scene-local Blender positions for a save file. */
+export function WriteWorldPositionSave(
+	deltas: readonly WorldPositionDelta[],
+): Uint8Array {
+	const rows = deltas.map(
+		( { locationId, instanceId, localEntityId, position } ) => (
+			[locationId, instanceId, localEntityId, position]
+		),
+	);
+	ReadPositions( rows );
+
+	return Encode( [Kind, Version, rows] );
+}
+
+/**
+ * Decode once on load; the returned reader is ready for instance activation.
+ */
+export function ReadWorldPositionSave(
+	bytes: Uint8Array,
+): WorldEntityPositionReader {
+	const file = Decode( bytes );
+
+	if ( !Array.isArray( file ) || file.length !== 3 || file[0] !== Kind
+		|| file[1] !== Version || !Array.isArray( file[2] ) ) {
+		throw new Error( "Unsupported world position save" );
+	}
+	const positions = ReadPositions( file[2] );
+
+	return address => positions.get( AddressKey( address ) );
+}

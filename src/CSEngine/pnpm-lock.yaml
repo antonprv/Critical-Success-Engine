@@ -590,6 +590,8 @@ importers:
 
   Modules/Engine/WorldData: {}
 
+  Modules/Engine/WorldPersistence: {}
+
   Modules/Engine/WorldRuntime: {}
 
   Modules/Scripting:

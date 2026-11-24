@@ -87,6 +87,9 @@ export const EngineAliases = {
 	"@cse/world-partition": resolve(
 		RootDirectory, "../Modules/Engine/WorldPartition/Source/Index.ts",
 	),
+	"@cse/world-persistence": resolve(
+		RootDirectory, "../Modules/Engine/WorldPersistence/Source/Index.ts",
+	),
 	"@cse/nav-air": resolve(
 		RootDirectory, "../Modules/Engine/NavAir/Source/Index.ts",
 	),

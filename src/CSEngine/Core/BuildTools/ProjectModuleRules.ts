@@ -22,7 +22,7 @@ export const CoreSources = resolve(
 const RuntimePackageNames = [
 	"WorldData", "WorldRuntime", "AIFacts", "AIExecution", "Navigation",
 	"NavAir", "WorldPartition", "CompiledMaps",
-	"LevelTransitions", "BakedLighting",
+	"LevelTransitions", "BakedLighting", "WorldPersistence",
 ];
 const RuntimePackages = RuntimePackageNames.map( ( Name ) => {
 	const directory = resolve( CoreSources, "../../Modules/Engine", Name );
