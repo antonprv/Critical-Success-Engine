@@ -330,6 +330,55 @@ describe( "AudioService", () => {
 } );
 
 describe( "RenderService", () => {
+	it( "forwards baked lighting and shader sync", async () => {
+		const port = new FakePort();
+		const render = new RenderService(
+			asPort( port ), "https://example.test/game/",
+		);
+		const hash = "1".repeat( 64 );
+		const probeLighting = {
+			manifestUrl: "Content/hall.cselight",
+			expected: {
+				solver: "raster", quality: "Preview" as const,
+				hashes: {
+					geometry: hash, materials: hash, lights: hash,
+					uv: hash, settings: hash,
+				},
+			},
+		};
+		const mesh = {
+			shape: RendMesh.Triangles as const,
+			vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+		};
+		const lightmap = { ...probeLighting, path: "surface.ktx2" };
+		const pose = [0, 0, 0, 0, 0, 0, 1] as
+			Parameters<RenderService["Spawn"]>[2];
+		render.Spawn( 1, { ...mesh, lightmap }, pose, undefined, 0 );
+		render.Spawn( 2, mesh, [0, 0, 0, 0, 0, 0, 1] );
+		render.SetEnvironment( [0.1, 0.2, 0.3], probeLighting );
+		expect( port.sent[0] ).toMatchObject( {
+			slot: 0,
+			mesh: { lightmap: {
+				...lightmap,
+				manifestUrl: "https://example.test/game/Content/hall.cselight",
+			} },
+		} );
+		expect( port.sent[1] ).not.toHaveProperty( "mesh.lightmap" );
+		expect( port.sent[2] ).toEqual( {
+			operation: RendOpType.SetEnvironment,
+			clearColor: [0.1, 0.2, 0.3], probeLighting,
+		} );
+		expect( lightmap.manifestUrl ).toBe( "Content/hall.cselight" );
+		render.SpawnLegacy( 3, { ...mesh, lightmap }, pose, [1, 0, 0], 2 );
+		expect( port.sent[3] ).toMatchObject( { slot: 2, color: [1, 0, 0] } );
+		const ready = render.Sync( true );
+		expect( port.sent[4] ).toMatchObject( {
+			operation: RendOpType.Sync, token: 1, shaders: true,
+		} );
+		render.AcknowledgeSync( 1 );
+		await ready;
+	} );
+
 	it( "resolves model roots against the game page", () => {
 		const messages: GameLogicToRenderMessage[] = [];
 		const port = {
