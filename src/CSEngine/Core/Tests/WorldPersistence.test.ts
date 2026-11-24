@@ -9,8 +9,31 @@ import {
 import { expect, it, vi } from "vitest";
 import { Encode } from "../../Modules/Common/DataStream/Source/MessagePack.ts";
 import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
+import SaveModule from "../../Modules/Engine/Save/Source/SaveModule.ts";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
+
+it( "prepares the configured exit checkpoint through the Save module", async () => {
+	const backend = new IndexedDbBackend( "world-save-module-exit", indexedDB, true );
+	const storage = new StorageSubsystem( backend );
+	const save = new SaveSubsystem( storage );
+	const module = new SaveModule();
+	save.Register( "progress", () => 5 );
+	try {
+		module.StartAutosave( save, "disabled", 60_000, vi.fn(), false );
+		await module.PrepareForExit();
+		expect( await save.Load( "disabled" ) ).toBe( false );
+		module.ShutdownModule();
+
+		module.StartAutosave( save, "exit", 60_000, vi.fn() );
+		await module.PrepareForExit();
+		const restored = new SaveSubsystem( storage );
+		expect( await restored.Load( "exit" ) ).toBe( true );
+		expect( restored.Read( "progress" ) ).toBe( 5 );
+	} finally {
+		module.ShutdownModule();
+	}
+} );
 
 it( "allows a failed final checkpoint to be retried without restarting autosave", async () => {
 	const backend = new IndexedDbBackend( "world-exit-retry", indexedDB, true );
