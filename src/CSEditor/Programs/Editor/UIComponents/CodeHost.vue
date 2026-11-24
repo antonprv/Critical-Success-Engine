@@ -16,9 +16,9 @@ export default defineComponent({
 		path: { type: String, default: "", ui: "Path" },
 		saveRequest: { type: String, default: "", ui: "Save request" },
 	},
-	emits: ["message", "dirty"],
+	emits: ["message", "dirty", "saved"],
 	setup(props, { emit }) {
-		const session = new CodeSession(new ProjectCodeHost());
+		const session = new CodeSession(new ProjectCodeHost((path) => emit("saved", path)));
 		watch(() => session.State.Tabs.some((tab) => tab.Changed), (dirty) => emit("dirty", dirty));
 		const failed = ref("");
 		const save = async (): Promise<void> => {

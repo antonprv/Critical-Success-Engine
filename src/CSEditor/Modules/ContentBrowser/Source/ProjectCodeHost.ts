@@ -5,6 +5,8 @@ import type { CodeHost } from "../../../../CSEngine/Modules/Editor/UIDesigner/So
 
 /** Project documents shared by the editor's browser and Monaco workspace. */
 export class ProjectCodeHost implements CodeHost {
+	public constructor(private readonly onSaved?: (path: string) => void) {}
+
 	public async Files(): Promise<string[]> {
 		const response = await fetch("/cse-project.json");
 		if (!response.ok) throw new Error("The project could not be read.");
@@ -28,5 +30,6 @@ export class ProjectCodeHost implements CodeHost {
 		});
 		const result = await response.json() as { Error?: string; Path?: string; };
 		if (!response.ok || result.Path !== path) throw new Error(result.Error ?? "The file could not be saved.");
+		this.onSaved?.(path);
 	}
 }

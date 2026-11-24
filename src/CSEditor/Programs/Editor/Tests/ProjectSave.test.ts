@@ -41,7 +41,8 @@ describe("saving project documents", () => {
 			requests.push(JSON.parse(init.body as string));
 			return { ok: !refuse, json: async () => refuse ? { Error: "The file changed on disk." } : { Path: "Source/Player.ts" } };
 		}));
-		const host = new ProjectCodeHost();
+		const saved = vi.fn();
+		const host = new ProjectCodeHost(saved);
 		expect(await host.Files()).toEqual(["Content/Hud.ui.json", "Source/Player.ts"]);
 		await expect(host.Write("Source/Player.ts", "first")).rejects.toThrow("Open the file");
 		const session = new CodeSession(host);
@@ -54,9 +55,11 @@ describe("saving project documents", () => {
 		session.Edit("Source/Player.ts", "second");
 		expect(await session.Save()).toContain("changed on disk");
 		expect(session.Tab("Source/Player.ts")?.Changed).toBe(true);
+		expect(saved.mock.calls).toEqual([["Source/Player.ts"]]);
 		refuse = false;
 		session.Edit("Source/Player.ts", "third");
 		expect(await session.Save()).toBe("Saved Source/Player.ts");
 		expect(requests.map((request) => request.Expected)).toEqual(["original", "first", "first"]);
+		expect(saved.mock.calls).toEqual([["Source/Player.ts"], ["Source/Player.ts"]]);
 	});
 });
