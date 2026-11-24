@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { IsArrivalClear, type ArrivalSweep } from "../Source/Modules/Physics/ArrivalClearance";
+import {
+	IsArrivalClear,
+	type ArrivalSweep,
+} from "../Source/Modules/Physics/ArrivalClearance";
 
 const sweep: ArrivalSweep = {
 	vertices: [], origin: [0, 0, 1], direction: [0, 0, -1],
@@ -8,6 +11,7 @@ const sweep: ArrivalSweep = {
 
 class QueryWorker extends EventTarget {
 	public readonly postMessage = vi.fn();
+
 	public readonly terminate = vi.fn();
 }
 
@@ -57,28 +61,77 @@ it( "terminates an unresponsive worker on timeout", async () => {
 	expect( worker.terminate ).toHaveBeenCalledOnce();
 } );
 
-it( "rejects an invalid worker response and terminates the worker", async () => {
-	const { worker } = StubWorker();
-	const result = IsArrivalClear( sweep );
-	worker.dispatchEvent( new MessageEvent( "message", { data: null } ) );
+it(
+	"rejects an invalid worker response and terminates the worker",
+	async () => {
+		const { worker } = StubWorker();
+		const result = IsArrivalClear( sweep );
+		worker.dispatchEvent( new MessageEvent( "message", { data: null } ) );
 
-	await expect( result ).rejects.toThrow( "Invalid arrival response" );
-	expect( worker.terminate ).toHaveBeenCalledOnce();
-} );
+		await expect( result ).rejects.toThrow( "Invalid arrival response" );
+		expect( worker.terminate ).toHaveBeenCalledOnce();
+	},
+);
 
-it( "releases the worker, abort listener and timer when sending the request fails", async () => {
+it.each( [true, false] )(
+	"returns the worker's clearance result %s",
+	async clear => {
+		vi.useFakeTimers();
+		const { worker } = StubWorker();
+		const result = IsArrivalClear( sweep );
+		expect( worker.postMessage ).toHaveBeenCalledExactlyOnceWith( {
+			type: "arrival-sweep", sweep,
+		} );
+		worker.dispatchEvent(
+			new MessageEvent( "message", { data: { clear } } ),
+		);
+		await expect( result ).resolves.toBe( clear );
+		expect( worker.terminate ).toHaveBeenCalledOnce();
+		expect( vi.getTimerCount() ).toBe( 0 );
+	},
+);
+
+it.each( [
+	["error", { message: "Could not load physics" }, "Could not load physics"],
+	["error", {}, "Arrival worker failed"],
+	["messageerror", {}, "Unreadable arrival worker response"],
+	["message", { data: { error: "Sweep failed" } }, "Sweep failed"],
+] )( "cleans up a failed %s response", async ( type, fields, message ) => {
 	vi.useFakeTimers();
 	const { worker } = StubWorker();
-	const controller = new AbortController();
-	const added = vi.spyOn( controller.signal, "addEventListener" );
-	const removed = vi.spyOn( controller.signal, "removeEventListener" );
-	const reason = new Error( "Cannot send arrival sweep" );
-	worker.postMessage.mockImplementationOnce( () => { throw reason; } );
-
-	await expect( IsArrivalClear( sweep, controller.signal ) ).rejects.toBe( reason );
-
-	expect( added ).toHaveBeenCalledWith( "abort", expect.any( Function ), { once: true } );
-	expect( removed ).toHaveBeenCalledWith( "abort", added.mock.calls[0]![1] );
+	const result = IsArrivalClear( sweep );
+	worker.dispatchEvent( Object.assign( new Event( type ), fields ) );
+	await expect( result ).rejects.toThrow( message );
 	expect( worker.terminate ).toHaveBeenCalledOnce();
 	expect( vi.getTimerCount() ).toBe( 0 );
 } );
+
+it(
+	"releases the worker, abort listener and timer when sending the request "
+		+ "fails",
+	async () => {
+		vi.useFakeTimers();
+		const { worker } = StubWorker();
+		const controller = new AbortController();
+		const added = vi.spyOn( controller.signal, "addEventListener" );
+		const removed = vi.spyOn( controller.signal, "removeEventListener" );
+		const reason = new Error( "Cannot send arrival sweep" );
+		worker.postMessage.mockImplementationOnce( () => {
+			throw reason;
+		} );
+
+		await expect( IsArrivalClear( sweep, controller.signal ) ).rejects
+			.toBe( reason );
+
+		expect( added )
+			.toHaveBeenCalledWith(
+				"abort",
+				expect.any( Function ),
+				{ once: true },
+			);
+		expect( removed )
+			.toHaveBeenCalledWith( "abort", added.mock.calls[0]![1] );
+		expect( worker.terminate ).toHaveBeenCalledOnce();
+		expect( vi.getTimerCount() ).toBe( 0 );
+	},
+);

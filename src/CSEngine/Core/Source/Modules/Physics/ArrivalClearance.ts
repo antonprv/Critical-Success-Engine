@@ -15,8 +15,10 @@ export async function IsArrivalClear(
 		new URL( "./ArrivalClearanceWorker.ts", import.meta.url ),
 		{ type: "module" },
 	);
-	let abort: (() => void) | undefined;
+	// The synchronous promise executor assigns this before starting the query.
+	let abort!: () => void;
 	let timeout: ReturnType<typeof setTimeout> | undefined;
+
 	try {
 		return await new Promise<boolean>( ( resolve, reject ) => {
 			abort = () => reject( signal?.reason );
@@ -31,14 +33,20 @@ export async function IsArrivalClear(
 				reject( new Error( "Unreadable arrival worker response" ) );
 			} );
 			worker.addEventListener( "message", ( { data } ) => {
-				if ( typeof data?.clear === "boolean" ) resolve( data.clear );
-				else reject( new Error( data?.error ?? "Invalid arrival response" ) );
+				if ( typeof data?.clear === "boolean" ) {
+					resolve( data.clear );
+				}
+				else {
+					reject(
+						new Error( data?.error ?? "Invalid arrival response" ),
+					);
+				}
 			} );
 			worker.postMessage( { type: "arrival-sweep", sweep } );
 		} );
 	} finally {
 		clearTimeout( timeout );
-		if ( abort ) signal?.removeEventListener( "abort", abort );
+		signal?.removeEventListener( "abort", abort );
 		worker.terminate();
 	}
 }
