@@ -12,6 +12,28 @@ import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
 
+it( "lists old and new saves, resumes the latest and deletes it", async () => {
+	const storage = new StorageSubsystem(
+		new IndexedDbBackend( "world-save-catalog", indexedDB, true ),
+	);
+	const save = new SaveSubsystem( storage );
+	expect( await save.LoadLatest() ).toBe( false );
+	await storage.Scope( "game-saves" ).Write( "old", [1, [["progress", 1]]] );
+	save.Register( "progress", () => 2 );
+	await save.Save( "new", "Town checkpoint" );
+	expect( await save.List() ).toEqual( [
+		{ id: "new", name: "Town checkpoint", savedAt: expect.any( Number ) },
+		{ id: "old", name: "old", savedAt: null },
+	] );
+	expect( await save.LoadLatest() ).toBe( true );
+	expect( save.Read( "progress" ) ).toBe( 2 );
+	await save.Delete( "new" );
+	expect( await save.Load( "new" ) ).toBe( false );
+	expect( save.Read( "progress" ) ).toBe( 2 );
+	expect( await save.LoadLatest() ).toBe( true );
+	expect( save.Read( "progress" ) ).toBe( 1 );
+} );
+
 it( "restores a world piece and keeps a committed save after capture fails", async () => {
 	const open = () => new SaveSubsystem( new StorageSubsystem(
 		new IndexedDbBackend( "world-save-record", indexedDB, true ),

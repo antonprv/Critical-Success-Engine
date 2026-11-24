@@ -5,7 +5,44 @@ import type {
 import type { StorageSubsystem } from "../../Storage/Source/Index.ts";
 
 type Capture = () => JsonValue | Promise<JsonValue>;
-const Version = 1;
+const Version = 2;
+
+export interface SaveSummary {
+	readonly id: string;
+	readonly name: string;
+	readonly savedAt: number | null;
+}
+
+function ParseSave( id: string, file: JsonValue ) {
+	if ( !Array.isArray( file ) ) {
+		throw new Error( "Unsupported save record" );
+	}
+	let name = id;
+	let savedAt: number | null = null;
+	let rows: JsonValue;
+	if ( file[0] === 1 && file.length === 2 ) {
+		rows = file[1];
+	} else if ( file[0] === Version && file.length === 4
+		&& typeof file[1] === "string" && typeof file[2] === "number"
+		&& Number.isSafeInteger( file[2] ) && file[2] >= 0 ) {
+		[, name, savedAt, rows] = file;
+	} else {
+		throw new Error( "Unsupported save record" );
+	}
+	if ( !Array.isArray( rows ) ) {
+		throw new Error( "Invalid save pieces" );
+	}
+	const pieces = new Map<string, JsonValue>();
+	for ( const piece of rows ) {
+		if ( !Array.isArray( piece ) || piece.length !== 2
+			|| typeof piece[0] !== "string" || !piece[0].trim()
+			|| pieces.has( piece[0] ) ) {
+			throw new Error( "Invalid save piece" );
+		}
+		pieces.set( piece[0], piece[1] );
+	}
+	return { summary: { id, name, savedAt } satisfies SaveSummary, pieces };
+}
 
 /** Collects registered pieces and persists each save with one storage write. */
 export class SaveSubsystem {
@@ -30,13 +67,31 @@ export class SaveSubsystem {
 		};
 	}
 
-	public async Save( id: string ): Promise<void> {
+	public async Save( id: string, name = id ): Promise<void> {
 		const pieces = await Promise.all(
 			Array.from( this.captures, async ( [key, capture] ) => (
 				[key, structuredClone( await capture() )] as JsonValue[]
 			) ),
 		);
-		await this.storage.Write( id, [Version, pieces] );
+		await this.storage.Write( id, [Version, name, Date.now(), pieces] );
+	}
+
+	public async List(): Promise<SaveSummary[]> {
+		const entries = await this.storage.Load();
+		return Object.entries( entries )
+			.map( ( [id, file] ) => ParseSave( id, file ).summary )
+			.sort( ( a, b ) => ( b.savedAt ?? -1 ) - ( a.savedAt ?? -1 )
+				|| a.id.localeCompare( b.id ) );
+	}
+
+	public async LoadLatest(): Promise<boolean> {
+		const [latest] = await this.List();
+		return latest ? this.Load( latest.id ) : false;
+	}
+
+	/** Removes the stored record. The current world remains loaded. */
+	public async Delete( id: string ): Promise<void> {
+		await this.storage.Remove( id );
 	}
 
 	/** Replaces the current set only after validating the complete record. */
@@ -45,20 +100,7 @@ export class SaveSubsystem {
 		if ( file === undefined ) {
 			return false;
 		}
-		if ( !Array.isArray( file ) || file.length !== 2 || file[0] !== Version
-			|| !Array.isArray( file[1] ) ) {
-			throw new Error( "Unsupported save record" );
-		}
-		const pieces = new Map<string, JsonValue>();
-		for ( const piece of file[1] ) {
-			if ( !Array.isArray( piece ) || piece.length !== 2
-				|| typeof piece[0] !== "string" || !piece[0].trim()
-				|| pieces.has( piece[0] ) ) {
-				throw new Error( "Invalid save piece" );
-			}
-			pieces.set( piece[0], piece[1] );
-		}
-		this.loaded = pieces;
+		this.loaded = ParseSave( id, file ).pieces;
 		return true;
 	}
 
