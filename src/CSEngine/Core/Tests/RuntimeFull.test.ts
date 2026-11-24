@@ -454,13 +454,13 @@ describe( "SceneManager - an SDF scene", () => {
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
 	} );
 
-	it(
-		"fails without spawning if SDF view preparation never acknowledges",
-		async () => {
+	it.each( [false, true] )(
+		"handles a late SDF view acknowledgement (arrives: %s)",
+		async ( acknowledges ) => {
 			vi.useFakeTimers();
 			SilenceConsole();
 			const harness = new Harness(
-				new SceneRegistry().Register( SdfScene() ),
+				new SceneRegistry().Register( SdfScene( [Ent( "A", [] )] ) ),
 			);
 			const boot = harness.runtime.Boot();
 
@@ -472,6 +472,25 @@ describe( "SceneManager - an SDF scene", () => {
 			}
 			harness.sdf.Receive( { Type: "loaded", Epoch: 1, Error: null } );
 			harness.sdf.Receive( { Type: "meshed", Epoch: 1 } );
+			if ( acknowledges ) {
+				await vi.advanceTimersByTimeAsync( 31_000 );
+				expect( harness.runtime.Context.World.FindByName( "A" ) )
+					.toBeUndefined();
+				const progress = messages( harness.ui, UiMsg.LoadProgress );
+				expect( progress.at( -1 ) ).toMatchObject( {
+					label: "Still preparing the SDF view…",
+				} );
+				for ( let i = 0; i < 10; i++ ) {
+					harness.AckSyncs();
+					await vi.advanceTimersByTimeAsync( 0 );
+				}
+				await boot;
+				expect( harness.runtime.Context.Scenes.CurrentSceneId )
+					.toBe( "sdf" );
+				expect( harness.runtime.Context.World.FindByName( "A" )?.Name )
+					.toBe( "A" );
+				return;
+			}
 			await vi.advanceTimersByTimeAsync( 300_000 );
 			await vi.advanceTimersByTimeAsync( 1_000 );
 			// The final barrier has the same deadline after startup.
@@ -480,6 +499,8 @@ describe( "SceneManager - an SDF scene", () => {
 			expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
 				.toMatchObject( { message: "The SDF view did not become ready in time." } );
 			expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
+			expect( harness.runtime.Context.World.FindByName( "A" ) )
+				.toBeUndefined();
 		},
 	);
 } );

@@ -57,6 +57,18 @@ describe( "InputService", () => {
 		)
 	);
 
+	it( "keeps held input when frame pause state is unchanged", () => {
+		const input = new InputService();
+		input.CapturePlayerInput = true;
+		key( input, "KeyW" );
+		input.SetFramePaused( false );
+		expect( input.IsKeyDown( "KeyW" ) ).toBe( true );
+		input.SetFramePaused( true );
+		input.SetFramePaused( false );
+		expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
+		expect( input.CapturePlayerInput ).toBe( true );
+	} );
+
 	it(
 		"reports nothing while input is not captured, and ignores events",
 		() => {
