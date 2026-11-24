@@ -2,8 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	join, relative, resolve, sep,
+	dirname, join, relative, resolve, sep,
 } from "node:path";
+import ts from "typescript";
 import {
 	searchForWorkspaceRoot, type Plugin,
 } from "vite";
@@ -102,6 +103,53 @@ const InsideSource = ( file: string, directory: string ): boolean => {
 
 	return path === root || path.startsWith( prefix );
 };
+
+function EditorToolOf( file: string ): string | undefined {
+	const directory = EditorDirectories.find(
+		( root ) => InsideSource( file, root ),
+	);
+
+	if ( !directory ) {
+		return undefined;
+	}
+	const path = relative( directory, file.split( /[?#]/ )[0]! );
+	const [tool, moduleName] = path.split( sep );
+
+	return ( tool === "Modules" || tool === "Programs" ? moduleName : tool )
+		|| "module directory";
+}
+
+function EditorAssetUrl( code: string, importer: string ): string | undefined {
+	const file = importer.split( /[?#]/ )[0]!;
+	const source = ts.createSourceFile( file, code, ts.ScriptTarget.Latest );
+
+	const visit = ( node: ts.Node ): string | undefined => {
+		if ( ts.isNewExpression( node )
+			&& ts.isIdentifier( node.expression )
+			&& node.expression.text === "URL"
+			&& node.arguments?.length === 2 ) {
+			const [url, base] = node.arguments;
+
+			if ( url && base && ts.isStringLiteralLike( url )
+				&& /^\.\.?\//.test( url.text )
+				&& ts.isPropertyAccessExpression( base )
+				&& base.name.text === "url"
+				&& ts.isMetaProperty( base.expression )
+				&& base.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+				&& base.expression.name.text === "meta" ) {
+				const asset = resolve( dirname( file ), url.text );
+				const tool = EditorToolOf( asset );
+
+				if ( tool ) {
+					return tool;
+				}
+			}
+		}
+		return ts.forEachChild( node, visit );
+	};
+
+	return visit( source );
+}
 
 /** The optional engine module a file is code of, or null. */
 export function ModuleOfFile( file: string ): string | null {
@@ -263,22 +311,13 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 					this.error( ModuleImportMessage( importer!, id, module ) );
 				}
 				if ( resolved ) {
-					const editorDirectory = target.Target === "Game"
-						? EditorDirectories.find(
-							( root ) => InsideSource( resolved.id, root ),
-						)
-						: undefined;
+					const tool = target.Target === "Game"
+						? EditorToolOf( resolved.id ) : undefined;
 
-					if ( editorDirectory ) {
-						const file = resolved.id.split( /[?#]/ )[0]!;
-						const path = relative( editorDirectory, file );
-						const [tool, moduleName] = path.split( sep );
-						const name = tool === "Modules" || tool === "Programs"
-							? moduleName : tool;
+					if ( tool ) {
 						this.error(
 							`${ importer } imports "${ id }"`
-							+ " from the editor-only "
-							+ ( name || "module directory" ),
+							+ ` from the editor-only ${ tool }`,
 						);
 					}
 					for ( const { Folder, Plugin } of installed ) {
@@ -307,6 +346,21 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				return resolved;
 			}
 			return undefined;
+		},
+		transform( code, id ) {
+			// Vite handles relative asset URLs without a resolveId hook.
+			if ( target.Target !== "Game" || !fromProjectOrPlugin( id )
+				|| !code.includes( "URL" ) || !code.includes( "import" ) ) {
+				return;
+			}
+			const tool = EditorAssetUrl( code, id );
+
+			if ( tool ) {
+				this.error(
+					`${ id } references an asset from `
+					+ `the editor-only ${ tool }`,
+				);
+			}
 		},
 		load: async ( id ) => {
 			if ( id.startsWith( `\0${ PartVirtualPrefix }` ) ) {

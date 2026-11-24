@@ -10,7 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { build, searchForWorkspaceRoot, type Plugin, type UserConfig } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -33,13 +33,15 @@ function Write( path: string, text: string ): void {
 }
 
 it.each(
-	["development", "test", "production"].flatMap( ( mode ) => [
-		[mode, "UIDesigner", "../Modules/Editor/UIDesigner/Source/WinProjectPanel.vue"],
-		[mode, "ContentBrowser", "../../CSEditor/Modules/ContentBrowser/Source/Folders.ts"],
-	] ),
+	["development", "test", "production"].flatMap( ( mode ) => (
+		["import", "asset URL"].flatMap( ( access ) => [
+			[mode, access, "UIDesigner", "../Modules/Editor/UIDesigner/Source/WinProjectPanel.vue"],
+			[mode, access, "ContentBrowser", "../../CSEditor/Modules/ContentBrowser/Source/Folders.ts"],
+		] )
+	) ),
 )(
-	"applies the editor import boundary in a real Vite %s build for %s",
-	async ( mode, tool, source ) => {
+	"applies the editor boundary in a real Vite %s build using %s for %s",
+	async ( mode, access, tool, source ) => {
 		const project = join( sandbox, "Boundary" );
 		const entry = join( project, "Game.ts" );
 		const engine = resolve( import.meta.dirname, ".." );
@@ -48,7 +50,10 @@ it.each(
 			FileVersion: 1, Name: "Boundary",
 			Modules: [{ Name: "Game", Primary: true, Entry: "Game.ts" }],
 		} ) );
-		Write( entry, `export { default } from ${ JSON.stringify( editorFile + "?raw" ) };` );
+		const assetPath = relative( dirname( entry ), editorFile ).replaceAll( "\\", "/" );
+		Write( entry, access === "import"
+			? `export { default } from ${ JSON.stringify( editorFile + "?raw" ) };`
+			: `export default new URL(${ JSON.stringify( assetPath ) }, import.meta.url);` );
 		const bundle = ( Target: "Game" | "Editor" ) => build( {
 			configFile: false, root: project, mode, logLevel: "silent",
 			plugins: [ProjectPlugin( {
@@ -59,6 +64,11 @@ it.each(
 		} );
 		await expect( bundle( "Game" ) ).rejects.toThrow( `editor-only ${ tool }` );
 		await expect( bundle( "Editor" ) ).resolves.toBeDefined();
+		if ( access === "asset URL" ) {
+			Write( join( project, "local.txt" ), "game asset" );
+			Write( entry, "export default new URL(\"./local.txt\", import.meta.url);" );
+			await expect( bundle( "Game" ) ).resolves.toBeDefined();
+		}
 	},
 );
 
