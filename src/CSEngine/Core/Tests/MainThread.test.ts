@@ -8,7 +8,7 @@
 // between DOM and workers, and worker creation.
 
 import { Notify } from "quasar";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { nextTick } from "vue";
 import { AudioPlayer } from "../Source/Audio/AudioPlayer";
 import { CreateUi } from "../Source/Ui/CreateUi";
@@ -1133,6 +1133,19 @@ describe( "AudioPlayer", () => {
 		expect( context.resumed ).toBe( 1 );
 	} );
 
+	it( "logs a rejected audio transition and ignores a repeated pause", async () => {
+		const log = SilenceConsole();
+		const { player, context } = Make();
+		context.suspend.mockRejectedValueOnce( new Error( "Playback unavailable" ) );
+		player.SetFramePaused( true );
+		player.SetFramePaused( true );
+		await Promise.resolve();
+		expect( context.suspend ).toHaveBeenCalledOnce();
+		expect( log.error.mock.calls.flat().map( String )
+			.join( " " ) )
+			.toContain( "[AudioPlayer] failed to change playback state" );
+	} );
+
 	it(
 		"Resume resumes the audio context (browsers start it suspended)",
 		() => {
@@ -1583,10 +1596,28 @@ describe( "App.ts (page bootstrap)", () => {
 		async () => {
 			document.body.innerHTML = "<div id=\"boot-splash\">Loading…</div>";
 			const created: unknown[][] = [];
+			const shutdown = vi.fn().mockResolvedValue( undefined );
+			const host = window as Window & {
+				cseDesktop?: { OnExitRequested: ( callback: () => Promise<void> ) => void; };
+			};
+			const previous = Object.getOwnPropertyDescriptor( host, "cseDesktop" );
+			const register = vi.fn<( callback: () => Promise<void> ) => void>();
+			Object.defineProperty( host, "cseDesktop", {
+				configurable: true, value: { OnExitRequested: register },
+			} );
+			onTestFinished( () => {
+				if ( previous ) {
+					Object.defineProperty( host, "cseDesktop", previous );
+				}
+				else {
+					delete host.cseDesktop;
+				}
+			} );
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
 				() => ( { Orchestrator: vi.fn( function ( ...args: unknown[] ) {
 					created.push( args );
+					return { Shutdown: shutdown };
 				} ) } ),
 			);
 
@@ -1606,6 +1637,10 @@ describe( "App.ts (page bootstrap)", () => {
 			expect( document.getElementById( "boot-splash" ) ).toBeNull();
 			expect( created[0]![0] ).toBe( canvas );
 			expect( created[0]![1] ).toBe( true ); // __DEV__ in tests
+			expect( register ).toHaveBeenCalledOnce();
+			expect( shutdown ).not.toHaveBeenCalled();
+			await register.mock.calls[0]![0]();
+			expect( shutdown ).toHaveBeenCalledOnce();
 			// The UI plugin draws the loading screen (the engine's
 			// EngineLoading document), not the page's own overlay.
 			await vi.waitFor(
