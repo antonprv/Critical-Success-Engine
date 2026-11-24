@@ -1,3 +1,4 @@
+import { PublishProbeBake } from "../../Modules/Editor/LightBaker/Source/PublishProbeBake.ts";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -60,8 +61,13 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 		await expect( PublishLightingBake( path, { ...inputs, probeField }, [bytes] ) )
 			.rejects.toThrow( "grid dimensions" );
 		expect( await readFile( path, "utf8" ) ).toBe( manifest );
-		const atlas = EncodeLightingTexture( 4, 1, new Uint8Array( 16 ) );
-		const published = await PublishLightingBake( path, { ...inputs, probeField }, [atlas] );
+		const atlasPixels = Uint8Array.of( 1, 128, 255, 255, 128, 128, 128, 1,
+			128, 128, 128, 1, 128, 128, 128, 1 );
+		const atlas = EncodeLightingTexture( 4, 1, atlasPixels );
+		const published = await PublishProbeBake( path, inputs, {
+			size: [1, 1, 1], band: 1,
+			probes: [Float32Array.of( -2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 )],
+		}, { origin: [0, 0, 0], spacing: [1, 1, 1], signedRange: 2 }, 4 );
 		expect( ReadBakedLightingManifest( await readFile( path, "utf8" ) ).probeField )
 			.toEqual( published.probeField );
 		expect( published.probeField?.path ).toBe( published.textures[0]?.path );
