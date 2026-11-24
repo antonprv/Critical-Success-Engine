@@ -361,6 +361,17 @@ describe( "ProjectPlugin", () => {
 				lightBaker,
 				fromProject,
 			) ).rejects.toThrow( "from the editor-only LightBaker" );
+			const designer = resolve(
+				import.meta.dirname, "../../Modules/Editor/UIDesigner/Source/index.ts",
+			);
+			await expect( plugin.resolveId.call(
+				{
+					resolve: async () => ( { id: `${ designer }?raw` } ),
+					error: ( message: string ) => { throw new Error( message ); },
+				},
+				"@cse/ui-designer",
+				fromProject,
+			) ).rejects.toThrow( "from the editor-only UIDesigner" );
 		},
 	);
 

@@ -23,10 +23,7 @@ import {
 	ResolveProject,
 } from "./ProjectResolution.ts";
 
-const EditorTools = ["MapCompiler", "LightBaker"].map( name => ( {
-	Name: name,
-	Directory: resolve( CoreSources, "../../Modules/Editor", name ),
-} ) );
+const EngineEditorDirectory = resolve( CoreSources, "../../Modules/Editor" );
 
 export {
 	EngineParts, PartSource, ProjectModuleSource,
@@ -263,13 +260,11 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 					this.error( ModuleImportMessage( importer!, id, module ) );
 				}
 				if ( resolved ) {
-					if ( target.Target === "Game" ) {
-						const tool = EditorTools.find( entry =>
-							InsideSource( resolved.id, entry.Directory ),
-						);
-						if ( tool ) {
-							this.error( `${ importer } imports "${ id }" from the editor-only ${ tool.Name }` );
-						}
+					if ( target.Target === "Game"
+						&& InsideSource( resolved.id, EngineEditorDirectory ) ) {
+						const [tool] = resolve( resolved.id.split( /[?#]/ )[0]! )
+							.slice( EngineEditorDirectory.length + 1 ).split( sep );
+						this.error( `${ importer } imports "${ id }" from the editor-only ${ tool || "module directory" }` );
 					}
 					for ( const { Folder, Plugin } of installed ) {
 						if ( InsideSource( resolved.id, Folder )
