@@ -1,6 +1,6 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref, shallowRef, watch } from "vue";
-import type { ModuleSelection } from "../Source/ProjectModuleSelectionHost";
+import type { ProjectModuleOptions } from "../Source/ProjectModuleSelectionHost";
 import PreferenceToggle from "./PreferenceToggle.vue";
 
 export default defineComponent({
@@ -9,7 +9,8 @@ export default defineComponent({
 	components: { PreferenceToggle },
 	emits: ["saved", "dirty", "busy"],
 	setup(_props, { emit }) {
-		const model = shallowRef<ModuleSelection>();
+		const options = shallowRef<ProjectModuleOptions>();
+		const model = computed(() => options.value?.Selection);
 		const selected = ref<string[]>([]);
 		const busy = ref(true);
 		const status = ref("Loading modules…");
@@ -17,49 +18,66 @@ export default defineComponent({
 			!Required && Direct !== selected.value.includes(Name)) ?? false);
 		watch(() => dirty.value && !busy.value, (value) => emit("dirty", value));
 		watch(busy, (value) => emit("busy", value));
-		async function load(): Promise<void> {
-			const response = await fetch("/cse-module-selection");
-			const result = await response.json() as ModuleSelection | { Error: string };
+		function discard(): void {
+			selected.value = model.value?.Choices.filter(({ Direct, Required }) => Direct && !Required).map(({ Name }) => Name) ?? [];
+			status.value = "";
+		}
+		async function load(module?: string): Promise<void> {
+			const query = module === undefined ? "" : `?module=${encodeURIComponent(module)}`;
+			const response = await fetch(`/cse-module-selection${query}`);
+			const result = await response.json() as ProjectModuleOptions | { Error: string };
 			if ("Error" in result) { status.value = result.Error; return; }
 			if (!response.ok) throw new Error();
-			model.value = result;
-			selected.value = result.Choices.filter(({ Direct, Required }) => Direct && !Required).map(({ Name }) => Name);
+			options.value = result;
+			discard();
+			status.value = result.Message ?? "";
 		}
-		onMounted(async () => {
-			try { await load(); if (model.value) status.value = ""; }
+		async function selectModule(module?: string): Promise<void> {
+			busy.value = true;
+			status.value = "Loading modules…";
+			try { await load(module); }
 			catch { status.value = "Could not load project modules."; }
 			finally { busy.value = false; }
-		});
+		}
+		onMounted(() => selectModule());
 		function toggle(name: string, on: boolean): void {
 			selected.value = on ? [...selected.value, name] : selected.value.filter((item) => item !== name);
 		}
 		async function save(): Promise<void> {
 			const current = model.value;
-			if (!current || !dirty.value || busy.value) return;
+			const module = options.value?.Active;
+			if (!current || !module || !dirty.value || busy.value) return;
 			busy.value = true;
 			status.value = "Saving module rules…";
 			try {
 				const response = await fetch("/cse-module-selection", {
 					method: "POST", headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ Path: current.Path, Expected: current.Expected, Selected: selected.value }),
+					body: JSON.stringify({ Module: module, Path: current.Path, Expected: current.Expected, Selected: selected.value }),
 				});
 				const result = await response.json() as { Error?: string };
 				if (!response.ok) { status.value = result.Error ?? "Could not save module rules."; return; }
 				emit("saved");
-				model.value = undefined;
-				await load();
+				options.value = { Modules: options.value!.Modules, Active: module };
+				await load(module);
 				if (model.value) status.value = "Module rules saved. Rebuild the game to apply them.";
 			} catch {
 				status.value = model.value ? "Could not save module rules." : "Rules saved. Reopen the module list to refresh it.";
 			} finally { busy.value = false; }
 		}
-		return { model, selected, busy, dirty, status, toggle, save };
+		return { options, model, selected, busy, dirty, status, toggle, save, discard, selectModule };
 	},
 });
 </script>
 
 <template>
 	<section class="editor-module-selection" aria-label="Runtime modules" :aria-busy="busy">
+		<label v-if="options && options.Modules.length > 1" class="editor-module-selection__row">
+			<span>Project module</span>
+			<select class="win-textbox" :value="options.Active" :disabled="busy || dirty"
+				@change="selectModule(($event.target as HTMLSelectElement).value)">
+				<option v-for="module in options.Modules" :key="module" :value="module">{{ module }}</option>
+			</select>
+		</label>
 		<p v-if="model">Game Dev · {{ model.Path }}</p>
 		<div v-if="model" class="editor-module-selection__list">
 			<div v-for="choice in model.Choices" :key="choice.Name" class="editor-module-selection__row">
@@ -68,8 +86,12 @@ export default defineComponent({
 				<span v-if="choice.Required">Required by the project</span>
 			</div>
 		</div>
-		<button v-if="model" type="button" class="win-button win-button--default"
-			:disabled="busy || !dirty" @click="save">Save modules</button>
+		<div v-if="model" class="editor-module-selection__actions">
+			<button type="button" class="win-button win-button--default"
+				:disabled="busy || !dirty" @click="save">Save modules</button>
+			<button v-if="options && options.Modules.length > 1" type="button" class="win-button"
+				:disabled="busy || !dirty" @click="discard">Discard changes</button>
+		</div>
 		<p role="status">{{ status }}</p>
 	</section>
 </template>
@@ -79,4 +101,6 @@ export default defineComponent({
 .editor-module-selection p { margin: 0; }
 .editor-module-selection__list { width: 100%; min-height: 0; overflow: auto; }
 .editor-module-selection__row { display: flex; align-items: center; gap: 16px; min-height: 32px; }
+.editor-module-selection label.editor-module-selection__row > span { white-space: nowrap; }
+.editor-module-selection__actions { display: flex; gap: 8px; }
 </style>

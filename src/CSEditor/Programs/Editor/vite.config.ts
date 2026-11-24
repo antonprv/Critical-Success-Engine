@@ -99,7 +99,10 @@ function ProjectFiles() {
 					response.statusCode = "Error" in result ? result.Code === "conflict" ? 409 : 422 : 200;
 					response.end(JSON.stringify(result));
 				};
-				if (request.method === "GET") reply(await ReadProjectModuleSelection(file, plugins));
+				if (request.method === "GET") {
+					const selected = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("module");
+					reply(await ReadProjectModuleSelection(file, plugins, selected ?? undefined));
+				}
 				else if (request.method === "POST") ReadJson(request, async (body) => {
 					reply(await WriteProjectModuleSelection(file, plugins, body && typeof body === "object" ? body : {}));
 				});
