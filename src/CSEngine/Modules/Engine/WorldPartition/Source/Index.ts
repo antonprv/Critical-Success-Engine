@@ -5,6 +5,20 @@ import type {
 export interface PartitionCell {
 	readonly Id: string;
 	readonly Instances: readonly WorldInstanceAddress[];
+	readonly Bounds?: PartitionBounds;
+}
+
+type Position = readonly [number, number, number];
+
+export interface PartitionBounds {
+	readonly Min: Position;
+	readonly Max: Position;
+}
+
+export interface PartitionSource {
+	readonly Position: Position;
+	readonly Radius: number;
+	readonly Priority: number;
 }
 
 export interface CellDemand {
@@ -15,12 +29,20 @@ export interface CellDemand {
 /** Reconciles demand from the current set of sources against a cell budget. */
 export class WorldPartition {
 	private readonly cells = new Map<string, readonly WorldInstanceAddress[]>();
+
+	private readonly bounds = new Map<string, PartitionBounds>();
+
 	private readonly resident = new Map<string, WorldInstanceAddress[]>();
+
 	private readonly retiring = new Set<string>();
+
 	private tail: Promise<void> = Promise.resolve();
 
 	public constructor(
-		private readonly runtime: Pick<WorldRuntime<unknown>, "load" | "unload">,
+		private readonly runtime: Pick<
+			WorldRuntime<unknown>,
+			"load" | "unload"
+		>,
 		cells: readonly PartitionCell[],
 		private readonly budget: number,
 	) {
@@ -33,11 +55,26 @@ export class WorldPartition {
 			if ( this.cells.has( cell.Id ) ) {
 				throw new Error( `Duplicate partition cell "${ cell.Id }"` );
 			}
+			if ( cell.Bounds ) {
+				const { Min, Max } = cell.Bounds;
+
+				if ( !Min.every( ( value, axis ) => Number.isFinite( value )
+					&& Number.isFinite( Max[axis] ) && value <= Max[axis]! ) ) {
+					throw new RangeError(
+						`Invalid bounds for partition cell "${ cell.Id }"`,
+					);
+				}
+				this.bounds.set( cell.Id, { Min: [...Min], Max: [...Max] } );
+			}
 			const instances = cell.Instances.map( ( address ) => {
-				const key = JSON.stringify( [address.locationId, address.instanceId] );
+				const key = JSON.stringify(
+					[address.locationId, address.instanceId],
+				);
 
 				if ( addresses.has( key ) ) {
-					throw new Error( `Instance belongs to multiple cells: ${ key }` );
+					throw new Error(
+						`Instance belongs to multiple cells: ${ key }`,
+					);
 				}
 				addresses.add( key );
 
@@ -47,13 +84,47 @@ export class WorldPartition {
 		}
 	}
 
+	/**
+	 * Select bounded cells intersecting each source sphere in partition
+	 * coordinates.
+	 */
+	public async UpdateFromSources(
+		sources: readonly PartitionSource[],
+	): Promise<void> {
+		const demand: CellDemand[] = [];
+
+		for ( const { Position, Radius, Priority } of sources ) {
+			if ( !Position.every( Number.isFinite )
+			|| !Number.isFinite( Radius )
+				|| Radius < 0 || !Number.isFinite( Priority ) ) {
+				throw new RangeError( "Invalid partition source" );
+			}
+			for ( const [Id, { Min, Max }] of this.bounds ) {
+				const distance = Position.map(
+					( value, axis ) => Math.max(
+						Min[axis]! - value,
+						0,
+						value - Max[axis]!,
+					),
+				);
+
+				if ( Math.hypot( ...distance ) <= Radius ) {
+					demand.push( { Id, Priority } );
+				}
+			}
+		}
+		await this.Update( demand );
+	}
+
 	/** A demand snapshot includes all sources. Larger priorities win. */
 	public async Update( demand: readonly CellDemand[] ): Promise<void> {
 		const priorities = new Map<string, number>();
 
 		for ( const { Id, Priority } of demand ) {
 			if ( !this.cells.has( Id ) || !Number.isFinite( Priority ) ) {
-				throw new Error( `Invalid demand for partition cell "${ Id }"` );
+				throw new Error(
+					`Invalid demand for partition cell "${ Id }"`,
+				);
 			}
 			const previous = priorities.get( Id ) ?? -Infinity;
 			priorities.set( Id, Math.max( Priority, previous ) );
@@ -62,7 +133,8 @@ export class WorldPartition {
 			.sort( ( [a, first], [b, second] ) => (
 				second - first || Number( a > b ) - Number( a < b )
 			) )
-			.slice( 0, this.budget ).map( ( [id] ) => id ) );
+			.slice( 0, this.budget )
+			.map( ( [id] ) => id ) );
 		const result = this.tail.then( () => this.Reconcile( wanted ) );
 		this.tail = result.catch( () => undefined );
 		await result;
@@ -84,7 +156,8 @@ export class WorldPartition {
 		for ( const id of wanted ) {
 			const instances = this.resident.get( id ) ?? [];
 			this.resident.set( id, instances );
-			for ( const address of this.cells.get( id )!.slice( instances.length ) ) {
+			for ( const address of this.cells.get( id )!
+				.slice( instances.length ) ) {
 				await this.runtime.load( address );
 				instances.push( address );
 			}

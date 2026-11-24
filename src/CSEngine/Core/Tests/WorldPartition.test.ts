@@ -22,7 +22,9 @@ const cells = [
 
 it( "shares a cell budget across sources and serializes updates", async () => {
 	const runtime = new WorldRuntime( catalog, ( { generation } ) => ( {
-		value: generation, release() {},
+		value: generation,
+		release() {
+		},
 	} ) );
 	const partition = new WorldPartition( runtime, cells, 1 );
 	await partition.Update( [
@@ -58,4 +60,46 @@ it( "retries failed retirement before reactivating a demanded cell", async () =>
 	fail = false;
 	await partition.Update( demand );
 	expect( runtime.getActive( east ) ).toBe( 2 );
+} );
+
+it( "streams cells from moving sources within the shared budget", async () => {
+	const runtime = new WorldRuntime( catalog, ( { generation } ) => ( {
+		value: generation,
+		release() {
+		},
+	} ) );
+	const partition = new WorldPartition( runtime, [
+		{ ...cells[0]!, Bounds: { Min: [1, 1, 0], Max: [2, 2, 1] } },
+		{ ...cells[1]!, Bounds: { Min: [-2, -1, 0], Max: [-1, 0, 1] } },
+	], 1 );
+	await partition.UpdateFromSources( [
+		{ Position: [0, 0, 0], Radius: 1, Priority: 5 },
+	] );
+	expect( runtime.getActive( east ) ).toBeUndefined();
+	expect( runtime.getActive( west ) ).toBeDefined();
+	await partition.UpdateFromSources( [
+		{ Position: [-1, 0, 0], Radius: 0, Priority: 1 },
+		{ Position: [1, 1, 0], Radius: 0, Priority: 2 },
+	] );
+	expect( runtime.getActive( west ) ).toBeUndefined();
+	expect( runtime.getActive( east ) ).toBeDefined();
+	await partition.UpdateFromSources( [] );
+	expect( runtime.getActive( east ) ).toBeUndefined();
+} );
+
+it( "rejects malformed bounds and invalid source snapshots", async () => {
+	const runtime = new WorldRuntime( catalog, () => ( {
+		value: true,
+		release() {
+		},
+	} ) );
+	expect( () => new WorldPartition( runtime, [
+		{ ...cells[0]!, Bounds: { Min: [2, 0, 0], Max: [1, 1, 1] } },
+	], 1 ) ).toThrow( "Invalid bounds" );
+	const partition = new WorldPartition( runtime, cells, 1 );
+	await partition.Update( [{ Id: "east", Priority: 1 }] );
+	await expect( partition.UpdateFromSources( [
+		{ Position: [0, 0, 0], Radius: -1, Priority: 1 },
+	] ) ).rejects.toThrow( "Invalid partition source" );
+	expect( runtime.getActive( east ) ).toBe( true );
 } );
