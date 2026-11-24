@@ -22,6 +22,7 @@ export function PrepareAnchoredPlayerSceneTransition(
 		position: readonly [number, number, number],
 	) => boolean,
 ): PrepareTransition {
+	const reservations = new Set<string>();
 	const findAnchor = ( endpoint: TransitionEndpoint ) => {
 		const level = levels.find( level => level.id === endpoint.LocationId );
 		const anchor = level?.anchors?.find( anchor => anchor.id === endpoint.AnchorId );
@@ -39,13 +40,21 @@ export function PrepareAnchoredPlayerSceneTransition(
 		if ( !departure || !arrival ) {
 			throw new Error( `Missing anchor for transition "${ link.Id }"` );
 		}
-		return PreparePlayerSceneTransition(
+		const key = JSON.stringify( [link.To.LocationId, link.To.AnchorId] );
+		let reserved = false;
+		let finished = false;
+		const prepared = PreparePlayerSceneTransition(
 			scenes, endpoint => endpoint.LocationId,
 			{
 				Capture: id => {
+					if ( reservations.has( key ) ) {
+						throw new Error( `Arrival reserved for transition "${ link.Id }"` );
+					}
 					if ( canArrive && !canArrive( id, link.To, arrival.position.ToTuple() ) ) {
 						throw new Error( `Arrival blocked for transition "${ link.Id }"` );
 					}
+					reservations.add( key );
+					reserved = true;
 					return arrival.position;
 				},
 				Restore: ( id, _endpoint, position ) => {
@@ -63,6 +72,21 @@ export function PrepareAnchoredPlayerSceneTransition(
 				) <= departure.radius;
 			},
 		)( actorId, link, signal );
+		return {
+			Cancel() {
+				finished = true;
+				return prepared.Cancel();
+			},
+			async Commit() {
+				if ( finished ) throw new Error( "Transition already finalized" );
+				finished = true;
+				try {
+					await prepared.Commit();
+				} finally {
+					if ( reserved ) reservations.delete( key );
+				}
+			},
+		};
 	};
 }
 

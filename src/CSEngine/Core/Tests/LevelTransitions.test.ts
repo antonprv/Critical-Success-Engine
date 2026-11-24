@@ -10,6 +10,37 @@ const link = {
 	To: { LocationId: "yard", AnchorId: "entry" },
 };
 
+it( "holds an arrival reservation until loading settles and releases on failure", async () => {
+	const load = Promise.withResolvers<boolean>();
+	const player = { Position: new Vec3(), Teleport: vi.fn() };
+	const scenes = {
+		CurrentSceneId: "hall", IsLoading: false,
+		TryLoad: vi.fn().mockReturnValueOnce( load.promise ).mockImplementation(
+			async ( id: string ) => {
+				scenes.CurrentSceneId = id;
+				return true;
+			},
+		),
+	};
+	const prepare = PrepareAnchoredPlayerSceneTransition( scenes, [
+		{ id: "hall", version: 2, instances: [],
+			anchors: [{ id: "exit", position: [0, 0, 0], radius: 1 }] },
+		{ id: "yard", version: 2, instances: [],
+			anchors: [{ id: "entry", position: [2, 0, 0], radius: 1 }] },
+	], () => player );
+	const transitions = new LevelTransitions( [link] );
+	const signal = new AbortController().signal;
+	const first = transitions.Traverse( "first", "next", prepare, signal );
+
+	await expect( transitions.Traverse( "second", "next", prepare, signal ) )
+		.rejects.toThrow( "Arrival reserved" );
+	expect( scenes.TryLoad ).toHaveBeenCalledTimes( 1 );
+	load.resolve( false );
+	await expect( first ).rejects.toThrow( "Could not load" );
+	await transitions.Traverse( "second", "next", prepare, signal );
+	expect( player.Teleport ).toHaveBeenCalledExactlyOnceWith( new Vec3( 2, 0, 0 ) );
+} );
+
 it( "places the newly loaded player at the authored destination anchor", async () => {
 	const source = { Position: new Vec3( 0, 0, 0 ), Teleport: vi.fn() };
 	const destination = { Position: new Vec3(), Teleport: vi.fn() };
