@@ -18,3 +18,24 @@ it( "packs signed coefficients and validity across slices", () => {
 		texture.dispose();
 	}
 } );
+
+
+it( "packs signed RGBA8 coefficients with a multiplier and reserves zero alpha", () => {
+	const probe = Float64Array.of( -2, 0, 1, 0, 0, 0, 4, -4, 0, 0, 0, 0 );
+	const field = { size: [1, 1, 2], band: 1, probes: [undefined, probe] } as const;
+	const atlas = PackProbeField( field, 4, 4 );
+	try {
+		const bytes = atlas.image.data as Uint8Array;
+		expect( bytes ).toBeInstanceOf( Uint8Array );
+		expect( [...bytes.slice( 0, 16 )] ).toEqual( Array( 16 ).fill( 0 ) );
+		expect( [...bytes.slice( 20, 24 )] ).toEqual( [128, 128, 128, 1] );
+		expect( [...bytes.slice( 24, 28 )] ).toEqual( [255, 1, 128, 255] );
+		for ( let channel = 0; channel < 3; channel++ ) {
+			const decoded = (bytes[16 + channel]! - 128) / 127 * bytes[19]! / 255 * 4;
+			expect( Math.abs( decoded - probe[channel]! ) ).toBeLessThan( 0.009 );
+		}
+		expect( () => PackProbeField( field, 4, 2 ) ).toThrow( RangeError );
+	} finally {
+		atlas.dispose();
+	}
+} );
