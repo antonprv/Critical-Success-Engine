@@ -11,6 +11,7 @@ export interface CompiledLevelGeometry {
 	readonly LightmapUvs?: Float32Array;
 	readonly Indices: Uint32Array;
 	readonly Visibility?: ReadonlyMap<string, readonly string[]>;
+	readonly TriangleMaterials?: readonly (string | null)[];
 	readonly TriangleSectors?: readonly (string | null)[];
 	readonly SectorBounds?: ReadonlyMap<string, SectorBounds>;
 }
@@ -53,7 +54,7 @@ export function ReadCompiledLevelGeometry(
 	}
 	const {
 		version, levelId, positions, indices, visibility, triangleSectors,
-		sectorBounds, lightmapUvs,
+		sectorBounds, lightmapUvs, triangleMaterials,
 	} =
 		decoded as Record<string, unknown>;
 
@@ -86,6 +87,14 @@ export function ReadCompiledLevelGeometry(
 		) ) ) {
 		throw new TypeError( "Invalid compiled level triangle indices" );
 	}
+	if ( triangleMaterials !== undefined && (
+		!Array.isArray( triangleMaterials ) || triangleMaterials.length !== indices.length / 3
+		|| !triangleMaterials.every( ( material: unknown ) => (
+			material === null || (typeof material === "string" && material.trim() !== "")
+		) )
+	) ) {
+		throw new TypeError( "Invalid compiled level triangle materials" );
+	}
 	const groups = visibility === undefined ? undefined : ReadVisibility( visibility );
 	if ( triangleSectors !== undefined && (
 		!Array.isArray( triangleSectors ) || triangleSectors.length !== indices.length / 3
@@ -101,6 +110,8 @@ export function ReadCompiledLevelGeometry(
 		...(lightmapUvs === undefined ? {}
 			: { LightmapUvs: Float32Array.from( lightmapUvs ) }),
 		Indices: Uint32Array.from( indices ),
+		...(triangleMaterials === undefined ? {}
+			: { TriangleMaterials: Object.freeze( triangleMaterials ) }),
 		...(groups === undefined ? {} : { Visibility: groups }),
 		...(sectorBounds === undefined ? {} : {
 			SectorBounds: ReadSectorBounds( sectorBounds, groups ?? new Map() ),

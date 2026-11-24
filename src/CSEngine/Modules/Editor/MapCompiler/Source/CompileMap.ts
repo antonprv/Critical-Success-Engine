@@ -31,10 +31,11 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 	const bounds = sectorBounds === undefined ? undefined
 		: Object.fromEntries( [...ReadSectorBounds( sectorBounds, knownSectors )]
 			.sort( ( [a], [b] ) => a < b ? -1 : Number( a > b ) ) );
+	const triangleMaterials: (string | null)[] = [];
 	const triangleSectors: (string | null)[] = [];
 
 	for ( const face of faces ) {
-		const { id, vertices, sector, lightmapUvs: faceUvs } = RecordOf( face );
+		const { id, vertices, sector, material, lightmapUvs: faceUvs } = RecordOf( face );
 
 		if ( typeof id !== "string" || !id.trim() || ids.has( id ) ) {
 			throw new TypeError( `Invalid or duplicate map face ID "${ String( id ) }"` );
@@ -53,6 +54,9 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		if ( sector !== undefined
 			&& (typeof sector !== "string" || !knownSectors.has( sector )) ) {
 			throw new TypeError( `Map face "${ id }" references an unknown sector` );
+		}
+		if ( material !== undefined && (typeof material !== "string" || !material.trim()) ) {
+			throw new TypeError( `Invalid material reference on map face "${ id }"` );
 		}
 		ids.add( id );
 		const first = positions.length / 3;
@@ -77,10 +81,12 @@ export function CompileMap( text: string, signal?: AbortSignal ): Uint8Array {
 		for ( let i = 1; i < rounded.length / 3 - 1; i++ ) {
 			indices.push( first, first + i, first + i + 1 );
 			triangleSectors.push( sector ?? null );
+			triangleMaterials.push( material ?? null );
 		}
 	}
 	return Encode( {
 		version: 1, levelId, positions, indices,
+		...(triangleMaterials.some( material => material !== null ) ? { triangleMaterials } : {}),
 		...(hasLightmapUvs ? { lightmapUvs } : {}),
 		...(visibility === undefined ? {} : { visibility }),
 		...(bounds === undefined ? {} : { sectorBounds: bounds }),

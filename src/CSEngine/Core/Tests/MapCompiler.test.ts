@@ -140,3 +140,19 @@ it( "names malformed and duplicate faces and rejects cancelled work", () => {
 	expect( () => CompileMap( text( [face] ), controller.signal ) )
 		.toThrow( controller.signal.reason );
 } );
+
+
+it( "preserves material references for each emitted triangle and reads legacy maps", () => {
+	const quad = {
+		id: "floor", vertices: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+		material: "materials/stone",
+	};
+	const read = ( faces: unknown[] ) => {
+		const bytes = CompileMap( JSON.stringify( { ...source, faces } ) );
+		return ReadCompiledLevelGeometry( bytes, bytes.length );
+	};
+	expect( read( [quad, face] ).TriangleMaterials )
+		.toEqual( ["materials/stone", "materials/stone", null] );
+	expect( read( [face] ).TriangleMaterials ).toBeUndefined();
+	expect( () => read( [{ ...quad, material: "" }] ) ).toThrow( "Invalid material reference" );
+} );
