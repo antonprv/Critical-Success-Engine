@@ -14,6 +14,7 @@ import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
+import { ProbeBakeMiddleware } from "./Source/ProbeBakeMiddleware.ts";
 import { ValidateModelImport } from "../../Modules/ContentBrowser/Source/ModelImport.ts";
 import { ImportModelBundle } from "../../Modules/ContentBrowser/Source/ModelBundle.ts";
 
@@ -65,6 +66,7 @@ function ProjectFiles() {
 	return {
 		name: "cse-project-files",
 		configureServer(server) {
+			server.middlewares.use("/cse-probe-bake", ProbeBakeMiddleware(ProjectRoot));
 			server.middlewares.use("/cse-import-bundle", (request, response) => {
 				response.setHeader("content-type", "application/json");
 				if (request.method !== "POST") { response.statusCode = 405; response.end(); return; }

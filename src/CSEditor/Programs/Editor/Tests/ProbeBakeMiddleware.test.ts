@@ -1,0 +1,42 @@
+/** @vitest-environment node */
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { EncodeLightingTexture } from "../../../../CSEngine/Modules/Editor/LightBaker/Source/EncodeLightingTexture.ts";
+import { ProbeBakeMiddleware } from "../Source/ProbeBakeMiddleware.ts";
+
+it( "publishes a probe bake received over HTTP and rejects malformed textures", async () => {
+	const root = await mkdtemp( join( tmpdir(), "cse-probe-http-" ) );
+	const server = createServer( ProbeBakeMiddleware( root ) );
+	try {
+		await new Promise<void>( resolve => server.listen( 0, "127.0.0.1", resolve ) );
+		const address = server.address();
+		if ( !address || typeof address === "string" ) throw new Error( "Missing test server address" );
+		const url = new URL( "http://127.0.0.1:" + address.port );
+		const hash = "a".repeat( 64 );
+		const metadata = {
+			solver: "test", coverage: 1, quality: "Preview",
+			hashes: { geometry: hash, materials: hash, lights: hash, uv: hash, settings: hash },
+			probeField: { textureIndex: 0, size: [1, 1, 1], origin: [0, 0, 0],
+				spacing: [1, 1, 1], band: 1, signedRange: 2 },
+		};
+		const post = ( encoded: string ) => fetch( url, {
+			method: "POST", headers: { "content-type": "application/json" },
+			body: JSON.stringify( { map: "Content/hall.cselevelbin", metadata, textures: [encoded] } ),
+		} );
+		const bytes = EncodeLightingTexture( 4, 1, new Uint8Array( 16 ) );
+		const accepted = await post( Buffer.from( bytes ).toString( "base64" ) );
+		expect( accepted.status ).toBe( 200 );
+		const manifest = await accepted.json();
+		const rejected = await post( "invalid?" );
+		expect( rejected.status ).toBe( 400 );
+		await rejected.text();
+		expect( JSON.parse( await readFile( join( root, "Content/hall.cselight" ), "utf8" ) ) )
+			.toEqual( manifest );
+	} finally {
+		await new Promise<void>( resolve => server.close( () => resolve() ) );
+		await rm( root, { recursive: true, force: true } );
+	}
+} );
