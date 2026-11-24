@@ -23,6 +23,21 @@ function Field(): SdfVolumeData {
 const Options = { Bounds: [ -10, -10, 10, 10 ] as [ number, number, number, number ], Density: 2, TrampleTexels: 32, LodDistance: 5 };
 
 describe( "the SDF world's grass on CSRender", () => {
+	it( "uses the same basis for asymmetric grass bounds and volume data", () => {
+		const receiver = new CsSdfRenderReceiver( new CsScene(), { Basis: "blender" } );
+		const bounds: [number, number, number, number] = [-4, -2, 5, 6];
+
+		try {
+			receiver.Handle( { Type: "begin", Epoch: 1, Settings: { Shadows: false, Grass: { ...Options, Bounds: bounds } } } );
+			receiver.Handle( { Type: "volume", Epoch: 1, Volume: ReorientVolume( Field(), "blender" ) } );
+			expect( receiver.Grass?.Field.Bounds ).toEqual( [-4, -6, 5, 2] );
+			expect( receiver.Grass?.Count ).toBeGreaterThan( 0 );
+			expect( bounds ).toEqual( [-4, -2, 5, 6] );
+		} finally {
+			receiver.Dispose();
+		}
+	} );
+
 	it( "draws Blender roots with XY tiles, Z height and matching trampling", () => {
 		const scene = new Scene();
 		const grass = new CsSdfGrassLayer( scene, new SdfNodes( "blender" ), Options, [{ r: 0.2, g: 0.4, b: 0.1 }] );
@@ -33,6 +48,7 @@ describe( "the SDF world's grass on CSRender", () => {
 		expect( grass.Tiles.length ).toBeGreaterThan( 4 );
 		const tile = grass.Tiles[0]!;
 		const roots = tile.geometry.getAttribute( "grassRoot" );
+
 		for ( let i = 0; i < roots.count; i++ ) {
 			expect( Math.abs( roots.getZ( i ) ) ).toBeLessThan( 0.1 );
 		}

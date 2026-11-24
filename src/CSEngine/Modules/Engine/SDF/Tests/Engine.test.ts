@@ -125,6 +125,21 @@ function Keys( messages: Array<SdfToRender | SdfToPhysics> ): Set<string> {
 }
 
 describe( "SdfClient", () => {
+	it( "ignores stale and duplicate pause acknowledgements", () => {
+		const client = new SdfClient( () => undefined );
+		const obsolete = vi.fn(),
+			current = vi.fn();
+
+		client.SetPaused( true, { Token: 1, Ready: obsolete } );
+		client.SetPaused( true, { Token: 2, Ready: current } );
+		client.Handle( { Type: "pause-ready", Token: 1 } );
+		expect( obsolete ).not.toHaveBeenCalled();
+		expect( current ).not.toHaveBeenCalled();
+		client.Handle( { Type: "pause-ready", Token: 2 } );
+		client.Handle( { Type: "pause-ready", Token: 2 } );
+		expect( current ).toHaveBeenCalledOnce();
+	} );
+
 	it( "keeps only the recent edits and hands out ids at once", () => {
 		const posted: ToSdfWorker[] = [];
 		const client = new SdfClient( ( message ) => posted.push( message ) );
@@ -337,6 +352,7 @@ describe( "SdfWorkerHost", () => {
 		while ( worker.Volumes.length ) {
 			worker.FlushVolume();
 		}
+		wired.client.Tick( [1, 1, 1] );
 		await Settle();
 		expect( wired.render ).toHaveLength( renderCount );
 		expect( wired.physics ).toHaveLength( physicsCount );
@@ -377,10 +393,22 @@ describe( "SdfWorkerHost", () => {
 		expect( wired.host.World!.Edits.Count ).toBe( 1 );
 		expect( wired.host.World!.Edits.Version ).toBe( version );
 		// Pending work from the old epoch must not survive unload.
+		wired.client.SetPaused( true );
+		const timer = vi.spyOn( globalThis, "setTimeout" );
+		wired.client.SetPaused( false );
+		const callback = timer.mock.lastCall?.[0];
+
+		timer.mockRestore();
+		expect( typeof callback ).toBe( "function" );
 		wired.client.Load( null );
 		const after = wired.render.length;
+
+		if ( typeof callback === "function" ) {
+			callback();
+		}
 		await Settle();
 		expect( wired.render.length ).toBe( after );
+		expect( wired.host.World ).toBeNull();
 	} );
 	it(
 		"loads a scene and sends its chunks to the render and physics workers",
