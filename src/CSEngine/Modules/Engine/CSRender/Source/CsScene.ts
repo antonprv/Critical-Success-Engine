@@ -24,6 +24,7 @@ import {
 	MeshLambertNodeMaterial,
 	MeshPhysicalNodeMaterial,
 	MeshStandardNodeMaterial,
+	NodeMaterial as ThreeNodeMaterial,
 	PerspectiveCamera,
 	Quaternion,
 	SRGBColorSpace,
@@ -44,6 +45,7 @@ import { CsLights } from "./CsLights";
 import type { CsModel } from "./CsModels";
 import { MeshArena } from "./MeshArena";
 import { MultiDrawList } from "./MultiDrawList";
+import { BindProbeField } from "./ProbeAtlasNode.ts";
 
 type Tuple3 = [number, number, number];
 
@@ -144,6 +146,8 @@ export interface CsPassDraw {
 export type CsEnvironment = "Room" | null;
 
 export interface CsSceneOptions {
+	/** Optional scene-wide field. The caller owns the atlas. */
+	ProbeLighting?: { atlas: Parameters<typeof BindProbeField>[1]; field: Parameters<typeof BindProbeField>[2]; };
 	/** Blender world axes are +X right, +Y forward and +Z up. */
 	Basis?: "blender";
 	/**
@@ -389,6 +393,10 @@ export class CsScene {
 	public Shaded<T extends Material>( material: T ): T {
 		if ( !this._shaded.has( material ) ) {
 			this._shaded.set( material, new Set() );
+			const probes = this._options.ProbeLighting;
+			if ( probes && material instanceof ThreeNodeMaterial && material.lights ) {
+				BindProbeField( material, probes.atlas, probes.field );
+			}
 		}
 		for ( const shading of this._shadings ) {
 			this.Shade( material, shading );

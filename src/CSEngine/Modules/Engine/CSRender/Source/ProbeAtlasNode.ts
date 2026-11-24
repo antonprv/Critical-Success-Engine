@@ -95,7 +95,7 @@ export function BindProbeField(
 	const position = positionWorld.sub( vec3( field.origin ) ).div( vec3( field.spacing ) );
 	material.contextNode = context( {
 		...(material.contextNode?.value as Record<string, unknown> | undefined),
-		getGI: () => ProbeFieldIrradianceNode(
+		getGI: () => ("lightMap" in material && material.lightMap) ? null : ProbeFieldIrradianceNode(
 			atlas, field.size, field.band, position, normalWorld.normalize(), field.signedRange,
 		),
 	} );
