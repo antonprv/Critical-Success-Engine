@@ -155,6 +155,38 @@ server.listen(0, "127.0.0.1", () => {
 			contextIsolation: true, nodeIntegration: false, sandbox: true,
 			preload: join(shell, "electron-preload.cjs"),
 		} });
+		let exitReady = false;
+		let exitAllowed = false;
+		let exitTimer;
+		let exitRequest = 0;
+		const isGame = (event) => event.sender === main.webContents
+			&& event.senderFrame === main.webContents.mainFrame
+			&& event.senderFrame.url.startsWith("http://127.0.0.1:" + server.address().port + "/");
+		ipcMain.on("cse:exit-ready", (event) => { if (isGame(event)) exitReady = true; });
+		ipcMain.on("cse:exit-result", (event, request, error) => {
+			if (!isGame(event) || !exitTimer || request !== exitRequest) return;
+			clearTimeout(exitTimer);
+			exitTimer = undefined;
+			if (error !== null) { log("game exit failed: " + error); return; }
+			exitAllowed = true;
+			main.close();
+		});
+		main.on("close", (event) => {
+			if (!exitReady || exitAllowed || main.webContents.isCrashed()) return;
+			event.preventDefault();
+			if (exitTimer) return;
+			exitTimer = setTimeout(() => {
+				exitTimer = undefined;
+				log("game exit timed out");
+			}, 12000);
+			main.webContents.send("cse:exit-request", ++exitRequest);
+		});
+		main.webContents.on("did-start-navigation", (details, _url, inPlace, mainFrame) => {
+			if (!(details.isMainFrame ?? mainFrame) || (details.isSameDocument ?? inPlace)) return;
+			exitReady = false;
+			clearTimeout(exitTimer);
+			exitTimer = undefined;
+		});
 		const smoke = argument("--cse-smoke");
 		if (smoke !== null) {
 			main.webContents.once("did-finish-load", () => setTimeout(() => {
@@ -193,7 +225,18 @@ const profiler = ipcRenderer.sendSync("cse-profiler-available") === true
 		CollectGarbage: () => ipcRenderer.invoke("cse-profiler", "gc"),
 	}
 	: undefined;
-contextBridge.exposeInMainWorld("cseDesktop", { NativePhysics: ipcRenderer.sendSync("cse-native-physics") === true, Profiler: profiler });
+contextBridge.exposeInMainWorld("cseDesktop", {
+	NativePhysics: ipcRenderer.sendSync("cse-native-physics") === true,
+	Profiler: profiler,
+	OnExitRequested: (shutdown) => {
+		ipcRenderer.on("cse:exit-request", async (_event, request) => {
+			let error = null;
+			try { await shutdown(); } catch (cause) { error = String(cause); }
+			ipcRenderer.send("cse:exit-result", request, error);
+		});
+		ipcRenderer.send("cse:exit-ready");
+	},
+});
 window.addEventListener("message", (event) => {
 	if (event.source !== window || !event.data || typeof event.data !== "object" || !("cseDesktopPhysics" in event.data)) return;
 	ipcRenderer.postMessage("cse-physics", event.data.cseDesktopPhysics, event.ports);

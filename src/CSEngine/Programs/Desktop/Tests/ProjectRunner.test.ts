@@ -8,6 +8,7 @@ import { createServer, request, Server } from "node:http";
 import { createServer as createSocketServer, type Server as SocketServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BuildDirectory, DesktopPlatformOf, IsProgram, Pnpm, ProjectRunner, ServeDirectory, SiteDirectory, WriteElectronShell } from "../Source/Main/ProjectRunner";
 
@@ -154,6 +155,30 @@ describe( "hosting a built site", () => {
 		expect( readFileSync( join( directory, "electron-preload.cjs" ), "utf8" ) ).toContain( "ipcRenderer.invoke(\"cse-profiler\", \"stop\", sync)" );
 		expect( readFileSync( join( directory, "electron-main.cjs" ), "utf8" ) ).toContain( "new HostProfile(main.webContents" );
 		expect( existsSync( join( directory, "profiler" ) ) ).toBe( false );
+	} );
+
+	it( "acknowledges a shell exit request only after the game finishes", async () => {
+		const directory = join( sandbox, "exit-shell" );
+		WriteElectronShell( directory, "MoonRise" );
+		const bridge = new Map<string, { OnExitRequested: ( shutdown: () => Promise<void> ) => void; }>();
+		const ipc = new EventEmitter();
+		const send = vi.fn();
+		runInNewContext( readFileSync( join( directory, "electron-preload.cjs" ), "utf8" ), {
+			require: () => ({
+				contextBridge: { exposeInMainWorld: bridge.set.bind( bridge ) },
+				ipcRenderer: Object.assign( ipc, { send, sendSync: () => false } ),
+			}),
+			window: { addEventListener: vi.fn() },
+		} );
+		let finish!: () => void;
+		bridge.get( "cseDesktop" )!.OnExitRequested(
+			() => new Promise<void>( resolve => { finish = resolve; } ),
+		);
+		const acknowledge = ipc.listeners( "cse:exit-request" )[0]( {}, 42 );
+		expect( send.mock.calls ).toEqual( [["cse:exit-ready"]] );
+		finish();
+		await acknowledge;
+		expect( send ).toHaveBeenLastCalledWith( "cse:exit-result", 42, null );
 	} );
 
 	it( "a Dev desktop build's shell logs, and its site carries the profiler's modules; where its traces go", () => {

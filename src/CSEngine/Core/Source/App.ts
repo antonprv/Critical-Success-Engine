@@ -90,6 +90,10 @@ async function Boot(): Promise<void> {
 		__CSE_CONSOLE__,
 	);
 	LinkEditorPreview( orchestrator );
+	const desktop = ( window as Window & {
+		cseDesktop?: { OnExitRequested?: ( shutdown: () => Promise<void> ) => void; };
+	} ).cseDesktop;
+	desktop?.OnExitRequested?.( () => orchestrator.Shutdown() );
 
 	// From here on the loading screen is driven by UiWorker (scene loading
 	// progress), not by this file.
