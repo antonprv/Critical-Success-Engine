@@ -56,14 +56,22 @@ export async function BakeProjectProbeSettings(
 	signal?.throwIfAborted();
 	const { ReadProbeBakeSettings } = await import( "./ReadProbeBakeSettings.ts" );
 	const settings = ReadProbeBakeSettings( text );
-	const { Vector3 } = await import( "three/webgpu" );
-	const { grid, capture } = settings;
+	const { Color, Vector3 } = await import( "three/webgpu" );
+	const { grid, capture, lighting } = settings;
 	const digest = await crypto.subtle.digest( "SHA-256",
 		new TextEncoder().encode( JSON.stringify( settings ) ) );
 	const settingsHash = Array.from( new Uint8Array( digest ),
 		byte => byte.toString( 16 ).padStart( 2, "0" ) ).join( "" );
 	return BakeProjectProbes( renderer, settings.map, maximumBytes, {
 		...scene,
+		...(lighting && {
+			fallback: new Color( ...lighting.fallback ),
+			resolveAlbedo: async ( id: string ) => {
+				const rgb = Object.hasOwn( lighting.materials, id ) ? lighting.materials[id] : undefined;
+				return rgb && new Color( ...rgb );
+			},
+			light: { towardLight: lighting.towardLight, irradiance: lighting.irradiance },
+		}),
 		grid: { ...grid, origin: new Vector3( ...grid.origin ), spacing: new Vector3( ...grid.spacing ) },
 		capture: { ...capture, bottomUp: scene.bottomUp },
 		signedRange: settings.signedRange,
