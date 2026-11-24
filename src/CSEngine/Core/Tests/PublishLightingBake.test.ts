@@ -1,9 +1,10 @@
+import { Part } from "../../Modules/Engine/BakedLighting/Source/RenderPart.ts";
 import { PublishProbeBake } from "../../Modules/Editor/LightBaker/Source/PublishProbeBake.ts";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { DataTexture, LinearSRGBColorSpace } from "three/webgpu";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { EncodeLightingTexture } from "../../Modules/Editor/LightBaker/Source/EncodeLightingTexture.ts";
@@ -72,6 +73,30 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 			.toEqual( published.probeField );
 		expect( published.probeField?.path ).toBe( published.textures[0]?.path );
 		expect( await readFile( join( directory, published.probeField!.path ) ) ).toEqual( Buffer.from( atlas ) );
+		const url = new URL( "https://game.example/map.cselight" );
+		const probeLoader = new KTX2Loader().detectSupport( {
+			isWebGPURenderer: true, hasFeature: () => false,
+		} as never );
+		vi.stubGlobal( "fetch", async ( request: URL ) => new Response(
+			request.href === url.href
+				? await readFile( path, "utf8" )
+				: Uint8Array.from( await readFile( join( directory, published.probeField!.path ) ) ),
+		) );
+		try {
+			const loaded = await Part.LoadProbeField(
+				{ Ktx2Decoder: probeLoader } as Parameters<typeof Part.LoadProbeField>[0],
+				url, inputs, new AbortController().signal,
+			);
+			try {
+				expect( loaded.atlas.image ).toMatchObject( { width: 4, height: 1, data: atlasPixels } );
+				expect( loaded.field.signedRange ).toBe( 2 );
+			} finally {
+				loaded.atlas.dispose();
+			}
+		} finally {
+			vi.unstubAllGlobals();
+			probeLoader.dispose();
+		}
 		const replacement = await PublishLightingBake( path, {
 			...inputs, quality: "Production",
 		}, [bytes] );
