@@ -287,6 +287,20 @@ describe( "a build's rules", () => {
 		},
 	);
 
+	it.each( [
+		["legacy", [], []],
+		["linear", ["MapPhysics", "BakedLighting"], ["Physics", "CompiledMaps", "WorldData", "WorldRuntime", "LevelTransitions", "BakedLighting", "MapPhysics"]],
+		["open-world", ["WorldPartition", "WorldPersistence", "Physics", "Navigation", "AIExecution"], ["Physics", "WorldData", "WorldRuntime", "WorldPartition", "WorldPersistence", "Navigation", "AIFacts", "AIExecution"]],
+		["air-only", ["NavAir"], ["Navigation", "NavAir"]],
+		["scripted", ["AIExecution"], ["AIFacts", "AIExecution"]],
+	] )( "resolves the exact engine module closure for %s", async ( _profile, requested, expected ) => {
+		const directory = Project( [ { Name: "Starfall", Primary: true, Entry: "Source/StarfallModule.ts" } ] );
+		Write( join( directory, "Source", "Starfall.Build.ts" ), `export default { PrivateDependencies: ${ JSON.stringify( requested ) } };` );
+		const resolved = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+		const rules = await ProjectRules( resolved, [], Web );
+		expect( [...rules.EnabledEngine].sort() ).toEqual( ["Engine", "CSRender", ...expected].sort() );
+	} );
+
 	it( "come with every game template, renamed with the new project", async () => {
 		const templates = resolve( import.meta.dirname, "../../../Templates" );
 		const games = ListTemplates( templates ).filter( ( template ) => template.Genre !== "Application" );
