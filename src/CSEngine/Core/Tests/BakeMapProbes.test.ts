@@ -1,4 +1,6 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { BakeMapProbeFile } from "../../Modules/Editor/LightBaker/Source/BakeMapProbeFile.ts";
+import { CompileMap } from "../../Modules/Editor/MapCompiler/Source/CompileMap.ts";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Color, Vector3 } from "three/webgpu";
@@ -35,8 +37,15 @@ it( "publishes the captured grid and preserves it if a subsequent capture aborts
 			light: { towardLight: [1, 0, 0], irradiance: [1, 1, 1] },
 			signedRange: 4, maxTextureSize: 4,
 		} satisfies Parameters<typeof BakeMapProbes>[2];
-		const map = { Positions: Float32Array.of( 0, 0, 0, 0, 1, 0, 0, 0, 1 ), Indices: Uint32Array.of( 0, 1, 2 ) };
-		const result = await BakeMapProbes( renderer, map, options );
+		const levelPath = join( dir, "map.cselevelbin" );
+		const bytes = CompileMap( JSON.stringify( { version: 1, levelId: "room",
+			faces: [{ id: "wall", vertices: [0, 0, 0, 0, 1, 0, 0, 0, 1] }],
+		} ) );
+		await writeFile( levelPath, bytes );
+		await expect( BakeMapProbeFile( renderer, levelPath, bytes.length - 1, options ) )
+			.rejects.toThrow( "file size limit" );
+		expect( read ).not.toHaveBeenCalled();
+		const result = await BakeMapProbeFile( renderer, levelPath, bytes.length, options );
 		expect( read ).toHaveBeenCalledTimes( 12 );
 		expect( result.probeField?.size ).toEqual( [1, 1, 1] );
 		expect( (await readFile( join( dir, result.probeField!.path ) )).readUInt32LE( 20 ) ).toBe( 4 );
@@ -45,7 +54,7 @@ it( "publishes the captured grid and preserves it if a subsequent capture aborts
 			controller.abort();
 			return new Uint8Array( 4 );
 		} );
-		await expect( BakeMapProbes( renderer, map, options, controller.signal ) )
+		await expect( BakeMapProbeFile( renderer, levelPath, bytes.length, options, controller.signal ) )
 			.rejects.toHaveProperty( "name", "AbortError" );
 		expect( await readFile( options.path, "utf8" ) ).toBe( original );
 	} finally {
