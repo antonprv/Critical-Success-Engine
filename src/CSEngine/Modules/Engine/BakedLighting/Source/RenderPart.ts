@@ -44,7 +44,7 @@ export const Part = {
 		return texture;
 	},
 	async LoadProbeField(
-		models: CsModels, manifestUrl: URL,
+		models: Pick<CsModels, "Ktx2Decoder">, manifestUrl: URL,
 		expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
 		signal: AbortSignal,
 	) {

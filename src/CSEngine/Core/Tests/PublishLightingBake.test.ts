@@ -84,7 +84,7 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 		) );
 		try {
 			const loaded = await Part.LoadProbeField(
-				{ Ktx2Decoder: probeLoader } as Parameters<typeof Part.LoadProbeField>[0],
+				{ Ktx2Decoder: probeLoader },
 				url, inputs, new AbortController().signal,
 			);
 			try {
