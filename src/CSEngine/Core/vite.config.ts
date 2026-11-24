@@ -75,6 +75,9 @@ export const ProjectOptions = {
  * templates, which import these.
  */
 export const EngineAliases = {
+	"@cse/baked-lighting": resolve(
+		RootDirectory, "../Modules/Engine/BakedLighting/Source/Index.ts",
+	),
 	"@cse/level-transitions": resolve(
 		RootDirectory, "../Modules/Engine/LevelTransitions/Source/Index.ts",
 	),

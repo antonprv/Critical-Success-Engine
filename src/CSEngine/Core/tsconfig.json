@@ -3,6 +3,7 @@
 	"compilerOptions": {
 		// Projects (and the templates) import the engine by its package name; here that is these sources.
 		"paths": {
+			"@cse/baked-lighting": ["../Modules/Engine/BakedLighting/Source/Index.ts"],
 			"@cse/level-transitions": ["../Modules/Engine/LevelTransitions/Source/Index.ts"],
 			"@cse/compiled-maps": ["../Modules/Engine/CompiledMaps/Source/Index.ts"],
 			"@cse/world-partition": ["../Modules/Engine/WorldPartition/Source/Index.ts"],

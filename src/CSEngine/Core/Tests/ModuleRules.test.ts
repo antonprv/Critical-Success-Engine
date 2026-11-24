@@ -282,7 +282,7 @@ describe( "a build's rules", () => {
 				.toEqual( [
 					...All, "WorldData", "WorldRuntime", "AIFacts", "AIExecution",
 					"Navigation", "NavAir", "WorldPartition", "CompiledMaps",
-					"LevelTransitions",
+					"LevelTransitions", "BakedLighting",
 				] );
 		},
 	);

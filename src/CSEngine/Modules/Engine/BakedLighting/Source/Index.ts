@@ -1,0 +1,74 @@
+export type LightingQuality = "Preview" | "Test" | "Production";
+export const LightingInputs = [
+	"geometry", "materials", "lights", "uv", "settings",
+] as const;
+export type LightingHashes = Readonly<Record<typeof LightingInputs[number], string>>;
+
+export interface BakedLightingManifest {
+	readonly version: 1;
+	readonly solver: string;
+	readonly quality: LightingQuality;
+	readonly hashes: LightingHashes;
+	readonly coverage: number;
+	readonly complete: boolean;
+	readonly textures: readonly { path: string; hash: string; }[];
+}
+
+function RecordOf( value: unknown ): Record<string, unknown> {
+	if ( typeof value !== "object" || value === null || Array.isArray( value ) ) {
+		throw new TypeError( "Expected a baked lighting record" );
+	}
+	return value as Record<string, unknown>;
+}
+
+function Hash( value: unknown ): string {
+	if ( typeof value !== "string" || !/^[a-f0-9]{64}$/.test( value ) ) {
+		throw new TypeError( "Expected a lowercase SHA-256 lighting hash" );
+	}
+	return value;
+}
+
+/** Reads the metadata of a generated .cselight file. */
+export function ReadBakedLightingManifest( text: string ): BakedLightingManifest {
+	const { version, solver, quality, hashes, coverage, complete, textures } =
+		RecordOf( JSON.parse( text ) );
+	if ( version !== 1 || typeof solver !== "string" || !solver.trim()
+		|| (quality !== "Preview" && quality !== "Test" && quality !== "Production")
+		|| typeof coverage !== "number" || coverage < 0 || coverage > 1
+		|| typeof complete !== "boolean" || !Array.isArray( textures ) ) {
+		throw new TypeError( "Invalid baked lighting manifest" );
+	}
+	const inputs = RecordOf( hashes );
+	const paths = new Set<string>();
+	const payloads = textures.map( ( texture: unknown ) => {
+		const { path, hash } = RecordOf( texture );
+		if ( typeof path !== "string" || !/^[\w-]+(?:\/[\w-]+)*\.ktx2$/.test( path )
+			|| paths.has( path ) ) {
+			throw new TypeError( "Invalid or duplicate baked lighting texture path" );
+		}
+		paths.add( path );
+		return Object.freeze( { path, hash: Hash( hash ) } );
+	} );
+	if ( complete && (coverage !== 1 || payloads.length === 0) ) {
+		throw new TypeError( "Completed lighting requires full coverage and textures" );
+	}
+	return Object.freeze( {
+		version, solver, quality, coverage, complete,
+		hashes: Object.freeze( {
+			geometry: Hash( inputs["geometry"] ), materials: Hash( inputs["materials"] ),
+			lights: Hash( inputs["lights"] ), uv: Hash( inputs["uv"] ),
+			settings: Hash( inputs["settings"] ),
+		} ),
+		textures: Object.freeze( payloads ),
+	} );
+}
+
+/** Checks metadata compatibility before any texture is loaded. */
+export function IsCurrentLighting(
+	bake: BakedLightingManifest,
+	expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
+): boolean {
+	return bake.complete && bake.solver === expected.solver
+		&& bake.quality === expected.quality
+		&& LightingInputs.every( key => bake.hashes[key] === expected.hashes[key] );
+}
