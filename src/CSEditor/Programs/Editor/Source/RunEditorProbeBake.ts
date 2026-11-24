@@ -13,18 +13,22 @@ async function Hash( value: unknown ): Promise<string> {
 
 /** Runs the saved bake document on a dedicated renderer. */
 export async function RunEditorProbeBake( path: string, signal: AbortSignal ) {
-	const text = await ReadEditorText( path );
+	signal.throwIfAborted();
+	const text = await ReadEditorText( path, signal );
+	signal.throwIfAborted();
 	if ( text === undefined ) throw new Error( "Could not open bake settings." );
 	const settings = ReadProbeBakeSettings( text );
 	const { lighting, grid } = settings;
 	if ( !lighting ) throw new Error( "Add lighting to the bake settings." );
 	const map = await ReadProjectBakeMap( settings.map, 64 * 1024 * 1024, signal );
+	signal.throwIfAborted();
 	const canvas = document.createElement( "canvas" );
 	const gl = canvas.getContext( "webgl2" );
 	if ( !gl ) throw new Error( "Lighting bake requires WebGL2." );
 	const renderer = new WebGPURenderer( { canvas, forceWebGL: true } );
 	try {
 		await renderer.init();
+		signal.throwIfAborted();
 		const output = await RenderMapProbeBake( renderer, map, {
 			grid: { ...grid, origin: new Vector3( ...grid.origin ), spacing: new Vector3( ...grid.spacing ) },
 			capture: { ...settings.capture, bottomUp: true },
