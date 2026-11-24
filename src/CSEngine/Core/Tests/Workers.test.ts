@@ -1763,7 +1763,7 @@ describe( "RenderWorker", () => {
 	} );
 
 
-	it( "applies a received frame on the next display frame (transforms + camera), then asks for another", async () => {
+	it.each( ["blender", "legacy"] as const )( "applies a %s frame on the next display frame, then asks for another", async basis => {
 		const { scene, registry } = await Start();
 		const port = await Init();
 
@@ -1771,9 +1771,11 @@ describe( "RenderWorker", () => {
 		scene.loop!();
 		// a pose, then the camera: [has camera, pose, fov]
 		const q = Math.SQRT1_2;
-		const buffer = Float64Array.of( 5, 1, -3, 2, 0, 0, q, q, 1, 4, -6, 5, 0, 0, q, q, 0.8 ).buffer;
+		const buffer = ( basis === "blender"
+			? Float64Array.of( 5, 1, -3, 2, 0, 0, q, q, 1, 4, -6, 5, 0, 0, q, q, 0.8 )
+			: Float64Array.of( 5, 1, 2, 3, 0, q, 0, q, 1, 4, 5, 6, 0, q, 0, q, 0.8 ) ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1, basis: "blender" } );
+		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1, ...( basis === "blender" ? { basis } : {} ) } );
 		scene.loop!();
 		const poses = registry.ApplyTransformBatch.mock.calls[0]![0] as Float64Array;
 		expect( Array.from( poses.slice( 0, 8 ) ) ).toEqual( [5, 1, -3, 2, 0, 0, q, q] );
@@ -1796,12 +1798,15 @@ describe( "RenderWorker", () => {
 		const port = await Init();
 
 		port.Receive( { operation: RendOpType.SpawnEntity, entityId: 1, mesh: { shape: 0 }, transform: [1, -3, 2, 0, 0, 0, 1], basis: "blender", color: [ 1, 0, 0 ] } );
+		const q = Math.SQRT1_2;
+		port.Receive( { operation: RendOpType.SpawnEntity, entityId: 2, mesh: { shape: 0 }, transform: [4, 5, 6, 0, q, 0, q] } );
 		port.Receive( { operation: RendOpType.SetVisible, entityId: 1, visible: false } );
 		port.Receive( { operation: RendOpType.SetColor, entityId: 1, color: [ 0, 1, 0 ] } );
 		port.Receive( { operation: RendOpType.RemoveEntity, entityId: 1 } );
 		port.Receive( { operation: RendOpType.SetEnvironment, clearColor: [ 0.1, 0.2, 0.3 ] } );
 		port.Receive( { operation: RendOpType.Sync, token: 9 } );
 		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [1, -3, 2, 0, 0, 0, 1], [ 1, 0, 0 ], undefined );
+		expect( registry.Spawn ).toHaveBeenCalledWith( 2, { shape: 0 }, [4, -6, 5, 0, 0, q, q], undefined, undefined );
 		expect( registry.SetVisible ).toHaveBeenCalledWith( 1, false );
 		expect( registry.SetColor ).toHaveBeenCalledWith( 1, [ 0, 1, 0 ] );
 		expect( registry.Remove ).toHaveBeenCalledWith( 1 );
