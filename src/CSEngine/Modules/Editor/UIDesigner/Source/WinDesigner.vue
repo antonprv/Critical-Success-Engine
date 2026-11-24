@@ -3,7 +3,6 @@
 import PalettePreview from "./PalettePreview.vue";
 import type { ComponentBundle } from "@cse/ui";
 import { WinNativeFrame } from "@cse/ui";
-import { TaskCompletionSource, type Task } from "@cse/task";
 import { FMath } from "@cse/fastmath";
 import type { CodeSession } from "./Code/CodeSession";
 import WinCodeEditor from "./Code/WinCodeEditor.vue";
@@ -22,7 +21,8 @@ import { WinStatusBar } from "@cse/ui";
 import { WinSwitch } from "@cse/ui";
 import { WinThemeProvider } from "@cse/ui";
 import { WinToolbar } from "@cse/ui";
-import { ParseSkin, PartInfo, SkinPart, SkinParts, SkinState, type Box4, type PartStyle, type SkinSprite } from "@cse/ui";
+import { PartInfo, SkinPart, SkinParts, SkinState, type Box4, type PartStyle, type SkinSprite } from "@cse/ui";
+import { BuildDesignerSkinDownload, ReadDesignerSkin, ReadDesignerSkinSprite } from "./DesignerSkinFiles";
 import { SkinPresets } from "@cse/ui";
 import { AnchorMode } from "@cse/ui";
 import { DesignerController, DesignerMode } from "./DesignerController";
@@ -661,27 +661,21 @@ function OnBorder(event: Event): void {
 	SetStyle("Sprite", next);
 }
 
-function ReadDataUrl(file: File): Task<string> {
-	const read = new TaskCompletionSource<string>();
-	const reader = new FileReader();
-	reader.onload = () => read.TrySetResult(reader.result as string);
-	reader.readAsDataURL(file);
-	return read.Task;
-}
-
 /** An uploaded image becomes the sprite of the chosen part and state; a new image keeps the slicing set up before. */
 async function OnSpriteFile(event: Event): Promise<void> {
 	const input = event.target as HTMLInputElement;
 	const file = input.files![0];
 	if (!file) return;
-	const base: SkinSprite = sprite.value ?? { Image: "", Slice: [8, 8, 8, 8] };
-	SetStyle("Sprite", { ...base, Image: await ReadDataUrl(file) });
+	SetStyle("Sprite", await ReadDesignerSkinSprite(file, sprite.value));
 	input.value = "";
 }
 
 function SaveSkin(): void {
 	const skin = designer.Layout.Skin;
-	if (skin) Download(`${skin.Name}.skin.json`, JSON.stringify(skin, null, 2));
+	if (skin) {
+		const { fileName, text } = BuildDesignerSkinDownload(skin);
+		Download(fileName, text);
+	}
 }
 
 async function OnOpenSkin(event: Event): Promise<void> {
@@ -689,7 +683,7 @@ async function OnOpenSkin(event: Event): Promise<void> {
 	const file = input.files![0];
 	if (!file) return;
 	try {
-		designer.SetSkin(ParseSkin(await file.text()));
+		designer.SetSkin(await ReadDesignerSkin(file));
 		message.value = `Opened ${file.name}`;
 	} catch (error) {
 		message.value = (error as Error).message;
