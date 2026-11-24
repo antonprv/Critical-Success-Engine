@@ -41,9 +41,9 @@ export async function CaptureMapProbeFace(
 /** Captures +X, -X, +Y, -Y, +Z, -Z in projection order. */
 export function CaptureMapProbeCube(
 	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: MapAlbedo,
-	probe: MapProbe, signal?: AbortSignal,
+	probe: MapProbe, signal?: AbortSignal, yieldCapture?: () => Promise<void>,
 ): Promise<readonly MapProbeFace[]> {
-	return CaptureMapProbeFaces( renderer, map, albedo, probe, CubeFaces, signal );
+	return CaptureMapProbeFaces( renderer, map, albedo, probe, CubeFaces, signal, yieldCapture );
 }
 
 /** Resolves each referenced material once before capturing the probe cube. */
@@ -54,10 +54,11 @@ export async function CaptureMaterialMapProbeCube(
 	fallback: Color,
 	resolveAlbedo: ( material: string, signal?: AbortSignal ) => Promise<Color | undefined>,
 	signal?: AbortSignal,
+	yieldCapture?: () => Promise<void>,
 ): Promise<readonly MapProbeFace[]> {
 	signal?.throwIfAborted();
 	if ( !map.TriangleMaterials ) {
-		return CaptureMapProbeCube( renderer, map, fallback, probe, signal );
+		return CaptureMapProbeCube( renderer, map, fallback, probe, signal, yieldCapture );
 	}
 
 	const resolved = new Map<string, Color>();
@@ -79,12 +80,13 @@ export async function CaptureMaterialMapProbeCube(
 		}
 		albedo.push( color );
 	}
-	return CaptureMapProbeCube( renderer, map, albedo, probe, signal );
+	return CaptureMapProbeCube( renderer, map, albedo, probe, signal, yieldCapture );
 }
 
 async function CaptureMapProbeFaces(
 	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: MapAlbedo,
 	probe: MapProbe, faces: readonly ProbeFace[], signal?: AbortSignal,
+	yieldCapture?: () => Promise<void>,
 ): Promise<MapProbeFace[]> {
 	signal?.throwIfAborted();
 	if ( !(albedo instanceof Color) && albedo.length * 3 !== map.Indices.length ) {
@@ -124,6 +126,8 @@ async function CaptureMapProbeFaces(
 	try {
 		const result: MapProbeFace[] = [];
 		for ( const face of faces ) {
+			if ( yieldCapture && result.length > 0 ) await yieldCapture();
+			signal?.throwIfAborted();
 			// Albedo alpha marks empty (0), back (128) and front (255) texels. The second pass stores normals in RGB and
 			// radial distance divided by far in alpha, in the same texel order.
 			mesh.material = surface;

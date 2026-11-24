@@ -42,7 +42,7 @@ export async function RunEditorProbeBake( path: string, signal: AbortSignal, mod
 			signedRange: settings.signedRange,
 			maxTextureSize: gl.getParameter( gl.MAX_TEXTURE_SIZE ) as number,
 			...(mode === "continuous" && {
-				yieldBetweenProbes: () => new Promise<void>( resolve => setTimeout( resolve, 0 ) ),
+				yieldCapture: () => new Promise<void>( resolve => setTimeout( resolve, 0 ) ),
 			}),
 		}, signal );
 		const [geometry, materials, lights, uv, hash] = await Promise.all( [
