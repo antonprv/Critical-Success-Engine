@@ -394,6 +394,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 			expect( manager.QueryModules().every( ( m ) => !m.IsLoaded ) )
 				.toBe( true );
 			const plain = new ModuleInterface();
+			await expect( plain.PrepareForExit() ).resolves.toBeUndefined();
 			expect( () => {
 				plain.StartupModule(); plain.ShutdownModule();
 				plain.PostLoadCallback(); plain.PreUnloadCallback();

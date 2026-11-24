@@ -584,6 +584,15 @@ describe( "CharacterBody", () => {
 					.slice( 0, 3 ),
 			).toEqual( [5, 7, -6] );
 
+			body.Velocity.Set( 1, 2, 3 );
+			body.TeleportLegacy( new Vec3( 7, 11, 13 ) );
+			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
+			expect( e.Transform.Position.ToTuple() ).toEqual( [7, -13, 11] );
+			expect(
+				find( t.commands(), PhysOpType.SetPose )[0]!.transform
+					.slice( 0, 3 ),
+			).toEqual( [7, 11, 13] );
+
 			body.Face( Quat.FromAxisAngle( Vec3.Up(), 1 ) );
 			expect( e.Transform.Rotation.Z ).toBeCloseTo( Math.sin( 0.5 ) );
 		},
