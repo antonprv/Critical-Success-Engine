@@ -1,8 +1,12 @@
+import { ProjectProbeRadiance } from "./ProjectProbeRadiance.ts";
+
 type Rgb = readonly [number, number, number];
+
+type ProbeFace = { readonly albedo: Uint8Array; readonly normalDistance: Uint8Array; };
 
 /** Diffuse outgoing radiance from an unoccluded directional light. */
 export function RelightProbeFace(
-	face: { readonly albedo: Uint8Array; readonly normalDistance: Uint8Array; },
+	face: ProbeFace,
 	towardLight: Rgb,
 	irradiance: Rgb,
 ): Float32Array {
@@ -33,4 +37,27 @@ export function RelightProbeFace(
 		}
 	}
 	return radiance;
+}
+
+/** Projects reflected radiance from a captured cube in +X, -X, +Y, -Y, +Z, -Z order. */
+export function RelightProbeCube(
+	size: number,
+	faces: readonly ProbeFace[],
+	towardLight: Rgb,
+	irradiance: Rgb,
+	band: 1 | 2,
+): Float64Array {
+	const [positiveX, negativeX, positiveY, negativeY, positiveZ, negativeZ] = faces;
+	if ( faces.length !== 6 || !positiveX || !negativeX || !positiveY
+		|| !negativeY || !positiveZ || !negativeZ ) {
+		throw new RangeError( "Expected six probe faces" );
+	}
+	return ProjectProbeRadiance( size, [
+		RelightProbeFace( positiveX, towardLight, irradiance ),
+		RelightProbeFace( negativeX, towardLight, irradiance ),
+		RelightProbeFace( positiveY, towardLight, irradiance ),
+		RelightProbeFace( negativeY, towardLight, irradiance ),
+		RelightProbeFace( positiveZ, towardLight, irradiance ),
+		RelightProbeFace( negativeZ, towardLight, irradiance ),
+	], band );
 }
