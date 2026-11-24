@@ -14,6 +14,7 @@ import { AudioPlayer } from "../Source/Audio/AudioPlayer";
 import { CreateUi } from "../Source/Ui/CreateUi";
 import { UiStore } from "../Source/Ui/UiStore";
 import {
+	GameLogicMsg,
 	InputEvtType,
 	MenuMode,
 	PhysicsMsg,
@@ -1614,6 +1615,124 @@ describe( "GameWorkers and Orchestrator", () => {
 				.toBe( true );
 		},
 	);
+
+	describe( "Orchestrator request ownership", () => {
+		async function Start() {
+			const { Orchestrator } = await import( "../Source/Workers/Orchestrator" );
+			const orchestrator = new Orchestrator( Canvas(), false, new UiStore() );
+			const worker = FakeWorker.created.find( item => item.url.pathname.endsWith( "GameLogicWorker.ts" ) )!;
+			onTestFinished( () => orchestrator.Dispose() );
+
+			return { orchestrator, worker };
+		}
+
+		function Reply( worker: FakeWorker, type: GameLogicMsg ): MessagePort {
+			const request = worker.sent.at( -1 )!;
+			expect( request.message ).toMatchObject( { type } );
+			const { reply } = request.message as { reply: MessagePort; };
+			expect( request.transfer ).toEqual( [reply] );
+
+			return reply;
+		}
+
+		it( "delegates pause and cancels it when frames resume", async () => {
+			const { orchestrator, worker } = await Start();
+			const pending = orchestrator.PauseFrames();
+			const cancelled = expect( pending ).rejects.toThrow( "The pause was cancelled" );
+			expect( worker.sent.at( -1 )?.message ).toMatchObject( {
+				type: GameLogicMsg.AwaitPhysicsPause,
+			} );
+			orchestrator.ResumeFrames();
+			await cancelled;
+			expect( worker.sent.at( -1 )?.message ).toMatchObject( {
+				type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			} );
+		} );
+
+		it( "closes request ports on unreadable replies and failed sends", async () => {
+			const { orchestrator, worker } = await Start();
+			const Channel = MessageChannel;
+			const channels: MessageChannel[] = [];
+			vi.stubGlobal( "MessageChannel", class extends Channel {
+				public constructor() {
+					super();
+					channels.push( this );
+				}
+			} );
+			onTestFinished( () => {
+				for ( const channel of channels ) {
+					channel.port1.close();
+					channel.port2.close();
+				}
+			} );
+			const unreadable = new MessageEvent( "messageerror" );
+			const capture = orchestrator.CaptureAuthoredPoses();
+			channels[0]!.port1.onmessageerror!( unreadable );
+			await expect( capture ).resolves.toBeNull();
+			const exit = orchestrator.Shutdown();
+			channels[1]!.port1.onmessageerror!( unreadable );
+			await expect( exit ).rejects.toThrow( "Invalid game exit reply" );
+
+			const send = vi.spyOn( worker, "postMessage" ).mockImplementation( () => {
+				throw new Error( "Worker unavailable" );
+			} );
+
+			try {
+				await expect( orchestrator.CaptureAuthoredPoses() ).resolves.toBeNull();
+				await expect( orchestrator.Shutdown() ).rejects.toThrow( "Worker unavailable" );
+				expect( worker.terminated ).toBe( false );
+			} finally {
+				send.mockRestore();
+			}
+		} );
+
+		it( "shares shutdown preparation and retries a rejected attempt", async () => {
+			const { orchestrator, worker } = await Start();
+			const first = orchestrator.Shutdown();
+			expect( orchestrator.Shutdown() ).toBe( first );
+			const reply = Reply( worker, GameLogicMsg.PrepareForExit );
+			reply.postMessage( "Could not flush settings" );
+			reply.close();
+			await expect( first ).rejects.toThrow( "Could not flush settings" );
+			expect( worker.terminated ).toBe( false );
+
+			const retry = orchestrator.Shutdown();
+			const ready = Reply( worker, GameLogicMsg.PrepareForExit );
+			expect( worker.terminated ).toBe( false );
+			ready.postMessage( null );
+			ready.close();
+			await expect( retry ).resolves.toBeUndefined();
+			expect( FakeWorker.created.every( item => item.terminated ) ).toBe( true );
+		} );
+
+		it( "returns the authored pose snapshot and releases both request channels on timeout", async () => {
+			const { orchestrator, worker } = await Start();
+			const pending = orchestrator.CaptureAuthoredPoses();
+			const reply = Reply( worker, GameLogicMsg.CaptureAuthoredPoses );
+			const poses = { sceneId: "hall", entities: [] };
+			reply.postMessage( poses );
+			reply.close();
+			await expect( pending ).resolves.toEqual( poses );
+
+			vi.useFakeTimers();
+			try {
+				const capture = orchestrator.CaptureAuthoredPoses();
+				const captureReply = Reply( worker, GameLogicMsg.CaptureAuthoredPoses );
+				const shutdown = orchestrator.Shutdown();
+				const exitReply = Reply( worker, GameLogicMsg.PrepareForExit );
+				const failed = expect( shutdown ).rejects.toThrow( "Game exit timed out" );
+				await vi.advanceTimersByTimeAsync( 10_000 );
+				await expect( capture ).resolves.toBeNull();
+				await failed;
+				captureReply.close();
+				exitReply.close();
+				expect( worker.terminated ).toBe( false );
+				expect( vi.getTimerCount() ).toBe( 0 );
+			} finally {
+				vi.useRealTimers();
+			}
+		} );
+	} );
 } );
 
 describe( "App.ts (page bootstrap)", () => {
