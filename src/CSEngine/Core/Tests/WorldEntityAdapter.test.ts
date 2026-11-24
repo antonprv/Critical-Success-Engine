@@ -11,10 +11,12 @@ import {
 } from "../../Modules/Engine/WorldData/Source/Index.ts";
 import {
 	CreateWorldEntityActivator,
+	CreateWorldEntityPlacement,
 	type WorldEntityPositionReader,
 } from "../../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts";
 import {
 	WorldRuntime,
+	type WorldInstancePreparer,
 } from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
 import { MakeWorld } from "./helpers";
 import { Task, TaskCompletionSource } from "@cse/task";
@@ -115,6 +117,7 @@ function Fixture(
 	scene: SceneManifest,
 	version: 1 | 2 = 1,
 	readPosition?: WorldEntityPositionReader,
+	prepare?: WorldInstancePreparer,
 ) {
 	const { world } = MakeWorld();
 	const catalog = CreateWorldCatalog( {
@@ -140,34 +143,67 @@ function Fixture(
 	} );
 	const runtime = new WorldRuntime( catalog, CreateWorldEntityActivator(
 		world, ( id ) => id === scene.id ? scene : undefined, readPosition,
-	) );
+	), prepare );
 
 	return { runtime, world };
 }
 
-it( "restores the addressed instance in scene-local Blender coordinates", async () => {
-	const door = Ent( "Door", [], { localEntityId: "door", position: [2, 0, 0] } );
-	const { runtime, world } = Fixture( {
-		id: "house", name: "House", description: "", coordinateVersion: 2,
-		entities: [door],
-	}, 2, ( { locationId, instanceId, localEntityId } ) => {
-		expect( [locationId, localEntityId] ).toEqual( ["town", "door"] );
+it(
+	"restores the addressed instance in scene-local Blender coordinates",
+	async () => {
+		const door = Ent(
+			"Door",
+			[],
+			{ localEntityId: "door", position: [2, 0, 0] },
+		);
+		const readPosition: WorldEntityPositionReader = (
+			{ locationId, instanceId, localEntityId },
+		) => {
+			expect( [locationId, localEntityId] ).toEqual( ["town", "door"] );
 
-		return instanceId === "east" ? [3, 4, 5] : undefined;
-	} );
-	const west = await runtime.load( West );
-	const east = await runtime.load( East );
-	expect( east.find( "door" )?.Transform.Position.ToTuple() )
-		.toEqual( [7, -4, 5] );
-	expect( west.find( "door" )?.Transform.Position.ToTuple() )
-		.toEqual( [-8, 0, 0] );
-	await runtime.unload( East );
-	const restored = await runtime.load( East );
-	expect( restored.find( "door" )?.Transform.Position.ToTuple() )
-		.toEqual( [7, -4, 5] );
-	expect( world.Entities ).toHaveLength( 2 );
-	expect( door.position ).toEqual( [2, 0, 0] );
-} );
+			return instanceId === "east" ? [3, 4, 5] : undefined;
+		};
+		const poses: number[][] = [];
+		const prepare = CreateNativeWorldCollisionPreparer( {
+			Failed: false,
+			SpawnBody: body => {
+				poses.push( body.transform.slice( 0, 3 ) );
+			},
+			RemoveBody() {
+			},
+			Sync: () => Task.CompletedTask,
+		}, context => {
+			const pose = CreateWorldEntityPlacement( context, readPosition )(
+				"door",
+				door.position,
+			);
+
+			return [{
+				entityId: context.generation, bodyType: PhysBodyType.Static,
+				shape: { shape: PhysShape.Box, size: [1, 1, 1] },
+				transform: [...pose.position, ...pose.rotation], layer: 1,
+				mask: 1,
+			}];
+		} );
+		const { runtime, world } = Fixture( {
+			id: "house", name: "House", description: "", coordinateVersion: 2,
+			entities: [door],
+		}, 2, readPosition, prepare );
+		const west = await runtime.load( West );
+		const east = await runtime.load( East );
+		expect( east.find( "door" )?.Transform.Position.ToTuple() )
+			.toEqual( [7, -4, 5] );
+		expect( west.find( "door" )?.Transform.Position.ToTuple() )
+			.toEqual( [-8, 0, 0] );
+		await runtime.unload( East );
+		const restored = await runtime.load( East );
+		expect( restored.find( "door" )?.Transform.Position.ToTuple() )
+			.toEqual( [7, -4, 5] );
+		expect( world.Entities ).toHaveLength( 2 );
+		expect( poses ).toEqual( [[-8, 0, 0], [7, -4, 5], [7, -4, 5]] );
+		expect( door.position ).toEqual( [2, 0, 0] );
+	},
+);
 
 it(
 	"places and retires only the entities in the selected instance",

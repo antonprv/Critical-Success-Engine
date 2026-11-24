@@ -18,7 +18,7 @@ import {
 	BuildSceneIndex,
 	type WorldEntityAddress,
 } from "../../WorldData/Source/Index.ts";
-import type { WorldInstanceActivator } from "./Index.ts";
+import type { WorldInstanceActivator, WorldInstanceContext } from "./Index.ts";
 
 export interface WorldEntityInstance {
 	find( localEntityId: string ): Entity | undefined;
@@ -29,6 +29,45 @@ export type WorldEntityPositionReader = (
 	address: Readonly<WorldEntityAddress>,
 ) => readonly [number, number, number] | undefined;
 
+/** Resolve instance poses in the Blender basis for ECS and collision. */
+export function CreateWorldEntityPlacement(
+	{ locationId, instanceId, placement, coordinateVersion }:
+	Pick<WorldInstanceContext, "locationId" | "instanceId" | "placement"
+			| "coordinateVersion">,
+	readPosition?: WorldEntityPositionReader,
+) {
+	const origin = Vec3.FromTuple(
+		coordinateVersion === 2 ? placement.position
+			: LegacyToBlenderVector( placement.position ),
+	);
+	const orientation = Quat.FromTuple(
+		coordinateVersion === 2 ? placement.rotation
+			: LegacyToBlenderRotation( placement.rotation ),
+	).Normalized();
+
+	return ( localEntityId: string,
+		position: readonly [number, number, number] = [0, 0, 0],
+		rotation: readonly [number, number, number, number] = [0, 0, 0, 1],
+	) => {
+		const saved = readPosition?.(
+			{ locationId, instanceId, localEntityId },
+		);
+
+		if ( saved && !saved.every( Number.isFinite ) ) {
+			throw new RangeError(
+				`Invalid saved position for "${ localEntityId }"`,
+			);
+		}
+
+		return {
+			position: orientation.Rotate( Vec3.FromTuple( saved ?? position ) )
+				.Add( origin )
+				.ToTuple(),
+			rotation: orientation.Mul( Quat.FromTuple( rotation ) ).ToTuple(),
+		};
+	};
+}
+
 /**
  * Spawn authored entities in an existing ECS world at a game-logic boundary.
  */
@@ -37,7 +76,8 @@ export function CreateWorldEntityActivator(
 	resolveScene: ( sceneId: string ) => SceneManifest | undefined,
 	readPosition?: WorldEntityPositionReader,
 ): WorldInstanceActivator<WorldEntityInstance> {
-	return ( { locationId, instanceId, placement, signal, coordinateVersion } ) => {
+	return ( context ) => {
+		const { placement, signal } = context;
 		const source = resolveScene( placement.sceneId );
 
 		if ( source?.id !== placement.sceneId ) {
@@ -45,14 +85,7 @@ export function CreateWorldEntityActivator(
 		}
 		const scene = ToRuntimeScene( source );
 		const { localEntityIds } = BuildSceneIndex( scene );
-		const origin = Vec3.FromTuple(
-			coordinateVersion === 2 ? placement.position
-				: LegacyToBlenderVector( placement.position ),
-		);
-		const orientation = Quat.FromTuple(
-			coordinateVersion === 2 ? placement.rotation
-				: LegacyToBlenderRotation( placement.rotation ),
-		).Normalized();
+		const place = CreateWorldEntityPlacement( context, readPosition );
 		const entities = new Map<string, Entity>();
 		const release = () => {
 			for ( const entity of entities.values() ) {
@@ -66,25 +99,9 @@ export function CreateWorldEntityActivator(
 			for ( const [index, entity] of scene.entities.entries() ) {
 				signal.throwIfAborted();
 				const localEntityId = localEntityIds[index]!;
-				const saved = readPosition?.( {
-					locationId, instanceId, localEntityId,
-				} );
-
-				if ( saved && !saved.every( Number.isFinite ) ) {
-					throw new RangeError( `Invalid saved position for "${ localEntityId }"` );
-				}
-				const localPosition = Vec3.FromTuple(
-					saved ?? entity.position ?? [0, 0, 0],
-				);
-				const localRotation = Quat.FromTuple(
-					entity.rotation ?? [0, 0, 0, 1],
-				);
-				const position = orientation.Rotate( localPosition )
-					.Add( origin );
-				const rotation = orientation.Mul( localRotation );
 				entities.set( localEntityId, world.Spawn( {
-					...entity, position: position.ToTuple(),
-					rotation: rotation.ToTuple(),
+					...entity,
+					...place( localEntityId, entity.position, entity.rotation ),
 				} ) );
 			}
 			signal.throwIfAborted();
