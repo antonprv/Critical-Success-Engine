@@ -11,6 +11,11 @@ export interface WorldPositionDelta extends WorldEntityAddress {
 	readonly position: readonly [number, number, number];
 }
 
+/** Map old content addresses to current ones, omitting removed entities. */
+export type WorldPositionAddressMigration = (
+	address: Readonly<WorldEntityAddress>,
+) => Readonly<WorldEntityAddress> | undefined;
+
 const Kind = "cse-world-positions";
 const Version = 1;
 
@@ -26,8 +31,12 @@ function IsId( value: unknown ): value is string {
 		&& value.trim() === value;
 }
 
-function ReadPositions( rows: readonly unknown[] ) {
+function ReadPositions(
+	rows: readonly unknown[],
+	migrateAddress?: WorldPositionAddressMigration,
+) {
 	const positions = new Map<string, WorldPositionDelta["position"]>();
+	const sourceKeys = new Set<string>();
 
 	for ( const row of rows ) {
 		if ( !Array.isArray( row ) || row.length !== 4 ) {
@@ -43,10 +52,31 @@ function ReadPositions( rows: readonly unknown[] ) {
 			) ) {
 			throw new Error( "Invalid world position row" );
 		}
-		const key = AddressKey( { locationId, instanceId, localEntityId } );
+		const address = { locationId, instanceId, localEntityId };
+		const sourceKey = AddressKey( address );
+
+		if ( sourceKeys.has( sourceKey ) ) {
+			throw new Error(
+				`Duplicate world position address ${ sourceKey }`,
+			);
+		}
+		sourceKeys.add( sourceKey );
+
+		const target = migrateAddress ? migrateAddress( address ) : address;
+
+		if ( target === undefined ) {
+			continue;
+		}
+		if ( !IsId( target.locationId ) || !IsId( target.instanceId )
+			|| !IsId( target.localEntityId ) ) {
+			throw new Error( "Invalid migrated world position address" );
+		}
+		const key = AddressKey( target );
 
 		if ( positions.has( key ) ) {
-			throw new Error( `Duplicate world position address ${ key }` );
+			throw new Error(
+				`Duplicate migrated world position address ${ key }`,
+			);
 		}
 		positions.set(
 			key,
@@ -76,6 +106,7 @@ export function WriteWorldPositionSave(
  */
 export function ReadWorldPositionSave(
 	bytes: Uint8Array,
+	migrateAddress?: WorldPositionAddressMigration,
 ): WorldEntityPositionReader {
 	const file = Decode( bytes );
 
@@ -83,7 +114,7 @@ export function ReadWorldPositionSave(
 		|| file[1] !== Version || !Array.isArray( file[2] ) ) {
 		throw new Error( "Unsupported world position save" );
 	}
-	const positions = ReadPositions( file[2] );
+	const positions = ReadPositions( file[2], migrateAddress );
 
 	return address => positions.get( AddressKey( address ) );
 }
