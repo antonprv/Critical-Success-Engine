@@ -84,6 +84,9 @@ export const EngineAliases = {
 	"@cse/compiled-maps": resolve(
 		RootDirectory, "../Modules/Engine/CompiledMaps/Source/Index.ts",
 	),
+	"@cse/map-physics": resolve(
+		RootDirectory, "../Modules/Engine/MapPhysics/Source/Index.ts",
+	),
 	"@cse/world-partition": resolve(
 		RootDirectory, "../Modules/Engine/WorldPartition/Source/Index.ts",
 	),

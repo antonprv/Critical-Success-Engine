@@ -420,6 +420,8 @@ importers:
         specifier: workspace:*
         version: link:../../Common/DataStream
 
+  Modules/Engine/MapPhysics: {}
+
   Modules/Engine/Program:
     dependencies:
       '@cse/core':

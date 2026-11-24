@@ -6,6 +6,7 @@
 			"@cse/baked-lighting": ["../Modules/Engine/BakedLighting/Source/Index.ts"],
 			"@cse/level-transitions": ["../Modules/Engine/LevelTransitions/Source/Index.ts"],
 			"@cse/compiled-maps": ["../Modules/Engine/CompiledMaps/Source/Index.ts"],
+			"@cse/map-physics": ["../Modules/Engine/MapPhysics/Source/Index.ts"],
 			"@cse/world-partition": ["../Modules/Engine/WorldPartition/Source/Index.ts"],
 			"@cse/world-persistence": ["../Modules/Engine/WorldPersistence/Source/Index.ts"],
 			"@cse/nav-air": ["../Modules/Engine/NavAir/Source/Index.ts"],
