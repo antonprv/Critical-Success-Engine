@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	IndexedDbBackend,
 	MemoryBackend,
@@ -13,6 +13,27 @@ import { Decode } from "@cse/datastream";
 
 let databases = 0;
 const Fresh = () => `test-${ ++databases }`;
+
+it( "rejects an IndexedDB write aborted after the request succeeds", async () => {
+	const backend = new IndexedDbBackend( Fresh(), indexedDB, false );
+	await backend.Write( "Position", 1 );
+	const put = IDBObjectStore.prototype.put;
+	const abortWrite = vi.spyOn( IDBObjectStore.prototype, "put" )
+		.mockImplementationOnce( function ( this: IDBObjectStore, value, key ) {
+			const request = put.call( this, value, key );
+			request.addEventListener( "success", () => this.transaction.abort() );
+			return request;
+		} );
+	try {
+		await expect( backend.Write( "Position", 2 ) )
+			.rejects.toMatchObject( { name: "AbortError" } );
+		expect( await backend.Load() ).toEqual( { Position: 1 } );
+		await backend.Write( "Position", 3 );
+		expect( await backend.Load() ).toEqual( { Position: 3 } );
+	} finally {
+		abortWrite.mockRestore();
+	}
+} );
 
 describe(
 	"SettingsStorage (as Unity's PlayerPrefs): JSON values per key over the "
@@ -291,10 +312,10 @@ describe( "SettingsStorage when IndexedDB fails", () => {
 				const transaction = {
 					error: new Error( "write failed" ),
 					objectStore: () => store,
-				} as unknown as IDBTransaction & { onerror: () => void; };
+				} as unknown as IDBTransaction & { onabort: () => void; };
 
 				if ( mode === "readwrite" ) {
-					queueMicrotask( () => transaction.onerror() );
+					queueMicrotask( () => transaction.onabort() );
 				}
 				return transaction;
 			},

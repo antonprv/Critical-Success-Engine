@@ -121,7 +121,12 @@ export class IndexedDbBackend implements StorageBackend {
 		change( transaction.objectStore( Store ) );
 		const done = new TaskCompletionSource();
 		transaction.oncomplete = () => done.TrySetResult();
-		transaction.onerror = () => done.TrySetError( transaction.error );
+		transaction.onabort = () => done.TrySetError(
+			transaction.error ?? new DOMException(
+				"IndexedDB write transaction aborted",
+				"AbortError",
+			),
+		);
 		await done.Task;
 	}
 
