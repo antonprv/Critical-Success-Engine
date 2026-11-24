@@ -1,0 +1,51 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, extname, join } from "node:path";
+import {
+	ReadBakedLightingManifest, type BakedLightingManifest,
+} from "../../../Engine/BakedLighting/Source/Index.ts";
+
+const Ktx2Identifier = Buffer.from( "ab4b5458203230bb0d0a1a0a", "hex" );
+
+async function PublishFile( path: string, bytes: Uint8Array | string, signal?: AbortSignal ) {
+	const temporary = path + "." + randomUUID() + ".tmp";
+	try {
+		await writeFile( temporary, bytes, { flag: "wx", signal } );
+		signal?.throwIfAborted();
+		await rename( temporary, path );
+	} finally {
+		await rm( temporary, { force: true } );
+	}
+}
+
+/** Publishes encoded output from a completed bake. The manifest is the commit point. */
+export async function PublishLightingBake(
+	manifestPath: string,
+	inputs: Pick<BakedLightingManifest, "solver" | "quality" | "hashes" | "coverage">,
+	encodedTextures: readonly Uint8Array[],
+	signal?: AbortSignal,
+): Promise<BakedLightingManifest> {
+	signal?.throwIfAborted();
+	if ( extname( manifestPath ) !== ".cselight" ) {
+		throw new TypeError( "Expected a .cselight output path" );
+	}
+	const payloads = encodedTextures.map( ( encoded, index ) => {
+		const bytes = Buffer.from( encoded );
+		if ( bytes.length < 80 || !bytes.subarray( 0, 12 ).equals( Ktx2Identifier ) ) {
+			throw new TypeError( "Expected an encoded KTX2 lighting texture" );
+		}
+		const hash = createHash( "sha256" ).update( bytes ).digest( "hex" );
+		const path = `lighting-${ index }-${ hash }.ktx2`;
+		return { path, hash, bytes };
+	} );
+	const textures = payloads.map( ( { path, hash } ) => ( { path, hash } ) );
+	const text = JSON.stringify( { ...inputs, version: 1, complete: true, textures } );
+	const manifest = ReadBakedLightingManifest( text );
+	const directory = dirname( manifestPath );
+	await mkdir( directory, { recursive: true } );
+	for ( const { path, bytes } of payloads ) {
+		await PublishFile( join( directory, path ), bytes, signal );
+	}
+	await PublishFile( manifestPath, text, signal );
+	return manifest;
+}
