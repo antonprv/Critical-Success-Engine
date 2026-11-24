@@ -242,6 +242,51 @@ describe( "GameLogicWorker", () => {
 		},
 	);
 
+	it( "waits for boot and shares exit preparation between concurrent callers", async () => {
+		const boot = vi.fn<() => Promise<void>>();
+		let finishBoot!: () => void;
+		boot.mockImplementation( () => new Promise( resolve => {
+			finishBoot = resolve;
+		} ) );
+		MockRuntime( boot );
+		const { ModuleManager } = await import( "../Source/Engine/Modules/ModuleManager" );
+		const prepare = vi.spyOn( ModuleManager.prototype, "PrepareForExit" )
+			.mockResolvedValueOnce( undefined )
+			.mockRejectedValueOnce( new Error( "Could not flush settings" ) );
+		await import( "../Source/Workers/GameLogicWorker" );
+		const requestExit = () => {
+			const reply = { postMessage: vi.fn(), close: vi.fn() };
+			fakeSelf.Send( { type: GameLogicMsg.PrepareForExit, reply } );
+			return reply;
+		};
+		const early = requestExit();
+		await vi.waitFor( () => expect( early.close ).toHaveBeenCalledOnce() );
+		expect( early.postMessage ).toHaveBeenCalledExactlyOnceWith( "Error: Game has not started" );
+		expect( prepare ).not.toHaveBeenCalled();
+
+		fakeSelf.Send( {
+			type: GameLogicMsg.Init, renderPort: new FakePort(), uiPort: new FakePort(),
+		} );
+		await vi.waitFor( () => expect( boot ).toHaveBeenCalledOnce() );
+		const first = requestExit();
+		const second = requestExit();
+		await flush();
+		expect( prepare ).not.toHaveBeenCalled();
+		expect( first.postMessage ).not.toHaveBeenCalled();
+		expect( second.postMessage ).not.toHaveBeenCalled();
+		finishBoot();
+		await vi.waitFor( () => expect( second.close ).toHaveBeenCalledOnce() );
+		expect( prepare ).toHaveBeenCalledOnce();
+		for ( const reply of [first, second] ) {
+			expect( reply.postMessage ).toHaveBeenCalledExactlyOnceWith( null );
+			expect( reply.close ).toHaveBeenCalledOnce();
+		}
+		const retry = requestExit();
+		await vi.waitFor( () => expect( retry.close ).toHaveBeenCalledOnce() );
+		expect( prepare ).toHaveBeenCalledTimes( 2 );
+		expect( retry.postMessage ).toHaveBeenCalledExactlyOnceWith( "Error: Could not flush settings" );
+	} );
+
 	it( "hands the SDF worker's port to the runtime when there is one", async () => {
 		const instances = MockRuntime();
 		await import( "../Source/Workers/GameLogicWorker" );
