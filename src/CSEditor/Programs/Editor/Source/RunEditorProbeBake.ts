@@ -1,7 +1,7 @@
 import { Color, Vector3, WebGPURenderer } from "three/webgpu";
 import { RenderMapProbeBake } from "../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts";
 import { SubmitProjectProbeBake } from "./BakeProjectProbes.ts";
-import { CheckContinuousProbeBudget, ContinuousProbeMapBytes } from "./ContinuousProbeBudget.ts";
+import { CheckContinuousGeometryBudget, CheckContinuousProbeBudget, ContinuousProbeMapBytes } from "./ContinuousProbeBudget.ts";
 import { ReadEditorText } from "./EditorText.ts";
 import { ReadProbeBakeSettings } from "./ReadProbeBakeSettings.ts";
 import { ReadProjectBakeMap } from "./ReadProjectBakeMap.ts";
@@ -24,6 +24,7 @@ export async function RunEditorProbeBake( path: string, signal: AbortSignal, mod
 	if ( mode === "continuous" ) CheckContinuousProbeBudget( settings );
 	const maxMapBytes = mode === "continuous" ? ContinuousProbeMapBytes : 64 * 1024 * 1024;
 	const map = await ReadProjectBakeMap( settings.map, maxMapBytes, signal );
+	if ( mode === "continuous" ) CheckContinuousGeometryBudget( map.Indices.length / 3, grid.size );
 	signal.throwIfAborted();
 	const canvas = document.createElement( "canvas" );
 	const gl = canvas.getContext( "webgl2" );
