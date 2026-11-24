@@ -4,6 +4,7 @@
 import { Application } from "@cse/program";
 import { EditorForm, ActiveEditor } from "./EditorForm";
 import type { TypeBody } from "../ProjectServe";
+import type { ProjectModuleSummary } from "./ProjectModuleSummary";
 
 export async function main(): Promise<void> {
 	await Application.Run(EditorForm, "EditorShell");
@@ -15,10 +16,11 @@ export async function main(): Promise<void> {
 			Name?: string; Content?: string[]; Source?: string[]; ProjectFile?: string;
 			EngineModules?: string[];
 			ModuleRulesError?: string;
+			ModuleSummary?: ProjectModuleSummary;
 		};
 		if (project.Name) ActiveEditor.ShowProject(
 			project.Name, project.Content ?? [], project.Source ?? [],
-			project.ProjectFile, project.EngineModules,
+			project.ProjectFile, project.EngineModules, project.ModuleSummary,
 		);
 		if (ActiveEditor) await ActiveEditor.LoadProjectPlugins(project.Content ?? []);
 		if (ActiveEditor) await ActiveEditor.OpenScene();

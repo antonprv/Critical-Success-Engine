@@ -13,6 +13,7 @@ import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
 import { BuildSceneWidgetProps } from "./EditorSceneWidgetProps";
 import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
+import type { ProjectModuleSummary } from "./ProjectModuleSummary";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
 export { WorkTabs } from "./EditorWorkTabs";
 import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
@@ -293,6 +294,7 @@ export class EditorForm extends Form {
 	private BuildMenu(theme: number): void {
 		const items = BuildEditorMenu({
 			LightingAvailable: this._lightingAvailable,
+			ModulesAvailable: this._moduleSummary !== undefined,
 			SaveDisabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current),
 			BakeDisabled: !this.IsProbeBakeDocument(this._codePath) || !!this._probeBake || this._backgroundBake,
 			ContinuousLighting: this._continuousLighting,
@@ -329,6 +331,7 @@ export class EditorForm extends Form {
 		else if (item.Id === "bake-lighting") void this.BakeLighting();
 		else if (item.Id === "continuous-lighting") this.ToggleContinuousLighting();
 		else if (item.Id === "cancel-lighting") this._probeBake?.abort();
+		else if (item.Id === "project-modules") this.ShowProjectModules();
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
 		else if (item.Id === "redo") this.Redo();
@@ -1162,6 +1165,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._moduleSummary = undefined;
 		this.SetLightingAvailable(false);
 		this._previewRun.Stop();
 		this._previewPause.Reset(null);
@@ -1285,9 +1289,10 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
-	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, engineModules: readonly string[] = []): void {
+	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, engineModules: readonly string[] = [], moduleSummary?: ProjectModuleSummary): void {
 		if (!name) return;
 		this.Stop();
+		this._moduleSummary = moduleSummary;
 		this.SetLightingAvailable(engineModules.includes("BakedLighting"));
 		this._projectPreview.SetProject(projectFile);
 		this.SyncPlay();
@@ -1311,7 +1316,26 @@ export class EditorForm extends Form {
 		this.SetConsoleVisible(this._console);
 		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.58, 0.42, 0.05]);
 		this.Status(this._console ? "Console shown" : "Console hidden");
-		if (this._console) requestAnimationFrame(() => {
+		if (this._console) this.ScrollConsoleToLatest();
+	}
+
+	private _moduleSummary?: ProjectModuleSummary;
+
+	private ShowProjectModules(): void {
+		const summary = this._moduleSummary;
+		if (!summary) return;
+		if (!this._console) this.ToggleConsole();
+		this.Status("Project modules (Game Dev)");
+		this.AppendConsole([
+			`Required by the engine: ${summary.Required.join(", ") || "None"}`,
+			`Direct dependencies: ${summary.Direct.join(", ") || "None"}`,
+			`Transitive and plugin dependencies: ${summary.Indirect.join(", ") || "None"}`,
+		].join("\n"));
+		this.ScrollConsoleToLatest();
+	}
+
+	private ScrollConsoleToLatest(): void {
+		requestAnimationFrame(() => {
 			const output = document.querySelector<HTMLTextAreaElement>('[data-name="PageConsole"] textarea, textarea[data-name="PageConsole"]');
 			if (this._console && output) output.scrollTop = output.scrollHeight;
 		});

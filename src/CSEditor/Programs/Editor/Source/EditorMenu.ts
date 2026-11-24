@@ -11,6 +11,7 @@ const DefaultShortcuts = {
 interface MenuState {
 	SaveDisabled: boolean;
 	LightingAvailable: boolean;
+	ModulesAvailable?: boolean;
 	BakeDisabled?: boolean;
 	BakeRunning?: boolean;
 	ContinuousLighting?: boolean;
@@ -69,6 +70,7 @@ export function BuildEditorMenu(
 			})),
 		] },
 		{ Id: "tools", Label: "&Tools", Items: [
+			{ Id: "project-modules", Label: "Project &modules...", Disabled: !state.ModulesAvailable },
 			{ Id: "tool-design", Label: "&UI Designer..." },
 			{ Id: "tool-code", Label: "&Code..." },
 			...state.Plugins.map((plugin) => ({ Id: `tool-plugin-${plugin.Id}`, Label: `${plugin.Label}...`, Disabled: !plugin.Enabled })),

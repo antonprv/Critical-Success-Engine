@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
-import { ModuleOfFile, ProjectEngineModules } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
+import { ModuleOfFile, ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
+import { RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
+import { SummarizeProjectModules, type ProjectModuleSummary } from "./Source/ProjectModuleSummary.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -64,15 +66,14 @@ const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Com
 
 async function ReadProjectEngineModules(file: string | undefined): Promise<{
 	EngineModules: readonly string[];
+	ModuleSummary?: ProjectModuleSummary;
 	ModuleRulesError?: string;
 }> {
 	if (file) {
 		try {
-			const EngineModules = await ProjectEngineModules({
-				Request: file, Default: "", Target: "Game",
-				PluginsDirectories: [resolve(Engine, "Modules/Engine")],
-			}, "development")();
-			return { EngineModules };
+			const project = ResolveProject(file, { Registry: "", Default: "" });
+			const rules = await ProjectRules(project, [resolve(Engine, "Modules/Engine")], RulesTargetOf("development"));
+			return { EngineModules: rules.EnabledEngine, ModuleSummary: SummarizeProjectModules(rules) };
 		} catch (error) {
 			return {
 				EngineModules: [],
