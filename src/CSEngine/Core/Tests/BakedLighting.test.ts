@@ -145,29 +145,35 @@ it( "reads a probe field referencing a declared atlas and rejects invalid metada
 
 it( "loads the declared probe atlas and rejects mismatched decoded dimensions", async () => {
 	const path = "hall/probes.ktx2";
+	const depthPath = "hall/depth.ktx2";
 	const bytes = Uint8Array.of( 0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 13, 10, 26, 10 );
 	const manifest = JSON.stringify( {
-		...source, textures: [{ path, hash: createHash( "sha256" ).update( bytes ).digest( "hex" ) }],
-		probeField: { path, size: [1, 1, 1], origin: [0, 1, 2], spacing: [1, 2, 3], band: 1, signedRange: 4 },
+		...source, textures: [path, depthPath].map( path => ( { path, hash: createHash( "sha256" ).update( bytes ).digest( "hex" ) } ) ),
+		probeField: { path, size: [1, 1, 1], origin: [0, 1, 2], spacing: [1, 2, 3], band: 2, signedRange: 4, depth: { path: depthPath, far: 8 } },
 	} );
 	const url = new URL( "https://game.example/bake.cselight" );
 	vi.stubGlobal( "fetch", async ( request: URL ) =>
 		new Response( request.href === url.href ? manifest : bytes ) );
-	let texture = new DataTexture( new Uint8Array( 16 ), 4, 1 );
+	const texture = new DataTexture( new Uint8Array( 36 ), 9, 1 );
+	let depth = new DataTexture( new Uint8Array( 256 ), 8, 8 );
+	let decoded = 0;
 	const models = { Ktx2Decoder: {
-		parse: (_: ArrayBuffer, ready: ( value: DataTexture ) => void) => ready( texture ),
+		parse: (_: ArrayBuffer, ready: ( value: DataTexture ) => void) => ready( decoded++ % 2 === 0 ? texture : depth ),
 	} } as unknown as CsModels;
 	try {
 		const result = await Part.LoadProbeField( models, url, source, new AbortController().signal );
 		expect( result.atlas ).toBe( texture );
 		expect( result.field.spacing.toArray() ).toEqual( [1, 2, 3] );
 		expect( result.atlas.minFilter ).toBe( NearestFilter );
-		texture.dispose();
-		texture = new DataTexture( new Uint8Array( 4 ), 1, 1 );
+		expect( result.field.visibility ).toEqual( { atlas: depth, far: 8 } );
+		depth.dispose();
+		depth = new DataTexture( new Uint8Array( 4 ), 1, 1 );
+		const disposeDepth = vi.spyOn( depth, "dispose" );
 		const dispose = vi.spyOn( texture, "dispose" );
 		await expect( Part.LoadProbeField( models, url, source, new AbortController().signal ) )
 			.rejects.toThrow( "atlas dimensions" );
 		expect( dispose ).toHaveBeenCalledOnce();
+		expect( disposeDepth ).toHaveBeenCalledOnce();
 	} finally {
 		vi.unstubAllGlobals();
 	}

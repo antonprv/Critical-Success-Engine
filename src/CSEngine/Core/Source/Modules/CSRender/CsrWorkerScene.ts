@@ -29,6 +29,16 @@ export { CsrRegistry } from "./CsrRegistry";
 
 type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
 
+type SceneProbeLighting = NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>;
+type LoadedProbeLighting = SceneProbeLighting & {
+	field: SceneProbeLighting["field"] & { visibility?: { atlas: SceneProbeLighting["atlas"]; far: number; }; };
+};
+
+function DisposeProbeLighting( probes: LoadedProbeLighting ): void {
+	probes.atlas.dispose();
+	probes.field.visibility?.atlas.dispose();
+}
+
 /**
  * The render worker's scene on CSRender: at the display's rate, or uncapped:
  * only when there is something new, with at most a few frames on the GPU.
@@ -136,32 +146,32 @@ export class CsrWorkerScene implements WorkerScene {
 
 	public LoadProbeLighting?: (
 		source: ProbeLightingSource, signal: AbortSignal,
-	) => Promise<NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>>;
+	) => Promise<LoadedProbeLighting>;
 	private _probeRequest?: AbortController;
-	private _probeAtlas?: NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>["atlas"];
+	private _probeLighting?: LoadedProbeLighting;
 
 	public SetProbeLighting( source?: ProbeLightingSource ): void {
 		this._probeRequest?.abort();
 		delete this._probeRequest;
 		this.Csr.SetProbeLighting( undefined );
-		this._probeAtlas?.dispose();
-		delete this._probeAtlas;
+		if ( this._probeLighting ) DisposeProbeLighting( this._probeLighting );
+		delete this._probeLighting;
 		if ( !source || !this.LoadProbeLighting ) return;
 
 		const request = new AbortController();
 		this._probeRequest = request;
 		void this.LoadProbeLighting( source, request.signal ).then( probes => {
 			if ( request.signal.aborted ) {
-				probes.atlas.dispose();
+				DisposeProbeLighting( probes );
 				return;
 			}
 			try {
 				this.Csr.SetProbeLighting( probes );
-				this._probeAtlas = probes.atlas;
+				this._probeLighting = probes;
 				this.Wake();
 			} catch ( error ) {
 				this.Csr.SetProbeLighting( undefined );
-				probes.atlas.dispose();
+				DisposeProbeLighting( probes );
 				throw error;
 			}
 		} ).catch( error => {

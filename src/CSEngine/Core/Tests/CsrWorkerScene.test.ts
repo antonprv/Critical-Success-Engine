@@ -1453,13 +1453,17 @@ it( "releases probe atlases on scene clear and discards late loads", async () =>
 	};
 	const field = { size: [1, 1, 1] as const, band: 1 as const, origin: new Vector3(), spacing: new Vector3( 1, 1, 1 ) };
 	const atlas = new DataTexture();
+	const depth = new DataTexture();
+	const disposeDepth = vi.spyOn( depth, "dispose" );
+	const withDepth = { ...field, visibility: { atlas: depth, far: 8 } };
 	const dispose = vi.spyOn( atlas, "dispose" );
-	scene.LoadProbeLighting = async () => ( { atlas, field } );
+	scene.LoadProbeLighting = async () => ( { atlas, field: withDepth } );
 	scene.SetProbeLighting( source );
 	await Promise.resolve();
-	expect( bind ).toHaveBeenLastCalledWith( { atlas, field } );
+	expect( bind ).toHaveBeenLastCalledWith( { atlas, field: withDepth } );
 	scene.SetProbeLighting();
 	expect( dispose ).toHaveBeenCalledOnce();
+	expect( disposeDepth ).toHaveBeenCalledOnce();
 
 	const late = new DataTexture();
 	const disposeLate = vi.spyOn( late, "dispose" );
