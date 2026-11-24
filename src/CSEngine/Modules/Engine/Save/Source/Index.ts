@@ -29,7 +29,7 @@ function ParseSave( id: string, file: JsonValue ) {
 	let name = id;
 	let savedAt: number | null = null;
 	let preview: string | null = null;
-	let rows: JsonValue;
+	let rows: JsonValue | undefined;
 	if ( file[0] === 1 && file.length === 2 ) {
 		rows = file[1];
 	} else if ( ( ( file[0] === 2 || file[0] === 3 ) && file.length === 4
@@ -59,7 +59,9 @@ function ParseSave( id: string, file: JsonValue ) {
 		if ( typeof version !== "number" || !Number.isSafeInteger( version ) || version < 1 ) {
 			throw new Error( "Invalid save piece version" );
 		}
-		pieces.set( piece[0], { value: piece[1], version } );
+
+		// The validated row lengths include the value in both formats.
+		pieces.set( piece[0], { value: piece[1] as JsonValue, version } );
 	}
 	return { summary: { id, name, savedAt, preview }, pieces };
 }
@@ -85,7 +87,9 @@ export class SaveSubsystem {
 		if ( !Number.isSafeInteger( version ) || version < 1 ) {
 			throw new Error( `Invalid version for save piece: ${ key }` );
 		}
-		const registered = { capture, version, migrate };
+		const registered = migrate === undefined
+			? { capture, version }
+			: { capture, version, migrate };
 		this.captures.set( key, registered );
 		return () => {
 			if ( this.captures.get( key ) === registered ) {

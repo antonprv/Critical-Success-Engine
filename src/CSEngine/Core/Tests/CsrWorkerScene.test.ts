@@ -41,13 +41,16 @@ it( "shares the renderer's loader initialization and retries a failure", async (
 it( "disposes a lightmap that finishes after its mesh is removed", async () => {
 	const { Make } = Three();
 	const scene = await CsrWorkerScene.Create( Init(), { Make } );
-	const pending = Promise.withResolvers<Texture>();
-	const load = vi.fn( (_source: unknown, _signal: AbortSignal) => pending.promise );
+	let resolveTexture!: ( texture: Texture ) => void;
+	const pending = new Promise<Texture>( ( resolve ) => {
+		resolveTexture = resolve;
+	} );
+	const load = vi.fn( ( _source: unknown, _signal: AbortSignal ) => pending );
 	const texture = new Texture();
 	const disposed = vi.fn();
 	texture.addEventListener( "dispose", disposed );
 	const registry = new CsrRegistry(
-		scene.Csr, async () => ({} as CsModels), false, false, null, true, load,
+		scene.Csr, async () => ( {} as CsModels ), false, false, null, true, load,
 	);
 	registry.Spawn( 1, {
 		shape: RendMesh.Triangles, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
@@ -60,8 +63,8 @@ it( "disposes a lightmap that finishes after its mesh is removed", async () => {
 	}, [0, 0, 0, 0, 0, 0, 1] );
 	registry.Remove( 1 );
 	expect( load.mock.calls[0]?.[1].aborted ).toBe( true );
-	pending.resolve( texture );
-	await pending.promise;
+	resolveTexture( texture );
+	await pending;
 	expect( disposed ).toHaveBeenCalledOnce();
 } );
 
