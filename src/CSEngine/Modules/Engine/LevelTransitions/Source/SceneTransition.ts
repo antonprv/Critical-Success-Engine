@@ -3,7 +3,7 @@ import type { Transform } from "../../../../Core/Source/Engine/Core/Transform";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { LevelSource } from "../../WorldData/Source/Index.ts";
-import type { PrepareTransition, TransitionEndpoint } from "./Index.ts";
+import type { PreparedTransition, PrepareTransition, TransitionEndpoint } from "./Index.ts";
 
 export interface PlayerSceneState<T> {
 	/** Capture detached state while the source scene is still loaded. */
@@ -99,7 +99,7 @@ export function PreparePlayerSceneTransition<T>(
 	sceneFor: ( endpoint: TransitionEndpoint ) => string | undefined,
 	state?: PlayerSceneState<T>,
 	canDepart?: ( actorId: string, source: TransitionEndpoint ) => boolean,
-): PrepareTransition {
+): ( ...args: Parameters<PrepareTransition> ) => PreparedTransition {
 	return ( actorId, link, signal ) => {
 		signal.throwIfAborted();
 		const source = sceneFor( link.From );
