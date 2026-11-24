@@ -17,6 +17,10 @@ export function PrepareAnchoredPlayerSceneTransition(
 	scenes: Parameters<typeof PreparePlayerSceneTransition>[0],
 	levels: readonly LevelSource[],
 	findPlayer: ( actorId: string ) => Pick<Transform, "Position" | "Teleport"> | undefined,
+	canArrive?: (
+		actorId: string, destination: TransitionEndpoint,
+		position: readonly [number, number, number],
+	) => boolean,
 ): PrepareTransition {
 	const findAnchor = ( endpoint: TransitionEndpoint ) => {
 		const level = levels.find( level => level.id === endpoint.LocationId );
@@ -38,7 +42,12 @@ export function PrepareAnchoredPlayerSceneTransition(
 		return PreparePlayerSceneTransition(
 			scenes, endpoint => endpoint.LocationId,
 			{
-				Capture: () => arrival.position,
+				Capture: id => {
+					if ( canArrive && !canArrive( id, link.To, arrival.position.ToTuple() ) ) {
+						throw new Error( `Arrival blocked for transition "${ link.Id }"` );
+					}
+					return arrival.position;
+				},
 				Restore: ( id, _endpoint, position ) => {
 					const player = findPlayer( id );
 					if ( !player ) throw new Error( `Missing destination player "${ id }"` );

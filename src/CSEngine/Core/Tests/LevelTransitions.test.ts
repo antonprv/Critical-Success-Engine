@@ -13,6 +13,7 @@ const link = {
 it( "places the newly loaded player at the authored destination anchor", async () => {
 	const source = { Position: new Vec3( 0, 0, 0 ), Teleport: vi.fn() };
 	const destination = { Position: new Vec3(), Teleport: vi.fn() };
+	const canArrive = vi.fn().mockReturnValueOnce( false ).mockReturnValue( true );
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,
 		TryLoad: vi.fn( async ( id: string ) => {
@@ -25,14 +26,19 @@ it( "places the newly loaded player at the authored destination anchor", async (
 			anchors: [{ id: "exit", position: [2, 0, 0], radius: 0.5 }] },
 		{ id: "yard", version: 1, instances: [],
 			anchors: [{ id: "entry", position: [3, 4, 5], radius: 1 }] },
-	], () => scenes.CurrentSceneId === "hall" ? source : destination );
+	], () => scenes.CurrentSceneId === "hall" ? source : destination, canArrive );
 	const transitions = new LevelTransitions( [link] );
 	const signal = new AbortController().signal;
 
 	await expect( transitions.Traverse( "player", "next", prepare, signal ) )
 		.rejects.toThrow( "Departure rejected" );
 	expect( scenes.TryLoad ).not.toHaveBeenCalled();
+	expect( canArrive ).not.toHaveBeenCalled();
 	source.Position.X = 2;
+	await expect( transitions.Traverse( "player", "next", prepare, signal ) )
+		.rejects.toThrow( "Arrival blocked" );
+	expect( canArrive ).toHaveBeenCalledExactlyOnceWith( "player", link.To, [3, -5, 4] );
+	expect( scenes.TryLoad ).not.toHaveBeenCalled();
 	await transitions.Traverse( "player", "next", prepare, signal );
 	expect( source.Teleport ).not.toHaveBeenCalled();
 	expect( destination.Teleport ).toHaveBeenCalledExactlyOnceWith( new Vec3( 3, -5, 4 ) );
