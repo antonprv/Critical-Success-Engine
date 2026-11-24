@@ -9,8 +9,8 @@ import { defineConfig } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
 import { ModuleOfFile, ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
-import { RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
-import { SummarizeProjectModules, type ProjectModuleSummary } from "./Source/ProjectModuleSummary.ts";
+import { RulesFileOf, RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
+import { SummarizeProjectModules, type EditorProjectModules } from "./Source/ProjectModuleSummary.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -64,20 +64,20 @@ export default defineConfig({
 const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
 const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");
 
-async function ReadProjectEngineModules(file: string | undefined): Promise<{
-	EngineModules: readonly string[];
-	ModuleSummary?: ProjectModuleSummary;
-	ModuleRulesError?: string;
-}> {
+async function ReadProjectEngineModules(file: string | undefined): Promise<EditorProjectModules & { EngineModules: readonly string[] }> {
 	if (file) {
+		let ModuleRuleFiles: string[] = [];
 		try {
 			const project = ResolveProject(file, { Registry: "", Default: "" });
+			ModuleRuleFiles = project.Project.Modules.map(({ Name, Entry, Rules }) =>
+				relative(project.Directory, resolve(project.Directory, Rules ?? RulesFileOf(Name, Entry))).replaceAll("\\", "/"));
 			const rules = await ProjectRules(project, [resolve(Engine, "Modules/Engine")], RulesTargetOf("development"));
-			return { EngineModules: rules.EnabledEngine, ModuleSummary: SummarizeProjectModules(rules) };
+			return { EngineModules: rules.EnabledEngine, ModuleSummary: SummarizeProjectModules(rules), ModuleRuleFiles };
 		} catch (error) {
 			return {
 				EngineModules: [],
 				ModuleRulesError: error instanceof Error ? error.message : String(error),
+				ModuleRuleFiles,
 			};
 		}
 	}
@@ -173,8 +173,9 @@ function ProjectFiles() {
 				try {
 					descriptor = ProjectDescriptorPath(readdirSync(ProjectRoot), process.env["CSE_EDITOR_DESCRIPTOR"]);
 				} catch { /* No open project directory. */ }
-				const rules = await ReadProjectEngineModules(descriptor ? resolve(ProjectRoot, descriptor) : undefined);
-				response.end(JSON.stringify({ Types: ReadTypeBodies(ProjectRoot, EngineComponents, rules.EngineModules) }));
+				const ProjectFile = descriptor ? resolve(ProjectRoot, descriptor) : undefined;
+				const rules = await ReadProjectEngineModules(ProjectFile);
+				response.end(JSON.stringify({ ProjectFile, ...rules, Types: ReadTypeBodies(ProjectRoot, EngineComponents, rules.EngineModules) }));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				if (request.method === "POST") {

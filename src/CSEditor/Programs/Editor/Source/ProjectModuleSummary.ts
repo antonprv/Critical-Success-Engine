@@ -7,6 +7,13 @@ export interface ProjectModuleSummary {
 	Indirect: string[];
 }
 
+export interface EditorProjectModules {
+	EngineModules?: readonly string[];
+	ModuleSummary?: ProjectModuleSummary;
+	ModuleRulesError?: string;
+	ModuleRuleFiles?: readonly string[];
+}
+
 export function SummarizeProjectModules(rules: ProjectRulesOf): ProjectModuleSummary {
 	const declared = new Set(
 		[...rules.Project.values()].flatMap(({ Public, Private }) => [...Public, ...Private]),

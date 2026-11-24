@@ -4,7 +4,7 @@
 import { Application } from "@cse/program";
 import { EditorForm, ActiveEditor } from "./EditorForm";
 import type { TypeBody } from "../ProjectServe";
-import type { ProjectModuleSummary } from "./ProjectModuleSummary";
+import type { EditorProjectModules } from "./ProjectModuleSummary";
 
 export async function main(): Promise<void> {
 	await Application.Run(EditorForm, "EditorShell");
@@ -12,15 +12,12 @@ export async function main(): Promise<void> {
 	try {
 		const response = await fetch("/cse-project.json");
 		if (!response.ok || !ActiveEditor) return;
-		const project = await response.json() as {
+		const project = await response.json() as EditorProjectModules & {
 			Name?: string; Content?: string[]; Source?: string[]; ProjectFile?: string;
-			EngineModules?: string[];
-			ModuleRulesError?: string;
-			ModuleSummary?: ProjectModuleSummary;
 		};
 		if (project.Name) ActiveEditor.ShowProject(
 			project.Name, project.Content ?? [], project.Source ?? [],
-			project.ProjectFile, project.EngineModules, project.ModuleSummary,
+			project.ProjectFile, project,
 		);
 		if (ActiveEditor) await ActiveEditor.LoadProjectPlugins(project.Content ?? []);
 		if (ActiveEditor) await ActiveEditor.OpenScene();

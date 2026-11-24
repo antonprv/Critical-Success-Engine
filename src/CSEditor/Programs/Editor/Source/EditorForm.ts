@@ -13,7 +13,7 @@ import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
 import { BuildSceneWidgetProps } from "./EditorSceneWidgetProps";
 import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
-import type { ProjectModuleSummary } from "./ProjectModuleSummary";
+import type { EditorProjectModules, ProjectModuleSummary } from "./ProjectModuleSummary";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
 export { WorkTabs } from "./EditorWorkTabs";
 import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
@@ -152,7 +152,9 @@ export class EditorForm extends Form {
 		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
 		this.On("CodeHost", "saved", (path) => {
-			if (typeof path === "string" && this.IsProbeBakeDocument(path)) this._continuousBake.Invalidate(path);
+			if (typeof path !== "string") return;
+			if (this.IsProbeBakeDocument(path)) this._continuousBake.Invalidate(path);
+			if (this._moduleRuleFiles.includes(path)) void this.RefreshProjectModules();
 		});
 		void this.LoadLightingPreference();
 		this.On("CodeHost", "message", (message) => this.Status(String(message)));
@@ -1165,6 +1167,8 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._moduleRefreshId++;
+		this._moduleRuleFiles = [];
 		this._moduleSummary = undefined;
 		this.SetLightingAvailable(false);
 		this._previewRun.Stop();
@@ -1289,11 +1293,13 @@ export class EditorForm extends Form {
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
-	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, engineModules: readonly string[] = [], moduleSummary?: ProjectModuleSummary): void {
+	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
 		this.Stop();
-		this._moduleSummary = moduleSummary;
-		this.SetLightingAvailable(engineModules.includes("BakedLighting"));
+		this._moduleRefreshId++;
+		this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
+		this._moduleSummary = modules.ModuleSummary;
+		this.SetLightingAvailable(modules.EngineModules?.includes("BakedLighting") ?? false);
 		this._projectPreview.SetProject(projectFile);
 		this.SyncPlay();
 		this._content = [...content];
@@ -1320,6 +1326,30 @@ export class EditorForm extends Form {
 	}
 
 	private _moduleSummary?: ProjectModuleSummary;
+	private _moduleRuleFiles: readonly string[] = [];
+	private _moduleRefreshId = 0;
+
+	private async RefreshProjectModules(): Promise<void> {
+		const file = this._projectPreview.File;
+		if (!file) return;
+		const id = ++this._moduleRefreshId;
+		try {
+			const response = await fetch("/cse-types.json", { cache: "no-store" });
+			if (!response.ok) throw new Error("The project modules could not be read.");
+			const modules = await response.json() as EditorProjectModules & { ProjectFile?: string; Types?: TypeBody[]; };
+			if (id !== this._moduleRefreshId || modules.ProjectFile !== file) return;
+			this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
+			this._moduleSummary = modules.ModuleSummary;
+			const lighting = modules.EngineModules?.includes("BakedLighting") ?? false;
+			if (lighting !== this._lightingAvailable) this.SetLightingAvailable(lighting);
+			else this.BuildMenu(this.ThemeIndex());
+			if (modules.Types) this.UseTypes(modules.Types);
+			if (modules.ModuleRulesError) this.ReportModuleRulesError(modules.ModuleRulesError);
+			else this.Status("Project modules updated.");
+		} catch {
+			if (id === this._moduleRefreshId) this.Status("Could not update project modules.");
+		}
+	}
 
 	private ShowProjectModules(): void {
 		const summary = this._moduleSummary;
