@@ -12,6 +12,38 @@ import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
 
+it( "retries autosave after failure, waits for writes and stops scheduling", async () => {
+	vi.useFakeTimers();
+	try {
+		let finishWrite!: () => void;
+		const write = vi.fn( () => new Promise<void>( resolve => {
+			finishWrite = resolve;
+		} ) );
+		const save = new SaveSubsystem( new StorageSubsystem( {
+			Name: "test", Load: async () => ( {} ), Write: write,
+			Remove: async () => {},
+		} ) );
+		const capture = vi.fn( () => 1 ).mockImplementationOnce( () => {
+			throw new Error( "Capture failed" );
+		} );
+		const onError = vi.fn();
+		save.Register( "progress", capture );
+		const stop = save.StartAutosave( "auto", 100, onError );
+		await vi.advanceTimersByTimeAsync( 100 );
+		expect( onError ).toHaveBeenCalledWith( new Error( "Capture failed" ) );
+		expect( write ).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync( 500 );
+		expect( capture ).toHaveBeenCalledTimes( 2 );
+		expect( write ).toHaveBeenCalledTimes( 1 );
+		stop();
+		finishWrite();
+		await vi.advanceTimersByTimeAsync( 500 );
+		expect( capture ).toHaveBeenCalledTimes( 2 );
+	} finally {
+		vi.useRealTimers();
+	}
+} );
+
 it( "migrates a legacy piece and preserves loaded state on incompatible versions", async () => {
 	const storage = new StorageSubsystem(
 		new IndexedDbBackend( "world-save-migration", indexedDB, true ),

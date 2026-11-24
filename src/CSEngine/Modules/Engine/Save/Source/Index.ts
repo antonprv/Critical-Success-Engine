@@ -109,6 +109,38 @@ export class SaveSubsystem {
 		await this.storage.Write( id, [Version, name, Date.now(), pieces, preview] );
 	}
 
+	/** Schedules the next capture after the previous attempt has finished. */
+	public StartAutosave(
+		id: string,
+		intervalMs: number,
+		onError: ( error: unknown ) => void,
+	): () => void {
+		if ( !Number.isSafeInteger( intervalMs ) || intervalMs < 1
+			|| intervalMs > 2_147_483_647 ) {
+			throw new RangeError( "Invalid autosave interval" );
+		}
+		let active = true;
+		let timer = setTimeout( Run, intervalMs );
+		const save = this;
+
+		async function Run(): Promise<void> {
+			try {
+				await save.Save( id );
+			} catch ( error ) {
+				onError( error );
+			} finally {
+				if ( active ) {
+					timer = setTimeout( Run, intervalMs );
+				}
+			}
+		}
+
+		return () => {
+			active = false;
+			clearTimeout( timer );
+		};
+	}
+
 	public async List(): Promise<SaveSummary[]> {
 		const entries = await this.storage.Load();
 		return Object.entries( entries )
