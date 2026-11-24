@@ -1,5 +1,5 @@
-import { float, texture, vec2, vec3, vec4 } from "three/tsl";
-import type { DataTexture, Node } from "three/webgpu";
+import { context, float, normalWorld, positionWorld, texture, vec2, vec3, vec4 } from "three/tsl";
+import type { DataTexture, Node, NodeMaterial, Vector3 } from "three/webgpu";
 
 /** Reads a coefficient texel at its center, returning signed RGB and binary validity. */
 export function ProbeAtlasNode(
@@ -76,4 +76,28 @@ export function ProbeFieldIrradianceNode(
 		irradiance = irradiance.add( coefficient.mul( weight ) );
 	}
 	return irradiance.max( vec3( 0 ) );
+}
+
+/** Opts a lit node material into diffuse probe lighting in world space. */
+export function BindProbeField(
+	material: NodeMaterial, atlas: DataTexture,
+	field: {
+		readonly size: readonly [number, number, number];
+		readonly band: 1 | 2;
+		readonly origin: Vector3;
+		readonly spacing: Vector3;
+		readonly signedRange?: number;
+	},
+): void {
+	if ( field.spacing.toArray().some( value => !Number.isFinite( value ) || value <= 0 ) ) {
+		throw new RangeError( "Probe spacing must be finite and positive" );
+	}
+	const position = positionWorld.sub( vec3( field.origin ) ).div( vec3( field.spacing ) );
+	material.contextNode = context( {
+		...(material.contextNode?.value as Record<string, unknown> | undefined),
+		getGI: () => ProbeFieldIrradianceNode(
+			atlas, field.size, field.band, position, normalWorld.normalize(), field.signedRange,
+		),
+	} );
+	material.needsUpdate = true;
 }
