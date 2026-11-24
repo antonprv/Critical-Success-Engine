@@ -930,7 +930,7 @@ export class EditorForm extends Form {
 		this.BuildMenu(this.ThemeIndex());
 		try {
 			const { RunEditorProbeBake } = await import("./RunEditorProbeBake.ts");
-			await RunEditorProbeBake(path, signal);
+			await RunEditorProbeBake(path, signal, "continuous");
 			if (!signal.aborted) this.Status("Lighting baked.");
 		} finally {
 			this._backgroundBake = false;

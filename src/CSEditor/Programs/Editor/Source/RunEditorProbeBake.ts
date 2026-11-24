@@ -1,6 +1,7 @@
 import { Color, Vector3, WebGPURenderer } from "three/webgpu";
 import { RenderMapProbeBake } from "../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts";
 import { SubmitProjectProbeBake } from "./BakeProjectProbes.ts";
+import { CheckContinuousProbeBudget, ContinuousProbeMapBytes } from "./ContinuousProbeBudget.ts";
 import { ReadEditorText } from "./EditorText.ts";
 import { ReadProbeBakeSettings } from "./ReadProbeBakeSettings.ts";
 import { ReadProjectBakeMap } from "./ReadProjectBakeMap.ts";
@@ -12,7 +13,7 @@ async function Hash( value: unknown ): Promise<string> {
 }
 
 /** Runs the saved bake document on a dedicated renderer. */
-export async function RunEditorProbeBake( path: string, signal: AbortSignal ) {
+export async function RunEditorProbeBake( path: string, signal: AbortSignal, mode: "manual" | "continuous" = "manual" ) {
 	signal.throwIfAborted();
 	const text = await ReadEditorText( path, signal );
 	signal.throwIfAborted();
@@ -20,7 +21,9 @@ export async function RunEditorProbeBake( path: string, signal: AbortSignal ) {
 	const settings = ReadProbeBakeSettings( text );
 	const { lighting, grid } = settings;
 	if ( !lighting ) throw new Error( "Add lighting to the bake settings." );
-	const map = await ReadProjectBakeMap( settings.map, 64 * 1024 * 1024, signal );
+	if ( mode === "continuous" ) CheckContinuousProbeBudget( settings );
+	const maxMapBytes = mode === "continuous" ? ContinuousProbeMapBytes : 64 * 1024 * 1024;
+	const map = await ReadProjectBakeMap( settings.map, maxMapBytes, signal );
 	signal.throwIfAborted();
 	const canvas = document.createElement( "canvas" );
 	const gl = canvas.getContext( "webgl2" );
