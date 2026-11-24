@@ -43,3 +43,31 @@ export async function BakeProjectProbes(
 	const assets = await RenderMapProbeBake( renderer, map, options, signal );
 	return SubmitProjectProbeBake( mapPath, metadata, assets, signal );
 }
+
+
+/** Executes a bake using the grid and quality authored in a .csebake document. */
+export async function BakeProjectProbeSettings(
+	renderer: RenderArgs[0], text: string, maximumBytes: number,
+	scene: Pick<RenderArgs[2], "fallback" | "resolveAlbedo" | "light" | "maxTextureSize">
+		& { bottomUp: boolean; },
+	metadata: Omit<Metadata, "quality" | "hashes"> & { hashes: Omit<Metadata["hashes"], "settings">; },
+	signal?: AbortSignal,
+): Promise<BakedLightingManifest> {
+	signal?.throwIfAborted();
+	const { ReadProbeBakeSettings } = await import( "./ReadProbeBakeSettings.ts" );
+	const settings = ReadProbeBakeSettings( text );
+	const { Vector3 } = await import( "three/webgpu" );
+	const { grid, capture } = settings;
+	const digest = await crypto.subtle.digest( "SHA-256",
+		new TextEncoder().encode( JSON.stringify( settings ) ) );
+	const settingsHash = Array.from( new Uint8Array( digest ),
+		byte => byte.toString( 16 ).padStart( 2, "0" ) ).join( "" );
+	return BakeProjectProbes( renderer, settings.map, maximumBytes, {
+		...scene,
+		grid: { ...grid, origin: new Vector3( ...grid.origin ), spacing: new Vector3( ...grid.spacing ) },
+		capture: { ...capture, bottomUp: scene.bottomUp },
+		signedRange: settings.signedRange,
+	}, {
+		...metadata, quality: settings.quality, hashes: { ...metadata.hashes, settings: settingsHash },
+	}, signal );
+}
