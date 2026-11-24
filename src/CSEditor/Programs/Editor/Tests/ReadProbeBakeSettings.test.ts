@@ -17,4 +17,10 @@ it( "keeps authored quality and capture settings and rejects invalid maps and gr
 	expect( () => read( { map: "Content/../hall.cselevelbin" } ) ).toThrow( TypeError );
 	expect( () => read( { spacing: [0, 1, 2] } ) ).toThrow( TypeError );
 	expect( () => read( { far: 0.1 } ) ).toThrow( TypeError );
+	expect( () => read( { captureSize: null } ) ).toThrow( TypeError );
+	expect( () => read( { quality: "constructor" } ) ).toThrow( TypeError );
+	for ( const [quality, size] of [["Preview", 8], ["Test", 16], ["Production", 32]] ) {
+		expect( read( { quality, captureSize: undefined } ).capture.size ).toBe( size );
+		expect( read( { quality, captureSize: 12 } ).capture.size ).toBe( 12 );
+	}
 } );

@@ -1,5 +1,11 @@
 type Triple = [number, number, number];
 
+const CaptureSizeV1 = {
+	Preview: 8,
+	Test: 16,
+	Production: 32,
+} as const;
+
 function TripleOf( value: unknown, valid: ( component: number ) => boolean ): Triple {
 	if ( !Array.isArray( value ) || value.length !== 3
 		|| !value.every( component => typeof component === "number" && valid( component ) ) ) {
@@ -30,15 +36,17 @@ function ReadLighting( value: unknown ) {
 	};
 }
 
-/** Reads explicit versioned settings for a static map region from .csebake JSON. */
+/** Resolves versioned settings for a static map region from .csebake JSON. */
 export function ReadProbeBakeSettings( text: string ) {
 	const value = JSON.parse( text );
 	if ( value?.version !== 1 || typeof value.map !== "string" || !value.map.startsWith( "Content/" )
 		|| !value.map.endsWith( ".cselevelbin" ) || value.map.split( "/" )
 			.some( ( part: string ) => !part || part === "." || part === ".." || part.includes( "\\" ) )
-		|| !["Preview", "Test", "Production"].includes( value.quality )
+		|| typeof value.quality !== "string"
+		|| !Object.hasOwn( CaptureSizeV1, value.quality )
 		|| (value.band !== 1 && value.band !== 2)
-		|| !Number.isSafeInteger( value.captureSize ) || value.captureSize < 1
+		|| (value.captureSize !== undefined
+			&& (!Number.isSafeInteger( value.captureSize ) || value.captureSize < 1))
 		|| !Number.isFinite( value.near ) || value.near <= 0
 		|| !Number.isFinite( value.far ) || value.far <= value.near
 		|| !Number.isFinite( value.signedRange ) || value.signedRange <= 0 ) {
@@ -47,10 +55,13 @@ export function ReadProbeBakeSettings( text: string ) {
 	const size = TripleOf( value.size, n => Number.isSafeInteger( n ) && n > 0 );
 	const origin = TripleOf( value.origin, Number.isFinite );
 	const spacing = TripleOf( value.spacing, n => Number.isFinite( n ) && n > 0 );
+	const quality = value.quality as keyof typeof CaptureSizeV1;
+	const captureSize = value.captureSize === undefined
+		? CaptureSizeV1[quality] : value.captureSize as number;
 	return {
-		map: value.map as string, quality: value.quality as "Preview" | "Test" | "Production",
+		map: value.map as string, quality,
 		grid: { size, origin, spacing, band: value.band as 1 | 2 },
-		capture: { size: value.captureSize as number, near: value.near as number, far: value.far as number },
+		capture: { size: captureSize, near: value.near as number, far: value.far as number },
 		signedRange: value.signedRange as number,
 		...(value.lighting === undefined ? {} : { lighting: ReadLighting( value.lighting ) }),
 	};
