@@ -8,21 +8,45 @@ import {
 	CaptureProbeFace, type ProbeFaceRenderer,
 } from "../../../Engine/CSRender/Source/CaptureProbeFace.ts";
 
+type ProbeFace = Parameters<typeof CaptureProbeFace>[3];
+type MapGeometry = Pick<CompiledLevelGeometry, "Positions" | "Indices">;
+
+interface MapProbe {
+	readonly position: Vector3;
+	readonly size: number;
+	readonly near: number;
+	readonly far: number;
+	readonly bottomUp: boolean;
+}
+
+interface MapProbeFace {
+	readonly albedo: Uint8Array;
+	readonly normalDistance: Uint8Array;
+}
+
+const CubeFaces = [0, 1, 2, 3, 4, 5] as const;
+
 /** Captures one face of a static map in Blender world coordinates. */
 export async function CaptureMapProbeFace(
-	renderer: ProbeFaceRenderer,
-	map: Pick<CompiledLevelGeometry, "Positions" | "Indices">,
-	albedo: Color,
-	probe: {
-		readonly position: Vector3;
-		readonly face: Parameters<typeof CaptureProbeFace>[3];
-		readonly size: number;
-		readonly near: number;
-		readonly far: number;
-		readonly bottomUp: boolean;
-	},
-	signal?: AbortSignal,
-): Promise<{ albedo: Uint8Array; normalDistance: Uint8Array; }> {
+	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: Color,
+	probe: MapProbe & { readonly face: ProbeFace; }, signal?: AbortSignal,
+): Promise<MapProbeFace> {
+	const [face] = await CaptureMapProbeFaces( renderer, map, albedo, probe, [probe.face], signal );
+	return face!;
+}
+
+/** Captures +X, -X, +Y, -Y, +Z, -Z in projection order. */
+export function CaptureMapProbeCube(
+	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: Color,
+	probe: MapProbe, signal?: AbortSignal,
+): Promise<readonly MapProbeFace[]> {
+	return CaptureMapProbeFaces( renderer, map, albedo, probe, CubeFaces, signal );
+}
+
+async function CaptureMapProbeFaces(
+	renderer: ProbeFaceRenderer, map: MapGeometry, albedo: Color,
+	probe: MapProbe, faces: readonly ProbeFace[], signal?: AbortSignal,
+): Promise<MapProbeFace[]> {
 	signal?.throwIfAborted();
 	const indexed = new BufferGeometry();
 	indexed.setAttribute( "position", new BufferAttribute( map.Positions, 3 ) );
@@ -40,18 +64,23 @@ export async function CaptureMapProbeFace(
 	const mesh = new Mesh( geometry, surface );
 	const scene = new Scene();
 	scene.add( mesh );
-	const { position, face, size, near, far, bottomUp } = probe;
+	const { position, size, near, far, bottomUp } = probe;
 	try {
-		// Albedo alpha is coverage. The second pass stores normals in RGB and
-		// radial distance divided by far in alpha, in the same texel order.
-		const color = await CaptureProbeFace(
-			renderer, scene, position, face, size, near, far, bottomUp, signal,
-		);
-		mesh.material = data;
-		const normalDistance = await CaptureProbeFace(
-			renderer, scene, position, face, size, near, far, bottomUp, signal,
-		);
-		return { albedo: color, normalDistance };
+		const result: MapProbeFace[] = [];
+		for ( const face of faces ) {
+			// Albedo alpha is coverage. The second pass stores normals in RGB and
+			// radial distance divided by far in alpha, in the same texel order.
+			mesh.material = surface;
+			const color = await CaptureProbeFace(
+				renderer, scene, position, face, size, near, far, bottomUp, signal,
+			);
+			mesh.material = data;
+			const normalDistance = await CaptureProbeFace(
+				renderer, scene, position, face, size, near, far, bottomUp, signal,
+			);
+			result.push( { albedo: color, normalDistance } );
+		}
+		return result;
 	} finally {
 		surface.dispose();
 		data.dispose();
