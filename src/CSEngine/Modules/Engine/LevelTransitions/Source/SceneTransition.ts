@@ -1,4 +1,8 @@
 import type { SceneManager } from "../../../../Core/Source/Engine/Scenes/SceneManager";
+import type { Transform } from "../../../../Core/Source/Engine/Core/Transform";
+import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
+import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
+import type { LevelSource } from "../../WorldData/Source/Index.ts";
 import type { PrepareTransition, TransitionEndpoint } from "./Index.ts";
 
 export interface PlayerSceneState<T> {
@@ -6,6 +10,51 @@ export interface PlayerSceneState<T> {
 	Capture( actorId: string, source: TransitionEndpoint ): T;
 	/** Apply saved state to the actor at the destination anchor. */
 	Restore( actorId: string, destination: TransitionEndpoint, state: T ): void;
+}
+
+/** Connect location-file anchors to the player's Blender world transform. */
+export function PrepareAnchoredPlayerSceneTransition(
+	scenes: Parameters<typeof PreparePlayerSceneTransition>[0],
+	levels: readonly LevelSource[],
+	findPlayer: ( actorId: string ) => Pick<Transform, "Position" | "Teleport"> | undefined,
+): PrepareTransition {
+	const findAnchor = ( endpoint: TransitionEndpoint ) => {
+		const level = levels.find( level => level.id === endpoint.LocationId );
+		const anchor = level?.anchors?.find( anchor => anchor.id === endpoint.AnchorId );
+		if ( !anchor ) return undefined;
+
+		const position = level?.version === 1
+			? LegacyToBlenderVector( anchor.position ) : anchor.position;
+		return { position: Vec3.FromTuple( position ), radius: anchor.radius };
+	};
+
+	return ( actorId, link, signal ) => {
+		signal.throwIfAborted();
+		const departure = findAnchor( link.From );
+		const arrival = findAnchor( link.To );
+		if ( !departure || !arrival ) {
+			throw new Error( `Missing anchor for transition "${ link.Id }"` );
+		}
+		return PreparePlayerSceneTransition(
+			scenes, endpoint => endpoint.LocationId,
+			{
+				Capture: () => arrival.position,
+				Restore: ( id, _endpoint, position ) => {
+					const player = findPlayer( id );
+					if ( !player ) throw new Error( `Missing destination player "${ id }"` );
+					player.Teleport( position );
+				},
+			},
+			id => {
+				const position = findPlayer( id )?.Position;
+				return position !== undefined && Math.hypot(
+					position.X - departure.position.X,
+					position.Y - departure.position.Y,
+					position.Z - departure.position.Z,
+				) <= departure.radius;
+			},
+		)( actorId, link, signal );
+	};
 }
 
 /** Maps authored endpoints to scenes for the single-player linear profile. */

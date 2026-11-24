@@ -1,10 +1,42 @@
-import { LevelTransitions, PreparePlayerSceneTransition } from "@cse/level-transitions";
+import {
+	LevelTransitions, PrepareAnchoredPlayerSceneTransition,
+	PreparePlayerSceneTransition,
+} from "@cse/level-transitions";
 import { expect, it, vi } from "vitest";
+import { Vec3 } from "../Source/Engine/Math/Vec3";
 
 const link = {
 	Id: "next", From: { LocationId: "hall", AnchorId: "exit" },
 	To: { LocationId: "yard", AnchorId: "entry" },
 };
+
+it( "places the newly loaded player at the authored destination anchor", async () => {
+	const source = { Position: new Vec3( 0, 0, 0 ), Teleport: vi.fn() };
+	const destination = { Position: new Vec3(), Teleport: vi.fn() };
+	const scenes = {
+		CurrentSceneId: "hall", IsLoading: false,
+		TryLoad: vi.fn( async ( id: string ) => {
+			scenes.CurrentSceneId = id;
+			return true;
+		} ),
+	};
+	const prepare = PrepareAnchoredPlayerSceneTransition( scenes, [
+		{ id: "hall", version: 2, instances: [],
+			anchors: [{ id: "exit", position: [2, 0, 0], radius: 0.5 }] },
+		{ id: "yard", version: 1, instances: [],
+			anchors: [{ id: "entry", position: [3, 4, 5], radius: 1 }] },
+	], () => scenes.CurrentSceneId === "hall" ? source : destination );
+	const transitions = new LevelTransitions( [link] );
+	const signal = new AbortController().signal;
+
+	await expect( transitions.Traverse( "player", "next", prepare, signal ) )
+		.rejects.toThrow( "Departure rejected" );
+	expect( scenes.TryLoad ).not.toHaveBeenCalled();
+	source.Position.X = 2;
+	await transitions.Traverse( "player", "next", prepare, signal );
+	expect( source.Teleport ).not.toHaveBeenCalled();
+	expect( destination.Teleport ).toHaveBeenCalledExactlyOnceWith( new Vec3( 3, -5, 4 ) );
+} );
 
 it( "rechecks departure at commit before capturing state or loading", async () => {
 	const scenes = {
