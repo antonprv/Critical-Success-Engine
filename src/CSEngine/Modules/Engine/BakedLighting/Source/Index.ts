@@ -4,7 +4,17 @@ export const LightingInputs = [
 ] as const;
 export type LightingHashes = Readonly<Record<typeof LightingInputs[number], string>>;
 
+export interface BakedProbeField {
+	readonly path: string;
+	readonly size: readonly [number, number, number];
+	readonly origin: readonly [number, number, number];
+	readonly spacing: readonly [number, number, number];
+	readonly band: 1 | 2;
+	readonly signedRange: number;
+}
+
 export interface BakedLightingManifest {
+	readonly probeField?: BakedProbeField;
 	readonly version: 1;
 	readonly solver: string;
 	readonly quality: LightingQuality;
@@ -28,9 +38,31 @@ function Hash( value: unknown ): string {
 	return value;
 }
 
+function ProbeTriple( value: unknown, valid: ( n: number ) => boolean ) {
+	if ( !Array.isArray( value ) || value.length !== 3
+		|| !value.every( n => typeof n === "number" && valid( n ) ) ) {
+		throw new TypeError( "Invalid baked probe field vector" );
+	}
+	return Object.freeze( [value[0], value[1], value[2]] as [number, number, number] );
+}
+
+function ReadProbeField( value: unknown, paths: ReadonlySet<string> ): BakedProbeField {
+	const { path, size, origin, spacing, band, signedRange } = RecordOf( value );
+	if ( typeof path !== "string" || !paths.has( path ) || (band !== 1 && band !== 2)
+		|| typeof signedRange !== "number" || !Number.isFinite( signedRange ) || signedRange <= 0 ) {
+		throw new TypeError( "Invalid baked probe field atlas" );
+	}
+	return Object.freeze( {
+		path, band, signedRange,
+		size: ProbeTriple( size, n => Number.isSafeInteger( n ) && n > 0 ),
+		origin: ProbeTriple( origin, Number.isFinite ),
+		spacing: ProbeTriple( spacing, n => Number.isFinite( n ) && n > 0 ),
+	} );
+}
+
 /** Reads the metadata of a generated .cselight file. */
 export function ReadBakedLightingManifest( text: string ): BakedLightingManifest {
-	const { version, solver, quality, hashes, coverage, complete, textures } =
+	const { version, solver, quality, hashes, coverage, complete, textures, probeField } =
 		RecordOf( JSON.parse( text ) );
 	if ( version !== 1 || typeof solver !== "string" || !solver.trim()
 		|| (quality !== "Preview" && quality !== "Test" && quality !== "Production")
@@ -60,6 +92,7 @@ export function ReadBakedLightingManifest( text: string ): BakedLightingManifest
 			settings: Hash( inputs["settings"] ),
 		} ),
 		textures: Object.freeze( payloads ),
+		...(probeField === undefined ? {} : { probeField: ReadProbeField( probeField, paths ) }),
 	} );
 }
 

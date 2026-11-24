@@ -125,3 +125,18 @@ it( "rejects incomplete publication and paths outside the bake directory", () =>
 	expect( IsCurrentLighting( read( { complete: false } ), source ) )
 		.toBe( false );
 } );
+
+
+it( "reads a probe field referencing a declared atlas and rejects invalid metadata", () => {
+	const probeField = {
+		path: "hall/probes.ktx2", size: [2, 3, 4], origin: [-1, 0, 1],
+		spacing: [1, 2, 3], band: 2, signedRange: 8,
+	};
+	const read = ( field: unknown ) => ReadBakedLightingManifest(
+		JSON.stringify( { ...source, probeField: field } ),
+	);
+	expect( read( probeField ).probeField ).toEqual( probeField );
+	expect( read( undefined ).probeField ).toBeUndefined();
+	expect( () => read( { ...probeField, path: "unlisted.ktx2" } ) ).toThrow( "atlas" );
+	expect( () => read( { ...probeField, spacing: [1, 0, 1] } ) ).toThrow( "vector" );
+} );
