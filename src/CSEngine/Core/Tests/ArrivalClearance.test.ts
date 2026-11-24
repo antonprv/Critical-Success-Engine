@@ -65,3 +65,20 @@ it( "rejects an invalid worker response and terminates the worker", async () => 
 	await expect( result ).rejects.toThrow( "Invalid arrival response" );
 	expect( worker.terminate ).toHaveBeenCalledOnce();
 } );
+
+it( "releases the worker, abort listener and timer when sending the request fails", async () => {
+	vi.useFakeTimers();
+	const { worker } = StubWorker();
+	const controller = new AbortController();
+	const added = vi.spyOn( controller.signal, "addEventListener" );
+	const removed = vi.spyOn( controller.signal, "removeEventListener" );
+	const reason = new Error( "Cannot send arrival sweep" );
+	worker.postMessage.mockImplementationOnce( () => { throw reason; } );
+
+	await expect( IsArrivalClear( sweep, controller.signal ) ).rejects.toBe( reason );
+
+	expect( added ).toHaveBeenCalledWith( "abort", expect.any( Function ), { once: true } );
+	expect( removed ).toHaveBeenCalledWith( "abort", added.mock.calls[0]![1] );
+	expect( worker.terminate ).toHaveBeenCalledOnce();
+	expect( vi.getTimerCount() ).toBe( 0 );
+} );
