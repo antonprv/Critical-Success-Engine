@@ -20,6 +20,7 @@ export default defineConfig({
 			{ find: /^monaco-editor$/, replacement: resolve(Engine, "node_modules/monaco-editor/esm/vs/index.js") },
 			...Object.entries({
 			"three/webgpu": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src/Three.WebGPU.js"),
+			"three/tsl": resolve(Engine, "Modules/Engine/CSRender/Vendor/three/src/Three.TSL.js"),
 			"@cse/program": resolve(Engine, "Modules/Engine/Program/Source/Index.ts"),
 			"@cse/ui": resolve(Engine, "Modules/Engine/UI/Source/index.ts"),
 			"monaco-editor/editor/editor.worker": resolve(Engine, "node_modules/monaco-editor/esm/vs/editor/editor.worker.js"),
