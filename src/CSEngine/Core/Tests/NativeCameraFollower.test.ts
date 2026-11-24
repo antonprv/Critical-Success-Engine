@@ -25,6 +25,33 @@ function Close( actual: readonly number[], expected: readonly number[] ): void {
 
 describe( "Native fixed camera and follower properties", () => {
 	it(
+		"keeps component defaults when a legacy scene omits vector properties",
+		() => {
+			const source: SceneManifest = {
+				id: "defaults", name: "Defaults", description: "",
+				coordinateVersion: 1,
+				entities: [Ent( "Actor", [
+					Comp( FixedCamera, { FovDegrees: 45 } ),
+					Comp( Follower, { TargetName: "Target" } ),
+				] )],
+			};
+			const ready = ToRuntimeScene( source );
+			const [camera, follower] = ready.entities[0]!.components;
+			expect( camera )
+				.toMatchObject(
+					{ coordinateVersion: 2, props: { FovDegrees: 45 } },
+				);
+			expect( camera!.props ).not.toHaveProperty( "LookAt" );
+			expect( follower )
+				.toMatchObject(
+					{ coordinateVersion: 2, props: { TargetName: "Target" } },
+				);
+			expect( follower!.props ).not.toHaveProperty( "Offset" );
+			expect( ToRuntimeScene( ready ) ).toEqual( ready );
+		},
+	);
+
+	it(
 		"follows the interpolated native physics pose rather than the latest "
 			+ "pose",
 		() => {

@@ -408,6 +408,24 @@ describe( "Versioned component properties", () => {
 				2,
 			);
 			expect( PrepareComponentCoordinates( custom ) ).toEqual( custom );
+			class LegacyAdapter extends Component {
+				public static ToLegacySceneProps(
+					props: Readonly<Record<string, unknown>>,
+				): Record<string, unknown> {
+					return { ...props, Adapter: this.name };
+				}
+			}
+			const authored = {
+				type: LegacyAdapter,
+				props: { Offset: [2, 3, 5] },
+			};
+			const adapted = PrepareComponentCoordinates( authored, 2 );
+			expect( adapted.coordinateVersion ).toBe( 1 );
+			expect( adapted.props )
+				.toEqual( { Offset: [2, 3, 5], Adapter: "LegacyAdapter" } );
+			expect( authored.props ).toEqual( { Offset: [2, 3, 5] } );
+			expect( PrepareComponentCoordinates( adapted, 2 ) )
+				.toEqual( adapted );
 			const legacy = PrepareComponentCoordinates(
 				Comp( StaticBody, { Shape: Shapes.Box( 2, 3, 5 ) } ),
 				2,
