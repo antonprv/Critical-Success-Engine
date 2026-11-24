@@ -40,6 +40,7 @@ import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { Preferences } from "./Preferences";
 import { EditorLivePoseRequests, type PreviewPoseRequest } from "./EditorLivePoseRequests";
+import { ContinuousProbeBake } from "./ContinuousProbeBake";
 import { EditorPreviewRun } from "./EditorPreviewRun";
 import { EditorPreviewPause, type PreviewPauseRequest } from "./EditorPreviewPause";
 import { EditorProjectPreview } from "./EditorProjectPreview";
@@ -149,6 +150,10 @@ export class EditorForm extends Form {
 		for (const space of Workspaces) this.On(space.Button, "click", () => this.ShowWorkspace(space.Id));
 		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
+		this.On("CodeHost", "saved", (path) => {
+			if (typeof path === "string" && this.IsProbeBakeDocument(path)) this._continuousBake.Invalidate(path);
+		});
+		this._continuousBake.SetContinuous(this._continuousLighting);
 		this.On("CodeHost", "message", (message) => this.Status(String(message)));
 		this.On("BtnPlay", "click", () => void this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
@@ -273,12 +278,18 @@ export class EditorForm extends Form {
 		}, { signal: this._keys.signal });
 	}
 
-	public override OnDisposed(): void { this._keys.abort(); this._pluginLifecycle.Dispose(); }
+	public override OnDisposed(): void {
+		this._continuousBake.SetContinuous(false);
+		this._probeBake?.abort();
+		this._keys.abort();
+		this._pluginLifecycle.Dispose();
+	}
 
 	private BuildMenu(theme: number): void {
 		const items = BuildEditorMenu({
 			SaveDisabled: this._space !== "code" && !(this._space === "edit" && this._sceneDocuments.Current),
-			BakeDisabled: !this._codePath.toLowerCase().endsWith(".csebake") || !!this._probeBake,
+			BakeDisabled: !this.IsProbeBakeDocument(this._codePath) || !!this._probeBake || this._backgroundBake,
+			ContinuousLighting: this._continuousLighting,
 			BakeRunning: !!this._probeBake,
 			DesignerDisabled: this._designPath === "",
 			HasSelection: this._session.Selected !== "",
@@ -310,6 +321,7 @@ export class EditorForm extends Form {
 			else this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
 		}
 		else if (item.Id === "bake-lighting") void this.BakeLighting();
+		else if (item.Id === "continuous-lighting") this.ToggleContinuousLighting();
 		else if (item.Id === "cancel-lighting") this._probeBake?.abort();
 		else if (item.Id === "design-window") this.OpenDesignerWindow();
 		else if (item.Id === "undo") this.Undo();
@@ -507,6 +519,7 @@ export class EditorForm extends Form {
 	}
 
 	private SyncPlay(): void {
+		this.SyncContinuousBake();
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
 		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._previewRun.State === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
 		this.Widget<ButtonController>("BtnStop").SetEnabled(this._previewRun.State !== "stopped");
@@ -903,12 +916,43 @@ export class EditorForm extends Form {
 	}
 
 	private _probeBake?: AbortController;
+	private _backgroundBake = false;
+	private _continuousLighting = globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
+	private readonly _continuousBake = new ContinuousProbeBake(async (path, signal) => {
+		this._backgroundBake = true;
+		this.BuildMenu(this.ThemeIndex());
+		try {
+			const { RunEditorProbeBake } = await import("./RunEditorProbeBake.ts");
+			await RunEditorProbeBake(path, signal);
+			if (!signal.aborted) this.Status("Lighting baked.");
+		} finally {
+			this._backgroundBake = false;
+			this.BuildMenu(this.ThemeIndex());
+		}
+	}, (_path, error) => this.Status(error instanceof Error ? error.message : "Lighting bake failed."));
+
+	private IsProbeBakeDocument(path: string): boolean {
+		return path.toLowerCase().endsWith(".csebake");
+	}
+
+	private SyncContinuousBake(): void {
+		this._continuousBake.SetBusy(!!this._probeBake || this._previewRun.State !== "stopped");
+	}
+
+	private ToggleContinuousLighting(): void {
+		this._continuousLighting = !this._continuousLighting;
+		globalThis.localStorage?.setItem("cse-editor-continuous-lighting", String(this._continuousLighting));
+		this._continuousBake.SetContinuous(this._continuousLighting);
+		this.BuildMenu(this.ThemeIndex());
+		this.Status(this._continuousLighting ? "Continuous lighting bake enabled." : "Manual lighting bake enabled.");
+	}
 
 	private async BakeLighting(): Promise<void> {
-		if (this._probeBake || !this._codePath.toLowerCase().endsWith(".csebake")) return;
+		if (this._probeBake || this._backgroundBake || !this.IsProbeBakeDocument(this._codePath)) return;
 		const path = this._codePath;
 		const request = new AbortController();
 		this._probeBake = request;
+		this.SyncContinuousBake();
 		this.BuildMenu(this.ThemeIndex());
 		this.Status("Baking lighting from saved settings...");
 		try {
@@ -919,6 +963,7 @@ export class EditorForm extends Form {
 			this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
 		} finally {
 			delete this._probeBake;
+			this.SyncContinuousBake();
 			this.BuildMenu(this.ThemeIndex());
 		}
 	}
