@@ -1,3 +1,4 @@
+import { DataTexture, NearestFilter } from "three/webgpu";
 import { IsCurrentLighting, ReadBakedLightingManifest } from "@cse/baked-lighting";
 import { DecodeBakedLightingTextures, LoadBakedLightingTextures } from "@cse/baked-lighting";
 import { createHash } from "node:crypto";
@@ -139,4 +140,35 @@ it( "reads a probe field referencing a declared atlas and rejects invalid metada
 	expect( read( undefined ).probeField ).toBeUndefined();
 	expect( () => read( { ...probeField, path: "unlisted.ktx2" } ) ).toThrow( "atlas" );
 	expect( () => read( { ...probeField, spacing: [1, 0, 1] } ) ).toThrow( "vector" );
+} );
+
+
+it( "loads the declared probe atlas and rejects mismatched decoded dimensions", async () => {
+	const path = "hall/probes.ktx2";
+	const bytes = Uint8Array.of( 0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 13, 10, 26, 10 );
+	const manifest = JSON.stringify( {
+		...source, textures: [{ path, hash: createHash( "sha256" ).update( bytes ).digest( "hex" ) }],
+		probeField: { path, size: [1, 1, 1], origin: [0, 1, 2], spacing: [1, 2, 3], band: 1, signedRange: 4 },
+	} );
+	const url = new URL( "https://game.example/bake.cselight" );
+	vi.stubGlobal( "fetch", async ( request: URL ) =>
+		new Response( request.href === url.href ? manifest : bytes ) );
+	let texture = new DataTexture( new Uint8Array( 16 ), 4, 1 );
+	const models = { Ktx2Decoder: {
+		parse: (_: ArrayBuffer, ready: ( value: DataTexture ) => void) => ready( texture ),
+	} } as unknown as CsModels;
+	try {
+		const result = await Part.LoadProbeField( models, url, source, new AbortController().signal );
+		expect( result.atlas ).toBe( texture );
+		expect( result.field.spacing.toArray() ).toEqual( [1, 2, 3] );
+		expect( result.atlas.minFilter ).toBe( NearestFilter );
+		texture.dispose();
+		texture = new DataTexture( new Uint8Array( 4 ), 1, 1 );
+		const dispose = vi.spyOn( texture, "dispose" );
+		await expect( Part.LoadProbeField( models, url, source, new AbortController().signal ) )
+			.rejects.toThrow( "atlas dimensions" );
+		expect( dispose ).toHaveBeenCalledOnce();
+	} finally {
+		vi.unstubAllGlobals();
+	}
 } );
