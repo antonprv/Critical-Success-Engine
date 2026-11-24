@@ -23,6 +23,7 @@ export type JsonValue = null
 export interface StorageBackend {
 	readonly Name: string;
 	Load(): Promise<Record<string, JsonValue>>;
+	Read?( key: string ): Promise<JsonValue | undefined>;
 	Write( key: string, value: JsonValue ): Promise<void>;
 	Remove( key: string ): Promise<void>;
 }
@@ -82,22 +83,16 @@ export class IndexedDbBackend implements StorageBackend {
 			],
 		);
 
-		// JSON text (development), MessagePack (release), or the object itself
-		// (an older engine)
 		return Object.fromEntries(
-			keys.map( ( key, i ) => {
-				const value = values[i];
-
-				return [
-					String( key ),
-					( value instanceof Uint8Array
-						? Decode( value )
-						: typeof value === "string"
-							? JSON.parse( value )
-							: value ) as JsonValue,
-				];
-			} ),
+			keys.map( ( key, i ) => [String( key ), DecodeEntry( values[i] )] ),
 		);
+	}
+
+	public async Read( key: string ): Promise<JsonValue | undefined> {
+		const database = await this.Database();
+		const transaction = database.transaction( Store, "readonly" );
+		const value = await Request( transaction.objectStore( Store ).get( key ) );
+		return value === undefined ? undefined : DecodeEntry( value );
 	}
 
 	public async Write( key: string, value: JsonValue ): Promise<void> {
@@ -146,6 +141,14 @@ export class IndexedDbBackend implements StorageBackend {
 		open.onerror = () => opened.TrySetError( open.error );
 		return this._database = opened.Task;
 	}
+}
+
+/** Reads development JSON, release MessagePack and legacy objects. */
+function DecodeEntry( value: unknown ): JsonValue {
+	if ( value instanceof Uint8Array ) {
+		return Decode( value ) as JsonValue;
+	}
+	return typeof value === "string" ? JSON.parse( value ) : value as JsonValue;
 }
 
 function Request<T>( request: IDBRequest<T> ): Task<T> {

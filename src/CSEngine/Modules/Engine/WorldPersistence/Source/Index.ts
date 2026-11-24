@@ -7,6 +7,7 @@ import type {
 	WorldEntityPositionReader,
 } from "../../WorldRuntime/Source/EntityAdapter.ts";
 import type {
+	JsonValue,
 	StorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
@@ -125,7 +126,7 @@ export function ReadWorldPositionSave(
 /** Persists a world-position snapshot through the project's storage backend. */
 export class WorldPositionStore {
 	public constructor(
-		private readonly backend: Pick<StorageBackend, "Load" | "Write">,
+		private readonly backend: Pick<StorageBackend, "Load" | "Read" | "Write">,
 		private readonly key: string,
 	) {}
 
@@ -138,11 +139,12 @@ export class WorldPositionStore {
 	public async Load(
 		migrateAddress?: WorldPositionAddressMigration,
 	): Promise<WorldEntityPositionReader> {
-		const entries = await this.backend.Load();
-		if ( !Object.hasOwn( entries, this.key ) ) {
+		const bytes = this.backend.Read
+			? await this.backend.Read( this.key )
+			: await this.ReadFromEntries();
+		if ( bytes === undefined ) {
 			return () => undefined;
 		}
-		const bytes = entries[this.key];
 
 		if ( !Array.isArray( bytes ) || !bytes.every( ( byte ) => (
 			typeof byte === "number" && Number.isInteger( byte )
@@ -153,5 +155,10 @@ export class WorldPositionStore {
 		return ReadWorldPositionSave(
 			Uint8Array.from( bytes as number[] ), migrateAddress,
 		);
+	}
+
+	private async ReadFromEntries(): Promise<JsonValue | undefined> {
+		const entries = await this.backend.Load();
+		return Object.hasOwn( entries, this.key ) ? entries[this.key] : undefined;
 	}
 }

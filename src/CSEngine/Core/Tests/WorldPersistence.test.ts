@@ -1,12 +1,24 @@
+import "fake-indexeddb/auto";
 import {
 	ReadWorldPositionSave,
 	WorldPositionStore,
 	WriteWorldPositionSave,
 } from "@cse/world-persistence";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Encode } from "../../Modules/Common/DataStream/Source/MessagePack.ts";
+import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
+
+it( "reads only the requested world snapshot from IndexedDB", async () => {
+	const backend = new IndexedDbBackend( "world-position-test", indexedDB, true );
+	const store = new WorldPositionStore( backend, "town" );
+	const load = vi.spyOn( backend, "Load" );
+	expect( ( await store.Load() )( door ) ).toBeUndefined();
+	await store.Save( [{ ...door, position: [1, 2, 3] }] );
+	expect( ( await store.Load() )( door ) ).toEqual( [1, 2, 3] );
+	expect( load ).not.toHaveBeenCalled();
+} );
 
 it( "loads an existing snapshot through storage and rejects malformed bytes", async () => {
 	let bytes = Array.from( WriteWorldPositionSave( [
