@@ -30,3 +30,25 @@ it( "keeps authored quality and capture settings and rejects invalid maps and gr
 		expect( read( { quality, captureSize: 12 } ).capture.size ).toBe( 12 );
 	}
 } );
+
+it( "preserves authored lighting and rejects invalid directional and material inputs", () => {
+	const lighting = {
+		towardLight: [-2, 0, 3], irradiance: [0, 2, 3], fallback: [0, 0.25, 1],
+		materials: Object.fromEntries( [
+			["a-floor", [1, 0, 0]], ["z-wall", [0, 1, 0]], ["__proto__", [0, 0, 1]],
+		] ),
+	};
+	const read = ( value: unknown ) => ReadProbeBakeSettings( JSON.stringify( {
+		version: 1, map: "Content/maps/hall.cselevelbin", quality: "Test",
+		extent: [2, 4, 6], origin: [0, 0, 0], band: 2, near: 0.1, far: 12, signedRange: 4,
+		lighting: value,
+	} ) ).lighting;
+	const parsed = read( lighting )!;
+	expect( parsed ).toEqual( lighting );
+	expect( Object.keys( parsed.materials ) ).toEqual( ["__proto__", "a-floor", "z-wall"] );
+	expect( () => read( null ) ).toThrow( "Invalid probe bake lighting" );
+	expect( () => read( { ...lighting, towardLight: [0, 0, 0] } ) ).toThrow( "Invalid directional bake light" );
+	expect( () => read( { ...lighting, materials: [] } ) ).toThrow( "Invalid probe bake materials" );
+	expect( () => read( { ...lighting, irradiance: [0, -1, 1] } ) ).toThrow( "Invalid probe bake vector" );
+	expect( () => read( { ...lighting, materials: { wall: [0, 0, 2] } } ) ).toThrow( "Invalid probe bake vector" );
+} );
