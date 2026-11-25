@@ -7,7 +7,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
-import type { UiManifest } from "@cse/ui";
+import type { MenuController, StatusBarController, UiManifest } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import DesignerHost from "../UIComponents/DesignerHost.vue";
@@ -101,6 +101,43 @@ function ListedNames(): string[] {
 
 describe("live scene poses", () => {
 	afterEach(() => vi.unstubAllGlobals());
+
+	it("clears the shared editor selection when the scene root is selected", async () => {
+		const first = await Open();
+		try {
+			first.form.LoadSceneFile(file);
+			await flushPromises();
+			const widgets = (name: string) => first.doc.Controller<{ Properties: Record<string, string> }>(name).Properties;
+			const graph = first.doc.Controller<{
+				Events: { Emit(event: string, value: string): void };
+			}>("GraphList");
+			const row = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("[data-graph-list] .editor-graph__item")]
+				.find((button) => button.textContent === name)!;
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const status = () => first.doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
+			const selection = () => ["GraphList", "SceneMap", "ViewportHost"].map((widget) => widgets(widget)["selected"]);
+			const hierarchy = widgets("GraphList")["hierarchy"];
+			row("Box").click();
+			await flushPromises();
+			expect(selection()).toEqual(["Box", "Box", "Box"]);
+			expect(JSON.parse(widgets("InspectorPane")["rows"]!)).not.toEqual([]);
+			expect(menu.Find("delete-entity")?.Disabled).toBe(false);
+
+			graph.Events.Emit("select", "Missing");
+			expect(selection()).toEqual(["Box", "Box", "Box"]);
+			expect(status()).toBe("Box");
+
+			row("Scene root").click();
+			await flushPromises();
+			expect(selection()).toEqual(["", "", ""]);
+			expect(JSON.parse(widgets("InspectorPane")["rows"]!)).toEqual([]);
+			expect(row("Box").getAttribute("aria-pressed")).toBe("false");
+			expect(status()).toBe("Selection cleared");
+			expect(menu.Find("delete-entity")?.Disabled).toBe(true);
+			expect(menu.Find("undo")?.Disabled).toBe(true);
+			expect(widgets("GraphList")["hierarchy"]).toBe(hierarchy);
+		} finally { first.unmount(); }
+	});
 
 	it("keeps graph hierarchy edits in scene history and blocks detaching while live poses are shown", async () => {
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
