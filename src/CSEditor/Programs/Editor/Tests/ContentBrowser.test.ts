@@ -495,11 +495,13 @@ describe("content browser commands", () => {
 			const colors = () => JSON.parse(browser.Properties["colors"]!);
 			await form.LoadFolders();
 			expect(colors()).toEqual([oldRow]);
-			const pendingRead = form.LoadFolders();
-			const pendingWrite = form.ResetFolderColor(path);
+			const writeFirst = lifetime === "clear";
+			const load = () => form.LoadFolders();
+			const reset = () => form.ResetFolderColor(path);
+			const pending = writeFirst ? [reset(), load()] : [load(), reset()];
 			await Promise.resolve();
-			expect(reads).toHaveBeenCalledTimes(2);
-			expect(writes).toHaveBeenCalledOnce();
+			expect(reads).toHaveBeenCalledTimes(writeFirst ? 1 : 2);
+			expect(writes).toHaveBeenCalledTimes(writeFirst ? 1 : 0);
 
 			if (lifetime === "replace") form.ShowProject("Replacement", [path], [], project);
 			if (lifetime === "clear") form.ClearProject();
@@ -510,16 +512,14 @@ describe("content browser commands", () => {
 			const status = Status(doc);
 
 			finishRead(lifetime === "dispose" ? Response.json({ Error: "Old read failed." }, { status: 500 }) : store(oldRow));
-			await pendingRead;
-			const afterRead = { colors: colors(), status: Status(doc) };
-			finishWrite(lifetime === "clear" ? Response.json({ Path: ".editor/folders.json" })
-				: Response.json({ Error: "Old write failed." }, { status: 500 }));
-			await pendingWrite;
-			expect({ afterLifetime, afterRead, afterWrite: { colors: colors(), status: Status(doc) } }).toEqual({
+			finishWrite(Response.json({ Path: ".editor/folders.json" }));
+			await Promise.all(pending);
+			expect({ afterLifetime, afterSettlement: { colors: colors(), status: Status(doc) } }).toEqual({
 				afterLifetime: lifetime === "dispose" ? [oldRow] : [],
-				afterRead: { colors: expected, status },
-				afterWrite: { colors: expected, status },
+				afterSettlement: { colors: expected, status },
 			});
+			expect(reads).toHaveBeenCalledTimes(lifetime === "replace" ? 3 : writeFirst ? 1 : 2);
+			expect(writes).toHaveBeenCalledTimes(writeFirst ? 1 : 0);
 		} finally {
 			finishRead(new Response(null, { status: 500 }));
 			finishWrite(new Response(null, { status: 500 }));

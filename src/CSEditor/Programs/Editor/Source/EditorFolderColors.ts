@@ -7,7 +7,7 @@ import { LoadFolderStore, SaveFolderStore } from "../../../Modules/ContentBrowse
 /** Updates folder colors and restores the previous index when saving fails. */
 export class EditorFolderColors {
 	private _projectRevision = 0;
-	private _writeQueue: Promise<void> = Promise.resolve();
+	private _metadataQueue: Promise<void> = Promise.resolve();
 
 	public constructor(
 		private readonly _folders: FolderIndex,
@@ -17,7 +17,7 @@ export class EditorFolderColors {
 
 	public ResetProject(): void {
 		this._projectRevision++;
-		this._writeQueue = Promise.resolve();
+		this._metadataQueue = Promise.resolve();
 		this._folders.Load({ Next: 1, Folders: [] });
 	}
 
@@ -37,7 +37,7 @@ export class EditorFolderColors {
 			this._status(path ? "Color applies to a folder." : "Select a folder first.");
 			return;
 		}
-		await this.EnqueueWriteInternal(async () => {
+		await this.EnqueueMetadataInternal(async () => {
 			const before = this._folders.Snapshot();
 			const saved = this._folders.Set(path, color);
 			if ("Error" in saved) {
@@ -50,7 +50,7 @@ export class EditorFolderColors {
 
 	/** Clears a folder color, keeps its id, and writes the project metadata. */
 	public async ResetFolderColor(path: string): Promise<void> {
-		await this.EnqueueWriteInternal(async () => {
+		await this.EnqueueMetadataInternal(async () => {
 			const before = this._folders.Snapshot();
 			if (!path || !this._folders.Reset(path)) {
 				this._status("Select a folder first.");
@@ -61,25 +61,27 @@ export class EditorFolderColors {
 	}
 
 	/** Reads saved folder ids. A missing file leaves the index empty. */
-	public async LoadFolders(): Promise<void> {
-		const revision = this._projectRevision;
-		const read = await LoadFolderStore();
-		if (revision !== this._projectRevision) return;
-		if ("Error" in read) {
-			this._status(read.Error);
-			return;
-		}
-		this._folders.Load(read.Store);
-		this._refresh();
+	public LoadFolders(): Promise<void> {
+		return this.EnqueueMetadataInternal(async () => {
+			const revision = this._projectRevision;
+			const read = await LoadFolderStore();
+			if (revision !== this._projectRevision) return;
+			if ("Error" in read) {
+				this._status(read.Error);
+				return;
+			}
+			this._folders.Load(read.Store);
+			this._refresh();
+		});
 	}
 
-	private EnqueueWriteInternal(command: () => Promise<void>): Promise<void> {
+	private EnqueueMetadataInternal(command: () => Promise<void>): Promise<void> {
 		const revision = this._projectRevision;
 		const run = async (): Promise<void> => {
 			if (revision === this._projectRevision) await command();
 		};
-		const queued = this._writeQueue.then(run, run);
-		this._writeQueue = queued;
+		const queued = this._metadataQueue.then(run, run);
+		this._metadataQueue = queued;
 		return queued;
 	}
 
