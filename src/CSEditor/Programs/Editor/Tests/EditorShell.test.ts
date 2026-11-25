@@ -547,6 +547,38 @@ describe("editor shell", () => {
 		}
 	});
 
+	it.each(["manual", "continuous"])("reports unknown %s lighting failures and allows retry", async (mode) => {
+		const path = "Content/Lighting/Hall.csebake";
+		const run = vi.fn<(path: string, signal: AbortSignal, mode?: string) => Promise<void>>()
+			.mockRejectedValueOnce("Unexpected capture failure")
+			.mockResolvedValueOnce(undefined);
+		bakeRunner.Override = run;
+		vi.stubGlobal("cse", { lightingBake: { Read: async () => mode === "continuous", Write: vi.fn() } });
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			await first.form.OpenPath(path);
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			const start = mode === "manual" ? () => menu.Invoke("bake-lighting") : () => code.Events.Emit("saved", path);
+			start();
+			await vi.waitFor(() => expect(Status(first.doc)).toBe("Lighting bake failed."));
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+			expect(menu.Find("cancel-lighting")?.Disabled).toBe(true);
+			start();
+			await vi.waitFor(() => expect(Status(first.doc)).toBe("Lighting baked."));
+			expect(run).toHaveBeenCalledTimes(2);
+			const invocation = mode === "manual" ? [path, expect.any(AbortSignal)] : [path, expect.any(AbortSignal), "continuous"];
+			expect(run.mock.calls).toEqual([invocation, invocation]);
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+		} finally {
+			first.unmount();
+			bakeRunner.Override = undefined;
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("keeps the latest lighting preference feedback when startup loading fails late", async () => {
 		let rejectRead!: (error: Error) => void;
 		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));
