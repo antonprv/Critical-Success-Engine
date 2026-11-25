@@ -497,6 +497,7 @@ describe("content browser commands", () => {
 			expect(colors()).toEqual([oldRow]);
 			const pendingRead = form.LoadFolders();
 			const pendingWrite = form.ResetFolderColor(path);
+			await Promise.resolve();
 			expect(reads).toHaveBeenCalledTimes(2);
 			expect(writes).toHaveBeenCalledOnce();
 
