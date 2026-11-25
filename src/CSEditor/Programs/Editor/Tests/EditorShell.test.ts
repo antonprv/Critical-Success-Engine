@@ -777,6 +777,59 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("routes graph context actions into the authored scene and its undo history", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.LoadSceneFile({ Path: "Source/Scenes/Hall.ts", Text: "", Entities: [
+				{ Name: "Parent", Components: [] },
+				{ Name: "Lamp", Parent: "Parent", Components: [] },
+			] });
+			await flushPromises();
+			const graph = document.querySelector<HTMLElement>("[data-graph-list]")!;
+			const row = (name: string) => [...graph.querySelectorAll<HTMLButtonElement>("button[data-depth]")]
+				.find((button) => button.textContent === name);
+			const open = async (trigger: HTMLElement) => {
+				trigger.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+				await flushPromises();
+				const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Scene commands"]')!;
+				return (name: string) => [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+					.find((button) => button.textContent === name)!;
+			};
+
+			const background = await open(graph);
+			expect(background("Paste").disabled).toBe(true);
+			background("Add entity").click();
+			await flushPromises();
+			expect(row("Entity")).toBeDefined();
+			Click(first.doc, "undo");
+			await flushPromises();
+			expect(row("Entity")).toBeUndefined();
+
+			const selection = await open(row("Lamp")!);
+			expect(row("Lamp")?.getAttribute("aria-pressed")).toBe("true");
+			selection("Copy").click();
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Lamp copied");
+			expect(row("Lamp")?.getAttribute("data-depth")).toBe("1");
+			expect((await open(graph))("Paste").disabled).toBe(false);
+
+			(await open(row("Lamp")!))("Move to scene root").click();
+			await flushPromises();
+			expect(row("Lamp")?.getAttribute("data-depth")).toBe("0");
+			Click(first.doc, "undo");
+			await flushPromises();
+			expect(row("Lamp")?.getAttribute("data-depth")).toBe("1");
+
+			(await open(row("Lamp")!))("Remove").click();
+			await flushPromises();
+			expect(row("Lamp")).toBeUndefined();
+			expect(row("Parent")).toBeDefined();
+			Click(first.doc, "undo");
+			await flushPromises();
+			expect(row("Lamp")?.getAttribute("data-depth")).toBe("1");
+		} finally { first.unmount(); }
+	});
+
 	it("applies inspector transform drafts atomically and routes undo and redo into scene history", async () => {
 		const first = await Open(new KeepingBackend({}));
 		try {
