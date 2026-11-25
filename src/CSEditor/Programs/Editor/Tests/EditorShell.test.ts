@@ -277,6 +277,68 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("applies confirmed browser renames and keeps open documents and failed renames in place", async () => {
+		const from = "Content/Art/";
+		const to = "Content/Models/";
+		const oldModel = `${from}Lamp.glb`;
+		const newModel = `${to}Lamp.glb`;
+		const scene = "Source/Scenes/First.ts";
+		const untouched = "Content/Artwork/Keep.glb";
+		const folder = { Id: "folder-3", Path: `${from}Nested/`, Color: "Gold" };
+		const rename = vi.fn(async ({ Path, Name }: { Path: string; Name: string; }) => {
+			if (Name === "Taken") return Response.json({ Error: "That name is already in the project." }, { status: 409 });
+			return Response.json({ Path: Path === from ? to : `${to}Light.glb` });
+		});
+		vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+			if (url === "/cse-folders") return Response.json({ Next: 4, Folders: [folder] });
+			if (url === "/cse-rename") return rename(JSON.parse(String(options?.body)));
+			return new Response(null, { status: 404 });
+		}));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [from, oldModel, untouched], [scene], "C:/Hall/Hall.cseproject");
+			await first.form.LoadFolders();
+			const browser = first.doc.Controller<{
+				Properties: Record<string, string>;
+				Events: { Emit(name: string, payload: string): void; };
+			}>("BrowserList");
+			const content = () => JSON.parse(browser.Properties["content"]!);
+			const result = () => JSON.parse(browser.Properties["renameResult"]!);
+			browser.Events.Emit("place", oldModel);
+			expect(Status(first.doc)).toBe("Open a scene before adding a model.");
+			first.form.LoadSceneFile({ Path: scene, Text: "", Entities: [] });
+			browser.Events.Emit("rename", JSON.stringify({ Path: "Source/Scenes/", Name: "Maps" }));
+			await flushPromises();
+			expect(rename).not.toHaveBeenCalled();
+			expect(result()).toEqual({ From: "Source/Scenes/", Error: "Close the open document before renaming it.", Revision: 1 });
+
+			browser.Events.Emit("rename", JSON.stringify({ Path: from, Name: "Taken" }));
+			await flushPromises();
+			expect(result()).toEqual({ From: from, Error: "That name is already in the project.", Revision: 2 });
+			expect(content()).toEqual([from, oldModel, untouched]);
+			expect(JSON.parse(browser.Properties["colors"]!)).toEqual([folder]);
+
+			browser.Events.Emit("rename", JSON.stringify({ Path: from, Name: "Models" }));
+			await flushPromises();
+			expect(rename).toHaveBeenLastCalledWith({ Path: from, Name: "Models" });
+			expect(result()).toEqual({ From: from, Path: to, Revision: 3 });
+			expect(content()).toEqual([to, newModel, untouched]);
+			expect(JSON.parse(browser.Properties["colors"]!)).toEqual([{ ...folder, Path: `${to}Nested/` }]);
+			expect(Status(first.doc)).toBe(to);
+
+			browser.Events.Emit("rename", JSON.stringify({ Path: newModel, Name: "Light.glb" }));
+			await flushPromises();
+			const renamedModel = `${to}Light.glb`;
+			expect(result()).toEqual({ From: newModel, Path: renamedModel, Revision: 4 });
+			expect(content()).toEqual([to, renamedModel, untouched]);
+			browser.Events.Emit("place", oldModel);
+			expect(Status(first.doc)).toBe("Choose a model in Content.");
+			browser.Events.Emit("place", renamedModel);
+			expect(Status(first.doc)).toBe("Light added");
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe('["Light"]');
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));

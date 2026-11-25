@@ -17,7 +17,7 @@ import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
 import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
-import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
+import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
 import BrowserList from "../UIComponents/BrowserList.vue";
 import CodeHost from "../UIComponents/CodeHost.vue";
@@ -63,6 +63,35 @@ it("reads binary assets only inside the real Content directory", () => {
 });
 
 describe("content browser templates", () => {
+	it("preserves folder IDs on disk and refuses renames when the destination or metadata is invalid", () => {
+		const root = mkdtempSync(join(tmpdir(), "cse-rename-"));
+		const from = "Content/Art/";
+		const to = "Content/Models/";
+		const folder = { Id: "folder-3", Path: `${from}Nested/`, Color: "Gold" };
+		const store = { Next: 4, Folders: [folder] };
+		const asset = "lamp asset";
+		try {
+			mkdirSync(join(root, from, "Nested"), { recursive: true });
+			mkdirSync(join(root, "Content", "Taken"));
+			writeFileSync(join(root, from, "Nested", "Lamp.glb"), asset);
+			expect(WriteFolderStore(root, store)).toEqual({ Path: ".editor/folders.json" });
+			expect(RenameProjectEntry(root, from, "Taken")).toMatchObject({ Code: "conflict" });
+			expect(ReadFolderStore(root)).toEqual({ Store: store });
+			expect(readFileSync(join(root, from, "Nested", "Lamp.glb"), "utf8")).toBe(asset);
+
+			writeFileSync(join(root, ".editor", "folders.json"), "{");
+			expect(RenameProjectEntry(root, from, "Models")).toMatchObject({ Code: "io" });
+			expect(existsSync(join(root, from, "Nested", "Lamp.glb"))).toBe(true);
+			expect(existsSync(join(root, to))).toBe(false);
+
+			expect(WriteFolderStore(root, store)).toEqual({ Path: ".editor/folders.json" });
+			expect(RenameProjectEntry(root, from, "Models")).toEqual({ Path: to });
+			expect(existsSync(join(root, from))).toBe(false);
+			expect(readFileSync(join(root, to, "Nested", "Lamp.glb"), "utf8")).toBe(asset);
+			expect(ReadFolderStore(root)).toEqual({ Store: { Next: 4, Folders: [{ ...folder, Path: `${to}Nested/` }] } });
+		} finally { rmSync(root, { recursive: true, force: true }); }
+	});
+
 	it("passes the chosen model and current Content folder to import", async () => {
 		const browser = mount(BrowserList, { props: { mode: "content", content: "[]", source: "[]", colors: "[]" } });
 		await browser.get("[data-browser-list]").trigger("keydown", { key: "F10", shiftKey: true });
