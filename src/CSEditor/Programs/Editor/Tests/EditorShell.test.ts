@@ -1139,6 +1139,67 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("keeps the replacement tool dialog when the earlier close resolves", async () => {
+		const first = await Open(new KeepingBackend({ "Editor.Workspace.Code": false, "Editor.Workspace.Design": false }));
+		try {
+			const dialogs = first.doc.Dialogs!;
+			first.form.OpenTool("code");
+			const previous = dialogs.Open.at(-1)!.Document!;
+			expect(previous.Close()).toBe(true);
+			first.form.OpenTool("design");
+			const current = dialogs.Open.at(-1)!.Document!;
+			expect(current).not.toBe(previous);
+			expect(current.Controller("DetachedDesigner")).toBeDefined();
+			await flushPromises();
+			first.form.OpenTool("code");
+			expect(dialogs.Open.map((entry) => entry.Document)).toEqual([current]);
+			expect(current.Close()).toBe(true);
+			await flushPromises();
+			first.form.OpenTool("code");
+			const reopened = dialogs.Open.at(-1)!.Document!;
+			expect(reopened.Controller("DetachedCode")).toBeDefined();
+			expect(reopened.Close()).toBe(true);
+			await flushPromises();
+			expect(dialogs.Open).toHaveLength(0);
+		} finally { first.unmount(); }
+	});
+
+	it("returns to the editor when the active pinned plugin is disabled", async () => {
+		const write = vi.fn(async (_url: string, options?: RequestInit) => {
+			const request = JSON.parse(String(options?.body)) as { Path: string; Text: string; };
+			return Response.json({ Path: request.Path });
+		});
+		vi.stubGlobal("fetch", write);
+		const first = await Open(new KeepingBackend({ "Editor.ToolPalette.Hello": true }));
+		try {
+			await first.form.LoadProjectPlugins([]);
+			const editor = first.doc.Controller<WindowController>("EditSpace");
+			const workspace = first.doc.Controller<WindowController>("PluginSpace");
+			const button = first.doc.Controller<ButtonController>("BtnPlugin");
+			const surface = first.doc.Controller<{ Properties: Record<string, string>; }>("PluginSurface");
+			Click(first.doc, "tool-plugin-Hello");
+			expect(editor.Visible).toBe(false);
+			expect(workspace.Visible).toBe(true);
+			expect(button.IsDefault).toBe(true);
+			await first.form.SetPluginEnabled("Hello", false);
+			expect(editor.Visible).toBe(true);
+			expect(workspace.Visible).toBe(false);
+			expect(button.Visible).toBe(false);
+			expect(surface.Properties["text"]).toBe("");
+			expect(first.doc.Controller<MenuController>("Menu").Find("tool-plugin-Hello")?.Disabled).toBe(true);
+			first.form.OpenTool("plugin-Hello");
+			expect(Status(first.doc)).toBe("Enable Hello in Project Preferences.");
+			expect(first.doc.Dialogs!.Open).toHaveLength(0);
+
+			await first.form.SetPluginEnabled("Hello", true);
+			expect(button.Visible).toBe(true);
+			expect(editor.Visible).toBe(true);
+			expect(workspace.Visible).toBe(false);
+			expect(surface.Properties["text"]).toBe("Hello from the sample editor plugin.");
+			expect(write.mock.calls.map(([url]) => url)).toEqual(["/cse-create", "/cse-text"]);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("keeps tools available outside the palette and protects unsaved modal edits", async () => {
 		const first = await Open(new KeepingBackend({}));
 		try {
