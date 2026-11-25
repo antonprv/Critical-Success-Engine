@@ -52,7 +52,8 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 					if (event.key === "Escape") { event.stopPropagation(); dismiss(true); return; }
 					if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 					event.preventDefault();
-					const buttons = [...(popup.value?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+					const menuElement = event.currentTarget as HTMLDivElement;
+					const buttons = [...menuElement.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
 					const step = event.key === "ArrowDown" ? 1 : -1;
 					buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length]?.focus();
 				},
