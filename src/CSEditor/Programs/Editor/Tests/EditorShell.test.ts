@@ -622,6 +622,68 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("keeps designer bridge theme and menu commands in the editor shell", async () => {
+		const settings: Record<string, JsonValue> = {};
+		const first = await Open(new KeepingBackend(settings));
+		try {
+			first.form.ShowWorkspace("design");
+			const designer = first.doc.Controller<{
+				Properties: Record<string, string | boolean>;
+				Events: { Emit(name: string, value: string): void; };
+			}>("DesignerHost");
+			expect(designer.Properties["shown"]).toBe(true);
+			const menus = JSON.parse(String(designer.Properties["shellMenus"]));
+			expect(menus).toEqual(expect.arrayContaining([
+				expect.objectContaining({ Id: "edit", Items: expect.arrayContaining([expect.objectContaining({ Id: "editor-preferences" })]) }),
+				expect.objectContaining({ Id: "tools" }),
+			]));
+			designer.Events.Emit("theme", String(CraftDark));
+			expect(designer.Properties["themeIndex"]).toBe(String(CraftDark));
+			expect(ProgramLook().Kit).toBe(Themes[CraftDark]!.Theme.Kit);
+			const menu = first.doc.Controller<MenuController>("Menu");
+			expect(menu.Find(`theme-${CraftDark}`)?.Checked).toBe(true);
+			await Application.Host.Settings.Flush();
+			expect(settings["Editor.Theme"]).toBe(Themes[CraftDark]!.Label);
+			designer.Events.Emit("theme", "invalid");
+			expect(Status(first.doc)).toBe(Themes[CraftDark]!.Label);
+			expect(designer.Properties["themeIndex"]).toBe(String(CraftDark));
+
+			const dialogs = first.doc.Dialogs!;
+			designer.Events.Emit("command", "missing-command");
+			expect(dialogs.Open).toHaveLength(0);
+			designer.Events.Emit("command", "editor-preferences");
+			await flushPromises();
+			expect(dialogs.Open).toHaveLength(1);
+			const preferences = dialogs.Open.at(-1)!.Document!;
+			expect(preferences.Controller<SpinnerController>("FontSize").Value).toBeGreaterThan(0);
+			expect(preferences.Close()).toBe(true);
+		} finally { first.unmount(); }
+	});
+
+	it("keeps the most recent editor console messages and clears the buffer with its button", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.doc.Controller<ButtonController>("BtnConsole").PerformClick();
+			const clear = first.doc.Controller<ButtonController>("ClearConsole");
+			const output = first.doc.Controller<{ Visible: boolean; Value: string; }>("PageConsole");
+			const source = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			expect(clear.Visible).toBe(true);
+			expect(output.Visible).toBe(true);
+			clear.PerformClick();
+			expect(output.Value).toBe("");
+			for (let index = 0; index <= 250; index++) source.Events.Emit("message", `Message ${index}`);
+			const retained = output.Value.split("\n");
+			expect(retained).toHaveLength(250);
+			expect(retained[0]).toBe("Message 1");
+			expect(retained.at(-1)).toBe("Message 250");
+			expect(Status(first.doc)).toBe("Message 250");
+			clear.PerformClick();
+			expect(output.Value).toBe("");
+			source.Events.Emit("message", "Next message");
+			expect(output.Value).toBe("Next message");
+		} finally { first.unmount(); }
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
