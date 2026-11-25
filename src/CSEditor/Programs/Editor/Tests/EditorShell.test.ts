@@ -326,10 +326,18 @@ describe("editor shell", () => {
 			expect(menu.Find("bake-lighting")).toBeUndefined();
 			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
 			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
+			const statusWithoutSettings = Status(first.doc);
+			menu.Events.Emit("invoke", menu.Find("bake-lighting")!);
+			await flushPromises();
+			expect(reads).toHaveLength(0);
+			expect(Status(first.doc)).toBe(statusWithoutSettings);
 			await first.form.OpenPath(path);
 			expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+			const manualCommand = menu.Find("bake-lighting")!;
+			const continuousCommand = menu.Find("continuous-lighting")!;
 			Click(first.doc, "bake-lighting");
 			Click(first.doc, "bake-lighting");
+			menu.Events.Emit("invoke", manualCommand);
 			expect(Status(first.doc)).toBe("Baking lighting from saved settings...");
 			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
 			await vi.waitFor(() => expect(reads).toHaveLength(1), { timeout: 4000 });
@@ -357,6 +365,11 @@ describe("editor shell", () => {
 			await vi.waitFor(() => expect(reads).toHaveLength(2));
 			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
 			expect(menu.Find("cancel-lighting")?.Disabled).toBe(true);
+			const statusDuringBackgroundBake = Status(first.doc);
+			menu.Events.Emit("invoke", manualCommand);
+			await flushPromises();
+			expect(reads).toHaveLength(2);
+			expect(Status(first.doc)).toBe(statusDuringBackgroundBake);
 			viewport.Events.Emit("interaction", true);
 			await flushPromises();
 			expect(reads[1]!.aborted).toBe(true);
@@ -370,6 +383,11 @@ describe("editor shell", () => {
 			await flushPromises();
 			expect(reads[2]!.aborted).toBe(true);
 			expect(menu.Find("bake-lighting")).toBeUndefined();
+			menu.Events.Emit("invoke", manualCommand);
+			menu.Events.Emit("invoke", continuousCommand);
+			await flushPromises();
+			expect(reads).toHaveLength(3);
+			expect(write).toHaveBeenCalledTimes(1);
 			expect(Status(first.doc)).toBe("Open a project to begin.");
 		} finally {
 			first.form.ClearProject();
