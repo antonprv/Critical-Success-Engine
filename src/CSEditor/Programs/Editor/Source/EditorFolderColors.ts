@@ -26,6 +26,11 @@ export class EditorFolderColors {
 		return this.EnqueueMetadataInternal(rename);
 	}
 
+	/** Registers a confirmed folder after any older metadata rollback has finished. */
+	public RegisterCreatedFolder(path: string): Promise<void> {
+		return this.EnqueueMetadataInternal(() => { this._folders.Set(path, ""); });
+	}
+
 	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
 	public async ColorFolder(payload: string): Promise<void> {
 		let path = "";
@@ -80,7 +85,7 @@ export class EditorFolderColors {
 		});
 	}
 
-	private EnqueueMetadataInternal(command: () => Promise<void>): Promise<void> {
+	private EnqueueMetadataInternal(command: () => void | Promise<void>): Promise<void> {
 		const revision = this._projectRevision;
 		const run = async (): Promise<void> => {
 			if (revision === this._projectRevision) await command();

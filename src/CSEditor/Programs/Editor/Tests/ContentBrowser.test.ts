@@ -592,4 +592,44 @@ describe("content browser commands", () => {
 			rmSync(resolved, { recursive: true, force: true });
 		}
 	});
+
+	it.each(["current", "replacement"] as const)("keeps newly created folder metadata within the %s project", async (lifetime) => {
+		const from = "Content/Art/";
+		const created = "Content/Models/";
+		const original = { Id: "folder-3", Path: from, Color: "Gold" };
+		let finishSave!: (response: Response) => void;
+		const save = new Promise<Response>((resolve) => { finishSave = resolve; });
+		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+			if (url === "/cse-folders") {
+				return init?.method === "POST" ? save : Response.json({ Next: 4, Folders: [original] });
+			}
+			if (url === "/cse-create") return Response.json({ Path: created });
+			return new Response(null, { status: 404 });
+		});
+		vi.stubGlobal("fetch", fetch);
+		const { app, form, doc } = await MountContentBrowser();
+		try {
+			form.ShowProject("World", [from], [], "C:/Projects/World.cseproject");
+			await form.LoadFolders();
+			const color = form.ColorFolder(JSON.stringify({ Path: from, Color: "Blue" }));
+			await Promise.resolve();
+			const create = form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Models", Folder: "Content/" }));
+			await flushPromises();
+			const requests = fetch.mock.calls.map(([url, init]) => [url, init?.method ?? "GET"]);
+			if (lifetime === "replacement") form.ShowProject("Replacement", [from], [], "C:/Projects/World.cseproject");
+			finishSave(Response.json({ Error: "Folder color write failed." }, { status: 500 }));
+			await Promise.all([color, create]);
+			const browser = doc.Controller<{ Properties: Record<string, string>; }>("BrowserList");
+			expect(requests).toEqual([["/cse-folders", "GET"], ["/cse-folders", "POST"], ["/cse-create", "POST"]]);
+			expect(JSON.parse(browser.Properties["content"]!)).toEqual(lifetime === "replacement" ? [from] : [from, created]);
+			expect(JSON.parse(browser.Properties["colors"]!)).toEqual(lifetime === "replacement" ? [] : [
+				original,
+				{ Id: "folder-4", Path: created, Color: "" },
+			]);
+			expect(Status(doc)).toBe(lifetime === "replacement" ? "Replacement" : created);
+		} finally {
+			finishSave(new Response(null, { status: 500 }));
+			app.unmount();
+		}
+	});
 });

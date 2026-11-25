@@ -1070,12 +1070,15 @@ export class EditorForm extends Form {
 		const saved = await CreateEditorBrowserItem(payload, this._browser);
 		if (revision !== this._browserMutationRevision) return;
 		if ("Error" in saved) { this.Status(saved.Error); return; }
+		if (saved.Path.endsWith("/")) {
+			await this._folderColors.RegisterCreatedFolder(saved.Path);
+			if (revision !== this._browserMutationRevision) return;
+		}
 		const list = saved.Root === "source" ? this._source : this._content;
 		if (!list.includes(saved.Path)) {
 			if (saved.Root === "source") this._source = [...this._source, saved.Path];
 			else this._content = [...this._content, saved.Path];
 		}
-		if (saved.Path.endsWith("/")) this._folders.Set(saved.Path, "");
 		this.ShowEntity();
 		this.Status(saved.Path);
 	}
