@@ -85,6 +85,53 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("refreshes modules after a rules source save and keeps the latest diagnostics", async () => {
+		const project = "C:/Moon/Moon.cseproject";
+		const rule = "Source/Moon.rules";
+		let complete!: (response: Response) => void;
+		const fetchTypes = vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; }));
+		const first = await Open(new KeepingBackend({}));
+		vi.stubGlobal("fetch", fetchTypes);
+		try {
+			first.form.ShowProject("Moon", [], [], project, { ModuleRuleFiles: [rule] });
+			const editor = first.doc.Controller<{ Events: { Emit(name: string, value: unknown): void; }; }>("CodeHost");
+			const menu = first.doc.Controller<MenuController>("Menu");
+			editor.Events.Emit("saved", undefined);
+			editor.Events.Emit("saved", "Source/Other.ts");
+			expect(fetchTypes).not.toHaveBeenCalled();
+
+			editor.Events.Emit("saved", rule);
+			expect(fetchTypes).toHaveBeenLastCalledWith("/cse-types.json", { cache: "no-store" });
+			complete(Response.json({ ProjectFile: "C:/Other/Other.cseproject", EngineModules: ["BakedLighting"] }));
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Moon");
+			expect(menu.Find("bake-lighting")).toBeUndefined();
+
+			editor.Events.Emit("saved", rule);
+			complete(new Response(null, { status: 503 }));
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Could not update project modules.");
+
+			editor.Events.Emit("saved", rule);
+			const finishObsolete = complete;
+			editor.Events.Emit("saved", rule);
+			complete(Response.json({
+				ProjectFile: project,
+				EngineModules: ["BakedLighting"],
+				Types: [{ Name: "RuntimeComponent", Language: "ts", Text: "class RuntimeComponent extends Component {}" }],
+				ModuleRulesError: "Unknown module dependency.",
+			}));
+			await flushPromises();
+			expect(menu.Find("bake-lighting")).toBeDefined();
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["catalog"]).toContain("RuntimeComponent");
+			expect(Status(first.doc)).toBe("Check the module rules. Open Console for details.");
+			expect(first.doc.Controller<{ Value: string; }>("PageConsole").Value).toContain("Unknown module dependency.");
+			finishObsolete(new Response(null, { status: 503 }));
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Check the module rules. Open Console for details.");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
@@ -255,6 +302,39 @@ describe("editor shell", () => {
 			expect(Status(first.doc)).toBe("Open a project to begin.");
 			expect(first.doc.Controller<MenuController>("Menu").Find("save-code")!.Disabled).toBe(true);
 		} finally { first.form.OnDisposed(); first.unmount(); vi.restoreAllMocks(); vi.unstubAllGlobals(); }
+	});
+
+	it("keeps unsaved scene edits after a failed write and retries with the original source revision", async () => {
+		const path = "Source/Scenes/A.ts";
+		const source = 'Ent("A", [], { position: [0, 1, 0], localEntityId: "a" })';
+		const parsed = ReadSceneSource(source);
+		if ("Error" in parsed) throw new Error(parsed.Error);
+		const first = await Open(new KeepingBackend({}));
+		let rejectWrite!: (reason: Error) => void;
+		const post = vi.fn(async (_url: string, _init?: RequestInit) => new Promise<Response>((_resolve, reject) => { rejectWrite = reject; }));
+		vi.stubGlobal("fetch", post);
+		try {
+			first.form.LoadSceneFile({ Path: path, Text: source, Entities: parsed.Entities });
+			first.form.EditField(JSON.stringify({ Declared: "Transform.Position/0", Text: "3" }));
+			const saving = first.form.SaveScene();
+			expect(Status(first.doc)).toBe("Saving scene...");
+			await first.form.SaveScene();
+			expect(Status(first.doc)).toBe("The scene is still saving.");
+			expect(post).toHaveBeenCalledTimes(1);
+			first.form.EditField(JSON.stringify({ Declared: "Transform.Position/0", Text: "4" }));
+			rejectWrite(new Error("Connection lost."));
+			await saving;
+			expect(Status(first.doc)).toBe("The scene could not be saved. Your changes are still open.");
+
+			const updated = source.replace("[0, 1, 0]", "[4, 1, 0]");
+			post.mockResolvedValueOnce(Response.json({ Path: path, Text: updated }));
+			await first.form.SaveScene();
+			expect(post).toHaveBeenCalledTimes(2);
+			const retry = JSON.parse(post.mock.calls[1]![1]!.body as string);
+			expect(retry.Expected).toBe(source);
+			expect(PatchSceneSource(source, retry.Entities)).toEqual({ Text: updated });
+			expect(Status(first.doc)).toBe(`Saved ${path}`);
+		} finally { first.form.OnDisposed(); first.unmount(); vi.unstubAllGlobals(); }
 	});
 
 	it("ignores stale scene loads and late save messages after the active document changes", async () => {
