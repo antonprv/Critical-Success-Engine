@@ -1240,6 +1240,10 @@ describe("editor shell", () => {
 			receive(child, { ...reply, id: pendingPause.id });
 			expect(pause.Label).toBe("Resume");
 			expect(Status(first.doc)).toBe("Game paused.");
+			receive(child, { ...reply, id: pendingPause.id, ok: false });
+			expect(pause.Label).toBe("Resume");
+			expect(pause.Enabled).toBe(true);
+			expect(Status(first.doc)).toBe("Game paused.");
 
 			pause.PerformClick();
 			const resume = host.Properties.pauseRequest!;
@@ -1268,8 +1272,11 @@ describe("editor shell", () => {
 			const finalPause = host.Properties.pauseRequest!;
 			await flushPromises();
 			stop.PerformClick();
-			await flushPromises();
 			const stoppedStatus = Status(first.doc);
+			receive(next, { ...reply, id: finalPause.id, ok: false });
+			expect(Status(first.doc)).toBe(stoppedStatus);
+			expect(host.Properties.pauseRequest).toBeNull();
+			await flushPromises();
 			receive(next, { ...reply, id: finalPause.id });
 			vi.advanceTimersByTime(12000);
 			await flushPromises();
