@@ -934,6 +934,52 @@ describe("editor shell", () => {
 			expect(Status(first.doc)).toContain("invalid address");
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
+	it("keeps a replacement preview starting when a stopped launch rejects", async () => {
+		let rejectStopped!: (error: Error) => void;
+		let finishReplacement!: (url: string) => void;
+		const prepare = vi.fn<(file: string) => Promise<string>>()
+			.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectStopped = reject; }))
+			.mockImplementationOnce(() => new Promise((resolve) => { finishReplacement = resolve; }));
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			first.form.ShowTab("game");
+			const play = first.doc.Controller<{ Enabled: boolean; }>("BtnPlay");
+			const stop = first.doc.Controller<{ Enabled: boolean; }>("BtnStop");
+			const host = first.doc.Controller<{ Properties: { url: string; pauseRequest: unknown; }; }>("GameHost");
+
+			const stopped = first.form.Play();
+			await first.form.Play();
+			expect(prepare).toHaveBeenCalledOnce();
+			first.form.Pause();
+			expect(host.Properties.pauseRequest).toBeNull();
+			first.form.Stop();
+			expect(play.Enabled).toBe(true);
+			expect(stop.Enabled).toBe(false);
+
+			const replacement = first.form.Play();
+			expect(prepare).toHaveBeenCalledTimes(2);
+			rejectStopped(new Error("The old server failed."));
+			await stopped;
+			expect(Status(first.doc)).toBe("Starting game preview...");
+			expect(play.Enabled).toBe(false);
+			expect(stop.Enabled).toBe(true);
+			expect(host.Properties.url).toBe("");
+
+			finishReplacement("http://127.0.0.1:4321/");
+			await replacement;
+			expect(host.Properties.url).toBe("http://127.0.0.1:4321/");
+			first.form.Pause();
+			expect(host.Properties.pauseRequest).toBeNull();
+			expect(Status(first.doc)).toBe("Game");
+			first.form.Stop();
+			expect(host.Properties.url).toBe("");
+			expect(play.Enabled).toBe(true);
+			expect(stop.Enabled).toBe(false);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("keeps one verified pose overlay across widgets and cancels polling on dispose", async () => {
 		const prepare = vi.fn(async () => "http://127.0.0.1:1234/");
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
