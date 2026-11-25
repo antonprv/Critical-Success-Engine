@@ -132,6 +132,71 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("routes manual and continuous lighting commands and aborts their pending settings reads", async () => {
+		const path = "Content/Lighting/Hall.csebake";
+		const endpoint = `/cse-text?path=${encodeURIComponent(path)}`;
+		const reads: AbortSignal[] = [];
+		const fetchText = vi.fn(async (url: string, options?: RequestInit) => {
+			if (url !== endpoint) return new Response(null, { status: 404 });
+			if (!options?.signal) return new Response("{}");
+			const signal = options.signal;
+			reads.push(signal);
+			return new Promise<Response>((_resolve, reject) => {
+				signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+			});
+		});
+		const write = vi.fn(async (_continuous: boolean) => {});
+		vi.doMock("three/webgpu", () => ({}));
+		vi.doMock("../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts", () => ({}));
+		vi.stubGlobal("cse", { lightingBake: { Read: async () => false, Write: write } });
+		vi.stubGlobal("fetch", fetchText);
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const menu = first.doc.Controller<MenuController>("Menu");
+			expect(menu.Find("bake-lighting")).toBeUndefined();
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
+			await first.form.OpenPath(path);
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+			Click(first.doc, "bake-lighting");
+			Click(first.doc, "bake-lighting");
+			expect(Status(first.doc)).toBe("Baking lighting from saved settings...");
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
+			await vi.waitFor(() => expect(reads).toHaveLength(1), { timeout: 4000 });
+			expect(fetchText).toHaveBeenLastCalledWith(endpoint, { signal: reads[0] });
+			expect(menu.Find("cancel-lighting")?.Disabled).toBe(false);
+			Click(first.doc, "cancel-lighting");
+			await flushPromises();
+			expect(reads[0]!.aborted).toBe(true);
+			expect(Status(first.doc)).toBe("Lighting bake cancelled.");
+			expect(menu.Find("cancel-lighting")?.Disabled).toBe(true);
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+
+			fetchText.mockResolvedValueOnce(new Response(null, { status: 503 }));
+			Click(first.doc, "bake-lighting");
+			await vi.waitFor(() => expect(Status(first.doc)).toBe("Could not open bake settings."));
+			Click(first.doc, "continuous-lighting");
+			expect(write).toHaveBeenCalledWith(true);
+			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			code.Events.Emit("saved", path);
+			await vi.waitFor(() => expect(reads).toHaveLength(2));
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
+			expect(menu.Find("cancel-lighting")?.Disabled).toBe(true);
+			first.form.ClearProject();
+			await flushPromises();
+			expect(reads[1]!.aborted).toBe(true);
+			expect(menu.Find("bake-lighting")).toBeUndefined();
+			expect(Status(first.doc)).toBe("Open a project to begin.");
+		} finally {
+			first.form.ClearProject();
+			await flushPromises();
+			first.unmount();
+			vi.unstubAllGlobals();
+			vi.doUnmock("three/webgpu");
+			vi.doUnmock("../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts");
+		}
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
