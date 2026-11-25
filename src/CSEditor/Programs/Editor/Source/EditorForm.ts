@@ -292,8 +292,9 @@ export class EditorForm extends Form {
 		this._previewRun.Stop();
 		this._poseRequests.Reset();
 		this._lightingPreferenceRevision++;
+		this._bakeRevision = null;
+		this._continuousBake.Reset();
 		this._continuousBake.SetContinuous(false);
-		this._manualBakeRevision = null;
 		this._probeBake?.abort();
 		this._keys.abort();
 		this._pluginLifecycle.Dispose();
@@ -950,7 +951,7 @@ export class EditorForm extends Form {
 	}
 
 	private _probeBake?: AbortController;
-	private _manualBakeRevision: number | null = 0;
+	private _bakeRevision: number | null = 0;
 	private _backgroundBake = false;
 	private _viewportBusy = false;
 	private _continuousLighting = !this.LightingPreferenceHost() && globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
@@ -963,7 +964,7 @@ export class EditorForm extends Form {
 			if (!signal.aborted) this.Status("Lighting baked.");
 		} finally {
 			this._backgroundBake = false;
-			this.BuildMenu(this.ThemeIndex());
+			if (this._bakeRevision !== null) this.BuildMenu(this.ThemeIndex());
 		}
 	}, (_path, error) => this.Status(error instanceof Error ? error.message : "Lighting bake failed."));
 
@@ -975,7 +976,7 @@ export class EditorForm extends Form {
 
 	private SetLightingAvailable(available: boolean): void {
 		this._lightingAvailable = available;
-		if (this._manualBakeRevision !== null) this._manualBakeRevision++;
+		if (this._bakeRevision !== null) this._bakeRevision++;
 		this._probeBake?.abort();
 		this._continuousBake.Reset();
 		this._continuousBake.SetContinuous(available && this._continuousLighting);
@@ -1025,7 +1026,7 @@ export class EditorForm extends Form {
 	}
 
 	private async BakeLighting(): Promise<void> {
-		const revision = this._manualBakeRevision;
+		const revision = this._bakeRevision;
 		if (revision === null || this._probeBake || this._backgroundBake || !this.IsProbeBakeDocument(this._codePath)) return;
 		const path = this._codePath;
 		const request = new AbortController();
@@ -1039,12 +1040,12 @@ export class EditorForm extends Form {
 			request.signal.throwIfAborted();
 			this.Status("Lighting baked.");
 		} catch (error) {
-			if (revision === this._manualBakeRevision) {
+			if (revision === this._bakeRevision) {
 				this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
 			}
 		} finally {
 			delete this._probeBake;
-			if (this._manualBakeRevision !== null) {
+			if (this._bakeRevision !== null) {
 				this.SyncContinuousBake();
 				this.BuildMenu(this.ThemeIndex());
 			}

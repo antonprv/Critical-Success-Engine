@@ -511,6 +511,42 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("settles a continuous lighting bake without updating the disposed editor", async () => {
+		const path = "Content/Lighting/Hall.csebake";
+		let fail!: (error: Error) => void;
+		const run = vi.fn((_path: string, _signal: AbortSignal) => new Promise<void>((_resolve, reject) => { fail = reject; }));
+		bakeRunner.Override = run;
+		vi.stubGlobal("cse", { lightingBake: { Read: async () => true, Write: vi.fn() } });
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			code.Events.Emit("saved", path);
+			await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+			code.Events.Emit("saved", "Content/Lighting/Yard.csebake");
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const status = first.doc.Controller<StatusBarController>("Status").Panels[0]!;
+			expect(run.mock.calls[0]![1].aborted).toBe(false);
+			first.doc.Dispose();
+			await flushPromises();
+			expect(run.mock.calls[0]![1].aborted).toBe(true);
+			const disposedStatus = status.Text;
+			const disposedMenu = menu.Items[0];
+			fail(new Error("Background capture failed during shutdown"));
+			await flushPromises();
+			expect(run).toHaveBeenCalledOnce();
+			expect(status.Text).toBe(disposedStatus);
+			expect(menu.Items[0]).toBe(disposedMenu);
+		} finally {
+			first.unmount();
+			fail?.(new Error("Test cleanup"));
+			await flushPromises();
+			bakeRunner.Override = undefined;
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("keeps the latest lighting preference feedback when startup loading fails late", async () => {
 		let rejectRead!: (error: Error) => void;
 		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));
