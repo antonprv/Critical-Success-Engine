@@ -59,3 +59,32 @@ it("sends pause requests and accepts replies only from the preview", async () =>
 		expect(view.emitted("previewPoses")).toEqual([[{ id: 3, snapshot }]]);
 	} finally { view.unmount(); }
 });
+
+it("settles unanswered requests independently and releases pending work on unmount", async () => {
+	vi.useFakeTimers();
+	const view = mount(GameHost, {
+		attachTo: document.body, props: { url: "http://127.0.0.1:4321" },
+	});
+	const child = view.get("iframe").element.contentWindow!;
+	const post = vi.spyOn(child, "postMessage").mockImplementation(() => {});
+	let unmounted = false;
+	try {
+		await view.setProps({ pauseRequest: { id: 7, paused: true }, poseRequest: { id: 3 } });
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(view.emitted("previewPoses")).toEqual([[{ id: 3, snapshot: null }]]);
+		expect(view.emitted("previewResult")).toBeUndefined();
+
+		await vi.advanceTimersByTimeAsync(8000);
+		expect(view.emitted("previewResult")).toEqual([[{ id: 7, ok: false }]]);
+
+		await view.setProps({ pauseRequest: { id: 8, paused: false }, poseRequest: { id: 4 } });
+		expect(vi.getTimerCount()).toBe(2);
+		view.unmount();
+		unmounted = true;
+		expect(vi.getTimerCount()).toBe(0);
+	} finally {
+		if (!unmounted) view.unmount();
+		post.mockRestore();
+		vi.useRealTimers();
+	}
+});
