@@ -593,6 +593,54 @@ describe("content browser commands", () => {
 		}
 	});
 
+	it("rechecks open source files when a queued folder rename starts", async () => {
+		const folder = "Source/Actors/";
+		const renamed = "Source/Characters/";
+		const inside = folder + "Mover.ts";
+		const outside = "Source/Outside.ts";
+		let finishSave!: (response: Response) => void;
+		const save = new Promise<Response>((resolve) => { finishSave = resolve; });
+		const rename = vi.fn(async () => Response.json({ Path: renamed }));
+		const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+			if (url === "/cse-folders" && init?.method === "POST") return save;
+			if (url.startsWith("/cse-text")) return new Response("export const value = 1;");
+			if (url === "/cse-rename") return rename();
+			return new Response(null, { status: 404 });
+		});
+		vi.stubGlobal("fetch", fetch);
+		const { app, form, doc } = await MountContentBrowser();
+		try {
+			form.ShowProject("World", [], [folder, inside, outside], "C:/Projects/World.cseproject");
+			const color = form.ColorFolder(JSON.stringify({ Path: folder, Color: "Gold" }));
+			await Promise.resolve();
+			expect(fetch).toHaveBeenCalledWith("/cse-folders", expect.objectContaining({ method: "POST" }));
+			const request = JSON.stringify({ Path: folder, Name: "Characters" });
+			const pending = form.RenameBrowserEntry(request);
+			await form.OpenPath(inside);
+			expect(rename).not.toHaveBeenCalled();
+			expect(doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface").Properties["path"]).toBe(inside);
+			finishSave(Response.json({ Path: ".editor/folders.json" }));
+			await Promise.all([color, pending]);
+
+			const browser = doc.Controller<{ Properties: Record<string, string>; }>("BrowserList");
+			const result = () => JSON.parse(browser.Properties["renameResult"]!);
+			expect(rename).not.toHaveBeenCalled();
+			expect(result()).toEqual({ From: folder, Error: "Close the open document before renaming it.", Revision: 1 });
+			expect(Status(doc)).toBe("Close the open document before renaming it.");
+			expect(JSON.parse(browser.Properties["source"]!)).toEqual([folder, inside, outside]);
+
+			await form.OpenPath(outside);
+			await form.RenameBrowserEntry(request);
+			expect(rename).toHaveBeenCalledOnce();
+			expect(result()).toEqual({ From: folder, Path: renamed, Revision: 2 });
+			expect(JSON.parse(browser.Properties["source"]!)).toEqual([renamed, renamed + "Mover.ts", outside]);
+			expect(JSON.parse(browser.Properties["colors"]!)).toEqual([{ Id: "folder-1", Path: renamed, Color: "Gold" }]);
+		} finally {
+			finishSave(new Response(null, { status: 500 }));
+			app.unmount();
+		}
+	});
+
 	it.each(["current", "replacement"] as const)("keeps newly created folder metadata within the %s project", async (lifetime) => {
 		const from = "Content/Art/";
 		const created = "Content/Models/";
