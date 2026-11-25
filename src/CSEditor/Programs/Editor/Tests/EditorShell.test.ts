@@ -830,6 +830,62 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("keeps scene menu keyboard focus and outside listeners within its open lifetime", async () => {
+		const first = await Open(new KeepingBackend({}));
+		first.form.LoadSceneFile({ Path: "Source/Scenes/Empty.ts", Text: "", Entities: [] });
+		await flushPromises();
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		const graph = document.querySelector<HTMLElement>("[data-graph-list]")!;
+		const popup = () => document.querySelector<HTMLElement>('[role="menu"][aria-label="Scene commands"]');
+		const press = (target: EventTarget, key: string, shiftKey = false) =>
+			target.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, shiftKey, bubbles: true, cancelable: true }));
+		const pointer = (target: EventTarget) => target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+		const label = () => document.activeElement?.textContent;
+		try {
+			graph.focus();
+			expect(press(graph, "F10", true)).toBe(false);
+			await flushPromises();
+			expect(label()).toBe("Add entity");
+			expect(press(document.activeElement!, "ArrowUp")).toBe(false);
+			expect(label()).toBe("Frame All");
+			expect(press(document.activeElement!, "ArrowDown")).toBe(false);
+			expect(label()).toBe("Add entity");
+			expect(press(document.activeElement!, "Tab")).toBe(true);
+			pointer(document.activeElement!);
+			await flushPromises();
+			expect(popup()).not.toBeNull();
+			press(document.activeElement!, "Escape");
+			await flushPromises();
+			expect(popup()).toBeNull();
+			expect(document.activeElement).toBe(graph);
+
+			press(graph, "ContextMenu");
+			await flushPromises();
+			expect(popup()).not.toBeNull();
+			pointer(document.body);
+			await flushPromises();
+			expect(popup()).toBeNull();
+
+			press(graph, "ContextMenu");
+			pointer(document.body);
+			await flushPromises();
+			expect(popup()).toBeNull();
+
+			press(graph, "ContextMenu");
+			await flushPromises();
+			expect(popup()).not.toBeNull();
+		} finally { first.unmount(); }
+		expect(popup()).toBeNull();
+		const capture = (calls: typeof add.mock.calls) => calls.filter(([event, , options]) => event === "pointerdown" && options === true);
+		const registered = capture(add.mock.calls);
+		expect(registered).toHaveLength(4);
+		const listener = registered[0]![1];
+		expect(registered.every(([, handler]) => handler === listener)).toBe(true);
+		const removed = capture(remove.mock.calls).filter(([, handler]) => handler === listener);
+		expect(removed).toEqual(registered);
+	});
+
 	it("applies inspector transform drafts atomically and routes undo and redo into scene history", async () => {
 		const first = await Open(new KeepingBackend({}));
 		try {
