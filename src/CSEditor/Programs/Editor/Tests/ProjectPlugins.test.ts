@@ -12,9 +12,19 @@ it("rejects invalid changes and restores defaults after a failed first save", as
 	await expect(state.SetEnabled("Hello", false)).rejects.toThrow("Open a project");
 	await state.Load([]);
 	await expect(state.SetEnabled("unknown", false)).rejects.toThrow("not installed");
-	vi.stubGlobal("fetch", vi.fn(async () => Response.json({ Error: "Conflict" }, { status: 409 })));
+	const write = vi.fn(async (_url: string, _options: RequestInit) =>
+		Response.json({ Error: "Conflict" }, { status: 409 }));
+	vi.stubGlobal("fetch", write);
+	await expect(state.SetEnabled("Hello", "false" as unknown as boolean)).rejects.toThrow("not installed");
+	expect(write).not.toHaveBeenCalled();
 	await expect(state.SetEnabled("Hello", false)).rejects.toThrow("Conflict");
 	expect(state.IsEnabled("Hello")).toBe(true);
+	write.mockResolvedValueOnce(Response.json({ Path: EditorPluginsPath }));
+	await expect(state.SetEnabled("Hello", false)).resolves.toBe(true);
+	expect(write).toHaveBeenLastCalledWith("/cse-create", expect.objectContaining({ method: "POST" }));
+	await expect(state.SetEnabled("Hello", false)).resolves.toBe(false);
+	expect(write).toHaveBeenCalledTimes(2);
+	expect(state.IsEnabled("Hello")).toBe(false);
 });
 
 it("validates saved flags before replacing the active project settings", async () => {
@@ -31,4 +41,25 @@ it("validates saved flags before replacing the active project settings", async (
 		await expect(state.Load([EditorPluginsPath])).rejects.toThrow("settings are damaged");
 		expect(state.IsEnabled("Hello")).toBe(false);
 	}
+});
+
+it("keeps the loaded revision and unrelated data when retrying a conflicting write", async () => {
+	const state = new ProjectPluginState([{ Id: "Hello", EnabledByDefault: true }]);
+	const source = '{"FileVersion":1,"Enabled":{"Hello":false,"Future":true},"OwnerNotes":"keep"}';
+	const fetchText = vi.fn(async (_url: string, options?: RequestInit) => options?.method === "POST"
+		? Response.json({ Error: "Conflict" }, { status: 409 })
+		: new Response(source));
+	vi.stubGlobal("fetch", fetchText);
+	await state.Load([EditorPluginsPath]);
+	await expect(state.SetEnabled("Hello", true)).rejects.toThrow("Conflict");
+	expect(state.IsEnabled("Hello")).toBe(false);
+	fetchText.mockResolvedValueOnce(Response.json({ Path: EditorPluginsPath }));
+	await expect(state.SetEnabled("Hello", true)).resolves.toBe(true);
+	const [url, options] = fetchText.mock.calls.at(-1)!;
+	expect(url).toBe("/cse-text");
+	const request = JSON.parse(String(options?.body));
+	expect(request.Expected).toBe(source);
+	expect(JSON.parse(request.Text)).toEqual({ FileVersion: 1, Enabled: { Hello: true, Future: true }, OwnerNotes: "keep" });
+	expect(state.IsEnabled("Hello")).toBe(true);
+	expect(state.IsEnabled("Future")).toBe(false);
 });
