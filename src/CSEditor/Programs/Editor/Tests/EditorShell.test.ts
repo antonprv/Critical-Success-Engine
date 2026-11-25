@@ -1230,6 +1230,30 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("publishes only the newest project plugin load to the editor menu", async () => {
+		let finishOld!: (response: Response) => void;
+		const oldResponse = new Promise<Response>((resolve) => { finishOld = resolve; });
+		vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+			url.startsWith("/cse-text") ? oldResponse : new Response(null, { status: 404 })));
+		const first = await Open(new KeepingBackend({}));
+		const oldLoad = first.form.LoadProjectPlugins(["Content/EditorPlugins.json"]);
+		try {
+			await first.form.LoadProjectPlugins([]);
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const current = menu.Items[0];
+			expect(first.form.PluginOn("Hello")).toBe(true);
+			finishOld(Response.json({ FileVersion: 1, Enabled: { Hello: false } }));
+			await oldLoad;
+			expect(first.form.PluginOn("Hello")).toBe(true);
+			expect(menu.Items[0]).toBe(current);
+		} finally {
+			finishOld(new Response(null, { status: 503 }));
+			await Promise.allSettled([oldLoad]);
+			first.unmount();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("opens editor and project preferences through the main menu", async () => {
 		const first = await Open(new KeepingBackend({ "Editor.FontSize": 17 }));
 		let finishProject!: (response: Response) => void;

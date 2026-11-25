@@ -17,6 +17,7 @@ export function PluginSettingsFile(): PreferenceFile<ProjectPluginSettings> {
 export class ProjectPluginState {
 	private _settings = PluginSettingsFile();
 	private _loaded = false;
+	private _loadRevision = 0;
 
 	public constructor(private readonly _catalog: readonly { Id: string; EnabledByDefault: boolean }[]) {}
 
@@ -26,11 +27,19 @@ export class ProjectPluginState {
 		return this._settings.Value.Enabled[id] ?? plugin.EnabledByDefault;
 	}
 
-	public async Load(content: readonly string[]): Promise<void> {
+	public async Load(content: readonly string[]): Promise<boolean> {
+		const revision = ++this._loadRevision;
 		const settings = PluginSettingsFile();
-		if (content.includes(EditorPluginsPath)) await settings.Load();
+		try {
+			if (content.includes(EditorPluginsPath)) await settings.Load();
+		} catch (error) {
+			if (revision !== this._loadRevision) return false;
+			throw error;
+		}
+		if (revision !== this._loadRevision) return false;
 		this._settings = settings;
 		this._loaded = true;
+		return true;
 	}
 
 	public async SetEnabled(id: string, enabled: boolean): Promise<boolean> {

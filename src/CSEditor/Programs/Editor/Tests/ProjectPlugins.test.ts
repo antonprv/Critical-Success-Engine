@@ -63,3 +63,26 @@ it("keeps the loaded revision and unrelated data when retrying a conflicting wri
 	expect(state.IsEnabled("Hello")).toBe(true);
 	expect(state.IsEnabled("Future")).toBe(false);
 });
+
+it.each(["success", "failure"] as const)("ignores an older plugin settings response after a newer load on %s", async (result) => {
+	const state = new ProjectPluginState([{ Id: "Hello", EnabledByDefault: true }]);
+	let finishOld!: (response: Response) => void;
+	const oldResponse = new Promise<Response>((resolve) => { finishOld = resolve; });
+	const fetch = vi.fn<() => Promise<Response>>()
+		.mockImplementationOnce(() => oldResponse)
+		.mockResolvedValueOnce(Response.json({ FileVersion: 1, Enabled: { Hello: false } }));
+	vi.stubGlobal("fetch", fetch);
+	const oldLoad = state.Load([EditorPluginsPath]);
+	try {
+		await state.Load([EditorPluginsPath]);
+		expect(state.IsEnabled("Hello")).toBe(false);
+		finishOld(result === "success" ? Response.json({ FileVersion: 1, Enabled: { Hello: true } })
+			: new Response(null, { status: 503 }));
+		const outcome = await Promise.allSettled([oldLoad]);
+		expect({ status: outcome[0]?.status, enabled: state.IsEnabled("Hello") }).toEqual({ status: "fulfilled", enabled: false });
+		await expect(oldLoad).resolves.toBe(false);
+	} finally {
+		finishOld(new Response(null, { status: 503 }));
+		await Promise.allSettled([oldLoad]);
+	}
+});

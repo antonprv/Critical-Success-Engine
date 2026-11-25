@@ -708,7 +708,7 @@ export class EditorForm extends Form {
 	}
 
 	public async LoadProjectPlugins(content: readonly string[]): Promise<void> {
-		await this._projectPlugins.Load(content);
+		if (!await this._projectPlugins.Load(content)) return;
 		this.LoadPlugins(); this.BuildMenu(this.ThemeIndex());
 	}
 
