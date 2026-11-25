@@ -1416,6 +1416,36 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("keeps a tool opened during earlier dialog disposal and ignores unknown tools", async () => {
+		const first = await Open(new KeepingBackend({ "Editor.Workspace.Code": false, "Editor.Workspace.Design": false }));
+		try {
+			const dialogs = first.doc.Dialogs!;
+			const openingStatus = Status(first.doc);
+			first.form.OpenTool("missing-tool");
+			expect(dialogs.Open).toHaveLength(0);
+			expect(Status(first.doc)).toBe(openingStatus);
+
+			first.form.OpenTool("code");
+			const previous = dialogs.Open.at(-1)!.Document!;
+			const dispose = previous.Dispose.bind(previous);
+			vi.spyOn(previous, "Dispose").mockImplementationOnce(() => {
+				dispose();
+				first.form.OpenTool("design");
+			});
+			expect(previous.Close()).toBe(true);
+			const current = dialogs.Open.at(-1)!.Document!;
+			expect(current).not.toBe(previous);
+			expect(current.Controller("DetachedDesigner")).toBeDefined();
+			await flushPromises();
+
+			first.form.OpenTool("missing-tool");
+			first.form.OpenTool("code");
+			expect(dialogs.Open.map((entry) => entry.Document)).toEqual([current]);
+			expect(current.Close()).toBe(true);
+			expect(dialogs.Open).toHaveLength(0);
+		} finally { first.unmount(); }
+	});
+
 	it("returns to the editor when the active pinned plugin is disabled", async () => {
 		const write = vi.fn(async (_url: string, options?: RequestInit) => {
 			const request = JSON.parse(String(options?.body)) as { Path: string; Text: string; };
