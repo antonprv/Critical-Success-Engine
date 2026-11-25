@@ -78,6 +78,77 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("keeps the module selector open through writes and protects a conflicted draft", async () => {
+		const project = "C:/Moon/Moon.cseproject";
+		const path = "Source/Moon.rules";
+		const selection = (direct: boolean, expected: string) => Response.json({
+			Modules: ["Moon"], Active: "Moon",
+			Selection: { Path: path, Expected: expected, Choices: [{ Name: "Physics", Direct: direct, Required: false }] },
+		});
+		let finishWrite!: (response: Response) => void;
+		let finishReload!: (response: Response) => void;
+		const write = vi.fn((_body: string) => new Promise<Response>((resolve) => { finishWrite = resolve; }));
+		const reload = vi.fn(() => new Promise<Response>((resolve) => { finishReload = resolve; }));
+		const refresh = vi.fn(async () => Response.json({ ProjectFile: project }));
+		vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+			if (url === "/cse-types.json") return refresh();
+			if (url === "/cse-module-selection?module=Moon") return reload();
+			if (url === "/cse-module-selection") {
+				if (options?.method === "POST") return write(String(options.body));
+				return selection(false, "old");
+			}
+			return new Response(null, { status: 404 });
+		}));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Moon", [], [], project, {
+				ModuleSummary: { Required: [], Direct: [], Indirect: [] },
+			});
+			Click(first.doc, "select-modules");
+			await flushPromises();
+			const dialogs = first.doc.Dialogs!;
+			const dialog = dialogs.Open.at(-1)!.Document!;
+			const panel = document.querySelector('[aria-label="Runtime modules"]')!;
+			const checkbox = panel.querySelector<HTMLElement>('[role="checkbox"][aria-label="Physics"]')!;
+			const save = panel.querySelector<HTMLButtonElement>("button")!;
+			checkbox.click();
+			await flushPromises();
+			save.click();
+			await flushPromises();
+			expect(write).toHaveBeenCalledTimes(1);
+			expect(JSON.parse(write.mock.calls[0]![0])).toEqual({
+				Module: "Moon", Path: path, Expected: "old", Selected: ["Physics"],
+			});
+			expect(panel.getAttribute("aria-busy")).toBe("true");
+			expect(dialog.Close()).toBe(false);
+			expect(dialogs.Open.at(-1)!.Document).toBe(dialog);
+
+			finishWrite(Response.json({ Error: "Rules changed on disk." }, { status: 409 }));
+			await flushPromises();
+			expect(refresh).not.toHaveBeenCalled();
+			expect(panel.querySelector('[role="status"]')?.textContent).toBe("Rules changed on disk.");
+			expect(checkbox.getAttribute("aria-checked")).toBe("true");
+			expect(dialog.Close()).toBe(false);
+			dialogs.Open.at(-1)!.MessageBox!.Choose(MessageBoxResult.No);
+			await flushPromises();
+			expect(dialog.Closed).toBe(false);
+
+			save.click();
+			await flushPromises();
+			expect(write).toHaveBeenCalledTimes(2);
+			expect(write.mock.calls[1]).toEqual(write.mock.calls[0]);
+			finishWrite(Response.json({}));
+			await flushPromises();
+			expect(refresh).toHaveBeenCalledTimes(1);
+			expect(reload).toHaveBeenCalledTimes(1);
+			expect(dialog.Close()).toBe(false);
+			finishReload(selection(true, "new"));
+			await flushPromises();
+			expect(panel.querySelector('[role="status"]')?.textContent).toBe("Module rules saved. Rebuild the game to apply them.");
+			expect(dialog.Close()).toBe(true);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("refreshes modules after a rules source save and keeps the latest diagnostics", async () => {
 		const project = "C:/Moon/Moon.cseproject";
 		const rule = "Source/Moon.rules";
