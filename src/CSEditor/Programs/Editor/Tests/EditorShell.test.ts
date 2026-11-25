@@ -579,6 +579,42 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("starts queued continuous lighting after the desktop preference arrives for an open project", async () => {
+		const path = "Content/Lighting/Hall.csebake";
+		let finishRead!: (continuous: boolean) => void;
+		const read = vi.fn(() => new Promise<boolean>((resolve) => { finishRead = resolve; }));
+		const write = vi.fn(async () => {});
+		const run = vi.fn<(path: string, signal: AbortSignal, mode?: string) => Promise<void>>().mockResolvedValue(undefined);
+		bakeRunner.Override = run;
+		vi.stubGlobal("cse", { lightingBake: { Read: read, Write: write } });
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			expect(read).toHaveBeenCalledOnce();
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			await first.form.OpenPath(path);
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			expect(menu.Find("continuous-lighting")?.Checked).toBe(false);
+			code.Events.Emit("saved", path);
+			await flushPromises();
+			expect(run).not.toHaveBeenCalled();
+
+			finishRead(true);
+			await vi.waitFor(() => expect(Status(first.doc)).toBe("Lighting baked."));
+			expect(run.mock.calls).toEqual([[path, expect.any(AbortSignal), "continuous"]]);
+			expect(menu.Find("continuous-lighting")?.Checked).toBe(true);
+			expect(menu.Find("cancel-lighting")?.Disabled).toBe(true);
+			expect(write).not.toHaveBeenCalled();
+		} finally {
+			first.unmount();
+			finishRead(false);
+			await flushPromises();
+			bakeRunner.Override = undefined;
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("keeps the latest lighting preference feedback when startup loading fails late", async () => {
 		let rejectRead!: (error: Error) => void;
 		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));
