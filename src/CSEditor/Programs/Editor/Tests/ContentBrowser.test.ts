@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -442,6 +442,7 @@ describe("content browser commands", () => {
 			form.ShowProject("World", [original], [], project);
 			const pendingCreate = form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Late", Folder: "Content/" }));
 			const pendingRename = form.RenameBrowserEntry(JSON.stringify({ Path: original, Name: "Renamed" }));
+			await Promise.resolve();
 			expect(fetch).toHaveBeenCalledWith("/cse-create", expect.objectContaining({ method: "POST" }));
 			expect(fetch).toHaveBeenCalledWith("/cse-rename", expect.objectContaining({ method: "POST" }));
 
@@ -524,6 +525,71 @@ describe("content browser commands", () => {
 			finishRead(new Response(null, { status: 500 }));
 			finishWrite(new Response(null, { status: 500 }));
 			app.unmount();
+		}
+	});
+
+	it("preserves an in-flight folder color when the folder is renamed on disk", async () => {
+		const temp = realpathSync(tmpdir());
+		const root = mkdtempSync(join(temp, "cse-color-rename-"));
+		const from = "Content/Art/";
+		const to = "Content/Models/";
+		let release!: () => void;
+		const commitColor = new Promise<void>((resolve) => { release = resolve; });
+		try {
+			mkdirSync(join(root, from), { recursive: true });
+			const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+				if (url === "/cse-folders") {
+					if (init?.method === "POST") {
+						await commitColor;
+						const result = WriteFolderStore(root, JSON.parse(String(init.body)));
+						return Response.json(result, { status: "Error" in result ? 500 : 200 });
+					}
+					const result = ReadFolderStore(root);
+					return "Store" in result ? Response.json(result.Store) : Response.json(result, { status: 500 });
+				}
+				if (url === "/cse-rename") {
+					const request = JSON.parse(String(init?.body)) as { Path: string; Name: string; };
+					const result = RenameProjectEntry(root, request.Path, request.Name);
+					return Response.json(result, { status: "Error" in result ? 500 : 200 });
+				}
+				return new Response(null, { status: 404 });
+			});
+			vi.stubGlobal("fetch", fetch);
+			const { app, form, doc } = await MountContentBrowser();
+			try {
+				form.ShowProject("World", [from], [], join(root, "World.cseproject"));
+				await form.LoadFolders();
+				const color = form.ColorFolder(JSON.stringify({ Path: from, Color: "Gold" }));
+				await Promise.resolve();
+				const saveStarted = fetch.mock.calls.some(([url, init]) => url === "/cse-folders" && init?.method === "POST");
+				const rename = form.RenameBrowserEntry(JSON.stringify({ Path: from, Name: "Models" }));
+				const renameStartedBeforeSave = fetch.mock.calls.some(([url]) => url === "/cse-rename");
+				release();
+				await Promise.all([color, rename]);
+
+				const row = { Id: "folder-1", Path: to, Color: "Gold" };
+				const browser = doc.Controller<{ Properties: Record<string, string>; }>("BrowserList");
+				expect({
+					saveStarted,
+					renameStartedBeforeSave,
+					store: ReadFolderStore(root),
+					colors: JSON.parse(browser.Properties["colors"]!),
+					content: JSON.parse(browser.Properties["content"]!),
+					moved: existsSync(join(root, to)) && !existsSync(join(root, from)),
+				}).toEqual({
+					saveStarted: true,
+					renameStartedBeforeSave: false,
+					store: { Store: { Next: 2, Folders: [row] } },
+					colors: [row],
+					content: [to],
+					moved: true,
+				});
+			} finally { app.unmount(); }
+		} finally {
+			release();
+			const resolved = realpathSync(root);
+			if (resolved !== root) throw new Error("Temporary fixture path changed.");
+			rmSync(resolved, { recursive: true, force: true });
 		}
 	});
 });

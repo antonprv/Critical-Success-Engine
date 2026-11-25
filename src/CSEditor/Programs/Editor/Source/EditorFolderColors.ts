@@ -21,6 +21,11 @@ export class EditorFolderColors {
 		this._folders.Load({ Next: 1, Folders: [] });
 	}
 
+	/** Folder renames move the same metadata in the host, so they share its queue. */
+	public RunFolderRename(rename: () => Promise<void>): Promise<void> {
+		return this.EnqueueMetadataInternal(rename);
+	}
+
 	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
 	public async ColorFolder(payload: string): Promise<void> {
 		let path = "";

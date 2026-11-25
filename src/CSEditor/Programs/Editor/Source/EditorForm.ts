@@ -1081,8 +1081,16 @@ export class EditorForm extends Form {
 	}
 
 	public async RenameBrowserEntry(payload: string): Promise<void> {
-		const revision = this._browserMutationRevision;
 		const request = JSON.parse(payload) as { Path: string; Name: string; };
+		if (request.Path.endsWith("/")) {
+			await this._folderColors.RunFolderRename(() => this.RenameBrowserEntryInternal(request));
+		} else {
+			await this.RenameBrowserEntryInternal(request);
+		}
+	}
+
+	private async RenameBrowserEntryInternal(request: { Path: string; Name: string; }): Promise<void> {
+		const revision = this._browserMutationRevision;
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
 		const result = await RenameEditorBrowserEntry(request, openPaths);
