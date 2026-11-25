@@ -11,6 +11,48 @@ import { ReadSceneDocument, SaveSceneDocument } from "../../../Modules/SceneEdit
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scene document storage", () => {
+	it("edits a JSON map through the scene store and retains runtime metadata", () => {
+		const root = mkdtempSync(join(tmpdir(), "cse-map-store-"));
+		const path = "Content/Maps/Training.csemap";
+		const source = {
+			version: 1, id: "training", name: "Training", description: "",
+			coordinateVersion: 2, gravity: [0, 0, -20], input: "Training",
+			entities: [{
+				localEntityId: "prop", name: "Prop", position: [0, 2, 3], tags: ["target"],
+				components: [{ type: "Material", props: { Color: [1, 0, 0] } }],
+			}],
+		};
+		try {
+			mkdirSync(join(root, "Content/Maps"), { recursive: true });
+			const original = JSON.stringify(source);
+			const absolutePath = join(root, path);
+			writeFileSync(absolutePath, original);
+			expect(ReadSceneDocument(root, path)).toMatchObject({
+				Path: path, Text: original, Entities: [{
+					LocalId: "prop", Name: "Prop", Position: [0, 3, -2],
+					Components: [{ Type: "Material", Props: { Color: [1, 0, 0] } }],
+				}],
+			});
+			const file = ReadSceneDocument(root, path);
+			if ("Error" in file) throw new Error(file.Error);
+			expect(SaveSceneDocument(root, path, original, file.Entities)).toHaveProperty("Text", original);
+			file.Entities[0]!.Name = "Marker";
+			file.Entities[0]!.Components[0]!.Props.Color = [0, 1, 0];
+			file.Entities.push({ Name: "Empty", Components: [] });
+			expect(SaveSceneDocument(root, path, original, file.Entities)).toHaveProperty("Text");
+			const edited = readFileSync(absolutePath, "utf8");
+			expect(JSON.parse(edited)).toEqual({
+				...source, entities: [{
+					...source.entities[0], name: "Marker",
+					components: [{ type: "Material", props: { Color: [0, 1, 0] } }],
+				}, { localEntityId: expect.any(String), name: "Empty", components: [] }],
+			});
+			expect(SaveSceneDocument(root, path, original, file.Entities)).toMatchObject({ Code: "conflict" });
+			expect(SaveSceneDocument(root, path, edited, [{ Name: "", Components: [] }])).toMatchObject({ Code: "invalid" });
+			expect(readFileSync(absolutePath, "utf8")).toBe(edited);
+		} finally { rmSync(root, { recursive: true, force: true }); }
+	});
+
 	it("writes one source file, preserves other files, and refuses conflicts and unsupported changes", () => {
 		const root = mkdtempSync(join(tmpdir(), "cse-scene-"));
 		try {

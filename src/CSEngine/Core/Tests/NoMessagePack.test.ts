@@ -50,7 +50,7 @@ const Allowed = new Set( [
 	// the profiler's files: a release build writes them binary
 	"Core/Source/Engine/Diagnostics/CseTrace.ts",
 	// authored ECS maps are compiled to and read from .csemapbin files
-	"Core/Source/Engine/Scenes/MapDocument.ts",
+	"Core/Source/Engine/Scenes/CompiledMapDocument.ts",
 	// prepared map geometry read from .cselevelbin files
 	"Modules/Engine/CompiledMaps/Source/Index.ts",
 	// compiler writes prepared map geometry to .cselevelbin files

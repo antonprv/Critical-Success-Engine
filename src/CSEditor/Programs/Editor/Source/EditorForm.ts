@@ -37,6 +37,7 @@ import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { DefaultKeymap, Pressed, ReadKeymap, type KeyBinding } from "./EditorKeymap";
@@ -1038,10 +1039,10 @@ export class EditorForm extends Form {
 		this.SyncHistory();
 	}
 
-	/** A UI document opens the designer. A script opens the Code tab. */
+	/** Opens maps in the scene workspace, UI documents in the designer, and scripts in Code. */
 	public async OpenPath(path: string): Promise<void> {
 		this.Status(path);
-		if (path.startsWith("Source/Scenes/") && path.endsWith(".ts") && !path.endsWith(".d.ts")) {
+		if (IsMapPath(path) || (path.startsWith("Source/Scenes/") && path.endsWith(".ts") && !path.endsWith(".d.ts"))) {
 			await this.OpenScene(path);
 			return;
 		}

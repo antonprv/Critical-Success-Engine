@@ -17,6 +17,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
+import { IsMapPath } from "../../Modules/SceneEdit/Source/MapSceneSource.ts";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 import { ProbeBakeMiddleware } from "./Source/ProbeBakeMiddleware.ts";
 import { ValidateModelImport } from "../../Modules/ContentBrowser/Source/ModelImport.ts";
@@ -64,6 +65,18 @@ export default defineConfig({
 
 const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
 const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");
+
+function ReadDefaultScene(root: string): ReturnType<typeof ReadSceneDocument> {
+	const project = ReadProject(root);
+	for (const path of project.Content) {
+		if (!IsMapPath(path)) continue;
+		const map = ReadSceneDocument(root, path);
+		if (!("Error" in map)) return map;
+	}
+	const legacy = project.Source.find((path) => path.startsWith("Source/Scenes/")
+		&& path.endsWith(".ts") && !path.endsWith(".d.ts")) ?? "";
+	return ReadSceneDocument(root, legacy);
+}
 
 async function ReadProjectEngineModules(file: string | undefined): Promise<EditorProjectModules & { EngineModules: readonly string[] }> {
 	if (file) {
@@ -180,8 +193,9 @@ function ProjectFiles() {
 				}
 				if (request.method !== "GET") { response.statusCode = 405; response.end(); return; }
 				const requested = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
-				const path = requested || ReadProject(ProjectRoot).Source.find((file) => file.startsWith("Source/Scenes/") && file.endsWith(".ts") && !file.endsWith(".d.ts")) || "";
-				const result = ReadSceneDocument(ProjectRoot, path);
+				const result = requested
+					? ReadSceneDocument(ProjectRoot, requested)
+					: ReadDefaultScene(ProjectRoot);
 				response.statusCode = "Error" in result ? 422 : 200;
 				response.end(JSON.stringify(result));
 			});

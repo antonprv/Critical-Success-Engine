@@ -2,6 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, watch, type VNode } from "vue";
 import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/Factories";
+import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
 const Palette = ["Gold", "Blue", "Green", "Red"];
 const Stripe: Record<string, string> = { Gold: "#C4A35A", Blue: "#6A8CAF", Green: "#6A9A6A", Red: "#A86A6A" };
@@ -226,7 +227,7 @@ const BrowserList = defineComponent({
 							onClick: () => {
 								if (folder) { browse(path); return; }
 								browse(parent(path));
-								if (selected.value === path) emit("open", path);
+								if (selected.value === path && !IsMapPath(path)) emit("open", path);
 								else selected.value = path;
 							},
 							onDblclick: () => { if (!folder) emit("open", path); },
@@ -317,7 +318,7 @@ const BrowserList = defineComponent({
 						draggable: true,
 						onClick: () => {
 							if (path.endsWith("/")) { browse(path); return; }
-							if (selected.value === path) emit("open", path);
+							if (selected.value === path && !IsMapPath(path)) emit("open", path);
 							else selected.value = path;
 						},
 						onContextmenu: (event: MouseEvent) => {

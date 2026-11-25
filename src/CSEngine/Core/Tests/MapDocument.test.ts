@@ -3,8 +3,9 @@ import { expect, it } from "vitest";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ReadCompiledMapDocument, ReadMapDocument } from
-	"../Source/Engine/Scenes/MapDocument";
+import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
+import { ReadCompiledMapDocument } from
+	"../Source/Engine/Scenes/CompiledMapDocument";
 import { CompileMapFile } from
 	"../../Modules/Editor/MapCompiler/Source/CompileMapFile";
 

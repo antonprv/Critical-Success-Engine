@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
-import { CompileMapDocument } from "../../../../Core/Source/Engine/Scenes/MapDocument.ts";
+import { CompileMapDocument } from "../../../../Core/Source/Engine/Scenes/CompiledMapDocument.ts";
 import { CompileMap } from "./CompileMap.ts";
 
 /** Publishes a compiled file after all parsing and writing have succeeded. */

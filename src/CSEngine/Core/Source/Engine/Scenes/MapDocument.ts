@@ -1,4 +1,3 @@
-import { Decode, Encode } from "@cse/datastream";
 import type { EntityManifest, SceneManifest } from "../Core/EntityManifest";
 
 export interface FMapComponent {
@@ -55,7 +54,7 @@ function IsJsonValue( value: unknown ): boolean {
 		);
 }
 
-function ValidateMap( value: unknown ): FMapDocument {
+export function ValidateMapDocument( value: unknown ): FMapDocument {
 	if ( !IsRecord( value ) || value.version !== 1 || !IsName( value.id )
 		|| !IsName( value.name ) || typeof value.description !== "string"
 		|| !IsBasis( value.coordinateVersion )
@@ -104,17 +103,5 @@ function ValidateMap( value: unknown ): FMapDocument {
 
 /** Reads editable JSON without evaluating project code. */
 export function ReadMapDocument( text: string ): FMapDocument {
-	return ValidateMap( JSON.parse( text ) );
-}
-
-/** Compiles the editable entity document into the file used by game builds. */
-export function CompileMapDocument( text: string ): Uint8Array {
-	return Encode( ReadMapDocument( text ) );
-}
-
-/**
- * Reads a compiled entity map and checks its schema before it reaches the ECS.
- */
-export function ReadCompiledMapDocument( bytes: Uint8Array ): FMapDocument {
-	return ValidateMap( Decode( bytes ) );
+	return ValidateMapDocument( JSON.parse( text ) );
 }
