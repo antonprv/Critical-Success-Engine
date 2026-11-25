@@ -410,6 +410,57 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("keeps the latest lighting mode when startup and an older save finish late", async () => {
+		let finishRead!: (continuous: boolean) => void;
+		let rejectOldWrite!: (error: Error) => void;
+		const read = vi.fn(() => new Promise<boolean>((resolve) => { finishRead = resolve; }));
+		const write = vi.fn<(continuous: boolean) => Promise<void>>()
+			.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectOldWrite = reject; }))
+			.mockResolvedValueOnce(undefined)
+			.mockRejectedValueOnce(new Error("Current write failed"));
+		vi.stubGlobal("cse", { lightingBake: { Read: read, Write: write } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const menu = first.doc.Controller<MenuController>("Menu");
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			Click(first.doc, "continuous-lighting");
+			Click(first.doc, "continuous-lighting");
+			expect(write.mock.calls).toEqual([[true], [false]]);
+			finishRead(true);
+			await flushPromises();
+			expect(menu.Find("continuous-lighting")?.Checked).toBe(false);
+			expect(Status(first.doc)).toBe("Manual lighting bake enabled.");
+
+			rejectOldWrite(new Error("Older write failed"));
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Manual lighting bake enabled.");
+
+			Click(first.doc, "continuous-lighting");
+			await flushPromises();
+			expect(menu.Find("continuous-lighting")?.Checked).toBe(true);
+			expect(Status(first.doc)).toBe("Could not save the lighting bake preference.");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("drops desktop lighting save feedback after the editor is disposed", async () => {
+		let rejectWrite!: (error: Error) => void;
+		const write = vi.fn(() => new Promise<void>((_resolve, reject) => { rejectWrite = reject; }));
+		vi.stubGlobal("cse", { lightingBake: { Read: async () => false, Write: write } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			const status = first.doc.Controller<StatusBarController>("Status").Panels[0]!;
+			Click(first.doc, "continuous-lighting");
+			expect(write).toHaveBeenCalledOnce();
+			first.doc.Dispose();
+			await flushPromises();
+			const disposedStatus = status.Text;
+			rejectWrite(new Error("Save failed after dispose"));
+			await flushPromises();
+			expect(status.Text).toBe(disposedStatus);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("reports a lighting preference read failure while startup is still current", async () => {
 		let rejectRead!: (error: Error) => void;
 		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));

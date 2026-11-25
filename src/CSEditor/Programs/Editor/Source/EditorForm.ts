@@ -291,7 +291,7 @@ export class EditorForm extends Form {
 		this.InvalidateTextOpensInternal();
 		this._previewRun.Stop();
 		this._poseRequests.Reset();
-		this._lightingPreferenceChanged = true;
+		this._lightingPreferenceRevision++;
 		this._continuousBake.SetContinuous(false);
 		this._probeBake?.abort();
 		this._keys.abort();
@@ -983,7 +983,7 @@ export class EditorForm extends Form {
 		this._continuousBake.SetBusy(this._viewportBusy || !!this._probeBake || this._previewRun.State !== "stopped");
 	}
 
-	private _lightingPreferenceChanged = false;
+	private _lightingPreferenceRevision = 0;
 
 	private LightingPreferenceHost() {
 		return (globalThis as typeof globalThis & { cse?: {
@@ -994,24 +994,28 @@ export class EditorForm extends Form {
 	private async LoadLightingPreference(): Promise<void> {
 		const host = this.LightingPreferenceHost();
 		if (!host) return;
+		const revision = this._lightingPreferenceRevision;
 		try {
 			const continuous = await host.Read();
-			if (this._lightingPreferenceChanged) return;
+			if (revision !== this._lightingPreferenceRevision) return;
 			this._continuousLighting = continuous;
 			this._continuousBake.SetContinuous(this._lightingAvailable && continuous);
 			this.BuildMenu(this.ThemeIndex());
 		} catch {
-			if (!this._lightingPreferenceChanged) this.Status("Could not read the lighting bake preference.");
+			if (revision === this._lightingPreferenceRevision) this.Status("Could not read the lighting bake preference.");
 		}
 	}
 
 	private ToggleContinuousLighting(): void {
 		if (!this._lightingAvailable) return;
-		this._lightingPreferenceChanged = true;
+		const revision = ++this._lightingPreferenceRevision;
 		this._continuousLighting = !this._continuousLighting;
 		const host = this.LightingPreferenceHost();
-		if (host) void host.Write(this._continuousLighting).catch(() => this.Status("Could not save the lighting bake preference."));
-		else globalThis.localStorage?.setItem("cse-editor-continuous-lighting", String(this._continuousLighting));
+		if (host) {
+			void host.Write(this._continuousLighting).catch(() => {
+				if (revision === this._lightingPreferenceRevision) this.Status("Could not save the lighting bake preference.");
+			});
+		} else globalThis.localStorage?.setItem("cse-editor-continuous-lighting", String(this._continuousLighting));
 		this._continuousBake.SetContinuous(this._continuousLighting);
 		this.BuildMenu(this.ThemeIndex());
 		this.Status(this._continuousLighting ? "Continuous lighting bake enabled." : "Manual lighting bake enabled.");
