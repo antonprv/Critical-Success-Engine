@@ -286,6 +286,7 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		this.InvalidateProjectModulesInternal();
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this._previewRun.Stop();
@@ -1191,7 +1192,7 @@ export class EditorForm extends Form {
 	public ClearProject(): void {
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
-		this._moduleRefreshId++;
+		this.InvalidateProjectModulesInternal();
 		this._moduleRuleFiles = [];
 		this._moduleSummary = undefined;
 		this.SetLightingAvailable(false);
@@ -1322,7 +1323,7 @@ export class EditorForm extends Form {
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this.Stop();
-		this._moduleRefreshId++;
+		this.InvalidateProjectModulesInternal();
 		this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
 		this._moduleSummary = modules.ModuleSummary;
 		this.SetLightingAvailable(modules.EngineModules?.includes("BakedLighting") ?? false);
@@ -1353,7 +1354,13 @@ export class EditorForm extends Form {
 
 	private _moduleSummary: ProjectModuleSummary | undefined;
 	private _moduleRuleFiles: readonly string[] = [];
+	private _moduleProjectId = 0;
 	private _moduleRefreshId = 0;
+
+	private InvalidateProjectModulesInternal(): void {
+		this._moduleProjectId++;
+		this._moduleRefreshId++;
+	}
 
 	private async RefreshProjectModules(): Promise<void> {
 		const file = this._projectPreview.File;
@@ -1392,12 +1399,15 @@ export class EditorForm extends Form {
 
 	private SelectProjectModules(): void {
 		if (!this._moduleSummary || (this._toolDocument && !this._toolDocument.Closed)) return;
+		const projectId = this._moduleProjectId;
 		const name = "RuntimeModules";
 		this.OpenToolDialog("Select modules", name, "project:ModuleSelectionPanel", {}, 656);
 		const tool = this._toolDocument!;
 		let busy = false;
 		tool.On(name, "busy", (value) => { busy = value === true; });
-		tool.On(name, "saved", () => { void this.RefreshProjectModules(); });
+		tool.On(name, "saved", () => {
+			if (projectId === this._moduleProjectId) void this.RefreshProjectModules();
+		});
 		tool.Events.On("closing", (event) => { if (busy) event.Cancel(); });
 	}
 

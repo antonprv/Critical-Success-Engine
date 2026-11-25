@@ -24,6 +24,7 @@ import ViewportHost from "../UIComponents/ViewportHost.vue";
 import GameHost from "../UIComponents/GameHost.vue";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import ModuleSelectionPanel from "../UIComponents/ModuleSelectionPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { ActiveEditor, BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 import { main as StartEditor } from "../Source/Program";
@@ -68,6 +69,7 @@ async function Open(backend: KeepingBackend, main = async () => { await Applicat
 			"GameHost.vue": { default: GameHost },
 			"PreferencesTabs.vue": { default: PreferencesTabs },
 			"InputMapsPanel.vue": { default: InputMapsPanel },
+			"ModuleSelectionPanel.vue": { default: ModuleSelectionPanel },
 			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
 		},
 		Main: main,
@@ -87,6 +89,49 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("ignores a module write completed after switching projects and skips refresh without a descriptor", async () => {
+		const rule = "Source/Moon.rules";
+		const summary = { Required: [], Direct: [], Indirect: [] };
+		let finish!: (response: Response) => void;
+		const write = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+		const refresh = vi.fn(async () => Response.json({ ProjectFile: "C:/Sun/Sun.cseproject", ModuleSummary: summary }));
+		vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+			if (url === "/cse-types.json") return refresh();
+			if (url.startsWith("/cse-module-selection")) {
+				if (options?.method === "POST") return write();
+				return Response.json({ Modules: ["Moon"], Active: "Moon", Selection: {
+					Path: rule, Expected: "old", Choices: [{ Name: "Physics", Direct: false, Required: false }],
+				} });
+			}
+			return new Response(null, { status: 404 });
+		}));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			first.form.ShowProject("Moon", [], [], undefined, { ModuleRuleFiles: [rule] });
+			code.Events.Emit("saved", rule);
+			await flushPromises();
+			expect(refresh).not.toHaveBeenCalled();
+			expect(Status(first.doc)).toBe("Moon");
+
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject", { ModuleSummary: summary });
+			Click(first.doc, "select-modules");
+			await flushPromises();
+			const panel = document.querySelector('[aria-label="Runtime modules"]')!;
+			panel.querySelector<HTMLElement>('[role="checkbox"][aria-label="Physics"]')!.click();
+			await flushPromises();
+			panel.querySelector<HTMLButtonElement>("button")!.click();
+			await flushPromises();
+			expect(write).toHaveBeenCalledOnce();
+			first.form.ShowProject("Sun", [], [], "C:/Sun/Sun.cseproject", { ModuleSummary: summary });
+			finish(Response.json({}));
+			await flushPromises();
+			expect(refresh).not.toHaveBeenCalled();
+			expect(Status(first.doc)).toBe("Sun");
+			expect(first.doc.Dialogs!.Open.at(-1)!.Document!.Close()).toBe(true);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("keeps the module selector open through writes and protects a conflicted draft", async () => {
 		const project = "C:/Moon/Moon.cseproject";
 		const path = "Source/Moon.rules";
