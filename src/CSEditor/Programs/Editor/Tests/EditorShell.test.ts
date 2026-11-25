@@ -555,6 +555,73 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("applies inspector transform drafts atomically and routes undo and redo into scene history", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const text = 'Ent("Lamp", [], { position: [0, 1, 0], localEntityId: "lamp" })';
+			const parsed = ReadSceneSource(text);
+			if ("Error" in parsed) throw new Error(parsed.Error);
+			first.form.LoadSceneFile({ Path: "Source/Scenes/Hall.ts", Text: text, Entities: parsed.Entities });
+			first.form.SelectEntity("Lamp");
+			await flushPromises();
+			const inspector = document.querySelector("[data-inspector-pane]")!;
+			const action = (name: string) => [...inspector.querySelectorAll<HTMLButtonElement>(".editor-inspector__transform-actions button")]
+				.find((button) => button.textContent === name)!;
+			const field = (name: string) => inspector.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
+			const enter = (name: string, value: string) => {
+				const input = field(name);
+				input.value = value;
+				input.dispatchEvent(new Event("input", { bubbles: true }));
+			};
+			const marks = (widget: string) => first.doc.Controller<{ Properties: Record<string, string>; }>(widget).Properties["marks"];
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const original = marks("ViewportHost");
+			expect(action("Apply").disabled).toBe(true);
+			enter("Position.x", "4");
+			enter("Rotation.z", "invalid");
+			await flushPromises();
+			action("Apply").click();
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Rotation.z needs a number.");
+			expect(marks("ViewportHost")).toBe(original);
+			expect(marks("SceneMap")).toBe(original);
+			expect(menu.Find("undo")?.Disabled).toBe(true);
+			expect(field("Position.x").value).toBe("4");
+
+			enter("Rotation.z", "90");
+			await flushPromises();
+			action("Apply").click();
+			await flushPromises();
+			const edited = marks("ViewportHost");
+			expect(JSON.parse(edited!)[0]).toMatchObject({ Name: "Lamp", X: 4 });
+			expect(marks("SceneMap")).toBe(edited);
+			expect(Status(first.doc)).toBe("Lamp transformed");
+			expect(action("Apply").disabled).toBe(true);
+			expect(menu.Find("undo")?.Disabled).toBe(false);
+
+			const historyKey = (options: KeyboardEventInit) => {
+				const event = new KeyboardEvent("keydown", { code: "KeyZ", bubbles: true, cancelable: true, ...options });
+				action("Reset").dispatchEvent(event);
+				expect(event.defaultPrevented).toBe(true);
+			};
+			historyKey({ metaKey: true });
+			await flushPromises();
+			expect(marks("ViewportHost")).toBe(original);
+			expect(marks("SceneMap")).toBe(original);
+			expect(field("Position.x").value).toBe("0");
+			expect(menu.Find("undo")?.Disabled).toBe(true);
+			expect(menu.Find("redo")?.Disabled).toBe(false);
+
+			historyKey({ ctrlKey: true, shiftKey: true });
+			await flushPromises();
+			expect(marks("ViewportHost")).toBe(edited);
+			expect(marks("SceneMap")).toBe(edited);
+			expect(field("Position.x").value).toBe("4");
+			expect(Number(field("Rotation.z").value)).toBeCloseTo(90);
+			expect(menu.Find("redo")?.Disabled).toBe(true);
+		} finally { first.unmount(); }
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
