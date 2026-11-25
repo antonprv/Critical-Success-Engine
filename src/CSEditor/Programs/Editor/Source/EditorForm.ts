@@ -288,6 +288,7 @@ export class EditorForm extends Form {
 
 	public override OnDisposed(): void {
 		this._browserMutationRevision++;
+		this._folderColors.ResetProject();
 		this.InvalidateProjectModulesInternal();
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
@@ -1210,6 +1211,7 @@ export class EditorForm extends Form {
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
 		this._browserMutationRevision++;
+		this._folderColors.ResetProject();
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this.InvalidateProjectModulesInternal();
@@ -1341,6 +1343,7 @@ export class EditorForm extends Form {
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
 		this._browserMutationRevision++;
+		this._folderColors.ResetProject();
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this.Stop();

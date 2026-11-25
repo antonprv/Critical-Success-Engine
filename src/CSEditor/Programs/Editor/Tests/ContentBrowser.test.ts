@@ -470,4 +470,59 @@ describe("content browser commands", () => {
 			app.unmount();
 		}
 	});
+
+	it.each(["replace", "clear", "dispose"] as const)("keeps folder metadata within its project after %s", async (lifetime) => {
+		const path = "Content/Shared/";
+		const oldRow = { Id: "folder-4", Path: path, Color: "Gold" };
+		const newRow = { Id: "folder-8", Path: path, Color: "Green" };
+		const store = (row: typeof oldRow) => Response.json({ Next: 9, Folders: [row] });
+		let finishRead!: (response: Response) => void;
+		let finishWrite!: (response: Response) => void;
+		const read = new Promise<Response>((resolve) => { finishRead = resolve; });
+		const write = new Promise<Response>((resolve) => { finishWrite = resolve; });
+		const reads = vi.fn<() => Response | Promise<Response>>().mockImplementationOnce(() => store(oldRow))
+			.mockImplementationOnce(() => read).mockImplementationOnce(() => store(newRow));
+		const writes = vi.fn(() => write);
+		vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+			if (url !== "/cse-folders") return new Response(null, { status: 404 });
+			return init?.method === "POST" ? writes() : reads();
+		});
+		const { app, form, doc } = await MountContentBrowser();
+		try {
+			const project = "C:/Projects/World.cseproject";
+			form.ShowProject("World", [path], [], project);
+			const browser = doc.Controller<{ Properties: Record<string, string>; }>("BrowserList");
+			const colors = () => JSON.parse(browser.Properties["colors"]!);
+			await form.LoadFolders();
+			expect(colors()).toEqual([oldRow]);
+			const pendingRead = form.LoadFolders();
+			const pendingWrite = form.ResetFolderColor(path);
+			expect(reads).toHaveBeenCalledTimes(2);
+			expect(writes).toHaveBeenCalledOnce();
+
+			if (lifetime === "replace") form.ShowProject("Replacement", [path], [], project);
+			if (lifetime === "clear") form.ClearProject();
+			if (lifetime === "dispose") doc.Dispose();
+			const afterLifetime = colors();
+			if (lifetime === "replace") await form.LoadFolders();
+			const expected = lifetime === "replace" ? [newRow] : lifetime === "clear" ? [] : [oldRow];
+			const status = Status(doc);
+
+			finishRead(lifetime === "dispose" ? Response.json({ Error: "Old read failed." }, { status: 500 }) : store(oldRow));
+			await pendingRead;
+			const afterRead = { colors: colors(), status: Status(doc) };
+			finishWrite(lifetime === "clear" ? Response.json({ Path: ".editor/folders.json" })
+				: Response.json({ Error: "Old write failed." }, { status: 500 }));
+			await pendingWrite;
+			expect({ afterLifetime, afterRead, afterWrite: { colors: colors(), status: Status(doc) } }).toEqual({
+				afterLifetime: lifetime === "dispose" ? [oldRow] : [],
+				afterRead: { colors: expected, status },
+				afterWrite: { colors: expected, status },
+			});
+		} finally {
+			finishRead(new Response(null, { status: 500 }));
+			finishWrite(new Response(null, { status: 500 }));
+			app.unmount();
+		}
+	});
 });

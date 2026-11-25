@@ -6,11 +6,18 @@ import { LoadFolderStore, SaveFolderStore } from "../../../Modules/ContentBrowse
 
 /** Updates folder colors and restores the previous index when saving fails. */
 export class EditorFolderColors {
+	private _projectRevision = 0;
+
 	public constructor(
 		private readonly _folders: FolderIndex,
 		private readonly _status: (text: string) => void,
 		private readonly _refresh: () => void,
 	) {}
+
+	public ResetProject(): void {
+		this._projectRevision++;
+		this._folders.Load({ Next: 1, Folders: [] });
+	}
 
 	/** Stores a folder color and writes the project metadata. A file cannot take a color. */
 	public async ColorFolder(payload: string): Promise<void> {
@@ -34,10 +41,7 @@ export class EditorFolderColors {
 			this._status(saved.Error);
 			return;
 		}
-		const stored = await this.PersistFolders(before);
-		if (!stored) return;
-		this._refresh();
-		this._status(path);
+		await this.PersistFoldersInternal(before, path);
 	}
 
 	/** Clears a folder color, keeps its id, and writes the project metadata. */
@@ -47,15 +51,14 @@ export class EditorFolderColors {
 			this._status("Select a folder first.");
 			return;
 		}
-		const stored = await this.PersistFolders(before);
-		if (!stored) return;
-		this._refresh();
-		this._status("Color reset");
+		await this.PersistFoldersInternal(before, "Color reset");
 	}
 
 	/** Reads saved folder ids. A missing file leaves the index empty. */
 	public async LoadFolders(): Promise<void> {
+		const revision = this._projectRevision;
 		const read = await LoadFolderStore();
+		if (revision !== this._projectRevision) return;
 		if ("Error" in read) {
 			this._status(read.Error);
 			return;
@@ -64,14 +67,12 @@ export class EditorFolderColors {
 		this._refresh();
 	}
 
-	private async PersistFolders(before: FolderSnapshot): Promise<boolean> {
+	private async PersistFoldersInternal(before: FolderSnapshot, success: string): Promise<void> {
+		const revision = this._projectRevision;
 		const stored = await SaveFolderStore(this._folders.Snapshot());
-		if ("Error" in stored) {
-			this._folders.Load(before);
-			this._refresh();
-			this._status(stored.Error);
-			return false;
-		}
-		return true;
+		if (revision !== this._projectRevision) return;
+		if ("Error" in stored) this._folders.Load(before);
+		this._refresh();
+		this._status("Error" in stored ? stored.Error : success);
 	}
 }
