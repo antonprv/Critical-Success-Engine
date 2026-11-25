@@ -242,13 +242,27 @@ describe("editor shell", () => {
 			Click(first.doc, "continuous-lighting");
 			expect(write).toHaveBeenCalledWith(true);
 			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			const viewport = first.doc.Controller<{ Events: { Emit(name: string, value: boolean): void; }; }>("ViewportHost");
+			viewport.Events.Emit("interaction", true);
 			code.Events.Emit("saved", path);
+			await flushPromises();
+			expect(reads).toHaveLength(1);
+			viewport.Events.Emit("interaction", false);
 			await vi.waitFor(() => expect(reads).toHaveLength(2));
 			expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
 			expect(menu.Find("cancel-lighting")?.Disabled).toBe(true);
-			first.form.ClearProject();
+			viewport.Events.Emit("interaction", true);
 			await flushPromises();
 			expect(reads[1]!.aborted).toBe(true);
+			expect(reads).toHaveLength(2);
+			fetchText.mockResolvedValueOnce(new Response(null, { status: 503 }));
+			viewport.Events.Emit("interaction", false);
+			await vi.waitFor(() => expect(Status(first.doc)).toBe("Could not open bake settings."));
+			code.Events.Emit("saved", path);
+			await vi.waitFor(() => expect(reads).toHaveLength(3));
+			first.form.ClearProject();
+			await flushPromises();
+			expect(reads[2]!.aborted).toBe(true);
 			expect(menu.Find("bake-lighting")).toBeUndefined();
 			expect(Status(first.doc)).toBe("Open a project to begin.");
 		} finally {
@@ -259,6 +273,39 @@ describe("editor shell", () => {
 			vi.doUnmock("three/webgpu");
 			vi.doUnmock("../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts");
 		}
+	});
+
+	it("keeps the latest lighting preference feedback when startup loading fails late", async () => {
+		let rejectRead!: (error: Error) => void;
+		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));
+		const write = vi.fn(async (_continuous: boolean) => { throw new Error("Write failed"); });
+		vi.stubGlobal("cse", { lightingBake: { Read: read, Write: write } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			Click(first.doc, "continuous-lighting");
+			await flushPromises();
+			expect(write).toHaveBeenCalledWith(true);
+			expect(Status(first.doc)).toBe("Could not save the lighting bake preference.");
+			rejectRead(new Error("Startup read failed"));
+			await flushPromises();
+			const menu = first.doc.Controller<MenuController>("Menu");
+			expect(menu.Find("continuous-lighting")?.Checked).toBe(true);
+			expect(Status(first.doc)).toBe("Could not save the lighting bake preference.");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("reports a lighting preference read failure while startup is still current", async () => {
+		let rejectRead!: (error: Error) => void;
+		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));
+		vi.stubGlobal("cse", { lightingBake: { Read: read, Write: vi.fn() } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			expect(read).toHaveBeenCalledOnce();
+			rejectRead(new Error("Startup read failed"));
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Could not read the lighting bake preference.");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
 	it("keeps the newest source open when older reads succeed or fail", async () => {

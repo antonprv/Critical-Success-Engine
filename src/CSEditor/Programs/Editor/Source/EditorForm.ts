@@ -993,7 +993,7 @@ export class EditorForm extends Form {
 			this._continuousBake.SetContinuous(this._lightingAvailable && continuous);
 			this.BuildMenu(this.ThemeIndex());
 		} catch {
-			this.Status("Could not read the lighting bake preference.");
+			if (!this._lightingPreferenceChanged) this.Status("Could not read the lighting bake preference.");
 		}
 	}
 
