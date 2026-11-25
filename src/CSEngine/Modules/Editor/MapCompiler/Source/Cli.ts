@@ -3,7 +3,7 @@ import { CompileMapFile } from "./CompileMapFile.ts";
 const args = process.argv.slice( 2 );
 
 if ( args.length !== 2 ) {
-	console.error( "Usage: compile <source.csemap> <output.cselevelbin>" );
+	console.error( "Usage: compile <source.csemap> <output.csemapbin|output.cselevelbin>" );
 	process.exitCode = 1;
 } else {
 	try {
