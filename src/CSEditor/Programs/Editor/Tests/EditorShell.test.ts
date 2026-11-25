@@ -1249,11 +1249,40 @@ describe("editor shell", () => {
 			expect(retained[0]).toBe("Message 1");
 			expect(retained.at(-1)).toBe("Message 250");
 			expect(Status(first.doc)).toBe("Message 250");
+			source.Events.Emit("message", "");
+			expect(output.Value.split("\n")).toEqual(retained);
 			clear.PerformClick();
 			expect(output.Value).toBe("");
 			source.Events.Emit("message", "Next message");
 			expect(output.Value).toBe("Next message");
 		} finally { first.unmount(); }
+	});
+
+	it("scrolls an open console and retires its pending scroll on document disposal", async () => {
+		vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const consoleOutput = () => document.querySelector<HTMLTextAreaElement>('[data-name="PageConsole"] textarea, textarea[data-name="PageConsole"]')!;
+			first.form.ToggleConsole();
+			await flushPromises();
+			const output = consoleOutput();
+			Object.defineProperty(output, "scrollHeight", { value: 400 });
+			await vi.advanceTimersByTimeAsync(32);
+			expect(output.scrollTop).toBe(400);
+
+			first.form.ToggleConsole();
+			output.scrollTop = 0;
+			first.form.ToggleConsole();
+			first.form.ToggleConsole();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(output.scrollTop).toBe(0);
+
+			first.form.ToggleConsole();
+			await flushPromises();
+			first.doc.Dispose();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(output.scrollTop).toBe(0);
+		} finally { first.unmount(); vi.useRealTimers(); }
 	});
 
 	it("starts and stops one game preview, including cancellation during startup", async () => {

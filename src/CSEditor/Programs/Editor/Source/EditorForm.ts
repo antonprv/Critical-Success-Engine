@@ -106,6 +106,7 @@ export class EditorForm extends Form {
 	private readonly _projectPreview = new EditorProjectPreview();
 	private _console = false;
 	private readonly _consoleLines: string[] = [];
+	private _consoleScrollFrame: number | undefined;
 	private _layout = "Default";
 	private _session = new EditorSession();
 	private _content = SampleContent;
@@ -287,6 +288,8 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		if (this._consoleScrollFrame !== undefined) cancelAnimationFrame(this._consoleScrollFrame);
+		this._consoleScrollFrame = undefined;
 		this._browserMutationRevision++;
 		this._folderColors.ResetProject();
 		this.InvalidateProjectModulesInternal();
@@ -1447,7 +1450,9 @@ export class EditorForm extends Form {
 	}
 
 	private ScrollConsoleToLatest(): void {
-		requestAnimationFrame(() => {
+		if (this._consoleScrollFrame !== undefined) return;
+		this._consoleScrollFrame = requestAnimationFrame(() => {
+			this._consoleScrollFrame = undefined;
 			const output = document.querySelector<HTMLTextAreaElement>('[data-name="PageConsole"] textarea, textarea[data-name="PageConsole"]');
 			if (this._console && output) output.scrollTop = output.scrollHeight;
 		});
