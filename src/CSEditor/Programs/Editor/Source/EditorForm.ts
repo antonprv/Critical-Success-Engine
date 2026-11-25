@@ -1027,6 +1027,7 @@ export class EditorForm extends Form {
 		try {
 			const { RunEditorProbeBake } = await import("./RunEditorProbeBake.ts");
 			await RunEditorProbeBake(path, request.signal);
+			request.signal.throwIfAborted();
 			this.Status("Lighting baked.");
 		} catch (error) {
 			this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");

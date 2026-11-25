@@ -28,6 +28,15 @@ import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { ActiveEditor, BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 import { main as StartEditor } from "../Source/Program";
 
+const bakeRunner = vi.hoisted(() => ({ Override: undefined as ((path: string, signal: AbortSignal, mode?: string) => Promise<void>) | undefined }));
+vi.mock("../Source/RunEditorProbeBake.ts", () => ({
+	RunEditorProbeBake: async (...args: Parameters<typeof import("../Source/RunEditorProbeBake")["RunEditorProbeBake"]>) => {
+		if (bakeRunner.Override) return bakeRunner.Override(...args);
+		const real = await vi.importActual<typeof import("../Source/RunEditorProbeBake")>("../Source/RunEditorProbeBake.ts");
+		return real.RunEditorProbeBake(...args);
+	},
+}));
+
 const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
 const Documents = Object.fromEntries(Manifest.Documents.map((entry) => [entry.Path, readFileSync(join(Content, entry.Path), "utf8")]));
@@ -272,6 +281,67 @@ describe("editor shell", () => {
 			vi.unstubAllGlobals();
 			vi.doUnmock("three/webgpu");
 			vi.doUnmock("../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts");
+		}
+	});
+
+	it("publishes lighting completion only for an uncancelled bake and persists the browser mode", async () => {
+		const path = "Content/Lighting/Hall.csebake";
+		const preference = "cse-editor-continuous-lighting";
+		const saved = localStorage.getItem(preference);
+		localStorage.setItem(preference, "false");
+		vi.stubGlobal("cse", undefined);
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+		let finish!: () => void;
+		const run = vi.fn((_path: string, _signal: AbortSignal, _mode?: string) => new Promise<void>((resolve) => { finish = resolve; }));
+		bakeRunner.Override = run;
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", { EngineModules: ["BakedLighting"] });
+			await first.form.OpenPath(path);
+			const menu = first.doc.Controller<MenuController>("Menu");
+			Click(first.doc, "bake-lighting");
+			await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+			expect(run.mock.calls[0]).toEqual([path, expect.any(AbortSignal)]);
+			finish();
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Lighting baked.");
+			expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+
+			Click(first.doc, "bake-lighting");
+			await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+			Click(first.doc, "cancel-lighting");
+			expect(run.mock.calls[1]![1].aborted).toBe(true);
+			finish();
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Lighting bake cancelled.");
+
+			Click(first.doc, "continuous-lighting");
+			expect(localStorage.getItem(preference)).toBe("true");
+			expect(menu.Find("continuous-lighting")?.Checked).toBe(true);
+			const code = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("CodeHost");
+			code.Events.Emit("saved", path);
+			await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(3));
+			expect(run.mock.calls[2]).toEqual([path, expect.any(AbortSignal), "continuous"]);
+			finish();
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Lighting baked.");
+			code.Events.Emit("saved", path);
+			await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(4));
+			Click(first.doc, "continuous-lighting");
+			expect(localStorage.getItem(preference)).toBe("false");
+			expect(run.mock.calls[3]![1].aborted).toBe(true);
+			finish();
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Manual lighting bake enabled.");
+		} finally {
+			first.form.ClearProject();
+			finish?.();
+			await flushPromises();
+			first.unmount();
+			bakeRunner.Override = undefined;
+			vi.unstubAllGlobals();
+			if (saved === null) localStorage.removeItem(preference);
+			else localStorage.setItem(preference, saved);
 		}
 	});
 
