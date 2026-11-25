@@ -293,6 +293,7 @@ export class EditorForm extends Form {
 		this._poseRequests.Reset();
 		this._lightingPreferenceRevision++;
 		this._continuousBake.SetContinuous(false);
+		this._manualBakeRevision = null;
 		this._probeBake?.abort();
 		this._keys.abort();
 		this._pluginLifecycle.Dispose();
@@ -949,6 +950,7 @@ export class EditorForm extends Form {
 	}
 
 	private _probeBake?: AbortController;
+	private _manualBakeRevision: number | null = 0;
 	private _backgroundBake = false;
 	private _viewportBusy = false;
 	private _continuousLighting = !this.LightingPreferenceHost() && globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
@@ -973,6 +975,7 @@ export class EditorForm extends Form {
 
 	private SetLightingAvailable(available: boolean): void {
 		this._lightingAvailable = available;
+		if (this._manualBakeRevision !== null) this._manualBakeRevision++;
 		this._probeBake?.abort();
 		this._continuousBake.Reset();
 		this._continuousBake.SetContinuous(available && this._continuousLighting);
@@ -1022,7 +1025,8 @@ export class EditorForm extends Form {
 	}
 
 	private async BakeLighting(): Promise<void> {
-		if (this._probeBake || this._backgroundBake || !this.IsProbeBakeDocument(this._codePath)) return;
+		const revision = this._manualBakeRevision;
+		if (revision === null || this._probeBake || this._backgroundBake || !this.IsProbeBakeDocument(this._codePath)) return;
 		const path = this._codePath;
 		const request = new AbortController();
 		this._probeBake = request;
@@ -1035,11 +1039,15 @@ export class EditorForm extends Form {
 			request.signal.throwIfAborted();
 			this.Status("Lighting baked.");
 		} catch (error) {
-			this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
+			if (revision === this._manualBakeRevision) {
+				this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
+			}
 		} finally {
 			delete this._probeBake;
-			this.SyncContinuousBake();
-			this.BuildMenu(this.ThemeIndex());
+			if (this._manualBakeRevision !== null) {
+				this.SyncContinuousBake();
+				this.BuildMenu(this.ThemeIndex());
+			}
 		}
 	}
 

@@ -460,6 +460,57 @@ describe("editor shell", () => {
 		}
 	});
 
+	it.each(["project switch", "document disposal"])("ignores retired manual lighting completion after %s", async (transition) => {
+		const original = "Content/Lighting/Hall.csebake";
+		const replacement = "Content/Lighting/Yard.csebake";
+		const lighting = { EngineModules: ["BakedLighting"] };
+		let finish!: () => void;
+		const run = vi.fn((_path: string, _signal: AbortSignal) => new Promise<void>((resolve) => { finish = resolve; }));
+		bakeRunner.Override = run;
+		vi.stubGlobal("cse", { lightingBake: { Read: async () => false, Write: vi.fn() } });
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject", lighting);
+			await first.form.OpenPath(original);
+			Click(first.doc, "bake-lighting");
+			await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const status = first.doc.Controller<StatusBarController>("Status").Panels[0]!;
+			if (transition === "project switch") {
+				first.form.ShowProject("Yard", [], [], "C:/Yard/Yard.cseproject", lighting);
+				await first.form.OpenPath(replacement);
+				expect(menu.Find("bake-lighting")?.Disabled).toBe(true);
+				Click(first.doc, "bake-lighting");
+			} else {
+				first.doc.Dispose();
+				await flushPromises();
+			}
+			const currentStatus = status.Text;
+			const firstMenuItem = menu.Items[0];
+			expect(run.mock.calls[0]![1].aborted).toBe(true);
+			finish();
+			await flushPromises();
+			expect(status.Text).toBe(currentStatus);
+			expect(run).toHaveBeenCalledOnce();
+			if (transition === "project switch") {
+				expect(menu.Find("bake-lighting")?.Disabled).toBe(false);
+				Click(first.doc, "bake-lighting");
+				await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+				expect(run.mock.calls[1]![0]).toBe(replacement);
+				finish();
+				await flushPromises();
+				expect(status.Text).toBe("Lighting baked.");
+			} else expect(menu.Items[0]).toBe(firstMenuItem);
+		} finally {
+			finish?.();
+			await flushPromises();
+			first.unmount();
+			bakeRunner.Override = undefined;
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("keeps the latest lighting preference feedback when startup loading fails late", async () => {
 		let rejectRead!: (error: Error) => void;
 		const read = vi.fn(() => new Promise<boolean>((_resolve, reject) => { rejectRead = reject; }));
