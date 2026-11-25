@@ -1095,6 +1095,52 @@ describe("editor shell", () => {
 			expect(first.doc.Controller<{ Visible: boolean; }>("BtnCode").Visible).toBe(false);
 		} finally { first.unmount(); }
 	});
+	it("routes hidden Code and Designer workspaces to detached tools with the requested document", async () => {
+		const fetchText = vi.fn(async (_url: string) => new Response("", { status: 404 }));
+		vi.stubGlobal("fetch", fetchText);
+		const first = await Open(new KeepingBackend({ "Editor.Workspace.Code": false, "Editor.Workspace.Design": false }));
+		try {
+			const dialogs = first.doc.Dialogs!;
+			const props = (name: string) => dialogs.Open.at(-1)!.Document!.Controller<{ Properties: Record<string, unknown>; }>(name).Properties;
+			const close = async () => {
+				expect(dialogs.Open.at(-1)!.Document!.Close()).toBe(true);
+				await flushPromises();
+			};
+			await first.form.OpenPath("Source/Light.ts");
+			expect(props("DetachedCode")).toMatchObject({ path: "Source/Light.ts", shown: true });
+			expect(first.doc.Controller<WindowController>("CodeSpace").Visible).toBe(false);
+			await close();
+			await first.form.OpenPath("Content/UI/Hud.ui.json");
+			expect(props("DetachedDesigner")).toMatchObject({ path: "Content/UI/Hud.ui.json", shown: true, menuTarget: "" });
+			expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(false);
+			await close();
+			Click(first.doc, "scene-text");
+			expect(props("CodeSurface")).toMatchObject({ path: "Scene", language: "typescript", active: true });
+			expect(props("CodeSurface")["text"]).toEqual(expect.any(String));
+			await close();
+			expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+			expect(fetchText.mock.calls.map(([url]) => url)).toEqual(["/cse-text?path=Source%2FLight.ts"]);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("keeps scene text visible when an earlier source read completes", async () => {
+		const first = await Open(new KeepingBackend({}));
+		let finish!: (response: Response) => void;
+		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
+		try {
+			const opening = first.form.OpenPath("Source/Older.ts");
+			Click(first.doc, "scene-text");
+			const surface = first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface");
+			expect(surface.Properties["path"]).toBe("Scene");
+			const text = surface.Properties["text"];
+			finish(new Response("export class Older {}"));
+			await opening;
+			expect(surface.Properties["path"]).toBe("Scene");
+			expect(surface.Properties["text"]).toBe(text);
+			expect(Status(first.doc)).toBe("Scene text");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("saves the selected source scene, supports undo after save and protects unsaved changes when opening another file", async () => {
 		const sources: Record<string, string> = { "Source/Scenes/A.ts": 'Ent("A", [], { position: [0, 1, 0], localEntityId: "a", tags: Tags() })', "Source/Scenes/B.ts": 'export const scene = { entities: [] };' };
 		const read = (path: string): SceneFile => {

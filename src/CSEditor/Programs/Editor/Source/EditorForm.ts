@@ -910,6 +910,7 @@ export class EditorForm extends Form {
 	public ShowSceneText(): void {
 		const text = this._session.Write();
 		if (!this.WorkspaceOn("code")) { this.OpenToolDialog("Scene text", "CodeSurface", "project:CodeSurface", { path: "Scene", text, language: "typescript", active: true, dark: true }); return; }
+		this._codeOpenRequest++;
 		this.OpenTool("code");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", false);
 		this.Menu.Find("save-code")!.Disabled = true;
