@@ -6,11 +6,15 @@ import { ImportModel, ImportModelFolder } from "../../../Modules/ContentBrowser/
 
 /** Imports models and publishes only the files successfully written. */
 export class EditorModelImports {
+	private _projectVersion = 0;
+
 	public constructor(
 		private readonly _content: () => string[],
 		private readonly _status: (text: string) => void,
 		private readonly _refresh: () => void,
 	) {}
+
+	public Invalidate(): void { this._projectVersion++; }
 
 	/** Preserves a selected self-contained model in the chosen Content folder. */
 	public async ImportBrowserItem(payload: unknown): Promise<void> {
@@ -20,8 +24,10 @@ export class EditorModelImports {
 			this._status("Choose a Content folder and a model."); return;
 		}
 		const path = request.Folder + request.File.name;
+		const version = this._projectVersion;
 		this._status("Importing model…");
 		const result = await ImportModel(path, request.File);
+		if (version !== this._projectVersion) return;
 		if ("Error" in result) { this._status(result.Error); return; }
 		if (!this._content().includes(result.Path)) this._content().push(result.Path);
 		this._refresh();
@@ -33,8 +39,10 @@ export class EditorModelImports {
 		if (typeof request?.Folder !== "string" || !request.Folder.startsWith("Content/") || !request.Folder.endsWith("/") || !Array.isArray(request.Files) || !request.Files.every((file) => file instanceof File)) {
 			this._status("Choose a Content folder and a model folder."); return;
 		}
+		const version = this._projectVersion;
 		this._status("Importing model…");
 		const result = await ImportModelFolder(request.Folder, request.Files);
+		if (version !== this._projectVersion) return;
 		if ("Error" in result) { this._status(result.Error); return; }
 		for (const path of result.Files) if (!this._content().includes(path)) this._content().push(path);
 		this._refresh();

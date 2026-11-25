@@ -339,6 +339,92 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("publishes imported bundle files only to the project that started the import", async () => {
+		const first = await Open(new KeepingBackend({}));
+		let finish!: (response: Response) => void;
+		const upload = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>((resolve) => { finish = resolve; }));
+		vi.stubGlobal("fetch", upload);
+		const file = (name: string, text: string) => {
+			const selected = new File([text], name);
+			Object.defineProperties(selected, {
+				webkitRelativePath: { value: `Bundle/${name}` },
+				arrayBuffer: { value: async () => new TextEncoder().encode(text).buffer },
+			});
+			return selected;
+		};
+		try {
+			const model = '{"asset":{"version":"2.0"},"buffers":[{"uri":"model.bin","byteLength":4}]}';
+			const files = [file("model.gltf", model), file("model.bin", "mesh")];
+			const browser = first.doc.Controller<{
+				Properties: Record<string, string>;
+				Events: { Emit(name: string, payload: unknown): void; };
+			}>("BrowserList");
+			first.form.ShowProject("Moon", ["Content/Existing.glb"], [], "C:/Moon/Moon.cseproject");
+			browser.Events.Emit("importFolder", { Folder: "Content/Assets/", Files: files });
+			await flushPromises();
+			expect(upload).toHaveBeenCalledTimes(1);
+			expect(upload.mock.calls[0]![0]).toBe("/cse-import-bundle");
+			expect(JSON.parse(String(upload.mock.calls[0]![1].body))).toEqual({
+				Folder: "Content/Assets/", Model: "model.gltf",
+				Files: [{ Path: "model.gltf", Data: btoa(model) }, { Path: "model.bin", Data: btoa("mesh") }],
+			});
+			expect(JSON.parse(browser.Properties["content"]!)).toEqual(["Content/Existing.glb"]);
+			finish(Response.json({ Path: "Content/Assets/model.gltf" }));
+			await flushPromises();
+			expect(JSON.parse(browser.Properties["content"]!)).toEqual(["Content/Existing.glb", "Content/Assets/model.gltf", "Content/Assets/model.bin"]);
+			expect(Status(first.doc)).toBe("Imported Content/Assets/model.gltf");
+
+			browser.Events.Emit("importFolder", { Folder: "Content/Late/", Files: files });
+			await flushPromises();
+			expect(upload).toHaveBeenCalledTimes(2);
+			first.form.ShowProject("Sun", ["Content/Sun.glb"], [], "C:/Sun/Sun.cseproject");
+			finish(Response.json({ Path: "Content/Late/model.gltf" }));
+			await flushPromises();
+			expect(JSON.parse(browser.Properties["content"]!)).toEqual(["Content/Sun.glb"]);
+			expect(Status(first.doc)).toBe("Sun");
+			browser.Events.Emit("import", { Folder: "Content/", File: files[0] });
+			expect(upload).toHaveBeenCalledTimes(3);
+			first.form.ClearProject();
+			finish(Response.json({ Error: "Late import failure" }, { status: 500 }));
+			await flushPromises();
+			expect(JSON.parse(browser.Properties["content"]!)).toEqual([]);
+			expect(Status(first.doc)).toBe("Open a project to begin.");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("shows the current project module summary in the editor console", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const output = first.doc.Controller<{ Visible: boolean; Value: string; }>("PageConsole");
+			expect(menu.Find("project-modules")?.Disabled).toBe(true);
+			expect(output.Visible).toBe(false);
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject", {
+				ModuleSummary: { Required: ["Render"], Direct: ["Physics"], Indirect: ["Audio", "SDF"] },
+			});
+			Click(first.doc, "project-modules");
+			expect(output.Visible).toBe(true);
+			expect(output.Value.split("\n").slice(-3)).toEqual([
+				"Required by the engine: Render",
+				"Direct dependencies: Physics",
+				"Transitive and plugin dependencies: Audio, SDF",
+			]);
+			expect(Status(first.doc)).toBe("Project modules (Game Dev)");
+			first.form.ShowProject("Sun", [], [], "C:/Sun/Sun.cseproject", {
+				ModuleSummary: { Required: [], Direct: [], Indirect: [] },
+			});
+			Click(first.doc, "project-modules");
+			expect(output.Visible).toBe(true);
+			expect(output.Value.endsWith([
+				"Required by the engine: None",
+				"Direct dependencies: None",
+				"Transitive and plugin dependencies: None",
+			].join("\n"))).toBe(true);
+			first.form.ClearProject();
+			expect(menu.Find("project-modules")?.Disabled).toBe(true);
+		} finally { first.unmount(); }
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));

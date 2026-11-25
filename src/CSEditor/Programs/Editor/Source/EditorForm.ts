@@ -287,6 +287,7 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this._previewRun.Stop();
 		this._poseRequests.Reset();
@@ -1180,6 +1181,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this._moduleRefreshId++;
 		this._moduleRuleFiles = [];
@@ -1309,6 +1311,7 @@ export class EditorForm extends Form {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
+		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this.Stop();
 		this._moduleRefreshId++;
