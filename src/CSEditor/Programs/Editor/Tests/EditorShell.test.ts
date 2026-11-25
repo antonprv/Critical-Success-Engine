@@ -226,6 +226,83 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("tracks pause acknowledgements from the active frame and clears pending requests on stop", async () => {
+		const origin = "http://127.0.0.1:1234";
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: async () => origin } });
+		const first = await Open(new KeepingBackend({}));
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			first.form.ShowTab("game");
+			const pause = first.doc.Controller<ButtonController>("BtnPause");
+			const stop = first.doc.Controller<ButtonController>("BtnStop");
+			const host = first.doc.Controller<{ Properties: { pauseRequest: { id: number; paused: boolean; } | null; }; }>("GameHost");
+			const receive = (source: Window, data: unknown) => window.dispatchEvent(new MessageEvent("message", { source, origin, data }));
+			const ready = { type: "cse-editor-preview-ready" };
+			const reply = { type: "cse-editor-preview-result", ok: true };
+			await first.form.Play();
+			await flushPromises();
+			const child = document.querySelector<HTMLIFrameElement>("[data-game-preview]")!.contentWindow!;
+			const post = vi.spyOn(child, "postMessage");
+			expect(pause.Enabled).toBe(false);
+			receive(child, ready);
+			expect(pause.Enabled).toBe(true);
+			pause.PerformClick();
+			const pendingPause = host.Properties.pauseRequest!;
+			expect(pendingPause.paused).toBe(true);
+			expect(pause.Enabled).toBe(false);
+			expect(Status(first.doc)).toBe("Pausing game...");
+			await flushPromises();
+			expect(post).toHaveBeenCalledWith({ type: "cse-editor-preview-request", ...pendingPause }, origin);
+			receive(window, { ...reply, id: pendingPause.id });
+			expect(pause.Enabled).toBe(false);
+			receive(child, { ...reply, id: pendingPause.id });
+			expect(pause.Label).toBe("Resume");
+			expect(Status(first.doc)).toBe("Game paused.");
+
+			pause.PerformClick();
+			const resume = host.Properties.pauseRequest!;
+			expect(resume.paused).toBe(false);
+			await flushPromises();
+			receive(child, { ...reply, id: resume.id });
+			expect(pause.Label).toBe("Pause");
+			expect(Status(first.doc)).toBe("Game resumed.");
+
+			pause.PerformClick();
+			await flushPromises();
+			vi.advanceTimersByTime(12000);
+			await flushPromises();
+			expect(host.Properties.pauseRequest).toBeNull();
+			expect(pause.Enabled).toBe(false);
+			expect(Status(first.doc)).toBe("Could not confirm the game state. Stop and reopen the preview.");
+
+			stop.PerformClick();
+			await flushPromises();
+			expect(document.querySelector("[data-game-preview]")).toBeNull();
+			await first.form.Play();
+			await flushPromises();
+			const next = document.querySelector<HTMLIFrameElement>("[data-game-preview]")!.contentWindow!;
+			receive(next, ready);
+			pause.PerformClick();
+			const finalPause = host.Properties.pauseRequest!;
+			await flushPromises();
+			stop.PerformClick();
+			await flushPromises();
+			const stoppedStatus = Status(first.doc);
+			receive(next, { ...reply, id: finalPause.id });
+			vi.advanceTimersByTime(12000);
+			await flushPromises();
+			expect(host.Properties.pauseRequest).toBeNull();
+			expect(pause.Enabled).toBe(false);
+			expect(Status(first.doc)).toBe(stoppedStatus);
+		} finally {
+			first.form.Stop();
+			first.unmount();
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("prepares the current project's game through the desktop host and rejects stale results", async () => {
 		const prepare = vi.fn(async (_file: string) => "http://127.0.0.1:1234/");
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
