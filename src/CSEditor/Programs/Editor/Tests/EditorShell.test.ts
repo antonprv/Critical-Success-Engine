@@ -132,6 +132,58 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("gates module commands on the current summary and keeps one tool modal", async () => {
+		const load = vi.fn(async () => Response.json({ Modules: ["Moon"], Active: "Moon" }));
+		vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+			url === "/cse-module-selection" ? load() : new Response(null, { status: 404 })));
+		const first = await Open(new KeepingBackend({ "Editor.Workspace.Code": false }));
+		try {
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const dialogs = first.doc.Dialogs!;
+			const project = "C:/Moon/Moon.cseproject";
+			const summary = { Required: [], Direct: [], Indirect: [] };
+			first.form.ShowProject("Moon", [], [], project, { ModuleSummary: summary });
+			const oldSummary = menu.Find("project-modules")!;
+			const oldSelector = menu.Find("select-modules")!;
+			expect(oldSummary.Disabled).toBe(false);
+			expect(oldSelector.Disabled).toBe(false);
+
+			first.form.ClearProject();
+			expect(menu.Find("project-modules")?.Disabled).toBe(true);
+			expect(menu.Find("select-modules")?.Disabled).toBe(true);
+			menu.Invoke("project-modules");
+			menu.Invoke("select-modules");
+			const status = Status(first.doc);
+			menu.Events.Emit("invoke", oldSummary);
+			menu.Events.Emit("invoke", oldSelector);
+			expect(Status(first.doc)).toBe(status);
+			expect(dialogs.Open).toHaveLength(0);
+			expect(load).not.toHaveBeenCalled();
+
+			first.form.ShowProject("Moon", [], [], project, { ModuleSummary: summary });
+			first.form.OpenTool("code");
+			const code = dialogs.Open.at(-1)!.Document!;
+			menu.Invoke("select-modules");
+			await flushPromises();
+			expect(dialogs.Open.map((entry) => entry.Document)).toEqual([code]);
+			expect(load).not.toHaveBeenCalled();
+			expect(code.Close()).toBe(true);
+
+			menu.Invoke("select-modules");
+			await flushPromises();
+			const selector = dialogs.Open.at(-1)!.Document!;
+			expect(selector.Controller("RuntimeModules")).toBeDefined();
+			expect(load).toHaveBeenCalledOnce();
+			menu.Invoke("select-modules");
+			first.form.OpenTool("code");
+			await flushPromises();
+			expect(dialogs.Open.map((entry) => entry.Document)).toEqual([selector]);
+			expect(load).toHaveBeenCalledOnce();
+			expect(selector.Close()).toBe(true);
+			expect(dialogs.Open).toHaveLength(0);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("keeps the module selector open through writes and protects a conflicted draft", async () => {
 		const project = "C:/Moon/Moon.cseproject";
 		const path = "Source/Moon.rules";
