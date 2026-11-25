@@ -46,6 +46,7 @@ describe("the project browser", () => {
 		await made.press(BrowserId, "RegisterButton");
 		expect(made.rows(BrowserId, "Projects")[0]).toContain("Moon - no template");
 		expect(made.enabled(BrowserId, "OpenButton")).toBe(true);
+		expect(made.enabled(BrowserId, "EditorButton")).toBe(true);
 		expect(made.label(BrowserId, "Status")).toContain("Moon is listed");
 		await made.press(BrowserId, "RegisterButton");
 		expect(made.rows(BrowserId, "Projects")).toHaveLength(3);
@@ -60,7 +61,7 @@ describe("the project browser", () => {
 			"Starfall - Blank (Blank) - /games/Starfall/Starfall.cseproject",
 			"Lost - Blank (Blank) - /games/Lost/Lost.cseproject [missing]",
 		]);
-		expect([enabled(BrowserId, "OpenButton"), enabled(BrowserId, "RemoveButton")]).toEqual([false, false]);
+		expect([enabled(BrowserId, "EditorButton"), enabled(BrowserId, "OpenButton"), enabled(BrowserId, "RemoveButton")]).toEqual([false, false, false]);
 	});
 
 	it("a project made without a template says so", async () => {
@@ -69,17 +70,41 @@ describe("the project browser", () => {
 	});
 
 	it("opens a project in the UI Designer; a missing one can only be removed from the list (its files are kept)", async () => {
-		const { api, pick, press, enabled, label, rows } = await Make();
+		const { api, doc, pick, press, enabled, label, rows } = await Make();
 		pick(BrowserId, "Projects", 0);
 		expect(enabled(BrowserId, "OpenButton")).toBe(true);
+		expect(enabled(BrowserId, "EditorButton")).toBe(true);
+		expect(doc(BrowserId).Controller<ButtonController>("NewButton").IsDefault).toBe(true);
+		expect(doc(BrowserId).Controller<ButtonController>("EditorButton").IsDefault).toBe(true);
+		expect(doc(BrowserId).Controller<ButtonController>("EditorButton").Label).toBe("Open in editor");
 		await press(BrowserId, "OpenButton");
 		expect(api.Opened).toEqual(["/games/Starfall/Starfall.cseproject"]);
 		expect(label(BrowserId, "Status")).toBe("Opening Starfall in the UI Designer.");
+		await press(BrowserId, "EditorButton");
+		expect(api.Edited).toEqual(["/games/Starfall/Starfall.cseproject"]);
+		expect(label(BrowserId, "Status")).toBe("Starfall is open in the editor.");
 		pick(BrowserId, "Projects", 1);
-		expect([enabled(BrowserId, "OpenButton"), enabled(BrowserId, "RemoveButton")]).toEqual([false, true]);
+		expect([enabled(BrowserId, "EditorButton"), enabled(BrowserId, "OpenButton"), enabled(BrowserId, "RemoveButton")]).toEqual([false, false, true]);
 		await press(BrowserId, "RemoveButton");
 		expect(rows(BrowserId, "Projects")).toHaveLength(1);
 		expect(label(BrowserId, "Status")).toBe("Lost is no longer listed (its files are kept).");
+	});
+
+	it("says when the editor is opening, and keeps a failure on the status line", async () => {
+		const made = await Make();
+		made.pick(BrowserId, "Projects", 0);
+		let release: () => void = () => undefined;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		made.api.OpenInEditor = async (file: string) => { await gate; made.api.Edited.push(file); };
+		made.doc(BrowserId).Controller<ButtonController>("EditorButton").PerformClick();
+		expect(made.label(BrowserId, "Status")).toBe("Opening Starfall in the editor...");
+		release();
+		await settle();
+		expect(made.api.Edited).toEqual(["/games/Starfall/Starfall.cseproject"]);
+		made.api.OpenInEditor = async () => { throw new Error("vite missing"); };
+		made.doc(BrowserId).Controller<ButtonController>("EditorButton").PerformClick();
+		await settle();
+		expect(made.label(BrowserId, "Status")).toBe("Starfall did not open in the editor: vite missing");
 	});
 
 	it("wears every theme of the toolkit: the classic ones and Tailwind light and dark; it starts on the given one", async () => {
@@ -258,7 +283,7 @@ describe("the project browser's pages", () => {
 		expect(column?.Type).toBe(WidgetType.Bar);
 		expect(column?.AnchorY).toBe("stretch");
 		expect(column?.Children?.map((node) => node.Name)).toEqual([
-			"NewButton", "RegisterButton", "OpenButton", "RemoveButton", "RunButton", "RunPlatform", "RunMode", "RunOs",
+			"NewButton", "EditorButton", "RegisterButton", "OpenButton", "RemoveButton", "RunButton", "RunPlatform", "RunMode", "RunOs",
 			"BuildButton", "BuildPlatform", "BuildMode", "BuildOs", "ThemeLabel", "Theme",
 		]);
 		for (const name of ["Theme", "ThemeLabel"]) {

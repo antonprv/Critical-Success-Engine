@@ -50,6 +50,8 @@ export interface ProjectsApi {
 	/** Forgets a project (its files stay). */
 	Remove(file: string): Promise<void>;
 	OpenInDesigner(file: string): Promise<void>;
+	/** Starts the editor on this project and shows it. */
+	OpenInEditor(file: string): Promise<void>;
 	/** Which run modes a project can use now (a build mode needs that build in Binaries/<platform>/<configuration>). */
 	RunModes(file: string): Promise<Record<RunMode, boolean>>;
 	/** dev starts the dev server (a game in the browser, a program in its window); web:* opens the finished build in the browser, windows:* and linux:* run its executable (on its own system). */
@@ -68,6 +70,7 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Projects in memory: the project browser in a plain browser (a preview), and its tests. Same naming rules as the engine's. */
 export class MemoryProjectsApi implements ProjectsApi {
 	public readonly Opened: string[] = [];
+	public readonly Edited: string[] = [];
 	public readonly Ran: { File: string; Mode: RunMode; }[] = [];
 	public readonly Built: { File: string; Platform: BuildPlatform; Configuration: BuildConfiguration; }[] = [];
 	private readonly _builds = new Set<string>();
@@ -115,6 +118,7 @@ export class MemoryProjectsApi implements ProjectsApi {
 	}
 
 	public async OpenInDesigner(file: string): Promise<void> { this.Opened.push(file); }
+	public async OpenInEditor(file: string): Promise<void> { this.Edited.push(file); }
 
 	public async RunModes(file: string): Promise<Record<RunMode, boolean>> {
 		const has = (mode: RunMode): boolean => mode === "dev" || [...this._builds].some((build) => build.startsWith(`${file}|`) && build.endsWith(`|${mode}`));

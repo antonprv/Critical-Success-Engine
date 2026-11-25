@@ -88,7 +88,7 @@ export * from "./Documents/Graph";
 export * from "./Documents/UiDocument";
 export * from "./Documents/UiScript";
 export * from "./Documents/Widgets";
-export { CreateNode, HotkeyOf, IsClickThrough, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type UiLayout } from "./Documents/Layout";
+export { CodeFromLabel, CreateNode, EnglishKey, HotkeyOf, IsClickThrough, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type UiLayout } from "./Documents/Layout";
 export { DialogService, type OpenDialog } from "./Documents/Dialogs";
 export * from "./Documents/UiManifest";
 export * from "./Documents/UiManager";

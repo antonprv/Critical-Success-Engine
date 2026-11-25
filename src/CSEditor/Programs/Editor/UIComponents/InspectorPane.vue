@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, useId, watch, type VNode } from "vue";
+import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, Transition, useId, watch, type VNode } from "vue";
 
 interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; Append?: boolean; Drop?: boolean; Kind?: "bool" | "reset" | "component"; }
 interface ComponentChoice { Name: string; Category: string; Path?: string; }
@@ -19,6 +19,14 @@ const InspectorPane = defineComponent({
 		const adding = ref(false);
 		const modal = ref(false);
 		const filterBy = ref("All");
+		const filterSlide = ref("");
+		const origins = ["All", "Custom", "Source", "Engine"];
+		const chooseFilter = (name: string): void => {
+			const next = origins.indexOf(name);
+			const previous = origins.indexOf(filterBy.value);
+			filterSlide.value = next === previous ? "" : next > previous ? "editor-inspector__component-list--next" : "editor-inspector__component-list--prev";
+			filterBy.value = name;
+		};
 		const context = ref<{ left: string; top: string; }>();
 		const contextMenu = ref<HTMLElement>();
 		const collapsed = ref(new Set<string>());
@@ -65,10 +73,7 @@ const InspectorPane = defineComponent({
 			filterBy.value = "All";
 			adding.value = true;
 			document.addEventListener("pointerdown", outside, true);
-			void nextTick(() => {
-				if (popup.value instanceof HTMLDialogElement) popup.value.showModal();
-				popup.value?.querySelector("input")?.focus();
-			});
+			void nextTick(() => popup.value?.querySelector("input")?.focus());
 		};
 		const openContext = (event: MouseEvent | KeyboardEvent): void => {
 			event.preventDefault();
@@ -201,6 +206,26 @@ const InspectorPane = defineComponent({
 					]) : null,
 				]);
 			};
+			const componentChoices = (large: boolean): (VNode | null)[] => [
+				h("input", {
+					type: "search", class: "win-textbox", "aria-label": "Search components", placeholder: "Search components…", value: query.value,
+					onInput: (event: Event) => { query.value = (event.target as HTMLInputElement).value; },
+					onKeydown: (event: KeyboardEvent) => {
+						if (event.key !== "Enter") return;
+						event.preventDefault();
+						const first = categories.values().next().value?.[0];
+						if (first) pick(first.Name);
+					},
+				}),
+				large ? h("div", { class: "editor-inspector__dialog-filters", role: "group", "aria-label": "Component origin" }, origins.map((name) =>
+					h("button", { type: "button", class: ["win-button", filterBy.value === name && "win-button--default"], "aria-pressed": filterBy.value === name, onClick: () => chooseFilter(name) }, name),
+				)) : null,
+				h("div", { class: ["editor-inspector__component-list", large ? filterSlide.value : ""] }, categories.size ? [...categories].map(([category, choices]) =>
+					h("details", { key: category, open: true }, [h("summary", { class: "editor-inspector__category" }, category), ...choices.map((choice) =>
+						h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, choice.Name),
+					)]),
+				) : [h("p", "No components found.")]),
+			];
 			return h("div", {
 				class: "editor-inspector", "data-inspector-pane": "true",
 				onContextmenu: (event: MouseEvent) => { if (rows.length) openContext(event); },
@@ -249,39 +274,32 @@ const InspectorPane = defineComponent({
 						h("button", { type: "button", role: "menuitem", class: "win-menu__item", disabled: !catalog.length, onClick: () => openChoices("", true) }, "Add component…"),
 						h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); resetTransform(); } }, "Reset transform"),
 					])]) : null,
-					adding.value ? h(Teleport, { to: ".win-root" }, [h(modal.value ? "dialog" : "div", {
-						ref: popup, id: choicesId, class: ["win-menu editor-inspector__component-popup", modal.value && "editor-inspector__component-dialog"],
-						style: modal.value ? undefined : position.value, "aria-label": "Add component",
-						onCancel: (event: Event) => { event.preventDefault(); closeChoices(true); },
-						onKeydown: (event: KeyboardEvent) => {
-							if (event.key !== "Escape") return;
-							event.stopPropagation();
-							closeChoices(true);
-						},
-					}, [
-						modal.value ? h("div", { class: "editor-inspector__dialog-header" }, [
-							h("strong", "Add component"),
-							h("button", { type: "button", class: "win-button", onClick: () => closeChoices(true) }, "Close"),
-						]) : null,
-						h("input", {
-							type: "search", class: "win-textbox", "aria-label": "Search components", placeholder: "Search components…", value: query.value,
-							onInput: (event: Event) => { query.value = (event.target as HTMLInputElement).value; },
+					h(Teleport, { to: ".win-root" }, [
+						adding.value && !modal.value ? h("div", {
+							ref: popup, id: choicesId, class: "win-menu editor-inspector__component-popup", style: position.value, "aria-label": "Add component",
 							onKeydown: (event: KeyboardEvent) => {
-								if (event.key !== "Enter") return;
-								event.preventDefault();
-								const first = categories.values().next().value?.[0];
-								if (first) pick(first.Name);
+								if (event.key !== "Escape") return;
+								event.stopPropagation();
+								closeChoices(true);
 							},
-						}),
-						modal.value ? h("div", { class: "editor-inspector__dialog-filters", role: "group", "aria-label": "Component origin" }, ["All", "Custom", "Source", "Engine"].map((name) =>
-							h("button", { type: "button", class: "win-button", "aria-pressed": filterBy.value === name, onClick: () => { filterBy.value = name; } }, name),
-						)) : null,
-						h("div", { class: "editor-inspector__component-list" }, categories.size ? [...categories].map(([category, choices]) =>
-							h("details", { key: category, open: true }, [h("summary", { class: "editor-inspector__category" }, category), ...choices.map((choice) =>
-								h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, choice.Name),
-							)]),
-						) : [h("p", "No components found.")]),
-					])]) : null,
+						}, componentChoices(false)) : null,
+						h(Transition, { name: "win-modal" }, { default: () => adding.value && modal.value ? h("div", { class: "win-dialog-host__modal" }, [
+							h("section", {
+								ref: popup, id: choicesId, class: "win-window editor-inspector__component-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Add component",
+								onKeydown: (event: KeyboardEvent) => {
+									if (event.key !== "Escape") return;
+									event.stopPropagation();
+									closeChoices(true);
+								},
+							}, [
+								h("header", { class: "win-window__titlebar" }, [
+									h("span", { class: "win-window__title" }, "Add component"),
+									h("button", { type: "button", class: "win-window__button win-window__button--close", "aria-label": "Close", onClick: () => closeChoices(true) }),
+								]),
+								h("div", { class: "win-window__body" }, componentChoices(true)),
+							]),
+						]) : null }),
+					]),
 				]),
 			]);
 		};
@@ -296,15 +314,40 @@ export default InspectorPane;
 .editor-inspector__row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .editor-inspector__add-button { width: 100%; }
 .editor-inspector__component-popup.win-menu { position: fixed; z-index: 3000; display: flex; flex-direction: column; gap: 4px; padding: 4px; box-sizing: border-box; }
-.editor-inspector__component-dialog.win-menu { inset: 0; margin: auto; width: min(640px, calc(100vw - 32px)); height: min(560px, calc(100vh - 32px)); max-width: none; padding: 16px; gap: 8px; color: var(--kit-ink, var(--text)); }
-.editor-inspector__component-dialog:not([open]) { visibility: hidden; }
-.editor-inspector__component-dialog::backdrop { background: rgba(0, 0, 0, .6); }
-.editor-inspector__dialog-header { display: flex; align-items: center; justify-content: space-between; }
-.editor-inspector__dialog-filters { display: flex; gap: 4px; flex-wrap: wrap; }
-.editor-inspector__dialog-filters [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -4px; }
-.editor-inspector__component-popup .win-textbox { width: 100%; box-sizing: border-box; }
+.win-dialog-host__modal > .editor-inspector__component-dialog.win-window { position: relative; width: min(640px, calc(100vw - 32px)); height: min(560px, calc(100vh - 32px)); }
+.editor-inspector__component-dialog .win-window__body { min-height: 0; overflow-x: hidden; gap: 8px; }
+.editor-inspector__component-dialog .editor-inspector__component-list { flex: 1; min-height: 0; overflow-x: hidden; }
+.editor-inspector__dialog-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.editor-inspector__dialog-filters .win-button { min-width: 0; min-height: 28px; height: 28px; padding: 0 12px; }
+.win-kit--classic.win-family--classic .editor-inspector__dialog-filters .win-button {
+	min-width: 75px;
+	min-height: 23px;
+	height: 23px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 0;
+	background: var(--face);
+	box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.win-kit--classic.win-family--classic .editor-inspector__dialog-filters .win-button:hover { background: var(--light); }
+.win-kit--classic.win-family--classic .editor-inspector__dialog-filters .win-button:active,
+.win-kit--classic.win-family--classic .editor-inspector__dialog-filters .win-button[aria-pressed="true"] {
+	background: var(--face);
+	box-shadow: inset 1px 1px var(--dark), inset -1px -1px var(--hilight), inset 2px 2px var(--shadow), inset -2px -2px var(--light);
+}
+.editor-inspector__component-list--next { animation: editor-filter-next 180ms ease; }
+.editor-inspector__component-list--prev { animation: editor-filter-prev 180ms ease; }
+@keyframes editor-filter-next { from { opacity: 0; transform: translateX(28px); } }
+@keyframes editor-filter-prev { from { opacity: 0; transform: translateX(-28px); } }
+.win-kit--classic .editor-inspector__component-list--next,
+.win-kit--classic .editor-inspector__component-list--prev { animation-name: win-fade-in; }
+.editor-inspector__component-popup .win-textbox, .editor-inspector__component-dialog .win-textbox { width: 100%; box-sizing: border-box; }
 .editor-inspector__component-list { overflow: auto; }
-.editor-inspector__category { font-weight: 600; padding: 4px 8px; }
+.editor-inspector__category { display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 4px 8px; list-style: none; cursor: pointer; user-select: none; border-radius: 4px; }
+.editor-inspector__component-list summary.editor-inspector__category:hover,
+.editor-inspector__component-list summary.editor-inspector__category:focus-visible { background: rgba(255, 255, 255, 0.14); }
+.editor-inspector__category::-webkit-details-marker { display: none; }
+.editor-inspector__category::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .editor-inspector__component-list button { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }
 .editor-inspector__component-list button:hover, .editor-inspector__component-list button:focus-visible { background: var(--kit-field, var(--light)); }
 .editor-inspector input, .editor-inspector select { width: 96px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }

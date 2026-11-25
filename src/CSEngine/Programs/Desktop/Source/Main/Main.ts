@@ -9,7 +9,8 @@ import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { DesignerService } from "./DesignerService";
-import { CoreDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
+import { EditorHost } from "./EditorHost";
+import { CoreDirectory, EditorDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
 import { LightingBakePreference } from "./LightingBakePreference";
 import { RegisterDesignerIpc, RegisterLightingBakeIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
 import { ProjectRunner } from "./ProjectRunner";
@@ -18,9 +19,9 @@ import { SolutionService } from "./SolutionService";
 
 /**
  * The desktop app's main process: the editor's programs in windows of the operating system. It starts on the project
- * browser; a project opens in the UI Designer's own window. Where things are is found from this built file
+ * browser; a project opens in the editor's own window, or in the UI Designer's. Where things are is found from this built file
  * (Intermediate/Programs/Desktop/main.cjs, or the packaged file in Binaries/Programs) and can be overridden for development and tests:
- * CSE_PROJECT_BROWSER_URL, CSE_UI_DESIGNER_URL (dev servers), CSE_TEMPLATES_DIR, CSE_PROJECTS_REGISTRY.
+ * CSE_PROJECT_BROWSER_URL, CSE_UI_DESIGNER_URL, CSE_EDITOR_URL (dev servers), CSE_EDITOR_DIR, CSE_TEMPLATES_DIR, CSE_PROJECTS_REGISTRY.
  * Started with --ui-designer, it opens the UI designer on its own (it asks which project the UI is for).
  */
 const Binaries = join(__dirname, "../..");
@@ -40,10 +41,10 @@ if (option("--cse-profile")) app.setPath("userData", resolve(option("--cse-profi
 const log = FileLog(app.getPath("userData"));
 const Page = (variable: string, built: string): string => process.env[variable] ?? pathToFileURL(join(Binaries, built)).href;
 
-function Window(title: string, url: string): BrowserWindow {
+function Window(title: string, url: string, width = 900, height = 620): BrowserWindow {
 	Menu.setApplicationMenu(null);
 	const window = new BrowserWindow({
-		title, width: 900, height: 620, show: true,
+		title, width, height, show: true,
 		backgroundColor: "#222222",
 		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
 		frame: false,
@@ -69,6 +70,11 @@ function OpenDesigner(file: string | null): void {
 	const url = new URL(Page("CSE_UI_DESIGNER_URL", "Modules/Editor/UIDesigner/index.html"));
 	if (file !== null) url.searchParams.set("project", file);
 	Window("UI Designer", url.href);
+}
+
+/** The editor in a window of its own. A preset URL is a server that is already running; otherwise Vite starts on the project's folder. */
+function OpenEditorWindow(url: string): void {
+	Window("Editor", url, 1440, 900);
 }
 
 type PlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; run?: number; viewport?: { width: number; height: number; }; };
@@ -147,9 +153,15 @@ export function StartDesktop(): void {
 	});
 	// Solution Explorer's files (S6-20): deletes go to the recycle bin.
 	const solution = new SolutionService({ Trash: (path) => shell.trashItem(path) });
+	const editor = new EditorHost({
+		Directory: process.env["CSE_EDITOR_DIR"] ?? EditorDirectory(Engine),
+		Open: OpenEditorWindow,
+		PresetUrl: process.env["CSE_EDITOR_URL"] || undefined,
+	});
 	app.on("before-quit", () => {
 		runner.Dispose();
 		solution.Dispose();
+		editor.Dispose();
 	});
 	RegisterLightingBakeIpc(ipcMain, new LightingBakePreference(app.getPath("userData")));
 	RegisterProjectIpc(ipcMain, service, {
@@ -164,6 +176,7 @@ export function StartDesktop(): void {
 		OpenInDesigner: async (file) => {
 			OpenDesigner(file);
 		},
+		OpenInEditor: (file) => editor.Open(file),
 	}, runner);
 	RegisterDesignerIpc(ipcMain, new DesignerService());
 	RegisterDesignerPlayerIpc();

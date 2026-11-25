@@ -3,6 +3,7 @@
 import { defineComponent, h, ref, watch, type VNode } from "vue";
 import { UseSceneContextMenu } from "./SceneContextMenu";
 import type { LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { PhysicalCode } from "../Source/EditorKeymap";
 
 interface GraphNode { Name: string; Parent?: string; }
 
@@ -125,57 +126,58 @@ const GraphList = defineComponent({
 				},
 				tabindex: 0,
 				onKeydown: (event: KeyboardEvent) => {
-					if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+					const code = PhysicalCode(event);
+					if (code === "ContextMenu" || (event.shiftKey && code === "F10")) {
 						context.Open(event, Boolean(props.selected), props.canPaste, nodes.some((node) => node.Name === props.selected && node.Parent));
 						return;
 					}
-					if (event.key === "Delete" || event.key === "Backspace") {
+					if (code === "Delete" || code === "Backspace") {
 						event.preventDefault();
 						emit("delete");
 						return;
 					}
-					if (event.key === "Insert") {
+					if (code === "Insert") {
 						event.preventDefault();
 						emit("create");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+					if ((event.ctrlKey || event.metaKey) && code === "KeyD") {
 						event.preventDefault();
 						emit("duplicate");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+					if ((event.ctrlKey || event.metaKey) && code === "KeyZ") {
 						event.preventDefault();
 						emit(event.shiftKey ? "redo" : "undo");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+					if ((event.ctrlKey || event.metaKey) && code === "KeyY") {
 						event.preventDefault();
 						emit("redo");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+					if ((event.ctrlKey || event.metaKey) && (code === "ArrowUp" || code === "ArrowDown")) {
 						event.preventDefault();
-						emit("order", event.key === "ArrowUp" ? "-1" : "1");
+						emit("order", code === "ArrowUp" ? "-1" : "1");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
+					if ((event.ctrlKey || event.metaKey) && code === "KeyC") {
 						event.preventDefault();
 						emit("copy");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "x") {
+					if ((event.ctrlKey || event.metaKey) && code === "KeyX") {
 						event.preventDefault();
 						emit("cut");
 						return;
 					}
-					if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
+					if ((event.ctrlKey || event.metaKey) && code === "KeyV") {
 						event.preventDefault();
 						emit("paste");
 						return;
 					}
-					if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
-						const letter = event.key.toLocaleLowerCase();
+					if (!event.ctrlKey && !event.altKey && !event.metaKey && /^Key[A-Z]$/.test(code)) {
+						const letter = code.slice(3).toLowerCase();
 						const start = names.indexOf(props.selected);
 						for (let offset = 1; offset <= names.length; offset++) {
 							const name = names[(Math.max(0, start) + offset) % names.length];
@@ -186,16 +188,16 @@ const GraphList = defineComponent({
 							}
 						}
 					}
-					if (event.key !== "ArrowUp" && event.key !== "ArrowDown" && event.key !== "Home" && event.key !== "End") return;
+					if (code !== "ArrowUp" && code !== "ArrowDown" && code !== "Home" && code !== "End") return;
 					event.preventDefault();
-					if (event.key === "Home" || event.key === "End") {
-						const edge = event.key === "Home" ? names[0] : names[names.length - 1];
+					if (code === "Home" || code === "End") {
+						const edge = code === "Home" ? names[0] : names[names.length - 1];
 						if (edge && edge !== props.selected) emit("select", edge);
 						return;
 					}
-					if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+					if (code === "ArrowUp" || code === "ArrowDown") {
 						const index = names.indexOf(props.selected);
-						const step = event.key === "ArrowDown" ? 1 : -1;
+						const step = code === "ArrowDown" ? 1 : -1;
 						const next = names[index + step] ?? (index < 0 ? names[0] : undefined);
 						if (next) emit("select", next);
 					}

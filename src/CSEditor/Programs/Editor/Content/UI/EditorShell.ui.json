@@ -248,13 +248,13 @@
                                 "Name": "BrowserList",
                                 "Type": "project:BrowserList",
                                 "X": 0,
-                                "Y": 0,
+                                "Y": 36,
                                 "Width": 740,
                                 "Height": 120,
                                 "AnchorX": "stretch",
                                 "Right": 0,
                                 "AnchorY": "stretch",
-                                "Bottom": 28,
+                                "Bottom": 0,
                                 "Props": { "mode": "content", "content": "[]", "source": "[]" }
                               },
                               { "Name": "PageContent", "Type": "label", "X": 8, "Y": 8, "Width": 220, "Height": 16, "Props": { "Text": "Content" } },
@@ -263,12 +263,11 @@
                                 "Name": "BrowserBar",
                                 "Type": "bar",
                                 "X": 0,
-                                "Y": 0,
+                                "Y": 4,
                                 "Width": 740,
                                 "Height": 28,
                                 "AnchorX": "stretch",
                                 "Right": 0,
-                                "AnchorY": "end",
                                 "Props": {},
                                 "Children": [
                                   { "Name": "BtnContent", "Type": "button", "X": 0, "Y": 0, "Width": 84, "Height": 24, "Props": { "Text": "Content", "Default": true } },
@@ -298,6 +297,7 @@
                                 "Props": {},
                                 "Children": [
                                   { "Name": "BtnConsole", "Type": "button", "X": 0, "Y": 0, "Width": 84, "Height": 24, "Props": { "Text": "Console" } },
+                                  { "Name": "BtnContentBrowser", "Type": "button", "X": 0, "Y": 0, "Width": 140, "Height": 24, "Props": { "Text": "Content Browser", "Visible": false } },
                                   { "Name": "ClearConsole", "Type": "button", "X": 0, "Y": 0, "Width": 60, "Height": 24, "Props": { "Text": "Clear", "Visible": false } }
                                 ]
                               },

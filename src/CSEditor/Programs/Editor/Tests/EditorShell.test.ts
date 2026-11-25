@@ -9,7 +9,7 @@ import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/So
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
-import type { CheckBoxController, MenuController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
+import type { ButtonController, CheckBoxController, MenuController, SpinnerController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
 import { MessageBoxResult, WinKit } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
@@ -24,6 +24,7 @@ import ViewportHost from "../UIComponents/ViewportHost.vue";
 import GameHost from "../UIComponents/GameHost.vue";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import KeymapPanel from "../UIComponents/KeymapPanel.vue";
 import ModuleSelectionPanel from "../UIComponents/ModuleSelectionPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { ActiveEditor, BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
@@ -69,6 +70,7 @@ async function Open(backend: KeepingBackend, main = async () => { await Applicat
 			"GameHost.vue": { default: GameHost },
 			"PreferencesTabs.vue": { default: PreferencesTabs },
 			"InputMapsPanel.vue": { default: InputMapsPanel },
+			"KeymapPanel.vue": { default: KeymapPanel },
 			"ModuleSelectionPanel.vue": { default: ModuleSelectionPanel },
 			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
 		},
@@ -89,6 +91,43 @@ async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 }
 
 describe("editor shell", () => {
+	it("refreshes saved module rules only for the project still open", async () => {
+		const project = "C:/Moon/Moon.cseproject";
+		const summary = { Required: [], Direct: ["Physics"], Indirect: [] };
+		const selected = { Path: "Source/Moon.rules", Expected: "old", Choices: [
+			{ Name: "Physics", Direct: false, Required: false },
+		] };
+		let complete!: (response: Response) => void;
+		const refresh = vi.fn(async () => new Promise<Response>((resolve) => { complete = resolve; }));
+		vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+			if (url === "/cse-types.json") return refresh();
+			if (url.startsWith("/cse-module-selection")) {
+				if (init?.method === "POST") return Response.json({});
+				return Response.json({ Modules: ["Moon"], Active: "Moon", Selection: selected });
+			}
+			return new Response(null, { status: 404 });
+		}));
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Moon", [], [], project, { ModuleSummary: summary });
+			Click(first.doc, "select-modules");
+			await flushPromises();
+			const panel = document.querySelector('[aria-label="Runtime modules"]')!;
+			for (const changeProject of [false, true]) {
+				panel.querySelector<HTMLElement>('[role="checkbox"][aria-label="Physics"]')!.click();
+				await flushPromises();
+				panel.querySelector<HTMLButtonElement>("button")!.click();
+				await flushPromises();
+				expect(refresh).toHaveBeenCalledTimes(changeProject ? 2 : 1);
+				if (changeProject) first.form.ShowProject("Sun", [], [], "C:/Sun/Sun.cseproject");
+				complete(Response.json({ ProjectFile: project, ModuleSummary: summary }));
+				await flushPromises();
+				expect(Status(first.doc)).toBe(changeProject ? "Sun" : "Project modules updated.");
+			}
+			first.doc.Dialogs!.Open.at(-1)!.Document!.Close();
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("ignores a module write completed after switching projects and skips refresh without a descriptor", async () => {
 		const rule = "Source/Moon.rules";
 		const summary = { Required: [], Direct: [], Indirect: [] };
@@ -1250,6 +1289,58 @@ describe("editor shell", () => {
 			finishOld(new Response(null, { status: 503 }));
 			await Promise.allSettled([oldLoad]);
 			first.unmount();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it.each(["replace", "clear", "dispose"] as const)("retires pending project plugin reads and writes on %s", async (lifetime) => {
+		let finishRead!: (response: Response) => void;
+		let finishWrite!: (response: Response) => void;
+		const read = new Promise<Response>((resolve) => { finishRead = resolve; });
+		const write = new Promise<Response>((resolve) => { finishWrite = resolve; });
+		const fetch = vi.fn(async (url: string) => {
+			if (url.startsWith("/cse-text")) return read;
+			if (url === "/cse-create") return write;
+			return new Response(null, { status: 404 });
+		});
+		vi.stubGlobal("fetch", fetch);
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const project = "C:/Hall/Hall.cseproject";
+			first.form.ShowProject("Hall", [], [], project);
+			await first.form.LoadProjectPlugins([]);
+			const pending = [
+				first.form.SetPluginEnabled("Hello", false),
+				first.form.LoadProjectPlugins(["Content/EditorPlugins.json"]),
+			];
+			expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/cse-create", expect.stringContaining("/cse-text")]);
+			if (lifetime === "replace") first.form.ShowProject("Replacement", [], [], project);
+			if (lifetime === "clear") first.form.ClearProject();
+			if (lifetime === "dispose") first.doc.Dispose();
+			const enabledAfterRetirement = first.form.PluginOn("Hello");
+			const menu = first.doc.Controller<MenuController>("Menu");
+			const current = menu.Items[0];
+
+			finishWrite(lifetime === "clear" ? Response.json({ Error: "Old save failed." }, { status: 409 })
+				: Response.json({ Path: "Content/EditorPlugins.json" }));
+			finishRead(Response.json({ FileVersion: 1, Enabled: { Hello: false } }));
+			const results = await Promise.allSettled(pending);
+			expect({
+				enabledAfterRetirement,
+				enabledAfterSettlement: first.form.PluginOn("Hello"),
+				outcomes: results.map((result) => result.status),
+				stableMenu: menu.Items[0] === current,
+			}).toEqual({
+				enabledAfterRetirement: true,
+				enabledAfterSettlement: true,
+				outcomes: ["fulfilled", "fulfilled"],
+				stableMenu: true,
+			});
+		} finally {
+			finishRead(new Response(null, { status: 503 }));
+			finishWrite(new Response(null, { status: 503 }));
+			first.unmount();
+			await flushPromises();
 			vi.unstubAllGlobals();
 		}
 	});
@@ -2546,4 +2637,169 @@ describe("editor shell", () => {
 		expect(Status(third.doc)).toBe("Scene");
 		third.unmount();
 	}, 20000);
+
+	it("dispatches configured scene shortcuts without intercepting editable or modal input", async () => {
+		const keymap = JSON.stringify({ duplicate: { Primary: "Ctrl+D", Secondary: "Ctrl+Shift+K" } });
+		const first = await Open(new KeepingBackend({ "Editor.Keymap": keymap }));
+		const key = (options: KeyboardEventInit, target: EventTarget = window) => {
+			const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...options });
+			target.dispatchEvent(event);
+			return event;
+		};
+		try {
+			first.form.LoadSceneFile({ Path: "Source/Scenes/Hall.ts", Text: "", Entities: [{ Name: "Lamp", Components: [] }] });
+			const graph = first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList");
+			const names = () => JSON.parse(graph.Properties["names"]!);
+			const duplicate = { code: "KeyK", key: "л", ctrlKey: true, shiftKey: true };
+			const fields = [document.createElement("input"), document.createElement("textarea"), document.createElement("div")];
+			Object.defineProperty(fields[2], "isContentEditable", { value: true });
+			for (const field of fields) {
+				document.body.append(field);
+				try { expect(key(duplicate, field).defaultPrevented).toBe(false); }
+				finally { field.remove(); }
+			}
+			const dialog = first.form.OpenPreferences("Editor");
+			expect(key(duplicate).defaultPrevented).toBe(false);
+			dialog.Document.Close();
+			await flushPromises();
+			const consumed = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...duplicate });
+			consumed.preventDefault();
+			window.dispatchEvent(consumed);
+			expect(names()).toEqual(["Lamp"]);
+
+			expect(key(duplicate).defaultPrevented).toBe(true);
+			expect(names()).toEqual(["Lamp", "Lamp 2"]);
+			expect(key({ code: "KeyZ", ctrlKey: true }).defaultPrevented).toBe(true);
+			expect(names()).toEqual(["Lamp"]);
+			expect(key({ code: "KeyY", ctrlKey: true }).defaultPrevented).toBe(true);
+			expect(names()).toEqual(["Lamp", "Lamp 2"]);
+			expect(key({ code: "KeyC", ctrlKey: true }).defaultPrevented).toBe(true);
+			expect(names()).toHaveLength(2);
+			expect(key({ code: "KeyX", ctrlKey: true }).defaultPrevented).toBe(true);
+			expect(names()).toEqual(["Lamp"]);
+			expect(key({ code: "KeyV", ctrlKey: true }).defaultPrevented).toBe(true);
+			expect(names()).toEqual(["Lamp", "Lamp 2"]);
+			expect(key({ code: "Delete" }).defaultPrevented).toBe(true);
+			expect(names()).toEqual(["Lamp"]);
+
+			first.form.ShowWorkspace("code");
+			const code = first.doc.Controller<{ Properties: Record<string, unknown>; }>("CodeHost");
+			const previous = code.Properties["saveRequest"];
+			expect(key({ code: "KeyS", ctrlKey: true }).defaultPrevented).toBe(true);
+			expect(code.Properties["saveRequest"]).not.toBe(previous);
+			expect(key({ code: "KeyB" }).defaultPrevented).toBe(false);
+		} finally { first.unmount(); }
+	});
+
+	it("only mounts the content browser pin while the drawer is open", async () => {
+		vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+		const first = await Open(new KeepingBackend({}));
+		const summon = () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true, cancelable: true }));
+		const pin = () => document.querySelector<HTMLButtonElement>(".editor-browser-pin");
+		const fold = () => document.querySelector<HTMLButtonElement>(".editor-browser-fold");
+		try {
+			const panel = first.doc.Controller<WindowController>("ContentWindow");
+			panel.SetVisible(false);
+			summon();
+			summon();
+			expect(panel.Visible).toBe(false);
+			panel.SetVisible(true);
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(fold()).not.toBeNull();
+			expect(pin()).toBeNull();
+
+			first.form.ShowWorkspace("code");
+			summon();
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-over-tool")).toBe(true);
+			expect(pin()).not.toBeNull();
+			pin()!.click();
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+			expect(first.doc.Controller<WindowController>("CodeSpace").Visible).toBe(false);
+			expect(panel.Visible).toBe(true);
+			expect(fold()).not.toBeNull();
+			expect(pin()).toBeNull();
+		} finally { first.unmount(); vi.useRealTimers(); }
+	});
+
+	it("cancels pending content browser titlebar work when the document is disposed", async () => {
+		vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+		const first = await Open(new KeepingBackend({}));
+		const titlebar = () => document.querySelector('[data-name="ContentWindow"] .win-window__titlebar');
+		try {
+			expect(titlebar()).not.toBeNull();
+			expect(titlebar()?.querySelector(".editor-browser-fold")).toBeNull();
+			first.doc.Dispose();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(titlebar()).not.toBeNull();
+			expect(titlebar()?.querySelector(".editor-browser-fold, .editor-browser-pin")).toBeNull();
+		} finally { first.unmount(); vi.useRealTimers(); }
+	});
+
+	it("restores editor preferences and summons a closed content browser", async () => {
+		const saved: Record<string, JsonValue> = {};
+		const first = await Open(new KeepingBackend(saved));
+		try {
+			const preferences = first.form.OpenPreferences("Editor");
+			const font = preferences.Document.Controller<SpinnerController>("FontSize");
+			const original = font.Value;
+			font.SetValue(original + 1);
+			preferences.Document.Controller<ButtonController>("ResetPreferences").PerformClick();
+			expect(font.Value).toBe(original);
+			const scale = preferences.Document.Controller<SpinnerController>("UiScale");
+			const keymap = preferences.Document.Controller<import("@cse/ui").ProjectComponentController>("KeymapPanel");
+			scale.SetValue(110);
+			const bindings = JSON.stringify({ save: { Primary: "Ctrl+S", Secondary: "Ctrl+Shift+S" } });
+			keymap.Events.Emit("change", bindings);
+			preferences.Document.Controller<ButtonController>("SavePreferences").PerformClick();
+			await vi.waitFor(() => expect(saved["Editor.Keymap"]).toBe(bindings));
+			expect(saved["Editor.UiScale"]).toBe(110);
+			scale.SetValue(120);
+			const save = new KeyboardEvent("keydown", { code: "KeyS", ctrlKey: true, bubbles: true, cancelable: true });
+			window.dispatchEvent(save);
+			expect(save.defaultPrevented).toBe(true);
+			await vi.waitFor(() => expect(saved["Editor.UiScale"]).toBe(120));
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true }));
+			preferences.Document.Close();
+			const panel = first.doc.Controller<WindowController>("ContentWindow");
+			expect(panel.Visible).toBe(true);
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true }));
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, altKey: true, bubbles: true }));
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, shiftKey: true, bubbles: true }));
+			expect(panel.Visible).toBe(true);
+			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-drawer")).toBe(false);
+			panel.SetVisible(false);
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true }));
+			expect(panel.Visible).toBe(true);
+			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-drawer")).toBe(true);
+			for (const field of [document.createElement("input"), document.createElement("textarea")]) {
+				document.body.append(field);
+				field.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true }));
+				field.remove();
+			}
+			const editable = document.createElement("div");
+			Object.defineProperty(editable, "isContentEditable", { get: () => true });
+			document.body.append(editable);
+			editable.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true }));
+			editable.remove();
+			expect(panel.Visible).toBe(true);
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true }));
+			panel.SetVisible(true);
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			(document.querySelector(".editor-browser-fold") as HTMLButtonElement).click();
+			await flushPromises();
+			expect(panel.Visible).toBe(false);
+			const tab = document.querySelector("[data-name='BtnContentBrowser']");
+			expect(tab?.previousElementSibling?.getAttribute("data-name")).toBe("BtnConsole");
+			expect((tab as HTMLElement).style.display).not.toBe("none");
+			first.doc.Controller<ButtonController>("BtnContentBrowser").PerformClick();
+			expect(panel.Visible).toBe(true);
+			panel.SetVisible(false);
+			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-drawer")).toBe(false);
+		} finally { first.unmount(); }
+	});
 });

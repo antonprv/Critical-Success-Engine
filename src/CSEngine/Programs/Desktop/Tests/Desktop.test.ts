@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CoreDirectory, EngineRoot, TemplatesDirectory } from "../Source/Main/EnginePaths";
+import { CoreDirectory, EditorDirectory, EngineRoot, TemplatesDirectory } from "../Source/Main/EnginePaths";
 import { DesignerChannels, ProjectChannels, SolutionChannels, RegisterDesignerIpc, RegisterProjectIpc, type IpcResult } from "../Source/Main/Ipc";
 import { ProjectsService } from "../Source/Main/ProjectsService";
 
@@ -29,6 +29,7 @@ describe("where a packaged tool finds the engine", () => {
 			.toBe(join(sandbox, "Elsewhere"));
 		expect(TemplatesDirectory(join(sandbox, "CSEngine"))).toBe(join(sandbox, "Templates"));
 		expect(CoreDirectory(join(sandbox, "CSEngine"))).toBe(join(sandbox, "CSEngine", "Core"));
+		expect(EditorDirectory(join(sandbox, "CSEngine"))).toBe(join(sandbox, "CSEditor", "Programs", "Editor"));
 	});
 });
 
@@ -72,7 +73,7 @@ describe("ProjectsService: the engine's registry and templates, for the project 
 describe("the project browser's IPC", () => {
 	function Wire() {
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
-		const shell = { PickFolder: vi.fn(async () => "/picked"), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined) };
+		const shell = { PickFolder: vi.fn(async () => "/picked"), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined), OpenInEditor: vi.fn(async () => undefined) };
 		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell);
 		const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!(null, ...args);
 		return { handlers, shell, call };
@@ -81,7 +82,7 @@ describe("the project browser's IPC", () => {
 	it("running and building go to the runner; without one they say they are not available", async () => {
 		const runner = { Availability: vi.fn(() => ({ dev: true })), Run: vi.fn(async () => undefined), PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/"), Build: vi.fn(async () => ({ Directory: "/out" })) };
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
-		const shell = { PickFolder: vi.fn(async () => null), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined) };
+		const shell = { PickFolder: vi.fn(async () => null), PickProjectFile: vi.fn(async () => null), OpenInDesigner: vi.fn(async () => undefined), OpenInEditor: vi.fn(async () => undefined) };
 		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, runner as never);
 		expect(await handlers.get(ProjectChannels.RunModes)!(null, "/m.cseproject")).toEqual({ ok: true, value: { dev: true } });
 		expect(await handlers.get(ProjectChannels.Run)!(null, "/m.cseproject", "dev")).toEqual({ ok: true, value: undefined });
@@ -112,6 +113,8 @@ describe("the project browser's IPC", () => {
 		expect(await call(ProjectChannels.Create, { Template: "Blank", Name: "Ball", Location: sandbox })).toEqual({ ok: false, error: `${join(sandbox, "Ball")} already exists` });
 		expect(await call(ProjectChannels.OpenInDesigner, "/x.cseproject")).toEqual({ ok: true, value: undefined });
 		expect(shell.OpenInDesigner).toHaveBeenCalledWith("/x.cseproject");
+		expect(await call(ProjectChannels.OpenInEditor, "/x.cseproject")).toEqual({ ok: true, value: undefined });
+		expect(shell.OpenInEditor).toHaveBeenCalledWith("/x.cseproject");
 		expect(await call(ProjectChannels.Remove, join(sandbox, "Ball", "Ball.cseproject"))).toEqual({ ok: true, value: undefined });
 	});
 });
@@ -124,7 +127,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "RunModes", "Run", "PrepareGamePreview", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {
@@ -152,7 +155,7 @@ describe("the preload: what the pages may call", () => {
 
 function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 		const windows: {
-			title: string; url: string; preload: string; isolated: boolean;
+			title: string; url: string; width: number; height: number; preload: string; isolated: boolean;
 			events: Map<string, () => void>; executeJavaScript: ReturnType<typeof vi.fn>;
 		}[] = [];
 		const views: { url: string; bounds: unknown; visible: boolean; sent: unknown[]; loaded: Map<string, () => void>; }[] = [];
@@ -175,10 +178,10 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				public isMaximized(): boolean { return false; }
 				public readonly id = 1;
 				public readonly contentView = { addChildView: vi.fn() };
-				public constructor(options: { title: string; webPreferences: { preload: string; contextIsolation: boolean; }; }) {
+				public constructor(options: { title: string; width: number; height: number; webPreferences: { preload: string; contextIsolation: boolean; }; }) {
 					const events = new Map<string, () => void>();
 					const executeJavaScript = vi.fn(async () => true);
-					windows.push({ title: options.title, url: "", preload: options.webPreferences.preload, isolated: options.webPreferences.contextIsolation, events, executeJavaScript });
+					windows.push({ title: options.title, url: "", width: options.width, height: options.height, preload: options.webPreferences.preload, isolated: options.webPreferences.contextIsolation, events, executeJavaScript });
 					this.webContents = { once: (event: string, handler: () => void) => events.set(event, handler), executeJavaScript };
 					this.events = events;
 					instances.push(this);
@@ -233,7 +236,15 @@ describe("the main process", () => {
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: "/chosen" });
 		expect(await fake.handlers.get(ProjectChannels.PickProjectFile)!(null)).toEqual({ ok: true, value: "/chosen" });
 		await fake.handlers.get(ProjectChannels.OpenInDesigner)!(null, "/games/Moon/Moon.cseproject");
-		expect(fake.windows[1]).toMatchObject({ title: "UI Designer", url: "http://127.0.0.1:5175/?project=%2Fgames%2FMoon%2FMoon.cseproject" });
+		expect(fake.windows[1]).toMatchObject({ title: "UI Designer", url: "http://127.0.0.1:5175/?project=%2Fgames%2FMoon%2FMoon.cseproject", width: 900, height: 620 });
+		vi.stubEnv("CSE_EDITOR_URL", "http://127.0.0.1:5179/");
+		vi.stubEnv("CSE_EDITOR_DIR", join(sandbox, "Editor"));
+		const edited = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => edited.electron);
+		vi.resetModules();
+		await import("../Source/Main/Main");
+		await edited.handlers.get(ProjectChannels.OpenInEditor)!(null, "/games/Moon/Moon.cseproject");
+		expect(edited.windows.at(-1)).toMatchObject({ title: "Editor", url: "http://127.0.0.1:5179/", width: 1440, height: 900 });
 		expect(await fake.handlers.get(ProjectChannels.List)!(null)).toEqual({ ok: true, value: [] }); // the registry from CSE_PROJECTS_REGISTRY
 		expect(await fake.handlers.get(DesignerChannels.IdProblem)!(null, "/nowhere.cseproject", "Hud")).toMatchObject({ ok: false }); // the designer's calls are there too
 		fake.appEvents.get("window-all-closed")!();

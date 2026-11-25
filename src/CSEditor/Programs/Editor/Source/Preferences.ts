@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogResult, MessageBoxButtons, MessageBoxResult, ParseLayout, type ButtonController, type CheckBoxController, type ComboBoxController, type LabelController, type ListViewController, type SpinnerController, type TextBoxController, type UiDocument, type WindowController } from "@cse/ui";
+import { DialogResult, MessageBoxButtons, MessageBoxResult, ParseLayout, type ButtonController, type CheckBoxController, type ComboBoxController, type ListViewController, type SpinnerController, type TextBoxController, type UiDocument, type WindowController } from "@cse/ui";
 import { type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
@@ -12,8 +12,10 @@ import type { InputDraft } from "./InputMapsModel";
 
 export interface PreferencesHost {
 	FontSize: number;
+	UiScale: number;
+	Keymap: string;
 	Palette: { Id: string; Label: string; On: boolean; }[];
-	SaveEditor(font: number, palette: Readonly<Record<string, boolean>>): Promise<void>;
+	SaveEditor(font: number, scale: number, palette: Readonly<Record<string, boolean>>, keymap: string): Promise<void>;
 	LoadPlugins(content: readonly string[]): Promise<void>;
 	Plugins(): PluginPreference[];
 	TogglePlugin(id: string, enabled: boolean): Promise<void>;
@@ -31,19 +33,27 @@ export class Preferences {
 	private _projectTab = "General";
 	private readonly _events = new AbortController();
 	private _categories: string[];
+	private _savedFont = 14;
+	private _savedScale = 100;
+	private _keymapText = "{}";
+	private _savedKeymap = "{}";
+	private _savedPalette: Record<string, boolean> = {};
+	private readonly _notice;
 
 	public constructor(owner: UiDocument, private readonly _kind: "Editor" | "Project", private readonly _host: PreferencesHost) {
+		this._notice = owner.Dialogs!;
 		const layout = ParseLayout(_kind === "Editor" ? editorText : projectText, owner.Widgets);
 		layout.Root.Width = Math.min(_kind === "Project" ? 840 : 680, window.innerWidth - 32);
 		layout.Root.Height = Math.min(_kind === "Project" ? 640 : 440, window.innerHeight - 32);
 		const dialogs = owner.Dialogs!;
 		void dialogs.ShowDialog(layout, { Widgets: owner.Widgets });
 		this.Document = dialogs.Open.at(-1)!.Document!;
-		this._categories = _kind === "Editor" ? ["Interface", "Tool Palette"] : ["Graphics"];
+		this._categories = _kind === "Editor" ? ["Interface", "Tool Palette", "Keymap"] : ["Graphics"];
+		if (_kind === "Editor") this.HoldFrameButtons();
 		this.Document.On("Categories", "selection-change", (indices) => this.SelectCategory(this.Categories().Items[(indices as number[])[0] ?? 0]?.text ?? ""));
 		this.Document.On("Filter", "change", () => this.Filter());
 		this.Document.On("SavePreferences", "click", () => { void this.Save(); });
-		this.Document.On("ClosePreferences", "click", () => this.Document.Close());
+		this.Document.On("ResetPreferences", "click", () => this.Reset());
 		this.Document.Events.On("closing", (event) => {
 			if (this._busy) { event.Cancel(); return; }
 			if (!this._dirty) return;
@@ -65,36 +75,96 @@ export class Preferences {
 	private Combo(name: string): ComboBoxController<string> { return this.Document.Controller(name); }
 	private Check(name: string): CheckBoxController { return this.Document.Controller(name); }
 	private Categories(): ListViewController<{ text: string; }> { return this.Document.Controller("Categories"); }
-	private Say(text: string): void { this.Document.Controller<LabelController>("Feedback").Label = text; }
-	private Mark(): void { if (!this._loading) { this._dirty = true; this.Say("Unsaved changes"); } }
+	private Notice(text: string): void { void this._notice.MessageBox(text, `${this._kind} Preferences`, MessageBoxButtons.Ok); }
+	private Mark(): void { if (!this._loading) this._dirty = true; }
 	private Options(name: string, values: string[], selected = 0): void {
 		const combo = this.Combo(name);
-		combo.Options.splice(0, combo.Options.length, ...values.map((value) => ({ Value: value, Label: value || "None" })));
+		combo.Options.splice(0, combo.Options.length, ...values.map((value) => ({ Value: value, Label: value })));
 		// Population is not an edit. Selection is used by the form's change handlers.
 		combo.Choose(selected);
 	}
 	private Filter(): void {
 		const query = this.Text("Filter").Value.trim().toLowerCase();
-		const aliases: Record<string, string> = { Interface: "appearance font size", "Tool Palette": "tools ui designer code hello", Graphics: "render anti aliasing fxaa shadows ambient occlusion", Input: "keyboard mouse gamepad action maps bindings touch" };
+		const aliases: Record<string, string> = { Interface: "appearance font size ui scale", "Tool Palette": "tools ui designer code hello", Keymap: "keyboard shortcut hotkey binding spare", Graphics: "render anti aliasing fxaa shadows ambient occlusion", Input: "keyboard mouse gamepad action maps bindings touch" };
 		const matches = this._categories.filter((category) => `${category} ${aliases[category]}`.toLowerCase().includes(query));
 		this.Categories().SetItems(matches.map((text) => ({ text })));
 		if (matches.length) this.Categories().Select([0]);
-		else { this.SelectCategory(""); this.Say("No settings match your search."); }
+		else this.SelectCategory("");
 	}
 	private SelectCategory(category: string): void {
 		if (this._kind === "Project") { this.Document.Controller<WindowController>("GraphicsPage").SetVisible(this._projectTab === "General" && category === "Graphics"); return; }
-		for (const [index, page] of ["EditorPage", "PalettePage"].entries()) this.Document.Controller<WindowController>(page).SetVisible(category === this._categories[index]);
+		for (const [index, page] of ["EditorPage", "PalettePage", "KeymapPage"].entries()) this.Document.Controller<WindowController>(page).SetVisible(category === this._categories[index]);
 	}
 	private WireEditor(): void {
 		this.Document.Controller<SpinnerController>("FontSize").SetValue(this._host.FontSize);
+		this.Document.Controller<SpinnerController>("UiScale").SetValue(this._host.UiScale);
+		this._keymapText = this._host.Keymap;
+		this.Host("KeymapPanel").SetProp("value", this._keymapText);
 		this.Document.On("FontSize", "change", () => this.Mark());
+		this.Document.On("UiScale", "change", () => this.Mark());
+		this.Document.On("KeymapPanel", "change", (value) => { this._keymapText = String(value); this.Host("KeymapPanel").SetProp("value", this._keymapText); this.Mark(); });
 		for (const item of this._host.Palette) {
 			this.Check(`Palette${item.Id}`).Checked = item.On;
 			this.Document.On(`Palette${item.Id}`, "change", () => this.Mark());
 		}
+		this.RememberEditor();
 		this._ready = true;
 	}
+	private RememberEditor(): void {
+		this._savedFont = this.Document.Controller<SpinnerController>("FontSize").Value;
+		this._savedScale = this.Document.Controller<SpinnerController>("UiScale").Value;
+		this._savedKeymap = this._keymapText;
+		this._savedPalette = Object.fromEntries(this._host.Palette.map((item) => [item.Id, this.Check(`Palette${item.Id}`).Checked]));
+	}
+	private Reset(): void {
+		if (this._busy || !this._ready) return;
+		this._loading = true;
+		if (this._kind === "Editor") {
+			this.Document.Controller<SpinnerController>("FontSize").SetValue(this._savedFont);
+			this.Document.Controller<SpinnerController>("UiScale").SetValue(this._savedScale);
+			this._keymapText = this._savedKeymap;
+			this.Host("KeymapPanel").SetProp("value", this._savedKeymap);
+			for (const item of this._host.Palette) this.Check(`Palette${item.Id}`).Checked = this._savedPalette[item.Id] ?? false;
+		} else {
+			this._graphics.Revert();
+			for (const file of this._inputs.values()) file.Revert();
+			this.Options("Antialias", ["FXAA", "Off"], this._graphics.Value.Antialias === "off" ? 1 : 0);
+			this.Check("Shadows").Checked = this._graphics.Value.Shadows;
+			this.Check("Occlusion").Checked = this._graphics.Value.SdfOcclusion;
+			this.Host("InputMaps").SetProp("value", JSON.stringify([...this._inputs].map(([path, file]) => ({ Path: path, Value: file.Value }))));
+		}
+		this._dirty = false;
+		this._loading = false;
+	}
 	private Host(name: string): { SetProp(key: string, value: string | boolean): void; } { return this.Document.Controller(name); }
+	/** Save and Reset sit on the window frame, in the same place in every theme. */
+	private HoldFrameButtons(): void {
+		const place = (): void => {
+			const root = document.querySelector("[data-name='PreferencesWindow']");
+			root?.classList.add("editor-preferences-window");
+			const bar = root?.querySelector(".win-window__titlebar");
+			const save = root?.querySelector("[data-name='SavePreferences']");
+			const reset = root?.querySelector("[data-name='ResetPreferences']");
+			if (!bar || !save || !reset) return;
+			const close = bar.querySelector(".win-window__button--close");
+			if (reset.parentElement !== bar) bar.insertBefore(reset, close);
+			if (save.parentElement !== bar) bar.insertBefore(save, close);
+		};
+		const observer = new MutationObserver(place);
+		let frame: number | undefined;
+		const watch = (): void => {
+			frame = undefined;
+			const root = document.querySelector("[data-name='PreferencesWindow']");
+			if (!root) { frame = requestAnimationFrame(watch); return; }
+			observer.observe(root, { childList: true, subtree: true });
+			place();
+		};
+		watch();
+		this.Document.Events.On("closed", () => {
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			observer.disconnect();
+		});
+	}
 	private WireProject(): void {
 		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
 		for (const name of ["Antialias", "Shadows", "Occlusion"]) this.Document.On(name, "change", () => this.Mark());
@@ -112,7 +182,6 @@ export class Preferences {
 			this.Host("InputMaps").SetProp("value", String(value));
 			this.Mark();
 		});
-		this.Document.On("InputMaps", "message", (text) => this.Say(String(text)));
 		this.Document.On("ProjectPlugins", "toggle", (value) => { void this.TogglePlugin(String(value)); });
 		void this.LoadProject();
 	}
@@ -121,11 +190,8 @@ export class Preferences {
 		const change = JSON.parse(payload) as { Id: string; Enabled: boolean; };
 		this._busy = true; this.Host("ProjectPlugins").SetProp("busy", true);
 		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
-		this.Say("Applying plugin change…");
-		try {
-			await this._host.TogglePlugin(change.Id, change.Enabled);
-			this.Say(`${change.Id} ${change.Enabled ? "enabled" : "disabled"}. The project stays open.`);
-		} catch (error) { this.Say((error as Error).message); }
+		try { await this._host.TogglePlugin(change.Id, change.Enabled); }
+		catch (error) { this.Notice((error as Error).message); }
 		finally {
 			this.Host("ProjectPlugins").SetProp("value", JSON.stringify(this._host.Plugins()));
 			this.Host("ProjectPlugins").SetProp("busy", false);
@@ -133,7 +199,6 @@ export class Preferences {
 		}
 	}
 	private async LoadProject(): Promise<void> {
-		this.Say("Loading project preferences…");
 		try {
 			const response = await fetch("/cse-project.json");
 			if (!response.ok) throw new Error("The project could not be opened.");
@@ -158,18 +223,19 @@ export class Preferences {
 			this.Host("InputMaps").SetProp("errors", errors.join("\n")); this.Host("InputMaps").SetProp("ready", true);
 			this.Host("ProjectPlugins").SetProp("value", JSON.stringify(this._host.Plugins())); this.Host("ProjectPlugins").SetProp("ready", true);
 			this._ready = true; this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(true);
-			this.Say(errors.length ? "Some input files could not be opened. Valid files remain editable." : "Changes apply when saved. Plugin switches apply immediately.");
-		} catch (error) { if (!this.Document.Closed) this.Say((error as Error).message); }
+			if (errors.length) this.Notice("Some input files could not be opened. Valid files remain editable.");
+		} catch (error) { if (!this.Document.Closed) this.Notice((error as Error).message); }
 		finally { this._loading = false; }
 	}
 	public async Save(): Promise<boolean> {
 		if (this._busy || !this._ready) return false;
 		this._busy = true;
 		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
-		this.Say("Saving preferences…");
 		try {
 			if (this._kind === "Editor") {
-				await this._host.SaveEditor(this.Document.Controller<SpinnerController>("FontSize").Value, Object.fromEntries(this._host.Palette.map((item) => [item.Id, this.Check(`Palette${item.Id}`).Checked])));
+				const palette = Object.fromEntries(this._host.Palette.map((item) => [item.Id, this.Check(`Palette${item.Id}`).Checked]));
+				await this._host.SaveEditor(this.Document.Controller<SpinnerController>("FontSize").Value, this.Document.Controller<SpinnerController>("UiScale").Value, palette, this._keymapText);
+				this.RememberEditor();
 			} else {
 				// Validate every edited file before the first write. A failed write keeps the remaining drafts.
 				for (const file of this._inputs.values()) if (file.Dirty) { const { CheckInput } = await import("./PreferencesData"); CheckInput(JSON.stringify(file.Value)); }
@@ -179,8 +245,8 @@ export class Preferences {
 				if (this._graphics.Dirty) await this._graphics.Save();
 				for (const file of this._inputs.values()) if (file.Dirty) await file.Save();
 			}
-			this._dirty = false; this.Say("Preferences saved."); return true;
-		} catch (error) { this.Say((error as Error).message); return false; }
+			this._dirty = false; return true;
+		} catch (error) { this.Notice((error as Error).message); return false; }
 		finally { this._busy = false; this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(true); }
 	}
 }

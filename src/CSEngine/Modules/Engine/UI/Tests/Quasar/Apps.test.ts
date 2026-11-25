@@ -6,7 +6,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { ActionType, Actions, GraphNodeKind, VariableKind } from "../../Source/Documents/Graph";
-import { CreateNode, HotkeyOf, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
+import { CodeFromLabel, CreateNode, EnglishKey, HotkeyOf, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { UiDocument } from "../../Source/Documents/UiDocument";
 import { UiManager } from "../../Source/Documents/UiManager";
 import { UiScript } from "../../Source/Documents/UiScript";
@@ -49,6 +49,24 @@ describe("data binding", () => {
 });
 
 describe("keyboard shortcuts", () => {
+	it.each([
+		["KeyK", "K", " k "],
+		["Digit5", "5", "5"],
+		["BracketLeft", "[", "["],
+		["ArrowLeft", "ArrowLeft", "ArrowLeft"],
+		["VendorKey", "VendorKey", "VendorKey"],
+	])("preserves %s when a keyboard binding is displayed and edited", (code, shown, typed) => {
+		expect(EnglishKey(code)).toBe(shown);
+		expect(CodeFromLabel(typed)).toBe(code);
+	});
+
+	it("keeps the physical key for known codes and falls back for unidentified keys", () => {
+		const modifiers = { ctrlKey: true, altKey: false, shiftKey: false, metaKey: false };
+		expect(HotkeyOf({ ...modifiers, code: "ArrowLeft", key: "Left" })).toBe("Ctrl+ArrowLeft");
+		expect(HotkeyOf({ ...modifiers, code: "Unidentified", key: "m" })).toBe("Ctrl+M");
+		expect(HotkeyOf({ ...modifiers, code: "VendorKey", key: "Unidentified" })).toBe("Ctrl+VendorKey");
+	});
+
 	it("are written one way, and match a key press", () => {
 		expect(ParseHotkey("ctrl + shift + s")).toBe("Ctrl+Shift+S");
 		expect(ParseHotkey("Shift+Control+f5")).toBe("Ctrl+Shift+F5");
@@ -61,6 +79,7 @@ describe("keyboard shortcuts", () => {
 		expect(ParseHotkey("Hyper+S")).toBeNull();
 		expect(ParseHotkey("")).toBeNull();
 		expect(HotkeyOf({ key: "s", ctrlKey: true, altKey: false, shiftKey: true, metaKey: false })).toBe("Ctrl+Shift+S");
+		expect(HotkeyOf({ key: "ы", code: "KeyS", ctrlKey: true, altKey: false, shiftKey: false, metaKey: false })).toBe("Ctrl+S");
 		expect(HotkeyOf({ key: "F5", ctrlKey: false, altKey: true, shiftKey: false, metaKey: true })).toBe("Alt+Meta+F5");
 	});
 
@@ -77,8 +96,8 @@ describe("keyboard shortcuts", () => {
 		document.On("Save", "click", saves);
 		document.On("Open", "click", opens);
 		const view = mount(WinLayoutView, { props: { document } });
-		window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
-		window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true }));
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "ы", code: "KeyS", ctrlKey: true }));
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "щ", code: "KeyO", ctrlKey: true }));
 		expect(saves).toHaveBeenCalledOnce();
 		expect(opens).toHaveBeenCalledOnce();
 		expect(document.PressHotkey("Ctrl+N")).toBe(false); // a label can't be pressed

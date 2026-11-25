@@ -17,6 +17,7 @@ import ViewportHost from "../UIComponents/ViewportHost.vue";
 import GameHost from "../UIComponents/GameHost.vue";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import KeymapPanel from "../UIComponents/KeymapPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import ModuleSelectionPanel from "../UIComponents/ModuleSelectionPanel.vue";
 import manifestText from "../Content/UI/Ui.manifest.json?raw";
@@ -72,6 +73,7 @@ void StartProgram(document.getElementById("program")!, {
 		"GameHost.vue": { default: GameHost },
 		"PreferencesTabs.vue": { default: PreferencesTabs },
 		"InputMapsPanel.vue": { default: InputMapsPanel },
+		"KeymapPanel.vue": { default: KeymapPanel },
 		"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
 		"ModuleSelectionPanel.vue": { default: ModuleSelectionPanel },
 	},

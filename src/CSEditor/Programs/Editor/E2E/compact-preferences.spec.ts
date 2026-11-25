@@ -32,9 +32,10 @@ test("compact Craft preferences save device and axis bindings and support header
 	await screenshot("editor-craft.png");
 	await prefs.getByText("Tool Palette", { exact: true }).click();
 	await screenshot("editor-palette-craft.png");
-	await prefs.locator('[data-name="ClosePreferences"] button').click();
+	await prefs.locator(".win-window__button--close").click();
 	await menu("Edit", "Project Preferences");
-	await expect(prefs.getByText(/Plugin switches apply immediately/)).toBeVisible();
+	await expect(prefs.locator('[data-name="SavePreferences"] button')).toBeEnabled();
+	await expect(prefs.getByText(/Plugin switches apply immediately/)).toHaveCount(0);
 	await screenshot("project-general-craft.png");
 	await prefs.getByRole("tab", { name: "Input", exact: true }).click();
 	const input = prefs.locator(".input-maps-panel");
@@ -60,7 +61,7 @@ test("compact Craft preferences save device and axis bindings and support header
 	await expect(jump.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true })).toHaveText("A");
 	await jump.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true }).press("End");
 	await prefs.locator('[data-name="SavePreferences"] button').click();
-	await expect(prefs.getByText("Preferences saved.", { exact: true })).toBeVisible();
+	await expect(prefs.locator('[data-name="SavePreferences"] button')).toBeEnabled();
 	const saved = JSON.parse(readFileSync(join(process.env["CSE_EDITOR_PROJECT"]!, "Content/Input/Game.input.json"), "utf8"));
 	expect(saved.ActionMaps[0].Actions[0].Default).toMatchObject({ Keyboard: ["Mouse:X+", ""], Gamepad: "Pad:LeftStickRight", Additional: ["Mouse:Y-", "Pad:RightStickDown"] });
 	await screenshot("project-input-craft.png");
@@ -84,9 +85,9 @@ test("compact Craft preferences save device and axis bindings and support header
 	await expect(input.locator('[data-action="Leap"]')).toBeVisible();
 	await input.getByRole("button", { name: "Undo", exact: true }).click();
 	await prefs.locator('[data-name="SavePreferences"] button').click();
-	await prefs.locator('[data-name="ClosePreferences"] button').click();
+	await prefs.locator(".win-window__button--close").click();
 	await menu("Edit", "Project Preferences");
-	await expect(prefs.getByText(/Plugin switches apply immediately/)).toBeVisible();
+	await expect(prefs.locator('[data-name="SavePreferences"] button')).toBeEnabled();
 	await prefs.getByRole("tab", { name: "Input", exact: true }).click();
 	await expect(prefs.getByRole("combobox", { name: "Binding Jump Keyboard 1", exact: true })).toHaveText(/X axis · right/);
 	await expect(prefs.getByRole("combobox", { name: "Binding Jump Additional 2", exact: true })).toHaveText(/Right Stick Down/);

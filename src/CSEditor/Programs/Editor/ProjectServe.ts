@@ -4,8 +4,9 @@
 import { ReadOptions } from "../../Modules/SceneEdit/Source/SceneText";
 
 /** Selects a project only when exactly one descriptor is in the project root. */
-export function ProjectDescriptorPath(files: readonly string[]): string | null {
+export function ProjectDescriptorPath(files: readonly string[], selected?: string): string | null {
 	const candidates = files.filter((file) => !file.includes("/") && !file.includes("\\") && file.endsWith(".cseproject"));
+	if (selected !== undefined) return candidates.includes(selected) ? selected : null;
 	return candidates.length === 1 ? candidates[0]! : null;
 }
 

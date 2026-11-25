@@ -85,6 +85,18 @@
                 }
               },
               {
+                "Name": "EditorButton",
+                "Type": "button",
+                "X": 0,
+                "Y": 0,
+                "Width": 176,
+                "Height": 26,
+                "Props": {
+                  "Text": "Open in editor",
+                  "Default": true
+                }
+              },
+              {
                 "Name": "RegisterButton",
                 "Type": "button",
                 "X": 0,

@@ -224,8 +224,10 @@ const BrowserList = defineComponent({
 							type: "button", class: "editor-browser__node", "data-browser-path": path, "aria-current": active === path ? "location" : undefined, title: path,
 							"aria-pressed": folder ? active === path : selected.value === path,
 							onClick: () => {
-								if (folder) browse(path);
-								else { browse(parent(path)); selected.value = path; }
+								if (folder) { browse(path); return; }
+								browse(parent(path));
+								if (selected.value === path) emit("open", path);
+								else selected.value = path;
 							},
 							onDblclick: () => { if (!folder) emit("open", path); },
 							onContextmenu: (event: MouseEvent) => {
@@ -313,7 +315,11 @@ const BrowserList = defineComponent({
 						title: path,
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
 						draggable: true,
-						onClick: () => { selected.value = path; },
+						onClick: () => {
+							if (path.endsWith("/")) { browse(path); return; }
+							if (selected.value === path) emit("open", path);
+							else selected.value = path;
+						},
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();
 							event.stopPropagation();

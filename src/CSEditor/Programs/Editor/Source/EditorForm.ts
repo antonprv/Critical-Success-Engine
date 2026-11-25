@@ -39,6 +39,7 @@ import { EditorSceneDocuments } from "./EditorSceneDocuments";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
+import { DefaultKeymap, Pressed, ReadKeymap, type KeyBinding } from "./EditorKeymap";
 import { Preferences } from "./Preferences";
 import { EditorLivePoseRequests, type PreviewPoseRequest } from "./EditorLivePoseRequests";
 import { ContinuousProbeBake } from "./ContinuousProbeBake";
@@ -105,6 +106,7 @@ export class EditorForm extends Form {
 	private _liveOverlay = false;
 	private readonly _projectPreview = new EditorProjectPreview();
 	private _console = false;
+	private _consoleWeight = 0.24;
 	private readonly _consoleLines: string[] = [];
 	private _consoleScrollFrame: number | undefined;
 	private _layout = "Default";
@@ -133,12 +135,21 @@ export class EditorForm extends Form {
 	private readonly _projectPlugins = new ProjectPluginState(PluginCatalog);
 	private readonly _pluginLifecycle = new EditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
+	private _keymap: Record<string, KeyBinding> = DefaultKeymap();
+	private _contentDrawer = false;
+	private _drawerOverTool = false;
+	private _browserFolded = false;
+	private _contentTitlebarFrame: number | undefined;
+	private _contentTitlebarDisposed = false;
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
 
 	public override OnConstruct(): void {
 		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[BabylonDark]!.Label), BabylonDark);
 		SetProgramTheme(Themes[theme]!.Theme);
+		this._keymap = ReadKeymap(this.Settings.Get("Editor.Keymap", ""));
 		this.ApplyFontSize();
+		this.ApplyUiScale();
+		this.Widget<ProjectProp>("ViewportHost").SetProp("keymap", JSON.stringify(this._keymap));
 		this._default = this.Capture("Default");
 		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(theme));
 		this.SetConsoleVisible(false);
@@ -155,6 +166,8 @@ export class EditorForm extends Form {
 		for (const space of Workspaces) this.On(space.Button, "click", () => this.ShowWorkspace(space.Id));
 		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
+		this.On("BtnContentBrowser", "click", () => this.SetContentFolded(false));
+		this.Widget<ButtonController>("BtnContentBrowser").SetVisible(false);
 		this.On("CodeHost", "saved", (path) => {
 			if (typeof path !== "string") return;
 			if (this.IsProbeBakeDocument(path)) this._continuousBake.Invalidate(path);
@@ -280,11 +293,146 @@ export class EditorForm extends Form {
 		this.SyncPlay();
 		this.ShowEntity();
 		RememberEditor(this);
-		window.addEventListener("keydown", (event) => {
-			if (ActiveEditor !== this || this.Document.Dialogs?.Open.length || this._space !== "edit" || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
+		this.Widget<WindowController>("ContentWindow").Events.On("visible-change", (visible) => {
+			if (visible) { this.QueueContentTitlebarInternal(); return; }
+			if (this._contentDrawer) this.CloseContentDrawer(false);
+			else if (!this._browserFolded) this.Widget<ButtonController>("BtnContentBrowser").SetVisible(false);
+		});
+		this.QueueContentTitlebarInternal();
+		window.addEventListener("keydown", (event) => this.OnEditorKey(event), { capture: true, signal: this._keys.signal });
+	}
+
+	/** Editor shortcuts follow the keymap and the physical key, not the system language. */
+	private OnEditorKey(event: KeyboardEvent): void {
+		if (ActiveEditor !== this || this.Document.Dialogs?.Open.length || event.defaultPrevented) return;
+		const target = event.target;
+		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) return;
+		const run = (id: string, action: () => void): boolean => {
+			if (!Pressed(this._keymap, id, event)) return false;
 			event.preventDefault();
-			void this.SaveScene();
-		}, { signal: this._keys.signal });
+			event.stopPropagation();
+			action();
+			return true;
+		};
+		if (run("content-browser", () => this.SummonContentBrowser())) return;
+		if (run("save", () => { if (this._space === "edit") void this.SaveScene(); else this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest)); })) return;
+		if (run("undo", () => this.Undo())) return;
+		if (run("redo", () => this.Redo())) return;
+		if (run("duplicate", () => this.DuplicateEntity())) return;
+		if (run("copy", () => this.CopyEntity())) return;
+		if (run("cut", () => this.CutEntity())) return;
+		if (run("paste", () => this.PasteEntity())) return;
+		if (run("delete", () => this.DeleteEntity())) return;
+	}
+
+	private Chord(id: string): string { return this._keymap[id]?.Primary ?? ""; }
+
+	/** Opens the content browser over the dock when it is closed, and puts it away again. A docked browser stays where it is. */
+	private SummonContentBrowser(): void {
+		const panel = this.Widget<WindowController>("ContentWindow");
+		const edit = this.Widget<WindowController>("EditSpace");
+		const docked = panel.Visible && !panel.Closed && !this._contentDrawer && edit.Visible && this._space === "edit";
+		if (this._browserFolded && this._space === "edit") { this.SetContentFolded(false); return; }
+		if (docked) return;
+		if (this._contentDrawer) { this.CloseContentDrawer(true); return; }
+		this._contentDrawer = true;
+		const root = document.querySelector(".win-root");
+		root?.classList.add("editor-browser-drawer");
+		const overTool = this._space !== "edit";
+		this._drawerOverTool = overTool;
+		root?.classList.toggle("editor-browser-over-tool", overTool);
+		if (!edit.Visible) edit.SetVisible(true);
+		if (panel.Closed) panel.Reopen();
+		else panel.SetVisible(true);
+		this.SetContentFolded(false);
+	}
+
+	/** Puts the floating browser back into the dock, in the place it left. */
+	private PinContentBrowser(): void {
+		this._drawerOverTool = false;
+		this._contentDrawer = false;
+		document.querySelector(".win-root")?.classList.remove("editor-browser-drawer", "editor-browser-over-tool");
+		this.ContentPin()?.remove();
+		const edit = this.Widget<WindowController>("EditSpace");
+		if (!edit.Visible) edit.SetVisible(true);
+		const panel = this.Widget<WindowController>("ContentWindow");
+		if (panel.Closed) panel.Reopen();
+		else panel.SetVisible(true);
+		this.SetContentFolded(false);
+		this.ShowWorkspace("edit");
+	}
+
+	private CloseContentDrawer(hidePanel: boolean): void {
+		const overTool = this._drawerOverTool;
+		this._contentDrawer = false;
+		this._drawerOverTool = false;
+		document.querySelector(".win-root")?.classList.remove("editor-browser-drawer", "editor-browser-over-tool");
+		this.ContentPin()?.remove();
+		if (hidePanel) {
+			const panel = this.Widget<WindowController>("ContentWindow");
+			if (panel.Visible && !panel.Closed) panel.SetVisible(false);
+		}
+		if (overTool && this._space !== "edit") this.Widget<WindowController>("EditSpace").SetVisible(false);
+		else if (!hidePanel) this.QueueContentTitlebarInternal();
+	}
+
+	/** Folds the docked browser away and leaves a button to the right of Console. */
+	private SetContentFolded(folded: boolean): void {
+		this._browserFolded = folded;
+		const panel = this.Widget<WindowController>("ContentWindow");
+		this.Widget<ButtonController>("BtnContentBrowser").SetVisible(folded);
+		if (folded) {
+			document.querySelector(".editor-browser-fold")?.remove();
+			if (panel.Visible && !panel.Closed) panel.SetVisible(false);
+			return;
+		}
+		if (panel.Closed) panel.Reopen();
+		else if (!panel.Visible) panel.SetVisible(true);
+		this.QueueContentTitlebarInternal();
+	}
+
+	private ContentPin(): HTMLButtonElement | null {
+		return document.querySelector<HTMLButtonElement>(".editor-browser-pin");
+	}
+
+	private QueueContentTitlebarInternal(attempt = 0): void {
+		if (this._contentTitlebarDisposed || this._contentTitlebarFrame !== undefined) return;
+		this._contentTitlebarFrame = requestAnimationFrame(() => {
+			this._contentTitlebarFrame = undefined;
+			if (ActiveEditor !== this) return;
+			if (this._contentDrawer) this.MountContentPin(attempt);
+			else this.MountContentFold(attempt);
+		});
+	}
+
+	private MountContentFold(attempt = 0): void {
+		if (this._browserFolded) return;
+		const bar = document.querySelector('[data-name="ContentWindow"] .win-window__titlebar');
+		if (!bar) { if (attempt < 4) this.QueueContentTitlebarInternal(attempt + 1); return; }
+		if (bar.querySelector(".editor-browser-fold")) return;
+		const fold = document.createElement("button");
+		fold.type = "button";
+		fold.className = "win-window__button editor-browser-fold";
+		fold.setAttribute("aria-label", "Collapse");
+		fold.title = "Collapse";
+		fold.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 9l6 6 6-6\"/></svg>";
+		fold.addEventListener("click", (event) => { event.stopPropagation(); this.SetContentFolded(true); });
+		bar.insertBefore(fold, bar.querySelector(".win-window__button--close"));
+	}
+
+	private MountContentPin(attempt = 0): void {
+		const bar = document.querySelector('[data-name="ContentWindow"] .win-window__titlebar');
+		if (!bar) { if (attempt < 4) this.QueueContentTitlebarInternal(attempt + 1); return; }
+		bar.querySelector(".editor-browser-fold")?.remove();
+		if (this.ContentPin()) return;
+		const pin = document.createElement("button");
+		pin.type = "button";
+		pin.className = "win-window__button editor-browser-pin";
+		pin.setAttribute("aria-label", "Pin");
+		pin.title = "Pin";
+		pin.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2z\"/></svg>";
+		pin.addEventListener("click", (event) => { event.stopPropagation(); this.PinContentBrowser(); });
+		bar.insertBefore(pin, bar.querySelector(".win-window__button--close"));
 	}
 
 	public override OnDisposed(): void {
@@ -293,6 +441,9 @@ export class EditorForm extends Form {
 		this._browserMutationRevision++;
 		this._folderColors.ResetProject();
 		this.InvalidateProjectModulesInternal();
+		this._contentTitlebarDisposed = true;
+		if (this._contentTitlebarFrame !== undefined) cancelAnimationFrame(this._contentTitlebarFrame);
+		this._contentTitlebarFrame = undefined;
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this._previewRun.Stop();
@@ -328,7 +479,7 @@ export class EditorForm extends Form {
 			Plugins: PluginCatalog.map((plugin) => ({ ...plugin, Enabled: this.PluginOn(plugin.Id) })),
 			Themes,
 			Theme: theme,
-		});
+		}, (id) => this.Chord(id));
 		this.Menu.Items.splice(0, this.Menu.Items.length, ...items);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shellMenus", JSON.stringify([
 			{ Id: "edit", Label: "&Edit", Items: this.Menu.Find("edit")!.Items!.filter((item) => item.Id.includes("preferences")) },
@@ -567,10 +718,12 @@ export class EditorForm extends Form {
 		if (!plugin && !selected) return;
 		if (selected && !this.WorkspaceOn(id)) { this.OpenTool(id); return; }
 		this._space = id;
+		this._drawerOverTool = this._contentDrawer && id !== "edit";
 		for (const space of Workspaces) {
-			this.Widget<WindowController>(space.Window).SetVisible(space.Id === id);
+			this.Widget<WindowController>(space.Window).SetVisible(space.Id === id || (space.Id === "edit" && this._drawerOverTool));
 			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === id;
 		}
+		document.querySelector(".win-root")?.classList.toggle("editor-browser-over-tool", this._drawerOverTool);
 		const pluginOn = plugin !== null;
 		this.Widget<WindowController>("PluginSpace").SetVisible(pluginOn);
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
@@ -583,6 +736,7 @@ export class EditorForm extends Form {
 		const save = this.Menu.Find("save-code");
 		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneDocuments.Current);
 		this.Status(plugin?.Label ?? selected!.Label);
+		if (this._contentDrawer) this.QueueContentTitlebarInternal();
 	}
 
 	/** Hides the centered buttons while Editor is the only workspace left on. */
@@ -608,6 +762,8 @@ export class EditorForm extends Form {
 	public OpenPreferences(kind: "Editor" | "Project"): Preferences {
 		return new Preferences(this.Document, kind, {
 			FontSize: Number(this.Settings.Get("Editor.FontSize", 14)),
+			UiScale: Number(this.Settings.Get("Editor.UiScale", 100)) || 100,
+			Keymap: JSON.stringify(this._keymap),
 			Palette: [
 				{ Id: "Design", Label: "UI Designer", On: this.WorkspaceOn("design") },
 				{ Id: "Code", Label: "Code", On: this.WorkspaceOn("code") },
@@ -616,12 +772,17 @@ export class EditorForm extends Form {
 			LoadPlugins: (content) => this.LoadProjectPlugins(content),
 			Plugins: () => this.PluginPreferences(),
 			TogglePlugin: (id, enabled) => this.SetPluginEnabled(id, enabled),
-			SaveEditor: async (font, palette) => {
+			SaveEditor: async (font, scale, palette, keymap) => {
 				this.Settings.Set("Editor.FontSize", font);
+				this.Settings.Set("Editor.UiScale", scale);
+				this.Settings.Set("Editor.Keymap", keymap);
+				this._keymap = ReadKeymap(keymap);
 				this.Settings.Set("Editor.Workspace.Design", palette["Design"] === true);
 				this.Settings.Set("Editor.Workspace.Code", palette["Code"] === true);
 				for (const plugin of PluginCatalog) this.Settings.Set(`Editor.ToolPalette.${plugin.Id}`, palette[plugin.Id] === true);
-				this.ApplyFontSize(); this.ApplyWorkspaces();
+				this.ApplyFontSize(); this.ApplyUiScale(); this.ApplyWorkspaces();
+				this.Widget<ProjectProp>("ViewportHost").SetProp("keymap", JSON.stringify(this._keymap));
+				this.BuildMenu(this.ThemeIndex());
 				await this.Settings.Flush();
 			},
 		});
@@ -631,6 +792,11 @@ export class EditorForm extends Form {
 		const size = Math.max(11, Math.min(24, Number(this.Settings.Get("Editor.FontSize", 14)) || 14));
 		document.documentElement.style.setProperty("--editor-font-size", `${size}px`);
 		this.Widget<ProjectProp>("CodeHost").SetProp("fontSize", String(size));
+	}
+
+	private ApplyUiScale(): void {
+		const percent = Math.max(50, Math.min(200, Number(this.Settings.Get("Editor.UiScale", 100)) || 100));
+		document.documentElement.style.setProperty("--editor-ui-scale", String(percent / 100));
 	}
 
 	/** Palette visibility never determines whether a tool can be launched. */
@@ -1385,7 +1551,6 @@ export class EditorForm extends Form {
 	public ToggleConsole(): void {
 		this._console = !this._console;
 		this.SetConsoleVisible(this._console);
-		this.Widget<SplitController>("CenterSplit").SetWeights(this._console ? [0.52, 0.24, 0.24] : [0.58, 0.42, 0.05]);
 		this.Status(this._console ? "Console shown" : "Console hidden");
 		if (this._console) this.ScrollConsoleToLatest();
 	}
@@ -1458,9 +1623,20 @@ export class EditorForm extends Form {
 		});
 	}
 
+	/** A hidden console keeps a button row and gives its share of the column to the scene and browser. */
 	private SetConsoleVisible(visible: boolean): void {
 		this.Widget<TextBoxController>("PageConsole").SetVisible(visible);
 		this.Widget<ButtonController>("ClearConsole").SetVisible(visible);
+		document.documentElement.classList.toggle("editor-console-collapsed", !visible);
+		const split = this.Widget<SplitController>("CenterSplit");
+		const weights = [...split.Weights];
+		if (visible) {
+			if ((weights[2] ?? 0) <= 0) weights[2] = this._consoleWeight;
+		} else if ((weights[2] ?? 0) > 0) {
+			this._consoleWeight = weights[2] ?? this._consoleWeight;
+			weights[2] = 0;
+		} else return;
+		split.SetWeights(weights);
 	}
 
 	/** Stores the current dock under the next Layout name and checks it in View. */

@@ -17,6 +17,11 @@ export class PreferenceFile<T extends object> {
 		this._expected = text;
 	}
 	public get Dirty(): boolean { return this._expected === undefined || this.Text() !== this._expected; }
+	/** Puts the in-memory value back to the last text read from or written to disk. */
+	public Revert(): void {
+		if (this._expected === undefined) return;
+		this.Value = JSON.parse(this._expected) as T;
+	}
 	public async Save(): Promise<void> {
 		const text = this.Text();
 		this._check(text);

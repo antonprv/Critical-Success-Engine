@@ -107,6 +107,9 @@
 	color: inherit;
 	cursor: default;
 }
+.win-kit--classic.win-family--classic .win-button:not(:disabled) { box-shadow: inset -1px -1px var(--dark), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow), inset 2px 2px var(--light); }
+.win-kit--classic.win-family--classic .win-button:hover:not(:disabled) { background: var(--light); }
+.win-kit--classic.win-family--classic .win-button:active:not(:disabled),
 .win-kit--classic.win-family--classic .win-button--pressed { box-shadow: inset 1px 1px var(--dark), inset -1px -1px var(--hilight), inset 2px 2px var(--shadow), inset -2px -2px var(--light); padding: 1px 11px 0 13px; }
 .win-kit--classic.win-family--classic .win-button--default { outline: 2px solid var(--highlight, var(--dark)); outline-offset: -4px; font-weight: 600; }
 .win-kit--classic.win-family--classic .win-button--focused { outline: 1px dotted var(--dark); outline-offset: -4px; }
@@ -116,8 +119,10 @@
 	border-radius: 3px;
 	background: linear-gradient(180deg, #fff 0%, #ecebe6 86%, #d6d0c5 100%);
 }
+.win-kit--classic.win-family--luna .win-button:hover,
 .win-kit--classic.win-family--luna .win-button--hovered { box-shadow: inset 0 0 0 2px var(--hover); }
 .win-kit--classic.win-family--luna .win-button--focused, .win-kit--classic.win-family--luna .win-button--default { box-shadow: inset 0 0 0 2px var(--focus); }
+.win-kit--classic.win-family--luna .win-button:active,
 .win-kit--classic.win-family--luna .win-button--pressed { background: linear-gradient(180deg, #e3e2da 0%, #f2f1eb 100%); }
 
 .win-kit--classic.win-family--aero .win-button {
@@ -125,7 +130,9 @@
 	border-radius: 3px;
 	background: linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 51%, #cfcfcf 100%);
 }
+.win-kit--classic.win-family--aero .win-button:hover,
 .win-kit--classic.win-family--aero .win-button--hovered { border-color: #3c7fb1; background: linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 50%, #bee6fd 51%, #a7d9f5 100%); }
+.win-kit--classic.win-family--aero .win-button:active,
 .win-kit--classic.win-family--aero .win-button--pressed { border-color: #2c628b; background: linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 51%, #68b3db 100%); }
 .win-kit--classic.win-family--aero .win-button--default, .win-kit--classic.win-family--aero .win-button--focused { border-color: #3399ff; }
 
@@ -301,8 +308,8 @@
 .win-kit--classic .win-window__button--minimize::before { left: 4px; right: 6px; bottom: 3px; height: 2px; background: var(--dark); }
 .win-kit--classic .win-window__button--maximize::before { inset: 2px 3px 3px 3px; border: 1px solid var(--dark); border-top-width: 2px; }
 .win-kit--classic .win-window__button--restore::before { inset: 4px 6px 2px 2px; border: 1px solid var(--dark); border-top-width: 2px; }
-.win-kit--classic .win-window__button--close::before, .win-kit--classic .win-window__button--close::after { content: ""; position: absolute; left: calc(50% - 1px); top: calc(50% - 4.5px); width: 2px; height: 9px; background: var(--dark); transform: rotate(45deg); }
-.win-kit--classic .win-window__button--close::after { transform: rotate(-45deg); }
+.win-kit--classic .win-window__button--close::before, .win-kit--classic .win-window__button--close::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 8px; background: var(--dark); transform: translate(-50%, -50%) rotate(45deg); }
+.win-kit--classic .win-window__button--close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 .win-kit--classic .win-window__body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; padding: 6px; }
 .win-kit--classic .win-window__body > .win-statusbar { margin: auto -6px -6px; }
 .win-kit--classic .win-window__resize { position: absolute; z-index: 2; }

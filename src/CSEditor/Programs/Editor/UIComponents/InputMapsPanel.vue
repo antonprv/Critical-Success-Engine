@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { computed, defineComponent, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
+import { CodeFromLabel, EnglishKey } from "@cse/ui";
 import { PadAxes, PadButtons, type ActionDefinition } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import { InputMapsModel, type BindingRow, type InputDraft } from "../Source/InputMapsModel";
 import PreferenceText from "./PreferenceText.vue";
@@ -46,7 +47,7 @@ export default defineComponent({
 		const say = (text: string): void => { emit("message", text); };
 		const capture = (code: string): void => {
 			if (!recording) return;
-			model.value.SetBinding(recording.action, recording.row, code); cancel(); notify(); say(`Recorded ${code}.`);
+			model.value.SetBinding(recording.action, recording.row, code); cancel(); notify(); say(`Recorded ${EnglishKey(code)}.`);
 		};
 		const pressedPads = (): string[] => {
 			const codes: string[] = [];
@@ -77,7 +78,7 @@ export default defineComponent({
 		window.addEventListener("pointerdown", (event) => { if (recording) { event.preventDefault(); event.stopImmediatePropagation(); capture(`Mouse${event.button}`); } }, { capture: true, signal: controller.signal });
 		window.addEventListener("blur", () => { if (recording) { cancel(); say("Recording cancelled."); } }, { signal: controller.signal });
 		onBeforeUnmount(() => { cancel(); controller.abort(); });
-		return { model, filter, eventFilter, visible, key, notify, edit, act, record, renaming, rename, BindingDevice, BindingOptions, Devices };
+		return { model, filter, eventFilter, visible, key, notify, edit, act, record, renaming, rename, BindingDevice, BindingOptions, Devices, EnglishKey, CodeFromLabel };
 	},
 });
 </script>
@@ -122,7 +123,7 @@ export default defineComponent({
 							</div>
 							<div v-for="row in model.Rows(action.Default)" :key="`${row.Kind}-${row.Index}`" class="input-maps-panel__binding">
 								<PreferenceCombo :value="BindingDevice(row.Code)" :options="Devices" :label="`Device ${action.Name} ${row.Kind} ${row.Index + 1}`" @change="act(() => model.SetBinding(action, row, $event === 'Mouse' ? 'Mouse0' : $event === 'Joystick' ? 'Pad:A' : 'Space'))" />
-								<PreferenceText v-if="BindingDevice(row.Code) === 'Keyboard'" :value="row.Code" :label="`Binding ${action.Name} ${row.Kind} ${row.Index + 1}`" placeholder="Press Record or enter a key…" @change="act(() => model.SetBinding(action, row, $event))" />
+								<PreferenceText v-if="BindingDevice(row.Code) === 'Keyboard'" :value="EnglishKey(row.Code)" :label="`Binding ${action.Name} ${row.Kind} ${row.Index + 1}`" placeholder="Press Record or enter a key…" @change="act(() => model.SetBinding(action, row, CodeFromLabel($event)))" />
 								<PreferenceCombo v-else :value="row.Code" :options="BindingOptions(BindingDevice(row.Code))" :label="`Binding ${action.Name} ${row.Kind} ${row.Index + 1}`" @change="act(() => model.SetBinding(action, row, $event))" />
 								<PreferenceButton label="Record" :aria-label="`Record ${action.Name} ${row.Kind} ${row.Index + 1}`" @click="record(action, row)" />
 								<PreferenceButton label="×" class="input-maps-panel__icon" :aria-label="`Remove binding ${action.Name} ${row.Kind} ${row.Index + 1}`" title="Remove binding" @click="act(() => model.RemoveBinding(action, row))" />
@@ -149,9 +150,13 @@ export default defineComponent({
 .input-maps-panel__name input { max-width: 360px; }
 .input-maps-panel__file-bar, .input-maps-panel__action-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .input-maps-panel__file-bar strong { flex: 1; overflow-wrap: anywhere; }
-.input-maps-panel details { border-bottom: 1px solid var(--kit-line, var(--bb-line, var(--shadow))); padding-bottom: 8px; margin-bottom: 8px; }
-.input-maps-panel summary { padding: 4px 8px; cursor: pointer; background: var(--bb-bar, var(--kit-surface, var(--face))); font-weight: 600; }
-.input-maps-panel__action > summary { display: list-item; position: relative; min-height: 24px; padding-right: 64px; }
+.input-maps-panel details { border: 1px solid var(--kit-line, var(--bb-line, var(--shadow))); border-radius: 8px; margin-bottom: 8px; background: var(--kit-field, var(--bb-field, transparent)); }
+.input-maps-panel summary { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; cursor: pointer; list-style: none; background: var(--bb-hover, var(--kit-panel, var(--face))); font-weight: 600; border-radius: 8px; user-select: none; }
+.input-maps-panel summary::-webkit-details-marker { display: none; }
+.input-maps-panel summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 160ms ease; }
+.input-maps-panel details[open] > summary::before { transform: rotate(45deg); }
+.input-maps-panel summary:hover, .input-maps-panel summary:focus-visible { background: color-mix(in srgb, var(--kit-ink, currentColor) 10%, var(--bb-hover, var(--kit-panel, var(--face)))); outline: 1px solid var(--kit-line, transparent); outline-offset: -1px; }
+.input-maps-panel__action > summary { position: relative; padding-right: 64px; }
 .input-maps-panel__header-actions { position: absolute; right: 4px; top: 0; display: flex; gap: 4px; }
 .input-maps-panel .win-button { min-width: 0; min-height: 24px; height: 24px; padding: 0 8px; }
 .input-maps-panel .input-maps-panel__icon { width: 24px; padding: 0; display: inline-flex; justify-content: center; align-items: center; }

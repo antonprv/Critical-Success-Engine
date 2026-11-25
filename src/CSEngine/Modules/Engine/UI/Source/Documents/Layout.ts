@@ -115,12 +115,36 @@ export function SerializeLayout(layout: UiLayout): string {
 
 const Modifiers = ["Ctrl", "Alt", "Shift", "Meta"] as const;
 
-/** Keys a shortcut can end with besides a single character (KeyboardEvent.key's names). */
-const NamedKeys = new Set(["Enter", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ContextMenu", ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`)]);
+/** Keys a shortcut can end with besides a single character. Names are the physical key, in English. */
+const NamedKeys = new Set(["Enter", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ContextMenu", "NumpadAdd", "NumpadSubtract", "NumpadMultiply", "NumpadDivide", "NumpadEnter", "NumpadDecimal", ...Array.from({ length: 10 }, (_, i) => `Numpad${i}`), ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`)]);
+
+const Symbols: Record<string, string> = {
+	Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'",
+	Comma: ",", Period: ".", Slash: "/", Backquote: "`",
+};
+
+/** The English name of a physical key (`KeyW` is W on every keyboard layout). */
+export function EnglishKey(code: string): string {
+	if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+	if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+	if (Symbols[code]) return Symbols[code];
+	if (NamedKeys.has(code)) return code;
+	return code;
+}
+
+/** A stored binding code. A typed English label (`W`, `1`, `Space`) becomes the physical code. */
+export function CodeFromLabel(label: string): string {
+	const text = label.trim();
+	if (/^[A-Za-z]$/.test(text)) return `Key${text.toUpperCase()}`;
+	if (/^[0-9]$/.test(text)) return `Digit${text}`;
+	const symbol = Object.entries(Symbols).find(([, name]) => name === text);
+	if (symbol) return symbol[0];
+	return text;
+}
 
 /**
- * A shortcut in its one written form ("Ctrl+Shift+S", "F5", "Escape"): modifiers in a fixed order, then the key as
- * KeyboardEvent.key names it (a letter in capitals); null when it isn't one.
+ * A shortcut in its one written form ("Ctrl+Shift+S", "F5", "Escape"): modifiers in a fixed order, then the key in
+ * English; null when it isn't one.
  */
 export function ParseHotkey(text: string): string | null {
 	const parts = text.split("+").map((part) => part.trim()).filter(Boolean);
@@ -134,10 +158,15 @@ export function ParseHotkey(text: string): string | null {
 	return [...Modifiers.filter((modifier) => modifiers.includes(modifier)), name].join("+");
 }
 
-/** The shortcut a key press makes, in ParseHotkey's form. */
-export function HotkeyOf(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">): string {
+/** The shortcut a key press makes, in ParseHotkey's form. The physical code wins over the layout's character. */
+export function HotkeyOf(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey"> & { code?: string }): string {
 	const pressed = { Ctrl: event.ctrlKey, Alt: event.altKey, Shift: event.shiftKey, Meta: event.metaKey };
-	const key = event.key === " " ? "Space" : event.key.length === 1 ? event.key.toUpperCase() : event.key;
+	const fromCode = event.code && event.code !== "Unidentified" ? EnglishKey(event.code) : "";
+	const key = fromCode && fromCode !== event.code ? fromCode
+		: fromCode && NamedKeys.has(fromCode) ? fromCode
+		: event.key === " " ? "Space"
+		: event.key.length === 1 && /[a-zA-Z0-9]/.test(event.key) ? event.key.toUpperCase()
+		: fromCode || event.key;
 	return [...Modifiers.filter((modifier) => pressed[modifier]), key].join("+");
 }
 

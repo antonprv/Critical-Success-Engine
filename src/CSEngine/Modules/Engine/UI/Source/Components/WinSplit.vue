@@ -67,6 +67,7 @@ export default defineComponent({
 			const vnodes = SlotNodes(slots.default?.() ?? []);
 			const open = children.map((child, index) => ({ child, vnode: vnodes[index], index })).filter((entry) => entry.vnode && BranchShown(props.document, entry.child));
 			const weights = c.Weights;
+			const shown = open.reduce((sum, entry) => sum + (weights[entry.index] ?? 1), 0) || 1;
 			const panes: VNode[] = [];
 			open.forEach((entry, place) => {
 				if (place > 0) panes.push(h("div", {
@@ -74,7 +75,8 @@ export default defineComponent({
 					role: "separator",
 					onPointerdown: (event: PointerEvent) => OnSash(event, place - 1, open[place - 1]!.index, entry.index),
 				}));
-				panes.push(h("div", { class: "win-split__pane", style: { flex: `${weights[entry.index] ?? 1} 1 0` } }, [entry.vnode]));
+				const share = (weights[entry.index] ?? 1) / shown;
+				panes.push(h("div", { class: "win-split__pane", style: { flex: `${share} 1 0` } }, [entry.vnode]));
 			});
 			return h("div", { class: ["win-split", props.node.Props["Axis"] === "vertical" ? "win-split--vertical" : "win-split--horizontal"] }, panes);
 		};

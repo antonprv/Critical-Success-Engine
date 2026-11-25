@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld("cse", {
 		PickProjectFile: () => Call(ProjectChannels.PickProjectFile),
 		Register: (file: string) => Call(ProjectChannels.Register, file),
 		OpenInDesigner: (file: string) => Call(ProjectChannels.OpenInDesigner, file),
+		OpenInEditor: (file: string) => Call(ProjectChannels.OpenInEditor, file),
 		RunModes: (file: string) => Call(ProjectChannels.RunModes, file),
 		Run: (file: string, mode: string) => Call(ProjectChannels.Run, file, mode),
 		PrepareGamePreview: (file: string) => Call<string>(ProjectChannels.PrepareGamePreview, file),

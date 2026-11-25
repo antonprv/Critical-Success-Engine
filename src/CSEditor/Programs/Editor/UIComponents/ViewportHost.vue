@@ -5,6 +5,7 @@ import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source
 import type { GizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
+import { PhysicalCode, Pressed, ReadKeymap } from "../Source/EditorKeymap";
 import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
@@ -22,6 +23,7 @@ const ViewportHost = defineComponent({
 		selected: { type: String, default: "", ui: "Selected" },
 		cameraRequest: { type: String, default: "" },
 		canPaste: { type: Boolean, default: false },
+		keymap: { type: String, default: "", ui: "Keymap" },
 		livePoses: { type: String, default: "[]" },
 	},
 	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap", "interaction"],
@@ -251,32 +253,34 @@ const ViewportHost = defineComponent({
 				},
 				onKeydown: (event: KeyboardEvent) => {
 					if (!props.active || event.defaultPrevented) return;
-					if (event.shiftKey && event.code === "Tab") { event.preventDefault(); emit("toggleSnap"); return; }
+					const code = PhysicalCode(event);
+					const map = ReadKeymap(props.keymap);
+					if (Pressed(map, "toggle-snap", event)) { event.preventDefault(); emit("toggleSnap"); return; }
 					if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-						const tools: Record<string, GizmoMode> = { Digit1: "select", Digit2: "move", Digit3: "rotate", Digit4: "scale", Digit5: "freeflow", KeyQ: "select", KeyW: "move", KeyE: "rotate", KeyR: "scale" };
-						const tool = tools[event.code];
-						if (tool && (props.tool !== "freeflow" || event.code.startsWith("Digit"))) {
+						const digits: Record<string, GizmoMode> = { Digit1: "select", Digit2: "move", Digit3: "rotate", Digit4: "scale", Digit5: "freeflow" };
+						const named = (["select", "move", "rotate", "scale", "freeflow"] as const).find((id) => Pressed(map, id, event));
+						const tool = named ?? digits[code];
+						if (tool && (props.tool !== "freeflow" || code.startsWith("Digit"))) {
 							event.preventDefault(); emit("tool", tool); return;
 						}
-						if (event.code === "Space" && props.tool !== "freeflow") {
+						if (Pressed(map, "cycle-tool", event) && props.tool !== "freeflow") {
 							emit("tool", props.tool === "move" ? "rotate" : props.tool === "rotate" ? "scale" : "move");
 							event.preventDefault(); return;
 						}
 					}
-					if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+					if (code === "ContextMenu" || (event.shiftKey && code === "F10")) {
 						context.Open(event, Boolean(props.selected), props.canPaste);
 						return;
 					}
-					if (event.code === "KeyF" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+					if (Pressed(map, "frame", event)) {
 						event.preventDefault();
 						frame(true);
 						return;
 					}
-					if (!(event.ctrlKey || event.metaKey)) return;
-					if (event.code === "KeyZ" || event.code === "KeyY") {
-						event.preventDefault();
-						emit(event.code === "KeyY" || event.shiftKey ? "redo" : "undo");
+					if (Pressed(map, "redo", event) || ((event.ctrlKey || event.metaKey) && code === "KeyZ" && event.shiftKey)) {
+						event.preventDefault(); emit("redo"); return;
 					}
+					if (Pressed(map, "undo", event)) { event.preventDefault(); emit("undo"); }
 				},
 			}),
 			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
@@ -307,7 +311,6 @@ const ViewportHost = defineComponent({
 						])),
 				]) : null,
 				context.Render(),
-				props.active && visible.some((mark) => !mark.Size) ? h("p", { class: "editor-viewport__proxy" }, "Some selection outlines are approximate.") : null,
 				note.value || limitation ? h("p", { class: "editor-viewport__note", role: "status" }, note.value || limitation) : null,
 			]);
 		};
@@ -322,7 +325,6 @@ export default ViewportHost;
 .editor-viewport__canvas { width: 100%; height: 100%; display: block; }
 .editor-viewport__canvas:focus { outline: none; }
 .editor-viewport__gizmo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.editor-viewport__proxy { position: absolute; left: 8px; top: 8px; margin: 0; padding: 4px 8px; background: var(--kit-panel, var(--face, #fff)); color: var(--kit-ink, var(--text, #000)); pointer-events: none; }
 .editor-viewport {
 	--viewport-sky: color-mix(in srgb, var(--kit-surface, var(--face, #dbe4eb)) 80%, #9bbdde);
 	--viewport-ground: color-mix(in srgb, var(--kit-panel, var(--face, #e5e5e5)) 80%, #adb9c3);

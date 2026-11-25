@@ -155,6 +155,8 @@ describe("editor session", () => {
 		expect(ClassifyProject(["Content/A.mesh", "Source/A.ts", "readme.md"], "CH").Source).toEqual(["Source/A.ts"]);
 		expect(ProjectDescriptorPath(["nested/wrong.cseproject", "right.cseproject"])).toBe("right.cseproject");
 		expect(ProjectDescriptorPath(["one.cseproject", "two.cseproject"])).toBeNull();
+		expect(ProjectDescriptorPath(["one.cseproject", "two.cseproject"], "two.cseproject")).toBe("two.cseproject");
+		expect(ProjectDescriptorPath(["one.cseproject"], "../one.cseproject")).toBeNull();
 		expect(ProjectDescriptorPath(["nested\\wrong.cseproject"])).toBeNull();
 		expect(SceneEntities("Ent(\"Lift\", [])\nStaticBox(\"Floor\", [1])\nEnt(`Coin ${index}`, [])")).toEqual(["Lift", "Floor"]);
 		expect(SceneOutline("Ent(\"Lift\", [Comp(MeshRenderer, { a: 1 }), CSharp(\"StreakTracker\", { s: 3 })])")).toEqual([{

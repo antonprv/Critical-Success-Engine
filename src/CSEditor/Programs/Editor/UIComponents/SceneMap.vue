@@ -3,6 +3,7 @@
 import { defineComponent, h, type ComponentPublicInstance } from "vue";
 import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import { PhysicalCode } from "../Source/EditorKeymap";
 
 /** Top view of entity positions. Blender X grows right, Y grows up. This is not the render viewport. */
 const SceneMap = defineComponent({
@@ -41,59 +42,60 @@ const SceneMap = defineComponent({
 		};
 		const onDragover = (event: DragEvent) => event.preventDefault();
 		const onKeydown = (event: KeyboardEvent) => {
-			if (event.key === "Delete" || event.key === "Backspace") {
+			const code = PhysicalCode(event);
+			if (code === "Delete" || code === "Backspace") {
 				event.preventDefault();
 				emit("delete");
 				return;
 			}
-			if (event.key === "Insert") {
+			if (code === "Insert") {
 				event.preventDefault();
 				emit("create");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d") {
+			if ((event.ctrlKey || event.metaKey) && code === "KeyD") {
 				event.preventDefault();
 				emit("duplicate");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+			if ((event.ctrlKey || event.metaKey) && code === "KeyZ") {
 				event.preventDefault();
 				emit(event.shiftKey ? "redo" : "undo");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+			if ((event.ctrlKey || event.metaKey) && code === "KeyY") {
 				event.preventDefault();
 				emit("redo");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+			if ((event.ctrlKey || event.metaKey) && (code === "ArrowUp" || code === "ArrowDown")) {
 				event.preventDefault();
-				emit("order", event.key === "ArrowUp" ? "-1" : "1");
+				emit("order", code === "ArrowUp" ? "-1" : "1");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
+			if ((event.ctrlKey || event.metaKey) && code === "KeyC") {
 				event.preventDefault();
 				emit("copy");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "x") {
+			if ((event.ctrlKey || event.metaKey) && code === "KeyX") {
 				event.preventDefault();
 				emit("cut");
 				return;
 			}
-			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
+			if ((event.ctrlKey || event.metaKey) && code === "KeyV") {
 				event.preventDefault();
 				emit("paste");
 				return;
 			}
-			if (!event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1) {
+			if (!event.ctrlKey && !event.altKey && !event.metaKey && /^Key[A-Z]$/.test(code)) {
 				let names: string[] = [];
 				try {
 					names = shownMarks().map((mark) => mark.Name);
 				} catch {
 					names = [];
 				}
-				const letter = event.key.toLocaleLowerCase();
+				const letter = code.slice(3).toLowerCase();
 				const start = names.indexOf(props.selected);
 				for (let offset = 1; offset <= names.length; offset++) {
 					const name = names[(Math.max(0, start) + offset) % names.length];
@@ -104,12 +106,12 @@ const SceneMap = defineComponent({
 					}
 				}
 			}
-			const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
-			const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
+			const horizontal = code === "ArrowLeft" || code === "ArrowRight";
+			const vertical = code === "ArrowUp" || code === "ArrowDown";
 			if (event.ctrlKey || event.metaKey || (!horizontal && !vertical)) return;
 			event.preventDefault();
 			const step = event.shiftKey ? 0.1 : 1;
-			const negative = event.key === "ArrowLeft" || event.key === "ArrowDown";
+			const negative = code === "ArrowLeft" || code === "ArrowDown";
 			emit("nudge", JSON.stringify({ Axis: horizontal ? "x" : "y", Delta: negative ? -step : step }));
 		};
 		return () => {

@@ -634,19 +634,20 @@ function listen(
 			return;
 		}
 		if (gizmo?.FreeKey(event)) { event.preventDefault(); event.stopImmediatePropagation(); return; }
-		if (event.key === "Escape" && drag) {
+		const code = event.code && event.code !== "Unidentified" ? event.code : event.key === " " ? "Space" : event.key === "-" || event.key === "_" ? "Minus" : event.key === "=" || event.key === "+" ? "Equal" : event.key;
+		if ((code === "Escape" || event.key === "Escape") && drag) {
 			event.preventDefault();
 			event.stopPropagation();
 			abort();
 			return;
 		}
 		const panKey = event.shiftKey;
-		if (event.key === "ArrowLeft") { event.preventDefault(); if (panKey) change.pan(-0.5, 0); else change.orbit(0.08, 0); }
-		else if (event.key === "ArrowRight") { event.preventDefault(); if (panKey) change.pan(0.5, 0); else change.orbit(-0.08, 0); }
-		else if (event.key === "ArrowUp") { event.preventDefault(); if (panKey) change.pan(0, 0.5); else change.orbit(0, -0.08); }
-		else if (event.key === "ArrowDown") { event.preventDefault(); if (panKey) change.pan(0, -0.5); else change.orbit(0, 0.08); }
-		else if (event.key === "-" || event.key === "_") { event.preventDefault(); change.zoom(1.1); }
-		else if (event.key === "+" || event.key === "=") { event.preventDefault(); change.zoom(0.9); }
+		if (code === "ArrowLeft") { event.preventDefault(); if (panKey) change.pan(-0.5, 0); else change.orbit(0.08, 0); }
+		else if (code === "ArrowRight") { event.preventDefault(); if (panKey) change.pan(0.5, 0); else change.orbit(-0.08, 0); }
+		else if (code === "ArrowUp") { event.preventDefault(); if (panKey) change.pan(0, 0.5); else change.orbit(0, -0.08); }
+		else if (code === "ArrowDown") { event.preventDefault(); if (panKey) change.pan(0, -0.5); else change.orbit(0, 0.08); }
+		else if (code === "Minus" || code === "NumpadSubtract") { event.preventDefault(); change.zoom(1.1); }
+		else if (code === "Equal" || code === "NumpadAdd") { event.preventDefault(); change.zoom(0.9); }
 	};
 	const keyUp = (event: KeyboardEvent): void => { keys.delete(event.code); };
 	const menu = (event: Event): void => {

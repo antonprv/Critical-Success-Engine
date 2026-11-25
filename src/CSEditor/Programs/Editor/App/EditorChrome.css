@@ -11,13 +11,20 @@
 [data-name="PreferencesWindow"] .win-layout__node--window { pointer-events: none; }
 [data-name="PreferencesWindow"] .win-layout__node--window > .win-window { pointer-events: auto; }
 [data-name="PreferencesWindow"] [data-name="Categories"] { border-right: 1px solid var(--kit-line, var(--bb-line, var(--shadow))); }
-[data-name="PreferencesWindow"] :is([data-name="EditorPage"], [data-name="PalettePage"], [data-name="GraphicsPage"], [data-name="InputPage"]) .win-window__body { overflow: auto; }
+[data-name="PreferencesWindow"] :is([data-name="EditorPage"], [data-name="PalettePage"], [data-name="KeymapPage"], [data-name="GraphicsPage"], [data-name="InputPage"]) .win-window__body { overflow: auto; }
 [data-name="PreferencesWindow"] :is([data-name="InputPage"], [data-name="PluginsPage"]) .win-window__body { overflow: hidden; }
 [data-name="PreferencesWindow"] .win-layout__label { font-size: var(--editor-font-size, 14px) !important; }
 .win-root .win-listview__cell { font-size: var(--editor-font-size, 14px); }
 [data-name="PreferencesWindow"] .win-spinner { width: 100%; }
 [data-name="PreferencesWindow"] .win-spinner__edit { flex: 1; min-width: 0; }
+[data-name="PreferencesWindow"] :is(.win-textbox, .win-spinner__edit) { outline: none; }
+[data-name="PreferencesWindow"] :is(.win-textbox, .win-spinner__edit):focus {
+	outline: none;
+	border-bottom-color: var(--bb-primary, var(--kit-primary, #4338ca));
+	box-shadow: inset 0 -1px 0 var(--bb-primary, var(--kit-primary, #4338ca));
+}
 [data-name="PreferencesWindow"] [data-name="Feedback"] { white-space: normal; overflow: auto; }
+.cse-program { zoom: var(--editor-ui-scale, 1); }
 .cse-program .win-dialog-host__modal { pointer-events: auto; }
 .win-dialog-host__modal:has([data-name="PreferencesRoot"], [data-name="ToolRoot"]) { background: #0006; }
 
@@ -131,7 +138,6 @@
 	z-index: 2;
 	background: var(--kit-panel, var(--face, #27313e));
 }
-[data-name="ViewportHost"] .editor-viewport__proxy { color: var(--kit-ink, var(--text, #000)); }
 .editor-designer-host .win-designer-root { height: 100%; }
 .win-root :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) > .win-window > .win-window__titlebar,
 .editor-designer-host .win-dock__panel > .win-dock__title {
@@ -187,7 +193,18 @@
 [data-name="ConsoleDock"] > .win-window,
 [data-name="ConsoleDock"] > .win-window > .win-window__body,
 [data-name="ConsoleBar"] > .win-bar { background: transparent; box-shadow: none; }
-.win-split__pane:has(> [data-name="ConsoleDock"] [data-name="PageConsole"][style*="display: none"]) { flex: 0 0 32px !important; }
+html.editor-console-collapsed .win-split__pane:has(> [data-name="ConsoleDock"]) {
+	flex: 0 0 32px !important;
+	height: 32px !important;
+	max-height: 32px !important;
+	min-height: 0 !important;
+	overflow: hidden !important;
+}
+html.editor-console-collapsed .win-splitter:has(+ .win-split__pane > [data-name="ConsoleDock"]) { display: none; }
+html.editor-console-collapsed [data-name="ConsoleDock"],
+html.editor-console-collapsed [data-name="ConsoleDock"] > .win-window,
+html.editor-console-collapsed [data-name="ConsoleDock"] > .win-window > .win-window__body { height: 32px !important; max-height: 32px !important; min-height: 0 !important; overflow: hidden !important; }
+.win-split--vertical:not(:has([data-name="ContentWindow"] > .win-window)) > .win-split__pane:has(> [data-name="PreviewSplit"]) { flex-grow: 1 !important; }
 .win-splitter:has(+ .win-split__pane > [data-name="ConsoleDock"] [data-name="PageConsole"][style*="display: none"]) { display: none; }
 .win-kit--babylon :is([data-name="GraphWindow"], [data-name="WorkWindow"], [data-name="InspectorWindow"], [data-name="ContentWindow"]) {
 	background: transparent;
@@ -299,12 +316,45 @@
 	background: color-mix(in srgb, var(--kit-ink) 8%, var(--kit-panel));
 }
 [data-name="BrowserBar"] > .win-bar {
-	align-items: end;
-	padding: 0 8px;
+	align-items: center;
+	padding: 4px 8px;
 	gap: 4px;
 	border-bottom: 1px solid var(--kit-line, var(--shadow));
 	overflow: visible;
 }
+.editor-browser-drawer .win-split__pane:has(> [data-name="ContentWindow"]) { flex: 0 0 0px !important; min-height: 0 !important; overflow: visible !important; }
+.editor-browser-drawer .win-split--vertical > .win-split__pane:has(> [data-name="PreviewSplit"]) { flex: 1 1 0px !important; }
+.editor-browser-over-tool .win-split__pane:has(> [data-name="EditSpace"]) { flex: 0 0 0px !important; width: 0 !important; min-width: 0 !important; overflow: hidden !important; }
+.editor-browser-over-tool .win-split__pane:has(> :is([data-name="DesignSpace"], [data-name="CodeSpace"], [data-name="PluginSpace"])) { flex: 1 1 0px !important; }
+.editor-browser-over-tool [data-name="EditSpace"] { visibility: hidden !important; }
+.editor-browser-over-tool [data-name="EditSpace"] > .win-window { transform: none !important; filter: none !important; backdrop-filter: none !important; contain: none !important; }
+.editor-browser-over-tool [data-name="ContentWindow"] { visibility: visible !important; }
+/* A closed dock window leaves its layout node behind. Drop that pane so the neighbours take its space. */
+.win-split__pane:has(> .win-layout__node--window:not(:has(> .win-window))) { display: none; }
+.win-layout__node--window > .win-window > .win-window__body > .win-layout__container { flex: 1 1 auto; min-height: 0; }
+[data-name="BtnContentBrowser"] { width: auto !important; }
+[data-name="BtnContentBrowser"] .win-button { min-width: 0; height: 24px; padding: 0 10px; }
+.editor-browser-fold { display: inline-flex; align-items: center; justify-content: center; }
+.editor-browser-fold svg { display: block; }
+.editor-browser-pin { display: inline-flex; align-items: center; justify-content: center; }
+.editor-browser-pin svg { display: block; }
+.win-kit--classic .editor-browser-drawer [data-name="ContentWindow"] { animation-name: win-fade-in; }
+.editor-browser-drawer .win-split__pane > [data-name="ContentWindow"].win-layout__node {
+	position: fixed !important;
+	left: 12px !important;
+	right: 12px !important;
+	bottom: 12px !important;
+	top: auto !important;
+	width: auto !important;
+	height: min(360px, 46vh) !important;
+	min-height: 220px !important;
+	max-height: min(360px, 46vh) !important;
+	flex: none !important;
+	z-index: 80 !important;
+	box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+	animation: editor-drawer-in var(--win-normal, 167ms) var(--win-ease-out, ease-out);
+}
+@keyframes editor-drawer-in { from { transform: translateY(28px); opacity: 0; } }
 [data-name="BrowserBar"] .win-bar .win-button {
 	min-height: 0;
 	height: 24px;
@@ -446,6 +496,46 @@
 .win-kit--classic .editor-inspector__heading { background: var(--light); border-radius: 0; }
 .win-kit--classic .editor-inspector .editor-inspector__fields input:not([type="checkbox"]) { border-radius: 0; }
 .editor-inspector__transform-actions .win-button { min-width: 0; min-height: 24px; padding: 0 8px; }
+.editor-preferences-window .win-window__titlebar > :is([data-name="SavePreferences"], [data-name="ResetPreferences"]) {
+	position: relative !important;
+	inset: auto !important;
+	width: auto !important;
+	min-width: 72px;
+	height: 24px !important;
+	flex: 0 0 auto;
+	align-self: center;
+	margin: 0 0 0 8px !important;
+}
+.editor-preferences-window .win-window__titlebar > .win-window__button--close { margin-left: 8px; }
+.editor-preferences-window .win-window__titlebar > :is([data-name="SavePreferences"], [data-name="ResetPreferences"]) > .win-button,
+[data-name="PreferencesWindow"] :is([data-name="SavePreferences"], [data-name="ResetPreferences"]) > .win-button {
+	min-width: 72px;
+	min-height: 0;
+	height: 24px;
+	padding: 0 12px;
+	line-height: 22px;
+}
+.win-kit--classic.win-family--classic .editor-preferences-window .win-window__titlebar > :is([data-name="SavePreferences"], [data-name="ResetPreferences"]) {
+	height: 16px !important;
+	min-width: 64px;
+	margin-left: 4px !important;
+}
+.win-kit--classic.win-family--classic .editor-preferences-window .win-window__titlebar > :is([data-name="SavePreferences"], [data-name="ResetPreferences"]) > .win-button {
+	height: 16px;
+	min-width: 64px;
+	padding: 0 8px;
+	line-height: 14px;
+	border-radius: 0;
+}
+.win-kit--classic.win-family--classic [data-name="PreferencesWindow"] :is([data-name="SavePreferences"], [data-name="ResetPreferences"]) > .win-button { border-radius: 0; }
+[data-name="PreferencesWindow"] [data-name="Categories"] .win-listview__column { height: 28px; padding: 0 10px; }
+[data-name="PreferencesWindow"] [data-name="Categories"] .win-listview__cell { min-height: 28px; padding: 4px 10px; }
+.win-layout__node--window > .win-window > .win-window__body { position: relative; flex: 1 1 auto; min-height: 0; gap: 0; }
+.win-layout__node--window > .win-window > .win-window__body > .win-layout__container { position: absolute; inset: 0; height: auto; }
+[data-name="PreferencesWindow"] { user-select: none; }
+[data-name="PreferencesWindow"] :is(input, textarea) { user-select: text; }
+[data-name="PreferencesWindow"] .win-window-enter-active { animation: win-fade-in var(--win-normal, 167ms) var(--win-ease-out, ease-out); }
+[data-name="PreferencesWindow"] .win-window-leave-active { animation: win-fade-out var(--win-fast, 83ms) linear forwards; }
 .editor-scene-menu { position: fixed; z-index: 3000; display: grid; min-width: 144px; }
 .editor-scene-menu button { text-align: start; font: inherit; color: inherit; background: transparent; border: 0; }
 .editor-scene-menu button:disabled { opacity: .55; }

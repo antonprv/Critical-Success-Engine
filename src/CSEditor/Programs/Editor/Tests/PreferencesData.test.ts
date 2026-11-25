@@ -8,13 +8,14 @@ import { ParseLayout, ProjectWidgets } from "@cse/ui";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
+import KeymapPanel from "../UIComponents/KeymapPanel.vue";
 import editorPreferences from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectPreferences from "../Content/UI/ProjectPreferences.ui.json?raw";
 
 afterEach(() => vi.unstubAllGlobals());
 
 it("loads both preference documents through the shared designer parser", () => {
-	expect(ParseLayout(editorPreferences).Name).toBe("Editor Preferences");
+	expect(ParseLayout(editorPreferences, ProjectWidgets({ "KeymapPanel.vue": { default: KeymapPanel } })).Name).toBe("Editor Preferences");
 	expect(ParseLayout(projectPreferences, ProjectWidgets({ "PreferencesTabs.vue": { default: PreferencesTabs }, "InputMapsPanel.vue": { default: InputMapsPanel }, "ProjectPluginsPanel.vue": { default: ProjectPluginsPanel } })).Name).toBe("Project Preferences");
 });
 
@@ -29,6 +30,10 @@ it("preserves unknown input fields and the original text until an action is edit
 	}));
 	const file = InputFile("Content/Input/Game.input.json");
 	await file.Load();
+	expect(file.Dirty).toBe(false);
+	file.Value.ActionMaps[0]!.Actions[0]!.Default.Keyboard[0] = "KeyJ";
+	file.Revert();
+	expect(file.Value.ActionMaps[0]!.Actions[0]!.Default.Keyboard[0]).toBe("Space");
 	expect(file.Dirty).toBe(false);
 	file.Value.ActionMaps[0]!.Actions[0]!.Default.Keyboard[0] = "KeyJ";
 	await file.Save();
@@ -54,4 +59,12 @@ it("rejects duplicate actions, invalid bindings and unsupported graphics before 
 	raw.ActionMaps[0]!.Actions = [{ ...action, Default: { Keyboard: ["bad code", ""], Gamepad: "" } }];
 	expect(() => CheckInput(JSON.stringify(raw))).toThrow("key code");
 	expect(() => ParseGraphicsPreferences('{"FileVersion":1,"Antialias":"msaa","Shadows":true,"SdfOcclusion":true}')).toThrow("damaged");
+});
+
+it("keeps the draft when there is no saved revision to revert to", () => {
+	const file = InputFile("Content/Input/Game.input.json");
+	file.Value.Name = "Unsaved";
+	file.Revert();
+	expect(file.Value.Name).toBe("Unsaved");
+	expect(file.Dirty).toBe(true);
 });

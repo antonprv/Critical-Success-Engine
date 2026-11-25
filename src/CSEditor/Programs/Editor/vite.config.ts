@@ -281,7 +281,7 @@ function ReadProject(root) {
 			}
 		};
 		walk(root);
-		const descriptor = ProjectDescriptorPath(files);
+		const descriptor = ProjectDescriptorPath(files, process.env["CSE_EDITOR_DESCRIPTOR"]);
 		const parsed = descriptor ? JSON.parse(readFileSync(join(root, descriptor), "utf8")) : {};
 		const project = descriptor ? ParseProject(JSON.stringify(parsed)) : undefined;
 		return { ...ClassifyProject(files, parsed.Name || "Project"), ...(project && descriptor ? { ProjectFile: resolve(root, descriptor) } : {}), UiManifest: project?.Ui.Manifest, InputPaths: project?.Input.Manifests.map((entry) => entry.Path) };

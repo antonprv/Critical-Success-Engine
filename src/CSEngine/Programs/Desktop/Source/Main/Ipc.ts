@@ -16,6 +16,7 @@ export interface DesktopShell {
 	PickFolder(): Promise<string | null>;
 	PickProjectFile(): Promise<string | null>;
 	OpenInDesigner(file: string): Promise<void>;
+	OpenInEditor(file: string): Promise<void>;
 }
 
 export const ProjectChannels = {
@@ -29,6 +30,7 @@ export const ProjectChannels = {
 	PickProjectFile: "projects:pick-project-file",
 	Register: "projects:register",
 	OpenInDesigner: "projects:open-in-designer",
+	OpenInEditor: "projects:open-in-editor",
 	RunModes: "projects:run-modes",
 	Run: "projects:run",
 	PrepareGamePreview: "projects:prepare-game-preview",
@@ -99,6 +101,7 @@ export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: Projec
 	ipc.handle(ProjectChannels.PickProjectFile, () => Answer(() => shell.PickProjectFile()));
 	ipc.handle(ProjectChannels.Register, (_event, file: string) => Answer(() => service.Register(file)));
 	ipc.handle(ProjectChannels.OpenInDesigner, (_event, file: string) => Answer(() => shell.OpenInDesigner(file)));
+	ipc.handle(ProjectChannels.OpenInEditor, (_event, file: string) => Answer(() => shell.OpenInEditor(file)));
 	const Runner = (): ProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));
 	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: RunMode) => Answer(() => Runner().Run(file, mode)));

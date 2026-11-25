@@ -25,8 +25,7 @@
           "Closable": true,
           "Minimizable": false,
           "Maximizable": false,
-          "Resizable": false,
-          "CancelButton": "ClosePreferences"
+          "Resizable": false
         },
         "Children": [
           {
@@ -37,7 +36,7 @@
             "Width": 824,
             "Height": 32,
             "AnchorX": "stretch",
-            "Right": 8,
+            "Right": 160,
             "Props": {}
           },
           {
@@ -68,7 +67,7 @@
               "Header": "Rendering"
             },
             "AnchorY": "stretch",
-            "Bottom": 64
+            "Bottom": 8
           },
           {
             "Name": "GraphicsPage",
@@ -184,7 +183,7 @@
             "AnchorX": "stretch",
             "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 64
+            "Bottom": 8
           },
           {
             "Name": "InputPage",
@@ -196,7 +195,7 @@
             "AnchorX": "stretch",
             "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 80,
+            "Bottom": 8,
             "Props": {
               "Title": "InputPage",
               "Frameless": true,
@@ -234,7 +233,7 @@
             "AnchorX": "stretch",
             "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 80,
+            "Bottom": 8,
             "Props": {
               "Title": "PluginsPage",
               "Frameless": true,
@@ -263,22 +262,6 @@
             ]
           },
           {
-            "Name": "Feedback",
-            "Type": "label",
-            "X": 8,
-            "Y": 40,
-            "Width": 824,
-            "Height": 24,
-            "Props": {
-              "Text": "",
-              "FontSize": 14,
-              "Bold": false
-            },
-            "AnchorX": "stretch",
-            "Right": 8,
-            "AnchorY": "end"
-          },
-          {
             "Name": "SavePreferences",
             "Type": "button",
             "X": 88,
@@ -289,21 +272,19 @@
               "Text": "Save",
               "Default": true
             },
-            "AnchorX": "end",
-            "AnchorY": "end"
+            "AnchorX": "end"
           },
           {
-            "Name": "ClosePreferences",
+            "Name": "ResetPreferences",
             "Type": "button",
             "X": 8,
             "Y": 8,
             "Width": 72,
             "Height": 24,
             "Props": {
-              "Text": "Close"
+              "Text": "Reset"
             },
-            "AnchorX": "end",
-            "AnchorY": "end"
+            "AnchorX": "end"
           }
         ],
         "AnchorX": "stretch",

@@ -25,8 +25,7 @@
           "Closable": true,
           "Minimizable": false,
           "Maximizable": false,
-          "Resizable": false,
-          "CancelButton": "ClosePreferences"
+          "Resizable": false
         },
         "Children": [
           {
@@ -57,7 +56,7 @@
               "Header": "Settings"
             },
             "AnchorY": "stretch",
-            "Bottom": 64
+            "Bottom": 8
           },
           {
             "Name": "EditorPage",
@@ -117,28 +116,41 @@
                 },
                 "AnchorX": "stretch",
                 "Right": 16
+              },
+              {
+                "Name": "ScaleLabel",
+                "Type": "label",
+                "X": 8,
+                "Y": 72,
+                "Width": 216,
+                "Height": 24,
+                "Props": {
+                  "Text": "UI scale",
+                  "FontSize": 14,
+                  "Bold": false
+                }
+              },
+              {
+                "Name": "UiScale",
+                "Type": "spinner",
+                "X": 152,
+                "Y": 72,
+                "Width": 328,
+                "Height": 24,
+                "Props": {
+                  "Min": 50,
+                  "Max": 200,
+                  "Step": 10,
+                  "Value": 100
+                },
+                "AnchorX": "stretch",
+                "Right": 16
               }
             ],
             "AnchorX": "stretch",
             "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 64
-          },
-          {
-            "Name": "Feedback",
-            "Type": "label",
-            "X": 8,
-            "Y": 40,
-            "Width": 664,
-            "Height": 24,
-            "Props": {
-              "Text": "",
-              "FontSize": 14,
-              "Bold": false
-            },
-            "AnchorX": "stretch",
-            "Right": 8,
-            "AnchorY": "end"
+            "Bottom": 8
           },
           {
             "Name": "PalettePage",
@@ -236,7 +248,43 @@
             "AnchorX": "stretch",
             "Right": 8,
             "AnchorY": "stretch",
-            "Bottom": 64
+            "Bottom": 8
+          },
+          {
+            "Name": "KeymapPage",
+            "Type": "window",
+            "X": 176,
+            "Y": 40,
+            "Width": 496,
+            "Height": 552,
+            "Props": {
+              "Title": "KeymapPage",
+              "Frameless": true,
+              "Closable": false,
+              "Minimizable": false,
+              "Maximizable": false,
+              "Resizable": false,
+              "Visible": false
+            },
+            "Children": [
+              {
+                "Name": "KeymapPanel",
+                "Type": "project:KeymapPanel",
+                "X": 0,
+                "Y": 0,
+                "Width": 496,
+                "Height": 552,
+                "AnchorX": "stretch",
+                "Right": 0,
+                "AnchorY": "stretch",
+                "Bottom": 0,
+                "Props": { "value": "{}" }
+              }
+            ],
+            "AnchorX": "stretch",
+            "Right": 8,
+            "AnchorY": "stretch",
+            "Bottom": 8
           },
           {
             "Name": "SavePreferences",
@@ -249,21 +297,19 @@
               "Text": "Save",
               "Default": true
             },
-            "AnchorX": "end",
-            "AnchorY": "end"
+            "AnchorX": "end"
           },
           {
-            "Name": "ClosePreferences",
+            "Name": "ResetPreferences",
             "Type": "button",
             "X": 8,
             "Y": 8,
             "Width": 72,
             "Height": 24,
             "Props": {
-              "Text": "Close"
+              "Text": "Reset"
             },
-            "AnchorX": "end",
-            "AnchorY": "end"
+            "AnchorX": "end"
           }
         ],
         "AnchorX": "stretch",

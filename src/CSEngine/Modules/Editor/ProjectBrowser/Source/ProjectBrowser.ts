@@ -40,8 +40,8 @@ type Combo = ComboBoxController<number>;
 
 /**
  * The project browser (its UI documents: ProjectBrowser and NewProject): the projects the engine and the tools know,
- * a new one from a template (by genre, as Unreal's), opening one in the UI Designer, forgetting one; and the toolkit's
- * themes. It talks to its host through a ProjectsApi.
+ * a new one from a template (by genre, as Unreal's), opening one in the editor or the UI Designer, forgetting one;
+ * and the toolkit's themes. It talks to its host through a ProjectsApi.
  */
 export class ProjectBrowser {
 	private _projects: ProjectRow[] = [];
@@ -77,6 +77,7 @@ export class ProjectBrowser {
 		browser.On("RunButton", "click", () => void this.Run());
 		browser.On("BuildButton", "click", () => void this.Build());
 		browser.On("NewButton", "click", () => void this.OpenNewProject());
+		browser.On("EditorButton", "click", () => void this.OpenEditor());
 		browser.On("RegisterButton", "click", () => void this.Register());
 		browser.On("OpenButton", "click", () => void this.Open());
 		browser.On("RemoveButton", "click", () => void this.Remove());
@@ -98,7 +99,9 @@ export class ProjectBrowser {
 
 	private UpdateButtons(browser: UiDocument): void {
 		const project = this._projects[this._picked];
-		browser.Controller<ButtonController>("OpenButton").SetEnabled(project?.Exists === true);
+		const present = project?.Exists === true;
+		browser.Controller<ButtonController>("EditorButton").SetEnabled(present);
+		browser.Controller<ButtonController>("OpenButton").SetEnabled(present);
 		browser.Controller<ButtonController>("RemoveButton").SetEnabled(project !== undefined);
 		// Run waits for a project and for a mode that can run (the build modes only when their files exist); Build for a project and a target.
 		const run = browser.Controller<Combo>("RunMode").SelectedOption;
@@ -153,6 +156,17 @@ export class ProjectBrowser {
 
 	private Status(text: string): void {
 		this._manager.Get(BrowserId)!.Controller<LabelController>("Status").Label = text;
+	}
+
+	private async OpenEditor(): Promise<void> {
+		const project = this._projects[this._picked]!;
+		this.Status(`Opening ${project.Name} in the editor...`);
+		try {
+			await this._api.OpenInEditor(project.File);
+			this.Status(`${project.Name} is open in the editor.`);
+		} catch (error) {
+			this.Status(`${project.Name} did not open in the editor: ${(error as Error).message}`);
+		}
 	}
 
 	private async Open(): Promise<void> {

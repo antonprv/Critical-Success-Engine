@@ -30,3 +30,6 @@ export const TemplatesDirectory = (engine: string): string => join(engine, "../T
 
 /** The Vite project that builds games and programs. */
 export const CoreDirectory = (engine: string): string => join(engine, "Core");
+
+/** The editor shell (`src/CSEditor/Programs/Editor`), one folder above the engine. */
+export const EditorDirectory = (engine: string): string => join(engine, "../CSEditor/Programs/Editor");
