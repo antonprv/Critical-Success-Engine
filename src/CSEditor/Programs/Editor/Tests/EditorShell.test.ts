@@ -457,6 +457,66 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("remaps inspector component paths after a confirmed source folder rename", async () => {
+		const from = "Source/Actors/";
+		const to = "Source/Characters/";
+		const path = `${from}Mover.ts`;
+		const neighbor = "Source/ActorsExtra/Other.ts";
+		const rename = vi.fn(async () => Response.json({ Path: to }));
+		vi.stubGlobal("fetch", rename);
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [], [from, path, neighbor], "C:/Hall/Hall.cseproject");
+			first.form.UseTypes([
+				{ Name: "Mover", Language: "ts", Text: "class Mover extends Component {}", Path: path },
+				{ Name: "Other", Language: "ts", Text: "class Other extends Component {}", Path: neighbor },
+				{ Name: "BuiltIn", Language: "ts", Text: "class BuiltIn extends Component {}" },
+			]);
+			const browser = first.doc.Controller<{
+				Properties: Record<string, string>;
+				Events: { Emit(name: string, payload: string): void; };
+			}>("BrowserList");
+			const pane = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane");
+			const catalog = () => JSON.parse(pane.Properties["catalog"]!);
+			expect(catalog()).toContainEqual(expect.objectContaining({ Name: "Mover", Path: path }));
+			browser.Events.Emit("rename", JSON.stringify({ Path: from, Name: "Characters" }));
+			await flushPromises();
+			expect(rename).toHaveBeenCalledWith("/cse-rename", expect.objectContaining({
+				body: JSON.stringify({ Path: from, Name: "Characters" }),
+			}));
+			expect(JSON.parse(browser.Properties["source"]!)).toEqual([to, `${to}Mover.ts`, neighbor]);
+			expect(catalog()).toEqual(expect.arrayContaining([
+				expect.objectContaining({ Name: "Mover", Path: `${to}Mover.ts` }),
+				expect.objectContaining({ Name: "Other", Path: neighbor }),
+				expect.objectContaining({ Name: "BuiltIn" }),
+			]));
+			expect(catalog().find((entry: { Name: string; }) => entry.Name === "BuiltIn")).not.toHaveProperty("Path");
+			expect(catalog()).not.toContainEqual(expect.objectContaining({ Path: path }));
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("opens an enabled plugin without a ready tab in its own dialog", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.PluginHost("Hello").RemoveTab("hello");
+			expect(first.doc.Controller<ButtonController>("BtnPlugin").Visible).toBe(false);
+			first.form.OpenTool("plugin-Hello");
+			await flushPromises();
+			const dialogs = first.doc.Dialogs!;
+			expect(dialogs.Open).toHaveLength(1);
+			const plugin = dialogs.Open.at(-1)!.Document!;
+			const surface = plugin.Controller<{ Properties: Record<string, string>; }>("DetachedPlugin");
+			expect(surface.Properties["text"]).toBe("Hello from the sample editor plugin.");
+			expect(Status(first.doc)).toBe("Hello plugin loaded");
+			expect(first.doc.Controller<ButtonController>("BtnPlugin").Visible).toBe(false);
+			expect(plugin.Close()).toBe(true);
+			await flushPromises();
+			expect(dialogs.Open).toHaveLength(0);
+			expect(Status(first.doc)).toBe("Hello plugin unloaded");
+			expect(first.form.PluginOn("Hello")).toBe(true);
+		} finally { first.unmount(); }
+	});
+
 	it("publishes imported bundle files only to the project that started the import", async () => {
 		const first = await Open(new KeepingBackend({}));
 		let finish!: (response: Response) => void;
