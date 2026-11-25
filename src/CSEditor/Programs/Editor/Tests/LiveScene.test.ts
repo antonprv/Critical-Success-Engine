@@ -102,6 +102,76 @@ function ListedNames(): string[] {
 describe("live scene poses", () => {
 	afterEach(() => vi.unstubAllGlobals());
 
+	it("keeps graph hierarchy edits in scene history and blocks detaching while live poses are shown", async () => {
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
+		const first = await Open();
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			first.form.LoadSceneFile(file);
+			await flushPromises();
+			const graph = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string): void; }; }>("GraphList");
+			const viewport = first.doc.Controller<{ Properties: Record<string, string>; }>("ViewportHost");
+			const parent = (name = "Box") => (JSON.parse(graph.Properties["hierarchy"]!) as { Name: string; Parent?: string; }[]).find((row) => row.Name === name)?.Parent;
+			const boxMark = () => (JSON.parse(viewport.Properties["marks"]!) as ViewportMark[]).find((row) => row.Name === "Box")!;
+			const position = () => { const { X, Y, Z } = boxMark(); return [X, Y, Z]; };
+			const item = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("[data-graph-list] .editor-graph__item")]
+				.find((button) => button.textContent === name)!;
+			const drop = (name: string, onto: string) => {
+				const event = new Event("drop", { bubbles: true, cancelable: true });
+				Object.defineProperty(event, "dataTransfer", { value: { getData: (kind: string) => kind === "application/x-cse-entity" ? name : "" } });
+				item(onto).dispatchEvent(event);
+			};
+			const unparent = async () => {
+				item("Box").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+				await flushPromises();
+				const command = [...document.querySelectorAll<HTMLButtonElement>('.editor-scene-menu [role="menuitem"]')]
+					.find((button) => button.textContent === "Move to scene root");
+				expect(command).toBeDefined();
+				command!.click();
+				await flushPromises();
+			};
+			const original = position();
+			drop("Box", "Lamp");
+			await flushPromises();
+			expect(parent()).toBe("Lamp");
+			expect(position()).toEqual(original);
+			expect(item("Box").dataset["depth"]).toBe("1");
+			drop("Lamp", "Box");
+			expect(parent()).toBe("Lamp");
+			expect(parent("Lamp")).toBeUndefined();
+
+			await first.form.Play();
+			const host = first.doc.Controller<{
+				Properties: { poseRequest: { id: number; }; };
+				Events: { Emit(name: string, value?: unknown): void; };
+			}>("GameHost");
+			host.Events.Emit("previewReady");
+			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest.id, snapshot: {
+				sceneId: "axes", entities: [
+					{ sourceIndex: 0, localEntityId: "lamp", pose: [0, 0, 0, 0, 0, 0, 1] },
+					{ sourceIndex: 1, pose: [1, 0, 0, 0, 0, 0, 1] },
+				],
+			} });
+			await flushPromises();
+			expect(viewport.Properties["livePoses"]).toContain('"hideMissing":true');
+			await unparent();
+			expect(parent()).toBe("Lamp");
+
+			first.form.Stop();
+			await flushPromises();
+			await unparent();
+			expect(parent()).toBeUndefined();
+			expect(position()).toEqual(original);
+			expect(item("Box").dataset["depth"]).toBe("0");
+			graph.Events.Emit("undo");
+			expect(parent()).toBe("Lamp");
+			expect(position()).toEqual(original);
+			graph.Events.Emit("redo");
+			expect(parent()).toBeUndefined();
+			expect(position()).toEqual(original);
+		} finally { first.form.Stop(); first.unmount(); }
+	});
+
 	it("asks GameHost for a snapshot and applies it only for the current scene order", async () => {
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
 		const first = await Open();

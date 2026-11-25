@@ -256,7 +256,6 @@ export class EditorForm extends Form {
 		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("GraphList", "reparent", (payload) => {
-			if (this._liveOverlay) return;
 			const { Name, Parent } = JSON.parse(String(payload)) as { Name: string; Parent: string; };
 			this.ReparentEntity(Name, Parent);
 		});
@@ -427,6 +426,7 @@ export class EditorForm extends Form {
 	}
 
 	private ReparentEntity(name: string, parent: string): void {
+		if (this._liveOverlay) return;
 		this.Status(this._session.Reparent(name, parent));
 		this.ShowEntity();
 		this.SyncHistory();
