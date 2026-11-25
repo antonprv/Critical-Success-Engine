@@ -496,6 +496,65 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("routes scene toolbar and context commands through the viewport and authored scene", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const source = 'export const scene = { id: "hall", entities: [Ent("Lamp", [], { position: [0, 1, 0] })] };';
+			const scene = ReadSceneSource(source);
+			if ("Error" in scene) throw new Error(scene.Error);
+			first.form.LoadSceneFile({ Path: "Source/Scenes/Hall.ts", Text: source, Entities: scene.Entities });
+			type SceneWidget = {
+				Properties: Record<string, unknown>;
+				Events: { Emit(name: string, payload?: string): void; };
+			};
+			const viewport = first.doc.Controller<SceneWidget>("ViewportHost");
+			const graph = first.doc.Controller<SceneWidget>("GraphList");
+			const button = (name: string) => first.doc.Controller<ButtonController>(name);
+			button("BtnSelect").PerformClick();
+			expect(viewport.Properties["tool"]).toBe("select");
+			button("BtnFreeflow").PerformClick();
+			expect(viewport.Properties["tool"]).toBe("freeflow");
+			viewport.Events.Emit("tool", "move");
+			expect(button("BtnMove").IsDefault).toBe(true);
+			const initialSnap = button("BtnSnap").IsDefault;
+			button("BtnSnap").PerformClick();
+			expect(viewport.Properties["snap"]).toBe(!initialSnap);
+			viewport.Events.Emit("toggleSnap");
+			expect(viewport.Properties["snap"]).toBe(initialSnap);
+			const initialBackground = button("BtnBackground").IsDefault;
+			button("BtnBackground").PerformClick();
+			expect(viewport.Properties["editorBackground"]).toBe(!initialBackground);
+
+			button("BtnFocus").PerformClick();
+			expect(viewport.Properties["cameraRequest"]).toMatch(/^selection:\d+$/);
+			button("BtnFrameAll").PerformClick();
+			const camera = String(viewport.Properties["cameraRequest"]);
+			expect(camera).toMatch(/^scene:\d+$/);
+			graph.Events.Emit("sceneCommand", "frame-all");
+			expect(viewport.Properties["cameraRequest"]).not.toBe(camera);
+			expect(viewport.Properties["cameraRequest"]).toMatch(/^scene:\d+$/);
+			viewport.Events.Emit("sceneCommand", "focus");
+			expect(viewport.Properties["cameraRequest"]).toMatch(/^selection:\d+$/);
+
+			viewport.Events.Emit("select", "Lamp");
+			const marks = viewport.Properties["marks"];
+			viewport.Events.Emit("transform", JSON.stringify({ Name: "Lamp", Position: [8, 9, 10] }));
+			const modified = viewport.Properties["marks"];
+			expect(modified).not.toBe(marks);
+			viewport.Events.Emit("undo");
+			expect(viewport.Properties["marks"]).toBe(marks);
+			viewport.Events.Emit("redo");
+			expect(viewport.Properties["marks"]).toBe(modified);
+
+			graph.Events.Emit("sceneCommand", "duplicate");
+			expect(JSON.parse(String(graph.Properties["names"]))).toEqual(["Lamp", "Lamp 2"]);
+			viewport.Events.Emit("sceneCommand", "cut");
+			expect(JSON.parse(String(graph.Properties["names"]))).toEqual(["Lamp"]);
+			graph.Events.Emit("sceneCommand", "paste");
+			expect(JSON.parse(String(graph.Properties["names"]))).toEqual(["Lamp", "Lamp 2"]);
+		} finally { first.unmount(); }
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
