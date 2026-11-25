@@ -121,6 +121,7 @@ export class EditorForm extends Form {
 	private _designPath = "";
 	private _saveRequest = 0;
 	private _renameRequest = 0;
+	private _browserMutationRevision = 0;
 	private _cameraRequest = 0;
 	private _snap = false;
 	private readonly _sceneDocuments = new EditorSceneDocuments();
@@ -286,6 +287,7 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		this._browserMutationRevision++;
 		this.InvalidateProjectModulesInternal();
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
@@ -1063,7 +1065,9 @@ export class EditorForm extends Form {
 
 	/** Writes one template into the selected folder. The list changes only after the file is on disk. */
 	public async CreateBrowserItem(payload: string): Promise<void> {
+		const revision = this._browserMutationRevision;
 		const saved = await CreateEditorBrowserItem(payload, this._browser);
+		if (revision !== this._browserMutationRevision) return;
 		if ("Error" in saved) { this.Status(saved.Error); return; }
 		const list = saved.Root === "source" ? this._source : this._content;
 		if (!list.includes(saved.Path)) {
@@ -1076,10 +1080,12 @@ export class EditorForm extends Form {
 	}
 
 	public async RenameBrowserEntry(payload: string): Promise<void> {
+		const revision = this._browserMutationRevision;
 		const request = JSON.parse(payload) as { Path: string; Name: string; };
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
 		const result = await RenameEditorBrowserEntry(request, openPaths);
+		if (revision !== this._browserMutationRevision) return;
 		if ("Path" in result) {
 			const renamed = result.Remap;
 			this._content = this._content.map(renamed);
@@ -1203,6 +1209,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._browserMutationRevision++;
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this.InvalidateProjectModulesInternal();
@@ -1333,6 +1340,7 @@ export class EditorForm extends Form {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
+		this._browserMutationRevision++;
 		this._modelImports.Invalidate();
 		this.InvalidateTextOpensInternal();
 		this.Stop();

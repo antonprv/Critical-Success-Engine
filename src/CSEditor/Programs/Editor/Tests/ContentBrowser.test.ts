@@ -296,6 +296,30 @@ class Probe extends EditorForm {
 
 const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
 
+async function MountContentBrowser() {
+	const mount = document.createElement("div");
+	document.body.append(mount);
+	const app = await StartProgram(mount, {
+		Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: new KeepingBackend({}),
+		Components: {
+			"CodeSurface.vue": { default: CodeSurface },
+			"CodeHost.vue": { default: CodeHost },
+			"DesignerHost.vue": { default: DesignerHost },
+			"GraphList.vue": { default: GraphList },
+			"InspectorPane.vue": { default: InspectorPane },
+			"BrowserList.vue": { default: BrowserList },
+			"DesignPreview.vue": { default: DesignPreview },
+			"PluginSurface.vue": { default: PluginSurface },
+			"SceneMap.vue": { default: SceneMap },
+			"ViewportHost.vue": { default: ViewportHost },
+			"GameHost.vue": { default: GameHost },
+		},
+		Main: async () => { await Application.Run(Probe, "EditorShell"); },
+	});
+	await flushPromises();
+	return { app, form: Probe.Last, doc: Application.Host.Manager.Get("EditorShell")! };
+}
+
 describe("content browser commands", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
@@ -324,28 +348,7 @@ describe("content browser commands", () => {
 			if (href.startsWith("/cse-text")) return new Response("{\n  \"Format\": 1,\n  \"Name\": \"Hud\"\n}", { status: 200 });
 			return new Response("", { status: 404 });
 		});
-		const mount = document.createElement("div");
-		document.body.append(mount);
-		const app = await StartProgram(mount, {
-			Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: new KeepingBackend({}),
-			Components: {
-				"CodeSurface.vue": { default: CodeSurface },
-				"CodeHost.vue": { default: CodeHost },
-				"DesignerHost.vue": { default: DesignerHost },
-				"GraphList.vue": { default: GraphList },
-				"InspectorPane.vue": { default: InspectorPane },
-				"BrowserList.vue": { default: BrowserList },
-				"DesignPreview.vue": { default: DesignPreview },
-				"PluginSurface.vue": { default: PluginSurface },
-				"SceneMap.vue": { default: SceneMap },
-				"ViewportHost.vue": { default: ViewportHost },
-				"GameHost.vue": { default: GameHost },
-			},
-			Main: async () => { await Application.Run(Probe, "EditorShell"); },
-		});
-		await flushPromises();
-		const form = Probe.Last;
-		const doc = Application.Host.Manager.Get("EditorShell")!;
+		const { app, form, doc } = await MountContentBrowser();
 		await form.CreateBrowserItem("{");
 		expect(Status(doc)).toBe("That item could not be created.");
 		await form.CreateBrowserItem(JSON.stringify({ Kind: 1, Name: 1 }));
@@ -420,4 +423,51 @@ describe("content browser commands", () => {
 		expect(Status(doc)).toBe("The folder list could not be read.");
 		app.unmount();
 	}, 20000);
+
+	it.each(["replace", "clear", "dispose"] as const)("ignores retired browser mutations after project %s", async (lifetime) => {
+		let finishCreate!: (response: Response) => void;
+		let finishRename!: (response: Response) => void;
+		const create = new Promise<Response>((resolve) => { finishCreate = resolve; });
+		const rename = new Promise<Response>((resolve) => { finishRename = resolve; });
+		const fetch = vi.fn(async (url: string) => {
+			if (url === "/cse-create") return create;
+			if (url === "/cse-rename") return rename;
+			return new Response(null, { status: 404 });
+		});
+		vi.stubGlobal("fetch", fetch);
+		const { app, form, doc } = await MountContentBrowser();
+		try {
+			const original = "Content/Shared/";
+			const project = "C:/Projects/World.cseproject";
+			form.ShowProject("World", [original], [], project);
+			const pendingCreate = form.CreateBrowserItem(JSON.stringify({ Kind: "folder", Name: "Late", Folder: "Content/" }));
+			const pendingRename = form.RenameBrowserEntry(JSON.stringify({ Path: original, Name: "Renamed" }));
+			expect(fetch).toHaveBeenCalledWith("/cse-create", expect.objectContaining({ method: "POST" }));
+			expect(fetch).toHaveBeenCalledWith("/cse-rename", expect.objectContaining({ method: "POST" }));
+
+			if (lifetime === "replace") form.ShowProject("Replacement", [original], [], project);
+			if (lifetime === "clear") form.ClearProject();
+			if (lifetime === "dispose") doc.Dispose();
+			const browser = doc.Controller<{ Properties: Record<string, string>; }>("BrowserList");
+			const snapshot = () => ({
+				status: Status(doc),
+				content: browser.Properties["content"],
+				colors: browser.Properties["colors"],
+				renameResult: browser.Properties["renameResult"],
+			});
+			const expected = snapshot();
+			finishCreate(Response.json({ Path: "Content/Late/" }));
+			await pendingCreate;
+			const afterCreate = snapshot();
+			finishRename(lifetime === "clear"
+				? Response.json({ Error: "Rename failed." }, { status: 409 })
+				: Response.json({ Path: "Content/Renamed/" }));
+			await pendingRename;
+			expect([afterCreate, snapshot()]).toEqual([expected, expected]);
+		} finally {
+			finishCreate(new Response(null, { status: 500 }));
+			finishRename(new Response(null, { status: 500 }));
+			app.unmount();
+		}
+	});
 });
