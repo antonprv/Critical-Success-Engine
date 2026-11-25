@@ -30,5 +30,7 @@ export async function main(): Promise<void> {
 		if (project.ModuleRulesError) ActiveEditor?.ReportModuleRulesError(project.ModuleRulesError);
 	} catch {
 		ActiveEditor?.ClearProject();
+	} finally {
+		await ActiveEditor?.ApplyDesignQuery();
 	}
 }

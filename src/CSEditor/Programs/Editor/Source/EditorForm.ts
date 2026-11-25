@@ -96,6 +96,8 @@ export class EditorForm extends Form {
 	private _toolDocument: UiDocument | null = null;
 	private _toolPluginId = "";
 	private _codePath = "";
+	private _codeOpenRequest = 0;
+	private _designOpenRequest = 0;
 	private readonly _previewRun = new EditorPreviewRun();
 	private readonly _previewPause = new EditorPreviewPause();
 	private readonly _poseRequests = new EditorLivePoseRequests(() => this._previewRun.State === "open");
@@ -276,7 +278,6 @@ export class EditorForm extends Form {
 		if (typeof saved === "string" && saved !== "Default") this.ApplyLayout(saved);
 		this.SyncPlay();
 		this.ShowEntity();
-		this.ApplyDesignQuery();
 		RememberEditor(this);
 		window.addEventListener("keydown", (event) => {
 			if (ActiveEditor !== this || this.Document.Dialogs?.Open.length || this._space !== "edit" || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
@@ -286,6 +287,7 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		this.InvalidateTextOpensInternal();
 		this._previewRun.Stop();
 		this._poseRequests.Reset();
 		this._lightingPreferenceChanged = true;
@@ -873,12 +875,13 @@ export class EditorForm extends Form {
 
 	/** Loads a UI document into the designer workspace. */
 	public async OpenDesign(path: string): Promise<void> {
+		const request = ++this._designOpenRequest;
 		this._designPath = path;
 		this.OpenTool("design");
 		if (!this.WorkspaceOn("design")) return;
 		try {
 			const text = await ReadEditorText(path);
-			if (text === undefined) return;
+			if (request !== this._designOpenRequest || text === undefined) return;
 			this.ShowDesignText(path, text);
 		} catch {
 			// The designer tab still opens when the file cannot be fetched.
@@ -913,20 +916,27 @@ export class EditorForm extends Form {
 
 	/** Loads a Source file into Monaco on the Code workspace. */
 	public async OpenCode(path: string): Promise<void> {
+		const request = ++this._codeOpenRequest;
 		this._codePath = path;
 		this.BuildMenu(this.ThemeIndex());
 		this.OpenTool("code");
 		if (!this.WorkspaceOn("code")) return;
 		try {
 			const text = await ReadEditorText(path);
+			if (request !== this._codeOpenRequest) return;
 			if (text === undefined) {
 				this.Status("That file could not be opened.");
 				return;
 			}
 			this.ShowCodeText(path, text);
 		} catch {
-			this.Status("That file could not be opened.");
+			if (request === this._codeOpenRequest) this.Status("That file could not be opened.");
 		}
+	}
+
+	private InvalidateTextOpensInternal(): void {
+		this._codeOpenRequest++;
+		this._designOpenRequest++;
 	}
 
 	private _probeBake?: AbortController;
@@ -1170,6 +1180,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this.InvalidateTextOpensInternal();
 		this._moduleRefreshId++;
 		this._moduleRuleFiles = [];
 		this._moduleSummary = undefined;
@@ -1298,6 +1309,7 @@ export class EditorForm extends Form {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
+		this.InvalidateTextOpensInternal();
 		this.Stop();
 		this._moduleRefreshId++;
 		this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];

@@ -25,7 +25,8 @@ import GameHost from "../UIComponents/GameHost.vue";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
-import { BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
+import { ActiveEditor, BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
+import { main as StartEditor } from "../Source/Program";
 
 const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
@@ -39,15 +40,7 @@ class KeepingBackend implements StorageBackend {
 	public async Remove(key: string): Promise<void> { delete this._kept[key]; }
 }
 
-class Probe extends EditorForm {
-	public static Last: Probe;
-	public override OnConstruct(): void {
-		Probe.Last = this;
-		super.OnConstruct();
-	}
-}
-
-async function Open(backend: KeepingBackend) {
+async function Open(backend: KeepingBackend, main = async () => { await Application.Run(EditorForm, "EditorShell"); }) {
 	const mount = document.createElement("div");
 	document.body.append(mount);
 	const app = await StartProgram(mount, {
@@ -68,10 +61,10 @@ async function Open(backend: KeepingBackend) {
 			"InputMapsPanel.vue": { default: InputMapsPanel },
 			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
 		},
-		Main: async () => { await Application.Run(Probe, "EditorShell"); },
+		Main: main,
 	});
 	await flushPromises();
-	return { form: Probe.Last, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
+	return { form: ActiveEditor!, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
 }
 
 const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
@@ -194,6 +187,93 @@ describe("editor shell", () => {
 			vi.unstubAllGlobals();
 			vi.doUnmock("three/webgpu");
 			vi.doUnmock("../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts");
+		}
+	});
+
+	it("keeps the newest source open when older reads succeed or fail", async () => {
+		const first = await Open(new KeepingBackend({}));
+		const source = (path: string) => new URL(path, "http://localhost").searchParams.get("path");
+		const pending = new Map<string, { Resolve: (response: Response) => void; Reject: (error: Error) => void; }>();
+		vi.stubGlobal("fetch", vi.fn((url: string) => new Promise<Response>((resolve, reject) => {
+			pending.set(source(url)!, { Resolve: resolve, Reject: reject });
+		})));
+		try {
+			const failed = first.form.OpenPath("Source/Offline.ts");
+			const older = first.form.OpenPath("Source/Older.ts");
+			const latest = first.form.OpenPath("Source/Latest.ts");
+			pending.get("Source/Latest.ts")!.Resolve(new Response("export class Latest {}"));
+			await latest;
+			pending.get("Source/Older.ts")!.Resolve(new Response("export class Older {}"));
+			await older;
+			pending.get("Source/Offline.ts")!.Reject(new Error("Connection lost."));
+			await failed;
+			const code = first.doc.Controller<{ Properties: Record<string, string>; }>("CodeSurface");
+			const host = first.doc.Controller<{ Properties: Record<string, string>; }>("CodeHost");
+			expect(code.Properties["path"]).toBe("Source/Latest.ts");
+			expect(code.Properties["text"]).toBe("export class Latest {}");
+			expect(host.Properties["path"]).toBe("Source/Latest.ts");
+			expect(Status(first.doc)).toBe("Source/Latest.ts");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("keeps designer preview and detached window on the latest document and ignores old project reads", async () => {
+		const first = await Open(new KeepingBackend({}));
+		const pending = new Map<string, (response: Response) => void>();
+		vi.stubGlobal("fetch", vi.fn((url: string) => new Promise<Response>((resolve) => {
+			pending.set(new URL(url, "http://localhost").searchParams.get("path")!, resolve);
+		})));
+		const openWindow = vi.spyOn(window, "open").mockReturnValue(null);
+		const layout = (Name: string) => Response.json({
+			Format: 1, Name, Script: "",
+			Root: { Name: "Root", Type: "canvas", X: 0, Y: 0, Width: 200, Height: 100, Props: {}, Children: [] },
+		});
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			const older = first.form.OpenPath("Content/UI/Older.ui.json");
+			const latest = first.form.OpenPath("Content/UI/Latest.ui.json");
+			pending.get("Content/UI/Latest.ui.json")!(layout("Latest"));
+			await latest;
+			pending.get("Content/UI/Older.ui.json")!(layout("Older"));
+			await older;
+			const preview = first.doc.Controller<{ Properties: Record<string, string>; }>("DesignPreview");
+			expect(preview.Properties["title"]).toBe("Latest");
+			Click(first.doc, "design-window");
+			expect(new URL(openWindow.mock.calls[0]![0]!).searchParams.get("design")).toBe("Content/UI/Latest.ui.json");
+
+			const abandoned = first.form.OpenPath("Content/UI/Abandoned.ui.json");
+			const source = first.form.OpenPath("Source/Abandoned.ts");
+			first.form.ClearProject();
+			pending.get("Content/UI/Abandoned.ui.json")!(layout("Abandoned"));
+			pending.get("Source/Abandoned.ts")!(new Response("export class Abandoned {}"));
+			await Promise.all([abandoned, source]);
+			expect(preview.Properties["title"]).toBe("Latest");
+			expect(Status(first.doc)).toBe("Open a project to begin.");
+		} finally { first.unmount(); openWindow.mockRestore(); vi.unstubAllGlobals(); }
+	});
+
+	it("opens a detached designer link after project startup selects the default scene", async () => {
+		const previousUrl = location.href;
+		const path = "Content/UI/Hud.ui.json";
+		history.replaceState(null, "", `?design=${encodeURIComponent(path)}`);
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+			if (url === "/cse-project.json") return Response.json({ Name: "Moon", ProjectFile: "C:/Moon/Moon.cseproject" });
+			if (url === "/cse-scene.json?path=") return Response.json({ Path: "Source/Scenes/Start.ts", Text: "", Entities: [] });
+			if (url === `/cse-text?path=${encodeURIComponent(path)}`) return Response.json({
+				Format: 1, Name: "Hud", Script: "",
+				Root: { Name: "Root", Type: "canvas", X: 0, Y: 0, Width: 200, Height: 100, Props: {}, Children: [] },
+			});
+			return new Response(null, { status: 404 });
+		}));
+		let first: Awaited<ReturnType<typeof Open>> | undefined;
+		try {
+			first = await Open(new KeepingBackend({}), StartEditor);
+			expect(first.doc.Controller<WindowController>("DesignSpace").Visible).toBe(true);
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("DesignPreview").Properties["path"]).toBe(path);
+			expect(Status(first.doc)).toBe("Hud");
+		} finally {
+			first?.unmount();
+			history.replaceState(null, "", previousUrl);
+			vi.unstubAllGlobals();
 		}
 	});
 
