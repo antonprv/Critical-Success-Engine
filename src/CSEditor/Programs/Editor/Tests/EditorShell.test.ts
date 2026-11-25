@@ -902,7 +902,8 @@ describe("editor shell", () => {
 			expect(label()).toBe("Frame All");
 			expect(press(document.activeElement!, "ArrowDown")).toBe(false);
 			expect(label()).toBe("Add entity");
-			expect(press(document.activeElement!, "Tab")).toBe(true);
+			expect(press(document.activeElement!, "Unidentified")).toBe(true);
+			expect(label()).toBe("Add entity");
 			pointer(document.activeElement!);
 			await flushPromises();
 			expect(popup()).not.toBeNull();
