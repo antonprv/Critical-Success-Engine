@@ -964,6 +964,51 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("updates project plugins through Preferences without closing an unrelated tool window", async () => {
+		const pluginPath = "Content/EditorPlugins.json";
+		let stored = JSON.stringify({ FileVersion: 1, Enabled: { Hello: true } });
+		const save = vi.fn(async (body: string) => {
+			const request = JSON.parse(body) as { Path: string; Text: string; Expected: string; };
+			expect(request.Path).toBe(pluginPath);
+			expect(request.Expected).toBe(stored);
+			stored = request.Text;
+			return Response.json({ Path: request.Path });
+		});
+		vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+			if (url === "/cse-project.json") return Response.json({ Name: "Moon", Content: [pluginPath] });
+			if (options?.method === "POST") return save(String(options.body));
+			return new Response(stored);
+		}));
+		const first = await Open(new KeepingBackend({ "Editor.ToolPalette.Hello": false, "Editor.Workspace.Code": false }));
+		try {
+			first.form.OpenTool("code");
+			const dialogs = first.doc.Dialogs!;
+			const code = dialogs.Open.at(-1)!.Document!;
+			expect(code.Controller("DetachedCode")).toBeDefined();
+			first.form.OpenTool("plugin-Hello");
+			expect(dialogs.Open.at(-1)!.Document).toBe(code);
+			const preferences = first.form.OpenPreferences("Project").Document;
+			await flushPromises();
+			const plugins = preferences.Controller<{
+				Properties: Record<string, unknown>;
+				Events: { Emit(name: string, value: string): void; };
+			}>("ProjectPlugins");
+			expect(plugins.Properties["ready"]).toBe(true);
+			expect(JSON.parse(String(plugins.Properties["value"]))).toEqual([
+				expect.objectContaining({ Id: "Hello", Enabled: true }),
+			]);
+			plugins.Events.Emit("toggle", JSON.stringify({ Id: "Hello", Enabled: false }));
+			await flushPromises();
+			expect(save).toHaveBeenCalledOnce();
+			expect(JSON.parse(stored).Enabled.Hello).toBe(false);
+			expect(first.form.PluginOn("Hello")).toBe(false);
+			expect(JSON.parse(String(plugins.Properties["value"]))[0]).toMatchObject({ Id: "Hello", Enabled: false });
+			expect(code.Closed).toBe(false);
+			preferences.Close();
+			code.Close();
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("keeps tools available outside the palette and protects unsaved modal edits", async () => {
 		const first = await Open(new KeepingBackend({}));
 		try {

@@ -21,5 +21,7 @@ export function OpenDetachedPlugin(
 		plugin.close(host);
 		return;
 	}
-	open(content)?.Events.On("closed", () => plugin.close(host));
+	const document = open(content);
+	if (document) document.Events.On("closed", () => plugin.close(host));
+	else plugin.close(host);
 }

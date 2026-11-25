@@ -38,4 +38,6 @@ it("closes a plugin that did not publish a tab without opening a window", () => 
 	main.mockImplementation((host) => host.AddTab({ Id: "tab", Label: "Tab", Text: "content" }));
 	OpenDetachedPlugin(plugin, open, vi.fn());
 	expect(open).toHaveBeenCalledWith("content");
+	expect(close).toHaveBeenCalledTimes(2);
+	expect(close).toHaveBeenLastCalledWith(main.mock.calls[1]![0]);
 });

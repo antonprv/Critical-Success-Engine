@@ -644,30 +644,36 @@ export class EditorForm extends Form {
 			}
 			case "disabled": this.Status(`Enable ${route.Label} in Project Preferences.`); return;
 			case "plugin-tab":
-				this.OpenToolDialog(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: route.Text });
-				this._toolPluginId = route.Plugin.Id;
+				this.OpenToolDialog(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: route.Text }, window.innerWidth, route.Plugin.Id);
 				return;
 			case "plugin":
-				OpenDetachedPlugin(route.Plugin, (text) => {
-					this.OpenToolDialog(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text });
-					return this._toolDocument;
-				}, (text) => this.Status(text));
+				OpenDetachedPlugin(route.Plugin, (text) =>
+					this.OpenToolDialog(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text }, window.innerWidth, route.Plugin.Id),
+				(text) => this.Status(text));
 		}
 	}
 
-	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>, width = window.innerWidth): void {
-		if (this._toolDocument && !this._toolDocument.Closed) return;
+	private OpenToolDialog(title: string, name: string, type: string, props: Record<string, string | boolean>, width = window.innerWidth, pluginId = ""): UiDocument | null {
+		if (this._toolDocument && !this._toolDocument.Closed) return null;
 		const layout = BuildToolWindowLayout(title, name, type, props, Math.min(width, window.innerWidth), window.innerHeight);
 
-		void this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets)).then(() => { this._toolDocument = null; this._toolPluginId = ""; });
-		this._toolDocument = this.Document.Dialogs!.Open.at(-1)!.Document!;
+		const closed = this.ShowDialog(ParseLayout(JSON.stringify(layout), this.Document.Widgets));
+		const tool = this.Document.Dialogs!.Open.at(-1)!.Document!;
+		this._toolDocument = tool;
+		this._toolPluginId = pluginId;
+		void closed.then(() => {
+			if (this._toolDocument !== tool) return;
+			this._toolDocument = null;
+			this._toolPluginId = "";
+		});
 		// Host-only properties intentionally stay out of the designer's public schema.
-		for (const [key, value] of Object.entries(props)) this._toolDocument.Controller<ProjectProp>(name).SetProp(key, value);
-		GuardToolWindowClose(this._toolDocument, name, async () =>
+		for (const [key, value] of Object.entries(props)) tool.Controller<ProjectProp>(name).SetProp(key, value);
+		GuardToolWindowClose(tool, name, async () =>
 			await this.MessageBox("Discard unsaved changes and close this tool?", title, MessageBoxButtons.YesNo) === MessageBoxResult.Yes,
 		);
-		this._toolDocument.Controller<ButtonController>("CloseTool").Focus();
-		FocusModal(this._toolDocument, "ToolRoot");
+		tool.Controller<ButtonController>("CloseTool").Focus();
+		FocusModal(tool, "ToolRoot");
+		return tool;
 	}
 
 	/** Loads enabled plugins from the catalog. Settings toggle them without editing this file. */
