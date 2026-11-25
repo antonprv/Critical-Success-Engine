@@ -286,6 +286,8 @@ export class EditorForm extends Form {
 	}
 
 	public override OnDisposed(): void {
+		this._previewRun.Stop();
+		this._poseRequests.Reset();
 		this._lightingPreferenceChanged = true;
 		this._continuousBake.SetContinuous(false);
 		this._probeBake?.abort();

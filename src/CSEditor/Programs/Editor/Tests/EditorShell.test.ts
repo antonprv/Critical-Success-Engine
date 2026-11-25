@@ -160,6 +160,72 @@ describe("editor shell", () => {
 			expect(Status(first.doc)).toContain("invalid address");
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
+	it("keeps one verified pose overlay across widgets and cancels polling on dispose", async () => {
+		const prepare = vi.fn(async () => "http://127.0.0.1:1234/");
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		const first = await Open(new KeepingBackend({}));
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const source = 'export const scene = { id: "moon", entities: [Ent("Lamp", [], { localEntityId: "lamp" })] };';
+			const scene = ReadSceneSource(source);
+			if ("Error" in scene) throw new Error(scene.Error);
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			first.form.LoadSceneFile({ Path: "Source/Moon.ts", Text: source, Entities: scene.Entities });
+			const host = first.doc.Controller<{
+				Properties: { poseRequest: { id: number } | null; };
+				Events: { Emit(name: string, value?: unknown): void; };
+			}>("GameHost");
+			const overlays = () => ["ViewportHost", "SceneMap", "GraphList"].map((name) =>
+				first.doc.Controller<{ Properties: Record<string, string>; }>(name).Properties["livePoses"]);
+			const pose = { sceneId: "moon", entities: [{ sourceIndex: 0, localEntityId: "lamp", pose: [2, 4, 3, 0, 0, 0, 1] }] };
+			host.Events.Emit("previewReady");
+			expect(host.Properties.poseRequest).toBeNull();
+			await first.form.Play();
+			host.Events.Emit("previewReady");
+			const firstId = host.Properties.poseRequest!.id;
+			host.Events.Emit("previewPoses", { id: firstId, snapshot: pose });
+			const expected = JSON.stringify({ hideMissing: true, poses: [{ Name: "Lamp", Position: [2, 3, -4], Rotation: [0, 0, 0, 1] }] });
+			expect(overlays()).toEqual([expected, expected, expected]);
+
+			vi.advanceTimersByTime(50);
+			const secondId = host.Properties.poseRequest!.id;
+			expect(secondId).toBeGreaterThan(firstId);
+			host.Events.Emit("previewPoses", { id: firstId, snapshot: { ...pose, sceneId: "wrong" } });
+			expect(host.Properties.poseRequest?.id).toBe(secondId);
+			expect(overlays()).toEqual([expected, expected, expected]);
+			host.Events.Emit("previewPoses", { id: secondId, snapshot: null });
+			expect(overlays()).toEqual([expected, expected, expected]);
+
+			vi.advanceTimersByTime(50);
+			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: { ...pose, sceneId: "wrong" } });
+			expect(overlays()).toEqual(["[]", "[]", "[]"]);
+			first.doc.Dispose();
+			vi.advanceTimersByTime(50);
+			expect(host.Properties.poseRequest).toBeNull();
+		} finally {
+			vi.useRealTimers();
+			first.unmount();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("ignores a preview launch that completes after document disposal", async () => {
+		let finish!: (url: string) => void;
+		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
+		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			const host = first.doc.Controller<{ Properties: Record<string, unknown>; }>("GameHost");
+			const playing = first.form.Play();
+			expect(prepare).toHaveBeenCalledOnce();
+			first.doc.Dispose();
+			finish("http://127.0.0.1:1234/");
+			await playing;
+			expect(host.Properties["url"]).toBe("");
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("prepares the current project's game through the desktop host and rejects stale results", async () => {
 		const prepare = vi.fn(async (_file: string) => "http://127.0.0.1:1234/");
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
