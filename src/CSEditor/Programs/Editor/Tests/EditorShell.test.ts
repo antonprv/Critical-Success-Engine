@@ -1230,6 +1230,46 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("opens editor and project preferences through the main menu", async () => {
+		const first = await Open(new KeepingBackend({ "Editor.FontSize": 17 }));
+		let finishProject!: (response: Response) => void;
+		const project = new Promise<Response>((resolve) => { finishProject = resolve; });
+		const fetch = vi.fn(async (url: string) => url === "/cse-project.json"
+			? project : new Response(null, { status: 404 }));
+		vi.stubGlobal("fetch", fetch);
+		try {
+			first.form.ShowProject("Hall", [], [], "C:/Hall/Hall.cseproject");
+			const dialogs = first.doc.Dialogs!;
+			Click(first.doc, "editor-preferences");
+			expect(dialogs.Open).toHaveLength(1);
+			const editor = dialogs.Open.at(-1)!.Document!;
+			expect(editor.Controller<SpinnerController>("FontSize").Value).toBe(17);
+			expect(editor.Controller<ButtonController>("SavePreferences").Enabled).toBe(true);
+			expect(fetch).not.toHaveBeenCalled();
+			expect(editor.Close()).toBe(true);
+			expect(dialogs.Open).toHaveLength(0);
+
+			Click(first.doc, "project-preferences");
+			expect(dialogs.Open).toHaveLength(1);
+			const settings = dialogs.Open.at(-1)!.Document!;
+			expect(settings.Controller<CheckBoxController>("Shadows")).toBeDefined();
+			const save = settings.Controller<ButtonController>("SavePreferences");
+			expect(save.Enabled).toBe(false);
+			expect(fetch.mock.calls).toEqual([["/cse-project.json"]]);
+			finishProject(Response.json({ Name: "Hall", Content: [] }));
+			await flushPromises();
+			expect(save.Enabled).toBe(true);
+			expect(settings.Close()).toBe(true);
+			expect(dialogs.Open).toHaveLength(0);
+			expect(fetch.mock.calls).toEqual([["/cse-project.json"]]);
+		} finally {
+			first.unmount();
+			finishProject(new Response(null, { status: 503 }));
+			await flushPromises();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("keeps designer bridge theme and menu commands in the editor shell", async () => {
 		const settings: Record<string, JsonValue> = {};
 		const first = await Open(new KeepingBackend(settings));
