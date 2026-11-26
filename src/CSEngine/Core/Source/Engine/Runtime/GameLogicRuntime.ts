@@ -27,6 +27,9 @@ import type { EngineContext, TimeInfo } from "../Core/EngineContext";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
+import { CSMapLoader, type FMapAsset } from "../Scenes/CSMapLoader";
+import { CMesh } from "../Components/Mesh";
+import { CMaterial } from "../Components/Material";
 import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
 import type {
@@ -159,6 +162,7 @@ export class GameLogicRuntime {
 		data: DataAssets = DataAssets.Loaded( {} ),
 		scripts: ScriptsLoader | null = null,
 		installers: readonly Installer<EngineContext>[] = [],
+		maps: readonly FMapAsset[] = [],
 	) {
 		this._ports = ports;
 		this._channels = channels;
@@ -186,7 +190,18 @@ export class GameLogicRuntime {
 		// the controls screen rebinds them over the "input" channel
 		new InputBindings( this._input, storage, this._channels );
 		this._ui = new UiService( ports.ui );
-		this._scenes = new SceneManager( registry );
+		for ( const asset of maps ) {
+			registry.RegisterMap( asset );
+		}
+		registry.RegisterMapComponent( "CMesh", CMesh );
+		registry.RegisterMapComponent( "CMaterial", CMaterial );
+		this._scenes = new SceneManager(
+			registry,
+			new CSMapLoader(
+				maps,
+				ports.assetBase ?? globalThis.location?.href ?? "",
+			),
+		);
 
 		// EngineContext <-> EntityWorld reference each other; build the context
 		// first with a late-bound world.
@@ -227,7 +242,11 @@ export class GameLogicRuntime {
 
 		this._world = new EntityWorld( context as EngineContext );
 		if ( PhysicsPart && ports.physics ) {
-			ConnectPhysicsRenderBindings( this._physics, this._world, this._render );
+			ConnectPhysicsRenderBindings(
+				this._physics,
+				this._world,
+				this._render,
+			);
 		}
 		context.World = this._world;
 		this.Context = context as EngineContext;

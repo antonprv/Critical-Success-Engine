@@ -14,6 +14,7 @@ import {
 } from "./InstalledPlugins.ts";
 import { ProjectComponentImports } from "./ProjectComponentFiles.ts";
 import { DataUrl } from "./ProjectDataAssets.ts";
+import { ReadResolvedProjectMaps } from "./ProjectMapAssets.ts";
 import {
 	CoreSources, EnabledPlugins, EngineModuleEntries, ModuleAllowed, PluginKey,
 	type ProjectRulesOf,
@@ -208,13 +209,13 @@ function EngineRulesOf( rules?: ProjectRulesOf ): Record<string, {
  * from their rules when given.
  */
 export function ProjectModuleSource(
-	{
-		Directory, Project,
-	}: ResolvedProject,
+	project: ResolvedProject,
 	pluginsDirectories: string[] = [],
 	thread?: string,
 	rules?: ProjectRulesOf,
+	bCompiledMaps = false,
 ): string {
+	const { Directory, Project } = project;
 	const modules = Project.Modules.map( ( m ) => ModuleSource(
 		m,
 		Directory,
@@ -228,6 +229,9 @@ export function ProjectModuleSource(
 
 	return [
 		`export const Project = ${ Json( Project ) };`,
+		`export const MapAssets = ${ Json(
+			ReadResolvedProjectMaps( project, bCompiledMaps ).map( ( map ) => map.asset ),
+		) };`,
 		"export const Graphics "
 			+ `= ${ Json( graphics ) };`,
 		"export const UiComponents "

@@ -14,6 +14,7 @@ import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { Logger } from "../Logging/Logger";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
+import { MapAssets } from "virtual:cse/project";
 import { Task } from "@cse/task";
 import { ScriptsWasmUrl } from "./Common/ScriptsWasmUrl";
 import {
@@ -121,7 +122,9 @@ self.addEventListener(
 				runtime = new GameLogicRuntime(
 					{
 						render: message.renderPort,
-						...message.baseUrl ? { assetBase: message.baseUrl } : {},
+						...message.baseUrl
+							? { assetBase: message.baseUrl }
+							: {},
 						...message.physicsPort
 							? {
 								physics: message.physicsPort,
@@ -147,6 +150,7 @@ self.addEventListener(
 						)
 						: null,
 					engine.Installers,
+					MapAssets,
 				);
 				runtime.StartScene = message.startScene ?? null;
 				runtime.OnFramePauseReady = ( token ) => {
@@ -170,16 +174,17 @@ self.addEventListener(
 				return runtime.Boot();
 			} );
 			void boot.catch(
-					( error ) => Logger.LogException(
-						error,
-						"[GameLogicWorker] boot failed:",
-					),
-				);
+				( error ) => Logger.LogException(
+					error,
+					"[GameLogicWorker] boot failed:",
+				),
+			);
 		} else if ( message.type === GameLogicMsg.PrepareForExit ) {
-			exitPreparation ??= ( boot ?? Promise.reject( new Error( "Game has not started" ) ) )
+			exitPreparation ??= ( boot
+				?? Promise.reject( new Error( "Game has not started" ) ) )
 				.then( () => modules.PrepareForExit() ).finally( () => {
-				exitPreparation = undefined;
-			} );
+					exitPreparation = undefined;
+				} );
 			void exitPreparation.then(
 				() => message.reply.postMessage( null ),
 				error => message.reply.postMessage( String( error ) ),

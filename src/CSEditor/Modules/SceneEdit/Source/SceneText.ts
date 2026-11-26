@@ -14,6 +14,8 @@ export interface TextComponent {
 }
 
 export interface TextEntity {
+	/** Originates from a map document with explicit render component data. */
+	bMapEntity?: boolean;
 	/** Scene helper that supplies runtime components outside the literal list. */
 	Helper?: "StaticBox";
 	Name: string;

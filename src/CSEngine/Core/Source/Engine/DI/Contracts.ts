@@ -7,6 +7,7 @@ import type { EntityWorld } from "../Core/EntityWorld";
 import type { TimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SceneManager } from "../Scenes/SceneManager";
+import type { CSMapLoader } from "../Scenes/CSMapLoader";
 import type { InputService } from "../Services/InputService";
 import type { RenderService } from "../Services/RenderService";
 import type { SettingsService } from "../Services/SettingsService";
@@ -54,6 +55,10 @@ export const IDataAssets = Contract<IDataAssets>( "IDataAssets" );
 /** Scenes: which one is loaded, loading another (SceneManager). */
 export type IScenes = PublicOf<SceneManager>;
 export const IScenes = Contract<IScenes>( "IScenes" );
+
+/** Resolves and loads an authored project map on the map worker. */
+export type IMapLoader = Pick<CSMapLoader, "Load">;
+export const IMapLoader = Contract<IMapLoader>( "IMapLoader" );
 
 /** The entities (EntityWorld). */
 export type IWorld = PublicOf<EntityWorld>;

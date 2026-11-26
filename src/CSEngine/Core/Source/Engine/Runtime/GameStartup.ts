@@ -47,11 +47,11 @@ export class GameStartup {
 		}
 		this._bootStarted = true;
 
-		const first = ( startScene
-			? this._registry.Get( startScene )
-			: undefined ) ?? this._registry.First;
+		const scenes = this._registry.SceneInfos;
+		const first = scenes.find( ( scene ) => scene.id === startScene )
+			?? scenes[0];
 		this._ui.PublishScenes(
-			this._registry.All.map(
+			scenes.map(
 				( s ) => ( {
 					id: s.id,
 					name: s.name,

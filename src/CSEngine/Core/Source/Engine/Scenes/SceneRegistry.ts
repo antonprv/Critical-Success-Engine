@@ -2,6 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { SceneManifest } from "../Core/EntityManifest";
+import type { ComponentConstructor } from "../Core/Component";
+import type { FMapAsset } from "./CSMapLoader";
+import type { FMapDocument } from "./MapDocument";
+
+type FSceneInfo = Pick<SceneManifest, "id" | "name" | "description">;
 
 /**
  * Scenes available in the menu, in registration order (the first one is loaded
@@ -9,6 +14,10 @@ import type { SceneManifest } from "../Core/EntityManifest";
  */
 export class SceneRegistry {
 	private readonly _scenes = new Map<string, SceneManifest>();
+
+	private readonly _maps = new Map<string, FMapAsset>();
+
+	private readonly _mapComponents = new Map<string, ComponentConstructor>();
 
 	public Register( scene: SceneManifest ): this {
 		if ( this._scenes.has( scene.id ) ) {
@@ -28,5 +37,69 @@ export class SceneRegistry {
 
 	public get First(): SceneManifest | undefined {
 		return this._scenes.values().next().value;
+	}
+
+	public RegisterMap( asset: FMapAsset ): void {
+		if ( this._maps.has( asset.id ) ) {
+			throw new Error( `Map "${ asset.id }" is already registered.` );
+		}
+		this._maps.set( asset.id, asset );
+	}
+
+	public RegisterMapComponent(
+		type: string, constructor: ComponentConstructor,
+	): void {
+		const previous = this._mapComponents.get( type );
+
+		if ( previous && previous !== constructor ) {
+			throw new Error(
+				`Map component "${ type }" is already registered.`,
+			);
+		}
+		this._mapComponents.set( type, constructor );
+	}
+
+	public GetMap( id: string ): FMapAsset | undefined {
+		return this._maps.get( id );
+	}
+
+	public get SceneInfos(): FSceneInfo[] {
+		return [
+			...this._maps.values(),
+			...this.All.filter( ( scene ) => !this._maps.has( scene.id ) ),
+		];
+	}
+
+	public ResolveMapManifest(
+		{ version: _version, entities, ...map }: FMapDocument,
+	): SceneManifest {
+		return {
+			...map,
+			entities: entities.map( ( entity ) => ( {
+				...entity,
+				components: entity.components.map(
+					( { type, props, ...component } ) => {
+						const constructor = this._mapComponents.get( type );
+
+						if ( !constructor ) {
+							throw new Error(
+								`Unknown map component "${ type }" on `
+								+ `"${ entity.name }".`,
+							);
+						}
+						for ( const key of Object.keys( props ) ) {
+							if ( key.startsWith( "_" ) || key === "Entity"
+							|| key in constructor.prototype ) {
+								throw new Error(
+									`Invalid map property "${ key }" on `
+									+ `"${ type }".`,
+								);
+							}
+						}
+						return { ...component, type: constructor, props };
+					},
+				),
+			} ) ),
+		};
 	}
 }

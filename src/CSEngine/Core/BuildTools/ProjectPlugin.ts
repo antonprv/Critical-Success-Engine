@@ -377,6 +377,7 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 				directories,
 				serving ? undefined : options.Thread,
 				await Rules(),
+				!serving,
 			);
 		},
 		...ProjectDataHooks( project ),

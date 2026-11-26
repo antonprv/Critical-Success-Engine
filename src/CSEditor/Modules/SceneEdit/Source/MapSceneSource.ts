@@ -32,6 +32,7 @@ export function ReadMapSceneSource(text: string): { Entities: TextEntity[] } | {
 			Entities: map.entities.map((entity) => {
 				const bNativePose = (entity.coordinateVersion ?? basis) === 2;
 				return {
+					bMapEntity: true,
 					LocalId: entity.localEntityId,
 					Name: entity.name,
 					...(entity.position ? { Position: bNativePose ? BlenderToLegacyVector(entity.position) : entity.position } : {}),

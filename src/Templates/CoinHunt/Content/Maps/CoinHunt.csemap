@@ -1,0 +1,1049 @@
+{
+	"version": 1,
+	"id": "coin-hunt",
+	"name": "Coin Hunt (sample game)",
+	"description": "Collect all 9 coins in 60 seconds. Ramp, hop blocks and a lift. R restarts.",
+	"coordinateVersion": 2,
+	"gravity": [
+		0,
+		0,
+		-20
+	],
+	"clearColor": [
+		0.45,
+		0.62,
+		0.8
+	],
+	"input": "CoinHunt",
+	"entities": [
+		{
+			"name": "Floor",
+			"position": [
+				0,
+				0,
+				-0.5
+			],
+			"localEntityId": "entity-1",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								26,
+								26,
+								1
+							]
+						},
+						"Color": [
+							0.45,
+							0.55,
+							0.4
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								26,
+								26,
+								1
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall North",
+			"position": [
+				0,
+				12.5,
+				1.5
+			],
+			"localEntityId": "entity-2",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								26,
+								1,
+								3
+							]
+						},
+						"Color": [
+							0.35,
+							0.38,
+							0.45
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								26,
+								1,
+								3
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall South",
+			"position": [
+				0,
+				-12.5,
+				1.5
+			],
+			"localEntityId": "entity-3",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								26,
+								1,
+								3
+							]
+						},
+						"Color": [
+							0.35,
+							0.38,
+							0.45
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								26,
+								1,
+								3
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall West",
+			"position": [
+				-12.5,
+				0,
+				1.5
+			],
+			"localEntityId": "entity-4",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								1,
+								24,
+								3
+							]
+						},
+						"Color": [
+							0.35,
+							0.38,
+							0.45
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								1,
+								24,
+								3
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall East",
+			"position": [
+				12.5,
+				0,
+				1.5
+			],
+			"localEntityId": "entity-5",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								1,
+								24,
+								3
+							]
+						},
+						"Color": [
+							0.35,
+							0.38,
+							0.45
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								1,
+								24,
+								3
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Hop Block 1m",
+			"position": [
+				4,
+				0,
+				0.5
+			],
+			"localEntityId": "entity-6",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								1
+							]
+						},
+						"Color": [
+							0.7,
+							0.5,
+							0.45
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								1
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Hop Block 1.5m",
+			"position": [
+				8,
+				0,
+				0.75
+			],
+			"localEntityId": "entity-7",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								1.5
+							]
+						},
+						"Color": [
+							0.7,
+							0.55,
+							0.4
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								1.5
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Ramp",
+			"position": [
+				-6,
+				3,
+				1.2
+			],
+			"rotation": [
+				0.17364817766992016,
+				0,
+				0,
+				0.9848077529929615
+			],
+			"localEntityId": "entity-8",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								4,
+								8,
+								0.4
+							]
+						},
+						"Color": [
+							0.5,
+							0.5,
+							0.55
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								4,
+								8,
+								0.4
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Deck",
+			"position": [
+				-6,
+				8.8,
+				2.55
+			],
+			"localEntityId": "entity-9",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								4,
+								4,
+								0.4
+							]
+						},
+						"Color": [
+							0.5,
+							0.5,
+							0.55
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								4,
+								4,
+								0.4
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Lift",
+			"position": [
+				2,
+				9,
+				1.6
+			],
+			"localEntityId": "entity-10",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								4,
+								4,
+								0.4
+							]
+						},
+						"Color": [
+							0.85,
+							0.7,
+							0.25
+						]
+					}
+				},
+				{
+					"type": "PlatformMover",
+					"props": {
+						"Axis": [
+							0,
+							0,
+							1
+						],
+						"Distance": 1.5,
+						"PeriodSeconds": 6
+					}
+				},
+				{
+					"type": "KinematicBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								4,
+								4,
+								0.4
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 1",
+			"position": [
+				-9,
+				-9,
+				1
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-11",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 2",
+			"position": [
+				9,
+				-9,
+				1
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-12",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 3",
+			"position": [
+				-10,
+				-3,
+				1
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-13",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 4",
+			"position": [
+				0,
+				9,
+				1
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-14",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 5",
+			"position": [
+				10,
+				8,
+				1
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-15",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 6",
+			"position": [
+				4,
+				0,
+				2
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-16",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 7",
+			"position": [
+				8,
+				0,
+				2.5
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-17",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 8",
+			"position": [
+				-6,
+				8.8,
+				3.75
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-18",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Coin 9",
+			"position": [
+				2,
+				9,
+				4.6
+			],
+			"rotation": [
+				0.7071067811709139,
+				0,
+				0,
+				0.7071067811709139
+			],
+			"tags": [
+				"coin"
+			],
+			"localEntityId": "entity-19",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 3,
+							"diameter": 0.7,
+							"height": 0.08
+						},
+						"Color": [
+							1,
+							0.82,
+							0.2
+						]
+					}
+				},
+				{
+					"type": "Spinner",
+					"props": {
+						"RadiansPerSecond": 2.5
+					}
+				},
+				{
+					"type": "Coin",
+					"props": {
+						"Shape": {
+							"shape": 1,
+							"radius": 0.6
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Player",
+			"position": [
+				0,
+				-8,
+				1.2
+			],
+			"tags": [
+				"player"
+			],
+			"localEntityId": "entity-20",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 2,
+							"radius": 0.5,
+							"height": 2
+						},
+						"Color": [
+							0.9,
+							0.9,
+							0.95
+						]
+					}
+				},
+				{
+					"type": "FallRespawn",
+					"props": {
+						"KillZ": -8,
+						"SpawnPoint": [
+							0,
+							-8,
+							1.2
+						]
+					}
+				},
+				{
+					"type": "MoverComponent",
+					"props": {
+						"CameraName": "Camera"
+					}
+				}
+			]
+		},
+		{
+			"name": "Forward Marker",
+			"localEntityId": "entity-21",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								0.2,
+								1,
+								0.2
+							]
+						},
+						"Color": [
+							0.9,
+							0.3,
+							0.25
+						]
+					}
+				},
+				{
+					"type": "Follower",
+					"props": {
+						"TargetName": "Player",
+						"Offset": [
+							0,
+							0.5,
+							0
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Camera",
+			"localEntityId": "entity-22",
+			"components": [
+				{
+					"type": "CameraComponent",
+					"props": {
+						"TargetName": "Player",
+						"EyeHeight": 0.6,
+						"ThirdPerson": true,
+						"ArmLength": 5
+					}
+				}
+			]
+		},
+		{
+			"name": "Game",
+			"localEntityId": "entity-23",
+			"components": [
+				{
+					"type": "GameRules",
+					"props": {
+						"TimeLimitSeconds": 60
+					}
+				},
+				{
+					"type": "CSharpComponent",
+					"props": {
+						"Class": "StreakTracker",
+						"Fields": {
+							"StreakSeconds": 3
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Hints",
+			"localEntityId": "entity-24",
+			"components": [
+				{
+					"type": "HudText",
+					"props": {
+						"Lines": [
+							"WASD move   Space jump   V camera   Esc menu"
+						]
+					}
+				}
+			]
+		}
+	]
+}

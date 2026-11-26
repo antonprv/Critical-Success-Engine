@@ -9,6 +9,8 @@ import type { EngineContext } from "../Core/EngineContext";
 import type { SceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneRegistry } from "./SceneRegistry";
+import { CSMapLoader } from "./CSMapLoader";
+import { IMapLoader } from "../DI/Contracts";
 import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
 import type { Vec3Tuple } from "../Math/Vec3";
 import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
@@ -39,7 +41,10 @@ export class SceneManager {
 
 	private _authoredEntityIds: number[] | null = null;
 
-	public constructor( registry: SceneRegistry ) {
+	public constructor(
+		registry: SceneRegistry,
+		public readonly MapLoader = new CSMapLoader( [], "" ),
+	) {
 		this._registry = registry;
 	}
 
@@ -100,15 +105,18 @@ export class SceneManager {
 		await this.TryLoad( sceneId );
 	}
 
-	/** Reports whether the scene completed loading, including startup scripts. */
+	/**
+	 * Reports whether the scene completed loading, including startup scripts.
+	 */
 	public async TryLoad( sceneId: string ): Promise<boolean> {
 		if ( this._loading ) {
 			return false;
 		}
 
 		const source = this._registry.Get( sceneId );
+		const asset = this._registry.GetMap( sceneId );
 
-		if ( !source ) {
+		if ( !source && !asset ) {
 			this._engine.Ui.LoadFailed(
 				sceneId,
 				`Unknown scene "${ sceneId }".`,
@@ -119,8 +127,14 @@ export class SceneManager {
 		this._loading = true;
 		Trace.Mark( "scene.load.begin" );
 		try {
-			const manifest = ToRuntimeScene( source );
-			const gravity = ReadSceneGravity( source );
+			const authored = asset
+				? this._registry.ResolveMapManifest(
+					await this._engine.Container!
+						.Resolve( IMapLoader ).Load( sceneId ),
+				)
+				: source!;
+			const manifest = ToRuntimeScene( authored );
+			const gravity = ReadSceneGravity( authored );
 			await this.Unload( sceneId );
 			this.OnBeginScene?.( manifest );
 			await this.ResetSubsystems( sceneId, manifest, gravity );

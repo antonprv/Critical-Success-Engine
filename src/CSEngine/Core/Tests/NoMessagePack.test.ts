@@ -53,6 +53,8 @@ const Allowed = new Set( [
 	"Core/Source/Engine/Scenes/CompiledMapDocument.ts",
 	// prepared map geometry read from .cselevelbin files
 	"Modules/Engine/CompiledMaps/Source/Index.ts",
+	// persisted world state files use the same file codec
+	"Modules/Engine/WorldPersistence/Source/Index.ts",
 	// compiler writes prepared map geometry to .cselevelbin files
 	"Modules/Editor/MapCompiler/Source/CompileMap.ts",
 ] );
@@ -60,7 +62,7 @@ const Allowed = new Set( [
 // an import of the codec from @cse/datastream
 const TypeScriptUse = new RegExp(
 	String.raw`import\s*\{[^}]*\b(?:Encode|Decode|MessagePackReader|`
-		+ String.raw`MessagePackWriter)\b[^}]*\}\s*from\s*"@cse/datastream"`,
+		+ String.raw`MessagePackWriter)\b[^}]*\}\s*from\s*"(?:@cse/datastream|[^"]*/DataStream/Source/MessagePack\.ts)"`,
 );
 
 // the codec made or called, or MessageMapper's byte form

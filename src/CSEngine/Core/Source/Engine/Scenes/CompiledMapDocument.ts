@@ -1,4 +1,5 @@
-import { Decode, Encode } from "@cse/datastream";
+import { Decode, Encode } from
+	"../../../../Modules/Common/DataStream/Source/MessagePack.ts";
 import {
 	ReadMapDocument, ValidateMapDocument, type FMapDocument,
 } from "./MapDocument.ts";

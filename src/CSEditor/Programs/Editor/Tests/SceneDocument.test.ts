@@ -7,10 +7,28 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadSceneDocument, SaveSceneDocument } from "../../../Modules/SceneEdit/Source/SceneStore";
+import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+import { BuildViewportMarks } from "../../../Modules/SceneEdit/Source/ViewportMarks";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scene document storage", () => {
+	it("uses the authored mesh and material in the map viewport", () => {
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "preview", name: "Preview", description: "", coordinateVersion: 2,
+			entities: [{
+				name: "Colored sphere", localEntityId: "sphere", position: [0, 1, 2],
+				components: [{ type: "CMesh", props: { Preset: "Sphere" } },
+					{ type: "CMaterial", props: { Color: [0.3, 0.5, 0.7] } }],
+			}],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		expect(BuildViewportMarks(scene.Entities)).toMatchObject([{
+			Name: "Colored sphere", X: 0, Y: 2, Z: -1,
+			Shape: { Kind: "Sphere", Diameter: 1 }, Color: [0.3, 0.5, 0.7],
+		}]);
+	});
+
 	it("edits a JSON map through the scene store and retains runtime metadata", () => {
 		const root = mkdtempSync(join(tmpdir(), "cse-map-store-"));
 		const path = "Content/Maps/Training.csemap";

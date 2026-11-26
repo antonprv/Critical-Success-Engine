@@ -86,6 +86,7 @@ declare module "virtual:cse/project" {
 	export const DefaultInputManifest: string;
 	/** The project's data assets by Id: data/<Id>.csedata, next to the game. */
 	export const DataAssetUrls: Record<string, string>;
+	export const MapAssets: readonly import("./Engine/Scenes/CSMapLoader").FMapAsset[];
 	/**
 	 * The project's C# scripts project (the .csproj at its root), or null: its
 	 * components run in the browser, built by BuildTools/ScriptsWasmPlugin.ts.

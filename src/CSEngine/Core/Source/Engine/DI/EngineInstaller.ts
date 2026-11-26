@@ -4,7 +4,8 @@
 import { Installer, type ContainerBuilder } from "@cse/di";
 import type { EngineContext } from "../Core/EngineContext";
 import {
-	IDataAssets, IDataStream, IInputSubsystem, IRenderSubsystem, IScenes,
+	IDataAssets, IDataStream, IInputSubsystem, IMapLoader, IRenderSubsystem,
+	IScenes,
 	ISettingsSubsystem, IStorage, ITime, IUiSubsystem, IWorld,
 } from "./Contracts";
 
@@ -32,6 +33,8 @@ export class EngineInstaller extends Installer<EngineContext> {
 		builder.Bind( IDataAssets ).FromFactory( () => engine.Data )
 			.AsTransient();
 		builder.Bind( IScenes ).FromFactory( () => engine.Scenes )
+			.AsTransient();
+		builder.Bind( IMapLoader ).FromFactory( () => engine.Scenes.MapLoader )
 			.AsTransient();
 		builder.Bind( IWorld ).FromFactory( () => engine.World )
 			.AsTransient();

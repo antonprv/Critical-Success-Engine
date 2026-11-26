@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import type { ResolvedProject } from "./ProjectResolution.ts";
+import { ReadResolvedProjectMaps } from "./ProjectMapAssets.ts";
 
 /**
  * Where a data asset sits next to the game (and where the dev server serves
@@ -18,7 +19,7 @@ export function ProjectDataHooks(
 	return {
 		// Data assets are copied next to the game as they are (not into the
 		// code): editable without a rebuild.
-		generateBundle() {
+		async generateBundle() {
 			for ( const {
 				Id, Path,
 			} of project.Project.Data ) {
@@ -38,12 +39,51 @@ export function ProjectDataHooks(
 					},
 				);
 			}
+			const maps = ReadResolvedProjectMaps( project, true );
+
+			if ( maps.length ) {
+				const { CompileMapDocument } = await import(
+					"../Source/Engine/Scenes/CompiledMapDocument.ts",
+				);
+
+				for ( const { file, asset } of maps ) {
+					this.emitFile( {
+						type: "asset",
+						fileName: asset.url,
+						source: CompileMapDocument(
+							readFileSync( file, "utf8" ),
+						),
+					} );
+				}
+			}
 		},
 		// In development, read from the project at every request: an edit shows
 		// on reload.
 		configureServer( server ) {
 			server.middlewares.use( ( request, response, next ) => {
 				const path = ( request.url ?? "" ).split( "?" )[0]!;
+
+				if ( path.startsWith( "/maps/" )
+					&& path.endsWith( ".csemap" ) ) {
+					try {
+						const map = ReadResolvedProjectMaps( project, false )
+							.find(
+								( entry ) => path === `/${ entry.asset.url }`,
+							);
+
+						if ( map ) {
+							response.setHeader(
+								"Content-Type",
+								"application/json",
+							);
+							response.end( readFileSync( map.file, "utf8" ) );
+							return;
+						}
+					} catch ( error ) {
+						next( error );
+						return;
+					}
+				}
 				const asset = project.Project.Data.find(
 					( { Id } ) => path === `/${ DataUrl( Id ) }`,
 				);

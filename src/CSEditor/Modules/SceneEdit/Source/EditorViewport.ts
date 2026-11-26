@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FlyCursorCapture } from "./FlyCursorCapture";
-import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
+import type { CsPose, CsShape } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
 import { DisposeEditorModel, EditorModelUrl } from "./EditorModel";
 import { ViewportModelLoads } from "./ViewportModelLoads";
@@ -20,6 +20,7 @@ export interface ViewportMark {
 	Z: number;
 	/** Present only when the session recorded a box extent. */
 	Size?: [number, number, number];
+	Shape?: FViewportShape;
 	Triangles?: number[];
 	Color?: [number, number, number];
 	/** Literal glTF reference from the entity's mesh component, if present. */
@@ -41,7 +42,7 @@ export interface ViewportRenderer {
 export interface ViewportScene {
 	PoseCamera(pose: CsPose, fov: number): void;
 	SetAspect(aspect: number): void;
-	Spawn(id: number, shape: { Kind: "Box"; Size: [number, number, number]; } | { Kind: "Sphere"; Diameter: number; } | { Kind: "Triangles"; Vertices: readonly number[]; }, pose: CsPose, color: [number, number, number], shading?: "Lambert", surface?: { DoubleSided?: boolean }): void;
+	Spawn(id: number, shape: FViewportShape, pose: CsPose, color: [number, number, number], shading?: "Lambert", surface?: { DoubleSided?: boolean }): void;
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
@@ -52,6 +53,8 @@ export interface ViewportScene {
 	UpdateGrid?(rig: CsPose): void;
 	DisposeGrid?(): void;
 }
+
+export type FViewportShape = Exclude<CsShape, { Kind: "Geometry" }>;
 
 export interface ViewportDeps {
 	Create(canvas: HTMLCanvasElement): Promise<ViewportRenderer>;
@@ -355,7 +358,10 @@ export async function MountEditorViewport(
 			seen.add(mark.Name);
 			let id = ids.get(mark.Name);
 			const modelUrl = mark.Model ? EditorModelUrl(mark.Model.RootUrl, mark.Model.Filename) : null;
-			const shapeKey = modelUrl ? `model:${modelUrl}` : mark.Triangles ? `triangles:${mark.Triangles.join(",")}:${mark.Color?.join(",") ?? "default"}` : mark.Size?.join(",") ?? (index % 2 === 0 ? "box" : "sphere");
+			const shapeKey = modelUrl ? `model:${modelUrl}` : JSON.stringify({
+				shape: mark.Shape, triangles: mark.Triangles, size: mark.Size,
+				color: mark.Color, fallback: index % 2,
+			});
 			if (id === undefined || sizes.get(mark.Name) !== shapeKey) {
 				id ??= nextId++;
 				modelLoads.Remove(id);
@@ -364,13 +370,13 @@ export async function MountEditorViewport(
 				ids.set(mark.Name, id);
 				sizes.set(mark.Name, shapeKey);
 				const color = colorOf(mark, index);
-				const shape = mark.Triangles
+				const shape = mark.Shape ?? (mark.Triangles
 					? { Kind: "Triangles" as const, Vertices: mark.Triangles }
 					: mark.Size
 					? { Kind: "Box" as const, Size: mark.Size }
 					: index % 2 === 0
 						? { Kind: "Box" as const, Size: [1, 1, 1] as [number, number, number] }
-						: { Kind: "Sphere" as const, Diameter: 1 };
+						: { Kind: "Sphere" as const, Diameter: 1 });
 				if (shape.Kind === "Triangles") scene.Spawn(id, shape, pose(mark), color, "Lambert", { DoubleSided: true });
 				else scene.Spawn(id, shape, pose(mark), color);
 			} else {

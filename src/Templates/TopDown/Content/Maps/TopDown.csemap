@@ -1,0 +1,586 @@
+{
+	"version": 1,
+	"id": "top-down",
+	"name": "Top-down arena",
+	"description": "Seen from above, as in Baldur's Gate 3: walk onto the pad in every corner. Middle-drag moves the view, Q/E turn it, the wheel zooms.",
+	"cursor": "free",
+	"coordinateVersion": 2,
+	"gravity": [
+		0,
+		0,
+		-20
+	],
+	"clearColor": [
+		0.2,
+		0.22,
+		0.26
+	],
+	"input": "TopDown",
+	"entities": [
+		{
+			"name": "Floor",
+			"position": [
+				0,
+				0,
+				-0.5
+			],
+			"localEntityId": "entity-1",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								28,
+								28,
+								1
+							]
+						},
+						"Color": [
+							0.42,
+							0.46,
+							0.4
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								28,
+								28,
+								1
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall North",
+			"position": [
+				0,
+				13.5,
+				1
+			],
+			"localEntityId": "entity-2",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								28,
+								1,
+								2
+							]
+						},
+						"Color": [
+							0.3,
+							0.33,
+							0.38
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								28,
+								1,
+								2
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall South",
+			"position": [
+				0,
+				-13.5,
+				1
+			],
+			"localEntityId": "entity-3",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								28,
+								1,
+								2
+							]
+						},
+						"Color": [
+							0.3,
+							0.33,
+							0.38
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								28,
+								1,
+								2
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall West",
+			"position": [
+				-13.5,
+				0,
+				1
+			],
+			"localEntityId": "entity-4",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								1,
+								26,
+								2
+							]
+						},
+						"Color": [
+							0.3,
+							0.33,
+							0.38
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								1,
+								26,
+								2
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Wall East",
+			"position": [
+				13.5,
+				0,
+				1
+			],
+			"localEntityId": "entity-5",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								1,
+								26,
+								2
+							]
+						},
+						"Color": [
+							0.3,
+							0.33,
+							0.38
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								1,
+								26,
+								2
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Block 1",
+			"position": [
+				0,
+				6,
+				0.75
+			],
+			"localEntityId": "entity-6",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								1.5
+							]
+						},
+						"Color": [
+							0.3,
+							0.33,
+							0.38
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								1.5
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Block 2",
+			"position": [
+				0,
+				-6,
+				0.75
+			],
+			"localEntityId": "entity-7",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								1.5
+							]
+						},
+						"Color": [
+							0.3,
+							0.33,
+							0.38
+						]
+					}
+				},
+				{
+					"type": "StaticBody",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								1.5
+							]
+						},
+						"Layer": 1
+					}
+				}
+			]
+		},
+		{
+			"name": "Pad 1",
+			"position": [
+				-10,
+				10,
+				0.03
+			],
+			"tags": [
+				"pad"
+			],
+			"localEntityId": "entity-8",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								0.05
+							]
+						},
+						"Color": [
+							0.2,
+							0.55,
+							0.9
+						]
+					}
+				},
+				{
+					"type": "VisitPad",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								2
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Pad 2",
+			"position": [
+				10,
+				10,
+				0.03
+			],
+			"tags": [
+				"pad"
+			],
+			"localEntityId": "entity-9",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								0.05
+							]
+						},
+						"Color": [
+							0.2,
+							0.55,
+							0.9
+						]
+					}
+				},
+				{
+					"type": "VisitPad",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								2
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Pad 3",
+			"position": [
+				-10,
+				-10,
+				0.03
+			],
+			"tags": [
+				"pad"
+			],
+			"localEntityId": "entity-10",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								0.05
+							]
+						},
+						"Color": [
+							0.2,
+							0.55,
+							0.9
+						]
+					}
+				},
+				{
+					"type": "VisitPad",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								2
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Pad 4",
+			"position": [
+				10,
+				-10,
+				0.03
+			],
+			"tags": [
+				"pad"
+			],
+			"localEntityId": "entity-11",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 1,
+							"size": [
+								3,
+								3,
+								0.05
+							]
+						},
+						"Color": [
+							0.2,
+							0.55,
+							0.9
+						]
+					}
+				},
+				{
+					"type": "VisitPad",
+					"props": {
+						"Shape": {
+							"shape": 0,
+							"size": [
+								3,
+								3,
+								2
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Player",
+			"position": [
+				0,
+				0,
+				1.2
+			],
+			"tags": [
+				"player"
+			],
+			"localEntityId": "entity-12",
+			"components": [
+				{
+					"type": "MeshRenderer",
+					"props": {
+						"Mesh": {
+							"shape": 2,
+							"radius": 0.5,
+							"height": 2
+						},
+						"Color": [
+							0.95,
+							0.85,
+							0.3
+						]
+					}
+				},
+				{
+					"type": "MoverComponent",
+					"props": {
+						"CameraName": "Camera"
+					}
+				}
+			]
+		},
+		{
+			"name": "Camera",
+			"localEntityId": "entity-13",
+			"components": [
+				{
+					"type": "TopDownCameraSetup",
+					"props": {}
+				},
+				{
+					"type": "StrategyCamera",
+					"props": {
+						"TargetName": "Player",
+						"EyeHeight": 0.6
+					}
+				}
+			]
+		},
+		{
+			"name": "Rules",
+			"localEntityId": "entity-14",
+			"components": [
+				{
+					"type": "PadCounter",
+					"props": {}
+				},
+				{
+					"type": "CSharpComponent",
+					"props": {
+						"Class": "VisitTimer",
+						"Fields": {}
+					}
+				}
+			]
+		},
+		{
+			"name": "Hints",
+			"localEntityId": "entity-15",
+			"components": [
+				{
+					"type": "HudText",
+					"props": {
+						"Lines": [
+							"WASD move   Space jump   Middle-drag move the view   Q/E rotate the view   Wheel zoom",
+							"Home back to the player   Esc - menu / scene select"
+						]
+					}
+				}
+			]
+		}
+	]
+}
