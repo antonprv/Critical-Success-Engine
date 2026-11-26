@@ -3,16 +3,16 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RendererLike } from "@cse/render";
 import { CsrRegistry, CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
 import { Part } from "../Source/Modules/CSRender/RenderPart";
 import { AnimationClip, BoxGeometry, DataTexture, Vector3, DoubleSide, FrontSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, ObjectSpaceNormalMap, Texture, type MeshLambertNodeMaterial } from "three/webgpu";
 import { CsModels, CsScene, GenerateGlsl1, GpuInstanceFloats, GpuInstanceUpload, type CsModel } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
-import { RendMesh, RenderMsg } from "../Source/Workers/Common/CommonEnums";
+import { RendMesh } from "../Source/Workers/Common/CommonEnums";
 import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotWindow";
 import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
+import { Init, Three } from "./CsrWorkerSceneFixture";
 afterEach( () => {
 	Trace.Stop();
 	vi.useRealTimers();
@@ -35,58 +35,6 @@ it( "shares the renderer's loader initialization and retries a failure", async (
 		expect( create ).toHaveBeenCalledTimes( 2 );
 	} finally {
 		create.mockRestore();
-	}
-} );
-
-it( "wires optional baked lighting through the worker render part", async () => {
-	const surface = new Texture();
-	const probes = {
-		atlas: new DataTexture(),
-		field: { size: [1, 1, 1], band: 1, origin: new Vector3(), spacing: new Vector3( 1, 1, 1 ) },
-	};
-	const loadSurface = vi.fn().mockResolvedValue( surface );
-	const loadProbes = vi.fn().mockResolvedValue( probes );
-	vi.stubGlobal( "self", {
-		location: { href: "https://example.test/game/render.js" },
-		requestAnimationFrame: vi.fn(),
-	} );
-	vi.resetModules();
-	vi.doMock( "virtual:cse/part/BakedLightingRender", () => ( {
-		Part: { LoadProbeField: loadProbes, LoadSurface: loadSurface },
-	} ) );
-
-	try {
-		const { Part: configured } = await import( "../Source/Modules/CSRender/RenderPart" );
-		const { Make } = Three();
-		const { Scene: scene, Registry: registry } = await configured.Create( Init(), { Make } );
-		const models = {} as CsModels;
-		vi.spyOn( scene, "Models" ).mockResolvedValue( models );
-		const source = {
-			manifestUrl: "Content/hall.cselight", path: "hall.ktx2",
-			expected: { solver: "raster", quality: "Preview" as const,
-				hashes: { geometry: "", materials: "", lights: "", uv: "", settings: "" } },
-		};
-		const { signal } = new AbortController();
-		const url = new URL( "https://example.test/game/Content/hall.cselight" );
-		await expect( scene.LoadProbeLighting!( source, signal ) ).resolves.toBe( probes );
-		expect( loadProbes ).toHaveBeenCalledExactlyOnceWith( models, url, source.expected, signal );
-
-		try {
-			registry.Spawn( 1, {
-				shape: RendMesh.Triangles, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
-				lightmapUvs: [0, 0, 1, 0, 0, 1], lightmap: source,
-			}, [0, 0, 0, 0, 0, 0, 1] );
-			await scene.Csr.Compiled;
-			expect( loadSurface ).toHaveBeenCalledExactlyOnceWith(
-				models, url, source.expected, source.path, expect.any( AbortSignal ),
-			);
-		} finally {
-			registry.Clear();
-		}
-	} finally {
-		probes.atlas.dispose();
-		vi.doUnmock( "virtual:cse/part/BakedLightingRender" );
-		vi.resetModules();
 	}
 } );
 
@@ -151,39 +99,6 @@ it( "owns lightmaps through mesh removal, late completion and load failure", asy
 		error.mockRestore();
 	}
 } );
-
-/** three.js's renderer stood in for, on a WebGL2 context whose fences the test signals. */
-function Three() {
-	const busy = { frames: 0 };
-	const three: RendererLike & Record<string, unknown> = {
-		// uncapped, the frames not shown go into a target of the canvas's size
-		setRenderTarget: vi.fn(),
-		getDrawingBufferSize: vi.fn( ( size: { set( x: number, y: number ): unknown; } ) => size.set( 64, 48 ) ),
-		init: vi.fn( async () => undefined ),
-		setPixelRatio: vi.fn(),
-		setSize: vi.fn(),
-		render: vi.fn(),
-		compileAsync: vi.fn( async () => undefined ),
-		dispose: vi.fn(),
-		shadowMap: { enabled: false },
-		info: { render: { drawCalls: 2, triangles: 24 } },
-		backend: {},
-	};
-
-	return { three, busy, Make: () => three };
-}
-
-const Init = ( more: Record<string, unknown> = {} ) => ( {
-	type: RenderMsg.Init,
-	// (a WebGL2 context, as a browser without WebGPU has)
-	canvas: { width: 1600, height: 900, getContext: () => ( {} ) } as unknown as OffscreenCanvas,
-	gameLogicPort: {} as MessagePort,
-	devMode: false,
-	width: 800,
-	height: 450,
-	devicePixelRatio: 2,
-	...more,
-} ) as Parameters<typeof CsrWorkerScene.Create>[0];
 
 describe( "the render worker's scene on CSRender", () => {
 	it( "cleans a rejected private triangle without releasing another upload owner's slot", async () => {
