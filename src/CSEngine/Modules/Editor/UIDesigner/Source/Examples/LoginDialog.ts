@@ -5,9 +5,9 @@ import type { ButtonController } from "@cse/ui";
 import type { StatusBarController } from "@cse/ui";
 import type { TextBoxController } from "@cse/ui";
 import type { ValidationContext } from "@cse/ui";
-import { UiScript, UiScriptRegistry } from "@cse/ui";
+import { CSUiScript, CSUiScriptRegistry } from "@cse/ui";
 /** Behaviour of LoginDialog.ui.json: widgets are found by the names they were given in the designer. */
-export class LoginDialogScript extends UiScript {
+export class LoginDialogScript extends CSUiScript {
 	public override OnConstruct(): void {
 		const ok = this.Widget<ButtonController>("OkButton");
 		const name = this.Widget<TextBoxController>("UserName");
@@ -33,6 +33,6 @@ export class LoginDialogScript extends UiScript {
 }
 
 /** The scripts the designer's preview can run: register yours here (or pass your own registry to WinDesigner). */
-export function ExampleScripts(): UiScriptRegistry {
-	return new UiScriptRegistry().Register("LoginDialog", LoginDialogScript);
+export function ExampleScripts(): CSUiScriptRegistry {
+	return new CSUiScriptRegistry().Register("LoginDialog", LoginDialogScript);
 }

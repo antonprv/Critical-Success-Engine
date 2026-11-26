@@ -37,6 +37,7 @@ export abstract class UiScript {
 
 	protected get Document(): UiDocument { return this._document!; }
 
+	// These protected helper names are part of the source contract for saved and generated scripts.
 	/** The controller of the widget with this name (throws if there is none). */
 	protected Widget<T>(name: string): T {
 		return this.Document.Controller<T>(name);
@@ -143,3 +144,5 @@ export class UiScriptRegistry {
 		return script ? new script() : null;
 	}
 }
+
+export { UiScript as CSUiScript, UiScriptRegistry as CSUiScriptRegistry };

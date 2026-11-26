@@ -6,6 +6,11 @@ import { describe, expect, it } from "vitest";
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
+	it("exports the same script constructors under the established and canonical names", () => {
+		expect(Ui.CSUiScript).toBe(Ui.UiScript);
+		expect(Ui.CSUiScriptRegistry).toBe(Ui.UiScriptRegistry);
+	});
+
 	it("exposes what games, generated code and editor modules build on", () => {
 		for (const name of [
 			"UiDocument", "UiScript", "UiScriptRegistry", "ParseLayout", "SerializeLayout", "NewLayout", "CreateNode", "BuiltInWidgets",
