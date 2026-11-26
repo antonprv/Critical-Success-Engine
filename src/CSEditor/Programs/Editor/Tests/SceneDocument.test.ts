@@ -15,6 +15,20 @@ import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scene document storage", () => {
+	it("renders a map mesh at the runtime origin when the position is omitted", () => {
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "origin", name: "Origin", description: "",
+			entities: [
+				{ localEntityId: "mesh", name: "Mesh", components: [{ type: "CMesh", props: {} }] },
+				{ localEntityId: "group", name: "Group", components: [] },
+			],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		expect(BuildViewportMarks(scene.Entities)).toEqual([
+			expect.objectContaining({ Name: "Mesh", X: 0, Y: 0, Z: 0, Shape: { Kind: "Box", Size: [1, 1, 1] } }),
+		]);
+	});
+
 	it("uses the authored mesh and material in the map viewport", () => {
 		const scene = ReadMapSceneSource(JSON.stringify({
 			version: 1, id: "preview", name: "Preview", description: "", coordinateVersion: 2,

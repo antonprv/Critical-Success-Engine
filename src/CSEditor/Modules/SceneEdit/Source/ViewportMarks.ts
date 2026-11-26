@@ -31,11 +31,11 @@ function ReadMapPrimitive(mesh: Record<string, unknown> | undefined, basis: numb
 	return undefined;
 }
 
-/** Top-view marks. X is east, Y is up, Z is north. Entities without a position are omitted. */
+/** Top-view marks in viewport axes. Renderable map entities default to the runtime origin. */
 export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMark[] {
 	const marks: ViewportMark[] = [];
 	for (const entity of entities) {
-		if (!entity.Position) continue;
+		if (!entity.Position && !entity.bMapEntity) continue;
 		const world = SceneWorldPose(entities, entity);
 		const renderer = entity.Components.find((component) => component.Type === "MeshRenderer" || component.Type === "CMesh");
 		const material = entity.Components.find((component) => component.Type === "CMaterial");
