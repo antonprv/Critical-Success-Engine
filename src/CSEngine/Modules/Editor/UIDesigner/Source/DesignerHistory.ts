@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SerializeLayout, type UiLayout } from "@cse/ui";
+import { SerializeLayout, type FUiLayout } from "@cse/ui";
 
 const MaxUndo = 100;
 
@@ -19,7 +19,7 @@ export class DesignerHistory {
 		this._redo = [];
 	}
 
-	public BeginGesture(layout: UiLayout): void {
+	public BeginGesture(layout: FUiLayout): void {
 		this.Record(layout);
 		this._gesture = true;
 	}
@@ -32,7 +32,7 @@ export class DesignerHistory {
 		this._gesture = false;
 	}
 
-	public Record(layout: UiLayout): void {
+	public Record(layout: FUiLayout): void {
 		if (this._gesture) return;
 		if (this._editPending) {
 			this._editPending = false;
@@ -43,15 +43,15 @@ export class DesignerHistory {
 		this._redo = [];
 	}
 
-	public Undo(layout: UiLayout): string | undefined {
+	public Undo(layout: FUiLayout): string | undefined {
 		return this.TravelInternal(layout, this._undo, this._redo);
 	}
 
-	public Redo(layout: UiLayout): string | undefined {
+	public Redo(layout: FUiLayout): string | undefined {
 		return this.TravelInternal(layout, this._redo, this._undo);
 	}
 
-	private TravelInternal(layout: UiLayout, from: string[], to: string[]): string | undefined {
+	private TravelInternal(layout: FUiLayout, from: string[], to: string[]): string | undefined {
 		const snapshot = from.pop();
 		if (snapshot !== undefined) to.push(SerializeLayout(layout));
 		return snapshot;

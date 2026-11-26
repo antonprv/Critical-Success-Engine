@@ -3,7 +3,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { WinLayoutView } from "@cse/ui";
 import { WinDialogHost } from "@cse/ui";
-import { ParseLayout, RememberedTheme, DefaultToolTheme, type ToolTheme, type UiLayout } from "@cse/ui";
+import { ParseLayout, RememberedTheme, DefaultToolTheme, type ToolTheme, type FUiLayout } from "@cse/ui";
 import { WinThemeProvider } from "@cse/ui";
 import { LoadComponentBundle, BuiltInWidgets } from "@cse/ui";
 import { ExampleScripts } from "./Examples/LoginDialog";
@@ -30,7 +30,7 @@ async function Apply(payload: FPlayerLaunch): Promise<void> {
 			if (request !== generation) { loaded?.Dispose(); return; }
 			const widgets = loaded?.Widgets ?? BuiltInWidgets;
 			let next: ReturnType<typeof BuildPlayerDocument>;
-			try { next = BuildPlayerDocument(ParseLayout(payload.layout, widgets) as UiLayout, { Scripts: ExampleScripts(), Widgets: widgets }); }
+			try { next = BuildPlayerDocument(ParseLayout(payload.layout, widgets) as FUiLayout, { Scripts: ExampleScripts(), Widgets: widgets }); }
 			catch (error) { loaded?.Dispose(); throw error; }
 			document.value?.Dispose();
 			componentSet?.Dispose();

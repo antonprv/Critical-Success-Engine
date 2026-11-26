@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ActionType, Chain, CheckCondition, ChoiceIndex, Coerce, Compare, GraphNodeKind, VariableEvent, WidgetType, type FGraphNode, type GraphParam, type FUiGraph, type UiLayout, type LayoutNode } from "@cse/ui";
+import { ActionType, Chain, CheckCondition, ChoiceIndex, Coerce, Compare, GraphNodeKind, VariableEvent, WidgetType, type FGraphNode, type GraphParam, type FUiGraph, type FUiLayout, type FLayoutNode } from "@cse/ui";
 
 /** Turns a layout's node graph into a UiScript class doing exactly what the graph does (editor tooling). */
 
@@ -50,7 +50,7 @@ const ActionMethods: Partial<Record<ActionType, string>> = {
 	[ActionType.Enable]: "Enable", [ActionType.Disable]: "Disable", [ActionType.Focus]: "Focus",
 };
 
-function FindNode(node: LayoutNode, name: string): LayoutNode | undefined {
+function FindNode(node: FLayoutNode, name: string): FLayoutNode | undefined {
 	if (node.Name === name) return node;
 	for (const child of node.Children ?? []) {
 		const found = FindNode(child, name);
@@ -72,14 +72,14 @@ function VariableHandler(graph: FUiGraph, node: FGraphNode, body: string[]): str
 }
 
 /** "Main screen" -> "MainScreenNodes". */
-export function GraphClassName(layout: UiLayout): string {
+export function GraphClassName(layout: FUiLayout): string {
 	const words = layout.Name.split(/[^A-Za-z0-9]+/).filter((w) => w !== "");
 	const base = words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join("");
 	return `${/^[A-Za-z]/.test(base) ? base : `Layout${base}`}Nodes`;
 }
 
 /** The layout's node graph as a TypeScript UiScript class doing exactly what the graph does. */
-export function GenerateGraphScript(layout: UiLayout): string {
+export function GenerateGraphScript(layout: FUiLayout): string {
 	const graph = layout.Graph ?? { Nodes: [], Links: [] };
 	// The variables first: the handlers below may read them at once.
 	const handlers: string[] = (graph.Variables ?? []).map((variable) =>

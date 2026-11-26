@@ -2,11 +2,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { NodeStyle } from "./Anchors";
-import { ParentType, type LayoutNode } from "./Layout";
+import { ParentType, type FLayoutNode } from "./Layout";
 import type { UiDocument } from "./UiDocument";
 
 /** `flow`: the parent lays this widget out itself (a Quasar widget's slot), so it isn't placed at its X and Y. */
-const props = withDefaults(defineProps<{ document: UiDocument; node: LayoutNode; design: boolean; selected: string | null; flow?: boolean; }>(), { flow: false });
+const props = withDefaults(defineProps<{ document: UiDocument; node: FLayoutNode; design: boolean; selected: string | null; flow?: boolean; }>(), { flow: false });
 
 /** The widget's component comes from the document's registry: built-in and custom widgets are drawn the same way. */
 const definition = computed(() => props.document.Widgets.Get(props.node.Type)!);
@@ -33,7 +33,7 @@ const error = computed(() => props.document.ErrorOf(props.node.Name));
 /** A widget with named slots (Quasar's) gets its children by slot, each slot only when it holds any. */
 const slotted = computed(() => {
 	if (!definition.value.Slots) return null;
-	const slots = new Map<string, LayoutNode[]>();
+	const slots = new Map<string, FLayoutNode[]>();
 	for (const child of props.node.Children ?? []) {
 		const slot = child.Slot ?? "default";
 		slots.set(slot, [...(slots.get(slot) ?? []), child]);

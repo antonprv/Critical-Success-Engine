@@ -7,7 +7,7 @@ import type { DialogResult } from "./DialogResult";
 import { watch } from "vue";
 import { Actions, Coerce, Interpolate, Test, type Compare, type GraphValue, type VariableKind } from "./Graph";
 import type { DialogService } from "./Dialogs";
-import type { UiLayout } from "./Layout";
+import type { FUiLayout } from "./Layout";
 import type { FormClosingEvent, UiDocument, FUiDocumentOptions, ValidationContext, Validator } from "./UiDocument";
 
 /**
@@ -96,7 +96,7 @@ export abstract class UiScript {
 	}
 
 	/** Shows another layout as a modal dialog; resolves with its DialogResult. */
-	protected ShowDialog(layout: UiLayout, options: FUiDocumentOptions = {}): Promise<DialogResult> {
+	protected ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Promise<DialogResult> {
 		// A script only exists in a document that was given a script registry: nested dialogs use the same one.
 		return this.ServiceInternal().ShowDialog(layout, { Scripts: this.Document.Scripts!, Widgets: this.Document.Widgets, ...options });
 	}

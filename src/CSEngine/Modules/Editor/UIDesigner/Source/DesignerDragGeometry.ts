@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { AnchorMode, type LayoutNode } from "@cse/ui";
+import { AnchorMode, type FLayoutNode } from "@cse/ui";
 
 export type EDesignerDragHandle = "move" | "right" | "bottom" | "corner";
 
@@ -16,7 +16,7 @@ function DragAxis(mode: AnchorMode | undefined, offset: number, size: number, fa
 	}
 }
 
-export function ApplyWidgetDrag(node: LayoutNode, start: LayoutNode, dx: number, dy: number, handle: EDesignerDragHandle, grid: number, snapValue: (value: number) => number): void {
+export function ApplyWidgetDrag(node: FLayoutNode, start: FLayoutNode, dx: number, dy: number, handle: EDesignerDragHandle, grid: number, snapValue: (value: number) => number): void {
 	const moveX = handle === "move", moveY = handle === "move";
 	const sizeX = handle === "right" || handle === "corner", sizeY = handle === "bottom" || handle === "corner";
 	const x = DragAxis(start.AnchorX, start.X, start.Width, start.Right, moveX ? dx : 0, sizeX ? dx : 0);

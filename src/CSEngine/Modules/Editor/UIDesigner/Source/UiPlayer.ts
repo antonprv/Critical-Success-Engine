@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type UiLayout, type FComponentBundle, type WidgetRegistry } from "@cse/ui";
+import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type FUiLayout, type FComponentBundle, type WidgetRegistry } from "@cse/ui";
 
 /** Options for a layout run outside the designer canvas (Play / the embedded player view). */
 export interface FPlayerDocumentOptions {
@@ -13,8 +13,8 @@ export interface FPlayerDocumentOptions {
  * Builds a fresh runtime document from a layout snapshot. The designer's live document is never shared:
  * the layout is serialized and parsed again so Play cannot mutate the design tree by reference.
  */
-export function BuildPlayerDocument(layout: UiLayout, options: FPlayerDocumentOptions = {}): UiDocument {
-	const snapshot = JSON.parse(SerializeLayout(layout)) as UiLayout;
+export function BuildPlayerDocument(layout: FUiLayout, options: FPlayerDocumentOptions = {}): UiDocument {
+	const snapshot = JSON.parse(SerializeLayout(layout)) as FUiLayout;
 	const widgets = options.Widgets ?? BuiltInWidgets;
 	return new UiDocument(snapshot, {
 		Scripts: options.Scripts,

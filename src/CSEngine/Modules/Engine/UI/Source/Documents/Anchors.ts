@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { LayoutNode } from "./Layout";
+import type { FLayoutNode } from "./Layout";
 
 /**
  * How a widget is pinned to its parent on one axis (UMG's anchors). Offsets are stored relative to the anchor, so the
@@ -24,8 +24,8 @@ export interface Rect { Left: number; Top: number; Width: number; Height: number
 
 type Axis = { mode: AnchorMode; offset: number; size: number; far: number | undefined; };
 
-const AxisX = (node: LayoutNode): Axis => ({ mode: node.AnchorX ?? AnchorMode.Start, offset: node.X, size: node.Width, far: node.Right });
-const AxisY = (node: LayoutNode): Axis => ({ mode: node.AnchorY ?? AnchorMode.Start, offset: node.Y, size: node.Height, far: node.Bottom });
+const AxisX = (node: FLayoutNode): Axis => ({ mode: node.AnchorX ?? AnchorMode.Start, offset: node.X, size: node.Width, far: node.Right });
+const AxisY = (node: FLayoutNode): Axis => ({ mode: node.AnchorY ?? AnchorMode.Start, offset: node.Y, size: node.Height, far: node.Bottom });
 
 function AxisStyle(axis: Axis, near: string, far: string, size: string): Record<string, string> {
 	switch (axis.mode) {
@@ -37,7 +37,7 @@ function AxisStyle(axis: Axis, near: string, far: string, size: string): Record<
 }
 
 /** The CSS position of a widget inside its (positioned) parent. */
-export function NodeStyle(node: LayoutNode): Record<string, string> {
+export function NodeStyle(node: FLayoutNode): Record<string, string> {
 	return { ...AxisStyle(AxisX(node), "left", "right", "width"), ...AxisStyle(AxisY(node), "top", "bottom", "height") };
 }
 
@@ -52,7 +52,7 @@ function Resolve(axis: Axis, parent: number): [number, number] {
 }
 
 /** Where the widget is inside a parent of the given size. */
-export function NodeRect(node: LayoutNode, parentWidth: number, parentHeight: number): Rect {
+export function NodeRect(node: FLayoutNode, parentWidth: number, parentHeight: number): Rect {
 	const [Left, Width] = Resolve(AxisX(node), parentWidth);
 	const [Top, Height] = Resolve(AxisY(node), parentHeight);
 	return { Left, Top, Width, Height };
@@ -69,11 +69,11 @@ function Encode(mode: AnchorMode, start: number, size: number, parent: number): 
 }
 
 /** The same widget under other anchors, in exactly the same place inside a parent of the given size. */
-export function Reanchor(node: LayoutNode, anchorX: AnchorMode, anchorY: AnchorMode, parentWidth: number, parentHeight: number): LayoutNode {
+export function Reanchor(node: FLayoutNode, anchorX: AnchorMode, anchorY: AnchorMode, parentWidth: number, parentHeight: number): FLayoutNode {
 	const rect = NodeRect(node, parentWidth, parentHeight);
 	const x = Encode(anchorX, rect.Left, rect.Width, parentWidth);
 	const y = Encode(anchorY, rect.Top, rect.Height, parentHeight);
-	const next: LayoutNode = { ...node, X: x.offset, Y: y.offset, Width: rect.Width, Height: rect.Height };
+	const next: FLayoutNode = { ...node, X: x.offset, Y: y.offset, Width: rect.Width, Height: rect.Height };
 	delete next.AnchorX;
 	delete next.AnchorY;
 	delete next.Right;

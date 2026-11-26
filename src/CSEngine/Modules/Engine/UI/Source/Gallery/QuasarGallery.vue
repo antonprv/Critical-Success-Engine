@@ -4,7 +4,7 @@ import { computed, reactive, ref } from "vue";
 import { AllKits, DefaultQuasarTheme, DefaultTailwindTheme, KitLabels, WinKit, type TailwindTheme } from "../Core/Kits";
 import { AllThemes, WinTheme } from "../Core/Themes";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
-import { CreateNode, NewLayout, ParseLayout, type UiLayout } from "../Documents/Layout";
+import { CreateNode, NewLayout, ParseLayout, type FUiLayout } from "../Documents/Layout";
 import { UiDocument } from "../Documents/UiDocument";
 import WinLayoutView from "../Documents/WinLayoutView.vue";
 import { QuasarComponentTable } from "../Quasar/QuasarTable.generated";
@@ -52,7 +52,7 @@ function CellSize(row: QuasarComponentRow): readonly [number, number] {
 	return holder ? [holder.Size[0], holder.Size[1]] : [row.Size[0], row.Size[1]];
 }
 
-function Layout(row: QuasarComponentRow, state: State): UiLayout {
+function Layout(row: QuasarComponentRow, state: State): FUiLayout {
 	const layout = NewLayout(`${row.Name} ${state}`);
 	const parent = Parents[row.Name];
 	const node = CreateNode(row.Type, "Widget", parent ? 0 : 8, parent ? 0 : 8);

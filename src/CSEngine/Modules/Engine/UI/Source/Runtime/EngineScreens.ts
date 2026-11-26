@@ -11,7 +11,7 @@ import HintsText from "../../Content/EngineHints.ui.json?raw";
 import ToastsText from "../../Content/EngineToasts.ui.json?raw";
 import TouchText from "../../Content/EngineTouch.ui.json?raw";
 import { Actions } from "../Documents/Graph";
-import { ParseLayout, type UiLayout } from "../Documents/Layout";
+import { ParseLayout, type FUiLayout } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
 import type { UiManager, UiManagerOptions } from "../Documents/UiManager";
 import { Task } from "@cse/task";
@@ -69,7 +69,7 @@ export function WithEngineDocuments(project: Pick<UiManagerOptions, "Manifest" |
 }
 
 /** A document of the project (or the engine's) by its Id, read and parsed; null when the manifest has no such Id. */
-export async function LoadDocument(documents: Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets">, id: string): Promise<UiLayout | null> {
+export async function LoadDocument(documents: Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets">, id: string): Promise<FUiLayout | null> {
 	const entry = documents.Manifest.Documents.find((document) => document.Id === id);
 	return entry ? ParseLayout(await documents.Load(entry.Path), documents.Widgets) : null;
 }

@@ -7,7 +7,7 @@ import { PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } fr
 import type { KeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
-import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
+import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type PropValue, type FUiLayout } from "@cse/ui";
 import { BuiltInWidgets, type WidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
@@ -25,9 +25,9 @@ export const enum DesignerMode {
 }
 
 export interface FHierarchyEntry {
-	Node: LayoutNode;
+	Node: FLayoutNode;
 	Depth: number;
-	Parent: LayoutNode | null;
+	Parent: FLayoutNode | null;
 }
 
 export interface FDesignerAddOptions {
@@ -53,7 +53,7 @@ export class DesignerController {
 	public Grid = 8;
 	public Snap = true;
 
-	private _layout!: UiLayout;
+	private _layout!: FUiLayout;
 	private _selected: string | null = null;
 	private _mode = DesignerMode.Design;
 	private _dirty = false;
@@ -61,13 +61,13 @@ export class DesignerController {
 	private _graphEdits?: DesignerGraph;
 
 	/** `widgets`: the widget types this designer offers and understands (built-ins plus your own). */
-	public constructor(layout?: UiLayout, public readonly Widgets: WidgetRegistry = BuiltInWidgets) {
+	public constructor(layout?: FUiLayout, public readonly Widgets: WidgetRegistry = BuiltInWidgets) {
 		this.Load(layout ?? NewLayout("Untitled"));
 	}
 
-	public get Layout(): UiLayout { return this._layout; }
+	public get Layout(): FUiLayout { return this._layout; }
 	public get SelectedName(): string | null { return this._selected; }
-	public get Selected(): LayoutNode | null { return this._selected === null ? null : this.Find(this._selected)!; }
+	public get Selected(): FLayoutNode | null { return this._selected === null ? null : this.Find(this._selected)!; }
 	public get Mode(): DesignerMode { return this._mode; }
 	/** Changed since the last New, Load, Import or Export. */
 	public get Dirty(): boolean { return this._dirty; }
@@ -77,7 +77,7 @@ export class DesignerController {
 	/** Every widget, depth first: what the hierarchy panel shows. */
 	public get Hierarchy(): FHierarchyEntry[] {
 		const out: FHierarchyEntry[] = [];
-		const walk = (node: LayoutNode, depth: number, parent: LayoutNode | null): void => {
+		const walk = (node: FLayoutNode, depth: number, parent: FLayoutNode | null): void => {
 			out.push({ Node: node, Depth: depth, Parent: parent });
 			for (const child of node.Children ?? []) walk(child, depth + 1, node);
 		};
@@ -85,11 +85,11 @@ export class DesignerController {
 		return out;
 	}
 
-	public Find(name: string): LayoutNode | undefined {
+	public Find(name: string): FLayoutNode | undefined {
 		return this.Hierarchy.find((entry) => entry.Node.Name === name)?.Node;
 	}
 
-	public ParentOf(name: string): LayoutNode | null {
+	public ParentOf(name: string): FLayoutNode | null {
 		return this.Hierarchy.find((entry) => entry.Node.Name === name)?.Parent ?? null;
 	}
 
@@ -100,8 +100,8 @@ export class DesignerController {
 	}
 
 	/** Starts editing a copy of the layout, with no selection and no history. */
-	public Load(layout: UiLayout): void {
-		this._layout = JSON.parse(SerializeLayout(layout)) as UiLayout;
+	public Load(layout: FUiLayout): void {
+		this._layout = JSON.parse(SerializeLayout(layout)) as FUiLayout;
 		this._history.Clear();
 		this._dirty = false;
 		this._selected = null;
@@ -135,7 +135,7 @@ export class DesignerController {
 	}
 
 	/** Adds a widget and selects it. It goes into the given container, else the selected container, else next to the selected widget, else onto the canvas. */
-	public Add(type: string, options: FDesignerAddOptions = {}): LayoutNode {
+	public Add(type: string, options: FDesignerAddOptions = {}): FLayoutNode {
 		const parent = this.ContainerForInternal(options.Parent);
 		const node = CreateNode(type, AllocateWidgetName(type, this.Widgets, this.UsedNamesInternal()), this.SnapValueInternal(options.X ?? 16), this.SnapValueInternal(options.Y ?? 16), this.Widgets);
 		this.MutateInternal(() => parent.Children!.push(node));
@@ -151,7 +151,7 @@ export class DesignerController {
 	}
 
 	/** Copies a widget and its children under new names, one grid step down and right, and selects the copy. */
-	public Duplicate(name = this._selected): LayoutNode | null {
+	public Duplicate(name = this._selected): FLayoutNode | null {
 		const parent = name === null ? null : this.ParentOf(name);
 		if (!parent) return null;
 
@@ -203,7 +203,7 @@ export class DesignerController {
 	 * A mouse drag from `start` (the widget as it was when the drag began) by dx/dy, for whatever anchors it has: a right-
 	 * anchored widget's margin shrinks as it moves right, a stretched one moves both edges. Results snap to the grid.
 	 */
-	public DragTo(name: string, start: LayoutNode, dx: number, dy: number, handle: EDesignerDragHandle): void {
+	public DragTo(name: string, start: FLayoutNode, dx: number, dy: number, handle: EDesignerDragHandle): void {
 		const node = this.Find(name);
 		if (!node || node === this._layout.Root) return;
 		this.MutateInternal(() => ApplyWidgetDrag(node, start, dx, dy, handle, this.Grid, (value) => this.SnapValueInternal(value)));
@@ -501,7 +501,7 @@ export class DesignerController {
 
 	//#region internals
 
-	private NudgeInternal(node: LayoutNode, [dx, dy]: [number, number], step: number): void {
+	private NudgeInternal(node: FLayoutNode, [dx, dy]: [number, number], step: number): void {
 		this.MutateInternal(() => {
 			node.X = FMath.Max(0, node.X + dx * step);
 			node.Y = FMath.Max(0, node.Y + dy * step);
@@ -513,7 +513,7 @@ export class DesignerController {
 		if (reorder) this.MutateInternal(reorder);
 	}
 
-	private ContainerForInternal(requested: string | undefined): LayoutNode {
+	private ContainerForInternal(requested: string | undefined): FLayoutNode {
 		const asked = requested === undefined ? undefined : this.Find(requested);
 		if (asked?.Children) return asked;
 		const selected = this.Selected;
@@ -539,7 +539,7 @@ export class DesignerController {
 
 	private RestoreInternal(snapshot: string | undefined): void {
 		if (snapshot === undefined) return;
-		this._layout = JSON.parse(snapshot) as UiLayout;
+		this._layout = JSON.parse(snapshot) as FUiLayout;
 		this._dirty = true;
 		if (this._selected !== null && !this.Find(this._selected)) this.Select(null);
 		this.Events.Emit("change");

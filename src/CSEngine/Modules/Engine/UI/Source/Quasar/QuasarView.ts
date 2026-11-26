@@ -4,7 +4,7 @@
 import { camelize, capitalize, defineComponent, getCurrentInstance, h, inject, onBeforeUnmount, onErrorCaptured, ref, shallowRef, withDirectives, type Component, type Directive, type DirectiveArguments, type PropType, type ShallowRef, type VNode } from "vue";
 import { UseKit } from "../Core/KitContext";
 import type { JsonValue } from "../Documents/Json";
-import type { LayoutNode } from "../Documents/Layout";
+import type { FLayoutNode } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
 import type { QuasarController } from "./QuasarController";
 import type { QuasarComponentRow } from "./QuasarTypes";
@@ -62,7 +62,7 @@ export const ListenerOf = (event: string): string => `on${capitalize(camelize(ev
 export const QuasarView = defineComponent({
 	name: "QuasarView",
 	props: {
-		node: { type: Object as PropType<LayoutNode>, required: true },
+		node: { type: Object as PropType<FLayoutNode>, required: true },
 		controller: { type: Object as PropType<object | null>, default: null },
 		document: { type: Object as PropType<UiDocument>, required: true },
 	},

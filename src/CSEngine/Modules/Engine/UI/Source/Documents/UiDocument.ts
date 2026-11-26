@@ -11,7 +11,7 @@ import { CancelableEvent, EventHub } from "../Core/EventHub";
 import { DialogResult } from "./DialogResult";
 import type { DialogService } from "./Dialogs";
 import { Coerce, GraphRunner, type GraphValue, type FGraphVariable, type VariableKind } from "./Graph";
-import type { LayoutNode, UiLayout } from "./Layout";
+import type { FLayoutNode, FUiLayout } from "./Layout";
 import type { UiScript, UiScriptRegistry } from "./UiScript";
 import { BuiltInWidgets, WidgetType, type WidgetRegistry } from "./Widgets";
 
@@ -35,7 +35,7 @@ export interface IUiNavigator {
 }
 
 export interface UiWidget {
-	Node: LayoutNode;
+	Node: FLayoutNode;
 	/** The live control, or null for widgets without behaviour (canvas, label, image, group box). */
 	Controller: object | null;
 }
@@ -129,7 +129,7 @@ export class UiDocument {
 	private _result: DialogResult | null = null;
 	private readonly _graph: GraphRunner | null = null;
 
-	public constructor(public readonly Layout: UiLayout, options: FUiDocumentOptions = {}) {
+	public constructor(public readonly Layout: FUiLayout, options: FUiDocumentOptions = {}) {
 		this.Widgets = options.Widgets ?? BuiltInWidgets;
 		this.Scripts = options.Scripts ?? null;
 		this.Dialogs = options.Dialogs ?? null;
@@ -181,8 +181,8 @@ export class UiDocument {
 		for (const variable of variables) this.DeclareVariable(variable);
 	}
 
-	/** Props that follow variables (LayoutNode.Bindings); a widget's value follows back. */
-	private BindInternal(node: LayoutNode): void {
+	/** Props that follow variables (FLayoutNode.Bindings); a widget's value follows back. */
+	private BindInternal(node: FLayoutNode): void {
 		const control = this._widgets.get(node.Name)!.Controller as { SetProp?: (key: string, value: GraphValue) => void; SetValue?: (value: GraphValue) => void; Events?: Subscribable["Events"]; } | null;
 		for (const [prop, variable] of Object.entries(node.Bindings ?? {})) {
 			if (!control?.SetProp) continue;
@@ -317,7 +317,7 @@ export class UiDocument {
 
 	private DescendantsInternal(container: string): string[] {
 		const out: string[] = [];
-		const walk = (node: LayoutNode): void => {
+		const walk = (node: FLayoutNode): void => {
 			for (const child of node.Children ?? []) {
 				out.push(child.Name);
 				walk(child);
@@ -344,7 +344,7 @@ export class UiDocument {
 	/** Parent links and split weights follow the tree after a preset rearranges it. */
 	public Reindex(): void {
 		this._parents.clear();
-		const walk = (node: LayoutNode, parent: LayoutNode | null): void => {
+		const walk = (node: FLayoutNode, parent: FLayoutNode | null): void => {
 			if (!this._widgets.has(node.Name)) this.BuildInternal(node, parent);
 			else if (parent) this._parents.set(node.Name, parent.Name);
 			const known = this._widgets.get(node.Name)!;
@@ -364,7 +364,7 @@ export class UiDocument {
 		this.Structure.Revision += 1;
 	}
 
-	private BuildInternal(node: LayoutNode, parent: LayoutNode | null): void {
+	private BuildInternal(node: FLayoutNode, parent: FLayoutNode | null): void {
 		if (this._widgets.has(node.Name)) {
 			if (parent) this._parents.set(node.Name, parent.Name);
 			return;
@@ -449,7 +449,7 @@ export class UiDocument {
 		return true;
 	}
 
-	private WireDialogResultsInternal(node: LayoutNode): void {
+	private WireDialogResultsInternal(node: FLayoutNode): void {
 		const result = node.Props["DialogResult"] as DialogResult | undefined;
 		if (node.Type === WidgetType.Button && result !== DialogResult.None) {
 

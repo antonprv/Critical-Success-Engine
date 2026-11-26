@@ -54,7 +54,7 @@ import { DialogResult, DialogResults } from "./DialogResult";
 import { IsJson, type JsonValue } from "./Json";
 import { QuasarWidgets } from "../Quasar/QuasarWidgets";
 import type { ChildTemplate } from "../Quasar/QuasarTypes";
-import type { LayoutNode } from "./Layout";
+import type { FLayoutNode } from "./Layout";
 import type { UiDocument } from "./UiDocument";
 
 /** The built-in widget types. Custom types are any other string registered in a WidgetRegistry. */
@@ -117,7 +117,7 @@ export const enum PropKind {
 /** What a layout file holds in a prop: JSON. */
 export type PropValue = JsonValue;
 
-export interface PropDefinition {
+export interface FPropDefinition {
 	Key: string;
 	Label: string;
 	Kind: PropKind;
@@ -130,7 +130,7 @@ export interface PropDefinition {
  * Everything the designer, layout files and the runtime need to know about one widget type. Register one to plug your
  * own Vue component into the whole pipeline.
  */
-export interface WidgetDefinition {
+export interface FWidgetDefinition {
 	/** The id stored in layout files. */
 	Type: string;
 	Label: string;
@@ -138,7 +138,7 @@ export interface WidgetDefinition {
 	Container: boolean;
 	/** Width and height when dropped from the palette. */
 	Size: [number, number];
-	Props: PropDefinition[];
+	Props: FPropDefinition[];
 	/** Controller events scripts can subscribe to (and that the designer's preview logs). */
 	Events: string[];
 	/** Not offered in the palette (the root canvas). */
@@ -153,18 +153,18 @@ export interface WidgetDefinition {
 	/** Widgets a node of this type starts with (CreateNode): a tab bar's tabs, a list's items. */
 	Children?: ChildTemplate[];
 	/**
-	 * The named slots child widgets can go into (LayoutNode.Slot). Such a widget lays its children out itself, in the
+	 * The named slots child widgets can go into (FLayoutNode.Slot). Such a widget lays its children out itself, in the
 	 * flow of its slots, not at their X and Y.
 	 */
 	Slots?: string[];
 	/** The live control for a node (anything with an `Events` EventHub); omit for widgets without behaviour. */
-	CreateController?: (node: LayoutNode) => object;
+	CreateController?: (node: FLayoutNode) => object;
 	/** Draws the widget. Props: `node`, `controller` (null if it has none) and `document`; slot: its children. */
 	Component: Component;
 }
 
-/** Whether a widget's pop-ups stay inside its window (the default) or may float above everything (see LayoutNode.EmbedInWindow). */
-export function IsEmbeddedInWindow(node: LayoutNode): boolean {
+/** Whether a widget's pop-ups stay inside its window (the default) or may float above everything (see FLayoutNode.EmbedInWindow). */
+export function IsEmbeddedInWindow(node: FLayoutNode): boolean {
 	return node.EmbedInWindow !== false;
 }
 
@@ -180,12 +180,12 @@ export const KindCheck: Record<PropKind, (value: unknown) => boolean> = {
 };
 
 /** Whether a value fits a prop: the right kind, and one of its choices if it has any. */
-export function IsValidProp(definition: PropDefinition, value: unknown): boolean {
+export function IsValidProp(definition: FPropDefinition, value: unknown): boolean {
 	return KindCheck[definition.Kind](value) && (definition.Choices === undefined || definition.Choices.includes(value as string));
 }
 
 /** The palette group of a widget type. */
-export function GroupOf(definition: WidgetDefinition): string {
+export function GroupOf(definition: FWidgetDefinition): string {
 	return definition.Group ?? ToolkitGroup;
 }
 
@@ -194,13 +194,13 @@ export const ToolkitGroup = "Controls";
 
 /** Widget types by id. Use `BuiltInWidgets.Extend()` to get a registry of your own with the built-ins in it. */
 export class WidgetRegistry {
-	private readonly _definitions = new Map<string, WidgetDefinition>();
+	private readonly _definitions = new Map<string, FWidgetDefinition>();
 
 	public get Types(): string[] { return [...this._definitions.keys()]; }
 	/** What the designer's palette offers, in registration order. */
 	public get Palette(): string[] { return this.Types.filter((type) => !this._definitions.get(type)!.Hidden); }
 
-	public Get(type: string): WidgetDefinition | undefined {
+	public Get(type: string): FWidgetDefinition | undefined {
 		return this._definitions.get(type);
 	}
 
@@ -208,7 +208,7 @@ export class WidgetRegistry {
 		return this._definitions.has(type);
 	}
 
-	public Register(definition: WidgetDefinition): this {
+	public Register(definition: FWidgetDefinition): this {
 		if (this._definitions.has(definition.Type)) throw new Error(`A widget type "${definition.Type}" is already registered.`);
 		this._definitions.set(definition.Type, definition);
 		return this;
@@ -224,7 +224,7 @@ export class WidgetRegistry {
 //#region built-in widgets
 
 const ViewProps = {
-	node: { type: Object as PropType<LayoutNode>, required: true },
+	node: { type: Object as PropType<FLayoutNode>, required: true },
 	controller: { type: Object as PropType<object | null>, default: null },
 	document: { type: Object as PropType<UiDocument>, required: true },
 } as const;
@@ -306,12 +306,12 @@ const ComboBoxView = defineComponent({
 	setup: (props) => () => h(WinComboBox, { controller: props.controller as ComboBoxController<string>, embedded: IsEmbeddedInWindow(props.node) }),
 });
 
-const Prop = (Key: string, Label: string, Kind: PropKind, Default: PropValue): PropDefinition => ({ Key, Label, Kind, Default });
+const Prop = (Key: string, Label: string, Kind: PropKind, Default: PropValue): FPropDefinition => ({ Key, Label, Kind, Default });
 const Enabled = Prop("Enabled", "Enabled", PropKind.Boolean, true);
-const Text = (value: string): PropDefinition => Prop("Text", "Text", PropKind.Text, value);
-const Range = (value: number): PropDefinition[] => [Prop("Min", "Minimum", PropKind.Number, 0), Prop("Max", "Maximum", PropKind.Number, 100), Prop("Value", "Value", PropKind.Number, value)];
+const Text = (value: string): FPropDefinition => Prop("Text", "Text", PropKind.Text, value);
+const Range = (value: number): FPropDefinition[] => [Prop("Min", "Minimum", PropKind.Number, 0), Prop("Max", "Maximum", PropKind.Number, 100), Prop("Value", "Value", PropKind.Number, value)];
 
-const P = (node: LayoutNode) => ({
+const P = (node: FLayoutNode) => ({
 	text: (key: string): string => node.Props[key] as string,
 	number: (key: string): number => node.Props[key] as number,
 	flag: (key: string): boolean => node.Props[key] as boolean,
@@ -551,3 +551,9 @@ BuiltInWidgets.Register({
 });
 
 for (const definition of QuasarWidgets()) BuiltInWidgets.Register(definition);
+
+/** @deprecated Use FPropDefinition. */
+export type { FPropDefinition as PropDefinition };
+
+/** @deprecated Use FWidgetDefinition. */
+export type { FWidgetDefinition as WidgetDefinition };

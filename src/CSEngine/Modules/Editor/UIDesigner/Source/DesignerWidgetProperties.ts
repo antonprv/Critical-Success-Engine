@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { IsJson, IsValidProp, type LayoutNode, type PropValue, type WidgetRegistry } from "@cse/ui";
+import { IsJson, IsValidProp, type FLayoutNode, type PropValue, type WidgetRegistry } from "@cse/ui";
 
-export function PlanSetProp(node: LayoutNode | undefined, widgets: WidgetRegistry, key: string, value: PropValue): (() => void) | undefined {
+export function PlanSetProp(node: FLayoutNode | undefined, widgets: WidgetRegistry, key: string, value: PropValue): (() => void) | undefined {
 	const widget = node ? widgets.Get(node.Type)! : undefined;
 	const definition = widget?.Props.find((prop) => prop.Key === key);
 	const valid = definition ? IsValidProp(definition, value) : widget?.OpenProps === true && key !== "" && IsJson(value);
@@ -11,12 +11,12 @@ export function PlanSetProp(node: LayoutNode | undefined, widgets: WidgetRegistr
 	return () => { node.Props[key] = value; };
 }
 
-export function PlanClearProp(node: LayoutNode | undefined, widgets: WidgetRegistry, key: string): (() => void) | undefined {
+export function PlanClearProp(node: FLayoutNode | undefined, widgets: WidgetRegistry, key: string): (() => void) | undefined {
 	if (!node || !widgets.Get(node.Type)!.OpenProps || !(key in node.Props)) return undefined;
 	return () => { delete node.Props[key]; };
 }
 
-export function PlanSetSlot(node: LayoutNode | undefined, parent: LayoutNode | null, widgets: WidgetRegistry, slot: string | null): (() => void) | undefined {
+export function PlanSetSlot(node: FLayoutNode | undefined, parent: FLayoutNode | null, widgets: WidgetRegistry, slot: string | null): (() => void) | undefined {
 	const slots = parent ? widgets.Get(parent.Type)!.Slots : undefined;
 	if (!node || !slots || (slot !== null && !slots.includes(slot) && !slots.some((pattern) => SlotPattern(pattern).test(slot)))) return undefined;
 	return () => {
@@ -25,7 +25,7 @@ export function PlanSetSlot(node: LayoutNode | undefined, parent: LayoutNode | n
 	};
 }
 
-export function PlanSetDirective(node: LayoutNode | undefined, key: string, value: PropValue | undefined): (() => void) | undefined {
+export function PlanSetDirective(node: FLayoutNode | undefined, key: string, value: PropValue | undefined): (() => void) | undefined {
 	if (!node || !/^[a-z][a-z-]*(:[\w-]+)?(\.[\w-]+)*$/.test(key) || (value !== undefined && !IsJson(value))) return undefined;
 	return () => {
 		const directives = { ...node.Directives };

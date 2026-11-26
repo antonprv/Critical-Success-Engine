@@ -6,7 +6,7 @@ import { shallowReactive, watch, type WatchStopHandle } from "vue";
 import { ButtonController } from "../Controls/ButtonController";
 import { GameButtonController } from "../Controls/GameButtonController";
 import { JoystickController } from "../Controls/JoystickController";
-import type { UiLayout } from "../Documents/Layout";
+import type { FUiLayout } from "../Documents/Layout";
 import type { UiChannels } from "./GameUi";
 
 /** What the page offers the touch scheme (Core's PageUi). */
@@ -57,7 +57,7 @@ export class TouchControls {
 	 * The UI document the controls' places come from (EngineTouch: MoveStick, LookStick, Pause, Button1..8): a
 	 * project edits it in the UI Designer; arranging (Done) writes the new places into it.
 	 */
-	public Document: UiLayout | null = null;
+	public Document: FUiLayout | null = null;
 	private _documentPlaces: Layout = {};
 	public readonly PauseButton = new GameButtonController({ Label: "II" });
 	public readonly DoneButton = new ButtonController({ Label: "Done", IsDefault: true });
@@ -125,7 +125,7 @@ export class TouchControls {
 	}
 
 	/** Takes the controls' places from a UI document (the middle of each widget, as shares of its canvas). */
-	public UseDocument(layout: UiLayout): void {
+	public UseDocument(layout: FUiLayout): void {
 		this.Document = layout;
 		const { Width, Height } = layout.Root;
 		this._documentPlaces = Object.fromEntries((layout.Root.Children ?? []).map((node) => [node.Name, { X: Round((node.X + node.Width / 2) / Width), Y: Round((node.Y + node.Height / 2) / Height) }]));

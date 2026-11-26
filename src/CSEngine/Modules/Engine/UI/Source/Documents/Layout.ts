@@ -9,10 +9,10 @@ import type { ChildTemplate } from "../Quasar/QuasarTypes";
 import { BuiltInWidgets, IsValidProp, WidgetType, type PropValue, type WidgetRegistry } from "./Widgets";
 
 export { GroupOf, IsEmbeddedInWindow, PropKind, ToolkitGroup, WidgetType } from "./Widgets";
-export type { PropDefinition, PropValue, WidgetDefinition } from "./Widgets";
+export type { FPropDefinition, PropDefinition, PropValue, FWidgetDefinition, WidgetDefinition } from "./Widgets";
 
 /** One widget in a layout: its name (what scripts use), type, rectangle relative to its parent, and properties. */
-export interface LayoutNode {
+export interface FLayoutNode {
 	Name: string;
 	/** A WidgetType, or the type of a custom widget registered in the WidgetRegistry. */
 	Type: string;
@@ -21,7 +21,7 @@ export interface LayoutNode {
 	Width: number;
 	Height: number;
 	Props: Record<string, PropValue>;
-	Children?: LayoutNode[];
+	Children?: FLayoutNode[];
 	/** How X/Width are pinned to the parent (Start when absent); see Anchors.ts. */
 	AnchorX?: AnchorMode;
 	/** How Y/Height are pinned to the parent (Start when absent). */
@@ -51,12 +51,12 @@ export interface LayoutNode {
 }
 
 /** A UI asset: what the designer saves and the runtime loads (UMG's Widget Blueprint). */
-export interface UiLayout {
+export interface FUiLayout {
 	Format: 1;
 	Name: string;
 	/** Name of the UiScript that brings this UI to life; "" for none. */
 	Script: string;
-	Root: LayoutNode;
+	Root: FLayoutNode;
 	/** The look of this UI on top of the theme (sprites, colours, fonts per part and state); none = the theme as is. */
 	Skin?: Skin;
 	/** Node scripting: events and the actions they trigger (see Graph.ts). */
@@ -68,9 +68,9 @@ export interface UiLayout {
 }
 
 /** The type of the widget this one sits in. Null for the root and for a name that is not in the tree. */
-export function ParentType(root: LayoutNode, name: string): string | null {
+export function ParentType(root: FLayoutNode, name: string): string | null {
 	let found: string | null = null;
-	const walk = (node: LayoutNode, parent: LayoutNode | null): void => {
+	const walk = (node: FLayoutNode, parent: FLayoutNode | null): void => {
 		if (node.Name === name) found = parent === null ? null : parent.Type;
 		for (const child of node.Children ?? []) walk(child, node);
 	};
@@ -79,22 +79,22 @@ export function ParentType(root: LayoutNode, name: string): string | null {
 }
 
 /** Whether a document's empty places let clicks through to what is under it (the game). */
-export function IsClickThrough(layout: UiLayout): boolean {
+export function IsClickThrough(layout: FUiLayout): boolean {
 	return layout.ClickThrough !== false;
 }
 
 /** A node of a registered type with its default size and props. */
-export function CreateNode(type: string, name: string, x: number, y: number, widgets: WidgetRegistry = BuiltInWidgets): LayoutNode {
+export function CreateNode(type: string, name: string, x: number, y: number, widgets: WidgetRegistry = BuiltInWidgets): FLayoutNode {
 	const definition = widgets.Get(type)!;
 	const props: Record<string, PropValue> = {};
 	for (const prop of definition.Props) props[prop.Key] = CloneJson(prop.Default);
-	const node: LayoutNode = { Name: name, Type: type, X: x, Y: y, Width: definition.Size[0], Height: definition.Size[1], Props: props };
+	const node: FLayoutNode = { Name: name, Type: type, X: x, Y: y, Width: definition.Size[0], Height: definition.Size[1], Props: props };
 	if (definition.Container) node.Children = (definition.Children ?? []).map((child, index) => FromTemplate(child, `${name}_${index + 1}`, widgets));
 	return node;
 }
 
 /** A widget a container starts with, named after it ("Tabs1_2"), its own children after it in turn. */
-function FromTemplate(template: ChildTemplate, name: string, widgets: WidgetRegistry): LayoutNode {
+function FromTemplate(template: ChildTemplate, name: string, widgets: WidgetRegistry): FLayoutNode {
 	const node = CreateNode(template.Type, name, 0, 0, widgets);
 	if (template.Props) Object.assign(node.Props, CloneJson(template.Props));
 	if (template.Content !== undefined) node.Content = template.Content;
@@ -103,11 +103,11 @@ function FromTemplate(template: ChildTemplate, name: string, widgets: WidgetRegi
 	return node;
 }
 
-export function NewLayout(name: string): UiLayout {
+export function NewLayout(name: string): FUiLayout {
 	return { Format: 1, Name: name, Script: "", Root: CreateNode(WidgetType.Canvas, "Root", 0, 0) };
 }
 
-export function SerializeLayout(layout: UiLayout): string {
+export function SerializeLayout(layout: FUiLayout): string {
 	return JSON.stringify(layout, null, 2);
 }
 
@@ -182,7 +182,7 @@ class LayoutError extends Error {
 
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-function ParseNode(raw: unknown, names: Set<string>, widgets: WidgetRegistry): LayoutNode {
+function ParseNode(raw: unknown, names: Set<string>, widgets: WidgetRegistry): FLayoutNode {
 	if (!IsObject(raw) || typeof raw["Name"] !== "string") throw new LayoutError("a widget has no name");
 	const name = raw["Name"];
 	const definition = widgets.Get(raw["Type"] as string);
@@ -233,7 +233,7 @@ function ParseNode(raw: unknown, names: Set<string>, widgets: WidgetRegistry): L
 }
 
 /** Reads a layout file; its widget types must be in `widgets`. Throws "Not a UI layout: ..." with the reason when it isn't one. */
-export function ParseLayout(text: string, widgets: WidgetRegistry = BuiltInWidgets): UiLayout {
+export function ParseLayout(text: string, widgets: WidgetRegistry = BuiltInWidgets): FUiLayout {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
@@ -243,7 +243,7 @@ export function ParseLayout(text: string, widgets: WidgetRegistry = BuiltInWidge
 	if (!IsObject(raw) || raw["Format"] !== 1 || typeof raw["Name"] !== "string") throw new LayoutError("missing Format 1 or Name");
 	const root = ParseNode(raw["Root"], new Set(), widgets);
 	if (root.Type !== WidgetType.Canvas) throw new LayoutError("the root must be a canvas");
-	const layout: UiLayout = { Format: 1, Name: raw["Name"], Script: typeof raw["Script"] === "string" ? raw["Script"] : "", Root: root };
+	const layout: FUiLayout = { Format: 1, Name: raw["Name"], Script: typeof raw["Script"] === "string" ? raw["Script"] : "", Root: root };
 	if (raw["Graph"] !== undefined) layout.Graph = ParseGraph(raw["Graph"]);
 	if (typeof raw["ClickThrough"] === "boolean") layout.ClickThrough = raw["ClickThrough"];
 	if (IsObject(raw["Hotkeys"])) {
@@ -261,3 +261,9 @@ export function ParseLayout(text: string, widgets: WidgetRegistry = BuiltInWidge
 }
 
 //#endregion
+
+/** @deprecated Use FLayoutNode. */
+export type { FLayoutNode as LayoutNode };
+
+/** @deprecated Use FUiLayout. */
+export type { FUiLayout as UiLayout };

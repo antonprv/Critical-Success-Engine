@@ -3,7 +3,7 @@
 
 import { UseControl } from "../Core/UseControl";
 import type { JsonValue } from "../Documents/Json";
-import type { PropDefinition, PropKind, WidgetDefinition } from "../Documents/Widgets";
+import type { FPropDefinition, PropKind, FWidgetDefinition } from "../Documents/Widgets";
 import { QuasarController } from "./QuasarController";
 import { QuasarComponentTable } from "./QuasarTable.generated";
 import type { QuasarComponentRow } from "./QuasarTypes";
@@ -30,12 +30,12 @@ function KindOfValue(value: JsonValue): PropKind {
 }
 
 /** The props a widget is created with: its starters. Any other Quasar prop may be added (the definition is open). */
-function StarterProps(row: QuasarComponentRow): PropDefinition[] {
+function StarterProps(row: QuasarComponentRow): FPropDefinition[] {
 	return Object.entries(row.Starter).map(([key, value]) => ({ Key: key, Label: key, Kind: KindOfValue(value), Default: value }));
 }
 
 /** The widget type of one Quasar component. */
-export function QuasarWidget(row: QuasarComponentRow): WidgetDefinition {
+export function QuasarWidget(row: QuasarComponentRow): FWidgetDefinition {
 	const events = row.Events.filter((event) => event !== "update:model-value");
 	return {
 		Type: row.Type,
@@ -54,6 +54,6 @@ export function QuasarWidget(row: QuasarComponentRow): WidgetDefinition {
 }
 
 /** Every Quasar component as a widget type. */
-export function QuasarWidgets(): WidgetDefinition[] {
+export function QuasarWidgets(): FWidgetDefinition[] {
 	return QuasarComponentTable.map(QuasarWidget);
 }

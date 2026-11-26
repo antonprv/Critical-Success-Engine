@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, type PropType, type VNode } from "vue";
-import type { LayoutNode } from "../Documents/Layout";
+import type { FLayoutNode } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
 import { PanelShown, SlotNodes, SplitController } from "../Controls/SplitController";
 import { UsePointerTracking } from "../Core/PointerTracking";
@@ -10,7 +10,7 @@ import { UseControl } from "../Core/UseControl";
 type Hideable = { Events?: { On: (event: string, handler: () => void) => () => void; }; };
 
 /** A split stays only while one of its panels is still open. An empty split leaves no gap. */
-function BranchShown(document: UiDocument, node: LayoutNode): boolean {
+function BranchShown(document: UiDocument, node: FLayoutNode): boolean {
 	if (node.Type === "split") return (node.Children ?? []).some((child) => BranchShown(document, child));
 	return PanelShown(document.Find(node.Name)?.Controller ?? null);
 }
@@ -22,7 +22,7 @@ function BranchShown(document: UiDocument, node: LayoutNode): boolean {
 export default defineComponent({
 	name: "WinSplit",
 	props: {
-		node: { type: Object as PropType<LayoutNode>, required: true },
+		node: { type: Object as PropType<FLayoutNode>, required: true },
 		controller: { type: Object as PropType<SplitController>, required: true },
 		document: { type: Object as PropType<UiDocument>, required: true },
 	},

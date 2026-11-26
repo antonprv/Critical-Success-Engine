@@ -6,7 +6,7 @@ import { defineComponent, getCurrentInstance, h, ref, Suspense, type Component }
 import { UseControl } from "../Core/UseControl";
 import { EventHub } from "../Core/EventHub";
 import { EnsureQuasar } from "../Quasar/QuasarRuntime";
-import { BuiltInWidgets, IsValidProp, KindCheck, PropKind, type PropDefinition, type PropValue, type WidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, KindCheck, PropKind, type FPropDefinition, type PropValue, type WidgetRegistry } from "./Widgets";
 import { IsJson } from "./Json";
 import type { FComponentBundle } from "./ComponentBundle";
 export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
@@ -24,7 +24,7 @@ export class ProjectComponentController {
 }
 
 /** Explicit prop annotations keep implementation-only props out of the inspector. */
-function Properties(component: ProjectVue): PropDefinition[] {
+function Properties(component: ProjectVue): FPropDefinition[] {
 	return Object.entries(component.props ?? {}).flatMap(([key, prop]) => {
 		if (!prop.ui) return [];
 		const ui = typeof prop.ui === "object" ? prop.ui : {};
@@ -33,7 +33,7 @@ function Properties(component: ProjectVue): PropDefinition[] {
 		const fallback = kind === PropKind.Number ? 0 : kind === PropKind.Boolean ? false : kind === PropKind.Text ? "" : kind === PropKind.Choice ? ui.choices![0] : null;
 		const value = typeof prop.default === "function" ? (prop.default as () => unknown)() : prop.default ?? fallback;
 		if (!IsJson(value)) throw new Error(`${key}: an inspector property must have a JSON default`);
-		const definition: PropDefinition = { Key: key, Label: typeof prop.ui === "string" ? prop.ui : ui.label ?? key, Kind: kind, Default: value, ...(ui.choices ? { Choices: ui.choices } : {}) };
+		const definition: FPropDefinition = { Key: key, Label: typeof prop.ui === "string" ? prop.ui : ui.label ?? key, Kind: kind, Default: value, ...(ui.choices ? { Choices: ui.choices } : {}) };
 		if (!(kind in KindCheck) || !IsValidProp(definition, value)) throw new Error(`${key}: invalid inspector property metadata`);
 		return [definition];
 	});

@@ -6,7 +6,7 @@ import { EventHub } from "../Core/EventHub";
 import type { DialogResult } from "./DialogResult";
 import type { GraphValue } from "./Graph";
 import { DialogService } from "./Dialogs";
-import { ParseLayout, type UiLayout } from "./Layout";
+import { ParseLayout, type FUiLayout } from "./Layout";
 import type { UiManifest } from "./UiManifest";
 import { UiDocument, type IUiNavigator } from "./UiDocument";
 import type { UiScriptRegistry } from "./UiScript";
@@ -44,7 +44,7 @@ export class UiManager {
 	/** What is on screen, oldest first (WinUiHost draws newer ones on top). */
 	public readonly Shown: ShownDocument[] = reactive([]);
 
-	private readonly _layouts = new Map<string, UiLayout>();
+	private readonly _layouts = new Map<string, FUiLayout>();
 	private readonly _showing = new Map<string, Task<UiDocument>>();
 	/** Whether any document was shown yet (the first is the main one). */
 	private _shownAny = false;
@@ -170,12 +170,12 @@ export class UiManager {
 		return { Dialogs: this.Dialogs, Navigator: this as IUiNavigator, ...(Scripts ? { Scripts } : {}), ...(Widgets ? { Widgets } : {}) };
 	}
 
-	private async LoadInternal(id: string): Promise<UiLayout> {
+	private async LoadInternal(id: string): Promise<FUiLayout> {
 		const cached = this._layouts.get(id);
 		if (cached) return cached;
 		const entry = this._options.Manifest.Documents.find((d) => d.Id === id);
 		if (!entry) throw new Error(`No UI document "${id}" in the manifest`);
-		let layout: UiLayout;
+		let layout: FUiLayout;
 		try {
 			layout = ParseLayout(await this._options.Load(entry.Path), this._options.Widgets);
 		} catch (error) {

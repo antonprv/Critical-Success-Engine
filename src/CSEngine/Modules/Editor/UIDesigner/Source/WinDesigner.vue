@@ -28,7 +28,7 @@ import { AnchorMode } from "@cse/ui";
 import { DesignerController, DesignerMode } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
-import { PropKind, SerializeLayout, type LayoutNode, type PropDefinition, type UiLayout } from "@cse/ui";
+import { PropKind, SerializeLayout, type FLayoutNode, type FPropDefinition, type FUiLayout } from "@cse/ui";
 import { UiDocument } from "@cse/ui";
 import { UiScriptRegistry } from "@cse/ui";
 import { UseDesignerPreview } from "./DesignerPreview";
@@ -48,7 +48,7 @@ import { UseCanvasGesture } from "./DesignerCanvasGesture";
 import { UseDesignerTheme } from "./DesignerTheme";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: UiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
+const props = defineProps<{ layout?: FUiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
 const emit = defineEmits<{ embeddedThemeChange: [index: number]; menuCommand: [id: string]; }>();
 
 const registry = props.scripts ?? new UiScriptRegistry();
@@ -318,7 +318,7 @@ async function UseThemeInGame(): Promise<void> {
 
 /** A fresh view of the layout. Built on each edit: a computed would rebuild twice and the sash would talk to the copy nobody is listening to. */
 function OpenDesign(): UiDocument {
-	const doc = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as UiLayout, { Widgets: widgets });
+	const doc = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as FUiLayout, { Widgets: widgets });
 	doc.Events.On("widget-event", (name, event, args) => {
 		if (event !== "weights") return;
 		designer.SetProp(name, "Weights", args[0] as number[]);
@@ -412,7 +412,7 @@ function OnDrop(event: DragEvent): void {
 
 //#region hierarchy and details
 
-const selected = computed<LayoutNode | null>(() => designer.Selected);
+const selected = computed<FLayoutNode | null>(() => designer.Selected);
 const isRoot = computed(() => selected.value?.Name === designer.Layout.Root.Name);
 /** The selected widget is in a slot of a Quasar widget: its parent lays it out, so it has no place or anchors of its own. */
 const inSlot = computed(() => {
@@ -559,7 +559,7 @@ function FixSelection(items: string[]): void {
 	else if (!items.includes(current as string)) designer.SetProp(node.Name, "Selected", items[0]!);
 }
 
-function OnItemCount(prop: PropDefinition, event: Event): void {
+function OnItemCount(prop: FPropDefinition, event: Event): void {
 	const wanted = FMath.Round(parseFloat(InputValue(event)));
 	if (Number.isNaN(wanted)) return; // still typing
 	const count = FMath.Min(FMath.Max(wanted, 1), MaxItems);
@@ -574,7 +574,7 @@ function OnItemCount(prop: PropDefinition, event: Event): void {
 }
 
 /** Names are kept non-empty and unique (radio buttons are told apart by name); a bad name is not applied and the field is restored on leaving it. */
-function OnItemName(prop: PropDefinition, index: number, event: Event): void {
+function OnItemName(prop: FPropDefinition, index: number, event: Event): void {
 	const name = InputValue(event);
 	const items = [...ItemsOf(prop.Key)];
 	const previous = items[index]!;
@@ -584,7 +584,7 @@ function OnItemName(prop: PropDefinition, index: number, event: Event): void {
 	if (designer.SetProp(node.Name, prop.Key, items) && node.Props["Selected"] === previous) designer.SetProp(node.Name, "Selected", name);
 }
 
-function OnItemBlur(prop: PropDefinition, index: number, event: Event): void {
+function OnItemBlur(prop: FPropDefinition, index: number, event: Event): void {
 	designer.EndEdit();
 	(event.target as HTMLInputElement).value = ItemsOf(prop.Key)[index]!;
 }
