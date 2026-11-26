@@ -4,7 +4,7 @@
 import { IsWithin, NameOf, ParentOf, Rebase } from "./Paths";
 
 /** A file or folder of a project, by its path inside the project (see Paths). */
-export interface FileEntry {
+export interface FSolutionFileEntry {
 	Path: string;
 	Folder: boolean;
 }
@@ -16,7 +16,7 @@ export interface FileEntry {
  */
 export interface IProjectFileSystem {
 	/** Every file and folder under the project's folder (not the folder itself). */
-	List(): Promise<FileEntry[]>;
+	List(): Promise<FSolutionFileEntry[]>;
 	CreateFolder(path: string): Promise<void>;
 	/** Moves or renames a file or folder; the target must not exist. */
 	Move(from: string, to: string): Promise<void>;
@@ -47,7 +47,7 @@ export class MemoryFileSystem implements IProjectFileSystem {
 		}
 	}
 
-	public async List(): Promise<FileEntry[]> {
+	public async List(): Promise<FSolutionFileEntry[]> {
 		return [...[...this._folders].map((path) => ({ Path: path, Folder: true })), ...[...this._files.keys()].map((path) => ({ Path: path, Folder: false }))];
 	}
 
@@ -153,3 +153,6 @@ export function CopyName(name: string, taken: (name: string) => boolean): string
 
 /** @deprecated Use IProjectFileSystem. */
 export type { IProjectFileSystem as ProjectFileSystem };
+
+/** @deprecated Use FSolutionFileEntry. */
+export type { FSolutionFileEntry as FileEntry };

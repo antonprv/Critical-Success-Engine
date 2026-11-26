@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FileEntry } from "./FileSystem";
+import type { FSolutionFileEntry } from "./FileSystem";
 import { CompareNames, IsWithin, MatchesPattern, NameOf, ParentOf } from "./Paths";
 import { MainProjectId, ViewMode, type FSolutionData, type FVisualProject } from "./SolutionFile";
 
@@ -36,7 +36,7 @@ export interface FSolutionNode {
 /** What the tree is built from besides the .uisolution. */
 export interface FTreeInput {
 	Data: FSolutionData;
-	Entries: readonly FileEntry[];
+	Entries: readonly FSolutionFileEntry[];
 	/** The name of the project's folder (the root of Folder View). */
 	FolderName: string;
 	/** Files the project's manifests list: shown, as missing, when they aren't on disk. */

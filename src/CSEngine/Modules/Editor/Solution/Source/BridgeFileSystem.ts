@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FileEntry, IProjectFileSystem } from "./FileSystem";
+import type { FSolutionFileEntry, IProjectFileSystem } from "./FileSystem";
 
 /**
  * The project file calls the desktop app's preload offers its pages (window.cse.solution): every one names the
  * project by its .cseproject, the main process keeps the disk.
  */
 export interface IProjectFilesApi {
-	List(project: string): Promise<FileEntry[]>;
+	List(project: string): Promise<FSolutionFileEntry[]>;
 	CreateFolder(project: string, path: string): Promise<void>;
 	Move(project: string, from: string, to: string): Promise<void>;
 	Copy(project: string, from: string, to: string): Promise<void>;
@@ -23,7 +23,7 @@ export interface IProjectFilesApi {
 export class BridgeFileSystem implements IProjectFileSystem {
 	public constructor(private readonly _api: IProjectFilesApi, private readonly _project: string) {}
 
-	public List(): Promise<FileEntry[]> { return this._api.List(this._project); }
+	public List(): Promise<FSolutionFileEntry[]> { return this._api.List(this._project); }
 	public CreateFolder(path: string): Promise<void> { return this._api.CreateFolder(this._project, path); }
 	public Move(from: string, to: string): Promise<void> { return this._api.Move(this._project, from, to); }
 	public Copy(from: string, to: string): Promise<void> { return this._api.Copy(this._project, from, to); }

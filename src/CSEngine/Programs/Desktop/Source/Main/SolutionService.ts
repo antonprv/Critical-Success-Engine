@@ -3,7 +3,7 @@
 
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import type { FileEntry } from "../../../../Modules/Editor/Solution/Source/FileSystem.ts";
+import type { FSolutionFileEntry } from "../../../../Modules/Editor/Solution/Source/FileSystem.ts";
 import { NodeFileSystem } from "../../../../Modules/Editor/Solution/Source/NodeFileSystem.ts";
 
 export interface SolutionServiceOptions {
@@ -25,7 +25,7 @@ export class SolutionService {
 
 	public constructor(private readonly _options: SolutionServiceOptions = {}) {}
 
-	public List(project: string): Promise<FileEntry[]> { return this.FilesInternal(project).List(); }
+	public List(project: string): Promise<FSolutionFileEntry[]> { return this.FilesInternal(project).List(); }
 	public CreateFolder(project: string, path: string): Promise<void> { return this.FilesInternal(project).CreateFolder(path); }
 	public Move(project: string, from: string, to: string): Promise<void> { return this.FilesInternal(project).Move(from, to); }
 	public Copy(project: string, from: string, to: string): Promise<void> { return this.FilesInternal(project).Copy(from, to); }

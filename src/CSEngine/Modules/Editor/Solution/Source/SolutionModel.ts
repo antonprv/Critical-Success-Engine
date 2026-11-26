@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CopyName, type FileEntry, type IProjectFileSystem } from "./FileSystem";
+import { CopyName, type FSolutionFileEntry, type IProjectFileSystem } from "./FileSystem";
 import { IsWithin, Join, NameOf, NameProblem, ParentOf, Rebase } from "./Paths";
 import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type PlaceRef, type FSolutionData } from "./SolutionFile";
 import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type FSolutionNode } from "./Tree";
@@ -21,7 +21,7 @@ export interface FSolutionOptions {
 	/** The name of the project's folder: the root of Folder View. */
 	FolderName: string;
 	/** The files the tool's manifests list, and which files nest under which; asked again on every refresh. */
-	Describe?: (entries: readonly FileEntry[], files: IProjectFileSystem) => Promise<FSolutionDescription>;
+	Describe?: (entries: readonly FSolutionFileEntry[], files: IProjectFileSystem) => Promise<FSolutionDescription>;
 }
 
 /** A step on the disk and the step that takes it back. */
@@ -57,7 +57,7 @@ export class SolutionError extends Error {}
  */
 export class SolutionModel {
 	private _data: FSolutionData;
-	private _entries: FileEntry[] = [];
+	private _entries: FSolutionFileEntry[] = [];
 	private _description: FSolutionDescription = {};
 	private _written: string | null = null;
 	private _trees: Partial<Record<ViewMode, FSolutionNode>> = {};
@@ -82,7 +82,7 @@ export class SolutionModel {
 	}
 
 	public get Data(): Readonly<FSolutionData> { return this._data; }
-	public get Entries(): readonly FileEntry[] { return this._entries; }
+	public get Entries(): readonly FSolutionFileEntry[] { return this._entries; }
 	public get Mode(): ViewMode { return this._data.Mode; }
 	public get CanUndo(): boolean { return this._undo.length > 0; }
 	public get CanRedo(): boolean { return this._redo.length > 0; }

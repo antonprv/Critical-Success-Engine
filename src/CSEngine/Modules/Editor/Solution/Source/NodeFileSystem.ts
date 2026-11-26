@@ -4,7 +4,7 @@
 import { watch, type FSWatcher } from "node:fs";
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { FileEntry, IProjectFileSystem } from "./FileSystem";
+import type { FSolutionFileEntry, IProjectFileSystem } from "./FileSystem";
 import { Normalize } from "./Paths";
 
 export interface FNodeFileSystemOptions {
@@ -30,8 +30,8 @@ export class NodeFileSystem implements IProjectFileSystem {
 		this._skip = new Set(_options.Skip ?? DefaultSkip);
 	}
 
-	public async List(): Promise<FileEntry[]> {
-		const out: FileEntry[] = [];
+	public async List(): Promise<FSolutionFileEntry[]> {
+		const out: FSolutionFileEntry[] = [];
 		const walk = async (folder: string): Promise<void> => {
 			for (const entry of await readdir(folder, { withFileTypes: true })) {
 				if (entry.isDirectory() && this._skip.has(entry.name)) continue;
