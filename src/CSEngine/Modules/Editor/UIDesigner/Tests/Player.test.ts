@@ -4,6 +4,7 @@
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
+import type { App } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { CreateNode, DefaultTailwindTheme, NewLayout, SerializeLayout, WidgetType, WinKit, WinTheme } from "@cse/ui";
 import PlayerView from "../Source/PlayerView.vue";
@@ -113,9 +114,22 @@ describe("PlayerMain", () => {
 	it("mounts into the page when the player element is there, and skips a page without one", async () => {
 		document.body.innerHTML = '<div id="player"></div>';
 		vi.resetModules();
-		await import("../Source/PlayerMain.ts");
-		expect(document.getElementById("player")!.childElementCount).toBeGreaterThan(0);
-		document.body.innerHTML = "";
+		let app: App | undefined;
+		vi.doMock("vue", async (importOriginal) => {
+			const vue = await importOriginal<typeof import("vue")>();
+			return { ...vue, createApp: (...args: Parameters<typeof vue.createApp>) => {
+				app = vue.createApp(...args);
+				return app;
+			} };
+		});
+		try {
+			await import("../Source/PlayerMain.ts");
+			expect(document.getElementById("player")!.childElementCount).toBeGreaterThan(0);
+		} finally {
+			app?.unmount();
+			vi.doUnmock("vue");
+			document.body.innerHTML = "";
+		}
 		vi.resetModules();
 		await import("../Source/PlayerMain.ts");
 		expect(document.getElementById("player")).toBeNull();

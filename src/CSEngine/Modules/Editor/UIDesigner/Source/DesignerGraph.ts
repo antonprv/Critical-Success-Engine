@@ -20,7 +20,7 @@ export class DesignerGraph {
 		private readonly _snap: (value: number) => number,
 	) {}
 
-	private Node(id: string): GraphNode | undefined {
+	private NodeInternal(id: string): GraphNode | undefined {
 		return this._peek()?.Nodes.find((node) => node.Id === id);
 	}
 
@@ -31,7 +31,7 @@ export class DesignerGraph {
 		return `n${n}`;
 	}
 
-	private Variable(name: string): GraphVariable | undefined {
+	private VariableInternal(name: string): GraphVariable | undefined {
 		return this._peek()?.Variables?.find((variable) => variable.Name === name);
 	}
 
@@ -46,7 +46,7 @@ export class DesignerGraph {
 	}
 
 	public MoveGraphNode(id: string, x: number, y: number): void {
-		const node = this.Node(id);
+		const node = this.NodeInternal(id);
 		if (!node) return;
 		this._mutate(() => {
 			node.X = this._snap(x);
@@ -56,7 +56,7 @@ export class DesignerGraph {
 
 	/** Sets a node's param; undefined removes it. */
 	public SetGraphParam(id: string, key: string, value: GraphParam | undefined): void {
-		const node = this.Node(id);
+		const node = this.NodeInternal(id);
 		if (!node) return;
 		this._mutate(() => {
 			if (value === undefined) delete node.Params[key];
@@ -66,15 +66,15 @@ export class DesignerGraph {
 
 	/** The event an event node listens to, or the action an action node performs. */
 	public SetGraphNodeType(id: string, type: string): void {
-		const node = this.Node(id);
+		const node = this.NodeInternal(id);
 		if (!node) return;
 		this._mutate(() => { node.Type = type; });
 	}
 
 	/** Links a node to the one that follows it. `pin` is the output of a group. Never into an event, onto itself, or twice. */
 	public Connect(from: string, to: string, pin?: string): boolean {
-		const source = this.Node(from);
-		const target = this.Node(to);
+		const source = this.NodeInternal(from);
+		const target = this.NodeInternal(to);
 		if (!source || !target || target.Kind === GraphNodeKind.Event || from === to) return false;
 		if (this._ensure().Links.some((link) => link.From === from && link.To === to && (link.Pin ?? "") === (pin ?? ""))) return false;
 		this._mutate(() => {
@@ -97,7 +97,7 @@ export class DesignerGraph {
 
 	/** Collapses the given nodes into one group with a Then output. Links that crossed the boundary leave that output or enter the group. */
 	public GroupNodes(ids: readonly string[], x: number, y: number): GraphNode | null {
-		const chosen = ids.map((id) => this.Node(id)).filter((node): node is GraphNode => node !== undefined && node.Kind !== GraphNodeKind.Group && node.Kind !== GraphNodeKind.Output);
+		const chosen = ids.map((id) => this.NodeInternal(id)).filter((node): node is GraphNode => node !== undefined && node.Kind !== GraphNodeKind.Group && node.Kind !== GraphNodeKind.Output);
 		if (chosen.length === 0) return null;
 		const set = new Set(chosen.map((node) => node.Id));
 		let group!: GraphNode;
@@ -120,7 +120,7 @@ export class DesignerGraph {
 
 	/** Adds a named output to a group, and the output node inside it. */
 	public AddGroupOutput(id: string): GraphNode | null {
-		const group = this.Node(id);
+		const group = this.NodeInternal(id);
 		if (!group || group.Kind !== GraphNodeKind.Group) return null;
 		const names = (group.Params["Outputs"] as string).split(",").map((name) => name.trim()).filter((name) => name !== "");
 		let index = names.length + 1;
@@ -144,7 +144,7 @@ export class DesignerGraph {
 
 	/** Removes a node and every link to or from it. */
 	public DeleteGraphNode(id: string): void {
-		if (!this.Node(id)) return;
+		if (!this.NodeInternal(id)) return;
 		this._mutate(() => {
 			const graph = this._ensure();
 			const node = graph.Nodes.find((item) => item.Id === id)!;
@@ -163,7 +163,7 @@ export class DesignerGraph {
 	/** Adds a variable at a free name (Variable1, Variable2...), starting at its kind's empty value. */
 	public AddGraphVariable(kind: VariableKind = VariableKind.Number): GraphVariable {
 		let n = 1;
-		while (this.Variable(`Variable${n}`)) n++;
+		while (this.VariableInternal(`Variable${n}`)) n++;
 		const variable: GraphVariable = { Name: `Variable${n}`, Kind: kind, Default: Coerce(kind, "") };
 		this._mutate(() => (this._ensure().Variables ??= []).push(variable));
 		return variable;
@@ -171,7 +171,7 @@ export class DesignerGraph {
 
 	/** Changes a variable's kind (its default is read as the new kind), default, or the widget it follows (empty: none). */
 	public SetGraphVariable(name: string, change: { Kind?: VariableKind; Default?: GraphValue; Widget?: string; }): void {
-		const variable = this.Variable(name);
+		const variable = this.VariableInternal(name);
 		if (!variable) return;
 		this._mutate(() => {
 			if (change.Kind !== undefined) variable.Kind = change.Kind;
@@ -183,8 +183,8 @@ export class DesignerGraph {
 
 	/** Renames a variable, and every use of it in the graph: variable params and {Name} in texts. */
 	public RenameGraphVariable(name: string, newName: string): boolean {
-		const variable = this.Variable(name);
-		if (!variable || !Identifier.test(newName) || (newName !== name && this.Variable(newName))) return false;
+		const variable = this.VariableInternal(name);
+		if (!variable || !Identifier.test(newName) || (newName !== name && this.VariableInternal(newName))) return false;
 		const mention = new RegExp(`\\{${name}\\}`, "g");
 		this._mutate(() => {
 			variable.Name = newName;

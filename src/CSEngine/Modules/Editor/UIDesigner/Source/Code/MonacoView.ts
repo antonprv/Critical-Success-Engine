@@ -30,7 +30,7 @@ export class MonacoView {
 	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CodeSession, dark = false, fontSize = 13, windows = false) {
 		this._element = element; this._windows = windows; this._dark = dark;
 		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, scrollbar: Scrollbars(windows), minimap: { enabled: false }, stickyScroll: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
-		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.Show(), { immediate: true });
+		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.ShowInternal(), { immediate: true });
 		this.Loaded = this.LoadProjectInternal();
 	}
 
@@ -71,7 +71,7 @@ export class MonacoView {
 		this._editor.dispose();
 	}
 
-	private Show(): void {
+	private ShowInternal(): void {
 		for (const tab of this._session.State.Tabs) this._saved.set(tab.Path, tab.Saved);
 		const open = new Set(this._session.State.Tabs.map((tab) => tab.Path));
 		const project = new Set(this._session.State.Files);
@@ -87,10 +87,10 @@ export class MonacoView {
 			this._models.delete(path);
 		}
 		const active = this._session.State.Active;
-		this._editor.setModel(active === null ? null : this.Model(active));
+		this._editor.setModel(active === null ? null : this.ModelInternal(active));
 	}
 
-	private Model(path: string): Monaco.editor.ITextModel {
+	private ModelInternal(path: string): Monaco.editor.ITextModel {
 		const existing = this._models.get(path);
 		if (existing) return existing;
 		const tab = this._session.Tab(path)!;

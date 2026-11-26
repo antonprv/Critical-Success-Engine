@@ -44,14 +44,14 @@ export class DesignerHistory {
 	}
 
 	public Undo(layout: UiLayout): string | undefined {
-		return this.Travel(layout, this._undo, this._redo);
+		return this.TravelInternal(layout, this._undo, this._redo);
 	}
 
 	public Redo(layout: UiLayout): string | undefined {
-		return this.Travel(layout, this._redo, this._undo);
+		return this.TravelInternal(layout, this._redo, this._undo);
 	}
 
-	private Travel(layout: UiLayout, from: string[], to: string[]): string | undefined {
+	private TravelInternal(layout: UiLayout, from: string[], to: string[]): string | undefined {
 		const snapshot = from.pop();
 		if (snapshot !== undefined) to.push(SerializeLayout(layout));
 		return snapshot;

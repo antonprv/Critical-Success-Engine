@@ -470,11 +470,11 @@ export class DesignerController {
 	//#region history, mode, keys
 
 	public Undo(): void {
-		this.Restore(this._history.Undo(this._layout));
+		this.RestoreInternal(this._history.Undo(this._layout));
 	}
 
 	public Redo(): void {
-		this.Restore(this._history.Redo(this._layout));
+		this.RestoreInternal(this._history.Redo(this._layout));
 	}
 
 	public SetMode(mode: DesignerMode): void {
@@ -537,7 +537,7 @@ export class DesignerController {
 		this.Events.Emit("change");
 	}
 
-	private Restore(snapshot: string | undefined): void {
+	private RestoreInternal(snapshot: string | undefined): void {
 		if (snapshot === undefined) return;
 		this._layout = JSON.parse(snapshot) as UiLayout;
 		this._dirty = true;
