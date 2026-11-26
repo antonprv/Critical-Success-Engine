@@ -48,24 +48,24 @@ export class NodeFileSystem implements ProjectFileSystem {
 	}
 
 	public async CreateFolder(path: string): Promise<void> {
-		const target = await this.Free(path);
+		const target = await this.FreeInternal(path);
 		await mkdir(target);
 	}
 
 	public async Move(from: string, to: string): Promise<void> {
-		const source = this.Inside(from);
-		const target = await this.Free(to);
+		const source = this.InsideInternal(from);
+		const target = await this.FreeInternal(to);
 		await rename(source, target);
 	}
 
 	public async Copy(from: string, to: string): Promise<void> {
-		const source = this.Inside(from);
-		const target = await this.Free(to);
+		const source = this.InsideInternal(from);
+		const target = await this.FreeInternal(to);
 		await cp(source, target, { recursive: true, errorOnExist: true, force: false });
 	}
 
 	public async Delete(path: string): Promise<void> {
-		const target = this.Inside(path);
+		const target = this.InsideInternal(path);
 		if (target === this._root) throw new Error("The project folder can't be deleted");
 		await stat(target);
 		if (this._options.Trash) await this._options.Trash(target);
@@ -74,7 +74,7 @@ export class NodeFileSystem implements ProjectFileSystem {
 
 	public async ReadText(path: string): Promise<string | null> {
 		try {
-			return await readFile(this.Inside(path), "utf8");
+			return await readFile(this.InsideInternal(path), "utf8");
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
 			throw error;
@@ -82,7 +82,7 @@ export class NodeFileSystem implements ProjectFileSystem {
 	}
 
 	public async WriteText(path: string, text: string): Promise<void> {
-		const target = this.Inside(path);
+		const target = this.InsideInternal(path);
 		await mkdir(dirname(target), { recursive: true });
 		// Written next to it and moved over it: a crash mid-write leaves the old file whole.
 		const temporary = `${target}.${process.pid}.tmp`;
@@ -111,7 +111,7 @@ export class NodeFileSystem implements ProjectFileSystem {
 	}
 
 	/** The absolute path, if it stays inside the project's folder. */
-	private Inside(path: string): string {
+	private InsideInternal(path: string): string {
 		const target = resolve(this._root, Normalize(path));
 		const way = relative(this._root, target);
 		if (way === ".." || way.startsWith(`..${sep}`) || isAbsolute(way)) throw new Error(`${path} is outside the project`);
@@ -119,8 +119,8 @@ export class NodeFileSystem implements ProjectFileSystem {
 	}
 
 	/** The absolute path of a new item: inside, not there yet (bar a case-only rename of itself), its folder there. */
-	private async Free(path: string): Promise<string> {
-		const target = this.Inside(path);
+	private async FreeInternal(path: string): Promise<string> {
+		const target = this.InsideInternal(path);
 		if (target === this._root) throw new Error("The project folder exists already");
 		await stat(dirname(target));
 		const siblings = await readdir(dirname(target));

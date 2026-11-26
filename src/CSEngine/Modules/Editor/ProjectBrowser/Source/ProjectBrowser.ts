@@ -74,13 +74,13 @@ export class ProjectBrowser {
 			for (const combo of ["Platform", "Os", "Mode"]) browser.On(`${action}${combo}`, "change", () => this.ShowChoicesInternal(browser));
 		}
 		this.ShowChoicesInternal(browser);
-		browser.On("RunButton", "click", () => void this.Run());
-		browser.On("BuildButton", "click", () => void this.Build());
+		browser.On("RunButton", "click", () => void this.RunInternal());
+		browser.On("BuildButton", "click", () => void this.BuildInternal());
 		browser.On("NewButton", "click", () => void this.OpenNewProjectInternal());
 		browser.On("EditorButton", "click", () => void this.OpenEditorInternal());
-		browser.On("RegisterButton", "click", () => void this.Register());
-		browser.On("OpenButton", "click", () => void this.Open());
-		browser.On("RemoveButton", "click", () => void this.Remove());
+		browser.On("RegisterButton", "click", () => void this.RegisterInternal());
+		browser.On("OpenButton", "click", () => void this.OpenInternal());
+		browser.On("RemoveButton", "click", () => void this.RemoveInternal());
 		await this.Refresh();
 	}
 
@@ -154,55 +154,55 @@ export class ProjectBrowser {
 		this.ShowChoicesInternal(browser);
 	}
 
-	private Status(text: string): void {
+	private StatusInternal(text: string): void {
 		this._manager.Get(BrowserId)!.Controller<LabelController>("Status").Label = text;
 	}
 
 	private async OpenEditorInternal(): Promise<void> {
 		const project = this._projects[this._picked]!;
-		this.Status(`Opening ${project.Name} in the editor...`);
+		this.StatusInternal(`Opening ${project.Name} in the editor...`);
 		try {
 			await this._api.OpenInEditor(project.File);
-			this.Status(`${project.Name} is open in the editor.`);
+			this.StatusInternal(`${project.Name} is open in the editor.`);
 		} catch (error) {
-			this.Status(`${project.Name} did not open in the editor: ${(error as Error).message}`);
+			this.StatusInternal(`${project.Name} did not open in the editor: ${(error as Error).message}`);
 		}
 	}
 
-	private async Open(): Promise<void> {
+	private async OpenInternal(): Promise<void> {
 		const project = this._projects[this._picked]!;
 		await this._api.OpenInDesigner(project.File);
-		this.Status(`Opening ${project.Name} in the UI Designer.`);
+		this.StatusInternal(`Opening ${project.Name} in the UI Designer.`);
 	}
 
-	private async Run(): Promise<void> {
+	private async RunInternal(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked]!;
 		const picked = this.PickedInternal(browser, "Run");
 		const mode = RunModeOf(picked.Platform, picked.Os, picked.Configuration);
 		const label = Label(picked);
-		this.Status(mode === "dev" ? `Starting the dev server of ${project.Name}...` : `Opening the ${label} build of ${project.Name}...`);
+		this.StatusInternal(mode === "dev" ? `Starting the dev server of ${project.Name}...` : `Opening the ${label} build of ${project.Name}...`);
 		try {
 			await this._api.Run(project.File, mode);
-			this.Status(`${project.Name} runs (${label}).`);
+			this.StatusInternal(`${project.Name} runs (${label}).`);
 		} catch (error) {
-			this.Status(`${project.Name} did not run: ${(error as Error).message}`);
+			this.StatusInternal(`${project.Name} did not run: ${(error as Error).message}`);
 		}
 	}
 
-	private async Build(): Promise<void> {
+	private async BuildInternal(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked]!;
 		const picked = this.PickedInternal(browser, "Build");
 		const label = Label(picked);
 		this._building = true;
 		this.UpdateButtonsInternal(browser);
-		this.Status(`Building ${project.Name} (${label})...`);
+		this.StatusInternal(`Building ${project.Name} (${label})...`);
 		try {
 			const { Directory, Executable } = await this._api.Build(project.File, BuildPlatformOf(picked.Platform, picked.Os), picked.Configuration!);
-			this.Status(`Built ${project.Name} (${label}): ${Executable ?? Directory}`);
+			this.StatusInternal(`Built ${project.Name} (${label}): ${Executable ?? Directory}`);
 		} catch (error) {
-			this.Status(`The build of ${project.Name} failed: ${(error as Error).message}`);
+			this.StatusInternal(`The build of ${project.Name} failed: ${(error as Error).message}`);
 		} finally {
 			this._building = false;
 			await this.ReadAvailabilityInternal();
@@ -210,23 +210,23 @@ export class ProjectBrowser {
 	}
 
 	/** Lists a .cseproject made outside the browser: picks the file in the system's dialog and registers it. */
-	private async Register(): Promise<void> {
+	private async RegisterInternal(): Promise<void> {
 		try {
 			const file = await this._api.PickProjectFile();
 			if (file === null) return;
 			const { File, Name } = await this._api.Register(file);
 			await this.Refresh(File);
-			this.Status(`${Name} is listed: the engine and the tools know it now.`);
+			this.StatusInternal(`${Name} is listed: the engine and the tools know it now.`);
 		} catch (error) {
-			this.Status(`The project was not added: ${(error as Error).message}`);
+			this.StatusInternal(`The project was not added: ${(error as Error).message}`);
 		}
 	}
 
-	private async Remove(): Promise<void> {
+	private async RemoveInternal(): Promise<void> {
 		const project = this._projects[this._picked]!;
 		await this._api.Remove(project.File);
 		await this.Refresh();
-		this.Status(`${project.Name} is no longer listed (its files are kept).`);
+		this.StatusInternal(`${project.Name} is no longer listed (its files are kept).`);
 	}
 
 	//#region new project
@@ -241,12 +241,12 @@ export class ProjectBrowser {
 		dialog.On("Templates", "selection-change", (indices) => {
 			this._template = (indices as number[])[0] ?? -1;
 			dialog.Controller<LabelController>("Description").Label = this._shown[this._template]?.Description ?? "";
-			void this.Check(dialog);
+			void this.CheckInternal(dialog);
 		});
-		dialog.On("Name", "change", () => void this.Check(dialog));
-		dialog.On("Location", "change", () => void this.Check(dialog));
+		dialog.On("Name", "change", () => void this.CheckInternal(dialog));
+		dialog.On("Location", "change", () => void this.CheckInternal(dialog));
 		dialog.On("BrowseButton", "click", () => void this.BrowseInternal(dialog));
-		dialog.On("CreateButton", "click", () => void this.Create(dialog));
+		dialog.On("CreateButton", "click", () => void this.CreateInternal(dialog));
 		dialog.On("CancelButton", "click", () => this._manager.Hide(NewProjectId));
 		dialog.Controller<TextBoxController>("Location").SetValue(await this._api.DefaultLocation());
 		this._template = -1;
@@ -260,11 +260,11 @@ export class ProjectBrowser {
 		list.SetItems(this._shown.map((t) => ({ text: t.Title })));
 		this._template = -1;
 		if (this._shown.length > 0) list.Select([FMath.Max(0, this._shown.findIndex((t) => t.Name === keep))]);
-		else void this.Check(dialog);
+		else void this.CheckInternal(dialog);
 	}
 
 	/** Says what stands in the way of creating, and enables Create when nothing does. */
-	private async Check(dialog: UiDocument): Promise<boolean> {
+	private async CheckInternal(dialog: UiDocument): Promise<boolean> {
 		const name = dialog.Controller<TextBoxController>("Name").Value;
 		const location = dialog.Controller<TextBoxController>("Location").Value;
 		const problem = !this._shown[this._template] ? "Pick a template."
@@ -280,17 +280,17 @@ export class ProjectBrowser {
 		const folder = await this._api.PickFolder();
 		if (folder === null) return;
 		dialog.Controller<TextBoxController>("Location").SetValue(folder);
-		await this.Check(dialog);
+		await this.CheckInternal(dialog);
 	}
 
-	private async Create(dialog: UiDocument): Promise<void> {
-		if (!await this.Check(dialog)) return;
+	private async CreateInternal(dialog: UiDocument): Promise<void> {
+		if (!await this.CheckInternal(dialog)) return;
 		const name = dialog.Controller<TextBoxController>("Name").Value;
 		try {
 			const { File } = await this._api.Create({ Template: this._shown[this._template]!.Name, Name: name, Location: dialog.Controller<TextBoxController>("Location").Value });
 			this._manager.Hide(NewProjectId);
 			await this.Refresh(File);
-			this.Status(`Created ${name}: the engine and the tools know it now.`);
+			this.StatusInternal(`Created ${name}: the engine and the tools know it now.`);
 		} catch (error) {
 			dialog.Controller<LabelController>("Problem").Label = (error as Error).message;
 		}

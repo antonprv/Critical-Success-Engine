@@ -52,14 +52,14 @@ export class MemoryFileSystem implements ProjectFileSystem {
 	}
 
 	public async CreateFolder(path: string): Promise<void> {
-		this.Free(path);
+		this.FreeInternal(path);
 		this.NeedInternal(ParentOf(path));
 		this._folders.add(path);
 	}
 
 	public async Move(from: string, to: string): Promise<void> {
 		this.ExistsInternal(from);
-		this.Free(to);
+		this.FreeInternal(to);
 		this.NeedInternal(ParentOf(to));
 		if (this._folders.has(from) && IsWithin(to, from)) throw new Error(`Can't move ${from} into itself`);
 		for (const folder of [...this._folders].filter((f) => IsWithin(f, from))) {
@@ -74,7 +74,7 @@ export class MemoryFileSystem implements ProjectFileSystem {
 
 	public async Copy(from: string, to: string): Promise<void> {
 		this.ExistsInternal(from);
-		this.Free(to);
+		this.FreeInternal(to);
 		this.NeedInternal(ParentOf(to));
 		if (this._folders.has(from) && IsWithin(to, from)) throw new Error(`Can't copy ${from} into itself`);
 		for (const folder of [...this._folders].filter((f) => IsWithin(f, from))) this._folders.add(Rebase(folder, from, to));
@@ -131,7 +131,7 @@ export class MemoryFileSystem implements ProjectFileSystem {
 		if (!this.HasInternal(path)) throw new Error(`There is no ${path}`);
 	}
 
-	private Free(path: string): void {
+	private FreeInternal(path: string): void {
 		if (path === "" || this.HasInternal(path)) throw new Error(`${path === "" ? "The project folder" : NameOf(path)} exists already`);
 	}
 

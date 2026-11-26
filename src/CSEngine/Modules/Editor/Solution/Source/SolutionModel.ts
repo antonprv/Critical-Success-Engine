@@ -113,25 +113,25 @@ export class SolutionModel {
 
 	/** Lists the disk again, takes in a .uisolution changed outside, asks the tool for its files. */
 	public Refresh(): Promise<void> {
-		return this.Run(async () => {
-			await this.Reload();
-			this.Changed();
+		return this.RunInternal(async () => {
+			await this.ReloadInternal();
+			this.ChangedInternal();
 		});
 	}
 
 	//#region the presentation (no undo, as in Visual Studio)
 
 	public SetMode(mode: ViewMode): Promise<void> {
-		return this.Run(() => this.Keep((data) => { data.Mode = mode; }));
+		return this.RunInternal(() => this.KeepInternal((data) => { data.Mode = mode; }));
 	}
 
 	public SetShowHidden(show: boolean): Promise<void> {
-		return this.Run(() => this.Keep((data) => { data.ShowHidden = show; }));
+		return this.RunInternal(() => this.KeepInternal((data) => { data.ShowHidden = show; }));
 	}
 
 	/** Remembers a node of the current mode as expanded or collapsed. */
 	public SetExpanded(id: string, expanded: boolean): Promise<void> {
-		return this.Run(() => this.Keep((data) => {
+		return this.RunInternal(() => this.KeepInternal((data) => {
 			const list = data.Expanded[data.Mode];
 			const index = list.indexOf(id);
 			if (expanded && index < 0) list.push(id);
@@ -141,7 +141,7 @@ export class SolutionModel {
 
 	/** "Collapse All": only the top level stays open. */
 	public CollapseAll(): Promise<void> {
-		return this.Run(() => this.Keep((data) => { data.Expanded[data.Mode] = data.Mode === ViewMode.Solution ? [`p:${MainProjectId}`] : []; }));
+		return this.RunInternal(() => this.KeepInternal((data) => { data.Expanded[data.Mode] = data.Mode === ViewMode.Solution ? [`p:${MainProjectId}`] : []; }));
 	}
 
 	/**
@@ -149,11 +149,11 @@ export class SolutionModel {
 	 * Document"); null when the mode doesn't show it (hidden, or not there).
 	 */
 	public Reveal(path: string): Promise<string | null> {
-		return this.Run(async () => {
+		return this.RunInternal(async () => {
 			const tree = this.Tree;
 			const id = FindNode(tree, FileId(path)) ? FileId(path) : FindNode(tree, FolderId(path)) ? FolderId(path) : null;
 			if (id === null) return null;
-			await this.Keep((data) => {
+			await this.KeepInternal((data) => {
 				const list = data.Expanded[data.Mode];
 				for (const ancestor of AncestorsOf(tree, id)!) if (!list.includes(ancestor)) list.push(ancestor);
 			});
@@ -170,8 +170,8 @@ export class SolutionModel {
 	 * real one with `real` (inside a project bound to a folder, or a real folder). Returns the new node's id.
 	 */
 	public CreateFolder(parentId: string, name: string, real = this._data.Mode === ViewMode.Files): Promise<string> {
-		return this.Run(async () => {
-			const parent = this.Container(parentId);
+		return this.RunInternal(async () => {
+			const parent = this.ContainerInternal(parentId);
 			if (real) {
 				const folder = this.RealFolderOfInternal(parent);
 				if (folder === null) throw new SolutionError(`${parent.Label} is not a folder on disk`);
@@ -188,9 +188,9 @@ export class SolutionModel {
 
 	/** A visual project (a sub-project when `parentId` is a project), optionally bound to a real folder. Returns its id. */
 	public CreateProject(name: string, parentId = "s", folder: string | null = null): Promise<string> {
-		return this.Run(async () => {
+		return this.RunInternal(async () => {
 			if (this._data.Mode !== ViewMode.Solution) throw new SolutionError("Projects are made in the solution view");
-			const parent = this.Container(parentId);
+			const parent = this.ContainerInternal(parentId);
 			if (parent.Kind === NodeKind.Folder || name.trim() === "") throw new SolutionError(name.trim() === "" ? "A name can't be empty" : "A project goes under the solution, a project or a virtual folder");
 			if (folder !== null && (folder === "" || !this._entries.some((entry) => entry.Folder && entry.Path === folder))) throw new SolutionError(`There is no folder ${folder} to bind the project to`);
 			if (folder !== null && this._data.Projects.some((project) => project.Folder === folder)) throw new SolutionError(`${folder} belongs to a project already`);
@@ -202,8 +202,8 @@ export class SolutionModel {
 
 	/** F2. A file or folder is renamed on disk (in both modes); a project, a virtual folder or the solution in the .uisolution. */
 	public Rename(id: string, name: string): Promise<string> {
-		return this.Run(async () => {
-			const node = this.Node(id);
+		return this.RunInternal(async () => {
+			const node = this.NodeInternal(id);
 			if (node.Path === null) {
 				if (name.trim() === "") throw new SolutionError("A name can't be empty");
 				await this.TransactInternal("Rename", [], (data) => {
@@ -228,11 +228,11 @@ export class SolutionModel {
 	 * changes where items are shown (a project's or virtual folder's place, an item's placement).
 	 */
 	public Move(ids: readonly string[], targetId: string): Promise<void> {
-		return this.Run(async () => {
-			const target = this.Container(targetId);
+		return this.RunInternal(async () => {
+			const target = this.ContainerInternal(targetId);
 			const tree = this.Tree;
 			const above = new Set([target.Id, ...AncestorsOf(tree, target.Id)!]);
-			const nodes = ids.map((id) => this.Node(id));
+			const nodes = ids.map((id) => this.NodeInternal(id));
 			for (const node of nodes) {
 				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new SolutionError(`${node.Label} can't be moved`);
 				if (above.has(node.Id)) throw new SolutionError(`${node.Label} can't go into itself`);
@@ -260,10 +260,10 @@ export class SolutionModel {
 	 * taken). Pasted into a place with no folder (a virtual folder), the copy goes next to the original and is shown there.
 	 */
 	public Copy(ids: readonly string[], targetId: string): Promise<string[]> {
-		return this.Run(async () => {
-			const target = this.Container(targetId);
+		return this.RunInternal(async () => {
+			const target = this.ContainerInternal(targetId);
 			const folder = this.RealFolderOfInternal(target);
-			const nodes = ids.map((id) => this.Node(id));
+			const nodes = ids.map((id) => this.NodeInternal(id));
 			const taken = new Set(this._entries.map((entry) => entry.Path.toLowerCase()));
 			const copies: [from: string, to: string, folder: boolean][] = [];
 			for (const node of nodes) {
@@ -289,8 +289,8 @@ export class SolutionModel {
 	 * a virtual folder or a project is removed from the solution and what was in it moves up a level.
 	 */
 	public Delete(ids: readonly string[]): Promise<void> {
-		return this.Run(async () => {
-			const nodes = ids.map((id) => this.Node(id));
+		return this.RunInternal(async () => {
+			const nodes = ids.map((id) => this.NodeInternal(id));
 			for (const node of nodes) {
 				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new SolutionError(`${node.Label} can't be deleted`);
 			}
@@ -305,16 +305,16 @@ export class SolutionModel {
 			if (real.length > 0) {
 				this._undo.length = 0;
 				this._redo.length = 0;
-			} else this.Remember({ Label: "Delete", Steps: [], Before: before, After: Clone(data) });
-			await this.Save();
-			await this.Reload();
-			this.Changed();
+			} else this.RememberInternal({ Label: "Delete", Steps: [], Before: before, After: Clone(data) });
+			await this.SaveInternal();
+			await this.ReloadInternal();
+			this.ChangedInternal();
 		});
 	}
 
 	/** Hides files and folders in the solution view (Visual Studio's "Exclude From Project", but nothing is lost). */
 	public Hide(ids: readonly string[]): Promise<void> {
-		return this.Run(async () => {
+		return this.RunInternal(async () => {
 			const paths = ids.map((id) => this.RealPathInternal(id));
 			await this.TransactInternal("Hide", [], (data) => { for (const path of paths) if (!data.Hidden.includes(path)) data.Hidden.push(path); });
 		});
@@ -322,14 +322,14 @@ export class SolutionModel {
 
 	/** Shows again what Hide hid (the hidden names of HiddenPatterns stay hidden). */
 	public Unhide(ids: readonly string[]): Promise<void> {
-		return this.Run(async () => {
+		return this.RunInternal(async () => {
 			const paths = new Set(ids.map((id) => this.RealPathInternal(id)));
 			await this.TransactInternal("Unhide", [], (data) => { data.Hidden = data.Hidden.filter((path) => !paths.has(path)); });
 		});
 	}
 
 	public Undo(): Promise<void> {
-		return this.Run(async () => {
+		return this.RunInternal(async () => {
 			const entry = this._undo.pop();
 			if (!entry) return;
 			for (const step of [...entry.Steps].reverse()) await step.Undo();
@@ -340,7 +340,7 @@ export class SolutionModel {
 	}
 
 	public Redo(): Promise<void> {
-		return this.Run(async () => {
+		return this.RunInternal(async () => {
 			const entry = this._redo.pop();
 			if (!entry) return;
 			for (const step of entry.Steps) await step.Do();
@@ -363,42 +363,42 @@ export class SolutionModel {
 			}
 		} catch (error) {
 			for (const step of done.reverse()) await step.Undo().catch(() => { /* the first error is the one to report */ });
-			await this.Reload();
-			this.Changed();
+			await this.ReloadInternal();
+			this.ChangedInternal();
 			throw error;
 		}
 		change?.(this._data);
-		this.Remember({ Label: label, Steps: steps, Before: before, After: Clone(this._data) });
+		this.RememberInternal({ Label: label, Steps: steps, Before: before, After: Clone(this._data) });
 		await this.SettleInternal();
 	}
 
-	private Remember(entry: HistoryEntry): void {
+	private RememberInternal(entry: HistoryEntry): void {
 		this._undo.push(entry);
 		this._redo.length = 0;
 	}
 
 	/** After a change: write the .uisolution, list the disk, tell the listeners. */
 	private async SettleInternal(): Promise<void> {
-		await this.Save();
-		await this.Reload();
-		this.Changed();
+		await this.SaveInternal();
+		await this.ReloadInternal();
+		this.ChangedInternal();
 	}
 
 	/** A change of the presentation: written, shown, not in the history. */
-	private async Keep(change: (data: SolutionData) => void): Promise<void> {
+	private async KeepInternal(change: (data: SolutionData) => void): Promise<void> {
 		change(this._data);
-		await this.Save();
-		this.Changed();
+		await this.SaveInternal();
+		this.ChangedInternal();
 	}
 
-	private async Save(): Promise<void> {
+	private async SaveInternal(): Promise<void> {
 		const text = SerializeSolution(this._data);
 		if (text === this._written) return;
 		await this._options.Files.WriteText(this._options.SolutionPath, text);
 		this._written = text;
 	}
 
-	private async Reload(): Promise<void> {
+	private async ReloadInternal(): Promise<void> {
 		const files = this._options.Files;
 		this._entries = await files.List();
 		const text = await files.ReadText(this._options.SolutionPath);
@@ -413,27 +413,27 @@ export class SolutionModel {
 		this._trees = {};
 	}
 
-	private Changed(): void {
+	private ChangedInternal(): void {
 		this._trees = {};
 		for (const listener of this._listeners) listener();
 	}
 
 	/** One operation at a time: each waits for the one before, whatever happened to it. */
-	private Run<T>(work: () => Promise<T>): Promise<T> {
+	private RunInternal<T>(work: () => Promise<T>): Promise<T> {
 		const result = this._queue.then(work, work);
 		this._queue = result.catch(() => undefined);
 		return result;
 	}
 
-	private Node(id: string): SolutionNode {
+	private NodeInternal(id: string): SolutionNode {
 		const node = FindNode(this.Tree, id);
 		if (!node) throw new SolutionError(`There is no ${id} in the tree`);
 		return node;
 	}
 
 	/** Where things dropped on the node go: the node, or the folder of a file. */
-	private Container(id: string): SolutionNode {
-		const node = this.Node(id);
+	private ContainerInternal(id: string): SolutionNode {
+		const node = this.NodeInternal(id);
 		if (node.Kind !== NodeKind.File) return node;
 		const tree = this.Tree;
 		const ancestors = AncestorsOf(tree, id)!;
@@ -452,7 +452,7 @@ export class SolutionModel {
 	}
 
 	private RealPathInternal(id: string): string {
-		const node = this.Node(id);
+		const node = this.NodeInternal(id);
 		if (node.Path === null || node.Path === "") throw new SolutionError(`${node.Label} is not a file or a folder`);
 		return node.Path;
 	}
