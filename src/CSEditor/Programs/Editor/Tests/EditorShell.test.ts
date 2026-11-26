@@ -9,7 +9,7 @@ import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/So
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
-import type { ButtonController, CheckBoxController, MenuController, SpinnerController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
+import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
 import { MessageBoxResult, WinKit } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
@@ -29,6 +29,7 @@ import ModuleSelectionPanel from "../UIComponents/ModuleSelectionPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { ActiveEditor, BrowserTabs, CraftDark, EditorForm, Themes, WorkTabs } from "../Source/EditorForm";
 import { main as StartEditor } from "../Source/Program";
+import { HelloPlugin } from "../../../Plugins/Hello/Source/HelloPlugin";
 
 const bakeRunner = vi.hoisted(() => ({ Override: undefined as ((path: string, signal: AbortSignal, mode?: string) => Promise<void>) | undefined }));
 vi.mock("../Source/RunEditorProbeBake.ts", () => ({
@@ -852,6 +853,7 @@ describe("editor shell", () => {
 			}>("BrowserList");
 			const content = () => JSON.parse(browser.Properties["content"]!);
 			const result = () => JSON.parse(browser.Properties["renameResult"]!);
+			first.doc.Controller<ProjectComponentController>("CodeSurface").SetProp("path", null);
 			browser.Events.Emit("place", oldModel);
 			expect(Status(first.doc)).toBe("Open a scene before adding a model.");
 			first.form.LoadSceneFile({ Path: scene, Text: "", Entities: [] });
@@ -1443,6 +1445,27 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("shows plugins without optional metadata and ignores a retired tab click", async () => {
+		const version = Object.getOwnPropertyDescriptor(HelloPlugin, "Version")!;
+		const author = Object.getOwnPropertyDescriptor(HelloPlugin, "Author")!;
+		const first = await Open(new KeepingBackend({}));
+		try {
+			delete HelloPlugin.Version;
+			delete HelloPlugin.Author;
+			expect(first.form.PluginPreferences()).toContainEqual({
+				Id: "Hello", Label: "Hello", Version: "", Author: "", Enabled: true,
+			});
+			first.form.PluginHost("Hello").RemoveTab("hello");
+			first.doc.Controller<{ Events: { Emit(name: string): void } }>("BtnPlugin").Events.Emit("click");
+			expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+			expect(first.doc.Controller<WindowController>("PluginSpace").Visible).toBe(false);
+		} finally {
+			Object.defineProperty(HelloPlugin, "Version", version);
+			Object.defineProperty(HelloPlugin, "Author", author);
+			first.unmount();
+		}
+	});
+
 	it("keeps designer bridge theme and menu commands in the editor shell", async () => {
 		const settings: Record<string, JsonValue> = {};
 		const first = await Open(new KeepingBackend(settings));
@@ -1514,7 +1537,14 @@ describe("editor shell", () => {
 		try {
 			first.form.ApplyLayout("Console");
 			expect(first.doc.Controller<{ Visible: boolean }>("PageConsole").Visible).toBe(true);
-			expect(first.doc.Controller<{ Weights: readonly number[] }>("CenterSplit").Weights).toEqual([0.5, 0.25, 0.25]);
+			const split = first.doc.Controller<SplitController>("CenterSplit");
+			expect(split.Weights).toEqual([0.5, 0.25, 0.25]);
+			first.form.ToggleConsole();
+			first.form.ToggleConsole();
+			split.SetWeights([0.5, 0.25]);
+			first.form.ToggleConsole();
+			first.form.ToggleConsole();
+			expect(split.Weights).toEqual([0.5, 0.25, 0.25]);
 		} finally {
 			first.unmount();
 		}
@@ -2796,8 +2826,12 @@ describe("editor shell", () => {
 			expect(fold()).not.toBeNull();
 			expect(pin()).toBeNull();
 
+			panel.SetVisible(false);
+			panel.SetVisible(true);
 			fold()!.click();
 			await flushPromises();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(fold()).toBeNull();
 			expect(panel.Visible).toBe(false);
 			summon();
 			expect(panel.Visible).toBe(true);
@@ -2833,6 +2867,20 @@ describe("editor shell", () => {
 			expect(titlebar()).not.toBeNull();
 			expect(titlebar()?.querySelector(".editor-browser-fold, .editor-browser-pin")).toBeNull();
 		} finally { first.unmount(); vi.useRealTimers(); }
+	});
+
+	it("keeps disposed lighting sessions retired during project cleanup", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Lit", [], [], "C:/Lit/Lit.cseproject", { EngineModules: ["BakedLighting"] });
+			const menu = first.doc.Controller<MenuController>("Menu");
+			expect(menu.Find("continuous-lighting")).toBeDefined();
+			first.doc.Dispose();
+			first.form.ClearProject();
+			expect(menu.Find("continuous-lighting")).toBeUndefined();
+		} finally {
+			first.unmount();
+		}
 	});
 
 	it("waits for a missing Content Browser titlebar and mounts one drawer pin", async () => {

@@ -330,8 +330,6 @@ export class EditorForm extends Form {
 		if (run("delete", () => this.DeleteEntity())) return;
 	}
 
-	private Chord(id: string): string { return this._keymap[id]?.Primary ?? ""; }
-
 	/** Opens the content browser over the dock when it is closed, and puts it away again. A docked browser stays where it is. */
 	private SummonContentBrowser(): void {
 		const panel = this.Widget<WindowController>("ContentWindow");
@@ -482,7 +480,7 @@ export class EditorForm extends Form {
 			Plugins: PluginCatalog.map((plugin) => ({ ...plugin, Enabled: this.PluginOn(plugin.Id) })),
 			Themes,
 			Theme: theme,
-		}, (id) => this.Chord(id));
+		}, (id) => this._keymap[id]!.Primary);
 		this.Menu.Items.splice(0, this.Menu.Items.length, ...items);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shellMenus", JSON.stringify([
 			{ Id: "edit", Label: "&Edit", Items: this.Menu.Find("edit")!.Items!.filter((item) => item.Id.includes("preferences")) },
