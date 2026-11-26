@@ -20,7 +20,7 @@ export interface InspectorRow {
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	/** A boolean value is a checkbox. Reset is the transform action. */
-	Kind?: "bool" | "reset" | "component";
+	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color";
 }
 
 export interface InspectorSource {
@@ -71,6 +71,17 @@ export function BuildInspectorRows(
 	}
 	for (const component of entity.Components) {
 		rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
+		if (component.Type === "CMesh") {
+			rows.push(
+				{ Name: "Preset", Declared: "CMesh.Preset", Editable: true, Text: String(component.Props.Preset ?? "Box"), Kind: "mesh-preset" },
+				{ Name: "Model", Declared: "CMesh.Model", Editable: true, Text: String(component.Props.Model ?? ""), Kind: "mesh-model" },
+			);
+			continue;
+		}
+		if (component.Type === "CMaterial") {
+			rows.push({ Name: "Color", Declared: "CMaterial.Color", Editable: true, Text: JSON.stringify(component.Props.Color ?? [0.75, 0.78, 0.82]), Kind: "material-color" });
+			continue;
+		}
 		const className = component.Type.slice(component.Type.lastIndexOf(".") + 1);
 		const known = types.get(className);
 		const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? csharp : typescript, className);

@@ -36,7 +36,8 @@ import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
-import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { OpenSceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { BuildViewportMarks } from "../../../Modules/SceneEdit/Source/ViewportMarks";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
@@ -113,6 +114,7 @@ export class EditorForm extends Form {
 	private _layout = "Default";
 	private _session = new EditorSession();
 	private _content = SampleContent;
+	private _mapInspectionRequest = 0;
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
@@ -277,6 +279,8 @@ export class EditorForm extends Form {
 		});
 		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
+		this.On("BrowserList", "inspectMap", (path) => { void this.InspectMapInternal(String(path)); });
+		this.On("BrowserList", "updateMapPreview", (path) => { void this.InspectMapInternal(String(path)); });
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
 		this.On("BrowserList", "import", (payload) => void this.ImportBrowserItem(payload));
@@ -443,6 +447,7 @@ export class EditorForm extends Form {
 		this._folderColors.ResetProject();
 		this.InvalidateProjectModulesInternal();
 		this._contentTitlebarDisposed = true;
+		this._mapInspectionRequest++;
 		if (this._contentTitlebarFrame !== undefined) cancelAnimationFrame(this._contentTitlebarFrame);
 		this._contentTitlebarFrame = undefined;
 		this._modelImports.Invalidate();
@@ -1041,6 +1046,7 @@ export class EditorForm extends Form {
 
 	/** Opens maps in the scene workspace, UI documents in the designer, and scripts in Code. */
 	public async OpenPath(path: string): Promise<void> {
+		this._mapInspectionRequest++;
 		this.Status(path);
 		if (IsMapPath(path) || (path.startsWith("Source/Scenes/") && path.endsWith(".ts") && !path.endsWith(".d.ts"))) {
 			await this.OpenScene(path);
@@ -1054,6 +1060,19 @@ export class EditorForm extends Form {
 			await this.OpenCode(path);
 			return;
 		}
+	}
+
+	private async InspectMapInternal(path: string): Promise<void> {
+		if (!IsMapPath(path) || !this._content.includes(path)) return;
+		const request = ++this._mapInspectionRequest;
+		const pane = this.Widget<ProjectProp>("InspectorPane");
+		pane.SetProp("mapPreview", JSON.stringify({ path, loading: true }));
+		const file = await OpenSceneDocument(path);
+		if (request !== this._mapInspectionRequest || !this._content.includes(path)) return;
+		const preview = "Error" in file
+			? { path, error: file.Error }
+			: { path, marks: JSON.stringify(BuildViewportMarks(file.Entities)) };
+		pane.SetProp("mapPreview", JSON.stringify(preview));
 	}
 
 	/** Loads a UI document into the designer workspace. */
@@ -1506,6 +1525,7 @@ export class EditorForm extends Form {
 	}
 
 	private ShowEntity(): void {
+		this._mapInspectionRequest++;
 		const { graph, preview, inspector } = BuildSceneWidgetProps(this._session, this._types);
 		for (const [key, value] of Object.entries(graph)) this.List().SetProp(key, value);
 		for (const name of ["SceneMap", "ViewportHost"]) {
@@ -1513,7 +1533,9 @@ export class EditorForm extends Form {
 			for (const [key, value] of Object.entries(preview)) widget.SetProp(key, value);
 		}
 		const pane = this.Widget<ProjectProp>("InspectorPane");
+		pane.SetProp("mapPreview", "");
 		for (const [key, value] of Object.entries(inspector)) pane.SetProp(key, value);
+		pane.SetProp("models", JSON.stringify(this._content.filter((path) => /\.gltf$/i.test(path))));
 		const browser = this.Widget<ProjectProp>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));

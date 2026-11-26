@@ -29,7 +29,7 @@ const BrowserList = defineComponent({
 		colors: { type: String, default: "[]", ui: "Colors" },
 		renameResult: { type: String, default: "" },
 	},
-	emits: ["open", "create", "import", "importFolder", "place", "color", "reset", "rename"],
+	emits: ["open", "create", "import", "importFolder", "place", "color", "reset", "rename", "inspectMap", "updateMapPreview"],
 	setup(props, { emit }) {
 		const name = ref("Item");
 		const selected = ref("");
@@ -151,6 +151,10 @@ const BrowserList = defineComponent({
 				else emit("open", selected.value);
 				menu.value = null;
 			}));
+			if (IsMapPath(selected.value)) groups[1]!.items.push(make("Update preview", () => {
+				emit("updateMapPreview", selected.value);
+				menu.value = null;
+			}));
 			if (selected.value.startsWith("Content/") && /\.(gltf|glb)$/i.test(selected.value)) {
 				groups[1]!.items.push(make("Add to scene", () => { emit("place", selected.value); menu.value = null; }));
 			}
@@ -228,7 +232,10 @@ const BrowserList = defineComponent({
 								if (folder) { browse(path); return; }
 								browse(parent(path));
 								if (selected.value === path && !IsMapPath(path)) emit("open", path);
-								else selected.value = path;
+								else {
+									selected.value = path;
+									if (IsMapPath(path)) emit("inspectMap", path);
+								}
 							},
 							onDblclick: () => { if (!folder) emit("open", path); },
 							onContextmenu: (event: MouseEvent) => {
@@ -319,7 +326,10 @@ const BrowserList = defineComponent({
 						onClick: () => {
 							if (path.endsWith("/")) { browse(path); return; }
 							if (selected.value === path && !IsMapPath(path)) emit("open", path);
-							else selected.value = path;
+							else {
+								selected.value = path;
+								if (IsMapPath(path)) emit("inspectMap", path);
+							}
 						},
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();

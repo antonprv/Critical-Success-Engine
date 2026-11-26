@@ -1,8 +1,11 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
-import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, Transition, useId, watch, type VNode } from "vue";
+import { defineComponent, getCurrentInstance, h, nextTick, onBeforeUnmount, ref, shallowRef, Teleport, Transition, useId, watch, type Component, type VNode } from "vue";
+import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent } from "@cse/ui";
+import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
+import type { InspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
+import ViewportHost from "./ViewportHost.vue";
 
-interface Row { Name: string; Declared: string; Editable: boolean; Text: string; Removable?: boolean; Append?: boolean; Drop?: boolean; Kind?: "bool" | "reset" | "component"; }
 interface ComponentChoice { Name: string; Category: string; Path?: string; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
@@ -13,9 +16,28 @@ const InspectorPane = defineComponent({
 	props: {
 		rows: { type: String, default: "[]", ui: "Rows" },
 		catalog: { type: String, default: "[]", ui: "Catalog" },
+		models: { type: String, default: "[]" },
+		mapPreview: { type: String, default: "" },
 	},
 	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo"],
 	setup(props, { emit }) {
+		const app = getCurrentInstance()!.appContext.app;
+		const picker = shallowRef<Component>();
+		const assetRow = ref("");
+		const pickerError = ref("");
+		const EditRow = (row: Row, text: string): void => {
+			emit("edit", JSON.stringify({ Declared: row.Declared, Text: text }));
+		};
+		const OpenColor = async (row: Row): Promise<void> => {
+			assetRow.value = row.Declared;
+			pickerError.value = "";
+			try {
+				const definition = FindQuasarComponent("q-color");
+				if (!definition) throw new Error("Color picker unavailable.");
+				const [, color] = await Promise.all([EnsureQuasar(app), LoadQuasarComponent(definition)]);
+				picker.value = color;
+			} catch { pickerError.value = "Color picker unavailable."; }
+		};
 		const adding = ref(false);
 		const modal = ref(false);
 		const filterBy = ref("All");
@@ -89,9 +111,18 @@ const InspectorPane = defineComponent({
 			closeChoices(true);
 			emit("add", name);
 		};
-		watch(() => props.rows, () => closeChoices());
+		watch(() => props.rows, () => { closeChoices(); assetRow.value = ""; });
 		onBeforeUnmount(() => closeChoices());
 		return () => {
+			if (props.mapPreview) {
+				const preview = JSON.parse(props.mapPreview) as { path: string; marks?: string; loading?: boolean; error?: string };
+				return h("section", { class: "editor-inspector", "aria-label": "Map properties" }, [
+					h("p", preview.path),
+					preview.marks
+						? h("div", { style: { height: "180px" } }, [h(ViewportHost, { marks: preview.marks })])
+						: h("p", { role: "status" }, preview.error ?? "Loading map preview…"),
+				]);
+			}
 			const rows = JSON.parse(props.rows) as Row[];
 			const catalog = JSON.parse(props.catalog) as ComponentChoice[];
 			const categories = new Map<string, ComponentChoice[]>();
@@ -107,6 +138,33 @@ const InspectorPane = defineComponent({
 				categories.set(label, category);
 			}
 			const renderRow = (row: Row, shortAxis = false): VNode => {
+				if (row.Kind === "mesh-preset") return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
+					h("span", row.Name),
+					h("select", { class: "win-textbox", value: row.Text, onChange: (event: Event) => EditRow(row, (event.target as HTMLSelectElement).value) },
+						MapMeshPresets.map((preset) => h("option", { value: preset }, preset))),
+				]);
+				if (row.Kind === "mesh-model") return h("div", {
+					key: row.Declared, class: "editor-inspector__row",
+					onDragover: (event: DragEvent) => event.preventDefault(),
+					onDrop: (event: DragEvent) => {
+						event.preventDefault();
+						event.stopPropagation();
+						const path = event.dataTransfer?.getData("text/plain");
+						if (path) EditRow(row, path);
+					},
+				}, [
+					h("span", row.Name),
+					h("button", { type: "button", class: "win-button", title: row.Text, onClick: () => { assetRow.value = row.Declared; } }, row.Text || "Choose model…"),
+				]);
+				if (row.Kind === "material-color") {
+					const channels: unknown = JSON.parse(row.Text);
+					const rgb = Array.isArray(channels) && channels.length === 3 && channels.every((value) => typeof value === "number" && value >= 0 && value <= 1) ? channels : [0.75, 0.78, 0.82];
+					const color = "#" + rgb.map((value) => Math.round(value * 255).toString(16).padStart(2, "0")).join("");
+					return h("div", { key: row.Declared, class: "editor-inspector__row" }, [
+						h("span", row.Name),
+						h("button", { type: "button", class: "win-button", style: { borderInlineStart: `12px solid ${color}` }, onClick: () => { void OpenColor(row); } }, "Choose color…"),
+					]);
+				}
 				if (row.Kind === "reset") return h("div", { key: row.Declared, class: "editor-inspector__actions editor-inspector__transform-actions" }, [
 					h("button", { type: "button", class: "win-button", onClick: resetTransform }, "Reset"),
 					h("button", {
@@ -249,6 +307,32 @@ const InspectorPane = defineComponent({
 					else if (choices.length > 1) openChoices(path);
 				},
 			}, [
+				...rows.filter((row) => row.Declared === assetRow.value).map((row) => h("dialog", {
+					ref: (element) => {
+						if (element instanceof HTMLDialogElement && !element.open) {
+							if (typeof element.showModal === "function") element.showModal();
+							else element.open = true;
+						}
+					},
+					"aria-label": row.Kind === "mesh-model" ? "Choose model" : "Choose color",
+					onCancel: () => { assetRow.value = ""; },
+					onContextmenu: (event: MouseEvent) => event.stopPropagation(),
+				}, [
+					h("button", { type: "button", class: "win-button", onClick: () => { assetRow.value = ""; } }, "Close"),
+					row.Kind === "mesh-model" ? h("ul", [
+						h("li", [h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, ""); assetRow.value = ""; } }, "Use preset")]),
+						...(JSON.parse(props.models) as string[]).map((path) => h("li", { key: path }, [
+							h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, path); assetRow.value = ""; } }, path),
+						])),
+					]) : picker.value ? h(picker.value, {
+						modelValue: "#" + (JSON.parse(row.Text) as number[]).map((value) => Math.round(value * 255).toString(16).padStart(2, "0")).join(""),
+						formatModel: "hex",
+						onChange: (hex: string) => {
+							if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
+							EditRow(row, JSON.stringify([1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)));
+						},
+					}) : h("p", { role: "status" }, pickerError.value || "Loading color picker…"),
+				])),
 				...identity.map((row) => renderRow(row)),
 				...groups.map(renderGroup),
 				h("div", {

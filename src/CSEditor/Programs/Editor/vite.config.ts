@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, searchForWorkspaceRoot } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
 import { ModuleOfFile, ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
@@ -59,6 +59,10 @@ export default defineConfig({
 	},
 	server: {
 		host: "127.0.0.1", port: 5179, strictPort: true,
+		fs: { allow: [
+			searchForWorkspaceRoot(Here),
+			resolve(Engine, "Modules/Engine/UI/Source/Quasar/Fonts"),
+		] },
 		headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "credentialless" },
 	},
 });
