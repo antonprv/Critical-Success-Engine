@@ -7,12 +7,12 @@ import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewM
 import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type FSolutionNode } from "./Tree";
 
 /** What a tool tells the solution about its files besides the disk (see FTreeInput). */
-export interface SolutionDescription {
+export interface FSolutionDescription {
 	Expected?: string[];
 	Nesting?: Record<string, string>;
 }
 
-export interface SolutionOptions {
+export interface FSolutionOptions {
 	Files: IProjectFileSystem;
 	/** The .uisolution, as a path inside the project ("Game.uisolution"). */
 	SolutionPath: string;
@@ -21,7 +21,7 @@ export interface SolutionOptions {
 	/** The name of the project's folder: the root of Folder View. */
 	FolderName: string;
 	/** The files the tool's manifests list, and which files nest under which; asked again on every refresh. */
-	Describe?: (entries: readonly FileEntry[], files: IProjectFileSystem) => Promise<SolutionDescription>;
+	Describe?: (entries: readonly FileEntry[], files: IProjectFileSystem) => Promise<FSolutionDescription>;
 }
 
 /** A step on the disk and the step that takes it back. */
@@ -58,7 +58,7 @@ export class SolutionError extends Error {}
 export class SolutionModel {
 	private _data: FSolutionData;
 	private _entries: FileEntry[] = [];
-	private _description: SolutionDescription = {};
+	private _description: FSolutionDescription = {};
 	private _written: string | null = null;
 	private _trees: Partial<Record<ViewMode, FSolutionNode>> = {};
 	private readonly _undo: HistoryEntry[] = [];
@@ -67,13 +67,13 @@ export class SolutionModel {
 	private _queue: Promise<unknown> = Promise.resolve();
 	private readonly _unwatch: () => void;
 
-	private constructor(private readonly _options: SolutionOptions, data: FSolutionData) {
+	private constructor(private readonly _options: FSolutionOptions, data: FSolutionData) {
 		this._data = data;
 		this._unwatch = _options.Files.Watch(() => void this.Refresh().catch(() => { /* the next change refreshes again */ }));
 	}
 
 	/** Opens the project's solution (a project without a .uisolution gets the default one, written on the first change). */
-	public static async Open(options: SolutionOptions): Promise<SolutionModel> {
+	public static async Open(options: FSolutionOptions): Promise<SolutionModel> {
 		const text = await options.Files.ReadText(options.SolutionPath);
 		const model = new SolutionModel(options, text === null ? DefaultSolution(options.ProjectName) : ParseSolution(text, options.ProjectName));
 		model._written = text;
@@ -512,3 +512,9 @@ function Dissolve(data: FSolutionData, place: PlaceRef): void {
 		else data.Placements[path] = up;
 	}
 }
+
+/** @deprecated Use FSolutionOptions. */
+export type { FSolutionOptions as SolutionOptions };
+
+/** @deprecated Use FSolutionDescription. */
+export type { FSolutionDescription as SolutionDescription };
