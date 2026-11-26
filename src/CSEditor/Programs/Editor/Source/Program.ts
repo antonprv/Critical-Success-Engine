@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Application } from "@cse/program";
+import { GApplication } from "@cse/program";
 import { EditorForm, ActiveEditor } from "./EditorForm";
 import type { TypeBody } from "../ProjectServe";
 import type { EditorProjectModules } from "./ProjectModuleSummary";
 
 export async function main(): Promise<void> {
-	await Application.Run(EditorForm, "EditorShell");
+	await GApplication.Run(EditorForm, "EditorShell");
 	ActiveEditor?.ClearProject();
 	try {
 		const response = await fetch("/cse-project.json");

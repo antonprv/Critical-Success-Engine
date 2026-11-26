@@ -4,7 +4,7 @@
 import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { ProjectWidgets, UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
-import { Application } from "./Application";
+import { GApplication } from "./Application";
 import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
 
 /** A program's look: the project's Ui.Theme (.cseproject); Quasar's own when it names none. */
@@ -82,7 +82,7 @@ export async function StartProgram(mount: Element, page: FProgramPage): Promise<
 	const native = chromeNative;
 	await native.SetTitle(page.Name);
 	const settings = new SettingsStorage(page.Storage ?? new IndexedDbBackend(`cse-program-${page.Name}`));
-	await Application.Start({ Manifest: page.Manifest, Manager: manager, Scripts: scripts, Native: native, Settings: settings }, page.Main);
+	await GApplication.Start({ Manifest: page.Manifest, Manager: manager, Scripts: scripts, Native: native, Settings: settings }, page.Main);
 	return app;
 }
 

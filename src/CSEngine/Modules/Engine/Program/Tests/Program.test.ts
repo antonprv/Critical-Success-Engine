@@ -6,7 +6,7 @@ import { h } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import type { ButtonController, TextBoxController, UiManifest } from "@cse/ui";
-import { Application, BrowserNative, DefaultProgramTheme, Form, NativeOf, ProgramLook, SetProgramTheme, StartProgram, type ProgramNative } from "../Source/Index";
+import { Application, BrowserNative, DefaultProgramTheme, Form, GApplication, NativeOf, ProgramLook, SetProgramTheme, StartProgram, type ProgramNative } from "../Source/Index";
 
 const Layout = (name: string) => JSON.stringify({
 	Format: 1, Name: name, Script: "",
@@ -92,6 +92,7 @@ describe("a program", () => {
 		expect(Application.Host.Settings.Get("Last", "")).toBe("Ann");
 		const services = Greeter.Last!.Services();
 		expect(services.Application).toBe(Application);
+		expect(GApplication).toBe(Application);
 		expect(services.Native).toBe(native);
 
 		// Another form, the same class twice: registered once.

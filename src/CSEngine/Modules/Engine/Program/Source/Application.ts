@@ -12,7 +12,7 @@ import type { IProgramNative } from "./Native";
  *
  * ```ts
  * export function main(args: string[]): void {
- *     Application.Run(MainForm, "MainForm");   // the form's class, and its UI document's Id
+ *     GApplication.Run(MainForm, "MainForm");   // the form's class, and its UI document's Id
  * }
  * ```
  *
@@ -98,15 +98,15 @@ export class CSProgramApplication {
 }
 
 /** The one application of the page. */
-export const Application = new CSProgramApplication();
+export const GApplication = new CSProgramApplication();
 
 /** A program's form: the code behind one of its UI documents, with the program's services. */
 export class CSProgramForm extends UiScript {
-	protected get Application(): CSProgramApplication { return Application; }
+	protected get Application(): CSProgramApplication { return GApplication; }
 	/** The program's settings (kept between runs). */
-	protected get Settings(): SettingsStorage { return Application.Host.Settings; }
+	protected get Settings(): SettingsStorage { return GApplication.Host.Settings; }
 	/** The system's dialogs and the files they pick. */
-	protected get Native(): IProgramNative { return Application.Host.Native; }
+	protected get Native(): IProgramNative { return GApplication.Host.Native; }
 }
 
 /** @deprecated Use FApplicationEvents. */
@@ -123,3 +123,6 @@ export { CSProgramApplication as ProgramApplication };
 
 /** @deprecated Use CSProgramForm. */
 export { CSProgramForm as Form };
+
+/** @deprecated Use GApplication. */
+export { GApplication as Application };
