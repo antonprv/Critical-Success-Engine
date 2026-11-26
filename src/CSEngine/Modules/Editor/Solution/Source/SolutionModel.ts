@@ -173,15 +173,15 @@ export class SolutionModel {
 		return this.Run(async () => {
 			const parent = this.Container(parentId);
 			if (real) {
-				const folder = this.RealFolderOf(parent);
+				const folder = this.RealFolderOfInternal(parent);
 				if (folder === null) throw new SolutionError(`${parent.Label} is not a folder on disk`);
-				const path = this.FreePath(folder, name);
-				await this.Transact("New Folder", [{ Do: () => this._options.Files.CreateFolder(path), Undo: () => this._options.Files.Delete(path) }]);
+				const path = this.FreePathInternal(folder, name);
+				await this.TransactInternal("New Folder", [{ Do: () => this._options.Files.CreateFolder(path), Undo: () => this._options.Files.Delete(path) }]);
 				return FolderId(path);
 			}
 			if (name.trim() === "") throw new SolutionError("A name can't be empty");
-			const id = this.NewId("folder", this._data.VirtualFolders.map((f) => f.Id));
-			await this.Transact("New Solution Folder", [], (data) => { data.VirtualFolders.push({ Id: id, Name: name.trim(), Parent: parent.Id as PlaceRef }); });
+			const id = this.NewIdInternal("folder", this._data.VirtualFolders.map((f) => f.Id));
+			await this.TransactInternal("New Solution Folder", [], (data) => { data.VirtualFolders.push({ Id: id, Name: name.trim(), Parent: parent.Id as PlaceRef }); });
 			return `v:${id}`;
 		});
 	}
@@ -194,8 +194,8 @@ export class SolutionModel {
 			if (parent.Kind === NodeKind.Folder || name.trim() === "") throw new SolutionError(name.trim() === "" ? "A name can't be empty" : "A project goes under the solution, a project or a virtual folder");
 			if (folder !== null && (folder === "" || !this._entries.some((entry) => entry.Folder && entry.Path === folder))) throw new SolutionError(`There is no folder ${folder} to bind the project to`);
 			if (folder !== null && this._data.Projects.some((project) => project.Folder === folder)) throw new SolutionError(`${folder} belongs to a project already`);
-			const id = this.NewId("project", this._data.Projects.map((p) => p.Id));
-			await this.Transact("New Project", [], (data) => { data.Projects.push({ Id: id, Name: name.trim(), Folder: folder, Parent: parent.Id as PlaceRef }); });
+			const id = this.NewIdInternal("project", this._data.Projects.map((p) => p.Id));
+			await this.TransactInternal("New Project", [], (data) => { data.Projects.push({ Id: id, Name: name.trim(), Folder: folder, Parent: parent.Id as PlaceRef }); });
 			return `p:${id}`;
 		});
 	}
@@ -206,7 +206,7 @@ export class SolutionModel {
 			const node = this.Node(id);
 			if (node.Path === null) {
 				if (name.trim() === "") throw new SolutionError("A name can't be empty");
-				await this.Transact("Rename", [], (data) => {
+				await this.TransactInternal("Rename", [], (data) => {
 					const projectId = node.Kind === NodeKind.Solution ? MainProjectId : id.slice(2);
 					const named = node.Kind === NodeKind.VirtualFolder ? data.VirtualFolders.find((f) => f.Id === projectId) : data.Projects.find((p) => p.Id === projectId);
 					named!.Name = name.trim();
@@ -216,9 +216,9 @@ export class SolutionModel {
 			if (node.Missing) throw new SolutionError(`${node.Label} is not on disk`);
 			const from = node.Path;
 			if (from === "") throw new SolutionError("The project's folder can't be renamed here");
-			const to = this.FreePath(ParentOf(from), name, from);
+			const to = this.FreePathInternal(ParentOf(from), name, from);
 			if (to === from) return id;
-			await this.Transact("Rename", [this.MoveStep(from, to)], (data) => Retarget(data, from, to));
+			await this.TransactInternal("Rename", [this.MoveStepInternal(from, to)], (data) => Retarget(data, from, to));
 			return node.Kind === NodeKind.File ? FileId(to) : FolderId(to);
 		});
 	}
@@ -239,11 +239,11 @@ export class SolutionModel {
 				if (node.Kind === NodeKind.Project && target.Kind === NodeKind.Folder) throw new SolutionError("A project goes under the solution, a project or a virtual folder");
 			}
 			if (this._data.Mode === ViewMode.Files) {
-				const moves = nodes.filter((node) => ParentOf(node.Path!) !== target.Path).map((node) => [node.Path!, this.FreePath(target.Path!, NameOf(node.Path!))] as const);
-				await this.Transact("Move", moves.map(([from, to]) => this.MoveStep(from, to)), (data) => { for (const [from, to] of moves) Retarget(data, from, to); });
+				const moves = nodes.filter((node) => ParentOf(node.Path!) !== target.Path).map((node) => [node.Path!, this.FreePathInternal(target.Path!, NameOf(node.Path!))] as const);
+				await this.TransactInternal("Move", moves.map(([from, to]) => this.MoveStepInternal(from, to)), (data) => { for (const [from, to] of moves) Retarget(data, from, to); });
 				return;
 			}
-			await this.Transact("Move", [], (data) => {
+			await this.TransactInternal("Move", [], (data) => {
 				for (const node of nodes) {
 					const place = target.Id as PlaceRef;
 					if (node.Kind === NodeKind.Project) data.Projects.find((p) => `p:${p.Id}` === node.Id)!.Parent = place;
@@ -262,7 +262,7 @@ export class SolutionModel {
 	public Copy(ids: readonly string[], targetId: string): Promise<string[]> {
 		return this.Run(async () => {
 			const target = this.Container(targetId);
-			const folder = this.RealFolderOf(target);
+			const folder = this.RealFolderOfInternal(target);
 			const nodes = ids.map((id) => this.Node(id));
 			const taken = new Set(this._entries.map((entry) => entry.Path.toLowerCase()));
 			const copies: [from: string, to: string, folder: boolean][] = [];
@@ -277,7 +277,7 @@ export class SolutionModel {
 				copies.push([node.Path, path, node.Kind === NodeKind.Folder]);
 			}
 			const steps = copies.map(([from, to]): DiskStep => ({ Do: () => this._options.Files.Copy(from, to), Undo: () => this._options.Files.Delete(to) }));
-			await this.Transact("Copy", steps, (data) => {
+			await this.TransactInternal("Copy", steps, (data) => {
 				if (folder === null) for (const [, to] of copies) data.Placements[to] = target.Id as PlaceRef;
 			});
 			return copies.map(([, to, isFolder]) => (isFolder ? FolderId(to) : FileId(to)));
@@ -315,16 +315,16 @@ export class SolutionModel {
 	/** Hides files and folders in the solution view (Visual Studio's "Exclude From Project", but nothing is lost). */
 	public Hide(ids: readonly string[]): Promise<void> {
 		return this.Run(async () => {
-			const paths = ids.map((id) => this.RealPath(id));
-			await this.Transact("Hide", [], (data) => { for (const path of paths) if (!data.Hidden.includes(path)) data.Hidden.push(path); });
+			const paths = ids.map((id) => this.RealPathInternal(id));
+			await this.TransactInternal("Hide", [], (data) => { for (const path of paths) if (!data.Hidden.includes(path)) data.Hidden.push(path); });
 		});
 	}
 
 	/** Shows again what Hide hid (the hidden names of HiddenPatterns stay hidden). */
 	public Unhide(ids: readonly string[]): Promise<void> {
 		return this.Run(async () => {
-			const paths = new Set(ids.map((id) => this.RealPath(id)));
-			await this.Transact("Unhide", [], (data) => { data.Hidden = data.Hidden.filter((path) => !paths.has(path)); });
+			const paths = new Set(ids.map((id) => this.RealPathInternal(id)));
+			await this.TransactInternal("Unhide", [], (data) => { data.Hidden = data.Hidden.filter((path) => !paths.has(path)); });
 		});
 	}
 
@@ -335,7 +335,7 @@ export class SolutionModel {
 			for (const step of [...entry.Steps].reverse()) await step.Undo();
 			this._data = Clone(entry.Before);
 			this._redo.push(entry);
-			await this.Settle();
+			await this.SettleInternal();
 		});
 	}
 
@@ -346,14 +346,14 @@ export class SolutionModel {
 			for (const step of entry.Steps) await step.Do();
 			this._data = Clone(entry.After);
 			this._undo.push(entry);
-			await this.Settle();
+			await this.SettleInternal();
 		});
 	}
 
 	//#endregion
 
 	/** Runs the steps on disk (taking back the ones done when one fails), changes the .uisolution, remembers it for Undo. */
-	private async Transact(label: string, steps: DiskStep[], change?: (data: SolutionData) => void): Promise<void> {
+	private async TransactInternal(label: string, steps: DiskStep[], change?: (data: SolutionData) => void): Promise<void> {
 		const before = Clone(this._data);
 		const done: DiskStep[] = [];
 		try {
@@ -369,7 +369,7 @@ export class SolutionModel {
 		}
 		change?.(this._data);
 		this.Remember({ Label: label, Steps: steps, Before: before, After: Clone(this._data) });
-		await this.Settle();
+		await this.SettleInternal();
 	}
 
 	private Remember(entry: HistoryEntry): void {
@@ -378,7 +378,7 @@ export class SolutionModel {
 	}
 
 	/** After a change: write the .uisolution, list the disk, tell the listeners. */
-	private async Settle(): Promise<void> {
+	private async SettleInternal(): Promise<void> {
 		await this.Save();
 		await this.Reload();
 		this.Changed();
@@ -445,20 +445,20 @@ export class SolutionModel {
 	}
 
 	/** The real folder a place stands for: a folder, or a project bound to one (null: a virtual place). */
-	private RealFolderOf(node: SolutionNode): string | null {
+	private RealFolderOfInternal(node: SolutionNode): string | null {
 		if (node.Kind === NodeKind.Folder) return node.Path;
 		if (node.Kind === NodeKind.Project) return this._data.Projects.find((project) => `p:${project.Id}` === node.Id)!.Folder;
 		return null;
 	}
 
-	private RealPath(id: string): string {
+	private RealPathInternal(id: string): string {
 		const node = this.Node(id);
 		if (node.Path === null || node.Path === "") throw new SolutionError(`${node.Label} is not a file or a folder`);
 		return node.Path;
 	}
 
 	/** `name` in `folder`, if it is a good name and not taken there (`self`: the item being renamed, which may change case). */
-	private FreePath(folder: string, name: string, self?: string): string {
+	private FreePathInternal(folder: string, name: string, self?: string): string {
 		const problem = NameProblem(name);
 		if (problem) throw new SolutionError(problem);
 		const path = Join(folder, name);
@@ -467,11 +467,11 @@ export class SolutionModel {
 		return path;
 	}
 
-	private MoveStep(from: string, to: string): DiskStep {
+	private MoveStepInternal(from: string, to: string): DiskStep {
 		return { Do: () => this._options.Files.Move(from, to), Undo: () => this._options.Files.Move(to, from) };
 	}
 
-	private NewId(stem: string, taken: string[]): string {
+	private NewIdInternal(stem: string, taken: string[]): string {
 		for (let n = 1; ; n++) if (!taken.includes(`${stem}${n}`)) return `${stem}${n}`;
 	}
 }

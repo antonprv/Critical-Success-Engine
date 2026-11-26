@@ -39,9 +39,9 @@ export class MemoryFileSystem implements ProjectFileSystem {
 	/** Files (path → text) and folders (paths ending in "/") to start with; the folders of every path are made too. */
 	public constructor(entries: Record<string, string> = {}) {
 		for (const [path, text] of Object.entries(entries)) {
-			if (path.endsWith("/")) this.AddFolders(path.slice(0, -1));
+			if (path.endsWith("/")) this.AddFoldersInternal(path.slice(0, -1));
 			else {
-				this.AddFolders(ParentOf(path));
+				this.AddFoldersInternal(ParentOf(path));
 				this._files.set(path, text);
 			}
 		}
@@ -53,14 +53,14 @@ export class MemoryFileSystem implements ProjectFileSystem {
 
 	public async CreateFolder(path: string): Promise<void> {
 		this.Free(path);
-		this.Need(ParentOf(path));
+		this.NeedInternal(ParentOf(path));
 		this._folders.add(path);
 	}
 
 	public async Move(from: string, to: string): Promise<void> {
-		this.Exists(from);
+		this.ExistsInternal(from);
 		this.Free(to);
-		this.Need(ParentOf(to));
+		this.NeedInternal(ParentOf(to));
 		if (this._folders.has(from) && IsWithin(to, from)) throw new Error(`Can't move ${from} into itself`);
 		for (const folder of [...this._folders].filter((f) => IsWithin(f, from))) {
 			this._folders.delete(folder);
@@ -73,16 +73,16 @@ export class MemoryFileSystem implements ProjectFileSystem {
 	}
 
 	public async Copy(from: string, to: string): Promise<void> {
-		this.Exists(from);
+		this.ExistsInternal(from);
 		this.Free(to);
-		this.Need(ParentOf(to));
+		this.NeedInternal(ParentOf(to));
 		if (this._folders.has(from) && IsWithin(to, from)) throw new Error(`Can't copy ${from} into itself`);
 		for (const folder of [...this._folders].filter((f) => IsWithin(f, from))) this._folders.add(Rebase(folder, from, to));
 		for (const [path, text] of [...this._files].filter(([f]) => IsWithin(f, from))) this._files.set(Rebase(path, from, to), text);
 	}
 
 	public async Delete(path: string): Promise<void> {
-		this.Exists(path);
+		this.ExistsInternal(path);
 		for (const folder of [...this._folders].filter((f) => IsWithin(f, path))) this._folders.delete(folder);
 		for (const file of [...this._files.keys()].filter((f) => IsWithin(f, path))) this._files.delete(file);
 	}
@@ -93,7 +93,7 @@ export class MemoryFileSystem implements ProjectFileSystem {
 
 	public async WriteText(path: string, text: string): Promise<void> {
 		if (this._folders.has(path)) throw new Error(`${path} is a folder`);
-		this.AddFolders(ParentOf(path));
+		this.AddFoldersInternal(ParentOf(path));
 		this._files.set(path, text);
 	}
 
@@ -110,7 +110,7 @@ export class MemoryFileSystem implements ProjectFileSystem {
 
 	/** Synchronous edits for External. */
 	public Put(path: string, text = ""): void {
-		this.AddFolders(ParentOf(path));
+		this.AddFoldersInternal(ParentOf(path));
 		this._files.set(path, text);
 	}
 
@@ -119,23 +119,23 @@ export class MemoryFileSystem implements ProjectFileSystem {
 		for (const file of [...this._files.keys()].filter((f) => IsWithin(f, path))) this._files.delete(file);
 	}
 
-	private AddFolders(path: string): void {
+	private AddFoldersInternal(path: string): void {
 		for (let folder = path; folder !== ""; folder = ParentOf(folder)) this._folders.add(folder);
 	}
 
-	private Has(path: string): boolean {
+	private HasInternal(path: string): boolean {
 		return this._folders.has(path) || this._files.has(path);
 	}
 
-	private Exists(path: string): void {
-		if (!this.Has(path)) throw new Error(`There is no ${path}`);
+	private ExistsInternal(path: string): void {
+		if (!this.HasInternal(path)) throw new Error(`There is no ${path}`);
 	}
 
 	private Free(path: string): void {
-		if (path === "" || this.Has(path)) throw new Error(`${path === "" ? "The project folder" : NameOf(path)} exists already`);
+		if (path === "" || this.HasInternal(path)) throw new Error(`${path === "" ? "The project folder" : NameOf(path)} exists already`);
 	}
 
-	private Need(folder: string): void {
+	private NeedInternal(folder: string): void {
 		if (folder !== "" && !this._folders.has(folder)) throw new Error(`There is no folder ${folder}`);
 	}
 }

@@ -45,7 +45,7 @@ export class EditorHost {
 	public constructor(private readonly _options: EditorHostOptions) {}
 
 	public Open(file: string): Promise<void> {
-		const run = this._tail.then(() => this.OpenNow(file));
+		const run = this._tail.then(() => this.OpenNowInternal(file));
 		const settle = (): undefined => undefined;
 		this._tail = run.then(settle, settle);
 		return run;
@@ -56,7 +56,7 @@ export class EditorHost {
 		this.Stop();
 	}
 
-	private async OpenNow(file: string): Promise<void> {
+	private async OpenNowInternal(file: string): Promise<void> {
 		if (this._disposed) throw new Error("The editor host is closed");
 		if (this._options.PresetUrl) {
 			this._options.Open(this._options.PresetUrl);
@@ -70,12 +70,12 @@ export class EditorHost {
 		}
 		this.Stop();
 		this._root = descriptor;
-		this._url = await this.Launch(root, basename(descriptor));
+		this._url = await this.LaunchInternal(root, basename(descriptor));
 		if (this._disposed) throw new Error("The editor host is closed");
 		this._options.Open(this._url);
 	}
 
-	private async Launch(root: string, descriptor: string): Promise<string> {
+	private async LaunchInternal(root: string, descriptor: string): Promise<string> {
 		const port = await (this._options.Port ?? EditorFreePort)();
 		if (this._disposed) throw new Error("The editor host is closed");
 		const url = `http://127.0.0.1:${port}/`;

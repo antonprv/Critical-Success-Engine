@@ -63,21 +63,21 @@ export class ProjectBrowser {
 		browser.On("Theme", "change", (index) => this._wear(ThemeChoices[index as number]!));
 		browser.On("Projects", "selection-change", (indices) => {
 			this._picked = (indices as number[])[0] ?? -1;
-			this.UpdateButtons(browser);
-			void this.ReadAvailability();
+			this.UpdateButtonsInternal(browser);
+			void this.ReadAvailabilityInternal();
 		});
 		// the platform, mode and (for the desktop) system combos of Run and of Build
 		for (const action of ["Run", "Build"] as const) {
 			Fill(browser.Controller<Combo>(`${action}Platform`), PlatformChoices);
 			Fill(browser.Controller<Combo>(`${action}Os`), OsChoices);
 			Fill(browser.Controller<Combo>(`${action}Mode`), (action === "Run" ? ModeChoices : BuildModeChoices).map((choice) => choice.Label));
-			for (const combo of ["Platform", "Os", "Mode"]) browser.On(`${action}${combo}`, "change", () => this.ShowChoices(browser));
+			for (const combo of ["Platform", "Os", "Mode"]) browser.On(`${action}${combo}`, "change", () => this.ShowChoicesInternal(browser));
 		}
-		this.ShowChoices(browser);
+		this.ShowChoicesInternal(browser);
 		browser.On("RunButton", "click", () => void this.Run());
 		browser.On("BuildButton", "click", () => void this.Build());
-		browser.On("NewButton", "click", () => void this.OpenNewProject());
-		browser.On("EditorButton", "click", () => void this.OpenEditor());
+		browser.On("NewButton", "click", () => void this.OpenNewProjectInternal());
+		browser.On("EditorButton", "click", () => void this.OpenEditorInternal());
 		browser.On("RegisterButton", "click", () => void this.Register());
 		browser.On("OpenButton", "click", () => void this.Open());
 		browser.On("RemoveButton", "click", () => void this.Remove());
@@ -93,11 +93,11 @@ export class ProjectBrowser {
 		const index = this._projects.findIndex((p) => p.File === pick);
 		this._picked = index;
 		if (index >= 0) list.Select([index]);
-		this.UpdateButtons(browser);
-		await this.ReadAvailability();
+		this.UpdateButtonsInternal(browser);
+		await this.ReadAvailabilityInternal();
 	}
 
-	private UpdateButtons(browser: UiDocument): void {
+	private UpdateButtonsInternal(browser: UiDocument): void {
 		const project = this._projects[this._picked];
 		const present = project?.Exists === true;
 		browser.Controller<ButtonController>("EditorButton").SetEnabled(present);
@@ -111,7 +111,7 @@ export class ProjectBrowser {
 	}
 
 	/** The platform, mode and system picked in a section (Run or Build). */
-	private Picked(browser: UiDocument, action: "Run" | "Build"): { Platform: PlatformChoice; Os: OsChoice; Configuration: BuildConfiguration | null; } {
+	private PickedInternal(browser: UiDocument, action: "Run" | "Build"): { Platform: PlatformChoice; Os: OsChoice; Configuration: BuildConfiguration | null; } {
 		const modes = action === "Run" ? ModeChoices : BuildModeChoices;
 		return {
 			Platform: PlatformChoices[browser.Controller<Combo>(`${action}Platform`).SelectedIndex]!,
@@ -125,7 +125,7 @@ export class ProjectBrowser {
 	 * runs a game in the browser and a program on the desktop; a build mode runs once its build is there - and keeps
 	 * a pick that went grey off the run.
 	 */
-	private ShowChoices(browser: UiDocument): void {
+	private ShowChoicesInternal(browser: UiDocument): void {
 		const project = this._projects[this._picked];
 		const program = project?.Genre === ProgramGenre;
 		for (const action of ["Run", "Build"] as const) {
@@ -134,31 +134,31 @@ export class ProjectBrowser {
 			if (program && platforms.SelectedIndex === 0) platforms.Choose(1);
 			browser.Controller<Combo>(`${action}Os`).SetVisible(PlatformChoices[platforms.SelectedIndex] === "Desktop");
 		}
-		const { Platform, Os } = this.Picked(browser, "Run");
+		const { Platform, Os } = this.PickedInternal(browser, "Run");
 		const modes = browser.Controller<Combo>("RunMode");
 		modes.Options.forEach((option, i) => {
 			const mode = RunModeOf(Platform, Os, ModeChoices[i]!.Configuration);
 			const dev = mode !== "dev" || program === (Platform === "Desktop");
 			option.Disabled = !dev || !(this._availability?.[mode] ?? false);
 		});
-		this.UpdateButtons(browser);
+		this.UpdateButtonsInternal(browser);
 	}
 
 	/** Asks which run modes the picked project has (its build files) and greys out the ones it has not. */
-	private async ReadAvailability(): Promise<void> {
+	private async ReadAvailabilityInternal(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked];
 		const availability = project?.Exists ? await this._api.RunModes(project.File) : null;
 		if (this._projects[this._picked] !== project) return;
 		this._availability = availability;
-		this.ShowChoices(browser);
+		this.ShowChoicesInternal(browser);
 	}
 
 	private Status(text: string): void {
 		this._manager.Get(BrowserId)!.Controller<LabelController>("Status").Label = text;
 	}
 
-	private async OpenEditor(): Promise<void> {
+	private async OpenEditorInternal(): Promise<void> {
 		const project = this._projects[this._picked]!;
 		this.Status(`Opening ${project.Name} in the editor...`);
 		try {
@@ -178,7 +178,7 @@ export class ProjectBrowser {
 	private async Run(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked]!;
-		const picked = this.Picked(browser, "Run");
+		const picked = this.PickedInternal(browser, "Run");
 		const mode = RunModeOf(picked.Platform, picked.Os, picked.Configuration);
 		const label = Label(picked);
 		this.Status(mode === "dev" ? `Starting the dev server of ${project.Name}...` : `Opening the ${label} build of ${project.Name}...`);
@@ -193,10 +193,10 @@ export class ProjectBrowser {
 	private async Build(): Promise<void> {
 		const browser = this._manager.Get(BrowserId)!;
 		const project = this._projects[this._picked]!;
-		const picked = this.Picked(browser, "Build");
+		const picked = this.PickedInternal(browser, "Build");
 		const label = Label(picked);
 		this._building = true;
-		this.UpdateButtons(browser);
+		this.UpdateButtonsInternal(browser);
 		this.Status(`Building ${project.Name} (${label})...`);
 		try {
 			const { Directory, Executable } = await this._api.Build(project.File, BuildPlatformOf(picked.Platform, picked.Os), picked.Configuration!);
@@ -205,7 +205,7 @@ export class ProjectBrowser {
 			this.Status(`The build of ${project.Name} failed: ${(error as Error).message}`);
 		} finally {
 			this._building = false;
-			await this.ReadAvailability();
+			await this.ReadAvailabilityInternal();
 		}
 	}
 
@@ -231,13 +231,13 @@ export class ProjectBrowser {
 
 	//#region new project
 
-	private async OpenNewProject(): Promise<void> {
+	private async OpenNewProjectInternal(): Promise<void> {
 		const dialog = await this._manager.Show(NewProjectId);
 		this._templates = await this._api.Templates();
 		const genres = [AllGenres, ...new Set(this._templates.map((t) => t.Genre))];
 		const genre = dialog.Controller<Combo>("Genre");
 		genre.Options.splice(0, genre.Options.length, ...genres.map((label, i) => ({ Value: i, Label: label })));
-		dialog.On("Genre", "change", (index) => this.ShowTemplates(dialog, genres[index as number]!));
+		dialog.On("Genre", "change", (index) => this.ShowTemplatesInternal(dialog, genres[index as number]!));
 		dialog.On("Templates", "selection-change", (indices) => {
 			this._template = (indices as number[])[0] ?? -1;
 			dialog.Controller<LabelController>("Description").Label = this._shown[this._template]?.Description ?? "";
@@ -245,16 +245,16 @@ export class ProjectBrowser {
 		});
 		dialog.On("Name", "change", () => void this.Check(dialog));
 		dialog.On("Location", "change", () => void this.Check(dialog));
-		dialog.On("BrowseButton", "click", () => void this.Browse(dialog));
+		dialog.On("BrowseButton", "click", () => void this.BrowseInternal(dialog));
 		dialog.On("CreateButton", "click", () => void this.Create(dialog));
 		dialog.On("CancelButton", "click", () => this._manager.Hide(NewProjectId));
 		dialog.Controller<TextBoxController>("Location").SetValue(await this._api.DefaultLocation());
 		this._template = -1;
-		this.ShowTemplates(dialog, AllGenres);
+		this.ShowTemplatesInternal(dialog, AllGenres);
 	}
 
 	/** Lists the templates of a genre; the one already picked stays picked when the genre still has it (else the first). */
-	private ShowTemplates(dialog: UiDocument, genre: string, keep: string | undefined = this._shown[this._template]?.Name): void {
+	private ShowTemplatesInternal(dialog: UiDocument, genre: string, keep: string | undefined = this._shown[this._template]?.Name): void {
 		this._shown = this._templates.filter((t) => genre === AllGenres || t.Genre === genre);
 		const list = dialog.Controller<List>("Templates");
 		list.SetItems(this._shown.map((t) => ({ text: t.Title })));
@@ -276,7 +276,7 @@ export class ProjectBrowser {
 		return problem === null;
 	}
 
-	private async Browse(dialog: UiDocument): Promise<void> {
+	private async BrowseInternal(dialog: UiDocument): Promise<void> {
 		const folder = await this._api.PickFolder();
 		if (folder === null) return;
 		dialog.Controller<TextBoxController>("Location").SetValue(folder);

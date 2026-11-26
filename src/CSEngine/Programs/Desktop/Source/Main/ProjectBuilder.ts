@@ -36,20 +36,20 @@ export class ProjectBuilder {
 		const program = IsProgram(file);
 		if (platform === "Web") {
 			if (program) throw new Error("A program is built for the desktop only (Windows or Linux)");
-			await this.BuildSite(file, directory, configuration, "Web");
+			await this.BuildSiteInternal(file, directory, configuration, "Web");
 			return { Directory: directory };
 		}
 		// (asked first: a build that could not be packaged here is not made)
-		const packager = this.Packager(platform);
+		const packager = this.PackagerInternal(platform);
 		const name = basename(file, ".cseproject");
 		const shell = ShellDirectory(file, platform, configuration);
 		rmSync(shell, { recursive: true, force: true });
 		if (program) {
-			await this.BuildProgram(file, shell, configuration);
+			await this.BuildProgramInternal(file, shell, configuration);
 			if (!HasBuild(shell)) throw new Error(`The build finished but ${shell} has no index.html`);
 		} else {
 			const site = SiteDirectory(file, platform, configuration);
-			await this.BuildSite(file, site, configuration, "Desktop");
+			await this.BuildSiteInternal(file, site, configuration, "Desktop");
 			// the source maps beside the build, not in it
 			if (existsSync(`${site}.Symbols`)) {
 				rmSync(`${directory}.Symbols`, { recursive: true, force: true });
@@ -71,7 +71,7 @@ export class ProjectBuilder {
 	}
 
 	/** What packages a desktop build here: electron-builder for this system, WSL's for Linux on Windows. */
-	private Packager(platform: DesktopPlatform): (options: PackageOptions) => Promise<string> {
+	private PackagerInternal(platform: DesktopPlatform): (options: PackageOptions) => Promise<string> {
 		const system = this._system;
 		if (platform === system) return this._options.Package ?? PackageApp;
 		if (platform === "Linux" && system === "Windows") return this._options.PackageInWsl ?? PackageInWsl;
@@ -79,14 +79,14 @@ export class ProjectBuilder {
 	}
 
 	/** The engine's site with the Core's Vite into a folder (its modes: development, test - hardened, with the console - and production). */
-	private async BuildSite(file: string, directory: string, configuration: BuildConfiguration, platform: "Web" | "Desktop"): Promise<void> {
+	private async BuildSiteInternal(file: string, directory: string, configuration: BuildConfiguration, platform: "Web" | "Desktop"): Promise<void> {
 		const modeArguments = configuration === "Dev" ? ["--mode", "development"] : configuration === "Test" ? ["--mode", "test"] : [];
 		await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform }, this._options.CoreDirectory);
 		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
 	}
 
 	/** A program's three passes (the page, main, preload) into the folder, with @cse/program's Vite. */
-	private async BuildProgram(file: string, directory: string, configuration: BuildConfiguration): Promise<void> {
+	private async BuildProgramInternal(file: string, directory: string, configuration: BuildConfiguration): Promise<void> {
 		const env = { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_CONFIGURATION: configuration };
 		for (const pass of [[], ["--mode", "main"], ["--mode", "preload"]]) await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...ProgramConfig, ...pass], env, this._programDirectory);
 	}

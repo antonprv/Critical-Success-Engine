@@ -165,17 +165,17 @@ export class DesignerService {
 	}
 
 	public ReadCode(projectFile: string, path: string): string {
-		const file = this.InSource(projectFile, path);
+		const file = this.InSourceInternal(projectFile, path);
 		if (!existsSync(file)) throw new Error(`There is no ${path}`);
 		return readFileSync(file, "utf8");
 	}
 
 	public WriteCode(projectFile: string, path: string, text: string): void {
-		this.Write(projectFile, this.InSource(projectFile, path), text);
+		this.Write(projectFile, this.InSourceInternal(projectFile, path), text);
 	}
 
 	/** The path, if it is inside Source or UIComponents. */
-	private InSource(projectFile: string, path: string): string {
+	private InSourceInternal(projectFile: string, path: string): string {
 		const target = resolve(dirname(projectFile), path);
 		const inside = ["Source", "UIComponents"].some((folder) => {
 			const way = relative(resolve(dirname(projectFile), folder), target);

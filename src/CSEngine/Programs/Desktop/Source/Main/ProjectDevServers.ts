@@ -38,13 +38,13 @@ export class ProjectDevServers {
 		if (running && running.Process.exitCode === null) return running.Ready;
 		const pending = this._starting.get(file);
 		if (pending) return pending;
-		const start = this.LaunchDev(file, cwd, command, env);
+		const start = this.LaunchDevInternal(file, cwd, command, env);
 		this._starting.set(file, start);
 		try { return await start; }
 		finally { this._starting.delete(file); }
 	}
 
-	private async LaunchDev(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
+	private async LaunchDevInternal(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
 		const port = await FreePort();
 		if (this._disposed) throw new Error("The project runner is closed");
 		const url = `http://127.0.0.1:${port}/`;
@@ -53,12 +53,12 @@ export class ProjectDevServers {
 			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
 			stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
-		const ready = this.WaitForDev(file, child, url);
+		const ready = this.WaitForDevInternal(file, child, url);
 		this._dev.set(file, { Process: child, Ready: ready });
 		return ready;
 	}
 
-	private async WaitForDev(file: string, child: ChildProcess, url: string): Promise<string> {
+	private async WaitForDevInternal(file: string, child: ChildProcess, url: string): Promise<string> {
 		let failure: string | null = null;
 		const forget = (): void => {
 			if (this._dev.get(file)?.Process === child) this._dev.delete(file);
