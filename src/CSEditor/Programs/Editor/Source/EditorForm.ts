@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Form, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
+import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
 	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
@@ -94,7 +94,7 @@ interface ProjectProp {
  * The editor shell. Workspace buttons sit in the center of the menu.
  * The console dock is the bottom of the center column. Layouts can be saved.
  */
-export class EditorForm extends Form {
+export class EditorForm extends CSProgramForm {
 	private _space = "edit";
 	private _toolDocument: UiDocument | null = null;
 	private _toolPluginId = "";

@@ -2,7 +2,7 @@
 // events, its texts from the translation tables (Resources/*.cstables), the
 // program's settings, the system's open dialog.
 
-import { Form, SetProgramTheme, type FProgramTheme } from "@cse/program";
+import { CSProgramForm, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import type { ComboBoxController, TextBoxController } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
 
@@ -38,7 +38,7 @@ const Themes: { Label: string; Theme: FProgramTheme; }[] = [
 	{ Label: "Windows XP", Theme: { Kit: "classic", Theme: "xp-blue" } },
 ];
 
-export class MainForm extends Form {
+export class MainForm extends CSProgramForm {
 	public override OnConstruct(): void {
 		const themes = this.Widget<ComboBoxController<number>>( "ThemeBox" );
 		const languages =

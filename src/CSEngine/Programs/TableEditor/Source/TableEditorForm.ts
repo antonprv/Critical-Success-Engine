@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension, type FTableDiagnostic } from "@cse/cstables";
-import { Form, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
+import { CSProgramForm, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
 import { BridgeFileSystem, SolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
@@ -62,7 +62,7 @@ export class CSLoneFile implements IProjectFileSystem {
  * Explorer beside it: the project's files on the left (both modes, the .uisolution), the open tables in tabs and the
  * grid on the right, the problems below, the toolbar on top.
  */
-export class CSTableEditorForm extends Form {
+export class CSTableEditorForm extends CSProgramForm {
 	public Session: CSTableSession | null = null;
 	public Solution: SolutionModel | null = null;
 	/** The project's folder (absolute), or the lone table's. */

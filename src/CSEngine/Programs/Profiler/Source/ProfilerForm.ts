@@ -4,7 +4,7 @@
 import {
 	CpuCallees, CpuCallers, CpuFrame, CpuSubtree, TimerRelations, TimersInRange, type CpuTreeNode, type TraceReport,
 } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
-import { Form, SetProgramTheme, type FProgramTheme } from "@cse/program";
+import { CSProgramForm, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, type DataGridController,
 	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type MenuItem,
@@ -59,7 +59,7 @@ const IsTrace = (path: string): boolean => path.toLowerCase().endsWith(".csetrac
  * of time filters the timers, callers and callees of the selected timer or
  * sampled node, and panels the user can drag.
  */
-export class CSProfilerForm extends Form {
+export class CSProfilerForm extends CSProgramForm {
 	public Report: TraceReport | null = null;
 	public File: string | null = null;
 	/** A Test or Prod build's symbols (Symbols...): its errors' stacks read as written. */

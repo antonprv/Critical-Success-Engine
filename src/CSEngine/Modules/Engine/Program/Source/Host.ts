@@ -5,7 +5,7 @@ import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { ProjectWidgets, UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
 import { Application } from "./Application";
-import { BrowserNative, NativeOf, type IProgramNative } from "./Native";
+import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
 
 /** A program's look: the project's Ui.Theme (.cseproject); Quasar's own when it names none. */
 export interface FProgramTheme {
@@ -36,7 +36,7 @@ export const DefaultProgramTheme: FProgramTheme = { Kit: WinKit.Bootstrap, Theme
 
 /** The page's look, which a program changes on the fly (SetTheme). */
 const look = reactive<FProgramTheme>({ ...DefaultProgramTheme });
-let chromeNative: IProgramNative = new BrowserNative();
+let chromeNative: IProgramNative = new CSBrowserNative();
 
 /** The native surface behind the themed frame follows the kit's light or dark palette. */
 function ChromeOf(theme: FProgramTheme): { Color: string; Symbol: string; } {

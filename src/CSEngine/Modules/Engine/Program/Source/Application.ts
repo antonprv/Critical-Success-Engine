@@ -38,9 +38,9 @@ export interface IProgramHost {
 }
 
 /** A form class: a UiScript with no constructor arguments. */
-export type IFormConstructor = new () => Form;
+export type IFormConstructor = new () => CSProgramForm;
 
-export class ProgramApplication {
+export class CSProgramApplication {
 	public readonly Events = new EventHub<FApplicationEvents>();
 	private _host: IProgramHost | null = null;
 	private _args: string[] = [];
@@ -98,11 +98,11 @@ export class ProgramApplication {
 }
 
 /** The one application of the page. */
-export const Application = new ProgramApplication();
+export const Application = new CSProgramApplication();
 
 /** A program's form: the code behind one of its UI documents, with the program's services. */
-export class Form extends UiScript {
-	protected get Application(): ProgramApplication { return Application; }
+export class CSProgramForm extends UiScript {
+	protected get Application(): CSProgramApplication { return Application; }
 	/** The program's settings (kept between runs). */
 	protected get Settings(): SettingsStorage { return Application.Host.Settings; }
 	/** The system's dialogs and the files they pick. */
@@ -117,3 +117,9 @@ export type { IProgramHost as ProgramHost };
 
 /** @deprecated Use IFormConstructor. */
 export type { IFormConstructor as FormClass };
+
+/** @deprecated Use CSProgramApplication. */
+export { CSProgramApplication as ProgramApplication };
+
+/** @deprecated Use CSProgramForm. */
+export { CSProgramForm as Form };
