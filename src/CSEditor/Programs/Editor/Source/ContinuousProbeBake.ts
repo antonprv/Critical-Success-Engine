@@ -12,12 +12,12 @@ export class ContinuousProbeBake {
 
 	public SetContinuous( enabled: boolean ): void {
 		this.enabled = enabled;
-		this.Reconcile();
+		this.ReconcileInternal();
 	}
 
 	public SetBusy( busy: boolean ): void {
 		this.busy = busy;
-		this.Reconcile();
+		this.ReconcileInternal();
 	}
 
 	public Reset(): void {
@@ -28,10 +28,10 @@ export class ContinuousProbeBake {
 	public Invalidate( path: string ): void {
 		this.dirty.add( path );
 		if ( this.active?.path === path ) this.active.request.abort();
-		this.Reconcile();
+		this.ReconcileInternal();
 	}
 
-	private Reconcile(): void {
+	private ReconcileInternal(): void {
 		if ( !this.enabled || this.busy ) {
 			if ( this.active && !this.active.request.signal.aborted ) {
 				this.dirty.add( this.active.path );
@@ -55,7 +55,7 @@ export class ContinuousProbeBake {
 			if ( !signal.aborted ) this.failed( path, error );
 		} finally {
 			delete this.active;
-			this.Reconcile();
+			this.ReconcileInternal();
 		}
 	}
 }
