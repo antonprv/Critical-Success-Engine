@@ -80,9 +80,9 @@ export class GameUi {
 	/** A notification: a text, or Quasar's Notify options (type, caption, position, timeout...). */
 	public Notify(options: QuasarOptions): void { this.Post({ op: "notify", options }); }
 	/** A dialog (Quasar's Dialog: alert, confirm, prompt, options): completes with OK and its data, or with cancel. */
-	public Dialog(options: QuasarOptions): Task<DialogOutcome> { return this.Ask("dialog", options); }
+	public Dialog(options: QuasarOptions): Task<DialogOutcome> { return this.AskInternal("dialog", options); }
 	/** A bottom sheet of actions (Quasar's BottomSheet): completes with OK and the action picked, or with cancel. */
-	public BottomSheet(options: QuasarOptions): Task<DialogOutcome> { return this.Ask("bottom-sheet", options); }
+	public BottomSheet(options: QuasarOptions): Task<DialogOutcome> { return this.AskInternal("bottom-sheet", options); }
 	/** The page-wide loading screen, with Quasar's Loading options (a message, a spinner colour...). */
 	public ShowLoading(options: QuasarOptions = {}): void { this.Post({ op: "loading", show: true, options }); }
 	public HideLoading(): void { this.Post({ op: "loading", show: false, options: {} }); }
@@ -91,7 +91,7 @@ export class GameUi {
 	/** The page full screen, or back (a browser asks for a click before: call it from a click's handler). */
 	public ToggleFullscreen(): void { this.Post({ op: "fullscreen" }); }
 
-	private Ask(op: "dialog" | "bottom-sheet", options: QuasarOptions): Task<DialogOutcome> {
+	private AskInternal(op: "dialog" | "bottom-sheet", options: QuasarOptions): Task<DialogOutcome> {
 		const request = this._nextRequest++;
 		const reply = new TaskCompletionSource<DialogOutcome>();
 		this._replies.set(request, reply);

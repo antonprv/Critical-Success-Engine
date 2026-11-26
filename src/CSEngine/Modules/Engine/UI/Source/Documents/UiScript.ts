@@ -97,15 +97,15 @@ export abstract class UiScript {
 	/** Shows another layout as a modal dialog; resolves with its DialogResult. */
 	protected ShowDialog(layout: UiLayout, options: UiDocumentOptions = {}): Promise<DialogResult> {
 		// A script only exists in a document that was given a script registry: nested dialogs use the same one.
-		return this.Service().ShowDialog(layout, { Scripts: this.Document.Scripts!, Widgets: this.Document.Widgets, ...options });
+		return this.ServiceInternal().ShowDialog(layout, { Scripts: this.Document.Scripts!, Widgets: this.Document.Widgets, ...options });
 	}
 
 	/** Shows a message box; resolves with the button chosen. */
 	protected MessageBox(text: string, title?: string, buttons?: MessageBoxButtons, icon?: MessageBoxIcon): Promise<MessageBoxResult> {
-		return this.Service().MessageBox(text, title, buttons, icon);
+		return this.ServiceInternal().MessageBox(text, title, buttons, icon);
 	}
 
-	private Service(): DialogService {
+	private ServiceInternal(): DialogService {
 		const dialogs = this.Document.Dialogs;
 		if (!dialogs) throw new Error("This UI has no dialog service: create its UiDocument with { Dialogs }");
 		return dialogs;

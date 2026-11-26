@@ -29,7 +29,7 @@ export class DialogService {
 	public ShowDialog(layout: UiLayout, options: UiDocumentOptions = {}): Task<DialogResult> {
 		const closed = new TaskCompletionSource<DialogResult>();
 		const document = new UiDocument(layout, { ...options, Dialogs: this });
-		const entry = this.Push({ Document: document, MessageBox: null });
+		const entry = this.PushInternal({ Document: document, MessageBox: null });
 		document.Events.On("closed", (result) => {
 			this.Remove(entry);
 			document.Dispose();
@@ -41,7 +41,7 @@ export class DialogService {
 	public MessageBox(text: string, title = "", buttons = MessageBoxButtons.Ok, icon = MessageBoxIcon.None): Task<MessageBoxResult> {
 		const closed = new TaskCompletionSource<MessageBoxResult>();
 		const box = UseControl(new MessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
-		const entry = this.Push({ Document: null, MessageBox: box });
+		const entry = this.PushInternal({ Document: null, MessageBox: box });
 		box.Events.On("close", (result) => {
 			this.Remove(entry);
 			closed.TrySetResult(result);
@@ -49,7 +49,7 @@ export class DialogService {
 		return closed.Task;
 	}
 
-	private Push(dialog: Omit<OpenDialog, "Id">): OpenDialog {
+	private PushInternal(dialog: Omit<OpenDialog, "Id">): OpenDialog {
 		const entry = { Id: this._nextId++, ...dialog };
 		this.Open.push(entry);
 		return entry;

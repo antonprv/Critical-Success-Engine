@@ -30,24 +30,24 @@ export class SpinnerController extends ControlBase<SpinnerEvents> {
 		this.Max = options.Max ?? 100;
 		this.Step = options.Step ?? 1;
 		this.Wrap = options.Wrap ?? false;
-		this._value = this.Clamp(options.Value ?? this.Min);
+		this._value = this.ClampInternal(options.Value ?? this.Min);
 	}
 
 	public get Value(): number { return this._value; }
 
 	public SetValue(value: number): void {
-		const next = this.Clamp(value);
+		const next = this.ClampInternal(value);
 		if (next === this._value) return;
 		this._value = next;
 		this.Emit("change", next);
 	}
 
 	public Increment(): void {
-		this.StepBy(this.Step);
+		this.StepByInternal(this.Step);
 	}
 
 	public Decrement(): void {
-		this.StepBy(-this.Step);
+		this.StepByInternal(-this.Step);
 	}
 
 	/** Text typed into the edit box; returns false (value unchanged) when it is not a number. */
@@ -63,14 +63,14 @@ export class SpinnerController extends ControlBase<SpinnerEvents> {
 		switch (code) {
 			case "ArrowUp": this.Increment(); break;
 			case "ArrowDown": this.Decrement(); break;
-			case "PageUp": this.StepBy(this.Step * 10); break;
-			case "PageDown": this.StepBy(-this.Step * 10); break;
+			case "PageUp": this.StepByInternal(this.Step * 10); break;
+			case "PageDown": this.StepByInternal(-this.Step * 10); break;
 			case "Home": this.SetValue(this.Min); break;
 			case "End": this.SetValue(this.Max); break;
 		}
 	}
 
-	private StepBy(delta: number): void {
+	private StepByInternal(delta: number): void {
 		if (!this.Enabled) return;
 		const next = this._value + delta;
 		if (this.Wrap && next > this.Max) this.SetValue(this.Min);
@@ -78,7 +78,7 @@ export class SpinnerController extends ControlBase<SpinnerEvents> {
 		else this.SetValue(next);
 	}
 
-	private Clamp(value: number): number {
+	private ClampInternal(value: number): number {
 		return FMath.Min(this.Max, FMath.Max(this.Min, value));
 	}
 }

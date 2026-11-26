@@ -70,7 +70,7 @@ export class JoystickController extends ControlBase<JoystickEvents> {
 		const travel = FMath.Min(1, length / this._radius);
 		const past = travel <= this.DeadZone ? 0 : (travel - this.DeadZone) / (1 - this.DeadZone);
 		const along = length === 0 ? 0 : past / length;
-		this.Set(dx * along, dy * along);
+		this.SetInternal(dx * along, dy * along);
 	}
 
 	public Release(): void {
@@ -79,11 +79,11 @@ export class JoystickController extends ControlBase<JoystickEvents> {
 		this._returning = true;
 		this._knobX = 0;
 		this._knobY = 0;
-		this.Set(0, 0);
+		this.SetInternal(0, 0);
 		this.Events.Emit("release");
 	}
 
-	private Set(x: number, y: number): void {
+	private SetInternal(x: number, y: number): void {
 		if (x === this._x && y === this._y) return;
 		this._x = x;
 		this._y = y;

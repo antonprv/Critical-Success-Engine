@@ -2,6 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { ListViewController } from "../Source/Controls/ListViewController";
 import { nextTick, reactive } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../Source/Controls/ButtonController";
@@ -109,9 +110,9 @@ describe("EngineScreens: the engine's menu and loading screen as UI documents", 
 		expect(menu.Controller<LabelController>("Heading").Label).toBe("Ready");
 		expect(menu.Controller<ButtonController>("PlayButton").Label).toBe("Play");
 		expect(menu.Controller<{ Items: { text: string; }[]; }>("Scenes").Items.map((i) => i.text)).toEqual(["Bouncing ball (current)", "Coin Hunt - Collect the coins"]);
-		menu.Controller<{ SetSelection(s: Set<number>): void; }>("Scenes").SetSelection(new Set([1]));
+		menu.Controller<ListViewController<unknown>>("Scenes").Select([1]);
 		expect(page.SelectScene).toHaveBeenCalledWith("coins");
-		menu.Controller<{ SetSelection(s: Set<number>): void; }>("Scenes").SetSelection(new Set());
+		menu.Controller<ListViewController<unknown>>("Scenes").Select([]);
 		expect(page.SelectScene).toHaveBeenCalledTimes(1); // nothing picked: nothing loads
 		menu.Controller<ButtonController>("PlayButton").PerformClick();
 		expect(page.Resume).toHaveBeenCalledTimes(1);

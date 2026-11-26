@@ -114,7 +114,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 	public SetNodes(nodes: SolutionTreeNode[]): void {
 		this.Nodes = nodes;
 		const kept = this._selected.filter((id) => this.Find(id));
-		if (kept.length !== this._selected.length) this.SetSelection(kept);
+		if (kept.length !== this._selected.length) this.SetSelectionInternal(kept);
 		if (this._focus !== null && !this.Find(this._focus)) this._focus = kept.at(-1) ?? null;
 		if (this.Renaming !== null && !this.Find(this.Renaming)) this.Renaming = null;
 	}
@@ -194,7 +194,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 
 	/** Opens every ancestor of the node, selects it and scrolls to it ("Sync with Active Document"). */
 	public Reveal(id: string): void {
-		const path = this.PathTo(id, this.Nodes);
+		const path = this.PathToInternal(id, this.Nodes);
 		if (!path) return;
 		for (const ancestor of path) this.Expand(ancestor.Id);
 		this.Select(id);
@@ -213,26 +213,26 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 			const from = rows.indexOf(this._anchor), to = rows.indexOf(id);
 			if (from >= 0 && to >= 0) {
 				const range = rows.slice(FMath.Min(from, to), FMath.Max(from, to) + 1);
-				this.SetSelection(modifiers.Ctrl ? [...new Set([...this._selected, ...range])] : range);
+				this.SetSelectionInternal(modifiers.Ctrl ? [...new Set([...this._selected, ...range])] : range);
 				this._focus = id;
 				return;
 			}
 		}
-		if (modifiers.Ctrl) this.SetSelection(this.IsSelected(id) ? this._selected.filter((s) => s !== id) : [...this._selected, id]);
-		else this.SetSelection([id]);
+		if (modifiers.Ctrl) this.SetSelectionInternal(this.IsSelected(id) ? this._selected.filter((s) => s !== id) : [...this._selected, id]);
+		else this.SetSelectionInternal([id]);
 		this._anchor = id;
 		this._focus = id;
 	}
 
 	public SelectAll(): void {
-		this.SetSelection(this.VisibleNodes.map((row) => row.Node.Id));
+		this.SetSelectionInternal(this.VisibleNodes.map((row) => row.Node.Id));
 	}
 
 	public ClearSelection(): void {
-		this.SetSelection([]);
+		this.SetSelectionInternal([]);
 	}
 
-	private SetSelection(ids: string[]): void {
+	private SetSelectionInternal(ids: string[]): void {
 		if (ids.length === this._selected.length && ids.every((id, i) => id === this._selected[i])) return;
 		this._selected = ids;
 		this.Emit("selection-change", [...ids]);
@@ -290,7 +290,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 
 	/** Over a node: it becomes the drop target, unless it is one of the dragged ones or inside one. */
 	public DragOver(id: string | null): boolean {
-		this.DropTarget = id !== null && this.CanDrop(id) ? id : null;
+		this.DropTarget = id !== null && this.CanDropInternal(id) ? id : null;
 		return this.DropTarget !== null;
 	}
 
@@ -306,9 +306,9 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 		this.DropTarget = null;
 	}
 
-	private CanDrop(id: string): boolean {
+	private CanDropInternal(id: string): boolean {
 		if (this.Dragging.length === 0 || !this.Find(id)) return false;
-		const path = this.PathTo(id, this.Nodes)!.map((node) => node.Id);
+		const path = this.PathToInternal(id, this.Nodes)!.map((node) => node.Id);
 		return !this.Dragging.some((dragged) => dragged === id || path.includes(dragged));
 	}
 
@@ -370,10 +370,10 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 	}
 
 	/** The ancestors of a node, top first; null when it isn't in the tree. */
-	private PathTo(id: string, nodes: SolutionTreeNode[]): SolutionTreeNode[] | null {
+	private PathToInternal(id: string, nodes: SolutionTreeNode[]): SolutionTreeNode[] | null {
 		for (const node of nodes) {
 			if (node.Id === id) return [];
-			const below = this.PathTo(id, node.Children);
+			const below = this.PathToInternal(id, node.Children);
 			if (below) return [node, ...below];
 		}
 		return null;

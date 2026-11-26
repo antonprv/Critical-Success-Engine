@@ -42,7 +42,7 @@ export class SettingsScreen {
 
 	public constructor(private readonly _manager: UiManager, private readonly _channels: UiChannels, private readonly _openControls: () => void = () => undefined) {
 		this._off = _channels.On(Channel, (payload) => this.Receive(payload as { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }));
-		_manager.Events.On("shown", (id, document) => { if (id === EngineSettingsId) this.Wire(document); });
+		_manager.Events.On("shown", (id, document) => { if (id === EngineSettingsId) this.WireInternal(document); });
 	}
 
 	/** The values as last told by the game (and changed here). */
@@ -63,7 +63,7 @@ export class SettingsScreen {
 		this.Draw();
 	}
 
-	private Wire(screen: UiDocument): void {
+	private WireInternal(screen: UiDocument): void {
 		screen.On("Settings", "selection-change", (indices) => { this._picked = (indices as number[])[0] ?? -1; });
 		screen.On("LessButton", "click", () => this.Change(-1));
 		screen.On("MoreButton", "click", () => this.Change(1));

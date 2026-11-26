@@ -45,38 +45,38 @@ export abstract class ControlBase<E extends EventMap = ControlEvents> {
 			this.HoverLeave();
 			this.OnDisabled();
 		}
-		this.EmitControl("enabled-change", enabled);
+		this.EmitControlInternal("enabled-change", enabled);
 	}
 
 	public SetVisible(visible: boolean): void {
 		if (this._visible === visible) return;
 		this._visible = visible;
-		this.EmitControl("visible-change", visible);
+		this.EmitControlInternal("visible-change", visible);
 	}
 
 	public Focus(): void {
 		if (!this._enabled || this._focused) return;
 		this._focused = true;
-		this.EmitControl("focus-change", true);
+		this.EmitControlInternal("focus-change", true);
 	}
 
 	public Blur(): void {
 		if (!this._focused) return;
 		this._focused = false;
 		this.OnBlur();
-		this.EmitControl("focus-change", false);
+		this.EmitControlInternal("focus-change", false);
 	}
 
 	public HoverEnter(): void {
 		if (!this._enabled || this._hovered) return;
 		this._hovered = true;
-		this.EmitControl("hover-change", true);
+		this.EmitControlInternal("hover-change", true);
 	}
 
 	public HoverLeave(): void {
 		if (!this._hovered) return;
 		this._hovered = false;
-		this.EmitControl("hover-change", false);
+		this.EmitControlInternal("hover-change", false);
 	}
 
 	/** Emits one of the subclass's own events. */
@@ -84,7 +84,7 @@ export abstract class ControlBase<E extends EventMap = ControlEvents> {
 		(this.Events as unknown as EventHub<E>).Emit(event, ...args);
 	}
 
-	private EmitControl<K extends keyof ControlEvents>(event: K, ...args: ControlEvents[K]): void {
+	private EmitControlInternal<K extends keyof ControlEvents>(event: K, ...args: ControlEvents[K]): void {
 		(this.Events as unknown as EventHub<ControlEvents>).Emit(event, ...args);
 	}
 

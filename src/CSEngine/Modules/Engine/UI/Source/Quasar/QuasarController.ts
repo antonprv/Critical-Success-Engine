@@ -106,17 +106,17 @@ export class QuasarController extends ControlBase<QuasarEvents> {
 	}
 
 	protected override OnBlur(): void {
-		this.CallIfAny("blur");
+		this.CallIfAnyInternal("blur");
 	}
 
 	/** Focus goes to the component itself too. */
 	public override Focus(): void {
 		const was = this.Focused;
 		super.Focus();
-		if (!was && this.Focused) this.CallIfAny("focus");
+		if (!was && this.Focused) this.CallIfAnyInternal("focus");
 	}
 
-	private CallIfAny(method: string): void {
+	private CallIfAnyInternal(method: string): void {
 		const fn = this._instance?.[method];
 		if (typeof fn === "function") (fn as () => void)();
 	}

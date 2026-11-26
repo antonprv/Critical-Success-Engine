@@ -2,6 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { ListViewController } from "../Source/Controls/ListViewController";
 import { ChannelHub } from "@cse/core/Engine/Core/Channels";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
@@ -43,7 +44,7 @@ function Make() {
 
 const doc = (manager: UiManager) => manager.Get(EngineControlsId)!;
 const rows = (manager: UiManager) => doc(manager).Controller<{ Items: { text: string; }[]; }>("Bindings").Items.map((i) => i.text);
-const pick = (manager: UiManager, index: number) => doc(manager).Controller<{ SetSelection(s: Set<number>): void; }>("Bindings").SetSelection(new Set([index]));
+const pick = (manager: UiManager, index: number) => doc(manager).Controller<ListViewController<unknown>>("Bindings").Select([index]);
 const press = (manager: UiManager, name: string) => doc(manager).Controller<ButtonController>(name).PerformClick();
 const hint = (manager: UiManager) => doc(manager).Controller<LabelController>("Hint").Label;
 const key = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code, cancelable: true }));

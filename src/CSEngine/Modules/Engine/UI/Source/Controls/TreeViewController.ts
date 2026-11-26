@@ -95,14 +95,14 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 
 	/** Expands every ancestor of the node. */
 	public EnsureVisible(id: string): void {
-		for (const ancestor of this.PathTo(id, this.Nodes) ?? []) this.Expand(ancestor.Id);
+		for (const ancestor of this.PathToInternal(id, this.Nodes) ?? []) this.Expand(ancestor.Id);
 	}
 
 	/** Ancestors of a node, root first; null when the id is not under `nodes`. */
-	private PathTo(id: string, nodes: TreeNode[]): TreeNode[] | null {
+	private PathToInternal(id: string, nodes: TreeNode[]): TreeNode[] | null {
 		for (const node of nodes) {
 			if (node.Id === id) return [];
-			const below = node.Children ? this.PathTo(id, node.Children) : null;
+			const below = node.Children ? this.PathToInternal(id, node.Children) : null;
 			if (below) return [node, ...below];
 		}
 		return null;

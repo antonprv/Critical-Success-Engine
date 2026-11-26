@@ -136,7 +136,7 @@ export class UiDocument {
 		this.Navigator = options.Navigator ?? null;
 		this.Build(Layout.Root, null);
 		this.Variables = reactive({});
-		this.DeclareVariables(Layout.Graph?.Variables ?? [], options.Variables ?? {});
+		this.DeclareVariablesInternal(Layout.Graph?.Variables ?? [], options.Variables ?? {});
 		this.Bind(Layout.Root);
 
 		if (Layout.Script) {
@@ -146,7 +146,7 @@ export class UiDocument {
 		}
 		// The node graph runs after the script's own handlers; a button's DialogResult closes the form after both.
 		if (Layout.Graph) this._graph = new GraphRunner(this, Layout.Graph);
-		this.WireDialogResults(Layout.Root);
+		this.WireDialogResultsInternal(Layout.Root);
 	}
 
 	public get Script(): UiScript | null { return this._script; }
@@ -176,7 +176,7 @@ export class UiDocument {
 		if (controller) this._subscriptions.push(watch(() => WidgetValue(controller), (value) => this.SetVariable(variable.Name, value), { immediate: true, flush: "sync" }));
 	}
 
-	private DeclareVariables(variables: readonly GraphVariable[], initial: Readonly<Record<string, GraphValue>>): void {
+	private DeclareVariablesInternal(variables: readonly GraphVariable[], initial: Readonly<Record<string, GraphValue>>): void {
 		for (const [name, value] of Object.entries(initial)) this.Variables[name] = value;
 		for (const variable of variables) this.DeclareVariable(variable);
 	}
@@ -282,7 +282,7 @@ export class UiDocument {
 	 */
 	public ValidateChildren(container: string = this.Layout.Root.Name, data: Record<string, unknown> = {}, trigger: string | null = null): ValidationContext {
 		const context = new ValidationContext(container, trigger, { ...data });
-		const inside = this.Descendants(container);
+		const inside = this.DescendantsInternal(container);
 		this._script?.OnValidating(context);
 		for (const name of inside) {
 			for (const validator of this._validators.get(name) ?? []) validator(context, this._widgets.get(name)!);
@@ -315,7 +315,7 @@ export class UiDocument {
 		return target !== undefined || code === "Escape";
 	}
 
-	private Descendants(container: string): string[] {
+	private DescendantsInternal(container: string): string[] {
 		const out: string[] = [];
 		const walk = (node: LayoutNode): void => {
 			for (const child of node.Children ?? []) {
@@ -406,7 +406,7 @@ export class UiDocument {
 				.push((controller as Subscribable)
 					.Events
 					.On("closing", (event) => {
-						if (this.IsMainWindow(node.Name)) {
+						if (this.IsMainWindowInternal(node.Name)) {
 							if (!this.Close(DialogResult.Cancel)) {
 								(event as CancelableEvent).Cancel();
 							}
@@ -425,12 +425,12 @@ export class UiDocument {
 	}
 
 	/** The main window is the first top-level one: only its result (or an explicit Close document) ends the document. */
-	private IsMainWindow(name: string): boolean {
+	private IsMainWindowInternal(name: string): boolean {
 		return this._parents.get(name) === this.Layout.Root.Name && this.Layout.Root.Children?.[0]?.Name === name;
 	}
 
 	/** The nearest window above a widget, or null. */
-	private WindowOf(name: string): string | null {
+	private WindowOfInternal(name: string): string | null {
 		for (let up = this._parents.get(name); up; up = this._parents.get(up)) {
 			if (this._widgets.get(up)!.Node.Type === "window") return up;
 		}
@@ -444,12 +444,12 @@ export class UiDocument {
 			return false;
 		}
 
-		if (this.IsMainWindow(window)) return this.Close(result);
+		if (this.IsMainWindowInternal(window)) return this.Close(result);
 		this.Controller<WindowController>(window).CloseWith(result!);
 		return true;
 	}
 
-	private WireDialogResults(node: LayoutNode): void {
+	private WireDialogResultsInternal(node: LayoutNode): void {
 		const result = node.Props["DialogResult"] as DialogResult | undefined;
 		if (node.Type === WidgetType.Button && result !== DialogResult.None) {
 
@@ -461,7 +461,7 @@ export class UiDocument {
 							if (node.Props["CausesValidation"] && !this._validClick.get(node.Name)) {
 								return;
 							}
-							const window = this.WindowOf(node.Name);
+							const window = this.WindowOfInternal(node.Name);
 							if (window) {
 								this.CloseWindow(window, result);
 							}
@@ -472,7 +472,7 @@ export class UiDocument {
 				);
 
 		}
-		for (const child of node.Children ?? []) this.WireDialogResults(child);
+		for (const child of node.Children ?? []) this.WireDialogResultsInternal(child);
 	}
 }
 

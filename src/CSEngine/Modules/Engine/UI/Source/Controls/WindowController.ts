@@ -141,7 +141,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		this.Emit("resize", w, h);
 	}
 
-	private SetBounds(bounds: Bounds): void {
+	private SetBoundsInternal(bounds: Bounds): void {
 		this.MoveTo(bounds.X, bounds.Y);
 		this.SetSize(bounds.Width, bounds.Height);
 	}
@@ -153,7 +153,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public Minimize(): void {
 		if (!this.Minimizable || this._state === WindowState.Minimized) return;
 		this._stateBeforeMinimize = this._state;
-		this.SetState(WindowState.Minimized);
+		this.SetStateInternal(WindowState.Minimized);
 	}
 
 	/** Fills `area` (the desktop or the parent's client area). */
@@ -162,17 +162,17 @@ export class WindowController extends ControlBase<WindowEvents> {
 		// Bounds are "normal" when the window is normal, or minimized from normal (minimizing doesn't move it).
 		const wasNormal = this._state === WindowState.Normal || this._stateBeforeMinimize === WindowState.Normal;
 		if (wasNormal) this._normalBounds = { X: this._x, Y: this._y, Width: this._width, Height: this._height };
-		this.SetBounds({ X: 0, Y: 0, Width: area.Width, Height: area.Height });
-		this.SetState(WindowState.Maximized);
+		this.SetBoundsInternal({ X: 0, Y: 0, Width: area.Width, Height: area.Height });
+		this.SetStateInternal(WindowState.Maximized);
 	}
 
 	/** From minimized: back to what it was before. From maximized: back to the normal bounds. */
 	public Restore(): void {
 		if (this._state === WindowState.Minimized) {
-			this.SetState(this._stateBeforeMinimize);
+			this.SetStateInternal(this._stateBeforeMinimize);
 		} else if (this._state === WindowState.Maximized) {
-			this.SetBounds(this._normalBounds!);
-			this.SetState(WindowState.Normal);
+			this.SetBoundsInternal(this._normalBounds!);
+			this.SetStateInternal(WindowState.Normal);
 		}
 	}
 
@@ -181,7 +181,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		else this.Maximize(area);
 	}
 
-	private SetState(state: WindowState): void {
+	private SetStateInternal(state: WindowState): void {
 		this._state = state;
 		this.Emit("state-change", state);
 	}
@@ -259,7 +259,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		const { Edge, Start } = this._resize;
 		const [x, width] = ResizeAxis(Start.X, Start.Width, pointerX - this._resize.StartX, this.MinWidth, (Edge & ResizeEdge.Left) !== 0, (Edge & ResizeEdge.Right) !== 0);
 		const [y, height] = ResizeAxis(Start.Y, Start.Height, pointerY - this._resize.StartY, this.MinHeight, (Edge & ResizeEdge.Top) !== 0, (Edge & ResizeEdge.Bottom) !== 0);
-		this.SetBounds({ X: x, Y: y, Width: width, Height: height });
+		this.SetBoundsInternal({ X: x, Y: y, Width: width, Height: height });
 	}
 
 	public EndResize(): void {

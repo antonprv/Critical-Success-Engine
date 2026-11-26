@@ -45,7 +45,7 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 		this.Max = options.Max ?? 100;
 		this.StepSize = options.StepSize ?? 10;
 		this.Variant = options.Variant ?? "default";
-		this._value = this.Clamp(options.Value ?? this.Min);
+		this._value = this.ClampInternal(options.Value ?? this.Min);
 		this._marquee = options.Marquee ?? false;
 		this._state = options.State ?? ProgressState.Normal;
 	}
@@ -59,7 +59,7 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 	}
 
 	public SetValue(value: number): void {
-		const clamped = this.Clamp(value);
+		const clamped = this.ClampInternal(value);
 		if (clamped === this._value) return;
 		this._value = clamped;
 		this.Emit("change", clamped);
@@ -82,7 +82,7 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 		this.Emit("state-change", state);
 	}
 
-	private Clamp(value: number): number {
+	private ClampInternal(value: number): number {
 		return FMath.Min(this.Max, FMath.Max(this.Min, value));
 	}
 }

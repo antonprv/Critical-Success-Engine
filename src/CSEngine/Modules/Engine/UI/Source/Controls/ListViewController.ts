@@ -64,7 +64,7 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		this._items = items;
 		this._focusedIndex = -1;
 		this._anchor = -1;
-		this.SetSelection(new Set());
+		this.SetSelectionInternal(new Set());
 	}
 
 	//#region mouse
@@ -75,15 +75,15 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 
 		switch (this.SelectionMode) {
 			case SelectionMode.Single:
-				this.SelectOnly(index);
+				this.SelectOnlyInternal(index);
 				break;
 			case SelectionMode.Multiple:
-				this.ToggleIndex(index);
+				this.ToggleIndexInternal(index);
 				break;
 			case SelectionMode.Extended:
-				if (modifiers.Shift) this.SelectRangeTo(index, modifiers.Ctrl ?? false);
-				else if (modifiers.Ctrl) this.ToggleIndex(index);
-				else this.SelectOnly(index);
+				if (modifiers.Shift) this.SelectRangeToInternal(index, modifiers.Ctrl ?? false);
+				else if (modifiers.Ctrl) this.ToggleIndexInternal(index);
+				else this.SelectOnlyInternal(index);
 				break;
 		}
 	}
@@ -103,15 +103,15 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		if (code === "KeyA" && modifiers.Ctrl) this.SelectAll();
 		else if (code === "Enter" && this._focusedIndex >= 0) this.Emit("activate", this._focusedIndex, this._items[this._focusedIndex]!);
 		else if (code === "Space" && this._focusedIndex >= 0) {
-			if (modifiers.Ctrl || this.SelectionMode === SelectionMode.Multiple) this.ToggleIndex(this._focusedIndex);
+			if (modifiers.Ctrl || this.SelectionMode === SelectionMode.Multiple) this.ToggleIndexInternal(this._focusedIndex);
 			else this.Click(this._focusedIndex);
 		} else {
-			const target = this.NavigationTarget(code);
-			if (target !== null) this.MoveFocus(target, modifiers);
+			const target = this.NavigationTargetInternal(code);
+			if (target !== null) this.MoveFocusInternal(target, modifiers);
 		}
 	}
 
-	private NavigationTarget(code: string): number | null {
+	private NavigationTargetInternal(code: string): number | null {
 		const last = this._items.length - 1;
 		const from = FMath.Max(0, this._focusedIndex);
 		switch (code) {
@@ -125,11 +125,11 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		}
 	}
 
-	private MoveFocus(target: number, modifiers: KeyModifiers): void {
+	private MoveFocusInternal(target: number, modifiers: KeyModifiers): void {
 		this._focusedIndex = target;
 		if (modifiers.Ctrl || this.SelectionMode === SelectionMode.None || this.SelectionMode === SelectionMode.Multiple) return;
-		if (modifiers.Shift && this.IsMulti) this.SelectRangeTo(target, false);
-		else this.SelectOnly(target);
+		if (modifiers.Shift && this.IsMulti) this.SelectRangeToInternal(target, false);
+		else this.SelectOnlyInternal(target);
 	}
 
 	//#endregion
@@ -138,40 +138,40 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 
 	/** Selects these rows (a program choosing, not the player clicking: focus and anchor stay as they are). */
 	public Select(indices: Iterable<number>): void {
-		this.SetSelection(new Set([...indices].filter((index) => index >= 0 && index < this._items.length)));
+		this.SetSelectionInternal(new Set([...indices].filter((index) => index >= 0 && index < this._items.length)));
 	}
 
 	public SelectAll(): void {
 		if (!this.IsMulti) return;
-		this.SetSelection(new Set(this._items.map((_, i) => i)));
+		this.SetSelectionInternal(new Set(this._items.map((_, i) => i)));
 	}
 
 	public ClearSelection(): void {
-		this.SetSelection(new Set());
+		this.SetSelectionInternal(new Set());
 	}
 
-	private SelectOnly(index: number): void {
+	private SelectOnlyInternal(index: number): void {
 		this._anchor = index;
-		this.SetSelection(new Set([index]));
+		this.SetSelectionInternal(new Set([index]));
 	}
 
-	private ToggleIndex(index: number): void {
+	private ToggleIndexInternal(index: number): void {
 		this._anchor = index;
 		const next = new Set(this._selected);
 		if (next.has(index)) next.delete(index);
 		else next.add(index);
-		this.SetSelection(next);
+		this.SetSelectionInternal(next);
 	}
 
-	private SelectRangeTo(index: number, add: boolean): void {
+	private SelectRangeToInternal(index: number, add: boolean): void {
 		if (this._anchor < 0) this._anchor = index;
 		const [from, to] = [FMath.Min(this._anchor, index), FMath.Max(this._anchor, index)];
 		const next = add ? new Set(this._selected) : new Set<number>();
 		for (let i = from; i <= to; i++) next.add(i);
-		this.SetSelection(next);
+		this.SetSelectionInternal(next);
 	}
 
-	private SetSelection(next: Set<number>): void {
+	private SetSelectionInternal(next: Set<number>): void {
 		const same = next.size === this._selected.size && [...next].every((i) => this._selected.has(i));
 		if (same) return;
 		this._selected = next;

@@ -46,7 +46,7 @@ export class WindowManager {
 		this._taskOrder.push(window);
 		const offClose = window.Events.On("close", () => this.Remove(window));
 		const offState = window.Events.On("state-change", (state) => {
-			if (state === WindowState.Minimized && window === this._active) this.ActivateTopmost();
+			if (state === WindowState.Minimized && window === this._active) this.ActivateTopmostInternal();
 		});
 		this._unsubscribe.set(window, () => { offClose(); offState(); });
 		this.Activate(window);
@@ -59,7 +59,7 @@ export class WindowManager {
 		this._taskOrder.splice(this._taskOrder.indexOf(window), 1);
 		this._unsubscribe.get(window)!();
 		this._unsubscribe.delete(window);
-		if (window === this._active) this.ActivateTopmost();
+		if (window === this._active) this.ActivateTopmostInternal();
 	}
 
 	/** Brings the window to the top and makes it the active one; a minimized window is restored first. */
@@ -70,16 +70,16 @@ export class WindowManager {
 
 		this._windows.splice(index, 1);
 		this._windows.push(window);
-		this.SetActive(window);
+		this.SetActiveInternal(window);
 	}
 
-	private ActivateTopmost(): void {
+	private ActivateTopmostInternal(): void {
 		const next = [...this._windows].reverse().find((w) => w.State !== WindowState.Minimized);
 		if (next) this.Activate(next);
-		else this.SetActive(null);
+		else this.SetActiveInternal(null);
 	}
 
-	private SetActive(window: WindowController | null): void {
+	private SetActiveInternal(window: WindowController | null): void {
 		if (window === this._active) return;
 		this._active?.SetActive(false);
 		this._active = window;

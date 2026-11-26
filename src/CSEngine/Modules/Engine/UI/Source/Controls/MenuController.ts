@@ -105,28 +105,28 @@ export class MenuController extends ControlBase<MenuEvents> {
 		}
 
 		switch (code) {
-			case "ArrowDown": this.MoveHighlight(1); return;
-			case "ArrowUp": this.MoveHighlight(-1); return;
+			case "ArrowDown": this.MoveHighlightInternal(1); return;
+			case "ArrowUp": this.MoveHighlightInternal(-1); return;
 			case "ArrowRight": this.Right(); return;
 			case "ArrowLeft": this.Left(); return;
 			case "Escape": this.Back(); return;
 			case "Enter": if (this._highlighted) this.Invoke(this._highlighted); return;
 		}
 
-		const match = letter ? this.CurrentItems().find((item) => this.Selectable(item) && MenuController.Mnemonic(item.Label) === letter) : undefined;
+		const match = letter ? this.CurrentItemsInternal().find((item) => this.SelectableInternal(item) && MenuController.Mnemonic(item.Label) === letter) : undefined;
 		if (match) this.Invoke(match.Id);
 	}
 
-	private CurrentItems(): MenuItem[] {
+	private CurrentItemsInternal(): MenuItem[] {
 		return this.Find(this._openPath.at(-1)!)!.Items!;
 	}
 
-	private Selectable(item: MenuItem): boolean {
+	private SelectableInternal(item: MenuItem): boolean {
 		return !item.Separator && !item.Disabled;
 	}
 
-	private MoveHighlight(direction: 1 | -1): void {
-		const items = this.CurrentItems().filter((item) => this.Selectable(item));
+	private MoveHighlightInternal(direction: 1 | -1): void {
+		const items = this.CurrentItemsInternal().filter((item) => this.SelectableInternal(item));
 		const index = items.findIndex((item) => item.Id === this._highlighted);
 		const next = index < 0 ? (direction === 1 ? 0 : items.length - 1) : (index + direction + items.length) % items.length;
 		this._highlighted = items[next]!.Id;
@@ -135,8 +135,8 @@ export class MenuController extends ControlBase<MenuEvents> {
 	/** Opens a submenu from the menu at `level` (0 = the top drop-down), replacing deeper path segments. */
 	public OpenSubmenuAt(item: MenuItem, level: number): void {
 		if (!item.Items || item.Disabled) return;
-		this.SetOpenPath([...this._openPath.slice(0, level + 1), item.Id]);
-		this._highlighted = item.Items.find((child) => this.Selectable(child))?.Id ?? null;
+		this.SetOpenPathInternal([...this._openPath.slice(0, level + 1), item.Id]);
+		this._highlighted = item.Items.find((child) => this.SelectableInternal(child))?.Id ?? null;
 	}
 
 	/** Mouse hover: opens submenus and closes deeper levels when pointing at a plain item. */
@@ -145,17 +145,17 @@ export class MenuController extends ControlBase<MenuEvents> {
 		const nextPath = item.Items
 			? [...this._openPath.slice(0, level + 1), item.Id]
 			: [...this._openPath.slice(0, level + 1)];
-		this.SetOpenPath(nextPath);
+		this.SetOpenPathInternal(nextPath);
 		this._highlighted = item.Items
-			? item.Items.find((child) => this.Selectable(child))?.Id ?? item.Id
+			? item.Items.find((child) => this.SelectableInternal(child))?.Id ?? item.Id
 			: item.Id;
 	}
 
-	private OpenSubmenu(item: MenuItem): void {
+	private OpenSubmenuInternal(item: MenuItem): void {
 		this.OpenSubmenuAt(item, this._openPath.length - 1);
 	}
 
-	private SetOpenPath(nextPath: string[]): void {
+	private SetOpenPathInternal(nextPath: string[]): void {
 		const unchanged = nextPath.length === this._openPath.length && nextPath.every((id, index) => id === this._openPath[index]);
 		this._openPath = nextPath;
 		if (!unchanged) this.Emit("open-change", this._openPath);
@@ -163,13 +163,13 @@ export class MenuController extends ControlBase<MenuEvents> {
 
 	private Right(): void {
 		const highlighted = this._highlighted ? this.Find(this._highlighted) : undefined;
-		if (highlighted?.Items) this.OpenSubmenu(highlighted);
-		else this.SwitchTopMenu(1);
+		if (highlighted?.Items) this.OpenSubmenuInternal(highlighted);
+		else this.SwitchTopMenuInternal(1);
 	}
 
 	private Left(): void {
 		if (this._openPath.length > 1) this.Back();
-		else this.SwitchTopMenu(-1);
+		else this.SwitchTopMenuInternal(-1);
 	}
 
 	/** Escape: closes the deepest submenu (highlighting the item it came from), or the whole menu. */
@@ -183,7 +183,7 @@ export class MenuController extends ControlBase<MenuEvents> {
 		}
 	}
 
-	private SwitchTopMenu(direction: 1 | -1): void {
+	private SwitchTopMenuInternal(direction: 1 | -1): void {
 		const tops = this.Items.filter((item) => item.Items && !item.Disabled);
 		const index = tops.findIndex((item) => item.Id === this._openPath[0]);
 		this.Open(tops[(index + direction + tops.length) % tops.length]!.Id);

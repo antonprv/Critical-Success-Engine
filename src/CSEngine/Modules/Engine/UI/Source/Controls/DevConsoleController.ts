@@ -53,7 +53,7 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 	/** Where completions come from (the page's console). */
 	public SetCompleter( completer: ( input: string ) => DevConsoleCompletion[] ): void {
 		this._completer = completer;
-		this.Complete();
+		this.CompleteInternal();
 	}
 
 	public SetMode( mode: DevConsoleMode ): void {
@@ -72,7 +72,7 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 	public Input( value: string ): void {
 		this.Value = value;
 		this._completed = null;
-		this.Complete();
+		this.CompleteInternal();
 	}
 
 	/** The shown part of the list: at most MaxCompletionLines, and how many more there are. */
@@ -178,7 +178,7 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 		this.Value = command;
 	}
 
-	private Complete(): void {
+	private CompleteInternal(): void {
 		this.Completions = this.Value.trim() === "" ? [] : this._completer( this.Value );
 		this.Cursor = 0;
 	}

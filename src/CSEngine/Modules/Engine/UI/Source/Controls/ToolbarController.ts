@@ -40,23 +40,23 @@ export class ToolbarController extends ControlBase<ToolbarEvents> {
 	public Click(id: string): void {
 		const button = this.Find(id);
 		if (!this.Enabled || !button || button.Disabled) return;
-		if (button.Toggle) this.ToggleButton(button);
+		if (button.Toggle) this.ToggleButtonInternal(button);
 		this.Emit("click", id);
 	}
 
-	private ToggleButton(button: ToolbarButton): void {
+	private ToggleButtonInternal(button: ToolbarButton): void {
 		if (!button.Group) {
-			this.SetPressed(button, !button.Pressed);
+			this.SetPressedInternal(button, !button.Pressed);
 			return;
 		}
 		if (button.Pressed) return;
 		for (const other of this.Buttons) {
-			if (other.Group === button.Group && other.Pressed) this.SetPressed(other, false);
+			if (other.Group === button.Group && other.Pressed) this.SetPressedInternal(other, false);
 		}
-		this.SetPressed(button, true);
+		this.SetPressedInternal(button, true);
 	}
 
-	private SetPressed(button: ToolbarButton, pressed: boolean): void {
+	private SetPressedInternal(button: ToolbarButton, pressed: boolean): void {
 		button.Pressed = pressed;
 		this.Emit("toggle", button.Id, pressed);
 	}

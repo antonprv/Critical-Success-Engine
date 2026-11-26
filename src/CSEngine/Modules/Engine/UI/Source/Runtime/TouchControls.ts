@@ -91,7 +91,7 @@ export class TouchControls {
 	public Position(key: string): { X: number; Y: number; } {
 		// While arranging the draft is the whole layout (it starts as a copy of the saved one; empty: the defaults).
 		const layout = this.State.Draft ?? this.State.Saved;
-		return layout[key] ?? this.DefaultPosition(key);
+		return layout[key] ?? this.DefaultPositionInternal(key);
 	}
 
 	/** Arranging: the controls show (also in the menu) and are dragged instead of pressed. back: where Done returns. */
@@ -118,7 +118,7 @@ export class TouchControls {
 		this._channels.Post("input", { op: "touch-layout", layout });
 		this.State.Saved = layout;
 		this.State.Draft = null;
-		this.WriteDocument();
+		this.WriteDocumentInternal();
 		this.State.Arranging = false;
 		this.State.Dragging = null;
 		this._back?.();
@@ -138,7 +138,7 @@ export class TouchControls {
 	}
 
 	/** Writes each control's place into its widget of the document (arranging changes the document). */
-	private WriteDocument(): void {
+	private WriteDocumentInternal(): void {
 		const layout = this.Document;
 		if (!layout) return;
 		const keys = ["MoveStick", "LookStick", "Pause", ...this.State.Buttons.map((button) => `Button:${button.Action}`)];
@@ -152,7 +152,7 @@ export class TouchControls {
 	}
 
 	/** The default places: the document's, else the sticks in the bottom corners, the buttons in rows above the right one, pause at the top. */
-	private DefaultPosition(key: string): { X: number; Y: number; } {
+	private DefaultPositionInternal(key: string): { X: number; Y: number; } {
 		const placed = this._documentPlaces[this.Slot(key)];
 		if (placed) return placed;
 		const defaults: Layout = { MoveStick: { X: 0.14, Y: 0.78 }, LookStick: { X: 0.86, Y: 0.78 }, Pause: { X: 0.95, Y: 0.08 } };

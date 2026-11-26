@@ -76,7 +76,7 @@ export class UiManager {
 		if (pending) return pending;
 		const showing = Task.From(this.Load(id)).then((layout) => {
 			// The document itself stays plain (its controllers are reactive already): Get returns the very object Show did.
-			const document = markRaw(new UiDocument(layout, { ...this.DocumentOptions(), Variables: this.Variables(id) }));
+			const document = markRaw(new UiDocument(layout, { ...this.DocumentOptionsInternal(), Variables: this.Variables(id) }));
 			// A document that closes itself (a button's DialogResult, its close box) leaves the screen.
 			document.Events.On("closed", () => this.Hide(id));
 			this.Shown.push({ Id: id, Document: document, ...this._shownAny ? {} : { Main: true } });
@@ -129,7 +129,7 @@ export class UiManager {
 	 * between screens happen one after another, in the order asked (a graph's "go there, then back" does both).
 	 */
 	public Navigate(id: string): Promise<UiDocument> {
-		return this.InTurn(async () => {
+		return this.InTurnInternal(async () => {
 			const current = this._history.at(-1);
 			if (current === id) return this.Show(id);
 			const document = await this.Show(id);
@@ -141,7 +141,7 @@ export class UiManager {
 
 	/** Back to the screen before; false when there is none. */
 	public Back(): Promise<boolean> {
-		return this.InTurn(async () => {
+		return this.InTurnInternal(async () => {
 			if (this._history.length < 2) return false;
 			const current = this._history.pop()!;
 			await this.Show(this._history.at(-1)!);
@@ -152,7 +152,7 @@ export class UiManager {
 
 	private _turn: Promise<unknown> = Promise.resolve();
 
-	private InTurn<T>(move: () => Promise<T>): Promise<T> {
+	private InTurnInternal<T>(move: () => Promise<T>): Promise<T> {
 		const next = this._turn.then(move);
 		this._turn = next.catch(() => undefined);
 		return next;
@@ -162,10 +162,10 @@ export class UiManager {
 
 	/** Shows a document as a modal dialog; resolves with how it was closed. */
 	public async ShowDialog(id: string): Promise<DialogResult> {
-		return this.Dialogs.ShowDialog(await this.Load(id), this.DocumentOptions());
+		return this.Dialogs.ShowDialog(await this.Load(id), this.DocumentOptionsInternal());
 	}
 
-	private DocumentOptions() {
+	private DocumentOptionsInternal() {
 		const { Scripts, Widgets } = this._options;
 		return { Dialogs: this.Dialogs, Navigator: this as UiNavigator, ...(Scripts ? { Scripts } : {}), ...(Widgets ? { Widgets } : {}) };
 	}

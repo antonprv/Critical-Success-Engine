@@ -83,7 +83,7 @@ export class FrameTrackController extends ControlBase<FrameTrackEvents> {
 		this.Drops = new Map(drops.map((drop) => [drop.Index, drop.Level]));
 		this.TargetMs = targetMs;
 		this.Selected = -1;
-		this.scaleMs = this.MeasureScale();
+		this.scaleMs = this.MeasureScaleInternal();
 	}
 
 	/** The bars for a track this many pixels wide: 2 px a frame while they fit, else the longest frame of each pixel. */
@@ -114,7 +114,7 @@ export class FrameTrackController extends ControlBase<FrameTrackEvents> {
 	 */
 	public get ScaleMs(): number { return this.scaleMs; }
 
-	private MeasureScale(): number {
+	private MeasureScaleInternal(): number {
 		if (this.Frames.length === 0) return this.TargetMs * 2;
 		const sorted = this.Frames.map((frame) => frame.Ms).sort((a, b) => a - b);
 		return Math.max(this.TargetMs * 2, 2 * sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))]!);

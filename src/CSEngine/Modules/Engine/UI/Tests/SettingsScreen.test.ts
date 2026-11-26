@@ -2,6 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { ListViewController } from "../Source/Controls/ListViewController";
 import { ChannelHub } from "@cse/core/Engine/Core/Channels";
 import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
@@ -29,7 +30,7 @@ function Make() {
 }
 
 const rows = (manager: UiManager) => manager.Get(EngineSettingsId)!.Controller<{ Items: { text: string; }[]; }>("Settings").Items.map((i) => i.text);
-const pick = (manager: UiManager, index: number) => manager.Get(EngineSettingsId)!.Controller<{ SetSelection(s: Set<number>): void; }>("Settings").SetSelection(new Set([index]));
+const pick = (manager: UiManager, index: number) => manager.Get(EngineSettingsId)!.Controller<ListViewController<unknown>>("Settings").Select([index]);
 const press = (manager: UiManager, name: string) => manager.Get(EngineSettingsId)!.Controller<ButtonController>(name).PerformClick();
 
 describe("SettingsScreen: the game's settings on the page", () => {

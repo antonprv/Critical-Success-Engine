@@ -55,7 +55,7 @@ export class ControlsScreen {
 		private readonly _arrange: () => void = () => undefined,
 	) {
 		this._off = _channels.On(Channel, (payload) => this.Receive(payload as FromGame));
-		_manager.Events.On("shown", (id, document) => { if (id === EngineControlsId) this.Wire(document); });
+		_manager.Events.On("shown", (id, document) => { if (id === EngineControlsId) this.WireInternal(document); });
 	}
 
 	public Open(): void {
@@ -64,7 +64,7 @@ export class ControlsScreen {
 
 	public Dispose(): void {
 		this._off();
-		this.StopListening();
+		this.StopListeningInternal();
 	}
 
 	private Receive(message: FromGame): void {
@@ -74,38 +74,38 @@ export class ControlsScreen {
 		this.Draw();
 	}
 
-	private Wire(screen: UiDocument): void {
+	private WireInternal(screen: UiDocument): void {
 		screen.On("Bindings", "selection-change", (indices) => { this._picked = (indices as number[])[0] ?? -1; });
-		screen.On("MainButton", "click", () => this.Listen("KeyboardPrimary"));
-		screen.On("SpareButton", "click", () => this.Listen("KeyboardSecondary"));
-		screen.On("PadButton", "click", () => this.Listen("Gamepad"));
+		screen.On("MainButton", "click", () => this.ListenInternal("KeyboardPrimary"));
+		screen.On("SpareButton", "click", () => this.ListenInternal("KeyboardSecondary"));
+		screen.On("PadButton", "click", () => this.ListenInternal("Gamepad"));
 		screen.On("ResetButton", "click", () => this._channels.Post(Channel, { op: "reset" }));
 		screen.On("ArrangeButton", "click", () => this._arrange());
 		screen.On("BackButton", "click", () => {
-			this.StopListening();
+			this.StopListeningInternal();
 			this._manager.Hide(EngineControlsId);
 		});
 	}
 
 	/** Waits for the next key or mouse button (keyboard slots) or gamepad button or stick (the gamepad slot). */
-	private Listen(slot: Slot): void {
+	private ListenInternal(slot: Slot): void {
 		const row = this._rows[this._picked];
 		if (!row) return;
-		this.StopListening();
+		this.StopListeningInternal();
 		const gamepad = slot === "Gamepad";
 		const which = slot === "KeyboardPrimary" ? "main" : "spare";
 		this.Hint(gamepad
 			? `Press a gamepad button or push a stick for ${row.Label}. Esc cancels, Delete clears.`
 			: `Press a key or a mouse button for ${row.Label} (${which}). Esc cancels, Delete clears.`);
 		const bind = (code: string): void => {
-			this.StopListening();
+			this.StopListeningInternal();
 			this._channels.Post(Channel, { op: "rebind", map: row.Map, action: row.Name, slot, code });
 		};
 
 		const onKey = (event: Event): void => {
 			const { code } = event as KeyboardEvent;
 			event.preventDefault();
-			if (code === "Escape") this.StopListening();
+			if (code === "Escape") this.StopListeningInternal();
 			else if (code === "Delete" || code === "Backspace") bind("");
 			else if (!gamepad) bind(code);
 		};
@@ -117,12 +117,12 @@ export class ControlsScreen {
 		if (!gamepad) this._input.Target.addEventListener("mousedown", onMouse, { capture: true });
 
 		// The Gamepad API has no events: read it every frame; what was held when listening began doesn't count.
-		const held = gamepad ? this.PadCodes() : new Set<string>();
+		const held = gamepad ? this.PadCodesInternal() : new Set<string>();
 		let listening = true;
 		const poll = (): void => {
 			if (!listening) return;
-			const pressed = [...this.PadCodes()].find((code) => !held.has(code));
-			for (const code of held) if (!this.PadCodes().has(code)) held.delete(code);
+			const pressed = [...this.PadCodesInternal()].find((code) => !held.has(code));
+			for (const code of held) if (!this.PadCodesInternal().has(code)) held.delete(code);
 			if (pressed) bind(pressed);
 			else this._input.Frame(poll);
 		};
@@ -135,7 +135,7 @@ export class ControlsScreen {
 		};
 	}
 
-	private StopListening(): void {
+	private StopListeningInternal(): void {
 		if (!this._stopListening) return;
 		this._stopListening();
 		this._stopListening = null;
@@ -143,7 +143,7 @@ export class ControlsScreen {
 	}
 
 	/** Every gamepad button pressed past half way and stick pushed past half way, right now. */
-	private PadCodes(): Set<string> {
+	private PadCodesInternal(): Set<string> {
 		const codes = new Set<string>();
 		for (const pad of this._input.Gamepads()) {
 			if (!pad?.connected) continue;

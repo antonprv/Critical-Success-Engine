@@ -33,7 +33,7 @@ export class ScrollBarController extends ControlBase<ScrollBarEvents> {
 		this.PageSize = options.PageSize ?? 10;
 		this.SmallChange = options.SmallChange ?? 1;
 		this.Horizontal = options.Horizontal ?? false;
-		this._value = this.Clamp(options.Value ?? this.Min);
+		this._value = this.ClampInternal(options.Value ?? this.Min);
 	}
 
 	public get Value(): number { return this._value; }
@@ -45,16 +45,16 @@ export class ScrollBarController extends ControlBase<ScrollBarEvents> {
 	public get ThumbPosition(): number { return (this._value - this.Min) / (this.Max - this.Min); }
 
 	public SetValue(value: number): void {
-		const next = this.Clamp(value);
+		const next = this.ClampInternal(value);
 		if (next === this._value) return;
 		this._value = next;
 		this.Emit("scroll", next);
 	}
 
-	public LineUp(): void { this.ScrollBy(-this.SmallChange); }
-	public LineDown(): void { this.ScrollBy(this.SmallChange); }
-	public PageUp(): void { this.ScrollBy(-this.PageSize); }
-	public PageDown(): void { this.ScrollBy(this.PageSize); }
+	public LineUp(): void { this.ScrollByInternal(-this.SmallChange); }
+	public LineDown(): void { this.ScrollByInternal(this.SmallChange); }
+	public PageUp(): void { this.ScrollByInternal(-this.PageSize); }
+	public PageDown(): void { this.ScrollByInternal(this.PageSize); }
 
 	/** The thumb dragged to `fraction` of the free track (0 = start, 1 = end). */
 	public SetThumbPosition(fraction: number): void {
@@ -74,11 +74,11 @@ export class ScrollBarController extends ControlBase<ScrollBarEvents> {
 		}
 	}
 
-	private ScrollBy(delta: number): void {
+	private ScrollByInternal(delta: number): void {
 		if (this.Enabled) this.SetValue(this._value + delta);
 	}
 
-	private Clamp(value: number): number {
+	private ClampInternal(value: number): number {
 		return FMath.Min(this.MaxValue, FMath.Max(this.Min, value));
 	}
 }

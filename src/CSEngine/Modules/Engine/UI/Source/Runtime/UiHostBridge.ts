@@ -67,25 +67,25 @@ export class UiHostBridge {
 	private Receive(command: UiCommand): void {
 		const key = ChangeKey(command);
 		if (key === null) {
-			this.FlushChanges();
-			this.Enqueue(command);
+			this.FlushChangesInternal();
+			this.EnqueueInternal(command);
 			return;
 		}
 		this._changes.delete(key); // re-added at the end: the order of different changes is kept
 		this._changes.set(key, command);
 		if (!this._frameRequested) {
 			this._frameRequested = true;
-			requestAnimationFrame(() => this.FlushChanges());
+			requestAnimationFrame(() => this.FlushChangesInternal());
 		}
 	}
 
-	private FlushChanges(): void {
+	private FlushChangesInternal(): void {
 		this._frameRequested = false;
-		for (const change of this._changes.values()) this.Enqueue(change);
+		for (const change of this._changes.values()) this.EnqueueInternal(change);
 		this._changes.clear();
 	}
 
-	private Enqueue(command: UiCommand): void {
+	private EnqueueInternal(command: UiCommand): void {
 		this._queue = this._queue.then(() => this.Run(command).catch((error: Error) => {
 			this._channels.Post(UiChannel, { op: "error", message: error.message });
 		}));

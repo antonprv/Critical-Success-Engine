@@ -369,7 +369,7 @@ export class GraphRunner {
 	public constructor(document: UiDocument, graph: UiGraph) {
 		for (const node of graph.Nodes) {
 			if (node.Kind === GraphNodeKind.Event && node.Type === VariableEvent) {
-				this.WatchVariable(document, graph, node);
+				this.WatchVariableInternal(document, graph, node);
 				continue;
 			}
 			const widget = node.Params["Widget"] as string;
@@ -383,7 +383,7 @@ export class GraphRunner {
 	}
 
 	/** Runs the chain now and on every change of the variable, when the test holds (Vue, synchronously: no frame to wait). */
-	private WatchVariable(document: UiDocument, graph: UiGraph, node: GraphNode): void {
+	private WatchVariableInternal(document: UiDocument, graph: UiGraph, node: GraphNode): void {
 		const name = node.Params["Variable"] as string;
 		const compare = (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
 		const kind = graph.Variables?.find((variable) => variable.Name === name)?.Kind;

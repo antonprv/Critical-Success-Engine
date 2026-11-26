@@ -109,25 +109,25 @@ export class EngineScreens {
 
 	public constructor(private readonly _manager: UiManager, private readonly _page: EnginePage, private readonly _openSettings: () => void = () => undefined) {
 		_page.UseDocumentScreens();
-		this._stops.push(_manager.Events.On("shown", (id, document) => { if (id === EngineMenuId) this.WireMenu(document); }));
+		this._stops.push(_manager.Events.On("shown", (id, document) => { if (id === EngineMenuId) this.WireMenuInternal(document); }));
 		// The menu window's close box: the player closed the menu, back to the game (not when the page closed it).
 		this._stops.push(_manager.Events.On("hidden", (id) => { if (id === EngineMenuId && !this._closingMenu) _page.Resume(); }));
 		const { loading, menu, hud } = _page.State;
-		this._stops.push(watch(() => [loading.visible, loading.label, loading.fraction], () => this.Enqueue(() => this.DrawLoading()), { immediate: true }));
-		this._stops.push(watch(() => [menu.visible, menu.mode, menu.scenes, menu.currentSceneId], () => this.Enqueue(() => this.DrawMenu()), { immediate: true }));
-		this._stops.push(watch(() => [hud.visible, hud.lines, hud.bars, menu.visible, loading.visible], () => this.Enqueue(() => this.DrawHints()), { immediate: true, deep: true }));
-		this._stops.push(watch(() => _page.State.toasts, () => this.Enqueue(() => this.DrawToasts()), { immediate: true, deep: true }));
-		_page.OnConsole?.((console) => this.WireConsole(console));
+		this._stops.push(watch(() => [loading.visible, loading.label, loading.fraction], () => this.EnqueueInternal(() => this.DrawLoadingInternal()), { immediate: true }));
+		this._stops.push(watch(() => [menu.visible, menu.mode, menu.scenes, menu.currentSceneId], () => this.EnqueueInternal(() => this.DrawMenuInternal()), { immediate: true }));
+		this._stops.push(watch(() => [hud.visible, hud.lines, hud.bars, menu.visible, loading.visible], () => this.EnqueueInternal(() => this.DrawHintsInternal()), { immediate: true, deep: true }));
+		this._stops.push(watch(() => _page.State.toasts, () => this.EnqueueInternal(() => this.DrawToastsInternal()), { immediate: true, deep: true }));
+		_page.OnConsole?.((console) => this.WireConsoleInternal(console));
 	}
 
 	/** The console's screens follow it: its document while it is up, the stat overlays while any is on. */
-	private WireConsole(console: EngineConsole): void {
+	private WireConsoleInternal(console: EngineConsole): void {
 		// the document wired last: a closed console is disposed, the next ~ shows a new one to wire
 		let wired: UiDocument | null = null;
 		let timer: ReturnType<typeof setInterval> | null = null;
-		const drawStats = () => this.Enqueue(() => this.DrawStats(console));
+		const drawStats = () => this.EnqueueInternal(() => this.DrawStatsInternal(console));
 		const draw = () => {
-			this.Enqueue(async () => {
+			this.EnqueueInternal(async () => {
 				if (console.Mode === "closed") {
 					this._manager.Hide(EngineConsoleId);
 					return;
@@ -157,7 +157,7 @@ export class EngineScreens {
 		draw();
 	}
 
-	private async DrawStats(console: EngineConsole): Promise<void> {
+	private async DrawStatsInternal(console: EngineConsole): Promise<void> {
 		if (console.Shown.size === 0) {
 			this._manager.Hide(EngineStatsId);
 			return;
@@ -170,11 +170,11 @@ export class EngineScreens {
 		for (const stop of this._stops.splice(0)) stop();
 	}
 
-	private Enqueue(draw: () => Promise<void>): void {
+	private EnqueueInternal(draw: () => Promise<void>): void {
 		this._queue = this._queue.then(draw).catch((error: Error) => console.error(`[UI] ${error.message}`));
 	}
 
-	private async DrawLoading(): Promise<void> {
+	private async DrawLoadingInternal(): Promise<void> {
 		const { loading } = this._page.State;
 		if (!loading.visible) {
 			this._manager.Hide(EngineLoadingId);
@@ -186,7 +186,7 @@ export class EngineScreens {
 		Actions.SetText(screen, "Status", loading.label);
 	}
 
-	private async DrawMenu(): Promise<void> {
+	private async DrawMenuInternal(): Promise<void> {
 		const { menu } = this._page.State;
 		if (!menu.visible) {
 			this._closingMenu = true;
@@ -209,7 +209,7 @@ export class EngineScreens {
 	}
 
 	/** The HUD's lines (and bars, as "label: 40%") while the game plays. */
-	private async DrawHints(): Promise<void> {
+	private async DrawHintsInternal(): Promise<void> {
 		const { hud, menu, loading } = this._page.State;
 		const lines = [...hud.lines, ...hud.bars.map((bar) => `${bar.label}: ${FMath.Round(bar.value * 100)}%`)];
 		if (!hud.visible || menu.visible || loading.visible || lines.length === 0) {
@@ -221,7 +221,7 @@ export class EngineScreens {
 	}
 
 	/** The toasts showing now (the page drops each after a while). */
-	private async DrawToasts(): Promise<void> {
+	private async DrawToastsInternal(): Promise<void> {
 		const toasts = this._page.State.toasts ?? [];
 		if (toasts.length === 0) {
 			this._manager.Hide(EngineToastsId);
@@ -231,7 +231,7 @@ export class EngineScreens {
 		shown.Controller<{ SetItems(items: string[]): void; }>("Toasts").SetItems([...toasts]);
 	}
 
-	private WireMenu(screen: UiDocument): void {
+	private WireMenuInternal(screen: UiDocument): void {
 		screen.On("PlayButton", "click", () => this._page.Resume());
 		screen.On("SettingsButton", "click", () => this._openSettings());
 		screen.On("Scenes", "selection-change", (indices) => {

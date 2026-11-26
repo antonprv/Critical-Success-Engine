@@ -148,7 +148,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 		this.Rows = rows;
 		const ids = new Set(rows.map((row) => row.Id));
 		const kept = this._selected.filter((id) => ids.has(id));
-		if (kept.length !== this._selected.length) this.SetSelection(kept);
+		if (kept.length !== this._selected.length) this.SetSelectionInternal(kept);
 		if (this._focus && this._focus.Id !== NewRowId && !ids.has(this._focus.Id)) this._focus = null;
 		if (this.Editing && this.Editing.Id !== NewRowId && !ids.has(this.Editing.Id)) this.Editing = null;
 	}
@@ -227,20 +227,20 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 		if (modifiers.Shift && this._anchor !== null && rows.includes(this._anchor)) {
 			const from = rows.indexOf(this._anchor), to = rows.indexOf(id);
 			const range = rows.slice(FMath.Min(from, to), FMath.Max(from, to) + 1).filter((r) => r !== NewRowId);
-			this.SetSelection(modifiers.Ctrl ? [...new Set([...this._selected, ...range])] : range);
+			this.SetSelectionInternal(modifiers.Ctrl ? [...new Set([...this._selected, ...range])] : range);
 			return;
 		}
 		this._anchor = id;
-		if (id === NewRowId) this.SetSelection([]);
-		else if (modifiers.Ctrl) this.SetSelection(this.IsSelected(id) ? this._selected.filter((s) => s !== id) : [...this._selected, id]);
-		else this.SetSelection([id]);
+		if (id === NewRowId) this.SetSelectionInternal([]);
+		else if (modifiers.Ctrl) this.SetSelectionInternal(this.IsSelected(id) ? this._selected.filter((s) => s !== id) : [...this._selected, id]);
+		else this.SetSelectionInternal([id]);
 	}
 
 	public SelectAll(): void {
-		this.SetSelection(this.VisibleRows.map((row) => row.Id).filter((id) => id !== NewRowId));
+		this.SetSelectionInternal(this.VisibleRows.map((row) => row.Id).filter((id) => id !== NewRowId));
 	}
 
-	private SetSelection(ids: string[]): void {
+	private SetSelectionInternal(ids: string[]): void {
 		if (ids.length === this._selected.length && ids.every((id, i) => id === this._selected[i])) return;
 		this._selected = ids;
 		this.Emit("selection-change", [...ids]);
@@ -318,16 +318,16 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 			case "Tab": this.Move(0, modifiers.Shift ? -1 : 1); break;
 			case "PageDown": this.Move(page, 0, modifiers.Shift); break;
 			case "PageUp": this.Move(-page, 0, modifiers.Shift); break;
-			case "Home": this.MoveTo(modifiers.Ctrl ? 0 : null, 0, modifiers.Shift); break;
-			case "End": this.MoveTo(modifiers.Ctrl ? rows.length - 1 : null, this.Columns.length - 1, modifiers.Shift); break;
+			case "Home": this.MoveToInternal(modifiers.Ctrl ? 0 : null, 0, modifiers.Shift); break;
+			case "End": this.MoveToInternal(modifiers.Ctrl ? rows.length - 1 : null, this.Columns.length - 1, modifiers.Shift); break;
 			case "F2": this.BeginEdit(); break;
 			case "Enter": case "NumpadEnter": if (!this.BeginEdit() && this._focus) this.Emit("activate", this._focus.Id); break;
 			case "Delete": if (this._selected.length > 0) this.Emit("delete-rows", [...this._selected]); break;
-			case "KeyA": if (!modifiers.Ctrl) return this.TypeInto(key); this.SelectAll(); break;
-			case "KeyC": if (!modifiers.Ctrl) return this.TypeInto(key); if (this._selected.length > 0) this.Emit("copy", this.CopyText(), [...this._selected]); break;
-			case "KeyZ": if (!modifiers.Ctrl) return this.TypeInto(key); this.Emit(modifiers.Shift ? "redo" : "undo"); break;
-			case "KeyY": if (!modifiers.Ctrl) return this.TypeInto(key); this.Emit("redo"); break;
-			default: return this.TypeInto(key, modifiers.Ctrl === true);
+			case "KeyA": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.SelectAll(); break;
+			case "KeyC": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); if (this._selected.length > 0) this.Emit("copy", this.CopyText(), [...this._selected]); break;
+			case "KeyZ": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.Emit(modifiers.Shift ? "redo" : "undo"); break;
+			case "KeyY": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.Emit("redo"); break;
+			default: return this.TypeIntoInternal(key, modifiers.Ctrl === true);
 		}
 		if (this._focus) this.ScrollIntoView(this._focus.Id);
 		return true;
@@ -340,7 +340,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 	}
 
 	/** A printable key on a cell starts editing it with that character (as a spreadsheet does). */
-	private TypeInto(key: string, ctrl = false): boolean {
+	private TypeIntoInternal(key: string, ctrl = false): boolean {
 		if (ctrl || key.length !== 1) return false;
 		return this.BeginEdit(undefined, undefined, key);
 	}
@@ -350,11 +350,11 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 		const visible = this.VisibleRows;
 		const row = FMath.Max(0, visible.findIndex((r) => r.Id === this._focus?.Id));
 		const column = FMath.Max(0, this.Columns.findIndex((c) => c.Key === this._focus?.Key));
-		this.MoveTo(FMath.Clamp(this._focus ? row + rows : 0, 0, visible.length - 1), FMath.Clamp(column + columns, 0, this.Columns.length - 1), shift);
+		this.MoveToInternal(FMath.Clamp(this._focus ? row + rows : 0, 0, visible.length - 1), FMath.Clamp(column + columns, 0, this.Columns.length - 1), shift);
 	}
 
 	/** Moves the focus to a row (null: the row it is on) and column. */
-	private MoveTo(row: number | null, column: number, shift = false): void {
+	private MoveToInternal(row: number | null, column: number, shift = false): void {
 		const visible = this.VisibleRows;
 		const current = this._focus ? FMath.Max(0, visible.findIndex((r) => r.Id === this._focus!.Id)) : 0;
 		this.Select(visible[row ?? current]!.Id, { Shift: shift }, this.Columns[column]!.Key);
