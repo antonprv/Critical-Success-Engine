@@ -13,6 +13,7 @@ import { Component } from "../Source/Engine/Core/Component";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
 import type { ResolvedProject } from "../BuildTools/ProjectResolution";
+import type { Connect } from "vite";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,7 +66,8 @@ it(
 				Project: { Data: [], Modules: [] },
 			} as unknown as ResolvedProject;
 			const emitFile = vi.fn();
-			const hook = ProjectDataHooks( project ).generateBundle;
+			const hooks = ProjectDataHooks( project );
+			const hook = hooks.generateBundle;
 
 			if ( typeof hook !== "function" ) {
 				throw new Error(
@@ -81,6 +83,71 @@ it(
 				fileName: "Content/Models/mesh.bin",
 				source: Buffer.from( [23] ),
 			} ) );
+
+			let middleware!: Connect.NextHandleFunction;
+			const configure = hooks.configureServer;
+
+			if ( typeof configure !== "function" ) {
+				throw new Error( "Expected a server hook" );
+			}
+			configure.call(
+				{} as never,
+				{
+					middlewares: {
+						use: ( handler: Connect.NextHandleFunction ) => {
+							middleware = handler;
+						},
+					},
+				} as never,
+			);
+			const request = ( url?: string ) => {
+				const response = { setHeader: vi.fn(), end: vi.fn() };
+				const next = vi.fn();
+
+				middleware(
+					{ url } as Connect.IncomingMessage,
+					response as never,
+					next,
+				);
+				return { ...response, next };
+			};
+			const [map] = ReadProjectMaps( root, false );
+			const authored = request( `/${ map!.asset.url }?refresh=1` );
+			const resource = request( "/Content/Models/mesh.bin" );
+
+			expect( authored.setHeader )
+				.toHaveBeenCalledWith( "Content-Type", "application/json" );
+			expect( JSON.parse( authored.end.mock.calls[0]![0] ).id )
+				.toBe( "arena" );
+			expect( resource.setHeader )
+				.toHaveBeenCalledWith( "X-Content-Type-Options", "nosniff" );
+			expect( resource.end ).toHaveBeenCalledWith( Buffer.from( [23] ) );
+			for ( const url of [
+				undefined,
+				"/maps/missing.csemap",
+				"/Content/Missing.gltf",
+			] ) {
+				expect( request( url ).next ).toHaveBeenCalledExactlyOnceWith();
+			}
+
+			writeFileSync( join( root, model ), "{" );
+			expect( request( `/${ model }` ).next )
+				.toHaveBeenCalledExactlyOnceWith(
+					expect.objectContaining(
+						{ message: expect.stringContaining( "invalid" ) },
+					),
+				);
+			writeFileSync( map!.file, "{" );
+			expect( request( `/${ map!.asset.url }` ).next )
+				.toHaveBeenCalledExactlyOnceWith(
+					expect.objectContaining(
+						{
+							message: expect.stringContaining(
+								"Invalid project map",
+							),
+						},
+					),
+				);
 		} finally {
 			rmSync( root, { recursive: true, force: true } );
 		}
