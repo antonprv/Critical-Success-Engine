@@ -20,7 +20,7 @@ export const SolutionFileVersion = 1;
 export const SolutionExtension = ".uisolution";
 
 /** Folder View (the real files) or the Solution view (projects and virtual folders), as Visual Studio's two modes. */
-export const enum ViewMode {
+export const enum ESolutionViewMode {
 	Files = "Files",
 	Solution = "Solution",
 }
@@ -45,7 +45,7 @@ export interface FVirtualFolder {
 
 export interface FSolutionData {
 	FileVersion: number;
-	Mode: ViewMode;
+	Mode: ESolutionViewMode;
 	/** The first one is the project itself (bound to its whole folder); the others are added by the user. */
 	Projects: FVisualProject[];
 	VirtualFolders: FVirtualFolder[];
@@ -58,7 +58,7 @@ export interface FSolutionData {
 	/** Hidden things are shown anyway, greyed (Visual Studio's "Show All Files"). */
 	ShowHidden: boolean;
 	/** The expanded node ids of each mode. */
-	Expanded: Record<ViewMode, string[]>;
+	Expanded: Record<ESolutionViewMode, string[]>;
 }
 
 /** The project itself, as the first visual project. */
@@ -70,14 +70,14 @@ export const DefaultHiddenPatterns: readonly string[] = ["*.uisolution", "*.csep
 export function DefaultSolution(projectName: string): FSolutionData {
 	return {
 		FileVersion: SolutionFileVersion,
-		Mode: ViewMode.Solution,
+		Mode: ESolutionViewMode.Solution,
 		Projects: [{ Id: MainProjectId, Name: projectName, Folder: "", Parent: "s" }],
 		VirtualFolders: [],
 		Placements: {},
 		Hidden: [],
 		HiddenPatterns: [...DefaultHiddenPatterns],
 		ShowHidden: false,
-		Expanded: { [ViewMode.Files]: [], [ViewMode.Solution]: [`p:${MainProjectId}`] },
+		Expanded: { [ESolutionViewMode.Files]: [], [ESolutionViewMode.Solution]: [`p:${MainProjectId}`] },
 	};
 }
 
@@ -153,7 +153,7 @@ export function ParseSolution(text: string, projectName: string): FSolutionData 
 	const expanded = IsObject(raw["Expanded"]) ? raw["Expanded"] : {};
 	return {
 		FileVersion: SolutionFileVersion,
-		Mode: raw["Mode"] === ViewMode.Files ? ViewMode.Files : ViewMode.Solution,
+		Mode: raw["Mode"] === ESolutionViewMode.Files ? ESolutionViewMode.Files : ESolutionViewMode.Solution,
 		Projects: projects,
 		VirtualFolders: folders,
 		Placements: placements,
@@ -161,8 +161,8 @@ export function ParseSolution(text: string, projectName: string): FSolutionData 
 		HiddenPatterns: raw["HiddenPatterns"] === undefined ? defaults.HiddenPatterns : Strings(raw["HiddenPatterns"], "HiddenPatterns"),
 		ShowHidden: raw["ShowHidden"] === true,
 		Expanded: {
-			[ViewMode.Files]: Strings(expanded[ViewMode.Files], "Expanded.Files"),
-			[ViewMode.Solution]: expanded[ViewMode.Solution] === undefined ? defaults.Expanded[ViewMode.Solution] : Strings(expanded[ViewMode.Solution], "Expanded.Solution"),
+			[ESolutionViewMode.Files]: Strings(expanded[ESolutionViewMode.Files], "Expanded.Files"),
+			[ESolutionViewMode.Solution]: expanded[ESolutionViewMode.Solution] === undefined ? defaults.Expanded[ESolutionViewMode.Solution] : Strings(expanded[ESolutionViewMode.Solution], "Expanded.Solution"),
 		},
 	};
 }
@@ -179,7 +179,7 @@ export function SerializeSolution(data: FSolutionData): string {
 		Hidden: [...data.Hidden].sort(),
 		HiddenPatterns: data.HiddenPatterns,
 		ShowHidden: data.ShowHidden,
-		Expanded: { [ViewMode.Files]: [...data.Expanded[ViewMode.Files]].sort(), [ViewMode.Solution]: [...data.Expanded[ViewMode.Solution]].sort() },
+		Expanded: { [ESolutionViewMode.Files]: [...data.Expanded[ESolutionViewMode.Files]].sort(), [ESolutionViewMode.Solution]: [...data.Expanded[ESolutionViewMode.Solution]].sort() },
 	};
 	return `${JSON.stringify(ordered, null, 2)}\n`;
 }
@@ -195,3 +195,6 @@ export type { FVirtualFolder as VirtualFolder };
 
 /** @deprecated Use FPlaceRef. */
 export type { FPlaceRef as PlaceRef };
+
+/** @deprecated Use ESolutionViewMode. */
+export { ESolutionViewMode as ViewMode };

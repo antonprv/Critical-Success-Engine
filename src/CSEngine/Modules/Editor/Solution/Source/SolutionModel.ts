@@ -3,8 +3,8 @@
 
 import { CopyName, type FSolutionFileEntry, type IProjectFileSystem } from "./FileSystem";
 import { IsWithin, Join, NameOf, NameProblem, ParentOf, Rebase } from "./Paths";
-import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type FPlaceRef, type FSolutionData } from "./SolutionFile";
-import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type FSolutionNode } from "./Tree";
+import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ESolutionViewMode, type FPlaceRef, type FSolutionData } from "./SolutionFile";
+import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, ESolutionNodeKind, type FSolutionNode } from "./Tree";
 
 /** What a tool tells the solution about its files besides the disk (see FTreeInput). */
 export interface FSolutionDescription {
@@ -46,8 +46,8 @@ export class CSSolutionError extends Error {}
  * Solution Explorer's model of one project: the files on disk and the .uisolution, the tree of each mode, and the
  * operations of both (as Visual Studio does them):
  *
- * - **Folder View** (`ViewMode.Files`) works on the disk: a new folder, a rename, a move, a copy or a delete is a real one.
- * - **Solution view** (`ViewMode.Solution`) works on the presentation: new folders are virtual ones (a real one when
+ * - **Folder View** (`ESolutionViewMode.Files`) works on the disk: a new folder, a rename, a move, a copy or a delete is a real one.
+ * - **Solution view** (`ESolutionViewMode.Solution`) works on the presentation: new folders are virtual ones (a real one when
  *   asked for, inside a project bound to a folder), moving changes only where an item is shown, items can be hidden;
  *   renaming or deleting a file is still a real one.
  *
@@ -60,7 +60,7 @@ export class CSSolutionModel {
 	private _entries: FSolutionFileEntry[] = [];
 	private _description: FSolutionDescription = {};
 	private _written: string | null = null;
-	private _trees: Partial<Record<ViewMode, FSolutionNode>> = {};
+	private _trees: Partial<Record<ESolutionViewMode, FSolutionNode>> = {};
 	private readonly _undo: HistoryEntry[] = [];
 	private readonly _redo: HistoryEntry[] = [];
 	private readonly _listeners = new Set<() => void>();
@@ -83,7 +83,7 @@ export class CSSolutionModel {
 
 	public get Data(): Readonly<FSolutionData> { return this._data; }
 	public get Entries(): readonly FSolutionFileEntry[] { return this._entries; }
-	public get Mode(): ViewMode { return this._data.Mode; }
+	public get Mode(): ESolutionViewMode { return this._data.Mode; }
 	public get CanUndo(): boolean { return this._undo.length > 0; }
 	public get CanRedo(): boolean { return this._redo.length > 0; }
 	/** What Undo and Redo would take back or do again ("Rename", "New Folder"...). */
@@ -95,7 +95,7 @@ export class CSSolutionModel {
 		return this.TreeOf(this._data.Mode);
 	}
 
-	public TreeOf(mode: ViewMode): FSolutionNode {
+	public TreeOf(mode: ESolutionViewMode): FSolutionNode {
 		return this._trees[mode] ??= BuildTree({ Data: this._data, Entries: this._entries, FolderName: this._options.FolderName, ...this._description }, mode);
 	}
 
@@ -121,7 +121,7 @@ export class CSSolutionModel {
 
 	//#region the presentation (no undo, as in Visual Studio)
 
-	public SetMode(mode: ViewMode): Promise<void> {
+	public SetMode(mode: ESolutionViewMode): Promise<void> {
 		return this.RunInternal(() => this.KeepInternal((data) => { data.Mode = mode; }));
 	}
 
@@ -141,7 +141,7 @@ export class CSSolutionModel {
 
 	/** "Collapse All": only the top level stays open. */
 	public CollapseAll(): Promise<void> {
-		return this.RunInternal(() => this.KeepInternal((data) => { data.Expanded[data.Mode] = data.Mode === ViewMode.Solution ? [`p:${MainProjectId}`] : []; }));
+		return this.RunInternal(() => this.KeepInternal((data) => { data.Expanded[data.Mode] = data.Mode === ESolutionViewMode.Solution ? [`p:${MainProjectId}`] : []; }));
 	}
 
 	/**
@@ -169,7 +169,7 @@ export class CSSolutionModel {
 	 * "New Folder": in Folder View, a real folder; in the solution view, a virtual one ("New Solution Folder"), or a
 	 * real one with `real` (inside a project bound to a folder, or a real folder). Returns the new node's id.
 	 */
-	public CreateFolder(parentId: string, name: string, real = this._data.Mode === ViewMode.Files): Promise<string> {
+	public CreateFolder(parentId: string, name: string, real = this._data.Mode === ESolutionViewMode.Files): Promise<string> {
 		return this.RunInternal(async () => {
 			const parent = this.ContainerInternal(parentId);
 			if (real) {
@@ -189,9 +189,9 @@ export class CSSolutionModel {
 	/** A visual project (a sub-project when `parentId` is a project), optionally bound to a real folder. Returns its id. */
 	public CreateProject(name: string, parentId = "s", folder: string | null = null): Promise<string> {
 		return this.RunInternal(async () => {
-			if (this._data.Mode !== ViewMode.Solution) throw new CSSolutionError("Projects are made in the solution view");
+			if (this._data.Mode !== ESolutionViewMode.Solution) throw new CSSolutionError("Projects are made in the solution view");
 			const parent = this.ContainerInternal(parentId);
-			if (parent.Kind === NodeKind.Folder || name.trim() === "") throw new CSSolutionError(name.trim() === "" ? "A name can't be empty" : "A project goes under the solution, a project or a virtual folder");
+			if (parent.Kind === ESolutionNodeKind.Folder || name.trim() === "") throw new CSSolutionError(name.trim() === "" ? "A name can't be empty" : "A project goes under the solution, a project or a virtual folder");
 			if (folder !== null && (folder === "" || !this._entries.some((entry) => entry.Folder && entry.Path === folder))) throw new CSSolutionError(`There is no folder ${folder} to bind the project to`);
 			if (folder !== null && this._data.Projects.some((project) => project.Folder === folder)) throw new CSSolutionError(`${folder} belongs to a project already`);
 			const id = this.NewIdInternal("project", this._data.Projects.map((p) => p.Id));
@@ -207,8 +207,8 @@ export class CSSolutionModel {
 			if (node.Path === null) {
 				if (name.trim() === "") throw new CSSolutionError("A name can't be empty");
 				await this.TransactInternal("Rename", [], (data) => {
-					const projectId = node.Kind === NodeKind.Solution ? MainProjectId : id.slice(2);
-					const named = node.Kind === NodeKind.VirtualFolder ? data.VirtualFolders.find((f) => f.Id === projectId) : data.Projects.find((p) => p.Id === projectId);
+					const projectId = node.Kind === ESolutionNodeKind.Solution ? MainProjectId : id.slice(2);
+					const named = node.Kind === ESolutionNodeKind.VirtualFolder ? data.VirtualFolders.find((f) => f.Id === projectId) : data.Projects.find((p) => p.Id === projectId);
 					named!.Name = name.trim();
 				});
 				return id;
@@ -219,7 +219,7 @@ export class CSSolutionModel {
 			const to = this.FreePathInternal(ParentOf(from), name, from);
 			if (to === from) return id;
 			await this.TransactInternal("Rename", [this.MoveStepInternal(from, to)], (data) => Retarget(data, from, to));
-			return node.Kind === NodeKind.File ? FileId(to) : FolderId(to);
+			return node.Kind === ESolutionNodeKind.File ? FileId(to) : FolderId(to);
 		});
 	}
 
@@ -234,11 +234,11 @@ export class CSSolutionModel {
 			const above = new Set([target.Id, ...AncestorsOf(tree, target.Id)!]);
 			const nodes = ids.map((id) => this.NodeInternal(id));
 			for (const node of nodes) {
-				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new CSSolutionError(`${node.Label} can't be moved`);
+				if (node.Kind === ESolutionNodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new CSSolutionError(`${node.Label} can't be moved`);
 				if (above.has(node.Id)) throw new CSSolutionError(`${node.Label} can't go into itself`);
-				if (node.Kind === NodeKind.Project && target.Kind === NodeKind.Folder) throw new CSSolutionError("A project goes under the solution, a project or a virtual folder");
+				if (node.Kind === ESolutionNodeKind.Project && target.Kind === ESolutionNodeKind.Folder) throw new CSSolutionError("A project goes under the solution, a project or a virtual folder");
 			}
-			if (this._data.Mode === ViewMode.Files) {
+			if (this._data.Mode === ESolutionViewMode.Files) {
 				const moves = nodes.filter((node) => ParentOf(node.Path!) !== target.Path).map((node) => [node.Path!, this.FreePathInternal(target.Path!, NameOf(node.Path!))] as const);
 				await this.TransactInternal("Move", moves.map(([from, to]) => this.MoveStepInternal(from, to)), (data) => { for (const [from, to] of moves) Retarget(data, from, to); });
 				return;
@@ -246,8 +246,8 @@ export class CSSolutionModel {
 			await this.TransactInternal("Move", [], (data) => {
 				for (const node of nodes) {
 					const place = target.Id as FPlaceRef;
-					if (node.Kind === NodeKind.Project) data.Projects.find((p) => `p:${p.Id}` === node.Id)!.Parent = place;
-					else if (node.Kind === NodeKind.VirtualFolder) data.VirtualFolders.find((f) => `v:${f.Id}` === node.Id)!.Parent = place;
+					if (node.Kind === ESolutionNodeKind.Project) data.Projects.find((p) => `p:${p.Id}` === node.Id)!.Parent = place;
+					else if (node.Kind === ESolutionNodeKind.VirtualFolder) data.VirtualFolders.find((f) => `v:${f.Id}` === node.Id)!.Parent = place;
 					else if (NaturalPlace(data, node.Path!) === place) delete data.Placements[node.Path!];
 					else data.Placements[node.Path!] = place;
 				}
@@ -269,12 +269,12 @@ export class CSSolutionModel {
 			for (const node of nodes) {
 				if (node.Path === null || node.Path === "" || node.Missing) throw new CSSolutionError(`${node.Label} can't be copied`);
 				const into = folder ?? ParentOf(node.Path);
-				if (node.Kind === NodeKind.Folder && IsWithin(into, node.Path)) throw new CSSolutionError(`${node.Label} can't go into itself`);
+				if (node.Kind === ESolutionNodeKind.Folder && IsWithin(into, node.Path)) throw new CSSolutionError(`${node.Label} can't go into itself`);
 				const to = Join(into, CopyName(NameOf(node.Path), (name) => taken.has(Join(into, name).toLowerCase())));
 				const plain = Join(into, NameOf(node.Path));
 				const path = taken.has(plain.toLowerCase()) ? to : plain;
 				taken.add(path.toLowerCase());
-				copies.push([node.Path, path, node.Kind === NodeKind.Folder]);
+				copies.push([node.Path, path, node.Kind === ESolutionNodeKind.Folder]);
 			}
 			const steps = copies.map(([from, to]): DiskStep => ({ Do: () => this._options.Files.Copy(from, to), Undo: () => this._options.Files.Delete(to) }));
 			await this.TransactInternal("Copy", steps, (data) => {
@@ -292,7 +292,7 @@ export class CSSolutionModel {
 		return this.RunInternal(async () => {
 			const nodes = ids.map((id) => this.NodeInternal(id));
 			for (const node of nodes) {
-				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new CSSolutionError(`${node.Label} can't be deleted`);
+				if (node.Kind === ESolutionNodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new CSSolutionError(`${node.Label} can't be deleted`);
 			}
 			const real = nodes.filter((node) => node.Path !== null && !node.Missing).map((node) => node.Path!);
 			const before = Clone(this._data);
@@ -434,20 +434,20 @@ export class CSSolutionModel {
 	/** Where things dropped on the node go: the node, or the folder of a file. */
 	private ContainerInternal(id: string): FSolutionNode {
 		const node = this.NodeInternal(id);
-		if (node.Kind !== NodeKind.File) return node;
+		if (node.Kind !== ESolutionNodeKind.File) return node;
 		const tree = this.Tree;
 		const ancestors = AncestorsOf(tree, id)!;
 		// A nested file's parent is a file too: up to the first that isn't.
 		for (let index = ancestors.length - 1; ; index--) {
 			const parent = FindNode(tree, ancestors[index]!)!;
-			if (parent.Kind !== NodeKind.File) return parent;
+			if (parent.Kind !== ESolutionNodeKind.File) return parent;
 		}
 	}
 
 	/** The real folder a place stands for: a folder, or a project bound to one (null: a virtual place). */
 	private RealFolderOfInternal(node: FSolutionNode): string | null {
-		if (node.Kind === NodeKind.Folder) return node.Path;
-		if (node.Kind === NodeKind.Project) return this._data.Projects.find((project) => `p:${project.Id}` === node.Id)!.Folder;
+		if (node.Kind === ESolutionNodeKind.Folder) return node.Path;
+		if (node.Kind === ESolutionNodeKind.Project) return this._data.Projects.find((project) => `p:${project.Id}` === node.Id)!.Folder;
 		return null;
 	}
 
@@ -487,8 +487,8 @@ function Retarget(data: FSolutionData, from: string, to: string): void {
 		project.Parent = place(project.Parent);
 	}
 	for (const folder of data.VirtualFolders) folder.Parent = place(folder.Parent);
-	data.Expanded[ViewMode.Files] = data.Expanded[ViewMode.Files].map(id);
-	data.Expanded[ViewMode.Solution] = data.Expanded[ViewMode.Solution].map(id);
+	data.Expanded[ESolutionViewMode.Files] = data.Expanded[ESolutionViewMode.Files].map(id);
+	data.Expanded[ESolutionViewMode.Solution] = data.Expanded[ESolutionViewMode.Solution].map(id);
 }
 
 /** A deleted file or folder: nothing in the .uisolution keeps it (a sub-project bound to it stays, empty). */

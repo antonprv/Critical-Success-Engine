@@ -3,7 +3,7 @@
 
 import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension, type FTableDiagnostic } from "@cse/cstables";
 import { CSProgramForm, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
-import { CSBridgeFileSystem, CSSolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
+import { CSBridgeFileSystem, CSSolutionModel, ESolutionViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
 	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type MenuController, type MenuItem,
@@ -329,7 +329,7 @@ export class CSTableEditorForm extends CSProgramForm {
 	//#endregion
 
 	/** Folder View or the solution view of the file panel. */
-	public async SetMode(mode: ViewMode): Promise<void> {
+	public async SetMode(mode: ESolutionViewMode): Promise<void> {
 		await this.Solution?.SetMode(mode);
 	}
 }

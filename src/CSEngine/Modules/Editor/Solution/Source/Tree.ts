@@ -3,9 +3,9 @@
 
 import type { FSolutionFileEntry } from "./FileSystem";
 import { CompareNames, IsWithin, MatchesPattern, NameOf, ParentOf } from "./Paths";
-import { MainProjectId, ViewMode, type FSolutionData, type FVisualProject } from "./SolutionFile";
+import { MainProjectId, ESolutionViewMode, type FSolutionData, type FVisualProject } from "./SolutionFile";
 
-export const enum NodeKind {
+export const enum ESolutionNodeKind {
 	Solution = "Solution",
 	Project = "Project",
 	Folder = "Folder",
@@ -21,7 +21,7 @@ export const enum NodeKind {
 export interface FSolutionNode {
 	Id: string;
 	Label: string;
-	Kind: NodeKind;
+	Kind: ESolutionNodeKind;
 	/** The real path of a folder or a file; null for the solution, projects and virtual folders. */
 	Path: string | null;
 	/** Hidden in the solution view, shown because ShowHidden is on. */
@@ -45,9 +45,9 @@ export interface FTreeInput {
 	Nesting?: Readonly<Record<string, string>>;
 }
 
-const KindOrder: Record<NodeKind, number> = { [NodeKind.Solution]: 0, [NodeKind.Project]: 1, [NodeKind.VirtualFolder]: 2, [NodeKind.Folder]: 3, [NodeKind.File]: 4 };
+const KindOrder: Record<ESolutionNodeKind, number> = { [ESolutionNodeKind.Solution]: 0, [ESolutionNodeKind.Project]: 1, [ESolutionNodeKind.VirtualFolder]: 2, [ESolutionNodeKind.Folder]: 3, [ESolutionNodeKind.File]: 4 };
 
-function Node(id: string, label: string, kind: NodeKind, path: string | null): FSolutionNode {
+function Node(id: string, label: string, kind: ESolutionNodeKind, path: string | null): FSolutionNode {
 	return { Id: id, Label: label, Kind: kind, Path: path, Hidden: false, Missing: false, Nested: false, Children: [] };
 }
 
@@ -64,15 +64,15 @@ export const FolderId = (path: string): string => `d:${path}`;
 function RealItems(input: FTreeInput, extra: readonly string[]): Map<string, FSolutionNode> {
 	const items = new Map<string, FSolutionNode>();
 	for (const entry of input.Entries) {
-		items.set(entry.Path, entry.Folder ? Node(FolderId(entry.Path), NameOf(entry.Path), NodeKind.Folder, entry.Path) : Node(FileId(entry.Path), NameOf(entry.Path), NodeKind.File, entry.Path));
+		items.set(entry.Path, entry.Folder ? Node(FolderId(entry.Path), NameOf(entry.Path), ESolutionNodeKind.Folder, entry.Path) : Node(FileId(entry.Path), NameOf(entry.Path), ESolutionNodeKind.File, entry.Path));
 	}
 	for (const path of [...(input.Expected ?? []), ...extra]) {
 		if (items.has(path) || path === "") continue;
-		const missing = Node(FileId(path), NameOf(path), NodeKind.File, path);
+		const missing = Node(FileId(path), NameOf(path), ESolutionNodeKind.File, path);
 		missing.Missing = true;
 		items.set(path, missing);
 		for (let folder = ParentOf(path); folder !== "" && !items.has(folder); folder = ParentOf(folder)) {
-			const node = Node(FolderId(folder), NameOf(folder), NodeKind.Folder, folder);
+			const node = Node(FolderId(folder), NameOf(folder), ESolutionNodeKind.Folder, folder);
 			node.Missing = true;
 			items.set(folder, node);
 		}
@@ -85,7 +85,7 @@ function NestedPaths(input: FTreeInput, items: Map<string, FSolutionNode>): Map<
 	const nested = new Map<string, string>();
 	for (const [child, parent] of Object.entries(input.Nesting ?? {})) {
 		const parentNode = items.get(parent);
-		if (child === parent || !items.has(child) || parentNode?.Kind !== NodeKind.File || items.get(child)!.Kind !== NodeKind.File) continue;
+		if (child === parent || !items.has(child) || parentNode?.Kind !== ESolutionNodeKind.File || items.get(child)!.Kind !== ESolutionNodeKind.File) continue;
 		nested.set(child, parent);
 	}
 	// A chain (a → b → a) would hang off nothing: such files stay where they are.
@@ -110,7 +110,7 @@ function Assemble(root: FSolutionNode, nodes: Map<string, FSolutionNode>, parent
 
 /** Folder View: the project's folder as it is on disk (with the files known but missing, and nested files). */
 export function BuildFilesTree(input: FTreeInput): FSolutionNode {
-	const root = Node(FolderId(""), input.FolderName, NodeKind.Folder, "");
+	const root = Node(FolderId(""), input.FolderName, ESolutionNodeKind.Folder, "");
 	const items = RealItems(input, []);
 	const nested = NestedPaths(input, items);
 	const nodes = new Map<string, FSolutionNode>([[root.Id, root]]);
@@ -159,16 +159,16 @@ export function SolutionLabel(data: FSolutionData): string {
  */
 export function BuildSolutionTree(input: FTreeInput): FSolutionNode {
 	const { Data: data } = input;
-	const root = Node("s", SolutionLabel(data), NodeKind.Solution, null);
+	const root = Node("s", SolutionLabel(data), ESolutionNodeKind.Solution, null);
 	const nodes = new Map<string, FSolutionNode>([[root.Id, root]]);
 	const parents = new Map<string, string>();
 	const projectFolders = new Set(data.Projects.flatMap((project) => (project.Folder === null || project.Folder === "" ? [] : [project.Folder])));
 	for (const project of data.Projects) {
-		nodes.set(`p:${project.Id}`, Node(`p:${project.Id}`, project.Name, NodeKind.Project, null));
+		nodes.set(`p:${project.Id}`, Node(`p:${project.Id}`, project.Name, ESolutionNodeKind.Project, null));
 		parents.set(`p:${project.Id}`, project.Id === MainProjectId ? root.Id : project.Parent);
 	}
 	for (const folder of data.VirtualFolders) {
-		nodes.set(`v:${folder.Id}`, Node(`v:${folder.Id}`, folder.Name, NodeKind.VirtualFolder, null));
+		nodes.set(`v:${folder.Id}`, Node(`v:${folder.Id}`, folder.Name, ESolutionNodeKind.VirtualFolder, null));
 		parents.set(`v:${folder.Id}`, folder.Parent);
 	}
 	const items = RealItems(input, Object.keys(data.Placements));
@@ -230,8 +230,8 @@ export function NaturalPlace(data: FSolutionData, path: string): string | null {
 	return folder === owner.Folder ? `p:${owner.Id}` : FolderId(folder);
 }
 
-export function BuildTree(input: FTreeInput, mode: ViewMode): FSolutionNode {
-	return mode === ViewMode.Files ? BuildFilesTree(input) : BuildSolutionTree(input);
+export function BuildTree(input: FTreeInput, mode: ESolutionViewMode): FSolutionNode {
+	return mode === ESolutionViewMode.Files ? BuildFilesTree(input) : BuildSolutionTree(input);
 }
 
 /** Every node of a tree, depth first. */
@@ -276,3 +276,6 @@ export type { FSolutionNode as SolutionNode };
 
 /** @deprecated Use FTreeInput. */
 export type { FTreeInput as TreeInput };
+
+/** @deprecated Use ESolutionNodeKind. */
+export { ESolutionNodeKind as NodeKind };
