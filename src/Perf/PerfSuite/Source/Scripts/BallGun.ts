@@ -39,17 +39,17 @@ export class BallGun extends Component {
 	public override Update( dt: number ): void {
 		this._pool ??= new EntityPool(
 			this.Engine.World,
-			BallGun.Ball,
+			BallGun.BallInternal,
 			{ MaxSize: this.InFlight },
 		);
 		this._timer += dt;
 		while ( this._timer >= this.Every ) {
 			this._timer -= this.Every;
-			this.Fire();
+			this.FireInternal();
 		}
 	}
 
-	private Fire(): void {
+	private FireInternal(): void {
 		// a little sideways each shot, so they don't follow one another's path
 		const side = Math.sin( this.Fired++ * 1.7 ) * 2;
 		const velocity = new Vec3( side, this.Speed, 0.5 );
@@ -59,7 +59,7 @@ export class BallGun extends Component {
 		} );
 	}
 
-	private static Ball(): EntityManifest {
+	private static BallInternal(): EntityManifest {
 		return Ent( "Shot", [
 			Comp(
 				MeshRenderer,

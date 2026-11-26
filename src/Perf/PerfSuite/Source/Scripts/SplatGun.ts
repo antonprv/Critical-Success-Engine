@@ -55,17 +55,17 @@ export class SplatGun extends Component {
 	public override Update( dt: number ): void {
 		this._pool ??= new EntityPool(
 			this.Engine.World,
-			SplatGun.Splat,
+			SplatGun.SplatInternal,
 			{ MaxSize: this.InFlight },
 		);
 		this._timer += dt;
 		while ( this._timer >= this.Every ) {
 			this._timer -= this.Every;
-			this.Throw();
+			this.ThrowInternal();
 		}
 	}
 
-	private Throw(): void {
+	private ThrowInternal(): void {
 		const n = this.Thrown++;
 		// a fan of directions that repeats: the pile grows over a patch
 		const spot = ( n % this.Spots ) - ( this.Spots - 1 ) / 2;
@@ -90,7 +90,7 @@ export class SplatGun extends Component {
 		} );
 	}
 
-	private static Splat(): EntityManifest {
+	private static SplatInternal(): EntityManifest {
 		return Ent( "Splat", [
 			Comp( Projectile, {
 				Radius: 0.15,

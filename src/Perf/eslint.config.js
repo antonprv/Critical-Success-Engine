@@ -6,4 +6,8 @@ export default [
 	...base,
 	// what the C# scripts build to (Binaries/Scripts, obj): not sources
 	{ ignores: [ "**/Binaries/**", "**/obj/**", "**/bin/**" ] },
+	{
+		files: ["*/Source/**/*.{ts,js}"],
+		rules: { "@cse/private-method-name": "error" },
+	},
 ];

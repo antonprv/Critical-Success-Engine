@@ -74,7 +74,7 @@ export class SdfDigger extends Component {
 		this._timer += dt;
 		while ( this._timer >= this.DigEvery ) {
 			this._timer -= this.DigEvery;
-			this.Dig();
+			this.DigInternal();
 		}
 	}
 
@@ -83,7 +83,7 @@ export class SdfDigger extends Component {
 	 * sequence over a 24 m square - never the same place twice, spread evenly
 	 * however many were dug.
 	 */
-	private Dig(): void {
+	private DigInternal(): void {
 		this._dug++;
 
 		const spot = ( step: number ): number => (

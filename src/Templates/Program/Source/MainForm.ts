@@ -64,7 +64,7 @@ export class MainForm extends Form {
 		languages.Choose(
 			CSTablesRuntime.Languages.indexOf( CSTablesRuntime.Language ),
 		);
-		this.On( "GreetButton", "click", () => this.Greet() );
+		this.On( "GreetButton", "click", () => this.GreetInternal() );
 		this.On( "ThemeBox", "change", ( index ) => {
 			SetProgramTheme( Themes[index as number]!.Theme );
 			this.Settings.Set( "Program.Theme", index as number );
@@ -72,15 +72,15 @@ export class MainForm extends Form {
 		this.On( "LanguageBox", "change", ( code ) => {
 			void CSTablesRuntime.SetLanguage( code as string ).then( () => {
 				this.Settings.Set( "Program.Language", code as string );
-				this.ShowTexts();
+				this.ShowTextsInternal();
 			} );
 		} );
-		this.On( "OpenButton", "click", () => void this.OpenFile() );
-		this.ShowTexts();
+		this.On( "OpenButton", "click", () => void this.OpenFileInternal() );
+		this.ShowTextsInternal();
 	}
 
 	/** Every text of the form in the current language. */
-	private ShowTexts(): void {
+	private ShowTextsInternal(): void {
 		this.SetText(
 			"TitleLabel",
 			CSTables.UiNames.Title( { name: "TemplateProject" } ),
@@ -92,7 +92,7 @@ export class MainForm extends Form {
 		this.SetText( "OpenButton", CSTables.UiNames.Open );
 	}
 
-	private Greet(): void {
+	private GreetInternal(): void {
 		const name = this.Widget<TextBoxController>( "NameBox" ).Value.trim();
 
 		this.SetText(
@@ -103,7 +103,7 @@ export class MainForm extends Form {
 		);
 	}
 
-	private async OpenFile(): Promise<void> {
+	private async OpenFileInternal(): Promise<void> {
 		const [file] = await this.Native.OpenDialog(
 			{ Filters: [{ Name: "Text", Extensions: ["txt", "md", "json"] }] },
 		);

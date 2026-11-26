@@ -50,17 +50,17 @@ export class SdfCannon extends Component {
 	public override Update( dt: number ): void {
 		this._pool ??= new EntityPool(
 			this.Engine.World,
-			SdfCannon.Ball,
+			SdfCannon.BallInternal,
 			{ MaxSize: this.InFlight },
 		);
 		this._timer += dt;
 		while ( this._timer >= this.Every ) {
 			this._timer -= this.Every;
-			this.Fire();
+			this.FireInternal();
 		}
 	}
 
-	private Fire(): void {
+	private FireInternal(): void {
 		const yaw = Math.sin( this.Fired++ * 0.9 ) * this.Sweep;
 		const velocity = new Vec3(
 			Math.sin( yaw ) * this.Speed,
@@ -73,7 +73,7 @@ export class SdfCannon extends Component {
 		} );
 	}
 
-	private static Ball(): EntityManifest {
+	private static BallInternal(): EntityManifest {
 		return Ent( "Shot", [
 			Comp(
 				RigidBody,
@@ -139,11 +139,11 @@ export class Launch extends Component {
 	private _age = 0;
 
 	public override Start(): void {
-		this.Go();
+		this.GoInternal();
 	}
 
 	public override OnEnable(): void {
-		this.Go();
+		this.GoInternal();
 	}
 
 	public override Update( dt: number ): void {
@@ -153,7 +153,7 @@ export class Launch extends Component {
 		}
 	}
 
-	private Go(): void {
+	private GoInternal(): void {
 		this._age = 0;
 		this.Entity.RequireComponent( RigidBody )
 			.SetLinearVelocity( this.Velocity );

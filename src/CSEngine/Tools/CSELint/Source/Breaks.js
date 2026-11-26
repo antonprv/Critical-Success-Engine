@@ -120,14 +120,14 @@ export class LineBreaker {
 	 * @param {number} max
 	 */
 	Fix( line, max ) {
-		this.#Build();
+		this.#BuildInternal();
 
 		const lineText = this.#sourceCode.lines[line - 1];
 		const indent = LeadingWhitespace( lineText );
 		const candidates = [];
 
 		for ( const plan of this.#byLine.get( line ) ?? [] ) {
-			const gaps = plan.Gaps.filter( ( gap ) => this.#Open( gap, line ) );
+			const gaps = plan.Gaps.filter( ( gap ) => this.#OpenInternal( gap, line ) );
 
 			if ( gaps.length === 0 ) {
 				continue;
@@ -159,20 +159,20 @@ export class LineBreaker {
 			: candidates.sort( ( a, b ) => a.First - b.First );
 
 		for ( const { Plan } of ordered ) {
-			const edits = this.#Edits( Plan, line, indent, lineText );
+			const edits = this.#EditsInternal( Plan, line, indent, lineText );
 
 			if ( edits ) {
 				return edits;
 			}
 		}
-		return this.#SplitString( line, max, indent, lineText );
+		return this.#SplitStringInternal( line, max, indent, lineText );
 	}
 
 	/**
 	 * The last thing to try: a string (or a template literal, between its ${}
 	 * parts) too long for its line becomes two joined by + ("head " + "tail").
 	 */
-	#SplitString( line, max, indent, lineText ) {
+	#SplitStringInternal( line, max, indent, lineText ) {
 		const unit = IndentUnit( indent );
 
 		for ( const { Quote, Segments } of this.#strings.get( line ) ?? [] ) {
@@ -224,13 +224,13 @@ export class LineBreaker {
 	 * Whether a gap is on the line and holds nothing but blanks: a break can go
 	 * in.
 	 */
-	#Open( gap, line ) {
+	#OpenInternal( gap, line ) {
 		return gap.Left.loc.end.line === line
 			&& gap.Right.loc.start.line === line
-			&& this.#Blank( gap );
+			&& this.#BlankInternal( gap );
 	}
 
-	#Blank( gap ) {
+	#BlankInternal( gap ) {
 		return gap.Left.loc.end.line === gap.Right.loc.start.line
 			&& /^[ \t]*$/.test(
 				this.#sourceCode.text.slice(
@@ -240,7 +240,7 @@ export class LineBreaker {
 			);
 	}
 
-	#Edits( plan, line, indent, lineText ) {
+	#EditsInternal( plan, line, indent, lineText ) {
 		const unit = IndentUnit( indent );
 		const eol = this.#eol;
 		const edits = [];
@@ -264,7 +264,7 @@ export class LineBreaker {
 		);
 
 		for ( const gap of plan.Gaps ) {
-			if ( !this.#Blank( gap ) ) {
+			if ( !this.#BlankInternal( gap ) ) {
 				continue;
 			}
 
@@ -283,7 +283,7 @@ export class LineBreaker {
 
 	//#region Plans
 
-	#Build() {
+	#BuildInternal() {
 		if ( this.#built ) {
 			return;
 		}
@@ -294,7 +294,7 @@ export class LineBreaker {
 
 		const Walk = ( node, parent, depth, inTemplate ) => {
 			if ( !inTemplate ) {
-				this.#Collect( node, parent, depth );
+				this.#CollectInternal( node, parent, depth );
 			}
 
 			const bracketed = BracketKeys.get( node.type ) ?? [];
@@ -321,7 +321,7 @@ export class LineBreaker {
 		Walk( sourceCode.ast, null, 0, false );
 	}
 
-	#Add( plan ) {
+	#AddInternal( plan ) {
 		for ( const gap of plan.Gaps ) {
 			if ( gap.Left.loc.end.line !== gap.Right.loc.start.line ) {
 				continue;
@@ -341,7 +341,7 @@ export class LineBreaker {
 	 * The gap after a separator (or after the item, when the item holds its
 	 * own), between two items of a list.
 	 */
-	#SeparatorGap( before, after ) {
+	#SeparatorGapInternal( before, after ) {
 		const sourceCode = this.#sourceCode;
 		const separator = sourceCode.getTokensBetween( before, after )
 			.reverse()
@@ -362,7 +362,7 @@ export class LineBreaker {
 	 * A bracketed list (arguments, parameters, elements, properties,
 	 * specifiers): one item to a line.
 	 */
-	#AddList( depth, open, close, items ) {
+	#AddListInternal( depth, open, close, items ) {
 		const sourceCode = this.#sourceCode;
 
 		if ( !open
@@ -378,11 +378,11 @@ export class LineBreaker {
 			// Already one item to a line (or several): a line too long in it is
 			// filled, not spread.
 			for ( let index = 0; index < items.length - 1; index++ ) {
-				const gap = this.#SeparatorGap(
+				const gap = this.#SeparatorGapInternal(
 					items[index],
 					items[index + 1],
 				);
-				this.#Add(
+				this.#AddInternal(
 					{
 						Kind: "fill",
 						Depth: depth + 1,
@@ -397,7 +397,7 @@ export class LineBreaker {
 		const gaps = [ { Left: open, Right: first, Delta: 1 } ];
 
 		for ( let index = 0; index < items.length - 1; index++ ) {
-			gaps.push( this.#SeparatorGap( items[index], items[index + 1] ) );
+			gaps.push( this.#SeparatorGapInternal( items[index], items[index + 1] ) );
 		}
 
 		gaps.push(
@@ -407,7 +407,7 @@ export class LineBreaker {
 				Delta: 0,
 			},
 		);
-		this.#Add(
+		this.#AddInternal(
 			{ Kind: "list", Depth: depth, Rank: Rank.Bracket, Gaps: gaps },
 		);
 	}
@@ -416,7 +416,7 @@ export class LineBreaker {
 	 * Operators of one expression (before each of them goes a break): all at
 	 * once, or one at a time in a line already broken.
 	 */
-	#AddOperators( depth, operators, rank ) {
+	#AddOperatorsInternal( depth, operators, rank ) {
 		const sourceCode = this.#sourceCode;
 		const gaps = operators.map(
 			( operator ) => ( {
@@ -429,14 +429,14 @@ export class LineBreaker {
 		if ( gaps.every(
 			( gap ) => gap.Left.loc.end.line === gap.Right.loc.start.line,
 		) ) {
-			this.#Add(
+			this.#AddInternal(
 				{ Kind: "operators", Depth: depth, Rank: rank, Gaps: gaps },
 			);
 			return;
 		}
 
 		for ( const gap of gaps ) {
-			this.#Add(
+			this.#AddInternal(
 				{
 					Kind: "fill",
 					Depth: depth,
@@ -447,7 +447,7 @@ export class LineBreaker {
 		}
 	}
 
-	#Collect( node, parent, depth ) {
+	#CollectInternal( node, parent, depth ) {
 		const sourceCode = this.#sourceCode;
 		const after = ( from, value ) => sourceCode.getTokenAfter(
 			from,
@@ -460,12 +460,12 @@ export class LineBreaker {
 				&& /^["']/.test( node.raw ) )
 			|| node.type === "TemplateLiteral"
 		) {
-			this.#AddString( node, parent );
+			this.#AddStringInternal( node, parent );
 		}
 
 		for ( const list of [ node.body, node.consequent ] ) {
 			if ( Array.isArray( list ) ) {
-				this.#AddStatements( depth, list );
+				this.#AddStatementsInternal( depth, list );
 			}
 		}
 
@@ -479,7 +479,7 @@ export class LineBreaker {
 					: null;
 
 				if ( IsPunctuator( colon, ":" ) && next ) {
-					this.#Add(
+					this.#AddInternal(
 						{
 							Kind: "case",
 							Depth: depth,
@@ -501,21 +501,21 @@ export class LineBreaker {
 					if ( IsPunctuator( close, ")" )
 						&& open
 						&& open.range[1] <= node.arguments[0].range[0] ) {
-						this.#AddList( depth, open, close, node.arguments );
+						this.#AddListInternal( depth, open, close, node.arguments );
 					}
 				}
 
 				if ( node.type === "CallExpression"
 				&& node.callee.type === "MemberExpression"
 				&& !node.callee.computed
-					&& this.#HasCallInChain( node.callee.object ) ) {
+					&& this.#HasCallInChainInternal( node.callee.object ) ) {
 					const dot = sourceCode.getTokenBefore(
 						node.callee.property,
 					);
 
 					if ( IsPunctuator( dot, "." )
 						|| IsPunctuator( dot, "?." ) ) {
-						this.#Add( {
+						this.#AddInternal( {
 							Kind: "chain",
 							Depth: depth,
 							Rank: Rank.Chain,
@@ -542,7 +542,7 @@ export class LineBreaker {
 				if ( named.length > 0 ) {
 					const open = sourceCode.getTokenBefore( named[0] );
 					const close = after( named[named.length - 1], "}" );
-					this.#AddList(
+					this.#AddListInternal(
 						depth,
 						IsPunctuator( open, "{" ) ? open : null,
 						close,
@@ -560,7 +560,7 @@ export class LineBreaker {
 				const close = items.length > 0
 					? after( items[items.length - 1], "]" )
 					: null;
-				this.#AddList(
+				this.#AddListInternal(
 					depth,
 					IsPunctuator( open, "[" ) ? open : null,
 					close,
@@ -579,7 +579,7 @@ export class LineBreaker {
 					? after( items[items.length - 1], "}" )
 						?? sourceCode.getLastToken( node )
 					: null;
-				this.#AddList(
+				this.#AddListInternal(
 					depth,
 					IsPunctuator( open, "{" ) ? open : null,
 					close,
@@ -594,7 +594,7 @@ export class LineBreaker {
 				const close = sourceCode.getLastToken( node );
 
 				if ( IsPunctuator( open, "<" ) && IsPunctuator( close, ">" ) ) {
-					this.#AddList( depth, open, close, node.params );
+					this.#AddListInternal( depth, open, close, node.params );
 				}
 				break;
 			}
@@ -637,7 +637,7 @@ export class LineBreaker {
 					}
 				}
 
-				this.#AddOperators(
+				this.#AddOperatorsInternal(
 					depth,
 					operators,
 					node.type === "LogicalExpression" || operators.length > 1
@@ -675,7 +675,7 @@ export class LineBreaker {
 					alternate = alternate.alternate;
 				}
 
-				this.#AddOperators(
+				this.#AddOperatorsInternal(
 					depth,
 					operators.filter( Boolean ),
 					Rank.Chain,
@@ -703,7 +703,7 @@ export class LineBreaker {
 				}
 
 				if ( operators.length > 0 ) {
-					this.#AddOperators( depth, operators, Rank.Chain );
+					this.#AddOperatorsInternal( depth, operators, Rank.Chain );
 				}
 				break;
 			}
@@ -721,7 +721,7 @@ export class LineBreaker {
 
 				if ( target && value && !( node.type === "PropertyDefinition"
 					&& node.computed ) ) {
-					this.#AddAfter(
+					this.#AddAfterInternal(
 						depth,
 						target.type === "Identifier"
 							|| node.type !== "TSTypeAliasDeclaration"
@@ -735,13 +735,13 @@ export class LineBreaker {
 
 			case "Property": {
 				if ( !node.shorthand && !node.method && node.kind === "init" ) {
-					this.#AddAfter( depth, node.key, ":" );
+					this.#AddAfterInternal( depth, node.key, ":" );
 				}
 				break;
 			}
 
 			case "ArrowFunctionExpression": {
-				this.#AddArrow( node, depth );
+				this.#AddArrowInternal( node, depth );
 				break;
 			}
 
@@ -757,7 +757,7 @@ export class LineBreaker {
 			if ( IsPunctuator( open, "(" )
 				&& open.range[0] >= node.range[0]
 				&& close ) {
-				this.#AddList( depth, open, close, node.params );
+				this.#AddListInternal( depth, open, close, node.params );
 			}
 		}
 	}
@@ -766,7 +766,7 @@ export class LineBreaker {
 	 * Statements that share a line (a; b; c;): one to a line, as many as the
 	 * line needs.
 	 */
-	#AddStatements( depth, statements ) {
+	#AddStatementsInternal( depth, statements ) {
 		const sourceCode = this.#sourceCode;
 
 		for ( let index = 0; index < statements.length - 1; index++ ) {
@@ -774,7 +774,7 @@ export class LineBreaker {
 			const right = sourceCode.getFirstToken( statements[index + 1] );
 
 			if ( left.loc.end.line === right.loc.start.line ) {
-				this.#Add(
+				this.#AddInternal(
 					{
 						Kind: "fill",
 						Depth: depth,
@@ -791,7 +791,7 @@ export class LineBreaker {
 	 * element, a value or an operand of +, never as a callee, a member's object
 	 * or a tag.
 	 */
-	#AddString( node, parent ) {
+	#AddStringInternal( node, parent ) {
 		const isArgument = parent
 			&& [ "CallExpression", "NewExpression" ].includes( parent.type )
 			&& parent.arguments.includes( node );
@@ -848,7 +848,7 @@ export class LineBreaker {
 	 * A break after an operator (= or :), the last thing to try for a line: the
 	 * value goes on a line of its own.
 	 */
-	#AddAfter( depth, from, value ) {
+	#AddAfterInternal( depth, from, value ) {
 		const sourceCode = this.#sourceCode;
 		const operator = sourceCode.getTokenAfter(
 			from,
@@ -859,7 +859,7 @@ export class LineBreaker {
 			: null;
 
 		if ( operator && next ) {
-			this.#Add(
+			this.#AddInternal(
 				{
 					Kind: "assignment",
 					Depth: depth,
@@ -874,7 +874,7 @@ export class LineBreaker {
 	 * An arrow function's expression body goes in parentheses over lines of its
 	 * own: ( a ) => (\n body\n).
 	 */
-	#AddArrow( node, depth ) {
+	#AddArrowInternal( node, depth ) {
 		const sourceCode = this.#sourceCode;
 
 		if ( node.body.type === "BlockStatement" ) {
@@ -887,7 +887,7 @@ export class LineBreaker {
 			return;
 		}
 
-		this.#Add( {
+		this.#AddInternal( {
 			Kind: "arrow",
 			Depth: depth,
 			Rank: Rank.Arrow,
@@ -907,7 +907,7 @@ export class LineBreaker {
 	 * Whether a call stands in the chain an expression is the start of (a().b:
 	 * the second call may start a line).
 	 */
-	#HasCallInChain( object ) {
+	#HasCallInChainInternal( object ) {
 		let current = object;
 
 		for ( ;; ) {

@@ -8,4 +8,8 @@ export default [
 	{ ignores: [ "**/Binaries/**", "**/obj/**", "**/bin/**" ] },
 	// what the build generates (CSTables: Source/Generated)
 	{ ignores: [ "**/Source/Generated/**" ] },
+	{
+		files: ["*/Source/**/*.{ts,js}"],
+		rules: { "@cse/private-method-name": "error" },
+	},
 ];
