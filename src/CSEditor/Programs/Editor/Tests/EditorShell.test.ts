@@ -1507,6 +1507,19 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("retains an already visible console's weight when applying a saved layout", async () => {
+		const first = await Open(new KeepingBackend({
+			"Editor.Layouts": [{ Name: "Console", Splits: { CenterSplit: [0.5, 0.25, 0.25] }, Hidden: [], Console: true }],
+		}));
+		try {
+			first.form.ApplyLayout("Console");
+			expect(first.doc.Controller<{ Visible: boolean }>("PageConsole").Visible).toBe(true);
+			expect(first.doc.Controller<{ Weights: readonly number[] }>("CenterSplit").Weights).toEqual([0.5, 0.25, 0.25]);
+		} finally {
+			first.unmount();
+		}
+	});
+
 	it("scrolls an open console and retires its pending scroll on document disposal", async () => {
 		vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
 		const first = await Open(new KeepingBackend({}));
@@ -2773,6 +2786,7 @@ describe("editor shell", () => {
 			await vi.advanceTimersByTimeAsync(32);
 			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-over-tool")).toBe(true);
 			expect(pin()).not.toBeNull();
+			first.doc.Controller<WindowController>("EditSpace").SetVisible(false);
 			pin()!.click();
 			await flushPromises();
 			await vi.advanceTimersByTimeAsync(32);
@@ -2819,6 +2833,41 @@ describe("editor shell", () => {
 			expect(titlebar()).not.toBeNull();
 			expect(titlebar()?.querySelector(".editor-browser-fold, .editor-browser-pin")).toBeNull();
 		} finally { first.unmount(); vi.useRealTimers(); }
+	});
+
+	it("waits for a missing Content Browser titlebar and mounts one drawer pin", async () => {
+		vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+		const first = await Open(new KeepingBackend({}));
+		const select = document.querySelector.bind(document);
+		const titlebar = '[data-name="ContentWindow"] .win-window__titlebar';
+		let titlebarMounted = false;
+		const query = vi.spyOn(document, "querySelector").mockImplementation((selector) =>
+			selector === titlebar && !titlebarMounted ? null : select(selector));
+		const pin = () => select<HTMLButtonElement>(".editor-browser-pin");
+		try {
+			await vi.advanceTimersByTimeAsync(112);
+			expect(select(".editor-browser-fold")).toBeNull();
+
+			first.form.ShowWorkspace("code");
+			window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", ctrlKey: true, bubbles: true, cancelable: true }));
+			await vi.advanceTimersByTimeAsync(112);
+			expect(pin()).toBeNull();
+
+			titlebarMounted = true;
+			first.form.ShowWorkspace("edit");
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(32);
+			const mounted = pin();
+			expect(mounted).not.toBeNull();
+
+			first.form.ShowWorkspace("edit");
+			await vi.advanceTimersByTimeAsync(32);
+			expect(pin()).toBe(mounted);
+		} finally {
+			query.mockRestore();
+			first.unmount();
+			vi.useRealTimers();
+		}
 	});
 
 	it("restores editor preferences and summons a closed content browser", async () => {

@@ -346,9 +346,8 @@ export class EditorForm extends Form {
 		const overTool = this._space !== "edit";
 		this._drawerOverTool = overTool;
 		root?.classList.toggle("editor-browser-over-tool", overTool);
-		if (!edit.Visible) edit.SetVisible(true);
-		if (panel.Closed) panel.Reopen();
-		else panel.SetVisible(true);
+		edit.SetVisible(true);
+		panel.Reopen();
 		this.SetContentFolded(false);
 	}
 
@@ -359,10 +358,9 @@ export class EditorForm extends Form {
 		document.querySelector(".win-root")?.classList.remove("editor-browser-drawer", "editor-browser-over-tool");
 		this.ContentPin()?.remove();
 		const edit = this.Widget<WindowController>("EditSpace");
-		if (!edit.Visible) edit.SetVisible(true);
+		edit.SetVisible(true);
 		const panel = this.Widget<WindowController>("ContentWindow");
-		if (panel.Closed) panel.Reopen();
-		else panel.SetVisible(true);
+		panel.Reopen();
 		this.SetContentFolded(false);
 		this.ShowWorkspace("edit");
 	}
@@ -374,8 +372,7 @@ export class EditorForm extends Form {
 		document.querySelector(".win-root")?.classList.remove("editor-browser-drawer", "editor-browser-over-tool");
 		this.ContentPin()?.remove();
 		if (hidePanel) {
-			const panel = this.Widget<WindowController>("ContentWindow");
-			if (panel.Visible && !panel.Closed) panel.SetVisible(false);
+			this.Widget<WindowController>("ContentWindow").SetVisible(false);
 		}
 		if (overTool && this._space !== "edit") this.Widget<WindowController>("EditSpace").SetVisible(false);
 		else if (!hidePanel) this.QueueContentTitlebarInternal();
@@ -388,11 +385,10 @@ export class EditorForm extends Form {
 		this.Widget<ButtonController>("BtnContentBrowser").SetVisible(folded);
 		if (folded) {
 			document.querySelector(".editor-browser-fold")?.remove();
-			if (panel.Visible && !panel.Closed) panel.SetVisible(false);
+			panel.SetVisible(false);
 			return;
 		}
-		if (panel.Closed) panel.Reopen();
-		else if (!panel.Visible) panel.SetVisible(true);
+		panel.Reopen();
 		this.QueueContentTitlebarInternal();
 	}
 
@@ -1656,10 +1652,11 @@ export class EditorForm extends Form {
 		document.documentElement.classList.toggle("editor-console-collapsed", !visible);
 		const split = this.Widget<SplitController>("CenterSplit");
 		const weights = [...split.Weights];
+		const consoleWeight = weights[2] ?? 0;
 		if (visible) {
-			if ((weights[2] ?? 0) <= 0) weights[2] = this._consoleWeight;
-		} else if ((weights[2] ?? 0) > 0) {
-			this._consoleWeight = weights[2] ?? this._consoleWeight;
+			if (consoleWeight <= 0) weights[2] = this._consoleWeight;
+		} else if (consoleWeight > 0) {
+			this._consoleWeight = consoleWeight;
 			weights[2] = 0;
 		} else return;
 		split.SetWeights(weights);
