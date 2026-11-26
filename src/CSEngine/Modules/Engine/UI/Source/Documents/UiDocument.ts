@@ -15,7 +15,7 @@ import type { LayoutNode, UiLayout } from "./Layout";
 import type { UiScript, UiScriptRegistry } from "./UiScript";
 import { BuiltInWidgets, WidgetType, type WidgetRegistry } from "./Widgets";
 
-export interface UiDocumentOptions {
+export interface FUiDocumentOptions {
 	/** Scripts the layout may name. */
 	Scripts?: UiScriptRegistry | undefined;
 	/** Widget types the layout uses (built-ins by default). */
@@ -25,11 +25,11 @@ export interface UiDocumentOptions {
 	/** Values of its variables to start with instead of their defaults (what the game set before it showed). */
 	Variables?: Readonly<Record<string, GraphValue>>;
 	/** Where Navigate and Back of its graph and script go (the UiManager that shows it). */
-	Navigator?: UiNavigator;
+	Navigator?: IUiNavigator;
 }
 
 /** An app's screens: what a document navigates with (UiManager). */
-export interface UiNavigator {
+export interface IUiNavigator {
 	Navigate(id: string): unknown;
 	Back(): unknown;
 }
@@ -108,7 +108,7 @@ export class UiDocument {
 	public readonly Widgets: WidgetRegistry;
 	public readonly Scripts: UiScriptRegistry | null;
 	public readonly Dialogs: DialogService | null;
-	public readonly Navigator: UiNavigator | null;
+	public readonly Navigator: IUiNavigator | null;
 	/**
 	 * The document's variables (its graph declares them): reactive, so the graph, scripts and views follow them at once.
 	 * Write them with SetVariable, which reads a value as the variable's kind.
@@ -129,7 +129,7 @@ export class UiDocument {
 	private _result: DialogResult | null = null;
 	private readonly _graph: GraphRunner | null = null;
 
-	public constructor(public readonly Layout: UiLayout, options: UiDocumentOptions = {}) {
+	public constructor(public readonly Layout: UiLayout, options: FUiDocumentOptions = {}) {
 		this.Widgets = options.Widgets ?? BuiltInWidgets;
 		this.Scripts = options.Scripts ?? null;
 		this.Dialogs = options.Dialogs ?? null;
@@ -484,3 +484,9 @@ function WidgetValue(controller: object): GraphValue {
 	if (typeof control.SelectedIndex === "number") return control.SelectedIndex;
 	return control.Label ?? "";
 }
+
+/** @deprecated Use FUiDocumentOptions. */
+export type { FUiDocumentOptions as UiDocumentOptions };
+
+/** @deprecated Use IUiNavigator. */
+export type { IUiNavigator as UiNavigator };

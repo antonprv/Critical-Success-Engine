@@ -8,8 +8,8 @@ import { EventHub } from "../Core/EventHub";
 import { EnsureQuasar } from "../Quasar/QuasarRuntime";
 import { BuiltInWidgets, IsValidProp, KindCheck, PropKind, type PropDefinition, type PropValue, type WidgetRegistry } from "./Widgets";
 import { IsJson } from "./Json";
-import type { ComponentBundle } from "./ComponentBundle";
-export type { ComponentBundle } from "./ComponentBundle";
+import type { FComponentBundle } from "./ComponentBundle";
+export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
 
 type UiProp = { label?: string; kind?: PropKind; choices?: string[]; };
 type ProjectVue = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | UiProp | boolean; }>; emits?: string[] | Record<string, unknown>; };
@@ -73,7 +73,7 @@ export function ProjectWidgets(components: Record<string, unknown>, quasar = fal
 }
 
 /** Executes only project-authored modules; Node and arbitrary bare package imports are not available to a renderer. */
-export async function LoadComponentBundle(bundle: ComponentBundle): Promise<{ Widgets: WidgetRegistry; Dispose(): void; }> {
+export async function LoadComponentBundle(bundle: FComponentBundle): Promise<{ Widgets: WidgetRegistry; Dispose(): void; }> {
 	const widgets = BuiltInWidgets.Extend();
 	const cache = new Map<string, { exports: Record<string, unknown>; }>();
 	const needsQuasar = Object.values(bundle.Modules).some((code) => /require\(["']quasar["']\)/.test(code));

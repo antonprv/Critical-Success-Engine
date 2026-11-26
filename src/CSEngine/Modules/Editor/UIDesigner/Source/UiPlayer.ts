@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type UiLayout, type ComponentBundle, type WidgetRegistry } from "@cse/ui";
+import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type UiLayout, type FComponentBundle, type WidgetRegistry } from "@cse/ui";
 
 /** Options for a layout run outside the designer canvas (Play / the embedded player view). */
 export interface FPlayerDocumentOptions {
@@ -25,7 +25,7 @@ export function BuildPlayerDocument(layout: UiLayout, options: FPlayerDocumentOp
 
 /** Payload the desktop host needs to open the embedded player view. */
 export interface FPlayerLaunch {
-	components?: ComponentBundle;
+	components?: FComponentBundle;
 	layout: string;
 	theme: unknown;
 	bounds: { x: number; y: number; width: number; height: number; };
@@ -38,7 +38,7 @@ export interface FPlayerLaunch {
 /** Fits either player host to the rendered canvas and preserves the logical viewport. */
 export function BuildPlayerLaunch(
 	stage: Element, frame: Element | null,
-	{ components, ...payload }: Omit<FPlayerLaunch, "bounds" | "components"> & { components?: ComponentBundle | undefined },
+	{ components, ...payload }: Omit<FPlayerLaunch, "bounds" | "components"> & { components?: FComponentBundle | undefined },
 ): FPlayerLaunch {
 	const fitted = frame?.getBoundingClientRect();
 	const rect = fitted && fitted.width > 0 ? fitted : stage.getBoundingClientRect();

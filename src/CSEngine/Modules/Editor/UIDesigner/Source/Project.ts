@@ -3,7 +3,7 @@
 
 import type { ICodeHost } from "./Code/CodeSession";
 import { reactive } from "vue";
-import type { ComponentBundle, ToolTheme, UiManifestEntry } from "@cse/ui";
+import type { FComponentBundle, ToolTheme, UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import type { IPlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
@@ -12,7 +12,7 @@ export interface FDesignerProject { Name: string; File: string; Documents: UiMan
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
 export interface IDesignerApi extends Partial<IPlayerHostApi> {
-	Components?(file: string): Promise<ComponentBundle>;
+	Components?(file: string): Promise<FComponentBundle>;
 	Open(file: string): Promise<FDesignerProject>;
 	Read(file: string, id: string): Promise<string>;
 	IdProblem(file: string, id: string): Promise<string | null>;

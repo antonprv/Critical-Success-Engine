@@ -6,7 +6,7 @@ import { MessageBoxButtons, MessageBoxController, MessageBoxIcon, type MessageBo
 import { UseControl } from "../Core/UseControl";
 import type { DialogResult } from "./DialogResult";
 import type { UiLayout } from "./Layout";
-import { UiDocument, type UiDocumentOptions } from "./UiDocument";
+import { UiDocument, type FUiDocumentOptions } from "./UiDocument";
 import { TaskCompletionSource, type Task } from "@cse/task";
 
 export { DialogResult, DialogResults } from "./DialogResult";
@@ -26,7 +26,7 @@ export class DialogService {
 	public readonly Open: OpenDialog[] = reactive([]);
 	private _nextId = 1;
 
-	public ShowDialog(layout: UiLayout, options: UiDocumentOptions = {}): Task<DialogResult> {
+	public ShowDialog(layout: UiLayout, options: FUiDocumentOptions = {}): Task<DialogResult> {
 		const closed = new TaskCompletionSource<DialogResult>();
 		const document = new UiDocument(layout, { ...options, Dialogs: this });
 		const entry = this.PushInternal({ Document: document, MessageBox: null });

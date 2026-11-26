@@ -8,7 +8,7 @@ import type { GraphValue } from "./Graph";
 import { DialogService } from "./Dialogs";
 import { ParseLayout, type UiLayout } from "./Layout";
 import type { UiManifest } from "./UiManifest";
-import { UiDocument, type UiNavigator } from "./UiDocument";
+import { UiDocument, type IUiNavigator } from "./UiDocument";
 import type { UiScriptRegistry } from "./UiScript";
 import type { WidgetRegistry } from "./Widgets";
 import { Task } from "@cse/task";
@@ -167,7 +167,7 @@ export class UiManager {
 
 	private DocumentOptionsInternal() {
 		const { Scripts, Widgets } = this._options;
-		return { Dialogs: this.Dialogs, Navigator: this as UiNavigator, ...(Scripts ? { Scripts } : {}), ...(Widgets ? { Widgets } : {}) };
+		return { Dialogs: this.Dialogs, Navigator: this as IUiNavigator, ...(Scripts ? { Scripts } : {}), ...(Widgets ? { Widgets } : {}) };
 	}
 
 	private async LoadInternal(id: string): Promise<UiLayout> {
