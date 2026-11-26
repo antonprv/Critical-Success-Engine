@@ -51,7 +51,7 @@ namespace CSEngine.Bridge
 		// shared code: they were most of a call's cost.
 		private int _fastId;
 		private int _fastEntity;
-		private Contract? _fastContract;
+		private CSBridgeContract? _fastContract;
 		private object? _fastTarget;
 
 		/// <summary>What implements a contract (a type) in C# when TypeScript asks: on an entity, else the game's.</summary>
@@ -62,7 +62,7 @@ namespace CSEngine.Bridge
 
 		public object TypeScript( Type type, int entity = NoEntity )
 		{
-			Contract contract = Contracts.Of( type );
+			CSBridgeContract contract = Contracts.Of( type );
 			return contract.Proxy( new RemoteTarget( this, contract.Name, entity ) );
 		}
 
@@ -80,7 +80,7 @@ namespace CSEngine.Bridge
 				int id = args.Int();
 				int entity = args.Int();
 				int method = args.Int();
-				Contract contract = Contracts.Find( id ) ?? throw new BridgeException( $"C# doesn't know the contract {id} (is its .contract.cs in the project?)" );
+				CSBridgeContract contract = Contracts.Find( id ) ?? throw new BridgeException( $"C# doesn't know the contract {id} (is its .contract.cs in the project?)" );
 				object target = Resolver( contract.Type, entity )
 					?? throw new BridgeException( $"nothing in C# implements {contract.Name}{( entity == NoEntity ? "" : $" on entity {entity}" )} (a component, or a binding in an installer)" );
 				// the arguments are read whole before the result is written over them
@@ -108,7 +108,7 @@ namespace CSEngine.Bridge
 				int entity = (int)slot[ 1 ];
 				int method = (int)slot[ 2 ];
 				int count = (int)slot[ 3 ];
-				Contract contract;
+				CSBridgeContract contract;
 				object target;
 				if ( _fastContract is not null && id == _fastId && entity == _fastEntity )
 				{

@@ -178,17 +178,17 @@ namespace CSEngine
 
 		private void ExecuteInternal( ref SlotReader reader )
 		{
-			Command command = (Command)reader.Int();
+			EScriptCommand command = (EScriptCommand)reader.Int();
 			switch ( command )
 			{
-			case Command.Create:
+			case EScriptCommand.Create:
 				int created = reader.Int();
 				int entityId = reader.Int();
 				string entityName = reader.String();
 				string className = reader.String();
 				CreateInternal( created, entityId, entityName, className, MessageMapper.ReadValue( ref reader ) as IDictionary<string, object?> );
 				break;
-			case Command.Lifecycle:
+			case EScriptCommand.Lifecycle:
 				int target = reader.Int();
 				Lifecycle lifecycle = (Lifecycle)reader.Int();
 				WithInternal( target, component =>
@@ -203,11 +203,11 @@ namespace CSEngine
 					}
 				} );
 				break;
-			case Command.Hook:
+			case EScriptCommand.Hook:
 				Hook hook = (Hook)reader.Int();
 				RunHookInternal( hook, reader.Float() );
 				break;
-			case Command.Event:
+			case EScriptCommand.Event:
 				int listener = reader.Int();
 				OverlapEvent kind = (OverlapEvent)reader.Int();
 				int otherId = reader.Int();
@@ -231,7 +231,7 @@ namespace CSEngine
 					}
 				} );
 				break;
-			case Command.Enabled:
+			case EScriptCommand.Enabled:
 				int toggled = reader.Int();
 				bool enabled = reader.Bool();
 				WithInternal( toggled, component =>
@@ -247,7 +247,7 @@ namespace CSEngine
 					}
 				} );
 				break;
-			case Command.Destroy:
+			case EScriptCommand.Destroy:
 				int id = reader.Int();
 				WithInternal( id, component => component.OnDestroy() );
 				if ( _components.Remove( id, out Component? removed ) )
@@ -262,7 +262,7 @@ namespace CSEngine
 					}
 				}
 				break;
-			case Command.Transforms:
+			case EScriptCommand.Transforms:
 				for ( int count = reader.Int(); count > 0; count-- )
 				{
 					int entity = reader.Int();
@@ -270,10 +270,10 @@ namespace CSEngine
 					Engine.World.Get( entity )?.Transform.Set( position, reader.Quaternion() );
 				}
 				break;
-			case Command.Stream:
+			case EScriptCommand.Stream:
 				_fromTypeScript!( reader.Batch() );
 				break;
-			case Command.Input:
+			case EScriptCommand.Input:
 				Input input = Engine.Input;
 				input.Down = StringsInternal( ref reader );
 				input.Pressed = StringsInternal( ref reader );
@@ -286,7 +286,7 @@ namespace CSEngine
 				float moveX = reader.Float();
 				input.MoveVector = new Vector2( moveX, reader.Float() );
 				break;
-			case Command.Time:
+			case EScriptCommand.Time:
 				Engine.Time.Elapsed = reader.Number();
 				Engine.Time.FrameCount = (long)reader.Number();
 				Engine.Time.PhysicsStepCount = (long)reader.Number();

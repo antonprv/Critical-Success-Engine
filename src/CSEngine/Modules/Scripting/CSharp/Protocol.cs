@@ -27,7 +27,7 @@ namespace CSEngine
 	// Results, each a count and its items: transforms (8 numbers), stream batches (embedded), toasts, hud (key, text),
 	// logs (level, text), destroyed entities, errors (component, message).
 
-	internal enum Command
+	internal enum EScriptCommand
 	{
 		Create,
 		Lifecycle,
@@ -82,7 +82,7 @@ namespace CSEngine
 
 		public CommandWriter Create( int component, int entity, string entityName, string className, IDictionary<string, object?>? fields )
 		{
-			BeginInternal( Command.Create );
+			BeginInternal( EScriptCommand.Create );
 			_writer.Number( component );
 			_writer.Number( entity );
 			_writer.String( entityName );
@@ -93,7 +93,7 @@ namespace CSEngine
 
 		public CommandWriter Lifecycle( int component, Lifecycle kind )
 		{
-			BeginInternal( Command.Lifecycle );
+			BeginInternal( EScriptCommand.Lifecycle );
 			_writer.Number( component );
 			_writer.Number( (int)kind );
 			return this;
@@ -101,7 +101,7 @@ namespace CSEngine
 
 		public CommandWriter Hook( Hook hook, float dt )
 		{
-			BeginInternal( Command.Hook );
+			BeginInternal( EScriptCommand.Hook );
 			_writer.Number( (int)hook );
 			_writer.Number( dt );
 			return this;
@@ -109,7 +109,7 @@ namespace CSEngine
 
 		public CommandWriter Event( int component, OverlapEvent kind, int other, string otherName )
 		{
-			BeginInternal( Command.Event );
+			BeginInternal( EScriptCommand.Event );
 			_writer.Number( component );
 			_writer.Number( (int)kind );
 			_writer.Number( other );
@@ -119,7 +119,7 @@ namespace CSEngine
 
 		public CommandWriter Enabled( int component, bool enabled )
 		{
-			BeginInternal( Command.Enabled );
+			BeginInternal( EScriptCommand.Enabled );
 			_writer.Number( component );
 			_writer.Bool( enabled );
 			return this;
@@ -127,14 +127,14 @@ namespace CSEngine
 
 		public CommandWriter Destroy( int component )
 		{
-			BeginInternal( Command.Destroy );
+			BeginInternal( EScriptCommand.Destroy );
 			_writer.Number( component );
 			return this;
 		}
 
 		public CommandWriter Transforms( params (int Entity, Vector3 Position, Quaternion Rotation)[] transforms )
 		{
-			BeginInternal( Command.Transforms );
+			BeginInternal( EScriptCommand.Transforms );
 			_writer.Number( transforms.Length );
 			foreach ( (int entity, Vector3 position, Quaternion rotation) in transforms )
 			{
@@ -148,14 +148,14 @@ namespace CSEngine
 		/// <summary>A DataStream batch on its own (SlotWriter.ToBatch), embedded.</summary>
 		public CommandWriter Stream( SlotAreas batch )
 		{
-			BeginInternal( Command.Stream );
+			BeginInternal( EScriptCommand.Stream );
 			_writer.Append( batch );
 			return this;
 		}
 
 		public CommandWriter Input( string[] down, string[] justPressed, Dictionary<string, double> values, double moveX, double moveY )
 		{
-			BeginInternal( Command.Input );
+			BeginInternal( EScriptCommand.Input );
 			StringsInternal( down );
 			StringsInternal( justPressed );
 			_writer.Number( values.Count );
@@ -171,7 +171,7 @@ namespace CSEngine
 
 		public CommandWriter Time( double elapsed, long frameCount, long physicsStepCount )
 		{
-			BeginInternal( Command.Time );
+			BeginInternal( EScriptCommand.Time );
 			_writer.Number( elapsed );
 			_writer.Number( frameCount );
 			_writer.Number( physicsStepCount );
@@ -185,7 +185,7 @@ namespace CSEngine
 			return _writer.Areas;
 		}
 
-		private void BeginInternal( Command command )
+		private void BeginInternal( EScriptCommand command )
 		{
 			_writer.Number( (int)command );
 			_count++;

@@ -33,9 +33,9 @@ namespace CSEngine.Bridge
 	/// <summary>The contracts both languages know (each registered by its generated code).</summary>
 	public static class Contracts
 	{
-		private static readonly Dictionary<string, Contract> _byName = new();
-		private static readonly Dictionary<Type, Contract> _byType = new();
-		private static readonly Dictionary<int, Contract> _byId = new();
+		private static readonly Dictionary<string, CSBridgeContract> _byName = new();
+		private static readonly Dictionary<Type, CSBridgeContract> _byType = new();
+		private static readonly Dictionary<int, CSBridgeContract> _byId = new();
 
 		/// <summary>
 		/// Registers a contract: its name, how to call the other side, how to run the other side's calls (and its fast
@@ -46,10 +46,10 @@ namespace CSEngine.Bridge
 			FastDispatcher<object>? fastObject = fast is null
 				? null
 				: ( object target, int method, ReadOnlySpan<double> args, out double result ) => fast( (T)target, method, args, out result );
-			Contract contract = new( name, typeof( T ), target => proxy( target ),
+			CSBridgeContract contract = new( name, typeof( T ), target => proxy( target ),
 				( object target, int method, ref SlotReader args, SlotWriter result ) => dispatch( (T)target, method, ref args, result ),
 				fastObject );
-			if ( _byId.TryGetValue( contract.Id, out Contract? same ) && same.Name != name )
+			if ( _byId.TryGetValue( contract.Id, out CSBridgeContract? same ) && same.Name != name )
 			{
 				throw new BridgeException( $"The contracts {same.Name} and {name} have the same id: rename one" );
 			}
@@ -58,9 +58,9 @@ namespace CSEngine.Bridge
 			_byId[ contract.Id ] = contract;
 		}
 
-		internal static Contract? Find( string name ) => _byName.GetValueOrDefault( name );
+		internal static CSBridgeContract? Find( string name ) => _byName.GetValueOrDefault( name );
 
-		internal static Contract? Find( int id ) => _byId.GetValueOrDefault( id );
+		internal static CSBridgeContract? Find( int id ) => _byId.GetValueOrDefault( id );
 
 		/// <summary>
 		/// A contract's number in a fast call: FNV-1a over its name's UTF-16 units, the same in TypeScript (Bridge.ts
@@ -76,14 +76,14 @@ namespace CSEngine.Bridge
 			return unchecked((int)hash);
 		}
 
-		internal static Contract Of( Type type ) =>
+		internal static CSBridgeContract Of( Type type ) =>
 			_byType.GetValueOrDefault( type )
 			?? throw new BridgeException( $"{type.Name} is not a contract both languages know: declare it in a .contract file" );
 	}
 
-	internal sealed class Contract
+	internal sealed class CSBridgeContract
 	{
-		public Contract( string name, Type type, Func<RemoteTarget, object> proxy, Dispatcher<object> dispatch, FastDispatcher<object>? fast )
+		public CSBridgeContract( string name, Type type, Func<RemoteTarget, object> proxy, Dispatcher<object> dispatch, FastDispatcher<object>? fast )
 		{
 			Name = name;
 			Id = Contracts.IdOf( name );
