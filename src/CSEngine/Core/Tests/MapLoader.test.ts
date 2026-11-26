@@ -2,6 +2,8 @@ import { Task } from "@cse/task";
 import { ContainerBuilder } from "@cse/di";
 import { afterEach, expect, it, vi } from "vitest";
 import { CSMapLoader } from "../Source/Engine/Scenes/CSMapLoader";
+import { CompileMapDocument } from
+	"../Source/Engine/Scenes/CompiledMapDocument";
 import { IMapLoader } from "../Source/Engine/DI/Contracts";
 import { EngineInstaller } from "../Source/Engine/DI/EngineInstaller";
 import type { EngineContext } from "../Source/Engine/Core/EngineContext";
@@ -24,7 +26,10 @@ const Catalog = [{
 }];
 const BaseUrl = "https://game.example/game/";
 
-afterEach( () => vi.unstubAllGlobals() );
+afterEach( () => {
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+} );
 
 it(
 	"emits the glTF and locally referenced resources from authored maps",
@@ -202,5 +207,169 @@ it(
 		await expect( loader.Load( "unknown" ) ).rejects
 			.toThrow( "Unknown map" );
 		container.Dispose();
+	},
+);
+
+it(
+	"rejects an expired map and ignores the retired worker after retry",
+	async () => {
+		vi.useFakeTimers();
+		const workers: Worker[] = [];
+		vi.stubGlobal( "Worker", class {
+			public onmessage: Worker["onmessage"] = null;
+
+			public terminate = vi.fn();
+
+			public postMessage = vi.fn();
+
+			public constructor() {
+				workers.push( this as unknown as Worker );
+			}
+		} );
+		const loader = new CSMapLoader( Catalog, BaseUrl );
+		const failed = expect( loader.Load( "arena" ) ).rejects
+			.toThrow( "Map \"arena\" did not finish loading" );
+
+		await vi.advanceTimersByTimeAsync( 30_000 );
+		await failed;
+		const [retired] = workers;
+		expect( retired!.terminate ).toHaveBeenCalledOnce();
+
+		const retry = loader.Load( "arena" );
+		const active = workers[1]!;
+		const deliver = ( worker: Worker, id: number ) => {
+			worker.onmessage!.call(
+				worker, { data: { id, map: MapDocument } } as MessageEvent,
+			);
+		};
+
+		deliver( retired!, 2 );
+		retired!.onmessageerror!.call( retired!, {} as MessageEvent );
+		deliver( active, 1 );
+		expect( active.terminate ).not.toHaveBeenCalled();
+		deliver( active, 2 );
+		await expect( retry ).resolves.toEqual( MapDocument );
+		expect( active.terminate ).toHaveBeenCalledOnce();
+		expect( vi.getTimerCount() ).toBe( 0 );
+	},
+);
+
+it.each( [
+	[ "worker error", "boot failed" ],
+	[ "worker error without a message", "Map worker failed" ],
+	[ "unreadable response", "Map worker returned unreadable data" ],
+] )( "rejects every pending map on %s", async ( failure, message ) => {
+	const worker = {
+		onerror: null as Worker["onerror"],
+		onmessageerror: null as Worker["onmessageerror"],
+		postMessage: vi.fn(),
+		terminate: vi.fn(),
+	};
+
+	vi.useFakeTimers();
+	vi.stubGlobal( "Worker", class {
+		public constructor() {
+			return worker;
+		}
+	} );
+	const loader = new CSMapLoader( Catalog, BaseUrl );
+	const results = Promise.all( [
+		expect( loader.Load( "arena" ) ).rejects.toThrow( message ),
+		expect( loader.Load( "Arena" ) ).rejects.toThrow( message ),
+	] );
+
+	if ( failure === "unreadable response" ) {
+		worker.onmessageerror!.call( worker as unknown as Worker,
+			{} as MessageEvent );
+	}
+	else {
+		worker.onerror!.call( worker as unknown as Worker, {
+			message: failure === "worker error" ? message : "",
+		} as ErrorEvent );
+	}
+	await results;
+	expect( worker.terminate ).toHaveBeenCalledOnce();
+	expect( vi.getTimerCount() ).toBe( 0 );
+} );
+
+it(
+	"rejects ambiguous names, dispatch failures and mismatched map IDs",
+	async () => {
+		const worker = {
+			onmessage: null as Worker["onmessage"],
+			postMessage: vi.fn().mockImplementationOnce( () => {
+				throw new Error( "Dispatch refused" );
+			} ),
+			terminate: vi.fn(),
+		};
+
+		vi.stubGlobal( "Worker", class {
+			public constructor() {
+				return worker;
+			}
+		} );
+		const loader = new CSMapLoader( [
+			Catalog[0]!, { ...Catalog[0]!, id: "other" },
+		], BaseUrl );
+
+		await expect( loader.Load( "Arena" ) ).rejects.toThrow( /Ambiguous/ );
+		expect( worker.postMessage ).not.toHaveBeenCalled();
+		await expect( loader.Load( "arena" ) ).rejects
+			.toThrow( "Dispatch refused" );
+		expect( worker.terminate ).toHaveBeenCalledOnce();
+
+		const reply = expect( loader.Load( "arena" ) ).rejects
+			.toThrow( "Expected map \"arena\", found \"other\"" );
+
+		worker.onmessage!.call( worker as unknown as Worker, {
+			data: { id: 2, map: { ...MapDocument, id: "other" } },
+		} as MessageEvent );
+		await reply;
+		expect( worker.terminate ).toHaveBeenCalledTimes( 2 );
+	},
+);
+
+it(
+	"decodes both map formats and reports fetch and decode failures from the "
+		+ "worker",
+	async () => {
+		const scope = {
+			onmessage: null as ( ( event: MessageEvent ) => Promise<void> )
+				| null,
+			postMessage: vi.fn(),
+		};
+		const json = JSON.stringify( MapDocument );
+		const fetch = vi.fn()
+			.mockResolvedValueOnce( new Response( json ) )
+			.mockResolvedValueOnce(
+				new Response( Uint8Array.from( CompileMapDocument( json ) ) ),
+			)
+			.mockResolvedValueOnce( new Response( "", { status: 404 } ) )
+			.mockResolvedValueOnce( new Response( "{" ) )
+			.mockRejectedValueOnce( "Connection lost" );
+
+		vi.stubGlobal( "self", scope );
+		vi.stubGlobal( "fetch", fetch );
+		await import( "../Source/Workers/MapLoaderWorker" );
+
+		const paths = [
+			"arena.csemap", "arena.csemapbin?rev=1", "missing.csemap",
+			"invalid.csemap", "offline.csemap",
+		];
+
+		for ( const [id, path] of paths.entries() ) {
+			await scope.onmessage!(
+				{ data: { id, url: BaseUrl + path } } as MessageEvent,
+			);
+		}
+		expect( fetch.mock.calls )
+			.toEqual( paths.map( ( path ) => [BaseUrl + path] ) );
+		expect( scope.postMessage.mock.calls ).toEqual( [
+			[{ id: 0, map: MapDocument }],
+			[{ id: 1, map: MapDocument }],
+			[{ id: 2, error: "Map fetch failed (HTTP 404)" }],
+			[{ id: 3, error: expect.any( String ) }],
+			[{ id: 4, error: "Connection lost" }],
+		] );
 	},
 );
