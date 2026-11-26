@@ -112,19 +112,19 @@ namespace CSEngine.Messaging
 		/// <summary>Messages posted and not flushed yet.</summary>
 		public int Pending => _count;
 
-		public int SubscriberCount( string tag ) => ListenersOf( DataTag.IdOf( tag ) )?.Live ?? 0;
+		public int SubscriberCount( string tag ) => ListenersOfInternal( DataTag.IdOf( tag ) )?.Live ?? 0;
 
 		/// <summary>Delivers <paramref name="value"/> now to the tag's subscribers (and, at the next Flush, to the other side's).</summary>
 		public void Publish<T>( DataTag<T> tag, T value )
 		{
-			Listeners? listeners = ListenersOf( tag.Id );
+			Listeners? listeners = ListenersOfInternal( tag.Id );
 			if ( listeners is not null && listeners.Live > 0 )
 			{
-				Deliver( listeners, value );
+				DeliverInternal( listeners, value );
 			}
 			if ( _remote.Contains( tag.Id ) )
 			{
-				Enqueue( Message, tag.Name, value );
+				EnqueueInternal( Message, tag.Name, value );
 			}
 		}
 
@@ -135,7 +135,7 @@ namespace CSEngine.Messaging
 		{
 			if ( _count == _queueTags.Length )
 			{
-				GrowQueue();
+				GrowQueueInternal();
 			}
 			int index = ( _head + _count ) % _queueTags.Length;
 			_queueTags[ index ] = DataTag.IdOf( tag );
@@ -153,21 +153,21 @@ namespace CSEngine.Messaging
 				_queueValues[ _head ] = null;
 				_head = ( _head + 1 ) % _queueTags.Length;
 				_count--;
-				Listeners? listeners = ListenersOf( id );
+				Listeners? listeners = ListenersOfInternal( id );
 				if ( listeners is not null && listeners.Live > 0 )
 				{
-					DeliverBoxed( listeners, value );
+					DeliverBoxedInternal( listeners, value );
 				}
 				if ( _remote.Contains( id ) )
 				{
-					Enqueue( Message, DataTag.NameOf( id ), value );
+					EnqueueInternal( Message, DataTag.NameOf( id ), value );
 				}
 			}
 			if ( _link is not null && _outCount > 0 )
 			{
 				_out.Areas.Numbers[ 0 ] = _outCount;
 				_link.Send( _out );
-				ResetOut();
+				ResetOutInternal();
 			}
 		}
 
@@ -183,7 +183,7 @@ namespace CSEngine.Messaging
 			listeners.Live++;
 			if ( listeners.Live == 1 && _link is not null )
 			{
-				Enqueue( Announce, tag.Name, null );
+				EnqueueInternal( Announce, tag.Name, null );
 			}
 			// (a Subscription runs this once)
 			return new Subscription( () =>
@@ -205,7 +205,7 @@ namespace CSEngine.Messaging
 				}
 				if ( listeners.Live == 0 && _link is not null )
 				{
-					Enqueue( Withdraw, tag.Name, null );
+					EnqueueInternal( Withdraw, tag.Name, null );
 				}
 			} );
 		}
@@ -223,12 +223,12 @@ namespace CSEngine.Messaging
 		public void Connect( IStreamLink link )
 		{
 			_link = link;
-			link.OnReceive( Receive );
+			link.OnReceive( ReceiveInternal );
 			for ( int id = 0; id < _listeners.Length; id++ )
 			{
 				if ( _listeners[ id ] is { Live: > 0 } )
 				{
-					Enqueue( Announce, DataTag.NameOf( id ), null );
+					EnqueueInternal( Announce, DataTag.NameOf( id ), null );
 				}
 			}
 		}
@@ -237,10 +237,10 @@ namespace CSEngine.Messaging
 		{
 			_link = null;
 			_remote.Clear();
-			ResetOut();
+			ResetOutInternal();
 		}
 
-		private void ResetOut()
+		private void ResetOutInternal()
 		{
 			_out.Reset();
 			_out.Number( 0 );
@@ -273,9 +273,9 @@ namespace CSEngine.Messaging
 			}, receive => toB = receive ) );
 		}
 
-		private Listeners? ListenersOf( int id ) => id < _listeners.Length ? _listeners[ id ] : null;
+		private Listeners? ListenersOfInternal( int id ) => id < _listeners.Length ? _listeners[ id ] : null;
 
-		private void Deliver<T>( Listeners listeners, T value )
+		private void DeliverInternal<T>( Listeners listeners, T value )
 		{
 			List<Listener?> items = listeners.Items;
 			int length = items.Count;
@@ -308,11 +308,11 @@ namespace CSEngine.Messaging
 			}
 			finally
 			{
-				EndDelivery();
+				EndDeliveryInternal();
 			}
 		}
 
-		private void DeliverBoxed( Listeners listeners, object? value )
+		private void DeliverBoxedInternal( Listeners listeners, object? value )
 		{
 			List<Listener?> items = listeners.Items;
 			int length = items.Count;
@@ -333,11 +333,11 @@ namespace CSEngine.Messaging
 			}
 			finally
 			{
-				EndDelivery();
+				EndDeliveryInternal();
 			}
 		}
 
-		private void EndDelivery()
+		private void EndDeliveryInternal()
 		{
 			_delivering--;
 			if ( _delivering == 0 && _dirty.Count > 0 )
@@ -351,7 +351,7 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private void Enqueue( int kind, string name, object? value )
+		private void EnqueueInternal( int kind, string name, object? value )
 		{
 			_out.Number( kind );
 			_out.String( name );
@@ -362,7 +362,7 @@ namespace CSEngine.Messaging
 			_outCount++;
 		}
 
-		private void Receive( SlotReader reader )
+		private void ReceiveInternal( SlotReader reader )
 		{
 			try
 			{
@@ -382,10 +382,10 @@ namespace CSEngine.Messaging
 					case Message:
 						// from the other side: delivered here, never sent back
 						object? value = MessageMapper.ReadValue( ref reader );
-						Listeners? listeners = ListenersOf( id );
+						Listeners? listeners = ListenersOfInternal( id );
 						if ( listeners is not null && listeners.Live > 0 )
 						{
-							DeliverBoxed( listeners, value );
+							DeliverBoxedInternal( listeners, value );
 						}
 						break;
 					default:
@@ -399,7 +399,7 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private void GrowQueue()
+		private void GrowQueueInternal()
 		{
 			int capacity = _queueTags.Length * 2;
 			int[] tags = new int[ capacity ];
