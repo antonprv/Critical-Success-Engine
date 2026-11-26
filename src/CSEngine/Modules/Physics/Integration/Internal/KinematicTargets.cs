@@ -97,7 +97,7 @@ namespace Physics.Internal
 				Vector3 linear = ( target.Position - current.Position ) * inverseDt;
 				// q' = 0.5 w q  ->  w = 2 log( target * inverse( current ) ) / dt, the short way round
 				Quaternion delta = Quaternion.Concatenate( Quaternion.Conjugate( current.Orientation ), target.Orientation );
-				Vector3 angular = LogVector( delta ) * ( 2 * inverseDt );
+				Vector3 angular = LogVectorInternal( delta ) * ( 2 * inverseDt );
 				if ( linear == Vector3.Zero && angular == Vector3.Zero && body.Velocity.Linear == Vector3.Zero && body.Velocity.Angular == Vector3.Zero )
 				{
 					continue; // standing still: let it (and what rests on it) fall asleep
@@ -112,7 +112,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>The vector part of log(q) for a unit quaternion: axis * (angle / 2).</summary>
-		private static Vector3 LogVector( Quaternion q )
+		private static Vector3 LogVectorInternal( Quaternion q )
 		{
 			float sign = q.W < 0 ? -1 : 1;
 			Vector3 v = new Vector3( q.X, q.Y, q.Z ) * sign;

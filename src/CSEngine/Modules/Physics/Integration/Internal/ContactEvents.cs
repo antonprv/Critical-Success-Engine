@@ -89,7 +89,7 @@ namespace Physics.Internal
 		/// its record is reused without reading either side's data.</param>
 		public void Update( List<ContactPairKey> reported, CollidableView view, List<OverlapEvent> events, bool removals )
 		{
-			int reportedCount = Sorted( reported );
+			int reportedCount = SortedInternal( reported );
 			int capacity = _previousCount + reportedCount;
 			Grow( ref _nextKeys, capacity );
 			Grow( ref _nextPairs, capacity );
@@ -102,7 +102,7 @@ namespace Physics.Internal
 				if ( j == reportedCount || ( i < _previousCount && _previousKeys[ i ] < _reported[ j ] ) )
 				{
 					// Not reported any more: still touching while both sides sleep, else ended.
-					if ( Dormant( _previousKeys[ i ], _previousPairs[ i ], view ) )
+					if ( DormantInternal( _previousKeys[ i ], _previousPairs[ i ], view ) )
 					{
 						Keep( _previousKeys[ i ], _previousPairs[ i ] );
 					}
@@ -145,7 +145,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>The reported pairs as sorted, distinct keys in <see cref="_reported"/>; returns how many.</summary>
-		private int Sorted( List<ContactPairKey> reported )
+		private int SortedInternal( List<ContactPairKey> reported )
 		{
 			Grow( ref _reported, reported.Count );
 			for ( int k = 0; k < reported.Count; k++ )
@@ -236,7 +236,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>Both sides are still there, as the same collidables, and neither is awake: the contact holds.</summary>
-		private static bool Dormant( ulong key, Pair pair, CollidableView view )
+		private static bool DormantInternal( ulong key, Pair pair, CollidableView view )
 		{
 			CollidableReference a = CollidableView.FromPacked( (uint)( key >> 32 ) );
 			CollidableReference b = CollidableView.FromPacked( (uint)key );
