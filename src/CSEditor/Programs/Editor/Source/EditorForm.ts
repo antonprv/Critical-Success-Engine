@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Form, ProgramLook, SetProgramTheme, type ProgramTheme } from "@cse/program";
+import { Form, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
 	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
@@ -61,7 +61,7 @@ function RememberEditor(form: EditorForm): void {
 }
 
 /** Every tool theme, in the shared order. */
-export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
+export const Themes: { Label: string; Theme: FProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
 	Theme: { Kit: theme.Kit, Theme: theme.Theme, Tailwind: theme.Tailwind },
 }));

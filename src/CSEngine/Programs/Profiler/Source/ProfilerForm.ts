@@ -4,7 +4,7 @@
 import {
 	CpuCallees, CpuCallers, CpuFrame, CpuSubtree, TimerRelations, TimersInRange, type CpuTreeNode, type TraceReport,
 } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
-import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
+import { Form, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, type DataGridController,
 	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type MenuItem,
@@ -15,7 +15,7 @@ import {
 } from "./ProfilerModel";
 import { SymbolTable } from "./Symbols";
 
-export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
+export const Themes: { Label: string; Theme: FProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
 	Theme: { Kit: theme.Kit, Theme: theme.Theme, Tailwind: theme.Tailwind },
 }));

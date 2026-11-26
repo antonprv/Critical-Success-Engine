@@ -8,13 +8,13 @@ import { Application } from "./Application";
 import { BrowserNative, NativeOf, type IProgramNative } from "./Native";
 
 /** A program's look: the project's Ui.Theme (.cseproject); Quasar's own when it names none. */
-export interface ProgramTheme {
+export interface FProgramTheme {
 	Kit: string;
 	Theme: string;
 	Tailwind?: TailwindTheme;
 }
 
-export interface ProgramPage {
+export interface FProgramPage {
 	Components?: Record<string, unknown>;
 	ComponentsQuasar?: boolean;
 	/** The program's name (the project's): its settings' database, the window's first title. */
@@ -25,21 +25,21 @@ export interface ProgramPage {
 	/** The documents' text, by their path in the manifest. */
 	Documents: Readonly<Record<string, string>>;
 	Main: (args: string[]) => void | Promise<void>;
-	Theme?: ProgramTheme;
+	Theme?: FProgramTheme;
 	/** The window's native side (the desktop app's preload by default). */
 	Native?: IProgramNative;
 	/** Where settings are kept (IndexedDB, one database per program, by default). */
 	Storage?: StorageBackend;
 }
 
-export const DefaultProgramTheme: ProgramTheme = { Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } };
+export const DefaultProgramTheme: FProgramTheme = { Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } };
 
 /** The page's look, which a program changes on the fly (SetTheme). */
-const look = reactive<ProgramTheme>({ ...DefaultProgramTheme });
+const look = reactive<FProgramTheme>({ ...DefaultProgramTheme });
 let chromeNative: IProgramNative = new BrowserNative();
 
 /** The native surface behind the themed frame follows the kit's light or dark palette. */
-function ChromeOf(theme: ProgramTheme): { Color: string; Symbol: string; } {
+function ChromeOf(theme: FProgramTheme): { Color: string; Symbol: string; } {
 	const dark = theme.Kit !== WinKit.Classic && theme.Tailwind?.Dark === true;
 	if (theme.Kit === WinKit.Babylon) return dark ? { Color: "#222222", Symbol: "#f4f4f5" } : { Color: "#fafafa", Symbol: "#232323" };
 	if (theme.Kit === WinKit.Craft) return dark ? { Color: "#535353", Symbol: "#eeeeee" } : { Color: "#f0f0f0", Symbol: "#141414" };
@@ -49,12 +49,12 @@ function ChromeOf(theme: ProgramTheme): { Color: string; Symbol: string; } {
 }
 
 /** Changes the program's look without a restart (the template's theme switch). */
-export function SetProgramTheme(theme: ProgramTheme): void {
+export function SetProgramTheme(theme: FProgramTheme): void {
 	Object.assign(look, { Tailwind: undefined }, theme);
 	void chromeNative.SetChrome?.(ChromeOf(theme));
 }
 
-export function ProgramLook(): Readonly<ProgramTheme> {
+export function ProgramLook(): Readonly<FProgramTheme> {
 	return look;
 }
 
@@ -62,7 +62,7 @@ export function ProgramLook(): Readonly<ProgramTheme> {
  * Starts a program in a page: its documents in a UI manager drawn by WinUiHost in its theme, its settings, the
  * native side, then main(args). Returns the Vue app (the tests unmount it).
  */
-export async function StartProgram(mount: Element, page: ProgramPage): Promise<App> {
+export async function StartProgram(mount: Element, page: FProgramPage): Promise<App> {
 	const scripts = new UiScriptRegistry();
 	const manager = new UiManager({ ...(page.Components ? { Widgets: ProjectWidgets(page.Components, page.ComponentsQuasar) } : {}), Manifest: page.Manifest, Scripts: scripts, Load: async (path) => {
 		const text = page.Documents[path];
@@ -85,3 +85,9 @@ export async function StartProgram(mount: Element, page: ProgramPage): Promise<A
 	await Application.Start({ Manifest: page.Manifest, Manager: manager, Scripts: scripts, Native: native, Settings: settings }, page.Main);
 	return app;
 }
+
+/** @deprecated Use FProgramTheme. */
+export type { FProgramTheme as ProgramTheme };
+
+/** @deprecated Use FProgramPage. */
+export type { FProgramPage as ProgramPage };

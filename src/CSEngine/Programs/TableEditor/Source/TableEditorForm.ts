@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Access, Accesses, Severity, TableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
-import { Form, SetProgramTheme, type IProgramNative, type ProgramTheme } from "@cse/program";
+import { Form, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
 import { BridgeFileSystem, SolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
@@ -27,7 +27,7 @@ const Filters: Record<RowFilter, ((row: DataGridRow) => boolean) | null> = {
 	[RowFilter.Changed]: (row) => row.Modified === true,
 };
 
-export const Themes: { Label: string; Theme: ProgramTheme; }[] = ToolThemes.map((theme) => ({
+export const Themes: { Label: string; Theme: FProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
 	Theme: { Kit: theme.Kit, Theme: theme.Theme, Tailwind: theme.Tailwind },
 }));

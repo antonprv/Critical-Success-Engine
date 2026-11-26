@@ -20,7 +20,7 @@ import type { IProgramNative } from "./Native";
  * program's services. Closing the main form ends the program.
  */
 
-export type ApplicationEvents = {
+export type FApplicationEvents = {
 	/** The program starts: main(args) is about to run. */
 	startup: [args: string[]];
 	/** The program ends, with its exit code: settings are written after this. */
@@ -28,7 +28,7 @@ export type ApplicationEvents = {
 };
 
 /** What the page that hosts a program gives it (App/Main.ts in the desktop app, the tests). */
-export interface ProgramHost {
+export interface IProgramHost {
 	/** The program's documents (the manager's manifest: a form's class goes into its entry). */
 	Manifest: UiManifest;
 	Manager: UiManager;
@@ -41,8 +41,8 @@ export interface ProgramHost {
 export type FormClass = new () => Form;
 
 export class ProgramApplication {
-	public readonly Events = new EventHub<ApplicationEvents>();
-	private _host: ProgramHost | null = null;
+	public readonly Events = new EventHub<FApplicationEvents>();
+	private _host: IProgramHost | null = null;
 	private _args: string[] = [];
 	private _main: string | null = null;
 	private _exited = false;
@@ -51,13 +51,13 @@ export class ProgramApplication {
 	public get Args(): readonly string[] { return this._args; }
 	/** The Id of the main form's document (null before Run). */
 	public get MainForm(): string | null { return this._main; }
-	public get Host(): ProgramHost {
+	public get Host(): IProgramHost {
 		if (!this._host) throw new Error("The program has not started: Application.Start comes first (the program's page does it)");
 		return this._host;
 	}
 
 	/** The page starts the program: the services, then main(args). */
-	public async Start(host: ProgramHost, main: (args: string[]) => void | Promise<void>): Promise<void> {
+	public async Start(host: IProgramHost, main: (args: string[]) => void | Promise<void>): Promise<void> {
 		this._host = host;
 		this._exited = false;
 		this._main = null;
@@ -108,3 +108,9 @@ export class Form extends UiScript {
 	/** The system's dialogs and the files they pick. */
 	protected get Native(): IProgramNative { return Application.Host.Native; }
 }
+
+/** @deprecated Use FApplicationEvents. */
+export type { FApplicationEvents as ApplicationEvents };
+
+/** @deprecated Use IProgramHost. */
+export type { IProgramHost as ProgramHost };

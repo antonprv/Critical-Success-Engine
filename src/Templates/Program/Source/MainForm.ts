@@ -2,12 +2,12 @@
 // events, its texts from the translation tables (Resources/*.cstables), the
 // program's settings, the system's open dialog.
 
-import { Form, SetProgramTheme, type ProgramTheme } from "@cse/program";
+import { Form, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import type { ComboBoxController, TextBoxController } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
 
 /** The looks the theme box offers. */
-const Themes: { Label: string; Theme: ProgramTheme; }[] = [
+const Themes: { Label: string; Theme: FProgramTheme; }[] = [
 	{ Label: "Quasar", Theme: { Kit: "quasar", Theme: "xp-blue" } },
 	{
 		Label: "Quasar (dark)",

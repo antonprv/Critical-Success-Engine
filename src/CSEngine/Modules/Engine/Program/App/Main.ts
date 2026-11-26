@@ -4,12 +4,12 @@
 // A program's page: the project's UI documents, its theme and its Program.ts (main), given by the build
 // (Build/BuildProgram.mjs: the alias @cse-project is the project's folder, __CSE_PROGRAM__ what its .cseproject says).
 import { ParseUiManifest } from "@cse/ui";
-import { StartProgram, type ProgramTheme } from "../Source/Index";
+import { StartProgram, type FProgramTheme } from "../Source/Index";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore - the project's own file, found through the build's alias
 import * as Entry from "@cse-project/Source/Program.ts";
 
-declare const __CSE_PROGRAM__: { Name: string; Manifest: string; Theme?: ProgramTheme; ComponentsQuasar?: boolean; };
+declare const __CSE_PROGRAM__: { Name: string; Manifest: string; Theme?: FProgramTheme; ComponentsQuasar?: boolean; };
 
 // Every document of the project, by its path from the project's folder; the manifest names them from its own folder.
 const files = import.meta.glob("@cse-project/Content/**/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
