@@ -49,22 +49,22 @@ namespace CSEngine.DI
 		public abstract void InstallBindings( ContainerBuilder builder );
 	}
 
-	internal enum Lifetime
+	internal enum EBindingLifetime
 	{
 		Single,
 		Transient,
 	}
 
-	internal sealed class Binding
+	internal sealed class CSBinding
 	{
-		public Binding( Type contract )
+		public CSBinding( Type contract )
 		{
 			Contract = contract;
 		}
 
 		public Type Contract { get; }
 
-		public Lifetime Lifetime = Lifetime.Single;
+		public EBindingLifetime Lifetime = EBindingLifetime.Single;
 		public bool Eager;
 		public Func<Container, object>? Make;
 
@@ -77,9 +77,9 @@ namespace CSEngine.DI
 	/// <summary><c>builder.Bind&lt;IScore&gt;()</c>: where it comes from, then how long it lives.</summary>
 	public sealed class BindingBuilder<T> where T : class
 	{
-		private readonly Binding _binding;
+		private readonly CSBinding _binding;
 
-		internal BindingBuilder( Binding binding )
+		internal BindingBuilder( CSBinding binding )
 		{
 			_binding = binding;
 		}
@@ -109,21 +109,21 @@ namespace CSEngine.DI
 		/// <summary>One instance for the container, made when first resolved (the default).</summary>
 		public BindingBuilder<T> AsSingle()
 		{
-			_binding.Lifetime = Lifetime.Single;
+			_binding.Lifetime = EBindingLifetime.Single;
 			return this;
 		}
 
 		/// <summary>A new instance on every resolve.</summary>
 		public BindingBuilder<T> AsTransient()
 		{
-			_binding.Lifetime = Lifetime.Transient;
+			_binding.Lifetime = EBindingLifetime.Transient;
 			return this;
 		}
 
 		/// <summary>One instance, made (and its Initialize() called) when the container is built.</summary>
 		public BindingBuilder<T> NonLazy()
 		{
-			_binding.Lifetime = Lifetime.Single;
+			_binding.Lifetime = EBindingLifetime.Single;
 			_binding.Eager = true;
 			return this;
 		}
@@ -132,7 +132,7 @@ namespace CSEngine.DI
 	/// <summary>Collects bindings, then builds the container.</summary>
 	public sealed class ContainerBuilder
 	{
-		private readonly List<Binding> _bindings = new();
+		private readonly List<CSBinding> _bindings = new();
 		private readonly HashSet<Type> _installed = new();
 
 		public BindingBuilder<T> Bind<T>() where T : class
@@ -141,7 +141,7 @@ namespace CSEngine.DI
 			{
 				throw new InvalidOperationException( $"{typeof( T ).Name} is bound twice" );
 			}
-			Binding binding = new( typeof( T ) );
+			CSBinding binding = new( typeof( T ) );
 			_bindings.Add( binding );
 			return new BindingBuilder<T>( binding );
 		}
@@ -162,7 +162,7 @@ namespace CSEngine.DI
 		/// <summary>The container (a child of <paramref name="parent"/>, which it falls back to).</summary>
 		public Container Build( Container? parent = null )
 		{
-			foreach ( Binding binding in _bindings )
+			foreach ( CSBinding binding in _bindings )
 			{
 				if ( binding.Make is null )
 				{
@@ -178,14 +178,14 @@ namespace CSEngine.DI
 	/// <summary>Resolves contracts: its own bindings, then its parent's.</summary>
 	public sealed class Container
 	{
-		private readonly Dictionary<Type, Binding> _bindings = new();
+		private readonly Dictionary<Type, CSBinding> _bindings = new();
 		private readonly Container? _parent;
 		private bool _bDisposed;
 
-		internal Container( List<Binding> bindings, Container? parent )
+		internal Container( List<CSBinding> bindings, Container? parent )
 		{
 			_parent = parent;
-			foreach ( Binding binding in bindings )
+			foreach ( CSBinding binding in bindings )
 			{
 				_bindings[ binding.Contract ] = binding;
 			}
@@ -206,14 +206,14 @@ namespace CSEngine.DI
 		public T? TryResolve<T>() where T : class => (T?)TryResolve( typeof( T ) );
 
 		public object? TryResolve( Type contract ) =>
-			TryFindBindingInternal( contract, out Container? container, out Binding? binding )
+			TryFindBindingInternal( contract, out Container? container, out CSBinding? binding )
 				? container!.ResolveBindingInternal( binding! ) : null;
 
 		/// <summary>Fills the object's [Inject] fields and properties (its base classes' too); returns it.</summary>
 		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = "Injected classes are the game's (a rooted assembly) or the engine's." )]
 		public T Inject<T>( T target ) where T : class
 		{
-			foreach ( Injection injection in Injection.Of( target.GetType() ) )
+			foreach ( CSInjection injection in CSInjection.Of( target.GetType() ) )
 			{
 				injection.Set( target, injection.Attribute.Resolve( this, injection.Type, target ) );
 			}
@@ -236,7 +236,7 @@ namespace CSEngine.DI
 				return;
 			}
 			_bDisposed = true;
-			foreach ( Binding binding in _bindings.Values )
+			foreach ( CSBinding binding in _bindings.Values )
 			{
 				if ( binding.Made && binding.Owned && binding.Instance is IDisposable disposable )
 				{
@@ -247,7 +247,7 @@ namespace CSEngine.DI
 
 		internal void MakeEager()
 		{
-			foreach ( Binding binding in _bindings.Values )
+			foreach ( CSBinding binding in _bindings.Values )
 			{
 				if ( binding.Eager && ResolveBindingInternal( binding ) is IInitializable initializable )
 				{
@@ -256,7 +256,7 @@ namespace CSEngine.DI
 			}
 		}
 
-		private bool TryFindBindingInternal( Type contract, out Container? outContainer, out Binding? outBinding )
+		private bool TryFindBindingInternal( Type contract, out Container? outContainer, out CSBinding? outBinding )
 		{
 			for ( Container? at = this; at is not null; at = at._parent )
 			{
@@ -271,13 +271,13 @@ namespace CSEngine.DI
 			return false;
 		}
 
-		private object ResolveBindingInternal( Binding binding )
+		private object ResolveBindingInternal( CSBinding binding )
 		{
 			if ( _bDisposed )
 			{
 				throw new InvalidOperationException( $"The container of {binding.Contract.Name} is disposed" );
 			}
-			if ( binding.Lifetime == Lifetime.Transient )
+			if ( binding.Lifetime == EBindingLifetime.Transient )
 			{
 				return binding.Make!( this );
 			}
@@ -291,15 +291,15 @@ namespace CSEngine.DI
 	}
 
 	/// <summary>A member a class injects: found once per class (its base classes' first), then set directly.</summary>
-	internal sealed class Injection
+	internal sealed class CSInjection
 	{
 		private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-		private static readonly Dictionary<Type, Injection[]> _cache = new();
+		private static readonly Dictionary<Type, CSInjection[]> _cache = new();
 
 		private readonly FieldInfo? _field;
 		private readonly PropertyInfo? _property;
 
-		private Injection( InjectAttribute attribute, FieldInfo? field, PropertyInfo? property )
+		private CSInjection( InjectAttribute attribute, FieldInfo? field, PropertyInfo? property )
 		{
 			Attribute = attribute;
 			_field = field;
@@ -326,28 +326,28 @@ namespace CSEngine.DI
 
 		[UnconditionalSuppressMessage( "Trimming", "IL2070", Justification = "Injected classes are the game's (a rooted assembly) or the engine's." )]
 		[UnconditionalSuppressMessage( "Trimming", "IL2075", Justification = "Injected classes are the game's (a rooted assembly) or the engine's." )]
-		public static Injection[] Of( Type type )
+		public static CSInjection[] Of( Type type )
 		{
-			if ( _cache.TryGetValue( type, out Injection[]? cached ) )
+			if ( _cache.TryGetValue( type, out CSInjection[]? cached ) )
 			{
 				return cached;
 			}
-			List<Injection> list = type.BaseType is null ? new() : new( Of( type.BaseType ) );
+			List<CSInjection> list = type.BaseType is null ? new() : new( Of( type.BaseType ) );
 			foreach ( FieldInfo field in type.GetFields( Members ) )
 			{
 				if ( field.GetCustomAttribute<InjectAttribute>( true ) is InjectAttribute attribute )
 				{
-					list.Add( new Injection( attribute, field, null ) );
+					list.Add( new CSInjection( attribute, field, null ) );
 				}
 			}
 			foreach ( PropertyInfo property in type.GetProperties( Members ) )
 			{
 				if ( property.GetCustomAttribute<InjectAttribute>( true ) is InjectAttribute attribute )
 				{
-					list.Add( new Injection( attribute, null, property ) );
+					list.Add( new CSInjection( attribute, null, property ) );
 				}
 			}
-			Injection[] result = list.ToArray();
+			CSInjection[] result = list.ToArray();
 			_cache[ type ] = result;
 			return result;
 		}
