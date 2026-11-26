@@ -9,7 +9,7 @@ using Xunit;
 namespace CSEngine.Scripting.Tests
 {
 	/// <summary>A component written the way a game's script is.</summary>
-	public sealed class Spinner : Component
+	public sealed class Spinner : CScriptComponent
 	{
 		public float Speed = 1;
 		public string Label { get; set; } = "";

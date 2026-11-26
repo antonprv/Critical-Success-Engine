@@ -3,6 +3,11 @@
 
 namespace CSEngine
 {
+	/// <summary>Base class for new C# script components.</summary>
+	public abstract class CScriptComponent : Component
+	{
+	}
+
 	/// <summary>
 	/// Base class of a component written in C#: the twin of the TypeScript Component (Core/Source/Engine/Core/
 	/// Component.ts), with the same hooks in the same order. Put it on an entity in a scene manifest with
