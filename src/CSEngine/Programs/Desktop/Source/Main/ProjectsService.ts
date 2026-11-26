@@ -6,18 +6,18 @@ import { homedir } from "node:os";
 import { extname, join } from "node:path";
 import { CreateProject, FindProject, ListProjects, ListTemplates, ProjectNameProblem, RegisterProject, UnregisterProject } from "../../../../Core/BuildTools/Projects.ts";
 
-export interface ProjectRow { Name: string; File: string; Template: string; Genre: string; LastOpened: string; Exists: boolean; }
-export interface TemplateRow { Name: string; Title: string; Description: string; Genre: string; }
+export interface FProjectRow { Name: string; File: string; Template: string; Genre: string; LastOpened: string; Exists: boolean; }
+export interface FTemplateRow { Name: string; Title: string; Description: string; Genre: string; }
 
 /** The project browser's work in the desktop app: the engine's project registry and templates (Core/BuildTools/Projects). */
 export class ProjectsService {
 	public constructor(private readonly _options: { Registry: string; TemplatesDirectory: string; Home?: string; }) {}
 
-	public List(): ProjectRow[] {
+	public List(): FProjectRow[] {
 		return ListProjects(this._options.Registry).map((p) => ({ Name: p.Name, File: p.File, Template: p.Template, Genre: p.Genre, LastOpened: p.LastOpened, Exists: p.Exists }));
 	}
 
-	public Templates(): TemplateRow[] {
+	public Templates(): FTemplateRow[] {
 		return ListTemplates(this._options.TemplatesDirectory).map((t) => ({ Name: t.Name, Title: t.Title, Description: t.Description, Genre: t.Genre }));
 	}
 
@@ -51,3 +51,9 @@ export class ProjectsService {
 
 	public Exists(file: string): boolean { return existsSync(file); }
 }
+
+/** @deprecated Use FProjectRow. */
+export type { FProjectRow as ProjectRow };
+
+/** @deprecated Use FTemplateRow. */
+export type { FTemplateRow as TemplateRow };

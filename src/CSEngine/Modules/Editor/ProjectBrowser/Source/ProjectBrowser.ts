@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { ButtonController, ComboBoxController, LabelController, ListViewController, TextBoxController, UiDocument, UiManager } from "@cse/ui";
-import type { BuildConfiguration, BuildPlatform, ProjectRow, ProjectsApi, RunMode, TemplateRow } from "./Api";
+import type { BuildConfiguration, BuildPlatform, FProjectRow, IProjectsApi, RunMode, FTemplateRow } from "./Api";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
 export const BrowserId = "ProjectBrowser";
@@ -41,19 +41,19 @@ type Combo = ComboBoxController<number>;
 /**
  * The project browser (its UI documents: ProjectBrowser and NewProject): the projects the engine and the tools know,
  * a new one from a template (by genre, as Unreal's), opening one in the editor or the UI Designer, forgetting one;
- * and the toolkit's themes. It talks to its host through a ProjectsApi.
+ * and the toolkit's themes. It talks to its host through a IProjectsApi.
  */
 export class ProjectBrowser {
-	private _projects: ProjectRow[] = [];
+	private _projects: FProjectRow[] = [];
 	private _picked = -1;
-	private _templates: TemplateRow[] = [];
-	private _shown: TemplateRow[] = [];
+	private _templates: FTemplateRow[] = [];
+	private _shown: FTemplateRow[] = [];
 	private _template = -1;
 	private _availability: Record<RunMode, boolean> | null = null;
 	private _building = false;
 
 	/** theme: the index (in ThemeChoices) of the theme the tools start in. */
-	public constructor(private readonly _manager: UiManager, private readonly _api: ProjectsApi, private readonly _wear: (theme: ThemeChoice) => void, private readonly _theme = 0) {}
+	public constructor(private readonly _manager: UiManager, private readonly _api: IProjectsApi, private readonly _wear: (theme: ThemeChoice) => void, private readonly _theme = 0) {}
 
 	public async Start(): Promise<void> {
 		const browser = await this._manager.Show(BrowserId);

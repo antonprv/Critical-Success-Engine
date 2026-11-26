@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** A project the engine and the tools know (the registry's entry, and whether its file is still there). */
-export interface ProjectRow {
+export interface FProjectRow {
 	Name: string;
 	File: string;
 	Template: string;
@@ -12,7 +12,7 @@ export interface ProjectRow {
 }
 
 /** A template a project starts from. */
-export interface TemplateRow {
+export interface FTemplateRow {
 	Name: string;
 	Title: string;
 	Description: string;
@@ -33,9 +33,9 @@ export type BuildPlatform = "Web" | "Windows" | "Linux";
 export const RunModes: readonly RunMode[] = ["dev", ...(["web", "windows", "linux"] as const).flatMap((platform) => (["dev", "test", "prod"] as const).map((configuration) => `${platform}:${configuration}` as const))];
 
 /** What the project browser asks of its host: the desktop app (over IPC), or the memory (a browser, tests). */
-export interface ProjectsApi {
-	List(): Promise<ProjectRow[]>;
-	Templates(): Promise<TemplateRow[]>;
+export interface IProjectsApi {
+	List(): Promise<FProjectRow[]>;
+	Templates(): Promise<FTemplateRow[]>;
 	/** Why a name can't be a project's (null: it can). */
 	NameProblem(name: string): Promise<string | null>;
 	/** Where new projects go unless the player chooses another folder. */
@@ -62,13 +62,13 @@ export interface ProjectsApi {
 
 /** The desktop app's preload puts its API here. */
 declare global {
-	interface Window { cse?: { projects?: ProjectsApi; }; }
+	interface Window { cse?: { projects?: IProjectsApi; }; }
 }
 
 const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** Projects in memory: the project browser in a plain browser (a preview), and its tests. Same naming rules as the engine's. */
-export class MemoryProjectsApi implements ProjectsApi {
+export class MemoryProjectsApi implements IProjectsApi {
 	public readonly Opened: string[] = [];
 	public readonly Edited: string[] = [];
 	public readonly Ran: { File: string; Mode: RunMode; }[] = [];
@@ -79,10 +79,10 @@ export class MemoryProjectsApi implements ProjectsApi {
 	/** What the "system dialog" answers next for a project file. */
 	public NextFile: string | null = null;
 
-	public constructor(private readonly _projects: ProjectRow[] = [], private readonly _templates: TemplateRow[] = [], private readonly _location = "/projects") {}
+	public constructor(private readonly _projects: FProjectRow[] = [], private readonly _templates: FTemplateRow[] = [], private readonly _location = "/projects") {}
 
-	public async List(): Promise<ProjectRow[]> { return this._projects.map((p) => ({ ...p })); }
-	public async Templates(): Promise<TemplateRow[]> { return this._templates.map((t) => ({ ...t })); }
+	public async List(): Promise<FProjectRow[]> { return this._projects.map((p) => ({ ...p })); }
+	public async Templates(): Promise<FTemplateRow[]> { return this._templates.map((t) => ({ ...t })); }
 	public async DefaultLocation(): Promise<string> { return this._location; }
 	public async PickFolder(): Promise<string | null> { return this.NextFolder; }
 	public async PickProjectFile(): Promise<string | null> { return this.NextFile; }
@@ -136,3 +136,12 @@ export class MemoryProjectsApi implements ProjectsApi {
 		return { Directory: `${file.slice(0, file.lastIndexOf("/"))}/Binaries/${platform}/${configuration}` };
 	}
 }
+
+/** @deprecated Use FProjectRow. */
+export type { FProjectRow as ProjectRow };
+
+/** @deprecated Use FTemplateRow. */
+export type { FTemplateRow as TemplateRow };
+
+/** @deprecated Use IProjectsApi. */
+export type { IProjectsApi as ProjectsApi };
