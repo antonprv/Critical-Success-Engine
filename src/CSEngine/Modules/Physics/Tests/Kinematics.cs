@@ -12,7 +12,7 @@ namespace Physics.Tests
 		private const uint All = uint.MaxValue;
 		private const float Dt = 1 / 60f;
 
-		private static PhysicsWorld World( out BodyHandle ball )
+		private static PhysicsWorld WorldInternal( out BodyHandle ball )
 		{
 			PhysicsWorld world = new PhysicsWorld( PhysicsWorldSettings.Default );
 			world.AddStatic( PhysicsTransform.FromPosition( new Vector3( 0, -1, 0 ) ), world.AddBoxShape( new Vector3( 100, 2, 100 ) ), All, All, 1 );
@@ -20,7 +20,7 @@ namespace Physics.Tests
 			return world;
 		}
 
-		private static void Drive( PhysicsWorld world, BodyHandle paddle, float fromX, float speed, int steps )
+		private static void DriveInternal( PhysicsWorld world, BodyHandle paddle, float fromX, float speed, int steps )
 		{
 			for ( int i = 0; i < steps; i++ )
 			{
@@ -33,28 +33,28 @@ namespace Physics.Tests
 		[Fact]
 		public void AMovingKinematicBodyPushesABodyThatFellAsleep()
 		{
-			using PhysicsWorld world = World( out BodyHandle ball );
+			using PhysicsWorld world = WorldInternal( out BodyHandle ball );
 			BodyHandle paddle = world.AddKinematicBody( PhysicsTransform.FromPosition( new Vector3( -3, 0.75f, 0 ) ), world.AddBoxShape( new Vector3( 1, 1.5f, 4 ) ), All, All, 3 );
-			Drive( world, paddle, -3, 0, 300 ); // standing still: everything falls asleep
+			DriveInternal( world, paddle, -3, 0, 300 ); // standing still: everything falls asleep
 			Assert.False( world.GetAwakeState( ball ) );
 
-			Drive( world, paddle, -3, 4, 90 ); // 6 m to the right, through the ball
+			DriveInternal( world, paddle, -3, 4, 90 ); // 6 m to the right, through the ball
 			Assert.True( world.GetBodyPose( ball ).Position.X > 1, $"the ball stayed at {world.GetBodyPose( ball ).Position}" );
 		}
 
 		[Fact]
 		public void AKinematicBodyToldTheSamePoseEveryStepStillFallsAsleep()
 		{
-			using PhysicsWorld world = World( out BodyHandle _ );
+			using PhysicsWorld world = WorldInternal( out BodyHandle _ );
 			BodyHandle platform = world.AddKinematicBody( PhysicsTransform.FromPosition( new Vector3( -3, 0.75f, 0 ) ), world.AddBoxShape( Vector3.One ), All, All, 3 );
-			Drive( world, platform, -3, 0, 300 );
+			DriveInternal( world, platform, -3, 0, 300 );
 			Assert.False( world.GetAwakeState( platform ) );
 		}
 
 		[Fact]
 		public void AVelocityWakesASleepingBodyAndAZeroOneDoesNot()
 		{
-			using PhysicsWorld world = World( out BodyHandle ball );
+			using PhysicsWorld world = WorldInternal( out BodyHandle ball );
 			for ( int i = 0; i < 300; i++ )
 			{
 				world.Step( Dt );

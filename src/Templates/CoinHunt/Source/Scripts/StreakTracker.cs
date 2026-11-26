@@ -54,9 +54,9 @@ public sealed class StreakTracker : Component, IStreaks
 	/// <summary>IStreaks, for TypeScript: the longest streak so far.</summary>
 	public int Best() => _best;
 
-	public override void Start() => Engine.Stream.Subscribe<CoinCollected>( "Coin.Collected", OnCoin );
+	public override void Start() => Engine.Stream.Subscribe<CoinCollected>( "Coin.Collected", OnCoinInternal );
 
-	private void OnCoin( CoinCollected coin )
+	private void OnCoinInternal( CoinCollected coin )
 	{
 		double now = Engine.Time.Elapsed;
 		_streak = now - _last <= StreakSeconds ? _streak + 1 : 1;

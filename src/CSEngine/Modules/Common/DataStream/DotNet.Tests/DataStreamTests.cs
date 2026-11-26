@@ -290,20 +290,20 @@ namespace CSEngine.Messaging.Tests
 			Assert.Equal( new double[] { 1, 0, 1 }, sent[ 0 ].Numbers );
 			Assert.Equal( "T", new string( sent[ 0 ].Chars ) );
 
-			receive!( Batch( 1, 0, "T" ) ); // the other side subscribes to T
+			receive!( BatchInternal( 1, 0, "T" ) ); // the other side subscribes to T
 			stream.Publish( "T", 7 );
 			stream.Flush();
 			// a message: kind 2, the tag, then the value's kind (1, a number) and the number
 			Assert.Equal( new double[] { 1, 2, 1, 1, 7 }, sent[ 1 ].Numbers );
-			receive( Batch( 1, 2, "T", 1, 9 ) );
+			receive( BatchInternal( 1, 2, "T", 1, 9 ) );
 			Assert.Equal( new[] { 7, 9 }, got );
-			receive( Batch( 1, 1, "T" ) ); // withdrawn
+			receive( BatchInternal( 1, 1, "T" ) ); // withdrawn
 			stream.Publish( "T", 8 );
 			stream.Flush();
 			Assert.Equal( 2, sent.Count );
 
-			Assert.Throws<FormatException>( () => receive( Batch( 1, 7, "T" ) ) );
-			Assert.Throws<FormatException>( () => receive( Batch( 1, 2, "T", 9 ) ) );
+			Assert.Throws<FormatException>( () => receive( BatchInternal( 1, 7, "T" ) ) );
+			Assert.Throws<FormatException>( () => receive( BatchInternal( 1, 2, "T", 9 ) ) );
 			stream.Disconnect();
 			stream.Subscribe<int>( "Z", _ => { } );
 			stream.Flush();
@@ -353,7 +353,7 @@ namespace CSEngine.Messaging.Tests
 		}
 
 		/// <summary>A batch written by hand: numbers and strings in order.</summary>
-		private static SlotReader Batch( params object[] items )
+		private static SlotReader BatchInternal( params object[] items )
 		{
 			SlotWriter writer = new( new SlotAreas() );
 			foreach ( object item in items )

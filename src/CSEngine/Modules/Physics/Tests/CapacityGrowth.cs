@@ -11,7 +11,7 @@ namespace Physics.Tests
 		private const int Count = 20_000;
 		private const uint All = uint.MaxValue;
 
-		private static Vector3 Position( int index ) => new Vector3( index % 512 * 2, 0, index / 512 * 2 );
+		private static Vector3 PositionInternal( int index ) => new Vector3( index % 512 * 2, 0, index / 512 * 2 );
 
 		[Fact]
 		public void StaticSpheresSurviveSeveralCapacityExpansions()
@@ -20,7 +20,7 @@ namespace Physics.Tests
 			ShapeHandle sphere = world.AddSphereShape( 0.3f );
 			for ( int i = 0; i < Count; i++ )
 			{
-				world.AddStatic( PhysicsTransform.FromPosition( Position( i ) ), sphere, All, All, i + 1 );
+				world.AddStatic( PhysicsTransform.FromPosition( PositionInternal( i ) ), sphere, All, All, i + 1 );
 			}
 			for ( int step = 0; step < 3; step++ )
 			{
@@ -28,7 +28,7 @@ namespace Physics.Tests
 			}
 			foreach ( int index in new[] { 0, 4095, 8192, Count - 1 } )
 			{
-				ShapeCastResult hit = world.SweepSphereCast( Position( index ) + Vector3.UnitY * 3,
+				ShapeCastResult hit = world.SweepSphereCast( PositionInternal( index ) + Vector3.UnitY * 3,
 					-Vector3.UnitY, 5, 0.1f, All, All );
 				Assert.True( hit.Hit );
 				Assert.Equal( index + 1, hit.HitOwnerId );
@@ -43,7 +43,7 @@ namespace Physics.Tests
 			BodyHandle[] handles = new BodyHandle[ Count ];
 			for ( int i = 0; i < Count; i++ )
 			{
-				handles[ i ] = world.AddDynamicBody( PhysicsTransform.FromPosition( Position( i ) ), sphere, 1, All, All, i + 1 );
+				handles[ i ] = world.AddDynamicBody( PhysicsTransform.FromPosition( PositionInternal( i ) ), sphere, 1, All, All, i + 1 );
 			}
 			for ( int step = 0; step < 3; step++ )
 			{
@@ -52,8 +52,8 @@ namespace Physics.Tests
 			foreach ( int index in new[] { 0, 4095, 8192, Count - 1 } )
 			{
 				Assert.True( world.BodyExists( handles[ index ] ) );
-				Assert.Equal( Position( index ), world.GetBodyPose( handles[ index ] ).Position );
-				ShapeCastResult hit = world.SweepSphereCast( Position( index ) + Vector3.UnitY * 3,
+				Assert.Equal( PositionInternal( index ), world.GetBodyPose( handles[ index ] ).Position );
+				ShapeCastResult hit = world.SweepSphereCast( PositionInternal( index ) + Vector3.UnitY * 3,
 					-Vector3.UnitY, 5, 0.1f, All, All );
 				Assert.True( hit.Hit );
 				Assert.Equal( index + 1, hit.HitOwnerId );

@@ -19,20 +19,20 @@ namespace Physics.Tests
 		private const float Cylinder = 1.0f;
 		private const float Stand = Radius + Cylinder / 2;
 
-		private static PhysicsTransform At( float x, float y, float z ) => PhysicsTransform.FromPosition( new Vector3( x, y, z ) );
+		private static PhysicsTransform AtInternal( float x, float y, float z ) => PhysicsTransform.FromPosition( new Vector3( x, y, z ) );
 
-		private static PhysicsWorld World()
+		private static PhysicsWorld WorldInternal()
 		{
 			PhysicsWorld world = new PhysicsWorld( new PhysicsWorldSettings( new Vector3( 0, -10, 0 ) ) );
-			world.AddStatic( At( 0, -1, 0 ), world.AddBoxShape( new Vector3( 100, 2, 100 ) ), All, All, 1 );
+			world.AddStatic( AtInternal( 0, -1, 0 ), world.AddBoxShape( new Vector3( 100, 2, 100 ) ), All, All, 1 );
 			return world;
 		}
 
-		private static BodyHandle Character( PhysicsWorld world, Vector3 at ) =>
+		private static BodyHandle CharacterInternal( PhysicsWorld world, Vector3 at ) =>
 			world.AddKinematicBody( PhysicsTransform.FromPosition( at ), world.AddCapsuleShape( Radius, Cylinder ), All, All, 9 );
 
 		/// <summary>Moves the character for `steps` ticks at `velocity` (with gravity), as the engine does each step.</summary>
-		private static CharacterMoveResult Walk( PhysicsWorld world, BodyHandle self, ref Vector3 position, Vector3 velocity, int steps )
+		private static CharacterMoveResult WalkInternal( PhysicsWorld world, BodyHandle self, ref Vector3 position, Vector3 velocity, int steps )
 		{
 			CharacterMoveResult result = default;
 			Vector3 v = velocity;
@@ -51,10 +51,10 @@ namespace Physics.Tests
 		[Fact]
 		public void ItStandsOnTheFloor()
 		{
-			using PhysicsWorld world = World();
+			using PhysicsWorld world = WorldInternal();
 			Vector3 position = new Vector3( 0, Stand + 0.3f, 0 );
-			BodyHandle self = Character( world, position );
-			CharacterMoveResult result = Walk( world, self, ref position, Vector3.Zero, 60 );
+			BodyHandle self = CharacterInternal( world, position );
+			CharacterMoveResult result = WalkInternal( world, self, ref position, Vector3.Zero, 60 );
 			Assert.True( result.IsOnFloor );
 			Assert.InRange( position.Y, Stand - 0.01f, Stand + 0.02f );
 			Assert.InRange( result.FloorNormal.Y, 0.99f, 1.01f );
@@ -63,11 +63,11 @@ namespace Physics.Tests
 		[Fact]
 		public void ItSlidesAlongAWallAndLosesOnlyTheSpeedIntoIt()
 		{
-			using PhysicsWorld world = World();
-			world.AddStatic( At( 0, 2, -3 ), world.AddBoxShape( new Vector3( 20, 4, 1 ) ), All, All, 2 );
+			using PhysicsWorld world = WorldInternal();
+			world.AddStatic( AtInternal( 0, 2, -3 ), world.AddBoxShape( new Vector3( 20, 4, 1 ) ), All, All, 2 );
 			Vector3 position = new Vector3( 0, Stand, 0 );
-			BodyHandle self = Character( world, position );
-			CharacterMoveResult result = Walk( world, self, ref position, new Vector3( 3, 0, -3 ), 90 );
+			BodyHandle self = CharacterInternal( world, position );
+			CharacterMoveResult result = WalkInternal( world, self, ref position, new Vector3( 3, 0, -3 ), 90 );
 			// the wall's face is at z = -2.5: never inside it
 			Assert.True( position.Z > -2.5f + Radius - 0.02f, $"z = {position.Z}" );
 			Assert.InRange( result.Velocity.X, 2.9f, 3.1f );
@@ -77,14 +77,14 @@ namespace Physics.Tests
 		[Fact]
 		public void ItSettlesInACornerWithoutJitter()
 		{
-			using PhysicsWorld world = World();
-			world.AddStatic( At( 0, 2, -3 ), world.AddBoxShape( new Vector3( 20, 4, 1 ) ), All, All, 2 );
-			world.AddStatic( At( 3, 2, 0 ), world.AddBoxShape( new Vector3( 1, 4, 20 ) ), All, All, 3 );
+			using PhysicsWorld world = WorldInternal();
+			world.AddStatic( AtInternal( 0, 2, -3 ), world.AddBoxShape( new Vector3( 20, 4, 1 ) ), All, All, 2 );
+			world.AddStatic( AtInternal( 3, 2, 0 ), world.AddBoxShape( new Vector3( 1, 4, 20 ) ), All, All, 3 );
 			Vector3 position = new Vector3( 0, Stand, 0 );
-			BodyHandle self = Character( world, position );
-			Walk( world, self, ref position, new Vector3( 4, 0, -4 ), 120 );
+			BodyHandle self = CharacterInternal( world, position );
+			WalkInternal( world, self, ref position, new Vector3( 4, 0, -4 ), 120 );
 			Vector3 settled = position;
-			Walk( world, self, ref position, new Vector3( 4, 0, -4 ), 30 );
+			WalkInternal( world, self, ref position, new Vector3( 4, 0, -4 ), 30 );
 			Assert.True( Vector3.Distance( settled, position ) < 0.005f, $"moved {Vector3.Distance( settled, position )} m in a corner" );
 			Assert.True( position.X < 2.5f - Radius + 0.02f && position.Z > -2.5f + Radius - 0.02f, $"{position}" );
 		}
@@ -92,18 +92,18 @@ namespace Physics.Tests
 		[Fact]
 		public void ItStaysOnASlopeGoingDown()
 		{
-			using PhysicsWorld world = World();
+			using PhysicsWorld world = WorldInternal();
 			// a 20° ramp falling towards +x
 			Quaternion tilt = Quaternion.CreateFromAxisAngle( Vector3.UnitZ, -20 * MathF.PI / 180 );
 			world.AddStatic( new PhysicsTransform( new Vector3( 10, 3, 0 ), tilt ), world.AddBoxShape( new Vector3( 20, 1, 10 ) ), All, All, 2 );
 			float top = 3 + 0.5f / MathF.Cos( 20 * MathF.PI / 180 ) + 10 * MathF.Tan( 20 * MathF.PI / 180 );
 			Vector3 position = new Vector3( 1, top + Stand + 0.2f, 0 );
-			BodyHandle self = Character( world, position );
-			Walk( world, self, ref position, Vector3.Zero, 30 );
+			BodyHandle self = CharacterInternal( world, position );
+			WalkInternal( world, self, ref position, Vector3.Zero, 30 );
 			int airborne = 0;
 			for ( int i = 0; i < 60; i++ )
 			{
-				if ( !Walk( world, self, ref position, new Vector3( 5, 0, 0 ), 1 ).IsOnFloor )
+				if ( !WalkInternal( world, self, ref position, new Vector3( 5, 0, 0 ), 1 ).IsOnFloor )
 				{
 					airborne++;
 				}
@@ -114,22 +114,22 @@ namespace Physics.Tests
 		[Fact]
 		public void ItCrossesTheSeamOfTwoMeshTrianglesWithoutAHitch()
 		{
-			using PhysicsWorld world = World();
+			using PhysicsWorld world = WorldInternal();
 			// a flat two-triangle quad 0.5 m over the floor, facing up (Bepu's winding), the seam along the diagonal
 			Vector3[] quad =
 			[
 				new( -10, 0.5f, -10 ), new( 10, 0.5f, -10 ), new( 10, 0.5f, 10 ),
 				new( -10, 0.5f, -10 ), new( 10, 0.5f, 10 ), new( -10, 0.5f, 10 ),
 			];
-			world.AddStatic( At( 0, 0, 0 ), world.AddTriangleMeshShape( quad, Vector3.One ), All, All, 2 );
+			world.AddStatic( AtInternal( 0, 0, 0 ), world.AddTriangleMeshShape( quad, Vector3.One ), All, All, 2 );
 			Vector3 position = new Vector3( -5, 0.5f + Stand + 0.1f, 4 );
-			BodyHandle self = Character( world, position );
-			Walk( world, self, ref position, Vector3.Zero, 30 );
+			BodyHandle self = CharacterInternal( world, position );
+			WalkInternal( world, self, ref position, Vector3.Zero, 30 );
 			float slowest = float.MaxValue;
 			for ( int i = 0; i < 90; i++ )
 			{
 				Vector3 before = position;
-				Walk( world, self, ref position, new Vector3( 4, 0, -4 ), 1 );
+				WalkInternal( world, self, ref position, new Vector3( 4, 0, -4 ), 1 );
 				slowest = MathF.Min( slowest, Vector3.Distance( before, position ) / Dt );
 			}
 			Assert.True( slowest > 5.5f, $"slowest {slowest} m/s of 5.66" );
@@ -139,22 +139,22 @@ namespace Physics.Tests
 		[Fact]
 		public void ItGetsOutOfABoxItStartsIn()
 		{
-			using PhysicsWorld world = World();
-			world.AddStatic( At( 0.5f, 1, 0 ), world.AddBoxShape( new Vector3( 1, 2, 4 ) ), All, All, 2 );
+			using PhysicsWorld world = WorldInternal();
+			world.AddStatic( AtInternal( 0.5f, 1, 0 ), world.AddBoxShape( new Vector3( 1, 2, 4 ) ), All, All, 2 );
 			Vector3 position = new Vector3( 0, Stand, 0 );
-			BodyHandle self = Character( world, position );
-			Walk( world, self, ref position, Vector3.Zero, 30 );
+			BodyHandle self = CharacterInternal( world, position );
+			WalkInternal( world, self, ref position, Vector3.Zero, 30 );
 			Assert.True( position.X < -Radius + 0.02f, $"x = {position.X}" );
 		}
 
 		[Fact]
 		public void ItPushesADynamicBox()
 		{
-			using PhysicsWorld world = World();
-			BodyHandle box = world.AddDynamicBody( At( 2, 0.5f, 0 ), world.AddBoxShape( Vector3.One ), 5, All, All, 2 );
+			using PhysicsWorld world = WorldInternal();
+			BodyHandle box = world.AddDynamicBody( AtInternal( 2, 0.5f, 0 ), world.AddBoxShape( Vector3.One ), 5, All, All, 2 );
 			Vector3 position = new Vector3( 0, Stand, 0 );
-			BodyHandle self = Character( world, position );
-			Walk( world, self, ref position, new Vector3( 3, 0, 0 ), 90 );
+			BodyHandle self = CharacterInternal( world, position );
+			WalkInternal( world, self, ref position, new Vector3( 3, 0, 0 ), 90 );
 			Assert.True( world.GetBodyPose( box ).Position.X > 4, $"box at {world.GetBodyPose( box ).Position.X}" );
 		}
 	}

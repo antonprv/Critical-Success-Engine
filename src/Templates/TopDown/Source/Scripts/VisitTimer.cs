@@ -12,9 +12,9 @@ public sealed class VisitTimer : Component
 {
 	private double _start = -1;
 
-	public override void Start() => Engine.Stream.Subscribe<PadVisit>( "Pad.Visited", OnVisit );
+	public override void Start() => Engine.Stream.Subscribe<PadVisit>( "Pad.Visited", OnVisitInternal );
 
-	private void OnVisit( PadVisit visit )
+	private void OnVisitInternal( PadVisit visit )
 	{
 		if ( _start < 0 )
 		{

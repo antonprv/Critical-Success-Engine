@@ -20,7 +20,7 @@ namespace CSEngine.Messaging.Tests
 		}
 
 		/// <summary>The vectors' JSON value as the codec's value model ($bin, $f64 markers).</summary>
-		private static object? ToValue( JsonElement json )
+		private static object? ToValueInternal( JsonElement json )
 		{
 			switch ( json.ValueKind )
 			{
@@ -36,7 +36,7 @@ namespace CSEngine.Messaging.Tests
 				string text = json.GetRawText();
 				return text.Contains( '.' ) || text.Contains( 'e' ) || text.Contains( 'E' ) ? json.GetDouble() : (object)json.GetInt64();
 			case JsonValueKind.Array:
-				return json.EnumerateArray().Select( ToValue ).ToList();
+				return json.EnumerateArray().Select( ToValueInternal ).ToList();
 			default:
 				if ( json.TryGetProperty( "$bin", out JsonElement bin ) )
 				{
@@ -49,20 +49,20 @@ namespace CSEngine.Messaging.Tests
 				Dictionary<string, object?> map = new();
 				foreach ( JsonProperty property in json.EnumerateObject() )
 				{
-					map[ property.Name ] = ToValue( property.Value );
+					map[ property.Name ] = ToValueInternal( property.Value );
 				}
 				return map;
 			}
 		}
 
-		private static string Hex( byte[] bytes ) => Convert.ToHexString( bytes ).ToLowerInvariant();
+		private static string HexInternal( byte[] bytes ) => Convert.ToHexString( bytes ).ToLowerInvariant();
 
 		[Theory]
 		[MemberData( nameof( Vectors ) )]
 		public void EncodesTheVector( string name, string json, string hex )
 		{
 			using JsonDocument value = JsonDocument.Parse( json );
-			Assert.Equal( hex, Hex( MessagePack.Encode( ToValue( value.RootElement ) ) ) );
+			Assert.Equal( hex, HexInternal( MessagePack.Encode( ToValueInternal( value.RootElement ) ) ) );
 		}
 
 		[Theory]
@@ -70,7 +70,7 @@ namespace CSEngine.Messaging.Tests
 		public void DecodesTheVector( string name, string json, string hex )
 		{
 			using JsonDocument value = JsonDocument.Parse( json );
-			object? expected = ToValue( value.RootElement );
+			object? expected = ToValueInternal( value.RootElement );
 			object? actual = MessagePack.Decode( Convert.FromHexString( hex ) );
 			Assert.True( MessagePack.ValueEquals( expected, actual ), name );
 		}
@@ -78,34 +78,34 @@ namespace CSEngine.Messaging.Tests
 		[Fact]
 		public void SixtyFourBitIntegersAndFloats()
 		{
-			Assert.Equal( "cf8000000000000000", Hex( MessagePack.Encode( 9223372036854775808UL ) ) );
-			Assert.Equal( "d38000000000000000", Hex( MessagePack.Encode( long.MinValue ) ) );
+			Assert.Equal( "cf8000000000000000", HexInternal( MessagePack.Encode( 9223372036854775808UL ) ) );
+			Assert.Equal( "d38000000000000000", HexInternal( MessagePack.Encode( long.MinValue ) ) );
 			Assert.Equal( 9223372036854775808UL, MessagePack.Decode( Convert.FromHexString( "cf8000000000000000" ) ) );
 			Assert.Equal( long.MinValue, MessagePack.Decode( Convert.FromHexString( "d38000000000000000" ) ) );
 			Assert.Equal( 5L, MessagePack.Decode( Convert.FromHexString( "cf0000000000000005" ) ) );
 			// a float is float32 (exact, and half the size); TypeScript reads it as a number
-			Assert.Equal( "ca3fc00000", Hex( MessagePack.Encode( 1.5f ) ) );
+			Assert.Equal( "ca3fc00000", HexInternal( MessagePack.Encode( 1.5f ) ) );
 			Assert.Equal( 1.5, MessagePack.Decode( Convert.FromHexString( "ca3fc00000" ) ) );
-			Assert.Equal( "05", Hex( MessagePack.Encode( 5 ) ) );
-			Assert.Equal( "05", Hex( MessagePack.Encode( (byte)5 ) ) );
-			Assert.Equal( "fb", Hex( MessagePack.Encode( (short)-5 ) ) );
-			Assert.Equal( "d0db", Hex( MessagePack.Encode( (short)-37 ) ) );
-			Assert.Equal( "cdffff", Hex( MessagePack.Encode( (ushort)65535 ) ) );
-			Assert.Equal( "ceffffffff", Hex( MessagePack.Encode( uint.MaxValue ) ) );
-			Assert.Equal( "d080", Hex( MessagePack.Encode( (sbyte)-128 ) ) );
+			Assert.Equal( "05", HexInternal( MessagePack.Encode( 5 ) ) );
+			Assert.Equal( "05", HexInternal( MessagePack.Encode( (byte)5 ) ) );
+			Assert.Equal( "fb", HexInternal( MessagePack.Encode( (short)-5 ) ) );
+			Assert.Equal( "d0db", HexInternal( MessagePack.Encode( (short)-37 ) ) );
+			Assert.Equal( "cdffff", HexInternal( MessagePack.Encode( (ushort)65535 ) ) );
+			Assert.Equal( "ceffffffff", HexInternal( MessagePack.Encode( uint.MaxValue ) ) );
+			Assert.Equal( "d080", HexInternal( MessagePack.Encode( (sbyte)-128 ) ) );
 		}
 
 		[Fact]
 		public void ThirtyTwoBitLengths()
 		{
 			string big = new string( 'y', 70000 );
-			Assert.Equal( "db00011170", Hex( MessagePack.Encode( big )[ ..5 ] ) );
+			Assert.Equal( "db00011170", HexInternal( MessagePack.Encode( big )[ ..5 ] ) );
 			Assert.Equal( big, MessagePack.Decode( MessagePack.Encode( big ) ) );
-			Assert.Equal( "c600011170", Hex( MessagePack.Encode( new byte[ 70000 ] )[ ..5 ] ) );
+			Assert.Equal( "c600011170", HexInternal( MessagePack.Encode( new byte[ 70000 ] )[ ..5 ] ) );
 			List<object?> list = Enumerable.Repeat<object?>( 0L, 70000 ).ToList();
-			Assert.Equal( "dd00011170", Hex( MessagePack.Encode( list )[ ..5 ] ) );
+			Assert.Equal( "dd00011170", HexInternal( MessagePack.Encode( list )[ ..5 ] ) );
 			Dictionary<string, object?> map = Enumerable.Range( 0, 70000 ).ToDictionary( i => $"k{i}", i => (object?)(long)i );
-			Assert.Equal( "df00011170", Hex( MessagePack.Encode( map )[ ..5 ] ) );
+			Assert.Equal( "df00011170", HexInternal( MessagePack.Encode( map )[ ..5 ] ) );
 			Assert.True( MessagePack.ValueEquals( map, MessagePack.Decode( MessagePack.Encode( map ) ) ) );
 			Assert.Equal( "A", MessagePack.Decode( Convert.FromHexString( "db0000000141" ) ) );
 			Assert.Equal( new byte[] { 1 }, MessagePack.Decode( Convert.FromHexString( "c60000000101" ) ) );

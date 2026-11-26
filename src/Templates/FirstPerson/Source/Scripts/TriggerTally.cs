@@ -12,13 +12,13 @@ public sealed class TriggerTally : Component
 
 	private int _entries;
 
-	public override void Start() => Show();
+	public override void Start() => ShowInternal();
 
 	public override void OnTriggerEnter( Entity other )
 	{
 		_entries++;
-		Show();
+		ShowInternal();
 	}
 
-	private void Show() => Engine.Ui.SetHud( HudKey, $"Trigger pad: entered {_entries} time{( _entries == 1 ? "" : "s" )}" );
+	private void ShowInternal() => Engine.Ui.SetHud( HudKey, $"Trigger pad: entered {_entries} time{( _entries == 1 ? "" : "s" )}" );
 }

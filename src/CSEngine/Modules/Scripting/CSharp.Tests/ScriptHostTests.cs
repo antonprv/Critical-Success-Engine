@@ -81,7 +81,7 @@ namespace CSEngine.Scripting.Tests
 	/// <summary>The host the TypeScript runtime drives (Core/Source/Engine/Scripting): commands in, results out.</summary>
 	public class ScriptHostTests
 	{
-		private static ScriptHost NewHost()
+		private static ScriptHost NewHostInternal()
 		{
 			Spinner.Calls.Clear();
 			ScriptHost host = new ScriptHost();
@@ -89,12 +89,12 @@ namespace CSEngine.Scripting.Tests
 			return host;
 		}
 
-		private static ScriptResults Run( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
+		private static ScriptResults RunInternal( ScriptHost host, CommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		[Fact]
 		public void RunsAHookTheFastWayAndSaysWhenThePoseAreaMoved()
 		{
-			ScriptHost host = NewHost();
+			ScriptHost host = NewHostInternal();
 			// one entity more than the pose area holds at first: it grows in the run
 			int count = host.Bridge.Slots.PoseCapacity + 1;
 			CommandWriter commands = new CommandWriter();
@@ -102,7 +102,7 @@ namespace CSEngine.Scripting.Tests
 			{
 				commands.Create( i, 100 + i, $"Wheel{i}", "Spinner", new Dictionary<string, object?> { [ "Speed" ] = 2.0 } ).Lifecycle( i, Lifecycle.Awake );
 			}
-			Run( host, commands );
+			RunInternal( host, commands );
 			double[] before = host.Bridge.Slots.Poses;
 			int grew = host.RunHookFast( Hook.Update, 0.5f, 1, 2, 3, 0 );
 
@@ -130,7 +130,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void RunsTheLifecycleInTheOrderTheCommandsGiveIt()
 		{
-			ScriptHost host = NewHost();
+			ScriptHost host = NewHostInternal();
 			CommandWriter commands = new CommandWriter()
 				.Create( 1, 10, "Wheel", "Spinner", new Dictionary<string, object?> { [ "Speed" ] = 2.0, [ "Label" ] = "w" } )
 				.Lifecycle( 1, Lifecycle.Awake )
@@ -138,7 +138,7 @@ namespace CSEngine.Scripting.Tests
 				.Transforms( (10, new Vector3( 1, 2, 3 ), Quaternion.Identity) )
 				.Hook( Hook.Update, 0.5f )
 				.Hook( Hook.PhysicsUpdate, 0.02f );
-			ScriptResults results = Run( host, commands );
+			ScriptResults results = RunInternal( host, commands );
 
 			Assert.Equal( new[] { "Awake Wheel 2 w", "Start Wheel", "Update 0.5", "Physics 0.02" }, Spinner.Calls );
 			// the transform it moved goes back
@@ -148,17 +148,17 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( Quaternion.Identity, rotation );
 
 			// untouched transforms are not sent back
-			Assert.Empty( Run( host, new CommandWriter().Hook( Hook.PhysicsUpdate, 0.02f ) ).Transforms );
+			Assert.Empty( RunInternal( host, new CommandWriter().Hook( Hook.PhysicsUpdate, 0.02f ) ).Transforms );
 		}
 
 		[Fact]
 		public void EventsInputUiEnableAndDestroy()
 		{
-			ScriptHost host = NewHost();
-			Run( host, new CommandWriter().Create( 1, 10, "Wheel", "Spinner", null ).Lifecycle( 1, Lifecycle.Awake ) );
+			ScriptHost host = NewHostInternal();
+			RunInternal( host, new CommandWriter().Create( 1, 10, "Wheel", "Spinner", null ).Lifecycle( 1, Lifecycle.Awake ) );
 			Spinner.Calls.Clear();
 
-			ScriptResults results = Run( host, new CommandWriter()
+			ScriptResults results = RunInternal( host, new CommandWriter()
 				.Event( 1, OverlapEvent.TriggerEnter, 20, "Coin" )
 				.Event( 1, OverlapEvent.TriggerExit, 20, "Coin" )
 				.Event( 1, OverlapEvent.CollisionEnter, 21, "Wall" )
@@ -174,15 +174,15 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( new[] { "TriggerEnter Coin", "TriggerExit Coin", "CollisionEnter 21", "CollisionExit 21", "Jump 0.5 <1, 0>", "Disable", "Enable", "Destroy" }, Spinner.Calls );
 			Assert.Equal( "0", results.Hud[ "spin" ] );
 			// a destroyed component gets nothing more
-			Run( host, new CommandWriter().Hook( Hook.Update, 1 ).Destroy( 1 ) );
+			RunInternal( host, new CommandWriter().Hook( Hook.Update, 1 ).Destroy( 1 ) );
 			Assert.Equal( 8, Spinner.Calls.Count );
 		}
 
 		[Fact]
 		public void ComponentsTalkThroughTheDataStreamAndAskTheEngineForThings()
 		{
-			ScriptHost host = NewHost();
-			Run( host, new CommandWriter()
+			ScriptHost host = NewHostInternal();
+			RunInternal( host, new CommandWriter()
 				.Create( 1, 10, "Player", "Collector", null )
 				.Lifecycle( 1, Lifecycle.Awake )
 				.Lifecycle( 1, Lifecycle.Start ) );
@@ -192,7 +192,7 @@ namespace CSEngine.Scripting.Tests
 			announce.Number( 1 );
 			announce.Number( 0 );
 			announce.String( "Coin.Collected" );
-			ScriptResults results = Run( host, new CommandWriter()
+			ScriptResults results = RunInternal( host, new CommandWriter()
 				.Stream( announce.ToBatch() )
 				.Event( 1, OverlapEvent.TriggerEnter, 30, "Gold" ) );
 
@@ -216,8 +216,8 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void AFailingComponentIsReportedAndTheOthersRun()
 		{
-			ScriptHost host = NewHost();
-			ScriptResults results = Run( host, new CommandWriter()
+			ScriptHost host = NewHostInternal();
+			ScriptResults results = RunInternal( host, new CommandWriter()
 				.Create( 1, 10, "Bad", "Faulty", null )
 				.Create( 2, 11, "Good", "Spinner", null )
 				.Create( 3, 12, "Ghost", "NoSuchScript", null )
@@ -235,8 +235,8 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void TimeAndEntitiesAreSharedAcrossComponents()
 		{
-			ScriptHost host = NewHost();
-			Run( host, new CommandWriter()
+			ScriptHost host = NewHostInternal();
+			RunInternal( host, new CommandWriter()
 				.Create( 1, 10, "Wheel", "Spinner", null )
 				.Create( 2, 10, "Wheel", "Collector", null )
 				.Time( 12.5, 3, 7 )

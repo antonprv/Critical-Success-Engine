@@ -292,7 +292,7 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		/// <summary>The caller's outgoing fast slots wired to the served bridge's incoming ones, as TypeScript does it.</summary>
-		private static void ThroughFast( ScriptBridge caller, ScriptBridge served )
+		private static void ThroughFastInternal( ScriptBridge caller, ScriptBridge served )
 		{
 			int depth = 0;
 			caller.SendFast = slot =>
@@ -313,7 +313,7 @@ namespace CSEngine.Scripting.Tests
 			Arena arena = new();
 			served.Resolver = ( type, entity ) => entity == 9 ? null : type == typeof( IArena ) ? arena : new object();
 			ScriptBridge caller = new() { SendSlot = _ => throw new InvalidOperationException( "the slot way was taken" ) };
-			ThroughFast( caller, served );
+			ThroughFastInternal( caller, served );
 			IArena proxy = caller.TypeScript<IArena>( 7 );
 
 			proxy.Add( 5 );
@@ -342,7 +342,7 @@ namespace CSEngine.Scripting.Tests
 				return keeper;
 			};
 			ScriptBridge caller = new();
-			ThroughFast( caller, served );
+			ThroughFastInternal( caller, served );
 			IArena proxy = caller.TypeScript<IArena>( 3 );
 
 			proxy.Add( 1 );

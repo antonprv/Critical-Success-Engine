@@ -30,7 +30,7 @@ namespace Physics.Tests
 		}
 
 		/// <summary>Where the shuttle is at a time: to and fro along X, turning round at once at either end.</summary>
-		private static float ShuttleX( double time )
+		private static float ShuttleXInternal( double time )
 		{
 			double period = 4 * ShuttleReach / ShuttleSpeed;
 			double phase = time % period / period; // 0..1
@@ -38,7 +38,7 @@ namespace Physics.Tests
 			return (float)( distance < 2 * ShuttleReach ? distance - ShuttleReach : 3 * ShuttleReach - distance );
 		}
 
-		private static PhysicsWorld World( List<BodyHandle> balls, out BodyHandle shuttle )
+		private static PhysicsWorld WorldInternal( List<BodyHandle> balls, out BodyHandle shuttle )
 		{
 			PhysicsWorld world = new PhysicsWorld( PhysicsWorldSettings.Default );
 			world.AddStatic( PhysicsTransform.FromPosition( new Vector3( 0, -0.5f, 0 ) ), world.AddBoxShape( new Vector3( 40, 1, 40 ) ), All, All, 1 );
@@ -53,7 +53,7 @@ namespace Physics.Tests
 					balls.Add( world.AddDynamicBody( PhysicsTransform.FromPosition( at ), ball, 1, All, All, id++ ) );
 				}
 			}
-			shuttle = world.AddKinematicBody( PhysicsTransform.FromPosition( new Vector3( ShuttleX( 0 ), 0.75f, 0 ) ), world.AddBoxShape( _shuttleSize ), All, All, 2 );
+			shuttle = world.AddKinematicBody( PhysicsTransform.FromPosition( new Vector3( ShuttleXInternal( 0 ), 0.75f, 0 ) ), world.AddBoxShape( _shuttleSize ), All, All, 2 );
 			return world;
 		}
 
@@ -89,9 +89,9 @@ namespace Physics.Tests
 		public void TheOldWayOfDrivingKinematicsFlingsBalls()
 		{
 			List<BodyHandle> balls = new List<BodyHandle>();
-			using PhysicsWorld world = World( balls, out BodyHandle shuttle );
+			using PhysicsWorld world = WorldInternal( balls, out BodyHandle shuttle );
 			int[] arrivals = { 1, 0, 2, 1, 1, 0, 2 }; // commands that reach the physics before each step
-			float lastSent = ShuttleX( 0 );
+			float lastSent = ShuttleXInternal( 0 );
 			double logicTime = 0;
 			float worstDepth = 0;
 			float worstSpeed = 0;
@@ -101,7 +101,7 @@ namespace Physics.Tests
 				if ( arrived > 0 )
 				{
 					logicTime += arrived * Dt;
-					float sent = ShuttleX( logicTime );
+					float sent = ShuttleXInternal( logicTime );
 					world.SetLinearVelocity( shuttle, new Vector3( ( sent - lastSent ) / Dt, 0, 0 ) );
 					world.SetBodyPose( shuttle, PhysicsTransform.FromPosition( new Vector3( sent, 0.75f, 0 ) ) );
 					lastSent = sent;
@@ -126,7 +126,7 @@ namespace Physics.Tests
 		public void AShuttleDrivenByTargetsPushesTheBallsAside()
 		{
 			List<BodyHandle> balls = new List<BodyHandle>();
-			using PhysicsWorld world = World( balls, out BodyHandle shuttle );
+			using PhysicsWorld world = WorldInternal( balls, out BodyHandle shuttle );
 			int[] arrivals = { 1, 0, 2, 1, 1, 0, 2 };
 			int sent = 0;
 			float worstDepth = 0;
@@ -136,7 +136,7 @@ namespace Physics.Tests
 				for ( int i = 0; i < arrivals[ step % arrivals.Length ]; i++ )
 				{
 					sent++;
-					world.SetKinematicTarget( shuttle, PhysicsTransform.FromPosition( new Vector3( ShuttleX( sent * Dt ), 0.75f, 0 ) ) );
+					world.SetKinematicTarget( shuttle, PhysicsTransform.FromPosition( new Vector3( ShuttleXInternal( sent * Dt ), 0.75f, 0 ) ) );
 				}
 				world.Step( Dt );
 				(float depth, float speed) = Measure( world, balls, shuttle );
@@ -156,7 +156,7 @@ namespace Physics.Tests
 		public void ASpinningPaddleDrivenByTargetsSweepsTheBalls()
 		{
 			List<BodyHandle> balls = new List<BodyHandle>();
-			using PhysicsWorld world = World( balls, out BodyHandle shuttle );
+			using PhysicsWorld world = WorldInternal( balls, out BodyHandle shuttle );
 			world.RemoveBody( shuttle );
 			Vector3 size = new Vector3( 8, 1.5f, 0.5f );
 			Vector3 pivot = new Vector3( 0, 0.75f, 0 );
@@ -202,7 +202,7 @@ namespace Physics.Tests
 		[Fact]
 		public void AKinematicBodyWithoutNewTargetsCoastsThenStops()
 		{
-			using PhysicsWorld world = World( new List<BodyHandle>(), out BodyHandle shuttle );
+			using PhysicsWorld world = WorldInternal( new List<BodyHandle>(), out BodyHandle shuttle );
 			float start = world.GetBodyPose( shuttle ).Position.X;
 			world.SetKinematicTarget( shuttle, PhysicsTransform.FromPosition( new Vector3( start + 0.1f, 0.75f, 0 ) ) );
 			world.Step( Dt );

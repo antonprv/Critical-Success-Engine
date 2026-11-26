@@ -31,7 +31,7 @@ namespace Physics.Tests
 			return (positions, indices);
 		}
 
-		private static float FallOnto( PhysicsWorld world, BodyHandle body, int steps = 180 )
+		private static float FallOntoInternal( PhysicsWorld world, BodyHandle body, int steps = 180 )
 		{
 			for ( int i = 0; i < steps; i++ )
 			{
@@ -52,7 +52,7 @@ namespace Physics.Tests
 
 			BodyHandle box = world.AddDynamicBody( PhysicsTransform.FromPosition( new Vector3( 0, 3, 0 ) ), world.AddBoxShape( Vector3.One ), 1, All, All, 2 );
 
-			Assert.InRange( FallOnto( world, box ), 0.45f, 0.55f );
+			Assert.InRange( FallOntoInternal( world, box ), 0.45f, 0.55f );
 		}
 
 		[Fact]
@@ -67,7 +67,7 @@ namespace Physics.Tests
 			BodyHandle box = world.AddDynamicBody( PhysicsTransform.FromPosition( new Vector3( 0, 1, 0 ) ), world.AddBoxShape( Vector3.One ), 1, All, All, 2 );
 
 			// settles, then sleeps
-			Assert.InRange( FallOnto( world, box, 600 ), 0.45f, 0.55f );
+			Assert.InRange( FallOntoInternal( world, box, 600 ), 0.45f, 0.55f );
 			Assert.False( world.GetAwakeState( box ) );
 
 			// dug out from under it: the new mesh in, the old one's memory back
@@ -76,7 +76,7 @@ namespace Physics.Tests
 			world.RemoveShape( before );
 
 			Assert.True( world.GetAwakeState( box ) );
-			Assert.InRange( FallOnto( world, box ), -1.55f, -1.45f );
+			Assert.InRange( FallOntoInternal( world, box ), -1.55f, -1.45f );
 		}
 
 		[Fact]
@@ -89,7 +89,7 @@ namespace Physics.Tests
 			StaticHandle chunk = world.AddStatic( PhysicsTransform.FromPosition( Vector3.Zero ), before, All, All, 1 );
 			world.SurfaceChanged( chunk );
 			BodyHandle box = world.AddDynamicBody( PhysicsTransform.FromPosition( new Vector3( 0, -1, 0 ) ), world.AddBoxShape( Vector3.One ), 1, All, All, 2 );
-			Assert.InRange( FallOnto( world, box, 600 ), -1.55f, -1.45f );
+			Assert.InRange( FallOntoInternal( world, box, 600 ), -1.55f, -1.45f );
 
 			// the hole closes over it: the surface is 1.5 m over its centre
 			world.TryAddIndexedMeshShape( high, indices, Vector3.One, out ShapeHandle after );
@@ -119,7 +119,7 @@ namespace Physics.Tests
 			using PhysicsWorld world = new PhysicsWorld( PhysicsWorldSettings.Default );
 			world.AddStatic( PhysicsTransform.FromPosition( new Vector3( 0, -1, 0 ) ), world.AddBoxShape( new Vector3( 40, 2, 40 ) ), All, All, 3 );
 			BodyHandle box = world.AddDynamicBody( PhysicsTransform.FromPosition( new Vector3( 0, 0.5f, 0 ) ), world.AddBoxShape( Vector3.One ), 1, All, All, 2 );
-			FallOnto( world, box, 120 );
+			FallOntoInternal( world, box, 120 );
 			// a ceiling 3 m up: its triangles face down (wound the other way)
 			(float[] roof, ushort[] indices) = Floor( 3 );
 			for ( int t = 0; t < indices.Length; t += 3 )
