@@ -43,22 +43,22 @@ namespace Physics.Wasm
 		[UnmanagedCallersOnly( EntryPoint = "napi_register_module_v1" )]
 		public static nint Register( nint env, nint exports )
 		{
-			_createFunction = (delegate* unmanaged< nint, byte*, nuint, delegate* unmanaged< nint, nint, nint >, nint, nint*, int >)Host( "napi_create_function" );
-			_setNamedProperty = (delegate* unmanaged< nint, nint, byte*, nint, int >)Host( "napi_set_named_property" );
-			_getCbInfo = (delegate* unmanaged< nint, nint, nuint*, nint*, nint*, nint*, int >)Host( "napi_get_cb_info" );
-			_getValueDouble = (delegate* unmanaged< nint, nint, double*, int >)Host( "napi_get_value_double" );
-			_getValueBool = (delegate* unmanaged< nint, nint, byte*, int >)Host( "napi_get_value_bool" );
-			_createDouble = (delegate* unmanaged< nint, double, nint*, int >)Host( "napi_create_double" );
-			_getBoolean = (delegate* unmanaged< nint, byte, nint*, int >)Host( "napi_get_boolean" );
-			_getUndefined = (delegate* unmanaged< nint, nint*, int >)Host( "napi_get_undefined" );
-			_createReference = (delegate* unmanaged< nint, nint, uint, nint*, int >)Host( "napi_create_reference" );
-			_isTypedArray = (delegate* unmanaged< nint, nint, byte*, int >)Host( "napi_is_typedarray" );
-			_getTypedArrayInfo = (delegate* unmanaged< nint, nint, int*, nuint*, void**, nint*, nuint*, int >)Host( "napi_get_typedarray_info" );
-			_getArrayLength = (delegate* unmanaged< nint, nint, uint*, int >)Host( "napi_get_array_length" );
-			_getElement = (delegate* unmanaged< nint, nint, uint, nint*, int >)Host( "napi_get_element" );
-			_createArrayBuffer = (delegate* unmanaged< nint, nuint, void**, nint*, int >)Host( "napi_create_arraybuffer" );
-			_createTypedArray = (delegate* unmanaged< nint, int, nuint, nint, nuint, nint*, int >)Host( "napi_create_typedarray" );
-			_throwError = (delegate* unmanaged< nint, byte*, byte*, int >)Host( "napi_throw_error" );
+			_createFunction = (delegate* unmanaged< nint, byte*, nuint, delegate* unmanaged< nint, nint, nint >, nint, nint*, int >)HostInternal( "napi_create_function" );
+			_setNamedProperty = (delegate* unmanaged< nint, nint, byte*, nint, int >)HostInternal( "napi_set_named_property" );
+			_getCbInfo = (delegate* unmanaged< nint, nint, nuint*, nint*, nint*, nint*, int >)HostInternal( "napi_get_cb_info" );
+			_getValueDouble = (delegate* unmanaged< nint, nint, double*, int >)HostInternal( "napi_get_value_double" );
+			_getValueBool = (delegate* unmanaged< nint, nint, byte*, int >)HostInternal( "napi_get_value_bool" );
+			_createDouble = (delegate* unmanaged< nint, double, nint*, int >)HostInternal( "napi_create_double" );
+			_getBoolean = (delegate* unmanaged< nint, byte, nint*, int >)HostInternal( "napi_get_boolean" );
+			_getUndefined = (delegate* unmanaged< nint, nint*, int >)HostInternal( "napi_get_undefined" );
+			_createReference = (delegate* unmanaged< nint, nint, uint, nint*, int >)HostInternal( "napi_create_reference" );
+			_isTypedArray = (delegate* unmanaged< nint, nint, byte*, int >)HostInternal( "napi_is_typedarray" );
+			_getTypedArrayInfo = (delegate* unmanaged< nint, nint, int*, nuint*, void**, nint*, nuint*, int >)HostInternal( "napi_get_typedarray_info" );
+			_getArrayLength = (delegate* unmanaged< nint, nint, uint*, int >)HostInternal( "napi_get_array_length" );
+			_getElement = (delegate* unmanaged< nint, nint, uint, nint*, int >)HostInternal( "napi_get_element" );
+			_createArrayBuffer = (delegate* unmanaged< nint, nuint, void**, nint*, int >)HostInternal( "napi_create_arraybuffer" );
+			_createTypedArray = (delegate* unmanaged< nint, int, nuint, nint, nuint, nint*, int >)HostInternal( "napi_create_typedarray" );
+			_throwError = (delegate* unmanaged< nint, byte*, byte*, int >)HostInternal( "napi_throw_error" );
 
 			ExportInternal( env, exports, "CreateWorld", &CreateWorld );
 			ExportInternal( env, exports, "CreateWorldZUp", &CreateWorldZUp );
@@ -509,7 +509,7 @@ namespace Physics.Wasm
 			public Span<nint> Values;
 			public int Count;
 
-			public readonly double D( int i ) => Value( i, out double value ) ? value : 0;
+			public readonly double D( int i ) => ValueInternal( i, out double value ) ? value : 0;
 
 			public readonly int I( int i ) => (int)D( i );
 
@@ -585,7 +585,7 @@ namespace Physics.Wasm
 			/// <summary>A Float64Array of its own with the numbers.</summary>
 			public readonly nint Doubles( ReadOnlySpan<double> values )
 			{
-				nint buffer = Buffer( values.Length * sizeof( double ), out void* data );
+				nint buffer = BufferInternal( values.Length * sizeof( double ), out void* data );
 				values.CopyTo( new Span<double>( data, values.Length ) );
 				nint result;
 				CheckInternal( _createTypedArray( Env, Float64Array, (nuint)values.Length, buffer, 0, &result ) );
@@ -595,14 +595,14 @@ namespace Physics.Wasm
 			/// <summary>An Int32Array of its own with the numbers.</summary>
 			public readonly nint Ints( ReadOnlySpan<int> values )
 			{
-				nint buffer = Buffer( values.Length * sizeof( int ), out void* data );
+				nint buffer = BufferInternal( values.Length * sizeof( int ), out void* data );
 				values.CopyTo( new Span<int>( data, values.Length ) );
 				nint result;
 				CheckInternal( _createTypedArray( Env, Int32Array, (nuint)values.Length, buffer, 0, &result ) );
 				return result;
 			}
 
-			private readonly nint Buffer( int bytes, out void* data )
+			private readonly nint BufferInternal( int bytes, out void* data )
 			{
 				nint buffer;
 				void* start;
@@ -611,7 +611,7 @@ namespace Physics.Wasm
 				return buffer;
 			}
 
-			private readonly bool Value( int i, out double value )
+			private readonly bool ValueInternal( int i, out double value )
 			{
 				double read = 0;
 				bool ok = i < Count && _getValueDouble( Env, Values[ i ], &read ) == 0;
@@ -662,7 +662,7 @@ namespace Physics.Wasm
 		}
 
 		/// <summary>A napi_* function of the host process (the executable that loaded this library).</summary>
-		private static nint Host( string name )
+		private static nint HostInternal( string name )
 		{
 			nint function = OperatingSystem.IsWindows()
 				? GetProcAddress( GetModuleHandleW( 0 ), name )
