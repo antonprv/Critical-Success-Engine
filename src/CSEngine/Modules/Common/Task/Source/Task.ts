@@ -406,19 +406,19 @@ export class TaskCompletionSource<T = void> {
 	}
 
 	public TrySetResult( value: T ): boolean {
-		return this.Done(
+		return this.CompleteIfSettledInternal(
 			this.Task._Settle( TaskStatus.Succeeded, value, undefined ),
 		);
 	}
 
 	public TrySetError( error: unknown ): boolean {
-		return this.Done(
+		return this.CompleteIfSettledInternal(
 			this.Task._Settle( TaskStatus.Faulted, undefined, error ),
 		);
 	}
 
 	public TrySetCanceled(): boolean {
-		return this.Done(
+		return this.CompleteIfSettledInternal(
 			this.Task._Settle(
 				TaskStatus.Canceled,
 				undefined,
@@ -427,7 +427,7 @@ export class TaskCompletionSource<T = void> {
 		);
 	}
 
-	private Done( settled: boolean ): boolean {
+	private CompleteIfSettledInternal( settled: boolean ): boolean {
 		if ( settled ) {
 			this._registration?.Dispose();
 		}

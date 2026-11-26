@@ -326,11 +326,11 @@ export class Container {
 	}
 
 	public Has( contract: Contract<unknown> ): boolean {
-		return this.Find( contract ) !== null;
+		return this.FindBindingInternal( contract ) !== null;
 	}
 
 	public Resolve<T>( contract: Contract<T> ): T {
-		const found = this.Find( contract );
+		const found = this.FindBindingInternal( contract );
 
 		if ( !found ) {
 			const why = contract.Unbound === undefined
@@ -339,7 +339,7 @@ export class Container {
 
 			throw new Error( `Nothing is bound to ${ contract.Name }${ why }` );
 		}
-		return found.container.Instance( found.binding ) as T;
+		return found.container.ResolveBindingInternal( found.binding ) as T;
 	}
 
 	public TryResolve<T>( contract: Contract<T> ): T | null {
@@ -357,7 +357,7 @@ export class Container {
 				fields[Field] = Resolve( this, target );
 				continue;
 			}
-			const found = this.Find( contract );
+			const found = this.FindBindingInternal( contract );
 
 			if ( !found ) {
 				throw new Error(
@@ -366,7 +366,7 @@ export class Container {
 						+ "it",
 				);
 			}
-			fields[Field] = found.container.Instance( found.binding );
+			fields[Field] = found.container.ResolveBindingInternal( found.binding );
 		}
 		return target;
 	}
@@ -403,14 +403,14 @@ export class Container {
 	public MakeEager(): void {
 		for ( const binding of this._bindings ) {
 			if ( binding.Eager ) {
-				( this.Instance( binding ) as Partial<
+				( this.ResolveBindingInternal( binding ) as Partial<
 					Initializable
 				> ).Initialize?.();
 			}
 		}
 	}
 
-	private Find( contract: Contract<unknown> ): {
+	private FindBindingInternal( contract: Contract<unknown> ): {
 		container: Container;
 		binding: Binding;
 	} | null {
@@ -419,10 +419,10 @@ export class Container {
 		if ( binding ) {
 			return { container: this, binding };
 		}
-		return this._parent ? this._parent.Find( contract ) : null;
+		return this._parent ? this._parent.FindBindingInternal( contract ) : null;
 	}
 
-	private Instance( binding: Binding ): unknown {
+	private ResolveBindingInternal( binding: Binding ): unknown {
 		if ( this._disposed ) {
 			throw new Error(
 				`The container of ${ binding.Contract.Name } is disposed`,
