@@ -1,4 +1,4 @@
-import type { EntityManifest, SceneManifest } from "../Core/EntityManifest";
+import type { EntityManifest, SceneManifest } from "../Core/EntityManifest.ts";
 
 export interface FMapComponent {
 	readonly type: string;
