@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { AnchorMode, type LayoutNode } from "@cse/ui";
 
-export type DragHandle = "move" | "right" | "bottom" | "corner";
+export type EDesignerDragHandle = "move" | "right" | "bottom" | "corner";
 
 /** One axis of a drag: `move` shifts the widget, `grow` moves its far edge. Offsets are relative to the anchor. */
 function DragAxis(mode: AnchorMode | undefined, offset: number, size: number, far: number | undefined, move: number, grow: number): { offset: number; size: number; far?: number; } {
@@ -16,7 +16,7 @@ function DragAxis(mode: AnchorMode | undefined, offset: number, size: number, fa
 	}
 }
 
-export function ApplyWidgetDrag(node: LayoutNode, start: LayoutNode, dx: number, dy: number, handle: DragHandle, grid: number, snapValue: (value: number) => number): void {
+export function ApplyWidgetDrag(node: LayoutNode, start: LayoutNode, dx: number, dy: number, handle: EDesignerDragHandle, grid: number, snapValue: (value: number) => number): void {
 	const moveX = handle === "move", moveY = handle === "move";
 	const sizeX = handle === "right" || handle === "corner", sizeY = handle === "bottom" || handle === "corner";
 	const x = DragAxis(start.AnchorX, start.X, start.Width, start.Right, moveX ? dx : 0, sizeX ? dx : 0);
@@ -30,3 +30,6 @@ export function ApplyWidgetDrag(node: LayoutNode, start: LayoutNode, dx: number,
 	if (x.far !== undefined) node.Right = snap(x.far, start.Right);
 	if (y.far !== undefined) node.Bottom = snap(y.far, start.Bottom);
 }
+
+/** @deprecated Use EDesignerDragHandle. */
+export type { EDesignerDragHandle as DragHandle };

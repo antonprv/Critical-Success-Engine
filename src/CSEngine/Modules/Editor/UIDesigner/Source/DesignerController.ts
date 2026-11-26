@@ -14,8 +14,8 @@ import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
 import { PlanClearProp, PlanSetDirective, PlanSetProp, PlanSetSlot } from "./DesignerWidgetProperties";
 import { DesignerHistory } from "./DesignerHistory";
 import { DesignerGraph } from "./DesignerGraph";
-import { ApplyWidgetDrag, type DragHandle } from "./DesignerDragGeometry";
-export type { DragHandle } from "./DesignerDragGeometry";
+import { ApplyWidgetDrag, type EDesignerDragHandle } from "./DesignerDragGeometry";
+export type { EDesignerDragHandle, DragHandle } from "./DesignerDragGeometry";
 import { ClearSkinStyle, ReplaceSkin, WriteSkinStyle } from "./DesignerSkinEdits";
 export const enum DesignerMode {
 	Design = "design",
@@ -203,7 +203,7 @@ export class DesignerController {
 	 * A mouse drag from `start` (the widget as it was when the drag began) by dx/dy, for whatever anchors it has: a right-
 	 * anchored widget's margin shrinks as it moves right, a stretched one moves both edges. Results snap to the grid.
 	 */
-	public DragTo(name: string, start: LayoutNode, dx: number, dy: number, handle: DragHandle): void {
+	public DragTo(name: string, start: LayoutNode, dx: number, dy: number, handle: EDesignerDragHandle): void {
 		const node = this.Find(name);
 		if (!node || node === this._layout.Root) return;
 		this.MutateInternal(() => ApplyWidgetDrag(node, start, dx, dy, handle, this.Grid, (value) => this.SnapValueInternal(value)));

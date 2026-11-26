@@ -3,7 +3,7 @@
 
 import type { DockItem } from "@cse/ui";
 
-export type ShellPreset = "design" | "code" | "nodes" | "minimal" | "wide" | "float";
+export type EDesignerShellPreset = "design" | "code" | "nodes" | "minimal" | "wide" | "float";
 
 /** Builds the saved arrangements and projects the panels visible in each workspace. */
 export function CreateDesignerDock() {
@@ -15,7 +15,7 @@ export function CreateDesignerDock() {
 		buildSerial += 1;
 		return { Name: `Dock${buildSerial}`, Type: "split", Props: { Axis: axis, Weights: weights }, Children: children };
 	}
-	function BuildShellTree(preset: ShellPreset, hasProject: boolean): DockItem {
+	function BuildShellTree(preset: EDesignerShellPreset, hasProject: boolean): DockItem {
 		buildSerial = 0;
 		const palette = DockPanel("palette", "Palette");
 		const hierarchy = DockPanel("hierarchy", "Hierarchy");
@@ -93,3 +93,6 @@ export function CreateDesignerDock() {
 
 	return { BuildShellTree, DisplayDockTree };
 }
+
+/** @deprecated Use EDesignerShellPreset. */
+export type { EDesignerShellPreset as ShellPreset };

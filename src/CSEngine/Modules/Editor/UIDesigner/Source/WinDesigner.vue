@@ -36,7 +36,7 @@ import { BuiltInWidgets, GroupOf, PaletteOrder, ToolkitGroup, type WidgetRegistr
 import { WinDialogHost } from "@cse/ui";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { WinLayoutView } from "@cse/ui";
-import { CreateDesignerDock, type ShellPreset } from "./DesignerDock";
+import { CreateDesignerDock, type EDesignerShellPreset } from "./DesignerDock";
 import WinDesignerGraph from "./WinDesignerGraph.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
@@ -78,12 +78,12 @@ const codePlace = ref<CodePlace>(KeptCodePlace());
 const codeNear = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400 }));
 const codeFar = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
 /** Saved arrangements of the side panels. Chosen from the View menu. */
-const ShellPresets: { Id: ShellPreset; Label: string; }[] = [
+const ShellPresets: { Id: EDesignerShellPreset; Label: string; }[] = [
 	{ Id: "design", Label: "Design" }, { Id: "code", Label: "Code" }, { Id: "nodes", Label: "Nodes" },
 	{ Id: "minimal", Label: "Minimal" }, { Id: "wide", Label: "Wide" }, { Id: "float", Label: "Floating" },
 ];
 const ShellKey = "cse.designer.shell";
-function KeptShell(): ShellPreset {
+function KeptShell(): EDesignerShellPreset {
 	try {
 		const kept = localStorage.getItem(ShellKey);
 		return ShellPresets.find((preset) => preset.Id === kept)?.Id ?? "design";
@@ -91,7 +91,7 @@ function KeptShell(): ShellPreset {
 		return "design";
 	}
 }
-const shell = ref<ShellPreset>(KeptShell());
+const shell = ref<EDesignerShellPreset>(KeptShell());
 
 function ReplaceDock(next: DockItem): void {
 	dockRoot.Name = next.Name;
@@ -229,7 +229,7 @@ menu.Events.On("invoke", (item) => {
 			// a browser that keeps nothing: it holds for this run
 		}
 	} else if (item.Id.startsWith("code-")) PlaceCode(item.Id.slice("code-".length) as CodePlace);
-	else if (item.Id.startsWith("layout-")) SetShell(item.Id.slice("layout-".length) as ShellPreset);
+	else if (item.Id.startsWith("layout-")) SetShell(item.Id.slice("layout-".length) as EDesignerShellPreset);
 	else if (item.Id.startsWith("theme-")) WearTheme(Number(item.Id.slice("theme-".length)));
 	else if (Commands[item.Id]) Commands[item.Id]!();
 	else emit("menuCommand", item.Id);
@@ -252,14 +252,14 @@ function ShowCanvas(): void {
 	centerView.value = "canvas";
 }
 
-function ApplyCenterView(preset: ShellPreset): void {
+function ApplyCenterView(preset: EDesignerShellPreset): void {
 	if (preset === "code") centerView.value = props.code ? "code" : "canvas";
 	else if (preset === "nodes") centerView.value = "nodes";
 	else centerView.value = "canvas";
 }
 
 /** Switches the side panels and which view fills the centre, and remembers the choice. */
-function SetShell(preset: ShellPreset): void {
+function SetShell(preset: EDesignerShellPreset): void {
 	shell.value = preset;
 	try {
 		localStorage.setItem(ShellKey, preset);

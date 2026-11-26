@@ -3,7 +3,7 @@
 
 import { UsePointerTracking } from "@cse/ui";
 import { ref } from "vue";
-import { DesignerMode, type DesignerController, type DragHandle } from "./DesignerController";
+import { DesignerMode, type DesignerController, type EDesignerDragHandle } from "./DesignerController";
 
 export function UseCanvasGesture(designer: DesignerController, scale: () => number) {
 	const track = UsePointerTracking();
@@ -25,7 +25,7 @@ export function UseCanvasGesture(designer: DesignerController, scale: () => numb
 		// The widget as the drag found it; DragTo applies the pointer's movement to it according to its anchors.
 		const start = { ...designer.Find(name)! };
 		const pointer = { X: event.clientX, Y: event.clientY };
-		const handle = (target.closest<HTMLElement>("[data-handle]")?.dataset["handle"] ?? "move") as DragHandle;
+		const handle = (target.closest<HTMLElement>("[data-handle]")?.dataset["handle"] ?? "move") as EDesignerDragHandle;
 		const box = element.getBoundingClientRect();
 		element.classList.add("win-designer__lifting");
 		lift.value = { x: event.clientX, y: event.clientY, w: box.width, h: box.height };
