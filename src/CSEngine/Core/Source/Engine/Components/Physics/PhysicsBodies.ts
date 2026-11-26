@@ -42,6 +42,15 @@ export abstract class PhysicsBody extends Component {
 
 	protected readonly ObjectKind: PhysObjectKind = PhysObjectKind.Solid;
 
+	/** Returns the spawn options supplied by the body subtype. */
+	protected GetSpawnExtrasProtected(): {
+		mass?: number;
+		continuousDetection?: boolean;
+	} {
+		return this.GetSpawnExtras();
+	}
+
+	/** Existing override point for body subclasses. */
 	protected GetSpawnExtras(): {
 		mass?: number;
 		continuousDetection?: boolean;
@@ -72,7 +81,7 @@ export abstract class PhysicsBody extends Component {
 			objectKind: this.ObjectKind,
 			...( this.BodyType === PhysBodyType.Dynamic
 				? { renderSlot: this.Transform.Slot } : {} ),
-			...this.GetSpawnExtras(),
+			...this.GetSpawnExtrasProtected(),
 		} );
 	}
 
