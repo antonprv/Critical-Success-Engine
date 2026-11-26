@@ -8,7 +8,7 @@ import { RegisterProjectComponent } from "../Documents/ProjectComponents";
 import WinNativeFrame from "../Components/WinNativeFrame.vue";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { ThemeOfProject } from "../Core/ThemeMemory";
-import { UiManager, type UiManagerOptions } from "../Documents/UiManager";
+import { UiManager, type FUiManagerOptions } from "../Documents/UiManager";
 import WinUiHost from "../Documents/WinUiHost.vue";
 import type { UiChannels } from "./GameUi";
 import { EngineScreens, EngineTouchId, LoadDocument, WithEngineDocuments, type EnginePage } from "./EngineScreens";
@@ -26,7 +26,7 @@ export const QuasarStorageDatabase = "cse-ui-quasar";
 /** What the page's Engine module offers this module: its channels and the project's UI documents. */
 type PageEngine = ModuleInterface & {
 	Channels: UiChannels;
-	ProjectUi: Pick<UiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; Components?: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>; };
+	ProjectUi: Pick<FUiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; Components?: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>; };
 	PageUi?: EnginePage | null;
 };
 

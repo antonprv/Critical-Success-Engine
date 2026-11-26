@@ -13,7 +13,7 @@ import type { UiScriptRegistry } from "./UiScript";
 import type { WidgetRegistry } from "./Widgets";
 import { Task } from "@cse/task";
 
-export interface UiManagerOptions {
+export interface FUiManagerOptions {
 	Manifest: UiManifest;
 	/** Reads a document file (a path from the manifest) as text: fetch, a bundler glob, the file system. */
 	Load: (path: string) => Promise<string>;
@@ -28,7 +28,7 @@ export interface UiManagerOptions {
  * window, a game's first screen - which appears at once, as an application's window does (not growing in like the
  * windows and dialogs opened from it).
  */
-export interface ShownDocument { Id: string; Document: UiDocument; Main?: boolean; }
+export interface FShownDocument { Id: string; Document: UiDocument; Main?: boolean; }
 
 export type UiManagerEvents = { shown: [id: string, document: UiDocument]; hidden: [id: string]; };
 
@@ -42,7 +42,7 @@ export class UiManager {
 	public readonly Events = new EventHub<UiManagerEvents>();
 	public readonly Dialogs: DialogService;
 	/** What is on screen, oldest first (WinUiHost draws newer ones on top). */
-	public readonly Shown: ShownDocument[] = reactive([]);
+	public readonly Shown: FShownDocument[] = reactive([]);
 
 	private readonly _layouts = new Map<string, FUiLayout>();
 	private readonly _showing = new Map<string, Task<UiDocument>>();
@@ -52,7 +52,7 @@ export class UiManager {
 	/** The screens an app went through (Navigate), the current one last. */
 	private readonly _history: string[] = reactive([]);
 
-	public constructor(private readonly _options: UiManagerOptions) {
+	public constructor(private readonly _options: FUiManagerOptions) {
 		this.Dialogs = _options.Dialogs ?? new DialogService();
 	}
 
@@ -186,3 +186,9 @@ export class UiManager {
 		return layout;
 	}
 }
+
+/** @deprecated Use FUiManagerOptions. */
+export type { FUiManagerOptions as UiManagerOptions };
+
+/** @deprecated Use FShownDocument. */
+export type { FShownDocument as ShownDocument };

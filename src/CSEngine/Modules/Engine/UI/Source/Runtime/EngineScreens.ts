@@ -13,7 +13,7 @@ import TouchText from "../../Content/EngineTouch.ui.json?raw";
 import { Actions } from "../Documents/Graph";
 import { ParseLayout, type FUiLayout } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
-import type { UiManager, UiManagerOptions } from "../Documents/UiManager";
+import type { UiManager, FUiManagerOptions } from "../Documents/UiManager";
 import { Task } from "@cse/task";
 import ConsoleText from "../../Content/EngineConsole.ui.json?raw";
 import StatsText from "../../Content/EngineStats.ui.json?raw";
@@ -58,7 +58,7 @@ export interface EngineConsole {
 }
 
 /** The project's documents, and the engine's screens it doesn't replace (read from the engine, not the project). */
-export function WithEngineDocuments(project: Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets">): Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets"> {
+export function WithEngineDocuments(project: Pick<FUiManagerOptions, "Manifest" | "Load" | "Widgets">): Pick<FUiManagerOptions, "Manifest" | "Load" | "Widgets"> {
 	const own = new Set(project.Manifest.Documents.map((d) => d.Id));
 	const engine = Object.keys(EngineDocuments).filter((id) => !own.has(id)).map((id) => ({ Id: id, Path: `engine:${id}`, Script: "" }));
 	return {
@@ -69,7 +69,7 @@ export function WithEngineDocuments(project: Pick<UiManagerOptions, "Manifest" |
 }
 
 /** A document of the project (or the engine's) by its Id, read and parsed; null when the manifest has no such Id. */
-export async function LoadDocument(documents: Pick<UiManagerOptions, "Manifest" | "Load" | "Widgets">, id: string): Promise<FUiLayout | null> {
+export async function LoadDocument(documents: Pick<FUiManagerOptions, "Manifest" | "Load" | "Widgets">, id: string): Promise<FUiLayout | null> {
 	const entry = documents.Manifest.Documents.find((document) => document.Id === id);
 	return entry ? ParseLayout(await documents.Load(entry.Path), documents.Widgets) : null;
 }

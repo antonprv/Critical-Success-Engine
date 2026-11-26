@@ -12,7 +12,7 @@ import { TaskCompletionSource, type Task } from "@cse/task";
 export { DialogResult, DialogResults } from "./DialogResult";
 
 /** One modal on screen: a layout shown with ShowDialog, or a message box. */
-export interface OpenDialog {
+export interface FOpenDialog {
 	Id: number;
 	Document: UiDocument | null;
 	MessageBox: MessageBoxController | null;
@@ -23,7 +23,7 @@ export interface OpenDialog {
  * service and resolves with the result once it closes. Dialogs opened from a dialog stack on top of it.
  */
 export class DialogService {
-	public readonly Open: OpenDialog[] = reactive([]);
+	public readonly Open: FOpenDialog[] = reactive([]);
 	private _nextId = 1;
 
 	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Task<DialogResult> {
@@ -49,13 +49,16 @@ export class DialogService {
 		return closed.Task;
 	}
 
-	private PushInternal(dialog: Omit<OpenDialog, "Id">): OpenDialog {
+	private PushInternal(dialog: Omit<FOpenDialog, "Id">): FOpenDialog {
 		const entry = { Id: this._nextId++, ...dialog };
 		this.Open.push(entry);
 		return entry;
 	}
 
-	private RemoveInternal(entry: OpenDialog): void {
+	private RemoveInternal(entry: FOpenDialog): void {
 		this.Open.splice(this.Open.findIndex((dialog) => dialog.Id === entry.Id), 1);
 	}
 }
+
+/** @deprecated Use FOpenDialog. */
+export type { FOpenDialog as OpenDialog };
