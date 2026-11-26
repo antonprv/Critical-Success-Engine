@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CopyName, type FileEntry, type ProjectFileSystem } from "./FileSystem";
+import { CopyName, type FileEntry, type IProjectFileSystem } from "./FileSystem";
 import { IsWithin, Join, NameOf, NameProblem, ParentOf, Rebase } from "./Paths";
 import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type PlaceRef, type SolutionData } from "./SolutionFile";
 import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type SolutionNode } from "./Tree";
@@ -13,7 +13,7 @@ export interface SolutionDescription {
 }
 
 export interface SolutionOptions {
-	Files: ProjectFileSystem;
+	Files: IProjectFileSystem;
 	/** The .uisolution, as a path inside the project ("Game.uisolution"). */
 	SolutionPath: string;
 	/** The project's name: the main visual project of a new .uisolution. */
@@ -21,7 +21,7 @@ export interface SolutionOptions {
 	/** The name of the project's folder: the root of Folder View. */
 	FolderName: string;
 	/** The files the tool's manifests list, and which files nest under which; asked again on every refresh. */
-	Describe?: (entries: readonly FileEntry[], files: ProjectFileSystem) => Promise<SolutionDescription>;
+	Describe?: (entries: readonly FileEntry[], files: IProjectFileSystem) => Promise<SolutionDescription>;
 }
 
 /** A step on the disk and the step that takes it back. */

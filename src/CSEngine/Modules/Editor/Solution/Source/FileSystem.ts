@@ -14,7 +14,7 @@ export interface FileEntry {
  * disk (NodeFileSystem, in its main process, reached over IPC); tests and the browser give MemoryFileSystem. Every
  * method refuses paths that leave the project.
  */
-export interface ProjectFileSystem {
+export interface IProjectFileSystem {
 	/** Every file and folder under the project's folder (not the folder itself). */
 	List(): Promise<FileEntry[]>;
 	CreateFolder(path: string): Promise<void>;
@@ -31,7 +31,7 @@ export interface ProjectFileSystem {
 }
 
 /** Files in memory: the tests, and the designer in a browser without the desktop app. */
-export class MemoryFileSystem implements ProjectFileSystem {
+export class MemoryFileSystem implements IProjectFileSystem {
 	private readonly _folders = new Set<string>();
 	private readonly _files = new Map<string, string>();
 	private readonly _watchers = new Set<() => void>();
@@ -150,3 +150,6 @@ export function CopyName(name: string, taken: (name: string) => boolean): string
 		if (!taken(candidate)) return candidate;
 	}
 }
+
+/** @deprecated Use IProjectFileSystem. */
+export type { IProjectFileSystem as ProjectFileSystem };

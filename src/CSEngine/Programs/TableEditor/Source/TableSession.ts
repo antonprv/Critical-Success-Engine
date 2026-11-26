@@ -5,7 +5,7 @@ import {
 	Access, Accesses, Compile, GenerateTypeScript, IsKey, ParseTableName, PluralCategories, ReadTables, Severity, ShortKeys, TableDocument, TableExtension, TableFileName,
 	type Diagnostic, type PluralCategory,
 } from "@cse/cstables";
-import type { ProjectFileSystem } from "@cse/solution";
+import type { IProjectFileSystem } from "@cse/solution";
 import { ParseTsv, type DataGridRow } from "@cse/ui";
 
 /**
@@ -89,7 +89,7 @@ export class OpenTable {
 }
 
 export interface SessionOptions {
-	Files: ProjectFileSystem;
+	Files: IProjectFileSystem;
 	/** The base language (the tables without a language in their name). */
 	BaseLanguage?: string;
 	/** Whether saving generates the code too (default true; a table opened on its own has no project to put it in). */
@@ -101,7 +101,7 @@ export class TableSession {
 	public Current: OpenTable | null = null;
 	/** Every table of the project (paths from its folder), as last listed. */
 	public Tables: string[] = [];
-	private readonly _files: ProjectFileSystem;
+	private readonly _files: IProjectFileSystem;
 	private readonly _base: string;
 	private readonly _texts = new Map<string, string>();
 	private readonly _generate: boolean;

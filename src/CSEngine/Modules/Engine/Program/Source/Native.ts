@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ProjectFilesApi } from "@cse/solution";
+import type { IProjectFilesApi } from "@cse/solution";
 
 /**
  * What a program's window may ask of its main process (the preload puts it on window.cseProgram): the command line,
@@ -58,7 +58,7 @@ export interface ProgramNative {
 	 * The granted folders' files (a folder picked with OpenDialog({ Folder: true }), a ProjectOf folder), by the folder
 	 * and paths inside it: what Solution Explorer's model works on (BridgeFileSystem).
 	 */
-	Files: ProjectFilesApi;
+	Files: IProjectFilesApi;
 	/** Files handed over by a second launch (a file double-clicked while the program runs); returns the way to stop. */
 	OnOpenFiles(listener: (files: string[]) => void): () => void;
 	Quit(code?: number): Promise<void>;
@@ -109,7 +109,7 @@ export class BrowserNative implements ProgramNative {
 	public async ProjectOf(): Promise<string | null> { return null; }
 
 	/** No folders in a browser: every call says so. */
-	public readonly Files: ProjectFilesApi = BrowserFolders;
+	public readonly Files: IProjectFilesApi = BrowserFolders;
 
 	public async Quit(): Promise<void> {
 		this._window.close();
@@ -120,7 +120,7 @@ const NoFolders = async (): Promise<never> => {
 	throw new Error("A browser has no folders: open the program in its desktop window");
 };
 
-const BrowserFolders: ProjectFilesApi = {
+const BrowserFolders: IProjectFilesApi = {
 	List: NoFolders, CreateFolder: NoFolders, Move: NoFolders, Copy: NoFolders, Delete: NoFolders, ReadText: NoFolders, WriteText: NoFolders,
 	Watch: () => () => undefined,
 };

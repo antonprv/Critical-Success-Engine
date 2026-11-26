@@ -4,10 +4,10 @@
 import { watch, type FSWatcher } from "node:fs";
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { FileEntry, ProjectFileSystem } from "./FileSystem";
+import type { FileEntry, IProjectFileSystem } from "./FileSystem";
 import { Normalize } from "./Paths";
 
-export interface NodeFileSystemOptions {
+export interface FNodeFileSystemOptions {
 	/** Deletes into the recycle bin (Electron's shell.trashItem); without it a delete is final. */
 	Trash?: (absolutePath: string) => Promise<void>;
 	/** How long the watcher waits for more changes before telling (ms). */
@@ -21,11 +21,11 @@ export interface NodeFileSystemOptions {
 export const DefaultSkip: readonly string[] = ["node_modules", ".git", "bin", "obj", "Binaries", "coverage", "dist"];
 
 /** A project folder on the real disk (the desktop app's main process). */
-export class NodeFileSystem implements ProjectFileSystem {
+export class NodeFileSystem implements IProjectFileSystem {
 	private readonly _root: string;
 	private readonly _skip: Set<string>;
 
-	public constructor(root: string, private readonly _options: NodeFileSystemOptions = {}) {
+	public constructor(root: string, private readonly _options: FNodeFileSystemOptions = {}) {
 		this._root = resolve(root);
 		this._skip = new Set(_options.Skip ?? DefaultSkip);
 	}
@@ -129,3 +129,6 @@ export class NodeFileSystem implements ProjectFileSystem {
 		return target;
 	}
 }
+
+/** @deprecated Use FNodeFileSystemOptions. */
+export type { FNodeFileSystemOptions as NodeFileSystemOptions };

@@ -3,7 +3,7 @@
 
 import { Access, Accesses, Severity, TableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
 import { Form, SetProgramTheme, type ProgramNative, type ProgramTheme } from "@cse/program";
-import { BridgeFileSystem, SolutionModel, ViewMode, type FileEntry, type ProjectFileSystem } from "@cse/solution";
+import { BridgeFileSystem, SolutionModel, ViewMode, type FileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
 	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type MenuController, type MenuItem,
@@ -40,7 +40,7 @@ const Relative = (root: string, path: string): string => path.slice(root.length)
  * One file the editor was opened with, outside any project: its folder holds only it. What else the editor writes
  * there (the file panel's .uisolution) is kept in memory while it is open.
  */
-export class LoneFile implements ProjectFileSystem {
+export class LoneFile implements IProjectFileSystem {
 	private readonly _kept = new Map<string, string>();
 	public constructor(private readonly _native: ProgramNative, private readonly _path: string, private readonly _name: string) {}
 	public async List(): Promise<FileEntry[]> { return [{ Path: this._name, Folder: false }]; }
@@ -200,7 +200,7 @@ export class TableEditorForm extends Form {
 		await this.OpenTable(Relative(project, path));
 	}
 
-	private async StartInternal(root: string, files: ProjectFileSystem, name: string): Promise<void> {
+	private async StartInternal(root: string, files: IProjectFileSystem, name: string): Promise<void> {
 		this.Root = root;
 		this.Session = new TableSession({ Files: files, Generate: !(files instanceof LoneFile) });
 		await this.Session.Refresh();
