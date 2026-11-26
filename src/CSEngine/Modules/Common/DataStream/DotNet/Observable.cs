@@ -29,17 +29,17 @@ namespace CSEngine.Messaging
 	/// A stream of values in the manner of R3 (the twin of Source/Observable.ts): operators build a chain of delegates on
 	/// Subscribe, values arrive synchronously.
 	/// </summary>
-	public sealed class Observable<T>
+	public sealed class Observable<TValue>
 	{
-		private readonly Func<Action<T>, Action<Exception>, Action> _produce;
+		private readonly Func<Action<TValue>, Action<Exception>, Action> _produce;
 
-		internal Observable( Func<Action<T>, Action<Exception>, Action> produce )
+		internal Observable( Func<Action<TValue>, Action<Exception>, Action> produce )
 		{
 			_produce = produce;
 		}
 
 		/// <summary>Starts receiving. An exception in an operator or in <paramref name="next"/> goes to <paramref name="error"/>, or is thrown when there is none.</summary>
-		public IDisposable Subscribe( Action<T> next, Action<Exception>? error = null )
+		public IDisposable Subscribe( Action<TValue> next, Action<Exception>? error = null )
 		{
 			Action<Exception> fail = error ?? RethrowInternal;
 			return new Subscription( _produce( value =>
@@ -55,7 +55,7 @@ namespace CSEngine.Messaging
 			}, fail ) );
 		}
 
-		public Observable<T> Where( Func<T, bool> predicate ) => PipeInternal<T>( ( value, next ) =>
+		public Observable<TValue> Where( Func<TValue, bool> predicate ) => PipeInternal<TValue>( ( value, next ) =>
 		{
 			if ( predicate( value ) )
 			{
@@ -63,13 +63,13 @@ namespace CSEngine.Messaging
 			}
 		} );
 
-		public Observable<TResult> Select<TResult>( Func<T, TResult> selector ) => PipeInternal<TResult>( ( value, next ) => next( selector( value ) ) );
+		public Observable<TResult> Select<TResult>( Func<TValue, TResult> selector ) => PipeInternal<TResult>( ( value, next ) => next( selector( value ) ) );
 
 		/// <summary>Drops values equal to the one before.</summary>
-		public Observable<T> DistinctUntilChanged() => new Observable<T>( ( next, error ) =>
+		public Observable<TValue> DistinctUntilChanged() => new Observable<TValue>( ( next, error ) =>
 		{
 			bool has = false;
-			T last = default!;
+			TValue last = default!;
 			return _produce( value =>
 			{
 				if ( !has || !Equals( value, last ) )
@@ -81,7 +81,7 @@ namespace CSEngine.Messaging
 			}, error );
 		} );
 
-		public Observable<T> Skip( int count ) => new Observable<T>( ( next, error ) =>
+		public Observable<TValue> Skip( int count ) => new Observable<TValue>( ( next, error ) =>
 		{
 			int skipped = 0;
 			return _produce( value =>
@@ -98,7 +98,7 @@ namespace CSEngine.Messaging
 		} );
 
 		/// <summary>The first <paramref name="count"/> values, then lets go of the source.</summary>
-		public Observable<T> Take( int count ) => new Observable<T>( ( next, error ) =>
+		public Observable<TValue> Take( int count ) => new Observable<TValue>( ( next, error ) =>
 		{
 			if ( count <= 0 )
 			{
@@ -137,9 +137,9 @@ namespace CSEngine.Messaging
 			return End;
 		} );
 
-		internal Action Produce( Action<T> next, Action<Exception> error ) => _produce( next, error );
+		internal Action Produce( Action<TValue> next, Action<Exception> error ) => _produce( next, error );
 
-		private Observable<TResult> PipeInternal<TResult>( Action<T, Action<TResult>> step ) => new Observable<TResult>( ( next, error ) => _produce( value =>
+		private Observable<TResult> PipeInternal<TResult>( Action<TValue, Action<TResult>> step ) => new Observable<TResult>( ( next, error ) => _produce( value =>
 		{
 			try
 			{
@@ -157,10 +157,10 @@ namespace CSEngine.Messaging
 	public static class Observable
 	{
 		/// <summary>Values from any source: <paramref name="subscribe"/> starts it and returns what stops it.</summary>
-		public static Observable<T> From<T>( Func<Action<T>, Action> subscribe ) => new Observable<T>( ( next, _ ) => subscribe( next ) );
+		public static Observable<TValue> From<TValue>( Func<Action<TValue>, Action> subscribe ) => new Observable<TValue>( ( next, _ ) => subscribe( next ) );
 
 		/// <summary>Every value of every source, as they come.</summary>
-		public static Observable<T> Merge<T>( params Observable<T>[] sources ) => new Observable<T>( ( next, error ) =>
+		public static Observable<TValue> Merge<TValue>( params Observable<TValue>[] sources ) => new Observable<TValue>( ( next, error ) =>
 		{
 			Action[] teardowns = Array.ConvertAll( sources, source => source.Produce( next, error ) );
 			return () => Array.ForEach( teardowns, teardown => teardown() );

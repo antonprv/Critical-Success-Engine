@@ -7,10 +7,10 @@ namespace CSEngine.Messaging
 {
 	/// <summary>
 	/// The label a message travels under (the twin of Source/DataTag.ts). Publishers and subscribers share only the tag.
-	/// Tags are interned by name, with a small integer id, so a delivery is an array lookup; <typeparamref name="T"/> is
+	/// Tags are interned by name, with a small integer id, so a delivery is an array lookup; <typeparamref name="TValue"/> is
 	/// how this side reads the message (the same name can be read as different types).
 	/// </summary>
-	public sealed class DataTag<T>
+	public sealed class DataTag<TValue>
 	{
 		internal DataTag( string name, int id )
 		{
@@ -32,8 +32,8 @@ namespace CSEngine.Messaging
 		private static readonly List<string> _names = new();
 		private static readonly object _lock = new();
 
-		/// <summary>The tag of this name read as <typeparamref name="T"/>.</summary>
-		public static DataTag<T> For<T>( string name ) => Cache<T>.For( name );
+		/// <summary>The tag of this name read as <typeparamref name="TValue"/>.</summary>
+		public static DataTag<TValue> For<TValue>( string name ) => Cache<TValue>.For( name );
 
 		/// <summary>The id of this name (made on first use).</summary>
 		public static int IdOf( string name )
@@ -58,17 +58,17 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private static class Cache<T>
+		private static class Cache<TValue>
 		{
-			private static readonly Dictionary<string, DataTag<T>> _tags = new();
+			private static readonly Dictionary<string, DataTag<TValue>> _tags = new();
 
-			public static DataTag<T> For( string name )
+			public static DataTag<TValue> For( string name )
 			{
 				lock ( _tags )
 				{
-					if ( !_tags.TryGetValue( name, out DataTag<T>? tag ) )
+					if ( !_tags.TryGetValue( name, out DataTag<TValue>? tag ) )
 					{
-						tag = new DataTag<T>( name, IdOf( name ) );
+						tag = new DataTag<TValue>( name, IdOf( name ) );
 						_tags[ name ] = tag;
 					}
 					return tag;
