@@ -1425,6 +1425,24 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("uses readable defaults when persisted font size and UI scale are invalid", async () => {
+		const first = await Open(new KeepingBackend({
+			"Editor.FontSize": "invalid",
+			"Editor.UiScale": 0,
+		}));
+		try {
+			const root = document.documentElement;
+			expect(root.style.getPropertyValue("--editor-font-size")).toBe("14px");
+			expect(root.style.getPropertyValue("--editor-ui-scale")).toBe("1");
+			const { Document } = first.form.OpenPreferences("Editor");
+			expect(Document.Controller<SpinnerController>("UiScale").Value).toBe(100);
+			expect(Document.Close()).toBe(true);
+			expect(first.form.PluginPinned("unknown")).toBe(true);
+		} finally {
+			first.unmount();
+		}
+	});
+
 	it("keeps designer bridge theme and menu commands in the editor shell", async () => {
 		const settings: Record<string, JsonValue> = {};
 		const first = await Open(new KeepingBackend(settings));
@@ -2763,6 +2781,29 @@ describe("editor shell", () => {
 			expect(panel.Visible).toBe(true);
 			expect(fold()).not.toBeNull();
 			expect(pin()).toBeNull();
+
+			fold()!.click();
+			await flushPromises();
+			expect(panel.Visible).toBe(false);
+			summon();
+			expect(panel.Visible).toBe(true);
+			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-drawer")).toBe(false);
+
+			panel.SetVisible(false);
+			summon();
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(32);
+			expect(pin()).not.toBeNull();
+			panel.SetVisible(false);
+			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-drawer")).toBe(false);
+			expect(pin()).toBeNull();
+
+			first.form.ShowWorkspace("code");
+			summon();
+			expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(true);
+			summon();
+			expect(first.doc.Controller<WindowController>("EditSpace").Visible).toBe(false);
+			expect(first.doc.Controller<WindowController>("CodeSpace").Visible).toBe(true);
 		} finally { first.unmount(); vi.useRealTimers(); }
 	});
 
