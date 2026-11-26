@@ -6,7 +6,8 @@ it( "dispatches script actions with actor facts and revision", async () => {
 	const facts = new AgentFacts();
 	facts.Set( "ready", true );
 	const registry = new ActionRegistry();
-	const provider = vi.fn( async () => {} );
+	const provider = vi.fn( async () => {
+	} );
 	const controller = new AbortController();
 	const context = {
 		ActorId: "npc", GoalRevision: 2, Facts: facts.Snapshot(),

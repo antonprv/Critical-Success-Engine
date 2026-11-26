@@ -220,9 +220,10 @@ export class CsrRegistry implements WorkerRegistry {
 					? this.BindLightmap( mesh.lightmap ) : undefined;
 				const shape = {
 					Kind: "Triangles" as const, Vertices: mesh.vertices,
-					...(mesh.lightmapUvs === undefined ? {}
-						: { LightmapUvs: mesh.lightmapUvs }),
+					...( mesh.lightmapUvs === undefined ? {}
+						: { LightmapUvs: mesh.lightmapUvs } ),
 				};
+
 				if ( this._pooled && this._upload && slot >= 0 ) {
 					this.SpawnTriangle(
 						id,
@@ -639,6 +640,7 @@ export class CsrRegistry implements WorkerRegistry {
 
 	private BindLightmap( source: SurfaceLightmap ) {
 		const load = this._loadLightmap;
+
 		return load && ( ( material: Material & { lightMap?: Texture | null; } ) => {
 			const controller = new AbortController();
 			let owned: Texture | undefined;
@@ -655,11 +657,12 @@ export class CsrRegistry implements WorkerRegistry {
 				owned = texture;
 				material.lightMap = texture;
 				material.needsUpdate = true;
-			} ).catch( ( error: unknown ) => {
-				if ( !controller.signal.aborted ) {
-					Logger.LogError( `[BakedLighting] ${ String( error ) }` );
-				}
-			} );
+			} )
+				.catch( ( error: unknown ) => {
+					if ( !controller.signal.aborted ) {
+						Logger.LogError( `[BakedLighting] ${ String( error ) }` );
+					}
+				} );
 		} );
 	}
 

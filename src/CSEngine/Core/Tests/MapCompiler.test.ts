@@ -24,9 +24,9 @@ it( "preserves authored lightmap UVs through polygon triangulation", () => {
 	const geometry = ReadCompiledLevelGeometry( bytes, bytes.length );
 	expect( CreateCompiledLevelMeshRenderer( geometry ).props.Mesh )
 		.toHaveProperty( "lightmapUvs", [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1] );
-	expect( () => compile( [quad, face] ) ).toThrow( 'face "wall"' );
+	expect( () => compile( [quad, face] ) ).toThrow( "face \"wall\"" );
 	expect( () => compile( [{ ...quad, lightmapUvs: [0, 1] }] ) )
-		.toThrow( 'face "floor"' );
+		.toThrow( "face \"floor\"" );
 } );
 
 it( "selects connected and unassigned faces for a known view sector", () => {
@@ -93,7 +93,7 @@ it( "rejects crossed, concave and nonplanar polygons by face ID", () => {
 		[0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1],
 	] ) {
 		const text = JSON.stringify( { ...source, faces: [{ id: "bad", vertices }] } );
-		expect( () => CompileMap( text ) ).toThrow( 'Map face "bad"' );
+		expect( () => CompileMap( text ) ).toThrow( "Map face \"bad\"" );
 	}
 } );
 
@@ -133,8 +133,8 @@ it( "compiles a source map deterministically for the existing level reader", () 
 it( "names malformed and duplicate faces and rejects cancelled work", () => {
 	const text = ( faces: unknown[] ) => JSON.stringify( { ...source, faces } );
 	expect( () => CompileMap( text( [{ ...face, vertices: [] }] ) ) )
-		.toThrow( 'face "wall"' );
-	expect( () => CompileMap( text( [face, face] ) ) ).toThrow( 'ID "wall"' );
+		.toThrow( "face \"wall\"" );
+	expect( () => CompileMap( text( [face, face] ) ) ).toThrow( "ID \"wall\"" );
 	const controller = new AbortController();
 	controller.abort();
 	expect( () => CompileMap( text( [face] ), controller.signal ) )
@@ -149,6 +149,7 @@ it( "preserves material references for each emitted triangle and reads legacy ma
 	};
 	const read = ( faces: unknown[] ) => {
 		const bytes = CompileMap( JSON.stringify( { ...source, faces } ) );
+
 		return ReadCompiledLevelGeometry( bytes, bytes.length );
 	};
 	expect( read( [quad, face] ).TriangleMaterials )

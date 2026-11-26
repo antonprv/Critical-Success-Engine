@@ -110,6 +110,7 @@ export class Orchestrator {
 
 	private RequestExit(): Promise<void> {
 		const { port1, port2 } = new MessageChannel();
+
 		return new Promise( ( resolve, reject ) => {
 			const finish = ( error: string | null ) => {
 				clearTimeout( timer );

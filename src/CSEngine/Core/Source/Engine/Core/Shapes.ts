@@ -95,8 +95,8 @@ export const Meshes = {
 	): MeshDescriptor => ( {
 		shape: RendMesh.Triangles,
 		vertices,
-		...(lightmapUvs === undefined ? {} : { lightmapUvs }),
-		...(lightmap === undefined ? {} : { lightmap }),
+		...( lightmapUvs === undefined ? {} : { lightmapUvs } ),
+		...( lightmap === undefined ? {} : { lightmap } ),
 	} ),
 };
 

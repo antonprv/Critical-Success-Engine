@@ -53,6 +53,7 @@ export class CsrWorkerScene implements WorkerScene {
 	} );
 
 	private readonly _scheduler: CsrFrameScheduler;
+
 	private _models?: Promise<CsModels>;
 
 	/**
@@ -151,16 +152,22 @@ export class CsrWorkerScene implements WorkerScene {
 	public LoadProbeLighting?: (
 		source: ProbeLightingSource, signal: AbortSignal,
 	) => Promise<LoadedProbeLighting>;
+
 	private _probeRequest?: AbortController;
+
 	private _probeLighting?: LoadedProbeLighting;
 
 	public SetProbeLighting( source?: ProbeLightingSource ): void {
 		this._probeRequest?.abort();
 		delete this._probeRequest;
 		this.Csr.SetProbeLighting( undefined );
-		if ( this._probeLighting ) DisposeProbeLighting( this._probeLighting );
+		if ( this._probeLighting ) {
+			DisposeProbeLighting( this._probeLighting );
+		}
 		delete this._probeLighting;
-		if ( !source || !this.LoadProbeLighting ) return;
+		if ( !source || !this.LoadProbeLighting ) {
+			return;
+		}
 
 		const request = new AbortController();
 		this._probeRequest = request;
@@ -178,9 +185,12 @@ export class CsrWorkerScene implements WorkerScene {
 				DisposeProbeLighting( probes );
 				throw error;
 			}
-		} ).catch( error => {
-			if ( !request.signal.aborted ) console.warn( "Baked probe field failed to load", error );
-		} );
+		} )
+			.catch( error => {
+				if ( !request.signal.aborted ) {
+					console.warn( "Baked probe field failed to load", error );
+				}
+			} );
 	}
 
 	public SetClearColor( r: number, g: number, b: number ): void {

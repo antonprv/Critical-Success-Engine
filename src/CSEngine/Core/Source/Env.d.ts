@@ -65,7 +65,7 @@ declare module "virtual:cse/project" {
 	import type { CseProject } from "./Engine/Projects/ProjectDescriptor";
 	import type { PluginDescriptor } from "./Engine/Modules/Plugins";
 	export const Project: CseProject;
-	export const Graphics: import("./Engine/Projects/GraphicsPreferences").GraphicsPreferences;
+	export const Graphics: import( "./Engine/Projects/GraphicsPreferences" ).GraphicsPreferences;
 	/** The project's modules; Load fetches each one's code on demand. */
 	export const ProjectModules: ModuleDescriptor[];
 	export const UiComponents: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>;
@@ -86,7 +86,7 @@ declare module "virtual:cse/project" {
 	export const DefaultInputManifest: string;
 	/** The project's data assets by Id: data/<Id>.csedata, next to the game. */
 	export const DataAssetUrls: Record<string, string>;
-	export const MapAssets: readonly import("./Engine/Scenes/CSMapLoader").FMapAsset[];
+	export const MapAssets: readonly import( "./Engine/Scenes/CSMapLoader" ).FMapAsset[];
 	/**
 	 * The project's C# scripts project (the .csproj at its root), or null: its
 	 * components run in the browser, built by BuildTools/ScriptsWasmPlugin.ts.

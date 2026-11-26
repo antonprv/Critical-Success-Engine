@@ -95,6 +95,7 @@ describe( "the native physics (desktop)", () => {
 		() => {
 			const bridge = LoadNativePhysics( Library! );
 			const world = new PhysicsWorld( bridge, true );
+
 			try {
 				world.ApplyCommands( [
 					{ operation: PhysOpType.ResetWorld, settings: {
@@ -113,7 +114,9 @@ describe( "the native physics (desktop)", () => {
 				const airborne = world.Step( 1 / 60 );
 				expect( Array.from( new Float64Array( airborne.bodies ).slice( 1, 4 ) ) )
 					.toEqual( Array.from( world.RenderPoses!.Data.slice( 3, 6 ) ) );
-				for ( let i = 0; i < 180; i++ ) world.Step( 1 / 60 );
+				for ( let i = 0; i < 180; i++ ) {
+					world.Step( 1 / 60 );
+				}
 				expect( bridge.GetBodyPose( 1 )[0] ).toBeCloseTo( 2, 2 );
 				expect( bridge.GetBodyPose( 1 )[1] ).toBeCloseTo( 4, 2 );
 				expect( bridge.GetBodyPose( 1 )[2] ).toBeCloseTo( 0.5, 2 );
@@ -137,6 +140,7 @@ describe( "the native physics (desktop)", () => {
 			const bridge = LoadNativePhysics( Library! );
 			const all = -1;
 			const world = new PhysicsWorld( bridge );
+
 			try {
 				expect( bridge.CreateWorldZUp ).toBeTypeOf( "function" );
 				world.CreateWorld( { gravity: [0, 0, -10], zUp: true } );

@@ -9,14 +9,17 @@ const OptionalSource = /\/Modules\/Engine\/(?:World[^/]+|LevelTransitions|Compil
 it( "keeps optional world, navigation and AI packages outside Core source dependencies", () => {
 	const core = resolve( import.meta.dirname, "../Source" );
 	const violations: string[] = [];
+
 	for ( const entry of readdirSync( core, { recursive: true, withFileTypes: true } ) ) {
 		if ( !entry.isFile() || !/\.[cm]?[jt]sx?$/.test( entry.name ) ) {
 			continue;
 		}
 		const file = join( entry.parentPath, entry.name );
 		const { importedFiles } = preProcessFile( readFileSync( file, "utf8" ), true, true );
+
 		for ( const { fileName } of importedFiles ) {
 			const absolute = resolve( entry.parentPath, fileName ).replaceAll( "\\", "/" );
+
 			if ( OptionalPackage.test( fileName ) || OptionalSource.test( absolute ) ) {
 				violations.push( `${ file }: ${ fileName }` );
 			}

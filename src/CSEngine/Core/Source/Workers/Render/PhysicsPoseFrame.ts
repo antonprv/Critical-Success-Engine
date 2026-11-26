@@ -14,6 +14,7 @@ export class PhysicsPoseFrame {
 	private _b: PhysicsPoseIndex | null = null;
 
 	private _blender = false;
+
 	private _outputBlender = false;
 
 	/** epoch, logical time, raw time, first step, last step, alpha. */

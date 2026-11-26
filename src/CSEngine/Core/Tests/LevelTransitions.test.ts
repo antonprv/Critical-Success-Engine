@@ -12,7 +12,10 @@ const link = {
 
 function Deferred<T>() {
 	let release!: ( value: T ) => void;
-	const promise = new Promise<T>( resolve => { release = resolve; } );
+	const promise = new Promise<T>( resolve => {
+		release = resolve;
+	} );
+
 	return { promise, resolve: release };
 }
 
@@ -24,12 +27,13 @@ it( "holds an arrival reservation until loading settles and releases on failure"
 	const player = { Position: new Vec3(), Teleport: vi.fn() };
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,
-		TryLoad: vi.fn().mockReturnValueOnce( load.promise ).mockImplementation(
-			async ( id: string ) => {
-				scenes.CurrentSceneId = id;
-				return true;
-			},
-		),
+		TryLoad: vi.fn().mockReturnValueOnce( load.promise )
+			.mockImplementation(
+				async ( id: string ) => {
+					scenes.CurrentSceneId = id;
+					return true;
+				},
+			),
 	};
 	const prepare = PrepareAnchoredPlayerSceneTransition( scenes, [
 		{ id: "hall", version: 2, instances: [],
@@ -58,7 +62,8 @@ it( "holds an arrival reservation until loading settles and releases on failure"
 it( "places the newly loaded player at the authored destination anchor", async () => {
 	const source = { Position: new Vec3( 0, 0, 0 ), Teleport: vi.fn() };
 	const destination = { Position: new Vec3(), Teleport: vi.fn() };
-	const canArrive = vi.fn().mockReturnValueOnce( false ).mockReturnValue( true );
+	const canArrive = vi.fn().mockReturnValueOnce( false )
+		.mockReturnValue( true );
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,
 		TryLoad: vi.fn( async ( id: string ) => {
@@ -144,13 +149,14 @@ it( "captures player state before loading and restores it only on success", asyn
 it( "checks the current scene and reports a failed destination load", async () => {
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,
-		TryLoad: vi.fn().mockResolvedValueOnce( false ).mockResolvedValueOnce( true ),
+		TryLoad: vi.fn().mockResolvedValueOnce( false )
+			.mockResolvedValueOnce( true ),
 	};
 	const prepare = PreparePlayerSceneTransition( scenes, e => e.LocationId );
 	const transition = new LevelTransitions( [link] );
 	const signal = new AbortController().signal;
 	await expect( transition.Traverse( "player", "next", prepare, signal ) )
-		.rejects.toThrow( 'Could not load destination scene "yard"' );
+		.rejects.toThrow( "Could not load destination scene \"yard\"" );
 	await transition.Traverse( "player", "next", prepare, signal );
 	expect( scenes.TryLoad ).toHaveBeenLastCalledWith( "yard" );
 	scenes.CurrentSceneId = "yard";

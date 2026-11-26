@@ -10,7 +10,10 @@ export interface OverlapEventData {
 /** Reads complete overlap records from the physics snapshot. */
 export function ReadPhysicsOverlaps( overlaps: Int32Array | null ): OverlapEventData[] {
 	const events: OverlapEventData[] = [];
-	if ( !overlaps ) return events;
+
+	if ( !overlaps ) {
+		return events;
+	}
 	for ( let i = 0; i + 2 < overlaps.length; i += 3 ) {
 		events.push( {
 			entityA: overlaps[i]!,

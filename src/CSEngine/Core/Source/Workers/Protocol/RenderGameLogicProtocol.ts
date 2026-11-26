@@ -9,12 +9,12 @@ type Tuple3 = [number, number, number];
 /** slot, entity id, version, epoch, first raw/logical step, enabled. */
 export const PhysicsBindingStride = 7;
 
-export interface ProbeLightingSource extends Omit<SurfaceLightmap, "path"> {}
+export type ProbeLightingSource = Omit<SurfaceLightmap, "path">;
 
 export interface SurfaceLightmap {
 	manifestUrl: string;
 	path: string;
-	expected: Parameters<typeof import("../../../../Modules/Engine/BakedLighting/Source/RenderPart").Part.LoadSurface>[2];
+	expected: Parameters<typeof import( "../../../../Modules/Engine/BakedLighting/Source/RenderPart" ).Part.LoadSurface>[2];
 }
 
 export type MeshDescriptor =

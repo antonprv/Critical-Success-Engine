@@ -206,6 +206,7 @@ describe(
 
 		it( "resets with the legacy export if a cached bridge cannot create the preferred world", () => {
 			const warn = vi.spyOn( console, "warn" ).mockImplementation( () => undefined );
+
 			try {
 				const bridge = MakeBridge();
 				const { CreateWorldZUp: _missing, ...legacy } = bridge;
@@ -274,7 +275,9 @@ describe(
 			} );
 			const nativeSpawn = bridge.AddDynamicBody.mock.calls[0]!;
 			expect( nativeSpawn.slice( 1, 4 ) ).toEqual( [2, 4, 3] );
-			for ( const component of nativeSpawn.slice( 4, 8 ) ) expect( component ).toBeCloseTo( 0.5 );
+			for ( const component of nativeSpawn.slice( 4, 8 ) ) {
+				expect( component ).toBeCloseTo( 0.5 );
+			}
 			const handle = bridge.AddDynamicBody.mock.results[0]!.value;
 			apply(
 				{ operation: PhysOpType.SetLinearVelocity, entityId: 21, velocity: [5, 6, -7] },
@@ -288,7 +291,10 @@ describe(
 			expect( bridge.ApplyImpulse ).toHaveBeenCalledWith( handle, 1, 3, 2, 4, 6, 5 );
 			expect( bridge.SweepSphereCast.mock.calls[0]?.slice( 0, 6 ) ).toEqual( [2, 4, 3, 0, 1, 0] );
 			const answer = replies.at( -1 );
-			if ( answer?.state !== PhysState.QueryResult ) throw new Error( "Expected the sphere sweep result." );
+
+			if ( answer?.state !== PhysState.QueryResult ) {
+				throw new Error( "Expected the sphere sweep result." );
+			}
 			expect( Array.from( answer.results.slice( 2, 11 ) ) ).toEqual( [1, 3, -2, 4, 6, -5, 0, 0, -1] );
 
 			bridge.Step.mockReturnValueOnce( BridgeView( Float64Array.of(

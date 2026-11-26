@@ -162,7 +162,7 @@ export class RenderService {
 	}
 
 	public SetEnvironment( clearColor: Vec3Tuple, probeLighting?: ProbeLightingSource ): void {
-		this.Post( { operation: RendOpType.SetEnvironment, clearColor, ...(probeLighting && { probeLighting }) } );
+		this.Post( { operation: RendOpType.SetEnvironment, clearColor, ...( probeLighting && { probeLighting } ) } );
 	}
 
 	public ClearScene(): void {

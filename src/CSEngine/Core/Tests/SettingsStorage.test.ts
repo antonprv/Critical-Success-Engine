@@ -24,6 +24,7 @@ it( "rejects an IndexedDB write aborted after the request succeeds", async () =>
 			request.addEventListener( "success", () => this.transaction.abort() );
 			return request;
 		} );
+
 	try {
 		await expect( backend.Write( "Position", 2 ) )
 			.rejects.toMatchObject( { name: "AbortError" } );

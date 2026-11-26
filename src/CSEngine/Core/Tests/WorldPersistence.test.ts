@@ -62,7 +62,9 @@ it( "commits one final autosave after an in-flight write", async () => {
 		let finishWrite!: () => void;
 		const backend = new IndexedDbBackend( "world-exit-save", indexedDB, true );
 		const write = vi.spyOn( backend, "Write" ).mockImplementationOnce(
-			() => new Promise<void>( resolve => { finishWrite = resolve; } ),
+			() => new Promise<void>( resolve => {
+				finishWrite = resolve;
+			} ),
 		);
 		const storage = new StorageSubsystem( backend );
 		const save = new SaveSubsystem( storage );
@@ -96,7 +98,8 @@ it( "retries autosave after failure, waits for writes and stops scheduling", asy
 		} ) );
 		const save = new SaveSubsystem( new StorageSubsystem( {
 			Name: "test", Load: async () => ( {} ), Write: write,
-			Remove: async () => {},
+			Remove: async () => {
+			},
 		} ) );
 		const capture = vi.fn( () => 1 ).mockImplementationOnce( () => {
 			throw new Error( "Capture failed" );
@@ -127,8 +130,8 @@ it( "migrates a legacy piece and preserves loaded state on incompatible versions
 	await records.Write( "old", [2, "Old", 1, [["progress", 3], ["other", false]]] );
 	await records.Write( "future", [3, "Future", 2, [["progress", 4, 3]]] );
 	const save = new SaveSubsystem( storage );
-	const migrate = vi.fn( ( value ) => ({ level: value }) );
-	save.Register( "progress", () => ({ level: 4 }), { version: 2, migrate } );
+	const migrate = vi.fn( ( value ) => ( { level: value } ) );
+	save.Register( "progress", () => ( { level: 4 } ), { version: 2, migrate } );
 	await expect( save.Load( "old" ) ).resolves.toBe( true );
 	expect( migrate ).toHaveBeenCalledWith( 3, 1 );
 	expect( save.Read( "progress" ) ).toEqual( { level: 3 } );
@@ -162,7 +165,7 @@ it( "lists old and new saves, resumes the latest and deletes it", async () => {
 		},
 		{
 			id: "old", name: "old", savedAt: null, preview: null,
-			sizeBytes: '[1,[["progress",1]]]'.length,
+			sizeBytes: "[1,[[\"progress\",1]]]".length,
 		},
 	] );
 	expect( await save.LoadLatest() ).toBe( true );
@@ -182,9 +185,11 @@ it( "restores a world piece and keeps a committed save after capture fails", asy
 	save.Register( "positions", async () => Array.from( WriteWorldPositionSave(
 		[{ ...door, position: [1, 2, 3] }],
 	) ) );
-	save.Register( "player", () => ({ level: 2 }) );
+	save.Register( "player", () => ( { level: 2 } ) );
 	await save.Save( "first" );
-	save.Register( "broken", () => { throw new Error( "capture failed" ); } );
+	save.Register( "broken", () => {
+		throw new Error( "capture failed" );
+	} );
 	await expect( save.Save( "first" ) ).rejects.toThrow( "capture failed" );
 
 	const restored = open();

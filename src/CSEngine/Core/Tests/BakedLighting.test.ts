@@ -37,7 +37,8 @@ it( "loads only the requested surface and selects the second UV channel", async 
 	const bytes = Uint8Array.of(
 		0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 13, 10, 26, 10,
 	);
-	const digest = createHash( "sha256" ).update( bytes ).digest( "hex" );
+	const digest = createHash( "sha256" ).update( bytes )
+		.digest( "hex" );
 	const request = vi.fn()
 		.mockResolvedValueOnce( new Response( JSON.stringify( {
 			...source, textures: [...source.textures, { path: "chosen.ktx2", hash: digest }],
@@ -45,7 +46,7 @@ it( "loads only the requested surface and selects the second UV channel", async 
 		.mockResolvedValueOnce( new Response( bytes ) );
 	const texture = { channel: 0 };
 	const models = { Ktx2Decoder: {
-		parse: (_: ArrayBuffer, ready: ( value: typeof texture ) => void) => ready( texture ),
+		parse: ( _: ArrayBuffer, ready: ( value: typeof texture ) => void ) => ready( texture ),
 	} } as unknown as CsModels;
 	vi.stubGlobal( "fetch", request );
 	try {
@@ -54,7 +55,7 @@ it( "loads only the requested surface and selects the second UV channel", async 
 			models, url, source, "chosen.ktx2", new AbortController().signal,
 		) ).toBe( texture );
 		expect( texture.channel ).toBe( 1 );
-		expect( request.mock.calls.map( ([url]) => String( url ) ) ).toEqual( [
+		expect( request.mock.calls.map( ( [url] ) => String( url ) ) ).toEqual( [
 			url.href, new URL( "chosen.ktx2", url ).href,
 		] );
 	} finally {
@@ -69,12 +70,14 @@ it( "fetches relative payloads and rejects corrupted bytes before returning", as
 	const manifest = ReadBakedLightingManifest( JSON.stringify( {
 		...source, textures: [{
 			path: "hall/probes.ktx2",
-			hash: createHash( "sha256" ).update( bytes ).digest( "hex" ),
+			hash: createHash( "sha256" ).update( bytes )
+				.digest( "hex" ),
 		}],
 	} ) );
 	const fetchTexture = vi.fn( () => new Response( bytes ) );
 	vi.stubGlobal( "fetch", fetchTexture );
 	const url = new URL( "https://game.example/maps/bake.cselight" );
+
 	try {
 		await expect( LoadBakedLightingTextures( manifest, {
 			...source, quality: "Test",
@@ -148,18 +151,19 @@ it( "loads the declared probe atlas and rejects mismatched decoded dimensions", 
 	const depthPath = "hall/depth.ktx2";
 	const bytes = Uint8Array.of( 0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 13, 10, 26, 10 );
 	const manifest = JSON.stringify( {
-		...source, textures: [path, depthPath].map( path => ( { path, hash: createHash( "sha256" ).update( bytes ).digest( "hex" ) } ) ),
+		...source, textures: [path, depthPath].map( path => ( { path, hash: createHash( "sha256" ).update( bytes )
+			.digest( "hex" ) } ) ),
 		probeField: { path, size: [1, 1, 1], origin: [0, 1, 2], spacing: [1, 2, 3], band: 2, signedRange: 4, depth: { path: depthPath, far: 8 } },
 	} );
 	const url = new URL( "https://game.example/bake.cselight" );
-	vi.stubGlobal( "fetch", async ( request: URL ) =>
-		new Response( request.href === url.href ? manifest : bytes ) );
+	vi.stubGlobal( "fetch", async ( request: URL ) => new Response( request.href === url.href ? manifest : bytes ) );
 	const texture = new DataTexture( new Uint8Array( 36 ), 9, 1 );
 	let depth = new DataTexture( new Uint8Array( 256 ), 8, 8 );
 	let decoded = 0;
 	const models = { Ktx2Decoder: {
-		parse: (_: ArrayBuffer, ready: ( value: DataTexture ) => void) => ready( decoded++ % 2 === 0 ? texture : depth ),
+		parse: ( _: ArrayBuffer, ready: ( value: DataTexture ) => void ) => ready( decoded++ % 2 === 0 ? texture : depth ),
 	} } as unknown as CsModels;
+
 	try {
 		const result = await Part.LoadProbeField( models, url, source, new AbortController().signal );
 		expect( result.atlas ).toBe( texture );

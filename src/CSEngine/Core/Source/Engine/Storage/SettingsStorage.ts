@@ -92,6 +92,7 @@ export class IndexedDbBackend implements StorageBackend {
 		const database = await this.Database();
 		const transaction = database.transaction( Store, "readonly" );
 		const value = await Request( transaction.objectStore( Store ).get( key ) );
+
 		return value === undefined ? undefined : DecodeEntry( value );
 	}
 

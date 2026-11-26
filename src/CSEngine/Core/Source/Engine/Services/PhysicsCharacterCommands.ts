@@ -9,7 +9,8 @@ import type { Vec3 } from "../Math/Vec3";
 export class PhysicsCharacterCommands {
 	private readonly _intentVelocity = new Float64Array( 3 );
 
-	public constructor( private readonly _writer: PhysicsCommandWriter ) {}
+	public constructor( private readonly _writer: PhysicsCommandWriter ) {
+	}
 
 	public Move(
 		entityId: number, velocity: Vec3, layer: number, mask: number,
@@ -27,6 +28,7 @@ export class PhysicsCharacterCommands {
 		noclipSpeed: number, velocity?: Vec3,
 	): void {
 		const v = this._intentVelocity;
+
 		if ( velocity ) {
 			v[0] = velocity.X;
 			v[1] = velocity.Z;

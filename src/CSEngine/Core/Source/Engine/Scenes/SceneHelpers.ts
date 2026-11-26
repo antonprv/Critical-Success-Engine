@@ -26,7 +26,7 @@ export function StaticBox(
 	return Ent( name, [
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
 		Comp( StaticBody, { Shape: shape, Layer: CollisionLayer.World } ),
-	], { position, ...(options.rotation ? { rotation: options.rotation } : Rotation( options )) } );
+	], { position, ...( options.rotation ? { rotation: options.rotation } : Rotation( options ) ) } );
 }
 
 export function DynamicBox(

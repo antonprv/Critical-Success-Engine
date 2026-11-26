@@ -88,8 +88,7 @@ export class PhysicsWorld {
 				IsZUp: () => this._zUp,
 				UsesLegacyCoordinates: () => this._legacyGameCoordinates,
 				CreateWorld: ( settings ) => this.CreateWorld( settings ),
-				SetSdfChunk: ( command, rotation ) =>
-					this._sdf.SetSdfChunk( command, rotation ),
+				SetSdfChunk: ( command, rotation ) => this._sdf.SetSdfChunk( command, rotation ),
 				RemoveSdfChunk: ( key ) => this._sdf.RemoveSdfChunk( key ),
 				AdvanceRenderVersion: ( version ) => {
 					this._renderVersion = Math.max( this._renderVersion, version );
@@ -105,6 +104,7 @@ export class PhysicsWorld {
 	//#region World lifecycle
 
 	private _zUp = false;
+
 	private _legacyGameCoordinates = false;
 
 	/** The pose store follows the logical world, independently of the solver. */
@@ -114,6 +114,7 @@ export class PhysicsWorld {
 
 	public CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void {
 		let zUp = settings.zUp === true;
+
 		if ( zUp && !this._bridge.CreateWorldZUp && settings.legacyGameCoordinates ) {
 			Logger.LogWarning( "[PhysicsWorld] Bridge has no Z-up export. Using Y-up for this session." );
 			zUp = false;
@@ -121,6 +122,7 @@ export class PhysicsWorld {
 		const legacyGameCoordinates = zUp && settings.legacyGameCoordinates === true;
 		const [gx, gy, gz] = legacyGameCoordinates ? LegacyToBlenderVector( settings.gravity ) : settings.gravity;
 		const create = zUp ? this._bridge.CreateWorldZUp : this._bridge.CreateWorld;
+
 		if ( !create ) {
 			throw new Error( "The physics WASM build does not support Z-up worlds." );
 		}

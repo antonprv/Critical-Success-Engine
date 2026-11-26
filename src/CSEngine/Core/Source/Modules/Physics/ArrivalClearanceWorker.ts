@@ -3,15 +3,21 @@ import type { ArrivalSweep } from "./ArrivalClearance";
 
 // The .NET loader distinguishes a runtime worker by its onmessage property.
 self.addEventListener( "message", async ( event: MessageEvent ) => {
-	if ( event.data?.type !== "arrival-sweep" ) return;
+	if ( event.data?.type !== "arrival-sweep" ) {
+		return;
+	}
 	const { vertices, origin, direction, distance, radius } =
 		event.data.sweep as ArrivalSweep;
 
 	try {
 		const physics = await new PhysicsWasmLoader().Load();
-		if ( !physics.CreateWorldZUp ) throw new Error( "Z-up physics unavailable" );
+
+		if ( !physics.CreateWorldZUp ) {
+			throw new Error( "Z-up physics unavailable" );
+		}
 		physics.CreateWorldZUp( 0, 0, 0, 8, 1, false, 0.8, 2 );
 		let clear: boolean;
+
 		try {
 			if ( vertices.length ) {
 				const shape = physics.AddTriangleMeshShape( [...vertices], 1, 1, 1 );

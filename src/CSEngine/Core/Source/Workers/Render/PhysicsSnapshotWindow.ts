@@ -269,6 +269,7 @@ export class PhysicsSnapshotWindow {
 		const a = this._entries[lease.Indices[first]!]!;
 		const b = this._entries[lease.Indices[last]!]!;
 		const basis = a.Snapshot!.Basis;
+
 		if ( basis !== b.Snapshot!.Basis ) {
 			return null;
 		}

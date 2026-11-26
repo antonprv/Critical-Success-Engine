@@ -9,6 +9,7 @@ import { BakeMapProbes } from "../../Modules/Editor/LightBaker/Source/BakeMapPro
 
 it( "publishes the captured grid and preserves it if a subsequent capture aborts", async () => {
 	const dir = await mkdtemp( join( tmpdir(), "cse-map-probe-" ) );
+
 	try {
 		const controller = new AbortController();
 		const read = vi.fn( async () => Uint8Array.of( 255, 128, 64, 255 ) );
@@ -48,7 +49,7 @@ it( "publishes the captured grid and preserves it if a subsequent capture aborts
 		const result = await BakeMapProbeFile( renderer, levelPath, bytes.length, options );
 		expect( read ).toHaveBeenCalledTimes( 12 );
 		expect( result.probeField?.size ).toEqual( [1, 1, 1] );
-		expect( (await readFile( join( dir, result.probeField!.path ) )).readUInt32LE( 20 ) ).toBe( 9 );
+		expect( ( await readFile( join( dir, result.probeField!.path ) ) ).readUInt32LE( 20 ) ).toBe( 9 );
 		expect( result.probeField?.depth?.far ).toBe( 4 );
 		const depth = await readFile( join( dir, result.probeField!.depth!.path ) );
 		expect( [depth.readUInt32LE( 20 ), depth.readUInt32LE( 24 )] ).toEqual( [8, 8] );

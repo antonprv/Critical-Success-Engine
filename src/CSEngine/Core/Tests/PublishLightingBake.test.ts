@@ -13,6 +13,7 @@ import { PublishLightingBake } from "../../Modules/Editor/LightBaker/Source/Publ
 
 it( "publishes a complete generation and preserves it when a replacement is rejected", async () => {
 	const directory = await mkdtemp( join( tmpdir(), "cse-lighting-" ) );
+
 	try {
 		const path = join( directory, "hall.cselight" );
 		const pixels = Uint8Array.of( 9, 27, 81, 255, 81, 27, 9, 128 );
@@ -26,17 +27,23 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 		const manifest = await readFile( path, "utf8" );
 		expect( ReadBakedLightingManifest( manifest ) ).toEqual( bake );
 		const [texture] = bake.textures;
-		expect( texture!.hash ).toBe( createHash( "sha256" ).update( bytes ).digest( "hex" ) );
+		expect( texture!.hash ).toBe( createHash( "sha256" ).update( bytes )
+			.digest( "hex" ) );
 		const payload = await readFile( join( directory, texture!.path ) );
 		expect( payload ).toEqual( bytes );
 		const loader = new KTX2Loader().detectSupport( {
 			isWebGPURenderer: true, hasFeature: () => false,
 		} as never );
+
 		try {
 			const decoded = await new Promise<DataTexture>( ( resolve, reject ) => {
 				loader.parse( Uint8Array.from( payload ).buffer, value => {
-					if ( value instanceof DataTexture ) resolve( value );
-					else reject( new Error( "Expected an uncompressed texture" ) );
+					if ( value instanceof DataTexture ) {
+						resolve( value );
+					}
+					else {
+						reject( new Error( "Expected an uncompressed texture" ) );
+					}
 				}, reject );
 			} );
 			expect( decoded.image ).toMatchObject( { width: 2, height: 1, data: pixels } );
@@ -87,6 +94,7 @@ it( "publishes a complete generation and preserves it when a replacement is reje
 				{ Ktx2Decoder: probeLoader },
 				url, inputs, new AbortController().signal,
 			);
+
 			try {
 				expect( loaded.atlas.image ).toMatchObject( { width: 4, height: 1, data: atlasPixels } );
 				expect( loaded.field.signedRange ).toBe( 2 );
