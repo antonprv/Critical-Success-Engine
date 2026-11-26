@@ -60,7 +60,7 @@ namespace CSEngine.Messaging
 		/// how a component gets the fields a scene manifest gives it.
 		/// </summary>
 		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = Justification )]
-		public static void Populate( object target, IDictionary<string, object?> map ) => ShapeOf( target.GetType() ).Populate( target, map );
+		public static void Populate( object target, IDictionary<string, object?> map ) => GetTypeShapeInternal( target.GetType() ).Populate( target, map );
 
 		/// <summary>Writes any value: plain data as it is, other types as maps of their members.</summary>
 		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = Justification )]
@@ -110,7 +110,7 @@ namespace CSEngine.Messaging
 				}
 				return;
 			default:
-				TypeShape shape = ShapeOf( value.GetType() );
+				TypeShape shape = GetTypeShapeInternal( value.GetType() );
 				writer.WriteMapHeader( shape.Members.Length );
 				foreach ( MemberShape member in shape.Members )
 				{
@@ -175,7 +175,7 @@ namespace CSEngine.Messaging
 				}
 				return;
 			default:
-				TypeShape shape = ShapeOf( value.GetType() );
+				TypeShape shape = GetTypeShapeInternal( value.GetType() );
 				writer.Number( MapKind );
 				writer.Number( shape.Members.Length );
 				foreach ( MemberShape member in shape.Members )
@@ -259,7 +259,7 @@ namespace CSEngine.Messaging
 					}
 					return array;
 				}
-				if ( GenericArgument( type, typeof( List<> ), typeof( IList<> ), typeof( IReadOnlyList<> ), typeof( IEnumerable<> ), typeof( ICollection<> ), typeof( IReadOnlyCollection<> ) ) is Type item )
+				if ( FindGenericArgumentInternal( type, typeof( List<> ), typeof( IList<> ), typeof( IReadOnlyList<> ), typeof( IEnumerable<> ), typeof( ICollection<> ), typeof( IReadOnlyCollection<> ) ) is Type item )
 				{
 					IList result = (IList)Activator.CreateInstance( typeof( List<> ).MakeGenericType( item ) )!;
 					foreach ( object? entry in list )
@@ -272,7 +272,7 @@ namespace CSEngine.Messaging
 			if ( value is IDictionary<string, object?> map )
 			{
 				if ( type.IsGenericType && type.GetGenericArguments() is [ Type key, Type item ] && key == typeof( string ) &&
-					GenericArgument( type, typeof( Dictionary<,> ), typeof( IDictionary<,> ), typeof( IReadOnlyDictionary<,> ) ) is not null )
+					FindGenericArgumentInternal( type, typeof( Dictionary<,> ), typeof( IDictionary<,> ), typeof( IReadOnlyDictionary<,> ) ) is not null )
 				{
 					IDictionary result = (IDictionary)Activator.CreateInstance( typeof( Dictionary<,> ).MakeGenericType( key, item ) )!;
 					foreach ( KeyValuePair<string, object?> entry in map )
@@ -281,13 +281,13 @@ namespace CSEngine.Messaging
 					}
 					return result;
 				}
-				return ShapeOf( type ).Create( map );
+				return GetTypeShapeInternal( type ).Create( map );
 			}
 			throw new FormatException( $"Can't read {value.GetType().Name} as {type.Name}" );
 		}
 
 		/// <summary>The (last) type argument when <paramref name="type"/> is one of the generic definitions.</summary>
-		private static Type? GenericArgument( Type type, params Type[] definitions )
+		private static Type? FindGenericArgumentInternal( Type type, params Type[] definitions )
 		{
 			if ( !type.IsGenericType || Array.IndexOf( definitions, type.GetGenericTypeDefinition() ) < 0 )
 			{
@@ -297,7 +297,7 @@ namespace CSEngine.Messaging
 			return arguments[ ^1 ];
 		}
 
-		private static TypeShape ShapeOf( [DynamicallyAccessedMembers( Members )] Type type ) => _shapes.GetOrAdd( type, static ( t ) => new TypeShape( t ) );
+		private static TypeShape GetTypeShapeInternal( [DynamicallyAccessedMembers( Members )] Type type ) => _shapes.GetOrAdd( type, static ( t ) => new TypeShape( t ) );
 
 		private sealed class MemberShape
 		{
@@ -370,7 +370,7 @@ namespace CSEngine.Messaging
 					for ( int i = 0; i < _parameters.Length; i++ )
 					{
 						ParameterInfo parameter = _parameters[ i ];
-						arguments[ i ] = Find( map, parameter.Name!, out object? value )
+						arguments[ i ] = TryFindMemberValueInternal( map, parameter.Name!, out object? value )
 							? Convert( value, parameter.ParameterType )
 							: parameter.HasDefaultValue ? parameter.DefaultValue : Convert( null, parameter.ParameterType );
 					}
@@ -385,14 +385,14 @@ namespace CSEngine.Messaging
 			{
 				foreach ( MemberShape member in Members )
 				{
-					if ( member.Set is not null && Find( map, member.Name, out object? value ) )
+					if ( member.Set is not null && TryFindMemberValueInternal( map, member.Name, out object? value ) )
 					{
 						member.Set( instance, Convert( value, member.Type ) );
 					}
 				}
 			}
 
-			private static bool Find( IDictionary<string, object?> map, string name, out object? value )
+			private static bool TryFindMemberValueInternal( IDictionary<string, object?> map, string name, out object? value )
 			{
 				if ( map.TryGetValue( name, out value ) )
 				{
