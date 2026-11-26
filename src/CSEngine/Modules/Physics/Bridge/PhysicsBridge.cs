@@ -83,7 +83,7 @@ namespace Physics.Wasm
 			double frictionCoefficient,
 			double maximumRecoveryVelocity
 		)
-			=> CreateWorldCore( gravityX, gravityY, gravityZ, velocityIterations, substeps, useMultithreading,
+			=> CreateWorldCoreInternal( gravityX, gravityY, gravityZ, velocityIterations, substeps, useMultithreading,
 				frictionCoefficient, maximumRecoveryVelocity, zUp: false );
 
 		/// <summary>Creates a world whose commands and snapshots use Blender coordinates.</summary>
@@ -94,10 +94,10 @@ namespace Physics.Wasm
 			int velocityIterations, int substeps, bool useMultithreading,
 			double frictionCoefficient, double maximumRecoveryVelocity
 		)
-			=> CreateWorldCore( gravityX, gravityY, gravityZ, velocityIterations, substeps, useMultithreading,
+			=> CreateWorldCoreInternal( gravityX, gravityY, gravityZ, velocityIterations, substeps, useMultithreading,
 				frictionCoefficient, maximumRecoveryVelocity, zUp: true );
 
-		private static void CreateWorldCore(
+		private static void CreateWorldCoreInternal(
 			double gravityX, double gravityY, double gravityZ,
 			int velocityIterations, int substeps, bool useMultithreading,
 			double frictionCoefficient, double maximumRecoveryVelocity, bool zUp
@@ -305,7 +305,7 @@ namespace Physics.Wasm
 			bool continuousDetection
 		)
 		{
-			PhysicsTransform pose = MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW );
+			PhysicsTransform pose = MakeTransformInternal( posX, posY, posZ, quatX, quatY, quatZ, quatW );
 			BodyHandle handle = World.AddDynamicBody(
 				pose, _shapes[ shapeId ], (float)mass, (uint)layer, (uint)mask, ownerId,
 				(PhysicsObjectKind)kind, continuousDetection
@@ -341,7 +341,7 @@ namespace Physics.Wasm
 			int kind
 		)
 		{
-			PhysicsTransform pose = MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW );
+			PhysicsTransform pose = MakeTransformInternal( posX, posY, posZ, quatX, quatY, quatZ, quatW );
 			BodyHandle handle = World.AddKinematicBody(
 				pose, _shapes[ shapeId ], (uint)layer, (uint)mask, ownerId, (PhysicsObjectKind)kind
 			);
@@ -376,7 +376,7 @@ namespace Physics.Wasm
 			int kind
 		)
 		{
-			PhysicsTransform pose = MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW );
+			PhysicsTransform pose = MakeTransformInternal( posX, posY, posZ, quatX, quatY, quatZ, quatW );
 			StaticHandle handle = World.AddStatic( pose, _shapes[ shapeId ], (uint)layer, (uint)mask, ownerId, (PhysicsObjectKind)kind );
 
 			int id = _nextStaticId++;
@@ -455,7 +455,7 @@ namespace Physics.Wasm
 			double quatX, double quatY, double quatZ, double quatW
 		)
 		{
-			World.SetBodyPose( _bodies[ bodyId ], MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
+			World.SetBodyPose( _bodies[ bodyId ], MakeTransformInternal( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
 		}
 
 		/// <summary>
@@ -470,7 +470,7 @@ namespace Physics.Wasm
 			double quatX, double quatY, double quatZ, double quatW
 		)
 		{
-			World.SetKinematicTarget( _bodies[ bodyId ], MakeTransform( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
+			World.SetKinematicTarget( _bodies[ bodyId ], MakeTransformInternal( posX, posY, posZ, quatX, quatY, quatZ, quatW ) );
 		}
 
 		/// <summary>Continuous collision after the solver on or off (on by default; off only to measure its cost).</summary>
@@ -745,13 +745,13 @@ namespace Physics.Wasm
 				(uint)layer, (uint)mask
 			);
 
-			WriteHit( result.Hit, result.Position, result.Point, result.Normal );
+			WriteHitInternal( result.Hit, result.Position, result.Point, result.Normal );
 			QueryResult[ 10 ] = result.HitOwnerId;
 			QueryResult[ 11 ] = 0;
 		}
 
 		/// <summary>The start both sweeps share: [hit, position, point, normal].</summary>
-		private static void WriteHit( bool hit, Vector3 position, Vector3 point, Vector3 normal )
+		private static void WriteHitInternal( bool hit, Vector3 position, Vector3 point, Vector3 normal )
 		{
 			double[] r = QueryResult;
 			r[ 0 ] = hit ? 1 : 0;
@@ -796,7 +796,7 @@ namespace Physics.Wasm
 				exclude
 			);
 
-			WriteHit( result.Hit, result.Position, result.Point, result.Normal );
+			WriteHitInternal( result.Hit, result.Position, result.Point, result.Normal );
 			QueryResult[ 10 ] = result.Distance;
 			QueryResult[ 11 ] = result.HitOwnerId;
 		}
@@ -873,7 +873,7 @@ namespace Physics.Wasm
 			_world ?? throw new InvalidOperationException(
 				"PhysicsBridge.CreateWorld must be called before any other PhysicsBridge method." );
 
-		private static PhysicsTransform MakeTransform(
+		private static PhysicsTransform MakeTransformInternal(
 			double posX, double posY, double posZ,
 			double quatX, double quatY, double quatZ, double quatW
 		) => new PhysicsTransform(
