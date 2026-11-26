@@ -151,16 +151,16 @@ namespace Physics.Wasm
 		#region The bridge's methods
 
 		[UnmanagedCallersOnly]
-		private static nint CreateWorld( nint env, nint info ) => RunInternal( env, info, &CreateWorld );
+		private static nint CreateWorld( nint env, nint info ) => RunInternal( env, info, &CreateWorldInternal );
 
-		private static nint CreateWorld( ref Args a ) => CreateWorld( ref a, zUp: false );
+		private static nint CreateWorldInternal( ref FNapiArgs a ) => CreateWorldInternal( ref a, zUp: false );
 
 		[UnmanagedCallersOnly]
-		private static nint CreateWorldZUp( nint env, nint info ) => RunInternal( env, info, &CreateWorldZUp );
+		private static nint CreateWorldZUp( nint env, nint info ) => RunInternal( env, info, &CreateWorldZUpInternal );
 
-		private static nint CreateWorldZUp( ref Args a ) => CreateWorld( ref a, zUp: true );
+		private static nint CreateWorldZUpInternal( ref FNapiArgs a ) => CreateWorldInternal( ref a, zUp: true );
 
-		private static nint CreateWorld( ref Args a, bool zUp )
+		private static nint CreateWorldInternal( ref FNapiArgs a, bool zUp )
 		{
 			// on the desktop the world steps on several threads (the browser's can't): CSE_PHYSICS_THREADS, or the default
 			PhysicsBridge.ThreadCount = int.TryParse( Environment.GetEnvironmentVariable( "CSE_PHYSICS_THREADS" ), out int threads ) ? threads : DefaultThreads;
@@ -177,50 +177,50 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint DestroyWorld( nint env, nint info ) => RunInternal( env, info, &DestroyWorld );
+		private static nint DestroyWorld( nint env, nint info ) => RunInternal( env, info, &DestroyWorldInternal );
 
-		private static nint DestroyWorld( ref Args a )
+		private static nint DestroyWorldInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.DestroyWorld();
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint AddBoxShape( nint env, nint info ) => RunInternal( env, info, &AddBoxShape );
+		private static nint AddBoxShape( nint env, nint info ) => RunInternal( env, info, &AddBoxShapeInternal );
 
-		private static nint AddBoxShape( ref Args a ) => a.Number( PhysicsBridge.AddBoxShape( a.D( 0 ), a.D( 1 ), a.D( 2 ) ) );
-
-		[UnmanagedCallersOnly]
-		private static nint AddSphereShape( nint env, nint info ) => RunInternal( env, info, &AddSphereShape );
-
-		private static nint AddSphereShape( ref Args a ) => a.Number( PhysicsBridge.AddSphereShape( a.D( 0 ) ) );
+		private static nint AddBoxShapeInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddBoxShape( a.D( 0 ), a.D( 1 ), a.D( 2 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddCapsuleShape( nint env, nint info ) => RunInternal( env, info, &AddCapsuleShape );
+		private static nint AddSphereShape( nint env, nint info ) => RunInternal( env, info, &AddSphereShapeInternal );
 
-		private static nint AddCapsuleShape( ref Args a ) => a.Number( PhysicsBridge.AddCapsuleShape( a.D( 0 ), a.D( 1 ) ) );
-
-		[UnmanagedCallersOnly]
-		private static nint AddCylinderShape( nint env, nint info ) => RunInternal( env, info, &AddCylinderShape );
-
-		private static nint AddCylinderShape( ref Args a ) => a.Number( PhysicsBridge.AddCylinderShape( a.D( 0 ), a.D( 1 ) ) );
+		private static nint AddSphereShapeInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddSphereShape( a.D( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddConvexHullShape( nint env, nint info ) => RunInternal( env, info, &AddConvexHullShape );
+		private static nint AddCapsuleShape( nint env, nint info ) => RunInternal( env, info, &AddCapsuleShapeInternal );
 
-		private static nint AddConvexHullShape( ref Args a ) => a.Doubles( PhysicsBridge.AddConvexHullShape( a.DoubleArray( 0 ), a.D( 1 ) ) );
+		private static nint AddCapsuleShapeInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddCapsuleShape( a.D( 0 ), a.D( 1 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddTriangleMeshShape( nint env, nint info ) => RunInternal( env, info, &AddTriangleMeshShape );
+		private static nint AddCylinderShape( nint env, nint info ) => RunInternal( env, info, &AddCylinderShapeInternal );
 
-		private static nint AddTriangleMeshShape( ref Args a ) =>
+		private static nint AddCylinderShapeInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddCylinderShape( a.D( 0 ), a.D( 1 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddConvexHullShape( nint env, nint info ) => RunInternal( env, info, &AddConvexHullShapeInternal );
+
+		private static nint AddConvexHullShapeInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.AddConvexHullShape( a.DoubleArray( 0 ), a.D( 1 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint AddTriangleMeshShape( nint env, nint info ) => RunInternal( env, info, &AddTriangleMeshShapeInternal );
+
+		private static nint AddTriangleMeshShapeInternal( ref FNapiArgs a ) =>
 			a.Number( PhysicsBridge.AddTriangleMeshShape( a.DoubleArray( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint ChunkWrite( nint env, nint info ) => RunInternal( env, info, &ChunkWrite );
+		private static nint ChunkWrite( nint env, nint info ) => RunInternal( env, info, &ChunkWriteInternal );
 
 		/// <summary>ChunkWrite( bytes, source, offset ): the browser's ChunkBuffer( bytes ).set( source, offset ).</summary>
-		private static nint ChunkWrite( ref Args a )
+		private static nint ChunkWriteInternal( ref FNapiArgs a )
 		{
 			ArraySegment<byte> chunk = PhysicsBridge.ChunkBuffer( a.I( 0 ) );
 			a.TypedBytes( 1 ).CopyTo( chunk.AsSpan( a.I( 2 ) ) );
@@ -228,181 +228,181 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint AddIndexedMeshShape( nint env, nint info ) => RunInternal( env, info, &AddIndexedMeshShape );
+		private static nint AddIndexedMeshShape( nint env, nint info ) => RunInternal( env, info, &AddIndexedMeshShapeInternal );
 
-		private static nint AddIndexedMeshShape( ref Args a ) => a.Number( PhysicsBridge.AddIndexedMeshShape( a.I( 0 ), a.I( 1 ) ) );
+		private static nint AddIndexedMeshShapeInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddIndexedMeshShape( a.I( 0 ), a.I( 1 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveShape( nint env, nint info ) => RunInternal( env, info, &RemoveShape );
+		private static nint RemoveShape( nint env, nint info ) => RunInternal( env, info, &RemoveShapeInternal );
 
-		private static nint RemoveShape( ref Args a )
+		private static nint RemoveShapeInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.RemoveShape( a.I( 0 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint AddDynamicBody( nint env, nint info ) => RunInternal( env, info, &AddDynamicBody );
+		private static nint AddDynamicBody( nint env, nint info ) => RunInternal( env, info, &AddDynamicBodyInternal );
 
-		private static nint AddDynamicBody( ref Args a ) => a.Number( PhysicsBridge.AddDynamicBody(
+		private static nint AddDynamicBodyInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddDynamicBody(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ), a.I( 12 ), a.B( 13 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddKinematicBody( nint env, nint info ) => RunInternal( env, info, &AddKinematicBody );
+		private static nint AddKinematicBody( nint env, nint info ) => RunInternal( env, info, &AddKinematicBodyInternal );
 
-		private static nint AddKinematicBody( ref Args a ) => a.Number( PhysicsBridge.AddKinematicBody(
+		private static nint AddKinematicBodyInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddKinematicBody(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddStaticBody( nint env, nint info ) => RunInternal( env, info, &AddStaticBody );
+		private static nint AddStaticBody( nint env, nint info ) => RunInternal( env, info, &AddStaticBodyInternal );
 
-		private static nint AddStaticBody( ref Args a ) => a.Number( PhysicsBridge.AddStaticBody(
+		private static nint AddStaticBodyInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.AddStaticBody(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveBody( nint env, nint info ) => RunInternal( env, info, &RemoveBody );
+		private static nint RemoveBody( nint env, nint info ) => RunInternal( env, info, &RemoveBodyInternal );
 
-		private static nint RemoveBody( ref Args a )
+		private static nint RemoveBodyInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.RemoveBody( a.I( 0 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SurfaceChanged( nint env, nint info ) => RunInternal( env, info, &SurfaceChanged );
+		private static nint SurfaceChanged( nint env, nint info ) => RunInternal( env, info, &SurfaceChangedInternal );
 
-		private static nint SurfaceChanged( ref Args a )
+		private static nint SurfaceChangedInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SurfaceChanged( a.I( 0 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetStaticShape( nint env, nint info ) => RunInternal( env, info, &SetStaticShape );
+		private static nint SetStaticShape( nint env, nint info ) => RunInternal( env, info, &SetStaticShapeInternal );
 
-		private static nint SetStaticShape( ref Args a )
+		private static nint SetStaticShapeInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetStaticShape( a.I( 0 ), a.I( 1 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveStatic( nint env, nint info ) => RunInternal( env, info, &RemoveStatic );
+		private static nint RemoveStatic( nint env, nint info ) => RunInternal( env, info, &RemoveStaticInternal );
 
-		private static nint RemoveStatic( ref Args a )
+		private static nint RemoveStaticInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.RemoveStatic( a.I( 0 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint BodyExists( nint env, nint info ) => RunInternal( env, info, &BodyExists );
+		private static nint BodyExists( nint env, nint info ) => RunInternal( env, info, &BodyExistsInternal );
 
-		private static nint BodyExists( ref Args a ) => a.Boolean( PhysicsBridge.BodyExists( a.I( 0 ) ) );
-
-		[UnmanagedCallersOnly]
-		private static nint GetBodyPose( nint env, nint info ) => RunInternal( env, info, &GetBodyPose );
-
-		private static nint GetBodyPose( ref Args a ) => a.Doubles( PhysicsBridge.GetBodyPose( a.I( 0 ) ) );
+		private static nint BodyExistsInternal( ref FNapiArgs a ) => a.Boolean( PhysicsBridge.BodyExists( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetBodyPose( nint env, nint info ) => RunInternal( env, info, &SetBodyPose );
+		private static nint GetBodyPose( nint env, nint info ) => RunInternal( env, info, &GetBodyPoseInternal );
 
-		private static nint SetBodyPose( ref Args a )
+		private static nint GetBodyPoseInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.GetBodyPose( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SetBodyPose( nint env, nint info ) => RunInternal( env, info, &SetBodyPoseInternal );
+
+		private static nint SetBodyPoseInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetBodyPose( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetKinematicTarget( nint env, nint info ) => RunInternal( env, info, &SetKinematicTarget );
+		private static nint SetKinematicTarget( nint env, nint info ) => RunInternal( env, info, &SetKinematicTargetInternal );
 
-		private static nint SetKinematicTarget( ref Args a )
+		private static nint SetKinematicTargetInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetKinematicTarget( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetContinuousCollision( nint env, nint info ) => RunInternal( env, info, &SetContinuousCollision );
+		private static nint SetContinuousCollision( nint env, nint info ) => RunInternal( env, info, &SetContinuousCollisionInternal );
 
-		private static nint SetContinuousCollision( ref Args a )
+		private static nint SetContinuousCollisionInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetContinuousCollision( a.B( 0 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetContinuousFastBodies( nint env, nint info ) => RunInternal( env, info, &GetContinuousFastBodies );
+		private static nint GetContinuousFastBodies( nint env, nint info ) => RunInternal( env, info, &GetContinuousFastBodiesInternal );
 
-		private static nint GetContinuousFastBodies( ref Args a ) => a.Number( PhysicsBridge.GetContinuousFastBodies() );
-
-		[UnmanagedCallersOnly]
-		private static nint GetStepPhases( nint env, nint info ) => RunInternal( env, info, &GetStepPhases );
-
-		private static nint GetStepPhases( ref Args a ) => a.Doubles( PhysicsBridge.GetStepPhases() );
+		private static nint GetContinuousFastBodiesInternal( ref FNapiArgs a ) => a.Number( PhysicsBridge.GetContinuousFastBodies() );
 
 		[UnmanagedCallersOnly]
-		private static nint SetAwakeState( nint env, nint info ) => RunInternal( env, info, &SetAwakeState );
+		private static nint GetStepPhases( nint env, nint info ) => RunInternal( env, info, &GetStepPhasesInternal );
 
-		private static nint SetAwakeState( ref Args a )
+		private static nint GetStepPhasesInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.GetStepPhases() );
+
+		[UnmanagedCallersOnly]
+		private static nint SetAwakeState( nint env, nint info ) => RunInternal( env, info, &SetAwakeStateInternal );
+
+		private static nint SetAwakeStateInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetAwakeState( a.I( 0 ), a.B( 1 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetAwakeState( nint env, nint info ) => RunInternal( env, info, &GetAwakeState );
+		private static nint GetAwakeState( nint env, nint info ) => RunInternal( env, info, &GetAwakeStateInternal );
 
-		private static nint GetAwakeState( ref Args a ) => a.Boolean( PhysicsBridge.GetAwakeState( a.I( 0 ) ) );
-
-		[UnmanagedCallersOnly]
-		private static nint GetLinearVelocity( nint env, nint info ) => RunInternal( env, info, &GetLinearVelocity );
-
-		private static nint GetLinearVelocity( ref Args a ) => a.Doubles( PhysicsBridge.GetLinearVelocity( a.I( 0 ) ) );
+		private static nint GetAwakeStateInternal( ref FNapiArgs a ) => a.Boolean( PhysicsBridge.GetAwakeState( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetLinearVelocity( nint env, nint info ) => RunInternal( env, info, &SetLinearVelocity );
+		private static nint GetLinearVelocity( nint env, nint info ) => RunInternal( env, info, &GetLinearVelocityInternal );
 
-		private static nint SetLinearVelocity( ref Args a )
+		private static nint GetLinearVelocityInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.GetLinearVelocity( a.I( 0 ) ) );
+
+		[UnmanagedCallersOnly]
+		private static nint SetLinearVelocity( nint env, nint info ) => RunInternal( env, info, &SetLinearVelocityInternal );
+
+		private static nint SetLinearVelocityInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetLinearVelocity( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetAngularVelocity( nint env, nint info ) => RunInternal( env, info, &GetAngularVelocity );
+		private static nint GetAngularVelocity( nint env, nint info ) => RunInternal( env, info, &GetAngularVelocityInternal );
 
-		private static nint GetAngularVelocity( ref Args a ) => a.Doubles( PhysicsBridge.GetAngularVelocity( a.I( 0 ) ) );
+		private static nint GetAngularVelocityInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.GetAngularVelocity( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetAngularVelocity( nint env, nint info ) => RunInternal( env, info, &SetAngularVelocity );
+		private static nint SetAngularVelocity( nint env, nint info ) => RunInternal( env, info, &SetAngularVelocityInternal );
 
-		private static nint SetAngularVelocity( ref Args a )
+		private static nint SetAngularVelocityInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetAngularVelocity( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint ApplyImpulse( nint env, nint info ) => RunInternal( env, info, &ApplyImpulse );
+		private static nint ApplyImpulse( nint env, nint info ) => RunInternal( env, info, &ApplyImpulseInternal );
 
-		private static nint ApplyImpulse( ref Args a )
+		private static nint ApplyImpulseInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.ApplyImpulse( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint MoveCharacter( nint env, nint info ) => RunInternal( env, info, &MoveCharacter );
+		private static nint MoveCharacter( nint env, nint info ) => RunInternal( env, info, &MoveCharacterInternal );
 
-		private static nint MoveCharacter( ref Args a ) => a.Doubles( PhysicsBridge.MoveCharacter(
+		private static nint MoveCharacterInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.MoveCharacter(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.D( 9 ), a.I( 10 ), a.I( 11 ), a.I( 12 ), a.D( 13 ), a.D( 14 ), a.D( 15 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetCharacterController( nint env, nint info ) => RunInternal( env, info, &SetCharacterController );
+		private static nint SetCharacterController( nint env, nint info ) => RunInternal( env, info, &SetCharacterControllerInternal );
 
-		private static nint SetCharacterController( ref Args a )
+		private static nint SetCharacterControllerInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetCharacterController(
 				a.I( 0 ), a.D( 1 ), a.D( 2 ), a.I( 3 ), a.I( 4 ), a.I( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ),
@@ -411,46 +411,46 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveCharacterController( nint env, nint info ) => RunInternal( env, info, &RemoveCharacterController );
+		private static nint RemoveCharacterController( nint env, nint info ) => RunInternal( env, info, &RemoveCharacterControllerInternal );
 
-		private static nint RemoveCharacterController( ref Args a )
+		private static nint RemoveCharacterControllerInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.RemoveCharacterController( a.I( 0 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetCharacterIntent( nint env, nint info ) => RunInternal( env, info, &SetCharacterIntent );
+		private static nint SetCharacterIntent( nint env, nint info ) => RunInternal( env, info, &SetCharacterIntentInternal );
 
-		private static nint SetCharacterIntent( ref Args a )
+		private static nint SetCharacterIntentInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SetCharacterIntent( a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.B( 4 ), a.B( 5 ), a.D( 6 ), a.B( 7 ), a.D( 8 ), a.D( 9 ), a.D( 10 ) );
 			return a.Undefined();
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetCharacterStates( nint env, nint info ) => RunInternal( env, info, &GetCharacterStates );
+		private static nint GetCharacterStates( nint env, nint info ) => RunInternal( env, info, &GetCharacterStatesInternal );
 
-		private static nint GetCharacterStates( ref Args a ) => a.Doubles( PhysicsBridge.GetCharacterStates() );
+		private static nint GetCharacterStatesInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.GetCharacterStates() );
 
 		[UnmanagedCallersOnly]
-		private static nint SweepProjectile( nint env, nint info ) => RunInternal( env, info, &SweepProjectile );
+		private static nint SweepProjectile( nint env, nint info ) => RunInternal( env, info, &SweepProjectileInternal );
 
-		private static nint SweepProjectile( ref Args a )
+		private static nint SweepProjectileInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SweepProjectile(
 				a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ) );
-			return AnswerQuery( ref a );
+			return AnswerQueryInternal( ref a );
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SweepSphereCast( nint env, nint info ) => RunInternal( env, info, &SweepSphereCast );
+		private static nint SweepSphereCast( nint env, nint info ) => RunInternal( env, info, &SweepSphereCastInternal );
 
-		private static nint SweepSphereCast( ref Args a )
+		private static nint SweepSphereCastInternal( ref FNapiArgs a )
 		{
 			PhysicsBridge.SweepSphereCast(
 				a.D( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ) );
-			return AnswerQuery( ref a );
+			return AnswerQueryInternal( ref a );
 		}
 
 		/// <summary>
@@ -461,9 +461,9 @@ namespace Physics.Wasm
 		private static double* _queryOut;
 
 		[UnmanagedCallersOnly]
-		private static nint QueryResult( nint env, nint info ) => RunInternal( env, info, &QueryResult );
+		private static nint QueryResult( nint env, nint info ) => RunInternal( env, info, &QueryResultInternal );
 
-		private static nint QueryResult( ref Args a )
+		private static nint QueryResultInternal( ref FNapiArgs a )
 		{
 			nint array = a.Doubles( PhysicsBridge.QueryResult );
 			int type;
@@ -477,7 +477,7 @@ namespace Physics.Wasm
 		}
 
 		/// <summary>The answer into the array JS reads (nothing made per query).</summary>
-		private static nint AnswerQuery( ref Args a )
+		private static nint AnswerQueryInternal( ref FNapiArgs a )
 		{
 			if ( _queryOut != null )
 			{
@@ -487,21 +487,21 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint Step( nint env, nint info ) => RunInternal( env, info, &Step );
+		private static nint Step( nint env, nint info ) => RunInternal( env, info, &StepInternal );
 
-		private static nint Step( ref Args a ) => a.Doubles( PhysicsBridge.Step( a.D( 0 ) ) );
+		private static nint StepInternal( ref FNapiArgs a ) => a.Doubles( PhysicsBridge.Step( a.D( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint GetLastOverlapEvents( nint env, nint info ) => RunInternal( env, info, &GetLastOverlapEvents );
+		private static nint GetLastOverlapEvents( nint env, nint info ) => RunInternal( env, info, &GetLastOverlapEventsInternal );
 
-		private static nint GetLastOverlapEvents( ref Args a ) => a.Ints( PhysicsBridge.GetLastOverlapEvents() );
+		private static nint GetLastOverlapEventsInternal( ref FNapiArgs a ) => a.Ints( PhysicsBridge.GetLastOverlapEvents() );
 
 		#endregion
 
 		#region Marshalling
 
 		/// <summary>A call's arguments (at most <see cref="Max"/>) and what makes its JavaScript answer.</summary>
-		private ref struct Args
+		private ref struct FNapiArgs
 		{
 			public const int Max = 24;
 
@@ -621,16 +621,16 @@ namespace Physics.Wasm
 		}
 
 		/// <summary>Runs a method with the call's arguments; an exception becomes a JavaScript Error.</summary>
-		private static nint RunInternal( nint env, nint info, delegate*< ref Args, nint > method )
+		private static nint RunInternal( nint env, nint info, delegate*< ref FNapiArgs, nint > method )
 		{
-			nint* values = stackalloc nint[ Args.Max ];
-			nuint count = Args.Max;
-			Args args = new() { Env = env };
+			nint* values = stackalloc nint[ FNapiArgs.Max ];
+			nuint count = FNapiArgs.Max;
+			FNapiArgs args = new() { Env = env };
 			try
 			{
 				CheckInternal( _getCbInfo( env, info, &count, values, null, null ) );
-				args.Values = new Span<nint>( values, Args.Max );
-				args.Count = (int)Math.Min( count, (nuint)Args.Max );
+				args.Values = new Span<nint>( values, FNapiArgs.Max );
+				args.Count = (int)Math.Min( count, (nuint)FNapiArgs.Max );
 				return method( ref args );
 			}
 			catch ( Exception error )
