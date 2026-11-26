@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { readFile } from "node:fs/promises";
 import { MessageChannel, threadId, type MessagePort as NodeMessagePort } from
 	"node:worker_threads";
 import {
@@ -13,6 +14,58 @@ import {
 import type { MainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
 import { SentCommands } from "./SentCommands";
+import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
+import type {
+	FMapLoadReply,
+	FMapLoadRequest,
+} from "../Source/Engine/Scenes/CSMapLoader";
+import { MapAssets } from "virtual:cse/project";
+
+/** Supplies map replies to the Node fixture, which has no browser Worker. */
+class PoseMapWorker {
+	public onmessage: ( ( event: { data: FMapLoadReply; } ) => void )
+		| null = null;
+
+	private _bTerminated = false;
+
+	public postMessage( { id, url }: FMapLoadRequest ): void {
+		const asset = MapAssets.find(
+			( entry ) => entry.id === "bouncing-ball",
+		);
+
+		if ( !asset
+			|| url !== new URL( asset.url, "http://127.0.0.1:4173/" ).href ) {
+			this.onmessage?.(
+				{ data: { id, error: "Unexpected pose map URL" } },
+			);
+			return;
+		}
+		const fixture = new URL(
+			"../../../Templates/Blank/Content/Maps/BouncingBall.csemap",
+			import.meta.url,
+		);
+		void readFile( fixture, "utf8" ).then( ( text ) => {
+			const map = ReadMapDocument( text );
+
+			if ( !this._bTerminated ) {
+				this.onmessage?.(
+					{ data: { id, map } },
+				);
+			}
+		} )
+			.catch( ( error: Error ) => {
+				if ( !this._bTerminated ) {
+					this.onmessage?.(
+						{ data: { id, error: error.message } },
+					);
+				}
+			} );
+	}
+
+	public terminate(): void {
+		this._bTerminated = true;
+	}
+}
 
 /**
  * The real GameLogicWorker shell on this thread. It builds the runtime
@@ -41,6 +94,11 @@ export async function start( port: NodeMessagePort ): Promise<void> {
 	};
 
 	( globalThis as { self?: typeof scope; } ).self = scope;
+	Object.defineProperty(
+		globalThis,
+		"Worker",
+		{ configurable: true, value: PoseMapWorker },
+	);
 	await import( "../Source/Workers/GameLogicWorker" );
 	const render = new Port();
 	const physics = new Port();
@@ -52,6 +110,7 @@ export async function start( port: NodeMessagePort ): Promise<void> {
 	dispatch( listeners, {
 		type: GameLogicMsg.Init,
 		startScene: "bouncing-ball",
+		baseUrl: scope.location.href,
 		renderPort: render as unknown as MessagePort,
 		physicsPort: physics as unknown as MessagePort,
 		audioPort: audio as unknown as MessagePort,

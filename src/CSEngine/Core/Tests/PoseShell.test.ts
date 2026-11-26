@@ -12,10 +12,10 @@ import { openPoseServer, openPoseWorker, waitKind } from
 	"./PoseWorkerHarness";
 
 const Saved = [
-	{ Name: "Ground" },
-	{ Name: "Ball" },
-	{ Name: "Camera" },
-	{ Name: "Hints" },
+	{ Name: "Ground", LocalId: "entity-1" },
+	{ Name: "Ball", LocalId: "entity-2" },
+	{ Name: "Camera", LocalId: "entity-3" },
+	{ Name: "Hints", LocalId: "entity-4" },
 ];
 
 // The real GameLogicWorker module, evaluated on a Node worker thread.

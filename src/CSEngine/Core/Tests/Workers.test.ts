@@ -167,6 +167,7 @@ describe( "GameLogicWorker", () => {
 				Input: { CapturePlayerInput: boolean; };
 			};
 			scripts: ( () => Promise<unknown> ) | null;
+			maps: readonly { id: string; }[];
 			handled: unknown[];
 			OnFramePauseReady: ( token: number ) => void;
 		}[] = [];
@@ -187,6 +188,8 @@ describe( "GameLogicWorker", () => {
 					public storage: unknown,
 					public data: unknown,
 					public scripts: unknown,
+					_installers: unknown,
+					public maps: readonly { id: string; }[],
 				) {
 					instances.push( this as never );
 				}
@@ -421,14 +424,14 @@ describe( "GameLogicWorker", () => {
 	} );
 
 	it(
-		"the project's game modules (the templates' games) register their "
-			+ "scenes with the Engine module",
+		"the template game modules register map components and the "
+			+ "worker passes the map catalog to the runtime",
 		async () => {
 			const {
 				SceneRegistry,
 			} = await import( "../Source/Engine/Scenes/SceneRegistry" );
-			const register = vi.spyOn( SceneRegistry.prototype, "Register" );
-			MockRuntime();
+			const register = vi.spyOn( SceneRegistry.prototype, "RegisterMapComponent" );
+			const instances = MockRuntime();
 			await import( "../Source/Workers/GameLogicWorker" );
 			const {
 				ModuleManager,
@@ -452,16 +455,20 @@ describe( "GameLogicWorker", () => {
 				["ThirdPersonSample", true], ["TopDownSample", true],
 				["UIHost", false], ["UIGame", true],
 			] );
-			expect(
-				register.mock.calls.map(
-					( c ) => ( c[0] as { id: string; } ).id,
-				),
-			)
-				.toEqual(
-					expect.arrayContaining(
-						["bouncing-ball", "character-test", "coin-hunt"],
-					),
-				);
+			expect( register.mock.calls.map( ( [type] ) => type ) ).toEqual(
+				expect.arrayContaining( ["FixedCamera", "StrategyCamera", "Coin"] ),
+			);
+			fakeSelf.Send( {
+				type: GameLogicMsg.Init,
+				renderPort: new FakePort(),
+				physicsPort: new FakePort(),
+				uiPort: new FakePort(),
+			} );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
+			expect( instances[0]!.maps.map( ( { id } ) => id ) ).toEqual( [
+				"bouncing-ball", "character-test", "coin-hunt",
+				"third-person", "top-down",
+			] );
 		},
 	);
 

@@ -859,7 +859,7 @@ describe(
 			"the build copies them as they are (not into the code); a file "
 				+ "that "
 			+ "isn't JSON fails the build, naming it",
-			() => {
+			async () => {
 				const directory = WithData();
 				const plugin = ProjectPlugin(
 					{
@@ -867,9 +867,9 @@ describe(
 						Registry: join( sandbox, "r.json" ),
 						Default: "",
 					},
-				) as Plugin & { generateBundle: ( this: unknown ) => void; };
+				) as Plugin & { generateBundle: ( this: unknown ) => Promise<void>; };
 				const emitted: unknown[] = [];
-				plugin.generateBundle.call(
+				await plugin.generateBundle.call(
 					{ emitFile: ( file: unknown ) => emitted.push( file ) },
 				);
 				expect( emitted )
@@ -892,12 +892,12 @@ describe(
 					join( directory, "Content/Data/Rules.csedata" ),
 					"{ oops",
 				);
-				expect(
-					() => plugin.generateBundle.call(
+				await expect(
+					plugin.generateBundle.call(
 						{ emitFile: () => undefined },
 					),
 				)
-					.toThrow(
+					.rejects.toThrow(
 						"Data asset \"Rules\" "
 					+ `(${ join( directory, "Content/Data/Rules.csedata" ) }) `
 					+ "is "
