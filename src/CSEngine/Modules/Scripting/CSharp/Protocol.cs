@@ -82,7 +82,7 @@ namespace CSEngine
 
 		public CommandWriter Create( int component, int entity, string entityName, string className, IDictionary<string, object?>? fields )
 		{
-			Begin( Command.Create );
+			BeginInternal( Command.Create );
 			_writer.Number( component );
 			_writer.Number( entity );
 			_writer.String( entityName );
@@ -93,7 +93,7 @@ namespace CSEngine
 
 		public CommandWriter Lifecycle( int component, Lifecycle kind )
 		{
-			Begin( Command.Lifecycle );
+			BeginInternal( Command.Lifecycle );
 			_writer.Number( component );
 			_writer.Number( (int)kind );
 			return this;
@@ -101,7 +101,7 @@ namespace CSEngine
 
 		public CommandWriter Hook( Hook hook, float dt )
 		{
-			Begin( Command.Hook );
+			BeginInternal( Command.Hook );
 			_writer.Number( (int)hook );
 			_writer.Number( dt );
 			return this;
@@ -109,7 +109,7 @@ namespace CSEngine
 
 		public CommandWriter Event( int component, OverlapEvent kind, int other, string otherName )
 		{
-			Begin( Command.Event );
+			BeginInternal( Command.Event );
 			_writer.Number( component );
 			_writer.Number( (int)kind );
 			_writer.Number( other );
@@ -119,7 +119,7 @@ namespace CSEngine
 
 		public CommandWriter Enabled( int component, bool enabled )
 		{
-			Begin( Command.Enabled );
+			BeginInternal( Command.Enabled );
 			_writer.Number( component );
 			_writer.Bool( enabled );
 			return this;
@@ -127,14 +127,14 @@ namespace CSEngine
 
 		public CommandWriter Destroy( int component )
 		{
-			Begin( Command.Destroy );
+			BeginInternal( Command.Destroy );
 			_writer.Number( component );
 			return this;
 		}
 
 		public CommandWriter Transforms( params (int Entity, Vector3 Position, Quaternion Rotation)[] transforms )
 		{
-			Begin( Command.Transforms );
+			BeginInternal( Command.Transforms );
 			_writer.Number( transforms.Length );
 			foreach ( (int entity, Vector3 position, Quaternion rotation) in transforms )
 			{
@@ -148,16 +148,16 @@ namespace CSEngine
 		/// <summary>A DataStream batch on its own (SlotWriter.ToBatch), embedded.</summary>
 		public CommandWriter Stream( SlotAreas batch )
 		{
-			Begin( Command.Stream );
+			BeginInternal( Command.Stream );
 			_writer.Append( batch );
 			return this;
 		}
 
 		public CommandWriter Input( string[] down, string[] justPressed, Dictionary<string, double> values, double moveX, double moveY )
 		{
-			Begin( Command.Input );
-			Strings( down );
-			Strings( justPressed );
+			BeginInternal( Command.Input );
+			StringsInternal( down );
+			StringsInternal( justPressed );
 			_writer.Number( values.Count );
 			foreach ( KeyValuePair<string, double> entry in values )
 			{
@@ -171,7 +171,7 @@ namespace CSEngine
 
 		public CommandWriter Time( double elapsed, long frameCount, long physicsStepCount )
 		{
-			Begin( Command.Time );
+			BeginInternal( Command.Time );
 			_writer.Number( elapsed );
 			_writer.Number( frameCount );
 			_writer.Number( physicsStepCount );
@@ -185,13 +185,13 @@ namespace CSEngine
 			return _writer.Areas;
 		}
 
-		private void Begin( Command command )
+		private void BeginInternal( Command command )
 		{
 			_writer.Number( (int)command );
 			_count++;
 		}
 
-		private void Strings( string[] items )
+		private void StringsInternal( string[] items )
 		{
 			_writer.Number( items.Length );
 			foreach ( string item in items )

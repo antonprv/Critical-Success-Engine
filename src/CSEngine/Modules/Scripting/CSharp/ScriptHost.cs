@@ -29,7 +29,7 @@ namespace CSEngine
 		{
 			Engine = new ScriptEngine();
 			Engine.Stream.Connect( new DelegateLink( Engine.Results.AddStream, receive => _fromTypeScript = receive ) );
-			Bridge.Resolver = Resolve;
+			Bridge.Resolver = ResolveInternal;
 		}
 
 		public ScriptEngine Engine { get; }
@@ -43,10 +43,10 @@ namespace CSEngine
 		/// The game's C# container, made on first use: the engine (ScriptEngine, its World, Ui, Log, Time, Input, Stream,
 		/// and the Bridge), then the game's installers. C# components get their [Inject] fields from it before Awake.
 		/// </summary>
-		public Container Container => _container ??= BuildContainer();
+		public Container Container => _container ??= BuildContainerInternal();
 
 
-		private Container BuildContainer()
+		private Container BuildContainerInternal()
 		{
 			ContainerBuilder builder = new();
 			builder.BindInstance( Engine );
@@ -65,7 +65,7 @@ namespace CSEngine
 		}
 
 		/// <summary>What answers TypeScript: a C# component of the entity implementing the contract, else the container.</summary>
-		private object? Resolve( Type contract, int entity )
+		private object? ResolveInternal( Type contract, int entity )
 		{
 			// asked on every call from TypeScript: a component found is kept until components come or go (what the
 			// container gives is asked of it each time - a transient binding makes a new one)
@@ -99,7 +99,7 @@ namespace CSEngine
 			SlotReader reader = new( phase );
 			for ( int count = reader.Int(); count > 0; count-- )
 			{
-				Execute( ref reader );
+				ExecuteInternal( ref reader );
 			}
 			Engine.Stream.Flush();
 			foreach ( Entity entity in Engine.World.Entities.Values )
@@ -133,7 +133,7 @@ namespace CSEngine
 					new Vector3( (float)poses[ at + 1 ], (float)poses[ at + 2 ], (float)poses[ at + 3 ] ),
 					new Quaternion( (float)poses[ at + 4 ], (float)poses[ at + 5 ], (float)poses[ at + 6 ], (float)poses[ at + 7 ] ) );
 			}
-			RunHook( hook, dt );
+			RunHookInternal( hook, dt );
 			Engine.Stream.Flush();
 			Bridge.Slots.GrowPoses( Engine.World.Entities.Count );
 			// (a grown area is elsewhere: TypeScript asks where once, not on every run)
@@ -176,7 +176,7 @@ namespace CSEngine
 			return areas;
 		}
 
-		private void Execute( ref SlotReader reader )
+		private void ExecuteInternal( ref SlotReader reader )
 		{
 			Command command = (Command)reader.Int();
 			switch ( command )
@@ -186,12 +186,12 @@ namespace CSEngine
 				int entityId = reader.Int();
 				string entityName = reader.String();
 				string className = reader.String();
-				Create( created, entityId, entityName, className, MessageMapper.ReadValue( ref reader ) as IDictionary<string, object?> );
+				CreateInternal( created, entityId, entityName, className, MessageMapper.ReadValue( ref reader ) as IDictionary<string, object?> );
 				break;
 			case Command.Lifecycle:
 				int target = reader.Int();
 				Lifecycle lifecycle = (Lifecycle)reader.Int();
-				With( target, component =>
+				WithInternal( target, component =>
 				{
 					if ( lifecycle == Lifecycle.Awake )
 					{
@@ -205,14 +205,14 @@ namespace CSEngine
 				break;
 			case Command.Hook:
 				Hook hook = (Hook)reader.Int();
-				RunHook( hook, reader.Float() );
+				RunHookInternal( hook, reader.Float() );
 				break;
 			case Command.Event:
 				int listener = reader.Int();
 				OverlapEvent kind = (OverlapEvent)reader.Int();
 				int otherId = reader.Int();
 				Entity other = Engine.World.Get( otherId, reader.String() );
-				With( listener, component =>
+				WithInternal( listener, component =>
 				{
 					switch ( kind )
 					{
@@ -234,7 +234,7 @@ namespace CSEngine
 			case Command.Enabled:
 				int toggled = reader.Int();
 				bool enabled = reader.Bool();
-				With( toggled, component =>
+				WithInternal( toggled, component =>
 				{
 					component.Enabled = enabled;
 					if ( enabled )
@@ -249,7 +249,7 @@ namespace CSEngine
 				break;
 			case Command.Destroy:
 				int id = reader.Int();
-				With( id, component => component.OnDestroy() );
+				WithInternal( id, component => component.OnDestroy() );
 				if ( _components.Remove( id, out Component? removed ) )
 				{
 					_resolved.Clear();
@@ -275,8 +275,8 @@ namespace CSEngine
 				break;
 			case Command.Input:
 				Input input = Engine.Input;
-				input.Down = Strings( ref reader );
-				input.Pressed = Strings( ref reader );
+				input.Down = StringsInternal( ref reader );
+				input.Pressed = StringsInternal( ref reader );
 				input.Values.Clear();
 				for ( int count = reader.Int(); count > 0; count-- )
 				{
@@ -297,7 +297,7 @@ namespace CSEngine
 		}
 
 		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = "Component types come from the rooted game assembly." )]
-		private void Create( int id, int entityId, string entityName, string className, IDictionary<string, object?>? fields )
+		private void CreateInternal( int id, int entityId, string entityName, string className, IDictionary<string, object?>? fields )
 		{
 			Type? type = Registry.Find( className );
 			if ( type is null )
@@ -308,7 +308,7 @@ namespace CSEngine
 			Entity entity = Engine.World.Get( entityId, entityName );
 			Component component = (Component)Activator.CreateInstance( type )!;
 			component.Entity = entity;
-			Guard( id, () =>
+			GuardInternal( id, () =>
 			{
 				if ( fields is not null )
 				{
@@ -326,7 +326,7 @@ namespace CSEngine
 			_order.Add( id );
 		}
 
-		private void RunHook( Hook hook, float dt )
+		private void RunHookInternal( Hook hook, float dt )
 		{
 			Engine.Time.Delta = dt;
 			// a copy: components may be destroyed (and created) by the hooks
@@ -336,7 +336,7 @@ namespace CSEngine
 				{
 					continue;
 				}
-				Guard( id, () =>
+				GuardInternal( id, () =>
 				{
 					switch ( hook )
 					{
@@ -357,16 +357,16 @@ namespace CSEngine
 			}
 		}
 
-		private void With( int id, Action<Component> action )
+		private void WithInternal( int id, Action<Component> action )
 		{
 			if ( _components.TryGetValue( id, out Component? component ) )
 			{
-				Guard( id, () => action( component ) );
+				GuardInternal( id, () => action( component ) );
 			}
 		}
 
 		/// <summary>A component's exception is reported for it and doesn't stop the others.</summary>
-		private void Guard( int id, Action action )
+		private void GuardInternal( int id, Action action )
 		{
 			try
 			{
@@ -378,7 +378,7 @@ namespace CSEngine
 			}
 		}
 
-		private static HashSet<string> Strings( ref SlotReader reader )
+		private static HashSet<string> StringsInternal( ref SlotReader reader )
 		{
 			HashSet<string> set = new();
 			for ( int count = reader.Int(); count > 0; count-- )
