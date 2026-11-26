@@ -31,10 +31,10 @@ function SplitId(id: string): { Key: string; Form: FPluralCategory | null; } {
 }
 
 /** Raised for what the user asked that can't be done (the editor shows the message). */
-export class TableError extends Error {}
+export class CSTableError extends Error {}
 
 /** One open table: its document, what was last read or saved, its undo and redo. */
-export class OpenTable {
+export class CSOpenTable {
 	public Document: CSTableDocument;
 	/** The text on disk when it was opened or last saved. */
 	public Saved: string;
@@ -96,9 +96,9 @@ export interface FTableSessionOptions {
 	Generate?: boolean;
 }
 
-export class TableSession {
-	public readonly Open: OpenTable[] = [];
-	public Current: OpenTable | null = null;
+export class CSTableSession {
+	public readonly Open: CSOpenTable[] = [];
+	public Current: CSOpenTable | null = null;
 	/** Every table of the project (paths from its folder), as last listed. */
 	public Tables: string[] = [];
 	private readonly _files: IProjectFileSystem;
@@ -132,17 +132,17 @@ export class TableSession {
 		}
 	}
 
-	public Find(path: string): OpenTable | undefined {
+	public Find(path: string): CSOpenTable | undefined {
 		return this.Open.find((table) => table.Path === path);
 	}
 
 	/** Opens a table in a tab of its own (or goes to its tab) and makes it the current one. */
-	public async OpenTable(path: string): Promise<OpenTable> {
+	public async OpenTable(path: string): Promise<CSOpenTable> {
 		let table = this.Find(path);
 		if (!table) {
 			const text = await this._files.ReadText(path);
-			if (text === null) throw new TableError(`There is no ${path}`);
-			table = new OpenTable(path, text);
+			if (text === null) throw new CSTableError(`There is no ${path}`);
+			table = new CSOpenTable(path, text);
 			this.Open.push(table);
 		}
 		this.Current = table;
@@ -180,7 +180,7 @@ export class TableSession {
 	}
 
 	/** The worst problem of each key of a table. */
-	private MarksInternal(table: OpenTable, diagnostics: readonly FTableDiagnostic[]): Map<string, ETableSeverity> {
+	private MarksInternal(table: CSOpenTable, diagnostics: readonly FTableDiagnostic[]): Map<string, ETableSeverity> {
 		const lines = new Map(CSTableDocument.Parse(table.Text).Entries.map((entry) => [entry.Line, entry.Key]));
 		const marks = new Map<string, ETableSeverity>();
 		for (const diagnostic of diagnostics) {
@@ -202,8 +202,8 @@ export class TableSession {
 			else {
 				const name = SplitId(value.trim()).Key;
 				if (name === Key) return;
-				if (!IsKey(name)) throw new TableError(`"${name}" is not a key: a letter or _, then letters, digits or _`);
-				if (document.Keys.includes(name)) throw new TableError(`There is a key called ${name} already`);
+				if (!IsKey(name)) throw new CSTableError(`"${name}" is not a key: a letter or _, then letters, digits or _`);
+				if (document.Keys.includes(name)) throw new CSTableError(`There is a key called ${name} already`);
 				document.Rename(Key, name);
 			}
 		});
@@ -214,8 +214,8 @@ export class TableSession {
 		const table = this.RequiredInternal();
 		const keys = table.Document.Keys;
 		const name = column === "Name" ? value.trim() : this.FreeNameInternal(keys);
-		if (!IsKey(name)) throw new TableError(`"${name}" is not a key: a letter or _, then letters, digits or _`);
-		if (keys.includes(name)) throw new TableError(`There is a key called ${name} already`);
+		if (!IsKey(name)) throw new CSTableError(`"${name}" is not a key: a letter or _, then letters, digits or _`);
+		if (keys.includes(name)) throw new CSTableError(`There is a key called ${name} already`);
 		table.Change((document) => {
 			document.Set(name, column === "Value" ? value : "");
 			if (column === "Comment") document.SetComment(name, value);
@@ -282,7 +282,7 @@ export class TableSession {
 	}
 
 	public SetAccess(access: ETableAccess): void {
-		if (!Accesses.includes(access)) throw new TableError(`${access} is not an access (${Accesses.join(", ")})`);
+		if (!Accesses.includes(access)) throw new CSTableError(`${access} is not an access (${Accesses.join(", ")})`);
 		this.RequiredInternal().Change((document) => document.SetDirective("access", access === ETableAccess.Public ? null : access));
 	}
 
@@ -325,15 +325,15 @@ export class TableSession {
 
 	/** A new table in Resources (the base language): its file, empty. */
 	public async NewTable(name: string, folder = Resources): Promise<string> {
-		if (!IsKey(name)) throw new TableError(`"${name}" is not a table name: a letter or _, then letters, digits or _`);
+		if (!IsKey(name)) throw new CSTableError(`"${name}" is not a table name: a letter or _, then letters, digits or _`);
 		return this.NewFileInternal(`${folder}/${TableFileName(name, null)}`);
 	}
 
 	/** A new language of a table: a file next to its base one. */
 	public async NewLanguage(table: string, language: string): Promise<string> {
 		const base = this.Tables.find((path) => { const name = ParseTableName(path.slice(path.lastIndexOf("/") + 1)); return name?.Table === table && name.Language === null; });
-		if (!base) throw new TableError(`There is no table ${table}`);
-		if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) throw new TableError(`"${language}" is not a language code ("en", "pt-BR"...)`);
+		if (!base) throw new CSTableError(`There is no table ${table}`);
+		if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) throw new CSTableError(`"${language}" is not a language code ("en", "pt-BR"...)`);
 		return this.NewFileInternal(`${base.slice(0, base.lastIndexOf("/") + 1)}${TableFileName(table, language)}`);
 	}
 
@@ -350,14 +350,14 @@ export class TableSession {
 	//#endregion
 
 	private async NewFileInternal(path: string): Promise<string> {
-		if (this.Tables.includes(path) || (await this._files.ReadText(path)) !== null) throw new TableError(`${path} exists already`);
+		if (this.Tables.includes(path) || (await this._files.ReadText(path)) !== null) throw new CSTableError(`${path} exists already`);
 		await this._files.WriteText(path, "");
 		await this.Refresh();
 		return path;
 	}
 
-	private RequiredInternal(): OpenTable {
-		if (!this.Current) throw new TableError("No table is open");
+	private RequiredInternal(): CSOpenTable {
+		if (!this.Current) throw new CSTableError("No table is open");
 		return this.Current;
 	}
 
@@ -374,3 +374,12 @@ export type { FTableColumn as Column };
 
 /** @deprecated Use FTableSessionOptions. */
 export type { FTableSessionOptions as SessionOptions };
+
+/** @deprecated Use CSTableError. */
+export { CSTableError as TableError };
+
+/** @deprecated Use CSOpenTable. */
+export { CSOpenTable as OpenTable };
+
+/** @deprecated Use CSTableSession. */
+export { CSTableSession as TableSession };

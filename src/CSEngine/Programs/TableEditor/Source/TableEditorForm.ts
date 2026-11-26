@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
+import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension, type FTableDiagnostic } from "@cse/cstables";
 import { Form, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
 import { BridgeFileSystem, SolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
@@ -10,7 +10,7 @@ import {
 	type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
-import { RowId, TableError, TableSession, type FTableColumn } from "./TableSession";
+import { RowId, CSTableError, CSTableSession, type FTableColumn } from "./TableSession";
 
 /** The grid's filters, as the editor's list offers them. */
 export const enum RowFilter {
@@ -40,7 +40,7 @@ const Relative = (root: string, path: string): string => path.slice(root.length)
  * One file the editor was opened with, outside any project: its folder holds only it. What else the editor writes
  * there (the file panel's .uisolution) is kept in memory while it is open.
  */
-export class LoneFile implements IProjectFileSystem {
+export class CSLoneFile implements IProjectFileSystem {
 	private readonly _kept = new Map<string, string>();
 	public constructor(private readonly _native: IProgramNative, private readonly _path: string, private readonly _name: string) {}
 	public async List(): Promise<FSolutionFileEntry[]> { return [{ Path: this._name, Folder: false }]; }
@@ -50,10 +50,10 @@ export class LoneFile implements IProjectFileSystem {
 		else this._kept.set(path, text);
 	}
 
-	public async CreateFolder(): Promise<void> { throw new TableError("A table opened on its own has no project"); }
-	public async Move(): Promise<void> { throw new TableError("A table opened on its own has no project"); }
-	public async Copy(): Promise<void> { throw new TableError("A table opened on its own has no project"); }
-	public async Delete(): Promise<void> { throw new TableError("A table opened on its own has no project"); }
+	public async CreateFolder(): Promise<void> { throw new CSTableError("A table opened on its own has no project"); }
+	public async Move(): Promise<void> { throw new CSTableError("A table opened on its own has no project"); }
+	public async Copy(): Promise<void> { throw new CSTableError("A table opened on its own has no project"); }
+	public async Delete(): Promise<void> { throw new CSTableError("A table opened on its own has no project"); }
 	public Watch(): () => void { return () => undefined; }
 }
 
@@ -62,12 +62,12 @@ export class LoneFile implements IProjectFileSystem {
  * Explorer beside it: the project's files on the left (both modes, the .uisolution), the open tables in tabs and the
  * grid on the right, the problems below, the toolbar on top.
  */
-export class TableEditorForm extends Form {
-	public Session: TableSession | null = null;
+export class CSTableEditorForm extends Form {
+	public Session: CSTableSession | null = null;
 	public Solution: SolutionModel | null = null;
 	/** The project's folder (absolute), or the lone table's. */
 	public Root: string | null = null;
-	public Problems: Diagnostic[] = [];
+	public Problems: FTableDiagnostic[] = [];
 	private _unwatch: () => void = () => undefined;
 
 	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
@@ -192,7 +192,7 @@ export class TableEditorForm extends Form {
 		if (project === null) {
 			this._unwatch();
 			const name = path.split(/[\\/]/).pop()!;
-			await this.StartInternal(Folder(path), new LoneFile(this.Native, path, name), name);
+			await this.StartInternal(Folder(path), new CSLoneFile(this.Native, path, name), name);
 			await this.OpenTable(name);
 			return;
 		}
@@ -202,7 +202,7 @@ export class TableEditorForm extends Form {
 
 	private async StartInternal(root: string, files: IProjectFileSystem, name: string): Promise<void> {
 		this.Root = root;
-		this.Session = new TableSession({ Files: files, Generate: !(files instanceof LoneFile) });
+		this.Session = new CSTableSession({ Files: files, Generate: !(files instanceof CSLoneFile) });
 		await this.Session.Refresh();
 		this.Solution?.Dispose();
 		this.Solution = await SolutionModel.Open({ Files: files, SolutionPath: `${name}.uisolution`, ProjectName: name, FolderName: name });
@@ -250,7 +250,7 @@ export class TableEditorForm extends Form {
 	}
 
 	/** Shows a problem: its table open, its row selected. */
-	public async GoTo(problem: Diagnostic): Promise<void> {
+	public async GoTo(problem: FTableDiagnostic): Promise<void> {
 		await this.OpenTable(problem.File);
 		const entry = CSTableDocument.Parse(this.Session!.Current!.Text).Entries.find((e) => e.Line === problem.Line);
 		if (entry) this.Grid.Reveal(RowId(entry.Key, entry.Plural));
@@ -333,3 +333,9 @@ export class TableEditorForm extends Form {
 		await this.Solution?.SetMode(mode);
 	}
 }
+
+/** @deprecated Use CSLoneFile. */
+export { CSLoneFile as LoneFile };
+
+/** @deprecated Use CSTableEditorForm. */
+export { CSTableEditorForm as TableEditorForm };
