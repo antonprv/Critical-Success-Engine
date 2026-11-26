@@ -12,4 +12,8 @@ export default [
 			"coverage/**",
 		],
 	},
+	{
+		files: ["Source/**/*.{ts,js}"],
+		rules: { "@cse/private-method-name": "error" },
+	},
 ];

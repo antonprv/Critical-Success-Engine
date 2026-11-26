@@ -108,7 +108,7 @@ class Writer {
 	 * A struct's ...Wire (imported when another file declares it); false for an
 	 * enum.
 	 */
-	private Wire( name: string ): boolean {
+	private WireInternal( name: string ): boolean {
 		const found = this._model.Resolve( this._file, name )!;
 
 		if ( found.Declaration.Kind !== "struct" ) {
@@ -193,7 +193,7 @@ class Writer {
 			}
 			case "named":
 				return [
-					this.Wire( type.Name )
+					this.WireInternal( type.Name )
 						? `${ type.Name }Wire.Write( ${ w }, ${ value } );`
 						: `${ w }.Number( ${ value } );`,
 				];
@@ -210,18 +210,18 @@ class Writer {
 
 	/** An expression reading the type with the SlotReader `r`. */
 	public Read( type: TypeRef, r: string, depth = 0 ): string {
-		const plain = this.ReadPlain( type, r, depth );
+		const plain = this.ReadPlainInternal( type, r, depth );
 
 		return type.Nullable ? `( ${ r }.Bool() ? ${ plain } : null )` : plain;
 	}
 
-	private ReadPlain( type: TypeRef, r: string, depth: number ): string {
+	private ReadPlainInternal( type: TypeRef, r: string, depth: number ): string {
 		switch ( type.Kind ) {
 			case "array":
 				return `${ r }.Array( () => ${
 					this.Read( type.Element, r, depth + 1 ) } )`;
 			case "named":
-				return this.Wire( type.Name )
+				return this.WireInternal( type.Name )
 					? `${ type.Name }Wire.Read( ${ r } )`
 					: `${ r }.Number() as ${
 						this.Type( { ...type, Nullable: false } ) }`;

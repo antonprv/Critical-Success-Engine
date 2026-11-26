@@ -371,7 +371,7 @@ export class ScriptBridge {
 				);
 			}
 			const { Contract: contract, Bridge } = registered;
-			const target = this.Target( contract, numbers[at + 1]! );
+			const target = this.TargetInternal( contract, numbers[at + 1]! );
 			const result = Bridge.DispatchFast?.(
 				target,
 				numbers[at + 2]!,
@@ -427,7 +427,7 @@ export class ScriptBridge {
 						+ ".contract.ts imported?)",
 				);
 			}
-			const target = this.Target( registered.Contract, entity );
+			const target = this.TargetInternal( registered.Contract, entity );
 
 			// the arguments are read whole before the result is written
 			registered.Bridge.Dispatch( target, method, args, result );
@@ -440,7 +440,7 @@ export class ScriptBridge {
 	}
 
 	/** What implements `contract` on `entity` (or the game's), else throws. */
-	private Target( contract: Contract<unknown>, entity: number ): object {
+	private TargetInternal( contract: Contract<unknown>, entity: number ): object {
 		const target = this.Resolver( contract, entity );
 
 		if ( !target ) {

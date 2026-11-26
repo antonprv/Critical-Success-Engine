@@ -54,7 +54,7 @@ class Writer {
 	/** Namespaces of other files whose types this file uses. */
 	public readonly Usings = new Set<string>();
 
-	private Declaration( name: string ): Declaration {
+	private DeclarationInternal( name: string ): Declaration {
 		const found = this._model.Resolve( this._file, name )!;
 
 		if ( found.File.Namespace !== this._file.Namespace
@@ -64,12 +64,12 @@ class Writer {
 		return found.Declaration;
 	}
 
-	private IsValue( type: TypeRef ): boolean {
+	private IsValueInternal( type: TypeRef ): boolean {
 		if ( type.Kind === "primitive" ) {
 			return ValueTypes.has( type.Name );
 		}
 		return type.Kind === "named"
-			&& this.Declaration( type.Name ).Kind === "enum";
+			&& this.DeclarationInternal( type.Name ).Kind === "enum";
 	}
 
 	public Type( type: TypeRef ): string {
@@ -104,7 +104,7 @@ class Writer {
 			case "array":
 				return ` = Array.Empty<${ this.Type( type.Element ) }>();`;
 			case "named":
-				return this.Declaration( type.Name ).Kind === "struct"
+				return this.DeclarationInternal( type.Name ).Kind === "struct"
 					? " = new();"
 					: "";
 			default:
@@ -124,7 +124,7 @@ class Writer {
 		depth = 0,
 	): string[] {
 		if ( type.Nullable ) {
-			const inner = this.IsValue( type ) ? `${ value }.Value` : value;
+			const inner = this.IsValueInternal( type ) ? `${ value }.Value` : value;
 
 			return [
 				`if ( ${ value } is null )`,
@@ -160,7 +160,7 @@ class Writer {
 			}
 			case "named":
 				return [
-					this.Declaration( type.Name ).Kind === "struct"
+					this.DeclarationInternal( type.Name ).Kind === "struct"
 						? `${ type.Name }.WriteWire( ${ writer }, ${ value } );`
 						: `${ writer }.Number( (int)${ value } );`,
 				];
@@ -182,7 +182,7 @@ class Writer {
 
 	/** An expression reading the type from `reader` (a ref SlotReader). */
 	public Read( type: TypeRef, reader: string, depth = 0 ): string {
-		const plain = this.ReadPlain( type, reader, depth );
+		const plain = this.ReadPlainInternal( type, reader, depth );
 
 		return type.Nullable
 			? `( ${ reader }.Bool() ? ${ plain } : `
@@ -190,7 +190,7 @@ class Writer {
 			: plain;
 	}
 
-	private ReadPlain( type: TypeRef, reader: string, depth: number ): string {
+	private ReadPlainInternal( type: TypeRef, reader: string, depth: number ): string {
 		switch ( type.Kind ) {
 			case "array": {
 				const inner = `r${ depth }_`;
@@ -201,7 +201,7 @@ class Writer {
 					+ `SlotReader ${ inner } ) => ${ element } )`;
 			}
 			case "named":
-				return this.Declaration( type.Name ).Kind === "struct"
+				return this.DeclarationInternal( type.Name ).Kind === "struct"
 					? `${ type.Name }.ReadWire( ref ${ reader } )`
 					: `(${ type.Name })${ reader }.Int()`;
 			default:

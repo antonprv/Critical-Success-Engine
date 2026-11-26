@@ -194,7 +194,7 @@ export class ScriptRuntime {
 		);
 		this.Bridge.BeforeCall = () => {
 			if ( !this._running && this._commands.Count > 0 ) {
-				this.Send();
+				this.SendInternal();
 			}
 		};
 		backend.ServeSlots?.( this.Bridge );
@@ -291,7 +291,7 @@ export class ScriptRuntime {
 		// nothing but the hook: numbers and poses in shared memory, no
 		// commands at all
 		if ( hooks && this._commands.Count === 0 && !newInput ) {
-			this.RunFast( hooks, hook, dt, phase );
+			this.RunFastInternal( hooks, hook, dt, phase );
 			return;
 		}
 		this._commands.Time(
@@ -303,16 +303,16 @@ export class ScriptRuntime {
 			this._commands.Input( input );
 			this._input = CopyInput( input );
 		}
-		this.QueueTransforms();
+		this.QueueTransformsInternal();
 		this._commands.Hook( hook, dt );
-		this.Send();
+		this.SendInternal();
 	}
 
 	/** The input C# has (the last sent). */
 	private _input: InputSnapshot | null = null;
 
 	/** A hook run the fast way (FastHooks). */
-	private RunFast(
+	private RunFastInternal(
 		hooks: FastHooks,
 		hook: Hook,
 		dt: number,
@@ -357,24 +357,24 @@ export class ScriptRuntime {
 		}
 		if ( answer & MoreResults ) {
 			Cross( 0 );
-			this.Apply( hooks.TakeResults() );
+			this.ApplyInternal( hooks.TakeResults() );
 		}
 	}
 
 	/** Sends the queue and applies what comes back. */
-	private Send(): void {
+	private SendInternal(): void {
 		this._running = true;
 		try {
 			const results = this._backend.Run( this._commands.Take() );
 
 			Cross( 0 );
-			this.Apply( results );
+			this.ApplyInternal( results );
 		} finally {
 			this._running = false;
 		}
 	}
 
-	private QueueTransforms(): void {
+	private QueueTransformsInternal(): void {
 		const needed = this._entities.size * TransformStride;
 
 		if ( this._poses.length < needed ) {
@@ -397,7 +397,7 @@ export class ScriptRuntime {
 		}
 	}
 
-	private Apply( areas: SlotAreas ): void {
+	private ApplyInternal( areas: SlotAreas ): void {
 		const results = ReadResults( areas );
 		const transforms = results.Transforms;
 

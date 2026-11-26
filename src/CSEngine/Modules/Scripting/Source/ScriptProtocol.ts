@@ -136,7 +136,7 @@ export class CommandWriter {
 		className: string,
 		fields: Record<string, unknown> | null,
 	): this {
-		const w = this.Begin( Command.Create );
+		const w = this.BeginInternal( Command.Create );
 
 		w.Number( component );
 		w.Number( entity );
@@ -147,7 +147,7 @@ export class CommandWriter {
 	}
 
 	public Lifecycle( component: number, kind: Lifecycle ): this {
-		const w = this.Begin( Command.Lifecycle );
+		const w = this.BeginInternal( Command.Lifecycle );
 
 		w.Number( component );
 		w.Number( kind );
@@ -155,7 +155,7 @@ export class CommandWriter {
 	}
 
 	public Hook( hook: Hook, dt: number ): this {
-		const w = this.Begin( Command.Hook );
+		const w = this.BeginInternal( Command.Hook );
 
 		w.Number( hook );
 		w.Number( dt );
@@ -168,7 +168,7 @@ export class CommandWriter {
 		other: number,
 		otherName: string,
 	): this {
-		const w = this.Begin( Command.Event );
+		const w = this.BeginInternal( Command.Event );
 
 		w.Number( component );
 		w.Number( kind );
@@ -178,7 +178,7 @@ export class CommandWriter {
 	}
 
 	public Enabled( component: number, enabled: boolean ): this {
-		const w = this.Begin( Command.Enabled );
+		const w = this.BeginInternal( Command.Enabled );
 
 		w.Number( component );
 		w.Bool( enabled );
@@ -186,13 +186,13 @@ export class CommandWriter {
 	}
 
 	public Destroy( component: number ): this {
-		this.Begin( Command.Destroy ).Number( component );
+		this.BeginInternal( Command.Destroy ).Number( component );
 		return this;
 	}
 
 	/** Transform records (see {@link TransformStride}). */
 	public Transforms( records: Float64Array ): this {
-		const w = this.Begin( Command.Transforms );
+		const w = this.BeginInternal( Command.Transforms );
 		const count = records.length / TransformStride;
 
 		w.Number( count );
@@ -206,12 +206,12 @@ export class CommandWriter {
 
 	/** A DataStream batch for C#, embedded (C# reads it in place). */
 	public Stream( batch: StreamBatch ): this {
-		this.Begin( Command.Stream ).Append( batch );
+		this.BeginInternal( Command.Stream ).Append( batch );
 		return this;
 	}
 
 	public Input( input: InputSnapshot ): this {
-		const w = this.Begin( Command.Input );
+		const w = this.BeginInternal( Command.Input );
 		const values = Object.entries( input.Values );
 
 		Strings( w, input.Down );
@@ -231,7 +231,7 @@ export class CommandWriter {
 		frameCount: number,
 		physicsStepCount: number,
 	): this {
-		const w = this.Begin( Command.Time );
+		const w = this.BeginInternal( Command.Time );
 
 		w.Number( elapsed );
 		w.Number( frameCount );
@@ -251,7 +251,7 @@ export class CommandWriter {
 		return batch;
 	}
 
-	private Begin( command: Command ): SlotWriter {
+	private BeginInternal( command: Command ): SlotWriter {
 		this._writer.Number( command );
 		this._count++;
 		return this._writer;

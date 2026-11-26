@@ -123,31 +123,31 @@ class Parser {
 		let namespace = "";
 
 		if ( this.Next.Text === "namespace" && this.Next.Kind === "name" ) {
-			this.Take();
-			const parts = [this.Name( "a namespace" )];
+			this.TakeInternal();
+			const parts = [this.NameInternal( "a namespace" )];
 
-			while ( this.Accept( "." ) ) {
-				parts.push( this.Name( "a namespace" ) );
+			while ( this.AcceptInternal( "." ) ) {
+				parts.push( this.NameInternal( "a namespace" ) );
 			}
-			this.Expect( ";" );
+			this.ExpectInternal( ";" );
 			namespace = parts.join( "." );
 		}
 		const declarations: Declaration[] = [];
 
 		while ( this.Next.Kind !== "end" ) {
-			declarations.push( this.Declaration() );
+			declarations.push( this.DeclarationInternal() );
 		}
 		return { Path: path, Namespace: namespace, Declarations: declarations };
 	}
 
-	private Declaration(): Declaration {
+	private DeclarationInternal(): Declaration {
 		const start = this.Next;
-		const keyword = this.Take();
+		const keyword = this.TakeInternal();
 
 		switch ( keyword.Kind === "name" ? keyword.Text : "" ) {
-			case "contract": return this.Contract( start );
-			case "struct": return this.Struct( start );
-			case "enum": return this.Enum( start );
+			case "contract": return this.ContractInternal( start );
+			case "struct": return this.StructInternal( start );
+			case "enum": return this.EnumInternal( start );
 			default:
 				throw new ParseError(
 					`Expected contract, struct or enum, found ${
@@ -157,21 +157,21 @@ class Parser {
 		}
 	}
 
-	private Contract( start: Token ): Declaration {
-		const name = this.Name( "a contract name" );
+	private ContractInternal( start: Token ): Declaration {
+		const name = this.NameInternal( "a contract name" );
 		const methods: Method[] = [];
 
-		this.Expect( "{" );
-		while ( !this.Accept( "}" ) ) {
+		this.ExpectInternal( "{" );
+		while ( !this.AcceptInternal( "}" ) ) {
 			const token = this.Next;
-			const method = this.Name( "a method name" );
+			const method = this.NameInternal( "a method name" );
 			const params: Field[] = [];
 
-			this.Expect( "(" );
-			while ( !this.Accept( ")" ) ) {
-				params.push( this.Field( "a parameter name" ) );
+			this.ExpectInternal( "(" );
+			while ( !this.AcceptInternal( ")" ) ) {
+				params.push( this.FieldInternal( "a parameter name" ) );
 				if ( this.Next.Text !== ")" ) {
-					this.Expect( "," );
+					this.ExpectInternal( "," );
 				}
 			}
 			if ( this.Next.Kind === "name"
@@ -183,8 +183,8 @@ class Parser {
 					this.Next,
 				);
 			}
-			const returns = this.Accept( ":" ) ? this.Type() : null;
-			this.Accept( ";" );
+			const returns = this.AcceptInternal( ":" ) ? this.TypeInternal() : null;
+			this.AcceptInternal( ";" );
 			methods.push( {
 				Name: method, Params: params,
 				Returns: returns?.Kind === "named" && returns.Name === "void"
@@ -199,15 +199,15 @@ class Parser {
 		};
 	}
 
-	private Struct( start: Token ): Declaration {
-		const name = this.Name( "a struct name" );
+	private StructInternal( start: Token ): Declaration {
+		const name = this.NameInternal( "a struct name" );
 		const fields: Field[] = [];
 
-		this.Expect( "{" );
-		while ( !this.Accept( "}" ) ) {
-			fields.push( this.Field( "a field name" ) );
-			if ( !this.Accept( ";" ) ) {
-				this.Accept( "," );
+		this.ExpectInternal( "{" );
+		while ( !this.AcceptInternal( "}" ) ) {
+			fields.push( this.FieldInternal( "a field name" ) );
+			if ( !this.AcceptInternal( ";" ) ) {
+				this.AcceptInternal( "," );
 			}
 		}
 		return {
@@ -216,18 +216,18 @@ class Parser {
 		};
 	}
 
-	private Enum( start: Token ): Declaration {
-		const name = this.Name( "an enum name" );
+	private EnumInternal( start: Token ): Declaration {
+		const name = this.NameInternal( "an enum name" );
 		const members: EnumMember[] = [];
 		let value = 0;
 
-		this.Expect( "{" );
-		while ( !this.Accept( "}" ) ) {
+		this.ExpectInternal( "{" );
+		while ( !this.AcceptInternal( "}" ) ) {
 			const token = this.Next;
-			const member = this.Name( "an enum member" );
+			const member = this.NameInternal( "an enum member" );
 
-			if ( this.Accept( "=" ) ) {
-				const number = this.Take();
+			if ( this.AcceptInternal( "=" ) ) {
+				const number = this.TakeInternal();
 
 				if ( number.Kind !== "number" ) {
 					throw new ParseError(
@@ -243,8 +243,8 @@ class Parser {
 				Line: token.Line, Column: token.Column,
 			} );
 			value++;
-			if ( !this.Accept( "," ) ) {
-				this.Accept( ";" );
+			if ( !this.AcceptInternal( "," ) ) {
+				this.AcceptInternal( ";" );
 			}
 		}
 		return {
@@ -253,20 +253,20 @@ class Parser {
 		};
 	}
 
-	private Field( what: string ): Field {
+	private FieldInternal( what: string ): Field {
 		const token = this.Next;
-		const name = this.Name( what );
+		const name = this.NameInternal( what );
 
-		this.Expect( ":" );
+		this.ExpectInternal( ":" );
 		return {
-			Name: name, Type: this.Type(), Doc: token.Doc,
+			Name: name, Type: this.TypeInternal(), Doc: token.Doc,
 			Line: token.Line, Column: token.Column,
 		};
 	}
 
 	/** int, Hit, string?, int[], Hit?[]? */
-	private Type(): TypeRef {
-		const token = this.Take();
+	private TypeInternal(): TypeRef {
+		const token = this.TakeInternal();
 
 		if ( token.Kind !== "name" ) {
 			throw new ParseError(
@@ -284,20 +284,20 @@ class Parser {
 			}
 			: { Kind: "named", Name: token.Text, Nullable: false };
 
-		type.Nullable = this.Accept( "?" );
-		while ( this.Accept( "[" ) ) {
-			this.Expect( "]" );
+		type.Nullable = this.AcceptInternal( "?" );
+		while ( this.AcceptInternal( "[" ) ) {
+			this.ExpectInternal( "]" );
 			type = {
 				Kind: "array",
 				Element: type,
-				Nullable: this.Accept( "?" ),
+				Nullable: this.AcceptInternal( "?" ),
 			};
 		}
 		return type;
 	}
 
-	private Name( what: string ): string {
-		const token = this.Take();
+	private NameInternal( what: string ): string {
+		const token = this.TakeInternal();
 
 		if ( token.Kind !== "name" ) {
 			throw new ParseError(
@@ -328,8 +328,8 @@ class Parser {
 		return token.Text;
 	}
 
-	private Expect( symbol: string ): void {
-		const token = this.Take();
+	private ExpectInternal( symbol: string ): void {
+		const token = this.TakeInternal();
 
 		if ( token.Text !== symbol || token.Kind !== "symbol" ) {
 			throw new ParseError(
@@ -339,7 +339,7 @@ class Parser {
 		}
 	}
 
-	private Accept( symbol: string ): boolean {
+	private AcceptInternal( symbol: string ): boolean {
 		if ( this.Next.Kind === "symbol" && this.Next.Text === symbol ) {
 			this._at++;
 			return true;
@@ -347,7 +347,7 @@ class Parser {
 		return false;
 	}
 
-	private Take(): Token {
+	private TakeInternal(): Token {
 		const token = this.Next;
 
 		if ( token.Kind !== "end" ) {
