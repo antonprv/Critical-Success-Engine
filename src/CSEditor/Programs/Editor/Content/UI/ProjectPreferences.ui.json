@@ -70,6 +70,52 @@
             "Bottom": 8
           },
           {
+            "Name": "MapsPage",
+            "Type": "window",
+            "X": 176,
+            "Y": 72,
+            "Width": 656,
+            "Height": 552,
+            "AnchorX": "stretch",
+            "Right": 8,
+            "AnchorY": "stretch",
+            "Bottom": 8,
+            "Props": { "Title": "Maps", "Frameless": true, "Visible": false },
+            "Children": [
+              {
+                "Name": "MapFiles",
+                "Type": "listbox",
+                "X": 8,
+                "Y": 8,
+                "Width": 220,
+                "Height": 522,
+                "AnchorY": "stretch",
+                "Bottom": 8,
+                "Props": { "Header": "Map files", "Items": [] }
+              },
+              {
+                "Name": "MapNameLabel",
+                "Type": "label",
+                "X": 244,
+                "Y": 8,
+                "Width": 180,
+                "Height": 24,
+                "Props": { "Text": "Map name" }
+              },
+              {
+                "Name": "MapName",
+                "Type": "textbox",
+                "X": 244,
+                "Y": 32,
+                "Width": 396,
+                "Height": 24,
+                "AnchorX": "stretch",
+                "Right": 8,
+                "Props": { "Placeholder": "Map name" }
+              }
+            ]
+          },
+          {
             "Name": "GraphicsPage",
             "Type": "window",
             "X": 176,

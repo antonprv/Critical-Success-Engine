@@ -9,6 +9,8 @@ import { CheckGraphics, DefaultGraphics, GraphicsPath, InputFile, PreferenceFile
 import { FocusModal } from "./ModalFocus";
 import type { PluginPreference } from "./ProjectPlugins";
 import type { InputDraft } from "./InputMapsModel";
+import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
 export interface PreferencesHost {
 	FontSize: number;
@@ -30,6 +32,8 @@ export class Preferences {
 	private _loading = false;
 	private readonly _graphics = new PreferenceFile(GraphicsPath, { ...DefaultGraphics }, CheckGraphics);
 	private readonly _inputs = new Map<string, PreferenceFile<InputManifest>>();
+	private readonly _maps: PreferenceFile<FMapDocument>[] = [];
+	private _changingMap = false;
 	private _projectTab = "General";
 	private readonly _events = new AbortController();
 	private _categories: string[];
@@ -48,7 +52,7 @@ export class Preferences {
 		const dialogs = owner.Dialogs!;
 		void dialogs.ShowDialog(layout, { Widgets: owner.Widgets });
 		this.Document = dialogs.Open.at(-1)!.Document!;
-		this._categories = _kind === "Editor" ? ["Interface", "Tool Palette", "Keymap"] : ["Graphics"];
+		this._categories = _kind === "Editor" ? ["Interface", "Tool Palette", "Keymap"] : ["Graphics", "Maps"];
 		if (_kind === "Editor") this.HoldFrameButtons();
 		this.Document.On("Categories", "selection-change", (indices) => this.SelectCategory(this.Categories().Items[(indices as number[])[0] ?? 0]?.text ?? ""));
 		this.Document.On("Filter", "change", () => this.Filter());
@@ -92,7 +96,12 @@ export class Preferences {
 		else this.SelectCategory("");
 	}
 	private SelectCategory(category: string): void {
-		if (this._kind === "Project") { this.Document.Controller<WindowController>("GraphicsPage").SetVisible(this._projectTab === "General" && category === "Graphics"); return; }
+		if (this._kind === "Project") {
+			for (const page of ["Graphics", "Maps"]) {
+				this.Document.Controller<WindowController>(`${page}Page`).SetVisible(this._projectTab === "General" && category === page);
+			}
+			return;
+		}
 		for (const [index, page] of ["EditorPage", "PalettePage", "KeymapPage"].entries()) this.Document.Controller<WindowController>(page).SetVisible(category === this._categories[index]);
 	}
 	private WireEditor(): void {
@@ -128,6 +137,8 @@ export class Preferences {
 		} else {
 			this._graphics.Revert();
 			for (const file of this._inputs.values()) file.Revert();
+			for (const file of this._maps) file.Revert();
+			this.ShowMapInternal();
 			this.Options("Antialias", ["FXAA", "Off"], this._graphics.Value.Antialias === "off" ? 1 : 0);
 			this.Check("Shadows").Checked = this._graphics.Value.Shadows;
 			this.Check("Occlusion").Checked = this._graphics.Value.SdfOcclusion;
@@ -167,6 +178,14 @@ export class Preferences {
 	}
 	private WireProject(): void {
 		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
+		this.ShowMapInternal();
+		this.Document.On("MapFiles", "selection-change", () => this.ShowMapInternal());
+		this.Document.On("MapName", "change", (value) => {
+			const file = this.SelectedMapInternal();
+			if (!file || this._changingMap) return;
+			file.Value = { ...file.Value, name: String(value) };
+			this.Mark();
+		});
 		for (const name of ["Antialias", "Shadows", "Occlusion"]) this.Document.On(name, "change", () => this.Mark());
 		this.Document.On("ProjectTabs", "change", (selected) => {
 			const tab = String(selected);
@@ -184,6 +203,33 @@ export class Preferences {
 		});
 		this.Document.On("ProjectPlugins", "toggle", (value) => { void this.TogglePlugin(String(value)); });
 		void this.LoadProject();
+	}
+	private SelectedMapInternal(): PreferenceFile<FMapDocument> | undefined {
+		const [index] = this.Document.Controller<ListViewController<{ text: string }>>("MapFiles").SelectedIndices;
+		return index === undefined ? undefined : this._maps[index];
+	}
+	private ShowMapInternal(): void {
+		const file = this.SelectedMapInternal();
+		const name = this.Text("MapName");
+		this._changingMap = true;
+		name.SetEnabled(Boolean(file));
+		name.SetValue(file?.Value.name ?? "");
+		this._changingMap = false;
+	}
+	private async LoadMapsInternal(paths: string[]): Promise<void> {
+		const maps = await Promise.all(paths.filter(IsMapPath).map(async (path) => {
+			const file = new PreferenceFile<FMapDocument>(path, {
+				version: 1, id: "", name: "", description: "", entities: [],
+			}, ReadMapDocument);
+			try { await file.Load(); return file; }
+			catch { return undefined; }
+		}));
+		if (this.Document.Closed) return;
+		this._maps.push(...maps.filter((map) => map !== undefined));
+		const files = this.Document.Controller<ListViewController<{ text: string }>>("MapFiles");
+		files.SetItems(this._maps.map(({ Path }) => ({ text: Path })));
+		if (this._maps.length) files.Select([0]);
+		this.ShowMapInternal();
 	}
 	private async TogglePlugin(payload: string): Promise<void> {
 		if (this._busy || !this._ready) return;
@@ -205,6 +251,8 @@ export class Preferences {
 			const project = await response.json() as { Name?: string; Content?: string[]; InputPaths?: string[]; };
 			if (this.Document.Closed) return;
 			if (!project.Name) throw new Error("Open a project before editing its preferences.");
+			await this.LoadMapsInternal(project.Content ?? []);
+			if (this.Document.Closed) return;
 			if (project.Content?.includes(GraphicsPath)) await this._graphics.Load();
 			await this._host.LoadPlugins(project.Content ?? []);
 			if (this.Document.Closed) return;
@@ -239,11 +287,13 @@ export class Preferences {
 			} else {
 				// Validate every edited file before the first write. A failed write keeps the remaining drafts.
 				for (const file of this._inputs.values()) if (file.Dirty) { const { CheckInput } = await import("./PreferencesData"); CheckInput(JSON.stringify(file.Value)); }
+				for (const file of this._maps) if (file.Dirty) ReadMapDocument(JSON.stringify(file.Value));
 				this._graphics.Value.Antialias = this.Combo("Antialias").SelectedIndex === 1 ? "off" : "fxaa";
 				this._graphics.Value.Shadows = this.Check("Shadows").Checked;
 				this._graphics.Value.SdfOcclusion = this.Check("Occlusion").Checked;
 				if (this._graphics.Dirty) await this._graphics.Save();
 				for (const file of this._inputs.values()) if (file.Dirty) await file.Save();
+				for (const file of this._maps) if (file.Dirty) await file.Save();
 			}
 			this._dirty = false; return true;
 		} catch (error) { this.Notice((error as Error).message); return false; }

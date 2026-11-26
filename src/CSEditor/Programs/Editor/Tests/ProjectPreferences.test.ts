@@ -10,6 +10,32 @@ import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it("renames a discovered map without changing its ID or entities", async () => {
+	const path = "Content/Maps/Arena.csemap";
+	const map = { version: 1, id: "arena", name: "Arena", description: "", entities: [] };
+	const original = JSON.stringify(map);
+	const writes = vi.fn();
+	vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+		if (init?.method === "POST") {
+			writes(JSON.parse(init.body as string));
+			return Response.json({ Path: path });
+		}
+		if (url === "/cse-project.json") return Response.json({ Name: "Game", Content: [path, GraphicsPath] });
+		if (url === `/cse-text?path=${encodeURIComponent(GraphicsPath)}`) return new Response(JSON.stringify(DefaultGraphics));
+		if (url === `/cse-text?path=${encodeURIComponent(path)}`) return new Response(original);
+		throw new Error(`Unexpected request: ${url}`);
+	}));
+	const { doc, preferences } = OpenPreferences();
+	await flushPromises();
+	const name = doc.Controller<TextBoxController>("MapName");
+	expect(name.Value).toBe("Arena");
+	name.Input("Training Arena");
+	expect(await preferences.Save()).toBe(true);
+	const [write] = writes.mock.calls[0]!;
+	expect(write).toMatchObject({ Path: path, Expected: original });
+	expect(JSON.parse(write.Text)).toEqual({ ...map, name: "Training Arena" });
+});
+
 function OpenPreferences(overrides: Partial<PreferencesHost> = {}, kind: "Project" | "Editor" = "Project") {
 	const dialogs = new DialogService();
 	const owner = new UiDocument(NewLayout("Owner"), {

@@ -12,6 +12,7 @@ export type FactoryKind =
 	| "cstables"
 	| "data-asset"
 	| "ui-document"
+	| "map"
 	| "folder";
 
 export interface DraftFile {
@@ -40,6 +41,7 @@ export const ContentMenu: [FactoryKind, string][] = [
 	["cstables", "New CSTables"],
 	["data-asset", "New data asset"],
 	["ui-document", "New UI document"],
+	["map", "New map"],
 ];
 
 const SourceOnly = new Set<FactoryKind>([
@@ -62,7 +64,7 @@ export function CreateDraft(kind: string, name: string, folder: string): DraftFi
 		return { Error: "JS is not supported until a build adapter exists." };
 	}
 	if (root === "content" && SourceOnly.has(kind)) return { Error: "Create that item under Source." };
-	if (root === "source" && kind === "ui-document") return { Error: "Create that item under Content." };
+	if (root === "source" && (kind === "ui-document" || kind === "map")) return { Error: "Create that item under Content." };
 	const file = FileFor(kind, name, parent);
 	return { Path: file.Path, Text: file.Text, Root: root };
 }
@@ -70,7 +72,7 @@ export function CreateDraft(kind: string, name: string, folder: string): DraftFi
 function IsKind(kind: string): kind is FactoryKind {
 	return [
 		"contract", "csharp-script", "csharp-component", "ts-script", "ts-component",
-		"js-script", "js-component", "cstables", "data-asset", "ui-document", "folder",
+		"js-script", "js-component", "cstables", "data-asset", "ui-document", "map", "folder",
 	].includes(kind);
 }
 
@@ -83,6 +85,13 @@ function FileFor(kind: FactoryKind, name: string, folder: string): { Path: strin
 	if (kind === "ts-component") return { Path: `${folder}${name}.ts`, Text: TypeScript(name, true) };
 	if (kind === "cstables") return { Path: `${folder}${name}.cstables`, Text: `${name} = ${name}\n` };
 	if (kind === "data-asset") return { Path: `${folder}${name}.csedata`, Text: DataAsset(name) };
+	if (kind === "map") return {
+		Path: `${folder}${name}.csemap`,
+		Text: JSON.stringify({
+			version: 1, id: `${folder}${name}`, name, description: "",
+			coordinateVersion: 2, entities: [],
+		}, null, 2) + "\n",
+	};
 	return { Path: `${folder}${name}.ui.json`, Text: UiDocument(name) };
 }
 

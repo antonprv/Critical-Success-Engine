@@ -14,7 +14,7 @@ import { CompileContracts } from "../../../../CSEngine/Modules/Scripting/Source/
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
 import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
-import { CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
+import { ContentMenu, CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
@@ -130,6 +130,12 @@ describe("content browser templates", () => {
 		expect("Text" in csharp && csharp.Text).toContain("namespace TemplateProject;");
 		expect("Text" in csharp && csharp.Text).toContain("public sealed class Watcher : Component");
 		expect(CreateDraft("ui-document", "Hud", "Content/UI/Nested/")).toMatchObject({ Path: "Content/UI/Nested/Hud.ui.json" });
+		const map = CreateDraft("map", "Arena", "Content/Maps/");
+		expect(ContentMenu).toContainEqual(["map", "New map"]);
+		if ("Error" in map) throw new Error(map.Error);
+		expect(map.Path).toBe("Content/Maps/Arena.csemap");
+		expect(JSON.parse(map.Text)).toMatchObject({ version: 1, name: "Arena", entities: [] });
+		expect(CreateDraft("map", "Arena", "Source/")).toHaveProperty("Error");
 		expect(CreateDraft("js-script", "Watcher", "Source/")).toEqual({ Error: "JS is not supported until a build adapter exists." });
 		expect(CreateDraft("animation", "Walk", "Content/")).toEqual({ Error: "That item needs a module schema before it can be created." });
 		expect(CreateDraft("contract", "Round", "Library/Shared/")).toEqual({ Error: "A library is read-only. Copy the item into the project first." });

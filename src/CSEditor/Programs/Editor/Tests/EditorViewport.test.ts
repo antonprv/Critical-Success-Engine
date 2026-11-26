@@ -31,7 +31,9 @@ function Harness(width = 320, height = 180) {
 			spawned.push({
 				id,
 				kind: shape.Kind,
-				size: "Size" in shape ? [...shape.Size] : "Diameter" in shape ? shape.Diameter : [...shape.Vertices],
+				size: "Size" in shape ? [...shape.Size]
+					: "Vertices" in shape ? [...shape.Vertices]
+					: "Radius" in shape ? shape.Radius * 2 : shape.Diameter,
 				pose,
 				color,
 			});

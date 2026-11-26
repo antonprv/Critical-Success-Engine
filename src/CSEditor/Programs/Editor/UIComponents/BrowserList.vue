@@ -249,7 +249,7 @@ const BrowserList = defineComponent({
 				onKeydown: onKey,
 				onContextmenu: (event: MouseEvent) => {
 					event.preventDefault();
-					openMenu(event.clientX, event.clientY, selected.value);
+					openMenu(event.clientX, event.clientY, active);
 				},
 			}, [
 				h("input", { ref: importInput, type: "file", accept: ".gltf,.glb", style: { display: "none" },
