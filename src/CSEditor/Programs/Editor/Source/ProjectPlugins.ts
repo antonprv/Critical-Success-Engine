@@ -21,6 +21,12 @@ export class ProjectPluginState {
 
 	public constructor(private readonly _catalog: readonly { Id: string; EnabledByDefault: boolean }[]) {}
 
+	public ResetProject(): void {
+		this._loadRevision++;
+		this._settings = PluginSettingsFile();
+		this._loaded = false;
+	}
+
 	public IsEnabled(id: string): boolean {
 		const plugin = this._catalog.find((entry) => entry.Id === id);
 		if (!plugin) return false;
@@ -48,15 +54,17 @@ export class ProjectPluginState {
 			throw new Error("That editor plugin is not installed.");
 		}
 		if (this.IsEnabled(id) === enabled) return false;
-		const flags = this._settings.Value.Enabled;
+		const settings = this._settings;
+		const flags = settings.Value.Enabled;
 		const previous = flags[id];
 		flags[id] = enabled;
-		try { await this._settings.Save(); }
+		try { await settings.Save(); }
 		catch (error) {
+			if (settings !== this._settings) return false;
 			if (previous === undefined) delete flags[id];
 			else flags[id] = previous;
 			throw error;
 		}
-		return true;
+		return settings === this._settings;
 	}
 }

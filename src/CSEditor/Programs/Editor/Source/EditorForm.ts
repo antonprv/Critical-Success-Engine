@@ -460,6 +460,7 @@ export class EditorForm extends Form {
 		this._continuousBake.SetContinuous(false);
 		this._probeBake?.abort();
 		this._keys.abort();
+		this._projectPlugins.ResetProject();
 		this._pluginLifecycle.Dispose();
 	}
 
@@ -1410,6 +1411,7 @@ export class EditorForm extends Form {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._projectPlugins.ResetProject();
 		this._browserMutationRevision++;
 		this._folderColors.ResetProject();
 		this._modelImports.Invalidate();
@@ -1545,6 +1547,7 @@ export class EditorForm extends Form {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
+		this._projectPlugins.ResetProject();
 		this._browserMutationRevision++;
 		this._folderColors.ResetProject();
 		this._modelImports.Invalidate();
