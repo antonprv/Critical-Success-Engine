@@ -84,7 +84,9 @@ export class WindyMover extends MoverComponent {
 		// The default mode's traits (built by the base class), plus wind on
 		// top.
 		return [
-			...this.BuildTraitsForPreset( MovementPreset.QuakeStrafeDoom2016 ),
+			...this.BuildTraitsForPresetProtected(
+				MovementPreset.QuakeStrafeDoom2016,
+			),
 			new WindTrait(),
 		];
 	}

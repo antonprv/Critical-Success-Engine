@@ -460,10 +460,14 @@ export class MoverComponent extends CharacterBody {
 		} );
 	}
 
-	/**
-	 * The trait list of a movement mode - also handy for a subclass that
-	 * extends a stock mode (see WindyMover in guide 05).
-	 */
+	/** Builds a mode's traits through the established override point. */
+	protected BuildTraitsForPresetProtected(
+		mode: MovementPreset,
+	): IMovementTrait[] {
+		return this.BuildTraitsForPreset( mode );
+	}
+
+	/** Override point retained for subclasses and worker eligibility checks. */
 	protected BuildTraitsForPreset( mode: MovementPreset ): IMovementTrait[] {
 		if ( mode === MovementPreset.Custom ) {
 			return this.GetCustomTraits();
