@@ -180,9 +180,9 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		public void WriteNil() => Byte( 0xc0 );
+		public void WriteNil() => ByteInternal( 0xc0 );
 
-		public void WriteBoolean( bool value ) => Byte( value ? (byte)0xc3 : (byte)0xc2 );
+		public void WriteBoolean( bool value ) => ByteInternal( value ? (byte)0xc3 : (byte)0xc2 );
 
 		/// <summary>The smallest integer format that holds the value.</summary>
 		public void WriteInteger( long value )
@@ -192,7 +192,7 @@ namespace CSEngine.Messaging
 				WriteUnsigned( (ulong)value );
 				return;
 			}
-			Span<byte> span = Room( 9 );
+			Span<byte> span = RoomInternal( 9 );
 			if ( value >= -32 )
 			{
 				span[ 0 ] = (byte)value;
@@ -226,7 +226,7 @@ namespace CSEngine.Messaging
 
 		public void WriteUnsigned( ulong value )
 		{
-			Span<byte> span = Room( 9 );
+			Span<byte> span = RoomInternal( 9 );
 			if ( value < 0x80 )
 			{
 				span[ 0 ] = (byte)value;
@@ -260,7 +260,7 @@ namespace CSEngine.Messaging
 
 		public void WriteDouble( double value )
 		{
-			Span<byte> span = Room( 9 );
+			Span<byte> span = RoomInternal( 9 );
 			span[ 0 ] = 0xcb;
 			BinaryPrimitives.WriteDoubleBigEndian( span[ 1.. ], value );
 			_length += 9;
@@ -268,7 +268,7 @@ namespace CSEngine.Messaging
 
 		public void WriteSingle( float value )
 		{
-			Span<byte> span = Room( 5 );
+			Span<byte> span = RoomInternal( 5 );
 			span[ 0 ] = 0xca;
 			BinaryPrimitives.WriteSingleBigEndian( span[ 1.. ], value );
 			_length += 5;
@@ -277,34 +277,34 @@ namespace CSEngine.Messaging
 		public void WriteString( string value )
 		{
 			int length = Encoding.UTF8.GetByteCount( value );
-			Room( 5 + length );
+			RoomInternal( 5 + length );
 			if ( length < 0x20 )
 			{
-				Byte( (byte)( 0xa0 | length ) );
+				ByteInternal( (byte)( 0xa0 | length ) );
 			}
 			else
 			{
-				SizedHeader( length, 0xd9 );
+				SizedHeaderInternal( length, 0xd9 );
 			}
 			_length += Encoding.UTF8.GetBytes( value, _bytes.AsSpan( _length ) );
 		}
 
 		public void WriteBinary( ReadOnlySpan<byte> value )
 		{
-			Room( 5 + value.Length );
-			SizedHeader( value.Length, 0xc4 );
+			RoomInternal( 5 + value.Length );
+			SizedHeaderInternal( value.Length, 0xc4 );
 			value.CopyTo( _bytes.AsSpan( _length ) );
 			_length += value.Length;
 		}
 
-		public void WriteArrayHeader( int count ) => ContainerHeader( count, 0x90, 0xdc );
+		public void WriteArrayHeader( int count ) => ContainerHeaderInternal( count, 0x90, 0xdc );
 
-		public void WriteMapHeader( int count ) => ContainerHeader( count, 0x80, 0xde );
+		public void WriteMapHeader( int count ) => ContainerHeaderInternal( count, 0x80, 0xde );
 
 		/// <summary>A length as 8/16/32 bits after the format bytes first, first + 1, first + 2.</summary>
-		private void SizedHeader( int length, byte first )
+		private void SizedHeaderInternal( int length, byte first )
 		{
-			Span<byte> span = Room( 5 );
+			Span<byte> span = RoomInternal( 5 );
 			if ( length <= byte.MaxValue )
 			{
 				span[ 0 ] = first;
@@ -325,9 +325,9 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private void ContainerHeader( int count, byte fix, byte sized )
+		private void ContainerHeaderInternal( int count, byte fix, byte sized )
 		{
-			Span<byte> span = Room( 5 );
+			Span<byte> span = RoomInternal( 5 );
 			if ( count < 0x10 )
 			{
 				span[ 0 ] = (byte)( fix | count );
@@ -347,14 +347,14 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private void Byte( byte value )
+		private void ByteInternal( byte value )
 		{
-			Room( 1 )[ 0 ] = value;
+			RoomInternal( 1 )[ 0 ] = value;
 			_length++;
 		}
 
 		/// <summary>At least <paramref name="extra"/> free bytes at the end; returns them.</summary>
-		private Span<byte> Room( int extra )
+		private Span<byte> RoomInternal( int extra )
 		{
 			int needed = _length + extra;
 			if ( needed > _bytes.Length )
@@ -385,7 +385,7 @@ namespace CSEngine.Messaging
 		/// <summary>The next value, whatever it is (see <see cref="MessagePack"/> for the types).</summary>
 		public object? Read()
 		{
-			byte type = Byte();
+			byte type = ByteInternal();
 			if ( type < 0x80 )
 			{
 				return (long)type;
@@ -396,43 +396,43 @@ namespace CSEngine.Messaging
 			}
 			if ( type >= 0xa0 && type <= 0xbf )
 			{
-				return Text( type & 0x1f );
+				return TextInternal( type & 0x1f );
 			}
 			if ( type >= 0x90 && type <= 0x9f )
 			{
-				return Array( type & 0x0f );
+				return ArrayInternal( type & 0x0f );
 			}
 			if ( type <= 0x8f )
 			{
-				return Map( type & 0x0f );
+				return MapInternal( type & 0x0f );
 			}
 			switch ( type )
 			{
 			case 0xc0: return null;
 			case 0xc2: return false;
 			case 0xc3: return true;
-			case 0xc4: return Take( Byte() ).ToArray();
-			case 0xc5: return Take( UInt16() ).ToArray();
-			case 0xc6: return Take( Length32() ).ToArray();
-			case 0xca: return (double)BinaryPrimitives.ReadSingleBigEndian( Take( 4 ) );
-			case 0xcb: return BinaryPrimitives.ReadDoubleBigEndian( Take( 8 ) );
-			case 0xcc: return (long)Byte();
-			case 0xcd: return (long)UInt16();
-			case 0xce: return (long)BinaryPrimitives.ReadUInt32BigEndian( Take( 4 ) );
+			case 0xc4: return TakeInternal( ByteInternal() ).ToArray();
+			case 0xc5: return TakeInternal( UInt16Internal() ).ToArray();
+			case 0xc6: return TakeInternal( Length32Internal() ).ToArray();
+			case 0xca: return (double)BinaryPrimitives.ReadSingleBigEndian( TakeInternal( 4 ) );
+			case 0xcb: return BinaryPrimitives.ReadDoubleBigEndian( TakeInternal( 8 ) );
+			case 0xcc: return (long)ByteInternal();
+			case 0xcd: return (long)UInt16Internal();
+			case 0xce: return (long)BinaryPrimitives.ReadUInt32BigEndian( TakeInternal( 4 ) );
 			case 0xcf:
-				ulong unsigned = BinaryPrimitives.ReadUInt64BigEndian( Take( 8 ) );
+				ulong unsigned = BinaryPrimitives.ReadUInt64BigEndian( TakeInternal( 8 ) );
 				return unsigned <= long.MaxValue ? (long)unsigned : unsigned;
-			case 0xd0: return (long)(sbyte)Byte();
-			case 0xd1: return (long)BinaryPrimitives.ReadInt16BigEndian( Take( 2 ) );
-			case 0xd2: return (long)BinaryPrimitives.ReadInt32BigEndian( Take( 4 ) );
-			case 0xd3: return BinaryPrimitives.ReadInt64BigEndian( Take( 8 ) );
-			case 0xd9: return Text( Byte() );
-			case 0xda: return Text( UInt16() );
-			case 0xdb: return Text( Length32() );
-			case 0xdc: return Array( UInt16() );
-			case 0xdd: return Array( Length32() );
-			case 0xde: return Map( UInt16() );
-			case 0xdf: return Map( Length32() );
+			case 0xd0: return (long)(sbyte)ByteInternal();
+			case 0xd1: return (long)BinaryPrimitives.ReadInt16BigEndian( TakeInternal( 2 ) );
+			case 0xd2: return (long)BinaryPrimitives.ReadInt32BigEndian( TakeInternal( 4 ) );
+			case 0xd3: return BinaryPrimitives.ReadInt64BigEndian( TakeInternal( 8 ) );
+			case 0xd9: return TextInternal( ByteInternal() );
+			case 0xda: return TextInternal( UInt16Internal() );
+			case 0xdb: return TextInternal( Length32Internal() );
+			case 0xdc: return ArrayInternal( UInt16Internal() );
+			case 0xdd: return ArrayInternal( Length32Internal() );
+			case 0xde: return MapInternal( UInt16Internal() );
+			case 0xdf: return MapInternal( Length32Internal() );
 			default:
 				throw new NotSupportedException( $"MessagePack type 0x{type:x2} is not supported" );
 			}
@@ -454,23 +454,23 @@ namespace CSEngine.Messaging
 		/// <summary>A string's UTF-8 bytes, in place (nothing allocated: compare them, or decode them).</summary>
 		public ReadOnlySpan<byte> ReadStringBytes()
 		{
-			byte type = Peek( "Expected a string" );
+			byte type = PeekInternal( "Expected a string" );
 			if ( type >= 0xa0 && type <= 0xbf )
 			{
 				_offset++;
-				return Take( type & 0x1f );
+				return TakeInternal( type & 0x1f );
 			}
 			switch ( type )
 			{
 			case 0xd9:
 				_offset++;
-				return Take( Byte() );
+				return TakeInternal( ByteInternal() );
 			case 0xda:
 				_offset++;
-				return Take( UInt16() );
+				return TakeInternal( UInt16Internal() );
 			case 0xdb:
 				_offset++;
-				return Take( Length32() );
+				return TakeInternal( Length32Internal() );
 			default:
 				throw new FormatException( "Expected a string" );
 			}
@@ -478,7 +478,7 @@ namespace CSEngine.Messaging
 
 		public bool ReadBoolean()
 		{
-			byte type = Peek( "Expected a boolean" );
+			byte type = PeekInternal( "Expected a boolean" );
 			if ( type != 0xc2 && type != 0xc3 )
 			{
 				throw new FormatException( "Expected a boolean" );
@@ -490,7 +490,7 @@ namespace CSEngine.Messaging
 		/// <summary>An integer, whatever its encoding (read in place: no boxing).</summary>
 		public long ReadInteger()
 		{
-			byte type = Peek( "Expected an integer" );
+			byte type = PeekInternal( "Expected an integer" );
 			if ( type < 0x80 || type >= 0xe0 )
 			{
 				_offset++;
@@ -500,13 +500,13 @@ namespace CSEngine.Messaging
 			{
 			case 0xcc:
 				_offset++;
-				return Byte();
+				return ByteInternal();
 			case 0xcd:
 				_offset++;
-				return UInt16();
+				return UInt16Internal();
 			case 0xce:
 				_offset++;
-				return BinaryPrimitives.ReadUInt32BigEndian( Take( 4 ) );
+				return BinaryPrimitives.ReadUInt32BigEndian( TakeInternal( 4 ) );
 			case 0xcf:
 				ulong unsigned = BinaryPrimitives.ReadUInt64BigEndian( _bytes.Slice( _offset + 1, 8 ) );
 				if ( unsigned > long.MaxValue )
@@ -517,16 +517,16 @@ namespace CSEngine.Messaging
 				return (long)unsigned;
 			case 0xd0:
 				_offset++;
-				return (sbyte)Byte();
+				return (sbyte)ByteInternal();
 			case 0xd1:
 				_offset++;
-				return BinaryPrimitives.ReadInt16BigEndian( Take( 2 ) );
+				return BinaryPrimitives.ReadInt16BigEndian( TakeInternal( 2 ) );
 			case 0xd2:
 				_offset++;
-				return BinaryPrimitives.ReadInt32BigEndian( Take( 4 ) );
+				return BinaryPrimitives.ReadInt32BigEndian( TakeInternal( 4 ) );
 			case 0xd3:
 				_offset++;
-				return BinaryPrimitives.ReadInt64BigEndian( Take( 8 ) );
+				return BinaryPrimitives.ReadInt64BigEndian( TakeInternal( 8 ) );
 			default:
 				throw new FormatException( "Expected an integer" );
 			}
@@ -535,15 +535,15 @@ namespace CSEngine.Messaging
 		/// <summary>Any number (an integer too) as a double.</summary>
 		public double ReadDouble()
 		{
-			byte type = Peek( "Expected a number" );
+			byte type = PeekInternal( "Expected a number" );
 			switch ( type )
 			{
 			case 0xca:
 				_offset++;
-				return BinaryPrimitives.ReadSingleBigEndian( Take( 4 ) );
+				return BinaryPrimitives.ReadSingleBigEndian( TakeInternal( 4 ) );
 			case 0xcb:
 				_offset++;
-				return BinaryPrimitives.ReadDoubleBigEndian( Take( 8 ) );
+				return BinaryPrimitives.ReadDoubleBigEndian( TakeInternal( 8 ) );
 			default:
 				try
 				{
@@ -556,18 +556,18 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private readonly byte Peek( string expected ) =>
+		private readonly byte PeekInternal( string expected ) =>
 			_offset < _bytes.Length ? _bytes[ _offset ] : throw new FormatException( $"{expected}: read past the end of the data" );
 
 		/// <summary>The element count of an array; the elements follow.</summary>
 		public int ReadArrayHeader()
 		{
-			byte type = Byte();
+			byte type = ByteInternal();
 			return type switch
 			{
 				>= 0x90 and <= 0x9f => type & 0x0f,
-				0xdc => UInt16(),
-				0xdd => Length32(),
+				0xdc => UInt16Internal(),
+				0xdd => Length32Internal(),
 				_ => throw new FormatException( $"Expected an array, got type 0x{type:x2}" ),
 			};
 		}
@@ -575,17 +575,17 @@ namespace CSEngine.Messaging
 		/// <summary>The entry count of a map; key, value pairs follow.</summary>
 		public int ReadMapHeader()
 		{
-			byte type = Byte();
+			byte type = ByteInternal();
 			return type switch
 			{
 				>= 0x80 and <= 0x8f => type & 0x0f,
-				0xde => UInt16(),
-				0xdf => Length32(),
+				0xde => UInt16Internal(),
+				0xdf => Length32Internal(),
 				_ => throw new FormatException( $"Expected a map, got type 0x{type:x2}" ),
 			};
 		}
 
-		private List<object?> Array( int count )
+		private List<object?> ArrayInternal( int count )
 		{
 			List<object?> list = new List<object?>( count );
 			for ( int i = 0; i < count; i++ )
@@ -595,7 +595,7 @@ namespace CSEngine.Messaging
 			return list;
 		}
 
-		private Dictionary<string, object?> Map( int count )
+		private Dictionary<string, object?> MapInternal( int count )
 		{
 			Dictionary<string, object?> map = new Dictionary<string, object?>( count );
 			for ( int i = 0; i < count; i++ )
@@ -606,15 +606,15 @@ namespace CSEngine.Messaging
 			return map;
 		}
 
-		private string Text( int length ) => Encoding.UTF8.GetString( Take( length ) );
+		private string TextInternal( int length ) => Encoding.UTF8.GetString( TakeInternal( length ) );
 
-		private byte Byte() => Take( 1 )[ 0 ];
+		private byte ByteInternal() => TakeInternal( 1 )[ 0 ];
 
-		private ushort UInt16() => BinaryPrimitives.ReadUInt16BigEndian( Take( 2 ) );
+		private ushort UInt16Internal() => BinaryPrimitives.ReadUInt16BigEndian( TakeInternal( 2 ) );
 
-		private int Length32() => checked((int)BinaryPrimitives.ReadUInt32BigEndian( Take( 4 ) ));
+		private int Length32Internal() => checked((int)BinaryPrimitives.ReadUInt32BigEndian( TakeInternal( 4 ) ));
 
-		private ReadOnlySpan<byte> Take( int length )
+		private ReadOnlySpan<byte> TakeInternal( int length )
 		{
 			if ( _offset + length > _bytes.Length )
 			{
