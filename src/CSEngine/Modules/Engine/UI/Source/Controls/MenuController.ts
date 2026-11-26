@@ -107,9 +107,9 @@ export class MenuController extends ControlBase<MenuEvents> {
 		switch (code) {
 			case "ArrowDown": this.MoveHighlightInternal(1); return;
 			case "ArrowUp": this.MoveHighlightInternal(-1); return;
-			case "ArrowRight": this.Right(); return;
-			case "ArrowLeft": this.Left(); return;
-			case "Escape": this.Back(); return;
+			case "ArrowRight": this.RightInternal(); return;
+			case "ArrowLeft": this.LeftInternal(); return;
+			case "Escape": this.BackInternal(); return;
 			case "Enter": if (this._highlighted) this.Invoke(this._highlighted); return;
 		}
 
@@ -161,19 +161,19 @@ export class MenuController extends ControlBase<MenuEvents> {
 		if (!unchanged) this.EmitProtected("open-change", this._openPath);
 	}
 
-	private Right(): void {
+	private RightInternal(): void {
 		const highlighted = this._highlighted ? this.Find(this._highlighted) : undefined;
 		if (highlighted?.Items) this.OpenSubmenuInternal(highlighted);
 		else this.SwitchTopMenuInternal(1);
 	}
 
-	private Left(): void {
-		if (this._openPath.length > 1) this.Back();
+	private LeftInternal(): void {
+		if (this._openPath.length > 1) this.BackInternal();
 		else this.SwitchTopMenuInternal(-1);
 	}
 
 	/** Escape: closes the deepest submenu (highlighting the item it came from), or the whole menu. */
-	private Back(): void {
+	private BackInternal(): void {
 		if (this._openPath.length > 1) {
 			this._highlighted = this._openPath.at(-1)!;
 			this._openPath = this._openPath.slice(0, -1);

@@ -126,21 +126,21 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 			case "ArrowUp": this.Select(visible[FMath.Max(index - 1, 0)]!.Node.Id); break;
 			case "Home": this.Select(visible[0]!.Node.Id); break;
 			case "End": this.Select(visible.at(-1)!.Node.Id); break;
-			case "ArrowRight": if (current) this.Right(current.Node); break;
-			case "ArrowLeft": if (current) this.Left(current); break;
+			case "ArrowRight": if (current) this.RightInternal(current.Node); break;
+			case "ArrowLeft": if (current) this.LeftInternal(current); break;
 			case "Enter": if (current) this.EmitProtected("activate", current.Node); break;
 		}
 	}
 
 	/** Right: expand a closed node, or step into an open one. */
-	private Right(node: TreeNode): void {
+	private RightInternal(node: TreeNode): void {
 		if (!node.Children) return;
 		if (!this._expanded.has(node.Id)) this.Expand(node.Id);
 		else this.Select(node.Children[0]!.Id);
 	}
 
 	/** Left: collapse an open node, or climb to the parent. */
-	private Left(visible: VisibleTreeNode): void {
+	private LeftInternal(visible: VisibleTreeNode): void {
 		if (this._expanded.has(visible.Node.Id)) this.Collapse(visible.Node.Id);
 		else if (visible.Parent) this.Select(visible.Parent.Id);
 	}

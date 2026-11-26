@@ -76,7 +76,7 @@ export class TouchControls {
 			_page.SetTouchMode(on);
 		}));
 		this._stops.push(_channels.On("input", (payload) => {
-			if ((payload as Snapshot).op === "bindings") this.Build(payload as Snapshot);
+			if ((payload as Snapshot).op === "bindings") this.BuildInternal(payload as Snapshot);
 		}));
 		this._stops.push(watch(() => this.State.Arranging || (this.State.Enabled && !_page.State.menu.visible && !_page.State.loading.visible), (visible) => {
 			this.State.Visible = visible;
@@ -132,7 +132,7 @@ export class TouchControls {
 	}
 
 	/** The document's widget for a control: the sticks and Pause by name, the n-th action's button in slot Button<n>. */
-	private Slot(key: string): string {
+	private SlotInternal(key: string): string {
 		if (!key.startsWith("Button:")) return key;
 		return `Button${this.State.Buttons.findIndex((button) => `Button:${button.Action}` === key) + 1}`;
 	}
@@ -143,7 +143,7 @@ export class TouchControls {
 		if (!layout) return;
 		const keys = ["MoveStick", "LookStick", "Pause", ...this.State.Buttons.map((button) => `Button:${button.Action}`)];
 		for (const key of keys) {
-			const node = layout.Root.Children?.find((child) => child.Name === this.Slot(key));
+			const node = layout.Root.Children?.find((child) => child.Name === this.SlotInternal(key));
 			if (!node) continue;
 			const place = this.Position(key);
 			node.X = FMath.Round(place.X * layout.Root.Width - node.Width / 2);
@@ -153,7 +153,7 @@ export class TouchControls {
 
 	/** The default places: the document's, else the sticks in the bottom corners, the buttons in rows above the right one, pause at the top. */
 	private DefaultPositionInternal(key: string): { X: number; Y: number; } {
-		const placed = this._documentPlaces[this.Slot(key)];
+		const placed = this._documentPlaces[this.SlotInternal(key)];
 		if (placed) return placed;
 		const defaults: Layout = { MoveStick: { X: 0.14, Y: 0.78 }, LookStick: { X: 0.86, Y: 0.78 }, Pause: { X: 0.95, Y: 0.08 } };
 		if (defaults[key]) return defaults[key];
@@ -170,32 +170,32 @@ export class TouchControls {
 		for (const stop of this._stops.splice(0)) stop();
 	}
 
-	private Build(snapshot: Snapshot): void {
+	private BuildInternal(snapshot: Snapshot): void {
 		const actions = snapshot.maps.find((map) => map.Name === snapshot.activeMap)?.Actions ?? [];
 		this.State.Saved = snapshot.touchLayout ?? {};
 		const of = (kind: string) => actions.filter((action) => action.Touch === kind);
-		this.State.MoveStick = this.Stick(of("MoveStick"));
-		this.State.LookStick = this.Stick(of("LookStick"));
-		this.State.Buttons = of("Button").map((action) => ({ Action: action.Name, Controller: this.Button(action) }));
+		this.State.MoveStick = this.StickInternal(of("MoveStick"));
+		this.State.LookStick = this.StickInternal(of("LookStick"));
+		this.State.Buttons = of("Button").map((action) => ({ Action: action.Name, Controller: this.ButtonInternal(action) }));
 	}
 
-	private Stick(actions: TouchAction[]): JoystickController | null {
+	private StickInternal(actions: TouchAction[]): JoystickController | null {
 		if (actions.length === 0) return null;
 		const stick = new JoystickController();
 		stick.Events.On("move", (x, y) => {
-			for (const action of actions) this.Touch(action.Name, Push(action.Name, x, y));
+			for (const action of actions) this.TouchInternal(action.Name, Push(action.Name, x, y));
 		});
 		return stick;
 	}
 
-	private Button(action: TouchAction): GameButtonController {
+	private ButtonInternal(action: TouchAction): GameButtonController {
 		const button = new GameButtonController({ Label: action.Label });
-		button.Events.On("press", () => this.Touch(action.Name, 1));
-		button.Events.On("release", () => this.Touch(action.Name, 0));
+		button.Events.On("press", () => this.TouchInternal(action.Name, 1));
+		button.Events.On("release", () => this.TouchInternal(action.Name, 0));
 		return button;
 	}
 
-	private Touch(action: string, value: number): void {
+	private TouchInternal(action: string, value: number): void {
 		this._channels.Post("input", { op: "touch", action, value });
 	}
 }

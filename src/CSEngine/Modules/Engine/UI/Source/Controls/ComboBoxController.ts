@@ -69,7 +69,7 @@ export class ComboBoxController<T> extends ControlBase<ComboBoxEvents<T>> {
 		}
 
 		const current = this._open ? this._highlightedIndex : this._selectedIndex;
-		const target = this.Target(code, current);
+		const target = this.TargetInternal(code, current);
 		if (target !== null) {
 			if (this._open) this._highlightedIndex = target;
 			else this.SelectIndexInternal(target);
@@ -80,7 +80,7 @@ export class ComboBoxController<T> extends ControlBase<ComboBoxEvents<T>> {
 		}
 	}
 
-	private Target(code: string, current: number): number | null {
+	private TargetInternal(code: string, current: number): number | null {
 		const last = this.Options.length - 1;
 		switch (code) {
 			case "ArrowDown": return FMath.Min(current + 1, last);

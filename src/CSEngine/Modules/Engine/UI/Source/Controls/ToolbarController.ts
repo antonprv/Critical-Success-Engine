@@ -29,16 +29,16 @@ export class ToolbarController extends ControlBase<ToolbarEvents> {
 	}
 
 	public IsPressed(id: string): boolean {
-		return this.Find(id)?.Pressed === true;
+		return this.FindInternal(id)?.Pressed === true;
 	}
 
 	public SetDisabled(id: string, disabled: boolean): void {
-		const button = this.Find(id);
+		const button = this.FindInternal(id);
 		if (button) button.Disabled = disabled;
 	}
 
 	public Click(id: string): void {
-		const button = this.Find(id);
+		const button = this.FindInternal(id);
 		if (!this.Enabled || !button || button.Disabled) return;
 		if (button.Toggle) this.ToggleButtonInternal(button);
 		this.EmitProtected("click", id);
@@ -61,7 +61,7 @@ export class ToolbarController extends ControlBase<ToolbarEvents> {
 		this.EmitProtected("toggle", button.Id, pressed);
 	}
 
-	private Find(id: string): ToolbarButton | undefined {
+	private FindInternal(id: string): ToolbarButton | undefined {
 		return this.Buttons.find((b) => b.Id === id);
 	}
 }

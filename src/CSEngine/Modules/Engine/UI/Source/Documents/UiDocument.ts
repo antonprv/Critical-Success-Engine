@@ -134,10 +134,10 @@ export class UiDocument {
 		this.Scripts = options.Scripts ?? null;
 		this.Dialogs = options.Dialogs ?? null;
 		this.Navigator = options.Navigator ?? null;
-		this.Build(Layout.Root, null);
+		this.BuildInternal(Layout.Root, null);
 		this.Variables = reactive({});
 		this.DeclareVariablesInternal(Layout.Graph?.Variables ?? [], options.Variables ?? {});
-		this.Bind(Layout.Root);
+		this.BindInternal(Layout.Root);
 
 		if (Layout.Script) {
 			this._script = options.Scripts?.Create(Layout.Script) ?? null;
@@ -182,7 +182,7 @@ export class UiDocument {
 	}
 
 	/** Props that follow variables (LayoutNode.Bindings); a widget's value follows back. */
-	private Bind(node: LayoutNode): void {
+	private BindInternal(node: LayoutNode): void {
 		const control = this._widgets.get(node.Name)!.Controller as { SetProp?: (key: string, value: GraphValue) => void; SetValue?: (value: GraphValue) => void; Events?: Subscribable["Events"]; } | null;
 		for (const [prop, variable] of Object.entries(node.Bindings ?? {})) {
 			if (!control?.SetProp) continue;
@@ -194,7 +194,7 @@ export class UiDocument {
 			}, { immediate: true, flush: "sync" }));
 			if (value) this._subscriptions.push(control.Events!.On("change", (changed) => this.SetVariable(variable, changed as GraphValue)));
 		}
-		for (const child of node.Children ?? []) this.Bind(child);
+		for (const child of node.Children ?? []) this.BindInternal(child);
 	}
 
 	/**
@@ -345,7 +345,7 @@ export class UiDocument {
 	public Reindex(): void {
 		this._parents.clear();
 		const walk = (node: LayoutNode, parent: LayoutNode | null): void => {
-			if (!this._widgets.has(node.Name)) this.Build(node, parent);
+			if (!this._widgets.has(node.Name)) this.BuildInternal(node, parent);
 			else if (parent) this._parents.set(node.Name, parent.Name);
 			const known = this._widgets.get(node.Name)!;
 			known.Node = node;
@@ -364,7 +364,7 @@ export class UiDocument {
 		this.Structure.Revision += 1;
 	}
 
-	private Build(node: LayoutNode, parent: LayoutNode | null): void {
+	private BuildInternal(node: LayoutNode, parent: LayoutNode | null): void {
 		if (this._widgets.has(node.Name)) {
 			if (parent) this._parents.set(node.Name, parent.Name);
 			return;
@@ -420,7 +420,7 @@ export class UiDocument {
 		}
 
 		for (const child of node.Children ?? []) {
-			this.Build(child, node);
+			this.BuildInternal(child, node);
 		}
 	}
 

@@ -33,25 +33,25 @@ export class TooltipController extends ControlBase<TooltipEvents> {
 	public PointerEnter(): void {
 		if (!this.Enabled) return;
 		clearTimeout(this._timer);
-		this._timer = setTimeout(() => this.Show(), this.Delay);
+		this._timer = setTimeout(() => this.ShowInternal(), this.Delay);
 	}
 
 	public PointerLeave(): void {
-		this.Hide();
+		this.HideInternal();
 	}
 
 	/** Clicking the tool hides its tip, as in Windows. */
 	public PointerDown(): void {
-		this.Hide();
+		this.HideInternal();
 	}
 
-	private Show(): void {
+	private ShowInternal(): void {
 		this._shown = true;
 		this.EmitProtected("show");
-		this._timer = setTimeout(() => this.Hide(), this.AutoPopDelay);
+		this._timer = setTimeout(() => this.HideInternal(), this.AutoPopDelay);
 	}
 
-	private Hide(): void {
+	private HideInternal(): void {
 		clearTimeout(this._timer);
 		if (!this._shown) return;
 		this._shown = false;

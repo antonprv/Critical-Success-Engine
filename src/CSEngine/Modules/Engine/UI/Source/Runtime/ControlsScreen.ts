@@ -54,7 +54,7 @@ export class ControlsScreen {
 		private readonly _input: ControlsInput = BrowserInput(),
 		private readonly _arrange: () => void = () => undefined,
 	) {
-		this._off = _channels.On(Channel, (payload) => this.Receive(payload as FromGame));
+		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as FromGame));
 		_manager.Events.On("shown", (id, document) => { if (id === EngineControlsId) this.WireInternal(document); });
 	}
 
@@ -67,11 +67,11 @@ export class ControlsScreen {
 		this.StopListeningInternal();
 	}
 
-	private Receive(message: FromGame): void {
-		if (message.op === "error") this.Hint(message.message);
+	private ReceiveInternal(message: FromGame): void {
+		if (message.op === "error") this.HintInternal(message.message);
 		if (message.op !== "bindings") return;
 		this._rows = message.maps.flatMap((map) => map.Actions.map((action) => ({ ...action, Map: map.Name })));
-		this.Draw();
+		this.DrawInternal();
 	}
 
 	private WireInternal(screen: UiDocument): void {
@@ -94,7 +94,7 @@ export class ControlsScreen {
 		this.StopListeningInternal();
 		const gamepad = slot === "Gamepad";
 		const which = slot === "KeyboardPrimary" ? "main" : "spare";
-		this.Hint(gamepad
+		this.HintInternal(gamepad
 			? `Press a gamepad button or push a stick for ${row.Label}. Esc cancels, Delete clears.`
 			: `Press a key or a mouse button for ${row.Label} (${which}). Esc cancels, Delete clears.`);
 		const bind = (code: string): void => {
@@ -139,7 +139,7 @@ export class ControlsScreen {
 		if (!this._stopListening) return;
 		this._stopListening();
 		this._stopListening = null;
-		this.Hint(Idle);
+		this.HintInternal(Idle);
 	}
 
 	/** Every gamepad button pressed past half way and stick pushed past half way, right now. */
@@ -153,13 +153,13 @@ export class ControlsScreen {
 		return codes;
 	}
 
-	private Hint(text: string): void {
+	private HintInternal(text: string): void {
 		const screen = this._manager.Get(EngineControlsId);
 		if (screen) (screen.Controller<{ Label: string; }>("Hint")).Label = text;
 	}
 
 	/** Redraws the list on an open screen, keeping the picked row. */
-	private Draw(): void {
+	private DrawInternal(): void {
 		const screen = this._manager.Get(EngineControlsId);
 		if (!screen) return;
 		const list = screen.Controller<{ SetItems(items: { text: string; }[]): void; Select(indices: Iterable<number>): void; }>("Bindings");

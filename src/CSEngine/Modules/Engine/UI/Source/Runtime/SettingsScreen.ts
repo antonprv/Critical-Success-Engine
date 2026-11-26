@@ -41,7 +41,7 @@ export class SettingsScreen {
 	private readonly _off: () => void;
 
 	public constructor(private readonly _manager: UiManager, private readonly _channels: UiChannels, private readonly _openControls: () => void = () => undefined) {
-		this._off = _channels.On(Channel, (payload) => this.Receive(payload as { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }));
+		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }));
 		_manager.Events.On("shown", (id, document) => { if (id === EngineSettingsId) this.WireInternal(document); });
 	}
 
@@ -49,38 +49,38 @@ export class SettingsScreen {
 	public get Values(): Record<string, SettingValue> { return this._values; }
 
 	public Open(): void {
-		void this._manager.Show(EngineSettingsId).then(() => this.Draw());
+		void this._manager.Show(EngineSettingsId).then(() => this.DrawInternal());
 	}
 
 	public Dispose(): void {
 		this._off();
 	}
 
-	private Receive(message: { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }): void {
+	private ReceiveInternal(message: { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }): void {
 		if (message.op !== "definitions") return;
 		this._settings = message.definitions;
 		this._values = { ...message.values };
-		this.Draw();
+		this.DrawInternal();
 	}
 
 	private WireInternal(screen: UiDocument): void {
 		screen.On("Settings", "selection-change", (indices) => { this._picked = (indices as number[])[0] ?? -1; });
-		screen.On("LessButton", "click", () => this.Change(-1));
-		screen.On("MoreButton", "click", () => this.Change(1));
+		screen.On("LessButton", "click", () => this.ChangeInternal(-1));
+		screen.On("MoreButton", "click", () => this.ChangeInternal(1));
 		screen.On("BackButton", "click", () => this._manager.Hide(EngineSettingsId));
 		screen.On("ControlsButton", "click", () => this._openControls());
 	}
 
-	private Change(direction: 1 | -1): void {
+	private ChangeInternal(direction: 1 | -1): void {
 		const setting = this._settings[this._picked];
 		if (!setting) return;
-		const value = this.Next(setting, this._values[setting.Key] ?? setting.Default, direction);
+		const value = this.NextInternal(setting, this._values[setting.Key] ?? setting.Default, direction);
 		this._values[setting.Key] = value;
 		this._channels.Post(Channel, { op: "set", key: setting.Key, value });
-		this.Draw();
+		this.DrawInternal();
 	}
 
-	private Next(setting: Setting, value: SettingValue, direction: 1 | -1): SettingValue {
+	private NextInternal(setting: Setting, value: SettingValue, direction: 1 | -1): SettingValue {
 		switch (setting.Kind) {
 			case "Toggle":
 				return !value;
@@ -96,7 +96,7 @@ export class SettingsScreen {
 		}
 	}
 
-	private Text(setting: Setting): string {
+	private TextInternal(setting: Setting): string {
 		const value = this._values[setting.Key] ?? setting.Default;
 		const shown = setting.Kind === "Toggle" ? (value ? "On" : "Off")
 			: setting.Kind === "Number" ? Number(value).toFixed(Decimals(setting.Step)) : String(value);
@@ -104,12 +104,12 @@ export class SettingsScreen {
 	}
 
 	/** Redraws the list on an open screen, keeping the picked row. */
-	private Draw(): void {
+	private DrawInternal(): void {
 		const screen = this._manager.Get(EngineSettingsId);
 		if (!screen) return;
 		const list = screen.Controller<{ SetItems(items: { text: string; }[]): void; Select(indices: Iterable<number>): void; }>("Settings");
 		const picked = this._picked;
-		list.SetItems(this._settings.map((setting) => ({ text: this.Text(setting) })));
+		list.SetItems(this._settings.map((setting) => ({ text: this.TextInternal(setting) })));
 		if (picked >= 0) list.Select([picked]);
 	}
 }

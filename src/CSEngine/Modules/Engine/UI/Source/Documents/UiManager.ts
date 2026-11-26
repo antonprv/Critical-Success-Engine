@@ -74,7 +74,7 @@ export class UiManager {
 		if (shown) return Task.FromResult(shown);
 		const pending = this._showing.get(id);
 		if (pending) return pending;
-		const showing = Task.From(this.Load(id)).then((layout) => {
+		const showing = Task.From(this.LoadInternal(id)).then((layout) => {
 			// The document itself stays plain (its controllers are reactive already): Get returns the very object Show did.
 			const document = markRaw(new UiDocument(layout, { ...this.DocumentOptionsInternal(), Variables: this.Variables(id) }));
 			// A document that closes itself (a button's DialogResult, its close box) leaves the screen.
@@ -162,7 +162,7 @@ export class UiManager {
 
 	/** Shows a document as a modal dialog; resolves with how it was closed. */
 	public async ShowDialog(id: string): Promise<DialogResult> {
-		return this.Dialogs.ShowDialog(await this.Load(id), this.DocumentOptionsInternal());
+		return this.Dialogs.ShowDialog(await this.LoadInternal(id), this.DocumentOptionsInternal());
 	}
 
 	private DocumentOptionsInternal() {
@@ -170,7 +170,7 @@ export class UiManager {
 		return { Dialogs: this.Dialogs, Navigator: this as UiNavigator, ...(Scripts ? { Scripts } : {}), ...(Widgets ? { Widgets } : {}) };
 	}
 
-	private async Load(id: string): Promise<UiLayout> {
+	private async LoadInternal(id: string): Promise<UiLayout> {
 		const cached = this._layouts.get(id);
 		if (cached) return cached;
 		const entry = this._options.Manifest.Documents.find((d) => d.Id === id);

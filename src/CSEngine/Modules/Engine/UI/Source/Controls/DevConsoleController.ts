@@ -59,7 +59,7 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 	public SetMode( mode: DevConsoleMode ): void {
 		this.Mode = mode;
 		if ( mode === "closed" ) {
-			this.Clear();
+			this.ClearInternal();
 		}
 	}
 
@@ -99,13 +99,13 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 			case "NumpadEnter": {
 				const line = this.Value;
 
-				this.Clear();
+				this.ClearInternal();
 				this.Events.Emit( "submit", line );
 				return true;
 			}
 			case "Escape":
 				if ( this.Value !== "" ) {
-					this.Clear();
+					this.ClearInternal();
 				}
 				else {
 					this.Events.Emit( "close" );
@@ -117,13 +117,13 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 
 					// a second Tab on what the first completed walks the list
 					if ( this._completed === this.Value && this.Completions.length > 1 ) {
-						this.Move( modifiers.Shift ? -1 : 1 );
+						this.MoveInternal( modifiers.Shift ? -1 : 1 );
 					}
 					else if ( modifiers.Shift ) {
-						this.Move( -1 );
+						this.MoveInternal( -1 );
 					}
 					else {
-						this.Pick( picked );
+						this.PickInternal( picked );
 					}
 					this._completed = this.Value;
 				}
@@ -136,7 +136,7 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 					this.Cursor = -1;
 				}
 				if ( this.Completions.length > 0 ) {
-					this.Move( code === "ArrowUp" ? 1 : -1 );
+					this.MoveInternal( code === "ArrowUp" ? 1 : -1 );
 				}
 				return true;
 			case "PageUp":
@@ -161,20 +161,20 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 
 		if ( completion ) {
 			this.Cursor = index;
-			this.Pick( completion.Command );
+			this.PickInternal( completion.Command );
 		}
 	}
 
 	/** Up (away from the input line) or down the list, round at the ends; the line becomes the picked one. */
-	private Move( step: number ): void {
+	private MoveInternal( step: number ): void {
 		const count = Math.min( this.Completions.length, MaxCompletionLines );
 
 		this.Cursor = ( ( this.Cursor + step ) % count + count ) % count;
-		this.Pick( this.Completions[this.Cursor]!.Command );
+		this.PickInternal( this.Completions[this.Cursor]!.Command );
 	}
 
 	/** The line becomes the pick; the list stays as it is while it is walked (Unreal's bAutoCompleteLocked). */
-	private Pick( command: string ): void {
+	private PickInternal( command: string ): void {
 		this.Value = command;
 	}
 
@@ -183,7 +183,7 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 		this.Cursor = 0;
 	}
 
-	private Clear(): void {
+	private ClearInternal(): void {
 		this.Value = "";
 		this.Completions = [];
 		this.Cursor = 0;

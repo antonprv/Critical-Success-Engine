@@ -33,7 +33,7 @@ export class SliderController extends ControlBase<SliderEvents> {
 		this.Step = options.Step ?? 1;
 		this.PageSize = options.PageSize ?? 10;
 		this.TickFrequency = options.TickFrequency ?? 0;
-		this._value = this.Snap(options.Value ?? this.Min);
+		this._value = this.SnapInternal(options.Value ?? this.Min);
 	}
 
 	public get Value(): number { return this._value; }
@@ -49,7 +49,7 @@ export class SliderController extends ControlBase<SliderEvents> {
 	}
 
 	public SetValue(value: number): void {
-		const snapped = this.Snap(value);
+		const snapped = this.SnapInternal(value);
 		if (snapped === this._value) return;
 		this._value = snapped;
 		this.EmitProtected("change", snapped);
@@ -73,7 +73,7 @@ export class SliderController extends ControlBase<SliderEvents> {
 		}
 	}
 
-	private Snap(value: number): number {
+	private SnapInternal(value: number): number {
 		const stepped = this.Min + FMath.Round((value - this.Min) / this.Step) * this.Step;
 		return FMath.Min(this.Max, FMath.Max(this.Min, stepped));
 	}

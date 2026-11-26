@@ -53,9 +53,9 @@ export class UiHostBridge {
 	private _disposed = false;
 
 	public constructor(private readonly _manager: UiManager, private readonly _channels: UiChannels) {
-		this._subscriptions.push(_channels.On(UiChannel, (payload) => this.Receive(payload as UiCommand)));
+		this._subscriptions.push(_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as UiCommand)));
 		this._subscriptions.push(_manager.Events.On("shown", (id, document) => {
-			for (const listen of this._listens) if (listen.id === id) this.Attach(listen, document);
+			for (const listen of this._listens) if (listen.id === id) this.AttachInternal(listen, document);
 		}));
 	}
 
@@ -64,7 +64,7 @@ export class UiHostBridge {
 		for (const off of this._subscriptions.splice(0)) off();
 	}
 
-	private Receive(command: UiCommand): void {
+	private ReceiveInternal(command: UiCommand): void {
 		const key = ChangeKey(command);
 		if (key === null) {
 			this.FlushChangesInternal();
@@ -86,35 +86,35 @@ export class UiHostBridge {
 	}
 
 	private EnqueueInternal(command: UiCommand): void {
-		this._queue = this._queue.then(() => this.Run(command).catch((error: Error) => {
+		this._queue = this._queue.then(() => this.RunInternal(command).catch((error: Error) => {
 			this._channels.Post(UiChannel, { op: "error", message: error.message });
 		}));
 	}
 
-	private async Run(command: UiCommand): Promise<void> {
+	private async RunInternal(command: UiCommand): Promise<void> {
 		if (this._disposed) return;
 		switch (command.op) {
 			case "show": await this._manager.Show(command.id); break;
 			case "hide": this._manager.Hide(command.id); break;
 			case "toggle": await this._manager.Toggle(command.id); break;
-			case "set-text": Actions.SetText(this.Shown(command.id), command.widget, command.text); break;
-			case "set-visible": this.Shown(command.id).Controller<ControlBase>(command.widget).SetVisible(command.visible); break;
-			case "set-enabled": this.Shown(command.id).Controller<ControlBase>(command.widget).SetEnabled(command.enabled); break;
+			case "set-text": Actions.SetText(this.ShownInternal(command.id), command.widget, command.text); break;
+			case "set-visible": this.ShownInternal(command.id).Controller<ControlBase>(command.widget).SetVisible(command.visible); break;
+			case "set-enabled": this.ShownInternal(command.id).Controller<ControlBase>(command.widget).SetEnabled(command.enabled); break;
 			case "set-value": {
-				const control = this.Shown(command.id).Controller<{ SetValue?: (value: JsonValue) => void; }>(command.widget);
+				const control = this.ShownInternal(command.id).Controller<{ SetValue?: (value: JsonValue) => void; }>(command.widget);
 				if (!control.SetValue) throw new Error(`Widget "${command.widget}" has no value`);
 				control.SetValue(command.value);
 				break;
 			}
 			case "set-items": {
-				const control = this.Shown(command.id).Controller<{ SetItems?: (items: JsonValue[]) => void; Row?: unknown; }>(command.widget);
+				const control = this.ShownInternal(command.id).Controller<{ SetItems?: (items: JsonValue[]) => void; Row?: unknown; }>(command.widget);
 				if (!control.SetItems) throw new Error(`Widget "${command.widget}" has no items`);
 				// A Quasar widget takes the items as they are; a toolkit list box, as rows of text.
 				control.SetItems(control.Row ? command.items : command.items.map((text) => ({ text: String(text) })));
 				break;
 			}
 			case "set-prop": {
-				const control = this.Shown(command.id).Controller<{ SetProp?: (key: string, value: JsonValue) => void; Props?: Record<string, JsonValue>; }>(command.widget);
+				const control = this.ShownInternal(command.id).Controller<{ SetProp?: (key: string, value: JsonValue) => void; Props?: Record<string, JsonValue>; }>(command.widget);
 				if (!control.SetProp) throw new Error(`Widget "${command.widget}" has no props to set (only Quasar's widgets have)`);
 				if (command.value === null) delete control.Props![command.key];
 				else control.SetProp(command.key, command.value);
@@ -136,19 +136,19 @@ export class UiHostBridge {
 				const listen = { id: command.id, widget: command.widget, event: command.event };
 				this._listens.push(listen);
 				const shown = this._manager.Get(command.id);
-				if (shown) this.Attach(listen, shown);
+				if (shown) this.AttachInternal(listen, shown);
 				break;
 			}
 		}
 	}
 
-	private Shown(id: string): UiDocument {
+	private ShownInternal(id: string): UiDocument {
 		const document = this._manager.Get(id);
 		if (!document) throw new Error(`UI document "${id}" is not shown`);
 		return document;
 	}
 
-	private Attach(listen: Listen, document: UiDocument): void {
+	private AttachInternal(listen: Listen, document: UiDocument): void {
 		document.On(listen.widget, listen.event, (...args) => {
 			this._channels.Post(UiChannel, { op: "event", ...listen, args: args.map(Portable) });
 		});

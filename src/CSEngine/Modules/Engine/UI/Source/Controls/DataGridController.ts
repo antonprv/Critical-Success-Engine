@@ -299,10 +299,10 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 			const newline = column?.Multiline === true && (modifiers.Ctrl === true || modifiers.Shift === true);
 			if ((code === "Enter" || code === "NumpadEnter") && !newline) {
 				this.CommitEdit();
-				this.Move(1, 0);
+				this.MoveInternal(1, 0);
 			} else if (code === "Tab") {
 				this.CommitEdit();
-				this.Move(0, modifiers.Shift ? -1 : 1);
+				this.MoveInternal(0, modifiers.Shift ? -1 : 1);
 			} else if (code === "Escape") this.CancelEdit();
 			else return false;
 			return true;
@@ -311,13 +311,13 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 		if (rows.length === 0 || this.Columns.length === 0) return false;
 		const page = FMath.Max(1, Math.floor(this.ViewportHeight / this.RowHeight) - 1);
 		switch (code) {
-			case "ArrowDown": this.Move(1, 0, modifiers.Shift); break;
-			case "ArrowUp": this.Move(-1, 0, modifiers.Shift); break;
-			case "ArrowRight": this.Move(0, 1); break;
-			case "ArrowLeft": this.Move(0, -1); break;
-			case "Tab": this.Move(0, modifiers.Shift ? -1 : 1); break;
-			case "PageDown": this.Move(page, 0, modifiers.Shift); break;
-			case "PageUp": this.Move(-page, 0, modifiers.Shift); break;
+			case "ArrowDown": this.MoveInternal(1, 0, modifiers.Shift); break;
+			case "ArrowUp": this.MoveInternal(-1, 0, modifiers.Shift); break;
+			case "ArrowRight": this.MoveInternal(0, 1); break;
+			case "ArrowLeft": this.MoveInternal(0, -1); break;
+			case "Tab": this.MoveInternal(0, modifiers.Shift ? -1 : 1); break;
+			case "PageDown": this.MoveInternal(page, 0, modifiers.Shift); break;
+			case "PageUp": this.MoveInternal(-page, 0, modifiers.Shift); break;
 			case "Home": this.MoveToInternal(modifiers.Ctrl ? 0 : null, 0, modifiers.Shift); break;
 			case "End": this.MoveToInternal(modifiers.Ctrl ? rows.length - 1 : null, this.Columns.length - 1, modifiers.Shift); break;
 			case "F2": this.BeginEdit(); break;
@@ -346,7 +346,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 	}
 
 	/** Moves the focus by rows and columns (Shift: the selection grows from the anchor). */
-	private Move(rows: number, columns: number, shift = false): void {
+	private MoveInternal(rows: number, columns: number, shift = false): void {
 		const visible = this.VisibleRows;
 		const row = FMath.Max(0, visible.findIndex((r) => r.Id === this._focus?.Id));
 		const column = FMath.Max(0, this.Columns.findIndex((c) => c.Key === this._focus?.Key));

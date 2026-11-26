@@ -31,7 +31,7 @@ export class DialogService {
 		const document = new UiDocument(layout, { ...options, Dialogs: this });
 		const entry = this.PushInternal({ Document: document, MessageBox: null });
 		document.Events.On("closed", (result) => {
-			this.Remove(entry);
+			this.RemoveInternal(entry);
 			document.Dispose();
 			closed.TrySetResult(result);
 		});
@@ -43,7 +43,7 @@ export class DialogService {
 		const box = UseControl(new MessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
 		const entry = this.PushInternal({ Document: null, MessageBox: box });
 		box.Events.On("close", (result) => {
-			this.Remove(entry);
+			this.RemoveInternal(entry);
 			closed.TrySetResult(result);
 		});
 		return closed.Task;
@@ -55,7 +55,7 @@ export class DialogService {
 		return entry;
 	}
 
-	private Remove(entry: OpenDialog): void {
+	private RemoveInternal(entry: OpenDialog): void {
 		this.Open.splice(this.Open.findIndex((dialog) => dialog.Id === entry.Id), 1);
 	}
 }

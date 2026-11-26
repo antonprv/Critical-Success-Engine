@@ -197,8 +197,8 @@ describe("a split in a document", () => {
 		expect(vertical.Structure.Revision).toBe(0);
 		vertical.Reindex();
 		expect(vertical.Structure.Revision).toBe(1);
-		const again = document as unknown as { Build(node: typeof layout.Root, parent: null): void; };
-		again.Build(layout.Root, null);
+		const again = document as unknown as { BuildInternal(node: typeof layout.Root, parent: null): void; };
+		again.BuildInternal(layout.Root, null);
 	});
 
 	it("reindexes split axes", () => {

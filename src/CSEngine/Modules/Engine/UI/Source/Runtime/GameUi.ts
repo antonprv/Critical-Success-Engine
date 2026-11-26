@@ -54,48 +54,48 @@ export class GameUi {
 	private _nextRequest = 1;
 
 	public constructor(private readonly _channels: UiChannels) {
-		_channels.On(UiChannel, (payload) => this.Receive(payload as UiReport));
+		_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as UiReport));
 	}
 
 	/** Shows a UI document by its manifest Id. */
-	public Show(id: string): void { this.Post({ op: "show", id }); }
-	public Hide(id: string): void { this.Post({ op: "hide", id }); }
-	public Toggle(id: string): void { this.Post({ op: "toggle", id }); }
+	public Show(id: string): void { this.PostInternal({ op: "show", id }); }
+	public Hide(id: string): void { this.PostInternal({ op: "hide", id }); }
+	public Toggle(id: string): void { this.PostInternal({ op: "toggle", id }); }
 	/** A widget's text: a label's, a button's, a text box's value, a window's title, a status bar's first panel. */
-	public SetText(id: string, widget: string, text: string): void { this.Latest(Key(id, widget, "text"), { op: "set-text", id, widget, text }); }
-	public SetVisible(id: string, widget: string, visible: boolean): void { this.Latest(Key(id, widget, "visible"), { op: "set-visible", id, widget, visible }); }
-	public SetEnabled(id: string, widget: string, enabled: boolean): void { this.Latest(Key(id, widget, "enabled"), { op: "set-enabled", id, widget, enabled }); }
+	public SetText(id: string, widget: string, text: string): void { this.LatestInternal(Key(id, widget, "text"), { op: "set-text", id, widget, text }); }
+	public SetVisible(id: string, widget: string, visible: boolean): void { this.LatestInternal(Key(id, widget, "visible"), { op: "set-visible", id, widget, visible }); }
+	public SetEnabled(id: string, widget: string, enabled: boolean): void { this.LatestInternal(Key(id, widget, "enabled"), { op: "set-enabled", id, widget, enabled }); }
 	/**
 	 * A widget's value: a progress bar's, slider's or spinner's number (a progress bar runs 0..100 unless its document
 	 * says otherwise); a Quasar widget's model (a toggle's flag, an input's text, a select's option...).
 	 */
-	public SetValue(id: string, widget: string, value: JsonValue): void { this.Latest(Key(id, widget, "value"), { op: "set-value", id, widget, value }); }
+	public SetValue(id: string, widget: string, value: JsonValue): void { this.LatestInternal(Key(id, widget, "value"), { op: "set-value", id, widget, value }); }
 	/** A list box's items; a Quasar widget's list (a select's options, a table's rows, a tree's nodes). */
-	public SetItems(id: string, widget: string, items: JsonValue[]): void { this.Latest(Key(id, widget, "items"), { op: "set-items", id, widget, items }); }
+	public SetItems(id: string, widget: string, items: JsonValue[]): void { this.LatestInternal(Key(id, widget, "items"), { op: "set-items", id, widget, items }); }
 	/** A prop of a Quasar widget (its colour, its label, a table's columns...); null takes it off. */
-	public SetProp(id: string, widget: string, key: string, value: JsonValue | null): void { this.Latest(Key(id, widget, `prop ${key}`), { op: "set-prop", id, widget, key, value }); }
+	public SetProp(id: string, widget: string, key: string, value: JsonValue | null): void { this.LatestInternal(Key(id, widget, `prop ${key}`), { op: "set-prop", id, widget, key, value }); }
 
 	//#region Quasar's services: on the page, over the game
 
 	/** A notification: a text, or Quasar's Notify options (type, caption, position, timeout...). */
-	public Notify(options: QuasarOptions): void { this.Post({ op: "notify", options }); }
+	public Notify(options: QuasarOptions): void { this.PostInternal({ op: "notify", options }); }
 	/** A dialog (Quasar's Dialog: alert, confirm, prompt, options): completes with OK and its data, or with cancel. */
 	public Dialog(options: QuasarOptions): Task<DialogOutcome> { return this.AskInternal("dialog", options); }
 	/** A bottom sheet of actions (Quasar's BottomSheet): completes with OK and the action picked, or with cancel. */
 	public BottomSheet(options: QuasarOptions): Task<DialogOutcome> { return this.AskInternal("bottom-sheet", options); }
 	/** The page-wide loading screen, with Quasar's Loading options (a message, a spinner colour...). */
-	public ShowLoading(options: QuasarOptions = {}): void { this.Post({ op: "loading", show: true, options }); }
-	public HideLoading(): void { this.Post({ op: "loading", show: false, options: {} }); }
+	public ShowLoading(options: QuasarOptions = {}): void { this.PostInternal({ op: "loading", show: true, options }); }
+	public HideLoading(): void { this.PostInternal({ op: "loading", show: false, options: {} }); }
 	/** The loading bar at the page's edge. */
-	public LoadingBar(action: "start" | "stop" | "increment", amount?: number): void { this.Post(amount === undefined ? { op: "loading-bar", action } : { op: "loading-bar", action, amount }); }
+	public LoadingBar(action: "start" | "stop" | "increment", amount?: number): void { this.PostInternal(amount === undefined ? { op: "loading-bar", action } : { op: "loading-bar", action, amount }); }
 	/** The page full screen, or back (a browser asks for a click before: call it from a click's handler). */
-	public ToggleFullscreen(): void { this.Post({ op: "fullscreen" }); }
+	public ToggleFullscreen(): void { this.PostInternal({ op: "fullscreen" }); }
 
 	private AskInternal(op: "dialog" | "bottom-sheet", options: QuasarOptions): Task<DialogOutcome> {
 		const request = this._nextRequest++;
 		const reply = new TaskCompletionSource<DialogOutcome>();
 		this._replies.set(request, reply);
-		this.Post({ op, request, options });
+		this.PostInternal({ op, request, options });
 		return reply.Task;
 	}
 
@@ -109,7 +109,7 @@ export class GameUi {
 		const key = Key(id, name, "");
 		if (this._variables.get(key) === value) return;
 		this._variables.set(key, value);
-		this.Latest(Key(id, name, "variable"), { op: "set-variable", id, name, value });
+		this.LatestInternal(Key(id, name, "variable"), { op: "set-variable", id, name, value });
 	}
 
 	/** Hears a widget's event (click, change...) whenever the document is on screen; returns the unsubscribe function. */
@@ -119,13 +119,13 @@ export class GameUi {
 		if (!handlers) {
 			handlers = new Set();
 			this._handlers.set(key, handlers);
-			this.Post({ op: "listen", id, widget, event });
+			this.PostInternal({ op: "listen", id, widget, event });
 		}
 		handlers.add(handler);
 		return () => handlers.delete(handler);
 	}
 
-	private Post(command: UiCommand): void {
+	private PostInternal(command: UiCommand): void {
 		this._channels.Post(UiChannel, command);
 	}
 
@@ -133,12 +133,12 @@ export class GameUi {
 	 * A widget's state: while the page hasn't taken the last batch (a game far faster than the page draws), only
 	 * the newest of each widget's text, value... waits, instead of every frame's.
 	 */
-	private Latest(key: string, command: UiCommand): void {
+	private LatestInternal(key: string, command: UiCommand): void {
 		if (this._channels.PostLatest) this._channels.PostLatest(UiChannel, key, command);
 		else this._channels.Post(UiChannel, command);
 	}
 
-	private Receive(report: UiReport): void {
+	private ReceiveInternal(report: UiReport): void {
 		if (report.op === "error") {
 			this.Events.Emit("error", report.message);
 			return;

@@ -41,11 +41,11 @@ export class RadioGroupController<T> extends ControlBase<RadioGroupEvents<T>> {
 
 	public KeyDown(code: string): void {
 		if (!this.Enabled) return;
-		if (code === "ArrowDown" || code === "ArrowRight") this.Move(1);
-		else if (code === "ArrowUp" || code === "ArrowLeft") this.Move(-1);
+		if (code === "ArrowDown" || code === "ArrowRight") this.MoveInternal(1);
+		else if (code === "ArrowUp" || code === "ArrowLeft") this.MoveInternal(-1);
 	}
 
-	private Move(direction: 1 | -1): void {
+	private MoveInternal(direction: 1 | -1): void {
 		const enabled = this.Options.filter((o) => !o.Disabled);
 		if (enabled.length === 0) return;
 		const index = enabled.findIndex((o) => o.Value === this._value);
