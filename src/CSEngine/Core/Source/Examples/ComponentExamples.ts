@@ -126,7 +126,7 @@ export class BallGun extends Component {
 		const forward = camera.GetForwardDirection();
 		this._balls ??= new EntityPool(
 			this.Engine.World,
-			BallGun.Ball,
+			BallGun.BallInternal,
 			{ MaxSize: this.MaxBalls },
 		);
 		this._balls.Acquire(
@@ -138,7 +138,7 @@ export class BallGun extends Component {
 		);
 	}
 
-	private static Ball() {
+	private static BallInternal() {
 		const shape = Shapes.Sphere( 0.3 );
 
 		return Ent( "Thrown Ball", [

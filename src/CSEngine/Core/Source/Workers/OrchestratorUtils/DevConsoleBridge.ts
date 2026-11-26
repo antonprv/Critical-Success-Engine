@@ -161,7 +161,7 @@ export class DevConsoleBridge {
 
 		this.Console = new DevConsole( {
 			Hub: this.Hub,
-			SaveTrace: ( capture, name ) => this.Save( capture, name ),
+			SaveTrace: ( capture, name ) => this.SaveInternal( capture, name ),
 			OnTraceStart: () => this.StartHostInternal(),
 			...this._desktop?.CollectGarbage
 				? { CollectGarbage: () => this._desktop!.CollectGarbage!() }
@@ -186,7 +186,7 @@ export class DevConsoleBridge {
 		} );
 		_page.addEventListener(
 			"keydown",
-			( event ) => this.OnKey( event ),
+			( event ) => this.OnKeyInternal( event ),
 			true,
 		);
 		SetPageConsole( this.Console );
@@ -265,7 +265,7 @@ export class DevConsoleBridge {
 	/**
 	 * The console key, Unreal's (Tilde: the key left of 1), without modifiers.
 	 */
-	private OnKey( event: KeyboardEvent ): void {
+	private OnKeyInternal( event: KeyboardEvent ): void {
 		if ( event.code !== "Backquote" || event.repeat
 			|| event.ctrlKey || event.altKey || event.metaKey
 			|| event.shiftKey ) {
@@ -276,7 +276,7 @@ export class DevConsoleBridge {
 		this.Console.Toggle();
 	}
 
-	private async Save( capture: TraceCapture, name: string ): Promise<string> {
+	private async SaveInternal( capture: TraceCapture, name: string ): Promise<string> {
 		const resources = this._page.Resources?.().filter(
 			( resource ) => resource.Start + ( resource.Ms
 				?? 0 ) <= capture.Ended,

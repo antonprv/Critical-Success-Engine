@@ -93,7 +93,7 @@ export class AudioPlayer {
 				index,
 			),
 		);
-		this.Start( buffer, position );
+		this.StartInternal( buffer, position );
 	}
 
 	private PlayEncodedInternal(
@@ -104,7 +104,7 @@ export class AudioPlayer {
 		const cached = this._decodedCache.get( soundId );
 
 		if ( cached ) {
-			this.Start( cached, position );
+			this.StartInternal( cached, position );
 			return;
 		}
 
@@ -115,7 +115,7 @@ export class AudioPlayer {
 			.then( ( decoded ) => {
 				this._decodedCache.set( soundId, decoded );
 				if ( pauseEpoch === this._pauseEpoch ) {
-					this.Start( decoded, position );
+					this.StartInternal( decoded, position );
 				}
 			} )
 			.catch(
@@ -126,7 +126,7 @@ export class AudioPlayer {
 			);
 	}
 
-	private Start(
+	private StartInternal(
 		buffer: AudioBuffer,
 		position?: [number, number, number],
 	): void {

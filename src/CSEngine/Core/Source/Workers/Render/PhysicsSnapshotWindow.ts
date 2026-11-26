@@ -138,15 +138,15 @@ export class PhysicsSnapshotWindow {
 			this._failed = true;
 			this.DropWindowInternal();
 		} else {
-			this.Receive( message );
+			this.ReceiveInternal( message );
 		}
 	}
 
-	private Receive( snapshot: PhysicsRenderSnapshot ): void {
+	private ReceiveInternal( snapshot: PhysicsRenderSnapshot ): void {
 		if ( this._failed || snapshot.Epoch !== this._epoch
 			|| snapshot.Step <= this._lastStep ) {
 			this._dropped++;
-			this.Return( snapshot );
+			this.ReturnInternal( snapshot );
 			return;
 		}
 		if ( this._count > 0 && snapshot.Step !== this._lastStep + 1 ) {
@@ -177,7 +177,7 @@ export class PhysicsSnapshotWindow {
 
 	/** The returned metadata belongs to this frame only until Release/Clear. */
 	public Retain( frameId: number ): PhysicsSnapshotLease | null {
-		const previous = this.Find( frameId );
+		const previous = this.FindInternal( frameId );
 
 		if ( previous ) {
 			return previous;
@@ -209,7 +209,7 @@ export class PhysicsSnapshotWindow {
 	public Read(
 		frameId: number, index: number,
 	): Readonly<PhysicsRenderSnapshot> | null {
-		const lease = this.Find( frameId );
+		const lease = this.FindInternal( frameId );
 
 		return lease && index >= 0 && index < lease.Count
 			? this._entries[lease.Indices[index]!]!.Snapshot : null;
@@ -222,7 +222,7 @@ export class PhysicsSnapshotWindow {
 		rawStep: number,
 	): boolean {
 		this._timedFrames++;
-		const lease = this.Find( frameId );
+		const lease = this.FindInternal( frameId );
 		const covered = !!lease && lease.Epoch === epoch
 			&& rawStep >= lease.FirstStep && rawStep <= lease.LastStep;
 
@@ -255,7 +255,7 @@ export class PhysicsSnapshotWindow {
 		frameId: number, epoch: number, logicalStep: number, rawStep: number,
 		outputBlender = false,
 	): PhysicsPoseFrame | null {
-		const lease = this.Find( frameId );
+		const lease = this.FindInternal( frameId );
 
 		if ( this._failed || epoch !== this._epoch || !lease
 			|| lease.Epoch !== epoch
@@ -282,7 +282,7 @@ export class PhysicsSnapshotWindow {
 	}
 
 	public Release( frameId: number ): void {
-		const lease = this.Find( frameId );
+		const lease = this.FindInternal( frameId );
 
 		if ( !lease ) {
 			return;
@@ -316,7 +316,7 @@ export class PhysicsSnapshotWindow {
 		}
 	}
 
-	private Find( frameId: number ): Lease | undefined {
+	private FindInternal( frameId: number ): Lease | undefined {
 		if ( frameId > 0 ) {
 			for ( let i = 0; i < this._leases.length; i++ ) {
 				const lease = this._leases[i]!;
@@ -364,10 +364,10 @@ export class PhysicsSnapshotWindow {
 		entry.Snapshot = null;
 		entry.Poses.Clear();
 		this._free[this._freeCount++] = index;
-		this.Return( snapshot );
+		this.ReturnInternal( snapshot );
 	}
 
-	private Return( snapshot: PhysicsRenderSnapshot ): void {
+	private ReturnInternal( snapshot: PhysicsRenderSnapshot ): void {
 		const reply: RenderToPhysicsMessage = snapshot.Copied
 			? { Type: "release", Id: snapshot.Id }
 			: { Type: "return", Id: snapshot.Id, Buffer: snapshot.Buffer };

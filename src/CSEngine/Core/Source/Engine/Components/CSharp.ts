@@ -50,47 +50,47 @@ export class CSharpComponent extends Component {
 	}
 
 	public override Start(): void {
-		this.Forward( ( scripts, id ) => scripts.Start( id ) );
+		this.ForwardInternal( ( scripts, id ) => scripts.Start( id ) );
 	}
 
 	public override OnTriggerEnter( other: Entity ): void {
-		this.Event( OverlapEvent.TriggerEnter, other );
+		this.EventInternal( OverlapEvent.TriggerEnter, other );
 	}
 
 	public override OnTriggerExit( other: Entity ): void {
-		this.Event( OverlapEvent.TriggerExit, other );
+		this.EventInternal( OverlapEvent.TriggerExit, other );
 	}
 
 	public override OnCollisionEnter( other: Entity ): void {
-		this.Event( OverlapEvent.CollisionEnter, other );
+		this.EventInternal( OverlapEvent.CollisionEnter, other );
 	}
 
 	public override OnCollisionExit( other: Entity ): void {
-		this.Event( OverlapEvent.CollisionExit, other );
+		this.EventInternal( OverlapEvent.CollisionExit, other );
 	}
 
 	public override OnEnable(): void {
-		this.Forward( ( scripts, id ) => scripts.SetEnabled( id, true ) );
+		this.ForwardInternal( ( scripts, id ) => scripts.SetEnabled( id, true ) );
 	}
 
 	public override OnDisable(): void {
-		this.Forward( ( scripts, id ) => scripts.SetEnabled( id, false ) );
+		this.ForwardInternal( ( scripts, id ) => scripts.SetEnabled( id, false ) );
 	}
 
 	public override OnDestroy(): void {
-		this.Forward(
+		this.ForwardInternal(
 			( scripts, id ) => scripts.Destroy( id, this.Entity.Id ),
 		);
 		this._id = 0;
 	}
 
-	private Event( kind: OverlapEvent, other: Entity ): void {
-		this.Forward(
+	private EventInternal( kind: OverlapEvent, other: Entity ): void {
+		this.ForwardInternal(
 			( scripts, id ) => scripts.Event( id, kind, other.Id, other.Name ),
 		);
 	}
 
-	private Forward(
+	private ForwardInternal(
 		action: (
 			scripts: NonNullable<CSharpComponent["Engine"]["Scripts"]>,
 			id: number,

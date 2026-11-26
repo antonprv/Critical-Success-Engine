@@ -79,7 +79,7 @@ export class PhysicsSdfQueue {
 	 */
 	public Close( message: SdfQueueMessage ): void {
 		this._messages.push( message );
-		this.Release();
+		this.ReleaseInternal();
 	}
 
 	/**
@@ -98,10 +98,10 @@ export class PhysicsSdfQueue {
 				break;
 			}
 		}
-		this.Release();
+		this.ReleaseInternal();
 	}
 
-	private Release(): void {
+	private ReleaseInternal(): void {
 		while ( this._messages.length > 0
 			&& this._messages[0]!.waiting === 0 ) {
 			this._taken.push( this._messages.shift()!.epoch );

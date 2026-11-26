@@ -49,7 +49,7 @@ export class PhysicsShapeCache {
 		shape: PhysicsShapeDescriptor,
 		mass: number,
 	): PhysicsShapeRecord {
-		const key = PhysicsShapeCache.Key( shape );
+		const key = PhysicsShapeCache.KeyInternal( shape );
 
 		if ( key !== null ) {
 			const cached = this._entries.get( key );
@@ -136,7 +136,7 @@ export class PhysicsShapeCache {
 	}
 
 	/** Null for a hull or mesh: caching one would only keep its points. */
-	private static Key( shape: PhysicsShapeDescriptor ): string | null {
+	private static KeyInternal( shape: PhysicsShapeDescriptor ): string | null {
 		switch ( shape.shape ) {
 			case PhysShape.Box:
 				return `box:${ shape.size.join( "," ) }`;

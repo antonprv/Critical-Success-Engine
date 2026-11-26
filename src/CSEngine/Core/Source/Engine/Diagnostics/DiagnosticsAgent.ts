@@ -112,7 +112,7 @@ export class DiagnosticsAgent {
 	public Handle( message: ToAgent ): void {
 		switch ( message.Op ) {
 			case "stats":
-				this.Stats( message.On );
+				this.StatsInternal( message.On );
 				break;
 			case "trace-start":
 				this._managed?.Flush();
@@ -131,7 +131,7 @@ export class DiagnosticsAgent {
 
 				trace.Script = String( globalThis.location?.href ?? "" );
 
-				this.Post(
+				this.PostInternal(
 					{ Op: "trace", Trace: trace },
 					[trace.Events.buffer],
 				);
@@ -141,14 +141,14 @@ export class DiagnosticsAgent {
 				this.Options.Set?.( message.Name, message.Value );
 				break;
 			case "memory":
-				this.Post( {
+				this.PostInternal( {
 					Op: "memory", Thread: this._thread, Gauges: this.Gauges(),
 				} );
 				break;
 		}
 	}
 
-	private Stats( on: boolean ): void {
+	private StatsInternal( on: boolean ): void {
 		clearInterval( this._stats ?? undefined );
 		this._stats = null;
 		if ( !on ) {
@@ -156,7 +156,7 @@ export class DiagnosticsAgent {
 		}
 		// what came before the overlay was on is not its
 		this.Options.Perf?.Summary();
-		this._stats = setInterval( () => this.Post( {
+		this._stats = setInterval( () => this.PostInternal( {
 			Op: "stats",
 			Thread: this._thread,
 			Summary: this.Options.Perf?.Summary() ?? {},
@@ -172,7 +172,7 @@ export class DiagnosticsAgent {
 		}
 	}
 
-	private Post( message: FromAgent, transfer: Transferable[] = [] ): void {
+	private PostInternal( message: FromAgent, transfer: Transferable[] = [] ): void {
 		this._port?.postMessage( message, transfer );
 	}
 }

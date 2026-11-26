@@ -164,11 +164,11 @@ export class Transform {
 		this.PreviousRotation.CopyFrom( this.Rotation );
 		// steps without a pose (it slept): it stood where it was until now
 		if ( this._state.History && step - this.LastStepInternal() > 1 ) {
-			this.Remember( step - 1, this.Position, this.Rotation );
+			this.RememberInternal( step - 1, this.Position, this.Rotation );
 		}
 		this.Position.CopyFrom( position );
 		this.Rotation.CopyFrom( rotation );
-		this.Remember( step, position, rotation );
+		this.RememberInternal( step, position, rotation );
 		this.IsPhysicsDriven = true;
 	}
 
@@ -178,7 +178,7 @@ export class Transform {
 	 * bodies the physics moves. The pose itself stays the scripts'.
 	 */
 	public PushTargetPose( step: number ): void {
-		this.Remember( step, this.Position, this.Rotation );
+		this.RememberInternal( step, this.Position, this.Rotation );
 		this.IsPhysicsDriven = true;
 	}
 
@@ -190,7 +190,7 @@ export class Transform {
 	public PushSimulatedPose(
 		position: Vec3, rotation: Quat, step: number,
 	): void {
-		this.Remember( step, position, rotation );
+		this.RememberInternal( step, position, rotation );
 		this.IsPhysicsDriven = true;
 	}
 
@@ -210,7 +210,7 @@ export class Transform {
 			const step = this.LastStepInternal();
 
 			this._state.History.Clear( this._state.HistorySlot );
-			this.Remember( step, this.Position, this.Rotation );
+			this.RememberInternal( step, this.Position, this.Rotation );
 		}
 	}
 
@@ -269,7 +269,7 @@ export class Transform {
 	 * Keeps a step's pose: the same step again replaces it, a full history
 	 * drops its oldest.
 	 */
-	private Remember( step: number, position: Vec3, rotation: Quat ): void {
+	private RememberInternal( step: number, position: Vec3, rotation: Quat ): void {
 		if ( !this._state.History ) {
 			this._state.History = this._state.Slot >= 0
 				? this._store!.History : new PoseHistoryStore();

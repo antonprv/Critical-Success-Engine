@@ -460,7 +460,7 @@ describe( "the render worker's scene on CSRender", () => {
 		vi.spyOn( renderer, "GpuBusy" ).mockReturnValue( false );
 		scene.Uncap();
 		const loop = ( scene as unknown as {
-			_scheduler: { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+			_scheduler: { TickInternal(): void; _kick: ReturnType<typeof vi.fn>; };
 		} )._scheduler;
 
 		loop._kick = vi.fn();
@@ -471,21 +471,21 @@ describe( "the render worker's scene on CSRender", () => {
 		for ( let i = 0; i < 5; i++ ) {
 			scene.Post( () => ran.push( i ) );
 		}
-		loop.Tick();
+		loop.TickInternal();
 		expect( ran ).toEqual( [ 0, 1 ] );
 		expect( three.render ).not.toHaveBeenCalled();
 		vi.advanceTimersByTime( 1 );
 		before.mockReturnValue( true );
-		loop.Tick();
+		loop.TickInternal();
 		expect( ran ).toEqual( [ 0, 1, 2, 3 ] );
 		expect( three.render ).toHaveBeenCalledTimes( 1 );
-		loop.Tick();
+		loop.TickInternal();
 		scene.SetFrameLimit( false, 10 );
 		now += 1;
 		for ( let i = 5; i < 8; i++ ) {
 			scene.Post( () => ran.push( i ) );
 		}
-		loop.Tick();
+		loop.TickInternal();
 		expect( ran ).toEqual( [ 0, 1, 2, 3, 4, 5, 6 ] );
 		expect( three.render ).toHaveBeenCalledTimes( 2 );
 		scene.SetFrameLimit( true, 0 );
@@ -614,12 +614,12 @@ describe( "the render worker's scene on CSRender", () => {
 		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
 		const before = vi.fn( () => true );
 		const loop = ( scene as unknown as {
-			_scheduler: { Tick(): void; _kick: ReturnType<typeof vi.fn>; };
+			_scheduler: { TickInternal(): void; _kick: ReturnType<typeof vi.fn>; };
 		} )._scheduler;
 
 		scene.Uncap();
 		loop._kick = vi.fn();
-		loop.Tick(); // the loop is not installed yet
+		loop.TickInternal(); // the loop is not installed yet
 		expect( loop._kick ).toHaveBeenCalledTimes( 1 );
 		expect( before ).not.toHaveBeenCalled();
 		expect( frames ).toHaveLength( 0 );
@@ -630,7 +630,7 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( loop._kick ).toHaveBeenCalledTimes( 2 );
 		expect( frames ).toHaveLength( 0 );
 		busy.mockReturnValue( true );
-		loop.Tick();
+		loop.TickInternal();
 		expect( busy ).toHaveBeenLastCalledWith( 2 );
 		expect( before ).not.toHaveBeenCalled();
 		expect( three.render ).not.toHaveBeenCalled();
@@ -640,38 +640,38 @@ describe( "the render worker's scene on CSRender", () => {
 		renderer.OnGpuProgress!();
 		expect( loop._kick ).toHaveBeenCalledTimes( parked + 1 );
 		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( false );
-		loop.Tick();
+		loop.TickInternal();
 		expect( vi.getTimerCount() ).toBe( 1 );
 		vi.advanceTimersByTime( 1 );
 		expect( loop._kick ).toHaveBeenCalledTimes( parked + 2 );
 		vi.spyOn( renderer, "GpuEvents", "get" ).mockReturnValue( true );
 		busy.mockReturnValue( false );
 		before.mockReturnValueOnce( false );
-		loop.Tick();
+		loop.TickInternal();
 		expect( before ).toHaveBeenCalledTimes( 1 );
 		expect( three.render ).not.toHaveBeenCalled();
 		scene.Wake();
 		expect( loop._kick ).toHaveBeenCalledTimes( parked + 3 );
-		loop.Tick();
+		loop.TickInternal();
 		expect( before ).toHaveBeenCalledTimes( 2 );
 		expect( three.render ).toHaveBeenCalledTimes( 1 );
 		scene.SetFrameLimit( false, 5000 );
 		now = 5000.05;
 		park = true;
-		loop.Tick();
+		loop.TickInternal();
 		expect( before ).toHaveBeenCalledTimes( 3 );
 		expect( vi.getTimerCount() ).toBe( 0 );
 		park = false;
 		scene.SetFrameLimit( false, 20 );
 		now += 10;
-		loop.Tick();
+		loop.TickInternal();
 		expect( before ).toHaveBeenCalledTimes( 3 );
 		expect( vi.getTimerCount() ).toBe( 1 );
-		loop.Tick();
+		loop.TickInternal();
 		expect( vi.getTimerCount() ).toBe( 1 );
 		vi.advanceTimersByTime( 50 );
 		now += 50;
-		loop.Tick();
+		loop.TickInternal();
 		expect( before ).toHaveBeenCalledTimes( 4 );
 		expect( three.render ).toHaveBeenCalledTimes( 3 );
 		scene.SetFrameLimit( true, 100 );

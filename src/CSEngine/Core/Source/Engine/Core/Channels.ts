@@ -64,7 +64,7 @@ export class ChannelHub {
 	public ConnectBatched( send: ( batch: StreamBatch ) => void ): void {
 		this._sendBatch = send;
 		for ( const [channel, payload] of this._waiting.splice( 0 ) ) {
-			this.Add( channel, null, payload );
+			this.AddInternal( channel, null, payload );
 		}
 	}
 
@@ -86,7 +86,7 @@ export class ChannelHub {
 			this._send( channel, payload );
 		}
 		else if ( this._sendBatch ) {
-			this.Add( channel, key, payload );
+			this.AddInternal( channel, key, payload );
 		}
 		else {
 			this._waiting.push( [channel, payload] );
@@ -163,7 +163,7 @@ export class ChannelHub {
 		);
 	}
 
-	private Add( channel: string, key: string | null, payload: unknown ): void {
+	private AddInternal( channel: string, key: string | null, payload: unknown ): void {
 		// (keys are a channel's own)
 		const slot = key === null ? null : `${ channel }\u0000${ key }`;
 		const at = slot === null ? undefined : this._keyed.get( slot );

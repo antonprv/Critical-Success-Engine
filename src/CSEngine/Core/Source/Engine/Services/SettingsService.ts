@@ -143,7 +143,7 @@ export class SettingsService {
 		}
 		_channels?.On(
 			SettingsChannel,
-			( payload ) => this.Receive( payload as FromPage ),
+			( payload ) => this.ReceiveInternal( payload as FromPage ),
 		);
 		this.TellInternal();
 	}
@@ -232,7 +232,7 @@ export class SettingsService {
 		this.TellInternal();
 	}
 
-	private Receive( message: FromPage ): void {
+	private ReceiveInternal( message: FromPage ): void {
 		if ( message.op === "set" ) {
 			this.Set( message.key, message.value );
 		}

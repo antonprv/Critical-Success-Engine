@@ -64,7 +64,7 @@ export class DevConsole {
 
 	public constructor( private readonly _host: DevConsoleHost ) {
 		this._stats = new ConsoleStats( _host, this.Manager );
-		this._recording = new ConsoleTrace( _host, () => this.Changed() );
+		this._recording = new ConsoleTrace( _host, () => this.ChangedInternal() );
 		RegisterConsoleCommands(
 			this.Manager, _host, this._recording,
 			( args, output ) => this.StatInternal( args, output ),
@@ -124,7 +124,7 @@ export class DevConsole {
 		if ( this._mode === ConsoleMode.Typing ) {
 			this.Close();
 		}
-		this.Changed();
+		this.ChangedInternal();
 	}
 
 	public Complete( input: string ): ConsoleCompletion[] {
@@ -138,7 +138,7 @@ export class DevConsole {
 		if ( this._lines.length > MaxScrollback ) {
 			this._lines.splice( 0, this._lines.length - MaxScrollback );
 		}
-		this.Changed();
+		this.ChangedInternal();
 	}
 
 	public Panels(): StatPanel[] {
@@ -147,10 +147,10 @@ export class DevConsole {
 
 	private SetModeInternal( mode: ConsoleMode ): void {
 		this._mode = mode;
-		this.Changed();
+		this.ChangedInternal();
 	}
 
-	private Changed(): void {
+	private ChangedInternal(): void {
 		for ( const listener of [...this._listeners] ) {
 			listener();
 		}
@@ -164,7 +164,7 @@ export class DevConsole {
 		} else if ( name === "stopfile" ) {
 			void this._recording.Stop( output );
 		} else if ( this._stats.Toggle( name ) ) {
-			this.Changed();
+			this.ChangedInternal();
 		} else {
 			output.Log( `Unknown stat: ${ args[0] ?? "" }` );
 		}

@@ -39,11 +39,11 @@ export class PerfSamples {
 	}
 
 	public Add( channel: string, value: number ): void {
-		this.Sample( channel, value );
+		this.SampleInternal( channel, value );
 		Trace.Counter( channel, value );
 	}
 
-	private Sample( channel: string, value: number ): void {
+	private SampleInternal( channel: string, value: number ): void {
 		let ring = this._channels.get( channel );
 
 		if ( !ring ) {
@@ -74,7 +74,7 @@ export class PerfSamples {
 	public End( channel: string, begin: number ): void {
 		const end = this._now();
 
-		this.Sample( channel, end - begin );
+		this.SampleInternal( channel, end - begin );
 		Trace.Span( channel, begin, end );
 	}
 

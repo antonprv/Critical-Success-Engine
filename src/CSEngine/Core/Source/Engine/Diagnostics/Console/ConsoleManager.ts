@@ -117,7 +117,7 @@ export class ConsoleManager {
 	public LoadHistory( lines: readonly string[] ): void {
 		this._history.length = 0;
 		for ( const line of lines ) {
-			this.Remember( line );
+			this.RememberInternal( line );
 		}
 	}
 
@@ -131,7 +131,7 @@ export class ConsoleManager {
 		if ( trimmed === "" ) {
 			return;
 		}
-		this.Remember( trimmed );
+		this.RememberInternal( trimmed );
 		output.Log( `Cmd: ${ trimmed }` );
 		for ( const part of trimmed.split( "|" ) ) {
 			if ( part.trim() !== "" ) {
@@ -253,7 +253,7 @@ export class ConsoleManager {
 		);
 	}
 
-	private Remember( line: string ): void {
+	private RememberInternal( line: string ): void {
 		const at = this._history.indexOf( line );
 
 		if ( at >= 0 ) {

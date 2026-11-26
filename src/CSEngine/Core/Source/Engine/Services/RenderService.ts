@@ -101,7 +101,7 @@ export class RenderService {
 			: mesh;
 	}
 
-	private Post(
+	private PostInternal(
 		message: GameLogicToRenderMessage,
 		transfer: Transferable[] = [],
 	): void {
@@ -117,7 +117,7 @@ export class RenderService {
 		slot?: number,
 	): void {
 		const pose: FlatTransform = [...transform];
-		this.Post( {
+		this.PostInternal( {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
@@ -138,7 +138,7 @@ export class RenderService {
 	): void {
 		const pose: FlatTransform = [...transform];
 		WriteBlenderPose( transform, 0, pose, 0 );
-		this.Post( {
+		this.PostInternal( {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
@@ -150,31 +150,31 @@ export class RenderService {
 	}
 
 	public Remove( entityId: number ): void {
-		this.Post( { operation: RendOpType.RemoveEntity, entityId } );
+		this.PostInternal( { operation: RendOpType.RemoveEntity, entityId } );
 	}
 
 	public SetVisible( entityId: number, visible: boolean ): void {
-		this.Post( { operation: RendOpType.SetVisible, entityId, visible } );
+		this.PostInternal( { operation: RendOpType.SetVisible, entityId, visible } );
 	}
 
 	public SetColor( entityId: number, color: Vec3Tuple ): void {
-		this.Post( { operation: RendOpType.SetColor, entityId, color } );
+		this.PostInternal( { operation: RendOpType.SetColor, entityId, color } );
 	}
 
 	public SetEnvironment( clearColor: Vec3Tuple, probeLighting?: ProbeLightingSource ): void {
-		this.Post( { operation: RendOpType.SetEnvironment, clearColor, ...( probeLighting && { probeLighting } ) } );
+		this.PostInternal( { operation: RendOpType.SetEnvironment, clearColor, ...( probeLighting && { probeLighting } ) } );
 	}
 
 	public ClearScene(): void {
 		this._bindingPool.Return( this._bindings.buffer );
 		this._bindings = EmptyBindings;
 		this._bindingCount = 0;
-		this.Post( { operation: RendOpType.ClearScene } );
+		this.PostInternal( { operation: RendOpType.ClearScene } );
 	}
 
 	public Sync( shaders = false ): Task {
 		return this._sync.Begin(
-			( token ) => this.Post( {
+			( token ) => this.PostInternal( {
 				operation: RendOpType.Sync,
 				token,
 				...shaders ? { shaders: true } : {},
@@ -245,7 +245,7 @@ export class RenderService {
 			this._bindings = EmptyBindings;
 			this._bindingCount = 0;
 		}
-		this.Post( message, transfer );
+		this.PostInternal( message, transfer );
 	}
 }
 

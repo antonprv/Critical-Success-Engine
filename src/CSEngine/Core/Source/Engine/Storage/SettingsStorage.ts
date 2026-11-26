@@ -97,17 +97,17 @@ export class IndexedDbBackend implements StorageBackend {
 	}
 
 	public async Write( key: string, value: JsonValue ): Promise<void> {
-		await this.Change( ( store ) => store.put(
+		await this.ChangeInternal( ( store ) => store.put(
 			this._binary ? Encode( value ) : JSON.stringify( value ),
 			key,
 		) );
 	}
 
 	public async Remove( key: string ): Promise<void> {
-		await this.Change( ( store ) => store.delete( key ) );
+		await this.ChangeInternal( ( store ) => store.delete( key ) );
 	}
 
-	private async Change(
+	private async ChangeInternal(
 		change: ( store: IDBObjectStore ) => IDBRequest,
 	): Promise<void> {
 		const transaction = ( await this.DatabaseInternal() ).transaction(

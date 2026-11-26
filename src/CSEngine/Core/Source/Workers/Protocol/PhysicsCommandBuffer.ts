@@ -373,7 +373,7 @@ export class PhysicsCommandWriter {
 				);
 				break;
 			case PhysOpType.Query:
-				this.Query( command.queryId, command.query );
+				this.QueryInternal( command.queryId, command.query );
 				break;
 			case PhysOpType.Sync:
 				this.Sync( command.token );
@@ -383,7 +383,7 @@ export class PhysicsCommandWriter {
 		}
 	}
 
-	private Query( queryId: number, query: PhysicsQuery ): void {
+	private QueryInternal( queryId: number, query: PhysicsQuery ): void {
 		switch ( query.type ) {
 			case PhysQueryType.SweepSphere:
 				this.SweepSphere(

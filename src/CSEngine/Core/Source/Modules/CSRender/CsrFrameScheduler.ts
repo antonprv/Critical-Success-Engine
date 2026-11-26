@@ -72,7 +72,7 @@ export class CsrFrameScheduler {
 				if ( !this._uncapped ) {
 					return;
 				}
-				this.Tick();
+				this.TickInternal();
 			};
 			this._kick = () => channel.port2.postMessage( null );
 			this._channel = channel;
@@ -172,7 +172,7 @@ export class CsrFrameScheduler {
 			if ( this._uncapped || loop !== this._loops ) {
 				return;
 			}
-			this.Tick();
+			this.TickInternal();
 			this._frame( Loop );
 		};
 
@@ -180,7 +180,7 @@ export class CsrFrameScheduler {
 	}
 
 	/** One turn of the loop: the new game state, then a frame if it's time. */
-	private Tick(): void {
+	private TickInternal(): void {
 		if ( this._uncapped ) {
 			this.TickUncappedInternal();
 			return;
@@ -201,7 +201,7 @@ export class CsrFrameScheduler {
 				return;
 			}
 		}
-		this.Draw();
+		this.DrawInternal();
 	}
 
 	/**
@@ -243,7 +243,7 @@ export class CsrFrameScheduler {
 		this._sleeping = false;
 		if ( fresh ) {
 			this._fresh = true;
-			this.Draw();
+			this.DrawInternal();
 		}
 		if ( more ) {
 			this.ScheduleCooperativeTurnInternal();
@@ -300,7 +300,7 @@ export class CsrFrameScheduler {
 		Trace.SetWaiting( "render.cooperativeTimer", false );
 	}
 
-	private Draw(): void {
+	private DrawInternal(): void {
 		if ( this._loading ) {
 			return;
 		}

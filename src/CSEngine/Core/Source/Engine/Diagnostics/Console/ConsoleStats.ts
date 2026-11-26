@@ -202,7 +202,7 @@ export class ConsoleStats {
 		return panels;
 	}
 
-	private Number( name: string ): number {
+	private NumberInternal( name: string ): number {
 		return Number( this._manager.Variable( name )!.Value );
 	}
 
@@ -211,9 +211,9 @@ export class ConsoleStats {
 	 * it, red over the unacceptable.
 	 */
 	private FrameColorInternal( ms: number ): string {
-		return ms > this.Number( "t.UnacceptableFrameTimeThreshold" )
+		return ms > this.NumberInternal( "t.UnacceptableFrameTimeThreshold" )
 			? ConsoleColors.StatRed
-			: ms > this.Number( "t.TargetFrameTimeThreshold" )
+			: ms > this.NumberInternal( "t.TargetFrameTimeThreshold" )
 				? ConsoleColors.StatOrange
 				: ConsoleColors.StatGreen;
 	}
@@ -233,7 +233,7 @@ export class ConsoleStats {
 
 	private FeedHitchesInternal( longest: number | null ): void {
 		if ( longest === null
-			|| longest <= this.Number( "t.HitchFrameTimeThreshold" ) ) {
+			|| longest <= this.NumberInternal( "t.HitchFrameTimeThreshold" ) ) {
 			return;
 		}
 		this._hitches.unshift(

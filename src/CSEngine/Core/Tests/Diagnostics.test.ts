@@ -107,8 +107,8 @@ describe( "the diagnostics link", () => {
 			hub.SetStats( false );
 			// a summary already on its way when the overlays went off
 			( hub as unknown as {
-				Receive( message: unknown ): void;
-			} ).Receive( {
+				ReceiveInternal( message: unknown ): void;
+			} ).ReceiveInternal( {
 				Op: "stats", Thread: "Ui", Summary: {}, Gauges: {},
 			} );
 			expect( hub.Stats.size ).toBe( 0 );

@@ -28,22 +28,22 @@ export class Logger {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.Write( LogType.Debug, message );
+		Logger.WriteInternal( LogType.Debug, message );
 	}
 
 	public static LogInfo( message: string ): void {
-		Logger.Write( LogType.Info, message );
+		Logger.WriteInternal( LogType.Info, message );
 	}
 
 	public static LogWarning( message: string ): void {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.Write( LogType.Warning, message );
+		Logger.WriteInternal( LogType.Warning, message );
 	}
 
 	public static LogError( message: string ): void {
-		Logger.Write( LogType.Error, message );
+		Logger.WriteInternal( LogType.Error, message );
 		// the profiler's recording keeps every error (with its stack)
 		Trace.Error( message );
 	}
@@ -57,7 +57,7 @@ export class Logger {
 			?? error.message ) : String( error );
 		const text = context ? `${ context }\n${ detail }` : detail;
 
-		Logger.Write( LogType.Error, text );
+		Logger.WriteInternal( LogType.Error, text );
 		Trace.Error( text );
 	}
 
@@ -72,7 +72,7 @@ export class Logger {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.Write(
+		Logger.WriteInternal(
 			LogType.Debug,
 			`Set ${ propertyName } to ${ String( value ) }`,
 		);
@@ -117,7 +117,7 @@ export class Logger {
 
 	// #region Private API
 
-	private static Write( logType: LogType, message: string ): void {
+	private static WriteInternal( logType: LogType, message: string ): void {
 		const formatted = `[${ Logger.GetCallSiteInternal() }] ${ message }`;
 		const line =
 			`[${ new Date().toISOString() }] `

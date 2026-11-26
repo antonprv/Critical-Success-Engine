@@ -182,7 +182,7 @@ export class CameraComponent extends Component implements ICameraSource {
 
 	private readonly _back = new Vec3();
 
-	private Rotation(): Quat {
+	private RotationInternal(): Quat {
 		return Quat.FromYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
 	}
 
@@ -243,11 +243,11 @@ export class CameraComponent extends Component implements ICameraSource {
 
 	/** Where the camera looks (world space, unit length, includes pitch). */
 	public GetForwardDirection(): Vec3 {
-		return this.Rotation().Rotate( Vec3.Forward() );
+		return this.RotationInternal().Rotate( Vec3.Forward() );
 	}
 
 	public GetRightDirection(): Vec3 {
-		return this.Rotation().Rotate( new Vec3( 1, 0, 0 ) );
+		return this.RotationInternal().Rotate( new Vec3( 1, 0, 0 ) );
 	}
 }
 

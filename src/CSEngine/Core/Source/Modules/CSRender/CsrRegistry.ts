@@ -288,7 +288,7 @@ export class CsrRegistry implements WorkerRegistry {
 					this.SetEntryInternal( id, { Own: true } );
 					return;
 				}
-				const pool = this.Pool(
+				const pool = this.PoolInternal(
 					mesh,
 					slot >= 0 && this._upload !== null,
 				);
@@ -667,7 +667,7 @@ export class CsrRegistry implements WorkerRegistry {
 	}
 
 	/** The pool of a primitive's shape and size (made on first use). */
-	private Pool( mesh: Primitive, entitySlots: boolean ): CsInstances {
+	private PoolInternal( mesh: Primitive, entitySlots: boolean ): CsInstances {
 		const key =
 			`${ entitySlots ? "entity" : "pool" }:${ JSON.stringify( mesh ) }`;
 		let pool = this._pools.get( key );

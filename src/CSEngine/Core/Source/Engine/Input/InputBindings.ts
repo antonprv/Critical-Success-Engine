@@ -73,11 +73,11 @@ export class InputBindings {
 		this._system = _input.System;
 		_channels.On(
 			InputChannel,
-			( payload ) => this.Receive( payload as FromPage ),
+			( payload ) => this.ReceiveInternal( payload as FromPage ),
 		);
 	}
 
-	private Receive( message: FromPage ): void {
+	private ReceiveInternal( message: FromPage ): void {
 		try {
 			switch ( message.op ) {
 				case "request":
@@ -100,13 +100,13 @@ export class InputBindings {
 					this._input.SetTouch( message.action, message.value );
 					return;
 				case "rebind":
-					this.Map( message.map )
+					this.MapInternal( message.map )
 						.Rebind( message.action, message.slot, message.code );
-					this.Keep();
+					this.KeepInternal();
 					break;
 				case "reset":
-					this.Reset( message.map, message.action );
-					this.Keep();
+					this.ResetInternal( message.map, message.action );
+					this.KeepInternal();
 					break;
 				default:
 					return;
@@ -120,19 +120,19 @@ export class InputBindings {
 		}
 	}
 
-	private Map( name: string ) {
+	private MapInternal( name: string ) {
 		return this._system.MapOf( this._system.ActiveManifest!, name );
 	}
 
 	/** One action of one map, or every map of the manifest in use. */
-	private Reset( map?: string, action?: string ): void {
+	private ResetInternal( map?: string, action?: string ): void {
 		const manifest = this._system.ManifestOf(
 			this._system.ActiveManifest!,
 		)!;
 
 		for ( const definition of manifest.ActionMaps ) {
 			if ( map === undefined || definition.Name === map ) {
-				this.Map( definition.Name ).Reset( action );
+				this.MapInternal( definition.Name ).Reset( action );
 			}
 		}
 	}
@@ -148,7 +148,7 @@ export class InputBindings {
 			: {};
 	}
 
-	private Keep(): void {
+	private KeepInternal(): void {
 		this._storage.Set( "Input", this._system.Save() as never );
 	}
 
@@ -166,7 +166,7 @@ export class InputBindings {
 				Actions: definition.Actions.map( ( action ) => ( {
 					Name: action.Name, Label: action.Label,
 					Category: action.Category, Touch: TouchKindOf( action ),
-					Binding: this.Map( definition.Name )
+					Binding: this.MapInternal( definition.Name )
 						.Binding( action.Name )!,
 				} ) ),
 			} ) ),

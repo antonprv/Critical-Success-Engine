@@ -53,11 +53,11 @@ export class SdfBody extends Component {
 	private _edit = 0;
 
 	public override Start(): void {
-		this.Show();
+		this.ShowInternal();
 	}
 
 	public override OnEnable(): void {
-		this.Show();
+		this.ShowInternal();
 	}
 
 	public override Update(): void {
@@ -71,14 +71,14 @@ export class SdfBody extends Component {
 	}
 
 	public override OnDisable(): void {
-		this.Hide();
+		this.HideInternal();
 	}
 
 	public override OnDestroy(): void {
-		this.Hide();
+		this.HideInternal();
 	}
 
-	private Show(): void {
+	private ShowInternal(): void {
 		if ( this._edit !== 0 ) {
 			return;
 		}
@@ -95,7 +95,7 @@ export class SdfBody extends Component {
 		} );
 	}
 
-	private Hide(): void {
+	private HideInternal(): void {
 		if ( this._edit !== 0 ) {
 			this.Engine.Sdf.RemoveDynamic( this._edit );
 			this._edit = 0;

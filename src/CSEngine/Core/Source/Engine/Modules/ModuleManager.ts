@@ -313,7 +313,7 @@ export class ModuleManager {
 	public LoadModuleWithFailureReason( name: string ): Promise<
 		ModuleLoadOutcome
 	> {
-		return this.Load( name, [] );
+		return this.LoadInternal( name, [] );
 	}
 
 	/**
@@ -434,7 +434,7 @@ export class ModuleManager {
 
 	// (Promises here, not Tasks: the Vite config loads this file, and loads no
 	// TypeScript packages)
-	private Load( name: string, stack: string[] ): Promise<ModuleLoadOutcome> {
+	private LoadInternal( name: string, stack: string[] ): Promise<ModuleLoadOutcome> {
 		const loaded = this._loaded.get( name );
 
 		if ( loaded ) {
@@ -485,7 +485,7 @@ export class ModuleManager {
 		}
 
 		for ( const dependency of descriptor.Dependencies ?? [] ) {
-			const outcome = await this.Load( dependency, stack );
+			const outcome = await this.LoadInternal( dependency, stack );
 
 			if ( outcome.Module ) {
 				continue;

@@ -33,12 +33,12 @@ export class UiService {
 		this._port = port;
 	}
 
-	private Post( message: GameLogicToUiMessage ): void {
+	private PostInternal( message: GameLogicToUiMessage ): void {
 		this._port.postMessage( message );
 	}
 
 	public PublishScenes( scenes: SceneInfo[] ): void {
-		this.Post( { type: UiMsg.Scenes, scenes } );
+		this.PostInternal( { type: UiMsg.Scenes, scenes } );
 	}
 
 	public LoadProgress(
@@ -46,7 +46,7 @@ export class UiService {
 		label: string,
 		fraction: number,
 	): void {
-		this.Post( { type: UiMsg.LoadProgress, sceneId, label, fraction } );
+		this.PostInternal( { type: UiMsg.LoadProgress, sceneId, label, fraction } );
 	}
 
 	/**
@@ -57,15 +57,15 @@ export class UiService {
 		sceneId: string,
 		cursor: CursorMode = "locked",
 	): void {
-		this.Post( { type: UiMsg.LoadFinished, sceneId, cursor } );
+		this.PostInternal( { type: UiMsg.LoadFinished, sceneId, cursor } );
 	}
 
 	public LoadFailed( sceneId: string, message: string ): void {
-		this.Post( { type: UiMsg.LoadFailed, sceneId, message } );
+		this.PostInternal( { type: UiMsg.LoadFailed, sceneId, message } );
 	}
 
 	public Toast( message: string ): void {
-		this.Post( { type: UiMsg.Toast, message } );
+		this.PostInternal( { type: UiMsg.Toast, message } );
 	}
 
 	/**
@@ -122,11 +122,11 @@ export class UiService {
 
 		if ( this._hudDirty ) {
 			this._hudDirty = false;
-			this.Post( { type: UiMsg.Hud, lines: [...this._hud.values()] } );
+			this.PostInternal( { type: UiMsg.Hud, lines: [...this._hud.values()] } );
 		}
 		if ( this._barsDirty ) {
 			this._barsDirty = false;
-			this.Post( { type: UiMsg.Bars, bars: [...this._bars.values()] } );
+			this.PostInternal( { type: UiMsg.Bars, bars: [...this._bars.values()] } );
 		}
 	}
 }

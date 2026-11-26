@@ -104,7 +104,7 @@ export class PluginManager {
 				);
 			}
 			else {
-				this.Enable( this._plugins.get( name )!, errors );
+				this.EnableInternal( this._plugins.get( name )!, errors );
 			}
 		}
 		for ( const plugin of this._enabled ) {
@@ -119,7 +119,7 @@ export class PluginManager {
 	 * Enables a plugin after what it needs; false (with the reason in errors)
 	 * when something it needs is missing.
 	 */
-	private Enable( plugin: PluginDescriptor, errors: string[] ): boolean {
+	private EnableInternal( plugin: PluginDescriptor, errors: string[] ): boolean {
 		if ( this.IsEnabled( plugin.Name ) ) {
 			return true;
 		}
@@ -137,7 +137,7 @@ export class PluginManager {
 				);
 				return false;
 			}
-			if ( !this.Enable( needed, errors ) ) {
+			if ( !this.EnableInternal( needed, errors ) ) {
 				return false;
 			}
 		}

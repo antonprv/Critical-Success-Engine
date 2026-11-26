@@ -49,7 +49,7 @@ export class CheatsService {
 	) {
 		_channels?.On(
 			CheatsChannel,
-			( payload ) => this.Receive( payload as CheatsMessage ),
+			( payload ) => this.ReceiveInternal( payload as CheatsMessage ),
 		);
 	}
 
@@ -69,11 +69,11 @@ export class CheatsService {
 		const key = name.toLowerCase();
 
 		this._cheats.set( key, { Name: name, Help: help, Run: run } );
-		this.Publish();
+		this.PublishInternal();
 		return () => {
 			if ( this._cheats.get( key )?.Run === run ) {
 				this._cheats.delete( key );
-				this.Publish();
+				this.PublishInternal();
 			}
 		};
 	}
@@ -102,7 +102,7 @@ export class CheatsService {
 		}
 	}
 
-	private Receive( message: CheatsMessage ): void {
+	private ReceiveInternal( message: CheatsMessage ): void {
 		if ( message.Op === "run" ) {
 			this._channels!.Post(
 				CheatsChannel,
@@ -115,11 +115,11 @@ export class CheatsService {
 		}
 		else if ( message.Op === "list" ) {
 			// the page (re)opened: it asks for the list
-			this.Publish();
+			this.PublishInternal();
 		}
 	}
 
-	private Publish(): void {
+	private PublishInternal(): void {
 		this._channels?.Post( CheatsChannel, {
 			Op: "list",
 			Commands: [...this._cheats.values()].map(

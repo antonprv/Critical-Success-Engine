@@ -267,7 +267,7 @@ export class EntityWorld {
 					continue;
 				}
 				component._awoken = true;
-				EntityWorld.Run( component, "Awake", ( c ) => c.Awake() );
+				EntityWorld.RunInternal( component, "Awake", ( c ) => c.Awake() );
 			}
 
 			while ( this._startQueue.length > 0
@@ -279,7 +279,7 @@ export class EntityWorld {
 				}
 				component._started = true;
 				this._hooked.fill( null );
-				EntityWorld.Run( component, "Start", ( c ) => c.Start() );
+				EntityWorld.RunInternal( component, "Start", ( c ) => c.Start() );
 			}
 		}
 	}
@@ -324,7 +324,7 @@ export class EntityWorld {
 	private TeardownInternal( entity: Entity ): void {
 		for ( const component of entity.Components ) {
 			if ( component._awoken ) {
-				EntityWorld.Run(
+				EntityWorld.RunInternal(
 					component,
 					"OnDestroy",
 					( c ) => c.OnDestroy(),
@@ -352,7 +352,7 @@ export class EntityWorld {
 			if ( !entity.Active || entity.IsDestroyed || !component.Enabled ) {
 				continue;
 			}
-			EntityWorld.Run( component, name, hook );
+			EntityWorld.RunInternal( component, name, hook );
 		}
 	}
 
@@ -402,10 +402,10 @@ export class EntityWorld {
 				continue;
 			}
 			if ( entity.Active ) {
-				EntityWorld.Run( component, "OnEnable", ( c ) => c.OnEnable() );
+				EntityWorld.RunInternal( component, "OnEnable", ( c ) => c.OnEnable() );
 			}
 			else {
-				EntityWorld.Run(
+				EntityWorld.RunInternal(
 					component,
 					"OnDisable",
 					( c ) => c.OnDisable(),
@@ -442,7 +442,7 @@ export class EntityWorld {
 				continue;
 			}
 			if ( isTrigger ) {
-				EntityWorld.Run(
+				EntityWorld.RunInternal(
 					component,
 					entered ? "OnTriggerEnter" : "OnTriggerExit",
 					( c ) => ( entered
@@ -450,7 +450,7 @@ export class EntityWorld {
 						: c.OnTriggerExit( other ) ),
 				);
 			} else {
-				EntityWorld.Run(
+				EntityWorld.RunInternal(
 					component,
 					entered ? "OnCollisionEnter" : "OnCollisionExit",
 					( c ) => ( entered
@@ -465,7 +465,7 @@ export class EntityWorld {
 	 * One throwing script must not take the whole frame (or the other scripts)
 	 * down with it.
 	 */
-	private static Run(
+	private static RunInternal(
 		component: Component,
 		hookName: string,
 		hook: Hook,

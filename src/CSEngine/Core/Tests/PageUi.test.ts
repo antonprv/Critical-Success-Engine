@@ -35,7 +35,7 @@ describe(
 				// This assertion needs the initial state regardless of test order.
 				vi.resetModules();
 				const { GetPageUi, LinkPageUi } = await import(
-					"../Source/Engine/Core/PageUi"
+					"../Source/Engine/Core/PageUi",
 				);
 				expect( GetPageUi() ).toBeNull();
 				const store = new UiStore();

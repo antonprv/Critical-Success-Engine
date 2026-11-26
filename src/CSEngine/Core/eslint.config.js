@@ -2,6 +2,9 @@ import cse from "@cse/eslint-plugin";
 import stylistic from "@stylistic/eslint-plugin";
 import jsonc from "eslint-plugin-jsonc";
 import tseslint from "typescript-eslint";
+import { fileURLToPath } from "node:url";
+
+const coreSource = fileURLToPath( new URL( "./Source/", import.meta.url ) );
 
 export default tseslint.config(
 	{
@@ -191,5 +194,9 @@ export default tseslint.config(
 				},
 			],
 		},
+	},
+	{
+		files: [[ "Source/**/*.{ts,js}", ( file ) => file.startsWith( coreSource ) ]],
+		rules: { "@cse/private-method-name": "error" },
 	},
 );

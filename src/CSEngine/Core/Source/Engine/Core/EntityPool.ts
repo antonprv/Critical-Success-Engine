@@ -77,7 +77,7 @@ export class EntityPool {
 			?? ( this.TotalCount < this._maxSize ? null : this.RecycleInternal() );
 
 		if ( !entity ) {
-			return this.Create( position, prepare );
+			return this.CreateInternal( position, prepare );
 		}
 
 		entity.Transform.Teleport( position );
@@ -113,7 +113,7 @@ export class EntityPool {
 		this._available.push( entity );
 	}
 
-	private Create(
+	private CreateInternal(
 		position: Vec3,
 		prepare?: ( entity: Entity ) => void,
 	): Entity {

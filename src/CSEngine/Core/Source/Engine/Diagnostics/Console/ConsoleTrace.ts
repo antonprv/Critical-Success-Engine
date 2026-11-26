@@ -73,7 +73,7 @@ export class ConsoleTrace {
 			return;
 		}
 		this._trace = {
-			Started: this.Clock(),
+			Started: this.ClockInternal(),
 			Bookmarks: [],
 			Purpose: purpose,
 		};
@@ -103,7 +103,7 @@ export class ConsoleTrace {
 		this._changed();
 		const threads = await this._host.Hub.StopTrace();
 		const capture: TraceCapture = {
-			Started: trace.Started, Ended: this.Clock(), Threads: threads,
+			Started: trace.Started, Ended: this.ClockInternal(), Threads: threads,
 			Bookmarks: trace.Bookmarks,
 		};
 
@@ -169,7 +169,7 @@ export class ConsoleTrace {
 		output.Log( "--- End" );
 	}
 
-	private Clock(): number {
+	private ClockInternal(): number {
 		return this._host.Clock?.() ?? Date.now();
 	}
 
@@ -178,7 +178,7 @@ export class ConsoleTrace {
 			output.Log( "Trace is not recording." );
 			return;
 		}
-		const seconds = ( ( this.Clock() - this._trace.Started ) / 1000 )
+		const seconds = ( ( this.ClockInternal() - this._trace.Started ) / 1000 )
 			.toFixed( 1 );
 
 		output.Log( `Trace recording for ${ seconds } s.` );
@@ -190,7 +190,7 @@ export class ConsoleTrace {
 			return;
 		}
 		this._trace.Bookmarks.push(
-			{ At: this.Clock(), Name: args.join( " " ) || "Bookmark" },
+			{ At: this.ClockInternal(), Name: args.join( " " ) || "Bookmark" },
 		);
 	}
 }

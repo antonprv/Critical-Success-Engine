@@ -75,7 +75,7 @@ export class CsrWorkerScene implements WorkerScene {
 		_renderer.Timer = this.Perf;
 		this._gpuTiming = new CsrGpuTiming( _renderer );
 		this._scheduler = new CsrFrameScheduler(
-			_renderer, this.Perf, this._gpuTiming, frame, () => this.Draw(),
+			_renderer, this.Perf, this._gpuTiming, frame, () => this.DrawInternal(),
 		);
 		this.InstanceUpload = _renderer.Backend === "WebGL1" ? null
 			: new GpuInstanceUpload( InstanceUploadKind( _renderer.Backend ) );
@@ -244,7 +244,7 @@ export class CsrWorkerScene implements WorkerScene {
 		this._scheduler.RunRenderLoop( beforeRender, afterRender );
 	}
 
-	private Draw(): void {
+	private DrawInternal(): void {
 		this._renderer.Render( this.Csr );
 		// One scene draw includes every SDF/grass/shadow pass. Warm-up does
 		// not reach this boundary, and failed draws retain the last history.

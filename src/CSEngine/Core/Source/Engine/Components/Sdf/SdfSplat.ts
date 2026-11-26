@@ -48,15 +48,15 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 	private _blob = 0;
 
 	public override Start(): void {
-		this.Show();
+		this.ShowInternal();
 	}
 
 	/** Taken out of a pool again: flying anew. */
 	public override OnEnable(): void {
-		this.Show();
+		this.ShowInternal();
 	}
 
-	private Show(): void {
+	private ShowInternal(): void {
 		if ( this._blob !== 0 ) {
 			return;
 		}
@@ -141,14 +141,14 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 
 	/** Back in a pool, or destroyed: no blob any more. */
 	public override OnDisable(): void {
-		this.Hide();
+		this.HideInternal();
 	}
 
 	public override OnDestroy(): void {
-		this.Hide();
+		this.HideInternal();
 	}
 
-	private Hide(): void {
+	private HideInternal(): void {
 		if ( this._blob !== 0 ) {
 			this.Engine.Sdf.RemoveDynamic( this._blob );
 			this._blob = 0;

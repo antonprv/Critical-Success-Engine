@@ -70,7 +70,7 @@ export class TransformStore implements PoseArrays {
 		const at = slot * PoseStride;
 
 		if ( at + PoseStride > this.Poses.length ) {
-			this.Grow();
+			this.GrowInternal();
 		}
 		this.Poses.fill( 0, at, at + 6 );
 		this.Poses[at + 6] = 1;
@@ -88,7 +88,7 @@ export class TransformStore implements PoseArrays {
 		this._free.push( slot );
 	}
 
-	private Grow(): void {
+	private GrowInternal(): void {
 		const poses = new Float64Array( this.Poses.length * 2 );
 		const sent = new Float64Array( this.Sent.length * 2 ).fill( NaN );
 		const interpolated = new Uint8Array( this.Interpolated.length * 2 );

@@ -160,7 +160,7 @@ export class Shooter extends Component {
 		const forward = camera.GetForwardDirection();
 		this._bullets ??= new EntityPool(
 			this.Engine.World,
-			Shooter.Bullet,
+			Shooter.BulletInternal,
 			{ MaxSize: this.MaxBullets },
 		);
 		this.ShotsFired++;
@@ -175,7 +175,7 @@ export class Shooter extends Component {
 		);
 	}
 
-	private static Bullet() {
+	private static BulletInternal() {
 		const shape = Shapes.Sphere( 0.1 );
 
 		return Ent( "Bullet", [

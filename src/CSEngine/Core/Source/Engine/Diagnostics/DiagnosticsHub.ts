@@ -73,7 +73,7 @@ export class DiagnosticsHub {
 
 	private ListenInternal( port: MessagePort ): void {
 		port.onmessage = ( event: MessageEvent<FromAgent> ) => (
-			this.Receive( event.data )
+			this.ReceiveInternal( event.data )
 		);
 		this._ports.push( port );
 		if ( this._statsOn ) {
@@ -124,7 +124,7 @@ export class DiagnosticsHub {
 		return memory;
 	}
 
-	private Receive( message: FromAgent ): void {
+	private ReceiveInternal( message: FromAgent ): void {
 		switch ( message.Op ) {
 			case "stats":
 				if ( this._statsOn ) {
