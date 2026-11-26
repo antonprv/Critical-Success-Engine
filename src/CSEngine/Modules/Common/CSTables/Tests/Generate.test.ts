@@ -17,6 +17,7 @@ import {
 } from "../Source/Build.ts";
 import { Severity } from "../Source/Format.ts";
 import { GenerateTypeScript, ShortKeys } from "../Source/Generate.ts";
+import { CSLocalization, CSTableDocument, Localization, TableDocument } from "../Source/Index.ts";
 import { Compile, ReadTables } from "../Source/Tables.ts";
 
 const Runtime = resolve( __dirname, "../Source/Index.ts" )
@@ -88,6 +89,9 @@ describe( "the generated code", () => {
 			) );
 			const { CSTables, CSTablesRuntime } = generated;
 
+			expect( CSLocalization ).toBe( Localization );
+			expect( CSTableDocument ).toBe( TableDocument );
+			expect( CSTablesRuntime ).toBeInstanceOf( CSLocalization );
 			expect( CSTables.UiNames.MenuTitle ).toBe( "Главное меню */" );
 			expect( CSTables.MenuTitle ).toBe( "Главное меню */" );
 			expect( CSTables.UiNames.Greeting( { name: "Аня" } ) )

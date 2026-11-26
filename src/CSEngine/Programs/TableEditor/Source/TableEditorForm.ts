@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Access, Accesses, Severity, TableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
+import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
 import { Form, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
 import { BridgeFileSystem, SolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
@@ -77,13 +77,13 @@ export class TableEditorForm extends Form {
 		const theme = ToolThemeIndex(this.Settings.Get("TableEditor.Theme", Themes.find((item) => item.Label === "Bootstrap (dark)")!.Label));
 		SetProgramTheme(Themes[theme]!.Theme);
 		this.BuildMenuInternal(theme);
-		const access = this.Widget<ComboBoxController<Access>>("AccessBox");
+		const access = this.Widget<ComboBoxController<ETableAccess>>("AccessBox");
 		access.Options.splice(0, access.Options.length, ...Accesses.map((a) => ({ Value: a, Label: a })));
 		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as MenuItem));
 		this.On("SaveHotkey", "click", () => void this.GuardInternal(() => this.Save()));
 		this.On("UndoHotkey", "click", () => this.StepInternal(() => this.Session!.Undo()));
 		this.On("RedoHotkey", "click", () => this.StepInternal(() => this.Session!.Redo()));
-		this.On("AccessBox", "change", (_index, value) => this.StepInternal(() => this.Session!.SetAccess(value as Access)));
+		this.On("AccessBox", "change", (_index, value) => this.StepInternal(() => this.Session!.SetAccess(value as ETableAccess)));
 		this.On("FilterBox", "change", (_index, value) => this.Grid.SetRowFilter(Filters[value as RowFilter]));
 		this.On("SearchBox", "change", (text) => this.Grid.SetFilter(String(text)));
 		this.On("TabsBox", "change", (_index, path) => void this.GuardInternal(() => this.OpenTable(path as string)));
@@ -234,7 +234,7 @@ export class TableEditorForm extends Form {
 		if (!this.Session) return;
 		await this.Session.Save();
 		this.Update();
-		const errors = this.Problems.filter((p) => p.Severity === Severity.Error).length;
+		const errors = this.Problems.filter((p) => p.Severity === ETableSeverity.Error).length;
 		this.StatusInternal(errors === 0 && this.Problems.length === 0 ? CSTables.Editor.Saved({ path: this.Root ?? "" }) : CSTables.Editor.SavedProblems(this.Problems.length));
 	}
 
@@ -252,7 +252,7 @@ export class TableEditorForm extends Form {
 	/** Shows a problem: its table open, its row selected. */
 	public async GoTo(problem: Diagnostic): Promise<void> {
 		await this.OpenTable(problem.File);
-		const entry = TableDocument.Parse(this.Session!.Current!.Text).Entries.find((e) => e.Line === problem.Line);
+		const entry = CSTableDocument.Parse(this.Session!.Current!.Text).Entries.find((e) => e.Line === problem.Line);
 		if (entry) this.Grid.Reveal(RowId(entry.Key, entry.Plural));
 	}
 
@@ -267,9 +267,9 @@ export class TableEditorForm extends Form {
 		tabs.Options.splice(0, tabs.Options.length, ...(session?.Open ?? []).map((t) => ({ Value: t.Path, Label: t.Dirty ? `${t.Path} *` : t.Path })));
 		const current = session?.Current ?? null;
 		if (current) tabs.Choose(session!.Open.indexOf(current));
-		const access = this.Widget<ComboBoxController<Access>>("AccessBox");
+		const access = this.Widget<ComboBoxController<ETableAccess>>("AccessBox");
 		if (current) access.Choose(Accesses.indexOf(session!.Access));
-		this.Widget<ListViewController<{ text: string; }>>("Problems").SetItems(this.Problems.map((p) => ({ text: `${p.Severity === Severity.Error ? "✖" : "⚠"} ${p.Code} ${p.File}${p.Line > 0 ? `(${p.Line})` : ""}: ${p.Message}` })));
+		this.Widget<ListViewController<{ text: string; }>>("Problems").SetItems(this.Problems.map((p) => ({ text: `${p.Severity === ETableSeverity.Error ? "✖" : "⚠"} ${p.Code} ${p.File}${p.Line > 0 ? `(${p.Line})` : ""}: ${p.Message}` })));
 		for (const name of ["SaveHotkey", "AccessBox", "CloseTabButton", "Grid"]) this.Widget<{ SetEnabled(enabled: boolean): void; }>(name).SetEnabled(current !== null);
 		this.Widget<{ SetEnabled(enabled: boolean): void; }>("UndoHotkey").SetEnabled(current?.CanUndo === true);
 		this.Widget<{ SetEnabled(enabled: boolean): void; }>("RedoHotkey").SetEnabled(current?.CanRedo === true);

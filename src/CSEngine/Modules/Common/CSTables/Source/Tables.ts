@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	Access,
+	ETableAccess,
 	IsKey,
 	PluralCategories,
-	Severity,
-	TableDocument,
+	ETableSeverity,
+	CSTableDocument,
 	type FTableDiagnostic,
 	type FPluralCategory,
 } from "./Format.ts";
@@ -62,7 +62,7 @@ export interface FTableSource {
 
 export interface FLanguageTable {
 	File: string;
-	Document: TableDocument;
+	Document: CSTableDocument;
 }
 
 export interface FTableGroup {
@@ -70,7 +70,7 @@ export interface FTableGroup {
 	Base: FLanguageTable;
 	/** The translations, by language code. */
 	Languages: Map<string, FLanguageTable>;
-	Access: Access;
+	Access: ETableAccess
 }
 
 export interface FTables {
@@ -80,7 +80,7 @@ export interface FTables {
 }
 
 const Problem = (
-	severity: Severity,
+	severity: ETableSeverity,
 	code: string,
 	file: string,
 	line: number,
@@ -119,7 +119,7 @@ export function ReadTables(
 		if ( !IsKey( name.Table ) ) {
 			diagnostics.push(
 				Problem(
-					Severity.Error,
+					ETableSeverity.Error,
 					"CST030",
 					source.File,
 					0,
@@ -132,7 +132,7 @@ export function ReadTables(
 		if ( name.Language !== null && !LanguageCode.test( name.Language ) ) {
 			diagnostics.push(
 				Problem(
-					Severity.Error,
+					ETableSeverity.Error,
 					"CST034",
 					source.File,
 					0,
@@ -142,7 +142,7 @@ export function ReadTables(
 			);
 			continue;
 		}
-		const document = TableDocument.Parse( source.Text, source.File );
+		const document = CSTableDocument.Parse( source.Text, source.File );
 
 		diagnostics.push( ...document.Problems );
 		const group = groups.get( name.Table )
@@ -157,7 +157,7 @@ export function ReadTables(
 		if ( taken ) {
 			diagnostics.push(
 				Problem(
-					Severity.Error,
+					ETableSeverity.Error,
 					"CST031",
 					source.File,
 					0,
@@ -181,7 +181,7 @@ export function ReadTables(
 			for ( const table of group.Languages.values() ) {
 				diagnostics.push(
 					Problem(
-						Severity.Error,
+						ETableSeverity.Error,
 						"CST032",
 						table.File,
 						0,
@@ -240,7 +240,7 @@ function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 
 			diagnostics.push(
 				Problem(
-					Severity.Error,
+					ETableSeverity.Error,
 					"CST010",
 					table.File,
 					entry.Line,
@@ -252,7 +252,7 @@ function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 		if ( ( entry.Plural !== null ) !== key.Plural ) {
 			diagnostics.push(
 				Problem(
-					Severity.Error,
+					ETableSeverity.Error,
 					"CST014",
 					table.File,
 					entry.Line,
@@ -265,7 +265,7 @@ function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 		if ( entry.Value.trim() === "" ) {
 			diagnostics.push(
 				Problem(
-					Severity.Warning,
+					ETableSeverity.Warning,
 					"CST012",
 					table.File,
 					entry.Line,
@@ -276,7 +276,7 @@ function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 		if ( HasStrayBrace( entry.Value ) ) {
 			diagnostics.push(
 				Problem(
-					Severity.Warning,
+					ETableSeverity.Warning,
 					"CST011",
 					table.File,
 					entry.Line,
@@ -291,7 +291,7 @@ function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 			&& !form.Values.has( "other" ) ) {
 			diagnostics.push(
 				Problem(
-					Severity.Error,
+					ETableSeverity.Error,
 					"CST013",
 					table.File,
 					form.Line,
@@ -326,7 +326,7 @@ export function Check( group: FTableGroup ): FTableDiagnostic[] {
 			if ( !translated ) {
 				diagnostics.push(
 					Problem(
-						Severity.Warning,
+						ETableSeverity.Warning,
 						"CST020",
 						table.File,
 						0,
@@ -338,7 +338,7 @@ export function Check( group: FTableGroup ): FTableDiagnostic[] {
 			if ( translated.Plural !== form.Plural ) {
 				diagnostics.push(
 					Problem(
-						Severity.Warning,
+						ETableSeverity.Warning,
 						"CST023",
 						table.File,
 						translated.Line,
@@ -351,7 +351,7 @@ export function Check( group: FTableGroup ): FTableDiagnostic[] {
 			if ( ArgumentsOf( translated ) !== ArgumentsOf( form ) ) {
 				diagnostics.push(
 					Problem(
-						Severity.Warning,
+						ETableSeverity.Warning,
 						"CST022",
 						table.File,
 						translated.Line,
@@ -366,7 +366,7 @@ export function Check( group: FTableGroup ): FTableDiagnostic[] {
 			if ( !base.has( key ) ) {
 				diagnostics.push(
 					Problem(
-						Severity.Warning,
+						ETableSeverity.Warning,
 						"CST021",
 						table.File,
 						form.Line,
@@ -388,7 +388,7 @@ export function SharedKeys( groups: readonly FTableGroup[] ): Set<string> {
 	const seen = new Map<string, number>();
 
 	for ( const group of groups ) {
-		if ( group.Access === Access.None ) {
+		if ( group.Access === ETableAccess.None ) {
 			continue;
 		}
 		for ( const key of group.Base.Document.Keys ) {
@@ -410,7 +410,7 @@ function Collisions( groups: readonly FTableGroup[] ): FTableDiagnostic[] {
 	const out: FTableDiagnostic[] = [];
 
 	for ( const group of groups ) {
-		if ( group.Access === Access.None ) {
+		if ( group.Access === ETableAccess.None ) {
 			continue;
 		}
 		for ( const key of group.Base.Document.Keys ) {
@@ -421,7 +421,7 @@ function Collisions( groups: readonly FTableGroup[] ): FTableDiagnostic[] {
 			if ( shared.has( key ) ) {
 				out.push(
 					Problem(
-						Severity.Warning,
+						ETableSeverity.Warning,
 						"CST033",
 						group.Base.File,
 						line,
@@ -433,7 +433,7 @@ function Collisions( groups: readonly FTableGroup[] ): FTableDiagnostic[] {
 			else if ( tables.has( key ) ) {
 				out.push(
 					Problem(
-						Severity.Warning,
+						ETableSeverity.Warning,
 						"CST035",
 						group.Base.File,
 						line,
@@ -460,7 +460,7 @@ export interface FCompiledKey {
 	Key: string;
 	Arguments: string[];
 	Plural: boolean;
-	Access: Access;
+	Access: ETableAccess
 }
 
 /**
@@ -582,7 +582,7 @@ export function Report( tables: FTables, compiled: FCompiledTables ): string {
 		( d ) => d.Code === "CST021",
 	).length;
 	const errors = tables.Diagnostics.filter(
-		( d ) => d.Severity === Severity.Error,
+		( d ) => d.Severity === ETableSeverity.Error,
 	).length;
 	const warnings = tables.Diagnostics.length - errors;
 

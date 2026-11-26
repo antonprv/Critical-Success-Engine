@@ -329,3 +329,5 @@ export type { FLanguageSource as LanguageSource };
 
 /** @deprecated Use ILanguageMemory. */
 export type { ILanguageMemory as LanguageMemory };
+
+export { Localization as CSLocalization };

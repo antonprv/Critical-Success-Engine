@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Access } from "./Format.ts";
+import { ETableAccess } from "./Format.ts";
 import type { FCompiledKey, FCompiledTables, FCompiledValue } from "./Tables.ts";
 
 /**
@@ -65,7 +65,7 @@ function Member(
 	value: FCompiledValue,
 	indent: string,
 ): string {
-	const internal = key.Access === Access.Internal ? " @internal" : "";
+	const internal = key.Access === ETableAccess.Internal ? " @internal" : "";
 	const head = `${ indent }/** ${ Doc( value ) }${ internal } */\n`
 		+ `${ indent }${ Property( key.Key ) }`;
 	const Shape = ( names: string[] ): string => names
@@ -105,7 +105,7 @@ function Member(
  * table's name.
  */
 export function ShortKeys( compiled: FCompiledTables ): Set<string> {
-	const keys = compiled.Keys.filter( ( key ) => key.Access !== Access.None );
+	const keys = compiled.Keys.filter( ( key ) => key.Access !== ETableAccess.None );
 	const tables = new Set( keys.map( ( key ) => key.Table ) );
 	const counts = new Map<string, number>();
 
@@ -141,7 +141,7 @@ export function GenerateTypeScript(
 	const files: Record<string, string> = {};
 	const base = compiled.BaseLanguage;
 	const ids = compiled.Keys.map( ( key, id ) => ( { Key: key, Id: id } ) )
-		.filter( ( { Key } ) => Key.Access !== Access.None );
+		.filter( ( { Key } ) => Key.Access !== ETableAccess.None );
 	const tables = [ ...new Set( ids.map( ( { Key } ) => Key.Table ) ) ];
 	const ModuleName = ( language: string ): string => `CSTables.${ language }`;
 	let text = Header;

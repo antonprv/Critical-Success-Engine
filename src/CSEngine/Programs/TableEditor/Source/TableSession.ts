@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	Access, Accesses, Compile, GenerateTypeScript, IsKey, ParseTableName, PluralCategories, ReadTables, Severity, ShortKeys, TableDocument, TableExtension, TableFileName,
+	ETableAccess, Accesses, Compile, GenerateTypeScript, IsKey, ParseTableName, PluralCategories, ReadTables, ETableSeverity, ShortKeys, CSTableDocument, TableExtension, TableFileName,
 	type FTableDiagnostic, type FPluralCategory,
 } from "@cse/cstables";
 import type { IProjectFileSystem } from "@cse/solution";
@@ -35,7 +35,7 @@ export class TableError extends Error {}
 
 /** One open table: its document, what was last read or saved, its undo and redo. */
 export class OpenTable {
-	public Document: TableDocument;
+	public Document: CSTableDocument;
 	/** The text on disk when it was opened or last saved. */
 	public Saved: string;
 	/** Changed on disk while it had unsaved edits: the editor asks which one wins. */
@@ -44,7 +44,7 @@ export class OpenTable {
 	private readonly _redo: string[] = [];
 
 	public constructor(public readonly Path: string, text: string) {
-		this.Document = TableDocument.Parse(text, Path);
+		this.Document = CSTableDocument.Parse(text, Path);
 		this.Saved = text;
 	}
 
@@ -56,7 +56,7 @@ export class OpenTable {
 	public get Name(): { Table: string; Language: string | null; } { return ParseTableName(this.Path.slice(this.Path.lastIndexOf("/") + 1))!; }
 
 	/** Runs an edit, keeping the text before it for Undo; an edit that changes nothing leaves no step. */
-	public Change(edit: (document: TableDocument) => void): void {
+	public Change(edit: (document: CSTableDocument) => void): void {
 		const before = this.Text;
 		edit(this.Document);
 		if (this.Text === before) return;
@@ -68,19 +68,19 @@ export class OpenTable {
 		const text = this._undo.pop();
 		if (text === undefined) return;
 		this._redo.push(this.Text);
-		this.Document = TableDocument.Parse(text, this.Path);
+		this.Document = CSTableDocument.Parse(text, this.Path);
 	}
 
 	public Redo(): void {
 		const text = this._redo.pop();
 		if (text === undefined) return;
 		this._undo.push(this.Text);
-		this.Document = TableDocument.Parse(text, this.Path);
+		this.Document = CSTableDocument.Parse(text, this.Path);
 	}
 
 	/** Takes the text on disk (changed outside): the edits are dropped, the history too. */
 	public Reload(text: string): void {
-		this.Document = TableDocument.Parse(text, this.Path);
+		this.Document = CSTableDocument.Parse(text, this.Path);
 		this.Saved = text;
 		this.Conflict = false;
 		this._undo.length = 0;
@@ -166,27 +166,27 @@ export class TableSession {
 		const table = this.Current;
 		if (!table) return [];
 		const marks = this.MarksInternal(table, diagnostics);
-		const savedKeys = new Set(TableDocument.Parse(table.Saved).Entries.map((entry) => `${RowId(entry.Key, entry.Plural)}=${entry.Value}`));
+		const savedKeys = new Set(CSTableDocument.Parse(table.Saved).Entries.map((entry) => `${RowId(entry.Key, entry.Plural)}=${entry.Value}`));
 		return table.Document.Entries.map((entry) => {
 			const id = RowId(entry.Key, entry.Plural);
 			const mark = marks.get(entry.Key);
 			return {
 				Id: id,
 				Cells: { Name: id, Value: entry.Value, Comment: table.Document.Comment(entry.Key) ?? "" },
-				...(mark === Severity.Error ? { Error: true } : mark === Severity.Warning ? { Warning: true } : {}),
+				...(mark === ETableSeverity.Error ? { Error: true } : mark === ETableSeverity.Warning ? { Warning: true } : {}),
 				...(savedKeys.has(`${id}=${entry.Value}`) ? {} : { Modified: true }),
 			};
 		});
 	}
 
 	/** The worst problem of each key of a table. */
-	private MarksInternal(table: OpenTable, diagnostics: readonly FTableDiagnostic[]): Map<string, Severity> {
-		const lines = new Map(TableDocument.Parse(table.Text).Entries.map((entry) => [entry.Line, entry.Key]));
-		const marks = new Map<string, Severity>();
+	private MarksInternal(table: OpenTable, diagnostics: readonly FTableDiagnostic[]): Map<string, ETableSeverity> {
+		const lines = new Map(CSTableDocument.Parse(table.Text).Entries.map((entry) => [entry.Line, entry.Key]));
+		const marks = new Map<string, ETableSeverity>();
 		for (const diagnostic of diagnostics) {
 			if (diagnostic.File !== table.Path) continue;
 			const key = lines.get(diagnostic.Line);
-			if (key === undefined || marks.get(key) === Severity.Error) continue;
+			if (key === undefined || marks.get(key) === ETableSeverity.Error) continue;
 			marks.set(key, diagnostic.Severity);
 		}
 		return marks;
@@ -277,13 +277,13 @@ export class TableSession {
 	}
 
 	/** The table's access (the Access Modifier of Visual Studio's resource editor). */
-	public get Access(): Access {
-		return this.Current?.Document.Access ?? Access.Public;
+	public get Access(): ETableAccess {
+		return this.Current?.Document.Access ?? ETableAccess.Public;
 	}
 
-	public SetAccess(access: Access): void {
+	public SetAccess(access: ETableAccess): void {
 		if (!Accesses.includes(access)) throw new TableError(`${access} is not an access (${Accesses.join(", ")})`);
-		this.RequiredInternal().Change((document) => document.SetDirective("access", access === Access.Public ? null : access));
+		this.RequiredInternal().Change((document) => document.SetDirective("access", access === ETableAccess.Public ? null : access));
 	}
 
 	//#endregion
@@ -314,7 +314,7 @@ export class TableSession {
 			table.Conflict = false;
 		}
 		const read = ReadTables(this.Sources(), this._base);
-		if (!this._generate || read.Diagnostics.some((d) => d.Severity === Severity.Error) || read.Groups.length === 0) return read.Diagnostics;
+		if (!this._generate || read.Diagnostics.some((d) => d.Severity === ETableSeverity.Error) || read.Groups.length === 0) return read.Diagnostics;
 		const compiled = Compile(read);
 		for (const [name, text] of Object.entries(GenerateTypeScript(compiled, ShortKeys(compiled)).Files)) {
 			const file = `${Generated}/${name}`;

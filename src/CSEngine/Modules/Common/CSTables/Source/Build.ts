@@ -9,7 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { Severity, type FTableDiagnostic } from "./Format.ts";
+import { ETableSeverity, type FTableDiagnostic } from "./Format.ts";
 import { GenerateTypeScript, ShortKeys } from "./Generate.ts";
 import {
 	Compile,
@@ -95,7 +95,7 @@ export function BuildTables( options: FCSTablesBuildOptions ): FCSTablesBuildRes
 	);
 	const compiled = Compile( tables );
 	const errors = tables.Diagnostics.some(
-		( d ) => d.Severity === Severity.Error
+		( d ) => d.Severity === ETableSeverity.Error
 			|| options.WarningsAsErrors === true,
 	);
 	const written: string[] = [];
@@ -137,7 +137,7 @@ export function BuildTables( options: FCSTablesBuildOptions ): FCSTablesBuildRes
  */
 export function FormatDiagnostic( diagnostic: FTableDiagnostic ): string {
 	const at = diagnostic.Line > 0 ? `(${ diagnostic.Line })` : "";
-	const kind = diagnostic.Severity === Severity.Error ? "error" : "warning";
+	const kind = diagnostic.Severity === ETableSeverity.Error ? "error" : "warning";
 
 	return `${ diagnostic.File }${ at }: ${ kind } ${ diagnostic.Code }: `
 		+ diagnostic.Message;
@@ -175,7 +175,7 @@ export function CSTablesPlugin( options: FCSTablesBuildOptions ) {
 
 		for ( const diagnostic of result.Diagnostics ) {
 			( diagnostic.Severity
-			=== Severity.Error ? log : warn )( FormatDiagnostic( diagnostic ) );
+			=== ETableSeverity.Error ? log : warn )( FormatDiagnostic( diagnostic ) );
 		}
 		return result;
 	};
@@ -190,7 +190,7 @@ export function CSTablesPlugin( options: FCSTablesBuildOptions ) {
 
 			if ( !result.Ok ) {
 				const failing = result.Diagnostics.filter(
-					( d ) => d.Severity === Severity.Error
+					( d ) => d.Severity === ETableSeverity.Error
 						|| options.WarningsAsErrors === true,
 				);
 

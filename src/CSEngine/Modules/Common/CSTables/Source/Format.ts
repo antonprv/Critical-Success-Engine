@@ -23,7 +23,7 @@
  * so a table saved by the editor changes only what was edited.
  */
 
-export const enum LineKind {
+export const enum ETableLineKind {
 	Blank = "Blank",
 	Comment = "Comment",
 	Directive = "Directive",
@@ -44,26 +44,26 @@ export const PluralCategories = [
 export type FPluralCategory = typeof PluralCategories[number];
 
 export interface FBlankLine {
-	Kind: LineKind.Blank;
+	Kind: ETableLineKind.Blank;
 	Raw: string;
 }
 
 export interface FCommentLine {
-	Kind: LineKind.Comment;
+	Kind: ETableLineKind.Comment;
 	Raw: string;
 	/** The text after `#` (one space after it dropped). */
 	Text: string;
 }
 
 export interface FDirectiveLine {
-	Kind: LineKind.Directive;
+	Kind: ETableLineKind.Directive;
 	Raw: string;
 	Name: string;
 	Value: string;
 }
 
 export interface FEntryLine {
-	Kind: LineKind.Entry;
+	Kind: ETableLineKind.Entry;
 	/**
 	 * The entry's lines as written (a multi-line value spans several); null
 	 * once edited (written anew).
@@ -78,7 +78,7 @@ export interface FEntryLine {
 }
 
 export interface FInvalidLine {
-	Kind: LineKind.Invalid;
+	Kind: ETableLineKind.Invalid;
 	Raw: string;
 }
 
@@ -88,7 +88,7 @@ export type FTableLine = FBlankLine
 	| FEntryLine
 	| FInvalidLine;
 
-export const enum Severity {
+export const enum ETableSeverity {
 	Error = "Error",
 	Warning = "Warning",
 }
@@ -97,7 +97,7 @@ export const enum Severity {
  * A problem found in a table, at its line (1-based; 0: the table as a whole).
  */
 export interface FTableDiagnostic {
-	Severity: Severity;
+	Severity: ETableSeverity;
 	Code: string;
 	Message: string;
 	File: string;
@@ -108,17 +108,17 @@ export interface FTableDiagnostic {
  * Who the generated code is for (the editor's Access Modifier, as in Visual
  * Studio's resource editor).
  */
-export const enum Access {
+export const enum ETableAccess {
 	Public = "public",
 	Internal = "internal",
 	/** No code: the table is only data (looked up by name at run time). */
 	None = "none",
 }
 
-export const Accesses: readonly Access[] = [
-	Access.Public,
-	Access.Internal,
-	Access.None,
+export const Accesses: readonly ETableAccess[] = [
+	ETableAccess.Public,
+	ETableAccess.Internal,
+	ETableAccess.None,
 ];
 
 const KeyPattern = /^([A-Za-z_][A-Za-z0-9_]*)(?:\[([a-z]+)\])?$/;
@@ -224,7 +224,7 @@ export class TableDocument {
 		): void => {
 			problems.push(
 				{
-					Severity: Severity.Error,
+					Severity: ETableSeverity.Error,
 					Code: code,
 					Message: message,
 					File: file,
@@ -238,13 +238,13 @@ export class TableDocument {
 			const trimmed = line.trim();
 
 			if ( trimmed === "" ) {
-				lines.push( { Kind: LineKind.Blank, Raw: line } );
+				lines.push( { Kind: ETableLineKind.Blank, Raw: line } );
 				continue;
 			}
 			if ( trimmed.startsWith( "#" ) ) {
 				lines.push(
 					{
-						Kind: LineKind.Comment,
+						Kind: ETableLineKind.Comment,
 						Raw: line,
 						Text: trimmed.slice( 1 ).replace( /^ /, "" ),
 					},
@@ -257,7 +257,7 @@ export class TableDocument {
 				if ( match ) {
 					lines.push(
 						{
-							Kind: LineKind.Directive,
+							Kind: ETableLineKind.Directive,
 							Raw: line,
 							Name: match[1]!,
 							Value: match[2]!.trim(),
@@ -271,7 +271,7 @@ export class TableDocument {
 			const key = KeyPattern.exec( name );
 
 			if ( equals < 0 || !key ) {
-				lines.push( { Kind: LineKind.Invalid, Raw: line } );
+				lines.push( { Kind: ETableLineKind.Invalid, Raw: line } );
 				problem(
 					index + 1,
 					equals < 0 ? "CST001" : "CST002",
@@ -289,7 +289,7 @@ export class TableDocument {
 				&& !( PluralCategories as readonly string[] ).includes(
 					plural,
 				) ) {
-				lines.push( { Kind: LineKind.Invalid, Raw: line } );
+				lines.push( { Kind: ETableLineKind.Invalid, Raw: line } );
 				problem(
 					index + 1,
 					"CST003",
@@ -328,7 +328,7 @@ export class TableDocument {
 				value = Unescape( rest );
 			}
 			lines.push( {
-				Kind: LineKind.Entry,
+				Kind: ETableLineKind.Entry,
 				Raw: raw.slice( start, Math.min( index, raw.length - 1 ) + 1 )
 					.join( newline ),
 				Key: key[1]!,
@@ -347,7 +347,7 @@ export class TableDocument {
 	/** Every entry, in the file's order. */
 	public get Entries(): FEntryLine[] {
 		return this.Lines.filter(
-			( line ): line is FEntryLine => line.Kind === LineKind.Entry,
+			( line ): line is FEntryLine => line.Kind === ETableLineKind.Entry,
 		);
 	}
 
@@ -357,17 +357,17 @@ export class TableDocument {
 	}
 
 	/** The table's access (`@access`); public when it doesn't say. */
-	public get Access(): Access {
+	public get Access(): ETableAccess {
 		const value = this.Directive( "access" );
 
 		return ( Accesses as readonly string[] ).includes( value ?? "" )
-			? value as Access
-			: Access.Public;
+			? value as ETableAccess
+			: ETableAccess.Public;
 	}
 
 	public Directive( name: string ): string | null {
 		const line = this.Lines.find(
-			( l ): l is FDirectiveLine => l.Kind === LineKind.Directive
+			( l ): l is FDirectiveLine => l.Kind === ETableLineKind.Directive
 				&& l.Name === name,
 		);
 
@@ -388,7 +388,7 @@ export class TableDocument {
 	 */
 	public Comment( key: string ): string | null {
 		const index = this.Lines.findIndex(
-			( line ) => line.Kind === LineKind.Entry && line.Key === key,
+			( line ) => line.Kind === ETableLineKind.Entry && line.Key === key,
 		);
 
 		if ( index < 0 ) {
@@ -397,7 +397,7 @@ export class TableDocument {
 		const texts: string[] = [];
 
 		for ( let at = index - 1; at >= 0
-			&& this.Lines[at]!.Kind === LineKind.Comment; at-- ) {
+			&& this.Lines[at]!.Kind === ETableLineKind.Comment; at-- ) {
 			texts.unshift(
 				( this.Lines[at] as FCommentLine ).Text,
 			);
@@ -427,7 +427,7 @@ export class TableDocument {
 			return;
 		}
 		const fresh: FEntryLine = {
-			Kind: LineKind.Entry,
+			Kind: ETableLineKind.Entry,
 			Raw: null,
 			Key: key,
 			Plural: plural,
@@ -439,7 +439,7 @@ export class TableDocument {
 		for ( let at = 0; at < this.Lines.length; at++ ) {
 			const line = this.Lines[at]!;
 
-			if ( line.Kind === LineKind.Entry && line.Key === key ) {
+			if ( line.Kind === ETableLineKind.Entry && line.Key === key ) {
 				last = at + 1;
 			}
 		}
@@ -452,7 +452,7 @@ export class TableDocument {
 		for ( let index = this.Lines.length - 1; index >= 0; index-- ) {
 			const line = this.Lines[index]!;
 
-			if ( line.Kind === LineKind.Entry
+			if ( line.Kind === ETableLineKind.Entry
 				&& line.Key === key ) {
 				this.Lines.splice( index, 1 );
 			}
@@ -473,7 +473,7 @@ export class TableDocument {
 	/** Replaces the key's comment (null or "": removes it). */
 	public SetComment( key: string, comment: string | null ): void {
 		const index = this.Lines.findIndex(
-			( line ) => line.Kind === LineKind.Entry && line.Key === key,
+			( line ) => line.Kind === ETableLineKind.Entry && line.Key === key,
 		);
 
 		if ( index < 0 ) {
@@ -482,13 +482,13 @@ export class TableDocument {
 		let first = index;
 
 		while ( first > 0
-			&& this.Lines[first - 1]!.Kind === LineKind.Comment ) {
+			&& this.Lines[first - 1]!.Kind === ETableLineKind.Comment ) {
 			first--;
 		}
 		const lines: FCommentLine[] = comment ? comment.split( "\n" )
 			.map(
 				( text ) => ( {
-					Kind: LineKind.Comment,
+					Kind: ETableLineKind.Comment,
 					Raw: text === "" ? "#" : `# ${ text }`,
 					Text: text,
 				} ),
@@ -500,12 +500,12 @@ export class TableDocument {
 	/** Sets a directive (null: removes it); a new one goes on top. */
 	public SetDirective( name: string, value: string | null ): void {
 		const index = this.Lines.findIndex(
-			( line ) => line.Kind === LineKind.Directive && line.Name === name,
+			( line ) => line.Kind === ETableLineKind.Directive && line.Name === name,
 		);
 		const line: FDirectiveLine | null = value === null
 			? null
 			: {
-				Kind: LineKind.Directive,
+				Kind: ETableLineKind.Directive,
 				Raw: `@${ name } ${ value }`,
 				Name: name,
 				Value: value,
@@ -556,7 +556,7 @@ export class TableDocument {
 		const out: string[] = [];
 
 		for ( const line of this.Lines ) {
-			if ( line.Kind !== LineKind.Entry || line.Raw !== null ) {
+			if ( line.Kind !== ETableLineKind.Entry || line.Raw !== null ) {
 				out.push( ( line as { Raw: string; } ).Raw );
 				continue;
 			}
@@ -581,7 +581,7 @@ export class TableDocument {
 	 */
 	private BlockInternal( key: string ): FTableLine[] {
 		const index = this.Lines.findIndex(
-			( line ) => line.Kind === LineKind.Entry && line.Key === key,
+			( line ) => line.Kind === ETableLineKind.Entry && line.Key === key,
 		);
 
 		if ( index < 0 ) {
@@ -591,10 +591,10 @@ export class TableDocument {
 		let last = index;
 
 		while ( first > 0
-			&& this.Lines[first - 1]!.Kind === LineKind.Comment ) {
+			&& this.Lines[first - 1]!.Kind === ETableLineKind.Comment ) {
 			first--;
 		}
-		for ( let next = this.Lines[last + 1]; next?.Kind === LineKind.Entry
+		for ( let next = this.Lines[last + 1]; next?.Kind === ETableLineKind.Entry
 			&& next.Key === key; next = this.Lines[last + 1] ) {
 			last++;
 		}
@@ -625,3 +625,14 @@ export type { FPluralCategory as PluralCategory };
 
 /** @deprecated Use FTableDiagnostic. */
 export type { FTableDiagnostic as Diagnostic };
+
+/** @deprecated Use ETableAccess. */
+export { ETableAccess as Access };
+
+/** @deprecated Use ETableLineKind. */
+export { ETableLineKind as LineKind };
+
+/** @deprecated Use ETableSeverity. */
+export { ETableSeverity as Severity };
+
+export { TableDocument as CSTableDocument };
