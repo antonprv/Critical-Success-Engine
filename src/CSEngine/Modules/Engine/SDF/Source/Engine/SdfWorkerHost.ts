@@ -129,7 +129,7 @@ export class SdfWorkerHost {
 		this._pump = setTimeout( () => {
 			this._pump = null;
 			if ( this._loaded?.Epoch === epoch ) {
-				this.Tick( {
+				this.TickInternal( {
 					Type: "tick", Focus: this._focus,
 					Delta: null, Dynamic: null,
 				} );
@@ -166,7 +166,7 @@ export class SdfWorkerHost {
 	public async HandleGameLogic( message: ToSdfWorker ): Promise<void> {
 		switch ( message.Type ) {
 			case "load":
-				await this.Load( message.Epoch, message.Scene );
+				await this.LoadInternal( message.Epoch, message.Scene );
 				break;
 			case "set-paused":
 				this._paused = message.Paused;
@@ -183,7 +183,7 @@ export class SdfWorkerHost {
 				break;
 			case "tick":
 				if ( this._loaded?.Epoch === this._epoch ) {
-					this.Tick( message );
+					this.TickInternal( message );
 				} else if ( this._loading ) {
 					// (while a world loads; with none, nothing is kept - a
 					// scene without SDF would pile up a tick a frame)
@@ -231,7 +231,7 @@ export class SdfWorkerHost {
 		}
 	}
 
-	private async Load(
+	private async LoadInternal(
 		epoch: number,
 		scene: SdfSceneDescriptor | null,
 	): Promise<void> {
@@ -274,7 +274,7 @@ export class SdfWorkerHost {
 		let base: SdfFoldBase;
 
 		try {
-			base = await this.Base( scene );
+			base = await this.BaseInternal( scene );
 		} catch ( error ) {
 			this._ports.ToGameLogic( {
 				Type: "loaded",
@@ -339,7 +339,7 @@ export class SdfWorkerHost {
 			Start: place ? start : null,
 		} );
 		for ( const tick of this._waiting.splice( 0 ) ) {
-			this.Tick( tick );
+			this.TickInternal( tick );
 		}
 		this._loading = false;
 		this.SchedulePumpInternal( epoch );
@@ -399,7 +399,7 @@ export class SdfWorkerHost {
 		}, [ part.Data.buffer as ArrayBuffer ] );
 	}
 
-	private async Base( scene: SdfSceneDescriptor ): Promise<SdfFoldBase> {
+	private async BaseInternal( scene: SdfSceneDescriptor ): Promise<SdfFoldBase> {
 		if ( "Analytic" in scene.Base ) {
 			return new SdfSparseLayer(
 				scene.Base.Analytic,
@@ -429,7 +429,7 @@ export class SdfWorkerHost {
 		);
 	}
 
-	private Tick( message: Extract<ToSdfWorker, { Type: "tick"; }> ): void {
+	private TickInternal( message: Extract<ToSdfWorker, { Type: "tick"; }> ): void {
 		const loaded = this._loaded!;
 		const { World: world, Pool: pool, Epoch: epoch } = loaded;
 		this._focus = message.Focus;
@@ -500,7 +500,7 @@ export class SdfWorkerHost {
 			}
 			update.Remaining += this._pendingVolume.size;
 		}
-		this.Publish( epoch, update );
+		this.PublishInternal( epoch, update );
 		this.MeshDynamicInternal( loaded );
 		if ( !loaded.Meshed && update.Remaining === 0
 			&& loaded.Unacked.length === 0 && pool.PhysicsIdle ) {
@@ -511,7 +511,7 @@ export class SdfWorkerHost {
 	}
 
 	/** Sends the meshes that came back to the render and physics workers. */
-	private Publish( epoch: number, update: MeshChunksUpdate ): void {
+	private PublishInternal( epoch: number, update: MeshChunksUpdate ): void {
 		if ( update.Built.length === 0 && update.Removed.length === 0 ) {
 			return;
 		}

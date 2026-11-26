@@ -128,7 +128,7 @@ export class MeshWorkerHost {
 			case "volume-init":
 				this._volume?.Dispose();
 				this._volume = new DenseSdfGrid(
-					this.Ready()[1].Field, message.Bounds, message.Texels,
+					this.ReadyInternal()[1].Field, message.Bounds, message.Texels,
 					message.RangeSpacings, message.Data, message.Slices,
 				);
 				return null;
@@ -229,7 +229,7 @@ export class MeshWorkerHost {
 				return null;
 			}
 			case "delta":
-				this._version = this.Ready()[0].ApplyDelta(
+				this._version = this.ReadyInternal()[0].ApplyDelta(
 					message.Delta, message.Baked === undefined,
 				);
 				if ( message.Baked ) {
@@ -248,7 +248,7 @@ export class MeshWorkerHost {
 				}
 
 				const level = message.Level ?? 0;
-				const chunks = this.Ready()[1];
+				const chunks = this.ReadyInternal()[1];
 				const chunk = physics
 					? chunks.Mesh(
 						message.Key,
@@ -291,7 +291,7 @@ export class MeshWorkerHost {
 		}
 	}
 
-	private Ready(): [ EditList, SdfMeshChunks ] {
+	private ReadyInternal(): [ EditList, SdfMeshChunks ] {
 		if ( !this._edits || !this._chunks ) {
 			throw new Error( "The mesh worker got work before init" );
 		}

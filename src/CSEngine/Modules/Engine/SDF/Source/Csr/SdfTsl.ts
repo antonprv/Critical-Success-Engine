@@ -404,16 +404,16 @@ export class SdfNodes {
 	}
 
 	/** The world's functions laid out: each a function of its own in a shader (the fragment shaders'). */
-	private readonly _laid = this.Kit( true );
+	private readonly _laid = this.KitInternal( true );
 
 	/**
 	 * The same, inlined where called: the vertex shaders' (three.js leaves
 	 * a laid-out function's uniforms undeclared in a vertex shader).
 	 */
-	private readonly _inline = this.Kit( false );
+	private readonly _inline = this.KitInternal( false );
 
 	/** The world's functions, laid out or inline, calling each other so. */
-	private Kit( laid: boolean ): Kit {
+	private KitInternal( laid: boolean ): Kit {
 		const kit = {} as Kit;
 		const Make = ( body: ( inputs: N[] ) => N, layout: object ): N => ( laid ? Fn( body ).setLayout( layout ) : Fn( body ) );
 

@@ -206,7 +206,7 @@ class ChunkGrid {
 		);
 		this._blocks = Math.ceil( side / BlockNodes );
 		if ( options.SkipEmpty === false ) {
-			this.Fill( distance, 0, 0, 0, side, side, side );
+			this.FillInternal( distance, 0, 0, 0, side, side, side );
 			return;
 		}
 
@@ -253,7 +253,7 @@ class ChunkGrid {
 						);
 
 						this._fields[this.BlockOfInternal( x, y, z )] = field;
-						this.Fill( field ?? distance, x, y, z, x1, y1, z1 );
+						this.FillInternal( field ?? distance, x, y, z, x1, y1, z1 );
 					}
 				}
 			}
@@ -261,7 +261,7 @@ class ChunkGrid {
 	}
 
 	/** Samples the nodes x0..x1-1 (sample indices) of each axis. */
-	private Fill(
+	private FillInternal(
 		distance: ( x: number, y: number, z: number ) => number,
 		x0: number,
 		y0: number,
@@ -427,10 +427,10 @@ class MeshBuilder {
 		}
 
 		const o = QuadCells[axis]!;
-		const v0 = this.Vertex( i + o[0]!, j + o[1]!, k + o[2]! );
-		let v1 = this.Vertex( i + o[3]!, j + o[4]!, k + o[5]! );
-		const v2 = this.Vertex( i + o[6]!, j + o[7]!, k + o[8]! );
-		let v3 = this.Vertex( i + o[9]!, j + o[10]!, k + o[11]! );
+		const v0 = this.VertexInternal( i + o[0]!, j + o[1]!, k + o[2]! );
+		let v1 = this.VertexInternal( i + o[3]!, j + o[4]!, k + o[5]! );
+		const v2 = this.VertexInternal( i + o[6]!, j + o[7]!, k + o[8]! );
+		let v3 = this.VertexInternal( i + o[9]!, j + o[10]!, k + o[11]! );
 
 		// listed for a normal along +axis: inside at a, outside at b
 		if ( a >= 0 ) {
@@ -443,7 +443,7 @@ class MeshBuilder {
 	}
 
 	/** A cell's vertex, made the first time a quad needs it. */
-	private Vertex( cx: number, cy: number, cz: number ): number {
+	private VertexInternal( cx: number, cy: number, cz: number ): number {
 		const s = this._cellSide;
 		const key = ( cx + 1 ) + ( cy + 1 ) * s + ( cz + 1 ) * s * s;
 		const known = this._vertexOf[key]!;
@@ -508,7 +508,7 @@ class MeshBuilder {
 		this._ao.push(
 			this._options.Ao === false
 				? 1
-				: this.Occlusion( x, y, z, nx, ny, nz ),
+				: this.OcclusionInternal( x, y, z, nx, ny, nz ),
 		);
 		this._materials.push( this._options.Material?.( x, y, z ) ?? 0 );
 		this._vertexOf[key] = index;
@@ -553,7 +553,7 @@ class MeshBuilder {
 	 * How open a vertex is: the field sampled at growing steps along the
 	 * normal; where it is nearer than the step, something covers the vertex.
 	 */
-	private Occlusion(
+	private OcclusionInternal(
 		x: number,
 		y: number,
 		z: number,

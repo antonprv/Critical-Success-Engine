@@ -182,14 +182,14 @@ export class SdfDynamicEdits {
 		for ( let i = index; i < this._edits.length; i++ ) {
 			this.PackInternal( i );
 		}
-		this.Touch();
+		this.TouchInternal();
 		return true;
 	}
 
 	public Clear(): void {
 		if ( this._edits.length > 0 ) {
 			this._edits.length = 0;
-			this.Touch();
+			this.TouchInternal();
 		}
 	}
 
@@ -280,7 +280,7 @@ export class SdfDynamicEdits {
 			} );
 		}
 		this.Data.set( packed.subarray( 0, count * DYNAMIC_EDIT_FLOATS ) );
-		this.Touch();
+		this.TouchInternal();
 	}
 
 	/**
@@ -368,7 +368,7 @@ export class SdfDynamicEdits {
 		);
 	}
 
-	private Touch(): void {
+	private TouchInternal(): void {
 		this._changed = true;
 		this._version++;
 	}
@@ -392,6 +392,6 @@ export class SdfDynamicEdits {
 		data[at + 17] = edit.Mask;
 		data[at + 18] = edit.Flags;
 		data[at + 19] = 0;
-		this.Touch();
+		this.TouchInternal();
 	}
 }

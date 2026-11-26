@@ -209,7 +209,7 @@ class JsEmitter {
 				return;
 			}
 			case "Assign":
-				this.Assign( statement );
+				this.AssignInternal( statement );
 				return;
 			case "If": {
 				const condition = this.ExprInternal( statement.Condition ) as string;
@@ -233,7 +233,7 @@ class JsEmitter {
 		}
 	}
 
-	private Assign(
+	private AssignInternal(
 		statement: Extract<FormulaStmt, { Kind: "Assign"; }>,
 	): void {
 		const value = this.ExprInternal( statement.Value );
@@ -273,7 +273,7 @@ class JsEmitter {
 			case "Number":
 				return Literal( expr.Value );
 			case "Name":
-				return this.Name( expr.Name, expr.Type! );
+				return this.NameInternal( expr.Name, expr.Type! );
 			case "Member": {
 				const object = this.ExprInternal( expr.Object ) as string[];
 
@@ -290,13 +290,13 @@ class JsEmitter {
 					: this.HeldInternal( operand.map( ( part ) => `( -${ part } )` ) );
 			}
 			case "Binary":
-				return this.Binary( expr );
+				return this.BinaryInternal( expr );
 			case "Call":
-				return this.Call( expr );
+				return this.CallInternal( expr );
 		}
 	}
 
-	private Binary( expr: Extract<FormulaExpr, { Kind: "Binary"; }> ): Value {
+	private BinaryInternal( expr: Extract<FormulaExpr, { Kind: "Binary"; }> ): Value {
 		const left = this.ExprInternal( expr.Left );
 		const right = this.ExprInternal( expr.Right );
 		const op = expr.Op === "=="
@@ -317,7 +317,7 @@ class JsEmitter {
 		) );
 	}
 
-	private Call( expr: Extract<FormulaExpr, { Kind: "Call"; }> ): Value {
+	private CallInternal( expr: Extract<FormulaExpr, { Kind: "Call"; }> ): Value {
 		const args = expr.Args.map( ( arg ) => this.ExprInternal( arg ) );
 		const vec = args.some( ( arg ) => typeof arg !== "string" );
 		// a function per component, any float argument spread
@@ -439,7 +439,7 @@ class JsEmitter {
 	}
 
 	/** A name's code: a parameter's value, or the variable. */
-	private Name( name: string, type: string ): Value {
+	private NameInternal( name: string, type: string ): Value {
 		const param = this._params.get( name );
 
 		if ( param ) {

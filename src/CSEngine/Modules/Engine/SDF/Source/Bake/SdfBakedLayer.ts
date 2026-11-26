@@ -355,7 +355,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 		let at = 16;
 
 		while ( this._brickCount < count! ) {
-			this.Grow();
+			this.GrowInternal();
 		}
 		for ( let i = 0; i < cells!; i++, at += 16 ) {
 			const index = words[at / 4]!;
@@ -546,11 +546,11 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			}
 		}
 		for ( const cell of pending ) {
-			this.Write( cell.index, cell.center, cell.material, cell.brick );
+			this.WriteInternal( cell.index, cell.center, cell.material, cell.brick );
 		}
 	}
 
-	private Write(
+	private WriteInternal(
 		index: number,
 		center: number,
 		material: Uint8Array,
@@ -571,7 +571,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			return;
 		}
 		if ( slot < 0 ) {
-			slot = this._free.pop() ?? this.Grow();
+			slot = this._free.pop() ?? this.GrowInternal();
 			this._brickOf[index] = slot;
 		}
 
@@ -588,7 +588,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	}
 
 	/** A new brick slot at the end (the arrays grow by half when full). */
-	private Grow(): number {
+	private GrowInternal(): number {
 		const slot = this._brickCount++;
 		const needed = this._brickCount * BAKED_BRICK_NODES;
 

@@ -83,7 +83,7 @@ export class CsSdfPointCloud {
 		this.Remove( key );
 		const count = positions.length / 3;
 
-		this.Grow( this._count + count );
+		this.GrowInternal( this._count + count );
 		const id = this._free.pop() ?? this._slots.length;
 		const slots = new Uint32Array( count );
 
@@ -116,7 +116,7 @@ export class CsSdfPointCloud {
 			shades.setXYZ( at, colors?.[i] ?? shade,
 				colors?.[i + 1] ?? shade, colors?.[i + 2] ?? shade );
 		}
-		this.Changed( start, this._count );
+		this.ChangedInternal( start, this._count );
 	}
 
 	public Remove( key: string ): void {
@@ -156,7 +156,7 @@ export class CsSdfPointCloud {
 		this._chunks.delete( key );
 		this._slots[id] = new Uint32Array();
 		this._free.push( id );
-		this.Changed( start, end );
+		this.ChangedInternal( start, end );
 	}
 
 	public Clear(): void {
@@ -164,7 +164,7 @@ export class CsSdfPointCloud {
 		this._slots.length = 0;
 		this._free.length = 0;
 		this._count = 0;
-		this.Changed( 0, 0 );
+		this.ChangedInternal( 0, 0 );
 	}
 
 	public Dispose(): void {
@@ -201,7 +201,7 @@ export class CsSdfPointCloud {
 	}
 
 	/** Only a capacity increase copies the existing cloud. */
-	private Grow( count: number ): void {
+	private GrowInternal( count: number ): void {
 		if ( count <= this._capacity ) {
 			return;
 		}
@@ -234,7 +234,7 @@ export class CsSdfPointCloud {
 	/**
 	 * Merge writes not yet uploaded, keeping one bounded range per attribute.
 	 */
-	private Changed( start: number, end: number ): void {
+	private ChangedInternal( start: number, end: number ): void {
 		const geometry = this.Mesh.geometry;
 
 		if ( end > start ) {

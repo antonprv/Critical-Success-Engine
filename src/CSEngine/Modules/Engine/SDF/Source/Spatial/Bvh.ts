@@ -147,7 +147,7 @@ export class Bvh {
 
 	/** The ids whose boxes touch `box`, appended to `out`. */
 	public Query( box: Aabb, out: number[] = [] ): number[] {
-		const stack = this.Start();
+		const stack = this.StartInternal();
 
 		while ( stack.length > 0 ) {
 			const node = stack.pop()!;
@@ -170,7 +170,7 @@ export class Bvh {
 		tMax: number,
 		out: number[] = [],
 	): number[] {
-		const stack = this.Start();
+		const stack = this.StartInternal();
 
 		while ( stack.length > 0 ) {
 			const node = stack.pop()!;
@@ -193,7 +193,7 @@ export class Bvh {
 		return out;
 	}
 
-	private Start(): number[] {
+	private StartInternal(): number[] {
 		const stack = this._stack;
 
 		stack.length = 0;

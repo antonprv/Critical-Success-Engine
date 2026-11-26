@@ -153,7 +153,7 @@ export class CsSdfMeshLayer {
 	private readonly UpdateChunkView = ( chunk: SdfChunk ): void => {
 		if ( this.AsPointsInternal( chunk ) === this._drawn.has( chunk.Key ) ) {
 			this._structure++;
-			this.Draw( chunk );
+			this.DrawInternal( chunk );
 		}
 	};
 
@@ -291,7 +291,7 @@ export class CsSdfMeshLayer {
 		this._chunks.clear();
 		this._pointCandidates.clear();
 		for ( const key of [ ...this._drawn.keys() ] ) {
-			this.Drop( key );
+			this.DropInternal( key );
 		}
 		this.Points?.Clear();
 	}
@@ -302,7 +302,7 @@ export class CsSdfMeshLayer {
 		for ( const key of update.Removed ) {
 			this._chunks.delete( key );
 			this._pointCandidates.delete( key );
-			this.Drop( key );
+			this.DropInternal( key );
 		}
 		for ( const chunk of update.Built ) {
 			this._chunks.set( chunk.Key, chunk );
@@ -313,22 +313,22 @@ export class CsSdfMeshLayer {
 			}
 			// Rebuilds may reuse the chunk object with new vertex arrays.
 			this._footprints.delete( chunk );
-			this.Draw( chunk );
+			this.DrawInternal( chunk );
 		}
 	}
 
-	private Draw( chunk: SdfChunk ): void {
+	private DrawInternal( chunk: SdfChunk ): void {
 		const drawn = this._drawn.get( chunk.Key );
 
 		if ( this.AsPointsInternal( chunk ) ) {
-			this.Drop( chunk.Key );
-			this.Points!.Set( chunk, this.Colors( chunk ) );
+			this.DropInternal( chunk.Key );
+			this.Points!.Set( chunk, this.ColorsInternal( chunk ) );
 			return;
 		}
 		this.Points?.Remove( chunk.Key );
 		if ( drawn && chunk.Mesh.Indices.length > 0 ) {
 			// The batch copies these attributes; retain the source wrappers.
-			const geometry = this.Geometry( chunk, drawn.mesh.geometry );
+			const geometry = this.GeometryInternal( chunk, drawn.mesh.geometry );
 			const shadow = ( chunk.Level ?? 0 ) < this._shadowLevels;
 
 			drawn.mesh.castShadow = shadow;
@@ -339,9 +339,9 @@ export class CsSdfMeshLayer {
 			}
 			return;
 		}
-		this.Drop( chunk.Key );
+		this.DropInternal( chunk.Key );
 		if ( chunk.Mesh.Indices.length > 0 ) {
-			this._drawn.set( chunk.Key, this.Build( chunk ) );
+			this._drawn.set( chunk.Key, this.BuildInternal( chunk ) );
 		}
 	}
 
@@ -357,8 +357,8 @@ export class CsSdfMeshLayer {
 		this.Chunks?.Dispose();
 	}
 
-	private Build( chunk: SdfChunk ): DrawnChunk {
-		const mesh = new Mesh( this.Geometry( chunk ), this.Material );
+	private BuildInternal( chunk: SdfChunk ): DrawnChunk {
+		const mesh = new Mesh( this.GeometryInternal( chunk ), this.Material );
 		const drawn: DrawnChunk = {
 			mesh,
 			shadow: ( chunk.Level ?? 0 ) < this._shadowLevels,
@@ -408,7 +408,7 @@ export class CsSdfMeshLayer {
 	}
 
 	/** The same material blends and baked occlusion for meshes and splats. */
-	private Colors( chunk: SdfChunk, reuse?: Float32Array ): Float32Array {
+	private ColorsInternal( chunk: SdfChunk, reuse?: Float32Array ): Float32Array {
 		const data = chunk.Mesh;
 		const count = data.Ao.length;
 		const colors = reuse?.length === count * 3
@@ -431,7 +431,7 @@ export class CsSdfMeshLayer {
 	}
 
 	/** A chunk's geometry: its vertices coloured by their materials. */
-	private Geometry(
+	private GeometryInternal(
 		chunk: SdfChunk,
 		geometry = new BufferGeometry(),
 	): BufferGeometry {
@@ -441,7 +441,7 @@ export class CsSdfMeshLayer {
 
 		this.AttributeInternal( geometry, "position", data.Positions, 3 );
 		this.AttributeInternal( geometry, "normal", data.Normals, 3 );
-		this.AttributeInternal( geometry, "color", this.Colors(
+		this.AttributeInternal( geometry, "color", this.ColorsInternal(
 			chunk, colors?.array as Float32Array | undefined,
 		), 3 );
 		// (the chunks wind counter-clockwise seen from outside, as three.js's
@@ -477,7 +477,7 @@ export class CsSdfMeshLayer {
 		}
 	}
 
-	private Drop( key: string ): void {
+	private DropInternal( key: string ): void {
 		const drawn = this._drawn.get( key );
 
 		if ( drawn ) {
@@ -585,7 +585,7 @@ class SdfChunkBatch {
 		const vertices = geometry.getAttribute( "position" ).count;
 		const indices = geometry.getIndex()!.count;
 
-		this.Grow( vertices, indices );
+		this.GrowInternal( vertices, indices );
 		drawn.geometryId = this.Mesh.addGeometry( geometry );
 		drawn.instanceId = this.Mesh.addInstance( drawn.geometryId );
 		this.Mesh.setMatrixAt( drawn.instanceId, Identity );
@@ -618,7 +618,7 @@ class SdfChunkBatch {
 		}
 	}
 
-	private Grow( vertices: number, indices: number ): void {
+	private GrowInternal( vertices: number, indices: number ): void {
 		// BatchedMesh appends geometry even when it reuses a deleted id.
 		// Reclaim those ranges before growing a streaming world's buffers.
 		if ( this._hasHoles && ( this.Mesh.unusedVertexCount < vertices

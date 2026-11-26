@@ -209,7 +209,7 @@ export class CsSdfRenderReceiver {
 			this._impacts.length = 0;
 			this._epoch = message.Epoch;
 			this._meshed = message.Settings === null;
-			this.Reset( message.Settings?.Shadows ?? null );
+			this.ResetInternal( message.Settings?.Shadows ?? null );
 			if ( this._meshed ) {
 				this.ReleaseMeshedInternal();
 			}
@@ -442,12 +442,12 @@ export class CsSdfRenderReceiver {
 
 	public Dispose(): void {
 		this._impacts.length = 0;
-		this.Reset( null );
+		this.ResetInternal( null );
 		this._layer.Dispose();
 	}
 
 	/** Drops the old scene; `shadows` null: the new one has no SDF world. */
-	private Reset( shadows: boolean | null ): void {
+	private ResetInternal( shadows: boolean | null ): void {
 		// Chunks, hulls, march and grass change draw ranges or visibility as
 		// this frame is prepared. Their command lists must be recorded again.
 		this._scene.StaticBundle.static = shadows === null

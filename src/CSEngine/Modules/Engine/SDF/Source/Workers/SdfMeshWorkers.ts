@@ -120,7 +120,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 			const own = base.slice( 0 );
 			const recent = edits.slice( 0 );
 
-			slot.Port.onmessage = ( event ) => this.Receive( slot, event.data );
+			slot.Port.onmessage = ( event ) => this.ReceiveInternal( slot, event.data );
 			slot.Port.postMessage( {
 				Type: "init",
 				Base: own,
@@ -343,7 +343,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 		this._chunks.Dispose();
 	}
 
-	private Receive( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
+	private ReceiveInternal( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
 		this.TakeReplyInternal( slot, message );
 		this.OnReady?.();
 	}

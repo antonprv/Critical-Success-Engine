@@ -110,7 +110,7 @@ export class DenseSdfGrid {
 		this.Data = seed ?? new Uint8Array( length );
 		this._changes = Field.Edits.Watch();
 		if ( !seed ) {
-			this.Sample( 0, 0, 0, nx - 1, ny - 1, nz - 1 );
+			this.SampleInternal( 0, 0, 0, nx - 1, ny - 1, nz - 1 );
 		}
 	}
 
@@ -165,7 +165,7 @@ export class DenseSdfGrid {
 				const at = index * 6;
 				const bounds = this._dirtyBounds;
 
-				written += this.Sample(
+				written += this.SampleInternal(
 					bounds[at]!,
 					bounds[at + 1]!,
 					bounds[at + 2]!,
@@ -197,7 +197,7 @@ export class DenseSdfGrid {
 		const bounds = this._dirtyBounds;
 
 		this.TexelBoundsInternal( box, bounds, 0 );
-		return this.Sample( bounds[0]!, bounds[1]!, bounds[2]!,
+		return this.SampleInternal( bounds[0]!, bounds[1]!, bounds[2]!,
 			bounds[3]!, bounds[4]!, bounds[5]! );
 	}
 
@@ -229,7 +229,7 @@ export class DenseSdfGrid {
 		target[at + 5] = Hi( 2, nz );
 	}
 
-	private Sample(
+	private SampleInternal(
 		x0: number,
 		y0: number,
 		z0: number,

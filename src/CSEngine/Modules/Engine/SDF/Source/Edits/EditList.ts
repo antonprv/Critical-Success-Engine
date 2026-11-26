@@ -129,7 +129,7 @@ export class EditList {
 
 		OwnArrays( edit );
 
-		this.Insert( edit );
+		this.InsertInternal( edit );
 		this.TouchedInternal( edit );
 		return edit;
 	}
@@ -176,7 +176,7 @@ export class EditList {
 
 	/** Takes an edit out (false if there is no such one). */
 	public Remove( id: number ): boolean {
-		return this.Drop( id, DeltaKind.Remove );
+		return this.DropInternal( id, DeltaKind.Remove );
 	}
 
 	/**
@@ -185,10 +185,10 @@ export class EditList {
 	 * delta, so their bases fold it too.
 	 */
 	public Fold( id: number ): boolean {
-		return this.Drop( id, DeltaKind.Fold );
+		return this.DropInternal( id, DeltaKind.Fold );
 	}
 
-	private Drop( id: number, kind: DeltaKind, foldBase = true ): boolean {
+	private DropInternal( id: number, kind: DeltaKind, foldBase = true ): boolean {
 		const edit = this._edits.get( id );
 
 		if ( !edit ) {
@@ -363,7 +363,7 @@ export class EditList {
 				if ( !this.Update( id, edit ) ) {
 					this.AdoptInternal( edit );
 				}
-				this.Drop( id, DeltaKind.Fold, foldBase );
+				this.DropInternal( id, DeltaKind.Fold, foldBase );
 				continue;
 			}
 
@@ -441,11 +441,11 @@ export class EditList {
 	private AdoptInternal( edit: SdfEdit ): void {
 		this._nextId = FMath.Max( this._nextId, edit.Id + 1 );
 		this._nextOrder = FMath.Max( this._nextOrder, edit.Order + 1 );
-		this.Insert( edit );
+		this.InsertInternal( edit );
 		this.TouchedInternal( edit );
 	}
 
-	private Insert( edit: SdfEdit ): void {
+	private InsertInternal( edit: SdfEdit ): void {
 		this._edits.set( edit.Id, edit );
 		this.SetGlobalInternal( edit );
 		this._orderDirty = true;
