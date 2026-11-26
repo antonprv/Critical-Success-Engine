@@ -5,7 +5,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import { ExposeWindowChrome } from "../../../Common/DesktopShell/Source/WindowChrome";
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
-import type { ProgramNative } from "../Source/Native";
+import type { IProgramNative } from "../Source/Native";
 import { ProgramChannels, type IpcAnswer } from "./Channels";
 
 /** Calls the main process; a failure comes back as an Error with the main process's own message. */
@@ -16,7 +16,7 @@ async function Call<T>(channel: string, ...args: unknown[]): Promise<T> {
 }
 
 /** The page sees only this (window.cseProgram), never Node or Electron: context isolation. */
-const native: ProgramNative = {
+const native: IProgramNative = {
 	Args: () => Call(ProgramChannels.Args),
 	StartFiles: () => Call(ProgramChannels.StartFiles),
 	OpenDialog: (options = {}) => Call(ProgramChannels.OpenDialog, options),

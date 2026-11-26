@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Access, Accesses, Severity, TableDocument, TableExtension, type Diagnostic } from "@cse/cstables";
-import { Form, SetProgramTheme, type ProgramNative, type ProgramTheme } from "@cse/program";
+import { Form, SetProgramTheme, type IProgramNative, type ProgramTheme } from "@cse/program";
 import { BridgeFileSystem, SolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
@@ -42,7 +42,7 @@ const Relative = (root: string, path: string): string => path.slice(root.length)
  */
 export class LoneFile implements IProjectFileSystem {
 	private readonly _kept = new Map<string, string>();
-	public constructor(private readonly _native: ProgramNative, private readonly _path: string, private readonly _name: string) {}
+	public constructor(private readonly _native: IProgramNative, private readonly _path: string, private readonly _name: string) {}
 	public async List(): Promise<FSolutionFileEntry[]> { return [{ Path: this._name, Folder: false }]; }
 	public async ReadText(path: string): Promise<string | null> { return path === this._name ? this._native.ReadText(this._path) : this._kept.get(path) ?? null; }
 	public async WriteText(path: string, text: string): Promise<void> {

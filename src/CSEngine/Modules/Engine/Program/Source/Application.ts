@@ -4,7 +4,7 @@
 import { EventHub } from "@cse/core/events";
 import type { SettingsStorage } from "@cse/core/Engine/Storage/SettingsStorage";
 import { UiScript, type UiDocument, type UiManager, type UiManifest, type UiScriptRegistry } from "@cse/ui";
-import type { ProgramNative } from "./Native";
+import type { IProgramNative } from "./Native";
 
 /**
  * A program made from the Program template (S6-14): an application with no engine, as a Windows Forms one. Its
@@ -33,7 +33,7 @@ export interface ProgramHost {
 	Manifest: UiManifest;
 	Manager: UiManager;
 	Scripts: UiScriptRegistry;
-	Native: ProgramNative;
+	Native: IProgramNative;
 	Settings: SettingsStorage;
 }
 
@@ -106,5 +106,5 @@ export class Form extends UiScript {
 	/** The program's settings (kept between runs). */
 	protected get Settings(): SettingsStorage { return Application.Host.Settings; }
 	/** The system's dialogs and the files they pick. */
-	protected get Native(): ProgramNative { return Application.Host.Native; }
+	protected get Native(): IProgramNative { return Application.Host.Native; }
 }

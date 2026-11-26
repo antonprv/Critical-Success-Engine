@@ -10,36 +10,36 @@ import type { IProjectFilesApi } from "@cse/solution";
  * written. In a plain browser (the dev server without Electron) BrowserNative stands in.
  */
 
-export interface FileFilter {
+export interface FFileFilter {
 	Name: string;
 	/** Without the dot: ["cstables"]. */
 	Extensions: string[];
 }
 
-export interface OpenOptions {
+export interface FOpenOptions {
 	Title?: string;
-	Filters?: FileFilter[];
+	Filters?: FFileFilter[];
 	Multiple?: boolean;
 	/** A folder instead of files. */
 	Folder?: boolean;
 }
 
-export interface SaveOptions {
+export interface FSaveOptions {
 	Title?: string;
-	Filters?: FileFilter[];
+	Filters?: FFileFilter[];
 	/** The name (or path) the dialog starts with. */
 	DefaultPath?: string;
 }
 
-export interface ProgramNative {
+export interface IProgramNative {
 	/** The command line after the program itself (flags included). */
 	Args(): Promise<string[]>;
 	/** The files given on the command line, a double-clicked file included (absolute paths). */
 	StartFiles(): Promise<string[]>;
 	/** Files picked in the system's dialog (empty: cancelled). */
-	OpenDialog(options?: OpenOptions): Promise<string[]>;
+	OpenDialog(options?: FOpenOptions): Promise<string[]>;
 	/** Where to save, picked in the system's dialog (null: cancelled). */
-	SaveDialog(options?: SaveOptions): Promise<string | null>;
+	SaveDialog(options?: FSaveOptions): Promise<string | null>;
 	/** Reads a file the user picked (or the program was started with). */
 	ReadText(path: string): Promise<string>;
 	/** Reads a binary file the user picked (or the program was started with): a release build's .csetrace. */
@@ -65,14 +65,14 @@ export interface ProgramNative {
 }
 
 declare global {
-	interface Window { cseProgram?: ProgramNative; }
+	interface Window { cseProgram?: IProgramNative; }
 }
 
 /**
  * The browser's stand-in: no command line, dialogs that pick nothing, files kept in memory by name, the tab's title,
  * a close of the tab. Enough to run and see a program's forms in the dev server.
  */
-export class BrowserNative implements ProgramNative {
+export class BrowserNative implements IProgramNative {
 	private readonly _files = new Map<string, string>();
 
 	public constructor(private readonly _window: Pick<Window, "close"> & { document: { title: string; }; } = window) {}
@@ -126,6 +126,18 @@ const BrowserFolders: IProjectFilesApi = {
 };
 
 /** The window's native side: the desktop app's preload, else the browser's stand-in. */
-export function NativeOf(target: Pick<Window, "cseProgram"> = window): ProgramNative {
+export function NativeOf(target: Pick<Window, "cseProgram"> = window): IProgramNative {
 	return target.cseProgram ?? new BrowserNative();
 }
+
+/** @deprecated Use IProgramNative. */
+export type { IProgramNative as ProgramNative };
+
+/** @deprecated Use FFileFilter. */
+export type { FFileFilter as FileFilter };
+
+/** @deprecated Use FOpenOptions. */
+export type { FOpenOptions as OpenOptions };
+
+/** @deprecated Use FSaveOptions. */
+export type { FSaveOptions as SaveOptions };
