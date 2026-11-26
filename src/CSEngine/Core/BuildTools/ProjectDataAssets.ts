@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 import type { ResolvedProject } from "./ProjectResolution.ts";
 import { ReadResolvedProjectMaps } from "./ProjectMapAssets.ts";
+import { ReadProjectMapModels } from "./ProjectMapModels.ts";
 
 /**
  * Where a data asset sits next to the game (and where the dev server serves
@@ -41,6 +42,11 @@ export function ProjectDataHooks(
 			}
 			const maps = ReadResolvedProjectMaps( project, true );
 
+			for ( const [fileName, path] of ReadProjectMapModels( maps ) ) {
+				this.emitFile(
+					{ type: "asset", fileName, source: readFileSync( path ) },
+				);
+			}
 			if ( maps.length ) {
 				const { CompileMapDocument } = await import(
 					"../Source/Engine/Scenes/CompiledMapDocument.ts",
@@ -63,6 +69,24 @@ export function ProjectDataHooks(
 			server.middlewares.use( ( request, response, next ) => {
 				const path = ( request.url ?? "" ).split( "?" )[0]!;
 
+				if ( path.startsWith( "/Content/" ) ) {
+					try {
+						const model = ReadProjectMapModels(
+							ReadResolvedProjectMaps( project, false ),
+						)
+							.get( decodeURIComponent( path.slice( 1 ) ) );
+
+						if ( model ) {
+							response.setHeader( "Content-Type", "application/octet-stream" );
+							response.setHeader( "X-Content-Type-Options", "nosniff" );
+							response.end( readFileSync( model ) );
+							return;
+						}
+					} catch ( error ) {
+						next( error );
+						return;
+					}
+				}
 				if ( path.startsWith( "/maps/" )
 					&& path.endsWith( ".csemap" ) ) {
 					try {

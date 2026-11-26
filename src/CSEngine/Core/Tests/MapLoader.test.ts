@@ -9,6 +9,8 @@ import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
+import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
+import type { ResolvedProject } from "../BuildTools/ProjectResolution";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +25,62 @@ const Catalog = [{
 const BaseUrl = "https://game.example/game/";
 
 afterEach( () => vi.unstubAllGlobals() );
+
+it(
+	"emits the glTF and locally referenced resources from authored maps",
+	async () => {
+		const root = mkdtempSync( join( tmpdir(), "cse-map-model-" ) );
+		const model = "Content/Models/Fixture.gltf";
+
+		try {
+			mkdirSync( join( root, "Content/Models" ), { recursive: true } );
+			writeFileSync( join( root, model ), JSON.stringify( {
+				asset: { version: "2.0" },
+				buffers: [{ uri: "mesh.bin", byteLength: 1 }],
+			} ) );
+			writeFileSync(
+				join( root, "Content/Models/mesh.bin" ),
+				Buffer.from( [23] ),
+			);
+			writeFileSync(
+				join( root, "Content/Arena.csemap" ),
+				JSON.stringify( {
+					...MapDocument,
+					entities: [{
+						name: "Fixture",
+						localEntityId: "fixture",
+						components: [
+							{ type: "CMesh", props: { Model: model } },
+						],
+					}],
+				} ),
+			);
+			const project = {
+				Directory: root,
+				Project: { Data: [], Modules: [] },
+			} as unknown as ResolvedProject;
+			const emitFile = vi.fn();
+			const hook = ProjectDataHooks( project ).generateBundle;
+
+			if ( typeof hook !== "function" ) {
+				throw new Error(
+					"Expected a bundle hook",
+				);
+			}
+			await hook.call( { emitFile } as never, {} as never, {}, false );
+			expect( emitFile )
+				.toHaveBeenCalledWith(
+					expect.objectContaining( { fileName: model } ),
+				);
+			expect( emitFile ).toHaveBeenCalledWith( expect.objectContaining( {
+				fileName: "Content/Models/mesh.bin",
+				source: Buffer.from( [23] ),
+			} ) );
+		} finally {
+			rmSync( root, { recursive: true, force: true } );
+		}
+	},
+);
 
 it( "discovers entity maps in Content and ignores geometry inputs", () => {
 	const root = mkdtempSync( join( tmpdir(), "cse-map-catalog-" ) );

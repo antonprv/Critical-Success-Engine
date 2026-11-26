@@ -7,17 +7,20 @@ import type { ResolvedProject } from "./ProjectResolution.ts";
 
 export interface FProjectMapAsset {
 	readonly file: string;
+	readonly projectDirectory: string;
 	readonly asset: FMapAsset;
 }
 
 export function ReadProjectMaps(
 	directory: string, bCompiled: boolean, moduleRoots: readonly string[] = [],
 ): FProjectMapAsset[] {
-	const files = [directory, ...moduleRoots].flatMap( MapFilesIn );
+	const files = new Map( [directory, ...moduleRoots].flatMap(
+		( root ) => MapFilesIn( root ).map( ( file ) => [file, root] as const ),
+	) );
 	const maps: FProjectMapAsset[] = [];
 	const ids = new Set<string>();
 
-	for ( const file of new Set( files ) ) {
+	for ( const [file, projectDirectory] of files ) {
 		try {
 			const source = JSON.parse(
 				readFileSync( file, "utf8" ),
@@ -36,7 +39,13 @@ export function ReadProjectMaps(
 				.digest( "hex" );
 			const url = `maps/${ stem }.csemap${ bCompiled ? "bin" : "" }`;
 
-			maps.push( { file, asset: { id, name, description, url } } );
+			maps.push(
+				{
+					file,
+					projectDirectory,
+					asset: { id, name, description, url },
+				},
+			);
 		} catch ( error ) {
 			throw new Error(
 				`Invalid project map "${ file }": ${ String( error ) }`,

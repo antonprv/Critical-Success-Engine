@@ -3,6 +3,7 @@ import type {
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { RendMesh } from "../../Workers/Common/CommonEnums";
 import { Meshes } from "../Core/Shapes";
+import { IsMapModelPath } from "../Projects/MapModelPath";
 
 export const MapMeshPresets = ["Box", "Sphere", "Capsule", "Cylinder"] as const;
 export type EMapMeshPreset = typeof MapMeshPresets[number];
@@ -12,14 +13,11 @@ export function ResolveMapMesh(
 	preset: unknown, model: unknown,
 ): MeshDescriptor | null {
 	if ( typeof model === "string" && model.length ) {
-		const parts = model.split( "/" );
-
-		if ( parts[0] !== "Content" || parts.length < 2
-		|| !/\.gltf$/i.test( model )
-			|| parts.some( ( part ) => !part || part === "." || part === ".." )
-			|| /[\\%?#]/.test( model ) ) {
+		if ( !IsMapModelPath( model ) ) {
 			return null;
 		}
+		const parts = model.split( "/" );
+
 		return {
 			shape: RendMesh.Gltf,
 			sceneFilename: parts.pop()!,
