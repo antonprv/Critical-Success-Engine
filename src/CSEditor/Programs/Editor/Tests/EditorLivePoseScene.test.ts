@@ -18,3 +18,19 @@ it("matches only the captured scene until reset", () => {
 	scene.Reset();
 	expect(scene.Match({ ...snapshot, sceneId: "second" }, next)).toEqual([]);
 });
+
+it("matches authored map poses by their saved entity IDs", () => {
+	const scene = new EditorLivePoseScene();
+	const text = JSON.stringify({
+		version: 1, id: "arena", name: "Arena", description: "",
+		entities: [{ localEntityId: "lamp-1", name: "Lamp", components: [] }],
+	});
+	const sample = { sourceIndex: 0, localEntityId: "lamp-1", pose: [0, 0, 0, 0, 0, 0, 1] };
+	const snapshot = { sceneId: "arena", entities: [sample] };
+
+	expect(scene.Match(snapshot, "{")).toBeNull();
+	expect(scene.Match(snapshot, text)).toEqual([
+		{ Name: "Lamp", Position: [0, 0, 0], Rotation: [0, 0, 0, 1] },
+	]);
+	expect(scene.Match({ ...snapshot, entities: [{ ...sample, localEntityId: "other" }] }, text)).toBeNull();
+});

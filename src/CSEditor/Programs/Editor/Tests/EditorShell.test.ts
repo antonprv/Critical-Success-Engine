@@ -1345,6 +1345,46 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("renders map inspection results only for the current project and request", async () => {
+		const path = "Content/Maps/Arena.csemap";
+		const project = "C:/Hall/Hall.cseproject";
+		let finish!: (response: Response) => void;
+		const fetch = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+		vi.stubGlobal("fetch", fetch);
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Hall", [path], [], project);
+			const browser = first.doc.Controller<{ Events: { Emit(name: string, value: string): void; }; }>("BrowserList");
+			const pane = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane");
+			const emit = () => browser.Events.Emit("inspectMap", path);
+			const preview = () => JSON.parse(pane.Properties["mapPreview"] || '""') as unknown;
+			browser.Events.Emit("inspectMap", "Source/Scenes/Legacy.ts");
+			browser.Events.Emit("inspectMap", "Content/Maps/Missing.csemap");
+			expect(fetch).not.toHaveBeenCalled();
+
+			emit();
+			expect(preview()).toEqual({ path, loading: true });
+			finish(Response.json({ Path: path, Text: "{}", Entities: [] }));
+			await flushPromises();
+			expect(preview()).toEqual({ path, marks: "[]" });
+
+			browser.Events.Emit("updateMapPreview", path);
+			finish(Response.json({ Error: "Map unavailable." }, { status: 404 }));
+			await flushPromises();
+			expect(preview()).toEqual({ path, error: "Map unavailable." });
+
+			emit();
+			first.form.ShowProject("Replacement", [path], [], "C:/Other/Other.cseproject");
+			finish(Response.json({ Error: "Old map unavailable." }, { status: 404 }));
+			await flushPromises();
+			expect(preview()).toBe("");
+		} finally {
+			finish?.(new Response(null, { status: 503 }));
+			first.unmount();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("opens editor and project preferences through the main menu", async () => {
 		const first = await Open(new KeepingBackend({ "Editor.FontSize": 17 }));
 		let finishProject!: (response: Response) => void;

@@ -12,6 +12,8 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 it("renames a discovered map without changing its ID or entities", async () => {
 	const path = "Content/Maps/Arena.csemap";
+	const unchanged = "Content/Maps/Other.csemap";
+	const damaged = "Content/Maps/Damaged.csemap";
 	const map = { version: 1, id: "arena", name: "Arena", description: "", entities: [] };
 	const original = JSON.stringify(map);
 	const writes = vi.fn();
@@ -20,9 +22,11 @@ it("renames a discovered map without changing its ID or entities", async () => {
 			writes(JSON.parse(init.body as string));
 			return Response.json({ Path: path });
 		}
-		if (url === "/cse-project.json") return Response.json({ Name: "Game", Content: [path, GraphicsPath] });
+		if (url === "/cse-project.json") return Response.json({ Name: "Game", Content: [path, unchanged, damaged, GraphicsPath] });
 		if (url === `/cse-text?path=${encodeURIComponent(GraphicsPath)}`) return new Response(JSON.stringify(DefaultGraphics));
 		if (url === `/cse-text?path=${encodeURIComponent(path)}`) return new Response(original);
+		if (url === `/cse-text?path=${encodeURIComponent(unchanged)}`) return Response.json({ ...map, id: "other" });
+		if (url === `/cse-text?path=${encodeURIComponent(damaged)}`) return new Response("{");
 		throw new Error(`Unexpected request: ${url}`);
 	}));
 	const { doc, preferences } = OpenPreferences();
@@ -32,8 +36,46 @@ it("renames a discovered map without changing its ID or entities", async () => {
 	name.Input("Training Arena");
 	expect(await preferences.Save()).toBe(true);
 	const [write] = writes.mock.calls[0]!;
+	expect(writes).toHaveBeenCalledOnce();
 	expect(write).toMatchObject({ Path: path, Expected: original });
 	expect(JSON.parse(write.Text)).toEqual({ ...map, name: "Training Arena" });
+});
+
+it("drops an unfinished map draft when project preferences are dismissed", async () => {
+	const path = "Content/Maps/Arena.csemap";
+	const fetch = vi.fn(async (url: string) => url === "/cse-project.json"
+		? Response.json({ Name: "Game", Content: [path] })
+		: Response.json({ version: 1, id: "arena", name: "Arena", description: "", entities: [] }));
+	vi.stubGlobal("fetch", fetch);
+	const { doc, dialogs } = OpenPreferences();
+	await flushPromises();
+	const name = doc.Controller<TextBoxController>("MapName");
+	name.Input("Draft");
+	doc.Controller<ButtonController>("ResetPreferences").PerformClick();
+	expect(name.Value).toBe("Arena");
+	name.Input("Discarded");
+	expect(doc.Close()).toBe(false);
+	dialogs.Open.at(-1)?.MessageBox?.Choose(MessageBoxResult.No);
+	await flushPromises();
+	expect(doc.Closed).toBe(true);
+	expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("does not publish a map list after project preferences close", async () => {
+	const path = "Content/Maps/Arena.csemap";
+	let finish!: (response: Response) => void;
+	const pending = new Promise<Response>((resolve) => { finish = resolve; });
+	const fetch = vi.fn(async (url: string) => url === "/cse-project.json"
+		? Response.json({ Name: "Game", Content: [path] }) : pending);
+	const loadPlugins = vi.fn();
+	vi.stubGlobal("fetch", fetch);
+	const { doc } = OpenPreferences({ LoadPlugins: loadPlugins });
+	await flushPromises();
+	expect(fetch).toHaveBeenCalledTimes(2);
+	expect(doc.Close()).toBe(true);
+	finish(Response.json({ version: 1, id: "arena", name: "Arena", description: "", entities: [] }));
+	await flushPromises();
+	expect(loadPlugins).not.toHaveBeenCalled();
 });
 
 function OpenPreferences(overrides: Partial<PreferencesHost> = {}, kind: "Project" | "Editor" = "Project") {
