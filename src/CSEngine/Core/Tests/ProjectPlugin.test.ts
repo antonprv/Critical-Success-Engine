@@ -165,6 +165,31 @@ describe(
 );
 
 describe( "the project's virtual module", () => {
+	it( "publishes authored and compiled catalog URLs for discovered maps", () => {
+		const directory = MakeProject( "Maps" );
+		const project = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+		const map = {
+			version: 1, id: "arena", name: "Arena",
+			description: "Practice", entities: [],
+		};
+		Write( join( directory, "Content/Maps/Arena.csemap" ), JSON.stringify( map ) );
+		const catalog = ( compiled: boolean ) => {
+			const source = ProjectModuleSource( project, [], "GameLogic", undefined, compiled );
+
+			const json = source.split( "export const MapAssets = " )[1]!.split( ";\nexport const Graphics" )[0]!;
+
+			return JSON.parse( json ) as unknown;
+		};
+		const metadata = { id: "arena", name: "Arena", description: "Practice" };
+
+		expect( catalog( false ) ).toEqual( [{
+			...metadata, url: expect.stringMatching( /^maps\/[0-9a-f]{64}\.csemap$/ ),
+		}] );
+		expect( catalog( true ) ).toEqual( [{
+			...metadata, url: expect.stringMatching( /^maps\/[0-9a-f]{64}\.csemapbin$/ ),
+		}] );
+	} );
+
 	it( "exports validated project graphics and preserves defaults for existing projects", () => {
 		const directory = MakeProject( "Graphics" );
 		const project = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );

@@ -10,8 +10,13 @@ import type { EngineContext } from "../Source/Engine/Core/EngineContext";
 import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
+import { Ent } from "../Source/Engine/Core/EntityManifest";
+import { GameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
+import { UiMsg } from "../Source/Workers/Common/CommonEnums";
+import { FakePort } from "./Harness";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
+import { ReadProjectMapModels } from "../BuildTools/ProjectMapModels";
 import type { ResolvedProject } from "../BuildTools/ProjectResolution";
 import type { Connect } from "vite";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -190,18 +195,92 @@ it( "discovers entity maps in Content and ignores geometry inputs", () => {
 } );
 
 it(
+	"rejects invalid and conflicting model assets when combining map catalogs",
+	() => {
+		const root = mkdtempSync( join( tmpdir(), "cse-map-model-merge-" ) );
+		const path = "Content/Chair.gltf";
+		const project = ( name: string, model: unknown ) => {
+			const directory = join( root, name );
+
+			mkdirSync( join( directory, "Content" ), { recursive: true } );
+			writeFileSync(
+				join( directory, "Content/Test.csemap" ),
+				JSON.stringify( {
+					...MapDocument, id: name,
+					entities: [{
+						name: "Chair", localEntityId: "chair",
+						components: [
+							{ type: "CMaterial", props: {} },
+							{ type: "CMesh", props: { Model: model } },
+						],
+					}],
+				} ),
+			);
+			return { directory, maps: ReadProjectMaps( directory, false ) };
+		};
+
+		try {
+			const missing = project( "missing", "" );
+			expect( ReadProjectMapModels( missing.maps ).size ).toBe( 0 );
+			const invalid = project( "invalid", 7 );
+			expect( () => ReadProjectMapModels( invalid.maps ) )
+				.toThrow( "Invalid glTF model" );
+
+			const damaged = project( "damaged", path );
+			writeFileSync( join( damaged.directory, path ), "{" );
+			expect( () => ReadProjectMapModels( damaged.maps ) )
+				.toThrow( "That glTF file is invalid." );
+
+			const directoryModel = project( "directory", path );
+			mkdirSync( join( directoryModel.directory, path ) );
+			expect( () => ReadProjectMapModels( directoryModel.maps ) )
+				.toThrow( "Model asset must stay within Content" );
+
+			const left = project( "left", path );
+			const right = project( "right", path );
+
+			for ( const { directory } of [left, right] ) {
+				writeFileSync(
+					join( directory, path ),
+					JSON.stringify( { asset: { version: "2.0" } } ),
+				);
+			}
+			expect( ReadProjectMapModels( [...left.maps, ...left.maps] ).size )
+				.toBe( 1 );
+			expect(
+				() => ReadProjectMapModels( [...left.maps, ...right.maps] ),
+			)
+				.toThrow( "Conflicting map model asset" );
+		} finally {
+			rmSync( root, { recursive: true, force: true } );
+		}
+	},
+);
+
+it(
 	"resolves map components through the registry before the scene spawns",
 	() => {
 		class CMarker extends Component {
 			public Value = 0;
+		}
+		class COther extends Component {
 		}
 		const registry = new SceneRegistry();
 		const [asset] = Catalog;
 
 		registry.RegisterMap( asset! );
 		registry.RegisterMapComponent( "Marker", CMarker );
-		expect( registry.SceneInfos ).toEqual( [asset] );
+		registry.RegisterMapComponent( "Marker", CMarker );
+		registry.Register( MapDocument );
+		const legacy = { ...MapDocument, id: "legacy", name: "Legacy" };
+		registry.Register( legacy );
+		expect( registry.SceneInfos ).toEqual( [asset, legacy] );
 		expect( registry.GetMap( "arena" ) ).toEqual( asset );
+		expect( () => registry.RegisterMap( asset! ) ).toThrow(
+			"Map \"arena\" is already registered",
+		);
+		expect( () => registry.RegisterMapComponent( "Marker", COther ) )
+			.toThrow( "Map component \"Marker\" is already registered" );
 		const MakeMap = ( type: string, props: Record<string, unknown> ) => ( {
 			...MapDocument, entities: [{
 				name: "Start", localEntityId: "start",
@@ -220,6 +299,60 @@ it(
 			),
 		)
 			.toThrow( "Invalid map property" );
+		for ( const key of ["_value", "Entity"] ) {
+			expect(
+				() => registry.ResolveMapManifest(
+					MakeMap( "Marker", { [key]: 0 } ),
+				),
+			).toThrow( "Invalid map property" );
+		}
+	},
+);
+
+it(
+	"keeps the world intact when a registered map cannot be loaded",
+	async () => {
+		vi.stubGlobal( "Worker", class {
+			public onmessage: Worker["onmessage"] = null;
+
+			public terminate = vi.fn();
+
+			public postMessage = vi.fn(
+				( request: { id: number; url: string } ) => {
+					const reply = {
+						id: request.id,
+						error: "Invalid authored map",
+					};
+
+					this.onmessage!.call(
+						this as unknown as Worker,
+						{ data: reply } as MessageEvent,
+					);
+				},
+			);
+		} );
+		const ui = new FakePort();
+		const ports = {
+			render: new FakePort(), physics: new FakePort(),
+			audio: new FakePort(),
+			ui, assetBase: BaseUrl,
+		};
+		const registry = new SceneRegistry();
+		const runtime = new GameLogicRuntime(
+			ports as never, registry, undefined, undefined, undefined,
+			undefined, null, [], Catalog,
+		);
+		const { World, Scenes } = runtime.Context;
+		const existing = World.Spawn( Ent( "Existing entity", [] ) );
+
+		expect( registry.SceneInfos ).toEqual( Catalog );
+		expect( await Scenes.TryLoad( "arena" ) ).toBe( false );
+		expect( World.Get( existing.Id ) ).toBe( existing );
+		expect( Scenes.IsLoading ).toBe( false );
+		expect( ui.sent ).toContainEqual( {
+			type: UiMsg.LoadFailed, sceneId: "arena",
+			message: "Invalid authored map",
+		} );
 	},
 );
 
