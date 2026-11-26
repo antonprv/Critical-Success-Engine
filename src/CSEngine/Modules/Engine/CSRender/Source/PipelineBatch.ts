@@ -111,7 +111,7 @@ export class PipelineBatch {
 				continue;
 			}
 			pool.Select( camera );
-			this.Grow( total + pool.Count );
+			this.GrowInternal( total + pool.Count );
 			const written = pool.CopySlots( this._slots, total );
 
 			if ( written > 0 ) {
@@ -119,7 +119,7 @@ export class PipelineBatch {
 				total += written;
 			}
 		}
-		this.Bind();
+		this.BindInternal();
 		this._ids.clearUpdateRanges();
 		if ( total > 0 ) {
 			this._ids.addUpdateRange( 0, total );
@@ -135,7 +135,7 @@ export class PipelineBatch {
 		}
 	}
 
-	private Grow( needed: number ): void {
+	private GrowInternal( needed: number ): void {
 		if ( needed <= this._slots.length ) {
 			return;
 		}
@@ -155,25 +155,25 @@ export class PipelineBatch {
 	}
 
 	/** The arena's arrays, once, and again when it grows. */
-	private Bind(): void {
+	private BindInternal(): void {
 		if ( this._arenaGeneration === this._arena.Generation ) {
 			return;
 		}
 		this._arenaGeneration = this._arena.Generation;
 		this._geometry.setAttribute(
 			"position",
-			this.Attribute( this._arena.Positions, 3 ),
+			this.AttributeInternal( this._arena.Positions, 3 ),
 		);
 		this._geometry.setAttribute(
 			"normal",
-			this.Attribute( this._arena.Normals, 3 ),
+			this.AttributeInternal( this._arena.Normals, 3 ),
 		);
 		this._geometry.setIndex(
-			this.Attribute( this._arena.Indices, 1 ),
+			this.AttributeInternal( this._arena.Indices, 1 ),
 		);
 	}
 
-	private Attribute(
+	private AttributeInternal(
 		array: Float32Array | Uint32Array,
 		item: number,
 	): BufferAttribute {

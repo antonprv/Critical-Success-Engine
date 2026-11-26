@@ -51,7 +51,7 @@ export class GpuMaterialUpload {
 		public readonly Kind: "storage" | "texture",
 		private readonly _registry: GpuMaterialRegistry,
 	) {
-		this.Bind();
+		this.BindInternal();
 	}
 
 	public get Data(): Float32Array {
@@ -71,7 +71,7 @@ export class GpuMaterialUpload {
 		for ( const index of this._known ) {
 			if ( this._registry.Get( index ) === null ) {
 				this._row.fill( 0 );
-				this.Write( index );
+				this.WriteInternal( index );
 				this._known.delete( index );
 			}
 		}
@@ -79,7 +79,7 @@ export class GpuMaterialUpload {
 		if ( this._hi < this._lo ) {
 			return false;
 		}
-		this.Bind();
+		this.BindInternal();
 		const target = this._attribute ?? this._texture!;
 		const factor = this._attribute ? GpuMaterialFloats : 1;
 		const start = this._lo * factor;
@@ -143,10 +143,10 @@ export class GpuMaterialUpload {
 		this._row[6] = ( m.emissive?.b ?? 0 ) * intensity;
 		this._row[7] = m.clearcoatRoughness ?? 0;
 		this._known.add( index );
-		this.Write( index );
+		this.WriteInternal( index );
 	};
 
-	private Write( index: number ): void {
+	private WriteInternal( index: number ): void {
 		const base = index * GpuMaterialFloats;
 
 		if ( base >= this._data.length ) {
@@ -171,7 +171,7 @@ export class GpuMaterialUpload {
 		}
 	}
 
-	private Bind(): void {
+	private BindInternal(): void {
 		if ( this.Kind === "storage" ) {
 			if ( this._attribute?.array === this._data ) {
 				return;

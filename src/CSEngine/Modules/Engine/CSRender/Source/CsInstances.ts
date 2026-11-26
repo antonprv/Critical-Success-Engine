@@ -130,7 +130,7 @@ export class CsInstances {
 		entitySlots = false,
 	) {
 		this._parent = parent ?? _scene;
-		this._mesh = this.Make( _capacity );
+		this._mesh = this.MakeInternal( _capacity );
 		try {
 			this._poses = new Float64Array( _capacity * PoseStride );
 			if ( _upload && !_geometry.boundingSphere ) {
@@ -162,8 +162,8 @@ export class CsInstances {
 						entitySlots ? this._gpuOrder : this._order, 1,
 					);
 					this._drawIds.setUsage( DynamicDrawUsage );
-					this.Hook( this._mesh );
-					this.AttachDraw();
+					this.HookInternal( this._mesh );
+					this.AttachDrawInternal();
 				}
 			}
 		} catch ( error ) {
@@ -196,7 +196,7 @@ export class CsInstances {
 		return this._materialIndex;
 	}
 
-	private TableSlot( slot: number ): number {
+	private TableSlotInternal( slot: number ): number {
 		return this._tableSlots?.[slot] ?? this._base + slot;
 	}
 
@@ -234,7 +234,7 @@ export class CsInstances {
 		for ( let i = 0; i < count; i++ ) {
 			const local = this._drawIds ? this._order[i]! : i;
 
-			target[offset + i] = this.TableSlot( local );
+			target[offset + i] = this.TableSlotInternal( local );
 		}
 		return count;
 	}
@@ -252,7 +252,7 @@ export class CsInstances {
 			this._upload!.TakeEntitySlot( renderSlot, this );
 		}
 		if ( slot === this._capacity ) {
-			this.Grow();
+			this.GrowInternal();
 		}
 		if ( this._tableSlots ) {
 			this._tableSlots[slot] = renderSlot;
@@ -266,7 +266,7 @@ export class CsInstances {
 		this.SetColor( slot, color );
 		// written whatever the slot held before (a removed one's pose)
 		this._poses.set( pose.slice( 0, PoseStride ), slot * PoseStride );
-		this.WriteMatrix( slot );
+		this.WriteMatrixInternal( slot );
 		return slot;
 	}
 
@@ -292,7 +292,7 @@ export class CsInstances {
 		p[at + 5] = qz;
 		p[at + 6] = qw;
 		if ( this._visible[slot] ) {
-			this.WriteMatrix( slot );
+			this.WriteMatrixInternal( slot );
 		}
 	}
 
@@ -306,21 +306,21 @@ export class CsInstances {
 		}
 		this._colorsDirty = true;
 		this._dirty = true;
-		this.Touch( slot );
+		this.TouchInternal( slot );
 	}
 
 	/** A hidden instance is drawn at no size (its pose is kept). */
 	public SetVisible( slot: number, visible: boolean ): void {
 		if ( visible && !this._visible[slot] ) {
-			this._upload?.Table.Reset( this.TableSlot( slot ) );
+			this._upload?.Table.Reset( this.TableSlotInternal( slot ) );
 		}
 		this._visible[slot] = visible;
 		if ( visible ) {
-			this.WriteMatrix( slot );
+			this.WriteMatrixInternal( slot );
 			return;
 		}
 		this._mesh.instanceMatrix.array.fill( 0, slot * 16, slot * 16 + 16 );
-		this.Changed( slot );
+		this.ChangedInternal( slot );
 	}
 
 	/**
@@ -352,7 +352,7 @@ export class CsInstances {
 				last * PoseStride + PoseStride,
 			);
 			matrices.copyWithin( slot * 16, last * 16, last * 16 + 16 );
-			this.Changed( slot );
+			this.ChangedInternal( slot );
 			this.SetColor(
 				slot,
 				this._colors.slice( last * 3, last * 3 + 3 ) as Tuple3,
@@ -392,23 +392,23 @@ export class CsInstances {
 			this._mesh.instanceColor.needsUpdate = true;
 			this._redraw = true;
 		}
-		this.PublishTable();
-		this.FillKept();
+		this.PublishTableInternal();
+		this.FillKeptInternal();
 		this._lo = Infinity;
 		this._hi = -1;
 		this._colorsDirty = false;
 	}
 
 	/** A slot's matrix changed: to the GPU at the next flush. */
-	private Changed( slot: number ): void {
+	private ChangedInternal( slot: number ): void {
 		this._lo = Math.min( this._lo, slot );
 		this._hi = Math.max( this._hi, slot );
 		this._dirty = true;
-		this.Touch( slot );
+		this.TouchInternal( slot );
 	}
 
 	/** A slot's row in the shared table changed. */
-	private Touch( slot: number ): void {
+	private TouchInternal( slot: number ): void {
 		if ( !this._upload ) {
 			return;
 		}
@@ -417,7 +417,7 @@ export class CsInstances {
 	}
 
 	/** A node material reads the table at the draw list's slot. */
-	private AttachDraw(): void {
+	private AttachDrawInternal(): void {
 		this._upload!.Attach(
 			this._material as unknown as {
 				positionNode: unknown;
@@ -430,7 +430,7 @@ export class CsInstances {
 	}
 
 	/** Copies the touched slots into the table and uploads the dirty span. */
-	private PublishTable(): void {
+	private PublishTableInternal(): void {
 		const upload = this._upload;
 
 		if ( !upload || this._tLo > this._tHi ) {
@@ -439,21 +439,21 @@ export class CsInstances {
 		const last = Math.min( this._tHi, this._ids.length - 1 );
 
 		for ( let slot = this._tLo; slot <= last; slot++ ) {
-			this.WriteTable( slot );
+			this.WriteTableInternal( slot );
 		}
 		upload.Publish();
 		this._tLo = Infinity;
 		this._tHi = -1;
 	}
 
-	private WriteTable( slot: number ): void {
+	private WriteTableInternal( slot: number ): void {
 		const upload = this._upload;
 		const matrix = this._mesh.instanceMatrix.array;
 		const at = slot * 16;
 		const color = slot * 3;
 
 		upload!.Table.Write(
-			this.TableSlot( slot ),
+			this.TableSlotInternal( slot ),
 			matrix.subarray( at, at + 16 ),
 			[
 				this._colors[color]!,
@@ -496,7 +496,7 @@ export class CsInstances {
 		this._drawIds = null;
 	}
 
-	private Make( capacity: number ): InstancedMesh {
+	private MakeInternal( capacity: number ): InstancedMesh {
 		const mesh = new InstancedMesh(
 			this._geometry,
 			this._material,
@@ -525,12 +525,12 @@ export class CsInstances {
 	private readonly _ranges = [ this._range ];
 
 	/** Twice the room: a new mesh with the instances so far. */
-	private Grow(): void {
+	private GrowInternal(): void {
 		const old = this._mesh;
 		const poses = this._poses;
 
 		this._capacity *= 2;
-		this._mesh = this.Make( this._capacity );
+		this._mesh = this.MakeInternal( this._capacity );
 		this._mesh.instanceMatrix.array.set( old.instanceMatrix.array );
 		const colors = old.instanceColor;
 
@@ -564,7 +564,7 @@ export class CsInstances {
 					this._material.needsUpdate = true;
 				}
 			}
-			this.GrowLists();
+			this.GrowListsInternal();
 			this._tLo = 0;
 			this._tHi = this._ids.length - 1;
 		}
@@ -616,7 +616,7 @@ export class CsInstances {
 		}
 		this._seenCount = count;
 		this._view = camera;
-		const same = this.SameList(
+		const same = this.SameListInternal(
 			this._seen,
 			count,
 			this._kept,
@@ -644,18 +644,18 @@ export class CsInstances {
 		if ( kept === this._showingKept ) {
 			return;
 		}
-		this.Show( kept ? this._kept : this._seen, kept
+		this.ShowInternal( kept ? this._kept : this._seen, kept
 			? this._keptCount
 			: this._seenCount, kept );
 	}
 
-	private Hook( mesh: InstancedMesh ): void {
+	private HookInternal( mesh: InstancedMesh ): void {
 		mesh.onBeforeRender = ( _renderer, _scene, camera ) => {
 			this.Select( camera );
 		};
 	}
 
-	private GrowLists(): void {
+	private GrowListsInternal(): void {
 		if ( !this._drawIds ) {
 			return;
 		}
@@ -683,14 +683,14 @@ export class CsInstances {
 			this._tableSlots ? this._gpuOrder : order, 1,
 		);
 		this._drawIds.setUsage( DynamicDrawUsage );
-		this.AttachDraw();
-		this.Hook( this._mesh );
+		this.AttachDrawInternal();
+		this.HookInternal( this._mesh );
 		previous.dispose();
 		this._material.needsUpdate = true;
 	}
 
 	/** Shown slots, in slot order, become the draw until a cull. */
-	private FillKept(): void {
+	private FillKeptInternal(): void {
 		if ( !this._drawIds ) {
 			return;
 		}
@@ -704,10 +704,10 @@ export class CsInstances {
 		}
 		this._keptCount = count;
 		this._view = null;
-		this.Show( this._kept, count, true );
+		this.ShowInternal( this._kept, count, true );
 	}
 
-	private SameList(
+	private SameListInternal(
 		left: Uint32Array,
 		leftCount: number,
 		right: Uint32Array,
@@ -724,10 +724,10 @@ export class CsInstances {
 		return true;
 	}
 
-	private Show( source: Uint32Array, count: number, kept: boolean ): void {
+	private ShowInternal( source: Uint32Array, count: number, kept: boolean ): void {
 		const draw = this._drawIds!;
 		const same = kept === this._showingKept
-			&& this.SameList( this._order, this._listed, source, count );
+			&& this.SameListInternal( this._order, this._listed, source, count );
 
 		if ( same ) {
 			return;
@@ -750,7 +750,7 @@ export class CsInstances {
 	}
 
 	/** A slot's matrix from its pose: rotation, then position (scale 1). */
-	private WriteMatrix( slot: number ): void {
+	private WriteMatrixInternal( slot: number ): void {
 		const p = this._poses;
 		const at = slot * PoseStride;
 		const x = p[at + 3]!;
@@ -788,6 +788,6 @@ export class CsInstances {
 		m[o + 13] = p[at + 1]!;
 		m[o + 14] = p[at + 2]!;
 		m[o + 15] = 1;
-		this.Changed( slot );
+		this.ChangedInternal( slot );
 	}
 }

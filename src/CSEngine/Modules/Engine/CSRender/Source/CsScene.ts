@@ -355,7 +355,7 @@ export class CsScene {
 	public AddShading( shading: CsShading ): void {
 		this._shadings.push( shading );
 		for ( const material of this._shaded.keys() ) {
-			this.Shade( material, shading );
+			this.ShadeInternal( material, shading );
 		}
 		// the entities' materials changed: drawn with the fallback again till
 		// they have compiled (made at their next draw, they stopped the
@@ -366,7 +366,7 @@ export class CsScene {
 			const mesh = this._entities.get( id );
 
 			if ( mesh instanceof Mesh && mesh.material === material ) {
-				this.CompileFor( id, mesh, material, compile! );
+				this.CompileForInternal( id, mesh, material, compile! );
 			}
 		}
 	}
@@ -424,12 +424,12 @@ export class CsScene {
 			this._shaded.set( material, new Set() );
 		}
 		for ( const shading of this._shadings ) {
-			this.Shade( material, shading );
+			this.ShadeInternal( material, shading );
 		}
 		return material;
 	}
 
-	private Shade( material: Material, shading: CsShading ): void {
+	private ShadeInternal( material: Material, shading: CsShading ): void {
 		const shadings = this._shaded.get( material )!;
 
 		if ( !shadings.has( shading ) ) {
@@ -452,7 +452,7 @@ export class CsScene {
 	}
 
 	public SetClearColor( r: number, g: number, b: number ): void {
-		this.Scene.background = CsScene.Srgb( [ r, g, b ] );
+		this.Scene.background = CsScene.SrgbInternal( [ r, g, b ] );
 	}
 
 	/** The screen's width over height. */
@@ -485,23 +485,23 @@ export class CsScene {
 		onMaterial?: ( material: NodeMaterial ) => void,
 	): void {
 		this.Remove( id );
-		const geometry = CsScene.Geometry( shape );
+		const geometry = CsScene.GeometryInternal( shape );
 		const material = this.Shaded(
-			CsScene.Material( shading, CsScene.Srgb( color ) ),
+			CsScene.MaterialInternal( shading, CsScene.SrgbInternal( color ) ),
 		);
 		const compile = this._options.Compile;
 		const mesh = new Mesh( geometry, compile ? this.Fallback : material );
 
 		// (drawn into shadow maps only when the sun casts shadows)
 		mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
-		CsScene.Surface( material, surface );
+		CsScene.SurfaceInternal( material, surface );
 
-		this.Add( id, mesh, [ ...CsScene.Owned( shape, geometry ), material ] );
+		this.AddInternal( id, mesh, [ ...CsScene.OwnedInternal( shape, geometry ), material ] );
 		this._materials.set( id, material );
 		onMaterial?.( material );
 		this.SetPose( id, pose );
 		if ( compile ) {
-			this.CompileFor( id, mesh, material, compile );
+			this.CompileForInternal( id, mesh, material, compile );
 		}
 	}
 
@@ -511,7 +511,7 @@ export class CsScene {
 	 * compileAsync can't run two at once. A compile that fails gives the
 	 * material anyway - it compiles when first drawn, as without this.
 	 */
-	private CompileFor(
+	private CompileForInternal(
 		id: number,
 		mesh: Mesh,
 		material: NodeMaterial,
@@ -564,7 +564,7 @@ export class CsScene {
 			Materials( child )
 				.forEach( ( material ) => this.Shaded( material ) );
 		} );
-		this.Add( id, root, [] );
+		this.AddInternal( id, root, [] );
 		this._animations.set(
 			id,
 			{ Mixer: new AnimationMixer( root ), Clips: model.Animations },
@@ -621,20 +621,20 @@ export class CsScene {
 		shading: CsMaterial = "Lambert",
 	): void {
 		this.Remove( id );
-		const geometry = CsScene.Geometry( shape );
+		const geometry = CsScene.GeometryInternal( shape );
 		const material = this.Shaded(
-			CsScene.Material( shading, CsScene.Srgb( color ) ),
+			CsScene.MaterialInternal( shading, CsScene.SrgbInternal( color ) ),
 		);
 		const instances = new InstancedMesh( geometry, material, poses.length );
 
 		poses.forEach(
-			( pose, i ) => instances.setMatrixAt( i, CsScene.Matrix( pose ) ),
+			( pose, i ) => instances.setMatrixAt( i, CsScene.MatrixInternal( pose ) ),
 		);
 		instances.castShadow = instances.receiveShadow = shading !== "Basic";
-		this.Add(
+		this.AddInternal(
 			id,
 			instances,
-			[ ...CsScene.Owned( shape, geometry ), material ],
+			[ ...CsScene.OwnedInternal( shape, geometry ), material ],
 		);
 		this._materials.set( id, material );
 	}
@@ -649,15 +649,15 @@ export class CsScene {
 	): void {
 		this.Remove( id );
 		const material = this.Shaded(
-			CsScene.Material( shading, new Color( 1, 1, 1 ) ),
+			CsScene.MaterialInternal( shading, new Color( 1, 1, 1 ) ),
 		);
 
 		if ( this._options.Batches === "Merged" ) {
-			this.Merged( id, items, material, shading );
+			this.MergedInternal( id, items, material, shading );
 			return;
 		}
 		const geometries = items.map(
-			( item ) => CsScene.Geometry( item.Shape ),
+			( item ) => CsScene.GeometryInternal( item.Shape ),
 		);
 		const vertices = geometries.reduce(
 			( n, g ) => n + g.getAttribute( "position" ).count,
@@ -679,36 +679,36 @@ export class CsScene {
 				batch.addGeometry( geometries[i]! ),
 			);
 
-			batch.setMatrixAt( instance, CsScene.Matrix( item.Pose ) );
-			batch.setColorAt( instance, CsScene.Srgb( item.Color ) );
+			batch.setMatrixAt( instance, CsScene.MatrixInternal( item.Pose ) );
+			batch.setColorAt( instance, CsScene.SrgbInternal( item.Color ) );
 		} );
 		batch.castShadow = batch.receiveShadow = shading !== "Basic";
 		// (the batch keeps its own copy of the geometries)
 		geometries.forEach(
-			( g, i ) => CsScene.Owned( items[i]!.Shape, g )
+			( g, i ) => CsScene.OwnedInternal( items[i]!.Shape, g )
 				.forEach( ( own ) => own.dispose() ),
 		);
-		this.Add( id, batch, [ material, batch ] );
+		this.AddInternal( id, batch, [ material, batch ] );
 		this._materials.set( id, material );
 	}
 
 	/** A batch as one mesh: its shapes placed, coloured by vertex, merged. */
-	private Merged(
+	private MergedInternal(
 		id: number,
 		items: readonly CsBatchItem[],
 		material: NodeMaterial,
 		shading: CsMaterial,
 	): void {
 		const parts = items.map( ( item ) => {
-			const shaped = CsScene.Geometry( item.Shape );
+			const shaped = CsScene.GeometryInternal( item.Shape );
 			// (all without an index: merged, they must all be alike)
 			const part = shaped.index ? shaped.toNonIndexed() : shaped.clone();
-			const { r, g, b } = CsScene.Srgb( item.Color );
+			const { r, g, b } = CsScene.SrgbInternal( item.Color );
 			const count = part.getAttribute( "position" ).count;
 
-			CsScene.Owned( item.Shape, shaped )
+			CsScene.OwnedInternal( item.Shape, shaped )
 				.forEach( ( own ) => own.dispose() );
-			part.applyMatrix4( CsScene.Matrix( item.Pose ) );
+			part.applyMatrix4( CsScene.MatrixInternal( item.Pose ) );
 			part.setAttribute(
 				"color",
 				new Float32BufferAttribute(
@@ -731,7 +731,7 @@ export class CsScene {
 		parts.forEach( ( part ) => part.dispose() );
 		material.vertexColors = true;
 		mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
-		this.Add( id, mesh, [ geometry, material ] );
+		this.AddInternal( id, mesh, [ geometry, material ] );
 		this._materials.set( id, material );
 	}
 
@@ -747,18 +747,18 @@ export class CsScene {
 		const owned: ( BufferGeometry | Material )[] = [];
 
 		for ( const level of levels ) {
-			const geometry = CsScene.Geometry( level.Shape );
-			const material = this.Shaded( CsScene.Material(
+			const geometry = CsScene.GeometryInternal( level.Shape );
+			const material = this.Shaded( CsScene.MaterialInternal(
 				shading,
-				CsScene.Srgb( level.Color ?? [ 0.8, 0.8, 0.8 ] ),
+				CsScene.SrgbInternal( level.Color ?? [ 0.8, 0.8, 0.8 ] ),
 			) );
 			const mesh = new Mesh( geometry, material );
 
 			mesh.castShadow = mesh.receiveShadow = shading !== "Basic";
 			lod.addLevel( mesh, level.Distance );
-			owned.push( ...CsScene.Owned( level.Shape, geometry ), material );
+			owned.push( ...CsScene.OwnedInternal( level.Shape, geometry ), material );
 		}
-		this.Add( id, lod, owned );
+		this.AddInternal( id, lod, owned );
 		this.SetPose( id, pose );
 	}
 
@@ -818,7 +818,7 @@ export class CsScene {
 		const material = this._materials.get( id );
 
 		if ( material ) {
-			CsScene.Surface( material, surface );
+			CsScene.SurfaceInternal( material, surface );
 		}
 	}
 
@@ -852,7 +852,7 @@ export class CsScene {
 		this._pending.delete( id );
 	}
 
-	private Add(
+	private AddInternal(
 		id: number,
 		entity: Object3D,
 		owned: ( BufferGeometry | Material | BatchedMesh )[],
@@ -863,14 +863,14 @@ export class CsScene {
 	}
 
 	/** A shape's geometry if it is the entity's own (not one given). */
-	private static Owned(
+	private static OwnedInternal(
 		shape: CsShape,
 		geometry: BufferGeometry,
 	): BufferGeometry[] {
 		return shape.Kind === "Geometry" ? [] : [ geometry ];
 	}
 
-	private static Matrix( pose: CsPose ): Matrix4 {
+	private static MatrixInternal( pose: CsPose ): Matrix4 {
 		return new Matrix4().compose(
 			new Vector3( pose[0], pose[1], pose[2] ),
 			new Quaternion( pose[3], pose[4], pose[5], pose[6] ),
@@ -890,7 +890,7 @@ export class CsScene {
 	 * into three.js's linear working space - else it would come out washed
 	 * out.
 	 */
-	private static Srgb( [ r, g, b ]: Tuple3 ): Color {
+	private static SrgbInternal( [ r, g, b ]: Tuple3 ): Color {
 		return new Color().setRGB( r, g, b, SRGBColorSpace );
 	}
 
@@ -907,7 +907,7 @@ export class CsScene {
 		return material;
 	}
 
-	private static Material( kind: CsMaterial, color: Color ): NodeMaterial {
+	private static MaterialInternal( kind: CsMaterial, color: Color ): NodeMaterial {
 		switch ( kind ) {
 			case "Basic":
 				return CsScene.Unlit( { color } );
@@ -921,7 +921,7 @@ export class CsScene {
 	}
 
 	/** The numbers a material has (the others are left as they are). */
-	private static Surface( material: NodeMaterial, surface: CsSurface ): void {
+	private static SurfaceInternal( material: NodeMaterial, surface: CsSurface ): void {
 		const pbr = material as MeshPhysicalNodeMaterial;
 
 		if ( surface.DoubleSided !== undefined ) {
@@ -933,7 +933,7 @@ export class CsScene {
 		pbr.roughness = surface.Roughness ?? pbr.roughness;
 		pbr.metalness = surface.Metalness ?? pbr.metalness;
 		if ( surface.Emissive ) {
-			pbr.emissive = CsScene.Srgb( surface.Emissive );
+			pbr.emissive = CsScene.SrgbInternal( surface.Emissive );
 		}
 		pbr.emissiveIntensity = surface.EmissiveIntensity
 			?? pbr.emissiveIntensity;
@@ -946,12 +946,12 @@ export class CsScene {
 
 	/** A shape's geometry (the caller's to dispose, but a given one's). */
 	public static Shaped( shape: CsShape ): BufferGeometry {
-		return CsScene.Geometry( shape );
+		return CsScene.GeometryInternal( shape );
 	}
 
 	/** A lit material of a colour (white: instances colour it). */
 	public static Lit( color: Tuple3 = [ 1, 1, 1 ] ): MeshLambertNodeMaterial {
-		return new MeshLambertNodeMaterial( { color: CsScene.Srgb( color ) } );
+		return new MeshLambertNodeMaterial( { color: CsScene.SrgbInternal( color ) } );
 	}
 
 	/**
@@ -963,7 +963,7 @@ export class CsScene {
 		return Math.max( 8, Math.min( 24, Math.round( 2 + diameter * 10 ) ) );
 	}
 
-	private static Geometry( shape: CsShape ): BufferGeometry {
+	private static GeometryInternal( shape: CsShape ): BufferGeometry {
 		switch ( shape.Kind ) {
 			case "Geometry":
 				return shape.Geometry;

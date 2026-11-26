@@ -58,7 +58,7 @@ export class MeshArena {
 		const vertexBase = this._vertices;
 		const indexStart = this._indexCount;
 
-		this.Ensure( count, indices );
+		this.EnsureInternal( count, indices );
 		const normal = geometry.getAttribute( "normal" );
 
 		for ( let i = 0; i < count; i++ ) {
@@ -86,7 +86,7 @@ export class MeshArena {
 		};
 	}
 
-	private Ensure( vertices: number, indices: number ): void {
+	private EnsureInternal( vertices: number, indices: number ): void {
 		const vertexNeed = ( this._vertices + vertices ) * 3;
 		const indexNeed = this._indexCount + indices;
 

@@ -313,14 +313,14 @@ export class CsRenderer {
 	 */
 	public SetLighting( lighting: CsLighting ): void {
 		this._wanted = this.Backend === "WebGL1" ? "Forward" : lighting;
-		this.Cluster( this._wanted === "ForwardPlus" );
+		this.ClusterInternal( this._wanted === "ForwardPlus" );
 	}
 
 	/**
 	 * Forward+ on or off: three.js's lighting system for it (the materials
 	 * built again).
 	 */
-	private Cluster( on: boolean ): void {
+	private ClusterInternal( on: boolean ): void {
 		if ( on === this._clustered && this._lightingSet ) {
 			return;
 		}
@@ -337,16 +337,16 @@ export class CsRenderer {
 	 * Auto: Forward+ past MaxForwardLights shown, Forward again at half as
 	 * many.
 	 */
-	private Choose( scene: CsScene ): void {
+	private ChooseInternal( scene: CsScene ): void {
 		if ( this._wanted !== "Auto" ) {
 			return;
 		}
 		const shown = scene.Lights.LocalShown;
 
 		if ( !this._clustered && shown > MaxForwardLights ) {
-			this.Cluster( true );
+			this.ClusterInternal( true );
 		} else if ( this._clustered && shown <= MaxForwardLights / 2 ) {
-			this.Cluster( false );
+			this.ClusterInternal( false );
 		}
 	}
 
@@ -469,13 +469,13 @@ export class CsRenderer {
 	 */
 	public Compile( object: unknown, scene: CsScene ): Promise<void> {
 		const pending = this._compiling.then( async () => {
-			this.Prepare( scene );
+			this.PrepareInternal( scene );
 			await this._three.compileAsync(
 				object, scene.Camera, scene.Scene,
 			);
 			if ( object instanceof Mesh && object.castShadow
 				&& scene.Lights.Shadows && this.Backend !== "WebGL1" ) {
-				await this.CompileShadow( object, scene );
+				await this.CompileShadowInternal( object, scene );
 			}
 			await this._three._pipelines?.whenReady?.();
 		} );
@@ -490,7 +490,7 @@ export class CsRenderer {
 	 * A stable override scene keeps live draws untouched between compiler
 	 * turns.
 	 */
-	private async CompileShadow( object: Mesh, scene: CsScene ): Promise<void> {
+	private async CompileShadowInternal( object: Mesh, scene: CsScene ): Promise<void> {
 		let context = this._shadowCompiles.get( scene );
 
 		if ( !context ) {
@@ -575,7 +575,7 @@ export class CsRenderer {
 			beginBatch( device );
 		}
 		try {
-			this.Encode( scene );
+			this.EncodeInternal( scene );
 		} finally {
 			// No encoder/canvas texture survives this synchronous scope,
 			// including failed draws and passes that submitted partial work.
@@ -586,21 +586,21 @@ export class CsRenderer {
 		const timer = this.Timer;
 		const begin = timer?.Begin() ?? 0;
 
-		this.Fence();
+		this.FenceInternal();
 		timer?.End( "render.fence", begin );
 	}
 
 	/** The same prepared pools, SDF layers and lights for warm-up and draws. */
-	private Prepare( scene: CsScene ): void {
+	private PrepareInternal( scene: CsScene ): void {
 		scene.ViewportHeight = this._viewportHeight;
 		// shadows need depth textures compared on sampling: not on WebGL1
 		this._three.shadowMap.enabled = scene.Lights.Shadows
 			&& this.Backend !== "WebGL1";
-		this.Environment( scene );
+		this.EnvironmentInternal( scene );
 		for ( const before of scene.BeforeRender ) {
 			before();
 		}
-		this.Choose( scene );
+		this.ChooseInternal( scene );
 		// Forward: the most significant lights; Forward+: all of them
 		scene.Lights.Select(
 			scene.Camera.position,
@@ -611,17 +611,17 @@ export class CsRenderer {
 		}
 	}
 
-	private Encode( scene: CsScene ): void {
+	private EncodeInternal( scene: CsScene ): void {
 		const timer = this.Timer;
 		let begin = timer?.Begin() ?? 0;
 
-		this.Prepare( scene );
+		this.PrepareInternal( scene );
 		if ( timer ) {
 			timer.End( "render.prepare", begin );
 			begin = timer.Begin();
 		}
 		if ( scene.Passes.length > 0 ) {
-			const draw = this.PassDraw();
+			const draw = this.PassDrawInternal();
 
 			for ( const pass of scene.Passes ) {
 				pass( draw );
@@ -631,8 +631,8 @@ export class CsRenderer {
 				begin = timer.Begin();
 			}
 		}
-		const pipeline = this.Pipeline( scene );
-		const target = this.Unshown();
+		const pipeline = this.PipelineInternal( scene );
+		const target = this.UnshownInternal();
 
 		if ( target ) {
 			( this._three as unknown as PassRenderer ).setRenderTarget(
@@ -669,7 +669,7 @@ export class CsRenderer {
 	private readonly _canvasSize = new Vector2();
 
 	/** Where this frame goes when it isn't shown (null: the canvas). */
-	private Unshown(): RenderTarget | null {
+	private UnshownInternal(): RenderTarget | null {
 		const now = performance.now();
 
 		if ( this.ShowEveryMs <= 0
@@ -693,7 +693,7 @@ export class CsRenderer {
 	 * cleared to nothing (0 in every channel), the frame's target and clear
 	 * colour as they were after.
 	 */
-	private PassDraw(): CsPassDraw {
+	private PassDrawInternal(): CsPassDraw {
 		const three = this._three as unknown as PassRenderer;
 		const size = three.getDrawingBufferSize( new Vector2() );
 
@@ -847,7 +847,7 @@ export class CsRenderer {
 	 * WebGL1: its prefiltering (PMREM) needs instancing, half floats and
 	 * derivatives - the sky light and the lights stay.
 	 */
-	private Environment( scene: CsScene ): void {
+	private EnvironmentInternal( scene: CsScene ): void {
 		const wanted = this.Backend === "WebGL1" ? null : scene.Environment;
 		const made = this._environments.get( scene );
 
@@ -864,7 +864,7 @@ export class CsRenderer {
 	}
 
 	/** A scene's FXAA pipeline (made on its first frame), or null: no FXAA. */
-	private Pipeline( scene: CsScene ): PipelineLike | null {
+	private PipelineInternal( scene: CsScene ): PipelineLike | null {
 		if ( !this._makePipeline ) {
 			return null;
 		}
@@ -878,7 +878,7 @@ export class CsRenderer {
 	}
 
 	/** Marks the end of a frame's GPU work. */
-	private Fence(): void {
+	private FenceInternal(): void {
 		const gl = this._gl;
 
 		if ( gl ) {

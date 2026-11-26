@@ -195,7 +195,7 @@ export class GpuInstanceUpload {
 		if ( count > 0 ) {
 			this.Table.Ensure( this._high - 1 );
 		}
-		return { Base: base, Replaced: this.Bind() };
+		return { Base: base, Replaced: this.BindInternal() };
 	}
 
 	/** An isolated table for callers without an engine render slot. */
@@ -278,7 +278,7 @@ export class GpuInstanceUpload {
 		if ( !dirty ) {
 			return null;
 		}
-		const replaced = this.Bind();
+		const replaced = this.BindInternal();
 
 		if ( this._attribute ) {
 			KeepUploadRange( this._attribute, dirty.Start, dirty.Count );
@@ -318,7 +318,7 @@ export class GpuInstanceUpload {
 		const slot = (): NodeLike => base.add(
 			T.instancedBufferAttribute( drawIds, "uint" ),
 		);
-		const matrix = (): NodeLike => this.Matrix( slot() );
+		const matrix = (): NodeLike => this.MatrixInternal( slot() );
 
 		// These root draws use world-space table matrices. normalNode expects
 		// view space, so supply the normal before the stock normal/map
@@ -340,12 +340,12 @@ export class GpuInstanceUpload {
 			return transform.mul( T.positionGeometry );
 		} )();
 		material.colorNode = T.Fn( () => T.sRGBTransferEOTF(
-			T.vec3( this.Color( slot() ) ),
+			T.vec3( this.ColorInternal( slot() ) ),
 		) )();
-		this.AttachSurface( material, slot );
+		this.AttachSurfaceInternal( material, slot );
 	}
 
-	private AttachSurface( material: object, slot: () => NodeLike ): void {
+	private AttachSurfaceInternal( material: object, slot: () => NodeLike ): void {
 		const surface = material as Record<string, unknown>;
 		let previous = this._surfaceNodes.get( material );
 
@@ -369,7 +369,7 @@ export class GpuInstanceUpload {
 				continue;
 			}
 			const node = T.Fn( () => {
-				const id = this.MaterialId( slot() ).x;
+				const id = this.MaterialIdInternal( slot() ).x;
 				const value = this.MaterialUpload.ReadNode(
 					id,
 					column,
@@ -401,7 +401,7 @@ export class GpuInstanceUpload {
 	}
 
 	/** The current matrix: four vec4 columns at the slot. */
-	private Matrix( slot: NodeLike ): NodeLike {
+	private MatrixInternal( slot: NodeLike ): NodeLike {
 		if ( this.Kind === "storage" ) {
 			const table = this._storage!;
 			const base = T.int( slot ).mul( GpuInstanceVec4s );
@@ -423,7 +423,7 @@ export class GpuInstanceUpload {
 	}
 
 	/** The identity at float36, used to index shared material parameters. */
-	private MaterialId( slot: NodeLike ): NodeLike {
+	private MaterialIdInternal( slot: NodeLike ): NodeLike {
 		if ( this.Kind === "storage" ) {
 			return this._storage!.element(
 				T.int( slot ).mul( GpuInstanceVec4s )
@@ -434,7 +434,7 @@ export class GpuInstanceUpload {
 	}
 
 	/** RGB at floats 32..34, one vec4 past the two matrices. */
-	private Color( slot: NodeLike ): NodeLike {
+	private ColorInternal( slot: NodeLike ): NodeLike {
 		if ( this.Kind === "storage" ) {
 			const table = this._storage!;
 			const index = T.int( slot ).mul( GpuInstanceVec4s )
@@ -449,7 +449,7 @@ export class GpuInstanceUpload {
 	}
 
 	/** Points the GPU resource at the table's current array. */
-	private Bind(): boolean {
+	private BindInternal(): boolean {
 		const data = this.Table.Data;
 
 		if ( this.Kind === "storage" ) {

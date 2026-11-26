@@ -99,7 +99,7 @@ export class MultiDrawList {
 		if ( instances <= 0 || span.IndexCount <= 0 ) {
 			return;
 		}
-		this.Ensure( this._count + 1 );
+		this.EnsureInternal( this._count + 1 );
 		const at = this._count;
 
 		this._counts[at] = span.IndexCount;
@@ -172,7 +172,7 @@ export class MultiDrawList {
 		}
 	}
 
-	private Ensure( needed: number ): void {
+	private EnsureInternal( needed: number ): void {
 		if ( needed <= this._counts.length ) {
 			return;
 		}

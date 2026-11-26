@@ -319,27 +319,27 @@ class Gl2On1 {
 		this._hidden = ( name ) => NeverShown.has( name )
 			|| hide === "all"
 			|| hide.includes( name );
-		this._vao = this.Extension( "OES_vertex_array_object" );
-		this._instancing = this.Extension( "ANGLE_instanced_arrays" );
-		this._drawBuffers = this.Extension( "WEBGL_draw_buffers" );
-		this._srgb = this.Extension( "EXT_sRGB" ) !== null;
-		this._depthTextures = this.Extension( "WEBGL_depth_texture" ) !== null;
-		this._halfFloats = this.Extension( "OES_texture_half_float" ) !== null;
-		this._floats = this.Extension( "OES_texture_float" ) !== null;
+		this._vao = this.ExtensionInternal( "OES_vertex_array_object" );
+		this._instancing = this.ExtensionInternal( "ANGLE_instanced_arrays" );
+		this._drawBuffers = this.ExtensionInternal( "WEBGL_draw_buffers" );
+		this._srgb = this.ExtensionInternal( "EXT_sRGB" ) !== null;
+		this._depthTextures = this.ExtensionInternal( "WEBGL_depth_texture" ) !== null;
+		this._halfFloats = this.ExtensionInternal( "OES_texture_half_float" ) !== null;
+		this._floats = this.ExtensionInternal( "OES_texture_float" ) !== null;
 		// a shader can use these only once asked for (three.js only looks
 		// whether they are there)
 		for ( const name of ShaderExtensions ) {
-			this.Extension( name );
+			this.ExtensionInternal( name );
 		}
-		this.Context = this.Build();
+		this.Context = this.BuildInternal();
 	}
 
-	private Extension<T>( name: string ): T | null {
+	private ExtensionInternal<T>( name: string ): T | null {
 		return this._hidden( name ) ? null : this._gl.getExtension( name ) as T;
 	}
 
 	private get Caps(): Gl1Caps {
-		const has = ( name: string ): boolean => this.Extension(
+		const has = ( name: string ): boolean => this.ExtensionInternal(
 			name,
 		) !== null;
 
@@ -357,7 +357,7 @@ class Gl2On1 {
 	}
 
 	/** The context: WebGL1's own members, WebGL2's constants, the stand-ins. */
-	private Build(): WebGL2RenderingContext & Gl2On1Context {
+	private BuildInternal(): WebGL2RenderingContext & Gl2On1Context {
 		const gl = this._gl;
 		const context: Record<string, unknown> = {};
 
@@ -386,14 +386,14 @@ class Gl2On1 {
 		for ( const [ key, value ] of Object.entries( GL2 ) ) {
 			context[key] ??= value;
 		}
-		Object.assign( context, this.StandIns() );
+		Object.assign( context, this.StandInsInternal() );
 		Object.defineProperty( context, "Gl1", { value: gl } );
 		Object.defineProperty( context, "Caps", { get: () => this.Caps } );
 		return context as unknown as WebGL2RenderingContext & Gl2On1Context;
 	}
 
 
-	private StandIns(): Record<string, Fn> {
+	private StandInsInternal(): Record<string, Fn> {
 		const gl = this._gl;
 		const Missing = ( what: string ) => (): never => {
 			throw new Gl1Unsupported( what );
@@ -405,7 +405,7 @@ class Gl2On1 {
 				: gl.getExtension( name ),
 			getSupportedExtensions: () => ( gl.getSupportedExtensions() ?? [] )
 				.filter( ( name ) => !this._hidden( name ) ),
-			getParameter: ( name: number ) => this.GetParameter( name ),
+			getParameter: ( name: number ) => this.GetParameterInternal( name ),
 			pixelStorei: ( name: number, value: number ) => {
 				if ( PixelStore.has( name ) ) {
 					this._pixelStore.set( name, value );
@@ -420,16 +420,16 @@ class Gl2On1 {
 				gl.shaderSource( shader, source );
 			},
 			attachShader: ( program: WebGLProgram, shader: WebGLShader ) => {
-				this.Program( program ).Shaders.push( shader );
+				this.ProgramInternal( program ).Shaders.push( shader );
 				gl.attachShader( program, shader );
 			},
-			linkProgram: ( program: WebGLProgram ) => this.Link( program ),
+			linkProgram: ( program: WebGLProgram ) => this.LinkInternal( program ),
 			useProgram: ( program: WebGLProgram | null ) => {
-				this._program = program ? this.Program( program ) : null;
+				this._program = program ? this.ProgramInternal( program ) : null;
 				gl.useProgram( program );
 			},
 			getUniformBlockIndex: ( program: WebGLProgram, name: string ) => {
-				const index = this.Program( program ).Blocks
+				const index = this.ProgramInternal( program ).Blocks
 					.findIndex( ( block ) => block.Name === name );
 
 				return index < 0 ? GL2.INVALID_INDEX : index;
@@ -440,7 +440,7 @@ class Gl2On1 {
 				binding: number,
 			) => {
 				// (INVALID_INDEX: a block the program doesn't use)
-				const block = this.Program( program ).Blocks[index];
+				const block = this.ProgramInternal( program ).Blocks[index];
 
 				if ( block ) {
 					block.Binding = binding;
@@ -453,7 +453,7 @@ class Gl2On1 {
 
 			// buffers: a uniform buffer lives here, the others on the GPU
 			bindBuffer: ( target: number, buffer: WebGLBuffer | null ) => (
-				this.BindBuffer( target, buffer )
+				this.BindBufferInternal( target, buffer )
 			),
 			bindBufferBase: (
 				_: number,
@@ -468,14 +468,14 @@ class Gl2On1 {
 				usage: number,
 				offset?: number,
 				length?: number,
-			) => this.BufferData( target, data, usage, offset, length ),
+			) => this.BufferDataInternal( target, data, usage, offset, length ),
 			bufferSubData: (
 				target: number,
 				at: number,
 				data: ArrayBufferView,
 				offset?: number,
 				length?: number,
-			) => this.BufferSubData( target, at, data, offset, length ),
+			) => this.BufferSubDataInternal( target, at, data, offset, length ),
 			deleteBuffer: ( buffer: WebGLBuffer | null ) => {
 				for ( const array of [
 					this._defaultVertexArray,
@@ -497,11 +497,11 @@ class Gl2On1 {
 			},
 
 			// vertex arrays: the extension's, or kept here and set at bind
-			...this.VertexArrays(),
+			...this.VertexArraysInternal(),
 
 			// draws: the uniform blocks go up first
 			drawArrays: ( mode: number, first: number, count: number ) => {
-				this.Upload();
+				this.UploadInternal();
 				gl.drawArrays( mode, first, count );
 			},
 			drawElements: (
@@ -510,7 +510,7 @@ class Gl2On1 {
 				type: number,
 				offset: number,
 			) => {
-				this.Upload();
+				this.UploadInternal();
 				gl.drawElements( mode, count, type, offset );
 			},
 			drawArraysInstanced: (
@@ -519,7 +519,7 @@ class Gl2On1 {
 				count: number,
 				instances: number,
 			) => {
-				this.Upload();
+				this.UploadInternal();
 				if ( this._instancing ) {
 					this._instancing.drawArraysInstancedANGLE(
 						mode,
@@ -542,7 +542,7 @@ class Gl2On1 {
 				offset: number,
 				instances: number,
 			) => {
-				this.Upload();
+				this.UploadInternal();
 				if ( this._instancing ) {
 					this._instancing.drawElementsInstancedANGLE(
 						mode,
@@ -564,19 +564,19 @@ class Gl2On1 {
 			bindFramebuffer: (
 				target: number,
 				framebuffer: WebGLFramebuffer | null,
-			) => this.BindFramebuffer( target, framebuffer ),
+			) => this.BindFramebufferInternal( target, framebuffer ),
 			framebufferTexture2D: (
 				_: number,
 				attachment: number,
 				target: number,
 				texture: WebGLTexture | null,
 				level: number,
-			) => this.Attach( attachment, target, texture, level ),
+			) => this.AttachInternal( attachment, target, texture, level ),
 			readPixels: ( ...args: Parameters<Gl1["readPixels"]> ) => {
 				if ( args.length > 7 || typeof args[6] === "number" ) {
 					throw new Gl1Unsupported( "reading pixels into a buffer" );
 				}
-				this.Reading( () => gl.readPixels( ...args ) );
+				this.ReadingInternal( () => gl.readPixels( ...args ) );
 			},
 			drawBuffers: ( buffers: number[] ) => {
 				if ( this._drawBuffers ) {
@@ -640,17 +640,17 @@ class Gl2On1 {
 				buffer: number,
 				_: number,
 				values: ArrayLike<number>,
-			) => this.ClearBuffer( buffer, values ),
+			) => this.ClearBufferInternal( buffer, values ),
 			clearBufferiv: (
 				buffer: number,
 				_: number,
 				values: ArrayLike<number>,
-			) => this.ClearBuffer( buffer, values ),
+			) => this.ClearBufferInternal( buffer, values ),
 			clearBufferuiv: (
 				buffer: number,
 				_: number,
 				values: ArrayLike<number>,
-			) => this.ClearBuffer( buffer, values ),
+			) => this.ClearBufferInternal( buffer, values ),
 			clearBufferfi: (
 				_: number,
 				__: number,
@@ -665,7 +665,7 @@ class Gl2On1 {
 			},
 
 			// textures: unsized formats, storage made of images, NPOT limits
-			...this.Textures(),
+			...this.TexturesInternal(),
 
 			// fences: WebGL1 can't tell when the GPU is done - always done
 			fenceSync: () => ( {} ),
@@ -703,7 +703,7 @@ class Gl2On1 {
 		};
 	}
 
-	private GetParameter( name: number ): unknown {
+	private GetParameterInternal( name: number ): unknown {
 		const gl = this._gl;
 
 		if ( !Gl2Values.has( name ) ) {
@@ -740,7 +740,7 @@ class Gl2On1 {
 		}
 	}
 
-	private Program( program: WebGLProgram ): ProgramInfo {
+	private ProgramInternal( program: WebGLProgram ): ProgramInfo {
 		let info = this._programs.get( program );
 
 		if ( !info ) {
@@ -754,9 +754,9 @@ class Gl2On1 {
 	 * Links a program: its attributes get the locations three.js gives them
 	 * (their order), its blocks the vec4 arrays they became.
 	 */
-	private Link( program: WebGLProgram ): void {
+	private LinkInternal( program: WebGLProgram ): void {
 		const gl = this._gl;
-		const info = this.Program( program );
+		const info = this.ProgramInternal( program );
 		const sources = info.Shaders.map(
 			( shader ) => this._sources.get( shader ) ?? "",
 		);
@@ -799,7 +799,7 @@ class Gl2On1 {
 	}
 
 	/** The program's blocks, from their buffers, if they changed. */
-	private Upload(): void {
+	private UploadInternal(): void {
 		const gl = this._gl;
 
 		for ( const block of this._program?.Blocks ?? [] ) {
@@ -826,7 +826,7 @@ class Gl2On1 {
 		}
 	}
 
-	private BindBuffer( target: number, buffer: WebGLBuffer | null ): void {
+	private BindBufferInternal( target: number, buffer: WebGLBuffer | null ): void {
 		const gl = this._gl;
 
 		switch ( target ) {
@@ -847,7 +847,7 @@ class Gl2On1 {
 		gl.bindBuffer( target, buffer );
 	}
 
-	private BufferData(
+	private BufferDataInternal(
 		target: number,
 		data: number | ArrayBufferView,
 		usage: number,
@@ -887,7 +887,7 @@ class Gl2On1 {
 		} );
 	}
 
-	private BufferSubData(
+	private BufferSubDataInternal(
 		target: number,
 		at: number,
 		data: ArrayBufferView,
@@ -914,7 +914,7 @@ class Gl2On1 {
 		storage.Version++;
 	}
 
-	private VertexArrays(): Record<string, Fn> {
+	private VertexArraysInternal(): Record<string, Fn> {
 		const gl = this._gl;
 		const vao = this._vao;
 
@@ -928,7 +928,7 @@ class Gl2On1 {
 					array: WebGLVertexArrayObjectOES | null,
 				) => vao.deleteVertexArrayOES( array ),
 				vertexAttribDivisor: ( index: number, divisor: number ) => (
-					this.Divisor( index, divisor )
+					this.DivisorInternal( index, divisor )
 				),
 			};
 		}
@@ -962,11 +962,11 @@ class Gl2On1 {
 				return array;
 			},
 			bindVertexArray: ( array: VertexArray | null ) => (
-				this.BindVertexArray( array ?? this._defaultVertexArray )
+				this.BindVertexArrayInternal( array ?? this._defaultVertexArray )
 			),
 			deleteVertexArray: ( array: VertexArray | null ) => {
 				if ( array && array === this._vertexArray ) {
-					this.BindVertexArray( this._defaultVertexArray );
+					this.BindVertexArrayInternal( this._defaultVertexArray );
 				}
 				this._vertexArrays.delete( array! );
 			},
@@ -1005,12 +1005,12 @@ class Gl2On1 {
 			},
 			vertexAttribDivisor: ( index: number, divisor: number ) => {
 				Attrib( index ).Divisor = divisor;
-				this.Divisor( index, divisor );
+				this.DivisorInternal( index, divisor );
 			},
 		};
 	}
 
-	private Divisor( index: number, divisor: number ): void {
+	private DivisorInternal( index: number, divisor: number ): void {
 		if ( this._instancing ) {
 			this._instancing.vertexAttribDivisorANGLE( index, divisor );
 		} else if ( divisor !== 0 ) {
@@ -1019,7 +1019,7 @@ class Gl2On1 {
 	}
 
 	/** An emulated vertex array: its attributes and index buffer set again. */
-	private BindVertexArray( array: VertexArray ): void {
+	private BindVertexArrayInternal( array: VertexArray ): void {
 		const gl = this._gl;
 		const previous = this._vertexArray;
 
@@ -1048,7 +1048,7 @@ class Gl2On1 {
 		this._vertexArray = array;
 	}
 
-	private BindFramebuffer(
+	private BindFramebufferInternal(
 		target: number,
 		framebuffer: WebGLFramebuffer | null,
 	): void {
@@ -1064,7 +1064,7 @@ class Gl2On1 {
 	}
 
 	/** Whether a depth format is kept as a renderbuffer (no depth textures). */
-	private RenderbufferDepth( format: number ): boolean {
+	private RenderbufferDepthInternal( format: number ): boolean {
 		return !this._depthTextures
 			&& ( format === GL.DEPTH_COMPONENT || format === GL.DEPTH_STENCIL );
 	}
@@ -1073,7 +1073,7 @@ class Gl2On1 {
 	 * A texture attached; a depth one without depth textures, as a
 	 * renderbuffer.
 	 */
-	private Attach(
+	private AttachInternal(
 		attachment: number,
 		target: number,
 		texture: WebGLTexture | null,
@@ -1114,7 +1114,7 @@ class Gl2On1 {
 	}
 
 	/** Runs a read from the read framebuffer (bound for it if it isn't). */
-	private Reading( read: () => void ): void {
+	private ReadingInternal( read: () => void ): void {
 		const gl = this._gl;
 		const other = this._readFramebuffer !== this._drawFramebuffer;
 
@@ -1127,7 +1127,7 @@ class Gl2On1 {
 		}
 	}
 
-	private ClearBuffer( buffer: number, values: ArrayLike<number> ): void {
+	private ClearBufferInternal( buffer: number, values: ArrayLike<number> ): void {
 		const gl = this._gl;
 
 		switch ( buffer ) {
@@ -1149,7 +1149,7 @@ class Gl2On1 {
 	}
 
 
-	private Textures(): Record<string, Fn> {
+	private TexturesInternal(): Record<string, Fn> {
 		const gl = this._gl;
 		const Bound = ( target: number ): WebGLTexture | null => {
 			const cube = target >= GL.TEXTURE_CUBE_MAP_POSITIVE_X
@@ -1195,20 +1195,20 @@ class Gl2On1 {
 			Object.assign( info, {
 				Width: width,
 				Height: height,
-				Format: Compressed( format ) ? format : this.Format( format ),
+				Format: Compressed( format ) ? format : this.FormatInternal( format ),
 				Rg: RgFormats.has( format ),
 			} );
 			this._textures.set( texture, info );
-			if ( this.RenderbufferDepth( info.Format ) ) {
+			if ( this.RenderbufferDepthInternal( info.Format ) ) {
 				info.Depth ??= null;
 				return;
 			}
 			// what was asked before the size was known, now within NPOT limits
 			for ( const [ name, value ] of info.Params ) {
 				gl.texParameteri(
-					this.TextureTarget( target ),
+					this.TextureTargetInternal( target ),
 					name,
-					this.Param( info, name, value ),
+					this.ParamInternal( info, name, value ),
 				);
 			}
 		};
@@ -1236,7 +1236,7 @@ class Gl2On1 {
 				gl.texParameteri(
 					target,
 					name,
-					this.Param( info, name, value ),
+					this.ParamInternal( info, name, value ),
 				);
 				return;
 			}
@@ -1290,14 +1290,14 @@ class Gl2On1 {
 					Made( target, format, width, height );
 					return;
 				}
-				const [ format1, type ] = this.Unsized( format );
+				const [ format1, type ] = this.UnsizedInternal( format );
 				const faces = target === GL.TEXTURE_CUBE_MAP ? 6 : 1;
 
-				if ( this.RenderbufferDepth( format1 ) ) {
+				if ( this.RenderbufferDepthInternal( format1 ) ) {
 					Made( target, format, width, height );
 					return;
 				}
-				const [ type1 ] = this.Texels( type ?? GL.UNSIGNED_BYTE, null );
+				const [ type1 ] = this.TexelsInternal( type ?? GL.UNSIGNED_BYTE, null );
 
 				// (a texture not a power of two: its first level alone)
 				const count = PowerOfTwo( width ) && PowerOfTwo( height )
@@ -1329,7 +1329,7 @@ class Gl2On1 {
 					number,
 					number,
 				];
-				const [ format1, sizedType ] = this.Unsized( format );
+				const [ format1, sizedType ] = this.UnsizedInternal( format );
 
 				if ( Npot( Info( target ), level ) ) {
 					return;
@@ -1346,7 +1346,7 @@ class Gl2On1 {
 						level,
 						format1,
 						format1,
-						this.Texels(
+						this.TexelsInternal(
 							sizedType ?? Type( args[4] as number ),
 							null,
 						)[0],
@@ -1364,11 +1364,11 @@ class Gl2On1 {
 					ArrayBufferView | null, number | undefined,
 					];
 
-				if ( this.RenderbufferDepth( format1 ) ) {
+				if ( this.RenderbufferDepthInternal( format1 ) ) {
 					Made( target, format, width, height );
 					return;
 				}
-				const [ type1, texels ] = this.Texels(
+				const [ type1, texels ] = this.TexelsInternal(
 					sizedType ?? Type( type ),
 					RgFormats.has( format ) && pixels
 						? Rgba(
@@ -1413,7 +1413,7 @@ class Gl2On1 {
 						x,
 						y,
 						format,
-						this.Texels( Type( args[5] as number ), null )[0],
+						this.TexelsInternal( Type( args[5] as number ), null )[0],
 						args[6] as TexImageSource,
 					);
 					return;
@@ -1425,7 +1425,7 @@ class Gl2On1 {
 						ArrayBufferView, number | undefined,
 					];
 
-				const [ type1, texels ] = this.Texels(
+				const [ type1, texels ] = this.TexelsInternal(
 					Type( type ),
 					info?.Rg
 						? Rgba(
@@ -1502,7 +1502,7 @@ class Gl2On1 {
 	 * Texels of a type WebGL1 has: half and full floats as bytes (0 to 1)
 	 * where the browser lacks float textures.
 	 */
-	private Texels(
+	private TexelsInternal(
 		type: number,
 		data: ArrayBufferView | null,
 	): [ number, ArrayBufferView | null ] {
@@ -1529,7 +1529,7 @@ class Gl2On1 {
 	 * A WebGL2 format (sized or not) as WebGL1's format, and the type if it
 	 * says.
 	 */
-	private Unsized( format: number ): readonly [ number, number | null ] {
+	private UnsizedInternal( format: number ): readonly [ number, number | null ] {
 		if ( format === GL2.RG || format === GL2.RED ) {
 			return [ format === GL2.RG ? GL.RGBA : GL.LUMINANCE, null ];
 		}
@@ -1550,12 +1550,12 @@ class Gl2On1 {
 		return sized;
 	}
 
-	private Format( format: number ): number {
-		return this.Unsized( format )[0];
+	private FormatInternal( format: number ): number {
+		return this.UnsizedInternal( format )[0];
 	}
 
 	/** Cube faces are set through the cube. */
-	private TextureTarget( target: number ): number {
+	private TextureTargetInternal( target: number ): number {
 		return target >= GL.TEXTURE_CUBE_MAP_POSITIVE_X
 			&& target < GL.TEXTURE_CUBE_MAP_POSITIVE_X + 6
 			? GL.TEXTURE_CUBE_MAP
@@ -1566,7 +1566,7 @@ class Gl2On1 {
 	 * A texture parameter within WebGL1's limits for a texture not a power of
 	 * two.
 	 */
-	private Param( info: TextureInfo, name: number, value: number ): number {
+	private ParamInternal( info: TextureInfo, name: number, value: number ): number {
 		const npot = info.Width > 0
 			&& !( PowerOfTwo( info.Width ) && PowerOfTwo( info.Height ) );
 

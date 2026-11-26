@@ -39,7 +39,7 @@ export class DrawQueue {
 		distance: number,
 		transparent: boolean,
 	): void {
-		this.Ensure( this._count + 1 );
+		this.EnsureInternal( this._count + 1 );
 		const at = this._count;
 		const dist = Math.min( 0xffff, Math.max( 0, distance | 0 ) );
 
@@ -72,7 +72,7 @@ export class DrawQueue {
 			const shift = ( pass & 3 ) << 3;
 			const keys = pass < 4 ? this._lo : this._hi;
 
-			this.Pass( keys, shift, from, to, count );
+			this.PassInternal( keys, shift, from, to, count );
 			const next = from;
 
 			from = to;
@@ -96,7 +96,7 @@ export class DrawQueue {
 		for ( let i = 0; i < count; i++ ) {
 			const index = this._order[i]!;
 
-			if ( previous < 0 || !this.Same( previous, index ) ) {
+			if ( previous < 0 || !this.SameInternal( previous, index ) ) {
 				if ( runs < starts.length ) {
 					starts[runs] = i;
 				}
@@ -107,7 +107,7 @@ export class DrawQueue {
 		return runs;
 	}
 
-	private Same( left: number, right: number ): boolean {
+	private SameInternal( left: number, right: number ): boolean {
 		const hiL = this._hi[left]!;
 		const hiR = this._hi[right]!;
 		const transparent = ( hiL >>> 31 ) === 1;
@@ -123,7 +123,7 @@ export class DrawQueue {
 			&& ( this._lo[left]! >>> 24 ) === ( this._lo[right]! >>> 24 );
 	}
 
-	private Ensure( needed: number ): void {
+	private EnsureInternal( needed: number ): void {
 		if ( needed <= this._hi.length ) {
 			return;
 		}
@@ -147,7 +147,7 @@ export class DrawQueue {
 		this._scratch = scratch;
 	}
 
-	private Pass(
+	private PassInternal(
 		keys: Uint32Array,
 		shift: number,
 		from: Uint32Array,

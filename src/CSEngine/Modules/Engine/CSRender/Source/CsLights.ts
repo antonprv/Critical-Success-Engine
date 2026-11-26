@@ -125,7 +125,7 @@ export class CsLights {
 		color?: Tuple3,
 		intensity?: number,
 	): void {
-		CsLights.Aim( this.Sun, [ 0, 0, 0 ], direction );
+		CsLights.AimInternal( this.Sun, [ 0, 0, 0 ], direction );
 		if ( color ) {
 			this.Sun.color = Srgb( color );
 		}
@@ -170,7 +170,7 @@ export class CsLights {
 	/** A light by id (one already there is replaced). */
 	public Add( id: number, light: CsLight ): void {
 		this.Remove( id );
-		const made = CsLights.Make( light );
+		const made = CsLights.MakeInternal( light );
 
 		made.color = Srgb( light.Color );
 		if ( light.Intensity !== undefined ) {
@@ -246,14 +246,14 @@ export class CsLights {
 	 * counts them).
 	 */
 	public get LocalShown(): number {
-		return this.CollectLocal().length;
+		return this.CollectLocalInternal().length;
 	}
 
 	/**
 	 * The point and spot lights shown, into a kept array (asked every frame:
 	 * nothing is made - no iterator, no copy).
 	 */
-	private CollectLocal(): Array<PointLight | SpotLight> {
+	private CollectLocalInternal(): Array<PointLight | SpotLight> {
 		this._local.length = 0;
 		this._lights.forEach( this._collect );
 		return this._local;
@@ -276,7 +276,7 @@ export class CsLights {
 	 * or more, always `max`: the shaders keep their number of lights.
 	 */
 	public Select( eye: Vector3, max: number | null ): void {
-		const local = this.CollectLocal();
+		const local = this.CollectLocalInternal();
 
 		if ( max === null || local.length <= max ) {
 			for ( let i = 0; i < local.length; i++ ) {
@@ -336,12 +336,12 @@ export class CsLights {
 		}
 	}
 
-	private static Make( light: CsLight ): Light {
+	private static MakeInternal( light: CsLight ): Light {
 		switch ( light.Kind ) {
 			case "Directional": {
 				const made = new DirectionalLight();
 
-				CsLights.Aim( made, [ 0, 0, 0 ], light.Direction );
+				CsLights.AimInternal( made, [ 0, 0, 0 ], light.Direction );
 				return made;
 			}
 			case "Point": {
@@ -359,7 +359,7 @@ export class CsLights {
 					light.Penumbra ?? 0,
 				);
 
-				CsLights.Aim( made, light.Position, light.Direction, 1 );
+				CsLights.AimInternal( made, light.Position, light.Direction, 1 );
 				return made;
 			}
 		}
@@ -369,7 +369,7 @@ export class CsLights {
 	 * A light shining `direction` at `at`: a directional one put far behind it
 	 * (its shadows need a place), a spot one at `at`, its target ahead.
 	 */
-	private static Aim(
+	private static AimInternal(
 		light: DirectionalLight | SpotLight,
 		at: Tuple3,
 		direction: Tuple3,

@@ -87,10 +87,10 @@ export class GpuInstanceTable {
 		this._written.copyWithin( target, source, source + count );
 		for ( let i = 0; i < count; i++ ) {
 			if ( this._pending[source + i] === 1 ) {
-				this.Track( target + i );
+				this.TrackInternal( target + i );
 			}
 			this._written[source + i] = 0;
-			this.Touch( target + i );
+			this.TouchInternal( target + i );
 		}
 	}
 
@@ -110,7 +110,7 @@ export class GpuInstanceTable {
 			const base = slot * GpuInstanceFloats;
 
 			this._data.copyWithin( base + 16, base, base + 16 );
-			this.Touch( slot );
+			this.TouchInternal( slot );
 		}
 		this._count = 0;
 	}
@@ -133,7 +133,7 @@ export class GpuInstanceTable {
 
 		for ( let i = 0; i < 16; i++ ) {
 			if ( !first && data[base + i] !== Math.fround( matrix[i]! ) ) {
-				this.Track( slot );
+				this.TrackInternal( slot );
 			}
 			data[base + i] = matrix[i]!;
 		}
@@ -147,17 +147,17 @@ export class GpuInstanceTable {
 		data[base + 35] = 1;
 		data[base + 36] = materialId;
 		data[base + 37] = radius;
-		this.Touch( slot );
+		this.TouchInternal( slot );
 	}
 
-	private Track( slot: number ): void {
+	private TrackInternal( slot: number ): void {
 		if ( this._pending[slot] === 0 ) {
 			this._pending[slot] = 1;
 			this._slots[this._count++] = slot;
 		}
 	}
 
-	private Touch( slot: number ): void {
+	private TouchInternal( slot: number ): void {
 		if ( slot < this._lo ) {
 			this._lo = slot;
 		}

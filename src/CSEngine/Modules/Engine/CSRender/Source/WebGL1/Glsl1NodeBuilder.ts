@@ -350,7 +350,7 @@ export class Glsl1NodeBuilder extends Glsl3 {
 		depth: string | null,
 		offset: string | null,
 	): string {
-		const { width, height } = this.Data( texture, depth, offset );
+		const { width, height } = this.DataInternal( texture, depth, offset );
 		const at =
 			`( vec2( ${ uv } ) + 0.5 ) / vec2( ${ width }.0, ${ height }.0 )`;
 		const read = level === null || level === "0"
@@ -366,7 +366,7 @@ export class Glsl1NodeBuilder extends Glsl3 {
 		_: string,
 		level: string,
 	): string {
-		const { width, height } = this.Data( texture, null, null );
+		const { width, height } = this.DataInternal( texture, null, null );
 
 		if ( level !== "0" ) {
 			throw new Gl1Unsupported( "the size of a mip level" );
@@ -385,7 +385,7 @@ export class Glsl1NodeBuilder extends Glsl3 {
 	/**
 	 * A texture read texel by texel: 2D, its texels as WebGL1 can keep them.
 	 */
-	private Data(
+	private DataInternal(
 		texture: DataTexture | null,
 		depth: string | null,
 		offset: string | null,
@@ -436,15 +436,15 @@ export class Glsl1NodeBuilder extends Glsl3 {
 	}
 
 	public override _getGLSLVertexCode( data: unknown ): string {
-		return this.Glsl100( super._getGLSLVertexCode( data ), "vertex" );
+		return this.Glsl100Internal( super._getGLSLVertexCode( data ), "vertex" );
 	}
 
 	public override _getGLSLFragmentCode( data: unknown ): string {
-		return this.Glsl100( super._getGLSLFragmentCode( data ), "fragment" );
+		return this.Glsl100Internal( super._getGLSLFragmentCode( data ), "fragment" );
 	}
 
 	/** A whole GLSL ES 3.00 shader as GLSL ES 1.00. */
-	private Glsl100( glsl3: string, stage: Stage ): string {
+	private Glsl100Internal( glsl3: string, stage: Stage ): string {
 		const fragment = stage === "fragment";
 		const extensions = new Set<string>();
 		const cubes = new Set(
