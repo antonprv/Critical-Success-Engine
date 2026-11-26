@@ -24,8 +24,8 @@ namespace CSEngine.Bridge
 
 		public const int FastArguments = FastLength - 4;
 
-		private readonly SlotAreas[] _incoming = Areas();
-		private readonly SlotAreas[] _outgoing = Areas();
+		private readonly SlotAreas[] _incoming = AreasInternal();
+		private readonly SlotAreas[] _outgoing = AreasInternal();
 
 		/// <summary>Way of <see cref="Phase"/> in <see cref="Slot"/>.</summary>
 		public const int PhaseWay = 2;
@@ -33,7 +33,7 @@ namespace CSEngine.Bridge
 		/// <summary>A phase's commands in, its results out (ScriptHost.Run, Protocol.cs); phases never nest.</summary>
 		public SlotAreas Phase { get; } = new( 1024, 4096, 4096, pinned: true );
 
-		private static SlotAreas[] Areas()
+		private static SlotAreas[] AreasInternal()
 		{
 			SlotAreas[] areas = new SlotAreas[ Depths ];
 			for ( int i = 0; i < Depths; i++ )
