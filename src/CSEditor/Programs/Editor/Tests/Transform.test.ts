@@ -184,7 +184,7 @@ it("preserves other source expressions when resetting a computed rotation", () =
 });
 
 it("rejects stale direct inspector coordinates and non-finite numeric input", () => {
-	let selected: TextEntity | undefined;
+	let selected: TextEntity | undefined = undefined;
 	const history = new SceneHistory(() => true);
 	const edits = new SceneTransformEdits({ Entities: [] }, history, () => selected, () => [], () => {}, () => {});
 	expect(edits.EditPosition("Position", "Transform.Position/0", "1")).toContain("not on");
