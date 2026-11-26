@@ -180,7 +180,7 @@ namespace CSEngine.DI
 	{
 		private readonly Dictionary<Type, Binding> _bindings = new();
 		private readonly Container? _parent;
-		private bool _disposed;
+		private bool _bDisposed;
 
 		internal Container( List<Binding> bindings, Container? parent )
 		{
@@ -193,20 +193,21 @@ namespace CSEngine.DI
 
 		public bool Has<T>() where T : class => Has( typeof( T ) );
 
-		public bool Has( Type contract ) => Find( contract, out _, out _ );
+		public bool Has( Type contract ) => TryFindBindingInternal( contract, out _, out _ );
 
 		public T Resolve<T>() where T : class => (T)Resolve( typeof( T ) );
 
 		public object Resolve( Type contract ) =>
-			TryResolve( contract ) ?? throw new InvalidOperationException( $"Nothing is bound to {contract.Name}{Why( contract )}" );
+			TryResolve( contract ) ?? throw new InvalidOperationException( $"Nothing is bound to {contract.Name}{DescribeMissingBindingInternal( contract )}" );
 
-		private static string Why( Type contract ) =>
+		private static string DescribeMissingBindingInternal( Type contract ) =>
 			contract.GetCustomAttribute<UnboundAttribute>() is { } unbound ? $": {unbound.Why}" : "";
 
 		public T? TryResolve<T>() where T : class => (T?)TryResolve( typeof( T ) );
 
 		public object? TryResolve( Type contract ) =>
-			Find( contract, out Container? container, out Binding? binding ) ? container!.Instance( binding! ) : null;
+			TryFindBindingInternal( contract, out Container? container, out Binding? binding )
+				? container!.ResolveBindingInternal( binding! ) : null;
 
 		/// <summary>Fills the object's [Inject] fields and properties (its base classes' too); returns it.</summary>
 		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = "Injected classes are the game's (a rooted assembly) or the engine's." )]
@@ -230,11 +231,11 @@ namespace CSEngine.DI
 		/// <summary>Disposes the singletons it made (not instances given to it); resolving afterwards is an error.</summary>
 		public void Dispose()
 		{
-			if ( _disposed )
+			if ( _bDisposed )
 			{
 				return;
 			}
-			_disposed = true;
+			_bDisposed = true;
 			foreach ( Binding binding in _bindings.Values )
 			{
 				if ( binding.Made && binding.Owned && binding.Instance is IDisposable disposable )
@@ -248,31 +249,31 @@ namespace CSEngine.DI
 		{
 			foreach ( Binding binding in _bindings.Values )
 			{
-				if ( binding.Eager && Instance( binding ) is IInitializable initializable )
+				if ( binding.Eager && ResolveBindingInternal( binding ) is IInitializable initializable )
 				{
 					initializable.Initialize();
 				}
 			}
 		}
 
-		private bool Find( Type contract, out Container? container, out Binding? binding )
+		private bool TryFindBindingInternal( Type contract, out Container? outContainer, out Binding? outBinding )
 		{
 			for ( Container? at = this; at is not null; at = at._parent )
 			{
-				if ( at._bindings.TryGetValue( contract, out binding ) )
+				if ( at._bindings.TryGetValue( contract, out outBinding ) )
 				{
-					container = at;
+					outContainer = at;
 					return true;
 				}
 			}
-			container = null;
-			binding = null;
+			outContainer = null;
+			outBinding = null;
 			return false;
 		}
 
-		private object Instance( Binding binding )
+		private object ResolveBindingInternal( Binding binding )
 		{
-			if ( _disposed )
+			if ( _bDisposed )
 			{
 				throw new InvalidOperationException( $"The container of {binding.Contract.Name} is disposed" );
 			}
