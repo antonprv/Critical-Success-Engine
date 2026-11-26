@@ -235,7 +235,7 @@ class ChunkGrid {
 					);
 
 					if ( FMath.Abs( d ) > ( reach + 1 ) * h * BlockMargin ) {
-						this.Set( d, x, y, z, x1, y1, z1 );
+						this.SetInternal( d, x, y, z, x1, y1, z1 );
 					} else {
 						// sample x is node x - 1, the last x1 - 2; grown by
 						// RegionCells
@@ -252,7 +252,7 @@ class ChunkGrid {
 							],
 						);
 
-						this._fields[this.BlockOf( x, y, z )] = field;
+						this._fields[this.BlockOfInternal( x, y, z )] = field;
 						this.Fill( field ?? distance, x, y, z, x1, y1, z1 );
 					}
 				}
@@ -292,7 +292,7 @@ class ChunkGrid {
 	}
 
 	/** One value for the nodes x0..x1-1 of each axis. */
-	private Set(
+	private SetInternal(
 		d: number,
 		x0: number,
 		y0: number,
@@ -319,11 +319,11 @@ class ChunkGrid {
 	public FieldOf( x: number, y: number, z: number ): (
 		( x: number, y: number, z: number ) => number
 	) | undefined {
-		return this._fields[this.BlockOf( x + 1, y + 1, z + 1 )];
+		return this._fields[this.BlockOfInternal( x + 1, y + 1, z + 1 )];
 	}
 
 	/** The block of a node (sample indices). */
-	private BlockOf( x: number, y: number, z: number ): number {
+	private BlockOfInternal( x: number, y: number, z: number ): number {
 		const b = this._blocks;
 
 		return ( ( x / BlockNodes ) | 0 )
@@ -492,7 +492,7 @@ class MeshBuilder {
 		const y = grid.Origin[1] + ( cy + sy / count ) * h;
 		const z = grid.Origin[2] + ( cz + sz / count ) * h;
 		const index = this._positions.length / 3;
-		const normal = this.Gradient(
+		const normal = this.GradientInternal(
 			grid.FieldOf( cx, cy, cz ) ?? this._distance,
 			x,
 			y,
@@ -519,7 +519,7 @@ class MeshBuilder {
 	 * Unit gradient by four samples on a tetrahedron; +Y where flat. Written
 	 * to one buffer, read before the next call (no array per vertex).
 	 */
-	private Gradient(
+	private GradientInternal(
 		f: ( x: number, y: number, z: number ) => number,
 		x: number,
 		y: number,

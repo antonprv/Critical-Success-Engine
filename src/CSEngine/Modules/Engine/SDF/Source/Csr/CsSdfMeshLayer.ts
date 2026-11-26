@@ -151,7 +151,7 @@ export class CsSdfMeshLayer {
 	}
 
 	private readonly UpdateChunkView = ( chunk: SdfChunk ): void => {
-		if ( this.AsPoints( chunk ) === this._drawn.has( chunk.Key ) ) {
+		if ( this.AsPointsInternal( chunk ) === this._drawn.has( chunk.Key ) ) {
 			this._structure++;
 			this.Draw( chunk );
 		}
@@ -223,7 +223,7 @@ export class CsSdfMeshLayer {
 				&& reach[2]! <= max.z && reach[5]! >= min.z ) );
 
 			if ( reached !== drawn.cut ) {
-				this.Place( drawn, reached );
+				this.PlaceInternal( drawn, reached );
 			}
 		}
 	}
@@ -320,7 +320,7 @@ export class CsSdfMeshLayer {
 	private Draw( chunk: SdfChunk ): void {
 		const drawn = this._drawn.get( chunk.Key );
 
-		if ( this.AsPoints( chunk ) ) {
+		if ( this.AsPointsInternal( chunk ) ) {
 			this.Drop( chunk.Key );
 			this.Points!.Set( chunk, this.Colors( chunk ) );
 			return;
@@ -333,7 +333,7 @@ export class CsSdfMeshLayer {
 
 			drawn.mesh.castShadow = shadow;
 			if ( shadow !== drawn.shadow ) {
-				this.Place( drawn, drawn.cut );
+				this.PlaceInternal( drawn, drawn.cut );
 			} else {
 				drawn.batch!.Replace( drawn, geometry );
 			}
@@ -373,12 +373,12 @@ export class CsSdfMeshLayer {
 		mesh.receiveShadow = true;
 		// the world, not a body: presses no grass, occludes nothing
 		mesh.userData["cseBody"] = false;
-		this.Place( drawn, false );
+		this.PlaceInternal( drawn, false );
 		return drawn;
 	}
 
 	/** Moves a chunk into the batch for this cut and shadow class. */
-	private Place( drawn: DrawnChunk, cut: boolean ): void {
+	private PlaceInternal( drawn: DrawnChunk, cut: boolean ): void {
 		const shadow = drawn.mesh.castShadow;
 
 		drawn.batch?.Detach( drawn );
@@ -387,12 +387,12 @@ export class CsSdfMeshLayer {
 		drawn.mesh.material = cut && this.CutMaterial
 			? this.CutMaterial
 			: this.Material;
-		drawn.batch = this.Batch( drawn.cut, shadow );
+		drawn.batch = this.BatchInternal( drawn.cut, shadow );
 		drawn.batch.Attach( drawn );
 		drawn.batch.Show( this._reveal );
 	}
 
-	private Batch( cut: boolean, shadow: boolean ): SdfChunkBatch {
+	private BatchInternal( cut: boolean, shadow: boolean ): SdfChunkBatch {
 		const material = cut && this.CutMaterial
 			? this.CutMaterial
 			: this.Material;
@@ -439,9 +439,9 @@ export class CsSdfMeshLayer {
 		const colors = geometry.getAttribute( "color" ) as
 			BufferAttribute | undefined;
 
-		this.Attribute( geometry, "position", data.Positions, 3 );
-		this.Attribute( geometry, "normal", data.Normals, 3 );
-		this.Attribute( geometry, "color", this.Colors(
+		this.AttributeInternal( geometry, "position", data.Positions, 3 );
+		this.AttributeInternal( geometry, "normal", data.Normals, 3 );
+		this.AttributeInternal( geometry, "color", this.Colors(
 			chunk, colors?.array as Float32Array | undefined,
 		), 3 );
 		// (the chunks wind counter-clockwise seen from outside, as three.js's
@@ -460,7 +460,7 @@ export class CsSdfMeshLayer {
 	}
 
 	/** Rebind transferred arrays without another copy or stale item counts. */
-	private Attribute(
+	private AttributeInternal(
 		geometry: BufferGeometry,
 		name: string,
 		data: Float32Array,
@@ -492,7 +492,7 @@ export class CsSdfMeshLayer {
 	}
 
 	/** A candidate with a small enough footprint when a view is known. */
-	private AsPoints( chunk: SdfChunk ): boolean {
+	private AsPointsInternal( chunk: SdfChunk ): boolean {
 		if ( ( chunk.Level ?? 0 ) < this._pointLevel
 			|| chunk.Mesh.Indices.length === 0 ) {
 			return false;

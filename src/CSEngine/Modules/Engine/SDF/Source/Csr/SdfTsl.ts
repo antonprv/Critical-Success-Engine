@@ -233,7 +233,7 @@ export class SdfNodes {
 	/** Shader call coordinates. Sampled field storage retains its source frame. */
 	public constructor( public readonly Basis?: "blender" ) {}
 
-	private FieldVector( vector: N ): N {
+	private FieldVectorInternal( vector: N ): N {
 		return this.Basis === "blender" ? vec3( vector.x, vector.z, vector.y.negate() ) : vector;
 	}
 
@@ -331,7 +331,7 @@ export class SdfNodes {
 	 * 255, a solid cell's 254, an empty one's distance in cells to one that
 	 * isn't), and whether p is in the window (w of the result: 0 outside).
 	 */
-	private BrickCell( p: N ): { cell: N; texel: N; inside: N; } {
+	private BrickCellInternal( p: N ): { cell: N; texel: N; inside: N; } {
 		const cell = floor( p.div( this.BrickInfo.w ) );
 		const local = cell.sub( this.BrickInfo.xyz );
 		const size = vec3( this.BrickMapSize );
@@ -349,7 +349,7 @@ export class SdfNodes {
 	}
 
 	/** Where p falls in its brick's slot of the atlas (texels): node n of an axis at texel n + 1 of the slot's ten. */
-	private BrickTexel( p: N, cell: N, texel: N ): N {
+	private BrickTexelInternal( p: N, cell: N, texel: N ): N {
 		const node = p.sub( cell.mul( this.BrickInfo.w ) ).div( this.BrickInfo.w.div( 8 ) );
 
 		return floor( texel.xyz.add( 0.5 ) ).mul( 10 )
@@ -358,17 +358,17 @@ export class SdfNodes {
 	}
 
 	/** A brick world's distance: read at the nearest point of its bounds, at least as far as them. */
-	private BrickDistance( p: N ): N {
+	private BrickDistanceInternal( p: N ): N {
 		const q = clamp( p, this.BoundsMin, this.BoundsMin.add( this.BoundsSize ) );
 		const outside = length( p.sub( q ) );
-		const { cell, texel, inside } = this.BrickCell( q );
+		const { cell, texel, inside } = this.BrickCellInternal( q );
 		const d = float( 0 ).toVar();
 
 		If( inside.not(), () => {
 			// outside the window nothing is known
 			d.assign( this.Range );
 		} ).ElseIf( texel.a.greaterThan( 254.5 ), () => {
-			const uvw = this.BrickTexel( q, cell, texel ).add( 0.5 )
+			const uvw = this.BrickTexelInternal( q, cell, texel ).add( 0.5 )
 				.div( this.AtlasSize );
 
 			d.assign( this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
@@ -386,12 +386,12 @@ export class SdfNodes {
 	}
 
 	/** A brick world's materials: only bricks know them (a hit lies in one). */
-	private BrickMaterial( p: N ): N {
-		const { cell, texel, inside } = this.BrickCell( p );
+	private BrickMaterialInternal( p: N ): N {
+		const { cell, texel, inside } = this.BrickCellInternal( p );
 		const result = vec4( 0 ).toVar();
 
 		If( inside.and( texel.a.greaterThan( 254.5 ) ), () => {
-			const at = floor( this.BrickTexel( p, cell, texel ).add( 0.5 ) );
+			const at = floor( this.BrickTexelInternal( p, cell, texel ).add( 0.5 ) );
 
 			result.assign( DecodeTexel( this._materials.sample( at.add( 0.5 ).div( this.AtlasSize ) ).level( 0 ) ) );
 		} );
@@ -427,7 +427,7 @@ export class SdfNodes {
 				return this.Formula.Distance( p, detail ).x;
 			}
 			if ( this.Bricks ) {
-				return this.BrickDistance( p );
+				return this.BrickDistanceInternal( p );
 			}
 			const uvw = p.sub( this.BoundsMin ).div( this.BoundsSize );
 			const d = this._distance.sample( uvw ).level( 0 ).r.sub( 0.5 ).mul( 2 )
@@ -441,7 +441,7 @@ export class SdfNodes {
 		/** The texel at p: its material pair, the second's share and the layer. */
 		kit.volumeMaterial = Make( ( [ p ]: N[] ) => {
 			if ( this.Bricks ) {
-				return this.BrickMaterial( p );
+				return this.BrickMaterialInternal( p );
 			}
 			if ( this.Formula ) {
 				// a formula's: the orbit trap fading between the frame's two materials
@@ -608,37 +608,37 @@ export class SdfNodes {
 
 	/** The volume's distance at p (a formula's: no detail finer than `detail`, by default the spacing). */
 	public Volume( p: N, detail?: N ): N {
-		return this._laid.volume( this.FieldVector( p ), detail ?? this.Spacing() );
+		return this._laid.volume( this.FieldVectorInternal( p ), detail ?? this.Spacing() );
 	}
 
 	/** The texel at p: its material pair, the second's share and the layer. */
 	public VolumeMaterial( p: N ): N {
-		return this._laid.volumeMaterial( this.FieldVector( p ) );
+		return this._laid.volumeMaterial( this.FieldVectorInternal( p ) );
 	}
 
 	/** The dynamic edits of mask on a distance d at p. */
 	public DynamicDistance( p: N, d: N | number, mask: N | number ): N {
-		return this._laid.dynamicDistance( this.FieldVector( p ), float( d ), int( mask ) );
+		return this._laid.dynamicDistance( this.FieldVectorInternal( p ), float( d ), int( mask ) );
 	}
 
 	/** The world's distance at p: the volume with the dynamic edits of mask on it. */
 	public World( p: N, mask: N | number, detail?: N ): N {
-		return this._laid.world( this.FieldVector( p ), int( mask ), detail ?? this.Spacing() );
+		return this._laid.world( this.FieldVectorInternal( p ), int( mask ), detail ?? this.Spacing() );
 	}
 
 	/** How much of the sky the occluder spheres leave a point with normal n. */
 	public OccluderLight( p: N, n: N ): N {
-		return this._occluderLight( this.FieldVector( p ), this.FieldVector( n ) );
+		return this._occluderLight( this.FieldVectorInternal( p ), this.FieldVectorInternal( n ) );
 	}
 
 	/** How much light the world leaves a point with normal n (in a vertex shader). */
 	public VertexVolumeLight( p: N, n: N ): N {
-		return this._inline.volumeLight( this.FieldVector( p ), this.FieldVector( n ) );
+		return this._inline.volumeLight( this.FieldVectorInternal( p ), this.FieldVectorInternal( n ) );
 	}
 
 	/** DynamicDistance in a vertex shader. */
 	public VertexDynamicDistance( p: N, d: N | number, mask: N | number ): N {
-		return this._inline.dynamicDistance( this.FieldVector( p ), float( d ), int( mask ) );
+		return this._inline.dynamicDistance( this.FieldVectorInternal( p ), float( d ), int( mask ) );
 	}
 
 	/**
@@ -724,7 +724,7 @@ export class SdfNodes {
 			} ).setLayout( { name: `cseSdfEditColors${ this._editColors.size }`, type: "vec3", inputs: [ { name: "p", type: "vec3" }, { name: "mask", type: "int" }, { name: "start", type: "vec3" } ] } );
 			this._editColors.set( palette, Colors );
 		}
-		color.assign( Colors( this.FieldVector( p ), int( mask ), color ) );
+		color.assign( Colors( this.FieldVectorInternal( p ), int( mask ), color ) );
 	}
 
 	/** The dynamic edits the renderer got (SdfDynamicEdits.Packed), into the uniforms. */

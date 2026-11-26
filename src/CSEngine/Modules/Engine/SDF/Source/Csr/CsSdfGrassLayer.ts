@@ -95,7 +95,7 @@ export class CsSdfGrassLayer {
 		this.Texture.magFilter = this.Texture.minFilter = LinearFilter;
 		field.Encode( this.Texture.image.data as Uint8Array );
 		this.Texture.needsUpdate = true;
-		this.Material = this.MakeMaterial( nodes );
+		this.Material = this.MakeMaterialInternal( nodes );
 	}
 
 	/** Blades grown (drawn, in view and near enough, or not). */
@@ -114,7 +114,7 @@ export class CsSdfGrassLayer {
 		const changedBasis = this._blender.value !== Number( blender );
 		this._blender.value = Number( blender );
 		if ( changedBasis ) {
-			this.DropTiles();
+			this.DropTilesInternal();
 		}
 		const field = this.Field;
 		const count = field.Scatter( volume );
@@ -161,15 +161,15 @@ export class CsSdfGrassLayer {
 						i * GrassField.Stride,
 					);
 				}
-				next.set( key, { Mesh: this.AddTile( list ), Blades: snapshot } );
+				next.set( key, { Mesh: this.AddTileInternal( list ), Blades: snapshot } );
 				if ( old ) {
-					this.DropTile( old.Mesh );
+					this.DropTileInternal( old.Mesh );
 				}
 			}
 			this._tiles.delete( key );
 		}
 		for ( const old of this._tiles.values() ) {
-			this.DropTile( old.Mesh );
+			this.DropTileInternal( old.Mesh );
 		}
 		this._tiles = next;
 	}
@@ -187,7 +187,7 @@ export class CsSdfGrassLayer {
 		const field = this.Field;
 
 		this._time.value += dt;
-		this.Thin( camera );
+		this.ThinInternal( camera );
 		field.Recover( dt );
 		spheres( ( x, y, z, radius ) => field.Press( x, y, z, radius ) );
 		this._sinceUpload += dt;
@@ -199,14 +199,14 @@ export class CsSdfGrassLayer {
 	}
 
 	public Dispose(): void {
-		this.DropTiles();
+		this.DropTilesInternal();
 		this._blade.dispose();
 		this.Material.dispose();
 		this.Texture.dispose();
 	}
 
 	/** A tile of blades (their indices): a draw with its own bounds. */
-	private AddTile( list: readonly number[] ): InstancedMesh {
+	private AddTileInternal( list: readonly number[] ): InstancedMesh {
 		const field = this.Field;
 		const blades = field.Blades;
 		const count = list.length;
@@ -264,22 +264,22 @@ export class CsSdfGrassLayer {
 		return tile;
 	}
 
-	private DropTiles(): void {
+	private DropTilesInternal(): void {
 		for ( const tile of this.Tiles ) {
-			this.DropTile( tile );
+			this.DropTileInternal( tile );
 		}
 		this.Tiles.length = 0;
 		this._tiles.clear();
 	}
 
-	private DropTile( tile: InstancedMesh ): void {
+	private DropTileInternal( tile: InstancedMesh ): void {
 		this._scene.remove( tile );
 		tile.geometry.dispose();
 		tile.dispose();
 	}
 
 	/** Each tile's share of blades by its distance to the camera. */
-	private Thin( camera: Camera ): void {
+	private ThinInternal( camera: Camera ): void {
 		const near = this.Field.LodDistance;
 
 		for ( const tile of this.Tiles ) {
@@ -295,7 +295,7 @@ export class CsSdfGrassLayer {
 	 * an arc), cut where a dynamic edit took the ground; the colour from the
 	 * root's to the tip's, the foot shaded by the blades around.
 	 */
-	private MakeMaterial( nodes: SdfNodes ): MeshLambertNodeMaterial {
+	private MakeMaterialInternal( nodes: SdfNodes ): MeshLambertNodeMaterial {
 		const field = this.Field;
 		const material = new MeshLambertNodeMaterial( { side: DoubleSide } );
 		const rootAttribute = attribute( "grassRoot", "vec4" );

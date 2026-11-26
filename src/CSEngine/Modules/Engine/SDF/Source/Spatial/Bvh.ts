@@ -59,11 +59,11 @@ export class Bvh {
 		this._nodeCount = 0;
 		this._leafOf.clear();
 		if ( items.length > 0 ) {
-			this.BuildRange( [ ...items ], NoNode );
+			this.BuildRangeInternal( [ ...items ], NoNode );
 		}
 	}
 
-	private BuildRange( items: BvhItem[], parent: number ): number {
+	private BuildRangeInternal( items: BvhItem[], parent: number ): number {
 		const node = this._nodeCount++;
 		const box = CreateAabb();
 
@@ -106,8 +106,8 @@ export class Bvh {
 		const half = items.length >> 1;
 
 		this._ids[node] = NoNode;
-		this._left[node] = this.BuildRange( items.slice( 0, half ), node );
-		this._right[node] = this.BuildRange( items.slice( half ), node );
+		this._left[node] = this.BuildRangeInternal( items.slice( 0, half ), node );
+		this._right[node] = this.BuildRangeInternal( items.slice( half ), node );
 		return node;
 	}
 
@@ -152,10 +152,10 @@ export class Bvh {
 		while ( stack.length > 0 ) {
 			const node = stack.pop()!;
 
-			if ( !Overlaps( this.NodeBox( node ), box ) ) {
+			if ( !Overlaps( this.NodeBoxInternal( node ), box ) ) {
 				continue;
 			}
-			this.Visit( node, stack, out );
+			this.VisitInternal( node, stack, out );
 		}
 		return out;
 	}
@@ -175,7 +175,7 @@ export class Bvh {
 		while ( stack.length > 0 ) {
 			const node = stack.pop()!;
 			const t = RayAabb(
-				this.NodeBox( node ),
+				this.NodeBoxInternal( node ),
 				origin[0],
 				origin[1],
 				origin[2],
@@ -188,7 +188,7 @@ export class Bvh {
 			if ( t < 0 ) {
 				continue;
 			}
-			this.Visit( node, stack, out );
+			this.VisitInternal( node, stack, out );
 		}
 		return out;
 	}
@@ -203,7 +203,7 @@ export class Bvh {
 		return stack;
 	}
 
-	private Visit( node: number, stack: number[], out: number[] ): void {
+	private VisitInternal( node: number, stack: number[], out: number[] ): void {
 		if ( this._left[node] === NoNode ) {
 			out.push( this._ids[node]! );
 		} else {
@@ -211,7 +211,7 @@ export class Bvh {
 		}
 	}
 
-	private NodeBox( node: number ): Aabb {
+	private NodeBoxInternal( node: number ): Aabb {
 		return this._boxes.subarray( node * 6, node * 6 + 6 );
 	}
 

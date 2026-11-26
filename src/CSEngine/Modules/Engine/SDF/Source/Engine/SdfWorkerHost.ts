@@ -121,7 +121,7 @@ export class SdfWorkerHost {
 	private _focus: [number, number, number] = [0, 0, 0];
 
 	/** Continue bounded work without waiting for another rendered frame. */
-	private SchedulePump( epoch: number ): void {
+	private SchedulePumpInternal( epoch: number ): void {
 		if ( this._pump !== null || this._loaded?.Epoch !== epoch
 			|| ( this._paused && this._loaded.Meshed ) ) {
 			return;
@@ -171,9 +171,9 @@ export class SdfWorkerHost {
 			case "set-paused":
 				this._paused = message.Paused;
 				if ( this._paused && this._loaded?.Meshed ) {
-					this.CancelPump();
+					this.CancelPumpInternal();
 				} else if ( this._loaded ) {
-					this.SchedulePump( this._loaded.Epoch );
+					this.SchedulePumpInternal( this._loaded.Epoch );
 				}
 				if ( message.Token !== undefined ) {
 					this._ports.ToGameLogic( {
@@ -194,7 +194,7 @@ export class SdfWorkerHost {
 				this._ports.ToGameLogic( {
 					Type: "result",
 					Id: message.Id,
-					Result: this.Answer( message.Query ),
+					Result: this.AnswerInternal( message.Query ),
 				} );
 				break;
 		}
@@ -204,13 +204,13 @@ export class SdfWorkerHost {
 		if ( message.Type === "taken" ) {
 			if ( this._loaded?.Epoch === message.Epoch ) {
 				this._loaded.Unacked.shift();
-				this.SchedulePump( message.Epoch );
+				this.SchedulePumpInternal( message.Epoch );
 			}
 			return;
 		}
 		if ( this._loaded ) {
 			this._loaded.DynamicDirty = true;
-			this.SendPhysics(
+			this.SendPhysicsInternal(
 				this._loaded.Epoch,
 				[ ...this._meshes.values() ].map( PhysicsChunk ),
 				[],
@@ -224,7 +224,7 @@ export class SdfWorkerHost {
 		}
 	}
 
-	private CancelPump(): void {
+	private CancelPumpInternal(): void {
 		if ( this._pump !== null ) {
 			clearTimeout( this._pump );
 			this._pump = null;
@@ -235,7 +235,7 @@ export class SdfWorkerHost {
 		epoch: number,
 		scene: SdfSceneDescriptor | null,
 	): Promise<void> {
-		this.CancelPump();
+		this.CancelPumpInternal();
 		this._epoch = epoch;
 		this._waiting = [];
 		this._loading = scene !== null;
@@ -329,9 +329,9 @@ export class SdfWorkerHost {
 		const start = place?.Position ?? scene.Start ?? [ 0, 0, 0 ];
 
 		this._focus = [ ...start ];
-		this._loaded.Pool.OnReady = () => this.SchedulePump( epoch );
+		this._loaded.Pool.OnReady = () => this.SchedulePumpInternal( epoch );
 		this._loaded.Pool.CenterOn( ...start );
-		this._loaded.Volume = this.SampleVolume( world, scene, start );
+		this._loaded.Volume = this.SampleVolumeInternal( world, scene, start );
 		this._ports.ToGameLogic( {
 			Type: "loaded",
 			Epoch: epoch,
@@ -342,14 +342,14 @@ export class SdfWorkerHost {
 			this.Tick( tick );
 		}
 		this._loading = false;
-		this.SchedulePump( epoch );
+		this.SchedulePumpInternal( epoch );
 	}
 
 	/**
 	 * The base sampled over its box for the renderer (the dynamic edits'
 	 * proxies and the meshes' occlusion read it), and sent.
 	 */
-	private SampleVolume(
+	private SampleVolumeInternal(
 		world: SdfWorld,
 		scene: SdfSceneDescriptor,
 		start: readonly [ number, number, number ],
@@ -372,7 +372,7 @@ export class SdfWorkerHost {
 			] );
 		const volume = new DenseSdfGrid( world.Field, bounds, texels );
 
-		this.SendVolume( this._epoch, volume );
+		this.SendVolumeInternal( this._epoch, volume );
 		this._loaded!.Pool.SetVolume( bounds, texels, volume );
 		// Queries read world.Field; the replica owns all subsequent sampling.
 		volume.Dispose();
@@ -380,7 +380,7 @@ export class SdfWorkerHost {
 	}
 
 	/** The initial sampled volume to the renderer. */
-	private SendVolume(
+	private SendVolumeInternal(
 		epoch: number,
 		volume: DenseSdfGrid,
 	): void {
@@ -461,7 +461,7 @@ export class SdfWorkerHost {
 		const now = performance.now();
 
 		if ( now - loaded.PoolAt < ( this._options.PoolMs ?? 4 ) ) {
-			this.SchedulePump( epoch );
+			this.SchedulePumpInternal( epoch );
 			return; // the next one takes this one's edits along
 		}
 		loaded.PoolAt = now;
@@ -501,7 +501,7 @@ export class SdfWorkerHost {
 			update.Remaining += this._pendingVolume.size;
 		}
 		this.Publish( epoch, update );
-		this.MeshDynamic( loaded );
+		this.MeshDynamicInternal( loaded );
 		if ( !loaded.Meshed && update.Remaining === 0
 			&& loaded.Unacked.length === 0 && pool.PhysicsIdle ) {
 			loaded.Meshed = true;
@@ -551,7 +551,7 @@ export class SdfWorkerHost {
 			chunk.Mesh.MaterialMix.buffer,
 			chunk.Mesh.Indices.buffer,
 		] ) );
-		this.SendPhysics( epoch, physics, update.Removed );
+		this.SendPhysicsInternal( epoch, physics, update.Removed );
 	}
 
 	/**
@@ -561,7 +561,7 @@ export class SdfWorkerHost {
 	 * chunk they left gets its own mesh back. Nothing of it is drawn or
 	 * written into the world.
 	 */
-	private MeshDynamic( loaded: Loaded ): void {
+	private MeshDynamicInternal( loaded: Loaded ): void {
 		const pool = loaded.Pool;
 		const batch = loaded.DynamicBatch;
 
@@ -571,7 +571,7 @@ export class SdfWorkerHost {
 				return;
 			}
 			loaded.DynamicBatch = null;
-			this.SendPhysics(
+			this.SendPhysicsInternal(
 				loaded.Epoch, batch.Built, batch.Removed, true, batch.State,
 			);
 		}
@@ -629,13 +629,13 @@ export class SdfWorkerHost {
 			};
 		} else if ( restored.length > 0 || removed.length > 0
 			|| loaded.DynamicState ) {
-			this.SendPhysics(
+			this.SendPhysicsInternal(
 				loaded.Epoch, restored, removed, true, loaded.DynamicState,
 			);
 		}
 	}
 
-	private SendPhysics(
+	private SendPhysicsInternal(
 		epoch: number,
 		built: SdfPhysicsChunk[],
 		removed: string[],
@@ -656,7 +656,7 @@ export class SdfWorkerHost {
 		] ) );
 	}
 
-	private Answer( query: SdfQuery ): SdfQueryResult {
+	private AnswerInternal( query: SdfQuery ): SdfQueryResult {
 		const field = this._loaded?.World.Field;
 
 		if ( !field ) {

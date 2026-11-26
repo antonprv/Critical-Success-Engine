@@ -153,7 +153,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			size,
 		);
 
-		layer.Resample(
+		layer.ResampleInternal(
 			( box ) => world.Compile( world.Edits.Candidates( box ) ),
 			0,
 			0,
@@ -206,8 +206,8 @@ export class SdfBakedLayer implements SdfBaseLayer {
 
 		if ( fx < 0 || fy < 0 || fz < 0 || fx >= sx || fy >= sy || fz >= sz ) {
 			// empty outside: at least as far as the box
-			this.SetMaterial( 0, 0, 0, 0 );
-			return FMath.Max( this.BoxDistance( x, y, z ), this.Range );
+			this.SetMaterialInternal( 0, 0, 0, 0 );
+			return FMath.Max( this.BoxDistanceInternal( x, y, z ), this.Range );
 		}
 
 		const cx = FMath.Floor( fx );
@@ -229,10 +229,10 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			// center's bound never reads nearer than that
 			const bound = FMath.Max( FMath.Abs( center ) - off, this.Range );
 
-			this.SetMaterialFrom( this._cellMaterial, index * CellBytes );
+			this.SetMaterialFromInternal( this._cellMaterial, index * CellBytes );
 			return center >= 0 ? bound : -bound;
 		}
-		return this.Trilinear(
+		return this.TrilinearInternal(
 			brick,
 			( fx - cx ) * Cells,
 			( fy - cy ) * Cells,
@@ -264,7 +264,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			FMath.Floor( ( reach[axis + 3]! + margin - this.Min[axis]! ) / c ),
 		);
 
-		this.Resample(
+		this.ResampleInternal(
 			() => program,
 			Lo( 0 ),
 			Lo( 1 ),
@@ -473,7 +473,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	 * `programFor` gives for the box its samples depend on: all new values
 	 * first, then writes them.
 	 */
-	private Resample(
+	private ResampleInternal(
 		programFor: ( box: Aabb ) => SdfProgram,
 		x0: number,
 		y0: number,
@@ -609,7 +609,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	}
 
 	/** Trilinear distance inside a brick at node coordinates (0..8). */
-	private Trilinear(
+	private TrilinearInternal(
 		brick: number,
 		u: number,
 		v: number,
@@ -623,7 +623,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 				+ u
 				+ ( v + w * Nodes ) * Nodes;
 
-			this.SetMaterialFrom( this._materials, node * ( NodeBytes - 1 ) );
+			this.SetMaterialFromInternal( this._materials, node * ( NodeBytes - 1 ) );
 			return ( this._distances[node]! / 255 - 0.5 ) * 2 * this.Range;
 		}
 		const x0 = FMath.Min( FMath.Floor( u ), Cells - 1 );
@@ -657,11 +657,11 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			+ FMath.Round( u )
 			+ ( FMath.Round( v ) + FMath.Round( w ) * Nodes ) * Nodes;
 
-		this.SetMaterialFrom( this._materials, nearest * ( NodeBytes - 1 ) );
+		this.SetMaterialFromInternal( this._materials, nearest * ( NodeBytes - 1 ) );
 		return ( value / 255 - 0.5 ) * 2 * this.Range;
 	}
 
-	private SetMaterial(
+	private SetMaterialInternal(
 		a: number,
 		b: number,
 		mix: number,
@@ -674,8 +674,8 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	}
 
 	/** Reads a stored material: first, second, mix (a byte), layer. */
-	private SetMaterialFrom( bytes: Uint8Array, at: number ): void {
-		this.SetMaterial(
+	private SetMaterialFromInternal( bytes: Uint8Array, at: number ): void {
+		this.SetMaterialInternal(
 			bytes[at]!,
 			bytes[at + 1]!,
 			bytes[at + 2]! / 255,
@@ -684,7 +684,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	}
 
 	/** Distance from a point to the layer's box (0 inside). */
-	private BoxDistance( x: number, y: number, z: number ): number {
+	private BoxDistanceInternal( x: number, y: number, z: number ): number {
 		const b = this.Bounds;
 		const dx = FMath.Max( b[0]! - x, FMath.Max( 0, x - b[3]! ) );
 		const dy = FMath.Max( b[1]! - y, FMath.Max( 0, y - b[4]! ) );

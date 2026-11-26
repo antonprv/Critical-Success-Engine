@@ -175,7 +175,7 @@ export class GrassField {
 			}
 		}
 		this.Blades = Float32Array.from( blades );
-		this.MapGround( volume );
+		this.MapGroundInternal( volume );
 		return this.Count;
 	}
 
@@ -288,7 +288,7 @@ export class GrassField {
 	}
 
 	/** The ground's height under each texel of the map where grass grows. */
-	private MapGround( volume: SdfVolumeData ): void {
+	private MapGroundInternal( volume: SdfVolumeData ): void {
 		const [ x0, z0, x1, z1 ] = this.Bounds;
 		const n = this.Texels;
 

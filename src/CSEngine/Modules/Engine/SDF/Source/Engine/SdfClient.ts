@@ -130,9 +130,9 @@ export class SdfClient {
 		this.Loaded = false;
 		this.LoadError = null;
 		this.Meshed = false;
-		this.Answer( null );
+		this.AnswerInternal( null );
 		if ( !scene ) {
-			this.MarkMeshed();
+			this.MarkMeshedInternal();
 		}
 		this._post( { Type: "load", Epoch: this.Epoch, Scene: scene }, [] );
 	}
@@ -257,7 +257,7 @@ export class SdfClient {
 	public Tick( focus: [ number, number, number ] ): void {
 		// (nothing changed: no buffer - a frame makes nothing to collect)
 		const delta = this.Edits.HasDelta ? this.Edits.TakeDelta() : null;
-		const dynamic = this.TakePhysics();
+		const dynamic = this.TakePhysicsInternal();
 		const transfer: Transferable[] = delta ? [ delta ] : [];
 
 		if ( dynamic ) {
@@ -282,7 +282,7 @@ export class SdfClient {
 	 * The dynamic edits the physics feels, packed, when they changed since
 	 * the last tick (also when the last of them went: then none).
 	 */
-	private TakePhysics(): SdfDynamicState | null {
+	private TakePhysicsInternal(): SdfDynamicState | null {
 		const dynamic = this.Dynamic;
 		const has = dynamic.HasPhysics;
 
@@ -308,7 +308,7 @@ export class SdfClient {
 		dir: [ number, number, number ],
 		tMax: number,
 	): Promise<SdfHit | null> {
-		return this.Ask( {
+		return this.AskInternal( {
 			Kind: "raycast",
 			Origin: origin,
 			Dir: dir,
@@ -320,7 +320,7 @@ export class SdfClient {
 	public Distance(
 		point: [ number, number, number ],
 	): Promise<SdfDistanceResult | null> {
-		return this.Ask( { Kind: "distance", Point: point } ) as Promise<
+		return this.AskInternal( { Kind: "distance", Point: point } ) as Promise<
 			SdfDistanceResult | null
 		>;
 	}
@@ -333,7 +333,7 @@ export class SdfClient {
 		near: [ number, number, number ],
 		options: StandingOptions = {},
 	): Promise<StandingPlace | null> {
-		return this.Ask( {
+		return this.AskInternal( {
 			Kind: "standing",
 			Near: near,
 			Options: options,
@@ -379,14 +379,14 @@ export class SdfClient {
 				this.LoadError = message.Error;
 				this.Start = message.Start ?? null;
 				if ( message.Error !== null ) {
-					this.MarkMeshed();
+					this.MarkMeshedInternal();
 				}
 			}
 			return;
 		}
 		if ( message.Type === "meshed" ) {
 			if ( message.Epoch === this.Epoch ) {
-				this.MarkMeshed();
+				this.MarkMeshedInternal();
 			}
 			return;
 		}
@@ -397,7 +397,7 @@ export class SdfClient {
 		resolve?.( message.Result );
 	}
 
-	private Ask( query: SdfQuery ): Promise<SdfQueryResult> {
+	private AskInternal( query: SdfQuery ): Promise<SdfQueryResult> {
 		const id = this._nextQuery++;
 
 		return new Promise( ( resolve ) => {
@@ -406,7 +406,7 @@ export class SdfClient {
 		} );
 	}
 
-	private MarkMeshed(): void {
+	private MarkMeshedInternal(): void {
 		this.Meshed = true;
 		for ( const resolve of this._whenMeshed.splice( 0 ) ) {
 			resolve();
@@ -414,7 +414,7 @@ export class SdfClient {
 	}
 
 	/** Answers every waiting question with `result` (a scene went away). */
-	private Answer( result: SdfQueryResult ): void {
+	private AnswerInternal( result: SdfQueryResult ): void {
 		for ( const resolve of this._waiting.values() ) {
 			resolve( result );
 		}

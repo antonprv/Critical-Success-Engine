@@ -180,17 +180,17 @@ class JsEmitter {
 
 		this._out = out;
 		for ( const statement of statements ) {
-			this.Statement( statement );
+			this.StatementInternal( statement );
 		}
 		this._out = outer;
 	}
 
-	private Statement( statement: FormulaStmt ): void {
+	private StatementInternal( statement: FormulaStmt ): void {
 		switch ( statement.Kind ) {
 			case "Declare": {
 				if ( statement.Type === "float" ) {
 					const value = statement.Init
-						? this.Expr( statement.Init ) as string
+						? this.ExprInternal( statement.Init ) as string
 						: "0";
 
 					this._out.push( `let v_${ statement.Name } = ${ value };` );
@@ -198,7 +198,7 @@ class JsEmitter {
 				}
 
 				const value = statement.Init
-					? this.Held( this.Expr( statement.Init ) as string[] )
+					? this.HeldInternal( this.ExprInternal( statement.Init ) as string[] )
 					: [ "0", "0", "0" ];
 
 				this._out.push( `let ${ [ 0, 1, 2 ].map(
@@ -212,7 +212,7 @@ class JsEmitter {
 				this.Assign( statement );
 				return;
 			case "If": {
-				const condition = this.Expr( statement.Condition ) as string;
+				const condition = this.ExprInternal( statement.Condition ) as string;
 				const then: string[] = [];
 
 				this.Statements( statement.Then, then );
@@ -227,7 +227,7 @@ class JsEmitter {
 			}
 			case "Return":
 				this._out.push(
-					`de = ${ this.Expr( statement.Value ) as string };`,
+					`de = ${ this.ExprInternal( statement.Value ) as string };`,
 					"break distance;",
 				);
 		}
@@ -236,7 +236,7 @@ class JsEmitter {
 	private Assign(
 		statement: Extract<FormulaStmt, { Kind: "Assign"; }>,
 	): void {
-		const value = this.Expr( statement.Value );
+		const value = this.ExprInternal( statement.Value );
 		const op = statement.Op === "=" ? "" : statement.Op[0]!;
 
 		if ( typeof value === "string" ) {
@@ -246,7 +246,7 @@ class JsEmitter {
 				: statement.Target === "vec3"
 					? [ 0, 1, 2 ].map( ( k ) => VarName( statement.Name, k ) )
 					: [ `v_${ statement.Name }` ];
-			const held = targets.length > 1 ? this.Hold( value ) : value;
+			const held = targets.length > 1 ? this.HoldInternal( value ) : value;
 
 			for ( const target of targets ) {
 				this._out.push( op
@@ -257,7 +257,7 @@ class JsEmitter {
 		}
 
 		// all three computed before any is written (z = z.yxz)
-		const parts = value.map( ( part ) => this.Hold( part, true ) );
+		const parts = value.map( ( part ) => this.HoldInternal( part, true ) );
 
 		for ( let k = 0; k < 3; k++ ) {
 			const target = VarName( statement.Name, k );
@@ -268,26 +268,26 @@ class JsEmitter {
 		}
 	}
 
-	private Expr( expr: FormulaExpr ): Value {
+	private ExprInternal( expr: FormulaExpr ): Value {
 		switch ( expr.Kind ) {
 			case "Number":
 				return Literal( expr.Value );
 			case "Name":
 				return this.Name( expr.Name, expr.Type! );
 			case "Member": {
-				const object = this.Expr( expr.Object ) as string[];
+				const object = this.ExprInternal( expr.Object ) as string[];
 
 				return object[expr.Component]!;
 			}
 			case "Unary": {
-				const operand = this.Expr( expr.Operand );
+				const operand = this.ExprInternal( expr.Operand );
 
 				if ( expr.Op === "!" ) {
 					return `( !${ operand as string } )`;
 				}
 				return typeof operand === "string"
 					? `( -${ operand } )`
-					: this.Held( operand.map( ( part ) => `( -${ part } )` ) );
+					: this.HeldInternal( operand.map( ( part ) => `( -${ part } )` ) );
 			}
 			case "Binary":
 				return this.Binary( expr );
@@ -297,8 +297,8 @@ class JsEmitter {
 	}
 
 	private Binary( expr: Extract<FormulaExpr, { Kind: "Binary"; }> ): Value {
-		const left = this.Expr( expr.Left );
-		const right = this.Expr( expr.Right );
+		const left = this.ExprInternal( expr.Left );
+		const right = this.ExprInternal( expr.Right );
 		const op = expr.Op === "=="
 			? "==="
 			: expr.Op === "!="
@@ -309,16 +309,16 @@ class JsEmitter {
 			return `( ${ left } ${ op } ${ right } )`;
 		}
 
-		const a = this.Spread( left );
-		const b = this.Spread( right );
+		const a = this.SpreadInternal( left );
+		const b = this.SpreadInternal( right );
 
-		return this.Held( [ 0, 1, 2 ].map(
+		return this.HeldInternal( [ 0, 1, 2 ].map(
 			( k ) => `( ${ a[k] } ${ op } ${ b[k] } )`,
 		) );
 	}
 
 	private Call( expr: Extract<FormulaExpr, { Kind: "Call"; }> ): Value {
-		const args = expr.Args.map( ( arg ) => this.Expr( arg ) );
+		const args = expr.Args.map( ( arg ) => this.ExprInternal( arg ) );
 		const vec = args.some( ( arg ) => typeof arg !== "string" );
 		// a function per component, any float argument spread
 		const Each = ( fn: ( ...parts: string[] ) => string ): Value => {
@@ -326,9 +326,9 @@ class JsEmitter {
 				return fn( ...args as string[] );
 			}
 
-			const spread = args.map( ( arg ) => this.Spread( arg ) );
+			const spread = args.map( ( arg ) => this.SpreadInternal( arg ) );
 
-			return this.Held( [ 0, 1, 2 ].map(
+			return this.HeldInternal( [ 0, 1, 2 ].map(
 				( k ) => fn( ...spread.map( ( arg ) => arg[k]! ) ),
 			) );
 		};
@@ -357,14 +357,14 @@ class JsEmitter {
 					: Math1( expr.Name );
 			case "fract":
 				return Each( ( a ) => {
-					const held = this.Hold( a );
+					const held = this.HoldInternal( a );
 
 					return `( ${ held } - Math.floor( ${ held } ) )`;
 				} );
 			case "mod":
 				return Each( ( a, b ) => {
-					const x = this.Hold( a );
-					const y = this.Hold( b );
+					const x = this.HoldInternal( a );
+					const y = this.HoldInternal( b );
 
 					return `( ${ x } - ${ y } * Math.floor( ${ x } / ${ y } ) `
 						+ ")";
@@ -387,7 +387,7 @@ class JsEmitter {
 				);
 			case "mix":
 				return Each( ( a, b, t ) => {
-					const x = this.Hold( a );
+					const x = this.HoldInternal( a );
 
 					return `( ${ x } + ( ${ b } - ${ x } ) * ${ t } )`;
 				} );
@@ -408,7 +408,7 @@ class JsEmitter {
 				const a = args[0] as string[];
 				const b = args[1] as string[];
 
-				return this.Held( [
+				return this.HeldInternal( [
 					`( ${ a[1] } * ${ b[2] } - ${ a[2] } * ${ b[1] } )`,
 					`( ${ a[2] } * ${ b[0] } - ${ a[0] } * ${ b[2] } )`,
 					`( ${ a[0] } * ${ b[1] } - ${ a[1] } * ${ b[0] } )`,
@@ -416,12 +416,12 @@ class JsEmitter {
 			}
 			case "normalize": {
 				const [ x, y, z ] = args[0] as string[];
-				const length = this.Hold(
+				const length = this.HoldInternal(
 					`Math.sqrt( ${ x } * ${ x } + ${ y } * ${ y } + ${ z } `
 						+ `* ${ z } )`,
 				);
 
-				return this.Held(
+				return this.HeldInternal(
 					[ x!, y!, z! ].map(
 						( part ) => `( ${ part } / ${ length } )`,
 					),
@@ -432,8 +432,8 @@ class JsEmitter {
 				const parts = args as string[];
 
 				return parts.length === 1
-					? this.Spread( parts[0]! )
-					: this.Held( parts );
+					? this.SpreadInternal( parts[0]! )
+					: this.HeldInternal( parts );
 			}
 		}
 	}
@@ -457,18 +457,18 @@ class JsEmitter {
 	}
 
 	/** A float spread to three (held: computed once), a vec3 as it is. */
-	private Spread( value: Value ): [ string, string, string ] {
+	private SpreadInternal( value: Value ): [ string, string, string ] {
 		if ( typeof value !== "string" ) {
 			return value;
 		}
 
-		const held = this.Hold( value );
+		const held = this.HoldInternal( value );
 
 		return [ held, held, held ];
 	}
 
-	private Held( parts: string[] ): [ string, string, string ] {
-		return parts.map( ( part ) => this.Hold( part ) ) as [
+	private HeldInternal( parts: string[] ): [ string, string, string ] {
+		return parts.map( ( part ) => this.HoldInternal( part ) ) as [
 			string,
 			string,
 			string,
@@ -479,7 +479,7 @@ class JsEmitter {
 	 * Code as a name: a constant for it unless it is one already (`fresh`:
 	 * always a new one - before writing what it reads).
 	 */
-	private Hold( code: string, fresh = false ): string {
+	private HoldInternal( code: string, fresh = false ): string {
 		if ( !fresh && Simple.test( code ) ) {
 			return code;
 		}

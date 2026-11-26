@@ -129,7 +129,7 @@ export class MandelbulbBase implements SdfBaseLayer {
 			toWorld /= s;
 		}
 
-		const raw = this.Estimate( px, py, pz, detail / toWorld );
+		const raw = this.EstimateInternal( px, py, pz, detail / toWorld );
 		// at the inversion's center the orbit starts at infinity: no
 		// estimate there, the bound answers
 		const estimate = raw > -1e30 && raw < 1e30 ? raw : 0;
@@ -148,7 +148,7 @@ export class MandelbulbBase implements SdfBaseLayer {
 	 * finer than `detail` (in this space's units: sdf-design.md 21.8 item 13).
 	 * Sets the materials.
 	 */
-	private Estimate(
+	private EstimateInternal(
 		qx: number,
 		qy: number,
 		qz: number,

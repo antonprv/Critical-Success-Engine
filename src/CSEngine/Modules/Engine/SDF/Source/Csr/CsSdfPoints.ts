@@ -52,7 +52,7 @@ export class CsSdfPointCloud {
 		this._material = new MeshBasicNodeMaterial();
 		this._material.positionNode = Billboard();
 		this._material.colorNode = attribute( "cseShade", "vec3" );
-		this.Mesh = this.Make( this._capacity );
+		this.Mesh = this.MakeInternal( this._capacity );
 	}
 
 	/** Splats drawn now. */
@@ -174,7 +174,7 @@ export class CsSdfPointCloud {
 		this._material.dispose();
 	}
 
-	private Make( capacity: number ): Mesh<
+	private MakeInternal( capacity: number ): Mesh<
 		InstancedBufferGeometry,
 		MeshBasicNodeMaterial
 	> {
@@ -208,7 +208,7 @@ export class CsSdfPointCloud {
 		const old = this.Mesh;
 
 		this._capacity = Math.max( this._capacity * 2, count );
-		this.Mesh = this.Make( this._capacity );
+		this.Mesh = this.MakeInternal( this._capacity );
 		for ( const name of [ "cseSplat", "cseShade" ] ) {
 			const next = this.Mesh.geometry.getAttribute(
 				name,

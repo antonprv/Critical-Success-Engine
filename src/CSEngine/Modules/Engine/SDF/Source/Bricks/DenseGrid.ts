@@ -138,7 +138,7 @@ export class DenseSdfGrid {
 		const scanEnd = boxes.length <= 64 ? boxes.length : 0;
 
 		for ( let index = 0; index < scanEnd; index++ ) {
-			this.TexelBounds(
+			this.TexelBoundsInternal(
 				Expanded( boxes[index]!, this.Range + this.Spacing ),
 				this._dirtyBounds,
 				index * 6,
@@ -176,7 +176,7 @@ export class DenseSdfGrid {
 					scanEnd,
 				);
 			} else {
-				written += this.SampleBox(
+				written += this.SampleBoxInternal(
 					Expanded( box, this.Range + this.Spacing ),
 				);
 			}
@@ -193,15 +193,15 @@ export class DenseSdfGrid {
 	}
 
 	/** Re-samples the texels inside a world box; returns how many. */
-	private SampleBox( box: Aabb ): number {
+	private SampleBoxInternal( box: Aabb ): number {
 		const bounds = this._dirtyBounds;
 
-		this.TexelBounds( box, bounds, 0 );
+		this.TexelBoundsInternal( box, bounds, 0 );
 		return this.Sample( bounds[0]!, bounds[1]!, bounds[2]!,
 			bounds[3]!, bounds[4]!, bounds[5]! );
 	}
 
-	private TexelBounds( box: Aabb, target: Int32Array, at: number ): void {
+	private TexelBoundsInternal( box: Aabb, target: Int32Array, at: number ): void {
 		const [ nx, ny, nz ] = this.Resolution;
 		const Lo = ( axis: number, n: number ): number => FMath.Min(
 			n,

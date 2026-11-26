@@ -344,11 +344,11 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	}
 
 	private Receive( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
-		this.TakeReply( slot, message );
+		this.TakeReplyInternal( slot, message );
 		this.OnReady?.();
 	}
 
-	private TakeReply( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
+	private TakeReplyInternal( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
 		slot.Busy--;
 		if ( message.Type === "volume" ) {
 			if ( message.Volume ) {

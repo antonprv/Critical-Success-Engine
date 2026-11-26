@@ -211,7 +211,7 @@ export class CsSdfRenderReceiver {
 			this._meshed = message.Settings === null;
 			this.Reset( message.Settings?.Shadows ?? null );
 			if ( this._meshed ) {
-				this.ReleaseMeshed();
+				this.ReleaseMeshedInternal();
 			}
 			if ( message.Settings?.PointLevel !== undefined ) {
 				this._layer.PointLevel = message.Settings.PointLevel;
@@ -235,19 +235,19 @@ export class CsSdfRenderReceiver {
 				Token: message.Token, Version: message.Version,
 				Keys: new Set( message.Keys ),
 			} );
-			this.CheckImpacts( [] );
+			this.CheckImpactsInternal( [] );
 			return false;
 		}
 		if ( message.Type === "meshed" ) {
 			this._meshed = true;
-			this.ReleaseMeshed();
+			this.ReleaseMeshedInternal();
 			return false;
 		}
 		if ( message.Type === "volume" ) {
-			const changed = this.TakeVolume( message.Volume );
+			const changed = this.TakeVolumeInternal( message.Volume );
 
 			if ( changed ) {
-				this.ScatterGrass();
+				this.ScatterGrassInternal();
 			}
 			return changed;
 		}
@@ -255,10 +255,10 @@ export class CsSdfRenderReceiver {
 			let changed = false;
 
 			for ( const part of message.Volumes ) {
-				changed = this.TakeVolume( part ) || changed;
+				changed = this.TakeVolumeInternal( part ) || changed;
 			}
 			if ( changed ) {
-				this.ScatterGrass();
+				this.ScatterGrassInternal();
 			}
 			return changed;
 		}
@@ -281,11 +281,11 @@ export class CsSdfRenderReceiver {
 			Removed: message.Removed,
 			Remaining: 0,
 		} );
-		this.CheckImpacts( message.Removed );
+		this.CheckImpactsInternal( message.Removed );
 		return true;
 	}
 
-	private CheckImpacts( removed: readonly string[] ): void {
+	private CheckImpactsInternal( removed: readonly string[] ): void {
 		for ( let index = this._impacts.length - 1; index >= 0; index-- ) {
 			const impact = this._impacts[index]!;
 
@@ -354,12 +354,12 @@ export class CsSdfRenderReceiver {
 	 * dynamic hulls before the chunks are shown. Without a compiler the
 	 * chunks draw immediately.
 	 */
-	private WarmShaders( hulls: Mesh | null, march: Mesh | null ): void {
+	private WarmShadersInternal( hulls: Mesh | null, march: Mesh | null ): void {
 		const compile = this._options.Compile;
 
 		if ( !compile ) {
 			this._warm = Promise.resolve();
-			this.ReleaseWaiters();
+			this.ReleaseWaitersInternal();
 			return;
 		}
 		this._layer.Hold();
@@ -422,21 +422,21 @@ export class CsSdfRenderReceiver {
 				// the first real draw can reuse the warmed variants.
 				this._releaseWarm = release;
 				layer.Reveal();
-				this.ReleaseWaiters();
+				this.ReleaseWaitersInternal();
 			} else {
 				release();
 			}
 		} );
 	}
 
-	private ReleaseWaiters(): void {
+	private ReleaseWaitersInternal(): void {
 		const waiting = this._waiting;
 
 		this._waiting = null;
 		waiting?.forEach( ( resolve ) => resolve() );
 	}
 
-	private ReleaseMeshed(): void {
+	private ReleaseMeshedInternal(): void {
 		this._whenMeshed.splice( 0 ).forEach( ( resolve ) => resolve() );
 	}
 
@@ -493,7 +493,7 @@ export class CsSdfRenderReceiver {
 				this._options,
 			);
 			this._warm = Promise.resolve();
-			this.ReleaseWaiters();
+			this.ReleaseWaitersInternal();
 			return;
 		}
 		const nodes = new SdfNodes( this._options.Basis );
@@ -558,7 +558,7 @@ export class CsSdfRenderReceiver {
 				lighting.From( this._scene.Lights );
 				nodes.UpdateBricks();
 				if ( world.Occlusion ) {
-					this.CollectOccluders( nodes );
+					this.CollectOccludersInternal( nodes );
 				}
 				proxies?.Update();
 				march?.Update();
@@ -577,7 +577,7 @@ export class CsSdfRenderReceiver {
 
 		this._scene.BeforeRender.push( world.Before );
 		this._scene.Passes.push( world.Pass );
-		this.WarmShaders( proxies?.Mesh ?? null, march?.Mesh ?? null );
+		this.WarmShadersInternal( proxies?.Mesh ?? null, march?.Mesh ?? null );
 		if ( world.Occlusion ) {
 			this._scene.AddShading( world.Occlusion );
 		}
@@ -588,7 +588,7 @@ export class CsSdfRenderReceiver {
 	 * The MaxOccluders spheres nearest the camera among the scene's meshes
 	 * (instances one by one), of a radius up to MaxOccluderRadius.
 	 */
-	private CollectOccluders( nodes: SdfNodes ): void {
+	private CollectOccludersInternal( nodes: SdfNodes ): void {
 		const eye = this._scene.Camera.position;
 		const largest = this._options.MaxOccluderRadius ?? 2;
 		const spheres = this._spheres;
@@ -620,7 +620,7 @@ export class CsSdfRenderReceiver {
 	}
 
 	/** A volume, or the slices of it that changed, into the whole one. */
-	private TakeVolume( part: SdfVolumeData ): boolean {
+	private TakeVolumeInternal( part: SdfVolumeData ): boolean {
 		part = ReorientVolume( part, this._options.Basis ?? "legacy" );
 		const [ nx, ny, nz ] = part.Resolution;
 		const [ x, y, z, width, height, depth ] = RegionOf( part );
@@ -651,7 +651,7 @@ export class CsSdfRenderReceiver {
 	}
 
 	/** Grass sees the complete revision, never a partial partition. */
-	private ScatterGrass(): void {
+	private ScatterGrassInternal(): void {
 		const world = this._world;
 
 		if ( world?.GrassOptions ) {

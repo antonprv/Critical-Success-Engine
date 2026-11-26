@@ -162,7 +162,7 @@ export class SdfVolume {
 		this._changes = Field.Edits.Watch();
 		this.CenterOn( 0, 0, 0, true );
 		// the window starts out all pending
-		this.EnqueueBox( CreateAabb(
+		this.EnqueueBoxInternal( CreateAabb(
 			-Infinity,
 			-Infinity,
 			-Infinity,
@@ -225,7 +225,7 @@ export class SdfVolume {
 	 */
 	public Update(): SdfVolumeStats {
 		for ( const box of this._changes.Take() ) {
-			this.EnqueueBox( box );
+			this.EnqueueBoxInternal( box );
 		}
 
 		const stats: SdfVolumeStats = {
@@ -235,7 +235,7 @@ export class SdfVolume {
 			Starved: false,
 		};
 		const order = [ ...this._queue ].sort(
-			( a, b ) => this.EyeDistance( a[1] ) - this.EyeDistance( b[1] ),
+			( a, b ) => this.EyeDistanceInternal( a[1] ) - this.EyeDistanceInternal( b[1] ),
 		);
 
 		for ( const [ index, cell ] of order ) {
@@ -243,7 +243,7 @@ export class SdfVolume {
 				break;
 			}
 
-			const built = this.Rebuild( cell );
+			const built = this.RebuildInternal( cell );
 
 			if ( built === null ) {
 				stats.Starved = true;
@@ -361,7 +361,7 @@ export class SdfVolume {
 		const h = this.Spacing;
 		const [ sx, sy, sz ] = this.Atlas.SlotOrigin( CellSlot( value ) );
 
-		return this.Trilinear(
+		return this.TrilinearInternal(
 			sx + 1 + ( x - cx * map.CellSize ) / h,
 			sy + 1 + ( y - cy * map.CellSize ) / h,
 			sz + 1 + ( z - cz * map.CellSize ) / h,
@@ -369,7 +369,7 @@ export class SdfVolume {
 	}
 
 	/** Trilinear filtering of the atlas at texel coordinates (node = texel). */
-	private Trilinear( u: number, v: number, w: number ): number {
+	private TrilinearInternal( u: number, v: number, w: number ): number {
 		const [ width, height ] = this.Atlas.Size;
 		const data = this.Atlas.Data;
 		const x0 = FMath.Floor( u );
@@ -399,7 +399,7 @@ export class SdfVolume {
 	}
 
 	/** Queues the cells a box (grown by the encoded range) touches. */
-	private EnqueueBox( box: Aabb ): void {
+	private EnqueueBoxInternal( box: Aabb ): void {
 		const map = this.Map;
 		const margin = this.Range + this.Spacing;
 		const [ ox, oy, oz ] = map.Origin;
@@ -440,7 +440,7 @@ export class SdfVolume {
 	 * Recomputes a cell: true if it got a brick, false if it is empty or
 	 * solid, null if it needs a brick and the atlas is full.
 	 */
-	private Rebuild( cell: [ number, number, number ] ): boolean | null {
+	private RebuildInternal( cell: [ number, number, number ] ): boolean | null {
 		const map = this.Map;
 		const h = this.Spacing;
 		const size = map.CellSize;
@@ -469,7 +469,7 @@ export class SdfVolume {
 			y + size,
 			z + size,
 		) ) ) {
-			this.RetireCell( map.Get( cx, cy, cz ) );
+			this.RetireCellInternal( map.Get( cx, cy, cz ) );
 			map.Set( cx, cy, cz, CELL_EMPTY );
 			return false;
 		}
@@ -519,7 +519,7 @@ export class SdfVolume {
 				cz,
 				kind === BrickClass.Empty ? CELL_EMPTY : CELL_SOLID,
 			);
-			this.RetireCell( old );
+			this.RetireCellInternal( old );
 			return false;
 		}
 
@@ -530,17 +530,17 @@ export class SdfVolume {
 		}
 		this.Atlas.Write( slot, this._brick, materials );
 		map.Set( cx, cy, cz, slot );
-		this.RetireCell( old );
+		this.RetireCellInternal( old );
 		return true;
 	}
 
-	private RetireCell( value: number ): void {
+	private RetireCellInternal( value: number ): void {
 		if ( IsBrickCell( value ) ) {
 			this.Atlas.Retire( CellSlot( value ) );
 		}
 	}
 
-	private EyeDistance( cell: [ number, number, number ] ): number {
+	private EyeDistanceInternal( cell: [ number, number, number ] ): number {
 		const size = this.Map.CellSize;
 
 		return FMath.LengthSq3(

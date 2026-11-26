@@ -264,11 +264,11 @@ class Parser {
 		};
 		const seen = new Set<string>();
 
-		while ( this.Peek().Kind !== "end" ) {
+		while ( this.PeekInternal().Kind !== "end" ) {
 			const token = this.Next();
 
 			if ( token.Text === "param" ) {
-				program.Params.push( this.Param() );
+				program.Params.push( this.ParamInternal() );
 				continue;
 			}
 			if ( token.Text !== "init" && token.Text !== "iterate"
@@ -300,19 +300,19 @@ class Parser {
 		if ( !seen.has( "iterate" ) ) {
 			throw new FormulaError(
 				"no 'iterate' block",
-				this.Peek().Pos,
+				this.PeekInternal().Pos,
 			);
 		}
 		return program;
 	}
 
-	private Param(): FormulaParam {
+	private ParamInternal(): FormulaParam {
 		const type = this.Type();
 		const name = this.Name();
 
-		this.Expect( "=" );
+		this.ExpectInternal( "=" );
 
-		const value = this.Expression();
+		const value = this.ExpressionInternal();
 		const Default = ConstantOf( value );
 
 		if ( Default.length !== ( type === "vec3" ? 3 : 1 ) ) {
@@ -325,14 +325,14 @@ class Parser {
 		let min: number | null = null;
 		let max: number | null = null;
 
-		if ( this.Accept( "in" ) ) {
-			this.Expect( "[" );
+		if ( this.AcceptInternal( "in" ) ) {
+			this.ExpectInternal( "[" );
 			min = this.Number();
-			this.Expect( "," );
+			this.ExpectInternal( "," );
 			max = this.Number();
-			this.Expect( "]" );
+			this.ExpectInternal( "]" );
 		}
-		this.Expect( ";" );
+		this.ExpectInternal( ";" );
 		return {
 			Name: name.Text,
 			Type: type,
@@ -346,22 +346,22 @@ class Parser {
 	private Block(): FormulaStmt[] {
 		const statements: FormulaStmt[] = [];
 
-		this.Expect( "{" );
-		while ( !this.Accept( "}" ) ) {
-			statements.push( this.Statement() );
+		this.ExpectInternal( "{" );
+		while ( !this.AcceptInternal( "}" ) ) {
+			statements.push( this.StatementInternal() );
 		}
 		return statements;
 	}
 
-	private Statement(): FormulaStmt {
-		const token = this.Peek();
+	private StatementInternal(): FormulaStmt {
+		const token = this.PeekInternal();
 
 		if ( token.Text === "float" || token.Text === "vec3" ) {
 			const type = this.Type();
 			const name = this.Name();
-			const init = this.Accept( "=" ) ? this.Expression() : null;
+			const init = this.AcceptInternal( "=" ) ? this.ExpressionInternal() : null;
 
-			this.Expect( ";" );
+			this.ExpectInternal( ";" );
 			return {
 				Kind: "Declare",
 				Type: type,
@@ -370,19 +370,19 @@ class Parser {
 				Pos: name.Pos,
 			};
 		}
-		if ( this.Accept( "if" ) ) {
-			this.Expect( "(" );
+		if ( this.AcceptInternal( "if" ) ) {
+			this.ExpectInternal( "(" );
 
-			const condition = this.Expression();
+			const condition = this.ExpressionInternal();
 
-			this.Expect( ")" );
+			this.ExpectInternal( ")" );
 
 			const then = this.Block();
 			let otherwise: FormulaStmt[] | null = null;
 
-			if ( this.Accept( "else" ) ) {
-				otherwise = this.Peek().Text === "if"
-					? [ this.Statement() ]
+			if ( this.AcceptInternal( "else" ) ) {
+				otherwise = this.PeekInternal().Text === "if"
+					? [ this.StatementInternal() ]
 					: this.Block();
 			}
 			return {
@@ -393,17 +393,17 @@ class Parser {
 				Pos: token.Pos,
 			};
 		}
-		if ( this.Accept( "return" ) ) {
-			const value = this.Expression();
+		if ( this.AcceptInternal( "return" ) ) {
+			const value = this.ExpressionInternal();
 
-			this.Expect( ";" );
+			this.ExpectInternal( ";" );
 			return { Kind: "Return", Value: value, Pos: token.Pos };
 		}
 
 		const name = this.Name();
 		let component: 0 | 1 | 2 | null = null;
 
-		if ( this.Accept( "." ) ) {
+		if ( this.AcceptInternal( "." ) ) {
 			component = this.Component();
 		}
 
@@ -416,9 +416,9 @@ class Parser {
 			);
 		}
 
-		const value = this.Expression();
+		const value = this.ExpressionInternal();
 
-		this.Expect( ";" );
+		this.ExpectInternal( ";" );
 		return {
 			Kind: "Assign",
 			Name: name.Text,
@@ -429,8 +429,8 @@ class Parser {
 		};
 	}
 
-	private Expression(): FormulaExpr {
-		return this.BinaryLevel( 0 );
+	private ExpressionInternal(): FormulaExpr {
+		return this.BinaryLevelInternal( 0 );
 	}
 
 	/** Binary operators by precedence, lowest first. */
@@ -442,15 +442,15 @@ class Parser {
 		[ "*", "/" ],
 	];
 
-	private BinaryLevel( level: number ): FormulaExpr {
+	private BinaryLevelInternal( level: number ): FormulaExpr {
 		if ( level === Parser.Levels.length ) {
 			return this.Unary();
 		}
 
-		let left = this.BinaryLevel( level + 1 );
+		let left = this.BinaryLevelInternal( level + 1 );
 
 		for ( ;; ) {
-			const token = this.Peek();
+			const token = this.PeekInternal();
 
 			if ( token.Kind !== "symbol"
 				|| !Parser.Levels[level]!.includes( token.Text ) ) {
@@ -458,7 +458,7 @@ class Parser {
 			}
 			this.Next();
 			// comparisons don't chain
-			const right = this.BinaryLevel( level + 1 );
+			const right = this.BinaryLevelInternal( level + 1 );
 
 			left = {
 				Kind: "Binary",
@@ -474,7 +474,7 @@ class Parser {
 	}
 
 	private Unary(): FormulaExpr {
-		const token = this.Peek();
+		const token = this.PeekInternal();
 
 		if ( token.Text === "-" || token.Text === "!" ) {
 			this.Next();
@@ -488,7 +488,7 @@ class Parser {
 
 		let expr = this.Primary();
 
-		while ( this.Accept( "." ) ) {
+		while ( this.AcceptInternal( "." ) ) {
 			expr = {
 				Kind: "Member",
 				Object: expr,
@@ -506,21 +506,21 @@ class Parser {
 			return { Kind: "Number", Value: token.Value, Pos: token.Pos };
 		}
 		if ( token.Text === "(" ) {
-			const inner = this.Expression();
+			const inner = this.ExpressionInternal();
 
-			this.Expect( ")" );
+			this.ExpectInternal( ")" );
 			return inner;
 		}
 		if ( token.Kind === "name"
 			&& ( !Keywords.has( token.Text ) || token.Text === "vec3" ) ) {
-			if ( this.Accept( "(" ) ) {
+			if ( this.AcceptInternal( "(" ) ) {
 				const args: FormulaExpr[] = [];
 
-				if ( !this.Accept( ")" ) ) {
+				if ( !this.AcceptInternal( ")" ) ) {
 					do {
-						args.push( this.Expression() );
-					} while ( this.Accept( "," ) );
-					this.Expect( ")" );
+						args.push( this.ExpressionInternal() );
+					} while ( this.AcceptInternal( "," ) );
+					this.ExpectInternal( ")" );
 				}
 				return {
 					Kind: "Call",
@@ -575,7 +575,7 @@ class Parser {
 	}
 
 	private Number(): number {
-		const negative = this.Accept( "-" );
+		const negative = this.AcceptInternal( "-" );
 		const token = this.Next();
 
 		if ( token.Kind !== "number" ) {
@@ -587,7 +587,7 @@ class Parser {
 		return negative ? -token.Value : token.Value;
 	}
 
-	private Peek(): Token {
+	private PeekInternal(): Token {
 		return this._tokens[this._at]!;
 	}
 
@@ -600,8 +600,8 @@ class Parser {
 		return token;
 	}
 
-	private Accept( text: string ): boolean {
-		const token = this.Peek();
+	private AcceptInternal( text: string ): boolean {
+		const token = this.PeekInternal();
 
 		if ( token.Kind !== "number" && token.Text === text ) {
 			this._at++;
@@ -610,7 +610,7 @@ class Parser {
 		return false;
 	}
 
-	private Expect( text: string ): void {
+	private ExpectInternal( text: string ): void {
 		const token = this.Next();
 
 		if ( token.Kind === "number" || token.Text !== text ) {
@@ -698,24 +698,24 @@ class Checker {
 	private Block( statements: FormulaStmt[], distance: boolean ): void {
 		this._scopes.push( new Map() );
 		for ( const statement of statements ) {
-			this.Statement( statement, distance );
+			this.StatementInternal( statement, distance );
 		}
 		this._scopes.pop();
 	}
 
-	private Statement( statement: FormulaStmt, distance: boolean ): void {
+	private StatementInternal( statement: FormulaStmt, distance: boolean ): void {
 		switch ( statement.Kind ) {
 			case "Declare": {
 				const scope = this._scopes.at( -1 )!;
 
-				if ( this.Lookup( statement.Name ) ) {
+				if ( this.LookupInternal( statement.Name ) ) {
 					throw new FormulaError(
 						`'${ statement.Name }' is taken`,
 						statement.Pos,
 					);
 				}
 				if ( statement.Init ) {
-					this.Expect( statement.Init, statement.Type );
+					this.ExpectInternal( statement.Init, statement.Type );
 				}
 				scope.set( statement.Name, {
 					Type: statement.Type,
@@ -724,7 +724,7 @@ class Checker {
 				return;
 			}
 			case "Assign": {
-				const symbol = this.Lookup( statement.Name );
+				const symbol = this.LookupInternal( statement.Name );
 
 				if ( !symbol ) {
 					throw new FormulaError(
@@ -767,7 +767,7 @@ class Checker {
 				return;
 			}
 			case "If":
-				this.Expect( statement.Condition, "bool" );
+				this.ExpectInternal( statement.Condition, "bool" );
 				this.Block( statement.Then, distance );
 				if ( statement.Else ) {
 					this.Block( statement.Else, distance );
@@ -780,12 +780,12 @@ class Checker {
 						statement.Pos,
 					);
 				}
-				this.Expect( statement.Value, "float" );
+				this.ExpectInternal( statement.Value, "float" );
 				return;
 		}
 	}
 
-	private Expect( expr: FormulaExpr, type: FormulaType ): void {
+	private ExpectInternal( expr: FormulaExpr, type: FormulaType ): void {
 		const actual = this.Type( expr );
 
 		if ( actual !== type ) {
@@ -797,16 +797,16 @@ class Checker {
 	}
 
 	private Type( expr: FormulaExpr ): FormulaType {
-		expr.Type = this.Infer( expr );
+		expr.Type = this.InferInternal( expr );
 		return expr.Type;
 	}
 
-	private Infer( expr: FormulaExpr ): FormulaType {
+	private InferInternal( expr: FormulaExpr ): FormulaType {
 		switch ( expr.Kind ) {
 			case "Number":
 				return "float";
 			case "Name": {
-				const symbol = this.Lookup( expr.Name );
+				const symbol = this.LookupInternal( expr.Name );
 
 				if ( !symbol ) {
 					throw new FormulaError( `no '${ expr.Name }'`, expr.Pos );
@@ -835,13 +835,13 @@ class Checker {
 				return operand;
 			}
 			case "Binary":
-				return this.InferBinary( expr );
+				return this.InferBinaryInternal( expr );
 			case "Call":
-				return this.InferCall( expr );
+				return this.InferCallInternal( expr );
 		}
 	}
 
-	private InferBinary(
+	private InferBinaryInternal(
 		expr: Extract<FormulaExpr, { Kind: "Binary"; }>,
 	): FormulaType {
 		const left = this.Type( expr.Left );
@@ -872,7 +872,7 @@ class Checker {
 		return left === "vec3" || right === "vec3" ? "vec3" : "float";
 	}
 
-	private InferCall(
+	private InferCallInternal(
 		expr: Extract<FormulaExpr, { Kind: "Call"; }>,
 	): FormulaType {
 		const args = expr.Args.map( ( arg ) => this.Type( arg ) );
@@ -948,7 +948,7 @@ class Checker {
 		}
 	}
 
-	private Lookup( name: string ): Symbol | undefined {
+	private LookupInternal( name: string ): Symbol | undefined {
 		for ( let i = this._scopes.length - 1; i >= 0; i-- ) {
 			const symbol = this._scopes[i]!.get( name );
 

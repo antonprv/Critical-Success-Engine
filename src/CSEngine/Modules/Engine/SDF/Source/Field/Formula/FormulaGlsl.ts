@@ -177,17 +177,17 @@ function Float( value: number ): string {
 
 class GlslEmitter {
 	public Block( statements: FormulaStmt[] ): string {
-		return statements.map( ( statement ) => this.Statement( statement ) )
+		return statements.map( ( statement ) => this.StatementInternal( statement ) )
 			.join( "\n" );
 	}
 
-	private Statement( statement: FormulaStmt ): string {
+	private StatementInternal( statement: FormulaStmt ): string {
 		switch ( statement.Kind ) {
 			case "Declare": {
 				const zero = statement.Type === "vec3" ? "vec3( 0.0 )" : "0.0";
 
 				return `${ statement.Type } f_${ statement.Name } = ${
-					statement.Init ? this.Expr( statement.Init ) : zero
+					statement.Init ? this.ExprInternal( statement.Init ) : zero
 				};`;
 			}
 			case "Assign": {
@@ -195,39 +195,39 @@ class GlslEmitter {
 					? `f_${ statement.Name }`
 					: `f_${ statement.Name }.${ "xyz"[statement.Component] }`;
 
-				const value = this.Expr( statement.Value );
+				const value = this.ExprInternal( statement.Value );
 
 				return `${ target } ${ statement.Op } ${ value };`;
 			}
 			case "If":
-				return `if ( ${ this.Expr( statement.Condition ) } ) {\n${
+				return `if ( ${ this.ExprInternal( statement.Condition ) } ) {\n${
 					this.Block( statement.Then )
 				}\n}${ statement.Else
 					? ` else {\n${ this.Block( statement.Else ) }\n}`
 					: "" }`;
 			case "Return":
-				return `return ${ this.Expr( statement.Value ) };`;
+				return `return ${ this.ExprInternal( statement.Value ) };`;
 		}
 	}
 
-	private Expr( expr: FormulaExpr ): string {
+	private ExprInternal( expr: FormulaExpr ): string {
 		switch ( expr.Kind ) {
 			case "Number":
 				return Float( expr.Value );
 			case "Name":
 				return `f_${ expr.Name }`;
 			case "Member":
-				return `${ this.Expr( expr.Object ) }.${
+				return `${ this.ExprInternal( expr.Object ) }.${
 					"xyz"[expr.Component]
 				}`;
 			case "Unary":
-				return `( ${ expr.Op }${ this.Expr( expr.Operand ) } )`;
+				return `( ${ expr.Op }${ this.ExprInternal( expr.Operand ) } )`;
 			case "Binary":
-				return `( ${ this.Expr( expr.Left ) } ${ expr.Op } ${
-					this.Expr( expr.Right )
+				return `( ${ this.ExprInternal( expr.Left ) } ${ expr.Op } ${
+					this.ExprInternal( expr.Right )
 				} )`;
 			case "Call": {
-				const args = expr.Args.map( ( arg ) => this.Expr( arg ) );
+				const args = expr.Args.map( ( arg ) => this.ExprInternal( arg ) );
 
 				if ( expr.Name === "pow" ) {
 					// |x|^y (as the CPU), the exponent spread over a vec3

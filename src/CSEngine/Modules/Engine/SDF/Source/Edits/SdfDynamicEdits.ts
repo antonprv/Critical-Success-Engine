@@ -146,7 +146,7 @@ export class SdfDynamicEdits {
 		edit.Rotation = [ ...edit.Rotation ];
 		edit.Params = [ ...edit.Params ];
 		this._edits.push( edit );
-		this.Pack( this._edits.length - 1 );
+		this.PackInternal( this._edits.length - 1 );
 		return edit;
 	}
 
@@ -167,7 +167,7 @@ export class SdfDynamicEdits {
 		edit.Position = [ ...edit.Position ];
 		edit.Rotation = [ ...edit.Rotation ];
 		edit.Params = [ ...edit.Params ];
-		this.Pack( index );
+		this.PackInternal( index );
 		return true;
 	}
 
@@ -180,7 +180,7 @@ export class SdfDynamicEdits {
 		this._edits.splice( index, 1 );
 		// the ones after it move up a place: their order stays
 		for ( let i = index; i < this._edits.length; i++ ) {
-			this.Pack( i );
+			this.PackInternal( i );
 		}
 		this.Touch();
 		return true;
@@ -373,7 +373,7 @@ export class SdfDynamicEdits {
 		this._version++;
 	}
 
-	private Pack( index: number ): void {
+	private PackInternal( index: number ): void {
 		const edit = this._edits[index]!;
 		const at = index * DYNAMIC_EDIT_FLOATS;
 		const data = this.Data;

@@ -220,7 +220,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 		for ( let k = cz - r; k <= cz + r; k++ ) {
 			for ( let j = cy - r; j <= cy + r; j++ ) {
 				for ( let i = cx - r; i <= cx + r; i++ ) {
-					this.Refine( top, [ i, j, k ], next );
+					this.RefineInternal( top, [ i, j, k ], next );
 				}
 			}
 		}
@@ -282,7 +282,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 
 				if ( Overlaps(
 					Expanded( box, reach ),
-					this.ChunkBox( chunk.Coord, chunk.Level ),
+					this.ChunkBoxInternal( chunk.Coord, chunk.Level ),
 				) ) {
 					this._queue.add( key );
 				}
@@ -312,7 +312,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 			}
 			const chunk = this._area.get( key )!;
 			const rank = this._given.has( key ) ? 1 : 0;
-			const distance = this.CenterDistance( chunk );
+			const distance = this.CenterDistanceInternal( chunk );
 			let at = order.length;
 
 			if ( limit <= 16 ) {
@@ -363,7 +363,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 					* ( AoReachCells + 2 );
 
 				if ( Overlaps( Expanded( box, reach ),
-					this.ChunkBox( chunk.Coord, chunk.Level ) ) ) {
+					this.ChunkBoxInternal( chunk.Coord, chunk.Level ) ) ) {
 					keys.add( key );
 				}
 			}
@@ -385,7 +385,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 		for ( let k = lo[2]!; k <= hi[2]!; k++ ) {
 			for ( let j = lo[1]!; j <= hi[1]!; j++ ) {
 				for ( let i = lo[0]!; i <= hi[0]!; i++ ) {
-					const job = this.Covering( i, j, k );
+					const job = this.CoveringInternal( i, j, k );
 
 					jobs.set( job.Key, job );
 				}
@@ -412,13 +412,13 @@ export class SdfMeshChunks implements SdfChunkSource {
 		const held = new Set<string>();
 
 		for ( const key of unbuilt ) {
-			this.Ancestors( this._area.get( key )!, ( up ) => held.add( up ) );
+			this.AncestorsInternal( this._area.get( key )!, ( up ) => held.add( up ) );
 		}
 		for ( const [ key, chunk ] of this._leaving ) {
 			// it holds an unbuilt chunk, or one holds it
 			let waits = held.has( key );
 
-			this.Ancestors( chunk, ( up ) => {
+			this.AncestorsInternal( chunk, ( up ) => {
 				waits ||= unbuilt.has( up );
 			} );
 			if ( !waits ) {
@@ -445,7 +445,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 		const field = this.Field;
 		const cell = this.CellSize * 2 ** level;
 		const box = Expanded(
-			this.ChunkBox( coord, level ),
+			this.ChunkBoxInternal( coord, level ),
 			cell * ( AoReachCells + 2 ),
 		);
 		const reaching = extra.filter(
@@ -529,12 +529,12 @@ export class SdfMeshChunks implements SdfChunkSource {
 	 * A chunk of the area, or (past `level`, the coarsest) none: its eight
 	 * of the next finer level within Radius of it (to their boxes).
 	 */
-	private Refine(
+	private RefineInternal(
 		level: number,
 		coord: [ number, number, number ],
 		into: Map<string, AreaChunk>,
 	): void {
-		if ( level === 0 || this.BoxDistance( coord, level )
+		if ( level === 0 || this.BoxDistanceInternal( coord, level )
 			>= this.Radius * this.SizeAt( level - 1 ) ) {
 			into.set(
 				ChunkKey( ...coord, level ),
@@ -543,7 +543,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 			return;
 		}
 		for ( let c = 0; c < 8; c++ ) {
-			this.Refine( level - 1, [
+			this.RefineInternal( level - 1, [
 				coord[0] * 2 + ( c & 1 ),
 				coord[1] * 2 + ( ( c >> 1 ) & 1 ),
 				coord[2] * 2 + ( c >> 2 ),
@@ -552,7 +552,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 	}
 
 	/** The keys of the chunks of the coarser levels that hold a chunk. */
-	private Ancestors( chunk: AreaChunk, each: ( key: string ) => void ): void {
+	private AncestorsInternal( chunk: AreaChunk, each: ( key: string ) => void ): void {
 		for ( let level = chunk.Level + 1; level < this.Levels; level++ ) {
 			const scale = 2 ** ( level - chunk.Level );
 
@@ -569,7 +569,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 	 * The area's chunk holding the chunk of level 0 at these coordinates (of
 	 * level 0 itself past the area).
 	 */
-	private Covering( i: number, j: number, k: number ): ChunkJob {
+	private CoveringInternal( i: number, j: number, k: number ): ChunkJob {
 		for ( let level = 0; level < this.Levels; level++ ) {
 			const scale = 2 ** level;
 			const coord: [ number, number, number ] = [
@@ -587,7 +587,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 	}
 
 	/** How far the center is from a chunk's box, along the farthest axis. */
-	private BoxDistance(
+	private BoxDistanceInternal(
 		coord: Readonly<[ number, number, number ]>,
 		level: number,
 	): number {
@@ -603,7 +603,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 		return far;
 	}
 
-	private ChunkBox(
+	private ChunkBoxInternal(
 		coord: Readonly<[ number, number, number ]>,
 		level = 0,
 	): Aabb {
@@ -619,7 +619,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 		);
 	}
 
-	private CenterDistance( chunk: AreaChunk ): number {
+	private CenterDistanceInternal( chunk: AreaChunk ): number {
 		const size = this.SizeAt( chunk.Level );
 		const coord = chunk.Coord;
 

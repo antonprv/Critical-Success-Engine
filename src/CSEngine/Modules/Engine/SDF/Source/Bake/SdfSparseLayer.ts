@@ -125,10 +125,10 @@ export class SdfSparseLayer implements SdfBaseLayer {
 				this.Range,
 			);
 
-			this.SetMaterial( cell.Material, 0 );
+			this.SetMaterialInternal( cell.Material, 0 );
 			return cell.Center >= 0 ? bound : -bound;
 		}
-		return this.Trilinear(
+		return this.TrilinearInternal(
 			cell.Brick,
 			( fx - cx ) * Cells,
 			( fy - cy ) * Cells,
@@ -194,7 +194,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 					pending.push( [
 						key,
 						this._cells.has( key )
-						|| !this.SameAsUnder( cell, ox, oy, oz )
+						|| !this.SameAsUnderInternal( cell, ox, oy, oz )
 							? cell
 							: null,
 					] );
@@ -301,7 +301,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 	 * Whether a cell sampled anew is what the analytic layer gives anyway
 	 * (the fold didn't reach it): then it keeps no entry.
 	 */
-	private SameAsUnder(
+	private SameAsUnderInternal(
 		cell: SparseCell,
 		ox: number,
 		oy: number,
@@ -322,7 +322,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 	}
 
 	/** Trilinear distance inside a brick at node coordinates (0..8). */
-	private Trilinear(
+	private TrilinearInternal(
 		brick: Uint8Array,
 		u: number,
 		v: number,
@@ -355,7 +355,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 		const nearest = FMath.Round( u )
 			+ ( FMath.Round( v ) + FMath.Round( w ) * Nodes ) * Nodes;
 
-		this.SetMaterial(
+		this.SetMaterialInternal(
 			brick,
 			BAKED_BRICK_NODES + nearest * ( NodeBytes - 1 ),
 		);
@@ -363,7 +363,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 	}
 
 	/** Reads a stored material: first, second, mix (a byte), layer. */
-	private SetMaterial( bytes: Uint8Array, at: number ): void {
+	private SetMaterialInternal( bytes: Uint8Array, at: number ): void {
 		this.MaterialId = bytes[at]!;
 		this.MaterialB = bytes[at + 1]!;
 		this.MaterialMix = bytes[at + 2]! / 255;

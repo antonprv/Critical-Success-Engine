@@ -81,7 +81,7 @@ export class FieldState {
 		material: number,
 	): void {
 		if ( op === SdfOp.Union || op === SdfOp.SmoothUnion ) {
-			this.Union(
+			this.UnionInternal(
 				op === SdfOp.SmoothUnion && k > 0,
 				layer,
 				mask,
@@ -117,7 +117,7 @@ export class FieldState {
 			}
 			this.D[m] = next;
 			if ( w > 0 ) {
-				this.MixInto( m, m, material, w );
+				this.MixIntoInternal( m, m, material, w );
 			}
 		}
 	}
@@ -188,7 +188,7 @@ export class FieldState {
 		return d;
 	}
 
-	private Union(
+	private UnionInternal(
 		smooth: boolean,
 		layer: number,
 		mask: number,
@@ -240,7 +240,7 @@ export class FieldState {
 			this.B[layer] = material;
 			this.T[layer] = 0;
 		} else {
-			this.MixInto( layer, s, material, w );
+			this.MixIntoInternal( layer, s, material, w );
 		}
 		this.D[layer] = u;
 		this.Used |= bit;
@@ -250,7 +250,7 @@ export class FieldState {
 	 * Layer `to` gets layer `from`'s material faded towards `material` by
 	 * `w`: of the three ids the two that weigh most.
 	 */
-	private MixInto(
+	private MixIntoInternal(
 		to: number,
 		from: number,
 		material: number,

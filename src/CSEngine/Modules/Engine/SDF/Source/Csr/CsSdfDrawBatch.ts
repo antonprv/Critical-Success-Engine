@@ -101,7 +101,7 @@ export class CsSdfDrawBatch extends BatchedMesh {
 			this._last = null;
 			return;
 		}
-		const view = this.ViewFor( camera, state );
+		const view = this.ViewForInternal( camera, state );
 		const wireframe = Boolean( ( material as Material & {
 			wireframe?: boolean;
 		} ).wireframe );
@@ -117,7 +117,7 @@ export class CsSdfDrawBatch extends BatchedMesh {
 			&& view.Coordinate === camera.coordinateSystem
 			&& view.Reversed === Boolean( extended.reversedDepth )
 			&& view.ElementBytes === bytes && view.Vertices === vertices
-			&& this.SameMatrices( view, camera ) ) {
+			&& this.SameMatricesInternal( view, camera ) ) {
 			if ( this._last !== view ) {
 				state._multiDrawStarts.set( view.Starts );
 				state._multiDrawCounts.set( view.Counts );
@@ -175,7 +175,7 @@ export class CsSdfDrawBatch extends BatchedMesh {
 		return this;
 	}
 
-	private SameMatrices( view: DrawView, camera: Camera ): boolean {
+	private SameMatricesInternal( view: DrawView, camera: Camera ): boolean {
 		const saved = view.Matrices;
 		const projection = camera.projectionMatrix.elements;
 		const inverse = camera.matrixWorldInverse.elements;
@@ -191,7 +191,7 @@ export class CsSdfDrawBatch extends BatchedMesh {
 		return true;
 	}
 
-	private ViewFor( camera: Camera, state: BatchDrawState ): DrawView {
+	private ViewForInternal( camera: Camera, state: BatchDrawState ): DrawView {
 		for ( const view of this._views ) {
 			if ( view.Camera === camera ) {
 				return view;

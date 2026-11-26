@@ -151,24 +151,24 @@ class TslEmitter {
 		for ( const statement of statements ) {
 			if ( this._returning ) {
 				// after a return, nothing more (TSL has no early return)
-				If( this._returning.Done.not(), () => this.Statement( statement ) );
+				If( this._returning.Done.not(), () => this.StatementInternal( statement ) );
 			} else {
-				this.Statement( statement );
+				this.StatementInternal( statement );
 			}
 		}
 	}
 
-	private Statement( statement: FormulaStmt ): void {
+	private StatementInternal( statement: FormulaStmt ): void {
 		switch ( statement.Kind ) {
 			case "Declare":
 				this._scope.set(
 					statement.Name,
-					( statement.Init ? this.Expr( statement.Init ) : statement.Type === "vec3" ? vec3( 0 ) : float( 0 ) ).toVar(),
+					( statement.Init ? this.ExprInternal( statement.Init ) : statement.Type === "vec3" ? vec3( 0 ) : float( 0 ) ).toVar(),
 				);
 				return;
 			case "Assign": {
 				const target = this._scope.get( statement.Name )!;
-				const value = this.Expr( statement.Value );
+				const value = this.ExprInternal( statement.Value );
 
 				if ( statement.Component === null ) {
 					target.assign( Combine( statement.Op, target, value ) );
@@ -183,7 +183,7 @@ class TslEmitter {
 			}
 			case "If": {
 				const scope = (): TslEmitter => new TslEmitter( new Map( this._scope ), this._returning );
-				const branch = If( this.Expr( statement.Condition ), () => scope().Block( statement.Then ) );
+				const branch = If( this.ExprInternal( statement.Condition ), () => scope().Block( statement.Then ) );
 
 				if ( statement.Else ) {
 					branch.Else( () => scope().Block( statement.Else! ) );
@@ -191,26 +191,26 @@ class TslEmitter {
 				return;
 			}
 			case "Return":
-				this._returning!.Result.assign( this.Expr( statement.Value ) );
+				this._returning!.Result.assign( this.ExprInternal( statement.Value ) );
 				this._returning!.Done.assign( true );
 				return;
 		}
 	}
 
-	private Expr( expr: FormulaExpr ): N {
+	private ExprInternal( expr: FormulaExpr ): N {
 		switch ( expr.Kind ) {
 			case "Number":
 				return float( expr.Value );
 			case "Name":
 				return this._scope.get( expr.Name );
 			case "Member":
-				return this.Expr( expr.Object )[ "xyz"[expr.Component]! ];
+				return this.ExprInternal( expr.Object )[ "xyz"[expr.Component]! ];
 			case "Unary":
-				return expr.Op === "-" ? this.Expr( expr.Operand ).negate() : this.Expr( expr.Operand ).not();
+				return expr.Op === "-" ? this.ExprInternal( expr.Operand ).negate() : this.ExprInternal( expr.Operand ).not();
 			case "Binary":
-				return Binary( expr.Op, this.Expr( expr.Left ), this.Expr( expr.Right ) );
+				return Binary( expr.Op, this.ExprInternal( expr.Left ), this.ExprInternal( expr.Right ) );
 			case "Call": {
-				const args = expr.Args.map( ( arg ) => this.Expr( arg ) );
+				const args = expr.Args.map( ( arg ) => this.ExprInternal( arg ) );
 
 				if ( expr.Name === "pow" ) {
 					// |x|^y (as the CPU), the exponent spread over a vec3

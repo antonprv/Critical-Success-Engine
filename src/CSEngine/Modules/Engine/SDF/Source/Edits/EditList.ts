@@ -130,7 +130,7 @@ export class EditList {
 		OwnArrays( edit );
 
 		this.Insert( edit );
-		this.Touched( edit );
+		this.TouchedInternal( edit );
 		return edit;
 	}
 
@@ -147,7 +147,7 @@ export class EditList {
 		if ( !edit ) {
 			return false;
 		}
-		this.MarkDirty( edit );
+		this.MarkDirtyInternal( edit );
 
 		const wasGlobal = IsGlobal( edit.Op );
 
@@ -159,12 +159,12 @@ export class EditList {
 		}
 		if ( wasGlobal !== IsGlobal( edit.Op ) ) {
 			// in or out of the tree (global edits aren't in it)
-			this.SetGlobal( edit );
+			this.SetGlobalInternal( edit );
 			this._bvhDirty = true;
 		} else if ( !this._bvhDirty && !wasGlobal ) {
 			this._bvh.Refit( id, this.Reach( edit ) );
 		}
-		this.Touched( edit );
+		this.TouchedInternal( edit );
 		return true;
 	}
 
@@ -201,7 +201,7 @@ export class EditList {
 		this._global.delete( id );
 		this._orderDirty = true;
 		this._bvhDirty = true;
-		this.MarkDirty( edit );
+		this.MarkDirtyInternal( edit );
 		this._delta.push( [ kind, edit ] );
 		this._version++;
 		return true;
@@ -240,7 +240,7 @@ export class EditList {
 	 * muted ones: what a brick or chunk is computed from.
 	 */
 	public Candidates( box: Aabb ): SdfEdit[] {
-		this.EnsureBvh();
+		this.EnsureBvhInternal();
 
 		const out: SdfEdit[] = [];
 
@@ -259,7 +259,7 @@ export class EditList {
 		dir: Readonly<[ number, number, number ]>,
 		tMax: number,
 	): SdfEdit[] {
-		this.EnsureBvh();
+		this.EnsureBvhInternal();
 
 		const out = this._bvh.QueryRay( origin, dir, tMax )
 			.concat( [ ...this._global ] )
@@ -361,7 +361,7 @@ export class EditList {
 			if ( words[at] === DeltaKind.Fold ) {
 				// folded as the sender had it, even if never seen here
 				if ( !this.Update( id, edit ) ) {
-					this.Adopt( edit );
+					this.AdoptInternal( edit );
 				}
 				this.Drop( id, DeltaKind.Fold, foldBase );
 				continue;
@@ -369,7 +369,7 @@ export class EditList {
 
 			// the same id: assigning it is a no-op
 			if ( !this.Update( id, edit ) ) {
-				this.Adopt( edit );
+				this.AdoptInternal( edit );
 			}
 		}
 		return head[1]!;
@@ -429,7 +429,7 @@ export class EditList {
 		const list = new EditList();
 
 		for ( let index = 0; index < count; index++ ) {
-			list.Adopt( UnpackEdit( ids[index]!, floats, words, index ) );
+			list.AdoptInternal( UnpackEdit( ids[index]!, floats, words, index ) );
 		}
 		list._nextId = FMath.Max( list._nextId, head[3]! );
 		list._delta = [];
@@ -438,21 +438,21 @@ export class EditList {
 	}
 
 	/** Takes in an edit that already has its id and order. */
-	private Adopt( edit: SdfEdit ): void {
+	private AdoptInternal( edit: SdfEdit ): void {
 		this._nextId = FMath.Max( this._nextId, edit.Id + 1 );
 		this._nextOrder = FMath.Max( this._nextOrder, edit.Order + 1 );
 		this.Insert( edit );
-		this.Touched( edit );
+		this.TouchedInternal( edit );
 	}
 
 	private Insert( edit: SdfEdit ): void {
 		this._edits.set( edit.Id, edit );
-		this.SetGlobal( edit );
+		this.SetGlobalInternal( edit );
 		this._orderDirty = true;
 		this._bvhDirty = true;
 	}
 
-	private SetGlobal( edit: SdfEdit ): void {
+	private SetGlobalInternal( edit: SdfEdit ): void {
 		if ( IsGlobal( edit.Op ) ) {
 			this._global.add( edit.Id );
 		} else {
@@ -460,13 +460,13 @@ export class EditList {
 		}
 	}
 
-	private Touched( edit: SdfEdit ): void {
-		this.MarkDirty( edit );
+	private TouchedInternal( edit: SdfEdit ): void {
+		this.MarkDirtyInternal( edit );
 		this._delta.push( [ DeltaKind.Upsert, edit ] );
 		this._version++;
 	}
 
-	private MarkDirty( edit: SdfEdit ): void {
+	private MarkDirtyInternal( edit: SdfEdit ): void {
 		const box = this.Reach( edit );
 
 		for ( const boxes of this._watchers ) {
@@ -474,7 +474,7 @@ export class EditList {
 		}
 	}
 
-	private EnsureBvh(): void {
+	private EnsureBvhInternal(): void {
 		if ( !this._bvhDirty ) {
 			return;
 		}
