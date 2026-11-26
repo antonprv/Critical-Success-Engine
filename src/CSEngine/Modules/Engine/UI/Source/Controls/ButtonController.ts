@@ -29,20 +29,20 @@ export class ButtonController extends ControlBase<ButtonEvents> {
 	public Press(): void {
 		if (!this.Enabled || this._pressed) return;
 		this._pressed = true;
-		this.Emit("press");
+		this.EmitProtected("press");
 	}
 
 	/** `inside`: the pointer is still over the button (releasing elsewhere cancels the click, as in Windows). */
 	public Release(inside: boolean): void {
 		if (!this._pressed) return;
 		this._pressed = false;
-		this.Emit("release");
-		if (inside) this.Emit("click");
+		this.EmitProtected("release");
+		if (inside) this.EmitProtected("click");
 	}
 
 	public PerformClick(): void {
 		if (!this.Enabled) return;
-		this.Emit("click");
+		this.EmitProtected("click");
 	}
 
 	public KeyDown(code: string): void {

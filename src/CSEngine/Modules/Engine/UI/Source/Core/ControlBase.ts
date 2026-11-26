@@ -80,6 +80,11 @@ export abstract class ControlBase<E extends EventMap = ControlEvents> {
 	}
 
 	/** Emits one of the subclass's own events. */
+	protected EmitProtected<K extends keyof E>(event: K, ...args: E[K]): void {
+		this.Emit(event, ...args);
+	}
+
+	/** @deprecated Use EmitProtected. Existing subclass overrides remain in the dispatch path. */
 	protected Emit<K extends keyof E>(event: K, ...args: E[K]): void {
 		(this.Events as unknown as EventHub<E>).Emit(event, ...args);
 	}

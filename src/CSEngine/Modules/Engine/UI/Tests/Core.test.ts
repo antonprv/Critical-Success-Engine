@@ -3,10 +3,31 @@
 
 import { describe, expect, it } from "vitest";
 import { ControlBase } from "../Source/Core/ControlBase";
+import { ButtonController, type ButtonEvents } from "../Source/Controls/ButtonController";
 import { AllThemes, GetTheme, ThemeFamily, WinTheme } from "../Source/Core/Themes";
 
 describe("ControlBase", () => {
 	class Probe extends ControlBase {}
+
+	it("routes the canonical emitter through an existing subclass override", () => {
+		const calls: (keyof ButtonEvents)[] = [];
+		class LegacyButton extends ButtonController {
+			protected override Emit<K extends keyof ButtonEvents>(event: K, ...args: ButtonEvents[K]): void {
+				calls.push(event);
+				super.Emit(event, ...args);
+			}
+
+			public ClickThroughCanonicalEmitter(): void {
+				this.EmitProtected("click");
+			}
+		}
+		const control = new LegacyButton();
+		control.Events.On("click", () => calls.push("click"));
+		control.ClickThroughCanonicalEmitter();
+		control.Press();
+		control.Release(true);
+		expect(calls).toEqual(["click", "click", "press", "release", "click", "click"]);
+	});
 
 	it("tracks enabled, visible, focused and hovered, emitting a change event only on real changes", () => {
 		const control = new Probe();
