@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { FSolutionFileEntry } from "../../../../Modules/Editor/Solution/Source/FileSystem.ts";
-import { NodeFileSystem } from "../../../../Modules/Editor/Solution/Source/NodeFileSystem.ts";
+import { CSNodeFileSystem } from "../../../../Modules/Editor/Solution/Source/NodeFileSystem.ts";
 
 export interface SolutionServiceOptions {
 	/** Deletes into the recycle bin (shell.trashItem). */
@@ -19,7 +19,7 @@ export interface SolutionServiceOptions {
  * themselves. Every path is inside the project; watchers are counted so a page's last one stops the folder's.
  */
 export class SolutionService {
-	private readonly _systems = new Map<string, NodeFileSystem>();
+	private readonly _systems = new Map<string, CSNodeFileSystem>();
 	private readonly _watches = new Map<number, () => void>();
 	private _next = 1;
 
@@ -50,11 +50,11 @@ export class SolutionService {
 		for (const id of [...this._watches.keys()]) this.Unwatch(id);
 	}
 
-	private FilesInternal(project: string): NodeFileSystem {
+	private FilesInternal(project: string): CSNodeFileSystem {
 		if (!project.endsWith(".cseproject") || !existsSync(project)) throw new Error(`${project} is not a project`);
 		let files = this._systems.get(project);
 		if (!files) {
-			files = new NodeFileSystem(dirname(project), { ...(this._options.Trash ? { Trash: this._options.Trash } : {}), ...(this._options.Settle === undefined ? {} : { Settle: this._options.Settle }) });
+			files = new CSNodeFileSystem(dirname(project), { ...(this._options.Trash ? { Trash: this._options.Trash } : {}), ...(this._options.Settle === undefined ? {} : { Settle: this._options.Settle }) });
 			this._systems.set(project, files);
 		}
 		return files;

@@ -3,7 +3,7 @@
 
 import { CopyName, type FSolutionFileEntry, type IProjectFileSystem } from "./FileSystem";
 import { IsWithin, Join, NameOf, NameProblem, ParentOf, Rebase } from "./Paths";
-import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type PlaceRef, type FSolutionData } from "./SolutionFile";
+import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type FPlaceRef, type FSolutionData } from "./SolutionFile";
 import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type FSolutionNode } from "./Tree";
 
 /** What a tool tells the solution about its files besides the disk (see FTreeInput). */
@@ -40,7 +40,7 @@ interface HistoryEntry {
 const Clone = (data: FSolutionData): FSolutionData => structuredClone(data);
 
 /** Raised for what the user asked that can't be done (the tools show the message as it is). */
-export class SolutionError extends Error {}
+export class CSSolutionError extends Error {}
 
 /**
  * Solution Explorer's model of one project: the files on disk and the .uisolution, the tree of each mode, and the
@@ -55,7 +55,7 @@ export class SolutionError extends Error {}
  * (another program) come in through the file system's watcher: what disappeared and is still known (a manifest lists
  * it, the solution placed it) shows as missing instead of vanishing.
  */
-export class SolutionModel {
+export class CSSolutionModel {
 	private _data: FSolutionData;
 	private _entries: FSolutionFileEntry[] = [];
 	private _description: FSolutionDescription = {};
@@ -73,9 +73,9 @@ export class SolutionModel {
 	}
 
 	/** Opens the project's solution (a project without a .uisolution gets the default one, written on the first change). */
-	public static async Open(options: FSolutionOptions): Promise<SolutionModel> {
+	public static async Open(options: FSolutionOptions): Promise<CSSolutionModel> {
 		const text = await options.Files.ReadText(options.SolutionPath);
-		const model = new SolutionModel(options, text === null ? DefaultSolution(options.ProjectName) : ParseSolution(text, options.ProjectName));
+		const model = new CSSolutionModel(options, text === null ? DefaultSolution(options.ProjectName) : ParseSolution(text, options.ProjectName));
 		model._written = text;
 		await model.Refresh();
 		return model;
@@ -174,14 +174,14 @@ export class SolutionModel {
 			const parent = this.ContainerInternal(parentId);
 			if (real) {
 				const folder = this.RealFolderOfInternal(parent);
-				if (folder === null) throw new SolutionError(`${parent.Label} is not a folder on disk`);
+				if (folder === null) throw new CSSolutionError(`${parent.Label} is not a folder on disk`);
 				const path = this.FreePathInternal(folder, name);
 				await this.TransactInternal("New Folder", [{ Do: () => this._options.Files.CreateFolder(path), Undo: () => this._options.Files.Delete(path) }]);
 				return FolderId(path);
 			}
-			if (name.trim() === "") throw new SolutionError("A name can't be empty");
+			if (name.trim() === "") throw new CSSolutionError("A name can't be empty");
 			const id = this.NewIdInternal("folder", this._data.VirtualFolders.map((f) => f.Id));
-			await this.TransactInternal("New Solution Folder", [], (data) => { data.VirtualFolders.push({ Id: id, Name: name.trim(), Parent: parent.Id as PlaceRef }); });
+			await this.TransactInternal("New Solution Folder", [], (data) => { data.VirtualFolders.push({ Id: id, Name: name.trim(), Parent: parent.Id as FPlaceRef }); });
 			return `v:${id}`;
 		});
 	}
@@ -189,13 +189,13 @@ export class SolutionModel {
 	/** A visual project (a sub-project when `parentId` is a project), optionally bound to a real folder. Returns its id. */
 	public CreateProject(name: string, parentId = "s", folder: string | null = null): Promise<string> {
 		return this.RunInternal(async () => {
-			if (this._data.Mode !== ViewMode.Solution) throw new SolutionError("Projects are made in the solution view");
+			if (this._data.Mode !== ViewMode.Solution) throw new CSSolutionError("Projects are made in the solution view");
 			const parent = this.ContainerInternal(parentId);
-			if (parent.Kind === NodeKind.Folder || name.trim() === "") throw new SolutionError(name.trim() === "" ? "A name can't be empty" : "A project goes under the solution, a project or a virtual folder");
-			if (folder !== null && (folder === "" || !this._entries.some((entry) => entry.Folder && entry.Path === folder))) throw new SolutionError(`There is no folder ${folder} to bind the project to`);
-			if (folder !== null && this._data.Projects.some((project) => project.Folder === folder)) throw new SolutionError(`${folder} belongs to a project already`);
+			if (parent.Kind === NodeKind.Folder || name.trim() === "") throw new CSSolutionError(name.trim() === "" ? "A name can't be empty" : "A project goes under the solution, a project or a virtual folder");
+			if (folder !== null && (folder === "" || !this._entries.some((entry) => entry.Folder && entry.Path === folder))) throw new CSSolutionError(`There is no folder ${folder} to bind the project to`);
+			if (folder !== null && this._data.Projects.some((project) => project.Folder === folder)) throw new CSSolutionError(`${folder} belongs to a project already`);
 			const id = this.NewIdInternal("project", this._data.Projects.map((p) => p.Id));
-			await this.TransactInternal("New Project", [], (data) => { data.Projects.push({ Id: id, Name: name.trim(), Folder: folder, Parent: parent.Id as PlaceRef }); });
+			await this.TransactInternal("New Project", [], (data) => { data.Projects.push({ Id: id, Name: name.trim(), Folder: folder, Parent: parent.Id as FPlaceRef }); });
 			return `p:${id}`;
 		});
 	}
@@ -205,7 +205,7 @@ export class SolutionModel {
 		return this.RunInternal(async () => {
 			const node = this.NodeInternal(id);
 			if (node.Path === null) {
-				if (name.trim() === "") throw new SolutionError("A name can't be empty");
+				if (name.trim() === "") throw new CSSolutionError("A name can't be empty");
 				await this.TransactInternal("Rename", [], (data) => {
 					const projectId = node.Kind === NodeKind.Solution ? MainProjectId : id.slice(2);
 					const named = node.Kind === NodeKind.VirtualFolder ? data.VirtualFolders.find((f) => f.Id === projectId) : data.Projects.find((p) => p.Id === projectId);
@@ -213,9 +213,9 @@ export class SolutionModel {
 				});
 				return id;
 			}
-			if (node.Missing) throw new SolutionError(`${node.Label} is not on disk`);
+			if (node.Missing) throw new CSSolutionError(`${node.Label} is not on disk`);
 			const from = node.Path;
-			if (from === "") throw new SolutionError("The project's folder can't be renamed here");
+			if (from === "") throw new CSSolutionError("The project's folder can't be renamed here");
 			const to = this.FreePathInternal(ParentOf(from), name, from);
 			if (to === from) return id;
 			await this.TransactInternal("Rename", [this.MoveStepInternal(from, to)], (data) => Retarget(data, from, to));
@@ -234,9 +234,9 @@ export class SolutionModel {
 			const above = new Set([target.Id, ...AncestorsOf(tree, target.Id)!]);
 			const nodes = ids.map((id) => this.NodeInternal(id));
 			for (const node of nodes) {
-				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new SolutionError(`${node.Label} can't be moved`);
-				if (above.has(node.Id)) throw new SolutionError(`${node.Label} can't go into itself`);
-				if (node.Kind === NodeKind.Project && target.Kind === NodeKind.Folder) throw new SolutionError("A project goes under the solution, a project or a virtual folder");
+				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new CSSolutionError(`${node.Label} can't be moved`);
+				if (above.has(node.Id)) throw new CSSolutionError(`${node.Label} can't go into itself`);
+				if (node.Kind === NodeKind.Project && target.Kind === NodeKind.Folder) throw new CSSolutionError("A project goes under the solution, a project or a virtual folder");
 			}
 			if (this._data.Mode === ViewMode.Files) {
 				const moves = nodes.filter((node) => ParentOf(node.Path!) !== target.Path).map((node) => [node.Path!, this.FreePathInternal(target.Path!, NameOf(node.Path!))] as const);
@@ -245,7 +245,7 @@ export class SolutionModel {
 			}
 			await this.TransactInternal("Move", [], (data) => {
 				for (const node of nodes) {
-					const place = target.Id as PlaceRef;
+					const place = target.Id as FPlaceRef;
 					if (node.Kind === NodeKind.Project) data.Projects.find((p) => `p:${p.Id}` === node.Id)!.Parent = place;
 					else if (node.Kind === NodeKind.VirtualFolder) data.VirtualFolders.find((f) => `v:${f.Id}` === node.Id)!.Parent = place;
 					else if (NaturalPlace(data, node.Path!) === place) delete data.Placements[node.Path!];
@@ -267,9 +267,9 @@ export class SolutionModel {
 			const taken = new Set(this._entries.map((entry) => entry.Path.toLowerCase()));
 			const copies: [from: string, to: string, folder: boolean][] = [];
 			for (const node of nodes) {
-				if (node.Path === null || node.Path === "" || node.Missing) throw new SolutionError(`${node.Label} can't be copied`);
+				if (node.Path === null || node.Path === "" || node.Missing) throw new CSSolutionError(`${node.Label} can't be copied`);
 				const into = folder ?? ParentOf(node.Path);
-				if (node.Kind === NodeKind.Folder && IsWithin(into, node.Path)) throw new SolutionError(`${node.Label} can't go into itself`);
+				if (node.Kind === NodeKind.Folder && IsWithin(into, node.Path)) throw new CSSolutionError(`${node.Label} can't go into itself`);
 				const to = Join(into, CopyName(NameOf(node.Path), (name) => taken.has(Join(into, name).toLowerCase())));
 				const plain = Join(into, NameOf(node.Path));
 				const path = taken.has(plain.toLowerCase()) ? to : plain;
@@ -278,7 +278,7 @@ export class SolutionModel {
 			}
 			const steps = copies.map(([from, to]): DiskStep => ({ Do: () => this._options.Files.Copy(from, to), Undo: () => this._options.Files.Delete(to) }));
 			await this.TransactInternal("Copy", steps, (data) => {
-				if (folder === null) for (const [, to] of copies) data.Placements[to] = target.Id as PlaceRef;
+				if (folder === null) for (const [, to] of copies) data.Placements[to] = target.Id as FPlaceRef;
 			});
 			return copies.map(([, to, isFolder]) => (isFolder ? FolderId(to) : FileId(to)));
 		});
@@ -292,7 +292,7 @@ export class SolutionModel {
 		return this.RunInternal(async () => {
 			const nodes = ids.map((id) => this.NodeInternal(id));
 			for (const node of nodes) {
-				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new SolutionError(`${node.Label} can't be deleted`);
+				if (node.Kind === NodeKind.Solution || node.Id === `p:${MainProjectId}` || node.Path === "") throw new CSSolutionError(`${node.Label} can't be deleted`);
 			}
 			const real = nodes.filter((node) => node.Path !== null && !node.Missing).map((node) => node.Path!);
 			const before = Clone(this._data);
@@ -300,7 +300,7 @@ export class SolutionModel {
 			const data = this._data;
 			for (const node of nodes) {
 				if (node.Path !== null) Forget(data, node.Path);
-				else Dissolve(data, node.Id as PlaceRef);
+				else Dissolve(data, node.Id as FPlaceRef);
 			}
 			if (real.length > 0) {
 				this._undo.length = 0;
@@ -427,7 +427,7 @@ export class SolutionModel {
 
 	private NodeInternal(id: string): FSolutionNode {
 		const node = FindNode(this.Tree, id);
-		if (!node) throw new SolutionError(`There is no ${id} in the tree`);
+		if (!node) throw new CSSolutionError(`There is no ${id} in the tree`);
 		return node;
 	}
 
@@ -453,17 +453,17 @@ export class SolutionModel {
 
 	private RealPathInternal(id: string): string {
 		const node = this.NodeInternal(id);
-		if (node.Path === null || node.Path === "") throw new SolutionError(`${node.Label} is not a file or a folder`);
+		if (node.Path === null || node.Path === "") throw new CSSolutionError(`${node.Label} is not a file or a folder`);
 		return node.Path;
 	}
 
 	/** `name` in `folder`, if it is a good name and not taken there (`self`: the item being renamed, which may change case). */
 	private FreePathInternal(folder: string, name: string, self?: string): string {
 		const problem = NameProblem(name);
-		if (problem) throw new SolutionError(problem);
+		if (problem) throw new CSSolutionError(problem);
 		const path = Join(folder, name);
 		const lower = path.toLowerCase();
-		if (path !== self && this._entries.some((entry) => entry.Path.toLowerCase() === lower && entry.Path !== self)) throw new SolutionError(`${name} exists already`);
+		if (path !== self && this._entries.some((entry) => entry.Path.toLowerCase() === lower && entry.Path !== self)) throw new CSSolutionError(`${name} exists already`);
 		return path;
 	}
 
@@ -478,7 +478,7 @@ export class SolutionModel {
 
 /** Everything in the .uisolution that names `from` (or something inside it) names `to` instead. */
 function Retarget(data: FSolutionData, from: string, to: string): void {
-	const place = (ref: PlaceRef): PlaceRef => (ref.startsWith("d:") ? `d:${Rebase(ref.slice(2), from, to)}` : ref);
+	const place = (ref: FPlaceRef): FPlaceRef => (ref.startsWith("d:") ? `d:${Rebase(ref.slice(2), from, to)}` : ref);
 	const id = (value: string): string => (value.startsWith("d:") || value.startsWith("f:") ? `${value.slice(0, 2)}${Rebase(value.slice(2), from, to)}` : value);
 	data.Placements = Object.fromEntries(Object.entries(data.Placements).map(([path, ref]) => [Rebase(path, from, to), place(ref)]));
 	data.Hidden = data.Hidden.map((path) => Rebase(path, from, to));
@@ -498,7 +498,7 @@ function Forget(data: FSolutionData, path: string): void {
 }
 
 /** A removed virtual folder or project: what was in it goes to its parent; a project's own files go back to the main project. */
-function Dissolve(data: FSolutionData, place: PlaceRef): void {
+function Dissolve(data: FSolutionData, place: FPlaceRef): void {
 	const virtual = data.VirtualFolders.find((folder) => `v:${folder.Id}` === place);
 	const project = data.Projects.find((p) => `p:${p.Id}` === place);
 	const up = (virtual ?? project)!.Parent;
@@ -518,3 +518,9 @@ export type { FSolutionOptions as SolutionOptions };
 
 /** @deprecated Use FSolutionDescription. */
 export type { FSolutionDescription as SolutionDescription };
+
+/** @deprecated Use CSSolutionModel. */
+export { CSSolutionModel as SolutionModel };
+
+/** @deprecated Use CSSolutionError. */
+export { CSSolutionError as SolutionError };

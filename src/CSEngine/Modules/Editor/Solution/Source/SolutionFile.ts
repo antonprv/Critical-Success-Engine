@@ -26,7 +26,7 @@ export const enum ViewMode {
 }
 
 /** Where something sits in the solution view. */
-export type PlaceRef = "s" | `p:${string}` | `v:${string}` | `d:${string}`;
+export type FPlaceRef = "s" | `p:${string}` | `v:${string}` | `d:${string}`;
 
 export interface FVisualProject {
 	Id: string;
@@ -34,13 +34,13 @@ export interface FVisualProject {
 	/** The real folder whose files it shows (a sub-project bound to a sub-folder); null: a purely visual one. */
 	Folder: string | null;
 	/** The project or virtual folder it sits under (`s`: right under the solution). */
-	Parent: PlaceRef;
+	Parent: FPlaceRef;
 }
 
 export interface FVirtualFolder {
 	Id: string;
 	Name: string;
-	Parent: PlaceRef;
+	Parent: FPlaceRef;
 }
 
 export interface FSolutionData {
@@ -50,7 +50,7 @@ export interface FSolutionData {
 	Projects: FVisualProject[];
 	VirtualFolders: FVirtualFolder[];
 	/** Files and real folders the user moved in the solution view: path → where it is shown instead of its folder. */
-	Placements: Record<string, PlaceRef>;
+	Placements: Record<string, FPlaceRef>;
 	/** Paths hidden in the solution view. */
 	Hidden: string[];
 	/** Names hidden in the solution view wherever they are (the solution file, the project files). */
@@ -96,9 +96,9 @@ const Strings = (value: unknown, what: string): string[] => {
 };
 const PlaceRefPattern = /^(s$|p:.|v:.|d:)/;
 
-function ReadRef(value: unknown, what: string): PlaceRef {
+function ReadRef(value: unknown, what: string): FPlaceRef {
 	if (typeof value !== "string" || !PlaceRefPattern.test(value)) throw new SolutionFileError(`${what} must be a place (s, p:, v: or d:)`);
-	return (value.startsWith("d:") ? `d:${Normalize(value.slice(2))}` : value) as PlaceRef;
+	return (value.startsWith("d:") ? `d:${Normalize(value.slice(2))}` : value) as FPlaceRef;
 }
 
 function ReadId(raw: Json, what: string): string {
@@ -146,7 +146,7 @@ export function ParseSolution(text: string, projectName: string): FSolutionData 
 		if (ids.has(id)) throw new SolutionFileError(`two places are called "${id}"`);
 		ids.add(id);
 	}
-	const placements: Record<string, PlaceRef> = {};
+	const placements: Record<string, FPlaceRef> = {};
 	const rawPlacements = raw["Placements"];
 	if (rawPlacements !== undefined && !IsObject(rawPlacements)) throw new SolutionFileError("Placements must be an object");
 	for (const [path, place] of Object.entries(rawPlacements ?? {})) placements[Normalize(path)] = ReadRef(place, `the place of ${path}`);
@@ -192,3 +192,6 @@ export type { FVisualProject as VisualProject };
 
 /** @deprecated Use FVirtualFolder. */
 export type { FVirtualFolder as VirtualFolder };
+
+/** @deprecated Use FPlaceRef. */
+export type { FPlaceRef as PlaceRef };

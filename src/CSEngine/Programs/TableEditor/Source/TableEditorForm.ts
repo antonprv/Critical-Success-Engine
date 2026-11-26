@@ -3,7 +3,7 @@
 
 import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension, type FTableDiagnostic } from "@cse/cstables";
 import { CSProgramForm, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
-import { BridgeFileSystem, SolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
+import { CSBridgeFileSystem, CSSolutionModel, ViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
 	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type MenuController, type MenuItem,
@@ -64,7 +64,7 @@ export class CSLoneFile implements IProjectFileSystem {
  */
 export class CSTableEditorForm extends CSProgramForm {
 	public Session: CSTableSession | null = null;
-	public Solution: SolutionModel | null = null;
+	public Solution: CSSolutionModel | null = null;
 	/** The project's folder (absolute), or the lone table's. */
 	public Root: string | null = null;
 	public Problems: FTableDiagnostic[] = [];
@@ -177,7 +177,7 @@ export class CSTableEditorForm extends CSProgramForm {
 	/** A project's folder (granted): its files, its tables, its Solution Explorer. */
 	public async OpenProject(folder: string): Promise<void> {
 		this._unwatch();
-		const files = new BridgeFileSystem(this.Native.Files, folder);
+		const files = new CSBridgeFileSystem(this.Native.Files, folder);
 		await this.StartInternal(folder, files, folder.split(/[\\/]/).pop()!);
 		this._unwatch = files.Watch(() => void this.GuardInternal(() => this.OnDiskChanged()));
 		this.StatusInternal(CSTables.Editor.Opened({ path: folder }));
@@ -205,7 +205,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		this.Session = new CSTableSession({ Files: files, Generate: !(files instanceof CSLoneFile) });
 		await this.Session.Refresh();
 		this.Solution?.Dispose();
-		this.Solution = await SolutionModel.Open({ Files: files, SolutionPath: `${name}.uisolution`, ProjectName: name, FolderName: name });
+		this.Solution = await CSSolutionModel.Open({ Files: files, SolutionPath: `${name}.uisolution`, ProjectName: name, FolderName: name });
 		this.Solution.OnChanged(() => this.ShowTreeInternal());
 		this.ShowTreeInternal();
 		this.Update();

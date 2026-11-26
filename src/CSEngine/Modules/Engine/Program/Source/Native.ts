@@ -56,7 +56,7 @@ export interface IProgramNative {
 	ProjectOf(file: string): Promise<string | null>;
 	/**
 	 * The granted folders' files (a folder picked with OpenDialog({ Folder: true }), a ProjectOf folder), by the folder
-	 * and paths inside it: what Solution Explorer's model works on (BridgeFileSystem).
+	 * and paths inside it: what Solution Explorer's model works on (CSBridgeFileSystem).
 	 */
 	Files: IProjectFilesApi;
 	/** Files handed over by a second launch (a file double-clicked while the program runs); returns the way to stop. */

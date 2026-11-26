@@ -20,7 +20,7 @@ export interface IProjectFilesApi {
 }
 
 /** A project's files in a page of the desktop app, through its preload. */
-export class BridgeFileSystem implements IProjectFileSystem {
+export class CSBridgeFileSystem implements IProjectFileSystem {
 	public constructor(private readonly _api: IProjectFilesApi, private readonly _project: string) {}
 
 	public List(): Promise<FSolutionFileEntry[]> { return this._api.List(this._project); }
@@ -35,3 +35,6 @@ export class BridgeFileSystem implements IProjectFileSystem {
 
 /** @deprecated Use IProjectFilesApi. */
 export type { IProjectFilesApi as ProjectFilesApi };
+
+/** @deprecated Use CSBridgeFileSystem. */
+export { CSBridgeFileSystem as BridgeFileSystem };

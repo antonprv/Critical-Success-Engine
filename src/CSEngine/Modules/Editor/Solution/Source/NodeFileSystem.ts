@@ -21,7 +21,7 @@ export interface FNodeFileSystemOptions {
 export const DefaultSkip: readonly string[] = ["node_modules", ".git", "bin", "obj", "Binaries", "coverage", "dist"];
 
 /** A project folder on the real disk (the desktop app's main process). */
-export class NodeFileSystem implements IProjectFileSystem {
+export class CSNodeFileSystem implements IProjectFileSystem {
 	private readonly _root: string;
 	private readonly _skip: Set<string>;
 
@@ -132,3 +132,6 @@ export class NodeFileSystem implements IProjectFileSystem {
 
 /** @deprecated Use FNodeFileSystemOptions. */
 export type { FNodeFileSystemOptions as NodeFileSystemOptions };
+
+/** @deprecated Use CSNodeFileSystem. */
+export { CSNodeFileSystem as NodeFileSystem };

@@ -11,7 +11,7 @@ export interface FSolutionFileEntry {
 
 /**
  * The project's files as the solution sees them: one project folder, paths inside it. The desktop app gives the real
- * disk (NodeFileSystem, in its main process, reached over IPC); tests and the browser give MemoryFileSystem. Every
+ * disk (CSNodeFileSystem, in its main process, reached over IPC); tests and the browser give CSMemoryFileSystem. Every
  * method refuses paths that leave the project.
  */
 export interface IProjectFileSystem {
@@ -31,7 +31,7 @@ export interface IProjectFileSystem {
 }
 
 /** Files in memory: the tests, and the designer in a browser without the desktop app. */
-export class MemoryFileSystem implements IProjectFileSystem {
+export class CSMemoryFileSystem implements IProjectFileSystem {
 	private readonly _folders = new Set<string>();
 	private readonly _files = new Map<string, string>();
 	private readonly _watchers = new Set<() => void>();
@@ -156,3 +156,6 @@ export type { IProjectFileSystem as ProjectFileSystem };
 
 /** @deprecated Use FSolutionFileEntry. */
 export type { FSolutionFileEntry as FileEntry };
+
+/** @deprecated Use CSMemoryFileSystem. */
+export { CSMemoryFileSystem as MemoryFileSystem };
