@@ -25,18 +25,18 @@ export class SolutionService {
 
 	public constructor(private readonly _options: SolutionServiceOptions = {}) {}
 
-	public List(project: string): Promise<FileEntry[]> { return this.Files(project).List(); }
-	public CreateFolder(project: string, path: string): Promise<void> { return this.Files(project).CreateFolder(path); }
-	public Move(project: string, from: string, to: string): Promise<void> { return this.Files(project).Move(from, to); }
-	public Copy(project: string, from: string, to: string): Promise<void> { return this.Files(project).Copy(from, to); }
-	public Delete(project: string, path: string): Promise<void> { return this.Files(project).Delete(path); }
-	public ReadText(project: string, path: string): Promise<string | null> { return this.Files(project).ReadText(path); }
-	public WriteText(project: string, path: string, text: string): Promise<void> { return this.Files(project).WriteText(path, text); }
+	public List(project: string): Promise<FileEntry[]> { return this.FilesInternal(project).List(); }
+	public CreateFolder(project: string, path: string): Promise<void> { return this.FilesInternal(project).CreateFolder(path); }
+	public Move(project: string, from: string, to: string): Promise<void> { return this.FilesInternal(project).Move(from, to); }
+	public Copy(project: string, from: string, to: string): Promise<void> { return this.FilesInternal(project).Copy(from, to); }
+	public Delete(project: string, path: string): Promise<void> { return this.FilesInternal(project).Delete(path); }
+	public ReadText(project: string, path: string): Promise<string | null> { return this.FilesInternal(project).ReadText(path); }
+	public WriteText(project: string, path: string, text: string): Promise<void> { return this.FilesInternal(project).WriteText(path, text); }
 
 	/** Watches the project's folder for `changed`; returns the watch's id, for Unwatch. */
 	public Watch(project: string, changed: () => void): number {
 		const id = this._next++;
-		this._watches.set(id, this.Files(project).Watch(changed));
+		this._watches.set(id, this.FilesInternal(project).Watch(changed));
 		return id;
 	}
 
@@ -50,7 +50,7 @@ export class SolutionService {
 		for (const id of [...this._watches.keys()]) this.Unwatch(id);
 	}
 
-	private Files(project: string): NodeFileSystem {
+	private FilesInternal(project: string): NodeFileSystem {
 		if (!project.endsWith(".cseproject") || !existsSync(project)) throw new Error(`${project} is not a project`);
 		let files = this._systems.get(project);
 		if (!files) {

@@ -55,35 +55,35 @@ function Readable(text: string): string {
  */
 export class DesignerService {
 	public Components(projectFile: string): ComponentBundle {
-		this.Project(projectFile);
+		this.ProjectInternal(projectFile);
 		return CompileProjectComponents(dirname(projectFile));
 	}
 
 	public Open(projectFile: string): DesignerProject {
-		const { project } = this.Project(projectFile);
+		const { project } = this.ProjectInternal(projectFile);
 		const theme = project.Ui.Theme;
-		return { Name: project.Name, File: projectFile, Documents: this.Manifest(projectFile).manifest.Documents, Folders: this.Folders(projectFile), ...(theme ? { Theme: theme } : {}) };
+		return { Name: project.Name, File: projectFile, Documents: this.ManifestInternal(projectFile).manifest.Documents, Folders: this.Folders(projectFile), ...(theme ? { Theme: theme } : {}) };
 	}
 
 	/** Makes `theme` the one the game draws its documents in (Ui.Theme of the .cseproject); one that isn't a theme is refused. */
 	public SetTheme(projectFile: string, theme: ProjectTheme): void {
-		const { project } = this.Project(projectFile);
+		const { project } = this.ProjectInternal(projectFile);
 		const text = SerializeProject({ ...project, Ui: { ...project.Ui, Theme: theme } });
 		ParseProject(text); // checks it before anything is written
-		this.Write(projectFile, projectFile, text);
+		this.WriteInternal(projectFile, projectFile, text);
 	}
 
 	public Read(projectFile: string, id: string): string {
-		const { manifest, folder } = this.Manifest(projectFile);
+		const { manifest, folder } = this.ManifestInternal(projectFile);
 		const entry = manifest.Documents.find((d) => d.Id === id);
 		if (!entry) throw new Error(`The project has no UI document "${id}"`);
-		return readFileSync(this.Inside(projectFile, join(folder, entry.Path)), "utf8");
+		return readFileSync(this.InsideInternal(projectFile, join(folder, entry.Path)), "utf8");
 	}
 
 	/** Why a new document can't have this Id (null: it can). */
 	public IdProblem(projectFile: string, id: string): string | null {
 		if (!Identifier.test(id)) return `"${id}" must start with a letter and hold only letters, digits and _`;
-		return this.Manifest(projectFile).manifest.Documents.some((d) => d.Id === id) ? `There is a document called "${id}" already` : null;
+		return this.ManifestInternal(projectFile).manifest.Documents.some((d) => d.Id === id) ? `There is a document called "${id}" already` : null;
 	}
 
 	/**
@@ -92,26 +92,26 @@ export class DesignerService {
 	 */
 	public Save(projectFile: string, document: DocumentToSave): UiManifestEntry[] {
 		const layout = Readable(document.Layout);
-		const { manifest, file, folder } = this.Manifest(projectFile);
+		const { manifest, file, folder } = this.ManifestInternal(projectFile);
 		const existing = manifest.Documents.find((d) => d.Id === document.Id);
 		if (!existing) {
 			const problem = this.IdProblem(projectFile, document.Id);
 			if (problem) throw new Error(problem);
 		}
 		const entry: UiManifestEntry = existing ?? { Id: document.Id, Path: `${document.Id}.ui.json`, Script: "" };
-		this.Write(projectFile, join(folder, entry.Path), layout);
+		this.WriteInternal(projectFile, join(folder, entry.Path), layout);
 		if (document.Script) {
 			if (!Identifier.test(document.Script.ClassName)) throw new Error(`"${document.Script.ClassName}" is not a class name`);
-			this.Write(projectFile, join(dirname(projectFile), "Source", "UI", `${document.Script.ClassName}.ts`), document.Script.Text);
+			this.WriteInternal(projectFile, join(dirname(projectFile), "Source", "UI", `${document.Script.ClassName}.ts`), document.Script.Text);
 		}
 		const saved = UpsertManifestEntry(manifest, entry);
-		this.Write(projectFile, file, SerializeUiManifest(saved));
+		this.WriteInternal(projectFile, file, SerializeUiManifest(saved));
 		return saved.Documents;
 	}
 
 	/** Every folder under the UI folder, relative to it (`Menus/Dialogs`). */
 	public Folders(projectFile: string): string[] {
-		const { folder } = this.Manifest(projectFile);
+		const { folder } = this.ManifestInternal(projectFile);
 		if (!existsSync(folder)) return [];
 		const found: string[] = [];
 		const walk = (dir: string, prefix: string): void => {
@@ -128,27 +128,27 @@ export class DesignerService {
 
 	/** Creates a real folder under the project's UI folder and returns every folder there. */
 	public MakeFolder(projectFile: string, folder: string): string[] {
-		const { folder: ui } = this.Manifest(projectFile);
-		mkdirSync(this.Inside(projectFile, join(ui, ...FolderParts(folder))), { recursive: true });
+		const { folder: ui } = this.ManifestInternal(projectFile);
+		mkdirSync(this.InsideInternal(projectFile, join(ui, ...FolderParts(folder))), { recursive: true });
 		return this.Folders(projectFile);
 	}
 
 	/** Moves a document into a folder (`""` is the UI folder itself) and updates its manifest path. */
 	public MoveDocument(projectFile: string, id: string, folder: string): UiManifestEntry[] {
-		const { manifest, file, folder: ui } = this.Manifest(projectFile);
+		const { manifest, file, folder: ui } = this.ManifestInternal(projectFile);
 		const entry = manifest.Documents.find((d) => d.Id === id);
 		if (!entry) throw new Error(`The project has no UI document "${id}"`);
 		const name = entry.Path.split(/[\\/]/).pop()!;
 		const next = folder === "" ? name : `${FolderParts(folder).join("/")}/${name}`;
 		const current = entry.Path.split(/[\\/]/).join("/");
 		if (next !== current) {
-			const from = this.Inside(projectFile, join(ui, entry.Path));
-			const to = this.Inside(projectFile, join(ui, ...next.split("/")));
+			const from = this.InsideInternal(projectFile, join(ui, entry.Path));
+			const to = this.InsideInternal(projectFile, join(ui, ...next.split("/")));
 			mkdirSync(dirname(to), { recursive: true });
 			renameSync(from, to);
 		}
 		const saved = UpsertManifestEntry(manifest, { ...entry, Path: next });
-		this.Write(projectFile, file, SerializeUiManifest(saved));
+		this.WriteInternal(projectFile, file, SerializeUiManifest(saved));
 		return saved.Documents;
 	}
 
@@ -171,7 +171,7 @@ export class DesignerService {
 	}
 
 	public WriteCode(projectFile: string, path: string, text: string): void {
-		this.Write(projectFile, this.InSourceInternal(projectFile, path), text);
+		this.WriteInternal(projectFile, this.InSourceInternal(projectFile, path), text);
 	}
 
 	/** The path, if it is inside Source or UIComponents. */
@@ -187,26 +187,26 @@ export class DesignerService {
 
 	//#endregion
 
-	private Project(projectFile: string) {
+	private ProjectInternal(projectFile: string) {
 		return { project: ParseProject(readFileSync(projectFile, "utf8")) };
 	}
 
 	/** The project's UI manifest (none yet: an empty one, written on the first save). */
-	private Manifest(projectFile: string): { manifest: UiManifest; file: string; folder: string; } {
-		const { project } = this.Project(projectFile);
-		const file = this.Inside(projectFile, join(dirname(projectFile), project.Ui.Manifest));
+	private ManifestInternal(projectFile: string): { manifest: UiManifest; file: string; folder: string; } {
+		const { project } = this.ProjectInternal(projectFile);
+		const file = this.InsideInternal(projectFile, join(dirname(projectFile), project.Ui.Manifest));
 		const manifest = existsSync(file) ? ParseUiManifest(readFileSync(file, "utf8")) : { FileVersion: 1, Documents: [] };
 		return { manifest, file, folder: dirname(file) };
 	}
 
-	private Write(projectFile: string, path: string, text: string): void {
-		const target = this.Inside(projectFile, path);
+	private WriteInternal(projectFile: string, path: string, text: string): void {
+		const target = this.InsideInternal(projectFile, path);
 		mkdirSync(dirname(target), { recursive: true });
 		writeFileSync(target, text);
 	}
 
 	/** The path, if it stays inside the project's folder. */
-	private Inside(projectFile: string, path: string): string {
+	private InsideInternal(projectFile: string, path: string): string {
 		const target = resolve(path);
 		const way = relative(resolve(dirname(projectFile)), target);
 		// Up and out of the folder, or on another drive (Windows): not the project's.

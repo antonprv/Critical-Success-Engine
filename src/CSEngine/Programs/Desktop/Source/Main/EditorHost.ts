@@ -53,7 +53,7 @@ export class EditorHost {
 
 	public Dispose(): void {
 		this._disposed = true;
-		this.Stop();
+		this.StopInternal();
 	}
 
 	private async OpenNowInternal(file: string): Promise<void> {
@@ -68,7 +68,7 @@ export class EditorHost {
 			this._options.Open(this._url);
 			return;
 		}
-		this.Stop();
+		this.StopInternal();
 		this._root = descriptor;
 		this._url = await this.LaunchInternal(root, basename(descriptor));
 		if (this._disposed) throw new Error("The editor host is closed");
@@ -96,22 +96,22 @@ export class EditorHost {
 		const responds = this._options.Responds ?? EditorPageResponds;
 		for (let attempt = 0; attempt < attempts; attempt++) {
 			if (failure !== null) {
-				this.Stop();
+				this.StopInternal();
 				throw new Error(`The editor did not start: ${failure}`);
 			}
 			const ready = await responds(url);
 			if (this._disposed || failure !== null) {
-				this.Stop();
+				this.StopInternal();
 				throw new Error(`The editor did not start: ${failure ?? "the editor host is closed"}`);
 			}
 			if (ready) return url;
 			await Delay(interval);
 		}
-		this.Stop();
+		this.StopInternal();
 		throw new Error(`The editor did not answer in ${(attempts * interval) / 1000} seconds`);
 	}
 
-	private Stop(): void {
+	private StopInternal(): void {
 		const child = this._child;
 		this._child = null;
 		this._url = "";
