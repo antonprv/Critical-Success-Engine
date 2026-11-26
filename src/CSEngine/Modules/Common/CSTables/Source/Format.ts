@@ -531,13 +531,13 @@ export class TableDocument {
 		if ( key === before ) {
 			return;
 		}
-		const block = this.Block( key );
+		const block = this.BlockInternal( key );
 
 		if ( block.length === 0 ) {
 			return;
 		}
 		this.Lines.splice( this.Lines.indexOf( block[0]! ), block.length );
-		const anchor = before === null ? undefined : this.Block( before )[0];
+		const anchor = before === null ? undefined : this.BlockInternal( before )[0];
 
 		this.Lines.splice(
 			anchor ? this.Lines.indexOf( anchor ) : this.Lines.length,
@@ -579,7 +579,7 @@ export class TableDocument {
 	 * A key's lines: its comment and its consecutive entries (the forms written
 	 * apart stay where they are).
 	 */
-	private Block( key: string ): TableLine[] {
+	private BlockInternal( key: string ): TableLine[] {
 		const index = this.Lines.findIndex(
 			( line ) => line.Kind === LineKind.Entry && line.Key === key,
 		);

@@ -236,14 +236,14 @@ export class Localization {
 
 	/** A key's text in the current language. */
 	public Get( id: number ): string {
-		const value = this.Value( id );
+		const value = this.ValueInternal( id );
 
 		if ( value === null ) {
-			return this.NameOf( id );
+			return this.NameOfInternal( id );
 		}
 		return "Text" in value
 			? ( value.Text as string )
-			: this.PluralText(
+			: this.PluralTextInternal(
 				value as Partial<Record<PluralCategory, { Text: string; }>>,
 				1,
 			);
@@ -254,10 +254,10 @@ export class Localization {
 		id: number,
 		args: Readonly<Record<string, unknown>> | readonly unknown[],
 	): string {
-		const value = this.Value( id );
+		const value = this.ValueInternal( id );
 
 		if ( value === null ) {
-			return this.NameOf( id );
+			return this.NameOfInternal( id );
 		}
 		const one = value as { Text: string; Segments: Segment[] | null; };
 
@@ -273,10 +273,10 @@ export class Localization {
 		count: number,
 		args: Readonly<Record<string, unknown>> = {},
 	): string {
-		const value = this.Value( id );
+		const value = this.ValueInternal( id );
 
 		if ( value === null ) {
-			return this.NameOf( id );
+			return this.NameOfInternal( id );
 		}
 		const forms = value as Partial<
 			Record<
@@ -295,20 +295,20 @@ export class Localization {
 	 * The key's value in the current language, else the base one's (null: in
 	 * neither; logged once).
 	 */
-	private Value( id: number ): Prepared | null {
+	private ValueInternal( id: number ): Prepared | null {
 		const value = this._current[id] ?? this._base[id] ?? null;
 
 		if ( value === null && !this._warned.has( id ) ) {
 			this._warned.add( id );
 			this._warn(
-				`CSTables: ${ this.NameOf( id ) } has no text `
+				`CSTables: ${ this.NameOfInternal( id ) } has no text `
 					+ `in ${ this._language } nor in ${ this.BaseLanguage }`,
 			);
 		}
 		return value;
 	}
 
-	private PluralText(
+	private PluralTextInternal(
 		forms: Partial<Record<PluralCategory, { Text: string; }>>,
 		count: number,
 	): string {
@@ -316,7 +316,7 @@ export class Localization {
 			?? forms.other! ).Text;
 	}
 
-	private NameOf( id: number ): string {
+	private NameOfInternal( id: number ): string {
 		return this._keys.Names[id] ?? `#${ id }`;
 	}
 }
