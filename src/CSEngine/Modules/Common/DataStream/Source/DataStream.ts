@@ -116,16 +116,16 @@ export class DataStream {
 	 */
 	public Publish<T>( tag: TagLike<T>, value: T ): void {
 		const resolved = TagOf( tag );
-		this.Deliver( resolved.Id, value );
+		this.DeliverInternal( resolved.Id, value );
 		if ( this._remote.has( resolved.Id ) ) {
-			this.Enqueue( Message, resolved.Name, value );
+			this.EnqueueInternal( Message, resolved.Name, value );
 		}
 	}
 
 	/** Queues `value`; Flush delivers it, in order. */
 	public Post<T>( tag: TagLike<T>, value: T ): void {
 		if ( this._count === this._queueTags.length ) {
-			this.GrowQueue();
+			this.GrowQueueInternal();
 		}
 		const index = ( this._head + this._count ) % this._queueTags.length;
 		this._queueTags[index] = TagOf( tag ) as DataTag<unknown>;
@@ -150,7 +150,7 @@ export class DataStream {
 			this._out.Areas.Numbers[0] = this._outCount;
 			const batch = this._out.ToBatch();
 
-			this.ResetOut();
+			this.ResetOutInternal();
 			Cross( BatchBytes( batch ) );
 			this._link.Send( batch );
 		}
@@ -171,7 +171,7 @@ export class DataStream {
 		listeners.Handlers.push( stored );
 		listeners.Live++;
 		if ( listeners.Live === 1 && this._link ) {
-			this.Enqueue( Announce, resolved.Name );
+			this.EnqueueInternal( Announce, resolved.Name );
 		}
 
 		// (a Subscription runs this once)
@@ -189,7 +189,7 @@ export class DataStream {
 				listeners.Handlers.splice( index, 1 );
 			}
 			if ( listeners.Live === 0 && this._link ) {
-				this.Enqueue( Withdraw, resolved.Name );
+				this.EnqueueInternal( Withdraw, resolved.Name );
 			}
 		} );
 	}
@@ -209,10 +209,10 @@ export class DataStream {
 	 */
 	public Connect( link: StreamLink ): void {
 		this._link = link;
-		link.OnReceive( ( batch ) => this.Receive( batch ) );
+		link.OnReceive( ( batch ) => this.ReceiveInternal( batch ) );
 		this._listeners.forEach( ( listeners, id ) => {
 			if ( listeners && listeners.Live > 0 ) {
-				this.Enqueue( Announce, DataTag.ById( id ).Name );
+				this.EnqueueInternal( Announce, DataTag.ById( id ).Name );
 			}
 		} );
 	}
@@ -220,10 +220,10 @@ export class DataStream {
 	public Disconnect(): void {
 		this._link = null;
 		this._remote.clear();
-		this.ResetOut();
+		this.ResetOutInternal();
 	}
 
-	private ResetOut(): void {
+	private ResetOutInternal(): void {
 		this._out.Reset().Number( 0 );
 		this._outCount = 0;
 	}
@@ -236,7 +236,7 @@ export class DataStream {
 		this._count = 0;
 	}
 
-	private Deliver( id: number, value: unknown ): void {
+	private DeliverInternal( id: number, value: unknown ): void {
 		const listeners = this._listeners[id];
 
 		if ( !listeners || listeners.Live === 0 ) {
@@ -272,7 +272,7 @@ export class DataStream {
 		}
 	}
 
-	private Enqueue( kind: number, name: string, value?: unknown ): void {
+	private EnqueueInternal( kind: number, name: string, value?: unknown ): void {
 		this._out.Number( kind );
 		this._out.String( name );
 		if ( kind === Message ) {
@@ -281,7 +281,7 @@ export class DataStream {
 		this._outCount++;
 	}
 
-	private Receive( batch: StreamBatch ): void {
+	private ReceiveInternal( batch: StreamBatch ): void {
 		Cross( BatchBytes( batch ) );
 		try {
 			const reader = new SlotReader( batch );
@@ -299,7 +299,7 @@ export class DataStream {
 				}
 				else if ( kind === Message ) {
 					// from the other side: delivered here, never sent back
-					this.Deliver( tag.Id, ReadValue( reader ) );
+					this.DeliverInternal( tag.Id, ReadValue( reader ) );
 				}
 				else {
 					throw new TypeError( `unknown entry kind ${ kind }` );
@@ -314,7 +314,7 @@ export class DataStream {
 		}
 	}
 
-	private GrowQueue(): void {
+	private GrowQueueInternal(): void {
 		const capacity = this._queueTags.length * 2;
 		const tags = new Array<DataTag<unknown>>( capacity );
 		const values = new Array<unknown>( capacity );

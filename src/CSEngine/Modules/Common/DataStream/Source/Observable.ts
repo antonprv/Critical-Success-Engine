@@ -84,7 +84,7 @@ export class Observable<T> {
 	}
 
 	public Where( predicate: ( value: T ) => boolean ): Observable<T> {
-		return this.Pipe( ( value, next ) => {
+		return this.PipeInternal( ( value, next ) => {
 			if ( predicate( value ) ) {
 				next( value );
 			}
@@ -92,7 +92,7 @@ export class Observable<T> {
 	}
 
 	public Select<R>( selector: ( value: T ) => R ): Observable<R> {
-		return this.Pipe<R>( ( value, next ) => next( selector( value ) ) );
+		return this.PipeInternal<R>( ( value, next ) => next( selector( value ) ) );
 	}
 
 	/** Drops values equal (Object.is) to the one before. */
@@ -101,7 +101,7 @@ export class Observable<T> {
 			let has = false;
 			let last: T | undefined;
 
-			return this.Pipe<T>( ( value, emit ) => {
+			return this.PipeInternal<T>( ( value, emit ) => {
 				if ( !has || !Object.is( value, last ) ) {
 					has = true;
 					last = value;
@@ -169,7 +169,7 @@ export class Observable<T> {
 	 * An operator: `step` gets each value and the next stage; exceptions go to
 	 * `error`.
 	 */
-	private Pipe<R>( step: ( value: T, next: Next<R> ) => void ): Observable<
+	private PipeInternal<R>( step: ( value: T, next: Next<R> ) => void ): Observable<
 		R
 	> {
 		return new Observable<R>(

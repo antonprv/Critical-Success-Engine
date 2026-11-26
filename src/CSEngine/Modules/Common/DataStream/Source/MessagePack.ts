@@ -75,7 +75,7 @@ export class MessagePackWriter {
 				this.WriteString( value );
 				return;
 			case "object":
-				this.WriteObject( value );
+				this.WriteObjectInternal( value );
 				return;
 			default:
 				throw new TypeError(
@@ -85,12 +85,12 @@ export class MessagePackWriter {
 	}
 
 	public WriteNil(): void {
-		this.Ensure( 1 );
+		this.EnsureInternal( 1 );
 		this._bytes[this._length++] = 0xc0;
 	}
 
 	public WriteBoolean( value: boolean ): void {
-		this.Ensure( 1 );
+		this.EnsureInternal( 1 );
 		this._bytes[this._length++] = value ? 0xc3 : 0xc2;
 	}
 
@@ -100,7 +100,7 @@ export class MessagePackWriter {
 			this.WriteFloat64( value );
 			return;
 		}
-		this.Ensure( 9 );
+		this.EnsureInternal( 9 );
 		const bytes = this._bytes;
 
 		if ( value >= 0 ) {
@@ -152,7 +152,7 @@ export class MessagePackWriter {
 	}
 
 	public WriteFloat64( value: number ): void {
-		this.Ensure( 9 );
+		this.EnsureInternal( 9 );
 		this._bytes[this._length++] = 0xcb;
 		this._view.setFloat64( this._length, value );
 		this._length += 8;
@@ -169,7 +169,7 @@ export class MessagePackWriter {
 				`MessagePack integers are 64 bits: ${ value }`,
 			);
 		}
-		this.Ensure( 9 );
+		this.EnsureInternal( 9 );
 		if ( value > 0n ) {
 			this._bytes[this._length++] = 0xcf;
 			this._view.setBigUint64( this._length, value );
@@ -182,11 +182,11 @@ export class MessagePackWriter {
 	}
 
 	public WriteString( value: string ): void {
-		if ( value.length <= ShortString && this.TryWriteAscii( value ) ) {
+		if ( value.length <= ShortString && this.TryWriteAsciiInternal( value ) ) {
 			return;
 		}
 		// UTF-8 takes at most 3 bytes per UTF-16 unit.
-		this.Ensure( 5 + value.length * 3 );
+		this.EnsureInternal( 5 + value.length * 3 );
 		const header = value.length * 3 < 0x100
 			? 2
 			: value.length * 3 < 0x10000
@@ -215,13 +215,13 @@ export class MessagePackWriter {
 				this._length + header + written,
 			);
 		}
-		this.WriteStringHeader( written );
+		this.WriteStringHeaderInternal( written );
 		this._length += written;
 	}
 
 	public WriteBinary( value: Uint8Array ): void {
 		const length = value.length;
-		this.Ensure( 5 + length );
+		this.EnsureInternal( 5 + length );
 
 		if ( length < 0x100 ) {
 			this._bytes[this._length++] = 0xc4;
@@ -245,14 +245,14 @@ export class MessagePackWriter {
 	 * Bytes that already are MessagePack (a value written by another writer).
 	 */
 	public WriteArrayHeader( count: number ): void {
-		this.WriteContainerHeader( count, 0x90, 0xdc );
+		this.WriteContainerHeaderInternal( count, 0x90, 0xdc );
 	}
 
 	public WriteMapHeader( count: number ): void {
-		this.WriteContainerHeader( count, 0x80, 0xde );
+		this.WriteContainerHeaderInternal( count, 0x80, 0xde );
 	}
 
-	private WriteObject( value: object | null ): void {
+	private WriteObjectInternal( value: object | null ): void {
 		if ( value === null ) {
 			this.WriteNil();
 		}
@@ -305,9 +305,9 @@ export class MessagePackWriter {
 	 * Short ASCII strings without TextEncoder; false (nothing written) when
 	 * there is a non-ASCII character.
 	 */
-	private TryWriteAscii( value: string ): boolean {
+	private TryWriteAsciiInternal( value: string ): boolean {
 		const length = value.length;
-		this.Ensure( 2 + length );
+		this.EnsureInternal( 2 + length );
 		const bytes = this._bytes;
 		const start = this._length + ( length < 0x20 ? 1 : 2 );
 
@@ -319,12 +319,12 @@ export class MessagePackWriter {
 			}
 			bytes[start + i] = code;
 		}
-		this.WriteStringHeader( length );
+		this.WriteStringHeaderInternal( length );
 		this._length += length;
 		return true;
 	}
 
-	private WriteStringHeader( length: number ): void {
+	private WriteStringHeaderInternal( length: number ): void {
 		const bytes = this._bytes;
 
 		if ( length < 0x20 ) {
@@ -346,12 +346,12 @@ export class MessagePackWriter {
 		}
 	}
 
-	private WriteContainerHeader(
+	private WriteContainerHeaderInternal(
 		count: number,
 		fix: number,
 		sized: number,
 	): void {
-		this.Ensure( 5 );
+		this.EnsureInternal( 5 );
 
 		if ( count < 0x10 ) {
 			this._bytes[this._length++] = fix | count;
@@ -368,7 +368,7 @@ export class MessagePackWriter {
 		}
 	}
 
-	private Ensure( extra: number ): void {
+	private EnsureInternal( extra: number ): void {
 		const needed = this._length + extra;
 
 		if ( needed <= this._bytes.length ) {
@@ -420,7 +420,7 @@ export class MessagePackReader {
 	 * buffer).
 	 */
 	public Read(): unknown {
-		const type = this.Byte();
+		const type = this.ByteInternal();
 
 		if ( type < 0x80 ) {
 			return type;
@@ -429,39 +429,39 @@ export class MessagePackReader {
 			return type - 0x100;
 		}
 		if ( type >= 0xa0 && type <= 0xbf ) {
-			return this.Text( type & 0x1f );
+			return this.TextInternal( type & 0x1f );
 		}
 		if ( type >= 0x90 && type <= 0x9f ) {
-			return this.Array( type & 0x0f );
+			return this.ArrayInternal( type & 0x0f );
 		}
 		if ( type <= 0x8f ) {
-			return this.Map( type & 0x0f );
+			return this.MapInternal( type & 0x0f );
 		}
 
 		switch ( type ) {
 			case 0xc0: return null;
 			case 0xc2: return false;
 			case 0xc3: return true;
-			case 0xc4: return this.Binary( this.Byte() );
-			case 0xc5: return this.Binary( this.Uint16() );
-			case 0xc6: return this.Binary( this.Uint32() );
-			case 0xca: return this.Float32();
-			case 0xcb: return this.Float64();
-			case 0xcc: return this.Byte();
-			case 0xcd: return this.Uint16();
-			case 0xce: return this.Uint32();
-			case 0xcf: return this.Uint64();
-			case 0xd0: return this.Int8();
-			case 0xd1: return this.Int16();
-			case 0xd2: return this.Int32();
-			case 0xd3: return this.Int64();
-			case 0xd9: return this.Text( this.Byte() );
-			case 0xda: return this.Text( this.Uint16() );
-			case 0xdb: return this.Text( this.Uint32() );
-			case 0xdc: return this.Array( this.Uint16() );
-			case 0xdd: return this.Array( this.Uint32() );
-			case 0xde: return this.Map( this.Uint16() );
-			case 0xdf: return this.Map( this.Uint32() );
+			case 0xc4: return this.BinaryInternal( this.ByteInternal() );
+			case 0xc5: return this.BinaryInternal( this.Uint16Internal() );
+			case 0xc6: return this.BinaryInternal( this.Uint32Internal() );
+			case 0xca: return this.Float32Internal();
+			case 0xcb: return this.Float64Internal();
+			case 0xcc: return this.ByteInternal();
+			case 0xcd: return this.Uint16Internal();
+			case 0xce: return this.Uint32Internal();
+			case 0xcf: return this.Uint64Internal();
+			case 0xd0: return this.Int8Internal();
+			case 0xd1: return this.Int16Internal();
+			case 0xd2: return this.Int32Internal();
+			case 0xd3: return this.Int64Internal();
+			case 0xd9: return this.TextInternal( this.ByteInternal() );
+			case 0xda: return this.TextInternal( this.Uint16Internal() );
+			case 0xdb: return this.TextInternal( this.Uint32Internal() );
+			case 0xdc: return this.ArrayInternal( this.Uint16Internal() );
+			case 0xdd: return this.ArrayInternal( this.Uint32Internal() );
+			case 0xde: return this.MapInternal( this.Uint16Internal() );
+			case 0xdf: return this.MapInternal( this.Uint32Internal() );
 			default:
 				throw new TypeError(
 					`MessagePack type 0x${ type.toString( 16 ) } is not `
@@ -501,16 +501,16 @@ export class MessagePackReader {
 
 	/** The element count of an array; the elements follow. */
 	public ReadArrayHeader(): number {
-		const type = this.Byte();
+		const type = this.ByteInternal();
 
 		if ( type >= 0x90 && type <= 0x9f ) {
 			return type & 0x0f;
 		}
 		if ( type === 0xdc ) {
-			return this.Uint16();
+			return this.Uint16Internal();
 		}
 		if ( type === 0xdd ) {
-			return this.Uint32();
+			return this.Uint32Internal();
 		}
 		throw new TypeError(
 			`Expected an array, got type 0x${ type.toString( 16 ) }`,
@@ -519,23 +519,23 @@ export class MessagePackReader {
 
 	/** The entry count of a map; key, value pairs follow. */
 	public ReadMapHeader(): number {
-		const type = this.Byte();
+		const type = this.ByteInternal();
 
 		if ( type >= 0x80 && type <= 0x8f ) {
 			return type & 0x0f;
 		}
 		if ( type === 0xde ) {
-			return this.Uint16();
+			return this.Uint16Internal();
 		}
 		if ( type === 0xdf ) {
-			return this.Uint32();
+			return this.Uint32Internal();
 		}
 		throw new TypeError(
 			`Expected a map, got type 0x${ type.toString( 16 ) }`,
 		);
 	}
 
-	private Array( count: number ): unknown[] {
+	private ArrayInternal( count: number ): unknown[] {
 		if ( count > this._bytes.length - this.Offset ) {
 			throw new RangeError( "MessagePack array exceeds remaining bytes" );
 		}
@@ -547,7 +547,7 @@ export class MessagePackReader {
 		return array;
 	}
 
-	private Map( count: number ): Record<string, unknown> {
+	private MapInternal( count: number ): Record<string, unknown> {
 		const map: Record<string, unknown> = {};
 
 		for ( let i = 0; i < count; i++ ) {
@@ -577,8 +577,8 @@ export class MessagePackReader {
 		return map;
 	}
 
-	private Text( length: number ): string {
-		const start = this.Take( length );
+	private TextInternal( length: number ): string {
+		const start = this.TakeInternal( length );
 		const bytes = this._bytes;
 
 		if ( length <= ShortString ) {
@@ -599,58 +599,58 @@ export class MessagePackReader {
 		return Utf8Decoder.decode( bytes.subarray( start, start + length ) );
 	}
 
-	private Binary( length: number ): Uint8Array {
-		const start = this.Take( length );
+	private BinaryInternal( length: number ): Uint8Array {
+		const start = this.TakeInternal( length );
 
 		return this._bytes.slice( start, start + length );
 	}
 
-	private Byte(): number {
-		return this._bytes[this.Take( 1 )]!;
+	private ByteInternal(): number {
+		return this._bytes[this.TakeInternal( 1 )]!;
 	}
 
-	private Uint16(): number {
-		return this._view.getUint16( this.Take( 2 ) );
+	private Uint16Internal(): number {
+		return this._view.getUint16( this.TakeInternal( 2 ) );
 	}
 
-	private Uint32(): number {
-		return this._view.getUint32( this.Take( 4 ) );
+	private Uint32Internal(): number {
+		return this._view.getUint32( this.TakeInternal( 4 ) );
 	}
 
-	private Uint64(): number | bigint {
-		const value = this._view.getBigUint64( this.Take( 8 ) );
+	private Uint64Internal(): number | bigint {
+		const value = this._view.getBigUint64( this.TakeInternal( 8 ) );
 
 		return value <= 0x1fffffffffffffn ? Number( value ) : value;
 	}
 
-	private Int8(): number {
-		return this._view.getInt8( this.Take( 1 ) );
+	private Int8Internal(): number {
+		return this._view.getInt8( this.TakeInternal( 1 ) );
 	}
 
-	private Int16(): number {
-		return this._view.getInt16( this.Take( 2 ) );
+	private Int16Internal(): number {
+		return this._view.getInt16( this.TakeInternal( 2 ) );
 	}
 
-	private Int32(): number {
-		return this._view.getInt32( this.Take( 4 ) );
+	private Int32Internal(): number {
+		return this._view.getInt32( this.TakeInternal( 4 ) );
 	}
 
-	private Int64(): number | bigint {
-		const value = this._view.getBigInt64( this.Take( 8 ) );
+	private Int64Internal(): number | bigint {
+		const value = this._view.getBigInt64( this.TakeInternal( 8 ) );
 
 		return value >= -0x1fffffffffffffn ? Number( value ) : value;
 	}
 
-	private Float32(): number {
-		return this._view.getFloat32( this.Take( 4 ) );
+	private Float32Internal(): number {
+		return this._view.getFloat32( this.TakeInternal( 4 ) );
 	}
 
-	private Float64(): number {
-		return this._view.getFloat64( this.Take( 8 ) );
+	private Float64Internal(): number {
+		return this._view.getFloat64( this.TakeInternal( 8 ) );
 	}
 
 	/** Moves past `length` bytes and returns where they start. */
-	private Take( length: number ): number {
+	private TakeInternal( length: number ): number {
 		const start = this._offset;
 
 		if ( start + length > this._bytes.length ) {

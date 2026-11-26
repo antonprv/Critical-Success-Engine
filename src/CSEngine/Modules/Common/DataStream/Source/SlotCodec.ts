@@ -152,7 +152,7 @@ export class SlotWriter {
 		this.Number( batch.Numbers.length );
 		this.Number( batch.Chars.length );
 		this.Number( batch.Bytes.length );
-		this.Raw( batch.Numbers, batch.Chars, batch.Bytes );
+		this.RawInternal( batch.Numbers, batch.Chars, batch.Bytes );
 	}
 
 	/** What was written, as a batch of its own (copied out). */
@@ -164,7 +164,7 @@ export class SlotWriter {
 		};
 	}
 
-	private Raw(
+	private RawInternal(
 		numbers: Float64Array,
 		chars: Uint16Array,
 		bytes: Uint8Array,
