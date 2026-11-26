@@ -56,7 +56,7 @@ export class GamePhysicsSteps {
 		this._physics.ConfirmRenderStep( this._time.PhysicsStepCount );
 
 		for ( const event of overlaps ) {
-			this.DispatchOverlap( event );
+			this.DispatchOverlapInternal( event );
 		}
 
 		this._world.FlushLifecycle();
@@ -68,7 +68,7 @@ export class GamePhysicsSteps {
 		this._physics.Flush();
 	}
 
-	private DispatchOverlap( event: OverlapEventData ): void {
+	private DispatchOverlapInternal( event: OverlapEventData ): void {
 		const a = this._world.Get( event.entityA );
 		const b = this._world.Get( event.entityB );
 

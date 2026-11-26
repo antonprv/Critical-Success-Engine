@@ -135,9 +135,9 @@ export class SceneManager {
 				: source!;
 			const manifest = ToRuntimeScene( authored );
 			const gravity = ReadSceneGravity( authored );
-			await this.Unload( sceneId );
+			await this.UnloadInternal( sceneId );
 			this.OnBeginScene?.( manifest );
-			await this.ResetSubsystems( sceneId, manifest, gravity );
+			await this.ResetSubsystemsInternal( sceneId, manifest, gravity );
 			// The project's input manifest this scene plays with (a project of
 			// several games switches here); else the default.
 			const input = manifest.input ?? this._engine.Input.System.Default;
@@ -145,9 +145,9 @@ export class SceneManager {
 			if ( input ) {
 				this._engine.Input.System.UseManifest( input );
 			}
-			await this.WaitForSdf( sceneId, manifest );
-			const ids = await this.SpawnEntities( sceneId, manifest );
-			await this.StartScripts( sceneId, manifest );
+			await this.WaitForSdfInternal( sceneId, manifest );
+			const ids = await this.SpawnEntitiesInternal( sceneId, manifest );
+			await this.StartScriptsInternal( sceneId, manifest );
 			this._authoredEntityIds = ids;
 			return true;
 		} catch ( error ) {
@@ -167,7 +167,7 @@ export class SceneManager {
 		}
 	}
 
-	private async Unload( sceneId: string ): Promise<void> {
+	private async UnloadInternal( sceneId: string ): Promise<void> {
 		this._authoredEntityIds = null;
 		this._engine.Ui.LoadProgress(
 			sceneId,
@@ -185,7 +185,7 @@ export class SceneManager {
 	 * Physics and render wipe their worlds; their acks (FIFO ports) mean
 	 * nothing from the old scene is still queued.
 	 */
-	private async ResetSubsystems(
+	private async ResetSubsystemsInternal(
 		sceneId: string,
 		manifest: SceneManifest,
 		gravity: Vec3Tuple,
@@ -224,7 +224,7 @@ export class SceneManager {
 	 * SDF worker has meshed the area around the scene's start (it is meshed
 	 * for physics and render together).
 	 */
-	private async WaitForSdf(
+	private async WaitForSdfInternal(
 		sceneId: string,
 		manifest: SceneManifest,
 	): Promise<void> {
@@ -273,7 +273,7 @@ export class SceneManager {
 		}
 	}
 
-	private async SpawnEntities(
+	private async SpawnEntitiesInternal(
 		sceneId: string,
 		manifest: SceneManifest,
 	): Promise<number[]> {
@@ -294,7 +294,7 @@ export class SceneManager {
 		return ids;
 	}
 
-	private async StartScripts(
+	private async StartScriptsInternal(
 		sceneId: string,
 		manifest: SceneManifest,
 	): Promise<void> {

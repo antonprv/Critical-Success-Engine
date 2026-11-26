@@ -28,20 +28,20 @@ export class GameFramePause {
 	public SetPaused( paused: boolean ): void {
 		this._awaitPhysicsPause = null;
 		this._lastPhysicsPause = null;
-		this.SetFramePaused( paused );
+		this.SetFramePausedInternal( paused );
 	}
 
 	public AwaitPhysics( token: number ): void {
 		this._awaitPhysicsPause = token;
-		this.TryFinishPause();
+		this.TryFinishPauseInternal();
 	}
 
 	public PhysicsPaused( token: number ): void {
 		this._lastPhysicsPause = token;
-		this.TryFinishPause();
+		this.TryFinishPauseInternal();
 	}
 
-	private TryFinishPause(): void {
+	private TryFinishPauseInternal(): void {
 		const token = this._awaitPhysicsPause;
 
 		if ( token === null || ( this._hasPhysics
@@ -50,12 +50,12 @@ export class GameFramePause {
 		}
 		this._awaitPhysicsPause = null;
 		this._lastPhysicsPause = null;
-		this.SetFramePaused( true, {
+		this.SetFramePausedInternal( true, {
 			Token: token, Ready: () => this._ready( token ),
 		} );
 	}
 
-	private SetFramePaused(
+	private SetFramePausedInternal(
 		paused: boolean,
 		request?: { Token: number; Ready: () => void; },
 	): void {

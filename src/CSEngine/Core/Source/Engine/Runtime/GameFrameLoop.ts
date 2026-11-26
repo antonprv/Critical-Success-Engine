@@ -46,7 +46,7 @@ export class GameFrameLoop {
 		}
 
 		try {
-			this.RunFrame( frameId, physicsEpoch );
+			this.RunFrameInternal( frameId, physicsEpoch );
 		} catch ( error ) {
 			// Every request MUST be answered: the render worker stops asking
 			// once two are outstanding, so a single exception here would
@@ -59,7 +59,7 @@ export class GameFrameLoop {
 		this._perf.End( "logic", begin );
 	}
 
-	private RunFrame( frameId: number, physicsEpoch?: number ): void {
+	private RunFrameInternal( frameId: number, physicsEpoch?: number ): void {
 		const now = performance.now();
 
 		if ( this._context.Scenes.IsLoading ) {
@@ -78,7 +78,7 @@ export class GameFrameLoop {
 		if ( this._framePause.Paused ) {
 			this._context.Time.Delta = 0;
 			this._lastFrameMs = now;
-			this.PostFrame( frameId, physicsEpoch );
+			this.PostFrameInternal( frameId, physicsEpoch );
 			this._context.Input.EndFrame();
 			return;
 		}
@@ -93,7 +93,7 @@ export class GameFrameLoop {
 		this._context.Time.FrameCount++;
 		// frame waits (Task.NextFrame, Task.Delay in game time) complete here
 		PlayerLoop.Default.Tick( dt );
-		this._context.Time.RenderStep = this.RenderStepAt( dt );
+		this._context.Time.RenderStep = this.RenderStepAtInternal( dt );
 
 		this._context.World.FlushLifecycle();
 		this._context.World.RunInputUpdate( this._context.Input, dt );
@@ -108,16 +108,16 @@ export class GameFrameLoop {
 		this._context.Ui.Flush( now );
 		this._context.Physics.Flush();
 
-		this.PostFrame( frameId, physicsEpoch );
+		this.PostFrameInternal( frameId, physicsEpoch );
 		this._context.Input.EndFrame();
-		this.CountCrossings();
+		this.CountCrossingsInternal();
 	}
 
 	/**
 	 * What crossed the thread's boundaries since the last frame (C# calls
 	 * and hook runs, stream batches): samples for the perf stand.
 	 */
-	private CountCrossings(): void {
+	private CountCrossingsInternal(): void {
 		this._perf.Add( "crossings", Crossings.Count - this._crossed[0]! );
 		this._perf.Add( "crossingBytes", Crossings.Bytes - this._crossed[1]! );
 		this._crossed[0] = Crossings.Count;
@@ -135,7 +135,7 @@ export class GameFrameLoop {
 	 * that can't keep up), at once only when far behind (a stall, the first
 	 * frames).
 	 */
-	private RenderStepAt( dt: number ): number {
+	private RenderStepAtInternal( dt: number ): number {
 		const latest = this._context.Time.PhysicsStepCount;
 		const at = this._context.Time.RenderStep;
 		const behind = latest - RenderLagSteps - at;
@@ -151,7 +151,7 @@ export class GameFrameLoop {
 		);
 	}
 
-	private PostFrame( frameId: number, physicsEpoch?: number ): void {
+	private PostFrameInternal( frameId: number, physicsEpoch?: number ): void {
 		const at = this._context.Time.RenderStep;
 		const rawAt = physicsEpoch === undefined
 			? null : this._physicsSteps.ToRaw( physicsEpoch, at );

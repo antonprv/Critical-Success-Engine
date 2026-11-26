@@ -275,7 +275,7 @@ export class GameLogicRuntime {
 		};
 
 		this._physics.FixedDelta = this._time.FixedDelta;
-		this._physics.OnStep = ( step, overlaps, epoch ) => this.OnPhysicsStep(
+		this._physics.OnStep = ( step, overlaps, epoch ) => this.OnPhysicsStepInternal(
 			step,
 			overlaps,
 			epoch,
@@ -310,7 +310,7 @@ export class GameLogicRuntime {
 			this.Context, this.Perf, this._framePause, this._physicsSteps,
 			this._renderFrames, ( hook, dt ) => this.RunScripts( hook, dt ),
 		);
-		this.WirePorts();
+		this.WirePortsInternal();
 	}
 
 	/**
@@ -323,7 +323,7 @@ export class GameLogicRuntime {
 
 	//#region Wiring
 
-	private WirePorts(): void {
+	private WirePortsInternal(): void {
 		WireGameLogicPorts( this._ports, this._channels, {
 			Render: ( message ) => DispatchGameRenderMessage(
 				message, this._startup, this._render, this._renderFrames,
@@ -363,7 +363,7 @@ export class GameLogicRuntime {
 
 	//#region Physics clock
 
-	private OnPhysicsStep(
+	private OnPhysicsStepInternal(
 		step: number, overlaps: OverlapEventData[], epoch: number,
 	): void {
 		const begin = this.Perf.Begin();
