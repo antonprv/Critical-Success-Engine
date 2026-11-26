@@ -147,7 +147,7 @@ export class GameRules extends Component implements IRound {
 			this._toasts.Toast(
 				`All coins collected in ${ seconds } s! Press R to play again.`,
 			);
-			this.ToastBestStreak();
+			this.ToastBestStreakInternal();
 		}
 	}
 
@@ -162,7 +162,7 @@ export class GameRules extends Component implements IRound {
 	}
 
 	/** Asks C# (the StreakTracker) for the round's best streak. */
-	private ToastBestStreak(): void {
+	private ToastBestStreakInternal(): void {
 		try {
 			const best = this._streaks.Best();
 
@@ -216,14 +216,14 @@ export class GameRules extends Component implements IRound {
 
 		if ( coins !== this._shownCoins ) {
 			this._shownCoins = coins;
-			this.SetHudText(
+			this.SetHudTextInternal(
 				"Coins",
 				`Coins: ${ this.Collected } / ${ this.Total }`,
 			);
 		}
 		if ( time !== this._shownTime ) {
 			this._shownTime = time;
-			this.SetHudText(
+			this.SetHudTextInternal(
 				"Time",
 				this.State === CoinHuntState.Playing
 					? `Time: ${ ( time / 10 ).toFixed( 1 ) }`
@@ -245,7 +245,7 @@ export class GameRules extends Component implements IRound {
 		}
 	}
 
-	private SetHudText( widget: string, text: string ): void {
+	private SetHudTextInternal( widget: string, text: string ): void {
 		if ( this._hudText.get( widget ) === text ) {
 			return;
 		}
