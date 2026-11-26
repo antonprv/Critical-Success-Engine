@@ -41,7 +41,7 @@ import WinDesignerGraph from "./WinDesignerGraph.vue";
 import WinQuasarInspector from "./WinQuasarInspector.vue";
 import WinDock from "./WinDock.vue";
 import { Locate, PlaceDock, RemoveDock, type DockItem, type DockZone } from "@cse/ui";
-import { BuildPlayerLaunch, type PlayerHostApi, type PlayerLaunch } from "./UiPlayer";
+import { BuildPlayerLaunch, type IPlayerHostApi, type FPlayerLaunch } from "./UiPlayer";
 import { UsePlayerPlayback } from "./PlayerPlayback";
 import { CanvasDrop, WidgetMime } from "./DesignerCanvasDrop";
 import { UseCanvasGesture } from "./DesignerCanvasGesture";
@@ -329,13 +329,13 @@ const designDocument = shallowRef(OpenDesign());
 const offDesign = designer.Events.On("change", () => { designDocument.value = OpenDesign(); });
 const { preview, previewDialogs, log, UpdatePreview, DisposePreview } = UseDesignerPreview(() => designer.Layout, registry, widgets);
 
-function PlayerHost(): PlayerHostApi | undefined {
+function PlayerHost(): IPlayerHostApi | undefined {
 	const host = window.cse?.designer;
 	if (!host?.OpenPlayer || !host.ClosePlayer) return undefined;
-	return host as PlayerHostApi;
+	return host as IPlayerHostApi;
 }
 
-function PlayerPayload(): PlayerLaunch {
+function PlayerPayload(): FPlayerLaunch {
 	const stage = canvasStage.value!;
 	return BuildPlayerLaunch(stage, stage.querySelector(".win-designer__fit"), {
 		layout: designer.Export(),

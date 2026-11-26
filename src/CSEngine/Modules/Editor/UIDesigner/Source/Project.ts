@@ -1,17 +1,17 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CodeHost } from "./Code/CodeSession";
+import type { ICodeHost } from "./Code/CodeSession";
 import { reactive } from "vue";
 import type { ComponentBundle, ToolTheme, UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
-import type { PlayerHostApi } from "./UiPlayer";
+import type { IPlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 
 export interface DesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
-export interface DesignerApi extends Partial<PlayerHostApi> {
+export interface DesignerApi extends Partial<IPlayerHostApi> {
 	Components?(file: string): Promise<ComponentBundle>;
 	Open(file: string): Promise<DesignerProject>;
 	Read(file: string, id: string): Promise<string>;
@@ -62,7 +62,7 @@ export class ProjectSession {
 	}
 
 	/** The project's code (its Source folder) for the code editor, through the desktop app. */
-	public Code(): CodeHost {
+	public Code(): ICodeHost {
 		const file = this.State.File;
 		return {
 			Files: () => this._api.CodeFiles(file),

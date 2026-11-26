@@ -1,10 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CodeHost } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Code/CodeSession";
+import type { ICodeHost } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Code/CodeSession";
 
 /** Project documents shared by the editor's browser and Monaco workspace. */
-export class ProjectCodeHost implements CodeHost {
+export class ProjectCodeHost implements ICodeHost {
 	public constructor(private readonly onSaved?: (path: string) => void) {}
 
 	public async Files(): Promise<string[]> {

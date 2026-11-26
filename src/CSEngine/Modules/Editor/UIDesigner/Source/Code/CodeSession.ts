@@ -5,7 +5,7 @@ import { reactive } from "vue";
 import { Task } from "@cse/task";
 
 /** Where the code editor's files live: the project's Source folder (the desktop app), or memory (a browser, tests). */
-export interface CodeHost {
+export interface ICodeHost {
 	/** Every code file, as paths from the project's folder ("Source/..."). */
 	Files(): Promise<string[]>;
 	Read(path: string): Promise<string>;
@@ -14,7 +14,7 @@ export interface CodeHost {
 }
 
 /** Files in memory: the designer in a plain browser (a preview), and tests. */
-export class MemoryCodeHost implements CodeHost {
+export class MemoryCodeHost implements ICodeHost {
 	private readonly _files: Map<string, string>;
 
 	public constructor(files: Record<string, string> = {}) {
@@ -38,7 +38,7 @@ export function LanguageOf(path: string): string {
 	return ({ ts: "typescript", tsx: "typescript", js: "javascript", json: "json", md: "markdown", css: "css", vue: "html" } as Record<string, string>)[extension] ?? "plaintext";
 }
 
-export interface CodeTab {
+export interface FCodeTab {
 	Path: string;
 	Language: string;
 	/** What the editor shows now. */
@@ -53,9 +53,9 @@ export interface CodeTab {
  * active, which are changed) and saving through the host. Nothing changed is lost by closing without being asked.
  */
 export class CodeSession {
-	public readonly State = reactive({ Files: [] as string[], Tabs: [] as CodeTab[], Active: null as string | null });
+	public readonly State = reactive({ Files: [] as string[], Tabs: [] as FCodeTab[], Active: null as string | null });
 
-	public constructor(private readonly _host: CodeHost) {}
+	public constructor(private readonly _host: ICodeHost) {}
 
 	public async Refresh(): Promise<void> {
 		this.State.Files = await this._host.Files();
@@ -67,7 +67,7 @@ export class CodeSession {
 		return Object.fromEntries(texts.filter(([, text]) => text !== null)) as Record<string, string>;
 	}
 
-	public Tab(path: string): CodeTab | undefined {
+	public Tab(path: string): FCodeTab | undefined {
 		return this.State.Tabs.find((tab) => tab.Path === path);
 	}
 
@@ -123,3 +123,9 @@ export class CodeSession {
 		return true;
 	}
 }
+
+/** @deprecated Use ICodeHost. */
+export type { ICodeHost as CodeHost };
+
+/** @deprecated Use FCodeTab. */
+export type { FCodeTab as CodeTab };

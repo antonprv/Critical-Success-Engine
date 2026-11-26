@@ -7,7 +7,7 @@ import { ParseLayout, RememberedTheme, DefaultToolTheme, type ToolTheme, type Ui
 import { WinThemeProvider } from "@cse/ui";
 import { LoadComponentBundle, BuiltInWidgets } from "@cse/ui";
 import { ExampleScripts } from "./Examples/LoginDialog";
-import { BuildPlayerDocument, type PlayerLaunch } from "./UiPlayer";
+import { BuildPlayerDocument, type FPlayerLaunch } from "./UiPlayer";
 
 const look = ref<ToolTheme>(RememberedTheme("UIDesigner") ?? DefaultToolTheme);
 const document = shallowRef<ReturnType<typeof BuildPlayerDocument> | null>(null);
@@ -20,7 +20,7 @@ let activeLayout: string | undefined;
 let componentSet: Awaited<ReturnType<typeof LoadComponentBundle>> | undefined;
 let generation = 0;
 const problem = ref("");
-async function Apply(payload: PlayerLaunch): Promise<void> {
+async function Apply(payload: FPlayerLaunch): Promise<void> {
 	const request = ++generation;
 	try {
 		const theme = payload.theme;
@@ -73,7 +73,7 @@ onUnmounted(() => {
 const host = window.cse?.designer;
 if (host && "OnPlayerLayout" in host && typeof host.OnPlayerLayout === "function") host.OnPlayerLayout(Apply);
 function OnMessage(event: MessageEvent): void {
-	const data = event.data as { type?: string; payload?: PlayerLaunch; } | null;
+	const data = event.data as { type?: string; payload?: FPlayerLaunch; } | null;
 	if (data?.type === "cse-player" && data.payload) Apply(data.payload);
 }
 window.addEventListener("message", OnMessage);

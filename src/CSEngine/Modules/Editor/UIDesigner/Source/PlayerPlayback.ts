@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { readonly, ref } from "vue";
-import type { PlayerHostApi, PlayerLaunch } from "./UiPlayer";
+import type { IPlayerHostApi, FPlayerLaunch } from "./UiPlayer";
 
 export function UsePlayerPlayback(
-	host: () => PlayerHostApi | undefined,
-	payload: () => PlayerLaunch,
+	host: () => IPlayerHostApi | undefined,
+	payload: () => FPlayerLaunch,
 	sendFrame: () => void,
 ) {
 	const playback = ref<"stopped" | "paused" | "playing">("stopped");

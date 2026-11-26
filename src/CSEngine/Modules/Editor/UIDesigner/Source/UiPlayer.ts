@@ -4,7 +4,7 @@
 import { DialogService, SerializeLayout, UiDocument, UiScriptRegistry, BuiltInWidgets, type UiLayout, type ComponentBundle, type WidgetRegistry } from "@cse/ui";
 
 /** Options for a layout run outside the designer canvas (Play / the embedded player view). */
-export interface PlayerDocumentOptions {
+export interface FPlayerDocumentOptions {
 	Scripts?: UiScriptRegistry;
 	Widgets?: WidgetRegistry;
 }
@@ -13,7 +13,7 @@ export interface PlayerDocumentOptions {
  * Builds a fresh runtime document from a layout snapshot. The designer's live document is never shared:
  * the layout is serialized and parsed again so Play cannot mutate the design tree by reference.
  */
-export function BuildPlayerDocument(layout: UiLayout, options: PlayerDocumentOptions = {}): UiDocument {
+export function BuildPlayerDocument(layout: UiLayout, options: FPlayerDocumentOptions = {}): UiDocument {
 	const snapshot = JSON.parse(SerializeLayout(layout)) as UiLayout;
 	const widgets = options.Widgets ?? BuiltInWidgets;
 	return new UiDocument(snapshot, {
@@ -24,7 +24,7 @@ export function BuildPlayerDocument(layout: UiLayout, options: PlayerDocumentOpt
 }
 
 /** Payload the desktop host needs to open the embedded player view. */
-export interface PlayerLaunch {
+export interface FPlayerLaunch {
 	components?: ComponentBundle;
 	layout: string;
 	theme: unknown;
@@ -38,8 +38,8 @@ export interface PlayerLaunch {
 /** Fits either player host to the rendered canvas and preserves the logical viewport. */
 export function BuildPlayerLaunch(
 	stage: Element, frame: Element | null,
-	{ components, ...payload }: Omit<PlayerLaunch, "bounds" | "components"> & { components?: ComponentBundle | undefined },
-): PlayerLaunch {
+	{ components, ...payload }: Omit<FPlayerLaunch, "bounds" | "components"> & { components?: ComponentBundle | undefined },
+): FPlayerLaunch {
 	const fitted = frame?.getBoundingClientRect();
 	const rect = fitted && fitted.width > 0 ? fitted : stage.getBoundingClientRect();
 	return {
@@ -50,8 +50,17 @@ export function BuildPlayerLaunch(
 }
 
 /** Desktop preload: open and close the player WebContentsView (no-op in a plain browser). */
-export interface PlayerHostApi {
-	OpenPlayer(payload: PlayerLaunch): Promise<void>;
+export interface IPlayerHostApi {
+	OpenPlayer(payload: FPlayerLaunch): Promise<void>;
 	ClosePlayer(): Promise<void>;
-	OnPlayerLayout?(handler: (payload: PlayerLaunch) => void): void;
+	OnPlayerLayout?(handler: (payload: FPlayerLaunch) => void): void;
 }
+
+/** @deprecated Use FPlayerLaunch. */
+export type { FPlayerLaunch as PlayerLaunch };
+
+/** @deprecated Use FPlayerDocumentOptions. */
+export type { FPlayerDocumentOptions as PlayerDocumentOptions };
+
+/** @deprecated Use IPlayerHostApi. */
+export type { IPlayerHostApi as PlayerHostApi };
