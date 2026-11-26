@@ -165,7 +165,7 @@ export class TableSession {
 	public Rows(diagnostics: readonly Diagnostic[] = this.Check()): DataGridRow[] {
 		const table = this.Current;
 		if (!table) return [];
-		const marks = this.Marks(table, diagnostics);
+		const marks = this.MarksInternal(table, diagnostics);
 		const savedKeys = new Set(TableDocument.Parse(table.Saved).Entries.map((entry) => `${RowId(entry.Key, entry.Plural)}=${entry.Value}`));
 		return table.Document.Entries.map((entry) => {
 			const id = RowId(entry.Key, entry.Plural);
@@ -180,7 +180,7 @@ export class TableSession {
 	}
 
 	/** The worst problem of each key of a table. */
-	private Marks(table: OpenTable, diagnostics: readonly Diagnostic[]): Map<string, Severity> {
+	private MarksInternal(table: OpenTable, diagnostics: readonly Diagnostic[]): Map<string, Severity> {
 		const lines = new Map(TableDocument.Parse(table.Text).Entries.map((entry) => [entry.Line, entry.Key]));
 		const marks = new Map<string, Severity>();
 		for (const diagnostic of diagnostics) {
@@ -194,7 +194,7 @@ export class TableSession {
 
 	/** A cell edited in the grid: a new name (the key renamed, every form), value or comment. */
 	public Edit(id: string, column: Column, value: string): void {
-		const table = this.Required();
+		const table = this.RequiredInternal();
 		const { Key, Form } = SplitId(id);
 		table.Change((document) => {
 			if (column === "Value") document.Set(Key, value, Form);
@@ -211,9 +211,9 @@ export class TableSession {
 
 	/** The last row of the grid edited: a new key with that cell (a name made up when the value came first). */
 	public Add(column: Column, value: string): string {
-		const table = this.Required();
+		const table = this.RequiredInternal();
 		const keys = table.Document.Keys;
-		const name = column === "Name" ? value.trim() : this.FreeName(keys);
+		const name = column === "Name" ? value.trim() : this.FreeNameInternal(keys);
 		if (!IsKey(name)) throw new TableError(`"${name}" is not a key: a letter or _, then letters, digits or _`);
 		if (keys.includes(name)) throw new TableError(`There is a key called ${name} already`);
 		table.Change((document) => {
@@ -226,7 +226,7 @@ export class TableSession {
 	/** Del on rows: their keys go (a plural form's row takes the whole key). */
 	public Delete(ids: readonly string[]): void {
 		const keys = new Set(ids.map((id) => SplitId(id).Key));
-		this.Required().Change((document) => {
+		this.RequiredInternal().Change((document) => {
 			for (const key of keys) document.Remove(key);
 		});
 	}
@@ -236,7 +236,7 @@ export class TableSession {
 	 * rows from that one down; rows past the end are new keys (their name from the block, else made up). One step to undo.
 	 */
 	public Paste(text: string, id: string, column: Column, order: readonly string[]): void {
-		const table = this.Required();
+		const table = this.RequiredInternal();
 		const block = ParseTsv(text);
 		const first = Columns.indexOf(column);
 		const start = Math.max(0, order.indexOf(id));
@@ -252,7 +252,7 @@ export class TableSession {
 				let form: PluralCategory | null = null;
 				if (existing !== undefined) ({ Key: key, Form: form } = SplitId(existing));
 				else {
-					key = values.Name !== undefined && IsKey(SplitId(values.Name).Key) && !document.Keys.includes(SplitId(values.Name).Key) ? SplitId(values.Name).Key : this.FreeName(document.Keys);
+					key = values.Name !== undefined && IsKey(SplitId(values.Name).Key) && !document.Keys.includes(SplitId(values.Name).Key) ? SplitId(values.Name).Key : this.FreeNameInternal(document.Keys);
 					document.Set(key, "");
 				}
 				if (values.Name !== undefined && existing !== undefined) {
@@ -269,11 +269,11 @@ export class TableSession {
 	}
 
 	public Undo(): void {
-		this.Required().Undo();
+		this.RequiredInternal().Undo();
 	}
 
 	public Redo(): void {
-		this.Required().Redo();
+		this.RequiredInternal().Redo();
 	}
 
 	/** The table's access (the Access Modifier of Visual Studio's resource editor). */
@@ -283,7 +283,7 @@ export class TableSession {
 
 	public SetAccess(access: Access): void {
 		if (!Accesses.includes(access)) throw new TableError(`${access} is not an access (${Accesses.join(", ")})`);
-		this.Required().Change((document) => document.SetDirective("access", access === Access.Public ? null : access));
+		this.RequiredInternal().Change((document) => document.SetDirective("access", access === Access.Public ? null : access));
 	}
 
 	//#endregion
@@ -326,7 +326,7 @@ export class TableSession {
 	/** A new table in Resources (the base language): its file, empty. */
 	public async NewTable(name: string, folder = Resources): Promise<string> {
 		if (!IsKey(name)) throw new TableError(`"${name}" is not a table name: a letter or _, then letters, digits or _`);
-		return this.NewFile(`${folder}/${TableFileName(name, null)}`);
+		return this.NewFileInternal(`${folder}/${TableFileName(name, null)}`);
 	}
 
 	/** A new language of a table: a file next to its base one. */
@@ -334,7 +334,7 @@ export class TableSession {
 		const base = this.Tables.find((path) => { const name = ParseTableName(path.slice(path.lastIndexOf("/") + 1)); return name?.Table === table && name.Language === null; });
 		if (!base) throw new TableError(`There is no table ${table}`);
 		if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) throw new TableError(`"${language}" is not a language code ("en", "pt-BR"...)`);
-		return this.NewFile(`${base.slice(0, base.lastIndexOf("/") + 1)}${TableFileName(table, language)}`);
+		return this.NewFileInternal(`${base.slice(0, base.lastIndexOf("/") + 1)}${TableFileName(table, language)}`);
 	}
 
 	/** The tables of the project, by table then language (the base one first): what the file panel groups. */
@@ -349,19 +349,19 @@ export class TableSession {
 
 	//#endregion
 
-	private async NewFile(path: string): Promise<string> {
+	private async NewFileInternal(path: string): Promise<string> {
 		if (this.Tables.includes(path) || (await this._files.ReadText(path)) !== null) throw new TableError(`${path} exists already`);
 		await this._files.WriteText(path, "");
 		await this.Refresh();
 		return path;
 	}
 
-	private Required(): OpenTable {
+	private RequiredInternal(): OpenTable {
 		if (!this.Current) throw new TableError("No table is open");
 		return this.Current;
 	}
 
-	private FreeName(keys: readonly string[]): string {
+	private FreeNameInternal(keys: readonly string[]): string {
 		for (let n = 1; ; n++) if (!keys.includes(`Key${n}`)) return `Key${n}`;
 	}
 }

@@ -76,44 +76,44 @@ export class TableEditorForm extends Form {
 		for (const name of ["SaveHotkey", "UndoHotkey", "RedoHotkey"]) this.Widget<{ SetVisible(visible: boolean): void; }>(name).SetVisible(false);
 		const theme = ToolThemeIndex(this.Settings.Get("TableEditor.Theme", Themes.find((item) => item.Label === "Bootstrap (dark)")!.Label));
 		SetProgramTheme(Themes[theme]!.Theme);
-		this.BuildMenu(theme);
+		this.BuildMenuInternal(theme);
 		const access = this.Widget<ComboBoxController<Access>>("AccessBox");
 		access.Options.splice(0, access.Options.length, ...Accesses.map((a) => ({ Value: a, Label: a })));
-		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
-		this.On("SaveHotkey", "click", () => void this.Guard(() => this.Save()));
-		this.On("UndoHotkey", "click", () => this.Step(() => this.Session!.Undo()));
-		this.On("RedoHotkey", "click", () => this.Step(() => this.Session!.Redo()));
-		this.On("AccessBox", "change", (_index, value) => this.Step(() => this.Session!.SetAccess(value as Access)));
+		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as MenuItem));
+		this.On("SaveHotkey", "click", () => void this.GuardInternal(() => this.Save()));
+		this.On("UndoHotkey", "click", () => this.StepInternal(() => this.Session!.Undo()));
+		this.On("RedoHotkey", "click", () => this.StepInternal(() => this.Session!.Redo()));
+		this.On("AccessBox", "change", (_index, value) => this.StepInternal(() => this.Session!.SetAccess(value as Access)));
 		this.On("FilterBox", "change", (_index, value) => this.Grid.SetRowFilter(Filters[value as RowFilter]));
 		this.On("SearchBox", "change", (text) => this.Grid.SetFilter(String(text)));
-		this.On("TabsBox", "change", (_index, path) => void this.Guard(() => this.OpenTable(path as string)));
-		this.On("CloseTabButton", "click", () => void this.Guard(() => this.CloseTab()));
+		this.On("TabsBox", "change", (_index, path) => void this.GuardInternal(() => this.OpenTable(path as string)));
+		this.On("CloseTabButton", "click", () => void this.GuardInternal(() => this.CloseTab()));
 		this.On("Files", "activate", (id) => {
 			const path = String(id).slice(2);
-			if (String(id).startsWith("f:") && IsTable(path)) void this.Guard(() => this.OpenTable(path));
+			if (String(id).startsWith("f:") && IsTable(path)) void this.GuardInternal(() => this.OpenTable(path));
 		});
 		this.On("Files", "expand-change", (id, open) => void this.Solution?.SetExpanded(id as string, open as boolean));
-		this.On("Files", "rename", (id, name) => void this.Guard(async () => { await this.Solution!.Rename(id as string, name as string); }));
-		this.On("Files", "move", (ids, target) => void this.Guard(() => this.Solution!.Move(ids as string[], target as string)));
-		this.On("Grid", "cell-edit", (id, key, value) => this.Step(() => this.Session!.Edit(id as string, key as Column, value as string)));
-		this.On("Grid", "row-add", (key, value) => this.Step(() => this.Session!.Add(key as Column, value as string)));
-		this.On("Grid", "delete-rows", (ids) => this.Step(() => this.Session!.Delete(ids as string[])));
-		this.On("Grid", "paste", (text, id, key) => this.Step(() => this.Session!.Paste(text as string, id as string, key as Column, this.Grid.VisibleRows.map((row) => row.Id))));
-		this.On("Grid", "undo", () => this.Step(() => this.Session!.Undo()));
-		this.On("Grid", "redo", () => this.Step(() => this.Session!.Redo()));
-		this.On("Problems", "activate", (index) => void this.Guard(() => this.GoTo(this.Problems[index as number]!)));
-		this.ShowTexts();
+		this.On("Files", "rename", (id, name) => void this.GuardInternal(async () => { await this.Solution!.Rename(id as string, name as string); }));
+		this.On("Files", "move", (ids, target) => void this.GuardInternal(() => this.Solution!.Move(ids as string[], target as string)));
+		this.On("Grid", "cell-edit", (id, key, value) => this.StepInternal(() => this.Session!.Edit(id as string, key as Column, value as string)));
+		this.On("Grid", "row-add", (key, value) => this.StepInternal(() => this.Session!.Add(key as Column, value as string)));
+		this.On("Grid", "delete-rows", (ids) => this.StepInternal(() => this.Session!.Delete(ids as string[])));
+		this.On("Grid", "paste", (text, id, key) => this.StepInternal(() => this.Session!.Paste(text as string, id as string, key as Column, this.Grid.VisibleRows.map((row) => row.Id))));
+		this.On("Grid", "undo", () => this.StepInternal(() => this.Session!.Undo()));
+		this.On("Grid", "redo", () => this.StepInternal(() => this.Session!.Redo()));
+		this.On("Problems", "activate", (index) => void this.GuardInternal(() => this.GoTo(this.Problems[index as number]!)));
+		this.ShowTextsInternal();
 		this.Update();
 	}
 
 	public override OnShown(): void {
-		void this.Guard(async () => {
+		void this.GuardInternal(async () => {
 			const files = (await this.Native.StartFiles()).filter(IsTable);
 			if (files[0] !== undefined) await this.OpenFile(files[0]);
 		});
 		this.Native.OnOpenFiles((files) => {
 			const table = files.find(IsTable);
-			if (table !== undefined) void this.Guard(() => this.OpenFile(table));
+			if (table !== undefined) void this.GuardInternal(() => this.OpenFile(table));
 		});
 	}
 
@@ -124,31 +124,31 @@ export class TableEditorForm extends Form {
 	private get Grid(): DataGridController { return this.Widget<DataGridController>("Grid"); }
 
 	/** File, Edit, Theme and Language: the same names and shortcuts as the other tools. */
-	private BuildMenu(theme: number): void {
+	private BuildMenuInternal(theme: number): void {
 		const e = CSTables.Editor;
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
-				{ Id: "open-project", Label: this.Marked(e.OpenProject) },
-				{ Id: "save", Label: this.Marked(e.Save), Shortcut: "Ctrl+S" },
+				{ Id: "open-project", Label: this.MarkedInternal(e.OpenProject) },
+				{ Id: "save", Label: this.MarkedInternal(e.Save), Shortcut: "Ctrl+S" },
 			] },
 			{ Id: "edit", Label: "&Edit", Items: [
-				{ Id: "undo", Label: this.Marked(e.Undo), Shortcut: "Ctrl+Z" },
-				{ Id: "redo", Label: this.Marked(e.Redo), Shortcut: "Ctrl+Y" },
+				{ Id: "undo", Label: this.MarkedInternal(e.Undo), Shortcut: "Ctrl+Z" },
+				{ Id: "redo", Label: this.MarkedInternal(e.Redo), Shortcut: "Ctrl+Y" },
 			] },
 			{ Id: "theme", Label: "&Theme", Items: Themes.map((entry, index) => ({ Id: `theme-${index}`, Label: entry.Label, Checkable: true, Checked: index === theme })) },
 			{ Id: "language", Label: "&Language", Items: CSTablesRuntime.Languages.map((code) => ({ Id: `lang-${code}`, Label: code === "ru" ? "Русский" : "English", Checkable: true, Checked: code === CSTablesRuntime.Language })) },
 		);
 	}
 
-	private Marked(text: string): string {
+	private MarkedInternal(text: string): string {
 		return `&${text}`;
 	}
 
-	private OnMenu(item: MenuItem): void {
-		if (item.Id === "open-project") { void this.Guard(() => this.PickProject()); return; }
-		if (item.Id === "save") { void this.Guard(() => this.Save()); return; }
-		if (item.Id === "undo") { this.Step(() => this.Session!.Undo()); return; }
-		if (item.Id === "redo") { this.Step(() => this.Session!.Redo()); return; }
+	private OnMenuInternal(item: MenuItem): void {
+		if (item.Id === "open-project") { void this.GuardInternal(() => this.PickProject()); return; }
+		if (item.Id === "save") { void this.GuardInternal(() => this.Save()); return; }
+		if (item.Id === "undo") { this.StepInternal(() => this.Session!.Undo()); return; }
+		if (item.Id === "redo") { this.StepInternal(() => this.Session!.Redo()); return; }
 		if (item.Id.startsWith("theme-")) {
 			const index = Number(item.Id.slice("theme-".length));
 			SetProgramTheme(Themes[index]!.Theme);
@@ -160,7 +160,7 @@ export class TableEditorForm extends Form {
 			const code = item.Id.slice("lang-".length);
 			void CSTablesRuntime.SetLanguage(code).then(() => {
 				this.Settings.Set("TableEditor.Language", code);
-				this.ShowTexts();
+				this.ShowTextsInternal();
 				for (const entry of this.Menu.Find("language")!.Items!) entry.Checked = entry.Id === `lang-${code}`;
 			});
 		}
@@ -178,9 +178,9 @@ export class TableEditorForm extends Form {
 	public async OpenProject(folder: string): Promise<void> {
 		this._unwatch();
 		const files = new BridgeFileSystem(this.Native.Files, folder);
-		await this.Start(folder, files, folder.split(/[\\/]/).pop()!);
-		this._unwatch = files.Watch(() => void this.Guard(() => this.OnDiskChanged()));
-		this.Status(CSTables.Editor.Opened({ path: folder }));
+		await this.StartInternal(folder, files, folder.split(/[\\/]/).pop()!);
+		this._unwatch = files.Watch(() => void this.GuardInternal(() => this.OnDiskChanged()));
+		this.StatusInternal(CSTables.Editor.Opened({ path: folder }));
 	}
 
 	/**
@@ -192,7 +192,7 @@ export class TableEditorForm extends Form {
 		if (project === null) {
 			this._unwatch();
 			const name = path.split(/[\\/]/).pop()!;
-			await this.Start(Folder(path), new LoneFile(this.Native, path, name), name);
+			await this.StartInternal(Folder(path), new LoneFile(this.Native, path, name), name);
 			await this.OpenTable(name);
 			return;
 		}
@@ -200,14 +200,14 @@ export class TableEditorForm extends Form {
 		await this.OpenTable(Relative(project, path));
 	}
 
-	private async Start(root: string, files: ProjectFileSystem, name: string): Promise<void> {
+	private async StartInternal(root: string, files: ProjectFileSystem, name: string): Promise<void> {
 		this.Root = root;
 		this.Session = new TableSession({ Files: files, Generate: !(files instanceof LoneFile) });
 		await this.Session.Refresh();
 		this.Solution?.Dispose();
 		this.Solution = await SolutionModel.Open({ Files: files, SolutionPath: `${name}.uisolution`, ProjectName: name, FolderName: name });
-		this.Solution.OnChanged(() => this.ShowTree());
-		this.ShowTree();
+		this.Solution.OnChanged(() => this.ShowTreeInternal());
+		this.ShowTreeInternal();
 		this.Update();
 	}
 
@@ -235,7 +235,7 @@ export class TableEditorForm extends Form {
 		await this.Session.Save();
 		this.Update();
 		const errors = this.Problems.filter((p) => p.Severity === Severity.Error).length;
-		this.Status(errors === 0 && this.Problems.length === 0 ? CSTables.Editor.Saved({ path: this.Root ?? "" }) : CSTables.Editor.SavedProblems(this.Problems.length));
+		this.StatusInternal(errors === 0 && this.Problems.length === 0 ? CSTables.Editor.Saved({ path: this.Root ?? "" }) : CSTables.Editor.SavedProblems(this.Problems.length));
 	}
 
 	/** Changes on disk: the tables listed and read again; a table changed outside while edited here asks which wins. */
@@ -281,7 +281,7 @@ export class TableEditorForm extends Form {
 	}
 
 	/** The file panel as the model is now (it exists from the first project or table opened). */
-	private ShowTree(): void {
+	private ShowTreeInternal(): void {
 		const tree = this.Widget<SolutionTreeController>("Files");
 		const solution = this.Solution!;
 		tree.SetNodes([solution.Tree]);
@@ -289,40 +289,40 @@ export class TableEditorForm extends Form {
 	}
 
 	/** The texts of the window in the current language. */
-	private ShowTexts(): void {
+	private ShowTextsInternal(): void {
 		const e = CSTables.Editor;
 		for (const [name, text] of [["AccessLabel", e.Access], ["CloseTabButton", e.Close], ["ProblemsLabel", e.Problems]] as const) this.SetText(name, text);
-		this.Menu.Find("open-project")!.Label = this.Marked(e.OpenProject);
-		this.Menu.Find("save")!.Label = this.Marked(e.Save);
-		this.Menu.Find("undo")!.Label = this.Marked(e.Undo);
-		this.Menu.Find("redo")!.Label = this.Marked(e.Redo);
+		this.Menu.Find("open-project")!.Label = this.MarkedInternal(e.OpenProject);
+		this.Menu.Find("save")!.Label = this.MarkedInternal(e.Save);
+		this.Menu.Find("undo")!.Label = this.MarkedInternal(e.Undo);
+		this.Menu.Find("redo")!.Label = this.MarkedInternal(e.Redo);
 		const filters = this.Widget<ComboBoxController<RowFilter>>("FilterBox");
 		const chosen = Math.max(0, filters.SelectedIndex);
 		filters.Options.splice(0, filters.Options.length, ...[e.FilterAll, e.FilterUntranslated, e.FilterErrors, e.FilterChanged].map((label, index) => ({ Value: index as RowFilter, Label: label })));
 		filters.Choose(chosen);
-		if (!this.Session) this.Status(e.NoProject);
+		if (!this.Session) this.StatusInternal(e.NoProject);
 	}
 
-	private Status(text: string): void {
+	private StatusInternal(text: string): void {
 		this.Widget<StatusBarController>("Status").SetText(0, text);
 	}
 
 	/** An edit of the session: done, the view updated with fresh checks; what can't be done is told in the status line. */
-	private Step(edit: () => unknown): void {
+	private StepInternal(edit: () => unknown): void {
 		try {
 			edit();
 		} catch (error) {
-			this.Status((error as Error).message);
+			this.StatusInternal((error as Error).message);
 		}
 		this.Update();
 	}
 
 	/** Runs an operation, telling in the status line what went wrong. */
-	private async Guard(work: () => Promise<void>): Promise<void> {
+	private async GuardInternal(work: () => Promise<void>): Promise<void> {
 		try {
 			await work();
 		} catch (error) {
-			this.Status((error as Error).message);
+			this.StatusInternal((error as Error).message);
 		}
 	}
 

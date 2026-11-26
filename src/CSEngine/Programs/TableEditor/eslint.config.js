@@ -1,3 +1,4 @@
+import cse from "../../Tools/CSELint/Source/Index.js";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -11,5 +12,10 @@ export default tseslint.config(
             // Add project-specific rule overrides here.
             "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
         },
+    },
+    {
+        files: ["Source/**/*.{ts,js}"],
+        plugins: { "@cse": cse },
+        rules: { "@cse/private-method-name": "error" },
     }
 );

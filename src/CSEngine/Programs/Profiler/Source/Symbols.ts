@@ -36,11 +36,11 @@ export class SymbolTable {
 
 	/** A managed timer's source from the portable PDB, when unambiguous. */
 	public DescribeManaged(name: string): string {
-		const place = this.Managed(name);
+		const place = this.ManagedInternal(name);
 		return place ? `${name} (${place.File}:${place.Line})` : name;
 	}
 
-	private Managed(name: string): ManagedPlace | null {
+	private ManagedInternal(name: string): ManagedPlace | null {
 		const match = /^(.*?)\s*\((.*)\)$/u.exec(name.replace(/^C#\s+/u, ""));
 		if (!match) return null;
 		let parameters = match[2]!.trim() ? 1 : 0;
@@ -62,7 +62,7 @@ export class SymbolTable {
 	 * file keeps its written name, line and column.
 	 */
 	public Locate(name: string, url: string, line: number, column: number): { Name: string; File: string; Line: string; } {
-		const managed = this.Managed(name);
+		const managed = this.ManagedInternal(name);
 		if (managed) return managed;
 		const display = HumanName(name);
 		const file = url.split(/[?#]/u)[0]!.split("/").pop() || "";

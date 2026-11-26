@@ -73,61 +73,61 @@ export class ProfilerForm extends Form {
 	public override OnConstruct(): void {
 		const theme = ToolThemeIndex(this.Settings.Get("Profiler.Theme", Themes[DarkTheme]!.Label), DarkTheme);
 		SetProgramTheme(Themes[theme]!.Theme);
-		this.BuildMenu(theme);
+		this.BuildMenuInternal(theme);
 		this.Widget<{ SetVisible(visible: boolean): void; }>("OpenHotkey").SetVisible(false);
-		this.On("OpenHotkey", "click", () => void this.Guard(() => this.Pick()));
+		this.On("OpenHotkey", "click", () => void this.GuardInternal(() => this.Pick()));
 		this.Widget<LabelController>("Summary").SetVisible(false);
 		this.ShowView(0);
 		this.ChooseLayout("insights");
 		for (const name of Panels) {
-			this.On(name, "close", () => this.SyncWindowChecks());
-			this.On(name, "visible-change", () => this.SyncWindowChecks());
+			this.On(name, "close", () => this.SyncWindowChecksInternal());
+			this.On(name, "visible-change", () => this.SyncWindowChecksInternal());
 		}
 		for (const [name, index] of [["TabDrops", 0], ["TabStalls", 1], ["TabGc", 2], ["TabMemory", 3], ["TabErrors", 4], ["TabCpu", 5]] as const) {
 			this.On(name, "click", () => this.ShowView(index));
 		}
 
-		this.On("Menu", "invoke", (item) => this.OnMenu(item as MenuItem));
+		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as MenuItem));
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
 			if (!this.Widget<{ Visible: boolean; }>("Cpu").Visible) {
 				this.CpuSelection = null;
-				this.Status(`Frame ${frame.Index}: ${frame.Ms.toFixed(3)} ms`);
+				this.StatusInternal(`Frame ${frame.Index}: ${frame.Ms.toFixed(3)} ms`);
 				return;
 			}
 			const cpu = CpuFrame(this.Report!, frame);
 			this.CpuSelection = cpu ?? [];
 			this.CpuFocus = null;
-			this.ShowCpu();
-			this.Status(cpu === null ? "Frame CPU unavailable: no confirmed clock or CPU profile"
+			this.ShowCpuInternal();
+			this.StatusInternal(cpu === null ? "Frame CPU unavailable: no confirmed clock or CPU profile"
 				: cpu.length === 0 ? `Frame ${frame.Index}: no CPU samples overlap`
 					: `Frame ${frame.Index}: sampled CPU over ${frame.Ms.toFixed(3)} ms (coverage may be partial)`);
 		});
 		this.On("Timing", "select", () => {
 			const span = this.Timing.SelectedSpan!;
-			this.Status(`${span.Name}: ${span.Ms.toFixed(3)} ms at ${span.Start.toFixed(3)} ms`);
-			this.SelectTimer(this.Timing.Tracks[this.Timing.Selected!.Track]!.Thread, span.Name);
+			this.StatusInternal(`${span.Name}: ${span.Ms.toFixed(3)} ms at ${span.Start.toFixed(3)} ms`);
+			this.SelectTimerInternal(this.Timing.Tracks[this.Timing.Selected!.Track]!.Thread, span.Name);
 		});
 		this.On("Timing", "view", () => {
 			if (!this.Report) return;
 			this.Widget<LineChartController>("Memory").SetView(this.Timing.From, this.Timing.To);
-			this.RefreshTimers();
+			this.RefreshTimersInternal();
 		});
 		this.On("Timers", "selection-change", (ids) => {
 			const id = (ids as string[])[0];
-			if (id) this.SelectTimerId(id);
+			if (id) this.SelectTimerIdInternal(id);
 		});
-		this.On("Timers", "activate", (id) => this.OpenTimer(id as string));
-		this.On("Callers", "activate", (id) => this.OpenTimer(id as string));
-		this.On("Callees", "activate", (id) => this.OpenTimer(id as string));
+		this.On("Timers", "activate", (id) => this.OpenTimerInternal(id as string));
+		this.On("Callers", "activate", (id) => this.OpenTimerInternal(id as string));
+		this.On("Callees", "activate", (id) => this.OpenTimerInternal(id as string));
 		this.On("Cpu", "selection-change", (ids) => {
 			const id = (ids as string[])[0];
-			if (id) this.FocusCpu(id);
+			if (id) this.FocusCpuInternal(id);
 		});
 		this.On("Cpu", "activate", (id) => {
-			this.FocusCpu(id as string);
-			this.Drill();
+			this.FocusCpuInternal(id as string);
+			this.DrillInternal();
 		});
 		this.On("Drops", "activate", (id) => this.Widget<FrameTrackController>("Frames").Select(this.Report!.Frames.findIndex((frame) => `${frame.Index}` === id)));
 		this.On("Stalls", "activate", (id) => {
@@ -143,13 +143,13 @@ export class ProfilerForm extends Form {
 			this.Timing.Reveal(error.At, 1);
 		});
 
-		void this.Guard(async () => {
+		void this.GuardInternal(async () => {
 			const start = (await this.Native.StartFiles()).find(IsTrace);
 			if (start !== undefined) await this.OpenFile(start);
 		});
 		this.Native.OnOpenFiles((files) => {
 			const trace = files.find(IsTrace);
-			if (trace !== undefined) void this.Guard(() => this.OpenFile(trace));
+			if (trace !== undefined) void this.GuardInternal(() => this.OpenFile(trace));
 		});
 	}
 
@@ -164,7 +164,7 @@ export class ProfilerForm extends Form {
 	}
 
 	/** File, Window, Layout and Theme, in place of the old toolbar. */
-	private BuildMenu(theme: number): void {
+	private BuildMenuInternal(theme: number): void {
 		const windows: MenuItem[] = Panels.map((name) => ({
 			Id: `win-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true, Checked: true,
 		}));
@@ -187,37 +187,37 @@ export class ProfilerForm extends Form {
 		);
 	}
 
-	private OnMenu(item: MenuItem): void {
-		if (item.Id === "open") { void this.Guard(() => this.Pick()); return; }
-		if (item.Id === "symbols") { void this.Guard(() => this.PickSymbols()); return; }
-		if (item.Id === "cpu-all") { this.ShowWholeCpu(); return; }
-		if (item.Id === "drill") { this.Drill(); return; }
-		if (item.Id === "stack") { this.ShowStack(); return; }
+	private OnMenuInternal(item: MenuItem): void {
+		if (item.Id === "open") { void this.GuardInternal(() => this.Pick()); return; }
+		if (item.Id === "symbols") { void this.GuardInternal(() => this.PickSymbols()); return; }
+		if (item.Id === "cpu-all") { this.ShowWholeCpuInternal(); return; }
+		if (item.Id === "drill") { this.DrillInternal(); return; }
+		if (item.Id === "stack") { this.ShowStackInternal(); return; }
 		if (item.Id.startsWith("layout-")) { this.ChooseLayout(item.Id.slice("layout-".length)); return; }
-		if (item.Id.startsWith("theme-")) { this.ChooseTheme(Number(item.Id.slice("theme-".length))); return; }
+		if (item.Id.startsWith("theme-")) { this.ChooseThemeInternal(Number(item.Id.slice("theme-".length))); return; }
 		if (item.Id.startsWith("view-")) { this.ShowView(Number(item.Id.slice("view-".length))); return; }
-		if (item.Id.startsWith("win-")) { this.TogglePanel(item); return; }
+		if (item.Id.startsWith("win-")) { this.TogglePanelInternal(item); return; }
 	}
 
-	private ShowWholeCpu(): void {
+	private ShowWholeCpuInternal(): void {
 		if (!this.Report) return;
 		this.CpuSelection = null;
 		this.CpuFocus = null;
-		this.ShowCpu();
-		this.Status("CPU: sampled over the whole trace");
+		this.ShowCpuInternal();
+		this.StatusInternal("CPU: sampled over the whole trace");
 	}
 
-	private ChooseTheme(index: number): void {
+	private ChooseThemeInternal(index: number): void {
 		SetProgramTheme(Themes[index]!.Theme);
 		this.Settings.Set("Profiler.Theme", Themes[index]!.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
-		this.Status(Themes[index]!.Label);
+		this.StatusInternal(Themes[index]!.Label);
 	}
 
 	/** Shows the preset's panels in that preset's arrangement, not as holes in one fixed tree. */
 	public ChooseLayout(id: string): void {
 		if (!Layouts[id] && id !== "float") return;
-		this.Arrange(id);
+		this.ArrangeInternal(id);
 		const hidden = new Set(id === "float" ? [] : Layouts[id]!);
 		for (const name of Panels) {
 			const window = this.Widget<WindowController>(name);
@@ -229,11 +229,11 @@ export class ProfilerForm extends Form {
 		if (id === "cpu") this.ShowView(5);
 		if (id === "memory") this.ShowView(3);
 		this.Document.Reindex();
-		this.SyncWindowChecks();
+		this.SyncWindowChecksInternal();
 	}
 
 	/** Each preset is its own tree. Floating puts every panel on the desktop, with the tabs along the bottom. */
-	private Arrange(id: string): void {
+	private ArrangeInternal(id: string): void {
 		const node = (name: string): LayoutNode => this.Document.Find(name)!.Node;
 		const place = (name: string, axis: "horizontal" | "vertical", weights: number[], children: LayoutNode[]): void => {
 			const item = node(name);
@@ -279,7 +279,7 @@ export class ProfilerForm extends Form {
 		place("Workspace", "vertical", [0.14, 0.86], [frames, node("Body")]);
 	}
 
-	private InTree(name: string): boolean {
+	private InTreeInternal(name: string): boolean {
 		let found = false;
 		const walk = (node: LayoutNode): void => {
 			if (node.Name === name) found = true;
@@ -289,27 +289,27 @@ export class ProfilerForm extends Form {
 		return found;
 	}
 
-	private TogglePanel(item: MenuItem): void {
+	private TogglePanelInternal(item: MenuItem): void {
 		const name = item.Id.slice("win-".length);
 		const window = this.Widget<WindowController>(name);
 		if (item.Checked) {
 			if (window.Closed) window.Reopen();
 			else window.SetVisible(true);
-			if (!this.InTree(name)) {
+			if (!this.InTreeInternal(name)) {
 				const workspace = this.Document.Find("Workspace")!.Node;
 				workspace.Children = [...(workspace.Children ?? []), this.Document.Find(name)!.Node];
 				this.Document.Reindex();
 			}
 		} else window.SetVisible(false);
-		this.SyncWindowChecks();
+		this.SyncWindowChecksInternal();
 	}
 
-	private SyncWindowChecks(): void {
+	private SyncWindowChecksInternal(): void {
 		for (const item of this.Menu.Find("window")!.Items!) {
 			if (!item.Id.startsWith("win-")) continue;
 			const name = item.Id.slice("win-".length);
 			const window = this.Widget<WindowController>(name);
-			item.Checked = window.Visible && !window.Closed && this.InTree(name);
+			item.Checked = window.Visible && !window.Closed && this.InTreeInternal(name);
 		}
 	}
 
@@ -329,13 +329,13 @@ export class ProfilerForm extends Form {
 		this.Symbols = new SymbolTable(maps);
 		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
 		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
-		if (this.Report) this.ShowCpu();
-		if (this.Report) this.RefreshTimers();
-		this.Status(`${this.Symbols.Count} source maps from ${folder}`);
+		if (this.Report) this.ShowCpuInternal();
+		if (this.Report) this.RefreshTimersInternal();
+		this.StatusInternal(`${this.Symbols.Count} source maps from ${folder}`);
 	}
 
 	public async OpenFile(file: string): Promise<void> {
-		this.Status(`Opening ${file}...`);
+		this.StatusInternal(`Opening ${file}...`);
 		this.ShowReport(OpenTrace(await this.Native.ReadBytes(file)), file);
 	}
 
@@ -352,44 +352,44 @@ export class ProfilerForm extends Form {
 		const memory = this.Widget<LineChartController>("Memory");
 		memory.SetSeries(MemorySeries(report), markers);
 		memory.SetView(0, report.DurationMs);
-		this.RefreshTimers();
+		this.RefreshTimersInternal();
 		this.Widget<DataGridController>("Drops").SetRows(DropRows(report));
 		this.Widget<DataGridController>("Stalls").SetRows(StallRows(report));
 		this.Widget<DataGridController>("Gc").SetRows(GcRows(report));
 		this.Widget<DataGridController>("Collected").SetRows(CollectedRows(report, this.Symbols));
-		this.ShowCpu();
+		this.ShowCpuInternal();
 		this.Widget<DataGridController>("Leaks").SetRows(LeakRows(report));
 		this.Widget<DataGridController>("Errors").SetRows(ErrorRows(report, this.Symbols));
 		const summary = SummaryText(report);
 		this.Widget<LabelController>("Summary").Label = summary;
 		this.Widget<StatusBarController>("Status").SetText(1, summary);
 		void this.Native.SetTitle(`Profiler - ${file}`);
-		this.Status(`${file}: ${report.Drops.length} frame drops, ${report.Gc.length} collections, ${report.Leaks.length} leaks`);
+		this.StatusInternal(`${file}: ${report.Drops.length} frame drops, ${report.Gc.length} collections, ${report.Leaks.length} leaks`);
 	}
 
-	private CpuNodes(): CpuTreeNode[] {
+	private CpuNodesInternal(): CpuTreeNode[] {
 		return this.CpuSelection ?? this.Report!.Cpu;
 	}
 
-	private RefreshTimers(): void {
+	private RefreshTimersInternal(): void {
 		this.Widget<DataGridController>("Timers").SetRows(TimerRows({ Timers: TimersInRange(this.Report!.Threads, this.Timing.From, this.Timing.To) }, this.Symbols));
 	}
 
-	private OpenTimer(id: string): void {
-		this.RevealTimer(id);
-		this.SelectTimerId(id);
+	private OpenTimerInternal(id: string): void {
+		this.RevealTimerInternal(id);
+		this.SelectTimerIdInternal(id);
 	}
 
-	private SelectTimerId(id: string): void {
+	private SelectTimerIdInternal(id: string): void {
 		const at = id.indexOf("\u0000");
 		if (at < 0) return;
-		this.SelectTimer(id.slice(0, at), id.slice(at + 1));
+		this.SelectTimerInternal(id.slice(0, at), id.slice(at + 1));
 	}
 
-	private SelectTimer(thread: string, name: string): void {
+	private SelectTimerInternal(thread: string, name: string): void {
 		if (!this.Report) return;
 		this.TimerId = `${thread}\u0000${name}`;
-		if (name.startsWith("C# ")) this.Status(this.Symbols.DescribeManaged(name));
+		if (name.startsWith("C# ")) this.StatusInternal(this.Symbols.DescribeManaged(name));
 		let related = TimerRelations(this.Report.Threads, thread, name, this.Timing.From, this.Timing.To);
 		if (related.Callers.length === 0 && related.Callees.length === 0) {
 			related = TimerRelations(this.Report.Threads, thread, name, 0, this.Report.DurationMs);
@@ -400,7 +400,7 @@ export class ProfilerForm extends Form {
 		this.Widget<WindowController>("CalleesWindow").Title = `Callees — ${name}`;
 	}
 
-	private RevealTimer(id: string): void {
+	private RevealTimerInternal(id: string): void {
 		if (!this.Report) return;
 		const at = id.indexOf("\u0000");
 		const thread = id.slice(0, at), name = id.slice(at + 1);
@@ -412,24 +412,24 @@ export class ProfilerForm extends Form {
 		}
 	}
 
-	private ShowCpu(): void {
-		this.Widget<DataGridController>("Cpu").SetRows(CpuRows({ Cpu: this.CpuNodes() }, this.Symbols));
-		if (this.CpuFocus) this.ShowCpuRelations();
-		else if (this.TimerId) this.SelectTimerId(this.TimerId);
+	private ShowCpuInternal(): void {
+		this.Widget<DataGridController>("Cpu").SetRows(CpuRows({ Cpu: this.CpuNodesInternal() }, this.Symbols));
+		if (this.CpuFocus) this.ShowCpuRelationsInternal();
+		else if (this.TimerId) this.SelectTimerIdInternal(this.TimerId);
 		else {
 			this.Widget<DataGridController>("Callers").SetRows([]);
 			this.Widget<DataGridController>("Callees").SetRows([]);
 		}
 	}
 
-	private FocusCpu(id: string): void {
+	private FocusCpuInternal(id: string): void {
 		const at = id.lastIndexOf(":");
 		this.CpuFocus = { Thread: id.slice(0, at), Id: Number(id.slice(at + 1)) };
-		this.ShowCpuRelations();
+		this.ShowCpuRelationsInternal();
 	}
 
-	private ShowCpuRelations(): void {
-		const nodes = this.CpuNodes();
+	private ShowCpuRelationsInternal(): void {
+		const nodes = this.CpuNodesInternal();
 		const callers = CpuCallers(nodes, this.CpuFocus!.Thread, this.CpuFocus!.Id);
 		const callees = CpuCallees(nodes, this.CpuFocus!.Thread, this.CpuFocus!.Id);
 		this.Widget<DataGridController>("Callers").SetRows(CpuRows({ Cpu: callers }, this.Symbols).map((row) => ({
@@ -443,39 +443,39 @@ export class ProfilerForm extends Form {
 		this.Widget<WindowController>("CalleesWindow").Title = self ? `Callees — ${self.Name || "(anonymous)"}` : "Callees";
 	}
 
-	private Drill(): void {
+	private DrillInternal(): void {
 		if (!this.Report) return;
 		if (this.CpuFocus) {
-			this.CpuSelection = CpuSubtree(this.CpuNodes(), this.CpuFocus.Thread, this.CpuFocus.Id);
-			this.ShowCpu();
-			this.Status(`CPU: tree under ${this.CpuFocus.Thread}:${this.CpuFocus.Id}`);
+			this.CpuSelection = CpuSubtree(this.CpuNodesInternal(), this.CpuFocus.Thread, this.CpuFocus.Id);
+			this.ShowCpuInternal();
+			this.StatusInternal(`CPU: tree under ${this.CpuFocus.Thread}:${this.CpuFocus.Id}`);
 			return;
 		}
-		if (this.TimerId) this.OpenTimer(this.TimerId);
+		if (this.TimerId) this.OpenTimerInternal(this.TimerId);
 	}
 
-	private ShowStack(): void {
+	private ShowStackInternal(): void {
 		if (!this.Report || !this.CpuFocus) return;
-		const nodes = this.CpuNodes();
+		const nodes = this.CpuNodesInternal();
 		const self = nodes.find((node) => node.Thread === this.CpuFocus!.Thread && node.Id === this.CpuFocus!.Id);
 		if (!self) return;
 		const stack = [...CpuCallers(nodes, self.Thread, self.Id), self];
-		this.Status(stack.map((node) => this.Symbols.Locate(node.Name, node.Url, node.Line, node.Column).Name).join("  >  "));
+		this.StatusInternal(stack.map((node) => this.Symbols.Locate(node.Name, node.Url, node.Line, node.Column).Name).join("  >  "));
 		this.ShowView(5);
 		this.Widget<DataGridController>("Cpu").Reveal(`${self.Thread}:${self.Id}`);
 	}
 
-	private Status(text: string): void {
+	private StatusInternal(text: string): void {
 		this.Widget<StatusBarController>("Status").SetText(0, text);
 	}
 
 	/** Runs an action; what goes wrong is said in the status bar (a file that is not a trace, one too new). */
-	private async Guard(action: () => Promise<void>): Promise<void> {
+	private async GuardInternal(action: () => Promise<void>): Promise<void> {
 		try {
 			await action();
 		}
 		catch (error) {
-			this.Status(`Could not open: ${(error as Error).message}`);
+			this.StatusInternal(`Could not open: ${(error as Error).message}`);
 		}
 	}
 }
