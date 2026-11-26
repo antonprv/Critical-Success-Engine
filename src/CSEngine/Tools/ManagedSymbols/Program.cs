@@ -32,7 +32,7 @@ foreach ( var assembly in Directory.EnumerateFiles( assemblies, "*.dll" ) )
 	var debug = provider.GetMetadataReader();
 	var sources = new List<string>();
 	var contents = new List<string?>();
-	var symbols = new List<ManagedSymbol>();
+	var symbols = new List<FManagedSymbol>();
 	foreach ( var typeHandle in metadata.TypeDefinitions )
 	{
 		var type = metadata.GetTypeDefinition( typeHandle );
@@ -57,7 +57,7 @@ foreach ( var assembly in Directory.EnumerateFiles( assemblies, "*.dll" ) )
 				contents.Add( File.Exists( file ) ? File.ReadAllText( file ) : null );
 			}
 			var parameters = method.GetParameters().Count( parameter => metadata.GetParameter( parameter ).SequenceNumber > 0 );
-			symbols.Add( new ManagedSymbol( $"{typeName}:{metadata.GetString( method.Name )}", parameters, index, point.StartLine, point.StartColumn ) );
+			symbols.Add( new FManagedSymbol( $"{typeName}:{metadata.GetString( method.Name )}", parameters, index, point.StartLine, point.StartColumn ) );
 		}
 	}
 	var map = new
@@ -87,4 +87,4 @@ static string TypeName( MetadataReader reader, TypeDefinitionHandle handle )
 	return ns.Length == 0 ? name : ns + "." + name;
 }
 
-internal sealed record ManagedSymbol( string Name, int Parameters, int Source, int Line, int Column );
+internal sealed record FManagedSymbol( string Name, int Parameters, int Source, int Line, int Column );
