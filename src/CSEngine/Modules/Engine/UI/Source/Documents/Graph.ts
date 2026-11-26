@@ -74,7 +74,7 @@ export const VariableKinds: readonly VariableKind[] = [VariableKind.Number, Vari
  * A value of the document the graph reads, tests and changes. The game sets it (a component's parameter, through
  * GameUi.SetVariable), the graph or a script sets it, or it follows a widget's value (Widget).
  */
-export interface GraphVariable {
+export interface FGraphVariable {
 	Name: string;
 	Kind: VariableKind;
 	Default: GraphValue;
@@ -149,7 +149,19 @@ export function ChoiceIndex(when: GraphParam | undefined): number | null {
 
 export type GraphParam = string | boolean;
 
-export interface GraphNode {
+/** @deprecated Use FGraphNode. */
+export type { FGraphNode as GraphNode };
+
+/** @deprecated Use FGraphLink. */
+export type { FGraphLink as GraphLink };
+
+/** @deprecated Use FGraphVariable. */
+export type { FGraphVariable as GraphVariable };
+
+/** @deprecated Use FUiGraph. */
+export type { FUiGraph as UiGraph };
+
+export interface FGraphNode {
 	Id: string;
 	Kind: GraphNodeKind;
 	/** The event name (click, change...) or the ActionType. */
@@ -160,7 +172,7 @@ export interface GraphNode {
 	Params: Record<string, GraphParam>;
 }
 
-export interface GraphLink {
+export interface FGraphLink {
 	From: string;
 	To: string;
 	/** Which output of a group this link leaves. Absent on an ordinary link. */
@@ -168,23 +180,23 @@ export interface GraphLink {
 }
 
 /** Ids stored on a group as "a,b,c". */
-export function GroupMembers(node: GraphNode): string[] {
+export function GroupMembers(node: FGraphNode): string[] {
 	const raw = node.Params["Members"];
 	return typeof raw === "string" && raw !== "" ? raw.split(",").map((id) => id.trim()).filter((id) => id !== "") : [];
 }
 
 /** Output names of a group. A group always has at least Then. */
-export function GroupOutputs(node: GraphNode): string[] {
+export function GroupOutputs(node: FGraphNode): string[] {
 	const raw = node.Params["Outputs"];
 	const names = typeof raw === "string" ? raw.split(",").map((name) => name.trim()).filter((name) => name !== "") : [];
 	return names.length > 0 ? names : ["Then"];
 }
 
-export interface UiGraph {
-	Nodes: GraphNode[];
-	Links: GraphLink[];
+export interface FUiGraph {
+	Nodes: FGraphNode[];
+	Links: FGraphLink[];
 	/** The document's variables (absent: none). */
-	Variables?: GraphVariable[];
+	Variables?: FGraphVariable[];
 }
 
 export interface ActionInfo {
@@ -272,7 +284,7 @@ export const Actions = {
 	},
 };
 
-function Execute(document: UiDocument, node: GraphNode): void {
+function Execute(document: UiDocument, node: FGraphNode): void {
 	const p = node.Params;
 	// Text params show variables: "Score: {Score}".
 	const text = (key: string): string => Interpolate(p[key] as string, document.Variables);
@@ -302,8 +314,8 @@ function Execute(document: UiDocument, node: GraphNode): void {
 //#endregion
 
 /** The actions an event (or action) leads to, in link order, each once (what runs, and what code generation writes). */
-export function Chain(graph: UiGraph, from: string, visited = new Set<string>([from]), pin?: string): GraphNode[] {
-	const out: GraphNode[] = [];
+export function Chain(graph: FUiGraph, from: string, visited = new Set<string>([from]), pin?: string): FGraphNode[] {
+	const out: FGraphNode[] = [];
 	for (const link of graph.Links) {
 		if (link.From !== from || (pin === undefined ? link.Pin !== undefined : link.Pin !== pin) || visited.has(link.To)) continue;
 		const node = graph.Nodes.find((n) => n.Id === link.To);
@@ -320,10 +332,10 @@ export function Chain(graph: UiGraph, from: string, visited = new Set<string>([f
 }
 
 /** Walks a group's own nodes. An output node continues outside, on the links that leave that pin. */
-function GroupChain(graph: UiGraph, group: GraphNode, visited: Set<string>): GraphNode[] {
+function GroupChain(graph: FUiGraph, group: FGraphNode, visited: Set<string>): FGraphNode[] {
 	const members = new Set(GroupMembers(group));
 	const targeted = new Set(graph.Links.filter((link) => members.has(link.From) && members.has(link.To)).map((link) => link.To));
-	const out: GraphNode[] = [];
+	const out: FGraphNode[] = [];
 	for (const entry of graph.Nodes) {
 		if (!members.has(entry.Id) || targeted.has(entry.Id) || visited.has(entry.Id)) continue;
 		out.push(...WalkMember(graph, group, entry, visited));
@@ -331,10 +343,10 @@ function GroupChain(graph: UiGraph, group: GraphNode, visited: Set<string>): Gra
 	return out;
 }
 
-function WalkMember(graph: UiGraph, group: GraphNode, node: GraphNode, visited: Set<string>): GraphNode[] {
+function WalkMember(graph: FUiGraph, group: FGraphNode, node: FGraphNode, visited: Set<string>): FGraphNode[] {
 	visited.add(node.Id);
 	if (node.Kind === GraphNodeKind.Output) return Chain(graph, group.Id, visited, node.Type);
-	const out: GraphNode[] = node.Kind === GraphNodeKind.Action ? [node] : [];
+	const out: FGraphNode[] = node.Kind === GraphNodeKind.Action ? [node] : [];
 	for (const link of graph.Links) {
 		if (link.From !== node.Id || visited.has(link.To)) continue;
 		const next = graph.Nodes.find((n) => n.Id === link.To);
@@ -344,7 +356,7 @@ function WalkMember(graph: UiGraph, group: GraphNode, node: GraphNode, visited: 
 	return out;
 }
 
-function Passes(node: GraphNode, args: unknown[], controller: unknown): boolean {
+function Passes(node: FGraphNode, args: unknown[], controller: unknown): boolean {
 	if (node.Type === "dialog-result") {
 		const want = node.Params["When"];
 		return want === undefined || want === "" || want === "any" || want === args[0];
@@ -366,7 +378,7 @@ function Passes(node: GraphNode, args: unknown[], controller: unknown): boolean 
 export class GraphRunner {
 	private readonly _subscriptions: (() => void)[] = [];
 
-	public constructor(document: UiDocument, graph: UiGraph) {
+	public constructor(document: UiDocument, graph: FUiGraph) {
 		for (const node of graph.Nodes) {
 			if (node.Kind === GraphNodeKind.Event && node.Type === VariableEvent) {
 				this.WatchVariableInternal(document, graph, node);
@@ -383,7 +395,7 @@ export class GraphRunner {
 	}
 
 	/** Runs the chain now and on every change of the variable, when the test holds (Vue, synchronously: no frame to wait). */
-	private WatchVariableInternal(document: UiDocument, graph: UiGraph, node: GraphNode): void {
+	private WatchVariableInternal(document: UiDocument, graph: FUiGraph, node: FGraphNode): void {
 		const name = node.Params["Variable"] as string;
 		const compare = (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
 		const kind = graph.Variables?.find((variable) => variable.Name === name)?.Kind;
@@ -405,7 +417,7 @@ export class GraphRunner {
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const Kinds: string[] = [GraphNodeKind.Event, GraphNodeKind.Action, GraphNodeKind.Group, GraphNodeKind.Output];
 
-function ReadNode(raw: unknown): GraphNode | null {
+function ReadNode(raw: unknown): FGraphNode | null {
 	if (!IsObject(raw) || typeof raw["Id"] !== "string" || !Kinds.includes(raw["Kind"] as string) || typeof raw["Type"] !== "string") return null;
 	if (raw["Kind"] === GraphNodeKind.Action && !ActionTypes.includes(raw["Type"] as ActionType)) return null;
 	if (raw["Kind"] === GraphNodeKind.Group && raw["Type"] !== "group") return null;
@@ -417,14 +429,14 @@ function ReadNode(raw: unknown): GraphNode | null {
 	return { Id: raw["Id"], Kind: raw["Kind"] as GraphNodeKind, Type: raw["Type"], X: raw["X"], Y: raw["Y"], Params: params };
 }
 
-function ReadVariables(raw: unknown[]): GraphVariable[] {
-	const out: GraphVariable[] = [];
+function ReadVariables(raw: unknown[]): FGraphVariable[] {
+	const out: FGraphVariable[] = [];
 	for (const item of raw) {
 		if (!IsObject(item) || typeof item["Name"] !== "string" || item["Name"] === "" || !VariableKinds.includes(item["Kind"] as VariableKind)) continue;
 		if (out.some((variable) => variable.Name === item["Name"])) continue;
 		const kind = item["Kind"] as VariableKind;
 		const value = item["Default"];
-		const variable: GraphVariable = { Name: item["Name"], Kind: kind, Default: Coerce(kind, typeof value === "number" || typeof value === "string" || typeof value === "boolean" ? value : "") };
+		const variable: FGraphVariable = { Name: item["Name"], Kind: kind, Default: Coerce(kind, typeof value === "number" || typeof value === "string" || typeof value === "boolean" ? value : "") };
 		if (typeof item["Widget"] === "string") variable.Widget = item["Widget"];
 		out.push(variable);
 	}
@@ -432,16 +444,16 @@ function ReadVariables(raw: unknown[]): GraphVariable[] {
 }
 
 /** Reads a graph from a layout file, keeping what is valid: unknown nodes, bad params and dangling links are dropped. */
-export function ParseGraph(raw: unknown): UiGraph {
+export function ParseGraph(raw: unknown): FUiGraph {
 	const record = IsObject(raw) ? raw : {};
-	const nodes = (Array.isArray(record["Nodes"]) ? record["Nodes"] : []).map(ReadNode).filter((n): n is GraphNode => n !== null);
+	const nodes = (Array.isArray(record["Nodes"]) ? record["Nodes"] : []).map(ReadNode).filter((n): n is FGraphNode => n !== null);
 	const ids = new Set(nodes.map((n) => n.Id));
 	const links = (Array.isArray(record["Links"]) ? record["Links"] : []).filter((l): l is Record<string, unknown> =>
 		IsObject(l) && typeof l["From"] === "string" && typeof l["To"] === "string" && ids.has(l["From"]) && ids.has(l["To"]));
-	const graph: UiGraph = {
+	const graph: FUiGraph = {
 		Nodes: nodes,
 		Links: links.map((l) => {
-			const link: GraphLink = { From: l["From"] as string, To: l["To"] as string };
+			const link: FGraphLink = { From: l["From"] as string, To: l["To"] as string };
 			if (typeof l["Pin"] === "string" && l["Pin"] !== "") link.Pin = l["Pin"];
 			return link;
 		}),

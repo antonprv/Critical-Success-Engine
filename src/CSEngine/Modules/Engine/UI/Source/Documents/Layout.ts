@@ -3,7 +3,7 @@
 
 import { ValidateSkin, type Skin } from "../Skins/Skin";
 import { AnchorModes, type AnchorMode } from "./Anchors";
-import { ParseGraph, type UiGraph } from "./Graph";
+import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
 import type { ChildTemplate } from "../Quasar/QuasarTypes";
 import { BuiltInWidgets, IsValidProp, WidgetType, type PropValue, type WidgetRegistry } from "./Widgets";
@@ -60,7 +60,7 @@ export interface UiLayout {
 	/** The look of this UI on top of the theme (sprites, colours, fonts per part and state); none = the theme as is. */
 	Skin?: Skin;
 	/** Node scripting: events and the actions they trigger (see Graph.ts). */
-	Graph?: UiGraph;
+	Graph?: FUiGraph;
 	/** false: the document takes every click, covering the game (a pause menu); absent: its empty places let clicks through. */
 	ClickThrough?: boolean;
 	/** Keyboard shortcuts while the document is shown: "Ctrl+S" presses the widget named (its click event, as a click). */

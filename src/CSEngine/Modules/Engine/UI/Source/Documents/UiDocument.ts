@@ -10,7 +10,7 @@ import type { WindowController } from "../Controls/WindowController";
 import { CancelableEvent, EventHub } from "../Core/EventHub";
 import { DialogResult } from "./DialogResult";
 import type { DialogService } from "./Dialogs";
-import { Coerce, GraphRunner, type GraphValue, type GraphVariable, type VariableKind } from "./Graph";
+import { Coerce, GraphRunner, type GraphValue, type FGraphVariable, type VariableKind } from "./Graph";
 import type { LayoutNode, UiLayout } from "./Layout";
 import type { UiScript, UiScriptRegistry } from "./UiScript";
 import { BuiltInWidgets, WidgetType, type WidgetRegistry } from "./Widgets";
@@ -117,7 +117,7 @@ export class UiDocument {
 	/** Bumped when panels are docked, so the view builds the tree again. */
 	public readonly Structure = reactive({ Revision: 0 });
 
-	private readonly _kinds = new Map<string, GraphVariable["Kind"]>();
+	private readonly _kinds = new Map<string, FGraphVariable["Kind"]>();
 	private readonly _widgets = new Map<string, UiWidget>();
 	private readonly _parents = new Map<string, string>();
 	private readonly _subscriptions: (() => void)[] = [];
@@ -168,7 +168,7 @@ export class UiDocument {
 	 * Declares a variable (a generated script does, for the graph it came from): its kind, its start value (the given
 	 * one, else its default), the widget it follows. A variable declared already is left as it is.
 	 */
-	public DeclareVariable(variable: GraphVariable, start?: GraphValue): void {
+	public DeclareVariable(variable: FGraphVariable, start?: GraphValue): void {
 		if (this._kinds.has(variable.Name)) return;
 		this._kinds.set(variable.Name, variable.Kind);
 		this.SetVariable(variable.Name, start ?? this.Variables[variable.Name] ?? variable.Default);
@@ -176,7 +176,7 @@ export class UiDocument {
 		if (controller) this._subscriptions.push(watch(() => WidgetValue(controller), (value) => this.SetVariable(variable.Name, value), { immediate: true, flush: "sync" }));
 	}
 
-	private DeclareVariablesInternal(variables: readonly GraphVariable[], initial: Readonly<Record<string, GraphValue>>): void {
+	private DeclareVariablesInternal(variables: readonly FGraphVariable[], initial: Readonly<Record<string, GraphValue>>): void {
 		for (const [name, value] of Object.entries(initial)) this.Variables[name] = value;
 		for (const variable of variables) this.DeclareVariable(variable);
 	}

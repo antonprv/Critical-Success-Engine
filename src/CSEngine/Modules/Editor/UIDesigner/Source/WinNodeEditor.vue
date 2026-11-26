@@ -4,7 +4,7 @@ import { computed, onUnmounted, ref } from "vue";
 import { UsePointerTracking } from "@cse/ui";
 import { DialogResult, DialogResults } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
-import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, VariableKind, VariableKinds, type ActionType, type GraphNode, type GraphParam, type GraphVariable } from "@cse/ui";
+import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, VariableKind, VariableKinds, type ActionType, type FGraphNode, type GraphParam, type FGraphVariable } from "@cse/ui";
 import { WidgetType, type WidgetRegistry } from "@cse/ui";
 /** The node scripting canvas: events and actions as cards, linked output to input. */
 const props = defineProps<{ designer: DesignerController; widgets: WidgetRegistry; }>();
@@ -31,10 +31,10 @@ const EventsOf = (name: GraphParam | undefined): string[] => {
 };
 
 const variables = computed(() => graph.value.Variables ?? []);
-const IsVariableEvent = (node: GraphNode): boolean => node.Kind === GraphNodeKind.Event && node.Type === VariableEvent;
-const CompareOf = (node: GraphNode): Compare => (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
+const IsVariableEvent = (node: FGraphNode): boolean => node.Kind === GraphNodeKind.Event && node.Type === VariableEvent;
+const CompareOf = (node: FGraphNode): Compare => (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
 
-function Title(node: GraphNode): string {
+function Title(node: FGraphNode): string {
 	if (node.Kind === GraphNodeKind.Group) return String(node.Params["Title"] || "Group");
 	if (node.Kind === GraphNodeKind.Output) return node.Type;
 	if (IsVariableEvent(node)) {
@@ -77,12 +77,12 @@ function AddAction(event: Event): void {
 //#region variables
 
 /** A rename that is refused (a bad or taken name) puts the old name back in the field. */
-function OnVariableName(variable: GraphVariable, event: Event): void {
+function OnVariableName(variable: FGraphVariable, event: Event): void {
 	const input = event.target as HTMLInputElement;
 	if (!props.designer.RenameGraphVariable(variable.Name, input.value)) input.value = variable.Name;
 }
 
-function OnVariableDefault(variable: GraphVariable, event: Event): void {
+function OnVariableDefault(variable: FGraphVariable, event: Event): void {
 	const input = event.target as HTMLInputElement;
 	props.designer.SetGraphVariable(variable.Name, { Default: variable.Kind === VariableKind.Boolean ? input.checked : input.value });
 }
@@ -93,7 +93,7 @@ function OnVariableDefault(variable: GraphVariable, event: Event): void {
 
 const Value = (event: Event): string => (event.target as HTMLInputElement).value;
 
-function OnEventWidget(node: GraphNode, event: Event): void {
+function OnEventWidget(node: FGraphNode, event: Event): void {
 	const widget = Value(event);
 	// A choice condition names an option of the widget it was set for; checked/unchecked means the same on any check box.
 	const keepsCondition = TypeOf(node.Params["Widget"]) === WidgetType.CheckBox && TypeOf(widget) === WidgetType.CheckBox;
@@ -103,20 +103,20 @@ function OnEventWidget(node: GraphNode, event: Event): void {
 }
 
 /** A condition names a state of the widget, so it only makes sense for the change event. */
-function OnEventType(node: GraphNode, event: Event): void {
+function OnEventType(node: FGraphNode, event: Event): void {
 	props.designer.SetGraphNodeType(node.Id, Value(event));
 	if (Value(event) !== "change") props.designer.SetGraphParam(node.Id, "When", undefined);
 }
 
-const HasCondition = (node: GraphNode): boolean => TypeOf(node.Params["Widget"]) === WidgetType.CheckBox && node.Type === "change";
+const HasCondition = (node: FGraphNode): boolean => TypeOf(node.Params["Widget"]) === WidgetType.CheckBox && node.Type === "change";
 
 const IsChoice = (type: string | undefined): boolean => type === WidgetType.ComboBox || type === WidgetType.RadioGroup;
 /** Combo boxes and radio buttons: a different branch can run for each option that becomes the active one. */
-const HasChoiceCondition = (node: GraphNode): boolean => IsChoice(TypeOf(node.Params["Widget"])) && node.Type === "change";
+const HasChoiceCondition = (node: FGraphNode): boolean => IsChoice(TypeOf(node.Params["Widget"])) && node.Type === "change";
 // Only asked under HasChoiceCondition: the widget exists and is a combo box or a radio group, which always have Options.
 const OptionsOf = (name: GraphParam | undefined): string[] => live.value.find((n) => n.Name === name)!.Props["Options"] as string[];
 /** The option the node's condition names, when the widget no longer has it (its items were removed). */
-const MissingOption = (node: GraphNode): number | null => {
+const MissingOption = (node: FGraphNode): number | null => {
 	const index = ChoiceIndex(node.Params["When"]);
 	return index !== null && index >= OptionsOf(node.Params["Widget"]).length ? index : null;
 };
@@ -133,8 +133,8 @@ const query = ref("");
 const menu = ref<{ X: number; Y: number; Node?: string; } | null>(null);
 const marquee = ref<{ left: number; top: number; width: number; height: number; }>();
 
-const MembersOf = (node: GraphNode): string[] => GroupMembers(node);
-const OutputsOf = (node: GraphNode): string[] => GroupOutputs(node);
+const MembersOf = (node: FGraphNode): string[] => GroupMembers(node);
+const OutputsOf = (node: FGraphNode): string[] => GroupOutputs(node);
 const Inside = (id: string): boolean => graph.value.Nodes.some((node) => node.Kind === GraphNodeKind.Group && MembersOf(node).includes(id));
 const shown = computed(() => graph.value.Nodes.filter((node) => {
 	if (opened.value) {
@@ -234,11 +234,11 @@ function Place(choice: Choice): void {
 	menu.value = null;
 }
 
-const OutPort = (node: GraphNode, pin?: string) => {
+const OutPort = (node: FGraphNode, pin?: string) => {
 	const index = pin === undefined ? 0 : Math.max(0, OutputsOf(node).indexOf(pin));
 	return { X: node.X + NodeWidth, Y: node.Y + PortY + index * 18 };
 };
-const InPort = (node: GraphNode) => ({ X: node.X, Y: node.Y + PortY });
+const InPort = (node: FGraphNode) => ({ X: node.X, Y: node.Y + PortY });
 const Curve = (a: { X: number; Y: number; }, b: { X: number; Y: number; }) => `M ${a.X} ${a.Y} C ${a.X + 60} ${a.Y}, ${b.X - 60} ${b.Y}, ${b.X} ${b.Y}`;
 
 const links = computed(() => {
@@ -256,7 +256,7 @@ function Local(event: MouseEvent): { X: number; Y: number; } {
 }
 
 /** From an output port: a link follows the pointer until it is released on an input port. */
-function OnPortOut(node: GraphNode, event: PointerEvent, pin?: string): void {
+function OnPortOut(node: FGraphNode, event: PointerEvent, pin?: string): void {
 	if (event.button !== 0) return;
 	event.preventDefault();
 	pending.value = { From: node.Id, Pin: pin, ...Local(event) };
@@ -264,11 +264,11 @@ function OnPortOut(node: GraphNode, event: PointerEvent, pin?: string): void {
 	track((move) => { pending.value = { From: from, Pin: pin, ...Local(move) }; }, () => { pending.value = null; });
 }
 
-function OnPortIn(node: GraphNode): void {
+function OnPortIn(node: FGraphNode): void {
 	if (pending.value) props.designer.Connect(pending.value.From, node.Id, pending.value.Pin);
 }
 
-function OnHeaderPointerDown(node: GraphNode, event: PointerEvent): void {
+function OnHeaderPointerDown(node: FGraphNode, event: PointerEvent): void {
 	if (event.button !== 0) return;
 	event.preventDefault();
 	canvas.value?.focus({ preventScroll: true });

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Coerce, GraphNodeKind, GroupMembers, VariableKind, type GraphLink, type GraphNode, type GraphParam, type GraphValue, type GraphVariable, type UiGraph } from "@cse/ui";
+import { Coerce, GraphNodeKind, GroupMembers, VariableKind, type FGraphLink, type FGraphNode, type GraphParam, type GraphValue, type FGraphVariable, type FUiGraph } from "@cse/ui";
 
 /** The params of graph nodes that name a widget. */
 const WidgetParams = ["Widget", "Check"];
@@ -14,13 +14,13 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
  */
 export class DesignerGraph {
 	public constructor(
-		private readonly _ensure: () => UiGraph,
-		private readonly _peek: () => UiGraph | undefined,
+		private readonly _ensure: () => FUiGraph,
+		private readonly _peek: () => FUiGraph | undefined,
 		private readonly _mutate: (change: () => void) => void,
 		private readonly _snap: (value: number) => number,
 	) {}
 
-	private NodeInternal(id: string): GraphNode | undefined {
+	private NodeInternal(id: string): FGraphNode | undefined {
 		return this._peek()?.Nodes.find((node) => node.Id === id);
 	}
 
@@ -31,16 +31,16 @@ export class DesignerGraph {
 		return `n${n}`;
 	}
 
-	private VariableInternal(name: string): GraphVariable | undefined {
+	private VariableInternal(name: string): FGraphVariable | undefined {
 		return this._peek()?.Variables?.find((variable) => variable.Name === name);
 	}
 
 	/** Adds an event or action node at a free id. */
-	public AddGraphNode(kind: GraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): GraphNode {
+	public AddGraphNode(kind: GraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): FGraphNode {
 		const used = new Set(this._peek()?.Nodes.map((node) => node.Id));
 		let n = 1;
 		while (used.has(`n${n}`)) n++;
-		const node: GraphNode = { Id: `n${n}`, Kind: kind, Type: type, X: this._snap(x), Y: this._snap(y), Params: { ...params } };
+		const node: FGraphNode = { Id: `n${n}`, Kind: kind, Type: type, X: this._snap(x), Y: this._snap(y), Params: { ...params } };
 		this._mutate(() => this._ensure().Nodes.push(node));
 		return node;
 	}
@@ -78,7 +78,7 @@ export class DesignerGraph {
 		if (!source || !target || target.Kind === GraphNodeKind.Event || from === to) return false;
 		if (this._ensure().Links.some((link) => link.From === from && link.To === to && (link.Pin ?? "") === (pin ?? ""))) return false;
 		this._mutate(() => {
-			const link: GraphLink = { From: from, To: to };
+			const link: FGraphLink = { From: from, To: to };
 			if (pin) link.Pin = pin;
 			this._ensure().Links.push(link);
 		});
@@ -86,8 +86,8 @@ export class DesignerGraph {
 	}
 
 	/** An empty group, with its Then output, at a point on the graph. */
-	public CreateGroup(x: number, y: number): GraphNode {
-		let group!: GraphNode;
+	public CreateGroup(x: number, y: number): FGraphNode {
+		let group!: FGraphNode;
 		this._mutate(() => {
 			group = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Group, Type: "group", X: this._snap(x), Y: this._snap(y), Params: { Title: "Group", Members: "", Outputs: "Then" } };
 			this._ensure().Nodes.push(group, { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } });
@@ -96,14 +96,14 @@ export class DesignerGraph {
 	}
 
 	/** Collapses the given nodes into one group with a Then output. Links that crossed the boundary leave that output or enter the group. */
-	public GroupNodes(ids: readonly string[], x: number, y: number): GraphNode | null {
-		const chosen = ids.map((id) => this.NodeInternal(id)).filter((node): node is GraphNode => node !== undefined && node.Kind !== GraphNodeKind.Group && node.Kind !== GraphNodeKind.Output);
+	public GroupNodes(ids: readonly string[], x: number, y: number): FGraphNode | null {
+		const chosen = ids.map((id) => this.NodeInternal(id)).filter((node): node is FGraphNode => node !== undefined && node.Kind !== GraphNodeKind.Group && node.Kind !== GraphNodeKind.Output);
 		if (chosen.length === 0) return null;
 		const set = new Set(chosen.map((node) => node.Id));
-		let group!: GraphNode;
+		let group!: FGraphNode;
 		this._mutate(() => {
 			group = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Group, Type: "group", X: this._snap(x), Y: this._snap(y), Params: { Title: "Group", Members: chosen.map((node) => node.Id).join(","), Outputs: "Then" } };
-			const output: GraphNode = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } };
+			const output: FGraphNode = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } };
 			this._ensure().Nodes.push(group, output);
 			for (const link of [...this._ensure().Links]) {
 				const fromIn = set.has(link.From);
@@ -119,14 +119,14 @@ export class DesignerGraph {
 	}
 
 	/** Adds a named output to a group, and the output node inside it. */
-	public AddGroupOutput(id: string): GraphNode | null {
+	public AddGroupOutput(id: string): FGraphNode | null {
 		const group = this.NodeInternal(id);
 		if (!group || group.Kind !== GraphNodeKind.Group) return null;
 		const names = (group.Params["Outputs"] as string).split(",").map((name) => name.trim()).filter((name) => name !== "");
 		let index = names.length + 1;
 		let name = `Out ${index}`;
 		while (names.includes(name)) name = `Out ${++index}`;
-		let output!: GraphNode;
+		let output!: FGraphNode;
 		this._mutate(() => {
 			group.Params["Outputs"] = [...names, name].join(",");
 			output = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: name, X: this._snap(group.X + 240), Y: this._snap(group.Y + names.length * 40), Params: { Group: group.Id } };
@@ -161,10 +161,10 @@ export class DesignerGraph {
 	}
 
 	/** Adds a variable at a free name (Variable1, Variable2...), starting at its kind's empty value. */
-	public AddGraphVariable(kind: VariableKind = VariableKind.Number): GraphVariable {
+	public AddGraphVariable(kind: VariableKind = VariableKind.Number): FGraphVariable {
 		let n = 1;
 		while (this.VariableInternal(`Variable${n}`)) n++;
-		const variable: GraphVariable = { Name: `Variable${n}`, Kind: kind, Default: Coerce(kind, "") };
+		const variable: FGraphVariable = { Name: `Variable${n}`, Kind: kind, Default: Coerce(kind, "") };
 		this._mutate(() => (this._ensure().Variables ??= []).push(variable));
 		return variable;
 	}

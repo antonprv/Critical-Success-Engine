@@ -6,7 +6,7 @@ import { EventHub } from "@cse/ui";
 import { PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
 import type { KeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
-import { VariableKind, type GraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type GraphVariable } from "@cse/ui";
+import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type LayoutNode, type PropValue, type UiLayout } from "@cse/ui";
 import { BuiltInWidgets, type WidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
@@ -222,7 +222,7 @@ export class DesignerController {
 	}
 
 	/** Adds an event or action node to the layout's graph, at a free id. */
-	public AddGraphNode(kind: GraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): GraphNode {
+	public AddGraphNode(kind: GraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): FGraphNode {
 		return this.GraphEditsInternal().AddGraphNode(kind, type, x, y, params);
 	}
 
@@ -246,17 +246,17 @@ export class DesignerController {
 	}
 
 	/** An empty group, with its Then output, at a point on the graph. */
-	public CreateGroup(x: number, y: number): GraphNode {
+	public CreateGroup(x: number, y: number): FGraphNode {
 		return this.GraphEditsInternal().CreateGroup(x, y);
 	}
 
 	/** Collapses the given nodes into one group with a Then output. Links that crossed the boundary leave that output or enter the group. */
-	public GroupNodes(ids: readonly string[], x: number, y: number): GraphNode | null {
+	public GroupNodes(ids: readonly string[], x: number, y: number): FGraphNode | null {
 		return this.GraphEditsInternal().GroupNodes(ids, x, y);
 	}
 
 	/** Adds a named output to a group, and the output node inside it. */
-	public AddGroupOutput(id: string): GraphNode | null {
+	public AddGroupOutput(id: string): FGraphNode | null {
 		return this.GraphEditsInternal().AddGroupOutput(id);
 	}
 
@@ -272,7 +272,7 @@ export class DesignerController {
 	//#region graph variables
 
 	/** Adds a variable at a free name (Variable1, Variable2...), starting at its kind's empty value. */
-	public AddGraphVariable(kind: VariableKind = VariableKind.Number): GraphVariable {
+	public AddGraphVariable(kind: VariableKind = VariableKind.Number): FGraphVariable {
 		return this.GraphEditsInternal().AddGraphVariable(kind);
 	}
 

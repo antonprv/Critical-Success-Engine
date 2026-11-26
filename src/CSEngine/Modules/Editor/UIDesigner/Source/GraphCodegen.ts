@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ActionType, Chain, CheckCondition, ChoiceIndex, Coerce, Compare, GraphNodeKind, VariableEvent, WidgetType, type GraphNode, type GraphParam, type UiGraph, type UiLayout, type LayoutNode } from "@cse/ui";
+import { ActionType, Chain, CheckCondition, ChoiceIndex, Coerce, Compare, GraphNodeKind, VariableEvent, WidgetType, type FGraphNode, type GraphParam, type FUiGraph, type UiLayout, type LayoutNode } from "@cse/ui";
 
 /** Turns a layout's node graph into a UiScript class doing exactly what the graph does (editor tooling). */
 
@@ -9,10 +9,10 @@ import { ActionType, Chain, CheckCondition, ChoiceIndex, Coerce, Compare, GraphN
 const Str = (value: GraphParam | number | undefined): string => JSON.stringify(value);
 /** A text param: as it is, or formatted when it shows variables ({Name}). */
 const Text = (value: GraphParam | undefined): string => (typeof value === "string" && value.includes("{") ? `this.Format(${Str(value)})` : Str(value));
-const KindOf = (graph: UiGraph, name: GraphParam | undefined) => graph.Variables?.find((variable) => variable.Name === name)?.Kind;
+const KindOf = (graph: FUiGraph, name: GraphParam | undefined) => graph.Variables?.find((variable) => variable.Name === name)?.Kind;
 
 /** A value for a variable: read as its kind here, unless it shows variables (then the script reads it when it runs). */
-function Value(graph: UiGraph, name: GraphParam | undefined, text: GraphParam | undefined): string {
+function Value(graph: FUiGraph, name: GraphParam | undefined, text: GraphParam | undefined): string {
 	const value = String(text ?? "");
 	return value.includes("{") ? Str(value) : Str(Coerce(KindOf(graph, name), value));
 }
@@ -25,7 +25,7 @@ function Amount(text: GraphParam | undefined): string {
 	return String(Number.isFinite(number) ? number : 0);
 }
 
-function Statement(graph: UiGraph, node: GraphNode): string {
+function Statement(graph: FUiGraph, node: FGraphNode): string {
 	const p = node.Params;
 	switch (node.Type as ActionType) {
 		case ActionType.EnabledFollowsCheck: return `this.EnabledFollowsCheck(${Str(p["Widget"])}, ${Str(p["Check"])}, ${p["Invert"] === true});`;
@@ -60,7 +60,7 @@ function FindNode(node: LayoutNode, name: string): LayoutNode | undefined {
 }
 
 /** A variable event: OnVariable, with the event's test (none for any change). */
-function VariableHandler(graph: UiGraph, node: GraphNode, body: string[]): string {
+function VariableHandler(graph: FUiGraph, node: FGraphNode, body: string[]): string {
 	const name = node.Params["Variable"];
 	const compare = (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
 	const text = String(node.Params["Value"] ?? "");
