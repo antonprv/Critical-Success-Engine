@@ -14,13 +14,13 @@ using System.Numerics;
 namespace CSEngine.Bridge
 {
 	/// <summary>Runs a call from the other side on an implementation: reads the arguments, writes the result.</summary>
-	public delegate void Dispatcher<in T>( T target, int method, ref SlotReader args, SlotWriter result );
+	public delegate void Dispatcher<in TContract>( TContract target, int method, ref SlotReader args, SlotWriter result );
 
 	/// <summary>
 	/// Runs a fast call from the other side (a method taking and giving only numbers and booleans): the arguments as
 	/// doubles in place, the result as one. False: the method takes no fast call.
 	/// </summary>
-	public delegate bool FastDispatcher<in T>( T target, int method, ReadOnlySpan<double> args, out double result );
+	public delegate bool FastDispatcher<in TContract>( TContract target, int method, ReadOnlySpan<double> args, out double result );
 
 	/// <summary>A failed call across: the other side's error, or a contract nothing implements.</summary>
 	public sealed class BridgeException : Exception
@@ -41,20 +41,20 @@ namespace CSEngine.Bridge
 		/// Registers a contract: its name, how to call the other side, how to run the other side's calls (and its fast
 		/// ones, when it has methods of numbers alone).
 		/// </summary>
-		public static void Register<T>( string name, Func<RemoteTarget, T> proxy, Dispatcher<T> dispatch, FastDispatcher<T>? fast = null ) where T : class
+		public static void Register<TContract>( string name, Func<RemoteTarget, TContract> proxy, Dispatcher<TContract> dispatch, FastDispatcher<TContract>? fast = null ) where TContract : class
 		{
 			FastDispatcher<object>? fastObject = fast is null
 				? null
-				: ( object target, int method, ReadOnlySpan<double> args, out double result ) => fast( (T)target, method, args, out result );
-			CSBridgeContract contract = new( name, typeof( T ), target => proxy( target ),
-				( object target, int method, ref SlotReader args, SlotWriter result ) => dispatch( (T)target, method, ref args, result ),
+				: ( object target, int method, ReadOnlySpan<double> args, out double result ) => fast( (TContract)target, method, args, out result );
+			CSBridgeContract contract = new( name, typeof( TContract ), target => proxy( target ),
+				( object target, int method, ref SlotReader args, SlotWriter result ) => dispatch( (TContract)target, method, ref args, result ),
 				fastObject );
 			if ( _byId.TryGetValue( contract.Id, out CSBridgeContract? same ) && same.Name != name )
 			{
 				throw new BridgeException( $"The contracts {same.Name} and {name} have the same id: rename one" );
 			}
 			_byName[ name ] = contract;
-			_byType[ typeof( T ) ] = contract;
+			_byType[ typeof( TContract ) ] = contract;
 			_byId[ contract.Id ] = contract;
 		}
 
@@ -141,12 +141,12 @@ namespace CSEngine.Bridge
 	/// <summary>Helpers of the generated code: how values cross.</summary>
 	public static class Wire
 	{
-		public delegate T Reader<out T>( ref SlotReader reader );
+		public delegate TValue Reader<out TValue>( ref SlotReader reader );
 
 		/// <summary>An array: its count, then its items.</summary>
-		public static T[] ReadArray<T>( ref SlotReader reader, Reader<T> read )
+		public static TValue[] ReadArray<TValue>( ref SlotReader reader, Reader<TValue> read )
 		{
-			T[] items = new T[ reader.Int() ];
+			TValue[] items = new TValue[ reader.Int() ];
 			for ( int i = 0; i < items.Length; i++ )
 			{
 				items[ i ] = read( ref reader );
