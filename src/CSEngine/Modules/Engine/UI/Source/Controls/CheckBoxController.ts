@@ -41,7 +41,7 @@ export class CheckBoxController extends ControlBase<CheckBoxEvents> {
 		if (this._state === state) return;
 		const previous = this._state;
 		this._state = state;
-		this.Emit("change", state, previous);
+		this.EmitProtected("change", state, previous);
 	}
 
 	/** What a click does: Unchecked -> Checked -> (Indeterminate if three-state) -> Unchecked. */

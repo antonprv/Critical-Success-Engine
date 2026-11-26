@@ -129,7 +129,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		if (x === this._x && y === this._y) return;
 		this._x = x;
 		this._y = y;
-		this.Emit("move", x, y);
+		this.EmitProtected("move", x, y);
 	}
 
 	public SetSize(width: number, height: number): void {
@@ -138,7 +138,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 		if (w === this._width && h === this._height) return;
 		this._width = w;
 		this._height = h;
-		this.Emit("resize", w, h);
+		this.EmitProtected("resize", w, h);
 	}
 
 	private SetBoundsInternal(bounds: Bounds): void {
@@ -183,25 +183,25 @@ export class WindowController extends ControlBase<WindowEvents> {
 
 	private SetStateInternal(state: WindowState): void {
 		this._state = state;
-		this.Emit("state-change", state);
+		this.EmitProtected("state-change", state);
 	}
 
 	/** Asks subscribers first ("closing" can be canceled); returns whether the window closed. */
 	public RequestClose(): boolean {
 		if (!this.Closable || this._closed) return false;
 		const closing = new CancelableEvent();
-		this.Emit("closing", closing);
+		this.EmitProtected("closing", closing);
 		if (closing.Canceled) return false;
 		this._closed = true;
-		this.Emit("close");
+		this.EmitProtected("close");
 		return true;
 	}
 
 	/** Closes just this window with a dialog result: hides it (Show brings it back) and reports the result. */
 	public CloseWith(result: string): void {
 		this.SetVisible(false);
-		this.Emit("dialog-result", result);
-		this.Emit("close");
+		this.EmitProtected("dialog-result", result);
+		this.EmitProtected("close");
 	}
 
 	/** Shows a window again after its close box or its menu entry hid it. */
@@ -213,14 +213,14 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public SetChrome(preview: string, size: number): void {
 		this.Preview = preview;
 		this.Size = size;
-		this.Emit("chrome", preview, size);
+		this.EmitProtected("chrome", preview, size);
 	}
 
 	/** Set by the WindowManager. */
 	public SetActive(active: boolean): void {
 		if (this._active === active) return;
 		this._active = active;
-		this.Emit(active ? "activate" : "deactivate");
+		this.EmitProtected(active ? "activate" : "deactivate");
 	}
 
 	//#endregion
@@ -230,7 +230,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public BeginDrag(pointerX: number, pointerY: number): void {
 		if (this._state !== WindowState.Normal) return;
 		this._drag = { OffsetX: pointerX - this._x, OffsetY: pointerY - this._y };
-		this.Emit("drag-start");
+		this.EmitProtected("drag-start");
 	}
 
 	public DragTo(pointerX: number, pointerY: number): void {
@@ -241,7 +241,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public EndDrag(): void {
 		if (!this._drag) return;
 		this._drag = null;
-		this.Emit("drag-end");
+		this.EmitProtected("drag-end");
 	}
 
 	//#endregion
@@ -251,7 +251,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public BeginResize(edge: ResizeEdge, pointerX: number, pointerY: number): void {
 		if (!this.Resizable || this._state !== WindowState.Normal) return;
 		this._resize = { Edge: edge, StartX: pointerX, StartY: pointerY, Start: { X: this._x, Y: this._y, Width: this._width, Height: this._height } };
-		this.Emit("resize-start");
+		this.EmitProtected("resize-start");
 	}
 
 	public ResizeTo(pointerX: number, pointerY: number): void {
@@ -265,7 +265,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	public EndResize(): void {
 		if (!this._resize) return;
 		this._resize = null;
-		this.Emit("resize-end");
+		this.EmitProtected("resize-end");
 	}
 
 	//#endregion

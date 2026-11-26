@@ -66,14 +66,14 @@ export class MenuController extends ControlBase<MenuEvents> {
 		if (!top?.Items || top.Disabled) return;
 		this._openPath = [id];
 		this._highlighted = null;
-		this.Emit("open-change", this._openPath);
+		this.EmitProtected("open-change", this._openPath);
 	}
 
 	public Close(): void {
 		if (this._openPath.length === 0) return;
 		this._openPath = [];
 		this._highlighted = null;
-		this.Emit("open-change", this._openPath);
+		this.EmitProtected("open-change", this._openPath);
 	}
 
 	/** Chooses an item: toggles it if checkable, reports it, closes the menu. Submenu items open instead. */
@@ -86,9 +86,9 @@ export class MenuController extends ControlBase<MenuEvents> {
 		}
 		if (item.Checkable) {
 			item.Checked = !item.Checked;
-			this.Emit("check-change", item, item.Checked);
+			this.EmitProtected("check-change", item, item.Checked);
 		}
-		this.Emit("invoke", item);
+		this.EmitProtected("invoke", item);
 		this.Close();
 	}
 
@@ -158,7 +158,7 @@ export class MenuController extends ControlBase<MenuEvents> {
 	private SetOpenPathInternal(nextPath: string[]): void {
 		const unchanged = nextPath.length === this._openPath.length && nextPath.every((id, index) => id === this._openPath[index]);
 		this._openPath = nextPath;
-		if (!unchanged) this.Emit("open-change", this._openPath);
+		if (!unchanged) this.EmitProtected("open-change", this._openPath);
 	}
 
 	private Right(): void {
@@ -177,7 +177,7 @@ export class MenuController extends ControlBase<MenuEvents> {
 		if (this._openPath.length > 1) {
 			this._highlighted = this._openPath.at(-1)!;
 			this._openPath = this._openPath.slice(0, -1);
-			this.Emit("open-change", this._openPath);
+			this.EmitProtected("open-change", this._openPath);
 		} else {
 			this.Close();
 		}

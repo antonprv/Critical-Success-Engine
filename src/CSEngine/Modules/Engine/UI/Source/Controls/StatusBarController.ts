@@ -27,6 +27,6 @@ export class StatusBarController extends ControlBase<StatusBarEvents> {
 		const panel = this.Panels[index];
 		if (!panel || panel.Text === text) return;
 		panel.Text = text;
-		this.Emit("change", index, text);
+		this.EmitProtected("change", index, text);
 	}
 }

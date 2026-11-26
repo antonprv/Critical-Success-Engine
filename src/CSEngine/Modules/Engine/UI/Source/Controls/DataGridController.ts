@@ -213,7 +213,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 			this.SortOrder = SortOrder.Ascending;
 		} else this.SortOrder = this.SortOrder === SortOrder.Ascending ? SortOrder.Descending : SortOrder.None;
 		if (this.SortOrder === SortOrder.None) this.SortKey = null;
-		this.Emit("sort-change", this.SortKey, this.SortOrder);
+		this.EmitProtected("sort-change", this.SortKey, this.SortOrder);
 	}
 
 	//#region selection
@@ -243,7 +243,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 	private SetSelectionInternal(ids: string[]): void {
 		if (ids.length === this._selected.length && ids.every((id, i) => id === this._selected[i])) return;
 		this._selected = ids;
-		this.Emit("selection-change", [...ids]);
+		this.EmitProtected("selection-change", [...ids]);
 	}
 
 	//#endregion
@@ -263,7 +263,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 
 	/** A double click: an editable cell is edited, any other cell opens its row ("activate"). */
 	public DoubleClick(id: string, key: string): void {
-		if (!this.BeginEdit(id, key) && this.Enabled) this.Emit("activate", id);
+		if (!this.BeginEdit(id, key) && this.Enabled) this.EmitProtected("activate", id);
 	}
 
 	/** Enter, Tab, the box losing focus: the new text is reported (nothing when it didn't change). */
@@ -272,11 +272,11 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 		if (editing === null) return;
 		this.Editing = null;
 		if (editing.Id === NewRowId) {
-			if (this.Draft !== "") this.Emit("row-add", editing.Key, this.Draft);
+			if (this.Draft !== "") this.EmitProtected("row-add", editing.Key, this.Draft);
 			return;
 		}
 		const row = this.Rows.find((r) => r.Id === editing.Id);
-		if (row && (row.Cells[editing.Key] ?? "") !== this.Draft) this.Emit("cell-edit", editing.Id, editing.Key, this.Draft);
+		if (row && (row.Cells[editing.Key] ?? "") !== this.Draft) this.EmitProtected("cell-edit", editing.Id, editing.Key, this.Draft);
 	}
 
 	public CancelEdit(): void {
@@ -321,12 +321,12 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 			case "Home": this.MoveToInternal(modifiers.Ctrl ? 0 : null, 0, modifiers.Shift); break;
 			case "End": this.MoveToInternal(modifiers.Ctrl ? rows.length - 1 : null, this.Columns.length - 1, modifiers.Shift); break;
 			case "F2": this.BeginEdit(); break;
-			case "Enter": case "NumpadEnter": if (!this.BeginEdit() && this._focus) this.Emit("activate", this._focus.Id); break;
-			case "Delete": if (this._selected.length > 0) this.Emit("delete-rows", [...this._selected]); break;
+			case "Enter": case "NumpadEnter": if (!this.BeginEdit() && this._focus) this.EmitProtected("activate", this._focus.Id); break;
+			case "Delete": if (this._selected.length > 0) this.EmitProtected("delete-rows", [...this._selected]); break;
 			case "KeyA": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.SelectAll(); break;
-			case "KeyC": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); if (this._selected.length > 0) this.Emit("copy", this.CopyText(), [...this._selected]); break;
-			case "KeyZ": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.Emit(modifiers.Shift ? "redo" : "undo"); break;
-			case "KeyY": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.Emit("redo"); break;
+			case "KeyC": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); if (this._selected.length > 0) this.EmitProtected("copy", this.CopyText(), [...this._selected]); break;
+			case "KeyZ": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.EmitProtected(modifiers.Shift ? "redo" : "undo"); break;
+			case "KeyY": if (!modifiers.Ctrl) return this.TypeIntoInternal(key); this.EmitProtected("redo"); break;
 			default: return this.TypeIntoInternal(key, modifiers.Ctrl === true);
 		}
 		if (this._focus) this.ScrollIntoView(this._focus.Id);
@@ -336,7 +336,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 	/** Ctrl+V's text (the view reads the clipboard): pasted at the focused cell. */
 	public Paste(text: string): void {
 		if (!this.Enabled || this._focus === null) return;
-		this.Emit("paste", text, this._focus.Id, this._focus.Key);
+		this.EmitProtected("paste", text, this._focus.Id, this._focus.Key);
 	}
 
 	/** A printable key on a cell starts editing it with that character (as a spreadsheet does). */

@@ -39,7 +39,7 @@ export class SpinnerController extends ControlBase<SpinnerEvents> {
 		const next = this.ClampInternal(value);
 		if (next === this._value) return;
 		this._value = next;
-		this.Emit("change", next);
+		this.EmitProtected("change", next);
 	}
 
 	public Increment(): void {

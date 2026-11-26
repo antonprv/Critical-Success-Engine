@@ -95,7 +95,7 @@ export class MessageBoxController extends ControlBase<MessageBoxEvents> {
 	public Choose(result: MessageBoxResult): void {
 		if (this.Closed || !this.Results.includes(result)) return;
 		this._result = result;
-		this.Emit("close", result);
+		this.EmitProtected("close", result);
 	}
 
 	/** Enter presses the default button. Escape is Cancel, or OK on a box with only OK; Yes/No boxes ignore it. */

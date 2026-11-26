@@ -47,7 +47,7 @@ export class TooltipController extends ControlBase<TooltipEvents> {
 
 	private Show(): void {
 		this._shown = true;
-		this.Emit("show");
+		this.EmitProtected("show");
 		this._timer = setTimeout(() => this.Hide(), this.AutoPopDelay);
 	}
 
@@ -55,6 +55,6 @@ export class TooltipController extends ControlBase<TooltipEvents> {
 		clearTimeout(this._timer);
 		if (!this._shown) return;
 		this._shown = false;
-		this.Emit("hide");
+		this.EmitProtected("hide");
 	}
 }

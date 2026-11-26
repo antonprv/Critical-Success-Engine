@@ -50,7 +50,7 @@ export class TextBoxController extends ControlBase<TextBoxEvents> {
 		if (next === this._value) return;
 		const previous = this._value;
 		this._value = next;
-		this.Emit("change", next, previous);
+		this.EmitProtected("change", next, previous);
 	}
 
 	/** What the user typed: the whole new text of the box. The caret goes to its end. */
@@ -67,7 +67,7 @@ export class TextBoxController extends ControlBase<TextBoxEvents> {
 		if (from === this._selectionStart && to === this._selectionEnd) return;
 		this._selectionStart = from;
 		this._selectionEnd = to;
-		this.Emit("select", from, to);
+		this.EmitProtected("select", from, to);
 	}
 
 	public SelectAll(): void {

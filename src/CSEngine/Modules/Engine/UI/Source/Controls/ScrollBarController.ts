@@ -48,7 +48,7 @@ export class ScrollBarController extends ControlBase<ScrollBarEvents> {
 		const next = this.ClampInternal(value);
 		if (next === this._value) return;
 		this._value = next;
-		this.Emit("scroll", next);
+		this.EmitProtected("scroll", next);
 	}
 
 	public LineUp(): void { this.ScrollByInternal(-this.SmallChange); }

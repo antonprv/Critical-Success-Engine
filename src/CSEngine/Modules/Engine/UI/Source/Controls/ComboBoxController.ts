@@ -46,7 +46,7 @@ export class ComboBoxController<T> extends ControlBase<ComboBoxEvents<T>> {
 	public Close(): void {
 		if (!this._open) return;
 		this._open = false;
-		this.Emit("open-change", false);
+		this.EmitProtected("open-change", false);
 	}
 
 	/** Picks an item of the open list: selects it and closes the list. */
@@ -104,12 +104,12 @@ export class ComboBoxController<T> extends ControlBase<ComboBoxEvents<T>> {
 	private OpenListInternal(): void {
 		this._open = true;
 		this._highlightedIndex = this._selectedIndex >= 0 ? this._selectedIndex : FMath.Min(0, this.Options.length - 1);
-		this.Emit("open-change", true);
+		this.EmitProtected("open-change", true);
 	}
 
 	private SelectIndexInternal(index: number): void {
 		if (index === this._selectedIndex || this.Options[index]?.Disabled) return;
 		this._selectedIndex = index;
-		this.Emit("change", index, this.Options[index]!.Value);
+		this.EmitProtected("change", index, this.Options[index]!.Value);
 	}
 }

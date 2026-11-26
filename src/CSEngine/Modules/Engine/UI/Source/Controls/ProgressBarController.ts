@@ -62,8 +62,8 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 		const clamped = this.ClampInternal(value);
 		if (clamped === this._value) return;
 		this._value = clamped;
-		this.Emit("change", clamped);
-		if (clamped === this.Max) this.Emit("complete");
+		this.EmitProtected("change", clamped);
+		if (clamped === this.Max) this.EmitProtected("complete");
 	}
 
 	public Step(): void {
@@ -73,13 +73,13 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 	public SetMarquee(marquee: boolean): void {
 		if (this._marquee === marquee) return;
 		this._marquee = marquee;
-		this.Emit("marquee-change", marquee);
+		this.EmitProtected("marquee-change", marquee);
 	}
 
 	public SetState(state: ProgressState): void {
 		if (this._state === state) return;
 		this._state = state;
-		this.Emit("state-change", state);
+		this.EmitProtected("state-change", state);
 	}
 
 	private ClampInternal(value: number): number {

@@ -61,8 +61,8 @@ export class QuasarController extends ControlBase<QuasarEvents> {
 	public SetValue(value: JsonValue): void {
 		if (JSON.stringify(value) === JSON.stringify(this.Value)) return;
 		this.Value = value;
-		this.Emit("change", value);
-		this.Emit("update:model-value", value);
+		this.EmitProtected("change", value);
+		this.EmitProtected("update:model-value", value);
 	}
 
 	public SetProp(key: string, value: JsonValue): void {

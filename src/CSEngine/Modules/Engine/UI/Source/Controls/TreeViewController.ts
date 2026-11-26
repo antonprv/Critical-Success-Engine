@@ -70,12 +70,12 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 		const node = this.Find(id);
 		if (!node?.Children || this._expanded.has(id)) return;
 		this._expanded.add(id);
-		this.Emit("expand-change", node, true);
+		this.EmitProtected("expand-change", node, true);
 	}
 
 	public Collapse(id: string): void {
 		if (!this._expanded.delete(id)) return;
-		this.Emit("expand-change", this.Find(id)!, false);
+		this.EmitProtected("expand-change", this.Find(id)!, false);
 	}
 
 	public Toggle(id: string): void {
@@ -90,7 +90,7 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 		if (!node) return;
 		this.EnsureVisible(id);
 		this._selectedId = id;
-		this.Emit("selection-change", node);
+		this.EmitProtected("selection-change", node);
 	}
 
 	/** Expands every ancestor of the node. */
@@ -112,7 +112,7 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 		const node = this.Find(id);
 		if (!node) return;
 		this.Select(id);
-		this.Emit("activate", node);
+		this.EmitProtected("activate", node);
 	}
 
 	public KeyDown(code: string): void {
@@ -128,7 +128,7 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 			case "End": this.Select(visible.at(-1)!.Node.Id); break;
 			case "ArrowRight": if (current) this.Right(current.Node); break;
 			case "ArrowLeft": if (current) this.Left(current); break;
-			case "Enter": if (current) this.Emit("activate", current.Node); break;
+			case "Enter": if (current) this.EmitProtected("activate", current.Node); break;
 		}
 	}
 

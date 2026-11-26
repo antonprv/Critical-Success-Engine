@@ -36,7 +36,7 @@ export class RadioGroupController<T> extends ControlBase<RadioGroupEvents<T>> {
 		if (!option || option.Disabled) return;
 		const previous = this._value;
 		this._value = value;
-		this.Emit("change", value, previous);
+		this.EmitProtected("change", value, previous);
 	}
 
 	public KeyDown(code: string): void {

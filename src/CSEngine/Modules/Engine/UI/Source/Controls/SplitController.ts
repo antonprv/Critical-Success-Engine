@@ -58,7 +58,7 @@ export class SplitController extends ControlBase<SplitEvents> {
 
 	public SetWeights(weights: readonly number[]): void {
 		this._weights = weights.slice();
-		this.Emit("weights", this._weights);
+		this.EmitProtected("weights", this._weights);
 	}
 
 	public MoveSash(left: number, right: number, share: number): void {

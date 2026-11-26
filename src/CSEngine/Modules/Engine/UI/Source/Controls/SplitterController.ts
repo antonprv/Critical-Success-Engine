@@ -45,7 +45,7 @@ export class SplitterController extends ControlBase<SplitterEvents> {
 		const next = FMath.Min(this.Max, FMath.Max(this.Min, size));
 		if (next === this._size) return;
 		this._size = next;
-		this.Emit("resize", next);
+		this.EmitProtected("resize", next);
 	}
 
 	public Reset(): void {
@@ -55,7 +55,7 @@ export class SplitterController extends ControlBase<SplitterEvents> {
 	public BeginDrag(pointer: number): void {
 		if (!this.Enabled) return;
 		this._drag = { Pointer: pointer, Size: this._size };
-		this.Emit("drag-start");
+		this.EmitProtected("drag-start");
 	}
 
 	public DragTo(pointer: number): void {
@@ -66,7 +66,7 @@ export class SplitterController extends ControlBase<SplitterEvents> {
 	public EndDrag(): void {
 		if (!this._drag) return;
 		this._drag = null;
-		this.Emit("drag-end");
+		this.EmitProtected("drag-end");
 	}
 
 	public KeyDown(code: string): void {

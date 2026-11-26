@@ -52,7 +52,7 @@ export class SliderController extends ControlBase<SliderEvents> {
 		const snapped = this.Snap(value);
 		if (snapped === this._value) return;
 		this._value = snapped;
-		this.Emit("change", snapped);
+		this.EmitProtected("change", snapped);
 	}
 
 	/** Where along the track (0..1) the user put the thumb. */

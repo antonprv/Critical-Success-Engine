@@ -173,12 +173,12 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 		const node = this.Find(id);
 		if (!node || node.Children.length === 0 || this._expanded.has(id)) return;
 		this._expanded.add(id);
-		this.Emit("expand-change", id, true);
+		this.EmitProtected("expand-change", id, true);
 	}
 
 	public Collapse(id: string): void {
 		if (!this._expanded.delete(id)) return;
-		this.Emit("expand-change", id, false);
+		this.EmitProtected("expand-change", id, false);
 	}
 
 	public Toggle(id: string): void {
@@ -235,7 +235,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 	private SetSelectionInternal(ids: string[]): void {
 		if (ids.length === this._selected.length && ids.every((id, i) => id === this._selected[i])) return;
 		this._selected = ids;
-		this.Emit("selection-change", [...ids]);
+		this.EmitProtected("selection-change", [...ids]);
 	}
 
 	public DoubleClick(id: string): void {
@@ -244,13 +244,13 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 		const node = this.Find(id)!;
 		// As in Explorer: a folder opens or closes, a file opens.
 		if (node.Children.length > 0 && node.Kind !== "File") this.Toggle(id);
-		else this.Emit("activate", id);
+		else this.EmitProtected("activate", id);
 	}
 
 	public ContextMenu(id: string | null, x: number, y: number): void {
 		if (!this.Enabled) return;
 		if (id !== null && !this.IsSelected(id)) this.Select(id);
-		this.Emit("context-menu", id, x, y);
+		this.EmitProtected("context-menu", id, x, y);
 	}
 
 	//#endregion
@@ -270,7 +270,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 		const id = this.Renaming, name = this.Draft.trim();
 		const before = this.Find(id)!.Label;
 		this.Renaming = null;
-		if (name !== "" && name !== before) this.Emit("rename", id, name);
+		if (name !== "" && name !== before) this.EmitProtected("rename", id, name);
 	}
 
 	public CancelRename(): void {
@@ -298,7 +298,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 		const target = this.DropTarget, ids = this.Dragging;
 		this.EndDrag();
 		if (target === null || ids.length === 0) return;
-		this.Emit(copy ? "drop-copy" : "move", ids, target);
+		this.EmitProtected(copy ? "drop-copy" : "move", ids, target);
 	}
 
 	public EndDrag(): void {
@@ -344,16 +344,16 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 				if (current?.Expandable && this.IsExpanded(current.Node.Id)) this.Collapse(current.Node.Id);
 				else if (current?.Parent) this.Select(current.Parent.Id);
 				break;
-			case "Enter": case "NumpadEnter": if (current) this.Emit("activate", current.Node.Id); break;
+			case "Enter": case "NumpadEnter": if (current) this.EmitProtected("activate", current.Node.Id); break;
 			case "F2": this.BeginRename(); break;
-			case "Delete": if (this._selected.length > 0) this.Emit("delete", [...this._selected]); break;
+			case "Delete": if (this._selected.length > 0) this.EmitProtected("delete", [...this._selected]); break;
 			case "ContextMenu": this.ContextMenu(this._focus, 0, 0); break;
 			case "KeyA": if (!modifiers.Ctrl) return false; this.SelectAll(); break;
-			case "KeyC": if (!modifiers.Ctrl) return false; if (this._selected.length > 0) this.Emit("copy", [...this._selected]); break;
-			case "KeyX": if (!modifiers.Ctrl) return false; if (this._selected.length > 0) this.Emit("cut", [...this._selected]); break;
-			case "KeyV": if (!modifiers.Ctrl) return false; if (this._focus !== null) this.Emit("paste", this._focus); break;
-			case "KeyZ": if (!modifiers.Ctrl) return false; this.Emit(modifiers.Shift ? "redo" : "undo"); break;
-			case "KeyY": if (!modifiers.Ctrl) return false; this.Emit("redo"); break;
+			case "KeyC": if (!modifiers.Ctrl) return false; if (this._selected.length > 0) this.EmitProtected("copy", [...this._selected]); break;
+			case "KeyX": if (!modifiers.Ctrl) return false; if (this._selected.length > 0) this.EmitProtected("cut", [...this._selected]); break;
+			case "KeyV": if (!modifiers.Ctrl) return false; if (this._focus !== null) this.EmitProtected("paste", this._focus); break;
+			case "KeyZ": if (!modifiers.Ctrl) return false; this.EmitProtected(modifiers.Shift ? "redo" : "undo"); break;
+			case "KeyY": if (!modifiers.Ctrl) return false; this.EmitProtected("redo"); break;
 			default: return false;
 		}
 		if (this._focus !== null) this.ScrollIntoView(this._focus);

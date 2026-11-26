@@ -48,12 +48,12 @@ export class TabsController extends ControlBase<TabsEvents> {
 		if (!tab || tab.Disabled) return;
 
 		const selecting = new TabSelectingEvent(id, this._selectedId);
-		this.Emit("selecting", selecting);
+		this.EmitProtected("selecting", selecting);
 		if (selecting.Canceled) return;
 
 		const previous = this._selectedId;
 		this._selectedId = id;
-		this.Emit("change", id, previous);
+		this.EmitProtected("change", id, previous);
 	}
 
 	public KeyDown(code: string, modifiers: KeyModifiers = {}): void {

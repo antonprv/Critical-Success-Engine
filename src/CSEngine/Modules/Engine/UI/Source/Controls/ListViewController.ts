@@ -90,7 +90,7 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 
 	public DoubleClick(index: number): void {
 		this.Click(index);
-		if (this._focusedIndex === index) this.Emit("activate", index, this._items[index]!);
+		if (this._focusedIndex === index) this.EmitProtected("activate", index, this._items[index]!);
 	}
 
 	//#endregion
@@ -101,7 +101,7 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		if (!this.Enabled || this._items.length === 0) return;
 
 		if (code === "KeyA" && modifiers.Ctrl) this.SelectAll();
-		else if (code === "Enter" && this._focusedIndex >= 0) this.Emit("activate", this._focusedIndex, this._items[this._focusedIndex]!);
+		else if (code === "Enter" && this._focusedIndex >= 0) this.EmitProtected("activate", this._focusedIndex, this._items[this._focusedIndex]!);
 		else if (code === "Space" && this._focusedIndex >= 0) {
 			if (modifiers.Ctrl || this.SelectionMode === SelectionMode.Multiple) this.ToggleIndexInternal(this._focusedIndex);
 			else this.Click(this._focusedIndex);
@@ -175,7 +175,7 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		const same = next.size === this._selected.size && [...next].every((i) => this._selected.has(i));
 		if (same) return;
 		this._selected = next;
-		this.Emit("selection-change", [...next].sort((a, b) => a - b));
+		this.EmitProtected("selection-change", [...next].sort((a, b) => a - b));
 	}
 
 	//#endregion
@@ -194,6 +194,6 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		this._selected = new Set(this._items.flatMap((item, i) => (selectedItems.has(item) ? [i] : [])));
 		this._focusedIndex = focusedItem === undefined ? -1 : this._items.indexOf(focusedItem);
 		this._anchor = anchorItem === undefined ? -1 : this._items.indexOf(anchorItem);
-		this.Emit("sort", column, this._sortDirection);
+		this.EmitProtected("sort", column, this._sortDirection);
 	}
 }
