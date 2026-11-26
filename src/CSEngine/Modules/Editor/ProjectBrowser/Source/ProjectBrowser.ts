@@ -43,7 +43,7 @@ type Combo = ComboBoxController<number>;
  * a new one from a template (by genre, as Unreal's), opening one in the editor or the UI Designer, forgetting one;
  * and the toolkit's themes. It talks to its host through a IProjectsApi.
  */
-export class ProjectBrowser {
+export class CSProjectBrowser {
 	private _projects: FProjectRow[] = [];
 	private _picked = -1;
 	private _templates: FTemplateRow[] = [];
@@ -310,3 +310,6 @@ function Label(picked: { Platform: PlatformChoice; Os: OsChoice; Configuration: 
 	const where = picked.Platform === "Desktop" ? `Desktop (${picked.Os})` : picked.Platform;
 	return `${where} - ${picked.Configuration === null ? "dev" : `build:${picked.Configuration.toLowerCase()}`}`;
 }
+
+/** @deprecated Use CSProjectBrowser. */
+export { CSProjectBrowser as ProjectBrowser };

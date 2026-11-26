@@ -68,7 +68,7 @@ declare global {
 const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** Projects in memory: the project browser in a plain browser (a preview), and its tests. Same naming rules as the engine's. */
-export class MemoryProjectsApi implements IProjectsApi {
+export class CSMemoryProjectsApi implements IProjectsApi {
 	public readonly Opened: string[] = [];
 	public readonly Edited: string[] = [];
 	public readonly Ran: { File: string; Mode: RunMode; }[] = [];
@@ -145,3 +145,6 @@ export type { FTemplateRow as TemplateRow };
 
 /** @deprecated Use IProjectsApi. */
 export type { IProjectsApi as ProjectsApi };
+
+/** @deprecated Use CSMemoryProjectsApi. */
+export { CSMemoryProjectsApi as MemoryProjectsApi };

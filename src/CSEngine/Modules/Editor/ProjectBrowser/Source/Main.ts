@@ -5,12 +5,12 @@ import { createApp, h, reactive } from "vue";
 import { RememberedTheme, RememberTheme, UiManager, WinNativeFrame, WinThemeProvider, WinUiHost } from "@cse/ui";
 import BrowserText from "../Content/ProjectBrowser.ui.json?raw";
 import NewProjectText from "../Content/NewProject.ui.json?raw";
-import { MemoryProjectsApi, type IProjectsApi } from "./Api";
-import { BrowserId, NewProjectId, ProjectBrowser } from "./ProjectBrowser";
+import { CSMemoryProjectsApi, type IProjectsApi } from "./Api";
+import { BrowserId, NewProjectId, CSProjectBrowser } from "./ProjectBrowser";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
 /** The project browser's page: in the desktop app its API is the app's (preload); in a plain browser, projects in memory. */
-export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = window.cse?.projects ?? new MemoryProjectsApi()): { Browser: ProjectBrowser; Manager: UiManager; } {
+export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = window.cse?.projects ?? new CSMemoryProjectsApi()): { Browser: CSProjectBrowser; Manager: UiManager; } {
 	const documents: Record<string, string> = { [BrowserId]: BrowserText, [NewProjectId]: NewProjectText };
 	const manager = new UiManager({
 		Manifest: { FileVersion: 1, Documents: Object.keys(documents).map((id) => ({ Id: id, Path: id, Script: "" })) },
@@ -24,7 +24,7 @@ export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = wind
 	createApp({
 		render: () => h(WinThemeProvider, { theme: theme.Theme, kit: theme.Kit, tailwind: theme.Tailwind, class: "project-browser" }, () => h(WinNativeFrame, { title: "Project Manager" }, () => h(WinUiHost, { manager }))),
 	}).mount(mount);
-	const browser = new ProjectBrowser(manager, api, (choice) => {
+	const browser = new CSProjectBrowser(manager, api, (choice) => {
 		Object.assign(theme, choice);
 		RememberTheme("ProjectBrowser", { Kit: choice.Kit, Theme: choice.Theme, Tailwind: choice.Tailwind });
 	}, start);
