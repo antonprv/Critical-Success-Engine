@@ -16,7 +16,7 @@ type Handler = ( value: unknown ) => void;
  * runtime (C# scripts). Batches go both ways: three typed arrays of their own
  * (SlotCodec.ts), nothing encoded.
  */
-export interface StreamLink {
+export interface IStreamLink {
 	Send( batch: StreamBatch ): void;
 	/**
 	 * Called once on connect with the function that takes the other side's
@@ -25,12 +25,18 @@ export interface StreamLink {
 	OnReceive( receive: ( batch: StreamBatch ) => void ): void;
 }
 
-export interface DataStreamOptions {
+/** @deprecated Use IStreamLink. */
+export type { IStreamLink as StreamLink };
+
+export interface FDataStreamOptions {
 	/** Where exceptions thrown by subscribers go (default: console.error). */
 	OnError?: ( error: unknown ) => void;
 	/** The starting size of the Post queue's ring buffer (it grows). */
 	QueueCapacity?: number;
 }
+
+/** @deprecated Use FDataStreamOptions. */
+export type { FDataStreamOptions as DataStreamOptions };
 
 // What a batch entry says, as its first element.
 const Announce = 0;
@@ -80,7 +86,7 @@ export class DataStream {
 	private _count = 0;
 
 	// The link to the other side.
-	private _link: StreamLink | null = null;
+	private _link: IStreamLink | null = null;
 
 	private readonly _remote = new Set<number>();
 
@@ -89,7 +95,7 @@ export class DataStream {
 
 	private _outCount = 0;
 
-	public constructor( options: DataStreamOptions = {} ) {
+	public constructor( options: FDataStreamOptions = {} ) {
 		this._onError = options.OnError
 			?? ( ( error ) => console.error(
 				"DataStream subscriber failed:",
@@ -207,7 +213,7 @@ export class DataStream {
 	 * Joins the other side: from now on it hears the tags it subscribes to, and
 	 * this stream the ones it does.
 	 */
-	public Connect( link: StreamLink ): void {
+	public Connect( link: IStreamLink ): void {
 		this._link = link;
 		link.OnReceive( ( batch ) => this.ReceiveInternal( batch ) );
 		this._listeners.forEach( ( listeners, id ) => {

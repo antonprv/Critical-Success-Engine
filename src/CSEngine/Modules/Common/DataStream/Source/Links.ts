@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DataStream, StreamLink } from "./DataStream.ts";
+import type { DataStream, IStreamLink } from "./DataStream.ts";
 import { BatchBuffers, type StreamBatch } from "./SlotCodec.ts";
 
 /**
@@ -20,7 +20,7 @@ export interface PortLike {
  * transferred (no copy); anything on the port that isn't a batch is ignored,
  * so the port can carry other messages too.
  */
-export function WorkerLink( port: PortLike ): StreamLink {
+export function WorkerLink( port: PortLike ): IStreamLink {
 	return {
 		Send: ( batch ) => port.postMessage(
 			{ StreamBatch: batch },
