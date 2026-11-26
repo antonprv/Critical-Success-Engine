@@ -23,9 +23,9 @@ namespace CSEngine.Bridge
 		public SlotAreas( int numbers = 64, int chars = 256, int bytes = 256, bool pinned = false )
 		{
 			_pinned = pinned;
-			Numbers = New<double>( numbers );
-			Chars = New<char>( chars );
-			Bytes = New<byte>( bytes );
+			Numbers = NewInternal<double>( numbers );
+			Chars = NewInternal<char>( chars );
+			Bytes = NewInternal<byte>( bytes );
 		}
 
 		/// <summary>Areas over arrays given (a batch on its own).</summary>
@@ -45,25 +45,25 @@ namespace CSEngine.Bridge
 		/// <summary>Bumped whenever an area is replaced by a larger one (TypeScript views them anew).</summary>
 		public int Version { get; private set; }
 
-		public void GrowNumbers( int count ) => Numbers = Grow( Numbers, count );
+		public void GrowNumbers( int count ) => Numbers = GrowInternal( Numbers, count );
 
-		public void GrowChars( int count ) => Chars = Grow( Chars, count );
+		public void GrowChars( int count ) => Chars = GrowInternal( Chars, count );
 
-		public void GrowBytes( int count ) => Bytes = Grow( Bytes, count );
+		public void GrowBytes( int count ) => Bytes = GrowInternal( Bytes, count );
 
-		private T[] Grow<T>( T[] old, int count )
+		private T[] GrowInternal<T>( T[] old, int count )
 		{
 			if ( count <= old.Length )
 			{
 				return old;
 			}
-			T[] grown = New<T>( Math.Max( count, old.Length * 2 ) );
+			T[] grown = NewInternal<T>( Math.Max( count, old.Length * 2 ) );
 			old.CopyTo( grown, 0 );
 			Version++;
 			return grown;
 		}
 
-		private T[] New<T>( int length ) => _pinned ? GC.AllocateArray<T>( length, pinned: true ) : new T[ length ];
+		private T[] NewInternal<T>( int length ) => _pinned ? GC.AllocateArray<T>( length, pinned: true ) : new T[ length ];
 	}
 
 	/// <summary>Writes values one after another into the areas.</summary>
@@ -153,13 +153,13 @@ namespace CSEngine.Bridge
 			Number( numbers );
 			Number( chars );
 			Number( bytes );
-			Raw( batch, numbers, chars, bytes );
+			RawInternal( batch, numbers, chars, bytes );
 		}
 
 		/// <summary>What another writer wrote, as it is (no lengths before it): it reads on as if written here.</summary>
-		public void Concat( SlotWriter other ) => Raw( other.Areas, other.NumberCount, other.CharCount, other.ByteCount );
+		public void Concat( SlotWriter other ) => RawInternal( other.Areas, other.NumberCount, other.CharCount, other.ByteCount );
 
-		private void Raw( SlotAreas batch, int numbers, int chars, int bytes )
+		private void RawInternal( SlotAreas batch, int numbers, int chars, int bytes )
 		{
 			Areas.GrowNumbers( NumberCount + numbers );
 			Areas.GrowChars( CharCount + chars );

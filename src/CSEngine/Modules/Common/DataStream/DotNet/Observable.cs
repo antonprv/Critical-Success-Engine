@@ -41,7 +41,7 @@ namespace CSEngine.Messaging
 		/// <summary>Starts receiving. An exception in an operator or in <paramref name="next"/> goes to <paramref name="error"/>, or is thrown when there is none.</summary>
 		public IDisposable Subscribe( Action<T> next, Action<Exception>? error = null )
 		{
-			Action<Exception> fail = error ?? Rethrow;
+			Action<Exception> fail = error ?? RethrowInternal;
 			return new Subscription( _produce( value =>
 			{
 				try
@@ -55,7 +55,7 @@ namespace CSEngine.Messaging
 			}, fail ) );
 		}
 
-		public Observable<T> Where( Func<T, bool> predicate ) => Pipe<T>( ( value, next ) =>
+		public Observable<T> Where( Func<T, bool> predicate ) => PipeInternal<T>( ( value, next ) =>
 		{
 			if ( predicate( value ) )
 			{
@@ -63,7 +63,7 @@ namespace CSEngine.Messaging
 			}
 		} );
 
-		public Observable<TResult> Select<TResult>( Func<T, TResult> selector ) => Pipe<TResult>( ( value, next ) => next( selector( value ) ) );
+		public Observable<TResult> Select<TResult>( Func<T, TResult> selector ) => PipeInternal<TResult>( ( value, next ) => next( selector( value ) ) );
 
 		/// <summary>Drops values equal to the one before.</summary>
 		public Observable<T> DistinctUntilChanged() => new Observable<T>( ( next, error ) =>
@@ -139,7 +139,7 @@ namespace CSEngine.Messaging
 
 		internal Action Produce( Action<T> next, Action<Exception> error ) => _produce( next, error );
 
-		private Observable<TResult> Pipe<TResult>( Action<T, Action<TResult>> step ) => new Observable<TResult>( ( next, error ) => _produce( value =>
+		private Observable<TResult> PipeInternal<TResult>( Action<T, Action<TResult>> step ) => new Observable<TResult>( ( next, error ) => _produce( value =>
 		{
 			try
 			{
@@ -151,7 +151,7 @@ namespace CSEngine.Messaging
 			}
 		}, error ) );
 
-		private static void Rethrow( Exception error ) => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw( error );
+		private static void RethrowInternal( Exception error ) => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw( error );
 	}
 
 	public static class Observable
