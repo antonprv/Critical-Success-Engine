@@ -1,2 +1,10 @@
 // The engine's lint rules (the same config as Core).
-export { default } from "../../../Core/eslint.config.js";
+import base from "../../../Core/eslint.config.js";
+
+export default [
+	...base,
+	{
+		files: ["Source/**/*.{ts,js}"],
+		rules: { "@cse/private-method-name": "error" },
+	},
+];
