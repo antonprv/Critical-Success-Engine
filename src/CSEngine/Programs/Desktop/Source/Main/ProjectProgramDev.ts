@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { RunBuildCommand } from "./ProjectBuildCommand";
 import { ProgramConfig } from "./ProjectBuilder";
-import type { ProjectDevServers } from "./ProjectDevServers";
+import type { CSProjectDevServers } from "./ProjectDevServers";
 
 /**
  * A program in development: its page from @cse/program's dev server (hot reload), in a window of its own Electron
@@ -16,7 +16,7 @@ export async function StartProgramDev(
 	file: string,
 	programDirectory: string,
 	electronPath: string | undefined,
-	devServers: ProjectDevServers,
+	devServers: CSProjectDevServers,
 	spawnProcess: typeof spawn,
 	isDisposed: () => boolean,
 ): Promise<void> {

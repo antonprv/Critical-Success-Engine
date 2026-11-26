@@ -3,10 +3,10 @@
 
 import type { IpcMain } from "electron";
 import type { ProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
-import type { DesignerService, DocumentToSave } from "./DesignerService";
-import type { ProjectsService } from "./ProjectsService";
-import type { SolutionService } from "./SolutionService";
-import type { BuildConfiguration, BuildPlatform, ProjectRunner, RunMode } from "./ProjectRunner";
+import type { CSDesignerService, DocumentToSave } from "./DesignerService";
+import type { CSProjectsService } from "./ProjectsService";
+import type { CSSolutionService } from "./SolutionService";
+import type { BuildConfiguration, BuildPlatform, CSProjectRunner, RunMode } from "./ProjectRunner";
 
 /** A call's answer over IPC: the value, or the error's message (so the page reads the message, not Electron's wrapping). */
 export type IpcResult<T> = { ok: true; value: T; } | { ok: false; error: string; };
@@ -74,7 +74,7 @@ export const DesignerChannels = {
 } as const;
 
 /** The UI designer's calls on a project, answered by the main process. */
-export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: DesignerService): void {
+export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: CSDesignerService): void {
 	ipc.handle(DesignerChannels.Components, (_event, file: string) => Answer(() => service.Components(file)));
 	ipc.handle(DesignerChannels.Open, (_event, file: string) => Answer(() => service.Open(file)));
 	ipc.handle(DesignerChannels.Read, (_event, file: string, id: string) => Answer(() => service.Read(file, id)));
@@ -90,7 +90,7 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: Desig
 }
 
 /** The project browser's calls, answered by the main process. */
-export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: ProjectsService, shell: DesktopShell, runner?: ProjectRunner): void {
+export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: CSProjectsService, shell: DesktopShell, runner?: CSProjectRunner): void {
 	ipc.handle(ProjectChannels.List, () => Answer(() => service.List()));
 	ipc.handle(ProjectChannels.Templates, () => Answer(() => service.Templates()));
 	ipc.handle(ProjectChannels.NameProblem, (_event, name: string) => Answer(() => service.NameProblem(name)));
@@ -102,7 +102,7 @@ export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: Projec
 	ipc.handle(ProjectChannels.Register, (_event, file: string) => Answer(() => service.Register(file)));
 	ipc.handle(ProjectChannels.OpenInDesigner, (_event, file: string) => Answer(() => shell.OpenInDesigner(file)));
 	ipc.handle(ProjectChannels.OpenInEditor, (_event, file: string) => Answer(() => shell.OpenInEditor(file)));
-	const Runner = (): ProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
+	const Runner = (): CSProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));
 	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: RunMode) => Answer(() => Runner().Run(file, mode)));
 	ipc.handle(ProjectChannels.PrepareGamePreview, (_event, file: string) => Answer(() => Runner().PrepareGamePreview(file)));
@@ -131,7 +131,7 @@ export interface IpcSender {
 }
 
 /** Solution Explorer's file calls on a project (S6-20), answered by the main process. */
-export function RegisterSolutionIpc(ipc: Pick<IpcMain, "handle">, service: SolutionService): void {
+export function RegisterSolutionIpc(ipc: Pick<IpcMain, "handle">, service: CSSolutionService): void {
 	ipc.handle(SolutionChannels.List, (_event, project: string) => Answer(() => service.List(project)));
 	ipc.handle(SolutionChannels.CreateFolder, (_event, project: string, path: string) => Answer(() => service.CreateFolder(project, path)));
 	ipc.handle(SolutionChannels.Move, (_event, project: string, from: string, to: string) => Answer(() => service.Move(project, from, to)));

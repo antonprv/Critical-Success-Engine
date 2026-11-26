@@ -17,7 +17,7 @@ import type { ProjectRunnerOptions } from "./ProjectRunner";
 export const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
 
 /** Builds web artifacts and prepares desktop packages. */
-export class ProjectBuilder {
+export class CSProjectBuilder {
 	public constructor(
 		private readonly _options: Pick<ProjectRunnerOptions, "CoreDirectory" | "Package" | "PackageInWsl">,
 		private readonly _spawn: typeof spawn,
@@ -91,3 +91,6 @@ export class ProjectBuilder {
 		for (const pass of [[], ["--mode", "main"], ["--mode", "preload"]]) await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...ProgramConfig, ...pass], env, this._programDirectory);
 	}
 }
+
+/** @deprecated Use CSProjectBuilder. */
+export { CSProjectBuilder as ProjectBuilder };

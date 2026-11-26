@@ -35,7 +35,7 @@ export interface EditorHostOptions {
  * Opens a project in the editor. The editor reads CSE_EDITOR_PROJECT (the project folder) when Vite starts,
  * then the app shows that page in its own window. The same project reuses the server; another project starts it again.
  */
-export class EditorHost {
+export class CSEditorHost {
 	private _child: ChildProcess | null = null;
 	private _root = "";
 	private _url = "";
@@ -150,3 +150,6 @@ export function EditorPageResponds(url: string, timeoutMs = 1000): Promise<boole
 }
 
 const Delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** @deprecated Use CSEditorHost. */
+export { CSEditorHost as EditorHost };

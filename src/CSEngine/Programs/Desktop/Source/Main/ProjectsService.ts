@@ -10,7 +10,7 @@ export interface FProjectRow { Name: string; File: string; Template: string; Gen
 export interface FTemplateRow { Name: string; Title: string; Description: string; Genre: string; }
 
 /** The project browser's work in the desktop app: the engine's project registry and templates (Core/BuildTools/Projects). */
-export class ProjectsService {
+export class CSProjectsService {
 	public constructor(private readonly _options: { Registry: string; TemplatesDirectory: string; Home?: string; }) {}
 
 	public List(): FProjectRow[] {
@@ -57,3 +57,6 @@ export type { FProjectRow as ProjectRow };
 
 /** @deprecated Use FTemplateRow. */
 export type { FTemplateRow as TemplateRow };
+
+/** @deprecated Use CSProjectsService. */
+export { CSProjectsService as ProjectsService };

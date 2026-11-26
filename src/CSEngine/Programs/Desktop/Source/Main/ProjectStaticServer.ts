@@ -50,7 +50,7 @@ export async function ServeDirectory(root: string): Promise<{ Url: string; Serve
 }
 
 /** Owns in-flight and listening servers for the lifetime of a project runner. */
-export class ProjectStaticServers {
+export class CSProjectStaticServers {
 	private readonly _servers = new Map<string, Promise<Awaited<ReturnType<typeof ServeDirectory>>>>();
 
 	public async Start(directory: string): Promise<string> {
@@ -72,3 +72,6 @@ export class ProjectStaticServers {
 		this._servers.clear();
 	}
 }
+
+/** @deprecated Use CSProjectStaticServers. */
+export { CSProjectStaticServers as ProjectStaticServers };

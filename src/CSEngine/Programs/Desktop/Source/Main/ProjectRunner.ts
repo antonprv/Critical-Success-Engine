@@ -6,11 +6,11 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { type PackageOptions } from "./Packager";
-import { ProjectDevServers } from "./ProjectDevServers";
-import { ProjectStaticServers } from "./ProjectStaticServer";
+import { CSProjectDevServers } from "./ProjectDevServers";
+import { CSProjectStaticServers } from "./ProjectStaticServer";
 
 import { StartProgramDev } from "./ProjectProgramDev";
-import { ProjectBuilder } from "./ProjectBuilder";
+import { CSProjectBuilder } from "./ProjectBuilder";
 
 import {
 	BuildDirectory, BuildModes, DesktopPlatformOf, ExecutableName,
@@ -54,11 +54,11 @@ export interface ProjectRunnerOptions {
 }
 
 /** Runs and builds projects for the project browser, with the Core's Vite (CSE_PROJECT names the project, CSE_OUT_DIR where the site goes). */
-export class ProjectRunner {
+export class CSProjectRunner {
 	private readonly _spawn: typeof spawn;
-	private readonly _builder: ProjectBuilder;
-	private readonly _devServers: ProjectDevServers;
-	private readonly _hosted = new ProjectStaticServers();
+	private readonly _builder: CSProjectBuilder;
+	private readonly _devServers: CSProjectDevServers;
+	private readonly _hosted = new CSProjectStaticServers();
 	private _disposed = false;
 
 	/** This machine's desktop platform: a desktop build of it runs here. */
@@ -66,9 +66,9 @@ export class ProjectRunner {
 
 	public constructor(private readonly _options: ProjectRunnerOptions) {
 		this._spawn = _options.Spawn ?? spawn;
-		this._devServers = new ProjectDevServers(_options, this._spawn);
+		this._devServers = new CSProjectDevServers(_options, this._spawn);
 		this._system = DesktopPlatformOf(_options.Platform ?? process.platform);
-		this._builder = new ProjectBuilder(_options, this._spawn, this._system, this.ProgramDirectory);
+		this._builder = new CSProjectBuilder(_options, this._spawn, this._system, this.ProgramDirectory);
 	}
 
 	public Availability(file: string): RunAvailability {
@@ -130,3 +130,6 @@ export class ProjectRunner {
 		return this._options.ProgramDirectory ?? join(this._options.CoreDirectory, "../Modules/Engine/Program");
 	}
 }
+
+/** @deprecated Use CSProjectRunner. */
+export { CSProjectRunner as ProjectRunner };

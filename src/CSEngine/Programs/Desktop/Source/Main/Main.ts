@@ -8,14 +8,14 @@ import { FileLog, RegisterWindowChrome } from "../../../../Modules/Common/Deskto
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
-import { DesignerService } from "./DesignerService";
-import { EditorHost } from "./EditorHost";
+import { CSDesignerService } from "./DesignerService";
+import { CSEditorHost } from "./EditorHost";
 import { CoreDirectory, EditorDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
-import { LightingBakePreference } from "./LightingBakePreference";
+import { CSLightingBakePreference } from "./LightingBakePreference";
 import { RegisterDesignerIpc, RegisterLightingBakeIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
-import { ProjectRunner } from "./ProjectRunner";
-import { ProjectsService } from "./ProjectsService";
-import { SolutionService } from "./SolutionService";
+import { CSProjectRunner } from "./ProjectRunner";
+import { CSProjectsService } from "./ProjectsService";
+import { CSSolutionService } from "./SolutionService";
 
 /**
  * The desktop app's main process: the editor's programs in windows of the operating system. It starts on the project
@@ -139,7 +139,7 @@ function RegisterDesignerPlayerIpc(): void {
 }
 
 export function StartDesktop(): void {
-	const service = new ProjectsService({
+	const service = new CSProjectsService({
 		Registry: RegistryPath(),
 		TemplatesDirectory: process.env["CSE_TEMPLATES_DIR"] ?? TemplatesDirectory(Engine),
 		// where "CSE Projects" goes (the user's home; the end-to-end tests give a sandbox: HOME alone isn't Windows' home)
@@ -147,13 +147,13 @@ export function StartDesktop(): void {
 	});
 	let browser: BrowserWindow | null = null;
 	// Running and building projects: the Core (the engine's Vite project) builds whichever .cseproject it is told to.
-	const runner = new ProjectRunner({
+	const runner = new CSProjectRunner({
 		CoreDirectory: process.env["CSE_CORE_DIR"] ?? CoreDirectory(Engine),
 		Open: (url) => shell.openExternal(url),
 	});
 	// Solution Explorer's files (S6-20): deletes go to the recycle bin.
-	const solution = new SolutionService({ Trash: (path) => shell.trashItem(path) });
-	const editor = new EditorHost({
+	const solution = new CSSolutionService({ Trash: (path) => shell.trashItem(path) });
+	const editor = new CSEditorHost({
 		Directory: process.env["CSE_EDITOR_DIR"] ?? EditorDirectory(Engine),
 		Open: OpenEditorWindow,
 		PresetUrl: process.env["CSE_EDITOR_URL"] || undefined,
@@ -163,7 +163,7 @@ export function StartDesktop(): void {
 		solution.Dispose();
 		editor.Dispose();
 	});
-	RegisterLightingBakeIpc(ipcMain, new LightingBakePreference(app.getPath("userData")));
+	RegisterLightingBakeIpc(ipcMain, new CSLightingBakePreference(app.getPath("userData")));
 	RegisterProjectIpc(ipcMain, service, {
 		PickFolder: async () => {
 			const result = await dialog.showOpenDialog(browser!, { properties: ["openDirectory", "createDirectory"] });
@@ -178,7 +178,7 @@ export function StartDesktop(): void {
 		},
 		OpenInEditor: (file) => editor.Open(file),
 	}, runner);
-	RegisterDesignerIpc(ipcMain, new DesignerService());
+	RegisterDesignerIpc(ipcMain, new CSDesignerService());
 	RegisterDesignerPlayerIpc();
 	RegisterSolutionIpc(ipcMain, solution);
 	app.on("window-all-closed", () => app.quit());

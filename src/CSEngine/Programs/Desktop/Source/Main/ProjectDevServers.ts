@@ -17,7 +17,7 @@ interface DevServerOptions {
 }
 
 /** Owns one Vite dev process per project and waits for it to serve HTTP. */
-export class ProjectDevServers {
+export class CSProjectDevServers {
 	private readonly _dev = new Map<string, { Process: ChildProcess; Ready: Promise<string>; }>();
 	private readonly _starting = new Map<string, Promise<string>>();
 	private _disposed = false;
@@ -109,3 +109,6 @@ function Responds(url: string): Task<boolean> {
 	request.setTimeout(1000, () => { request.destroy(); answered.TrySetResult(false); });
 	return answered.Task;
 }
+
+/** @deprecated Use CSProjectDevServers. */
+export { CSProjectDevServers as ProjectDevServers };

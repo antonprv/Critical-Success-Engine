@@ -53,7 +53,7 @@ function Readable(text: string): string {
  * and saving a document into the project (its .ui.json next to the manifest, the generated script in Source/UI) with
  * its manifest entry. Nothing is read or written outside the project's folder.
  */
-export class DesignerService {
+export class CSDesignerService {
 	public Components(projectFile: string): ComponentBundle {
 		this.ProjectInternal(projectFile);
 		return CompileProjectComponents(dirname(projectFile));
@@ -214,3 +214,6 @@ export class DesignerService {
 		return target;
 	}
 }
+
+/** @deprecated Use CSDesignerService. */
+export { CSDesignerService as DesignerService };

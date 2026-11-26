@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 
 /** Stores the editor's bake trigger in the desktop profile, independently of the project and editor origin. */
-export class LightingBakePreference {
+export class CSLightingBakePreference {
 	private readonly file: string;
 
 	public constructor(private readonly profile: string) {
@@ -31,3 +31,6 @@ export class LightingBakePreference {
 		}
 	}
 }
+
+/** @deprecated Use CSLightingBakePreference. */
+export { CSLightingBakePreference as LightingBakePreference };

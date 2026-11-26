@@ -18,7 +18,7 @@ export interface SolutionServiceOptions {
  * disk, for the tools' pages (UIDesigner, the table editor, the project browser), which keep their solution model
  * themselves. Every path is inside the project; watchers are counted so a page's last one stops the folder's.
  */
-export class SolutionService {
+export class CSSolutionService {
 	private readonly _systems = new Map<string, CSNodeFileSystem>();
 	private readonly _watches = new Map<number, () => void>();
 	private _next = 1;
@@ -60,3 +60,6 @@ export class SolutionService {
 		return files;
 	}
 }
+
+/** @deprecated Use CSSolutionService. */
+export { CSSolutionService as SolutionService };
