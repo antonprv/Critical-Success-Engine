@@ -3,6 +3,7 @@
 
 import EmptyBlock from "./EmptyBlock.js";
 import MaxLen from "./MaxLen.js";
+import PrivateMethodName from "./PrivateMethodName.js";
 
 /** ESLint plugin of the engine ("@cse"): rules that fix what they find. */
 export default {
@@ -13,5 +14,6 @@ export default {
 	rules: {
 		"empty-block-newline": EmptyBlock,
 		"max-len": MaxLen,
+		"private-method-name": PrivateMethodName,
 	},
 };
