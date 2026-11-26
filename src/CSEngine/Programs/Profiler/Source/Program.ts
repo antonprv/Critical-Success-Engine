@@ -3,8 +3,8 @@
 
 // The profiler's start: its one form (a trace given on the command line opens at once).
 import { Application } from "@cse/program";
-import { ProfilerForm } from "./ProfilerForm";
+import { CSProfilerForm } from "./ProfilerForm";
 
 export async function main(): Promise<void> {
-	await Application.Run(ProfilerForm, "Profiler");
+	await Application.Run(CSProfilerForm, "Profiler");
 }

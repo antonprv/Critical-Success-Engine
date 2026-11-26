@@ -11,9 +11,9 @@ const Frame = /^at\s+(?:(.*?)\s+\()?(.*?):(\d+):(\d+)\)?$/u;
  * name of the file they map. With them an error's stack - frames in obfuscated, hash-named files - reads as the code
  * that was written: its file, line and function.
  */
-export class SymbolTable {
+export class CSSymbolTable {
 	private readonly _maps = new Map<string, SourceMapConsumer>();
-	private readonly _managed = new Map<string, ManagedPlace | null>();
+	private readonly _managed = new Map<string, FManagedPlace | null>();
 
 	/** `maps`: each map's text by its path in the symbols folder (assets/1a2b.js.map). */
 	public constructor(maps: ReadonlyMap<string, string> = new Map()) {
@@ -40,7 +40,7 @@ export class SymbolTable {
 		return place ? `${name} (${place.File}:${place.Line})` : name;
 	}
 
-	private ManagedInternal(name: string): ManagedPlace | null {
+	private ManagedInternal(name: string): FManagedPlace | null {
 		const match = /^(.*?)\s*\((.*)\)$/u.exec(name.replace(/^C#\s+/u, ""));
 		if (!match) return null;
 		let parameters = match[2]!.trim() ? 1 : 0;
@@ -95,7 +95,7 @@ export class SymbolTable {
 	}
 }
 
-interface ManagedPlace { Name: string; File: string; Line: string; }
+interface FManagedPlace { Name: string; File: string; Line: string; }
 
 function ManagedName(name: string): string {
 	return name.trim().replace(/`\d+/gu, "").replace(/<[^>]*>/gu, "").replace(/\//gu, "+");
@@ -107,3 +107,6 @@ export function HumanName(name: string): string {
 	if (wasm) return `WASM #${wasm[1]}`;
 	return name || "(anonymous)";
 }
+
+/** @deprecated Use CSSymbolTable. */
+export { CSSymbolTable as SymbolTable };

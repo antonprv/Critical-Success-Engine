@@ -13,7 +13,7 @@ import {
 import {
 	CollectedRows, CpuRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, RelatedRows, StallRows, SummaryText, TimerRows,
 } from "./ProfilerModel";
-import { SymbolTable } from "./Symbols";
+import { CSSymbolTable } from "./Symbols";
 
 export const Themes: { Label: string; Theme: FProgramTheme; }[] = ToolThemes.map((theme) => ({
 	Label: theme.Label,
@@ -59,11 +59,11 @@ const IsTrace = (path: string): boolean => path.toLowerCase().endsWith(".csetrac
  * of time filters the timers, callers and callees of the selected timer or
  * sampled node, and panels the user can drag.
  */
-export class ProfilerForm extends Form {
+export class CSProfilerForm extends Form {
 	public Report: TraceReport | null = null;
 	public File: string | null = null;
 	/** A Test or Prod build's symbols (Symbols...): its errors' stacks read as written. */
-	public Symbols = new SymbolTable();
+	public Symbols = new CSSymbolTable();
 	private CpuSelection: TraceReport["Cpu"] | null = null;
 	private CpuFocus: { Thread: string; Id: number; } | null = null;
 	private TimerId: string | null = null;
@@ -326,7 +326,7 @@ export class ProfilerForm extends Form {
 		for (const entry of await this.Native.Files.List(folder)) {
 			if (!entry.Folder && entry.Path.endsWith(".map")) maps.set(entry.Path, (await this.Native.Files.ReadText(folder, entry.Path))!);
 		}
-		this.Symbols = new SymbolTable(maps);
+		this.Symbols = new CSSymbolTable(maps);
 		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
 		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
 		if (this.Report) this.ShowCpuInternal();
@@ -479,3 +479,6 @@ export class ProfilerForm extends Form {
 		}
 	}
 }
+
+/** @deprecated Use CSProfilerForm. */
+export { CSProfilerForm as ProfilerForm };

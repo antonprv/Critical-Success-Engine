@@ -4,7 +4,7 @@
 import { DecodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { Analyze, type RelatedTimer, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { ProfilerColors, type ChartSeries, type DataGridRow, type TimingMarker } from "@cse/ui";
-import { SymbolTable } from "./Symbols";
+import { CSSymbolTable } from "./Symbols";
 
 /** Reads a .csetrace (either form) into the report the profiler shows. */
 export function OpenTrace(bytes: Uint8Array): TraceReport {
@@ -17,7 +17,7 @@ const Ms = (value: number): string => value.toFixed(3);
 export const Megabytes = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
 
 /** The Timers panel: each span of each thread, the most time first. */
-export function TimerRows(report: Pick<TraceReport, "Timers">, symbols?: SymbolTable): DataGridRow[] {
+export function TimerRows(report: Pick<TraceReport, "Timers">, symbols?: CSSymbolTable): DataGridRow[] {
 	return report.Timers.map((timer) => ({
 		Id: `${timer.Thread}\u0000${timer.Name}`,
 		Cells: { Name: symbols?.DescribeManaged(timer.Name) ?? timer.Name, Thread: timer.Thread, Count: `${timer.Count}`, Total: Ms(timer.TotalMs), Average: Ms(timer.AverageMs), Min: Ms(timer.MinMs), Max: Ms(timer.MaxMs) },
@@ -56,12 +56,12 @@ export function GcRows(report: TraceReport): DataGridRow[] {
 }
 
 /** Where the collected memory was allocated, most first. */
-export function CollectedRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+export function CollectedRows(report: TraceReport, symbols: CSSymbolTable = new CSSymbolTable()): DataGridRow[] {
 	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: symbols.ResolveSite(site.Site), KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
 }
 
 /** Sampled CPU call paths; times are estimates over the whole recording. */
-export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: CSSymbolTable = new CSSymbolTable()): DataGridRow[] {
 	return report.Cpu.map((node) => {
 		const place = symbols.Locate(node.Name, node.Url, node.Line, node.Column);
 		return {
@@ -80,7 +80,7 @@ export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: SymbolTable =
 }
 
 /** Every error, where it happened read through the build's symbols (none: as recorded). */
-export function ErrorRows(report: TraceReport, symbols: SymbolTable = new SymbolTable()): DataGridRow[] {
+export function ErrorRows(report: TraceReport, symbols: CSSymbolTable = new CSSymbolTable()): DataGridRow[] {
 	return report.Errors.map((error, i) => ({
 		Id: `${i}`,
 		Cells: { Thread: error.Thread, At: Ms(error.At), Message: error.Message, Where: error.Stack.map((frame) => symbols.Resolve(frame)).join("  <  ") || "-" },
