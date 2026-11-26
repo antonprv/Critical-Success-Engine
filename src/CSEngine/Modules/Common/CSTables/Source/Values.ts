@@ -4,7 +4,7 @@
 import type { FPluralCategory } from "./Format.ts";
 
 /** A piece of a value: text, or the argument to put there (`{0}`, `{name}`). */
-export type Segment = string | { Arg: string; };
+export type FSegment = string | { Arg: string; };
 
 const ArgumentName = /^(?:\d+|[A-Za-z_][A-Za-z0-9_]*)$/;
 
@@ -13,8 +13,8 @@ const ArgumentName = /^(?:\d+|[A-Za-z_][A-Za-z0-9_]*)$/;
  * brace that opens no argument (`{ not one`) stays as text (Validate reports
  * it).
  */
-export function Segments( value: string ): Segment[] {
-	const out: Segment[] = [];
+export function Segments( value: string ): FSegment[] {
+	const out: FSegment[] = [];
 	let text = "";
 
 	for ( let at = 0; at < value.length; at++ ) {
@@ -72,7 +72,7 @@ export function HasStrayBrace( value: string ): boolean {
  * a list; a missing one stays as `{name}`.
  */
 export function Fill(
-	segments: readonly Segment[],
+	segments: readonly FSegment[],
 	args: Readonly<Record<string, unknown>> | readonly unknown[],
 ): string {
 	let out = "";
@@ -108,3 +108,6 @@ export function PluralOf( language: string, count: number ): FPluralCategory {
 	}
 	return rules.select( count ) as FPluralCategory;
 }
+
+/** @deprecated Use FSegment. */
+export type { FSegment as Segment };

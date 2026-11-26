@@ -3,7 +3,7 @@
 
 import type { FPluralCategory } from "./Format.ts";
 import type { FCompiledValue } from "./Tables.ts";
-import { Fill, PluralOf, Segments, type Segment } from "./Values.ts";
+import { Fill, PluralOf, Segments, type FSegment } from "./Values.ts";
 
 /**
  * What the generated code tells the runtime about the keys: "Table.Key" by id.
@@ -33,9 +33,9 @@ export interface ILanguageMemory {
 	Save( language: string ): void;
 }
 
-type Prepared = { Text: string; Segments: Segment[] | null; }
+type Prepared = { Text: string; Segments: FSegment[] | null; }
 	| Partial<
-		Record<FPluralCategory, { Text: string; Segments: Segment[] | null; }>
+		Record<FPluralCategory, { Text: string; Segments: FSegment[] | null; }>
 	>;
 
 function Prepare( value: FCompiledValue ): Prepared | null {
@@ -259,7 +259,7 @@ export class Localization {
 		if ( value === null ) {
 			return this.NameOfInternal( id );
 		}
-		const one = value as { Text: string; Segments: Segment[] | null; };
+		const one = value as { Text: string; Segments: FSegment[] | null; };
 
 		return one.Segments === null ? one.Text : Fill( one.Segments, args );
 	}
@@ -281,7 +281,7 @@ export class Localization {
 		const forms = value as Partial<
 			Record<
 				FPluralCategory,
-				{ Text: string; Segments: Segment[] | null; }
+				{ Text: string; Segments: FSegment[] | null; }
 			>
 		>;
 		const form = forms[PluralOf( this._language, count )] ?? forms.other!;

@@ -23,7 +23,7 @@ export const TableExtension = ".cstables";
 
 const LanguageCode = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
-export interface TableName {
+export interface FTableName {
 	Table: string;
 	/** null: the base language. */
 	Language: string | null;
@@ -33,7 +33,7 @@ export interface TableName {
  * The table and language of a file name ("UiNames.en.cstables"); null when it
  * isn't a table's.
  */
-export function ParseTableName( fileName: string ): TableName | null {
+export function ParseTableName( fileName: string ): FTableName | null {
 	if ( !fileName.toLowerCase().endsWith( TableExtension ) ) {
 		return null;
 	}
@@ -54,28 +54,28 @@ export function TableFileName(
 		: `${ table }.${ language }${ TableExtension }`;
 }
 
-export interface TableSource {
+export interface FTableSource {
 	/** The file's path (relative to the project), for messages. */
 	File: string;
 	Text: string;
 }
 
-export interface LanguageTable {
+export interface FLanguageTable {
 	File: string;
 	Document: TableDocument;
 }
 
-export interface TableGroup {
+export interface FTableGroup {
 	Name: string;
-	Base: LanguageTable;
+	Base: FLanguageTable;
 	/** The translations, by language code. */
-	Languages: Map<string, LanguageTable>;
+	Languages: Map<string, FLanguageTable>;
 	Access: Access;
 }
 
-export interface Tables {
+export interface FTables {
 	BaseLanguage: string;
-	Groups: TableGroup[];
+	Groups: FTableGroup[];
 	Diagnostics: FTableDiagnostic[];
 }
 
@@ -98,13 +98,13 @@ const Problem = (
  * Check).
  */
 export function ReadTables(
-	sources: readonly TableSource[],
+	sources: readonly FTableSource[],
 	baseLanguage: string,
-): Tables {
+): FTables {
 	const diagnostics: FTableDiagnostic[] = [];
 	const groups = new Map<
 		string,
-		{ Base?: LanguageTable; Languages: Map<string, LanguageTable>; }
+		{ Base?: FLanguageTable; Languages: Map<string, FLanguageTable>; }
 	>();
 
 	for ( const source of sources ) {
@@ -146,7 +146,7 @@ export function ReadTables(
 
 		diagnostics.push( ...document.Problems );
 		const group = groups.get( name.Table )
-			?? { Languages: new Map<string, LanguageTable>() };
+			?? { Languages: new Map<string, FLanguageTable>() };
 
 		groups.set( name.Table, group );
 		const table = { File: source.File, Document: document };
@@ -174,7 +174,7 @@ export function ReadTables(
 			group.Languages.set( name.Language, table );
 		}
 	}
-	const result: TableGroup[] = [];
+	const result: FTableGroup[] = [];
 
 	for ( const [ name, group ] of groups ) {
 		if ( !group.Base ) {
@@ -220,7 +220,7 @@ interface KeyForms {
 	Values: Map<FPluralCategory | null, string>;
 }
 
-function Forms( table: LanguageTable, diagnostics: FTableDiagnostic[] ): Map<
+function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 	string,
 	KeyForms
 > {
@@ -313,7 +313,7 @@ const ArgumentsOf = ( form: KeyForms ): string => (
  * without `other`; and for each language, keys missing against the base (or not
  * in it), and arguments that differ from the base's.
  */
-export function Check( group: TableGroup ): FTableDiagnostic[] {
+export function Check( group: FTableGroup ): FTableDiagnostic[] {
 	const diagnostics: FTableDiagnostic[] = [];
 	const base = Forms( group.Base, diagnostics );
 
@@ -384,7 +384,7 @@ export function Check( group: TableGroup ): FTableDiagnostic[] {
  * Keys two tables share: each keeps its own access (`CSTables.UiNames.Key`),
  * neither gets the short one (`CSTables.Key`).
  */
-export function SharedKeys( groups: readonly TableGroup[] ): Set<string> {
+export function SharedKeys( groups: readonly FTableGroup[] ): Set<string> {
 	const seen = new Map<string, number>();
 
 	for ( const group of groups ) {
@@ -404,7 +404,7 @@ export function SharedKeys( groups: readonly TableGroup[] ): Set<string> {
 	);
 }
 
-function Collisions( groups: readonly TableGroup[] ): FTableDiagnostic[] {
+function Collisions( groups: readonly FTableGroup[] ): FTableDiagnostic[] {
 	const shared = SharedKeys( groups );
 	const tables = new Set( groups.map( ( group ) => group.Name ) );
 	const out: FTableDiagnostic[] = [];
@@ -478,7 +478,7 @@ export interface FCompiledTables {
  * The tables as data: one id per key of every base table, a list of values per
  * language, in the order of the ids.
  */
-export function Compile( tables: Tables ): FCompiledTables {
+export function Compile( tables: FTables ): FCompiledTables {
 	const languages = [
 		tables.BaseLanguage,
 		...new Set(
@@ -490,7 +490,7 @@ export function Compile( tables: Tables ): FCompiledTables {
 		languages.map( ( language ) => [ language, [] ] ),
 	);
 	const ValueOf = (
-		table: LanguageTable | undefined,
+		table: FLanguageTable | undefined,
 		key: string,
 		plural: boolean,
 	): FCompiledValue => {
@@ -560,7 +560,7 @@ export function Compile( tables: Tables ): FCompiledTables {
  * What a build reports: how many keys, which languages miss what, what isn't
  * used.
  */
-export function Report( tables: Tables, compiled: FCompiledTables ): string {
+export function Report( tables: FTables, compiled: FCompiledTables ): string {
 	const lines = [
 		`CSTables: ${ tables.Groups.length } tables, ${ compiled.Keys.length } `
 			+ `keys, languages: ${ compiled.Languages.join( ", " ) } `
@@ -600,3 +600,18 @@ export type { FCompiledKey as CompiledKey };
 
 /** @deprecated Use FCompiledTables. */
 export type { FCompiledTables as CompiledTables };
+
+/** @deprecated Use FTableName. */
+export type { FTableName as TableName };
+
+/** @deprecated Use FTableSource. */
+export type { FTableSource as TableSource };
+
+/** @deprecated Use FLanguageTable. */
+export type { FLanguageTable as LanguageTable };
+
+/** @deprecated Use FTableGroup. */
+export type { FTableGroup as TableGroup };
+
+/** @deprecated Use FTables. */
+export type { FTables as Tables };

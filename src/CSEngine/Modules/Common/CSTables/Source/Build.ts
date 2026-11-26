@@ -17,14 +17,14 @@ import {
 	Report,
 	TableExtension,
 	type FCompiledTables,
-	type Tables,
+	type FTables,
 } from "./Tables.ts";
 
 /**
  * The build of a project's tables (Node: the engine's Vite build, the table
  * editor, a command line).
  */
-export interface BuildOptions {
+export interface FCSTablesBuildOptions {
 	/** The project's folder (messages give paths from it). */
 	Project: string;
 	/**
@@ -41,8 +41,8 @@ export interface BuildOptions {
 	WarningsAsErrors?: boolean;
 }
 
-export interface BuildResult {
-	Tables: Tables;
+export interface FCSTablesBuildResult {
+	Tables: FTables;
 	Compiled: FCompiledTables;
 	Diagnostics: FTableDiagnostic[];
 	/**
@@ -78,7 +78,7 @@ function TableFiles( folder: string ): string[] {
  * Reads every table of the project, checks it, writes the code when there are
  * no errors; nothing is written when it is the same.
  */
-export function BuildTables( options: BuildOptions ): BuildResult {
+export function BuildTables( options: FCSTablesBuildOptions ): FCSTablesBuildResult {
 	const resources = join(
 		options.Project,
 		options.Resources ?? DefaultResources,
@@ -166,11 +166,11 @@ interface ViteServer {
  * again whenever a .cstables changes in the dev server (the generated modules
  * change, so the page reloads with the new texts).
  */
-export function CSTablesPlugin( options: BuildOptions ) {
+export function CSTablesPlugin( options: FCSTablesBuildOptions ) {
 	const Run = (
 		log: ( message: string ) => void,
 		warn: ( message: string ) => void,
-	): BuildResult => {
+	): FCSTablesBuildResult => {
 		const result = BuildTables( options );
 
 		for ( const diagnostic of result.Diagnostics ) {
@@ -230,3 +230,9 @@ export function CSTablesPlugin( options: BuildOptions ) {
 		},
 	};
 }
+
+/** @deprecated Use FCSTablesBuildOptions. */
+export type { FCSTablesBuildOptions as BuildOptions };
+
+/** @deprecated Use FCSTablesBuildResult. */
+export type { FCSTablesBuildResult as BuildResult };

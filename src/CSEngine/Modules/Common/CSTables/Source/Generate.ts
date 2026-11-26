@@ -21,7 +21,7 @@ import type { FCompiledKey, FCompiledTables, FCompiledValue } from "./Tables.ts"
  * carries the languages it needs only when they are needed.
  */
 
-export interface GeneratedFiles {
+export interface FGeneratedFiles {
 	/** File name → text. */
 	Files: Record<string, string>;
 }
@@ -137,7 +137,7 @@ export function GenerateTypeScript(
 	compiled: FCompiledTables,
 	shortKeys: ReadonlySet<string>,
 	runtime = "@cse/cstables",
-): GeneratedFiles {
+): FGeneratedFiles {
 	const files: Record<string, string> = {};
 	const base = compiled.BaseLanguage;
 	const ids = compiled.Keys.map( ( key, id ) => ( { Key: key, Id: id } ) )
@@ -196,3 +196,6 @@ export function GenerateTypeScript(
 	}
 	return { Files: files };
 }
+
+/** @deprecated Use FGeneratedFiles. */
+export type { FGeneratedFiles as GeneratedFiles };
