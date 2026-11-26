@@ -45,10 +45,10 @@ export class ContinuousProbeBake {
 		this.dirty.delete( path );
 		const request = new AbortController();
 		this.active = { path, request };
-		void this.Run( path, request.signal );
+		void this.RunInternal( path, request.signal );
 	}
 
-	private async Run( path: string, signal: AbortSignal ): Promise<void> {
+	private async RunInternal( path: string, signal: AbortSignal ): Promise<void> {
 		try {
 			await this.bake( path, signal );
 		} catch ( error ) {

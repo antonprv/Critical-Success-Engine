@@ -16,14 +16,14 @@ export class PreferenceFile<T extends object> {
 		this.Value = JSON.parse(text) as T;
 		this._expected = text;
 	}
-	public get Dirty(): boolean { return this._expected === undefined || this.Text() !== this._expected; }
+	public get Dirty(): boolean { return this._expected === undefined || this.TextInternal() !== this._expected; }
 	/** Puts the in-memory value back to the last text read from or written to disk. */
 	public Revert(): void {
 		if (this._expected === undefined) return;
 		this.Value = JSON.parse(this._expected) as T;
 	}
 	public async Save(): Promise<void> {
-		const text = this.Text();
+		const text = this.TextInternal();
 		this._check(text);
 		if (this._expected === undefined) {
 			const response = await fetch("/cse-create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ Path: this.Path, Text: text }) });
@@ -32,7 +32,7 @@ export class PreferenceFile<T extends object> {
 		} else await new ProjectCodeHost().Write(this.Path, text, this._expected);
 		this._expected = text;
 	}
-	private Text(): string {
+	private TextInternal(): string {
 		// Unchanged documents retain their exact formatting, including unknown fields.
 		if (this._expected !== undefined && JSON.stringify(this.Value) === JSON.stringify(JSON.parse(this._expected))) return this._expected;
 		return JSON.stringify(this.Value, null, "\t") + "\n";

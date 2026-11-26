@@ -31,9 +31,9 @@ export class InputMapsModel {
 		if (before === JSON.stringify(this.Files)) return;
 		this._undo.push(before); if (this._undo.length > 100) this._undo.shift(); this._redo.length = 0;
 	}
-	public Undo(): void { this.Restore(this._undo, this._redo); }
-	public Redo(): void { this.Restore(this._redo, this._undo); }
-	private Restore(from: string[], to: string[]): void {
+	public Undo(): void { this.RestoreInternal(this._undo, this._redo); }
+	public Redo(): void { this.RestoreInternal(this._redo, this._undo); }
+	private RestoreInternal(from: string[], to: string[]): void {
 		const value = from.pop(); if (value === undefined) return;
 		to.push(JSON.stringify(this.Files)); this.Files = JSON.parse(value) as InputDraft[];
 	}

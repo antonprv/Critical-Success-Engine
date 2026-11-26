@@ -119,10 +119,10 @@ export class EditorForm extends Form {
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
 	private readonly _modelImports = new EditorModelImports(
-		() => this._content, (text) => this.Status(text), () => this.ShowEntityInternal(),
+		() => this._content, (text) => this.StatusInternal(text), () => this.ShowEntityInternal(),
 	);
 	private readonly _folderColors = new EditorFolderColors(
-		this._folders, (text) => this.Status(text), () => this.ShowEntityInternal(),
+		this._folders, (text) => this.StatusInternal(text), () => this.ShowEntityInternal(),
 	);
 	private _designPath = "";
 	private _saveRequest = 0;
@@ -177,7 +177,7 @@ export class EditorForm extends Form {
 			if (this._moduleRuleFiles.includes(path)) void this.RefreshProjectModulesInternal();
 		});
 		void this.LoadLightingPreferenceInternal();
-		this.On("CodeHost", "message", (message) => this.Status(String(message)));
+		this.On("CodeHost", "message", (message) => this.StatusInternal(String(message)));
 		this.On("BtnPlay", "click", () => void this.Play());
 		this.On("BtnPause", "click", () => this.Pause());
 		this.On("GameHost", "previewReady", () => {
@@ -257,12 +257,12 @@ export class EditorForm extends Form {
 		this.On("SceneMap", "paste", () => this.PasteEntity());
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "applyTransform", (payload) => {
-			this.Status(this._session.ApplyInspectorTransform(JSON.parse(String(payload)) as Record<string, string>));
+			this.StatusInternal(this._session.ApplyInspectorTransform(JSON.parse(String(payload)) as Record<string, string>));
 			this.ShowEntityInternal();
 			this.SyncHistoryInternal();
 		});
 		this.On("InspectorPane", "reset", () => {
-			this.Status(this._session.ResetTransform());
+			this.StatusInternal(this._session.ResetTransform());
 			this.ShowEntityInternal();
 			this.SyncHistoryInternal();
 		});
@@ -525,9 +525,9 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(index));
 		this.Settings.Set("Editor.Theme", chosen.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
-		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
-		this.Status(chosen.Label);
+		this.StatusInternal(chosen.Label);
 	}
 
 	/** Shows Scene or Game. Play, Pause and Stop belong to Game. */
@@ -556,7 +556,7 @@ export class EditorForm extends Form {
 		this.Widget<ButtonController>("BtnRotate").IsDefault = tool === "rotate";
 		this.Widget<ButtonController>("BtnScale").IsDefault = tool === "scale";
 		this.Widget<ProjectProp>("ViewportHost").SetProp("tool", tool);
-		this.Status(tool === "freeflow" ? "Freeflow" : tool[0]!.toUpperCase() + tool.slice(1));
+		this.StatusInternal(tool === "freeflow" ? "Freeflow" : tool[0]!.toUpperCase() + tool.slice(1));
 	}
 
 	/** World or local axes for the viewport tool. */
@@ -565,7 +565,7 @@ export class EditorForm extends Form {
 		this.Widget<ButtonController>("BtnWorld").IsDefault = space === "world";
 		this.Widget<ButtonController>("BtnLocal").IsDefault = space === "local";
 		this.Widget<ProjectProp>("ViewportHost").SetProp("space", space);
-		this.Status(space === "world" ? "World" : "Local");
+		this.StatusInternal(space === "world" ? "World" : "Local");
 	}
 
 	private FramePreviewInternal(target: "selection" | "scene"): void {
@@ -588,7 +588,7 @@ export class EditorForm extends Form {
 
 	private ReparentEntityInternal(name: string, parent: string): void {
 		if (this._liveOverlay) return;
-		this.Status(this._session.Reparent(name, parent));
+		this.StatusInternal(this._session.Reparent(name, parent));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -598,7 +598,7 @@ export class EditorForm extends Form {
 		if (this._previewRun.State !== "stopped") return;
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
 		if (!this._projectPreview.File || typeof host?.projects?.PrepareGamePreview !== "function") {
-			this.Status("Game preview is not available yet.");
+			this.StatusInternal("Game preview is not available yet.");
 			return;
 		}
 		const request = this._previewRun.Start();
@@ -615,7 +615,7 @@ export class EditorForm extends Form {
 			if (!this._previewRun.IsCurrent(request)) return;
 			this._previewRun.Stop();
 			this.SyncPlayInternal();
-			this.Status(`Could not open game preview: ${(error as Error).message}`);
+			this.StatusInternal(`Could not open game preview: ${(error as Error).message}`);
 		}
 	}
 
@@ -625,7 +625,7 @@ export class EditorForm extends Form {
 		if (!request) return;
 		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", request);
 		this.SyncPlayInternal();
-		this.Status(request.paused ? "Pausing game..." : "Resuming game...");
+		this.StatusInternal(request.paused ? "Pausing game..." : "Resuming game...");
 	}
 
 	private FinishPauseInternal(result: { id: number; ok: boolean }): void {
@@ -634,7 +634,7 @@ export class EditorForm extends Form {
 		if (!request) return;
 		this.ClearPausePropInternal();
 		this.SyncPlayInternal();
-		this.Status(result.ok
+		this.StatusInternal(result.ok
 			? request.paused ? "Game paused." : "Game resumed."
 			: "Could not confirm the game state. Stop and reopen the preview.");
 	}
@@ -709,7 +709,7 @@ export class EditorForm extends Form {
 		const label = this._previewRun.State === "starting" ? "Starting game preview..." : "Game preview is not available yet.";
 		this.Widget<LabelController>("PageGame").Label = label;
 		this.Widget<LabelController>("PageGame").SetVisible(tab === "game" && this._previewRun.State !== "open");
-		this.Status(tab === "game" ? this._previewRun.State === "starting" ? label : "Game" : "Scene");
+		this.StatusInternal(tab === "game" ? this._previewRun.State === "starting" ? label : "Game" : "Scene");
 	}
 
 	/** One workspace fills the shell. Monaco mounts only in Code. */
@@ -729,14 +729,14 @@ export class EditorForm extends Form {
 		this.Widget<WindowController>("PluginSpace").SetVisible(pluginOn);
 		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
 		this.Widget<ButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
-		this.Code().SetProp("active", false);
-		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.CodeInternal().SetProp("active", false);
+		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
 		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
 		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneDocuments.Current);
-		this.Status(plugin?.Label ?? selected!.Label);
+		this.StatusInternal(plugin?.Label ?? selected!.Label);
 		if (this._contentDrawer) this.QueueContentTitlebarInternal();
 	}
 
@@ -818,14 +818,14 @@ export class EditorForm extends Form {
 				});
 				return;
 			}
-			case "disabled": this.Status(`Enable ${route.Label} in Project Preferences.`); return;
+			case "disabled": this.StatusInternal(`Enable ${route.Label} in Project Preferences.`); return;
 			case "plugin-tab":
 				this.OpenToolDialogInternal(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text: route.Text }, window.innerWidth, route.Plugin.Id);
 				return;
 			case "plugin":
 				OpenDetachedPlugin(route.Plugin, (text) =>
 					this.OpenToolDialogInternal(route.Plugin.Label, "DetachedPlugin", "project:PluginSurface", { text }, window.innerWidth, route.Plugin.Id),
-				(text) => this.Status(text));
+				(text) => this.StatusInternal(text));
 		}
 	}
 
@@ -903,7 +903,7 @@ export class EditorForm extends Form {
 				this.Widget<ButtonController>("BtnPlugin").SetVisible(false);
 				this.ApplyWorkspacesInternal();
 			},
-			Status: (message) => this.Status(message),
+			Status: (message) => this.StatusInternal(message),
 		};
 	}
 
@@ -917,7 +917,7 @@ export class EditorForm extends Form {
 		}
 		this.Widget<ProjectProp>("BrowserList").SetProp("mode", id);
 		this._browser = selected.Id;
-		this.Status(selected.Label);
+		this.StatusInternal(selected.Label);
 	}
 
 	/** Selects one entity and shows its Expose fields. */
@@ -925,11 +925,11 @@ export class EditorForm extends Form {
 		if (!this._session.Select(name)) return;
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
-		this.Status(name || "Selection cleared");
+		this.StatusInternal(name || "Selection cleared");
 	}
 
 	public EditPreview(edit: PreviewEdit): void {
-		this.Status(this._session.EditWorldPreview(edit));
+		this.StatusInternal(this._session.EditWorldPreview(edit));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -945,14 +945,14 @@ export class EditorForm extends Form {
 			x = typeof parsed.X === "number" ? parsed.X : Number.NaN;
 			y = typeof parsed.Y === "number" ? parsed.Y : Number.NaN;
 		} catch {
-			this.Status("That position is not a number.");
+			this.StatusInternal("That position is not a number.");
 			return;
 		}
 		if (!name || !Number.isFinite(x) || !Number.isFinite(y)) {
-			this.Status("That position is not a number.");
+			this.StatusInternal("That position is not a number.");
 			return;
 		}
-		this.Status(this._session.Move(name, x, -y));
+		this.StatusInternal(this._session.Move(name, x, -y));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -966,33 +966,33 @@ export class EditorForm extends Form {
 			axis = parsed.Axis === "x" || parsed.Axis === "y" ? parsed.Axis : "";
 			delta = typeof parsed.Delta === "number" ? parsed.Delta : Number.NaN;
 		} catch {
-			this.Status("That position is not a number.");
+			this.StatusInternal("That position is not a number.");
 			return;
 		}
 		if (!axis || !Number.isFinite(delta)) {
-			this.Status("That position is not a number.");
+			this.StatusInternal("That position is not a number.");
 			return;
 		}
 		const mark = this._session.Marks().find((entry) => entry.Name === this._session.Selected);
 		if (!mark) {
-			this.Status("That entity has no position.");
+			this.StatusInternal("That entity has no position.");
 			return;
 		}
 		const x = axis === "x" ? mark.X + delta : mark.X;
 		const z = axis === "y" ? mark.Z - delta : mark.Z;
-		this.Status(this._session.Move(this._session.Selected, x, z));
+		this.StatusInternal(this._session.Move(this._session.Selected, x, z));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	public Undo(): void {
-		this.Status(this._session.Undo());
+		this.StatusInternal(this._session.Undo());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	public Redo(): void {
-		this.Status(this._session.Redo());
+		this.StatusInternal(this._session.Redo());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -1000,10 +1000,10 @@ export class EditorForm extends Form {
 	/** Moves the selected entity one step in the graph. The payload is "-1" or "1". */
 	public OrderSelection(delta: string): void {
 		if (delta !== "-1" && delta !== "1") {
-			this.Status("That move is not a step.");
+			this.StatusInternal("That move is not a step.");
 			return;
 		}
-		this.Status(this._session.Reorder(delta === "-1" ? -1 : 1));
+		this.StatusInternal(this._session.Reorder(delta === "-1" ? -1 : 1));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -1030,11 +1030,11 @@ export class EditorForm extends Form {
 			declared = typeof parsed.Declared === "string" ? parsed.Declared : "";
 			text = typeof parsed.Text === "string" ? parsed.Text : "";
 		} catch {
-			this.Status("That field is not on this entity.");
+			this.StatusInternal("That field is not on this entity.");
 			return;
 		}
-		if (!declared) { this.Status("That field is not on this entity."); return; }
-		this.Status(this._session.Edit(declared, text));
+		if (!declared) { this.StatusInternal("That field is not on this entity."); return; }
+		this.StatusInternal(this._session.Edit(declared, text));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -1042,7 +1042,7 @@ export class EditorForm extends Form {
 	/** Opens maps in the scene workspace, UI documents in the designer, and scripts in Code. */
 	public async OpenPath(path: string): Promise<void> {
 		this._mapInspectionRequest++;
-		this.Status(path);
+		this.StatusInternal(path);
 		if (IsMapPath(path) || (path.startsWith("Source/Scenes/") && path.endsWith(".ts") && !path.endsWith(".d.ts"))) {
 			await this.OpenScene(path);
 			return;
@@ -1093,7 +1093,7 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("DesignerHost").SetProp("path", path);
 		this._designPath = path;
 		this.Menu.Find("design-window")!.Disabled = false;
-		this.Status(props.title);
+		this.StatusInternal(props.title);
 	}
 
 	/** Shows the current scene fixture text in the Code workspace. */
@@ -1104,12 +1104,12 @@ export class EditorForm extends Form {
 		this.OpenTool("code");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", false);
 		this.Menu.Find("save-code")!.Disabled = true;
-		this.Code().SetProp("path", "Scene");
-		this.Code().SetProp("text", text);
-		this.Code().SetProp("language", "typescript");
-		this.Code().SetProp("active", true);
-		this.Code().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
-		this.Status("Scene text");
+		this.CodeInternal().SetProp("path", "Scene");
+		this.CodeInternal().SetProp("text", text);
+		this.CodeInternal().SetProp("language", "typescript");
+		this.CodeInternal().SetProp("active", true);
+		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.StatusInternal("Scene text");
 	}
 
 	/** Loads a Source file into Monaco on the Code workspace. */
@@ -1123,12 +1123,12 @@ export class EditorForm extends Form {
 			const text = await ReadEditorText(path);
 			if (request !== this._codeOpenRequest) return;
 			if (text === undefined) {
-				this.Status("That file could not be opened.");
+				this.StatusInternal("That file could not be opened.");
 				return;
 			}
 			this.ShowCodeTextInternal(path, text);
 		} catch {
-			if (request === this._codeOpenRequest) this.Status("That file could not be opened.");
+			if (request === this._codeOpenRequest) this.StatusInternal("That file could not be opened.");
 		}
 	}
 
@@ -1148,12 +1148,12 @@ export class EditorForm extends Form {
 		try {
 			const { RunEditorProbeBake } = await import("./RunEditorProbeBake.ts");
 			await RunEditorProbeBake(path, signal, "continuous");
-			if (!signal.aborted) this.Status("Lighting baked.");
+			if (!signal.aborted) this.StatusInternal("Lighting baked.");
 		} finally {
 			this._backgroundBake = false;
 			if (this._bakeRevision !== null) this.BuildMenuInternal(this.ThemeIndexInternal());
 		}
-	}, (_path, error) => this.Status(error instanceof Error ? error.message : "Lighting bake failed."));
+	}, (_path, error) => this.StatusInternal(error instanceof Error ? error.message : "Lighting bake failed."));
 
 	private IsProbeBakeDocumentInternal(path: string): boolean {
 		return this._lightingAvailable && path.toLowerCase().endsWith(".csebake");
@@ -1193,7 +1193,7 @@ export class EditorForm extends Form {
 			this._continuousBake.SetContinuous(this._lightingAvailable && continuous);
 			this.BuildMenuInternal(this.ThemeIndexInternal());
 		} catch {
-			if (revision === this._lightingPreferenceRevision) this.Status("Could not read the lighting bake preference.");
+			if (revision === this._lightingPreferenceRevision) this.StatusInternal("Could not read the lighting bake preference.");
 		}
 	}
 
@@ -1204,12 +1204,12 @@ export class EditorForm extends Form {
 		const host = this.LightingPreferenceHostInternal();
 		if (host) {
 			void host.Write(this._continuousLighting).catch(() => {
-				if (revision === this._lightingPreferenceRevision) this.Status("Could not save the lighting bake preference.");
+				if (revision === this._lightingPreferenceRevision) this.StatusInternal("Could not save the lighting bake preference.");
 			});
 		} else globalThis.localStorage?.setItem("cse-editor-continuous-lighting", String(this._continuousLighting));
 		this._continuousBake.SetContinuous(this._continuousLighting);
 		this.BuildMenuInternal(this.ThemeIndexInternal());
-		this.Status(this._continuousLighting ? "Continuous lighting bake enabled." : "Manual lighting bake enabled.");
+		this.StatusInternal(this._continuousLighting ? "Continuous lighting bake enabled." : "Manual lighting bake enabled.");
 	}
 
 	private async BakeLightingInternal(): Promise<void> {
@@ -1220,15 +1220,15 @@ export class EditorForm extends Form {
 		this._probeBake = request;
 		this.SyncContinuousBakeInternal();
 		this.BuildMenuInternal(this.ThemeIndexInternal());
-		this.Status("Baking lighting from saved settings...");
+		this.StatusInternal("Baking lighting from saved settings...");
 		try {
 			const { RunEditorProbeBake } = await import("./RunEditorProbeBake.ts");
 			await RunEditorProbeBake(path, request.signal);
 			request.signal.throwIfAborted();
-			this.Status("Lighting baked.");
+			this.StatusInternal("Lighting baked.");
 		} catch (error) {
 			if (revision === this._bakeRevision) {
-				this.Status(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
+				this.StatusInternal(request.signal.aborted ? "Lighting bake cancelled." : error instanceof Error ? error.message : "Lighting bake failed.");
 			}
 		} finally {
 			delete this._probeBake;
@@ -1243,9 +1243,9 @@ export class EditorForm extends Form {
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", true);
 		this.Widget<ProjectProp>("CodeHost").SetProp("path", path);
 		const props = BuildCodeSurfaceProps(path, text, ProgramLook());
-		const code = this.Code();
+		const code = this.CodeInternal();
 		for (const [key, value] of Object.entries(props)) code.SetProp(key, value);
-		this.Status(path);
+		this.StatusInternal(path);
 	}
 
 	/** Writes one template into the selected folder. The list changes only after the file is on disk. */
@@ -1253,7 +1253,7 @@ export class EditorForm extends Form {
 		const revision = this._browserMutationRevision;
 		const saved = await CreateEditorBrowserItem(payload, this._browser);
 		if (revision !== this._browserMutationRevision) return;
-		if ("Error" in saved) { this.Status(saved.Error); return; }
+		if ("Error" in saved) { this.StatusInternal(saved.Error); return; }
 		if (saved.Path.endsWith("/")) {
 			await this._folderColors.RegisterCreatedFolder(saved.Path);
 			if (revision !== this._browserMutationRevision) return;
@@ -1264,7 +1264,7 @@ export class EditorForm extends Form {
 			else this._content = [...this._content, saved.Path];
 		}
 		this.ShowEntityInternal();
-		this.Status(saved.Path);
+		this.StatusInternal(saved.Path);
 	}
 
 	public async RenameBrowserEntry(payload: string): Promise<void> {
@@ -1279,7 +1279,7 @@ export class EditorForm extends Form {
 	private async RenameBrowserEntryInternal(request: { Path: string; Name: string; }): Promise<void> {
 		const revision = this._browserMutationRevision;
 		const browser = this.Widget<ProjectProp>("BrowserList");
-		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.Code().Properties["path"] ?? "")];
+		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.CodeInternal().Properties["path"] ?? "")];
 		const result = await RenameEditorBrowserEntry(request, openPaths);
 		if (revision !== this._browserMutationRevision) return;
 		if ("Path" in result) {
@@ -1290,7 +1290,7 @@ export class EditorForm extends Form {
 			if (request.Path.endsWith("/")) this._folders.Move(request.Path, result.Path);
 			this.ShowEntityInternal();
 		}
-		this.Status("Path" in result ? result.Path : result.Error);
+		this.StatusInternal("Path" in result ? result.Path : result.Error);
 		browser.SetProp("renameResult", JSON.stringify({ From: request.Path, ...("Path" in result ? { Path: result.Path } : result), Revision: ++this._renameRequest }));
 	}
 
@@ -1299,9 +1299,9 @@ export class EditorForm extends Form {
 	}
 
 	public PlaceModel(path: string): void {
-		if (!this._sceneDocuments.Current) { this.Status("Open a scene before adding a model."); return; }
-		if (!this._content.includes(path)) { this.Status("Choose a model in Content."); return; }
-		this.Status(this._session.PlaceModel(path));
+		if (!this._sceneDocuments.Current) { this.StatusInternal("Open a scene before adding a model."); return; }
+		if (!this._content.includes(path)) { this.StatusInternal("Choose a model in Content."); return; }
+		this.StatusInternal(this._session.PlaceModel(path));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -1325,13 +1325,13 @@ export class EditorForm extends Form {
 	/** Opens the current UI document in another window. The same file is selected there. */
 	public OpenDesignerWindow(): void {
 		if (!this._designPath) {
-			this.Status("Open a UI document first.");
+			this.StatusInternal("Open a UI document first.");
 			return;
 		}
 		const url = new URL(location.href);
 		url.searchParams.set("design", this._designPath);
 		const opened = window.open(url.toString(), "cse-designer");
-		this.Status(opened ? "Designer window opened" : "The designer window was blocked.");
+		this.StatusInternal(opened ? "Designer window opened" : "The designer window was blocked.");
 	}
 
 	/** A new window starts on the document named in `?design=`. */
@@ -1347,7 +1347,7 @@ export class EditorForm extends Form {
 		const text = names.map((name) => `Ent(${JSON.stringify(name)}, [])`).join("\n");
 		this._session = new EditorSession(text);
 		this.ShowEntityInternal();
-		this.Status(this._session.Selected);
+		this.StatusInternal(this._session.Selected);
 		this.SyncHistoryInternal();
 	}
 
@@ -1371,15 +1371,15 @@ export class EditorForm extends Form {
 		this._session = new EditorSession(text, "", "");
 		this._session.SetTypes(this._types);
 		this.ShowEntityInternal();
-		this.Status(this._session.Selected || "Scene is empty.");
+		this.StatusInternal(this._session.Selected || "Scene is empty.");
 		this.SyncHistoryInternal();
 	}
 
 	/** Opens an exact source document. An unsuccessful open leaves the active scene intact. */
 	public async OpenScene(path = ""): Promise<void> {
 		if (this._sceneDocuments.Current?.Changed(this._session.Scene.Entities) && !window.confirm("This scene has unsaved changes. Discard them and open another scene?")) return;
-		await this._sceneDocuments.Open(path, () => this.Status("Opening scene..."), (result) => {
-			if ("Error" in result) this.Status(result.Error);
+		await this._sceneDocuments.Open(path, () => this.StatusInternal("Opening scene..."), (result) => {
+			if ("Error" in result) this.StatusInternal(result.Error);
 			else this.LoadSceneFile(result);
 		});
 	}
@@ -1392,15 +1392,15 @@ export class EditorForm extends Form {
 		this.SyncHistoryInternal();
 		this.Widget<WindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
-		this.Status(`Opened ${file.Path}`);
+		this.StatusInternal(`Opened ${file.Path}`);
 	}
 
 	public async SaveScene(): Promise<void> {
-		if (!this._sceneDocuments.Current) { this.Status("Open a scene before saving."); return; }
+		if (!this._sceneDocuments.Current) { this.StatusInternal("Open a scene before saving."); return; }
 		const file = this._sceneDocuments.Current;
-		this.Status("Saving scene...");
+		this.StatusInternal("Saving scene...");
 		const message = await file.Save(this._session.Scene.Entities);
-		if (this._sceneDocuments.Current === file) this.Status(message);
+		if (this._sceneDocuments.Current === file) this.StatusInternal(message);
 	}
 
 	/** Startup has no sample project fallback when the host is unavailable. */
@@ -1428,74 +1428,74 @@ export class EditorForm extends Form {
 		this.UseOutline([]);
 		this.Widget<WindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
-		this.Status("Open a project to begin.");
+		this.StatusInternal("Open a project to begin.");
 	}
 
 	/** Adds a catalog component to the selected entity. */
 	public AddToSelection(name: string): void {
-		this.Status(this._session.Add(name));
+		this.StatusInternal(this._session.Add(name));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Removes one component from the selected entity. */
 	public RemoveFromSelection(type: string): void {
-		this.Status(this._session.Remove(type));
+		this.StatusInternal(this._session.Remove(type));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Adds one copied item to an editable list. */
 	public AppendList(declared: string): void {
-		this.Status(this._session.Append(declared));
+		this.StatusInternal(this._session.Append(declared));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Removes one item from an editable list. */
 	public DropListItem(declared: string): void {
-		this.Status(this._session.DropItem(declared));
+		this.StatusInternal(this._session.DropItem(declared));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Adds an empty entity and selects it. */
 	public AddEntity(): void {
-		this.Status(this._session.Create());
+		this.StatusInternal(this._session.Create());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Copies the selected entity and selects the copy. */
 	public DuplicateEntity(): void {
-		this.Status(this._session.Duplicate());
+		this.StatusInternal(this._session.Duplicate());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Puts the selected entity on the editor clipboard. */
 	public CopyEntity(): void {
-		this.Status(this._session.Copy());
+		this.StatusInternal(this._session.Copy());
 		this.SyncHistoryInternal();
 	}
 
 	/** Copies the selected entity and removes it from the list. */
 	public CutEntity(): void {
-		this.Status(this._session.Cut());
+		this.StatusInternal(this._session.Cut());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Inserts the clipboard entity after the selection. */
 	public PasteEntity(): void {
-		this.Status(this._session.Paste());
+		this.StatusInternal(this._session.Paste());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
 
 	/** Deletes the selected entity from the scene fixture. */
 	public DeleteEntity(): void {
-		this.Status(this._session.Delete());
+		this.StatusInternal(this._session.Delete());
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}
@@ -1506,7 +1506,7 @@ export class EditorForm extends Form {
 		const file = path.slice(cut + 1);
 		const stem = file.replace(/\.(ts|cs)$/i, "");
 		if (stem === file) {
-			this.Status("That file is not a component script.");
+			this.StatusInternal("That file is not a component script.");
 			return;
 		}
 		this.AddToSelection(stem);
@@ -1523,7 +1523,7 @@ export class EditorForm extends Form {
 	private ShowEntityInternal(): void {
 		this._mapInspectionRequest++;
 		const { graph, preview, inspector } = BuildSceneWidgetProps(this._session, this._types);
-		for (const [key, value] of Object.entries(graph)) this.List().SetProp(key, value);
+		for (const [key, value] of Object.entries(graph)) this.ListInternal().SetProp(key, value);
 		for (const name of ["SceneMap", "ViewportHost"]) {
 			const widget = this.Widget<ProjectProp>(name);
 			for (const [key, value] of Object.entries(preview)) widget.SetProp(key, value);
@@ -1556,7 +1556,7 @@ export class EditorForm extends Form {
 		this._content = [...content];
 		this._source = [...source];
 		this.ShowEntityInternal();
-		this.Status(name);
+		this.StatusInternal(name);
 	}
 
 	/** Requests the game server for the current project from the desktop host. */
@@ -1565,13 +1565,13 @@ export class EditorForm extends Form {
 		return this._projectPreview.Prepare(host?.projects);
 	}
 
-	private List(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }
+	private ListInternal(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }
 
 	/** The console tab lives under the scene, between Graph and Inspector. */
 	public ToggleConsole(): void {
 		this._console = !this._console;
 		this.SetConsoleVisibleInternal(this._console);
-		this.Status(this._console ? "Console shown" : "Console hidden");
+		this.StatusInternal(this._console ? "Console shown" : "Console hidden");
 		if (this._console) this.ScrollConsoleToLatestInternal();
 	}
 
@@ -1601,9 +1601,9 @@ export class EditorForm extends Form {
 			else this.BuildMenuInternal(this.ThemeIndexInternal());
 			if (modules.Types) this.UseTypes(modules.Types);
 			if (modules.ModuleRulesError) this.ReportModuleRulesError(modules.ModuleRulesError);
-			else this.Status("Project modules updated.");
+			else this.StatusInternal("Project modules updated.");
 		} catch {
-			if (id === this._moduleRefreshId) this.Status("Could not update project modules.");
+			if (id === this._moduleRefreshId) this.StatusInternal("Could not update project modules.");
 		}
 	}
 
@@ -1611,7 +1611,7 @@ export class EditorForm extends Form {
 		const summary = this._moduleSummary;
 		if (!summary) return;
 		if (!this._console) this.ToggleConsole();
-		this.Status("Project modules (Game Dev)");
+		this.StatusInternal("Project modules (Game Dev)");
 		this.AppendConsoleInternal([
 			`Required by the engine: ${summary.Required.join(", ") || "None"}`,
 			`Direct dependencies: ${summary.Direct.join(", ") || "None"}`,
@@ -1669,7 +1669,7 @@ export class EditorForm extends Form {
 		this._layout = preset.Name;
 		this.Settings.Set("Editor.Layout", preset.Name);
 		this.BuildMenuInternal(this.ThemeIndexInternal());
-		this.Status(`${preset.Name} saved`);
+		this.StatusInternal(`${preset.Name} saved`);
 	}
 
 	/** Restores Default or a saved layout. An unknown name leaves the dock alone. */
@@ -1685,7 +1685,7 @@ export class EditorForm extends Form {
 		this.Settings.Set("Editor.Layout", preset.Name);
 		this.BuildMenuInternal(this.ThemeIndexInternal());
 		for (const panel of Panels) this.Menu.Find(`panel-${panel}`)!.Checked = this.Widget<WindowController>(panel).Visible;
-		this.Status(`${preset.Name} applied`);
+		this.StatusInternal(`${preset.Name} applied`);
 	}
 
 	private CaptureInternal(name: string): LayoutPreset {
@@ -1716,19 +1716,19 @@ export class EditorForm extends Form {
 		const window = this.Widget<WindowController>(name);
 		const item = this.Menu.Find(`panel-${name}`)!;
 		item.Checked = window.Visible;
-		this.Status(window.Visible ? `${window.Title} shown` : `${window.Title} hidden`);
+		this.StatusInternal(window.Visible ? `${window.Title} shown` : `${window.Title} hidden`);
 	}
 
-	private Code(): CodeSurface { return this.Widget<CodeSurface>("CodeSurface"); }
+	private CodeInternal(): CodeSurface { return this.Widget<CodeSurface>("CodeSurface"); }
 
-	private Status(text: string): void {
+	private StatusInternal(text: string): void {
 		this.Widget<StatusBarController>("Status").SetText(0, text);
 		this.AppendConsoleInternal(text);
 	}
 
 	/** Keeps the build diagnostics available after later editor status updates. */
 	public ReportModuleRulesError(details: string): void {
-		this.Status("Check the module rules. Open Console for details.");
+		this.StatusInternal("Check the module rules. Open Console for details.");
 		this.AppendConsoleInternal(details);
 	}
 
