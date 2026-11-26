@@ -90,7 +90,7 @@ export class InputBindings {
 					}
 					this._storage.Set(
 						"TouchLayout",
-						{ ...this.Layouts(), [id]: message.layout } as never,
+						{ ...this.LayoutsInternal(), [id]: message.layout } as never,
 					);
 					break;
 				}
@@ -111,7 +111,7 @@ export class InputBindings {
 				default:
 					return;
 			}
-			this._channels.Post( InputChannel, this.Snapshot() );
+			this._channels.Post( InputChannel, this.SnapshotInternal() );
 		} catch ( error ) {
 			this._channels.Post(
 				InputChannel,
@@ -138,7 +138,7 @@ export class InputBindings {
 	}
 
 	/** Every manifest's touch layout as kept (a broken entry reads as none). */
-	private Layouts(): Record<string, TouchLayout> {
+	private LayoutsInternal(): Record<string, TouchLayout> {
 		const kept: unknown = this._storage.Get( "TouchLayout", {} );
 
 		return typeof kept === "object"
@@ -152,7 +152,7 @@ export class InputBindings {
 		this._storage.Set( "Input", this._system.Save() as never );
 	}
 
-	private Snapshot(): BindingsSnapshot {
+	private SnapshotInternal(): BindingsSnapshot {
 		const id = this._system.ActiveManifest;
 		const manifest = id === null
 			? undefined
@@ -160,7 +160,7 @@ export class InputBindings {
 
 		return {
 			op: "bindings", manifest: id, activeMap: this._system.ActiveMap,
-			touchLayout: ( id === null ? undefined : this.Layouts()[id] ) ?? {},
+			touchLayout: ( id === null ? undefined : this.LayoutsInternal()[id] ) ?? {},
 			maps: ( manifest?.ActionMaps ?? [] ).map( ( definition ) => ( {
 				Name: definition.Name,
 				Actions: definition.Actions.map( ( action ) => ( {

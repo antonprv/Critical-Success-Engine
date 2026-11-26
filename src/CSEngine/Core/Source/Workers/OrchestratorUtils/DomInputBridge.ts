@@ -41,14 +41,14 @@ export class DomInputBridge {
 			new ResizeObserver( forget ).observe( canvas );
 		}
 
-		this.WireResize();
-		this.WireKeyboard();
-		this.WirePointer();
-		this.WireGamepad();
-		this.WireAudioUnlock();
+		this.WireResizeInternal();
+		this.WireKeyboardInternal();
+		this.WirePointerInternal();
+		this.WireGamepadInternal();
+		this.WireAudioUnlockInternal();
 	}
 
-	private WireResize(): void {
+	private WireResizeInternal(): void {
 		window.addEventListener( "resize", () => {
 			const message: MainToRenderMessage = {
 				type: RenderMsg.Resize,
@@ -60,7 +60,7 @@ export class DomInputBridge {
 		} );
 	}
 
-	private WireKeyboard(): void {
+	private WireKeyboardInternal(): void {
 		// While the pointer is locked the page belongs to the game: swallow
 		// keys the browser would act on (Space scrolls, Tab moves focus, ...).
 		// Escape is never delivered while locked - the browser eats it to
@@ -72,29 +72,29 @@ export class DomInputBridge {
 			if ( this.IsLocked ) {
 				event.preventDefault();
 			}
-			this.SendInput( { kind: InputEvtType.KeyDown, code: event.code } );
+			this.SendInputInternal( { kind: InputEvtType.KeyDown, code: event.code } );
 		} );
 
 		window.addEventListener( "keyup", ( event ) => {
 			if ( this.IsLocked ) {
 				event.preventDefault();
 			}
-			this.SendInput( { kind: InputEvtType.KeyUp, code: event.code } );
+			this.SendInputInternal( { kind: InputEvtType.KeyUp, code: event.code } );
 		} );
 
 		// Anything held when focus or the lock goes away would otherwise stay
 		// "pressed" forever.
 		window.addEventListener(
 			"blur",
-			() => this.SendInput( { kind: InputEvtType.ReleaseAll } ),
+			() => this.SendInputInternal( { kind: InputEvtType.ReleaseAll } ),
 		);
 		document.addEventListener(
 			"pointerlockchange",
-			() => this.SendInput( { kind: InputEvtType.ReleaseAll } ),
+			() => this.SendInputInternal( { kind: InputEvtType.ReleaseAll } ),
 		);
 	}
 
-	private WirePointer(): void {
+	private WirePointerInternal(): void {
 		this._canvas.addEventListener(
 			"contextmenu",
 			( event ) => event.preventDefault(),
@@ -106,13 +106,13 @@ export class DomInputBridge {
 			if ( event.button === 1 ) {
 				event.preventDefault();
 			} // the middle button drags the view, not the page (autoscroll)
-			this.SendInput(
+			this.SendInputInternal(
 				{ kind: InputEvtType.PointerDown, button: event.button },
 			);
 		} );
 		this._canvas.addEventListener(
 			"pointerup",
-			( event ) => this.SendInput(
+			( event ) => this.SendInputInternal(
 				{ kind: InputEvtType.PointerUp, button: event.button },
 			),
 		);
@@ -126,7 +126,7 @@ export class DomInputBridge {
 					y: ( event.clientY - rect.top ) / rect.height,
 				}
 				: {};
-			this.SendInput(
+			this.SendInputInternal(
 				{
 					kind: InputEvtType.PointerMove,
 					dx: event.movementX,
@@ -137,11 +137,11 @@ export class DomInputBridge {
 		} );
 		this._canvas.addEventListener(
 			"pointerleave",
-			() => this.SendInput( { kind: InputEvtType.PointerLeave } ),
+			() => this.SendInputInternal( { kind: InputEvtType.PointerLeave } ),
 		);
 		this._canvas.addEventListener( "wheel", ( event ) => {
 			event.preventDefault(); // the wheel zooms the view, not the page
-			this.SendInput( { kind: InputEvtType.Wheel, dy: event.deltaY } );
+			this.SendInputInternal( { kind: InputEvtType.Wheel, dy: event.deltaY } );
 		}, { passive: false } );
 	}
 
@@ -151,7 +151,7 @@ export class DomInputBridge {
 	 * a resting stick's jitter doesn't flood the worker). An unplugged pad
 	 * sends nothing pressed, so nothing stays held.
 	 */
-	private WireGamepad(): void {
+	private WireGamepadInternal(): void {
 		let last = "";
 		const poll = (): void => {
 			const pad = [...( navigator.getGamepads?.() ?? [] )].find(
@@ -167,7 +167,7 @@ export class DomInputBridge {
 			const state = JSON.stringify( [buttons, axes] );
 
 			if ( state !== last && ( pad || last !== "" ) ) {
-				this.SendInput( { kind: InputEvtType.Gamepad, buttons, axes } );
+				this.SendInputInternal( { kind: InputEvtType.Gamepad, buttons, axes } );
 			}
 			last = pad ? state : "";
 			requestAnimationFrame( poll );
@@ -179,7 +179,7 @@ export class DomInputBridge {
 	 * Browsers only let audio start after a user gesture: the first click or
 	 * key press resumes the AudioContext.
 	 */
-	private WireAudioUnlock(): void {
+	private WireAudioUnlockInternal(): void {
 		const unlockOnce = () => {
 			this._workers.AudioPlayer?.Resume();
 			window.removeEventListener( "pointerdown", unlockOnce );
@@ -198,10 +198,10 @@ export class DomInputBridge {
 	 * keyboard).
 	 */
 	public ReleaseAll(): void {
-		this.SendInput( { kind: InputEvtType.ReleaseAll } );
+		this.SendInputInternal( { kind: InputEvtType.ReleaseAll } );
 	}
 
-	private SendInput( event: InputEvent ): void {
+	private SendInputInternal( event: InputEvent ): void {
 		const message: MainToGameLogicMessage = {
 			type: GameLogicMsg.Input,
 			event,

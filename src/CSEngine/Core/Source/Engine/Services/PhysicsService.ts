@@ -147,7 +147,7 @@ export class PhysicsService {
 
 	//#region Commands
 
-	private Enqueue( command: PhysicsCommand ): void {
+	private EnqueueInternal( command: PhysicsCommand ): void {
 		this._transport.Writer.Object( command );
 	}
 
@@ -167,7 +167,7 @@ export class PhysicsService {
 			args.entityId, args.bodyType, args.renderSlot,
 		);
 		this._states.TrackBody( args, binding );
-		this.Enqueue( SpawnBodyCommand( args, kind, binding ) );
+		this.EnqueueInternal( SpawnBodyCommand( args, kind, binding ) );
 	}
 
 	public RemoveBody( entityId: number ): void {
@@ -181,7 +181,7 @@ export class PhysicsService {
 	/** Teleport a body using a Blender world pose. */
 	public SetPose( entityId: number, transform: FlatTransform ): void {
 		this._bodyPoses.Write( PhysOpType.SetPose, entityId, transform, false );
-		this.RebindTeleportedBody( entityId );
+		this.RebindTeleportedBodyInternal( entityId );
 	}
 
 	/** A kinematic target in Blender world coordinates. */
@@ -197,14 +197,14 @@ export class PhysicsService {
 	/** Teleport (dynamic/kinematic). */
 	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
 		this._bodyPoses.Write( PhysOpType.SetPose, entityId, transform, true );
-		this.RebindTeleportedBody( entityId );
+		this.RebindTeleportedBodyInternal( entityId );
 	}
 
-	private RebindTeleportedBody( entityId: number ): void {
+	private RebindTeleportedBodyInternal( entityId: number ): void {
 		const binding = this._bindings.Rebind( entityId );
 
 		if ( binding ) {
-			this.Enqueue( {
+			this.EnqueueInternal( {
 				operation: PhysOpType.BindRenderPose, entityId,
 				renderSlot: binding.Slot, renderVersion: binding.Version,
 			} );
@@ -342,7 +342,7 @@ export class PhysicsService {
 		entityId: number,
 		mover: CharacterMoverDescriptor | null,
 	): void {
-		this.Enqueue(
+		this.EnqueueInternal(
 			{ operation: PhysOpType.SetCharacterMover, entityId, mover },
 		);
 	}
@@ -417,7 +417,7 @@ export class PhysicsService {
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
 	): Task<ProjectileSweepResult> {
-		return this.ProjectileQuery(
+		return this.ProjectileQueryInternal(
 			entityId, position, velocity, dt, radius, layer, mask, false,
 		);
 	}
@@ -427,12 +427,12 @@ export class PhysicsService {
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
 	): Task<ProjectileSweepResult> {
-		return this.ProjectileQuery(
+		return this.ProjectileQueryInternal(
 			entityId, position, velocity, dt, radius, layer, mask, true,
 		);
 	}
 
-	private ProjectileQuery(
+	private ProjectileQueryInternal(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number, legacy: boolean,
 	): Task<ProjectileSweepResult> {
@@ -524,7 +524,7 @@ export class PhysicsService {
 		if ( this.Failed ) {
 			return;
 		} // nobody to reset (and nobody to acknowledge)
-		this.Enqueue( { operation: PhysOpType.ResetWorld, settings } );
+		this.EnqueueInternal( { operation: PhysOpType.ResetWorld, settings } );
 		const acknowledged = this._sync.BeginReset();
 		this.Flush();
 		await acknowledged;
@@ -584,12 +584,12 @@ export class PhysicsService {
 				if ( this._sync.AwaitingReset ) {
 					break;
 				}
-				this.ApplySnapshot( message );
+				this.ApplySnapshotInternal( message );
 				break;
 		}
 	}
 
-	private ApplySnapshot(
+	private ApplySnapshotInternal(
 		message: Extract<PhysicsToGameLogicMessage, { state: PhysState.Step; }>,
 	): void {
 		this._bindings.ObserveSnapshot(

@@ -74,7 +74,7 @@ export class IndexedDbBackend implements StorageBackend {
 	}
 
 	public async Load(): Promise<Record<string, JsonValue>> {
-		const database = await this.Database();
+		const database = await this.DatabaseInternal();
 		const transaction = database.transaction( Store, "readonly" );
 		const [keys, values] = await Task.WhenAll(
 			[
@@ -89,7 +89,7 @@ export class IndexedDbBackend implements StorageBackend {
 	}
 
 	public async Read( key: string ): Promise<JsonValue | undefined> {
-		const database = await this.Database();
+		const database = await this.DatabaseInternal();
 		const transaction = database.transaction( Store, "readonly" );
 		const value = await Request( transaction.objectStore( Store ).get( key ) );
 
@@ -110,7 +110,7 @@ export class IndexedDbBackend implements StorageBackend {
 	private async Change(
 		change: ( store: IDBObjectStore ) => IDBRequest,
 	): Promise<void> {
-		const transaction = ( await this.Database() ).transaction(
+		const transaction = ( await this.DatabaseInternal() ).transaction(
 			Store,
 			"readwrite",
 		);
@@ -126,7 +126,7 @@ export class IndexedDbBackend implements StorageBackend {
 		await done.Task;
 	}
 
-	private Database(): Task<IDBDatabase> {
+	private DatabaseInternal(): Task<IDBDatabase> {
 		if ( this._database ) {
 			return this._database;
 		}
@@ -227,12 +227,12 @@ export class SettingsStorage {
 	public Set( key: string, value: JsonValue ): void {
 		const copy = Copy( value );
 		this._cache.set( key, copy );
-		this.Queue( ( backend ) => backend.Write( key, copy ) );
+		this.QueueInternal( ( backend ) => backend.Write( key, copy ) );
 	}
 
 	public Delete( key: string ): void {
 		this._cache.delete( key );
-		this.Queue( ( backend ) => backend.Remove( key ) );
+		this.QueueInternal( ( backend ) => backend.Remove( key ) );
 	}
 
 	/** Waits until every write so far has reached the platform's storage. */
@@ -270,7 +270,7 @@ export class SettingsStorage {
 		}
 	}
 
-	private Queue( write: ( backend: StorageBackend ) => Promise<void> ): void {
+	private QueueInternal( write: ( backend: StorageBackend ) => Promise<void> ): void {
 		const backend = this._backend;
 		this._writes = this._writes.then( () => write( backend ) )
 			.catch( ( error: Error ) => {

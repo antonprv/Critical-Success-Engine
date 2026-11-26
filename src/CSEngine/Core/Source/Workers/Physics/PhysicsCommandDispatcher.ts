@@ -70,18 +70,18 @@ export class PhysicsCommandDispatcher {
 		this._queries.Reset();
 		while ( i < length ) {
 			const operation = data[i] as PhysOpType;
-			const size = PhysicsCommandDispatcher.CommandSize(
+			const size = PhysicsCommandDispatcher.CommandSizeInternal(
 				operation, data, i,
 			);
 
 			try {
 				if ( size === 1 ) {
-					this.ApplyObject( objects![object++]! );
+					this.ApplyObjectInternal( objects![object++]! );
 				} else {
 					if ( this._world.UsesLegacyCoordinates() ) {
 						RotateLegacyCommand( operation, data, i + 1 );
 					}
-					this.ApplyCommand( operation, data, i + 1, reply );
+					this.ApplyCommandInternal( operation, data, i + 1, reply );
 				}
 			} catch ( error ) {
 				Logger.LogException(
@@ -98,7 +98,7 @@ export class PhysicsCommandDispatcher {
 	 * Doubles a command takes (with its opcode); 1 - a rare one, the next of
 	 * the batch's objects.
 	 */
-	private static CommandSize(
+	private static CommandSizeInternal(
 		operation: PhysOpType,
 		data: Float64Array,
 		at: number,
@@ -129,7 +129,7 @@ export class PhysicsCommandDispatcher {
 	}
 
 	/** One command of a batch; its fields start at `at` (after the opcode). */
-	private ApplyCommand(
+	private ApplyCommandInternal(
 		operation: PhysOpType,
 		d: Float64Array,
 		at: number,
@@ -173,7 +173,7 @@ export class PhysicsCommandDispatcher {
 	}
 
 	/** A rare command, as it came. */
-	private ApplyObject( command: PhysicsCommand ): void {
+	private ApplyObjectInternal( command: PhysicsCommand ): void {
 		switch ( command.operation ) {
 			case PhysOpType.SpawnBody:
 				this._bodies.SpawnBody(

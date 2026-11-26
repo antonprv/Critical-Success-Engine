@@ -75,7 +75,7 @@ export class PhysicsStepRows {
 			if ( character ) {
 				bodies.set( character.position, base + 1 );
 			} else {
-				PhysicsStepRows.EntityOrigin( entry, bodies, base );
+				PhysicsStepRows.EntityOriginInternal( entry, bodies, base );
 			}
 			if ( legacy ) {
 				RotateColliderPose( bodies, base + 1, false );
@@ -94,7 +94,7 @@ export class PhysicsStepRows {
 	 * Undoes the hull centroid shift in place (at `base`: id, position,
 	 * orientation), so the entity's origin stays where its source shape was.
 	 */
-	private static EntityOrigin(
+	private static EntityOriginInternal(
 		entry: PhysicsRowBody,
 		pose: Float64Array,
 		base: number,

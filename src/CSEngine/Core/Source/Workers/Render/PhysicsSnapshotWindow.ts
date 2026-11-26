@@ -96,7 +96,7 @@ export class PhysicsSnapshotWindow {
 
 	public constructor( private readonly _port: MessagePort ) {
 		_port.onmessage = ( event: MessageEvent<PhysicsToRenderMessage> ) => {
-			this.Handle( event.data );
+			this.HandleInternal( event.data );
 		};
 	}
 
@@ -124,19 +124,19 @@ export class PhysicsSnapshotWindow {
 		};
 	}
 
-	private Handle( message: PhysicsToRenderMessage ): void {
+	private HandleInternal( message: PhysicsToRenderMessage ): void {
 		if ( message.Type === "reset" ) {
 			if ( message.Epoch > this._epoch ) {
-				this.InvalidatePoses();
-				this.DropWindow();
+				this.InvalidatePosesInternal();
+				this.DropWindowInternal();
 				this._epoch = message.Epoch;
 				this._lastStep = -1;
 				this._failed = false;
 			}
 		} else if ( message.Type === "failed" ) {
-			this.InvalidatePoses();
+			this.InvalidatePosesInternal();
 			this._failed = true;
-			this.DropWindow();
+			this.DropWindowInternal();
 		} else {
 			this.Receive( message );
 		}
@@ -150,10 +150,10 @@ export class PhysicsSnapshotWindow {
 			return;
 		}
 		if ( this._count > 0 && snapshot.Step !== this._lastStep + 1 ) {
-			this.DropWindow();
+			this.DropWindowInternal();
 		}
 		if ( this._count === PhysicsSnapshotWindowSize ) {
-			this.Retire( this._window[0]! );
+			this.RetireInternal( this._window[0]! );
 			this._window.copyWithin( 0, 1 );
 			this._count--;
 		}
@@ -185,7 +185,7 @@ export class PhysicsSnapshotWindow {
 		if ( frameId <= 0 || this._count < 2 ) {
 			return null;
 		}
-		const lease = this.FreeLease();
+		const lease = this.FreeLeaseInternal();
 
 		if ( !lease ) {
 			return null;
@@ -294,7 +294,7 @@ export class PhysicsSnapshotWindow {
 
 			entry.References--;
 			if ( entry.References === 0 && !entry.Current ) {
-				this.ReturnEntry( index );
+				this.ReturnEntryInternal( index );
 			}
 		}
 		lease.FrameId = 0;
@@ -302,7 +302,7 @@ export class PhysicsSnapshotWindow {
 		this._leased--;
 	}
 
-	private InvalidatePoses(): void {
+	private InvalidatePosesInternal(): void {
 		for ( let i = 0; i < this._leases.length; i++ ) {
 			this._leases[i]!.Poses.Clear();
 		}
@@ -310,7 +310,7 @@ export class PhysicsSnapshotWindow {
 
 	/** A scene clear cancels frames as well as the current snapshot window. */
 	public Clear(): void {
-		this.DropWindow();
+		this.DropWindowInternal();
 		for ( const lease of this._leases ) {
 			this.Release( lease.FrameId );
 		}
@@ -329,7 +329,7 @@ export class PhysicsSnapshotWindow {
 		return undefined;
 	}
 
-	private FreeLease(): Lease | undefined {
+	private FreeLeaseInternal(): Lease | undefined {
 		for ( let i = 0; i < this._leases.length; i++ ) {
 			const lease = this._leases[i]!;
 
@@ -340,23 +340,23 @@ export class PhysicsSnapshotWindow {
 		return undefined;
 	}
 
-	private DropWindow(): void {
+	private DropWindowInternal(): void {
 		for ( let i = 0; i < this._count; i++ ) {
-			this.Retire( this._window[i]! );
+			this.RetireInternal( this._window[i]! );
 		}
 		this._count = 0;
 	}
 
-	private Retire( index: number ): void {
+	private RetireInternal( index: number ): void {
 		const entry = this._entries[index]!;
 
 		entry.Current = false;
 		if ( entry.References === 0 ) {
-			this.ReturnEntry( index );
+			this.ReturnEntryInternal( index );
 		}
 	}
 
-	private ReturnEntry( index: number ): void {
+	private ReturnEntryInternal( index: number ): void {
 		const entry = this._entries[index]!;
 		const snapshot = entry.Snapshot!;
 

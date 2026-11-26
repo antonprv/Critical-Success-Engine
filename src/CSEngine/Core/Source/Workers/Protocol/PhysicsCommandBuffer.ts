@@ -107,7 +107,7 @@ export class PhysicsCommandWriter {
 	}
 
 	/** Room for one more command (the longest one). */
-	private Reserve(): Float64Array {
+	private ReserveInternal(): Float64Array {
 		if ( this._length + LongestCommand > this._data.length ) {
 			const grown = new Float64Array(
 				this._pool.Take( ( this._length + LongestCommand ) * 8 ),
@@ -120,7 +120,7 @@ export class PhysicsCommandWriter {
 	}
 
 	public RemoveBody( entityId: number ): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.RemoveBody;
@@ -134,7 +134,7 @@ export class PhysicsCommandWriter {
 		entityId: number,
 		pose: ArrayLike<number>,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = operation;
@@ -153,7 +153,7 @@ export class PhysicsCommandWriter {
 		y: number,
 		z: number,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = operation;
@@ -169,7 +169,7 @@ export class PhysicsCommandWriter {
 		x: number, y: number, z: number,
 		offsetX: number, offsetY: number, offsetZ: number,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.ApplyImpulse;
@@ -184,7 +184,7 @@ export class PhysicsCommandWriter {
 	}
 
 	public SetAwake( entityId: number, awake: boolean ): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.SetAwake;
@@ -200,7 +200,7 @@ export class PhysicsCommandWriter {
 		mask: number,
 		options?: CharacterMoveOptionsDescriptor,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.MoveCharacter;
@@ -226,7 +226,7 @@ export class PhysicsCommandWriter {
 		noclipSpeed: number,
 		velocity: ArrayLike<number> | null,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.CharacterIntent;
@@ -254,7 +254,7 @@ export class PhysicsCommandWriter {
 		mask: number,
 		excludeEntityId?: number,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.Query;
@@ -284,7 +284,7 @@ export class PhysicsCommandWriter {
 		layer: number,
 		mask: number,
 	): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.Query;
@@ -305,7 +305,7 @@ export class PhysicsCommandWriter {
 	}
 
 	public AwakeState( queryId: number, entityId: number ): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 		let i = this._length;
 
 		d[i++] = PhysOpType.Query;
@@ -316,7 +316,7 @@ export class PhysicsCommandWriter {
 	}
 
 	public Sync( token: number ): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 
 		d[this._length] = PhysOpType.Sync;
 		d[this._length + 1] = token;
@@ -325,7 +325,7 @@ export class PhysicsCommandWriter {
 
 	/** A rare command, kept as it is (its place in the frame is kept). */
 	public Object( command: PhysicsCommand ): void {
-		const d = this.Reserve();
+		const d = this.ReserveInternal();
 
 		d[this._length++] = command.operation;
 		( this._objects ??= [] ).push( command );

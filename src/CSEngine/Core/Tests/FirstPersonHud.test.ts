@@ -11,6 +11,7 @@ import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
 import { FpsHud } from "../../../Templates/FirstPerson/Source/Scripts/FpsHud";
 import { MakeEngine } from "./engine";
 import { UiCommands } from "./GameUiFixture";
+import { GetGameUi } from "@cse/ui/game";
 
 // the component hands its count to the document as a variable; the
 // document's node graph writes "Shots: n" into the label
@@ -25,6 +26,8 @@ describe(
 	"First Person template: the HUD is the FirstPersonHud UI document",
 	() => {
 		function Game( withShooter = true ) {
+			// The game UI instance survives between cases and deduplicates values.
+			GetGameUi().SetVariable( "FirstPersonHud", "Shots", -1 );
 			UiCommands.length = 0;
 			const t = MakeEngine();
 			t.world.Spawn(

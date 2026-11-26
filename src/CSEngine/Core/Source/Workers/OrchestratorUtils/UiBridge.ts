@@ -40,7 +40,7 @@ export class UiBridge implements UiActions {
 
 		workers.UiWorker.onmessage = (
 			event: MessageEvent<UiToMainMessage>,
-		) => this.OnMessage( event.data );
+		) => this.OnMessageInternal( event.data );
 		// Plugins on the page (the UI host) talk to their game-side halves
 		// through the UI worker.
 		this._channels = channels;
@@ -52,7 +52,7 @@ export class UiBridge implements UiActions {
 		);
 
 		document.addEventListener( "pointerlockchange", () => {
-			this.Send(
+			this.SendInternal(
 				{
 					type: UiMsg.PointerLock,
 					locked: document.pointerLockElement === this._canvas,
@@ -61,7 +61,7 @@ export class UiBridge implements UiActions {
 		} );
 		document.addEventListener(
 			"pointerlockerror",
-			() => this.Send( { type: UiMsg.PointerLockFailed } ),
+			() => this.SendInternal( { type: UiMsg.PointerLockFailed } ),
 		);
 		// Esc while playing a free-cursor scene: no pointer lock for the
 		// browser to release, so the page asks for the menu.
@@ -73,22 +73,22 @@ export class UiBridge implements UiActions {
 				|| this._touch )
 					&& !state.menu.visible
 					&& !state.loading.visible ) {
-				this.Send( { type: UiMsg.Pause } );
+				this.SendInternal( { type: UiMsg.Pause } );
 			}
 		} );
 	}
 
-	private Send( message: MainToUiMessage ): void {
+	private SendInternal( message: MainToUiMessage ): void {
 		this._workers.UiWorker.postMessage( message );
 	}
 
-	private OnMessage( message: UiToMainMessage ): void {
+	private OnMessageInternal( message: UiToMainMessage ): void {
 		switch ( message.type ) {
 			case UiMsg.State:
 				this._store.ApplyPatch( message.patch );
 				break;
 			case UiMsg.RequestPointerLock:
-				this.RequestPointerLock();
+				this.RequestPointerLockInternal();
 				break;
 			case UiMsg.ExitPointerLock:
 				document.exitPointerLock();
@@ -98,7 +98,7 @@ export class UiBridge implements UiActions {
 				break;
 			case UiMsg.Toast:
 				if ( this._store.State.documentScreens ) {
-					this.ShowToast( message.message );
+					this.ShowToastInternal( message.message );
 				}
 				else {
 					Notify.create(
@@ -117,7 +117,7 @@ export class UiBridge implements UiActions {
 	 * A toast for the document that draws them (the page's state): at most four
 	 * at a time, each gone after four seconds.
 	 */
-	private ShowToast( text: string ): void {
+	private ShowToastInternal( text: string ): void {
 		const state = this._store.State;
 		state.toasts = [...( state.toasts ?? [] ), text].slice( -4 );
 		setTimeout( () => {
@@ -133,17 +133,17 @@ export class UiBridge implements UiActions {
 	 * Browsers refuse without a recent user gesture (and for a short while
 	 * after Esc): that surfaces as pointer-lock-failed.
 	 */
-	private RequestPointerLock(): void {
+	private RequestPointerLockInternal(): void {
 		try {
 			const result = this._canvas.requestPointerLock() as unknown;
 
 			if ( result instanceof Promise ) {
 				result.catch(
-					() => this.Send( { type: UiMsg.PointerLockFailed } ),
+					() => this.SendInternal( { type: UiMsg.PointerLockFailed } ),
 				);
 			}
 		} catch {
-			this.Send( { type: UiMsg.PointerLockFailed } );
+			this.SendInternal( { type: UiMsg.PointerLockFailed } );
 		}
 	}
 
@@ -153,22 +153,22 @@ export class UiBridge implements UiActions {
 		// Straight from the click handler: this call is the user gesture the
 		// browser requires. A free-cursor scene doesn't take the mouse.
 		if ( this._store.State.cursor !== "free" && !this._touch ) {
-			this.RequestPointerLock();
+			this.RequestPointerLockInternal();
 		}
-		this.Send( { type: UiMsg.Resume } );
+		this.SendInternal( { type: UiMsg.Resume } );
 	}
 
 	public Pause(): void {
-		this.Send( { type: UiMsg.Pause } );
+		this.SendInternal( { type: UiMsg.Pause } );
 	}
 
 	public SetTouchMode( enabled: boolean ): void {
 		this._touch = enabled;
-		this.Send( { type: UiMsg.SetTouch, enabled } );
+		this.SendInternal( { type: UiMsg.SetTouch, enabled } );
 	}
 
 	public SelectScene( sceneId: string ): void {
-		this.Send( { type: UiMsg.SelectScene, sceneId } );
+		this.SendInternal( { type: UiMsg.SelectScene, sceneId } );
 	}
 
 	//#endregion

@@ -137,7 +137,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 
 	/** The state of the characters the physics moved this step. */
 	public ReadControlledCharacters(): void {
-		if ( !this.HasControlledCharacters() ) {
+		if ( !this.HasControlledCharactersInternal() ) {
 			return;
 		}
 		const states = ReadView( this._bridge.GetCharacterStates() );
@@ -167,7 +167,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 		}
 	}
 
-	private HasControlledCharacters(): boolean {
+	private HasControlledCharactersInternal(): boolean {
 		for ( const character of this._characters.values() ) {
 			if ( character.controlled ) {
 				return true;

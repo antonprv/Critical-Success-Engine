@@ -68,7 +68,7 @@ export class SdfWorm extends Component {
 		this._start = this.Transform.Position.ToTuple();
 		this._head = [ ...this._start ];
 		this._last = [ ...this._start ];
-		this._lastRadius = this.RadiusAt( 0 );
+		this._lastRadius = this.RadiusAtInternal( 0 );
 	}
 
 	public override Update( dt: number ): void {
@@ -115,7 +115,7 @@ export class SdfWorm extends Component {
 			return;
 		}
 
-		const radius = this.RadiusAt( this.Length );
+		const radius = this.RadiusAtInternal( this.Length );
 
 		this.Engine.Sdf.AddSegmentNative(
 			this._last, this._head, this._lastRadius, radius, {
@@ -132,7 +132,7 @@ export class SdfWorm extends Component {
 	}
 
 	/** The radius at a length along it. */
-	private RadiusAt( length: number ): number {
+	private RadiusAtInternal( length: number ): number {
 		return this.Radius * ( 1 + this.Pulse * Math.sin( length * 1.7 ) );
 	}
 }

@@ -85,7 +85,7 @@ export class PhysicsSdfSurface {
 			if ( !message.Atomic && this._sdfChunks.has( chunk.Key ) ) {
 				this._sdfQueue.Enqueue( entry, chunk );
 			} else {
-				this.SetStreamedSdfChunk( chunk, zUp );
+				this.SetStreamedSdfChunkInternal( chunk, zUp );
 			}
 		}
 		if ( message.Atomic ) {
@@ -106,7 +106,7 @@ export class PhysicsSdfSurface {
 	 */
 	public ApplySdf( deadline: number, zUp: boolean ): void {
 		this._sdfQueue.Apply( deadline, ( chunk ) => {
-			this.SetStreamedSdfChunk( chunk, zUp );
+			this.SetStreamedSdfChunkInternal( chunk, zUp );
 		} );
 	}
 
@@ -123,7 +123,7 @@ export class PhysicsSdfSurface {
 		return this._sdfQueue.Take();
 	}
 
-	private SetStreamedSdfChunk( chunk: SdfPhysicsChunk, zUp: boolean ): void {
+	private SetStreamedSdfChunkInternal( chunk: SdfPhysicsChunk, zUp: boolean ): void {
 		const rotation = Number( zUp ) - Number( chunk.Basis === "blender" );
 		this.SetSdfChunk( {
 			operation: PhysOpType.SdfChunk,
@@ -153,7 +153,7 @@ export class PhysicsSdfSurface {
 		}
 		const chunk = this._sdfChunks.get( command.key );
 		const sameGeometry = chunk !== undefined
-			&& this.SameSdfGeometry( chunk, positions, indices );
+			&& this.SameSdfGeometryInternal( chunk, positions, indices );
 		const layer = command.layer | 0;
 		const mask = command.mask | 0;
 		const sameMetadata = chunk !== undefined && chunk.layer === layer
@@ -164,7 +164,7 @@ export class PhysicsSdfSurface {
 			return;
 		}
 		const shapeId = sameGeometry ? chunk.shapeId
-			: this.BuildSdfShape( positions, indices );
+			: this.BuildSdfShapeInternal( positions, indices );
 
 		if ( shapeId === 0 ) {
 			this.RemoveSdfChunk( command.key );
@@ -201,7 +201,7 @@ export class PhysicsSdfSurface {
 	}
 
 	/** Exact bits: copied snapshots cannot alias reused command buffers. */
-	private SameSdfGeometry(
+	private SameSdfGeometryInternal(
 		chunk: SdfChunkEntry, positions: Float32Array, indices: Uint16Array,
 	): boolean {
 		if ( chunk.positionBits.length !== positions.length
@@ -224,7 +224,7 @@ export class PhysicsSdfSurface {
 		return true;
 	}
 
-	private BuildSdfShape(
+	private BuildSdfShapeInternal(
 		positions: Float32Array,
 		indices: Uint16Array,
 	): number {

@@ -131,13 +131,13 @@ export class ConsoleStats {
 		);
 		const frame = value( "Render", "frame" );
 
-		this.Feed( "Frame", frame );
-		this.Feed( "Game", value( "GameLogic", "logic" ) );
-		this.Feed( "Draw", value( "Render", "render" ) );
-		this.Feed( "Physics", value( "Physics", "physics" ) );
-		this.FeedHitches( max( "Render", "frame" ) );
+		this.FeedInternal( "Frame", frame );
+		this.FeedInternal( "Game", value( "GameLogic", "logic" ) );
+		this.FeedInternal( "Draw", value( "Render", "render" ) );
+		this.FeedInternal( "Physics", value( "Physics", "physics" ) );
+		this.FeedHitchesInternal( max( "Render", "frame" ) );
 		if ( this._shown.has( "fps" ) && frame !== null ) {
-			const color = this.FrameColor( frame );
+			const color = this.FrameColorInternal( frame );
 
 			panels.push( {
 				Name: "fps",
@@ -168,21 +168,21 @@ export class ConsoleStats {
 		if ( this._shown.has( "unit" )
 			|| this._shown.has( "unitmax" )
 			|| this._shown.has( "unitgraph" ) ) {
-			panels.push( this.UnitPanel( value, max ) );
+			panels.push( this.UnitPanelInternal( value, max ) );
 		}
 		if ( this._shown.has( "game" ) ) {
-			panels.push( this.ThreadPanel( "game", stats.get( "GameLogic" ) ) );
+			panels.push( this.ThreadPanelInternal( "game", stats.get( "GameLogic" ) ) );
 		}
 		if ( this._shown.has( "physics" ) ) {
 			panels.push(
-				this.ThreadPanel( "physics", stats.get( "Physics" ) ),
+				this.ThreadPanelInternal( "physics", stats.get( "Physics" ) ),
 			);
 		}
 		if ( this._shown.has( "gpu" ) ) {
-			panels.push( this.ThreadPanel( "gpu", stats.get( "Render" ) ) );
+			panels.push( this.ThreadPanelInternal( "gpu", stats.get( "Render" ) ) );
 		}
 		if ( this._shown.has( "memory" ) ) {
-			panels.push( this.MemoryPanel( stats ) );
+			panels.push( this.MemoryPanelInternal( stats ) );
 		}
 		if ( this._shown.has( "hitches" ) ) {
 			panels.push( {
@@ -193,7 +193,7 @@ export class ConsoleStats {
 					Cells: [
 						{
 							Text: `${ hitch.Ms.toFixed( 1 ) } ms`,
-							Color: this.FrameColor( hitch.Ms ),
+							Color: this.FrameColorInternal( hitch.Ms ),
 						},
 					],
 				} ) ),
@@ -210,7 +210,7 @@ export class ConsoleStats {
 	 * Unreal's GetFrameTimeDisplayColor: green within the target, orange over
 	 * it, red over the unacceptable.
 	 */
-	private FrameColor( ms: number ): string {
+	private FrameColorInternal( ms: number ): string {
 		return ms > this.Number( "t.UnacceptableFrameTimeThreshold" )
 			? ConsoleColors.StatRed
 			: ms > this.Number( "t.TargetFrameTimeThreshold" )
@@ -218,7 +218,7 @@ export class ConsoleStats {
 				: ConsoleColors.StatGreen;
 	}
 
-	private Feed( name: string, value: number | null ): void {
+	private FeedInternal( name: string, value: number | null ): void {
 		if ( value === null ) {
 			return;
 		}
@@ -231,7 +231,7 @@ export class ConsoleStats {
 		this._graph.set( name, series );
 	}
 
-	private FeedHitches( longest: number | null ): void {
+	private FeedHitchesInternal( longest: number | null ): void {
 		if ( longest === null
 			|| longest <= this.Number( "t.HitchFrameTimeThreshold" ) ) {
 			return;
@@ -242,7 +242,7 @@ export class ConsoleStats {
 		this._hitches.length = Math.min( this._hitches.length, 20 );
 	}
 
-	private UnitPanel(
+	private UnitPanelInternal(
 		value: ( thread: string, channel: string ) => number | null,
 		max: ( thread: string, channel: string ) => number | null,
 	): StatPanel {
@@ -254,7 +254,7 @@ export class ConsoleStats {
 			format: ( v: number ) => string,
 		) => ( ms === null
 			? { Text: "-", Color: ConsoleColors.Faded }
-			: { Text: format( ms ), Color: this.FrameColor( ms ) } );
+			: { Text: format( ms ), Color: this.FrameColorInternal( ms ) } );
 		const time = (
 			title: string,
 			graphColor: string,
@@ -354,7 +354,7 @@ export class ConsoleStats {
 	}
 
 	/** A thread's channels: times as ms (avg, max), counts as numbers. */
-	private ThreadPanel(
+	private ThreadPanelInternal(
 		name: string,
 		stats: ThreadStats | undefined,
 	): StatPanel {
@@ -378,7 +378,7 @@ export class ConsoleStats {
 				: `${ v.toFixed( 2 ) } ms` );
 			const color = ( v: number ) => ( counts.has( channel )
 				? ConsoleColors.StatGreen
-				: this.FrameColor( v ) );
+				: this.FrameColorInternal( v ) );
 
 			rows.push( {
 				Title: channel,
@@ -398,7 +398,7 @@ export class ConsoleStats {
 		return { Name: name, Rows: rows };
 	}
 
-	private MemoryPanel( stats: ReadonlyMap<string, ThreadStats> ): StatPanel {
+	private MemoryPanelInternal( stats: ReadonlyMap<string, ThreadStats> ): StatPanel {
 		const rows: StatRow[] = [];
 
 		for ( const [thread, { Gauges }] of stats ) {

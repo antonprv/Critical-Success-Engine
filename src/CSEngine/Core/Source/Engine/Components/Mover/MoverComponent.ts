@@ -135,7 +135,7 @@ export class MoverComponent extends CharacterBody {
 	public override Start(): void {
 		const cameraEntity = this.Engine.World.FindByName( this.CameraName );
 		this._camera = cameraEntity?.GetComponent( CameraComponent );
-		this.HandToPhysics();
+		this.HandToPhysicsInternal();
 	}
 
 	//#region Hooks
@@ -154,8 +154,8 @@ export class MoverComponent extends CharacterBody {
 
 	public override OnPhysicsUpdate( dt: number ): void {
 		if ( this._inPhysics ) {
-			this.HandleInput();
-			this.SendProfileIfChanged();
+			this.HandleInputInternal();
+			this.SendProfileIfChangedInternal();
 			// a script that set Velocity (a launch pad, a knock-back) since the
 			// snapshot: the physics carries on from it
 			const changed = this.Velocity.DistanceTo(
@@ -167,7 +167,7 @@ export class MoverComponent extends CharacterBody {
 				changed ? this.Velocity : undefined,
 			);
 			this._physicsVelocity.CopyFrom( this.Velocity );
-			this.DisplayRotation( dt );
+			this.DisplayRotationInternal( dt );
 			return;
 		}
 
@@ -178,16 +178,16 @@ export class MoverComponent extends CharacterBody {
 			this._motor.Velocity.CopyFrom( this.Velocity );
 		}
 
-		this.HandleInput();
+		this.HandleInputInternal();
 
 		if ( this._noclip ) {
-			this.SimulateNoclip();
+			this.SimulateNoclipInternal();
 		}
 		else {
-			this.SimulateMovement( dt );
+			this.SimulateMovementInternal( dt );
 		}
 
-		this.DisplayRotation( dt );
+		this.DisplayRotationInternal( dt );
 		this.MoveAndSlide( dt );
 	}
 
@@ -280,7 +280,7 @@ export class MoverComponent extends CharacterBody {
 		Logger.LogInfo( `Got noclip: ${ enabled ? "ON" : "OFF" }` );
 	}
 
-	private SimulateNoclip(): void {
+	private SimulateNoclipInternal(): void {
 		// Direct velocity from input; no gravity, no jump, no traits.
 		if ( this._inputDirection.IsNearlyZero() ) {
 			this.Velocity.Set( 0, 0, 0 );
@@ -296,7 +296,7 @@ export class MoverComponent extends CharacterBody {
 
 	//#region Input -> wish direction
 
-	private HandleInput(): void {
+	private HandleInputInternal(): void {
 		const input = this.Engine.Input;
 		const [ix, iy] = input.GetInputVector();
 		this._jumpInput = input.ActionJustPressedPhysics( "Jump" );
@@ -344,7 +344,7 @@ export class MoverComponent extends CharacterBody {
 		this._inputDirection.Z = 0;
 	}
 
-	private SimulateMovement( dt: number ): void {
+	private SimulateMovementInternal( dt: number ): void {
 		const ctx = this._context;
 		ctx.WishDirection = this._inputDirection;
 		ctx.JumpRequested = this._jumpInput;
@@ -361,7 +361,7 @@ export class MoverComponent extends CharacterBody {
 	}
 
 	/** Smoothly turns the visual capsule towards the movement direction. */
-	private DisplayRotation( dt: number ): void {
+	private DisplayRotationInternal( dt: number ): void {
 		if ( this._inputDirection.IsNearlyZero() ) {
 			return;
 		}
@@ -394,7 +394,7 @@ export class MoverComponent extends CharacterBody {
 
 		this._currentMode = mode;
 		this._motor.SetTraits( this.BuildTraitsForPreset( mode ) );
-		this.HandToPhysics();
+		this.HandToPhysicsInternal();
 		Logger.LogInfo( `Mode -> ${ MovementPreset[mode] }` );
 	}
 
@@ -402,7 +402,7 @@ export class MoverComponent extends CharacterBody {
 	 * A built-in preset (the stock trait lists) moves in the physics step; a
 	 * Custom mode or a subclass's own BuildTraitsForPreset stays here.
 	 */
-	private HandToPhysics(): void {
+	private HandToPhysicsInternal(): void {
 		const inPhysics = this.MoveInPhysics
 			&& this._currentMode !== MovementPreset.Custom
 			&& this.BuildTraitsForPreset
@@ -419,12 +419,12 @@ export class MoverComponent extends CharacterBody {
 		this._sentProfile = "";
 		if ( inPhysics ) {
 			this.MovedByPhysics();
-			this.SendProfileIfChanged();
+			this.SendProfileIfChangedInternal();
 		}
 	}
 
 	/** The preset and profile to the physics, when they changed. */
-	private SendProfileIfChanged(): void {
+	private SendProfileIfChangedInternal(): void {
 		const p = this.Profile!;
 		const profile = {
 			GroundAcceleration: p.GroundAcceleration,

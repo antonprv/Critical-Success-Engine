@@ -162,7 +162,7 @@ export class DevConsoleBridge {
 		this.Console = new DevConsole( {
 			Hub: this.Hub,
 			SaveTrace: ( capture, name ) => this.Save( capture, name ),
-			OnTraceStart: () => this.StartHost(),
+			OnTraceStart: () => this.StartHostInternal(),
 			...this._desktop?.CollectGarbage
 				? { CollectGarbage: () => this._desktop!.CollectGarbage!() }
 				: {},
@@ -245,7 +245,7 @@ export class DevConsoleBridge {
 	 * named cseTraceSync (Perf/HostProfile.mjs finds its trace event) made at
 	 * run time, so no minifier renames it.
 	 */
-	private StartHost(): void {
+	private StartHostInternal(): void {
 		const start = this._desktop?.StartHostTrace;
 
 		if ( !start ) {

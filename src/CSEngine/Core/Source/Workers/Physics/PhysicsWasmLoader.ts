@@ -33,7 +33,7 @@ export function SupportsWasmSimd(
 export class PhysicsWasmLoader {
 	private readonly _dotnetJsUrl: string;
 
-	public constructor( dotnetJsUrl: string = PhysicsWasmLoader.DefaultUrl() ) {
+	public constructor( dotnetJsUrl: string = PhysicsWasmLoader.DefaultUrlInternal() ) {
 		this._dotnetJsUrl = dotnetJsUrl;
 	}
 
@@ -44,7 +44,7 @@ export class PhysicsWasmLoader {
 	 * base). A host without WebAssembly SIMD gets the fallback build
 	 * (physics-wasm-nosimd): the main one is SIMD-only and would not start.
 	 */
-	private static DefaultUrl(): string {
+	private static DefaultUrlInternal(): string {
 		const dev = typeof __DEV__ !== "undefined" && __DEV__;
 		const folder = SupportsWasmSimd()
 			? "physics-wasm"
@@ -84,7 +84,7 @@ export class PhysicsWasmLoader {
 		};
 
 		const runtime = await dotnet
-			.withResourceLoader( this.LoadGzippedWasmAsset )
+			.withResourceLoader( this.LoadGzippedWasmAssetInternal )
 			.create();
 		const config = runtime.getConfig();
 		const exports = await runtime.getAssemblyExports(
@@ -103,7 +103,7 @@ export class PhysicsWasmLoader {
 	 * send that file with `Content-Encoding: gzip` and the browser already
 	 * inflates it, so the gzip magic bytes decide whether to decompress here.
 	 */
-	private LoadGzippedWasmAsset(
+	private LoadGzippedWasmAssetInternal(
 		type: string,
 		name: string,
 		defaultUri: string,

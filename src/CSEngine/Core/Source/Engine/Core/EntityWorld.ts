@@ -299,7 +299,7 @@ export class EntityWorld {
 		);
 
 		for ( const entity of doomed ) {
-			this.Teardown( entity );
+			this.TeardownInternal( entity );
 		}
 
 		this._hooked.fill( null );
@@ -321,7 +321,7 @@ export class EntityWorld {
 		// (the renderables went with their entities: Teardown)
 	}
 
-	private Teardown( entity: Entity ): void {
+	private TeardownInternal( entity: Entity ): void {
 		for ( const component of entity.Components ) {
 			if ( component._awoken ) {
 				EntityWorld.Run(
@@ -340,10 +340,10 @@ export class EntityWorld {
 
 	//#region Hook drivers
 
-	private ForEachComponent( hook: Hook, name: HookName ): void {
+	private ForEachComponentInternal( hook: Hook, name: HookName ): void {
 		const index = Hooks.indexOf( name );
 		// gathered before the pass: what it spawns waits for the next one
-		const components = this._hooked[index] ??= this.Hooked( index );
+		const components = this._hooked[index] ??= this.HookedInternal( index );
 
 		for ( const component of components ) {
 			const entity = component.Entity;
@@ -357,7 +357,7 @@ export class EntityWorld {
 	}
 
 	/** The started components that have a hook of their own. */
-	private Hooked( index: number ): Component[] {
+	private HookedInternal( index: number ): Component[] {
 		const hooked: Component[] = [];
 
 		for ( const entity of this._ordered ) {
@@ -371,26 +371,26 @@ export class EntityWorld {
 	}
 
 	public RunInputUpdate( input: InputService, dt: number ): void {
-		this.ForEachComponent(
+		this.ForEachComponentInternal(
 			( c ) => c.OnInputUpdate( input, dt ),
 			"OnInputUpdate",
 		);
 	}
 
 	public RunUpdate( dt: number ): void {
-		this.ForEachComponent( ( c ) => c.Update( dt ), "Update" );
+		this.ForEachComponentInternal( ( c ) => c.Update( dt ), "Update" );
 	}
 
 	public RunUiUpdate( ui: UiService, dt: number ): void {
-		this.ForEachComponent( ( c ) => c.OnUIUpdate( ui, dt ), "OnUIUpdate" );
+		this.ForEachComponentInternal( ( c ) => c.OnUIUpdate( ui, dt ), "OnUIUpdate" );
 	}
 
 	public RunPhysicsSync(): void {
-		this.ForEachComponent( ( c ) => c.OnPhysicsSync(), "OnPhysicsSync" );
+		this.ForEachComponentInternal( ( c ) => c.OnPhysicsSync(), "OnPhysicsSync" );
 	}
 
 	public RunPhysicsUpdate( dt: number ): void {
-		this.ForEachComponent(
+		this.ForEachComponentInternal(
 			( c ) => c.OnPhysicsUpdate( dt ),
 			"OnPhysicsUpdate",
 		);
@@ -424,11 +424,11 @@ export class EntityWorld {
 		entered: boolean,
 		isTrigger: boolean,
 	): void {
-		EntityWorld.NotifyOverlap( a, b, entered, isTrigger );
-		EntityWorld.NotifyOverlap( b, a, entered, isTrigger );
+		EntityWorld.NotifyOverlapInternal( a, b, entered, isTrigger );
+		EntityWorld.NotifyOverlapInternal( b, a, entered, isTrigger );
 	}
 
-	private static NotifyOverlap(
+	private static NotifyOverlapInternal(
 		target: Entity,
 		other: Entity,
 		entered: boolean,

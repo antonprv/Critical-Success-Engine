@@ -145,7 +145,7 @@ export class SettingsService {
 			SettingsChannel,
 			( payload ) => this.Receive( payload as FromPage ),
 		);
-		this.Tell();
+		this.TellInternal();
 	}
 
 	public get Definitions(): SettingDefinition[] {
@@ -166,7 +166,7 @@ export class SettingsService {
 	public Declare( definition: SettingDefinition ): SettingValue {
 		if ( !this._definitions.has( definition.Key ) ) {
 			this._definitions.set( definition.Key, definition );
-			this.Tell();
+			this.TellInternal();
 		}
 		return this.Get( definition.Key )!;
 	}
@@ -178,7 +178,7 @@ export class SettingsService {
 				this._definitions.delete( key );
 			}
 		}
-		this.Tell();
+		this.TellInternal();
 	}
 
 	/**
@@ -229,7 +229,7 @@ export class SettingsService {
 		}
 		this._values.set( key, fitted );
 		this._storage?.Set( StorageKey, Object.fromEntries( this._values ) );
-		this.Tell();
+		this.TellInternal();
 	}
 
 	private Receive( message: FromPage ): void {
@@ -239,7 +239,7 @@ export class SettingsService {
 	}
 
 	/** The page shows what there is and its values. */
-	private Tell(): void {
+	private TellInternal(): void {
 		this._channels?.Post(
 			SettingsChannel,
 			{

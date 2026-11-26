@@ -127,11 +127,11 @@ export class SimpleTriggerArea extends Component {
 		if ( !this._hasSample ) {
 			this._hasSample = true;
 			this._lastSampled.CopyFrom( current );
-			this.IsInside = this.Contains( currentLocal );
+			this.IsInside = this.ContainsInternal( currentLocal );
 			return;
 		}
 
-		const coarseInside = this.Contains( currentLocal );
+		const coarseInside = this.ContainsInternal( currentLocal );
 
 		if ( !this.IsInside && coarseInside ) {
 			this.IsInside = true;
@@ -141,7 +141,7 @@ export class SimpleTriggerArea extends Component {
 			this.OnBodyExit( this._target );
 		} else if ( !this.IsInside
 			&& !coarseInside
-			&& this.Intersects( toLocal( this._lastSampled ), currentLocal ) ) {
+			&& this.IntersectsInternal( toLocal( this._lastSampled ), currentLocal ) ) {
 			// Outside before, outside now, yet the path between the two samples
 			// went through the volume.
 			this.OnBodyEnter( this._target );
@@ -159,7 +159,7 @@ export class SimpleTriggerArea extends Component {
 		/* override */
 	}
 
-	private Contains( local: Vec3 ): boolean {
+	private ContainsInternal( local: Vec3 ): boolean {
 		const shape = this.Shape;
 
 		switch ( shape.shape ) {
@@ -196,12 +196,12 @@ export class SimpleTriggerArea extends Component {
 		}
 	}
 
-	private Intersects( from: Vec3, to: Vec3 ): boolean {
+	private IntersectsInternal( from: Vec3, to: Vec3 ): boolean {
 		const shape = this.Shape;
 
 		switch ( shape.shape ) {
 			case PhysShape.Box:
-				return SimpleTriggerArea.SegmentIntersectsBox(
+				return SimpleTriggerArea.SegmentIntersectsBoxInternal(
 					from,
 					to,
 					new Vec3(
@@ -211,13 +211,13 @@ export class SimpleTriggerArea extends Component {
 					),
 				);
 			case PhysShape.Sphere:
-				return SimpleTriggerArea.SegmentIntersectsSphere(
+				return SimpleTriggerArea.SegmentIntersectsSphereInternal(
 					from,
 					to,
 					shape.radius,
 				);
 			case PhysShape.Capsule:
-				return SimpleTriggerArea.SegmentSegmentDistanceSquared(
+				return SimpleTriggerArea.SegmentSegmentDistanceSquaredInternal(
 					from, to, new Vec3( 0, 0, -shape.cylinderLength * 0.5 ),
 					new Vec3( 0, 0, shape.cylinderLength * 0.5 ),
 				) <= shape.radius * shape.radius;
@@ -228,7 +228,7 @@ export class SimpleTriggerArea extends Component {
 
 	//#region Geometry
 
-	private static SegmentIntersectsBox(
+	private static SegmentIntersectsBoxInternal(
 		from: Vec3,
 		to: Vec3,
 		halfExtents: Vec3,
@@ -236,19 +236,19 @@ export class SimpleTriggerArea extends Component {
 		const direction = to.Sub( from );
 		const range = { enter: 0, exit: 1 };
 
-		return SimpleTriggerArea.ClipAxis(
+		return SimpleTriggerArea.ClipAxisInternal(
 			from.X,
 			direction.X,
 			halfExtents.X,
 			range,
 		)
-			&& SimpleTriggerArea.ClipAxis(
+			&& SimpleTriggerArea.ClipAxisInternal(
 				from.Y,
 				direction.Y,
 				halfExtents.Y,
 				range,
 			)
-			&& SimpleTriggerArea.ClipAxis(
+			&& SimpleTriggerArea.ClipAxisInternal(
 				from.Z,
 				direction.Z,
 				halfExtents.Z,
@@ -256,7 +256,7 @@ export class SimpleTriggerArea extends Component {
 			);
 	}
 
-	private static ClipAxis(
+	private static ClipAxisInternal(
 		origin: number,
 		direction: number,
 		halfExtent: number,
@@ -285,7 +285,7 @@ export class SimpleTriggerArea extends Component {
 	 * the quadratic is wrong whenever the segment is not unit length. Done
 	 * properly here.
 	 */
-	private static SegmentIntersectsSphere(
+	private static SegmentIntersectsSphereInternal(
 		from: Vec3,
 		to: Vec3,
 		radius: number,
@@ -319,7 +319,7 @@ export class SimpleTriggerArea extends Component {
 	 * original: it returns `.FastLength()` (not squared) and then compares
 	 * against radius^2.
 	 */
-	private static SegmentSegmentDistanceSquared(
+	private static SegmentSegmentDistanceSquaredInternal(
 		p1: Vec3,
 		q1: Vec3,
 		p2: Vec3,

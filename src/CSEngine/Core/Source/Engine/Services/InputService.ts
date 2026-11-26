@@ -91,7 +91,7 @@ export class InputService {
 		}
 		this._capture = value;
 		if ( !value ) {
-			this.ReleaseAll();
+			this.ReleaseAllInternal();
 		}
 	}
 
@@ -99,20 +99,20 @@ export class InputService {
 	public SetFramePaused( paused: boolean ): void {
 		if ( this._framePaused !== paused ) {
 			this._framePaused = paused;
-			this.ReleaseAll();
+			this.ReleaseAllInternal();
 		}
 	}
 
 	public Handle( event: InputEvent ): void {
 		switch ( event.kind ) {
 			case InputEvtType.KeyDown:
-				this.Press( event.code );
+				this.PressInternal( event.code );
 				break;
 			case InputEvtType.KeyUp:
 				this._down.delete( event.code );
 				break;
 			case InputEvtType.PointerDown:
-				this.Press( `Mouse${ event.button }` );
+				this.PressInternal( `Mouse${ event.button }` );
 				break;
 			case InputEvtType.PointerUp:
 				this._down.delete( `Mouse${ event.button }` );
@@ -121,8 +121,8 @@ export class InputService {
 				if ( this._capture ) {
 					this._lookDx += event.dx;
 					this._lookDy += event.dy;
-					this.MouseAxis( 0, event.dx );
-					this.MouseAxis( 2, event.dy );
+					this.MouseAxisInternal( 0, event.dx );
+					this.MouseAxisInternal( 2, event.dy );
 				}
 				// A locked pointer has no position: the last one known stays.
 				if ( event.x !== undefined && event.y !== undefined ) {
@@ -130,7 +130,7 @@ export class InputService {
 				}
 				break;
 			case InputEvtType.Gamepad:
-				this.HandleGamepad( event.buttons, event.axes );
+				this.HandleGamepadInternal( event.buttons, event.axes );
 				break;
 			case InputEvtType.PointerLeave:
 				this._cursor = null;
@@ -138,11 +138,11 @@ export class InputService {
 			case InputEvtType.Wheel:
 				if ( this._capture ) {
 					this._wheel += event.dy;
-					this.MouseAxis( 4, event.dy );
+					this.MouseAxisInternal( 4, event.dy );
 				}
 				break;
 			case InputEvtType.ReleaseAll:
-				this.ReleaseAll();
+				this.ReleaseAllInternal();
 				break;
 		}
 	}
@@ -151,7 +151,7 @@ export class InputService {
 	 * Gamepad values become codes like keys: pressed past half way (a stick
 	 * too), with their analog value kept.
 	 */
-	private HandleGamepad( buttons: number[], axes: number[] ): void {
+	private HandleGamepadInternal( buttons: number[], axes: number[] ): void {
 		const values = new Map<string, number>();
 		PadButtons.forEach(
 			( code, i ) => values.set( code, buttons[i] ?? 0 ),
@@ -168,7 +168,7 @@ export class InputService {
 		for ( const [code, value] of values ) {
 			this._pad.set( code, value );
 			if ( value > 0.5 ) {
-				this.Press( code );
+				this.PressInternal( code );
 			}
 			else {
 				this._down.delete( code );
@@ -179,7 +179,7 @@ export class InputService {
 	/**
 	 * Directional frame pulses, independent of consuming camera/wheel deltas.
 	 */
-	private MouseAxis( index: number, delta: number ): void {
+	private MouseAxisInternal( index: number, delta: number ): void {
 		if ( !Number.isFinite( delta ) || delta === 0 ) {
 			return;
 		}
@@ -191,10 +191,10 @@ export class InputService {
 				( this._mouseAxes.get( code ) ?? 0 ) + Math.abs( delta ),
 			),
 		);
-		this.Press( code );
+		this.PressInternal( code );
 	}
 
-	private Press( code: string ): void {
+	private PressInternal( code: string ): void {
 		if ( !this._capture ) {
 			return;
 		}
@@ -205,7 +205,7 @@ export class InputService {
 		this._down.add( code );
 	}
 
-	private ReleaseAll(): void {
+	private ReleaseAllInternal(): void {
 		this._touch.clear();
 		this._touchDown.clear();
 		this._touchJustFrame.clear();

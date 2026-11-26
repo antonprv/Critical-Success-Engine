@@ -69,7 +69,7 @@ export class FramePause {
 				return;
 			}
 			this._pending = null;
-			this.TryResumeWorkers();
+			this.TryResumeWorkersInternal();
 			reject( new Error( "The pause timed out" ) );
 		}, PauseTimeoutMs );
 
@@ -84,7 +84,7 @@ export class FramePause {
 		} catch ( error ) {
 			clearTimeout( timer );
 			this._pending = null;
-			this.TryResumeWorkers();
+			this.TryResumeWorkersInternal();
 			reject(
 				error instanceof Error ? error : new Error( String( error ) ),
 			);
@@ -136,7 +136,7 @@ export class FramePause {
 		}
 	}
 
-	private TryResumeWorkers(): void {
+	private TryResumeWorkersInternal(): void {
 		try {
 			this._logic.postMessage(
 				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },

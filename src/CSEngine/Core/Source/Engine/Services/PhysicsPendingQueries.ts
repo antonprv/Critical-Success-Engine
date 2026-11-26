@@ -37,7 +37,7 @@ export class PhysicsPendingQueries {
 	private _sweepCount = 0;
 
 	/** The sweep awaiting this answer, taken out of the slots (or null). */
-	private TakeSweep( queryId: number ): SweepHit | null {
+	private TakeSweepInternal( queryId: number ): SweepHit | null {
 		const ids = this._sweepIds;
 		const hits = this._sweepHits;
 
@@ -92,7 +92,7 @@ export class PhysicsPendingQueries {
 		for ( let i = 0; i < count; i++ ) {
 			const a = i * QUERY_RESULT_STRIDE;
 			const queryId = r[a]!;
-			const into = this.TakeSweep( queryId );
+			const into = this.TakeSweepInternal( queryId );
 
 			if ( into ) {
 				ReadSweepHit( into, r, a );

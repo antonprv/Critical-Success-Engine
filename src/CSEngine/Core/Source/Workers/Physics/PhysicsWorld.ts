@@ -219,7 +219,7 @@ export class PhysicsWorld {
 			bodies: bodies.buffer,
 			characterCount,
 			characters: characters.buffer,
-			overlaps: this.PackOverlaps(),
+			overlaps: this.PackOverlapsInternal(),
 		};
 
 		const sdfState = this._sdf.TakeState();
@@ -247,7 +247,7 @@ export class PhysicsWorld {
 		this._snapshots.Return( buffers );
 	}
 
-	private PackOverlaps(): Int32Array<ArrayBuffer> | null {
+	private PackOverlapsInternal(): Int32Array<ArrayBuffer> | null {
 		const events = ReadView( this._bridge.GetLastOverlapEvents() );
 
 		// slice() gave a copy of its own: it can be transferred as it is.

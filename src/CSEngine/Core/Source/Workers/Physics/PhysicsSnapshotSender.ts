@@ -66,19 +66,19 @@ export class PhysicsSnapshotSender {
 		bodyCount: number,
 		bodies: ArrayBuffer,
 	): boolean {
-		return this.SendBuffer( step, bodyCount, bodies, BODY_STRIDE );
+		return this.SendBufferInternal( step, bodyCount, bodies, BODY_STRIDE );
 	}
 
 	public SendPoses(
 		step: number, bodyCount: number, poses: ArrayBuffer,
 		sourceBasis?: "blender" | "legacy",
 	): boolean {
-		return this.SendBuffer(
+		return this.SendBufferInternal(
 			step, bodyCount, poses, PhysicsRenderPoseStride, "render-poses", sourceBasis,
 		);
 	}
 
-	private SendBuffer(
+	private SendBufferInternal(
 		step: number, bodyCount: number, bodies: ArrayBuffer, stride: number,
 		format?: "render-poses",
 		sourceBasis?: "blender" | "legacy",

@@ -80,10 +80,10 @@ export class CameraComponent extends Component implements ICameraSource {
 	}
 
 	public override Start(): void {
-		this.FindTarget();
+		this.FindTargetInternal();
 	}
 
-	private FindTarget(): void {
+	private FindTargetInternal(): void {
 		this._target = this.Engine.World.FindByName( this.TargetName );
 	}
 
@@ -129,7 +129,7 @@ export class CameraComponent extends Component implements ICameraSource {
 		}
 
 		if ( !this._target ) {
-			this.FindTarget();
+			this.FindTargetInternal();
 		}
 		if ( !this._target ) {
 			return;
@@ -142,10 +142,10 @@ export class CameraComponent extends Component implements ICameraSource {
 		if ( sweep.Pending ) {
 			return;
 		}
-		this.TakeSweep();
+		this.TakeSweepInternal();
 		this._swept = true;
 
-		const pivot = this.WritePivot(
+		const pivot = this.WritePivotInternal(
 			this.Engine.Time.RenderStep,
 			this._pivot,
 		);
@@ -166,7 +166,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	}
 
 	/** The sweep's answer, once in: the arm's length (the margin off). */
-	private TakeSweep(): void {
+	private TakeSweepInternal(): void {
 		const sweep = this._sweep;
 
 		if ( !this._swept || sweep.Pending ) {
@@ -187,7 +187,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	}
 
 	/** The point the camera turns around (the target's eyes), into `out`. */
-	private WritePivot( at: number, out: Vec3 ): Vec3 {
+	private WritePivotInternal( at: number, out: Vec3 ): Vec3 {
 		if ( !this._target ) {
 			return out.CopyFrom( this.Transform.Position );
 		}
@@ -208,10 +208,10 @@ export class CameraComponent extends Component implements ICameraSource {
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
-		const position = this.WritePivot( at, this.Transform.Position );
+		const position = this.WritePivotInternal( at, this.Transform.Position );
 
 		if ( this.ThirdPerson ) {
-			this.TakeSweep();
+			this.TakeSweepInternal();
 			position.AddInPlace(
 				rotation.RotateInto( 0, -this._armLength, 0, this._arm ),
 			);

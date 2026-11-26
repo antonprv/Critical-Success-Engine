@@ -104,7 +104,7 @@ export class PhysicsPoseFrame {
 			for ( let k = 0; k < 7; k++ ) {
 				out[offset + k] = a[from + 3 + k]!;
 			}
-			this.ConvertPose( out, offset );
+			this.ConvertPoseInternal( out, offset );
 			return true;
 		}
 		const alpha = time[5]!;
@@ -118,11 +118,11 @@ export class PhysicsPoseFrame {
 			this._rotations[k + 4] = b[to + 6 + k]!;
 		}
 		Quat.NlerpInto( this._rotations, 0, 4, alpha, out, offset + 3 );
-		this.ConvertPose( out, offset );
+		this.ConvertPoseInternal( out, offset );
 		return true;
 	}
 
-	private ConvertPose( out: Float64Array, offset: number ): void {
+	private ConvertPoseInternal( out: Float64Array, offset: number ): void {
 		if ( this._blender !== this._outputBlender ) {
 			const convert = this._outputBlender ? WriteBlenderPose : WriteLegacyPose;
 			convert( out, offset, out, offset );

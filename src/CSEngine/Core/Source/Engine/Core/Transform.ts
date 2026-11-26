@@ -158,12 +158,12 @@ export class Transform {
 	public PushPhysicsPose(
 		position: Vec3,
 		rotation: Quat,
-		step = this.LastStep() + 1,
+		step = this.LastStepInternal() + 1,
 	): void {
 		this.PreviousPosition.CopyFrom( this.Position );
 		this.PreviousRotation.CopyFrom( this.Rotation );
 		// steps without a pose (it slept): it stood where it was until now
-		if ( this._state.History && step - this.LastStep() > 1 ) {
+		if ( this._state.History && step - this.LastStepInternal() > 1 ) {
 			this.Remember( step - 1, this.Position, this.Rotation );
 		}
 		this.Position.CopyFrom( position );
@@ -207,7 +207,7 @@ export class Transform {
 		}
 		// drawn where it is now, whatever the step
 		if ( this._state.History ) {
-			const step = this.LastStep();
+			const step = this.LastStepInternal();
 
 			this._state.History.Clear( this._state.HistorySlot );
 			this.Remember( step, this.Position, this.Rotation );
@@ -236,7 +236,7 @@ export class Transform {
 			if ( this.Basis === "legacy" ) {
 				WriteLegacyPose( out, offset, out, offset );
 			}
-			this.WriteScriptRotation( out, offset );
+			this.WriteScriptRotationInternal( out, offset );
 			return;
 		}
 		out[offset] = this.Position.X;
@@ -249,7 +249,7 @@ export class Transform {
 	}
 
 	/** Overlay the live script rotation when this body asked for it. */
-	private WriteScriptRotation( out: Float64Array, offset: number ): void {
+	private WriteScriptRotationInternal( out: Float64Array, offset: number ): void {
 		if ( this._state.Slot < 0
 			|| this._store!.ScriptRotation[this._state.Slot] !== 1 ) {
 			return;
@@ -261,7 +261,7 @@ export class Transform {
 	}
 
 	/** The step of the newest pose kept (-1: none). */
-	private LastStep(): number {
+	private LastStepInternal(): number {
 		return this._state.History?.LastStep( this._state.HistorySlot ) ?? -1;
 	}
 

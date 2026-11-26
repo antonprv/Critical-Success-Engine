@@ -31,7 +31,12 @@ describe(
 			"is nothing until the page links its store; then it shows the "
 				+ "store's "
 			+ "state and calls its actions",
-			() => {
+			async () => {
+				// This assertion needs the initial state regardless of test order.
+				vi.resetModules();
+				const { GetPageUi, LinkPageUi } = await import(
+					"../Source/Engine/Core/PageUi"
+				);
 				expect( GetPageUi() ).toBeNull();
 				const store = new UiStore();
 				store.Actions = {
@@ -99,6 +104,7 @@ describe(
 		);
 
 		it( "the Engine module hands the plugin the page's link", async () => {
+			const { LinkPageUi } = await import( "../Source/Engine/Core/PageUi" );
 			const {
 				default: EngineModule,
 			} = await import( "../Source/Engine/EngineModule" );

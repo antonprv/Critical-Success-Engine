@@ -114,7 +114,7 @@ export class GameWorkers {
 		this.SdfWorker = SdfWorkerPart?.Spawn() ?? null;
 		this.AudioPlayer = audio?.Player ?? null;
 
-		this.WireWorkers( canvas, devMode );
+		this.WireWorkersInternal( canvas, devMode );
 	}
 
 	/**
@@ -122,7 +122,7 @@ export class GameWorkers {
 	 * GameLogic, port2 to the other worker; and the SDF worker's to Render
 	 * and Physics (port1 to the SDF worker).
 	 */
-	private WireWorkers( canvas: HTMLCanvasElement, devMode: boolean ): void {
+	private WireWorkersInternal( canvas: HTMLCanvasElement, devMode: boolean ): void {
 		const render = new MessageChannel();
 		const physics = this.PhysicsWorker ? new MessageChannel() : null;
 		const physicsSnapshotMode = new URLSearchParams( location.search )
@@ -140,20 +140,20 @@ export class GameWorkers {
 		// (the Sdf module needs Physics: an SDF worker has a physics one)
 		const sdfPhysics = this.SdfWorker ? new MessageChannel() : null;
 
-		this.InitRender(
+		this.InitRenderInternal(
 			canvas, devMode, render.port2, sdfRender?.port2,
 			physicsRender?.port2,
 			physicsSnapshotMode === "apply",
 		);
 		if ( this.PhysicsWorker ) {
-			this.InitPhysics(
+			this.InitPhysicsInternal(
 				this.PhysicsWorker,
 				physics!.port2,
 				sdfPhysics?.port2,
 				physicsRender?.port1,
 			);
 		}
-		this.InitGameLogic(
+		this.InitGameLogicInternal(
 			render.port1,
 			physics?.port1,
 			audio?.port1,
@@ -161,11 +161,11 @@ export class GameWorkers {
 			sdf?.port1,
 		);
 		if ( this.AudioWorker ) {
-			this.InitAudio( this.AudioWorker, audio!.port2 );
+			this.InitAudioInternal( this.AudioWorker, audio!.port2 );
 		}
-		this.InitUi( ui.port2 );
+		this.InitUiInternal( ui.port2 );
 		if ( this.SdfWorker ) {
-			this.InitSdf(
+			this.InitSdfInternal(
 				this.SdfWorker,
 				sdf!.port2,
 				sdfRender!.port1,
@@ -174,7 +174,7 @@ export class GameWorkers {
 		}
 	}
 
-	private InitRender(
+	private InitRenderInternal(
 		canvas: HTMLCanvasElement,
 		devMode: boolean,
 		gameLogicPort: MessagePort,
@@ -231,7 +231,7 @@ export class GameWorkers {
 		);
 	}
 
-	private InitPhysics(
+	private InitPhysicsInternal(
 		worker: Worker,
 		gameLogicPort: MessagePort,
 		sdfPort: MessagePort | undefined,
@@ -257,7 +257,7 @@ export class GameWorkers {
 		);
 	}
 
-	private InitGameLogic(
+	private InitGameLogicInternal(
 		renderPort: MessagePort,
 		physicsPort: MessagePort | undefined,
 		audioPort: MessagePort | undefined,
@@ -291,7 +291,7 @@ export class GameWorkers {
 		);
 	}
 
-	private InitAudio( worker: Worker, gameLogicPort: MessagePort ): void {
+	private InitAudioInternal( worker: Worker, gameLogicPort: MessagePort ): void {
 		const message: MainToAudioMessage = {
 			type: AudioMsg.Init,
 			gameLogicPort,
@@ -299,12 +299,12 @@ export class GameWorkers {
 		worker.postMessage( message, [gameLogicPort] );
 	}
 
-	private InitUi( gameLogicPort: MessagePort ): void {
+	private InitUiInternal( gameLogicPort: MessagePort ): void {
 		const message: MainToUiMessage = { type: UiMsg.Init, gameLogicPort };
 		this.UiWorker.postMessage( message, [gameLogicPort] );
 	}
 
-	private InitSdf(
+	private InitSdfInternal(
 		worker: Worker,
 		gameLogicPort: MessagePort,
 		renderPort: MessagePort,

@@ -62,7 +62,7 @@ export class CsrFrameScheduler {
 
 	/** r.VSync 0: t.MaxFPS, not the display. */
 	public Uncap(): void {
-		this.CancelCooperativeTurn();
+		this.CancelCooperativeTurnInternal();
 		this._rhiWaiting = false;
 		this._renderer.OnGpuProgress = this._resumeRhi;
 		if ( !this._channel ) {
@@ -96,7 +96,7 @@ export class CsrFrameScheduler {
 			return;
 		}
 		if ( vsync ) {
-			this.CancelCooperativeTurn();
+			this.CancelCooperativeTurnInternal();
 			this._renderer.OnGpuProgress = null;
 			this._rhiWaiting = false;
 			Trace.SetWaiting( "gpu.backpressure", false );
@@ -182,7 +182,7 @@ export class CsrFrameScheduler {
 	/** One turn of the loop: the new game state, then a frame if it's time. */
 	private Tick(): void {
 		if ( this._uncapped ) {
-			this.TickUncapped();
+			this.TickUncappedInternal();
 			return;
 		}
 		const more = this.Drain( 2 );
@@ -191,7 +191,7 @@ export class CsrFrameScheduler {
 			this._fresh = true;
 		}
 		if ( more ) {
-			this.ScheduleCooperativeTurn();
+			this.ScheduleCooperativeTurnInternal();
 		}
 		if ( this._minFrameMs > 0 ) {
 			const early = this._times[0]! + this._minFrameMs
@@ -209,16 +209,16 @@ export class CsrFrameScheduler {
 	 * A frame that already took longer is not delayed. Two GPU submissions
 	 * in flight block the next draw, and that wait does not tick the world.
 	 */
-	private TickUncapped(): void {
+	private TickUncappedInternal(): void {
 		if ( !this._before ) {
 			this._kick();
 			return;
 		}
 		const more = this.Drain( 2 );
 
-		if ( this.HoldForMaxFps() ) {
+		if ( this.HoldForMaxFpsInternal() ) {
 			if ( more ) {
-				this.ScheduleCooperativeTurn();
+				this.ScheduleCooperativeTurnInternal();
 			}
 			return;
 		}
@@ -228,7 +228,7 @@ export class CsrFrameScheduler {
 		if ( busy ) {
 			this._rhiWaiting = true;
 			if ( !this._renderer.GpuEvents ) {
-				this.ScheduleCooperativeTurn();
+				this.ScheduleCooperativeTurnInternal();
 			}
 			return;
 		}
@@ -246,7 +246,7 @@ export class CsrFrameScheduler {
 			this.Draw();
 		}
 		if ( more ) {
-			this.ScheduleCooperativeTurn();
+			this.ScheduleCooperativeTurnInternal();
 		} else {
 			this._kick();
 		}
@@ -257,7 +257,7 @@ export class CsrFrameScheduler {
 	 * worker sleeps; the last 2 ms are a short park so 5000 fps is not rounded
 	 * up to a 1 ms timer.
 	 */
-	private HoldForMaxFps(): boolean {
+	private HoldForMaxFpsInternal(): boolean {
 		if ( this._minFrameMs <= 0 || !( this._times[0]! > 0 ) ) {
 			return false;
 		}
@@ -268,7 +268,7 @@ export class CsrFrameScheduler {
 			return false;
 		}
 		if ( early > 2 ) {
-			this.ScheduleCooperativeTurn( early );
+			this.ScheduleCooperativeTurnInternal( early );
 			return true;
 		}
 		const until = performance.now() + early;
@@ -281,20 +281,20 @@ export class CsrFrameScheduler {
 	}
 
 	/** One outstanding timer; a real yield even for a fractional deadline. */
-	private ScheduleCooperativeTurn( delay = 1 ): void {
+	private ScheduleCooperativeTurnInternal( delay = 1 ): void {
 		if ( this._cooperativeTimer === null ) {
 			this._cooperativeTimer = setTimeout( () => {
 				this._cooperativeTimer = null;
 				if ( this._uncapped ) {
 					this._kick();
 				} else if ( this.Drain( 2 ) ) {
-					this.ScheduleCooperativeTurn();
+					this.ScheduleCooperativeTurnInternal();
 				}
 			}, delay );
 		}
 	}
 
-	private CancelCooperativeTurn(): void {
+	private CancelCooperativeTurnInternal(): void {
 		clearTimeout( this._cooperativeTimer ?? undefined );
 		this._cooperativeTimer = null;
 		Trace.SetWaiting( "render.cooperativeTimer", false );

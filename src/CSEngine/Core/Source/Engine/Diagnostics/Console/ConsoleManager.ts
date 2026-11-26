@@ -135,7 +135,7 @@ export class ConsoleManager {
 		output.Log( `Cmd: ${ trimmed }` );
 		for ( const part of trimmed.split( "|" ) ) {
 			if ( part.trim() !== "" ) {
-				this.ExecuteOne( part.trim(), output );
+				this.ExecuteOneInternal( part.trim(), output );
 			}
 		}
 	}
@@ -206,7 +206,7 @@ export class ConsoleManager {
 		return lines.sort( ( a, b ) => a.localeCompare( b ) );
 	}
 
-	private ExecuteOne( part: string, output: ConsoleOutput ): void {
+	private ExecuteOneInternal( part: string, output: ConsoleOutput ): void {
 		const [head = "", ...args] = part.split( /\s+/u );
 		const help = head.endsWith( "?" );
 		const name = ( help ? head.slice( 0, -1 ) : head ).toLowerCase();

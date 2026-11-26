@@ -115,7 +115,7 @@ export class CsrRegistry implements WorkerRegistry {
 		);
 	}
 
-	private HasPhysicsMesh( slot: number, id: number | undefined ): boolean {
+	private HasPhysicsMeshInternal( slot: number, id: number | undefined ): boolean {
 		const entry = this._bySlot[slot];
 
 		return !!entry && this._idBySlot[slot] === id
@@ -136,7 +136,7 @@ export class CsrRegistry implements WorkerRegistry {
 	}
 
 	/** An entity's entry, by id and by its slot. */
-	private SetEntry( id: number, entry: Entry ): void {
+	private SetEntryInternal( id: number, entry: Entry ): void {
 		this._entries.set( id, entry );
 		const slot = this._slotOf.get( id );
 
@@ -176,8 +176,8 @@ export class CsrRegistry implements WorkerRegistry {
 	) {
 		this._physicsPoses = new CsrPhysicsPoses(
 			_directPhysics, _blenderPoses, this._idBySlot,
-			( slot, id ) => this.HasPhysicsMesh( slot, id ),
-			( slot, pose, offset ) => this.SetPose( slot, pose, offset ),
+			( slot, id ) => this.HasPhysicsMeshInternal( slot, id ),
+			( slot, pose, offset ) => this.SetPoseInternal( slot, pose, offset ),
 		);
 		this._modelCache = new CsrModelCache( makeModels );
 		this._poolFrame = new CsrPoolFrame(
@@ -217,7 +217,7 @@ export class CsrRegistry implements WorkerRegistry {
 		switch ( mesh.shape ) {
 			case RendMesh.Triangles: {
 				const bind = mesh.lightmapUvs && mesh.lightmap
-					? this.BindLightmap( mesh.lightmap ) : undefined;
+					? this.BindLightmapInternal( mesh.lightmap ) : undefined;
 				const shape = {
 					Kind: "Triangles" as const, Vertices: mesh.vertices,
 					...( mesh.lightmapUvs === undefined ? {}
@@ -225,7 +225,7 @@ export class CsrRegistry implements WorkerRegistry {
 				};
 
 				if ( this._pooled && this._upload && slot >= 0 ) {
-					this.SpawnTriangle(
+					this.SpawnTriangleInternal(
 						id,
 						shape,
 						transform,
@@ -244,11 +244,11 @@ export class CsrRegistry implements WorkerRegistry {
 					{ DoubleSided: color !== undefined },
 					bind,
 				);
-				this.SetEntry( id, { Own: true } );
+				this.SetEntryInternal( id, { Own: true } );
 				return;
 			}
 			case RendMesh.Gltf:
-				this.SpawnModel(
+				this.SpawnModelInternal(
 					id,
 					`${ mesh.rootUrl }${ mesh.sceneFilename }`,
 					transform,
@@ -274,7 +274,7 @@ export class CsrRegistry implements WorkerRegistry {
 					}
 					: { ...shared, Kind: "Point", Position: at } );
 				this._scene.Lights.SetPose( id, transform );
-				this.SetEntry( id, { Light: true } );
+				this.SetEntryInternal( id, { Light: true } );
 				return;
 			}
 			default: {
@@ -285,7 +285,7 @@ export class CsrRegistry implements WorkerRegistry {
 						transform,
 						color ?? DefaultColor,
 					);
-					this.SetEntry( id, { Own: true } );
+					this.SetEntryInternal( id, { Own: true } );
 					return;
 				}
 				const pool = this.Pool(
@@ -293,7 +293,7 @@ export class CsrRegistry implements WorkerRegistry {
 					slot >= 0 && this._upload !== null,
 				);
 
-				this.SetEntry( id, {
+				this.SetEntryInternal( id, {
 					Pool: pool,
 					Slot: pool.Add(
 						id,
@@ -402,7 +402,7 @@ export class CsrRegistry implements WorkerRegistry {
 	 */
 	public ApplyTransformBatch( view: Float64Array, count: number ): void {
 		if ( this._directPhysics ) {
-			this.ApplyFallbackBatch( view, count );
+			this.ApplyFallbackBatchInternal( view, count );
 			return;
 		}
 		// Keep diagnostics outside the ordinary per-entity loop, including
@@ -440,7 +440,7 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 	}
 
-	private ApplyFallbackBatch( view: Float64Array, count: number ): void {
+	private ApplyFallbackBatchInternal( view: Float64Array, count: number ): void {
 		for ( let entity = 0; entity < count; entity++ ) {
 			const base = entity * TRANSFORM_STRIDE;
 			// Frame slots come from Int32Array. Keep the typed-array key an
@@ -469,13 +469,13 @@ export class CsrRegistry implements WorkerRegistry {
 						view[base + 7]!,
 					);
 				} else {
-					this.SetPose( slot, view, base + 1 );
+					this.SetPoseInternal( slot, view, base + 1 );
 				}
 			}
 		}
 	}
 
-	private SetPose( slot: number, view: Float64Array, at: number ): void {
+	private SetPoseInternal( slot: number, view: Float64Array, at: number ): void {
 		const entry = this._bySlot[slot]!;
 		const id = this._idBySlot[slot]!;
 
@@ -502,7 +502,7 @@ export class CsrRegistry implements WorkerRegistry {
 	}
 
 	/** A model at an address: loaded once, then a copy per entity. */
-	private SpawnModel(
+	private SpawnModelInternal(
 		id: number,
 		url: string,
 		transform: FlatTransform,
@@ -513,7 +513,7 @@ export class CsrRegistry implements WorkerRegistry {
 			Pose: [...transform] as FlatTransform,
 		};
 		const model = this.PrepareModel( url );
-		this.SetEntry( id, loading );
+		this.SetEntryInternal( id, loading );
 		model.then( ( loaded ) => {
 			const apply = (): void => {
 				// Recheck on execution: Clear/remove may precede this task.
@@ -521,14 +521,14 @@ export class CsrRegistry implements WorkerRegistry {
 					return;
 				}
 				try {
-					if ( !this.SpawnStaticModel(
+					if ( !this.SpawnStaticModelInternal(
 						id,
 						loaded,
 						loading.Pose,
 						slot,
 					) ) {
 						this._scene.SpawnModel( id, loaded, loading.Pose );
-						this.SetEntry( id, { Own: true } );
+						this.SetEntryInternal( id, { Own: true } );
 					}
 				} catch ( error ) {
 					this.Remove( id );
@@ -557,7 +557,7 @@ export class CsrRegistry implements WorkerRegistry {
 	/**
 	 * A supported model owns one stable-row draw; no arena or combined batch.
 	 */
-	private SpawnStaticModel(
+	private SpawnStaticModelInternal(
 		id: number,
 		model: CsModel,
 		pose: FlatTransform,
@@ -585,7 +585,7 @@ export class CsrRegistry implements WorkerRegistry {
 		try {
 			this._scene.Shaded( material );
 			this._modelDraws.add( pool );
-			this.SetEntry(
+			this.SetEntryInternal(
 				id,
 				{ Pool: pool, Slot: draw.Slot, Release: release },
 			);
@@ -597,7 +597,7 @@ export class CsrRegistry implements WorkerRegistry {
 	}
 
 	/** One owned triangle draw, addressed by the engine render slot. */
-	private SpawnTriangle(
+	private SpawnTriangleInternal(
 		id: number,
 		shape: Parameters<typeof CsScene.Shaped>[0],
 		pose: FlatTransform,
@@ -628,7 +628,7 @@ export class CsrRegistry implements WorkerRegistry {
 			const local = pool.Add( id, pose, color ?? DefaultColor, slot );
 
 			this._triangles.add( pool );
-			this.SetEntry( id, { Pool: pool, Slot: local, Release: release } );
+			this.SetEntryInternal( id, { Pool: pool, Slot: local, Release: release } );
 			bind?.( material );
 		} catch ( error ) {
 			release();
@@ -638,7 +638,7 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 	}
 
-	private BindLightmap( source: SurfaceLightmap ) {
+	private BindLightmapInternal( source: SurfaceLightmap ) {
 		const load = this._loadLightmap;
 
 		return load && ( ( material: Material & { lightMap?: Texture | null; } ) => {

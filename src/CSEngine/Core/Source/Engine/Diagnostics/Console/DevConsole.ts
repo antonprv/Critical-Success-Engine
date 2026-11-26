@@ -67,7 +67,7 @@ export class DevConsole {
 		this._recording = new ConsoleTrace( _host, () => this.Changed() );
 		RegisterConsoleCommands(
 			this.Manager, _host, this._recording,
-			( args, output ) => this.Stat( args, output ),
+			( args, output ) => this.StatInternal( args, output ),
 		);
 		this.Manager.LoadHistory( _host.LoadHistory?.() ?? [] );
 	}
@@ -99,7 +99,7 @@ export class DevConsole {
 	 * closed.
 	 */
 	public Toggle(): void {
-		this.SetMode( this._mode === ConsoleMode.Closed
+		this.SetModeInternal( this._mode === ConsoleMode.Closed
 			? ConsoleMode.Typing
 			: this._mode === ConsoleMode.Typing
 				? ConsoleMode.Open
@@ -107,7 +107,7 @@ export class DevConsole {
 	}
 
 	public Close(): void {
-		this.SetMode( ConsoleMode.Closed );
+		this.SetModeInternal( ConsoleMode.Closed );
 	}
 
 	/**
@@ -145,7 +145,7 @@ export class DevConsole {
 		return this._stats.Panels();
 	}
 
-	private SetMode( mode: ConsoleMode ): void {
+	private SetModeInternal( mode: ConsoleMode ): void {
 		this._mode = mode;
 		this.Changed();
 	}
@@ -156,7 +156,7 @@ export class DevConsole {
 		}
 	}
 
-	private Stat( args: string[], output: ConsoleOutput ): void {
+	private StatInternal( args: string[], output: ConsoleOutput ): void {
 		const name = ( args[0] ?? "" ).toLowerCase();
 
 		if ( name === "startfile" ) {

@@ -101,14 +101,14 @@ export class Orchestrator {
 
 	/** Await this before an application-controlled exit or navigation. */
 	public Shutdown(): Promise<void> {
-		return this._exit ??= this.RequestExit().then( () => this.Dispose() )
+		return this._exit ??= this.RequestExitInternal().then( () => this.Dispose() )
 			.catch( error => {
 				this._exit = undefined;
 				throw error;
 			} );
 	}
 
-	private RequestExit(): Promise<void> {
+	private RequestExitInternal(): Promise<void> {
 		const { port1, port2 } = new MessageChannel();
 
 		return new Promise( ( resolve, reject ) => {

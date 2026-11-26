@@ -117,9 +117,9 @@ export class DiagnosticsAgent {
 			case "trace-start":
 				this._managed?.Flush();
 				Trace.Start();
-				this.SampleGauges();
+				this.SampleGaugesInternal();
 				this._gauges = setInterval(
-					() => this.SampleGauges(),
+					() => this.SampleGaugesInternal(),
 					message.GaugesEveryMs,
 				);
 				break;
@@ -164,7 +164,7 @@ export class DiagnosticsAgent {
 		} ), this.Options.StatsEveryMs ?? 250 );
 	}
 
-	private SampleGauges(): void {
+	private SampleGaugesInternal(): void {
 		const at = Trace.Now();
 
 		for ( const [name, value] of Object.entries( this.Gauges() ) ) {

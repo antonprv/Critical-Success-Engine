@@ -60,7 +60,7 @@ export class DiagnosticsHub {
 			{ type: DiagnosticsInit, port: channel.port2 },
 			[channel.port2],
 		);
-		this.Listen( channel.port1 );
+		this.ListenInternal( channel.port1 );
 	}
 
 	/** Links an agent of this thread (the page's own). */
@@ -68,10 +68,10 @@ export class DiagnosticsHub {
 		const channel = new MessageChannel();
 
 		agent.Connect( channel.port2 );
-		this.Listen( channel.port1 );
+		this.ListenInternal( channel.port1 );
 	}
 
-	private Listen( port: MessagePort ): void {
+	private ListenInternal( port: MessagePort ): void {
 		port.onmessage = ( event: MessageEvent<FromAgent> ) => (
 			this.Receive( event.data )
 		);
@@ -86,17 +86,17 @@ export class DiagnosticsHub {
 		if ( !on ) {
 			this._stats.clear();
 		}
-		this.Send( { Op: "stats", On: on } );
+		this.SendInternal( { Op: "stats", On: on } );
 	}
 
 	/** A console variable to every thread (each acts on its own). */
 	public Set( name: string, value: string ): void {
-		this.Send( { Op: "set", Name: name, Value: value } );
+		this.SendInternal( { Op: "set", Name: name, Value: value } );
 	}
 
 	public StartTrace( gaugesEveryMs = 100 ): void {
 		this._traces = [];
-		this.Send( { Op: "trace-start", GaugesEveryMs: gaugesEveryMs } );
+		this.SendInternal( { Op: "trace-start", GaugesEveryMs: gaugesEveryMs } );
 	}
 
 	/**
@@ -105,8 +105,8 @@ export class DiagnosticsHub {
 	 */
 	public async StopTrace( timeoutMs = 5000 ): Promise<ThreadTrace[]> {
 		this._traces = [];
-		this.Send( { Op: "trace-stop" } );
-		const traces = await this.Gather( () => this._traces!, timeoutMs );
+		this.SendInternal( { Op: "trace-stop" } );
+		const traces = await this.GatherInternal( () => this._traces!, timeoutMs );
 
 		this._traces = null;
 		return traces;
@@ -117,8 +117,8 @@ export class DiagnosticsHub {
 		timeoutMs = 2000,
 	): Promise<{ Thread: string; Gauges: Record<string, number>; }[]> {
 		this._memory = [];
-		this.Send( { Op: "memory" } );
-		const memory = await this.Gather( () => this._memory!, timeoutMs );
+		this.SendInternal( { Op: "memory" } );
+		const memory = await this.GatherInternal( () => this._memory!, timeoutMs );
 
 		this._memory = null;
 		return memory;
@@ -151,7 +151,7 @@ export class DiagnosticsHub {
 	}
 
 	/** Waits until every thread answered, or the time is up. */
-	private Gather<T>( list: () => T[], timeoutMs: number ): Promise<T[]> {
+	private GatherInternal<T>( list: () => T[], timeoutMs: number ): Promise<T[]> {
 		const until = this._now() + timeoutMs;
 
 		return new Promise( ( resolve ) => {
@@ -168,7 +168,7 @@ export class DiagnosticsHub {
 		} );
 	}
 
-	private Send( message: ToAgent ): void {
+	private SendInternal( message: ToAgent ): void {
 		for ( const port of this._ports ) {
 			port.postMessage( message );
 		}

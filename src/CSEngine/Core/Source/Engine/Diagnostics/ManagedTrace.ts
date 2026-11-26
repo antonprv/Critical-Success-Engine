@@ -20,21 +20,21 @@ export class ManagedTrace {
 		),
 	) {
 		this._observer = Observer ? new Observer( ( list ) => {
-			this.Take( list.getEntries() );
+			this.TakeInternal( list.getEntries() );
 		} ) : null;
 		this._observer?.observe( { entryTypes: [ "measure" ] } );
 	}
 
 	/** Include the final queued managed calls before stopping a recording. */
 	public Flush(): void {
-		this.Take( this._observer?.takeRecords() ?? [] );
+		this.TakeInternal( this._observer?.takeRecords() ?? [] );
 	}
 
 	public Dispose(): void {
 		this._observer?.disconnect();
 	}
 
-	private Take( entries: PerformanceEntryList ): void {
+	private TakeInternal( entries: PerformanceEntryList ): void {
 		for ( const entry of entries ) {
 			// Managed names are Type:Method (arguments), not JS runtime marks.
 			if ( !/^[^:]+:[^()]+\(/u.test( entry.name )

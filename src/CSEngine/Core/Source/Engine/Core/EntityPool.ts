@@ -71,10 +71,10 @@ export class EntityPool {
 		position: Vec3,
 		prepare?: ( entity: Entity ) => void,
 	): Entity {
-		this.Forget();
+		this.ForgetInternal();
 
 		const entity = this._available.pop()
-			?? ( this.TotalCount < this._maxSize ? null : this.Recycle() );
+			?? ( this.TotalCount < this._maxSize ? null : this.RecycleInternal() );
 
 		if ( !entity ) {
 			return this.Create( position, prepare );
@@ -139,7 +139,7 @@ export class EntityPool {
 		return entity;
 	}
 
-	private Recycle(): Entity {
+	private RecycleInternal(): Entity {
 		const oldest = this._active[0]!;
 		this.Release( oldest );
 		return this._available.pop()!;
@@ -149,7 +149,7 @@ export class EntityPool {
 	 * Entities destroyed elsewhere (scene unload, a script) are no longer the
 	 * pool's.
 	 */
-	private Forget(): void {
+	private ForgetInternal(): void {
 		for ( const list of [this._available, this._active] ) {
 			for ( let i = list.length - 1; i >= 0; i-- ) {
 				if ( list[i]!.IsDestroyed ) {

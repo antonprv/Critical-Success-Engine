@@ -90,7 +90,7 @@ export class RenderService {
 		this._port = port;
 	}
 
-	private AssetMesh( mesh: MeshDescriptor ): MeshDescriptor {
+	private AssetMeshInternal( mesh: MeshDescriptor ): MeshDescriptor {
 		if ( this._assetBase && mesh.shape === RendMesh.Triangles && mesh.lightmap ) {
 			return { ...mesh, lightmap: { ...mesh.lightmap,
 				manifestUrl: new URL( mesh.lightmap.manifestUrl, this._assetBase ).href,
@@ -121,7 +121,7 @@ export class RenderService {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
-			mesh: this.AssetMesh( LegacyRenderMesh( mesh ) ),
+			mesh: this.AssetMeshInternal( LegacyRenderMesh( mesh ) ),
 			transform: pose,
 			basis: "blender",
 			...( color ? { color } : {} ),
@@ -142,7 +142,7 @@ export class RenderService {
 			operation: RendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
-			mesh: this.AssetMesh( mesh ),
+			mesh: this.AssetMeshInternal( mesh ),
 			transform: pose,
 			basis: "blender",
 			...( color ? { color } : {} ),

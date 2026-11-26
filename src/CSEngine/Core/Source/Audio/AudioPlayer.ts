@@ -24,7 +24,7 @@ export class AudioPlayer {
 	public constructor( audioWorker: Worker ) {
 		this._context = new AudioContext();
 		audioWorker.onmessage = ( event: MessageEvent<AudioToMainMessage> ) => (
-			this.OnMessage( event.data )
+			this.OnMessageInternal( event.data )
 		);
 	}
 
@@ -35,7 +35,7 @@ export class AudioPlayer {
 	public Resume(): void {
 		this._unlocked = true;
 		if ( !this._paused ) {
-			this.UpdateContext( this._context.resume() );
+			this.UpdateContextInternal( this._context.resume() );
 		}
 	}
 
@@ -46,28 +46,28 @@ export class AudioPlayer {
 		this._paused = paused;
 		if ( paused ) {
 			this._pauseEpoch++;
-			this.UpdateContext( this._context.suspend() );
+			this.UpdateContextInternal( this._context.suspend() );
 		} else if ( this._unlocked ) {
-			this.UpdateContext( this._context.resume() );
+			this.UpdateContextInternal( this._context.resume() );
 		}
 	}
 
-	private UpdateContext( transition: Promise<void> ): void {
+	private UpdateContextInternal( transition: Promise<void> ): void {
 		void transition.catch( ( error ) => Logger.LogException(
 			error, "[AudioPlayer] failed to change playback state",
 		) );
 	}
 
-	private OnMessage( message: AudioToMainMessage ): void {
+	private OnMessageInternal( message: AudioToMainMessage ): void {
 		if ( this._paused || message.action !== SoundAction.PlaySound ) {
 			return;
 		}
 
 		if ( message.sound.kind === SoundType.Pcm ) {
-			this.PlayPcm( message.sound, message.position );
+			this.PlayPcmInternal( message.sound, message.position );
 		}
 		else {
-			this.PlayEncoded(
+			this.PlayEncodedInternal(
 				message.soundId,
 				message.sound.data,
 				message.position,
@@ -75,7 +75,7 @@ export class AudioPlayer {
 		}
 	}
 
-	private PlayPcm(
+	private PlayPcmInternal(
 		sound: { sampleRate: number; channels: Float32Array[]; },
 		position?: [number, number, number],
 	): void {
@@ -96,7 +96,7 @@ export class AudioPlayer {
 		this.Start( buffer, position );
 	}
 
-	private PlayEncoded(
+	private PlayEncodedInternal(
 		soundId: string,
 		data: ArrayBuffer,
 		position?: [number, number, number],

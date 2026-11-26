@@ -359,8 +359,8 @@ describe( "SimpleTriggerArea", () => {
 
 	describe( "segment geometry", () => {
 		type Geometry = {
-			SegmentIntersectsSphere( a: Vec3, b: Vec3, r: number ): boolean;
-			SegmentSegmentDistanceSquared(
+			SegmentIntersectsSphereInternal( a: Vec3, b: Vec3, r: number ): boolean;
+			SegmentSegmentDistanceSquaredInternal(
 				p1: Vec3,
 				q1: Vec3,
 				p2: Vec3,
@@ -379,28 +379,28 @@ describe( "SimpleTriggerArea", () => {
 				+ "ends inside",
 			() => {
 				expect(
-					geometry.SegmentIntersectsSphere(
+					geometry.SegmentIntersectsSphereInternal(
 						v( 0.5, 0, 0 ),
 						v( 0.5, 0, 0 ),
 						1,
 					),
 				).toBe( true );
 				expect(
-					geometry.SegmentIntersectsSphere(
+					geometry.SegmentIntersectsSphereInternal(
 						v( 3, 0, 0 ),
 						v( 3, 0, 0 ),
 						1,
 					),
 				).toBe( false );
 				expect(
-					geometry.SegmentIntersectsSphere(
+					geometry.SegmentIntersectsSphereInternal(
 						v( -5, 3, 0 ),
 						v( 5, 3, 0 ),
 						1,
 					),
 				).toBe( false );
 				expect(
-					geometry.SegmentIntersectsSphere(
+					geometry.SegmentIntersectsSphereInternal(
 						v( -5, 0, 0 ),
 						v( 0, 0, 0 ),
 						1,
@@ -408,7 +408,7 @@ describe( "SimpleTriggerArea", () => {
 				).toBe( true );
 				// would hit if the line went on
 				expect(
-					geometry.SegmentIntersectsSphere(
+					geometry.SegmentIntersectsSphereInternal(
 						v( -5, 0, 0 ),
 						v( -3, 0, 0 ),
 						1,
@@ -471,7 +471,7 @@ describe( "SimpleTriggerArea", () => {
 
 				for ( const [p1, q1, p2, q2] of pairs ) {
 					expect(
-						geometry.SegmentSegmentDistanceSquared(
+						geometry.SegmentSegmentDistanceSquaredInternal(
 							p1,
 							q1,
 							p2,

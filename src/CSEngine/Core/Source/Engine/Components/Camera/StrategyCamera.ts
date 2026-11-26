@@ -100,7 +100,7 @@ export class StrategyCamera extends CameraComponent {
 			},
 		);
 		this.Focus.CopyFrom( this.Transform.Position );
-		this.UpdatePitch();
+		this.UpdatePitchInternal();
 	}
 
 	public override OnInputUpdate( input: InputService, dt: number ): void {
@@ -118,7 +118,7 @@ export class StrategyCamera extends CameraComponent {
 				this.ZoomMin,
 				this.ZoomMax,
 			);
-			this.UpdatePitch();
+			this.UpdatePitchInternal();
 		}
 
 		// Yaw grows counter-clockwise (as when the mouse turns a first-person
@@ -132,7 +132,7 @@ export class StrategyCamera extends CameraComponent {
 			this.Yaw += turn * this.RotateSpeed * dt;
 		}
 
-		const [right, forward] = this.GroundAxes();
+		const [right, forward] = this.GroundAxesInternal();
 		const stickX = input.ActionValue( "LookRight" ) - input.ActionValue(
 			"LookLeft",
 		);
@@ -141,14 +141,14 @@ export class StrategyCamera extends CameraComponent {
 		);
 
 		if ( stickX !== 0 || stickY !== 0 ) {
-			this.MoveFocus( right.Mul( stickX ).Add( forward.Mul( stickY ) )
+			this.MoveFocusInternal( right.Mul( stickX ).Add( forward.Mul( stickY ) )
 				.Mul( this.PadPanSpeed * this.Zoom * dt ) );
 		}
 		if ( input.IsActionDown( "PanView" ) && ( dx !== 0 || dy !== 0 ) ) {
 			// The world follows the hand: dragging right moves the view left,
 			// dragging down moves it forward.
 			const step = this.PanPerPixel * this.Zoom;
-			this.MoveFocus(
+			this.MoveFocusInternal(
 				right.Mul( -dx * step ).Add( forward.Mul( dy * step ) ),
 			);
 		}
@@ -170,7 +170,7 @@ export class StrategyCamera extends CameraComponent {
 					: 0;
 
 			if ( across !== 0 || along !== 0 ) {
-				this.MoveFocus( right.Mul( across ).Add( forward.Mul( along ) )
+				this.MoveFocusInternal( right.Mul( across ).Add( forward.Mul( along ) )
 					.Mul( this.EdgeSpeed * this.Zoom * dt ) );
 			}
 		}
@@ -184,7 +184,7 @@ export class StrategyCamera extends CameraComponent {
 
 	public override Update( _dt: number ): void {
 		if ( this.Following ) {
-			this.FollowTarget( 1 );
+			this.FollowTargetInternal( 1 );
 		}
 	}
 
@@ -193,7 +193,7 @@ export class StrategyCamera extends CameraComponent {
 	 * physics ticks (the raw position lags the interpolated mesh and makes it
 	 * jitter).
 	 */
-	private FollowTarget( at: number ): void {
+	private FollowTargetInternal( at: number ): void {
 		const target = this.Engine.World.FindByName( this.TargetName );
 
 		if ( !target ) {
@@ -211,7 +211,7 @@ export class StrategyCamera extends CameraComponent {
 
 	public override GetPose( at: number ): CameraPose {
 		if ( this.Following ) {
-			this.FollowTarget( at );
+			this.FollowTargetInternal( at );
 		}
 		const rotation = Quat.FromYawPitch(
 			this.Yaw * DegToRad,
@@ -238,14 +238,14 @@ export class StrategyCamera extends CameraComponent {
 		};
 	}
 
-	private UpdatePitch(): void {
+	private UpdatePitchInternal(): void {
 		const t = ( this.Zoom - this.ZoomMin ) / ( this.ZoomMax
 			- this.ZoomMin );
 		this.Pitch = this.PitchNear + ( this.PitchFar - this.PitchNear ) * t;
 	}
 
 	/** The view's right and forward along the ground (yaw only). */
-	private GroundAxes(): [Vec3, Vec3] {
+	private GroundAxesInternal(): [Vec3, Vec3] {
 		const yaw = Quat.FromYawPitch( this.Yaw * DegToRad, 0 );
 
 		return [
@@ -254,7 +254,7 @@ export class StrategyCamera extends CameraComponent {
 		];
 	}
 
-	private MoveFocus( by: Vec3 ): void {
+	private MoveFocusInternal( by: Vec3 ): void {
 		this.Focus.CopyFrom( this.Focus.Add( by ) );
 		this.Following = false;
 	}

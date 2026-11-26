@@ -85,14 +85,14 @@ export class InitialVelocity extends Component {
 	public Velocity: Vec3Tuple = [0, 0, 0];
 
 	public override Start(): void {
-		this.Launch();
+		this.LaunchInternal();
 	}
 
 	public override OnEnable(): void {
-		this.Launch();
+		this.LaunchInternal();
 	}
 
-	private Launch(): void {
+	private LaunchInternal(): void {
 		this.Entity.RequireComponent( RigidBody )
 			.SetLinearVelocity( Vec3.FromTuple( this.Velocity ) );
 	}

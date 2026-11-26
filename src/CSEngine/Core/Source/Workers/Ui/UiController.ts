@@ -60,7 +60,7 @@ export class UiController {
 	) {
 		this._toMain = toMain;
 		this._toGameLogic = toGameLogic;
-		this.PushState(
+		this.PushStateInternal(
 			{
 				loading: this._state.loading,
 				menu: this._state.menu,
@@ -91,7 +91,7 @@ export class UiController {
 					...this._state.menu,
 					scenes: message.scenes,
 				};
-				this.PushState( { menu: this._state.menu } );
+				this.PushStateInternal( { menu: this._state.menu } );
 				break;
 
 			case UiMsg.LoadProgress:
@@ -103,28 +103,28 @@ export class UiController {
 					label: message.label,
 					fraction: message.fraction,
 				};
-				this.PushState( { loading: this._state.loading } );
+				this.PushStateInternal( { loading: this._state.loading } );
 				break;
 
 			case UiMsg.LoadFinished:
-				this.OnLoadFinished(
+				this.OnLoadFinishedInternal(
 					message.sceneId,
 					message.cursor ?? "locked",
 				);
 				break;
 
 			case UiMsg.LoadFailed:
-				this.OnLoadFailed( message.message );
+				this.OnLoadFailedInternal( message.message );
 				break;
 
 			case UiMsg.Hud:
 				this._state.hud = { ...this._state.hud, lines: message.lines };
-				this.PushState( { hud: this._state.hud } );
+				this.PushStateInternal( { hud: this._state.hud } );
 				break;
 
 			case UiMsg.Bars:
 				this._state.hud = { ...this._state.hud, bars: message.bars };
-				this.PushState( { hud: this._state.hud } );
+				this.PushStateInternal( { hud: this._state.hud } );
 				break;
 
 			case UiMsg.Toast:
@@ -133,7 +133,7 @@ export class UiController {
 		}
 	}
 
-	private OnLoadFinished( sceneId: string, cursor: CursorMode ): void {
+	private OnLoadFinishedInternal( sceneId: string, cursor: CursorMode ): void {
 		this._state.loading = { visible: false, label: "", fraction: 1 };
 		this._state.menu = {
 			...this._state.menu,
@@ -141,7 +141,7 @@ export class UiController {
 			visible: false,
 		};
 		this._state.cursor = cursor;
-		this.PushState(
+		this.PushStateInternal(
 			{ loading: this._state.loading, menu: this._state.menu, cursor },
 		);
 		if ( cursor === "free" || this._touch ) {
@@ -151,10 +151,10 @@ export class UiController {
 				this._toMain( { type: UiMsg.ExitPointerLock } );
 			}
 			if ( this._hasPlayed ) {
-				this.PlayWithFreeCursor();
+				this.PlayWithFreeCursorInternal();
 			}
 			else {
-				this.ShowMenu( MenuMode.Start );
+				this.ShowMenuInternal( MenuMode.Start );
 			}
 			return;
 		}
@@ -169,10 +169,10 @@ export class UiController {
 		}
 	}
 
-	private OnLoadFailed( reason: string ): void {
+	private OnLoadFailedInternal( reason: string ): void {
 		this._state.loading = { visible: false, label: "", fraction: 0 };
-		this.ShowMenu( this._hasPlayed ? MenuMode.Paused : MenuMode.Start );
-		this.PushState( { loading: this._state.loading } );
+		this.ShowMenuInternal( this._hasPlayed ? MenuMode.Paused : MenuMode.Start );
+		this.PushStateInternal( { loading: this._state.loading } );
 		this._toMain(
 			{ type: UiMsg.Toast, message: `Failed to load: ${ reason }` },
 		);
@@ -193,10 +193,10 @@ export class UiController {
 
 			case UiMsg.PointerLock:
 				if ( message.locked ) {
-					this.OnLockAcquired();
+					this.OnLockAcquiredInternal();
 				}
 				else {
-					this.OnLockLost();
+					this.OnLockLostInternal();
 				}
 				break;
 
@@ -205,7 +205,7 @@ export class UiController {
 				// load-finished asks again.
 				if ( this._phase === UiPhase.AwaitingLock
 					|| this._phase === UiPhase.Playing ) {
-					this.ShowMenu(
+					this.ShowMenuInternal(
 						this._hasPlayed ? MenuMode.Paused : MenuMode.Start,
 					);
 				}
@@ -224,7 +224,7 @@ export class UiController {
 					label: "Loading…",
 					fraction: 0,
 				};
-				this.PushState(
+				this.PushStateInternal(
 					{ menu: this._state.menu, loading: this._state.loading },
 				);
 				this._toGameLogic(
@@ -238,7 +238,7 @@ export class UiController {
 				// handler (that is the user gesture the browser demands); if
 				// refused, "pointer-lock-failed" comes.
 				if ( this.Free && this._phase === UiPhase.Menu ) {
-					this.PlayWithFreeCursor();
+					this.PlayWithFreeCursorInternal();
 				}
 				break;
 
@@ -258,22 +258,22 @@ export class UiController {
 					this._toGameLogic(
 						{ type: UiMsg.SetCapture, enabled: false },
 					);
-					this.ShowMenu( MenuMode.Paused );
+					this.ShowMenuInternal( MenuMode.Paused );
 				}
 				break;
 		}
 	}
 
-	private OnLockAcquired(): void {
+	private OnLockAcquiredInternal(): void {
 		this._locked = true;
 		this._phase = UiPhase.Playing;
 		this._hasPlayed = true;
 		this._state.menu = { ...this._state.menu, visible: false };
-		this.PushState( { menu: this._state.menu } );
+		this.PushStateInternal( { menu: this._state.menu } );
 		this._toGameLogic( { type: UiMsg.SetCapture, enabled: true } );
 	}
 
-	private OnLockLost(): void {
+	private OnLockLostInternal(): void {
 		this._locked = false;
 		if ( this.Free ) {
 			return;
@@ -282,7 +282,7 @@ export class UiController {
 		}
 		this._toGameLogic( { type: UiMsg.SetCapture, enabled: false } );
 		if ( this._phase === UiPhase.Playing ) {
-			this.ShowMenu( MenuMode.Paused );
+			this.ShowMenuInternal( MenuMode.Paused );
 		}
 	}
 
@@ -296,21 +296,21 @@ export class UiController {
 		return this._state.cursor === "free" || this._touch;
 	}
 
-	private PlayWithFreeCursor(): void {
+	private PlayWithFreeCursorInternal(): void {
 		this._phase = UiPhase.Playing;
 		this._hasPlayed = true;
 		this._state.menu = { ...this._state.menu, visible: false };
-		this.PushState( { menu: this._state.menu } );
+		this.PushStateInternal( { menu: this._state.menu } );
 		this._toGameLogic( { type: UiMsg.SetCapture, enabled: true } );
 	}
 
-	private ShowMenu( mode: MenuMode ): void {
+	private ShowMenuInternal( mode: MenuMode ): void {
 		this._phase = UiPhase.Menu;
 		this._state.menu = { ...this._state.menu, visible: true, mode };
-		this.PushState( { menu: this._state.menu } );
+		this.PushStateInternal( { menu: this._state.menu } );
 	}
 
-	private PushState( patch: Partial<UiState> ): void {
+	private PushStateInternal( patch: Partial<UiState> ): void {
 		this._toMain( { type: UiMsg.State, patch } );
 	}
 }

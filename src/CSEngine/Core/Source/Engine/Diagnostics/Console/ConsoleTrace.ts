@@ -108,7 +108,7 @@ export class ConsoleTrace {
 		};
 
 		if ( purpose === "fpschart" ) {
-			this.DumpFpsChart( capture, output );
+			this.DumpFpsChartInternal( capture, output );
 			return;
 		}
 		const name =
@@ -137,7 +137,7 @@ export class ConsoleTrace {
 	 * Unreal's stopfpschart dump: the frame rate, its lows, the time in each
 	 * band, the hitches.
 	 */
-	private DumpFpsChart( capture: TraceCapture, output: ConsoleOutput ): void {
+	private DumpFpsChartInternal( capture: TraceCapture, output: ConsoleOutput ): void {
 		const intervals = FrameIntervals( capture.Threads );
 		const summary = SummarizeFrames( intervals );
 

@@ -154,12 +154,12 @@ export class TraceRecorder {
 
 	/** Work from begin to end (this thread's clock). */
 	public Span( name: string, begin: number, end: number ): void {
-		this.Push( TraceKind.Span, name, begin, end - begin );
+		this.PushInternal( TraceKind.Span, name, begin, end - begin );
 	}
 
 	/** The thread waited from begin to end, for what the name says. */
 	public Wait( name: string, begin: number, end: number ): void {
-		this.Push( TraceKind.Wait, name, begin, end - begin );
+		this.PushInternal( TraceKind.Wait, name, begin, end - begin );
 	}
 
 	/** Record observed admission states, closing unfinished waits at Stop. */
@@ -181,23 +181,23 @@ export class TraceRecorder {
 
 	/** A frame of this thread's loop, from begin to end. */
 	public Frame( begin: number, end: number ): void {
-		this.Push( TraceKind.Frame, "Frame", begin, end - begin );
+		this.PushInternal( TraceKind.Frame, "Frame", begin, end - begin );
 	}
 
 	public Counter( name: string, value: number, at = this._now() ): void {
-		this.Push( TraceKind.Counter, name, at, value );
+		this.PushInternal( TraceKind.Counter, name, at, value );
 	}
 
 	public Mark( name: string, at = this._now() ): void {
-		this.Push( TraceKind.Mark, name, at, 0 );
+		this.PushInternal( TraceKind.Mark, name, at, 0 );
 	}
 
 	/** An error: its message, then its stack's lines. */
 	public Error( text: string, at = this._now() ): void {
-		this.Push( TraceKind.Error, text, at, 0 );
+		this.PushInternal( TraceKind.Error, text, at, 0 );
 	}
 
-	private Push(
+	private PushInternal(
 		kind: TraceKind,
 		name: string,
 		at: number,

@@ -40,7 +40,7 @@ export class CsrPhysicsPoses {
 
 	public BindPhysicsPoses( records: Float64Array, count: number ): void {
 		for ( let i = 0; i < count; i++ ) {
-			this.RestoreLogicPose( records[i * PhysicsBindingStride]! );
+			this.RestoreLogicPoseInternal( records[i * PhysicsBindingStride]! );
 		}
 		this._physicsBindings.Update( records, count );
 	}
@@ -67,7 +67,7 @@ export class CsrPhysicsPoses {
 		}
 	}
 
-	private RestoreLogicPose( slot: number ): void {
+	private RestoreLogicPoseInternal( slot: number ): void {
 		if ( this._direct[slot] === 1 ) {
 			this._setPose( slot, this._logicPoses, slot * 7 );
 			this._direct[slot] = 0;
@@ -109,7 +109,7 @@ export class CsrPhysicsPoses {
 				}
 				applied++;
 			} else {
-				this.RestoreLogicPose( slot );
+				this.RestoreLogicPoseInternal( slot );
 			}
 		}
 		this._applied += applied;

@@ -86,7 +86,7 @@ export class PhysicsBodies {
 				// the physics queues it and moves the body there, a step
 				// each, with the velocity that takes it there
 				if ( body ) {
-					const p = this.CentroidPose( body, d, at + 1 );
+					const p = this.CentroidPoseInternal( body, d, at + 1 );
 
 					this._bridge.SetKinematicTarget(
 						body.handle, p[0]!, p[1]!, p[2]!, p[3]!, p[4]!, p[5]!,
@@ -146,7 +146,7 @@ export class PhysicsBodies {
 		if ( !body ) {
 			return;
 		}
-		const p = this.CentroidPose( body, pose, at );
+		const p = this.CentroidPoseInternal( body, pose, at );
 		const character = characters.Entries.get( entityId );
 		const upright = zUp && character !== undefined;
 
@@ -216,10 +216,10 @@ export class PhysicsBodies {
 				transform: [x, y, z, Math.SQRT1_2, 0, 0, Math.SQRT1_2],
 			};
 		}
-		const handle = this.AddBridgeBody(
+		const handle = this.AddBridgeBodyInternal(
 			command,
 			shape.id,
-			PhysicsBodies.CentroidPosition(
+			PhysicsBodies.CentroidPositionInternal(
 				command.transform,
 				shape.centroidOffset,
 			),
@@ -258,7 +258,7 @@ export class PhysicsBodies {
 	 * A hull's pose is that of its centroid: the source origin shifted by the
 	 * (rotated) centroid offset.
 	 */
-	private static CentroidPosition(
+	private static CentroidPositionInternal(
 		transform: FlatTransform,
 		offset: Vec3Tuple,
 	): Vec3Tuple {
@@ -269,7 +269,7 @@ export class PhysicsBodies {
 		return [px + shift.X, py + shift.Y, pz + shift.Z];
 	}
 
-	private AddBridgeBody(
+	private AddBridgeBodyInternal(
 		command: SpawnCommand,
 		shapeId: number,
 		[x, y, z]: Vec3Tuple,
@@ -351,7 +351,7 @@ export class PhysicsBodies {
 	 * An entity's pose ([x, y, z, qx, qy, qz, qw] at `at` of `pose`) as its
 	 * body's - the body sits at the shape's centroid - in a scratch array.
 	 */
-	private CentroidPose(
+	private CentroidPoseInternal(
 		body: BodyEntry,
 		pose: ArrayLike<number>,
 		at: number,

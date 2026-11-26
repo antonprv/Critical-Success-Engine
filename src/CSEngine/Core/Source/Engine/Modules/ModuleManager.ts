@@ -330,7 +330,7 @@ export class ModuleManager {
 
 		for ( const descriptor of this._descriptors.values() ) {
 			if ( descriptor.LoadingPhase !== phase
-				|| this.Incompatibility( descriptor ) ) {
+				|| this.IncompatibilityInternal( descriptor ) ) {
 				continue;
 			}
 			const outcome = await this.LoadModuleWithFailureReason(
@@ -372,10 +372,10 @@ export class ModuleManager {
 
 		if ( !module
 			|| !module.SupportsDynamicReloading()
-			|| this.HasLoadedDependents( name ) ) {
+			|| this.HasLoadedDependentsInternal( name ) ) {
 			return false;
 		}
-		this.Shutdown( name, module );
+		this.ShutdownInternal( name, module );
 		return true;
 	}
 
@@ -388,13 +388,13 @@ export class ModuleManager {
 	/** Program exit: every loaded module, in reverse load order. */
 	public ShutdownAll(): void {
 		for ( const name of [...this._loadOrder].reverse() ) {
-			this.Shutdown( name, this._loaded.get( name )! );
+			this.ShutdownInternal( name, this._loaded.get( name )! );
 		}
 	}
 
 	//#region internals
 
-	private Incompatibility( descriptor: ModuleDescriptor ): string | null {
+	private IncompatibilityInternal( descriptor: ModuleDescriptor ): string | null {
 		const thread = descriptor.Thread ?? ModuleThread.GameLogic;
 
 		if ( thread !== ModuleThread.Any && thread !== this.Thread ) {
@@ -413,14 +413,14 @@ export class ModuleManager {
 			} modules are not loaded in the ${ this.Target } target`;
 	}
 
-	private HasLoadedDependents( name: string ): boolean {
+	private HasLoadedDependentsInternal( name: string ): boolean {
 		return [...this._loaded.keys()].some(
 			( loaded ) => this._descriptors.get( loaded )!.Dependencies
 				?.includes( name ),
 		);
 	}
 
-	private Shutdown( name: string, module: ModuleInterface ): void {
+	private ShutdownInternal( name: string, module: ModuleInterface ): void {
 		module.PreUnloadCallback();
 		module.ShutdownModule();
 		this._loaded.delete( name );
@@ -461,13 +461,13 @@ export class ModuleManager {
 		if ( pending ) {
 			return pending;
 		}
-		const loading = this.LoadFresh( name, [...stack, name] )
+		const loading = this.LoadFreshInternal( name, [...stack, name] )
 			.finally( () => this._loading.delete( name ) );
 		this._loading.set( name, loading );
 		return loading;
 	}
 
-	private async LoadFresh( name: string, stack: string[] ): Promise<
+	private async LoadFreshInternal( name: string, stack: string[] ): Promise<
 		ModuleLoadOutcome
 	> {
 		const descriptor = this._descriptors.get( name );
@@ -478,7 +478,7 @@ export class ModuleManager {
 				`No module named "${ name }" is registered`,
 			);
 		}
-		const incompatible = this.Incompatibility( descriptor );
+		const incompatible = this.IncompatibilityInternal( descriptor );
 
 		if ( incompatible ) {
 			return Failed( ModuleLoadResult.FileIncompatible, incompatible );

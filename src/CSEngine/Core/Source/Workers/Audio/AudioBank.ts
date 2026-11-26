@@ -44,13 +44,13 @@ export class AudioBank {
 			};
 		}
 
-		const raw = await this.LoadRaw( soundId );
+		const raw = await this.LoadRawInternal( soundId );
 
 		if ( !raw ) {
 			return null;
 		}
 
-		const decoded = await this.TryDecode( soundId, raw );
+		const decoded = await this.TryDecodeInternal( soundId, raw );
 
 		if ( decoded ) {
 			return {
@@ -65,7 +65,7 @@ export class AudioBank {
 		return { kind: SoundKind.Encoded, data: raw.slice( 0 ) };
 	}
 
-	private async LoadRaw( soundId: string ): Promise<ArrayBuffer | null> {
+	private async LoadRawInternal( soundId: string ): Promise<ArrayBuffer | null> {
 		const cached = this._rawCache.get( soundId );
 
 		if ( cached ) {
@@ -89,7 +89,7 @@ export class AudioBank {
 		return buffer;
 	}
 
-	private async TryDecode( soundId: string, raw: ArrayBuffer ): Promise<
+	private async TryDecodeInternal( soundId: string, raw: ArrayBuffer ): Promise<
 		{ sampleRate: number; channels: Float32Array[]; } | null
 	> {
 		if ( !this._offlineCtor ) {

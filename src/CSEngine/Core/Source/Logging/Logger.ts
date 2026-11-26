@@ -118,7 +118,7 @@ export class Logger {
 	// #region Private API
 
 	private static Write( logType: LogType, message: string ): void {
-		const formatted = `[${ Logger.GetCallSite() }] ${ message }`;
+		const formatted = `[${ Logger.GetCallSiteInternal() }] ${ message }`;
 		const line =
 			`[${ new Date().toISOString() }] `
 				+ `[${ LogType[logType] }] ${ formatted }`;
@@ -143,7 +143,7 @@ export class Logger {
 		}
 	}
 
-	private static GetCallSite(): string {
+	private static GetCallSiteInternal(): string {
 		// Frame 0 is the "Error" header line itself; 1 = GetCallSite, 2 =
 		// Write, 3 = LogInfo/LogWarning/LogError/LogException/LogValue, 4 = the
 		// actual caller.
