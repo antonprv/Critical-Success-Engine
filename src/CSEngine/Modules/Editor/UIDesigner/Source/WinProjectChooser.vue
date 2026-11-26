@@ -2,11 +2,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { DefaultToolThemeIndex, RememberedTheme, ToolThemes, WinNativeFrame, WinSelectList, WinThemeProvider } from "@cse/ui";
-import type { KnownProjects } from "./Project";
+import type { IKnownProjects } from "./Project";
 
-const props = defineProps<{ projects: KnownProjects; open: (file: string) => void; }>();
+const props = defineProps<{ projects: IKnownProjects; open: (file: string) => void; }>();
 
-const rows = ref<Awaited<ReturnType<KnownProjects["List"]>>>([]);
+const rows = ref<Awaited<ReturnType<IKnownProjects["List"]>>>([]);
 const loaded = ref(false);
 const failed = ref(false);
 const theme = RememberedTheme("UIDesigner") ?? ToolThemes[DefaultToolThemeIndex]!;

@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { AddOptions } from "./DesignerController";
+import type { FDesignerAddOptions } from "./DesignerController";
 
 export const WidgetMime = "application/x-win-widget";
 
 /** Resolves a palette drop in logical canvas coordinates or in a widget's default slot. */
 export function CanvasDrop(event: DragEvent, scale: number, hasSlots: (name: string) => boolean):
-	{ Type: string; Options: AddOptions } | undefined {
+	{ Type: string; Options: FDesignerAddOptions } | undefined {
 	const type = event.dataTransfer!.getData(WidgetMime);
 	const widget = (event.target as Element).closest<HTMLElement>("[data-name]");
 	if (!type || !widget) return undefined;

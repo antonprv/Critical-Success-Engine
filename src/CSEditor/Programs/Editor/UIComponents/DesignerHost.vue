@@ -3,7 +3,7 @@
 import { defineComponent, h, ref, shallowRef, watch, type Component } from "vue";
 import { ParseUiManifest, ToolThemes, UseControl, type MenuItem } from "@cse/ui";
 import { DesignerController } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/DesignerController";
-import { ProjectSession, type DesignerApi } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Project";
+import { ProjectSession, type IDesignerApi } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Project";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
 /** The real UI Designer, loaded with the editor and only hidden afterwards. */
@@ -47,7 +47,7 @@ export default defineComponent({
 				paths.set(id, path);
 				documents.push({ Id: id, Path: path.startsWith(folder) ? path.slice(folder.length) : path, Script: "" });
 			}
-			const api: DesignerApi = {
+			const api: IDesignerApi = {
 				Open: async () => ({ Name: data.Name, File: data.Name, Documents: documents, Folders: data.Content.filter((path) => path.startsWith(folder) && path !== folder && path.endsWith("/")).map((path) => path.slice(folder.length, -1)) }),
 				Read: async (_file, id) => {
 					const path = paths.get(id);

@@ -1,9 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { FileNode } from "./FileTree";
+import type { FFileNode } from "./FileTree";
 
 defineProps<{
-	nodes: readonly FileNode[];
+	nodes: readonly FFileNode[];
 	expanded: (path: string) => boolean;
 	selected: string | null;
 	fileClass: string;

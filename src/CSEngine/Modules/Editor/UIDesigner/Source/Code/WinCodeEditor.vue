@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CodeSession } from "./CodeSession";
 import { MonacoView } from "./MonacoView";
 import WinFileTree from "../WinFileTree.vue";
-import { BuildFileTree, type FileNode } from "../FileTree";
+import { BuildFileTree, type FFileNode } from "../FileTree";
 import { UseKit, WinKit } from "@cse/ui";
 
 const props = defineProps<{ session: CodeSession; dark?: boolean; fontSize?: number | undefined; }>();
@@ -49,7 +49,7 @@ function Toggle(path: string): void {
 }
 function CollapseAll(): void {
 	const paths = new Set<string>();
-	function Walk(nodes: FileNode[]): void {
+	function Walk(nodes: FFileNode[]): void {
 		for (const node of nodes) if (!node.File) {
 			paths.add(node.Path);
 			Walk(node.Children);

@@ -24,20 +24,20 @@ export const enum DesignerMode {
 	Simulate = "simulate",
 }
 
-export interface HierarchyEntry {
+export interface FHierarchyEntry {
 	Node: LayoutNode;
 	Depth: number;
 	Parent: LayoutNode | null;
 }
 
-export interface AddOptions {
+export interface FDesignerAddOptions {
 	/** Container to add into; ignored when it isn't one. */
 	Parent?: string;
 	X?: number;
 	Y?: number;
 }
 
-export type DesignerEvents = {
+export type FDesignerEvents = {
 	change: [];
 	"selection-change": [name: string | null];
 	"mode-change": [mode: DesignerMode];
@@ -49,7 +49,7 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** The UI designer's document and every editing operation on it. No DOM: the Vue editor only draws this and forwards input. */
 export class DesignerController {
-	public readonly Events = new EventHub<DesignerEvents>();
+	public readonly Events = new EventHub<FDesignerEvents>();
 	public Grid = 8;
 	public Snap = true;
 
@@ -75,8 +75,8 @@ export class DesignerController {
 	public get CanRedo(): boolean { return this._history.CanRedo; }
 
 	/** Every widget, depth first: what the hierarchy panel shows. */
-	public get Hierarchy(): HierarchyEntry[] {
-		const out: HierarchyEntry[] = [];
+	public get Hierarchy(): FHierarchyEntry[] {
+		const out: FHierarchyEntry[] = [];
 		const walk = (node: LayoutNode, depth: number, parent: LayoutNode | null): void => {
 			out.push({ Node: node, Depth: depth, Parent: parent });
 			for (const child of node.Children ?? []) walk(child, depth + 1, node);
@@ -135,7 +135,7 @@ export class DesignerController {
 	}
 
 	/** Adds a widget and selects it. It goes into the given container, else the selected container, else next to the selected widget, else onto the canvas. */
-	public Add(type: string, options: AddOptions = {}): LayoutNode {
+	public Add(type: string, options: FDesignerAddOptions = {}): LayoutNode {
 		const parent = this.ContainerForInternal(options.Parent);
 		const node = CreateNode(type, AllocateWidgetName(type, this.Widgets, this.UsedNamesInternal()), this.SnapValueInternal(options.X ?? 16), this.SnapValueInternal(options.Y ?? 16), this.Widgets);
 		this.MutateInternal(() => parent.Children!.push(node));
@@ -547,3 +547,12 @@ export class DesignerController {
 
 	//#endregion
 }
+
+/** @deprecated Use FHierarchyEntry. */
+export type { FHierarchyEntry as HierarchyEntry };
+
+/** @deprecated Use FDesignerAddOptions. */
+export type { FDesignerAddOptions as AddOptions };
+
+/** @deprecated Use FDesignerEvents. */
+export type { FDesignerEvents as DesignerEvents };

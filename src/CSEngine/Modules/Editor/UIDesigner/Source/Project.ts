@@ -8,12 +8,12 @@ import type { DesignerController } from "./DesignerController";
 import type { IPlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 
-export interface DesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
+export interface FDesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
-export interface DesignerApi extends Partial<IPlayerHostApi> {
+export interface IDesignerApi extends Partial<IPlayerHostApi> {
 	Components?(file: string): Promise<ComponentBundle>;
-	Open(file: string): Promise<DesignerProject>;
+	Open(file: string): Promise<FDesignerProject>;
 	Read(file: string, id: string): Promise<string>;
 	IdProblem(file: string, id: string): Promise<string | null>;
 	Save(file: string, document: { Id: string; Layout: string; Script?: { ClassName: string; Text: string; }; }): Promise<UiManifestEntry[]>;
@@ -30,13 +30,13 @@ export interface DesignerApi extends Partial<IPlayerHostApi> {
 }
 
 /** The projects the tools know (the project browser's list), for choosing one. */
-export interface KnownProjects {
+export interface IKnownProjects {
 	List(): Promise<{ Name: string; File: string; Exists: boolean; Template: string; Genre: string; }[]>;
 }
 
 /** The desktop app's preload puts its APIs here. */
 declare global {
-	interface Window { cse?: { designer?: DesignerApi; projects?: KnownProjects; }; }
+	interface Window { cse?: { designer?: IDesignerApi; projects?: IKnownProjects; }; }
 }
 
 /**
@@ -46,10 +46,10 @@ declare global {
 export class ProjectSession {
 	public readonly State = reactive({ Name: "", File: "", Documents: [] as UiManifestEntry[], Folders: [] as string[], Current: null as string | null, Theme: null as ToolTheme | null });
 
-	private constructor(private readonly _api: DesignerApi) {}
+	private constructor(private readonly _api: IDesignerApi) {}
 
 	/** Opens the project on its first document (none yet: a blank layout, saved once it has an Id). */
-	public static async Start(api: DesignerApi, file: string, designer: DesignerController, documentId?: string): Promise<ProjectSession> {
+	public static async Start(api: IDesignerApi, file: string, designer: DesignerController, documentId?: string): Promise<ProjectSession> {
 		const session = new ProjectSession(api);
 		const project = await api.Open(file);
 		Object.assign(session.State, { Name: project.Name, File: project.File, Documents: project.Documents, Folders: project.Folders ?? [], Theme: project.Theme ?? null });
@@ -137,3 +137,12 @@ export class ProjectSession {
 		return this.Save(designer);
 	}
 }
+
+/** @deprecated Use FDesignerProject. */
+export type { FDesignerProject as DesignerProject };
+
+/** @deprecated Use IDesignerApi. */
+export type { IDesignerApi as DesignerApi };
+
+/** @deprecated Use IKnownProjects. */
+export type { IKnownProjects as KnownProjects };
