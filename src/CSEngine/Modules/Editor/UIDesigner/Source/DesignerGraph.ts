@@ -24,7 +24,7 @@ export class DesignerGraph {
 		return this._peek()?.Nodes.find((node) => node.Id === id);
 	}
 
-	private NextId(): string {
+	private NextIdInternal(): string {
 		const used = new Set(this._peek()?.Nodes.map((node) => node.Id));
 		let n = 1;
 		while (used.has(`n${n}`)) n++;
@@ -89,8 +89,8 @@ export class DesignerGraph {
 	public CreateGroup(x: number, y: number): GraphNode {
 		let group!: GraphNode;
 		this._mutate(() => {
-			group = { Id: this.NextId(), Kind: GraphNodeKind.Group, Type: "group", X: this._snap(x), Y: this._snap(y), Params: { Title: "Group", Members: "", Outputs: "Then" } };
-			this._ensure().Nodes.push(group, { Id: this.NextId(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } });
+			group = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Group, Type: "group", X: this._snap(x), Y: this._snap(y), Params: { Title: "Group", Members: "", Outputs: "Then" } };
+			this._ensure().Nodes.push(group, { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } });
 		});
 		return group;
 	}
@@ -102,8 +102,8 @@ export class DesignerGraph {
 		const set = new Set(chosen.map((node) => node.Id));
 		let group!: GraphNode;
 		this._mutate(() => {
-			group = { Id: this.NextId(), Kind: GraphNodeKind.Group, Type: "group", X: this._snap(x), Y: this._snap(y), Params: { Title: "Group", Members: chosen.map((node) => node.Id).join(","), Outputs: "Then" } };
-			const output: GraphNode = { Id: this.NextId(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } };
+			group = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Group, Type: "group", X: this._snap(x), Y: this._snap(y), Params: { Title: "Group", Members: chosen.map((node) => node.Id).join(","), Outputs: "Then" } };
+			const output: GraphNode = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: "Then", X: this._snap(x + 240), Y: this._snap(y), Params: { Group: group.Id } };
 			this._ensure().Nodes.push(group, output);
 			for (const link of [...this._ensure().Links]) {
 				const fromIn = set.has(link.From);
@@ -129,7 +129,7 @@ export class DesignerGraph {
 		let output!: GraphNode;
 		this._mutate(() => {
 			group.Params["Outputs"] = [...names, name].join(",");
-			output = { Id: this.NextId(), Kind: GraphNodeKind.Output, Type: name, X: this._snap(group.X + 240), Y: this._snap(group.Y + names.length * 40), Params: { Group: group.Id } };
+			output = { Id: this.NextIdInternal(), Kind: GraphNodeKind.Output, Type: name, X: this._snap(group.X + 240), Y: this._snap(group.Y + names.length * 40), Params: { Group: group.Id } };
 			this._ensure().Nodes.push(output);
 		});
 		return output;

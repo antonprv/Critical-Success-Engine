@@ -31,15 +31,15 @@ export class MonacoView {
 		this._element = element; this._windows = windows; this._dark = dark;
 		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, scrollbar: Scrollbars(windows), minimap: { enabled: false }, stickyScroll: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
 		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.Show(), { immediate: true });
-		this.Loaded = this.LoadProject();
+		this.Loaded = this.LoadProjectInternal();
 	}
 
 	/** The project's TypeScript and JavaScript files, as models the language service sees (not shown until opened). */
-	private async LoadProject(): Promise<void> {
+	private async LoadProjectInternal(): Promise<void> {
 		for (const [path, text] of Object.entries(await this._session.ReadAll())) {
 			if (!/\.(ts|tsx|js)$/.test(path) || this._models.has(path)) continue;
 			this._saved.set(path, text);
-			this.Make(path, text, this._session.Tab(path)?.Language ?? (path.endsWith(".js") ? "javascript" : "typescript"));
+			this.MakeInternal(path, text, this._session.Tab(path)?.Language ?? (path.endsWith(".js") ? "javascript" : "typescript"));
 		}
 		// Check again what is shown: its errors were worked out before the rest of the project was there.
 		const defaults = this._monaco.typescript?.typescriptDefaults;
@@ -94,10 +94,10 @@ export class MonacoView {
 		const existing = this._models.get(path);
 		if (existing) return existing;
 		const tab = this._session.Tab(path)!;
-		return this.Make(path, tab.Text, tab.Language);
+		return this.MakeInternal(path, tab.Text, tab.Language);
 	}
 
-	private Make(path: string, text: string, language: string): Monaco.editor.ITextModel {
+	private MakeInternal(path: string, text: string, language: string): Monaco.editor.ITextModel {
 		const model = this._monaco.editor.createModel(text, language, this._monaco.Uri.parse(`file:///${path}`));
 		model.onDidChangeContent(() => this._session.Edit(path, model.getValue()));
 		this._models.set(path, model);
