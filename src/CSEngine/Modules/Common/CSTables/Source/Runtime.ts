@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FPluralCategory } from "./Format.ts";
-import type { CompiledValue } from "./Tables.ts";
+import type { FCompiledValue } from "./Tables.ts";
 import { Fill, PluralOf, Segments, type Segment } from "./Values.ts";
 
 /**
  * What the generated code tells the runtime about the keys: "Table.Key" by id.
  */
-export interface LocalizationKeys {
+export interface FLocalizationKeys {
 	BaseLanguage: string;
 	Languages: readonly string[];
 	/** "Table.Key", by id. */
@@ -19,16 +19,16 @@ export interface LocalizationKeys {
  * A language's values (by key id), or how to get them (a lazily imported JSON
  * module).
  */
-export type LanguageSource = readonly CompiledValue[]
+export type FLanguageSource = readonly FCompiledValue[]
 	| ( () => Promise<
-		readonly CompiledValue[] | { default: readonly CompiledValue[]; }
+		readonly FCompiledValue[] | { default: readonly FCompiledValue[]; }
 	> );
 
 /**
  * Where the chosen language is kept between sessions (SettingsStorage,
  * localStorage, a platform's storage).
  */
-export interface LanguageMemory {
+export interface ILanguageMemory {
 	Load(): string | null;
 	Save( language: string ): void;
 }
@@ -38,7 +38,7 @@ type Prepared = { Text: string; Segments: Segment[] | null; }
 		Record<FPluralCategory, { Text: string; Segments: Segment[] | null; }>
 	>;
 
-function Prepare( value: CompiledValue ): Prepared | null {
+function Prepare( value: FCompiledValue ): Prepared | null {
 	if ( value === null ) {
 		return null;
 	}
@@ -73,7 +73,7 @@ function Prepare( value: CompiledValue ): Prepared | null {
  * when first chosen.
  */
 export class Localization {
-	private readonly _sources = new Map<string, LanguageSource>();
+	private readonly _sources = new Map<string, FLanguageSource>();
 
 	private readonly _loaded = new Map<string, ( Prepared | null )[]>();
 
@@ -89,15 +89,15 @@ export class Localization {
 
 	private _base: ( Prepared | null )[];
 
-	private _memory: LanguageMemory | null = null;
+	private _memory: ILanguageMemory | null = null;
 
 	/**
 	 * `languages`: every language's values or loader; the base language's must
 	 * be the values themselves.
 	 */
 	public constructor(
-		private readonly _keys: LocalizationKeys,
-		languages: Readonly<Record<string, LanguageSource>>,
+		private readonly _keys: FLocalizationKeys,
+		languages: Readonly<Record<string, FLanguageSource>>,
 		private readonly _warn: ( message: string ) => void = console.warn,
 	) {
 		for ( const [ language, source ] of Object.entries(
@@ -184,7 +184,7 @@ export class Localization {
 		const raw = typeof source === "function" ? await source() : source;
 		const values = ( Array.isArray( raw )
 			? raw
-			: ( raw as { default: readonly CompiledValue[]; } ).default ).map(
+			: ( raw as { default: readonly FCompiledValue[]; } ).default ).map(
 			Prepare,
 		);
 
@@ -222,7 +222,7 @@ export class Localization {
 	}
 
 	/** Keeps the chosen language in `memory` from now on. */
-	public Remember( memory: LanguageMemory ): void {
+	public Remember( memory: ILanguageMemory ): void {
 		this._memory = memory;
 	}
 
@@ -320,3 +320,12 @@ export class Localization {
 		return this._keys.Names[id] ?? `#${ id }`;
 	}
 }
+
+/** @deprecated Use FLocalizationKeys. */
+export type { FLocalizationKeys as LocalizationKeys };
+
+/** @deprecated Use FLanguageSource. */
+export type { FLanguageSource as LanguageSource };
+
+/** @deprecated Use ILanguageMemory. */
+export type { ILanguageMemory as LanguageMemory };

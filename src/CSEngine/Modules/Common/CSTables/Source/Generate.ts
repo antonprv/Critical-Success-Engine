@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Access } from "./Format.ts";
-import type { CompiledKey, CompiledTables, CompiledValue } from "./Tables.ts";
+import type { FCompiledKey, FCompiledTables, FCompiledValue } from "./Tables.ts";
 
 /**
  * The TypeScript a project reaches its tables with
@@ -49,7 +49,7 @@ const Reserved = new Set(
  * A value as a doc comment line (what the key says in the base language, which
  * has every key).
  */
-function Doc( value: CompiledValue ): string {
+function Doc( value: FCompiledValue ): string {
 	const base = value!;
 	const text = typeof base === "string"
 		? base
@@ -60,9 +60,9 @@ function Doc( value: CompiledValue ): string {
 }
 
 function Member(
-	key: CompiledKey,
+	key: FCompiledKey,
 	id: number,
-	value: CompiledValue,
+	value: FCompiledValue,
 	indent: string,
 ): string {
 	const internal = key.Access === Access.Internal ? " @internal" : "";
@@ -104,7 +104,7 @@ function Member(
  * The keys that also get the short access: generated, in one table only, not a
  * table's name.
  */
-export function ShortKeys( compiled: CompiledTables ): Set<string> {
+export function ShortKeys( compiled: FCompiledTables ): Set<string> {
 	const keys = compiled.Keys.filter( ( key ) => key.Access !== Access.None );
 	const tables = new Set( keys.map( ( key ) => key.Table ) );
 	const counts = new Map<string, number>();
@@ -134,7 +134,7 @@ function Property( name: string ): string {
  * a table's name). `runtime`: where the runtime is imported from.
  */
 export function GenerateTypeScript(
-	compiled: CompiledTables,
+	compiled: FCompiledTables,
 	shortKeys: ReadonlySet<string>,
 	runtime = "@cse/cstables",
 ): GeneratedFiles {

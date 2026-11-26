@@ -451,11 +451,11 @@ function Collisions( groups: readonly TableGroup[] ): FTableDiagnostic[] {
  * A translation as the runtime keeps it: the text, the plural forms, or null
  * (not translated: the base language's).
  */
-export type CompiledValue = string
+export type FCompiledValue = string
 	| Partial<Record<FPluralCategory, string>>
 	| null;
 
-export interface CompiledKey {
+export interface FCompiledKey {
 	Table: string;
 	Key: string;
 	Arguments: string[];
@@ -467,33 +467,33 @@ export interface CompiledKey {
  * Everything the runtime and the generated code need: the keys (by id, their
  * index) and every language's values.
  */
-export interface CompiledTables {
+export interface FCompiledTables {
 	BaseLanguage: string;
 	Languages: string[];
-	Keys: CompiledKey[];
-	Values: Record<string, CompiledValue[]>;
+	Keys: FCompiledKey[];
+	Values: Record<string, FCompiledValue[]>;
 }
 
 /**
  * The tables as data: one id per key of every base table, a list of values per
  * language, in the order of the ids.
  */
-export function Compile( tables: Tables ): CompiledTables {
+export function Compile( tables: Tables ): FCompiledTables {
 	const languages = [
 		tables.BaseLanguage,
 		...new Set(
 			tables.Groups.flatMap( ( group ) => [ ...group.Languages.keys() ] ),
 		),
 	].filter( ( language, index, all ) => all.indexOf( language ) === index );
-	const keys: CompiledKey[] = [];
-	const values: Record<string, CompiledValue[]> = Object.fromEntries(
+	const keys: FCompiledKey[] = [];
+	const values: Record<string, FCompiledValue[]> = Object.fromEntries(
 		languages.map( ( language ) => [ language, [] ] ),
 	);
 	const ValueOf = (
 		table: LanguageTable | undefined,
 		key: string,
 		plural: boolean,
-	): CompiledValue => {
+	): FCompiledValue => {
 		const entries = table?.Document.Entries.filter(
 			( entry ) => entry.Key === key,
 		) ?? [];
@@ -560,7 +560,7 @@ export function Compile( tables: Tables ): CompiledTables {
  * What a build reports: how many keys, which languages miss what, what isn't
  * used.
  */
-export function Report( tables: Tables, compiled: CompiledTables ): string {
+export function Report( tables: Tables, compiled: FCompiledTables ): string {
 	const lines = [
 		`CSTables: ${ tables.Groups.length } tables, ${ compiled.Keys.length } `
 			+ `keys, languages: ${ compiled.Languages.join( ", " ) } `
@@ -591,3 +591,12 @@ export function Report( tables: Tables, compiled: CompiledTables ): string {
 	);
 	return lines.join( "\n" );
 }
+
+/** @deprecated Use FCompiledValue. */
+export type { FCompiledValue as CompiledValue };
+
+/** @deprecated Use FCompiledKey. */
+export type { FCompiledKey as CompiledKey };
+
+/** @deprecated Use FCompiledTables. */
+export type { FCompiledTables as CompiledTables };

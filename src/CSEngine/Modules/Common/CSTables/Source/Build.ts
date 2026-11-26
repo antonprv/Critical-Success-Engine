@@ -16,7 +16,7 @@ import {
 	ReadTables,
 	Report,
 	TableExtension,
-	type CompiledTables,
+	type FCompiledTables,
 	type Tables,
 } from "./Tables.ts";
 
@@ -43,7 +43,7 @@ export interface BuildOptions {
 
 export interface BuildResult {
 	Tables: Tables;
-	Compiled: CompiledTables;
+	Compiled: FCompiledTables;
 	Diagnostics: FTableDiagnostic[];
 	/**
 	 * Whether the build may go on: no errors (no warnings either, with
