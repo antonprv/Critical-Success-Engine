@@ -11,8 +11,19 @@ import { ProjectsService } from "../Source/Main/ProjectsService";
 
 const Templates = resolve(__dirname, "../../../../Templates");
 let sandbox = "";
-beforeEach(() => { sandbox = mkdtempSync(join(tmpdir(), "cse-desktop-")); });
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+let exceptionListeners: Set<NodeJS.UncaughtExceptionListener>;
+beforeEach(() => {
+	sandbox = mkdtempSync(join(tmpdir(), "cse-desktop-"));
+	exceptionListeners = new Set(process.listeners("uncaughtException"));
+});
+afterEach(() => {
+	// Each test boots the main module in this process, while Electron normally
+	// owns the file logger for the lifetime of a single main process.
+	for (const listener of process.listeners("uncaughtException")) {
+		if (!exceptionListeners.has(listener)) process.off("uncaughtException", listener);
+	}
+	rmSync(sandbox, { recursive: true, force: true });
+});
 const Service = () => new ProjectsService({ Registry: join(sandbox, "Projects.json"), TemplatesDirectory: Templates, Home: "/home/anton" });
 
 describe("where a packaged tool finds the engine", () => {
