@@ -3,10 +3,10 @@
 
 import { CopyName, type FileEntry, type IProjectFileSystem } from "./FileSystem";
 import { IsWithin, Join, NameOf, NameProblem, ParentOf, Rebase } from "./Paths";
-import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type PlaceRef, type SolutionData } from "./SolutionFile";
-import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type SolutionNode } from "./Tree";
+import { DefaultSolution, MainProjectId, ParseSolution, SerializeSolution, ViewMode, type PlaceRef, type FSolutionData } from "./SolutionFile";
+import { AncestorsOf, BuildTree, FileId, FindNode, FolderId, NaturalPlace, NodeKind, type FSolutionNode } from "./Tree";
 
-/** What a tool tells the solution about its files besides the disk (see TreeInput). */
+/** What a tool tells the solution about its files besides the disk (see FTreeInput). */
 export interface SolutionDescription {
 	Expected?: string[];
 	Nesting?: Record<string, string>;
@@ -33,11 +33,11 @@ interface DiskStep {
 interface HistoryEntry {
 	Label: string;
 	Steps: DiskStep[];
-	Before: SolutionData;
-	After: SolutionData;
+	Before: FSolutionData;
+	After: FSolutionData;
 }
 
-const Clone = (data: SolutionData): SolutionData => structuredClone(data);
+const Clone = (data: FSolutionData): FSolutionData => structuredClone(data);
 
 /** Raised for what the user asked that can't be done (the tools show the message as it is). */
 export class SolutionError extends Error {}
@@ -56,18 +56,18 @@ export class SolutionError extends Error {}
  * it, the solution placed it) shows as missing instead of vanishing.
  */
 export class SolutionModel {
-	private _data: SolutionData;
+	private _data: FSolutionData;
 	private _entries: FileEntry[] = [];
 	private _description: SolutionDescription = {};
 	private _written: string | null = null;
-	private _trees: Partial<Record<ViewMode, SolutionNode>> = {};
+	private _trees: Partial<Record<ViewMode, FSolutionNode>> = {};
 	private readonly _undo: HistoryEntry[] = [];
 	private readonly _redo: HistoryEntry[] = [];
 	private readonly _listeners = new Set<() => void>();
 	private _queue: Promise<unknown> = Promise.resolve();
 	private readonly _unwatch: () => void;
 
-	private constructor(private readonly _options: SolutionOptions, data: SolutionData) {
+	private constructor(private readonly _options: SolutionOptions, data: FSolutionData) {
 		this._data = data;
 		this._unwatch = _options.Files.Watch(() => void this.Refresh().catch(() => { /* the next change refreshes again */ }));
 	}
@@ -81,7 +81,7 @@ export class SolutionModel {
 		return model;
 	}
 
-	public get Data(): Readonly<SolutionData> { return this._data; }
+	public get Data(): Readonly<FSolutionData> { return this._data; }
 	public get Entries(): readonly FileEntry[] { return this._entries; }
 	public get Mode(): ViewMode { return this._data.Mode; }
 	public get CanUndo(): boolean { return this._undo.length > 0; }
@@ -91,11 +91,11 @@ export class SolutionModel {
 	public get RedoLabel(): string | null { return this._redo.at(-1)?.Label ?? null; }
 
 	/** The tree of the current mode. */
-	public get Tree(): SolutionNode {
+	public get Tree(): FSolutionNode {
 		return this.TreeOf(this._data.Mode);
 	}
 
-	public TreeOf(mode: ViewMode): SolutionNode {
+	public TreeOf(mode: ViewMode): FSolutionNode {
 		return this._trees[mode] ??= BuildTree({ Data: this._data, Entries: this._entries, FolderName: this._options.FolderName, ...this._description }, mode);
 	}
 
@@ -353,7 +353,7 @@ export class SolutionModel {
 	//#endregion
 
 	/** Runs the steps on disk (taking back the ones done when one fails), changes the .uisolution, remembers it for Undo. */
-	private async TransactInternal(label: string, steps: DiskStep[], change?: (data: SolutionData) => void): Promise<void> {
+	private async TransactInternal(label: string, steps: DiskStep[], change?: (data: FSolutionData) => void): Promise<void> {
 		const before = Clone(this._data);
 		const done: DiskStep[] = [];
 		try {
@@ -385,7 +385,7 @@ export class SolutionModel {
 	}
 
 	/** A change of the presentation: written, shown, not in the history. */
-	private async KeepInternal(change: (data: SolutionData) => void): Promise<void> {
+	private async KeepInternal(change: (data: FSolutionData) => void): Promise<void> {
 		change(this._data);
 		await this.SaveInternal();
 		this.ChangedInternal();
@@ -425,14 +425,14 @@ export class SolutionModel {
 		return result;
 	}
 
-	private NodeInternal(id: string): SolutionNode {
+	private NodeInternal(id: string): FSolutionNode {
 		const node = FindNode(this.Tree, id);
 		if (!node) throw new SolutionError(`There is no ${id} in the tree`);
 		return node;
 	}
 
 	/** Where things dropped on the node go: the node, or the folder of a file. */
-	private ContainerInternal(id: string): SolutionNode {
+	private ContainerInternal(id: string): FSolutionNode {
 		const node = this.NodeInternal(id);
 		if (node.Kind !== NodeKind.File) return node;
 		const tree = this.Tree;
@@ -445,7 +445,7 @@ export class SolutionModel {
 	}
 
 	/** The real folder a place stands for: a folder, or a project bound to one (null: a virtual place). */
-	private RealFolderOfInternal(node: SolutionNode): string | null {
+	private RealFolderOfInternal(node: FSolutionNode): string | null {
 		if (node.Kind === NodeKind.Folder) return node.Path;
 		if (node.Kind === NodeKind.Project) return this._data.Projects.find((project) => `p:${project.Id}` === node.Id)!.Folder;
 		return null;
@@ -477,7 +477,7 @@ export class SolutionModel {
 }
 
 /** Everything in the .uisolution that names `from` (or something inside it) names `to` instead. */
-function Retarget(data: SolutionData, from: string, to: string): void {
+function Retarget(data: FSolutionData, from: string, to: string): void {
 	const place = (ref: PlaceRef): PlaceRef => (ref.startsWith("d:") ? `d:${Rebase(ref.slice(2), from, to)}` : ref);
 	const id = (value: string): string => (value.startsWith("d:") || value.startsWith("f:") ? `${value.slice(0, 2)}${Rebase(value.slice(2), from, to)}` : value);
 	data.Placements = Object.fromEntries(Object.entries(data.Placements).map(([path, ref]) => [Rebase(path, from, to), place(ref)]));
@@ -492,13 +492,13 @@ function Retarget(data: SolutionData, from: string, to: string): void {
 }
 
 /** A deleted file or folder: nothing in the .uisolution keeps it (a sub-project bound to it stays, empty). */
-function Forget(data: SolutionData, path: string): void {
+function Forget(data: FSolutionData, path: string): void {
 	data.Placements = Object.fromEntries(Object.entries(data.Placements).filter(([placed, ref]) => !IsWithin(placed, path) && !(ref.startsWith("d:") && IsWithin(ref.slice(2), path))));
 	data.Hidden = data.Hidden.filter((hidden) => !IsWithin(hidden, path));
 }
 
 /** A removed virtual folder or project: what was in it goes to its parent; a project's own files go back to the main project. */
-function Dissolve(data: SolutionData, place: PlaceRef): void {
+function Dissolve(data: FSolutionData, place: PlaceRef): void {
 	const virtual = data.VirtualFolders.find((folder) => `v:${folder.Id}` === place);
 	const project = data.Projects.find((p) => `p:${p.Id}` === place);
 	const up = (virtual ?? project)!.Parent;

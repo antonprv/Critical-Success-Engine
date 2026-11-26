@@ -28,7 +28,7 @@ export const enum ViewMode {
 /** Where something sits in the solution view. */
 export type PlaceRef = "s" | `p:${string}` | `v:${string}` | `d:${string}`;
 
-export interface VisualProject {
+export interface FVisualProject {
 	Id: string;
 	Name: string;
 	/** The real folder whose files it shows (a sub-project bound to a sub-folder); null: a purely visual one. */
@@ -37,18 +37,18 @@ export interface VisualProject {
 	Parent: PlaceRef;
 }
 
-export interface VirtualFolder {
+export interface FVirtualFolder {
 	Id: string;
 	Name: string;
 	Parent: PlaceRef;
 }
 
-export interface SolutionData {
+export interface FSolutionData {
 	FileVersion: number;
 	Mode: ViewMode;
 	/** The first one is the project itself (bound to its whole folder); the others are added by the user. */
-	Projects: VisualProject[];
-	VirtualFolders: VirtualFolder[];
+	Projects: FVisualProject[];
+	VirtualFolders: FVirtualFolder[];
 	/** Files and real folders the user moved in the solution view: path → where it is shown instead of its folder. */
 	Placements: Record<string, PlaceRef>;
 	/** Paths hidden in the solution view. */
@@ -67,7 +67,7 @@ export const MainProjectId = "main";
 export const DefaultHiddenPatterns: readonly string[] = ["*.uisolution", "*.cseproject", "*.csproj", "*.esproj", "*.slnx", "*.sln"];
 
 /** What a project with no .uisolution looks like: one project over the whole folder, so both modes show the same. */
-export function DefaultSolution(projectName: string): SolutionData {
+export function DefaultSolution(projectName: string): FSolutionData {
 	return {
 		FileVersion: SolutionFileVersion,
 		Mode: ViewMode.Solution,
@@ -115,7 +115,7 @@ function ReadName(raw: Json, id: string): string {
  * Reads a .uisolution. Unknown fields are dropped, missing ones take the defaults, so an older or hand-edited file
  * still opens; what can't be meant (a project without an Id, a place that is no place) is an error.
  */
-export function ParseSolution(text: string, projectName: string): SolutionData {
+export function ParseSolution(text: string, projectName: string): FSolutionData {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
@@ -124,7 +124,7 @@ export function ParseSolution(text: string, projectName: string): SolutionData {
 	}
 	if (!IsObject(raw)) throw new SolutionFileError("not an object");
 	const defaults = DefaultSolution(projectName);
-	const projects = (Array.isArray(raw["Projects"]) ? raw["Projects"] : []).map((item: unknown, index): VisualProject => {
+	const projects = (Array.isArray(raw["Projects"]) ? raw["Projects"] : []).map((item: unknown, index): FVisualProject => {
 		if (!IsObject(item)) throw new SolutionFileError(`project ${index} is not an object`);
 		const id = ReadId(item, `project ${index}`);
 		const folder = item["Folder"];
@@ -136,7 +136,7 @@ export function ParseSolution(text: string, projectName: string): SolutionData {
 		};
 	});
 	if (!projects.some((project) => project.Id === MainProjectId)) projects.unshift(defaults.Projects[0]!);
-	const folders = (Array.isArray(raw["VirtualFolders"]) ? raw["VirtualFolders"] : []).map((item: unknown, index): VirtualFolder => {
+	const folders = (Array.isArray(raw["VirtualFolders"]) ? raw["VirtualFolders"] : []).map((item: unknown, index): FVirtualFolder => {
 		if (!IsObject(item)) throw new SolutionFileError(`virtual folder ${index} is not an object`);
 		const id = ReadId(item, `virtual folder ${index}`);
 		return { Id: id, Name: ReadName(item, id), Parent: ReadRef(item["Parent"], `the parent of virtual folder ${id}`) };
@@ -168,7 +168,7 @@ export function ParseSolution(text: string, projectName: string): SolutionData {
 }
 
 /** The file's text: indented JSON, keys in a fixed order, placements sorted, so saving twice gives the same bytes. */
-export function SerializeSolution(data: SolutionData): string {
+export function SerializeSolution(data: FSolutionData): string {
 	const placements = Object.fromEntries(Object.entries(data.Placements).sort(([a], [b]) => (a < b ? -1 : 1)));
 	const ordered = {
 		FileVersion: data.FileVersion,
@@ -183,3 +183,12 @@ export function SerializeSolution(data: SolutionData): string {
 	};
 	return `${JSON.stringify(ordered, null, 2)}\n`;
 }
+
+/** @deprecated Use FSolutionData. */
+export type { FSolutionData as SolutionData };
+
+/** @deprecated Use FVisualProject. */
+export type { FVisualProject as VisualProject };
+
+/** @deprecated Use FVirtualFolder. */
+export type { FVirtualFolder as VirtualFolder };

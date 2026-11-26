@@ -3,7 +3,7 @@
 
 import type { FileEntry } from "./FileSystem";
 import { CompareNames, IsWithin, MatchesPattern, NameOf, ParentOf } from "./Paths";
-import { MainProjectId, ViewMode, type SolutionData, type VisualProject } from "./SolutionFile";
+import { MainProjectId, ViewMode, type FSolutionData, type FVisualProject } from "./SolutionFile";
 
 export const enum NodeKind {
 	Solution = "Solution",
@@ -18,7 +18,7 @@ export const enum NodeKind {
  * folder, `d:<path>` a real folder (`d:` the project's folder in Folder View), `f:<path>` a file. A real item has the
  * same id in both modes.
  */
-export interface SolutionNode {
+export interface FSolutionNode {
 	Id: string;
 	Label: string;
 	Kind: NodeKind;
@@ -30,12 +30,12 @@ export interface SolutionNode {
 	Missing: boolean;
 	/** Shown under the file it depends on (generated code under its UI document). */
 	Nested: boolean;
-	Children: SolutionNode[];
+	Children: FSolutionNode[];
 }
 
 /** What the tree is built from besides the .uisolution. */
-export interface TreeInput {
-	Data: SolutionData;
+export interface FTreeInput {
+	Data: FSolutionData;
 	Entries: readonly FileEntry[];
 	/** The name of the project's folder (the root of Folder View). */
 	FolderName: string;
@@ -47,12 +47,12 @@ export interface TreeInput {
 
 const KindOrder: Record<NodeKind, number> = { [NodeKind.Solution]: 0, [NodeKind.Project]: 1, [NodeKind.VirtualFolder]: 2, [NodeKind.Folder]: 3, [NodeKind.File]: 4 };
 
-function Node(id: string, label: string, kind: NodeKind, path: string | null): SolutionNode {
+function Node(id: string, label: string, kind: NodeKind, path: string | null): FSolutionNode {
 	return { Id: id, Label: label, Kind: kind, Path: path, Hidden: false, Missing: false, Nested: false, Children: [] };
 }
 
 /** Folders before files (projects, then virtual folders, then real folders), then by name as Explorer sorts. */
-function Sort(node: SolutionNode): void {
+function Sort(node: FSolutionNode): void {
 	node.Children.sort((a, b) => KindOrder[a.Kind] - KindOrder[b.Kind] || CompareNames(a.Label, b.Label));
 	for (const child of node.Children) Sort(child);
 }
@@ -61,8 +61,8 @@ export const FileId = (path: string): string => `f:${path}`;
 export const FolderId = (path: string): string => `d:${path}`;
 
 /** Every real item, known items that are missing (files only: a missing parent folder is made for them), by path. */
-function RealItems(input: TreeInput, extra: readonly string[]): Map<string, SolutionNode> {
-	const items = new Map<string, SolutionNode>();
+function RealItems(input: FTreeInput, extra: readonly string[]): Map<string, FSolutionNode> {
+	const items = new Map<string, FSolutionNode>();
 	for (const entry of input.Entries) {
 		items.set(entry.Path, entry.Folder ? Node(FolderId(entry.Path), NameOf(entry.Path), NodeKind.Folder, entry.Path) : Node(FileId(entry.Path), NameOf(entry.Path), NodeKind.File, entry.Path));
 	}
@@ -81,7 +81,7 @@ function RealItems(input: TreeInput, extra: readonly string[]): Map<string, Solu
 }
 
 /** Puts nested files under the file they depend on, when both are in the tree; returns the nested ones' paths. */
-function NestedPaths(input: TreeInput, items: Map<string, SolutionNode>): Map<string, string> {
+function NestedPaths(input: FTreeInput, items: Map<string, FSolutionNode>): Map<string, string> {
 	const nested = new Map<string, string>();
 	for (const [child, parent] of Object.entries(input.Nesting ?? {})) {
 		const parentNode = items.get(parent);
@@ -103,17 +103,17 @@ function NestedPaths(input: TreeInput, items: Map<string, SolutionNode>): Map<st
 }
 
 /** Builds the children lists from the parent of every node (each one a node, every chain ending at the root). */
-function Assemble(root: SolutionNode, nodes: Map<string, SolutionNode>, parents: Map<string, string>): void {
+function Assemble(root: FSolutionNode, nodes: Map<string, FSolutionNode>, parents: Map<string, string>): void {
 	for (const [id, parent] of parents) nodes.get(parent)!.Children.push(nodes.get(id)!);
 	Sort(root);
 }
 
 /** Folder View: the project's folder as it is on disk (with the files known but missing, and nested files). */
-export function BuildFilesTree(input: TreeInput): SolutionNode {
+export function BuildFilesTree(input: FTreeInput): FSolutionNode {
 	const root = Node(FolderId(""), input.FolderName, NodeKind.Folder, "");
 	const items = RealItems(input, []);
 	const nested = NestedPaths(input, items);
-	const nodes = new Map<string, SolutionNode>([[root.Id, root]]);
+	const nodes = new Map<string, FSolutionNode>([[root.Id, root]]);
 	const parents = new Map<string, string>();
 	for (const [path, node] of items) {
 		nodes.set(node.Id, node);
@@ -126,7 +126,7 @@ export function BuildFilesTree(input: TreeInput): SolutionNode {
 }
 
 /** Whether the solution view hides the path: by itself, by its name, or by a hidden folder above it. */
-export function IsHidden(data: SolutionData, path: string): boolean {
+export function IsHidden(data: FSolutionData, path: string): boolean {
 	if (data.Hidden.some((hidden) => IsWithin(path, hidden) && hidden !== "")) return true;
 	for (let at = path; at !== ""; at = ParentOf(at)) {
 		const name = NameOf(at);
@@ -136,8 +136,8 @@ export function IsHidden(data: SolutionData, path: string): boolean {
 }
 
 /** The project a real path belongs to: the one bound to the deepest folder above it (the main project holds "" ). */
-export function OwnerOf(projects: readonly VisualProject[], path: string): VisualProject | null {
-	let owner: VisualProject | null = null;
+export function OwnerOf(projects: readonly FVisualProject[], path: string): FVisualProject | null {
+	let owner: FVisualProject | null = null;
 	for (const project of projects) {
 		if (project.Folder === null || path === project.Folder || !IsWithin(path, project.Folder)) continue;
 		if (owner === null || project.Folder.length > owner.Folder!.length) owner = project;
@@ -146,7 +146,7 @@ export function OwnerOf(projects: readonly VisualProject[], path: string): Visua
 }
 
 /** The solution's label, as Visual Studio writes it. */
-export function SolutionLabel(data: SolutionData): string {
+export function SolutionLabel(data: FSolutionData): string {
 	const main = data.Projects.find((project) => project.Id === MainProjectId)!;
 	const count = data.Projects.length;
 	return `Solution '${main.Name}' (${count} ${count === 1 ? "project" : "projects"})`;
@@ -157,10 +157,10 @@ export function SolutionLabel(data: SolutionData): string {
  * the user moved them, without hidden ones (or greyed with ShowHidden). With a fresh .uisolution it is the project's
  * folder under one project node - the same as Folder View, less the hidden project files.
  */
-export function BuildSolutionTree(input: TreeInput): SolutionNode {
+export function BuildSolutionTree(input: FTreeInput): FSolutionNode {
 	const { Data: data } = input;
 	const root = Node("s", SolutionLabel(data), NodeKind.Solution, null);
-	const nodes = new Map<string, SolutionNode>([[root.Id, root]]);
+	const nodes = new Map<string, FSolutionNode>([[root.Id, root]]);
 	const parents = new Map<string, string>();
 	const projectFolders = new Set(data.Projects.flatMap((project) => (project.Folder === null || project.Folder === "" ? [] : [project.Folder])));
 	for (const project of data.Projects) {
@@ -215,7 +215,7 @@ export function BuildSolutionTree(input: TreeInput): SolutionNode {
 	return root;
 }
 
-function NaturalParent(input: TreeInput, path: string, over: string | undefined, rootId: string): string {
+function NaturalParent(input: FTreeInput, path: string, over: string | undefined, rootId: string): string {
 	return over !== undefined ? FileId(over) : NaturalPlace(input.Data, path) ?? rootId;
 }
 
@@ -223,31 +223,31 @@ function NaturalParent(input: TreeInput, path: string, over: string | undefined,
  * Where a real item is in the solution view when nobody moved it: its project, or its folder inside it. What no
  * project holds keeps its folders right under the solution (null: the solution itself).
  */
-export function NaturalPlace(data: SolutionData, path: string): string | null {
+export function NaturalPlace(data: FSolutionData, path: string): string | null {
 	const owner = OwnerOf(data.Projects, path);
 	const folder = ParentOf(path);
 	if (owner === null) return folder === "" ? null : FolderId(folder);
 	return folder === owner.Folder ? `p:${owner.Id}` : FolderId(folder);
 }
 
-export function BuildTree(input: TreeInput, mode: ViewMode): SolutionNode {
+export function BuildTree(input: FTreeInput, mode: ViewMode): FSolutionNode {
 	return mode === ViewMode.Files ? BuildFilesTree(input) : BuildSolutionTree(input);
 }
 
 /** Every node of a tree, depth first. */
-export function* Walk(node: SolutionNode): Generator<SolutionNode> {
+export function* Walk(node: FSolutionNode): Generator<FSolutionNode> {
 	yield node;
 	for (const child of node.Children) yield* Walk(child);
 }
 
 /** A node by id (null: not in the tree). */
-export function FindNode(tree: SolutionNode, id: string): SolutionNode | null {
+export function FindNode(tree: FSolutionNode, id: string): FSolutionNode | null {
 	for (const node of Walk(tree)) if (node.Id === id) return node;
 	return null;
 }
 
 /** The ids from the root down to the node, the node excluded (null: not in the tree). */
-export function AncestorsOf(tree: SolutionNode, id: string): string[] | null {
+export function AncestorsOf(tree: FSolutionNode, id: string): string[] | null {
 	if (tree.Id === id) return [];
 	for (const child of tree.Children) {
 		const below = AncestorsOf(child, id);
@@ -260,13 +260,19 @@ export function AncestorsOf(tree: SolutionNode, id: string): string[] | null {
  * The tree cut down to the nodes whose name holds `text` (case-insensitive), with their ancestors (the search box of
  * Solution Explorer); null when nothing matches. An empty text keeps everything.
  */
-export function FilterTree(tree: SolutionNode, text: string): SolutionNode | null {
+export function FilterTree(tree: FSolutionNode, text: string): FSolutionNode | null {
 	const needle = text.trim().toLowerCase();
 	if (needle === "") return tree;
-	const keep = (node: SolutionNode): SolutionNode | null => {
-		const children = node.Children.map(keep).filter((child): child is SolutionNode => child !== null);
+	const keep = (node: FSolutionNode): FSolutionNode | null => {
+		const children = node.Children.map(keep).filter((child): child is FSolutionNode => child !== null);
 		if (children.length === 0 && !node.Label.toLowerCase().includes(needle)) return null;
 		return { ...node, Children: children };
 	};
 	return keep(tree) ?? null;
 }
+
+/** @deprecated Use FSolutionNode. */
+export type { FSolutionNode as SolutionNode };
+
+/** @deprecated Use FTreeInput. */
+export type { FTreeInput as TreeInput };
