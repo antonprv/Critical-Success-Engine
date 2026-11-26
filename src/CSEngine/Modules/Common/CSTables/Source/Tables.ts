@@ -7,8 +7,8 @@ import {
 	PluralCategories,
 	Severity,
 	TableDocument,
-	type Diagnostic,
-	type PluralCategory,
+	type FTableDiagnostic,
+	type FPluralCategory,
 } from "./Format.ts";
 import { Arguments, HasStrayBrace } from "./Values.ts";
 
@@ -76,7 +76,7 @@ export interface TableGroup {
 export interface Tables {
 	BaseLanguage: string;
 	Groups: TableGroup[];
-	Diagnostics: Diagnostic[];
+	Diagnostics: FTableDiagnostic[];
 }
 
 const Problem = (
@@ -85,7 +85,7 @@ const Problem = (
 	file: string,
 	line: number,
 	message: string,
-): Diagnostic => ( {
+): FTableDiagnostic => ( {
 	Severity: severity,
 	Code: code,
 	Message: message,
@@ -101,7 +101,7 @@ export function ReadTables(
 	sources: readonly TableSource[],
 	baseLanguage: string,
 ): Tables {
-	const diagnostics: Diagnostic[] = [];
+	const diagnostics: FTableDiagnostic[] = [];
 	const groups = new Map<
 		string,
 		{ Base?: LanguageTable; Languages: Map<string, LanguageTable>; }
@@ -217,10 +217,10 @@ export function ReadTables(
 interface KeyForms {
 	Line: number;
 	Plural: boolean;
-	Values: Map<PluralCategory | null, string>;
+	Values: Map<FPluralCategory | null, string>;
 }
 
-function Forms( table: LanguageTable, diagnostics: Diagnostic[] ): Map<
+function Forms( table: LanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 	string,
 	KeyForms
 > {
@@ -313,8 +313,8 @@ const ArgumentsOf = ( form: KeyForms ): string => (
  * without `other`; and for each language, keys missing against the base (or not
  * in it), and arguments that differ from the base's.
  */
-export function Check( group: TableGroup ): Diagnostic[] {
-	const diagnostics: Diagnostic[] = [];
+export function Check( group: TableGroup ): FTableDiagnostic[] {
+	const diagnostics: FTableDiagnostic[] = [];
 	const base = Forms( group.Base, diagnostics );
 
 	for ( const [ language, table ] of group.Languages ) {
@@ -404,10 +404,10 @@ export function SharedKeys( groups: readonly TableGroup[] ): Set<string> {
 	);
 }
 
-function Collisions( groups: readonly TableGroup[] ): Diagnostic[] {
+function Collisions( groups: readonly TableGroup[] ): FTableDiagnostic[] {
 	const shared = SharedKeys( groups );
 	const tables = new Set( groups.map( ( group ) => group.Name ) );
-	const out: Diagnostic[] = [];
+	const out: FTableDiagnostic[] = [];
 
 	for ( const group of groups ) {
 		if ( group.Access === Access.None ) {
@@ -452,7 +452,7 @@ function Collisions( groups: readonly TableGroup[] ): Diagnostic[] {
  * (not translated: the base language's).
  */
 export type CompiledValue = string
-	| Partial<Record<PluralCategory, string>>
+	| Partial<Record<FPluralCategory, string>>
 	| null;
 
 export interface CompiledKey {
@@ -505,7 +505,7 @@ export function Compile( tables: Tables ): CompiledTables {
 		if ( !plural ) {
 			return entries[0]!.Value;
 		}
-		const forms: Partial<Record<PluralCategory, string>> = {};
+		const forms: Partial<Record<FPluralCategory, string>> = {};
 
 		for ( const category of PluralCategories ) {
 			const entry = entries.find( ( e ) => e.Plural === category );

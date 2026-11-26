@@ -3,7 +3,7 @@
 
 import {
 	Access, Accesses, Compile, GenerateTypeScript, IsKey, ParseTableName, PluralCategories, ReadTables, Severity, ShortKeys, TableDocument, TableExtension, TableFileName,
-	type Diagnostic, type PluralCategory,
+	type FTableDiagnostic, type FPluralCategory,
 } from "@cse/cstables";
 import type { IProjectFileSystem } from "@cse/solution";
 import { ParseTsv, type DataGridRow } from "@cse/ui";
@@ -23,11 +23,11 @@ export const Resources = "Resources";
 export const Generated = "Source/Generated";
 
 /** A row's id: the key, and the plural form when it is one ("Coins[few]"). */
-export const RowId = (key: string, form: PluralCategory | null): string => (form === null ? key : `${key}[${form}]`);
+export const RowId = (key: string, form: FPluralCategory | null): string => (form === null ? key : `${key}[${form}]`);
 
-function SplitId(id: string): { Key: string; Form: PluralCategory | null; } {
+function SplitId(id: string): { Key: string; Form: FPluralCategory | null; } {
 	const match = /^([^[]+)\[([a-z]+)\]$/.exec(id);
-	return match ? { Key: match[1]!, Form: match[2] as PluralCategory } : { Key: id, Form: null };
+	return match ? { Key: match[1]!, Form: match[2] as FPluralCategory } : { Key: id, Form: null };
 }
 
 /** Raised for what the user asked that can't be done (the editor shows the message). */
@@ -162,7 +162,7 @@ export class TableSession {
 	//#region rows
 
 	/** The current table's rows: one a key, one a plural form; errors and warnings marked by the checks. */
-	public Rows(diagnostics: readonly Diagnostic[] = this.Check()): DataGridRow[] {
+	public Rows(diagnostics: readonly FTableDiagnostic[] = this.Check()): DataGridRow[] {
 		const table = this.Current;
 		if (!table) return [];
 		const marks = this.MarksInternal(table, diagnostics);
@@ -180,7 +180,7 @@ export class TableSession {
 	}
 
 	/** The worst problem of each key of a table. */
-	private MarksInternal(table: OpenTable, diagnostics: readonly Diagnostic[]): Map<string, Severity> {
+	private MarksInternal(table: OpenTable, diagnostics: readonly FTableDiagnostic[]): Map<string, Severity> {
 		const lines = new Map(TableDocument.Parse(table.Text).Entries.map((entry) => [entry.Line, entry.Key]));
 		const marks = new Map<string, Severity>();
 		for (const diagnostic of diagnostics) {
@@ -249,7 +249,7 @@ export class TableSession {
 					if (target) values[target] = cell;
 				});
 				let key: string;
-				let form: PluralCategory | null = null;
+				let form: FPluralCategory | null = null;
 				if (existing !== undefined) ({ Key: key, Form: form } = SplitId(existing));
 				else {
 					key = values.Name !== undefined && IsKey(SplitId(values.Name).Key) && !document.Keys.includes(SplitId(values.Name).Key) ? SplitId(values.Name).Key : this.FreeNameInternal(document.Keys);
@@ -297,7 +297,7 @@ export class TableSession {
 	}
 
 	/** The checks of every table (duplicates, missing translations, arguments...), as the build does them. */
-	public Check(): Diagnostic[] {
+	public Check(): FTableDiagnostic[] {
 		return ReadTables(this.Sources(), this._base).Diagnostics;
 	}
 
@@ -305,7 +305,7 @@ export class TableSession {
 	 * Saves a table (all of them when none is named) and generates the code again (Source/Generated/CSTables*.ts), when
 	 * the tables have no errors. Returns the problems found.
 	 */
-	public async Save(path?: string): Promise<Diagnostic[]> {
+	public async Save(path?: string): Promise<FTableDiagnostic[]> {
 		const tables = path === undefined ? this.Open.filter((table) => table.Dirty) : [this.Find(path)!].filter(Boolean);
 		for (const table of tables) {
 			const text = table.Text;
@@ -367,7 +367,7 @@ export class TableSession {
 }
 
 /** The plural forms there are (for the editor's "add a form" menu). */
-export const Forms: readonly PluralCategory[] = PluralCategories;
+export const Forms: readonly FPluralCategory[] = PluralCategories;
 
 /** @deprecated Use FTableColumn. */
 export type { FTableColumn as Column };

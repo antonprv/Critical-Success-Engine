@@ -41,28 +41,28 @@ export const PluralCategories = [
 	"many",
 	"other",
 ] as const;
-export type PluralCategory = typeof PluralCategories[number];
+export type FPluralCategory = typeof PluralCategories[number];
 
-export interface BlankLine {
+export interface FBlankLine {
 	Kind: LineKind.Blank;
 	Raw: string;
 }
 
-export interface CommentLine {
+export interface FCommentLine {
 	Kind: LineKind.Comment;
 	Raw: string;
 	/** The text after `#` (one space after it dropped). */
 	Text: string;
 }
 
-export interface DirectiveLine {
+export interface FDirectiveLine {
 	Kind: LineKind.Directive;
 	Raw: string;
 	Name: string;
 	Value: string;
 }
 
-export interface EntryLine {
+export interface FEntryLine {
 	Kind: LineKind.Entry;
 	/**
 	 * The entry's lines as written (a multi-line value spans several); null
@@ -71,22 +71,22 @@ export interface EntryLine {
 	Raw: string | null;
 	Key: string;
 	/** The plural form (`Key[few]`); null for an ordinary key. */
-	Plural: PluralCategory | null;
+	Plural: FPluralCategory | null;
 	Value: string;
 	/** The line number (1-based) it started on in the parsed text. */
 	Line: number;
 }
 
-export interface InvalidLine {
+export interface FInvalidLine {
 	Kind: LineKind.Invalid;
 	Raw: string;
 }
 
-export type TableLine = BlankLine
-	| CommentLine
-	| DirectiveLine
-	| EntryLine
-	| InvalidLine;
+export type FTableLine = FBlankLine
+	| FCommentLine
+	| FDirectiveLine
+	| FEntryLine
+	| FInvalidLine;
 
 export const enum Severity {
 	Error = "Error",
@@ -96,7 +96,7 @@ export const enum Severity {
 /**
  * A problem found in a table, at its line (1-based; 0: the table as a whole).
  */
-export interface Diagnostic {
+export interface FTableDiagnostic {
 	Severity: Severity;
 	Code: string;
 	Message: string;
@@ -197,9 +197,9 @@ export function FormatValue( value: string ): string[] {
 
 export class TableDocument {
 	private constructor(
-		public readonly Lines: TableLine[],
+		public readonly Lines: FTableLine[],
 		public readonly Newline: string,
-		public readonly Problems: Diagnostic[],
+		public readonly Problems: FTableDiagnostic[],
 	) {
 	}
 
@@ -215,8 +215,8 @@ export class TableDocument {
 		if ( raw.at( -1 ) === "" ) {
 			raw.pop();
 		}
-		const lines: TableLine[] = [];
-		const problems: Diagnostic[] = [];
+		const lines: FTableLine[] = [];
+		const problems: FTableDiagnostic[] = [];
 		const problem = (
 			line: number,
 			code: string,
@@ -332,7 +332,7 @@ export class TableDocument {
 				Raw: raw.slice( start, Math.min( index, raw.length - 1 ) + 1 )
 					.join( newline ),
 				Key: key[1]!,
-				Plural: plural as PluralCategory | null,
+				Plural: plural as FPluralCategory | null,
 				Value: value,
 				Line: start + 1,
 			} );
@@ -345,9 +345,9 @@ export class TableDocument {
 	}
 
 	/** Every entry, in the file's order. */
-	public get Entries(): EntryLine[] {
+	public get Entries(): FEntryLine[] {
 		return this.Lines.filter(
-			( line ): line is EntryLine => line.Kind === LineKind.Entry,
+			( line ): line is FEntryLine => line.Kind === LineKind.Entry,
 		);
 	}
 
@@ -367,7 +367,7 @@ export class TableDocument {
 
 	public Directive( name: string ): string | null {
 		const line = this.Lines.find(
-			( l ): l is DirectiveLine => l.Kind === LineKind.Directive
+			( l ): l is FDirectiveLine => l.Kind === LineKind.Directive
 				&& l.Name === name,
 		);
 
@@ -375,7 +375,7 @@ export class TableDocument {
 	}
 
 	/** The entry of a key (and plural form). */
-	public Entry( key: string, plural: PluralCategory | null = null ): EntryLine
+	public Entry( key: string, plural: FPluralCategory | null = null ): FEntryLine
 		| undefined {
 		return this.Entries.find(
 			( entry ) => entry.Key === key && entry.Plural === plural,
@@ -399,7 +399,7 @@ export class TableDocument {
 		for ( let at = index - 1; at >= 0
 			&& this.Lines[at]!.Kind === LineKind.Comment; at-- ) {
 			texts.unshift(
-				( this.Lines[at] as CommentLine ).Text,
+				( this.Lines[at] as FCommentLine ).Text,
 			);
 		}
 		return texts.length > 0 ? texts.join( "\n" ) : null;
@@ -414,7 +414,7 @@ export class TableDocument {
 	public Set(
 		key: string,
 		value: string,
-		plural: PluralCategory | null = null,
+		plural: FPluralCategory | null = null,
 	): void {
 		const entry = this.Entry( key, plural );
 
@@ -426,7 +426,7 @@ export class TableDocument {
 			entry.Raw = null;
 			return;
 		}
-		const fresh: EntryLine = {
+		const fresh: FEntryLine = {
 			Kind: LineKind.Entry,
 			Raw: null,
 			Key: key,
@@ -485,7 +485,7 @@ export class TableDocument {
 			&& this.Lines[first - 1]!.Kind === LineKind.Comment ) {
 			first--;
 		}
-		const lines: CommentLine[] = comment ? comment.split( "\n" )
+		const lines: FCommentLine[] = comment ? comment.split( "\n" )
 			.map(
 				( text ) => ( {
 					Kind: LineKind.Comment,
@@ -502,7 +502,7 @@ export class TableDocument {
 		const index = this.Lines.findIndex(
 			( line ) => line.Kind === LineKind.Directive && line.Name === name,
 		);
-		const line: DirectiveLine | null = value === null
+		const line: FDirectiveLine | null = value === null
 			? null
 			: {
 				Kind: LineKind.Directive,
@@ -579,7 +579,7 @@ export class TableDocument {
 	 * A key's lines: its comment and its consecutive entries (the forms written
 	 * apart stay where they are).
 	 */
-	private BlockInternal( key: string ): TableLine[] {
+	private BlockInternal( key: string ): FTableLine[] {
 		const index = this.Lines.findIndex(
 			( line ) => line.Kind === LineKind.Entry && line.Key === key,
 		);
@@ -601,3 +601,27 @@ export class TableDocument {
 		return this.Lines.slice( first, last + 1 );
 	}
 }
+
+/** @deprecated Use FBlankLine. */
+export type { FBlankLine as BlankLine };
+
+/** @deprecated Use FCommentLine. */
+export type { FCommentLine as CommentLine };
+
+/** @deprecated Use FDirectiveLine. */
+export type { FDirectiveLine as DirectiveLine };
+
+/** @deprecated Use FEntryLine. */
+export type { FEntryLine as EntryLine };
+
+/** @deprecated Use FInvalidLine. */
+export type { FInvalidLine as InvalidLine };
+
+/** @deprecated Use FTableLine. */
+export type { FTableLine as TableLine };
+
+/** @deprecated Use FPluralCategory. */
+export type { FPluralCategory as PluralCategory };
+
+/** @deprecated Use FTableDiagnostic. */
+export type { FTableDiagnostic as Diagnostic };

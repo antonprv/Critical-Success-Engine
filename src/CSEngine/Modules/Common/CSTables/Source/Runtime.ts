@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PluralCategory } from "./Format.ts";
+import type { FPluralCategory } from "./Format.ts";
 import type { CompiledValue } from "./Tables.ts";
 import { Fill, PluralOf, Segments, type Segment } from "./Values.ts";
 
@@ -35,7 +35,7 @@ export interface LanguageMemory {
 
 type Prepared = { Text: string; Segments: Segment[] | null; }
 	| Partial<
-		Record<PluralCategory, { Text: string; Segments: Segment[] | null; }>
+		Record<FPluralCategory, { Text: string; Segments: Segment[] | null; }>
 	>;
 
 function Prepare( value: CompiledValue ): Prepared | null {
@@ -244,7 +244,7 @@ export class Localization {
 		return "Text" in value
 			? ( value.Text as string )
 			: this.PluralTextInternal(
-				value as Partial<Record<PluralCategory, { Text: string; }>>,
+				value as Partial<Record<FPluralCategory, { Text: string; }>>,
 				1,
 			);
 	}
@@ -280,7 +280,7 @@ export class Localization {
 		}
 		const forms = value as Partial<
 			Record<
-				PluralCategory,
+				FPluralCategory,
 				{ Text: string; Segments: Segment[] | null; }
 			>
 		>;
@@ -309,7 +309,7 @@ export class Localization {
 	}
 
 	private PluralTextInternal(
-		forms: Partial<Record<PluralCategory, { Text: string; }>>,
+		forms: Partial<Record<FPluralCategory, { Text: string; }>>,
 		count: number,
 	): string {
 		return ( forms[PluralOf( this._language, count )]

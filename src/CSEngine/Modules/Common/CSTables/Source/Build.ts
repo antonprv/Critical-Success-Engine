@@ -9,7 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { Severity, type Diagnostic } from "./Format.ts";
+import { Severity, type FTableDiagnostic } from "./Format.ts";
 import { GenerateTypeScript, ShortKeys } from "./Generate.ts";
 import {
 	Compile,
@@ -44,7 +44,7 @@ export interface BuildOptions {
 export interface BuildResult {
 	Tables: Tables;
 	Compiled: CompiledTables;
-	Diagnostics: Diagnostic[];
+	Diagnostics: FTableDiagnostic[];
 	/**
 	 * Whether the build may go on: no errors (no warnings either, with
 	 * WarningsAsErrors).
@@ -135,7 +135,7 @@ export function BuildTables( options: BuildOptions ): BuildResult {
 /**
  * A diagnostic as compilers write them: `file(line): error CST010: message`.
  */
-export function FormatDiagnostic( diagnostic: Diagnostic ): string {
+export function FormatDiagnostic( diagnostic: FTableDiagnostic ): string {
 	const at = diagnostic.Line > 0 ? `(${ diagnostic.Line })` : "";
 	const kind = diagnostic.Severity === Severity.Error ? "error" : "warning";
 

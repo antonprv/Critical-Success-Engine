@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PluralCategory } from "./Format.ts";
+import type { FPluralCategory } from "./Format.ts";
 
 /** A piece of a value: text, or the argument to put there (`{0}`, `{name}`). */
 export type Segment = string | { Arg: string; };
@@ -95,7 +95,7 @@ const Rules = new Map<string, Intl.PluralRules>();
  * The plural form a count takes in a language (CLDR rules; an unknown language
  * counts as English).
  */
-export function PluralOf( language: string, count: number ): PluralCategory {
+export function PluralOf( language: string, count: number ): FPluralCategory {
 	let rules = Rules.get( language );
 
 	if ( !rules ) {
@@ -106,5 +106,5 @@ export function PluralOf( language: string, count: number ): PluralCategory {
 		}
 		Rules.set( language, rules );
 	}
-	return rules.select( count ) as PluralCategory;
+	return rules.select( count ) as FPluralCategory;
 }
