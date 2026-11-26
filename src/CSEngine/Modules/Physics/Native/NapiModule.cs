@@ -60,50 +60,50 @@ namespace Physics.Wasm
 			_createTypedArray = (delegate* unmanaged< nint, int, nuint, nint, nuint, nint*, int >)Host( "napi_create_typedarray" );
 			_throwError = (delegate* unmanaged< nint, byte*, byte*, int >)Host( "napi_throw_error" );
 
-			Export( env, exports, "CreateWorld", &CreateWorld );
-			Export( env, exports, "CreateWorldZUp", &CreateWorldZUp );
-			Export( env, exports, "DestroyWorld", &DestroyWorld );
-			Export( env, exports, "AddBoxShape", &AddBoxShape );
-			Export( env, exports, "AddSphereShape", &AddSphereShape );
-			Export( env, exports, "AddCapsuleShape", &AddCapsuleShape );
-			Export( env, exports, "AddCylinderShape", &AddCylinderShape );
-			Export( env, exports, "AddConvexHullShape", &AddConvexHullShape );
-			Export( env, exports, "AddTriangleMeshShape", &AddTriangleMeshShape );
-			Export( env, exports, "ChunkWrite", &ChunkWrite );
-			Export( env, exports, "AddIndexedMeshShape", &AddIndexedMeshShape );
-			Export( env, exports, "RemoveShape", &RemoveShape );
-			Export( env, exports, "AddDynamicBody", &AddDynamicBody );
-			Export( env, exports, "AddKinematicBody", &AddKinematicBody );
-			Export( env, exports, "AddStaticBody", &AddStaticBody );
-			Export( env, exports, "RemoveBody", &RemoveBody );
-			Export( env, exports, "SurfaceChanged", &SurfaceChanged );
-			Export( env, exports, "SetStaticShape", &SetStaticShape );
-			Export( env, exports, "RemoveStatic", &RemoveStatic );
-			Export( env, exports, "BodyExists", &BodyExists );
-			Export( env, exports, "GetBodyPose", &GetBodyPose );
-			Export( env, exports, "SetBodyPose", &SetBodyPose );
-			Export( env, exports, "SetKinematicTarget", &SetKinematicTarget );
-			Export( env, exports, "SetContinuousCollision", &SetContinuousCollision );
-			Export( env, exports, "GetContinuousFastBodies", &GetContinuousFastBodies );
-			Export( env, exports, "GetStepPhases", &GetStepPhases );
-			Export( env, exports, "SetAwakeState", &SetAwakeState );
-			Export( env, exports, "GetAwakeState", &GetAwakeState );
-			Export( env, exports, "GetLinearVelocity", &GetLinearVelocity );
-			Export( env, exports, "SetLinearVelocity", &SetLinearVelocity );
-			Export( env, exports, "GetAngularVelocity", &GetAngularVelocity );
-			Export( env, exports, "SetAngularVelocity", &SetAngularVelocity );
-			Export( env, exports, "ApplyImpulse", &ApplyImpulse );
-			Export( env, exports, "MoveCharacter", &MoveCharacter );
-			Export( env, exports, "SetCharacterController", &SetCharacterController );
-			Export( env, exports, "RemoveCharacterController", &RemoveCharacterController );
-			Export( env, exports, "SetCharacterIntent", &SetCharacterIntent );
-			Export( env, exports, "GetCharacterStates", &GetCharacterStates );
-			Export( env, exports, "SweepProjectile", &SweepProjectile );
-			Export( env, exports, "SweepSphereCast", &SweepSphereCast );
-			Export( env, exports, "QueryResult", &QueryResult );
-			Export( env, exports, "Step", &Step );
-			Export( env, exports, "GetLastOverlapEvents", &GetLastOverlapEvents );
-			Unthrottle();
+			ExportInternal( env, exports, "CreateWorld", &CreateWorld );
+			ExportInternal( env, exports, "CreateWorldZUp", &CreateWorldZUp );
+			ExportInternal( env, exports, "DestroyWorld", &DestroyWorld );
+			ExportInternal( env, exports, "AddBoxShape", &AddBoxShape );
+			ExportInternal( env, exports, "AddSphereShape", &AddSphereShape );
+			ExportInternal( env, exports, "AddCapsuleShape", &AddCapsuleShape );
+			ExportInternal( env, exports, "AddCylinderShape", &AddCylinderShape );
+			ExportInternal( env, exports, "AddConvexHullShape", &AddConvexHullShape );
+			ExportInternal( env, exports, "AddTriangleMeshShape", &AddTriangleMeshShape );
+			ExportInternal( env, exports, "ChunkWrite", &ChunkWrite );
+			ExportInternal( env, exports, "AddIndexedMeshShape", &AddIndexedMeshShape );
+			ExportInternal( env, exports, "RemoveShape", &RemoveShape );
+			ExportInternal( env, exports, "AddDynamicBody", &AddDynamicBody );
+			ExportInternal( env, exports, "AddKinematicBody", &AddKinematicBody );
+			ExportInternal( env, exports, "AddStaticBody", &AddStaticBody );
+			ExportInternal( env, exports, "RemoveBody", &RemoveBody );
+			ExportInternal( env, exports, "SurfaceChanged", &SurfaceChanged );
+			ExportInternal( env, exports, "SetStaticShape", &SetStaticShape );
+			ExportInternal( env, exports, "RemoveStatic", &RemoveStatic );
+			ExportInternal( env, exports, "BodyExists", &BodyExists );
+			ExportInternal( env, exports, "GetBodyPose", &GetBodyPose );
+			ExportInternal( env, exports, "SetBodyPose", &SetBodyPose );
+			ExportInternal( env, exports, "SetKinematicTarget", &SetKinematicTarget );
+			ExportInternal( env, exports, "SetContinuousCollision", &SetContinuousCollision );
+			ExportInternal( env, exports, "GetContinuousFastBodies", &GetContinuousFastBodies );
+			ExportInternal( env, exports, "GetStepPhases", &GetStepPhases );
+			ExportInternal( env, exports, "SetAwakeState", &SetAwakeState );
+			ExportInternal( env, exports, "GetAwakeState", &GetAwakeState );
+			ExportInternal( env, exports, "GetLinearVelocity", &GetLinearVelocity );
+			ExportInternal( env, exports, "SetLinearVelocity", &SetLinearVelocity );
+			ExportInternal( env, exports, "GetAngularVelocity", &GetAngularVelocity );
+			ExportInternal( env, exports, "SetAngularVelocity", &SetAngularVelocity );
+			ExportInternal( env, exports, "ApplyImpulse", &ApplyImpulse );
+			ExportInternal( env, exports, "MoveCharacter", &MoveCharacter );
+			ExportInternal( env, exports, "SetCharacterController", &SetCharacterController );
+			ExportInternal( env, exports, "RemoveCharacterController", &RemoveCharacterController );
+			ExportInternal( env, exports, "SetCharacterIntent", &SetCharacterIntent );
+			ExportInternal( env, exports, "GetCharacterStates", &GetCharacterStates );
+			ExportInternal( env, exports, "SweepProjectile", &SweepProjectile );
+			ExportInternal( env, exports, "SweepSphereCast", &SweepSphereCast );
+			ExportInternal( env, exports, "QueryResult", &QueryResult );
+			ExportInternal( env, exports, "Step", &Step );
+			ExportInternal( env, exports, "GetLastOverlapEvents", &GetLastOverlapEvents );
+			UnthrottleInternal();
 			return exports;
 		}
 
@@ -112,7 +112,7 @@ namespace Physics.Wasm
 		/// throttling (EcoQoS: efficiency cores, low clocks) - the same step took 11-13 ms there and 2.5 ms in Node. The
 		/// process asks to be left out of it, and above normal priority (it paces the game).
 		/// </summary>
-		private static void Unthrottle()
+		private static void UnthrottleInternal()
 		{
 			if ( !OperatingSystem.IsWindows() )
 			{
@@ -151,12 +151,12 @@ namespace Physics.Wasm
 		#region The bridge's methods
 
 		[UnmanagedCallersOnly]
-		private static nint CreateWorld( nint env, nint info ) => Run( env, info, &CreateWorld );
+		private static nint CreateWorld( nint env, nint info ) => RunInternal( env, info, &CreateWorld );
 
 		private static nint CreateWorld( ref Args a ) => CreateWorld( ref a, zUp: false );
 
 		[UnmanagedCallersOnly]
-		private static nint CreateWorldZUp( nint env, nint info ) => Run( env, info, &CreateWorldZUp );
+		private static nint CreateWorldZUp( nint env, nint info ) => RunInternal( env, info, &CreateWorldZUp );
 
 		private static nint CreateWorldZUp( ref Args a ) => CreateWorld( ref a, zUp: true );
 
@@ -177,7 +177,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint DestroyWorld( nint env, nint info ) => Run( env, info, &DestroyWorld );
+		private static nint DestroyWorld( nint env, nint info ) => RunInternal( env, info, &DestroyWorld );
 
 		private static nint DestroyWorld( ref Args a )
 		{
@@ -186,38 +186,38 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint AddBoxShape( nint env, nint info ) => Run( env, info, &AddBoxShape );
+		private static nint AddBoxShape( nint env, nint info ) => RunInternal( env, info, &AddBoxShape );
 
 		private static nint AddBoxShape( ref Args a ) => a.Number( PhysicsBridge.AddBoxShape( a.D( 0 ), a.D( 1 ), a.D( 2 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddSphereShape( nint env, nint info ) => Run( env, info, &AddSphereShape );
+		private static nint AddSphereShape( nint env, nint info ) => RunInternal( env, info, &AddSphereShape );
 
 		private static nint AddSphereShape( ref Args a ) => a.Number( PhysicsBridge.AddSphereShape( a.D( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddCapsuleShape( nint env, nint info ) => Run( env, info, &AddCapsuleShape );
+		private static nint AddCapsuleShape( nint env, nint info ) => RunInternal( env, info, &AddCapsuleShape );
 
 		private static nint AddCapsuleShape( ref Args a ) => a.Number( PhysicsBridge.AddCapsuleShape( a.D( 0 ), a.D( 1 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddCylinderShape( nint env, nint info ) => Run( env, info, &AddCylinderShape );
+		private static nint AddCylinderShape( nint env, nint info ) => RunInternal( env, info, &AddCylinderShape );
 
 		private static nint AddCylinderShape( ref Args a ) => a.Number( PhysicsBridge.AddCylinderShape( a.D( 0 ), a.D( 1 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddConvexHullShape( nint env, nint info ) => Run( env, info, &AddConvexHullShape );
+		private static nint AddConvexHullShape( nint env, nint info ) => RunInternal( env, info, &AddConvexHullShape );
 
 		private static nint AddConvexHullShape( ref Args a ) => a.Doubles( PhysicsBridge.AddConvexHullShape( a.DoubleArray( 0 ), a.D( 1 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddTriangleMeshShape( nint env, nint info ) => Run( env, info, &AddTriangleMeshShape );
+		private static nint AddTriangleMeshShape( nint env, nint info ) => RunInternal( env, info, &AddTriangleMeshShape );
 
 		private static nint AddTriangleMeshShape( ref Args a ) =>
 			a.Number( PhysicsBridge.AddTriangleMeshShape( a.DoubleArray( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint ChunkWrite( nint env, nint info ) => Run( env, info, &ChunkWrite );
+		private static nint ChunkWrite( nint env, nint info ) => RunInternal( env, info, &ChunkWrite );
 
 		/// <summary>ChunkWrite( bytes, source, offset ): the browser's ChunkBuffer( bytes ).set( source, offset ).</summary>
 		private static nint ChunkWrite( ref Args a )
@@ -228,12 +228,12 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint AddIndexedMeshShape( nint env, nint info ) => Run( env, info, &AddIndexedMeshShape );
+		private static nint AddIndexedMeshShape( nint env, nint info ) => RunInternal( env, info, &AddIndexedMeshShape );
 
 		private static nint AddIndexedMeshShape( ref Args a ) => a.Number( PhysicsBridge.AddIndexedMeshShape( a.I( 0 ), a.I( 1 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveShape( nint env, nint info ) => Run( env, info, &RemoveShape );
+		private static nint RemoveShape( nint env, nint info ) => RunInternal( env, info, &RemoveShape );
 
 		private static nint RemoveShape( ref Args a )
 		{
@@ -242,25 +242,25 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint AddDynamicBody( nint env, nint info ) => Run( env, info, &AddDynamicBody );
+		private static nint AddDynamicBody( nint env, nint info ) => RunInternal( env, info, &AddDynamicBody );
 
 		private static nint AddDynamicBody( ref Args a ) => a.Number( PhysicsBridge.AddDynamicBody(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ), a.I( 12 ), a.B( 13 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddKinematicBody( nint env, nint info ) => Run( env, info, &AddKinematicBody );
+		private static nint AddKinematicBody( nint env, nint info ) => RunInternal( env, info, &AddKinematicBody );
 
 		private static nint AddKinematicBody( ref Args a ) => a.Number( PhysicsBridge.AddKinematicBody(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint AddStaticBody( nint env, nint info ) => Run( env, info, &AddStaticBody );
+		private static nint AddStaticBody( nint env, nint info ) => RunInternal( env, info, &AddStaticBody );
 
 		private static nint AddStaticBody( ref Args a ) => a.Number( PhysicsBridge.AddStaticBody(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.I( 8 ), a.I( 9 ), a.I( 10 ), a.I( 11 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveBody( nint env, nint info ) => Run( env, info, &RemoveBody );
+		private static nint RemoveBody( nint env, nint info ) => RunInternal( env, info, &RemoveBody );
 
 		private static nint RemoveBody( ref Args a )
 		{
@@ -269,7 +269,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SurfaceChanged( nint env, nint info ) => Run( env, info, &SurfaceChanged );
+		private static nint SurfaceChanged( nint env, nint info ) => RunInternal( env, info, &SurfaceChanged );
 
 		private static nint SurfaceChanged( ref Args a )
 		{
@@ -278,7 +278,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetStaticShape( nint env, nint info ) => Run( env, info, &SetStaticShape );
+		private static nint SetStaticShape( nint env, nint info ) => RunInternal( env, info, &SetStaticShape );
 
 		private static nint SetStaticShape( ref Args a )
 		{
@@ -287,7 +287,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveStatic( nint env, nint info ) => Run( env, info, &RemoveStatic );
+		private static nint RemoveStatic( nint env, nint info ) => RunInternal( env, info, &RemoveStatic );
 
 		private static nint RemoveStatic( ref Args a )
 		{
@@ -296,17 +296,17 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint BodyExists( nint env, nint info ) => Run( env, info, &BodyExists );
+		private static nint BodyExists( nint env, nint info ) => RunInternal( env, info, &BodyExists );
 
 		private static nint BodyExists( ref Args a ) => a.Boolean( PhysicsBridge.BodyExists( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint GetBodyPose( nint env, nint info ) => Run( env, info, &GetBodyPose );
+		private static nint GetBodyPose( nint env, nint info ) => RunInternal( env, info, &GetBodyPose );
 
 		private static nint GetBodyPose( ref Args a ) => a.Doubles( PhysicsBridge.GetBodyPose( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetBodyPose( nint env, nint info ) => Run( env, info, &SetBodyPose );
+		private static nint SetBodyPose( nint env, nint info ) => RunInternal( env, info, &SetBodyPose );
 
 		private static nint SetBodyPose( ref Args a )
 		{
@@ -315,7 +315,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetKinematicTarget( nint env, nint info ) => Run( env, info, &SetKinematicTarget );
+		private static nint SetKinematicTarget( nint env, nint info ) => RunInternal( env, info, &SetKinematicTarget );
 
 		private static nint SetKinematicTarget( ref Args a )
 		{
@@ -324,7 +324,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetContinuousCollision( nint env, nint info ) => Run( env, info, &SetContinuousCollision );
+		private static nint SetContinuousCollision( nint env, nint info ) => RunInternal( env, info, &SetContinuousCollision );
 
 		private static nint SetContinuousCollision( ref Args a )
 		{
@@ -333,17 +333,17 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetContinuousFastBodies( nint env, nint info ) => Run( env, info, &GetContinuousFastBodies );
+		private static nint GetContinuousFastBodies( nint env, nint info ) => RunInternal( env, info, &GetContinuousFastBodies );
 
 		private static nint GetContinuousFastBodies( ref Args a ) => a.Number( PhysicsBridge.GetContinuousFastBodies() );
 
 		[UnmanagedCallersOnly]
-		private static nint GetStepPhases( nint env, nint info ) => Run( env, info, &GetStepPhases );
+		private static nint GetStepPhases( nint env, nint info ) => RunInternal( env, info, &GetStepPhases );
 
 		private static nint GetStepPhases( ref Args a ) => a.Doubles( PhysicsBridge.GetStepPhases() );
 
 		[UnmanagedCallersOnly]
-		private static nint SetAwakeState( nint env, nint info ) => Run( env, info, &SetAwakeState );
+		private static nint SetAwakeState( nint env, nint info ) => RunInternal( env, info, &SetAwakeState );
 
 		private static nint SetAwakeState( ref Args a )
 		{
@@ -352,17 +352,17 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetAwakeState( nint env, nint info ) => Run( env, info, &GetAwakeState );
+		private static nint GetAwakeState( nint env, nint info ) => RunInternal( env, info, &GetAwakeState );
 
 		private static nint GetAwakeState( ref Args a ) => a.Boolean( PhysicsBridge.GetAwakeState( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint GetLinearVelocity( nint env, nint info ) => Run( env, info, &GetLinearVelocity );
+		private static nint GetLinearVelocity( nint env, nint info ) => RunInternal( env, info, &GetLinearVelocity );
 
 		private static nint GetLinearVelocity( ref Args a ) => a.Doubles( PhysicsBridge.GetLinearVelocity( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetLinearVelocity( nint env, nint info ) => Run( env, info, &SetLinearVelocity );
+		private static nint SetLinearVelocity( nint env, nint info ) => RunInternal( env, info, &SetLinearVelocity );
 
 		private static nint SetLinearVelocity( ref Args a )
 		{
@@ -371,12 +371,12 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetAngularVelocity( nint env, nint info ) => Run( env, info, &GetAngularVelocity );
+		private static nint GetAngularVelocity( nint env, nint info ) => RunInternal( env, info, &GetAngularVelocity );
 
 		private static nint GetAngularVelocity( ref Args a ) => a.Doubles( PhysicsBridge.GetAngularVelocity( a.I( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetAngularVelocity( nint env, nint info ) => Run( env, info, &SetAngularVelocity );
+		private static nint SetAngularVelocity( nint env, nint info ) => RunInternal( env, info, &SetAngularVelocity );
 
 		private static nint SetAngularVelocity( ref Args a )
 		{
@@ -385,7 +385,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint ApplyImpulse( nint env, nint info ) => Run( env, info, &ApplyImpulse );
+		private static nint ApplyImpulse( nint env, nint info ) => RunInternal( env, info, &ApplyImpulse );
 
 		private static nint ApplyImpulse( ref Args a )
 		{
@@ -394,13 +394,13 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint MoveCharacter( nint env, nint info ) => Run( env, info, &MoveCharacter );
+		private static nint MoveCharacter( nint env, nint info ) => RunInternal( env, info, &MoveCharacter );
 
 		private static nint MoveCharacter( ref Args a ) => a.Doubles( PhysicsBridge.MoveCharacter(
 			a.I( 0 ), a.D( 1 ), a.D( 2 ), a.D( 3 ), a.D( 4 ), a.D( 5 ), a.D( 6 ), a.D( 7 ), a.D( 8 ), a.D( 9 ), a.I( 10 ), a.I( 11 ), a.I( 12 ), a.D( 13 ), a.D( 14 ), a.D( 15 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint SetCharacterController( nint env, nint info ) => Run( env, info, &SetCharacterController );
+		private static nint SetCharacterController( nint env, nint info ) => RunInternal( env, info, &SetCharacterController );
 
 		private static nint SetCharacterController( ref Args a )
 		{
@@ -411,7 +411,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint RemoveCharacterController( nint env, nint info ) => Run( env, info, &RemoveCharacterController );
+		private static nint RemoveCharacterController( nint env, nint info ) => RunInternal( env, info, &RemoveCharacterController );
 
 		private static nint RemoveCharacterController( ref Args a )
 		{
@@ -420,7 +420,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SetCharacterIntent( nint env, nint info ) => Run( env, info, &SetCharacterIntent );
+		private static nint SetCharacterIntent( nint env, nint info ) => RunInternal( env, info, &SetCharacterIntent );
 
 		private static nint SetCharacterIntent( ref Args a )
 		{
@@ -429,12 +429,12 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint GetCharacterStates( nint env, nint info ) => Run( env, info, &GetCharacterStates );
+		private static nint GetCharacterStates( nint env, nint info ) => RunInternal( env, info, &GetCharacterStates );
 
 		private static nint GetCharacterStates( ref Args a ) => a.Doubles( PhysicsBridge.GetCharacterStates() );
 
 		[UnmanagedCallersOnly]
-		private static nint SweepProjectile( nint env, nint info ) => Run( env, info, &SweepProjectile );
+		private static nint SweepProjectile( nint env, nint info ) => RunInternal( env, info, &SweepProjectile );
 
 		private static nint SweepProjectile( ref Args a )
 		{
@@ -444,7 +444,7 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint SweepSphereCast( nint env, nint info ) => Run( env, info, &SweepSphereCast );
+		private static nint SweepSphereCast( nint env, nint info ) => RunInternal( env, info, &SweepSphereCast );
 
 		private static nint SweepSphereCast( ref Args a )
 		{
@@ -461,7 +461,7 @@ namespace Physics.Wasm
 		private static double* _queryOut;
 
 		[UnmanagedCallersOnly]
-		private static nint QueryResult( nint env, nint info ) => Run( env, info, &QueryResult );
+		private static nint QueryResult( nint env, nint info ) => RunInternal( env, info, &QueryResult );
 
 		private static nint QueryResult( ref Args a )
 		{
@@ -470,8 +470,8 @@ namespace Physics.Wasm
 			nuint length;
 			void* data;
 			nint reference;
-			Check( _getTypedArrayInfo( a.Env, array, &type, &length, &data, null, null ) );
-			Check( _createReference( a.Env, array, 1, &reference ) );
+			CheckInternal( _getTypedArrayInfo( a.Env, array, &type, &length, &data, null, null ) );
+			CheckInternal( _createReference( a.Env, array, 1, &reference ) );
 			_queryOut = (double*)data;
 			return array;
 		}
@@ -487,12 +487,12 @@ namespace Physics.Wasm
 		}
 
 		[UnmanagedCallersOnly]
-		private static nint Step( nint env, nint info ) => Run( env, info, &Step );
+		private static nint Step( nint env, nint info ) => RunInternal( env, info, &Step );
 
 		private static nint Step( ref Args a ) => a.Doubles( PhysicsBridge.Step( a.D( 0 ) ) );
 
 		[UnmanagedCallersOnly]
-		private static nint GetLastOverlapEvents( nint env, nint info ) => Run( env, info, &GetLastOverlapEvents );
+		private static nint GetLastOverlapEvents( nint env, nint info ) => RunInternal( env, info, &GetLastOverlapEvents );
 
 		private static nint GetLastOverlapEvents( ref Args a ) => a.Ints( PhysicsBridge.GetLastOverlapEvents() );
 
@@ -524,26 +524,26 @@ namespace Physics.Wasm
 			{
 				nint value = Values[ i ];
 				byte typed = 0;
-				Check( _isTypedArray( Env, value, &typed ) );
+				CheckInternal( _isTypedArray( Env, value, &typed ) );
 				if ( typed != 0 )
 				{
 					int type;
 					nuint length;
 					void* data;
-					Check( _getTypedArrayInfo( Env, value, &type, &length, &data, null, null ) );
+					CheckInternal( _getTypedArrayInfo( Env, value, &type, &length, &data, null, null ) );
 					return type == Float64Array
 						? new ReadOnlySpan<double>( data, (int)length ).ToArray()
 						: throw new ArgumentException( $"argument {i}: a Float64Array or a number[] is expected" );
 				}
 				uint count;
-				Check( _getArrayLength( Env, value, &count ) );
+				CheckInternal( _getArrayLength( Env, value, &count ) );
 				double[] result = new double[ count ];
 				for ( uint k = 0; k < count; k++ )
 				{
 					nint element;
 					double number;
-					Check( _getElement( Env, value, k, &element ) );
-					Check( _getValueDouble( Env, element, &number ) );
+					CheckInternal( _getElement( Env, value, k, &element ) );
+					CheckInternal( _getValueDouble( Env, element, &number ) );
 					result[ k ] = number;
 				}
 				return result;
@@ -557,28 +557,28 @@ namespace Physics.Wasm
 				void* data;
 				nint buffer;
 				nuint offset;
-				Check( _getTypedArrayInfo( Env, Values[ i ], &type, &length, &data, &buffer, &offset ) );
+				CheckInternal( _getTypedArrayInfo( Env, Values[ i ], &type, &length, &data, &buffer, &offset ) );
 				return type == 1 ? new ReadOnlySpan<byte>( data, (int)length ) : throw new ArgumentException( $"argument {i}: a Uint8Array is expected" );
 			}
 
 			public readonly nint Undefined()
 			{
 				nint result;
-				Check( _getUndefined( Env, &result ) );
+				CheckInternal( _getUndefined( Env, &result ) );
 				return result;
 			}
 
 			public readonly nint Number( double value )
 			{
 				nint result;
-				Check( _createDouble( Env, value, &result ) );
+				CheckInternal( _createDouble( Env, value, &result ) );
 				return result;
 			}
 
 			public readonly nint Boolean( bool value )
 			{
 				nint result;
-				Check( _getBoolean( Env, value ? (byte)1 : (byte)0, &result ) );
+				CheckInternal( _getBoolean( Env, value ? (byte)1 : (byte)0, &result ) );
 				return result;
 			}
 
@@ -588,7 +588,7 @@ namespace Physics.Wasm
 				nint buffer = Buffer( values.Length * sizeof( double ), out void* data );
 				values.CopyTo( new Span<double>( data, values.Length ) );
 				nint result;
-				Check( _createTypedArray( Env, Float64Array, (nuint)values.Length, buffer, 0, &result ) );
+				CheckInternal( _createTypedArray( Env, Float64Array, (nuint)values.Length, buffer, 0, &result ) );
 				return result;
 			}
 
@@ -598,7 +598,7 @@ namespace Physics.Wasm
 				nint buffer = Buffer( values.Length * sizeof( int ), out void* data );
 				values.CopyTo( new Span<int>( data, values.Length ) );
 				nint result;
-				Check( _createTypedArray( Env, Int32Array, (nuint)values.Length, buffer, 0, &result ) );
+				CheckInternal( _createTypedArray( Env, Int32Array, (nuint)values.Length, buffer, 0, &result ) );
 				return result;
 			}
 
@@ -606,7 +606,7 @@ namespace Physics.Wasm
 			{
 				nint buffer;
 				void* start;
-				Check( _createArrayBuffer( Env, (nuint)bytes, &start, &buffer ) );
+				CheckInternal( _createArrayBuffer( Env, (nuint)bytes, &start, &buffer ) );
 				data = start;
 				return buffer;
 			}
@@ -621,14 +621,14 @@ namespace Physics.Wasm
 		}
 
 		/// <summary>Runs a method with the call's arguments; an exception becomes a JavaScript Error.</summary>
-		private static nint Run( nint env, nint info, delegate*< ref Args, nint > method )
+		private static nint RunInternal( nint env, nint info, delegate*< ref Args, nint > method )
 		{
 			nint* values = stackalloc nint[ Args.Max ];
 			nuint count = Args.Max;
 			Args args = new() { Env = env };
 			try
 			{
-				Check( _getCbInfo( env, info, &count, values, null, null ) );
+				CheckInternal( _getCbInfo( env, info, &count, values, null, null ) );
 				args.Values = new Span<nint>( values, Args.Max );
 				args.Count = (int)Math.Min( count, (nuint)Args.Max );
 				return method( ref args );
@@ -643,7 +643,7 @@ namespace Physics.Wasm
 			}
 		}
 
-		private static void Check( int status )
+		private static void CheckInternal( int status )
 		{
 			if ( status != 0 )
 			{
@@ -651,13 +651,13 @@ namespace Physics.Wasm
 			}
 		}
 
-		private static void Export( nint env, nint exports, string name, delegate* unmanaged< nint, nint, nint > function )
+		private static void ExportInternal( nint env, nint exports, string name, delegate* unmanaged< nint, nint, nint > function )
 		{
 			fixed ( byte* utf8 = Encoding.UTF8.GetBytes( name + "\0" ) )
 			{
 				nint value;
-				Check( _createFunction( env, utf8, (nuint)name.Length, function, 0, &value ) );
-				Check( _setNamedProperty( env, exports, utf8, value ) );
+				CheckInternal( _createFunction( env, utf8, (nuint)name.Length, function, 0, &value ) );
+				CheckInternal( _setNamedProperty( env, exports, utf8, value ) );
 			}
 		}
 
