@@ -38,7 +38,7 @@ export interface IProgramHost {
 }
 
 /** A form class: a UiScript with no constructor arguments. */
-export type FormClass = new () => Form;
+export type IFormConstructor = new () => Form;
 
 export class ProgramApplication {
 	public readonly Events = new EventHub<FApplicationEvents>();
@@ -68,7 +68,7 @@ export class ProgramApplication {
 	}
 
 	/** Shows the main form: its document, with `form` as the code behind it. When it closes, the program ends. */
-	public async Run(form: FormClass, documentId: string): Promise<UiDocument> {
+	public async Run(form: IFormConstructor, documentId: string): Promise<UiDocument> {
 		const document = await this.ShowForm(form, documentId);
 		this._main = documentId;
 		document.Events.On("closed", () => void this.Exit());
@@ -76,7 +76,7 @@ export class ProgramApplication {
 	}
 
 	/** Shows another form (a tool window, a dialog that isn't modal). */
-	public async ShowForm(form: FormClass, documentId: string): Promise<UiDocument> {
+	public async ShowForm(form: IFormConstructor, documentId: string): Promise<UiDocument> {
 		const host = this.Host;
 		const entry = host.Manifest.Documents.find((d) => d.Id === documentId);
 		if (!entry) throw new Error(`The program has no UI document "${documentId}" (its Content/UI/Ui.manifest.json lists: ${host.Manifest.Documents.map((d) => d.Id).join(", ")})`);
@@ -114,3 +114,6 @@ export type { FApplicationEvents as ApplicationEvents };
 
 /** @deprecated Use IProgramHost. */
 export type { IProgramHost as ProgramHost };
+
+/** @deprecated Use IFormConstructor. */
+export type { IFormConstructor as FormClass };

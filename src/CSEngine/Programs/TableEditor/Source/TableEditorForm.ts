@@ -10,7 +10,7 @@ import {
 	type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
-import { RowId, TableError, TableSession, type Column } from "./TableSession";
+import { RowId, TableError, TableSession, type FTableColumn } from "./TableSession";
 
 /** The grid's filters, as the editor's list offers them. */
 export const enum RowFilter {
@@ -95,10 +95,10 @@ export class TableEditorForm extends Form {
 		this.On("Files", "expand-change", (id, open) => void this.Solution?.SetExpanded(id as string, open as boolean));
 		this.On("Files", "rename", (id, name) => void this.GuardInternal(async () => { await this.Solution!.Rename(id as string, name as string); }));
 		this.On("Files", "move", (ids, target) => void this.GuardInternal(() => this.Solution!.Move(ids as string[], target as string)));
-		this.On("Grid", "cell-edit", (id, key, value) => this.StepInternal(() => this.Session!.Edit(id as string, key as Column, value as string)));
-		this.On("Grid", "row-add", (key, value) => this.StepInternal(() => this.Session!.Add(key as Column, value as string)));
+		this.On("Grid", "cell-edit", (id, key, value) => this.StepInternal(() => this.Session!.Edit(id as string, key as FTableColumn, value as string)));
+		this.On("Grid", "row-add", (key, value) => this.StepInternal(() => this.Session!.Add(key as FTableColumn, value as string)));
 		this.On("Grid", "delete-rows", (ids) => this.StepInternal(() => this.Session!.Delete(ids as string[])));
-		this.On("Grid", "paste", (text, id, key) => this.StepInternal(() => this.Session!.Paste(text as string, id as string, key as Column, this.Grid.VisibleRows.map((row) => row.Id))));
+		this.On("Grid", "paste", (text, id, key) => this.StepInternal(() => this.Session!.Paste(text as string, id as string, key as FTableColumn, this.Grid.VisibleRows.map((row) => row.Id))));
 		this.On("Grid", "undo", () => this.StepInternal(() => this.Session!.Undo()));
 		this.On("Grid", "redo", () => this.StepInternal(() => this.Session!.Redo()));
 		this.On("Problems", "activate", (index) => void this.GuardInternal(() => this.GoTo(this.Problems[index as number]!)));

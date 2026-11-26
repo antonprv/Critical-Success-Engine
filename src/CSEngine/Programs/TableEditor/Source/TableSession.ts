@@ -16,7 +16,7 @@ import { ParseTsv, type DataGridRow } from "@cse/ui";
  */
 
 export const Columns = ["Name", "Value", "Comment"] as const;
-export type Column = typeof Columns[number];
+export type FTableColumn = typeof Columns[number];
 
 /** Where a project's tables are, and where their code goes (as the build has them). */
 export const Resources = "Resources";
@@ -88,7 +88,7 @@ export class OpenTable {
 	}
 }
 
-export interface SessionOptions {
+export interface FTableSessionOptions {
 	Files: IProjectFileSystem;
 	/** The base language (the tables without a language in their name). */
 	BaseLanguage?: string;
@@ -106,7 +106,7 @@ export class TableSession {
 	private readonly _texts = new Map<string, string>();
 	private readonly _generate: boolean;
 
-	public constructor(options: SessionOptions) {
+	public constructor(options: FTableSessionOptions) {
 		this._files = options.Files;
 		this._base = options.BaseLanguage ?? "ru";
 		this._generate = options.Generate ?? true;
@@ -193,7 +193,7 @@ export class TableSession {
 	}
 
 	/** A cell edited in the grid: a new name (the key renamed, every form), value or comment. */
-	public Edit(id: string, column: Column, value: string): void {
+	public Edit(id: string, column: FTableColumn, value: string): void {
 		const table = this.RequiredInternal();
 		const { Key, Form } = SplitId(id);
 		table.Change((document) => {
@@ -210,7 +210,7 @@ export class TableSession {
 	}
 
 	/** The last row of the grid edited: a new key with that cell (a name made up when the value came first). */
-	public Add(column: Column, value: string): string {
+	public Add(column: FTableColumn, value: string): string {
 		const table = this.RequiredInternal();
 		const keys = table.Document.Keys;
 		const name = column === "Name" ? value.trim() : this.FreeNameInternal(keys);
@@ -235,7 +235,7 @@ export class TableSession {
 	 * A block pasted from a spreadsheet at a cell: its columns go into the grid's from that one on, its rows into the
 	 * rows from that one down; rows past the end are new keys (their name from the block, else made up). One step to undo.
 	 */
-	public Paste(text: string, id: string, column: Column, order: readonly string[]): void {
+	public Paste(text: string, id: string, column: FTableColumn, order: readonly string[]): void {
 		const table = this.RequiredInternal();
 		const block = ParseTsv(text);
 		const first = Columns.indexOf(column);
@@ -243,7 +243,7 @@ export class TableSession {
 		table.Change((document) => {
 			for (const [index, cells] of block.entries()) {
 				const existing = order[start + index];
-				const values: Partial<Record<Column, string>> = {};
+				const values: Partial<Record<FTableColumn, string>> = {};
 				cells.forEach((cell, at) => {
 					const target = Columns[first + at];
 					if (target) values[target] = cell;
@@ -368,3 +368,9 @@ export class TableSession {
 
 /** The plural forms there are (for the editor's "add a form" menu). */
 export const Forms: readonly PluralCategory[] = PluralCategories;
+
+/** @deprecated Use FTableColumn. */
+export type { FTableColumn as Column };
+
+/** @deprecated Use FTableSessionOptions. */
+export type { FTableSessionOptions as SessionOptions };
