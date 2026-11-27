@@ -4,11 +4,11 @@
 import type { spawn } from "node:child_process";
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { PackageApp, PackageInWsl, type PackageOptions } from "./Packager";
+import { PackageApp, PackageInWsl, type FPackageOptions } from "./Packager";
 import { RunBuildCommand } from "./ProjectBuildCommand";
 import {
 	BuildDirectory, HasBuild, IsProgram, ShellDirectory, SiteDirectory,
-	type BuildConfiguration, type BuildPlatform, type DesktopPlatform,
+	type FBuildConfiguration, type FBuildPlatform, type FDesktopPlatform,
 } from "./ProjectBuildLayout";
 import { WriteElectronShell } from "./ProjectElectronShell";
 import type { FProjectRunnerOptions } from "./ProjectRunner";
@@ -21,7 +21,7 @@ export class CSProjectBuilder {
 	public constructor(
 		private readonly _options: Pick<FProjectRunnerOptions, "CoreDirectory" | "Package" | "PackageInWsl">,
 		private readonly _spawn: typeof spawn,
-		private readonly _system: DesktopPlatform | null,
+		private readonly _system: FDesktopPlatform | null,
 		private readonly _programDirectory: string,
 	) {}
 
@@ -31,7 +31,7 @@ export class CSProjectBuilder {
 	 * executable - <Name>.exe, <Name>.AppImage - and Logs/ but in a Prod build; the source maps of a hardened build go
 	 * beside the folder (<configuration>.Symbols). A program is all in its executable.
 	 */
-	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
+	public async Build(file: string, platform: FBuildPlatform, configuration: FBuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		const directory = BuildDirectory(file, platform, configuration);
 		const program = IsProgram(file);
 		if (platform === "Web") {
@@ -71,7 +71,7 @@ export class CSProjectBuilder {
 	}
 
 	/** What packages a desktop build here: electron-builder for this system, WSL's for Linux on Windows. */
-	private PackagerInternal(platform: DesktopPlatform): (options: PackageOptions) => Promise<string> {
+	private PackagerInternal(platform: FDesktopPlatform): (options: FPackageOptions) => Promise<string> {
 		const system = this._system;
 		if (platform === system) return this._options.Package ?? PackageApp;
 		if (platform === "Linux" && system === "Windows") return this._options.PackageInWsl ?? PackageInWsl;
@@ -79,14 +79,14 @@ export class CSProjectBuilder {
 	}
 
 	/** The engine's site with the Core's Vite into a folder (its modes: development, test - hardened, with the console - and production). */
-	private async BuildSiteInternal(file: string, directory: string, configuration: BuildConfiguration, platform: "Web" | "Desktop"): Promise<void> {
+	private async BuildSiteInternal(file: string, directory: string, configuration: FBuildConfiguration, platform: "Web" | "Desktop"): Promise<void> {
 		const modeArguments = configuration === "Dev" ? ["--mode", "development"] : configuration === "Test" ? ["--mode", "test"] : [];
 		await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...modeArguments], { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_PLATFORM: platform }, this._options.CoreDirectory);
 		if (!HasBuild(directory)) throw new Error(`The build finished but ${directory} has no index.html`);
 	}
 
 	/** A program's three passes (the page, main, preload) into the folder, with @cse/program's Vite. */
-	private async BuildProgramInternal(file: string, directory: string, configuration: BuildConfiguration): Promise<void> {
+	private async BuildProgramInternal(file: string, directory: string, configuration: FBuildConfiguration): Promise<void> {
 		const env = { CSE_PROJECT: file, CSE_OUT_DIR: directory, CSE_CONFIGURATION: configuration };
 		for (const pass of [[], ["--mode", "main"], ["--mode", "preload"]]) await RunBuildCommand(this._spawn, ["exec", "vite", "build", ...ProgramConfig, ...pass], env, this._programDirectory);
 	}

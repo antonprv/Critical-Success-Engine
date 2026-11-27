@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
-import { type PackageOptions } from "./Packager";
+import { type FPackageOptions } from "./Packager";
 import { CSProjectDevServers } from "./ProjectDevServers";
 import { CSProjectStaticServers } from "./ProjectStaticServer";
 
@@ -15,18 +15,18 @@ import { CSProjectBuilder } from "./ProjectBuilder";
 import {
 	BuildDirectory, BuildModes, DesktopPlatformOf, ExecutableName,
 	IsProgram, ProjectRunAvailability, ShellDirectory, SiteDirectory,
-	type BuildConfiguration, type BuildPlatform, type DesktopPlatform,
-	type RunAvailability, type RunMode,
+	type FBuildConfiguration, type FBuildPlatform, type FDesktopPlatform,
+	type FRunAvailability, type FRunMode,
 } from "./ProjectBuildLayout";
 
 export {
 	BuildDirectory, DesktopPlatformOf, ExecutableName, IsProgram, ShellDirectory, SiteDirectory,
-	type BuildConfiguration, type BuildPlatform, type DesktopPlatform,
-	type RunAvailability, type RunMode,
+	type FBuildConfiguration, type FBuildPlatform, type FDesktopPlatform,
+	type FRunAvailability, type FRunMode,
 } from "./ProjectBuildLayout";
 
 export {
-	WriteElectronShell, type ShellOptions, type ShellProfiler,
+	WriteElectronShell, type FShellOptions, type FShellProfiler,
 } from "./ProjectElectronShell";
 export { Pnpm } from "./ProjectDevServers";
 export { IsolationHeaders, ServeDirectory } from "./ProjectStaticServer";
@@ -43,9 +43,9 @@ export interface FProjectRunnerOptions {
 	/** Tests replace the process spawner. */
 	Spawn?: typeof spawn;
 	/** Packages a desktop build for this machine's system (electron-builder by default; tests replace it). */
-	Package?: (options: PackageOptions) => Promise<string>;
+	Package?: (options: FPackageOptions) => Promise<string>;
 	/** Packages a Linux build on Windows (electron-builder in WSL by default; tests replace it). */
-	PackageInWsl?: (options: PackageOptions) => Promise<string>;
+	PackageInWsl?: (options: FPackageOptions) => Promise<string>;
 	/** The system this machine runs (process.platform by default): a desktop build of it runs here. */
 	Platform?: NodeJS.Platform;
 	/** How often and how many times to ask the dev server whether it is up (500 ms, 120 times: a minute). */
@@ -62,7 +62,7 @@ export class CSProjectRunner {
 	private _disposed = false;
 
 	/** This machine's desktop platform: a desktop build of it runs here. */
-	private readonly _system: DesktopPlatform | null;
+	private readonly _system: FDesktopPlatform | null;
 
 	public constructor(private readonly _options: FProjectRunnerOptions) {
 		this._spawn = _options.Spawn ?? spawn;
@@ -71,12 +71,12 @@ export class CSProjectRunner {
 		this._builder = new CSProjectBuilder(_options, this._spawn, this._system, this.ProgramDirectory);
 	}
 
-	public Availability(file: string): RunAvailability {
+	public Availability(file: string): FRunAvailability {
 		return ProjectRunAvailability(file, this._system);
 	}
 
 	/** dev: the dev server starts (once per project) and the page opens in the browser. Web: the build is hosted and opened in the browser. Desktop: its executable runs. */
-	public async Run(file: string, mode: RunMode): Promise<void> {
+	public async Run(file: string, mode: FRunMode): Promise<void> {
 		if (this._disposed) throw new Error("The project runner is closed");
 		if (mode === "dev") {
 			if (IsProgram(file)) await StartProgramDev(
@@ -116,7 +116,7 @@ export class CSProjectRunner {
 		return url;
 	}
 
-	public Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
+	public Build(file: string, platform: FBuildPlatform, configuration: FBuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		return this._builder.Build(file, platform, configuration);
 	}
 
@@ -136,3 +136,6 @@ export { CSProjectRunner as ProjectRunner };
 
 /** @deprecated Use FProjectRunnerOptions. */
 export type { FProjectRunnerOptions as ProjectRunnerOptions };
+
+export type { BuildConfiguration, BuildPlatform, DesktopPlatform, RunAvailability, RunMode } from "./ProjectBuildLayout";
+export type { ShellOptions, ShellProfiler } from "./ProjectElectronShell";

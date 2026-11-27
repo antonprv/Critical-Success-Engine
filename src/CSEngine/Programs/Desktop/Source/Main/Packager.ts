@@ -9,7 +9,7 @@ import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** A file type the packaged program opens (written into an installer; a portable program registers itself, S6-07). */
-export interface PackagedFileType {
+export interface FPackagedFileType {
 	/** Without the dot: "cstables". */
 	Extension: string;
 	Name: string;
@@ -19,9 +19,9 @@ export interface PackagedFileType {
 }
 
 /** The systems a program is packaged for (macOS is not, for now). */
-export type PackagePlatform = "win32" | "linux";
+export type FPackagePlatform = "win32" | "linux";
 
-export interface PackageOptions {
+export interface FPackageOptions {
 	/** The program's folder: its package.json (whose "main" is the Electron entry) and everything it loads. */
 	App: string;
 	/** Where the executable goes (a project's Binaries/<Windows|Linux>/<Configuration>). */
@@ -33,14 +33,14 @@ export interface PackageOptions {
 	Version?: string;
 	/** Override the shared application icon: .ico on Windows or .png on Linux. */
 	Icon?: string;
-	FileTypes?: readonly PackagedFileType[];
+	FileTypes?: readonly FPackagedFileType[];
 	/**
 	 * portable: one file that runs from anywhere (an .exe on Windows, an AppImage on Linux); dir: a folder with the
 	 * executable and its files.
 	 */
 	Target?: "portable" | "dir";
 	/** The system to package for: this one by default (electron-builder makes an AppImage only on Linux). */
-	Platform?: PackagePlatform;
+	Platform?: FPackagePlatform;
 	/** More globs kept outside the archive (asarUnpack): the tools a packaged program carries to package others. */
 	Unpack?: readonly string[];
 	/** Tooling packages copied outside the archive, including build-time packages. */
@@ -48,9 +48,9 @@ export interface PackageOptions {
 }
 
 /** The part of electron-builder's API used (tests replace it). */
-export type Builder = (options: { projectDir: string; win?: string[]; linux?: string[]; config: Record<string, unknown>; }) => Promise<string[]>;
+export type IPackageBuilder = (options: { projectDir: string; win?: string[]; linux?: string[]; config: Record<string, unknown>; }) => Promise<string[]>;
 
-type BuilderModule = { build: Builder };
+type BuilderModule = { build: IPackageBuilder };
 
 /** Folders a packaged program keeps outside the archive, where Node can still resolve tools once asar is off. */
 export function PackagedModuleRoots(resourcesPath = process.resourcesPath): string[] {
@@ -130,16 +130,16 @@ export function ElectronChecksums(): Record<string, string> | undefined {
 }
 
 /** The system a program is packaged for by default: this one, if it is one of those. */
-export function PackagePlatformOf(platform: NodeJS.Platform): PackagePlatform {
+export function PackagePlatformOf(platform: NodeJS.Platform): FPackagePlatform {
 	if (platform === "win32" || platform === "linux") return platform;
 	throw new Error(`Programs are packaged for Windows and Linux only, not ${platform}`);
 }
 
 /** A file type's MIME type on Linux. */
-export const MimeTypeOf = (type: PackagedFileType): string => type.MimeType ?? `application/x-${type.Extension.toLowerCase()}`;
+export const MimeTypeOf = (type: FPackagedFileType): string => type.MimeType ?? `application/x-${type.Extension.toLowerCase()}`;
 
 /** The electron-builder configuration for a program (exported for the tests and the docs). */
-export function BuilderConfig(options: PackageOptions): Record<string, unknown> {
+export function BuilderConfig(options: FPackageOptions): Record<string, unknown> {
 	const icon = (extension: string): Record<string, string> => {
 		if (options.Icon?.toLowerCase().endsWith(extension)) return { icon: options.Icon };
 		const shared = join(options.App, "assets", `EngineIcon${extension}`);
@@ -178,7 +178,7 @@ export function BuilderConfig(options: PackageOptions): Record<string, unknown> 
 	};
 }
 
-async function DefaultBuilder(options: Parameters<Builder>[0]): Promise<string[]> {
+async function DefaultBuilder(options: Parameters<IPackageBuilder>[0]): Promise<string[]> {
 	// Only when packaging: electron-builder is big, and the app may run where it isn't installed.
 	const { build } = await ImportElectronBuilder();
 	return build(options as never);
@@ -196,7 +196,7 @@ const Platforms = {
  * electron-builder's working folders (win-unpacked, linux-unpacked, its debug files) are removed, so the output holds
  * only the program.
  */
-export async function PackageApp(options: PackageOptions, builder: Builder = DefaultBuilder): Promise<string> {
+export async function PackageApp(options: FPackageOptions, builder: IPackageBuilder = DefaultBuilder): Promise<string> {
 	if (!existsSync(join(options.App, "package.json"))) throw new Error(`${options.App} has no package.json: nothing to package`);
 	const platform = options.Platform ?? PackagePlatformOf(process.platform);
 	const { Portable, Unpacked, Suffix } = Platforms[platform];
@@ -229,7 +229,7 @@ export function WslPath(path: string): string {
 }
 
 /** Runs a bash script in WSL (on its stdin); resolves with its exit code and the end of its output. */
-export type WslRunner = (script: string) => Promise<{ Code: number; Output: string; }>;
+export type IWslRunner = (script: string) => Promise<{ Code: number; Output: string; }>;
 
 function RunInWsl(script: string): Promise<{ Code: number; Output: string; }> {
 	return new Promise((done) => {
@@ -249,7 +249,7 @@ function RunInWsl(script: string): Promise<{ Code: number; Output: string; }> {
  * on the same files through /mnt. WSL's Node is the one devops/smoke-linux.sh puts in ~/.local/node. Returns the
  * AppImage's path; electron-builder's working folders are removed as PackageApp does.
  */
-export async function PackageInWsl(options: PackageOptions, run: WslRunner = RunInWsl): Promise<string> {
+export async function PackageInWsl(options: FPackageOptions, run: IWslRunner = RunInWsl): Promise<string> {
 	if (!existsSync(join(options.App, "package.json"))) throw new Error(`${options.App} has no package.json: nothing to package`);
 	const config = mkdtempSync(join(tmpdir(), "cse-wsl-"));
 	try {
@@ -277,3 +277,18 @@ export async function PackageInWsl(options: PackageOptions, run: WslRunner = Run
 	if (!existsSync(executable)) throw new Error(`The Linux build in WSL made no ${options.Name}.AppImage`);
 	return executable;
 }
+
+/** @deprecated Use FPackageOptions. */
+export type { FPackageOptions as PackageOptions };
+
+/** @deprecated Use FPackagePlatform. */
+export type { FPackagePlatform as PackagePlatform };
+
+/** @deprecated Use FPackagedFileType. */
+export type { FPackagedFileType as PackagedFileType };
+
+/** @deprecated Use IWslRunner. */
+export type { IWslRunner as WslRunner };
+
+/** @deprecated Use IPackageBuilder. */
+export type { IPackageBuilder as Builder };

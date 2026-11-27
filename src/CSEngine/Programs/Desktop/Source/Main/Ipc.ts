@@ -6,7 +6,7 @@ import type { ProjectTheme } from "../../../../Core/Source/Engine/Projects/Proje
 import type { CSDesignerService, FDocumentToSave } from "./DesignerService";
 import type { CSProjectsService } from "./ProjectsService";
 import type { CSSolutionService } from "./SolutionService";
-import type { BuildConfiguration, BuildPlatform, CSProjectRunner, RunMode } from "./ProjectRunner";
+import type { FBuildConfiguration, FBuildPlatform, CSProjectRunner, FRunMode } from "./ProjectRunner";
 
 /** A call's answer over IPC: the value, or the error's message (so the page reads the message, not Electron's wrapping). */
 export type TIpcResult<T> = { ok: true; value: T; } | { ok: false; error: string; };
@@ -104,9 +104,9 @@ export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: CSProj
 	ipc.handle(ProjectChannels.OpenInEditor, (_event, file: string) => Answer(() => shell.OpenInEditor(file)));
 	const Runner = (): CSProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));
-	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: RunMode) => Answer(() => Runner().Run(file, mode)));
+	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: FRunMode) => Answer(() => Runner().Run(file, mode)));
 	ipc.handle(ProjectChannels.PrepareGamePreview, (_event, file: string) => Answer(() => Runner().PrepareGamePreview(file)));
-	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: BuildPlatform, configuration: BuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
+	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: FBuildPlatform, configuration: FBuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
 }
 
 export const SolutionChannels = {

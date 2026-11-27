@@ -261,7 +261,7 @@ window.addEventListener("message", (event) => {
 `;
 
 /** What a dev build's shell takes for the developer console's profiler: the Core's Perf modules and where traces go. */
-export interface ShellProfiler {
+export interface FShellProfiler {
 	/** The engine's Vite project (its Perf/HostProfile.mjs and Perf/Trace.mjs are copied as profiler/). */
 	CoreDirectory: string;
 	/** The project's Saved/Profiling. */
@@ -269,20 +269,20 @@ export interface ShellProfiler {
 }
 
 /** What a shell is written with. */
-export interface ShellOptions {
+export interface FShellOptions {
 	/** The built site (its profiler/ goes there): the shell's own folder by default. */
 	Site?: string;
 	/** Whether the game logs to Logs/ beside its executable (a Dev and a Test build; a Prod build writes no logs). */
 	Logs?: boolean;
 	/** The developer console's profiler (a Dev and a Test build). */
-	Profiler?: ShellProfiler | null;
+	Profiler?: FShellProfiler | null;
 }
 
 /**
  * Writes an Electron shell: electron-main.cjs, its preload and the package.json that names it (what is packaged into
  * the executable); a build with the console also gets the profiler (profiler/ in the site, and where its traces go).
  */
-export function WriteElectronShell(directory: string, projectName: string, options: ShellOptions = {}): void {
+export function WriteElectronShell(directory: string, projectName: string, options: FShellOptions = {}): void {
 	const profiler = options.Profiler ?? null;
 	const site = options.Site ?? directory;
 	mkdirSync(directory, { recursive: true });
@@ -305,3 +305,9 @@ export function WriteElectronShell(directory: string, projectName: string, optio
 		...options.Logs ? { cseLogs: true } : {}, ...profiler ? { cseProfiling: profiler.Profiling } : {},
 	}, null, 2)}\n`);
 }
+
+/** @deprecated Use FShellOptions. */
+export type { FShellOptions as ShellOptions };
+
+/** @deprecated Use FShellProfiler. */
+export type { FShellProfiler as ShellProfiler };

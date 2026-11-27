@@ -8,7 +8,7 @@ import { basename, dirname, resolve } from "node:path";
 import { StopDevProcess } from "./Processes";
 
 /** What starts the editor's Vite. Tests pass a fake; the app uses Node's spawn. */
-export type EditorSpawn = (command: string, args: readonly string[], options: {
+export type IEditorSpawn = (command: string, args: readonly string[], options: {
 	cwd: string;
 	env: NodeJS.ProcessEnv;
 	stdio: "ignore";
@@ -24,7 +24,7 @@ export interface FEditorHostOptions {
 	Open(url: string): void;
 	/** A dev server that is already running (CSE_EDITOR_URL). The project is whichever that server was started with. */
 	PresetUrl?: string | undefined;
-	Spawn?: EditorSpawn | undefined;
+	Spawn?: IEditorSpawn | undefined;
 	Port?: (() => Promise<number>) | undefined;
 	Responds?: ((url: string) => Promise<boolean>) | undefined;
 	Attempts?: number | undefined;
@@ -156,3 +156,6 @@ export { CSEditorHost as EditorHost };
 
 /** @deprecated Use FEditorHostOptions. */
 export type { FEditorHostOptions as EditorHostOptions };
+
+/** @deprecated Use IEditorSpawn. */
+export type { IEditorSpawn as EditorSpawn };
