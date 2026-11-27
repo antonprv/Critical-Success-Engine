@@ -53,15 +53,15 @@ import { WireGameLogicPorts } from "./GameLogicPortWiring";
 import { GameFrameLoop } from "./GameFrameLoop";
 import { GameFramePause } from "./GameFramePause";
 import { CreateGameScriptHooks } from "./GameScriptHooks";
-import { StartGameScripts, type ScriptsLoader } from "./GameScripts";
+import { StartGameScripts, type FScriptsLoader } from "./GameScripts";
 import { GameRenderFrames } from "./GameRenderFrames";
 import { ConnectPhysicsRenderBindings } from "./GamePhysicsRenderBindings";
 import { GamePhysicsSteps } from "./GamePhysicsSteps";
 import { GameStartup } from "./GameStartup";
 
-export type { ScriptsLoader } from "./GameScripts";
+export type { FScriptsLoader } from "./GameScripts";
 
-export interface GameLogicPorts {
+export interface FGameLogicPorts {
 	render: MessagePort;
 	/** URL of the game page directory for relative assets. */
 	assetBase?: string;
@@ -89,7 +89,7 @@ export interface GameLogicPorts {
 export class GameLogicRuntime {
 	public readonly Context: IEngineContext;
 
-	private readonly _ports: GameLogicPorts;
+	private readonly _ports: FGameLogicPorts;
 
 	private readonly _time: FTimeInfo;
 
@@ -154,13 +154,13 @@ export class GameLogicRuntime {
 	public readonly Perf = new PerfSamples();
 
 	public constructor(
-		ports: GameLogicPorts,
+		ports: FGameLogicPorts,
 		registry: SceneRegistry,
 		channels: ChannelHub = new ChannelHub(),
 		input: FProjectInput = { Manifests: {}, Default: "" },
 		storage: SettingsStorage = new SettingsStorage( new MemoryBackend() ),
 		data: DataAssets = DataAssets.Loaded( {} ),
-		scripts: ScriptsLoader | null = null,
+		scripts: FScriptsLoader | null = null,
 		installers: readonly CSInstaller<IEngineContext>[] = [],
 		maps: readonly FMapAsset[] = [],
 	) {
@@ -374,3 +374,6 @@ export class GameLogicRuntime {
 
 	//#endregion
 }
+
+/** @deprecated Use FGameLogicPorts. */
+export type { FGameLogicPorts as GameLogicPorts };

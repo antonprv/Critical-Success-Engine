@@ -7,7 +7,7 @@ import type { FPhysicsToGameLogicMessage } from "../../Workers/Protocol/PhysicsG
 import type { FRenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { ChannelHub } from "../Core/Channels";
-import type { GameLogicPorts } from "./GameLogicRuntime";
+import type { FGameLogicPorts } from "./GameLogicRuntime";
 
 interface PortHandlers {
 	Render( message: FRenderToGameLogicMessage ): void;
@@ -17,7 +17,7 @@ interface PortHandlers {
 
 /** Connects worker ports and sends channel batches with their transfer list. */
 export function WireGameLogicPorts(
-	ports: Pick<GameLogicPorts, "render" | "physics" | "ui">,
+	ports: Pick<FGameLogicPorts, "render" | "physics" | "ui">,
 	channels: ChannelHub, handlers: PortHandlers,
 ): void {
 	ports.render.onmessage = (

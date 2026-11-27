@@ -14,8 +14,8 @@ import { EConsoleMode } from "../Source/Engine/Diagnostics/Console/DevConsole";
 import { DecodeTrace } from "../Source/Engine/Diagnostics/CseTrace";
 import { DiagnosticsInit } from "../Source/Engine/Diagnostics/DiagnosticsAgent";
 import {
-	BrowserConsolePage, DevConsoleBridge, type ConsolePage, type ConsoleWorkers,
-	type DesktopProfiler,
+	BrowserConsolePage, DevConsoleBridge, type IConsolePage, type IConsoleWorkers,
+	type IDesktopProfiler,
 } from "../Source/Workers/OrchestratorUtils/DevConsoleBridge";
 import {
 	ProfilingDirectory, SaveTrace, TraceFileName, TraceSavePlugin,
@@ -27,7 +27,7 @@ function Worker() {
 	return { postMessage: vi.fn() };
 }
 
-function Workers( remote = false ): ConsoleWorkers
+function Workers( remote = false ): IConsoleWorkers
 	& Record<
 		string,
 		{ postMessage: ReturnType<typeof vi.fn>; } | null | boolean
@@ -39,10 +39,10 @@ function Workers( remote = false ): ConsoleWorkers
 	};
 }
 
-function Page( overrides: Partial<ConsolePage> = {} ) {
+function Page( overrides: Partial<IConsolePage> = {} ) {
 	const keys: ( ( event: KeyboardEvent ) => void )[] = [];
 	const stored = new Map<string, string>();
-	const page: ConsolePage = {
+	const page: IConsolePage = {
 		addEventListener: ( _, listener ) => keys.push( listener ),
 		cseDesktop: undefined,
 		fetch: vi.fn(
@@ -351,7 +351,7 @@ describe( "DevConsoleBridge", () => {
 	it(
 		"saves and collects through the desktop shell, with what DevTools saw",
 		async () => {
-			const profiler: DesktopProfiler = {
+			const profiler: IDesktopProfiler = {
 				SaveTrace: vi.fn(
 					( name: string ) => Promise.resolve(
 						`D:/Saved/Profiling/${ name }`,

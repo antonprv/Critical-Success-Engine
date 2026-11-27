@@ -12,14 +12,14 @@ import type { IEngineContext } from "../Core/EngineContext";
 import { MissingModuleMessage } from "../Modules/MissingModule";
 
 /** Boots the .NET runtime of the project's C# scripts (when it has some). */
-export type ScriptsLoader = () => Promise<ScriptBackend>;
+export type FScriptsLoader = () => Promise<ScriptBackend>;
 
 /**
  * Boots the project's C# scripts. Non-fatal: without them the C#
  * components report themselves and the rest of the game runs.
  */
 export async function StartGameScripts(
-	load: ScriptsLoader,
+	load: FScriptsLoader,
 	context: IEngineContext,
 	install: ( runtime: ScriptRuntime ) => void,
 ): Promise<void> {
@@ -134,3 +134,6 @@ function ScriptWorld(
 		),
 	};
 }
+
+/** @deprecated Use FScriptsLoader. */
+export type { FScriptsLoader as ScriptsLoader };

@@ -16,7 +16,7 @@ import type { ChannelHub } from "../Source/Engine/Core/Channels";
 import type { Installer } from "@cse/di";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import {
-	GameLogicRuntime, type ScriptsLoader,
+	GameLogicRuntime, type FScriptsLoader,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
@@ -109,7 +109,7 @@ export class Harness {
 		input: FProjectInput = HarnessInput(),
 		storage?: SettingsStorage,
 		data: DataAssets = GamesSampleData(),
-		scripts: ScriptsLoader | null = null,
+		scripts: FScriptsLoader | null = null,
 		installers: readonly Installer<IEngineContext>[] = TemplateInstallers(),
 	) {
 		this.runtime = new GameLogicRuntime(

@@ -24,13 +24,13 @@ import {
 } from "../../Engine/Services/CheatsService";
 
 /** What the bridge needs of the page's channels (the engine's ChannelHub). */
-export interface CheatChannels {
+export interface ICheatChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
 }
 
 /** What the desktop shell's preload offers the console (ElectronShell). */
-export interface DesktopProfiler {
+export interface IDesktopProfiler {
 	/**
 	 * Saves a trace into the project's Saved/Profiling; resolves to its path.
 	 */
@@ -50,7 +50,7 @@ export interface DesktopProfiler {
 }
 
 /** The workers the console links (the GameWorkers). */
-export interface ConsoleWorkers {
+export interface IConsoleWorkers {
 	readonly RenderWorker: IPortTarget;
 	readonly GameLogicWorker: IPortTarget;
 	readonly UiWorker: IPortTarget;
@@ -61,13 +61,13 @@ export interface ConsoleWorkers {
 }
 
 /** What the page offers the bridge (the window, in tests a stand-in). */
-export interface ConsolePage {
+export interface IConsolePage {
 	addEventListener(
 		type: "keydown",
 		listener: ( event: KeyboardEvent ) => void,
 		capture: boolean
 	): void;
-	readonly cseDesktop: { Profiler?: DesktopProfiler; } | undefined;
+	readonly cseDesktop: { Profiler?: IDesktopProfiler; } | undefined;
 	fetch( url: string, init: RequestInit ): Promise<
 		Pick<Response, "ok" | "text">
 	>;
@@ -82,7 +82,7 @@ export interface ConsolePage {
 const HistoryKey = "cse.console.history";
 
 /** The browser's page as a ConsolePage. */
-export function BrowserConsolePage(): ConsolePage {
+export function BrowserConsolePage(): IConsolePage {
 	let storage: Storage | null = null;
 
 	try {
@@ -96,7 +96,7 @@ export function BrowserConsolePage(): ConsolePage {
 			window.addEventListener( type, listener, capture )
 		),
 		cseDesktop: ( window as Window
-			& { cseDesktop?: { Profiler?: DesktopProfiler; }; } ).cseDesktop,
+			& { cseDesktop?: { Profiler?: IDesktopProfiler; }; } ).cseDesktop,
 		fetch: ( url, init ) => window.fetch( url, init ),
 		Download: ( name, bytes ) => {
 			const link = document.createElement( "a" );
@@ -136,12 +136,12 @@ export class DevConsoleBridge {
 
 	public readonly Console: DevConsole;
 
-	private readonly _desktop: DesktopProfiler | undefined;
+	private readonly _desktop: IDesktopProfiler | undefined;
 
 	public constructor(
-		workers: ConsoleWorkers,
+		workers: IConsoleWorkers,
 		releaseKeys: () => void,
-		private readonly _page: ConsolePage = BrowserConsolePage(),
+		private readonly _page: IConsolePage = BrowserConsolePage(),
 		private readonly _binary = false,
 	) {
 		this._desktop = _page.cseDesktop?.Profiler;
@@ -204,7 +204,7 @@ export class DevConsoleBridge {
 	 * list the game logic sends becomes console commands, which run there; what
 	 * they say back goes to the log.
 	 */
-	public LinkCheats( channels: CheatChannels ): void {
+	public LinkCheats( channels: ICheatChannels ): void {
 		channels.On( CheatsChannel, ( payload ) => {
 			const message = payload as CheatsMessage;
 
@@ -320,3 +320,15 @@ export class DevConsoleBridge {
 		return `Downloads/${ file }`;
 	}
 }
+
+/** @deprecated Use ICheatChannels. */
+export type { ICheatChannels as CheatChannels };
+
+/** @deprecated Use IDesktopProfiler. */
+export type { IDesktopProfiler as DesktopProfiler };
+
+/** @deprecated Use IConsoleWorkers. */
+export type { IConsoleWorkers as ConsoleWorkers };
+
+/** @deprecated Use IConsolePage. */
+export type { IConsolePage as ConsolePage };

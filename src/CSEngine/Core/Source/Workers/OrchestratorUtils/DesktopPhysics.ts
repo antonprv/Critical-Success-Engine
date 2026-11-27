@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** What the desktop shell's preload puts on the page (ElectronShell). */
-export interface DesktopShell {
+export interface IDesktopShell {
 	/** The native physics library is there: physics runs in its own process. */
 	NativePhysics?: boolean;
 }
 
 /** The page's message to the preload: a worker message, or null to stop. */
-export interface DesktopPhysicsPost {
+export interface FDesktopPhysicsPost {
 	cseDesktopPhysics: { message: Record<string, unknown>; ports: string[]; }
 		| null;
 }
@@ -21,13 +21,13 @@ export interface DesktopPhysicsPost {
  * browser, a shell without the library): the WebAssembly worker then.
  */
 export function DesktopPhysics(
-	page: Pick<Window, "postMessage"> & { cseDesktop?: DesktopShell; }
-		= window as Window & { cseDesktop?: DesktopShell; },
+	page: Pick<Window, "postMessage"> & { cseDesktop?: IDesktopShell; }
+		= window as Window & { cseDesktop?: IDesktopShell; },
 ): Worker | null {
 	if ( !page.cseDesktop?.NativePhysics ) {
 		return null;
 	}
-	const post = ( data: DesktopPhysicsPost, ports: MessagePort[] = [] ) => (
+	const post = ( data: FDesktopPhysicsPost, ports: MessagePort[] = [] ) => (
 		page.postMessage( data, "*", ports )
 	);
 
@@ -49,3 +49,9 @@ export function DesktopPhysics(
 		terminate: () => post( { cseDesktopPhysics: null } ),
 	} as unknown as Worker;
 }
+
+/** @deprecated Use IDesktopShell. */
+export type { IDesktopShell as DesktopShell };
+
+/** @deprecated Use FDesktopPhysicsPost. */
+export type { FDesktopPhysicsPost as DesktopPhysicsPost };
