@@ -7,13 +7,14 @@ import type {
 	FGcEvent,
 	FHostTrace,
 } from "./CseTrace";
-import { CpuTree, type CpuTreeNode } from "./CpuSamples";
-export type { CpuTreeNode } from "./CpuSamples";
+import { CpuTree, type FCpuTreeNode } from "./CpuSamples";
+export type { FCpuTreeNode } from "./CpuSamples";
+export type { FCpuTreeNode as CpuTreeNode } from "./CpuSamples";
 import { SummarizeFrames, type FrameSummary } from "./FrameStats";
 import { ETraceKind, TraceStride } from "./Trace";
 
 /** A span on a thread's track, in milliseconds from the recording's start. */
-export interface TimelineSpan {
+export interface FTimelineSpan {
 	Name: string;
 	Start: number;
 	Ms: number;
@@ -22,7 +23,7 @@ export interface TimelineSpan {
 }
 
 /** A frame of the drawing thread. */
-export interface TimelineFrame {
+export interface FTimelineFrame {
 	Index: number;
 	Start: number;
 	Ms: number;
@@ -32,7 +33,7 @@ export interface TimelineFrame {
  * A recorded operation wait (possibly overlapping other thread work), or an
  * inferred gap in the thread's loop much longer than its usual ones.
  */
-export interface Stall {
+export interface FStall {
 	Thread: string;
 	Start: number;
 	Ms: number;
@@ -40,16 +41,16 @@ export interface Stall {
 	Reason: string;
 }
 
-export interface ThreadTimeline {
+export interface FThreadTimeline {
 	Thread: string;
-	Spans: TimelineSpan[];
+	Spans: FTimelineSpan[];
 	/** The deepest span's depth + 1: the track's rows. */
 	Rows: number;
-	Waits: TimelineSpan[];
+	Waits: FTimelineSpan[];
 }
 
 /** Unreal Insights' Timers panel: each span name of each thread. */
-export interface TimerRow {
+export interface FTimerRow {
 	Thread: string;
 	Name: string;
 	Count: number;
@@ -59,7 +60,7 @@ export interface TimerRow {
 	MaxMs: number;
 }
 
-export interface CounterSeries {
+export interface FCounterSeries {
 	Thread: string;
 	Name: string;
 	/** Milliseconds from the start. */
@@ -71,7 +72,7 @@ export interface CounterSeries {
  * Something that only grew through the recording: its floor rose in every
  * quarter.
  */
-export interface Leak {
+export interface FLeak {
 	Thread: string;
 	Name: string;
 	From: number;
@@ -80,8 +81,8 @@ export interface Leak {
 }
 
 /** A frame among the worst 1 % (or 0.1 %), with what took its time. */
-export interface FrameDrop {
-	Frame: TimelineFrame;
+export interface FFrameDrop {
+	Frame: FTimelineFrame;
 	Level: "1%" | "0.1%";
 	Causes: string[];
 }
@@ -90,7 +91,7 @@ export interface FrameDrop {
  * An error a thread logged: its message and its stack's lines (a Test build's
  * point into its obfuscated code).
  */
-export interface TraceError {
+export interface FTraceError {
 	Thread: string;
 	At: number;
 	Message: string;
@@ -115,37 +116,37 @@ export function SplitError( text: string ): {
 }
 
 /** A collection, on the recording's clock. */
-export type TimelineGc = Omit<FGcEvent, "Start"> & { Start: number; };
+export type FTimelineGc = Omit<FGcEvent, "Start"> & { Start: number; };
 
-export interface TraceReport {
+export interface FTraceReport {
 	Title: string;
 	/** Epoch ms of the recording's start: every Start is relative to it. */
 	Origin: number;
 	DurationMs: number;
-	Threads: ThreadTimeline[];
-	Frames: TimelineFrame[];
+	Threads: FThreadTimeline[];
+	Frames: FTimelineFrame[];
 	Summary: FrameSummary;
-	Drops: FrameDrop[];
-	Stalls: Stall[];
-	Timers: TimerRow[];
-	Counters: CounterSeries[];
-	Leaks: Leak[];
-	Gc: TimelineGc[];
+	Drops: FFrameDrop[];
+	Stalls: FStall[];
+	Timers: FTimerRow[];
+	Counters: FCounterSeries[];
+	Leaks: FLeak[];
+	Gc: FTimelineGc[];
 	Collected: FCollectedSite[];
-	Cpu: CpuTreeNode[];
+	Cpu: FCpuTreeNode[];
 	CpuSource: FHostTrace | null;
 	Bookmarks: { At: number; Name: string; }[];
 	Truncated: string[];
 	Resources: FCseTraceFile["Resources"] | null;
 	/** Every error the threads logged, in time order. */
-	Errors: TraceError[];
+	Errors: FTraceError[];
 }
 
 /** Sampled CPU paths overlapping a frame, or null without a confirmed clock. */
 export function CpuFrame(
-	report: TraceReport,
-	frame: TimelineFrame,
-): CpuTreeNode[] | null {
+	report: FTraceReport,
+	frame: FTimelineFrame,
+): FCpuTreeNode[] | null {
 	const clock = report.CpuSource?.Clock;
 	const profiles = report.CpuSource?.Cpu;
 
@@ -174,7 +175,7 @@ export function IsGauge( name: string ): boolean {
  * Spans with their depths: a span inside another (it starts and ends within it)
  * is one deeper.
  */
-export function Nest( spans: Omit<TimelineSpan, "Depth">[] ): TimelineSpan[] {
+export function Nest( spans: Omit<FTimelineSpan, "Depth">[] ): FTimelineSpan[] {
 	const sorted = [...spans].sort(
 		( a, b ) => a.Start - b.Start || b.Ms - a.Ms,
 	);
@@ -197,8 +198,8 @@ export function Nest( spans: Omit<TimelineSpan, "Depth">[] ): TimelineSpan[] {
  */
 export function IdleGaps(
 	thread: string,
-	spans: readonly TimelineSpan[],
-): Stall[] {
+	spans: readonly FTimelineSpan[],
+): FStall[] {
 	const outer = spans.filter( ( span ) => span.Depth === 0 );
 	const gaps: { Start: number; Ms: number; }[] = [];
 
@@ -228,8 +229,8 @@ export function IdleGaps(
  * The gauges whose floor (the least value of each quarter) rose in every
  * quarter: what was never given back.
  */
-export function FindLeaks( series: readonly CounterSeries[] ): Leak[] {
-	const leaks: Leak[] = [];
+export function FindLeaks( series: readonly FCounterSeries[] ): FLeak[] {
+	const leaks: FLeak[] = [];
 
 	for ( const { Thread, Name, Times, Values } of series ) {
 		if ( !IsGauge( Name ) || Values.length < 8 ) {
@@ -272,7 +273,7 @@ export function FindLeaks( series: readonly CounterSeries[] ): Leak[] {
 	return leaks;
 }
 
-const Overlaps = ( start: number, ms: number, frame: TimelineFrame ) => (
+const Overlaps = ( start: number, ms: number, frame: FTimelineFrame ) => (
 	start < frame.Start + frame.Ms && start + ms > frame.Start
 );
 
@@ -281,8 +282,8 @@ const Overlaps = ( start: number, ms: number, frame: TimelineFrame ) => (
  * still, the longest work of each thread.
  */
 export function Causes(
-	frame: TimelineFrame,
-	report: Pick<TraceReport, "Gc" | "Stalls" | "Threads">,
+	frame: FTimelineFrame,
+	report: Pick<FTraceReport, "Gc" | "Stalls" | "Threads">,
 	top = 5,
 ): string[] {
 	const causes: { Ms: number; Text: string; }[] = [];
@@ -312,7 +313,7 @@ export function Causes(
 		}
 	}
 	for ( const thread of report.Threads ) {
-		let longest: TimelineSpan | null = null;
+		let longest: FTimelineSpan | null = null;
 
 		for ( const span of thread.Spans ) {
 			if ( Overlaps( span.Start, span.Ms, frame ) && ( !longest
@@ -347,20 +348,20 @@ export function ScriptStem( url: string ): string {
 }
 
 /** Reads a recording into what the profiler shows. */
-export function Analyze( file: FCseTraceFile ): TraceReport {
+export function Analyze( file: FCseTraceFile ): FTraceReport {
 	const origin = file.Started;
-	const threads: ThreadTimeline[] = [];
-	const counters: CounterSeries[] = [];
-	const timers = new Map<string, TimerRow>();
-	const stalls: Stall[] = [];
-	const errors: TraceError[] = [];
-	let frames: TimelineFrame[] = [];
+	const threads: FThreadTimeline[] = [];
+	const counters: FCounterSeries[] = [];
+	const timers = new Map<string, FTimerRow>();
+	const stalls: FStall[] = [];
+	const errors: FTraceError[] = [];
+	let frames: FTimelineFrame[] = [];
 
 	for ( const trace of file.Threads ) {
-		const spans: Omit<TimelineSpan, "Depth">[] = [];
-		const waits: TimelineSpan[] = [];
-		const series = new Map<string, CounterSeries>();
-		const own: TimelineFrame[] = [];
+		const spans: Omit<FTimelineSpan, "Depth">[] = [];
+		const waits: FTimelineSpan[] = [];
+		const series = new Map<string, FCounterSeries>();
+		const own: FTimelineFrame[] = [];
 		const events = trace.Events;
 
 		for ( let i = 0; i < events.length; i += TraceStride ) {
@@ -474,7 +475,7 @@ export function Analyze( file: FCseTraceFile ): TraceReport {
 			Start: event.Start - origin,
 		} ),
 	);
-	const report: TraceReport = {
+	const report: FTraceReport = {
 		Title: file.Title,
 		Origin: origin,
 		DurationMs: file.Ended - file.Started,
@@ -535,11 +536,11 @@ export function ClipMs(
  * filters the Timers panel when you zoom.
  */
 export function TimersInRange(
-	threads: readonly ThreadTimeline[],
+	threads: readonly FThreadTimeline[],
 	from: number,
 	to: number,
-): TimerRow[] {
-	const timers = new Map<string, TimerRow>();
+): FTimerRow[] {
+	const timers = new Map<string, FTimerRow>();
 
 	for ( const thread of threads ) {
 		for ( const span of thread.Spans ) {
@@ -574,7 +575,7 @@ export function TimersInRange(
 }
 
 /** A caller or callee of a timer, aggregated by name. */
-export interface RelatedTimer {
+export interface FRelatedTimer {
 	Thread: string;
 	Name: string;
 	Count: number;
@@ -582,9 +583,9 @@ export interface RelatedTimer {
 }
 
 function ParentSpan(
-	spans: readonly TimelineSpan[],
-	child: TimelineSpan,
-): TimelineSpan | null {
+	spans: readonly FTimelineSpan[],
+	child: FTimelineSpan,
+): FTimelineSpan | null {
 	for ( let i = spans.length - 1; i >= 0; i-- ) {
 		const span = spans[i]!;
 
@@ -600,7 +601,7 @@ function ParentSpan(
 }
 
 function AddRelated(
-	map: Map<string, RelatedTimer>,
+	map: Map<string, FRelatedTimer>,
 	thread: string,
 	name: string,
 	ms: number,
@@ -619,14 +620,14 @@ function AddRelated(
  * same thread, as Insights' Callers / Callees panels.
  */
 export function TimerRelations(
-	threads: readonly ThreadTimeline[],
+	threads: readonly FThreadTimeline[],
 	threadName: string,
 	timerName: string,
 	from: number,
 	to: number,
-): { Callers: RelatedTimer[]; Callees: RelatedTimer[]; } {
-	const callers = new Map<string, RelatedTimer>();
-	const callees = new Map<string, RelatedTimer>();
+): { Callers: FRelatedTimer[]; Callees: FRelatedTimer[]; } {
+	const callers = new Map<string, FRelatedTimer>();
+	const callees = new Map<string, FRelatedTimer>();
 
 	for ( const thread of threads ) {
 		if ( thread.Thread !== threadName ) {
@@ -668,7 +669,7 @@ export function TimerRelations(
 			}
 		}
 	}
-	const sort = ( rows: RelatedTimer[] ) => rows.sort(
+	const sort = ( rows: FRelatedTimer[] ) => rows.sort(
 		( a, b ) => b.TotalMs - a.TotalMs,
 	);
 
@@ -680,10 +681,10 @@ export function TimerRelations(
 
 /** The sampled tree under one node, depths relative to it. */
 export function CpuSubtree(
-	nodes: readonly CpuTreeNode[],
+	nodes: readonly FCpuTreeNode[],
 	thread: string,
 	id: number,
-): CpuTreeNode[] {
+): FCpuTreeNode[] {
 	const selected = nodes.find(
 		( node ) => node.Thread === thread && node.Id === id,
 	);
@@ -720,15 +721,15 @@ export function CpuSubtree(
 
 /** Ancestors of a sampled node, root first. */
 export function CpuCallers(
-	nodes: readonly CpuTreeNode[],
+	nodes: readonly FCpuTreeNode[],
 	thread: string,
 	id: number,
-): CpuTreeNode[] {
+): FCpuTreeNode[] {
 	const byId = new Map(
 		nodes.filter( ( node ) => node.Thread === thread )
 			.map( ( node ) => [node.Id, node] ),
 	);
-	const stack: CpuTreeNode[] = [];
+	const stack: FCpuTreeNode[] = [];
 	let at = byId.get( id )?.Parent ?? null;
 
 	while ( at !== null ) {
@@ -745,11 +746,47 @@ export function CpuCallers(
 
 /** Direct children of a sampled node. */
 export function CpuCallees(
-	nodes: readonly CpuTreeNode[],
+	nodes: readonly FCpuTreeNode[],
 	thread: string,
 	id: number,
-): CpuTreeNode[] {
+): FCpuTreeNode[] {
 	return nodes.filter(
 		( node ) => node.Thread === thread && node.Parent === id,
 	);
 }
+
+/** @deprecated Use FTimelineSpan. */
+export type { FTimelineSpan as TimelineSpan };
+
+/** @deprecated Use FTimelineFrame. */
+export type { FTimelineFrame as TimelineFrame };
+
+/** @deprecated Use FStall. */
+export type { FStall as Stall };
+
+/** @deprecated Use FThreadTimeline. */
+export type { FThreadTimeline as ThreadTimeline };
+
+/** @deprecated Use FTimerRow. */
+export type { FTimerRow as TimerRow };
+
+/** @deprecated Use FCounterSeries. */
+export type { FCounterSeries as CounterSeries };
+
+/** @deprecated Use FLeak. */
+export type { FLeak as Leak };
+
+/** @deprecated Use FFrameDrop. */
+export type { FFrameDrop as FrameDrop };
+
+/** @deprecated Use FTraceError. */
+export type { FTraceError as TraceError };
+
+/** @deprecated Use FTimelineGc. */
+export type { FTimelineGc as TimelineGc };
+
+/** @deprecated Use FTraceReport. */
+export type { FTraceReport as TraceReport };
+
+/** @deprecated Use FRelatedTimer. */
+export type { FRelatedTimer as RelatedTimer };

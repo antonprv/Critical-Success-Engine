@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	CpuCallees, CpuCallers, CpuFrame, CpuSubtree, TimerRelations, TimersInRange, type CpuTreeNode, type TraceReport,
+	CpuCallees, CpuCallers, CpuFrame, CpuSubtree, TimerRelations, TimersInRange, type FCpuTreeNode, type FTraceReport,
 } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { CSProgramForm, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
@@ -60,11 +60,11 @@ const IsTrace = (path: string): boolean => path.toLowerCase().endsWith(".csetrac
  * sampled node, and panels the user can drag.
  */
 export class CSProfilerForm extends CSProgramForm {
-	public Report: TraceReport | null = null;
+	public Report: FTraceReport | null = null;
 	public File: string | null = null;
 	/** A Test or Prod build's symbols (Symbols...): its errors' stacks read as written. */
 	public Symbols = new CSSymbolTable();
-	private CpuSelection: TraceReport["Cpu"] | null = null;
+	private CpuSelection: FTraceReport["Cpu"] | null = null;
 	private CpuFocus: { Thread: string; Id: number; } | null = null;
 	private TimerId: string | null = null;
 
@@ -340,7 +340,7 @@ export class CSProfilerForm extends CSProgramForm {
 	}
 
 	/** Fills every view from a report. */
-	public ShowReport(report: TraceReport, file: string): void {
+	public ShowReport(report: FTraceReport, file: string): void {
 		this.Report = report;
 		this.CpuSelection = null;
 		this.CpuFocus = null;
@@ -367,7 +367,7 @@ export class CSProfilerForm extends CSProgramForm {
 		this.StatusInternal(`${file}: ${report.Drops.length} frame drops, ${report.Gc.length} collections, ${report.Leaks.length} leaks`);
 	}
 
-	private CpuNodesInternal(): CpuTreeNode[] {
+	private CpuNodesInternal(): FCpuTreeNode[] {
 		return this.CpuSelection ?? this.Report!.Cpu;
 	}
 

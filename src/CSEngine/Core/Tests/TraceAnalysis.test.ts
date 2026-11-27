@@ -7,7 +7,7 @@ import {
 	Analyze, Causes, ClipMs, CpuCallees, CpuCallers, CpuFrame, CpuSubtree,
 	FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
 	TimerRelations, TimersInRange,
-	type CounterSeries,
+	type FCounterSeries,
 } from "../Source/Engine/Diagnostics/TraceAnalysis";
 import {
 	ETraceKind,
@@ -132,7 +132,7 @@ describe( "TraceAnalysis", () => {
 			const series = (
 				Name: string,
 				Values: number[],
-			): CounterSeries => ( {
+			): FCounterSeries => ( {
 				Thread: "Render",
 				Name,
 				Times: Values.map( ( _, i ) => i * 500 ),

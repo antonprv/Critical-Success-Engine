@@ -7,7 +7,7 @@ import type { FCpuSampleProfile } from "./CseTrace";
  * A sampled call-tree node; times are estimates, not instrumented call
  * durations.
  */
-export interface CpuTreeNode {
+export interface FCpuTreeNode {
 	Thread: string;
 	Id: number;
 	Parent: number | null;
@@ -21,7 +21,7 @@ export interface CpuTreeNode {
 	Samples: number;
 }
 
-interface IndexedProfile {
+interface FIndexedProfile {
 	samples: FCpuSampleProfile["Profile"]["samples"];
 	deltas: FCpuSampleProfile["Profile"]["timeDeltas"];
 	nodes: FCpuSampleProfile["Profile"]["nodes"];
@@ -29,15 +29,15 @@ interface IndexedProfile {
 	children: Map<number, number[]>;
 	starts: number[];
 	ends: number[];
-	rows: Map<number, CpuTreeNode>;
+	rows: Map<number, FCpuTreeNode>;
 }
 
-const indexed = new WeakMap<object, IndexedProfile>();
+const indexed = new WeakMap<object, FIndexedProfile>();
 
 function IndexOf(
 	thread: string,
 	profile: FCpuSampleProfile["Profile"],
-): IndexedProfile {
+): FIndexedProfile {
 	const known = indexed.get( profile );
 
 	if ( known
@@ -48,7 +48,7 @@ function IndexOf(
 	}
 	const parents = new Map<number, number | null>();
 	const children = new Map<number, number[]>();
-	const rows = new Map<number, CpuTreeNode>();
+	const rows = new Map<number, FCpuTreeNode>();
 
 	for ( const node of profile.nodes ) {
 		rows.set( node.id, {
@@ -79,7 +79,7 @@ function IndexOf(
 		starts.push( at );
 		ends.push( at + ( profile.timeDeltas?.[i + 1] ?? 0 ) );
 	}
-	const next: IndexedProfile = {
+	const next: FIndexedProfile = {
 		samples: profile.samples,
 		deltas: profile.timeDeltas,
 		nodes: profile.nodes,
@@ -118,8 +118,8 @@ function FirstOverlapping( ends: readonly number[], start: number ): number {
 export function CpuTree(
 	profiles: FCpuSampleProfile[],
 	window?: { StartUs: number; EndUs: number; },
-): CpuTreeNode[] {
-	const result: CpuTreeNode[] = [];
+): FCpuTreeNode[] {
+	const result: FCpuTreeNode[] = [];
 
 	for ( const { Thread, Profile } of profiles ) {
 		const index = IndexOf( Thread, Profile );
@@ -154,7 +154,7 @@ export function CpuTree(
 				self.set( id, hit );
 			}
 		}
-		const made = new Map<number, CpuTreeNode>();
+		const made = new Map<number, FCpuTreeNode>();
 		const live = new Set<number>();
 
 		for ( const id of self.keys() ) {
@@ -170,10 +170,10 @@ export function CpuTree(
 				up = parent;
 			}
 		}
-		const copy = ( id: number ): CpuTreeNode => {
+		const copy = ( id: number ): FCpuTreeNode => {
 			const row = index.rows.get( id )!;
 			const hit = self.get( id );
-			const node: CpuTreeNode = {
+			const node: FCpuTreeNode = {
 				...row, Parent: index.parents.get( id ) ?? null, Depth: 0,
 				SelfMs: hit?.Ms ?? 0, TotalMs: 0, Samples: hit?.Samples ?? 0,
 			};
@@ -185,7 +185,7 @@ export function CpuTree(
 				&& live.has( id ),
 		).reverse();
 		const stack = [...roots];
-		const ordered: CpuTreeNode[] = [];
+		const ordered: FCpuTreeNode[] = [];
 		const visited = new Set<number>();
 
 		while ( stack.length > 0 ) {
@@ -221,3 +221,6 @@ export function CpuTree(
 	}
 	return result;
 }
+
+/** @deprecated Use FCpuTreeNode. */
+export type { FCpuTreeNode as CpuTreeNode };
