@@ -68,3 +68,5 @@ export type { FButtonEvents as ButtonEvents };
 
 /** @deprecated Use FButtonOptions. */
 export type { FButtonOptions as ButtonOptions };
+
+export { ButtonController as CSButtonController };

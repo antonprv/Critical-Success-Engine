@@ -64,3 +64,5 @@ export type { FTooltipEvents as TooltipEvents };
 
 /** @deprecated Use FTooltipOptions. */
 export type { FTooltipOptions as TooltipOptions };
+
+export { TooltipController as CSTooltipController };

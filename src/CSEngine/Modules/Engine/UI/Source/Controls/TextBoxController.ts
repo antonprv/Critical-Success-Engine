@@ -84,3 +84,5 @@ export type { FTextBoxEvents as TextBoxEvents };
 
 /** @deprecated Use FTextBoxOptions. */
 export type { FTextBoxOptions as TextBoxOptions };
+
+export { TextBoxController as CSTextBoxController };

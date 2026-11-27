@@ -294,3 +294,5 @@ export { EWindowState as WindowState };
 
 /** @deprecated Use EResizeEdge. */
 export { EResizeEdge as ResizeEdge };
+
+export { WindowController as CSWindowController };

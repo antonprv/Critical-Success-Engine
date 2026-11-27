@@ -39,3 +39,5 @@ export type { FStatusBarOptions as StatusBarOptions };
 
 /** @deprecated Use FStatusPanel. */
 export type { FStatusPanel as StatusPanel };
+
+export { StatusBarController as CSStatusBarController };

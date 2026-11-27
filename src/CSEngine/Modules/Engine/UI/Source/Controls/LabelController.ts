@@ -19,3 +19,5 @@ export class LabelController extends ControlBase<Record<string, unknown[]>> {
 
 /** @deprecated Use FLabelOptions. */
 export type { FLabelOptions as LabelOptions };
+
+export { LabelController as CSLabelController };

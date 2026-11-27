@@ -402,3 +402,5 @@ export type { FSolutionTreeNode as SolutionTreeNode };
 
 /** @deprecated Use FVisibleSolutionNode. */
 export type { FVisibleSolutionNode as VisibleSolutionNode };
+
+export { SolutionTreeController as CSSolutionTreeController };

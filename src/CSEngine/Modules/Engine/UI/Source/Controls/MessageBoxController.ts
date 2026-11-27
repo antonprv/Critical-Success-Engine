@@ -119,3 +119,5 @@ export { EMessageBoxResult as MessageBoxResult };
 
 /** @deprecated Use EMessageBoxIcon. */
 export { EMessageBoxIcon as MessageBoxIcon };
+
+export { MessageBoxController as CSMessageBoxController };

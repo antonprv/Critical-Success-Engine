@@ -62,3 +62,5 @@ export type { TRadioGroupOptions as RadioGroupOptions };
 
 /** @deprecated Use TRadioGroupEvents. */
 export type { TRadioGroupEvents as RadioGroupEvents };
+
+export { RadioGroupController as CSRadioGroupController };

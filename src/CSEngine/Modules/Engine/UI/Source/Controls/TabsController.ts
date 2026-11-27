@@ -80,3 +80,7 @@ export type { FKeyModifiers as KeyModifiers };
 
 /** @deprecated Use FTabInfo. */
 export type { FTabInfo as TabInfo };
+
+export { TabSelectingEvent as CSTabSelectingEvent };
+
+export { TabsController as CSTabsController };

@@ -88,3 +88,5 @@ export type { FScrollBarEvents as ScrollBarEvents };
 
 /** @deprecated Use FScrollBarOptions. */
 export type { FScrollBarOptions as ScrollBarOptions };
+
+export { ScrollBarController as CSScrollBarController };

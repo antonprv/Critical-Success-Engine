@@ -27,28 +27,28 @@ import WinStatOverlay from "../Components/WinStatOverlay.vue";
 import WinFrameTrack from "../Components/WinFrameTrack.vue";
 import WinTimingView from "../Components/WinTimingView.vue";
 import WinLineChart from "../Components/WinLineChart.vue";
-import { ButtonController } from "../Controls/ButtonController";
-import { CheckBoxController, ECheckState } from "../Controls/CheckBoxController";
-import { ComboBoxController } from "../Controls/ComboBoxController";
-import { GameButtonController } from "../Controls/GameButtonController";
-import { JoystickController } from "../Controls/JoystickController";
-import { LabelController } from "../Controls/LabelController";
-import { ListViewController, ESelectionMode } from "../Controls/ListViewController";
-import { ProgressBarController } from "../Controls/ProgressBarController";
-import { RadioGroupController } from "../Controls/RadioGroupController";
-import { SliderController } from "../Controls/SliderController";
-import { SpinnerController } from "../Controls/SpinnerController";
-import { SplitController, SplitWeights } from "../Controls/SplitController";
-import { MenuController } from "../Controls/MenuController";
-import { StatusBarController } from "../Controls/StatusBarController";
+import { CSButtonController } from "../Controls/ButtonController";
+import { CSCheckBoxController, ECheckState } from "../Controls/CheckBoxController";
+import { CSComboBoxController } from "../Controls/ComboBoxController";
+import { CSGameButtonController } from "../Controls/GameButtonController";
+import { CSJoystickController } from "../Controls/JoystickController";
+import { CSLabelController } from "../Controls/LabelController";
+import { CSListViewController, ESelectionMode } from "../Controls/ListViewController";
+import { CSProgressBarController } from "../Controls/ProgressBarController";
+import { CSRadioGroupController } from "../Controls/RadioGroupController";
+import { CSSliderController } from "../Controls/SliderController";
+import { CSSpinnerController } from "../Controls/SpinnerController";
+import { CSSplitController, SplitWeights } from "../Controls/SplitController";
+import { CSMenuController } from "../Controls/MenuController";
+import { CSStatusBarController } from "../Controls/StatusBarController";
 import { ToastController } from "../Controls/ToastController";
-import { TextBoxController } from "../Controls/TextBoxController";
-import { WindowController } from "../Controls/WindowController";
-import { SolutionTreeController, type FSolutionTreeNode } from "../Controls/SolutionTreeController";
-import { DataGridController, type FDataGridColumn } from "../Controls/DataGridController";
-import { DevConsoleController } from "../Controls/DevConsoleController";
-import { StatOverlayController } from "../Controls/StatOverlayController";
-import { FrameTrackController, LineChartController, TimingViewController } from "../Controls/ProfilerControllers";
+import { CSTextBoxController } from "../Controls/TextBoxController";
+import { CSWindowController } from "../Controls/WindowController";
+import { CSSolutionTreeController, type FSolutionTreeNode } from "../Controls/SolutionTreeController";
+import { CSDataGridController, type FDataGridColumn } from "../Controls/DataGridController";
+import { CSDevConsoleController } from "../Controls/DevConsoleController";
+import { CSStatOverlayController } from "../Controls/StatOverlayController";
+import { CSFrameTrackController, CSLineChartController, CSTimingViewController } from "../Controls/ProfilerControllers";
 import { UseControl } from "../Core/UseControl";
 import { DialogResult, DialogResults } from "./DialogResult";
 import { IsJson, type JsonValue } from "./Json";
@@ -263,7 +263,7 @@ const WindowView = defineComponent({
 			if (event.code === "Enter" && (event.target as Element).matches("button, textarea")) return;
 			if (props.document.DialogKey(props.node.Name, event.code)) event.preventDefault();
 		};
-		return () => h(WinWindow, { controller: props.controller as WindowController, document: props.document, dockId: props.node.Name, onKeydown: OnKeyDown }, { default: () => slots["default"]!() });
+		return () => h(WinWindow, { controller: props.controller as CSWindowController, document: props.document, dockId: props.node.Name, onKeydown: OnKeyDown }, { default: () => slots["default"]!() });
 	},
 });
 
@@ -286,7 +286,7 @@ const LabelView = defineComponent({
 			color: (props.node.Props["Color"] as string | undefined) || undefined,
 			textAlign: (props.node.Props["Align"] as string | undefined) ?? "left",
 		},
-	}, (props.controller as LabelController).Label),
+	}, (props.controller as CSLabelController).Label),
 });
 
 const ImageView = defineComponent({
@@ -298,12 +298,12 @@ const ImageView = defineComponent({
 
 const ListBoxView = defineComponent({
 	props: ViewProps,
-	setup: (props) => () => h(WinListView, { controller: props.controller as ListViewController<unknown>, fitContent: props.node.Props["FitContent"] === true, columns: [{ Key: "text", Label: props.node.Props["Header"] as string }] }),
+	setup: (props) => () => h(WinListView, { controller: props.controller as CSListViewController<unknown>, fitContent: props.node.Props["FitContent"] === true, columns: [{ Key: "text", Label: props.node.Props["Header"] as string }] }),
 });
 
 const ComboBoxView = defineComponent({
 	props: ViewProps,
-	setup: (props) => () => h(WinComboBox, { controller: props.controller as ComboBoxController<string>, embedded: IsEmbeddedInWindow(props.node) }),
+	setup: (props) => () => h(WinComboBox, { controller: props.controller as CSComboBoxController<string>, embedded: IsEmbeddedInWindow(props.node) }),
 });
 
 const Prop = (Key: string, Label: string, Kind: PropKind, Default: PropValue): FPropDefinition => ({ Key, Label, Kind, Default });
@@ -352,7 +352,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new WindowController({ Title: p.text("Title"), X: node.X, Y: node.Y, Width: node.Width, Height: node.Height, Closable: p.flag("Closable"), MenuButton: p.flag("MenuButton"), Minimizable: p.flag("Minimizable"), Maximizable: p.flag("Maximizable"), Resizable: p.flag("Resizable"), Frameless: p.flag("Frameless"), Visible: p.flag("Visible") }));
+			return UseControl(new CSWindowController({ Title: p.text("Title"), X: node.X, Y: node.Y, Width: node.Width, Height: node.Height, Closable: p.flag("Closable"), MenuButton: p.flag("MenuButton"), Minimizable: p.flag("Minimizable"), Maximizable: p.flag("Maximizable"), Resizable: p.flag("Resizable"), Frameless: p.flag("Frameless"), Visible: p.flag("Visible") }));
 		},
 	})
 	.Register({
@@ -379,7 +379,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 			{ ...Prop("Axis", "Axis", PropKind.Choice, "horizontal"), Choices: ["horizontal", "vertical"] },
 			Prop("Weights", "Weights", PropKind.Json, []),
 		],
-		CreateController: (node) => UseControl(new SplitController(node.Props["Axis"] === "vertical" ? "vertical" : "horizontal", SplitWeights(node.Props["Weights"], node.Children?.length ?? 0))),
+		CreateController: (node) => UseControl(new CSSplitController(node.Props["Axis"] === "vertical" ? "vertical" : "horizontal", SplitWeights(node.Props["Weights"], node.Children?.length ?? 0))),
 		Component: WinSplit,
 	})
 	.Register({
@@ -390,7 +390,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 			Prop("Italic", "Italic", PropKind.Boolean, false), Prop("FontFamily", "Font family (CSS, empty: the theme's)", PropKind.Text, ""),
 		], Component: LabelView,
 		// A live widget: scripts (and node graphs) change its text and visibility.
-		CreateController: (node) => UseControl(new LabelController({ Label: P(node).text("Text") }))
+		CreateController: (node) => UseControl(new CSLabelController({ Label: P(node).text("Text") }))
 	})
 	.Register({ Type: WidgetType.Image, Label: "Image", Container: false, Size: [64, 64], Events: [], Props: [Prop("Source", "Image URL", PropKind.Text, ""), Prop("Fit", "Fit (contain, cover, fill)", PropKind.Text, "contain")], Component: ImageView })
 	.Register({
@@ -400,14 +400,14 @@ export const BuiltInWidgets = new WidgetRegistry()
 			Prop("CausesValidation", "Validates its container", PropKind.Boolean, false),
 			{ ...Prop("DialogResult", "Dialog result", PropKind.Choice, DialogResult.None), Choices: DialogResults },
 		],
-		CreateController: (node) => UseControl(new ButtonController({ Label: P(node).text("Text"), IsDefault: P(node).flag("Default"), Enabled: P(node).flag("Enabled") })),
+		CreateController: (node) => UseControl(new CSButtonController({ Label: P(node).text("Text"), IsDefault: P(node).flag("Default"), Enabled: P(node).flag("Enabled") })),
 	})
 	.Register({
 		Type: WidgetType.CheckBox, Label: "Check box", Container: false, Size: [120, 17], Events: ["change"], Component: Control(WinCheckBox),
 		Props: [Text("Check box"), Prop("Checked", "Checked", PropKind.Boolean, false), Prop("ThreeState", "Three states", PropKind.Boolean, false), Enabled],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new CheckBoxController({ Label: p.text("Text"), State: p.flag("Checked") ? ECheckState.Checked : ECheckState.Unchecked, ThreeState: p.flag("ThreeState"), Enabled: p.flag("Enabled") }));
+			return UseControl(new CSCheckBoxController({ Label: p.text("Text"), State: p.flag("Checked") ? ECheckState.Checked : ECheckState.Unchecked, ThreeState: p.flag("ThreeState"), Enabled: p.flag("Enabled") }));
 		},
 	})
 	.Register({
@@ -416,7 +416,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		CreateController: (node) => {
 			const p = P(node);
 			const options = p.lines("Options");
-			return UseControl(new RadioGroupController({ Options: options.map((o) => ({ Value: o, Label: o })), Value: options.includes(p.text("Selected")) ? p.text("Selected") : null, Enabled: p.flag("Enabled") }));
+			return UseControl(new CSRadioGroupController({ Options: options.map((o) => ({ Value: o, Label: o })), Value: options.includes(p.text("Selected")) ? p.text("Selected") : null, Enabled: p.flag("Enabled") }));
 		},
 	})
 	.Register({
@@ -424,7 +424,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Props: [Text(""), Prop("Placeholder", "Placeholder", PropKind.Text, ""), Prop("MaxLength", "Max length (0 = none)", PropKind.Number, 0), Prop("ReadOnly", "Read only", PropKind.Boolean, false), Prop("Password", "Password", PropKind.Boolean, false), Prop("Multiline", "Multiline", PropKind.Boolean, false), Enabled],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new TextBoxController({
+			return UseControl(new CSTextBoxController({
 				Value: p.text("Text"), Placeholder: p.text("Placeholder"), MaxLength: p.number("MaxLength") > 0 ? p.number("MaxLength") : Infinity,
 				ReadOnly: p.flag("ReadOnly"), Password: p.flag("Password"), Multiline: p.flag("Multiline"), Enabled: p.flag("Enabled"),
 			}));
@@ -435,7 +435,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Props: [...Range(0), Prop("Step", "Step", PropKind.Number, 1), Enabled],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new SpinnerController({ Min: p.number("Min"), Max: p.number("Max"), Step: p.number("Step"), Value: p.number("Value"), Enabled: p.flag("Enabled") }));
+			return UseControl(new CSSpinnerController({ Min: p.number("Min"), Max: p.number("Max"), Step: p.number("Step"), Value: p.number("Value"), Enabled: p.flag("Enabled") }));
 		},
 	})
 	.Register({
@@ -443,7 +443,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Props: [Prop("Options", "Options", PropKind.Items, ["Item 1", "Item 2"]), Prop("Selected", "Selected index", PropKind.Number, 0), Enabled],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new ComboBoxController({ Options: p.lines("Options").map((o) => ({ Value: o, Label: o })), SelectedIndex: p.number("Selected"), Enabled: p.flag("Enabled") }));
+			return UseControl(new CSComboBoxController({ Options: p.lines("Options").map((o) => ({ Value: o, Label: o })), SelectedIndex: p.number("Selected"), Enabled: p.flag("Enabled") }));
 		},
 	})
 	.Register({
@@ -451,62 +451,62 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Props: [...Range(50), Prop("Marquee", "Marquee", PropKind.Boolean, false), { ...Prop("Variant", "Variant (boot: the XP start-up capsule)", PropKind.Choice, "default"), Choices: ["default", "boot"] }],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new ProgressBarController({ Min: p.number("Min"), Max: p.number("Max"), Value: p.number("Value"), Marquee: p.flag("Marquee"), Variant: p.text("Variant") }));
+			return UseControl(new CSProgressBarController({ Min: p.number("Min"), Max: p.number("Max"), Value: p.number("Value"), Marquee: p.flag("Marquee"), Variant: p.text("Variant") }));
 		},
 	})
 	.Register({ Type: WidgetType.Toast, Label: "Toast", Container: false, Size: [320, 200], Events: [], Props: [], Component: Control(WinToast), CreateController: () => UseControl(new ToastController()) })
 	.Register({
 		Type: WidgetType.DevConsole, Label: "Developer console", Group: "Developer", Container: false, Size: [800, 500], Events: ["submit", "close"], Props: [],
-		Component: Control(WinDevConsole), CreateController: () => UseControl(new DevConsoleController()),
+		Component: Control(WinDevConsole), CreateController: () => UseControl(new CSDevConsoleController()),
 	})
 	.Register({
 		Type: WidgetType.StatOverlay, Label: "Stat overlay", Group: "Developer", Container: false, Size: [800, 500], Events: [], Props: [],
-		Component: Control(WinStatOverlay), CreateController: () => UseControl(new StatOverlayController()),
+		Component: Control(WinStatOverlay), CreateController: () => UseControl(new CSStatOverlayController()),
 	})
 	.Register({
 		Type: WidgetType.FrameTrack, Label: "Frames track", Group: "Profiler", Container: false, Size: [800, 80], Events: ["select"], Props: [],
-		Component: Control(WinFrameTrack), CreateController: () => UseControl(new FrameTrackController()),
+		Component: Control(WinFrameTrack), CreateController: () => UseControl(new CSFrameTrackController()),
 	})
 	.Register({
 		Type: WidgetType.TimingView, Label: "Timing view", Group: "Profiler", Container: false, Size: [800, 400], Events: ["select", "view"], Props: [],
-		Component: Control(WinTimingView), CreateController: () => UseControl(new TimingViewController()),
+		Component: Control(WinTimingView), CreateController: () => UseControl(new CSTimingViewController()),
 	})
 	.Register({
 		Type: WidgetType.LineChart, Label: "Line chart", Group: "Profiler", Container: false, Size: [600, 180], Events: [], Props: [],
-		Component: Control(WinLineChart), CreateController: () => UseControl(new LineChartController()),
+		Component: Control(WinLineChart), CreateController: () => UseControl(new CSLineChartController()),
 	})
 	.Register({
 		Type: WidgetType.Slider, Label: "Slider", Container: false, Size: [160, 30], Events: ["change"], Component: Control(WinSlider),
 		Props: [...Range(50), Prop("Step", "Step", PropKind.Number, 1), Enabled],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new SliderController({ Min: p.number("Min"), Max: p.number("Max"), Step: p.number("Step"), Value: p.number("Value"), Enabled: p.flag("Enabled") }));
+			return UseControl(new CSSliderController({ Min: p.number("Min"), Max: p.number("Max"), Step: p.number("Step"), Value: p.number("Value"), Enabled: p.flag("Enabled") }));
 		},
 	})
 	.Register({
 		Type: WidgetType.Joystick, Label: "Stick (touch)", Container: false, Size: [140, 140], Events: ["move", "release"], Component: Control(WinJoystick),
 		Props: [Prop("DeadZone", "Dead zone (0..1)", PropKind.Number, 0.1), Enabled],
-		CreateController: (node) => UseControl(new JoystickController({ DeadZone: P(node).number("DeadZone"), Enabled: P(node).flag("Enabled") })),
+		CreateController: (node) => UseControl(new CSJoystickController({ DeadZone: P(node).number("DeadZone"), Enabled: P(node).flag("Enabled") })),
 	})
 	.Register({
 		Type: WidgetType.GameButton, Label: "Game button (touch)", Container: false, Size: [72, 72], Events: ["press", "release", "click"], Component: Control(WinGameButton),
 		Props: [Text("A"), Enabled],
-		CreateController: (node) => UseControl(new GameButtonController({ Label: P(node).text("Text"), Enabled: P(node).flag("Enabled") })),
+		CreateController: (node) => UseControl(new CSGameButtonController({ Label: P(node).text("Text"), Enabled: P(node).flag("Enabled") })),
 	})
 	.Register({
 		Type: WidgetType.ListBox, Label: "List box", Container: false, Size: [180, 120], Events: ["selection-change", "activate"], Component: ListBoxView,
 		Props: [Prop("FitContent", "Fit contents (wrap text and grow)", PropKind.Boolean, false), Prop("Header", "Header", PropKind.Text, "Name"), Prop("Items", "Items", PropKind.Lines, ["Item 1", "Item 2", "Item 3"]), Enabled],
-		CreateController: (node) => UseControl(new ListViewController({ Items: P(node).lines("Items").map((item) => ({ text: item })), SelectionMode: ESelectionMode.Single, Enabled: P(node).flag("Enabled") })),
+		CreateController: (node) => UseControl(new CSListViewController({ Items: P(node).lines("Items").map((item) => ({ text: item })), SelectionMode: ESelectionMode.Single, Enabled: P(node).flag("Enabled") })),
 	})
 	.Register({
 		Type: WidgetType.StatusBar, Label: "Status bar", Container: false, Size: [300, 22], Events: [], Component: Control(WinStatusBar),
 		Props: [Prop("Panels", "Panels", PropKind.Lines, ["Ready"])],
-		CreateController: (node) => UseControl(new StatusBarController({ Panels: P(node).lines("Panels").map((panel) => ({ Text: panel })) })),
+		CreateController: (node) => UseControl(new CSStatusBarController({ Panels: P(node).lines("Panels").map((panel) => ({ Text: panel })) })),
 	})
 	.Register({
 		Type: WidgetType.MenuBar, Label: "Menu bar", Container: false, Size: [320, 28], Events: ["invoke", "open-change", "check-change"],
 		Props: [], Component: Control(WinMenuBar),
-		CreateController: () => UseControl(new MenuController({ Items: [] })),
+		CreateController: () => UseControl(new CSMenuController({ Items: [] })),
 	});
 
 //#endregion
@@ -526,7 +526,7 @@ BuiltInWidgets.Register({
 	Type: WidgetType.SolutionTree, Label: "Solution tree", Container: false, Size: [240, 320], Component: Control(WinSolutionTree),
 	Events: ["selection-change", "activate", "rename", "delete", "copy", "cut", "paste", "move", "drop-copy", "undo", "redo", "context-menu", "expand-change"],
 	Props: [Enabled, Prop("Nodes", "Nodes (JSON: Id, Label, Kind, Children)", PropKind.Json, SampleSolution as unknown as PropValue), Prop("RowHeight", "Row height, px", PropKind.Number, 22)],
-	CreateController: (node) => UseControl(new SolutionTreeController({
+	CreateController: (node) => UseControl(new CSSolutionTreeController({
 		Nodes: node.Props["Nodes"] as unknown as FSolutionTreeNode[], Expanded: ["s", "p:main"], RowHeight: P(node).number("RowHeight"), Enabled: P(node).flag("Enabled"),
 	})),
 });
@@ -545,7 +545,7 @@ BuiltInWidgets.Register({
 		Enabled, Prop("Columns", "Columns (JSON: Key, Label, Width, Editable, Multiline)", PropKind.Json, SampleColumns as unknown as PropValue),
 		Prop("RowHeight", "Row height, px", PropKind.Number, 24), Prop("AllowAdd", "A last row that adds a row", PropKind.Boolean, true),
 	],
-	CreateController: (node) => UseControl(new DataGridController({
+	CreateController: (node) => UseControl(new CSDataGridController({
 		Columns: node.Props["Columns"] as unknown as FDataGridColumn[], Rows: [], RowHeight: P(node).number("RowHeight"), AllowAdd: P(node).flag("AllowAdd"), Enabled: P(node).flag("Enabled"),
 	})),
 });

@@ -84,3 +84,5 @@ export type { FSliderEvents as SliderEvents };
 
 /** @deprecated Use FSliderOptions. */
 export type { FSliderOptions as SliderOptions };
+
+export { SliderController as CSSliderController };

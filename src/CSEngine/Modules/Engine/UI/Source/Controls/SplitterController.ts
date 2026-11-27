@@ -89,3 +89,5 @@ export type { FSplitterEvents as SplitterEvents };
 
 /** @deprecated Use FSplitterOptions. */
 export type { FSplitterOptions as SplitterOptions };
+
+export { SplitterController as CSSplitterController };

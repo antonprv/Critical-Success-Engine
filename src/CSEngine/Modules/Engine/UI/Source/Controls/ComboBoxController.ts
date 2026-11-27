@@ -122,3 +122,5 @@ export type { TComboBoxOptions as ComboBoxOptions };
 
 /** @deprecated Use TComboBoxEvents. */
 export type { TComboBoxEvents as ComboBoxEvents };
+
+export { ComboBoxController as CSComboBoxController };

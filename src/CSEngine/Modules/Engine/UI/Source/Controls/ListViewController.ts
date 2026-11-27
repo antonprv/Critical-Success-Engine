@@ -209,3 +209,5 @@ export { ESelectionMode as SelectionMode };
 
 /** @deprecated Use ESortDirection. */
 export { ESortDirection as SortDirection };
+
+export { ListViewController as CSListViewController };

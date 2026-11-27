@@ -3,12 +3,29 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import { CSGameButtonController, GameButtonController } from "../Source/Controls/GameButtonController";
+import { CSJoystickController, JoystickController } from "../Source/Controls/JoystickController";
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
 	it("exports the same script constructors under the established and canonical names", () => {
 		expect(Ui.CSUiScript).toBe(Ui.UiScript);
 		expect(Ui.CSUiScriptRegistry).toBe(Ui.UiScriptRegistry);
+	});
+
+	it("exposes the same control constructors under both sets of names", () => {
+		for (const name of [
+			"ButtonController", "CheckBoxController", "ComboBoxController", "DataGridController",
+			"DevConsoleController", "FrameTrackController",
+			"LabelController", "LineChartController", "ListViewController", "MenuController",
+			"MessageBoxController", "ProgressBarController", "RadioGroupController", "ScrollBarController",
+			"SliderController", "SolutionTreeController", "SpinnerController", "SplitController",
+			"SplitterController", "StatOverlayController", "StatusBarController", "TabsController",
+			"TabSelectingEvent", "TextBoxController", "TimingViewController", "ToolbarController",
+			"TooltipController", "TreeViewController", "WindowController", "WindowManager",
+		] as const) expect(Reflect.get(Ui, `CS${name}`), name).toBe(Ui[name]);
+		expect(CSGameButtonController).toBe(GameButtonController);
+		expect(CSJoystickController).toBe(JoystickController);
 	});
 
 	it("exposes what games, generated code and editor modules build on", () => {

@@ -40,3 +40,5 @@ export type { FStatPanel as StatPanel };
 
 /** @deprecated Use FStatRow. */
 export type { FStatRow as StatRow };
+
+export { StatOverlayController as CSStatOverlayController };

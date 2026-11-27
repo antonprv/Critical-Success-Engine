@@ -96,3 +96,5 @@ export type { FJoystickEvents as JoystickEvents };
 
 /** @deprecated Use FJoystickOptions. */
 export type { FJoystickOptions as JoystickOptions };
+
+export { JoystickController as CSJoystickController };

@@ -199,3 +199,5 @@ export type { FDevConsoleCompletion as DevConsoleCompletion };
 
 /** @deprecated Use FDevConsoleMode. */
 export type { FDevConsoleMode as DevConsoleMode };
+
+export { DevConsoleController as CSDevConsoleController };

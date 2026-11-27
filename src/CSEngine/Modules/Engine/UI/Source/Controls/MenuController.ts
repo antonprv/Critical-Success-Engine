@@ -198,3 +198,5 @@ export type { FMenuOptions as MenuOptions };
 
 /** @deprecated Use FMenuItem. */
 export type { FMenuItem as MenuItem };
+
+export { MenuController as CSMenuController };

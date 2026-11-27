@@ -95,3 +95,5 @@ export type { FProgressBarOptions as ProgressBarOptions };
 
 /** @deprecated Use EProgressState. */
 export { EProgressState as ProgressState };
+
+export { ProgressBarController as CSProgressBarController };

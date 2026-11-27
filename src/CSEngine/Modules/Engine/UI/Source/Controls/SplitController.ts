@@ -71,3 +71,5 @@ export type { FSplitEvents as SplitEvents };
 
 /** @deprecated Use FSplitAxis. */
 export type { FSplitAxis as SplitAxis };
+
+export { SplitController as CSSplitController };

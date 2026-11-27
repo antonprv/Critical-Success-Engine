@@ -383,3 +383,9 @@ export type { FTimingTrack as TimingTrack };
 
 /** @deprecated Use FTrackFrame. */
 export type { FTrackFrame as TrackFrame };
+
+export { FrameTrackController as CSFrameTrackController };
+
+export { TimingViewController as CSTimingViewController };
+
+export { LineChartController as CSLineChartController };

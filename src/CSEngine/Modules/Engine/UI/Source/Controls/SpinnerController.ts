@@ -88,3 +88,5 @@ export type { FSpinnerEvents as SpinnerEvents };
 
 /** @deprecated Use FSpinnerOptions. */
 export type { FSpinnerOptions as SpinnerOptions };
+
+export { SpinnerController as CSSpinnerController };

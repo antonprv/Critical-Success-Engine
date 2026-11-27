@@ -65,3 +65,5 @@ export type { FCheckBoxOptions as CheckBoxOptions };
 
 /** @deprecated Use ECheckState. */
 export { ECheckState as CheckState };
+
+export { CheckBoxController as CSCheckBoxController };

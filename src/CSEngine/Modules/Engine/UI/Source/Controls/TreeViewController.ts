@@ -157,3 +157,5 @@ export type { FTreeNode as TreeNode };
 
 /** @deprecated Use FVisibleTreeNode. */
 export type { FVisibleTreeNode as VisibleTreeNode };
+
+export { TreeViewController as CSTreeViewController };

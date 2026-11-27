@@ -93,3 +93,5 @@ export type { FWindowManagerEvents as WindowManagerEvents };
 
 /** @deprecated Use FWindowManagerOptions. */
 export type { FWindowManagerOptions as WindowManagerOptions };
+
+export { WindowManager as CSWindowManager };

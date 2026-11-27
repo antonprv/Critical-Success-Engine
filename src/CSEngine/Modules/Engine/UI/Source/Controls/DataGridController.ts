@@ -375,3 +375,5 @@ export type { FDataGridRow as DataGridRow };
 
 /** @deprecated Use ESortOrder. */
 export { ESortOrder as SortOrder };
+
+export { DataGridController as CSDataGridController };

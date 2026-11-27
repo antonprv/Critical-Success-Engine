@@ -50,3 +50,5 @@ export type { FGameButtonEvents as GameButtonEvents };
 
 /** @deprecated Use FGameButtonOptions. */
 export type { FGameButtonOptions as GameButtonOptions };
+
+export { GameButtonController as CSGameButtonController };

@@ -74,3 +74,5 @@ export type { FToolbarOptions as ToolbarOptions };
 
 /** @deprecated Use FToolbarButton. */
 export type { FToolbarButton as ToolbarButton };
+
+export { ToolbarController as CSToolbarController };
