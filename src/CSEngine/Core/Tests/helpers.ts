@@ -6,7 +6,7 @@ import { Component } from "../Source/Engine/Core/Component";
 import { DataStream } from "@cse/datastream";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import type { Entity } from "../Source/Engine/Core/Entity";
-import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
+import { CSEntityWorld } from "../Source/Engine/Core/EntityWorld";
 
 /**
  * An EntityWorld wired to a bare engine object - enough for entities and
@@ -14,15 +14,15 @@ import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
  */
 export function MakeWorld( extra: Partial<IEngineContext> = {} ): {
 	engine: IEngineContext;
-	world: EntityWorld;
+	world: CSEntityWorld;
 } {
 	// every world has a DataStream and no C# scripts, unless the test says
 	const engine = {
 		Stream: new DataStream(), Scripts: null, Container: null, ...extra,
 	} as {
-		World?: EntityWorld;
+		World?: CSEntityWorld;
 	} & Partial<IEngineContext>;
-	const world = new EntityWorld( engine as IEngineContext );
+	const world = new CSEntityWorld( engine as IEngineContext );
 	engine.World = world;
 	return { engine: engine as IEngineContext, world };
 }

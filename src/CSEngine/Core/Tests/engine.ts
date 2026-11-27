@@ -15,7 +15,7 @@ import type {
 	IEngineContext,
 	FTimeInfo,
 } from "../Source/Engine/Core/EngineContext";
-import type { EntityWorld } from "../Source/Engine/Core/EntityWorld";
+import type { CSEntityWorld } from "../Source/Engine/Core/EntityWorld";
 import { CSAudioService } from "../Source/Engine/Services/AudioService";
 import { CSInputService } from "../Source/Engine/Services/InputService";
 import { CSPhysicsService } from "../Source/Engine/Services/PhysicsService";
@@ -145,7 +145,7 @@ export function MakeEngine() {
 	let physicsSeen = 0;
 
 	return {
-		engine: engine as IEngineContext, world: world as EntityWorld, ports,
+		engine: engine as IEngineContext, world: world as CSEntityWorld, ports,
 		time, scenes, physics, input,
 
 		/**

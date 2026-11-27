@@ -12,7 +12,7 @@ import {
 	DefaultCoordinateVersion,
 	type FEntityManifest,
 } from "./EntityManifest";
-import type { EntityWorld } from "./EntityWorld";
+import type { CSEntityWorld } from "./EntityWorld";
 
 export interface FEntityPoolOptions {
 	/**
@@ -43,7 +43,7 @@ export class CSEntityPool {
 	private readonly _maxSize: number;
 
 	public constructor(
-		private readonly _world: EntityWorld,
+		private readonly _world: CSEntityWorld,
 		private readonly _build: () => FEntityManifest,
 		options: FEntityPoolOptions = {},
 	) {

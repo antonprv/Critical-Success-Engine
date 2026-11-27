@@ -10,7 +10,7 @@ import {
 import * as Layers from "../Source/Engine/Core/CollisionLayer";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
+import { CSEntityWorld } from "../Source/Engine/Core/EntityWorld";
 import { MeshForShape, Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { CSSyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { Transform } from "../Source/Engine/Core/Transform";
@@ -19,9 +19,9 @@ import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { EPhysShape, ERendMesh } from "../Source/Workers/Common/CommonEnums";
 
-function CreateWorld(): EntityWorld {
-	const context = {} as { World?: EntityWorld; };
-	const world = new EntityWorld( context as IEngineContext );
+function CreateWorld(): CSEntityWorld {
+	const context = {} as { World?: CSEntityWorld; };
+	const world = new CSEntityWorld( context as IEngineContext );
 	context.World = world;
 	return world;
 }
@@ -416,8 +416,8 @@ describe( "EntityWorld", () => {
 				}
 			}
 
-			const context = {} as { World?: EntityWorld; };
-			const world = new EntityWorld( context as IEngineContext );
+			const context = {} as { World?: CSEntityWorld; };
+			const world = new CSEntityWorld( context as IEngineContext );
 			context.World = world;
 			world.Spawn( Ent( "Parent", [Comp( Spawner )] ) );
 			world.FlushLifecycle();
@@ -716,4 +716,9 @@ describe( "SceneRegistry", () => {
 				.toThrow( /already registered/ );
 		},
 	);
+} );
+
+it( "preserves the legacy entity world constructor", async () => {
+	const api = await import( "../Source/Engine/Core/EntityWorld" );
+	expect( api.EntityWorld ).toBe( api.CSEntityWorld );
 } );

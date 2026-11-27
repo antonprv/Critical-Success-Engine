@@ -5,7 +5,7 @@ import { BufferPool } from "../../Workers/Common/BufferPool";
 import {
 	CAMERA_STRIDE, TRANSFORM_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
-import type { EntityWorld } from "../Core/EntityWorld";
+import type { CSEntityWorld } from "../Core/EntityWorld";
 import { PoseStride } from "../Core/TransformStore";
 import type { CSRenderService } from "../Services/RenderService";
 import type { CSSdfService } from "../Services/SdfService";
@@ -25,7 +25,7 @@ const FrameBytes = 64 * TRANSFORM_STRIDE * 8;
 /** Writes pose deltas and sends frames over the render service. */
 export class CSGameRenderFrames {
 	public constructor(
-		private readonly _world: EntityWorld,
+		private readonly _world: CSEntityWorld,
 		private readonly _render: CSRenderService,
 		private readonly _sdf: CSSdfService,
 	) {

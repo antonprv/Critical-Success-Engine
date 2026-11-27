@@ -57,7 +57,7 @@ function HasHook( component: Component, hook: number ): boolean {
  * components in manifest order. Spawns and destroys during a pass take effect
  * after it, so no hook sees the collection change.
  */
-export class EntityWorld {
+export class CSEntityWorld {
 	private readonly _engine: IEngineContext;
 
 	private readonly _byId = new Map<number, Entity>();
@@ -272,7 +272,7 @@ export class EntityWorld {
 					continue;
 				}
 				component._awoken = true;
-				EntityWorld.RunInternal( component, "Awake", ( c ) => c.Awake() );
+				CSEntityWorld.RunInternal( component, "Awake", ( c ) => c.Awake() );
 			}
 
 			while ( this._startQueue.length > 0
@@ -284,7 +284,7 @@ export class EntityWorld {
 				}
 				component._started = true;
 				this._hooked.fill( null );
-				EntityWorld.RunInternal( component, "Start", ( c ) => c.Start() );
+				CSEntityWorld.RunInternal( component, "Start", ( c ) => c.Start() );
 			}
 		}
 	}
@@ -329,7 +329,7 @@ export class EntityWorld {
 	private TeardownInternal( entity: Entity ): void {
 		for ( const component of entity.Components ) {
 			if ( component._awoken ) {
-				EntityWorld.RunInternal(
+				CSEntityWorld.RunInternal(
 					component,
 					"OnDestroy",
 					( c ) => c.OnDestroy(),
@@ -357,7 +357,7 @@ export class EntityWorld {
 			if ( !entity.Active || entity.IsDestroyed || !component.Enabled ) {
 				continue;
 			}
-			EntityWorld.RunInternal( component, name, hook );
+			CSEntityWorld.RunInternal( component, name, hook );
 		}
 	}
 
@@ -407,10 +407,10 @@ export class EntityWorld {
 				continue;
 			}
 			if ( entity.Active ) {
-				EntityWorld.RunInternal( component, "OnEnable", ( c ) => c.OnEnable() );
+				CSEntityWorld.RunInternal( component, "OnEnable", ( c ) => c.OnEnable() );
 			}
 			else {
-				EntityWorld.RunInternal(
+				CSEntityWorld.RunInternal(
 					component,
 					"OnDisable",
 					( c ) => c.OnDisable(),
@@ -429,8 +429,8 @@ export class EntityWorld {
 		entered: boolean,
 		isTrigger: boolean,
 	): void {
-		EntityWorld.NotifyOverlapInternal( a, b, entered, isTrigger );
-		EntityWorld.NotifyOverlapInternal( b, a, entered, isTrigger );
+		CSEntityWorld.NotifyOverlapInternal( a, b, entered, isTrigger );
+		CSEntityWorld.NotifyOverlapInternal( b, a, entered, isTrigger );
 	}
 
 	private static NotifyOverlapInternal(
@@ -447,7 +447,7 @@ export class EntityWorld {
 				continue;
 			}
 			if ( isTrigger ) {
-				EntityWorld.RunInternal(
+				CSEntityWorld.RunInternal(
 					component,
 					entered ? "OnTriggerEnter" : "OnTriggerExit",
 					( c ) => ( entered
@@ -455,7 +455,7 @@ export class EntityWorld {
 						: c.OnTriggerExit( other ) ),
 				);
 			} else {
-				EntityWorld.RunInternal(
+				CSEntityWorld.RunInternal(
 					component,
 					entered ? "OnCollisionEnter" : "OnCollisionExit",
 					( c ) => ( entered
@@ -490,3 +490,6 @@ export class EntityWorld {
 
 	//#endregion
 }
+
+/** @deprecated Use CSEntityWorld. */
+export { CSEntityWorld as EntityWorld };

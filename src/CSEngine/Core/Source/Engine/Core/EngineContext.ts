@@ -15,7 +15,7 @@ import type { CSSdfService } from "../Services/SdfService";
 import type { CSRenderService } from "../Services/RenderService";
 import type { CSUiService } from "../Services/UiService";
 import type { SceneManager } from "../Scenes/SceneManager";
-import type { EntityWorld } from "./EntityWorld";
+import type { CSEntityWorld } from "./EntityWorld";
 
 export interface FTimeInfo {
 	/** Seconds of the last rendered frame. */
@@ -40,7 +40,7 @@ export interface FTimeInfo {
  * of services (no globals, no singletons) so tests can assemble their own.
  */
 export interface IEngineContext {
-	readonly World: EntityWorld;
+	readonly World: CSEntityWorld;
 	readonly Physics: CSPhysicsService;
 	/** The scene's SDF world: edits made in play, raycasts, distances. */
 	readonly Sdf: CSSdfService;

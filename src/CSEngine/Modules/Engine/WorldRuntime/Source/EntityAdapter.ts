@@ -3,7 +3,7 @@ import type {
 	FSceneManifest,
 } from "../../../../Core/Source/Engine/Core/EntityManifest.ts";
 import type {
-	EntityWorld,
+	CSEntityWorld,
 } from "../../../../Core/Source/Engine/Core/EntityWorld.ts";
 import { Quat } from "../../../../Core/Source/Engine/Math/Quat.ts";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3.ts";
@@ -72,7 +72,7 @@ export function CreateWorldEntityPlacement(
  * Spawn authored entities in an existing ECS world at a game-logic boundary.
  */
 export function CreateWorldEntityActivator(
-	world: EntityWorld,
+	world: CSEntityWorld,
 	resolveScene: ( sceneId: string ) => FSceneManifest | undefined,
 	readPosition?: IWorldEntityPositionReader,
 ): TWorldInstanceActivator<FWorldEntityInstance> {

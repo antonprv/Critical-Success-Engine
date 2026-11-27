@@ -24,7 +24,7 @@ import type {
 	FMainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
 import type { IEngineContext, FTimeInfo } from "../Core/EngineContext";
-import { EntityWorld } from "../Core/EntityWorld";
+import { CSEntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import { CSMapLoader, type FMapAsset } from "../Scenes/CSMapLoader";
@@ -91,7 +91,7 @@ export class CSGameLogicRuntime {
 
 	private readonly _time: FTimeInfo;
 
-	private readonly _world: EntityWorld;
+	private readonly _world: CSEntityWorld;
 
 	private readonly _renderFrames: CSGameRenderFrames;
 
@@ -226,7 +226,7 @@ export class CSGameLogicRuntime {
 				),
 			} ),
 		} as Omit<IEngineContext, "World" | "Scripts" | "Container"> & {
-			World?: EntityWorld;
+			World?: CSEntityWorld;
 		};
 		Object.defineProperty( context, "Scripts", {
 			enumerable: true,
@@ -239,7 +239,7 @@ export class CSGameLogicRuntime {
 			get: () => this._containers.Current,
 		} );
 
-		this._world = new EntityWorld( context as IEngineContext );
+		this._world = new CSEntityWorld( context as IEngineContext );
 		if ( PhysicsPart && ports.physics ) {
 			ConnectPhysicsRenderBindings(
 				this._physics,

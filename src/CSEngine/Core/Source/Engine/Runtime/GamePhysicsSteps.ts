@@ -3,7 +3,7 @@
 
 import { EPhysObjectKind } from "../../Workers/Common/CommonEnums";
 import type { FTimeInfo } from "../Core/EngineContext";
-import type { EntityWorld } from "../Core/EntityWorld";
+import type { CSEntityWorld } from "../Core/EntityWorld";
 import { CSPhysicsStepClock } from "../Core/PhysicsStepClock";
 import type { CSInputService } from "../Services/InputService";
 import type { FOverlapEventData, CSPhysicsService } from "../Services/PhysicsService";
@@ -16,7 +16,7 @@ export class CSGamePhysicsSteps {
 
 	public constructor(
 		private readonly _time: FTimeInfo,
-		private readonly _world: EntityWorld,
+		private readonly _world: CSEntityWorld,
 		private readonly _physics: CSPhysicsService,
 		private readonly _input: CSInputService,
 		private readonly _isLoading: () => boolean,

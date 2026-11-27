@@ -3,7 +3,7 @@
 
 import { Contract } from "@cse/di";
 import type { CSDataStream } from "@cse/datastream";
-import type { EntityWorld } from "../Core/EntityWorld";
+import type { CSEntityWorld } from "../Core/EntityWorld";
 import type { FTimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SceneManager } from "../Scenes/SceneManager";
@@ -61,7 +61,7 @@ export type IMapLoader = Pick<CSMapLoader, "Load">;
 export const IMapLoader = Contract<IMapLoader>( "IMapLoader" );
 
 /** The entities (EntityWorld). */
-export type IWorld = TPublicOf<EntityWorld>;
+export type IWorld = TPublicOf<CSEntityWorld>;
 export const IWorld = Contract<IWorld>( "IWorld" );
 
 /** Frame and step times. */
