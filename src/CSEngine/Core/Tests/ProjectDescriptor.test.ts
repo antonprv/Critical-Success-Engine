@@ -8,21 +8,25 @@ import {
 	ModuleType,
 } from "../Source/Engine/Modules/ModuleManager";
 import {
+	EProjectGenre,
+	EProjectKind,
 	Genre,
 	Genres,
 	ParseProject,
 	ProjectFileVersion,
+	ProjectKind,
 	SerializeProject,
 	ToFriendlyName,
 	type CseProject,
 } from "../Source/Engine/Projects/ProjectDescriptor";
+import * as Descriptor from "../Source/Engine/Projects/ProjectDescriptor";
 
 const Valid = (): CseProject => ( {
 	FileVersion: ProjectFileVersion,
 	Name: "Starfall",
 	Description: "A first person shooter",
 	Template: "FirstPerson",
-	Genre: Genre.FirstPerson,
+	Genre: EProjectGenre.FirstPerson,
 	Modules: [
 		{
 			Name: "Starfall",
@@ -46,18 +50,38 @@ const Valid = (): CseProject => ( {
 } );
 
 describe( "project descriptors (.cseproject)", () => {
+	it( "exports canonical enum names and legacy aliases", () => {
+		expect( Descriptor ).toHaveProperty( "EProjectGenre" );
+		expect( Descriptor ).toHaveProperty( "EProjectKind" );
+		expect( Descriptor ).toHaveProperty(
+			"EProjectGenre.FirstPerson", Genre.FirstPerson,
+		);
+		expect( Descriptor ).toHaveProperty(
+			"EProjectKind.Program", ProjectKind.Program,
+		);
+		const project = ParseProject( JSON.stringify( {
+			...Valid(), Genre: "Application", Kind: "Program",
+		} ) );
+		expect( project ).toMatchObject( {
+			Genre: EProjectGenre.Application, Kind: EProjectKind.Program,
+		} );
+		expect( JSON.parse( SerializeProject( project ) ) ).toMatchObject( {
+			Genre: "Application", Kind: "Program",
+		} );
+	} );
+
 	it( "round-trip through text; genres cover the templates", () => {
 		expect( ParseProject( SerializeProject( Valid() ) ) )
 			.toEqual( Valid() );
 		expect( Genres )
 			.toEqual(
 				[
-					Genre.Blank,
-					Genre.FirstPerson,
-					Genre.ThirdPerson,
-					Genre.TopDown,
-					Genre.Collectathon,
-					Genre.Application,
+					EProjectGenre.Blank,
+					EProjectGenre.FirstPerson,
+					EProjectGenre.ThirdPerson,
+					EProjectGenre.TopDown,
+					EProjectGenre.Collectathon,
+					EProjectGenre.Application,
 				],
 			);
 		expect( SerializeProject( Valid() ) )
@@ -95,7 +119,7 @@ describe( "project descriptors (.cseproject)", () => {
 		);
 		expect( minimal ).toEqual( {
 			FileVersion: 1, Name: "Tiny", Description: "", Template: "",
-			Genre: Genre.Blank,
+			Genre: EProjectGenre.Blank,
 			Modules: [
 				{
 					Name: "Tiny",

@@ -15,9 +15,9 @@ import { dirname, extname, join, resolve } from "node:path";
 import {
 	Genres,
 	ParseProject,
-	ProjectKind,
+	EProjectKind,
 	SerializeProject,
-	type Genre,
+	type EProjectGenre,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 
 /**
@@ -48,9 +48,9 @@ export interface TemplateInfo {
 	Name: string;
 	Title: string;
 	Description: string;
-	Genre: Genre;
+	Genre: EProjectGenre;
 	/** A game's template or a program's (S6-14: desktop only, no engine). */
-	Kind: ProjectKind;
+	Kind: EProjectKind;
 	Order: number;
 	Directory: string;
 }
@@ -252,16 +252,17 @@ export function ListTemplates( templatesDirectory: string ): TemplateInfo[] {
 		} catch {
 			continue;
 		}
-		if ( !IsObject( raw ) || !Genres.includes( raw["Genre"] as Genre ) ) {
+		if ( !IsObject( raw )
+			|| !Genres.includes( raw["Genre"] as EProjectGenre ) ) {
 			continue;
 		}
 		templates.push( {
 			Name: String( raw["Name"] ), Title: String( raw["Title"] ),
 			Description: String( raw["Description"] ?? "" ),
-			Genre: raw["Genre"] as Genre,
-			Kind: raw["Kind"] === ProjectKind.Program
-				? ProjectKind.Program
-				: ProjectKind.Game,
+			Genre: raw["Genre"] as EProjectGenre,
+			Kind: raw["Kind"] === EProjectKind.Program
+				? EProjectKind.Program
+				: EProjectKind.Game,
 			Order: typeof raw["Order"] === "number" ? raw["Order"] : 100,
 			Directory: join( templatesDirectory, name ),
 		} );

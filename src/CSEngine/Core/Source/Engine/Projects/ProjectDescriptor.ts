@@ -18,7 +18,7 @@ import type { PluginReference } from "../Modules/Plugins.ts";
 export const ProjectFileVersion = 1;
 
 /** What kind of game a project starts as: each genre has a template. */
-export const enum Genre {
+export const enum EProjectGenre {
 	Blank = "Blank",
 	FirstPerson = "FirstPerson",
 	ThirdPerson = "ThirdPerson",
@@ -32,18 +32,24 @@ export const enum Genre {
  * A game (the engine runs it) or a program (S6-14): an application with no
  * engine, only UI documents and its Program.ts, built for the desktop only.
  */
-export const enum ProjectKind {
+export const enum EProjectKind {
 	Game = "Game",
 	Program = "Program",
 }
 
-export const Genres: readonly Genre[] = [
-	Genre.Blank,
-	Genre.FirstPerson,
-	Genre.ThirdPerson,
-	Genre.TopDown,
-	Genre.Collectathon,
-	Genre.Application,
+/** @deprecated Use EProjectGenre. */
+export { EProjectGenre as Genre };
+
+/** @deprecated Use EProjectKind. */
+export { EProjectKind as ProjectKind };
+
+export const Genres: readonly EProjectGenre[] = [
+	EProjectGenre.Blank,
+	EProjectGenre.FirstPerson,
+	EProjectGenre.ThirdPerson,
+	EProjectGenre.TopDown,
+	EProjectGenre.Collectathon,
+	EProjectGenre.Application,
 ];
 
 /**
@@ -79,8 +85,8 @@ export interface CseProject {
 	/** The template it was created from ("" when made by hand). */
 	Template: string;
 	/** A program, not a game (absent: a game). */
-	Kind?: ProjectKind;
-	Genre: Genre;
+	Kind?: EProjectKind;
+	Genre: EProjectGenre;
 	Modules: ProjectModule[];
 	Plugins: PluginReference[];
 	/**
@@ -257,14 +263,14 @@ export function ParseProject( text: string ): CseProject {
 				+ "_; not starting with a digit)",
 		);
 	}
-	const genre = record["Genre"] ?? Genre.Blank;
-	const kind = record["Kind"] ?? ProjectKind.Game;
+	const genre = record["Genre"] ?? EProjectGenre.Blank;
+	const kind = record["Kind"] ?? EProjectKind.Game;
 
-	if ( kind !== ProjectKind.Game && kind !== ProjectKind.Program ) {
+	if ( kind !== EProjectKind.Game && kind !== EProjectKind.Program ) {
 		throw new ProjectError( `unknown Kind "${ String( kind ) }"` );
 	}
 
-	if ( !Genres.includes( genre as Genre ) ) {
+	if ( !Genres.includes( genre as EProjectGenre ) ) {
 		throw new ProjectError( `unknown Genre "${ String( genre ) }"` );
 	}
 	if ( record["Modules"] !== undefined
@@ -297,9 +303,9 @@ export function ParseProject( text: string ): CseProject {
 		Template: typeof record["Template"] === "string"
 			? record["Template"]
 			: "",
-		Genre: genre as Genre,
-		...( kind === ProjectKind.Program
-			? { Kind: ProjectKind.Program }
+		Genre: genre as EProjectGenre,
+		...( kind === EProjectKind.Program
+			? { Kind: EProjectKind.Program }
 			: {} ),
 		Modules: modules,
 		Plugins: ( Array.isArray( record["Plugins"] )

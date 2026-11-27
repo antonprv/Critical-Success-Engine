@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { ParseProject, ProjectKind } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
+import { EProjectKind, ParseProject } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { type FPackageOptions } from "./Packager";
 import { CSProjectDevServers } from "./ProjectDevServers";
 import { CSProjectStaticServers } from "./ProjectStaticServer";
@@ -110,7 +110,7 @@ export class CSProjectRunner {
 		if (!statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Error("The project file does not exist or is not a file");
 		if (extname(file) !== ".cseproject") throw new Error("Select a .cseproject file to preview the game");
 		const project = ParseProject(readFileSync(file, "utf8"));
-		if (project.Kind === ProjectKind.Program) throw new Error("A program cannot be used as a game preview");
+		if (project.Kind === EProjectKind.Program) throw new Error("A program cannot be used as a game preview");
 		const url = await this._devServers.Start(file);
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
