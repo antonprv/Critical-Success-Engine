@@ -7,6 +7,7 @@ import type { InspectorRow } from "./InspectorRows";
 import type { SceneHistory } from "./SceneHistory";
 import type { TextComponent, TextEntity, TextScene } from "./SceneText";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 /** Applies component edits from the inspector and records their history. */
 export class SceneComponentEdits {
@@ -20,20 +21,24 @@ export class SceneComponentEdits {
 	public Edit(declared: string, text: string, label: string): string {
 		const value = ParseText(text);
 		if (value === undefined) return `${label} needs a number or text.`;
-		if (this._selected()?.bMapEntity && declared === "MeshRenderer.Preset" && value !== "" && !ResolveMapMesh(value, "")) return "Choose a mesh preset.";
-		if (this._selected()?.bMapEntity && declared === "MeshRenderer.Model" && value !== "" && !ResolveMapMesh("Box", typeof value === "string" ? value : "invalid")) return "Choose a .gltf model in Content.";
-		if (declared === "CMaterial.Color" && (!Array.isArray(value) || value.length !== 3
-			|| !value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 1))) {
-			return "Choose a valid material color.";
-		}
 		const slash = declared.indexOf("/");
 		const head = slash < 0 ? declared : declared.slice(0, slash);
 		const rest = slash < 0 ? [] : declared.slice(slash + 1).split("/");
 		const dot = head.lastIndexOf(".");
 		const type = head.slice(0, dot);
 		const field = head.slice(dot + 1);
-		const component = this._selected()?.Components.find((entry) => entry.Type === type);
-		if (!component) return "That field is not on this entity.";
+		const entity = this._selected();
+		const component = entity?.Components.find((entry) => entry.Type === type);
+		if (!entity || !component) return "That field is not on this entity.";
+		const displayName = DefaultComponentDisplayName(type);
+		if (entity.bMapEntity && component.Kind === "comp" && displayName === "Mesh Renderer") {
+			if (field === "Preset" && value !== "" && !ResolveMapMesh(value, "")) return "Choose a mesh preset.";
+			if (field === "Model" && value !== "" && !ResolveMapMesh("Box", typeof value === "string" ? value : "invalid")) return "Choose a .gltf model in Content.";
+		}
+		if (component.Kind === "comp" && field === "Color" && (type === "CMaterial" || entity.bMapEntity && displayName === "Material")
+			&& (!Array.isArray(value) || value.length !== 3 || !value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 1))) {
+			return "Choose a valid material color.";
+		}
 		if (rest.length > 0) {
 			const root = component.Props[field];
 			if (root === null || typeof root !== "object") return "That field is not on this entity.";
@@ -43,7 +48,7 @@ export class SceneComponentEdits {
 		else WriteAt(component.Props[field] as object, rest, value);
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
 		if (JSON.stringify(before) !== JSON.stringify(after)) {
-			this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
+			this._history.Record({ Kind: "field", Name: entity.Name, Type: type, Declared: declared, Before: before, After: after });
 		}
 		return `${label} set to ${text}`;
 	}

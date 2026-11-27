@@ -4,11 +4,13 @@
 using CSEngine.Bridge;
 using CSEngine.Messaging;
 using System.Numerics;
+using System.Reflection;
 using Xunit;
 
 namespace CSEngine.Scripting.Tests
 {
 	/// <summary>A component written the way a game's script is.</summary>
+	[ShowAs( "Spin Driver" )]
 	public sealed class Spinner : CScriptComponent
 	{
 		public float Speed = 1;
@@ -81,6 +83,13 @@ namespace CSEngine.Scripting.Tests
 	/// <summary>The host the TypeScript runtime drives (Core/Source/Engine/Scripting): commands in, results out.</summary>
 	public class ScriptHostTests
 	{
+		[Fact]
+		public void ComponentDisplayNameKeepsTheManagedClassName()
+		{
+			Assert.Equal( "Spin Driver", typeof( Spinner ).GetCustomAttribute<ShowAsAttribute>()?.Name );
+			Assert.Equal( "Spinner", typeof( Spinner ).Name );
+		}
+
 		private static ScriptHost NewHostInternal()
 		{
 			Spinner.Calls.Clear();

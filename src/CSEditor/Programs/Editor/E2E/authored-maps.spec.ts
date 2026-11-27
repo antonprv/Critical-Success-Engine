@@ -60,6 +60,7 @@ test("opens authored maps through the content browser and saves the active map",
 	await expect(preview).not.toHaveAttribute("src", before!);
 	await page.screenshot({ path: join(evidence!, "editor-map-camera-preview.png") });
 	await arena.click();
+	await expect(page.getByText("Mesh Renderer", { exact: true })).toBeVisible();
 	await page.getByRole("combobox", { name: "Preset" }).selectOption("Box");
 	await page.getByRole("button", { name: "Choose color…" }).click();
 	const color = page.getByRole("dialog", { name: "Choose color" });

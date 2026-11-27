@@ -3,6 +3,7 @@
 
 import type { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import type { TypeBody } from "../ProjectServe";
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export function BuildSceneWidgetProps(
 	session: Pick<EditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "Catalog">,
@@ -20,7 +21,8 @@ export function BuildSceneWidgetProps(
 			rows: JSON.stringify(session.Rows()),
 			catalog: JSON.stringify(session.Catalog.map((kind) => {
 				const source = types.find((entry) => entry.Name === kind.Name && entry.Language === kind.Language);
-				return { Name: kind.Name, Category: source?.Category ?? "Components", Path: source?.Path };
+				const displayName = kind.DisplayName ?? DefaultComponentDisplayName(kind.Name);
+				return { Name: kind.Name, DisplayName: displayName, Category: source?.Category ?? "Components", Path: source?.Path };
 			})),
 		},
 	};

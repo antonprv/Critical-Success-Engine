@@ -324,7 +324,7 @@ function ReadTypeBodies(project, engine, modules: readonly string[]) {
 				if (name === "node_modules" || name.startsWith(".")) continue;
 				const full = join(current, name);
 				if (statSync(full).isDirectory()) walk(full);
-				else if (name.endsWith(language === "csharp" ? ".cs" : ".ts")) {
+				else if (language === "csharp" ? name.endsWith(".cs") : /\.(?:ts|js|mjs|cjs)$/.test(name)) {
 					const path = relative(isProject ? project : engine, full).replaceAll("\\", "/");
 					const category = isProject ? "Project" : path.includes("/") ? path.split("/")[0] : "Engine";
 					const owner = language === "csharp" ? "CSharpScripting" : isProject ? null : ModuleOfFile(full);

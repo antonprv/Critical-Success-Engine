@@ -249,14 +249,22 @@ function ReadLiteral(text: string): Json | null {
 	return null;
 }
 
-export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; Path?: string; Category?: string; Selectable?: boolean; }
+export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; Path?: string; Category?: string; Selectable?: boolean; }
 
 /** One class body per class declaration, so the inspector can read its fields. */
 export function TypeBodies(source: string, language: "ts" | "csharp"): TypeBody[] {
-	const declarations = [...source.matchAll(/^[ \t]*(?:(?:export|default|declare|public|internal|private|protected|sealed|partial|static)\s+)*(?:abstract\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)/gm)];
-	return declarations.map((entry, index) => ({
-		Name: entry[1]!,
-		Language: language,
-		Text: source.slice(entry.index, declarations[index + 1]?.index),
-	}));
+	const declarations = [...source.matchAll(/^((?:[ \t]*(?:@[^\r\n]*|\[[^\r\n]*\])[ \t]*\r?\n)*)[ \t]*(?:(?:export|default|declare|public|internal|private|protected|sealed|partial|static)\s+)*(?:abstract\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)/gm)];
+	return declarations.map((entry, index) => {
+		const attributes = entry[1]!;
+		const name = language === "ts"
+			? attributes.match(/^[ \t]*@ShowAs\s*\(\s*("(?:\\.|[^"\\])*")\s*\)/m)?.[1]
+			: attributes.match(/^[ \t]*\[ShowAs\s*\(\s*("(?:\\.|[^"\\])*")\s*\)\s*\]/m)?.[1];
+		const displayName = name ? ReadLiteral(name) : undefined;
+		return {
+			Name: entry[2]!,
+			Language: language,
+			Text: source.slice(entry.index, declarations[index + 1]?.index),
+			...(typeof displayName === "string" && displayName.trim() ? { DisplayName: displayName.trim() } : {}),
+		};
+	});
 }

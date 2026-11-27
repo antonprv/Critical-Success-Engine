@@ -5,7 +5,7 @@ import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent } from "@cse/ui"
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import type { InspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
-interface ComponentChoice { Name: string; Category: string; Path?: string; }
+interface ComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
@@ -140,7 +140,7 @@ const InspectorPane = defineComponent({
 				if (sourcePath.value && choice.Path !== sourcePath.value) continue;
 				if (filterBy.value === "Engine" && choice.Path) continue;
 				if ((filterBy.value === "Custom" || filterBy.value === "Source") && !choice.Path) continue;
-				if (!`${choice.Category} ${choice.Name} ${choice.Path ?? ""}`.toLowerCase().includes(filter)) continue;
+				if (!`${choice.Category} ${choice.Name} ${choice.DisplayName ?? ""} ${choice.Path ?? ""}`.toLowerCase().includes(filter)) continue;
 				const label = filterBy.value === "Source" ? choice.Path ?? choice.Category : choice.Category;
 				const category = categories.get(label) ?? [];
 				category.push(choice);
@@ -290,7 +290,7 @@ const InspectorPane = defineComponent({
 				)) : null,
 				h("div", { class: ["editor-inspector__component-list", large ? filterSlide.value : ""] }, categories.size ? [...categories].map(([category, choices]) =>
 					h("details", { key: category, open: true }, [h("summary", { class: "editor-inspector__category" }, category), ...choices.map((choice) =>
-						h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, choice.Name),
+						h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, choice.DisplayName ?? choice.Name),
 					)]),
 				) : [h("p", "No components found.")]),
 			];

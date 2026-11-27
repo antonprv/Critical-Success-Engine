@@ -2,17 +2,19 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { TextComponent, TextEntity } from "./SceneText";
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export interface ComponentKind {
 	Name: string;
 	Language: "ts" | "csharp";
+	DisplayName?: string;
 }
 
 /** Classes that extend the engine component. A class that does not is absent. */
 export function ComponentCatalog(typescript: string, csharp: string): ComponentKind[] {
 	const collect = (text: string, language: ComponentKind["Language"], declaration: RegExp): ComponentKind[] => {
 		const classes = [...text.matchAll(declaration)];
-		const known = new Set(["Component"]);
+		const known = new Set(language === "csharp" ? ["Component", "CScriptComponent"] : ["Component"]);
 		for (let previous = 0; previous !== known.size;) {
 			previous = known.size;
 			for (const entry of classes) {
@@ -38,7 +40,8 @@ export function AddComponent(entity: TextEntity, catalog: readonly ComponentKind
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
 	const component: TextComponent = {
 		Kind: kind.Language === "csharp" ? "csharp" : "comp",
-		Type: name,
+		Type: entity.bMapEntity && kind.Language === "ts"
+			? kind.DisplayName ?? DefaultComponentDisplayName(name) : name,
 		Props: {},
 	};
 	return { Entity: { ...entity, Components: [...entity.Components, component] } };

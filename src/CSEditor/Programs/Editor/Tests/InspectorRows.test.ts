@@ -3,6 +3,8 @@
 
 import { expect, it } from "vitest";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+import { TypeBodies } from "../ProjectServe";
 
 it("projects the current project class instead of the fixture class and uses those rows for edits", () => {
 	const session = new EditorSession('Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Lights":[{"On":true}]})])');
@@ -56,4 +58,34 @@ it("keeps existing fields readable while excluding unavailable components from n
 	expect(session.Add("RigidBody")).toContain("was not added");
 	session.SetTypes([core, physics]);
 	expect(session.Catalog.map((entry) => entry.Name)).toEqual(["Follower", "RigidBody"]);
+});
+
+it("shows declared component names and writes authored TypeScript display keys", () => {
+	const types = [
+		...TypeBodies('@ShowAs("Tasker")\nexport class CTaskComponent extends Component {\n  @Expose\n  public Power = 2;\n}', "ts"),
+		...TypeBodies('[ShowAs("Managed Tasker")]\npublic sealed class CManagedTask : CScriptComponent {\n  [Expose]\n  public int Power = 3;\n}', "csharp"),
+	];
+	const source = JSON.stringify({
+		version: 1, id: "tasks", name: "Tasks", description: "",
+		entities: [{ localEntityId: "entity", name: "Entity", components: [] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new EditorSession(scene);
+	session.SetTypes(types);
+	expect(session.Add("CTaskComponent")).toBe("CTaskComponent added");
+	expect(session.Add("CManagedTask")).toBe("CManagedTask added");
+	expect(session.Rows().filter((row) => row.Removable).map((row) => row.Name))
+		.toEqual(["Tasker", "Managed Tasker"]);
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if ("Error" in saved) throw new Error(saved.Error);
+	expect(JSON.parse(saved.Text).entities[0].components).toEqual([
+		{ type: "Tasker", props: {} },
+		{ type: "CSharpComponent", props: { Class: "CManagedTask", Fields: {} } },
+	]);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	const reopenedSession = new EditorSession(reopened);
+	reopenedSession.SetTypes(types);
+	expect(reopenedSession.Rows().some((row) => row.Declared === "Tasker.Power")).toBe(true);
 });

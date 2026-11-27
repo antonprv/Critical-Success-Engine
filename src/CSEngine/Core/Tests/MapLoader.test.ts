@@ -66,7 +66,7 @@ it(
 						name: "Fixture",
 						localEntityId: "fixture",
 						components: [
-							{ type: "MeshRenderer", props: { Model: model } },
+							{ type: "Mesh Renderer", props: { Model: model } },
 						],
 					}],
 				} ),

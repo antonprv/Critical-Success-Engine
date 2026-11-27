@@ -4,6 +4,7 @@
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { TextEntity } from "./SceneText";
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import {
 	BlenderToLegacyExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
@@ -26,6 +27,7 @@ export interface InspectorRow {
 export interface InspectorSource {
 	Language: "ts" | "csharp";
 	Text: string;
+	DisplayName?: string;
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
@@ -70,20 +72,22 @@ export function BuildInspectorRows(
 		);
 	}
 	for (const component of entity.Components) {
-		rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
-		if (entity.bMapEntity && component.Type === "MeshRenderer") {
+		const className = component.Type.slice(component.Type.lastIndexOf(".") + 1);
+		const known = types.get(className);
+		const defaultName = DefaultComponentDisplayName(className);
+		const label = entity.bMapEntity ? known?.DisplayName ?? defaultName : component.Type;
+		rows.push({ Name: label, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
+		if (entity.bMapEntity && component.Kind === "comp" && defaultName === "Mesh Renderer") {
 			rows.push(
-				{ Name: "Preset", Declared: "MeshRenderer.Preset", Editable: true, Text: String(component.Props.Preset ?? ""), Kind: "mesh-preset" },
-				{ Name: "Model", Declared: "MeshRenderer.Model", Editable: true, Text: String(component.Props.Model ?? ""), Kind: "mesh-model" },
+				{ Name: "Preset", Declared: component.Type + ".Preset", Editable: true, Text: String(component.Props.Preset ?? ""), Kind: "mesh-preset" },
+				{ Name: "Model", Declared: component.Type + ".Model", Editable: true, Text: String(component.Props.Model ?? ""), Kind: "mesh-model" },
 			);
 			continue;
 		}
-		if (component.Type === "CMaterial") {
-			rows.push({ Name: "Color", Declared: "CMaterial.Color", Editable: true, Text: JSON.stringify(component.Props.Color ?? [0.75, 0.78, 0.82]), Kind: "material-color" });
+		if (component.Kind === "comp" && (component.Type === "CMaterial" || entity.bMapEntity && defaultName === "Material")) {
+			rows.push({ Name: "Color", Declared: component.Type + ".Color", Editable: true, Text: JSON.stringify(component.Props.Color ?? [0.75, 0.78, 0.82]), Kind: "material-color" });
 			continue;
 		}
-		const className = component.Type.slice(component.Type.lastIndexOf(".") + 1);
-		const known = types.get(className);
 		const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? csharp : typescript, className);
 		const language = known?.Language ?? component.Kind;
 		const fields = language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);

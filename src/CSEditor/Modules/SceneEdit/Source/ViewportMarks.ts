@@ -3,6 +3,7 @@
 
 import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import type { FViewportShape, ViewportMark } from "./EditorViewport";
 import type { TextEntity } from "./SceneText";
@@ -37,8 +38,10 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 	for (const entity of entities) {
 		if (!entity.Position && !entity.bMapEntity) continue;
 		const world = SceneWorldPose(entities, entity);
-		const renderer = entity.Components.find((component) => component.Type === "MeshRenderer");
-		const material = entity.Components.find((component) => component.Type === "CMaterial");
+		const renderer = entity.Components.find((component) => component.Kind === "comp"
+			&& DefaultComponentDisplayName(component.Type) === "Mesh Renderer");
+		const material = entity.Components.find((component) => component.Kind === "comp"
+			&& DefaultComponentDisplayName(component.Type) === "Material");
 		const model = renderer && (renderer.Props.Preset || renderer.Props.Model)
 			? ResolveMapMesh(renderer.Props.Preset, renderer.Props.Model)
 			: renderer?.Props.Mesh;

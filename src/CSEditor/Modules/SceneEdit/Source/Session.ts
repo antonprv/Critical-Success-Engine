@@ -12,6 +12,7 @@ import { SceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ApplyHistoryStep, SceneHistory, type HistoryStep } from "./SceneHistory";
 import { SceneEntityEdits } from "./SceneEntityEdits";
 /** The fixture project the shell edits until a real .cseproject is opened. */
@@ -87,7 +88,7 @@ export class EditorSession {
 	}
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
-	public SetTypes(entries: readonly { Name: string; Language: "ts" | "csharp"; Text: string; Selectable?: boolean; }[]): void {
+	public SetTypes(entries: readonly (InspectorSource & { Name: string; Selectable?: boolean; })[]): void {
 		this._types.clear();
 		const typescript: string[] = [];
 		const csharp: string[] = [];
@@ -97,9 +98,18 @@ export class EditorSession {
 			(entry.Language === "csharp" ? csharp : typescript).push(entry.Text);
 			if (entry.Selectable !== false) selectable.add(`${entry.Language}:${entry.Name}`);
 		}
+		for (const entry of entries) {
+			if (entry.Language !== "ts") continue;
+			const key = entry.DisplayName ?? DefaultComponentDisplayName(entry.Name);
+			if (!this._types.has(key)) this._types.set(key, entry);
+		}
 		if (entries.length > 0) {
 			this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"))
-				.filter(({ Name, Language }) => selectable.has(`${Language}:${Name}`));
+				.filter(({ Name, Language }) => selectable.has(`${Language}:${Name}`))
+				.map((kind) => {
+					const displayName = this._types.get(kind.Name)?.DisplayName;
+					return displayName ? { ...kind, DisplayName: displayName } : kind;
+				});
 		}
 	}
 

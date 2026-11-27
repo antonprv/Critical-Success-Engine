@@ -8,6 +8,7 @@ import {
 	sep,
 } from "node:path";
 import { InspectModelImport } from "../Source/Engine/Projects/GltfImport.ts";
+import { DefaultComponentDisplayName } from "../Source/Engine/Core/ComponentNames.ts";
 import { IsMapModelPath } from "../Source/Engine/Projects/MapModelPath.ts";
 import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument.ts";
 import type { FProjectMapAsset } from "./ProjectMapAssets.ts";
@@ -36,7 +37,8 @@ export function ReadProjectMapModels(
 
 		for ( const entity of map.entities ) {
 			for ( const { type, props } of entity.components ) {
-				if ( type !== "MeshRenderer" || !props["Model"] ) {
+				if ( DefaultComponentDisplayName( type ) !== "Mesh Renderer"
+					|| !props["Model"] ) {
 					continue;
 				}
 				const path = props["Model"];
