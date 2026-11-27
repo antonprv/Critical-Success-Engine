@@ -2,13 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
-import { ReadManifestId } from "../../../Modules/SceneEdit/Source/SceneSource";
-import { ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { ReadMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
 function ReadSceneId(text: string): string | null {
-	if (!text.trimStart().startsWith("{")) return ReadManifestId(text);
 	try { return ReadMapDocument(text).id; }
 	catch { return null; }
 }
@@ -20,7 +17,7 @@ export class EditorLivePoseScene {
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;
 		const id = ReadSceneId(text);
-		const read = text.trimStart().startsWith("{") ? ReadMapSceneSource(text) : ReadSceneSource(text);
+		const read = ReadMapSceneSource(text);
 		if (!id || "Error" in read) return;
 		this._scene = {
 			Id: id,

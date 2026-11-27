@@ -26,7 +26,7 @@ import { EditorForm } from "../Source/EditorForm";
 import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
-import { ReadManifestId, ReadSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
+import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
 const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
@@ -75,17 +75,20 @@ async function Open() {
 	return { form: Probe.Last, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
 }
 
-const source = `export const scene = { id: "axes", entities: [
-	Ent("Lamp", [], { position: [0, 1, 0], localEntityId: "lamp" }),
-	Ent("Box", [], { position: [1, 0, 0] }),
-] };`;
+const source = JSON.stringify({
+	version: 1, id: "axes", name: "Axes", description: "",
+	entities: [
+		{ name: "Lamp", localEntityId: "lamp", position: [0, 1, 0], components: [] },
+		{ name: "Box", localEntityId: "box", position: [1, 0, 0], components: [] },
+	],
+});
 
 const file: SceneFile = {
-	Path: "Source/Scenes/Axes.ts",
+	Path: "Content/Maps/Axes.csemap",
 	Text: source,
 	Entities: [
 		{ Name: "Lamp", Components: [], Position: [0, 1, 0], LocalId: "lamp" },
-		{ Name: "Box", Components: [], Position: [1, 0, 0] },
+		{ Name: "Box", Components: [], Position: [1, 0, 0], LocalId: "box" },
 	],
 };
 
@@ -186,7 +189,7 @@ describe("live scene poses", () => {
 			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest.id, snapshot: {
 				sceneId: "axes", entities: [
 					{ sourceIndex: 0, localEntityId: "lamp", pose: [0, 0, 0, 0, 0, 0, 1] },
-					{ sourceIndex: 1, pose: [1, 0, 0, 0, 0, 0, 1] },
+					{ sourceIndex: 1, localEntityId: "box", pose: [1, 0, 0, 0, 0, 0, 1] },
 				],
 			} });
 			await flushPromises();
@@ -230,7 +233,7 @@ describe("live scene poses", () => {
 				sceneId: "axes",
 				entities: [
 					{ sourceIndex: 0, localEntityId: "lamp", pose: [2, 4, 3, 0, 0, 0, 1] },
-					{ sourceIndex: 1, pose: [0, 0, 1, 0, 0, 0, 1] },
+					{ sourceIndex: 1, localEntityId: "box", pose: [0, 0, 1, 0, 0, 0, 1] },
 				],
 			};
 			pose(firstId, good);
@@ -265,7 +268,7 @@ describe("live scene poses", () => {
 			await wait(200);
 			pose(request()!.id, {
 				sceneId: "axes",
-				entities: [{ sourceIndex: 1, pose: [5, 6, 7, 0, 0, 0, 1] }],
+				entities: [{ sourceIndex: 1, localEntityId: "box", pose: [5, 6, 7, 0, 0, 0, 1] }],
 			});
 			expect(live()).toEqual({ hideMissing: true, poses: [{ Name: "Box", Position: [5, 7, -6], Rotation: [0, 0, 0, 1] }] });
 			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
@@ -296,16 +299,16 @@ describe("live scene poses", () => {
 	});
 
 	it("overlays the packaged bouncing-ball snapshot while that scene file is open", async () => {
-		const text = readFileSync(join(import.meta.dirname, "../../../../Templates/Blank/Source/Scenes/BouncingBallScene.ts"), "utf8");
-		const read = ReadSceneSource(text);
+		const text = readFileSync(join(import.meta.dirname, "../../../../Templates/Blank/Content/Maps/BouncingBall.csemap"), "utf8");
+		const read = ReadMapSceneSource(text);
 		if ("Error" in read) throw new Error(read.Error);
-		expect(ReadManifestId(text)).toBe("bouncing-ball");
+		expect(JSON.parse(text).id).toBe("bouncing-ball");
 		expect(read.Entities.map((entity) => entity.Name)).toEqual(["Ground", "Ball", "Camera", "Hints"]);
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
 		const first = await Open();
 		try {
 			first.form.ShowProject("Blank", [], [], "C:/Blank/Blank.cseproject");
-			const file: SceneFile = { Path: "Source/Scenes/BouncingBallScene.ts", Text: text, Entities: read.Entities };
+			const file: SceneFile = { Path: "Content/Maps/BouncingBall.csemap", Text: text, Entities: read.Entities };
 			first.form.LoadSceneFile(file);
 			await first.form.Play();
 			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");
@@ -324,10 +327,10 @@ describe("live scene poses", () => {
 			pose(request()!.id, {
 				sceneId: "bouncing-ball",
 				entities: [
-					{ sourceIndex: 0, pose: [0, 0, -0.5, 0, 0, 0, 1] },
-					{ sourceIndex: 1, pose: [0, 0, 4.727687358856201, 0, 0, 0, 0.999999982885729] },
-					{ sourceIndex: 2, pose: [0, -13, 8.5, 0, 0, 0, 1] },
-					{ sourceIndex: 3, pose: [0, 0, 0, 0, 0, 0, 1] },
+					{ sourceIndex: 0, localEntityId: "entity-1", pose: [0, 0, -0.5, 0, 0, 0, 1] },
+					{ sourceIndex: 1, localEntityId: "entity-2", pose: [0, 0, 4.727687358856201, 0, 0, 0, 0.999999982885729] },
+					{ sourceIndex: 2, localEntityId: "entity-3", pose: [0, -13, 8.5, 0, 0, 0, 1] },
+					{ sourceIndex: 3, localEntityId: "entity-4", pose: [0, 0, 0, 0, 0, 0, 1] },
 				],
 			});
 			expect(live()).toEqual({ hideMissing: true, poses: [
@@ -350,7 +353,6 @@ describe("live scene poses", () => {
 			expect(shown.map((mark) => ({ Name: mark.Name, X: mark.X, Y: mark.Y, Z: mark.Z, Rotation: mark.Rotation }))).toEqual([
 				{ Name: "Ground", X: 0, Y: -0.5, Z: 0, Rotation: [0, 0, 0, 1] },
 				{ Name: "Ball", X: 0, Y: 4.727687358856201, Z: 0, Rotation: [0, 0, 0, 0.999999982885729] },
-				{ Name: "Camera", X: 0, Y: 8.5, Z: 13, Rotation: [0, 0, 0, 1] },
 			]);
 			viewport.Events.Emit("transform", JSON.stringify({ Name: "Ball", Position: [9, 9, 9] }));
 			map.Events.Emit("move", JSON.stringify({ Name: "Ball", X: 9, Y: 9 }));
@@ -362,10 +364,10 @@ describe("live scene poses", () => {
 			pose(request()!.id, {
 				sceneId: "bouncing-ball",
 				entities: [
-					{ sourceIndex: 0, pose: [0, 0, -0.5, 0, 0, 0, 1] },
-					{ sourceIndex: 1, pose: [0, 1.3936157472471677e-7, 0.49945348501205444, 0, 0, 0, 1.000000067179426] },
-					{ sourceIndex: 2, pose: [0, -13, 8.5, 0, 0, 0, 1] },
-					{ sourceIndex: 3, pose: [0, 0, 0, 0, 0, 0, 1] },
+					{ sourceIndex: 0, localEntityId: "entity-1", pose: [0, 0, -0.5, 0, 0, 0, 1] },
+					{ sourceIndex: 1, localEntityId: "entity-2", pose: [0, 1.3936157472471677e-7, 0.49945348501205444, 0, 0, 0, 1.000000067179426] },
+					{ sourceIndex: 2, localEntityId: "entity-3", pose: [0, -13, 8.5, 0, 0, 0, 1] },
+					{ sourceIndex: 3, localEntityId: "entity-4", pose: [0, 0, 0, 0, 0, 0, 1] },
 				],
 			});
 			const later = live().poses ?? [];
@@ -382,7 +384,6 @@ describe("live scene poses", () => {
 			expect(mapShown.map((mark) => ({ Name: mark.Name, X: mark.X, Z: mark.Z }))).toEqual([
 				{ Name: "Ground", X: 0, Z: 0 },
 				{ Name: "Ball", X: 0, Z: -1.3936157472471677e-7 },
-				{ Name: "Camera", X: 0, Z: 13 },
 			]);
 			expect(marks()).toBe(saved);
 			expect(file.Text).toBe(text);
@@ -396,4 +397,12 @@ describe("live scene poses", () => {
 			expect(ListedNames()).toEqual(["Ground", "Ball", "Camera", "Hints"]);
 		} finally { first.unmount(); }
 	});
+});
+
+it("ignores TypeScript scene sources when matching live map poses", async () => {
+	const { EditorLivePoseScene } = await import("../Source/EditorLivePoseScene");
+	const live = new EditorLivePoseScene();
+	const text = 'export const scene = { id: "moon", entities: [Ent("Lamp", [])] };';
+	const snapshot = { sceneId: "moon", entities: [{ sourceIndex: 0, pose: [0, 0, 0, 0, 0, 0, 1] }] };
+	expect(live.Match(snapshot, text)).toBeNull();
 });

@@ -1658,11 +1658,11 @@ describe("editor shell", () => {
 		const first = await Open(new KeepingBackend({}));
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
-			const source = 'export const scene = { id: "moon", entities: [Ent("Lamp", [], { localEntityId: "lamp" })] };';
-			const scene = ReadSceneSource(source);
+			const source = JSON.stringify({ version: 1, id: "moon", name: "Moon", description: "", entities: [{ name: "Lamp", localEntityId: "lamp", components: [] }] });
+			const scene = ReadMapSceneSource(source);
 			if ("Error" in scene) throw new Error(scene.Error);
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
-			first.form.LoadSceneFile({ Path: "Source/Moon.ts", Text: source, Entities: scene.Entities });
+			first.form.LoadSceneFile({ Path: "Content/Moon.csemap", Text: source, Entities: scene.Entities });
 			const host = first.doc.Controller<{
 				Properties: { poseRequest: { id: number } | null; };
 				Events: { Emit(name: string, value?: unknown): void; };
