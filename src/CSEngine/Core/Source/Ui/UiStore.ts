@@ -11,7 +11,7 @@ import {
  * What the Vue components can ask the engine to do - implemented by UiBridge,
  * injected so components stay DOM/worker-free.
  */
-export interface UiActions {
+export interface IUiActions {
 	/**
 	 * Must be called from a click handler: pointer lock needs a user gesture.
 	 */
@@ -34,7 +34,7 @@ export interface UiActions {
 export class UiStore {
 	public readonly State: FUiState = reactive( CreateInitialUiState() );
 
-	public Actions: UiActions = {
+	public Actions: IUiActions = {
 		Resume: () => undefined,
 		SelectScene: () => undefined,
 		Pause: () => undefined,
@@ -56,3 +56,6 @@ export class UiStore {
 		}
 	}
 }
+
+/** @deprecated Use IUiActions. */
+export type { IUiActions as UiActions };

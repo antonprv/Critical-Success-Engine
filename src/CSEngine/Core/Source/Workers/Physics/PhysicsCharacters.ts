@@ -5,7 +5,7 @@ import { EPhysBodyType } from "../Common/CommonEnums";
 import type {
 	FCharacterMoveOptionsDescriptor, FCharacterMoverDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import type { FlatTransform } from "../Protocol/TransformProtocol";
+import type { FFlatTransform } from "../Protocol/TransformProtocol";
 import { ReadView, type IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type FTuple3 = [number, number, number];
@@ -211,7 +211,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 
 	public RegisterCharacter(
 		entry: TBody,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		capsule: { radius: number; cylinderLength: number; },
 		zUp: boolean,
 	): void {

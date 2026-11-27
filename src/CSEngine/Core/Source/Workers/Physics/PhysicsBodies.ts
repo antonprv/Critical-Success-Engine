@@ -5,7 +5,7 @@ import { Quat } from "../../Engine/Math/Quat";
 import { Vec3, type FVec3Tuple } from "../../Engine/Math/Vec3";
 import { EPhysBodyType, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
-import type { FlatTransform } from "../Protocol/TransformProtocol";
+import type { FFlatTransform } from "../Protocol/TransformProtocol";
 import { RotateColliderPose } from "./PhysicsBasis";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 import type { PhysicsCharacters } from "./PhysicsCharacters";
@@ -162,7 +162,7 @@ export class PhysicsBodies {
 		);
 		if ( body.renderIndex >= 0 ) {
 			if ( legacyGameCoordinates ) {
-				const renderPose: FlatTransform = [
+				const renderPose: FFlatTransform = [
 					pose[at]!, pose[at + 1]!, pose[at + 2]!, pose[at + 3]!,
 					pose[at + 4]!, pose[at + 5]!, pose[at + 6]!,
 				];
@@ -204,7 +204,7 @@ export class PhysicsBodies {
 		const renderTransform = command.transform;
 
 		if ( legacyGameCoordinates ) {
-			const transform: FlatTransform = [...command.transform];
+			const transform: FFlatTransform = [...command.transform];
 			RotateColliderPose( transform, 0, true );
 			command = { ...command, transform };
 		}
@@ -259,7 +259,7 @@ export class PhysicsBodies {
 	 * (rotated) centroid offset.
 	 */
 	private static CentroidPositionInternal(
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		offset: FVec3Tuple,
 	): FVec3Tuple {
 		const [px, py, pz, qx, qy, qz, qw] = transform;

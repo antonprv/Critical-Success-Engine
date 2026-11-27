@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
 	IsArrivalClear,
-	type ArrivalSweep,
+	type FArrivalSweep,
 } from "../Source/Modules/Physics/ArrivalClearance";
 
-const sweep: ArrivalSweep = {
+const sweep: FArrivalSweep = {
 	vertices: [], origin: [0, 0, 1], direction: [0, 0, -1],
 	distance: 1, radius: 0.1,
 };

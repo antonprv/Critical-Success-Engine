@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { ArrivalSweep } from "../Source/Modules/Physics/ArrivalClearance";
+import type { FArrivalSweep } from "../Source/Modules/Physics/ArrivalClearance";
 
 const { load } = vi.hoisted( () => ( { load: vi.fn() } ) );
 vi.mock( "../Source/Workers/Physics/PhysicsWasmLoader", () => ( {
@@ -43,7 +43,7 @@ function Bridge( hit: boolean ) {
 	};
 }
 
-const sweep: ArrivalSweep = {
+const sweep: FArrivalSweep = {
 	vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
 	origin: [2, 3, 4], direction: [0, 0, -1], distance: 6, radius: 0.5,
 };

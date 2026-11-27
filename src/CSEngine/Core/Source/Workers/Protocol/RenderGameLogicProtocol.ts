@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ERenderMsg, ERendMesh, ERendOpType } from "../Common/CommonEnums";
-import type { FlatTransform, TransformBatchPayload } from "./TransformProtocol";
+import type { FFlatTransform, FTransformBatchPayload } from "./TransformProtocol";
 
 type FTuple3 = [number, number, number];
 
@@ -43,7 +43,7 @@ export type FMeshDescriptor =
 export interface FCameraPose {
 	/** Untagged custom sources retain the version-1 Y-up contract. */
 	basis?: "blender";
-	transform: FlatTransform;
+	transform: FFlatTransform;
 	/** Vertical field of view in radians. */
 	fov: number;
 }
@@ -56,7 +56,7 @@ export type FGameLogicToRenderMessage =
 		slot?: number;
 		/** Internal geometry remains version 1; basis marks only the pose. */
 		mesh: FMeshDescriptor;
-		transform: FlatTransform;
+		transform: FFlatTransform;
 		basis?: "blender";
 		color?: FTuple3;
 	}
@@ -86,7 +86,7 @@ export type FGameLogicToRenderMessage =
 		 * follow the frame basis and the shapes keep their local axes.
 		 */
 		sdfDynamic: Float32Array | null;
-	} & TransformBatchPayload )
+	} & FTransformBatchPayload )
 	| { operation: ERendOpType.ClearScene; }
 	| { operation: ERendOpType.SetVisible; entityId: number; visible: boolean; }
 	| { operation: ERendOpType.SetColor; entityId: number; color: FTuple3; }

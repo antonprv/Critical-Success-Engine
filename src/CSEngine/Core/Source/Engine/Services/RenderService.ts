@@ -14,7 +14,7 @@ import {
 import { BufferPool } from "../../Workers/Common/BufferPool";
 import {
 	TRANSFORM_STRIDE,
-	type FlatTransform,
+	type FFlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import { SyncTracker } from "../Core/SyncTracker";
 import type { FVec3Tuple } from "../Math/Vec3";
@@ -112,11 +112,11 @@ export class RenderService {
 	public Spawn(
 		entityId: number,
 		mesh: FMeshDescriptor,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		color?: FVec3Tuple,
 		slot?: number,
 	): void {
-		const pose: FlatTransform = [...transform];
+		const pose: FFlatTransform = [...transform];
 		this.PostInternal( {
 			operation: ERendOpType.SpawnEntity,
 			entityId,
@@ -132,11 +132,11 @@ export class RenderService {
 	public SpawnLegacy(
 		entityId: number,
 		mesh: FMeshDescriptor,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		color?: FVec3Tuple,
 		slot?: number,
 	): void {
-		const pose: FlatTransform = [...transform];
+		const pose: FFlatTransform = [...transform];
 		WriteBlenderPose( transform, 0, pose, 0 );
 		this.PostInternal( {
 			operation: ERendOpType.SpawnEntity,

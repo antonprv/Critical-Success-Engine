@@ -18,7 +18,7 @@ import type {
 	FCameraPose,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import type {
-	FlatTransform,
+	FFlatTransform,
 } from "../Source/Workers/Protocol/TransformProtocol";
 import { FakePort } from "./Harness";
 import { MakeEngine } from "./engine";
@@ -118,13 +118,13 @@ describe( "Blender camera boundaries", () => {
 			const render = new RenderService(
 				new FakePort() as unknown as MessagePort,
 			);
-			const native: FlatTransform = [
+			const native: FFlatTransform = [
 				2,
 				3,
 				5,
 				...Quat.FromYawPitch( 0.7, -0.4 ).ToTuple(),
 			];
-			const legacy: FlatTransform = [...native];
+			const legacy: FFlatTransform = [...native];
 			WriteLegacyPose( native, 0, legacy, 0 );
 			for ( const source of ["blender", undefined] as const ) {
 				const camera: FCameraPose = {

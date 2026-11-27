@@ -22,7 +22,7 @@ import type {
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import {
 	TRANSFORM_STRIDE,
-	type FlatTransform,
+	type FFlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import type {
 	IWorkerRegistry,
@@ -68,7 +68,7 @@ type Entry =
 	| { Pool: CsInstances; Slot: number; Release?: () => void; }
 	| { Own: true; }
 	| { Light: true; }
-	| { Loading: true; Pose: FlatTransform; };
+	| { Loading: true; Pose: FFlatTransform; };
 
 const DefaultColor: FTuple3 = [ 0.75, 0.78, 0.82 ];
 
@@ -192,7 +192,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	public Spawn(
 		id: number,
 		mesh: FMeshDescriptor,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		color?: FTuple3,
 		slot = -1,
 	): void {
@@ -210,7 +210,7 @@ export class CsrRegistry implements IWorkerRegistry {
 			}
 		}
 		if ( this._blenderPoses && mesh.shape !== ERendMesh.Light ) {
-			const drawPose: FlatTransform = [...transform];
+			const drawPose: FFlatTransform = [...transform];
 			WriteMeshPose( transform, 0, drawPose, 0 );
 			transform = drawPose;
 		}
@@ -505,12 +505,12 @@ export class CsrRegistry implements IWorkerRegistry {
 	private SpawnModelInternal(
 		id: number,
 		url: string,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		slot: number,
 	): void {
 		const loading = {
 			Loading: true as const,
-			Pose: [...transform] as FlatTransform,
+			Pose: [...transform] as FFlatTransform,
 		};
 		const model = this.PrepareModel( url );
 		this.SetEntryInternal( id, loading );
@@ -560,7 +560,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	private SpawnStaticModelInternal(
 		id: number,
 		model: CsModel,
-		pose: FlatTransform,
+		pose: FFlatTransform,
 		slot: number,
 	): boolean {
 		if ( !this._pooled || !this._upload || slot < 0 ) {
@@ -600,7 +600,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	private SpawnTriangleInternal(
 		id: number,
 		shape: Parameters<typeof CsScene.Shaped>[0],
-		pose: FlatTransform,
+		pose: FFlatTransform,
 		color: FTuple3 | undefined,
 		slot: number,
 		bind?: ( material: ReturnType<typeof CsScene.Lit> ) => void,

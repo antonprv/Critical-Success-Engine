@@ -9,7 +9,7 @@ import type {
 	EPhysShape,
 	EPhysState,
 } from "../Common/CommonEnums";
-import type { FlatTransform } from "./TransformProtocol";
+import type { FFlatTransform } from "./TransformProtocol";
 import type { SdfAppliedState } from "@cse/sdf";
 
 type FTuple3 = [number, number, number];
@@ -133,7 +133,7 @@ export type FPhysicsCommand =
 		entityId: number;
 		bodyType: EPhysBodyType;
 		shape: FPhysicsShapeDescriptor;
-		transform: FlatTransform;
+		transform: FFlatTransform;
 		layer: number;
 		mask: number;
 		objectKind: EPhysObjectKind;
@@ -149,11 +149,11 @@ export type FPhysicsCommand =
 		renderVersion: number;
 	}
 	| { operation: PhysOp.RemoveBody; entityId: number; }
-	| { operation: PhysOp.SetPose; entityId: number; transform: FlatTransform; }
+	| { operation: PhysOp.SetPose; entityId: number; transform: FFlatTransform; }
 	| {
 		operation: PhysOp.SetKinematicTarget;
 		entityId: number;
-		transform: FlatTransform;
+		transform: FFlatTransform;
 	}
 	| {
 		operation: PhysOp.SetLinearVelocity;

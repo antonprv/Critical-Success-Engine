@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** Flat [posX, posY, posZ, quatX, quatY, quatZ, quatW]. */
-export type FlatTransform = [
+export type FFlatTransform = [
 	number,
 	number,
 	number,
@@ -46,7 +46,13 @@ export const CAMERA_STRIDE = 9;
  * it. `buffer.byteLength` may exceed `count * stride * 8`, so iterate up to
  * `count`.
  */
-export interface TransformBatchPayload {
+export interface FTransformBatchPayload {
 	entityCount: number;
 	buffer: ArrayBuffer;
 }
+
+/** @deprecated Use FFlatTransform. */
+export type { FFlatTransform as FlatTransform };
+
+/** @deprecated Use FTransformBatchPayload. */
+export type { FTransformBatchPayload as TransformBatchPayload };

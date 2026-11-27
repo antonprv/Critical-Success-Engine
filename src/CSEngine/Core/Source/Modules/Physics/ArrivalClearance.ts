@@ -1,4 +1,4 @@
-export interface ArrivalSweep {
+export interface FArrivalSweep {
 	readonly vertices: readonly number[];
 	readonly origin: readonly [number, number, number];
 	readonly direction: readonly [number, number, number];
@@ -8,7 +8,7 @@ export interface ArrivalSweep {
 
 /** Test a static mesh in a separate browser physics world. */
 export async function IsArrivalClear(
-	sweep: ArrivalSweep, signal?: AbortSignal,
+	sweep: FArrivalSweep, signal?: AbortSignal,
 ): Promise<boolean> {
 	signal?.throwIfAborted();
 	const worker = new Worker(
@@ -50,3 +50,6 @@ export async function IsArrivalClear(
 		worker.terminate();
 	}
 }
+
+/** @deprecated Use FArrivalSweep. */
+export type { FArrivalSweep as ArrivalSweep };

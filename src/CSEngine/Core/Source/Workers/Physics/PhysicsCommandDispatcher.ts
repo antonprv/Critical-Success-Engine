@@ -14,7 +14,7 @@ import type { FBodyEntry, PhysicsBodies } from "./PhysicsBodies";
 import type { PhysicsCharacters } from "./PhysicsCharacters";
 import type { PhysicsQueries } from "./PhysicsQueries";
 
-interface WorldCommands {
+interface IWorldCommands {
 	IsZUp(): boolean;
 	UsesLegacyCoordinates(): boolean;
 	CreateWorld( settings: FPhysicsWorldSettingsDescriptor ): void;
@@ -32,7 +32,7 @@ export class PhysicsCommandDispatcher {
 		private readonly _bodies: PhysicsBodies,
 		private readonly _characters: PhysicsCharacters<FBodyEntry>,
 		private readonly _queries: PhysicsQueries,
-		private readonly _world: WorldCommands,
+		private readonly _world: IWorldCommands,
 	) {
 	}
 

@@ -7,7 +7,7 @@ import type {
 	FMeshDescriptor,
 	FProbeLightingSource,
 } from "../Protocol/RenderGameLogicProtocol";
-import type { FlatTransform } from "../Protocol/TransformProtocol";
+import type { FFlatTransform } from "../Protocol/TransformProtocol";
 import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
 
 type FTuple3 = [number, number, number];
@@ -69,7 +69,7 @@ export interface IWorkerRegistry {
 	Spawn(
 		entityId: number,
 		mesh: FMeshDescriptor,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 		color?: FTuple3,
 		/**
 		 * Its pose slot: what frames name it by (none: not posed by frames).

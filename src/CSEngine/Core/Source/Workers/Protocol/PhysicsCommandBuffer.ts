@@ -8,7 +8,7 @@ import type {
 	FPhysicsCommand,
 	FPhysicsQuery,
 } from "./PhysicsGameLogicProtocol";
-import type { FlatTransform } from "./TransformProtocol";
+import type { FFlatTransform } from "./TransformProtocol";
 
 /*
  * The game logic's commands to the physics, a frame's worth in one Float64Array
@@ -440,7 +440,7 @@ export function ReadPhysicsCommands(
 					transform: Array.from(
 						{ length: 7 },
 						( _, k ) => data[i + 1 + k]!,
-					) as FlatTransform,
+					) as FFlatTransform,
 				} );
 				i += 8;
 				break;

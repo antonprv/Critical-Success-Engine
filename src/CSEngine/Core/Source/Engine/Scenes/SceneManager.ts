@@ -13,14 +13,14 @@ import { CSMapLoader } from "./CSMapLoader";
 import { IMapLoader } from "../DI/Contracts";
 import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
 import type { FVec3Tuple } from "../Math/Vec3";
-import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
+import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
 
 export interface FScenePoseSnapshot {
 	sceneId: string;
 	entities: {
 		sourceIndex: number;
 		localEntityId: string | undefined;
-		pose: FlatTransform;
+		pose: FFlatTransform;
 	}[];
 }
 

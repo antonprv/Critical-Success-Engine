@@ -4,7 +4,7 @@
 import { BatchBuffers } from "@cse/datastream";
 import { ChannelHub } from "../../Engine/Core/Channels";
 import { Notify } from "quasar";
-import type { UiActions, UiStore } from "../../Ui/UiStore";
+import type { IUiActions, UiStore } from "../../Ui/UiStore";
 import type { FMainToUiMessage, FUiToMainMessage } from "../Protocol/UiProtocol";
 import type { GameWorkers } from "./GameWorkers";
 import { EUiMsg } from "../Common/CommonEnums";
@@ -15,7 +15,7 @@ import { EUiMsg } from "../Common/CommonEnums";
  * into messages for it. Pointer lock itself is also requested here - the
  * browser insists on doing that from the main thread.
  */
-export class UiBridge implements UiActions {
+export class UiBridge implements IUiActions {
 	private readonly _workers: GameWorkers;
 
 	private readonly _canvas: HTMLCanvasElement;

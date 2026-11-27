@@ -20,7 +20,7 @@ import type {
 	FShapeCastResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import {
-	type FlatTransform,
+	type FFlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import { PhysicsWorldSync } from "./PhysicsWorldSync";
 import type { Vec3, FVec3Tuple } from "../Math/Vec3";
@@ -179,7 +179,7 @@ export class PhysicsService {
 	private readonly _bodyPoses: PhysicsBodyPoseCommands;
 
 	/** Teleport a body using a Blender world pose. */
-	public SetPose( entityId: number, transform: FlatTransform ): void {
+	public SetPose( entityId: number, transform: FFlatTransform ): void {
 		this._bodyPoses.Write( EPhysOpType.SetPose, entityId, transform, false );
 		this.RebindTeleportedBodyInternal( entityId );
 	}
@@ -187,7 +187,7 @@ export class PhysicsService {
 	/** A kinematic target in Blender world coordinates. */
 	public SetKinematicTarget(
 		entityId: number,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 	): void {
 		this._bodyPoses.Write(
 			EPhysOpType.SetKinematicTarget, entityId, transform, false,
@@ -195,7 +195,7 @@ export class PhysicsService {
 	}
 
 	/** Teleport (dynamic/kinematic). */
-	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
+	public SetLegacyPose( entityId: number, transform: FFlatTransform ): void {
 		this._bodyPoses.Write( EPhysOpType.SetPose, entityId, transform, true );
 		this.RebindTeleportedBodyInternal( entityId );
 	}
@@ -240,7 +240,7 @@ export class PhysicsService {
 	 */
 	public SetLegacyKinematicTarget(
 		entityId: number,
-		transform: FlatTransform,
+		transform: FFlatTransform,
 	): void {
 		this._bodyPoses.Write(
 			EPhysOpType.SetKinematicTarget, entityId, transform, true,

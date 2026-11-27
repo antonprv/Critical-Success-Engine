@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EPhysOpType, EPhysQueryType } from "../Common/CommonEnums";
-import type { FlatTransform } from "../Protocol/TransformProtocol";
+import type { FFlatTransform } from "../Protocol/TransformProtocol";
 
 /** Rotate one vector in place. A world-basis swap is a quarter turn about X. */
 export function RotateBasis(
-	data: Float64Array | FlatTransform,
+	data: Float64Array | FFlatTransform,
 	at: number,
 	toBlender: boolean,
 ): void {
@@ -22,7 +22,7 @@ export function RotateBasis(
  * world.
  */
 export function RotateColliderPose(
-	data: Float64Array | FlatTransform,
+	data: Float64Array | FFlatTransform,
 	at: number,
 	toBlender: boolean,
 ): void {

@@ -1,5 +1,5 @@
 import { PhysicsWasmLoader } from "../../Workers/Physics/PhysicsWasmLoader";
-import type { ArrivalSweep } from "./ArrivalClearance";
+import type { FArrivalSweep } from "./ArrivalClearance";
 
 // The .NET loader distinguishes a runtime worker by its onmessage property.
 self.addEventListener( "message", async ( event: MessageEvent ) => {
@@ -7,7 +7,7 @@ self.addEventListener( "message", async ( event: MessageEvent ) => {
 		return;
 	}
 	const { vertices, origin, direction, distance, radius } =
-		event.data.sweep as ArrivalSweep;
+		event.data.sweep as FArrivalSweep;
 
 	try {
 		const physics = await new PhysicsWasmLoader().Load();

@@ -7,7 +7,7 @@ import {
 import type {
 	FPhysicsCommand, FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
-import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
+import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
 import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type { Vec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
@@ -19,7 +19,7 @@ export interface FSpawnBodyArgs {
 	entityId: number;
 	bodyType: EPhysBodyType;
 	shape: FPhysicsShapeDescriptor;
-	transform: FlatTransform;
+	transform: FFlatTransform;
 	layer: number;
 	mask: number;
 	objectKind?: EPhysObjectKind;
@@ -30,7 +30,7 @@ export interface FSpawnBodyArgs {
 
 /** Converts caller-owned Blender data to the legacy worker basis. */
 export function LegacyBodyArgs( args: FSpawnBodyArgs ): FSpawnBodyArgs {
-	const transform: FlatTransform = [...args.transform];
+	const transform: FFlatTransform = [...args.transform];
 
 	WriteLegacyPose( args.transform, 0, transform, 0 );
 	return { ...args, transform, shape: LegacyPhysicsShape( args.shape ) };
@@ -89,14 +89,14 @@ export function WriteBodyImpulse(
 
 /** Encodes body poses with a reusable conversion buffer for Blender input. */
 export class PhysicsBodyPoseCommands {
-	private readonly _scratch: FlatTransform = [0, 0, 0, 0, 0, 0, 1];
+	private readonly _scratch: FFlatTransform = [0, 0, 0, 0, 0, 0, 1];
 
 	public constructor( private readonly _writer: PhysicsCommandWriter ) {
 	}
 
 	public Write(
 		operation: EPhysOpType.SetPose | EPhysOpType.SetKinematicTarget,
-		entityId: number, transform: FlatTransform, legacy: boolean,
+		entityId: number, transform: FFlatTransform, legacy: boolean,
 	): void {
 		if ( !legacy ) {
 			WriteLegacyPose( transform, 0, this._scratch, 0 );
