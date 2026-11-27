@@ -7,10 +7,12 @@
 // The main-thread side: page bootstrap (App.ts), the Vue/Quasar UI, the bridges
 // between DOM and workers, and worker creation.
 
+import * as AudioApi from "../Source/Audio/AudioPlayer";
+import * as UiBridgeApi from "../Source/Workers/OrchestratorUtils/UiBridge";
 import { Notify } from "quasar";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { nextTick } from "vue";
-import { AudioPlayer } from "../Source/Audio/AudioPlayer";
+import { CSAudioPlayer } from "../Source/Audio/AudioPlayer";
 import { CreateUi } from "../Source/Ui/CreateUi";
 import { UiStore } from "../Source/Ui/UiStore";
 import {
@@ -30,7 +32,7 @@ import {
 import type {
 	CSGameWorkers,
 } from "../Source/Workers/OrchestratorUtils/GameWorkers";
-import { UiBridge } from "../Source/Workers/OrchestratorUtils/UiBridge";
+import { CSUiBridge } from "../Source/Workers/OrchestratorUtils/UiBridge";
 import { SilenceConsole } from "./helpers";
 import type { StreamBatch } from "@cse/datastream";
 import { ChannelBatch, ReadChannelBatch } from "./ChannelBatches";
@@ -554,7 +556,7 @@ describe( "UiBridge", () => {
 		document.body.appendChild( canvas );
 		const ui = new FakeWorker( new URL( "http://x/ui.js" ), {} );
 		const store = new UiStore();
-		const bridge = new UiBridge(
+		const bridge = new CSUiBridge(
 			{ UiWorker: ui } as unknown as CSGameWorkers,
 			canvas,
 			store,
@@ -654,7 +656,7 @@ describe( "UiBridge", () => {
 			const canvas = document.createElement( "canvas" );
 			const ui = new FakeWorker( new URL( "http://x/ui.js" ), {} );
 			const channels = new CSChannelHub();
-			new UiBridge(
+			new CSUiBridge(
 				{ UiWorker: ui } as unknown as CSGameWorkers,
 				canvas,
 				new UiStore(),
@@ -1099,7 +1101,7 @@ describe( "DomInputBridge", () => {
 describe( "AudioPlayer", () => {
 	function Make() {
 		const worker = new FakeWorker( new URL( "http://x/a.js" ), {} );
-		const player = new AudioPlayer( worker as unknown as Worker );
+		const player = new CSAudioPlayer( worker as unknown as Worker );
 		const send = ( data: unknown ): void => worker.onmessage!( { data } );
 
 		return { player, context: FakeAudioContext.last, send };
@@ -2099,4 +2101,9 @@ describe( "App.ts (page bootstrap)", () => {
 				.toContain( "no Worker support" );
 		},
 	);
+} );
+
+it( "keeps legacy audio and UI constructor exports", () => {
+	expect( AudioApi.AudioPlayer ).toBe( AudioApi.CSAudioPlayer );
+	expect( UiBridgeApi.UiBridge ).toBe( UiBridgeApi.CSUiBridge );
 } );

@@ -11,7 +11,7 @@ import { WorkerScope } from "../Common/WorkerScope";
  * AudioWorker. Decoding in a worker needs OfflineAudioContext, which only
  * Chromium exposes there
  * (https://github.com/WebAudio/web-audio-api/issues/2423); elsewhere the
- * encoded bytes go to the main thread, where AudioPlayer decodes them once.
+ * encoded bytes go to the main thread, where CSAudioPlayer decodes them once.
  */
 export class AudioBank {
 	private readonly _offlineCtor =
@@ -30,7 +30,7 @@ export class AudioBank {
 	};
 
 	/**
-	 * Resolves a sound id to something AudioPlayer can play, decoding/caching
+	 * Resolves a sound id to something CSAudioPlayer can play, decoding/caching
 	 * along the way.
 	 */
 	public async Resolve( soundId: string ): Promise<FResolvedSound | null> {

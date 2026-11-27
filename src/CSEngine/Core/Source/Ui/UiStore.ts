@@ -8,7 +8,7 @@ import {
 } from "../Workers/Protocol/UiProtocol";
 
 /**
- * What the Vue components can ask the engine to do - implemented by UiBridge,
+ * What the Vue components can ask the engine to do - implemented by CSUiBridge,
  * injected so components stay DOM/worker-free.
  */
 export interface IUiActions {

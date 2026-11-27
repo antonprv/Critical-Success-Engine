@@ -7,7 +7,7 @@ import { DesktopPhysics } from "./DesktopPhysics";
 import { CSFramePause } from "./FramePause";
 import { Graphics, MapAssets } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
-import type { AudioPlayer } from "../../Audio/AudioPlayer";
+import type { CSAudioPlayer } from "../../Audio/AudioPlayer";
 import type { FMainToAudioMessage } from "../Protocol/AudioProtocol";
 import type {
 	FGameLogicToMainMessage,
@@ -93,7 +93,7 @@ export class CSGameWorkers {
 		return this._audio?.Worker ?? null;
 	}
 
-	private _audio: { Worker: Worker; Player: AudioPlayer; } | null = null;
+	private _audio: { Worker: Worker; Player: CSAudioPlayer; } | null = null;
 
 	private bAudioPaused = false;
 
@@ -117,7 +117,7 @@ export class CSGameWorkers {
 	 * Owns the real AudioContext that AudioWorker's resolved sounds actually
 	 * play through.
 	 */
-	public get AudioPlayer(): AudioPlayer | null {
+	public get AudioPlayer(): CSAudioPlayer | null {
 		return this._audio?.Player ?? null;
 	}
 

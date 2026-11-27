@@ -10,7 +10,7 @@ import type { FAudioToMainMessage } from "../Workers/Protocol/AudioProtocol";
  * only copied into an AudioBuffer, or decoded once per sound id when the worker
  * could not decode them.
  */
-export class AudioPlayer {
+export class CSAudioPlayer {
 	private readonly _context: AudioContext;
 
 	private readonly _decodedCache = new Map<string, AudioBuffer>();
@@ -146,3 +146,9 @@ export class AudioPlayer {
 		source.start();
 	}
 }
+
+// Keep the constructor name exposed through existing runtime objects.
+Object.defineProperty( CSAudioPlayer, "name", { value: "AudioPlayer" } );
+
+/** @deprecated Use CSAudioPlayer. */
+export { CSAudioPlayer as AudioPlayer };

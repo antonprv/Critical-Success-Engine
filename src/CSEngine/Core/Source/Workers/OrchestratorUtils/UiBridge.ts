@@ -15,7 +15,7 @@ import { EUiMsg } from "../Common/CommonEnums";
  * into messages for it. Pointer lock itself is also requested here - the
  * browser insists on doing that from the main thread.
  */
-export class UiBridge implements IUiActions {
+export class CSUiBridge implements IUiActions {
 	private readonly _workers: CSGameWorkers;
 
 	private readonly _canvas: HTMLCanvasElement;
@@ -173,3 +173,9 @@ export class UiBridge implements IUiActions {
 
 	//#endregion
 }
+
+// Keep the constructor name exposed through existing runtime objects.
+Object.defineProperty( CSUiBridge, "name", { value: "UiBridge" } );
+
+/** @deprecated Use CSUiBridge. */
+export { CSUiBridge as UiBridge };

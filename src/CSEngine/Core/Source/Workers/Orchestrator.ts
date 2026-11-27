@@ -7,7 +7,7 @@ import type { UiStore } from "../Ui/UiStore";
 import type { CSDevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { CSDomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
-import { UiBridge } from "./OrchestratorUtils/UiBridge";
+import { CSUiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
 import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
 
@@ -20,7 +20,7 @@ export class Orchestrator {
 
 	private readonly _inputBridge: CSDomInputBridge;
 
-	private readonly _uiBridge: UiBridge;
+	private readonly _uiBridge: CSUiBridge;
 
 	public constructor(
 		canvas: HTMLCanvasElement,
@@ -31,7 +31,7 @@ export class Orchestrator {
 	) {
 		this._workers = new CSGameWorkers( canvas, devMode );
 		this._inputBridge = new CSDomInputBridge( this._workers, canvas );
-		this._uiBridge = new UiBridge(
+		this._uiBridge = new CSUiBridge(
 			this._workers,
 			canvas,
 			uiStore,
