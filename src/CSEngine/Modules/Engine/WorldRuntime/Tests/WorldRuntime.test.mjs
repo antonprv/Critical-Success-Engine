@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CreateWorldCatalog } from "../../WorldData/Source/Index.ts";
-import { WorldRuntime } from "../Source/Index.ts";
+import * as runtimeModule from "../Source/Index.ts";
+
+const { WorldRuntime, CSWorldRuntime } = runtimeModule;
 
 const east = { locationId: "town", instanceId: "east" };
 const west = { locationId: "town", instanceId: "west" };
@@ -15,6 +17,21 @@ const catalog = CreateWorldCatalog({
 		})),
 	}],
 	scenes: [{ id: "house", localEntityIds: ["door"] }],
+});
+
+test("supports canonical world operations alongside legacy callers", async () => {
+	assert.equal(CSWorldRuntime, WorldRuntime);
+	let releases = 0;
+	const runtime = new CSWorldRuntime(catalog, () => ({
+		value: "ready",
+		release() { releases++; },
+	}));
+	assert.deepEqual(runtime.FindEntity(door), runtime.findEntity(door));
+	assert.equal(await runtime.Load(east), "ready");
+	assert.equal(runtime.GetActive(east), runtime.getActive(east));
+	await runtime.Unload(east);
+	assert.equal(releases, 1);
+	assert.equal(runtime.GetActive(east), undefined);
 });
 
 test("loads separate instances and keeps logical addresses available while dormant", async () => {

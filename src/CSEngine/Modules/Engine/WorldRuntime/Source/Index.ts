@@ -59,15 +59,34 @@ export class WorldRuntime<T> {
 		this._preparers = typeof prepare === "function" ? [prepare] : [...(prepare ?? [])];
 	}
 
+	public FindEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
+		return this.findEntity(address);
+	}
+
+	public GetActive( address: WorldInstanceAddress ): T | undefined {
+		return this.getActive(address);
+	}
+
+	public Load( address: WorldInstanceAddress ): Promise<T> {
+		return this.load(address);
+	}
+
+	public Unload( address: WorldInstanceAddress ): Promise<void> {
+		return this.unload(address);
+	}
+
+	/** @deprecated Use FindEntity. */
 	public findEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
 		return this.catalog.findEntity(address);
 	}
 
+	/** @deprecated Use GetActive. */
 	public getActive( address: WorldInstanceAddress ): T | undefined {
 		const state = this._instances.get(this.KeyInternal(address));
 		return state?.retiring ? undefined : state?.active?.value;
 	}
 
+	/** @deprecated Use Load. */
 	public async load( address: WorldInstanceAddress ): Promise<T> {
 		const { locationId, instanceId } = address;
 		const key = this.KeyInternal(address);
@@ -83,6 +102,7 @@ export class WorldRuntime<T> {
 		return active.value;
 	}
 
+	/** @deprecated Use Unload. */
 	public unload( address: WorldInstanceAddress ): Promise<void> {
 		const key = this.KeyInternal(address);
 		const state = this._instances.get(key);
@@ -157,3 +177,5 @@ export class WorldRuntime<T> {
 		return JSON.stringify([locationId, instanceId]);
 	}
 }
+
+export { WorldRuntime as CSWorldRuntime };
