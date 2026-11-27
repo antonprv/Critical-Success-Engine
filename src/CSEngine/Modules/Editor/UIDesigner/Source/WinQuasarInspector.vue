@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { LoadQuasarCatalog, ParseDirectiveKey, type JsonValue, type FLayoutNode, type QuasarCatalog, type QuasarComponentInfo, type QuasarPropInfo, type WidgetRegistry } from "@cse/ui";
+import { LoadQuasarCatalog, ParseDirectiveKey, type JsonValue, type FLayoutNode, type FQuasarCatalog, type FQuasarComponentInfo, type FQuasarPropInfo, type WidgetRegistry } from "@cse/ui";
 import { computed, ref, shallowRef } from "vue";
 import type { DesignerController } from "./DesignerController";
 
@@ -11,20 +11,20 @@ import type { DesignerController } from "./DesignerController";
  */
 const props = defineProps<{ designer: DesignerController; node: FLayoutNode; widgets: WidgetRegistry; }>();
 
-const catalog = shallowRef<QuasarCatalog | null>(null);
+const catalog = shallowRef<FQuasarCatalog | null>(null);
 void LoadQuasarCatalog().then((loaded) => { catalog.value = loaded; });
 
-const info = computed<QuasarComponentInfo | null>(() => catalog.value?.Components.find((component) => component.Type === props.node.Type) ?? null);
+const info = computed<FQuasarComponentInfo | null>(() => catalog.value?.Components.find((component) => component.Type === props.node.Type) ?? null);
 const filter = ref("");
 /** Props whose JSON doesn't parse yet: the text is kept in the field, the layout keeps the last good value. */
 const drafts = ref<Record<string, string>>({});
 
-const Matches = (prop: QuasarPropInfo): boolean => filter.value === "" || prop.Key.includes(filter.value.toLowerCase()) || prop.Description.toLowerCase().includes(filter.value.toLowerCase());
+const Matches = (prop: FQuasarPropInfo): boolean => filter.value === "" || prop.Key.includes(filter.value.toLowerCase()) || prop.Description.toLowerCase().includes(filter.value.toLowerCase());
 /** The props the layout sets, then every other one by Quasar's category. */
 const sections = computed(() => {
 	// (drawn only once the catalog is in: info is there)
 	const set = info.value!.Props.filter((prop) => prop.Key in props.node.Props && Matches(prop));
-	const groups = new Map<string, QuasarPropInfo[]>();
+	const groups = new Map<string, FQuasarPropInfo[]>();
 	for (const prop of info.value!.Props) {
 		if (prop.Key in props.node.Props || !Matches(prop)) continue;
 		for (const category of prop.Category.split("|")) groups.set(category, [...(groups.get(category) ?? []), prop]);
@@ -42,7 +42,7 @@ const Value = (event: Event): string => (event.target as HTMLInputElement).value
 const Shown = (value: JsonValue | undefined): string => (value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value));
 
 /** A prop's editor changed (not named Set: a template would call the global Set). */
-function Apply(prop: QuasarPropInfo, text: string): void {
+function Apply(prop: FQuasarPropInfo, text: string): void {
 	if (text === "") {
 		props.designer.ClearProp(props.node.Name, prop.Key);
 		return;

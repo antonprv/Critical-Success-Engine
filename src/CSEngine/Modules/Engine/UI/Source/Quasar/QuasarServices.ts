@@ -8,7 +8,7 @@ import { OnPortalTheme } from "../Core/KitContext";
 import { CloneJson, IsJson, type JsonValue } from "../Documents/Json";
 import { EnsureQuasar } from "./QuasarRuntime";
 import { QuasarLanguageTable } from "./QuasarTable.generated";
-import type { QuasarLanguagePack } from "./QuasarTypes";
+import type { FQuasarLanguagePack } from "./QuasarTypes";
 
 /**
  * Quasar's plugins as the engine's services: notifications, dialogs, bottom sheets, loading screens and bars,
@@ -110,7 +110,7 @@ export async function ConfigureQuasarStorage(local: KeyValueStore, session: KeyV
 
 //#region services
 
-type Q = Record<string, unknown> & { notify: (options: unknown) => () => void; dialog: (options: unknown) => DialogChain; bottomSheet: (options: unknown) => DialogChain; loading: { show: (options?: unknown) => void; hide: () => void; isActive: boolean; }; loadingBar: { start: (speed?: number) => void; stop: () => void; increment: (amount?: number) => void; isActive: boolean; }; fullscreen: { toggle: () => Promise<void>; isActive: boolean; }; dark: { set: (mode: boolean | "auto") => void; isActive: boolean; }; lang: { set: (pack: QuasarLanguagePack) => void; isoName: string; }; };
+type Q = Record<string, unknown> & { notify: (options: unknown) => () => void; dialog: (options: unknown) => DialogChain; bottomSheet: (options: unknown) => DialogChain; loading: { show: (options?: unknown) => void; hide: () => void; isActive: boolean; }; loadingBar: { start: (speed?: number) => void; stop: () => void; increment: (amount?: number) => void; isActive: boolean; }; fullscreen: { toggle: () => Promise<void>; isActive: boolean; }; dark: { set: (mode: boolean | "auto") => void; isActive: boolean; }; lang: { set: (pack: FQuasarLanguagePack) => void; isoName: string; }; };
 type DialogChain = { onOk: (fn: (data?: unknown) => void) => DialogChain; onCancel: (fn: () => void) => DialogChain; onDismiss: (fn: () => void) => DialogChain; };
 
 /** What a dialog ended with: OK (and the prompt's or options' value) or not. */
@@ -222,7 +222,7 @@ export class QuasarServices {
 		const load = QuasarLanguageTable[code] ?? QuasarLanguageTable[code.split("-")[0]!] ?? Object.entries(QuasarLanguageTable).find(([name]) => name.startsWith(`${code}-`))?.[1];
 		if (!load) return false;
 		const [q, { default: pack }] = await Promise.all([this.Ready(), load()]);
-		q.lang.set(pack as QuasarLanguagePack);
+		q.lang.set(pack as FQuasarLanguagePack);
 		return true;
 	}
 

@@ -107,7 +107,7 @@ export type * from "./Quasar/QuasarTypes";
 export { PaletteOrder, QuasarGroupPrefix, QuasarGroups, QuasarWidget, QuasarWidgets } from "./Quasar/QuasarWidgets";
 export { ListenerOf, ParseDirectiveKey, QuasarView } from "./Quasar/QuasarView";
 /** The designer's catalog of Quasar (props, slots, events, directives, plugins), loaded on demand: it is large. */
-export const LoadQuasarCatalog = (): Promise<import("./Quasar/QuasarTypes").QuasarCatalog> => import("./Quasar/QuasarCatalog.generated.json").then((module) => module.default as unknown as import("./Quasar/QuasarTypes").QuasarCatalog);
+export const LoadQuasarCatalog = (): Promise<import("./Quasar/QuasarTypes").FQuasarCatalog> => import("./Quasar/QuasarCatalog.generated.json").then((module) => module.default as unknown as import("./Quasar/QuasarTypes").FQuasarCatalog);
 export { ConfigureQuasarStorage, GetQuasarServices, MemoryStore, QuasarServices, WebStorageOver, type DialogOutcome, type KeyValueStore, type QuasarOptions } from "./Quasar/QuasarServices";
 export { QuasarLanguageTable } from "./Quasar/QuasarTable.generated";
 

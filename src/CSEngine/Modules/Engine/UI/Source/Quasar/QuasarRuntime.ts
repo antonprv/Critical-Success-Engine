@@ -7,7 +7,7 @@ import type { App, Component, Directive } from "vue";
 import { PortalHost } from "../Core/KitContext";
 import type { JsonValue } from "../Documents/Json";
 import { QuasarComponentTable, QuasarDirectiveTable } from "./QuasarTable.generated";
-import type { QuasarComponentRow } from "./QuasarTypes";
+import type { FQuasarComponentRow } from "./QuasarTypes";
 
 /**
  * Quasar is loaded the first time a document shows a Quasar widget, not before: a game without Quasar widgets
@@ -55,16 +55,16 @@ export function HasQuasar(app: App): boolean {
 	return app.config.globalProperties["$q"] !== undefined;
 }
 
-export function FindQuasarComponent(type: string): QuasarComponentRow | undefined {
+export function FindQuasarComponent(type: string): FQuasarComponentRow | undefined {
 	return QuasarComponentTable.find((row) => row.Type === type);
 }
 
 /** A component that was loaded already (draws at once); undefined until LoadQuasarComponent did. */
-export function LoadedQuasarComponent(row: QuasarComponentRow): Component | undefined {
+export function LoadedQuasarComponent(row: FQuasarComponentRow): Component | undefined {
 	return components.get(row.Name);
 }
 
-export async function LoadQuasarComponent(row: QuasarComponentRow): Promise<Component> {
+export async function LoadQuasarComponent(row: FQuasarComponentRow): Promise<Component> {
 	const loaded = components.get(row.Name);
 	if (loaded) return loaded;
 	const component = (await row.Load()).default;

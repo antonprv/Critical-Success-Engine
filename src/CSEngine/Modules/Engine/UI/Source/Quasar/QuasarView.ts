@@ -7,7 +7,7 @@ import type { JsonValue } from "../Documents/Json";
 import type { FLayoutNode } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
 import type { QuasarController } from "./QuasarController";
-import type { QuasarComponentRow } from "./QuasarTypes";
+import type { FQuasarComponentRow } from "./QuasarTypes";
 import { EnsureQuasar, HasQuasar, LoadedQuasarComponent, LoadedQuasarDirective, LoadQuasarComponent, LoadQuasarDirective, QuasarRules } from "./QuasarRuntime";
 
 /** Directives whose value is a handler: the widget gets an event of the directive's name instead ("touch-swipe"). */
@@ -72,7 +72,7 @@ export const QuasarView = defineComponent({
 		// read at every draw: a script or the game may hand the widget's view another controller
 		const Controller = (): QuasarController => props.controller as QuasarController;
 		const names = (): string[] => Object.keys(props.node.Directives ?? {}).map((key) => ParseDirectiveKey(key).Name);
-		const ready = (row: QuasarComponentRow): boolean => HasQuasar(app) && LoadedQuasarComponent(row) !== undefined && names().every((name) => LoadedQuasarDirective(name) !== undefined);
+		const ready = (row: FQuasarComponentRow): boolean => HasQuasar(app) && LoadedQuasarComponent(row) !== undefined && names().every((name) => LoadedQuasarDirective(name) !== undefined);
 
 		const component: ShallowRef<Component | null> = shallowRef(null);
 		const failure = ref<string | null>(null);
@@ -85,7 +85,7 @@ export const QuasarView = defineComponent({
 		});
 		/** What is loaded or being loaded: the component and the directives. */
 		/** Loads the component and its directives, then draws it (or says why it can't). */
-		const Load = async (row: QuasarComponentRow, directives: string[]): Promise<void> => {
+		const Load = async (row: FQuasarComponentRow, directives: string[]): Promise<void> => {
 			try {
 				const [, loaded] = await Promise.all([EnsureQuasar(app), LoadQuasarComponent(row), ...directives.map(LoadQuasarDirective)]);
 				component.value = loaded;

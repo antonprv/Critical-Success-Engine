@@ -5,7 +5,7 @@ import { ValidateSkin, type Skin } from "../Skins/Skin";
 import { AnchorModes, type AnchorMode } from "./Anchors";
 import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
-import type { ChildTemplate } from "../Quasar/QuasarTypes";
+import type { FChildTemplate } from "../Quasar/QuasarTypes";
 import { BuiltInWidgets, IsValidProp, WidgetType, type PropValue, type WidgetRegistry } from "./Widgets";
 
 export { GroupOf, IsEmbeddedInWindow, PropKind, ToolkitGroup, WidgetType } from "./Widgets";
@@ -94,7 +94,7 @@ export function CreateNode(type: string, name: string, x: number, y: number, wid
 }
 
 /** A widget a container starts with, named after it ("Tabs1_2"), its own children after it in turn. */
-function FromTemplate(template: ChildTemplate, name: string, widgets: WidgetRegistry): FLayoutNode {
+function FromTemplate(template: FChildTemplate, name: string, widgets: WidgetRegistry): FLayoutNode {
 	const node = CreateNode(template.Type, name, 0, 0, widgets);
 	if (template.Props) Object.assign(node.Props, CloneJson(template.Props));
 	if (template.Content !== undefined) node.Content = template.Content;

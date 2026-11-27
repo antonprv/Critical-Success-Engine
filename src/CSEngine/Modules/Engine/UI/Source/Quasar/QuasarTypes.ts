@@ -5,7 +5,7 @@ import type { Component, Directive } from "vue";
 import type { JsonValue } from "../Documents/Json";
 
 /** A Quasar component as the runtime knows it (QuasarTable.generated.ts). */
-export interface QuasarComponentRow {
+export interface FQuasarComponentRow {
 	/** Quasar's name: "QBtn". */
 	Name: string;
 	/** The widget type in layout files: "q-btn". */
@@ -25,21 +25,21 @@ export interface QuasarComponentRow {
 	/** Text its default slot shows while it holds no widgets. */
 	Text?: string;
 	/** Widgets it starts with when dropped from the palette. */
-	Children?: ChildTemplate[];
+	Children?: FChildTemplate[];
 	/** The component itself, in its own chunk. */
 	Load: () => Promise<{ default: Component; }>;
 }
 
 /** A widget a container starts with (a tab of a tab bar): its type, props, text, slot and own children. */
-export interface ChildTemplate {
+export interface FChildTemplate {
 	Type: string;
 	Props?: Record<string, JsonValue>;
 	Content?: string;
 	Slot?: string;
-	Children?: ChildTemplate[];
+	Children?: FChildTemplate[];
 }
 
-export interface QuasarDirectiveRow {
+export interface FQuasarDirectiveRow {
 	/** "Ripple". */
 	Name: string;
 	/** "v-ripple". */
@@ -48,12 +48,12 @@ export interface QuasarDirectiveRow {
 }
 
 /** The kinds of Quasar props a layout file can hold (QuasarCatalog.generated.json). */
-export type QuasarPropKind = "text" | "number" | "boolean" | "choice" | "json" | "rules";
+export type FQuasarPropKind = "text" | "number" | "boolean" | "choice" | "json" | "rules";
 
-export interface QuasarPropInfo {
+export interface FQuasarPropInfo {
 	/** Quasar's name: "icon-right". */
 	Key: string;
-	Kind: QuasarPropKind;
+	Kind: FQuasarPropKind;
 	/** Quasar's own category of the prop (style, content, behavior, model...): the inspector's sections. */
 	Category: string;
 	Description: string;
@@ -64,7 +64,7 @@ export interface QuasarPropInfo {
 }
 
 /** What the designer knows about a component (its palette entry, inspector and code). */
-export interface QuasarComponentInfo {
+export interface FQuasarComponentInfo {
 	Name: string;
 	Type: string;
 	Group: string;
@@ -72,18 +72,18 @@ export interface QuasarComponentInfo {
 	Module: string;
 	Size: [number, number];
 	Model: boolean;
-	Props: QuasarPropInfo[];
+	Props: FQuasarPropInfo[];
 	/** Props JSON can't hold (elements, functions): set from scripts. */
 	Unsupported: string[];
 	Starter: Record<string, JsonValue>;
 	Text?: string;
-	Children?: ChildTemplate[];
+	Children?: FChildTemplate[];
 	Slots: string[];
 	Events: string[];
 	Methods: string[];
 }
 
-export interface QuasarDirectiveInfo {
+export interface FQuasarDirectiveInfo {
 	Name: string;
 	Attr: string;
 	Docs: string;
@@ -95,7 +95,7 @@ export interface QuasarDirectiveInfo {
 	Modifiers: string[];
 }
 
-export interface QuasarPluginInfo {
+export interface FQuasarPluginInfo {
 	Name: string;
 	Docs: string;
 	/** null: not installable (Brand is a set of CSS variables). */
@@ -105,18 +105,48 @@ export interface QuasarPluginInfo {
 }
 
 /** One of Quasar's language packs (quasar/lang): its texts and plural rules, by Quasar. */
-export interface QuasarLanguagePack {
+export interface FQuasarLanguagePack {
 	isoName: string;
 	nativeName: string;
 	rtl?: boolean;
 	[key: string]: unknown;
 }
 
-export interface QuasarCatalog {
+export interface FQuasarCatalog {
 	Version: string;
 	/** Quasar's language packs: "en-US", "ru", "zh-CN"... */
 	Languages: string[];
-	Components: QuasarComponentInfo[];
-	Directives: QuasarDirectiveInfo[];
-	Plugins: QuasarPluginInfo[];
+	Components: FQuasarComponentInfo[];
+	Directives: FQuasarDirectiveInfo[];
+	Plugins: FQuasarPluginInfo[];
 }
+
+/** @deprecated Use FQuasarComponentRow. */
+export type { FQuasarComponentRow as QuasarComponentRow };
+
+/** @deprecated Use FChildTemplate. */
+export type { FChildTemplate as ChildTemplate };
+
+/** @deprecated Use FQuasarDirectiveRow. */
+export type { FQuasarDirectiveRow as QuasarDirectiveRow };
+
+/** @deprecated Use FQuasarPropKind. */
+export type { FQuasarPropKind as QuasarPropKind };
+
+/** @deprecated Use FQuasarPropInfo. */
+export type { FQuasarPropInfo as QuasarPropInfo };
+
+/** @deprecated Use FQuasarComponentInfo. */
+export type { FQuasarComponentInfo as QuasarComponentInfo };
+
+/** @deprecated Use FQuasarDirectiveInfo. */
+export type { FQuasarDirectiveInfo as QuasarDirectiveInfo };
+
+/** @deprecated Use FQuasarPluginInfo. */
+export type { FQuasarPluginInfo as QuasarPluginInfo };
+
+/** @deprecated Use FQuasarLanguagePack. */
+export type { FQuasarLanguagePack as QuasarLanguagePack };
+
+/** @deprecated Use FQuasarCatalog. */
+export type { FQuasarCatalog as QuasarCatalog };

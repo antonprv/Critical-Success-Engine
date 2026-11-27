@@ -8,7 +8,7 @@ import { CreateNode, NewLayout, ParseLayout, type FUiLayout } from "../Documents
 import { UiDocument } from "../Documents/UiDocument";
 import WinLayoutView from "../Documents/WinLayoutView.vue";
 import { QuasarComponentTable } from "../Quasar/QuasarTable.generated";
-import type { QuasarComponentRow } from "../Quasar/QuasarTypes";
+import type { FQuasarComponentRow } from "../Quasar/QuasarTypes";
 import type { JsonValue } from "../Documents/Json";
 
 // Every Quasar component as a widget of a UI document, in each of its states, in the kit and theme picked: what the
@@ -46,13 +46,13 @@ const Parents: Record<string, { Type: string; Slot?: string; Props?: Record<stri
 };
 
 /** What a component's cell holds: it, or its parent with it. */
-function CellSize(row: QuasarComponentRow): readonly [number, number] {
+function CellSize(row: FQuasarComponentRow): readonly [number, number] {
 	const parent = Parents[row.Name];
 	const holder = parent && QuasarComponentTable.find((entry) => entry.Type === parent.Type);
 	return holder ? [holder.Size[0], holder.Size[1]] : [row.Size[0], row.Size[1]];
 }
 
-function Layout(row: QuasarComponentRow, state: State): FUiLayout {
+function Layout(row: FQuasarComponentRow, state: State): FUiLayout {
 	const layout = NewLayout(`${row.Name} ${state}`);
 	const parent = Parents[row.Name];
 	const node = CreateNode(row.Type, "Widget", parent ? 0 : 8, parent ? 0 : 8);

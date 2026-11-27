@@ -53,7 +53,7 @@ import { UseControl } from "../Core/UseControl";
 import { DialogResult, DialogResults } from "./DialogResult";
 import { IsJson, type JsonValue } from "./Json";
 import { QuasarWidgets } from "../Quasar/QuasarWidgets";
-import type { ChildTemplate } from "../Quasar/QuasarTypes";
+import type { FChildTemplate } from "../Quasar/QuasarTypes";
 import type { FLayoutNode } from "./Layout";
 import type { UiDocument } from "./UiDocument";
 
@@ -151,7 +151,7 @@ export interface FWidgetDefinition {
 	 */
 	OpenProps?: boolean;
 	/** Widgets a node of this type starts with (CreateNode): a tab bar's tabs, a list's items. */
-	Children?: ChildTemplate[];
+	Children?: FChildTemplate[];
 	/**
 	 * The named slots child widgets can go into (FLayoutNode.Slot). Such a widget lays its children out itself, in the
 	 * flow of its slots, not at their X and Y.

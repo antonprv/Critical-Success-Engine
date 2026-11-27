@@ -4,7 +4,7 @@
 import { markRaw } from "vue";
 import { ControlBase } from "../Core/ControlBase";
 import { CloneJson, type JsonValue } from "../Documents/Json";
-import type { QuasarComponentRow } from "./QuasarTypes";
+import type { FQuasarComponentRow } from "./QuasarTypes";
 
 export type QuasarEvents = Record<string, unknown[]> & {
 	/** The value changed (from the component, a script or the game): the new value. */
@@ -34,7 +34,7 @@ export class QuasarController extends ControlBase<QuasarEvents> {
 
 	private _instance: Instance | null = null;
 
-	public constructor(public readonly Row: QuasarComponentRow, props: Readonly<Record<string, JsonValue>>, content = "") {
+	public constructor(public readonly Row: FQuasarComponentRow, props: Readonly<Record<string, JsonValue>>, content = "") {
 		super({ Enabled: props["disable"] !== true });
 		this.Props = CloneJson(props as Record<string, JsonValue>);
 		this.Value = this.Props["model-value"];
