@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlEvents } from "../Core/ControlBase";
+import { CSControlBase, type FControlEvents } from "../Core/ControlBase";
 
 /** Unreal's console states: closed; one input line at the bottom; the log over most of the screen. */
 export type FDevConsoleMode = "closed" | "typing" | "open";
@@ -29,7 +29,7 @@ export type FDevConsoleEvents = FControlEvents & {
  * for an empty line), the one picked, the log and how far it is scrolled. The
  * page's console fills the log and the mode and answers the completions.
  */
-export class DevConsoleController extends ControlBase<FDevConsoleEvents> {
+export class DevConsoleController extends CSControlBase<FDevConsoleEvents> {
 	public Mode: FDevConsoleMode = "closed";
 
 	/** The log, oldest first, each line in its color. */

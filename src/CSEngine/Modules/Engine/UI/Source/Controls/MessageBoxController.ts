@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export const enum EMessageBoxButtons {
 	Ok = 0,
@@ -61,7 +61,7 @@ const Labels: Record<EMessageBoxResult, string> = {
 };
 
 /** Modal MessageBox: one of the classic button sets, a result once a button is chosen. */
-export class MessageBoxController extends ControlBase<FMessageBoxEvents> {
+export class MessageBoxController extends CSControlBase<FMessageBoxEvents> {
 	public Title: string;
 	public Text: string;
 	public Icon: EMessageBoxIcon;

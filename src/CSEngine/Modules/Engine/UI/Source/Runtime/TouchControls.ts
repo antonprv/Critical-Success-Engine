@@ -3,9 +3,9 @@
 
 import { FMath } from "@cse/fastmath";
 import { shallowReactive, watch, type WatchStopHandle } from "vue";
-import { ButtonController } from "../Controls/ButtonController";
-import { GameButtonController } from "../Controls/GameButtonController";
-import { JoystickController } from "../Controls/JoystickController";
+import { CSButtonController } from "../Controls/ButtonController";
+import { CSGameButtonController } from "../Controls/GameButtonController";
+import { CSJoystickController } from "../Controls/JoystickController";
 import type { FUiLayout } from "../Documents/Layout";
 import type { UiChannels } from "./GameUi";
 
@@ -42,9 +42,9 @@ export class TouchControls {
 	public readonly State = shallowReactive({
 		Enabled: false,
 		Visible: false,
-		MoveStick: null as JoystickController | null,
-		LookStick: null as JoystickController | null,
-		Buttons: [] as { Action: string; Controller: GameButtonController; }[],
+		MoveStick: null as CSJoystickController | null,
+		LookStick: null as CSJoystickController | null,
+		Buttons: [] as { Action: string; Controller: CSGameButtonController; }[],
 		/** The player is putting the controls where they want them. */
 		Arranging: false,
 		/** The key of the control being dragged. */
@@ -59,9 +59,9 @@ export class TouchControls {
 	 */
 	public Document: FUiLayout | null = null;
 	private _documentPlaces: Layout = {};
-	public readonly PauseButton = new GameButtonController({ Label: "II" });
-	public readonly DoneButton = new ButtonController({ Label: "Done", IsDefault: true });
-	public readonly ResetButton = new ButtonController({ Label: "Reset" });
+	public readonly PauseButton = new CSGameButtonController({ Label: "II" });
+	public readonly DoneButton = new CSButtonController({ Label: "Done", IsDefault: true });
+	public readonly ResetButton = new CSButtonController({ Label: "Reset" });
 	private _back: (() => void) | undefined;
 
 	private readonly _stops: (WatchStopHandle | (() => void))[] = [];
@@ -179,17 +179,17 @@ export class TouchControls {
 		this.State.Buttons = of("Button").map((action) => ({ Action: action.Name, Controller: this.ButtonInternal(action) }));
 	}
 
-	private StickInternal(actions: TouchAction[]): JoystickController | null {
+	private StickInternal(actions: TouchAction[]): CSJoystickController | null {
 		if (actions.length === 0) return null;
-		const stick = new JoystickController();
+		const stick = new CSJoystickController();
 		stick.Events.On("move", (x, y) => {
 			for (const action of actions) this.TouchInternal(action.Name, Push(action.Name, x, y));
 		});
 		return stick;
 	}
 
-	private ButtonInternal(action: TouchAction): GameButtonController {
-		const button = new GameButtonController({ Label: action.Label });
+	private ButtonInternal(action: TouchAction): CSGameButtonController {
+		const button = new CSGameButtonController({ Label: action.Label });
 		button.Events.On("press", () => this.TouchInternal(action.Name, 1));
 		button.Events.On("release", () => this.TouchInternal(action.Name, 0));
 		return button;

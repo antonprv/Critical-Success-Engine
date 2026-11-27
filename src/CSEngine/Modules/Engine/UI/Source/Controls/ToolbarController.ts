@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FToolbarButton {
 	Id: string;
@@ -20,7 +20,7 @@ export interface FToolbarOptions extends FControlOptions {
 
 export type FToolbarEvents = { click: [id: string]; toggle: [id: string, pressed: boolean]; };
 
-export class ToolbarController extends ControlBase<FToolbarEvents> {
+export class ToolbarController extends CSControlBase<FToolbarEvents> {
 	public readonly Buttons: FToolbarButton[];
 
 	public constructor(options: FToolbarOptions) {

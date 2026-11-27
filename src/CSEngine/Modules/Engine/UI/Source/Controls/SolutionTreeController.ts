@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 /**
  * A node of a solution tree. The kinds of Solution Explorer (Solution, Project, VirtualFolder, Folder, File) pick the
@@ -71,7 +71,7 @@ export type FSolutionTreeEvents = {
  * renaming in place, a search filter, drag and drop, and the window of rows on screen for big trees. It only draws and
  * reports: what the commands do to files is up to whoever listens (the solution model of a tool).
  */
-export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
+export class SolutionTreeController extends CSControlBase<FSolutionTreeEvents> {
 	public Nodes: FSolutionTreeNode[];
 	public readonly RowHeight: number;
 	/** The search box's text: only matching nodes and their ancestors are shown, all expanded. */

@@ -8,10 +8,10 @@ import type { CodeSession } from "./Code/CodeSession";
 import WinCodeEditor from "./Code/WinCodeEditor.vue";
 import { IsClickThrough } from "@cse/ui";
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
-import { MenuController, type FMenuItem } from "@cse/ui";
-import { SplitterController } from "@cse/ui";
-import { StatusBarController } from "@cse/ui";
-import { ToolbarController } from "@cse/ui";
+import { CSMenuController, type FMenuItem } from "@cse/ui";
+import { CSSplitterController } from "@cse/ui";
+import { CSStatusBarController } from "@cse/ui";
+import { CSToolbarController } from "@cse/ui";
 import { ToolThemes, WinKit, type FToolTheme } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { WinComboBox } from "@cse/ui";
@@ -75,8 +75,8 @@ function KeptCodePlace(): CodePlace {
 }
 const codePlace = ref<CodePlace>(KeptCodePlace());
 /** The code's side panel: a splitter towards the design (the far side - right, below - shrinks moving towards it). */
-const codeNear = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400 }));
-const codeFar = UseControl(new SplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
+const codeNear = UseControl(new CSSplitterController({ Size: 420, Min: 200, Max: 1400 }));
+const codeFar = UseControl(new CSSplitterController({ Size: 420, Min: 200, Max: 1400, Reverse: true }));
 /** Saved arrangements of the side panels. Chosen from the View menu. */
 const ShellPresets: { Id: EDesignerShellPreset; Label: string; }[] = [
 	{ Id: "design", Label: "Design" }, { Id: "code", Label: "Code" }, { Id: "nodes", Label: "Nodes" },
@@ -184,7 +184,7 @@ const Commands: Record<string, () => void> = {
 	simulate: () => { ShowCanvas(); designer.SetMode(DesignerMode.Simulate); },
 };
 
-const menu = UseControl(new MenuController({ Items: [
+const menu = UseControl(new CSMenuController({ Items: [
 	{ Id: "file", Label: "&File", Items: [{ Id: "new", Label: "&New" }, { Id: "open", Label: "&Open...", Shortcut: "Ctrl+O" }, { Id: "save", Label: "&Save", Shortcut: "Ctrl+S" }] },
 	{ Id: "edit", Label: "&Edit", Items: [
 		{ Id: "undo", Label: "&Undo", Shortcut: "Ctrl+Z" }, { Id: "redo", Label: "&Redo", Shortcut: "Ctrl+Y" },
@@ -272,7 +272,7 @@ function SetShell(preset: EDesignerShellPreset): void {
 }
 ApplyCenterView(shell.value);
 
-const toolbar = UseControl(new ToolbarController({ Buttons: [
+const toolbar = UseControl(new CSToolbarController({ Buttons: [
 	{ Id: "design", Label: "Design", Toggle: true, Group: "mode", Pressed: true },
 	{ Id: "preview", Label: "Preview", Toggle: true, Group: "mode" },
 	{ Id: "simulate", Label: "Simulate", Toggle: true, Group: "mode" },
@@ -285,7 +285,7 @@ toolbar.Events.On("click", (id) => {
 
 const { playback, Run, SyncPlayer, HaltPlayback, PausePlayback, Play } = UsePlayerPlayback(PlayerHost, PlayerPayload, SendPlayerFrame);
 
-const status = UseControl(new StatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
+const status = UseControl(new CSStatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
 watchEffect(() => {
 	status.SetText(0, message.value);
 	status.SetText(1, playback.value === "playing" ? "Play" : playback.value === "paused" ? "Pause" : designer.Mode === DesignerMode.Preview ? "Preview" : designer.Mode === DesignerMode.Simulate ? "Simulate" : "Design");

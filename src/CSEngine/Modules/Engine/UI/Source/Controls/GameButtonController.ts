@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FGameButtonOptions extends FControlOptions {
 	Label?: string;
@@ -18,7 +18,7 @@ export type FGameButtonEvents = {
  * A game button (touch controls): pressed while a finger holds it - one finger at a time, so others can press other
  * buttons. Letting go over it is a click.
  */
-export class GameButtonController extends ControlBase<FGameButtonEvents> {
+export class GameButtonController extends CSControlBase<FGameButtonEvents> {
 	public Label: string;
 	private _finger: number | null = null;
 

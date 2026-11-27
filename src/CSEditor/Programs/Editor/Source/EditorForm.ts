@@ -4,7 +4,7 @@
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	EMessageBoxButtons, EMessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type FMenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
+	EMessageBoxButtons, EMessageBoxResult, ParseLayout, WinKit, type UiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
@@ -144,7 +144,7 @@ export class EditorForm extends CSProgramForm {
 	private _browserFolded = false;
 	private _contentTitlebarFrame: number | undefined;
 	private _contentTitlebarDisposed = false;
-	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
+	private get Menu(): CSMenuController { return this.Widget<CSMenuController>("Menu"); }
 
 	public override OnConstruct(): void {
 		const theme = ToolThemeIndex(this.Settings.Get("Editor.Theme", Themes[BabylonDark]!.Label), BabylonDark);
@@ -160,7 +160,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("DesignerHost", "command", (id) => { const item = this.Menu.Find(String(id)); if (item) this.OnMenuInternal(item); });
 		this.On("ClearConsole", "click", () => {
 			this._consoleLines.length = 0;
-			this.Widget<TextBoxController>("PageConsole").SetValue("");
+			this.Widget<CSTextBoxController>("PageConsole").SetValue("");
 		});
 		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as FMenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanelInternal(name));
@@ -170,7 +170,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("BtnPlugin", "click", () => { if (this._pluginTab) this.ShowWorkspace(this._pluginTab.Id); });
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
 		this.On("BtnContentBrowser", "click", () => this.SetContentFoldedInternal(false));
-		this.Widget<ButtonController>("BtnContentBrowser").SetVisible(false);
+		this.Widget<CSButtonController>("BtnContentBrowser").SetVisible(false);
 		this.On("CodeHost", "saved", (path) => {
 			if (typeof path !== "string") return;
 			if (this.IsProbeBakeDocumentInternal(path)) this._continuousBake.Invalidate(path);
@@ -195,7 +195,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("BtnSelect", "click", () => this.SetTool("select"));
 		this.On("BtnFreeflow", "click", () => this.SetTool("freeflow"));
 		this.On("BtnBackground", "click", () => {
-			const button = this.Widget<ButtonController>("BtnBackground");
+			const button = this.Widget<CSButtonController>("BtnBackground");
 			button.IsDefault = !button.IsDefault;
 			this.Widget<ProjectProp>("ViewportHost").SetProp("editorBackground", button.IsDefault);
 		});
@@ -205,7 +205,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("BtnLocal", "click", () => this.SetSpace("local"));
 		const toggleSnap = (): void => {
 			this._snap = !this._snap;
-			this.Widget<ButtonController>("BtnSnap").IsDefault = this._snap;
+			this.Widget<CSButtonController>("BtnSnap").IsDefault = this._snap;
 			this.Widget<ProjectProp>("ViewportHost").SetProp("snap", this._snap);
 		};
 		this.On("BtnSnap", "click", toggleSnap);
@@ -298,10 +298,10 @@ export class EditorForm extends CSProgramForm {
 		this.SyncPlayInternal();
 		this.ShowEntityInternal();
 		RememberEditor(this);
-		this.Widget<WindowController>("ContentWindow").Events.On("visible-change", (visible) => {
+		this.Widget<CSWindowController>("ContentWindow").Events.On("visible-change", (visible) => {
 			if (visible) { this.QueueContentTitlebarInternal(); return; }
 			if (this._contentDrawer) this.CloseContentDrawerInternal(false);
-			else if (!this._browserFolded) this.Widget<ButtonController>("BtnContentBrowser").SetVisible(false);
+			else if (!this._browserFolded) this.Widget<CSButtonController>("BtnContentBrowser").SetVisible(false);
 		});
 		this.QueueContentTitlebarInternal();
 		window.addEventListener("keydown", (event) => this.OnEditorKeyInternal(event), { capture: true, signal: this._keys.signal });
@@ -332,8 +332,8 @@ export class EditorForm extends CSProgramForm {
 
 	/** Opens the content browser over the dock when it is closed, and puts it away again. A docked browser stays where it is. */
 	private SummonContentBrowserInternal(): void {
-		const panel = this.Widget<WindowController>("ContentWindow");
-		const edit = this.Widget<WindowController>("EditSpace");
+		const panel = this.Widget<CSWindowController>("ContentWindow");
+		const edit = this.Widget<CSWindowController>("EditSpace");
 		const docked = panel.Visible && !panel.Closed && !this._contentDrawer && edit.Visible && this._space === "edit";
 		if (this._browserFolded && this._space === "edit") { this.SetContentFoldedInternal(false); return; }
 		if (docked) return;
@@ -355,9 +355,9 @@ export class EditorForm extends CSProgramForm {
 		this._contentDrawer = false;
 		document.querySelector(".win-root")?.classList.remove("editor-browser-drawer", "editor-browser-over-tool");
 		this.ContentPinInternal()?.remove();
-		const edit = this.Widget<WindowController>("EditSpace");
+		const edit = this.Widget<CSWindowController>("EditSpace");
 		edit.SetVisible(true);
-		const panel = this.Widget<WindowController>("ContentWindow");
+		const panel = this.Widget<CSWindowController>("ContentWindow");
 		panel.Reopen();
 		this.SetContentFoldedInternal(false);
 		this.ShowWorkspace("edit");
@@ -370,17 +370,17 @@ export class EditorForm extends CSProgramForm {
 		document.querySelector(".win-root")?.classList.remove("editor-browser-drawer", "editor-browser-over-tool");
 		this.ContentPinInternal()?.remove();
 		if (hidePanel) {
-			this.Widget<WindowController>("ContentWindow").SetVisible(false);
+			this.Widget<CSWindowController>("ContentWindow").SetVisible(false);
 		}
-		if (overTool && this._space !== "edit") this.Widget<WindowController>("EditSpace").SetVisible(false);
+		if (overTool && this._space !== "edit") this.Widget<CSWindowController>("EditSpace").SetVisible(false);
 		else if (!hidePanel) this.QueueContentTitlebarInternal();
 	}
 
 	/** Folds the docked browser away and leaves a button to the right of Console. */
 	private SetContentFoldedInternal(folded: boolean): void {
 		this._browserFolded = folded;
-		const panel = this.Widget<WindowController>("ContentWindow");
-		this.Widget<ButtonController>("BtnContentBrowser").SetVisible(folded);
+		const panel = this.Widget<CSWindowController>("ContentWindow");
+		this.Widget<CSButtonController>("BtnContentBrowser").SetVisible(folded);
 		if (folded) {
 			document.querySelector(".editor-browser-fold")?.remove();
 			panel.SetVisible(false);
@@ -474,7 +474,7 @@ export class EditorForm extends CSProgramForm {
 			Layout: this._layout,
 			Layouts: this.LayoutsInternal(),
 			Panels: Panels.map((Id) => {
-				const panel = this.Widget<WindowController>(Id);
+				const panel = this.Widget<CSWindowController>(Id);
 				return { Id, Label: panel.Title, Visible: panel.Visible };
 			}),
 			Plugins: PluginCatalog.map((plugin) => ({ ...plugin, Enabled: this.PluginOn(plugin.Id) })),
@@ -535,26 +535,26 @@ export class EditorForm extends CSProgramForm {
 		const state = WorkTabState(id);
 		if (!state) return;
 		for (const tab of state.Tabs) {
-			this.Widget<LabelController>(tab.Page).SetVisible(tab.PageVisible);
-			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Selected;
+			this.Widget<CSLabelController>(tab.Page).SetVisible(tab.PageVisible);
+			this.Widget<CSButtonController>(tab.Button).IsDefault = tab.Selected;
 		}
-		for (const name of SceneTools) this.Widget<ButtonController>(name).SetVisible(state.Scene);
-		for (const name of Transport) this.Widget<ButtonController>(name).SetVisible(state.Game);
+		for (const name of SceneTools) this.Widget<CSButtonController>(name).SetVisible(state.Scene);
+		for (const name of Transport) this.Widget<CSButtonController>(name).SetVisible(state.Game);
 		this.Widget<ProjectProp>("SceneMap").SetProp("active", state.Scene);
 		this.Widget<ProjectProp>("ViewportHost").SetProp("active", state.Scene);
 		this.Widget<ProjectProp>("GameHost").SetProp("active", state.Game);
-		this.Widget<WindowController>("WorkWindow").Title = state.Title;
+		this.Widget<CSWindowController>("WorkWindow").Title = state.Title;
 		this.SyncPlayInternal();
 	}
 
 	/** Move, rotate or scale. The gizmo that draws this choice is still ahead. */
 	public SetTool(tool: string): void {
 		if (tool !== "select" && tool !== "move" && tool !== "rotate" && tool !== "scale" && tool !== "freeflow") return;
-		this.Widget<ButtonController>("BtnSelect").IsDefault = tool === "select";
-		this.Widget<ButtonController>("BtnFreeflow").IsDefault = tool === "freeflow";
-		this.Widget<ButtonController>("BtnMove").IsDefault = tool === "move";
-		this.Widget<ButtonController>("BtnRotate").IsDefault = tool === "rotate";
-		this.Widget<ButtonController>("BtnScale").IsDefault = tool === "scale";
+		this.Widget<CSButtonController>("BtnSelect").IsDefault = tool === "select";
+		this.Widget<CSButtonController>("BtnFreeflow").IsDefault = tool === "freeflow";
+		this.Widget<CSButtonController>("BtnMove").IsDefault = tool === "move";
+		this.Widget<CSButtonController>("BtnRotate").IsDefault = tool === "rotate";
+		this.Widget<CSButtonController>("BtnScale").IsDefault = tool === "scale";
 		this.Widget<ProjectProp>("ViewportHost").SetProp("tool", tool);
 		this.StatusInternal(tool === "freeflow" ? "Freeflow" : tool[0]!.toUpperCase() + tool.slice(1));
 	}
@@ -562,8 +562,8 @@ export class EditorForm extends CSProgramForm {
 	/** World or local axes for the viewport tool. */
 	public SetSpace(space: string): void {
 		if (space !== "world" && space !== "local") return;
-		this.Widget<ButtonController>("BtnWorld").IsDefault = space === "world";
-		this.Widget<ButtonController>("BtnLocal").IsDefault = space === "local";
+		this.Widget<CSButtonController>("BtnWorld").IsDefault = space === "world";
+		this.Widget<CSButtonController>("BtnLocal").IsDefault = space === "local";
 		this.Widget<ProjectProp>("ViewportHost").SetProp("space", space);
 		this.StatusInternal(space === "world" ? "World" : "Local");
 	}
@@ -699,16 +699,16 @@ export class EditorForm extends CSProgramForm {
 	private SyncPlayInternal(): void {
 		this.SyncContinuousBakeInternal();
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
-		this.Widget<ButtonController>("BtnPlay").SetEnabled(this._previewRun.State === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
-		this.Widget<ButtonController>("BtnStop").SetEnabled(this._previewRun.State !== "stopped");
-		const pause = this.Widget<ButtonController>("BtnPause");
+		this.Widget<CSButtonController>("BtnPlay").SetEnabled(this._previewRun.State === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
+		this.Widget<CSButtonController>("BtnStop").SetEnabled(this._previewRun.State !== "stopped");
+		const pause = this.Widget<CSButtonController>("BtnPause");
 		pause.Label = this._previewPause.Paused ? "Resume" : "Pause";
 		pause.SetEnabled(this._previewRun.State === "open" && this._previewPause.CanRequest);
-		this.Widget<LabelController>("PageScene").Label = "Scene";
-		const tab = this.Widget<WindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
+		this.Widget<CSLabelController>("PageScene").Label = "Scene";
+		const tab = this.Widget<CSWindowController>("WorkWindow").Title === "Game" ? "game" : "scene";
 		const label = this._previewRun.State === "starting" ? "Starting game preview..." : "Game preview is not available yet.";
-		this.Widget<LabelController>("PageGame").Label = label;
-		this.Widget<LabelController>("PageGame").SetVisible(tab === "game" && this._previewRun.State !== "open");
+		this.Widget<CSLabelController>("PageGame").Label = label;
+		this.Widget<CSLabelController>("PageGame").SetVisible(tab === "game" && this._previewRun.State !== "open");
 		this.StatusInternal(tab === "game" ? this._previewRun.State === "starting" ? label : "Game" : "Scene");
 	}
 
@@ -721,14 +721,14 @@ export class EditorForm extends CSProgramForm {
 		this._space = id;
 		this._drawerOverTool = this._contentDrawer && id !== "edit";
 		for (const space of Workspaces) {
-			this.Widget<WindowController>(space.Window).SetVisible(space.Id === id || (space.Id === "edit" && this._drawerOverTool));
-			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === id;
+			this.Widget<CSWindowController>(space.Window).SetVisible(space.Id === id || (space.Id === "edit" && this._drawerOverTool));
+			this.Widget<CSButtonController>(space.Button).IsDefault = space.Id === id;
 		}
 		document.querySelector(".win-root")?.classList.toggle("editor-browser-over-tool", this._drawerOverTool);
 		const pluginOn = plugin !== null;
-		this.Widget<WindowController>("PluginSpace").SetVisible(pluginOn);
-		this.Widget<ButtonController>("BtnPlugin").IsDefault = pluginOn;
-		this.Widget<ButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
+		this.Widget<CSWindowController>("PluginSpace").SetVisible(pluginOn);
+		this.Widget<CSButtonController>("BtnPlugin").IsDefault = pluginOn;
+		this.Widget<CSButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
 		this.CodeInternal().SetProp("active", false);
 		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
@@ -746,14 +746,14 @@ export class EditorForm extends CSProgramForm {
 		const onFixed = Workspaces.some((space) => space.Id === this._space && this.WorkspaceOnInternal(space.Id));
 		if (!onPlugin && !onFixed) this.ShowWorkspace("edit");
 		const several = Workspaces.filter((space) => this.WorkspaceOnInternal(space.Id)).length + (this.PluginTabPinnedInternal() ? 1 : 0) > 1;
-		this.Widget<WindowController>("WorkspaceBar").SetVisible(several);
+		this.Widget<CSWindowController>("WorkspaceBar").SetVisible(several);
 		for (const space of Workspaces) {
-			this.Widget<ButtonController>(space.Button).SetVisible(this.WorkspaceOnInternal(space.Id));
-			this.Widget<ButtonController>(space.Button).IsDefault = space.Id === this._space;
+			this.Widget<CSButtonController>(space.Button).SetVisible(this.WorkspaceOnInternal(space.Id));
+			this.Widget<CSButtonController>(space.Button).IsDefault = space.Id === this._space;
 		}
-		this.Widget<ButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
-		this.Widget<ButtonController>("BtnPlugin").IsDefault = onPlugin;
-		if (this._pluginTab) this.Widget<ButtonController>("BtnPlugin").Label = this._pluginTab.Label;
+		this.Widget<CSButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
+		this.Widget<CSButtonController>("BtnPlugin").IsDefault = onPlugin;
+		if (this._pluginTab) this.Widget<CSButtonController>("BtnPlugin").Label = this._pluginTab.Label;
 	}
 
 	private WorkspaceOnInternal(id: string): boolean {
@@ -847,7 +847,7 @@ export class EditorForm extends CSProgramForm {
 		GuardToolWindowClose(tool, name, async () =>
 			await this.MessageBox("Discard unsaved changes and close this tool?", title, EMessageBoxButtons.YesNo) === EMessageBoxResult.Yes,
 		);
-		tool.Controller<ButtonController>("CloseTool").Focus();
+		tool.Controller<CSButtonController>("CloseTool").Focus();
 		FocusModal(tool, "ToolRoot");
 		return tool;
 	}
@@ -890,8 +890,8 @@ export class EditorForm extends CSProgramForm {
 			AddTab: (tab) => {
 				this._pluginTabs.Set(tab, owner);
 				this.Widget<ProjectProp>("PluginSurface").SetProp("text", tab.Text);
-				this.Widget<ButtonController>("BtnPlugin").Label = tab.Label;
-				this.Widget<ButtonController>("BtnPlugin").SetVisible(true);
+				this.Widget<CSButtonController>("BtnPlugin").Label = tab.Label;
+				this.Widget<CSButtonController>("BtnPlugin").SetVisible(true);
 				this.ApplyWorkspacesInternal();
 			},
 			RemoveTab: (id) => {
@@ -899,8 +899,8 @@ export class EditorForm extends CSProgramForm {
 				if (this._space === id) this.ShowWorkspace("edit");
 				this._pluginTabs.Clear();
 				this.Widget<ProjectProp>("PluginSurface").SetProp("text", "");
-				this.Widget<WindowController>("PluginSpace").SetVisible(false);
-				this.Widget<ButtonController>("BtnPlugin").SetVisible(false);
+				this.Widget<CSWindowController>("PluginSpace").SetVisible(false);
+				this.Widget<CSButtonController>("BtnPlugin").SetVisible(false);
 				this.ApplyWorkspacesInternal();
 			},
 			Status: (message) => this.StatusInternal(message),
@@ -912,8 +912,8 @@ export class EditorForm extends CSProgramForm {
 		const selected = BrowserTabs.find((tab) => tab.Id === id);
 		if (!selected) return;
 		for (const tab of BrowserTabs) {
-			this.Widget<LabelController>(tab.Page).SetVisible(tab.Id === id);
-			this.Widget<ButtonController>(tab.Button).IsDefault = tab.Id === id;
+			this.Widget<CSLabelController>(tab.Page).SetVisible(tab.Id === id);
+			this.Widget<CSButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
 		this.Widget<ProjectProp>("BrowserList").SetProp("mode", id);
 		this._browser = selected.Id;
@@ -1390,7 +1390,7 @@ export class EditorForm extends CSProgramForm {
 		this._session.SetTypes(this._types);
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
-		this.Widget<WindowController>("WorkWindow").Title = "Preview";
+		this.Widget<CSWindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
 		this.StatusInternal(`Opened ${file.Path}`);
 	}
@@ -1426,7 +1426,7 @@ export class EditorForm extends CSProgramForm {
 		this._source = [];
 		this.SyncPlayInternal();
 		this.UseOutline([]);
-		this.Widget<WindowController>("WorkWindow").Title = "Preview";
+		this.Widget<CSWindowController>("WorkWindow").Title = "Preview";
 		this.ShowWorkspace("edit");
 		this.StatusInternal("Open a project to begin.");
 	}
@@ -1645,10 +1645,10 @@ export class EditorForm extends CSProgramForm {
 
 	/** A hidden console keeps a button row and gives its share of the column to the scene and browser. */
 	private SetConsoleVisibleInternal(visible: boolean): void {
-		this.Widget<TextBoxController>("PageConsole").SetVisible(visible);
-		this.Widget<ButtonController>("ClearConsole").SetVisible(visible);
+		this.Widget<CSTextBoxController>("PageConsole").SetVisible(visible);
+		this.Widget<CSButtonController>("ClearConsole").SetVisible(visible);
 		document.documentElement.classList.toggle("editor-console-collapsed", !visible);
-		const split = this.Widget<SplitController>("CenterSplit");
+		const split = this.Widget<CSSplitController>("CenterSplit");
 		const weights = [...split.Weights];
 		const consoleWeight = weights[2] ?? 0;
 		if (visible) {
@@ -1677,22 +1677,22 @@ export class EditorForm extends CSProgramForm {
 		const preset = name === "Default" ? this._default : this.LayoutsInternal().find((entry) => entry.Name === name);
 		if (!preset) return;
 		const dock = PlanDockLayout(preset, this._default, Splits, Panels);
-		for (const { Id, Weights } of dock.Splits) this.Widget<SplitController>(Id).SetWeights(Weights);
-		for (const { Id, Visible } of dock.Panels) this.Widget<WindowController>(Id).SetVisible(Visible);
+		for (const { Id, Weights } of dock.Splits) this.Widget<CSSplitController>(Id).SetWeights(Weights);
+		for (const { Id, Visible } of dock.Panels) this.Widget<CSWindowController>(Id).SetVisible(Visible);
 		this._console = preset.Console;
 		this.SetConsoleVisibleInternal(preset.Console);
 		this._layout = preset.Name;
 		this.Settings.Set("Editor.Layout", preset.Name);
 		this.BuildMenuInternal(this.ThemeIndexInternal());
-		for (const panel of Panels) this.Menu.Find(`panel-${panel}`)!.Checked = this.Widget<WindowController>(panel).Visible;
+		for (const panel of Panels) this.Menu.Find(`panel-${panel}`)!.Checked = this.Widget<CSWindowController>(panel).Visible;
 		this.StatusInternal(`${preset.Name} applied`);
 	}
 
 	private CaptureInternal(name: string): LayoutPreset {
 		return CaptureDockLayout(
 			name,
-			Splits.map((Id) => ({ Id, Weights: this.Widget<SplitController>(Id).Weights })),
-			Panels.map((Id) => ({ Id, Visible: this.Widget<WindowController>(Id).Visible })),
+			Splits.map((Id) => ({ Id, Weights: this.Widget<CSSplitController>(Id).Weights })),
+			Panels.map((Id) => ({ Id, Visible: this.Widget<CSWindowController>(Id).Visible })),
 			this._console,
 		);
 	}
@@ -1706,14 +1706,14 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	private TogglePanelInternal(name: string): void {
-		const window = this.Widget<WindowController>(name);
+		const window = this.Widget<CSWindowController>(name);
 		if (window.Visible) window.RequestClose();
 		else window.SetVisible(true);
 		this.SyncPanelInternal(name);
 	}
 
 	private SyncPanelInternal(name: string): void {
-		const window = this.Widget<WindowController>(name);
+		const window = this.Widget<CSWindowController>(name);
 		const item = this.Menu.Find(`panel-${name}`)!;
 		item.Checked = window.Visible;
 		this.StatusInternal(window.Visible ? `${window.Title} shown` : `${window.Title} hidden`);
@@ -1722,7 +1722,7 @@ export class EditorForm extends CSProgramForm {
 	private CodeInternal(): CodeSurface { return this.Widget<CodeSurface>("CodeSurface"); }
 
 	private StatusInternal(text: string): void {
-		this.Widget<StatusBarController>("Status").SetText(0, text);
+		this.Widget<CSStatusBarController>("Status").SetText(0, text);
 		this.AppendConsoleInternal(text);
 	}
 
@@ -1736,6 +1736,6 @@ export class EditorForm extends CSProgramForm {
 		if (!text) return;
 		this._consoleLines.push(text);
 		if (this._consoleLines.length > 250) this._consoleLines.shift();
-		this.Widget<TextBoxController>("PageConsole").SetValue(this._consoleLines.join("\n"));
+		this.Widget<CSTextBoxController>("PageConsole").SetValue(this._consoleLines.join("\n"));
 	}
 }

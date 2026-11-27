@@ -3,35 +3,35 @@
 
 import { reactive, ref } from "vue";
 import {
-	AllKits, AllThemes, CheckBoxController, ECheckState, ComboBoxController, DefaultTailwindTheme,
+	AllKits, AllThemes, CSCheckBoxController, ECheckState, CSComboBoxController, DefaultTailwindTheme,
 	DefaultToolTheme, KitLabels, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals,
-	ToolThemes, UseControl, type MenuController, type FTailwindTheme, type FToolTheme,
+	ToolThemes, UseControl, type CSMenuController, type FTailwindTheme, type FToolTheme,
 } from "@cse/ui";
 
-export function UseDesignerTheme(menu: MenuController, embedded?: FToolTheme) {
+export function UseDesignerTheme(menu: CSMenuController, embedded?: FToolTheme) {
 	// The designer's look: the one it was left in last time (each change is remembered), or a project's when one opens.
 	const initial = embedded ?? RememberedTheme("UIDesigner") ?? DefaultToolTheme;
 	let wearing = false;
 	const Remember = (): void => { if (!wearing) RememberTheme("UIDesigner", Look()); SyncThemeChecks(); };
 
 	const theme = ref(initial.Theme);
-	const themes = UseControl(new ComboBoxController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), SelectedIndex: AllThemes.findIndex((t) => t.Id === initial.Theme) }));
+	const themes = UseControl(new CSComboBoxController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), SelectedIndex: AllThemes.findIndex((t) => t.Id === initial.Theme) }));
 	themes.Events.On("change", (_index, value) => { theme.value = value; Remember(); });
 
 	// The kit the designer (and the layout on its canvas) is drawn with.
 	const kit = ref(initial.Kit);
 	const kitValues = AllKits;
-	const kits = UseControl(new ComboBoxController({ Options: AllKits.map((value) => ({ Value: value, Label: KitLabels[value] })), SelectedIndex: kitValues.indexOf(initial.Kit) }));
+	const kits = UseControl(new CSComboBoxController({ Options: AllKits.map((value) => ({ Value: value, Label: KitLabels[value] })), SelectedIndex: kitValues.indexOf(initial.Kit) }));
 	kits.Events.On("change", (_index, value) => { kit.value = value; Remember(); });
 	const tailwind = reactive<FTailwindTheme>({ ...DefaultTailwindTheme, ...initial.Tailwind });
-	function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral"): ComboBoxController<string> {
-		const combo = UseControl(new ComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
+	function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral"): CSComboBoxController<string> {
+		const combo = UseControl(new CSComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
 		combo.Events.On("change", (_index, value) => { tailwind[field] = value; Remember(); });
 		return combo;
 	}
 	const accents = TailwindChoice(TailwindAccents, "Accent");
 	const neutrals = TailwindChoice(TailwindNeutrals, "Neutral");
-	const dark = UseControl(new CheckBoxController({ Label: "Dark mode", State: tailwind.Dark ? ECheckState.Checked : ECheckState.Unchecked }));
+	const dark = UseControl(new CSCheckBoxController({ Label: "Dark mode", State: tailwind.Dark ? ECheckState.Checked : ECheckState.Unchecked }));
 	dark.Events.On("change", () => { tailwind.Dark = dark.Checked; Remember(); });
 
 	function Look(): FToolTheme {

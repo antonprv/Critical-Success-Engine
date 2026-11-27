@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type ButtonController, type CheckBoxController, type ComboBoxController, type ListViewController, type SpinnerController, type TextBoxController, type UiDocument, type WindowController } from "@cse/ui";
+import { DialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type CSButtonController, type CSCheckBoxController, type CSComboBoxController, type CSListViewController, type CSSpinnerController, type CSTextBoxController, type UiDocument, type CSWindowController } from "@cse/ui";
 import { type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
@@ -75,10 +75,10 @@ export class Preferences {
 		FocusModal(this.Document, "PreferencesRoot", () => { void this.Save(); });
 	}
 
-	private TextInternal(name: string): TextBoxController { return this.Document.Controller(name); }
-	private ComboInternal(name: string): ComboBoxController<string> { return this.Document.Controller(name); }
-	private CheckInternal(name: string): CheckBoxController { return this.Document.Controller(name); }
-	private CategoriesInternal(): ListViewController<{ text: string; }> { return this.Document.Controller("Categories"); }
+	private TextInternal(name: string): CSTextBoxController { return this.Document.Controller(name); }
+	private ComboInternal(name: string): CSComboBoxController<string> { return this.Document.Controller(name); }
+	private CheckInternal(name: string): CSCheckBoxController { return this.Document.Controller(name); }
+	private CategoriesInternal(): CSListViewController<{ text: string; }> { return this.Document.Controller("Categories"); }
 	private NoticeInternal(text: string): void { void this._notice.MessageBox(text, `${this._kind} Preferences`, EMessageBoxButtons.Ok); }
 	private MarkInternal(): void { if (!this._loading) this._dirty = true; }
 	private OptionsInternal(name: string, values: string[], selected = 0): void {
@@ -98,15 +98,15 @@ export class Preferences {
 	private SelectCategoryInternal(category: string): void {
 		if (this._kind === "Project") {
 			for (const page of ["Graphics", "Maps"]) {
-				this.Document.Controller<WindowController>(`${page}Page`).SetVisible(this._projectTab === "General" && category === page);
+				this.Document.Controller<CSWindowController>(`${page}Page`).SetVisible(this._projectTab === "General" && category === page);
 			}
 			return;
 		}
-		for (const [index, page] of ["EditorPage", "PalettePage", "KeymapPage"].entries()) this.Document.Controller<WindowController>(page).SetVisible(category === this._categories[index]);
+		for (const [index, page] of ["EditorPage", "PalettePage", "KeymapPage"].entries()) this.Document.Controller<CSWindowController>(page).SetVisible(category === this._categories[index]);
 	}
 	private WireEditorInternal(): void {
-		this.Document.Controller<SpinnerController>("FontSize").SetValue(this._host.FontSize);
-		this.Document.Controller<SpinnerController>("UiScale").SetValue(this._host.UiScale);
+		this.Document.Controller<CSSpinnerController>("FontSize").SetValue(this._host.FontSize);
+		this.Document.Controller<CSSpinnerController>("UiScale").SetValue(this._host.UiScale);
 		this._keymapText = this._host.Keymap;
 		this.HostInternal("KeymapPanel").SetProp("value", this._keymapText);
 		this.Document.On("FontSize", "change", () => this.MarkInternal());
@@ -120,8 +120,8 @@ export class Preferences {
 		this._ready = true;
 	}
 	private RememberEditorInternal(): void {
-		this._savedFont = this.Document.Controller<SpinnerController>("FontSize").Value;
-		this._savedScale = this.Document.Controller<SpinnerController>("UiScale").Value;
+		this._savedFont = this.Document.Controller<CSSpinnerController>("FontSize").Value;
+		this._savedScale = this.Document.Controller<CSSpinnerController>("UiScale").Value;
 		this._savedKeymap = this._keymapText;
 		this._savedPalette = Object.fromEntries(this._host.Palette.map((item) => [item.Id, this.CheckInternal(`Palette${item.Id}`).Checked]));
 	}
@@ -129,8 +129,8 @@ export class Preferences {
 		if (this._busy || !this._ready) return;
 		this._loading = true;
 		if (this._kind === "Editor") {
-			this.Document.Controller<SpinnerController>("FontSize").SetValue(this._savedFont);
-			this.Document.Controller<SpinnerController>("UiScale").SetValue(this._savedScale);
+			this.Document.Controller<CSSpinnerController>("FontSize").SetValue(this._savedFont);
+			this.Document.Controller<CSSpinnerController>("UiScale").SetValue(this._savedScale);
 			this._keymapText = this._savedKeymap;
 			this.HostInternal("KeymapPanel").SetProp("value", this._savedKeymap);
 			for (const item of this._host.Palette) this.CheckInternal(`Palette${item.Id}`).Checked = this._savedPalette[item.Id] ?? false;
@@ -177,7 +177,7 @@ export class Preferences {
 		});
 	}
 	private WireProjectInternal(): void {
-		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
+		this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(false);
 		this.ShowMapInternal();
 		this.Document.On("MapFiles", "selection-change", () => this.ShowMapInternal());
 		this.Document.On("MapName", "change", (value) => {
@@ -192,8 +192,8 @@ export class Preferences {
 			if (!["General", "Input", "Plugins"].includes(tab)) return;
 			this._projectTab = tab;
 			this.TextInternal("Filter").SetVisible(tab === "General"); this.CategoriesInternal().SetVisible(tab === "General");
-			this.Document.Controller<WindowController>("InputPage").SetVisible(tab === "Input");
-			this.Document.Controller<WindowController>("PluginsPage").SetVisible(tab === "Plugins");
+			this.Document.Controller<CSWindowController>("InputPage").SetVisible(tab === "Input");
+			this.Document.Controller<CSWindowController>("PluginsPage").SetVisible(tab === "Plugins");
 			this.SelectCategoryInternal(this.CategoriesInternal().SelectedItems[0]?.text ?? "");
 		});
 		this.Document.On("InputMaps", "change", (value) => {
@@ -205,7 +205,7 @@ export class Preferences {
 		void this.LoadProjectInternal();
 	}
 	private SelectedMapInternal(): PreferenceFile<FMapDocument> | undefined {
-		const [index] = this.Document.Controller<ListViewController<{ text: string }>>("MapFiles").SelectedIndices;
+		const [index] = this.Document.Controller<CSListViewController<{ text: string }>>("MapFiles").SelectedIndices;
 		return index === undefined ? undefined : this._maps[index];
 	}
 	private ShowMapInternal(): void {
@@ -226,7 +226,7 @@ export class Preferences {
 		}));
 		if (this.Document.Closed) return;
 		this._maps.push(...maps.filter((map) => map !== undefined));
-		const files = this.Document.Controller<ListViewController<{ text: string }>>("MapFiles");
+		const files = this.Document.Controller<CSListViewController<{ text: string }>>("MapFiles");
 		files.SetItems(this._maps.map(({ Path }) => ({ text: Path })));
 		if (this._maps.length) files.Select([0]);
 		this.ShowMapInternal();
@@ -235,13 +235,13 @@ export class Preferences {
 		if (this._busy || !this._ready) return;
 		const change = JSON.parse(payload) as { Id: string; Enabled: boolean; };
 		this._busy = true; this.HostInternal("ProjectPlugins").SetProp("busy", true);
-		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
+		this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(false);
 		try { await this._host.TogglePlugin(change.Id, change.Enabled); }
 		catch (error) { this.NoticeInternal((error as Error).message); }
 		finally {
 			this.HostInternal("ProjectPlugins").SetProp("value", JSON.stringify(this._host.Plugins()));
 			this.HostInternal("ProjectPlugins").SetProp("busy", false);
-			this._busy = false; this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(true);
+			this._busy = false; this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(true);
 		}
 	}
 	private async LoadProjectInternal(): Promise<void> {
@@ -270,7 +270,7 @@ export class Preferences {
 			this.HostInternal("InputMaps").SetProp("value", JSON.stringify(paths.flatMap((path) => { const file = this._inputs.get(path); return file ? [{ Path: path, Value: file.Value }] : []; })));
 			this.HostInternal("InputMaps").SetProp("errors", errors.join("\n")); this.HostInternal("InputMaps").SetProp("ready", true);
 			this.HostInternal("ProjectPlugins").SetProp("value", JSON.stringify(this._host.Plugins())); this.HostInternal("ProjectPlugins").SetProp("ready", true);
-			this._ready = true; this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(true);
+			this._ready = true; this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(true);
 			if (errors.length) this.NoticeInternal("Some input files could not be opened. Valid files remain editable.");
 		} catch (error) { if (!this.Document.Closed) this.NoticeInternal((error as Error).message); }
 		finally { this._loading = false; }
@@ -278,11 +278,11 @@ export class Preferences {
 	public async Save(): Promise<boolean> {
 		if (this._busy || !this._ready) return false;
 		this._busy = true;
-		this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(false);
+		this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(false);
 		try {
 			if (this._kind === "Editor") {
 				const palette = Object.fromEntries(this._host.Palette.map((item) => [item.Id, this.CheckInternal(`Palette${item.Id}`).Checked]));
-				await this._host.SaveEditor(this.Document.Controller<SpinnerController>("FontSize").Value, this.Document.Controller<SpinnerController>("UiScale").Value, palette, this._keymapText);
+				await this._host.SaveEditor(this.Document.Controller<CSSpinnerController>("FontSize").Value, this.Document.Controller<CSSpinnerController>("UiScale").Value, palette, this._keymapText);
 				this.RememberEditorInternal();
 			} else {
 				// Validate every edited file before the first write. A failed write keeps the remaining drafts.
@@ -297,6 +297,6 @@ export class Preferences {
 			}
 			this._dirty = false; return true;
 		} catch (error) { this.NoticeInternal((error as Error).message); return false; }
-		finally { this._busy = false; this.Document.Controller<ButtonController>("SavePreferences").SetEnabled(true); }
+		finally { this._busy = false; this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(true); }
 	}
 }

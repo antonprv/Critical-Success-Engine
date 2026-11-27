@@ -1,10 +1,10 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { watch } from "vue";
-import { ComboBoxController, UseControl, WinComboBox } from "@cse/ui";
+import { CSComboBoxController, UseControl, WinComboBox } from "@cse/ui";
 const props = defineProps<{ value: string; label: string; options: { Value: string; Label: string; }[]; }>();
 const emit = defineEmits<{ change: [value: string]; }>();
-const combo = UseControl(new ComboBoxController<string>({ Options: [] }));
+const combo = UseControl(new CSComboBoxController<string>({ Options: [] }));
 function KeyDown(event: KeyboardEvent): void {
 	if (["Enter", "Escape", "Space", "ArrowUp", "ArrowDown", "Home", "End", "F4"].includes(event.code)) {
 		event.stopPropagation(); event.preventDefault();

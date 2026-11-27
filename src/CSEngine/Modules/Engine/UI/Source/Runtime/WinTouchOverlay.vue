@@ -5,13 +5,13 @@ import { computed, ref } from "vue";
 import WinButton from "../Components/WinButton.vue";
 import WinGameButton from "../Components/WinGameButton.vue";
 import WinJoystick from "../Components/WinJoystick.vue";
-import type { GameButtonController } from "../Controls/GameButtonController";
-import type { JoystickController } from "../Controls/JoystickController";
+import type { CSGameButtonController } from "../Controls/GameButtonController";
+import type { CSJoystickController } from "../Controls/JoystickController";
 import type { TouchControls } from "./TouchControls";
 
 const props = defineProps<{ touch: TouchControls; }>();
 
-type Item = { Key: string; Class: string; Action?: string; Stick?: JoystickController; Button?: GameButtonController; };
+type Item = { Key: string; Class: string; Action?: string; Stick?: CSJoystickController; Button?: CSGameButtonController; };
 
 /** Every control on screen, by its key in the layout. */
 const items = computed<Item[]>(() => {

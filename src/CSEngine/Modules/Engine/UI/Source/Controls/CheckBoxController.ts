@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export const enum ECheckState {
 	Unchecked = 0,
@@ -19,7 +19,7 @@ export interface FCheckBoxOptions extends FControlOptions {
 
 export type FCheckBoxEvents = { change: [state: ECheckState, previous: ECheckState]; };
 
-export class CheckBoxController extends ControlBase<FCheckBoxEvents> {
+export class CheckBoxController extends CSControlBase<FCheckBoxEvents> {
 	public Label: string;
 	public ThreeState: boolean;
 

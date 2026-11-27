@@ -6,9 +6,9 @@ import {
 } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
 import { CSProgramForm, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
-	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, type DataGridController,
-	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type FMenuItem,
-	type StatusBarController, type TimingViewController, type WindowController, type LayoutNode,
+	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, type CSDataGridController,
+	type CSFrameTrackController, type CSLabelController, type CSLineChartController, type CSMenuController, type FMenuItem,
+	type CSStatusBarController, type CSTimingViewController, type CSWindowController, type LayoutNode,
 } from "@cse/ui";
 import {
 	CollectedRows, CpuRows, DropRows, ErrorRows, GcRows, LeakRows, Markers, MemorySeries, OpenTrace, RelatedRows, StallRows, SummaryText, TimerRows,
@@ -68,7 +68,7 @@ export class CSProfilerForm extends CSProgramForm {
 	private CpuFocus: { Thread: string; Id: number; } | null = null;
 	private TimerId: string | null = null;
 
-	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
+	private get Menu(): CSMenuController { return this.Widget<CSMenuController>("Menu"); }
 
 	public override OnConstruct(): void {
 		const theme = ToolThemeIndex(this.Settings.Get("Profiler.Theme", Themes[DarkTheme]!.Label), DarkTheme);
@@ -76,7 +76,7 @@ export class CSProfilerForm extends CSProgramForm {
 		this.BuildMenuInternal(theme);
 		this.Widget<{ SetVisible(visible: boolean): void; }>("OpenHotkey").SetVisible(false);
 		this.On("OpenHotkey", "click", () => void this.GuardInternal(() => this.Pick()));
-		this.Widget<LabelController>("Summary").SetVisible(false);
+		this.Widget<CSLabelController>("Summary").SetVisible(false);
 		this.ShowView(0);
 		this.ChooseLayout("insights");
 		for (const name of Panels) {
@@ -111,7 +111,7 @@ export class CSProfilerForm extends CSProgramForm {
 		});
 		this.On("Timing", "view", () => {
 			if (!this.Report) return;
-			this.Widget<LineChartController>("Memory").SetView(this.Timing.From, this.Timing.To);
+			this.Widget<CSLineChartController>("Memory").SetView(this.Timing.From, this.Timing.To);
 			this.RefreshTimersInternal();
 		});
 		this.On("Timers", "selection-change", (ids) => {
@@ -129,7 +129,7 @@ export class CSProfilerForm extends CSProgramForm {
 			this.FocusCpuInternal(id as string);
 			this.DrillInternal();
 		});
-		this.On("Drops", "activate", (id) => this.Widget<FrameTrackController>("Frames").Select(this.Report!.Frames.findIndex((frame) => `${frame.Index}` === id)));
+		this.On("Drops", "activate", (id) => this.Widget<CSFrameTrackController>("Frames").Select(this.Report!.Frames.findIndex((frame) => `${frame.Index}` === id)));
 		this.On("Stalls", "activate", (id) => {
 			const stall = this.Report!.Stalls[Number(id)]!;
 			this.Timing.Reveal(stall.Start, Math.max(stall.Ms, 1));
@@ -153,7 +153,7 @@ export class CSProfilerForm extends CSProgramForm {
 		});
 	}
 
-	private get Timing(): TimingViewController { return this.Widget<TimingViewController>("Timing"); }
+	private get Timing(): CSTimingViewController { return this.Widget<CSTimingViewController>("Timing"); }
 
 	/** The lower panel shows one view's widgets and hides the others'. */
 	public ShowView(index: number): void {
@@ -166,7 +166,7 @@ export class CSProfilerForm extends CSProgramForm {
 	/** File, Window, Layout and Theme, in place of the old toolbar. */
 	private BuildMenuInternal(theme: number): void {
 		const windows: FMenuItem[] = Panels.map((name) => ({
-			Id: `win-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true, Checked: true,
+			Id: `win-${name}`, Label: this.Widget<CSWindowController>(name).Title, Checkable: true, Checked: true,
 		}));
 		this.Menu.Items.splice(0, this.Menu.Items.length,
 			{ Id: "file", Label: "&File", Items: [
@@ -220,7 +220,7 @@ export class CSProfilerForm extends CSProgramForm {
 		this.ArrangeInternal(id);
 		const hidden = new Set(id === "float" ? [] : Layouts[id]!);
 		for (const name of Panels) {
-			const window = this.Widget<WindowController>(name);
+			const window = this.Widget<CSWindowController>(name);
 			if (hidden.has(name)) window.SetVisible(false);
 			else if (window.Closed) window.Reopen();
 			else window.SetVisible(true);
@@ -291,7 +291,7 @@ export class CSProfilerForm extends CSProgramForm {
 
 	private TogglePanelInternal(item: FMenuItem): void {
 		const name = item.Id.slice("win-".length);
-		const window = this.Widget<WindowController>(name);
+		const window = this.Widget<CSWindowController>(name);
 		if (item.Checked) {
 			if (window.Closed) window.Reopen();
 			else window.SetVisible(true);
@@ -308,7 +308,7 @@ export class CSProfilerForm extends CSProgramForm {
 		for (const item of this.Menu.Find("window")!.Items!) {
 			if (!item.Id.startsWith("win-")) continue;
 			const name = item.Id.slice("win-".length);
-			const window = this.Widget<WindowController>(name);
+			const window = this.Widget<CSWindowController>(name);
 			item.Checked = window.Visible && !window.Closed && this.InTreeInternal(name);
 		}
 	}
@@ -327,8 +327,8 @@ export class CSProfilerForm extends CSProgramForm {
 			if (!entry.Folder && entry.Path.endsWith(".map")) maps.set(entry.Path, (await this.Native.Files.ReadText(folder, entry.Path))!);
 		}
 		this.Symbols = new CSSymbolTable(maps);
-		if (this.Report) this.Widget<DataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
-		if (this.Report) this.Widget<DataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
+		if (this.Report) this.Widget<CSDataGridController>("Errors").SetRows(ErrorRows(this.Report, this.Symbols));
+		if (this.Report) this.Widget<CSDataGridController>("Collected").SetRows(CollectedRows(this.Report, this.Symbols));
 		if (this.Report) this.ShowCpuInternal();
 		if (this.Report) this.RefreshTimersInternal();
 		this.StatusInternal(`${this.Symbols.Count} source maps from ${folder}`);
@@ -347,22 +347,22 @@ export class CSProfilerForm extends CSProgramForm {
 		this.TimerId = null;
 		this.File = file;
 		const markers = Markers(report);
-		this.Widget<FrameTrackController>("Frames").SetFrames(report.Frames, report.Drops.map((drop) => ({ Index: drop.Frame.Index, Level: drop.Level })));
+		this.Widget<CSFrameTrackController>("Frames").SetFrames(report.Frames, report.Drops.map((drop) => ({ Index: drop.Frame.Index, Level: drop.Level })));
 		this.Timing.SetTracks(report.Threads.map((thread) => ({ Thread: thread.Thread, Rows: Math.max(1, thread.Rows), Spans: thread.Spans })), report.DurationMs, markers);
-		const memory = this.Widget<LineChartController>("Memory");
+		const memory = this.Widget<CSLineChartController>("Memory");
 		memory.SetSeries(MemorySeries(report), markers);
 		memory.SetView(0, report.DurationMs);
 		this.RefreshTimersInternal();
-		this.Widget<DataGridController>("Drops").SetRows(DropRows(report));
-		this.Widget<DataGridController>("Stalls").SetRows(StallRows(report));
-		this.Widget<DataGridController>("Gc").SetRows(GcRows(report));
-		this.Widget<DataGridController>("Collected").SetRows(CollectedRows(report, this.Symbols));
+		this.Widget<CSDataGridController>("Drops").SetRows(DropRows(report));
+		this.Widget<CSDataGridController>("Stalls").SetRows(StallRows(report));
+		this.Widget<CSDataGridController>("Gc").SetRows(GcRows(report));
+		this.Widget<CSDataGridController>("Collected").SetRows(CollectedRows(report, this.Symbols));
 		this.ShowCpuInternal();
-		this.Widget<DataGridController>("Leaks").SetRows(LeakRows(report));
-		this.Widget<DataGridController>("Errors").SetRows(ErrorRows(report, this.Symbols));
+		this.Widget<CSDataGridController>("Leaks").SetRows(LeakRows(report));
+		this.Widget<CSDataGridController>("Errors").SetRows(ErrorRows(report, this.Symbols));
 		const summary = SummaryText(report);
-		this.Widget<LabelController>("Summary").Label = summary;
-		this.Widget<StatusBarController>("Status").SetText(1, summary);
+		this.Widget<CSLabelController>("Summary").Label = summary;
+		this.Widget<CSStatusBarController>("Status").SetText(1, summary);
 		void this.Native.SetTitle(`Profiler - ${file}`);
 		this.StatusInternal(`${file}: ${report.Drops.length} frame drops, ${report.Gc.length} collections, ${report.Leaks.length} leaks`);
 	}
@@ -372,7 +372,7 @@ export class CSProfilerForm extends CSProgramForm {
 	}
 
 	private RefreshTimersInternal(): void {
-		this.Widget<DataGridController>("Timers").SetRows(TimerRows({ Timers: TimersInRange(this.Report!.Threads, this.Timing.From, this.Timing.To) }, this.Symbols));
+		this.Widget<CSDataGridController>("Timers").SetRows(TimerRows({ Timers: TimersInRange(this.Report!.Threads, this.Timing.From, this.Timing.To) }, this.Symbols));
 	}
 
 	private OpenTimerInternal(id: string): void {
@@ -394,10 +394,10 @@ export class CSProfilerForm extends CSProgramForm {
 		if (related.Callers.length === 0 && related.Callees.length === 0) {
 			related = TimerRelations(this.Report.Threads, thread, name, 0, this.Report.DurationMs);
 		}
-		this.Widget<DataGridController>("Callers").SetRows(RelatedRows(related.Callers));
-		this.Widget<DataGridController>("Callees").SetRows(RelatedRows(related.Callees));
-		this.Widget<WindowController>("CallersWindow").Title = `Callers — ${name}`;
-		this.Widget<WindowController>("CalleesWindow").Title = `Callees — ${name}`;
+		this.Widget<CSDataGridController>("Callers").SetRows(RelatedRows(related.Callers));
+		this.Widget<CSDataGridController>("Callees").SetRows(RelatedRows(related.Callees));
+		this.Widget<CSWindowController>("CallersWindow").Title = `Callers — ${name}`;
+		this.Widget<CSWindowController>("CalleesWindow").Title = `Callees — ${name}`;
 	}
 
 	private RevealTimerInternal(id: string): void {
@@ -413,12 +413,12 @@ export class CSProfilerForm extends CSProgramForm {
 	}
 
 	private ShowCpuInternal(): void {
-		this.Widget<DataGridController>("Cpu").SetRows(CpuRows({ Cpu: this.CpuNodesInternal() }, this.Symbols));
+		this.Widget<CSDataGridController>("Cpu").SetRows(CpuRows({ Cpu: this.CpuNodesInternal() }, this.Symbols));
 		if (this.CpuFocus) this.ShowCpuRelationsInternal();
 		else if (this.TimerId) this.SelectTimerIdInternal(this.TimerId);
 		else {
-			this.Widget<DataGridController>("Callers").SetRows([]);
-			this.Widget<DataGridController>("Callees").SetRows([]);
+			this.Widget<CSDataGridController>("Callers").SetRows([]);
+			this.Widget<CSDataGridController>("Callees").SetRows([]);
 		}
 	}
 
@@ -432,15 +432,15 @@ export class CSProfilerForm extends CSProgramForm {
 		const nodes = this.CpuNodesInternal();
 		const callers = CpuCallers(nodes, this.CpuFocus!.Thread, this.CpuFocus!.Id);
 		const callees = CpuCallees(nodes, this.CpuFocus!.Thread, this.CpuFocus!.Id);
-		this.Widget<DataGridController>("Callers").SetRows(CpuRows({ Cpu: callers }, this.Symbols).map((row) => ({
+		this.Widget<CSDataGridController>("Callers").SetRows(CpuRows({ Cpu: callers }, this.Symbols).map((row) => ({
 			...row, Cells: { Name: row.Cells["Function"]!.replace(/^(?:│ )+/u, ""), Thread: row.Cells["Thread"]!, Count: row.Cells["Samples"]!, Total: row.Cells["Total"]! },
 		})));
-		this.Widget<DataGridController>("Callees").SetRows(CpuRows({ Cpu: callees }, this.Symbols).map((row) => ({
+		this.Widget<CSDataGridController>("Callees").SetRows(CpuRows({ Cpu: callees }, this.Symbols).map((row) => ({
 			...row, Cells: { Name: row.Cells["Function"]!.replace(/^(?:│ )+/u, ""), Thread: row.Cells["Thread"]!, Count: row.Cells["Samples"]!, Total: row.Cells["Total"]! },
 		})));
 		const self = nodes.find((node) => node.Thread === this.CpuFocus!.Thread && node.Id === this.CpuFocus!.Id);
-		this.Widget<WindowController>("CallersWindow").Title = self ? `Callers — ${self.Name || "(anonymous)"}` : "Callers";
-		this.Widget<WindowController>("CalleesWindow").Title = self ? `Callees — ${self.Name || "(anonymous)"}` : "Callees";
+		this.Widget<CSWindowController>("CallersWindow").Title = self ? `Callers — ${self.Name || "(anonymous)"}` : "Callers";
+		this.Widget<CSWindowController>("CalleesWindow").Title = self ? `Callees — ${self.Name || "(anonymous)"}` : "Callees";
 	}
 
 	private DrillInternal(): void {
@@ -462,11 +462,11 @@ export class CSProfilerForm extends CSProgramForm {
 		const stack = [...CpuCallers(nodes, self.Thread, self.Id), self];
 		this.StatusInternal(stack.map((node) => this.Symbols.Locate(node.Name, node.Url, node.Line, node.Column).Name).join("  >  "));
 		this.ShowView(5);
-		this.Widget<DataGridController>("Cpu").Reveal(`${self.Thread}:${self.Id}`);
+		this.Widget<CSDataGridController>("Cpu").Reveal(`${self.Thread}:${self.Id}`);
 	}
 
 	private StatusInternal(text: string): void {
-		this.Widget<StatusBarController>("Status").SetText(0, text);
+		this.Widget<CSStatusBarController>("Status").SetText(0, text);
 	}
 
 	/** Runs an action; what goes wrong is said in the status bar (a file that is not a trace, one too new). */

@@ -103,3 +103,5 @@ export type { FControlOptions as ControlOptions };
 
 /** @deprecated Use FControlEvents. */
 export type { FControlEvents as ControlEvents };
+
+export { ControlBase as CSControlBase };

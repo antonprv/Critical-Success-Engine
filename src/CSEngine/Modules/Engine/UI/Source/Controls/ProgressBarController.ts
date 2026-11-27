@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 /** Vista and 7 colour the bar by state (PBST_NORMAL / PBST_PAUSED / PBST_ERROR): green, yellow, red. */
 export const enum EProgressState {
@@ -29,7 +29,7 @@ export type FProgressBarEvents = {
 	"marquee-change": [marquee: boolean];
 };
 
-export class ProgressBarController extends ControlBase<FProgressBarEvents> {
+export class ProgressBarController extends CSControlBase<FProgressBarEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public StepSize: number;

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 import { CancelableEvent } from "../Core/EventHub";
 
 export const enum EWindowState {
@@ -62,7 +62,7 @@ export type FWindowEvents = {
 interface Bounds { X: number; Y: number; Width: number; Height: number; }
 
 /** A top-level window: title bar buttons, moving by the title bar, resizing by the borders, closing with a veto. */
-export class WindowController extends ControlBase<FWindowEvents> {
+export class WindowController extends CSControlBase<FWindowEvents> {
 	public Title: string;
 	public readonly MinWidth: number;
 	public readonly MinHeight: number;

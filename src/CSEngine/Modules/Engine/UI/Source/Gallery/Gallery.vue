@@ -2,27 +2,27 @@
 <script setup lang="ts">
 import { FMath } from "@cse/fastmath";
 import { reactive, ref, shallowRef } from "vue";
-import { ButtonController } from "../Controls/ButtonController";
-import { CheckBoxController, ECheckState } from "../Controls/CheckBoxController";
-import { ComboBoxController } from "../Controls/ComboBoxController";
-import { ListViewController } from "../Controls/ListViewController";
-import { MenuController } from "../Controls/MenuController";
-import { EMessageBoxButtons, MessageBoxController, EMessageBoxIcon } from "../Controls/MessageBoxController";
-import { ProgressBarController } from "../Controls/ProgressBarController";
-import { RadioGroupController } from "../Controls/RadioGroupController";
-import { ScrollBarController } from "../Controls/ScrollBarController";
-import { SliderController } from "../Controls/SliderController";
-import { JoystickController } from "../Controls/JoystickController";
-import { GameButtonController } from "../Controls/GameButtonController";
-import { SpinnerController } from "../Controls/SpinnerController";
-import { StatusBarController } from "../Controls/StatusBarController";
-import { TabsController } from "../Controls/TabsController";
-import { TextBoxController } from "../Controls/TextBoxController";
-import { ToolbarController } from "../Controls/ToolbarController";
-import { TooltipController } from "../Controls/TooltipController";
-import { TreeViewController } from "../Controls/TreeViewController";
-import { WindowController, EWindowState } from "../Controls/WindowController";
-import { WindowManager } from "../Controls/WindowManager";
+import { CSButtonController } from "../Controls/ButtonController";
+import { CSCheckBoxController, ECheckState } from "../Controls/CheckBoxController";
+import { CSComboBoxController } from "../Controls/ComboBoxController";
+import { CSListViewController } from "../Controls/ListViewController";
+import { CSMenuController } from "../Controls/MenuController";
+import { EMessageBoxButtons, CSMessageBoxController, EMessageBoxIcon } from "../Controls/MessageBoxController";
+import { CSProgressBarController } from "../Controls/ProgressBarController";
+import { CSRadioGroupController } from "../Controls/RadioGroupController";
+import { CSScrollBarController } from "../Controls/ScrollBarController";
+import { CSSliderController } from "../Controls/SliderController";
+import { CSJoystickController } from "../Controls/JoystickController";
+import { CSGameButtonController } from "../Controls/GameButtonController";
+import { CSSpinnerController } from "../Controls/SpinnerController";
+import { CSStatusBarController } from "../Controls/StatusBarController";
+import { CSTabsController } from "../Controls/TabsController";
+import { CSTextBoxController } from "../Controls/TextBoxController";
+import { CSToolbarController } from "../Controls/ToolbarController";
+import { CSTooltipController } from "../Controls/TooltipController";
+import { CSTreeViewController } from "../Controls/TreeViewController";
+import { CSWindowController, EWindowState } from "../Controls/WindowController";
+import { CSWindowManager } from "../Controls/WindowManager";
 import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, WinKit, type FTailwindTheme } from "../Core/Kits";
 import { AllThemes, GetTheme, WinTheme } from "../Core/Themes";
 import { UseControl } from "../Core/UseControl";
@@ -62,22 +62,22 @@ function Log(source: string, text: string): void {
 
 //#region themes
 const theme = ref(WinTheme.XpBlue);
-const themes = UseControl(new RadioGroupController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), Value: WinTheme.XpBlue }));
+const themes = UseControl(new CSRadioGroupController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), Value: WinTheme.XpBlue }));
 themes.Events.On("change", (value) => {
 	theme.value = value;
 	Log("Theme", GetTheme(value).Name);
 });
 // The kit: classic Windows themes, or the Tailwind kit with its palettes, radius and dark mode.
 const kit = ref(WinKit.Classic);
-const kits = UseControl(new RadioGroupController({ Options: [{ Value: WinKit.Classic, Label: "Windows (Classic)" }, { Value: WinKit.Tailwind, Label: "Tailwind" }], Value: WinKit.Classic }));
+const kits = UseControl(new CSRadioGroupController({ Options: [{ Value: WinKit.Classic, Label: "Windows (Classic)" }, { Value: WinKit.Tailwind, Label: "Tailwind" }], Value: WinKit.Classic }));
 kits.Events.On("change", (value) => {
 	kit.value = value;
 	Log("Kit", value === WinKit.Tailwind ? "Tailwind" : "Classic");
 });
 
 const tailwind = reactive<FTailwindTheme>({ ...DefaultTailwindTheme });
-function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral" | "Radius"): ComboBoxController<string> {
-	const combo = UseControl(new ComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
+function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral" | "Radius"): CSComboBoxController<string> {
+	const combo = UseControl(new CSComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
 	combo.Events.On("change", (_index, value) => {
 		tailwind[field] = value;
 		Log(field, value);
@@ -87,7 +87,7 @@ function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral" |
 const accents = TailwindChoice(TailwindAccents, "Accent");
 const neutrals = TailwindChoice(TailwindNeutrals, "Neutral");
 const radii = TailwindChoice(TailwindRadii, "Radius");
-const dark = UseControl(new CheckBoxController({ Label: "Dark mode" }));
+const dark = UseControl(new CSCheckBoxController({ Label: "Dark mode" }));
 dark.Events.On("change", () => {
 	tailwind.Dark = dark.Checked;
 	Log("Dark", ["off", "on"][Number(dark.Checked)]!);
@@ -95,29 +95,29 @@ dark.Events.On("change", () => {
 //#endregion
 
 //#region controls
-const push = UseControl(new ButtonController({ Label: "Push me", IsDefault: true }));
+const push = UseControl(new CSButtonController({ Label: "Push me", IsDefault: true }));
 push.Events.On("click", () => Log("Button", "click"));
 
-const progress = UseControl(new ProgressBarController());
+const progress = UseControl(new CSProgressBarController());
 progress.Events.On("change", () => Log("Progress", `${FMath.Round(progress.Percent)}%`));
 progress.Events.On("marquee-change", (on) => Log("Progress", `marquee ${["off", "on"][Number(on)]}`));
-const step = UseControl(new ButtonController({ Label: "Step" }));
+const step = UseControl(new CSButtonController({ Label: "Step" }));
 step.Events.On("click", () => progress.Step());
 
 const CheckNames = { [ECheckState.Unchecked]: "unchecked", [ECheckState.Checked]: "checked", [ECheckState.Indeterminate]: "indeterminate" };
-const hidden = UseControl(new CheckBoxController({ Label: "Show hidden files", ThreeState: true }));
+const hidden = UseControl(new CSCheckBoxController({ Label: "Show hidden files", ThreeState: true }));
 hidden.Events.On("change", (state) => Log("Check box", CheckNames[state]));
-const marquee = UseControl(new CheckBoxController({ Label: "Marquee" }));
+const marquee = UseControl(new CSCheckBoxController({ Label: "Marquee" }));
 marquee.Events.On("change", () => progress.SetMarquee(marquee.Checked));
 
-const size = UseControl(new RadioGroupController({ Options: [{ Value: 1, Label: "Small" }, { Value: 2, Label: "Medium" }, { Value: 3, Label: "Large" }], Value: 1 }));
+const size = UseControl(new CSRadioGroupController({ Options: [{ Value: 1, Label: "Small" }, { Value: 2, Label: "Medium" }, { Value: 3, Label: "Large" }], Value: 1 }));
 size.Events.On("change", (value) => Log("Radio", size.Options.find((o) => o.Value === value)!.Label));
 
-const volume = UseControl(new SliderController({ Value: 50, TickFrequency: 25 }));
+const volume = UseControl(new CSSliderController({ Value: 50, TickFrequency: 25 }));
 volume.Events.On("change", (value) => Log("Slider", String(value)));
 
 // Touch controls: a stick (its position shown live, logged when let go) and game buttons.
-const stick = UseControl(new JoystickController());
+const stick = UseControl(new CSJoystickController());
 const stickAt = ref("0.00, 0.00");
 let lastStick = "0.00, 0.00";
 stick.Events.On("move", (x, y) => {
@@ -126,31 +126,31 @@ stick.Events.On("move", (x, y) => {
 });
 stick.Events.On("release", () => Log("Stick", `let go at ${lastStick}`));
 const gameButtons = ["A", "B", "Jump"].map((label) => {
-	const button = UseControl(new GameButtonController({ Label: label }));
+	const button = UseControl(new CSGameButtonController({ Label: label }));
 	button.Events.On("press", () => Log("Game button", `${label} pressed`));
 	return button;
 });
 
-const tabs = UseControl(new TabsController({ Tabs: [{ Id: "general", Label: "General" }, { Id: "advanced", Label: "Advanced" }] }));
+const tabs = UseControl(new CSTabsController({ Tabs: [{ Id: "general", Label: "General" }, { Id: "advanced", Label: "Advanced" }] }));
 tabs.Events.On("change", (id) => Log("Tabs", tabs.Tabs.find((t) => t.Id === id)!.Label));
 //#endregion
 
 //#region explorer
-const menu = UseControl(new MenuController({ Items: [
+const menu = UseControl(new CSMenuController({ Items: [
 	{ Id: "file", Label: "&File", Items: [{ Id: "new", Label: "&New", Shortcut: "Ctrl+N" }, { Id: "sep", Label: "", Separator: true }, { Id: "exit", Label: "E&xit" }] },
 	{ Id: "view", Label: "&View", Items: [{ Id: "status", Label: "&Status Bar", Checkable: true, Checked: true }] },
 	{ Id: "help", Label: "&Help", Items: [{ Id: "about", Label: "&About" }] },
 ] }));
-menu.Events.On("invoke", (item) => Log("Menu", MenuController.StripMnemonic(item.Label)));
+menu.Events.On("invoke", (item) => Log("Menu", CSMenuController.StripMnemonic(item.Label)));
 
-const tree = UseControl(new TreeViewController({ Nodes: [
+const tree = UseControl(new CSTreeViewController({ Nodes: [
 	{ Id: "pc", Label: "My Computer", Children: [{ Id: "c", Label: "Local Disk (C:)", Children: [{ Id: "windows", Label: "WINDOWS" }] }, { Id: "d", Label: "CD Drive (D:)" }] },
 	{ Id: "network", Label: "My Network Places" },
 ] }));
 tree.Events.On("selection-change", (node) => Log("Tree", node.Label));
 
 type FileRow = { name: string; size: number; type: string; };
-const files = UseControl(new ListViewController<FileRow>({ Items: [
+const files = UseControl(new CSListViewController<FileRow>({ Items: [
 	{ name: "autoexec.bat", size: 1, type: "MS-DOS Batch File" },
 	{ name: "readme.txt", size: 4, type: "Text Document" },
 	{ name: "setup.exe", size: 512, type: "Application" },
@@ -167,7 +167,7 @@ const fileColumns = [
 //#endregion
 
 //#region more controls
-const toolbar = UseControl(new ToolbarController({ Buttons: [
+const toolbar = UseControl(new CSToolbarController({ Buttons: [
 	{ Id: "new", Label: "New" },
 	{ Id: "bold", Label: "Bold", Toggle: true },
 	{ Id: "left", Label: "Left", Toggle: true, Group: "align", Pressed: true },
@@ -176,29 +176,29 @@ const toolbar = UseControl(new ToolbarController({ Buttons: [
 ] }));
 toolbar.Events.On("click", (id) => Log("Toolbar", id));
 
-const status = UseControl(new StatusBarController({ Panels: [{ Text: "Ready" }, { Text: "0 characters", Width: 110 }] }));
-const text = UseControl(new TextBoxController({ Placeholder: "Type here", MaxLength: 40 }));
+const status = UseControl(new CSStatusBarController({ Panels: [{ Text: "Ready" }, { Text: "0 characters", Width: 110 }] }));
+const text = UseControl(new CSTextBoxController({ Placeholder: "Type here", MaxLength: 40 }));
 text.Events.On("change", (value) => status.SetText(1, `${value.length} characters`));
 
-const copies = UseControl(new SpinnerController({ Min: 1, Max: 99, Value: 5 }));
+const copies = UseControl(new CSSpinnerController({ Min: 1, Max: 99, Value: 5 }));
 copies.Events.On("change", (value) => Log("Spinner", String(value)));
 
-const font = UseControl(new ComboBoxController({ Options: ["Tahoma", "Courier New", "Times New Roman", "Comic Sans MS"].map((name) => ({ Value: name, Label: name })), SelectedIndex: 0 }));
+const font = UseControl(new CSComboBoxController({ Options: ["Tahoma", "Courier New", "Times New Roman", "Comic Sans MS"].map((name) => ({ Value: name, Label: name })), SelectedIndex: 0 }));
 font.Events.On("change", (_index, name) => Log("Font", name));
 
-const scroll = UseControl(new ScrollBarController({ Max: 100, PageSize: 20, Horizontal: true }));
+const scroll = UseControl(new CSScrollBarController({ Max: 100, PageSize: 20, Horizontal: true }));
 scroll.Events.On("scroll", (value) => Log("Scroll", String(value)));
 
-const tip = UseControl(new TooltipController({ Text: "Shows a classic message box" }));
+const tip = UseControl(new CSTooltipController({ Text: "Shows a classic message box" }));
 tip.Events.On("show", () => Log("Tooltip", "shown"));
 
 // The box is already reactive (UseControl); shallowRef only tracks which box is open.
-const message = shallowRef<MessageBoxController | null>(null);
-const ask = UseControl(new ButtonController({ Label: "Message box..." }));
+const message = shallowRef<CSMessageBoxController | null>(null);
+const ask = UseControl(new CSButtonController({ Label: "Message box..." }));
 ask.Events.On("click", () => {
-	const box = UseControl(new MessageBoxController({ Title: "Notepad", Text: "Do you want to save changes?", Icon: EMessageBoxIcon.Warning, Buttons: EMessageBoxButtons.YesNoCancel }));
+	const box = UseControl(new CSMessageBoxController({ Title: "Notepad", Text: "Do you want to save changes?", Icon: EMessageBoxIcon.Warning, Buttons: EMessageBoxButtons.YesNoCancel }));
 	box.Events.On("close", (result) => {
-		Log("Message box", MessageBoxController.Label(result));
+		Log("Message box", CSMessageBoxController.Label(result));
 		message.value = null;
 	});
 	message.value = box;
@@ -206,21 +206,21 @@ ask.Events.On("click", () => {
 //#endregion
 
 //#region windows
-const manager = UseControl(new WindowManager());
+const manager = UseControl(new CSWindowManager());
 const StateNames = { [EWindowState.Normal]: "normal", [EWindowState.Minimized]: "minimized", [EWindowState.Maximized]: "maximized" };
 const windows = [
-	new WindowController({ Title: "Themes", X: 12, Y: 12, Width: 250, Height: 400 }),
-	new WindowController({ Title: "Controls", X: 276, Y: 12, Width: 380, Height: 360 }),
-	new WindowController({ Title: "Explorer", X: 120, Y: 200, Width: 560, Height: 300 }),
-	new WindowController({ Title: "More controls", X: 160, Y: 60, Width: 420, Height: 330 }),
-	new WindowController({ Title: "Event log", X: 690, Y: 12, Width: 300, Height: 360 }),
-	new WindowController({ Title: "Touch controls", X: 300, Y: 120, Width: 380, Height: 280 }),
+	new CSWindowController({ Title: "Themes", X: 12, Y: 12, Width: 250, Height: 400 }),
+	new CSWindowController({ Title: "Controls", X: 276, Y: 12, Width: 380, Height: 360 }),
+	new CSWindowController({ Title: "Explorer", X: 120, Y: 200, Width: 560, Height: 300 }),
+	new CSWindowController({ Title: "More controls", X: 160, Y: 60, Width: 420, Height: 330 }),
+	new CSWindowController({ Title: "Event log", X: 690, Y: 12, Width: 300, Height: 360 }),
+	new CSWindowController({ Title: "Touch controls", X: 300, Y: 120, Width: 380, Height: 280 }),
 ].map((window) => {
 	const reactiveWindow = UseControl(window);
 	manager.Add(reactiveWindow);
 	return reactiveWindow;
 });
-const [themesWindow, controlsWindow, explorerWindow, moreWindow, logWindow, touchWindow] = windows as [WindowController, WindowController, WindowController, WindowController, WindowController, WindowController];
+const [themesWindow, controlsWindow, explorerWindow, moreWindow, logWindow, touchWindow] = windows as [CSWindowController, CSWindowController, CSWindowController, CSWindowController, CSWindowController, CSWindowController];
 moreWindow.Minimize(); // waits on the taskbar, so the other windows stay in view
 touchWindow.Minimize();
 

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FDataGridColumn {
 	Key: string;
@@ -106,7 +106,7 @@ export function ParseTsv(text: string): string[][] {
  * errors...), copy and paste of blocks (tab-separated, as Excel), and only the rows on screen drawn. It only draws and
  * reports: what an edit does to the data is up to whoever listens.
  */
-export class DataGridController extends ControlBase<FDataGridEvents> {
+export class DataGridController extends CSControlBase<FDataGridEvents> {
 	public Columns: FDataGridColumn[];
 	public Rows: FDataGridRow[];
 	public readonly RowHeight: number;

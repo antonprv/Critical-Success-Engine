@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FSplitterOptions extends FControlOptions {
 	/** The size of the panel the splitter resizes, in pixels. */
@@ -18,7 +18,7 @@ export interface FSplitterOptions extends FControlOptions {
 export type FSplitterEvents = { resize: [size: number]; "drag-start": []; "drag-end": []; };
 
 /** A sash between two panels: drag it, or use the arrow keys; a double click goes back to the first size. */
-export class SplitterController extends ControlBase<FSplitterEvents> {
+export class SplitterController extends CSControlBase<FSplitterEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public Step: number;

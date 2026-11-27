@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { markRaw } from "vue";
-import { ControlBase } from "../Core/ControlBase";
+import { CSControlBase } from "../Core/ControlBase";
 import { CloneJson, type JsonValue } from "../Documents/Json";
 import type { FQuasarComponentRow } from "./QuasarTypes";
 
@@ -24,7 +24,7 @@ const ItemProps: Record<string, string> = {
  * (v-model), the text of its default slot, and every event the component emits as an event of this controller - so
  * node graphs, scripts and the game's GameUi drive a Quasar widget the way they drive the toolkit's.
  */
-export class QuasarController extends ControlBase<FQuasarEvents> {
+export class QuasarController extends CSControlBase<FQuasarEvents> {
 	/** The props given to the component (reactive once the document is built: UseControl). */
 	public Props: Record<string, JsonValue>;
 	/** The model-value; undefined while the layout gives none (the component's own default stands). */

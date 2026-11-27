@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FJoystickOptions extends FControlOptions {
 	/** How far the knob travels from the middle, in pixels. */
@@ -21,7 +21,7 @@ export type FJoystickEvents = {
  * A virtual stick (touch controls): the knob follows the finger within its radius; X and Y go -1..1 past a dead zone in
  * the middle. Let go, it springs back to the middle (Returning is set for the animation).
  */
-export class JoystickController extends ControlBase<FJoystickEvents> {
+export class JoystickController extends CSControlBase<FJoystickEvents> {
 	public DeadZone: number;
 	private _radius: number;
 	private _active = false;

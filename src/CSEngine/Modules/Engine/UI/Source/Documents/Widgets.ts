@@ -41,7 +41,7 @@ import { CSSpinnerController } from "../Controls/SpinnerController";
 import { CSSplitController, SplitWeights } from "../Controls/SplitController";
 import { CSMenuController } from "../Controls/MenuController";
 import { CSStatusBarController } from "../Controls/StatusBarController";
-import { ToastController } from "../Controls/ToastController";
+import { CSToastController } from "../Controls/ToastController";
 import { CSTextBoxController } from "../Controls/TextBoxController";
 import { CSWindowController } from "../Controls/WindowController";
 import { CSSolutionTreeController, type FSolutionTreeNode } from "../Controls/SolutionTreeController";
@@ -454,7 +454,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 			return UseControl(new CSProgressBarController({ Min: p.number("Min"), Max: p.number("Max"), Value: p.number("Value"), Marquee: p.flag("Marquee"), Variant: p.text("Variant") }));
 		},
 	})
-	.Register({ Type: WidgetType.Toast, Label: "Toast", Container: false, Size: [320, 200], Events: [], Props: [], Component: Control(WinToast), CreateController: () => UseControl(new ToastController()) })
+	.Register({ Type: WidgetType.Toast, Label: "Toast", Container: false, Size: [320, 200], Events: [], Props: [], Component: Control(WinToast), CreateController: () => UseControl(new CSToastController()) })
 	.Register({
 		Type: WidgetType.DevConsole, Label: "Developer console", Group: "Developer", Container: false, Size: [800, 500], Events: ["submit", "close"], Props: [],
 		Component: Control(WinDevConsole), CreateController: () => UseControl(new CSDevConsoleController()),

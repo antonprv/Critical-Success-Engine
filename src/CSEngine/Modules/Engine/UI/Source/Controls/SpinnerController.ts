@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FSpinnerOptions extends FControlOptions {
 	Min?: number;
@@ -16,7 +16,7 @@ export interface FSpinnerOptions extends FControlOptions {
 export type FSpinnerEvents = { change: [value: number]; };
 
 /** Up-down control with its buddy edit box: arrows step, PageUp/PageDown step by ten, typed numbers are checked. */
-export class SpinnerController extends ControlBase<FSpinnerEvents> {
+export class SpinnerController extends CSControlBase<FSpinnerEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly Step: number;

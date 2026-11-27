@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FSliderOptions extends FControlOptions {
 	Min?: number;
@@ -17,7 +17,7 @@ export interface FSliderOptions extends FControlOptions {
 export type FSliderEvents = { change: [value: number]; };
 
 /** Trackbar: a thumb on a track, snapped to `Step`, moved by mouse or keys. */
-export class SliderController extends ControlBase<FSliderEvents> {
+export class SliderController extends CSControlBase<FSliderEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly Step: number;

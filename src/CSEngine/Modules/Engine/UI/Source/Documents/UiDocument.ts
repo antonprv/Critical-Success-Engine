@@ -3,10 +3,10 @@
 
 import { reactive, watch } from "vue";
 import { PlaceDock, type DockZone } from "./DockTree";
-import { SplitController, SplitWeights } from "../Controls/SplitController";
+import { CSSplitController, SplitWeights } from "../Controls/SplitController";
 import { Logger } from "../../../../../Core/Source/Logging/Logger";
-import type { ButtonController } from "../Controls/ButtonController";
-import type { WindowController } from "../Controls/WindowController";
+import type { CSButtonController } from "../Controls/ButtonController";
+import type { CSWindowController } from "../Controls/WindowController";
 import { CancelableEvent, EventHub } from "../Core/EventHub";
 import { DialogResult } from "./DialogResult";
 import type { DialogService } from "./Dialogs";
@@ -309,7 +309,7 @@ export class UiDocument {
 		const props = this._widgets.get(window)!.Node.Props;
 		const button = code === "Enter" ? props["AcceptButton"] : code === "Escape" ? props["CancelButton"] : undefined;
 		if (button === undefined) return false;
-		const target = this._widgets.get(button as string)?.Controller as ButtonController | undefined;
+		const target = this._widgets.get(button as string)?.Controller as CSButtonController | undefined;
 		if (target) target.PerformClick();
 		else if (code === "Escape") this.CloseWindow(window, DialogResult.Cancel);
 		return target !== undefined || code === "Escape";
@@ -352,7 +352,7 @@ export class UiDocument {
 			if (node.Type === "split") {
 				const weights = SplitWeights(node.Props["Weights"], node.Children?.length ?? 0);
 				node.Props["Weights"] = weights;
-				const split = known.Controller as SplitController | null;
+				const split = known.Controller as CSSplitController | null;
 				if (split) {
 					split.Axis = node.Props["Axis"] === "vertical" ? "vertical" : "horizontal";
 					split.SetWeights(weights);
@@ -445,7 +445,7 @@ export class UiDocument {
 		}
 
 		if (this.IsMainWindowInternal(window)) return this.Close(result);
-		this.Controller<WindowController>(window).CloseWith(result!);
+		this.Controller<CSWindowController>(window).CloseWith(result!);
 		return true;
 	}
 

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FTreeNode {
 	Id: string;
@@ -27,7 +27,7 @@ export type FTreeViewEvents = {
 };
 
 /** Explorer's folder tree: expandable nodes, one selected, the classic tree keys. */
-export class TreeViewController extends ControlBase<FTreeViewEvents> {
+export class TreeViewController extends CSControlBase<FTreeViewEvents> {
 	public readonly Nodes: FTreeNode[];
 
 	private readonly _expanded = new Set<string>();

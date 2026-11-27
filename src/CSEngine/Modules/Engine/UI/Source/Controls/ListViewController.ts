@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 import type { FKeyModifiers } from "./TabsController";
 
 export const enum ESelectionMode {
@@ -32,7 +32,7 @@ export type TListViewEvents<T> = {
 };
 
 /** Rows with Explorer's selection rules, keyboard navigation and column sorting. */
-export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
+export class ListViewController<T> extends CSControlBase<TListViewEvents<T>> {
 	public SelectionMode: ESelectionMode;
 	public PageSize = 10;
 

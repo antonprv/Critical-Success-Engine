@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { reactive } from "vue";
-import { EMessageBoxButtons, MessageBoxController, EMessageBoxIcon, type EMessageBoxResult } from "../Controls/MessageBoxController";
+import { EMessageBoxButtons, CSMessageBoxController, EMessageBoxIcon, type EMessageBoxResult } from "../Controls/MessageBoxController";
 import { UseControl } from "../Core/UseControl";
 import type { DialogResult } from "./DialogResult";
 import type { FUiLayout } from "./Layout";
@@ -15,7 +15,7 @@ export { DialogResult, DialogResults } from "./DialogResult";
 export interface FOpenDialog {
 	Id: number;
 	Document: UiDocument | null;
-	MessageBox: MessageBoxController | null;
+	MessageBox: CSMessageBoxController | null;
 }
 
 /**
@@ -40,7 +40,7 @@ export class DialogService {
 
 	public MessageBox(text: string, title = "", buttons = EMessageBoxButtons.Ok, icon = EMessageBoxIcon.None): Task<EMessageBoxResult> {
 		const closed = new TaskCompletionSource<EMessageBoxResult>();
-		const box = UseControl(new MessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
+		const box = UseControl(new CSMessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
 		const entry = this.PushInternal({ Document: null, MessageBox: box });
 		box.Events.On("close", (result) => {
 			this.RemoveInternal(entry);

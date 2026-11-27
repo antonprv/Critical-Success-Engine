@@ -17,8 +17,8 @@ import type { UiManager, FUiManagerOptions } from "../Documents/UiManager";
 import { Task } from "@cse/task";
 import ConsoleText from "../../Content/EngineConsole.ui.json?raw";
 import StatsText from "../../Content/EngineStats.ui.json?raw";
-import type { FDevConsoleCompletion, DevConsoleController, FDevConsoleMode } from "../Controls/DevConsoleController";
-import type { StatOverlayController, FStatPanel } from "../Controls/StatOverlayController";
+import type { FDevConsoleCompletion, CSDevConsoleController, FDevConsoleMode } from "../Controls/DevConsoleController";
+import type { CSStatOverlayController, FStatPanel } from "../Controls/StatOverlayController";
 
 /** The engine's own screens: UI documents a project can replace by giving its own documents these Ids. */
 export const EngineMenuId = "EnginePauseMenu";
@@ -133,7 +133,7 @@ export class EngineScreens {
 					return;
 				}
 				const screen = await this._manager.Show(EngineConsoleId);
-				const controller = screen.Controller<DevConsoleController>("Console");
+				const controller = screen.Controller<CSDevConsoleController>("Console");
 				if (wired !== screen) {
 					wired = screen;
 					controller.SetCompleter((input) => console.Complete(input));
@@ -163,7 +163,7 @@ export class EngineScreens {
 			return;
 		}
 		const screen = await this._manager.Show(EngineStatsId);
-		screen.Controller<StatOverlayController>("Stats").SetPanels(console.Panels(), Number(console.Manager.Variable("t.TargetFrameTimeThreshold")?.Value ?? 1000 / 600));
+		screen.Controller<CSStatOverlayController>("Stats").SetPanels(console.Panels(), Number(console.Manager.Variable("t.TargetFrameTimeThreshold")?.Value ?? 1000 / 600));
 	}
 
 	public Dispose(): void {

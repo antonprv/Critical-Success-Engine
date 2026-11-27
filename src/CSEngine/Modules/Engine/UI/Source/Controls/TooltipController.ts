@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FTooltipOptions extends FControlOptions {
 	Text?: string;
@@ -13,7 +13,7 @@ export interface FTooltipOptions extends FControlOptions {
 
 export type FTooltipEvents = { show: []; hide: []; };
 
-export class TooltipController extends ControlBase<FTooltipEvents> {
+export class TooltipController extends CSControlBase<FTooltipEvents> {
 	public Text: string;
 	public Delay: number;
 	public AutoPopDelay: number;

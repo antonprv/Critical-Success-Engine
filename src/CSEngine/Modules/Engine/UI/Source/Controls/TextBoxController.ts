@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 import type { FKeyModifiers } from "./TabsController";
 
 export interface FTextBoxOptions extends FControlOptions {
@@ -19,7 +19,7 @@ export interface FTextBoxOptions extends FControlOptions {
 export type FTextBoxEvents = { change: [value: string, previous: string]; select: [start: number, end: number]; };
 
 /** Edit control. User input respects ReadOnly and MaxLength; SetValue from code only MaxLength. */
-export class TextBoxController extends ControlBase<FTextBoxEvents> {
+export class TextBoxController extends CSControlBase<FTextBoxEvents> {
 	public readonly MaxLength: number;
 	public ReadOnly: boolean;
 	public Password: boolean;

@@ -1,18 +1,18 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ButtonController } from "@cse/ui";
-import type { StatusBarController } from "@cse/ui";
-import type { TextBoxController } from "@cse/ui";
+import type { CSButtonController } from "@cse/ui";
+import type { CSStatusBarController } from "@cse/ui";
+import type { CSTextBoxController } from "@cse/ui";
 import type { ValidationContext } from "@cse/ui";
 import { CSUiScript, CSUiScriptRegistry } from "@cse/ui";
 /** Behaviour of LoginDialog.ui.json: widgets are found by the names they were given in the designer. */
 export class LoginDialogScript extends CSUiScript {
 	public override OnConstruct(): void {
-		const ok = this.Widget<ButtonController>("OkButton");
-		const name = this.Widget<TextBoxController>("UserName");
-		const password = this.Widget<TextBoxController>("Password");
-		const status = this.Widget<StatusBarController>("Status");
+		const ok = this.Widget<CSButtonController>("OkButton");
+		const name = this.Widget<CSTextBoxController>("UserName");
+		const password = this.Widget<CSTextBoxController>("Password");
+		const status = this.Widget<CSStatusBarController>("Status");
 
 		ok.SetEnabled(false);
 		this.On("UserName", "change", () => ok.SetEnabled(name.Value.trim() !== ""));

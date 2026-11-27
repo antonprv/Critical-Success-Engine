@@ -1,9 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { ToastController } from "../Controls/ToastController";
+import type { CSToastController } from "../Controls/ToastController";
 import { UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: ToastController; }>();
+const props = defineProps<{ controller: CSToastController; }>();
 const c = UseControl(props.controller);
 defineExpose({ controller: c });
 </script>

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase } from "../Core/ControlBase";
+import { CSControlBase } from "../Core/ControlBase";
 
 /** One line of a stat overlay: a title on the left (may be empty), its values on the right. */
 export interface FStatRow {
@@ -18,7 +18,7 @@ export interface FStatPanel {
 }
 
 /** The stat overlays shown now (the developer console's `stat` commands), as the page's console builds them. */
-export class StatOverlayController extends ControlBase {
+export class StatOverlayController extends CSControlBase {
 	public Panels: FStatPanel[] = [];
 
 	/** stat unitgraph's target line (ms): the console's t.TargetFrameTimeThreshold. */

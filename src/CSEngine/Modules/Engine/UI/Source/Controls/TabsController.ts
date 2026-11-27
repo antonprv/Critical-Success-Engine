@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 import { CancelableEvent } from "../Core/EventHub";
 
 export interface FTabInfo {
@@ -29,7 +29,7 @@ export class TabSelectingEvent extends CancelableEvent {
 
 export type FTabsEvents = { selecting: [event: TabSelectingEvent]; change: [id: string, previous: string | null]; };
 
-export class TabsController extends ControlBase<FTabsEvents> {
+export class TabsController extends CSControlBase<FTabsEvents> {
 	public Tabs: FTabInfo[];
 
 	private _selectedId: string | null;

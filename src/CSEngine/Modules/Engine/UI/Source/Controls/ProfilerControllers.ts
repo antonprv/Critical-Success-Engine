@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlEvents } from "../Core/ControlBase";
+import { CSControlBase, type FControlEvents } from "../Core/ControlBase";
 
 /** Accents that stay the same in every theme (Insights' frame and marker colours). */
 const Accents = {
@@ -70,7 +70,7 @@ export interface FFrameBar { X: number; Width: number; Ms: number; Index: number
 export type FFrameTrackEvents = FControlEvents & { select: [index: number]; };
 
 /** Unreal Insights' Frames panel: a bar per frame (its length is its height), the worst 1 % and 0.1 % in color. */
-export class FrameTrackController extends ControlBase<FFrameTrackEvents> {
+export class FrameTrackController extends CSControlBase<FFrameTrackEvents> {
 	public Frames: FTrackFrame[] = [];
 	public Drops = new Map<number, FDropLevel>();
 	public Selected = -1;
@@ -189,7 +189,7 @@ export function PanelRowMetrics(preview: string, size: number): FPanelMetrics {
  * Unreal Insights' Timing view: a track per thread with its spans nested by depth, over a window of time that zooms
  * (around the cursor) and pans; spans narrower than a pixel merge, so a long recording draws as fast as a short one.
  */
-export class TimingViewController extends ControlBase<FTimingViewEvents> {
+export class TimingViewController extends CSControlBase<FTimingViewEvents> {
 	public Tracks: FTimingTrack[] = [];
 	public Markers: FTimingMarker[] = [];
 	public Duration = 1;
@@ -307,7 +307,7 @@ export class TimingViewController extends ControlBase<FTimingViewEvents> {
 export interface FChartSeries { Name: string; Color: string; Times: number[]; Values: number[]; }
 
 /** Unreal Insights' counter graphs (and Memory Insights'): lines over the same window of time as the timing view. */
-export class LineChartController extends ControlBase {
+export class LineChartController extends CSControlBase {
 	public Series: FChartSeries[] = [];
 	public Markers: FTimingMarker[] = [];
 	public From = 0;

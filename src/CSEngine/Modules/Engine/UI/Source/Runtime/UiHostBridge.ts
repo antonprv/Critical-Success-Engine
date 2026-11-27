@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ControlBase } from "../Core/ControlBase";
+import type { CSControlBase } from "../Core/ControlBase";
 import { Actions } from "../Documents/Graph";
 import type { UiDocument } from "../Documents/UiDocument";
 import type { UiManager } from "../Documents/UiManager";
@@ -98,8 +98,8 @@ export class UiHostBridge {
 			case "hide": this._manager.Hide(command.id); break;
 			case "toggle": await this._manager.Toggle(command.id); break;
 			case "set-text": Actions.SetText(this.ShownInternal(command.id), command.widget, command.text); break;
-			case "set-visible": this.ShownInternal(command.id).Controller<ControlBase>(command.widget).SetVisible(command.visible); break;
-			case "set-enabled": this.ShownInternal(command.id).Controller<ControlBase>(command.widget).SetEnabled(command.enabled); break;
+			case "set-visible": this.ShownInternal(command.id).Controller<CSControlBase>(command.widget).SetVisible(command.visible); break;
+			case "set-enabled": this.ShownInternal(command.id).Controller<CSControlBase>(command.widget).SetEnabled(command.enabled); break;
 			case "set-value": {
 				const control = this.ShownInternal(command.id).Controller<{ SetValue?: (value: JsonValue) => void; }>(command.widget);
 				if (!control.SetValue) throw new Error(`Widget "${command.widget}" has no value`);

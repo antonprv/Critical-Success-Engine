@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface TRadioOption<T> {
 	Value: T;
@@ -17,7 +17,7 @@ export interface TRadioGroupOptions<T> extends FControlOptions {
 export type TRadioGroupEvents<T> = { change: [value: T, previous: T | null]; };
 
 /** A set of radio buttons: one value at a time; the arrow keys move the selection, as in a Windows dialog. */
-export class RadioGroupController<T> extends ControlBase<TRadioGroupEvents<T>> {
+export class RadioGroupController<T> extends CSControlBase<TRadioGroupEvents<T>> {
 	public Options: TRadioOption<T>[];
 
 	private _value: T | null;

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FStatusPanel {
 	Text: string;
@@ -15,7 +15,7 @@ export interface FStatusBarOptions extends FControlOptions {
 
 export type FStatusBarEvents = { change: [index: number, text: string]; };
 
-export class StatusBarController extends ControlBase<FStatusBarEvents> {
+export class StatusBarController extends CSControlBase<FStatusBarEvents> {
 	public readonly Panels: FStatusPanel[];
 
 	public constructor(options: FStatusBarOptions) {

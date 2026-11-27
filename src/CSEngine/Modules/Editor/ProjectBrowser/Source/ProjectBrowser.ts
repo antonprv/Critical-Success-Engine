@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { ButtonController, ComboBoxController, LabelController, ListViewController, TextBoxController, UiDocument, UiManager } from "@cse/ui";
+import type { CSButtonController, CSComboBoxController, CSLabelController, CSListViewController, CSTextBoxController, UiDocument, UiManager } from "@cse/ui";
 import type { BuildConfiguration, BuildPlatform, FProjectRow, IProjectsApi, RunMode, FTemplateRow } from "./Api";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
@@ -35,8 +35,8 @@ function RunModeOf(platform: PlatformChoice, os: OsChoice, configuration: BuildC
 	return configuration === null ? "dev" : `${BuildPlatformOf(platform, os).toLowerCase() as "web" | "windows" | "linux"}:${configuration.toLowerCase() as "dev" | "test" | "prod"}`;
 }
 
-type List = ListViewController<{ text: string; }>;
-type Combo = ComboBoxController<number>;
+type List = CSListViewController<{ text: string; }>;
+type Combo = CSComboBoxController<number>;
 
 /**
  * The project browser (its UI documents: ProjectBrowser and NewProject): the projects the engine and the tools know,
@@ -100,14 +100,14 @@ export class CSProjectBrowser {
 	private UpdateButtonsInternal(browser: UiDocument): void {
 		const project = this._projects[this._picked];
 		const present = project?.Exists === true;
-		browser.Controller<ButtonController>("EditorButton").SetEnabled(present);
-		browser.Controller<ButtonController>("OpenButton").SetEnabled(present);
-		browser.Controller<ButtonController>("RemoveButton").SetEnabled(project !== undefined);
+		browser.Controller<CSButtonController>("EditorButton").SetEnabled(present);
+		browser.Controller<CSButtonController>("OpenButton").SetEnabled(present);
+		browser.Controller<CSButtonController>("RemoveButton").SetEnabled(project !== undefined);
 		// Run waits for a project and for a mode that can run (the build modes only when their files exist); Build for a project and a target.
 		const run = browser.Controller<Combo>("RunMode").SelectedOption;
-		browser.Controller<ButtonController>("RunButton").SetEnabled(project?.Exists === true && run !== null && run.Disabled !== true && !this._building);
+		browser.Controller<CSButtonController>("RunButton").SetEnabled(project?.Exists === true && run !== null && run.Disabled !== true && !this._building);
 		const build = browser.Controller<Combo>("BuildPlatform").SelectedOption;
-		browser.Controller<ButtonController>("BuildButton").SetEnabled(project?.Exists === true && build !== null && build.Disabled !== true && !this._building);
+		browser.Controller<CSButtonController>("BuildButton").SetEnabled(project?.Exists === true && build !== null && build.Disabled !== true && !this._building);
 	}
 
 	/** The platform, mode and system picked in a section (Run or Build). */
@@ -155,7 +155,7 @@ export class CSProjectBrowser {
 	}
 
 	private StatusInternal(text: string): void {
-		this._manager.Get(BrowserId)!.Controller<LabelController>("Status").Label = text;
+		this._manager.Get(BrowserId)!.Controller<CSLabelController>("Status").Label = text;
 	}
 
 	private async OpenEditorInternal(): Promise<void> {
@@ -240,7 +240,7 @@ export class CSProjectBrowser {
 		dialog.On("Genre", "change", (index) => this.ShowTemplatesInternal(dialog, genres[index as number]!));
 		dialog.On("Templates", "selection-change", (indices) => {
 			this._template = (indices as number[])[0] ?? -1;
-			dialog.Controller<LabelController>("Description").Label = this._shown[this._template]?.Description ?? "";
+			dialog.Controller<CSLabelController>("Description").Label = this._shown[this._template]?.Description ?? "";
 			void this.CheckInternal(dialog);
 		});
 		dialog.On("Name", "change", () => void this.CheckInternal(dialog));
@@ -248,7 +248,7 @@ export class CSProjectBrowser {
 		dialog.On("BrowseButton", "click", () => void this.BrowseInternal(dialog));
 		dialog.On("CreateButton", "click", () => void this.CreateInternal(dialog));
 		dialog.On("CancelButton", "click", () => this._manager.Hide(NewProjectId));
-		dialog.Controller<TextBoxController>("Location").SetValue(await this._api.DefaultLocation());
+		dialog.Controller<CSTextBoxController>("Location").SetValue(await this._api.DefaultLocation());
 		this._template = -1;
 		this.ShowTemplatesInternal(dialog, AllGenres);
 	}
@@ -265,34 +265,34 @@ export class CSProjectBrowser {
 
 	/** Says what stands in the way of creating, and enables Create when nothing does. */
 	private async CheckInternal(dialog: UiDocument): Promise<boolean> {
-		const name = dialog.Controller<TextBoxController>("Name").Value;
-		const location = dialog.Controller<TextBoxController>("Location").Value;
+		const name = dialog.Controller<CSTextBoxController>("Name").Value;
+		const location = dialog.Controller<CSTextBoxController>("Location").Value;
 		const problem = !this._shown[this._template] ? "Pick a template."
 			: name === "" ? "Name the project."
 			: location === "" ? "Choose where it goes."
 			: await this._api.NameProblem(name);
-		dialog.Controller<LabelController>("Problem").Label = problem ?? "";
-		dialog.Controller<ButtonController>("CreateButton").SetEnabled(problem === null);
+		dialog.Controller<CSLabelController>("Problem").Label = problem ?? "";
+		dialog.Controller<CSButtonController>("CreateButton").SetEnabled(problem === null);
 		return problem === null;
 	}
 
 	private async BrowseInternal(dialog: UiDocument): Promise<void> {
 		const folder = await this._api.PickFolder();
 		if (folder === null) return;
-		dialog.Controller<TextBoxController>("Location").SetValue(folder);
+		dialog.Controller<CSTextBoxController>("Location").SetValue(folder);
 		await this.CheckInternal(dialog);
 	}
 
 	private async CreateInternal(dialog: UiDocument): Promise<void> {
 		if (!await this.CheckInternal(dialog)) return;
-		const name = dialog.Controller<TextBoxController>("Name").Value;
+		const name = dialog.Controller<CSTextBoxController>("Name").Value;
 		try {
-			const { File } = await this._api.Create({ Template: this._shown[this._template]!.Name, Name: name, Location: dialog.Controller<TextBoxController>("Location").Value });
+			const { File } = await this._api.Create({ Template: this._shown[this._template]!.Name, Name: name, Location: dialog.Controller<CSTextBoxController>("Location").Value });
 			this._manager.Hide(NewProjectId);
 			await this.Refresh(File);
 			this.StatusInternal(`Created ${name}: the engine and the tools know it now.`);
 		} catch (error) {
-			dialog.Controller<LabelController>("Problem").Label = (error as Error).message;
+			dialog.Controller<CSLabelController>("Problem").Label = (error as Error).message;
 		}
 	}
 

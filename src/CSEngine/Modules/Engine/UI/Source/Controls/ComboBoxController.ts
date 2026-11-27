@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface TComboOption<T> {
 	Value: T;
@@ -19,7 +19,7 @@ export interface TComboBoxOptions<T> extends FControlOptions {
 export type TComboBoxEvents<T> = { change: [index: number, value: T]; "open-change": [open: boolean]; };
 
 /** Drop-down list (CBS_DROPDOWNLIST) with the Windows keyboard: arrows, Alt+arrows, F4, Enter, Escape, type-ahead. */
-export class ComboBoxController<T> extends ControlBase<TComboBoxEvents<T>> {
+export class ComboBoxController<T> extends CSControlBase<TComboBoxEvents<T>> {
 	public readonly Options: TComboOption<T>[];
 
 	private _selectedIndex: number;

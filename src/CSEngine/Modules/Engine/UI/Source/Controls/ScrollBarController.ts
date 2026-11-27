@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FScrollBarOptions extends FControlOptions {
 	Min?: number;
@@ -17,7 +17,7 @@ export interface FScrollBarOptions extends FControlOptions {
 export type FScrollBarEvents = { scroll: [value: number]; };
 
 /** Scroll bar: arrows scroll a line, the track a page, the thumb is dragged; the thumb is proportional to the page. */
-export class ScrollBarController extends ControlBase<FScrollBarEvents> {
+export class ScrollBarController extends CSControlBase<FScrollBarEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly PageSize: number;

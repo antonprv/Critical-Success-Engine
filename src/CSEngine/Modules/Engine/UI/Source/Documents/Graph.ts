@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ECheckState, type CheckBoxController } from "../Controls/CheckBoxController";
-import { ComboBoxController } from "../Controls/ComboBoxController";
-import { RadioGroupController } from "../Controls/RadioGroupController";
-import { StatusBarController } from "../Controls/StatusBarController";
-import { TextBoxController } from "../Controls/TextBoxController";
-import { WindowController } from "../Controls/WindowController";
-import type { ControlBase } from "../Core/ControlBase";
+import { ECheckState, type CSCheckBoxController } from "../Controls/CheckBoxController";
+import { CSComboBoxController } from "../Controls/ComboBoxController";
+import { CSRadioGroupController } from "../Controls/RadioGroupController";
+import { CSStatusBarController } from "../Controls/StatusBarController";
+import { CSTextBoxController } from "../Controls/TextBoxController";
+import { CSWindowController } from "../Controls/WindowController";
+import type { CSControlBase } from "../Core/ControlBase";
 import { watch } from "vue";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
 import type { DialogResult } from "./DialogResult";
@@ -233,7 +233,7 @@ export const ActionTypes = Object.keys(ActionInfos) as ActionType[];
 
 //#region actions: shared by the graph runner and UiScript's helpers, so both behave the same
 
-type Control = ControlBase<Record<string, unknown[]>>;
+type Control = CSControlBase<Record<string, unknown[]>>;
 
 export const Actions = {
 	Show: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(true),
@@ -245,13 +245,13 @@ export const Actions = {
 	Enable: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(true),
 	Disable: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(false),
 	EnabledFollowsCheck: (document: UiDocument, widget: string, check: string, invert: boolean): void =>
-		document.Controller<Control>(widget).SetEnabled(document.Controller<CheckBoxController>(check).Checked !== invert),
+		document.Controller<Control>(widget).SetEnabled(document.Controller<CSCheckBoxController>(check).Checked !== invert),
 	/** The text a widget shows: a text box's value, a window's title, a status bar's first panel, any other label. */
 	SetText: (document: UiDocument, widget: string, text: string): void => {
 		const control = document.Controller<object>(widget);
-		if (control instanceof TextBoxController) control.SetValue(text);
-		else if (control instanceof StatusBarController) control.SetText(0, text);
-		else if (control instanceof WindowController) control.Title = text;
+		if (control instanceof CSTextBoxController) control.SetValue(text);
+		else if (control instanceof CSStatusBarController) control.SetText(0, text);
+		else if (control instanceof CSWindowController) control.Title = text;
 		else (control as { Label: string; }).Label = text;
 	},
 	Focus: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).Focus(),
@@ -365,8 +365,8 @@ function Passes(node: FGraphNode, args: unknown[], controller: unknown): boolean
 	const option = node.Type === "change" ? ChoiceIndex(node.Params["When"]) : null;
 	if (option !== null) {
 		// A combo box reports the new index; radio buttons the new value, which is looked up among their options.
-		if (controller instanceof ComboBoxController) return args[0] === option;
-		if (controller instanceof RadioGroupController) return controller.Options.findIndex((o) => o.Value === args[0]) === option;
+		if (controller instanceof CSComboBoxController) return args[0] === option;
+		if (controller instanceof CSRadioGroupController) return controller.Options.findIndex((o) => o.Value === args[0]) === option;
 		return false;
 	}
 	if (node.Params["When"] === CheckCondition.Checked) return args[0] === ECheckState.Checked;

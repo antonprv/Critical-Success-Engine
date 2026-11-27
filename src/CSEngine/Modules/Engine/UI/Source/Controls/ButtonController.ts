@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FButtonOptions extends FControlOptions {
 	Label?: string;
@@ -12,7 +12,7 @@ export interface FButtonOptions extends FControlOptions {
 export type FButtonEvents = { press: []; release: []; click: []; };
 
 /** Push button: pressed while the mouse button or Space is held, clicked on release over the button. */
-export class ButtonController extends ControlBase<FButtonEvents> {
+export class ButtonController extends CSControlBase<FButtonEvents> {
 	public Label: string;
 	public IsDefault: boolean;
 

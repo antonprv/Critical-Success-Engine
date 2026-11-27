@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { VNode } from "vue";
-import { ControlBase } from "../Core/ControlBase";
+import { CSControlBase } from "../Core/ControlBase";
 
 export type FSplitAxis = "horizontal" | "vertical";
 
@@ -44,7 +44,7 @@ export function DragWeights(weights: readonly number[], left: number, right: num
 }
 
 /** A row or column of panels. Dragging a sash changes only the two sides it touches. */
-export class SplitController extends ControlBase<FSplitEvents> {
+export class SplitController extends CSControlBase<FSplitEvents> {
 	public Axis: FSplitAxis;
 	private _weights: number[];
 

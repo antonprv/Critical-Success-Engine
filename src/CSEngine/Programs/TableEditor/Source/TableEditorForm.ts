@@ -6,8 +6,8 @@ import { CSProgramForm, SetProgramTheme, type IProgramNative, type FProgramTheme
 import { CSBridgeFileSystem, CSSolutionModel, ESolutionViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	EMessageBoxButtons, EMessageBoxResult, ToolThemeIndex, ToolThemes,
-	type ComboBoxController, type DataGridController, type FDataGridRow, type ListViewController, type MenuController, type FMenuItem,
-	type SolutionTreeController, type StatusBarController,
+	type CSComboBoxController, type CSDataGridController, type FDataGridRow, type CSListViewController, type CSMenuController, type FMenuItem,
+	type CSSolutionTreeController, type CSStatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
 import { RowId, CSTableError, CSTableSession, type FTableColumn } from "./TableSession";
@@ -70,14 +70,14 @@ export class CSTableEditorForm extends CSProgramForm {
 	public Problems: FTableDiagnostic[] = [];
 	private _unwatch: () => void = () => undefined;
 
-	private get Menu(): MenuController { return this.Widget<MenuController>("Menu"); }
+	private get Menu(): CSMenuController { return this.Widget<CSMenuController>("Menu"); }
 
 	public override OnConstruct(): void {
 		for (const name of ["SaveHotkey", "UndoHotkey", "RedoHotkey"]) this.Widget<{ SetVisible(visible: boolean): void; }>(name).SetVisible(false);
 		const theme = ToolThemeIndex(this.Settings.Get("TableEditor.Theme", Themes.find((item) => item.Label === "Bootstrap (dark)")!.Label));
 		SetProgramTheme(Themes[theme]!.Theme);
 		this.BuildMenuInternal(theme);
-		const access = this.Widget<ComboBoxController<ETableAccess>>("AccessBox");
+		const access = this.Widget<CSComboBoxController<ETableAccess>>("AccessBox");
 		access.Options.splice(0, access.Options.length, ...Accesses.map((a) => ({ Value: a, Label: a })));
 		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as FMenuItem));
 		this.On("SaveHotkey", "click", () => void this.GuardInternal(() => this.Save()));
@@ -121,7 +121,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		this._unwatch();
 	}
 
-	private get Grid(): DataGridController { return this.Widget<DataGridController>("Grid"); }
+	private get Grid(): CSDataGridController { return this.Widget<CSDataGridController>("Grid"); }
 
 	/** File, Edit, Theme and Language: the same names and shortcuts as the other tools. */
 	private BuildMenuInternal(theme: number): void {
@@ -215,7 +215,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		await this.Session!.OpenTable(path);
 		this.Update();
 		const id = await this.Solution?.Reveal(path);
-		if (id) this.Widget<SolutionTreeController>("Files").Reveal(id);
+		if (id) this.Widget<CSSolutionTreeController>("Files").Reveal(id);
 	}
 
 	/** Closes the current tab, asking first when it has unsaved edits. */
@@ -263,26 +263,26 @@ export class CSTableEditorForm extends CSProgramForm {
 		const session = this.Session;
 		this.Problems = session?.Check() ?? [];
 		this.Grid.SetRows(session?.Rows(this.Problems) ?? []);
-		const tabs = this.Widget<ComboBoxController<string>>("TabsBox");
+		const tabs = this.Widget<CSComboBoxController<string>>("TabsBox");
 		tabs.Options.splice(0, tabs.Options.length, ...(session?.Open ?? []).map((t) => ({ Value: t.Path, Label: t.Dirty ? `${t.Path} *` : t.Path })));
 		const current = session?.Current ?? null;
 		if (current) tabs.Choose(session!.Open.indexOf(current));
-		const access = this.Widget<ComboBoxController<ETableAccess>>("AccessBox");
+		const access = this.Widget<CSComboBoxController<ETableAccess>>("AccessBox");
 		if (current) access.Choose(Accesses.indexOf(session!.Access));
-		this.Widget<ListViewController<{ text: string; }>>("Problems").SetItems(this.Problems.map((p) => ({ text: `${p.Severity === ETableSeverity.Error ? "✖" : "⚠"} ${p.Code} ${p.File}${p.Line > 0 ? `(${p.Line})` : ""}: ${p.Message}` })));
+		this.Widget<CSListViewController<{ text: string; }>>("Problems").SetItems(this.Problems.map((p) => ({ text: `${p.Severity === ETableSeverity.Error ? "✖" : "⚠"} ${p.Code} ${p.File}${p.Line > 0 ? `(${p.Line})` : ""}: ${p.Message}` })));
 		for (const name of ["SaveHotkey", "AccessBox", "CloseTabButton", "Grid"]) this.Widget<{ SetEnabled(enabled: boolean): void; }>(name).SetEnabled(current !== null);
 		this.Widget<{ SetEnabled(enabled: boolean): void; }>("UndoHotkey").SetEnabled(current?.CanUndo === true);
 		this.Widget<{ SetEnabled(enabled: boolean): void; }>("RedoHotkey").SetEnabled(current?.CanRedo === true);
 		this.Menu.Find("save")!.Disabled = current === null;
 		this.Menu.Find("undo")!.Disabled = !(current?.CanUndo === true);
 		this.Menu.Find("redo")!.Disabled = !(current?.CanRedo === true);
-		this.Widget<StatusBarController>("Status").SetText(1, current?.Dirty ? CSTables.Editor.Changed : "");
+		this.Widget<CSStatusBarController>("Status").SetText(1, current?.Dirty ? CSTables.Editor.Changed : "");
 		void this.Native.SetTitle(current ? `${current.Path}${current.Dirty ? " *" : ""} - ${CSTables.Editor.Title}` : CSTables.Editor.Title);
 	}
 
 	/** The file panel as the model is now (it exists from the first project or table opened). */
 	private ShowTreeInternal(): void {
-		const tree = this.Widget<SolutionTreeController>("Files");
+		const tree = this.Widget<CSSolutionTreeController>("Files");
 		const solution = this.Solution!;
 		tree.SetNodes([solution.Tree]);
 		for (const id of [solution.Tree.Id, ...solution.Data.Expanded[solution.Mode]]) tree.Expand(id);
@@ -296,7 +296,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		this.Menu.Find("save")!.Label = this.MarkedInternal(e.Save);
 		this.Menu.Find("undo")!.Label = this.MarkedInternal(e.Undo);
 		this.Menu.Find("redo")!.Label = this.MarkedInternal(e.Redo);
-		const filters = this.Widget<ComboBoxController<RowFilter>>("FilterBox");
+		const filters = this.Widget<CSComboBoxController<RowFilter>>("FilterBox");
 		const chosen = Math.max(0, filters.SelectedIndex);
 		filters.Options.splice(0, filters.Options.length, ...[e.FilterAll, e.FilterUntranslated, e.FilterErrors, e.FilterChanged].map((label, index) => ({ Value: index as RowFilter, Label: label })));
 		filters.Choose(chosen);
@@ -304,7 +304,7 @@ export class CSTableEditorForm extends CSProgramForm {
 	}
 
 	private StatusInternal(text: string): void {
-		this.Widget<StatusBarController>("Status").SetText(0, text);
+		this.Widget<CSStatusBarController>("Status").SetText(0, text);
 	}
 
 	/** An edit of the session: done, the view updated with fresh checks; what can't be done is told in the status line. */

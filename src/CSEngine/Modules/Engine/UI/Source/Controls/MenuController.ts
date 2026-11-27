@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type FControlOptions } from "../Core/ControlBase";
+import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface FMenuItem {
 	Id: string;
@@ -26,7 +26,7 @@ export type FMenuEvents = {
 };
 
 /** A menu bar with its drop-down menus and submenus, driven by mouse or keyboard like a Win32 menu. */
-export class MenuController extends ControlBase<FMenuEvents> {
+export class MenuController extends CSControlBase<FMenuEvents> {
 	public readonly Items: FMenuItem[];
 
 	private _openPath: string[] = [];
