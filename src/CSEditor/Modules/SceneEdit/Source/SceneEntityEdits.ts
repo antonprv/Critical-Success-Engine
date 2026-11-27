@@ -1,7 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
+import { EntityPreset, type EEntityPreset } from "./EntityPresets";
 import { EditorModelUrl } from "./EditorModel";
 import { NextFreeName } from "./SceneClipboard";
 import type { SceneHistory } from "./SceneHistory";
@@ -16,16 +18,21 @@ export class SceneEntityEdits {
 		private readonly _select: (name: string) => void,
 	) {}
 
-	/** Adds an empty entity named Entity, or Entity N when that name is taken. */
-	public Create(): string {
-		const name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), "Entity");
+	/** Creates an entity from a preset in one undo step. */
+	public Create(preset: EEntityPreset = "empty", mapEntity = false): string {
+		const seed = EntityPreset(preset);
+		const name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), seed.Name);
 		const index = this._scene.Entities.length;
 		const place: [number, number, number] = [index, 0, 0];
-		const entity: TextEntity = { Name: name, Position: place, Components: [] };
+		const entity: TextEntity = {
+			Name: name, Position: place, Components: seed.Components,
+			...(mapEntity ? { bMapEntity: true } : {}),
+		};
+		if (mapEntity) for (const component of entity.Components) component.Type = DefaultComponentDisplayName(component.Type);
 		this._scene.Entities.push(entity);
 		this._history.Record({
 			Kind: "spawn",
-			Entity: { Name: name, Position: [place[0], place[1], place[2]], Components: [] },
+			Entity: structuredClone(entity),
 			Index: index,
 			Previous: this._selected(),
 		});

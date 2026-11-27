@@ -4,6 +4,7 @@ import { defineComponent, getCurrentInstance, h, nextTick, onBeforeUnmount, ref,
 import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent } from "@cse/ui";
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
+import { UseEntityPresetMenu } from "./EntityPresetMenu";
 import ContentModelDialog from "./ContentModelDialog.vue";
 import type { InspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
@@ -20,7 +21,7 @@ const InspectorPane = defineComponent({
 		models: { type: String, default: "[]" },
 		mapPreview: { type: String, default: "" },
 	},
-	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo", "updateMapPreview"],
+	emits: ["sceneCommand", "edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo", "updateMapPreview"],
 	setup(props, { emit }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
@@ -99,8 +100,13 @@ const InspectorPane = defineComponent({
 			document.addEventListener("pointerdown", outside, true);
 			void nextTick(() => popup.value?.querySelector("input")?.focus());
 		};
+		const presets = UseEntityPresetMenu(() => contextMenu.value, (preset) => {
+			closeChoices(true);
+			emit("sceneCommand", `preset:${preset}`);
+		});
 		const openContext = (event: MouseEvent | KeyboardEvent): void => {
 			event.preventDefault();
+			presets.Reset();
 			closeChoices();
 			const bounds = addButton.value?.getBoundingClientRect();
 			const x = event instanceof MouseEvent ? event.clientX : bounds?.left ?? 0;
@@ -329,7 +335,7 @@ const InspectorPane = defineComponent({
 			];
 			return h("div", {
 				class: "editor-inspector", "data-inspector-pane": "true",
-				onContextmenu: (event: MouseEvent) => { if (rows.length) openContext(event); },
+				onContextmenu: (event: MouseEvent) => { openContext(event); },
 				onKeydown: (event: KeyboardEvent) => {
 					if (rows.length && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) openContext(event);
 					if (!(event.ctrlKey || event.metaKey) || event.altKey || !(event.target instanceof HTMLButtonElement)) return;
@@ -375,11 +381,14 @@ const InspectorPane = defineComponent({
 					context.value ? h(Teleport, { to: ".win-root" }, [h("div", {
 						ref: contextMenu, role: "menu", class: "win-menu editor-scene-menu", style: context.value,
 						onKeydown: (event: KeyboardEvent) => {
-							if (event.key === "Escape") { event.stopPropagation(); closeChoices(true); }
+							if (event.key === "Escape") { event.stopPropagation(); if (!presets.Back()) closeChoices(true); }
 						},
 					}, [
+						...presets.Render(),
+						...(!presets.Page.value && rows.length ? [
 						h("button", { type: "button", role: "menuitem", class: "win-menu__item", disabled: !catalog.length, onClick: () => openChoices("", true) }, "Add component…"),
 						h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); resetTransform(); } }, "Reset transform"),
+						] : []),
 					])]) : null,
 					h(Teleport, { to: ".win-root" }, [
 						adding.value && !modal.value ? h("div", {

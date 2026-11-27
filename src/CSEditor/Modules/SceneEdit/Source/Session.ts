@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import type { EEntityPreset } from "./EntityPresets";
 import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./Components";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
@@ -236,8 +237,8 @@ export class EditorSession {
 		return this._components.DropItem(declared);
 	}
 
-	public Create(): string {
-		return this._entities.Create();
+	public Create(preset?: EEntityPreset, mapEntity = false): string {
+		return this._entities.Create(preset, mapEntity);
 	}
 
 	public PlaceModel(path: string): string {

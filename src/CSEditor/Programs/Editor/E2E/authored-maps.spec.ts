@@ -133,6 +133,30 @@ test("opens authored maps through the content browser and saves the active map",
 		CollisionMode: "Convex", CollisionShape: collisionModel, CollisionRenderer: 0,
 	});
 	expect(JSON.parse(readFileSync(join(root!, first), "utf8")).entities[0].position).toEqual([0, 0, 0]);
+	const pane = page.locator('[data-name="InspectorPane"]');
+	const addPreset = async (category: string, name: string) => {
+		await pane.getByLabel("Name", { exact: true }).click({ button: "right" });
+		await page.getByRole("menuitem", { name: "Add", exact: true }).click();
+		await page.getByRole("menuitem", { name: category, exact: true }).click();
+		if (name === "Kinematic Cylinder") await page.screenshot({ path: join(evidence!, "editor-add-physics-presets.png") });
+		await page.getByRole("menuitem", { name, exact: true }).click();
+	};
+	await addPreset("Physics", "Static Box");
+	await expect(page.getByRole("combobox", { name: "Collision shape" })).toHaveValue("Box");
+	await addPreset("Physics", "Kinematic Cylinder");
+	await expect(page.getByRole("combobox", { name: "Collision shape" })).toHaveValue("Cylinder");
+	await addPreset("Character", "Capsule");
+	await expect(page.getByRole("combobox", { name: "Preset" })).toHaveValue("Capsule");
+	await addPreset("Camera", "StandardCamera");
+	await expect(page.getByRole("button", { name: "Camera", exact: true })).toBeVisible();
+	await page.keyboard.press("Control+s");
+	await expect.poll(() => JSON.parse(readFileSync(join(root!, second), "utf8")).entities.slice(1)
+		.map((entity: { name: string; components: { type: string }[] }) => [entity.name, entity.components.map(({ type }) => type)])).toEqual([
+		["Static Box", ["Mesh Renderer", "Material", "Static Body"]],
+		["Kinematic Cylinder", ["Mesh Renderer", "Material", "Kinematic Body"]],
+		["Character", ["Mesh Renderer", "Material", "Mover Component"]],
+		["Camera", ["Camera Component"]],
+	]);
 	await page.screenshot({ path: join(evidence!, "editor-authored-map.png") });
 	await page.locator('[data-name="Menu"] .win-menubar__item').filter({ hasText: "Edit" }).click();
 	await page.locator(".win-menu__item").filter({ hasText: "Project Preferences" }).click();

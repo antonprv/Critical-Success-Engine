@@ -3,7 +3,10 @@
 
 import { h, nextTick, onBeforeUnmount, ref, Teleport } from "vue";
 
-export type SceneCommand = "create" | "focus" | "frame-all" | "duplicate" | "copy" | "cut" | "paste" | "delete" | "unparent";
+import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
+import { UseEntityPresetMenu } from "./EntityPresetMenu";
+
+export type SceneCommand = "create" | `preset:${EEntityPreset}` | "focus" | "frame-all" | "duplicate" | "copy" | "cut" | "paste" | "delete" | "unparent";
 
 export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 	const menu = ref<{ x: number; y: number; entity: boolean; paste: boolean; unparent: boolean; }>();
@@ -15,6 +18,7 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 		document.removeEventListener("pointerdown", outside, true);
 		if (restore) trigger?.focus();
 	};
+	const presets = UseEntityPresetMenu(() => popup.value, (preset) => { dismiss(true); run(`preset:${preset}`); });
 	const outside = (event: PointerEvent): void => {
 		if (!popup.value?.contains(event.target as Node)) dismiss();
 	};
@@ -23,6 +27,7 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 		Open(event: MouseEvent | KeyboardEvent, entity: boolean, paste: boolean, unparent = false): void {
 			event.preventDefault();
 			event.stopPropagation();
+			presets.Reset();
 			trigger = event.target instanceof HTMLElement ? event.target : undefined;
 			const bounds = trigger?.getBoundingClientRect();
 			menu.value = {
@@ -44,12 +49,12 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 			if (!state) return null;
 			const items: [SceneCommand, string, boolean?][] = state.entity
 				? [["focus", "Focus"], ["duplicate", "Clone"], ["copy", "Copy"], ["cut", "Cut"], ["paste", "Paste", !state.paste], ["delete", "Remove"]]
-				: [["create", "Add entity"], ["paste", "Paste", !state.paste], ["frame-all", "Frame All"]];
+				: [["paste", "Paste", !state.paste], ["frame-all", "Frame All"]];
 			if (state.unparent) items.splice(1, 0, ["unparent", "Move to scene root"]);
 			return h(Teleport, { to: ".win-root" }, [h("div", {
 				ref: popup, class: "win-menu editor-scene-menu", role: "menu", "aria-label": "Scene commands",
 				onKeydown: (event: KeyboardEvent) => {
-					if (event.key === "Escape") { event.stopPropagation(); dismiss(true); return; }
+					if (event.key === "Escape") { event.stopPropagation(); if (!presets.Back()) dismiss(true); return; }
 					if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 					event.preventDefault();
 					const menuElement = event.currentTarget as HTMLDivElement;
@@ -57,10 +62,10 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 					const step = event.key === "ArrowDown" ? 1 : -1;
 					buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length]?.focus();
 				},
-			}, items.map(([command, label, disabled]) => h("button", {
+			}, [...(!state.entity || presets.Page.value ? presets.Render() : []), ...(!presets.Page.value ? items.map(([command, label, disabled]) => h("button", {
 				type: "button", role: "menuitem", class: "win-menu__item", disabled,
 				onClick: () => { dismiss(true); run(command); },
-			}, label)))]);
+			}, label)) : [])])]);
 		},
 	};
 }

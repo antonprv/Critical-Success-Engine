@@ -34,6 +34,7 @@ import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import type { TypeBody } from "../ProjectServe";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
 import { OpenSceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
@@ -257,6 +258,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("SceneMap", "cut", () => this.CutEntity());
 		this.On("GraphList", "paste", () => this.PasteEntity());
 		this.On("SceneMap", "paste", () => this.PasteEntity());
+		this.On("InspectorPane", "sceneCommand", (command) => this.RunSceneCommandInternal(command as SceneCommand));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "applyTransform", (payload) => {
 			this.StatusInternal(this._session.ApplyInspectorTransform(JSON.parse(String(payload)) as Record<string, string>));
@@ -596,6 +598,7 @@ export class EditorForm extends CSProgramForm {
 			case "paste": this.PasteEntity(); break;
 			case "delete": this.DeleteEntity(); break;
 			case "unparent": this.ReparentEntityInternal(this._session.Selected, ""); break;
+			default: if (command.startsWith("preset:")) this.AddEntity(command.slice(7) as EEntityPreset);
 		}
 	}
 
@@ -1494,9 +1497,9 @@ export class EditorForm extends CSProgramForm {
 		this.SyncHistoryInternal();
 	}
 
-	/** Adds an empty entity and selects it. */
-	public AddEntity(): void {
-		this.StatusInternal(this._session.Create());
+	/** Adds an entity from a preset and selects it. */
+	public AddEntity(preset?: EEntityPreset): void {
+		this.StatusInternal(this._session.Create(preset, IsMapPath(this._sceneDocuments.Current?.Path ?? "")));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}

@@ -1111,12 +1111,14 @@ describe("editor shell", () => {
 				await flushPromises();
 				const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Scene commands"]')!;
 				return (name: string) => [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-					.find((button) => button.textContent === name)!;
+					.find((button) => button.textContent?.trim().replace(/ ›$/, "") === name)!;
 			};
 
 			const background = await open(graph);
 			expect(background("Paste").disabled).toBe(true);
-			background("Add entity").click();
+			background("Add").click();
+			await flushPromises();
+			background("Empty").click();
 			await flushPromises();
 			expect(row("Entity")).toBeDefined();
 			Click(first.doc, "undo");
@@ -1159,18 +1161,18 @@ describe("editor shell", () => {
 		const press = (target: EventTarget, key: string, shiftKey = false) =>
 			target.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, shiftKey, bubbles: true, cancelable: true }));
 		const pointer = (target: EventTarget) => target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-		const label = () => document.activeElement?.textContent;
+		const label = () => document.activeElement?.textContent?.trim().replace(/ ›$/, "");
 		try {
 			graph.focus();
 			expect(press(graph, "F10", true)).toBe(false);
 			await flushPromises();
-			expect(label()).toBe("Add entity");
+			expect(label()).toBe("Add");
 			expect(press(document.activeElement!, "ArrowUp")).toBe(false);
 			expect(label()).toBe("Frame All");
 			expect(press(document.activeElement!, "ArrowDown")).toBe(false);
-			expect(label()).toBe("Add entity");
+			expect(label()).toBe("Add");
 			expect(press(document.activeElement!, "Unidentified")).toBe(true);
-			expect(label()).toBe("Add entity");
+			expect(label()).toBe("Add");
 			pointer(document.activeElement!);
 			await flushPromises();
 			expect(popup()).not.toBeNull();
