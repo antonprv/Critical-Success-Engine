@@ -52,17 +52,17 @@ export class CSGameWorkers {
 		return this._renderWorker;
 	}
 
-	public OnRendererStarted: ( ( worker: Worker ) => void ) | undefined;
+	public OnGameplayWorkerStarted: ( ( worker: Worker ) => void ) | undefined;
 
-	private _closeRenderPorts: ( () => void ) | undefined;
+	private _closeDeferredPorts: ( () => void ) | undefined;
 
-	private _startRenderer: ( () => void ) | undefined;
+	private _startGameplayWorkers: ( () => void ) | undefined;
 
 	private readonly _gameplayDemand = (
 		event: MessageEvent<FGameLogicToMainMessage>,
 	): void => {
 		if ( event.data?.type === "gameplay-workers-needed" ) {
-			this._startRenderer?.();
+			this._startGameplayWorkers?.();
 		}
 	};
 
@@ -82,7 +82,13 @@ export class CSGameWorkers {
 	public readonly FramePause: CSFramePause;
 
 	/** The sounds; null in a build without the Audio module. */
-	public readonly AudioWorker: Worker | null;
+	public get AudioWorker(): Worker | null {
+		return this._audio?.Worker ?? null;
+	}
+
+	private _audio: { Worker: Worker; Player: AudioPlayer; } | null = null;
+
+	private bAudioPaused = false;
 
 	/**
 	 * Same constraint audio hits (no DOM in workers): this one owns UI *state
@@ -100,7 +106,9 @@ export class CSGameWorkers {
 	 * Owns the real AudioContext that AudioWorker's resolved sounds actually
 	 * play through.
 	 */
-	public readonly AudioPlayer: AudioPlayer | null;
+	public get AudioPlayer(): AudioPlayer | null {
+		return this._audio?.Player ?? null;
+	}
 
 	public constructor(
 		canvas: HTMLCanvasElement, devMode: boolean,
@@ -118,19 +126,22 @@ export class CSGameWorkers {
 			new URL( "../GameLogicWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		const audio = AudioPagePart?.Spawn() ?? null;
+		if ( !deferRenderer ) {
+			this._audio = AudioPagePart?.Spawn() ?? null;
+		}
 
 		this.FramePause = new CSFramePause(
 			this.GameLogicWorker, this.PhysicsWorker,
-			( paused ) => audio?.Player.SetFramePaused( paused ),
+			( paused ) => {
+				this.bAudioPaused = paused;
+				this.AudioPlayer?.SetFramePaused( paused );
+			},
 		);
-		this.AudioWorker = audio?.Worker ?? null;
 		this.UiWorker = new Worker(
 			new URL( "../UiWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
 		this.SdfWorker = SdfWorkerPart?.Spawn() ?? null;
-		this.AudioPlayer = audio?.Player ?? null;
 
 		if ( deferRenderer ) {
 			this.GameLogicWorker.addEventListener( "message", this._gameplayDemand );
@@ -164,7 +175,7 @@ export class CSGameWorkers {
 			&& ( physicsSnapshotMode === "1"
 				|| physicsSnapshotMode === "apply" )
 			? new MessageChannel() : null;
-		const audio = this.AudioWorker ? new MessageChannel() : null;
+		const audio = AudioPagePart ? new MessageChannel() : null;
 		const ui = new MessageChannel();
 		// no SDF worker: nobody gets an SDF port
 		const sdf = this.SdfWorker ? new MessageChannel() : null;
@@ -174,21 +185,32 @@ export class CSGameWorkers {
 
 		const startRenderer = (): void => {
 			this.GameLogicWorker.removeEventListener( "message", this._gameplayDemand );
-			this._startRenderer = undefined;
-			this._closeRenderPorts = undefined;
+			this._startGameplayWorkers = undefined;
+			this._closeDeferredPorts = undefined;
 			const worker = this._renderWorker ??= this.CreateRendererInternal();
 
 			this.InitRenderInternal(
 				worker, canvas, devMode, render.port2, sdfRender?.port2,
 				physicsRender?.port2, physicsSnapshotMode === "apply",
 			);
-			this.OnRendererStarted?.( worker );
+			this.OnGameplayWorkerStarted?.( worker );
 		};
 
 		if ( deferRenderer ) {
-			this._startRenderer = startRenderer;
-			this._closeRenderPorts = () => {
+			this._startGameplayWorkers = () => {
+				startRenderer();
+				this._audio = AudioPagePart?.Spawn() ?? null;
+				if ( this._audio && audio ) {
+					if ( this.bAudioPaused ) {
+						this._audio.Player.SetFramePaused( true );
+					}
+					this.InitAudioInternal( this._audio.Worker, audio.port2 );
+					this.OnGameplayWorkerStarted?.( this._audio.Worker );
+				}
+			};
+			this._closeDeferredPorts = () => {
 				render.port2.close();
+				audio?.port2.close();
 				sdfRender?.port2.close();
 				physicsRender?.port2.close();
 			};
@@ -379,10 +401,10 @@ export class CSGameWorkers {
 	public Dispose(): void {
 		this.FramePause.Dispose();
 		this.GameLogicWorker.removeEventListener( "message", this._gameplayDemand );
-		this._startRenderer = undefined;
-		this._closeRenderPorts?.();
-		this._closeRenderPorts = undefined;
-		this.OnRendererStarted = undefined;
+		this._startGameplayWorkers = undefined;
+		this._closeDeferredPorts?.();
+		this._closeDeferredPorts = undefined;
+		this.OnGameplayWorkerStarted = undefined;
 		this._renderWorker?.terminate();
 		this.PhysicsWorker?.terminate();
 		this.GameLogicWorker.terminate();

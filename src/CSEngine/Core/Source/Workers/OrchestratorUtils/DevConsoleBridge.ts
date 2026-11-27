@@ -52,7 +52,7 @@ export interface IDesktopProfiler {
 /** The workers the console links (the CSGameWorkers). */
 export interface IConsoleWorkers {
 	readonly RenderWorker: IPortTarget | null;
-	OnRendererStarted?: ( ( worker: Worker ) => void ) | undefined;
+	OnGameplayWorkerStarted?: ( ( worker: Worker ) => void ) | undefined;
 	readonly GameLogicWorker: IPortTarget;
 	readonly UiWorker: IPortTarget;
 	readonly PhysicsWorker: IPortTarget | null;
@@ -158,7 +158,7 @@ export class CSDevConsoleBridge {
 			}
 		}
 		if ( !workers.RenderWorker ) {
-			workers.OnRendererStarted = ( worker ) => this.Hub.Attach( worker );
+			workers.OnGameplayWorkerStarted = ( worker ) => this.Hub.Attach( worker );
 		}
 		this.Hub.AttachAgent( new CSDiagnosticsAgent( "Main" ) );
 		const storage = _page.Storage;

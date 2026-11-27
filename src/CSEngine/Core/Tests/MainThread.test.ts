@@ -1299,6 +1299,8 @@ describe( "GameWorkers and Orchestrator", () => {
 
 		try {
 			expect( workers.RenderWorker ).toBeNull();
+			expect( workers.AudioWorker ).toBeNull();
+			expect( workers.AudioPlayer ).toBeNull();
 			for ( const [type, listener] of [...listen.mock.calls] ) {
 				if ( type === "message" ) {
 					listener( demand );
@@ -1306,6 +1308,8 @@ describe( "GameWorkers and Orchestrator", () => {
 				}
 			}
 			expect( workers.RenderWorker ).not.toBeNull();
+			expect( workers.AudioWorker ).not.toBeNull();
+			expect( workers.AudioPlayer ).not.toBeNull();
 			expect( FakeWorker.created.filter(
 				( worker ) => worker.url.pathname.endsWith( "RenderWorker.ts" ),
 			) ).toHaveLength( 1 );
