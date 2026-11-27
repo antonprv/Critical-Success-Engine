@@ -50,7 +50,7 @@ import { CSDevConsoleController } from "../Controls/DevConsoleController";
 import { CSStatOverlayController } from "../Controls/StatOverlayController";
 import { CSFrameTrackController, CSLineChartController, CSTimingViewController } from "../Controls/ProfilerControllers";
 import { UseControl } from "../Core/UseControl";
-import { DialogResult, DialogResults } from "./DialogResult";
+import { EDialogResult, DialogResults } from "./DialogResult";
 import { IsJson, type JsonValue } from "./Json";
 import { QuasarWidgets } from "../Quasar/QuasarWidgets";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
@@ -398,7 +398,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Props: [
 			Text("Button"), Prop("Default", "Default button", PropKind.Boolean, false), Enabled,
 			Prop("CausesValidation", "Validates its container", PropKind.Boolean, false),
-			{ ...Prop("DialogResult", "Dialog result", PropKind.Choice, DialogResult.None), Choices: DialogResults },
+			{ ...Prop("DialogResult", "Dialog result", PropKind.Choice, EDialogResult.None), Choices: DialogResults },
 		],
 		CreateController: (node) => UseControl(new CSButtonController({ Label: P(node).text("Text"), IsDefault: P(node).flag("Default"), Enabled: P(node).flag("Enabled") })),
 	})

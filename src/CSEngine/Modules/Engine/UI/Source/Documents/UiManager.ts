@@ -3,7 +3,7 @@
 
 import { markRaw, reactive } from "vue";
 import { EventHub } from "../Core/EventHub";
-import type { DialogResult } from "./DialogResult";
+import type { EDialogResult } from "./DialogResult";
 import type { GraphValue } from "./Graph";
 import { CSDialogService } from "./Dialogs";
 import { ParseLayout, type FUiLayout } from "./Layout";
@@ -77,7 +77,7 @@ export class UiManager {
 		const showing = Task.From(this.LoadInternal(id)).then((layout) => {
 			// The document itself stays plain (its controllers are reactive already): Get returns the very object Show did.
 			const document = markRaw(new CSUiDocument(layout, { ...this.DocumentOptionsInternal(), Variables: this.Variables(id) }));
-			// A document that closes itself (a button's DialogResult, its close box) leaves the screen.
+			// A document that closes itself (a button's EDialogResult, its close box) leaves the screen.
 			document.Events.On("closed", () => this.Hide(id));
 			this.Shown.push({ Id: id, Document: document, ...this._shownAny ? {} : { Main: true } });
 			this._shownAny = true;
@@ -161,7 +161,7 @@ export class UiManager {
 	//#endregion
 
 	/** Shows a document as a modal dialog; resolves with how it was closed. */
-	public async ShowDialog(id: string): Promise<DialogResult> {
+	public async ShowDialog(id: string): Promise<EDialogResult> {
 		return this.Dialogs.ShowDialog(await this.LoadInternal(id), this.DocumentOptionsInternal());
 	}
 

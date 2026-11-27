@@ -3,7 +3,7 @@
 
 import { GetQuasarServices, type CSQuasarServices } from "../Quasar/QuasarServices";
 import type { EMessageBoxButtons, EMessageBoxIcon, EMessageBoxResult } from "../Controls/MessageBoxController";
-import type { DialogResult } from "./DialogResult";
+import type { EDialogResult } from "./DialogResult";
 import { watch } from "vue";
 import { Actions, Coerce, Interpolate, Test, type Compare, type GraphValue, type VariableKind } from "./Graph";
 import type { CSDialogService } from "./Dialogs";
@@ -18,7 +18,7 @@ import type { CSFormClosingEvent, CSUiDocument, FUiDocumentOptions, CSValidation
  *   OnConstruct / OnLoad   the widgets exist (UMG NativeConstruct, WinForms Load)
  *   OnShown                the UI is on screen for the first time
  *   OnValidating / OnValidated   around a validation run (prepare the context; add form-level errors)
- *   OnClosing / OnClosed   the form is closing (cancelable) / closed, with its DialogResult
+ *   OnClosing / OnClosed   the form is closing (cancelable) / closed, with its EDialogResult
  *   OnDestruct / OnDisposed   the UI goes away
  */
 export abstract class UiScript {
@@ -31,7 +31,7 @@ export abstract class UiScript {
 	public OnValidating(_context: CSValidationContext): void { /* hook */ }
 	public OnValidated(_context: CSValidationContext): void { /* hook */ }
 	public OnClosing(_event: CSFormClosingEvent): void { /* hook */ }
-	public OnClosed(_result: DialogResult): void { /* hook */ }
+	public OnClosed(_result: EDialogResult): void { /* hook */ }
 	public OnDestruct(): void { /* hook */ }
 	public OnDisposed(): void { /* hook */ }
 
@@ -63,8 +63,8 @@ export abstract class UiScript {
 	protected EnabledFollowsCheck(name: string, check: string, invert: boolean): void { Actions.EnabledFollowsCheck(this.Document, name, check, invert); }
 	protected SetText(name: string, text: string): void { Actions.SetText(this.Document, name, text); }
 	protected Focus(name: string): void { Actions.Focus(this.Document, name); }
-	/** Closes the form with a result (WinForms: setting DialogResult). */
-	protected Close(result: DialogResult): void { this.Document.Close(result); }
+	/** Closes the form with a result (WinForms: setting EDialogResult). */
+	protected Close(result: EDialogResult): void { this.Document.Close(result); }
 	/** Quasar's services: notifications, dialogs, bottom sheets, loading, full screen, Quasar's own language. */
 	protected get Quasar(): CSQuasarServices { return GetQuasarServices(); }
 	protected Notify(text: string, type = ""): void { Actions.Notify(text, type); }
@@ -95,8 +95,8 @@ export abstract class UiScript {
 		this._subscriptions.push(watch(() => this.Document.Variables[name], (value) => { if (value !== undefined) handler(value); }, { immediate: true, flush: "sync" }));
 	}
 
-	/** Shows another layout as a modal dialog; resolves with its DialogResult. */
-	protected ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Promise<DialogResult> {
+	/** Shows another layout as a modal dialog; resolves with its EDialogResult. */
+	protected ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Promise<EDialogResult> {
 		// A script only exists in a document that was given a script registry: nested dialogs use the same one.
 		return this.ServiceInternal().ShowDialog(layout, { Scripts: this.Document.Scripts!, Widgets: this.Document.Widgets, ...options });
 	}

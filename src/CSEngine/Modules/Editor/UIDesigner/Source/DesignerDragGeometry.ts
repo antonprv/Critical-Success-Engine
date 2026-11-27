@@ -2,16 +2,16 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { AnchorMode, type FLayoutNode } from "@cse/ui";
+import { EAnchorMode, type FLayoutNode } from "@cse/ui";
 
 export type EDesignerDragHandle = "move" | "right" | "bottom" | "corner";
 
 /** One axis of a drag: `move` shifts the widget, `grow` moves its far edge. Offsets are relative to the anchor. */
-function DragAxis(mode: AnchorMode | undefined, offset: number, size: number, far: number | undefined, move: number, grow: number): { offset: number; size: number; far?: number; } {
+function DragAxis(mode: EAnchorMode | undefined, offset: number, size: number, far: number | undefined, move: number, grow: number): { offset: number; size: number; far?: number; } {
 	switch (mode) {
-		case AnchorMode.End: return { offset: offset - move - grow, size: size + grow };
-		case AnchorMode.Center: return { offset: offset + move + grow / 2, size: size + grow };
-		case AnchorMode.Stretch: return { offset: offset + move, size, far: (far ?? 0) - move - grow };
+		case EAnchorMode.End: return { offset: offset - move - grow, size: size + grow };
+		case EAnchorMode.Center: return { offset: offset + move + grow / 2, size: size + grow };
+		case EAnchorMode.Stretch: return { offset: offset + move, size, far: (far ?? 0) - move - grow };
 		default: return { offset: offset + move, size: size + grow };
 	}
 }

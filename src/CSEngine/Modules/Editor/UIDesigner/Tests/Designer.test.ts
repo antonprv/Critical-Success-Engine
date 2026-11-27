@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import type { AnchorMode as AnchorKind } from "@cse/ui";
+import type { EAnchorMode as AnchorKind } from "@cse/ui";
 import { DesignerController, DesignerMode } from "../Source/DesignerController";
 import { NewLayout, SerializeLayout, WidgetType } from "@cse/ui";
 
@@ -332,21 +332,21 @@ describe("DesignerController: edit sessions", () => {
 
 describe("DesignerController: anchors", () => {
 	it("SetAnchors re-anchors in place (one undo step); unknown names are ignored", async () => {
-		const { AnchorMode, NodeRect } = await import("@cse/ui");
+		const { EAnchorMode, NodeRect } = await import("@cse/ui");
 		const designer = new DesignerController();
 		const button = designer.Add(WidgetType.Button, { X: 16, Y: 16 });
 		const before = NodeRect(button, 800, 500);
-		designer.SetAnchors(button.Name, AnchorMode.End, AnchorMode.Stretch, 800, 500);
+		designer.SetAnchors(button.Name, EAnchorMode.End, EAnchorMode.Stretch, 800, 500);
 		const after = designer.Find(button.Name)!;
-		expect([after.AnchorX, after.AnchorY]).toEqual([AnchorMode.End, AnchorMode.Stretch]);
+		expect([after.AnchorX, after.AnchorY]).toEqual([EAnchorMode.End, EAnchorMode.Stretch]);
 		expect(NodeRect(after, 800, 500)).toEqual(before);
-		designer.SetAnchors("Nope", AnchorMode.End, AnchorMode.End, 1, 1);
+		designer.SetAnchors("Nope", EAnchorMode.End, EAnchorMode.End, 1, 1);
 		designer.Undo();
 		expect(designer.Find(button.Name)!.AnchorX).toBeUndefined();
 	});
 
 	it("DragTo moves and resizes by the pointer's movement, whatever the anchors, snapped to the grid", async () => {
-		const { AnchorMode } = await import("@cse/ui");
+		const { EAnchorMode } = await import("@cse/ui");
 		const designer = new DesignerController();
 		const Make = (anchorX: AnchorKind, anchorY: AnchorKind) => {
 			const node = designer.Add(WidgetType.Button, { Parent: "Root" });
@@ -354,16 +354,16 @@ describe("DesignerController: anchors", () => {
 			return node;
 		};
 		const cases: [AnchorKind, string, number, number, Partial<Record<string, number>>][] = [
-			[AnchorMode.Start, "move", 17, 9, { X: 56, Y: 48 }],
-			[AnchorMode.End, "move", 17, 9, { X: 24, Y: 32 }],
-			[AnchorMode.Center, "move", 17, 9, { X: 56, Y: 48 }],
-			[AnchorMode.Stretch, "move", 17, 9, { X: 56, Right: 24, Y: 48, Bottom: 32 }],
-			[AnchorMode.Start, "corner", 15, 7, { Width: 96, Height: 32 }],
-			[AnchorMode.End, "corner", 15, 7, { X: 24, Width: 96, Y: 32, Height: 32 }],
-			[AnchorMode.Center, "corner", 16, 16, { X: 48, Width: 96, Y: 48, Height: 40 }], // the centre moves by half
-			[AnchorMode.Stretch, "corner", 15, 7, { Right: 24, Bottom: 32 }],
-			[AnchorMode.Start, "right", 15, 99, { Width: 96, Height: 24 }],
-			[AnchorMode.Start, "bottom", 99, 7, { Width: 80, Height: 32 }],
+			[EAnchorMode.Start, "move", 17, 9, { X: 56, Y: 48 }],
+			[EAnchorMode.End, "move", 17, 9, { X: 24, Y: 32 }],
+			[EAnchorMode.Center, "move", 17, 9, { X: 56, Y: 48 }],
+			[EAnchorMode.Stretch, "move", 17, 9, { X: 56, Right: 24, Y: 48, Bottom: 32 }],
+			[EAnchorMode.Start, "corner", 15, 7, { Width: 96, Height: 32 }],
+			[EAnchorMode.End, "corner", 15, 7, { X: 24, Width: 96, Y: 32, Height: 32 }],
+			[EAnchorMode.Center, "corner", 16, 16, { X: 48, Width: 96, Y: 48, Height: 40 }], // the centre moves by half
+			[EAnchorMode.Stretch, "corner", 15, 7, { Right: 24, Bottom: 32 }],
+			[EAnchorMode.Start, "right", 15, 99, { Width: 96, Height: 24 }],
+			[EAnchorMode.Start, "bottom", 99, 7, { Width: 80, Height: 32 }],
 		];
 		for (const [mode, handle, dx, dy, expected] of cases) {
 			const node = Make(mode, mode);
@@ -371,7 +371,7 @@ describe("DesignerController: anchors", () => {
 			designer.DragTo(node.Name, start, dx, dy, handle as never);
 			expect(designer.Find(node.Name), `${mode} ${handle}`).toMatchObject(expected);
 		}
-		const tiny = Make(AnchorMode.Start, AnchorMode.Start);
+		const tiny = Make(EAnchorMode.Start, EAnchorMode.Start);
 		designer.DragTo(tiny.Name, { ...tiny }, -500, -500, "corner" as never);
 		expect([designer.Find(tiny.Name)!.Width, designer.Find(tiny.Name)!.Height]).toEqual([8, 8]); // never below the grid
 		designer.DragTo("Nope", { ...tiny }, 1, 1, "move" as never);
@@ -382,10 +382,10 @@ describe("DesignerController: anchors", () => {
 
 describe("DesignerController: anchor edges", () => {
 	it("dragging a stretched widget without far margins starts them from the edge; SetFarMargin ignores unknown names", async () => {
-		const { AnchorMode } = await import("@cse/ui");
+		const { EAnchorMode } = await import("@cse/ui");
 		const designer = new DesignerController();
 		const node = designer.Add(WidgetType.Button, { X: 16, Y: 16 });
-		Object.assign(node, { AnchorX: AnchorMode.Stretch, AnchorY: AnchorMode.Stretch });
+		Object.assign(node, { AnchorX: EAnchorMode.Stretch, AnchorY: EAnchorMode.Stretch });
 		designer.DragTo(node.Name, { ...node }, 16, 8, "move");
 		expect([designer.Find(node.Name)!.Right, designer.Find(node.Name)!.Bottom]).toEqual([-16, -8]);
 		designer.SetFarMargin("Nope", "Right", 4);

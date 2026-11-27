@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
-import { DialogResult } from "../../Source/Documents/DialogResult";
+import { EDialogResult } from "../../Source/Documents/DialogResult";
 import { CreateNode, NewLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { ParseUiManifest, SerializeUiManifest, UpsertManifestEntry, type UiManifest } from "../../Source/Documents/UiManifest";
 import { CSUiManager } from "../../Source/Documents/UiManager";
@@ -16,7 +16,7 @@ import WinUiHost from "../../Source/Documents/WinUiHost.vue";
 function Menu(name: string, button = "Resume"): UiLayout {
 	const layout = NewLayout(name);
 	const node = CreateNode(WidgetType.Button, button, 10, 10);
-	node.Props["DialogResult"] = DialogResult.OK;
+	node.Props["DialogResult"] = EDialogResult.OK;
 	layout.Root.Children!.push(node);
 	return layout;
 }
@@ -96,7 +96,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 		expect(events).toEqual(["shown PauseMenu", "hidden PauseMenu", "shown PauseMenu"]);
 	});
 
-	it("Toggle flips a document; HideAll hides everything; a document that closes itself (DialogResult) hides", async () => {
+	it("Toggle flips a document; HideAll hides everything; a document that closes itself (EDialogResult) hides", async () => {
 		const ui = new CSUiManager({ Manifest, Load: Files().load });
 		expect(await ui.Toggle("PauseMenu")).toBe(true);
 		expect(await ui.Toggle("PauseMenu")).toBe(false);
@@ -120,7 +120,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 		const result = ui.ShowDialog("PauseMenu");
 		await vi.waitFor(() => expect(ui.Dialogs.Open).toHaveLength(1));
 		ui.Dialogs.Open[0]!.Document!.Controller<ButtonController>("Resume").PerformClick();
-		await expect(result).resolves.toBe(DialogResult.OK);
+		await expect(result).resolves.toBe(EDialogResult.OK);
 	});
 
 	it("unknown ids and broken files say which document and file", async () => {

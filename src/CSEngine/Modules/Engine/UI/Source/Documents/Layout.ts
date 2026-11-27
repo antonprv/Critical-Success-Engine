@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ValidateSkin, type Skin } from "../Skins/Skin";
-import { AnchorModes, type AnchorMode } from "./Anchors";
+import { AnchorModes, type EAnchorMode } from "./Anchors";
 import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
@@ -23,9 +23,9 @@ export interface FLayoutNode {
 	Props: Record<string, PropValue>;
 	Children?: FLayoutNode[];
 	/** How X/Width are pinned to the parent (Start when absent); see Anchors.ts. */
-	AnchorX?: AnchorMode;
+	AnchorX?: EAnchorMode;
 	/** How Y/Height are pinned to the parent (Start when absent). */
-	AnchorY?: AnchorMode;
+	AnchorY?: EAnchorMode;
 	/** The right margin of a horizontally stretched widget. */
 	Right?: number;
 	/** The bottom margin of a vertically stretched widget. */
@@ -219,7 +219,7 @@ function ParseNode(raw: unknown, names: Set<string>, widgets: CSWidgetRegistry):
 
 	// Anchors: a known mode and finite margins are kept; anything else falls back to the default (Start, no margin).
 	for (const key of ["AnchorX", "AnchorY"] as const) {
-		if (AnchorModes.includes(raw[key] as AnchorMode)) node[key] = raw[key] as AnchorMode;
+		if (AnchorModes.includes(raw[key] as EAnchorMode)) node[key] = raw[key] as EAnchorMode;
 	}
 	for (const key of ["Right", "Bottom"] as const) {
 		if (typeof raw[key] === "number" && Number.isFinite(raw[key])) node[key] = raw[key] as number;

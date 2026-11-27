@@ -113,9 +113,9 @@ describe("WinLayoutView with a new document", () => {
 
 describe("WinLayoutView size and anchors", () => {
 	it("takes the given size (else fills its host) and draws each widget at its anchors", async () => {
-		const { AnchorMode } = await import("../../Source/Documents/Anchors");
+		const { EAnchorMode } = await import("../../Source/Documents/Anchors");
 		const layout = NewLayout("A");
-		layout.Root.Children!.push({ ...CreateNode(WidgetType.Button, "Ok", 16, 8), AnchorX: AnchorMode.End, AnchorY: AnchorMode.End });
+		layout.Root.Children!.push({ ...CreateNode(WidgetType.Button, "Ok", 16, 8), AnchorX: EAnchorMode.End, AnchorY: EAnchorMode.End });
 		const sized = mount(WinLayoutView, { props: { document: new CSUiDocument(layout), width: 640, height: 480 } });
 		const view = sized.get(".win-layout").element as HTMLElement;
 		expect([view.style.width, view.style.height]).toEqual(["640px", "480px"]);

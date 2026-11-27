@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import { EventHub } from "@cse/ui";
 import { PartInfo, type PartStyle, type Skin, type ESkinPart, type ESkinState } from "@cse/ui";
 import type { FKeyModifiers } from "@cse/ui";
-import { AnchorMode, Reanchor } from "@cse/ui";
+import { EAnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type PropValue, type FUiLayout } from "@cse/ui";
 import { BuiltInWidgets, type CSWidgetRegistry } from "@cse/ui";
@@ -300,7 +300,7 @@ export class DesignerController {
 	}
 
 	/** New anchors for a widget, keeping it where it is inside a parent of the given (measured) size. */
-	public SetAnchors(name: string, anchorX: AnchorMode, anchorY: AnchorMode, parentWidth: number, parentHeight: number): void {
+	public SetAnchors(name: string, anchorX: EAnchorMode, anchorY: EAnchorMode, parentWidth: number, parentHeight: number): void {
 		const parent = this.ParentOf(name);
 		if (!parent) return;
 		const index = parent.Children!.findIndex((child) => child.Name === name);

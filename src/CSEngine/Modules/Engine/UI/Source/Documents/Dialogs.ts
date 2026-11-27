@@ -4,12 +4,12 @@
 import { reactive } from "vue";
 import { EMessageBoxButtons, CSMessageBoxController, EMessageBoxIcon, type EMessageBoxResult } from "../Controls/MessageBoxController";
 import { UseControl } from "../Core/UseControl";
-import type { DialogResult } from "./DialogResult";
+import type { EDialogResult } from "./DialogResult";
 import type { FUiLayout } from "./Layout";
 import { CSUiDocument, type FUiDocumentOptions } from "./UiDocument";
 import { TaskCompletionSource, type Task } from "@cse/task";
 
-export { DialogResult, DialogResults } from "./DialogResult";
+export { EDialogResult, DialogResult, DialogResults } from "./DialogResult";
 
 /** One modal on screen: a layout shown with ShowDialog, or a message box. */
 export interface FOpenDialog {
@@ -26,8 +26,8 @@ export class DialogService {
 	public readonly Open: FOpenDialog[] = reactive([]);
 	private _nextId = 1;
 
-	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Task<DialogResult> {
-		const closed = new TaskCompletionSource<DialogResult>();
+	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Task<EDialogResult> {
+		const closed = new TaskCompletionSource<EDialogResult>();
 		const document = new CSUiDocument(layout, { ...options, Dialogs: this });
 		const entry = this.PushInternal({ Document: document, MessageBox: null });
 		document.Events.On("closed", (result) => {

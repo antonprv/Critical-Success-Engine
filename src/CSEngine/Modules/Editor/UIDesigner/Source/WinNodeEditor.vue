@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import { UsePointerTracking } from "@cse/ui";
-import { DialogResult, DialogResults } from "@cse/ui";
+import { EDialogResult, DialogResults } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, VariableKind, VariableKinds, type ActionType, type FGraphNode, type GraphParam, type FGraphVariable } from "@cse/ui";
 import { WidgetType, type CSWidgetRegistry } from "@cse/ui";
@@ -67,7 +67,7 @@ function AddAction(event: Event): void {
 	const firstCheck = live.value.find((n) => n.Type === WidgetType.CheckBox)?.Name ?? firstWidget;
 	const params: Record<string, GraphParam> = {};
 	for (const param of ActionInfos[type].Params) {
-		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: DialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
+		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: EDialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
 	}
 	props.designer.AddGraphNode(GraphNodeKind.Action, type, Offset() + 260, Offset(), params);
 }
@@ -120,7 +120,7 @@ const MissingOption = (node: FGraphNode): number | null => {
 	const index = ChoiceIndex(node.Params["When"]);
 	return index !== null && index >= OptionsOf(node.Params["Widget"]).length ? index : null;
 };
-const Results = DialogResults.filter((r) => r !== DialogResult.None);
+const Results = DialogResults.filter((r) => r !== EDialogResult.None);
 
 //#endregion
 
@@ -165,7 +165,7 @@ function AddActionAt(type: ActionType, x: number, y: number): void {
 	const firstCheck = live.value.find((n) => n.Type === WidgetType.CheckBox)?.Name ?? firstWidget;
 	const params: Record<string, GraphParam> = {};
 	for (const param of ActionInfos[type].Params) {
-		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: DialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
+		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: EDialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
 	}
 	props.designer.AddGraphNode(GraphNodeKind.Action, type, x, y, params);
 }

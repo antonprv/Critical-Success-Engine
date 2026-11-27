@@ -6,7 +6,7 @@ import { Logger } from "../../../../Core/Source/Logging/Logger";
 import type { CheckBoxController } from "../Source/Controls/CheckBoxController";
 import type { LabelController } from "../Source/Controls/LabelController";
 import type { WindowController } from "../Source/Controls/WindowController";
-import { DialogResult } from "../Source/Documents/DialogResult";
+import { EDialogResult } from "../Source/Documents/DialogResult";
 import { ActionType, ChoiceCondition, GraphNodeKind, type GraphNode } from "../Source/Documents/Graph";
 import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
 import { CSUiDocument } from "../Source/Documents/UiDocument";
@@ -34,7 +34,7 @@ describe( "windows of a UI document", () => {
 		expect( document.Closed ).toBe( false );
 		veto();
 		expect( document.Controller<WindowController>( "Main" ).RequestClose() ).toBe( true );
-		expect( [ document.Closed, document.Result ] ).toEqual( [ true, DialogResult.Cancel ] );
+		expect( [ document.Closed, document.Result ] ).toEqual( [ true, EDialogResult.Cancel ] );
 	} );
 
 	it( "closing another window only hides it, reporting Cancel as its result; the document stays open", () => {
@@ -43,9 +43,9 @@ describe( "windows of a UI document", () => {
 		const results: string[] = [];
 		options.Events.On( "dialog-result", ( result ) => results.push( result ) );
 		expect( options.RequestClose() ).toBe( false );
-		expect( [ options.Visible, results, document.Closed ] ).toEqual( [ false, [ DialogResult.Cancel ], false ] );
-		expect( document.CloseWindow( "Options", DialogResult.OK ) ).toBe( true );
-		expect( results ).toEqual( [ DialogResult.Cancel, DialogResult.OK ] );
+		expect( [ options.Visible, results, document.Closed ] ).toEqual( [ false, [ EDialogResult.Cancel ], false ] );
+		expect( document.CloseWindow( "Options", EDialogResult.OK ) ).toBe( true );
+		expect( results ).toEqual( [ EDialogResult.Cancel, EDialogResult.OK ] );
 	} );
 
 	it( "a window closed without a result is an error: nothing closes", () => {
@@ -79,16 +79,16 @@ describe( "node graphs and window results", () => {
 	const ran = ( document: CSUiDocument ): boolean => document.Controller<LabelController>( "Status" ).Label === "ran";
 
 	it( "a window's dialog-result node runs for the result it names", () => {
-		const document = Wired( "Options", "dialog-result", DialogResult.OK );
-		document.CloseWindow( "Options", DialogResult.Cancel );
+		const document = Wired( "Options", "dialog-result", EDialogResult.OK );
+		document.CloseWindow( "Options", EDialogResult.Cancel );
 		expect( ran( document ) ).toBe( false );
-		document.CloseWindow( "Options", DialogResult.OK );
+		document.CloseWindow( "Options", EDialogResult.OK );
 		expect( ran( document ) ).toBe( true );
 	} );
 
 	it.each( [ [ undefined ], [ "" ], [ "any" ] ] )( "a dialog-result node with the condition %j runs for any result", ( when ) => {
 		const document = Wired( "Options", "dialog-result", when );
-		document.CloseWindow( "Options", DialogResult.Cancel );
+		document.CloseWindow( "Options", EDialogResult.Cancel );
 		expect( ran( document ) ).toBe( true );
 	} );
 

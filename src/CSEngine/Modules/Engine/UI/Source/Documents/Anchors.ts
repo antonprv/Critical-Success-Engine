@@ -7,7 +7,7 @@ import type { FLayoutNode } from "./Layout";
  * How a widget is pinned to its parent on one axis (UMG's anchors). Offsets are stored relative to the anchor, so the
  * layout reflows with CSS alone when the parent changes size.
  */
-export const enum AnchorMode {
+export const enum EAnchorMode {
 	/** X/Y is the margin to the left/top edge; Width/Height the size. The default. */
 	Start = "start",
 	/** X/Y is the margin to the right/bottom edge; Width/Height the size. */
@@ -18,20 +18,20 @@ export const enum AnchorMode {
 	Stretch = "stretch",
 }
 
-export const AnchorModes: readonly AnchorMode[] = [AnchorMode.Start, AnchorMode.End, AnchorMode.Center, AnchorMode.Stretch];
+export const AnchorModes: readonly EAnchorMode[] = [EAnchorMode.Start, EAnchorMode.End, EAnchorMode.Center, EAnchorMode.Stretch];
 
 export interface Rect { Left: number; Top: number; Width: number; Height: number; }
 
-type Axis = { mode: AnchorMode; offset: number; size: number; far: number | undefined; };
+type Axis = { mode: EAnchorMode; offset: number; size: number; far: number | undefined; };
 
-const AxisX = (node: FLayoutNode): Axis => ({ mode: node.AnchorX ?? AnchorMode.Start, offset: node.X, size: node.Width, far: node.Right });
-const AxisY = (node: FLayoutNode): Axis => ({ mode: node.AnchorY ?? AnchorMode.Start, offset: node.Y, size: node.Height, far: node.Bottom });
+const AxisX = (node: FLayoutNode): Axis => ({ mode: node.AnchorX ?? EAnchorMode.Start, offset: node.X, size: node.Width, far: node.Right });
+const AxisY = (node: FLayoutNode): Axis => ({ mode: node.AnchorY ?? EAnchorMode.Start, offset: node.Y, size: node.Height, far: node.Bottom });
 
 function AxisStyle(axis: Axis, near: string, far: string, size: string): Record<string, string> {
 	switch (axis.mode) {
-		case AnchorMode.End: return { [far]: `${axis.offset}px`, [size]: `${axis.size}px` };
-		case AnchorMode.Center: return { [near]: `calc(50% + ${axis.offset - axis.size / 2}px)`, [size]: `${axis.size}px` };
-		case AnchorMode.Stretch: return { [near]: `${axis.offset}px`, [far]: `${axis.far ?? 0}px` };
+		case EAnchorMode.End: return { [far]: `${axis.offset}px`, [size]: `${axis.size}px` };
+		case EAnchorMode.Center: return { [near]: `calc(50% + ${axis.offset - axis.size / 2}px)`, [size]: `${axis.size}px` };
+		case EAnchorMode.Stretch: return { [near]: `${axis.offset}px`, [far]: `${axis.far ?? 0}px` };
 		default: return { [near]: `${axis.offset}px`, [size]: `${axis.size}px` };
 	}
 }
@@ -44,9 +44,9 @@ export function NodeStyle(node: FLayoutNode): Record<string, string> {
 /** [start, size] of a widget on one axis inside a parent of the given length. */
 function Resolve(axis: Axis, parent: number): [number, number] {
 	switch (axis.mode) {
-		case AnchorMode.End: return [parent - axis.offset - axis.size, axis.size];
-		case AnchorMode.Center: return [parent / 2 + axis.offset - axis.size / 2, axis.size];
-		case AnchorMode.Stretch: return [axis.offset, parent - axis.offset - (axis.far ?? 0)];
+		case EAnchorMode.End: return [parent - axis.offset - axis.size, axis.size];
+		case EAnchorMode.Center: return [parent / 2 + axis.offset - axis.size / 2, axis.size];
+		case EAnchorMode.Stretch: return [axis.offset, parent - axis.offset - (axis.far ?? 0)];
 		default: return [axis.offset, axis.size];
 	}
 }
@@ -59,17 +59,17 @@ export function NodeRect(node: FLayoutNode, parentWidth: number, parentHeight: n
 }
 
 /** Offset and far margin that put [start, size] in place under a mode. */
-function Encode(mode: AnchorMode, start: number, size: number, parent: number): { offset: number; far?: number; } {
+function Encode(mode: EAnchorMode, start: number, size: number, parent: number): { offset: number; far?: number; } {
 	switch (mode) {
-		case AnchorMode.End: return { offset: parent - start - size };
-		case AnchorMode.Center: return { offset: start + size / 2 - parent / 2 };
-		case AnchorMode.Stretch: return { offset: start, far: parent - start - size };
+		case EAnchorMode.End: return { offset: parent - start - size };
+		case EAnchorMode.Center: return { offset: start + size / 2 - parent / 2 };
+		case EAnchorMode.Stretch: return { offset: start, far: parent - start - size };
 		default: return { offset: start };
 	}
 }
 
 /** The same widget under other anchors, in exactly the same place inside a parent of the given size. */
-export function Reanchor(node: FLayoutNode, anchorX: AnchorMode, anchorY: AnchorMode, parentWidth: number, parentHeight: number): FLayoutNode {
+export function Reanchor(node: FLayoutNode, anchorX: EAnchorMode, anchorY: EAnchorMode, parentWidth: number, parentHeight: number): FLayoutNode {
 	const rect = NodeRect(node, parentWidth, parentHeight);
 	const x = Encode(anchorX, rect.Left, rect.Width, parentWidth);
 	const y = Encode(anchorY, rect.Top, rect.Height, parentHeight);
@@ -78,9 +78,12 @@ export function Reanchor(node: FLayoutNode, anchorX: AnchorMode, anchorY: Anchor
 	delete next.AnchorY;
 	delete next.Right;
 	delete next.Bottom;
-	if (anchorX !== AnchorMode.Start) next.AnchorX = anchorX;
-	if (anchorY !== AnchorMode.Start) next.AnchorY = anchorY;
+	if (anchorX !== EAnchorMode.Start) next.AnchorX = anchorX;
+	if (anchorY !== EAnchorMode.Start) next.AnchorY = anchorY;
 	if (x.far !== undefined) next.Right = x.far;
 	if (y.far !== undefined) next.Bottom = y.far;
 	return next;
 }
+
+/** @deprecated Use EAnchorMode. */
+export { EAnchorMode as AnchorMode };

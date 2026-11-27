@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
 import { DesignerController } from "../Source/DesignerController";
-import { DialogResult } from "@cse/ui";
+import { EDialogResult } from "@cse/ui";
 import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type LayoutNode, type UiLayout } from "@cse/ui";
 import { PropKind } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
@@ -21,8 +21,8 @@ function SignUp(script = ""): UiLayout {
 	window.Children!.push(
 		CreateNode(WidgetType.TextBox, "Name", 8, 8),
 		CreateNode(WidgetType.TextBox, "Age", 8, 40),
-		Props(CreateNode(WidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: DialogResult.OK }),
-		Props(CreateNode(WidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: DialogResult.Cancel }),
+		Props(CreateNode(WidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: EDialogResult.OK }),
+		Props(CreateNode(WidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: EDialogResult.Cancel }),
 		Props(CreateNode(WidgetType.Button, "Check", 184, 80), { Text: "Check", CausesValidation: true }),
 	);
 	layout.Root.Children!.push(window, CreateNode(WidgetType.TextBox, "Outside", 400, 0));
@@ -33,11 +33,11 @@ describe("the new props in the designer", () => {
 	it("button DialogResult is a choice; layout files keep a valid choice and drop an unknown one", () => {
 		const designer = new DesignerController();
 		const ok = designer.Add(WidgetType.Button);
-		expect(designer.SetProp(ok.Name, "DialogResult", DialogResult.OK)).toBe(true);
+		expect(designer.SetProp(ok.Name, "DialogResult", EDialogResult.OK)).toBe(true);
 		expect(designer.SetProp(ok.Name, "DialogResult", "Maybe")).toBe(false);
 		expect(designer.Widgets.Get(WidgetType.Button)!.Props.find((p) => p.Key === "DialogResult")!.Kind).toBe(PropKind.Choice);
 		const text = SerializeLayout(designer.Layout).replace('"DialogResult": "OK"', '"DialogResult": "Maybe"');
-		expect(ParseLayout(text).Root.Children![0]!.Props["DialogResult"]).toBe(DialogResult.None);
+		expect(ParseLayout(text).Root.Children![0]!.Props["DialogResult"]).toBe(EDialogResult.None);
 	});
 
 	it("the details panel edits a choice with a list", async () => {

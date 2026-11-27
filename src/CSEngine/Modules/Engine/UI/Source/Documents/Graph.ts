@@ -10,7 +10,7 @@ import { CSWindowController } from "../Controls/WindowController";
 import type { CSControlBase } from "../Core/ControlBase";
 import { watch } from "vue";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
-import type { DialogResult } from "./DialogResult";
+import type { EDialogResult } from "./DialogResult";
 import type { CSUiDocument } from "./UiDocument";
 
 /** Node scripting: "when this happens, do that", stored in the layout and turned into a UiScript class on demand. */
@@ -259,7 +259,7 @@ export const Actions = {
 		if (!document.Dialogs) throw new Error("This UI has no dialog service: create its CSUiDocument with { Dialogs }");
 		void document.Dialogs.MessageBox(text, title);
 	},
-	CloseForm: (document: CSUiDocument, result: DialogResult): void => { document.Close(result); },
+	CloseForm: (document: CSUiDocument, result: EDialogResult): void => { document.Close(result); },
 	/** A notification; a type Quasar knows colours it (positive, negative, warning, info, ongoing). */
 	Notify: (text: string, type = ""): void => { void GetQuasarServices().Notify(type ? { message: text, type } : text); },
 	ShowLoading: (text = ""): void => { void GetQuasarServices().ShowLoading(text ? { message: text } : {}); },
@@ -298,7 +298,7 @@ function Execute(document: CSUiDocument, node: FGraphNode): void {
 		case ActionType.SetText: Actions.SetText(document, text("Widget"), text("Text")); break;
 		case ActionType.Focus: Actions.Focus(document, text("Widget")); break;
 		case ActionType.MessageBox: Actions.MessageBox(document, text("Text"), text("Title")); break;
-		case ActionType.CloseForm: Actions.CloseForm(document, text("Result") as DialogResult); break;
+		case ActionType.CloseForm: Actions.CloseForm(document, text("Result") as EDialogResult); break;
 		case ActionType.SetVariable: Actions.SetVariable(document, p["Variable"] as string, p["Value"] as string); break;
 		case ActionType.AddToVariable: Actions.AddToVariable(document, p["Variable"] as string, p["Amount"] as string); break;
 		case ActionType.Notify: Actions.Notify(text("Text"), text("Type")); break;

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type CSButtonController, type CSCheckBoxController, type CSComboBoxController, type CSListViewController, type CSSpinnerController, type CSTextBoxController, type CSUiDocument, type CSWindowController } from "@cse/ui";
+import { EDialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type CSButtonController, type CSCheckBoxController, type CSComboBoxController, type CSListViewController, type CSSpinnerController, type CSTextBoxController, type CSUiDocument, type CSWindowController } from "@cse/ui";
 import { type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
@@ -64,7 +64,7 @@ export class Preferences {
 			event.Cancel();
 			void dialogs.MessageBox("Save your changes before closing?", `${_kind} Preferences`, EMessageBoxButtons.YesNoCancel).then(async (result) => {
 				if (result === EMessageBoxResult.Yes && !await this.Save()) return;
-				if (result !== EMessageBoxResult.Cancel) { this._dirty = false; this.Document.Close(DialogResult.Cancel); }
+				if (result !== EMessageBoxResult.Cancel) { this._dirty = false; this.Document.Close(EDialogResult.Cancel); }
 			});
 		});
 		this.Document.Events.On("closed", () => this._events.abort());

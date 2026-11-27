@@ -8,7 +8,7 @@ import { Logger } from "../../../../../Core/Source/Logging/Logger";
 import type { CSButtonController } from "../Controls/ButtonController";
 import type { CSWindowController } from "../Controls/WindowController";
 import { CancelableEvent, EventHub } from "../Core/EventHub";
-import { DialogResult } from "./DialogResult";
+import { EDialogResult } from "./DialogResult";
 import type { CSDialogService } from "./Dialogs";
 import { Coerce, CSGraphRunner, type GraphValue, type FGraphVariable, type VariableKind } from "./Graph";
 import type { FLayoutNode, FUiLayout } from "./Layout";
@@ -42,7 +42,7 @@ export interface UiWidget {
 
 /** WinForms' FormClosingEvent: the result the form is closing with; Cancel() keeps it open. */
 export class FormClosingEvent extends CancelableEvent {
-	public constructor(public readonly Result: DialogResult) {
+	public constructor(public readonly Result: EDialogResult) {
 		super();
 	}
 }
@@ -85,7 +85,7 @@ export type UiDocumentEvents = {
 	"widget-event": [name: string, event: string, args: unknown[]];
 	validated: [context: ValidationContext];
 	closing: [event: FormClosingEvent];
-	closed: [result: DialogResult];
+	closed: [result: EDialogResult];
 };
 
 type Subscribable = { Events: EventHub<Record<string, unknown[]>>; };
@@ -126,7 +126,7 @@ export class UiDocument {
 	private readonly _validClick = new Map<string, boolean>();
 	private readonly _script: CSUiScript | null = null;
 	private _shown = false;
-	private _result: DialogResult | null = null;
+	private _result: EDialogResult | null = null;
 	private readonly _graph: CSGraphRunner | null = null;
 
 	public constructor(public readonly Layout: FUiLayout, options: FUiDocumentOptions = {}) {
@@ -152,7 +152,7 @@ export class UiDocument {
 	public get Script(): CSUiScript | null { return this._script; }
 	public get Closed(): boolean { return this._result !== null; }
 	/** How the form was closed; null while it is open. */
-	public get Result(): DialogResult | null { return this._result; }
+	public get Result(): EDialogResult | null { return this._result; }
 
 	/** Sets a variable, read as its kind (an undeclared one keeps the value as it is). */
 	public SetVariable(name: string, value: GraphValue): void {
@@ -241,7 +241,7 @@ export class UiDocument {
 	}
 
 	/** Closes the form with a result, unless OnClosing (or a "closing" subscriber) cancels. Returns whether it closed. */
-	public Close(result: DialogResult = DialogResult.Cancel): boolean {
+	public Close(result: EDialogResult = EDialogResult.Cancel): boolean {
 		if (this.Closed) return false;
 		const closing = new FormClosingEvent(result);
 		this._script?.OnClosing(closing);
@@ -311,7 +311,7 @@ export class UiDocument {
 		if (button === undefined) return false;
 		const target = this._widgets.get(button as string)?.Controller as CSButtonController | undefined;
 		if (target) target.PerformClick();
-		else if (code === "Escape") this.CloseWindow(window, DialogResult.Cancel);
+		else if (code === "Escape") this.CloseWindow(window, EDialogResult.Cancel);
 		return target !== undefined || code === "Escape";
 	}
 
@@ -407,13 +407,13 @@ export class UiDocument {
 					.Events
 					.On("closing", (event) => {
 						if (this.IsMainWindowInternal(node.Name)) {
-							if (!this.Close(DialogResult.Cancel)) {
+							if (!this.Close(EDialogResult.Cancel)) {
 								(event as CancelableEvent).Cancel();
 							}
 						}
 						else {
 							(event as CancelableEvent).Cancel();
-							this.CloseWindow(node.Name, DialogResult.Cancel);
+							this.CloseWindow(node.Name, EDialogResult.Cancel);
 						}
 					})
 				);
@@ -438,7 +438,7 @@ export class UiDocument {
 	}
 
 	/** Closes a window with a result; the document closes only when it is the main window. */
-	public CloseWindow(window: string, result: DialogResult | undefined): boolean {
+	public CloseWindow(window: string, result: EDialogResult | undefined): boolean {
 		if (result === undefined) {
 			Logger.LogError(`Error: ${window} closed with undefined dialog result`);
 			return false;
@@ -450,8 +450,8 @@ export class UiDocument {
 	}
 
 	private WireDialogResultsInternal(node: FLayoutNode): void {
-		const result = node.Props["DialogResult"] as DialogResult | undefined;
-		if (node.Type === WidgetType.Button && result !== DialogResult.None) {
+		const result = node.Props["DialogResult"] as EDialogResult | undefined;
+		if (node.Type === WidgetType.Button && result !== EDialogResult.None) {
 
 			this._subscriptions
 				.push(

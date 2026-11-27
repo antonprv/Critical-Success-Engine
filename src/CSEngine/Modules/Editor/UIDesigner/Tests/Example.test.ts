@@ -38,7 +38,7 @@ describe("the login dialog example: a layout made in the designer, brought to li
 		ok.PerformClick();
 		expect(document.ErrorOf("Password")).toBeNull();
 		expect(status.Panels[0]!.Text).toBe("Welcome, Anton!");
-		expect(document.Result).toBe("OK"); // OK's DialogResult closed the form
+		expect(document.Result).toBe("OK"); // OK's EDialogResult closed the form
 
 		const again = Open();
 		again.Controller<TextBoxController>("UserName").Input("x");

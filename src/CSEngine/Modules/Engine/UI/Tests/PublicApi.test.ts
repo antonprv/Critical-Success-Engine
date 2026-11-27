@@ -8,6 +8,17 @@ import { CSJoystickController, JoystickController } from "../Source/Controls/Joy
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
+	it("exports canonical anchor and dialog enum names", () => {
+		expect(Ui).toHaveProperty("EAnchorMode.Stretch", "stretch");
+		expect(Ui).toHaveProperty("EDialogResult.Cancel", "Cancel");
+		for (const [api, current, legacy] of [
+			[Ui, "EAnchorMode", "AnchorMode"],
+			[Ui, "EDialogResult", "DialogResult"],
+		] as const) {
+			expect(Reflect.get(api, current)).toBe(Reflect.get(api, legacy));
+		}
+	});
+
 	it("exposes the same document and Quasar constructors under both names", () => {
 		for (const name of [
 			"DialogService", "FormClosingEvent", "GraphRunner", "MemoryStore", "ProjectComponentController",

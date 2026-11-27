@@ -24,7 +24,7 @@ import { WinToolbar } from "@cse/ui";
 import { PartInfo, ESkinPart, SkinParts, ESkinState, type Box4, type PartStyle, type SkinSprite } from "@cse/ui";
 import { BuildDesignerSkinDownload, ReadDesignerSkin, ReadDesignerSkinSprite } from "./DesignerSkinFiles";
 import { SkinPresets } from "@cse/ui";
-import { AnchorMode } from "@cse/ui";
+import { EAnchorMode } from "@cse/ui";
 import { DesignerController, DesignerMode } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
@@ -462,22 +462,22 @@ function OnReparent(event: Event): void {
 
 type GeometryField = "X" | "Y" | "Width" | "Height" | "Right" | "Bottom";
 /** What X and Y mean under each anchor mode (horizontal, vertical). */
-const OffsetLabels: Record<AnchorMode, [string, string]> = {
-	[AnchorMode.Start]: ["Left", "Top"],
-	[AnchorMode.End]: ["Right margin", "Bottom margin"],
-	[AnchorMode.Center]: ["Offset X", "Offset Y"],
-	[AnchorMode.Stretch]: ["Left margin", "Top margin"],
+const OffsetLabels: Record<EAnchorMode, [string, string]> = {
+	[EAnchorMode.Start]: ["Left", "Top"],
+	[EAnchorMode.End]: ["Right margin", "Bottom margin"],
+	[EAnchorMode.Center]: ["Offset X", "Offset Y"],
+	[EAnchorMode.Stretch]: ["Left margin", "Top margin"],
 };
 /** The geometry fields of the selected widget: for the root its design size; otherwise offsets and sizes per its anchors. */
 const geometryFields = computed<{ Field: GeometryField; Label: string; }[]>(() => {
 	const node = selected.value!;
 	if (isRoot.value) return [{ Field: "Width", Label: "Width" }, { Field: "Height", Label: "Height" }];
-	const anchorX = node.AnchorX ?? AnchorMode.Start, anchorY = node.AnchorY ?? AnchorMode.Start;
+	const anchorX = node.AnchorX ?? EAnchorMode.Start, anchorY = node.AnchorY ?? EAnchorMode.Start;
 	return [
 		{ Field: "X", Label: OffsetLabels[anchorX][0] },
 		{ Field: "Y", Label: OffsetLabels[anchorY][1] },
-		anchorX === AnchorMode.Stretch ? { Field: "Right", Label: "Right margin" } : { Field: "Width", Label: "Width" },
-		anchorY === AnchorMode.Stretch ? { Field: "Bottom", Label: "Bottom margin" } : { Field: "Height", Label: "Height" },
+		anchorX === EAnchorMode.Stretch ? { Field: "Right", Label: "Right margin" } : { Field: "Width", Label: "Width" },
+		anchorY === EAnchorMode.Stretch ? { Field: "Bottom", Label: "Bottom margin" } : { Field: "Height", Label: "Height" },
 	];
 });
 
@@ -498,7 +498,7 @@ const canvasStage = ref<HTMLElement>();
 /** New anchors keep the widget in place: the parent's size is measured on the canvas. */
 function OnAnchor(axis: "AnchorX" | "AnchorY", event: Event): void {
 	const node = selected.value!;
-	const anchors = { AnchorX: node.AnchorX ?? AnchorMode.Start, AnchorY: node.AnchorY ?? AnchorMode.Start, [axis]: InputValue(event) as AnchorMode };
+	const anchors = { AnchorX: node.AnchorX ?? EAnchorMode.Start, AnchorY: node.AnchorY ?? EAnchorMode.Start, [axis]: InputValue(event) as EAnchorMode };
 	const parent = canvas.value!.querySelector<HTMLElement>(`[data-container="${designer.ParentOf(node.Name)!.Name}"]`)!;
 	designer.SetAnchors(node.Name, anchors.AnchorX, anchors.AnchorY, parent.clientWidth, parent.clientHeight);
 }

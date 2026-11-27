@@ -9,7 +9,7 @@ import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { MessageBoxButtons, MessageBoxIcon, MessageBoxResult } from "../../Source/Controls/MessageBoxController";
 import type { TextBoxController } from "../../Source/Controls/TextBoxController";
 import type { WindowController } from "../../Source/Controls/WindowController";
-import { DialogResult, DialogService } from "../../Source/Documents/Dialogs";
+import { EDialogResult, DialogService } from "../../Source/Documents/Dialogs";
 import { CreateNode, NewLayout, WidgetType, type LayoutNode, type UiLayout } from "../../Source/Documents/Layout";
 import { CSUiDocument, ValidationContext } from "../../Source/Documents/UiDocument";
 import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
@@ -27,8 +27,8 @@ function SignUp(script = ""): UiLayout {
 	window.Children!.push(
 		CreateNode(WidgetType.TextBox, "Name", 8, 8),
 		CreateNode(WidgetType.TextBox, "Age", 8, 40),
-		Props(CreateNode(WidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: DialogResult.OK }),
-		Props(CreateNode(WidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: DialogResult.Cancel }),
+		Props(CreateNode(WidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: EDialogResult.OK }),
+		Props(CreateNode(WidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: EDialogResult.Cancel }),
 		Props(CreateNode(WidgetType.Button, "Check", 184, 80), { Text: "Check", CausesValidation: true }),
 	);
 	layout.Root.Children!.push(window, CreateNode(WidgetType.TextBox, "Outside", 400, 0));
@@ -40,11 +40,11 @@ class SignUpScript extends UiScript {
 	public CancelClosing = false;
 	public override OnLoad(): void { this.Log.push("load"); }
 	public override OnShown(): void { this.Log.push("shown"); }
-	public override OnClosing(event: { Result: DialogResult; Cancel(): void; }): void {
+	public override OnClosing(event: { Result: EDialogResult; Cancel(): void; }): void {
 		this.Log.push(`closing ${event.Result}`);
 		if (this.CancelClosing) event.Cancel();
 	}
-	public override OnClosed(result: DialogResult): void { this.Log.push(`closed ${result}`); }
+	public override OnClosed(result: EDialogResult): void { this.Log.push(`closed ${result}`); }
 	public override OnDisposed(): void { this.Log.push("disposed"); }
 	public override OnValidating(context: ValidationContext): void {
 		context.Data["minimumAge"] = 18;
@@ -89,14 +89,14 @@ describe("form lifecycle (WinForms: Load, Shown, FormClosing, FormClosed, Dispos
 		const closed = vi.fn();
 		document.Events.On("closed", closed);
 		script.CancelClosing = true;
-		expect(document.Close(DialogResult.OK)).toBe(false);
+		expect(document.Close(EDialogResult.OK)).toBe(false);
 		expect(document.Closed).toBe(false);
 		script.CancelClosing = false;
-		expect(document.Close(DialogResult.OK)).toBe(true);
-		expect(document.Close(DialogResult.Cancel)).toBe(false);
-		expect([document.Closed, document.Result]).toEqual([true, DialogResult.OK]);
+		expect(document.Close(EDialogResult.OK)).toBe(true);
+		expect(document.Close(EDialogResult.Cancel)).toBe(false);
+		expect([document.Closed, document.Result]).toEqual([true, EDialogResult.OK]);
 		expect(script.Log.slice(1)).toEqual(["closing OK", "closing OK", "closed OK"]);
-		expect(closed).toHaveBeenCalledWith(DialogResult.OK);
+		expect(closed).toHaveBeenCalledWith(EDialogResult.OK);
 		expect(new CSUiDocument(SignUp()).Close()).toBe(true); // no script: closes with Cancel
 	});
 
@@ -107,7 +107,7 @@ describe("form lifecycle (WinForms: Load, Shown, FormClosing, FormClosed, Dispos
 		expect(form.RequestClose()).toBe(false);
 		script.CancelClosing = false;
 		expect(form.RequestClose()).toBe(true);
-		expect(document.Result).toBe(DialogResult.Cancel);
+		expect(document.Result).toBe(EDialogResult.Cancel);
 	});
 });
 
@@ -142,7 +142,7 @@ describe("validation (WinForms: Validating / Validated, ValidateChildren, ErrorP
 		expect(document.Closed).toBe(false); // invalid: the dialog result doesn't apply
 	});
 
-	it("when everything is valid the errors clear and the button's DialogResult closes the form after its click handlers", () => {
+	it("when everything is valid the errors clear and the button's EDialogResult closes the form after its click handlers", () => {
 		const { document, script } = Open();
 		document.Controller<ButtonController>("OkButton").PerformClick();
 		document.Controller<TextBoxController>("Name").SetValue("Anton");
@@ -150,7 +150,7 @@ describe("validation (WinForms: Validating / Validated, ValidateChildren, ErrorP
 		document.Controller<ButtonController>("OkButton").PerformClick();
 		expect([document.ErrorOf("Name"), document.ErrorOf("Age")]).toEqual([null, null]);
 		expect(script.Log.slice(-4)).toEqual(["validated true", "click OK", "closing OK", "closed OK"]);
-		expect(document.Result).toBe(DialogResult.OK);
+		expect(document.Result).toBe(EDialogResult.OK);
 	});
 
 	it("a validating button without a dialog result only validates; a plain button with one just closes", () => {
@@ -159,7 +159,7 @@ describe("validation (WinForms: Validating / Validated, ValidateChildren, ErrorP
 		expect(document.ErrorOf("Name")).toBe("Enter your name");
 		expect(document.Closed).toBe(false);
 		document.Controller<ButtonController>("CancelButton").PerformClick();
-		expect(document.Result).toBe(DialogResult.Cancel);
+		expect(document.Result).toBe(EDialogResult.Cancel);
 	});
 
 	it("ValidateChildren can be called from code with its own context data; a form-level Cancel makes it invalid", () => {
@@ -212,7 +212,7 @@ describe("dialog keys (WinForms: AcceptButton, CancelButton)", () => {
 		await form.trigger("keydown", { code: "KeyA" });
 		expect(clicks).toEqual(["OkButton", "OkButton"]);
 		await form.trigger("keydown", { code: "Escape" });
-		expect(document.Result).toBe(DialogResult.Cancel);
+		expect(document.Result).toBe(EDialogResult.Cancel);
 		view.unmount();
 	});
 
@@ -223,7 +223,7 @@ describe("dialog keys (WinForms: AcceptButton, CancelButton)", () => {
 		const document = new CSUiDocument(layout);
 		expect(document.DialogKey("Form", "Enter")).toBe(false);
 		expect(document.DialogKey("Form", "Escape")).toBe(true);
-		expect(document.Result).toBe(DialogResult.Cancel);
+		expect(document.Result).toBe(EDialogResult.Cancel);
 		expect(document.DialogKey("Form", "Tab")).toBe(false);
 	});
 });
@@ -236,7 +236,7 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 		await nextTick();
 		expect(host.findAll(".win-dialog-host__modal")).toHaveLength(1);
 		await host.get('[data-name="CancelButton"] button').trigger("keydown", { code: "Enter" });
-		await expect(result).resolves.toBe(DialogResult.Cancel);
+		await expect(result).resolves.toBe(EDialogResult.Cancel);
 		await nextTick();
 		expect(host.findAll(".win-dialog-host__modal")).toHaveLength(0);
 		host.unmount();
@@ -247,7 +247,7 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 		const host = mount(WinDialogHost, { props: { service: dialogs }, attachTo: document.body });
 		class Asker extends UiScript {
 			public Answer: MessageBoxResult | null = null;
-			public Inner: DialogResult | null = null;
+			public Inner: EDialogResult | null = null;
 			public async Ask(): Promise<void> {
 				this.Answer = await this.MessageBox("Save changes?", "Notepad", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 				this.Inner = await this.ShowDialog(SignUp());
@@ -263,9 +263,9 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		await nextTick();
 		expect(dialogs.Open).toHaveLength(1);
-		dialogs.Open[0]!.Document!.Close(DialogResult.Abort);
+		dialogs.Open[0]!.Document!.Close(EDialogResult.Abort);
 		await asking;
-		expect([(main.Script as Asker).Answer, (main.Script as Asker).Inner]).toEqual([MessageBoxResult.No, DialogResult.Abort]);
+		expect([(main.Script as Asker).Answer, (main.Script as Asker).Inner]).toEqual([MessageBoxResult.No, EDialogResult.Abort]);
 		// a Task: awaitable like a Promise, and its state readable at once
 		expect(dialogs.MessageBox("Done")).toBeInstanceOf(Task);
 		host.unmount();
@@ -295,7 +295,7 @@ describe("form edges", () => {
 		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Plain", Plain) });
 		document.NotifyShown();
 		expect(document.ValidateChildren().IsValid).toBe(true);
-		expect(document.Close(DialogResult.OK)).toBe(true);
+		expect(document.Close(EDialogResult.OK)).toBe(true);
 		expect(() => document.Dispose()).not.toThrow();
 	});
 });
