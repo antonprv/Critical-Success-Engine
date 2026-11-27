@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Cross, type DataStream, type StreamBatch } from "@cse/datastream";
+import { Cross, type CSDataStream, type FStreamBatch } from "@cse/datastream";
 import {
 	ScriptBridge, type FastTransport, type SlotTransport,
 } from "./Bridge.ts";
@@ -10,7 +10,7 @@ import {
 	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
 	type InputSnapshot, type LogLevel, type OverlapEvent,
 } from "./ScriptProtocol.ts";
-import type { SlotAreas, SlotWriter } from "@cse/datastream";
+import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
 /** The .NET side: the game's C# components behind one call per phase. */
 export interface ScriptBackend {
@@ -22,7 +22,7 @@ export interface ScriptBackend {
 	 * One phase: the batch's commands (see ScriptProtocol.ts) in; the areas
 	 * the results are in (read before the next phase).
 	 */
-	Run( commands: SlotWriter ): SlotAreas;
+	Run( commands: CSSlotWriter ): FSlotAreas;
 	/** Calls of contracts through the shared slots (see Bridge.ts). */
 	readonly Slots?: SlotTransport | null;
 	/** Where C#'s calls of contracts implemented in TypeScript go. */
@@ -54,7 +54,7 @@ export interface FastHooks {
 		physicsStepCount: number, count: number,
 	): number;
 	/** The rest of a run's results (logs, toasts, errors...), as Run's. */
-	TakeResults(): SlotAreas;
+	TakeResults(): FSlotAreas;
 }
 
 /** In FastHooks.Run's answer: there are results beyond the poses. */
@@ -140,7 +140,7 @@ export interface PhaseInfo {
 /**
  * Runs C# components for the engine. A component's lifecycle and events are
  * queued as they happen; {@link RunHook}, once per phase after the TypeScript
- * components, sends them with the entities' transforms and the DataStream's
+ * components, sends them with the entities' transforms and the CSDataStream's
  * messages for C# in one call, and applies what comes back: moved transforms,
  * C#'s messages (delivered to TypeScript subscribers), HUD, toasts, logs,
  * destroyed entities. Without C# components and messages it costs nothing.
@@ -152,10 +152,10 @@ export class ScriptRuntime {
 
 	private readonly _world: ScriptHostWorld;
 
-	private readonly _stream: DataStream;
+	private readonly _stream: CSDataStream;
 
 	// set by the stream as it connects
-	private _receive!: ( batch: StreamBatch ) => void;
+	private _receive!: ( batch: FStreamBatch ) => void;
 
 	// entity -> how many C# components it has
 	private readonly _entities = new Map<number, number>();
@@ -182,7 +182,7 @@ export class ScriptRuntime {
 
 	public constructor(
 		backend: ScriptBackend,
-		stream: DataStream,
+		stream: CSDataStream,
 		world: ScriptHostWorld,
 	) {
 		this._backend = backend;
@@ -397,7 +397,7 @@ export class ScriptRuntime {
 		}
 	}
 
-	private ApplyInternal( areas: SlotAreas ): void {
+	private ApplyInternal( areas: FSlotAreas ): void {
 		const results = ReadResults( areas );
 		const transforms = results.Transforms;
 

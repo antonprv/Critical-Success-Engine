@@ -6,7 +6,7 @@ import {
 	Contract, CSharpBindings, InjectWith, type CSContainer,
 } from "@cse/di";
 import {
-	LocalAreas, SlotReader, SlotWriter, type SlotAreas,
+	LocalAreas, CSSlotReader, CSSlotWriter, type FSlotAreas,
 } from "@cse/datastream";
 
 // TypeScript and C# calling each other through contracts (declared once, in
@@ -45,8 +45,8 @@ export interface ContractBridge<T> {
 	Dispatch(
 		target: T,
 		method: number,
-		args: SlotReader,
-		result: SlotWriter,
+		args: CSSlotReader,
+		result: CSSlotWriter,
 	): void;
 	/**
 	 * Runs a fast call from the other side: its arguments at `at` of
@@ -63,9 +63,9 @@ export interface ContractBridge<T> {
 /** A call of a contract on one target, written in place. */
 export interface SlotCall {
 	/** Starts a call: the writer for its arguments. */
-	Begin( method: number ): SlotWriter;
+	Begin( method: number ): CSSlotWriter;
 	/** Sends it: the reader of its result (read it at once). */
-	Call(): SlotReader;
+	Call(): CSSlotReader;
 }
 
 /**
@@ -84,7 +84,7 @@ export interface SlotTransport {
 }
 
 /** A slot's areas in shared memory: viewed anew when they moved. */
-export interface SharedAreas extends SlotAreas {
+export interface SharedAreas extends FSlotAreas {
 	/** The other side says the slot's version: views anew if it changed. */
 	Sync( version: number ): void;
 }
@@ -227,9 +227,9 @@ export class ScriptBridge {
 	private _calling = 0;
 
 	/** A writer and a reader per depth: nothing is made per call. */
-	private readonly _writers: SlotWriter[] = [];
+	private readonly _writers: CSSlotWriter[] = [];
 
-	private readonly _readers: SlotReader[] = [];
+	private readonly _readers: CSSlotReader[] = [];
 
 	public constructor(
 		private readonly _slots: SlotTransport | null,
@@ -313,7 +313,7 @@ export class ScriptBridge {
 							+ `${ slots.Depths }`,
 					);
 				}
-				const writer = ( this._writers[depth] ??= new SlotWriter(
+				const writer = ( this._writers[depth] ??= new CSSlotWriter(
 					slots.Areas( 0, depth ),
 				) ).Reset( slots.Areas( 0, depth ) );
 
@@ -335,7 +335,7 @@ export class ScriptBridge {
 				}
 				Cross( 0 );
 				areas.Sync( answer >> 1 );
-				const reader = ( this._readers[at] ??= new SlotReader( areas ) )
+				const reader = ( this._readers[at] ??= new CSSlotReader( areas ) )
 					.Reset( areas );
 
 				if ( ( answer & 1 ) === 0 ) {
@@ -412,8 +412,8 @@ export class ScriptBridge {
 		const areas = this._slots!.Areas( 1, depth );
 
 		areas.Sync( version );
-		const args = new SlotReader( areas );
-		const result = new SlotWriter( areas );
+		const args = new CSSlotReader( areas );
+		const result = new CSSlotWriter( areas );
 
 		try {
 			const id = args.Number();

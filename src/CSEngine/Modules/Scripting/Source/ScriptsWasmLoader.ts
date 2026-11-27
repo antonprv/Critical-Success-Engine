@@ -4,7 +4,7 @@
 import type { FastTransport, SharedAreas, SlotTransport } from "./Bridge.ts";
 import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
 import type { FastHooks, ScriptBackend } from "./ScriptRuntime.ts";
-import type { SlotAreas, SlotWriter } from "@cse/datastream";
+import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
 /**
  * Where the engine serves a game's C# scripts
@@ -134,7 +134,7 @@ interface ScriptExports extends SlotExports, FastExports, HookExports {
 export function PhaseRuns(
 	heap: () => Uint8Array,
 	exports: SlotExports & { Run(): number; },
-): ( commands: SlotWriter ) => SlotAreas {
+): ( commands: CSSlotWriter ) => FSlotAreas {
 	const phase = SharedSlot( heap, exports, PhaseWay, 0 );
 
 	return ( commands ) => {

@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue, type SlotAreas,
-	type StreamBatch,
+	LocalAreas, ReadValue, CSSlotReader, CSSlotWriter, WriteValue, type FSlotAreas,
+	type FStreamBatch,
 } from "@cse/datastream";
 
 // The protocol between this runtime and the C# ScriptHost (CSharp/Protocol.cs,
@@ -67,8 +67,8 @@ export interface InputSnapshot {
  * each command an array, its kind first (transforms a Float64Array of the
  * records).
  */
-export function ReadCommands( areas: SlotAreas ): unknown[][] {
-	const r = new SlotReader( areas );
+export function ReadCommands( areas: FSlotAreas ): unknown[][] {
+	const r = new CSSlotReader( areas );
 
 	return r.Array( (): unknown[] => {
 		const kind = r.Number() as Command;
@@ -114,10 +114,10 @@ export function ReadCommands( areas: SlotAreas ): unknown[][] {
  * gives the batch (valid until the next Take) and starts the next one.
  */
 export class CommandWriter {
-	private _writer = new SlotWriter( LocalAreas() );
+	private _writer = new CSSlotWriter( LocalAreas() );
 
 	// the batch taken last (commands queued while it runs go to the other)
-	private _taken = new SlotWriter( LocalAreas() );
+	private _taken = new CSSlotWriter( LocalAreas() );
 
 	private _count = 0;
 
@@ -204,8 +204,8 @@ export class CommandWriter {
 		return this;
 	}
 
-	/** A DataStream batch for C#, embedded (C# reads it in place). */
-	public Stream( batch: StreamBatch ): this {
+	/** A CSDataStream batch for C#, embedded (C# reads it in place). */
+	public Stream( batch: FStreamBatch ): this {
 		this.BeginInternal( Command.Stream ).Append( batch );
 		return this;
 	}
@@ -240,7 +240,7 @@ export class CommandWriter {
 	}
 
 	/** The batch so far (its count first), and an empty writer for the next. */
-	public Take(): SlotWriter {
+	public Take(): CSSlotWriter {
 		const batch = this._writer;
 
 		batch.Areas.Numbers[0] = this._count;
@@ -251,14 +251,14 @@ export class CommandWriter {
 		return batch;
 	}
 
-	private BeginInternal( command: Command ): SlotWriter {
+	private BeginInternal( command: Command ): CSSlotWriter {
 		this._writer.Number( command );
 		this._count++;
 		return this._writer;
 	}
 }
 
-function Strings( writer: SlotWriter, items: string[] ): void {
+function Strings( writer: CSSlotWriter, items: string[] ): void {
 	writer.Number( items.length );
 	for ( const item of items ) {
 		writer.String( item );
@@ -266,7 +266,7 @@ function Strings( writer: SlotWriter, items: string[] ): void {
 }
 
 /** A batch's written part copied into a slot's areas (from their start). */
-export function CopyBatch( batch: SlotWriter, into: SlotAreas ): void {
+export function CopyBatch( batch: CSSlotWriter, into: FSlotAreas ): void {
 	const from = batch.Areas;
 
 	if ( batch.NumberCount > into.Numbers.length ) {
@@ -287,8 +287,8 @@ export function CopyBatch( batch: SlotWriter, into: SlotAreas ): void {
 export interface ScriptResults {
 	/** Transform records of the entities C# moved. */
 	Transforms: Float64Array;
-	/** DataStream batches from C#. */
-	Stream: StreamBatch[];
+	/** CSDataStream batches from C#. */
+	Stream: FStreamBatch[];
 	Toasts: string[];
 	Hud: [string, string][];
 	Logs: [LogLevel, string][];
@@ -299,8 +299,8 @@ export interface ScriptResults {
 }
 
 /** Reads a phase's results out of a slot's areas. */
-export function ReadResults( areas: SlotAreas ): ScriptResults {
-	const r = new SlotReader( areas );
+export function ReadResults( areas: FSlotAreas ): ScriptResults {
+	const r = new CSSlotReader( areas );
 
 	return {
 		// copied out of the slot (it is written again by the next phase)
@@ -317,9 +317,9 @@ export function ReadResults( areas: SlotAreas ): ScriptResults {
 /** Results written the way C# writes them (tests and fakes of the host). */
 export function WriteResults(
 	results: Partial<ScriptResults>,
-	areas: SlotAreas = LocalAreas(),
-): SlotAreas {
-	const w = new SlotWriter( areas );
+	areas: FSlotAreas = LocalAreas(),
+): FSlotAreas {
+	const w = new CSSlotWriter( areas );
 	const transforms = results.Transforms ?? new Float64Array();
 	const pairs = ( items: [unknown, string][] | undefined ): void => {
 		w.Number( items?.length ?? 0 );
