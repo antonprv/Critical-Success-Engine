@@ -86,6 +86,10 @@ export function BuildInspectorRows(
 				Editable: true, Text: convex ? "Convex" : "Simple", Kind: "choice",
 				Choices: ["Simple", "Convex"].map((mode) => ({ Value: mode, Label: mode })),
 			});
+			rows.push({
+				Name: "Show collision", Declared: component.Type + ".ShowCollision",
+				Editable: true, Text: component.Props.ShowCollision === true ? "true" : "false", Kind: "bool",
+			});
 			if (convex) {
 				const renderers = CollisionRenderers(entity).map(({ Props }, index) => ({
 					Value: String(index),

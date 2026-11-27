@@ -20,11 +20,14 @@ it.each(["StaticBody", "Kinematic Body"])("authors collision settings on %s", (t
 	const session = new EditorSession(scene);
 	const field = (name: string) => session.Rows().find((row) => row.Declared === type + "." + name);
 	expect(field("CollisionMode")?.Text).toBe("Simple");
+	expect(field("ShowCollision")).toMatchObject({ Kind: "bool", Text: "false" });
 	expect(field("CollisionShape")?.Kind).toBe("collision-shape");
 	expect(session.Edit(type + ".CollisionShape", "Content/Models/Ramp.gltf")).toContain("set to");
 	expect(session.Edit(type + ".CollisionShape", "../Ramp.gltf")).not.toContain("set to");
 	session.Edit(type + ".CollisionMode", "Convex");
 	expect(field("CollisionShape")).toBeUndefined();
+	expect(field("ShowCollision")?.Kind).toBe("bool");
+	expect(session.Edit(type + ".ShowCollision", "true")).toContain("set to");
 	expect(field("CollisionRenderer")).toMatchObject({
 		Text: "",
 		Choices: [
@@ -35,13 +38,36 @@ it.each(["StaticBody", "Kinematic Body"])("authors collision settings on %s", (t
 	});
 	expect(session.Edit(type + ".CollisionRenderer", "2")).not.toContain("set to");
 	session.Edit(type + ".CollisionRenderer", "0");
+	expect(session.Marks().find((mark) => mark.Name === "Body")?.Collision?.Kind).toBe("Box");
+	expect(session.Marks().find((mark) => mark.Name === "Body")?.ModelBounds?.Size).toEqual([1, 1, 1]);
 	const saved = PatchMapSceneSource(source, session.Scene.Entities);
 	if ("Error" in saved) throw new Error(saved.Error);
 	expect(JSON.parse(saved.Text).entities[0].components[0].props).toEqual({
-		CollisionMode: "Convex", CollisionShape: "Content/Models/Ramp.gltf", CollisionRenderer: 0,
+		CollisionMode: "Convex", CollisionShape: "Content/Models/Ramp.gltf", CollisionRenderer: 0, ShowCollision: true,
 	});
 	session.Edit(type + ".CollisionRenderer", "");
 	expect(session.Scene.Entities[0]?.Components[0]?.Props.CollisionRenderer).toBeNull();
+});
+
+it("matches a legacy ramp's pick bounds to the visible box and its collision wireframe", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "ramp", name: "Ramp", description: "", coordinateVersion: 2,
+		entities: [{
+			localEntityId: "ramp", name: "Ramp", position: [-6, 3, 1.2],
+			components: [
+				{ type: "MeshRenderer", props: { Mesh: { shape: 1, size: [4, 8, 0.4] } } },
+				{ type: "StaticBody", props: { Shape: { shape: 0, size: [4, 8, 0.4] } } },
+			],
+		}],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new EditorSession(scene);
+	const shown = session.Marks()[0];
+	expect(shown?.Shape).toMatchObject({ Kind: "Box" });
+	expect(shown?.ModelBounds?.Size).toEqual(shown?.Shape && "Size" in shown.Shape ? shown.Shape.Size : undefined);
+	expect(shown?.Collision).toBeUndefined();
+	expect(session.Edit("StaticBody.ShowCollision", "true")).toContain("set to");
+	expect(session.Marks()[0]?.Collision).toEqual(session.Marks()[0]?.Shape);
 });
 
 it("projects the current project class instead of the fixture class and uses those rows for edits", () => {

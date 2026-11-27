@@ -133,13 +133,24 @@ describe( "the scene's helpers for pools", () => {
 	it( "a triangle soup: flat, both sides drawn if asked", () => {
 		const scene = new CsScene();
 
-		scene.Spawn( 1, { Kind: "Triangles", Vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ], "Lambert", { DoubleSided: true } );
+		scene.Spawn(
+			1,
+			{ Kind: "Triangles", Vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] },
+			[ 0, 0, 0, 0, 0, 0, 1 ],
+			[ 1, 1, 1 ],
+			"Lambert",
+			{ DoubleSided: true, Wireframe: true },
+		);
 		scene.Spawn( 2, { Kind: "Triangles", Vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, [ 0, 0, 0, 0, 0, 0, 1 ], [ 1, 1, 1 ], "Lambert", { DoubleSided: false } );
 		const [ both, front ] = scene.Scene.children.filter( ( c ) => c instanceof Mesh ) as Mesh[];
 		const normal = both!.geometry.getAttribute( "normal" );
 
 		expect( [ normal.getX( 0 ), Math.abs( normal.getY( 0 ) ), normal.getZ( 0 ) ] ).toEqual( [ 0, 1, 0 ] );
 		expect( [ ( both!.material as MeshLambertNodeMaterial ).side, ( front!.material as MeshLambertNodeMaterial ).side ] ).toEqual( [ DoubleSide, FrontSide ] );
+		expect( [
+			( both!.material as MeshLambertNodeMaterial ).wireframe,
+			( front!.material as MeshLambertNodeMaterial ).wireframe,
+		] ).toEqual( [ true, false ] );
 	} );
 } );
 

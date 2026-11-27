@@ -34,6 +34,7 @@ export class SceneComponentEdits {
 		if (!entity || !component) return "That field is not on this entity.";
 		if (entity.bMapEntity && IsCollisionBody(component)) {
 			if (field === "CollisionMode" && value !== "Simple" && value !== "Convex") return "Choose Simple or Convex.";
+			if (field === "ShowCollision" && typeof value !== "boolean") return "Show collision is on or off.";
 			if (field === "CollisionShape" && value !== "" && !IsMapModelPath(value) && !ResolveMapMesh(value, "")) return "Choose a preset or a .gltf model in Content.";
 			if (field === "CollisionRenderer") {
 				if (value === "") value = null;

@@ -29,6 +29,8 @@ export interface ViewportMark {
 	ModelBounds?: { Center: [number, number, number]; Size: [number, number, number]; };
 	Rotation?: [number, number, number, number];
 	CanRotate?: boolean;
+	/** Collision volume drawn as a light burgundy wireframe when requested. */
+	Collision?: FViewportShape;
 }
 
 export interface ViewportRenderer {
@@ -42,7 +44,7 @@ export interface ViewportRenderer {
 export interface ViewportScene {
 	PoseCamera(pose: CsPose, fov: number): void;
 	SetAspect(aspect: number): void;
-	Spawn(id: number, shape: FViewportShape, pose: CsPose, color: [number, number, number], shading?: "Lambert", surface?: { DoubleSided?: boolean }): void;
+	Spawn(id: number, shape: FViewportShape, pose: CsPose, color: [number, number, number], shading?: "Lambert", surface?: { DoubleSided?: boolean; Wireframe?: boolean }): void;
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
@@ -271,6 +273,9 @@ export async function MountEditorViewport(
 	}
 	const scene = await Promise.resolve(make());
 	const ids = new Map<string, number>();
+	const collisionIds = new Map<string, number>();
+	const collisionKeys = new Map<string, string>();
+	const CollisionColor: [number, number, number] = [0.76, 0.36, 0.42];
 	const sizes = new Map<string, string>();
 	const modelBounds = new Map<number, { Center: [number, number, number]; Size: [number, number, number]; }>();
 	const modelClips = new Map<number, readonly { name: string; duration: number; }[]>();
@@ -348,6 +353,8 @@ export async function MountEditorViewport(
 				scene.Spawn(id, { Kind: "Box", Size: size }, nextPose, colorOf(mark, index));
 				sizes.set(mark.Name, size.join(","));
 			} else scene.SetPose(id, nextPose);
+			const collisionId = collisionIds.get(mark.Name);
+			if (collisionId !== undefined) scene.SetPose(collisionId, nextPose);
 		}
 	}
 	const gizmo = controls && Gizmo ? new Gizmo(canvas, controls, showEdit) : undefined;
@@ -384,6 +391,19 @@ export async function MountEditorViewport(
 				scene.SetPose(id, pose(mark));
 			}
 			if (modelUrl && renderer.LoadModel && scene.SpawnModel) modelLoads.Update(id, modelUrl, pose(mark));
+			const collisionKey = mark.Collision ? JSON.stringify(mark.Collision) : "";
+			const collisionId = collisionIds.get(mark.Name);
+			if (mark.Collision && collisionKeys.get(mark.Name) !== collisionKey) {
+				const overlay = collisionId ?? nextId++;
+				collisionIds.set(mark.Name, overlay);
+				collisionKeys.set(mark.Name, collisionKey);
+				scene.Spawn(overlay, mark.Collision, pose(mark), CollisionColor, "Basic", { Wireframe: true, DoubleSided: true });
+			} else if (mark.Collision && collisionId !== undefined) scene.SetPose(collisionId, pose(mark));
+			else if (!mark.Collision && collisionId !== undefined) {
+				scene.Remove(collisionId);
+				collisionIds.delete(mark.Name);
+				collisionKeys.delete(mark.Name);
+			}
 		}
 		for (const [name, id] of [...ids]) {
 			if (!seen.has(name)) {
@@ -391,6 +411,12 @@ export async function MountEditorViewport(
 				ids.delete(name);
 				sizes.delete(name);
 				scene.Remove(id);
+				const overlay = collisionIds.get(name);
+				if (overlay !== undefined) {
+					scene.Remove(overlay);
+					collisionIds.delete(name);
+					collisionKeys.delete(name);
+				}
 			}
 		}
 		gizmo?.Sync(interactionMarks(current));

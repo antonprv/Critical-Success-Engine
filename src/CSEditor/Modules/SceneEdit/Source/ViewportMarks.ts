@@ -4,9 +4,10 @@
 import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
-import { ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
+import { EPhysShape, ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
+import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import type { FViewportShape, ViewportMark } from "./EditorViewport";
-import type { TextEntity } from "./SceneText";
+import type { TextComponent, TextEntity } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
 function verticesColor(value: unknown): [number, number, number] | undefined {
@@ -32,6 +33,59 @@ function ReadMapPrimitive(mesh: Record<string, unknown> | undefined, basis: numb
 	return undefined;
 }
 
+function BoundsOf(shape: FViewportShape): { Center: [number, number, number]; Size: [number, number, number]; } | undefined {
+	if (shape.Kind === "Box") return { Center: [0, 0, 0], Size: shape.Size };
+	if (shape.Kind === "Sphere") return { Center: [0, 0, 0], Size: [shape.Diameter, shape.Diameter, shape.Diameter] };
+	if (shape.Kind === "Capsule") {
+		const width = shape.Radius * 2;
+		return { Center: [0, 0, 0], Size: [width, width, shape.Height] };
+	}
+	if (shape.Kind === "Cylinder") return { Center: [0, 0, 0], Size: [shape.Diameter, shape.Diameter, shape.Height] };
+	return undefined;
+}
+
+function ComponentMesh(component: TextComponent | undefined): Record<string, unknown> | undefined {
+	if (!component) return undefined;
+	const model = component.Props.Preset || component.Props.Model
+		? ResolveMapMesh(component.Props.Preset, component.Props.Model)
+		: component.Props.Mesh;
+	return model && typeof model === "object" && !Array.isArray(model) ? model as Record<string, unknown> : undefined;
+}
+
+function PhysicsShape(value: unknown, basis: number): FViewportShape | undefined {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+	const record = value as Record<string, unknown>;
+	const size = verticesColor(record.size);
+	if (record.shape === EPhysShape.Box && size) {
+		return { Kind: "Box", Size: basis === 2 ? BlenderToLegacyExtents(size) : size };
+	}
+	if (record.shape === EPhysShape.Sphere && typeof record.radius === "number") {
+		return { Kind: "Sphere", Diameter: record.radius * 2 };
+	}
+	if (record.shape === EPhysShape.Capsule && typeof record.radius === "number" && typeof record.height === "number") {
+		return { Kind: "Capsule", Radius: record.radius, Height: record.height };
+	}
+	if (record.shape === EPhysShape.Cylinder && typeof record.radius === "number" && typeof record.height === "number") {
+		return { Kind: "Cylinder", Diameter: record.radius * 2, Height: record.height };
+	}
+	return undefined;
+}
+
+function CollisionOverlay(entity: TextEntity, basis: number): FViewportShape | undefined {
+	const body = entity.Components.find(IsCollisionBody);
+	if (!body || body.Props.ShowCollision !== true) return undefined;
+	if (body.Props.CollisionMode === "Convex") {
+		const renderers = CollisionRenderers(entity);
+		const chosen = typeof body.Props.CollisionRenderer === "number" ? body.Props.CollisionRenderer : renderers.length - 1;
+		return ReadMapPrimitive(ComponentMesh(renderers[chosen]), basis);
+	}
+	if (typeof body.Props.CollisionShape === "string" && body.Props.CollisionShape !== "") {
+		const mesh = ResolveMapMesh(body.Props.CollisionShape, "");
+		return mesh ? ReadMapPrimitive(mesh as unknown as Record<string, unknown>, basis) : undefined;
+	}
+	return PhysicsShape(body.Props.Shape, basis);
+}
+
 /** Top-view marks in viewport axes. Renderable map entities default to the runtime origin. */
 export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMark[] {
 	const marks: ViewportMark[] = [];
@@ -42,10 +96,7 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 			&& DefaultComponentDisplayName(component.Type) === "Mesh Renderer");
 		const material = entity.Components.find((component) => component.Kind === "comp"
 			&& DefaultComponentDisplayName(component.Type) === "Material");
-		const model = renderer && (renderer.Props.Preset || renderer.Props.Model)
-			? ResolveMapMesh(renderer.Props.Preset, renderer.Props.Model)
-			: renderer?.Props.Mesh;
-		const mesh = model && typeof model === "object" && !Array.isArray(model) ? model : undefined;
+		const mesh = ComponentMesh(renderer);
 		const primitive = entity.bMapEntity
 			? ReadMapPrimitive(mesh as Record<string, unknown> | undefined, renderer?.PreviewBasis ?? 2)
 			: undefined;
@@ -60,7 +111,9 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 		})() : undefined;
 		const gltf = mesh?.shape === ERendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
 			? { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } : undefined;
-		if (entity.bMapEntity && !primitive && !vertices && !gltf) continue;
+		const collision = entity.bMapEntity ? CollisionOverlay(entity, renderer?.PreviewBasis ?? 2) : undefined;
+		const pickBounds = !entity.Size && primitive ? BoundsOf(primitive) : undefined;
+		if (entity.bMapEntity && !primitive && !vertices && !gltf && !collision) continue;
 		marks.push({
 			Name: entity.Name,
 			...(entity.Parent ? { Parent: entity.Parent } : {}),
@@ -73,6 +126,8 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 			...(bounds ? { ModelBounds: bounds } : {}),
 			...(entity.Color ? { Color: entity.Color } : (vertices || primitive) && componentColor ? { Color: componentColor } : {}),
 			...(gltf ? { Model: gltf } : {}),
+			...(pickBounds ? { ModelBounds: pickBounds } : {}),
+			...(collision ? { Collision: collision } : {}),
 			...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),
 			...(entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
 		});

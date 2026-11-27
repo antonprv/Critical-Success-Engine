@@ -105,6 +105,8 @@ export interface CsSurface {
 	EmissiveIntensity?: number;
 	/** Any material: both sides drawn (a soup of triangles, say). */
 	DoubleSided?: boolean;
+	/** Any material: draw the polygon edges instead of the filled surface. */
+	Wireframe?: boolean;
 }
 
 /** A material of the node system with a colour. */
@@ -926,6 +928,9 @@ export class CsScene {
 
 		if ( surface.DoubleSided !== undefined ) {
 			material.side = surface.DoubleSided ? DoubleSide : FrontSide;
+		}
+		if ( surface.Wireframe !== undefined ) {
+			material.wireframe = surface.Wireframe;
 		}
 		if ( !( material instanceof MeshStandardNodeMaterial ) ) {
 			return;
