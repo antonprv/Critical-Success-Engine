@@ -47,7 +47,7 @@ export function FrameIntervals( threads: readonly FThreadTrace[] ): number[] {
 	return intervals;
 }
 
-export class ConsoleTrace {
+export class CSConsoleTrace {
 	private _trace: {
 		Started: number;
 		Bookmarks: FTraceCapture["Bookmarks"];
@@ -200,3 +200,6 @@ export type { FTraceCapture as TraceCapture };
 
 /** @deprecated Use IConsoleTraceHost. */
 export type { IConsoleTraceHost as ConsoleTraceHost };
+
+/** @deprecated Use CSConsoleTrace. */
+export { CSConsoleTrace as ConsoleTrace };

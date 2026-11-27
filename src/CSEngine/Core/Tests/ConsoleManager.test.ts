@@ -3,16 +3,16 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	ConsoleManager,
+	CSConsoleManager,
 } from "../Source/Engine/Diagnostics/Console/ConsoleManager";
 
 function Console(): {
-	Manager: ConsoleManager;
+	Manager: CSConsoleManager;
 	Lines: string[];
 	Run( line: string ): string[];
 	Calls: string[][];
 } {
-	const manager = new ConsoleManager( 3 );
+	const manager = new CSConsoleManager( 3 );
 	const lines: string[] = [];
 	const calls: string[][] = [];
 

@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ConsoleManager, IConsoleOutput } from "./ConsoleManager";
+import type { CSConsoleManager, IConsoleOutput } from "./ConsoleManager";
 import { FormatBytes } from "./ConsoleStats";
 import type { IDevConsoleHost } from "./DevConsole";
 
 type IMemoryCommandHost = Pick<IDevConsoleHost, "Hub" | "CollectGarbage">;
 
 export function RegisterMemoryCommands(
-	manager: ConsoleManager, host: IMemoryCommandHost,
+	manager: CSConsoleManager, host: IMemoryCommandHost,
 ): void {
 	manager.AddCommand( {
 		Name: "MemReport",

@@ -53,7 +53,7 @@ export interface FConsoleCompletion {
  * command and its arguments, or a variable (shown, set, or explained with `?`);
  * several commands go in one line separated by `|`. Names ignore case.
  */
-export class ConsoleManager {
+export class CSConsoleManager {
 	private readonly _commands = new Map<string, FConsoleCommand>();
 
 	private readonly _variables = new Map<string, FConsoleVariable>();
@@ -277,3 +277,6 @@ export type { FConsoleVariable as ConsoleVariable };
 
 /** @deprecated Use FConsoleCompletion. */
 export type { FConsoleCompletion as ConsoleCompletion };
+
+/** @deprecated Use CSConsoleManager. */
+export { CSConsoleManager as ConsoleManager };

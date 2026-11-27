@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ConsoleColors, ConsoleStats, type FStatPanel,
+	ConsoleColors, CSConsoleStats, type FStatPanel,
 } from "./ConsoleStats";
 import { RegisterConsoleCommands } from "./ConsoleCommands";
-import { ConsoleTrace, type IConsoleTraceHost } from "./ConsoleTrace";
+import { CSConsoleTrace, type IConsoleTraceHost } from "./ConsoleTrace";
 import {
-	ConsoleManager, type FConsoleCompletion, type IConsoleOutput,
+	CSConsoleManager, type FConsoleCompletion, type IConsoleOutput,
 } from "./ConsoleManager";
 
 export {
@@ -45,26 +45,26 @@ export interface IDevConsoleHost extends IConsoleTraceHost {
  * and the stat overlays they show. The page's UI draws it (the UI plugin's
  * EngineConsole document) and calls Toggle, Submit and Complete.
  */
-export class DevConsole {
-	public readonly Manager = new ConsoleManager();
+export class CSDevConsole {
+	public readonly Manager = new CSConsoleManager();
 
 	private _mode = EConsoleMode.Closed;
 
 	private readonly _lines: { Text: string; Color: string; }[] = [];
 
-	private readonly _stats: ConsoleStats;
+	private readonly _stats: CSConsoleStats;
 
 	private readonly _listeners = new Set<() => void>();
 
-	private readonly _recording: ConsoleTrace;
+	private readonly _recording: CSConsoleTrace;
 
 	private readonly _output: IConsoleOutput = {
 		Log: ( line ) => this.Log( line ),
 	};
 
 	public constructor( private readonly _host: IDevConsoleHost ) {
-		this._stats = new ConsoleStats( _host, this.Manager );
-		this._recording = new ConsoleTrace( _host, () => this.ChangedInternal() );
+		this._stats = new CSConsoleStats( _host, this.Manager );
+		this._recording = new CSConsoleTrace( _host, () => this.ChangedInternal() );
 		RegisterConsoleCommands(
 			this.Manager, _host, this._recording,
 			( args, output ) => this.StatInternal( args, output ),
@@ -176,3 +176,6 @@ export { EConsoleMode as ConsoleMode };
 
 /** @deprecated Use IDevConsoleHost. */
 export type { IDevConsoleHost as DevConsoleHost };
+
+/** @deprecated Use CSDevConsole. */
+export { CSDevConsole as DevConsole };

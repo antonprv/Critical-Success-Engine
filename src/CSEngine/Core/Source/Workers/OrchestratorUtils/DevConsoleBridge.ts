@@ -3,7 +3,7 @@
 
 import { SetPageConsole } from "../../Engine/Core/PageUi";
 import {
-	DevConsole,
+	CSDevConsole,
 	EConsoleMode,
 	type FTraceCapture,
 } from "../../Engine/Diagnostics/Console/DevConsole";
@@ -134,7 +134,7 @@ export function BrowserConsolePage(): IConsolePage {
 export class DevConsoleBridge {
 	public readonly Hub = new CSDiagnosticsHub();
 
-	public readonly Console: DevConsole;
+	public readonly Console: CSDevConsole;
 
 	private readonly _desktop: IDesktopProfiler | undefined;
 
@@ -159,7 +159,7 @@ export class DevConsoleBridge {
 		this.Hub.AttachAgent( new CSDiagnosticsAgent( "Main" ) );
 		const storage = _page.Storage;
 
-		this.Console = new DevConsole( {
+		this.Console = new CSDevConsole( {
 			Hub: this.Hub,
 			SaveTrace: ( capture, name ) => this.SaveInternal( capture, name ),
 			OnTraceStart: () => this.StartHostInternal(),

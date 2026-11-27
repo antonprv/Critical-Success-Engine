@@ -1,9 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import * as ConsoleManagerApi from "../Source/Engine/Diagnostics/Console/ConsoleManager";
+import * as ConsoleStatsApi from "../Source/Engine/Diagnostics/Console/ConsoleStats";
+import * as ConsoleTraceApi from "../Source/Engine/Diagnostics/Console/ConsoleTrace";
+import * as DevConsoleApi from "../Source/Engine/Diagnostics/Console/DevConsole";
 import { describe, expect, it, vi } from "vitest";
 import {
-	ConsoleColors, EConsoleMode, DevConsole, FormatBytes, FrameIntervals,
+	ConsoleColors, EConsoleMode, CSDevConsole, FormatBytes, FrameIntervals,
 	MaxScrollback,
 	type IDevConsoleHost, type FTraceCapture,
 } from "../Source/Engine/Diagnostics/Console/DevConsole";
@@ -61,7 +65,7 @@ function Make(
 ) {
 	const hub = FakeHub( traces );
 	let now = 1_000;
-	const console = new DevConsole( {
+	const console = new CSDevConsole( {
 		Hub: hub as unknown as CSDiagnosticsHub,
 		SaveTrace: () => Promise.resolve( "Saved/Profiling/x.csetrace" ),
 		Clock: () => now,
@@ -464,7 +468,7 @@ describe( "DevConsole", () => {
 	);
 
 	it( "uses the wall clock by default", () => {
-		const console = new DevConsole( {
+		const console = new CSDevConsole( {
 			Hub: FakeHub() as unknown as CSDiagnosticsHub,
 			SaveTrace: () => Promise.resolve( "" ),
 		} );
@@ -475,7 +479,7 @@ describe( "DevConsole", () => {
 		const hub = FakeHub();
 
 		hub.Thread( "Render", { frame: Summary( 1, 99 ) } );
-		const other = new DevConsole(
+		const other = new CSDevConsole(
 			{
 				Hub: hub as unknown as CSDiagnosticsHub,
 				SaveTrace: () => Promise.resolve( "" ),
@@ -506,4 +510,15 @@ describe( "the console's helpers", () => {
 		expect( FrameIntervals( [one] ) ).toEqual( [7] );
 		expect( FrameIntervals( [] ) ).toEqual( [] );
 	} );
+} );
+
+it( "keeps legacy console exports on the same constructors", () => {
+	expect( ConsoleManagerApi.ConsoleManager )
+		.toBe( ConsoleManagerApi.CSConsoleManager );
+	expect( ConsoleStatsApi.ConsoleStats )
+		.toBe( ConsoleStatsApi.CSConsoleStats );
+	expect( ConsoleTraceApi.ConsoleTrace )
+		.toBe( ConsoleTraceApi.CSConsoleTrace );
+	expect( DevConsoleApi.DevConsole )
+		.toBe( DevConsoleApi.CSDevConsole );
 } );

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FThreadStats } from "../DiagnosticsHub";
-import type { ConsoleManager } from "./ConsoleManager";
+import type { CSConsoleManager } from "./ConsoleManager";
 import type { IConsoleTraceHost } from "./ConsoleTrace";
 
 /**
@@ -95,7 +95,7 @@ export function FormatBytes( bytes: number ): string {
 	return `${ value.toFixed( unit === 0 ? 0 : 2 ) } ${ units[unit] }`;
 }
 
-export class ConsoleStats {
+export class CSConsoleStats {
 	private readonly _shown = new Set<string>();
 
 	private readonly _graph = new Map<string, number[]>();
@@ -104,7 +104,7 @@ export class ConsoleStats {
 
 	public constructor(
 		private readonly _host: Pick<IConsoleTraceHost, "Hub" | "Clock">,
-		private readonly _manager: Pick<ConsoleManager, "Variable">,
+		private readonly _manager: Pick<CSConsoleManager, "Variable">,
 	) {
 	}
 
@@ -450,3 +450,6 @@ export type { FStatRow as StatRow };
 
 /** @deprecated Use FStatPanel. */
 export type { FStatPanel as StatPanel };
+
+/** @deprecated Use CSConsoleStats. */
+export { CSConsoleStats as ConsoleStats };

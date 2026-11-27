@@ -3,7 +3,7 @@
 
 import { EMenuMode } from "../../Workers/Common/CommonEnums";
 import type { FUiState } from "../../Workers/Protocol/UiProtocol";
-import type { DevConsole } from "../Diagnostics/Console/DevConsole";
+import type { CSDevConsole } from "../Diagnostics/Console/DevConsole";
 
 /**
  * The page's menu and loading screen, for a plugin that draws them (the UI
@@ -35,9 +35,9 @@ export interface IPageUi {
 	 * The developer console of a dev build (null in a release one, and until
 	 * the workers start).
 	 */
-	readonly Console: DevConsole | null;
+	readonly Console: CSDevConsole | null;
 	/** Calls back with the console once it exists (at once if it does). */
-	OnConsole( listener: ( console: DevConsole ) => void ): void;
+	OnConsole( listener: ( console: CSDevConsole ) => void ): void;
 }
 
 /** What the page links: its store (state + actions). */
@@ -53,12 +53,12 @@ interface IPageStore {
 
 let current: IPageUi | null = null;
 
-let pageConsole: DevConsole | null = null;
+let pageConsole: CSDevConsole | null = null;
 
-const consoleListeners: ( ( console: DevConsole ) => void )[] = [];
+const consoleListeners: ( ( console: CSDevConsole ) => void )[] = [];
 
 /** The page's developer console, once it exists (DevConsoleBridge). */
-export function SetPageConsole( console: DevConsole | null ): void {
+export function SetPageConsole( console: CSDevConsole | null ): void {
 	pageConsole = console;
 	if ( console ) {
 		for ( const listener of consoleListeners.splice( 0 ) ) {
