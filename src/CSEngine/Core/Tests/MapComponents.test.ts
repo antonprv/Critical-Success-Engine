@@ -44,15 +44,19 @@ it( "scales round render and physics primitives consistently", () => {
 	] );
 } );
 
-it( "sends glTF scale in model-local axes", () => {
+it.each( [
+	{ scale: [2, 3, 4] as [number, number, number], expected: [2, 4, 3] },
+	{ scale: [1, 3, 1] as [number, number, number], expected: [1, 1, 3] },
+	{ scale: [1, 1, 4] as [number, number, number], expected: [1, 4, 1] },
+] )( "sends glTF scale $scale in model-local axes", ( { scale, expected } ) => {
 	const engine = MakeEngine();
 	engine.world.Spawn( {
-		name: "Model", coordinateVersion: 2, scale: [2, 3, 4],
+		name: "Model", coordinateVersion: 2, scale,
 		components: [Comp( MeshRenderer, { Model: "Content/Model.gltf" } )],
 	} );
 	engine.world.FlushLifecycle();
 	expect( engine.ports.render.sent[0] ).toMatchObject( {
-		mesh: { shape: ERendMesh.Gltf, scale: [2, 4, 3] },
+		mesh: { shape: ERendMesh.Gltf, scale: expected },
 	} );
 } );
 
