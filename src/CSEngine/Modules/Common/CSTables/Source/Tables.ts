@@ -214,7 +214,7 @@ export function ReadTables(
 }
 
 /** A key's forms in a table: its value, or its plural forms. */
-interface KeyForms {
+interface FKeyForms {
 	Line: number;
 	Plural: boolean;
 	Values: Map<FPluralCategory | null, string>;
@@ -222,9 +222,9 @@ interface KeyForms {
 
 function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 	string,
-	KeyForms
+	FKeyForms
 > {
-	const forms = new Map<string, KeyForms>();
+	const forms = new Map<string, FKeyForms>();
 
 	for ( const entry of table.Document.Entries ) {
 		const key = forms.get( entry.Key )
@@ -303,7 +303,7 @@ function Forms( table: FLanguageTable, diagnostics: FTableDiagnostic[] ): Map<
 	return forms;
 }
 
-const ArgumentsOf = ( form: KeyForms ): string => (
+const ArgumentsOf = ( form: FKeyForms ): string => (
 	[ ...new Set( [ ...form.Values.values() ].flatMap( Arguments ) ) ].sort()
 		.join( ", " )
 );

@@ -144,7 +144,7 @@ export function FormatDiagnostic( diagnostic: FTableDiagnostic ): string {
 }
 
 /** The parts of Vite's plugin API this plugin uses. */
-interface ViteServer {
+interface IViteServer {
 	watcher: {
 		add( path: string ): void;
 		on(
@@ -200,7 +200,7 @@ export function CSTablesPlugin( options: FCSTablesBuildOptions ) {
 				);
 			}
 		},
-		configureServer( server: ViteServer ): void {
+		configureServer( server: IViteServer ): void {
 			const resources = join(
 				options.Project,
 				options.Resources ?? DefaultResources,

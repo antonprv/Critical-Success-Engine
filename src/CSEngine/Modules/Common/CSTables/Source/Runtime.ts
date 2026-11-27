@@ -33,12 +33,12 @@ export interface ILanguageMemory {
 	Save( language: string ): void;
 }
 
-type Prepared = { Text: string; Segments: FSegment[] | null; }
+type FPreparedValue = { Text: string; Segments: FSegment[] | null; }
 	| Partial<
 		Record<FPluralCategory, { Text: string; Segments: FSegment[] | null; }>
 	>;
 
-function Prepare( value: FCompiledValue ): Prepared | null {
+function Prepare( value: FCompiledValue ): FPreparedValue | null {
 	if ( value === null ) {
 		return null;
 	}
@@ -75,7 +75,7 @@ function Prepare( value: FCompiledValue ): Prepared | null {
 export class Localization {
 	private readonly _sources = new Map<string, FLanguageSource>();
 
-	private readonly _loaded = new Map<string, ( Prepared | null )[]>();
+	private readonly _loaded = new Map<string, ( FPreparedValue | null )[]>();
 
 	private readonly _listeners = new Set<( language: string ) => void>();
 
@@ -85,9 +85,9 @@ export class Localization {
 
 	private _language: string;
 
-	private _current: ( Prepared | null )[];
+	private _current: ( FPreparedValue | null )[];
 
-	private _base: ( Prepared | null )[];
+	private _base: ( FPreparedValue | null )[];
 
 	private _memory: ILanguageMemory | null = null;
 
@@ -167,7 +167,7 @@ export class Localization {
 	}
 
 	/** Loads a language without choosing it (to have it ready). */
-	public async Load( language: string ): Promise<( Prepared | null )[]> {
+	public async Load( language: string ): Promise<( FPreparedValue | null )[]> {
 		const loaded = this._loaded.get( language );
 
 		if ( loaded ) {
@@ -295,7 +295,7 @@ export class Localization {
 	 * The key's value in the current language, else the base one's (null: in
 	 * neither; logged once).
 	 */
-	private ValueInternal( id: number ): Prepared | null {
+	private ValueInternal( id: number ): FPreparedValue | null {
 		const value = this._current[id] ?? this._base[id] ?? null;
 
 		if ( value === null && !this._warned.has( id ) ) {
