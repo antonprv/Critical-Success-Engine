@@ -20,7 +20,8 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
-import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
+import { ParseProject } from "../Source/Engine/Projects/ProjectDescriptor";
+import { ReadProjectMaps, ReadResolvedProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
 import { ReadProjectMapModels } from "../BuildTools/ProjectMapModels";
 import type { ResolvedProject } from "../BuildTools/ProjectResolution";
@@ -773,5 +774,35 @@ it( "requires a versioned map settings document with a string map ID", () => {
 		'{"FileVersion":1,"LoadFirst":42}', '{"FileVersion":1}',
 	] ) {
 		expect( () => ParseMapSettings( text ) ).toThrow( /LoadFirst map ID/ );
+	}
+} );
+it( "orders a startup map first and rejects a stale startup ID", () => {
+	const root = mkdtempSync( join( tmpdir(), "cse-map-startup-" ) );
+	const path = join( root, "Content", "Maps.json" );
+	const project = {
+		File: join( root, "Game.cseproject" ), Directory: root,
+		Project: ParseProject( '{"Name":"Game"}' ),
+	};
+	try {
+		mkdirSync( join( root, "Content" ) );
+		for ( const id of ["arena", "training"] ) {
+			writeFileSync( join( root, "Content", id + ".csemap" ),
+				JSON.stringify( { ...MapDocument, id } ) );
+		}
+		const ids = () => ReadResolvedProjectMaps( project, true )
+			.map( ( { asset } ) => asset.id );
+		const configure = ( LoadFirst: string ) => writeFileSync(
+			path, JSON.stringify( { FileVersion: 1, LoadFirst } ),
+		);
+
+		expect( ids() ).toEqual( ["arena", "training"] );
+		configure( "" );
+		expect( ids() ).toEqual( ["arena", "training"] );
+		configure( "training" );
+		expect( ids() ).toEqual( ["training", "arena"] );
+		configure( "deleted" );
+		expect( ids ).toThrow( 'Startup map "deleted" was not found.' );
+	} finally {
+		rmSync( root, { recursive: true, force: true } );
 	}
 } );
