@@ -585,15 +585,32 @@ it(
 
 it( "opens an initially empty authored map without resetting gameplay systems",
 	async () => {
+		const prepare = vi.fn().mockResolvedValue( { Label: "Prepared" } );
+		class Prepared extends Component {
+			public static PrepareMapProps = prepare;
+			public Label = "";
+		}
+		class Plain extends Component {
+		}
+		const gameplay = {
+			...MapDocument, id: "gameplay", name: "Gameplay",
+			entities: [{
+				name: "Player", localEntityId: "player", components: [
+					{ type: "Prepared", props: { Label: "Authored" } },
+					{ type: "Plain", props: {} },
+				],
+			}],
+		};
 		vi.stubGlobal( "Worker", class {
 			public onmessage: Worker["onmessage"] = null;
 
 			public terminate(): void {
 			}
 
-			public postMessage( { id }: { id: number; } ): void {
+			public postMessage( { id, url }: { id: number; url: string; } ): void {
 				this.onmessage!.call( this as unknown as Worker, {
-					data: { id, map: MapDocument },
+					data: { id, map: url.endsWith( "/gameplay.csemap" )
+						? gameplay : MapDocument },
 				} as MessageEvent );
 			}
 		} );
@@ -602,13 +619,15 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 			render: new FakePort(), physics: new FakePort(),
 			audio: new FakePort(), ui, assetBase: BaseUrl,
 		};
-		const registry = new SceneRegistry().Register( {
-			id: "gameplay", name: "Gameplay", description: "",
-			entities: [Ent( "Player", [] )],
-		} );
+		const registry = new SceneRegistry();
+		registry.RegisterMapComponent( "Prepared", Prepared );
+		registry.RegisterMapComponent( "Plain", Plain );
 		const runtime = new CSGameLogicRuntime(
 			ports as never, registry, undefined, undefined,
-			undefined, undefined, null, [], Catalog,
+			undefined, undefined, null, [], [...Catalog, {
+				id: "gameplay", name: "Gameplay", description: "",
+				url: "maps/gameplay.csemap",
+			}],
 		);
 		const { Scenes, Render, World } = runtime.Context;
 		const clear = vi.spyOn( Render, "ClearScene" )
@@ -645,13 +664,19 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 			.mockReturnValue( Task.CompletedTask );
 		const loading = Scenes.TryLoad( "gameplay" );
 
-		expect( requestWorkers ).toHaveBeenCalledExactlyOnceWith( "gameplay" );
+		await vi.waitFor( () => {
+			expect( requestWorkers ).toHaveBeenCalledExactlyOnceWith( "gameplay" );
+		} );
 		expect( reset ).not.toHaveBeenCalled();
 		ports.render.Receive( { type: ERenderMsg.Ready } );
 		ports.physics.Receive( { state: EPhysState.Ready } );
 		await expect( loading ).resolves.toBe( true );
 		expect( reset ).toHaveBeenCalledOnce();
-		expect( World.FindByName( "Player" ) ).toBeDefined();
+		expect( World.FindByName( "Player" )?.GetComponent( Prepared )?.Label )
+			.toBe( "Prepared" );
+		expect( prepare ).toHaveBeenCalledExactlyOnceWith(
+			{ Label: "Authored" }, expect.any( Array ), Render,
+		);
 		ports.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 8 } );
 		expect( runtime.Context.Time.FrameCount ).toBe( 1 );
 		sync.mockRestore();
