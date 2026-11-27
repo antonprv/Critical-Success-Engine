@@ -4,7 +4,7 @@
 import type { CSDataStream } from "@cse/datastream";
 import type { CSContainer } from "@cse/di";
 import type { ScriptRuntime } from "@cse/scripting";
-import type { DataAssets } from "../Data/DataAsset";
+import type { CSDataAssets } from "../Data/DataAsset";
 import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 import type { CSSettingsService } from "../Services/SettingsService";
 import type { CSCheatsService } from "../Services/CheatsService";
@@ -66,7 +66,7 @@ export interface IEngineContext {
 	 * The project's data assets (.csedata), loaded at start: typed parameters
 	 * editable without a rebuild.
 	 */
-	readonly Data: DataAssets;
+	readonly Data: CSDataAssets;
 	readonly Audio: CSAudioService;
 	readonly Scenes: CSSceneManager;
 	readonly Time: FTimeInfo;

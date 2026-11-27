@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DataAssets } from "../Engine/Data/DataAsset";
+import { CSDataAssets } from "../Engine/Data/DataAsset";
 import type EngineModule from "../Engine/EngineModule";
 import { CSModuleManager } from "../Engine/Modules/ModuleManager";
 import { InitEngine } from "../Engine/Modules/Plugins";
@@ -103,7 +103,7 @@ self.addEventListener(
 							),
 						),
 				);
-				const data = new DataAssets( urls, async ( url ) => {
+				const data = new CSDataAssets( urls, async ( url ) => {
 					const response = await fetch( url );
 
 					if ( !response.ok ) {

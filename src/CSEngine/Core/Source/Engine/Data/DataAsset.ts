@@ -123,7 +123,7 @@ export function SerializeDataAsset( asset: CSDataAsset ): string {
  * A project's data assets by Id: fetched once at start (Preload), then given
  * typed and at once.
  */
-export class DataAssets {
+export class CSDataAssets {
 	private readonly _texts = new Map<string, string>();
 
 	private readonly _assets = new Map<string, CSDataAsset>();
@@ -144,11 +144,11 @@ export class DataAssets {
 	 */
 	public static Loaded(
 		files: Record<string, { Url: string; Text: string; }>,
-	): DataAssets {
+	): CSDataAssets {
 		const texts = new Map(
 			Object.values( files ).map( ( file ) => [file.Url, file.Text] ),
 		);
-		const data = new DataAssets(
+		const data = new CSDataAssets(
 			Object.fromEntries(
 				Object.entries( files ).map( ( [id, file] ) => [id, file.Url] ),
 			),
@@ -232,3 +232,6 @@ export type { IDataAssetClass as DataAssetClass };
 
 /** Legacy constructor name. Same function as {@link CSDataAsset}. */
 export { CSDataAsset as DataAsset };
+
+/** Legacy constructor name. Same function as {@link CSDataAssets}. */
+export { CSDataAssets as DataAssets };

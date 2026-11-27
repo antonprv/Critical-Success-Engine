@@ -11,7 +11,7 @@ import {
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { CSInputBindings } from "../Input/InputBindings";
-import { DataAssets } from "../Data/DataAsset";
+import { CSDataAssets } from "../Data/DataAsset";
 import { CSMemoryBackend, CSSettingsStorage } from "../Storage/SettingsStorage";
 import { CSSettingsService } from "../Services/SettingsService";
 import type { FProjectInput } from "../Input/InputActions";
@@ -160,7 +160,7 @@ export class CSGameLogicRuntime {
 		channels: CSChannelHub = new CSChannelHub(),
 		input: FProjectInput = { Manifests: {}, Default: "" },
 		storage: CSSettingsStorage = new CSSettingsStorage( new CSMemoryBackend() ),
-		data: DataAssets = DataAssets.Loaded( {} ),
+		data: CSDataAssets = CSDataAssets.Loaded( {} ),
 		scripts: FScriptsLoader | null = null,
 		installers: readonly CSInstaller<IEngineContext>[] = [],
 		maps: readonly FMapAsset[] = [],
