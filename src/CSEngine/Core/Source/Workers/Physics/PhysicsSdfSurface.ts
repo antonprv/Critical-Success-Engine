@@ -5,10 +5,10 @@ import type { SdfAppliedState, SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
 import { EPhysObjectKind, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
-import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
+import { CSPhysicsSdfQueue } from "./PhysicsSdfQueue";
 
 /** Installs streamed SDF collision meshes and tracks their applied state. */
-export class PhysicsSdfSurface {
+export class CSPhysicsSdfSurface {
 	/** The SDF worker's scene, and its chunks' collision layer and mask. */
 	private _sdfEpoch = 0;
 
@@ -27,7 +27,7 @@ export class PhysicsSdfSurface {
 	private readonly _sdfChunks = new Map<string, FSdfChunkEntry>();
 
 	/** Rebuilt chunks and the messages that are waiting on them. */
-	private readonly _sdfQueue = new PhysicsSdfQueue();
+	private readonly _sdfQueue = new CSPhysicsSdfQueue();
 
 	public constructor( private readonly _bridge: IPhysicsBridgeExports ) {
 	}
@@ -282,3 +282,6 @@ interface FSdfChunkEntry {
 	positionBits: Uint32Array;
 	indices: Uint16Array;
 }
+
+/** @deprecated Use CSPhysicsSdfSurface. */
+export { CSPhysicsSdfSurface as PhysicsSdfSurface };

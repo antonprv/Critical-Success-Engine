@@ -8,9 +8,9 @@ import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FFlatTransform } from "../Protocol/TransformProtocol";
 import { RotateColliderPose } from "./PhysicsBasis";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
-import type { PhysicsCharacters } from "./PhysicsCharacters";
+import type { CSPhysicsCharacters } from "./PhysicsCharacters";
 import type { CSPhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
-import { PhysicsShapeCache } from "./PhysicsShapeCache";
+import { CSPhysicsShapeCache } from "./PhysicsShapeCache";
 
 type FTuple3 = [number, number, number];
 
@@ -34,18 +34,18 @@ export interface FBodyEntry {
 }
 
 /** Owns the native bodies and their entity and handle indexes. */
-export class PhysicsBodies {
+export class CSPhysicsBodies {
 	private readonly _entities = new Map<number, FBodyEntry>();
 
 	private readonly _bodyIdToEntity = new Map<number, FBodyEntry>();
 
-	private readonly _shapes: PhysicsShapeCache;
+	private readonly _shapes: CSPhysicsShapeCache;
 
 	public constructor(
 		private readonly _bridge: IPhysicsBridgeExports,
 		private readonly _renderPoses: CSPhysicsRenderPoseStore | null,
 	) {
-		this._shapes = new PhysicsShapeCache( _bridge );
+		this._shapes = new CSPhysicsShapeCache( _bridge );
 	}
 
 	public get Entities(): ReadonlyMap<number, FBodyEntry> {
@@ -137,7 +137,7 @@ export class PhysicsBodies {
 		entityId: number,
 		pose: ArrayLike<number>,
 		at: number,
-		characters: PhysicsCharacters<FBodyEntry>,
+		characters: CSPhysicsCharacters<FBodyEntry>,
 		zUp: boolean,
 		legacyGameCoordinates: boolean,
 	): void {
@@ -192,7 +192,7 @@ export class PhysicsBodies {
 
 	public SpawnBody(
 		command: FSpawnBodyCommand,
-		characters: PhysicsCharacters<FBodyEntry>,
+		characters: CSPhysicsCharacters<FBodyEntry>,
 		zUp: boolean,
 		legacyGameCoordinates: boolean,
 	): void {
@@ -219,7 +219,7 @@ export class PhysicsBodies {
 		const handle = this.AddBridgeBodyInternal(
 			command,
 			shape.id,
-			PhysicsBodies.CentroidPositionInternal(
+			CSPhysicsBodies.CentroidPositionInternal(
 				command.transform,
 				shape.centroidOffset,
 			),
@@ -322,7 +322,7 @@ export class PhysicsBodies {
 	}
 
 	public RemoveBody(
-		entityId: number, characters: PhysicsCharacters<FBodyEntry>,
+		entityId: number, characters: CSPhysicsCharacters<FBodyEntry>,
 	): void {
 		const body = this._entities.get( entityId );
 
@@ -403,3 +403,6 @@ export class PhysicsBodies {
 
 /** @deprecated Use FBodyEntry. */
 export type { FBodyEntry as BodyEntry };
+
+/** @deprecated Use CSPhysicsBodies. */
+export { CSPhysicsBodies as PhysicsBodies };

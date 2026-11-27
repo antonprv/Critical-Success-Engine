@@ -10,7 +10,7 @@ const SnapshotPoolSize = 6;
  * Pooled buffers for one physics step's body and character rows.
  * PhysicsStepRows fills them. PhysicsWorld still chooses the step.
  */
-export class PhysicsStepSnapshots {
+export class CSPhysicsStepSnapshots {
 	private readonly _pool = new BufferPool( SnapshotPoolSize, 1024 );
 
 	/**
@@ -26,3 +26,6 @@ export class PhysicsStepSnapshots {
 		this._pool.ReturnAll( buffers );
 	}
 }
+
+/** @deprecated Use CSPhysicsStepSnapshots. */
+export { CSPhysicsStepSnapshots as PhysicsStepSnapshots };

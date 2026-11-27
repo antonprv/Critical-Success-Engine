@@ -12,14 +12,14 @@ import type {
 	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { ReadView, type IPhysicsBridgeExports } from "./PhysicsBridgeContract";
-import { PhysicsBodies, type FBodyEntry } from "./PhysicsBodies";
-import { PhysicsCharacters } from "./PhysicsCharacters";
-import { PhysicsCommandDispatcher } from "./PhysicsCommandDispatcher";
-import { PhysicsQueries } from "./PhysicsQueries";
+import { CSPhysicsBodies, type FBodyEntry } from "./PhysicsBodies";
+import { CSPhysicsCharacters } from "./PhysicsCharacters";
+import { CSPhysicsCommandDispatcher } from "./PhysicsCommandDispatcher";
+import { CSPhysicsQueries } from "./PhysicsQueries";
 import { CSPhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
-import { PhysicsSdfSurface } from "./PhysicsSdfSurface";
-import { PhysicsStepRows } from "./PhysicsStepRows";
-import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
+import { CSPhysicsSdfSurface } from "./PhysicsSdfSurface";
+import { CSPhysicsStepRows } from "./PhysicsStepRows";
+import { CSPhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
 export interface FPhysicsStepOutput {
 	step: number;
@@ -42,9 +42,9 @@ export interface FPhysicsStepOutput {
 export class PhysicsWorld {
 	private readonly _bridge: IPhysicsBridgeExports;
 
-	private readonly _bodies: PhysicsBodies;
+	private readonly _bodies: CSPhysicsBodies;
 
-	private readonly _characters: PhysicsCharacters<FBodyEntry>;
+	private readonly _characters: CSPhysicsCharacters<FBodyEntry>;
 
 	/**
 	 * The world was recreated (a scene load): called so the SDF worker sends
@@ -52,15 +52,15 @@ export class PhysicsWorld {
 	 */
 	public OnSdfReset: ( () => void ) | null = null;
 
-	private readonly _sdf: PhysicsSdfSurface;
+	private readonly _sdf: CSPhysicsSdfSurface;
 
-	private readonly _queries: PhysicsQueries;
+	private readonly _queries: CSPhysicsQueries;
 
-	private readonly _commands: PhysicsCommandDispatcher;
+	private readonly _commands: CSPhysicsCommandDispatcher;
 
-	private readonly _snapshots = new PhysicsStepSnapshots();
+	private readonly _snapshots = new CSPhysicsStepSnapshots();
 
-	private readonly _rows = new PhysicsStepRows( this._snapshots );
+	private readonly _rows = new CSPhysicsStepRows( this._snapshots );
 
 	private _stepIndex = 0;
 
@@ -70,19 +70,19 @@ export class PhysicsWorld {
 
 	public constructor( bridge: IPhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
-		this._sdf = new PhysicsSdfSurface( bridge );
+		this._sdf = new CSPhysicsSdfSurface( bridge );
 		this.RenderPoses = renderPoses ? new CSPhysicsRenderPoseStore() : null;
-		this._bodies = new PhysicsBodies( bridge, this.RenderPoses );
-		this._queries = new PhysicsQueries(
+		this._bodies = new CSPhysicsBodies( bridge, this.RenderPoses );
+		this._queries = new CSPhysicsQueries(
 			bridge, ( entityId ) => this._bodies.GetMovable( entityId )?.handle,
 		);
-		this._characters = new PhysicsCharacters(
+		this._characters = new CSPhysicsCharacters(
 			bridge, this._bodies.Entities, this._bodies.ByHandle,
 			( body, x, y, z, qx, qy, qz, qw ) => this._bodies.SetPoseAwake(
 				body, x, y, z, qx, qy, qz, qw,
 			),
 		);
-		this._commands = new PhysicsCommandDispatcher(
+		this._commands = new CSPhysicsCommandDispatcher(
 			this._bodies, this._characters, this._queries,
 			{
 				IsZUp: () => this._zUp,

@@ -10,9 +10,9 @@ import type {
 	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { RotateLegacyCommand } from "./PhysicsBasis";
-import type { FBodyEntry, PhysicsBodies } from "./PhysicsBodies";
-import type { PhysicsCharacters } from "./PhysicsCharacters";
-import type { PhysicsQueries } from "./PhysicsQueries";
+import type { FBodyEntry, CSPhysicsBodies } from "./PhysicsBodies";
+import type { CSPhysicsCharacters } from "./PhysicsCharacters";
+import type { CSPhysicsQueries } from "./PhysicsQueries";
 
 interface IWorldCommands {
 	IsZUp(): boolean;
@@ -27,11 +27,11 @@ interface IWorldCommands {
 }
 
 /** Walks command batches and routes commands in wire order. */
-export class PhysicsCommandDispatcher {
+export class CSPhysicsCommandDispatcher {
 	public constructor(
-		private readonly _bodies: PhysicsBodies,
-		private readonly _characters: PhysicsCharacters<FBodyEntry>,
-		private readonly _queries: PhysicsQueries,
+		private readonly _bodies: CSPhysicsBodies,
+		private readonly _characters: CSPhysicsCharacters<FBodyEntry>,
+		private readonly _queries: CSPhysicsQueries,
 		private readonly _world: IWorldCommands,
 	) {
 	}
@@ -70,7 +70,7 @@ export class PhysicsCommandDispatcher {
 		this._queries.Reset();
 		while ( i < length ) {
 			const operation = data[i] as EPhysOpType;
-			const size = PhysicsCommandDispatcher.CommandSizeInternal(
+			const size = CSPhysicsCommandDispatcher.CommandSizeInternal(
 				operation, data, i,
 			);
 
@@ -208,3 +208,6 @@ export class PhysicsCommandDispatcher {
 		}
 	}
 }
+
+/** @deprecated Use CSPhysicsCommandDispatcher. */
+export { CSPhysicsCommandDispatcher as PhysicsCommandDispatcher };

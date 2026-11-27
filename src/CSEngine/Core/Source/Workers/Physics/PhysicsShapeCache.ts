@@ -31,7 +31,7 @@ export interface FPhysicsShapeRecord {
  * uncached, because each call is its own mesh. PhysicsWorld still places
  * the body.
  */
-export class PhysicsShapeCache {
+export class CSPhysicsShapeCache {
 	private readonly _source: IPhysicsShapeSource;
 
 	private readonly _entries = new Map<string, FPhysicsShapeRecord>();
@@ -49,7 +49,7 @@ export class PhysicsShapeCache {
 		shape: FPhysicsShapeDescriptor,
 		mass: number,
 	): FPhysicsShapeRecord {
-		const key = PhysicsShapeCache.KeyInternal( shape );
+		const key = CSPhysicsShapeCache.KeyInternal( shape );
 
 		if ( key !== null ) {
 			const cached = this._entries.get( key );
@@ -177,3 +177,6 @@ function HullReach(
 
 /** @deprecated Use FPhysicsShapeRecord. */
 export type { FPhysicsShapeRecord as PhysicsShapeRecord };
+
+/** @deprecated Use CSPhysicsShapeCache. */
+export { CSPhysicsShapeCache as PhysicsShapeCache };

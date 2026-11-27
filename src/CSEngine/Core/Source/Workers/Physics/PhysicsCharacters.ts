@@ -60,7 +60,7 @@ interface TCharacterEntry<TBody> {
 }
 
 /** Owns character movement and the results used to pack a physics step. */
-export class PhysicsCharacters<TBody extends ICharacterBody> {
+export class CSPhysicsCharacters<TBody extends ICharacterBody> {
 	private readonly _characters = new Map<number, TCharacterEntry<TBody>>();
 
 	public constructor(
@@ -289,3 +289,6 @@ export class PhysicsCharacters<TBody extends ICharacterBody> {
 		}
 	}
 }
+
+/** @deprecated Use CSPhysicsCharacters. */
+export { CSPhysicsCharacters as PhysicsCharacters };

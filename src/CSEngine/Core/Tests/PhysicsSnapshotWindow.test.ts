@@ -7,6 +7,7 @@ import * as AnswerApi from "../Source/Workers/Physics/PhysicsAnswerBuffer";
 import * as RenderPosesApi from "../Source/Workers/Physics/PhysicsRenderPoseStore";
 import * as SnapshotsApi from "../Source/Workers/Physics/PhysicsSnapshotSender";
 import * as WasmApi from "../Source/Workers/Physics/PhysicsWasmLoader";
+import * as QueriesApi from "../Source/Workers/Physics/PhysicsQueries";
 import {
 	CSPhysicsSnapshotSender,
 } from "../Source/Workers/Physics/PhysicsSnapshotSender";
@@ -34,6 +35,10 @@ it( "keeps legacy physics worker constructor exports", () => {
 		SnapshotsApi.CSPhysicsSnapshotSender,
 	);
 	expect( WasmApi.PhysicsWasmLoader ).toBe( WasmApi.CSPhysicsWasmLoader );
+} );
+
+it( "keeps the physics worker query constructor alias", () => {
+	expect( QueriesApi.PhysicsQueries ).toBe( QueriesApi.CSPhysicsQueries );
 } );
 
 /** Real clone/transfer ownership, but deterministic message delivery. */

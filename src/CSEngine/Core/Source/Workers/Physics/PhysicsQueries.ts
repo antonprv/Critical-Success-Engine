@@ -10,7 +10,7 @@ import { RotateBasis } from "./PhysicsBasis";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 /** Runs bridge queries and packages their answers for the command batch. */
-export class PhysicsQueries {
+export class CSPhysicsQueries {
 	private readonly _queryAnswers = new CSPhysicsAnswerBuffer();
 
 	public constructor(
@@ -121,3 +121,6 @@ export class PhysicsQueries {
 		this._queryAnswers.Return( buffers );
 	}
 }
+
+/** @deprecated Use CSPhysicsQueries. */
+export { CSPhysicsQueries as PhysicsQueries };

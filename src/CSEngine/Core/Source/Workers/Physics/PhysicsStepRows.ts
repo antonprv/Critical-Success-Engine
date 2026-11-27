@@ -8,7 +8,7 @@ import {
 } from "../Protocol/TransformProtocol";
 import { RotateBasis, RotateColliderPose } from "./PhysicsBasis";
 import type { CSPhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
-import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
+import { CSPhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
 type FTuple3 = [number, number, number];
 
@@ -32,9 +32,9 @@ export interface FPhysicsRowCharacter {
  * Body and character rows for one physics step. PhysicsWorld decides when
  * these rows are packed.
  */
-export class PhysicsStepRows {
+export class CSPhysicsStepRows {
 	public constructor(
-		private readonly _snapshots: PhysicsStepSnapshots,
+		private readonly _snapshots: CSPhysicsStepSnapshots,
 	) {
 	}
 
@@ -75,7 +75,7 @@ export class PhysicsStepRows {
 			if ( character ) {
 				bodies.set( character.position, base + 1 );
 			} else {
-				PhysicsStepRows.EntityOriginInternal( entry, bodies, base );
+				CSPhysicsStepRows.EntityOriginInternal( entry, bodies, base );
 			}
 			if ( legacy ) {
 				RotateColliderPose( bodies, base + 1, false );
@@ -157,3 +157,6 @@ export type { FPhysicsRowBody as PhysicsRowBody };
 
 /** @deprecated Use FPhysicsRowCharacter. */
 export type { FPhysicsRowCharacter as PhysicsRowCharacter };
+
+/** @deprecated Use CSPhysicsStepRows. */
+export { CSPhysicsStepRows as PhysicsStepRows };

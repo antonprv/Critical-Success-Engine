@@ -14,7 +14,7 @@ export interface FSdfQueueMessage {
  * messages are fully installed. PhysicsWorld chooses what waits and
  * installs the mesh.
  */
-export class PhysicsSdfQueue {
+export class CSPhysicsSdfQueue {
 	/**
 	 * By key. A newer build replaces one that still waits, and the old mesh
 	 * stays until Apply. Installing every rebuild at once left no time to
@@ -116,3 +116,6 @@ interface FQueuedSdfChunk {
 
 /** @deprecated Use FSdfQueueMessage. */
 export type { FSdfQueueMessage as SdfQueueMessage };
+
+/** @deprecated Use CSPhysicsSdfQueue. */
+export { CSPhysicsSdfQueue as PhysicsSdfQueue };
