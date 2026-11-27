@@ -279,7 +279,7 @@ namespace CSPhysics
 			this.shapes = shapes;
 			this.broadPhase = broadPhase;
 			Callbacks = callbacks;
-			predictBoundingBoxesWorker = PredictBoundingBoxesWorker;
+			predictBoundingBoxesWorker = PredictBoundingBoxesWorkerInternal;
 			integrateAfterSubsteppingWorker = IntegrateAfterSubsteppingWorkerInternal;
 		}
 
@@ -380,7 +380,7 @@ namespace CSPhysics
 		//If this turns out to be false, this could be swapped over to a system similar to the solver-
 		//preschedule offset regions for each worker to allow each one to consume a contiguous region before workstealing.
 		int availableJobCount;
-		bool TryGetJob( int maximumJobInterval, out int start, out int exclusiveEnd )
+		bool TryGetJobInternal( int maximumJobInterval, out int start, out int exclusiveEnd )
 		{
 			var jobIndex = Interlocked.Decrement( ref availableJobCount );
 			if ( jobIndex < 0 )
@@ -396,18 +396,18 @@ namespace CSPhysics
 			return true;
 		}
 
-		void PredictBoundingBoxesWorker( int workerIndex )
+		void PredictBoundingBoxesWorkerInternal( int workerIndex )
 		{
 			var boundingBoxUpdater = new BoundingBoxBatcher( bodies, shapes, broadPhase, threadDispatcher.WorkerPools[ workerIndex ], cachedDt );
 			var bundleCount = BundleIndexing.GetBundleCount( bodies.ActiveSet.Count );
-			while ( TryGetJob( bundleCount, out var start, out var exclusiveEnd ) )
+			while ( TryGetJobInternal( bundleCount, out var start, out var exclusiveEnd ) )
 			{
 				PredictBoundingBoxes( start, exclusiveEnd, cachedDt, ref boundingBoxUpdater, workerIndex );
 			}
 			boundingBoxUpdater.Flush();
 		}
 
-		void PrepareForMultithreadedExecution( int loopIterationCount, float dt, int workerCount, int substepCount = 1 )
+		void PrepareForMultithreadedExecutionInternal( int loopIterationCount, float dt, int workerCount, int substepCount = 1 )
 		{
 			cachedDt = dt;
 			this.substepCount = substepCount;
@@ -428,7 +428,7 @@ namespace CSPhysics
 			Callbacks.PrepareForIntegration( dt );
 			if ( threadDispatcher != null )
 			{
-				PrepareForMultithreadedExecution( BundleIndexing.GetBundleCount( bodies.ActiveSet.Count ), dt, threadDispatcher.ThreadCount );
+				PrepareForMultithreadedExecutionInternal( BundleIndexing.GetBundleCount( bodies.ActiveSet.Count ), dt, threadDispatcher.ThreadCount );
 				this.threadDispatcher = threadDispatcher;
 				threadDispatcher.DispatchWorkers( predictBoundingBoxesWorker, availableJobCount );
 				//predictBoundingBoxesWorker(0);
@@ -698,7 +698,7 @@ namespace CSPhysics
 		{
 			var bundleCount = BundleIndexing.GetBundleCount( bodies.ActiveSet.Count );
 			var substepDt = cachedDt / substepCount;
-			while ( TryGetJob( bundleCount, out var start, out var exclusiveEnd ) )
+			while ( TryGetJobInternal( bundleCount, out var start, out var exclusiveEnd ) )
 			{
 				IntegrateBundlesAfterSubstepping( ref constrainedBodies, start, exclusiveEnd, cachedDt, substepDt, substepCount, workerIndex );
 			}
@@ -712,7 +712,7 @@ namespace CSPhysics
 			Callbacks.PrepareForIntegration( velocityIntegrationTimestep );
 			if ( threadDispatcher != null && threadDispatcher.ThreadCount > 1 )
 			{
-				PrepareForMultithreadedExecution( BundleIndexing.GetBundleCount( bodies.ActiveSet.Count ), dt, threadDispatcher.ThreadCount, substepCount );
+				PrepareForMultithreadedExecutionInternal( BundleIndexing.GetBundleCount( bodies.ActiveSet.Count ), dt, threadDispatcher.ThreadCount, substepCount );
 				this.constrainedBodies = constrainedBodies;
 				this.threadDispatcher = threadDispatcher;
 				threadDispatcher.DispatchWorkers( integrateAfterSubsteppingWorker, availableJobCount );

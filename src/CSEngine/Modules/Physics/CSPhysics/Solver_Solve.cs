@@ -136,8 +136,8 @@ namespace CSPhysics
 			: base( bodies, pool, solveDescription, initialCapacity, initialIslandCapacity, minimumCapacityPerTypeBatch )
 		{
 			PoseIntegrator = poseIntegrator;
-			solveWorker = SolveWorker;
-			constraintIntegrationResponsibilitiesWorker = ConstraintIntegrationResponsibilitiesWorker;
+			solveWorker = SolveWorkerInternal;
+			constraintIntegrationResponsibilitiesWorker = ConstraintIntegrationResponsibilitiesWorkerInternal;
 		}
 
 		/// <summary>
@@ -292,7 +292,7 @@ namespace CSPhysics
 			}
 		}
 
-		void ExecuteWorkerStage<TStageFunction>( ref TStageFunction stageFunction, int workerIndex, int workerStart, int availableBlocksStartIndex, ref Buffer<int> claims, int previousSyncIndex, int syncIndex, ref int completedWorkBlocks ) where TStageFunction : IStageFunction
+		void ExecuteWorkerStageInternal<TStageFunction>( ref TStageFunction stageFunction, int workerIndex, int workerStart, int availableBlocksStartIndex, ref Buffer<int> claims, int previousSyncIndex, int syncIndex, ref int completedWorkBlocks ) where TStageFunction : IStageFunction
 		{
 			if ( workerStart == -1 )
 			{
@@ -356,7 +356,7 @@ namespace CSPhysics
 			//}
 
 		}
-		void ExecuteMainStage<TStageFunction>( ref TStageFunction stageFunction, int workerIndex, int workerStart, ref SolverSyncStage stage, int previousSyncIndex, int syncIndex ) where TStageFunction : IStageFunction
+		void ExecuteMainStageInternal<TStageFunction>( ref TStageFunction stageFunction, int workerIndex, int workerStart, ref SolverSyncStage stage, int previousSyncIndex, int syncIndex ) where TStageFunction : IStageFunction
 		{
 			var availableBlocksCount = stage.Claims.Length;
 			if ( availableBlocksCount == 0 )
@@ -379,7 +379,7 @@ namespace CSPhysics
 				//Console.WriteLine($"Main thread is requesting workers begin for sync index {syncIndex}; stage function: {stageFunction.GetType().Name}");
 				//Write the new stage index so other spinning threads will begin work on it.
 				Volatile.Write( ref substepContext.SyncIndex, syncIndex );
-				ExecuteWorkerStage( ref stageFunction, workerIndex, workerStart, stage.WorkBlockStartIndex, ref stage.Claims, previousSyncIndex, syncIndex, ref substepContext.CompletedWorkBlockCount );
+				ExecuteWorkerStageInternal( ref stageFunction, workerIndex, workerStart, stage.WorkBlockStartIndex, ref stage.Claims, previousSyncIndex, syncIndex, ref substepContext.CompletedWorkBlockCount );
 
 				//Since we asked other threads to do work, we must wait until the requested work is done before proceeding.
 				//Note that we DO NOT yield on the main thread! 
@@ -404,19 +404,19 @@ namespace CSPhysics
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		int GetPreviousSyncIndexForIncrementalUpdate( int substepIndex, int syncIndex, int syncStagesPerSubstep )
+		int GetPreviousSyncIndexForIncrementalUpdateInternal( int substepIndex, int syncIndex, int syncStagesPerSubstep )
 		{
 			return substepIndex == 1 ? 0 : FMath.Max( 0, syncIndex - syncStagesPerSubstep );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		int GetPreviousSyncIndexForIntegrateConstrainedKinematics( int substepIndex, int syncIndex, int syncStagesPerSubstep )
+		int GetPreviousSyncIndexForIntegrateConstrainedKinematicsInternal( int substepIndex, int syncIndex, int syncStagesPerSubstep )
 		{
 			//If kinematics have their velocities integrated, then the first substep will have executed and left the claims at 1. Otherwise, the first substep will leave them cleared at 0.
 			//The second substep and later will always run (since kinematics need their poses integrated regardless) so their sync index isn't weirdly conditional.
 			return substepIndex == 1 ? PoseIntegrator.Callbacks.IntegrateVelocityForKinematics ? 2 : 0 : FMath.Max( 0, syncIndex - syncStagesPerSubstep );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		int GetWarmStartLookback( int substepIndex, int synchronizedBatchCount )
+		int GetWarmStartLookbackInternal( int substepIndex, int synchronizedBatchCount )
 		{
 			//Warm start and solve share the same claims buffer, so we want to look back to the last execution of the solver.
 			//Variable velocity iteration counts make this slightly tricky- we must skip over 
@@ -429,13 +429,13 @@ namespace CSPhysics
 			return warmStartLookback;
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		int GetPreviousSyncIndexForWarmStart( int syncIndex, int warmStartLookback )
+		int GetPreviousSyncIndexForWarmStartInternal( int syncIndex, int warmStartLookback )
 		{
 			//The claims for warmstarts and solves are shared. So we want to look back to the last solve's claims, which would be beyond the incremental update and integrate constrained kinematics.
 			return FMath.Max( 0, syncIndex - warmStartLookback );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		int GetPreviousSyncIndexForSolve( int syncIndex, int synchronizedBatchCount )
+		int GetPreviousSyncIndexForSolveInternal( int syncIndex, int synchronizedBatchCount )
 		{
 			return FMath.Max( 0, syncIndex - synchronizedBatchCount );
 		}
@@ -453,7 +453,7 @@ namespace CSPhysics
 		}
 
 		Action<int> solveWorker;
-		void SolveWorker( int workerIndex )
+		void SolveWorkerInternal( int workerIndex )
 		{
 			//The solver has two codepaths: one thread, acting as an orchestrator, and the others, just waiting to be used.
 			//There is no requirement that a worker thread above index 0 actually runs at all for a given dispatch.
@@ -525,21 +525,21 @@ namespace CSPhysics
 					//This ensures that the workers are able to advance to the appropriate stage by examining the sync index snapshot.
 					if ( substepIndex > 0 )
 					{
-						ExecuteMainStage( ref incrementalUpdateStage, workerIndex, incrementalUpdateWorkerStart, ref substepContext.Stages[ 0 ], GetPreviousSyncIndexForIncrementalUpdate( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex );
+						ExecuteMainStageInternal( ref incrementalUpdateStage, workerIndex, incrementalUpdateWorkerStart, ref substepContext.Stages[ 0 ], GetPreviousSyncIndexForIncrementalUpdateInternal( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex );
 					}
 					//Note that we do not invoke velocity integration on the first substep if kinematics do not need velocity integration.
 					++syncIndex;
 					if ( substepIndex > 0 || PoseIntegrator.Callbacks.IntegrateVelocityForKinematics )
 					{
 						integrateConstrainedKinematicsStage.SubstepIndex = substepIndex;
-						ExecuteMainStage( ref integrateConstrainedKinematicsStage, workerIndex, kinematicIntegrationWorkerStart, ref substepContext.Stages[ 1 ], GetPreviousSyncIndexForIntegrateConstrainedKinematics( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex );
+						ExecuteMainStageInternal( ref integrateConstrainedKinematicsStage, workerIndex, kinematicIntegrationWorkerStart, ref substepContext.Stages[ 1 ], GetPreviousSyncIndexForIntegrateConstrainedKinematicsInternal( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex );
 					}
 					warmstartStage.SubstepIndex = substepIndex;
-					var warmStartLookback = GetWarmStartLookback( substepIndex, synchronizedBatchCount );
+					var warmStartLookback = GetWarmStartLookbackInternal( substepIndex, synchronizedBatchCount );
 					for ( int batchIndex = 0; batchIndex < synchronizedBatchCount; ++batchIndex )
 					{
 						++syncIndex;
-						ExecuteMainStage( ref warmstartStage, workerIndex, batchStarts[ batchIndex ], ref substepContext.Stages[ batchIndex + 2 ], GetPreviousSyncIndexForWarmStart( syncIndex, warmStartLookback ), syncIndex );
+						ExecuteMainStageInternal( ref warmstartStage, workerIndex, batchStarts[ batchIndex ], ref substepContext.Stages[ batchIndex + 2 ], GetPreviousSyncIndexForWarmStartInternal( syncIndex, warmStartLookback ), syncIndex );
 					}
 					if ( fallbackExists )
 					{
@@ -567,7 +567,7 @@ namespace CSPhysics
 							//Note that this is using a 'different' stage by index than the worker thread if the iteration index > 1. 
 							//That's totally fine- the warmstart/iteration stages share the same claims buffers per batch. They're redundant for the sake of easier indexing.
 							++syncIndex;
-							ExecuteMainStage( ref solveStage, workerIndex, batchStarts[ batchIndex ], ref substepContext.Stages[ batchIndex + 2 ], GetPreviousSyncIndexForSolve( syncIndex, synchronizedBatchCount ), syncIndex );
+							ExecuteMainStageInternal( ref solveStage, workerIndex, batchStarts[ batchIndex ], ref substepContext.Stages[ batchIndex + 2 ], GetPreviousSyncIndexForSolveInternal( syncIndex, synchronizedBatchCount ), syncIndex );
 						}
 						if ( fallbackExists )
 						{
@@ -631,18 +631,18 @@ namespace CSPhysics
 					switch ( stage.StageType )
 					{
 					case SolverStageType.IncrementalUpdate:
-						ExecuteWorkerStage( ref incrementalUpdateStage, workerIndex, incrementalUpdateWorkerStart, 0, ref stage.Claims, GetPreviousSyncIndexForIncrementalUpdate( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex, ref substepContext.CompletedWorkBlockCount );
+						ExecuteWorkerStageInternal( ref incrementalUpdateStage, workerIndex, incrementalUpdateWorkerStart, 0, ref stage.Claims, GetPreviousSyncIndexForIncrementalUpdateInternal( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex, ref substepContext.CompletedWorkBlockCount );
 						break;
 					case SolverStageType.IntegrateConstrainedKinematics:
 						integrateConstrainedKinematicsStage.SubstepIndex = substepIndex;
-						ExecuteWorkerStage( ref integrateConstrainedKinematicsStage, workerIndex, kinematicIntegrationWorkerStart, 0, ref stage.Claims, GetPreviousSyncIndexForIntegrateConstrainedKinematics( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex, ref substepContext.CompletedWorkBlockCount );
+						ExecuteWorkerStageInternal( ref integrateConstrainedKinematicsStage, workerIndex, kinematicIntegrationWorkerStart, 0, ref stage.Claims, GetPreviousSyncIndexForIntegrateConstrainedKinematicsInternal( substepIndex, syncIndex, maximumSyncStagesPerSubstep ), syncIndex, ref substepContext.CompletedWorkBlockCount );
 						break;
 					case SolverStageType.WarmStart:
 						warmstartStage.SubstepIndex = substepIndex;
-						ExecuteWorkerStage( ref warmstartStage, workerIndex, batchStarts[ stage.BatchIndex ], stage.WorkBlockStartIndex, ref stage.Claims, GetPreviousSyncIndexForWarmStart( syncIndex, GetWarmStartLookback( substepIndex, synchronizedBatchCount ) ), syncIndex, ref substepContext.CompletedWorkBlockCount );
+						ExecuteWorkerStageInternal( ref warmstartStage, workerIndex, batchStarts[ stage.BatchIndex ], stage.WorkBlockStartIndex, ref stage.Claims, GetPreviousSyncIndexForWarmStartInternal( syncIndex, GetWarmStartLookbackInternal( substepIndex, synchronizedBatchCount ) ), syncIndex, ref substepContext.CompletedWorkBlockCount );
 						break;
 					case SolverStageType.Solve:
-						ExecuteWorkerStage( ref solveStage, workerIndex, batchStarts[ stage.BatchIndex ], stage.WorkBlockStartIndex, ref stage.Claims, GetPreviousSyncIndexForSolve( syncIndex, synchronizedBatchCount ), syncIndex, ref substepContext.CompletedWorkBlockCount );
+						ExecuteWorkerStageInternal( ref solveStage, workerIndex, batchStarts[ stage.BatchIndex ], stage.WorkBlockStartIndex, ref stage.Claims, GetPreviousSyncIndexForSolveInternal( syncIndex, synchronizedBatchCount ), syncIndex, ref substepContext.CompletedWorkBlockCount );
 						break;
 					}
 					latestCompletedSyncIndex = syncIndex;
@@ -650,7 +650,7 @@ namespace CSPhysics
 				}
 			}
 		}
-		Buffer<IntegrationWorkBlock> BuildKinematicIntegrationWorkBlocks( int minimumBlockSizeInBundles, int maximumBlockSizeInBundles, int targetBlockCount )
+		Buffer<IntegrationWorkBlock> BuildKinematicIntegrationWorkBlocksInternal( int minimumBlockSizeInBundles, int maximumBlockSizeInBundles, int targetBlockCount )
 		{
 			var bundleCount = BundleIndexing.GetBundleCount( ConstrainedKinematicHandles.Count );
 			if ( bundleCount > 0 )
@@ -787,7 +787,7 @@ namespace CSPhysics
 			pool.Return( ref incrementalUpdateBatchBoundaries ); //TODO: No need to create this in the first place. Doesn't really cost anything, but...
 			substepContext.ConstraintBlocks = constraintBlocks.Span.Slice( constraintBlocks.Count );
 			substepContext.IncrementalUpdateBlocks = incrementalBlocks.Span.Slice( incrementalBlocks.Count );
-			substepContext.KinematicIntegrationBlocks = BuildKinematicIntegrationWorkBlocks( minimumBlockSizeInBundles, maximumBlockSizeInBundles, targetBlocksPerBatch );
+			substepContext.KinematicIntegrationBlocks = BuildKinematicIntegrationWorkBlocksInternal( minimumBlockSizeInBundles, maximumBlockSizeInBundles, targetBlocksPerBatch );
 
 			//Not every batch will actually have work blocks associated with it; the batch compressor could be falling behind, which means older constraints could be at higher batches than they need to be, leaving gaps.
 			//We don't want to include those empty batches as sync points in the solver.
@@ -1041,7 +1041,7 @@ namespace CSPhysics
 			return mergedFlagBundles != 0;
 		}
 
-		void ConstraintIntegrationResponsibilitiesWorker( int workerIndex )
+		void ConstraintIntegrationResponsibilitiesWorkerInternal( int workerIndex )
 		{
 			int jobIndex;
 			while ( ( jobIndex = Interlocked.Increment( ref nextConstraintIntegrationResponsibilityJobIndex ) - 1 ) < integrationResponsibilityPrepassJobs.Count )

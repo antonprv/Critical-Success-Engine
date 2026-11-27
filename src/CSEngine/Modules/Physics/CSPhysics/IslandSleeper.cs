@@ -48,8 +48,8 @@ namespace CSPhysics
 			setIdPool.Take();
 			findIslandsDelegate = FindIslands;
 			gatherDelegate = Gather;
-			typeBatchConstraintRemovalDelegate = TypeBatchConstraintRemoval;
-			executeRemovalWorkDelegate = ExecuteRemovalWork;
+			typeBatchConstraintRemovalDelegate = TypeBatchConstraintRemovalInternal;
+			executeRemovalWorkDelegate = ExecuteRemovalWorkInternal;
 		}
 
 		internal void ReturnSetId( int id )
@@ -389,7 +389,7 @@ namespace CSPhysics
 		int typeBatchConstraintRemovalJobCount;
 		Action<int> typeBatchConstraintRemovalDelegate;
 
-		void TypeBatchConstraintRemoval( int workerIndex )
+		void TypeBatchConstraintRemovalInternal( int workerIndex )
 		{
 			while ( true )
 			{
@@ -506,7 +506,7 @@ namespace CSPhysics
 			}
 		}
 		Action<int> executeRemovalWorkDelegate;
-		void ExecuteRemovalWork( int workerIndex )
+		void ExecuteRemovalWorkInternal( int workerIndex )
 		{
 			while ( true )
 			{
@@ -530,7 +530,7 @@ namespace CSPhysics
 		int scheduleOffset;
 
 		[Conditional( "DEBUG" )]
-		void PrintIsland( ref IslandScaffold island )
+		void PrintIslandInternal( ref IslandScaffold island )
 		{
 			Console.Write( $"{island.BodyIndices.Count} body handles: " );
 			for ( int i = 0; i < island.BodyIndices.Count; ++i )
