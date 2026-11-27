@@ -20,7 +20,7 @@ import {
 	type IPortTarget,
 } from "../../Engine/Diagnostics/DiagnosticsHub";
 import {
-	CheatsChannel, type CheatsMessage,
+	CheatsChannel, type FCheatsMessage,
 } from "../../Engine/Services/CheatsService";
 
 /** What the bridge needs of the page's channels (the engine's ChannelHub). */
@@ -206,7 +206,7 @@ export class DevConsoleBridge {
 	 */
 	public LinkCheats( channels: ICheatChannels ): void {
 		channels.On( CheatsChannel, ( payload ) => {
-			const message = payload as CheatsMessage;
+			const message = payload as FCheatsMessage;
 
 			if ( message.Op === "result" ) {
 				for ( const line of message.Lines ) {

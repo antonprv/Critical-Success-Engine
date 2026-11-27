@@ -14,7 +14,7 @@ interface Channels {
 export const CheatsChannel = "cse.cheats";
 
 /** What goes over CheatsChannel. */
-export type CheatsMessage =
+export type FCheatsMessage =
 	| { Op: "list"; Commands: { Name: string; Help: string; }[]; }
 	| { Op: "run"; Id: number; Name: string; Args: string[]; }
 	| { Op: "result"; Id: number; Lines: string[]; };
@@ -23,7 +23,7 @@ export type CheatsMessage =
  * A cheat's body: the console's arguments in, what it says back out (a line,
  * lines, or nothing).
  */
-export type CheatRun = ( args: string[] ) => string | string[] | void;
+export type FCheatRun = ( args: string[] ) => string | string[] | void;
 
 /**
  * The game's cheats (`god`, `give gold 100`, `ghost`): console commands the
@@ -40,7 +40,7 @@ export type CheatRun = ( args: string[] ) => string | string[] | void;
 export class CheatsService {
 	private readonly _cheats = new Map<
 		string,
-		{ Name: string; Help: string; Run: CheatRun; }
+		{ Name: string; Help: string; Run: FCheatRun; }
 	>();
 
 	public constructor(
@@ -49,7 +49,7 @@ export class CheatsService {
 	) {
 		_channels?.On(
 			CheatsChannel,
-			( payload ) => this.ReceiveInternal( payload as CheatsMessage ),
+			( payload ) => this.ReceiveInternal( payload as FCheatsMessage ),
 		);
 	}
 
@@ -62,7 +62,7 @@ export class CheatsService {
 	 * Adds a cheat (a name already there is replaced); returns the way to take
 	 * it away.
 	 */
-	public Add( name: string, help: string, run: CheatRun ): () => void {
+	public Add( name: string, help: string, run: FCheatRun ): () => void {
 		if ( !this.bIsEnabled ) {
 			return () => undefined;
 		}
@@ -102,7 +102,7 @@ export class CheatsService {
 		}
 	}
 
-	private ReceiveInternal( message: CheatsMessage ): void {
+	private ReceiveInternal( message: FCheatsMessage ): void {
 		if ( message.Op === "run" ) {
 			this._channels!.Post(
 				CheatsChannel,
@@ -128,3 +128,9 @@ export class CheatsService {
 		} );
 	}
 }
+
+/** @deprecated Use FCheatsMessage. */
+export type { FCheatsMessage as CheatsMessage };
+
+/** @deprecated Use FCheatRun. */
+export type { FCheatRun as CheatRun };

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Contract } from "@cse/di";
-import type { PublicOf } from "../../Engine/DI/Contracts";
+import type { TPublicOf } from "../../Engine/DI/Contracts";
 import { MissingModuleMessage } from "../../Engine/Modules/MissingModule";
 import type { PhysicsService } from "../../Engine/Services/PhysicsService";
 
@@ -11,7 +11,7 @@ import type { PhysicsService } from "../../Engine/Services/PhysicsService";
 // them in its game.
 
 /** The simulation: bodies, queries, overlaps (PhysicsService). */
-export type IPhysicsSubsystem = PublicOf<PhysicsService>;
+export type IPhysicsSubsystem = TPublicOf<PhysicsService>;
 export const IPhysicsSubsystem = Contract<IPhysicsSubsystem>(
 	"IPhysicsSubsystem",
 	MissingModuleMessage( "Physics", "IPhysicsSubsystem" ),

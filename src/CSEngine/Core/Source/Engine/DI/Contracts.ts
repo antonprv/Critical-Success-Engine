@@ -22,38 +22,38 @@ import type { SettingsStorage } from "../Storage/SettingsStorage";
 // Contracts.ts (IPhysicsSubsystem, ISdfWorld, IAudioSubsystem).
 
 /** The public members of a class: what an interface of it promises. */
-export type PublicOf<T> = { [K in keyof T]: T[K] };
+export type TPublicOf<T> = { [K in keyof T]: T[K] };
 
 /** The player's input: actions, keys, the pointer (InputService). */
-export type IInputSubsystem = PublicOf<InputService>;
+export type IInputSubsystem = TPublicOf<InputService>;
 export const IInputSubsystem = Contract<IInputSubsystem>( "IInputSubsystem" );
 
 /** The renderer: meshes, the camera, the environment (RenderService). */
-export type IRenderSubsystem = PublicOf<RenderService>;
+export type IRenderSubsystem = TPublicOf<RenderService>;
 export const IRenderSubsystem = Contract<IRenderSubsystem>(
 	"IRenderSubsystem",
 );
 
 /** The page's HUD, toasts, loading screen (UiService). */
-export type IUiSubsystem = PublicOf<UiService>;
+export type IUiSubsystem = TPublicOf<UiService>;
 export const IUiSubsystem = Contract<IUiSubsystem>( "IUiSubsystem" );
 
 /** The game's settings: the engine's and the game's own (SettingsService). */
-export type ISettingsSubsystem = PublicOf<SettingsService>;
+export type ISettingsSubsystem = TPublicOf<SettingsService>;
 export const ISettingsSubsystem = Contract<ISettingsSubsystem>(
 	"ISettingsSubsystem",
 );
 
 /** What the player chose, kept between sessions (SettingsStorage). */
-export type IStorage = PublicOf<SettingsStorage>;
+export type IStorage = TPublicOf<SettingsStorage>;
 export const IStorage = Contract<IStorage>( "IStorage" );
 
 /** The project's data assets (DataAssets). */
-export type IDataAssets = PublicOf<DataAssets>;
+export type IDataAssets = TPublicOf<DataAssets>;
 export const IDataAssets = Contract<IDataAssets>( "IDataAssets" );
 
 /** Scenes: which one is loaded, loading another (SceneManager). */
-export type IScenes = PublicOf<SceneManager>;
+export type IScenes = TPublicOf<SceneManager>;
 export const IScenes = Contract<IScenes>( "IScenes" );
 
 /** Resolves and loads an authored project map on the map worker. */
@@ -61,7 +61,7 @@ export type IMapLoader = Pick<CSMapLoader, "Load">;
 export const IMapLoader = Contract<IMapLoader>( "IMapLoader" );
 
 /** The entities (EntityWorld). */
-export type IWorld = PublicOf<EntityWorld>;
+export type IWorld = TPublicOf<EntityWorld>;
 export const IWorld = Contract<IWorld>( "IWorld" );
 
 /** Frame and step times. */
@@ -69,5 +69,8 @@ export type ITime = FTimeInfo;
 export const ITime = Contract<ITime>( "ITime" );
 
 /** The DataStream: tagged messages, TypeScript and C# alike. */
-export type IDataStream = PublicOf<CSDataStream>;
+export type IDataStream = TPublicOf<CSDataStream>;
 export const IDataStream = Contract<IDataStream>( "IDataStream" );
+
+/** @deprecated Use TPublicOf. */
+export type { TPublicOf as PublicOf };

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Contract } from "@cse/di";
-import type { PublicOf } from "../../Engine/DI/Contracts";
+import type { TPublicOf } from "../../Engine/DI/Contracts";
 import { MissingModuleMessage } from "../../Engine/Modules/MissingModule";
 import type { SdfService } from "../../Engine/Services/SdfService";
 
@@ -11,7 +11,7 @@ import type { SdfService } from "../../Engine/Services/SdfService";
 // them in its game.
 
 /** The scene's SDF world: edits made in play, questions (SdfService). */
-export type ISdfWorld = PublicOf<SdfService>;
+export type ISdfWorld = TPublicOf<SdfService>;
 export const ISdfWorld = Contract<ISdfWorld>(
 	"ISdfWorld",
 	MissingModuleMessage( "Sdf", "ISdfWorld" ),

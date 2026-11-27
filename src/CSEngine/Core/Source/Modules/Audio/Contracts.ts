@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Contract } from "@cse/di";
-import type { PublicOf } from "../../Engine/DI/Contracts";
+import type { TPublicOf } from "../../Engine/DI/Contracts";
 import { MissingModuleMessage } from "../../Engine/Modules/MissingModule";
 import type { AudioService } from "../../Engine/Services/AudioService";
 
@@ -11,7 +11,7 @@ import type { AudioService } from "../../Engine/Services/AudioService";
 // them in its game.
 
 /** Sound (AudioService). */
-export type IAudioSubsystem = PublicOf<AudioService>;
+export type IAudioSubsystem = TPublicOf<AudioService>;
 export const IAudioSubsystem = Contract<IAudioSubsystem>(
 	"IAudioSubsystem",
 	MissingModuleMessage( "Audio", "IAudioSubsystem" ),
