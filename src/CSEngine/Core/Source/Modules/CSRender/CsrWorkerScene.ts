@@ -13,7 +13,7 @@ import {
 } from "@cse/render";
 import { FMath } from "@cse/fastmath";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
-import type { RenderMsg } from "../../Workers/Common/CommonEnums";
+import type { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
 	CameraPose,
 	ProbeLightingSource,
@@ -27,7 +27,7 @@ import { CsrGpuTiming } from "./CsrGpuTiming";
 
 export { CsrRegistry } from "./CsrRegistry";
 
-type Init = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
+type Init = Extract<MainToRenderMessage, { type: ERenderMsg.Init; }>;
 
 type SceneProbeLighting = NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>;
 type LoadedProbeLighting = SceneProbeLighting & {

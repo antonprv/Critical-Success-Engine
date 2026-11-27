@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	GameLogicMsg,
+	EGameLogicMsg,
 	InputEvtType as InputEvt,
 } from "../Common/CommonEnums";
 
@@ -25,7 +25,7 @@ export type InputEvent =
 
 export type MainToGameLogicMessage =
 	| {
-		type: GameLogicMsg.Init;
+		type: EGameLogicMsg.Init;
 		/**
 		 * Where the game's files are (data/*.csedata sit there): the page's
 		 * folder.
@@ -49,13 +49,13 @@ export type MainToGameLogicMessage =
 		/** The SDF worker (SdfClient's messages), if there is one. */
 		sdfPort?: MessagePort;
 	}
-	| { type: GameLogicMsg.Input; event: InputEvent; }
+	| { type: EGameLogicMsg.Input; event: InputEvent; }
 	/** Controls frame-driven hooks only; physics must be stopped separately. */
-	| { type: GameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
+	| { type: EGameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
 	/** Use a new token each time; wait for its physics stop before freezing. */
-	| { type: GameLogicMsg.AwaitPhysicsPause; token: number; }
-	| { type: GameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; }
-	| { type: GameLogicMsg.PrepareForExit; reply: MessagePort; };
+	| { type: EGameLogicMsg.AwaitPhysicsPause; token: number; }
+	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; }
+	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; };
 
 /** Sent once the physics barrier and frame stop have completed. */
 export type GameLogicToMainMessage = {

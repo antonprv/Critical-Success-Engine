@@ -22,9 +22,9 @@ import {
 } from "../Common/EngineConstants";
 import {
 	EUiMsg,
-	RenderMsg,
+	ERenderMsg,
 	PhysicsMsg,
-	GameLogicMsg,
+	EGameLogicMsg,
 	AudioMsg,
 	SdfMsg,
 } from "../Common/CommonEnums";
@@ -184,7 +184,7 @@ export class GameWorkers {
 	): void {
 		const offscreenCanvas = canvas.transferControlToOffscreen();
 		const message: MainToRenderMessage = {
-			type: RenderMsg.Init,
+			type: ERenderMsg.Init,
 			...physicsPort ? { physicsPort } : {},
 			...physicsPort && applyPhysicsPoses
 				? { applyPhysicsPoses: true }
@@ -267,7 +267,7 @@ export class GameWorkers {
 		// the game's files (data assets) sit next to the page
 		const baseUrl = new URL( ".", document.baseURI ).href;
 		const message: MainToGameLogicMessage = {
-			type: GameLogicMsg.Init,
+			type: EGameLogicMsg.Init,
 			renderPort,
 			...physicsPort
 				? { physicsPort, physicsRemote: this._physicsRemote }

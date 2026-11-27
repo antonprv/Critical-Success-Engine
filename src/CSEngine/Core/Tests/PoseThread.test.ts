@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 import {
 	MatchLivePoses, ReadLiveSnapshot,
 } from "../../../CSEditor/Modules/SceneEdit/Source/LivePoses";
-import { GameLogicMsg } from "../Source/Workers/Common/CommonEnums";
+import { EGameLogicMsg } from "../Source/Workers/Common/CommonEnums";
 
 const Here = dirname( fileURLToPath( import.meta.url ) );
 
@@ -188,7 +188,7 @@ function capture( worker: Worker ): Promise<unknown> {
 			resolve( snapshot );
 		} );
 		worker.postMessage( {
-			type: GameLogicMsg.CaptureAuthoredPoses,
+			type: EGameLogicMsg.CaptureAuthoredPoses,
 			reply: channel.port2,
 		}, [channel.port2] );
 	} );

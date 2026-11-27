@@ -52,7 +52,7 @@ import {
 import {
 	PhysOpType,
 	PhysState,
-	RenderMsg,
+	ERenderMsg,
 	RendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -162,7 +162,7 @@ export class Harness {
 
 			if ( message.operation === RendOpType.Sync ) {
 				this.render.Receive(
-					{ type: RenderMsg.SyncAck, token: message.token },
+					{ type: ERenderMsg.SyncAck, token: message.token },
 				);
 			}
 		}
@@ -198,7 +198,7 @@ export class Harness {
 
 	public async BootToScene(): Promise<void> {
 		void this.runtime.Boot();
-		this.render.Receive( { type: RenderMsg.Ready } );
+		this.render.Receive( { type: ERenderMsg.Ready } );
 		this.physics.Receive( { state: PhysState.Ready } );
 		await this.Pump();
 	}

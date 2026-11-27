@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it, vi } from "vitest";
-import { GameLogicMsg, PhysicsMsg } from "../Source/Workers/Common/CommonEnums";
+import { EGameLogicMsg, PhysicsMsg } from "../Source/Workers/Common/CommonEnums";
 import { FramePause } from "../Source/Workers/OrchestratorUtils/FramePause";
 
 class FakeWorker extends EventTarget {
@@ -34,7 +34,7 @@ it(
 
 		expect( control.Pause() ).toBe( first );
 		expect( logic.messages ).toEqual( [
-			{ type: GameLogicMsg.AwaitPhysicsPause, token: 1 },
+			{ type: EGameLogicMsg.AwaitPhysicsPause, token: 1 },
 		] );
 		expect( physics.messages ).toEqual( [
 			{ type: PhysicsMsg.SetRunning, running: false, pauseToken: 1 },
@@ -60,7 +60,7 @@ it(
 		control.Resume();
 		expect( onPaused.mock.calls ).toEqual( [[true], [false]] );
 		expect( logic.messages.at( -1 ) ).toEqual( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		expect( physics.messages.at( -1 ) ).toEqual( {
 			type: PhysicsMsg.SetRunning, running: true,
@@ -106,7 +106,7 @@ it(
 			await vi.advanceTimersByTimeAsync( 10000 );
 			await rejected;
 			expect( logic.messages.at( -1 ) ).toEqual( {
-				type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+				type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 			} );
 			expect( physics.messages.at( -1 ) ).toEqual( {
 				type: PhysicsMsg.SetRunning, running: true,
@@ -212,7 +212,7 @@ it( "keeps committed pauses and closed controls idempotent", async () => {
 	await paused;
 	await control.Pause();
 	expect( logic.messages )
-		.toEqual( [{ type: GameLogicMsg.AwaitPhysicsPause, token: 1 }] );
+		.toEqual( [{ type: EGameLogicMsg.AwaitPhysicsPause, token: 1 }] );
 	expect( onPaused ).toHaveBeenCalledExactlyOnceWith( true );
 	control.Dispose();
 	control.Dispose();
@@ -269,7 +269,7 @@ it(
 				expect( sendLogic )
 					.toHaveBeenLastCalledWith(
 						{
-							type: GameLogicMsg.SetFrameUpdatesPaused,
+							type: EGameLogicMsg.SetFrameUpdatesPaused,
 							paused: false,
 						},
 					);

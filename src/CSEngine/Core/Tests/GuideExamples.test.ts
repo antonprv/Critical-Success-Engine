@@ -34,7 +34,7 @@ import {
 } from "../Source/Examples/PlayerExamples";
 import {
 	PhysOpType,
-	RenderMsg,
+	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { Harness } from "./Harness";
@@ -113,11 +113,11 @@ describe( "guide 03: components", () => {
 			harness.runtime.HandleInput( { kind: 3, button: 0 } );
 			// click handled; entity spawned
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			// its Awake/Start ran at the start of this frame
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 2 },
+				{ type: ERenderMsg.FrameRequest, frameId: 2 },
 			);
 
 			const ball = harness.runtime.Context.World.FindByName(
@@ -231,7 +231,7 @@ describe( "guide 04: physics", () => {
 			} ) );
 			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 
 			const hud = ( harness.UiMessages( EUiMsg.Hud ) as unknown as {

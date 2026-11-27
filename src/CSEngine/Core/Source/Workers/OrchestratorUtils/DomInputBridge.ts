@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { GameLogicMsg, InputEvtType, RenderMsg } from "../Common/CommonEnums";
+import { EGameLogicMsg, InputEvtType, ERenderMsg } from "../Common/CommonEnums";
 import type {
 	InputEvent,
 	MainToGameLogicMessage,
@@ -51,7 +51,7 @@ export class DomInputBridge {
 	private WireResizeInternal(): void {
 		window.addEventListener( "resize", () => {
 			const message: MainToRenderMessage = {
-				type: RenderMsg.Resize,
+				type: ERenderMsg.Resize,
 				width: this._canvas.clientWidth,
 				height: this._canvas.clientHeight,
 				devicePixelRatio: window.devicePixelRatio,
@@ -203,7 +203,7 @@ export class DomInputBridge {
 
 	private SendInputInternal( event: InputEvent ): void {
 		const message: MainToGameLogicMessage = {
-			type: GameLogicMsg.Input,
+			type: EGameLogicMsg.Input,
 			event,
 		};
 		this._workers.GameLogicWorker.postMessage( message );

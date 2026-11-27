@@ -4,7 +4,7 @@
 import { vi } from "vitest";
 import type { RendererLike } from "@cse/render";
 import type { CsrWorkerScene } from "../Source/Modules/CSRender/CsrWorkerScene";
-import { RenderMsg } from "../Source/Workers/Common/CommonEnums";
+import { ERenderMsg } from "../Source/Workers/Common/CommonEnums";
 
 /**
  * three.js's renderer stood in for, on a WebGL2 context whose fences the test
@@ -36,7 +36,7 @@ export function Three() {
 }
 
 export const Init = ( more: Record<string, unknown> = {} ) => ( {
-	type: RenderMsg.Init,
+	type: ERenderMsg.Init,
 	// (a WebGL2 context, as a browser without WebGPU has)
 	canvas: {
 		width: 1600,

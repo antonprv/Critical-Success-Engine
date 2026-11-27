@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { RenderMsg } from "../../Workers/Common/CommonEnums";
+import { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type { RenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { RenderService } from "../Services/RenderService";
 import type { GameFrameLoop } from "./GameFrameLoop";
@@ -16,10 +16,10 @@ export function DispatchGameRenderMessage(
 	frameLoop: Pick<GameFrameLoop, "OnFrameRequest">,
 ): void {
 	switch ( message.type ) {
-		case RenderMsg.Ready:
+		case ERenderMsg.Ready:
 			startup.RenderReady();
 			break;
-		case RenderMsg.FrameRequest:
+		case ERenderMsg.FrameRequest:
 			if ( message.physicsBindingBuffers ) {
 				render.ReturnPhysicsBindingBuffers(
 					message.physicsBindingBuffers,
@@ -32,10 +32,10 @@ export function DispatchGameRenderMessage(
 				message.frameId, message.physicsEpoch,
 			);
 			break;
-		case RenderMsg.SyncAck:
+		case ERenderMsg.SyncAck:
 			render.AcknowledgeSync( message.token );
 			break;
-		case RenderMsg.AssetLoaded:
+		case ERenderMsg.AssetLoaded:
 			break;
 	}
 }

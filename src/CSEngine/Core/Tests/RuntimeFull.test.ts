@@ -13,12 +13,12 @@ import {
 } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
-	GameLogicMsg,
+	EGameLogicMsg,
 	InputEvtType,
 	EMenuMode,
 	PhysOpType,
 	PhysState,
-	RenderMsg,
+	ERenderMsg,
 	RendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -56,14 +56,14 @@ describe( "GameLogicRuntime - the corners", () => {
 
 			harness.runtime.HandleMainMessage(
 				{
-					type: GameLogicMsg.Input,
+					type: EGameLogicMsg.Input,
 					event: { kind: InputEvtType.KeyDown, code: "KeyW" },
 				},
 			);
 			expect( harness.runtime.Context.Input.IsKeyDown( "KeyW" ) )
 				.toBe( true );
 			harness.runtime.HandleMainMessage(
-				{ type: GameLogicMsg.Init } as never,
+				{ type: EGameLogicMsg.Init } as never,
 			);
 			expect( harness.runtime.Context.Input.IsKeyDown( "KeyW" ) )
 				.toBe( true );
@@ -86,7 +86,7 @@ describe( "GameLogicRuntime - the corners", () => {
 		await harness.BootToScene();
 		expect(
 			() => harness.render.Receive(
-				{ type: RenderMsg.AssetLoaded, entityId: 1 },
+				{ type: ERenderMsg.AssetLoaded, entityId: 1 },
 			),
 		).not.toThrow();
 	} );
@@ -126,7 +126,7 @@ describe( "GameLogicRuntime - the corners", () => {
 					.map( ( m ) => m["label"] ),
 			).toEqual( ["Starting renderer…"] );
 
-			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.render.Receive( { type: ERenderMsg.Ready } );
 			await tick();
 			expect(
 				messages( harness.ui, EUiMsg.LoadProgress ).at( -1 )!["label"],
@@ -150,7 +150,7 @@ describe( "GameLogicRuntime - the corners", () => {
 				new SceneRegistry().Register( Scene( "a" ) ),
 			);
 			const boot = harness.runtime.Boot();
-			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.render.Receive( { type: ERenderMsg.Ready } );
 			await vi.advanceTimersByTimeAsync( 30_000 );
 			// physics never answers the reset either
 			await vi.advanceTimersByTimeAsync( 15_000 );
@@ -169,7 +169,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			new SceneRegistry().Register( Scene( "a" ) ),
 		);
 		const boot = harness.runtime.Boot();
-		harness.render.Receive( { type: RenderMsg.Ready } );
+		harness.render.Receive( { type: ERenderMsg.Ready } );
 		harness.physics.Receive( { state: PhysState.Failed, message: "404" } );
 		await harness.Pump();
 		await boot;
@@ -247,7 +247,7 @@ describe( "GameLogicRuntime - the corners", () => {
 
 			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "b" } );
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 41 },
+				{ type: ERenderMsg.FrameRequest, frameId: 41 },
 			);
 			const frame = harness.render.sent.find(
 				( m ) => ( m as {
@@ -276,7 +276,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			harness.ClearSent();
 
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 7 },
+				{ type: ERenderMsg.FrameRequest, frameId: 7 },
 			);
 			expect( harness.render.sent[0] )
 				.toMatchObject(
@@ -344,7 +344,7 @@ describe( "SceneManager - an SDF scene", () => {
 
 			// frames while loading: the SDF worker meshes around the start
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			expect( sdfSent( harness ).at( -1 ) )
 				.toMatchObject( { Type: "tick", Focus: [ 1, 2, 3 ] } );
@@ -401,7 +401,7 @@ describe( "SceneManager - an SDF scene", () => {
 			new SceneRegistry().Register( SdfScene( [Ent( "A", [] )] ) ),
 		);
 		const boot = harness.runtime.Boot();
-		harness.render.Receive( { type: RenderMsg.Ready } );
+		harness.render.Receive( { type: ERenderMsg.Ready } );
 		harness.physics.Receive( { state: PhysState.Ready } );
 		for ( let i = 0; i < 10; i++ ) {
 			await vi.advanceTimersByTimeAsync( 0 );
@@ -435,7 +435,7 @@ describe( "SceneManager - an SDF scene", () => {
 		);
 		const boot = harness.runtime.Boot();
 
-		harness.render.Receive( { type: RenderMsg.Ready } );
+		harness.render.Receive( { type: ERenderMsg.Ready } );
 		harness.physics.Receive( { state: PhysState.Ready } );
 		for ( let i = 0; i < 10; i++ ) {
 			await vi.advanceTimersByTimeAsync( 0 );
@@ -464,7 +464,7 @@ describe( "SceneManager - an SDF scene", () => {
 			);
 			const boot = harness.runtime.Boot();
 
-			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.render.Receive( { type: ERenderMsg.Ready } );
 			harness.physics.Receive( { state: PhysState.Ready } );
 			for ( let i = 0; i < 10; i++ ) {
 				await vi.advanceTimersByTimeAsync( 0 );
@@ -536,7 +536,7 @@ describe( "SceneManager - the corners", () => {
 
 		const reply = { postMessage: vi.fn(), close: vi.fn() };
 		const request = {
-			type: GameLogicMsg.CaptureAuthoredPoses,
+			type: EGameLogicMsg.CaptureAuthoredPoses,
 			reply: reply as unknown as MessagePort,
 		} as const;
 
@@ -604,7 +604,7 @@ describe( "SceneManager - the corners", () => {
 		expect( harness.runtime.Context.World.FindByName( "B" ) ).toBeDefined();
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
 		expect( messages( harness.ui, EUiMsg.LoadFinished ) ).toHaveLength( 0 );
-		harness.render.Receive( { type: RenderMsg.SyncAck, token: shaderSync!.token } );
+		harness.render.Receive( { type: ERenderMsg.SyncAck, token: shaderSync!.token } );
 		await loading;
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
 		expect( messages( harness.ui, EUiMsg.LoadFinished ) ).toHaveLength( 1 );
@@ -647,7 +647,7 @@ describe( "SceneManager - the corners", () => {
 				new SceneRegistry().Register( Scene( "a" ) ),
 			);
 			const boot = harness.runtime.Boot();
-			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.render.Receive( { type: ERenderMsg.Ready } );
 			harness.physics.Receive( { state: PhysState.Ready } );
 			// nobody acks the reset
 			await vi.advanceTimersByTimeAsync( 10_000 );

@@ -34,7 +34,7 @@ import {
 import { Harness, tick } from "./Harness";
 import {
 	PhysOpType,
-	RenderMsg,
+	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 
@@ -143,7 +143,7 @@ describe( "recipes (guide 08)", () => {
 						( resolve ) => setTimeout( resolve, 15 ),
 					);
 					harness.render.Receive(
-						{ type: RenderMsg.FrameRequest, frameId: i },
+						{ type: ERenderMsg.FrameRequest, frameId: i },
 					);
 				}
 				expect( crates().length ).toBeGreaterThan( 0 );
@@ -356,13 +356,13 @@ describe( "recipes (guide 08)", () => {
 
 			harness.runtime.HandleInput( { kind: 0, code: "ShiftLeft" } );
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			expect( mover.Profile!.MaxSpeed ).toBeCloseTo( normal * 2 );
 
 			harness.runtime.HandleInput( { kind: 1, code: "ShiftLeft" } );
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 2 },
+				{ type: ERenderMsg.FrameRequest, frameId: 2 },
 			);
 			expect( mover.Profile!.MaxSpeed ).toBeCloseTo( normal );
 		} );

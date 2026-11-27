@@ -23,7 +23,7 @@ import {
 import type {
 	GameLogicToMainMessage, MainToGameLogicMessage,
 } from "./Protocol/GameLogicProtocol";
-import { GameLogicMsg } from "./Common/CommonEnums";
+import { EGameLogicMsg } from "./Common/CommonEnums";
 import { WorkerScope } from "./Common/WorkerScope";
 
 /**
@@ -88,7 +88,7 @@ self.addEventListener(
 	( event: MessageEvent<MainToGameLogicMessage> ) => {
 		const message = event.data;
 
-		if ( message.type === GameLogicMsg.Init ) {
+		if ( message.type === EGameLogicMsg.Init ) {
 			waiting = [];
 			boot = Promise.resolve( started ).then( async ( engine ) => {
 			// The project's data assets sit next to the page: fetch them all
@@ -179,7 +179,7 @@ self.addEventListener(
 					"[GameLogicWorker] boot failed:",
 				),
 			);
-		} else if ( message.type === GameLogicMsg.PrepareForExit ) {
+		} else if ( message.type === EGameLogicMsg.PrepareForExit ) {
 			exitPreparation ??= ( boot
 				?? Promise.reject( new Error( "Game has not started" ) ) )
 				.then( () => modules.PrepareForExit() ).finally( () => {

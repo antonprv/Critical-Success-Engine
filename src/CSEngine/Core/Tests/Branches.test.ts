@@ -22,7 +22,7 @@ import {
 	PhysOpType as Op,
 	PhysShape,
 	PhysState,
-	RenderMsg,
+	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -109,7 +109,7 @@ describe( "GameLogicRuntime boot order", () => {
 					{ id: "a", name: "a", description: "", entities: [] },
 				),
 			);
-			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.render.Receive( { type: ERenderMsg.Ready } );
 			harness.physics.Receive( { state: PhysState.Ready } );
 			const boot = harness.runtime.Boot();
 			await harness.Pump();
@@ -131,7 +131,7 @@ describe( "GameLogicRuntime start scene", () => {
 				),
 		);
 		harness.runtime.StartScene = start;
-		harness.render.Receive( { type: RenderMsg.Ready } );
+		harness.render.Receive( { type: ERenderMsg.Ready } );
 		harness.physics.Receive( { state: PhysState.Ready } );
 		const boot = harness.runtime.Boot();
 		await harness.Pump();

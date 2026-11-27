@@ -7,7 +7,7 @@ import type { CsSdfRenderReceiver } from "@cse/sdf/csr";
 import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { Logger } from "../Logging/Logger";
-import { RenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
+import { ERenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
@@ -102,25 +102,25 @@ self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 	const message = event.data;
 
 	switch ( message.type ) {
-		case RenderMsg.Init:
+		case ERenderMsg.Init:
 			void Init( message ).catch( ( error: Error ) => Logger.LogError(
 				`[RenderWorker] the renderer did not start: ${ error.message }`,
 			) );
 			break;
-		case RenderMsg.Resize:
+		case ERenderMsg.Resize:
 			Backend( () => renderScene?.Resize(
 				message.width,
 				message.height,
 				message.devicePixelRatio,
 			) );
 			break;
-		case RenderMsg.SetInspectorVisible:
+		case ERenderMsg.SetInspectorVisible:
 			// an inspector needs `document`, which a worker doesn't have
 			break;
 	}
 };
 
-type InitMessage = Extract<MainToRenderMessage, { type: RenderMsg.Init; }>;
+type InitMessage = Extract<MainToRenderMessage, { type: ERenderMsg.Init; }>;
 
 /** CSRender, its entities and the SDF world's chunks. */
 async function Csr(
@@ -200,7 +200,7 @@ async function Init( message: InitMessage ): Promise<void> {
 	): void => gameLogicPort.postMessage( reply, transfer );
 
 	registry.OnGltfLoaded = ( entityId ) => Post(
-		{ type: RenderMsg.AssetLoaded, entityId },
+		{ type: ERenderMsg.AssetLoaded, entityId },
 	);
 	gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToRenderMessage> ) => {
 		HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
@@ -236,7 +236,7 @@ async function Init( message: InitMessage ): Promise<void> {
 		}
 		scene.SetFrameLimit( frameLimit.VSync, frameLimit.MaxFps );
 	} );
-	Post( { type: RenderMsg.Ready } );
+	Post( { type: ERenderMsg.Ready } );
 }
 
 /**
@@ -284,7 +284,7 @@ function PostFrameRequest(
 	const buffers = returning;
 	const lease = snapshots?.Retain( frameId );
 	const request: RenderToGameLogicMessage = {
-		type: RenderMsg.FrameRequest,
+		type: ERenderMsg.FrameRequest,
 		frameId,
 		time: performance.now(),
 		buffers,
@@ -420,7 +420,7 @@ function HandleGameLogicMessage(
 			break;
 		case RendOp.Sync: {
 			const ack = (): void => Post( {
-				type: RenderMsg.SyncAck,
+				type: ERenderMsg.SyncAck,
 				token: message.token,
 			} );
 

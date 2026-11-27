@@ -13,10 +13,10 @@ import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	AudioMsg,
-	GameLogicMsg,
+	EGameLogicMsg,
 	PhysicsMsg,
 	PhysState,
-	RenderMsg,
+	ERenderMsg,
 	RendOpType,
 	SdfMsg,
 	SoundAction,
@@ -214,7 +214,7 @@ describe( "GameLogicWorker", () => {
 			// Import starts async module loads. Finish boot before the next
 			// test resets the module cache beneath those dynamic imports.
 			fakeSelf.Send( {
-				type: GameLogicMsg.Init,
+				type: EGameLogicMsg.Init,
 				renderPort: new FakePort(),
 				physicsPort: new FakePort(),
 				audioPort: new FakePort(),
@@ -259,7 +259,7 @@ describe( "GameLogicWorker", () => {
 		await import( "../Source/Workers/GameLogicWorker" );
 		const requestExit = () => {
 			const reply = { postMessage: vi.fn(), close: vi.fn() };
-			fakeSelf.Send( { type: GameLogicMsg.PrepareForExit, reply } );
+			fakeSelf.Send( { type: EGameLogicMsg.PrepareForExit, reply } );
 			return reply;
 		};
 		const early = requestExit();
@@ -268,7 +268,7 @@ describe( "GameLogicWorker", () => {
 		expect( prepare ).not.toHaveBeenCalled();
 
 		fakeSelf.Send( {
-			type: GameLogicMsg.Init, renderPort: new FakePort(), uiPort: new FakePort(),
+			type: EGameLogicMsg.Init, renderPort: new FakePort(), uiPort: new FakePort(),
 		} );
 		await vi.waitFor( () => expect( boot ).toHaveBeenCalledOnce() );
 		const first = requestExit();
@@ -295,7 +295,7 @@ describe( "GameLogicWorker", () => {
 		await import( "../Source/Workers/GameLogicWorker" );
 		const sdfPort = new FakePort();
 		fakeSelf.Send( {
-			type: GameLogicMsg.Init,
+			type: EGameLogicMsg.Init,
 			renderPort: new FakePort(),
 			physicsPort: new FakePort(),
 			audioPort: new FakePort(),
@@ -310,7 +310,7 @@ describe( "GameLogicWorker", () => {
 		const instances = MockRuntime();
 		await import( "../Source/Workers/GameLogicWorker" );
 		fakeSelf.Send( {
-			type: GameLogicMsg.Init,
+			type: EGameLogicMsg.Init,
 			renderPort: new FakePort(),
 			uiPort: new FakePort(),
 		} );
@@ -324,7 +324,7 @@ describe( "GameLogicWorker", () => {
 		await import( "../Source/Workers/GameLogicWorker" );
 		const ports = { renderPort: new FakePort(), physicsPort: new FakePort(), audioPort: new FakePort(), uiPort: new FakePort() };
 		// (the desktop's native physics: in another process, copied to)
-		fakeSelf.Send( { type: GameLogicMsg.Init, ...ports, physicsRemote: true, startScene: "coins" } );
+		fakeSelf.Send( { type: EGameLogicMsg.Init, ...ports, physicsRemote: true, startScene: "coins" } );
 		await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 		expect( ( instances[0] as unknown as { StartScene: string | null; } ).StartScene ).toBe( "coins" );
 		expect( instances[0]!.ports ).toMatchObject( { physicsRemote: true } );
@@ -337,7 +337,7 @@ describe( "GameLogicWorker", () => {
 			const instances = MockRuntime();
 			await import( "../Source/Workers/GameLogicWorker" );
 			// before init: dropped
-			fakeSelf.Send( { type: GameLogicMsg.Input, event: {} } );
+			fakeSelf.Send( { type: EGameLogicMsg.Input, event: {} } );
 
 			const ports = {
 				renderPort: new FakePort(),
@@ -345,10 +345,10 @@ describe( "GameLogicWorker", () => {
 				audioPort: new FakePort(),
 				uiPort: new FakePort(),
 			};
-			fakeSelf.Send( { type: GameLogicMsg.Init, ...ports } );
+			fakeSelf.Send( { type: EGameLogicMsg.Init, ...ports } );
 			// while the modules load: queued
 			fakeSelf.Send(
-				{ type: GameLogicMsg.Input, event: { kind: 1, code: "KeyA" } },
+				{ type: EGameLogicMsg.Input, event: { kind: 1, code: "KeyA" } },
 			);
 			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ), { timeout: 30_000 } );
 			expect( instances[0]!.ports )
@@ -381,14 +381,14 @@ describe( "GameLogicWorker", () => {
 				.toEqual(
 					[
 						{
-							type: GameLogicMsg.Input,
+							type: EGameLogicMsg.Input,
 							event: { kind: 1, code: "KeyA" },
 						},
 					],
 				);
 
 			fakeSelf.Send(
-				{ type: GameLogicMsg.Input, event: { kind: 1, code: "KeyW" } },
+				{ type: EGameLogicMsg.Input, event: { kind: 1, code: "KeyW" } },
 			);
 			expect( instances[0]!.handled ).toHaveLength( 2 );
 		},
@@ -400,7 +400,7 @@ describe( "GameLogicWorker", () => {
 		await import( "../Source/Workers/GameLogicWorker" );
 		fakeSelf.Send(
 			{
-				type: GameLogicMsg.Init,
+				type: EGameLogicMsg.Init,
 				renderPort: new FakePort(),
 				physicsPort: new FakePort(),
 				audioPort: new FakePort(),
@@ -459,7 +459,7 @@ describe( "GameLogicWorker", () => {
 				expect.arrayContaining( ["FixedCamera", "StrategyCamera", "Coin"] ),
 			);
 			fakeSelf.Send( {
-				type: GameLogicMsg.Init,
+				type: EGameLogicMsg.Init,
 				renderPort: new FakePort(),
 				physicsPort: new FakePort(),
 				uiPort: new FakePort(),
@@ -483,7 +483,7 @@ describe( "GameLogicWorker", () => {
 			await import( "../Source/Workers/GameLogicWorker" );
 			fakeSelf.Send(
 				{
-					type: GameLogicMsg.Init,
+					type: EGameLogicMsg.Init,
 					renderPort: new FakePort(),
 					physicsPort: new FakePort(),
 					audioPort: new FakePort(),
@@ -523,7 +523,7 @@ describe( "GameLogicWorker", () => {
 			await import( "../Source/Workers/GameLogicWorker" );
 			fakeSelf.Send(
 				{
-					type: GameLogicMsg.Init,
+					type: EGameLogicMsg.Init,
 					renderPort: new FakePort(),
 					physicsPort: new FakePort(),
 					audioPort: new FakePort(),
@@ -630,7 +630,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 		} ) );
 		await import( "../Source/Workers/GameLogicWorker" );
 		fakeSelf.Send( {
-			type: GameLogicMsg.Init,
+			type: EGameLogicMsg.Init,
 			renderPort: new FakePort(),
 			physicsPort: new FakePort(),
 			audioPort: new FakePort(),
@@ -661,7 +661,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 		} ) );
 		await import( "../Source/Workers/GameLogicWorker" );
 		fakeSelf.Send( {
-			type: GameLogicMsg.Init,
+			type: EGameLogicMsg.Init,
 			renderPort: new FakePort(),
 			physicsPort: new FakePort(),
 			audioPort: new FakePort(),
@@ -687,7 +687,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 		} ) );
 		await import( "../Source/Workers/GameLogicWorker" );
 		fakeSelf.Send( {
-			type: GameLogicMsg.Init,
+			type: EGameLogicMsg.Init,
 			renderPort: new FakePort(),
 			physicsPort: new FakePort(),
 			uiPort: new FakePort(),
@@ -1563,8 +1563,8 @@ describe( "RenderWorker", () => {
 	async function Init( fields: Record<string, unknown> = {} ): Promise<FakePort> {
 		const gameLogicPort = ( fields["gameLogicPort"] as FakePort | undefined ) ?? new FakePort();
 
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, devMode: false, width: 1, height: 1, devicePixelRatio: 1, ...fields, gameLogicPort } );
-		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.Ready } ) );
+		fakeSelf.Send( { type: ERenderMsg.Init, canvas: {}, devMode: false, width: 1, height: 1, devicePixelRatio: 1, ...fields, gameLogicPort } );
+		await vi.waitFor( () => expect( gameLogicPort.sent ).toContainEqual( { type: ERenderMsg.Ready } ) );
 		return gameLogicPort;
 	}
 
@@ -1698,14 +1698,14 @@ describe( "RenderWorker", () => {
 		port.Receive( { operation: RendOpType.Sync, token: 81, shaders: true } );
 		await flush();
 		expect( scene.Warm ).toHaveBeenCalledOnce();
-		expect( port.sent ).not.toContainEqual( { type: RenderMsg.SyncAck, token: 81 } );
+		expect( port.sent ).not.toContainEqual( { type: ERenderMsg.SyncAck, token: 81 } );
 		finish();
 		await flush();
-		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 81 } );
+		expect( port.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 81 } );
 		scene.Warm.mockRejectedValueOnce( new Error( "temporary compile failure" ) );
 		port.Receive( { operation: RendOpType.Sync, token: 82, shaders: true } );
 		await flush();
-		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 82 } );
+		expect( port.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 82 } );
 	} );
 
 	it( "takes the console's frame limits and reports what the GPU holds", async () => {
@@ -1761,12 +1761,12 @@ describe( "RenderWorker", () => {
 	it( "a resize before init is ignored; after init it reaches the scene; the inspector toggle is a no-op", async () => {
 		const { scene } = await Start();
 
-		fakeSelf.Send( { type: RenderMsg.Resize, width: 1, height: 1, devicePixelRatio: 1 } );
+		fakeSelf.Send( { type: ERenderMsg.Resize, width: 1, height: 1, devicePixelRatio: 1 } );
 		expect( scene.Resize ).not.toHaveBeenCalled();
 		await Init( { width: 800, height: 600, devicePixelRatio: 2 } );
-		fakeSelf.Send( { type: RenderMsg.Resize, width: 640, height: 480, devicePixelRatio: 1 } );
+		fakeSelf.Send( { type: ERenderMsg.Resize, width: 640, height: 480, devicePixelRatio: 1 } );
 		expect( scene.Resize ).toHaveBeenCalledWith( 640, 480, 1 );
-		expect( () => fakeSelf.Send( { type: RenderMsg.SetInspectorVisible, visible: true } ) ).not.toThrow();
+		expect( () => fakeSelf.Send( { type: ERenderMsg.SetInspectorVisible, visible: true } ) ).not.toThrow();
 		// the perf harness reads the render thread's samples and GPU here
 		const probe = ( globalThis as unknown as {
 			__csePerf: { Thread: string; Take(): unknown; Info(): unknown; };
@@ -1786,7 +1786,7 @@ describe( "RenderWorker", () => {
 		scene.loop!();
 		// a third display frame while two requests are still out: no new request
 		scene.loop!();
-		const requests = ( port.sent as { type: RenderMsg; frameId?: number; }[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest );
+		const requests = ( port.sent as { type: ERenderMsg; frameId?: number; }[] ).filter( ( m ) => m.type === ERenderMsg.FrameRequest );
 
 		expect( requests.map( ( r ) => r.frameId ) ).toEqual( [ 1, 2 ] );
 	} );
@@ -1801,8 +1801,8 @@ describe( "RenderWorker", () => {
 	it( "uncapped keeps a single unanswered game frame", async () => {
 		const { scene } = await Start();
 		const port = await Init( { uncapped: true } );
-		const ids = (): Array<number | undefined> => ( port.sent as Array<{ type: RenderMsg; frameId?: number; }> )
-			.filter( ( message ) => message.type === RenderMsg.FrameRequest )
+		const ids = (): Array<number | undefined> => ( port.sent as Array<{ type: ERenderMsg; frameId?: number; }> )
+			.filter( ( message ) => message.type === ERenderMsg.FrameRequest )
 			.map( ( message ) => message.frameId );
 
 		scene.GpuInfo = { uncappedPacing: "uncapped" };
@@ -1832,7 +1832,7 @@ describe( "RenderWorker", () => {
 		const poses = registry.ApplyTransformBatch.mock.calls[0]![0] as Float64Array;
 		expect( Array.from( poses.slice( 0, 8 ) ) ).toEqual( [5, 1, -3, 2, 0, 0, q, q] );
 		expect( scene.PoseCamera ).toHaveBeenCalledWith( { transform: [4, -6, 5, 0, 0, q, q], fov: 0.8 } );
-		expect( ( port.sent as { type: RenderMsg; }[] ).filter( ( m ) => m.type === RenderMsg.FrameRequest ) ).toHaveLength( 3 );
+		expect( ( port.sent as { type: ERenderMsg; }[] ).filter( ( m ) => m.type === ERenderMsg.FrameRequest ) ).toHaveLength( 3 );
 		// no camera in this scene
 		const without = Float64Array.of( 5, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ).buffer;
 
@@ -1863,7 +1863,7 @@ describe( "RenderWorker", () => {
 		expect( registry.SetColor ).toHaveBeenCalledWith( 1, [ 0, 1, 0 ] );
 		expect( registry.Remove ).toHaveBeenCalledWith( 1 );
 		expect( scene.SetClearColor ).toHaveBeenCalledWith( 0.1, 0.2, 0.3 );
-		expect( port.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 9 } );
+		expect( port.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 9 } );
 	} );
 
 	it( "a frame's poses go in as it comes (a newer one has only what changed again), its buffer goes back with the next request; clearing the scene drops what was not shown; a glTF arrival is reported", async () => {
@@ -1884,7 +1884,7 @@ describe( "RenderWorker", () => {
 		port.sent.length = 0;
 		scene.loop!();
 		expect( scene.loopResults.at( -1 ) ).toBe( true );
-		expect( port.sent ).toEqual( [ expect.objectContaining( { type: RenderMsg.FrameRequest, buffers: [ first, second, still ] } ) ] );
+		expect( port.sent ).toEqual( [ expect.objectContaining( { type: ERenderMsg.FrameRequest, buffers: [ first, second, still ] } ) ] );
 		// an empty frame: nothing applied, nothing to give back
 		port.Receive( { operation: RendOpType.Frame, frameId: 4, buffer: new ArrayBuffer( 0 ), entityCount: 0,
 			physicsEpoch: 1 } );
@@ -1894,7 +1894,7 @@ describe( "RenderWorker", () => {
 		expect( scene.loopResults.at( -1 ) ).toBe( false );
 		expect( registry.Clear ).toHaveBeenCalled();
 		registry.OnGltfLoaded!( 42 );
-		expect( port.sent ).toContainEqual( { type: RenderMsg.AssetLoaded, entityId: 42 } );
+		expect( port.sent ).toContainEqual( { type: ERenderMsg.AssetLoaded, entityId: 42 } );
 	} );
 
 	it( "says so when CSRender can't start", async () => {
@@ -1903,7 +1903,7 @@ describe( "RenderWorker", () => {
 		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
 
 		create.mockRejectedValueOnce( new Error( "no GPU" ) );
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1 } );
+		fakeSelf.Send( { type: ERenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1 } );
 		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith( "[RenderWorker] the renderer did not start: no GPU" ) );
 	} );
 
@@ -1913,7 +1913,7 @@ describe( "RenderWorker", () => {
 		const errors = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
 
 		await import( "../Source/Workers/RenderWorker" );
-		fakeSelf.Send( { type: RenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1 } );
+		fakeSelf.Send( { type: ERenderMsg.Init, canvas: {}, gameLogicPort: new FakePort(), devMode: false, width: 1, height: 1, devicePixelRatio: 1 } );
 		await vi.waitFor( () => expect( errors ).toHaveBeenCalledWith( "[RenderWorker] the renderer did not start: the build has no renderer (the CSRender module)" ) );
 	} );
 
@@ -1979,11 +1979,11 @@ describe( "RenderWorker", () => {
 		gameLogicPort.Receive( { operation: RendOpType.Sync, token: 44, shaders: true } );
 		await flush();
 		expect( warm ).toHaveBeenCalledOnce();
-		expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 44 } );
+		expect( gameLogicPort.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 44 } );
 		warm.mockRejectedValueOnce( new Error( "compiler unavailable" ) );
 		gameLogicPort.Receive( { operation: RendOpType.Sync, token: 45, shaders: true } );
 		await flush();
-		expect( gameLogicPort.sent ).toContainEqual( { type: RenderMsg.SyncAck, token: 45 } );
+		expect( gameLogicPort.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 45 } );
 		// the page says nothing of shadows: on; no occlusion, as it asks
 		await Init( { sdfPort: new FakePort(), sdfOcclusion: false } );
 		expect( options[3] ).toEqual( { Basis: "blender", Shadows: true, Occlusion: false, Compile: expect.any( Function ), OnImpact: expect.any( Function ) } );

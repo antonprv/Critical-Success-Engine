@@ -19,6 +19,20 @@ const scenes = [
 	{ id: "b", name: "B", description: "" },
 ];
 
+it( "exports canonical render and game logic worker enums", () => {
+	expect( CommonEnums ).toHaveProperty( "ERenderMsg.Init", 0 );
+	expect( CommonEnums ).toHaveProperty( "ERenderMsg.SyncAck", 6 );
+	expect( CommonEnums ).toHaveProperty( "EGameLogicMsg.Init", 0 );
+	expect( CommonEnums ).toHaveProperty( "EGameLogicMsg.PrepareForExit", 5 );
+	for ( const [api, current, legacy] of [
+		[CommonEnums, "ERenderMsg", "RenderMsg"],
+		[CommonEnums, "EGameLogicMsg", "GameLogicMsg"],
+	] as const ) {
+		expect( Reflect.get( api, current ) )
+			.toBe( Reflect.get( api, legacy ) );
+	}
+} );
+
 it( "exports canonical UI protocol enums", () => {
 	expect( CommonEnums ).toHaveProperty( "EUiMsg.Init", 0 );
 	expect( CommonEnums ).toHaveProperty( "EUiMsg.SetTouch", 19 );

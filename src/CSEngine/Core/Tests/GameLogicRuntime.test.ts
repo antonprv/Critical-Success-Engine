@@ -30,9 +30,9 @@ import {
 import {
 	PhysOpType,
 	PhysState,
-	GameLogicMsg,
+	EGameLogicMsg,
 	InputEvtType,
-	RenderMsg,
+	ERenderMsg,
 	RendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -64,10 +64,10 @@ describe( "GameLogicRuntime", () => {
 
 		harness.runtime.OnFramePauseReady = ready;
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: true,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: true,
 		} );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.AwaitPhysicsPause, token: 11,
+			type: EGameLogicMsg.AwaitPhysicsPause, token: 11,
 		} );
 		harness.physics.Receive( { state: PhysState.Paused, token: 11 } );
 		expect( input ).toHaveBeenCalledTimes( 1 );
@@ -85,19 +85,19 @@ describe( "GameLogicRuntime", () => {
 			ready.push( token );
 		};
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.AwaitPhysicsPause, token: 1,
+			type: EGameLogicMsg.AwaitPhysicsPause, token: 1,
 		} );
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 1 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 1 } );
 		const before = time.FrameCount;
 		const physicsBefore = time.PhysicsStepCount;
 
 		harness.Step( [] );
 		expect( time.PhysicsStepCount ).toBe( physicsBefore + 1 );
 		harness.physics.Receive( { state: PhysState.Paused, token: 9 } );
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 2 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 2 } );
 		expect( time.FrameCount ).toBe( before + 1 );
 		harness.physics.Receive( { state: PhysState.Paused, token: 1 } );
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 3 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 3 } );
 		expect( time.FrameCount ).toBe( before + 1 );
 		expect( ready ).toEqual( [] );
 		harness.sdf.Receive( { Type: "pause-ready", Token: 9 } );
@@ -106,39 +106,39 @@ describe( "GameLogicRuntime", () => {
 		expect( ready ).toEqual( [1] );
 
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		// The acknowledgement may arrive before the request on another port.
 		harness.physics.Receive( { state: PhysState.Paused, token: 2 } );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.AwaitPhysicsPause, token: 2,
+			type: EGameLogicMsg.AwaitPhysicsPause, token: 2,
 		} );
 		expect( ready ).toEqual( [1] );
 		harness.sdf.Receive( { Type: "pause-ready", Token: 2 } );
 		expect( ready ).toEqual( [1, 2] );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.AwaitPhysicsPause, token: 3,
+			type: EGameLogicMsg.AwaitPhysicsPause, token: 3,
 		} );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		harness.physics.Receive( { state: PhysState.Paused, token: 3 } );
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 4 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 4 } );
 		expect( time.FrameCount ).toBe( before + 2 );
 		expect( ready ).toEqual( [1, 2] );
 
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.AwaitPhysicsPause, token: 4,
+			type: EGameLogicMsg.AwaitPhysicsPause, token: 4,
 		} );
 		harness.physics.Receive( { state: PhysState.Paused, token: 4 } );
 		expect( harness.sdf.sent.at( -1 ) ).toEqual( {
 			Type: "set-paused", Paused: true, Token: 4,
 		} );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		harness.sdf.Receive( { Type: "pause-ready", Token: 4 } );
 		expect( ready ).toEqual( [1, 2] );
@@ -156,7 +156,7 @@ describe( "GameLogicRuntime", () => {
 			);
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( true );
 			harness.runtime.HandleMainMessage( {
-				type: GameLogicMsg.AwaitPhysicsPause, token: 14,
+				type: EGameLogicMsg.AwaitPhysicsPause, token: 14,
 			} );
 			harness.physics.Receive( { state: PhysState.Paused, token: 14 } );
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
@@ -168,7 +168,7 @@ describe( "GameLogicRuntime", () => {
 			);
 			expect( input.IsKeyDown( "KeyA" ) ).toBe( false );
 			harness.runtime.HandleMainMessage( {
-				type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+				type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 			} );
 			expect( input.CapturePlayerInput ).toBe( true );
 			expect( input.IsKeyDown( "KeyA" ) ).toBe( false );
@@ -187,7 +187,7 @@ describe( "GameLogicRuntime", () => {
 		input.SetTouch( "Jump", 1 );
 		expect( input.ActionValue( "Jump" ) ).toBe( 1 );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.AwaitPhysicsPause, token: 15,
+			type: EGameLogicMsg.AwaitPhysicsPause, token: 15,
 		} );
 		harness.physics.Receive( { state: PhysState.Paused, token: 15 } );
 		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
@@ -196,7 +196,7 @@ describe( "GameLogicRuntime", () => {
 		expect( input.ActionJustPressed( "Jump" ) ).toBe( false );
 		expect( input.ActionJustPressedPhysics( "Jump" ) ).toBe( false );
 		harness.runtime.HandleMainMessage( {
-			type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
 		input.SetTouch( "Jump", 1 );
@@ -223,7 +223,7 @@ describe( "GameLogicRuntime", () => {
 
 		try {
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			const time = harness.runtime.Context.Time;
 			const tickSdf = vi.spyOn( harness.runtime.Context.Sdf, "Tick" );
@@ -234,12 +234,12 @@ describe( "GameLogicRuntime", () => {
 			const count = time.FrameCount;
 			expect( updates ).toBe( 1 );
 			harness.runtime.HandleMainMessage(
-				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: true },
+				{ type: EGameLogicMsg.SetFrameUpdatesPaused, paused: true },
 			);
 			harness.ClearSent();
 			now += 5000;
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 2 },
+				{ type: ERenderMsg.FrameRequest, frameId: 2 },
 			);
 			expect( updates ).toBe( 1 );
 			expect( time.Elapsed ).toBe( elapsed );
@@ -253,11 +253,11 @@ describe( "GameLogicRuntime", () => {
 				} ),
 			);
 			harness.runtime.HandleMainMessage(
-				{ type: GameLogicMsg.SetFrameUpdatesPaused, paused: false },
+				{ type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false },
 			);
 			now += 5000;
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 3 },
+				{ type: ERenderMsg.FrameRequest, frameId: 3 },
 			);
 			expect( updates ).toBe( 2 );
 			expect( tickSdf ).toHaveBeenCalledTimes( 1 );
@@ -301,7 +301,7 @@ describe( "GameLogicRuntime", () => {
 			+ "scene loads at once, with a warning",
 		async () => {
 			void harness.runtime.Boot();
-			harness.render.Receive( { type: RenderMsg.Ready } );
+			harness.render.Receive( { type: ERenderMsg.Ready } );
 			harness.physics.Receive(
 				{ state: PhysState.Failed, message: "dotnet.js 404" },
 			);
@@ -388,7 +388,7 @@ describe( "GameLogicRuntime", () => {
 
 			log.length = 0;
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			expect( log ).toEqual( ["update:A1", "update:A2", "update:B1"] );
 
@@ -411,7 +411,7 @@ describe( "GameLogicRuntime", () => {
 		await harness.BootToScene();
 		harness.ClearSent();
 
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 7 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 7 } );
 
 		const frame = harness.render.sent[0] as {
 			operation: RendOpType;
@@ -451,7 +451,7 @@ describe( "GameLogicRuntime", () => {
 			const tick = vi.spyOn( context.Sdf, "Tick" );
 			harness.ClearSent();
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 9 },
+				{ type: ERenderMsg.FrameRequest, frameId: 9 },
 			);
 			const frame = harness.render.sent[0] as {
 				buffer: ArrayBuffer;
@@ -472,7 +472,7 @@ describe( "GameLogicRuntime", () => {
 
 			context.Render.MainCamera = { GetPose: () => legacy };
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 10 },
+				{ type: ERenderMsg.FrameRequest, frameId: 10 },
 			);
 			expect( tick )
 				.toHaveBeenLastCalledWith( legacy.transform, "legacy" );
@@ -486,9 +486,9 @@ describe( "GameLogicRuntime", () => {
 			harness.runtime.Context.Scenes, "IsLoading", "get",
 		).mockReturnValue( true );
 
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 88 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 88 } );
 		loading.mockRestore();
-		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 89 } );
+		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 89 } );
 		const replies = harness.render.sent as GameLogicToRenderMessage[];
 
 		expect( replies.find( ( reply ) => reply.operation === RendOpType.Frame
@@ -521,7 +521,7 @@ describe( "GameLogicRuntime", () => {
 
 			const time = harness.runtime.Context.Time;
 			const frame = ( id: number ): void => harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: id },
+				{ type: ERenderMsg.FrameRequest, frameId: id },
 			);
 
 			for ( let i = 0; i < 12; i++ ) {
@@ -553,7 +553,7 @@ describe( "GameLogicRuntime", () => {
 			let last: ArrayBuffer | null = null;
 			const frame = ( id: number, buffers?: ArrayBuffer[] ) => {
 				harness.render.Receive(
-					{ type: RenderMsg.FrameRequest, frameId: id, buffers },
+					{ type: ERenderMsg.FrameRequest, frameId: id, buffers },
 				);
 				const sent = harness.render.sent.at( -1 ) as {
 					entityCount: number;
@@ -627,7 +627,7 @@ describe( "GameLogicRuntime", () => {
 		const frame = ( at: number ): Float32Array => {
 			harness.runtime.Context.Time.RenderStep = at;
 			harness.render.Receive( {
-				type: RenderMsg.FrameRequest, frameId: frameId++,
+				type: ERenderMsg.FrameRequest, frameId: frameId++,
 				physicsEpoch: 7,
 			} );
 			return ( harness.render.sent.at( -1 ) as {
@@ -660,7 +660,7 @@ describe( "GameLogicRuntime", () => {
 			let id = 1;
 			const frame = ( epoch: number ): Record<string, number> => {
 				harness.render.Receive( {
-					type: RenderMsg.FrameRequest, frameId: id++,
+					type: ERenderMsg.FrameRequest, frameId: id++,
 					physicsEpoch: epoch,
 				} );
 				return harness.render.sent.at( -1 ) as Record<string, number>;
@@ -772,7 +772,7 @@ describe( "GameLogicRuntime", () => {
 			const frame = () => {
 				harness.render.Receive(
 					{
-						type: RenderMsg.FrameRequest,
+						type: ERenderMsg.FrameRequest,
 						frameId: frameId++,
 						physicsEpoch: 3,
 						physicsBindingBuffers: returned,
@@ -893,7 +893,7 @@ describe( "GameLogicRuntime", () => {
 			time.PhysicsStepCount = 11;
 			time.RenderStep = 10.5;
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			const frame = harness.render.sent.at( -1 ) as {
 				entityCount: number; buffer: ArrayBuffer;
@@ -937,7 +937,7 @@ describe( "GameLogicRuntime", () => {
 		time.RenderStep = 10.5;
 		const position = ( id: number ): number | undefined => {
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: id },
+				{ type: ERenderMsg.FrameRequest, frameId: id },
 			);
 			const frame = harness.render.sent.at( -1 ) as {
 				entityCount: number; buffer: ArrayBuffer; renderStep: number;
@@ -1217,7 +1217,7 @@ describe( "GameLogicRuntime", () => {
 
 				// OnUIUpdate publishes the HUD
 				harness.render.Receive(
-					{ type: RenderMsg.FrameRequest, frameId: 1 },
+					{ type: ERenderMsg.FrameRequest, frameId: 1 },
 				);
 				expect( game().State ).toBe( CoinHuntState.Won );
 			},
@@ -1230,14 +1230,14 @@ describe( "GameLogicRuntime", () => {
 			// clock and can be ~0 in a fast test run.
 				game().TimeLeft = 0;
 				harness.render.Receive(
-					{ type: RenderMsg.FrameRequest, frameId: 1 },
+					{ type: ERenderMsg.FrameRequest, frameId: 1 },
 				);
 				expect( game().State ).toBe( CoinHuntState.Lost );
 
 				const oldGame = game();
 				harness.runtime.HandleInput( { kind: 0, code: "KeyR" } );
 				harness.render.Receive(
-					{ type: RenderMsg.FrameRequest, frameId: 3 },
+					{ type: ERenderMsg.FrameRequest, frameId: 3 },
 				);
 				await harness.Pump();
 

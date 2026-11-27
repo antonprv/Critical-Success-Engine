@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { RenderMsg } from "../Common/CommonEnums";
+import type { ERenderMsg } from "../Common/CommonEnums";
 /** How edges are smoothed. */
 export type Antialiasing = "msaa" | "fxaa" | "off";
 
 export type MainToRenderMessage =
 	| {
-		type: RenderMsg.Init;
+		type: ERenderMsg.Init;
 		canvas: OffscreenCanvas;
 		gameLogicPort: MessagePort;
 		/** Optional direct physics snapshots (diagnostic bring-up). */
@@ -49,9 +49,9 @@ export type MainToRenderMessage =
 		devicePixelRatio: number;
 	}
 	| {
-		type: RenderMsg.Resize;
+		type: ERenderMsg.Resize;
 		width: number;
 		height: number;
 		devicePixelRatio: number
 	}
-	| { type: RenderMsg.SetInspectorVisible; visible: boolean };
+	| { type: ERenderMsg.SetInspectorVisible; visible: boolean };

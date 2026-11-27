@@ -190,7 +190,7 @@ export const enum EUiMsg {
  * Message types of the render worker: from the main thread and to GameLogic
  * (RenderProtocol.ts, RenderGameLogicProtocol.ts).
  */
-export const enum RenderMsg {
+export const enum ERenderMsg {
 	// main -> RenderWorker
 	Init = 0,
 	Resize,
@@ -214,7 +214,7 @@ export const enum SdfMsg {
 }
 
 /** main -> GameLogicWorker (GameLogicProtocol.ts). */
-export const enum GameLogicMsg {
+export const enum EGameLogicMsg {
 	Init = 0,
 	Input,
 	SetFrameUpdatesPaused,
@@ -242,3 +242,9 @@ export { EUiMsg as UiMsg };
 
 /** @deprecated Use EMenuMode. */
 export { EMenuMode as MenuMode };
+
+/** @deprecated Use ERenderMsg. */
+export { ERenderMsg as RenderMsg };
+
+/** @deprecated Use EGameLogicMsg. */
+export { EGameLogicMsg as GameLogicMsg };

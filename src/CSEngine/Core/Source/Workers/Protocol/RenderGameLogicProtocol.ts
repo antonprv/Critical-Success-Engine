@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { RenderMsg, RendMesh, RendOpType } from "../Common/CommonEnums";
+import type { ERenderMsg, RendMesh, RendOpType } from "../Common/CommonEnums";
 import type { FlatTransform, TransformBatchPayload } from "./TransformProtocol";
 
 type Tuple3 = [number, number, number];
@@ -94,15 +94,15 @@ export type GameLogicToRenderMessage =
 	| { operation: RendOpType.Sync; token: number; shaders?: boolean; };
 
 export type RenderToGameLogicMessage =
-	| { type: RenderMsg.Ready; }
-	| { type: RenderMsg.AssetLoaded; entityId: number; }
+	| { type: ERenderMsg.Ready; }
+	| { type: ERenderMsg.AssetLoaded; entityId: number; }
 	/**
 	 * Posted once per rAF while fewer than two frames are outstanding - the
 	 * frame clock for GameLogic's Update. `buffers`: the frames' pose buffers
 	 * applied since the last request, back for reuse (transferred).
 	 */
 	| {
-		type: RenderMsg.FrameRequest;
+		type: ERenderMsg.FrameRequest;
 		frameId: number;
 		time: number;
 		/** A pinned raw snapshot window, not yet per-body pose readiness. */
@@ -113,4 +113,4 @@ export type RenderToGameLogicMessage =
 		buffers?: ArrayBuffer[];
 		physicsBindingBuffers?: ArrayBuffer[];
 	}
-	| { type: RenderMsg.SyncAck; token: number; };
+	| { type: ERenderMsg.SyncAck; token: number; };

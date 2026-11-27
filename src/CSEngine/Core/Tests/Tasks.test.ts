@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PlayerLoop, Task, TaskStatus } from "@cse/task";
 import { CreateRegistry, Harness } from "./Harness";
 import { SyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
-import { RenderMsg } from "../Source/Workers/Common/CommonEnums";
+import { ERenderMsg } from "../Source/Workers/Common/CommonEnums";
 
 describe( "the engine's tasks", () => {
 	it( "a sync marker is a task, done when its token comes back", () => {
@@ -45,7 +45,7 @@ describe( "the engine's tasks", () => {
 			const next = Task.NextFrame();
 			const before = PlayerLoop.Default.Frame;
 			harness.render.Receive(
-				{ type: RenderMsg.FrameRequest, frameId: 1 },
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
 			expect( PlayerLoop.Default.Frame ).toBe( before + 1 );
 			expect( next.IsCompleted ).toBe( true );

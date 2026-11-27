@@ -5,10 +5,10 @@ import { readFile } from "node:fs/promises";
 import { MessageChannel, threadId, type MessagePort as NodeMessagePort } from
 	"node:worker_threads";
 import {
-	GameLogicMsg,
+	EGameLogicMsg,
 	PhysOpType,
 	PhysState,
-	RenderMsg,
+	ERenderMsg,
 	RendOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import type { MainToGameLogicMessage } from
@@ -108,7 +108,7 @@ export async function start( port: NodeMessagePort ): Promise<void> {
 	let physicsSeen = 0;
 
 	dispatch( listeners, {
-		type: GameLogicMsg.Init,
+		type: EGameLogicMsg.Init,
 		startScene: "bouncing-ball",
 		baseUrl: scope.location.href,
 		renderPort: render as unknown as MessagePort,
@@ -120,7 +120,7 @@ export async function start( port: NodeMessagePort ): Promise<void> {
 	let snapshot: unknown = null;
 
 	while ( Date.now() < deadline && !snapshot ) {
-		render.Receive( { type: RenderMsg.Ready } );
+		render.Receive( { type: ERenderMsg.Ready } );
 		physics.Receive( { state: PhysState.Ready } );
 		physicsSeen = ackPhysics( physics, physicsSeen );
 		renderSeen = ackRender( render, renderSeen );
@@ -200,7 +200,7 @@ function ask(
 			resolve( snapshot );
 		} );
 		dispatch( listeners, {
-			type: GameLogicMsg.CaptureAuthoredPoses,
+			type: EGameLogicMsg.CaptureAuthoredPoses,
 			reply: channel.port2 as unknown as MessagePort,
 		} );
 	} );
@@ -234,7 +234,7 @@ function ackRender( render: Port, seen: number ): number {
 
 		if ( message.operation === RendOpType.Sync ) {
 			render.Receive( {
-				type: RenderMsg.SyncAck, token: message.token,
+				type: ERenderMsg.SyncAck, token: message.token,
 			} );
 		}
 	}

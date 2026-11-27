@@ -8,7 +8,7 @@ import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { GameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
-import { GameLogicMsg } from "./Common/CommonEnums";
+import { EGameLogicMsg } from "./Common/CommonEnums";
 import type { MainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
 
 /**
@@ -81,7 +81,7 @@ export class Orchestrator {
 			};
 			const timer = setTimeout( () => finish( null ), 2000 );
 			const request: MainToGameLogicMessage = {
-				type: GameLogicMsg.CaptureAuthoredPoses, reply: port2,
+				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
 			};
 
 			port1.onmessage = ( event: MessageEvent<ScenePoseSnapshot> ) => {
@@ -126,7 +126,7 @@ export class Orchestrator {
 			port1.onmessageerror = () => finish( "Invalid game exit reply" );
 			try {
 				const request: MainToGameLogicMessage = {
-					type: GameLogicMsg.PrepareForExit, reply: port2,
+					type: EGameLogicMsg.PrepareForExit, reply: port2,
 				};
 				this._workers.GameLogicWorker.postMessage( request, [port2] );
 			} catch ( error ) {

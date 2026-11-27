@@ -28,7 +28,7 @@ import { InputService } from "../Source/Engine/Services/InputService";
 import { Logger } from "../Source/Logging/Logger";
 import {
 	InputEvtType,
-	RenderMsg,
+	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { HarnessInput } from "./InputFixture";
@@ -144,7 +144,7 @@ async function Boot( load: ( () => Promise<ScriptBackend> ) | null ): Promise<
 }
 
 const Frame = ( harness: Harness, id = 1 ) => harness.render.Receive(
-	{ type: RenderMsg.FrameRequest, frameId: id },
+	{ type: ERenderMsg.FrameRequest, frameId: id },
 );
 
 afterEach( () => {

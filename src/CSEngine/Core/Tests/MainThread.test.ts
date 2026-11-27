@@ -14,11 +14,11 @@ import { AudioPlayer } from "../Source/Audio/AudioPlayer";
 import { CreateUi } from "../Source/Ui/CreateUi";
 import { UiStore } from "../Source/Ui/UiStore";
 import {
-	GameLogicMsg,
+	EGameLogicMsg,
 	InputEvtType,
 	EMenuMode,
 	PhysicsMsg,
-	RenderMsg,
+	ERenderMsg,
 	SdfMsg,
 	SoundAction,
 	SoundType,
@@ -1067,7 +1067,7 @@ describe( "DomInputBridge", () => {
 		expect( workers.RenderWorker.sent[0]!.message )
 			.toMatchObject(
 				{
-					type: RenderMsg.Resize,
+					type: ERenderMsg.Resize,
 					width: 0,
 					height: 0,
 					devicePixelRatio: window.devicePixelRatio,
@@ -1347,7 +1347,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( render.message )
 				.toMatchObject(
 					{
-						type: RenderMsg.Init,
+						type: ERenderMsg.Init,
 						canvas: { offscreen: true },
 						devMode: true,
 						// no ?uncapped: the display's frame rate
@@ -1626,7 +1626,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			return { orchestrator, worker };
 		}
 
-		function Reply( worker: FakeWorker, type: GameLogicMsg ): MessagePort {
+		function Reply( worker: FakeWorker, type: EGameLogicMsg ): MessagePort {
 			const request = worker.sent.at( -1 )!;
 			expect( request.message ).toMatchObject( { type } );
 			const { reply } = request.message as { reply: MessagePort; };
@@ -1640,12 +1640,12 @@ describe( "GameWorkers and Orchestrator", () => {
 			const pending = orchestrator.PauseFrames();
 			const cancelled = expect( pending ).rejects.toThrow( "The pause was cancelled" );
 			expect( worker.sent.at( -1 )?.message ).toMatchObject( {
-				type: GameLogicMsg.AwaitPhysicsPause,
+				type: EGameLogicMsg.AwaitPhysicsPause,
 			} );
 			orchestrator.ResumeFrames();
 			await cancelled;
 			expect( worker.sent.at( -1 )?.message ).toMatchObject( {
-				type: GameLogicMsg.SetFrameUpdatesPaused, paused: false,
+				type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 			} );
 		} );
 
@@ -1690,14 +1690,14 @@ describe( "GameWorkers and Orchestrator", () => {
 			const { orchestrator, worker } = await Start();
 			const first = orchestrator.Shutdown();
 			expect( orchestrator.Shutdown() ).toBe( first );
-			const reply = Reply( worker, GameLogicMsg.PrepareForExit );
+			const reply = Reply( worker, EGameLogicMsg.PrepareForExit );
 			reply.postMessage( "Could not flush settings" );
 			reply.close();
 			await expect( first ).rejects.toThrow( "Could not flush settings" );
 			expect( worker.terminated ).toBe( false );
 
 			const retry = orchestrator.Shutdown();
-			const ready = Reply( worker, GameLogicMsg.PrepareForExit );
+			const ready = Reply( worker, EGameLogicMsg.PrepareForExit );
 			expect( worker.terminated ).toBe( false );
 			ready.postMessage( null );
 			ready.close();
@@ -1708,7 +1708,7 @@ describe( "GameWorkers and Orchestrator", () => {
 		it( "returns the authored pose snapshot and releases both request channels on timeout", async () => {
 			const { orchestrator, worker } = await Start();
 			const pending = orchestrator.CaptureAuthoredPoses();
-			const reply = Reply( worker, GameLogicMsg.CaptureAuthoredPoses );
+			const reply = Reply( worker, EGameLogicMsg.CaptureAuthoredPoses );
 			const poses = { sceneId: "hall", entities: [] };
 			reply.postMessage( poses );
 			reply.close();
@@ -1717,9 +1717,9 @@ describe( "GameWorkers and Orchestrator", () => {
 			vi.useFakeTimers();
 			try {
 				const capture = orchestrator.CaptureAuthoredPoses();
-				const captureReply = Reply( worker, GameLogicMsg.CaptureAuthoredPoses );
+				const captureReply = Reply( worker, EGameLogicMsg.CaptureAuthoredPoses );
 				const shutdown = orchestrator.Shutdown();
-				const exitReply = Reply( worker, GameLogicMsg.PrepareForExit );
+				const exitReply = Reply( worker, EGameLogicMsg.PrepareForExit );
 				const failed = expect( shutdown ).rejects.toThrow( "Game exit timed out" );
 				await vi.advanceTimersByTimeAsync( 10_000 );
 				await expect( capture ).resolves.toBeNull();

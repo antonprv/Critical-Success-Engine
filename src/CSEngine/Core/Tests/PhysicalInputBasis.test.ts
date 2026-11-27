@@ -6,7 +6,7 @@
 import { expect, it } from "vitest";
 import { InputService } from "../Source/Engine/Services/InputService";
 import {
-	GameLogicMsg,
+	EGameLogicMsg,
 	InputEvtType,
 } from "../Source/Workers/Common/CommonEnums";
 import {
@@ -43,12 +43,12 @@ it(
 			key: "z",
 		} ) );
 		const message = sent.at( -1 ) as {
-			type: GameLogicMsg;
+			type: EGameLogicMsg;
 			event: InputEvent;
 		};
 
 		expect( message ).toEqual( {
-			type: GameLogicMsg.Input,
+			type: EGameLogicMsg.Input,
 			event: { kind: InputEvtType.KeyDown, code: "KeyW" },
 		} );
 
