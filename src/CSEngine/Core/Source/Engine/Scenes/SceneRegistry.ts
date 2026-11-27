@@ -3,6 +3,7 @@
 
 import type { FSceneManifest } from "../Core/EntityManifest";
 import type { TComponentConstructor } from "../Core/Component";
+import { GetComponentDisplayName } from "../Core/ComponentNames";
 import type { FMapAsset } from "./CSMapLoader";
 import type { FMapDocument } from "./MapDocument";
 
@@ -56,14 +57,19 @@ export class SceneRegistry {
 	public RegisterMapComponent(
 		type: string, constructor: TComponentConstructor,
 	): void {
-		const previous = this._mapComponents.get( type );
+		const displayName = GetComponentDisplayName( type, constructor );
 
-		if ( previous && previous !== constructor ) {
-			throw new Error(
-				`Map component "${ type }" is already registered.`,
-			);
+		for ( const key of [type, displayName] ) {
+			const previous = this._mapComponents.get( key );
+
+			if ( previous && previous !== constructor ) {
+				throw new Error(
+					`Map component "${ key }" is already registered.`,
+				);
+			}
 		}
 		this._mapComponents.set( type, constructor );
+		this._mapComponents.set( displayName, constructor );
 	}
 
 	public GetMap( id: string ): FMapAsset | undefined {

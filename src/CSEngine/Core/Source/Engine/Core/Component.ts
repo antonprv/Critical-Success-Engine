@@ -136,3 +136,5 @@ export type TComponentConstructor<
 
 /** @deprecated Use TComponentConstructor. */
 export type { TComponentConstructor as ComponentConstructor };
+
+export { ShowAs } from "./ComponentNames";

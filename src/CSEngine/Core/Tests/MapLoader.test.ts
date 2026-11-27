@@ -10,7 +10,7 @@ import { EngineInstaller } from "../Source/Engine/DI/EngineInstaller";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { Component } from "../Source/Engine/Core/Component";
+import { Component, ShowAs } from "../Source/Engine/Core/Component";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import { CSGameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
 import {
@@ -713,4 +713,47 @@ it( "loads legacy CMesh map records as MeshRenderer with a box preset", async ()
 		props: { Preset: "Box" },
 		coordinateVersion: 2,
 	} );
+} );
+
+it( "resolves authored display names and previous component keys", () => {
+	class CMeshRenderer extends Component {
+	}
+	class CUDPGate extends Component {
+	}
+	class CUDPGateOwner extends Component {
+	}
+	@ShowAs( "Tasker" )
+	class CTaskComponent extends Component {
+	}
+	@ShowAs( "Tasker" )
+	class COtherComponent extends Component {
+	}
+	const registry = new SceneRegistry();
+	const cases = [
+		["CMeshRenderer", "Mesh Renderer", CMeshRenderer],
+		["CUDPGate", "UDPGate", CUDPGate],
+		["CUDPGateOwner", "UDPGate Owner", CUDPGateOwner],
+		["CTaskComponent", "Tasker", CTaskComponent],
+	] as const;
+
+	for ( const [legacyKey, , constructor] of cases ) {
+		registry.RegisterMapComponent( legacyKey, constructor );
+	}
+	expect( () => {
+		registry.RegisterMapComponent( "COtherComponent", COtherComponent );
+	} ).toThrow( "Map component \"Tasker\" is already registered." );
+	const map = {
+		...MapDocument, entities: [{
+			name: "Fixture", localEntityId: "fixture",
+			components: cases.flatMap( ( [legacyKey, displayName] ) => [
+				{ type: legacyKey, props: {} },
+				{ type: displayName, props: {} },
+			] ),
+		}],
+	};
+	const components = registry.ResolveMapManifest( map ).entities[0]?.components;
+	const resolved = components?.map( ( component ) => component.type );
+	const expected = cases.flatMap( ( [, , type] ) => [type, type] );
+
+	expect( resolved ).toEqual( expected );
 } );
