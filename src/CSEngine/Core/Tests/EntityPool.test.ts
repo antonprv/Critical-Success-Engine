@@ -564,3 +564,8 @@ it( "preserves the legacy entity pool constructor", async () => {
 	const api = await import( "../Source/Engine/Core/EntityPool" );
 	expect( api.EntityPool ).toBe( api.CSEntityPool );
 } );
+
+it( "preserves the legacy entity constructor", async () => {
+	const api = await import( "../Source/Engine/Core/Entity" );
+	expect( api.Entity ).toBe( api.CSEntity );
+} );

@@ -13,7 +13,7 @@ import type {
 import { Logger } from "../../../Logging/Logger";
 import { Component } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
-import type { Entity } from "../../Core/Entity";
+import type { CSEntity } from "../../Core/Entity";
 import { Shapes } from "../../Core/Shapes";
 import { Clamp } from "../../Math/MathUtils";
 import { Vec3 } from "../../Math/Vec3";
@@ -55,7 +55,7 @@ export class CTriggerArea extends CPhysicsBody {
 		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
 	}
 
-	public override OnTriggerEnter( other: Entity ): void {
+	public override OnTriggerEnter( other: CSEntity ): void {
 		if ( this._inside.has( other.Id ) ) {
 			return;
 		}
@@ -63,18 +63,18 @@ export class CTriggerArea extends CPhysicsBody {
 		this.OnBodyEntered( other );
 	}
 
-	public override OnTriggerExit( other: Entity ): void {
+	public override OnTriggerExit( other: CSEntity ): void {
 		if ( !this._inside.delete( other.Id ) ) {
 			return;
 		}
 		this.OnBodyExited( other );
 	}
 
-	protected OnBodyEntered( _body: Entity ): void {
+	protected OnBodyEntered( _body: CSEntity ): void {
 		/* override */
 	}
 
-	protected OnBodyExited( _body: Entity ): void {
+	protected OnBodyExited( _body: CSEntity ): void {
 		/* override */
 	}
 }
@@ -99,7 +99,7 @@ export class CSimpleTriggerArea extends Component {
 
 	public IsInside = false;
 
-	private _target: Entity | undefined;
+	private _target: CSEntity | undefined;
 
 	private readonly _lastSampled = new Vec3();
 
@@ -151,11 +151,11 @@ export class CSimpleTriggerArea extends Component {
 		this._lastSampled.CopyFrom( current );
 	}
 
-	protected OnBodyEnter( _target: Entity ): void {
+	protected OnBodyEnter( _target: CSEntity ): void {
 		/* override */
 	}
 
-	protected OnBodyExit( _target: Entity ): void {
+	protected OnBodyExit( _target: CSEntity ): void {
 		/* override */
 	}
 

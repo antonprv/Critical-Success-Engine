@@ -3,7 +3,7 @@
 
 import { EScriptOverlapEvent } from "@cse/scripting";
 import { Component } from "../Core/Component";
-import type { Entity } from "../Core/Entity";
+import type { CSEntity } from "../Core/Entity";
 import { Comp, type FComponentManifest } from "../Core/EntityManifest";
 import { Logger } from "../../Logging/Logger";
 
@@ -53,19 +53,19 @@ export class CSharpComponent extends Component {
 		this.ForwardInternal( ( scripts, id ) => scripts.Start( id ) );
 	}
 
-	public override OnTriggerEnter( other: Entity ): void {
+	public override OnTriggerEnter( other: CSEntity ): void {
 		this.EventInternal( EScriptOverlapEvent.TriggerEnter, other );
 	}
 
-	public override OnTriggerExit( other: Entity ): void {
+	public override OnTriggerExit( other: CSEntity ): void {
 		this.EventInternal( EScriptOverlapEvent.TriggerExit, other );
 	}
 
-	public override OnCollisionEnter( other: Entity ): void {
+	public override OnCollisionEnter( other: CSEntity ): void {
 		this.EventInternal( EScriptOverlapEvent.CollisionEnter, other );
 	}
 
-	public override OnCollisionExit( other: Entity ): void {
+	public override OnCollisionExit( other: CSEntity ): void {
 		this.EventInternal( EScriptOverlapEvent.CollisionExit, other );
 	}
 
@@ -84,7 +84,7 @@ export class CSharpComponent extends Component {
 		this._id = 0;
 	}
 
-	private EventInternal( kind: EScriptOverlapEvent, other: Entity ): void {
+	private EventInternal( kind: EScriptOverlapEvent, other: CSEntity ): void {
 		this.ForwardInternal(
 			( scripts, id ) => scripts.Event( id, kind, other.Id, other.Name ),
 		);

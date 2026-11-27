@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "../Core/Component";
-import type { Entity } from "../Core/Entity";
+import type { CSEntity } from "../Core/Entity";
 import { Quat } from "../Math/Quat";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
@@ -31,7 +31,7 @@ export class CFollower extends Component {
 
 	public FollowRotation = true;
 
-	private _target: Entity | undefined;
+	private _target: CSEntity | undefined;
 
 	private readonly _scratch = new Float64Array( 7 );
 

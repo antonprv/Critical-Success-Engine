@@ -7,7 +7,7 @@ import {
 	ESdfShape,
 } from "@cse/sdf";
 import { Component } from "../../Core/Component";
-import type { Entity } from "../../Core/Entity";
+import type { CSEntity } from "../../Core/Entity";
 import { Vec3 } from "../../Math/Vec3";
 import {
 	CProjectile,
@@ -111,7 +111,7 @@ export class CSdfSplat extends Component implements IProjectileHitListener {
 	public OnProjectileHit(
 		point: Vec3,
 		normal: Vec3,
-		_hit: Entity | undefined,
+		_hit: CSEntity | undefined,
 	): void {
 		const edit = this.Engine.Sdf.SplatNative( {
 			Position: point.ToTuple(),

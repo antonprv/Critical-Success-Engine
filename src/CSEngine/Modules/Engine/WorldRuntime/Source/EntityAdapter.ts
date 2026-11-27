@@ -1,4 +1,4 @@
-import type { Entity } from "../../../../Core/Source/Engine/Core/Entity.ts";
+import type { CSEntity } from "../../../../Core/Source/Engine/Core/Entity.ts";
 import type {
 	FSceneManifest,
 } from "../../../../Core/Source/Engine/Core/EntityManifest.ts";
@@ -21,7 +21,7 @@ import {
 import type { TWorldInstanceActivator, FWorldInstanceContext } from "./Index.ts";
 
 export interface FWorldEntityInstance {
-	find( localEntityId: string ): Entity | undefined;
+	find( localEntityId: string ): CSEntity | undefined;
 }
 
 /** Reads saved scene-local positions in the Blender basis. */
@@ -86,7 +86,7 @@ export function CreateWorldEntityActivator(
 		const scene = ToRuntimeScene( source );
 		const { localEntityIds } = BuildSceneIndex( scene );
 		const place = CreateWorldEntityPlacement( context, readPosition );
-		const entities = new Map<string, Entity>();
+		const entities = new Map<string, CSEntity>();
 		const release = () => {
 			for ( const entity of entities.values() ) {
 				entity.Destroy();

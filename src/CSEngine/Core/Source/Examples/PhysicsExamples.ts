@@ -6,7 +6,7 @@
 // <<imports
 import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import { Component } from "../Engine/Core/Component";
-import type { Entity } from "../Engine/Core/Entity";
+import type { CSEntity } from "../Engine/Core/Entity";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
 import { Vec3 } from "../Engine/Math/Vec3";
 // >>
@@ -19,7 +19,7 @@ import { Vec3 } from "../Engine/Math/Vec3";
 export class Bumper extends Component {
 	public Strength = 8;
 
-	public override OnCollisionEnter( other: Entity ): void {
+	public override OnCollisionEnter( other: CSEntity ): void {
 		const body = other.GetComponent( RigidBody );
 
 		if ( !body ) {

@@ -10,7 +10,7 @@ import { ECollisionLayer } from "../Core/CollisionLayer";
 import { Component } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
 import { CSEntityPool } from "../Core/EntityPool";
-import type { Entity } from "../Core/Entity";
+import type { CSEntity } from "../Core/Entity";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { CCameraComponent } from "../Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Components/MeshRenderer";
@@ -47,12 +47,12 @@ export class CTriggerZone extends CTriggerArea {
 
 	public ActiveColor: FVec3Tuple = [0.2, 0.9, 0.35];
 
-	protected override OnBodyEntered( body: Entity ): void {
+	protected override OnBodyEntered( body: CSEntity ): void {
 		this.Entity.GetComponent( MeshRenderer )?.SetColor( this.ActiveColor );
 		this.Engine.Ui.Toast( `${ body.Name } entered ${ this.Entity.Name }` );
 	}
 
-	protected override OnBodyExited( body: Entity ): void {
+	protected override OnBodyExited( body: CSEntity ): void {
 		if ( this.BodiesInside.size === 0 ) {
 			this.Entity.GetComponent( MeshRenderer )
 				?.SetColor( this.IdleColor );
@@ -184,7 +184,7 @@ export class CBulletHit extends Component implements IProjectileHitListener {
 	public OnProjectileHit(
 		point: Vec3,
 		_normal: Vec3,
-		hit: Entity | undefined,
+		hit: CSEntity | undefined,
 	): void {
 		const body = hit?.GetComponent( CRigidBody );
 

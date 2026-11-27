@@ -7,7 +7,7 @@ import {
 	LegacyToBlenderVector,
 } from "../Math/WorldBasis";
 import { Component } from "./Component";
-import type { Entity } from "./Entity";
+import type { CSEntity } from "./Entity";
 import {
 	DefaultCoordinateVersion,
 	type FEntityManifest,
@@ -36,9 +36,9 @@ export class CPooledEntity extends Component {
  * back in OnEnable when the entity is acquired again.
  */
 export class CSEntityPool {
-	private readonly _available: Entity[] = [];
+	private readonly _available: CSEntity[] = [];
 
-	private readonly _active: Entity[] = [];
+	private readonly _active: CSEntity[] = [];
 
 	private readonly _maxSize: number;
 
@@ -69,8 +69,8 @@ export class CSEntityPool {
 	 */
 	public Acquire(
 		position: Vec3,
-		prepare?: ( entity: Entity ) => void,
-	): Entity {
+		prepare?: ( entity: CSEntity ) => void,
+	): CSEntity {
 		this.ForgetInternal();
 
 		const entity = this._available.pop()
@@ -93,15 +93,15 @@ export class CSEntityPool {
 	 */
 	public AcquireLegacy(
 		position: Vec3,
-		prepare?: ( entity: Entity ) => void,
-	): Entity {
+		prepare?: ( entity: CSEntity ) => void,
+	): CSEntity {
 		return this.Acquire(
 			Vec3.FromTuple( LegacyToBlenderVector( position.ToTuple() ) ),
 			prepare,
 		);
 	}
 
-	public Release( entity: Entity ): void {
+	public Release( entity: CSEntity ): void {
 		const index = this._active.indexOf( entity );
 
 		if ( index < 0 ) {
@@ -115,8 +115,8 @@ export class CSEntityPool {
 
 	private CreateInternal(
 		position: Vec3,
-		prepare?: ( entity: Entity ) => void,
-	): Entity {
+		prepare?: ( entity: CSEntity ) => void,
+	): CSEntity {
 		const manifest = this._build();
 		const version = manifest.coordinateVersion
 			?? DefaultCoordinateVersion;
@@ -139,7 +139,7 @@ export class CSEntityPool {
 		return entity;
 	}
 
-	private RecycleInternal(): Entity {
+	private RecycleInternal(): CSEntity {
 		const oldest = this._active[0]!;
 		this.Release( oldest );
 		return this._available.pop()!;
@@ -161,7 +161,7 @@ export class CSEntityPool {
 }
 
 /** Returns a pooled entity to its pool, or destroys any other entity. */
-export function Despawn( entity: Entity ): void {
+export function Despawn( entity: CSEntity ): void {
 	const pool = entity.GetComponent( CPooledEntity )?.Pool;
 
 	if ( pool ) {

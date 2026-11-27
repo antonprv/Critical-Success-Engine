@@ -5,7 +5,7 @@ import {
 	EPhysBodyType,
 	EPhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
-import type { Entity } from "../../Core/Entity";
+import type { CSEntity } from "../../Core/Entity";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Despawn } from "../../Core/EntityPool";
@@ -22,7 +22,7 @@ export interface IProjectileHitListener {
 	OnProjectileHit(
 		point: Vec3,
 		normal: Vec3,
-		hitEntity: Entity | undefined
+		hitEntity: CSEntity | undefined
 	): void;
 }
 

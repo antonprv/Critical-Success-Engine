@@ -9,7 +9,7 @@ import { FMath } from "@cse/fastmath";
 import { ECollisionLayer } from "../Core/CollisionLayer";
 import { Component } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
-import type { Entity } from "../Core/Entity";
+import type { CSEntity } from "../Core/Entity";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
 import { CMoverComponent } from "../Components/Mover/MoverComponent";
@@ -46,7 +46,7 @@ export class CDoor extends Component {
 
 	private _closedZ = 0;
 
-	private _player: Entity | undefined;
+	private _player: CSEntity | undefined;
 
 	public override Start(): void {
 		this._closedZ = this.Transform.Position.Z;
@@ -86,7 +86,7 @@ export class CCrateSpawner extends Component {
 
 	private _timer = 0;
 
-	private _crates: Entity[] = [];
+	private _crates: CSEntity[] = [];
 
 	public override Update( dt: number ): void {
 		this._timer += dt;
@@ -227,7 +227,7 @@ export class CDoubleJumpMover extends CMoverComponent {
 export class CLaunchPad extends CTriggerArea {
 	public Speed = 14;
 
-	protected override OnBodyEntered( body: Entity ): void {
+	protected override OnBodyEntered( body: CSEntity ): void {
 		const mover = body.GetComponent( CMoverComponent );
 
 		if ( mover ) {

@@ -7,7 +7,7 @@ import type {
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
 import { Component } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
-import type { Entity } from "../../Core/Entity";
+import type { CSEntity } from "../../Core/Entity";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
 import { Vec3, type FVec3Tuple } from "../../Math/Vec3";
@@ -62,7 +62,7 @@ export class CCameraComponent extends Component implements ICameraSource {
 
 	public Pitch = 0;
 
-	private _target: Entity | undefined;
+	private _target: CSEntity | undefined;
 
 	private _armLength = 0;
 

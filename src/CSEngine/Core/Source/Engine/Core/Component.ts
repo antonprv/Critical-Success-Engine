@@ -2,15 +2,16 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { IEngineContext } from "./EngineContext";
-import type { Entity } from "./Entity";
+import type { CSEntity } from "./Entity";
 import type { CSTransform } from "./Transform";
 import type { CSInputService } from "../Services/InputService";
 import type { CSUiService } from "../Services/UiService";
 
 /**
- * Base class of everything attached to an {@link Entity}: subclass it, override
- * the hooks you need, list it in a scene manifest (`Comp(Spinner, { Speed: 3
- * })` sets public fields after the parameterless constructor).
+ * Base class of everything attached to an {@link CSEntity}: subclass it,
+ * override the hooks you need, list it in a scene manifest
+ * (`Comp(Spinner, { Speed: 3 })` sets public fields after the
+ * parameterless constructor).
  *
  * Components run top to bottom in manifest order:
  *   Awake once, after the whole batch exists; Start once, before the first
@@ -21,7 +22,7 @@ import type { CSUiService } from "../Services/UiService";
  */
 export abstract class Component {
 	/** Set by the engine before Awake. */
-	public Entity!: Entity;
+	public Entity!: CSEntity;
 
 	/**
 	 * Disabled components are skipped by every per-frame/per-step hook
@@ -71,19 +72,19 @@ export abstract class Component {
 		/* hook */
 	}
 
-	public OnCollisionEnter( _other: Entity ): void {
+	public OnCollisionEnter( _other: CSEntity ): void {
 		/* hook */
 	}
 
-	public OnCollisionExit( _other: Entity ): void {
+	public OnCollisionExit( _other: CSEntity ): void {
 		/* hook */
 	}
 
-	public OnTriggerEnter( _other: Entity ): void {
+	public OnTriggerEnter( _other: CSEntity ): void {
 		/* hook */
 	}
 
-	public OnTriggerExit( _other: Entity ): void {
+	public OnTriggerExit( _other: CSEntity ): void {
 		/* hook */
 	}
 

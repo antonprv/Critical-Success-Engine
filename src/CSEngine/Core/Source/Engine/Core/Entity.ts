@@ -10,7 +10,7 @@ import type { FVec3Tuple } from "../Math/Vec3";
  * A bag of components with a transform. Ids are unique across the whole session
  * (scene reloads never reuse them).
  */
-export class Entity {
+export class CSEntity {
 	public readonly Id: number;
 
 	/** Identifier within the source scene, when the manifest supplies one. */
@@ -132,3 +132,6 @@ export class Entity {
 		this.Engine.World.QueueDestroy( this );
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSEntity}. */
+export { CSEntity as Entity };

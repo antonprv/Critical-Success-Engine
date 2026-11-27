@@ -9,7 +9,7 @@ import type { CSUiService } from "../Services/UiService";
 import { Component } from "./Component";
 import { PrepareComponentCoordinates } from "./ComponentCoordinates";
 import type { IEngineContext } from "./EngineContext";
-import { Entity } from "./Entity";
+import { CSEntity } from "./Entity";
 import {
 	DefaultCoordinateVersion,
 	type FEntityManifest,
@@ -60,15 +60,15 @@ function HasHook( component: Component, hook: number ): boolean {
 export class CSEntityWorld {
 	private readonly _engine: IEngineContext;
 
-	private readonly _byId = new Map<number, Entity>();
+	private readonly _byId = new Map<number, CSEntity>();
 
-	private _ordered: Entity[] = [];
+	private _ordered: CSEntity[] = [];
 
 	private readonly _awakeQueue: Component[] = [];
 
 	private readonly _startQueue: Component[] = [];
 
-	private readonly _destroyQueue: Entity[] = [];
+	private readonly _destroyQueue: CSEntity[] = [];
 
 	private _nextEntityId = 1;
 
@@ -84,7 +84,7 @@ export class CSEntityWorld {
 	 * Entities that draw something - registered by MeshRenderer, read when
 	 * building each frame.
 	 */
-	public readonly Renderables = new Map<number, Entity>();
+	public readonly Renderables = new Map<number, CSEntity>();
 
 	/** The entities' poses in dense arrays (docs/soa-design.md). */
 	public readonly Poses = new CSTransformStore();
@@ -93,7 +93,7 @@ export class CSEntityWorld {
 	 * The renderables again, dense (the frame goes over them in a row):
 	 * `RenderCount` of them; a removed one takes the last one's place.
 	 */
-	public readonly RenderList: Entity[] = [];
+	public readonly RenderList: CSEntity[] = [];
 
 	public get RenderCount(): number {
 		return this._renderCount;
@@ -108,7 +108,7 @@ export class CSEntityWorld {
 	private readonly _renderAt = new Map<number, number>();
 
 	/** An entity draws something (MeshRenderer): built into every frame. */
-	public AddRenderable( entity: Entity ): void {
+	public AddRenderable( entity: CSEntity ): void {
 		if ( this._renderAt.has( entity.Id ) ) {
 			return;
 		}
@@ -147,7 +147,7 @@ export class CSEntityWorld {
 		this._engine = engine;
 	}
 
-	public get Entities(): readonly Entity[] {
+	public get Entities(): readonly CSEntity[] {
 		return this._ordered;
 	}
 
@@ -155,17 +155,17 @@ export class CSEntityWorld {
 		return this._ordered.length;
 	}
 
-	public Get( id: number ): Entity | undefined {
+	public Get( id: number ): CSEntity | undefined {
 		return this._byId.get( id );
 	}
 
-	public FindByName( name: string ): Entity | undefined {
+	public FindByName( name: string ): CSEntity | undefined {
 		return this._ordered.find(
 			( entity ) => entity.Name === name && !entity.IsDestroyed,
 		);
 	}
 
-	public FindByTag( tag: string ): Entity[] {
+	public FindByTag( tag: string ): CSEntity[] {
 		return this._ordered.filter(
 			( entity ) => entity.Tags.has( tag ) && !entity.IsDestroyed,
 		);
@@ -177,7 +177,7 @@ export class CSEntityWorld {
 	 * Creates the entity and its components; Awake/Start follow on the next
 	 * FlushLifecycle.
 	 */
-	public Spawn( manifest: FEntityManifest ): Entity {
+	public Spawn( manifest: FEntityManifest ): CSEntity {
 		const version = manifest.coordinateVersion ?? DefaultCoordinateVersion;
 
 		if ( version !== 1 && version !== 2 ) {
@@ -189,7 +189,7 @@ export class CSEntityWorld {
 		const components = manifest.components.map(
 			definition => PrepareComponentCoordinates( definition ),
 		);
-		const entity = new Entity(
+		const entity = new CSEntity(
 			this._nextEntityId++,
 			manifest.name,
 			this._engine,
@@ -255,7 +255,7 @@ export class CSEntityWorld {
 		this._startQueue.push( component );
 	}
 
-	public QueueDestroy( entity: Entity ): void {
+	public QueueDestroy( entity: CSEntity ): void {
 		this._destroyQueue.push( entity );
 	}
 
@@ -326,7 +326,7 @@ export class CSEntityWorld {
 		// (the renderables went with their entities: Teardown)
 	}
 
-	private TeardownInternal( entity: Entity ): void {
+	private TeardownInternal( entity: CSEntity ): void {
 		for ( const component of entity.Components ) {
 			if ( component._awoken ) {
 				CSEntityWorld.RunInternal(
@@ -401,7 +401,7 @@ export class CSEntityWorld {
 		);
 	}
 
-	public NotifyActiveChanged( entity: Entity ): void {
+	public NotifyActiveChanged( entity: CSEntity ): void {
 		for ( const component of entity.Components ) {
 			if ( !component._awoken ) {
 				continue;
@@ -424,8 +424,8 @@ export class CSEntityWorld {
 	 * Unity - Godot only notifies the Area).
 	 */
 	public DispatchOverlap(
-		a: Entity,
-		b: Entity,
+		a: CSEntity,
+		b: CSEntity,
 		entered: boolean,
 		isTrigger: boolean,
 	): void {
@@ -434,8 +434,8 @@ export class CSEntityWorld {
 	}
 
 	private static NotifyOverlapInternal(
-		target: Entity,
-		other: Entity,
+		target: CSEntity,
+		other: CSEntity,
 		entered: boolean,
 		isTrigger: boolean,
 	): void {
