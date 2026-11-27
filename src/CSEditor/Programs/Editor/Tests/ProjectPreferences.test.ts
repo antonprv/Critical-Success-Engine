@@ -392,7 +392,7 @@ it("serializes plugin switches and restores the host state after a rejected swit
 	expect(http).toHaveBeenCalledExactlyOnceWith("/cse-project.json");
 } );
 
-it.each(["training", "deleted"])("preserves startup map %s until a replacement is saved", async (configured) => {
+it.each([["training", "arena"], ["deleted", "arena"], ["training", ""]])("replaces configured startup map %s with %s only after saving", async (configured, replacement) => {
 	const path = "Content/Maps/Training.csemap";
 	const other = "Content/Maps/Arena.csemap";
 	const settings = "Content/Maps.json";
@@ -419,18 +419,18 @@ it.each(["training", "deleted"])("preserves startup map %s until a replacement i
 	});
 	expect(first.Options.map(({ Value }) => Value)).toEqual(configured === "training"
 		? ["", "arena", "training"] : ["", "arena", "training", "deleted"]);
-	first.Choose(first.Options.findIndex((option) => option.Value === "arena"));
+	first.Choose(first.Options.findIndex((option) => option.Value === replacement));
 	expect(await preferences.Save()).toBe(false);
 	expect(dialogs.Open.at(-1)?.MessageBox?.Text).toBe("Map settings changed on disk.");
-	expect(first.SelectedOption?.Value).toBe("arena");
+	expect(first.SelectedOption?.Value).toBe(replacement);
 	rejectSave = false;
 	expect(await preferences.Save()).toBe(true);
 	expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
 	const post = fetch.mock.calls.findLast(([, init]) => init?.method === "POST");
 	expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ Path: settings, Expected: original,
-		Text: expect.stringContaining('"LoadFirst": "arena"'),
+		Text: expect.any(String),
 	});
-	expect(JSON.parse(JSON.parse(String(post?.[1]?.body)).Text).Extra).toBe(true);
+	expect(JSON.parse(JSON.parse(String(post?.[1]?.body)).Text)).toMatchObject({ LoadFirst: replacement, Extra: true });
 });
 
 it("ignores startup map data that arrives after preferences close", async () => {
