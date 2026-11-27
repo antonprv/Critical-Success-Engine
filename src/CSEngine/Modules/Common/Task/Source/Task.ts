@@ -110,11 +110,11 @@ export class Task<T = void> implements Promise<T> {
 				: onRejected;
 
 			if ( !handler ) {
-				next._Settle( task._status, task._value, task._error );
+				next.Settle( task._status, task._value, task._error );
 				return;
 			}
 			try {
-				next._Adopt(
+				next.Adopt(
 					( handler as ( value: unknown ) => unknown )(
 						task._status === TaskStatus.Succeeded
 							? task._value
@@ -123,7 +123,7 @@ export class Task<T = void> implements Promise<T> {
 				);
 			}
 			catch ( error ) {
-				next._Settle( TaskStatus.Faulted, undefined, error );
+				next.Settle( TaskStatus.Faulted, undefined, error );
 			}
 		} );
 		return next;
@@ -155,6 +155,11 @@ export class Task<T = void> implements Promise<T> {
 	 * The engine's sources call this (TaskCompletionSource); returns whether it
 	 * did.
 	 */
+	public Settle( status: TaskStatus, value: unknown, error: unknown ): boolean {
+		return this._Settle( status, value, error );
+	}
+
+	/** @deprecated Use Settle. */
 	public _Settle(
 		status: TaskStatus,
 		value: unknown,
@@ -180,13 +185,18 @@ export class Task<T = void> implements Promise<T> {
 	}
 
 	/** Completes it with a value, or with what a thenable settles to. */
+	public Adopt( value: unknown ): void {
+		this._Adopt( value );
+	}
+
+	/** @deprecated Use Adopt. */
 	public _Adopt( value: unknown ): void {
 		if ( !IsThenable( value ) ) {
-			this._Settle( TaskStatus.Succeeded, value, undefined );
+			this.Settle( TaskStatus.Succeeded, value, undefined );
 		}
 		else if ( value instanceof Task ) {
 			( value as Task<unknown> ).OnCompleted(
-				( task ) => this._Settle(
+				( task ) => this.Settle(
 					task._status,
 					task._value,
 					task._error,
@@ -195,12 +205,12 @@ export class Task<T = void> implements Promise<T> {
 		}
 		else {
 			value.then(
-				( result ) => this._Settle(
+				( result ) => this.Settle(
 					TaskStatus.Succeeded,
 					result,
 					undefined,
 				),
-				( error: unknown ) => this._Settle(
+				( error: unknown ) => this.Settle(
 					TaskStatus.Faulted,
 					undefined,
 					error,
@@ -213,19 +223,19 @@ export class Task<T = void> implements Promise<T> {
 
 	public static FromResult<T>( value: T ): Task<T> {
 		const task = new Task<T>();
-		task._Settle( TaskStatus.Succeeded, value, undefined );
+		task.Settle( TaskStatus.Succeeded, value, undefined );
 		return task;
 	}
 
 	public static FromError<T = never>( error: unknown ): Task<T> {
 		const task = new Task<T>();
-		task._Settle( TaskStatus.Faulted, undefined, error );
+		task.Settle( TaskStatus.Faulted, undefined, error );
 		return task;
 	}
 
 	public static FromCanceled<T = never>(): Task<T> {
 		const task = new Task<T>();
-		task._Settle(
+		task.Settle(
 			TaskStatus.Canceled,
 			undefined,
 			new OperationCanceledError(),
@@ -247,7 +257,7 @@ export class Task<T = void> implements Promise<T> {
 			return value as Task<T>;
 		}
 		const task = new Task<T>();
-		task._Adopt( value );
+		task.Adopt( value );
 		return task;
 	}
 
@@ -263,16 +273,16 @@ export class Task<T = void> implements Promise<T> {
 		let left = tasks.length;
 
 		if ( left === 0 ) {
-			all._Settle( TaskStatus.Succeeded, values, undefined );
+			all.Settle( TaskStatus.Succeeded, values, undefined );
 		}
 		tasks.forEach( ( task, index ) => task.OnCompleted( ( done ) => {
 			if ( done._status !== TaskStatus.Succeeded ) {
-				all._Settle( done._status, undefined, done._error );
+				all.Settle( done._status, undefined, done._error );
 				return;
 			}
 			values[index] = done._value as T;
 			if ( --left === 0 ) {
-				all._Settle( TaskStatus.Succeeded, values, undefined );
+				all.Settle( TaskStatus.Succeeded, values, undefined );
 			}
 		} ) );
 		return all;
@@ -285,7 +295,7 @@ export class Task<T = void> implements Promise<T> {
 		for ( const item of items ) {
 			Task.From( item )
 				.OnCompleted(
-					( done ) => any._Settle(
+					( done ) => any.Settle(
 						done._status,
 						done._value,
 						done._error,
@@ -366,6 +376,11 @@ export class CancellationToken {
 	}
 
 	/** Called by its CancellationTokenSource. */
+	public CancelFromSource(): void {
+		this._Cancel();
+	}
+
+	/** @deprecated Use CancelFromSource. */
 	public _Cancel(): void {
 		if ( this._canceled ) {
 			return;
@@ -383,7 +398,7 @@ export class CancellationTokenSource {
 	public readonly Token = new CancellationToken();
 
 	public Cancel(): void {
-		this.Token._Cancel();
+		this.Token.CancelFromSource();
 	}
 }
 
@@ -407,19 +422,19 @@ export class TaskCompletionSource<T = void> {
 
 	public TrySetResult( value: T ): boolean {
 		return this.CompleteIfSettledInternal(
-			this.Task._Settle( TaskStatus.Succeeded, value, undefined ),
+			this.Task.Settle( TaskStatus.Succeeded, value, undefined ),
 		);
 	}
 
 	public TrySetError( error: unknown ): boolean {
 		return this.CompleteIfSettledInternal(
-			this.Task._Settle( TaskStatus.Faulted, undefined, error ),
+			this.Task.Settle( TaskStatus.Faulted, undefined, error ),
 		);
 	}
 
 	public TrySetCanceled(): boolean {
 		return this.CompleteIfSettledInternal(
-			this.Task._Settle(
+			this.Task.Settle(
 				TaskStatus.Canceled,
 				undefined,
 				new OperationCanceledError(),
