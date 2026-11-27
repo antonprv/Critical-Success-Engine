@@ -8,6 +8,24 @@ import {
 } from "../Source/Index.ts";
 
 describe( "Task: a Promise to everything that expects one", () => {
+	it( "routes canonical completion through the established hooks", () => {
+		const task = new Task<number>();
+		const settle = vi.spyOn( task, "_Settle" );
+		const adopt = vi.spyOn( task, "_Adopt" );
+
+		task.Adopt( 42 );
+
+		expect( adopt ).toHaveBeenCalledWith( 42 );
+		expect( settle ).toHaveBeenCalledWith(
+			TaskStatus.Succeeded, 42, undefined,
+		);
+
+		const source = new CancellationTokenSource();
+		const cancel = vi.spyOn( source.Token, "_Cancel" );
+		source.Cancel();
+		expect( cancel ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it(
 		"is awaited, and a Promise API takes it (all, race, resolve, then "
 			+ "chains)",
