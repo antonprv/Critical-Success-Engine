@@ -321,7 +321,7 @@ partial struct Tree
 		Refit2WithCacheOptimizationAndTaskSpawningInternal( 0, -1, -1, ref stub, context, workerIndex, dispatcher );
 		context->TaskStack->RequestStop();
 	}
-	unsafe void Refit2WithCacheOptimization( BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount, bool internallyDispatch, Buffer<Node> sourceNodes )
+	unsafe void Refit2WithCacheOptimizationInternal( BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount, bool internallyDispatch, Buffer<Node> sourceNodes )
 	{
 		//No point in refitting a tree with no internal nodes!
 		if ( LeafCount <= 2 )
@@ -365,7 +365,7 @@ partial struct Tree
 		var taskStack = new TaskStack( pool, dispatcher, dispatcher.ThreadCount );
 		var oldNodes = Nodes;
 		Nodes = new Buffer<Node>( oldNodes.Length, pool );
-		Refit2WithCacheOptimization( pool, dispatcher, &taskStack, 0, -1, internallyDispatch: true, oldNodes );
+		Refit2WithCacheOptimizationInternal( pool, dispatcher, &taskStack, 0, -1, internallyDispatch: true, oldNodes );
 		taskStack.Dispose( pool, dispatcher );
 		if ( disposeOriginalNodes )
 			oldNodes.Dispose( pool );
@@ -388,7 +388,7 @@ partial struct Tree
 			return;
 		var oldNodes = Nodes;
 		Nodes = new Buffer<Node>( oldNodes.Length, pool );
-		Refit2WithCacheOptimization( pool, dispatcher, taskStack, workerIndex, targetTaskCount, internallyDispatch: false, oldNodes );
+		Refit2WithCacheOptimizationInternal( pool, dispatcher, taskStack, workerIndex, targetTaskCount, internallyDispatch: false, oldNodes );
 		if ( disposeOriginalNodes )
 			oldNodes.Dispose( pool );
 	}
@@ -408,6 +408,6 @@ partial struct Tree
 	/// <param name="targetTaskCount">Number of tasks the refit should try to create during execution. If negative, uses <see cref="IThreadDispatcher.ThreadCount"/>.</param>
 	public unsafe void Refit2WithCacheOptimization( Buffer<Node> sourceNodes, BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount = -1 )
 	{
-		Refit2WithCacheOptimization( pool, dispatcher, taskStack, workerIndex, targetTaskCount, internallyDispatch: false, sourceNodes );
+		Refit2WithCacheOptimizationInternal( pool, dispatcher, taskStack, workerIndex, targetTaskCount, internallyDispatch: false, sourceNodes );
 	}
 }

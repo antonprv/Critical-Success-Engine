@@ -66,7 +66,7 @@ namespace CSPhysics.Trees
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void Pop( out SubtreeHeapEntry entry )
+		void PopInternal( out SubtreeHeapEntry entry )
 		{
 			entry = Entries[ 0 ];
 			--Count;
@@ -133,7 +133,7 @@ namespace CSPhysics.Trees
 				//Repeatedly pop minimum until you find one that can fit.
 				//Given the unique access nature, the fact that you're destroying the heap when there's not much space left doesn't matter.
 				//In the event that you consume all the nodes, that just means there aren't any entries which would fit in the subtree set anymore.
-				Pop( out SubtreeHeapEntry entry );
+				PopInternal( out SubtreeHeapEntry entry );
 				//Choose to expand this node, or not.
 				//Only choose to expand if its children will fit.
 				//Any time a node is expanded, the existing node is removed from the set of potential subtrees stored in the priorityQueue.
