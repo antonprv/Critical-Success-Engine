@@ -62,7 +62,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void FillSlot( ref Vertex vertex, in Vector3Wide support, in Vector<int> terminatedLanes )
+		static void FillSlotInternal( ref Vertex vertex, in Vector3Wide support, in Vector<int> terminatedLanes )
 		{
 			//Note that this always fills empty slots. That's important- we avoid figuring out what subsimplex is active
 			//and instead just treat it as a degenerate simplex with some duplicates. (Shares code with the actual degenerate path.)
@@ -72,7 +72,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ForceFillSlot( in Vector<int> shouldFill, ref Vertex vertex, in Vector3Wide support )
+		static void ForceFillSlotInternal( in Vector<int> shouldFill, ref Vertex vertex, in Vector3Wide support )
 		{
 			vertex.Exists = Vector.BitwiseOr( vertex.Exists, shouldFill );
 			Vector3Wide.ConditionalSelect( shouldFill, support, vertex.Support, out vertex.Support );
@@ -108,9 +108,9 @@ namespace CSPhysics.CollisionDetection
 			{
 				var simplexFull = Vector.AndNot( Vector.BitwiseAnd( simplex.A.Exists, Vector.BitwiseAnd( simplex.B.Exists, simplex.C.Exists ) ), terminatedLanes );
 				//Fill any empty slots with the new support. Combines partial simplex case with degenerate simplex case.
-				FillSlot( ref simplex.A, support, terminatedLanes );
-				FillSlot( ref simplex.B, support, terminatedLanes );
-				FillSlot( ref simplex.C, support, terminatedLanes );
+				FillSlotInternal( ref simplex.A, support, terminatedLanes );
+				FillSlotInternal( ref simplex.B, support, terminatedLanes );
+				FillSlotInternal( ref simplex.C, support, terminatedLanes );
 
 				if ( Vector.LessThanAny( simplexFull, Vector<int>.Zero ) )
 				{
@@ -141,16 +141,16 @@ namespace CSPhysics.CollisionDetection
 					//So we'll do something stupid and cheap!
 					useABD = Vector.ConditionalSelect( Vector.OnesComplement( Vector.BitwiseOr( Vector.BitwiseOr( useABD, useBCD ), useCAD ) ), new Vector<int>( -1 ), useABD );
 
-					ForceFillSlot( Vector.BitwiseAnd( useBCD, simplexFull ), ref simplex.A, support );
-					ForceFillSlot( Vector.BitwiseAnd( useCAD, simplexFull ), ref simplex.B, support );
-					ForceFillSlot( Vector.BitwiseAnd( useABD, simplexFull ), ref simplex.C, support );
+					ForceFillSlotInternal( Vector.BitwiseAnd( useBCD, simplexFull ), ref simplex.A, support );
+					ForceFillSlotInternal( Vector.BitwiseAnd( useCAD, simplexFull ), ref simplex.B, support );
+					ForceFillSlotInternal( Vector.BitwiseAnd( useABD, simplexFull ), ref simplex.C, support );
 				}
 			}
 			else
 			{
-				FillSlot( ref simplex.A, simplex.A.Support, terminatedLanes );
-				FillSlot( ref simplex.B, simplex.A.Support, terminatedLanes );
-				FillSlot( ref simplex.C, simplex.A.Support, terminatedLanes );
+				FillSlotInternal( ref simplex.A, simplex.A.Support, terminatedLanes );
+				FillSlotInternal( ref simplex.B, simplex.A.Support, terminatedLanes );
+				FillSlotInternal( ref simplex.C, simplex.A.Support, terminatedLanes );
 			}
 			Vector3Wide.Subtract( simplex.B.Support, simplex.A.Support, out var ab );
 			Vector3Wide.Subtract( simplex.A.Support, simplex.C.Support, out var ca );
