@@ -1659,7 +1659,8 @@ describe("editor shell", () => {
 		try {
 			const path = "Content/Moon.csemap";
 			const text = JSON.stringify({ version: 1, id: "moon", name: "Moon", description: "", entities: [] });
-			first.form.ShowProject("Moon", [path], [], "C:/Moon/Moon.cseproject");
+			const other = "Content/Other.csemap";
+			first.form.ShowProject("Moon", [path, other], [], "C:/Moon/Moon.cseproject");
 			first.form.LoadSceneFile({ Path: path, Text: text, Entities: [] });
 			type Widget = { Properties: Record<string, unknown>; Events: { Emit(name: string, value: unknown): void } };
 			const viewport = first.doc.Controller<Widget>("ViewportHost");
@@ -1676,6 +1677,15 @@ describe("editor shell", () => {
 			const image = "data:image/png;base64,new";
 			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
 			expect(preview()).toEqual({ path, image, stats: { entities: 0, components: 0 } });
+			inspector.Events.Emit("updateMapPreview", "Content/Missing.csemap");
+			expect(preview()).toMatchObject({ path, image });
+			inspector.Events.Emit("updateMapPreview", other);
+			expect(preview()).toEqual({ path: other, error: "Open this map in the Scene viewport before updating its preview." });
+
+			inspector.Events.Emit("sceneCommand", "preset:Static Box");
+			inspector.Events.Emit("updateMapPreview", path);
+			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
+			expect(preview()).toEqual({ path, image, stats: { entities: 1, components: 3 } });
 		} finally { first.unmount(); }
 	});
 
