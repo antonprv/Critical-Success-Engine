@@ -1654,6 +1654,31 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
+	it("accepts only the current map preview capture and reports capture failure", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const path = "Content/Moon.csemap";
+			const text = JSON.stringify({ version: 1, id: "moon", name: "Moon", description: "", entities: [] });
+			first.form.ShowProject("Moon", [path], [], "C:/Moon/Moon.cseproject");
+			first.form.LoadSceneFile({ Path: path, Text: text, Entities: [] });
+			type Widget = { Properties: Record<string, unknown>; Events: { Emit(name: string, value: unknown): void } };
+			const viewport = first.doc.Controller<Widget>("ViewportHost");
+			const inspector = first.doc.Controller<Widget>("InspectorPane");
+			const capture = (request: unknown, image: string) => viewport.Events.Emit("mapCapture", { request, image });
+			const preview = () => JSON.parse(String(inspector.Properties["mapPreview"]));
+			inspector.Events.Emit("updateMapPreview", path);
+			const request = Number(viewport.Properties["mapCaptureRequest"]);
+			capture(request - 1, "data:image/png;base64,old");
+			expect(inspector.Properties["mapPreview"]).toBe("");
+			capture(request, "");
+			expect(preview()).toMatchObject({ path, error: "The active viewport could not capture a preview." });
+			inspector.Events.Emit("updateMapPreview", path);
+			const image = "data:image/png;base64,new";
+			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
+			expect(preview()).toEqual({ path, image, stats: { entities: 0, components: 0 } });
+		} finally { first.unmount(); }
+	});
+
 	it("keeps one verified pose overlay across widgets and cancels polling on dispose", async () => {
 		const prepare = vi.fn(async () => "http://127.0.0.1:1234/");
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
