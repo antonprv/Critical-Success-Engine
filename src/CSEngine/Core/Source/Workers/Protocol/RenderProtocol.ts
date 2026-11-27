@@ -3,7 +3,7 @@
 
 import type { ERenderMsg } from "../Common/CommonEnums";
 /** How edges are smoothed. */
-export type Antialiasing = "msaa" | "fxaa" | "off";
+export type FAntialiasing = "msaa" | "fxaa" | "off";
 
 export type FMainToRenderMessage =
 	| {
@@ -39,7 +39,7 @@ export type FMainToRenderMessage =
 		 * frame), "msaa" (multisampling, a cheaper pass over the finished
 		 * frame) or "off" (?aa=).
 		 */
-		antialias?: Antialiasing;
+		antialias?: FAntialiasing;
 		/**
 		 * CSS size + DPR at transfer time; an OffscreenCanvas otherwise stays
 		 * at the default 300x150.
@@ -58,3 +58,6 @@ export type FMainToRenderMessage =
 
 /** @deprecated Use FMainToRenderMessage. */
 export type { FMainToRenderMessage as MainToRenderMessage };
+
+/** @deprecated Use FAntialiasing. */
+export type { FAntialiasing as Antialiasing };

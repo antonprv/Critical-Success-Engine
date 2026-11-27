@@ -9,10 +9,10 @@ import { Graphics } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { FMainToAudioMessage } from "../Protocol/AudioProtocol";
-import type { MainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
+import type { FMainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
 import type { FMainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
 import type {
-	Antialiasing, FMainToRenderMessage,
+	FAntialiasing, FMainToRenderMessage,
 } from "../Protocol/RenderProtocol";
 import type { FMainToSdfMessage } from "../Protocol/SdfWorkerProtocol";
 import type { FMainToUiMessage } from "../Protocol/UiProtocol";
@@ -33,7 +33,7 @@ import {
  * The page's ?aa=: "msaa" or "off"; anything else FXAA, the default (on a weak
  * GPU multisampling costs most in heavy scenes).
  */
-export function Antialias( value: string | null ): Antialiasing {
+export function Antialias( value: string | null ): FAntialiasing {
 	return value === "msaa" || value === "off" ? value : "fxaa";
 }
 
@@ -266,7 +266,7 @@ export class GameWorkers {
 	): void {
 		// the game's files (data assets) sit next to the page
 		const baseUrl = new URL( ".", document.baseURI ).href;
-		const message: MainToGameLogicMessage = {
+		const message: FMainToGameLogicMessage = {
 			type: EGameLogicMsg.Init,
 			renderPort,
 			...physicsPort

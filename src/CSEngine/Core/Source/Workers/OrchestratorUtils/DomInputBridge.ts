@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import { EGameLogicMsg, EInputEvtType, ERenderMsg } from "../Common/CommonEnums";
 import type {
 	InputEvent,
-	MainToGameLogicMessage,
+	FMainToGameLogicMessage,
 } from "../Protocol/GameLogicProtocol";
 import type { FMainToRenderMessage } from "../Protocol/RenderProtocol";
 import type { GameWorkers } from "./GameWorkers";
@@ -202,7 +202,7 @@ export class DomInputBridge {
 	}
 
 	private SendInputInternal( event: InputEvent ): void {
-		const message: MainToGameLogicMessage = {
+		const message: FMainToGameLogicMessage = {
 			type: EGameLogicMsg.Input,
 			event,
 		};

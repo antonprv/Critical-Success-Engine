@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EGameLogicMsg, EPhysicsMsg } from "../Common/CommonEnums";
-import type { GameLogicToMainMessage } from "../Protocol/GameLogicProtocol";
+import type { FGameLogicToMainMessage } from "../Protocol/GameLogicProtocol";
 
 const PauseTimeoutMs = 10000;
 
@@ -21,7 +21,7 @@ export class FramePause {
 	private _disposed = false;
 
 	private readonly _message = (
-		event: MessageEvent<GameLogicToMainMessage>,
+		event: MessageEvent<FGameLogicToMainMessage>,
 	): void => {
 		const pending = this._pending;
 

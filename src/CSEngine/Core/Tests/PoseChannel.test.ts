@@ -11,7 +11,7 @@ import type { ScenePoseSnapshot } from
 	"../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Orchestrator } from "../Source/Workers/Orchestrator";
-import type { MainToGameLogicMessage } from
+import type { FMainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
 import { LinkEditorPreview } from
 	"../Source/Workers/OrchestratorUtils/EditorPreview";
@@ -50,7 +50,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 	const host = Object.create( Orchestrator.prototype ) as {
 		_workers: {
 			GameLogicWorker: {
-				postMessage( message: MainToGameLogicMessage ): void;
+				postMessage( message: FMainToGameLogicMessage ): void;
 			};
 		};
 		CaptureAuthoredPoses(): Promise<ScenePoseSnapshot | null>;

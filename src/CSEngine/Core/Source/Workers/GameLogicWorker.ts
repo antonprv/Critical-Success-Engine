@@ -21,7 +21,7 @@ import {
 	EngineModules, GameProject, HasCSharpScripts, InstalledPlugins,
 } from "../Project";
 import type {
-	GameLogicToMainMessage, MainToGameLogicMessage,
+	FGameLogicToMainMessage, FMainToGameLogicMessage,
 } from "./Protocol/GameLogicProtocol";
 import { EGameLogicMsg } from "./Common/CommonEnums";
 import { WorkerScope } from "./Common/WorkerScope";
@@ -76,7 +76,7 @@ const diagnostics = AttachDiagnostics( "GameLogic" );
  * Messages that arrive after Init, while the modules are still starting:
  * delivered in order once the runtime exists.
  */
-let waiting: MainToGameLogicMessage[] | null = null;
+let waiting: FMainToGameLogicMessage[] | null = null;
 let boot: Promise<void> | undefined;
 
 // IMPORTANT: addEventListener, NOT `self.onmessage = ...`: dotnet.js (the
@@ -85,7 +85,7 @@ let boot: Promise<void> | undefined;
 // PhysicsWorker.ts).
 self.addEventListener(
 	"message",
-	( event: MessageEvent<MainToGameLogicMessage> ) => {
+	( event: MessageEvent<FMainToGameLogicMessage> ) => {
 		const message = event.data;
 
 		if ( message.type === EGameLogicMsg.Init ) {
@@ -154,7 +154,7 @@ self.addEventListener(
 				);
 				runtime.StartScene = message.startScene ?? null;
 				runtime.OnFramePauseReady = ( token ) => {
-					const reply: GameLogicToMainMessage = {
+					const reply: FGameLogicToMainMessage = {
 						type: "frame-pause-ready", token,
 					};
 					WorkerScope().postMessage( reply );

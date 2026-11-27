@@ -21,7 +21,7 @@ import { Logger } from "../../Logging/Logger";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
 import type {
 	InputEvent,
-	MainToGameLogicMessage,
+	FMainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
 import type { IEngineContext, FTimeInfo } from "../Core/EngineContext";
 import { EntityWorld } from "../Core/EntityWorld";
@@ -337,7 +337,7 @@ export class GameLogicRuntime {
 	}
 
 	/** Entry for messages from the main thread (input events). */
-	public HandleMainMessage( message: MainToGameLogicMessage ): void {
+	public HandleMainMessage( message: FMainToGameLogicMessage ): void {
 		DispatchMainMessage(
 			message, ( event ) => this.HandleInput( event ),
 			this._framePause, this._scenes,

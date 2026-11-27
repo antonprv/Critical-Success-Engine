@@ -4,7 +4,7 @@
 import { threadId, type MessagePort } from "node:worker_threads";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import type { MainToGameLogicMessage } from
+import type { FMainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
 import { Harness } from "./Harness";
 
@@ -44,7 +44,7 @@ export async function start( port: MessagePort ): Promise<void> {
 			return;
 		}
 		harness.runtime.HandleMainMessage(
-			message as MainToGameLogicMessage,
+			message as FMainToGameLogicMessage,
 		);
 	} );
 	port.postMessage( {

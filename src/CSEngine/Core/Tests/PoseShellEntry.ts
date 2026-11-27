@@ -11,7 +11,7 @@ import {
 	ERenderMsg,
 	ERendOpType,
 } from "../Source/Workers/Common/CommonEnums";
-import type { MainToGameLogicMessage } from
+import type { FMainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
 import { SentCommands } from "./SentCommands";
 import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
@@ -177,7 +177,7 @@ class Port {
 
 function dispatch(
 	listeners: Array<( event: { data: unknown; } ) => void >,
-	message: MainToGameLogicMessage,
+	message: FMainToGameLogicMessage,
 ): void {
 	const event = { data: message };
 

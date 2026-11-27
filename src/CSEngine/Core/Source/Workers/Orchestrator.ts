@@ -9,7 +9,7 @@ import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { GameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
-import type { MainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
+import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
 
 /**
  * Composition root of the five workers. Holds no game state: gameplay belongs
@@ -80,7 +80,7 @@ export class Orchestrator {
 				resolve( snapshot );
 			};
 			const timer = setTimeout( () => finish( null ), 2000 );
-			const request: MainToGameLogicMessage = {
+			const request: FMainToGameLogicMessage = {
 				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
 			};
 
@@ -125,7 +125,7 @@ export class Orchestrator {
 			port1.onmessage = ( event: MessageEvent<string | null> ) => finish( event.data );
 			port1.onmessageerror = () => finish( "Invalid game exit reply" );
 			try {
-				const request: MainToGameLogicMessage = {
+				const request: FMainToGameLogicMessage = {
 					type: EGameLogicMsg.PrepareForExit, reply: port2,
 				};
 				this._workers.GameLogicWorker.postMessage( request, [port2] );

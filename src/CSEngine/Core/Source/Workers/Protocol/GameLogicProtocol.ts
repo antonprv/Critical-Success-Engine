@@ -23,7 +23,7 @@ export type InputEvent =
 	| { kind: InputEvt.PointerLeave; }
 	| { kind: InputEvt.Gamepad; buttons: number[]; axes: number[]; };
 
-export type MainToGameLogicMessage =
+export type FMainToGameLogicMessage =
 	| {
 		type: EGameLogicMsg.Init;
 		/**
@@ -58,6 +58,12 @@ export type MainToGameLogicMessage =
 	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; };
 
 /** Sent once the physics barrier and frame stop have completed. */
-export type GameLogicToMainMessage = {
+export type FGameLogicToMainMessage = {
 	type: "frame-pause-ready"; token: number;
 };
+
+/** @deprecated Use FMainToGameLogicMessage. */
+export type { FMainToGameLogicMessage as MainToGameLogicMessage };
+
+/** @deprecated Use FGameLogicToMainMessage. */
+export type { FGameLogicToMainMessage as GameLogicToMainMessage };
