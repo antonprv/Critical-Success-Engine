@@ -243,3 +243,27 @@ it(
 		expect( material.Color ).toEqual( [1, 0, 0] );
 	},
 );
+
+it( "prepares custom glTF renderers and rejects incomplete hull geometry", async () => {
+	class CustomRenderer extends MeshRenderer {}
+	const port = new FakePort();
+	const render = new RenderService( port as never, "https://game.test/" );
+	const path = "Content/Model.gltf";
+	const mesh = ResolveMapMesh( "", path )!;
+	const props = { CollisionMode: "Convex" };
+	const components = [Comp( CustomRenderer, { Mesh: mesh } )];
+
+	expect( CStaticBody.PrepareMapProps(
+		{ ...props, CollisionRenderer: "0" }, components, render,
+	) ).toBeUndefined();
+	expect( CStaticBody.PrepareMapProps(
+		{ CollisionShape: "Box" }, [], render,
+	) ).toBeUndefined();
+	expect( port.sent ).toEqual( [] );
+
+	const pending = CStaticBody.PrepareMapProps( props, components, render );
+	expect( pending ).toBeDefined();
+	const rejection = expect( pending ).rejects.toThrow( "too few vertices" );
+	render.AcknowledgeModelCollision( 1, { points: [0, 0, 0] } );
+	await rejection;
+} );
