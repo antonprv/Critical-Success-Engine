@@ -13,7 +13,7 @@ import { CSEngineInstaller } from "./EngineInstaller";
  * own installer, for as long as the scene). Components are injected from the
  * current one.
  */
-export class EngineContainers {
+export class CSEngineContainers {
 	public readonly Root: CSContainer;
 
 	private _scene: CSContainer | null = null;
@@ -50,3 +50,6 @@ export class EngineContainers {
 			: null;
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSEngineContainers}. */
+export { CSEngineContainers as EngineContainers };

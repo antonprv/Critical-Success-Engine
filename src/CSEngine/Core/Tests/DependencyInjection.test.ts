@@ -227,3 +227,8 @@ it( "preserves the legacy engine installer constructor", async () => {
 	const api = await import( "../Source/Engine/DI/EngineInstaller" );
 	expect( api.EngineInstaller ).toBe( api.CSEngineInstaller );
 } );
+
+it( "preserves the legacy engine container constructor", async () => {
+	const api = await import( "../Source/Engine/DI/EngineContainers" );
+	expect( api.EngineContainers ).toBe( api.CSEngineContainers );
+} );

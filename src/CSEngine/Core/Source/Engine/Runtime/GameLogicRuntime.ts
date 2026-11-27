@@ -3,7 +3,7 @@
 
 import { CSDataStream } from "@cse/datastream";
 import type { CSInstaller } from "@cse/di";
-import { EngineContainers } from "../DI/EngineContainers";
+import { CSEngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
 import {
 	EScriptHook,
@@ -132,7 +132,7 @@ export class CSGameLogicRuntime {
 	public OnFramePauseReady: ( ( token: number ) => void ) | null = null;
 
 	// The DI containers (the context's Container is the current one).
-	private _containers!: EngineContainers;
+	private _containers!: CSEngineContainers;
 
 	// The context's Scripts: set once the C# runtime is up.
 	private _scripts: ScriptRuntime | null = null;
@@ -258,7 +258,7 @@ export class CSGameLogicRuntime {
 			CSharpPart?.Installer,
 		].flatMap( ( Module ) => ( Module ? [ new Module() ] : [] ) );
 
-		this._containers = new EngineContainers(
+		this._containers = new CSEngineContainers(
 			this.Context,
 			installers,
 			modules,
