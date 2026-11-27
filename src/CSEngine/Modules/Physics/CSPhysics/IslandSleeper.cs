@@ -46,7 +46,7 @@ namespace CSPhysics
 			setIdPool = new IdPool( 16, pool );
 			//We reserve index 0 for the active set.
 			setIdPool.Take();
-			findIslandsDelegate = FindIslands;
+			findIslandsDelegate = FindIslandsInternal;
 			gatherDelegate = Gather;
 			typeBatchConstraintRemovalDelegate = TypeBatchConstraintRemovalInternal;
 			executeRemovalWorkDelegate = ExecuteRemovalWorkInternal;
@@ -323,7 +323,7 @@ namespace CSPhysics
 		}
 		Action<int> findIslandsDelegate;
 		bool forceSleep;
-		void FindIslands( int workerIndex )
+		void FindIslandsInternal( int workerIndex )
 		{
 			//The only reason we separate this out is to make it easier for the main pool to be passed in if there is only a single thread. 
 			FindIslands( workerIndex, threadDispatcher.WorkerPools[ workerIndex ] );
